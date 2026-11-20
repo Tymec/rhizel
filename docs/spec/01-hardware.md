@@ -10,9 +10,9 @@
 | Carrier | Screw-terminal breakout shield or a custom carrier PCB later. No dupont wires in the final build. |
 | Power | 5 V low voltage only, from one shared 5 V supply on the rack (or individual USB chargers). **No 230 V inside any hydro-core enclosure** (D8). Water-mover nodes get 12 V DC plus a buck converter to 5 V. |
 | Status indicator | Optional WS2812 LED. Phase-1 unit nodes use the DevKit's onboard LED and the web UI. |
-| Button | The DevKit's **BOOT button (GPIO0)** works as the user button after boot (short = ack, 10 s = re-provision). An **external button on GPIO27** (on the enclosure or mounted outside it) is **required on every node with a safety-bus port** (rack, circulator, doser, exchanger): it acks a latched trip locally (WS-BUS-07) and confirms cap raises (FW-SAFE-08). On the rack node it also does the maintenance double-press. Optional on phase-1 unit nodes. |
+| Button | The DevKit's **BOOT button (GPIO0)** works as the user button after boot (short = ack, 10 s = re-provision). An **external button on GPIO27** (on the enclosure or mounted outside it) is **required on every node with a safety-bus port** (rack, satellite, circulator, doser, exchanger): it acks a latched trip locally (WS-BUS-07) and confirms cap raises (FW-SAFE-08). On the rack node it also does the maintenance double-press. Optional on phase-1 unit nodes. |
 | ADC | **ADS1115** at **3.3 V**, I²C, 0x48. The internal ADC is not used for chemistry. |
-| Safety bus port | **Required on nodes with a water mover or a leak sensor** (rack, circulator, doser, exchanger): 2 × GX12-3 with an opto-isolated reader (PC817) + a **PhotoMOS trip switch** (pinout §4; a plain PC817 can't reliably sink the loop current) (06 §4.2). Phase-1 unit nodes leave it out (GPIO 13/35 reserved). |
+| Safety bus port | **Required on nodes with a water mover or a leak or overflow sensor** (rack, satellite, circulator, doser, exchanger): 2 × GX12-3 with an opto-isolated reader (PC817) + a **PhotoMOS trip switch** (pinout §4; a plain PC817 can't reliably sink the loop current) (06 §4.2). Phase-1 unit nodes leave it out (GPIO 13/35 reserved). **A unit node fitted with a leak probe must also fit the bus port and the external button.** Otherwise its probe is wired to the rack node instead. |
 | Probe connectors | **Default: none.** Probes run through cable glands to screw terminals, and a container is detached by sliding its probes out of the lid holders. GX12 plugs are an optional upgrade. |
 | Enclosure | Junction box (IP54+), mounted **above the water lines** of the shelf it serves, glands facing down (drip loops on every cable) |
 
@@ -44,7 +44,7 @@
 
 | Entity | Part | Interface | Notes |
 |---|---|---|---|
-| `leak_tray_*`, `leak_t2_*` | Leak probes, resistor-coded so open-circuit is detected (WS-DET-03) | ADS1115 or GPIO + comparator | One per tray low point + per T2 containment. The first ADS1115 takes 4 channels (e.g. 3 trays + floor). **Every probe after that goes on a 2nd ADS1115 at 0x49** (ADDR → VDD). |
+| `leak_tray_*`, `leak_t2_*` | Leak probes, resistor-coded so open-circuit is detected (WS-DET-03) | ADS1115 or GPIO + comparator | One per tray low point + per T2 containment. **Every tray and T2-containment probe is wired to the rack node**, so maintenance mode is enforced there (WS-MNT-01). The first ADS1115 takes 4 channels (e.g. 3 trays + floor). **Every probe after that goes on a 2nd ADS1115 at 0x49** (ADDR → VDD). |
 | `leak_floor` | Same | same | Floor sentinel outside the trays (WS-DET-02) |
 | `buzzer` | Active piezo ≥ 85 dB, 5 V via transistor | GPIO | Critical alerts only (WS-NOI-05) |
 | `room_climate` | SHT31/SHT40 | I²C | + VPD (derived) |
@@ -75,7 +75,7 @@ The rack node talks to the plugs **directly over local HTTP** (Shelly: `Switch.S
 |---|---|---|---|---|---|
 | `lg_main` | One strong LED, ~200 W real power, with 0–10 V (or RJ11 0–10 V) dimming, never app-only dimming. Its footprint must cover the tall plants' trays. | Tall plants (e.g. fruiting crops) | Smart plug | 0–10 V, **verified at M3**; plug-only if the fixture has no usable input | Phase 1 |
 | `lg_short` | A small LED (~30–60 W real power, panel or 1–2 bars) | Short crops (e.g. strawberries, herbs) | Smart plug | Plug-only is fine; 0–10 V if it has it | Phase 1 |
-| `lg_floor` | Vertical LED bar on a floor tripod | A tall houseplant off the rack | Smart plug | — | Later |
+| `lg_floor` | Vertical LED bar on a floor tripod | A tall plant off the rack | Smart plug | — | Later |
 | `lg_tower` | Vertical LED bars around the tower (e.g. 4 × 30–45 W bars, 120–150 cm long, IP65, with a 0–10 V dimmable driver) | Tower | Smart plug | 0–10 V if the driver supports it | M7 |
 
 - **Tall-plant height budget:** bucket ~36 cm + plant up to 1.5–2 m + 40–60 cm to the light ≈ 2.5–3 m, more than a garment rack gives (~1.6–1.9 m). Plan to **top** indeterminate plants or "lower and lean" them once they reach the frame (grow/04), and put the tall plants' containers on the **lowest level** (floor tray or bottom shelf) with the strong light on the frame above them, not above a rack shelf.
@@ -91,7 +91,7 @@ The rack node talks to the plugs **directly over local HTTP** (Shelly: `Switch.S
 | Switching | Logic-level N-MOSFET (e.g. IRLZ44N / AO3400 class) + flyback diode, **gate pull-down** so pumps stay off when the MCU is in reset |
 | Hardware interlock ⚠ | The pump MOSFET gate goes through an AND with the safety-bus "OK" signal, so even firmware bugs can't run a pump while the bus is tripped |
 | Verification | Flow sensor (YF-S201 / YF-S401 for small flows) on litre-scale pumps |
-| Local sensors | Whatever WS-STP-03/04/05 need for this node, wired directly |
+| Local sensors | Whatever WS-STP-03/04/05 need for this node, wired directly. A leak sensor inside an addon (e.g. an exchanger's `leak_base`) is never in a maintenance scope: it always trips normally (WS-MNT-01). |
 
 ## 5. Plumbing & air
 

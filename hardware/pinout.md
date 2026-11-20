@@ -30,7 +30,7 @@
 |---|---|
 | A0 | pH (PH-4502C Po via divider) |
 | A1 | EC (DFR0300 / TDS board analog out) |
-| A2 | spare: optional local leak probe (standalone unit, §3.2 circuit) |
+| A2 | spare: optional local leak probe (§3.2 circuit). A unit node with a leak probe must also fit the bus port (GPIO 13/35) and the external button (01 §1); otherwise wire the probe to the rack node. |
 | A3 | spare |
 
 ### 2.1 Power

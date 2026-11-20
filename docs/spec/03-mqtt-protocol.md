@@ -8,7 +8,7 @@
 - JSON payloads. `ts` = Unix seconds (omitted if the node has no valid time; the server stamps on receipt).
 - Units: °C, % RH, kPa, pH, mS/cm, ppm, W, Wh, L, ml, L/min.
 - `meta.v` = protocol version. **Rule:** the server must accept unknown fields, entity kinds and classes, and render them generically. That's what makes new hardware plug-and-play.
-- Mosquitto: a credential per node plus a **static** ACL. A node **writes** only `hydrocore/<its id>/#`. It **reads** its own `set`, `cmd` and `config` topics, plus **every** node's `hydrocore/+/e/+/state`, `hydrocore/+/safety`, `hydrocore/+/status` and `hydrocore/+/job/+` (for interlock checks, node-liveness checks and WS-BUS-06). Reading state is harmless on a single-user LAN, and a static file can't follow runtime bindings. No node can write to another node's topics.
+- Mosquitto: a credential per node plus a **static** ACL. A node **writes** only `hydrocore/<its id>/#`. It **reads** its own `set`, `cmd` and `config` topics, plus **every** node's `hydrocore/+/e/+/state`, `hydrocore/+/safety`, `hydrocore/+/status` and `hydrocore/+/job/+` (for interlock checks, node-liveness checks and WS-BUS-06). Reading state is harmless on a single-user LAN, and a static file can't follow runtime bindings. No node can write to another node's topics. The **server** has its own credential: it writes every node's `e/+/set`, `cmd` and `config/desired`, and clears retained `job/+` messages when a device is retired. It reads `hydrocore/#`.
 
 ## 2. Topics
 
@@ -49,12 +49,12 @@
   ],
   "jobs": ["drain", "fill", "change", "top_up", "prime"],
   "capabilities": ["safety_bus", "run_levels", "ota_arduino"],
-  "hint": { "container": { "type": "exchanger_base", "tanks_l": { "clean": 20, "dirty": 25 } } }
+  "hint": { "tanks": { "type": "exchanger_base", "tanks_l": { "clean": 20, "dirty": 25 } } }
 }
 ```
 `kind` ∈ `sensor | binary_sensor | switch | dimmer | pump | dosing_channel | button`.
 `class` drives icons, default targets and 3D bindings.
-`binding_role` suggests how the entity binds to the physical model (07 §1). `hint` (optional) suggests a container and site layout, e.g. `"hint": { "container": { "shape": "rect", "volume_l": 14 }, "layout": { "type": "grid", "rows": 2, "cols": 3 } }`. It is **only a default for the adoption wizard**; after adoption the server owns container and layout (07 §1a).
+`binding_role` suggests how the entity binds to the physical model (07 §1). `hint` (optional) suggests a container and site layout, e.g. `"hint": { "container": { "shape": "rect", "volume_l": 14 }, "layout": { "type": "grid", "rows": 2, "cols": 3 } }`. It is **only a default for the adoption wizard**; after adoption the server owns container and layout (07 §1a). An addon with tanks suggests them as `hint.tanks` instead, so `container` always means the growing container.
 
 ### `e/<entity>/state`
 `{ "val": 6.12, "q": "ok", "ts": 1794650000 }`. For a switch or pump: add `"mode"` and `"until"`.
@@ -97,12 +97,12 @@ Started with `cmd {"cmd":"job_start","args":{type,…}}`. Cancelled with `job_ca
   "quiet_hours": { "from": "22:00", "to": "07:00" }
 }
 ```
-`schedules` is keyed by light group (up to 4 on the rack node, 01 §3.1). The node validates, applies and persists, then echoes `reported` with the same `rev`, or emits `config_rejected` with reasons. Caps can be **lowered** by any accepted config. A config that **raises** a cap is held as pending: the node emits `caps_pending` and applies the raise only if its physical button is pressed within 60 s, otherwise `config_rejected` with `caps_not_confirmed` (WS-STP-02). The UI shows "press the button on the node now". `tz` comes from the server's Settings timezone, and `rack_peers` (rack node only) lists the node ids on its rack. Targets and alert rules stay server-side.
+The rack node's config also carries `rack_peers: ["hc-unit-…", …]`. `schedules` is keyed by light group (up to 4 on the rack node, 01 §3.1). The node validates, applies and persists, then echoes `reported` with the same `rev`, or emits `config_rejected` with reasons. Caps can be **lowered** by any accepted config. A config that **raises** a cap is held as pending: the node emits `caps_pending` and applies the raise only if its physical button is pressed within 60 s, otherwise `config_rejected` with `caps_not_confirmed` (WS-STP-02). The UI shows "press the button on the node now". `tz` comes from the server's Settings timezone, and `rack_peers` lists the node ids on its rack. Targets and alert rules stay server-side.
 
 ### `cmd` / `cmd/result`
 `{ "req": "c0ffee01", "cmd": "calibrate_ph", "args": { "step": "capture", "buffer": 4.01 } }`
 → `{ "req": "c0ffee01", "ok": true, "data": { … } }`
-Commands: `calibrate_ph`, `calibrate_ec`, `calibrate_channel` (doser ml/s), `job_start`, `job_cancel`, `job_approve`, `safety_ack`, `safety_silence`, `test_mode`, `maintenance` (`{ "scope": "leak_tray_2" | "all_t1", "minutes": 30 }`, `minutes: 0` = end now), `identify`, `reboot`, `ota` (v2).
+Commands: `calibrate_ph`, `calibrate_ec`, `calibrate_channel` (doser ml/s), `job_start`, `job_cancel`, `job_approve`, `safety_ack` (`{ "scope": "latch" }` by default, or `{ "scope": "cap", "entity": "part_a" }` to clear a hit hard cap, WS-STP-02), `safety_silence`, `test_mode`, `maintenance` (`{ "scope": "leak_tray_2" | "all_t1", "minutes": 30 }`, `minutes: 0` = end now), `identify`, `reboot`, `ota` (v2).
 
 ## 4. Discovery & adoption
 

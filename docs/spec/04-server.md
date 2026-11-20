@@ -36,7 +36,7 @@ Node 22 LTS, TypeScript, Fastify, MQTT.js, Drizzle on Postgres/Timescale, Zod sc
 | `photos` | Upload, thumbnails, attach to plants, systems, vessels, batches, journal entries, health issues |
 | `config` | Builds `config/desired` (including `interlock_peers` derived from bindings, `rack_peers` from the rack assignment, and `tz` from the Settings timezone), tracks the reported rev |
 | `rules` | Targets, staleness, built-in alerts. Opens and closes alerts. |
-| `notify` | Channels: **Gotify**, **PWA web push**, **Discord webhook** (each optional, set in Settings, each with a **Send test**; at least one must be configured and test-sent before a node with a leak sensor or water mover can be adopted, WS-ALR-05). Deep links into the app, dedup, quiet hours, daily digest, critical re-notify (WS-ALR-01). Pings **healthchecks.io** as the dead-man switch (WS-ALR-04). |
+| `notify` | Channels: **Gotify**, **PWA web push**, **Discord webhook** (each optional, set in Settings, each with a **Send test**; at least one of Gotify or PWA push must be configured and test-sent before a node with a leak sensor or water mover can be adopted, WS-ALR-05; Discord is a mirror and doesn't count). Deep links into the app, dedup, quiet hours, daily digest, critical re-notify (WS-ALR-01). Pings **healthchecks.io** as the dead-man switch (WS-ALR-04). |
 | `maintenance` | Log entries (incl. every dose: product, ml, volume, pH/EC before and after), manual readings, "days since" |
 | `care` | Care rules → tasks with due dates (refill, change, flush, clean, pH/EC adjust, calibrate, check, water, fertilize, repot, …) for systems, plants and propagation vessels, incl. **anything with no node** (§4a). Feeds the daily digest. |
 | `automation` | **Addon orchestration** (§5). Disabled entirely until an addon is adopted. |
@@ -52,9 +52,9 @@ rack(id, location_id, name, dims_cm)
 containment(id, rack_id, tier: t1|t2, capacity_l, serves jsonb)
 fixture(id, light_group_id, kind, mount: overhead|vertical|side, watts, scene_pos)
 light_group(id, rack_id, name, plug_entity, dim_entity?, schedule jsonb)
-system(id, location_id, rack_id?, type, template_version, name, status: commissioning|active|retired, container jsonb, layout jsonb, water_risk_override: none|static|active|null)   -- container + layout live here; sites hang off the system. rack_id set ⇒ location_id = the rack's
-reservoir(id, system_id, name, volume_l, volume_curve jsonb, targets_mode: intersect|manual)   -- single-container systems: volume_l follows system.container.volume_l (same transaction); multi-container (RDWC) revisited at M7
-site(id, system_id, reservoir_id?, site_key, pos jsonb, status: active|removed)   -- reservoir_id is null for soil_pot; "empty" = no open placement (derived, not a status)
+system(id, location_id, rack_id?, type, template_version, name, status: commissioning|active|retired, container jsonb, layout jsonb, water_risk_override: none|static|active|null, notes?, retired_at?)   -- container + layout live here; sites hang off the system. rack_id set ⇒ location_id = the rack's. `template_version` is added at M6. App v1 accepts only `static` or null for `water_risk_override`; `active` comes with M7
+reservoir(id, system_id, name (defaults to the system name), volume_l, volume_curve jsonb, targets_mode: intersect|manual)   -- `volume_curve` is added at M8 and `targets_mode` at M5. Single-container systems: volume_l follows system.container.volume_l (same transaction); multi-container (RDWC) revisited at M7
+site(id, system_id, reservoir_id?, site_key, pos jsonb, status: active|removed)   -- `pos` is added at M6. reservoir_id is null for soil_pot; "empty" = no open placement (derived, not a status)
 plant(id, name, species_id, cultivar, origin: seed|cutting|division|bought, origin_batch_id?, parent_plant_id?, acquired_at, status: alive|dead|given_away|composted|lost, ended_at?, end_reason?, care_overrides jsonb)
 placement(plant_id, target_type: site|vessel, target_id, valid_from, valid_to?)   -- several plants per site/vessel allowed
 plant_stage(plant_id, stage, time)
@@ -66,7 +66,7 @@ journal_entry(id, plant_id, time, text)
 vessel(id, location_id, name, kind, medium, status: active|archived)  -- propagation
 seed_batch(id, vessel_id, species_id, cultivar, seed_source, sown_at, sown_count, pretreatment jsonb, status: active|done)
 batch_count(batch_id, time, sprouted, alive)
-species(id, source: builtin|user, names jsonb, kind: hydro|soil|both, stages jsonb, profiles jsonb)
+species(id, source: builtin|user, data jsonb, file_hash?, edited_at?)   -- data = the species document (names, kind: hydro|soil|both, stages, profiles); builtin rows sync from data/species/*.yaml (D20)
 photo(id, owner_type, owner_id, taken_at, file, thumb, caption)
 tank(id, rack_id, kind: clean|dirty|dose_bottle, liquid?, capacity_l)
 device(id, role, name, status, rack_id, scene_pos, scene_rot, last_meta jsonb, adopted_at, retired_at?)
@@ -83,8 +83,9 @@ care_rule(id, scope_type: reservoir|site|plant|vessel|device|system, scope_id, k
 task(id, rule_id?, scope_type, scope_id, kind, due_at, state: open|done|snoozed|skipped, snoozed_until?, text, suggestion jsonb, done_at?, maintenance_id?)
 calibration(id, device_id, entity_id, time, points jsonb, slope_pct?)
 safety_test(id, device_id, entity_id, time, result)                   -- WS-VER-02
-commissioning(id, system_id|device_id, checklist jsonb, completed_at?) -- system: WS-VER-01 wet test; device: WS-VER-01b sensor-trigger checklist
--- water risk (06 §2): effective level = computed level (type + container volume_l + bound addons), raised by water_risk_override if that is stricter. The hand override can't go below the computed level; clearing it returns to the computed level (allowed, logged). A container change can lower the computed level.
+commissioning(id, system_id?, device_id?, kind: leak_test|t2_worksheet|sensor_checklist, passed_at, note, data jsonb)   -- exactly one of system_id/device_id is set. System items: `leak_test` (WS-VER-01 wet test) and `t2_worksheet` (T2 containment exists + §8 worksheet done, M7). Device items: `sensor_checklist` (WS-VER-01b). `data` holds e.g. `{ own_alarm: true }` for an off-rack `static` leak test. A leak test is **stale** when it predates the latest container change or the latest return to `commissioning` (06 WS-VER-01): a re-entry to `static` from `none` needs a new one, while a container change on an `active` system only shows a re-test warning. Created in full by app v1; `device_id` is unused until M5
+system_log(id, system_id, time, kind: override_changed|status_changed|layout_changed|container_changed|leak_test, data jsonb)   -- written in the same transaction as the change; plan 3's maintenance timeline shows these
+-- water risk (06 §2): effective level = computed level (type + container volume_l as free-water volume + bound addons; `soil_pot` is always `none`), raised by water_risk_override if that is stricter. The hand override can't go below the computed level; clearing it returns to the computed level (allowed, logged as `override_changed`). A container change can lower the computed level. A system at effective level `active` reaches status `active` only with both a `leak_test` and a `t2_worksheet` item; any rise to `active` returns it to `commissioning` (06 §2, WS-VER-01).
 ```
 
 **Targets attach to reservoirs, not devices**, so swapping a node keeps them. Readings are shown per reservoir by resolving the bindings at that point in time. Reservoir targets default to the intersection of its plants' effective care profiles (species stage profile + plant overrides). Retention: raw samples 30 days, 5-min aggregates 1 year, hourly forever.

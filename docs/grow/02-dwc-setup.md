@@ -11,7 +11,7 @@ Building a container, testing it, and transplanting into it. Electronics are opt
 | Air stones | 1 large disc (~125 mm) | 2 smaller stones, spread out | |
 | Silicone airline 4/6 mm + **check valve** + flow valve | 1 line | 2 lines (one per air stone) | |
 | Rubber bung / grommet for the **service port** | 1 | 1 | ~25 mm |
-| Shallow tray | 1 | 1 | ≥ 5 cm wider than the container, rim ≥ 2 cm ([WS-CON-01](../spec/06-water-safety.md)) |
+| Shallow tray | 1 | 1 | ≥ 5 cm bigger than the container on every side (≥ 10 cm wider and longer), measured at the tray floor; rim ≥ 2 cm ([WS-CON-01](../spec/06-water-safety.md)) |
 | Support | Stake + trellis string + clips (tall plants) | — | Indeterminate plants need 1.5–2 m of vertical space |
 
 Tools: hole saw or step drill, file or sandpaper, a marker, tape.

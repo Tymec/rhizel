@@ -39,7 +39,7 @@
 | `water_temp` | 10 s | — | Δ ≥ 0.1 °C or 60 s |
 | `ph`, `ec`/`tds` | 60 s cycle (§4) | 15 samples, trimmed mean | every cycle |
 | `level_*` | 1 s | 5 s debounce | on change + 5 min heartbeat |
-| `leak_*` | 50 ms poll + interrupt | 2 consecutive wet reads | on change, immediately |
+| `leak_*` | 50 ms poll + interrupt | 2 consecutive wet reads (≤ 100 ms debounce; the 100 ms stop budget in WS-STP-01 starts after it) | on change, immediately |
 | `room_climate` | 30 s | — | 60 s + VPD |
 | `flow_*` | pulse counter | 1 s window | 5 s while running |
 | proxied smart plug | 10 s poll | — | on change + 60 s |
@@ -99,12 +99,12 @@ Every value carries a quality flag: `ok`, `warming_up`, `uncalibrated`, `stale`,
 
 | ID | Requirement |
 |---|---|
-| FW-SAFE-01 | Implements WS-STP-01…07 and WS-BUS-01…04. WS-BUS-05 and WS-BUS-07 are FW-SAFE-07 and FW-SAFE-04; WS-BUS-06 is FW-SAFE-10. |
+| FW-SAFE-01 | Implements WS-STP-01…07 and WS-BUS-01…04. WS-BUS-05 and WS-BUS-07 are FW-SAFE-07 and FW-SAFE-04; WS-BUS-06 is FW-SAFE-10. It also owns WS-DET-06 on every water-mover node (circulator, doser, exchanger: run verification) and WS-DET-07 on the circulator (sump draw-down) and WS-ALR-02 (rack-node buzzer silence, 15 min, re-arms while wet). |
 | FW-SAFE-02 | Interlocks are declared in the profile/config as data, e.g. `fill_pump: requires [level_high:dry, bus:ok, source.clean_empty:false]`. One engine evaluates them all, for every actuator, every loop. |
 | FW-SAFE-03 | Hard caps (WS-STP-02) are kept in NVS together with the rolling 24 h counters. The counters survive reboots. |
-| FW-SAFE-04 | A remote ack is accepted only when every source reads OK. There is no force flag. Ack scope follows WS-BUS-07: a **source member's** latch clears only by its own button, or a remote ack while all of its own sources read OK. The **master's** latch clears by the rack button, or a remote ack while all of the master's own sources read OK; the master then re-powers the loop. While a member still holds its own source latch, the loop stays low and the master shows TRIPPED. An ack at the master never clears a member's source latch. With the server down, each latched node needs its own button press. |
+| FW-SAFE-04 | A remote ack is accepted only when every source reads OK. A hit hard cap (WS-STP-02) is cleared the same way, by `safety_ack` with `{ "scope": "cap", "entity": … }`. There is no force flag. Ack scope follows WS-BUS-07: a **source member's** latch clears only by its own button, or a remote ack while all of its own sources read OK. The **master's** latch clears by the rack button, or a remote ack while all of the master's own sources read OK; the master then re-powers the loop. While a member still holds its own source latch, the loop stays low and the master shows TRIPPED. An ack at the master never clears a member's source latch. With the server down, each latched node needs its own button press. |
 | FW-SAFE-05 | Test mode auto-expires after 10 min. |
-| FW-SAFE-06 | Maintenance mode (WS-MNT-*) is run by the node that owns the tray probes (the rack node). The timer runs locally and is stored in NVS, so a reboot can't leave a tray muted with no expiry. |
+| FW-SAFE-06 | Maintenance mode (WS-MNT-*) is run by the node that owns the tray probes, which is always the rack node (every tray and T2-containment probe is wired to it, WS-MNT-01). Addon-internal leak sensors are never in a maintenance scope. The timer runs locally and is stored in NVS, so a reboot can't leave a tray muted with no expiry. |
 | FW-SAFE-07 | Bus latching follows WS-BUS-05: members latch only their own sources. The master latches every trip it sees while supplying the loop, persists the latch in NVS, and re-powers the loop after boot only if no latch is stored. After re-powering following an ack, a loop that a member still holds low shows TRIPPED but does not latch the master again; the master latches again only on a new trip after the loop has been healthy. **Exception:** a trip from a tray in maintenance mode is latched by neither the source nor the master; it clears once the probe reads dry for ≥ 10 s (WS-MNT-02). |
 | FW-SAFE-08 | Cap raises (WS-STP-02) are held as *pending* until the node's **external button** (GPIO27, 01 §1) is pressed within 60 s. Lowering applies immediately. |
 | FW-SAFE-09 | Lights (rack node): only a **floor-sentinel** trip turns the light plugs off. When the trip clears, every light group returns to its schedule (on if inside the photoperiod). |

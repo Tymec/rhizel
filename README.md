@@ -1,6 +1,8 @@
 # hydro-core
 
-Modular ESP32 + MQTT monitoring and control for indoor home hydroponics: DWC buckets and Eurobox DWC now; a grow tower, NFT and RDWC later; plus dosing and automatic drain/refill addons. A self-hosted web app auto-discovers the nodes and also tracks every plant in the home (soil, water, propagation). Water safety comes first.
+Modular ESP32 + MQTT monitoring and control for indoor home hydroponics: static DWC systems (buckets and rectangular boxes) first; a grow tower, NFT and RDWC later; plus dosing and automatic drain/refill addons. A self-hosted web app auto-discovers the nodes and also tracks every plant in the home (soil, water, propagation). Water safety comes first.
+
+**Status: specs only, no code yet.** Start with the [Getting started](docs/grow/README.md#getting-started) path or the [Build template](docs/build-template.md); the plan for the first code is in [Implementation plans](docs/superpowers/plans/README.md).
 
 ## Spec
 0. [Overview, architecture & decisions](docs/spec/00-overview.md)
@@ -23,7 +25,7 @@ Modular ESP32 + MQTT monitoring and control for indoor home hydroponics: DWC buc
 - [Grow guides](docs/grow/README.md) — germination, DWC setup, maintenance, light & crop basics
 
 ## Designs
-- [App v1 — plant manager](docs/superpowers/specs/2026-11-20-plant-app-v1-design.md) — the first software milestone (MA)
+- [App v1 — plant manager](docs/superpowers/specs/2026-11-20-plant-app-v1-design.md) — the first software milestone after the repo scaffold (MA, after M0)
 - [Implementation plans](docs/superpowers/plans/README.md) — app v1 is built in three plans; plans 2 and 3 are written after plan 1 is built
 
 ## Plans
