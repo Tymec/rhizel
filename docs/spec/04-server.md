@@ -1,0 +1,194 @@
+# hydro-core — Server & Web UI Spec
+
+> Status: DRAFT v0.3 (2026-11-20). Milestone **MA (app v1)** builds the parts that need no node first: locations, plants, propagation, species, photos, care tasks, manual logs and notifications. Full design: [app v1 design](../superpowers/specs/2026-11-20-plant-app-v1-design.md).
+
+## 1. Deployment
+
+**Host:** any small amd64 Linux box running Docker. amd64-only images are fine.
+
+`deploy/docker-compose.yml`:
+
+| Service | Image | Notes |
+|---|---|---|
+| `mosquitto` | eclipse-mosquitto:2 | Password file + ACL, persistence on, 1883 published on the host's IP. (Reuse an existing broker if one exists; see Q9.) Added at M2; app v1 doesn't need it. |
+| `db` | timescale/timescaledb (pg16+) | Volume-backed. `shared_buffers` ≈ 256 MB. |
+| `server` | built from repo | Fastify API + MQTT ingest + automation + WebSocket + serves the built web UI |
+
+- Resource budget: ≤ 1.5 GB RAM total, < 5% CPU at idle.
+- Nodes reach the broker by **IP** (DHCP reservation for the host). mDNS is unreliable across bridges.
+- **HTTPS:** the server speaks plain HTTP inside Docker, behind a reverse proxy that terminates TLS on an internal hostname (resolved by the LAN DNS and over the VPN). The public base URL is config (deep links, notification click URLs, web-push subscriptions). Trusted-proxy, secure-cookie and WebSocket-upgrade handling must work behind the proxy. No hostnames in the repo.
+- **Photos** live on a Docker volume; metadata in Postgres.
+- Backups: a host-level snapshot (e.g. a hypervisor backup of the VM/container), plus a nightly `pg_dump` to a mounted volume. The photo volume is backed up too.
+- Shutdown or upgrade of the server has **no safety impact** (R1). Only history and automation pause.
+
+## 2. Backend
+
+Node 22 LTS, TypeScript, Fastify, MQTT.js, Drizzle on Postgres/Timescale, Zod schemas from `packages/protocol`. Single user, password from env, session cookie, reached over the LAN or a VPN (e.g. Tailscale) behind the reverse proxy. The app never trusts proxy headers for auth, so adding Cloudflare Access later is purely additive.
+
+| Module | Responsibility |
+|---|---|
+| `ingest` | Subscribe `hydrocore/#`, validate (invalid → log + counter, never crash), write samples, live cache, WS fan-out |
+| `registry` | Devices, entities, meta history, adoption. Retiring a device clears its retained `job/+` messages. |
+| `model` | Physical model: **locations (rooms)**, racks, systems (from templates), reservoirs, sites, tanks, **bindings** (07 §1) |
+| `plants` | Plants, placements, stage history, journal, health issues + treatments, health score, harvests + stats (07 §1b) |
+| `propagation` | Propagation vessels, seed batches, sprout counts, graduating seedlings into plants (07 §1b) |
+| `species` | Built-in species files + user species and edits, per-stage care profiles (D20) |
+| `photos` | Upload, thumbnails, attach to plants, systems, vessels, batches, journal entries, health issues |
+| `config` | Builds `config/desired` (including `interlock_peers` derived from bindings, `rack_peers` from the rack assignment, and `tz` from the Settings timezone), tracks the reported rev |
+| `rules` | Targets, staleness, built-in alerts. Opens and closes alerts. |
+| `notify` | Channels: **Gotify**, **PWA web push**, **Discord webhook** (each optional, set in Settings, each with a **Send test**; at least one must be configured and test-sent before a node with a leak sensor or water mover can be adopted, WS-ALR-05). Deep links into the app, dedup, quiet hours, daily digest, critical re-notify (WS-ALR-01). Pings **healthchecks.io** as the dead-man switch (WS-ALR-04). |
+| `maintenance` | Log entries (incl. every dose: product, ml, volume, pH/EC before and after), manual readings, "days since" |
+| `care` | Care rules → tasks with due dates (refill, change, flush, clean, pH/EC adjust, calibrate, check, water, fertilize, repot, …) for systems, plants and propagation vessels, incl. **anything with no node** (§4a). Feeds the daily digest. |
+| `automation` | **Addon orchestration** (§5). Disabled entirely until an addon is adopted. |
+| `jobs` | Job queue per water mover. Tracks node `job/<mover>` messages. Raises a `warning` for any retained `running` job from a node that has been offline for more than 5 min. Enforces one job per reservoir at a time and quiet hours (WS-NOI-04). |
+| `rpc` | `cmd` ↔ `cmd/result` by `req`, 30 s timeout |
+| `safety-view` | Aggregates `safety` from all nodes. Flags bus disagreement (WS-BUS-03) and the dead-man check (WS-ALR-04). Attributes a bus trip to a tray in maintenance mode from the rack node's `safety.maintenance` array, so that trip is a `warning` (WS-ALR-01). |
+
+## 3. Data model (sketch)
+
+```
+location(id, name, sort, notes)                                       -- a room
+rack(id, location_id, name, dims_cm)
+containment(id, rack_id, tier: t1|t2, capacity_l, serves jsonb)
+fixture(id, light_group_id, kind, mount: overhead|vertical|side, watts, scene_pos)
+light_group(id, rack_id, name, plug_entity, dim_entity?, schedule jsonb)
+system(id, location_id, rack_id?, type, template_version, name, status: commissioning|active|retired, container jsonb, layout jsonb, water_risk_override: none|static|active|null)   -- container + layout live here; sites hang off the system. rack_id set ⇒ location_id = the rack's
+reservoir(id, system_id, name, volume_l, volume_curve jsonb, targets_mode: intersect|manual)   -- single-container systems: volume_l follows system.container.volume_l (same transaction); multi-container (RDWC) revisited at M7
+site(id, system_id, reservoir_id?, site_key, pos jsonb, status: active|removed)   -- reservoir_id is null for soil_pot; "empty" = no open placement (derived, not a status)
+plant(id, name, species_id, cultivar, origin: seed|cutting|division|bought, origin_batch_id?, parent_plant_id?, acquired_at, status: alive|dead|given_away|composted|lost, ended_at?, end_reason?, care_overrides jsonb)
+placement(plant_id, target_type: site|vessel, target_id, valid_from, valid_to?)   -- several plants per site/vessel allowed
+plant_stage(plant_id, stage, time)
+harvest(id, plant_id, time, count?, weight_g?, quality?, note)
+health_issue(id, plant_id, kind: pest|disease|deficiency|damage|other, name, severity, started_at, resolved_at?, note)
+treatment(id, health_issue_id, time, what, note)
+health_score(plant_id, time, score)                                   -- 1–5
+journal_entry(id, plant_id, time, text)
+vessel(id, location_id, name, kind, medium, status: active|archived)  -- propagation
+seed_batch(id, vessel_id, species_id, cultivar, seed_source, sown_at, sown_count, pretreatment jsonb, status: active|done)
+batch_count(batch_id, time, sprouted, alive)
+species(id, source: builtin|user, names jsonb, kind: hydro|soil|both, stages jsonb, profiles jsonb)
+photo(id, owner_type, owner_id, taken_at, file, thumb, caption)
+tank(id, rack_id, kind: clean|dirty|dose_bottle, liquid?, capacity_l)
+device(id, role, name, status, rack_id, scene_pos, scene_rot, last_meta jsonb, adopted_at, retired_at?)
+entity(device_id, entity_id, kind, class, unit, meta jsonb)
+binding(device_id, entity_id, target_type: reservoir|system|rack|tank, target_id, role, valid_from, valid_to?)
+sample(time, device_id, entity_id, value, quality)                    -- hypertable
+event(time, device_id, type, entity_id?, data jsonb)
+job(id, device_id, type, target_id, args jsonb, state, run_level, created_by: user|automation, reason?, started_at, ended_at)
+target(reservoir_id, metric, min, max, warn_band, min_duration_s, enabled)
+alert(id, scope_type, scope_id, kind, severity, opened_at, closed_at?, acked_at?, last_value)
+maintenance(id, scope_type: system|reservoir|site|plant|vessel|device, scope_id, kind, time, data jsonb, note, source: user|automation|node)
+manual_reading(id, scope_type: system|reservoir|site|plant|vessel, scope_id, time, metric, value, note)   -- pen checks, systems without a node
+care_rule(id, scope_type: reservoir|site|plant|vessel|device|system, scope_id, kind, trigger jsonb, lead_time_s, enabled, source: template|user)
+task(id, rule_id?, scope_type, scope_id, kind, due_at, state: open|done|snoozed|skipped, snoozed_until?, text, suggestion jsonb, done_at?, maintenance_id?)
+calibration(id, device_id, entity_id, time, points jsonb, slope_pct?)
+safety_test(id, device_id, entity_id, time, result)                   -- WS-VER-02
+commissioning(id, system_id|device_id, checklist jsonb, completed_at?) -- system: WS-VER-01 wet test; device: WS-VER-01b sensor-trigger checklist
+-- water risk (06 §2): effective level = computed level (type + container volume_l + bound addons), raised by water_risk_override if that is stricter. The hand override can't go below the computed level; clearing it returns to the computed level (allowed, logged). A container change can lower the computed level.
+```
+
+**Targets attach to reservoirs, not devices**, so swapping a node keeps them. Readings are shown per reservoir by resolving the bindings at that point in time. Reservoir targets default to the intersection of its plants' effective care profiles (species stage profile + plant overrides). Retention: raw samples 30 days, 5-min aggregates 1 year, hourly forever.
+
+## 4. Targets & alerting
+
+- Per-reservoir `min`/`max`, optional warn band, `min_duration_s` (default 10 min for chemistry, 0 for safety), and 5% hysteresis.
+- Built-in alerts: everything from WS-ALR-*, plus `node_offline`, `stale_entity`, `uncalibrated`, `calibration_due` (pH > 21 days), `probe_slope_low`, `pen_mismatch`, `air_pump_not_running`, `flow_fault`, `level_low`, `level_critical`, `suspected_leak` (WS-DET-05), `sensor_test_due` (WS-VER-02), `config_out_of_sync`, `cap_reached`, `job_failed`, `tank_empty/full`, `maintenance_expiring` (5 min before, with an "Extend 30 min" action; WS-MNT-03).
+- Severities: `info`, `warning`, `critical`. Critical alerts ignore quiet hours and re-notify until acked.
+
+### Default species profiles (starting points — tune per plant)
+The builtin library is per **species**, not per cultivar (the cultivar is set on the plant). The owner adds species in the UI. Example rows:
+| Profile | pH | EC (mS/cm) | Water °C |
+|---|---|---|---|
+| Tomato (*S. lycopersicum*) — vegetative | 5.8–6.3 | 1.5–2.0 | 18–22 |
+| Tomato — fruiting | 5.8–6.3 | 2.0–3.0 | 18–22 |
+| Pepper (*C. chinense*) — vegetative | 5.8–6.3 | 1.2–1.8 | 18–23 |
+| Pepper (*C. chinense*) — fruiting | 5.8–6.3 | 1.8–2.5 | 18–23 |
+| Alpine strawberry (*F. vesca*) | 5.5–6.2 | 0.8–1.4 | 16–21 |
+| Seedling / clone | 5.8–6.2 | 0.4–0.8 | 20–24 |
+
+The water °C column is the ideal range shown on charts. **Water-temperature alerts** use the realistic indoor defaults instead (warn 24 °C, critical 26 °C, Q6), so they don't fire all the time in a heated home.
+
+## 4a. Care tasks & reminders
+
+Tells the user **what to do and when** for every reservoir, plant and node. It also covers **everything with no node at all**: a Kratky bucket, a houseplant in a hydroculture pot (e.g. LENI, with a float indicator), soil pots, plants living in water, and propagation vessels. Alerts (§4) say "something is wrong now". Tasks say "this is due". A task is advice only. If an addon policy (§5) is enabled for the same job, the policy replaces the task.
+
+**Concepts**
+- **Care rule:** scope (reservoir, site, plant, propagation vessel, device, or system) + kind + trigger + lead time. The system template creates default rules (below). Every rule can be edited, disabled or added per reservoir or plant.
+- **Task:** one concrete instance with a due date: `open → done | snoozed | skipped`. Marking it **done** creates a `maintenance` entry, optionally with values (pH/EC measured, litres added, ml dosed). That entry resets interval rules and feeds the estimates.
+
+**Kinds:** `refill` / `top_up`, `reservoir_change`, `flush`, `clean`, `ph_adjust` (up/down), `ec_adjust` (add nutrients / dilute), `calibrate`, `check` (look at the level indicator, the roots, for pests), `stage` (e.g. "lower to NORMAL", "raise EC toward fruiting"), `water` (soil), `fertilize`, `repot`, `rotate`, `wipe_leaves`, `prune`, `treat`, `custom`.
+
+**Triggers**
+| Trigger | Example | Works without a node |
+|---|---|---|
+| Interval since the last matching maintenance | Change every 14 d. Flush every 4–6 weeks. Calibrate pH every 21 d. | ✔ |
+| Sensor / alert | `level_low` → refill. pH 6.6 > 6.3 → "add ~1.2 ml pH-down to 18 L". | — |
+| Estimate | Kratky: litres per day, learned from logged refills → "the Kratky bucket reaches MIN around Thursday" | ✔ |
+| Stage / date | 10 d after transplant: "check the roots, lower to NORMAL once they reach the water" | ✔ |
+| Manual reading | The user logs pH 6.7 while mixing → an immediate `ph_adjust` task | ✔ |
+| Custom one-off / recurring | "Wipe the houseplant's leaves every 3 weeks" | ✔ |
+
+**Generic rule (WS-DET-09):** every system at water-risk level `static` gets the task **"check that every tray is dry"** every 2 d while no rack-node leak probe covers it (06 §3).
+
+**Template defaults**
+| System | Default rules |
+|---|---|
+| `dwc` with a node | Sensor-driven refill and pH/EC tasks. Change every 14 d. Calibrate every 21 d. Clean the air stones between grows. **While any plant placed in this reservoir is at the `seedling` stage:** check the level every 2 d, because the fixed level sensors sit at the established-plant marks and don't see a drop from SEEDLING to NORMAL (01 §2). |
+| `dwc` before its node exists | Check the level and pH/EC every 3 d. Change every 14 d. |
+| `kratky` | Check the level weekly. Top up **only to the mark below the net pot**, never to full once the roots have an air zone. Full change/flush every 4–6 weeks. |
+| `hydroculture` | Check the indicator every 5–7 d. At MIN, a two-step task: **wait 2–3 d → refill to OPT**. Flush every 4–6 weeks. |
+| `soil_pot` | Water every N days (species default, then learned from logged waterings). Fertilize every N weeks in the growing season. Check for pests every 2 weeks. Repot reminder yearly. |
+| `water_culture` | Change the water every 7 d. Top up as needed. |
+| Propagation vessel | Change the water (water/LECA), mist (cubes), check for roots. |
+
+**Amounts:** when the reservoir volume is known, the task text includes **litres to top up** (app v1). Every dose is logged (product, ml, volume, pH/EC before and after). **Suggested ml** of A/B for the target EC and of pH-down come later, computed from that logged history (same formulas as the doser).
+
+**Notifications** (through `notify`)
+- **Daily digest** at a user-chosen time: everything due today, with overdue items first. This is the "What should I do today?" list.
+- Sensor-driven tasks at `warning` go out immediately. Critical problems stay alerts (§4), never tasks.
+- Every notification **deep-links** to the task, where Done is one tap (with an optional quick-log form for values). **PWA push on Android** also shows Done · Snooze 1 d buttons; Gotify and Discord can't.
+- Overdue tasks come back in the next digest. After a configurable number of days they become a `warning`.
+- Reminders respect quiet hours. They're never critical.
+
+**Learning:** estimate triggers use the maintenance and manual-reading history (litres added vs days between refills), smoothed with an exponential moving average so they follow the seasons. The more you log, the better the "due" dates get.
+
+**UI:** a Tasks page (Today · Upcoming · Overdue), task chips on reservoir and plant cards and in the 3D scene, one-tap complete, and a rule editor per reservoir or plant.
+
+## 5. Automation (addons, M9+)
+
+Implements the "brain" side of 07 §3. It's built as **policies per reservoir**, each one independently switchable:
+
+| Policy | Inputs | Output |
+|---|---|---|
+| `ph_correct` | pH (fresh, calibrated, `q=ok`), volume | `dose ph_down`, small steps, mixing wait, max N per day |
+| `ec_correct` | EC25, volume, A:B ratio | `dose part_a` → wait → `dose part_b` |
+| `sterilize` | schedule, volume, target ppm | `dose hocl` + maintenance entry |
+| `top_up` | level / volume trend | `top_up` job, then hand off to `ec_correct` |
+| `reservoir_change` | schedule (e.g. 14 days) | `change` job → `ec_correct` + `ph_correct` |
+
+Guards (on top of the node's hard caps): no automation while any `safety` state ≠ ARMED on the rack, while the bound sensors are stale or uncalibrated, while a pen-mismatch alert is open, or during quiet hours (unless safety-related). Every automated decision is logged as an explanation, e.g. "pH 6.6 > 6.3, volume 18 L, dosing 1.2 ml pH-down (cap 5 ml/day, 2.4 used)".
+
+## 6. Web UI
+
+React + Vite, react-three-fiber + drei, TanStack Query, uPlot. Live updates over WebSocket. Mobile-first, installable **PWA**. English only for now, with every UI string in one place.
+
+1. **Scene (3D):** a procedural rack, trays, the light frame and fixtures (overhead panels, vertical tower bars). Systems are generated from template + `hint` (bucket, rect box, tower, NFT channels, RDWC with pipes, doser with bottles, exchanger with Clean/Dirty tanks).
+   - Water fill shows level or volume. Tint follows the worst alert. Badges show pH and EC.
+   - The light glows when on. Pumps animate when running. A **leak flashes red on the exact tray**.
+   - Click → side panel: live values, 24 h sparklines, alerts, "days since" chips, quick actions (identify, override, log maintenance, start a job).
+   - Edit mode: drag onto shelves, with snapping.
+2. **Dashboard (2D):** card grid per reservoir. Fallback for weak phones.
+3. **Safety:** rack-wide safety state, bus state per node, **maintenance mode** per tray (start / extend / end, countdown, also as a quick action on each container in the scene and the dashboard), last sensor test per probe, guided monthly test (WS-VER-02), commissioning checklists (WS-VER-01, WS-VER-01b), and a persistent banner while no push channel works (WS-ALR-05).
+4. **Reservoir detail:** charts, targets (by default the intersection of its plants' effective care profiles, with a warning when they conflict), a **site map** (grid, tower faces or single; click a pot to see or place its plants; harvests are logged on a plant in the site; a site with no open placement shows as empty), maintenance timeline, automation policies + decision log.
+5. **Device detail:** entities, bindings, calibration wizard (live stability), schedules, caps (raising one asks you to press the node's button within 60 s, WS-STP-02), run level, config sync, firmware.
+6. **Jobs:** queue and history. Approve or cancel (`confirm` run level).
+7. **Today / Tasks** (§4a; Today is the default landing page), **Alerts**, **Maintenance**, **Discovery/adoption wizard**, **Settings** (notification channels with **Send test**, digest time, quiet hours, units, timezone (this setting wins for the digest and quiet hours; the server's `TZ` env var is only the default until it's set), TDS scale, species editor, export CSV/JSON).
+8. **Plants:** grid/list filtered by room, system, species and status. **Plant detail:** timeline (stages, moves, photos, journal, health, harvests, care done, the reservoir's events), harvest stats, health issues, care profile + overrides. **Add plant:** one short form (what, origin, where now, stage).
+9. **Places:** rooms → racks → systems → sites, including soil pots and other systems off the rack.
+10. **Propagation:** vessels, seed batches, sprout counts, graduate wizard.
+
+## 7. Non-functional
+
+- Ingest ≥ 50 nodes × 20 entities at 1 msg/s.
+- UI latency < 2 s from publish.
+- Server or broker down → nodes keep every safety function. Automation and history pause. The dead-man alert comes from **healthchecks.io** when the server's pings stop (WS-ALR-04).

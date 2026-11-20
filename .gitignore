@@ -1,0 +1,23 @@
+# OS / editors
+.DS_Store
+.idea/
+.vscode/
+*.swp
+
+# Node / TS
+node_modules/
+dist/
+*.log
+.env
+.env.*
+!.env.example
+
+# PlatformIO
+.pio/
+firmware/include/secrets.h
+
+# KiCad
+*-backups/
+*.kicad_prl
+fp-info-cache
+_autosave-*

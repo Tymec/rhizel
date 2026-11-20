@@ -1,0 +1,168 @@
+# hydro-core — System Model & Addons
+
+> Status: DRAFT v0.3 (2026-11-20). Defines how DWC, RDWC, NFT, towers, addons, soil and water plants and propagation fit one model, so the future ones don't need a redesign.
+
+## 1. Two layers: physical model vs. nodes
+
+Nodes are *electronics*. The physical model is *water and plants*. They are kept separate and joined by **bindings**.
+
+```
+Location (room) ──► Rack ──► System ──► Reservoir   (water-holding types only: a connected
+      │                         │                      body of water, volume, targets)
+      │                         └──► Site            (a net pot / a pot position; the reservoir
+      │                                                 is optional, none for soil_pot)
+      ├──► free-standing System (soil pot, hydroculture pot) ──► Site
+      └──► Propagation vessel ──► Seed batch ── graduates into ──► Plant
+
+Plant (species, origin, stages, photos, health, harvests)
+      └── placed in (over time) ──► Site | Propagation vessel
+
+Nodes ── expose ──► Entities ── bound to ──► Reservoir / System / Rack / Tank
+                                (role in binding: "ph", "level_high", "fill_pump", ...)
+```
+
+- **Reservoir** = one connected body of water. pH, EC, temperature and targets belong here, not to a node. An RDWC is one reservoir that spans N buckets.
+- **Location** = a room. Racks, free-standing systems (a soil pot on a windowsill) and propagation vessels belong to one.
+- **Site** = one plant position (a net pot, a pot). Sites are generated from the container's **site layout** (§1a). A site can hold **several plants** (two cuttings in one vase). `site.reservoir_id` is null for types without a reservoir (`soil_pot`).
+- **Plant** = a first-class record: species, cultivar, origin, stage history, photos, journal, health and harvests (§1b). It is **placed in** a site or a propagation vessel, and its placement history is kept.
+- **Tank** = a non-growing vessel (doser bottle, Clean tank, Dirty tank).
+- **Fixture** = a light (or later a fan or heater) that serves one or more systems but isn't part of their water. A fixture has a **mount** (`overhead` on a frame, `vertical` bars around a tower, `side`) and a position. Several fixtures can serve one system (a tower lit by 4 vertical bars), and one fixture can serve several systems (one panel over two buckets).
+- **Light group** = the unit of control. It's a set of fixtures switched by one plug and dimmed by at most one dimming channel, with **one schedule**. Photoperiod is set per light group, so plants with different needs can sit under different groups (Q5).
+- **Binding** = "entity `hc-unit-a1b2c3/ph` measures reservoir `R-1`", or "entity `hc-exch-…/fill_pump` fills reservoir `R-1`". Bindings are made in the UI (adoption wizard). Sensible defaults come from the node's preset.
+- When a node is swapped, its bindings move to the new one and the reservoir's history continues.
+- **A system needs no node.** Attaching a node later only adds bindings (§2).
+
+## 1a. Containers & site layouts
+
+A Eurobox is **not a different system** from a bucket. Both are `dwc`: one reservoir, no pumps, the same node and the same safety tier. What differs is the **container** (shape and size) and the **site layout** (how many plants sit where). Both are server-side data, not node properties.
+
+### Container
+```jsonc
+{ "shape": "round_tapered",            // round | round_tapered | rect | tube (tower) | channel (NFT)
+  "dims_mm": { "top_d": 300, "bottom_d": 260, "h": 360 },   // or { "l": 400, "w": 300, "h": 220 } for rect
+  "volume_l": 20,
+  "fill_mark_mm": 280,                 // max-fill line (WS-PRV-08)
+  "level_marks_mm": { "low": 180, "critical": 120 } }
+```
+Why shape matters beyond the 3D model:
+- **Litres per cm of height.** A tapered bucket loses fewer litres per cm near the bottom; a rectangular box is linear. This feeds level → volume (M8), and volume feeds dosing math and the HOCl dose.
+- **Buffer.** A shallow box holds less water per plant, so EC, pH and temperature move faster and the level drops faster. Default alert durations and top-up reminders scale with **litres per plant** (see the guideline below).
+
+### Site layout (templates)
+| Layout | Used by | Parameters | Site IDs |
+|---|---|---|---|
+| `single` | DWC bucket | — | `S1` |
+| `grid` | Eurobox, any rect DWC lid, ebb & flow | `rows`, `cols`, `pitch_mm`, `pot_mm`, `margin_mm` | `R1C1` … `R{r}C{c}` |
+| `channels` | NFT | `channels`, `sites_per_channel`, `pitch_mm` | `CH1-03` |
+| `tower` | Grow tower | `faces` (or columns), `levels`, `pot_mm`, `stagger` | `A1` … (face letter + level from the bottom) |
+| `custom` | Anything odd | explicit list of `{id, x, y, z}` | free |
+
+- Choosing a layout generates the sites, positions them on the 3D model, and validates the geometry. Pots must fit the lid with `margin_mm` to the wall, and the UI warns when spacing is below the crop's minimum.
+- A site can be **empty** (hole plugged, or no plant placed yet), so a 2×3 lid with 5 plants is fine. "Empty" means the site has no open placement. It is derived from placements, not a status. (`site.status` is only `active | removed`.)
+- **Changing the layout later** (re-drilled lid) keeps the old sites' history; they're marked `removed`.
+
+### Mixed plants in one reservoir
+All sites in a reservoir share **one water**, so they share **one set of targets**.
+- Each plant has its own species + cultivar + stage (strawberry 'Alexandria' next to 'Mignonette' is fine, and so is a tower with lettuce next to basil).
+- **The reservoir's targets default to the intersection of its plants' care-profile ranges.** If the intersection is empty or narrower than a set minimum (e.g. pH band < 0.3), the UI warns: "these plants don't belong in the same water".
+- Stage is per plant, but the nutrient strength is per reservoir. When stages differ, the UI uses the **majority stage** and shows which plants are off-profile.
+- Disease is shared too. Root rot affects every site in the reservoir, so plant-level health notes link back to the reservoir timeline.
+
+### What the node reports vs. what the server owns
+The node is electronics, and it can be moved to another box tomorrow. So:
+- A node *may* carry a **suggestion** in `meta.hint.container` / `meta.hint.layout` (set in its build profile or captive-portal setup, e.g. `{ "layout": { "type": "grid", "rows": 2, "cols": 3 } }`).
+- The server uses it **only as the default in the adoption wizard**. After adoption, container and layout live on the server's **`system`** record (sites hang off the system) and are edited in the UI. For a single-container system, the reservoir's `volume_l` follows `container.volume_l` on every container change, and a container change is re-checked against the layout. Multi-container systems (RDWC) are revisited at M7. A different hint from the node later is shown as "node suggests a different layout", never applied silently.
+
+### Sizing guideline (shown in the UI when choosing a layout)
+| Crop | Min pitch | Min water per plant |
+|---|---|---|
+| Alpine / wild strawberry | 12–15 cm | ~1.5–2 L |
+| Lettuce / herbs | 15–20 cm | ~1–2 L |
+| Pepper / tomato | 1 per container | ≥ 15–20 L |
+
+## 1b. Plants & propagation
+
+- **Origin:** `seed` (graduated from a seed batch), `cutting` or `division` (optionally linked to its **mother plant**), or `bought`. The starting stage defaults from it (seed → `germinating`, cutting → `rooting`, bought → chosen in the form).
+- **Placement** is a history. Normally a plant moves once, from a propagation vessel into a system, and stays. Moving between systems is possible but rare; a new crop normally gets a new container.
+- **End of life** (`dead`, `given_away`, `composted`, `lost`) keeps all history.
+- **Propagation vessels** are temporary (a rockwool tray, a LECA jar, a glass of water). When the last plant leaves, the UI offers to archive the vessel.
+- **Seed batches** record the sown count, pretreatment (stratification, soaking) and a time series of sprouted/alive counts. **Graduating** turns chosen seedlings into plants and records the rest as given away or composted, so germination and survival rates stay.
+- **Species** come from built-in files in the repo plus user-made species and edits (D20). A plant's effective care profile = its species' stage profile + its own overrides.
+
+Full detail: [app v1 design §5](../superpowers/specs/2026-11-20-plant-app-v1-design.md).
+
+## 2. System types
+
+| Type | Reservoirs | Typical nodes | Water movers | Specific safety |
+|---|---|---|---|---|
+| `dwc` | 1 per container | 1 `unit` | none | Simplest. No penetrations at all (WS-PRV-03). Covers buckets (`single` layout) and Euroboxes or other rect boxes (`grid` layout). |
+| `rdwc` | 1 (spans control bucket + N buckets) | `unit` on the control bucket + `circulator` + optional `satellite` per bucket | return pump | Penetrations unavoidable: WS-PRV-04 for each one. The whole connected volume is gravity-releasable, so containment option A or B (06 §2.2) is decided **before** building. Option B adds fail-closed valves with position feedback. A level differential between buckets = blocked line. |
+| `nft` | 1 sump | `unit` + `circulator` | supply pump | Flow verification is mandatory: a stopped pump dries roots in minutes (warning → critical). Channel overflow sensor at the outlet end. Sump draw-down check (WS-DET-07). One shallow tray under the full footprint (06 §2.1). |
+| `tower` | 1 sump | `unit` + `circulator` (+ `satellite` at the top) | lift pump | Sump with no below-waterline penetrations (WS-CON-03b), one tray under tower + sump, sump draw-down check (WS-DET-07). Top overflow sensor. Splash-free return (WS-NOI-03). Pump on/off schedule with night-off option. **Lighting:** vertical LED bars around the tower (its own light group). Overhead panels can't light the sides of a 1–1.5 m column. |
+| `kratky` | 1 per container | **none** (passive), optional `unit` later | none | No air, no pump. The water level drops on purpose to form the root air zone. Monitoring is by manual readings and care tasks (04 §4a). |
+| `hydroculture` | 1 per pot | **none** (passive) | none | A decorative pot with an inner culture pot, clay pebbles and a float indicator (MIN/OPT/MAX), e.g. LENI. Typically a houseplant. Care tasks only (04 §4a). |
+| `soil_pot` | none (1 pot) | **none**, optional `soil` node later (capacitive moisture, light, temp/RH) | none | Not hydroponics. Care tasks: water, fertilize, repot, pests. **No automatic watering** unless it meets 06 (a watering pump is a water mover). |
+| `water_culture` | 1 per vessel | **none** | none | A plant living long-term in water (not propagation). Care tasks: change and top up the water. |
+| `dutch_bucket`, `ebb_flow`, … | — | — | — | Added later by writing a preset + a 3D model, with no protocol changes |
+
+The server treats system types as **templates**: required bindings (once a node is attached), default targets, default care rules, a 3D model generator, and a list of applicable safety requirements. **No system needs a node to go `active`.** Status follows the **water-risk level** (06 §2), which the server computes from the type, the container volume and the bound addons: level `none` (e.g. `soil_pot`, `hydroculture`, a small `water_culture`) goes `active` as soon as it's created; level `static` (e.g. `dwc`, `kratky`) and `active` stay `commissioning` until their checklist is done (the WS-VER-01 leak test; level `active` also the T2 worksheet item). Attaching a node later never changes the system's status. Instead, each device or binding needs its own sensor-trigger checklist (WS-VER-01b) before it counts for alerts or interlocks. The pumped types (`rdwc`, `nft`, `tower`) are **not creatable in app v1**. They are enabled at M7 and are level `active`, so they need the T2 containment + §8 max-release worksheet checklist item before `active` (WS-CON-03). They can't run their pumps until their circulator node is adopted and commissioned. Systems without a node are tracked through manual readings and care tasks.
+
+## 3. Addons
+
+Addons are nodes that **serve** reservoirs. Like a multi-material unit on a 3D printer, they're optional, plug into the existing ecosystem, and the server orchestrates them.
+
+### 3.1 Doser (`role: doser`)
+- **Hardware (outline):** peristaltic pumps (12 V DC, MOSFET-switched; stepper-driven later for precision). **The board is built with 6 channel outputs, and 4 are fitted at first** (D14):
+
+  | Ch | Liquid | Why |
+  |---|---|---|
+  | 1 | `part_a` | Base nutrient, raises EC |
+  | 2 | `part_b` | Base nutrient, always paired with A (A → mix → B) |
+  | 3 | `ph_down` | **This is the "X".** In DWC with fruiting plants, pH almost always drifts **up**, so pH-down is the corrective you'll actually use. |
+  | 4 | `hocl` | Sterilization, dosed on a schedule and by volume |
+  | 5 | *spare* → `cal_mag` | Fit it if fruiting crops show calcium problems (blossom end rot) or you use soft or RO water |
+  | 6 | *spare* → `ph_up` / 3rd nutrient part | `ph_up` is rarely needed. If you switch to a 3-part line (e.g. Terra Aquatica TriPart: Grow/Micro/Bloom), this becomes the third part. |
+
+  The liquid on each channel is **config, not code**. Adding a channel means plugging in a pump and naming it in the UI. Each bottle has a `low` level sensor. Every channel has its own outlet line (WS-PRV-10).
+- **One doser can serve several reservoirs:** either one line per (channel × reservoir), or a later valve-manifold design. The routing is a binding: `channel part_a → reservoir R-1 via line 1`.
+- **Calibration:** ml per second (or per step) per channel, measured in the UI with a measuring cylinder.
+
+**Control split (R2):**
+| Server (brain) | Doser firmware (guarded executor) |
+|---|---|
+| Reads fresh, calibrated pH/EC/volume for the reservoir | Executes `dose {channel, line, ml}` only if every local check passes |
+| Computes a **conservative** dose: moves only a fraction of the way to target, using reservoir volume | Per-channel caps: max ml per dose, per reservoir per 24 h, min interval (WS-STP-02) |
+| Waits for mixing (e.g. 15 min with aeration on), re-measures, repeats | Refuses while: the bus is TRIPPED, the bottle is `low`, or the target reservoir node is offline (its LWT says `offline`, or any bound state is older than `max_age_s`) or its readings are stale (it subscribes to the bound unit node's state and `status`) |
+| Never doses A and B back-to-back (A → mix wait → B). Never doses `ph_down` and `hocl` within the same mixing window. | Logs every dose as an event with the actual ml |
+| HOCl: dosed from **schedule + reservoir volume + target ppm**, not from a sensor (optional ORP later). Every dose auto-creates a `sterilize` maintenance entry. | Daily HOCl cap computed from the reservoir volume set in config |
+| Locks out dosing if pH calibration is overdue, or the pH probe slope < 85% | — |
+
+Rollout per WS-VER-03: `simulate` → `confirm` → `auto`.
+
+### 3.2 Exchanger (`role: exchanger`) — drain/refill, robot-mop style
+- **Hardware (outline):** a Clean tank (finite, filled by hand, WS-PRV-01) and a Dirty tank (emptied by hand). A drain pump (reservoir → Dirty) and a fill pump (Clean → reservoir), both 12 V DC with flow sensors. Sensors: Clean `empty`, Dirty `full`, **and the served reservoir's `level_high` wired to the exchanger** (WS-STP-03).
+- **Tank sizing rule:** Dirty capacity ≥ the largest reservoir it serves (a drain must never stop halfway because Dirty is full). Clean capacity ≤ what its T2 containment can absorb (WS-PRV-02).
+- **Jobs** (long-running and cancellable, progress reported):
+  - `drain {reservoir, to: "critical" | litres}`
+  - `fill {reservoir, to: "high" | litres}`
+  - `change {reservoir}` = drain → (optional rinse) → fill → hand off to the doser to mix → `reservoir_change` maintenance entry
+  - `top_up {reservoir}` = fill with plain water to the normal mark (EC drift correction then comes from the doser)
+- **Volume accounting:** the flow meter counts litres in and out. A mismatch with the level-sensor transitions → fault (possible leak, WS-DET-05).
+- Drain and fill never run at the same time on the same reservoir. Both stop on bus trip, on `full`/`high`, on a volume cap, or on a time cap.
+
+### 3.3 Generic addon contract
+Any future addon (auto top-off from a single tank, chiller, CO₂, camera, …) must:
+1. Be a hydro-core node with its own `meta` (role + entities + capabilities).
+2. Declare which **binding roles** it needs (`fills: reservoir`, `doses: reservoir`, `measures: reservoir`, …).
+3. Expose long-running operations as **jobs** (03 §3).
+4. If it moves water: meet every `WS-STP-*` and `WS-BUS-*` requirement, and ship a §8 max-release worksheet.
+
+## 4. Continuous volume sensing (needed by addons)
+
+Dosing math and exchange accounting need **litres**, not just low/critical switches.
+
+- Candidate A ⚠: a **bubbler** sensor. A thin air line tapped off the existing air pump (needle valve) runs to the bottom of the reservoir, and a differential pressure sensor at the top measures back-pressure ∝ water depth. No electronics in the water, no penetration, and the air purge stops the tube clogging. Depth → litres via a per-container lookup table (tapered buckets).
+- Candidate B: a hydrostatic pressure sensor in a still tube (drifts as the trapped air dissolves).
+- Candidate C: ToF distance sensor under the lid (condensation risk).
+
+Decision at **M8**, before the doser (M9). Until then, switches + manual volume entry.
