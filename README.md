@@ -12,6 +12,10 @@ Modular ESP32 + MQTT monitoring and control for indoor home hydroponics: DWC buc
 6. [**Water safety**](docs/spec/06-water-safety.md) — overrides everything else
 7. [System model & addons](docs/spec/07-system-model.md)
 
+## Your build
+- [Build template](docs/build-template.md) — copy to `docs/local/` and fill in your space, containers, plants and lights (kept out of git)
+- [Getting started](docs/grow/README.md#getting-started) — the order to do things in, from nothing to a running grow
+
 ## Hardware
 - [Pinout & circuit blocks](hardware/pinout.md)
 
