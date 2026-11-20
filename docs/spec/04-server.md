@@ -101,8 +101,8 @@ The builtin library is per **species**, not per cultivar (the cultivar is set on
 |---|---|---|---|
 | Tomato (*S. lycopersicum*) — vegetative | 5.8–6.3 | 1.5–2.0 | 18–22 |
 | Tomato — fruiting | 5.8–6.3 | 2.0–3.0 | 18–22 |
-| Pepper (*C. chinense*) — vegetative | 5.8–6.3 | 1.2–1.8 | 18–23 |
-| Pepper (*C. chinense*) — fruiting | 5.8–6.3 | 1.8–2.5 | 18–23 |
+| Pepper (*C. annuum*, *C. chinense*) — vegetative | 5.8–6.3 | 1.2–1.8 | 18–23 |
+| Pepper (*C. annuum*, *C. chinense*) — fruiting | 5.8–6.3 | 1.8–2.5 | 18–23 |
 | Alpine strawberry (*F. vesca*) | 5.5–6.2 | 0.8–1.4 | 16–21 |
 | Seedling / clone | 5.8–6.2 | 0.4–0.8 | 20–24 |
 
