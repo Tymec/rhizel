@@ -366,4 +366,12 @@ describe("retiring", () => {
     expect((await api("GET", `/api/systems?location_id=${room}&include_retired=true`)).json()).toHaveLength(1);
     expect((await logs(s.id, "status_changed")).map((r) => r.data)).toEqual([{ from: "commissioning", to: "retired" }]);
   });
+
+  it("rejects a leak test on a retired system", async () => {
+    const s = await create(bucket());
+    expect((await api("POST", `/api/systems/${s.id}/retire`)).statusCode).toBe(200);
+    const res = await leakTest(s.id);
+    expect(res.statusCode).toBe(400);
+    expect(res.json().error.message).toBe("Retired systems have no leak test");
+  });
 });

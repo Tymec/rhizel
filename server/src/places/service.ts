@@ -31,6 +31,7 @@ export const MESSAGES = {
   onlyRaise: "The water-risk level can only be raised",
   noneOverride: "Clear the override instead of setting it to none",
   noLeakTest: "This system has no leak test",
+  retiredLeakTest: "Retired systems have no leak test",
   ownAlarm: "Confirm the battery water alarm is in place",
   gridNeedsRect: "Grid layouts need a rectangular container",
   rackOtherRoom: "The rack is in another room",
@@ -281,6 +282,7 @@ export async function changeLayout(db: Db, id: string, layout: Layout): Promise<
 export async function recordLeakTest(db: Db, id: string, input: LeakTestInput): Promise<SystemView> {
   return db.transaction(async (tx) => {
     const row = await lockSystem(tx, id);
+    if (row.status === "retired") throw invalid(MESSAGES.retiredLeakTest);
     // v1: only `static` has a wet test; `active` also needs the T2 worksheet, which comes with M7.
     if (effectiveRisk(row) !== "static") throw invalid(MESSAGES.noLeakTest);
     if (!row.rackId && input.own_alarm !== true) throw invalid(MESSAGES.ownAlarm);

@@ -1,6 +1,8 @@
 import { createBrowserRouter, Link, Outlet } from "react-router";
+import { ApiRequestError } from "./api/client";
 import { useMe } from "./api/queries";
 import { BottomNav } from "./components/BottomNav";
+import { errorText } from "./components/SaveForm";
 import { Login } from "./pages/Login";
 import { NewSystem } from "./pages/NewSystem";
 import { Places } from "./pages/Places";
@@ -12,11 +14,25 @@ import { System } from "./pages/System";
 import { strings } from "./strings";
 
 /** Logged-in layout. A 401 anywhere redirects to /login (see App.tsx). */
-function Shell() {
+export function Shell() {
   const me = useMe();
+  const unreachable = me.isError && !(me.error instanceof ApiRequestError && me.error.status === 401);
   return (
     <div className="shell">
-      <main className="content">{me.isSuccess ? <Outlet /> : <p className="page muted">{strings.loading}</p>}</main>
+      <main className="content">
+        {me.isSuccess ? (
+          <Outlet />
+        ) : unreachable ? (
+          <section className="page">
+            <p role="alert">{errorText(me.error)}</p>
+            <button type="button" onClick={() => void me.refetch()} disabled={me.isFetching}>
+              {strings.actions.tryAgain}
+            </button>
+          </section>
+        ) : (
+          <p className="page muted">{strings.loading}</p>
+        )}
+      </main>
       <BottomNav />
     </div>
   );

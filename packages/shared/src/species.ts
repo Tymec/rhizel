@@ -25,9 +25,15 @@ export const ProfileSchema = z.object({
 });
 export type Profile = z.infer<typeof ProfileSchema>;
 
+/** Ids that are routes in the UI ("new" is the Add species page). */
+export const RESERVED_SPECIES_IDS = ["new"] as const;
+
 export const SpeciesSchema = z
   .object({
-    id: z.string().regex(/^[a-z0-9-]+$/, "Use lowercase letters, digits and dashes"),
+    id: z
+      .string()
+      .regex(/^[a-z0-9-]+$/, "Use lowercase letters, digits and dashes")
+      .refine((id) => !(RESERVED_SPECIES_IDS as readonly string[]).includes(id), { message: "This id is reserved" }),
     names: z.object({ common: z.string().trim().min(1), latin: z.string().trim().min(1).optional() }),
     kind: z.enum(SPECIES_KINDS),
     stages: z

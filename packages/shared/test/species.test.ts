@@ -26,6 +26,9 @@ describe("SpeciesSchema", () => {
   it("rejects inverted ranges", () => {
     expect(SpeciesSchema.safeParse({ ...base, profiles: { seedling: { ph: [6.3, 5.8] } } }).success).toBe(false);
   });
+  it("rejects the reserved id 'new'", () => {
+    expect(SpeciesSchema.safeParse({ ...base, id: "new" }).success).toBe(false);
+  });
   it("rejects unknown stage names", () => {
     expect(SpeciesSchema.safeParse({ ...base, stages: ["seedling", "sprouting"] }).success).toBe(false);
     expect(SpeciesSchema.safeParse({ ...base, stages: ["rooting", "growing", "dormant"], profiles: {} }).success).toBe(true);
