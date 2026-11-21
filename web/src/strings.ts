@@ -52,6 +52,9 @@ export const strings = {
     comingSoon: "Coming soon.",
   },
   settings: {
+    appearance: "Appearance",
+    appearanceOptions: { system: "System", dark: "Dark", light: "Light" },
+    remindersNote: "Reminders show as dots in the app. The only push message is the daily digest.",
     species: "Species",
     speciesHint: "Built-in care profiles and your own species",
   },

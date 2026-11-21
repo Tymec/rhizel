@@ -1,38 +1,73 @@
+/* UI design §3: dark first, sage accent, Manrope. Light values under prefers-color-scheme and [data-theme]. */
 :root {
-  color-scheme: light dark;
-  --bg: #f6f7f4;
-  --surface: #ffffff;
-  --text: #17201a;
-  --muted: #5b6b60;
-  --border: #d9dfd8;
-  --accent: #2f7d4f;
-  --accent-text: #ffffff;
-  --danger: #b3261e;
-  --danger-bg: #fdecea;
-  --warn: #8a5a00;
-  --warn-bg: #fff4d6;
-  --radius: 12px;
+  color-scheme: dark;
+  --bg: #0f1210;
+  --surface: #191d1a;
+  --surface-2: #242925;
+  --line: #2c322d;
+  --text: #eef1ed;
+  --muted: #97a099;
+  --accent: #7dbb98;
+  --accent-text: #0f1a13;
+  --soft: #1f2c24;
+  --warn: #e2a265;
+  --warn-bg: #3a2a1b;
+  --danger: #ff8a80;
+  --danger-bg: #3a1714;
+  --scrim: rgb(0 0 0 / 0.45);
+  --shadow: 0 8px 28px rgb(0 0 0 / 0.35);
+  /* aliases used by plan 1 styles */
+  --border: var(--line);
+  --radius: 16px;
+  --radius-tile: 14px;
   --tap: 44px;
+  --tap-main: 56px;
+  --gutter: 18px;
   --nav-h: 64px;
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  font-size: 16px;
+  --font: "Manrope Variable", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-family: var(--font);
+  font-size: 15px;
   line-height: 1.45;
+  font-weight: 500;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #0f1612;
-    --surface: #17211b;
-    --text: #e6ede8;
-    --muted: #9aab9f;
-    --border: #2a3a30;
-    --accent: #5cbf85;
-    --accent-text: #0b130e;
-    --danger: #ff8a80;
-    --danger-bg: #3a1714;
-    --warn: #ffcc66;
-    --warn-bg: #3a2e12;
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    color-scheme: light;
+    --bg: #f3f5f1;
+    --surface: #ffffff;
+    --surface-2: #e9ece6;
+    --line: #e0e4dd;
+    --text: #161a17;
+    --muted: #626a64;
+    --accent: #2f6b4f;
+    --accent-text: #ffffff;
+    --soft: #e3eee7;
+    --warn: #a85a14;
+    --warn-bg: #f6e8da;
+    --danger: #b3261e;
+    --danger-bg: #fdecea;
+    --scrim: rgb(0 0 0 / 0.35);
+    --shadow: 0 8px 28px rgb(0 0 0 / 0.15);
   }
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f3f5f1;
+  --surface: #ffffff;
+  --surface-2: #e9ece6;
+  --line: #e0e4dd;
+  --text: #161a17;
+  --muted: #626a64;
+  --accent: #2f6b4f;
+  --accent-text: #ffffff;
+  --soft: #e3eee7;
+  --warn: #a85a14;
+  --warn-bg: #f6e8da;
+  --danger: #b3261e;
+  --danger-bg: #fdecea;
+  --scrim: rgb(0 0 0 / 0.35);
+  --shadow: 0 8px 28px rgb(0 0 0 / 0.15);
 }
 
 * { box-sizing: border-box; }
@@ -113,3 +148,12 @@ a.button { display: inline-flex; align-items: center; text-decoration: none; }
 .dl dt { font-size: 0.8rem; color: var(--muted); }
 .dl dd { margin: 0; font-weight: 600; }
 textarea { min-height: 5rem; }
+
+/* plant icon (photo or type glyph) */
+.plant-icon { position: relative; flex: none; display: inline-grid; place-items: center; border-radius: 13px; background: var(--soft); color: var(--accent); }
+.plant-icon-46 { width: 46px; height: 46px; }
+.plant-icon-72 { width: 72px; height: 72px; border-radius: 18px; }
+.plant-icon img { width: 100%; height: 100%; object-fit: cover; border-radius: inherit; }
+.plant-icon-glyph { display: grid; place-items: center; }
+.plant-icon-dot { position: absolute; top: -2px; right: -2px; width: 11px; height: 11px; border-radius: 50%; background: var(--warn); box-shadow: 0 0 0 2px var(--surface); }
+.tabular { font-variant-numeric: tabular-nums; }
