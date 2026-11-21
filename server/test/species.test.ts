@@ -2,6 +2,7 @@ import { cpSync, mkdtempSync, appendFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { PLANT_ICONS } from "@hydrocore/shared";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { syncBuiltinSpecies } from "../src/species/sync.js";
 import { makeTestApp, type TestApp } from "./helpers.js";
@@ -70,6 +71,12 @@ describe("species", () => {
     const names = res.json().map((s: { names: { common: string } }) => s.names.common);
     expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b)));
     expect(names).toHaveLength(6);
+  });
+
+  it("built-in species all name a known icon", async () => {
+    const list = (await t.app.inject({ method: "GET", url: "/api/species", headers: { cookie: t.cookie } })).json();
+    for (const sp of list) expect(PLANT_ICONS).toContain(sp.icon);
+    expect(list.find((sp: { id: string }) => sp.id === "capsicum-annuum").icon).toBe("pepper");
   });
 
   it("creates a user species", async () => {

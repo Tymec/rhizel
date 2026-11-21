@@ -6,7 +6,7 @@ import { species } from "../db/schema.js";
 import { ConflictError, HttpError, NotFoundError } from "../errors.js";
 
 type Row = typeof species.$inferSelect;
-const toApi = (row: Row) => ({ ...(row.data as Species), source: row.source, edited: row.editedAt !== null });
+const toApi = (row: Row) => ({ ...(row.data as Species), icon: (row.data as Partial<Species>).icon ?? "seedling", source: row.source, edited: row.editedAt !== null });
 
 const IdParams = z.object({ id: z.string() });
 

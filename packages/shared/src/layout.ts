@@ -46,6 +46,17 @@ export const LayoutSchema = z.discriminatedUnion("type", [
 ]);
 export type Layout = z.infer<typeof LayoutSchema>;
 
+/** A site key in plain words: "Row 1 · spot 2", "Spot 3" (one row), "Slot 2" (one column), "" (single). */
+export function siteLabel(layout: Layout, key: string): string {
+  if (layout.type === "single") return "";
+  const m = /^R(\d+)C(\d+)$/.exec(key);
+  if (!m) return key;
+  const [, r, c] = m;
+  if (layout.rows === 1) return `Spot ${c}`;
+  if (layout.cols === 1) return `Slot ${r}`;
+  return `Row ${r} · spot ${c}`;
+}
+
 export function siteKeys(layout: Layout): string[] {
   if (layout.type === "single") return ["S1"];
   const keys: string[] = [];

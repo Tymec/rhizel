@@ -3,7 +3,7 @@ import { basename } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { parse } from "yaml";
-import { SpeciesSchema } from "../src/index.js";
+import { PLANT_ICONS, SpeciesSchema } from "../src/index.js";
 
 const base = {
   id: "test-plant",
@@ -60,5 +60,13 @@ describe("builtin species files", () => {
     const species = SpeciesSchema.parse(parse(readFileSync(`${dir}/${file}`, "utf8")));
     expect(species.id).toBe(basename(file, ".yaml"));
     expect(species.names.common.length).toBeGreaterThan(0);
+  });
+});
+
+describe("species icons", () => {
+  it("species icon defaults to seedling", () => {
+    expect(SpeciesSchema.parse({ ...base, profiles: {} }).icon).toBe("seedling");
+    expect(SpeciesSchema.safeParse({ ...base, profiles: {}, icon: "rocket" }).success).toBe(false);
+    expect(PLANT_ICONS).toContain("pepper");
   });
 });

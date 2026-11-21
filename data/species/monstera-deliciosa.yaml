@@ -4,6 +4,7 @@ names:
   common: Monstera
   latin: Monstera deliciosa
 kind: both
+icon: foliage
 stages: [rooting, growing, dormant]
 profiles:
   default:

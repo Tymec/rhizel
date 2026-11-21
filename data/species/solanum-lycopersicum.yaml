@@ -4,6 +4,7 @@ names:
   common: Tomato
   latin: Solanum lycopersicum
 kind: hydro
+icon: tomato
 stages: [germinating, rooting, seedling, vegetative, flowering, fruiting]
 profiles:
   seedling: { ph: [5.8, 6.2], ec: [0.4, 0.8], water_c: [20, 24] }

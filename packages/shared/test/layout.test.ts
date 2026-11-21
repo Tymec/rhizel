@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { ContainerSchema, LayoutSchema, layoutFitErrors, siteKeys } from "../src/index.js";
+import { ContainerSchema, LayoutSchema, layoutFitErrors, siteKeys, siteLabel } from "../src/index.js";
 
 describe("siteKeys", () => {
   test("single layout has one site", () => {
@@ -46,5 +46,15 @@ describe("schemas", () => {
     const r = ContainerSchema.safeParse({ shape: "round", dims_mm: { top_d: 300, h: 360 } });
     expect(r.success).toBe(true);
     expect(r.data?.dims_mm).toEqual({ top_d: 300, bottom_d: 300, h: 360 });
+  });
+});
+
+describe("siteLabel", () => {
+  const grid = (rows: number, cols: number) => ({ type: "grid" as const, rows, cols, pitch_mm: 125, pot_mm: 50, margin_mm: 20 });
+  test("labels spots in plain words", () => {
+    expect(siteLabel(grid(2, 3), "R1C2")).toBe("Row 1 · spot 2");
+    expect(siteLabel(grid(1, 4), "R1C3")).toBe("Spot 3");
+    expect(siteLabel(grid(3, 1), "R2C1")).toBe("Slot 2");
+    expect(siteLabel({ type: "single" }, "S1")).toBe("");
   });
 });

@@ -4,6 +4,7 @@ names:
   common: Alpine strawberry
   latin: Fragaria vesca
 kind: hydro
+icon: berry
 stages: [germinating, rooting, seedling, vegetative, flowering, fruiting]
 profiles:
   default: { ph: [5.5, 6.2], ec: [0.8, 1.4], water_c: [16, 21] }
