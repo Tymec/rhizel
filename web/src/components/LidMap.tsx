@@ -1,0 +1,56 @@
+import { type Layout, type PlantIconName, siteKeys, siteLabel } from "@hydrocore/shared";
+import { Link } from "react-router";
+import { strings } from "../strings";
+import { PlantGlyph } from "./icons";
+
+export type Occupant = { id: string; name: string; icon: PlantIconName; photoUrl?: string | null };
+
+type Props = {
+  layout: Layout;
+  occupants: Record<string, Occupant[]>;
+  /** Active site keys; defaults to every key of the layout. */
+  keys?: string[];
+  here?: string;
+  size: "full" | "mini";
+  linkTo?: (plantId: string) => string;
+};
+
+const MINI_BOX = 96;
+const MINI_GAP = 5;
+
+/** The lid seen from above: one hole per site (UI design §6.5). */
+export function LidMap({ layout, occupants, keys, here, size, linkTo = (id) => `/plants/${id}` }: Props) {
+  const all = keys ?? siteKeys(layout);
+  const cols = layout.type === "grid" ? layout.cols : 1;
+  const rows = layout.type === "grid" ? layout.rows : 1;
+  const mini = size === "mini";
+  const hole = mini ? Math.min(24, (MINI_BOX - MINI_GAP * (Math.max(rows, cols) - 1)) / Math.max(rows, cols)) : 52;
+  const used = all.filter((k) => occupants[k]?.length).length;
+
+  return (
+    <div className={`lid lid-${size}`} aria-hidden={mini ? "true" : undefined}>
+      <div className="lid-grid" style={{ gridTemplateColumns: `repeat(${cols}, ${hole}px)`, gap: mini ? MINI_GAP : 12 }}>
+        {all.map((key) => {
+          const first = occupants[key]?.[0];
+          const label = siteLabel(layout, key);
+          const style = { width: hole, height: hole };
+          if (!first) return <span key={key} className="hole hole-empty" style={style} aria-label={mini ? undefined : `${label || strings.lid.spot}, ${strings.lid.empty}`} />;
+          const cls = `hole hole-full${first.id === here ? " hole-here" : ""}`;
+          const glyph = <PlantGlyph name={first.icon} size={Math.round(hole * 0.56)} />;
+          if (mini)
+            return (
+              <span key={key} className={cls} style={style}>
+                {glyph}
+              </span>
+            );
+          return (
+            <Link key={key} to={linkTo(first.id)} className={cls} style={style} aria-label={label ? `${first.name} · ${label}` : first.name}>
+              {glyph}
+            </Link>
+          );
+        })}
+      </div>
+      {!mini && <div className="lid-caption">{strings.lid.used(used, all.length)}</div>}
+    </div>
+  );
+}

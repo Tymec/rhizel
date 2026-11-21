@@ -241,3 +241,14 @@ textarea { min-height: 5rem; }
   .page-slide, .sheet, .sheet-scrim { animation: none; }
   .toast { transition: none; }
 }
+
+/* lid map */
+.lid { display: grid; gap: 10px; justify-items: center; }
+.lid-full { padding: 16px; background: var(--surface); border-radius: var(--radius); }
+.lid-grid { display: grid; justify-content: center; }
+.hole { display: grid; place-items: center; border-radius: 50%; color: var(--accent); text-decoration: none; }
+.hole-empty { border: 2px dashed var(--line); }
+.lid-mini .hole-empty { border-width: 1.5px; }
+.hole-full { background: var(--soft); }
+.hole-here { box-shadow: 0 0 0 3px var(--accent); }
+.lid-caption { color: var(--muted); font-size: 12.5px; }

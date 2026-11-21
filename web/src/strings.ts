@@ -52,6 +52,11 @@ export const strings = {
   placeholder: {
     comingSoon: "Coming soon.",
   },
+  lid: {
+    spot: "Spot",
+    empty: "empty",
+    used: (n: number, of: number) => `${n} of ${of} spots used`,
+  },
   settings: {
     appearance: "Appearance",
     appearanceOptions: { system: "System", dark: "Dark", light: "Light" },
