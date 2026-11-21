@@ -67,7 +67,11 @@ export const placesRoutes: FastifyPluginAsyncZod = async (app) => {
   });
 
   app.patch("/api/locations/:id", { schema: { params: IdParams, body: LocationPatchSchema } }, async (req) => {
-    const [row] = await db.update(location).set(req.body).where(eq(location.id, req.params.id)).returning();
+    // Drizzle refuses an empty SET, so an empty body is a plain read.
+    const [row] =
+      Object.keys(req.body).length === 0
+        ? await db.select().from(location).where(eq(location.id, req.params.id))
+        : await db.update(location).set(req.body).where(eq(location.id, req.params.id)).returning();
     if (!row) throw new NotFoundError("No such room");
     return locationView(row);
   });
