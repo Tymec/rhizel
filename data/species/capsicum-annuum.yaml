@@ -1,0 +1,12 @@
+# Starting points from docs/spec/04-server.md §4. Edit in the app to make them yours.
+id: capsicum-annuum
+names:
+  common: Pepper
+  latin: Capsicum annuum
+kind: hydro
+stages: [germinating, rooting, seedling, vegetative, flowering, fruiting]
+profiles:
+  seedling: { ph: [5.8, 6.2], ec: [0.4, 0.8], water_c: [20, 24] }
+  vegetative: { ph: [5.8, 6.3], ec: [1.2, 1.8], water_c: [18, 23] }
+  flowering: &bloom { ph: [5.8, 6.3], ec: [1.8, 2.5], water_c: [18, 23] }
+  fruiting: *bloom

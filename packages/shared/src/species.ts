@@ -1,0 +1,51 @@
+import { z } from "zod";
+
+/** Shared stage vocabulary (design §5.5, 07 §1b). Each species declares an ordered subset. */
+export const SPECIES_STAGES = ["germinating", "rooting", "seedling", "vegetative", "flowering", "fruiting", "growing", "dormant"] as const;
+export type SpeciesStage = (typeof SPECIES_STAGES)[number];
+
+export const SPECIES_KINDS = ["hydro", "soil", "both"] as const;
+export const LIGHT_LEVELS = ["low", "medium", "bright_indirect", "direct"] as const;
+
+/** [min, max] with min ≤ max. */
+export const RangeSchema = z
+  .tuple([z.number(), z.number()])
+  .refine(([min, max]) => min <= max, { message: "min must be less than or equal to max" });
+export type Range = z.infer<typeof RangeSchema>;
+
+export const ProfileSchema = z.object({
+  ph: RangeSchema.optional(),
+  ec: RangeSchema.optional(),
+  water_c: RangeSchema.optional(),
+  water_every_days: RangeSchema.optional(),
+  fertilize_every_days: z.number().int().positive().optional(),
+  light: z.enum(LIGHT_LEVELS).optional(),
+  humidity_pct: RangeSchema.optional(),
+  notes: z.string().optional(),
+});
+export type Profile = z.infer<typeof ProfileSchema>;
+
+export const SpeciesSchema = z
+  .object({
+    id: z.string().regex(/^[a-z0-9-]+$/, "Use lowercase letters, digits and dashes"),
+    names: z.object({ common: z.string().trim().min(1), latin: z.string().trim().min(1).optional() }),
+    kind: z.enum(SPECIES_KINDS),
+    stages: z
+      .array(z.enum(SPECIES_STAGES))
+      .min(1)
+      .refine((s) => new Set(s).size === s.length, { message: "Stages must be unique" }),
+    profiles: z.record(z.string(), ProfileSchema),
+  })
+  .superRefine((species, ctx) => {
+    const allowed = new Set<string>([...species.stages, "default"]);
+    for (const key of Object.keys(species.profiles)) {
+      if (!allowed.has(key)) {
+        ctx.addIssue({ code: "custom", path: ["profiles", key], message: `"${key}" is not one of this species' stages` });
+      }
+    }
+  });
+export type Species = z.infer<typeof SpeciesSchema>;
+
+/** User species use a slug the UI derives from the common name. */
+export const SpeciesInputSchema = SpeciesSchema;
+export type SpeciesInput = z.infer<typeof SpeciesInputSchema>;

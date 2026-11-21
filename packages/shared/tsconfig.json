@@ -1,7 +1,9 @@
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
-    "noEmit": true
+    "noEmit": true,
+    // Node types for tests only; tsconfig.build.json leaves them out so src stays browser-safe.
+    "types": ["node"]
   },
   "include": ["src", "test"]
 }

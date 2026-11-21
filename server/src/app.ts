@@ -7,6 +7,7 @@ import { authRoutes } from "./auth/routes.js";
 import type { Config } from "./config.js";
 import type { Db } from "./db/client.js";
 import { registerErrorHandling } from "./errors.js";
+import { speciesRoutes } from "./species/routes.js";
 
 declare module "fastify" {
   interface FastifyInstance {
@@ -46,6 +47,7 @@ export async function buildApp(config: Config, deps: AppDeps): Promise<FastifyIn
 
   app.get("/api/health", async () => ({ ok: true }));
   await app.register(authRoutes);
+  await app.register(speciesRoutes);
 
   await app.ready();
   return app;

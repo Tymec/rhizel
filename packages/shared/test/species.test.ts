@@ -1,0 +1,61 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { basename } from "node:path";
+import { fileURLToPath } from "node:url";
+import { describe, expect, it } from "vitest";
+import { parse } from "yaml";
+import { SpeciesSchema } from "../src/index.js";
+
+const base = {
+  id: "test-plant",
+  names: { common: "Test plant" },
+  kind: "hydro",
+  stages: ["seedling"],
+  profiles: { seedling: { ph: [5.8, 6.2] } },
+};
+
+describe("SpeciesSchema", () => {
+  it("accepts a minimal species", () => {
+    expect(SpeciesSchema.safeParse(base).success).toBe(true);
+  });
+  it("rejects profile keys that aren't stages", () => {
+    expect(SpeciesSchema.safeParse({ ...base, profiles: { bloom: { ph: [5.8, 6.2] } } }).success).toBe(false);
+  });
+  it("allows a default profile", () => {
+    expect(SpeciesSchema.safeParse({ ...base, profiles: { default: { ec: [0.8, 1.4] } } }).success).toBe(true);
+  });
+  it("rejects inverted ranges", () => {
+    expect(SpeciesSchema.safeParse({ ...base, profiles: { seedling: { ph: [6.3, 5.8] } } }).success).toBe(false);
+  });
+  it("rejects unknown stage names", () => {
+    expect(SpeciesSchema.safeParse({ ...base, stages: ["seedling", "sprouting"] }).success).toBe(false);
+    expect(SpeciesSchema.safeParse({ ...base, stages: ["rooting", "growing", "dormant"], profiles: {} }).success).toBe(true);
+  });
+  it("rejects empty or duplicate stages", () => {
+    expect(SpeciesSchema.safeParse({ ...base, stages: [], profiles: {} }).success).toBe(false);
+    expect(SpeciesSchema.safeParse({ ...base, stages: ["seedling", "seedling"] }).success).toBe(false);
+  });
+  it("rejects ids that aren't slugs", () => {
+    expect(SpeciesSchema.safeParse({ ...base, id: "Test Plant" }).success).toBe(false);
+  });
+});
+
+describe("builtin species files", () => {
+  const dir = fileURLToPath(new URL("../../../data/species", import.meta.url));
+  const files = readdirSync(dir).filter((f) => f.endsWith(".yaml"));
+
+  it("has the six v1 builtins", () => {
+    expect(files.sort()).toEqual([
+      "capsicum-annuum.yaml",
+      "capsicum-chinense.yaml",
+      "fragaria-vesca.yaml",
+      "monstera-deliciosa.yaml",
+      "seedling-generic.yaml",
+      "solanum-lycopersicum.yaml",
+    ]);
+  });
+  it.each(files)("%s parses, id matches the filename, has a common name", (file) => {
+    const species = SpeciesSchema.parse(parse(readFileSync(`${dir}/${file}`, "utf8")));
+    expect(species.id).toBe(basename(file, ".yaml"));
+    expect(species.names.common.length).toBeGreaterThan(0);
+  });
+});

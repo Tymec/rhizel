@@ -3,3 +3,4 @@ export const VERSION = "0.1.0";
 export * from "./errors.js";
 export * from "./layout.js";
 export * from "./systems.js";
+export * from "./species.js";

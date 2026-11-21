@@ -1,0 +1,8 @@
+# Starting points from docs/spec/04-server.md §4. For seedlings and clones of anything.
+id: seedling-generic
+names:
+  common: Seedling / clone (generic)
+kind: hydro
+stages: [germinating, rooting, seedling]
+profiles:
+  seedling: { ph: [5.8, 6.2], ec: [0.4, 0.8], water_c: [20, 24] }
