@@ -1,9 +1,35 @@
-import { EndSchema, MoveSchema, PlantInputSchema, PlantPatchSchema, PlantQuerySchema, StageSchema } from "@hydrocore/shared";
+import {
+  EndSchema,
+  HarvestInputSchema,
+  HealthIssueInputSchema,
+  HealthScoreInputSchema,
+  JournalInputSchema,
+  MoveSchema,
+  PlantInputSchema,
+  PlantPatchSchema,
+  PlantQuerySchema,
+  ResolveSchema,
+  StageSchema,
+  TreatmentInputSchema,
+} from "@hydrocore/shared";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
+import {
+  addHarvest,
+  addHealthIssue,
+  addHealthScore,
+  addJournal,
+  addTreatment,
+  listHarvests,
+  listHealthIssues,
+  listHealthScores,
+  resolveIssue,
+} from "./logs.js";
 import { createPlantView, endPlant, getPlantView, listPlants, movePlant, patchPlant, setStage, todayIn } from "./service.js";
+import { plantTimeline } from "./timeline.js";
 
 const IdParams = z.object({ id: z.uuid() });
+const IssueParams = z.object({ id: z.uuid(), issueId: z.uuid() });
 
 export const plantRoutes: FastifyPluginAsyncZod = async (app) => {
   const { db } = app;
@@ -20,4 +46,32 @@ export const plantRoutes: FastifyPluginAsyncZod = async (app) => {
     setStage(db, req.params.id, req.body.stage, req.body.at),
   );
   app.post("/api/plants/:id/end", { schema: { params: IdParams, body: EndSchema } }, async (req) => endPlant(db, req.params.id, req.body));
+
+  // ---------------------------------------------------------------------------------- logs
+  app.post("/api/plants/:id/harvests", { schema: { params: IdParams, body: HarvestInputSchema } }, async (req, reply) =>
+    reply.code(201).send(await addHarvest(db, req.params.id, req.body)),
+  );
+  app.get("/api/plants/:id/harvests", { schema: { params: IdParams } }, async (req) => listHarvests(db, req.params.id));
+
+  app.post("/api/plants/:id/health-issues", { schema: { params: IdParams, body: HealthIssueInputSchema } }, async (req, reply) =>
+    reply.code(201).send(await addHealthIssue(db, req.params.id, req.body)),
+  );
+  app.get("/api/plants/:id/health-issues", { schema: { params: IdParams } }, async (req) => listHealthIssues(db, req.params.id));
+  app.post("/api/plants/:id/health-issues/:issueId/treatments", { schema: { params: IssueParams, body: TreatmentInputSchema } }, async (req, reply) =>
+    reply.code(201).send(await addTreatment(db, req.params.id, req.params.issueId, req.body)),
+  );
+  app.post("/api/plants/:id/health-issues/:issueId/resolve", { schema: { params: IssueParams, body: ResolveSchema } }, async (req) =>
+    resolveIssue(db, req.params.id, req.params.issueId, req.body.at),
+  );
+
+  app.post("/api/plants/:id/health-scores", { schema: { params: IdParams, body: HealthScoreInputSchema } }, async (req, reply) =>
+    reply.code(201).send(await addHealthScore(db, req.params.id, req.body)),
+  );
+  app.get("/api/plants/:id/health-scores", { schema: { params: IdParams } }, async (req) => listHealthScores(db, req.params.id));
+
+  app.post("/api/plants/:id/journal", { schema: { params: IdParams, body: JournalInputSchema } }, async (req, reply) =>
+    reply.code(201).send(await addJournal(db, req.params.id, req.body)),
+  );
+
+  app.get("/api/plants/:id/timeline", { schema: { params: IdParams } }, async (req) => plantTimeline(db, req.params.id));
 };

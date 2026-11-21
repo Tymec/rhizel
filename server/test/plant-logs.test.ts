@@ -1,0 +1,159 @@
+import { harvestStats } from "@hydrocore/shared";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { makeTestApp, type TestApp } from "./helpers.js";
+
+let t: TestApp;
+let room: string;
+beforeAll(async () => {
+  t = await makeTestApp({ species: true });
+  room = (await api("POST", "/api/locations", { name: "Grow room" })).json().id;
+});
+afterAll(async () => {
+  await t?.close();
+});
+
+function api(method: "GET" | "POST" | "PUT", url: string, payload?: unknown) {
+  return t.app.inject({ method, url, headers: { cookie: t.cookie }, ...(payload === undefined ? {} : { payload: payload as object }) });
+}
+async function ok(method: "GET" | "POST" | "PUT", url: string, payload?: unknown, status = 200) {
+  const res = await api(method, url, payload);
+  expect(res.statusCode, res.body).toBe(status);
+  return res.json();
+}
+const newPlant = (extra: object = {}) =>
+  ok("POST", "/api/plants", { name: "Pepper", species_id: "capsicum-annuum", origin: "bought", stage: "fruiting", acquired_at: "2026-05-01", ...extra }, 201);
+
+describe("harvests", () => {
+  it("harvest needs a count or a weight", async () => {
+    const p = await newPlant();
+    expect((await api("POST", `/api/plants/${p.id}/harvests`, {})).statusCode).toBe(400);
+    expect((await api("POST", `/api/plants/${p.id}/harvests`, { quality: 9, count: 1 })).statusCode).toBe(400);
+  });
+
+  it("harvest stats per plant", async () => {
+    const p = await newPlant();
+    const rows = [
+      { at: "2026-07-06T10:00:00Z", count: 3, weight_g: 120 },
+      { at: "2026-07-08T10:00:00Z", weight_g: 80, quality: 4, note: "Sweet" },
+      { at: "2026-07-14T10:00:00Z", count: 2 },
+    ];
+    for (const r of rows) expect((await ok("POST", `/api/plants/${p.id}/harvests`, r, 201)).id).toBeTruthy();
+    const res = await ok("GET", `/api/plants/${p.id}/harvests`);
+    expect(res.harvests).toHaveLength(3);
+    expect(res.harvests[0]).toMatchObject({ time: "2026-07-14T10:00:00.000Z", count: 2, weight_g: null });
+    expect(res.stats).toEqual(
+      harvestStats([
+        { time: "2026-07-06T10:00:00Z", count: 3, weight_g: 120 },
+        { time: "2026-07-08T10:00:00Z", count: null, weight_g: 80 },
+        { time: "2026-07-14T10:00:00Z", count: 2, weight_g: null },
+      ]),
+    );
+  });
+
+  it("404s an unknown plant", async () => {
+    expect((await api("POST", `/api/plants/${crypto.randomUUID()}/harvests`, { count: 1 })).statusCode).toBe(404);
+  });
+});
+
+describe("health", () => {
+  it("treatments hang off an issue; resolve twice is 409", async () => {
+    const p = await newPlant();
+    const issue = await ok("POST", `/api/plants/${p.id}/health-issues`, { kind: "pest", name: "Aphids", severity: "medium", started_at: "2026-06-01T08:00:00Z" }, 201);
+    await ok("POST", `/api/plants/${p.id}/health-issues/${issue.id}/treatments`, { what: "Neem oil", at: "2026-06-02T08:00:00Z" }, 201);
+    const older = await ok("POST", `/api/plants/${p.id}/health-issues`, { kind: "deficiency", name: "Yellow leaves", severity: "low", started_at: "2026-05-20T08:00:00Z" }, 201);
+    await ok("POST", `/api/plants/${p.id}/health-issues/${older.id}/resolve`, { at: "2026-05-25T08:00:00Z" });
+    expect((await api("POST", `/api/plants/${p.id}/health-issues/${older.id}/resolve`, {})).statusCode).toBe(409);
+
+    const list = await ok("GET", `/api/plants/${p.id}/health-issues`);
+    expect(list.map((i: { name: string }) => i.name)).toEqual(["Aphids", "Yellow leaves"]); // open first
+    expect(list[0].treatments).toMatchObject([{ what: "Neem oil", time: "2026-06-02T08:00:00.000Z" }]);
+    expect(list[1].resolved_at).toBe("2026-05-25T08:00:00.000Z");
+  });
+
+  it("an issue belongs to its plant", async () => {
+    const a = await newPlant();
+    const b = await newPlant();
+    const issue = await ok("POST", `/api/plants/${a.id}/health-issues`, { kind: "pest", name: "Thrips", severity: "high" }, 201);
+    expect((await api("POST", `/api/plants/${b.id}/health-issues/${issue.id}/treatments`, { what: "Spray" })).statusCode).toBe(404);
+  });
+
+  it("health scores chart ascending", async () => {
+    const p = await newPlant();
+    await ok("POST", `/api/plants/${p.id}/health-scores`, { score: 4, at: "2026-06-03T08:00:00Z" }, 201);
+    await ok("POST", `/api/plants/${p.id}/health-scores`, { score: 2, at: "2026-06-01T08:00:00Z" }, 201);
+    expect((await api("POST", `/api/plants/${p.id}/health-scores`, { score: 6 })).statusCode).toBe(400);
+    expect(await ok("GET", `/api/plants/${p.id}/health-scores`)).toEqual([
+      { time: "2026-06-01T08:00:00.000Z", score: 2 },
+      { time: "2026-06-03T08:00:00.000Z", score: 4 },
+    ]);
+  });
+});
+
+describe("timeline", () => {
+  it("timeline merges everything newest first", async () => {
+    const v = await ok("POST", "/api/vessels", { location_id: room, name: "Tray", kind: "cube_tray", medium: "rockwool" }, 201);
+    const p = await newPlant({ notes: "Bought at the market", target: { type: "vessel", id: v.id } });
+    await ok("POST", `/api/plants/${p.id}/journal`, { text: "Flowers!", at: "2026-06-10T08:00:00Z" }, 201);
+    const issue = await ok("POST", `/api/plants/${p.id}/health-issues`, { kind: "pest", name: "Aphids", severity: "low", started_at: "2026-06-11T08:00:00Z" }, 201);
+    await ok("POST", `/api/plants/${p.id}/health-issues/${issue.id}/treatments`, { what: "Soap", at: "2026-06-12T08:00:00Z" }, 201);
+    await ok("POST", `/api/plants/${p.id}/health-issues/${issue.id}/resolve`, { at: "2026-06-13T08:00:00Z" });
+    await ok("POST", `/api/plants/${p.id}/health-scores`, { score: 5, at: "2026-06-14T08:00:00Z" }, 201);
+    await ok("POST", `/api/plants/${p.id}/harvests`, { count: 1, at: "2026-07-01T08:00:00Z" }, 201);
+    await ok("POST", `/api/plants/${p.id}/move`, { target: null, at: "2026-07-02T08:00:00Z" });
+    await ok("POST", `/api/plants/${p.id}/end`, { status: "composted", at: "2026-07-03T08:00:00Z" });
+
+    const events = (await ok("GET", `/api/plants/${p.id}/timeline`)) as { id: string; time: string; kind: string; data: Record<string, unknown> }[];
+    const times = events.map((e) => e.time);
+    expect([...times].sort().reverse()).toEqual(times);
+    expect(new Set(events.map((e) => e.id)).size).toBe(events.length);
+    expect(events.map((e) => e.kind)).toEqual([
+      "ended",
+      "placement",
+      "harvest",
+      "health_score",
+      "health_resolved",
+      "treatment",
+      "health_issue",
+      "journal",
+      // acquired_at midnight: stage, placement and the first note share a time
+      ...events.slice(8).map((e) => e.kind),
+    ]);
+    expect(events.slice(8).map((e) => e.kind).sort()).toEqual(["journal", "placement", "stage"]);
+    expect(events[1]!.data).toEqual({ to: null });
+    expect(events.find((e) => e.kind === "placement" && e.data.to)!.data.to).toMatchObject({ type: "vessel", vessel_id: v.id });
+    expect(events[0]!.data).toMatchObject({ status: "composted" });
+  });
+
+  it("timeline shows the system's events only while the plant was there", async () => {
+    const box = await ok(
+      "POST",
+      "/api/systems",
+      {
+        location_id: room,
+        type: "dwc",
+        name: "Eurobox",
+        container: { shape: "rect", dims_mm: { l: 400, w: 300, h: 220 }, volume_l: 14 },
+        layout: { type: "grid", rows: 2, cols: 3, pitch_mm: 125, pot_mm: 50, margin_mm: 20 },
+      },
+      201,
+    );
+    const p = await newPlant({ acquired_at: "2026-05-01" });
+    await ok("POST", `/api/systems/${box.id}/leak-test`, { own_alarm: true });
+    await new Promise((r) => setTimeout(r, 20));
+    const r1c1 = box.sites.find((s: { site_key: string }) => s.site_key === "R1C1").id;
+    await ok("POST", `/api/plants/${p.id}/move`, { target: { type: "site", id: r1c1 }, at: new Date().toISOString() });
+    await ok("PUT", `/api/systems/${box.id}/layout`, { layout: { type: "grid", rows: 2, cols: 2, pitch_mm: 125, pot_mm: 50, margin_mm: 20 } });
+
+    const logs = (await ok("GET", `/api/plants/${p.id}/timeline`)).filter((e: { kind: string }) => e.kind === "system_log");
+    expect(logs.map((e: { data: { kind: string } }) => e.data.kind)).toEqual(["layout_changed"]);
+    expect(logs[0].data).toMatchObject({ system_id: box.id, system_name: "Eurobox" });
+  });
+
+  it("an ended plant still takes a journal entry", async () => {
+    const p = await newPlant();
+    await ok("POST", `/api/plants/${p.id}/end`, { status: "dead" });
+    await ok("POST", `/api/plants/${p.id}/journal`, { text: "Roots were brown" }, 201);
+    const events = await ok("GET", `/api/plants/${p.id}/timeline`);
+    expect(events[0]).toMatchObject({ kind: "journal", data: { text: "Roots were brown" } });
+  });
+});
