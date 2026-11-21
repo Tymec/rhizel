@@ -8,6 +8,7 @@ import type { Config } from "./config.js";
 import type { Db } from "./db/client.js";
 import { registerErrorHandling } from "./errors.js";
 import { placesRoutes } from "./places/routes.js";
+import { propagationRoutes } from "./propagation/routes.js";
 import { speciesRoutes } from "./species/routes.js";
 import { registerStatic } from "./static.js";
 
@@ -51,6 +52,7 @@ export async function buildApp(config: Config, deps: AppDeps): Promise<FastifyIn
   await app.register(authRoutes);
   await app.register(speciesRoutes);
   await app.register(placesRoutes);
+  await app.register(propagationRoutes);
   if (config.webDist) await registerStatic(app, config.webDist);
 
   await app.ready();

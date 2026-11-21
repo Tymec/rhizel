@@ -1,0 +1,99 @@
+import type { VesselInput, VesselPatch, VesselView } from "@hydrocore/shared";
+import { and, asc, count, eq, inArray, isNull, ne, type SQL } from "drizzle-orm";
+import type { Db } from "../db/client.js";
+import { location, placement, seedBatch, vessel } from "../db/schema.js";
+import { ConflictError, HttpError, NotFoundError } from "../errors.js";
+import type { Executor } from "../places/service.js";
+
+type VesselRow = typeof vessel.$inferSelect;
+
+async function assertRoom(tx: Executor, id: string) {
+  const [row] = await tx.select({ id: location.id }).from(location).where(eq(location.id, id));
+  if (!row) throw new HttpError(400, "invalid_input", "Unknown room");
+}
+
+/** Open placements per vessel. */
+export async function vesselPlantCounts(tx: Executor, ids: string[]): Promise<Map<string, number>> {
+  if (ids.length === 0) return new Map();
+  const rows = await tx
+    .select({ id: placement.vesselId, n: count() })
+    .from(placement)
+    .where(and(inArray(placement.vesselId, ids), isNull(placement.validTo)))
+    .groupBy(placement.vesselId);
+  return new Map(rows.map((r) => [r.id!, r.n]));
+}
+
+/** Views for vessel rows in a fixed number of queries. */
+export async function toVesselViews(tx: Executor, rows: VesselRow[]): Promise<VesselView[]> {
+  const ids = rows.map((r) => r.id);
+  const plants = await vesselPlantCounts(tx, ids);
+  const batches = new Map<string, number>();
+  if (ids.length > 0) {
+    const b = await tx
+      .select({ id: seedBatch.vesselId, n: count() })
+      .from(seedBatch)
+      .where(and(inArray(seedBatch.vesselId, ids), eq(seedBatch.status, "active")))
+      .groupBy(seedBatch.vesselId);
+    for (const r of b) batches.set(r.id, r.n);
+  }
+  return rows.map((r) => ({
+    id: r.id,
+    location_id: r.locationId,
+    name: r.name,
+    kind: r.kind as VesselView["kind"],
+    medium: r.medium as VesselView["medium"],
+    status: r.status as VesselView["status"],
+    plant_count: plants.get(r.id) ?? 0,
+    active_batches: batches.get(r.id) ?? 0,
+  }));
+}
+
+export async function getVesselView(tx: Executor, id: string): Promise<VesselView> {
+  const [row] = await tx.select().from(vessel).where(eq(vessel.id, id));
+  if (!row) throw new NotFoundError("No such vessel");
+  return (await toVesselViews(tx, [row]))[0]!;
+}
+
+export async function listVessels(db: Db, q: { location_id?: string; include_archived?: "true" | "false" }): Promise<VesselView[]> {
+  const filters: SQL[] = [];
+  if (q.location_id) filters.push(eq(vessel.locationId, q.location_id));
+  if (q.include_archived !== "true") filters.push(ne(vessel.status, "archived"));
+  const rows = await db
+    .select()
+    .from(vessel)
+    .where(and(...filters))
+    .orderBy(asc(vessel.name), asc(vessel.createdAt));
+  return toVesselViews(db, rows);
+}
+
+export async function createVessel(db: Db, input: VesselInput): Promise<VesselView> {
+  await assertRoom(db, input.location_id);
+  const [row] = await db
+    .insert(vessel)
+    .values({ locationId: input.location_id, name: input.name, kind: input.kind, medium: input.medium })
+    .returning();
+  return (await toVesselViews(db, [row!]))[0]!;
+}
+
+export async function patchVessel(db: Db, id: string, input: VesselPatch): Promise<VesselView> {
+  return db.transaction(async (tx) => {
+    const [old] = await tx.select().from(vessel).where(eq(vessel.id, id)).for("update");
+    if (!old) throw new NotFoundError("No such vessel");
+    if (input.location_id && input.location_id !== old.locationId) await assertRoom(tx, input.location_id);
+    if (input.status === "archived" && old.status !== "archived") {
+      const n = (await vesselPlantCounts(tx, [id])).get(id) ?? 0;
+      if (n > 0) throw new ConflictError("Move the plants out first");
+    }
+    await tx
+      .update(vessel)
+      .set({
+        locationId: input.location_id ?? old.locationId,
+        name: input.name ?? old.name,
+        kind: input.kind ?? old.kind,
+        medium: input.medium ?? old.medium,
+        status: input.status ?? old.status,
+      })
+      .where(eq(vessel.id, id));
+    return getVesselView(tx, id);
+  });
+}
