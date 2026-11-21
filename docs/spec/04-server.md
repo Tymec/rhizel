@@ -16,14 +16,14 @@
 
 - Resource budget: ≤ 1.5 GB RAM total, < 5% CPU at idle.
 - Nodes reach the broker by **IP** (DHCP reservation for the host). mDNS is unreliable across bridges.
-- **HTTPS:** the server speaks plain HTTP inside Docker, behind a reverse proxy that terminates TLS on an internal hostname (resolved by the LAN DNS and over the VPN). The public base URL is config (deep links, notification click URLs, web-push subscriptions). Trusted-proxy, secure-cookie and WebSocket-upgrade handling must work behind the proxy. No hostnames in the repo.
+- **HTTPS:** the server speaks plain HTTP inside Docker, behind a reverse proxy that terminates TLS on an internal hostname (resolved by the LAN DNS and over the VPN). The public base URL is config (deep links, notification click URLs, web-push subscriptions). Trusted-proxy, secure-cookie and WebSocket-upgrade handling must work behind the proxy. No hostnames in the repo. The proxy must be the only way in: the server publishes on loopback by default (`BIND_ADDR` / `HOST_PORT` in `.env` move it, e.g. to a firewalled LAN IP), or joins the proxy's Docker network with no published port.
 - **Photos** live on a Docker volume; metadata in Postgres.
-- Backups: a host-level snapshot (e.g. a hypervisor backup of the VM/container), plus a nightly `pg_dump` to a mounted volume. The photo volume is backed up too.
+- Backups: a host-level snapshot (e.g. a hypervisor backup of the VM/container), plus a nightly `deploy/backup.sh` (cron): `pg_dump` in custom format and a tar of the photo volume, newest 14 of each kept. Restores go through TimescaleDB's `timescaledb_pre_restore()` / `timescaledb_post_restore()` (see `deploy/README.md`; the procedure is tested).
 - Shutdown or upgrade of the server has **no safety impact** (R1). Only history and automation pause.
 
 ## 2. Backend
 
-Node 22 LTS, TypeScript, Fastify, MQTT.js, Drizzle on Postgres/Timescale, Zod schemas from `packages/protocol`. Single user, password from env, session cookie, reached over the LAN or a VPN (e.g. Tailscale) behind the reverse proxy. The app never trusts proxy headers for auth, so adding Cloudflare Access later is purely additive.
+Node 22 LTS, TypeScript, Fastify, MQTT.js, Drizzle on Postgres/Timescale. Domain Zod schemas (API inputs, system/layout/species rules) live in `packages/shared` and are used by both server and web; MQTT schemas will live in `packages/protocol` (M2). Single user, password from env, session cookie, reached over the LAN or a VPN (e.g. Tailscale) behind the reverse proxy. The app never trusts proxy headers for auth, so adding Cloudflare Access later is purely additive.
 
 | Module | Responsibility |
 |---|---|

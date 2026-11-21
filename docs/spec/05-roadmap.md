@@ -4,7 +4,7 @@
 
 | M | Goal | Done when |
 |---|---|---|
-| M0 | Repo scaffold | pnpm workspace + CI + `packages/shared`. The other directories in the layout below appear with their milestone. CI typechecks and tests the TS packages (firmware envs join at M1). |
+| M0 ✓ | Repo scaffold (done 2026-11-21) | pnpm workspace + CI + `packages/shared`. The other directories in the layout below appear with their milestone. CI typechecks and tests the TS packages (firmware envs join at M1). |
 | **MA** | **App v1 — plant manager** ([design](../superpowers/specs/2026-11-20-plant-app-v1-design.md)) | Compose stack (Postgres/Timescale + server) behind the reverse proxy over HTTPS. Rooms, racks, systems (incl. soil pots and DWC without a node), plants with timeline/photos/health/harvests, propagation + seed batches, species, care tasks + Today + daily digest via Gotify / PWA push / Discord, manual readings + dose log, healthchecks.io ping. Installable PWA, in daily use for the real plants. |
 | M1 | Unit node bench | DS18B20, pH (divider) and EC (time-multiplexed) read correctly. **pH stays stable with the EC probe and DS18B20 in the same water and the EC board switched off** (if not: galvanic isolation, 01 §2). XKC-Y25 verified **through the walls of every phase-1 container type**. Calibration persists. |
 | M2 | Protocol end to end | `packages/protocol` with v1 schemas + fixtures. Mosquitto added to the compose stack. The unit publishes; the server ingests into Timescale and shows the readings on its system in the app. |
@@ -24,6 +24,7 @@
 hydro-core/
   docs/spec/            this spec
   data/species/         built-in species files (YAML, app v1)
+  mise.toml             pinned Node + pnpm versions (local and CI)
   firmware/             PlatformIO (src/core, src/drivers, profiles/, platformio.ini)
   packages/shared/      domain Zod schemas shared by server and web (app v1)
   packages/protocol/    MQTT Zod schemas, topic helpers, JSON Schema, fixtures (M2)
