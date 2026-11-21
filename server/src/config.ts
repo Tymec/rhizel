@@ -1,0 +1,62 @@
+import { fileURLToPath } from "node:url";
+
+export type Config = {
+  databaseUrl: string;
+  port: number;
+  publicBaseUrl: string;
+  trustProxy: boolean;
+  sessionSecret: string;
+  passwordHash: string;
+  photoDir: string;
+  speciesDir: string;
+  webDist?: string;
+  /** Default only: the timezone setting wins once the user sets it in Settings. */
+  timezone: string;
+};
+
+/** <repo>/data/species, from both src/ and dist/. */
+const DEFAULT_SPECIES_DIR = fileURLToPath(new URL("../../data/species", import.meta.url));
+
+/** Reads the environment; throws one error listing every missing or invalid variable. */
+export function loadConfig(env: NodeJS.ProcessEnv): Config {
+  const problems: string[] = [];
+  const required = (name: string): string => {
+    const value = env[name]?.trim();
+    if (!value) problems.push(`${name} is required`);
+    return value ?? "";
+  };
+
+  const databaseUrl = required("DATABASE_URL");
+  const sessionSecret = required("SESSION_SECRET");
+  if (sessionSecret && sessionSecret.length < 32) problems.push("SESSION_SECRET must be at least 32 characters");
+  const passwordHash = required("APP_PASSWORD_HASH");
+  const publicBaseUrl = required("PUBLIC_BASE_URL");
+  if (publicBaseUrl && !URL.canParse(publicBaseUrl)) problems.push("PUBLIC_BASE_URL must be an absolute URL");
+
+  let port = 8080;
+  if (env.PORT) {
+    port = Number(env.PORT);
+    if (!Number.isInteger(port) || port < 1 || port > 65535) problems.push("PORT must be an integer 1–65535");
+  }
+
+  let trustProxy = false;
+  if (env.TRUST_PROXY !== undefined && env.TRUST_PROXY !== "") {
+    if (env.TRUST_PROXY !== "true" && env.TRUST_PROXY !== "false") problems.push("TRUST_PROXY must be true or false");
+    trustProxy = env.TRUST_PROXY === "true";
+  }
+
+  if (problems.length > 0) throw new Error(`Invalid configuration:\n- ${problems.join("\n- ")}`);
+
+  return {
+    databaseUrl,
+    port,
+    publicBaseUrl,
+    trustProxy,
+    sessionSecret,
+    passwordHash,
+    photoDir: env.PHOTO_DIR || "/data/photos",
+    speciesDir: env.SPECIES_DIR || DEFAULT_SPECIES_DIR,
+    webDist: env.WEB_DIST || undefined,
+    timezone: env.TZ || "UTC",
+  };
+}
