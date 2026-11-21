@@ -3,22 +3,31 @@ import type { FastifyInstance } from "fastify";
 import postgres from "postgres";
 import { inject } from "vitest";
 import { buildApp } from "../src/app.js";
+import { hashPassword } from "../src/auth/password.js";
 import type { Config } from "../src/config.js";
 import { createDb, type Db } from "../src/db/client.js";
 import { runMigrations } from "../src/db/migrate.js";
 
-export type TestApp = { app: FastifyInstance; db: Db; close(): Promise<void> };
+export type TestApp = { app: FastifyInstance; db: Db; cookie: string; close(): Promise<void> };
 
 export const TEST_SECRET = "test-session-secret-0123456789abcdef";
+export const TEST_PASSWORD = "test-password";
 
-export function testConfig(databaseUrl: string, opts: { trustProxy?: boolean; webDist?: string } = {}): Config {
+let passwordHash: Promise<string> | undefined;
+const testPasswordHash = () => (passwordHash ??= hashPassword(TEST_PASSWORD));
+
+export function testConfig(
+  databaseUrl: string,
+  passwordHash: string,
+  opts: { trustProxy?: boolean; webDist?: string } = {},
+): Config {
   return {
     databaseUrl,
     port: 0,
     publicBaseUrl: "https://hydro.example.test",
     trustProxy: opts.trustProxy ?? false,
     sessionSecret: TEST_SECRET,
-    passwordHash: "",
+    passwordHash,
     photoDir: "/tmp/hydro-test-photos",
     speciesDir: "/nonexistent",
     webDist: opts.webDist,
@@ -26,7 +35,7 @@ export function testConfig(databaseUrl: string, opts: { trustProxy?: boolean; we
   };
 }
 
-/** Fresh database per call (call it once per test file). */
+/** Fresh database per call (call it once per test file), with a logged-in session cookie. */
 export async function makeTestApp(opts: { trustProxy?: boolean; webDist?: string } = {}): Promise<TestApp> {
   const baseUrl = inject("pgUrl");
   const name = `t_${randomUUID().replaceAll("-", "")}`;
@@ -38,11 +47,16 @@ export async function makeTestApp(opts: { trustProxy?: boolean; webDist?: string
   url.pathname = `/${name}`;
   const { db, close: closeDb } = createDb(url.toString());
   await runMigrations(db);
-  const app = await buildApp(testConfig(url.toString(), opts), { db });
+  const app = await buildApp(testConfig(url.toString(), await testPasswordHash(), opts), { db });
+
+  const res = await app.inject({ method: "POST", url: "/api/auth/login", payload: { password: TEST_PASSWORD } });
+  if (res.statusCode !== 204) throw new Error(`test login failed: ${res.statusCode} ${res.body}`);
+  const cookie = String(res.headers["set-cookie"]).split(";")[0]!;
 
   return {
     app,
     db,
+    cookie,
     async close() {
       await app.close();
       await closeDb();

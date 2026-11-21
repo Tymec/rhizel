@@ -9,10 +9,13 @@
     "start": "node dist/main.js",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "hash-password": "tsx --conditions=development src/scripts/hash-password.ts",
     "db:generate": "pnpm -F @hydrocore/shared build && drizzle-kit generate --name init"
   },
   "dependencies": {
+    "@fastify/secure-session": "^8.4.2",
     "@hydrocore/shared": "workspace:*",
+    "@node-rs/argon2": "^2.2.2",
     "drizzle-orm": "^0.45.4",
     "fastify": "^5.12.8",
     "fastify-type-provider-zod": "^7.0.0",

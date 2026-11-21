@@ -1,5 +1,9 @@
+import { hkdfSync } from "node:crypto";
+import secureSession from "@fastify/secure-session";
 import Fastify, { type FastifyInstance } from "fastify";
 import { serializerCompiler, validatorCompiler, type ZodTypeProvider } from "fastify-type-provider-zod";
+import { guardApiRoutes } from "./auth/guard.js";
+import { authRoutes } from "./auth/routes.js";
 import type { Config } from "./config.js";
 import type { Db } from "./db/client.js";
 import { registerErrorHandling } from "./errors.js";
@@ -11,6 +15,11 @@ declare module "fastify" {
   }
 }
 
+const SESSION_MAX_AGE_S = 30 * 24 * 60 * 60;
+
+/** 32-byte libsodium key derived from SESSION_SECRET. */
+const sessionKey = (secret: string) => Buffer.from(hkdfSync("sha256", secret, "hydro-core", "session-cookie", 32));
+
 export type AppDeps = { db: Db; logger?: boolean };
 
 export async function buildApp(config: Config, deps: AppDeps): Promise<FastifyInstance> {
@@ -21,7 +30,22 @@ export async function buildApp(config: Config, deps: AppDeps): Promise<FastifyIn
   app.decorate("db", deps.db);
   registerErrorHandling(app);
 
+  await app.register(secureSession, {
+    key: sessionKey(config.sessionSecret),
+    expiry: SESSION_MAX_AGE_S,
+    cookie: {
+      path: "/",
+      httpOnly: true,
+      sameSite: "lax",
+      // "auto": Secure when the request is HTTPS, as seen through trustProxy.
+      secure: "auto",
+      maxAge: SESSION_MAX_AGE_S,
+    },
+  });
+  guardApiRoutes(app);
+
   app.get("/api/health", async () => ({ ok: true }));
+  await app.register(authRoutes);
 
   await app.ready();
   return app;
