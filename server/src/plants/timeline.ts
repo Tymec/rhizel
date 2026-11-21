@@ -1,4 +1,4 @@
-import type { PlantPlacement, TimelineEvent } from "@hydrocore/shared";
+import { type PlantPlacement, recordHarvestIds, type TimelineEvent } from "@hydrocore/shared";
 import { and, eq, inArray, or, sql } from "drizzle-orm";
 import type { Db } from "../db/client.js";
 import { harvest, healthIssue, healthScore, journalEntry, photo, placement, plant, plantStage, site, system, systemLog, treatment, vessel } from "../db/schema.js";
@@ -97,7 +97,17 @@ export async function plantTimeline(db: Db, plantId: string): Promise<TimelineEv
   }
   for (const tr of treatments) push(`treatment:${tr.id}`, tr.time, "treatment", { issue_id: tr.healthIssueId, what: tr.what, note: tr.note });
   for (const s of scores) push(`health_score:${s.id}`, s.time, "health_score", { score: s.score });
-  for (const h of harvests) push(`harvest:${h.id}`, h.time, "harvest", { count: h.count, weight_g: h.weightG, quality: h.quality, note: h.note });
+  const records = recordHarvestIds(harvests.map((h) => ({ id: h.id, time: h.time.toISOString(), fruits_g: h.fruitsG })));
+  for (const h of harvests)
+    push(`harvest:${h.id}`, h.time, "harvest", {
+      harvest_id: h.id,
+      count: h.count,
+      weight_g: h.weightG,
+      fruits_g: h.fruitsG ?? null,
+      record: records.has(h.id),
+      quality: h.quality,
+      note: h.note,
+    });
   for (const ph of photos) {
     push(`photo:${ph.id}`, ph.takenAt, "photo", {
       photo_id: ph.id,

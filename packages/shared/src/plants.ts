@@ -66,16 +66,24 @@ export const MoveSchema =z.object({ target: PlacementTargetSchema.nullable(), at
 export const StageSchema = z.object({ stage: z.enum(SPECIES_STAGES), at: TimeSchema.optional() });
 export const EndSchema = z.object({ status: z.enum(END_STATUSES), at: TimeSchema.optional(), reason: z.string().max(500).optional() });
 
+const harvestFields = {
+  at: TimeSchema.optional(),
+  count: z.number().int().positive().optional(),
+  weight_g: z.number().positive().optional(),
+  /** Weight of each fruit in grams. When given, count and weight_g are derived from it. */
+  fruits_g: z.array(z.number().positive().max(100_000)).min(1).max(500, "At most 500 fruits per harvest").optional(),
+  quality: z.number().int().min(1).max(5).optional(),
+  note: note.optional(),
+};
 export const HarvestInputSchema = z
-  .object({
-    at: TimeSchema.optional(),
-    count: z.number().int().positive().optional(),
-    weight_g: z.number().positive().optional(),
-    quality: z.number().int().min(1).max(5).optional(),
-    note: note.optional(),
-  })
-  .refine((h) => h.count !== undefined || h.weight_g !== undefined, { message: "Enter a count or a weight", path: ["count"] });
+  .object(harvestFields)
+  .refine((h) => h.count !== undefined || h.weight_g !== undefined || h.fruits_g !== undefined, {
+    message: "Enter a count or a weight",
+    path: ["count"],
+  });
 export type HarvestInput = z.infer<typeof HarvestInputSchema>;
+export const HarvestPatchSchema = z.object(harvestFields);
+export type HarvestPatch = z.infer<typeof HarvestPatchSchema>;
 
 export const HealthIssueInputSchema = z.object({
   kind: z.enum(HEALTH_KINDS),
@@ -120,9 +128,17 @@ export type HarvestStats = {
   worst_g: number | null;
   average_g: number | null;
   per_week: { week: string; count: number; weight_g: number }[];
+  biggest_fruit_g: number | null;
+  smallest_fruit_g: number | null;
+  average_fruit_g: number | null;
 };
 
-export function harvestStats(h: { time: string; count: number | null; weight_g: number | null }[]): HarvestStats {
+type HarvestLike = { time: string; count: number | null; weight_g: number | null; fruits_g?: number[] | null };
+
+export function harvestStats(h: HarvestLike[]): HarvestStats {
+  const fruits = h.flatMap((x) => x.fruits_g ?? []);
+  const both = h.filter((x) => x.count && x.weight_g !== null);
+  const bothCount = both.reduce((a, x) => a + (x.count ?? 0), 0);
   const weights = h.map((x) => x.weight_g).filter((w): w is number => w !== null);
   const weeks = new Map<string, { week: string; count: number; weight_g: number }>();
   for (const x of h) {
@@ -141,7 +157,29 @@ export function harvestStats(h: { time: string; count: number | null; weight_g: 
     worst_g: weights.length ? Math.min(...weights) : null,
     average_g: weights.length ? total_weight_g / weights.length : null,
     per_week: [...weeks.values()].sort((a, b) => a.week.localeCompare(b.week)),
+    biggest_fruit_g: fruits.length ? Math.max(...fruits) : null,
+    smallest_fruit_g: fruits.length ? Math.min(...fruits) : null,
+    average_fruit_g: fruits.length
+      ? fruits.reduce((a, b) => a + b, 0) / fruits.length
+      : bothCount
+        ? both.reduce((a, x) => a + (x.weight_g ?? 0), 0) / bothCount
+        : null,
   };
+}
+
+/** Harvests whose biggest fruit beats every earlier fruit of the plant (strictly), in time order. */
+export function recordHarvestIds(h: { id: string; time: string; fruits_g?: number[] | null }[]): Set<string> {
+  const ids = new Set<string>();
+  let best = -Infinity;
+  for (const x of [...h].sort((a, b) => a.time.localeCompare(b.time))) {
+    if (!x.fruits_g?.length) continue;
+    const top = Math.max(...x.fruits_g);
+    if (top > best) {
+      ids.add(x.id);
+      best = top;
+    }
+  }
+  return ids;
 }
 
 export type PlantPlacement =

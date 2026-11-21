@@ -1,0 +1,1 @@
+ALTER TABLE "harvest" ADD COLUMN "fruits_g" real[];

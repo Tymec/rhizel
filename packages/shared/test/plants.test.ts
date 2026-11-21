@@ -8,6 +8,7 @@ import {
   END_STATUSES,
   HarvestInputSchema,
   harvestStats,
+  recordHarvestIds,
   PlantInputSchema,
   type Species,
   SpeciesSchema,
@@ -98,5 +99,28 @@ describe("schemas", () => {
     expect(PlantInputSchema.safeParse({ name: "Pepper 1", species_id: "capsicum-annuum", origin: "seed" }).success).toBe(true);
     expect(PlantInputSchema.safeParse({ name: "", species_id: "x", origin: "seed" }).success).toBe(false);
     expect(PlantInputSchema.safeParse({ name: "P", species_id: "x", origin: "stolen" }).success).toBe(false);
+  });
+});
+
+describe("fruit stats and records", () => {
+  const t = (d: number) => `2026-07-0${d}T10:00:00Z`;
+  it("fruit stats come from per-fruit weights", () => {
+    const s = harvestStats([
+      { time: t(1), count: 2, weight_g: 50, fruits_g: [20, 30] },
+      { time: t(2), count: 1, weight_g: 10, fruits_g: [10] },
+    ]);
+    expect(s).toMatchObject({ biggest_fruit_g: 30, smallest_fruit_g: 10, average_fruit_g: 20 });
+  });
+  it("average falls back to weight ÷ count", () => {
+    expect(harvestStats([{ time: t(1), count: 4, weight_g: 100 }])).toMatchObject({ average_fruit_g: 25, biggest_fruit_g: null, smallest_fruit_g: null });
+  });
+  it("records are strict improvements in time order", () => {
+    const ids = recordHarvestIds([
+      { id: "h3", time: t(3), fruits_g: [25] },
+      { id: "h1", time: t(1), fruits_g: [20] },
+      { id: "h2", time: t(2), fruits_g: [20] },
+      { id: "h0", time: t(4), fruits_g: null },
+    ]);
+    expect([...ids].sort()).toEqual(["h1", "h3"]);
   });
 });

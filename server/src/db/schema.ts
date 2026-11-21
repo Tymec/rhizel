@@ -253,6 +253,7 @@ export const harvest = pgTable(
     time: ts("time").notNull(),
     count: integer("count"),
     weightG: real("weight_g"),
+    fruitsG: real("fruits_g").array(),
     quality: integer("quality"),
     note: text("note"),
   },

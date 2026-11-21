@@ -1,4 +1,4 @@
-import { type HarvestInput, harvestStats } from "@hydrocore/shared";
+import { type HarvestInput, harvestStats, recordHarvestIds } from "@hydrocore/shared";
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import type { Db } from "../db/client.js";
 import { harvest, healthIssue, healthScore, journalEntry, plant, treatment } from "../db/schema.js";
@@ -24,34 +24,50 @@ async function findIssue(tx: Executor, plantId: string, issueId: string) {
 
 // ------------------------------------------------------------------------------------ harvests
 
-export async function addHarvest(db: Db, plantId: string, input: HarvestInput): Promise<{ id: string }> {
+/** Per-fruit weights win: count and total weight are derived from them. */
+function amounts(input: Pick<HarvestInput, "count" | "weight_g" | "fruits_g">) {
+  if (input.fruits_g) return { count: input.fruits_g.length, weightG: input.fruits_g.reduce((a, b) => a + b, 0), fruitsG: input.fruits_g };
+  return { count: input.count ?? null, weightG: input.weight_g ?? null, fruitsG: null };
+}
+
+const harvestView = (r: typeof harvest.$inferSelect) => ({
+  id: r.id,
+  time: r.time.toISOString(),
+  count: r.count,
+  weight_g: r.weightG,
+  fruits_g: r.fruitsG ?? null,
+  quality: r.quality,
+  note: r.note,
+});
+
+/** Record flags for all of a plant's harvests (a record beats every earlier fruit). */
+export async function harvestRecords(db: Executor, plantId: string): Promise<Set<string>> {
+  const rows = await db.select({ id: harvest.id, time: harvest.time, fruitsG: harvest.fruitsG }).from(harvest).where(eq(harvest.plantId, plantId));
+  return recordHarvestIds(rows.map((r) => ({ id: r.id, time: r.time.toISOString(), fruits_g: r.fruitsG })));
+}
+
+export async function addHarvest(db: Db, plantId: string, input: HarvestInput): Promise<{ id: string; record: boolean }> {
   await assertPlant(db, plantId);
   const [row] = await db
     .insert(harvest)
     .values({
       plantId,
       time: when(input.at),
-      count: input.count ?? null,
-      weightG: input.weight_g ?? null,
+      ...amounts(input),
       quality: input.quality ?? null,
       note: input.note?.trim() || null,
     })
     .returning({ id: harvest.id });
-  return row!;
+  return { id: row!.id, record: (await harvestRecords(db, plantId)).has(row!.id) };
 }
 
 export async function listHarvests(db: Db, plantId: string) {
   await assertPlant(db, plantId);
   const rows = await db.select().from(harvest).where(eq(harvest.plantId, plantId)).orderBy(desc(harvest.time));
-  const harvests = rows.map((r) => ({
-    id: r.id,
-    time: r.time.toISOString(),
-    count: r.count,
-    weight_g: r.weightG,
-    quality: r.quality,
-    note: r.note,
-  }));
-  return { harvests, stats: harvestStats([...harvests].reverse()) };
+  const views = rows.map(harvestView);
+  const records = recordHarvestIds(views);
+  const harvests = views.map((h) => ({ ...h, record: records.has(h.id) }));
+  return { harvests, stats: harvestStats([...views].reverse()) };
 }
 
 // ------------------------------------------------------------------------------------ health

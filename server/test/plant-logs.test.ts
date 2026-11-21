@@ -55,6 +55,33 @@ describe("harvests", () => {
   });
 });
 
+describe("per-fruit weights", () => {
+  it("stores per-fruit weights and derives count and total", async () => {
+    const p = await newPlant();
+    await ok("POST", `/api/plants/${p.id}/harvests`, { fruits_g: [12, 18], count: 9 }, 201);
+    const res = await ok("GET", `/api/plants/${p.id}/harvests`);
+    expect(res.harvests[0]).toMatchObject({ count: 2, weight_g: 30, fruits_g: [12, 18], record: true });
+    expect(res.stats).toMatchObject({ biggest_fruit_g: 18, smallest_fruit_g: 12, average_fruit_g: 15 });
+  });
+
+  it("rejects more than 500 fruits", async () => {
+    const p = await newPlant();
+    expect((await api("POST", `/api/plants/${p.id}/harvests`, { fruits_g: Array(501).fill(1) })).statusCode).toBe(400);
+  });
+
+  it("says when a harvest sets a record", async () => {
+    const p = await newPlant();
+    const post = async (g: number, d: number) => (await ok("POST", `/api/plants/${p.id}/harvests`, { fruits_g: [g], at: `2026-07-0${d}T10:00:00Z` }, 201)).record;
+    expect(await post(10, 1)).toBe(true);
+    expect(await post(8, 2)).toBe(false);
+    expect(await post(11, 3)).toBe(true);
+    const tl = await ok("GET", `/api/plants/${p.id}/timeline`);
+    const h = tl.filter((e: { kind: string }) => e.kind === "harvest");
+    expect(h.map((e: { data: { record: boolean } }) => e.data.record)).toEqual([true, false, true]);
+    expect(h[0].data.fruits_g).toEqual([11]);
+  });
+});
+
 describe("health", () => {
   it("treatments hang off an issue; resolve twice is 409", async () => {
     const p = await newPlant();
