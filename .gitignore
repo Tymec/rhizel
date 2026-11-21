@@ -21,3 +21,9 @@ firmware/include/secrets.h
 *.kicad_prl
 fp-info-cache
 _autosave-*
+
+# Tests
+coverage/
+
+# Owner-only build docs
+docs/local/
