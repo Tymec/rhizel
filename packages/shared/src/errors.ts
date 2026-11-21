@@ -1,0 +1,13 @@
+import { z } from "zod";
+
+export const API_ERROR_CODES = ["invalid_input", "not_found", "unauthorized", "conflict", "internal"] as const;
+export type ApiErrorCode = (typeof API_ERROR_CODES)[number];
+
+export const ApiErrorSchema = z.object({
+  error: z.object({
+    code: z.enum(API_ERROR_CODES),
+    message: z.string(),
+    issues: z.unknown().optional(),
+  }),
+});
+export type ApiError = z.infer<typeof ApiErrorSchema>;
