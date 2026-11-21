@@ -3,7 +3,9 @@ import { ApiRequestError } from "./api/client";
 import { useMe } from "./api/queries";
 import { BottomNav } from "./components/BottomNav";
 import { errorText } from "./components/SaveForm";
+import { AddPlant } from "./pages/AddPlant";
 import { Login } from "./pages/Login";
+import { Plants } from "./pages/Plants";
 import { NewSystem } from "./pages/NewSystem";
 import { Places } from "./pages/Places";
 import { Room } from "./pages/Room";
@@ -58,7 +60,8 @@ export const router = createBrowserRouter([
     element: <Shell />,
     children: [
       { path: "/", element: <Placeholder title={strings.pages.today} /> },
-      { path: "/plants", element: <Placeholder title={strings.pages.plants} /> },
+      { path: "/plants", element: <Plants /> },
+      { path: "/plants/new", element: <AddPlant /> },
       { path: "/places", element: <Places /> },
       { path: "/places/:locationId", element: <Room /> },
       { path: "/systems/new", element: <NewSystem /> },

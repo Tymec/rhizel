@@ -42,4 +42,10 @@ export const plant = (over: Record<string, unknown> = {}) => ({
 
 export const species = [
   { id: "capsicum-chinense", names: { common: "Habanero", latin: "Capsicum chinense" }, kind: "hydro", stages: ["germinating", "seedling", "vegetative", "flowering", "fruiting"], profiles: {}, icon: "pepper", source: "builtin", edited: false },
+  { id: "monstera-deliciosa", names: { common: "Monstera", latin: "Monstera deliciosa" }, kind: "both", stages: ["rooting", "vegetative"], profiles: {}, icon: "foliage", source: "builtin", edited: false },
 ];
+
+export const VESSEL_ID = "55555555-5555-4555-8555-555555555555";
+export const vessel = (over: Record<string, unknown> = {}) => ({
+  id: VESSEL_ID, location_id: ROOM.id, name: "Cube tray", kind: "cube_tray", medium: "rockwool", status: "active", plant_count: 0, active_batches: 1, ...over,
+});

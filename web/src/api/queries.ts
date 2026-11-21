@@ -1,4 +1,4 @@
-import type { Location, Rack, Species, SystemInput, SystemPatch, SystemView, Layout, LeakTestInput, PlantQuery, PlantView, PlantIconName } from "@hydrocore/shared";
+import type { Location, Rack, Species, SystemInput, SystemPatch, SystemView, Layout, LeakTestInput, PlantInput, PlantQuery, PlantView, PlantIconName, VesselView } from "@hydrocore/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiFetch } from "./client";
 
@@ -14,6 +14,7 @@ export const keys = {
   speciesList: ["species"] as const,
   plants: (q: PlantQuery = {}) => ["plants", "list", q] as const,
   plant: (id: string) => ["plants", "one", id] as const,
+  vessels: (q: { location_id?: string; include_archived?: string } = {}) => ["vessels", "list", q] as const,
   species: (id: string) => ["species", id] as const,
 };
 
@@ -120,6 +121,23 @@ export const useRetireSystem = (id: string) =>
 
 export function usePlants(q: PlantQuery = {}) {
   return useQuery({ queryKey: keys.plants(q), queryFn: () => apiFetch<PlantView[]>(`/api/plants${qs(q)}`) });
+}
+
+export function useVessels(q: { location_id?: string; include_archived?: string } = {}) {
+  return useQuery({ queryKey: keys.vessels(q), queryFn: () => apiFetch<VesselView[]>(`/api/vessels${qs(q)}`) });
+}
+
+/** After anything that moves plants: lists of plants, vessels (counts) and systems change. */
+export function invalidatePlaces(qc: ReturnType<typeof useQueryClient>) {
+  for (const k of ["plants", "vessels", "systems"]) void qc.invalidateQueries({ queryKey: [k] });
+}
+
+export function useCreatePlant() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: PlantInput) => apiFetch<PlantView>("/api/plants", { method: "POST", json: input }),
+    onSuccess: () => invalidatePlaces(qc),
+  });
 }
 
 /** Species id → type icon, for plant thumbnails (photos win where there are any). */

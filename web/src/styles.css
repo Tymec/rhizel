@@ -284,3 +284,6 @@ textarea { min-height: 5rem; }
 .card, .list-item { border: 0; }
 .page { padding: 12px var(--gutter) 24px; }
 h1 { font-weight: 800; }
+.header-actions { display: grid; grid-template-columns: 2fr 1fr; gap: 8px; }
+.as-link { display: grid; place-items: center; text-decoration: none; }
+.search-input { min-height: 44px; border: 0; border-radius: 12px; background: var(--surface-2); padding: 0 14px; }
