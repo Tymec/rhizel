@@ -8,3 +8,4 @@ export * from "./places.js";
 export * from "./plants.js";
 export * from "./propagation.js";
 export * from "./photos.js";
+export * from "./inventory.js";
