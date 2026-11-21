@@ -1,0 +1,96 @@
+import { z } from "zod";
+import { type Container, ContainerSchema, type Layout, LayoutSchema } from "./layout.js";
+import { SYSTEM_TYPES, type SystemStatus, type SystemType, WATER_RISK_LEVELS, type WaterRisk } from "./systems.js";
+
+const name = z.string().trim().min(1).max(80);
+
+export const LocationInputSchema = z.object({
+  name,
+  sort: z.number().int().optional(),
+  notes: z.string().optional(),
+});
+export type LocationInput = z.infer<typeof LocationInputSchema>;
+export const LocationPatchSchema = LocationInputSchema.partial();
+
+export type Location = { id: string; name: string; sort: number; notes: string | null; created_at: string };
+
+const DimsCmSchema = z.object({ w: z.number().positive(), d: z.number().positive(), h: z.number().positive() });
+
+export const RackInputSchema = z.object({
+  location_id: z.uuid(),
+  name,
+  dims_cm: DimsCmSchema.optional(),
+});
+export type RackInput = z.infer<typeof RackInputSchema>;
+export const RackPatchSchema = z.object({
+  location_id: z.uuid().optional(),
+  name: name.optional(),
+  dims_cm: DimsCmSchema.nullable().optional(),
+});
+export const RackQuerySchema = z.object({ location_id: z.uuid().optional() });
+
+export type Rack = { id: string; location_id: string; name: string; dims_cm: z.infer<typeof DimsCmSchema> | null; created_at: string };
+
+export const SystemInputSchema = z.object({
+  location_id: z.uuid(),
+  rack_id: z.uuid().nullable().optional(),
+  /** Any SystemType parses; the server rejects the ones not creatable in v1. */
+  type: z.enum(SYSTEM_TYPES),
+  name,
+  container: ContainerSchema.optional(),
+  layout: LayoutSchema,
+  notes: z.string().optional(),
+});
+export type SystemInput = z.input<typeof SystemInputSchema>;
+
+export const SystemPatchSchema = z.object({
+  name: name.optional(),
+  notes: z.string().nullable().optional(),
+  rack_id: z.uuid().nullable().optional(),
+  location_id: z.uuid().optional(),
+  container: ContainerSchema.optional(),
+  /** Any level parses; v1 only accepts `static` or null (enforced by the server). */
+  water_risk_override: z.enum(WATER_RISK_LEVELS).nullable().optional(),
+});
+export type SystemPatch = z.input<typeof SystemPatchSchema>;
+
+export const LayoutChangeSchema = z.object({ layout: LayoutSchema });
+
+export const LeakTestInputSchema = z.object({
+  passed_at: z.iso.datetime({ offset: true }).optional(),
+  note: z.string().optional(),
+  /** Required (true) for a `static` system that isn't on a rack: its own battery water alarm. */
+  own_alarm: z.boolean().optional(),
+});
+export type LeakTestInput = z.infer<typeof LeakTestInputSchema>;
+
+export const SystemQuerySchema = z.object({
+  location_id: z.uuid().optional(),
+  rack_id: z.uuid().optional(),
+  include_retired: z.enum(["true", "false"]).optional(),
+});
+
+export const SITE_STATUSES = ["active", "removed"] as const;
+export type SiteStatus = (typeof SITE_STATUSES)[number];
+
+export type SystemView = {
+  id: string;
+  location_id: string;
+  rack_id: string | null;
+  type: SystemType;
+  name: string;
+  status: SystemStatus;
+  container: Container | null;
+  layout: Layout;
+  water_risk_override: WaterRisk | null;
+  notes: string | null;
+  retired_at: string | null;
+  created_at: string;
+  /** Effective level: computed from type + container, raised by the override. */
+  water_risk: WaterRisk;
+  reservoir: { id: string; volume_l: number | null } | null;
+  /** Every site, removed ones included (history). */
+  sites: { id: string; site_key: string; status: SiteStatus }[];
+  /** The latest leak test; stale when it predates the latest container change or return to commissioning. */
+  leak_test: { passed_at: string; note: string | null; stale: boolean } | null;
+};

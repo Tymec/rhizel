@@ -1,0 +1,174 @@
+import {
+  LayoutChangeSchema,
+  LeakTestInputSchema,
+  type Location,
+  LocationInputSchema,
+  LocationPatchSchema,
+  type Rack,
+  RackInputSchema,
+  RackPatchSchema,
+  RackQuerySchema,
+  SystemInputSchema,
+  SystemPatchSchema,
+  SystemQuerySchema,
+} from "@hydrocore/shared";
+import { and, asc, count, eq, ne, type SQL } from "drizzle-orm";
+import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
+import { z } from "zod";
+import { location, rack, system } from "../db/schema.js";
+import { ConflictError, HttpError, NotFoundError } from "../errors.js";
+import { changeLayout, createSystem, getSystemView, patchSystem, recordLeakTest, retireSystem, toViews } from "./service.js";
+
+const IdParams = z.object({ id: z.uuid() });
+
+const locationView = (r: typeof location.$inferSelect): Location => ({
+  id: r.id,
+  name: r.name,
+  sort: r.sort,
+  notes: r.notes,
+  created_at: r.createdAt.toISOString(),
+});
+
+const rackView = (r: typeof rack.$inferSelect): Rack => ({
+  id: r.id,
+  location_id: r.locationId,
+  name: r.name,
+  dims_cm: (r.dimsCm as Rack["dims_cm"]) ?? null,
+  created_at: r.createdAt.toISOString(),
+});
+
+export const placesRoutes: FastifyPluginAsyncZod = async (app) => {
+  const { db } = app;
+
+  const locationExists = async (id: string) => {
+    const [row] = await db.select({ id: location.id }).from(location).where(eq(location.id, id));
+    if (!row) throw new HttpError(400, "invalid_input", "Unknown room");
+  };
+
+  // ------------------------------------------------------------------------------------ locations
+
+  app.get("/api/locations", async () => {
+    const rows = await db.select().from(location).orderBy(asc(location.sort), asc(location.name));
+    return rows.map(locationView);
+  });
+
+  app.get("/api/locations/:id", { schema: { params: IdParams } }, async (req) => {
+    const [row] = await db.select().from(location).where(eq(location.id, req.params.id));
+    if (!row) throw new NotFoundError("No such room");
+    return locationView(row);
+  });
+
+  app.post("/api/locations", { schema: { body: LocationInputSchema } }, async (req, reply) => {
+    const [row] = await db
+      .insert(location)
+      .values({ name: req.body.name, sort: req.body.sort ?? 0, notes: req.body.notes ?? null })
+      .returning();
+    return reply.code(201).send(locationView(row!));
+  });
+
+  app.patch("/api/locations/:id", { schema: { params: IdParams, body: LocationPatchSchema } }, async (req) => {
+    const [row] = await db.update(location).set(req.body).where(eq(location.id, req.params.id)).returning();
+    if (!row) throw new NotFoundError("No such room");
+    return locationView(row);
+  });
+
+  app.delete("/api/locations/:id", { schema: { params: IdParams } }, async (req, reply) => {
+    await db.transaction(async (tx) => {
+      const [row] = await tx.select().from(location).where(eq(location.id, req.params.id)).for("update");
+      if (!row) throw new NotFoundError("No such room");
+      const [racks] = await tx.select({ n: count() }).from(rack).where(eq(rack.locationId, row.id));
+      const [systems] = await tx.select({ n: count() }).from(system).where(eq(system.locationId, row.id));
+      // Plan 2 adds vessels to this check.
+      if (racks!.n > 0 || systems!.n > 0) throw new ConflictError("Move or delete the racks and systems in this room first");
+      await tx.delete(location).where(eq(location.id, row.id));
+    });
+    return reply.code(204).send();
+  });
+
+  // ------------------------------------------------------------------------------------ racks
+
+  app.get("/api/racks", { schema: { querystring: RackQuerySchema } }, async (req) => {
+    const where = req.query.location_id ? eq(rack.locationId, req.query.location_id) : undefined;
+    const rows = await db.select().from(rack).where(where).orderBy(asc(rack.name));
+    return rows.map(rackView);
+  });
+
+  app.post("/api/racks", { schema: { body: RackInputSchema } }, async (req, reply) => {
+    await locationExists(req.body.location_id);
+    const [row] = await db
+      .insert(rack)
+      .values({ locationId: req.body.location_id, name: req.body.name, dimsCm: req.body.dims_cm ?? null })
+      .returning();
+    return reply.code(201).send(rackView(row!));
+  });
+
+  app.patch("/api/racks/:id", { schema: { params: IdParams, body: RackPatchSchema } }, async (req) => {
+    return db.transaction(async (tx) => {
+      const [old] = await tx.select().from(rack).where(eq(rack.id, req.params.id)).for("update");
+      if (!old) throw new NotFoundError("No such rack");
+      const { location_id, name, dims_cm } = req.body;
+      if (location_id && location_id !== old.locationId) {
+        await locationExists(location_id);
+        // Every system in the rack moves with it, retired ones included.
+        await tx.update(system).set({ locationId: location_id }).where(eq(system.rackId, old.id));
+      }
+      const [row] = await tx
+        .update(rack)
+        .set({
+          locationId: location_id ?? old.locationId,
+          name: name ?? old.name,
+          dimsCm: dims_cm !== undefined ? dims_cm : old.dimsCm,
+        })
+        .where(eq(rack.id, old.id))
+        .returning();
+      return rackView(row!);
+    });
+  });
+
+  app.delete("/api/racks/:id", { schema: { params: IdParams } }, async (req, reply) => {
+    await db.transaction(async (tx) => {
+      const [row] = await tx.select().from(rack).where(eq(rack.id, req.params.id)).for("update");
+      if (!row) throw new NotFoundError("No such rack");
+      // Retired systems keep their rack_id, so they count too.
+      const [systems] = await tx.select({ n: count() }).from(system).where(eq(system.rackId, row.id));
+      if (systems!.n > 0) throw new ConflictError("Move the systems out of this rack first (retired ones too)");
+      await tx.delete(rack).where(eq(rack.id, row.id));
+    });
+    return reply.code(204).send();
+  });
+
+  // ------------------------------------------------------------------------------------ systems
+
+  app.get("/api/systems", { schema: { querystring: SystemQuerySchema } }, async (req) => {
+    const filters: SQL[] = [];
+    if (req.query.location_id) filters.push(eq(system.locationId, req.query.location_id));
+    if (req.query.rack_id) filters.push(eq(system.rackId, req.query.rack_id));
+    if (req.query.include_retired !== "true") filters.push(ne(system.status, "retired"));
+    const rows = await db
+      .select()
+      .from(system)
+      .where(and(...filters))
+      .orderBy(asc(system.name), asc(system.createdAt));
+    return toViews(db, rows);
+  });
+
+  app.get("/api/systems/:id", { schema: { params: IdParams } }, async (req) => getSystemView(db, req.params.id));
+
+  app.post("/api/systems", { schema: { body: SystemInputSchema } }, async (req, reply) => {
+    return reply.code(201).send(await createSystem(db, req.body));
+  });
+
+  app.patch("/api/systems/:id", { schema: { params: IdParams, body: SystemPatchSchema } }, async (req) =>
+    patchSystem(db, req.params.id, req.body),
+  );
+
+  app.put("/api/systems/:id/layout", { schema: { params: IdParams, body: LayoutChangeSchema } }, async (req) =>
+    changeLayout(db, req.params.id, req.body.layout),
+  );
+
+  app.post("/api/systems/:id/leak-test", { schema: { params: IdParams, body: LeakTestInputSchema } }, async (req) =>
+    recordLeakTest(db, req.params.id, req.body),
+  );
+
+  app.post("/api/systems/:id/retire", { schema: { params: IdParams } }, async (req) => retireSystem(db, req.params.id));
+};

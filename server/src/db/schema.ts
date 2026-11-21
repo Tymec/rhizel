@@ -1,4 +1,4 @@
-import { COMMISSIONING_KINDS, SYSTEM_LOG_KINDS, SYSTEM_STATUSES, SYSTEM_TYPES, WATER_RISK_LEVELS } from "@hydrocore/shared";
+import { COMMISSIONING_KINDS, SITE_STATUSES, SYSTEM_LOG_KINDS, SYSTEM_STATUSES, SYSTEM_TYPES, WATER_RISK_LEVELS } from "@hydrocore/shared";
 import { sql, type SQL } from "drizzle-orm";
 import { type AnyPgColumn, check, integer, jsonb, pgTable, real, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 
@@ -10,7 +10,6 @@ const ts = (name: string) => timestamp(name, { withTimezone: true });
 const oneOf = (col: AnyPgColumn, values: readonly string[]): SQL =>
   sql`${col} in (${sql.raw(values.map((v) => `'${v.replaceAll("'", "''")}'`).join(", "))})`;
 
-export const SITE_STATUSES = ["active", "removed"] as const;
 export const SPECIES_SOURCES = ["builtin", "user"] as const;
 
 export const location = pgTable("location", {

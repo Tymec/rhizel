@@ -4,3 +4,4 @@ export * from "./errors.js";
 export * from "./layout.js";
 export * from "./systems.js";
 export * from "./species.js";
+export * from "./places.js";
