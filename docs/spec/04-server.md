@@ -138,7 +138,7 @@ Tells the user **what to do and when** for every reservoir, plant and node. It a
 | `dwc` before its node exists | Check the level and pH/EC every 3 d. Change every 14 d. |
 | `kratky` | Check the level weekly. Top up **only to the mark below the net pot**, never to full once the roots have an air zone. Full change/flush every 4–6 weeks. |
 | `hydroculture` | Check the indicator every 5–7 d. At MIN, a two-step task: **wait 2–3 d → refill to OPT**. Flush every 4–6 weeks. |
-| `soil_pot` | Water every N days (species default, then learned from logged waterings). Fertilize every N weeks in the growing season. Check for pests every 2 weeks. Repot reminder yearly. |
+| `soil_pot` | Water every N days (species default, then learned from logged waterings). Fertilize every N weeks in the growing season. Check for pests every 2 weeks. Repot, prune, clean and wipe leaves: logged when done, **no reminder** by default. |
 | `water_culture` | Change the water every 7 d. Top up as needed. |
 | Propagation vessel | Change the water (water/LECA), mist (cubes), check for roots. |
 
