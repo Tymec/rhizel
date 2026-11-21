@@ -1,0 +1,200 @@
+import type { EndStatus, HarvestInput, HarvestPatch, HarvestStats, PlacementTarget, PlantPatch, PlantView, SpeciesStage, TimelineEvent, VesselView } from "@hydrocore/shared";
+import { type QueryClient, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { apiFetch } from "./client";
+import { invalidatePlaces, keys } from "./queries";
+
+export type Harvest = { id: string; time: string; count: number | null; weight_g: number | null; fruits_g: number[] | null; quality: number | null; note: string | null; record: boolean };
+export type HealthIssue = {
+  id: string;
+  kind: string;
+  name: string;
+  severity: string;
+  started_at: string;
+  resolved_at: string | null;
+  note: string | null;
+  treatments: { id: string; time: string; what: string; note: string | null }[];
+};
+export type Moved = { plant: PlantView; emptied_vessel: { id: string; name: string } | null };
+
+const pk = {
+  timeline: (id: string) => [...keys.plant(id), "timeline"] as const,
+  harvests: (id: string) => [...keys.plant(id), "harvests"] as const,
+  issues: (id: string) => [...keys.plant(id), "issues"] as const,
+};
+const base = (id: string) => `/api/plants/${id}`;
+/** Everything under ["plants", "one", id] plus the lists. */
+const refresh = (qc: QueryClient, id: string) => {
+  void qc.invalidateQueries({ queryKey: keys.plant(id) });
+  void qc.invalidateQueries({ queryKey: ["plants", "list"] });
+};
+
+export const usePlant = (id: string) => useQuery({ queryKey: keys.plant(id), queryFn: () => apiFetch<PlantView>(base(id)) });
+export const useTimeline = (id: string) => useQuery({ queryKey: pk.timeline(id), queryFn: () => apiFetch<TimelineEvent[]>(`${base(id)}/timeline`) });
+export const useHarvests = (id: string) =>
+  useQuery({ queryKey: pk.harvests(id), queryFn: () => apiFetch<{ harvests: Harvest[]; stats: HarvestStats }>(`${base(id)}/harvests`) });
+export const useHealthIssues = (id: string) => useQuery({ queryKey: pk.issues(id), queryFn: () => apiFetch<HealthIssue[]>(`${base(id)}/health-issues`) });
+
+/** Optimistic: a placeholder event goes into the timeline at once and is rolled back if the server refuses. */
+function useLog<I, O>(id: string, path: string, method: "POST" | "PATCH", placeholder?: (input: I) => TimelineEvent) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: I) => apiFetch<O>(`${base(id)}${path}`, { method, json: input }),
+    onMutate: async (input: I) => {
+      if (!placeholder) return { before: undefined };
+      await qc.cancelQueries({ queryKey: pk.timeline(id) });
+      const before = qc.getQueryData<TimelineEvent[]>(pk.timeline(id));
+      qc.setQueryData<TimelineEvent[]>(pk.timeline(id), (old) => [placeholder(input), ...(old ?? [])]);
+      return { before };
+    },
+    onError: (_e, _i, ctx) => {
+      if (ctx?.before) qc.setQueryData(pk.timeline(id), ctx.before);
+    },
+    onSettled: () => refresh(qc, id),
+  });
+}
+
+const now = () => new Date().toISOString();
+export const useAddHarvest = (id: string) =>
+  useLog<HarvestInput, { id: string; record: boolean }>(id, "/harvests", "POST", (h) => ({
+    id: "pending:harvest",
+    time: h.at ?? now(),
+    kind: "harvest",
+    data: { count: h.fruits_g?.length ?? h.count ?? null, weight_g: h.fruits_g ? h.fruits_g.reduce((a, b) => a + b, 0) : (h.weight_g ?? null), fruits_g: h.fruits_g ?? null, record: false },
+  }));
+export const useAddJournal = (id: string) =>
+  useLog<{ text: string; at?: string }, { id: string }>(id, "/journal", "POST", (j) => ({ id: "pending:journal", time: j.at ?? now(), kind: "journal", data: { text: j.text } }));
+export const useAddHealthIssue = (id: string) =>
+  useLog<{ kind: string; name: string; severity: string; started_at?: string; note?: string }, { id: string }>(id, "/health-issues", "POST");
+export const useAddHealthScore = (id: string) => useLog<{ score: number; at?: string }, { id: string }>(id, "/health-scores", "POST");
+export const useSetStage = (id: string) => useLog<{ stage: SpeciesStage; at?: string }, PlantView>(id, "/stage", "POST");
+export const usePatchPlant = (id: string) => useLog<PlantPatch, PlantView>(id, "", "PATCH");
+export const usePatchJournal = (id: string, entryId: string) => useLog<{ text?: string }, unknown>(id, `/journal/${entryId}`, "PATCH");
+export const usePatchHarvest = (id: string, harvestId: string) => useLog<HarvestPatch, Harvest>(id, `/harvests/${harvestId}`, "PATCH");
+
+export function useAddTreatment(id: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ issueId, ...input }: { issueId: string; what: string; at?: string; note?: string }) =>
+      apiFetch<{ id: string }>(`${base(id)}/health-issues/${issueId}/treatments`, { method: "POST", json: input }),
+    onSettled: () => refresh(qc, id),
+  });
+}
+
+export function useResolveIssue(id: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (issueId: string) => apiFetch(`${base(id)}/health-issues/${issueId}/resolve`, { method: "POST", json: {} }),
+    onSettled: () => refresh(qc, id),
+  });
+}
+
+export function useMovePlant(id: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (target: PlacementTarget | null) => apiFetch<Moved>(`${base(id)}/move`, { method: "POST", json: { target } }),
+    onSettled: () => {
+      refresh(qc, id);
+      invalidatePlaces(qc);
+    },
+  });
+}
+
+export function useEndPlant(id: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { status: EndStatus; reason?: string }) => apiFetch<Moved>(`${base(id)}/end`, { method: "POST", json: input }),
+    onSettled: () => {
+      refresh(qc, id);
+      invalidatePlaces(qc);
+    },
+  });
+}
+
+export function useArchiveVessel() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (vesselId: string) => apiFetch<VesselView>(`/api/vessels/${vesselId}`, { method: "PATCH", json: { status: "archived" } }),
+    onSettled: () => invalidatePlaces(qc),
+  });
+}
+
+/** A deletable log entry, addressed by its timeline event. */
+export type EntryRef = { kind: "harvest" | "journal" | "health_score" | "treatment"; entryId: string; issueId?: string };
+
+export function entryPath(id: string, ref: EntryRef): string {
+  switch (ref.kind) {
+    case "harvest":
+      return `${base(id)}/harvests/${ref.entryId}`;
+    case "journal":
+      return `${base(id)}/journal/${ref.entryId}`;
+    case "health_score":
+      return `${base(id)}/health-scores/${ref.entryId}`;
+    case "treatment":
+      return `${base(id)}/health-issues/${ref.issueId}/treatments/${ref.entryId}`;
+  }
+}
+
+export function useDeleteEntry(id: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (ref: EntryRef) => apiFetch<void>(entryPath(id, ref), { method: "DELETE" }),
+    onMutate: async (ref: EntryRef) => {
+      await qc.cancelQueries({ queryKey: pk.timeline(id) });
+      const before = qc.getQueryData<TimelineEvent[]>(pk.timeline(id));
+      qc.setQueryData<TimelineEvent[]>(pk.timeline(id), (old) => old?.filter((e) => e.id !== `${ref.kind}:${ref.entryId}`));
+      return { before };
+    },
+    onError: (_e, _r, ctx) => {
+      if (ctx?.before) qc.setQueryData(pk.timeline(id), ctx.before);
+    },
+    onSettled: () => refresh(qc, id),
+  });
+}
+
+/** Re-creates a deleted entry from its timeline event (Undo after a delete). */
+export function recreateEntry(id: string, e: TimelineEvent): Promise<unknown> | null {
+  const d = e.data as Record<string, unknown>;
+  const post = (path: string, json: unknown) => apiFetch(`${base(id)}${path}`, { method: "POST", json });
+  switch (e.kind) {
+    case "harvest":
+      return post("/harvests", {
+        at: e.time,
+        ...(d.fruits_g ? { fruits_g: d.fruits_g } : { ...(d.count ? { count: d.count } : {}), ...(d.weight_g ? { weight_g: d.weight_g } : {}) }),
+        ...(d.quality ? { quality: d.quality } : {}),
+        ...(d.note ? { note: d.note } : {}),
+      });
+    case "journal":
+      return post("/journal", { at: e.time, text: d.text });
+    case "health_score":
+      return post("/health-scores", { at: e.time, score: d.score });
+    case "treatment":
+      return post(`/health-issues/${d.issue_id as string}/treatments`, { at: e.time, what: d.what, ...(d.note ? { note: d.note } : {}) });
+    default:
+      return null;
+  }
+}
+
+/** The delete reference for a timeline event, or null when that kind isn't deletable here. */
+export function entryRef(e: TimelineEvent): EntryRef | null {
+  const [kind, entryId] = e.id.split(":") as [string, string];
+  if (kind === "harvest" || kind === "journal" || kind === "health_score") return { kind, entryId };
+  if (kind === "treatment") return { kind, entryId, issueId: (e.data as { issue_id: string }).issue_id };
+  return null;
+}
+
+export function useUploadPhoto() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ ownerType, ownerId, file, caption }: { ownerType: string; ownerId: string; file: File; caption: string }) => {
+      const body = new FormData();
+      body.set("owner_type", ownerType);
+      body.set("owner_id", ownerId);
+      if (caption.trim()) body.set("caption", caption.trim());
+      body.set("file", file);
+      return apiFetch<{ id: string }>("/api/photos", { method: "POST", body });
+    },
+    onSettled: () => void qc.invalidateQueries({ queryKey: ["plants"] }),
+  });
+}
+
+export const plantKeys = pk;

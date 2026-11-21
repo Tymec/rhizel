@@ -5,6 +5,8 @@ import { BottomNav } from "./components/BottomNav";
 import { errorText } from "./components/SaveForm";
 import { AddPlant } from "./pages/AddPlant";
 import { Login } from "./pages/Login";
+import { History } from "./pages/History";
+import { Plant } from "./pages/Plant";
 import { Plants } from "./pages/Plants";
 import { NewSystem } from "./pages/NewSystem";
 import { Places } from "./pages/Places";
@@ -62,6 +64,8 @@ export const router = createBrowserRouter([
       { path: "/", element: <Placeholder title={strings.pages.today} /> },
       { path: "/plants", element: <Plants /> },
       { path: "/plants/new", element: <AddPlant /> },
+      { path: "/plants/:id", element: <Plant /> },
+      { path: "/plants/:id/history", element: <History /> },
       { path: "/places", element: <Places /> },
       { path: "/places/:locationId", element: <Room /> },
       { path: "/systems/new", element: <NewSystem /> },

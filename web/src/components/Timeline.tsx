@@ -1,0 +1,79 @@
+import { relTime, type TimelineEvent } from "@hydrocore/shared";
+import { strings } from "../strings";
+import { Icon, type IconName } from "./icons";
+import { Badge } from "./kit";
+
+const ICONS: Record<TimelineEvent["kind"], IconName> = {
+  stage: "stage",
+  placement: "move",
+  journal: "note",
+  health_issue: "health",
+  treatment: "health",
+  health_resolved: "check",
+  health_score: "health",
+  harvest: "harvest",
+  photo: "photo",
+  ended: "end",
+  system_log: "places",
+};
+
+type D = Record<string, unknown>;
+const num = (v: unknown) => (typeof v === "number" ? v : null);
+
+/** One line of plain words for an event. */
+export function eventText(e: TimelineEvent): string {
+  const d = e.data as D;
+  switch (e.kind) {
+    case "stage":
+      return strings.timeline.stage(strings.stages[d.stage as string] ?? (d.stage as string));
+    case "placement": {
+      const to = d.to as { type: string; system_name?: string; vessel_name?: string } | null;
+      if (!to) return strings.timeline.takenOut;
+      return strings.timeline.movedTo((to.type === "vessel" ? to.vessel_name : to.system_name) ?? "");
+    }
+    case "journal":
+      return d.text as string;
+    case "health_issue":
+      return strings.timeline.healthIssue(d.name as string);
+    case "treatment":
+      return strings.timeline.treatment(d.what as string);
+    case "health_resolved":
+      return strings.timeline.resolved(d.name as string);
+    case "health_score":
+      return strings.timeline.score(d.score as number);
+    case "harvest":
+      return strings.timeline.harvest(num(d.weight_g), num(d.count));
+    case "photo":
+      return (d.caption as string | null) || strings.timeline.photo;
+    case "ended":
+      return strings.timeline.ended(strings.plants.endStatus[d.status as keyof typeof strings.plants.endStatus] ?? (d.status as string));
+    case "system_log":
+      return strings.timeline.systemLog(d.system_name as string, strings.timeline.systemKinds[d.kind as string] ?? (d.kind as string));
+  }
+}
+
+/** Events as tappable rows: icon, words, when; harvests that set a record carry a badge. */
+export function TimelineList({ events, onOpen }: { events: TimelineEvent[]; onOpen?: (e: TimelineEvent) => void }) {
+  const now = new Date();
+  return (
+    <div className="timeline">
+      {events.map((e) => {
+        const d = e.data as D;
+        const pending = e.id.startsWith("pending:");
+        return (
+          <button key={e.id} type="button" className="timeline-item" onClick={() => onOpen?.(e)} disabled={pending || !onOpen}>
+            <span className="timeline-icon">
+              <Icon name={ICONS[e.kind]} size={17} />
+            </span>
+            <span className="timeline-text">
+              <span>{eventText(e)}</span>
+              {d.record === true && <Badge tone="ok">{relTime(e.time, now) === "today" ? strings.plant.newBadge : strings.history.record}</Badge>}
+            </span>
+            {e.kind === "photo" && typeof d.thumb_url === "string" && <img className="timeline-thumb" src={d.thumb_url} alt="" loading="lazy" />}
+            <span className="timeline-when">{relTime(e.time, now)}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}

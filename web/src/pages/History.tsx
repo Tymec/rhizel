@@ -1,0 +1,170 @@
+import { relTime, type TimelineEvent } from "@hydrocore/shared";
+import { useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+import { useParams } from "react-router";
+import { entryRef, type Harvest, plantKeys, recreateEntry, useDeleteEntry, usePatchJournal, usePlant, useTimeline } from "../api/plantQueries";
+import { keys } from "../api/queries";
+import { TextArea } from "../components/fields";
+import { HarvestSheet } from "../components/HarvestSheet";
+import { Card, EmptyState, PageTitle, TopBar } from "../components/kit";
+import { errorText } from "../components/SaveForm";
+import { Sheet } from "../components/Sheet";
+import { eventText, TimelineList } from "../components/Timeline";
+import { useToast } from "../components/Toast";
+import { strings } from "../strings";
+
+const FILTERS = {
+  all: () => true,
+  harvest: (e: TimelineEvent) => e.kind === "harvest",
+  health: (e: TimelineEvent) => ["health_issue", "treatment", "health_resolved", "health_score"].includes(e.kind),
+  notes: (e: TimelineEvent) => e.kind === "journal",
+  photos: (e: TimelineEvent) => e.kind === "photo",
+  stages: (e: TimelineEvent) => ["stage", "placement", "ended"].includes(e.kind),
+} as const;
+type Filter = keyof typeof FILTERS;
+
+const monthOf = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { month: "long", year: "numeric" });
+
+/** The whole history: grouped by month, with filters (UI design §6.3). */
+export function History() {
+  const { id = "" } = useParams();
+  const plant = usePlant(id);
+  const timeline = useTimeline(id);
+  const [filter, setFilter] = useState<Filter>("all");
+  const [open, setOpen] = useState<TimelineEvent | null>(null);
+  const shown = (timeline.data ?? []).filter(FILTERS[filter]);
+  const months = new Map<string, TimelineEvent[]>();
+  for (const e of shown) months.set(monthOf(e.time), [...(months.get(monthOf(e.time)) ?? []), e]);
+
+  return (
+    <section className="page stack">
+      <TopBar backTo={`/plants/${id}`} backLabel={plant.data?.name ?? strings.pages.plants} />
+      <PageTitle title={strings.history.title} aside={String(shown.length)} />
+      <div className="filter-chips" role="group" aria-label={strings.history.title}>
+        {(Object.keys(FILTERS) as Filter[]).map((f) => (
+          <button key={f} type="button" className="chip-button" aria-pressed={f === filter} onClick={() => setFilter(f)}>
+            {strings.history.filters[f]}
+          </button>
+        ))}
+      </div>
+      {timeline.error && <p className="form-error">{errorText(timeline.error)}</p>}
+      {timeline.data && shown.length === 0 && <EmptyState title={strings.history.empty} />}
+      {[...months.entries()].map(([month, events]) => (
+        <div key={month} className="stack-tight">
+          <div className="month-h">{month}</div>
+          <Card pad>
+            <TimelineList events={events} onOpen={setOpen} />
+          </Card>
+        </div>
+      ))}
+      <EntrySheet plantId={id} event={open} onClose={() => setOpen(null)} />
+    </section>
+  );
+}
+
+const asHarvest = (e: TimelineEvent): Harvest => {
+  const d = e.data as Record<string, unknown>;
+  return {
+    id: e.id.split(":")[1]!,
+    time: e.time,
+    count: (d.count as number | null) ?? null,
+    weight_g: (d.weight_g as number | null) ?? null,
+    fruits_g: (d.fruits_g as number[] | null) ?? null,
+    quality: (d.quality as number | null) ?? null,
+    note: (d.note as string | null) ?? null,
+    record: d.record === true,
+  };
+};
+
+/** One entry: its details, Edit (harvests and notes) and Delete entry with Undo. */
+export function EntrySheet({ plantId, event, onClose }: { plantId: string; event: TimelineEvent | null; onClose: () => void }) {
+  const del = useDeleteEntry(plantId);
+  const qc = useQueryClient();
+  const toast = useToast();
+  const [editing, setEditing] = useState<"harvest" | "journal" | null>(null);
+  const ref = event ? entryRef(event) : null;
+  const fruits = event?.kind === "harvest" ? ((event.data as { fruits_g?: number[] | null }).fruits_g ?? null) : null;
+  const close = () => {
+    setEditing(null);
+    onClose();
+  };
+
+  const remove = () => {
+    if (!event || !ref) return;
+    const gone = event;
+    del.mutate(ref, {
+      onSuccess: () => {
+        close();
+        toast.show(strings.plant.toasts.deleted, async () => {
+          await recreateEntry(plantId, gone);
+          void qc.invalidateQueries({ queryKey: keys.plant(plantId) });
+          toast.show(strings.plant.toasts.restored);
+        });
+      },
+    });
+  };
+
+  if (event && editing === "harvest") return <HarvestSheet open plantId={plantId} plantName={eventText(event)} edit={asHarvest(event)} onClose={close} />;
+  return (
+    <Sheet open={event !== null} title={event ? eventText(event) : ""} sub={event ? relTime(event.time) : undefined} onClose={close} closeLabel={strings.actions.close}>
+      {event && editing === "journal" && <JournalEdit plantId={plantId} event={event} onDone={close} />}
+      {event && editing === null && (
+        <>
+          {fruits && fruits.length > 0 && (
+            <div>
+              <div className="field-label">
+                {strings.history.fruitsLine(fruits.length, Math.round(fruits.reduce((a, b) => a + b, 0)), Math.round(fruits.reduce((a, b) => a + b, 0) / fruits.length))}
+              </div>
+              <div className="fruit-chips">
+                {fruits.map((g, i) => (
+                  <span key={i} className={`chip-pill tabular${g === Math.max(...fruits) ? " chip-strong" : ""}`}>
+                    {g} g
+                  </span>
+                ))}
+              </div>
+              {(event.data as { record?: boolean }).record && <p className="muted small">{strings.history.recordHint}</p>}
+            </div>
+          )}
+          {(event.kind === "harvest" || event.kind === "journal") && (
+            <button type="button" className="button-soft" onClick={() => setEditing(event.kind as "harvest" | "journal")}>
+              {strings.history.edit}
+            </button>
+          )}
+          {ref && (
+            <>
+              {del.error && (
+                <p className="form-error" role="alert">
+                  {errorText(del.error)}
+                </p>
+              )}
+              <button type="button" className="button-danger" disabled={del.isPending} onClick={remove}>
+                {strings.history.delete}
+              </button>
+              <p className="muted small">{strings.history.deleteHint}</p>
+            </>
+          )}
+        </>
+      )}
+    </Sheet>
+  );
+}
+
+function JournalEdit({ plantId, event, onDone }: { plantId: string; event: TimelineEvent; onDone: () => void }) {
+  const patch = usePatchJournal(plantId, event.id.split(":")[1]!);
+  const [text, setText] = useState((event.data as { text: string }).text);
+  return (
+    <>
+      <TextArea label={strings.plant.noteTitle} value={text} onChange={setText} />
+      {patch.error && (
+        <p className="form-error" role="alert">
+          {errorText(patch.error)}
+        </p>
+      )}
+      <button type="button" className="button-main" disabled={!text.trim() || patch.isPending} onClick={() => patch.mutate({ text: text.trim() }, { onSuccess: onDone })}>
+        {strings.plant.noteSave}
+      </button>
+    </>
+  );
+}
+
+export { plantKeys };

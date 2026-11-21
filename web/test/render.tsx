@@ -3,11 +3,12 @@ import { render } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { vi } from "vitest";
+import { ToastProvider } from "../src/components/Toast";
 
 type Handler = (body: unknown, url: URL) => unknown;
 
 /** Stubs fetch with "METHOD /path" handlers (query string ignored for matching). Returns the call log. */
-export function mockApi(routes: Record<string, Handler | object>) {
+export function mockApi(routes: Record<string, unknown>) {
   const calls: { method: string; path: string; body: unknown }[] = [];
   vi.stubGlobal(
     "fetch",
@@ -24,6 +25,7 @@ export function mockApi(routes: Record<string, Handler | object>) {
         });
       }
       const result = typeof handler === "function" ? (handler as Handler)(body, url) : handler;
+      if (result === undefined) return new Response(null, { status: 204 });
       return new Response(JSON.stringify(result), { status: 200, headers: { "content-type": "application/json" } });
     }),
   );
@@ -36,7 +38,9 @@ export function renderAt(element: ReactNode, { path, url }: { path: string; url:
   const router = createMemoryRouter([{ path, element }, { path: "*", element: <p>elsewhere</p> }], { initialEntries: [url] });
   return render(
     <QueryClientProvider client={client}>
-      <RouterProvider router={router} />
+      <ToastProvider>
+        <RouterProvider router={router} />
+      </ToastProvider>
     </QueryClientProvider>,
   );
 }
