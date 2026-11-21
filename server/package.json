@@ -14,7 +14,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "hash-password": "tsx --conditions=development src/scripts/hash-password.ts",
-    "db:generate": "pnpm -F @hydrocore/shared build && drizzle-kit generate --name init"
+    "db:generate": "pnpm -F @hydrocore/shared build && drizzle-kit generate --name"
   },
   "dependencies": {
     "@fastify/secure-session": "^8.4.2",

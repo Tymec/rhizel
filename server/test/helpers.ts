@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { fileURLToPath } from "node:url";
 import type { FastifyInstance } from "fastify";
 import postgres from "postgres";
 import { inject } from "vitest";
@@ -7,6 +8,7 @@ import { hashPassword } from "../src/auth/password.js";
 import type { Config } from "../src/config.js";
 import { createDb, type Db } from "../src/db/client.js";
 import { runMigrations } from "../src/db/migrate.js";
+import { syncBuiltinSpecies } from "../src/species/sync.js";
 
 export type TestApp = { app: FastifyInstance; db: Db; cookie: string; close(): Promise<void> };
 
@@ -35,8 +37,13 @@ export function testConfig(
   };
 }
 
-/** Fresh database per call (call it once per test file), with a logged-in session cookie. */
-export async function makeTestApp(opts: { trustProxy?: boolean; webDist?: string } = {}): Promise<TestApp> {
+export const SPECIES_DATA_DIR = fileURLToPath(new URL("../../data/species", import.meta.url));
+
+/**
+ * Fresh database per call (call it once per test file), with a logged-in session cookie.
+ * `species: true` loads the built-in species.
+ */
+export async function makeTestApp(opts: { trustProxy?: boolean; webDist?: string; species?: boolean } = {}): Promise<TestApp> {
   const baseUrl = inject("pgUrl");
   const name = `t_${randomUUID().replaceAll("-", "")}`;
   const admin = postgres(baseUrl, { max: 1, onnotice: () => {} });
@@ -47,6 +54,7 @@ export async function makeTestApp(opts: { trustProxy?: boolean; webDist?: string
   url.pathname = `/${name}`;
   const { db, close: closeDb } = createDb(url.toString());
   await runMigrations(db);
+  if (opts.species) await syncBuiltinSpecies(db, SPECIES_DATA_DIR);
   const app = await buildApp(testConfig(url.toString(), await testPasswordHash(), opts), { db });
 
   const res = await app.inject({ method: "POST", url: "/api/auth/login", payload: { password: TEST_PASSWORD } });

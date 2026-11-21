@@ -1,6 +1,23 @@
-import { COMMISSIONING_KINDS, SITE_STATUSES, SYSTEM_LOG_KINDS, SYSTEM_STATUSES, SYSTEM_TYPES, WATER_RISK_LEVELS } from "@hydrocore/shared";
+import {
+  BATCH_STATUSES,
+  COMMISSIONING_KINDS,
+  HEALTH_KINDS,
+  HEALTH_SEVERITIES,
+  PHOTO_OWNER_TYPES,
+  PLANT_ORIGINS,
+  PLANT_STATUSES,
+  SITE_STATUSES,
+  SPECIES_STAGES,
+  SYSTEM_LOG_KINDS,
+  SYSTEM_STATUSES,
+  SYSTEM_TYPES,
+  VESSEL_KINDS,
+  VESSEL_MEDIA,
+  VESSEL_STATUSES,
+  WATER_RISK_LEVELS,
+} from "@hydrocore/shared";
 import { sql, type SQL } from "drizzle-orm";
-import { type AnyPgColumn, check, integer, jsonb, pgTable, real, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { type AnyPgColumn, check, date, index, integer, jsonb, pgTable, real, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 
 const id = () => uuid("id").primaryKey().default(sql`gen_random_uuid()`);
 const createdAt = () => timestamp("created_at", { withTimezone: true }).notNull().defaultNow();
@@ -117,5 +134,205 @@ export const systemLog = pgTable(
     kind: text("kind").notNull(),
     data: jsonb("data").notNull(),
   },
-  (t) => [check("system_log_kind_check", oneOf(t.kind, SYSTEM_LOG_KINDS))],
+  (t) => [check("system_log_kind_check", oneOf(t.kind, SYSTEM_LOG_KINDS)), index("system_log_system_idx").on(t.systemId, t.time)],
+);
+
+// ---------------------------------------------------------------------------------- plants (plan 2)
+
+export const vessel = pgTable(
+  "vessel",
+  {
+    id: id(),
+    locationId: uuid("location_id").notNull().references(() => location.id),
+    name: text("name").notNull(),
+    kind: text("kind").notNull(),
+    medium: text("medium").notNull(),
+    status: text("status").notNull().default("active"),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    check("vessel_kind_check", oneOf(t.kind, VESSEL_KINDS)),
+    check("vessel_medium_check", oneOf(t.medium, VESSEL_MEDIA)),
+    check("vessel_status_check", oneOf(t.status, VESSEL_STATUSES)),
+  ],
+);
+
+export const seedBatch = pgTable(
+  "seed_batch",
+  {
+    id: id(),
+    vesselId: uuid("vessel_id").notNull().references(() => vessel.id),
+    speciesId: text("species_id").notNull().references(() => species.id),
+    cultivar: text("cultivar"),
+    seedSource: text("seed_source"),
+    sownAt: date("sown_at").notNull(),
+    sownCount: integer("sown_count").notNull(),
+    pretreatment: jsonb("pretreatment").notNull().default({}),
+    status: text("status").notNull().default("active"),
+    givenAway: integer("given_away").notNull().default(0),
+    composted: integer("composted").notNull().default(0),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    check("seed_batch_sown_count_check", sql`${t.sownCount} > 0`),
+    check("seed_batch_status_check", oneOf(t.status, BATCH_STATUSES)),
+  ],
+);
+
+export const batchCount = pgTable(
+  "batch_count",
+  {
+    id: id(),
+    batchId: uuid("batch_id").notNull().references(() => seedBatch.id),
+    time: ts("time").notNull(),
+    sprouted: integer("sprouted").notNull(),
+    alive: integer("alive").notNull(),
+  },
+  (t) => [index("batch_count_batch_idx").on(t.batchId, t.time)],
+);
+
+export const plant = pgTable(
+  "plant",
+  {
+    id: id(),
+    name: text("name").notNull(),
+    speciesId: text("species_id").notNull().references(() => species.id),
+    cultivar: text("cultivar"),
+    origin: text("origin").notNull(),
+    originBatchId: uuid("origin_batch_id").references(() => seedBatch.id),
+    parentPlantId: uuid("parent_plant_id").references((): AnyPgColumn => plant.id),
+    acquiredAt: date("acquired_at").notNull(),
+    status: text("status").notNull().default("alive"),
+    endedAt: ts("ended_at"),
+    endReason: text("end_reason"),
+    careOverrides: jsonb("care_overrides").notNull().default({}),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    check("plant_origin_check", oneOf(t.origin, PLANT_ORIGINS)),
+    check("plant_status_check", oneOf(t.status, PLANT_STATUSES)),
+    index("plant_origin_batch_idx").on(t.originBatchId),
+  ],
+);
+
+/** Two typed foreign keys (not target_type + target_id) so the database keeps them valid. */
+export const placement = pgTable(
+  "placement",
+  {
+    id: id(),
+    plantId: uuid("plant_id").notNull().references(() => plant.id),
+    siteId: uuid("site_id").references(() => site.id),
+    vesselId: uuid("vessel_id").references(() => vessel.id),
+    validFrom: ts("valid_from").notNull(),
+    validTo: ts("valid_to"),
+  },
+  (t) => [
+    check("placement_one_target_check", sql`(${t.siteId} is null) <> (${t.vesselId} is null)`),
+    uniqueIndex("placement_open_unique").on(t.plantId).where(sql`${t.validTo} is null`),
+    index("placement_site_idx").on(t.siteId),
+    index("placement_vessel_idx").on(t.vesselId),
+  ],
+);
+
+export const plantStage = pgTable(
+  "plant_stage",
+  {
+    id: id(),
+    plantId: uuid("plant_id").notNull().references(() => plant.id),
+    stage: text("stage").notNull(),
+    time: ts("time").notNull(),
+  },
+  (t) => [check("plant_stage_stage_check", oneOf(t.stage, SPECIES_STAGES)), index("plant_stage_plant_idx").on(t.plantId, t.time)],
+);
+
+export const harvest = pgTable(
+  "harvest",
+  {
+    id: id(),
+    plantId: uuid("plant_id").notNull().references(() => plant.id),
+    time: ts("time").notNull(),
+    count: integer("count"),
+    weightG: real("weight_g"),
+    quality: integer("quality"),
+    note: text("note"),
+  },
+  (t) => [
+    check("harvest_amount_check", sql`${t.count} is not null or ${t.weightG} is not null`),
+    check("harvest_quality_check", sql`${t.quality} between 1 and 5`),
+    index("harvest_plant_idx").on(t.plantId, t.time),
+  ],
+);
+
+export const healthIssue = pgTable(
+  "health_issue",
+  {
+    id: id(),
+    plantId: uuid("plant_id").notNull().references(() => plant.id),
+    kind: text("kind").notNull(),
+    name: text("name").notNull(),
+    severity: text("severity").notNull(),
+    startedAt: ts("started_at").notNull(),
+    resolvedAt: ts("resolved_at"),
+    note: text("note"),
+  },
+  (t) => [
+    check("health_issue_kind_check", oneOf(t.kind, HEALTH_KINDS)),
+    check("health_issue_severity_check", oneOf(t.severity, HEALTH_SEVERITIES)),
+    index("health_issue_plant_idx").on(t.plantId),
+  ],
+);
+
+export const treatment = pgTable(
+  "treatment",
+  {
+    id: id(),
+    healthIssueId: uuid("health_issue_id").notNull().references(() => healthIssue.id),
+    time: ts("time").notNull(),
+    what: text("what").notNull(),
+    note: text("note"),
+  },
+  (t) => [index("treatment_issue_idx").on(t.healthIssueId)],
+);
+
+export const healthScore = pgTable(
+  "health_score",
+  {
+    id: id(),
+    plantId: uuid("plant_id").notNull().references(() => plant.id),
+    time: ts("time").notNull(),
+    score: integer("score").notNull(),
+  },
+  (t) => [check("health_score_score_check", sql`${t.score} between 1 and 5`), index("health_score_plant_idx").on(t.plantId, t.time)],
+);
+
+export const journalEntry = pgTable(
+  "journal_entry",
+  {
+    id: id(),
+    plantId: uuid("plant_id").notNull().references(() => plant.id),
+    time: ts("time").notNull(),
+    text: text("text").notNull(),
+  },
+  (t) => [index("journal_entry_plant_idx").on(t.plantId, t.time)],
+);
+
+/** No foreign key on owner_id: it points into the table named by owner_type. */
+export const photo = pgTable(
+  "photo",
+  {
+    id: id(),
+    ownerType: text("owner_type").notNull(),
+    ownerId: uuid("owner_id").notNull(),
+    takenAt: ts("taken_at").notNull(),
+    file: text("file").notNull(),
+    thumb: text("thumb").notNull(),
+    width: integer("width"),
+    height: integer("height"),
+    caption: text("caption"),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    check("photo_owner_type_check", oneOf(t.ownerType, PHOTO_OWNER_TYPES)),
+    index("photo_owner_idx").on(t.ownerType, t.ownerId, t.takenAt),
+  ],
 );

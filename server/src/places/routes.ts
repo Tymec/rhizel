@@ -15,7 +15,7 @@ import {
 import { and, asc, count, eq, ne, type SQL } from "drizzle-orm";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
-import { location, rack, system } from "../db/schema.js";
+import { location, rack, system, vessel } from "../db/schema.js";
 import { ConflictError, HttpError, NotFoundError } from "../errors.js";
 import { changeLayout, createSystem, getSystemView, patchSystem, recordLeakTest, retireSystem, toViews } from "./service.js";
 
@@ -82,8 +82,11 @@ export const placesRoutes: FastifyPluginAsyncZod = async (app) => {
       if (!row) throw new NotFoundError("No such room");
       const [racks] = await tx.select({ n: count() }).from(rack).where(eq(rack.locationId, row.id));
       const [systems] = await tx.select({ n: count() }).from(system).where(eq(system.locationId, row.id));
-      // Plan 2 adds vessels to this check.
-      if (racks!.n > 0 || systems!.n > 0) throw new ConflictError("Move or delete the racks and systems in this room first");
+      // Archived vessels count too: they keep their history.
+      const [vessels] = await tx.select({ n: count() }).from(vessel).where(eq(vessel.locationId, row.id));
+      if (racks!.n > 0 || systems!.n > 0 || vessels!.n > 0) {
+        throw new ConflictError("Move or delete the racks, systems and vessels in this room first");
+      }
       await tx.delete(location).where(eq(location.id, row.id));
     });
     return reply.code(204).send();

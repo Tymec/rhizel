@@ -19,10 +19,11 @@ import {
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import type { Db } from "../db/client.js";
 import { commissioning, location, rack, reservoir, site, system, systemLog } from "../db/schema.js";
-import { HttpError, NotFoundError } from "../errors.js";
+import { ConflictError, HttpError, NotFoundError } from "../errors.js";
+import { OCCUPANCY_MESSAGES, occupiedSites, systemPlantCount } from "./occupancy.js";
 
-type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
-type Executor = Db | Tx;
+export type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
+export type Executor = Db | Tx;
 type SystemRow = typeof system.$inferSelect;
 
 export const MESSAGES = {
@@ -260,8 +261,15 @@ export async function changeLayout(db: Db, id: string, layout: Layout): Promise<
       .from(site)
       .where(and(eq(site.systemId, id), eq(site.status, "active")));
     const wanted = siteKeys(layout);
-    const removed = active.filter((s) => !wanted.includes(s.siteKey)).map((s) => s.siteKey);
+    const removedSites = active.filter((s) => !wanted.includes(s.siteKey));
+    const removed = removedSites.map((s) => s.siteKey);
     const added = wanted.filter((k) => !active.some((s) => s.siteKey === k));
+
+    const occupied = await occupiedSites(
+      tx,
+      removedSites.map((s) => s.id),
+    );
+    if (occupied.length > 0) throw new ConflictError(OCCUPANCY_MESSAGES.moveOff(occupied.map((s) => s.site_key)));
 
     if (removed.length > 0) {
       await tx
@@ -308,6 +316,7 @@ export async function recordLeakTest(db: Db, id: string, input: LeakTestInput): 
 export async function retireSystem(db: Db, id: string): Promise<SystemView> {
   return db.transaction(async (tx) => {
     const row = await lockSystem(tx, id);
+    if (row.status !== "retired" && (await systemPlantCount(tx, id)) > 0) throw new ConflictError(OCCUPANCY_MESSAGES.systemHasPlants);
     await setStatus(tx, row, "retired", { retiredAt: new Date() });
     return getSystemView(tx, id);
   });
