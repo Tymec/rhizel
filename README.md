@@ -2,7 +2,11 @@
 
 Modular ESP32 + MQTT monitoring and control for indoor home hydroponics: static DWC systems (buckets and rectangular boxes) first; a grow tower, NFT and RDWC later; plus dosing and automatic drain/refill addons. A self-hosted web app auto-discovers the nodes and also tracks every plant in the home (soil, water, propagation). Water safety comes first.
 
-**Status: specs only, no code yet.** Start with the [Getting started](docs/grow/README.md#getting-started) path or the [Build template](docs/build-template.md); the plan for the first code is in [Implementation plans](docs/superpowers/plans/README.md).
+**Status: app v1 in progress.** The foundation (rooms, racks, systems, species, login, PWA) is built; plants, propagation and care tasks come next ([Implementation plans](docs/superpowers/plans/README.md)). No node firmware yet. For the grow itself, start with the [Getting started](docs/grow/README.md#getting-started) path or the [Build template](docs/build-template.md).
+
+## Running the app
+- [Deploying](deploy/README.md): Docker Compose behind a TLS-terminating reverse proxy, backups, upgrades
+- Development: `mise install`, `pnpm install`, `pnpm dev:db`, copy `.env.example` to `.env`, then `pnpm dev`
 
 ## Spec
 0. [Overview, architecture & decisions](docs/spec/00-overview.md)

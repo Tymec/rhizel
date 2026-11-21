@@ -3,6 +3,10 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
+  "files": [
+    "dist",
+    "drizzle"
+  ],
   "scripts": {
     "dev": "tsx watch --env-file-if-exists=../.env --conditions=development src/main.ts",
     "build": "tsc -p tsconfig.build.json",
@@ -14,6 +18,7 @@
   },
   "dependencies": {
     "@fastify/secure-session": "^8.4.2",
+    "@fastify/static": "^10.1.12",
     "@hydrocore/shared": "workspace:*",
     "@node-rs/argon2": "^2.2.2",
     "drizzle-orm": "^0.45.4",

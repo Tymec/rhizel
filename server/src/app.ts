@@ -9,6 +9,7 @@ import type { Db } from "./db/client.js";
 import { registerErrorHandling } from "./errors.js";
 import { placesRoutes } from "./places/routes.js";
 import { speciesRoutes } from "./species/routes.js";
+import { registerStatic } from "./static.js";
 
 declare module "fastify" {
   interface FastifyInstance {
@@ -50,6 +51,7 @@ export async function buildApp(config: Config, deps: AppDeps): Promise<FastifyIn
   await app.register(authRoutes);
   await app.register(speciesRoutes);
   await app.register(placesRoutes);
+  if (config.webDist) await registerStatic(app, config.webDist);
 
   await app.ready();
   return app;

@@ -30,3 +30,6 @@ docs/local/
 
 # Local dev data
 .data/
+
+# Deploy backups
+deploy/backups/

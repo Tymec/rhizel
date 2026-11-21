@@ -1,0 +1,16 @@
+**/node_modules
+**/dist
+**/coverage
+.git
+.github
+.superpowers
+.data
+.env
+.env.*
+!.env.example
+deploy/.env
+deploy/backups
+docs
+hardware
+firmware
+*.log

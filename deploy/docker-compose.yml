@@ -1,0 +1,50 @@
+# hydro-core: database + app. Run from this folder: `docker compose up -d --build`.
+# Settings come from .env next to this file (copy .env.example).
+name: hydrocore
+
+services:
+  db:
+    # Keep this tag in sync with server/test/image.ts (the test database).
+    image: timescale/timescaledb:2.32.1-pg16
+    restart: unless-stopped
+    command: ["postgres", "-c", "shared_buffers=256MB"]
+    environment:
+      POSTGRES_USER: hydrocore
+      POSTGRES_DB: hydrocore
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    mem_limit: 768m
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U hydrocore -d hydrocore"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  server:
+    build: ..
+    image: hydrocore-server:local
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      # Built from POSTGRES_PASSWORD unless .env sets DATABASE_URL (e.g. an external database).
+      DATABASE_URL: ${DATABASE_URL:-postgres://hydrocore:${POSTGRES_PASSWORD}@db:5432/hydrocore}
+    volumes:
+      - photos:/data/photos
+    # The reverse proxy must be the only way in, so plain HTTP can't bypass TLS. Pick one:
+    #  1. Loopback (default): proxy on this host → 127.0.0.1:8080.
+    #  2. Shared Docker network: delete `ports`, put the proxy and this service on one network,
+    #     and point the proxy at http://server:8080.
+    #  3. LAN IP + firewall: BIND_ADDR=<this host's LAN IP> in .env, then allow the port only
+    #     from the proxy's address (proxy on another host or VM).
+    ports:
+      - "${BIND_ADDR:-127.0.0.1}:${HOST_PORT:-8080}:8080"
+    mem_limit: 512m
+    depends_on:
+      db:
+        condition: service_healthy
+    # No Mosquitto yet: it joins at M2.
+
+volumes:
+  db-data:
+  photos:

@@ -1,0 +1,105 @@
+# Deploying hydro-core
+
+The app is two containers: `db` (Postgres with TimescaleDB) and `server` (the API plus the built web app). It serves plain HTTP and expects a **TLS-terminating reverse proxy** in front of it. Budget: about 1.5 GB RAM in total. An idle stack uses well under 200 MB.
+
+## First run
+
+On the Docker host, in this folder:
+
+```sh
+cp .env.example .env
+```
+
+Fill in `.env`:
+
+| Variable | How to fill it in |
+|---|---|
+| `POSTGRES_PASSWORD` | `openssl rand -base64 32 \| tr -d '/+='` |
+| `SESSION_SECRET` | `openssl rand -base64 48` |
+| `APP_PASSWORD_HASH` | See below. Keep the single quotes: the hash contains `$` signs. |
+| `PUBLIC_BASE_URL` | The HTTPS address you open the app at, through the proxy. |
+| `TRUST_PROXY` | `true` when a reverse proxy is in front of the app (the normal setup). |
+| `TZ` | Your timezone, e.g. `Europe/Berlin`. It is only the default; Settings can change it. |
+
+To make the password hash, run one of these. The first works before anything is built; the second uses the image:
+
+```sh
+# from the repo root, with Node 22 + pnpm (mise install)
+read -s PW && echo -n "$PW" | pnpm -F @hydrocore/server hash-password
+
+# or with the image, once it is built
+read -s PW && echo -n "$PW" | docker compose run --rm -T server node server/dist/scripts/hash-password.js
+```
+
+Then start it:
+
+```sh
+docker compose up -d --build
+curl -fsS localhost:8080/api/health    # → {"ok":true}
+```
+
+On start the server runs any new database migrations and syncs the built-in species. Then open `PUBLIC_BASE_URL` and log in.
+
+## Behind the reverse proxy
+
+Point the proxy at the app and make sure it:
+
+- forwards `X-Forwarded-Proto` (and `X-Forwarded-For`). With `TRUST_PROXY=true` the app uses it to mark the session cookie `Secure`;
+- allows WebSocket upgrades on the app's host (live updates arrive later, with sensor nodes).
+
+The app never trusts proxy headers for **login**: identity always comes from its own session cookie. That means an identity-aware proxy can be added in front later without changing anything.
+
+**The proxy must be the only way in.** Otherwise anyone who can reach the app's port can talk plain HTTP to it and skip TLS. Pick one setup:
+
+1. **Loopback (default).** The proxy runs on the same host and talks to `127.0.0.1:8080`. Nothing else can reach that port.
+2. **Shared Docker network.** The proxy runs in Docker on the same host. Delete the `ports:` section of `server` in `docker-compose.yml`, attach the proxy and `server` to one Docker network, and point the proxy at `http://server:8080`. No port is published at all.
+3. **LAN IP + firewall.** The proxy runs on another host or VM. Set `BIND_ADDR=<this host's LAN IP>` in `.env`, then firewall the port so only the proxy's address can connect.
+
+If port 8080 is already taken on the host, set `HOST_PORT` in `.env`. The app inside the container keeps using 8080.
+
+## Backups
+
+`backup.sh` writes a database dump (`pg_dump`, custom format) and a tar of the photos volume to `./backups`, and keeps the newest 14 of each. The stack must be running. Run it nightly from cron:
+
+```cron
+15 3 * * *  /path/to/hydro-core/deploy/backup.sh >> /path/to/hydro-core/deploy/backups/backup.log 2>&1
+```
+
+`pg_dump` prints a warning about circular foreign keys in TimescaleDB's own catalog tables. That warning is expected. Copy `backups/` off the host as well, e.g. with your usual file backup.
+
+### Restoring
+
+The database:
+
+```sh
+docker compose stop server
+docker compose exec -T db psql -U hydrocore -d postgres -c "DROP DATABASE hydrocore" -c "CREATE DATABASE hydrocore"
+docker compose exec -T db psql -U hydrocore -d hydrocore -c "CREATE EXTENSION IF NOT EXISTS timescaledb" -c "SELECT timescaledb_pre_restore()"
+docker compose exec -T db pg_restore -U hydrocore -d hydrocore --no-owner < backups/hydrocore-YYYYMMDD-HHMM.dump
+docker compose exec -T db psql -U hydrocore -d hydrocore -c "SELECT timescaledb_post_restore()"
+docker compose start server
+```
+
+The photos:
+
+```sh
+docker compose exec -T server sh -c 'rm -rf /data/photos/* && tar xzf - -C /data/photos' < backups/photos-YYYYMMDD-HHMM.tar.gz
+```
+
+## Upgrading
+
+```sh
+git pull
+docker compose build && docker compose up -d
+```
+
+Migrations run automatically on start. Take a backup first.
+
+## What runs where
+
+| | |
+|---|---|
+| `db` | `timescale/timescaledb` (the tag is pinned in `docker-compose.yml` and in `server/test/image.ts`, keep them the same), volume `db-data`, `shared_buffers=256MB`, 768 MB limit |
+| `server` | Node 22, runs as the non-root `node` user, volume `photos` at `/data/photos`, 512 MB limit, health check on `/api/health` |
+
+The MQTT broker (Mosquitto) joins this stack at milestone M2.
