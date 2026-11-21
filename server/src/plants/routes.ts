@@ -1,9 +1,11 @@
 import {
   EndSchema,
   HarvestInputSchema,
+  HarvestPatchSchema,
   HealthIssueInputSchema,
   HealthScoreInputSchema,
   JournalInputSchema,
+  JournalPatchSchema,
   MoveSchema,
   PlantInputSchema,
   PlantPatchSchema,
@@ -20,9 +22,15 @@ import {
   addHealthScore,
   addJournal,
   addTreatment,
+  deleteHarvest,
+  deleteHealthScore,
+  deleteJournal,
+  deleteTreatment,
   listHarvests,
   listHealthIssues,
   listHealthScores,
+  patchHarvest,
+  patchJournal,
   resolveIssue,
 } from "./logs.js";
 import { commitImport, previewImport } from "./import.js";
@@ -31,6 +39,8 @@ import { plantTimeline } from "./timeline.js";
 
 const IdParams = z.object({ id: z.uuid() });
 const IssueParams = z.object({ id: z.uuid(), issueId: z.uuid() });
+const EntryParams = z.object({ id: z.uuid(), entryId: z.uuid() });
+const TreatmentParams = z.object({ id: z.uuid(), issueId: z.uuid(), entryId: z.uuid() });
 const ImportBody = z.object({ text: z.string().max(500_000) });
 
 export const plantRoutes: FastifyPluginAsyncZod = async (app) => {
@@ -78,6 +88,30 @@ export const plantRoutes: FastifyPluginAsyncZod = async (app) => {
   app.post("/api/plants/:id/journal", { schema: { params: IdParams, body: JournalInputSchema } }, async (req, reply) =>
     reply.code(201).send(await addJournal(db, req.params.id, req.body)),
   );
+
+  // Editing and deleting single entries (for mistakes). Plants themselves are never deleted.
+  app.patch("/api/plants/:id/harvests/:entryId", { schema: { params: EntryParams, body: HarvestPatchSchema } }, async (req) =>
+    patchHarvest(db, req.params.id, req.params.entryId, req.body),
+  );
+  app.patch("/api/plants/:id/journal/:entryId", { schema: { params: EntryParams, body: JournalPatchSchema } }, async (req) =>
+    patchJournal(db, req.params.id, req.params.entryId, req.body),
+  );
+  app.delete("/api/plants/:id/harvests/:entryId", { schema: { params: EntryParams } }, async (req, reply) => {
+    await deleteHarvest(db, req.params.id, req.params.entryId);
+    return reply.code(204).send();
+  });
+  app.delete("/api/plants/:id/journal/:entryId", { schema: { params: EntryParams } }, async (req, reply) => {
+    await deleteJournal(db, app.config.photoDir, req.params.id, req.params.entryId);
+    return reply.code(204).send();
+  });
+  app.delete("/api/plants/:id/health-scores/:entryId", { schema: { params: EntryParams } }, async (req, reply) => {
+    await deleteHealthScore(db, req.params.id, req.params.entryId);
+    return reply.code(204).send();
+  });
+  app.delete("/api/plants/:id/health-issues/:issueId/treatments/:entryId", { schema: { params: TreatmentParams } }, async (req, reply) => {
+    await deleteTreatment(db, req.params.id, req.params.issueId, req.params.entryId);
+    return reply.code(204).send();
+  });
 
   app.get("/api/plants/:id/timeline", { schema: { params: IdParams } }, async (req) => plantTimeline(db, req.params.id));
 };

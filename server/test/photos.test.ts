@@ -148,6 +148,14 @@ describe("photos", () => {
     expect(join(t.photoDir)).toBeTruthy();
   });
 
+  it("deleting a journal entry removes its photos", async () => {
+    const j = (await api("POST", `/api/plants/${plantId}/journal`, { text: "Flowers" })).json();
+    const p = await uploadOk(await rotatedJpeg(), "image/jpeg", { owner_type: "journal", owner_id: j.id });
+    expect((await api("DELETE", `/api/plants/${plantId}/journal/${j.id}`)).statusCode).toBe(204);
+    expect((await readdir(t.photoDir, { recursive: true })).filter((f) => f.includes(p.id))).toEqual([]);
+    expect((await api("GET", `/api/photos?owner_type=journal&owner_id=${j.id}`)).json()).toEqual([]);
+  });
+
   it("photos need a session", async () => {
     const [p] = (await api("GET", `/api/photos?owner_type=plant&owner_id=${plantId}`)).json();
     expect((await t.app.inject({ method: "GET", url: p.thumb_url })).statusCode).toBe(401);

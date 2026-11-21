@@ -96,6 +96,7 @@ export const TreatmentInputSchema = z.object({ at: TimeSchema.optional(), what: 
 export const ResolveSchema = z.object({ at: TimeSchema.optional() });
 export const HealthScoreInputSchema = z.object({ score: z.number().int().min(1).max(5), at: TimeSchema.optional() });
 export const JournalInputSchema = z.object({ at: TimeSchema.optional(), text: z.string().trim().min(1).max(5000) });
+export const JournalPatchSchema = JournalInputSchema.partial();
 
 /** Seed → germinating, cutting → rooting, bought/division → the chosen stage; the species' first stage if not allowed. */
 export function startingStage(species: { stages: readonly SpeciesStage[] }, origin: PlantOrigin, chosen?: SpeciesStage): SpeciesStage {

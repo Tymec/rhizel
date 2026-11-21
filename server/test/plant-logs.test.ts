@@ -12,13 +12,13 @@ afterAll(async () => {
   await t?.close();
 });
 
-function api(method: "GET" | "POST" | "PUT", url: string, payload?: unknown) {
+function api(method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE", url: string, payload?: unknown) {
   return t.app.inject({ method, url, headers: { cookie: t.cookie }, ...(payload === undefined ? {} : { payload: payload as object }) });
 }
-async function ok(method: "GET" | "POST" | "PUT", url: string, payload?: unknown, status = 200) {
+async function ok(method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE", url: string, payload?: unknown, status = 200) {
   const res = await api(method, url, payload);
   expect(res.statusCode, res.body).toBe(status);
-  return res.json();
+  return status === 204 ? undefined : res.json();
 }
 const newPlant = (extra: object = {}) =>
   ok("POST", "/api/plants", { name: "Pepper", species_id: "capsicum-annuum", origin: "bought", stage: "fruiting", acquired_at: "2026-05-01", ...extra }, 201);
@@ -79,6 +79,63 @@ describe("per-fruit weights", () => {
     const h = tl.filter((e: { kind: string }) => e.kind === "harvest");
     expect(h.map((e: { data: { record: boolean } }) => e.data.record)).toEqual([true, false, true]);
     expect(h[0].data.fruits_g).toEqual([11]);
+  });
+});
+
+describe("editing and deleting entries", () => {
+  it("deletes a harvest and its stats drop", async () => {
+    const p = await newPlant();
+    const h1 = await ok("POST", `/api/plants/${p.id}/harvests`, { count: 2 }, 201);
+    await ok("POST", `/api/plants/${p.id}/harvests`, { count: 3 }, 201);
+    expect((await api("DELETE", `/api/plants/${p.id}/harvests/${h1.id}`)).statusCode).toBe(204);
+    expect((await ok("GET", `/api/plants/${p.id}/harvests`)).stats).toMatchObject({ harvests: 1, total_count: 3 });
+  });
+
+  it("deleting the record harvest recomputes records", async () => {
+    const p = await newPlant();
+    const a = await ok("POST", `/api/plants/${p.id}/harvests`, { fruits_g: [10], at: "2026-07-01T10:00:00Z" }, 201);
+    const b = await ok("POST", `/api/plants/${p.id}/harvests`, { fruits_g: [15], at: "2026-07-02T10:00:00Z" }, 201);
+    expect(b.record).toBe(true);
+    await ok("DELETE", `/api/plants/${p.id}/harvests/${b.id}`, undefined, 204);
+    const res = await ok("GET", `/api/plants/${p.id}/harvests`);
+    expect(res.harvests).toEqual([expect.objectContaining({ id: a.id, record: true })]);
+    expect(res.stats.biggest_fruit_g).toBe(10);
+  });
+
+  it("won't delete another plant's entry", async () => {
+    const p = await newPlant();
+    const other = await newPlant();
+    const h = await ok("POST", `/api/plants/${p.id}/harvests`, { count: 1 }, 201);
+    const j = await ok("POST", `/api/plants/${p.id}/journal`, { text: "hi" }, 201);
+    expect((await api("DELETE", `/api/plants/${other.id}/harvests/${h.id}`)).statusCode).toBe(404);
+    expect((await api("DELETE", `/api/plants/${other.id}/journal/${j.id}`)).statusCode).toBe(404);
+    expect((await ok("GET", `/api/plants/${p.id}/harvests`)).harvests).toHaveLength(1);
+  });
+
+  it("deletes scores and treatments", async () => {
+    const p = await newPlant();
+    const s = await ok("POST", `/api/plants/${p.id}/health-scores`, { score: 3 }, 201);
+    const i = await ok("POST", `/api/plants/${p.id}/health-issues`, { kind: "pest", name: "Aphids", severity: "low" }, 201);
+    const tr = await ok("POST", `/api/plants/${p.id}/health-issues/${i.id}/treatments`, { what: "Neem" }, 201);
+    await ok("DELETE", `/api/plants/${p.id}/health-scores/${s.id}`, undefined, 204);
+    await ok("DELETE", `/api/plants/${p.id}/health-issues/${i.id}/treatments/${tr.id}`, undefined, 204);
+    expect(await ok("GET", `/api/plants/${p.id}/health-scores`)).toEqual([]);
+    expect((await ok("GET", `/api/plants/${p.id}/health-issues`))[0].treatments).toEqual([]);
+  });
+
+  it("edits a harvest's fruits", async () => {
+    const p = await newPlant();
+    const h = await ok("POST", `/api/plants/${p.id}/harvests`, { count: 1 }, 201);
+    const res = await ok("PATCH", `/api/plants/${p.id}/harvests/${h.id}`, { fruits_g: [5, 5, 5] });
+    expect(res).toMatchObject({ id: h.id, count: 3, weight_g: 15, fruits_g: [5, 5, 5] });
+  });
+
+  it("edits a journal entry's text", async () => {
+    const p = await newPlant();
+    const j = await ok("POST", `/api/plants/${p.id}/journal`, { text: "First" }, 201);
+    expect(await ok("PATCH", `/api/plants/${p.id}/journal/${j.id}`, { text: "Fixed" })).toMatchObject({ id: j.id, text: "Fixed" });
+    const tl = await ok("GET", `/api/plants/${p.id}/timeline`);
+    expect(tl.find((e: { kind: string }) => e.kind === "journal").data.text).toBe("Fixed");
   });
 });
 

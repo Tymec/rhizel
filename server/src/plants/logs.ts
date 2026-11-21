@@ -1,9 +1,10 @@
-import { type HarvestInput, harvestStats, recordHarvestIds } from "@hydrocore/shared";
+import { type HarvestInput, type HarvestPatch, harvestStats, recordHarvestIds } from "@hydrocore/shared";
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import type { Db } from "../db/client.js";
 import { harvest, healthIssue, healthScore, journalEntry, plant, treatment } from "../db/schema.js";
-import { ConflictError, NotFoundError } from "../errors.js";
+import { ConflictError, HttpError, NotFoundError } from "../errors.js";
 import type { Executor } from "../places/service.js";
+import { deleteOwnedPhotos, removePhotoFiles } from "../photos/store.js";
 
 const when = (at?: string) => (at ? new Date(at) : new Date());
 
@@ -59,6 +60,36 @@ export async function addHarvest(db: Db, plantId: string, input: HarvestInput): 
     })
     .returning({ id: harvest.id });
   return { id: row!.id, record: (await harvestRecords(db, plantId)).has(row!.id) };
+}
+
+export async function patchHarvest(db: Db, plantId: string, harvestId: string, input: HarvestPatch) {
+  return db.transaction(async (tx) => {
+    const [old] = await tx.select().from(harvest).where(and(eq(harvest.id, harvestId), eq(harvest.plantId, plantId))).for("update");
+    if (!old) throw new NotFoundError("No such harvest");
+    // New fruit weights replace everything; a new count or weight drops the old per-fruit list.
+    const next = input.fruits_g
+      ? amounts({ fruits_g: input.fruits_g })
+      : input.count !== undefined || input.weight_g !== undefined
+        ? { count: input.count ?? old.count, weightG: input.weight_g ?? old.weightG, fruitsG: null }
+        : { count: old.count, weightG: old.weightG, fruitsG: old.fruitsG };
+    if (next.count === null && next.weightG === null) throw new HttpError(400, "invalid_input", "Enter a count or a weight");
+    const [row] = await tx
+      .update(harvest)
+      .set({
+        ...next,
+        time: input.at ? new Date(input.at) : old.time,
+        quality: input.quality ?? old.quality,
+        note: input.note !== undefined ? input.note.trim() || null : old.note,
+      })
+      .where(eq(harvest.id, old.id))
+      .returning();
+    return { ...harvestView(row!), record: (await harvestRecords(tx, plantId)).has(old.id) };
+  });
+}
+
+export async function deleteHarvest(db: Db, plantId: string, harvestId: string): Promise<void> {
+  const rows = await db.delete(harvest).where(and(eq(harvest.id, harvestId), eq(harvest.plantId, plantId))).returning({ id: harvest.id });
+  if (!rows.length) throw new NotFoundError("No such harvest");
 }
 
 export async function listHarvests(db: Db, plantId: string) {
@@ -147,6 +178,39 @@ export async function listHealthScores(db: Db, plantId: string) {
 }
 
 // ------------------------------------------------------------------------------------ journal
+
+export async function patchJournal(db: Db, plantId: string, entryId: string, input: { text?: string; at?: string }) {
+  const set: Partial<typeof journalEntry.$inferInsert> = {};
+  if (input.text !== undefined) set.text = input.text;
+  if (input.at !== undefined) set.time = new Date(input.at);
+  const where = and(eq(journalEntry.id, entryId), eq(journalEntry.plantId, plantId));
+  const [row] = Object.keys(set).length
+    ? await db.update(journalEntry).set(set).where(where).returning()
+    : await db.select().from(journalEntry).where(where);
+  if (!row) throw new NotFoundError("No such journal entry");
+  return { id: row.id, time: row.time.toISOString(), text: row.text };
+}
+
+/** Deletes the entry and the photos attached to it (files removed after the commit). */
+export async function deleteJournal(db: Db, photoDir: string, plantId: string, entryId: string): Promise<void> {
+  const files = await db.transaction(async (tx) => {
+    const rows = await tx.delete(journalEntry).where(and(eq(journalEntry.id, entryId), eq(journalEntry.plantId, plantId))).returning({ id: journalEntry.id });
+    if (!rows.length) throw new NotFoundError("No such journal entry");
+    return deleteOwnedPhotos(tx, "journal", [entryId]);
+  });
+  await removePhotoFiles(photoDir, files);
+}
+
+export async function deleteHealthScore(db: Db, plantId: string, scoreId: string): Promise<void> {
+  const rows = await db.delete(healthScore).where(and(eq(healthScore.id, scoreId), eq(healthScore.plantId, plantId))).returning({ id: healthScore.id });
+  if (!rows.length) throw new NotFoundError("No such health score");
+}
+
+export async function deleteTreatment(db: Db, plantId: string, issueId: string, treatmentId: string): Promise<void> {
+  await findIssue(db, plantId, issueId);
+  const rows = await db.delete(treatment).where(and(eq(treatment.id, treatmentId), eq(treatment.healthIssueId, issueId))).returning({ id: treatment.id });
+  if (!rows.length) throw new NotFoundError("No such treatment");
+}
 
 export async function addJournal(db: Db, plantId: string, input: { at?: string; text: string }): Promise<{ id: string }> {
   await assertPlant(db, plantId);
