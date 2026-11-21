@@ -177,3 +177,16 @@ describe("Segmented and Tile", () => {
     expect(screen.getByRole("button", { name: /Top up/ })).toHaveAttribute("data-status", "soon");
   });
 });
+
+describe("Toast failures", () => {
+  it("a failing undo says so", async () => {
+    render(
+      <ToastProvider>
+        <ShowButton undo={() => Promise.reject(new Error("offline"))} />
+      </ToastProvider>,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Show" }));
+    await userEvent.click(screen.getByRole("button", { name: "Undo" }));
+    expect(await screen.findByText(/Couldn't undo/)).toBeInTheDocument();
+  });
+});

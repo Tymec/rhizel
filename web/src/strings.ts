@@ -199,6 +199,9 @@ export const strings = {
   },
   healthKinds: { pest: "Pest", disease: "Disease", deficiency: "Deficiency", damage: "Damage", other: "Other" },
   severities: { low: "Mild", medium: "Moderate", high: "Severe" },
+  toast: {
+    undoFailed: (why: string) => `Couldn't undo: ${why}`,
+  },
   lid: {
     spot: "Spot",
     empty: "empty",

@@ -1,7 +1,6 @@
 import type { HarvestInput } from "@hydrocore/shared";
 import { useRef, useState } from "react";
-import { type Harvest, useAddHarvest, usePatchHarvest } from "../api/plantQueries";
-import { apiFetch } from "../api/client";
+import { type Harvest, useAddHarvest, usePatchHarvest, useUndoEntry } from "../api/plantQueries";
 import { strings } from "../strings";
 import { errorText } from "./SaveForm";
 import { Sheet } from "./Sheet";
@@ -23,6 +22,7 @@ function HarvestForm({ plantId, onDone, edit }: { plantId: string; onDone: () =>
   const add = useAddHarvest(plantId);
   const patch = usePatchHarvest(plantId, edit?.id ?? "");
   const toast = useToast();
+  const undo = useUndoEntry(plantId);
   const [each, setEach] = useState(Boolean(edit?.fruits_g?.length));
   const [grams, setGrams] = useState(edit?.weight_g ?? 25);
   const [count, setCount] = useState(edit?.count ?? 1);
@@ -48,7 +48,7 @@ function HarvestForm({ plantId, onDone, edit }: { plantId: string; onDone: () =>
       const res = await add.mutateAsync(body);
       onDone();
       const text = res.record && each ? strings.harvest.newRecord(Math.max(...fruits)) : strings.plant.toasts.harvest(each ? total : grams);
-      toast.show(text, () => apiFetch(`/api/plants/${plantId}/harvests/${res.id}`, { method: "DELETE" }).then(() => add.reset()));
+      toast.show(text, () => undo({ kind: "harvest", entryId: res.id }));
     } catch (err) {
       setError(errorText(err));
     } finally {

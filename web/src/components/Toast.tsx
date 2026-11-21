@@ -1,5 +1,6 @@
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { strings } from "../strings";
+import { errorText } from "./SaveForm";
 
 type Undo = () => void | Promise<void>;
 type ToastApi = { show(text: string, undo?: Undo): void };
@@ -32,7 +33,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     const undo = toast?.undo;
     clearTimeout(timer.current);
     setToast(null);
-    void undo?.();
+    // A failed undo says so instead of failing silently.
+    Promise.resolve(undo?.()).catch((err: unknown) => show(strings.toast.undoFailed(errorText(err))));
   };
 
   return (

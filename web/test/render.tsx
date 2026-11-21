@@ -17,8 +17,9 @@ export function mockApi(routes: Record<string, unknown>) {
       const method = init.method ?? "GET";
       const body = typeof init.body === "string" ? JSON.parse(init.body) : undefined;
       calls.push({ method, path: url.pathname, body });
-      const handler = routes[`${method} ${url.pathname}`];
-      if (handler === undefined) {
+      const key = `${method} ${url.pathname}`;
+      const handler = routes[key];
+      if (!(key in routes)) {
         return new Response(JSON.stringify({ error: { code: "not_found", message: `no mock for ${method} ${url.pathname}` } }), {
           status: 404,
           headers: { "content-type": "application/json" },

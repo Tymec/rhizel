@@ -14,7 +14,6 @@ import {
 } from "@hydrocore/shared";
 import { type ReactNode, useState } from "react";
 import { Link, useParams } from "react-router";
-import { apiFetch } from "../api/client";
 import {
   useAddHealthIssue,
   useAddJournal,
@@ -29,6 +28,7 @@ import {
   useResolveIssue,
   useSetStage,
   useTimeline,
+  useUndoEntry,
 } from "../api/plantQueries";
 import { type SpeciesView, usePlants, useSpecies, useSpeciesIcons, useSystem } from "../api/queries";
 import { HarvestSheet } from "../components/HarvestSheet";
@@ -332,6 +332,7 @@ function Failed({ error }: { error: unknown }) {
 function NoteForm({ plantId, onDone }: { plantId: string; onDone: () => void }) {
   const add = useAddJournal(plantId);
   const toast = useToast();
+  const undo = useUndoEntry(plantId);
   const [text, setText] = useState("");
   return (
     <>
@@ -347,7 +348,7 @@ function NoteForm({ plantId, onDone }: { plantId: string; onDone: () => void }) 
             {
               onSuccess: (r) => {
                 onDone();
-                toast.show(strings.plant.toasts.note, () => apiFetch(`/api/plants/${plantId}/journal/${r.id}`, { method: "DELETE" }));
+                toast.show(strings.plant.toasts.note, () => undo({ kind: "journal", entryId: r.id }));
               },
             },
           )

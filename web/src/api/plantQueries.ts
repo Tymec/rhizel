@@ -151,6 +151,15 @@ export function useDeleteEntry(id: string) {
   });
 }
 
+/** Undo for a fresh log entry: delete it and refresh the plant's data. */
+export function useUndoEntry(id: string) {
+  const qc = useQueryClient();
+  return async (ref: EntryRef) => {
+    await apiFetch<void>(entryPath(id, ref), { method: "DELETE" });
+    refresh(qc, id);
+  };
+}
+
 /** Re-creates a deleted entry from its timeline event (Undo after a delete). */
 export function recreateEntry(id: string, e: TimelineEvent): Promise<unknown> | null {
   const d = e.data as Record<string, unknown>;
