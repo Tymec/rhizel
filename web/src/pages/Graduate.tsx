@@ -1,0 +1,108 @@
+import type { BatchView, PlacementTarget } from "@hydrocore/shared";
+import { useState } from "react";
+import { useNavigate, useParams } from "react-router";
+import { useBatch, useGraduate } from "../api/propagationQueries";
+import { useSpeciesList } from "../api/queries";
+import { TextField } from "../components/fields";
+import { PageTitle, TopBar } from "../components/kit";
+import { PlacePicker } from "../components/PlacePicker";
+import { errorText } from "../components/SaveForm";
+import { Stepper } from "../components/Stepper";
+import { useToast } from "../components/Toast";
+import { strings } from "../strings";
+
+export function Graduate() {
+  const { id = "" } = useParams();
+  const batch = useBatch(id);
+  const species = useSpeciesList();
+  if (!batch.data || !species.data) return <p className="page muted">{batch.error ? errorText(batch.error) : strings.loading}</p>;
+  const common = species.data.find((s) => s.id === batch.data.species_id)?.names.common ?? strings.plants.species;
+  return <Wizard b={batch.data} common={common} />;
+}
+
+/** Three steps: how many + names, where each goes, the rest (plan 2 Task 12 behaviour). */
+function Wizard({ b, common }: { b: BatchView; common: string }) {
+  const graduate = useGraduate(b.id);
+  const navigate = useNavigate();
+  const toast = useToast();
+  const home: PlacementTarget = { type: "vessel", id: b.vessel_id };
+  const [step, setStep] = useState(1);
+  const [count, setCount] = useState(Math.min(1, b.remaining));
+  const [names, setNames] = useState<string[]>([]);
+  const [targets, setTargets] = useState<(PlacementTarget | null)[]>([]);
+  const [given, setGiven] = useState(0);
+  const [composted, setComposted] = useState(0);
+  const [done, setDone] = useState(false);
+  const nameAt = (i: number) => names[i] ?? `${common} ${i + 1}`;
+  const targetAt = (i: number) => (targets[i] === undefined ? home : targets[i]!);
+  const total = count + given + composted;
+  const over = total > b.remaining;
+
+  const submit = () =>
+    graduate.mutate(
+      {
+        plants: Array.from({ length: count }, (_, i) => ({ name: nameAt(i).trim(), target: targetAt(i) })),
+        given_away: given,
+        composted,
+        done,
+      },
+      {
+        onSuccess: () => {
+          toast.show(strings.graduate.graduated(count));
+          navigate(`/batches/${b.id}`, { replace: true });
+        },
+      },
+    );
+
+  return (
+    <section className="page stack">
+      <TopBar backTo={`/batches/${b.id}`} backLabel={strings.batch.graduate} />
+      <PageTitle title={strings.graduate.title} />
+      <h2 className="step-h">{strings.graduate.step(step)}</h2>
+      {step === 1 && (
+        <>
+          <Stepper id="count" label={strings.graduate.howMany} value={count} onChange={setCount} step={1} min={0} max={Math.max(0, b.remaining)} />
+          {Array.from({ length: count }, (_, i) => (
+            <TextField key={i} label={strings.graduate.nameOf(i + 1)} value={nameAt(i)} onChange={(v) => setNames((n) => Object.assign([...n], { [i]: v }))} />
+          ))}
+        </>
+      )}
+      {step === 2 &&
+        Array.from({ length: count }, (_, i) => (
+          <PlacePicker key={i} label={strings.graduate.whereOf(nameAt(i))} value={targetAt(i)} onChange={(t) => setTargets((ts) => Object.assign([...ts], { [i]: t }))} />
+        ))}
+      {step === 3 && (
+        <>
+          <Stepper id="given" label={strings.graduate.givenAway} value={given} onChange={setGiven} step={1} min={0} max={1000} />
+          <Stepper id="composted" label={strings.graduate.composted} value={composted} onChange={setComposted} step={1} min={0} max={1000} />
+          <label className="check">
+            <input type="checkbox" checked={done} onChange={(e) => setDone(e.target.checked)} />
+            <span>{strings.graduate.done}</span>
+          </label>
+        </>
+      )}
+      {over && <p className="warning">{strings.graduate.onlyLeft(b.remaining)}</p>}
+      {graduate.error && (
+        <p className="form-error" role="alert">
+          {errorText(graduate.error)}
+        </p>
+      )}
+      <div className="wizard-actions">
+        {step > 1 && (
+          <button type="button" className="button-soft" onClick={() => setStep(step - 1)}>
+            {strings.graduate.back}
+          </button>
+        )}
+        {step < 3 ? (
+          <button type="button" className="button-main" disabled={names.slice(0, count).some((n) => n !== undefined && !n.trim())} onClick={() => setStep(step + 1)}>
+            {strings.graduate.next}
+          </button>
+        ) : (
+          <button type="button" className="button-main" disabled={over || total === 0 || graduate.isPending} onClick={submit}>
+            {strings.graduate.submit}
+          </button>
+        )}
+      </div>
+    </section>
+  );
+}

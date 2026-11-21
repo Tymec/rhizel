@@ -49,3 +49,27 @@ export const VESSEL_ID = "55555555-5555-4555-8555-555555555555";
 export const vessel = (over: Record<string, unknown> = {}) => ({
   id: VESSEL_ID, location_id: ROOM.id, name: "Cube tray", kind: "cube_tray", medium: "rockwool", status: "active", plant_count: 0, active_batches: 1, ...over,
 });
+
+export const BATCH_ID = "88888888-8888-4888-8888-888888888888";
+export const batch = (over: Record<string, unknown> = {}) => ({
+  id: BATCH_ID,
+  vessel_id: VESSEL_ID,
+  species_id: "capsicum-chinense",
+  cultivar: "Orange",
+  seed_source: null,
+  sown_at: "2026-10-18",
+  sown_count: 12,
+  pretreatment: {},
+  status: "active",
+  given_away: 0,
+  composted: 0,
+  counts: [
+    { time: "2026-10-25T10:00:00Z", sprouted: 3, alive: 3 },
+    { time: "2026-11-01T10:00:00Z", sprouted: 6, alive: 6 },
+  ],
+  graduated: 2,
+  remaining: 4,
+  germination_rate: 0.5,
+  days_to_first_sprout: 7,
+  ...over,
+});

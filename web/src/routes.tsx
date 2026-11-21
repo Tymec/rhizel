@@ -5,9 +5,13 @@ import { BottomNav } from "./components/BottomNav";
 import { errorText } from "./components/SaveForm";
 import { AddPlant } from "./pages/AddPlant";
 import { Login } from "./pages/Login";
+import { Batch } from "./pages/Batch";
+import { Graduate } from "./pages/Graduate";
 import { History } from "./pages/History";
 import { Plant } from "./pages/Plant";
 import { Plants } from "./pages/Plants";
+import { Propagation } from "./pages/Propagation";
+import { Vessel } from "./pages/Vessel";
 import { NewSystem } from "./pages/NewSystem";
 import { Places } from "./pages/Places";
 import { Room } from "./pages/Room";
@@ -70,7 +74,10 @@ export const router = createBrowserRouter([
       { path: "/places/:locationId", element: <Room /> },
       { path: "/systems/new", element: <NewSystem /> },
       { path: "/systems/:id", element: <System /> },
-      { path: "/propagation", element: <Placeholder title={strings.pages.propagation} /> },
+      { path: "/propagation", element: <Propagation /> },
+      { path: "/vessels/:id", element: <Vessel /> },
+      { path: "/batches/:id", element: <Batch /> },
+      { path: "/batches/:id/graduate", element: <Graduate /> },
       { path: "/settings", element: <Settings /> },
       { path: "/settings/species", element: <SpeciesList /> },
       { path: "/settings/species/new", element: <NewSpecies /> },

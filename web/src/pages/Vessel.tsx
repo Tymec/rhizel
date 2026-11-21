@@ -1,0 +1,81 @@
+import { useState } from "react";
+import { useParams } from "react-router";
+import { useBatches, usePatchVessel, useVessel } from "../api/propagationQueries";
+import { usePlants, useSpeciesIcons, useSpeciesList } from "../api/queries";
+import { Card, GroupHeader, PageTitle, Row, TopBar } from "../components/kit";
+import { PhotoInput } from "../components/PhotoInput";
+import { PlantIcon } from "../components/PlantIcon";
+import { errorText } from "../components/SaveForm";
+import { Sheet } from "../components/Sheet";
+import { useToast } from "../components/Toast";
+import { strings } from "../strings";
+import { BatchForm, BatchRow } from "./Propagation";
+
+export function Vessel() {
+  const { id = "" } = useParams();
+  const vessel = useVessel(id);
+  const batches = useBatches({ vessel_id: id });
+  const plants = usePlants({ vessel_id: id });
+  const species = useSpeciesList();
+  const iconOf = useSpeciesIcons();
+  const patch = usePatchVessel(id);
+  const toast = useToast();
+  const [sheet, setSheet] = useState<"batch" | "photo" | null>(null);
+  if (!vessel.data) return <p className="page muted">{vessel.error ? errorText(vessel.error) : strings.loading}</p>;
+  const v = vessel.data;
+  const common = (sid: string) => species.data?.find((s) => s.id === sid)?.names.common ?? sid;
+  const active = v.status === "active";
+
+  return (
+    <section className="page stack">
+      <TopBar backTo="/propagation" backLabel={strings.pages.propagation} />
+      <PageTitle title={v.name} aside={`${strings.propagation.kinds[v.kind]} · ${strings.propagation.media[v.medium]}`} />
+      {active && (
+        <div className="header-actions">
+          <button type="button" className="button-main" onClick={() => setSheet("batch")}>
+            {strings.propagation.newBatch}
+          </button>
+          <button type="button" className="button-soft" onClick={() => setSheet("photo")}>
+            {strings.propagation.addPhoto}
+          </button>
+        </div>
+      )}
+      {(plants.data?.length ?? 0) > 0 && (
+        <div>
+          <GroupHeader title={strings.propagation.plants} count={plants.data!.length} />
+          <Card>
+            {plants.data!.map((p) => (
+              <Row key={p.id} to={`/plants/${p.id}`} lead={<PlantIcon icon={iconOf(p.species.id)} photoUrl={p.photo_thumb} label={p.name} />} title={p.name} sub={strings.stages[p.stage.stage] ?? p.stage.stage} />
+            ))}
+          </Card>
+        </div>
+      )}
+      {(batches.data?.length ?? 0) > 0 && (
+        <div>
+          <GroupHeader title={strings.propagation.batches} count={batches.data!.length} />
+          <Card>
+            {batches.data!.map((b) => (
+              <BatchRow key={b.id} b={b} common={common(b.species_id)} />
+            ))}
+          </Card>
+        </div>
+      )}
+      {patch.error && (
+        <p className="form-error" role="alert">
+          {errorText(patch.error)}
+        </p>
+      )}
+      {active && (
+        <button type="button" className="button-soft" disabled={patch.isPending} onClick={() => patch.mutate({ status: "archived" }, { onSuccess: () => toast.show(strings.plant.toasts.archived) })}>
+          {strings.propagation.archive}
+        </button>
+      )}
+      <Sheet open={sheet === "batch"} title={strings.propagation.newBatch} sub={v.name} onClose={() => setSheet(null)}>
+        {sheet === "batch" && <BatchForm vessels={[v]} vesselId={v.id} onDone={() => setSheet(null)} />}
+      </Sheet>
+      <Sheet open={sheet === "photo"} title={strings.photo.title} sub={v.name} onClose={() => setSheet(null)}>
+        <PhotoInput ownerType="vessel" ownerId={v.id} onDone={() => setSheet(null)} />
+      </Sheet>
+    </section>
+  );
+}
