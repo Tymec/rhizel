@@ -52,7 +52,17 @@ export const PlantPatchSchema = z.object({
 });
 export type PlantPatch = z.infer<typeof PlantPatchSchema>;
 
-export const MoveSchema = z.object({ target: PlacementTargetSchema.nullable(), at: TimeSchema.optional() });
+export const PlantQuerySchema = z.object({
+  location_id: z.uuid().optional(),
+  system_id: z.uuid().optional(),
+  vessel_id: z.uuid().optional(),
+  species_id: z.string().optional(),
+  /** Default `alive`; `all` for every status. */
+  status: z.enum([...PLANT_STATUSES, "all"]).optional(),
+});
+export type PlantQuery = z.infer<typeof PlantQuerySchema>;
+
+export const MoveSchema =z.object({ target: PlacementTargetSchema.nullable(), at: TimeSchema.optional() });
 export const StageSchema = z.object({ stage: z.enum(SPECIES_STAGES), at: TimeSchema.optional() });
 export const EndSchema = z.object({ status: z.enum(END_STATUSES), at: TimeSchema.optional(), reason: z.string().max(500).optional() });
 
