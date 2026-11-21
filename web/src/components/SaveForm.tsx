@@ -8,6 +8,8 @@ type Props<T> = {
   onSaved?: (result: unknown) => void;
   render: (values: T, set: (values: T) => void) => ReactNode;
   submitLabel?: string;
+  /** Keeps submit disabled while it returns false (e.g. live validation errors). */
+  canSubmit?: (values: T) => boolean;
   extraActions?: ReactNode;
 };
 
@@ -20,14 +22,14 @@ export function errorText(err: unknown): string {
  * A form that never loses input: on any error the values stay on screen with the error and a
  * "Try again" button. No offline queue in v1.
  */
-export function SaveForm<T>({ initial, onSave, onSaved, render, submitLabel, extraActions }: Props<T>) {
+export function SaveForm<T>({ initial, onSave, onSaved, render, submitLabel, canSubmit, extraActions }: Props<T>) {
   const [values, setValues] = useState<T>(initial);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
-    if (saving) return;
+    if (saving || (canSubmit && !canSubmit(values))) return;
     setSaving(true);
     setError(null);
     try {
@@ -50,7 +52,7 @@ export function SaveForm<T>({ initial, onSave, onSaved, render, submitLabel, ext
         </p>
       )}
       <div className="form-actions">
-        <button type="submit" className="button primary" disabled={saving}>
+        <button type="submit" className="button primary" disabled={saving || (canSubmit ? !canSubmit(values) : false)}>
           {label}
         </button>
         {extraActions}

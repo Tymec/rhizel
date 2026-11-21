@@ -27,3 +27,6 @@ coverage/
 
 # Owner-only build docs
 docs/local/
+
+# Local dev data
+.data/

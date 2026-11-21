@@ -1,0 +1,42 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { render } from "@testing-library/react";
+import type { ReactNode } from "react";
+import { createMemoryRouter, RouterProvider } from "react-router";
+import { vi } from "vitest";
+
+type Handler = (body: unknown, url: URL) => unknown;
+
+/** Stubs fetch with "METHOD /path" handlers (query string ignored for matching). Returns the call log. */
+export function mockApi(routes: Record<string, Handler | object>) {
+  const calls: { method: string; path: string; body: unknown }[] = [];
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (input: string, init: RequestInit = {}) => {
+      const url = new URL(input, "http://localhost");
+      const method = init.method ?? "GET";
+      const body = typeof init.body === "string" ? JSON.parse(init.body) : undefined;
+      calls.push({ method, path: url.pathname, body });
+      const handler = routes[`${method} ${url.pathname}`];
+      if (handler === undefined) {
+        return new Response(JSON.stringify({ error: { code: "not_found", message: `no mock for ${method} ${url.pathname}` } }), {
+          status: 404,
+          headers: { "content-type": "application/json" },
+        });
+      }
+      const result = typeof handler === "function" ? (handler as Handler)(body, url) : handler;
+      return new Response(JSON.stringify(result), { status: 200, headers: { "content-type": "application/json" } });
+    }),
+  );
+  return calls;
+}
+
+/** Renders `element` at `path` (pattern) for `url` inside a fresh QueryClient and memory router. */
+export function renderAt(element: ReactNode, { path, url }: { path: string; url: string }) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+  const router = createMemoryRouter([{ path, element }, { path: "*", element: <p>elsewhere</p> }], { initialEntries: [url] });
+  return render(
+    <QueryClientProvider client={client}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>,
+  );
+}

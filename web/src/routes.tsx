@@ -2,8 +2,13 @@ import { createBrowserRouter, Link, Outlet } from "react-router";
 import { useMe } from "./api/queries";
 import { BottomNav } from "./components/BottomNav";
 import { Login } from "./pages/Login";
+import { NewSystem } from "./pages/NewSystem";
+import { Places } from "./pages/Places";
+import { Room } from "./pages/Room";
 import { Placeholder } from "./pages/Placeholder";
 import { Settings } from "./pages/Settings";
+import { NewSpecies, SpeciesDetail, SpeciesList } from "./pages/Species";
+import { System } from "./pages/System";
 import { strings } from "./strings";
 
 /** Logged-in layout. A 401 anywhere redirects to /login (see App.tsx). */
@@ -33,13 +38,15 @@ export const router = createBrowserRouter([
     children: [
       { path: "/", element: <Placeholder title={strings.pages.today} /> },
       { path: "/plants", element: <Placeholder title={strings.pages.plants} /> },
-      { path: "/places", element: <Placeholder title={strings.pages.places} /> },
-      { path: "/places/:locationId", element: <Placeholder title={strings.pages.places} /> },
-      { path: "/systems/new", element: <Placeholder title={strings.pages.places} /> },
-      { path: "/systems/:id", element: <Placeholder title={strings.pages.places} /> },
+      { path: "/places", element: <Places /> },
+      { path: "/places/:locationId", element: <Room /> },
+      { path: "/systems/new", element: <NewSystem /> },
+      { path: "/systems/:id", element: <System /> },
       { path: "/propagation", element: <Placeholder title={strings.pages.propagation} /> },
       { path: "/settings", element: <Settings /> },
-      { path: "/settings/species", element: <Placeholder title={strings.pages.species} /> },
+      { path: "/settings/species", element: <SpeciesList /> },
+      { path: "/settings/species/new", element: <NewSpecies /> },
+      { path: "/settings/species/:id", element: <SpeciesDetail /> },
       { path: "*", element: <NotFound /> },
     ],
   },

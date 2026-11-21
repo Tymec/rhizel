@@ -1,0 +1,292 @@
+import { type Profile, type Range, SPECIES_KINDS, SPECIES_STAGES, type Species, SpeciesSchema, LIGHT_LEVELS } from "@hydrocore/shared";
+import { Link, useNavigate, useParams } from "react-router";
+import { type SpeciesView, useSaveSpecies, useSpecies, useSpeciesList } from "../api/queries";
+import { NumberField, num, SelectField, str, TextArea, TextField } from "../components/fields";
+import { errorText, SaveForm } from "../components/SaveForm";
+import { strings } from "../strings";
+
+const RANGE_METRICS = ["ph", "ec", "water_c", "water_every_days", "humidity_pct"] as const;
+type RangeMetric = (typeof RANGE_METRICS)[number];
+
+// ---------------------------------------------------------------------------------- list
+
+export function SpeciesList() {
+  const list = useSpeciesList();
+  return (
+    <section className="page stack">
+      <p className="muted small">
+        <Link to="/settings">{strings.pages.settings}</Link>
+      </p>
+      <h1>{strings.species.title}</h1>
+      {list.error && <p className="form-error">{errorText(list.error)}</p>}
+      <ul className="list">
+        {list.data?.map((s) => (
+          <li key={s.id}>
+            <Link to={`/settings/species/${s.id}`} className="list-item">
+              <span>
+                {s.names.common} <Badges s={s} />
+              </span>
+              {s.names.latin && <em className="muted small">{s.names.latin}</em>}
+            </Link>
+          </li>
+        ))}
+      </ul>
+      <Link className="button primary" to="/settings/species/new">
+        {strings.species.add}
+      </Link>
+    </section>
+  );
+}
+
+function Badges({ s }: { s: SpeciesView }) {
+  return (
+    <>
+      {s.source === "builtin" && <span className="chip">{strings.species.builtin}</span>}
+      {s.edited && <span className="chip">{strings.species.edited}</span>}
+    </>
+  );
+}
+
+// ---------------------------------------------------------------------------------- detail
+
+const fmtRange = (r?: Range) => (r ? `${r[0]}–${r[1]}` : strings.species.none);
+
+function ProfileTable({ species }: { species: Species }) {
+  const keys = ["default", ...species.stages].filter((k) => species.profiles[k]);
+  return (
+    <div className="stack">
+      {keys.map((k) => {
+        const p = species.profiles[k]!;
+        return (
+          <div key={k} className="card">
+            <h3>{strings.species.profileFor(k)}</h3>
+            <dl className="dl">
+              {RANGE_METRICS.filter((m) => p[m]).map((m) => (
+                <div key={m}>
+                  <dt>{strings.species.metrics[m]}</dt>
+                  <dd>{fmtRange(p[m])}</dd>
+                </div>
+              ))}
+              {p.fertilize_every_days && (
+                <div>
+                  <dt>{strings.species.fertilizeEvery}</dt>
+                  <dd>{p.fertilize_every_days}</dd>
+                </div>
+              )}
+              {p.light && (
+                <div>
+                  <dt>{strings.species.light}</dt>
+                  <dd>{strings.species.lights[p.light]}</dd>
+                </div>
+              )}
+            </dl>
+            {p.notes && <p className="muted small">{p.notes}</p>}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+export function SpeciesDetail() {
+  const { id = "" } = useParams();
+  const species = useSpecies(id);
+  if (!species.data) return <p className="page muted">{species.error ? errorText(species.error) : strings.loading}</p>;
+  const s = species.data;
+  return (
+    <section className="page stack">
+      <p className="muted small">
+        <Link to="/settings/species">{strings.species.title}</Link>
+      </p>
+      <h1>
+        {s.names.common} <Badges s={s} />
+      </h1>
+      {s.names.latin && <p className="muted">{s.names.latin}</p>}
+      <p className="muted small">
+        {strings.species.kind}: {strings.species.kinds[s.kind]} · {strings.species.stages}: {s.stages.map((x) => strings.stages[x] ?? x).join(", ")}
+      </p>
+      <ProfileTable species={s} />
+      <details className="card">
+        <summary>{strings.actions.edit}</summary>
+        <SpeciesForm existing={s} />
+      </details>
+    </section>
+  );
+}
+
+export function NewSpecies() {
+  return (
+    <section className="page stack">
+      <p className="muted small">
+        <Link to="/settings/species">{strings.species.title}</Link>
+      </p>
+      <h1>{strings.species.add}</h1>
+      <SpeciesForm />
+    </section>
+  );
+}
+
+// ---------------------------------------------------------------------------------- form
+
+type ProfileDraft = { ranges: Record<RangeMetric, [string, string]>; fertilize_every_days: string; light: string; notes: string };
+type Draft = { common: string; latin: string; kind: string; stages: string[]; profiles: Record<string, ProfileDraft> };
+
+const emptyProfile = (): ProfileDraft => ({
+  ranges: Object.fromEntries(RANGE_METRICS.map((m) => [m, ["", ""]])) as ProfileDraft["ranges"],
+  fertilize_every_days: "",
+  light: "",
+  notes: "",
+});
+
+function profileDraft(p: Profile | undefined): ProfileDraft {
+  const d = emptyProfile();
+  if (!p) return d;
+  for (const m of RANGE_METRICS) if (p[m]) d.ranges[m] = [str(p[m]![0]), str(p[m]![1])];
+  return { ...d, fertilize_every_days: str(p.fertilize_every_days), light: p.light ?? "", notes: p.notes ?? "" };
+}
+
+function toDraft(s?: Species): Draft {
+  const keys = ["default", ...SPECIES_STAGES];
+  return {
+    common: s?.names.common ?? "",
+    latin: s?.names.latin ?? "",
+    kind: s?.kind ?? "hydro",
+    stages: s?.stages ?? ["seedling", "vegetative"],
+    profiles: Object.fromEntries(keys.map((k) => [k, profileDraft(s?.profiles[k])])),
+  };
+}
+
+/** "Basil (Genovese)" → "basil-genovese" */
+export const slugify = (name: string) =>
+  name
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+
+function toProfile(d: ProfileDraft): Profile | undefined {
+  const p: Record<string, unknown> = {};
+  for (const m of RANGE_METRICS) {
+    const [lo, hi] = d.ranges[m];
+    if (lo.trim() !== "" || hi.trim() !== "") p[m] = [num(lo), num(hi)];
+  }
+  if (d.fertilize_every_days.trim()) p.fertilize_every_days = num(d.fertilize_every_days);
+  if (d.light) p.light = d.light;
+  if (d.notes.trim()) p.notes = d.notes.trim();
+  return Object.keys(p).length ? (p as Profile) : undefined;
+}
+
+function toSpecies(d: Draft, id: string) {
+  const stages = SPECIES_STAGES.filter((s) => d.stages.includes(s)); // keep the canonical order
+  const profiles: Record<string, Profile> = {};
+  for (const k of ["default", ...stages]) {
+    const p = toProfile(d.profiles[k]!);
+    if (p) profiles[k] = p;
+  }
+  return SpeciesSchema.safeParse({
+    id,
+    names: { common: d.common.trim(), ...(d.latin.trim() ? { latin: d.latin.trim() } : {}) },
+    kind: d.kind,
+    stages,
+    profiles,
+  });
+}
+
+function SpeciesForm({ existing }: { existing?: SpeciesView }) {
+  const save = useSaveSpecies(existing?.id);
+  const navigate = useNavigate();
+  const idFor = (d: Draft) => existing?.id ?? slugify(d.common);
+
+  return (
+    <SaveForm
+      initial={toDraft(existing)}
+      canSubmit={(d) => toSpecies(d, idFor(d)).success}
+      onSave={(d) => save.mutateAsync(toSpecies(d, idFor(d)).data!)}
+      onSaved={(v) => navigate(`/settings/species/${(v as SpeciesView).id}`, { replace: true })}
+      render={(d, set) => {
+        const parsed = toSpecies(d, idFor(d));
+        const firstIssue = parsed.success ? null : parsed.error.issues[0];
+        return (
+          <>
+            <TextField label={strings.species.commonName} value={d.common} onChange={(common) => set({ ...d, common })} />
+            <TextField label={strings.species.latinName} value={d.latin} onChange={(latin) => set({ ...d, latin })} />
+            <SelectField label={strings.species.kind} value={d.kind} onChange={(kind) => set({ ...d, kind })}>
+              {SPECIES_KINDS.map((k) => (
+                <option key={k} value={k}>
+                  {strings.species.kinds[k]}
+                </option>
+              ))}
+            </SelectField>
+            <fieldset className="fieldset">
+              <legend>{strings.species.stages}</legend>
+              {SPECIES_STAGES.map((stage) => (
+                <label key={stage} className="check">
+                  <input
+                    type="checkbox"
+                    checked={d.stages.includes(stage)}
+                    onChange={(e) =>
+                      set({ ...d, stages: e.target.checked ? [...d.stages, stage] : d.stages.filter((x) => x !== stage) })
+                    }
+                  />
+                  <span>{strings.stages[stage]}</span>
+                </label>
+              ))}
+            </fieldset>
+            {["default", ...SPECIES_STAGES.filter((s) => d.stages.includes(s))].map((k) => (
+              <ProfileFields
+                key={k}
+                title={strings.species.profileFor(k)}
+                draft={d.profiles[k]!}
+                set={(p) => set({ ...d, profiles: { ...d.profiles, [k]: p } })}
+              />
+            ))}
+            {firstIssue && d.common.trim() !== "" && (
+              <p className="muted small" role="status">
+                {firstIssue.path.join(" › ")}: {firstIssue.message}
+              </p>
+            )}
+          </>
+        );
+      }}
+    />
+  );
+}
+
+function ProfileFields({ title, draft, set }: { title: string; draft: ProfileDraft; set: (d: ProfileDraft) => void }) {
+  return (
+    <details className="fieldset">
+      <summary>{title}</summary>
+      {RANGE_METRICS.map((m) => (
+        <div key={m} className="row-2">
+          <NumberField
+            decimal
+            label={`${strings.species.metrics[m]} ${strings.species.min}`}
+            value={draft.ranges[m][0]}
+            onChange={(v) => set({ ...draft, ranges: { ...draft.ranges, [m]: [v, draft.ranges[m][1]] } })}
+          />
+          <NumberField
+            decimal
+            label={`${strings.species.metrics[m]} ${strings.species.max}`}
+            value={draft.ranges[m][1]}
+            onChange={(v) => set({ ...draft, ranges: { ...draft.ranges, [m]: [draft.ranges[m][0], v] } })}
+          />
+        </div>
+      ))}
+      <NumberField
+        label={strings.species.fertilizeEvery}
+        value={draft.fertilize_every_days}
+        onChange={(v) => set({ ...draft, fertilize_every_days: v })}
+      />
+      <SelectField label={strings.species.light} value={draft.light} onChange={(light) => set({ ...draft, light })}>
+        <option value="">{strings.species.none}</option>
+        {LIGHT_LEVELS.map((l) => (
+          <option key={l} value={l}>
+            {strings.species.lights[l]}
+          </option>
+        ))}
+      </SelectField>
+      <TextArea label={strings.species.notes} value={draft.notes} onChange={(notes) => set({ ...draft, notes })} />
+    </details>
+  );
+}

@@ -1,9 +1,27 @@
+import type { Location, Rack, Species, SystemInput, SystemPatch, SystemView, Layout, LeakTestInput } from "@hydrocore/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiFetch } from "./client";
 
+export type SpeciesView = Species & { source: "builtin" | "user"; edited: boolean };
+
 export const keys = {
   me: ["me"] as const,
+  locations: ["locations"] as const,
+  location: (id: string) => ["locations", id] as const,
+  racks: (locationId?: string) => ["racks", locationId ?? "all"] as const,
+  systems: (q: { location_id?: string } = {}) => ["systems", "list", q] as const,
+  system: (id: string) => ["systems", "one", id] as const,
+  speciesList: ["species"] as const,
+  species: (id: string) => ["species", id] as const,
 };
+
+const qs = (q: Record<string, string | undefined>) => {
+  const p = new URLSearchParams(Object.entries(q).filter((e): e is [string, string] => e[1] !== undefined));
+  const s = p.toString();
+  return s ? `?${s}` : "";
+};
+
+// -------------------------------------------------------------------------------- auth
 
 export function useMe() {
   return useQuery({ queryKey: keys.me, queryFn: () => apiFetch<{ authenticated: true }>("/api/auth/me") });
@@ -22,5 +40,98 @@ export function useLogout() {
   return useMutation({
     mutationFn: () => apiFetch<void>("/api/auth/logout", { method: "POST" }),
     onSuccess: () => qc.clear(),
+  });
+}
+
+// -------------------------------------------------------------------------------- places
+
+export function useLocations() {
+  return useQuery({ queryKey: keys.locations, queryFn: () => apiFetch<Location[]>("/api/locations") });
+}
+
+export function useLocation(id: string) {
+  return useQuery({ queryKey: keys.location(id), queryFn: () => apiFetch<Location>(`/api/locations/${id}`) });
+}
+
+export function useCreateLocation() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { name: string }) => apiFetch<Location>("/api/locations", { method: "POST", json: body }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: keys.locations }),
+  });
+}
+
+export function useRacks(locationId: string | undefined) {
+  return useQuery({
+    queryKey: keys.racks(locationId),
+    queryFn: () => apiFetch<Rack[]>(`/api/racks${qs({ location_id: locationId })}`),
+    enabled: locationId !== undefined && locationId !== "",
+  });
+}
+
+export function useCreateRack() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { location_id: string; name: string }) => apiFetch<Rack>("/api/racks", { method: "POST", json: body }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["racks"] }),
+  });
+}
+
+export function useSystems(q: { location_id?: string } = {}) {
+  return useQuery({ queryKey: keys.systems(q), queryFn: () => apiFetch<SystemView[]>(`/api/systems${qs(q)}`) });
+}
+
+export function useSystem(id: string) {
+  return useQuery({ queryKey: keys.system(id), queryFn: () => apiFetch<SystemView>(`/api/systems/${id}`) });
+}
+
+/** Every system mutation returns the fresh SystemView: store it and refresh the lists. */
+function useSystemMutation<A>(fn: (arg: A) => Promise<SystemView>) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: fn,
+    onSuccess: (view) => {
+      qc.setQueryData(keys.system(view.id), view);
+      void qc.invalidateQueries({ queryKey: ["systems", "list"] });
+    },
+  });
+}
+
+export const useCreateSystem = () =>
+  useSystemMutation((body: SystemInput) => apiFetch<SystemView>("/api/systems", { method: "POST", json: body }));
+
+export const usePatchSystem = (id: string) =>
+  useSystemMutation((body: SystemPatch) => apiFetch<SystemView>(`/api/systems/${id}`, { method: "PATCH", json: body }));
+
+export const useChangeLayout = (id: string) =>
+  useSystemMutation((layout: Layout) => apiFetch<SystemView>(`/api/systems/${id}/layout`, { method: "PUT", json: { layout } }));
+
+export const useLeakTest = (id: string) =>
+  useSystemMutation((body: LeakTestInput) => apiFetch<SystemView>(`/api/systems/${id}/leak-test`, { method: "POST", json: body }));
+
+export const useRetireSystem = (id: string) =>
+  useSystemMutation(() => apiFetch<SystemView>(`/api/systems/${id}/retire`, { method: "POST" }));
+
+// -------------------------------------------------------------------------------- species
+
+export function useSpeciesList() {
+  return useQuery({ queryKey: keys.speciesList, queryFn: () => apiFetch<SpeciesView[]>("/api/species") });
+}
+
+export function useSpecies(id: string) {
+  return useQuery({ queryKey: keys.species(id), queryFn: () => apiFetch<SpeciesView>(`/api/species/${id}`) });
+}
+
+export function useSaveSpecies(existingId?: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: Species) =>
+      existingId
+        ? apiFetch<SpeciesView>(`/api/species/${existingId}`, { method: "PUT", json: body })
+        : apiFetch<SpeciesView>("/api/species", { method: "POST", json: body }),
+    onSuccess: (view) => {
+      qc.setQueryData(keys.species(view.id), view);
+      void qc.invalidateQueries({ queryKey: keys.speciesList });
+    },
   });
 }

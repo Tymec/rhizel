@@ -39,7 +39,8 @@ export default defineConfig({
     }),
   ],
   server: {
-    proxy: { "/api": "http://localhost:8080" },
+    // API_URL overrides the target when 8080 is taken locally (must match the server's PORT).
+    proxy: { "/api": process.env.API_URL ?? "http://localhost:8080" },
   },
   test: {
     environment: "jsdom",

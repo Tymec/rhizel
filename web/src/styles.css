@@ -9,6 +9,8 @@
   --accent-text: #ffffff;
   --danger: #b3261e;
   --danger-bg: #fdecea;
+  --warn: #8a5a00;
+  --warn-bg: #fff4d6;
   --radius: 12px;
   --tap: 44px;
   --nav-h: 64px;
@@ -28,6 +30,8 @@
     --accent-text: #0b130e;
     --danger: #ff8a80;
     --danger-bg: #3a1714;
+    --warn: #ffcc66;
+    --warn-bg: #3a2e12;
   }
 }
 
@@ -82,3 +86,30 @@ input, select, textarea {
 .button:disabled { opacity: 0.6; cursor: default; }
 
 .login { max-width: 360px; margin: 0 auto; padding: 20vh 1rem 1rem; }
+
+h2 { font-size: 1.125rem; margin: 0 0 0.75rem; }
+h3 { font-size: 1rem; margin: 0 0 0.5rem; }
+.stack { display: grid; gap: 1rem; }
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 1rem; }
+.card > .button { margin-top: 0.5rem; }
+details > summary { cursor: pointer; min-height: var(--tap); display: flex; align-items: center; font-weight: 600; }
+.fieldset { border: 1px solid var(--border); border-radius: var(--radius); padding: 0.75rem 1rem; display: grid; gap: 0.75rem; margin: 0; }
+.fieldset > legend { font-weight: 600; padding: 0 0.25rem; }
+.row-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5rem; }
+.row-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.5rem; }
+.check { display: flex; align-items: center; gap: 0.75rem; min-height: var(--tap); }
+.check input { width: 1.5rem; height: 1.5rem; min-height: 0; }
+a.button { display: inline-flex; align-items: center; text-decoration: none; }
+.button.danger { background: var(--danger); border-color: var(--danger); color: var(--accent-text); }
+.warning { background: var(--warn-bg); color: var(--warn); border-radius: 8px; padding: 0.75rem 1rem; margin: 0; }
+.fit-errors { margin: 0; padding: 0.75rem 1rem 0.75rem 2rem; border-radius: 8px; background: var(--danger-bg); color: var(--danger); }
+.chips { display: flex; flex-wrap: wrap; gap: 0.375rem; margin: 0; }
+.chip { display: inline-block; font-size: 0.75rem; padding: 0.125rem 0.5rem; border-radius: 999px; border: 1px solid var(--border); color: var(--muted); vertical-align: middle; }
+.chip-active { border-color: var(--accent); color: var(--accent); }
+.chip-commissioning { border-color: var(--warn); color: var(--warn); }
+.site-map { display: grid; gap: 0.375rem; }
+.site { aspect-ratio: 1; display: grid; place-items: center; border-radius: 50%; border: 2px solid var(--accent); font-size: 0.7rem; color: var(--muted); }
+.dl { display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); gap: 0.5rem; margin: 0; }
+.dl dt { font-size: 0.8rem; color: var(--muted); }
+.dl dd { margin: 0; font-weight: 600; }
+textarea { min-height: 5rem; }

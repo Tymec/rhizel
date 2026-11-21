@@ -1,0 +1,57 @@
+import { type ReactNode, useId } from "react";
+
+type Base = { label: string; hint?: string };
+
+export function TextField({ label, hint, value, onChange, type = "text", ...rest }: Base & {
+  value: string;
+  onChange: (v: string) => void;
+  type?: "text" | "number";
+  inputMode?: "decimal" | "numeric";
+  autoFocus?: boolean;
+  placeholder?: string;
+}) {
+  const id = useId();
+  return (
+    <div className="field">
+      <label htmlFor={id}>{label}</label>
+      <input id={id} type={type} value={value} onChange={(e) => onChange(e.target.value)} {...rest} />
+      {hint && <small className="muted">{hint}</small>}
+    </div>
+  );
+}
+
+export function NumberField(props: Base & { value: string; onChange: (v: string) => void; decimal?: boolean }) {
+  const { decimal, ...rest } = props;
+  return <TextField {...rest} type="text" inputMode={decimal ? "decimal" : "numeric"} />;
+}
+
+export function SelectField({ label, hint, value, onChange, children }: Base & {
+  value: string;
+  onChange: (v: string) => void;
+  children: ReactNode;
+}) {
+  const id = useId();
+  return (
+    <div className="field">
+      <label htmlFor={id}>{label}</label>
+      <select id={id} value={value} onChange={(e) => onChange(e.target.value)}>
+        {children}
+      </select>
+      {hint && <small className="muted">{hint}</small>}
+    </div>
+  );
+}
+
+export function TextArea({ label, value, onChange }: Base & { value: string; onChange: (v: string) => void }) {
+  const id = useId();
+  return (
+    <div className="field">
+      <label htmlFor={id}>{label}</label>
+      <textarea id={id} rows={3} value={value} onChange={(e) => onChange(e.target.value)} />
+    </div>
+  );
+}
+
+/** "" → undefined, "12" → 12, "1,5" → 1.5, junk → NaN (so validation fails). */
+export const num = (s: string): number | undefined => (s.trim() === "" ? undefined : Number(s.replace(",", ".")));
+export const str = (n: number | null | undefined): string => (n === undefined || n === null ? "" : String(n));

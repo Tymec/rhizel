@@ -1,0 +1,139 @@
+import { CREATABLE_TYPES, type CreatableType, initialStatus, siteKeys, waterRisk } from "@hydrocore/shared";
+import { useNavigate, useSearchParams } from "react-router";
+import { useCreateSystem, useLocations, useRacks } from "../api/queries";
+import { SelectField, TextArea, TextField } from "../components/fields";
+import { SaveForm } from "../components/SaveForm";
+import {
+  ContainerFields,
+  type ContainerDraft,
+  defaultLayout,
+  emptyContainer,
+  FitErrors,
+  fitErrors,
+  LayoutFields,
+  type LayoutDraft,
+  SiteMap,
+  toContainer,
+  toLayout,
+} from "../components/systemForm";
+import { strings } from "../strings";
+
+type Draft = {
+  type: CreatableType;
+  name: string;
+  location_id: string;
+  rack_id: string;
+  notes: string;
+  container: ContainerDraft;
+  layout: LayoutDraft;
+};
+
+/** Everything the form needs to know about the current draft, derived on every render. */
+function derive(d: Draft) {
+  const container = toContainer(d.container);
+  const layout = toLayout(d.layout);
+  const errors = fitErrors(container, layout);
+  const valid = d.name.trim() !== "" && d.location_id !== "" && container !== null && layout !== null && errors.length === 0;
+  return { container, layout, errors, valid };
+}
+
+export function NewSystem() {
+  const [params] = useSearchParams();
+  const navigate = useNavigate();
+  const locations = useLocations();
+  const create = useCreateSystem();
+
+  const initial: Draft = {
+    type: "dwc",
+    name: "",
+    location_id: params.get("location_id") ?? "",
+    rack_id: params.get("rack_id") ?? "",
+    notes: "",
+    container: emptyContainer,
+    layout: defaultLayout,
+  };
+
+  return (
+    <section className="page">
+      <h1>{strings.system.newTitle}</h1>
+      <SaveForm
+        initial={initial}
+        canSubmit={(d) => derive(d).valid}
+        onSave={(d) => {
+          const { container, layout } = derive(d);
+          return create.mutateAsync({
+            location_id: d.location_id,
+            rack_id: d.rack_id || null,
+            type: d.type,
+            name: d.name.trim(),
+            ...(container ? { container } : {}),
+            layout: layout!,
+            ...(d.notes.trim() ? { notes: d.notes.trim() } : {}),
+          });
+        }}
+        onSaved={(view) => navigate(`/systems/${(view as { id: string }).id}`, { replace: true })}
+        render={(d, set) => <NewSystemFields d={d} set={set} rooms={locations.data ?? []} />}
+      />
+    </section>
+  );
+}
+
+function NewSystemFields({ d, set, rooms }: { d: Draft; set: (d: Draft) => void; rooms: { id: string; name: string }[] }) {
+  const racks = useRacks(d.location_id || undefined);
+  const { container, layout, errors } = derive(d);
+  const isSoil = d.type === "soil_pot";
+  const risk = waterRisk(d.type, container ?? undefined);
+
+  return (
+    <>
+      <SelectField label={strings.system.type} value={d.type} onChange={(v) => set({ ...d, type: v as CreatableType })}>
+        {CREATABLE_TYPES.map((t) => (
+          <option key={t} value={t}>
+            {strings.systemTypes[t]}
+          </option>
+        ))}
+      </SelectField>
+      <TextField label={strings.system.name} value={d.name} onChange={(v) => set({ ...d, name: v })} />
+      <SelectField label={strings.system.room} value={d.location_id} onChange={(v) => set({ ...d, location_id: v, rack_id: "" })}>
+        <option value="" disabled>
+          {strings.system.unknownRoom}
+        </option>
+        {rooms.map((r) => (
+          <option key={r.id} value={r.id}>
+            {r.name}
+          </option>
+        ))}
+      </SelectField>
+      {(racks.data?.length ?? 0) > 0 && (
+        <SelectField label={strings.system.rack} value={d.rack_id} onChange={(v) => set({ ...d, rack_id: v })}>
+          <option value="">{strings.system.noRack}</option>
+          {racks.data!.map((r) => (
+            <option key={r.id} value={r.id}>
+              {r.name}
+            </option>
+          ))}
+        </SelectField>
+      )}
+
+      <ContainerFields
+        draft={d.container}
+        set={(c) => set({ ...d, container: c })}
+        volumeLabel={isSoil ? strings.container.potSize : strings.container.waterVolume}
+        volumeHint={isSoil ? strings.container.potSizeHint : undefined}
+      />
+      <LayoutFields draft={d.layout} set={(l) => set({ ...d, layout: l })} />
+      <FitErrors errors={errors} />
+      {layout && errors.length === 0 && (
+        <div>
+          <p className="muted small">{strings.layout.preview}</p>
+          <SiteMap layout={layout} keys={siteKeys(layout)} testId="site-preview" />
+        </div>
+      )}
+
+      <p className="muted small">
+        {strings.waterRisk.label}: {strings.waterRisk.levels[risk]} · {strings.waterRisk.startsAs(strings.statuses[initialStatus(risk)]!)}
+      </p>
+      <TextArea label={strings.system.notes} value={d.notes} onChange={(v) => set({ ...d, notes: v })} />
+    </>
+  );
+}
