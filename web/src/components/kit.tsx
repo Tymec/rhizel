@@ -1,0 +1,116 @@
+import { type ReactNode, useState } from "react";
+import { Link } from "react-router";
+import { Icon } from "./icons";
+
+export function Card({ children, pad = false, className = "" }: { children: ReactNode; pad?: boolean; className?: string }) {
+  return <div className={`kit-card${pad ? " kit-card-pad" : ""}${className ? ` ${className}` : ""}`}>{children}</div>;
+}
+
+export function GroupHeader({ title, sub, count }: { title: ReactNode; sub?: ReactNode; count?: number }) {
+  return (
+    <div className="group-h">
+      <span className="group-h-title">{title}</span>
+      {sub && <span className="group-h-sub">{sub}</span>}
+      {count !== undefined && <span className="group-h-count">{count}</span>}
+    </div>
+  );
+}
+
+type RowProps = { to?: string; onClick?: () => void; lead?: ReactNode; title: ReactNode; sub?: ReactNode; side?: ReactNode };
+
+/** A list row inside a Card: a link, a button, or plain. Title and sub are ellipsized. */
+export function Row({ to, onClick, lead, title, sub, side }: RowProps) {
+  const body = (
+    <>
+      {lead}
+      <span className="kit-row-main">
+        <span className="kit-row-title ellipsis">{title}</span>
+        {sub && <span className="kit-row-sub ellipsis">{sub}</span>}
+      </span>
+      {side && <span className="kit-row-side">{side}</span>}
+    </>
+  );
+  if (to)
+    return (
+      <Link to={to} className="kit-row">
+        {body}
+      </Link>
+    );
+  if (onClick)
+    return (
+      <button type="button" className="kit-row" onClick={onClick}>
+        {body}
+      </button>
+    );
+  return <div className="kit-row">{body}</div>;
+}
+
+export function Badge({ tone, children }: { tone: "warn" | "ok" | "plain"; children: ReactNode }) {
+  return <span className={`badge badge-${tone}`}>{children}</span>;
+}
+
+export function EmptyState({ title, children }: { title: string; children?: ReactNode }) {
+  return (
+    <div className="empty">
+      <Icon name="check" size={36} />
+      <b>{title}</b>
+      {children}
+    </div>
+  );
+}
+
+export function PageTitle({ title, aside }: { title: string; aside?: ReactNode }) {
+  return (
+    <div className="page-title">
+      <h1>{title}</h1>
+      {aside && <span className="page-title-aside">{aside}</span>}
+    </div>
+  );
+}
+
+/** Sticky bar for detail pages: back link on the left, an optional menu on the right. */
+export function TopBar({ backTo, backLabel, menu }: { backTo: string; backLabel: string; menu?: ReactNode }) {
+  return (
+    <div className="top-bar">
+      <Link to={backTo} className="top-bar-back">
+        <Icon name="back" size={20} />
+        {backLabel}
+      </Link>
+      {menu}
+    </div>
+  );
+}
+
+type SegmentedProps<T extends string> = { value: T; options: { value: T; label: string }[]; onChange: (v: T) => void; label: string };
+
+export function Segmented<T extends string>({ value, options, onChange, label }: SegmentedProps<T>) {
+  return (
+    <div className="segmented" role="group" aria-label={label}>
+      {options.map((o) => (
+        <button key={o.value} type="button" aria-pressed={o.value === value} onClick={() => onChange(o.value)}>
+          {o.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** A per-device choice in localStorage (falls back to memory when storage is blocked). */
+export function useStoredChoice<T extends string>(key: string, fallback: T): [T, (v: T) => void] {
+  const [value, setValue] = useState<T>(() => {
+    try {
+      return (localStorage.getItem(key) as T | null) ?? fallback;
+    } catch {
+      return fallback;
+    }
+  });
+  const set = (v: T) => {
+    setValue(v);
+    try {
+      localStorage.setItem(key, v);
+    } catch {
+      // memory only
+    }
+  };
+  return [value, set];
+}

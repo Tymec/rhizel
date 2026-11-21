@@ -23,6 +23,7 @@ export const strings = {
     save: "Save",
     saving: "Saving…",
     tryAgain: "Try again",
+    undo: "Undo",
     cancel: "Cancel",
     logIn: "Log in",
     logOut: "Log out",

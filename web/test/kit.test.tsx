@@ -1,0 +1,179 @@
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { useState } from "react";
+import { createMemoryRouter, RouterProvider, useNavigate } from "react-router";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { Segmented, useStoredChoice } from "../src/components/kit";
+import { Sheet } from "../src/components/Sheet";
+import { Stepper } from "../src/components/Stepper";
+import { Tile } from "../src/components/Tile";
+import { ToastProvider, useToast } from "../src/components/Toast";
+
+afterEach(() => {
+  vi.useRealTimers();
+  localStorage.clear();
+});
+
+function StepperHarness({ start, ...rest }: { start: number; step: number; min: number; max: number; decimals?: 0 | 1; quick?: number[] }) {
+  const [v, setV] = useState(start);
+  return <Stepper id="s" label="pH" value={v} onChange={setV} {...rest} />;
+}
+
+describe("Stepper", () => {
+  it("stepper clamps and steps", async () => {
+    render(<StepperHarness start={6.1} step={0.1} min={3} max={6.3} decimals={1} />);
+    const plus = screen.getByRole("button", { name: "More pH" });
+    for (let i = 0; i < 3; i++) await userEvent.click(plus);
+    expect(screen.getByTestId("stepper-s-value")).toHaveTextContent("6.3");
+    expect(plus).toBeDisabled();
+  });
+
+  it("stepper quick chips add", async () => {
+    render(<StepperHarness start={25} step={5} min={0} max={5000} quick={[10, 50]} />);
+    await userEvent.click(screen.getByRole("button", { name: "+50" }));
+    expect(screen.getByTestId("stepper-s-value")).toHaveTextContent("75");
+  });
+});
+
+describe("Sheet", () => {
+  function Harness({ onClose }: { onClose: () => void }) {
+    const [open, setOpen] = useState(false);
+    return (
+      <>
+        <button type="button" onClick={() => setOpen(true)}>
+          Open
+        </button>
+        <Sheet
+          open={open}
+          title="Harvest"
+          onClose={() => {
+            onClose();
+            setOpen(false);
+          }}
+        >
+          <button type="button">Inside</button>
+        </Sheet>
+      </>
+    );
+  }
+
+  it("sheet closes on Escape and returns focus", async () => {
+    const onClose = vi.fn();
+    render(<Harness onClose={onClose} />);
+    const opener = screen.getByRole("button", { name: "Open" });
+    await userEvent.click(opener);
+    expect(screen.getByRole("dialog", { name: "Harvest" })).toBeInTheDocument();
+    await userEvent.keyboard("{Escape}");
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(opener).toHaveFocus();
+  });
+});
+
+function ShowButton({ undo }: { undo?: () => void }) {
+  const toast = useToast();
+  return (
+    <button type="button" onClick={() => toast.show("Saved", undo)}>
+      Show
+    </button>
+  );
+}
+
+describe("Toast", () => {
+  it("toast undo runs once and hides", async () => {
+    const undo = vi.fn();
+    render(
+      <ToastProvider>
+        <ShowButton undo={undo} />
+      </ToastProvider>,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Show" }));
+    expect(screen.getByRole("status")).toHaveTextContent("Saved");
+    await userEvent.click(screen.getByRole("button", { name: "Undo" }));
+    expect(undo).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
+  });
+
+  it("toast hides after 6 seconds", () => {
+    vi.useFakeTimers();
+    render(
+      <ToastProvider>
+        <ShowButton />
+      </ToastProvider>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Show" }));
+    expect(screen.getByRole("status")).toHaveTextContent("Saved");
+    act(() => vi.advanceTimersByTime(5900));
+    expect(screen.getByRole("status")).toHaveTextContent("Saved");
+    act(() => vi.advanceTimersByTime(200));
+    expect(screen.getByRole("status")).not.toHaveTextContent("Saved");
+  });
+
+  it("undo survives navigation", async () => {
+    const undo = vi.fn();
+    function PageA() {
+      const toast = useToast();
+      const navigate = useNavigate();
+      return (
+        <button
+          type="button"
+          onClick={() => {
+            toast.show("Harvest logged", undo);
+            navigate("/b");
+          }}
+        >
+          Save and leave
+        </button>
+      );
+    }
+    const router = createMemoryRouter(
+      [
+        { path: "/a", element: <PageA /> },
+        { path: "/b", element: <p>Page B</p> },
+      ],
+      { initialEntries: ["/a"] },
+    );
+    render(
+      <ToastProvider>
+        <RouterProvider router={router} />
+      </ToastProvider>,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Save and leave" }));
+    expect(screen.getByText("Page B")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Undo" }));
+    expect(undo).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("Segmented and Tile", () => {
+  function Choice() {
+    const [v, setV] = useStoredChoice<"a" | "b">("hc-test", "a");
+    return (
+      <Segmented
+        label="Group by"
+        value={v}
+        onChange={setV}
+        options={[
+          { value: "a", label: "By time" },
+          { value: "b", label: "By task" },
+        ]}
+      />
+    );
+  }
+
+  it("segmented remembers its choice", async () => {
+    const { unmount } = render(<Choice />);
+    await userEvent.click(screen.getByRole("button", { name: "By task" }));
+    expect(screen.getByRole("button", { name: "By task" })).toHaveAttribute("aria-pressed", "true");
+    unmount();
+    render(<Choice />);
+    expect(screen.getByRole("button", { name: "By task" })).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("tile marks overdue and due soon", () => {
+    const { rerender } = render(<Tile icon="top_up" label="Top up" sub="2 d late" status="due" onClick={() => {}} />);
+    expect(screen.getByRole("button", { name: /Top up/ })).toHaveAttribute("data-status", "due");
+    rerender(<Tile icon="top_up" label="Top up" sub="due in 2 d" status="soon" onClick={() => {}} />);
+    expect(screen.getByRole("button", { name: /Top up/ })).toHaveAttribute("data-status", "soon");
+  });
+});

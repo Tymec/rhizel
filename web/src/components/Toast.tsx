@@ -1,0 +1,55 @@
+import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { strings } from "../strings";
+
+type Undo = () => void | Promise<void>;
+type ToastApi = { show(text: string, undo?: Undo): void };
+
+const Ctx = createContext<ToastApi>({ show: () => {} });
+export const useToast = () => useContext(Ctx);
+
+const SHOW_MS = 6000;
+
+/** One toast at a time, above the router so Undo survives navigation (UI design §5). */
+export function ToastProvider({ children }: { children: ReactNode }) {
+  const [toast, setToast] = useState<{ id: number; text: string; undo?: Undo } | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const seq = useRef(0);
+
+  const show = useCallback((text: string, undo?: Undo) => {
+    clearTimeout(timer.current);
+    setToast({ id: ++seq.current, text, undo });
+    timer.current = setTimeout(() => setToast(null), SHOW_MS);
+    try {
+      navigator.vibrate?.(12);
+    } catch {
+      // not supported
+    }
+  }, []);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  const api = useMemo(() => ({ show }), [show]);
+
+  const runUndo = () => {
+    const undo = toast?.undo;
+    clearTimeout(timer.current);
+    setToast(null);
+    void undo?.();
+  };
+
+  return (
+    <Ctx.Provider value={api}>
+      {children}
+      <div className={`toast${toast ? " toast-on" : ""}`} role="status" aria-live="polite">
+        {toast && (
+          <>
+            <span className="ellipsis">{toast.text}</span>
+            {toast.undo && (
+              <button type="button" onClick={runUndo}>
+                {strings.actions.undo}
+              </button>
+            )}
+          </>
+        )}
+      </div>
+    </Ctx.Provider>
+  );
+}

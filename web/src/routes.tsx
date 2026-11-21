@@ -1,4 +1,4 @@
-import { createBrowserRouter, Link, Outlet } from "react-router";
+import { createBrowserRouter, Link, Outlet, useLocation } from "react-router";
 import { ApiRequestError } from "./api/client";
 import { useMe } from "./api/queries";
 import { BottomNav } from "./components/BottomNav";
@@ -14,12 +14,17 @@ import { System } from "./pages/System";
 import { strings } from "./strings";
 
 /** Logged-in layout. A 401 anywhere redirects to /login (see App.tsx). */
+/** Tab roots don't slide; every page below them slides in from the right (UI design §5). */
+const TAB_ROOTS = new Set(["/", "/plants", "/places", "/propagation", "/settings"]);
+
 export function Shell() {
   const me = useMe();
+  const { pathname } = useLocation();
+  const slide = !TAB_ROOTS.has(pathname);
   const unreachable = me.isError && !(me.error instanceof ApiRequestError && me.error.status === 401);
   return (
     <div className="shell">
-      <main className="content">
+      <main key={slide ? pathname : "tab"} className={slide ? "content page-slide" : "content"}>
         {me.isSuccess ? (
           <Outlet />
         ) : unreachable ? (
