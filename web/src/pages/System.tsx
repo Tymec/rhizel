@@ -1,50 +1,105 @@
 import { siteKeys, type SystemView } from "@hydrocore/shared";
 import { useState } from "react";
-import { Link, useParams } from "react-router";
-import { useChangeLayout, useLeakTest, usePatchSystem, useRetireSystem, useSystem } from "../api/queries";
+import { useParams } from "react-router";
+import { useChangeLayout, useLeakTest, useLocation, usePatchSystem, usePlants, useRetireSystem, useSpeciesIcons, useSystem } from "../api/queries";
+import { Icon } from "../components/icons";
+import { TopBar } from "../components/kit";
+import { LidMap } from "../components/LidMap";
+import { Sheet } from "../components/Sheet";
+import { occupantsBySite } from "./Places";
 import { TextArea, TextField } from "../components/fields";
 import { errorText, SaveForm } from "../components/SaveForm";
-import { FitErrors, fitErrors, LayoutFields, layoutDraft, SiteMap, toLayout } from "../components/systemForm";
+import { FitErrors, fitErrors, LayoutFields, layoutDraft, toLayout } from "../components/systemForm";
 import { strings } from "../strings";
+
+type Panel = "edit" | "layout" | "risk" | "retire";
 
 export function System() {
   const { id = "" } = useParams();
   const system = useSystem(id);
+  const plants = usePlants({ system_id: id });
+  const iconOf = useSpeciesIcons();
+  const [menu, setMenu] = useState(false);
+  const [panel, setPanel] = useState<Panel | null>(null);
+  const room = useLocation(system.data?.location_id ?? "");
   if (!system.data) return <p className="page muted">{system.error ? errorText(system.error) : strings.loading}</p>;
   const s = system.data;
   const retired = s.status === "retired";
+  const volume = s.reservoir?.volume_l ?? s.container?.volume_l;
+  const riskApplies = !(s.water_risk_override === null && s.water_risk !== "none");
+  const open = (p: Panel) => {
+    setMenu(false);
+    setPanel(p);
+  };
+  const close = () => setPanel(null);
+  const titles: Record<Panel, string> = {
+    edit: strings.system.edit,
+    layout: strings.layout.change,
+    risk: s.water_risk_override === null ? strings.risk.treatHigher : strings.risk.clearOverride,
+    retire: strings.retire.action,
+  };
 
   return (
     <section className="page stack">
-      <header>
-        <p className="muted small">
-          <Link to={`/places/${s.location_id}`}>{strings.pages.places}</Link>
-        </p>
-        <h1>{s.name}</h1>
-        <p className="chips">
-          <span className={`chip chip-${s.status}`}>{strings.statuses[s.status]}</span>
-          <span className="chip">{strings.systemTypes[s.type]}</span>
-          <span className="chip">
-            {strings.waterRisk.label}: {strings.waterRisk.levels[s.water_risk]}
-          </span>
-        </p>
+      <TopBar
+        backTo="/places"
+        backLabel={strings.pages.places}
+        menu={
+          !retired && (
+            <button type="button" className="icon-button" aria-label={strings.system.menu} onClick={() => setMenu(true)}>
+              <Icon name="more" />
+            </button>
+          )
+        }
+      />
+      <header className="hero">
+        <div>
+          <h1 className="hero-title">{s.name}</h1>
+          <div className="muted">
+            {[strings.systemTypes[s.type], volume ? strings.places.litres(volume) : null, room.data?.name].filter(Boolean).join(" · ")}
+          </div>
+        </div>
       </header>
+      <p className="chips">
+        <span className={`chip chip-${s.status}`}>{strings.statuses[s.status]}</span>
+        <span className="chip">
+          {strings.waterRisk.label}: {strings.waterRisk.levels[s.water_risk]}
+        </span>
+      </p>
 
       {!retired && <LeakTestCard s={s} />}
 
-      <div className="card">
-        <h2>{strings.system.sites}</h2>
-        <SiteMap layout={s.layout} keys={s.sites.filter((x) => x.status === "active").map((x) => x.site_key)} />
-      </div>
+      <LidMap
+        layout={s.layout}
+        keys={s.sites.filter((x) => x.status === "active").map((x) => x.site_key)}
+        occupants={occupantsBySite(plants.data, s.id, iconOf)}
+        size="full"
+      />
 
-      {!retired && (
-        <>
-          <EditCard s={s} />
-          <RiskCard s={s} />
-          <LayoutCard s={s} />
-          <RetireCard s={s} />
-        </>
-      )}
+      <Sheet open={menu} title={s.name} onClose={() => setMenu(false)}>
+        <div className="menu-list">
+          <button type="button" className="button-soft" onClick={() => open("edit")}>
+            {titles.edit}
+          </button>
+          <button type="button" className="button-soft" onClick={() => open("layout")}>
+            {titles.layout}
+          </button>
+          {riskApplies && (
+            <button type="button" className="button-soft" onClick={() => open("risk")}>
+              {titles.risk}
+            </button>
+          )}
+          <button type="button" className="button-soft" onClick={() => open("retire")}>
+            {titles.retire}
+          </button>
+        </div>
+      </Sheet>
+      <Sheet open={panel !== null} title={panel ? titles[panel] : ""} onClose={close}>
+        {panel === "edit" && <EditForm s={s} onDone={close} />}
+        {panel === "layout" && <LayoutForm s={s} onDone={close} />}
+        {panel === "risk" && <RiskForm s={s} onDone={close} />}
+        {panel === "retire" && <RetireForm s={s} onDone={close} />}
+      </Sheet>
     </section>
   );
 }
@@ -90,12 +145,11 @@ function LeakTestCard({ s }: { s: SystemView }) {
   );
 }
 
-function EditCard({ s }: { s: SystemView }) {
+function EditForm({ s, onDone }: { s: SystemView; onDone: () => void }) {
   const patch = usePatchSystem(s.id);
   return (
-    <details className="card">
-      <summary>{strings.system.edit}</summary>
       <SaveForm
+        onSaved={onDone}
         key={`${s.name}|${s.notes ?? ""}`}
         initial={{ name: s.name, notes: s.notes ?? "" }}
         canSubmit={(v) => v.name.trim() !== ""}
@@ -107,17 +161,15 @@ function EditCard({ s }: { s: SystemView }) {
           </>
         )}
       />
-    </details>
   );
 }
 
 /** v1 offers only "static" as an override; `active` comes with M7. */
-function RiskCard({ s }: { s: SystemView }) {
+function RiskForm({ s, onDone }: { s: SystemView; onDone: () => void }) {
   const patch = usePatchSystem(s.id);
-  if (s.water_risk_override === null && s.water_risk !== "none") return null;
   const raising = s.water_risk_override === null;
   return (
-    <div className="card">
+    <div className="stack">
       <p className="muted small">{strings.risk.treatHigherHint}</p>
       {patch.error && (
         <p className="form-error" role="alert">
@@ -128,7 +180,7 @@ function RiskCard({ s }: { s: SystemView }) {
         type="button"
         className="button"
         disabled={patch.isPending}
-        onClick={() => patch.mutate({ water_risk_override: raising ? "static" : null })}
+        onClick={() => patch.mutate({ water_risk_override: raising ? "static" : null }, { onSuccess: onDone })}
       >
         {raising ? strings.risk.treatHigher : strings.risk.clearOverride}
       </button>
@@ -136,14 +188,12 @@ function RiskCard({ s }: { s: SystemView }) {
   );
 }
 
-function LayoutCard({ s }: { s: SystemView }) {
+function LayoutForm({ s, onDone }: { s: SystemView; onDone: () => void }) {
   const change = useChangeLayout(s.id);
   const [confirming, setConfirming] = useState(false);
   const active = s.sites.filter((x) => x.status === "active").map((x) => x.site_key);
 
   return (
-    <details className="card">
-      <summary>{strings.layout.change}</summary>
       <SaveForm
         key={JSON.stringify(s.layout)}
         initial={layoutDraft(s.layout)}
@@ -159,6 +209,7 @@ function LayoutCard({ s }: { s: SystemView }) {
           }
           await change.mutateAsync(toLayout(d)!);
           setConfirming(false);
+          onDone();
         }}
         render={(d, set) => {
           const layout = toLayout(d);
@@ -182,15 +233,14 @@ function LayoutCard({ s }: { s: SystemView }) {
           );
         }}
       />
-    </details>
   );
 }
 
-function RetireCard({ s }: { s: SystemView }) {
+function RetireForm({ s, onDone }: { s: SystemView; onDone: () => void }) {
   const retire = useRetireSystem(s.id);
   const [confirming, setConfirming] = useState(false);
   return (
-    <div className="card">
+    <div className="stack">
       {retire.error && (
         <p className="form-error" role="alert">
           {errorText(retire.error)}
@@ -200,7 +250,7 @@ function RetireCard({ s }: { s: SystemView }) {
         <>
           <p>{strings.retire.confirm}</p>
           <div className="form-actions">
-            <button type="button" className="button danger" disabled={retire.isPending} onClick={() => retire.mutate()}>
+            <button type="button" className="button danger" disabled={retire.isPending} onClick={() => retire.mutate(undefined, { onSuccess: onDone })}>
               {strings.retire.yes}
             </button>
             <button type="button" className="button" onClick={() => setConfirming(false)}>

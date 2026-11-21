@@ -1,0 +1,45 @@
+export const ROOM = { id: "11111111-1111-4111-8111-111111111111", name: "Spare room", sort: 0, notes: null, created_at: "2026-01-01T00:00:00Z" };
+export const SYS_ID = "22222222-2222-4222-8222-222222222222";
+
+export const system = (over: Record<string, unknown> = {}) => ({
+  id: SYS_ID,
+  location_id: ROOM.id,
+  rack_id: null,
+  type: "dwc",
+  name: "DWC tote A",
+  status: "active",
+  container: { shape: "rect", dims_mm: { l: 400, w: 300, h: 220 }, volume_l: 18 },
+  layout: { type: "grid", rows: 2, cols: 3, pitch_mm: 125, pot_mm: 50, margin_mm: 20 },
+  water_risk_override: null,
+  notes: null,
+  retired_at: null,
+  created_at: "2026-01-01T00:00:00Z",
+  water_risk: "static",
+  reservoir: { id: "r1", volume_l: 18 },
+  sites: ["R1C1", "R1C2", "R1C3", "R2C1", "R2C2", "R2C3"].map((k, i) => ({ id: `s${i}`, site_key: k, status: "active" })),
+  leak_test: { passed_at: "2026-01-02T00:00:00Z", note: null, stale: false },
+  ...over,
+});
+
+export const plant = (over: Record<string, unknown> = {}) => ({
+  id: "33333333-3333-4333-8333-333333333333",
+  name: "Habanero 1",
+  species: { id: "capsicum-chinense", common: "Habanero", latin: "Capsicum chinense" },
+  cultivar: "Orange",
+  origin: "seed",
+  origin_batch_id: null,
+  parent_plant_id: null,
+  acquired_at: "2026-08-01",
+  status: "alive",
+  ended_at: null,
+  end_reason: null,
+  care_overrides: {},
+  stage: { stage: "fruiting", since: "2026-10-01T00:00:00Z" },
+  placement: { type: "site", site_id: "s0", site_key: "R1C1", system_id: SYS_ID, system_name: "DWC tote A", location_id: ROOM.id, since: "2026-09-01T00:00:00Z" },
+  photo_thumb: null,
+  ...over,
+});
+
+export const species = [
+  { id: "capsicum-chinense", names: { common: "Habanero", latin: "Capsicum chinense" }, kind: "hydro", stages: ["germinating", "seedling", "vegetative", "flowering", "fruiting"], profiles: {}, icon: "pepper", source: "builtin", edited: false },
+];

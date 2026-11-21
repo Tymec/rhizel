@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { useLogout } from "../api/queries";
+import { PageTitle, Segmented } from "../components/kit";
 import { strings } from "../strings";
 import { APPEARANCES, type Appearance, getAppearance, setAppearance } from "../theme";
 
@@ -14,16 +15,16 @@ export function Settings() {
   };
   return (
     <section className="page">
-      <h1>{strings.pages.settings}</h1>
-      <fieldset className="fieldset">
-        <legend>{strings.settings.appearance}</legend>
-        {APPEARANCES.map((a) => (
-          <label key={a} className="check">
-            <input type="radio" name="appearance" checked={appearance === a} onChange={() => choose(a)} />
-            {strings.settings.appearanceOptions[a]}
-          </label>
-        ))}
-      </fieldset>
+      <PageTitle title={strings.pages.settings} />
+      <div className="kit-card kit-card-pad settings-row">
+        <span className="field-label">{strings.settings.appearance}</span>
+        <Segmented
+          label={strings.settings.appearance}
+          value={appearance}
+          onChange={choose}
+          options={APPEARANCES.map((a) => ({ value: a, label: strings.settings.appearanceOptions[a] }))}
+        />
+      </div>
       <ul className="list">
         <li>
           <Link to="/settings/species" className="list-item">
@@ -32,9 +33,10 @@ export function Settings() {
           </Link>
         </li>
       </ul>
+      <p className="muted small">{strings.settings.remindersNote}</p>
       <button
         type="button"
-        className="button"
+        className="button-soft"
         disabled={logout.isPending}
         onClick={() => logout.mutate(undefined, { onSettled: () => navigate("/login", { replace: true }) })}
       >

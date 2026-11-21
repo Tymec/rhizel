@@ -1,4 +1,4 @@
-import type { Location, Rack, Species, SystemInput, SystemPatch, SystemView, Layout, LeakTestInput } from "@hydrocore/shared";
+import type { Location, Rack, Species, SystemInput, SystemPatch, SystemView, Layout, LeakTestInput, PlantQuery, PlantView, PlantIconName } from "@hydrocore/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiFetch } from "./client";
 
@@ -12,6 +12,8 @@ export const keys = {
   systems: (q: { location_id?: string } = {}) => ["systems", "list", q] as const,
   system: (id: string) => ["systems", "one", id] as const,
   speciesList: ["species"] as const,
+  plants: (q: PlantQuery = {}) => ["plants", "list", q] as const,
+  plant: (id: string) => ["plants", "one", id] as const,
   species: (id: string) => ["species", id] as const,
 };
 
@@ -50,7 +52,7 @@ export function useLocations() {
 }
 
 export function useLocation(id: string) {
-  return useQuery({ queryKey: keys.location(id), queryFn: () => apiFetch<Location>(`/api/locations/${id}`) });
+  return useQuery({ queryKey: keys.location(id), queryFn: () => apiFetch<Location>(`/api/locations/${id}`), enabled: id !== "" });
 }
 
 export function useCreateLocation() {
@@ -113,6 +115,19 @@ export const useRetireSystem = (id: string) =>
   useSystemMutation(() => apiFetch<SystemView>(`/api/systems/${id}/retire`, { method: "POST" }));
 
 // -------------------------------------------------------------------------------- species
+
+// -------------------------------------------------------------------------------- plants
+
+export function usePlants(q: PlantQuery = {}) {
+  return useQuery({ queryKey: keys.plants(q), queryFn: () => apiFetch<PlantView[]>(`/api/plants${qs(q)}`) });
+}
+
+/** Species id → type icon, for plant thumbnails (photos win where there are any). */
+export function useSpeciesIcons(): (speciesId: string) => PlantIconName {
+  const list = useSpeciesList();
+  const map = new Map(list.data?.map((s) => [s.id, s.icon]));
+  return (id) => map.get(id) ?? "seedling";
+}
 
 export function useSpeciesList() {
   return useQuery({ queryKey: keys.speciesList, queryFn: () => apiFetch<SpeciesView[]>("/api/species") });

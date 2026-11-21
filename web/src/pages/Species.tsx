@@ -1,7 +1,9 @@
-import { type Profile, type Range, SPECIES_KINDS, SPECIES_STAGES, type Species, SpeciesSchema, LIGHT_LEVELS } from "@hydrocore/shared";
+import { type PlantIconName, PLANT_ICONS, type Profile, type Range, SPECIES_KINDS, SPECIES_STAGES, type Species, SpeciesSchema, LIGHT_LEVELS } from "@hydrocore/shared";
 import { Link, useNavigate, useParams } from "react-router";
 import { type SpeciesView, useSaveSpecies, useSpecies, useSpeciesList } from "../api/queries";
 import { NumberField, num, SelectField, str, TextArea, TextField } from "../components/fields";
+import { PlantGlyph } from "../components/icons";
+import { PlantIcon } from "../components/PlantIcon";
 import { errorText, SaveForm } from "../components/SaveForm";
 import { strings } from "../strings";
 
@@ -22,11 +24,14 @@ export function SpeciesList() {
       <ul className="list">
         {list.data?.map((s) => (
           <li key={s.id}>
-            <Link to={`/settings/species/${s.id}`} className="list-item">
-              <span>
-                {s.names.common} <Badges s={s} />
+            <Link to={`/settings/species/${s.id}`} className="list-item list-item-icon">
+              <PlantIcon icon={s.icon} label={s.names.common} />
+              <span className="kit-row-main">
+                <span className="ellipsis">
+                  {s.names.common} <Badges s={s} />
+                </span>
+                {s.names.latin && <em className="muted small ellipsis">{s.names.latin}</em>}
               </span>
-              {s.names.latin && <em className="muted small">{s.names.latin}</em>}
             </Link>
           </li>
         ))}
@@ -129,7 +134,7 @@ export function NewSpecies() {
 // ---------------------------------------------------------------------------------- form
 
 type ProfileDraft = { ranges: Record<RangeMetric, [string, string]>; fertilize_every_days: string; light: string; notes: string };
-type Draft = { common: string; latin: string; kind: string; stages: string[]; profiles: Record<string, ProfileDraft> };
+type Draft = { common: string; latin: string; kind: string; icon: PlantIconName; stages: string[]; profiles: Record<string, ProfileDraft> };
 
 const emptyProfile = (): ProfileDraft => ({
   ranges: Object.fromEntries(RANGE_METRICS.map((m) => [m, ["", ""]])) as ProfileDraft["ranges"],
@@ -151,6 +156,7 @@ function toDraft(s?: Species): Draft {
     common: s?.names.common ?? "",
     latin: s?.names.latin ?? "",
     kind: s?.kind ?? "hydro",
+    icon: s?.icon ?? "seedling",
     stages: s?.stages ?? ["seedling", "vegetative"],
     profiles: Object.fromEntries(keys.map((k) => [k, profileDraft(s?.profiles[k])])),
   };
@@ -190,6 +196,7 @@ function toSpecies(d: Draft, id: string) {
     kind: d.kind,
     stages,
     profiles,
+    icon: d.icon,
   });
 }
 
@@ -211,6 +218,7 @@ function SpeciesForm({ existing }: { existing?: SpeciesView }) {
           <>
             <TextField label={strings.species.commonName} value={d.common} onChange={(common) => set({ ...d, common })} />
             <TextField label={strings.species.latinName} value={d.latin} onChange={(latin) => set({ ...d, latin })} />
+            <IconPicker value={d.icon} onChange={(icon) => set({ ...d, icon })} />
             <SelectField label={strings.species.kind} value={d.kind} onChange={(kind) => set({ ...d, kind })}>
               {SPECIES_KINDS.map((k) => (
                 <option key={k} value={k}>
@@ -250,6 +258,21 @@ function SpeciesForm({ existing }: { existing?: SpeciesView }) {
         );
       }}
     />
+  );
+}
+
+function IconPicker({ value, onChange }: { value: PlantIconName; onChange: (v: PlantIconName) => void }) {
+  return (
+    <fieldset className="fieldset">
+      <legend>{strings.species.icon}</legend>
+      <div className="icon-picker">
+        {PLANT_ICONS.map((i) => (
+          <button key={i} type="button" aria-pressed={i === value} aria-label={strings.species.icons[i]} onClick={() => onChange(i)}>
+            <PlantGlyph name={i} />
+          </button>
+        ))}
+      </div>
+    </fieldset>
   );
 }
 

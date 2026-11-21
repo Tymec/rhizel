@@ -252,3 +252,35 @@ textarea { min-height: 5rem; }
 .hole-full { background: var(--soft); }
 .hole-here { box-shadow: 0 0 0 3px var(--accent); }
 .lid-caption { color: var(--muted); font-size: 12.5px; }
+
+/* places cards (UI design §6.4): same height whatever the system */
+.place-cards { display: grid; gap: 8px; }
+.place-card { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 14px; align-items: center; min-height: 124px; padding: 14px;
+  background: var(--surface); border-radius: var(--radius); color: var(--text); text-decoration: none; }
+.place-card-pic { width: 96px; height: 96px; border-radius: var(--radius-tile); background: var(--surface-2); display: grid; place-items: center; overflow: hidden; }
+.place-card-icons { display: grid; grid-template-columns: repeat(2, 40px); gap: 6px; }
+.place-card-icons .plant-icon { width: 40px; height: 40px; }
+.place-card-text { display: grid; gap: 2px; min-width: 0; font-size: 13px; }
+.place-card-text b { font-size: 17px; font-weight: 800; }
+.place-card-status { margin-top: 4px; font-size: 13.5px; font-weight: 700; }
+.tone-ok { color: var(--accent); }
+.tone-warn { color: var(--warn); }
+.muted { color: var(--muted); }
+.place-add { display: grid; place-items: center; text-decoration: none; }
+.group-h a { color: inherit; text-decoration: none; }
+.hero { display: flex; align-items: center; gap: 14px; }
+.hero-title { margin: 0; font-size: 26px; line-height: 1.15; font-weight: 800; letter-spacing: -0.015em; }
+.menu-list { display: grid; gap: 8px; }
+.bottom-nav-item svg { width: 22px; height: 22px; }
+.login-card { display: grid; gap: 16px; padding: 24px 20px; background: var(--surface); border-radius: var(--radius); }
+.login-title { margin: 0; font-size: 30px; font-weight: 800; letter-spacing: -0.02em; }
+.settings-row { display: grid; gap: 4px; padding-block: 12px; }
+.list-item-icon { flex-direction: row; align-items: center; gap: 12px; }
+.icon-picker { display: grid; grid-template-columns: repeat(auto-fill, minmax(48px, 1fr)); gap: 8px; }
+.icon-picker button { display: grid; place-items: center; height: 48px; border: 0; border-radius: 13px; background: var(--surface-2); color: var(--accent); cursor: pointer; }
+.icon-picker button[aria-pressed="true"] { background: var(--accent); color: var(--accent-text); }
+/* plan 1 classes on the new tokens: main buttons 56 px, cards without borders */
+.button.primary { min-height: var(--tap-main); border-radius: var(--radius); font-weight: 800; font-size: 16px; }
+.card, .list-item { border: 0; }
+.page { padding: 12px var(--gutter) 24px; }
+h1 { font-weight: 800; }

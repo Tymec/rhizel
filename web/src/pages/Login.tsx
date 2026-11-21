@@ -8,7 +8,8 @@ export function Login() {
   const navigate = useNavigate();
   return (
     <main className="login">
-      <h1>{strings.appName}</h1>
+      <div className="login-card">
+      <h1 className="login-title">{strings.appName}</h1>
       <SaveForm
         initial={{ password: "" }}
         submitLabel={strings.actions.logIn}
@@ -27,6 +28,7 @@ export function Login() {
           </label>
         )}
       />
+      </div>
     </main>
   );
 }
