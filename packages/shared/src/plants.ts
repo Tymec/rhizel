@@ -1,0 +1,172 @@
+import { z } from "zod";
+import { type Profile, ProfileSchema, type Species, SPECIES_STAGES, type SpeciesStage } from "./species.js";
+
+export const PLANT_ORIGINS = ["seed", "cutting", "division", "bought"] as const;
+export type PlantOrigin = (typeof PLANT_ORIGINS)[number];
+export const PLANT_STATUSES = ["alive", "dead", "given_away", "composted", "lost"] as const;
+export type PlantStatus = (typeof PLANT_STATUSES)[number];
+export const END_STATUSES = ["dead", "given_away", "composted", "lost"] as const satisfies readonly Exclude<PlantStatus, "alive">[];
+export type EndStatus = (typeof END_STATUSES)[number];
+export const HEALTH_KINDS = ["pest", "disease", "deficiency", "damage", "other"] as const;
+export type HealthKind = (typeof HEALTH_KINDS)[number];
+export const HEALTH_SEVERITIES = ["low", "medium", "high"] as const;
+export type HealthSeverity = (typeof HEALTH_SEVERITIES)[number];
+
+/** `YYYY-MM-DD` that is a real calendar date. */
+export const DateSchema = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "Use YYYY-MM-DD")
+  .refine((s) => {
+    const d = new Date(`${s}T00:00:00Z`);
+    return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === s;
+  }, "Not a real date");
+/** ISO 8601 with an offset. */
+export const TimeSchema = z.iso.datetime({ offset: true });
+
+export const PLACEMENT_TARGET_TYPES = ["site", "vessel"] as const;
+export const PlacementTargetSchema = z.object({ type: z.enum(PLACEMENT_TARGET_TYPES), id: z.uuid() });
+export type PlacementTarget = z.infer<typeof PlacementTargetSchema>;
+
+const name = z.string().trim().min(1).max(80);
+const note = z.string().max(5000);
+
+export const PlantInputSchema = z.object({
+  name,
+  species_id: z.string().min(1),
+  cultivar: z.string().trim().max(80).optional(),
+  origin: z.enum(PLANT_ORIGINS),
+  origin_batch_id: z.uuid().optional(),
+  parent_plant_id: z.uuid().optional(),
+  acquired_at: DateSchema.optional(),
+  stage: z.enum(SPECIES_STAGES).optional(),
+  target: PlacementTargetSchema.nullable().optional(),
+  notes: z.string().max(5000).optional(),
+});
+export type PlantInput = z.infer<typeof PlantInputSchema>;
+
+export const PlantPatchSchema = z.object({
+  name: name.optional(),
+  cultivar: z.string().trim().max(80).nullable().optional(),
+  species_id: z.string().min(1).optional(),
+  care_overrides: z.record(z.string(), ProfileSchema).optional(),
+});
+export type PlantPatch = z.infer<typeof PlantPatchSchema>;
+
+export const MoveSchema = z.object({ target: PlacementTargetSchema.nullable(), at: TimeSchema.optional() });
+export const StageSchema = z.object({ stage: z.enum(SPECIES_STAGES), at: TimeSchema.optional() });
+export const EndSchema = z.object({ status: z.enum(END_STATUSES), at: TimeSchema.optional(), reason: z.string().max(500).optional() });
+
+export const HarvestInputSchema = z
+  .object({
+    at: TimeSchema.optional(),
+    count: z.number().int().positive().optional(),
+    weight_g: z.number().positive().optional(),
+    quality: z.number().int().min(1).max(5).optional(),
+    note: note.optional(),
+  })
+  .refine((h) => h.count !== undefined || h.weight_g !== undefined, { message: "Enter a count or a weight", path: ["count"] });
+export type HarvestInput = z.infer<typeof HarvestInputSchema>;
+
+export const HealthIssueInputSchema = z.object({
+  kind: z.enum(HEALTH_KINDS),
+  name,
+  severity: z.enum(HEALTH_SEVERITIES),
+  started_at: TimeSchema.optional(),
+  note: note.optional(),
+});
+export const TreatmentInputSchema = z.object({ at: TimeSchema.optional(), what: z.string().trim().min(1).max(200), note: note.optional() });
+export const ResolveSchema = z.object({ at: TimeSchema.optional() });
+export const HealthScoreInputSchema = z.object({ score: z.number().int().min(1).max(5), at: TimeSchema.optional() });
+export const JournalInputSchema = z.object({ at: TimeSchema.optional(), text: z.string().trim().min(1).max(5000) });
+
+/** Seed → germinating, cutting → rooting, bought/division → the chosen stage; the species' first stage if not allowed. */
+export function startingStage(species: { stages: readonly SpeciesStage[] }, origin: PlantOrigin, chosen?: SpeciesStage): SpeciesStage {
+  const byOrigin: Partial<Record<PlantOrigin, SpeciesStage>> = { seed: "germinating", cutting: "rooting" };
+  const preferred = chosen ?? byOrigin[origin];
+  if (preferred && species.stages.includes(preferred)) return preferred;
+  return species.stages[0]!;
+}
+
+/** Shallow merge: species default, species stage, overrides default, overrides stage. */
+export function effectiveProfile(species: Pick<Species, "profiles">, stage: SpeciesStage, overrides: Record<string, Profile> = {}): Profile {
+  return { ...species.profiles.default, ...species.profiles[stage], ...overrides.default, ...overrides[stage] };
+}
+
+/** ISO 8601 week `YYYY-Www` of a UTC date (the week belongs to the year of its Thursday). */
+function isoWeek(d: Date): string {
+  const t = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
+  const day = t.getUTCDay() || 7;
+  t.setUTCDate(t.getUTCDate() + 4 - day);
+  const year = t.getUTCFullYear();
+  const week = Math.ceil(((t.getTime() - Date.UTC(year, 0, 1)) / 86_400_000 + 1) / 7);
+  return `${year}-W${String(week).padStart(2, "0")}`;
+}
+
+export type HarvestStats = {
+  harvests: number;
+  total_count: number;
+  total_weight_g: number;
+  best_g: number | null;
+  worst_g: number | null;
+  average_g: number | null;
+  per_week: { week: string; count: number; weight_g: number }[];
+};
+
+export function harvestStats(h: { time: string; count: number | null; weight_g: number | null }[]): HarvestStats {
+  const weights = h.map((x) => x.weight_g).filter((w): w is number => w !== null);
+  const weeks = new Map<string, { week: string; count: number; weight_g: number }>();
+  for (const x of h) {
+    const week = isoWeek(new Date(x.time));
+    const w = weeks.get(week) ?? { week, count: 0, weight_g: 0 };
+    w.count += x.count ?? 0;
+    w.weight_g += x.weight_g ?? 0;
+    weeks.set(week, w);
+  }
+  const total_weight_g = weights.reduce((a, b) => a + b, 0);
+  return {
+    harvests: h.length,
+    total_count: h.reduce((a, x) => a + (x.count ?? 0), 0),
+    total_weight_g,
+    best_g: weights.length ? Math.max(...weights) : null,
+    worst_g: weights.length ? Math.min(...weights) : null,
+    average_g: weights.length ? total_weight_g / weights.length : null,
+    per_week: [...weeks.values()].sort((a, b) => a.week.localeCompare(b.week)),
+  };
+}
+
+export type PlantPlacement =
+  | { type: "site"; site_id: string; site_key: string; system_id: string; system_name: string; location_id: string; since: string }
+  | { type: "vessel"; vessel_id: string; vessel_name: string; location_id: string; since: string };
+
+export type PlantView = {
+  id: string;
+  name: string;
+  species: { id: string; common: string; latin: string | null };
+  cultivar: string | null;
+  origin: PlantOrigin;
+  origin_batch_id: string | null;
+  parent_plant_id: string | null;
+  acquired_at: string;
+  status: PlantStatus;
+  ended_at: string | null;
+  end_reason: string | null;
+  care_overrides: Record<string, Profile>;
+  stage: { stage: SpeciesStage; since: string };
+  placement: PlantPlacement | null;
+  photo_thumb: string | null;
+};
+
+export const TIMELINE_KINDS = [
+  "stage",
+  "placement",
+  "journal",
+  "health_issue",
+  "treatment",
+  "health_resolved",
+  "health_score",
+  "harvest",
+  "photo",
+  "ended",
+  "system_log",
+] as const;
+export type TimelineEvent = { id: string; time: string; kind: (typeof TIMELINE_KINDS)[number]; data: Record<string, unknown> };

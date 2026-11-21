@@ -5,3 +5,6 @@ export * from "./layout.js";
 export * from "./systems.js";
 export * from "./species.js";
 export * from "./places.js";
+export * from "./plants.js";
+export * from "./propagation.js";
+export * from "./photos.js";

@@ -1,0 +1,102 @@
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { describe, expect, it } from "vitest";
+import { parse } from "yaml";
+import {
+  DateSchema,
+  effectiveProfile,
+  END_STATUSES,
+  HarvestInputSchema,
+  harvestStats,
+  PlantInputSchema,
+  type Species,
+  SpeciesSchema,
+  startingStage,
+  TimeSchema,
+} from "../src/index.js";
+
+const dir = fileURLToPath(new URL("../../../data/species", import.meta.url));
+const load = (id: string): Species => SpeciesSchema.parse(parse(readFileSync(`${dir}/${id}.yaml`, "utf8")));
+const pepper = load("capsicum-annuum");
+const strawberry = load("fragaria-vesca");
+
+describe("startingStage", () => {
+  it("seed starts at germinating", () => {
+    expect(startingStage({ stages: ["germinating", "seedling"] }, "seed")).toBe("germinating");
+  });
+  it("falls back to the first stage when germinating isn't allowed", () => {
+    expect(startingStage({ stages: ["rooting", "growing", "dormant"] }, "seed")).toBe("rooting");
+  });
+  it("cutting starts at rooting", () => {
+    expect(startingStage({ stages: ["rooting", "growing", "dormant"] }, "cutting")).toBe("rooting");
+  });
+  it("bought takes the chosen stage", () => {
+    expect(startingStage({ stages: ["rooting", "growing", "dormant"] }, "bought", "growing")).toBe("growing");
+  });
+  it("a chosen stage the species lacks falls back to the first", () => {
+    expect(startingStage({ stages: ["rooting", "growing"] }, "bought", "fruiting")).toBe("rooting");
+  });
+});
+
+describe("effectiveProfile", () => {
+  it("overrides win for their stage", () => {
+    expect(effectiveProfile(pepper, "fruiting", { fruiting: { ec: [2.0, 2.2] } }).ec).toEqual([2.0, 2.2]);
+    expect(effectiveProfile(pepper, "fruiting", { fruiting: { ec: [2.0, 2.2] } }).ph).toEqual([5.8, 6.3]);
+  });
+  it("falls back to the species default", () => {
+    expect(effectiveProfile(strawberry, "vegetative").ph).toEqual([5.5, 6.2]);
+  });
+  it("override default applies under the override stage", () => {
+    const p = effectiveProfile(strawberry, "seedling", { default: { ec: [1, 1.1], ph: [6, 6.1] }, seedling: { ph: [6.2, 6.3] } });
+    expect(p).toMatchObject({ ec: [1, 1.1], ph: [6.2, 6.3], water_c: [20, 24] });
+  });
+});
+
+describe("harvestStats", () => {
+  it("totals, extremes and per-week", () => {
+    const s = harvestStats([
+      { time: "2026-07-06T10:00:00Z", count: 3, weight_g: 120 },
+      { time: "2026-07-08T10:00:00Z", count: null, weight_g: 80 },
+      { time: "2026-07-14T10:00:00Z", count: 2, weight_g: null },
+    ]);
+    expect(s).toMatchObject({ harvests: 3, total_count: 5, total_weight_g: 200, best_g: 120, worst_g: 80, average_g: 100 });
+    expect(s.per_week).toEqual([
+      { week: "2026-W28", count: 3, weight_g: 200 },
+      { week: "2026-W29", count: 2, weight_g: 0 },
+    ]);
+  });
+  it("ISO week across the year boundary", () => {
+    // 2027-01-01 is a Friday → still week 53 of 2026.
+    expect(harvestStats([{ time: "2027-01-01T12:00:00Z", count: 1, weight_g: null }]).per_week[0]!.week).toBe("2026-W53");
+  });
+  it("no weights → null extremes", () => {
+    expect(harvestStats([{ time: "2026-07-06T10:00:00Z", count: 1, weight_g: null }])).toMatchObject({ best_g: null, worst_g: null, average_g: null });
+    expect(harvestStats([])).toMatchObject({ harvests: 0, per_week: [] });
+  });
+});
+
+describe("schemas", () => {
+  it("harvest needs a count or a weight", () => {
+    expect(HarvestInputSchema.safeParse({ note: "x" }).success).toBe(false);
+    expect(HarvestInputSchema.safeParse({ weight_g: 12.5 }).success).toBe(true);
+  });
+  it("dates must be real", () => {
+    expect(DateSchema.safeParse("2026-02-30").success).toBe(false);
+    expect(DateSchema.safeParse("2026-02-28").success).toBe(true);
+    expect(DateSchema.safeParse("2026-2-28").success).toBe(false);
+  });
+  it("times need an offset", () => {
+    expect(TimeSchema.safeParse("2026-07-06T10:00:00Z").success).toBe(true);
+    expect(TimeSchema.safeParse("2026-07-06T10:00:00+02:00").success).toBe(true);
+    expect(TimeSchema.safeParse("2026-07-06T10:00:00").success).toBe(false);
+  });
+  it("end statuses exclude alive", () => {
+    expect(END_STATUSES).not.toContain("alive");
+    expect(END_STATUSES).toContain("dead");
+  });
+  it("a plant input", () => {
+    expect(PlantInputSchema.safeParse({ name: "Pepper 1", species_id: "capsicum-annuum", origin: "seed" }).success).toBe(true);
+    expect(PlantInputSchema.safeParse({ name: "", species_id: "x", origin: "seed" }).success).toBe(false);
+    expect(PlantInputSchema.safeParse({ name: "P", species_id: "x", origin: "stolen" }).success).toBe(false);
+  });
+});
