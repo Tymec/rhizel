@@ -1,4 +1,7 @@
 import { randomUUID } from "node:crypto";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { FastifyInstance } from "fastify";
 import postgres from "postgres";
@@ -10,7 +13,7 @@ import { createDb, type Db } from "../src/db/client.js";
 import { runMigrations } from "../src/db/migrate.js";
 import { syncBuiltinSpecies } from "../src/species/sync.js";
 
-export type TestApp = { app: FastifyInstance; db: Db; cookie: string; close(): Promise<void> };
+export type TestApp = { app: FastifyInstance; db: Db; cookie: string; photoDir: string; close(): Promise<void> };
 
 export const TEST_SECRET = "test-session-secret-0123456789abcdef";
 export const TEST_PASSWORD = "test-password";
@@ -55,7 +58,8 @@ export async function makeTestApp(opts: { trustProxy?: boolean; webDist?: string
   const { db, close: closeDb } = createDb(url.toString());
   await runMigrations(db);
   if (opts.species) await syncBuiltinSpecies(db, SPECIES_DATA_DIR);
-  const app = await buildApp(testConfig(url.toString(), await testPasswordHash(), opts), { db });
+  const photoDir = await mkdtemp(join(tmpdir(), "hydro-photos-"));
+  const app = await buildApp({ ...testConfig(url.toString(), await testPasswordHash(), opts), photoDir }, { db });
 
   const res = await app.inject({ method: "POST", url: "/api/auth/login", payload: { password: TEST_PASSWORD } });
   if (res.statusCode !== 204) throw new Error(`test login failed: ${res.statusCode} ${res.body}`);
@@ -65,9 +69,11 @@ export async function makeTestApp(opts: { trustProxy?: boolean; webDist?: string
     app,
     db,
     cookie,
+    photoDir,
     async close() {
       await app.close();
       await closeDb();
+      await rm(photoDir, { recursive: true, force: true });
     },
   };
 }
