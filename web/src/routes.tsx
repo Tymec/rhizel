@@ -6,6 +6,7 @@ import { errorText } from "./components/SaveForm";
 import { AddPlant } from "./pages/AddPlant";
 import { Login } from "./pages/Login";
 import { Batch } from "./pages/Batch";
+import { BulkAdd } from "./pages/BulkAdd";
 import { Graduate } from "./pages/Graduate";
 import { History } from "./pages/History";
 import { Plant } from "./pages/Plant";
@@ -68,6 +69,7 @@ export const router = createBrowserRouter([
       { path: "/", element: <Placeholder title={strings.pages.today} /> },
       { path: "/plants", element: <Plants /> },
       { path: "/plants/new", element: <AddPlant /> },
+      { path: "/plants/import", element: <BulkAdd /> },
       { path: "/plants/:id", element: <Plant /> },
       { path: "/plants/:id/history", element: <History /> },
       { path: "/places", element: <Places /> },

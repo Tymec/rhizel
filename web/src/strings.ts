@@ -262,6 +262,17 @@ export const strings = {
     onlyLeft: (n: number) => `Only ${n} seedlings are left in this batch`,
     graduated: (n: number) => (n === 1 ? "1 plant added" : `${n} plants added`),
   },
+  bulk: {
+    hint: "Columns: name, species, cultivar, origin, where, stage, since, notes. CSV, YAML or the build template's plant table all work. Nothing is saved until every line is fine.",
+    paste: "Paste your plant list",
+    chooseFile: "Or choose a file",
+    preview: "Check the list",
+    importN: (n: number) => (n === 1 ? "Import 1 plant" : `Import ${n} plants`),
+    imported: (n: number) => (n === 1 ? "1 plant added" : `${n} plants added`),
+    lineMessage: (line: number, message: string) => `Line ${line}: ${message}`,
+    ok: "OK",
+    cols: { line: "Line", name: "Name", species: "Species", stage: "Stage", where: "Where", status: "Check" },
+  },
   lid: {
     spot: "Spot",
     empty: "empty",
