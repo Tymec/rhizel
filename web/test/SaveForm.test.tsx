@@ -1,0 +1,55 @@
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it, vi } from "vitest";
+import { ApiRequestError } from "../src/api/client";
+import { SaveForm } from "../src/components/SaveForm";
+import { strings } from "../src/strings";
+
+const nameField = (v: { name: string }, set: (v: { name: string }) => void) => (
+  <input aria-label="Name" value={v.name} onChange={(e) => set({ name: e.target.value })} />
+);
+
+describe("SaveForm", () => {
+  it("keeps input when the save fails", async () => {
+    const user = userEvent.setup();
+    const onSave = vi.fn().mockRejectedValue(new ApiRequestError(0, "network", "Failed to fetch"));
+    render(<SaveForm initial={{ name: "" }} onSave={onSave} render={nameField} />);
+    await user.type(screen.getByLabelText("Name"), "Bucket 1");
+    await user.click(screen.getByRole("button", { name: strings.actions.save }));
+    expect(await screen.findByText(strings.errors.network)).toBeVisible();
+    expect(screen.getByLabelText("Name")).toHaveValue("Bucket 1");
+    expect(screen.getByRole("button", { name: strings.actions.tryAgain })).toBeEnabled();
+  });
+
+  it("retrying sends the same values and reports success", async () => {
+    const user = userEvent.setup();
+    const onSave = vi.fn().mockRejectedValueOnce(new ApiRequestError(0, "network", "x")).mockResolvedValueOnce({ id: "1" });
+    const onSaved = vi.fn();
+    render(<SaveForm initial={{ name: "" }} onSave={onSave} onSaved={onSaved} render={nameField} />);
+    await user.type(screen.getByLabelText("Name"), "Bucket 1");
+    await user.click(screen.getByRole("button", { name: strings.actions.save }));
+    await user.click(await screen.findByRole("button", { name: strings.actions.tryAgain }));
+    expect(onSave).toHaveBeenLastCalledWith({ name: "Bucket 1" });
+    expect(onSaved).toHaveBeenCalledWith({ id: "1" });
+    expect(screen.queryByText(strings.errors.network)).not.toBeInTheDocument();
+  });
+
+  it("shows the server's message when there is no string for the code", async () => {
+    const user = userEvent.setup();
+    const onSave = vi.fn().mockRejectedValue(new ApiRequestError(400, "invalid_input", "Grid is 465 × 340 mm"));
+    render(<SaveForm initial={{ name: "x" }} onSave={onSave} render={nameField} />);
+    await user.click(screen.getByRole("button", { name: strings.actions.save }));
+    expect(await screen.findByText("Grid is 465 × 340 mm")).toBeVisible();
+  });
+
+  it("disables submit while saving", async () => {
+    const user = userEvent.setup();
+    let finish!: () => void;
+    const onSave = vi.fn(() => new Promise<void>((r) => (finish = r)));
+    render(<SaveForm initial={{ name: "x" }} onSave={onSave} render={nameField} />);
+    await user.click(screen.getByRole("button", { name: strings.actions.save }));
+    expect(screen.getByRole("button", { name: strings.actions.saving })).toBeDisabled();
+    finish();
+    expect(await screen.findByRole("button", { name: strings.actions.save })).toBeEnabled();
+  });
+});

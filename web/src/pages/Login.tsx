@@ -1,0 +1,32 @@
+import { useNavigate } from "react-router";
+import { useLogin } from "../api/queries";
+import { SaveForm } from "../components/SaveForm";
+import { strings } from "../strings";
+
+export function Login() {
+  const login = useLogin();
+  const navigate = useNavigate();
+  return (
+    <main className="login">
+      <h1>{strings.appName}</h1>
+      <SaveForm
+        initial={{ password: "" }}
+        submitLabel={strings.actions.logIn}
+        onSave={(v) => login.mutateAsync(v.password)}
+        onSaved={() => navigate("/", { replace: true })}
+        render={(v, set) => (
+          <label className="field">
+            <span>{strings.login.password}</span>
+            <input
+              type="password"
+              autoComplete="current-password"
+              autoFocus
+              value={v.password}
+              onChange={(e) => set({ password: e.target.value })}
+            />
+          </label>
+        )}
+      />
+    </main>
+  );
+}

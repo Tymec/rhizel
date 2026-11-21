@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" fill="#2f7d4f"/>
+  <!-- Leaf kept inside the central 80% so it survives maskable cropping. -->
+  <path d="M168 352c0-120 72-188 200-196-8 128-76 200-196 200" fill="#ffffff"/>
+  <path d="M176 344c40-60 92-112 156-156" stroke="#2f7d4f" stroke-width="14" stroke-linecap="round" fill="none"/>
+</svg>
