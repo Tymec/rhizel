@@ -1,4 +1,5 @@
 import type { Location, Rack, Species, SystemInput, SystemPatch, SystemView, Layout, LeakTestInput, PlantInput, PlantQuery, PlantView, PlantIconName, VesselView } from "@hydrocore/shared";
+import { useMemo } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiFetch } from "./client";
 
@@ -160,8 +161,11 @@ export function useCreatePlant() {
 /** Species id → type icon, for plant thumbnails (photos win where there are any). */
 export function useSpeciesIcons(): (speciesId: string) => PlantIconName {
   const list = useSpeciesList();
-  const map = new Map(list.data?.map((s) => [s.id, s.icon]));
-  return (id) => map.get(id) ?? "seedling";
+  // Stable while the species list is unchanged, so memoised consumers (the Move picker) don't recompute.
+  return useMemo(() => {
+    const map = new Map(list.data?.map((s) => [s.id, s.icon]));
+    return (id: string) => map.get(id) ?? "seedling";
+  }, [list.data]);
 }
 
 export function useSpeciesList() {

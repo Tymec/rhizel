@@ -48,7 +48,16 @@ export function Sheet({ open, title, sub, onClose, children, closeLabel = "Cance
     return () => {
       stack.splice(stack.indexOf(me), 1);
       document.removeEventListener("keydown", onKey);
-      opener.current?.focus?.();
+      const back = opener.current;
+      if (back?.isConnected) back.focus();
+      else {
+        // The opener went away (e.g. the layout switched at 900 px): land on the page heading, not on <body>.
+        const heading = document.querySelector<HTMLElement>("main h1, h1");
+        if (heading) {
+          if (!heading.hasAttribute("tabindex")) heading.setAttribute("tabindex", "-1");
+          heading.focus();
+        }
+      }
     };
   }, [open]);
 

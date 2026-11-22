@@ -1,5 +1,6 @@
 import type { PlacementTarget } from "@hydrocore/shared";
-import { screen } from "@testing-library/react";
+import { act, screen } from "@testing-library/react";
+import { focusManager } from "@tanstack/react-query";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -58,5 +59,49 @@ describe("SpotPicker", () => {
     const onChange = setup();
     await userEvent.click(await screen.findByRole("radio", { name: /Cube tray/ }));
     expect(onChange).toHaveBeenLastCalledWith({ type: "vessel", id: "55555555-5555-4555-8555-555555555555" });
+  });
+});
+
+describe("SpotPicker keyboard", () => {
+  it("arrow keys move between rooms and only the chosen one is a tab stop", async () => {
+    mockApi({
+      "GET /api/locations": [ROOM, { ...ROOM, id: "r2", name: "Kitchen" }],
+      "GET /api/systems": [system()],
+      "GET /api/vessels": [vessel()],
+      "GET /api/plants": [plant(), reaper],
+      "GET /api/species": species,
+    });
+    renderAt(<Harness onChange={() => {}} />, { path: "/", url: "/" });
+    const spare = await screen.findByRole("radio", { name: /Spare room/ });
+    expect(spare).toHaveAttribute("tabindex", "0");
+    expect(screen.getByRole("radio", { name: /Kitchen/ })).toHaveAttribute("tabindex", "-1");
+    spare.focus();
+    await userEvent.keyboard("{ArrowRight}");
+    expect(screen.getByRole("radio", { name: /Kitchen/ })).toHaveFocus();
+  });
+
+  it("arrow keys skip taken spots", async () => {
+    setup();
+    const here = await screen.findByRole("radio", { name: "Row 1 · spot 1, where it is now" });
+    here.focus();
+    await userEvent.keyboard("{ArrowRight}");
+    expect(screen.getByRole("radio", { name: "Row 1 · spot 3, free" })).toHaveFocus();
+  });
+});
+
+describe("SpotPicker data changes", () => {
+  it("a picked room that disappears falls back to the plant's room", async () => {
+    let rooms = [ROOM, { ...ROOM, id: "r2", name: "Kitchen" }];
+    mockApi({ "GET /api/locations": () => rooms, "GET /api/systems": [system()], "GET /api/vessels": [vessel()], "GET /api/plants": [plant(), reaper], "GET /api/species": species });
+    renderAt(<Harness onChange={() => {}} />, { path: "/", url: "/" });
+    await userEvent.click(await screen.findByRole("radio", { name: /Kitchen/ }));
+    rooms = [ROOM];
+    act(() => {
+      focusManager.setFocused(false);
+      focusManager.setFocused(true);
+    });
+    await vi.waitFor(() => expect(screen.queryByRole("radio", { name: /Kitchen/ })).toBeNull());
+    expect(screen.getByRole("radio", { name: /Spare room/ })).toBeChecked();
+    focusManager.setFocused(undefined);
   });
 });

@@ -64,3 +64,31 @@ describe("search over a dialog", () => {
     expect(screen.getAllByRole("dialog")).toHaveLength(1);
   });
 });
+
+describe("search after a resize", () => {
+  it("search does not reopen after the window narrows and widens", async () => {
+    setWide(true);
+    const user = userEvent.setup();
+    renderShell();
+    await screen.findByText("home");
+    await user.keyboard("{Control>}k{/Control}");
+    expect(await screen.findByRole("dialog")).toBeInTheDocument();
+    act(() => setWide(false));
+    act(() => setWide(true));
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("arrow down with no results keeps the first option active", async () => {
+    setWide(true);
+    const user = userEvent.setup();
+    renderShell();
+    await screen.findByText("home");
+    await user.keyboard("{Control>}k{/Control}");
+    const box = await screen.findByRole("combobox", { name: strings.search.label });
+    await user.type(box, "zzz");
+    await user.keyboard("{ArrowDown}");
+    await user.clear(box);
+    await user.type(box, "hab");
+    expect(await screen.findByRole("option", { name: /Habanero 1/ })).toHaveAttribute("aria-selected", "true");
+  });
+});

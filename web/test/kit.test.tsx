@@ -264,3 +264,35 @@ describe("Stacked sheets", () => {
     expect(lower).not.toHaveBeenCalled();
   });
 });
+
+describe("Sheet focus", () => {
+  it("focus goes to the page heading when the opener is gone", async () => {
+    function Page() {
+      const [open, setOpen] = useState(false);
+      const [opener, setOpener] = useState(true);
+      return (
+        <main>
+          <h1>Habanero 1</h1>
+          {opener && (
+            <button type="button" onClick={() => setOpen(true)}>
+              Note
+            </button>
+          )}
+          <button type="button" onClick={() => setOpener(false)}>
+            Hide
+          </button>
+          <Sheet open={open} title="Note" onClose={() => setOpen(false)}>
+            <button type="button" onClick={() => setOpener(false)}>
+              Remove opener
+            </button>
+          </Sheet>
+        </main>
+      );
+    }
+    render(<Page />);
+    await userEvent.click(screen.getByRole("button", { name: "Note" }));
+    await userEvent.click(screen.getByRole("button", { name: "Remove opener" }));
+    await userEvent.keyboard("{Escape}");
+    expect(screen.getByRole("heading", { name: "Habanero 1" })).toHaveFocus();
+  });
+});

@@ -114,10 +114,20 @@ export function useMovePlant(id: string) {
       if (placement === undefined) return { snapshot: [] as [readonly unknown[], unknown][] };
       await qc.cancelQueries({ queryKey: ["plants"] });
       const snapshot = qc.getQueriesData({ queryKey: ["plants"] }).filter(([key]) => key[1] === "list" || (key[1] === "one" && key[2] === id && key.length === 3));
-      const move = (p: PlantView) => (p.id === id ? { ...p, placement } : p);
+      const before = snapshot.flatMap(([, d]) => (Array.isArray(d) ? (d as PlantView[]) : d ? [d as PlantView] : [])).find((p) => p.id === id);
+      const moved = before ? { ...before, placement } : undefined;
+      const newSystem = placement?.type === "site" ? placement.system_id : null;
       for (const [key, data] of snapshot) {
-        if (Array.isArray(data)) qc.setQueryData(key, (data as PlantView[]).map(move));
-        else if (data) qc.setQueryData(key, move(data as PlantView));
+        if (Array.isArray(data)) {
+          // A list filtered by system follows the plant: it leaves the old system's list and joins the new one's, so both lid maps change at once.
+          const filter = (key[2] ?? {}) as { system_id?: string };
+          let list = (data as PlantView[]).map((p) => (p.id === id && moved ? moved : p));
+          if (filter.system_id) {
+            list = list.filter((p) => p.id !== id || filter.system_id === newSystem);
+            if (moved && filter.system_id === newSystem && !list.some((p) => p.id === id)) list = [...list, moved];
+          }
+          qc.setQueryData(key, list);
+        } else if (data && moved) qc.setQueryData(key, moved);
       }
       return { snapshot };
     },

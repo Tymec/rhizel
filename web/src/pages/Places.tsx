@@ -90,18 +90,17 @@ function VesselCard({ v, plants, iconOf }: { v: VesselView; plants: PlantView[] 
   );
 }
 
-function AddRoomForm({ onDone }: { onDone: () => void }) {
-  const create = useSingleFlight(useCreateLocation());
-  const [name, setName] = useState("");
+function AddRoomForm({ initial, error, onSave }: { initial: string; error: unknown; onSave: (name: string) => void }) {
+  const [name, setName] = useState(initial);
   return (
     <>
       <TextField label={strings.places.roomName} value={name} onChange={setName} />
-      {create.error && (
+      {error != null && (
         <p className="form-error" role="alert">
-          {errorText(create.error)}
+          {errorText(error)}
         </p>
       )}
-      <button type="button" className="button-main" disabled={!name.trim() || create.isPending} onClick={() => create.mutate({ name: name.trim() }, { onSuccess: onDone })}>
+      <button type="button" className="button-main" disabled={!name.trim()} onClick={() => onSave(name.trim())}>
         {strings.places.saveRoom}
       </button>
     </>
@@ -117,6 +116,14 @@ export function Places() {
   const plants = usePlants();
   const iconOf = useSpeciesIcons();
   const [adding, setAdding] = useState(false);
+  const create = useSingleFlight(useCreateLocation());
+  const [draft, setDraft] = useState<{ name: string; error: unknown }>({ name: "", error: null });
+  // Instant save (UI design §11.4): the sheet closes and the room shows at once; a refusal reopens the sheet with the name and the reason.
+  const saveRoom = (name: string) => {
+    setAdding(false);
+    setDraft({ name: "", error: null });
+    create.mutate({ name }, { onError: (error) => (setDraft({ name, error }), setAdding(true)) });
+  };
   const liveSystems = systems.data?.filter((s) => s.status !== "retired") ?? [];
   const liveVessels = vessels.data?.filter((v) => v.status === "active") ?? [];
   const alive = plants.data?.filter((p) => p.status === "alive") ?? [];
@@ -196,8 +203,8 @@ export function Places() {
           );
         })}
       </div>
-      <Sheet open={adding} title={strings.places.addRoom} onClose={() => setAdding(false)}>
-        {adding && <AddRoomForm onDone={() => setAdding(false)} />}
+      <Sheet open={adding} title={strings.places.addRoom} onClose={() => (setAdding(false), setDraft({ name: "", error: null }))}>
+        {adding && <AddRoomForm initial={draft.name} error={draft.error} onSave={saveRoom} />}
       </Sheet>
     </section>
   );

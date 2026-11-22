@@ -75,6 +75,8 @@ describe("Places panels", () => {
     await userEvent.type(screen.getByRole("textbox", { name: strings.places.roomName }), "Balcony");
     await userEvent.click(screen.getByRole("button", { name: strings.places.saveRoom }));
     expect(await screen.findByRole("region", { name: "Balcony" })).toBeInTheDocument();
+    // The sheet closes at once so the new room is in plain view.
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 
   it("a refused room name rolls back with the message", async () => {

@@ -38,6 +38,10 @@ export function Shell() {
   const wide = useWide();
   const [searching, setSearching] = useState(false);
   const openSearch = useCallback(() => setSearching(true), []);
+  // Search only exists on wide screens; narrowing the window closes it for good.
+  useEffect(() => {
+    if (!wide) setSearching(false);
+  }, [wide]);
   // Ctrl+K / ⌘K opens search on wide screens (UI design §11.8).
   useEffect(() => {
     if (!wide) return;
