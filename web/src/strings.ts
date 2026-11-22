@@ -217,6 +217,15 @@ export const strings = {
   toast: {
     undoFailed: (why: string) => `Couldn't undo: ${why}`,
   },
+  search: {
+    label: "Search plants and places",
+    shortcut: "Ctrl K",
+    plants: "Plants",
+    places: "Places",
+    room: "Room",
+    hint: "Type a plant, species, room or system.",
+    none: (q: string) => `Nothing matches “${q}”.`,
+  },
   picker: {
     room: "Room",
     system: "System or vessel",

@@ -1,9 +1,11 @@
 import { Skeleton } from "./components/Skeleton";
+import { useCallback, useEffect, useState } from "react";
 import { createBrowserRouter, Link, Outlet, useLocation } from "react-router";
 import { ApiRequestError } from "./api/client";
 import { useMe } from "./api/queries";
 import { BottomNav } from "./components/BottomNav";
 import { SideNav } from "./components/SideNav";
+import { OpenSearch, SearchDialog } from "./components/SearchDialog";
 import { useWide } from "./useWide";
 import { errorText } from "./components/SaveForm";
 import { AddPlant } from "./pages/AddPlant";
@@ -34,8 +36,23 @@ export function Shell() {
   const { pathname } = useLocation();
   const slide = !TAB_ROOTS.has(pathname);
   const wide = useWide();
+  const [searching, setSearching] = useState(false);
+  const openSearch = useCallback(() => setSearching(true), []);
+  // Ctrl+K / ⌘K opens search on wide screens (UI design §11.8).
+  useEffect(() => {
+    if (!wide) return;
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setSearching(true);
+      }
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [wide]);
   const unreachable = me.isError && !(me.error instanceof ApiRequestError && me.error.status === 401);
   return (
+    <OpenSearch.Provider value={wide ? openSearch : null}>
     <div className={wide ? "shell shell-wide" : "shell"}>
       {wide && <SideNav />}
       <main key={slide ? pathname : "tab"} className={slide ? `content ${wide ? "page-fade" : "page-slide"}` : "content"}>
@@ -54,6 +71,8 @@ export function Shell() {
       </main>
       {!wide && <BottomNav />}
     </div>
+      {wide && me.isSuccess && <SearchDialog open={searching} onClose={() => setSearching(false)} />}
+    </OpenSearch.Provider>
   );
 }
 

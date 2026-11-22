@@ -1,0 +1,111 @@
+import { createContext, useContext, useEffect, useId, useMemo, useState } from "react";
+import { useNavigate } from "react-router";
+import { useLocations, usePlants, useSpeciesList, useSystems, useVessels } from "../api/queries";
+import { type Hit, searchAll } from "../search";
+import { strings } from "../strings";
+import { Icon } from "./icons";
+import { Sheet } from "./Sheet";
+
+/** Opens the search dialog; provided by the Shell on wide screens. */
+export const OpenSearch = createContext<(() => void) | null>(null);
+
+/** The search field on the top line of wide pages; it opens the dialog (UI design §11.8). */
+export function SearchBox() {
+  const open = useContext(OpenSearch);
+  if (!open) return null;
+  return (
+    <button type="button" className="search-box" onClick={open}>
+      <Icon name="search" size={17} />
+      <span className="search-box-text">{strings.search.label}</span>
+      <kbd>{strings.search.shortcut}</kbd>
+    </button>
+  );
+}
+
+export function SearchDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+  return (
+    <Sheet open={open} title={strings.search.label} onClose={onClose}>
+      {open && <SearchBody onClose={onClose} />}
+    </Sheet>
+  );
+}
+
+function SearchBody({ onClose }: { onClose: () => void }) {
+  const plants = usePlants();
+  const locations = useLocations();
+  const systems = useSystems();
+  const vessels = useVessels();
+  const species = useSpeciesList();
+  const navigate = useNavigate();
+  const id = useId();
+  const [q, setQ] = useState("");
+  const [active, setActive] = useState(0);
+  const results = useMemo(() => {
+    const names = new Map((species.data ?? []).map((s) => [s.id, s.names.common]));
+    return searchAll(q, {
+      plants: plants.data ?? [],
+      locations: locations.data ?? [],
+      systems: systems.data ?? [],
+      vessels: vessels.data ?? [],
+      speciesName: (sid) => names.get(sid) ?? sid,
+    });
+  }, [q, plants.data, locations.data, systems.data, vessels.data, species.data]);
+  const flat = [...results.plants, ...results.places];
+  const go = (h: Hit) => {
+    onClose();
+    void navigate(h.to);
+  };
+  const onKey = (e: React.KeyboardEvent) => {
+    if (e.key === "ArrowDown") (e.preventDefault(), setActive((a) => Math.min(flat.length - 1, a + 1)));
+    else if (e.key === "ArrowUp") (e.preventDefault(), setActive((a) => Math.max(0, a - 1)));
+    else if (e.key === "Enter" && flat[active]) (e.preventDefault(), go(flat[active]!));
+  };
+  const optId = (i: number) => `${id}-opt-${i}`;
+  useEffect(() => {
+    document.getElementById(optId(active))?.scrollIntoView?.({ block: "nearest" });
+  }, [active]);
+  const group = (label: string, hits: Hit[], offset: number) =>
+    hits.length > 0 && (
+      <div role="group" aria-label={label} className="search-group">
+        <div className="month-h">{label}</div>
+        {hits.map((h, i) => (
+          <div
+            key={h.to}
+            id={optId(offset + i)}
+            role="option"
+            aria-selected={active === offset + i}
+            className="search-hit"
+            onMouseEnter={() => setActive(offset + i)}
+            onClick={() => go(h)}
+          >
+            <b className="ellipsis">{h.title}</b>
+            <span className="muted small ellipsis">{h.sub}</span>
+          </div>
+        ))}
+      </div>
+    );
+
+  return (
+    <>
+      <input
+        role="combobox"
+        aria-label={strings.search.label}
+        aria-expanded={flat.length > 0}
+        aria-controls={`${id}-list`}
+        aria-activedescendant={flat[active] ? optId(active) : undefined}
+        aria-autocomplete="list"
+        className="search-input"
+        placeholder={strings.search.label}
+        value={q}
+        onChange={(e) => (setQ(e.target.value), setActive(0))}
+        onKeyDown={onKey}
+      />
+      <div id={`${id}-list`} role="listbox" aria-label={strings.search.label} className="search-results">
+        {group(strings.search.plants, results.plants, 0)}
+        {group(strings.search.places, results.places, results.plants.length)}
+      </div>
+      {!q.trim() && <p className="muted small">{strings.search.hint}</p>}
+      {q.trim() && flat.length === 0 && <p className="muted small">{strings.search.none(q.trim())}</p>}
+    </>
+  );
+}

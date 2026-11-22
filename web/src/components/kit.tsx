@@ -3,6 +3,7 @@ import { Link } from "react-router";
 import { strings } from "../strings";
 import { useWide } from "../useWide";
 import { Icon } from "./icons";
+import { SearchBox } from "./SearchDialog";
 
 export function Card({ children, pad = false, className = "" }: { children: ReactNode; pad?: boolean; className?: string }) {
   return <div className={`kit-card${pad ? " kit-card-pad" : ""}${className ? ` ${className}` : ""}`}>{children}</div>;
@@ -109,6 +110,7 @@ export function TopBar({ backTo, backLabel, title, menu }: { backTo: string; bac
           {backLabel}
         </Link>
       )}
+      {wide && <SearchBox />}
       {menu}
     </div>
   );
