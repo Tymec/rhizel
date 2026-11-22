@@ -1,10 +1,12 @@
-import { CARE_KINDS, CARE_SCOPES, MaintenanceInputSchema, ReadingInputSchema, RuleInputSchema, RulePatchSchema } from "@hydrocore/shared";
+import { CARE_KINDS, CARE_SCOPES, DoneSchema, MaintenanceInputSchema, ReadingInputSchema, RuleInputSchema, RulePatchSchema, SnoozeSchema } from "@hydrocore/shared";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
+import { careSummary, checkReadingTargets, completeTask, listTasks, reopenTaskFor, skipTask, snoozeTask } from "./tasks.js";
 import { careStatus, createRule, deleteRule, listRules, patchRule } from "./rules.js";
 import { addMaintenance, addReading, deleteMaintenance, deleteReading, latestReadings, listMaintenance } from "./logs.js";
 
 const IdParams = z.object({ id: z.uuid() });
+const TaskParams = z.object({ id: z.string().max(60) });
 const ScopeQuery = z.object({ scope_type: z.enum(CARE_SCOPES), scope_id: z.uuid() });
 
 export const careRoutes: FastifyPluginAsyncZod = async (app) => {
@@ -15,11 +17,21 @@ export const careRoutes: FastifyPluginAsyncZod = async (app) => {
   );
   app.get("/api/maintenance", { schema: { querystring: ScopeQuery.extend({ kind: z.enum(CARE_KINDS).optional() }) } }, async (req) => listMaintenance(db, req.query));
   app.delete("/api/maintenance/:id", { schema: { params: IdParams } }, async (req, reply) => {
-    await deleteMaintenance(db, req.params.id);
+    await db.transaction(async (tx) => {
+      await deleteMaintenance(tx, req.params.id);
+      await reopenTaskFor(tx, req.params.id);
+    });
     return reply.code(204).send();
   });
 
-  app.post("/api/readings", { schema: { body: ReadingInputSchema } }, async (req, reply) => reply.code(201).send(await db.transaction((tx) => addReading(tx, req.body))));
+  app.post("/api/readings", { schema: { body: ReadingInputSchema } }, async (req, reply) => {
+    const result = await db.transaction(async (tx) => {
+      const r = await addReading(tx, req.body);
+      await checkReadingTargets(tx, app.config, r.scope, req.body);
+      return r;
+    });
+    return reply.code(201).send(result);
+  });
   app.get("/api/readings/latest", { schema: { querystring: ScopeQuery } }, async (req) => latestReadings(db, req.query.scope_type, req.query.scope_id));
   app.delete("/api/readings/:id", { schema: { params: IdParams } }, async (req, reply) => {
     await deleteReading(db, req.params.id);
@@ -34,4 +46,20 @@ export const careRoutes: FastifyPluginAsyncZod = async (app) => {
     await deleteRule(db, req.params.id);
     return reply.code(204).send();
   });
+
+  app.get("/api/tasks", { schema: { querystring: z.object({ days: z.coerce.number().int().min(0).max(365).default(2) }) } }, async (req) =>
+    listTasks(db, app.config, { days: req.query.days }),
+  );
+  app.post("/api/tasks/:id/done", { schema: { params: TaskParams, body: DoneSchema } }, async (req, reply) =>
+    reply.code(201).send(await completeTask(db, app.config, req.params.id, req.body)),
+  );
+  app.post("/api/tasks/:id/snooze", { schema: { params: TaskParams, body: SnoozeSchema } }, async (req, reply) => {
+    await snoozeTask(db, app.config, req.params.id, req.body.days);
+    return reply.code(204).send();
+  });
+  app.post("/api/tasks/:id/skip", { schema: { params: TaskParams } }, async (req, reply) => {
+    await skipTask(db, req.params.id);
+    return reply.code(204).send();
+  });
+  app.get("/api/care/summary", async () => careSummary(db, app.config));
 };

@@ -1,0 +1,143 @@
+import { addDays } from "@hydrocore/shared";
+import { and, eq } from "drizzle-orm";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { listTasks } from "../src/care/tasks.js";
+import { careRule } from "../src/db/schema.js";
+import { todayIn } from "../src/plants/service.js";
+import { careApi } from "./careHelpers.js";
+import { makeTestApp, type TestApp } from "./helpers.js";
+
+let t: TestApp;
+const { ok, room, tote, plant, vessel } = careApi(() => t);
+let roomId: string;
+beforeAll(async () => {
+  t = await makeTestApp({ species: true });
+  roomId = await room();
+});
+afterAll(() => t?.close());
+
+type Task = { id: string; kind: string; scope: { type: string; id: string; name: string; room: string }; due: string; state: string; late_days: number; hint: string | null; source: string };
+const today = () => todayIn("UTC");
+const daysAgo = (n: number) => new Date(Date.now() - n * 86_400_000);
+const tasks = async (days = 2) => (await ok("GET", `/api/tasks?days=${days}`)) as Task[];
+const forScope = async (id: string, days = 2) => (await tasks(days)).filter((x) => x.scope.id === id);
+/** Make one rule of a scope due `n` days ago (others stay in the future). */
+const makeDue = (scopeId: string, kind: string, lateDays: number, every = 3) =>
+  t.db.update(careRule).set({ everyDays: every, anchorAt: daysAgo(every + lateDays) }).where(and(eq(careRule.scopeId, scopeId), eq(careRule.kind, kind)));
+
+describe("tasks", () => {
+  it("today lists due and overdue, coming up the next two days", async () => {
+    const sys = await tote(roomId, { name: "Tote T1" });
+    await makeDue(sys.id, "top_up", 2);
+    await makeDue(sys.id, "reading", 0);
+    await t.db.update(careRule).set({ everyDays: 3, anchorAt: daysAgo(1) }).where(and(eq(careRule.scopeId, sys.id), eq(careRule.kind, "reservoir_change")));
+    const now = await forScope(sys.id, 0);
+    expect(now.map((x) => [x.kind, x.state, x.late_days])).toEqual([
+      ["top_up", "overdue", 2],
+      ["reading", "overdue", 0],
+    ]);
+    expect(now[0]).toMatchObject({ id: expect.stringMatching(/^rule:/), source: "rule", scope: { type: "system", name: "Tote T1" } });
+    const soon = await forScope(sys.id, 2);
+    expect(soon.map((x) => x.kind)).toEqual(["top_up", "reading", "reservoir_change", "check_trays"]);
+  });
+
+  it("due today follows the settings timezone", async () => {
+    const sys = await tote(roomId);
+    await t.db.update(careRule).set({ everyDays: 2, anchorAt: new Date("2026-11-21T00:00:00Z") }).where(and(eq(careRule.scopeId, sys.id), eq(careRule.kind, "reading")));
+    const now = new Date("2026-11-22T11:00:00Z");
+    await ok("PATCH", "/api/settings", { timezone: "UTC" });
+    expect((await listTasks(t.db, t.app.config, { days: 0, now })).some((x) => x.scope.id === sys.id)).toBe(false);
+    await ok("PATCH", "/api/settings", { timezone: "Pacific/Kiritimati" });
+    const list = await listTasks(t.db, t.app.config, { days: 0, now });
+    expect(list.find((x) => x.scope.id === sys.id)).toMatchObject({ kind: "reading", due: "2026-11-23", state: "overdue" });
+    await ok("PATCH", "/api/settings", { timezone: "UTC" });
+  });
+
+  it("done logs the kind and moves the due date", async () => {
+    const sys = await tote(roomId);
+    await makeDue(sys.id, "top_up", 1);
+    const [task] = await forScope(sys.id, 0);
+    const res = await ok("POST", `/api/tasks/${task!.id}/done`, { data: { litres: 3.5 } }, 201);
+    expect(res.maintenance_id).toBeTruthy();
+    expect(await forScope(sys.id, 0)).toEqual([]);
+    const log = await ok("GET", `/api/maintenance?scope_type=system&scope_id=${sys.id}&kind=top_up`);
+    expect(log[0].data).toEqual({ litres: 3.5 });
+  });
+
+  it("a reading task is done with values", async () => {
+    const sys = await tote(roomId);
+    await makeDue(sys.id, "reading", 0);
+    const [task] = await forScope(sys.id, 0);
+    const res = await ok("POST", `/api/tasks/${task!.id}/done`, { reading: { ph: 6.0, ec: 2.0 } }, 201);
+    expect(res.reading_entry_id).toBeTruthy();
+    expect(await forScope(sys.id, 0)).toEqual([]);
+  });
+
+  it("undo of done brings the task back", async () => {
+    const sys = await tote(roomId);
+    await makeDue(sys.id, "top_up", 1);
+    const [task] = await forScope(sys.id, 0);
+    const res = await ok("POST", `/api/tasks/${task!.id}/done`, {}, 201);
+    await ok("DELETE", `/api/maintenance/${res.maintenance_id}`, undefined, 204);
+    expect((await forScope(sys.id, 0)).map((x) => x.id)).toEqual([task!.id]);
+  });
+
+  it("snooze hides it until then", async () => {
+    const sys = await tote(roomId);
+    await makeDue(sys.id, "top_up", 1);
+    const [task] = await forScope(sys.id, 0);
+    await ok("POST", `/api/tasks/${task!.id}/snooze`, { days: 3 }, 204);
+    expect(await forScope(sys.id, 2)).toEqual(expect.not.arrayContaining([expect.objectContaining({ kind: "top_up" })]));
+    expect((await forScope(sys.id, 3)).find((x) => x.kind === "top_up")?.due).toBe(addDays(today(), 3));
+  });
+
+  it("skip restarts the interval", async () => {
+    const sys = await tote(roomId);
+    await makeDue(sys.id, "top_up", 1);
+    const [task] = await forScope(sys.id, 0);
+    await ok("POST", `/api/tasks/${task!.id}/skip`, undefined, 204);
+    expect((await forScope(sys.id, 3)).find((x) => x.kind === "top_up")?.due).toBe(addDays(today(), 3));
+  });
+
+  it("one adjust task per scope and metric", async () => {
+    const sys = await tote(roomId);
+    await plant({ type: "site", id: sys.sites[0]!.id }); // pepper, fruiting: pH 5.8–6.3
+    for (let i = 0; i < 3; i++) await ok("POST", "/api/readings", { scope_type: "system", scope_id: sys.id, ph: 6.8 }, 201);
+    let adjust = (await forScope(sys.id, 0)).filter((x) => x.kind === "ph_adjust");
+    expect(adjust).toHaveLength(1);
+    expect(adjust[0]).toMatchObject({ source: "reading", hint: "pH 6.8 · target 5.8–6.3" });
+    await ok("POST", "/api/readings", { scope_type: "system", scope_id: sys.id, ph: 6.0 }, 201);
+    adjust = (await forScope(sys.id, 0)).filter((x) => x.kind === "ph_adjust");
+    expect(adjust).toEqual([]);
+  });
+
+  it("retired and archived scopes have no tasks", async () => {
+    const sys = await tote(roomId);
+    await makeDue(sys.id, "top_up", 1);
+    await ok("POST", `/api/systems/${sys.id}/retire`);
+    expect(await forScope(sys.id, 0)).toEqual([]);
+    const v = await vessel(roomId);
+    await makeDue(v.id, "mist", 1, 1);
+    expect((await forScope(v.id, 0)).length).toBe(1);
+    await ok("PATCH", `/api/vessels/${v.id}`, { status: "archived" });
+    expect(await forScope(v.id, 0)).toEqual([]);
+  });
+
+  it("top-up hint uses the last litres", async () => {
+    const sys = await tote(roomId);
+    expect((await forScope(sys.id, 3)).find((x) => x.kind === "top_up")?.hint).toBe("about 2 L");
+    await ok("POST", "/api/maintenance", { scope_type: "system", scope_id: sys.id, kind: "top_up", data: { litres: 3.5 }, at: daysAgo(4).toISOString() }, 201);
+    await makeDue(sys.id, "top_up", 1);
+    expect((await forScope(sys.id, 0)).find((x) => x.kind === "top_up")?.hint).toBe("about 3.5 L");
+  });
+
+  it("summary marks plants by their system", async () => {
+    const sys = await tote(roomId);
+    const pl = await plant({ type: "site", id: sys.sites[1]!.id }, { name: "Habanero" });
+    await makeDue(sys.id, "top_up", 1);
+    await ok("POST", "/api/readings", { scope_type: "system", scope_id: sys.id, ph: 6.1, ec: 2.0 }, 201);
+    const sum = await ok("GET", "/api/care/summary");
+    expect(sum[`system:${sys.id}`]).toMatchObject({ worst: { kind: "top_up", state: "overdue" }, due_count: 1, reading: { ph: 6.1, ec: 2 } });
+    expect(sum[`plant:${pl.id}`].worst).toMatchObject({ kind: "top_up", state: "overdue" });
+  });
+});
