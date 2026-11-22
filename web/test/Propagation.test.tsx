@@ -59,4 +59,19 @@ describe("Propagate", () => {
     renderAt(<Propagation />, { path: "/propagation", url: "/propagation" });
     expect(await screen.findByText(strings.propagation.emptyVessel)).toBeInTheDocument();
   });
+
+  it("vessel panels show their care pill", async () => {
+    const today = new Date().toLocaleDateString("sv");
+    const in3 = new Date(Date.now() + 3 * 86_400_000).toLocaleDateString("sv");
+    setup({
+      "GET /api/care/summary": {
+        [`vessel:${VESSEL_ID}`]: { worst: { kind: "mist", state: "overdue", due: today }, due_count: 1, reading: null },
+        [`vessel:${V2}`]: { worst: { kind: "change_water", state: "ok", due: in3 }, due_count: 0, reading: null },
+      },
+    });
+    renderAt(<Propagation />, { path: "/propagation", url: "/propagation" });
+    const tray = await screen.findByRole("region", { name: "Cube tray" });
+    expect(await within(tray).findByText("Mist today")).toHaveClass("badge-warn");
+    expect(await within(screen.getByRole("region", { name: "Rooting jar" })).findByText("In 3 d")).toHaveClass("badge-ok");
+  });
 });

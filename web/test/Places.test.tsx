@@ -35,6 +35,26 @@ describe("Places", () => {
   });
 });
 
+describe("Places care status", () => {
+  it("places cards show the last reading and the worst care state", async () => {
+    const yesterday = new Date(Date.now() - 86_400_000).toLocaleDateString("sv");
+    mockApi({
+      "GET /api/locations": [ROOM],
+      "GET /api/systems": [system()],
+      "GET /api/vessels": [],
+      "GET /api/plants": [],
+      "GET /api/species": species,
+      "GET /api/care/summary": {
+        [`system:${SYS_ID}`]: { worst: { kind: "reading", state: "overdue", due: yesterday }, due_count: 2, reading: { ph: 6.1, ec: 2.6, time: new Date(Date.now() - 4 * 86_400_000).toISOString() } },
+      },
+    });
+    renderAt(<Places />, { path: "/places", url: "/places" });
+    const card = await screen.findByRole("link", { name: /DWC tote A/ });
+    expect(await within(card).findByText("pH 6.1 · EC 2.6 · 4 d ago")).toBeInTheDocument();
+    expect(within(card).getByText("Reading 1 d late · +1 more")).toHaveClass("tone-warn");
+  });
+});
+
 describe("Places panels", () => {
   const ROOM_B = { ...ROOM, id: "66666666-6666-4666-8666-666666666666", name: "B" };
   const ROOM_C = { ...ROOM, id: "77777777-7777-4777-8777-777777777777", name: "C" };

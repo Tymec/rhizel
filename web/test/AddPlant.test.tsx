@@ -82,6 +82,21 @@ describe("AddPlant", () => {
   });
 });
 
+describe("Plants care marks", () => {
+  it("plant rows get a dot and an issue badge", async () => {
+    const p = plant({ open_issues: 1 });
+    mockApi({
+      ...base,
+      "GET /api/plants": [p],
+      "GET /api/care/summary": { [`plant:${p.id}`]: { worst: { kind: "top_up", state: "overdue", due: "2026-11-01" }, due_count: 1, reading: null } },
+    });
+    renderAt(<Plants />, { path: "/plants", url: "/plants" });
+    const row = await screen.findByRole("link", { name: /Habanero 1/ });
+    await waitFor(() => expect(row.querySelector(".plant-icon-dot")).not.toBeNull());
+    expect(within(row).getByText(strings.plants.issues(1))).toBeInTheDocument();
+  });
+});
+
 describe("Plants", () => {
   const basil = plant({ id: "66666666-6666-4666-8666-666666666666", name: "Basil", species: { id: "monstera-deliciosa", common: "Monstera", latin: null }, placement: null });
   const dead = plant({ id: "77777777-7777-4777-8777-777777777777", name: "Old chili", status: "dead", placement: null });

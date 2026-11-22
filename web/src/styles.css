@@ -645,3 +645,7 @@ a.button-main { display: grid; place-items: center; text-decoration: none; }
   background: var(--accent); color: var(--accent-text); font: inherit; font-weight: 800; cursor: pointer; }
 @media (prefers-reduced-motion: reduce) { .task-leaving { animation: none; } }
 @media (min-width: 900px) { .page > .segmented { max-width: 360px; } }
+.vessel-head { flex: 1; }
+.vessel-head-text { flex: 1; }
+.vessel-head .badge { flex: none; }
+.panel-title { flex: 1; }

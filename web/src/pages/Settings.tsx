@@ -1,4 +1,7 @@
-import { useState } from "react";
+import { useId, useMemo, useState } from "react";
+import { usePatchSettings, useSettings } from "../api/careQueries";
+import { errorText } from "../components/SaveForm";
+import { useToast } from "../components/Toast";
 import { Link, useNavigate } from "react-router";
 import { useLogout } from "../api/queries";
 import { PageTitle, Segmented } from "../components/kit";
@@ -25,6 +28,7 @@ export function Settings() {
           options={APPEARANCES.map((a) => ({ value: a, label: strings.settings.appearanceOptions[a] }))}
         />
       </div>
+      <TimezoneRow />
       <ul className="list list-flush">
         <li>
           <Link to="/settings/species" className="list-item">
@@ -43,5 +47,37 @@ export function Settings() {
         {strings.actions.logOut}
       </button>
     </section>
+  );
+}
+
+/** The timezone days and "today" are counted in (design §7); wins over the server's TZ. */
+function TimezoneRow() {
+  const settings = useSettings();
+  const save = usePatchSettings();
+  const toast = useToast();
+  const id = useId();
+  const current = settings.data?.timezone ?? "";
+  const zones = useMemo(() => {
+    const all = Intl.supportedValuesOf("timeZone");
+    return current && !all.includes(current) ? [current, ...all] : all;
+  }, [current]);
+  return (
+    <div className="kit-card kit-card-pad settings-row">
+      <label className="field-label" htmlFor={id}>
+        {strings.settings.timezone}
+      </label>
+      <select
+        id={id}
+        value={current}
+        disabled={!settings.data || save.isPending}
+        onChange={(e) => save.mutate({ timezone: e.target.value }, { onSuccess: () => toast.show(strings.settings.timezoneSaved), onError: (err) => toast.show(errorText(err)) })}
+      >
+        {zones.map((z) => (
+          <option key={z} value={z}>
+            {z.replaceAll("_", " ")}
+          </option>
+        ))}
+      </select>
+    </div>
   );
 }

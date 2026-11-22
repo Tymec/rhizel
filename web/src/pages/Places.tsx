@@ -1,4 +1,6 @@
-import type { PlantView, SystemView, VesselView } from "@hydrocore/shared";
+import { daysBetween, type PlantView, relTime, type SystemView, type VesselView } from "@hydrocore/shared";
+import { type CareSummary, useCareSummary } from "../api/careQueries";
+import { localToday } from "../components/care/careWords";
 import { type CSSProperties, useState } from "react";
 import { Link } from "react-router";
 import { useCreateLocation, useLocations, usePlants, useSpeciesIcons, useSystems, useVessels } from "../api/queries";
@@ -24,19 +26,32 @@ export function occupantsBySite(plants: PlantView[] | undefined, systemId: strin
   return out;
 }
 
-function status(s: SystemView): { tone: "ok" | "warn"; text: string } {
-  if (s.status === "commissioning") return { tone: "warn", text: strings.places.status.leakTest };
-  if (s.leak_test?.stale) return { tone: "warn", text: strings.places.status.staleLeakTest };
-  return { tone: "ok", text: strings.places.status.ok };
+type Sum = CareSummary[string] | undefined;
+
+/** The worst care state in words, "+N more" when several are due (UI design §6.4). */
+function careLine(sum: Sum): { tone: "ok" | "warn" | "plain"; text: string } {
+  const w = sum?.worst;
+  if (!w || w.state === "ok" || w.state === "none") return { tone: "ok", text: strings.places.status.ok };
+  const text = strings.care.statusWords(strings.careKinds[w.kind] ?? w.kind, daysBetween(localToday(), w.due));
+  const more = sum.due_count > 1 ? ` · ${strings.care.more(sum.due_count - 1)}` : "";
+  return { tone: w.state === "overdue" ? "warn" : "plain", text: text + more };
 }
 
+function status(s: SystemView, sum: Sum): { tone: "ok" | "warn" | "plain"; text: string } {
+  if (s.status === "commissioning") return { tone: "warn", text: strings.places.status.leakTest };
+  if (s.leak_test?.stale) return { tone: "warn", text: strings.places.status.staleLeakTest };
+  return careLine(sum);
+}
+
+const readingLine = (sum: Sum) => (sum?.reading ? strings.care.readingLine(sum.reading.ph, sum.reading.ec, relTime(sum.reading.time)) : strings.places.noReadings);
+
 /** Uniform card: a 96 px square map, then four lined-up lines (UI design §6.4). */
-function PlaceCard({ s, plants, iconOf }: { s: SystemView; plants: PlantView[] | undefined; iconOf: ReturnType<typeof useSpeciesIcons> }) {
+function PlaceCard({ s, plants, iconOf, sum }: { s: SystemView; plants: PlantView[] | undefined; iconOf: ReturnType<typeof useSpeciesIcons>; sum: Sum }) {
   const occupants = occupantsBySite(plants, s.id, iconOf);
   const active = s.sites.filter((x) => x.status === "active").map((x) => x.site_key);
   const soil = s.type === "soil_pot";
   const here = (plants ?? []).filter((p) => p.placement?.type === "site" && p.placement.system_id === s.id);
-  const st = status(s);
+  const st = status(s, sum);
   const volume = s.reservoir?.volume_l ?? s.container?.volume_l;
   return (
     <Link to={`/systems/${s.id}`} className="place-card">
@@ -57,7 +72,7 @@ function PlaceCard({ s, plants, iconOf }: { s: SystemView; plants: PlantView[] |
           {strings.systemTypes[s.type]}
           {volume ? ` · ${strings.places.litres(volume)}` : ""}
         </span>
-        <span className="ellipsis muted tabular">{soil ? strings.places.plantCount(here.length) : strings.places.noReadings}</span>
+        <span className="ellipsis muted tabular">{soil ? strings.places.plantCount(here.length) : readingLine(sum)}</span>
         <span className={`ellipsis place-card-status tone-${st.tone}`}>{st.text}</span>
       </span>
     </Link>
@@ -65,7 +80,8 @@ function PlaceCard({ s, plants, iconOf }: { s: SystemView; plants: PlantView[] |
 }
 
 /** A propagation vessel in a room panel: same card shape, tagged "Vessel" (UI design §11.5). */
-function VesselCard({ v, plants, iconOf }: { v: VesselView; plants: PlantView[] | undefined; iconOf: ReturnType<typeof useSpeciesIcons> }) {
+function VesselCard({ v, plants, iconOf, sum }: { v: VesselView; plants: PlantView[] | undefined; iconOf: ReturnType<typeof useSpeciesIcons>; sum: Sum }) {
+  const st = careLine(sum);
   const here = (plants ?? []).filter((p) => p.placement?.type === "vessel" && p.placement.vessel_id === v.id);
   return (
     <Link to={`/vessels/${v.id}`} className="place-card">
@@ -85,6 +101,7 @@ function VesselCard({ v, plants, iconOf }: { v: VesselView; plants: PlantView[] 
           {strings.propagation.kinds[v.kind]} · {strings.propagation.media[v.medium]}
         </span>
         <span className="ellipsis muted tabular">{strings.places.vesselCount(v.plant_count, v.active_batches)}</span>
+        <span className={`ellipsis place-card-status tone-${st.tone}`}>{st.text}</span>
       </span>
     </Link>
   );
@@ -115,6 +132,7 @@ export function Places() {
   const vessels = useVessels();
   const plants = usePlants();
   const iconOf = useSpeciesIcons();
+  const care = useCareSummary();
   const [adding, setAdding] = useState(false);
   const create = useSingleFlight(useCreateLocation());
   const [draft, setDraft] = useState<{ name: string; error: unknown }>({ name: "", error: null });
@@ -191,10 +209,10 @@ export function Places() {
                 ) : (
                   <div className="place-cards">
                     {sys.map((s) => (
-                      <PlaceCard key={s.id} s={s} plants={plants.data} iconOf={iconOf} />
+                      <PlaceCard key={s.id} s={s} plants={plants.data} iconOf={iconOf} sum={care.data?.[`system:${s.id}`]} />
                     ))}
                     {ves.map((v) => (
-                      <VesselCard key={v.id} v={v} plants={plants.data} iconOf={iconOf} />
+                      <VesselCard key={v.id} v={v} plants={plants.data} iconOf={iconOf} sum={care.data?.[`vessel:${v.id}`]} />
                     ))}
                   </div>
                 )}

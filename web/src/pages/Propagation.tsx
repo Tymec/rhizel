@@ -1,4 +1,4 @@
-import { type BatchView, VESSEL_KINDS, VESSEL_MEDIA, type VesselKind, type VesselMedium, type VesselView } from "@hydrocore/shared";
+import { type BatchView, daysBetween, VESSEL_KINDS, VESSEL_MEDIA, type VesselKind, type VesselMedium, type VesselView } from "@hydrocore/shared";
 import { type CSSProperties, useState } from "react";
 import { Link } from "react-router";
 import { useBatches, useCreateBatch, useCreateVessel } from "../api/propagationQueries";
@@ -8,6 +8,8 @@ import { Badge, Panel, Row } from "../components/kit";
 import { Icon, type IconName } from "../components/icons";
 import { Skeleton } from "../components/Skeleton";
 import { useWide } from "../useWide";
+import { type CareSummary, useCareSummary } from "../api/careQueries";
+import { localToday } from "../components/care/careWords";
 import { PlantIcon } from "../components/PlantIcon";
 import { errorText } from "../components/SaveForm";
 import { Sheet } from "../components/Sheet";
@@ -54,6 +56,14 @@ function BatchCard({ b, common }: { b: BatchView; common: string }) {
   );
 }
 
+/** The vessel's next care as a pill (UI design §11.6): "Mist today" amber, "In 3 d" green. */
+function CarePill({ sum }: { sum: CareSummary[string] | undefined }) {
+  const w = sum?.worst;
+  if (!w || w.state === "none") return null;
+  const text = strings.care.pill(strings.careKinds[w.kind] ?? w.kind, daysBetween(localToday(), w.due));
+  return <Badge tone={w.state === "overdue" ? "warn" : "ok"}>{text}</Badge>;
+}
+
 /** One panel per vessel, in room order (UI design §11.6). */
 export function Propagation() {
   const [archived, setArchived] = useState(false);
@@ -64,6 +74,7 @@ export function Propagation() {
   const species = useSpeciesList();
   const iconOf = useSpeciesIcons();
   const wide = useWide();
+  const summary = useCareSummary();
   const [sheet, setSheet] = useState<{ kind: "vessel" } | { kind: "batch"; vesselId: string } | null>(null);
   const common = (id: string) => species.data?.find((s) => s.id === id)?.names.common ?? id;
   const rooms = locations.data ?? [];
@@ -110,6 +121,7 @@ export function Propagation() {
                       <b className="ellipsis">{v.name}</b>
                       <small className="muted">{strings.propagation.vesselMeta(room, strings.propagation.kinds[v.kind], strings.propagation.media[v.medium])}</small>
                     </span>
+                    <CarePill sum={summary.data?.[`vessel:${v.id}`]} />
                   </Link>
                 }
                 action={

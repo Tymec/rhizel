@@ -1,9 +1,10 @@
 import type { CSSProperties } from "react";
+import { useCareSummary } from "../api/careQueries";
 import { type PlantView, siteLabel, type SystemView } from "@hydrocore/shared";
 import { useState } from "react";
 import { Link } from "react-router";
 import { useLocations, usePlants, useSpeciesIcons, useSystems } from "../api/queries";
-import { Card, GroupHeader, PageTitle, Row } from "../components/kit";
+import { Badge, Card, GroupHeader, PageTitle, Row } from "../components/kit";
 import { PlantIcon } from "../components/PlantIcon";
 import { errorText } from "../components/SaveForm";
 import { strings } from "../strings";
@@ -24,6 +25,7 @@ export function Plants() {
   const systems = useSystems();
   const locations = useLocations();
   const iconOf = useSpeciesIcons();
+  const summary = useCareSummary();
   const [query, setQuery] = useState("");
   const [showEnded, setShowEnded] = useState(false);
 
@@ -75,10 +77,15 @@ export function Plants() {
               <Row
                 key={p.id}
                 to={`/plants/${p.id}`}
-                lead={<PlantIcon icon={iconOf(p.species.id)} photoUrl={p.photo_thumb} label={p.name} />}
+                lead={<PlantIcon icon={iconOf(p.species.id)} photoUrl={p.photo_thumb} label={p.name} dot={summary.data?.[`plant:${p.id}`]?.worst?.state === "overdue"} />}
                 title={p.name}
                 sub={[p.species.common, strings.stages[p.stage.stage] ?? p.stage.stage, strings.plants.day(daysSince(p.acquired_at))].join(" · ")}
-                side={p.status === "alive" ? whereOf(p, sysMap).spot : strings.plants.endStatus[p.status as keyof typeof strings.plants.endStatus]}
+                side={
+                  <>
+                    {p.status === "alive" ? whereOf(p, sysMap).spot : strings.plants.endStatus[p.status as keyof typeof strings.plants.endStatus]}
+                    {p.open_issues > 0 && <Badge tone="warn">{strings.plants.issues(p.open_issues)}</Badge>}
+                  </>
+                }
               />
             ))}
           </Card>

@@ -57,6 +57,7 @@ export const strings = {
     comingSoon: "Coming soon.",
   },
   plants: {
+    issues: (n: number) => (n === 1 ? "1 issue" : `${n} issues`),
     growing: (n: number) => `${n} growing`,
     search: "Search plants",
     add: "Add plant",
@@ -211,6 +212,13 @@ export const strings = {
     alsoMeasured: "Measured too",
     reservoirShared: (n: number) => (n === 1 ? "Reservoir care · 1 plant" : `Reservoir care · shared by ${n} plants`),
     ownCare: "This plant",
+    /** Places card status (UI design §6.4): "Reading 1 d late", "Top up due today", "Water due in 2 d". */
+    statusWords: (kind: string, daysLeft: number) => (daysLeft < 0 ? `${kind} ${-daysLeft} d late` : daysLeft === 0 ? `${kind} due today` : `${kind} due in ${daysLeft} d`),
+    more: (n: number) => `+${n} more`,
+    /** Propagate pill (UI design §11.6): "Mist today", "Mist 2 d late", "In 3 d". */
+    pill: (kind: string, daysLeft: number) => (daysLeft < 0 ? `${kind} ${-daysLeft} d late` : daysLeft === 0 ? `${kind} today` : `In ${daysLeft} d`),
+    readingLine: (ph: number | undefined, ec: number | undefined, when: string) =>
+      [ph !== undefined && `pH ${ph}`, ec !== undefined && `EC ${ec}`, when].filter(Boolean).join(" · "),
   },
   readings: {
     title: "Readings",
@@ -437,6 +445,8 @@ export const strings = {
     remindersNote: "Reminders show as dots in the app. The only push message is the daily digest.",
     species: "Species",
     speciesHint: "Built-in care profiles and your own species",
+    timezone: "Timezone",
+    timezoneSaved: "Timezone saved",
   },
   places: {
     addRoom: "Add room",
