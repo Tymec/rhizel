@@ -2,6 +2,10 @@ import type { PlantIconName } from "@hydrocore/shared";
 
 /** One stroke set: 24 px grid, 1.8 stroke, round caps (UI design §3.4). */
 const UI = {
+  tray: '<path d="M3 9h18v9H3z"/><path d="M3 13.5h18M9 9v9M15 9v9"/>',
+  jar: '<path d="M8 3h8v3l1.5 2v12.5h-11V8L8 6z"/><path d="M6.5 12h11"/>',
+  glass: '<path d="M6 4h12l-1.5 16h-9z"/><path d="M6.6 10h10.8"/>',
+  pot: '<path d="M5 9h14l-1.6 11H6.6z"/><path d="M4 6h16v3H4z"/>',
   today: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/><path d="M9 15l2 2 4-4"/>',
   plants: '<path d="M5 19c0-8.5 5.5-14 14-14 0 8.5-5.5 14-14 14z"/><path d="M5 19l8-8"/>',
   places: '<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/>',

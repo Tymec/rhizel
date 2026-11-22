@@ -230,6 +230,16 @@ export const strings = {
     addPhoto: "Add photo",
     edit: "Edit",
     editTitle: "Edit vessel",
+    summary: (vessels: number, batches: number, plants: number) =>
+      [count(vessels, "vessel"), count(batches, "seed batch", "seed batches"), count(plants, "young plant")].join(" · "),
+    batchDay: (n: number) => `day ${n}`,
+    sprouted: (alive: number, sown: number) => `${alive} of ${sown} sprouted`,
+    sproutedAria: (alive: number, sown: number) => `${alive} of ${sown} seeds sprouted`,
+    leftToGraduate: (n: number) => `${n} left to graduate`,
+    youngPlants: (n: number) => count(n, "young plant"),
+    oneYoung: (name: string, day: number) => `${name} · day ${day}`,
+    emptyVessel: "Nothing growing here yet",
+    vesselMeta: (room: string, kind: string, medium: string) => `${room} · ${kind.toLowerCase()} · ${medium.toLowerCase()}`,
   },
   batch: {
     sown: "sown",
