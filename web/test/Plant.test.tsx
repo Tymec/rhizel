@@ -160,7 +160,76 @@ describe("Plant page", () => {
   });
 });
 
+describe("Plant page care", () => {
+  const today = new Date().toLocaleDateString("sv");
+  const k = (kind: string, over: object = {}) => ({ kind, rule_id: `r-${kind}`, every_days: 3, learned: false, text: null, last_done: today, due: null, state: "ok", ...over });
+  const careStatus = (systemName = "DWC tote A") => [
+    { scope: { type: "plant", id: pid, name: P.name }, kinds: [] },
+    { scope: { type: "system", id: SYS_ID, name: systemName }, kinds: [k("top_up"), k("reservoir_change"), k("reading"), k("calibrate"), k("clean", { every_days: null, state: "none" })] },
+  ];
+  const fourDaysAgo = new Date(Date.now() - 4 * 86_400_000).toISOString();
+
+  it("hydro plant shows reservoir care first", async () => {
+    api({ "GET /api/care/status": careStatus(), "GET /api/readings/latest": {} });
+    open();
+    await screen.findByRole("button", { name: /^Top up/ });
+    const names = screen.getAllByRole("button").map((b) => b.textContent ?? "");
+    const at = (label: string) => names.findIndex((n) => n.startsWith(label));
+    expect(at("Top up")).toBeLessThan(at("Nutrient change"));
+    expect(at("Nutrient change")).toBeLessThan(at("Reading"));
+    expect(at("Reading")).toBeLessThan(at("Harvest"));
+    expect(at("Calibrate probes")).toBe(-1); // in More…
+  });
+
+  it("care tiles follow the plant's system", async () => {
+    api({ "GET /api/care/status": careStatus("Tower B"), "GET /api/readings/latest": {} });
+    open();
+    expect(await screen.findByText(/Tower B/, { selector: ".care-group-h" })).toBeInTheDocument();
+  });
+
+  it("more lists the other care kinds", async () => {
+    const user = userEvent.setup();
+    api({ "GET /api/care/status": careStatus(), "GET /api/readings/latest": {} });
+    open();
+    await user.click(await screen.findByRole("button", { name: /^More/ }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByRole("button", { name: /^Calibrate probes/ })).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: /^Adjust pH/ })).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: strings.plant.end })).toBeInTheDocument();
+  });
+
+  it("readings card flags out-of-range values", async () => {
+    api({
+      "GET /api/care/status": careStatus(),
+      "GET /api/readings/latest": { ph: { value: 6.1, time: fourDaysAgo }, ec: { value: 2.6, time: fourDaysAgo } },
+      [`GET /api/species/${P.species.id}`]: { ...species[0], profiles: { fruiting: { ph: [5.8, 6.3], ec: [1.8, 2.4] } } },
+    });
+    open();
+    const card = await screen.findByRole("region", { name: strings.readings.title });
+    const ec = await within(card).findByText("2.6");
+    expect(ec.closest(".reading-row")).toHaveAttribute("data-out", "true");
+    expect(within(card).getByText("6.1").closest(".reading-row")).toHaveAttribute("data-out", "false");
+    expect(within(card).getByText(strings.readings.measured("4 d ago"))).toBeInTheDocument();
+  });
+});
+
 describe("History", () => {
+  it("history can show only care", async () => {
+    const user = userEvent.setup();
+    mockApi({
+      [`GET /api/plants/${pid}`]: P,
+      [`GET /api/plants/${pid}/timeline`]: [
+        { id: "maintenance:m1", time: "2026-11-05T10:00:00Z", kind: "maintenance", data: { kind: "top_up", litres: 2, scope_name: "DWC tote A" } },
+        journal(1),
+      ],
+    });
+    renderAt(<History />, { path: "/plants/:id/history", url: `/plants/${pid}/history` });
+    await screen.findByText("Note 1");
+    await user.click(screen.getByRole("button", { name: strings.history.filters.care }));
+    expect(screen.queryByText("Note 1")).toBeNull();
+    expect(screen.getByText("Top up · 2 L · DWC tote A")).toBeInTheDocument();
+  });
+
   it("history entry can be deleted", async () => {
     const user = userEvent.setup();
     let events = [journal(2), journal(1)];

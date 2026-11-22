@@ -16,6 +16,7 @@ import { useSingleFlight } from "../api/singleFlight";
 
 export const FILTERS = {
   all: () => true,
+  care: (e: TimelineEvent) => e.kind === "maintenance" || e.kind === "reading",
   harvest: (e: TimelineEvent) => e.kind === "harvest",
   health: (e: TimelineEvent) => ["health_issue", "treatment", "health_resolved", "health_score"].includes(e.kind),
   notes: (e: TimelineEvent) => e.kind === "journal",

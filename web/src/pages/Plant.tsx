@@ -14,6 +14,7 @@ import {
   siteLabel,
   type SpeciesStage,
   type TimelineEvent,
+  type CareKind,
 } from "@hydrocore/shared";
 import { type ReactNode, useMemo, useState } from "react";
 import { Link, useParams } from "react-router";
@@ -54,6 +55,10 @@ import { strings } from "../strings";
 import { occupantsBySite } from "./Places";
 import { EntrySheet, type Filter, FILTERS } from "./History";
 import { CountUp } from "../components/CountUp";
+import { type Scope, useCareStatus } from "../api/careQueries";
+import { CareTiles, useCareLogger } from "../components/care/CareTiles";
+import { CARE_ICON, careSub, kindLabel } from "../components/care/careWords";
+import { ReadingsCard } from "../components/care/ReadingsCard";
 
 const NO_HARVEST: readonly string[] = ["germinating", "rooting", "seedling"];
 const daysSince = (date: string) => Math.max(0, Math.floor((Date.now() - new Date(date).getTime()) / 86_400_000));
@@ -86,6 +91,8 @@ function PlantPage({ p, species }: { p: PlantView; species?: SpeciesView }) {
   const total = harvests.data?.stats.total_weight_g ?? 0;
   const events = timeline.data ?? [];
   const wide = useWide();
+  const careScope = useMemo(() => ({ type: "plant" as const, id: p.id }), [p.id]);
+  const careLog = useCareLogger();
 
   const openIssues = issues.data?.filter((i) => !i.resolved_at) ?? [];
   const hasHarvests = !!harvests.data && harvests.data.stats.harvests > 0;
@@ -147,7 +154,16 @@ function PlantPage({ p, species }: { p: PlantView; species?: SpeciesView }) {
           <div className="plant-cols">
             <div className="stack">
               {issueCards}
+              {alive && (
+                <section className="stack-tight" aria-label={strings.plantCare.title}>
+                  <div className="section-h">
+                    <h2>{strings.plantCare.title}</h2>
+                  </div>
+                  <CareTiles scope={careScope} />
+                </section>
+              )}
               {pl?.type === "site" && <WhereItSits p={p} systemId={pl.system_id} />}
+              {pl?.type === "site" && species && <PlantReadings p={p} species={species} systemId={pl.system_id} />}
               {hasHarvests && <HarvestCard data={harvests.data!} endedAt={p.ended_at} compact />}
               {species && <CareTargets p={p} species={species} open={() => setSheet("targets")} />}
             </div>
@@ -172,6 +188,7 @@ function PlantPage({ p, species }: { p: PlantView; species?: SpeciesView }) {
 
           {issueCards}
 
+          {alive && <CareTiles scope={careScope} only={primaryCare} />}
           <div className="tiles">
             {canHarvest && <Tile icon="harvest" label={strings.plant.tiles.harvest} sub={total ? strings.plant.soFar(Math.round(total)) : undefined} onClick={() => setSheet("harvest")} />}
             <Tile icon="note" label={strings.plant.tiles.note} onClick={() => setSheet("note")} />
@@ -183,6 +200,7 @@ function PlantPage({ p, species }: { p: PlantView; species?: SpeciesView }) {
           </div>
 
           {pl?.type === "site" && <WhereItSits p={p} systemId={pl.system_id} />}
+          {pl?.type === "site" && species && <PlantReadings p={p} species={species} systemId={pl.system_id} />}
           {hasHarvests && <HarvestCard data={harvests.data!} endedAt={p.ended_at} />}
           {species && <CareTargets p={p} species={species} open={() => setSheet("targets")} />}
 
@@ -229,10 +247,12 @@ function PlantPage({ p, species }: { p: PlantView; species?: SpeciesView }) {
         />
       )}
       <Sheet open={sheet === "more"} title={p.name} onClose={close}>
+        <MoreCare scope={careScope} onPick={(t) => (close(), careLog.log(t))} />
         <button type="button" className="button-soft" onClick={() => setSheet("end")}>
           {strings.plant.end}
         </button>
       </Sheet>
+      {careLog.sheet}
       <Sheet open={sheet === "end"} title={strings.plant.endTitle} sub={p.name} onClose={close}>
         <EndForm
           plantId={p.id}
@@ -292,6 +312,55 @@ function WhereItSits({ p, systemId }: { p: PlantView; systemId: string }) {
       <LidMap layout={s.layout} keys={s.sites.filter((x) => x.status === "active").map((x) => x.site_key)} occupants={occupantsBySite(plants.data, s.id, iconOf)} here={p.id} size="full" />
     </section>
   );
+}
+
+/** Phone tiles show the main care of the plant's home (UI design §6.3); the rest is under More. */
+const PRIMARY_CARE: readonly CareKind[] = ["top_up", "reservoir_change", "reading", "water", "fertilize", "rotate", "change_water", "mist"];
+const primaryCare = (kind: CareKind, scope: Scope) => scope.type === "plant" || PRIMARY_CARE.includes(kind);
+/** Kinds More… always offers, ruled or not (doses are logged here, design §5.7). */
+const MORE_EXTRAS: Record<Scope["type"], readonly CareKind[]> = {
+  system: ["ph_adjust", "ec_adjust", "flush", "clean", "check"],
+  vessel: ["change_water", "mist", "check"],
+  plant: ["prune", "wipe_leaves", "treat", "repot"],
+};
+
+/** More…: every care kind of the plant's scopes not on the tiles, no-reminder ones included. */
+function MoreCare({ scope, onPick }: { scope: Scope; onPick: (t: { scope: Scope; place: string; kind: CareKind; text?: string | null }) => void }) {
+  const status = useCareStatus(scope);
+  return (
+    <div className="care-more">
+      {(status.data ?? []).map((g) => {
+        const shown = new Set(g.kinds.map((k) => `${k.kind}:${k.text ?? ""}`));
+        const items = [
+          ...g.kinds.filter((k) => !primaryCare(k.kind, g.scope)).map((k) => ({ kind: k.kind, text: k.text, sub: careSub(k) })),
+          ...MORE_EXTRAS[g.scope.type].filter((kind) => !shown.has(`${kind}:`)).map((kind) => ({ kind, text: null as string | null, sub: "" })),
+        ];
+        if (!items.length) return null;
+        return (
+          <div key={`${g.scope.type}:${g.scope.id}`} className="care-more">
+            <div className="care-more-h muted small">{g.scope.name}</div>
+            {items.map((it) => (
+              <button key={`${it.kind}:${it.text ?? ""}`} type="button" className="kit-row" onClick={() => onPick({ scope: g.scope, place: g.scope.name, kind: it.kind, text: it.text })}>
+                <Icon name={CARE_ICON[it.kind]} size={20} />
+                <span className="kit-row-main">
+                  <span className="kit-row-title">{kindLabel(it.kind, it.text)}</span>
+                  {it.sub && <span className="kit-row-sub">{it.sub}</span>}
+                </span>
+              </button>
+            ))}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Readings of the plant's system against this plant's stage targets (hydro only). */
+function PlantReadings({ p, species, systemId }: { p: PlantView; species: SpeciesView; systemId: string }) {
+  const system = useSystem(systemId);
+  if (!system.data || system.data.type === "soil_pot") return null;
+  const profile = effectiveProfile(species, p.stage.stage, p.care_overrides);
+  return <ReadingsCard scope={{ type: "system", id: systemId }} place={system.data.name} targets={{ ph: profile.ph, ec: profile.ec, water_c: profile.water_c }} />;
 }
 
 type HarvestData = NonNullable<ReturnType<typeof useHarvests>["data"]>;
@@ -384,7 +453,7 @@ function HarvestCard({ data, endedAt, compact = false }: { data: HarvestData; en
   );
 }
 
-const HISTORY_CHIPS: Filter[] = ["all", "harvest", "health", "notes"];
+const HISTORY_CHIPS: Filter[] = ["all", "care", "harvest", "health", "notes"];
 
 /** Wide screens: the history beside the page, with filter chips and the last 8 entries. */
 function HistoryCard({ plantId, events, onOpen }: { plantId: string; events: TimelineEvent[]; onOpen: (e: TimelineEvent) => void }) {

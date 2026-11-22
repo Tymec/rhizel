@@ -173,7 +173,7 @@ export const strings = {
   },
   history: {
     title: "History",
-    filters: { all: "All", harvest: "Harvests", health: "Health", notes: "Notes", photos: "Photos", stages: "Stages & moves" },
+    filters: { all: "All", care: "Care", harvest: "Harvests", health: "Health", notes: "Notes", photos: "Photos", stages: "Stages & moves" },
     empty: "Nothing here yet.",
     delete: "Delete entry",
     edit: "Edit",
@@ -212,6 +212,17 @@ export const strings = {
     reservoirShared: (n: number) => (n === 1 ? "Reservoir care · 1 plant" : `Reservoir care · shared by ${n} plants`),
     ownCare: "This plant",
   },
+  readings: {
+    title: "Readings",
+    measured: (when: string) => `Manual · measured ${when}`,
+    none: "No readings yet",
+    log: "Log reading",
+    metric: { ph: "pH", ec: "EC", water_c: "Water temp" } as Record<string, string>,
+    range: (lo: number, hi: number, unit?: string) => `${lo}–${hi}${unit ? ` ${unit}` : ""}`,
+    noTarget: "no target",
+    outOfRange: "out of range",
+  },
+  plantCare: { title: "Care" },
   /** Care kinds in plain words (UI design §4). */
   careKinds: {
     top_up: "Top up",
