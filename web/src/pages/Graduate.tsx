@@ -10,6 +10,7 @@ import { errorText } from "../components/SaveForm";
 import { Stepper } from "../components/Stepper";
 import { useToast } from "../components/Toast";
 import { strings } from "../strings";
+import { useSingleFlight } from "../api/singleFlight";
 
 export function Graduate() {
   const { id = "" } = useParams();
@@ -22,7 +23,7 @@ export function Graduate() {
 
 /** Three steps: how many + names, where each goes, the rest (plan 2 Task 12 behaviour). */
 function Wizard({ b, common }: { b: BatchView; common: string }) {
-  const graduate = useGraduate(b.id);
+  const graduate = useSingleFlight(useGraduate(b.id));
   const navigate = useNavigate();
   const toast = useToast();
   const home: PlacementTarget = { type: "vessel", id: b.vessel_id };

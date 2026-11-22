@@ -52,6 +52,38 @@ describe("Plant page", () => {
     await waitFor(() => expect(calls.filter((c) => c.method === "POST")).toHaveLength(1));
   });
 
+  it.each([
+    { name: "note", tile: /Note/, post: `/api/plants/${pid}/journal`, reply: { id: "j9" }, fill: async (u: ReturnType<typeof userEvent.setup>) => u.type(within(screen.getByRole("dialog")).getByRole("textbox"), "hi"), save: strings.plant.noteSave },
+    { name: "health issue", tile: /Health/, post: `/api/plants/${pid}/health-issues`, reply: { id: "i1" }, fill: async (u: ReturnType<typeof userEvent.setup>) => u.type(screen.getByLabelText(strings.plant.healthName), "aphids"), save: strings.plant.healthSave },
+    { name: "move", tile: /Move/, post: `/api/plants/${pid}/move`, reply: { plant: P, emptied_vessel: null }, fill: async () => {}, save: strings.plant.moveSave },
+  ])("double tap saves the $name once", async ({ tile, post, reply, fill, save }) => {
+    const user = userEvent.setup();
+    const calls = api({ [`POST ${post}`]: reply });
+    open();
+    await user.click(await screen.findByRole("button", { name: tile }));
+    await fill(user);
+    const button = screen.getByRole("button", { name: save });
+    fireEvent.click(button);
+    fireEvent.click(button);
+    await waitFor(() => expect(calls.filter((c) => c.method === "POST")).toHaveLength(1));
+    await new Promise((r) => setTimeout(r, 50));
+    expect(calls.filter((c) => c.method === "POST")).toHaveLength(1);
+  });
+
+  it("double tap ends the plant once", async () => {
+    const user = userEvent.setup();
+    const calls = api({ [`POST /api/plants/${pid}/end`]: { plant: plant({ status: "dead" }), emptied_vessel: null } });
+    open();
+    await user.click(await screen.findByRole("button", { name: /More/ }));
+    await user.click(screen.getByRole("button", { name: strings.plant.end }));
+    const button = screen.getByRole("button", { name: strings.plant.endSave });
+    fireEvent.click(button);
+    fireEvent.click(button);
+    await waitFor(() => expect(calls.filter((c) => c.method === "POST")).toHaveLength(1));
+    await new Promise((r) => setTimeout(r, 50));
+    expect(calls.filter((c) => c.method === "POST")).toHaveLength(1);
+  });
+
   it("undo deletes the harvest", async () => {
     const user = userEvent.setup();
     const calls = api({ [`POST /api/plants/${pid}/harvests`]: { id: "h1", record: false }, [`DELETE /api/plants/${pid}/harvests/h1`]: undefined });
@@ -115,5 +147,29 @@ describe("History", () => {
     await waitFor(() => expect(screen.queryByRole("button", { name: /Note 2/ })).toBeNull());
     expect(calls.some((c) => c.method === "DELETE")).toBe(true);
     expect(screen.getByText("November 2026")).toBeInTheDocument();
+  });
+
+  it("undo after deleting a note restores it (photos and all) instead of re-posting the text", async () => {
+    const user = userEvent.setup();
+    let events = [journal(2), journal(1)];
+    const calls = mockApi({
+      [`GET /api/plants/${pid}`]: P,
+      [`GET /api/plants/${pid}/timeline`]: () => events,
+      [`DELETE /api/plants/${pid}/journal/j2`]: () => {
+        events = events.filter((e) => e.id !== "journal:j2");
+        return undefined;
+      },
+      [`POST /api/plants/${pid}/journal/j2/restore`]: () => {
+        events = [journal(2), journal(1)];
+        return undefined;
+      },
+    });
+    renderAt(<History />, { path: "/plants/:id/history", url: `/plants/${pid}/history` });
+    await user.click(await screen.findByRole("button", { name: /Note 2/ }));
+    await user.click(screen.getByRole("button", { name: strings.history.delete }));
+    await user.click(await screen.findByRole("button", { name: strings.actions.undo }));
+    await waitFor(() => expect(calls.some((c) => c.method === "POST" && c.path === `/api/plants/${pid}/journal/j2/restore`)).toBe(true));
+    expect(calls.some((c) => c.method === "POST" && c.path === `/api/plants/${pid}/journal`)).toBe(false);
+    expect(await screen.findByRole("button", { name: /Note 2/ })).toBeInTheDocument();
   });
 });

@@ -11,6 +11,7 @@ import { TextArea, TextField } from "../components/fields";
 import { errorText, SaveForm } from "../components/SaveForm";
 import { FitErrors, fitErrors, LayoutFields, layoutDraft, toLayout } from "../components/systemForm";
 import { strings } from "../strings";
+import { useSingleFlight } from "../api/singleFlight";
 
 type Panel = "edit" | "layout" | "risk" | "retire";
 
@@ -105,7 +106,7 @@ export function System() {
 }
 
 function LeakTestCard({ s }: { s: SystemView }) {
-  const leakTest = useLeakTest(s.id);
+  const leakTest = useSingleFlight(useLeakTest(s.id));
   const [ownAlarm, setOwnAlarm] = useState(false);
   const needsAlarm = s.water_risk === "static" && !s.rack_id;
 
@@ -237,7 +238,7 @@ function LayoutForm({ s, onDone }: { s: SystemView; onDone: () => void }) {
 }
 
 function RetireForm({ s, onDone }: { s: SystemView; onDone: () => void }) {
-  const retire = useRetireSystem(s.id);
+  const retire = useSingleFlight(useRetireSystem(s.id));
   const [confirming, setConfirming] = useState(false);
   return (
     <div className="stack">

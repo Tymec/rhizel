@@ -2,6 +2,7 @@ import {
   effectiveProfile,
   END_STATUSES,
   type EndStatus,
+  harvestWeeks,
   HEALTH_KINDS,
   HEALTH_SEVERITIES,
   type PlacementTarget,
@@ -14,6 +15,7 @@ import {
 } from "@hydrocore/shared";
 import { type ReactNode, useState } from "react";
 import { Link, useParams } from "react-router";
+import { useSingleFlight } from "../api/singleFlight";
 import {
   useAddHealthIssue,
   useAddJournal,
@@ -112,7 +114,7 @@ function PlantPage({ p, species }: { p: PlantView; species?: SpeciesView }) {
       </div>
 
       {pl?.type === "site" && <WhereItSits p={p} systemId={pl.system_id} />}
-      {harvests.data && harvests.data.stats.harvests > 0 && <HarvestCard data={harvests.data} />}
+      {harvests.data && harvests.data.stats.harvests > 0 && <HarvestCard data={harvests.data} endedAt={p.ended_at} />}
       {species && <CareTargets p={p} species={species} open={() => setSheet("targets")} />}
 
       <section className="stack-tight" aria-label={strings.plant.history}>
@@ -183,7 +185,7 @@ function PlantPage({ p, species }: { p: PlantView; species?: SpeciesView }) {
 }
 
 function OpenIssue({ plantId, issue, onTreat }: { plantId: string; issue: NonNullable<ReturnType<typeof useHealthIssues>["data"]>[number]; onTreat: () => void }) {
-  const resolve = useResolveIssue(plantId);
+  const resolve = useSingleFlight(useResolveIssue(plantId));
   const toast = useToast();
   return (
     <div className="alert-card">
@@ -220,9 +222,10 @@ function WhereItSits({ p, systemId }: { p: PlantView; systemId: string }) {
   );
 }
 
-function HarvestCard({ data }: { data: NonNullable<ReturnType<typeof useHarvests>["data"]> }) {
+function HarvestCard({ data, endedAt }: { data: NonNullable<ReturnType<typeof useHarvests>["data"]>; endedAt: string | null }) {
   const s = data.stats;
-  const weeks = s.per_week.length || 1;
+  const first = data.harvests.reduce<string | null>((a, h) => (a === null || h.time < a ? h.time : a), null);
+  const weeks = harvestWeeks(first, endedAt ?? new Date().toISOString());
   const best = Math.max(0, ...s.per_week.map((w) => w.weight_g));
   const newRecord = data.harvests.some((h) => h.record && relTime(h.time) === "today");
   const g = (v: number) => `${Math.round(v)} g`;
@@ -286,7 +289,7 @@ function CareTargets({ p, species, open }: { p: PlantView; species: SpeciesView;
 }
 
 function TargetsForm({ p, species, onDone }: { p: PlantView; species: SpeciesView; onDone: () => void }) {
-  const patch = usePatchPlant(p.id);
+  const patch = useSingleFlight(usePatchPlant(p.id));
   const toast = useToast();
   const stage = p.stage.stage;
   const current = effectiveProfile(species, stage, p.care_overrides);
@@ -330,7 +333,7 @@ function Failed({ error }: { error: unknown }) {
 }
 
 function NoteForm({ plantId, onDone }: { plantId: string; onDone: () => void }) {
-  const add = useAddJournal(plantId);
+  const add = useSingleFlight(useAddJournal(plantId));
   const toast = useToast();
   const undo = useUndoEntry(plantId);
   const [text, setText] = useState("");
@@ -361,7 +364,7 @@ function NoteForm({ plantId, onDone }: { plantId: string; onDone: () => void }) 
 }
 
 function HealthForm({ plantId, onDone }: { plantId: string; onDone: () => void }) {
-  const add = useAddHealthIssue(plantId);
+  const add = useSingleFlight(useAddHealthIssue(plantId));
   const toast = useToast();
   const [kind, setKind] = useState<string>("pest");
   const [name, setName] = useState("");
@@ -394,7 +397,7 @@ function HealthForm({ plantId, onDone }: { plantId: string; onDone: () => void }
 }
 
 function TreatmentForm({ plantId, issueId, onDone }: { plantId: string; issueId: string; onDone: () => void }) {
-  const add = useAddTreatment(plantId);
+  const add = useSingleFlight(useAddTreatment(plantId));
   const toast = useToast();
   const [what, setWhat] = useState("");
   return (
@@ -414,7 +417,7 @@ function TreatmentForm({ plantId, issueId, onDone }: { plantId: string; issueId:
 }
 
 function StageForm({ p, stages, onDone }: { p: PlantView; stages: SpeciesStage[]; onDone: () => void }) {
-  const set = useSetStage(p.id);
+  const set = useSingleFlight(useSetStage(p.id));
   const toast = useToast();
   const [stage, setStage] = useState<SpeciesStage>(p.stage.stage);
   return (
@@ -438,7 +441,7 @@ const currentTarget = (p: PlantView): PlacementTarget | null =>
   !p.placement ? null : p.placement.type === "site" ? { type: "site", id: p.placement.site_id } : { type: "vessel", id: p.placement.vessel_id };
 
 function MoveForm({ p, onDone }: { p: PlantView; onDone: (emptied: { id: string; name: string } | null) => void }) {
-  const move = useMovePlant(p.id);
+  const move = useSingleFlight(useMovePlant(p.id));
   const toast = useToast();
   const [target, setTarget] = useState<PlacementTarget | null>(currentTarget(p));
   return (
@@ -458,7 +461,7 @@ function MoveForm({ p, onDone }: { p: PlantView; onDone: (emptied: { id: string;
 }
 
 function EndForm({ plantId, onDone }: { plantId: string; onDone: (emptied: { id: string; name: string } | null) => void }) {
-  const end = useEndPlant(plantId);
+  const end = useSingleFlight(useEndPlant(plantId));
   const toast = useToast();
   const [status, setStatus] = useState<EndStatus>("dead");
   const [reason, setReason] = useState("");
@@ -487,7 +490,7 @@ function EndForm({ plantId, onDone }: { plantId: string; onDone: (emptied: { id:
 }
 
 function ArchivePrompt({ vessel, onDone }: { vessel: { id: string; name: string }; onDone: () => void }) {
-  const archive = useArchiveVessel();
+  const archive = useSingleFlight(useArchiveVessel());
   const toast = useToast();
   return (
     <>

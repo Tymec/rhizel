@@ -1,5 +1,5 @@
 import { type HarvestInput, type HarvestPatch, harvestStats, recordHarvestIds } from "@hydrocore/shared";
-import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, isNull, lt, sql } from "drizzle-orm";
 import type { Db } from "../db/client.js";
 import { harvest, healthIssue, healthScore, journalEntry, plant, treatment } from "../db/schema.js";
 import { ConflictError, HttpError, NotFoundError } from "../errors.js";
@@ -183,7 +183,7 @@ export async function patchJournal(db: Db, plantId: string, entryId: string, inp
   const set: Partial<typeof journalEntry.$inferInsert> = {};
   if (input.text !== undefined) set.text = input.text;
   if (input.at !== undefined) set.time = new Date(input.at);
-  const where = and(eq(journalEntry.id, entryId), eq(journalEntry.plantId, plantId));
+  const where = and(eq(journalEntry.id, entryId), eq(journalEntry.plantId, plantId), isNull(journalEntry.deletedAt));
   const [row] = Object.keys(set).length
     ? await db.update(journalEntry).set(set).where(where).returning()
     : await db.select().from(journalEntry).where(where);
@@ -191,12 +191,34 @@ export async function patchJournal(db: Db, plantId: string, entryId: string, inp
   return { id: row.id, time: row.time.toISOString(), text: row.text };
 }
 
-/** Deletes the entry and the photos attached to it (files removed after the commit). */
+/** How long a deleted journal entry (and its photos) can still be restored. */
+export const JOURNAL_UNDO_MS = 86_400_000;
+
+/** Hides the entry so Undo can restore it with its photos; entries deleted over a day ago are purged. */
 export async function deleteJournal(db: Db, photoDir: string, plantId: string, entryId: string): Promise<void> {
+  const rows = await db
+    .update(journalEntry)
+    .set({ deletedAt: new Date() })
+    .where(and(eq(journalEntry.id, entryId), eq(journalEntry.plantId, plantId), isNull(journalEntry.deletedAt)))
+    .returning({ id: journalEntry.id });
+  if (!rows.length) throw new NotFoundError("No such journal entry");
+  await purgeDeletedJournal(db, photoDir, new Date(Date.now() - JOURNAL_UNDO_MS));
+}
+
+export async function restoreJournal(db: Db, plantId: string, entryId: string): Promise<void> {
+  const rows = await db
+    .update(journalEntry)
+    .set({ deletedAt: null })
+    .where(and(eq(journalEntry.id, entryId), eq(journalEntry.plantId, plantId), isNotNull(journalEntry.deletedAt)))
+    .returning({ id: journalEntry.id });
+  if (!rows.length) throw new NotFoundError("No such deleted journal entry");
+}
+
+/** Removes entries deleted before `before`, their photo rows, then their files (after the commit). */
+export async function purgeDeletedJournal(db: Db, photoDir: string, before: Date): Promise<void> {
   const files = await db.transaction(async (tx) => {
-    const rows = await tx.delete(journalEntry).where(and(eq(journalEntry.id, entryId), eq(journalEntry.plantId, plantId))).returning({ id: journalEntry.id });
-    if (!rows.length) throw new NotFoundError("No such journal entry");
-    return deleteOwnedPhotos(tx, "journal", [entryId]);
+    const rows = await tx.delete(journalEntry).where(lt(journalEntry.deletedAt, before)).returning({ id: journalEntry.id });
+    return rows.length ? deleteOwnedPhotos(tx, "journal", rows.map((r) => r.id)) : [];
   });
   await removePhotoFiles(photoDir, files);
 }

@@ -160,7 +160,7 @@ export function useUndoEntry(id: string) {
   };
 }
 
-/** Re-creates a deleted entry from its timeline event (Undo after a delete). */
+/** Brings back a deleted entry from its timeline event (Undo after a delete): notes are restored, the rest re-created. */
 export function recreateEntry(id: string, e: TimelineEvent): Promise<unknown> | null {
   const d = e.data as Record<string, unknown>;
   const post = (path: string, json: unknown) => apiFetch(`${base(id)}${path}`, { method: "POST", json });
@@ -173,7 +173,8 @@ export function recreateEntry(id: string, e: TimelineEvent): Promise<unknown> | 
         ...(d.note ? { note: d.note } : {}),
       });
     case "journal":
-      return post("/journal", { at: e.time, text: d.text });
+      // Deleted notes are kept for a day, so Undo brings back the same entry with its photos.
+      return post(`/journal/${e.id.split(":")[1]}/restore`, {});
     case "health_score":
       return post("/health-scores", { at: e.time, score: d.score });
     case "treatment":

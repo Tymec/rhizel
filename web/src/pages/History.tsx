@@ -12,6 +12,7 @@ import { Sheet } from "../components/Sheet";
 import { eventText, TimelineList } from "../components/Timeline";
 import { useToast } from "../components/Toast";
 import { strings } from "../strings";
+import { useSingleFlight } from "../api/singleFlight";
 
 const FILTERS = {
   all: () => true,
@@ -78,7 +79,7 @@ const asHarvest = (e: TimelineEvent): Harvest => {
 
 /** One entry: its details, Edit (harvests and notes) and Delete entry with Undo. */
 export function EntrySheet({ plantId, event, onClose }: { plantId: string; event: TimelineEvent | null; onClose: () => void }) {
-  const del = useDeleteEntry(plantId);
+  const del = useSingleFlight(useDeleteEntry(plantId));
   const qc = useQueryClient();
   const toast = useToast();
   const [editing, setEditing] = useState<"harvest" | "journal" | null>(null);

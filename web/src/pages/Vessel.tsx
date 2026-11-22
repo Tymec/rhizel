@@ -10,6 +10,7 @@ import { Sheet } from "../components/Sheet";
 import { useToast } from "../components/Toast";
 import { strings } from "../strings";
 import { BatchForm, BatchRow } from "./Propagation";
+import { useSingleFlight } from "../api/singleFlight";
 
 export function Vessel() {
   const { id = "" } = useParams();
@@ -18,7 +19,7 @@ export function Vessel() {
   const plants = usePlants({ vessel_id: id });
   const species = useSpeciesList();
   const iconOf = useSpeciesIcons();
-  const patch = usePatchVessel(id);
+  const patch = useSingleFlight(usePatchVessel(id));
   const toast = useToast();
   const [sheet, setSheet] = useState<"batch" | "photo" | null>(null);
   if (!vessel.data) return <p className="page muted">{vessel.error ? errorText(vessel.error) : strings.loading}</p>;

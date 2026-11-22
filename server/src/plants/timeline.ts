@@ -1,5 +1,5 @@
 import { type PlantPlacement, recordHarvestIds, type TimelineEvent } from "@hydrocore/shared";
-import { and, eq, inArray, or, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import type { Db } from "../db/client.js";
 import { harvest, healthIssue, healthScore, journalEntry, photo, placement, plant, plantStage, site, system, systemLog, treatment, vessel } from "../db/schema.js";
 import { NotFoundError } from "../errors.js";
@@ -33,7 +33,7 @@ export async function plantTimeline(db: Db, plantId: string): Promise<TimelineEv
       .leftJoin(system, eq(system.id, site.systemId))
       .leftJoin(vessel, eq(vessel.id, placement.vesselId))
       .where(eq(placement.plantId, plantId)),
-    db.select().from(journalEntry).where(eq(journalEntry.plantId, plantId)),
+    db.select().from(journalEntry).where(and(eq(journalEntry.plantId, plantId), isNull(journalEntry.deletedAt))),
     db.select().from(healthIssue).where(eq(healthIssue.plantId, plantId)),
     db.select().from(healthScore).where(eq(healthScore.plantId, plantId)),
     db.select().from(harvest).where(eq(harvest.plantId, plantId)),

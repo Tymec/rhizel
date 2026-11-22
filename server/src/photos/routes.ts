@@ -3,7 +3,7 @@ import { mkdir, rename, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import multipart from "@fastify/multipart";
 import { type Photo, PHOTO_LIMITS, PHOTO_OWNER_TYPES, type PhotoOwnerType, PhotoPatchSchema, PhotoQuerySchema } from "@hydrocore/shared";
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, isNull } from "drizzle-orm";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 import type { Db } from "../db/client.js";
@@ -38,7 +38,8 @@ const OWNER_TABLES = {
 
 async function ownerExists(db: Db, type: PhotoOwnerType, id: string): Promise<boolean> {
   const table = OWNER_TABLES[type];
-  const [row] = await db.select({ id: table.id }).from(table).where(eq(table.id, id));
+  const where = type === "journal" ? and(eq(journalEntry.id, id), isNull(journalEntry.deletedAt)) : eq(table.id, id);
+  const [row] = await db.select({ id: table.id }).from(table).where(where);
   return !!row;
 }
 

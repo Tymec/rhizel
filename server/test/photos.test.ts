@@ -1,7 +1,9 @@
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
+import { eq } from "drizzle-orm";
 import sharp from "sharp";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { journalEntry } from "../src/db/schema.js";
 import { makeTestApp, type TestApp } from "./helpers.js";
 
 let t: TestApp;
@@ -148,12 +150,40 @@ describe("photos", () => {
     expect(join(t.photoDir)).toBeTruthy();
   });
 
-  it("deleting a journal entry removes its photos", async () => {
+  it("deleting a journal entry hides it and keeps its photos for undo", async () => {
     const j = (await api("POST", `/api/plants/${plantId}/journal`, { text: "Flowers" })).json();
     const p = await uploadOk(await rotatedJpeg(), "image/jpeg", { owner_type: "journal", owner_id: j.id });
+    const timelineIds = async () => (await api("GET", `/api/plants/${plantId}/timeline`)).json().map((e: { id: string }) => e.id);
     expect((await api("DELETE", `/api/plants/${plantId}/journal/${j.id}`)).statusCode).toBe(204);
-    expect((await readdir(t.photoDir, { recursive: true })).filter((f) => f.includes(p.id))).toEqual([]);
-    expect((await api("GET", `/api/photos?owner_type=journal&owner_id=${j.id}`)).json()).toEqual([]);
+    expect(await timelineIds()).not.toContain(`journal:${j.id}`);
+    expect(await timelineIds()).not.toContain(`photo:${p.id}`);
+    expect((await api("DELETE", `/api/plants/${plantId}/journal/${j.id}`)).statusCode).toBe(404);
+    expect((await api("PATCH", `/api/plants/${plantId}/journal/${j.id}`, { text: "x" })).statusCode).toBe(404);
+    expect((await upload(await rotatedJpeg(), "image/jpeg", { owner_type: "journal", owner_id: j.id })).statusCode).not.toBe(201);
+    expect((await readdir(t.photoDir, { recursive: true })).filter((f) => f.includes(p.id))).toHaveLength(2);
+
+    expect((await api("POST", `/api/plants/${plantId}/journal/${j.id}/restore`)).statusCode).toBe(204);
+    const tl = (await api("GET", `/api/plants/${plantId}/timeline`)).json();
+    const restored = tl.find((e: { id: string }) => e.id === `journal:${j.id}`);
+    expect(restored.data.text).toBe("Flowers");
+    expect(await timelineIds()).toContain(`photo:${p.id}`);
+    // Restoring an entry that isn't deleted is a 404.
+    expect((await api("POST", `/api/plants/${plantId}/journal/${j.id}/restore`)).statusCode).toBe(404);
+  });
+
+  it("purges entries deleted before the cutoff, with their photo files", async () => {
+    const old = (await api("POST", `/api/plants/${plantId}/journal`, { text: "Old" })).json();
+    const fresh = (await api("POST", `/api/plants/${plantId}/journal`, { text: "Fresh" })).json();
+    const p = await uploadOk(await rotatedJpeg(), "image/jpeg", { owner_type: "journal", owner_id: old.id });
+    const q = await uploadOk(await rotatedJpeg(), "image/jpeg", { owner_type: "journal", owner_id: fresh.id });
+    expect((await api("DELETE", `/api/plants/${plantId}/journal/${old.id}`)).statusCode).toBe(204);
+    await t.db.update(journalEntry).set({ deletedAt: new Date(Date.now() - 2 * 86_400_000) }).where(eq(journalEntry.id, old.id));
+    expect((await api("DELETE", `/api/plants/${plantId}/journal/${fresh.id}`)).statusCode).toBe(204);
+    const files = async (id: string) => (await readdir(t.photoDir, { recursive: true })).filter((f) => f.includes(id));
+    expect(await files(p.id)).toEqual([]);
+    expect(await files(q.id)).toHaveLength(2);
+    expect((await api("POST", `/api/plants/${plantId}/journal/${old.id}/restore`)).statusCode).toBe(404);
+    expect((await api("POST", `/api/plants/${plantId}/journal/${fresh.id}/restore`)).statusCode).toBe(204);
   });
 
   it("photos need a session", async () => {

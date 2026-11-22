@@ -11,6 +11,7 @@ import { Sheet } from "../components/Sheet";
 import { Stepper } from "../components/Stepper";
 import { useToast } from "../components/Toast";
 import { strings } from "../strings";
+import { useSingleFlight } from "../api/singleFlight";
 
 export function Batch() {
   const { id = "" } = useParams();
@@ -18,7 +19,7 @@ export function Batch() {
   const vessel = useVessel(batch.data?.vessel_id ?? "");
   const species = useSpeciesList();
   const iconOf = useSpeciesIcons();
-  const status = useSetBatchStatus(id);
+  const status = useSingleFlight(useSetBatchStatus(id));
   const toast = useToast();
   const [sheet, setSheet] = useState<"count" | "photo" | null>(null);
   if (!batch.data) return <p className="page muted">{batch.error ? errorText(batch.error) : strings.loading}</p>;
@@ -99,7 +100,7 @@ export function Batch() {
 }
 
 function CountForm({ id, sown, last, onDone }: { id: string; sown: number; last?: { sprouted: number; alive: number }; onDone: () => void }) {
-  const log = useLogCount(id);
+  const log = useSingleFlight(useLogCount(id));
   const toast = useToast();
   const [sprouted, setSprouted] = useState(last?.sprouted ?? 0);
   const [alive, setAlive] = useState(last?.alive ?? 0);

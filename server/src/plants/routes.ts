@@ -25,6 +25,7 @@ import {
   deleteHarvest,
   deleteHealthScore,
   deleteJournal,
+  restoreJournal,
   deleteTreatment,
   listHarvests,
   listHealthIssues,
@@ -102,6 +103,10 @@ export const plantRoutes: FastifyPluginAsyncZod = async (app) => {
   });
   app.delete("/api/plants/:id/journal/:entryId", { schema: { params: EntryParams } }, async (req, reply) => {
     await deleteJournal(db, app.config.photoDir, req.params.id, req.params.entryId);
+    return reply.code(204).send();
+  });
+  app.post("/api/plants/:id/journal/:entryId/restore", { schema: { params: EntryParams } }, async (req, reply) => {
+    await restoreJournal(db, req.params.id, req.params.entryId);
     return reply.code(204).send();
   });
   app.delete("/api/plants/:id/health-scores/:entryId", { schema: { params: EntryParams } }, async (req, reply) => {

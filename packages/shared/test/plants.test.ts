@@ -8,6 +8,7 @@ import {
   END_STATUSES,
   HarvestInputSchema,
   harvestStats,
+  harvestWeeks,
   recordHarvestIds,
   PlantInputSchema,
   type Species,
@@ -33,6 +34,13 @@ describe("startingStage", () => {
   });
   it("bought takes the chosen stage", () => {
     expect(startingStage({ stages: ["rooting", "growing", "dormant"] }, "bought", "growing")).toBe("growing");
+  });
+  it("bought or division without a choice starts grown, not at germinating", () => {
+    const fruiting = ["germinating", "rooting", "seedling", "vegetative", "flowering", "fruiting"] as const;
+    expect(startingStage({ stages: fruiting }, "bought")).toBe("vegetative");
+    expect(startingStage({ stages: fruiting }, "division")).toBe("vegetative");
+    expect(startingStage({ stages: ["rooting", "growing", "dormant"] }, "bought")).toBe("growing");
+    expect(startingStage({ stages: ["germinating", "rooting", "seedling"] }, "bought")).toBe("seedling");
   });
   it("a chosen stage the species lacks falls back to the first", () => {
     expect(startingStage({ stages: ["rooting", "growing"] }, "bought", "fruiting")).toBe("rooting");
@@ -73,6 +81,19 @@ describe("harvestStats", () => {
   it("no weights → null extremes", () => {
     expect(harvestStats([{ time: "2026-07-06T10:00:00Z", count: 1, weight_g: null }])).toMatchObject({ best_g: null, worst_g: null, average_g: null });
     expect(harvestStats([])).toMatchObject({ harvests: 0, per_week: [] });
+  });
+});
+
+describe("harvestWeeks", () => {
+  it("counts every week since the first harvest, not only weeks with one", () => {
+    expect(harvestWeeks("2026-07-06T10:00:00Z", "2026-07-06T20:00:00Z")).toBe(1);
+    expect(harvestWeeks("2026-07-06T10:00:00Z", "2026-07-12T23:00:00Z")).toBe(1);
+    expect(harvestWeeks("2026-07-06T10:00:00Z", "2026-07-13T10:00:00Z")).toBe(2);
+    expect(harvestWeeks("2026-07-06T10:00:00Z", "2026-08-31T10:00:00Z")).toBe(9);
+  });
+  it("never less than one week", () => {
+    expect(harvestWeeks(null, "2026-07-06T10:00:00Z")).toBe(1);
+    expect(harvestWeeks("2026-07-10T10:00:00Z", "2026-07-06T10:00:00Z")).toBe(1);
   });
 });
 

@@ -10,6 +10,7 @@ import { errorText } from "../components/SaveForm";
 import { Sheet } from "../components/Sheet";
 import { useToast } from "../components/Toast";
 import { strings } from "../strings";
+import { useSingleFlight } from "../api/singleFlight";
 
 const daysSince = (date: string) => Math.max(0, Math.floor((Date.now() - new Date(date).getTime()) / 86_400_000));
 
@@ -89,7 +90,7 @@ export function Propagation() {
 }
 
 function VesselForm({ onDone }: { onDone: () => void }) {
-  const create = useCreateVessel();
+  const create = useSingleFlight(useCreateVessel());
   const locations = useLocations();
   const toast = useToast();
   const [name, setName] = useState("");
@@ -139,7 +140,7 @@ function VesselForm({ onDone }: { onDone: () => void }) {
 }
 
 export function BatchForm({ vessels, vesselId, onDone }: { vessels: VesselView[]; vesselId?: string; onDone: () => void }) {
-  const create = useCreateBatch();
+  const create = useSingleFlight(useCreateBatch());
   const species = useSpeciesList();
   const toast = useToast();
   const [vessel, setVessel] = useState(vesselId ?? vessels[0]?.id ?? "");

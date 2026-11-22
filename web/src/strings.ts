@@ -45,7 +45,7 @@ export const strings = {
     today: "Today",
     plants: "Plants",
     places: "Places",
-    propagation: "Propagation",
+    propagation: "Propagate",
     settings: "Settings",
     species: "Species",
     notFound: "Page not found",

@@ -98,12 +98,30 @@ export const HealthScoreInputSchema = z.object({ score: z.number().int().min(1).
 export const JournalInputSchema = z.object({ at: TimeSchema.optional(), text: z.string().trim().min(1).max(5000) });
 export const JournalPatchSchema = JournalInputSchema.partial();
 
-/** Seed → germinating, cutting → rooting, bought/division → the chosen stage; the species' first stage if not allowed. */
+/**
+ * Seed → germinating, cutting → rooting, bought/division → the chosen stage, else an established one
+ * (vegetative or growing, else the last stage before those that only young plants have passed).
+ * Falls back to the species' first stage.
+ */
 export function startingStage(species: { stages: readonly SpeciesStage[] }, origin: PlantOrigin, chosen?: SpeciesStage): SpeciesStage {
   const byOrigin: Partial<Record<PlantOrigin, SpeciesStage>> = { seed: "germinating", cutting: "rooting" };
   const preferred = chosen ?? byOrigin[origin];
   if (preferred && species.stages.includes(preferred)) return preferred;
+  if (!chosen && (origin === "bought" || origin === "division")) {
+    const grown = species.stages.find((s) => s === "vegetative" || s === "growing");
+    if (grown) return grown;
+    const young: readonly SpeciesStage[] = ["germinating", "rooting"];
+    const past = species.stages.find((s) => !young.includes(s));
+    if (past) return past;
+  }
   return species.stages[0]!;
+}
+
+/** Weeks from the first harvest to `until` (now, or the plant's end), counting the first week; at least 1. */
+export function harvestWeeks(firstHarvest: string | null, until: string): number {
+  if (!firstHarvest) return 1;
+  const days = (Date.parse(until) - Date.parse(firstHarvest)) / 86_400_000;
+  return Math.max(1, Math.floor(days / 7) + 1);
 }
 
 /** Shallow merge: species default, species stage, overrides default, overrides stage. */

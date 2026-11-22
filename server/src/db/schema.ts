@@ -313,6 +313,8 @@ export const journalEntry = pgTable(
     plantId: uuid("plant_id").notNull().references(() => plant.id),
     time: ts("time").notNull(),
     text: text("text").notNull(),
+    /** Set on delete; the entry can be restored (Undo) until it's purged a day later, photos included. */
+    deletedAt: ts("deleted_at"),
   },
   (t) => [index("journal_entry_plant_idx").on(t.plantId, t.time)],
 );
