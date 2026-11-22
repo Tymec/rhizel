@@ -1,6 +1,8 @@
 import type { SystemView } from "@hydrocore/shared";
-import { Link, useParams } from "react-router";
-import { useCreateRack, useLocation, useRacks, useSystems } from "../api/queries";
+import { useState } from "react";
+import { Link, useNavigate, useParams } from "react-router";
+import { useCreateRack, useDeleteLocation, useLocation, useRacks, useSystems, useVessels } from "../api/queries";
+import { useSingleFlight } from "../api/singleFlight";
 import { TextField } from "../components/fields";
 import { errorText, SaveForm } from "../components/SaveForm";
 import { strings } from "../strings";
@@ -28,6 +30,7 @@ export function Room() {
   const racks = useRacks(locationId);
   const systems = useSystems({ location_id: locationId });
   const createRack = useCreateRack();
+  const vessels = useVessels({ location_id: locationId });
 
   if (!room.data) return <p className="page muted">{room.error ? errorText(room.error) : strings.loading}</p>;
   const all = systems.data ?? [];
@@ -70,6 +73,40 @@ export function Room() {
           render={(v, set) => <TextField label={strings.places.rackName} value={v.name} onChange={(name) => set({ name })} />}
         />
       </details>
+
+      {racks.data && systems.data && vessels.data && (
+        <DeleteRoom id={locationId} name={room.data.name} empty={!racks.data.length && !systems.data.length && !vessels.data.length} />
+      )}
     </section>
+  );
+}
+
+/** Only an empty room can go; the server also refuses one with retired systems or archived vessels and says why. */
+function DeleteRoom({ id, name, empty }: { id: string; name: string; empty: boolean }) {
+  const del = useSingleFlight(useDeleteLocation());
+  const navigate = useNavigate();
+  const [asking, setAsking] = useState(false);
+  if (!empty) return <p className="muted small">{strings.places.deleteRoomBlocked}</p>;
+  if (!asking)
+    return (
+      <button type="button" className="button-danger" onClick={() => setAsking(true)}>
+        {strings.places.deleteRoom}
+      </button>
+    );
+  return (
+    <div className="card stack-tight">
+      <p>{strings.places.deleteRoomAsk(name)}</p>
+      {del.error && (
+        <p className="form-error" role="alert">
+          {errorText(del.error)}
+        </p>
+      )}
+      <button type="button" className="button-danger" disabled={del.isPending} onClick={() => del.mutate(id, { onSuccess: () => navigate("/places", { replace: true }) })}>
+        {strings.places.deleteRoomConfirm}
+      </button>
+      <button type="button" className="button-soft" onClick={() => setAsking(false)}>
+        {strings.actions.cancel}
+      </button>
+    </div>
   );
 }

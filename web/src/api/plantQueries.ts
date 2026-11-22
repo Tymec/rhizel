@@ -99,6 +99,18 @@ export function useMovePlant(id: string) {
   });
 }
 
+/** Moves any plant (chosen at call time) to a place, e.g. from an empty spot on a system. */
+export function usePlacePlant() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ plantId, target }: { plantId: string; target: PlacementTarget }) => apiFetch<Moved>(`${base(plantId)}/move`, { method: "POST", json: { target } }),
+    onSettled: (_r, _e, v) => {
+      refresh(qc, v.plantId);
+      invalidatePlaces(qc);
+    },
+  });
+}
+
 export function useEndPlant(id: string) {
   const qc = useQueryClient();
   return useMutation({

@@ -12,7 +12,7 @@ import {
   SystemPatchSchema,
   SystemQuerySchema,
 } from "@hydrocore/shared";
-import { and, asc, count, eq, ne, type SQL } from "drizzle-orm";
+import { and, asc, count, eq, ne, type SQL, sql } from "drizzle-orm";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { location, rack, system, vessel } from "../db/schema.js";
@@ -47,6 +47,13 @@ export const placesRoutes: FastifyPluginAsyncZod = async (app) => {
 
   // ------------------------------------------------------------------------------------ locations
 
+  /** Room names are unique ignoring case (names arrive trimmed). */
+  const roomNameFree = async (name: string, exceptId?: string) => {
+    const same = sql`lower(${location.name}) = lower(${name})`;
+    const [row] = await db.select({ id: location.id }).from(location).where(exceptId ? and(same, ne(location.id, exceptId)) : same);
+    if (row) throw new ConflictError(`There's already a room called “${name}”`);
+  };
+
   app.get("/api/locations", async () => {
     const rows = await db.select().from(location).orderBy(asc(location.sort), asc(location.name));
     return rows.map(locationView);
@@ -59,6 +66,7 @@ export const placesRoutes: FastifyPluginAsyncZod = async (app) => {
   });
 
   app.post("/api/locations", { schema: { body: LocationInputSchema } }, async (req, reply) => {
+    await roomNameFree(req.body.name);
     const [row] = await db
       .insert(location)
       .values({ name: req.body.name, sort: req.body.sort ?? 0, notes: req.body.notes ?? null })
@@ -67,6 +75,7 @@ export const placesRoutes: FastifyPluginAsyncZod = async (app) => {
   });
 
   app.patch("/api/locations/:id", { schema: { params: IdParams, body: LocationPatchSchema } }, async (req) => {
+    if (req.body.name !== undefined) await roomNameFree(req.body.name, req.params.id);
     // Drizzle refuses an empty SET, so an empty body is a plain read.
     const [row] =
       Object.keys(req.body).length === 0
@@ -85,7 +94,7 @@ export const placesRoutes: FastifyPluginAsyncZod = async (app) => {
       // Archived vessels count too: they keep their history.
       const [vessels] = await tx.select({ n: count() }).from(vessel).where(eq(vessel.locationId, row.id));
       if (racks!.n > 0 || systems!.n > 0 || vessels!.n > 0) {
-        throw new ConflictError("Move or delete the racks, systems and vessels in this room first");
+        throw new ConflictError("This room still has racks, systems or vessels (retired and archived ones count too), so it can't be deleted");
       }
       await tx.delete(location).where(eq(location.id, row.id));
     });

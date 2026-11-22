@@ -1,0 +1,64 @@
+import { screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { Room } from "../src/pages/Room";
+import { strings } from "../src/strings";
+import { ROOM, system } from "./fixtures";
+import { mockApi, renderAt } from "./render";
+
+afterEach(() => vi.unstubAllGlobals());
+
+function api(extra: Record<string, unknown> = {}) {
+  return mockApi({
+    [`GET /api/locations/${ROOM.id}`]: ROOM,
+    "GET /api/racks": [],
+    "GET /api/systems": [],
+    "GET /api/vessels": [],
+    ...extra,
+  });
+}
+const open = () => renderAt(<Room />, { path: "/places/:locationId", url: `/places/${ROOM.id}` });
+
+describe("Room page", () => {
+  it("an empty room can be deleted after a confirm", async () => {
+    const user = userEvent.setup();
+    const calls = api({ [`DELETE /api/locations/${ROOM.id}`]: undefined });
+    open();
+    await user.click(await screen.findByRole("button", { name: strings.places.deleteRoom }));
+    expect(calls.some((c) => c.method === "DELETE")).toBe(false);
+    await user.click(screen.getByRole("button", { name: strings.places.deleteRoomConfirm }));
+    await waitFor(() => expect(calls.some((c) => c.method === "DELETE" && c.path === `/api/locations/${ROOM.id}`)).toBe(true));
+    expect(await screen.findByText("elsewhere")).toBeInTheDocument();
+  });
+
+  it("a room with systems explains instead of offering delete", async () => {
+    api({ "GET /api/systems": [system()] });
+    open();
+    expect(await screen.findByText(strings.places.deleteRoomBlocked)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: strings.places.deleteRoom })).toBeNull();
+  });
+
+  it("shows the server's reason when the delete is refused", async () => {
+    const user = userEvent.setup();
+    mockApi({
+      [`GET /api/locations/${ROOM.id}`]: ROOM,
+      "GET /api/racks": [],
+      "GET /api/systems": [],
+      "GET /api/vessels": [],
+    });
+    const fetchMock = vi.mocked(fetch);
+    const real = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation(async (input, init) =>
+      init?.method === "DELETE"
+        ? new Response(JSON.stringify({ error: { code: "conflict", message: "This room still has racks, systems or vessels" } }), {
+            status: 409,
+            headers: { "content-type": "application/json" },
+          })
+        : real(input, init),
+    );
+    open();
+    await user.click(await screen.findByRole("button", { name: strings.places.deleteRoom }));
+    await user.click(screen.getByRole("button", { name: strings.places.deleteRoomConfirm }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("This room still has racks");
+  });
+});

@@ -34,7 +34,6 @@ export const strings = {
     network: "Couldn't reach the server. Your changes are still here — try again.",
     unauthorized: "Wrong password, or you've been logged out.",
     internal: "Something went wrong on the server. Your changes are still here — try again.",
-    conflict: "That already exists.",
     not_found: "This no longer exists.",
   } as Record<string, string | undefined> & { network: string; unauthorized: string; internal: string },
   login: {
@@ -301,6 +300,10 @@ export const strings = {
     addSystem: "Add system",
     noSystems: "No systems yet.",
     emptyRack: "Nothing in this rack yet.",
+    deleteRoom: "Delete room",
+    deleteRoomAsk: (name: string) => `Delete “${name}”? This can't be undone.`,
+    deleteRoomConfirm: "Delete for good",
+    deleteRoomBlocked: "Only an empty room can be deleted.",
   },
   systemTypes: {
     dwc: "DWC bucket / box",
@@ -334,6 +337,10 @@ export const strings = {
     sites: "Sites",
     edit: "Edit name and notes",
     unknownRoom: "Pick a room first.",
+    putHere: "Put a plant here",
+    loosePlants: "Plants without a place",
+    noLoosePlants: "Every plant already has a place.",
+    newPlantHere: "New plant here",
   },
   container: {
     title: "Container",

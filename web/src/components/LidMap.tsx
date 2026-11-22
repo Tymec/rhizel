@@ -13,13 +13,15 @@ type Props = {
   here?: string;
   size: "full" | "mini";
   linkTo?: (plantId: string) => string;
+  /** Makes empty spots tappable (full size only). */
+  onEmpty?: (siteKey: string) => void;
 };
 
 const MINI_BOX = 96;
 const MINI_GAP = 5;
 
 /** The lid seen from above: one hole per site (UI design §6.5). */
-export function LidMap({ layout, occupants, keys, here, size, linkTo = (id) => `/plants/${id}` }: Props) {
+export function LidMap({ layout, occupants, keys, here, size, linkTo = (id) => `/plants/${id}`, onEmpty }: Props) {
   const all = keys ?? siteKeys(layout);
   const cols = layout.type === "grid" ? layout.cols : 1;
   const rows = layout.type === "grid" ? layout.rows : 1;
@@ -34,7 +36,11 @@ export function LidMap({ layout, occupants, keys, here, size, linkTo = (id) => `
           const first = occupants[key]?.[0];
           const label = siteLabel(layout, key);
           const style = { width: hole, height: hole };
-          if (!first) return <span key={key} className="hole hole-empty" style={style} aria-label={mini ? undefined : `${label || strings.lid.spot}, ${strings.lid.empty}`} />;
+          if (!first) {
+            const name = `${label || strings.lid.spot}, ${strings.lid.empty}`;
+            if (onEmpty && !mini) return <button key={key} type="button" className="hole hole-empty hole-add" style={style} aria-label={name} onClick={() => onEmpty(key)} />;
+            return <span key={key} className="hole hole-empty" style={style} aria-label={mini ? undefined : name} />;
+          }
           const cls = `hole hole-full${first.id === here ? " hole-here" : ""}`;
           const glyph = <PlantGlyph name={first.icon} size={Math.round(hole * 0.56)} />;
           if (mini)

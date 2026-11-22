@@ -1,6 +1,7 @@
-import { siteKeys, type SystemView } from "@hydrocore/shared";
+import { siteKeys, siteLabel, type SystemView } from "@hydrocore/shared";
 import { useState } from "react";
-import { useParams } from "react-router";
+import { Link, useParams } from "react-router";
+import { usePlacePlant } from "../api/plantQueries";
 import { useChangeLayout, useLeakTest, useLocation, usePatchSystem, usePlants, useRetireSystem, useSpeciesIcons, useSystem } from "../api/queries";
 import { Icon } from "../components/icons";
 import { TopBar } from "../components/kit";
@@ -22,6 +23,7 @@ export function System() {
   const iconOf = useSpeciesIcons();
   const [menu, setMenu] = useState(false);
   const [panel, setPanel] = useState<Panel | null>(null);
+  const [spot, setSpot] = useState<string | null>(null);
   const room = useLocation(system.data?.location_id ?? "");
   if (!system.data) return <p className="page muted">{system.error ? errorText(system.error) : strings.loading}</p>;
   const s = system.data;
@@ -75,7 +77,12 @@ export function System() {
         keys={s.sites.filter((x) => x.status === "active").map((x) => x.site_key)}
         occupants={occupantsBySite(plants.data, s.id, iconOf)}
         size="full"
+        onEmpty={retired ? undefined : setSpot}
       />
+
+      <Sheet open={spot !== null} title={strings.system.putHere} sub={spot ? siteLabel(s.layout, spot) || undefined : undefined} onClose={() => setSpot(null)}>
+        {spot && <PutHere s={s} siteKey={spot} onDone={() => setSpot(null)} />}
+      </Sheet>
 
       <Sheet open={menu} title={s.name} onClose={() => setMenu(false)}>
         <div className="menu-list">
@@ -264,6 +271,41 @@ function RetireForm({ s, onDone }: { s: SystemView; onDone: () => void }) {
           {strings.retire.action}
         </button>
       )}
+    </div>
+  );
+}
+
+/** From an empty spot: place a plant that has no place yet, or start a new one here. */
+function PutHere({ s, siteKey, onDone }: { s: SystemView; siteKey: string; onDone: () => void }) {
+  const all = usePlants();
+  const place = useSingleFlight(usePlacePlant());
+  const site = s.sites.find((x) => x.site_key === siteKey);
+  if (!site) return null;
+  const loose = (all.data ?? []).filter((p) => p.placement === null);
+  return (
+    <div className="stack-tight">
+      <span className="field-label">{strings.system.loosePlants}</span>
+      {all.data && !loose.length && <p className="muted small">{strings.system.noLoosePlants}</p>}
+      {loose.map((p) => (
+        <button
+          key={p.id}
+          type="button"
+          className="button-soft"
+          disabled={place.isPending}
+          onClick={() => place.mutate({ plantId: p.id, target: { type: "site", id: site.id } }, { onSuccess: onDone })}
+        >
+          {p.name}
+          {p.cultivar ? ` · ${p.cultivar}` : ""}
+        </button>
+      ))}
+      {place.error && (
+        <p className="form-error" role="alert">
+          {errorText(place.error)}
+        </p>
+      )}
+      <Link className="button-main" to={`/plants/new?site=${site.id}`}>
+        {strings.system.newPlantHere}
+      </Link>
     </div>
   );
 }

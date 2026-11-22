@@ -333,3 +333,8 @@ h1 { font-weight: 800; }
 .row-warn { background: var(--warn-bg); }
 .tone-danger { color: var(--danger); }
 .bulk-file-errors { padding-left: 2rem; }
+.list-flush { margin: 0; }
+.stack > .page-title { margin-bottom: 0; }
+a.button-main { display: grid; place-items: center; text-decoration: none; }
+.hole-add { background: none; padding: 0; cursor: pointer; font: inherit; }
+.hole-add:hover, .hole-add:focus-visible { border-color: var(--accent); }

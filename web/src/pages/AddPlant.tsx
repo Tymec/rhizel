@@ -1,5 +1,5 @@
 import { type PlacementTarget, PLANT_ORIGINS, type PlantOrigin, type SpeciesStage, startingStage } from "@hydrocore/shared";
-import { useNavigate } from "react-router";
+import { useNavigate, useSearchParams } from "react-router";
 import { type SpeciesView, useCreatePlant, useSpeciesList } from "../api/queries";
 import { SelectField, TextArea, TextField } from "../components/fields";
 import { PageTitle, Segmented, TopBar } from "../components/kit";
@@ -34,6 +34,9 @@ export function AddPlant() {
 
 function AddPlantForm({ species }: { species: SpeciesView[] }) {
   const create = useCreatePlant();
+  // Opened from an empty spot on a system: ?site=<site id>.
+  const [params] = useSearchParams();
+  const site = params.get("site");
   const navigate = useNavigate();
   const find = (id: string) => species.find((s) => s.id === id) ?? species[0]!;
   const first = species[0]!;
@@ -44,7 +47,7 @@ function AddPlantForm({ species }: { species: SpeciesView[] }) {
     origin: "bought",
     stage: startingStage(first, "bought"),
     acquired: today(),
-    target: null,
+    target: site ? { type: "site", id: site } : null,
     notes: "",
   };
 

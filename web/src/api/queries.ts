@@ -64,6 +64,14 @@ export function useCreateLocation() {
   });
 }
 
+export function useDeleteLocation() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => apiFetch<void>(`/api/locations/${id}`, { method: "DELETE" }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: keys.locations }),
+  });
+}
+
 export function useRacks(locationId: string | undefined) {
   return useQuery({
     queryKey: keys.racks(locationId),

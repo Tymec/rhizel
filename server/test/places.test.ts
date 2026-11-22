@@ -145,6 +145,18 @@ describe("rooms and racks", () => {
     expect((await api("GET", `/api/locations/${room}`)).statusCode).toBe(404);
   });
 
+  it("room names are unique, ignoring case and spaces around them", async () => {
+    const first = (await api("POST", "/api/locations", { name: "Balcony" })).json().id;
+    const dup = await api("POST", "/api/locations", { name: "  balcony " });
+    expect(dup.statusCode).toBe(409);
+    expect(dup.json().error.message).toBe("There's already a room called “balcony”");
+    const other = (await api("POST", "/api/locations", { name: "Attic" })).json().id;
+    expect((await api("PATCH", `/api/locations/${other}`, { name: "BALCONY" })).statusCode).toBe(409);
+    // Keeping its own name (or changing its case) is fine.
+    expect((await api("PATCH", `/api/locations/${first}`, { name: "Balcony" })).statusCode).toBe(200);
+    expect((await api("PATCH", `/api/locations/${first}`, { name: "BALCONY" })).statusCode).toBe(200);
+  });
+
   it("won't delete a rack that has any systems", async () => {
     const r = await rack(roomA);
     const s = await create(soilPot({ rack_id: r }));

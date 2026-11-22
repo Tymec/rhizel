@@ -14,7 +14,7 @@ export function Settings() {
     setChoice(a);
   };
   return (
-    <section className="page">
+    <section className="page stack">
       <PageTitle title={strings.pages.settings} />
       <div className="kit-card kit-card-pad settings-row">
         <span className="field-label">{strings.settings.appearance}</span>
@@ -25,7 +25,7 @@ export function Settings() {
           options={APPEARANCES.map((a) => ({ value: a, label: strings.settings.appearanceOptions[a] }))}
         />
       </div>
-      <ul className="list">
+      <ul className="list list-flush">
         <li>
           <Link to="/settings/species" className="list-item">
             <span>{strings.settings.species}</span>

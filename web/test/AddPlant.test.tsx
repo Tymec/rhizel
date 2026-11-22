@@ -46,6 +46,16 @@ describe("AddPlant", () => {
     expect(within(where).queryByRole("option", { name: /R1C1/ })).toBeNull();
   });
 
+  it("starts at the spot it was opened from", async () => {
+    const user = userEvent.setup();
+    const calls = mockApi({ ...base, "POST /api/plants": plant() });
+    renderAt(<AddPlant />, { path: "/plants/new", url: "/plants/new?site=s1" });
+    await screen.findByRole("option", { name: /Monstera/ });
+    await user.type(screen.getByLabelText(strings.plants.name), "Basil");
+    await user.click(screen.getByRole("button", { name: strings.plants.add }));
+    await waitFor(() => expect(calls.find((c) => c.method === "POST")?.body).toMatchObject({ target: { type: "site", id: "s1" } }));
+  });
+
   it("keeps input when the save fails", async () => {
     const user = userEvent.setup();
     await openAdd();
