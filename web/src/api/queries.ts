@@ -60,7 +60,16 @@ export function useCreateLocation() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (body: { name: string }) => apiFetch<Location>("/api/locations", { method: "POST", json: body }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: keys.locations }),
+    // Optimistic (UI design §11.4): the room shows at once and goes again if the server refuses.
+    onMutate: async (body) => {
+      await qc.cancelQueries({ queryKey: keys.locations });
+      const before = qc.getQueryData<Location[]>(keys.locations);
+      const pending = { id: `pending:${body.name}`, name: body.name, sort: Number.MAX_SAFE_INTEGER, notes: null, created_at: new Date().toISOString() } as Location;
+      qc.setQueryData<Location[]>(keys.locations, (old) => [...(old ?? []), pending]);
+      return { before };
+    },
+    onError: (_e, _b, ctx) => qc.setQueryData(keys.locations, ctx?.before),
+    onSettled: () => qc.invalidateQueries({ queryKey: keys.locations }),
   });
 }
 

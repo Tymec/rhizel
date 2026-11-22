@@ -10,6 +10,9 @@ const strings_stages: Record<string, string> = {
   growing: "Growing",
   dormant: "Dormant",
 };
+/** "1 room", "3 rooms". */
+const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
 export const strings = {
   appName: "hydro-core",
   breadcrumb: "Breadcrumb",
@@ -309,6 +312,16 @@ export const strings = {
     deleteRoomConfirm: "Delete for good",
     deleteRoomBlocked: "Only an empty room can be deleted. Move its systems and vessels to another room first (Edit on each one).",
     vessels: "Propagation",
+    saveRoom: "Save room",
+    summary: (rooms: number, systems: number, vessels: number, plants: number) =>
+      [count(rooms, "room"), count(systems, "system"), count(vessels, "vessel"), count(plants, "plant")].join(" · "),
+    summaryShort: (rooms: number, plants: number) => `${count(rooms, "room")} · ${count(plants, "plant")}`,
+    roomMeta: (systems: number, vessels: number, plants: number) =>
+      [systems && count(systems, "system"), vessels && count(vessels, "vessel"), plants && count(plants, "plant")].filter(Boolean).join(" · ") || "Empty",
+    emptyRoom: "Nothing here yet. Add a system (tote, tower, pot) or a propagation vessel.",
+    vesselTag: "Vessel",
+    vesselCount: (plants: number, batches: number) =>
+      [plants && count(plants, "plant"), batches && count(batches, "seed batch", "seed batches")].filter(Boolean).join(" · ") || "Empty",
   },
   systemTypes: {
     dwc: "DWC bucket / box",

@@ -7,6 +7,15 @@ import { ToastProvider } from "../src/components/Toast";
 
 type Handler = (body: unknown, url: URL) => unknown;
 
+class HttpError {
+  constructor(
+    readonly status: number,
+    readonly body: unknown,
+  ) {}
+}
+/** A handler result that answers with an error status, e.g. httpError(409, "Taken"). */
+export const httpError = (status: number, message: string, code = "conflict") => new HttpError(status, { error: { code, message } });
+
 /** Stubs fetch with "METHOD /path" handlers (query string ignored for matching). Returns the call log. */
 export function mockApi(routes: Record<string, unknown>) {
   const calls: { method: string; path: string; body: unknown }[] = [];
@@ -25,8 +34,9 @@ export function mockApi(routes: Record<string, unknown>) {
           headers: { "content-type": "application/json" },
         });
       }
-      const result = typeof handler === "function" ? (handler as Handler)(body, url) : handler;
+      const result = await (typeof handler === "function" ? (handler as Handler)(body, url) : handler);
       if (result === undefined) return new Response(null, { status: 204 });
+      if (result instanceof HttpError) return new Response(JSON.stringify(result.body), { status: result.status, headers: { "content-type": "application/json" } });
       return new Response(JSON.stringify(result), { status: 200, headers: { "content-type": "application/json" } });
     }),
   );

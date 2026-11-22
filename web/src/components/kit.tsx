@@ -8,6 +8,24 @@ export function Card({ children, pad = false, className = "" }: { children: Reac
   return <div className={`kit-card${pad ? " kit-card-pad" : ""}${className ? ` ${className}` : ""}`}>{children}</div>;
 }
 
+type PanelProps = { label: string; title: ReactNode; meta?: ReactNode; action?: ReactNode; children: ReactNode };
+
+/** A group panel (a room on Places, a vessel on Propagate; UI design §11.3). The action sits in the header on wide screens and as a row at the bottom on the phone. */
+export function Panel({ label, title, meta, action, children }: PanelProps) {
+  const wide = useWide();
+  return (
+    <section aria-label={label} className="panel group-panel">
+      <div className="panel-head">
+        <div className="panel-title">{title}</div>
+        {meta && <span className="panel-meta">{meta}</span>}
+        {wide && action && <span className="panel-action">{action}</span>}
+      </div>
+      <div className="panel-body">{children}</div>
+      {!wide && action && <div className="panel-foot">{action}</div>}
+    </section>
+  );
+}
+
 export function GroupHeader({ title, sub, count }: { title: ReactNode; sub?: ReactNode; count?: number }) {
   return (
     <div className="group-h">

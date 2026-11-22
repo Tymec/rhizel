@@ -1,13 +1,18 @@
-import type { PlantView, SystemView } from "@hydrocore/shared";
+import type { PlantView, SystemView, VesselView } from "@hydrocore/shared";
+import { type CSSProperties, useState } from "react";
 import { Link } from "react-router";
-import { useCreateLocation, useLocations, usePlants, useSpeciesIcons, useSystems } from "../api/queries";
+import { useCreateLocation, useLocations, usePlants, useSpeciesIcons, useSystems, useVessels } from "../api/queries";
+import { useSingleFlight } from "../api/singleFlight";
 import { TextField } from "../components/fields";
 import { Icon } from "../components/icons";
-import { Card, GroupHeader, PageTitle } from "../components/kit";
+import { Panel } from "../components/kit";
 import { LidMap, type Occupant } from "../components/LidMap";
 import { PlantIcon } from "../components/PlantIcon";
-import { errorText, SaveForm } from "../components/SaveForm";
+import { errorText } from "../components/SaveForm";
+import { Sheet } from "../components/Sheet";
+import { Skeleton } from "../components/Skeleton";
 import { strings } from "../strings";
+import { useWide } from "../useWide";
 
 /** Plants per site key, for the lid maps. */
 export function occupantsBySite(plants: PlantView[] | undefined, systemId: string, iconOf: ReturnType<typeof useSpeciesIcons>) {
@@ -59,51 +64,141 @@ function PlaceCard({ s, plants, iconOf }: { s: SystemView; plants: PlantView[] |
   );
 }
 
+/** A propagation vessel in a room panel: same card shape, tagged "Vessel" (UI design §11.5). */
+function VesselCard({ v, plants, iconOf }: { v: VesselView; plants: PlantView[] | undefined; iconOf: ReturnType<typeof useSpeciesIcons> }) {
+  const here = (plants ?? []).filter((p) => p.placement?.type === "vessel" && p.placement.vessel_id === v.id);
+  return (
+    <Link to={`/vessels/${v.id}`} className="place-card">
+      <span className="place-card-pic">
+        <span className="place-card-icons">
+          {here.slice(0, 4).map((p) => (
+            <PlantIcon key={p.id} icon={iconOf(p.species.id)} photoUrl={p.photo_thumb} label={p.name} />
+          ))}
+        </span>
+      </span>
+      <span className="place-card-text">
+        <span className="place-card-name">
+          <b className="ellipsis">{v.name}</b>
+          <span className="badge badge-plain">{strings.places.vesselTag}</span>
+        </span>
+        <span className="ellipsis muted">
+          {strings.propagation.kinds[v.kind]} · {strings.propagation.media[v.medium]}
+        </span>
+        <span className="ellipsis muted tabular">{strings.places.vesselCount(v.plant_count, v.active_batches)}</span>
+      </span>
+    </Link>
+  );
+}
+
+function AddRoomForm({ onDone }: { onDone: () => void }) {
+  const create = useSingleFlight(useCreateLocation());
+  const [name, setName] = useState("");
+  return (
+    <>
+      <TextField label={strings.places.roomName} value={name} onChange={setName} />
+      {create.error && (
+        <p className="form-error" role="alert">
+          {errorText(create.error)}
+        </p>
+      )}
+      <button type="button" className="button-main" disabled={!name.trim() || create.isPending} onClick={() => create.mutate({ name: name.trim() }, { onSuccess: onDone })}>
+        {strings.places.saveRoom}
+      </button>
+    </>
+  );
+}
+
+/** One panel per room with its systems and vessels as uniform cards (UI design §11.5). */
 export function Places() {
+  const wide = useWide();
   const locations = useLocations();
   const systems = useSystems();
+  const vessels = useVessels();
   const plants = usePlants();
   const iconOf = useSpeciesIcons();
-  const create = useCreateLocation();
+  const [adding, setAdding] = useState(false);
+  const liveSystems = systems.data?.filter((s) => s.status !== "retired") ?? [];
+  const liveVessels = vessels.data?.filter((v) => v.status === "active") ?? [];
+  const alive = plants.data?.filter((p) => p.status === "alive") ?? [];
+  const rooms = locations.data ?? [];
+  const summary = wide
+    ? strings.places.summary(rooms.length, liveSystems.length, liveVessels.length, alive.length)
+    : strings.places.summaryShort(rooms.length, alive.length);
 
   return (
     <section className="page stack">
-      <PageTitle title={strings.pages.places} />
+      <header className="page-head">
+        <div className="page-head-main">
+          <h1>{strings.pages.places}</h1>
+          {locations.data && <p className="muted">{summary}</p>}
+        </div>
+        {wide ? (
+          <button type="button" className="button-outline" onClick={() => setAdding(true)}>
+            <Icon name="plus" size={18} />
+            {strings.places.addRoom}
+          </button>
+        ) : (
+          <button type="button" className="square-button" aria-label={strings.places.addRoom} onClick={() => setAdding(true)}>
+            <Icon name="plus" size={20} />
+          </button>
+        )}
+      </header>
       {locations.error && <p className="form-error">{errorText(locations.error)}</p>}
+      {!locations.data && !locations.error && <Skeleton kind="cards" rows={3} />}
       {locations.data?.length === 0 && <p className="muted">{strings.places.noRooms}</p>}
-      {locations.data?.map((l) => {
-        const here = systems.data?.filter((s) => s.location_id === l.id) ?? [];
-        return (
-          <div key={l.id}>
-            <GroupHeader
-              title={
-                <Link to={`/places/${l.id}`} className="group-h-link">
-                  {l.name}
-                  <Icon name="forward" size={18} />
-                </Link>
-              }
-              count={here.length}
-            />
-            <div className="place-cards">
-              {here.map((s) => (
-                <PlaceCard key={s.id} s={s} plants={plants.data} iconOf={iconOf} />
-              ))}
-              <Link to={`/systems/new?location_id=${l.id}`} className="button-soft place-add">
-                {strings.places.addSystem}
-              </Link>
+      <div className="stack stagger">
+        {rooms.map((l, i) => {
+          const sys = liveSystems.filter((s) => s.location_id === l.id);
+          const ves = liveVessels.filter((v) => v.location_id === l.id);
+          const inRoom = alive.filter((p) => p.placement?.location_id === l.id).length;
+          const pending = l.id.startsWith("pending:");
+          return (
+            <div key={l.id} style={{ "--i": i } as CSSProperties}>
+              <Panel
+                label={l.name}
+                title={
+                  pending ? (
+                    <span className="panel-name">{l.name}</span>
+                  ) : (
+                    <Link to={`/places/${l.id}`} className="panel-name">
+                      {l.name}
+                      <Icon name="forward" size={18} />
+                    </Link>
+                  )
+                }
+                meta={strings.places.roomMeta(sys.length, ves.length, inRoom)}
+                action={
+                  !pending && (
+                    <Link to={`/systems/new?location_id=${l.id}`} className="text-button">
+                      <Icon name="plus" size={16} />
+                      {strings.places.addSystem}
+                    </Link>
+                  )
+                }
+              >
+                {sys.length + ves.length === 0 ? (
+                  <div className="empty-box">
+                    <Icon name="places" size={26} />
+                    <span>{strings.places.emptyRoom}</span>
+                  </div>
+                ) : (
+                  <div className="place-cards">
+                    {sys.map((s) => (
+                      <PlaceCard key={s.id} s={s} plants={plants.data} iconOf={iconOf} />
+                    ))}
+                    {ves.map((v) => (
+                      <VesselCard key={v.id} v={v} plants={plants.data} iconOf={iconOf} />
+                    ))}
+                  </div>
+                )}
+              </Panel>
             </div>
-          </div>
-        );
-      })}
-      <details className="kit-card kit-card-pad">
-        <summary>{strings.places.addRoom}</summary>
-        <SaveForm
-          initial={{ name: "" }}
-          canSubmit={(v) => v.name.trim() !== ""}
-          onSave={(v) => create.mutateAsync({ name: v.name.trim() })}
-          render={(v, set) => <TextField label={strings.places.roomName} value={v.name} onChange={(name) => set({ name })} />}
-        />
-      </details>
+          );
+        })}
+      </div>
+      <Sheet open={adding} title={strings.places.addRoom} onClose={() => setAdding(false)}>
+        {adding && <AddRoomForm onDone={() => setAdding(false)} />}
+      </Sheet>
     </section>
   );
 }

@@ -4,8 +4,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { Places } from "../src/pages/Places";
 import { System } from "../src/pages/System";
 import { strings } from "../src/strings";
-import { plant, ROOM, SYS_ID, species, system } from "./fixtures";
-import { mockApi, renderAt } from "./render";
+import { plant, ROOM, SYS_ID, species, system, vessel } from "./fixtures";
+import { setWide } from "./media";
+import { httpError, mockApi, renderAt } from "./render";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -31,6 +32,61 @@ describe("Places", () => {
     const card = await screen.findByRole("link", { name: new RegExp(long) });
     expect(card).toHaveClass("place-card");
     expect(within(card).getByText(long)).toHaveClass("ellipsis");
+  });
+});
+
+describe("Places panels", () => {
+  const ROOM_B = { ...ROOM, id: "66666666-6666-4666-8666-666666666666", name: "B" };
+  const ROOM_C = { ...ROOM, id: "77777777-7777-4777-8777-777777777777", name: "C" };
+  const base = () => ({
+    "GET /api/locations": [ROOM, ROOM_B, ROOM_C],
+    "GET /api/systems": [
+      system(),
+      system({ id: "44444444-4444-4444-8444-444444444444", name: "Tower" }),
+      system({ id: "99999999-9999-4999-8999-999999999999", name: "Old tote", status: "retired" }),
+    ],
+    "GET /api/vessels": [vessel({ location_id: ROOM_B.id, name: "Rooting jar", plant_count: 1, active_batches: 0 })],
+    "GET /api/plants": [plant(), plant({ id: "p2", name: "Reaper" }), plant({ id: "p3", name: "Cutting", placement: { type: "vessel", vessel_id: "55555555-5555-4555-8555-555555555555", vessel_name: "Rooting jar", location_id: ROOM_B.id, since: "2026-11-01T00:00:00Z" } })],
+    "GET /api/species": species,
+  });
+
+  it("header counts rooms, systems, vessels and plants", async () => {
+    setWide(true);
+    mockApi(base());
+    renderAt(<Places />, { path: "/places", url: "/places" });
+    expect(await screen.findByText("3 rooms · 2 systems · 1 vessel · 3 plants")).toBeInTheDocument();
+    expect(screen.queryByText("Old tote")).toBeNull();
+  });
+
+  it("a room with only a vessel is not empty", async () => {
+    mockApi(base());
+    renderAt(<Places />, { path: "/places", url: "/places" });
+    const b = await screen.findByRole("region", { name: "B" });
+    expect(await within(b).findByText("Rooting jar")).toBeInTheDocument();
+    expect(within(b).getByText(strings.places.vesselTag)).toBeInTheDocument();
+    expect(within(b).queryByText(strings.places.emptyRoom)).toBeNull();
+    expect(within(screen.getByRole("region", { name: "C" })).getByText(strings.places.emptyRoom)).toBeInTheDocument();
+  });
+
+  it("add room shows the room before the server answers", async () => {
+    mockApi({ ...base(), "POST /api/locations": () => new Promise(() => {}) });
+    renderAt(<Places />, { path: "/places", url: "/places" });
+    await userEvent.click(await screen.findByRole("button", { name: strings.places.addRoom }));
+    await userEvent.type(screen.getByRole("textbox", { name: strings.places.roomName }), "Balcony");
+    await userEvent.click(screen.getByRole("button", { name: strings.places.saveRoom }));
+    expect(await screen.findByRole("region", { name: "Balcony" })).toBeInTheDocument();
+  });
+
+  it("a refused room name rolls back with the message", async () => {
+    mockApi({ ...base(), "POST /api/locations": () => httpError(409, "A room called Balcony already exists.") });
+    renderAt(<Places />, { path: "/places", url: "/places" });
+    await userEvent.click(await screen.findByRole("button", { name: strings.places.addRoom }));
+    await userEvent.type(screen.getByRole("textbox", { name: strings.places.roomName }), "Balcony");
+    await userEvent.click(screen.getByRole("button", { name: strings.places.saveRoom }));
+    const dialog = screen.getByRole("dialog");
+    expect(await within(dialog).findByText("A room called Balcony already exists.")).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Balcony" })).toBeNull();
+    expect(within(dialog).getByRole("textbox", { name: strings.places.roomName })).toHaveValue("Balcony");
   });
 });
 
