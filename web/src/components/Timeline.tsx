@@ -1,5 +1,6 @@
 import type { CSSProperties } from "react";
-import { relTime, type TimelineEvent } from "@hydrocore/shared";
+import { type CareKind, relTime, type TimelineEvent } from "@hydrocore/shared";
+import { CARE_ICON } from "./care/careWords";
 import { strings } from "../strings";
 import { Icon, type IconName } from "./icons";
 import { Badge } from "./kit";
@@ -70,7 +71,7 @@ export function TimelineList({ events, onOpen }: { events: TimelineEvent[]; onOp
         return (
           <button key={e.id} type="button" className="timeline-item" style={{ "--i": i } as CSSProperties} onClick={() => onOpen?.(e)} disabled={pending || !onOpen}>
             <span className="timeline-icon">
-              <Icon name={ICONS[e.kind]} size={17} />
+              <Icon name={e.kind === "maintenance" ? (CARE_ICON[d.kind as CareKind] ?? ICONS.maintenance) : ICONS[e.kind]} size={17} />
             </span>
             <span className="timeline-text">
               <span>{eventText(e)}</span>

@@ -1,3 +1,8 @@
+import { useSystemTargets } from "../api/careQueries";
+import { CareTiles } from "../components/care/CareTiles";
+import { ReadingsCard } from "../components/care/ReadingsCard";
+import { RemindersList } from "../components/care/RemindersList";
+import { PhotoStrip, ScopeHistory } from "../components/care/ScopeHistory";
 import { Skeleton } from "../components/Skeleton";
 import { siteKeys, siteLabel, type SystemView } from "@hydrocore/shared";
 import { useState } from "react";
@@ -28,6 +33,7 @@ export function System() {
   const room = useLocation(system.data?.location_id ?? "");
   if (!system.data) return (system.error ? <p className="page muted">{errorText(system.error)}</p> : <Skeleton kind="page" />);
   const s = system.data;
+  const careScope = { type: "system" as const, id: s.id };
   const retired = s.status === "retired";
   const volume = s.reservoir?.volume_l ?? s.container?.volume_l;
   const riskApplies = !(s.water_risk_override === null && s.water_risk !== "none");
@@ -82,6 +88,12 @@ export function System() {
         onEmpty={retired ? undefined : setSpot}
       />
 
+      {!retired && <CareTiles scope={careScope} />}
+      {s.type !== "soil_pot" && <SystemReadings id={s.id} name={s.name} />}
+      {!retired && <RemindersList scope={careScope} />}
+      <ScopeHistory scope={{ type: "system", id: s.id, name: s.name }} />
+      <PhotoStrip scope={{ type: "system", id: s.id, name: s.name }} />
+
       <Sheet open={spot !== null} title={strings.system.putHere} sub={spot ? siteLabel(s.layout, spot) || undefined : undefined} onClose={() => setSpot(null)}>
         {spot && <PutHere s={s} siteKey={spot} onDone={() => setSpot(null)} />}
       </Sheet>
@@ -112,6 +124,12 @@ export function System() {
       </Sheet>
     </section>
   );
+}
+
+/** The system's readings against its plants' shared targets (07 §1a). */
+function SystemReadings({ id, name }: { id: string; name: string }) {
+  const targets = useSystemTargets(id);
+  return <ReadingsCard scope={{ type: "system", id }} place={name} targets={targets.data ?? {}} />;
 }
 
 function LeakTestCard({ s }: { s: SystemView }) {

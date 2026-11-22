@@ -68,3 +68,72 @@ describe("Editing a system", () => {
     await waitFor(() => expect(calls.find((c) => c.method === "PATCH")?.body).toMatchObject({ location_id: other.id, rack_id: null }));
   });
 });
+
+describe("System page care", () => {
+  const today = new Date().toLocaleDateString("sv");
+  const rules = [
+    { id: "r1", scope_type: "system", scope_id: SYS_ID, kind: "top_up", every_days: 3, learn: false, text: null, enabled: true, source: "template" },
+    { id: "r2", scope_type: "system", scope_id: SYS_ID, kind: "calibrate", every_days: 21, learn: false, text: null, enabled: true, source: "template" },
+  ];
+  const care = [
+    {
+      scope: { type: "system", id: SYS_ID, name: "DWC tote A" },
+      kinds: [
+        { kind: "top_up", rule_id: "r1", every_days: 3, learned: false, text: null, last_done: today, due: null, state: "ok" },
+        { kind: "calibrate", rule_id: "r2", every_days: 21, learned: false, text: null, last_done: null, due: null, state: "ok" },
+      ],
+    },
+  ];
+  const careApi = (extra: Record<string, unknown> = {}) =>
+    api({
+      "GET /api/care/status": care,
+      "GET /api/care/rules": rules,
+      "GET /api/readings/latest": { ph: { value: 6.1, time: new Date().toISOString() } },
+      [`GET /api/systems/${SYS_ID}/targets`]: { ph: [5.8, 6.3] },
+      [`GET /api/systems/${SYS_ID}/timeline`]: [
+        { id: "maintenance:m1", time: new Date().toISOString(), kind: "maintenance", data: { kind: "top_up", litres: 2 } },
+      ],
+      ...extra,
+    });
+
+  it("system page shows care, readings and reminders", async () => {
+    careApi();
+    open();
+    expect(await screen.findByRole("button", { name: /^Top up/ })).toBeInTheDocument();
+    expect(await screen.findByRole("region", { name: strings.readings.title })).toHaveTextContent("5.8–6.3");
+    const reminders = await screen.findByRole("region", { name: strings.reminders.title });
+    expect(within(reminders).getByText(strings.care.every(21))).toBeInTheDocument();
+  });
+
+  it("a reminder can be turned into no reminder", async () => {
+    const user = userEvent.setup();
+    const calls = careApi({ "PATCH /api/care/rules/r2": { ...rules[1], every_days: null } });
+    open();
+    const reminders = await screen.findByRole("region", { name: strings.reminders.title });
+    await user.click((await within(reminders).findAllByRole("button", { name: strings.reminders.edit }))[1]!);
+    const dialog = await screen.findByRole("dialog");
+    await user.click(within(dialog).getByRole("button", { name: strings.reminders.noReminder }));
+    await user.click(within(dialog).getByRole("button", { name: strings.actions.save }));
+    await waitFor(() => expect(calls.find((c) => c.method === "PATCH")?.body).toEqual({ every_days: null }));
+  });
+
+  it("a custom reminder can be added", async () => {
+    const user = userEvent.setup();
+    const calls = careApi({ "POST /api/care/rules": { ...rules[0], id: "r9", kind: "custom", text: "Wipe the lid", source: "user" } });
+    open();
+    const reminders = await screen.findByRole("region", { name: strings.reminders.title });
+    await user.click(within(reminders).getByRole("button", { name: strings.reminders.add }));
+    const dialog = await screen.findByRole("dialog");
+    await user.selectOptions(within(dialog).getByLabelText(strings.reminders.kind), "custom");
+    await user.type(within(dialog).getByLabelText(strings.reminders.text), "Wipe the lid");
+    await user.click(within(dialog).getByRole("button", { name: strings.actions.save }));
+    await waitFor(() => expect(calls.find((c) => c.method === "POST")?.body).toEqual({ scope_type: "system", scope_id: SYS_ID, kind: "custom", every_days: 7, text: "Wipe the lid" }));
+  });
+
+  it("system history lists its top-ups", async () => {
+    careApi();
+    open();
+    const history = await screen.findByRole("region", { name: strings.plant.history });
+    expect(await within(history).findByText("Top up · 2 L")).toBeInTheDocument();
+  });
+});

@@ -158,7 +158,7 @@ export async function reopenTaskFor(db: Executor, maintenanceId: string): Promis
 // ---------------------------------------------------------------------------------- reading targets
 
 /** A system's targets: the overlap of its living plants' effective profiles (07 §1a). */
-export async function systemTargets(db: Executor, systemId: string): Promise<{ ph?: Range; ec?: Range }> {
+export async function systemTargets(db: Executor, systemId: string): Promise<{ ph?: Range; ec?: Range; water_c?: Range }> {
   const plants = await db
     .select({ id: plant.id, speciesId: plant.speciesId, overrides: plant.careOverrides })
     .from(placement)
@@ -177,7 +177,11 @@ export async function systemTargets(db: Executor, systemId: string): Promise<{ p
     const stage = stages.find((s) => s.plantId === p.id)?.stage as SpeciesStage | undefined;
     return data && stage ? effectiveProfile(data, stage, (p.overrides ?? {}) as Record<string, never>) : {};
   });
-  return { ph: intersectRanges(profiles.map((p) => p.ph)), ec: intersectRanges(profiles.map((p) => p.ec)) };
+  return {
+    ph: intersectRanges(profiles.map((p) => p.ph)),
+    ec: intersectRanges(profiles.map((p) => p.ec)),
+    water_c: intersectRanges(profiles.map((p) => p.water_c)),
+  };
 }
 
 const ADJUST: Partial<Record<ReadingMetric, { kind: CareKind; label: string }>> = { ph: { kind: "ph_adjust", label: "pH" }, ec: { kind: "ec_adjust", label: "EC" } };

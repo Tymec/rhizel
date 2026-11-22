@@ -30,3 +30,21 @@ describe("Vessel page", () => {
     await waitFor(() => expect(calls.find((c) => c.method === "PATCH")?.body).toEqual({ name: "Tray 2", location_id: other.id }));
   });
 });
+
+describe("Vessel page care", () => {
+  it("vessel page shows its care tiles and reminders", async () => {
+    const today = new Date().toLocaleDateString("sv");
+    mockApi({
+      [`GET /api/vessels/${VESSEL_ID}`]: vessel(),
+      "GET /api/seed-batches": [],
+      "GET /api/plants": [],
+      "GET /api/species": species,
+      "GET /api/care/status": [{ scope: { type: "vessel", id: VESSEL_ID, name: "Cube tray" }, kinds: [{ kind: "mist", rule_id: "r1", every_days: 1, learned: false, text: null, last_done: today, due: null, state: "soon" }] }],
+      "GET /api/care/rules": [{ id: "r1", scope_type: "vessel", scope_id: VESSEL_ID, kind: "mist", every_days: 1, learn: false, text: null, enabled: true, source: "template" }],
+      [`GET /api/vessels/${VESSEL_ID}/timeline`]: [],
+    });
+    renderAt(<Vessel />, { path: "/vessels/:id", url: `/vessels/${VESSEL_ID}` });
+    expect(await screen.findByRole("button", { name: /^Mist/ })).toBeInTheDocument();
+    expect(await screen.findByRole("region", { name: strings.reminders.title })).toHaveTextContent(strings.care.every(1));
+  });
+});

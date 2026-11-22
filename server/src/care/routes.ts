@@ -1,9 +1,9 @@
 import { CARE_KINDS, CARE_SCOPES, DoneSchema, MaintenanceInputSchema, ReadingInputSchema, RuleInputSchema, RulePatchSchema, SnoozeSchema } from "@hydrocore/shared";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
-import { careSummary, checkReadingTargets, completeTask, listTasks, reopenTaskFor, skipTask, snoozeTask } from "./tasks.js";
+import { careSummary, checkReadingTargets, systemTargets, completeTask, listTasks, reopenTaskFor, skipTask, snoozeTask } from "./tasks.js";
 import { careStatus, createRule, deleteRule, listRules, patchRule } from "./rules.js";
-import { addMaintenance, addReading, deleteMaintenance, deleteReading, latestReadings, listMaintenance } from "./logs.js";
+import { assertScope, addMaintenance, addReading, deleteMaintenance, deleteReading, latestReadings, listMaintenance } from "./logs.js";
 
 const IdParams = z.object({ id: z.uuid() });
 const TaskParams = z.object({ id: z.string().max(60) });
@@ -62,4 +62,8 @@ export const careRoutes: FastifyPluginAsyncZod = async (app) => {
     return reply.code(204).send();
   });
   app.get("/api/care/summary", async () => careSummary(db, app.config));
+  app.get("/api/systems/:id/targets", { schema: { params: IdParams } }, async (req) => {
+    await assertScope(db, "system", req.params.id);
+    return systemTargets(db, req.params.id);
+  });
 };

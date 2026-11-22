@@ -1,3 +1,6 @@
+import { CareTiles } from "../components/care/CareTiles";
+import { RemindersList } from "../components/care/RemindersList";
+import { ScopeHistory } from "../components/care/ScopeHistory";
 import { Skeleton } from "../components/Skeleton";
 import { useState } from "react";
 import { useParams } from "react-router";
@@ -33,6 +36,7 @@ export function Vessel() {
     <section className="page stack">
       <TopBar backTo="/propagation" backLabel={strings.pages.propagation} title={v.name} />
       <PageTitle title={v.name} aside={`${strings.propagation.kinds[v.kind]} · ${strings.propagation.media[v.medium]}`} />
+      {active && <CareTiles scope={{ type: "vessel", id: v.id }} />}
       {active && (
         <div className="header-actions">
           <button type="button" className="button-main" onClick={() => setSheet("batch")}>
@@ -68,6 +72,8 @@ export function Vessel() {
           {errorText(patch.error)}
         </p>
       )}
+      {active && <RemindersList scope={{ type: "vessel", id: v.id }} />}
+      <ScopeHistory scope={{ type: "vessel", id: v.id, name: v.name }} />
       <button type="button" className="button-soft" onClick={() => setSheet("edit")}>
         {strings.propagation.edit}
       </button>

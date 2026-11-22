@@ -1,4 +1,4 @@
-import type { CareKind, CareScope, CareStatus, DoneInput, MaintenanceInput, ReadingInput, RuleInput, RulePatch, TaskView } from "@hydrocore/shared";
+import type { CareKind, CareScope, CareStatus, DoneInput, MaintenanceInput, Range, ReadingInput, RuleInput, RulePatch, TaskView, TimelineEvent } from "@hydrocore/shared";
 import { type QueryClient, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiFetch } from "./client";
 
@@ -31,6 +31,10 @@ export const useLatestReadings = (s: Scope, enabled = true) =>
 export const useCareLog = (s: Scope, kind?: CareKind, enabled = true) =>
   useQuery({ queryKey: careKeys.log(s, kind), queryFn: () => apiFetch<CareEntry[]>(`/api/maintenance?${q(s)}${kind ? `&kind=${kind}` : ""}`), enabled });
 export const useRules = (s: Scope) => useQuery({ queryKey: careKeys.rules(s), queryFn: () => apiFetch<Rule[]>(`/api/care/rules?${q(s)}`) });
+export const useScopeTimeline = (s: { type: "system" | "vessel"; id: string }) =>
+  useQuery({ queryKey: [s.type === "system" ? "systems" : "vessels", "one", s.id, "timeline"], queryFn: () => apiFetch<TimelineEvent[]>(`/api/${s.type}s/${s.id}/timeline`) });
+export const useSystemTargets = (id: string, enabled = true) =>
+  useQuery({ queryKey: ["systems", "one", id, "targets"], queryFn: () => apiFetch<{ ph?: Range; ec?: Range; water_c?: Range }>(`/api/systems/${id}/targets`), enabled });
 export const useCareSummary = () => useQuery({ queryKey: careKeys.summary, queryFn: () => apiFetch<CareSummary>("/api/care/summary") });
 export const useTasks = (days = 2) => useQuery({ queryKey: careKeys.tasks(days), queryFn: () => apiFetch<TaskView[]>(`/api/tasks?days=${days}`) });
 

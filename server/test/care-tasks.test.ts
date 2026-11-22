@@ -140,4 +140,10 @@ describe("tasks", () => {
     expect(sum[`system:${sys.id}`]).toMatchObject({ worst: { kind: "top_up", state: "overdue" }, due_count: 1, reading: { ph: 6.1, ec: 2 } });
     expect(sum[`plant:${pl.id}`].worst).toMatchObject({ kind: "top_up", state: "overdue" });
   });
+
+  it("system targets are the overlap of its plants", async () => {
+    const sys = await tote(roomId);
+    await plant({ type: "site", id: sys.sites[0]!.id }); // pepper fruiting
+    expect(await ok("GET", `/api/systems/${sys.id}/targets`)).toEqual({ ph: [5.8, 6.3], ec: [1.8, 2.5], water_c: [18, 23] });
+  });
 });

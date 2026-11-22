@@ -623,3 +623,5 @@ a.button-main { display: grid; place-items: center; text-decoration: none; }
 .reading-row[data-out="true"] .reading-value b { color: var(--warn); }
 .care-more { display: grid; gap: 6px; }
 .care-more-h { margin: 6px 2px 0; }
+.photo-strip { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; }
+.photo-strip img { width: 84px; height: 84px; object-fit: cover; border-radius: 12px; display: block; }

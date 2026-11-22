@@ -222,6 +222,23 @@ export const strings = {
     noTarget: "no target",
     outOfRange: "out of range",
   },
+  reminders: {
+    title: "Reminders",
+    edit: "Edit",
+    add: "Add reminder",
+    kind: "What",
+    text: "What to do",
+    remind: "Remind me",
+    noReminder: "No reminder",
+    days: "Every … days",
+    off: "off",
+    learns: "learns from your logs",
+    turnOff: "Turn off",
+    turnOn: "Turn on",
+    delete: "Delete reminder",
+    editTitle: (kind: string) => `Reminder · ${kind}`,
+  },
+  scopeHistory: { showAll: (n: number) => `Show all ${n}`, showLess: "Show less", photos: "Photos", addPhoto: "Add photo" },
   plantCare: { title: "Care" },
   /** Care kinds in plain words (UI design §4). */
   careKinds: {

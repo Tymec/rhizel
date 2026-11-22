@@ -257,7 +257,9 @@ export function useUploadPhoto() {
       body.set("file", file);
       return apiFetch<{ id: string }>("/api/photos", { method: "POST", body });
     },
-    onSettled: () => void qc.invalidateQueries({ queryKey: ["plants"] }),
+    onSettled: () => {
+      for (const k of ["plants", "systems", "vessels"]) void qc.invalidateQueries({ queryKey: [k] });
+    },
   });
 }
 
