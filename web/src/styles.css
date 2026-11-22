@@ -423,3 +423,19 @@ a.button-main { display: grid; place-items: center; text-decoration: none; }
   .toast { bottom: 24px; }
 }
 @media (prefers-reduced-motion: reduce) { .page-fade { animation: none; } }
+
+/* ---------------------------------------------------------------- dialogs on wide screens (UI design §11.1) */
+.sheet-foot { display: grid; gap: 10px; }
+.dialog { top: 90px; bottom: auto; left: 50%; right: auto; transform: translateX(-50%); width: min(560px, calc(100vw - 48px)); max-width: none;
+  max-height: calc(100dvh - 120px); padding: 22px 26px; border-radius: 24px; border: 1px solid var(--edge); box-shadow: var(--dialog-shadow);
+  animation: dialog-in 200ms var(--ease); }
+.dialog-wide { width: min(860px, calc(100vw - 48px)); }
+.dialog .sheet-grab { display: none; }
+.dialog .sheet-title { font-size: 22px; letter-spacing: -0.01em; }
+.sheet-close { background: var(--surface-2); color: var(--text); width: 40px; height: 40px; }
+.dialog > .button-main, .dialog > .button-danger, .dialog .form > .button-main { width: auto; justify-self: end; min-height: 46px; padding: 0 22px; font-size: 15px; border-radius: 12px; }
+.dialog .sheet-foot { display: flex; align-items: center; justify-content: flex-end; gap: 12px; margin: 4px -26px -22px; padding: 16px 26px; border-top: 1px solid var(--edge); }
+.dialog .sheet-foot .button-main, .dialog .sheet-foot .button-soft { width: auto; min-height: 46px; padding: 0 20px; font-size: 15px; border-radius: 12px; }
+@keyframes dialog-in { from { opacity: 0; transform: translateX(-50%) scale(.97); } to { opacity: 1; transform: translateX(-50%); } }
+.sheet-layer-wide .sheet-scrim { background: rgb(0 0 0 / 0.55); animation: fade-in 200ms; }
+@media (prefers-reduced-motion: reduce) { .dialog { animation: none; } }

@@ -1,10 +1,29 @@
 import { type ReactNode, useEffect, useId, useRef } from "react";
 import { createPortal } from "react-dom";
+import { strings } from "../strings";
+import { useWide } from "../useWide";
+import { Icon } from "./icons";
 
-type Props = { open: boolean; title: string; sub?: ReactNode; onClose: () => void; children: ReactNode; closeLabel?: string };
+type Props = {
+  open: boolean;
+  title: string;
+  sub?: ReactNode;
+  onClose: () => void;
+  children: ReactNode;
+  closeLabel?: string;
+  /** Wide screens: 560 px dialog (normal) or 860 px (wide). */
+  size?: "normal" | "wide";
+  /** Actions under the body; on wide screens a right-aligned row above a hairline. */
+  footer?: ReactNode;
+};
 
-/** Bottom sheet for logging (UI design §5). Escape or a scrim tap closes it; focus returns to the opener. */
-export function Sheet({ open, title, sub, onClose, children, closeLabel = "Cancel" }: Props) {
+/**
+ * Bottom sheet on the phone, centred dialog on wide screens (UI design §5, §11.1). Both are the same
+ * element tree, so resizing across the breakpoint keeps whatever was typed.
+ * Escape or a scrim tap closes it; focus returns to the opener.
+ */
+export function Sheet({ open, title, sub, onClose, children, closeLabel = "Cancel", size = "normal", footer }: Props) {
+  const wide = useWide();
   const panel = useRef<HTMLDivElement>(null);
   const opener = useRef<HTMLElement | null>(null);
   const titleId = useId();
@@ -27,10 +46,11 @@ export function Sheet({ open, title, sub, onClose, children, closeLabel = "Cance
   }, [open]);
 
   if (!open) return null;
+  const cls = ["sheet", wide && "dialog", wide && size === "wide" && "dialog-wide"].filter(Boolean).join(" ");
   return createPortal(
-    <div className="sheet-layer">
+    <div className={wide ? "sheet-layer sheet-layer-wide" : "sheet-layer"}>
       <div className="sheet-scrim" onClick={onClose} />
-      <div ref={panel} className="sheet" role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1}>
+      <div ref={panel} className={cls} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1}>
         <div className="sheet-grab" aria-hidden="true" />
         <div className="sheet-head">
           <div>
@@ -39,11 +59,12 @@ export function Sheet({ open, title, sub, onClose, children, closeLabel = "Cance
             </h2>
             {sub && <div className="sheet-sub">{sub}</div>}
           </div>
-          <button type="button" className="link-button" onClick={onClose}>
-            {closeLabel}
+          <button type="button" className={wide ? "icon-button sheet-close" : "link-button"} onClick={onClose} aria-label={wide ? strings.actions.close : undefined}>
+            {wide ? <Icon name="close" size={18} /> : closeLabel}
           </button>
         </div>
         {children}
+        {footer && <div className="sheet-foot">{footer}</div>}
       </div>
     </div>,
     document.body,

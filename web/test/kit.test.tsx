@@ -203,3 +203,44 @@ describe("TopBar", () => {
     expect(crumbs).toHaveTextContent("Habanero 1");
   });
 });
+
+describe("Sheet on wide screens", () => {
+  function Typing() {
+    const [v, setV] = useState("");
+    return <input aria-label="Name" value={v} onChange={(e) => setV(e.target.value)} />;
+  }
+
+  it("sheet opens as a dialog on wide", async () => {
+    setWide(true);
+    const onClose = vi.fn();
+    render(
+      <Sheet open title="Harvest" onClose={onClose}>
+        <p>Body</p>
+      </Sheet>,
+    );
+    expect(screen.getByRole("dialog")).toHaveClass("dialog");
+    await userEvent.click(screen.getByRole("button", { name: strings.actions.close }));
+    expect(onClose).toHaveBeenCalled();
+  });
+
+  it("switching to wide keeps the sheet's input", async () => {
+    render(
+      <Sheet open title="Room" onClose={() => {}}>
+        <Typing />
+      </Sheet>,
+    );
+    await userEvent.type(screen.getByRole("textbox", { name: "Name" }), "abc");
+    act(() => setWide(true));
+    expect(screen.getByRole("dialog")).toHaveClass("dialog");
+    expect(screen.getByRole("textbox", { name: "Name" })).toHaveValue("abc");
+  });
+
+  it("footer renders after the body", () => {
+    render(
+      <Sheet open title="Move" onClose={() => {}} footer={<button type="button">Move here</button>}>
+        <p>Body</p>
+      </Sheet>,
+    );
+    expect(screen.getByRole("button", { name: "Move here" }).closest(".sheet-foot")).not.toBeNull();
+  });
+});
