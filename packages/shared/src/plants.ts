@@ -233,6 +233,8 @@ export type PlantView = {
   stage: { stage: SpeciesStage; since: string };
   placement: PlantPlacement | null;
   photo_thumb: string | null;
+  /** Unresolved health issues (plant rows show a badge). */
+  open_issues: number;
 };
 
 export const TIMELINE_KINDS = [
@@ -247,5 +249,7 @@ export const TIMELINE_KINDS = [
   "photo",
   "ended",
   "system_log",
+  "maintenance",
+  "reading",
 ] as const;
 export type TimelineEvent = { id: string; time: string; kind: (typeof TIMELINE_KINDS)[number]; data: Record<string, unknown> };

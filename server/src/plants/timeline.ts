@@ -2,6 +2,7 @@ import { type PlantPlacement, recordHarvestIds, type TimelineEvent } from "@hydr
 import { and, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import type { Db } from "../db/client.js";
 import { harvest, healthIssue, healthScore, journalEntry, photo, placement, plant, plantStage, site, system, systemLog, treatment, vessel } from "../db/schema.js";
+import { careEvents, type CareWindow } from "../care/timeline.js";
 import { NotFoundError } from "../errors.js";
 
 /**
@@ -120,6 +121,14 @@ export async function plantTimeline(db: Db, plantId: string): Promise<TimelineEv
   }
   if (p.endedAt) push(`ended:${p.id}`, p.endedAt, "ended", { status: p.status, reason: p.endReason });
   for (const l of logs) push(`system_log:${l.id}`, l.time, "system_log", { system_id: l.systemId, system_name: l.systemName, kind: l.kind, data: l.data });
+
+  // Care of the plant itself, and of each system or vessel while it lived there (the reservoir is shared).
+  const careWindows: CareWindow[] = [{ type: "plant", id: plantId }];
+  for (const x of places) {
+    if (x.systemId) careWindows.push({ type: "system", id: x.systemId, from: x.from, to: x.to, name: x.systemName! });
+    else if (x.vesselId) careWindows.push({ type: "vessel", id: x.vesselId, from: x.from, to: x.to, name: x.vesselName! });
+  }
+  events.push(...(await careEvents(db, careWindows)));
 
   return events.sort((a, b) => (a.time < b.time ? 1 : a.time > b.time ? -1 : 0));
 }

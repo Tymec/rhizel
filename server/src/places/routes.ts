@@ -17,6 +17,7 @@ import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { location, rack, system, vessel } from "../db/schema.js";
 import { ConflictError, HttpError, NotFoundError } from "../errors.js";
+import { scopeTimeline } from "../care/timeline.js";
 import { changeLayout, createSystem, getSystemView, patchSystem, recordLeakTest, retireSystem, toViews } from "./service.js";
 
 const IdParams = z.object({ id: z.uuid() });
@@ -182,6 +183,7 @@ export const placesRoutes: FastifyPluginAsyncZod = async (app) => {
     changeLayout(db, req.params.id, req.body.layout),
   );
 
+  app.get("/api/systems/:id/timeline", { schema: { params: IdParams } }, async (req) => scopeTimeline(db, "system", req.params.id));
   app.post("/api/systems/:id/leak-test", { schema: { params: IdParams, body: LeakTestInputSchema } }, async (req) =>
     recordLeakTest(db, req.params.id, req.body),
   );

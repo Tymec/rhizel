@@ -13,7 +13,7 @@ import {
 } from "@hydrocore/shared";
 import { and, asc, count, desc, eq, inArray, isNull, ne, type SQL, sql } from "drizzle-orm";
 import type { Db } from "../db/client.js";
-import { journalEntry, photo, placement, plant, plantStage, seedBatch, site, species, system, vessel } from "../db/schema.js";
+import { healthIssue, journalEntry, photo, placement, plant, plantStage, seedBatch, site, species, system, vessel } from "../db/schema.js";
 import { ConflictError, HttpError, NotFoundError } from "../errors.js";
 import { assertPlaceable } from "../places/occupancy.js";
 import type { Executor, Tx } from "../places/service.js";
@@ -118,6 +118,12 @@ export async function toPlantViews(tx: Executor, rows: PlantRow[]): Promise<Plan
     .where(and(eq(photo.ownerType, "plant"), inArray(photo.ownerId, ids)))
     .orderBy(photo.ownerId, desc(photo.takenAt));
   const thumbById = new Map(photos.map((p) => [p.ownerId, `/api/photos/${p.id}/thumb`]));
+  const issues = await tx
+    .select({ plantId: healthIssue.plantId, n: count() })
+    .from(healthIssue)
+    .where(and(inArray(healthIssue.plantId, ids), isNull(healthIssue.resolvedAt)))
+    .groupBy(healthIssue.plantId);
+  const issuesById = new Map(issues.map((i) => [i.plantId, Number(i.n)]));
 
   return rows.map((r) => {
     const sp = speciesById.get(r.speciesId);
@@ -138,6 +144,7 @@ export async function toPlantViews(tx: Executor, rows: PlantRow[]): Promise<Plan
       stage: { stage: st.stage as SpeciesStage, since: st.time.toISOString() },
       placement: placeById.get(r.id) ?? null,
       photo_thumb: thumbById.get(r.id) ?? null,
+      open_issues: issuesById.get(r.id) ?? 0,
     };
   });
 }

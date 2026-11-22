@@ -11,6 +11,7 @@ import {
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { todayFor } from "../settings/service.js";
+import { scopeTimeline } from "../care/timeline.js";
 import { addCount, createBatch, getBatchView, graduate, listBatches, setBatchStatus } from "./batches.js";
 import { createVessel, getVesselView, listVessels, patchVessel } from "./vessels.js";
 
@@ -21,6 +22,7 @@ export const propagationRoutes: FastifyPluginAsyncZod = async (app) => {
   const ctx = async () => ({ today: await todayFor(db, app.config) });
 
   app.get("/api/vessels", { schema: { querystring: VesselQuerySchema } }, async (req) => listVessels(db, req.query));
+  app.get("/api/vessels/:id/timeline", { schema: { params: IdParams } }, async (req) => scopeTimeline(db, "vessel", req.params.id));
   app.get("/api/vessels/:id", { schema: { params: IdParams } }, async (req) => getVesselView(db, req.params.id));
   app.post("/api/vessels", { schema: { body: VesselInputSchema } }, async (req, reply) => reply.code(201).send(await createVessel(db, req.body)));
   app.patch("/api/vessels/:id", { schema: { params: IdParams, body: VesselPatchSchema } }, async (req) => patchVessel(db, req.params.id, req.body));

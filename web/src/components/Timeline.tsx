@@ -16,6 +16,8 @@ const ICONS: Record<TimelineEvent["kind"], IconName> = {
   photo: "photo",
   ended: "end",
   system_log: "places",
+  maintenance: "top_up",
+  reading: "reading",
 };
 
 type D = Record<string, unknown>;
@@ -50,6 +52,10 @@ export function eventText(e: TimelineEvent): string {
       return strings.timeline.ended(strings.plants.endStatus[d.status as keyof typeof strings.plants.endStatus] ?? (d.status as string));
     case "system_log":
       return strings.timeline.systemLog(d.system_name as string, strings.timeline.systemKinds[d.kind as string] ?? (d.kind as string));
+    case "maintenance":
+      return strings.timeline.care(d as D);
+    case "reading":
+      return strings.timeline.reading(num(d.ph), num(d.ec), num(d.water_c));
   }
 }
 
