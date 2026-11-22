@@ -1,6 +1,6 @@
 import { type CareKind, type CareScope, type MaintenanceInput, RESERVOIR_KINDS, READING_METRICS, type ReadingInput, type ReadingMetric } from "@hydrocore/shared";
 import { and, desc, eq, isNull } from "drizzle-orm";
-import { location, maintenance, manualReading, placement, plant, site, system, vessel } from "../db/schema.js";
+import { careRule, location, maintenance, manualReading, placement, plant, site, system, vessel } from "../db/schema.js";
 import { NotFoundError } from "../errors.js";
 import type { Executor } from "../places/service.js";
 
@@ -53,6 +53,7 @@ export async function addMaintenance(tx: Executor, input: MaintenanceInput, sour
     .insert(maintenance)
     .values({ scopeType: scope.type, scopeId: scope.id, kind: input.kind, time: when(input.at), data: input.data ?? {}, note: input.note?.trim() || null, source })
     .returning();
+  await clearSnooze(tx, scope, input.kind);
   return { id: row!.id, time: row!.time.toISOString(), scope };
 }
 
@@ -85,12 +86,23 @@ export async function addReading(tx: Executor, input: ReadingInput): Promise<{ e
     note: input.note?.trim() || null,
   }));
   await tx.insert(manualReading).values(values);
+  await clearSnooze(tx, scope, "reading");
   return { entry_id: entryId, time: time.toISOString(), scope };
 }
 
-export async function deleteReading(tx: Executor, entryId: string): Promise<void> {
-  const rows = await tx.delete(manualReading).where(eq(manualReading.entryId, entryId)).returning({ id: manualReading.id });
+/** Deletes one logged reading (all its metrics); returns the scope it was on. */
+export async function deleteReading(tx: Executor, entryId: string): Promise<ScopeRef> {
+  const rows = await tx.delete(manualReading).where(eq(manualReading.entryId, entryId)).returning({ type: manualReading.scopeType, id: manualReading.scopeId });
   if (!rows.length) throw new NotFoundError("No such reading");
+  return { type: rows[0]!.type as CareScope, id: rows[0]!.id };
+}
+
+/** Doing something ends its snooze: the next due date comes from this log entry. */
+async function clearSnooze(tx: Executor, scope: ScopeRef, kind: CareKind): Promise<void> {
+  await tx
+    .update(careRule)
+    .set({ snoozedUntil: null })
+    .where(and(eq(careRule.scopeType, scope.type), eq(careRule.scopeId, scope.id), eq(careRule.kind, kind)));
 }
 
 export type LatestReadings = Partial<Record<ReadingMetric, { value: number; time: string }>>;

@@ -113,4 +113,13 @@ describe("care rules", () => {
     const left = await t.db.select().from(careRule).where(and(eq(careRule.scopeId, sys.id), eq(careRule.kind, "custom")));
     expect(left).toEqual([]);
   });
+
+  it("no reminder on a learned rule stays off", async () => {
+    const p = await pot(roomId);
+    await ageRules(p.id);
+    for (const d of [15, 10, 6, 0]) await ok("POST", "/api/maintenance", { scope_type: "system", scope_id: p.id, kind: "water", at: daysAgo(d) }, 201);
+    const water = kind((await status("system", p.id))[0]!, "water");
+    await ok("PATCH", `/api/care/rules/${water.rule_id}`, { every_days: null });
+    expect(kind((await status("system", p.id))[0]!, "water")).toMatchObject({ every_days: null, due: null, state: "none" });
+  });
 });

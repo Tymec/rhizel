@@ -1,6 +1,7 @@
 import type { CareData, CareKind } from "@hydrocore/shared";
 import { useState } from "react";
 import { type Scope, useCareLog, useLatestReadings } from "../../api/careQueries";
+import { useSystem } from "../../api/queries";
 import { strings } from "../../strings";
 import { TextField } from "../fields";
 import { errorText } from "../SaveForm";
@@ -52,6 +53,9 @@ function CareForm({ scope, kind, label, prefill, onClose, onSubmit }: { scope: S
   const latest = useLatestReadings(scope, kind === "reading" || kind === "reservoir_change" || kind === "ph_adjust" || kind === "ec_adjust");
   const lastTopUp = useCareLog(scope, "top_up", kind === "top_up");
   const prevLitres = Number(lastTopUp.data?.[0]?.data.litres) || undefined;
+  // A nutrient change refills the whole reservoir (plan 3 Task 7).
+  const sys = useSystem(scope.id, kind === "reservoir_change" && scope.type === "system");
+  const reservoirL = sys.data?.reservoir?.volume_l ?? sys.data?.container?.volume_l ?? undefined;
 
   const [litres, setLitres] = useState<number | null>(null);
   const [values, setValues] = useState<Partial<Record<Metric, number>>>({});
@@ -64,7 +68,7 @@ function CareForm({ scope, kind, label, prefill, onClose, onSubmit }: { scope: S
   const [saving, setSaving] = useState(false);
 
   const metricValue = (m: Metric) => values[m] ?? latest.data?.[m]?.value ?? METRIC[m].fallback;
-  const litresValue = litres ?? prefill?.litres ?? (kind === "top_up" ? (prevLitres ?? 1) : 10);
+  const litresValue = litres ?? prefill?.litres ?? (kind === "top_up" ? (prevLitres ?? 1) : (reservoirL ?? 10));
   const adjustMetric: Metric = kind === "ec_adjust" ? "ec" : "ph";
 
   const save = async () => {

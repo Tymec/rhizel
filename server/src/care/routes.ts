@@ -1,7 +1,7 @@
 import { CARE_KINDS, CARE_SCOPES, DoneSchema, MaintenanceInputSchema, ReadingInputSchema, RuleInputSchema, RulePatchSchema, SnoozeSchema } from "@hydrocore/shared";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
-import { careSummary, checkReadingTargets, systemTargets, completeTask, listTasks, reopenTaskFor, skipTask, snoozeTask } from "./tasks.js";
+import { careSummary, checkReadingTargets, recheckReadings, systemTargets, completeTask, listTasks, reopenTaskFor, skipTask, snoozeTask } from "./tasks.js";
 import { careStatus, createRule, deleteRule, listRules, patchRule } from "./rules.js";
 import { assertScope, addMaintenance, addReading, deleteMaintenance, deleteReading, latestReadings, listMaintenance } from "./logs.js";
 
@@ -34,7 +34,10 @@ export const careRoutes: FastifyPluginAsyncZod = async (app) => {
   });
   app.get("/api/readings/latest", { schema: { querystring: ScopeQuery } }, async (req) => latestReadings(db, req.query.scope_type, req.query.scope_id));
   app.delete("/api/readings/:id", { schema: { params: IdParams } }, async (req, reply) => {
-    await deleteReading(db, req.params.id);
+    await db.transaction(async (tx) => {
+      const scope = await deleteReading(tx, req.params.id);
+      await recheckReadings(tx, app.config, scope);
+    });
     return reply.code(204).send();
   });
 

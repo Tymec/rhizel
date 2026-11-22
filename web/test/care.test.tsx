@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CareTiles } from "../src/components/care/CareTiles";
 import { strings } from "../src/strings";
-import { SYS_ID } from "./fixtures";
+import { SYS_ID, system } from "./fixtures";
 import { httpError, mockApi, renderAt } from "./render";
 
 afterEach(() => vi.unstubAllGlobals());
@@ -93,5 +93,17 @@ describe("care tiles", () => {
     await userEvent.click(within(dialog).getByRole("button", { name: strings.care.save(strings.careKinds.top_up!) }));
     expect(await within(dialog).findByText("Too much water")).toBeInTheDocument();
     expect(within(dialog).getByTestId("stepper-litres-value")).toHaveTextContent("4.0");
+  });
+
+  it("a nutrient change prefills the reservoir volume", async () => {
+    mockApi({
+      "GET /api/care/status": [{ scope: { type: "system", id: SYS_ID, name: "DWC tote A" }, kinds: [k("reservoir_change")] }],
+      [`GET /api/systems/${SYS_ID}`]: system(),
+      "GET /api/readings/latest": {},
+    });
+    renderAt(<CareTiles scope={{ type: "system", id: SYS_ID }} />, { path: "/", url: "/" });
+    await userEvent.click(await tile(strings.careKinds.reservoir_change!));
+    const dialog = await screen.findByRole("dialog");
+    await waitFor(() => expect(within(dialog).getByTestId("stepper-litres-value")).toHaveTextContent("18.0"));
   });
 });

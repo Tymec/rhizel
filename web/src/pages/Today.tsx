@@ -1,7 +1,7 @@
 import { daysBetween, dueText, type TaskView } from "@hydrocore/shared";
 import { type CSSProperties, useState } from "react";
 import { useSettings, useTasks, useTaskAction, useUndoCare } from "../api/careQueries";
-import { CareSheet, type CareValues } from "../components/care/CareSheet";
+import { CareSheet } from "../components/care/CareSheet";
 import { CARE_ICON, isOneTap, kindLabel, localToday } from "../components/care/careWords";
 import { QuickLog } from "../components/care/QuickLog";
 import { Icon } from "../components/icons";
@@ -28,6 +28,12 @@ export function Today() {
   const wide = useWide();
   const [group, setGroup] = useStoredChoice<"time" | "task">("hc-today-group", "time");
   const [quick, setQuick] = useState(false);
+  // The logging sheet lives here, not in the row: the row leaves the list as soon as the save starts,
+  // and a failed save must keep the sheet open with its values (plan Global Constraints).
+  const [logging, setLogging] = useState<TaskView | null>(null);
+  const action = useTaskAction();
+  const undo = useUndoCare();
+  const toast = useToast();
   const today = localToday();
   const tz = settings.data?.timezone;
   const date = new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long", ...(tz && { timeZone: tz }) }).format(new Date());
@@ -64,24 +70,36 @@ export function Today() {
       {tasks.data &&
         (group === "time" ? (
           <div className="today-cols">
-            <TaskCard title={strings.today.todo} tasks={todo} today={today} empty={<EmptyState title={strings.today.allDone} />} />
-            <TaskCard title={strings.today.comingUp} tasks={soon} today={today} empty={<p className="muted small">{strings.today.nothingSoon}</p>} />
+            <TaskCard title={strings.today.todo} tasks={todo} today={today} onLog={setLogging} empty={<EmptyState title={strings.today.allDone} />} />
+            <TaskCard title={strings.today.comingUp} tasks={soon} today={today} onLog={setLogging} empty={<p className="muted small">{strings.today.nothingSoon}</p>} />
           </div>
         ) : list.length === 0 ? (
           <EmptyState title={strings.today.allDone} />
         ) : (
           <div className="today-cols">
             {[...byKind.entries()].map(([kind, ts]) => (
-              <TaskCard key={kind} title={kindLabel(ts[0]!.kind, ts[0]!.text)} tasks={ts} today={today} byTask />
+              <TaskCard key={kind} title={kindLabel(ts[0]!.kind, ts[0]!.text)} tasks={ts} today={today} onLog={setLogging} byTask />
             ))}
           </div>
         ))}
+      {logging && (
+        <CareSheet
+          open
+          scope={{ type: logging.scope.type, id: logging.scope.id }}
+          kind={logging.kind}
+          place={logging.scope.name}
+          text={logging.text}
+          prefill={hintLitres(logging.hint)}
+          onClose={() => setLogging(null)}
+          onSubmit={(v) => action.mutateAsync({ task: logging, action: "done", body: v }).then((r) => toast.show(what(logging), () => undo(r)))}
+        />
+      )}
       <QuickLog open={quick} onClose={() => setQuick(false)} />
     </section>
   );
 }
 
-function TaskCard({ title, tasks, today, empty, byTask = false }: { title: string; tasks: TaskView[]; today: string; empty?: React.ReactNode; byTask?: boolean }) {
+function TaskCard({ title, tasks, today, onLog, empty, byTask = false }: { title: string; tasks: TaskView[]; today: string; onLog: (t: TaskView) => void; empty?: React.ReactNode; byTask?: boolean }) {
   return (
     <section className="stack-tight" aria-label={title}>
       <div className="section-h">
@@ -92,7 +110,7 @@ function TaskCard({ title, tasks, today, empty, byTask = false }: { title: strin
       ) : (
         <Card className="stagger">
           {tasks.map((t, i) => (
-            <TaskRow key={t.id} t={t} today={today} byTask={byTask} i={i} />
+            <TaskRow key={t.id} t={t} today={today} byTask={byTask} i={i} onLog={onLog} />
           ))}
         </Card>
       )}
@@ -100,27 +118,26 @@ function TaskCard({ title, tasks, today, empty, byTask = false }: { title: strin
   );
 }
 
-function TaskRow({ t, today, byTask, i }: { t: TaskView; today: string; byTask: boolean; i: number }) {
+function TaskRow({ t, today, byTask, i, onLog }: { t: TaskView; today: string; byTask: boolean; i: number; onLog: (t: TaskView) => void }) {
   const action = useTaskAction();
   const undo = useUndoCare();
   const toast = useToast();
   const reduced = useReducedMotion();
   const [leaving, setLeaving] = useState(false);
-  const [sheet, setSheet] = useState<"log" | "menu" | null>(null);
+  const [menu, setMenu] = useState(false);
   const label = what(t);
 
-  const done = (body: CareValues = {}) =>
-    action.mutateAsync({ task: t, action: "done", body }).then((r) => toast.show(label, () => undo(r)));
+  const done = () => action.mutateAsync({ task: t, action: "done", body: {} }).then((r) => toast.show(label, () => undo(r)));
   const check = () => {
     if (leaving || action.isPending) return;
-    if (t.kind === "reading") return setSheet("log"); // a reading needs its values
+    if (t.kind === "reading") return onLog(t); // a reading needs its values
     setLeaving(true);
     // The row slides out, then the task is completed (UI design §6.1).
     setTimeout(() => done().catch((err: unknown) => (setLeaving(false), toast.show(errorText(err)))), reduced ? 0 : 200);
   };
   const later = (a: { action: "snooze"; days: number } | { action: "skip" }) => {
-    setSheet(null);
-    action.mutate({ task: t, ...a });
+    setMenu(false);
+    action.mutate({ task: t, ...a }, { onError: (err) => toast.show(errorText(err)) });
   };
 
   return (
@@ -128,7 +145,7 @@ function TaskRow({ t, today, byTask, i }: { t: TaskView; today: string; byTask: 
       <button type="button" className="task-check" aria-label={strings.today.done(label)} onClick={check}>
         <Icon name="check" size={18} />
       </button>
-      <button type="button" className="task-main" onClick={() => (isOneTap(t.kind) ? check() : setSheet("log"))}>
+      <button type="button" className="task-main" onClick={() => (isOneTap(t.kind) ? check() : onLog(t))}>
         <span className="kit-row-title ellipsis">
           {byTask ? t.scope.name : kindLabel(t.kind, t.text)}
           {!byTask && <span className="muted"> · {t.scope.name}</span>}
@@ -136,13 +153,10 @@ function TaskRow({ t, today, byTask, i }: { t: TaskView; today: string; byTask: 
         <span className={t.state === "overdue" ? "kit-row-sub task-late" : "kit-row-sub"}>{[when(t, today), t.hint].filter(Boolean).join(" · ")}</span>
       </button>
       <Icon name={CARE_ICON[t.kind]} size={18} />
-      <button type="button" className="icon-button" aria-label={strings.today.more} onClick={() => setSheet("menu")}>
+      <button type="button" className="icon-button" aria-label={strings.today.more} onClick={() => setMenu(true)}>
         <Icon name="more" size={18} />
       </button>
-      {sheet === "log" && (
-        <CareSheet open scope={{ type: t.scope.type, id: t.scope.id }} kind={t.kind} place={t.scope.name} text={t.text} prefill={hintLitres(t.hint)} onClose={() => setSheet(null)} onSubmit={(v) => done(v)} />
-      )}
-      <Sheet open={sheet === "menu"} title={label} onClose={() => setSheet(null)}>
+      <Sheet open={menu} title={label} onClose={() => setMenu(false)}>
         <div className="menu-list">
           <button type="button" className="button-soft" onClick={() => later({ action: "snooze", days: 1 })}>
             {strings.today.snooze(1)}

@@ -102,8 +102,8 @@ export function useSystems(q: { location_id?: string } = {}) {
   return useQuery({ queryKey: keys.systems(q), queryFn: () => apiFetch<SystemView[]>(`/api/systems${qs(q)}`) });
 }
 
-export function useSystem(id: string) {
-  return useQuery({ queryKey: keys.system(id), queryFn: () => apiFetch<SystemView>(`/api/systems/${id}`) });
+export function useSystem(id: string, enabled = true) {
+  return useQuery({ queryKey: keys.system(id), queryFn: () => apiFetch<SystemView>(`/api/systems/${id}`), enabled: enabled && id !== "" });
 }
 
 /** Every system mutation returns the fresh SystemView: store it and refresh the lists. */

@@ -7,7 +7,7 @@ import { QuickLog } from "../src/components/care/QuickLog";
 import { Today } from "../src/pages/Today";
 import { strings } from "../src/strings";
 import { ROOM, species, SYS_ID, system } from "./fixtures";
-import { mockApi, renderAt } from "./render";
+import { httpError, mockApi, renderAt } from "./render";
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -79,6 +79,19 @@ describe("Today", () => {
     const dialog = await screen.findByRole("dialog");
     await user.click(within(dialog).getByRole("button", { name: strings.care.save(strings.careKinds.top_up!) }));
     await waitFor(() => expect(calls.find((c) => c.path === "/api/tasks/rule:a/done")?.body).toEqual({ data: { litres: 3.5 } }));
+  });
+
+  it("a failed save from the sheet keeps the values and says why", async () => {
+    const user = userEvent.setup();
+    // Slow enough for the optimistic removal to render before the refusal (as on a real network).
+    setup({ "POST /api/tasks/rule:a/done": () => new Promise((r) => setTimeout(() => r(httpError(400, "That is more than the reservoir holds", "invalid_input")), 50)) });
+    await user.click(await screen.findByRole("button", { name: /^Top up/ }));
+    const dialog = await screen.findByRole("dialog");
+    await user.click(within(dialog).getByRole("button", { name: `More ${strings.care.litres}` }));
+    await user.click(within(dialog).getByRole("button", { name: strings.care.save(strings.careKinds.top_up!) }));
+    expect(await screen.findByText("That is more than the reservoir holds")).toBeInTheDocument();
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(within(screen.getByRole("dialog")).getByTestId("stepper-litres-value")).toHaveTextContent("4.0");
   });
 
   it("snooze and skip from the menu", async () => {

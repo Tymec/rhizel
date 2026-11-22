@@ -140,7 +140,8 @@ export async function snoozeTask(db: Executor, config: Config, id: string, days:
   const found = await findTask(db, id);
   const until = addDays(todayIn(await timezoneFor(db, config)), days);
   if (found.rule) await db.update(careRule).set({ snoozedUntil: until }).where(eq(careRule.id, found.rule.id));
-  else await db.update(task).set({ state: "snoozed", snoozedUntil: until }).where(eq(task.id, found.row.id));
+  // A snoozed one-off stays open (snoozed_until hides it), so a reading can still find and close it.
+  else await db.update(task).set({ snoozedUntil: until }).where(eq(task.id, found.row.id));
 }
 
 /** Skip this time: an interval restarts from today; a one-off task is dropped. */
@@ -151,6 +152,14 @@ export async function skipTask(db: Executor, id: string): Promise<void> {
 }
 
 /** Undo of a done one-off task: deleting its log entry opens it again. */
+/** After a reading is deleted (Undo), the adjust tasks follow the latest reading that is left. */
+export async function recheckReadings(db: Executor, config: Config, scope: ScopeRef): Promise<void> {
+  const latest = await latestReadings(db, scope.type, scope.id);
+  const values = { ph: latest.ph?.value, ec: latest.ec?.value };
+  const cleared = (["ph", "ec"] as const).filter((m) => values[m] === undefined);
+  await checkReadingTargets(db, config, scope, values, cleared);
+}
+
 export async function reopenTaskFor(db: Executor, maintenanceId: string): Promise<void> {
   await db.update(task).set({ state: "open", doneAt: null, maintenanceId: null }).where(eq(task.maintenanceId, maintenanceId));
 }
@@ -187,16 +196,26 @@ export async function systemTargets(db: Executor, systemId: string): Promise<{ p
 const ADJUST: Partial<Record<ReadingMetric, { kind: CareKind; label: string }>> = { ph: { kind: "ph_adjust", label: "pH" }, ec: { kind: "ec_adjust", label: "EC" } };
 
 /** Out-of-range pH/EC opens one adjust task per scope and metric (04 §4a manual-reading trigger); back in range closes it. */
-export async function checkReadingTargets(db: Executor, config: Config, scope: ScopeRef, values: Partial<Record<ReadingMetric, number>>): Promise<void> {
+export async function checkReadingTargets(
+  db: Executor,
+  config: Config,
+  scope: ScopeRef,
+  values: Partial<Record<ReadingMetric, number>>,
+  /** Metrics with no reading left: their open adjust task closes (used after an Undo). */
+  cleared: readonly ReadingMetric[] = [],
+): Promise<void> {
   if (scope.type !== "system") return;
   const targets = await systemTargets(db, scope.id);
   const today = todayIn(await timezoneFor(db, config));
   for (const metric of ["ph", "ec"] as const) {
     const value = values[metric];
     const adjust = ADJUST[metric]!;
-    if (value === undefined) continue;
+    const where = and(eq(task.scopeType, scope.type), eq(task.scopeId, scope.id), eq(task.kind, adjust.kind), eq(task.source, "reading"), or(eq(task.state, "open"), eq(task.state, "snoozed")));
+    if (value === undefined) {
+      if (cleared.includes(metric)) await db.update(task).set({ state: "done", doneAt: new Date() }).where(where);
+      continue;
+    }
     const range = targets[metric];
-    const where = and(eq(task.scopeType, scope.type), eq(task.scopeId, scope.id), eq(task.kind, adjust.kind), eq(task.source, "reading"), eq(task.state, "open"));
     if (outOfRange(value, range)) {
       const text = `${adjust.label} ${value} · target ${range![0]}–${range![1]}`;
       const [open] = await db.select({ id: task.id }).from(task).where(where);

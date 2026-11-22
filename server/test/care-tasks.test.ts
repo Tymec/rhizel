@@ -146,4 +146,39 @@ describe("tasks", () => {
     await plant({ type: "site", id: sys.sites[0]!.id }); // pepper fruiting
     expect(await ok("GET", `/api/systems/${sys.id}/targets`)).toEqual({ ph: [5.8, 6.3], ec: [1.8, 2.5], water_c: [18, 23] });
   });
+
+  it("a snoozed adjust task stays the only one and still closes", async () => {
+    const sys = await tote(roomId);
+    await plant({ type: "site", id: sys.sites[0]!.id });
+    await ok("POST", "/api/readings", { scope_type: "system", scope_id: sys.id, ph: 6.8 }, 201);
+    const [adj] = (await forScope(sys.id, 0)).filter((x) => x.kind === "ph_adjust");
+    await ok("POST", `/api/tasks/${adj!.id}/snooze`, { days: 1 }, 204);
+    await ok("POST", "/api/readings", { scope_type: "system", scope_id: sys.id, ph: 6.9 }, 201);
+    expect((await forScope(sys.id, 5)).filter((x) => x.kind === "ph_adjust")).toHaveLength(1);
+    await ok("POST", "/api/readings", { scope_type: "system", scope_id: sys.id, ph: 6.0 }, 201);
+    expect((await forScope(sys.id, 5)).filter((x) => x.kind === "ph_adjust")).toEqual([]);
+  });
+
+  it("undo of a reading takes back what it did to adjust tasks", async () => {
+    const sys = await tote(roomId);
+    await plant({ type: "site", id: sys.sites[0]!.id });
+    const bad = await ok("POST", "/api/readings", { scope_type: "system", scope_id: sys.id, ph: 6.8 }, 201);
+    expect((await forScope(sys.id, 0)).some((x) => x.kind === "ph_adjust")).toBe(true);
+    await ok("DELETE", `/api/readings/${bad.entry_id}`, undefined, 204);
+    expect((await forScope(sys.id, 0)).some((x) => x.kind === "ph_adjust")).toBe(false);
+    await ok("POST", "/api/readings", { scope_type: "system", scope_id: sys.id, ph: 6.8, at: daysAgo(1).toISOString() }, 201);
+    const good = await ok("POST", "/api/readings", { scope_type: "system", scope_id: sys.id, ph: 6.0 }, 201);
+    expect((await forScope(sys.id, 0)).some((x) => x.kind === "ph_adjust")).toBe(false);
+    await ok("DELETE", `/api/readings/${good.entry_id}`, undefined, 204);
+    expect((await forScope(sys.id, 0)).some((x) => x.kind === "ph_adjust")).toBe(true);
+  });
+
+  it("logging from a tile clears a snooze", async () => {
+    const v = await vessel(roomId);
+    await makeDue(v.id, "mist", 0, 1);
+    const [task] = await forScope(v.id, 0);
+    await ok("POST", `/api/tasks/${task!.id}/snooze`, { days: 3 }, 204);
+    await ok("POST", "/api/maintenance", { scope_type: "vessel", scope_id: v.id, kind: "mist" }, 201);
+    expect((await forScope(v.id, 1)).find((x) => x.kind === "mist")?.due).toBe(addDays(today(), 1));
+  });
 });

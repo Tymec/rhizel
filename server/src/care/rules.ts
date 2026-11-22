@@ -109,7 +109,8 @@ export async function scopeCare(tx: Executor, scope: ScopeRef, tz: string, today
   const kinds: CareStatus[] = rules.map((r) => {
     const days = done.get(keyOf(r.kind, r.text));
     const learned = r.learn ? learnedDays(days ?? []) : null;
-    const every = r.enabled ? (learned ?? r.everyDays) : null;
+    // "No reminder" (every_days null) wins over a learned interval.
+    const every = r.enabled && r.everyDays !== null ? (learned ?? r.everyDays) : null;
     const last = latest(days);
     const due = every ? dueDate({ lastDone: last, anchor: todayIn(tz, r.anchorAt), everyDays: every, snoozedUntil: r.snoozedUntil }) : null;
     return { kind: r.kind as CareKind, rule_id: r.id, every_days: every, learned: learned !== null && r.enabled, text: r.text, last_done: last, due, state: careState(due, today) };
