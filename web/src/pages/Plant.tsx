@@ -4,6 +4,7 @@ import {
   END_STATUSES,
   type EndStatus,
   harvestWeeks,
+  lastWeeks,
   HEALTH_KINDS,
   HEALTH_SEVERITIES,
   type PlacementTarget,
@@ -43,6 +44,7 @@ import { SpotPicker, usePickerRooms } from "../components/SpotPicker";
 import { locate, placeLabel } from "../components/spotPicker";
 import { useWide } from "../useWide";
 import { PlantIcon } from "../components/PlantIcon";
+import { Icon, type IconName, PlantGlyph } from "../components/icons";
 import { errorText } from "../components/SaveForm";
 import { Sheet } from "../components/Sheet";
 import { Tile } from "../components/Tile";
@@ -50,7 +52,8 @@ import { TimelineList } from "../components/Timeline";
 import { useToast } from "../components/Toast";
 import { strings } from "../strings";
 import { occupantsBySite } from "./Places";
-import { EntrySheet } from "./History";
+import { EntrySheet, type Filter, FILTERS } from "./History";
+import { CountUp } from "../components/CountUp";
 
 const NO_HARVEST: readonly string[] = ["germinating", "rooting", "seedling"];
 const daysSince = (date: string) => Math.max(0, Math.floor((Date.now() - new Date(date).getTime()) / 86_400_000));
@@ -82,53 +85,118 @@ function PlantPage({ p, species }: { p: PlantView; species?: SpeciesView }) {
   const where = !pl ? strings.plants.notPlaced : pl.type === "vessel" ? pl.vessel_name : pl.system_name;
   const total = harvests.data?.stats.total_weight_g ?? 0;
   const events = timeline.data ?? [];
+  const wide = useWide();
+
+  const openIssues = issues.data?.filter((i) => !i.resolved_at) ?? [];
+  const hasHarvests = !!harvests.data && harvests.data.stats.harvests > 0;
+  const canHarvest = !NO_HARVEST.includes(stage);
+  const issueCards = openIssues.map((i) => <OpenIssue key={i.id} plantId={p.id} issue={i} onTreat={() => setTreating(i.id)} />);
+  const placeLink = !pl ? null : pl.type === "vessel" ? `/vessels/${pl.vessel_id}` : `/systems/${pl.system_id}`;
 
   return (
-    <section className="page stack">
+    <section className={wide ? "page stack plant-wide" : "page stack"}>
       <TopBar backTo="/plants" backLabel={strings.pages.plants} title={p.name} />
-      <header className="hero">
-        <PlantIcon icon={iconOf(p.species.id)} photoUrl={p.photo_thumb} size={72} label={p.name} />
-        <div className="hero-main">
-          <h1 className="hero-title">{p.name}</h1>
-          <div className="muted latin">{[p.species.latin ?? p.species.common, p.cultivar].filter(Boolean).join(" · ")}</div>
-        </div>
-      </header>
-      <div className="chips">
-        <span className="chip-pill">{strings.stages[stage] ?? stage}</span>
-        <span className="chip-pill">{strings.plant.dayN(daysSince(p.acquired_at))}</span>
-        <span className="chip-pill">{where}</span>
-        {!alive && <Badge tone="plain">{strings.plants.endStatus[p.status as EndStatus]}</Badge>}
-      </div>
+      {wide ? (
+        <>
+          <header className="plant-hero">
+            <div className="plant-pic">
+              {p.photo_thumb ? <img src={p.photo_thumb} alt={p.name} /> : <PlantGlyph name={iconOf(p.species.id)} size={120} />}
+              <button type="button" className="plant-pic-add" onClick={() => setSheet("photo")}>
+                <Icon name="photo" size={16} />
+                {strings.plant.addPhoto}
+              </button>
+            </div>
+            <div className="plant-hero-main">
+              <div>
+                <h1 className="plant-name">{p.name}</h1>
+                <div className="muted latin">{[p.species.latin ?? p.species.common, p.cultivar].filter(Boolean).join(" · ")}</div>
+              </div>
+              <div className="chips">
+                <span className="chip-pill chip-soft">{strings.plant.stageDay(strings.stages[stage] ?? stage, daysSince(p.acquired_at))}</span>
+                {placeLink ? (
+                  <Link to={placeLink} className="chip-pill chip-link">
+                    {where}
+                  </Link>
+                ) : (
+                  <span className="chip-pill">{where}</span>
+                )}
+                {openIssues.map((i) => (
+                  <span key={i.id} className="chip-pill chip-warn">
+                    {strings.plant.issueChip(i.name, i.treatments.length > 0)}
+                  </span>
+                ))}
+                {!alive && <Badge tone="plain">{strings.plants.endStatus[p.status as EndStatus]}</Badge>}
+              </div>
+              {hasHarvests && <HeroStats data={harvests.data!} endedAt={p.ended_at} />}
+              <div className="plant-actions">
+                {canHarvest && (
+                  <button type="button" className="button-primary" onClick={() => setSheet("harvest")}>
+                    <Icon name="harvest" size={19} />
+                    {strings.plant.tiles.harvest}
+                  </button>
+                )}
+                <Action icon="note" label={strings.plant.tiles.note} onClick={() => setSheet("note")} />
+                <Action icon="photo" label={strings.plant.tiles.photo} onClick={() => setSheet("photo")} />
+                <Action icon="health" label={strings.plant.tiles.health} onClick={() => setSheet("health")} />
+                {alive && <Action icon="stage" label={strings.plant.tiles.stage} onClick={() => setSheet("stage")} />}
+                {alive && <Action icon="move" label={strings.plant.tiles.move} onClick={() => setSheet("move")} />}
+                {alive && <Action icon="more" label={strings.plant.tiles.more} onClick={() => setSheet("more")} />}
+              </div>
+            </div>
+          </header>
+          <div className="plant-cols">
+            <div className="stack">
+              {issueCards}
+              {pl?.type === "site" && <WhereItSits p={p} systemId={pl.system_id} />}
+              {hasHarvests && <HarvestCard data={harvests.data!} endedAt={p.ended_at} compact />}
+              {species && <CareTargets p={p} species={species} open={() => setSheet("targets")} />}
+            </div>
+            <HistoryCard plantId={p.id} events={events} onOpen={setEntry} />
+          </div>
+        </>
+      ) : (
+        <>
+          <header className="hero">
+            <PlantIcon icon={iconOf(p.species.id)} photoUrl={p.photo_thumb} size={72} label={p.name} />
+            <div className="hero-main">
+              <h1 className="hero-title">{p.name}</h1>
+              <div className="muted latin">{[p.species.latin ?? p.species.common, p.cultivar].filter(Boolean).join(" · ")}</div>
+            </div>
+          </header>
+          <div className="chips">
+            <span className="chip-pill">{strings.stages[stage] ?? stage}</span>
+            <span className="chip-pill">{strings.plant.dayN(daysSince(p.acquired_at))}</span>
+            <span className="chip-pill">{where}</span>
+            {!alive && <Badge tone="plain">{strings.plants.endStatus[p.status as EndStatus]}</Badge>}
+          </div>
 
-      {issues.data
-        ?.filter((i) => !i.resolved_at)
-        .map((i) => (
-          <OpenIssue key={i.id} plantId={p.id} issue={i} onTreat={() => setTreating(i.id)} />
-        ))}
+          {issueCards}
 
-      <div className="tiles">
-        {!NO_HARVEST.includes(stage) && <Tile icon="harvest" label={strings.plant.tiles.harvest} sub={total ? strings.plant.soFar(Math.round(total)) : undefined} onClick={() => setSheet("harvest")} />}
-        <Tile icon="note" label={strings.plant.tiles.note} onClick={() => setSheet("note")} />
-        <Tile icon="photo" label={strings.plant.tiles.photo} onClick={() => setSheet("photo")} />
-        <Tile icon="health" label={strings.plant.tiles.health} onClick={() => setSheet("health")} />
-        {alive && <Tile icon="stage" label={strings.plant.tiles.stage} sub={strings.stages[stage] ?? stage} onClick={() => setSheet("stage")} />}
-        {alive && <Tile icon="move" label={strings.plant.tiles.move} onClick={() => setSheet("move")} />}
-        {alive && <Tile icon="more" label={strings.plant.tiles.more} onClick={() => setSheet("more")} />}
-      </div>
+          <div className="tiles">
+            {canHarvest && <Tile icon="harvest" label={strings.plant.tiles.harvest} sub={total ? strings.plant.soFar(Math.round(total)) : undefined} onClick={() => setSheet("harvest")} />}
+            <Tile icon="note" label={strings.plant.tiles.note} onClick={() => setSheet("note")} />
+            <Tile icon="photo" label={strings.plant.tiles.photo} onClick={() => setSheet("photo")} />
+            <Tile icon="health" label={strings.plant.tiles.health} onClick={() => setSheet("health")} />
+            {alive && <Tile icon="stage" label={strings.plant.tiles.stage} sub={strings.stages[stage] ?? stage} onClick={() => setSheet("stage")} />}
+            {alive && <Tile icon="move" label={strings.plant.tiles.move} onClick={() => setSheet("move")} />}
+            {alive && <Tile icon="more" label={strings.plant.tiles.more} onClick={() => setSheet("more")} />}
+          </div>
 
-      {pl?.type === "site" && <WhereItSits p={p} systemId={pl.system_id} />}
-      {harvests.data && harvests.data.stats.harvests > 0 && <HarvestCard data={harvests.data} endedAt={p.ended_at} />}
-      {species && <CareTargets p={p} species={species} open={() => setSheet("targets")} />}
+          {pl?.type === "site" && <WhereItSits p={p} systemId={pl.system_id} />}
+          {hasHarvests && <HarvestCard data={harvests.data!} endedAt={p.ended_at} />}
+          {species && <CareTargets p={p} species={species} open={() => setSheet("targets")} />}
 
-      <section className="stack-tight" aria-label={strings.plant.history}>
-        <div className="section-h">
-          <h2>{strings.plant.history}</h2>
-          {events.length > 5 && <Link to={`/plants/${p.id}/history`}>{strings.plant.seeAll(events.length)}</Link>}
-        </div>
-        <Card pad>
-          <TimelineList events={events.slice(0, 5)} onOpen={setEntry} />
-        </Card>
-      </section>
+          <section className="stack-tight" aria-label={strings.plant.history}>
+            <div className="section-h">
+              <h2>{strings.plant.history}</h2>
+              {events.length > 5 && <Link to={`/plants/${p.id}/history`}>{strings.plant.seeAll(events.length)}</Link>}
+            </div>
+            <Card pad>
+              <TimelineList events={events.slice(0, 5)} onOpen={setEntry} />
+            </Card>
+          </section>
+        </>
+      )}
 
       <HarvestSheet open={sheet === "harvest"} plantId={p.id} plantName={p.name} onClose={close} />
       <Sheet open={sheet === "note"} title={strings.plant.noteTitle} sub={p.name} onClose={close}>
@@ -226,26 +294,86 @@ function WhereItSits({ p, systemId }: { p: PlantView; systemId: string }) {
   );
 }
 
-function HarvestCard({ data, endedAt }: { data: NonNullable<ReturnType<typeof useHarvests>["data"]>; endedAt: string | null }) {
+type HarvestData = NonNullable<ReturnType<typeof useHarvests>["data"]>;
+
+/** Totals shown on the harvest card and, on wide screens, as the hero's stat tiles. */
+function harvestNumbers(data: HarvestData, endedAt: string | null) {
   const s = data.stats;
   const first = data.harvests.reduce<string | null>((a, h) => (a === null || h.time < a ? h.time : a), null);
   const weeks = harvestWeeks(first, endedAt ?? new Date().toISOString());
-  const best = Math.max(0, ...s.per_week.map((w) => w.weight_g));
-  const newRecord = data.harvests.some((h) => h.record && relTime(h.time) === "today");
-  const g = (v: number) => `${Math.round(v)} g`;
+  return { total: s.total_weight_g, perWeek: s.total_weight_g / weeks, best: Math.max(0, ...s.per_week.map((w) => w.weight_g)), biggest: s.biggest_fruit_g };
+}
+
+const g = (v: number) => `${Math.round(v)} g`;
+
+function HeroStats({ data, endedAt }: { data: HarvestData; endedAt: string | null }) {
+  const n = harvestNumbers(data, endedAt);
+  const tiles: [number | null, string][] = [
+    [n.total, strings.plant.harvested],
+    [n.perWeek, strings.plant.perWeekCap],
+    [n.best, strings.plant.bestWeekCap],
+    [n.biggest, strings.plant.biggestCap],
+  ];
   return (
-    <section className="stack-tight">
+    <div className="stat-tiles">
+      {tiles
+        .filter(([v]) => v !== null)
+        .map(([v, label]) => (
+          <div key={label} className="stat-tile">
+            <b>
+              <CountUp value={Math.round(v!)} format={g} />
+            </b>
+            <span>{label}</span>
+          </div>
+        ))}
+    </div>
+  );
+}
+
+/** Grams per week for the last 8 weeks, empty weeks included (UI design §11.1). */
+function HarvestBars({ data, endedAt }: { data: HarvestData; endedAt: string | null }) {
+  const weeks = lastWeeks(data.stats.per_week, endedAt ? new Date(endedAt) : new Date(), 8);
+  const max = Math.max(...weeks.map((w) => w.weight_g));
+  return (
+    <div className="bars">
+      <div className="bars-plot" role="img" aria-label={strings.plant.barsAria(Math.round(max))}>
+        {weeks.map((w) => (
+          <div key={w.week} className="bars-col">
+            <span className="bars-g tabular">{w.weight_g ? Math.round(w.weight_g) : ""}</span>
+            <span className={w.weight_g === max && max > 0 ? "bars-bar bars-best" : "bars-bar"} style={{ height: max ? Math.max(3, (w.weight_g / max) * 110) : 3 }} />
+          </div>
+        ))}
+      </div>
+      <div className="bars-labels" aria-hidden="true">
+        {weeks.map((w) => (
+          <span key={w.week}>{w.label}</span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function HarvestCard({ data, endedAt, compact = false }: { data: HarvestData; endedAt: string | null; compact?: boolean }) {
+  const s = data.stats;
+  const n = harvestNumbers(data, endedAt);
+  const newRecord = data.harvests.some((h) => h.record && relTime(h.time) === "today");
+  return (
+    <section className={compact ? "kit-card card-section stack-tight" : "stack-tight"}>
       <div className="section-h">
         <h2>{strings.plant.harvests}</h2>
+        {compact && <span className="muted small">{strings.plant.lastWeeks}</span>}
       </div>
-      <Card pad>
-        <div className="stat-row">
-          <Stat value={g(s.total_weight_g)} label={strings.plant.total} />
-          <Stat value={g(s.total_weight_g / weeks)} label={strings.plant.perWeek} />
-          <Stat value={g(best)} label={strings.plant.bestWeek} />
-        </div>
+      <HarvestBars data={data} endedAt={endedAt} />
+      <Card pad className={compact ? "card-flat" : ""}>
+        {!compact && (
+          <div className="stat-row">
+            <Stat value={g(n.total)} label={strings.plant.total} />
+            <Stat value={g(n.perWeek)} label={strings.plant.perWeek} />
+            <Stat value={g(n.best)} label={strings.plant.bestWeek} />
+          </div>
+        )}
         {s.biggest_fruit_g !== null && (
-          <div className="stat-row records">
+          <div className={compact ? "stat-row" : "stat-row records"}>
             <Stat value={g(s.biggest_fruit_g)} label={strings.plant.biggest} extra={newRecord ? <Badge tone="ok">{strings.plant.newBadge}</Badge> : null} />
             <Stat value={g(s.smallest_fruit_g ?? 0)} label={strings.plant.smallest} />
             <Stat value={g(s.average_fruit_g ?? 0)} label={strings.plant.averageOf(data.harvests.reduce((a, h) => a + (h.fruits_g?.length ?? 0), 0))} />
@@ -253,6 +381,39 @@ function HarvestCard({ data, endedAt }: { data: NonNullable<ReturnType<typeof us
         )}
       </Card>
     </section>
+  );
+}
+
+const HISTORY_CHIPS: Filter[] = ["all", "harvest", "health", "notes"];
+
+/** Wide screens: the history beside the page, with filter chips and the last 8 entries. */
+function HistoryCard({ plantId, events, onOpen }: { plantId: string; events: TimelineEvent[]; onOpen: (e: TimelineEvent) => void }) {
+  const [filter, setFilter] = useState<Filter>("all");
+  const shown = events.filter(FILTERS[filter]);
+  return (
+    <section className="kit-card card-section history-card" aria-label={strings.plant.history}>
+      <div className="section-h">
+        <h2>{strings.plant.history}</h2>
+        {events.length > 8 && <Link to={`/plants/${plantId}/history`}>{strings.plant.seeAll(events.length)}</Link>}
+      </div>
+      <div className="filter-chips" role="group" aria-label={strings.history.title}>
+        {HISTORY_CHIPS.map((f) => (
+          <button key={f} type="button" className="chip-button" aria-pressed={f === filter} onClick={() => setFilter(f)}>
+            {strings.history.filters[f]}
+          </button>
+        ))}
+      </div>
+      <TimelineList events={shown.slice(0, 8)} onOpen={onOpen} />
+    </section>
+  );
+}
+
+function Action({ icon, label, onClick }: { icon: IconName; label: string; onClick: () => void }) {
+  return (
+    <button type="button" className="button-outline" onClick={onClick}>
+      <Icon name={icon} size={18} />
+      {label}
+    </button>
   );
 }
 

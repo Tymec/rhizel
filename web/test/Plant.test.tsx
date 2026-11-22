@@ -6,6 +6,7 @@ import { Plant } from "../src/pages/Plant";
 import { strings } from "../src/strings";
 import { plant, ROOM, species, system, SYS_ID, vessel, VESSEL_ID } from "./fixtures";
 import { httpError, mockApi, renderAt } from "./render";
+import { setMedia, setWide } from "./media";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -201,5 +202,39 @@ describe("History", () => {
     await waitFor(() => expect(calls.some((c) => c.method === "POST" && c.path === `/api/plants/${pid}/journal/j2/restore`)).toBe(true));
     expect(calls.some((c) => c.method === "POST" && c.path === `/api/plants/${pid}/journal`)).toBe(false);
     expect(await screen.findByRole("button", { name: /Note 2/ })).toBeInTheDocument();
+  });
+});
+
+describe("Plant page on wide screens", () => {
+  const week = (d: Date) => {
+    const t = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
+    t.setUTCDate(t.getUTCDate() + 4 - (t.getUTCDay() || 7));
+    const y = t.getUTCFullYear();
+    return `${y}-W${String(Math.ceil(((t.getTime() - Date.UTC(y, 0, 1)) / 86_400_000 + 1) / 7)).padStart(2, "0")}`;
+  };
+  const withHarvests = {
+    harvests: [{ id: "h1", time: new Date().toISOString(), count: 4, weight_g: 245, fruits_g: null, quality: null, note: null, record: false }],
+    stats: { ...harvests.stats, harvests: 1, total_count: 4, total_weight_g: 245, best_g: 245, per_week: [{ week: week(new Date()), count: 4, weight_g: 245 }], biggest_fruit_g: 61, smallest_fruit_g: 61, average_fruit_g: 61 },
+  };
+
+  it("wide plant page shows stats and actions as buttons", async () => {
+    setMedia({ "(min-width: 900px)": true, "(prefers-reduced-motion: reduce)": true });
+    api({
+      [`GET /api/plants/${pid}/harvests`]: withHarvests,
+      [`GET /api/plants/${pid}/timeline`]: [1, 2, 3, 4, 5, 6, 7, 8, 9].map(journal).concat(journal(0)).reverse(),
+    });
+    open();
+    expect(await screen.findByRole("button", { name: strings.plant.tiles.harvest })).toBeInTheDocument();
+    expect((await screen.findByText(strings.plant.harvested)).closest(".stat-tile")).toHaveTextContent("245 g");
+    const history = screen.getByRole("region", { name: strings.plant.history });
+    await waitFor(() => expect(within(history).getAllByRole("button", { name: /^Note \d/ })).toHaveLength(8));
+    expect(within(history).getByRole("link", { name: strings.plant.seeAll(10) })).toBeInTheDocument();
+  });
+
+  it("harvest bars cover 8 weeks", async () => {
+    setWide(true);
+    api({ [`GET /api/plants/${pid}/harvests`]: withHarvests });
+    open();
+    expect(await screen.findByRole("img", { name: /last 8 weeks/ })).toBeInTheDocument();
   });
 });

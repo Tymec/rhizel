@@ -558,3 +558,38 @@ a.button-main { display: grid; place-items: center; text-decoration: none; }
 }
 @media (prefers-reduced-motion: reduce) { .picker-ring { transition: none; } }
 .sheet > *, .picker, .picker > * { min-width: 0; }
+
+/* ---------------------------------------------------------------- plant page on wide screens (UI design §11.1) */
+.card-section { padding: 18px 20px; display: grid; gap: 12px; }
+.card-flat { border: 0; background: none; }
+.card-flat.kit-card-pad { padding: 0; }
+.bars { display: grid; gap: 6px; }
+.bars-plot { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 10px; align-items: end; height: 150px; padding-top: 8px; border-bottom: 1px solid var(--line); }
+.bars-col { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 6px; height: 100%; }
+.bars-g, .bars-labels span { font-size: 11.5px; color: var(--muted); }
+.bars-bar { width: 100%; max-width: 44px; border-radius: 8px 8px 3px 3px; background: color-mix(in srgb, var(--accent) 45%, var(--surface)); }
+.bars-best { background: var(--accent); }
+.bars-labels { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 10px; text-align: center; }
+.chip-soft { background: var(--soft); color: var(--accent); font-weight: 700; }
+.chip-warn { background: var(--warn-bg); color: var(--warn); font-weight: 700; }
+.chip-link { color: var(--text); text-decoration: none; }
+.button-primary { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 18px; border: 0; border-radius: 12px; background: var(--accent);
+  color: var(--accent-text); font: inherit; font-weight: 800; cursor: pointer; }
+.plant-hero { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 28px; align-items: start; }
+.plant-pic { position: relative; width: 260px; height: 260px; border-radius: 22px; background: var(--soft); color: var(--accent); display: grid; place-items: center;
+  box-shadow: var(--lift); overflow: hidden; }
+.plant-pic img { width: 100%; height: 100%; object-fit: cover; }
+.plant-pic-add { position: absolute; right: 12px; bottom: 12px; display: flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 12px; border: 0; border-radius: 999px;
+  background: color-mix(in srgb, var(--bg) 85%, transparent); color: var(--text); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+.plant-hero-main { display: grid; gap: 14px; min-width: 0; max-width: 820px; }
+.plant-name { margin: 0; font-size: 42px; line-height: 1.1; font-weight: 800; letter-spacing: -0.025em; }
+.plant-wide .latin { margin-top: 6px; font-size: 15px; }
+.stat-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.stat-tile { padding: 14px 16px; border-radius: 16px; background: var(--surface); border: 1px solid var(--edge); display: grid; }
+.stat-tile b { font-size: 26px; font-weight: 800; letter-spacing: -0.015em; }
+.stat-tile > span { font-size: 12.5px; color: var(--muted); }
+.plant-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.plant-cols { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 24px; align-items: start; }
+.history-card .timeline-item { padding: 11px 0; }
+.plant-wide .lid-full { background: var(--surface); }
+@media (max-width: 1100px) { .plant-cols { grid-template-columns: minmax(0, 1fr); } .plant-hero { grid-template-columns: 180px minmax(0, 1fr); } .plant-pic { width: 180px; height: 180px; } }

@@ -3,6 +3,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { parse } from "yaml";
 import {
+  lastWeeks,
   DateSchema,
   effectiveProfile,
   END_STATUSES,
@@ -143,5 +144,18 @@ describe("fruit stats and records", () => {
       { id: "h0", time: t(4), fruits_g: null },
     ]);
     expect([...ids].sort()).toEqual(["h1", "h3"]);
+  });
+});
+
+describe("lastWeeks", () => {
+  it("lastWeeks fills empty weeks", () => {
+    const w = lastWeeks([{ week: "2026-W45", weight_g: 30 }, { week: "2026-W47", weight_g: 52 }], new Date("2026-11-22T12:00:00Z"), 4);
+    expect(w.map((x) => x.week)).toEqual(["2026-W44", "2026-W45", "2026-W46", "2026-W47"]);
+    expect(w.map((x) => x.weight_g)).toEqual([0, 30, 0, 52]);
+    expect(w.map((x) => x.label)).toEqual(["W44", "W45", "W46", "W47"]);
+  });
+
+  it("lastWeeks crosses the year", () => {
+    expect(lastWeeks([], new Date("2027-01-06T12:00:00Z"), 3).map((x) => x.week)).toEqual(["2026-W52", "2026-W53", "2027-W01"]);
   });
 });

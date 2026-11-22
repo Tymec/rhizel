@@ -14,7 +14,7 @@ import { useToast } from "../components/Toast";
 import { strings } from "../strings";
 import { useSingleFlight } from "../api/singleFlight";
 
-const FILTERS = {
+export const FILTERS = {
   all: () => true,
   harvest: (e: TimelineEvent) => e.kind === "harvest",
   health: (e: TimelineEvent) => ["health_issue", "treatment", "health_resolved", "health_score"].includes(e.kind),
@@ -22,7 +22,7 @@ const FILTERS = {
   photos: (e: TimelineEvent) => e.kind === "photo",
   stages: (e: TimelineEvent) => ["stage", "placement", "ended"].includes(e.kind),
 } as const;
-type Filter = keyof typeof FILTERS;
+export type Filter = keyof typeof FILTERS;
 
 const monthOf = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { month: "long", year: "numeric" });
 

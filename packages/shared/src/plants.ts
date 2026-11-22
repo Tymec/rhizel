@@ -130,13 +130,25 @@ export function effectiveProfile(species: Pick<Species, "profiles">, stage: Spec
 }
 
 /** ISO 8601 week `YYYY-Www` of a UTC date (the week belongs to the year of its Thursday). */
-function isoWeek(d: Date): string {
+export function isoWeek(d: Date): string {
   const t = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
   const day = t.getUTCDay() || 7;
   t.setUTCDate(t.getUTCDate() + 4 - day);
   const year = t.getUTCFullYear();
   const week = Math.ceil(((t.getTime() - Date.UTC(year, 0, 1)) / 86_400_000 + 1) / 7);
   return `${year}-W${String(week).padStart(2, "0")}`;
+}
+
+/**
+ * The `n` ISO weeks ending with `now`'s week, oldest first, with grams per week (0 for weeks without a harvest),
+ * for the harvest bar chart (UI design §11.1). `label` is "W47".
+ */
+export function lastWeeks(perWeek: { week: string; weight_g: number }[], now: Date, n: number): { week: string; label: string; weight_g: number }[] {
+  const grams = new Map(perWeek.map((w) => [w.week, w.weight_g]));
+  return Array.from({ length: n }, (_, i) => {
+    const week = isoWeek(new Date(now.getTime() - (n - 1 - i) * 7 * 86_400_000));
+    return { week, label: `W${Number(week.slice(-2))}`, weight_g: grams.get(week) ?? 0 };
+  });
 }
 
 export type HarvestStats = {
