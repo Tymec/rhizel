@@ -48,6 +48,7 @@ export function System() {
       <TopBar
         backTo="/places"
         backLabel={strings.pages.places}
+        title={s.name}
         menu={
           !retired && (
             <button type="button" className="icon-button" aria-label={strings.system.menu} onClick={() => setMenu(true)}>

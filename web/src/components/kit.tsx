@@ -1,5 +1,7 @@
 import { type ReactNode, useState } from "react";
 import { Link } from "react-router";
+import { strings } from "../strings";
+import { useWide } from "../useWide";
 import { Icon } from "./icons";
 
 export function Card({ children, pad = false, className = "" }: { children: ReactNode; pad?: boolean; className?: string }) {
@@ -68,14 +70,27 @@ export function PageTitle({ title, aside }: { title: string; aside?: ReactNode }
   );
 }
 
-/** Sticky bar for detail pages: back link on the left, an optional menu on the right. */
-export function TopBar({ backTo, backLabel, menu }: { backTo: string; backLabel: string; menu?: ReactNode }) {
+/** Sticky bar for detail pages: back link (phone) or breadcrumb (wide) on the left, an optional menu on the right. */
+export function TopBar({ backTo, backLabel, title, menu }: { backTo: string; backLabel: string; title?: string; menu?: ReactNode }) {
+  const wide = useWide();
   return (
     <div className="top-bar">
-      <Link to={backTo} className="top-bar-back">
-        <Icon name="back" size={20} />
-        {backLabel}
-      </Link>
+      {wide ? (
+        <nav aria-label={strings.breadcrumb} className="crumbs">
+          <Link to={backTo}>{backLabel}</Link>
+          {title && (
+            <>
+              <Icon name="forward" size={14} />
+              <span className="crumbs-here ellipsis">{title}</span>
+            </>
+          )}
+        </nav>
+      ) : (
+        <Link to={backTo} className="top-bar-back">
+          <Icon name="back" size={20} />
+          {backLabel}
+        </Link>
+      )}
       {menu}
     </div>
   );

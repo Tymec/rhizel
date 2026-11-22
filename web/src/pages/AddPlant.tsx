@@ -23,8 +23,8 @@ const today = () => new Date().toLocaleDateString("sv"); // YYYY-MM-DD in the ph
 export function AddPlant() {
   const list = useSpeciesList();
   return (
-    <section className="page stack">
-      <TopBar backTo="/plants" backLabel={strings.pages.plants} />
+    <section className="page page-narrow stack">
+      <TopBar backTo="/plants" backLabel={strings.pages.plants} title={strings.plants.add} />
       <PageTitle title={strings.plants.add} />
       {list.error && <p className="form-error">{errorText(list.error)}</p>}
       {list.data && list.data.length > 0 && <AddPlantForm species={list.data} />}

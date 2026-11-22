@@ -12,6 +12,7 @@ const strings_stages: Record<string, string> = {
 };
 export const strings = {
   appName: "hydro-core",
+  breadcrumb: "Breadcrumb",
   nav: {
     today: "Today",
     plants: "Plants",

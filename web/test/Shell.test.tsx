@@ -1,9 +1,10 @@
-import { screen } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Shell } from "../src/routes";
 import { strings } from "../src/strings";
-import { renderAt } from "./render";
+import { setWide } from "./media";
+import { mockApi, renderAt } from "./render";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -27,5 +28,24 @@ describe("Shell loading", () => {
     vi.stubGlobal("fetch", vi.fn(() => new Promise(() => {})));
     renderAt(<Shell />, { path: "/", url: "/" });
     expect(await screen.findByRole("status", { name: strings.loading })).toBeInTheDocument();
+  });
+});
+
+describe("Shell layout", () => {
+  it("wide screens get a side nav", async () => {
+    setWide(true);
+    mockApi({ "GET /api/auth/me": { ok: true } });
+    renderAt(<Shell />, { path: "/", url: "/" });
+    const nav = await screen.findByRole("navigation", { name: "Main" });
+    expect(nav).toHaveTextContent(strings.appName);
+    expect(within(nav).getAllByRole("link")).toHaveLength(5);
+  });
+
+  it("phone keeps the bottom tab bar", async () => {
+    setWide(false);
+    mockApi({ "GET /api/auth/me": { ok: true } });
+    renderAt(<Shell />, { path: "/", url: "/" });
+    const nav = await screen.findByRole("navigation", { name: "Main" });
+    expect(nav).not.toHaveTextContent(strings.appName);
   });
 });

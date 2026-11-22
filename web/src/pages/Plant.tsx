@@ -83,7 +83,7 @@ function PlantPage({ p, species }: { p: PlantView; species?: SpeciesView }) {
 
   return (
     <section className="page stack">
-      <TopBar backTo="/plants" backLabel={strings.pages.plants} />
+      <TopBar backTo="/plants" backLabel={strings.pages.plants} title={p.name} />
       <header className="hero">
         <PlantIcon icon={iconOf(p.species.id)} photoUrl={p.photo_thumb} size={72} label={p.name} />
         <div className="hero-main">

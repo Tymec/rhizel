@@ -39,7 +39,7 @@ export function History() {
 
   return (
     <section className="page stack">
-      <TopBar backTo={`/plants/${id}`} backLabel={plant.data?.name ?? strings.pages.plants} />
+      <TopBar backTo={`/plants/${id}`} backLabel={plant.data?.name ?? strings.pages.plants} title={strings.history.title} />
       <PageTitle title={strings.history.title} aside={String(shown.length)} />
       <div className="filter-chips" role="group" aria-label={strings.history.title}>
         {(Object.keys(FILTERS) as Filter[]).map((f) => (

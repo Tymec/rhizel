@@ -16,7 +16,7 @@ type RangeMetric = (typeof RANGE_METRICS)[number];
 export function SpeciesList() {
   const list = useSpeciesList();
   return (
-    <section className="page stack">
+    <section className="page page-narrow stack">
       <p className="muted small">
         <Link to="/settings">{strings.pages.settings}</Link>
       </p>
@@ -100,7 +100,7 @@ export function SpeciesDetail() {
   if (!species.data) return (species.error ? <p className="page muted">{errorText(species.error)}</p> : <Skeleton kind="page" />);
   const s = species.data;
   return (
-    <section className="page stack">
+    <section className="page page-narrow stack">
       <p className="muted small">
         <Link to="/settings/species">{strings.species.title}</Link>
       </p>
@@ -122,7 +122,7 @@ export function SpeciesDetail() {
 
 export function NewSpecies() {
   return (
-    <section className="page stack">
+    <section className="page page-narrow stack">
       <p className="muted small">
         <Link to="/settings/species">{strings.species.title}</Link>
       </p>

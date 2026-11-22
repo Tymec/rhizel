@@ -3,6 +3,8 @@ import { createBrowserRouter, Link, Outlet, useLocation } from "react-router";
 import { ApiRequestError } from "./api/client";
 import { useMe } from "./api/queries";
 import { BottomNav } from "./components/BottomNav";
+import { SideNav } from "./components/SideNav";
+import { useWide } from "./useWide";
 import { errorText } from "./components/SaveForm";
 import { AddPlant } from "./pages/AddPlant";
 import { Login } from "./pages/Login";
@@ -31,10 +33,12 @@ export function Shell() {
   const me = useMe();
   const { pathname } = useLocation();
   const slide = !TAB_ROOTS.has(pathname);
+  const wide = useWide();
   const unreachable = me.isError && !(me.error instanceof ApiRequestError && me.error.status === 401);
   return (
-    <div className="shell">
-      <main key={slide ? pathname : "tab"} className={slide ? "content page-slide" : "content"}>
+    <div className={wide ? "shell shell-wide" : "shell"}>
+      {wide && <SideNav />}
+      <main key={slide ? pathname : "tab"} className={slide ? `content ${wide ? "page-fade" : "page-slide"}` : "content"}>
         {me.isSuccess ? (
           <Outlet />
         ) : unreachable ? (
@@ -48,7 +52,7 @@ export function Shell() {
           <Skeleton kind="page" />
         )}
       </main>
-      <BottomNav />
+      {!wide && <BottomNav />}
     </div>
   );
 }

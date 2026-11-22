@@ -31,7 +31,7 @@ export function Batch() {
 
   return (
     <section className="page stack">
-      <TopBar backTo={`/vessels/${b.vessel_id}`} backLabel={vessel.data?.name ?? strings.propagation.vessel} />
+      <TopBar backTo={`/vessels/${b.vessel_id}`} backLabel={vessel.data?.name ?? strings.propagation.vessel} title={[common, b.cultivar].filter(Boolean).join(" · ")} />
       <header className="hero">
         <PlantIcon icon={iconOf(b.species_id)} size={72} label={common} />
         <div className="hero-main">

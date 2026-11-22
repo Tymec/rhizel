@@ -14,7 +14,7 @@ export function Settings() {
     setChoice(a);
   };
   return (
-    <section className="page stack">
+    <section className="page page-narrow stack">
       <PageTitle title={strings.pages.settings} />
       <div className="kit-card kit-card-pad settings-row">
         <span className="field-label">{strings.settings.appearance}</span>

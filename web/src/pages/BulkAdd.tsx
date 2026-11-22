@@ -38,8 +38,8 @@ export function BulkAdd() {
   const clean = p && p.errors.length === 0 && p.rows.length > 0 && p.rows.every((r) => r.errors.length === 0);
 
   return (
-    <section className="page stack">
-      <TopBar backTo="/plants" backLabel={strings.pages.plants} />
+    <section className="page page-narrow stack">
+      <TopBar backTo="/plants" backLabel={strings.pages.plants} title={strings.plants.bulkAdd} />
       <PageTitle title={strings.plants.bulkAdd} />
       <p className="muted small">{strings.bulk.hint}</p>
       <div className="field">

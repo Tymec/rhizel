@@ -31,7 +31,7 @@ export function Vessel() {
 
   return (
     <section className="page stack">
-      <TopBar backTo="/propagation" backLabel={strings.pages.propagation} />
+      <TopBar backTo="/propagation" backLabel={strings.pages.propagation} title={v.name} />
       <PageTitle title={v.name} aside={`${strings.propagation.kinds[v.kind]} · ${strings.propagation.media[v.medium]}`} />
       {active && (
         <div className="header-actions">

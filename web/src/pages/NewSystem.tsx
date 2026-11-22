@@ -54,7 +54,7 @@ export function NewSystem() {
   };
 
   return (
-    <section className="page">
+    <section className="page page-narrow">
       <h1>{strings.system.newTitle}</h1>
       <SaveForm
         initial={initial}

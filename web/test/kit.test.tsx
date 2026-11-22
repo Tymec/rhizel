@@ -1,9 +1,11 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { createMemoryRouter, RouterProvider, useNavigate } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { Segmented, useStoredChoice } from "../src/components/kit";
+import { Segmented, TopBar, useStoredChoice } from "../src/components/kit";
+import { strings } from "../src/strings";
+import { setWide } from "./media";
 import { Sheet } from "../src/components/Sheet";
 import { Stepper } from "../src/components/Stepper";
 import { Tile } from "../src/components/Tile";
@@ -188,5 +190,16 @@ describe("Toast failures", () => {
     await userEvent.click(screen.getByRole("button", { name: "Show" }));
     await userEvent.click(screen.getByRole("button", { name: "Undo" }));
     expect(await screen.findByText(/Couldn't undo/)).toBeInTheDocument();
+  });
+});
+
+describe("TopBar", () => {
+  it("top bar is a breadcrumb on wide", () => {
+    setWide(true);
+    const router = createMemoryRouter([{ path: "/", element: <TopBar backTo="/plants" backLabel="Plants" title="Habanero 1" /> }]);
+    render(<RouterProvider router={router} />);
+    const crumbs = screen.getByRole("navigation", { name: strings.breadcrumb });
+    expect(within(crumbs).getByRole("link", { name: "Plants" })).toHaveAttribute("href", "/plants");
+    expect(crumbs).toHaveTextContent("Habanero 1");
   });
 });

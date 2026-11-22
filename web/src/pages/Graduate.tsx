@@ -57,8 +57,8 @@ function Wizard({ b, common }: { b: BatchView; common: string }) {
     );
 
   return (
-    <section className="page stack">
-      <TopBar backTo={`/batches/${b.id}`} backLabel={strings.batch.graduate} />
+    <section className="page page-narrow stack">
+      <TopBar backTo={`/batches/${b.id}`} backLabel={strings.batch.graduate} title={strings.graduate.title} />
       <PageTitle title={strings.graduate.title} />
       <h2 className="step-h">{strings.graduate.step(step)}</h2>
       {step === 1 && (

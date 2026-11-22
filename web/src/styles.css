@@ -398,3 +398,28 @@ a.button-main { display: grid; place-items: center; text-decoration: none; }
   .tile, .button-main, .button-soft, .place-card, .chip-button, .kit-row, .button-danger, .pressable { transition: none; }
   .tile:active, .button-main:active, .button-soft:active, .place-card:active, .chip-button:active, a.kit-row:active, button.kit-row:active, .button-danger:active, .pressable:active { transform: none; }
 }
+
+/* ---------------------------------------------------------------- wide layout (UI design §11.1) */
+.page-fade { animation: fade-rise 200ms var(--ease); }
+@keyframes fade-rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.side-nav { display: flex; flex-direction: column; gap: 6px; position: sticky; top: 0; height: 100dvh; overflow-y: auto; padding: 22px 16px;
+  background: var(--panel); border-right: 1px solid var(--edge); }
+.side-nav-brand { display: flex; align-items: center; gap: 10px; padding: 4px 10px 18px; font-size: 17px; font-weight: 800; letter-spacing: -0.01em; }
+.side-nav-mark { width: 34px; height: 34px; border-radius: 10px; background: var(--soft); color: var(--accent); display: grid; place-items: center; }
+.side-nav-item { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 12px; border-radius: 12px; color: var(--muted); font-weight: 700; text-decoration: none; }
+.side-nav-item.active { background: var(--soft); color: var(--accent); }
+@media (hover: hover) { .side-nav-item:not(.active):hover { background: var(--hover); color: var(--text); filter: none; } }
+.crumbs { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: var(--tap); color: var(--muted); font-size: 14px; }
+.crumbs a { color: var(--muted); text-decoration: none; }
+.crumbs-here { color: var(--text); font-weight: 600; }
+@media (min-width: 900px) {
+  .shell-wide { display: grid; grid-template-columns: 240px minmax(0, 1fr); }
+  .shell-wide .content { padding-bottom: 0; min-width: 0; }
+  .shell-wide .page { max-width: 1180px; padding: 30px 40px 48px; }
+  .shell-wide .page.page-narrow { max-width: 800px; }
+  .shell-wide .top-bar { padding-top: 0; }
+  .shell-wide .page-title h1 { font-size: 36px; letter-spacing: -0.025em; }
+  .plant-groups { grid-template-columns: repeat(auto-fill, minmax(420px, 1fr)); align-items: start; }
+  .toast { bottom: 24px; }
+}
+@media (prefers-reduced-motion: reduce) { .page-fade { animation: none; } }
