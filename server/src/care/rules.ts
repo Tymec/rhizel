@@ -137,7 +137,8 @@ export async function careStatus(db: Executor, config: Config, type: CareScope, 
   const groups = [];
   for (const scope of await careScopes(db, type, id)) {
     const { kinds } = await scopeCare(db, scope, tz, today);
-    groups.push({ scope, kinds });
+    const info = await assertScope(db, scope.type, scope.id);
+    groups.push({ scope: { ...scope, name: info.name }, kinds });
   }
   return groups;
 }

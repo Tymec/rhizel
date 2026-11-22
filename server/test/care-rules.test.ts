@@ -89,8 +89,8 @@ describe("care rules", () => {
     const pl = await plant({ type: "site", id: sys.sites[0]!.id });
     const groups = await status("plant", pl.id);
     expect(groups.map((g) => g.scope)).toEqual([
-      { type: "plant", id: pl.id },
-      { type: "system", id: sys.id },
+      { type: "plant", id: pl.id, name: "Pepper" },
+      { type: "system", id: sys.id, name: "Tote" },
     ]);
     expect(kind(groups[1]!, "top_up").every_days).toBe(3);
   });
