@@ -1,5 +1,6 @@
 import type { VesselInput, VesselPatch, VesselView } from "@hydrocore/shared";
 import { and, asc, count, eq, inArray, isNull, ne, type SQL } from "drizzle-orm";
+import { ensureTemplateRules } from "../care/rules.js";
 import type { Db } from "../db/client.js";
 import { location, placement, seedBatch, vessel } from "../db/schema.js";
 import { ConflictError, HttpError, NotFoundError } from "../errors.js";
@@ -72,6 +73,7 @@ export async function createVessel(db: Db, input: VesselInput): Promise<VesselVi
     .insert(vessel)
     .values({ locationId: input.location_id, name: input.name, kind: input.kind, medium: input.medium })
     .returning();
+  await ensureTemplateRules(db, { type: "vessel", id: row!.id });
   return (await toVesselViews(db, [row!]))[0]!;
 }
 

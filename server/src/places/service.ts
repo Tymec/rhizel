@@ -20,6 +20,7 @@ import {
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import type { Db } from "../db/client.js";
 import { commissioning, location, rack, reservoir, site, system, systemLog } from "../db/schema.js";
+import { ensureTemplateRules } from "../care/rules.js";
 import { ConflictError, HttpError, NotFoundError } from "../errors.js";
 import { OCCUPANCY_MESSAGES, occupiedSites, systemPlantCount } from "./occupancy.js";
 
@@ -182,6 +183,7 @@ export async function createSystem(db: Db, input: CreateSystem): Promise<SystemV
       reservoirId = res!.id;
     }
     await tx.insert(site).values(siteKeys(input.layout).map((siteKey) => ({ systemId: row!.id, reservoirId, siteKey })));
+    await ensureTemplateRules(tx, { type: "system", id: row!.id });
     return getSystemView(tx, row!.id);
   });
 }
@@ -237,6 +239,8 @@ export async function patchSystem(db: Db, id: string, patch: PatchSystem): Promi
       await log(tx, id, "container_changed", { from: oldContainer, to: container });
     }
     if (overrideChanged) await log(tx, id, "override_changed", { from: oldOverride, to: override });
+    // A higher water-risk level brings its template rules (WS-DET-09 tray checks).
+    if (containerChanged || overrideChanged) await ensureTemplateRules(tx, { type: "system", id });
 
     if (containerChanged || overrideChanged) {
       const before = effectiveRisk(row);

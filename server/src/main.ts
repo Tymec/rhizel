@@ -1,4 +1,5 @@
 import { buildApp } from "./app.js";
+import { backfillTemplateRules } from "./care/rules.js";
 import { loadConfig } from "./config.js";
 import { createDb } from "./db/client.js";
 import { runMigrations } from "./db/migrate.js";
@@ -8,6 +9,7 @@ const config = loadConfig(process.env);
 const { db, close } = createDb(config.databaseUrl);
 await runMigrations(db);
 const synced = await syncBuiltinSpecies(db, config.speciesDir);
+await backfillTemplateRules(db);
 const app = await buildApp(config, { db, logger: true });
 app.log.info({ species: synced }, "builtin species synced");
 
