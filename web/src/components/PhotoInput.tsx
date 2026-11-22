@@ -1,16 +1,33 @@
-import { useId, useState } from "react";
+import { useEffect, useState } from "react";
 import { useUploadPhoto } from "../api/plantQueries";
-import { strings } from "../strings";
-import { errorText } from "./SaveForm";
 import { useSingleFlight } from "../api/singleFlight";
+import { strings } from "../strings";
+import { Icon } from "./icons";
+import { errorText } from "./SaveForm";
 
-/** Choose a photo (the phone offers the camera), add a caption, upload. A failure keeps both. */
+/**
+ * Take a photo with the camera or pick one from the gallery, see it, add a caption, upload.
+ * A failure keeps both. "Take photo" shows only on touch devices (CSS); a PC gets the file picker.
+ */
 export function PhotoInput({ ownerType, ownerId, onDone }: { ownerType: string; ownerId: string; onDone?: () => void }) {
   const upload = useSingleFlight(useUploadPhoto());
   const [file, setFile] = useState<File | null>(null);
+  const [preview, setPreview] = useState<string | null>(null);
   const [caption, setCaption] = useState("");
-  const fileId = useId();
-  const captionId = useId();
+
+  useEffect(() => {
+    if (!file) return setPreview(null);
+    const url = URL.createObjectURL(file);
+    setPreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [file]);
+
+  const pick = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const f = e.target.files?.[0];
+    if (f) setFile(f);
+    e.target.value = ""; // the same photo can be picked again
+  };
+
   return (
     <form
       className="form"
@@ -19,13 +36,22 @@ export function PhotoInput({ ownerType, ownerId, onDone }: { ownerType: string; 
         if (file) upload.mutate({ ownerType, ownerId, file, caption }, { onSuccess: () => onDone?.() });
       }}
     >
-      <div className="field">
-        <label htmlFor={fileId}>{strings.photo.choose}</label>
-        <input id={fileId} type="file" accept="image/*" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+      {preview && <img className="photo-preview" src={preview} alt={strings.photo.preview} />}
+      <div className="photo-picks">
+        <label className="photo-pick photo-pick-camera">
+          <input className="visually-hidden" type="file" accept="image/*" capture="environment" onChange={pick} />
+          <Icon name="photo" />
+          {strings.photo.take}
+        </label>
+        <label className="photo-pick">
+          <input className="visually-hidden" type="file" accept="image/*" onChange={pick} />
+          <Icon name="plus" />
+          {strings.photo.choose}
+        </label>
       </div>
       <div className="field">
-        <label htmlFor={captionId}>{strings.photo.caption}</label>
-        <input id={captionId} value={caption} onChange={(e) => setCaption(e.target.value)} />
+        <label htmlFor={`${ownerId}-caption`}>{strings.photo.caption}</label>
+        <input id={`${ownerId}-caption`} value={caption} onChange={(e) => setCaption(e.target.value)} />
       </div>
       {upload.error && (
         <p className="form-error" role="alert">

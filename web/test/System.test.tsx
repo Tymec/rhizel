@@ -54,3 +54,17 @@ describe("System page", () => {
     expect(within(screen.getByRole("dialog")).getByText(strings.system.noLoosePlants)).toBeInTheDocument();
   });
 });
+
+describe("Editing a system", () => {
+  it("can move it to another room, leaving its rack", async () => {
+    const user = userEvent.setup();
+    const other = { ...ROOM, id: "66666666-6666-4666-8666-666666666666", name: "Attic" };
+    const calls = api({ "GET /api/locations": [ROOM, other], [`PATCH /api/systems/${SYS_ID}`]: S });
+    open();
+    await user.click(await screen.findByRole("button", { name: strings.system.menu }));
+    await user.click(screen.getByRole("button", { name: strings.system.edit }));
+    await user.selectOptions(await screen.findByLabelText(strings.system.room), other.id);
+    await user.click(screen.getByRole("button", { name: strings.actions.save }));
+    await waitFor(() => expect(calls.find((c) => c.method === "PATCH")?.body).toMatchObject({ location_id: other.id, rack_id: null }));
+  });
+});

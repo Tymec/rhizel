@@ -74,7 +74,6 @@ export const strings = {
     acquired: "Since",
     where: "Where it lives",
     notes: "Notes (optional)",
-    occupants: (n: number) => (n === 1 ? "1 plant" : `${n} plants`),
   },
   plant: {
     dayN: (n: number) => `Day ${n}`,
@@ -170,7 +169,9 @@ export const strings = {
   },
   photo: {
     title: "Photo",
-    choose: "Choose a photo",
+    take: "Take photo",
+    choose: "Choose from gallery",
+    preview: "Selected photo",
     caption: "Caption (optional)",
     upload: "Add photo",
     uploading: "Uploading…",
@@ -223,6 +224,8 @@ export const strings = {
     batches: "Seed batches",
     photos: "Photos",
     addPhoto: "Add photo",
+    edit: "Edit",
+    editTitle: "Edit vessel",
   },
   batch: {
     sown: "sown",
@@ -303,7 +306,8 @@ export const strings = {
     deleteRoom: "Delete room",
     deleteRoomAsk: (name: string) => `Delete “${name}”? This can't be undone.`,
     deleteRoomConfirm: "Delete for good",
-    deleteRoomBlocked: "Only an empty room can be deleted.",
+    deleteRoomBlocked: "Only an empty room can be deleted. Move its systems and vessels to another room first (Edit on each one).",
+    vessels: "Propagation",
   },
   systemTypes: {
     dwc: "DWC bucket / box",
@@ -335,7 +339,7 @@ export const strings = {
     noRack: "Not in a rack",
     notes: "Notes",
     sites: "Sites",
-    edit: "Edit name and notes",
+    edit: "Edit",
     unknownRoom: "Pick a room first.",
     putHere: "Put a plant here",
     loosePlants: "Plants without a place",

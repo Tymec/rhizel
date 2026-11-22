@@ -49,7 +49,7 @@ describe("occupied sites", () => {
     await placeOn(await newPlant(), siteId(s, "R1C3"));
     const res = await api("PUT", `/api/systems/${s.id}/layout`, { layout: grid(2, 2) });
     expect(res.statusCode).toBe(409);
-    expect(res.json().error.message).toBe("Move the plants off R1C3 first");
+    expect(res.json().error.message).toBe("Move the plants off Row 1 · spot 3 first");
     const active = await t.db.select().from(site).where(and(eq(site.systemId, s.id), eq(site.status, "active")));
     expect(active).toHaveLength(6);
   });
@@ -59,7 +59,7 @@ describe("occupied sites", () => {
     await placeOn(await newPlant(), siteId(s, "R1C3"));
     await placeOn(await newPlant(), siteId(s, "R2C3"));
     const res = await api("PUT", `/api/systems/${s.id}/layout`, { layout: grid(2, 2) });
-    expect(res.json().error.message).toBe("Move the plants off R1C3, R2C3 first");
+    expect(res.json().error.message).toBe("Move the plants off Row 1 · spot 3 and Row 2 · spot 3 first");
   });
 
   it("layout change ignores empty removed sites", async () => {
@@ -101,5 +101,37 @@ describe("occupied sites", () => {
   it("a placement targets exactly one of site or vessel", async () => {
     const p = await newPlant();
     await expect(t.db.insert(placement).values({ plantId: p, validFrom: new Date() })).rejects.toThrow();
+  });
+});
+
+describe("one plant per grid spot", () => {
+  const post = (url: string, payload: unknown) => t.app.inject({ method: "POST", url, headers: { cookie: t.cookie }, payload: payload as object });
+  const create = (name: string, target: unknown) =>
+    post("/api/plants", { name, species_id: "capsicum-annuum", origin: "bought", acquired_at: "2026-05-01", target });
+
+  it("a taken spot in a grid refuses a new plant and a moved one", async () => {
+    const s = await newSystem();
+    const spot = { type: "site", id: siteId(s, "R1C3") };
+    expect((await create("Pepper A", spot)).statusCode).toBe(201);
+    const second = await create("Pepper B", spot);
+    expect(second.statusCode).toBe(409);
+    expect(second.json().error.message).toBe("Row 1 · spot 3 already has Pepper A");
+    const loose = (await create("Pepper C", null)).json().id;
+    expect((await post(`/api/plants/${loose}/move`, { target: spot })).statusCode).toBe(409);
+    expect((await post(`/api/plants/${loose}/move`, { target: { type: "site", id: siteId(s, "R1C2") } })).statusCode).toBe(200);
+  });
+
+  it("a single container can hold several plants", async () => {
+    const res = await api("POST", "/api/systems", {
+      location_id: room,
+      type: "hydroculture",
+      name: "Pot",
+      container: { shape: "round", dims_mm: { top_d: 200, h: 200 }, volume_l: 5 },
+      layout: { type: "single" },
+    });
+    expect(res.statusCode, res.body).toBe(201);
+    const spot = { type: "site", id: res.json().sites[0].id };
+    expect((await create("Pothos A", spot)).statusCode).toBe(201);
+    expect((await create("Pothos B", spot)).statusCode).toBe(201);
   });
 });

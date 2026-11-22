@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Room } from "../src/pages/Room";
 import { strings } from "../src/strings";
-import { ROOM, system } from "./fixtures";
+import { ROOM, system, vessel, VESSEL_ID } from "./fixtures";
 import { mockApi, renderAt } from "./render";
 
 afterEach(() => vi.unstubAllGlobals());
@@ -60,5 +60,12 @@ describe("Room page", () => {
     await user.click(await screen.findByRole("button", { name: strings.places.deleteRoom }));
     await user.click(screen.getByRole("button", { name: strings.places.deleteRoomConfirm }));
     expect(await screen.findByRole("alert")).toHaveTextContent("This room still has racks");
+  });
+
+  it("lists the room's vessels, so a room with only trays doesn't look empty", async () => {
+    api({ "GET /api/vessels": [vessel()] });
+    open();
+    expect(await screen.findByRole("link", { name: /Cube tray/ })).toHaveAttribute("href", `/vessels/${VESSEL_ID}`);
+    expect(screen.getByText(strings.places.deleteRoomBlocked)).toBeInTheDocument();
   });
 });

@@ -41,8 +41,12 @@ describe("AddPlant", () => {
   it("lists sites in plain words", async () => {
     await openAdd();
     const where = screen.getByLabelText(strings.plants.where);
-    await waitFor(() => expect(within(where).getByRole("option", { name: "DWC tote A · Row 1 · spot 1 · 1 plant" })).toBeInTheDocument());
-    expect(within(where).getByRole("option", { name: "Cube tray" })).toBeInTheDocument();
+    await waitFor(() => expect(within(where).getByRole("group", { name: "Spare room · DWC tote A" })).toBeInTheDocument());
+    const system = within(where).getByRole("group", { name: "Spare room · DWC tote A" });
+    // A taken grid spot names its plant and can't be picked; free ones can.
+    expect(within(system).getByRole("option", { name: "Row 1 · spot 1 — Habanero 1" })).toBeDisabled();
+    expect(within(system).getByRole("option", { name: "Row 1 · spot 2" })).toBeEnabled();
+    expect(within(within(where).getByRole("group", { name: "Spare room · Propagation" })).getByRole("option", { name: "Cube tray" })).toBeInTheDocument();
     expect(within(where).queryByRole("option", { name: /R1C1/ })).toBeNull();
   });
 

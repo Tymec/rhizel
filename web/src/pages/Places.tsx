@@ -2,6 +2,7 @@ import type { PlantView, SystemView } from "@hydrocore/shared";
 import { Link } from "react-router";
 import { useCreateLocation, useLocations, usePlants, useSpeciesIcons, useSystems } from "../api/queries";
 import { TextField } from "../components/fields";
+import { Icon } from "../components/icons";
 import { Card, GroupHeader, PageTitle } from "../components/kit";
 import { LidMap, type Occupant } from "../components/LidMap";
 import { PlantIcon } from "../components/PlantIcon";
@@ -74,7 +75,15 @@ export function Places() {
         const here = systems.data?.filter((s) => s.location_id === l.id) ?? [];
         return (
           <div key={l.id}>
-            <GroupHeader title={<Link to={`/places/${l.id}`}>{l.name}</Link>} count={here.length} />
+            <GroupHeader
+              title={
+                <Link to={`/places/${l.id}`} className="group-h-link">
+                  {l.name}
+                  <Icon name="forward" size={18} />
+                </Link>
+              }
+              count={here.length}
+            />
             <div className="place-cards">
               {here.map((s) => (
                 <PlaceCard key={s.id} s={s} plants={plants.data} iconOf={iconOf} />

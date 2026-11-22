@@ -64,6 +64,22 @@ export function Room() {
         </Link>
       </div>
 
+      {(vessels.data?.length ?? 0) > 0 && (
+        <div className="card">
+          <h2>{strings.places.vessels}</h2>
+          <ul className="list">
+            {vessels.data!.map((v) => (
+              <li key={v.id}>
+                <Link to={`/vessels/${v.id}`} className="list-item">
+                  <span>{v.name}</span>
+                  <span className="muted small">{strings.propagation.kinds[v.kind]}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
       <details className="card">
         <summary>{strings.places.addRack}</summary>
         <SaveForm

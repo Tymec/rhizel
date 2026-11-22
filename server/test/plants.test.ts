@@ -174,12 +174,11 @@ describe("placing", () => {
     expect((await api("POST", `/api/plants/${p.id}/move`, { target: null, at: "2026-03-01T00:00:00Z" })).statusCode).toBe(400);
   });
 
-  it("several plants can share a site", async () => {
+  it("a grid spot holds one plant", async () => {
     const box = await eurobox();
     await createPlant(pepper({ target: site(box, "R1C1") }));
-    await createPlant(pepper({ target: site(box, "R1C1") }));
-    const list = (await api("GET", `/api/plants?system_id=${box.id}`)).json();
-    expect(list).toHaveLength(2);
+    expect((await api("POST", "/api/plants", pepper({ target: site(box, "R1C1") }))).statusCode).toBe(409);
+    expect((await api("GET", `/api/plants?system_id=${box.id}`)).json()).toHaveLength(1);
   });
 });
 

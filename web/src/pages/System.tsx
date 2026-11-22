@@ -2,13 +2,13 @@ import { siteKeys, siteLabel, type SystemView } from "@hydrocore/shared";
 import { useState } from "react";
 import { Link, useParams } from "react-router";
 import { usePlacePlant } from "../api/plantQueries";
-import { useChangeLayout, useLeakTest, useLocation, usePatchSystem, usePlants, useRetireSystem, useSpeciesIcons, useSystem } from "../api/queries";
+import { useChangeLayout, useLeakTest, useLocation, useLocations, usePatchSystem, usePlants, useRetireSystem, useSpeciesIcons, useSystem } from "../api/queries";
 import { Icon } from "../components/icons";
 import { TopBar } from "../components/kit";
 import { LidMap } from "../components/LidMap";
 import { Sheet } from "../components/Sheet";
 import { occupantsBySite } from "./Places";
-import { TextArea, TextField } from "../components/fields";
+import { SelectField, TextArea, TextField } from "../components/fields";
 import { errorText, SaveForm } from "../components/SaveForm";
 import { FitErrors, fitErrors, LayoutFields, layoutDraft, toLayout } from "../components/systemForm";
 import { strings } from "../strings";
@@ -155,20 +155,35 @@ function LeakTestCard({ s }: { s: SystemView }) {
 
 function EditForm({ s, onDone }: { s: SystemView; onDone: () => void }) {
   const patch = usePatchSystem(s.id);
+  const rooms = useLocations();
   return (
-      <SaveForm
-        onSaved={onDone}
-        key={`${s.name}|${s.notes ?? ""}`}
-        initial={{ name: s.name, notes: s.notes ?? "" }}
-        canSubmit={(v) => v.name.trim() !== ""}
-        onSave={(v) => patch.mutateAsync({ name: v.name.trim(), notes: v.notes.trim() || null })}
-        render={(v, set) => (
-          <>
-            <TextField label={strings.system.name} value={v.name} onChange={(name) => set({ ...v, name })} />
-            <TextArea label={strings.system.notes} value={v.notes} onChange={(notes) => set({ ...v, notes })} />
-          </>
-        )}
-      />
+    <SaveForm
+      onSaved={onDone}
+      key={`${s.name}|${s.notes ?? ""}|${s.location_id}`}
+      initial={{ name: s.name, notes: s.notes ?? "", room: s.location_id }}
+      canSubmit={(v) => v.name.trim() !== ""}
+      onSave={(v) =>
+        patch.mutateAsync({
+          name: v.name.trim(),
+          notes: v.notes.trim() || null,
+          // A rack belongs to one room, so moving rooms takes the system out of its rack.
+          ...(v.room !== s.location_id ? { location_id: v.room, rack_id: null } : {}),
+        })
+      }
+      render={(v, set) => (
+        <>
+          <TextField label={strings.system.name} value={v.name} onChange={(name) => set({ ...v, name })} />
+          <SelectField label={strings.system.room} value={v.room} onChange={(room) => set({ ...v, room })}>
+            {(rooms.data ?? []).map((r) => (
+              <option key={r.id} value={r.id}>
+                {r.name}
+              </option>
+            ))}
+          </SelectField>
+          <TextArea label={strings.system.notes} value={v.notes} onChange={(notes) => set({ ...v, notes })} />
+        </>
+      )}
+    />
   );
 }
 

@@ -8,6 +8,7 @@ import {
   type LeakTestInput,
   RESERVOIRLESS_TYPES,
   siteKeys,
+  siteLabel,
   type SystemLogKind,
   type SystemStatus,
   type SystemType,
@@ -269,7 +270,7 @@ export async function changeLayout(db: Db, id: string, layout: Layout): Promise<
       tx,
       removedSites.map((s) => s.id),
     );
-    if (occupied.length > 0) throw new ConflictError(OCCUPANCY_MESSAGES.moveOff(occupied.map((s) => s.site_key)));
+    if (occupied.length > 0) throw new ConflictError(OCCUPANCY_MESSAGES.moveOff(occupied.map((s) => siteLabel(row.layout as Layout, s.site_key) || s.site_key)));
 
     if (removed.length > 0) {
       await tx

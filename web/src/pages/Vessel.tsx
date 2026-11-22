@@ -1,11 +1,12 @@
 import { useState } from "react";
 import { useParams } from "react-router";
 import { useBatches, usePatchVessel, useVessel } from "../api/propagationQueries";
-import { usePlants, useSpeciesIcons, useSpeciesList } from "../api/queries";
+import { useLocations, usePlants, useSpeciesIcons, useSpeciesList } from "../api/queries";
+import { SelectField, TextField } from "../components/fields";
 import { Card, GroupHeader, PageTitle, Row, TopBar } from "../components/kit";
 import { PhotoInput } from "../components/PhotoInput";
 import { PlantIcon } from "../components/PlantIcon";
-import { errorText } from "../components/SaveForm";
+import { errorText, SaveForm } from "../components/SaveForm";
 import { Sheet } from "../components/Sheet";
 import { useToast } from "../components/Toast";
 import { strings } from "../strings";
@@ -21,7 +22,7 @@ export function Vessel() {
   const iconOf = useSpeciesIcons();
   const patch = useSingleFlight(usePatchVessel(id));
   const toast = useToast();
-  const [sheet, setSheet] = useState<"batch" | "photo" | null>(null);
+  const [sheet, setSheet] = useState<"batch" | "photo" | "edit" | null>(null);
   if (!vessel.data) return <p className="page muted">{vessel.error ? errorText(vessel.error) : strings.loading}</p>;
   const v = vessel.data;
   const common = (sid: string) => species.data?.find((s) => s.id === sid)?.names.common ?? sid;
@@ -66,6 +67,9 @@ export function Vessel() {
           {errorText(patch.error)}
         </p>
       )}
+      <button type="button" className="button-soft" onClick={() => setSheet("edit")}>
+        {strings.propagation.edit}
+      </button>
       {active && (
         <button type="button" className="button-soft" disabled={patch.isPending} onClick={() => patch.mutate({ status: "archived" }, { onSuccess: () => toast.show(strings.plant.toasts.archived) })}>
           {strings.propagation.archive}
@@ -74,9 +78,37 @@ export function Vessel() {
       <Sheet open={sheet === "batch"} title={strings.propagation.newBatch} sub={v.name} onClose={() => setSheet(null)}>
         {sheet === "batch" && <BatchForm vessels={[v]} vesselId={v.id} onDone={() => setSheet(null)} />}
       </Sheet>
+      <Sheet open={sheet === "edit"} title={strings.propagation.editTitle} sub={v.name} onClose={() => setSheet(null)}>
+        {sheet === "edit" && <EditVessel v={v} onDone={() => setSheet(null)} />}
+      </Sheet>
       <Sheet open={sheet === "photo"} title={strings.photo.title} sub={v.name} onClose={() => setSheet(null)}>
         <PhotoInput ownerType="vessel" ownerId={v.id} onDone={() => setSheet(null)} />
       </Sheet>
     </section>
+  );
+}
+
+function EditVessel({ v, onDone }: { v: { id: string; name: string; location_id: string }; onDone: () => void }) {
+  const patch = usePatchVessel(v.id);
+  const rooms = useLocations();
+  return (
+    <SaveForm
+      initial={{ name: v.name, room: v.location_id }}
+      canSubmit={(d) => d.name.trim() !== ""}
+      onSave={(d) => patch.mutateAsync({ name: d.name.trim(), location_id: d.room })}
+      onSaved={onDone}
+      render={(d, set) => (
+        <>
+          <TextField label={strings.propagation.vesselName} value={d.name} onChange={(name) => set({ ...d, name })} />
+          <SelectField label={strings.propagation.room} value={d.room} onChange={(room) => set({ ...d, room })}>
+            {(rooms.data ?? []).map((r) => (
+              <option key={r.id} value={r.id}>
+                {r.name}
+              </option>
+            ))}
+          </SelectField>
+        </>
+      )}
+    />
   );
 }

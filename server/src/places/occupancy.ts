@@ -1,14 +1,15 @@
-import type { PlacementTarget } from "@hydrocore/shared";
+import { type Layout, type PlacementTarget, siteLabel } from "@hydrocore/shared";
 import { and, asc, count, eq, inArray, isNull } from "drizzle-orm";
-import { placement, site, system, vessel } from "../db/schema.js";
-import { HttpError, NotFoundError } from "../errors.js";
+import { placement, plant, site, system, vessel } from "../db/schema.js";
+import { ConflictError, HttpError, NotFoundError } from "../errors.js";
 import type { Executor } from "./service.js";
 
 export const OCCUPANCY_MESSAGES = {
   siteGone: "That site no longer exists",
   vesselArchived: "That vessel is archived",
   systemHasPlants: "Move or end the plants in this system first",
-  moveOff: (keys: string[]) => `Move the plants off ${keys.join(", ")} first`,
+  moveOff: (spots: string[]) => `Move the plants off ${spots.join(" and ")} first`,
+  siteTaken: (spot: string, plant: string) => `${spot} already has ${plant}`,
 } as const;
 
 /** Sites (of `siteIds`) that have open placements, with how many plants are on each. */
@@ -31,13 +32,25 @@ export async function occupiedSites(tx: Executor, siteIds: string[]): Promise<{ 
 export async function assertPlaceable(tx: Executor, target: PlacementTarget): Promise<{ location_id: string }> {
   if (target.type === "site") {
     const [row] = await tx
-      .select({ status: site.status, systemStatus: system.status, locationId: system.locationId })
+      .select({ status: site.status, siteKey: site.siteKey, systemStatus: system.status, locationId: system.locationId, layout: system.layout })
       .from(site)
       .innerJoin(system, eq(system.id, site.systemId))
       .where(eq(site.id, target.id))
-      .for("share");
+      // An update lock: two plants racing for the same grid spot queue up here.
+      .for("update", { of: site });
     if (!row) throw new NotFoundError("No such site");
     if (row.status !== "active" || row.systemStatus === "retired") throw new HttpError(400, "invalid_input", OCCUPANCY_MESSAGES.siteGone);
+    // A grid spot is one net pot: one plant. A single container (pot, glass) can hold several.
+    const layout = row.layout as Layout;
+    if (layout.type === "grid") {
+      const [taken] = await tx
+        .select({ name: plant.name })
+        .from(placement)
+        .innerJoin(plant, eq(plant.id, placement.plantId))
+        .where(and(eq(placement.siteId, target.id), isNull(placement.validTo)))
+        .limit(1);
+      if (taken) throw new ConflictError(OCCUPANCY_MESSAGES.siteTaken(siteLabel(layout, row.siteKey), taken.name));
+    }
     return { location_id: row.locationId };
   }
   const [row] = await tx.select({ status: vessel.status, locationId: vessel.locationId }).from(vessel).where(eq(vessel.id, target.id)).for("share");
