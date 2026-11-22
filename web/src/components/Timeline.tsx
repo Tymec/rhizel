@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import { relTime, type TimelineEvent } from "@hydrocore/shared";
 import { strings } from "../strings";
 import { Icon, type IconName } from "./icons";
@@ -56,12 +57,12 @@ export function eventText(e: TimelineEvent): string {
 export function TimelineList({ events, onOpen }: { events: TimelineEvent[]; onOpen?: (e: TimelineEvent) => void }) {
   const now = new Date();
   return (
-    <div className="timeline">
-      {events.map((e) => {
+    <div className="timeline stagger">
+      {events.map((e, i) => {
         const d = e.data as D;
         const pending = e.id.startsWith("pending:");
         return (
-          <button key={e.id} type="button" className="timeline-item" onClick={() => onOpen?.(e)} disabled={pending || !onOpen}>
+          <button key={e.id} type="button" className="timeline-item" style={{ "--i": i } as CSSProperties} onClick={() => onOpen?.(e)} disabled={pending || !onOpen}>
             <span className="timeline-icon">
               <Icon name={ICONS[e.kind]} size={17} />
             </span>

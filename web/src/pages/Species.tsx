@@ -1,3 +1,4 @@
+import { Skeleton } from "../components/Skeleton";
 import { type PlantIconName, PLANT_ICONS, type Profile, type Range, SPECIES_KINDS, SPECIES_STAGES, type Species, SpeciesSchema, LIGHT_LEVELS } from "@hydrocore/shared";
 import { Link, useNavigate, useParams } from "react-router";
 import { type SpeciesView, useSaveSpecies, useSpecies, useSpeciesList } from "../api/queries";
@@ -96,7 +97,7 @@ function ProfileTable({ species }: { species: Species }) {
 export function SpeciesDetail() {
   const { id = "" } = useParams();
   const species = useSpecies(id);
-  if (!species.data) return <p className="page muted">{species.error ? errorText(species.error) : strings.loading}</p>;
+  if (!species.data) return (species.error ? <p className="page muted">{errorText(species.error)}</p> : <Skeleton kind="page" />);
   const s = species.data;
   return (
     <section className="page stack">

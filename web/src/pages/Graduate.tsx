@@ -1,3 +1,4 @@
+import { Skeleton } from "../components/Skeleton";
 import type { BatchView, PlacementTarget } from "@hydrocore/shared";
 import { useState } from "react";
 import { useNavigate, useParams } from "react-router";
@@ -16,7 +17,7 @@ export function Graduate() {
   const { id = "" } = useParams();
   const batch = useBatch(id);
   const species = useSpeciesList();
-  if (!batch.data || !species.data) return <p className="page muted">{batch.error ? errorText(batch.error) : strings.loading}</p>;
+  if (!batch.data || !species.data) return (batch.error ? <p className="page muted">{errorText(batch.error)}</p> : <Skeleton kind="page" />);
   const common = species.data.find((s) => s.id === batch.data.species_id)?.names.common ?? strings.plants.species;
   return <Wizard b={batch.data} common={common} />;
 }

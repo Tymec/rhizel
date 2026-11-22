@@ -1,3 +1,4 @@
+import { Skeleton } from "../components/Skeleton";
 import {
   effectiveProfile,
   END_STATUSES,
@@ -58,7 +59,7 @@ export function Plant() {
   const { id = "" } = useParams();
   const plant = usePlant(id);
   const species = useSpecies(plant.data?.species.id ?? "");
-  if (!plant.data) return <p className="page muted">{plant.error ? errorText(plant.error) : strings.loading}</p>;
+  if (!plant.data) return (plant.error ? <p className="page muted">{errorText(plant.error)}</p> : <Skeleton kind="page" />);
   return <PlantPage p={plant.data} species={species.data} />;
 }
 

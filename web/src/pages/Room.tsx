@@ -1,3 +1,4 @@
+import { Skeleton } from "../components/Skeleton";
 import type { SystemView } from "@hydrocore/shared";
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
@@ -32,7 +33,7 @@ export function Room() {
   const createRack = useCreateRack();
   const vessels = useVessels({ location_id: locationId });
 
-  if (!room.data) return <p className="page muted">{room.error ? errorText(room.error) : strings.loading}</p>;
+  if (!room.data) return (room.error ? <p className="page muted">{errorText(room.error)}</p> : <Skeleton kind="page" />);
   const all = systems.data ?? [];
   const loose = all.filter((s) => !s.rack_id);
 

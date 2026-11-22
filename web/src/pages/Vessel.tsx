@@ -1,3 +1,4 @@
+import { Skeleton } from "../components/Skeleton";
 import { useState } from "react";
 import { useParams } from "react-router";
 import { useBatches, usePatchVessel, useVessel } from "../api/propagationQueries";
@@ -23,7 +24,7 @@ export function Vessel() {
   const patch = useSingleFlight(usePatchVessel(id));
   const toast = useToast();
   const [sheet, setSheet] = useState<"batch" | "photo" | "edit" | null>(null);
-  if (!vessel.data) return <p className="page muted">{vessel.error ? errorText(vessel.error) : strings.loading}</p>;
+  if (!vessel.data) return (vessel.error ? <p className="page muted">{errorText(vessel.error)}</p> : <Skeleton kind="page" />);
   const v = vessel.data;
   const common = (sid: string) => species.data?.find((s) => s.id === sid)?.names.common ?? sid;
   const active = v.status === "active";

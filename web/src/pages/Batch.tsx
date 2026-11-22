@@ -1,3 +1,4 @@
+import { Skeleton } from "../components/Skeleton";
 import { relTime } from "@hydrocore/shared";
 import { useState } from "react";
 import { Link, useParams } from "react-router";
@@ -22,7 +23,7 @@ export function Batch() {
   const status = useSingleFlight(useSetBatchStatus(id));
   const toast = useToast();
   const [sheet, setSheet] = useState<"count" | "photo" | null>(null);
-  if (!batch.data) return <p className="page muted">{batch.error ? errorText(batch.error) : strings.loading}</p>;
+  if (!batch.data) return (batch.error ? <p className="page muted">{errorText(batch.error)}</p> : <Skeleton kind="page" />);
   const b = batch.data;
   const common = species.data?.find((s) => s.id === b.species_id)?.names.common ?? b.species_id;
   const last = b.counts.at(-1);

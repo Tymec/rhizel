@@ -21,3 +21,11 @@ describe("Shell", () => {
     expect(fetchMock.mock.calls.at(-1)?.[0]).toBe("/api/auth/me");
   });
 });
+
+describe("Shell loading", () => {
+  it("shows a skeleton while signing in", async () => {
+    vi.stubGlobal("fetch", vi.fn(() => new Promise(() => {})));
+    renderAt(<Shell />, { path: "/", url: "/" });
+    expect(await screen.findByRole("status", { name: strings.loading })).toBeInTheDocument();
+  });
+});

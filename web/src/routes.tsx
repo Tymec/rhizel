@@ -1,3 +1,4 @@
+import { Skeleton } from "./components/Skeleton";
 import { createBrowserRouter, Link, Outlet, useLocation } from "react-router";
 import { ApiRequestError } from "./api/client";
 import { useMe } from "./api/queries";
@@ -44,7 +45,7 @@ export function Shell() {
             </button>
           </section>
         ) : (
-          <p className="page muted">{strings.loading}</p>
+          <Skeleton kind="page" />
         )}
       </main>
       <BottomNav />

@@ -1,3 +1,4 @@
+import { Skeleton } from "../components/Skeleton";
 import { siteKeys, siteLabel, type SystemView } from "@hydrocore/shared";
 import { useState } from "react";
 import { Link, useParams } from "react-router";
@@ -25,7 +26,7 @@ export function System() {
   const [panel, setPanel] = useState<Panel | null>(null);
   const [spot, setSpot] = useState<string | null>(null);
   const room = useLocation(system.data?.location_id ?? "");
-  if (!system.data) return <p className="page muted">{system.error ? errorText(system.error) : strings.loading}</p>;
+  if (!system.data) return (system.error ? <p className="page muted">{errorText(system.error)}</p> : <Skeleton kind="page" />);
   const s = system.data;
   const retired = s.status === "retired";
   const volume = s.reservoir?.volume_l ?? s.container?.volume_l;
