@@ -1,10 +1,14 @@
+import { useState } from "react";
 import { NavLink } from "react-router";
 import { strings } from "../strings";
+import { QuickLog } from "./care/QuickLog";
 import { Icon } from "./icons";
-import { NAV_ITEMS } from "./navItems";
+import { NAV_ITEMS, useDueCount } from "./navItems";
 
-/** Wide-screen navigation (UI design §11.1). */
+/** Wide-screen navigation (UI design §11.1): the app mark, Quick log, the five destinations. */
 export function SideNav() {
+  const due = useDueCount();
+  const [quick, setQuick] = useState(false);
   return (
     <nav className="side-nav" aria-label="Main">
       <div className="side-nav-brand">
@@ -13,12 +17,25 @@ export function SideNav() {
         </span>
         <b>{strings.appName}</b>
       </div>
-      {NAV_ITEMS.map((item) => (
-        <NavLink key={item.to} to={item.to} end={item.end} className="side-nav-item">
-          <Icon name={item.icon} size={21} />
-          <span>{item.label}</span>
-        </NavLink>
-      ))}
+      <button type="button" className="side-nav-quick pressable" onClick={() => setQuick(true)}>
+        <Icon name="plus" size={18} />
+        {strings.today.quickLog}
+      </button>
+      {NAV_ITEMS.map((item) => {
+        const badge = item.to === "/" && due > 0;
+        return (
+          <NavLink key={item.to} to={item.to} end={item.end} className="side-nav-item" aria-label={badge ? strings.today.badge(due) : undefined}>
+            <Icon name={item.icon} size={21} />
+            <span>{item.label}</span>
+            {badge && (
+              <span className="nav-badge" aria-hidden="true">
+                {due}
+              </span>
+            )}
+          </NavLink>
+        );
+      })}
+      <QuickLog open={quick} onClose={() => setQuick(false)} />
     </nav>
   );
 }

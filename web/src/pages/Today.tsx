@@ -1,0 +1,160 @@
+import { daysBetween, dueText, type TaskView } from "@hydrocore/shared";
+import { type CSSProperties, useState } from "react";
+import { useSettings, useTasks, useTaskAction, useUndoCare } from "../api/careQueries";
+import { CareSheet, type CareValues } from "../components/care/CareSheet";
+import { CARE_ICON, isOneTap, kindLabel, localToday } from "../components/care/careWords";
+import { QuickLog } from "../components/care/QuickLog";
+import { Icon } from "../components/icons";
+import { Card, EmptyState, Segmented, useStoredChoice } from "../components/kit";
+import { errorText } from "../components/SaveForm";
+import { Sheet } from "../components/Sheet";
+import { Skeleton } from "../components/Skeleton";
+import { useToast } from "../components/Toast";
+import { strings } from "../strings";
+import { useReducedMotion, useWide } from "../useWide";
+
+/** "about 3.5 L" → { litres: 3.5 }. */
+const hintLitres = (hint: string | null) => {
+  const m = hint?.match(/about ([\d.]+) L/);
+  return m ? { litres: Number(m[1]) } : undefined;
+};
+const what = (t: TaskView) => `${kindLabel(t.kind, t.text)} · ${t.scope.name}`;
+const when = (t: TaskView, today: string) => (t.late_days > 0 ? dueText(-t.late_days) : t.due === today ? strings.today.dueToday : dueText(daysBetween(today, t.due)));
+
+/** Today (UI design §6.1): what's due, done in one tap with Undo. */
+export function Today() {
+  const tasks = useTasks(2);
+  const settings = useSettings();
+  const wide = useWide();
+  const [group, setGroup] = useStoredChoice<"time" | "task">("hc-today-group", "time");
+  const [quick, setQuick] = useState(false);
+  const today = localToday();
+  const tz = settings.data?.timezone;
+  const date = new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long", ...(tz && { timeZone: tz }) }).format(new Date());
+  const list = tasks.data ?? [];
+  const todo = list.filter((t) => t.state === "overdue");
+  const soon = list.filter((t) => t.state !== "overdue");
+  const byKind = new Map<string, TaskView[]>();
+  for (const t of list) byKind.set(t.kind, [...(byKind.get(t.kind) ?? []), t]);
+
+  return (
+    <section className="page stack">
+      <header className="page-head">
+        <div className="page-head-main">
+          <h1>{strings.pages.today}</h1>
+          <p className="muted">{date}</p>
+        </div>
+        {!wide && (
+          <button type="button" className="square-button" aria-label={strings.today.quickLog} onClick={() => setQuick(true)}>
+            <Icon name="plus" size={20} />
+          </button>
+        )}
+      </header>
+      <Segmented
+        label={strings.today.groupBy}
+        value={group}
+        onChange={setGroup}
+        options={[
+          { value: "time", label: strings.today.byTime },
+          { value: "task", label: strings.today.byTask },
+        ]}
+      />
+      {tasks.error && <p className="form-error">{errorText(tasks.error)}</p>}
+      {!tasks.data && !tasks.error && <Skeleton kind="rows" rows={4} />}
+      {tasks.data &&
+        (group === "time" ? (
+          <div className="today-cols">
+            <TaskCard title={strings.today.todo} tasks={todo} today={today} empty={<EmptyState title={strings.today.allDone} />} />
+            <TaskCard title={strings.today.comingUp} tasks={soon} today={today} empty={<p className="muted small">{strings.today.nothingSoon}</p>} />
+          </div>
+        ) : list.length === 0 ? (
+          <EmptyState title={strings.today.allDone} />
+        ) : (
+          <div className="today-cols">
+            {[...byKind.entries()].map(([kind, ts]) => (
+              <TaskCard key={kind} title={kindLabel(ts[0]!.kind, ts[0]!.text)} tasks={ts} today={today} byTask />
+            ))}
+          </div>
+        ))}
+      <QuickLog open={quick} onClose={() => setQuick(false)} />
+    </section>
+  );
+}
+
+function TaskCard({ title, tasks, today, empty, byTask = false }: { title: string; tasks: TaskView[]; today: string; empty?: React.ReactNode; byTask?: boolean }) {
+  return (
+    <section className="stack-tight" aria-label={title}>
+      <div className="section-h">
+        <h2>{title}</h2>
+      </div>
+      {tasks.length === 0 ? (
+        empty
+      ) : (
+        <Card className="stagger">
+          {tasks.map((t, i) => (
+            <TaskRow key={t.id} t={t} today={today} byTask={byTask} i={i} />
+          ))}
+        </Card>
+      )}
+    </section>
+  );
+}
+
+function TaskRow({ t, today, byTask, i }: { t: TaskView; today: string; byTask: boolean; i: number }) {
+  const action = useTaskAction();
+  const undo = useUndoCare();
+  const toast = useToast();
+  const reduced = useReducedMotion();
+  const [leaving, setLeaving] = useState(false);
+  const [sheet, setSheet] = useState<"log" | "menu" | null>(null);
+  const label = what(t);
+
+  const done = (body: CareValues = {}) =>
+    action.mutateAsync({ task: t, action: "done", body }).then((r) => toast.show(label, () => undo(r)));
+  const check = () => {
+    if (leaving || action.isPending) return;
+    if (t.kind === "reading") return setSheet("log"); // a reading needs its values
+    setLeaving(true);
+    // The row slides out, then the task is completed (UI design §6.1).
+    setTimeout(() => done().catch((err: unknown) => (setLeaving(false), toast.show(errorText(err)))), reduced ? 0 : 200);
+  };
+  const later = (a: { action: "snooze"; days: number } | { action: "skip" }) => {
+    setSheet(null);
+    action.mutate({ task: t, ...a });
+  };
+
+  return (
+    <div className={leaving ? "task-row task-leaving" : "task-row"} style={{ "--i": i } as CSSProperties}>
+      <button type="button" className="task-check" aria-label={strings.today.done(label)} onClick={check}>
+        <Icon name="check" size={18} />
+      </button>
+      <button type="button" className="task-main" onClick={() => (isOneTap(t.kind) ? check() : setSheet("log"))}>
+        <span className="kit-row-title ellipsis">
+          {byTask ? t.scope.name : kindLabel(t.kind, t.text)}
+          {!byTask && <span className="muted"> · {t.scope.name}</span>}
+        </span>
+        <span className={t.state === "overdue" ? "kit-row-sub task-late" : "kit-row-sub"}>{[when(t, today), t.hint].filter(Boolean).join(" · ")}</span>
+      </button>
+      <Icon name={CARE_ICON[t.kind]} size={18} />
+      <button type="button" className="icon-button" aria-label={strings.today.more} onClick={() => setSheet("menu")}>
+        <Icon name="more" size={18} />
+      </button>
+      {sheet === "log" && (
+        <CareSheet open scope={{ type: t.scope.type, id: t.scope.id }} kind={t.kind} place={t.scope.name} text={t.text} prefill={hintLitres(t.hint)} onClose={() => setSheet(null)} onSubmit={(v) => done(v)} />
+      )}
+      <Sheet open={sheet === "menu"} title={label} onClose={() => setSheet(null)}>
+        <div className="menu-list">
+          <button type="button" className="button-soft" onClick={() => later({ action: "snooze", days: 1 })}>
+            {strings.today.snooze(1)}
+          </button>
+          <button type="button" className="button-soft" onClick={() => later({ action: "snooze", days: 3 })}>
+            {strings.today.snooze(3)}
+          </button>
+          <button type="button" className="button-soft" onClick={() => later({ action: "skip" })}>
+            {strings.today.skip}
+          </button>
+        </div>
+      </Sheet>
+    </div>
+  );
+}

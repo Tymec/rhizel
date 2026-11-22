@@ -1,0 +1,143 @@
+import { addDays } from "@hydrocore/shared";
+import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { BottomNav } from "../src/components/BottomNav";
+import { QuickLog } from "../src/components/care/QuickLog";
+import { Today } from "../src/pages/Today";
+import { strings } from "../src/strings";
+import { ROOM, species, SYS_ID, system } from "./fixtures";
+import { mockApi, renderAt } from "./render";
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  localStorage.clear();
+});
+
+const today = new Date().toLocaleDateString("sv");
+const task = (id: string, kind: string, due: string, state: string, over: object = {}) => ({
+  id,
+  kind,
+  text: null,
+  scope: { type: "system", id: SYS_ID, name: "DWC tote A", room: "Spare room" },
+  due,
+  state,
+  late_days: Math.max(0, (Date.parse(today) - Date.parse(due)) / 86_400_000),
+  hint: null,
+  source: "rule",
+  ...over,
+});
+const TASKS = [
+  task("rule:a", "top_up", addDays(today, -2), "overdue", { hint: "about 3.5 L" }),
+  task("rule:b", "reading", today, "overdue"),
+  task("rule:c", "reservoir_change", addDays(today, 2), "soon"),
+];
+
+function setup(extra: Record<string, unknown> = {}, tasks: unknown[] = TASKS) {
+  let list = [...tasks] as { id: string }[];
+  const calls = mockApi({
+    "GET /api/tasks": () => list,
+    "GET /api/settings": { timezone: "UTC" },
+    "GET /api/care/status": [],
+    "GET /api/maintenance": [],
+    "GET /api/readings/latest": {},
+    "POST /api/tasks/rule:a/done": () => ((list = list.filter((t) => t.id !== "rule:a")), { maintenance_id: "m1" }),
+    "DELETE /api/maintenance/m1": () => ((list = [...tasks] as { id: string }[]), undefined),
+    "POST /api/tasks/rule:a/snooze": undefined,
+    "POST /api/tasks/rule:a/skip": undefined,
+    ...extra,
+  });
+  renderAt(<Today />, { path: "/", url: "/" });
+  return calls;
+}
+
+describe("Today", () => {
+  it("today lists to do and coming up", async () => {
+    setup();
+    const todo = await screen.findByRole("region", { name: strings.today.todo });
+    const rows = within(todo).getAllByRole("button", { name: /^Done:/ });
+    expect(rows.map((r) => r.getAttribute("aria-label"))).toEqual(["Done: Top up · DWC tote A", "Done: Reading · DWC tote A"]);
+    expect(within(todo).getByText("2 d late · about 3.5 L")).toBeInTheDocument();
+    const soon = screen.getByRole("region", { name: strings.today.comingUp });
+    expect(within(soon).getByText(/Nutrient change/)).toBeInTheDocument();
+  });
+
+  it("checking a task completes it with Undo", async () => {
+    const user = userEvent.setup();
+    const calls = setup();
+    await user.click(await screen.findByRole("button", { name: "Done: Top up · DWC tote A" }));
+    await waitFor(() => expect(calls.some((c) => c.method === "POST" && c.path === "/api/tasks/rule:a/done")).toBe(true));
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Done: Top up · DWC tote A" })).toBeNull());
+    await user.click(await screen.findByRole("button", { name: strings.actions.undo }));
+    expect(await screen.findByRole("button", { name: "Done: Top up · DWC tote A" })).toBeInTheDocument();
+  });
+
+  it("tapping the text logs values with done", async () => {
+    const user = userEvent.setup();
+    const calls = setup();
+    await user.click(await screen.findByRole("button", { name: /^Top up/ }));
+    const dialog = await screen.findByRole("dialog");
+    await user.click(within(dialog).getByRole("button", { name: strings.care.save(strings.careKinds.top_up!) }));
+    await waitFor(() => expect(calls.find((c) => c.path === "/api/tasks/rule:a/done")?.body).toEqual({ data: { litres: 3.5 } }));
+  });
+
+  it("snooze and skip from the menu", async () => {
+    const user = userEvent.setup();
+    const calls = setup();
+    await user.click((await screen.findAllByRole("button", { name: strings.today.more }))[0]!);
+    await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: strings.today.snooze(3) }));
+    await waitFor(() => expect(calls.find((c) => c.path === "/api/tasks/rule:a/snooze")?.body).toEqual({ days: 3 }));
+    await user.click((await screen.findAllByRole("button", { name: strings.today.more }))[0]!);
+    await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: strings.today.skip }));
+    await waitFor(() => expect(calls.some((c) => c.path === "/api/tasks/rule:a/skip")).toBe(true));
+  });
+
+  it("group by task remembers the choice", async () => {
+    const user = userEvent.setup();
+    setup();
+    await user.click(await screen.findByRole("button", { name: strings.today.byTask }));
+    expect(await screen.findByRole("region", { name: strings.careKinds.top_up })).toBeInTheDocument();
+    expect(localStorage.getItem("hc-today-group")).toBe("task");
+  });
+
+  it("all done shows the empty state", async () => {
+    setup({}, [task("rule:c", "reservoir_change", addDays(today, 2), "soon")]);
+    expect(await screen.findByText(strings.today.allDone)).toBeInTheDocument();
+  });
+});
+
+describe("Today badge", () => {
+  it("the tab shows how many are due", async () => {
+    mockApi({ "GET /api/auth/me": { authenticated: true }, "GET /api/tasks": TASKS });
+    renderAt(<BottomNav />, { path: "/", url: "/" });
+    expect(await screen.findByRole("link", { name: strings.today.badge(2) })).toBeInTheDocument();
+  });
+
+  it("no badge when nothing is due", async () => {
+    mockApi({ "GET /api/auth/me": { authenticated: true }, "GET /api/tasks": [] });
+    renderAt(<BottomNav />, { path: "/", url: "/" });
+    await new Promise((r) => setTimeout(r, 30));
+    expect(screen.getByRole("link", { name: strings.nav.today })).toBeInTheDocument();
+  });
+});
+
+describe("Quick log", () => {
+  it("quick log saves a watering for a chosen pot", async () => {
+    const user = userEvent.setup();
+    const pot = system({ id: "55555555-0000-4000-8000-000000000001", name: "Window pot", type: "soil_pot", layout: { type: "single" }, sites: [{ id: "p1", site_key: "S1", status: "active" }] });
+    const calls = mockApi({
+      "GET /api/locations": [ROOM],
+      "GET /api/systems": [pot],
+      "GET /api/vessels": [],
+      "GET /api/plants": [],
+      "GET /api/species": species,
+      "GET /api/care/status": [{ scope: { type: "system", id: pot.id, name: "Window pot" }, kinds: [{ kind: "water", rule_id: "w", every_days: 7, learned: false, text: null, last_done: null, due: null, state: "ok" }] }],
+      "POST /api/maintenance": { id: "m9", time: new Date().toISOString(), scope: { type: "system", id: pot.id } },
+    });
+    renderAt(<QuickLog open onClose={() => {}} />, { path: "/", url: "/" });
+    await user.click(await screen.findByRole("radio", { name: /Spare room/ }));
+    await user.click(await screen.findByRole("radio", { name: /Window pot/ }));
+    await user.click(await screen.findByRole("button", { name: /^Water/ }));
+    await waitFor(() => expect(calls.find((c) => c.method === "POST")?.body).toEqual({ scope_type: "system", scope_id: pot.id, kind: "water" }));
+  });
+});

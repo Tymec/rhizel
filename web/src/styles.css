@@ -625,3 +625,23 @@ a.button-main { display: grid; place-items: center; text-decoration: none; }
 .care-more-h { margin: 6px 2px 0; }
 .photo-strip { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; }
 .photo-strip img { width: 84px; height: 84px; object-fit: cover; border-radius: 12px; display: block; }
+.today-cols { display: grid; gap: 18px; align-items: start; }
+@media (min-width: 900px) { .today-cols { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.task-row { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto auto; align-items: center; gap: 6px; padding: 6px 6px 6px 10px; }
+.task-row + .task-row { box-shadow: inset 0 1px 0 var(--line); }
+.task-row > svg { color: var(--muted); }
+.task-check { width: 36px; height: 36px; border-radius: 50%; border: 2px solid var(--accent); background: none; color: transparent; display: grid; place-items: center; cursor: pointer; }
+@media (hover: hover) { .task-check:hover { color: var(--accent); } }
+.task-main { display: grid; min-width: 0; padding: 8px 4px; border: 0; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.task-late { color: var(--warn); font-weight: 600; }
+.task-leaving { animation: task-out 200ms var(--ease) forwards; }
+.task-leaving .task-check { background: var(--accent); color: var(--accent-text); }
+@keyframes task-out { to { opacity: 0; transform: translateX(40px); } }
+.nav-badge { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--warn); color: var(--bg); font-size: 11px; font-weight: 800; display: inline-grid; place-items: center; }
+.bottom-nav-item { position: relative; }
+.bottom-nav-item .nav-badge { position: absolute; top: 6px; left: calc(50% + 6px); }
+.side-nav-item .nav-badge { margin-left: auto; }
+.side-nav-quick { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; margin-bottom: 14px; border: 0; border-radius: 14px;
+  background: var(--accent); color: var(--accent-text); font: inherit; font-weight: 800; cursor: pointer; }
+@media (prefers-reduced-motion: reduce) { .task-leaving { animation: none; } }
+@media (min-width: 900px) { .page > .segmented { max-width: 360px; } }

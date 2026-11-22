@@ -1,4 +1,4 @@
-import type { CareKind, CareScope, CareStatus, DoneInput, MaintenanceInput, Range, ReadingInput, RuleInput, RulePatch, TaskView, TimelineEvent } from "@hydrocore/shared";
+import type { CareKind, CareScope, CareStatus, DoneInput, MaintenanceInput, Range, ReadingInput, RuleInput, RulePatch, Settings, TaskView, TimelineEvent } from "@hydrocore/shared";
 import { type QueryClient, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiFetch } from "./client";
 
@@ -36,7 +36,12 @@ export const useScopeTimeline = (s: { type: "system" | "vessel"; id: string }) =
 export const useSystemTargets = (id: string, enabled = true) =>
   useQuery({ queryKey: ["systems", "one", id, "targets"], queryFn: () => apiFetch<{ ph?: Range; ec?: Range; water_c?: Range }>(`/api/systems/${id}/targets`), enabled });
 export const useCareSummary = () => useQuery({ queryKey: careKeys.summary, queryFn: () => apiFetch<CareSummary>("/api/care/summary") });
-export const useTasks = (days = 2) => useQuery({ queryKey: careKeys.tasks(days), queryFn: () => apiFetch<TaskView[]>(`/api/tasks?days=${days}`) });
+export const useTasks = (days = 2, enabled = true) => useQuery({ queryKey: careKeys.tasks(days), queryFn: () => apiFetch<TaskView[]>(`/api/tasks?days=${days}`), enabled });
+export const useSettings = () => useQuery({ queryKey: ["settings"], queryFn: () => apiFetch<Settings>("/api/settings") });
+export const usePatchSettings = () => {
+  const qc = useQueryClient();
+  return useMutation({ mutationFn: (patch: Partial<Settings>) => apiFetch<Settings>("/api/settings", { method: "PATCH", json: patch }), onSettled: () => { void qc.invalidateQueries({ queryKey: ["settings"] }); invalidateCare(qc); } });
+};
 
 function useCareChange<I, O>(fn: (input: I) => Promise<O>) {
   const qc = useQueryClient();
@@ -67,7 +72,8 @@ export function useTaskAction() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (a: TaskAction) => {
-      const path = `/api/tasks/${encodeURIComponent(a.task.id)}`;
+      // Task ids are "rule:<uuid>" or a uuid: URL-safe as they are.
+      const path = `/api/tasks/${a.task.id}`;
       if (a.action === "done") return apiFetch<{ maintenance_id?: string; reading_entry_id?: string }>(`${path}/done`, { method: "POST", json: a.body });
       if (a.action === "snooze") return apiFetch<void>(`${path}/snooze`, { method: "POST", json: { days: a.days } }).then(() => ({}));
       return apiFetch<void>(`${path}/skip`, { method: "POST", json: {} }).then(() => ({}));

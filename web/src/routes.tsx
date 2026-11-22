@@ -21,7 +21,7 @@ import { Vessel } from "./pages/Vessel";
 import { NewSystem } from "./pages/NewSystem";
 import { Places } from "./pages/Places";
 import { Room } from "./pages/Room";
-import { Placeholder } from "./pages/Placeholder";
+import { Today } from "./pages/Today";
 import { Settings } from "./pages/Settings";
 import { NewSpecies, SpeciesDetail, SpeciesList } from "./pages/Species";
 import { System } from "./pages/System";
@@ -95,7 +95,7 @@ export const router = createBrowserRouter([
   {
     element: <Shell />,
     children: [
-      { path: "/", element: <Placeholder title={strings.pages.today} /> },
+      { path: "/", element: <Today /> },
       { path: "/plants", element: <Plants /> },
       { path: "/plants/new", element: <AddPlant /> },
       { path: "/plants/import", element: <BulkAdd /> },

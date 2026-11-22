@@ -16,16 +16,18 @@ type Props = {
   /** Where it is, for the sub line ("DWC tote A"). */
   place: string;
   text?: string | null;
+  /** Starting values, e.g. the task's "about 3.5 L". */
+  prefill?: { litres?: number };
   onClose: () => void;
   /** Saves; the sheet closes on success and keeps the values on failure. */
   onSubmit: (v: CareValues) => Promise<unknown>;
 };
 
 /** Logging sheet for kinds with values (UI design §5): big steppers, pre-filled, one primary button. */
-export function CareSheet({ open, scope, kind, place, text, onClose, onSubmit }: Props) {
+export function CareSheet({ open, scope, kind, place, text, prefill, onClose, onSubmit }: Props) {
   return (
     <Sheet open={open} title={kindLabel(kind, text)} sub={place} onClose={onClose}>
-      {open && <CareForm scope={scope} kind={kind} label={kindLabel(kind, text)} onClose={onClose} onSubmit={onSubmit} />}
+      {open && <CareForm scope={scope} kind={kind} label={kindLabel(kind, text)} prefill={prefill} onClose={onClose} onSubmit={onSubmit} />}
     </Sheet>
   );
 }
@@ -46,7 +48,7 @@ const METRIC: Record<Metric, { step: number; min: number; max: number; fallback:
   water_c: { step: 0.5, min: 5, max: 35, fallback: 20, decimals: 1, unit: "°C" },
 };
 
-function CareForm({ scope, kind, label, onClose, onSubmit }: { scope: Scope; kind: CareKind; label: string; onClose: () => void; onSubmit: Props["onSubmit"] }) {
+function CareForm({ scope, kind, label, prefill, onClose, onSubmit }: { scope: Scope; kind: CareKind; label: string; prefill?: Props["prefill"]; onClose: () => void; onSubmit: Props["onSubmit"] }) {
   const latest = useLatestReadings(scope, kind === "reading" || kind === "reservoir_change" || kind === "ph_adjust" || kind === "ec_adjust");
   const lastTopUp = useCareLog(scope, "top_up", kind === "top_up");
   const prevLitres = Number(lastTopUp.data?.[0]?.data.litres) || undefined;
@@ -62,7 +64,7 @@ function CareForm({ scope, kind, label, onClose, onSubmit }: { scope: Scope; kin
   const [saving, setSaving] = useState(false);
 
   const metricValue = (m: Metric) => values[m] ?? latest.data?.[m]?.value ?? METRIC[m].fallback;
-  const litresValue = litres ?? (kind === "top_up" ? (prevLitres ?? 1) : 10);
+  const litresValue = litres ?? prefill?.litres ?? (kind === "top_up" ? (prevLitres ?? 1) : 10);
   const adjustMetric: Metric = kind === "ec_adjust" ? "ec" : "ph";
 
   const save = async () => {
