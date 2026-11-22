@@ -42,7 +42,8 @@ export function Shell() {
   useEffect(() => {
     if (!wide) return;
     const onKey = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+      // Not over another dialog: two modals at once would let one Escape close both layers' work.
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k" && !document.querySelector('[aria-modal="true"]')) {
         e.preventDefault();
         setSearching(true);
       }

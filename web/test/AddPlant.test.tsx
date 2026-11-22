@@ -42,6 +42,7 @@ describe("AddPlant", () => {
     const user = userEvent.setup();
     await openAdd();
     await user.click(await screen.findByRole("radio", { name: /Spare room/ }));
+    await user.click(screen.getByRole("radio", { name: /DWC tote A/ }));
     // A taken grid spot names its plant and can't be picked; free ones can.
     expect(await screen.findByRole("radio", { name: "Row 1 · spot 1, taken by Habanero 1" })).toBeDisabled();
     expect(screen.getByRole("radio", { name: "Row 1 · spot 2, free" })).toBeEnabled();
@@ -58,6 +59,17 @@ describe("AddPlant", () => {
     await user.type(screen.getByLabelText(strings.plants.name), "Basil");
     await user.click(screen.getByRole("button", { name: strings.plants.add }));
     await waitFor(() => expect(calls.find((c) => c.method === "POST")?.body).toMatchObject({ target: { type: "site", id: "s1" } }));
+  });
+
+  it("tapping a room picks nothing until a card is chosen", async () => {
+    const user = userEvent.setup();
+    const calls = await openAdd({ "POST /api/plants": plant() });
+    await user.click(await screen.findByRole("radio", { name: /Spare room/ }));
+    const cards = screen.getByRole("radiogroup", { name: strings.picker.system });
+    expect(within(cards).queryByRole("radio", { checked: true })).toBeNull();
+    await user.type(screen.getByLabelText(strings.plants.name), "Basil");
+    await user.click(screen.getByRole("button", { name: strings.plants.add }));
+    await waitFor(() => expect(calls.find((c) => c.method === "POST")?.body).toMatchObject({ target: null }));
   });
 
   it("keeps input when the save fails", async () => {

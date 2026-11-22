@@ -606,3 +606,6 @@ a.button-main { display: grid; place-items: center; text-decoration: none; }
 .search-hit { display: grid; gap: 1px; padding: 8px 12px; border-radius: 12px; cursor: pointer; }
 .search-hit[aria-selected="true"] { background: var(--soft); }
 .search-hit[aria-selected="true"] b { color: var(--accent); }
+
+/* The Move dialog's actions stay in view however tall the lid map is. */
+.dialog .sheet-foot { position: sticky; bottom: -22px; z-index: 1; background: var(--surface); }

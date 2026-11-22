@@ -4,6 +4,9 @@ import { strings } from "../strings";
 import { useWide } from "../useWide";
 import { Icon } from "./icons";
 
+/** Open sheets, oldest first. */
+const stack: symbol[] = [];
+
 type Props = {
   open: boolean;
   title: string;
@@ -35,11 +38,15 @@ export function Sheet({ open, title, sub, onClose, children, closeLabel = "Cance
     opener.current = document.activeElement as HTMLElement | null;
     const first = panel.current?.querySelector<HTMLElement>("input, textarea, select, [data-autofocus]") ?? panel.current;
     first?.focus();
+    const me = Symbol("sheet");
+    stack.push(me);
+    // Only the top sheet answers Escape, so closing a dialog opened over another keeps the one below.
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") close.current();
+      if (e.key === "Escape" && stack.at(-1) === me) close.current();
     };
     document.addEventListener("keydown", onKey);
     return () => {
+      stack.splice(stack.indexOf(me), 1);
       document.removeEventListener("keydown", onKey);
       opener.current?.focus?.();
     };

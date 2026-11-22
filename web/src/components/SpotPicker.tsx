@@ -47,7 +47,8 @@ export function SpotPicker({ value, onChange, current = null, reserved, label }:
   const at = locate(rooms, value ?? current);
   const roomSel = roomId ?? at?.room.id ?? NONE;
   const room = rooms.find((r) => r.id === roomSel);
-  const container = room?.containers.find((c) => c.id === containerId) ?? (at?.room.id === room?.id ? at?.container : room?.containers[0]);
+  // Only a card the user tapped, or the one holding the value, counts as chosen: a highlighted card always means "this is where it goes".
+  const container = room?.containers.find((c) => c.id === containerId) ?? (at?.room.id === room?.id ? at?.container : undefined);
 
   const pickRoom = (id: string) => {
     setRoomId(id);

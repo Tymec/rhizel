@@ -244,3 +244,23 @@ describe("Sheet on wide screens", () => {
     expect(screen.getByRole("button", { name: "Move here" }).closest(".sheet-foot")).not.toBeNull();
   });
 });
+
+describe("Stacked sheets", () => {
+  it("escape closes only the top sheet", async () => {
+    const lower = vi.fn();
+    const upper = vi.fn();
+    render(
+      <>
+        <Sheet open title="Note" onClose={lower}>
+          <p>a</p>
+        </Sheet>
+        <Sheet open title="Search" onClose={upper}>
+          <p>b</p>
+        </Sheet>
+      </>,
+    );
+    await userEvent.keyboard("{Escape}");
+    expect(upper).toHaveBeenCalledTimes(1);
+    expect(lower).not.toHaveBeenCalled();
+  });
+});
