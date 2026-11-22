@@ -510,3 +510,51 @@ a.button-main { display: grid; place-items: center; text-decoration: none; }
   .vessel-panels .group-panel { padding: 18px 20px; }
 }
 .panel-action { margin-left: auto; }
+
+/* ---------------------------------------------------------------- move picker (UI design §11.7) */
+.picker { display: grid; gap: 16px; --hole-cell: 92px; --ring: 54px; }
+.picker-label { margin: 0; font-size: 15px; font-weight: 800; }
+.picker .step-h { margin: 0 0 8px; font-size: 12px; letter-spacing: 0.07em; }
+.picker-chips { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; padding: 2px; }
+.picker-chip { flex: none; display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 14px; border: 1px solid var(--line); border-radius: 999px;
+  background: var(--surface-2); color: var(--text); font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
+.picker-chip-count { font-weight: 600; opacity: 0.7; }
+.picker-chip[aria-checked="true"] { border-color: var(--accent); background: var(--accent); color: var(--accent-text); }
+.picker-cards { display: grid; gap: 8px; }
+.picker-card { display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 14px;
+  background: var(--surface-2); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.picker-card[aria-checked="true"] { border: 2px solid var(--accent); background: var(--soft); padding: 9px 11px; }
+.picker-card-text { display: grid; min-width: 0; }
+.picker-card-text small { font-size: 12.5px; }
+.picker-mini { display: grid; gap: 3px; flex: none; width: 40px; justify-content: center; }
+.picker-mini-icon { display: grid; place-items: center; height: 36px; color: var(--accent); }
+.dot { width: 10px; height: 10px; border-radius: 50%; background: color-mix(in srgb, var(--accent) 45%, var(--surface)); }
+.dot-free { background: none; box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--muted) 60%, transparent); }
+.picker-lid { display: grid; justify-items: center; gap: 10px; padding: 14px 10px; border-radius: 18px; background: var(--panel); border: 1px solid var(--edge); overflow-x: auto; }
+.picker-holes { display: grid; gap: 6px; justify-content: center; }
+.picker-hole { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; padding: 6px 2px; border: 0; border-radius: 14px; background: none;
+  color: var(--text); font: inherit; cursor: pointer; }
+.picker-hole:disabled { opacity: 0.75; cursor: default; }
+.picker-ring { width: var(--ring); height: var(--ring); border-radius: 50%; display: grid; place-items: center; transition: transform 120ms var(--ease), box-shadow 160ms; }
+.picker-hole-free .picker-ring { border: 2px dashed color-mix(in srgb, var(--muted) 55%, transparent); }
+.picker-hole-taken .picker-ring { background: var(--surface-2); color: var(--muted); }
+.picker-hole-here .picker-ring { background: var(--soft); color: var(--accent); box-shadow: 0 0 0 3px var(--accent); }
+.picker-hole-pick .picker-ring { background: var(--accent); color: var(--accent-text); box-shadow: 0 0 0 6px color-mix(in srgb, var(--accent) 25%, transparent); }
+.picker-hole-name { max-width: 100%; font-size: 11.5px; font-weight: 700; }
+.picker-hole-spot { font-size: 11px; color: var(--muted); }
+@media (hover: hover) { .picker-hole-free:hover .picker-ring { border-color: var(--accent); } .picker-card:hover, .picker-chip:hover { filter: brightness(1.08); } }
+.picker-group { padding: 14px; }
+.move-foot { display: flex; align-items: center; gap: 12px; width: 100%; }
+.move-foot-to { flex: 1; font-size: 14px; }
+@media (min-width: 900px) {
+  .picker { gap: 20px; --hole-cell: 116px; --ring: 66px; }
+  .picker-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+  .picker-card { min-height: 76px; padding: 12px 14px; border-radius: 16px; }
+  .picker-card[aria-checked="true"] { padding: 11px 13px; }
+  .picker-mini { grid-auto-columns: 12px; gap: 4px; }
+  .picker-lid { padding: 22px; border-radius: 20px; }
+  .picker-holes { gap: 14px; }
+  .picker-hole-name { font-size: 12.5px; }
+}
+@media (prefers-reduced-motion: reduce) { .picker-ring { transition: none; } }
+.sheet > *, .picker, .picker > * { min-width: 0; }

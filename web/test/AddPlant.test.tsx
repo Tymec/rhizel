@@ -39,15 +39,14 @@ describe("AddPlant", () => {
   });
 
   it("lists sites in plain words", async () => {
+    const user = userEvent.setup();
     await openAdd();
-    const where = screen.getByLabelText(strings.plants.where);
-    await waitFor(() => expect(within(where).getByRole("group", { name: "Spare room · DWC tote A" })).toBeInTheDocument());
-    const system = within(where).getByRole("group", { name: "Spare room · DWC tote A" });
+    await user.click(await screen.findByRole("radio", { name: /Spare room/ }));
     // A taken grid spot names its plant and can't be picked; free ones can.
-    expect(within(system).getByRole("option", { name: "Row 1 · spot 1 — Habanero 1" })).toBeDisabled();
-    expect(within(system).getByRole("option", { name: "Row 1 · spot 2" })).toBeEnabled();
-    expect(within(within(where).getByRole("group", { name: "Spare room · Propagation" })).getByRole("option", { name: "Cube tray" })).toBeInTheDocument();
-    expect(within(where).queryByRole("option", { name: /R1C1/ })).toBeNull();
+    expect(await screen.findByRole("radio", { name: "Row 1 · spot 1, taken by Habanero 1" })).toBeDisabled();
+    expect(screen.getByRole("radio", { name: "Row 1 · spot 2, free" })).toBeEnabled();
+    expect(screen.getByRole("radio", { name: /Cube tray/ })).toBeInTheDocument();
+    expect(screen.queryByText(/R1C1/)).toBeNull();
   });
 
   it("starts at the spot it was opened from", async () => {
@@ -55,6 +54,7 @@ describe("AddPlant", () => {
     const calls = mockApi({ ...base, "POST /api/plants": plant() });
     renderAt(<AddPlant />, { path: "/plants/new", url: "/plants/new?site=s1" });
     await screen.findByRole("option", { name: /Monstera/ });
+    expect(await screen.findByRole("radio", { name: "Row 1 · spot 2, free" })).toBeChecked();
     await user.type(screen.getByLabelText(strings.plants.name), "Basil");
     await user.click(screen.getByRole("button", { name: strings.plants.add }));
     await waitFor(() => expect(calls.find((c) => c.method === "POST")?.body).toMatchObject({ target: { type: "site", id: "s1" } }));

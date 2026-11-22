@@ -1,4 +1,4 @@
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Batch } from "../src/pages/Batch";
@@ -63,6 +63,22 @@ describe("Graduate", () => {
       composted: 1,
       done: true,
     });
+  });
+});
+
+describe("Graduate picker", () => {
+  it("graduate marks spots picked for earlier seedlings", async () => {
+    const user = userEvent.setup();
+    openWizard();
+    await screen.findByRole("heading", { name: strings.graduate.step(1) });
+    await user.click(more(strings.graduate.howMany)); // 2 plants
+    await user.click(screen.getByRole("button", { name: strings.graduate.next }));
+    const first = screen.getByRole("group", { name: strings.graduate.whereOf("Habanero 1") });
+    await user.click(await within(first).findByRole("radio", { name: /DWC tote A/ }));
+    await user.click(within(first).getByRole("radio", { name: "Row 1 · spot 1, free" }));
+    const second = screen.getByRole("group", { name: strings.graduate.whereOf("Habanero 2") });
+    await user.click(within(second).getByRole("radio", { name: /DWC tote A/ }));
+    expect(within(second).getByRole("radio", { name: "Row 1 · spot 1, taken by Habanero 1" })).toBeDisabled();
   });
 });
 

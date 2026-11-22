@@ -1,4 +1,4 @@
-import type { EndStatus, HarvestInput, HarvestPatch, HarvestStats, PlacementTarget, PlantPatch, PlantView, SpeciesStage, TimelineEvent, VesselView } from "@hydrocore/shared";
+import type { EndStatus, HarvestInput, HarvestPatch, HarvestStats, PlacementTarget, PlantPatch, PlantView, SpeciesStage, SystemView, TimelineEvent, VesselView } from "@hydrocore/shared";
 import { type QueryClient, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiFetch } from "./client";
 import { invalidatePlaces, keys } from "./queries";
@@ -88,10 +88,42 @@ export function useResolveIssue(id: string) {
   });
 }
 
+/** The placement a move will produce, built from the cached systems and vessels (null when they aren't cached). */
+function predictPlacement(qc: QueryClient, target: PlacementTarget | null): PlantView["placement"] | undefined {
+  if (!target) return null;
+  const since = new Date().toISOString();
+  if (target.type === "vessel") {
+    const v = qc.getQueriesData<VesselView[]>({ queryKey: ["vessels", "list"] }).flatMap(([, d]) => d ?? []).find((x) => x.id === target.id);
+    return v ? { type: "vessel", vessel_id: v.id, vessel_name: v.name, location_id: v.location_id, since } : undefined;
+  }
+  for (const [, list] of qc.getQueriesData<SystemView[]>({ queryKey: ["systems", "list"] }))
+    for (const s of list ?? []) {
+      const site = s.sites.find((x) => x.id === target.id);
+      if (site) return { type: "site", site_id: site.id, site_key: site.site_key, system_id: s.id, system_name: s.name, location_id: s.location_id, since };
+    }
+  return undefined;
+}
+
+/** Optimistic (UI design §11.4): the plant's place changes at once in its page and every plants list, and snaps back if refused. */
 export function useMovePlant(id: string) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (target: PlacementTarget | null) => apiFetch<Moved>(`${base(id)}/move`, { method: "POST", json: { target } }),
+    onMutate: async (target) => {
+      const placement = predictPlacement(qc, target);
+      if (placement === undefined) return { snapshot: [] as [readonly unknown[], unknown][] };
+      await qc.cancelQueries({ queryKey: ["plants"] });
+      const snapshot = qc.getQueriesData({ queryKey: ["plants"] }).filter(([key]) => key[1] === "list" || (key[1] === "one" && key[2] === id && key.length === 3));
+      const move = (p: PlantView) => (p.id === id ? { ...p, placement } : p);
+      for (const [key, data] of snapshot) {
+        if (Array.isArray(data)) qc.setQueryData(key, (data as PlantView[]).map(move));
+        else if (data) qc.setQueryData(key, move(data as PlantView));
+      }
+      return { snapshot };
+    },
+    onError: (_e, _t, ctx) => {
+      for (const [key, data] of ctx?.snapshot ?? []) qc.setQueryData(key, data);
+    },
     onSettled: () => {
       refresh(qc, id);
       invalidatePlaces(qc);

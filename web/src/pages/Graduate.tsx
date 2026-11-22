@@ -6,7 +6,7 @@ import { useBatch, useGraduate } from "../api/propagationQueries";
 import { useSpeciesList } from "../api/queries";
 import { TextField } from "../components/fields";
 import { PageTitle, TopBar } from "../components/kit";
-import { PlacePicker } from "../components/PlacePicker";
+import { SpotPicker } from "../components/SpotPicker";
 import { errorText } from "../components/SaveForm";
 import { Stepper } from "../components/Stepper";
 import { useToast } from "../components/Toast";
@@ -38,6 +38,15 @@ function Wizard({ b, common }: { b: BatchView; common: string }) {
   const nameAt = (i: number) => names[i] ?? `${common} ${i + 1}`;
   const targetAt = (i: number) => (targets[i] === undefined ? home : targets[i]!);
   const total = count + given + composted;
+  /** Grid spots picked for the other seedlings, so two can't take the same one (UI design §11.7). */
+  const reservedFor = (i: number): Record<string, string> => {
+    const out: Record<string, string> = {};
+    for (let j = 0; j < count; j++) {
+      const t = targetAt(j);
+      if (j !== i && t?.type === "site") out[t.id] = nameAt(j);
+    }
+    return out;
+  };
   const over = total > b.remaining;
 
   const submit = () =>
@@ -71,7 +80,9 @@ function Wizard({ b, common }: { b: BatchView; common: string }) {
       )}
       {step === 2 &&
         Array.from({ length: count }, (_, i) => (
-          <PlacePicker key={i} label={strings.graduate.whereOf(nameAt(i))} value={targetAt(i)} onChange={(t) => setTargets((ts) => Object.assign([...ts], { [i]: t }))} />
+          <div key={i} role="group" aria-label={strings.graduate.whereOf(nameAt(i))} className="kit-card picker-group">
+            <SpotPicker label={strings.graduate.whereOf(nameAt(i))} value={targetAt(i)} reserved={reservedFor(i)} onChange={(t) => setTargets((ts) => Object.assign([...ts], { [i]: t }))} />
+          </div>
         ))}
       {step === 3 && (
         <>

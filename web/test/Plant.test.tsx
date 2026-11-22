@@ -5,7 +5,7 @@ import { History } from "../src/pages/History";
 import { Plant } from "../src/pages/Plant";
 import { strings } from "../src/strings";
 import { plant, ROOM, species, system, SYS_ID, vessel, VESSEL_ID } from "./fixtures";
-import { mockApi, renderAt } from "./render";
+import { httpError, mockApi, renderAt } from "./render";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -55,7 +55,7 @@ describe("Plant page", () => {
   it.each([
     { name: "note", tile: /Note/, post: `/api/plants/${pid}/journal`, reply: { id: "j9" }, fill: async (u: ReturnType<typeof userEvent.setup>) => u.type(within(screen.getByRole("dialog")).getByRole("textbox"), "hi"), save: strings.plant.noteSave },
     { name: "health issue", tile: /Health/, post: `/api/plants/${pid}/health-issues`, reply: { id: "i1" }, fill: async (u: ReturnType<typeof userEvent.setup>) => u.type(screen.getByLabelText(strings.plant.healthName), "aphids"), save: strings.plant.healthSave },
-    { name: "move", tile: /Move/, post: `/api/plants/${pid}/move`, reply: { plant: P, emptied_vessel: null }, fill: async () => {}, save: strings.plant.moveSave },
+    { name: "move", tile: /Move/, post: `/api/plants/${pid}/move`, reply: { plant: P, emptied_vessel: null }, fill: async (u: ReturnType<typeof userEvent.setup>) => u.click(await screen.findByRole("radio", { name: "Row 2 · spot 3, free" })), save: strings.picker.moveTo("Row 2 · spot 3") },
   ])("double tap saves the $name once", async ({ tile, post, reply, fill, save }) => {
     const user = userEvent.setup();
     const calls = api({ [`POST ${post}`]: reply });
@@ -102,9 +102,39 @@ describe("Plant page", () => {
     });
     open();
     await user.click(await screen.findByRole("button", { name: /Move/ }));
-    await user.click(screen.getByRole("button", { name: strings.plant.moveSave }));
+    await user.click(await screen.findByRole("radio", { name: "Row 2 · spot 3, free" }));
+    await user.click(screen.getByRole("button", { name: strings.picker.moveTo("Row 2 · spot 3") }));
     await user.click(await screen.findByRole("button", { name: strings.plant.archive }));
     await waitFor(() => expect(calls.find((c) => c.method === "PATCH")?.body).toEqual({ status: "archived" }));
+  });
+
+  it("the move button names the picked spot", async () => {
+    const user = userEvent.setup();
+    api();
+    open();
+    await user.click(await screen.findByRole("button", { name: /Move/ }));
+    expect(await screen.findByRole("button", { name: strings.picker.moveTo("Row 1 · spot 1") })).toBeDisabled();
+    const dialog = await screen.findByRole("dialog");
+    await user.click(await within(dialog).findByRole("radio", { name: "Row 2 · spot 3, free" }));
+    expect(within(dialog).getByRole("button", { name: strings.picker.moveTo("Row 2 · spot 3") })).toBeEnabled();
+  });
+
+  it("a refused move rolls back and keeps the picker open", async () => {
+    const user = userEvent.setup();
+    let release: () => void = () => {};
+    const gate = new Promise<void>((r) => (release = r));
+    api({ [`POST /api/plants/${pid}/move`]: async () => (await gate, httpError(409, "Someone is already in Row 2 · spot 3.")) });
+    open();
+    await user.click(await screen.findByRole("button", { name: /Move/ }));
+    const dialog = await screen.findByRole("dialog");
+    await user.click(await within(dialog).findByRole("radio", { name: /Cube tray/ }));
+    await user.click(within(dialog).getByRole("button", { name: strings.picker.moveTo("Cube tray") }));
+    // Optimistic: the place chip changes before the server answers…
+    expect(await screen.findByText("Cube tray", { selector: ".chip-pill" })).toBeInTheDocument();
+    release();
+    // …and snaps back when it refuses.
+    expect(await within(dialog).findByText("Someone is already in Row 2 · spot 3.")).toBeInTheDocument();
+    expect(screen.getByText("DWC tote A", { selector: ".chip-pill" })).toBeInTheDocument();
   });
 
   it("hides move, stage and end for an ended plant", async () => {

@@ -101,6 +101,8 @@ export const strings = {
     endReason: "Reason (optional)",
     endSave: "End plant",
     moveTitle: "Move",
+    moveTitleOf: (name: string) => `Move ${name}`,
+    nowIn: (place: string) => `Now in ${place}`,
     moveSave: "Move plant",
     stageTitle: "Stage",
     stageSave: "Change stage",
@@ -205,6 +207,23 @@ export const strings = {
   severities: { low: "Mild", medium: "Moderate", high: "Severe" },
   toast: {
     undoFailed: (why: string) => `Couldn't undo: ${why}`,
+  },
+  picker: {
+    room: "Room",
+    system: "System or vessel",
+    spot: (name: string) => `Spot on ${name}`,
+    free: (n: number) => (n === 1 ? "1 free spot" : `${n} free spots`),
+    full: "Full",
+    plants: (n: number) => count(n, "plant"),
+    hint: "Taken spots show who's in them. Pick a free one.",
+    hereNow: "Here now",
+    spotAria: (label: string, state: "free" | "taken" | "here", who?: string) =>
+      `${label}, ${state === "free" ? "free" : state === "here" ? "where it is now" : `taken by ${who}`}`,
+    to: "To",
+    moveHere: "Move here",
+    takeOut: "Take out of its place",
+    moveTo: (label: string) => `Move to ${label}`,
+    noRooms: "Add a room on Places first.",
   },
   propagation: {
     addVessel: "Add vessel",
