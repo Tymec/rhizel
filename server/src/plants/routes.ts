@@ -35,7 +35,8 @@ import {
   resolveIssue,
 } from "./logs.js";
 import { commitImport, previewImport } from "./import.js";
-import { createPlantView, endPlant, getPlantView, listPlants, movePlant, patchPlant, setStage, todayIn } from "./service.js";
+import { createPlantView, endPlant, getPlantView, listPlants, movePlant, patchPlant, setStage } from "./service.js";
+import { todayFor } from "../settings/service.js";
 import { plantTimeline } from "./timeline.js";
 
 const IdParams = z.object({ id: z.uuid() });
@@ -46,15 +47,15 @@ const ImportBody = z.object({ text: z.string().max(500_000) });
 
 export const plantRoutes: FastifyPluginAsyncZod = async (app) => {
   const { db } = app;
-  const ctx = () => ({ today: todayIn(app.config.timezone) });
+  const ctx = async () => ({ today: await todayFor(db, app.config) });
 
   app.get("/api/plants", { schema: { querystring: PlantQuerySchema } }, async (req) => listPlants(db, req.query));
-  app.post("/api/plants/import/preview", { schema: { body: ImportBody } }, async (req) => previewImport(db, req.body.text, ctx()));
+  app.post("/api/plants/import/preview", { schema: { body: ImportBody } }, async (req) => previewImport(db, req.body.text, await ctx()));
   app.post("/api/plants/import", { schema: { body: ImportBody } }, async (req, reply) =>
-    reply.code(201).send(await commitImport(db, req.body.text, ctx())),
+    reply.code(201).send(await commitImport(db, req.body.text, await ctx())),
   );
   app.get("/api/plants/:id", { schema: { params: IdParams } }, async (req) => getPlantView(db, req.params.id));
-  app.post("/api/plants", { schema: { body: PlantInputSchema } }, async (req, reply) => reply.code(201).send(await createPlantView(db, req.body, ctx())));
+  app.post("/api/plants", { schema: { body: PlantInputSchema } }, async (req, reply) => reply.code(201).send(await createPlantView(db, req.body, await ctx())));
   app.patch("/api/plants/:id", { schema: { params: IdParams, body: PlantPatchSchema } }, async (req) => patchPlant(db, req.params.id, req.body));
   app.post("/api/plants/:id/move", { schema: { params: IdParams, body: MoveSchema } }, async (req) =>
     movePlant(db, req.params.id, req.body.target, req.body.at),

@@ -1,5 +1,8 @@
 import {
   BATCH_STATUSES,
+  CARE_KINDS,
+  CARE_SCOPES,
+  READING_METRICS,
   COMMISSIONING_KINDS,
   HEALTH_KINDS,
   HEALTH_SEVERITIES,
@@ -17,7 +20,7 @@ import {
   WATER_RISK_LEVELS,
 } from "@hydrocore/shared";
 import { sql, type SQL } from "drizzle-orm";
-import { type AnyPgColumn, check, date, index, integer, jsonb, pgTable, real, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { type AnyPgColumn, boolean, check, date, index, integer, jsonb, pgTable, real, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 
 const id = () => uuid("id").primaryKey().default(sql`gen_random_uuid()`);
 const createdAt = () => timestamp("created_at", { withTimezone: true }).notNull().defaultNow();
@@ -339,3 +342,108 @@ export const photo = pgTable(
     index("photo_owner_idx").on(t.ownerType, t.ownerId, t.takenAt),
   ],
 );
+
+// ------------------------------------------------------------------------------------------ care (plan 3)
+
+/** Care log (04 §3): every top-up, change, dose, watering… `data` holds litres, product, ml, pH/EC before and after. */
+export const maintenance = pgTable(
+  "maintenance",
+  {
+    id: id(),
+    scopeType: text("scope_type").notNull(),
+    scopeId: uuid("scope_id").notNull(),
+    kind: text("kind").notNull(),
+    time: ts("time").notNull(),
+    data: jsonb("data").$type<Record<string, unknown>>().notNull().default({}),
+    note: text("note"),
+    source: text("source").notNull().default("user"),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    check("maintenance_scope_type_check", oneOf(t.scopeType, CARE_SCOPES)),
+    check("maintenance_kind_check", oneOf(t.kind, CARE_KINDS)),
+    index("maintenance_scope_idx").on(t.scopeType, t.scopeId, t.kind, t.time),
+  ],
+);
+
+/** Pen or drop-test readings; one row per metric, rows of one logging share `entry_id`. */
+export const manualReading = pgTable(
+  "manual_reading",
+  {
+    id: id(),
+    entryId: uuid("entry_id").notNull(),
+    scopeType: text("scope_type").notNull(),
+    scopeId: uuid("scope_id").notNull(),
+    time: ts("time").notNull(),
+    metric: text("metric").notNull(),
+    value: real("value").notNull(),
+    note: text("note"),
+  },
+  (t) => [
+    check("manual_reading_scope_type_check", oneOf(t.scopeType, CARE_SCOPES)),
+    check("manual_reading_metric_check", oneOf(t.metric, READING_METRICS)),
+    index("manual_reading_scope_idx").on(t.scopeType, t.scopeId, t.metric, t.time),
+    index("manual_reading_entry_idx").on(t.entryId),
+  ],
+);
+
+/** Care rules; interval tasks are derived from these (plan 3). `every_days` null = no reminder. */
+export const careRule = pgTable(
+  "care_rule",
+  {
+    id: id(),
+    scopeType: text("scope_type").notNull(),
+    scopeId: uuid("scope_id").notNull(),
+    kind: text("kind").notNull(),
+    everyDays: integer("every_days"),
+    learn: boolean("learn").notNull().default(false),
+    text: text("text"),
+    enabled: boolean("enabled").notNull().default(true),
+    source: text("source").notNull(),
+    /** When the clock (re)started: creation, an interval change, or a skip. */
+    anchorAt: ts("anchor_at").notNull().defaultNow(),
+    snoozedUntil: date("snoozed_until"),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    check("care_rule_scope_type_check", oneOf(t.scopeType, CARE_SCOPES)),
+    check("care_rule_kind_check", oneOf(t.kind, CARE_KINDS)),
+    check("care_rule_source_check", oneOf(t.source, ["template", "user"])),
+    check("care_rule_every_days_check", sql`${t.everyDays} is null or ${t.everyDays} between 1 and 365`),
+    uniqueIndex("care_rule_scope_kind_uq").on(t.scopeType, t.scopeId, t.kind).where(sql`${t.kind} <> 'custom'`),
+  ],
+);
+
+/** One-off tasks: custom dated ones, and adjust tasks opened by an out-of-range reading. */
+export const task = pgTable(
+  "task",
+  {
+    id: id(),
+    ruleId: uuid("rule_id").references(() => careRule.id, { onDelete: "set null" }),
+    scopeType: text("scope_type").notNull(),
+    scopeId: uuid("scope_id").notNull(),
+    kind: text("kind").notNull(),
+    due: date("due").notNull(),
+    state: text("state").notNull().default("open"),
+    snoozedUntil: date("snoozed_until"),
+    text: text("text"),
+    source: text("source").notNull(),
+    metric: text("metric"),
+    doneAt: ts("done_at"),
+    maintenanceId: uuid("maintenance_id"),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    check("task_scope_type_check", oneOf(t.scopeType, CARE_SCOPES)),
+    check("task_kind_check", oneOf(t.kind, CARE_KINDS)),
+    check("task_state_check", oneOf(t.state, ["open", "done", "snoozed", "skipped"])),
+    check("task_source_check", oneOf(t.source, ["reading", "one_off"])),
+    uniqueIndex("task_open_reading_uq").on(t.scopeType, t.scopeId, t.kind).where(sql`${t.state} = 'open' and ${t.source} = 'reading'`),
+    index("task_open_idx").on(t.state, t.due),
+  ],
+);
+
+export const setting = pgTable("setting", {
+  key: text("key").primaryKey(),
+  value: jsonb("value").notNull(),
+});

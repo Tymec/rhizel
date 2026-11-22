@@ -11,3 +11,4 @@ export * from "./photos.js";
 export * from "./inventory.js";
 export * from "./time.js";
 export * from "./care.js";
+export * from "./settings.js";
