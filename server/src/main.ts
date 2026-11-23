@@ -2,6 +2,7 @@ import { buildApp } from "./app.js";
 import { backfillTemplateRules } from "./care/rules.js";
 import { loadConfig } from "./config.js";
 import { createDb } from "./db/client.js";
+import { startScheduler } from "./notify/scheduler.js";
 import { runMigrations } from "./db/migrate.js";
 import { syncBuiltinSpecies } from "./species/sync.js";
 
@@ -13,7 +14,9 @@ await backfillTemplateRules(db);
 const app = await buildApp(config, { db, logger: true });
 app.log.info({ species: synced }, "builtin species synced");
 
+let stopScheduler = () => {};
 const shutdown = async () => {
+  stopScheduler();
   await app.close();
   await close();
   process.exit(0);
@@ -22,3 +25,4 @@ process.once("SIGTERM", shutdown);
 process.once("SIGINT", shutdown);
 
 await app.listen({ host: "0.0.0.0", port: config.port });
+stopScheduler = startScheduler({ db, config, log: app.log });
