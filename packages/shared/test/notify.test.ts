@@ -1,0 +1,84 @@
+import { describe, expect, it } from "vitest";
+import type { TaskView } from "../src/care.js";
+import { digestMessage, digestTimeFor, inQuietHours, localClock } from "../src/notify.js";
+import { SettingsPatchSchema } from "../src/settings.js";
+
+const Q = { from: "22:00", to: "07:00" };
+const today = "2026-11-23";
+const task = (id: string, kind: TaskView["kind"], late: number, over: Partial<TaskView> = {}): TaskView => ({
+  id,
+  kind,
+  text: null,
+  scope: { type: "system", id: "s", name: "DWC tote A", room: "Spare room" },
+  due: today,
+  state: "overdue",
+  late_days: late,
+  hint: null,
+  source: "rule",
+  ...over,
+});
+const opts = (escalateAfter: number | null) => ({ baseUrl: "https://h.test", escalateAfter, today });
+
+describe("notify", () => {
+  it("quiet hours wrap midnight", () => {
+    expect(inQuietHours("23:30", Q)).toBe(true);
+    expect(inQuietHours("06:59", Q)).toBe(true);
+    expect(inQuietHours("07:00", Q)).toBe(false);
+    expect(inQuietHours("21:59", Q)).toBe(false);
+    expect(inQuietHours("14:00", { from: "13:00", to: "15:00" })).toBe(true);
+    expect(inQuietHours("12:00", null)).toBe(false);
+  });
+
+  it("a digest inside quiet hours waits for the end", () => {
+    expect(digestTimeFor("06:00", Q)).toBe("07:00");
+    expect(digestTimeFor("08:00", Q)).toBe("08:00");
+    expect(digestTimeFor("23:00", Q)).toBe("07:00");
+    expect(digestTimeFor("23:00", null)).toBe("23:00");
+  });
+
+  it("local time across DST", () => {
+    expect(localClock(new Date("2026-10-25T07:00:00Z"), "Europe/Warsaw")).toEqual({ date: "2026-10-25", time: "08:00" });
+    expect(localClock(new Date("2027-03-28T06:00:00Z"), "Europe/Warsaw")).toEqual({ date: "2027-03-28", time: "08:00" });
+    expect(localClock(new Date("2026-11-22T23:30:00Z"), "Europe/Warsaw")).toEqual({ date: "2026-11-23", time: "00:30" });
+  });
+
+  it("digest words", () => {
+    const tasks = [task("rule:a", "top_up", 2), task("rule:b", "reading", 0), task("t1", "custom", 0, { text: "Open the vents", scope: { type: "vessel", id: "v", name: "Tray", room: "R" } })];
+    const m = digestMessage(tasks, opts(3))!;
+    expect(m.title).toBe("3 to do today");
+    expect(m.body.split("\n")).toEqual(["Top up · DWC tote A · 2 d late", "Reading · DWC tote A · due today", "Open the vents · Tray · due today"]);
+    expect(m).toMatchObject({ level: "normal", url: "https://h.test/", tag: `digest-${today}` });
+    expect(m.actions).toBeUndefined();
+    const w = digestMessage(tasks, opts(2))!;
+    expect(w.title).toBe("3 to do today · 1 late");
+    expect(w.level).toBe("warning");
+    expect(digestMessage(tasks, opts(null))!.level).toBe("normal");
+  });
+
+  it("ten tasks show eight lines", () => {
+    const tasks = Array.from({ length: 10 }, (_, i) => task(`rule:${i}`, "clean", 0));
+    const lines = digestMessage(tasks, opts(3))!.body.split("\n");
+    expect(lines).toHaveLength(9);
+    expect(lines.at(-1)).toBe("+2 more");
+  });
+
+  it("one task links to it with buttons", () => {
+    const one = digestMessage([task("rule:x", "clean", 0)], opts(3))!;
+    expect(one.title).toBe("1 to do today");
+    expect(one.url).toBe("https://h.test/?task=rule%3Ax");
+    expect(one.actions).toEqual([
+      { action: "done", title: "Done", post: "/api/tasks/rule:x/done", body: {} },
+      { action: "snooze", title: "Snooze 1 d", post: "/api/tasks/rule:x/snooze", body: { days: 1 } },
+    ]);
+    expect(digestMessage([task("rule:y", "top_up", 0)], opts(3))!.actions?.map((a) => a.action)).toEqual(["snooze"]);
+    expect(digestMessage([], opts(3))).toBeNull();
+  });
+
+  it("settings validate", () => {
+    expect(SettingsPatchSchema.safeParse({ digest_time: "24:00" }).success).toBe(false);
+    expect(SettingsPatchSchema.safeParse({ quiet_hours: { from: "08:00", to: "08:00" } }).success).toBe(false);
+    expect(SettingsPatchSchema.safeParse({ escalate_after_days: 0 }).success).toBe(false);
+    expect(SettingsPatchSchema.safeParse({ digest_time: null, quiet_hours: null, escalate_after_days: null }).success).toBe(true);
+    expect(SettingsPatchSchema.safeParse({ digest_time: "07:30", quiet_hours: Q, escalate_after_days: 5 }).success).toBe(true);
+  });
+});

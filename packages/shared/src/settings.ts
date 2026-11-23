@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { HHMM, QuietHoursSchema } from "./notify.js";
 
 /** True for any IANA zone this runtime knows (UTC included). */
 export function isValidTimeZone(tz: string): boolean {
@@ -12,6 +13,13 @@ export function isValidTimeZone(tz: string): boolean {
 
 export const SettingsSchema = z.object({
   timezone: z.string().refine(isValidTimeZone, { message: "Unknown timezone" }),
+  /** Daily digest time; null = off. */
+  digest_time: HHMM.nullable(),
+  quiet_hours: QuietHoursSchema.nullable(),
+  /** Days late before a task makes the digest a warning; null = never. */
+  escalate_after_days: z.number().int().min(1).max(30).nullable(),
 });
 export type Settings = z.infer<typeof SettingsSchema>;
 export const SettingsPatchSchema = SettingsSchema.partial();
+
+export const SETTINGS_DEFAULTS: Omit<Settings, "timezone"> = { digest_time: "08:00", quiet_hours: { from: "22:00", to: "07:00" }, escalate_after_days: 3 };

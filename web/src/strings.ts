@@ -1,4 +1,5 @@
 /** Every user-visible string lives here, so a second UI language can be added later. */
+import { CARE_KIND_WORDS } from "@hydrocore/shared";
 
 const strings_stages: Record<string, string> = {
   germinating: "Germinating",
@@ -266,28 +267,7 @@ export const strings = {
   scopeHistory: { showAll: (n: number) => `Show all ${n}`, showLess: "Show less", photos: "Photos", addPhoto: "Add photo" },
   plantCare: { title: "Care" },
   /** Care kinds in plain words (UI design §4). */
-  careKinds: {
-    top_up: "Top up",
-    reservoir_change: "Nutrient change",
-    reading: "Reading",
-    ph_adjust: "Adjust pH",
-    ec_adjust: "Adjust EC",
-    flush: "Flush",
-    clean: "Clean",
-    calibrate: "Calibrate probes",
-    check: "Check",
-    check_trays: "Check the trays are dry",
-    water: "Water",
-    fertilize: "Feed",
-    rotate: "Turn pot",
-    repot: "Repot",
-    prune: "Prune",
-    wipe_leaves: "Wipe leaves",
-    mist: "Mist",
-    change_water: "Change water",
-    treat: "Treat",
-    custom: "Custom",
-  } as Record<string, string>,
+  careKinds: CARE_KIND_WORDS as Record<string, string>,
   timeline: {
     /** "Top up · 3.5 L", "Adjust pH · pH down 1.2 ml", "Water"; "· DWC tote A" when it was the shared system's. */
     care: (d: Record<string, unknown>) => {

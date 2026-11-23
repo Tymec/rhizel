@@ -1,5 +1,5 @@
-import { type Settings, SettingsSchema } from "@hydrocore/shared";
-import { eq } from "drizzle-orm";
+import { type Settings, SETTINGS_DEFAULTS, SettingsSchema } from "@hydrocore/shared";
+import { eq, inArray, sql } from "drizzle-orm";
 import type { Config } from "../config.js";
 import { setting } from "../db/schema.js";
 import type { Executor } from "../places/service.js";
@@ -17,14 +17,26 @@ export async function todayFor(db: Executor, config: Config, now = new Date()): 
   return todayIn(await timezoneFor(db, config), now);
 }
 
+const PREFS = ["digest_time", "quiet_hours", "escalate_after_days"] as const;
+
+/** The Settings values; a missing or invalid stored value falls back to its default. */
 export async function getSettings(db: Executor, config: Config): Promise<Settings> {
-  return { timezone: await timezoneFor(db, config) };
+  const rows = await db.select().from(setting).where(inArray(setting.key, [...PREFS]));
+  const out: Settings = { timezone: await timezoneFor(db, config), ...SETTINGS_DEFAULTS };
+  for (const key of PREFS) {
+    const row = rows.find((r) => r.key === key);
+    const parsed = SettingsSchema.shape[key].safeParse(row?.value);
+    if (row && parsed.success) (out as Record<string, unknown>)[key] = parsed.data;
+  }
+  return out;
 }
 
 export async function patchSettings(db: Executor, config: Config, patch: Partial<Settings>): Promise<Settings> {
   for (const [key, value] of Object.entries(patch)) {
     if (value === undefined) continue;
-    await db.insert(setting).values({ key, value }).onConflictDoUpdate({ target: setting.key, set: { value } });
+    // null is stored as JSON null (the column itself is not null).
+    const v = value === null ? sql`'null'::jsonb` : value;
+    await db.insert(setting).values({ key, value: v }).onConflictDoUpdate({ target: setting.key, set: { value: v } });
   }
   return getSettings(db, config);
 }
