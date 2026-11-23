@@ -35,7 +35,7 @@ import {
   useTimeline,
   useUndoEntry,
 } from "../api/plantQueries";
-import { type SpeciesView, usePlants, useSpecies, useSpeciesIcons, useSystem } from "../api/queries";
+import { type SpeciesView, usePlants, useSpecies, useSpeciesIcons, useSpeciesList, useSystem } from "../api/queries";
 import { HarvestSheet } from "../components/HarvestSheet";
 import { NumberField, num, SelectField, str, TextArea, TextField } from "../components/fields";
 import { Badge, Card, Segmented, TopBar } from "../components/kit";
@@ -46,7 +46,7 @@ import { locate, placeLabel } from "../components/spotPicker";
 import { useWide } from "../useWide";
 import { PlantIcon } from "../components/PlantIcon";
 import { Icon, type IconName, PlantGlyph } from "../components/icons";
-import { errorText } from "../components/SaveForm";
+import { errorText, SaveForm } from "../components/SaveForm";
 import { Sheet } from "../components/Sheet";
 import { Tile } from "../components/Tile";
 import { TimelineList } from "../components/Timeline";
@@ -63,7 +63,7 @@ import { ReadingsCard } from "../components/care/ReadingsCard";
 const NO_HARVEST: readonly string[] = ["germinating", "rooting", "seedling"];
 const daysSince = (date: string) => Math.max(0, Math.floor((Date.now() - new Date(date).getTime()) / 86_400_000));
 
-type SheetName = "harvest" | "note" | "photo" | "health" | "stage" | "move" | "more" | "end" | "targets";
+type SheetName = "harvest" | "note" | "photo" | "health" | "stage" | "move" | "more" | "details" | "end" | "targets";
 
 export function Plant() {
   const { id = "" } = useParams();
@@ -248,11 +248,17 @@ function PlantPage({ p, species }: { p: PlantView; species?: SpeciesView }) {
       )}
       <Sheet open={sheet === "more"} title={p.name} onClose={close}>
         <MoreCare scope={careScope} onPick={(t) => (close(), careLog.log(t))} />
+        <button type="button" className="button-soft" onClick={() => setSheet("details")}>
+          {strings.plant.editDetails}
+        </button>
         <button type="button" className="button-soft" onClick={() => setSheet("end")}>
           {strings.plant.end}
         </button>
       </Sheet>
       {careLog.sheet}
+      <Sheet open={sheet === "details"} title={strings.plant.detailsTitle} sub={p.name} onClose={close}>
+        {sheet === "details" && <DetailsForm p={p} onDone={close} />}
+      </Sheet>
       <Sheet open={sheet === "end"} title={strings.plant.endTitle} sub={p.name} onClose={close}>
         <EndForm
           plantId={p.id}
@@ -725,6 +731,41 @@ function MoveSheet({ p, onClose, onDone }: { p: PlantView; onClose: () => void; 
     <Sheet open title={strings.plant.moveTitleOf(p.name)} sub={rooms ? strings.plant.nowIn(placeLabel(rooms, current)) : undefined} onClose={onClose} size="wide" footer={footer}>
       <SpotPicker value={target} current={current} onChange={setTarget} />
     </Sheet>
+  );
+}
+
+/** Name, species and cultivar. Only species that have the plant's current stage are offered. */
+function DetailsForm({ p, onDone }: { p: PlantView; onDone: () => void }) {
+  const patch = usePatchPlant(p.id);
+  const list = useSpeciesList();
+  const toast = useToast();
+  const species = (list.data ?? []).filter((s) => s.id === p.species.id || s.stages.includes(p.stage.stage));
+  return (
+    <SaveForm
+      initial={{ name: p.name, speciesId: p.species.id, cultivar: p.cultivar ?? "" }}
+      canSubmit={(d) => !!d.name.trim()}
+      onSave={(d) =>
+        patch.mutateAsync({
+          ...(d.name.trim() !== p.name && { name: d.name.trim() }),
+          ...(d.speciesId !== p.species.id && { species_id: d.speciesId }),
+          ...(d.cultivar.trim() !== (p.cultivar ?? "") && { cultivar: d.cultivar.trim() || null }),
+        })
+      }
+      onSaved={() => (toast.show(strings.plant.toasts.details), onDone())}
+      render={(d, set) => (
+        <>
+          <TextField label={strings.plants.name} value={d.name} onChange={(name) => set({ ...d, name })} />
+          <SelectField label={strings.plants.species} value={d.speciesId} onChange={(speciesId) => set({ ...d, speciesId })}>
+            {(species.length ? species : [{ id: p.species.id, names: { common: p.species.common, latin: p.species.latin } }]).map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.names.latin ? `${s.names.common} (${s.names.latin})` : s.names.common}
+              </option>
+            ))}
+          </SelectField>
+          <TextField label={strings.plants.cultivar} value={d.cultivar} onChange={(cultivar) => set({ ...d, cultivar })} />
+        </>
+      )}
+    />
   );
 }
 

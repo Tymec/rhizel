@@ -1,4 +1,4 @@
-import { AppriseTargetInputSchema, AppriseTargetPatchSchema, covers, HeartbeatInputSchema, type Message, type NotifyView, PushDeviceInputSchema, PushDevicePatchSchema } from "@hydrocore/shared";
+import { AppriseTargetInputSchema, AppriseTargetPatchSchema, covers, HeartbeatInputSchema, type Message, type NotifyView, PushDeviceInputSchema, PushDevicePatchSchema, PushResubscribeSchema } from "@hydrocore/shared";
 import { eq } from "drizzle-orm";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
@@ -7,7 +7,7 @@ import { pushDevice } from "../db/schema.js";
 import { NotFoundError } from "../errors.js";
 import type { Executor } from "../places/service.js";
 import { createTarget, deleteTarget, heartbeatView, listTargets, patchTarget, pingHeartbeat, readHeartbeat, saveHeartbeat, SendError, targetView, testTarget } from "./channels.js";
-import { addDevice, listDevices, noDevices, sendPush, setDeviceTopics, vapidKeys } from "./push.js";
+import { addDevice, listDevices, noDevices, resubscribeDevice, sendPush, setDeviceTopics, vapidKeys } from "./push.js";
 
 export const testMessage = (config: Config): Message => ({
   title: "Test from hydro-core",
@@ -21,7 +21,9 @@ export const testMessage = (config: Config): Message => ({
 export async function notifyView(db: Executor, config: Config): Promise<NotifyView> {
   const targets = (await listTargets(db)).map(targetView);
   const devices = await listDevices(db);
-  const alertsWork = [...targets.filter((t) => t.enabled), ...devices].some((d) => !!d.status.ok_at && covers(d.topics, "alert"));
+  // Apprise services only count while the server can reach Apprise.
+  const services = config.appriseUrl ? targets.filter((t) => t.enabled) : [];
+  const alertsWork = [...services, ...devices].some((d) => !!d.status.ok_at && covers(d.topics, "alert"));
   return {
     apprise: { available: !!config.appriseUrl },
     targets,
@@ -52,6 +54,10 @@ export const notifyRoutes: FastifyPluginAsyncZod = async (app) => {
     if (r !== "ok") throw new SendError(r);
   };
   app.post("/api/notify/push/devices", { schema: { body: PushDeviceInputSchema } }, async (req, reply) => reply.code(201).send({ id: await addDevice(db, req.body) }));
+  app.post("/api/notify/push/resubscribe", { schema: { body: PushResubscribeSchema } }, async (req, reply) => {
+    if (!(await resubscribeDevice(db, req.body))) throw new NotFoundError("No such device");
+    return reply.code(204).send();
+  });
   app.patch("/api/notify/push/devices/:id", { schema: { params: Id, body: PushDevicePatchSchema } }, async (req) => {
     await setDeviceTopics(db, req.params.id, req.body.topics);
     return (await listDevices(db)).find((d) => d.id === req.params.id)!;

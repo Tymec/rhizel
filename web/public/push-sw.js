@@ -51,3 +51,22 @@ self.addEventListener("notificationclick", (event) => {
   const action = (data.actions || []).find((a) => a.action === event.action);
   event.waitUntil(action ? runAction(action, data.url) : openApp(data.url || "/"));
 });
+
+// The browser replaced this device's subscription (expiry, key rotation): move the device to the new one so it
+// keeps its name and topics. Needs a signed-in session; if that fails, turning push on again in Settings fixes it.
+async function resubscribe(event) {
+  const old = event.oldSubscription;
+  if (!old) return;
+  const sub = event.newSubscription || (await self.registration.pushManager.subscribe(old.options));
+  const json = sub.toJSON();
+  await fetch("/api/notify/push/resubscribe", {
+    method: "POST",
+    credentials: "same-origin",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ old_endpoint: old.endpoint, endpoint: json.endpoint, keys: { p256dh: json.keys.p256dh, auth: json.keys.auth } }),
+  });
+}
+
+self.addEventListener("pushsubscriptionchange", (event) => {
+  event.waitUntil(resubscribe(event).catch(() => {}));
+});

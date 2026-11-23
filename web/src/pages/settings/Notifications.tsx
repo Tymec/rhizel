@@ -3,6 +3,7 @@ import { type ReactNode, useEffect, useId, useState } from "react";
 import { usePatchSettings, useSettings } from "../../api/careQueries";
 import {
   PushBlockedError,
+  PushDismissedError,
   pushSupported,
   rememberThisDevice,
   subscribeThisDevice,
@@ -27,7 +28,7 @@ import { Skeleton } from "../../components/Skeleton";
 import { Switch } from "../../components/Switch";
 import { useToast } from "../../components/Toast";
 import { strings } from "../../strings";
-import { lastResult, receivesText, type Tone, toggleTopic, whenText } from "./notifyWords";
+import { dayText, lastResult, receivesText, type Tone, toggleTopic, whenText } from "./notifyWords";
 
 const T = strings.notify;
 const APPRISE_WIKI = "https://github.com/caronc/apprise/wiki";
@@ -64,8 +65,9 @@ function WhenCard() {
   const patch = (p: Parameters<typeof save.mutate>[0]) => save.mutate(p, { onError: (err) => toast.show(errorText(err)) });
   if (!s) return <Skeleton kind="rows" rows={3} />;
   const digest = s.digest_time ?? null;
-  const quiet = s.quiet_hours ?? SETTINGS_DEFAULTS.quiet_hours!;
-  const late = s.escalate_after_days ?? SETTINGS_DEFAULTS.escalate_after_days!;
+  // null = off for both.
+  const quiet = s.quiet_hours ?? null;
+  const late = s.escalate_after_days ?? null;
   return (
     <section aria-label={T.when} className="kit-card">
       <div className="notify-line">
@@ -73,21 +75,25 @@ function WhenCard() {
         {digest !== null && <TimeField label={T.digestTime} value={digest} onSave={(v) => patch({ digest_time: v })} />}
         <Switch label={T.digest} on={digest !== null} onChange={(on) => patch({ digest_time: on ? SETTINGS_DEFAULTS.digest_time : null })} />
       </div>
-      {digest !== null && inQuietHours(digest, quiet) && <p className="notify-note">{T.digestWaits(quiet.to)}</p>}
+      {digest !== null && quiet && inQuietHours(digest, quiet) && <p className="notify-note">{T.digestWaits(quiet.to)}</p>}
       <div className="notify-line">
         <b className="notify-line-label">{T.quietHours}</b>
-        <span className="notify-times">
-          <TimeField label={T.quietFrom} value={quiet.from} onSave={(v) => patch({ quiet_hours: { ...quiet, from: v } })} />
-          <span className="muted">–</span>
-          <TimeField label={T.quietUntil} value={quiet.to} onSave={(v) => patch({ quiet_hours: { ...quiet, to: v } })} />
-        </span>
+        {quiet && (
+          <span className="notify-times">
+            <TimeField label={T.quietFrom} value={quiet.from} onSave={(v) => patch({ quiet_hours: { ...quiet, from: v } })} />
+            <span className="muted">–</span>
+            <TimeField label={T.quietUntil} value={quiet.to} onSave={(v) => patch({ quiet_hours: { ...quiet, to: v } })} />
+          </span>
+        )}
+        <Switch label={T.quietHours} on={quiet !== null} onChange={(on) => patch({ quiet_hours: on ? SETTINGS_DEFAULTS.quiet_hours : null })} />
       </div>
       <div className="notify-line">
         <span className="notify-line-label">
           <b>{T.lateAfter}</b>
           <small className="muted">{T.lateHint}</small>
         </span>
-        <MiniStepper label={T.lateAfter} value={late} min={1} max={30} format={T.days} onChange={(v) => patch({ escalate_after_days: v })} />
+        {late !== null && <MiniStepper label={T.lateAfter} value={late} min={1} max={30} format={T.days} onChange={(v) => patch({ escalate_after_days: v })} />}
+        <Switch label={T.lateAfter} on={late !== null} onChange={(on) => patch({ escalate_after_days: on ? SETTINGS_DEFAULTS.escalate_after_days : null })} />
       </div>
     </section>
   );
@@ -182,18 +188,26 @@ function Devices({ devices, publicKey, tz }: { devices: DeviceView[]; publicKey:
   const [openId, setOpenId] = useState<string | null>(null);
   const mine = thisDeviceId();
   const opened = devices.find((d) => d.id === openId);
+  const name = (d: DeviceView) => deviceName(d, devices, mine, tz);
   return (
     <>
       <GroupLabel>{T.devices}</GroupLabel>
       <section aria-label={T.devices} className="kit-card">
         {!devices.some((d) => d.id === mine) && <ThisDeviceRow publicKey={publicKey} />}
         {devices.map((d) => (
-          <ChannelRow key={d.id} title={d.id === mine ? `${d.label} · ${T.thisOne}` : d.label} tone={lastResult(d.status, true, tz).tone} line={`${receivesText(d.topics)} · ${lastResult(d.status, true, tz).line}`} onClick={() => setOpenId(d.id)} />
+          <ChannelRow key={d.id} title={name(d)} tone={lastResult(d.status, true, tz).tone} line={`${receivesText(d.topics)} · ${lastResult(d.status, true, tz).line}`} onClick={() => setOpenId(d.id)} />
         ))}
       </section>
-      {opened && <DeviceSheet device={opened} isThis={opened.id === mine} tz={tz} onClose={() => setOpenId(null)} />}
+      {opened && <DeviceSheet device={opened} title={name(opened)} isThis={opened.id === mine} tz={tz} onClose={() => setOpenId(null)} />}
     </>
   );
+}
+
+/** The label, plus "this device", or the day it was added when another device has the same label. */
+function deviceName(d: DeviceView, all: DeviceView[], mine: string | null, tz: string): string {
+  if (d.id === mine) return `${d.label} · ${T.thisOne}`;
+  if (all.some((o) => o.id !== d.id && o.label === d.label)) return `${d.label} · ${T.added(dayText(d.created_at, tz))}`;
+  return d.label;
 }
 
 function ThisDeviceRow({ publicKey }: { publicKey: string }) {
@@ -213,6 +227,7 @@ function ThisDeviceRow({ publicKey }: { publicKey: string }) {
       toast.show(T.turnedOn);
     } catch (err) {
       if (err instanceof PushBlockedError) setBlocked(true);
+      else if (err instanceof PushDismissedError) toast.show(T.notAllowed);
       else toast.show(errorText(err));
     } finally {
       setBusy(false);
@@ -221,7 +236,7 @@ function ThisDeviceRow({ publicKey }: { publicKey: string }) {
   return <ChannelRow title={T.thisDevice} tone="off" line={busy ? strings.actions.saving : T.turnOn} onClick={busy ? undefined : () => void turnOn()} />;
 }
 
-function DeviceSheet({ device, isThis, tz, onClose }: { device: DeviceView; isThis: boolean; tz: string; onClose: () => void }) {
+function DeviceSheet({ device, title, isThis, tz, onClose }: { device: DeviceView; title: string; isThis: boolean; tz: string; onClose: () => void }) {
   const setTopics = useDeviceTopics();
   const test = useTestDevice();
   const remove = useRemoveDevice();
@@ -235,7 +250,7 @@ function DeviceSheet({ device, isThis, tz, onClose }: { device: DeviceView; isTh
   return (
     <Sheet
       open
-      title={isThis ? `${device.label} · ${T.thisOne}` : device.label}
+      title={title}
       sub={statusSub(lastResult(device.status, true, tz))}
       onClose={onClose}
       footer={

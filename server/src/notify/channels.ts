@@ -1,5 +1,5 @@
 import { type AppriseTargetInput, type AppriseTargetPatch, type ChannelStatus, HEARTBEAT_DEFAULTS, type HeartbeatInput, type HeartbeatView, type Message, type TargetView, type Topics } from "@hydrocore/shared";
-import { eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import type { Config } from "../config.js";
 import { notifyTarget, setting } from "../db/schema.js";
 import { HttpError, NotFoundError } from "../errors.js";
@@ -126,29 +126,40 @@ export const heartbeatView = (h: HeartbeatRow): HeartbeatView => ({
   status: h.status,
 });
 
-/** Links left out keep the stored ones; fail_url null removes it. */
+/** Links left out keep the stored ones; fail_url null removes it. Holds the row so a ping's status write can't be lost. */
 export async function saveHeartbeat(db: Executor, input: HeartbeatInput): Promise<void> {
-  const old = await readHeartbeat(db);
-  const next: HeartbeatRow = {
-    ...old,
-    enabled: input.enabled,
-    ...(input.url !== undefined && { url: input.url }),
-    ...(input.fail_url !== undefined && { fail_url: input.fail_url }),
-    ...(input.every_min !== undefined && { every_min: input.every_min }),
-    ...(input.timeout_s !== undefined && { timeout_s: input.timeout_s }),
-    ...(input.retries !== undefined && { retries: input.retries }),
-    ...(input.retry_delay_s !== undefined && { retry_delay_s: input.retry_delay_s }),
-  };
-  if (next.enabled && !next.url) throw new HttpError(400, "invalid_input", "Add the heartbeat link first");
-  if (next.url !== old.url) next.status = NO_STATUS;
-  await writeHeartbeat(db, next);
+  await db.transaction(async (tx) => {
+    await tx.select({ key: setting.key }).from(setting).where(eq(setting.key, "heartbeat")).for("update");
+    const old = await readHeartbeat(tx);
+    const next: HeartbeatRow = {
+      ...old,
+      enabled: input.enabled,
+      ...(input.url !== undefined && { url: input.url }),
+      ...(input.fail_url !== undefined && { fail_url: input.fail_url }),
+      ...(input.every_min !== undefined && { every_min: input.every_min }),
+      ...(input.timeout_s !== undefined && { timeout_s: input.timeout_s }),
+      ...(input.retries !== undefined && { retries: input.retries }),
+      ...(input.retry_delay_s !== undefined && { retry_delay_s: input.retry_delay_s }),
+    };
+    if (next.enabled && !next.url) throw new HttpError(400, "invalid_input", "Add the heartbeat link first");
+    if (next.url !== old.url) next.status = NO_STATUS;
+    await writeHeartbeat(tx, next);
+  });
+}
+
+/** Records a ping's result in one statement, and only while `url` is still the heartbeat link (a link saved meanwhile starts fresh). */
+async function recordPing(db: Executor, url: string, change: Partial<ChannelStatus>): Promise<void> {
+  await db
+    .update(setting)
+    .set({ value: sql`jsonb_set(${setting.value}, '{status}', coalesce(${setting.value}->'status', '{}'::jsonb) || ${JSON.stringify(change)}::jsonb)` })
+    .where(and(eq(setting.key, "heartbeat"), sql`${setting.value}->>'url' = ${url}`));
 }
 
 const realSleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
 /**
  * GETs the heartbeat link (or its fail link) with its timeout, retrying `retries` times `retry_delay_s` apart,
- * and records the result. Throws the last failure.
+ * and records the heartbeat link's result as its status. Throws the last failure.
  */
 export async function pingHeartbeat(db: Executor, opts: { fail?: boolean; once?: boolean; sleep?: (ms: number) => Promise<void> } = {}): Promise<void> {
   const h = await readHeartbeat(db);
@@ -162,14 +173,14 @@ export async function pingHeartbeat(db: Executor, opts: { fail?: boolean; once?:
     if (attempt) await sleep(h.retry_delay_s * 1000);
     try {
       await send("The heartbeat link", url, {}, h.timeout_s * 1000);
-      if (!opts.fail) await writeHeartbeat(db, { ...(await readHeartbeat(db)), status: { ok_at: new Date().toISOString(), error: null, error_at: null } });
+      if (!opts.fail) await recordPing(db, url, { ok_at: new Date().toISOString(), error: null, error_at: null });
       return;
     } catch (err) {
       if (!(err instanceof SendError)) throw err;
       last = err;
     }
   }
-  const message = (last as SendError).message;
-  await writeHeartbeat(db, { ...(await readHeartbeat(db)), status: { ...h.status, error: message, error_at: new Date().toISOString() } });
+  // The fail link's own errors aren't the heartbeat's status (it would show as a failed ping).
+  if (!opts.fail) await recordPing(db, url, { error: (last as SendError).message, error_at: new Date().toISOString() });
   throw last;
 }

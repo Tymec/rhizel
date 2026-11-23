@@ -73,6 +73,15 @@ describe("daily digest", () => {
     expect(await run("2026-10-25T07:00:00Z")).toBe("sent");
   });
 
+  it("digest is sent once at local time on the spring DST day", async () => {
+    // 2027-03-28: Warsaw goes from +1 to +2 at 01:00 UTC, so 08:00 local is 06:00 UTC.
+    await lateTopUp(new Date("2027-03-28T06:00:00Z"), 1);
+    expect(await run("2027-03-28T05:59:00Z")).toBe("not_yet");
+    expect(await run("2027-03-28T06:00:00Z")).toBe("sent");
+    expect(await run("2027-03-28T07:00:00Z")).toBe("done_today");
+    expect(gotify()).toHaveLength(1);
+  });
+
   it("quiet hours move it", async () => {
     await ok("PATCH", "/api/settings", { digest_time: "06:00" });
     await lateTopUp(new Date("2026-11-23T06:00:00Z"), 1);
@@ -149,7 +158,21 @@ describe("daily digest", () => {
     try {
       await expect.poll(() => sent("/hc").length).toBe(1);
     } finally {
-      stop();
+      await stop();
+    }
+  });
+
+  it("stopping the scheduler waits for a digest in flight", async () => {
+    await lateTopUp(new Date("2026-11-23T07:00:00Z"), 1);
+    const log = { info() {}, warn() {}, error() {} } as never;
+    fake.slow("/apprise/notify/", 400);
+    try {
+      const stop = startScheduler({ db: t.db, config: t.app.config, log }, 60_000, () => new Date("2026-11-23T07:00:00Z"));
+      await expect.poll(() => sent("/apprise/notify/").length).toBeGreaterThan(0);
+      await stop();
+      expect((await t.db.select().from(notifyLog))[0]).toMatchObject({ state: "sent" });
+    } finally {
+      fake.slow("/apprise/notify/", 0);
     }
   });
 });

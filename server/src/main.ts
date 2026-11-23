@@ -14,9 +14,10 @@ await backfillTemplateRules(db);
 const app = await buildApp(config, { db, logger: true });
 app.log.info({ species: synced }, "builtin species synced");
 
-let stopScheduler = () => {};
+let stopScheduler = async () => {};
 const shutdown = async () => {
-  stopScheduler();
+  // Lets a digest in flight finish and be recorded, so it isn't sent again after the restart.
+  await stopScheduler();
   await app.close();
   await close();
   process.exit(0);

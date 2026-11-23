@@ -15,6 +15,9 @@ export function toggleTopic(topics: Topics, t: Topics[number]): Topics {
   return next.length ? (["digest", "alert"] as const).filter((x) => next.includes(x)) : topics;
 }
 
+/** "21 Nov" in the home timezone. */
+export const dayText = (iso: string, tz: string) => new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: tz }).format(new Date(iso));
+
 /** "3 min ago" within the hour, else "today, 08:00", "yesterday, 08:00" or "21 Nov, 08:00" in the home timezone. */
 export function whenText(iso: string, tz: string, now = new Date()): string {
   const at = new Date(iso);
@@ -23,7 +26,7 @@ export function whenText(iso: string, tz: string, now = new Date()): string {
   const a = localClock(at, tz);
   const today = localClock(now, tz).date;
   const yesterday = localClock(new Date(now.getTime() - 86_400_000), tz).date;
-  const day = a.date === today ? "today" : a.date === yesterday ? "yesterday" : new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: tz }).format(at);
+  const day = a.date === today ? "today" : a.date === yesterday ? "yesterday" : dayText(iso, tz);
   return `${day}, ${a.time}`;
 }
 

@@ -85,6 +85,22 @@ describe("Plant page", () => {
     expect(calls.filter((c) => c.method === "POST")).toHaveLength(1);
   });
 
+  it("edit details saves only what changed", async () => {
+    const user = userEvent.setup();
+    const calls = api({ [`PATCH /api/plants/${pid}`]: plant({ name: "Big pepper" }) });
+    open();
+    await user.click(await screen.findByRole("button", { name: /More/ }));
+    await user.click(screen.getByRole("button", { name: strings.plant.editDetails }));
+    const name = await screen.findByLabelText(strings.plants.name);
+    expect(name).toHaveValue(P.name);
+    await user.clear(name);
+    await user.type(name, "Big pepper");
+    await user.type(screen.getByLabelText(strings.plants.cultivar), "{Control>}a{/Control}Habanero");
+    await user.click(screen.getByRole("button", { name: strings.actions.save }));
+    await waitFor(() => expect(calls.find((c) => c.method === "PATCH")?.body).toEqual({ name: "Big pepper", cultivar: "Habanero" }));
+    expect(await screen.findByText(strings.plant.toasts.details)).toBeInTheDocument();
+  });
+
   it("undo deletes the harvest", async () => {
     const user = userEvent.setup();
     const calls = api({ [`POST /api/plants/${pid}/harvests`]: { id: "h1", record: false }, [`DELETE /api/plants/${pid}/harvests/h1`]: undefined });

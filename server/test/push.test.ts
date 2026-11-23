@@ -93,6 +93,22 @@ describe("web push", () => {
     expect((await ok("GET", "/api/notify")).push_ready).toBe(true);
   });
 
+  it("a replaced subscription keeps the device", async () => {
+    const id = (await ok("POST", "/api/notify/push/devices", { endpoint: "https://push.example.test/old", keys: keys(), label: "Pixel" }, 201)).id;
+    await ok("PATCH", `/api/notify/push/devices/${id}`, { topics: ["alert"] });
+    await ok("POST", "/api/notify/push/resubscribe", { old_endpoint: "https://push.example.test/old", endpoint: "https://push.example.test/new", keys: keys() }, 204);
+    const rows = await t.db.select().from(pushDevice);
+    expect(rows).toEqual([expect.objectContaining({ id, endpoint: "https://push.example.test/new", label: "Pixel", topics: ["alert"] })]);
+    expect((await api("POST", "/api/notify/push/resubscribe", { old_endpoint: "https://push.example.test/old", endpoint: "https://push.example.test/x", keys: keys() })).statusCode).toBe(404);
+  });
+
+  it("a replaced subscription that's already registered drops the old row", async () => {
+    await ok("POST", "/api/notify/push/devices", { endpoint: "https://push.example.test/a", keys: keys(), label: "A" }, 201);
+    const b = (await ok("POST", "/api/notify/push/devices", { endpoint: "https://push.example.test/b", keys: keys(), label: "B" }, 201)).id;
+    await ok("POST", "/api/notify/push/resubscribe", { old_endpoint: "https://push.example.test/a", endpoint: "https://push.example.test/b", keys: keys() }, 204);
+    expect((await t.db.select().from(pushDevice)).map((r) => r.id)).toEqual([b]);
+  });
+
   it("push with no devices is refused", async () => {
     expect((await api("POST", "/api/notify/push/test")).statusCode).toBe(400);
   });

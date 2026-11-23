@@ -75,7 +75,44 @@ describe("Notifications — when", () => {
   });
 });
 
+describe("Notifications — off switches", () => {
+  it("quiet hours off and on", async () => {
+    const calls = mockApi({ "GET /api/settings": settings({ quiet_hours: null }), "PATCH /api/settings": settings(), "GET /api/notify": view() });
+    open();
+    const sw = await screen.findByRole("switch", { name: strings.notify.quietHours });
+    await waitFor(() => expect(sw).toHaveAttribute("aria-checked", "false"));
+    expect(screen.queryByLabelText(strings.notify.quietFrom)).toBeNull();
+    await userEvent.click(sw);
+    await waitFor(() => expect(calls.find((c) => c.method === "PATCH")?.body).toEqual({ quiet_hours: { from: "22:00", to: "07:00" } }));
+  });
+
+  it("late after off", async () => {
+    const calls = mockApi({ "GET /api/settings": settings(), "PATCH /api/settings": settings({ escalate_after_days: null }), "GET /api/notify": view() });
+    open();
+    const sw = await screen.findByRole("switch", { name: strings.notify.lateAfter });
+    await waitFor(() => expect(sw).toHaveAttribute("aria-checked", "true"));
+    await userEvent.click(sw);
+    await waitFor(() => expect(calls.find((c) => c.method === "PATCH")?.body).toEqual({ escalate_after_days: null }));
+  });
+
+  it("off shows no times or days", async () => {
+    mockApi({ "GET /api/settings": settings({ quiet_hours: null, escalate_after_days: null, digest_time: "06:30" }), "GET /api/notify": view() });
+    open();
+    await screen.findByRole("switch", { name: strings.notify.lateAfter });
+    expect(screen.queryByText("3 d")).toBeNull();
+    expect(screen.queryByText(strings.notify.digestWaits("07:00"))).toBeNull();
+  });
+});
+
 describe("Notifications — devices and services", () => {
+  it("devices with the same name show the day they were added", async () => {
+    mockApi({ "GET /api/settings": settings(), "GET /api/notify": view({ push: { public_key: "BAAA", devices: [device(), device({ id: T_ID, created_at: "2026-11-22T10:00:00Z" })] } }) });
+    open();
+    const devices = await screen.findByRole("region", { name: strings.notify.devices });
+    expect(within(devices).getByRole("button", { name: /Firefox · Linux · added 20 Nov/ })).toBeInTheDocument();
+    expect(within(devices).getByRole("button", { name: /Firefox · Linux · added 22 Nov/ })).toBeInTheDocument();
+  });
+
   it("rows say what they receive and how the last send went", async () => {
     mockApi({ "GET /api/settings": settings(), "GET /api/notify": view() });
     open();
@@ -176,6 +213,16 @@ describe("Notifications — this device", () => {
     await userEvent.click(await screen.findByRole("button", { name: new RegExp(strings.notify.thisDevice) }));
     expect(await screen.findByText(strings.notify.blocked)).toBeInTheDocument();
     expect(calls.some((c) => c.method === "POST")).toBe(false);
+  });
+
+  it("a closed prompt isn't blocked", async () => {
+    stubPush("default");
+    mockApi({ "GET /api/settings": settings(), "GET /api/notify": view({ push: { public_key: "BAAA", devices: [] } }) });
+    open();
+    await userEvent.click(await screen.findByRole("button", { name: new RegExp(strings.notify.thisDevice) }));
+    expect(await screen.findByText(strings.notify.notAllowed)).toBeInTheDocument();
+    expect(screen.queryByText(strings.notify.blocked)).toBeNull();
+    expect(screen.getByRole("button", { name: new RegExp(strings.notify.thisDevice) })).toBeInTheDocument();
   });
 
   it("the registered device is marked as this one", async () => {

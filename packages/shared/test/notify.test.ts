@@ -88,6 +88,15 @@ describe("notify", () => {
     expect(lines.at(-1)).toBe("+4 more");
   });
 
+  it("long lines are cut so the digest fits in a push", () => {
+    const long = "Wipe the condensation off the lid and check the roots for slime ".repeat(4);
+    const tasks = Array.from({ length: 30 }, (_, i) => task(`t:${i}`, "custom", 0, { text: long, scope: { type: "system", id: `s${i % 10}`, name: `Place ${i % 10}`, room: "R" } }));
+    const lines = digestMessage(tasks, opts(3))!.body.split("\n");
+    for (const l of lines) expect(l.length).toBeLessThanOrEqual(120);
+    expect(lines[0]).toMatch(/^Place 0: Wipe .*…$/);
+    expect(new TextEncoder().encode(lines.join("\n")).length).toBeLessThan(2500);
+  });
+
   it("five tasks stay one per line", () => {
     const tasks = Array.from({ length: 5 }, (_, i) => task(`rule:${i}`, "clean", 0));
     expect(digestMessage(tasks, opts(3))!.body.split("\n")).toEqual(Array(5).fill("Clean · DWC tote A · due today"));

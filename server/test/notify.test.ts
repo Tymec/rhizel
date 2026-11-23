@@ -110,6 +110,13 @@ describe("apprise services", () => {
     await ok("POST", `/api/notify/targets/${b.id}/test`, undefined, 204);
     expect((await ok("GET", "/api/notify")).push_ready).toBe(true);
   });
+
+  it("push_ready ignores services while Apprise isn't set up", async () => {
+    const a = await target("Alerts", ["alert"]);
+    await ok("POST", `/api/notify/targets/${a.id}/test`, undefined, 204);
+    t.app.config.appriseUrl = undefined;
+    expect((await ok("GET", "/api/notify")).push_ready).toBe(false);
+  });
 });
 
 describe("heartbeat", () => {
@@ -200,5 +207,27 @@ describe("heartbeat", () => {
     } finally {
       fake.slow("/hb", 0);
     }
+  });
+
+  it("a failing fail link isn't the heartbeat's status", async () => {
+    await ok("PUT", "/api/notify/heartbeat", { enabled: true, url: `${fake.url}/hb`, fail_url: `${fake.url}/hb/fail`, retries: 0 });
+    await pingHeartbeat(t.db, { sleep: noWait });
+    fake.reply(500, "/hb/fail");
+    await expect(pingHeartbeat(t.db, { fail: true, sleep: noWait })).rejects.toThrow("answered 500");
+    expect((await ok("GET", "/api/notify")).heartbeat.status).toMatchObject({ ok_at: expect.any(String), error: null });
+  });
+
+  it("a ping that ends after the link changed leaves the new link's status alone", async () => {
+    await ok("PUT", "/api/notify/heartbeat", { enabled: true, url: `${fake.url}/hb`, timeout_s: 5, retries: 0 });
+    fake.slow("/hb", 500);
+    try {
+      const ping = pingHeartbeat(t.db, { sleep: noWait });
+      await expect.poll(() => hbCalls()).toBe(1);
+      await ok("PUT", "/api/notify/heartbeat", { enabled: true, url: `${fake.url}/hb2`, every_min: 7 });
+      await ping;
+    } finally {
+      fake.slow("/hb", 0);
+    }
+    expect((await ok("GET", "/api/notify")).heartbeat).toMatchObject({ every_min: 7, status: { ok_at: null, error: null } });
   });
 });

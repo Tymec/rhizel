@@ -25,6 +25,8 @@ services:
     build: ..
     image: hydrocore-server:local
     restart: unless-stopped
+    # Time for a daily digest in flight to finish on stop (sends time out after 10 s).
+    stop_grace_period: 30s
     env_file: .env
     environment:
       # Built from POSTGRES_PASSWORD unless .env sets DATABASE_URL (e.g. an external database).

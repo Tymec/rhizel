@@ -53,6 +53,14 @@ export class PushBlockedError extends Error {
   }
 }
 
+/** The permission prompt was closed without an answer; asking again is allowed. */
+export class PushDismissedError extends Error {
+  constructor() {
+    super("dismissed");
+    this.name = "PushDismissedError";
+  }
+}
+
 function keyBytes(base64url: string): Uint8Array<ArrayBuffer> {
   const b64 = base64url.replace(/-/g, "+").replace(/_/g, "/").padEnd(Math.ceil(base64url.length / 4) * 4, "=");
   const raw = atob(b64);
@@ -70,9 +78,10 @@ export function deviceLabel(ua = navigator.userAgent): string {
   return [browser, os].filter(Boolean).join(" · ") || "Browser";
 }
 
-/** Asks for permission and subscribes this browser to push. Throws PushBlockedError when permission is refused. */
+/** Asks for permission and subscribes this browser to push. Throws PushBlockedError when refused, PushDismissedError when the prompt was closed. */
 export async function subscribeThisDevice(publicKey: string): Promise<PushDeviceInput> {
   const permission = await Notification.requestPermission();
+  if (permission === "default") throw new PushDismissedError();
   if (permission !== "granted") throw new PushBlockedError();
   const reg = await navigator.serviceWorker.ready;
   const sub = (await reg.pushManager.getSubscription()) ?? (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(publicKey) }));

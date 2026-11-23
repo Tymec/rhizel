@@ -29,20 +29,24 @@ export function makeTick(deps: Deps): (now: Date) => Promise<void> {
   };
 }
 
-/** Ticks every minute (the first one right away); a tick still running skips the next. Returns stop. */
-export function startScheduler(deps: Deps, everyMs = 60_000): () => void {
+/**
+ * Ticks every minute (the first one right away); a tick still running skips the next.
+ * Returns stop, which resolves once a tick in flight has finished: a digest sent but not yet recorded would go out
+ * again after a restart. Background heartbeat pings aren't waited for (their retries can take minutes).
+ */
+export function startScheduler(deps: Deps, everyMs = 60_000, clock = () => new Date()): () => Promise<void> {
   const tick = makeTick(deps);
-  let running = false;
-  const run = async () => {
-    if (running) return;
-    running = true;
-    try {
-      await tick(new Date());
-    } finally {
-      running = false;
-    }
+  let current: Promise<void> | null = null;
+  let stopped = false;
+  const run = () => {
+    if (current || stopped) return;
+    current = tick(clock()).finally(() => (current = null));
   };
-  void run();
-  const timer = setInterval(() => void run(), everyMs);
-  return () => clearInterval(timer);
+  run();
+  const timer = setInterval(run, everyMs);
+  return async () => {
+    stopped = true;
+    clearInterval(timer);
+    await current;
+  };
 }

@@ -42,6 +42,9 @@ export const PushDeviceInputSchema = z.object({
 });
 export type PushDeviceInput = z.infer<typeof PushDeviceInputSchema>;
 export const PushDevicePatchSchema = z.object({ topics: TopicsSchema });
+/** From the service worker when the browser replaced a subscription: the device keeps its name and topics. */
+export const PushResubscribeSchema = PushDeviceInputSchema.pick({ endpoint: true, keys: true }).extend({ old_endpoint: z.string().max(1000) });
+export type PushResubscribe = z.infer<typeof PushResubscribeSchema>;
 
 export type ChannelStatus = { ok_at: string | null; error: string | null; error_at: string | null };
 export type TargetView = { id: string; name: string; scheme: string; topics: Topics; enabled: boolean; status: ChannelStatus };
@@ -105,6 +108,9 @@ export const digestTimeFor = (digest: string, quiet: QuietHours | null): string 
 
 const MAX_LINES = 8;
 const GROUP_ABOVE = 5;
+/** Characters per line: 9 lines stay well under the ~4 KB a push message can carry. */
+const MAX_LINE = 120;
+const cut = (line: string) => (line.length > MAX_LINE ? `${line.slice(0, MAX_LINE - 1).trimEnd()}…` : line);
 
 /** The daily digest (04 §4a): overdue first, then due today; null when nothing is due. */
 export function digestMessage(tasks: TaskView[], o: { baseUrl: string; escalateAfter: number | null; today: string }): Message | null {
@@ -125,6 +131,7 @@ export function digestMessage(tasks: TaskView[], o: { baseUrl: string; escalateA
   }
   const extra = lines.length - MAX_LINES;
   if (extra > 0) lines = [...lines.slice(0, MAX_LINES), `+${extra} more`];
+  lines = lines.map(cut);
   const late = o.escalateAfter === null ? 0 : tasks.filter((t) => t.late_days >= o.escalateAfter!).length;
   const base = o.baseUrl.replace(/\/+$/, "");
   const one = tasks.length === 1 ? tasks[0]! : null;

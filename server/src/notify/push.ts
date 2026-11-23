@@ -1,4 +1,4 @@
-import { covers, type DeviceView, type Message, type PushDeviceInput, type Topics } from "@hydrocore/shared";
+import { covers, type DeviceView, type Message, type PushDeviceInput, type PushResubscribe, type Topics } from "@hydrocore/shared";
 import { eq } from "drizzle-orm";
 import webpush from "web-push";
 import type { Config } from "../config.js";
@@ -28,6 +28,25 @@ export async function addDevice(db: Executor, input: PushDeviceInput): Promise<s
     .onConflictDoUpdate({ target: pushDevice.endpoint, set: { p256dh: values.p256dh, auth: values.auth, label: values.label, okAt: null } })
     .returning({ id: pushDevice.id });
   return row!.id;
+}
+
+/**
+ * Moves a device to the subscription the browser replaced its old one with. When the new one is already registered
+ * the old row just goes. False when the old endpoint isn't known.
+ */
+export async function resubscribeDevice(db: Executor, input: PushResubscribe): Promise<boolean> {
+  return db.transaction(async (tx) => {
+    const [old] = await tx.select({ id: pushDevice.id }).from(pushDevice).where(eq(pushDevice.endpoint, input.old_endpoint));
+    if (!old) return false;
+    if (input.endpoint === input.old_endpoint) {
+      await tx.update(pushDevice).set({ p256dh: input.keys.p256dh, auth: input.keys.auth, okAt: null }).where(eq(pushDevice.id, old.id));
+      return true;
+    }
+    const [taken] = await tx.select({ id: pushDevice.id }).from(pushDevice).where(eq(pushDevice.endpoint, input.endpoint));
+    if (taken) await tx.delete(pushDevice).where(eq(pushDevice.id, old.id));
+    else await tx.update(pushDevice).set({ endpoint: input.endpoint, p256dh: input.keys.p256dh, auth: input.keys.auth, okAt: null, error: null, errorAt: null }).where(eq(pushDevice.id, old.id));
+    return true;
+  });
 }
 
 export async function listDevices(db: Executor): Promise<DeviceView[]> {

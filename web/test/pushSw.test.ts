@@ -10,9 +10,10 @@ function load(fetchStatus = 201, windows: unknown[] = []) {
   const showNotification = vi.fn(async () => {});
   const openWindow = vi.fn(async () => null);
   const fetchFn = vi.fn(async () => new Response(null, { status: fetchStatus }));
+  const subscribe = vi.fn(async () => ({ toJSON: () => ({ endpoint: "https://push.example/fresh", keys: { p256dh: "p2", auth: "a2" } }) }));
   const self = {
     addEventListener: (type: string, fn: (e: unknown) => void) => (listeners[type] = fn),
-    registration: { showNotification },
+    registration: { showNotification, pushManager: { subscribe } },
     clients: { matchAll: vi.fn(async () => windows), openWindow },
     location: { origin: "https://h.test" },
   };
@@ -23,7 +24,7 @@ function load(fetchStatus = 201, windows: unknown[] = []) {
     listeners[type]!({ ...e, waitUntil: (p: Promise<unknown>) => (work = p) });
     await work;
   };
-  return { fire, showNotification, openWindow, fetchFn };
+  return { fire, showNotification, openWindow, fetchFn, subscribe };
 }
 
 const payload = {
@@ -84,5 +85,23 @@ describe("push service worker", () => {
     await sw.fire("notificationclick", { action: "", notification: notification() });
     expect(sw.fetchFn).not.toHaveBeenCalled();
     expect(sw.openWindow).toHaveBeenCalledWith(payload.url);
+  });
+
+  it("a replaced subscription moves the device", async () => {
+    const sw = load(204);
+    const options = { userVisibleOnly: true, applicationServerKey: "k" };
+    await sw.fire("pushsubscriptionchange", { oldSubscription: { endpoint: "https://push.example/old", options } });
+    expect(sw.subscribe).toHaveBeenCalledWith(options);
+    expect(sw.fetchFn).toHaveBeenCalledWith("/api/notify/push/resubscribe", expect.objectContaining({ method: "POST", credentials: "same-origin" }));
+    const body = JSON.parse((sw.fetchFn.mock.calls[0] as unknown as [string, { body: string }])[1].body);
+    expect(body).toEqual({ old_endpoint: "https://push.example/old", endpoint: "https://push.example/fresh", keys: { p256dh: "p2", auth: "a2" } });
+  });
+
+  it("the browser's new subscription is used when it gives one", async () => {
+    const sw = load(204);
+    const fresh = { toJSON: () => ({ endpoint: "https://push.example/given", keys: { p256dh: "p3", auth: "a3" } }) };
+    await sw.fire("pushsubscriptionchange", { oldSubscription: { endpoint: "https://push.example/old", options: {} }, newSubscription: fresh });
+    expect(sw.subscribe).not.toHaveBeenCalled();
+    expect(sw.fetchFn).toHaveBeenCalledWith("/api/notify/push/resubscribe", expect.objectContaining({ body: expect.stringContaining("push.example/given") }));
   });
 });
