@@ -447,3 +447,29 @@ export const setting = pgTable("setting", {
   key: text("key").primaryKey(),
   value: jsonb("value").notNull(),
 });
+
+/** A browser subscribed to web push (plan 4). Keys are secrets: never returned or exported. */
+export const pushDevice = pgTable("push_device", {
+  id: id(),
+  endpoint: text("endpoint").notNull().unique(),
+  p256dh: text("p256dh").notNull(),
+  auth: text("auth").notNull(),
+  label: text("label").notNull().default(""),
+  okAt: ts("ok_at"),
+  error: text("error"),
+  errorAt: ts("error_at"),
+  createdAt: createdAt(),
+});
+
+/** Once-only sends, e.g. "digest:2026-11-23" (plan 4). */
+export const notifyLog = pgTable(
+  "notify_log",
+  {
+    key: text("key").primaryKey(),
+    state: text("state").notNull(),
+    attempts: integer("attempts").notNull().default(0),
+    updatedAt: ts("updated_at").notNull().defaultNow(),
+    detail: jsonb("detail").notNull().default({}),
+  },
+  (t) => [check("notify_log_state_check", oneOf(t.state, ["sent", "empty", "failed"]))],
+);

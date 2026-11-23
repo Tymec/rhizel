@@ -9,25 +9,18 @@ export type QuietHours = z.infer<typeof QuietHoursSchema>;
 export const CHANNELS = ["gotify", "discord", "healthchecks"] as const;
 export type Channel = (typeof CHANNELS)[number];
 
-const httpUrl = (protocols: string[]) =>
-  z
-    .string()
-    .trim()
-    .max(300)
-    .refine((u) => URL.canParse(u) && protocols.includes(new URL(u).protocol), { message: `Use a ${protocols.map((p) => p.replace(":", "")).join(" or ")} address` });
+const httpUrl = (protocol: RegExp, words: string) => z.url({ protocol, error: `Use ${words} address` }).trim().max(300);
+const ANY = /^https?$/;
 
-export const GotifyInputSchema = z.object({ enabled: z.boolean(), url: httpUrl(["http:", "https:"]), token: z.string().trim().min(1).max(200).optional() });
-export const DiscordInputSchema = z.object({ enabled: z.boolean(), webhook_url: httpUrl(["https:"]).optional() });
-export const HealthchecksInputSchema = z.object({ enabled: z.boolean(), ping_url: httpUrl(["http:", "https:"]).optional() });
+export const GotifyInputSchema = z.object({ enabled: z.boolean(), url: httpUrl(ANY, "an http or https"), token: z.string().trim().min(1).max(200).optional() });
+export const DiscordInputSchema = z.object({ enabled: z.boolean(), webhook_url: httpUrl(/^https$/, "an https").optional() });
+export const HealthchecksInputSchema = z.object({ enabled: z.boolean(), ping_url: httpUrl(ANY, "an http or https").optional() });
 export type GotifyInput = z.infer<typeof GotifyInputSchema>;
 export type DiscordInput = z.infer<typeof DiscordInputSchema>;
 export type HealthchecksInput = z.infer<typeof HealthchecksInputSchema>;
 
 export const PushDeviceInputSchema = z.object({
-  endpoint: z
-    .string()
-    .max(1000)
-    .refine((u) => URL.canParse(u) && new URL(u).protocol === "https:", { message: "Use an https address" }),
+  endpoint: z.url({ protocol: /^https$/, error: "Use an https address" }).max(1000),
   keys: z.object({ p256dh: z.string().min(1).max(200), auth: z.string().min(1).max(100) }),
   label: z.string().trim().max(80),
 });
