@@ -1,43 +1,88 @@
-import { useId, useMemo, useState } from "react";
-import { usePatchSettings, useSettings } from "../api/careQueries";
-import { errorText } from "../components/SaveForm";
-import { useToast } from "../components/Toast";
+import type { ReactNode } from "react";
 import { Link, useNavigate } from "react-router";
+import { useNotify } from "../api/notifyQueries";
 import { useLogout } from "../api/queries";
-import { PageTitle, Segmented } from "../components/kit";
+import { Icon, type IconName } from "../components/icons";
+import { PageTitle, TopBar } from "../components/kit";
 import { strings } from "../strings";
-import { APPEARANCES, type Appearance, getAppearance, setAppearance } from "../theme";
+import { useWide } from "../useWide";
+import { General } from "./settings/General";
+import { Notifications } from "./settings/Notifications";
+import { SpeciesList } from "./Species";
 
-export function Settings() {
-  const logout = useLogout();
-  const navigate = useNavigate();
-  const [appearance, setChoice] = useState<Appearance>(getAppearance);
-  const choose = (a: Appearance) => {
-    setAppearance(a);
-    setChoice(a);
-  };
+export type SettingsSection = "general" | "notifications" | "species";
+
+const SECTIONS: { key: SettingsSection; icon: IconName }[] = [
+  { key: "general", icon: "settings" },
+  { key: "notifications", icon: "bell" },
+  { key: "species", icon: "plants" },
+];
+
+/**
+ * Settings is a list of sections. Phone: the list, and each section its own page with a back link.
+ * Wide: the list on the left and the section (General by default) on the right.
+ */
+export function Settings({ section }: { section?: SettingsSection }) {
+  const wide = useWide();
+  if (wide)
+    return (
+      <div className="settings-split">
+        <SectionList current={section ?? "general"} />
+        <Section name={section ?? "general"} />
+      </div>
+    );
+  if (!section)
+    return (
+      <section className="page page-narrow stack">
+        <PageTitle title={strings.pages.settings} />
+        <SectionList />
+      </section>
+    );
+  return <Section name={section} />;
+}
+
+function Section({ name }: { name: SettingsSection }) {
+  if (name === "species") return <SpeciesList />;
+  const body = name === "general" ? <General /> : <Notifications />;
+  return <SectionPage title={strings.settings.sections[name]}>{body}</SectionPage>;
+}
+
+/** A section's page: on the phone a back link to Settings above the title. */
+export function SectionPage({ title, children }: { title: string; children: ReactNode }) {
+  const wide = useWide();
   return (
     <section className="page page-narrow stack">
-      <PageTitle title={strings.pages.settings} />
-      <div className="kit-card kit-card-pad settings-row">
-        <span className="field-label">{strings.settings.appearance}</span>
-        <Segmented
-          label={strings.settings.appearance}
-          value={appearance}
-          onChange={choose}
-          options={APPEARANCES.map((a) => ({ value: a, label: strings.settings.appearanceOptions[a] }))}
-        />
-      </div>
-      <TimezoneRow />
-      <ul className="list list-flush">
-        <li>
-          <Link to="/settings/species" className="list-item">
-            <span>{strings.settings.species}</span>
-            <span className="muted small">{strings.settings.speciesHint}</span>
+      {!wide && <TopBar backTo="/settings" backLabel={strings.pages.settings} />}
+      <PageTitle title={title} />
+      {children}
+    </section>
+  );
+}
+
+function SectionList({ current }: { current?: SettingsSection }) {
+  const wide = useWide();
+  const logout = useLogout();
+  const navigate = useNavigate();
+  const notify = useNotify();
+  const devices = notify.data?.push.devices.length ?? 0;
+  const hint = (key: SettingsSection) => (key === "notifications" && devices ? strings.settings.pushOn(devices) : strings.settings.hints[key]);
+  return (
+    <div className={wide ? "settings-side" : "stack"}>
+      <nav aria-label={strings.pages.settings} className="kit-card">
+        {SECTIONS.map(({ key, icon }) => (
+          <Link key={key} to={`/settings/${key}`} className="kit-row settings-link" aria-current={current === key ? "page" : undefined}>
+            <span className="settings-link-icon">
+              <Icon name={icon} size={20} />
+            </span>
+            <span className="kit-row-main">
+              <span className="kit-row-title ellipsis">{strings.settings.sections[key]}</span>
+              {!wide && <span className="kit-row-sub ellipsis">{hint(key)}</span>}
+            </span>
+            {!wide && <Icon name="forward" size={18} />}
           </Link>
-        </li>
-      </ul>
-      <p className="muted small">{strings.settings.remindersNote}</p>
+        ))}
+      </nav>
+      {!wide && <p className="muted small">{strings.settings.remindersNote}</p>}
       <button
         type="button"
         className="button-soft"
@@ -46,38 +91,6 @@ export function Settings() {
       >
         {strings.actions.logOut}
       </button>
-    </section>
-  );
-}
-
-/** The timezone days and "today" are counted in (design §7); wins over the server's TZ. */
-function TimezoneRow() {
-  const settings = useSettings();
-  const save = usePatchSettings();
-  const toast = useToast();
-  const id = useId();
-  const current = settings.data?.timezone ?? "";
-  const zones = useMemo(() => {
-    const all = Intl.supportedValuesOf("timeZone");
-    return current && !all.includes(current) ? [current, ...all] : all;
-  }, [current]);
-  return (
-    <div className="kit-card kit-card-pad settings-row">
-      <label className="field-label" htmlFor={id}>
-        {strings.settings.timezone}
-      </label>
-      <select
-        id={id}
-        value={current}
-        disabled={!settings.data || save.isPending}
-        onChange={(e) => save.mutate({ timezone: e.target.value }, { onSuccess: () => toast.show(strings.settings.timezoneSaved), onError: (err) => toast.show(errorText(err)) })}
-      >
-        {zones.map((z) => (
-          <option key={z} value={z}>
-            {z.replaceAll("_", " ")}
-          </option>
-        ))}
-      </select>
     </div>
   );
 }

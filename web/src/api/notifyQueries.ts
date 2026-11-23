@@ -1,0 +1,81 @@
+import type { AppriseTargetInput, AppriseTargetPatch, DeviceView, HeartbeatInput, NotifyView, PushDeviceInput, TargetView, Topics } from "@hydrocore/shared";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { apiFetch } from "./client";
+
+const KEY = ["notify"];
+export const useNotify = () => useQuery({ queryKey: KEY, queryFn: () => apiFetch<NotifyView>("/api/notify") });
+
+/** A mutation that refreshes the notifications view when it settles (a test also updates the last result). */
+function useNotifyChange<I, O>(fn: (input: I) => Promise<O>) {
+  const qc = useQueryClient();
+  return useMutation({ mutationFn: fn, onSettled: () => qc.invalidateQueries({ queryKey: KEY }) });
+}
+
+export const useAddTarget = () => useNotifyChange((input: AppriseTargetInput) => apiFetch<TargetView>("/api/notify/targets", { method: "POST", json: input }));
+export const usePatchTarget = () =>
+  useNotifyChange(({ id, patch }: { id: string; patch: AppriseTargetPatch }) => apiFetch<TargetView>(`/api/notify/targets/${id}`, { method: "PATCH", json: patch }));
+export const useRemoveTarget = () => useNotifyChange((id: string) => apiFetch<void>(`/api/notify/targets/${id}`, { method: "DELETE" }));
+export const useTestTarget = () => useNotifyChange((id: string) => apiFetch<void>(`/api/notify/targets/${id}/test`, { method: "POST" }));
+
+export const useAddDevice = () => useNotifyChange((input: PushDeviceInput) => apiFetch<{ id: string }>("/api/notify/push/devices", { method: "POST", json: input }));
+export const useDeviceTopics = () =>
+  useNotifyChange(({ id, topics }: { id: string; topics: Topics }) => apiFetch<DeviceView>(`/api/notify/push/devices/${id}`, { method: "PATCH", json: { topics } }));
+export const useRemoveDevice = () => useNotifyChange((id: string) => apiFetch<void>(`/api/notify/push/devices/${id}`, { method: "DELETE" }));
+export const useTestDevice = () => useNotifyChange((id: string) => apiFetch<void>(`/api/notify/push/devices/${id}/test`, { method: "POST" }));
+
+export const useSaveHeartbeat = () => useNotifyChange((input: HeartbeatInput) => apiFetch<NotifyView>("/api/notify/heartbeat", { method: "PUT", json: input }));
+export const usePingHeartbeat = () => useNotifyChange(() => apiFetch<void>("/api/notify/heartbeat/test", { method: "POST" }));
+
+/** The id of the push device this browser registered, so its row can say "this device". */
+const DEVICE_KEY = "hc-push-device";
+export function thisDeviceId(): string | null {
+  try {
+    return localStorage.getItem(DEVICE_KEY);
+  } catch {
+    return null;
+  }
+}
+export function rememberThisDevice(id: string | null): void {
+  try {
+    if (id) localStorage.setItem(DEVICE_KEY, id);
+    else localStorage.removeItem(DEVICE_KEY);
+  } catch {
+    // blocked storage: the row just won't say "this device"
+  }
+}
+
+export const pushSupported = () => typeof window !== "undefined" && "Notification" in window && "PushManager" in window && "serviceWorker" in navigator;
+
+export class PushBlockedError extends Error {
+  constructor() {
+    super("blocked");
+    this.name = "PushBlockedError";
+  }
+}
+
+function keyBytes(base64url: string): Uint8Array<ArrayBuffer> {
+  const b64 = base64url.replace(/-/g, "+").replace(/_/g, "/").padEnd(Math.ceil(base64url.length / 4) * 4, "=");
+  const raw = atob(b64);
+  const out = new Uint8Array(new ArrayBuffer(raw.length));
+  for (let i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
+  return out;
+}
+
+/** A short name for this browser: "Android · Chrome", "iPhone", "Firefox · Linux"… */
+export function deviceLabel(ua = navigator.userAgent): string {
+  const os = /iPhone/.test(ua) ? "iPhone" : /iPad/.test(ua) ? "iPad" : /Android/.test(ua) ? "Android" : /Windows/.test(ua) ? "Windows" : /Mac OS X/.test(ua) ? "Mac" : /Linux/.test(ua) ? "Linux" : "";
+  const browser = /Edg\//.test(ua) ? "Edge" : /Firefox\//.test(ua) ? "Firefox" : /Chrome\//.test(ua) ? "Chrome" : /Safari\//.test(ua) ? "Safari" : "";
+  if (os === "iPhone" || os === "iPad") return os;
+  if (os === "Android") return browser ? `Android · ${browser}` : "Android";
+  return [browser, os].filter(Boolean).join(" · ") || "Browser";
+}
+
+/** Asks for permission and subscribes this browser to push. Throws PushBlockedError when permission is refused. */
+export async function subscribeThisDevice(publicKey: string): Promise<PushDeviceInput> {
+  const permission = await Notification.requestPermission();
+  if (permission !== "granted") throw new PushBlockedError();
+  const reg = await navigator.serviceWorker.ready;
+  const sub = (await reg.pushManager.getSubscription()) ?? (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(publicKey) }));
+  const json = sub.toJSON() as { endpoint: string; keys: { p256dh: string; auth: string } };
+  return { endpoint: json.endpoint, keys: { p256dh: json.keys.p256dh, auth: json.keys.auth }, label: deviceLabel() };
+}

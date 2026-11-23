@@ -1,0 +1,212 @@
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { Settings } from "../src/pages/Settings";
+import { strings } from "../src/strings";
+import { httpError, mockApi, renderAt } from "./render";
+
+const T_ID = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+const D_ID = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
+const NONE = { ok_at: null, error: null, error_at: null };
+
+const settings = (over: Record<string, unknown> = {}) => ({ timezone: "UTC", digest_time: "08:00", quiet_hours: { from: "22:00", to: "07:00" }, escalate_after_days: 3, ...over });
+const heartbeat = (over: Record<string, unknown> = {}) => ({ enabled: false, host: null, fail_set: false, every_min: 5, timeout_s: 10, retries: 2, retry_delay_s: 30, status: NONE, ...over });
+const target = (over: Record<string, unknown> = {}) => ({
+  id: T_ID,
+  name: "Discord · #garden",
+  scheme: "discord",
+  topics: ["digest", "alert"],
+  enabled: true,
+  status: { ok_at: null, error: "Apprise answered 424", error_at: "2026-11-22T08:00:00Z" },
+  ...over,
+});
+const device = (over: Record<string, unknown> = {}) => ({ id: D_ID, label: "Firefox · Linux", created_at: "2026-11-20T10:00:00Z", topics: ["*"], status: { ok_at: "2026-11-23T08:00:00Z", error: null, error_at: null }, ...over });
+const view = (over: Record<string, unknown> = {}) => ({ apprise: { available: true }, targets: [target()], push: { public_key: "BAAA", devices: [device()] }, heartbeat: heartbeat(), push_ready: true, ...over });
+
+const open = () => renderAt(<Settings section="notifications" />, { path: "/settings/notifications", url: "/settings/notifications" });
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  localStorage.clear();
+  Reflect.deleteProperty(navigator, "serviceWorker");
+});
+
+/** A browser that can take push: permission answers `permission`, subscribe gives a fixed endpoint. */
+function stubPush(permission: NotificationPermission) {
+  vi.stubGlobal("Notification", { permission: "default", requestPermission: vi.fn(async () => permission) });
+  vi.stubGlobal("PushManager", function PushManager() {});
+  const subscribe = vi.fn(async () => ({ toJSON: () => ({ endpoint: "https://push.example/abc", keys: { p256dh: "p256", auth: "auth" } }) }));
+  Object.defineProperty(navigator, "serviceWorker", { configurable: true, value: { ready: Promise.resolve({ pushManager: { subscribe, getSubscription: async () => null } }) } });
+  return subscribe;
+}
+
+describe("Notifications — when", () => {
+  it("digest time saves", async () => {
+    const calls = mockApi({ "GET /api/settings": settings(), "PATCH /api/settings": settings({ digest_time: "07:30" }), "GET /api/notify": view() });
+    open();
+    const time = await screen.findByLabelText(strings.notify.digestTime);
+    await waitFor(() => expect(time).toHaveValue("08:00"));
+    fireEvent.change(time, { target: { value: "07:30" } });
+    fireEvent.blur(time);
+    await waitFor(() => expect(calls.find((c) => c.method === "PATCH")?.body).toEqual({ digest_time: "07:30" }));
+  });
+
+  it("digest off", async () => {
+    const calls = mockApi({ "GET /api/settings": settings(), "PATCH /api/settings": settings({ digest_time: null }), "GET /api/notify": view() });
+    open();
+    const sw = await screen.findByRole("switch", { name: strings.notify.digest });
+    await waitFor(() => expect(sw).toHaveAttribute("aria-checked", "true"));
+    await userEvent.click(sw);
+    await waitFor(() => expect(calls.find((c) => c.method === "PATCH")?.body).toEqual({ digest_time: null }));
+  });
+
+  it("digest inside quiet hours shows when it goes out", async () => {
+    mockApi({ "GET /api/settings": settings({ digest_time: "06:30" }), "GET /api/notify": view() });
+    open();
+    expect(await screen.findByText(strings.notify.digestWaits("07:00"))).toBeInTheDocument();
+  });
+
+  it("late after steps by a day", async () => {
+    const calls = mockApi({ "GET /api/settings": settings(), "PATCH /api/settings": settings({ escalate_after_days: 4 }), "GET /api/notify": view() });
+    open();
+    await screen.findByText("3 d");
+    await userEvent.click(screen.getByRole("button", { name: `More ${strings.notify.lateAfter}` }));
+    await waitFor(() => expect(calls.find((c) => c.method === "PATCH")?.body).toEqual({ escalate_after_days: 4 }));
+  });
+});
+
+describe("Notifications — devices and services", () => {
+  it("rows say what they receive and how the last send went", async () => {
+    mockApi({ "GET /api/settings": settings(), "GET /api/notify": view() });
+    open();
+    const services = await screen.findByRole("region", { name: strings.notify.services });
+    const row = within(services).getByRole("button", { name: /Discord · #garden/ });
+    expect(row).toHaveTextContent("Digest, Alerts");
+    expect(row).toHaveTextContent(strings.notify.lastFailed);
+    const devices = screen.getByRole("region", { name: strings.notify.devices });
+    expect(within(devices).getByRole("button", { name: /Firefox · Linux/ })).toHaveTextContent("Everything");
+  });
+
+  it("add a service; the link then reads Saved", async () => {
+    let targets: unknown[] = [];
+    const calls = mockApi({
+      "GET /api/settings": settings(),
+      "GET /api/notify": () => view({ targets }),
+      "POST /api/notify/targets": (body: Record<string, unknown>) => {
+        targets = [target({ name: body.name, topics: body.topics, status: NONE })];
+        return targets[0];
+      },
+    });
+    open();
+    await userEvent.click(await screen.findByRole("button", { name: strings.notify.addService }));
+    const sheet = screen.getByRole("dialog");
+    await userEvent.type(within(sheet).getByLabelText(strings.notify.name), "Gotify");
+    await userEvent.type(within(sheet).getByLabelText(strings.notify.appriseLink), "gotifys://host/token");
+    await userEvent.click(within(sheet).getByRole("button", { name: strings.notify.alerts }));
+    await userEvent.click(within(sheet).getByRole("button", { name: strings.actions.save }));
+    await waitFor(() => expect(calls.find((c) => c.method === "POST")?.body).toEqual({ name: "Gotify", url: "gotifys://host/token", topics: ["alert"], enabled: true }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await userEvent.click(await screen.findByRole("button", { name: /Gotify/ }));
+    const link = within(screen.getByRole("dialog")).getByLabelText(strings.notify.appriseLink);
+    expect(link).toHaveValue("");
+    expect(link).toHaveAttribute("placeholder", strings.notify.savedReplace);
+  });
+
+  it("receives chips are multi-select and Everything stands alone", async () => {
+    const calls = mockApi({ "GET /api/settings": settings(), "GET /api/notify": view(), [`PATCH /api/notify/targets/${T_ID}`]: target({ topics: ["*"] }) });
+    open();
+    await userEvent.click(await screen.findByRole("button", { name: /Discord · #garden/ }));
+    const sheet = screen.getByRole("dialog");
+    const chip = (name: string) => within(sheet).getByRole("button", { name });
+    expect(chip(strings.notify.digestChip)).toHaveAttribute("aria-pressed", "true");
+    expect(chip(strings.notify.alerts)).toHaveAttribute("aria-pressed", "true");
+    await userEvent.click(chip(strings.notify.everything));
+    expect(chip(strings.notify.everything)).toHaveAttribute("aria-pressed", "true");
+    expect(chip(strings.notify.digestChip)).toHaveAttribute("aria-pressed", "false");
+    await userEvent.click(within(sheet).getByRole("button", { name: strings.actions.save }));
+    await waitFor(() => expect(calls.find((c) => c.method === "PATCH")?.body).toEqual({ topics: ["*"] }));
+  });
+
+  it("opening a service focuses its switch, not the keyboard", async () => {
+    mockApi({ "GET /api/settings": settings(), "GET /api/notify": view() });
+    open();
+    await userEvent.click(await screen.findByRole("button", { name: /Discord · #garden/ }));
+    expect(document.activeElement).toBe(within(screen.getByRole("dialog")).getByRole("switch"));
+  });
+
+  it("a device's chips save at once", async () => {
+    const calls = mockApi({ "GET /api/settings": settings(), "GET /api/notify": view(), [`PATCH /api/notify/push/devices/${D_ID}`]: device({ topics: ["alert"] }) });
+    open();
+    await userEvent.click(await screen.findByRole("button", { name: /Firefox · Linux/ }));
+    await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: strings.notify.alerts }));
+    await waitFor(() => expect(calls.find((c) => c.method === "PATCH")?.body).toEqual({ topics: ["alert"] }));
+  });
+
+  it("send test shows the error text", async () => {
+    mockApi({ "GET /api/settings": settings(), "GET /api/notify": view(), [`POST /api/notify/targets/${T_ID}/test`]: httpError(502, "Apprise answered 424", "send_failed") });
+    open();
+    await userEvent.click(await screen.findByRole("button", { name: /Discord · #garden/ }));
+    await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: strings.notify.sendTest }));
+    expect(await screen.findByText("Apprise answered 424")).toBeInTheDocument();
+  });
+
+  it("Apprise not set up on the server", async () => {
+    mockApi({ "GET /api/settings": settings(), "GET /api/notify": view({ apprise: { available: false }, targets: [] }) });
+    open();
+    expect(await screen.findByText(strings.notify.noApprise)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: strings.notify.addService })).toBeNull();
+  });
+});
+
+describe("Notifications — this device", () => {
+  it("turning on this device registers it", async () => {
+    const subscribe = stubPush("granted");
+    const calls = mockApi({ "GET /api/settings": settings(), "GET /api/notify": view({ push: { public_key: "BAAA", devices: [] } }), "POST /api/notify/push/devices": { id: D_ID } });
+    open();
+    await userEvent.click(await screen.findByRole("button", { name: new RegExp(strings.notify.thisDevice) }));
+    await waitFor(() => expect(calls.find((c) => c.method === "POST")?.body).toMatchObject({ endpoint: "https://push.example/abc", keys: { p256dh: "p256", auth: "auth" } }));
+    expect(subscribe).toHaveBeenCalledWith(expect.objectContaining({ userVisibleOnly: true }));
+    expect(localStorage.getItem("hc-push-device")).toBe(D_ID);
+  });
+
+  it("blocked permission says so", async () => {
+    stubPush("denied");
+    const calls = mockApi({ "GET /api/settings": settings(), "GET /api/notify": view({ push: { public_key: "BAAA", devices: [] } }) });
+    open();
+    await userEvent.click(await screen.findByRole("button", { name: new RegExp(strings.notify.thisDevice) }));
+    expect(await screen.findByText(strings.notify.blocked)).toBeInTheDocument();
+    expect(calls.some((c) => c.method === "POST")).toBe(false);
+  });
+
+  it("the registered device is marked as this one", async () => {
+    localStorage.setItem("hc-push-device", D_ID);
+    stubPush("granted");
+    mockApi({ "GET /api/settings": settings(), "GET /api/notify": view() });
+    open();
+    const devices = await screen.findByRole("region", { name: strings.notify.devices });
+    expect(within(devices).getByRole("button", { name: /Firefox · Linux/ })).toHaveTextContent(strings.notify.thisOne);
+    expect(within(devices).queryByRole("button", { name: new RegExp(`^${strings.notify.thisDevice}`) })).toBeNull();
+  });
+});
+
+describe("Notifications — heartbeat", () => {
+  it("heartbeat saves every_min", async () => {
+    const calls = mockApi({ "GET /api/settings": settings(), "GET /api/notify": view({ heartbeat: heartbeat({ enabled: true, host: "hc-ping.com" }) }), "PUT /api/notify/heartbeat": view() });
+    open();
+    await userEvent.click(await screen.findByRole("button", { name: /hc-ping\.com/ }));
+    const sheet = screen.getByRole("dialog");
+    await userEvent.click(within(sheet).getByRole("button", { name: `More ${strings.notify.every}` }));
+    await userEvent.click(within(sheet).getByRole("button", { name: strings.actions.save }));
+    await waitFor(() => expect(calls.find((c) => c.method === "PUT")?.body).toEqual({ enabled: true, every_min: 6, timeout_s: 10, retries: 2, retry_delay_s: 30 }));
+  });
+
+  it("more options hold timeout, retries and the wait", async () => {
+    mockApi({ "GET /api/settings": settings(), "GET /api/notify": view({ heartbeat: heartbeat({ enabled: true, host: "hc-ping.com" }) }) });
+    open();
+    await userEvent.click(await screen.findByRole("button", { name: /hc-ping\.com/ }));
+    const sheet = screen.getByRole("dialog");
+    await userEvent.click(within(sheet).getByText(strings.notify.moreOptions));
+    expect(within(sheet).getByText("10 s")).toBeVisible();
+    expect(within(sheet).getByText("30 s")).toBeVisible();
+  });
+});

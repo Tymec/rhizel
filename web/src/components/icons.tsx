@@ -40,6 +40,8 @@ const UI = {
   prune: '<circle cx="6.5" cy="7" r="2.5"/><circle cx="6.5" cy="17" r="2.5"/><path d="M8.6 8.4L20 16M8.6 15.6L20 8"/>',
   wipe: '<path d="M4 15l7-7 6 6-7 7z"/><path d="M14 5l5 5"/>',
   mist: '<path d="M8.5 11h6v9.5h-6z"/><path d="M9.5 11V7.5h4V11"/><path d="M13.5 8.5h3"/><path d="M19 6.5h.01M21 8.5h.01M19 10.5h.01"/>',
+  bell: '<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20a2 2 0 0 0 4 0"/>',
+  download: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
 } as const;
 export type IconName = keyof typeof UI;
 

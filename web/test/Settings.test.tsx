@@ -1,19 +1,60 @@
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Settings } from "../src/pages/Settings";
 import { strings } from "../src/strings";
+import { setWide } from "./media";
 import { mockApi, renderAt } from "./render";
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  setWide(false);
+  localStorage.clear();
+});
+
+const notify = { apprise: { available: true }, targets: [], push: { public_key: "BAAA", devices: [] }, heartbeat: { enabled: false, host: null, fail_set: false, every_min: 5, timeout_s: 10, retries: 2, retry_delay_s: 30, status: { ok_at: null, error: null, error_at: null } }, push_ready: false };
 
 describe("Settings", () => {
-  it("timezone can be changed in settings", async () => {
-    const calls = mockApi({ "GET /api/settings": { timezone: "UTC" }, "PATCH /api/settings": { timezone: "Europe/Warsaw" } });
+  it("phone: a list of sections, each its own page", async () => {
+    mockApi({ "GET /api/notify": notify });
     renderAt(<Settings />, { path: "/settings", url: "/settings" });
+    const nav = screen.getByRole("navigation", { name: strings.pages.settings });
+    expect(within(nav).getByRole("link", { name: /General/ })).toHaveAttribute("href", "/settings/general");
+    expect(within(nav).getByRole("link", { name: /Notifications/ })).toHaveAttribute("href", "/settings/notifications");
+    expect(within(nav).getByRole("link", { name: /Species/ })).toHaveAttribute("href", "/settings/species");
+    expect(screen.queryByLabelText(strings.settings.timezone)).toBeNull();
+  });
+
+  it("PC: the section list and the section side by side", async () => {
+    setWide(true);
+    mockApi({ "GET /api/settings": { timezone: "UTC", digest_time: "08:00", quiet_hours: { from: "22:00", to: "07:00" }, escalate_after_days: 3 }, "GET /api/notify": notify });
+    renderAt(<Settings section="notifications" />, { path: "/settings/notifications", url: "/settings/notifications" });
+    const nav = screen.getByRole("navigation", { name: strings.pages.settings });
+    expect(within(nav).getByRole("link", { name: /Notifications/ })).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("heading", { level: 1, name: strings.settings.sections.notifications })).toBeInTheDocument();
+  });
+
+  it("PC: /settings shows General", async () => {
+    setWide(true);
+    mockApi({ "GET /api/settings": { timezone: "UTC" } });
+    renderAt(<Settings />, { path: "/settings", url: "/settings" });
+    expect(await screen.findByLabelText(strings.settings.timezone)).toBeInTheDocument();
+  });
+
+  it("timezone can be changed in General", async () => {
+    const calls = mockApi({ "GET /api/settings": { timezone: "UTC" }, "PATCH /api/settings": { timezone: "Europe/Warsaw" } });
+    renderAt(<Settings section="general" />, { path: "/settings/general", url: "/settings/general" });
     const select = await screen.findByLabelText(strings.settings.timezone);
     await waitFor(() => expect(select).toHaveValue("UTC"));
     await userEvent.selectOptions(select, "Europe/Warsaw");
     await waitFor(() => expect(calls.find((c) => c.method === "PATCH")?.body).toEqual({ timezone: "Europe/Warsaw" }));
+  });
+
+  it("appearance is chosen in General", async () => {
+    mockApi({ "GET /api/settings": { timezone: "UTC" } });
+    renderAt(<Settings section="general" />, { path: "/settings/general", url: "/settings/general" });
+    await userEvent.click(screen.getByRole("button", { name: "Light" }));
+    expect(screen.getByRole("button", { name: "Light" })).toHaveAttribute("aria-pressed", "true");
+    expect(document.documentElement.dataset.theme).toBe("light");
   });
 });
