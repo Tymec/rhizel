@@ -643,7 +643,10 @@ a.button-main { display: grid; place-items: center; text-decoration: none; }
 .side-nav-item .nav-badge { margin-left: auto; }
 .side-nav-quick { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; margin-bottom: 14px; border: 0; border-radius: 14px;
   background: var(--accent); color: var(--accent-text); font: inherit; font-weight: 800; cursor: pointer; }
-@media (prefers-reduced-motion: reduce) { .task-leaving { animation: none; } }
+/* A notification's task link (plan 4): the row lights up, then fades back over 2 s. */
+.task-focus { border-radius: 12px; background: var(--hover); animation: task-focus 2s 600ms var(--ease) forwards; }
+@keyframes task-focus { to { background: transparent; } }
+@media (prefers-reduced-motion: reduce) { .task-leaving { animation: none; } .task-focus { animation: none; } }
 @media (min-width: 900px) { .page > .segmented { max-width: 360px; } }
 .vessel-head { flex: 1; }
 .vessel-head-text { flex: 1; }

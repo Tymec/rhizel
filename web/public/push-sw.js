@@ -1,0 +1,48 @@
+// Web push for hydro-core (plan 4). Pulled into the generated service worker with importScripts.
+// Payload: { title, body, url, tag, actions?: [{ action, title, post, body }] }.
+
+self.addEventListener("push", (event) => {
+  const m = event.data ? event.data.json() : {};
+  const actions = m.actions || [];
+  event.waitUntil(
+    self.registration.showNotification(m.title || "hydro-core", {
+      body: m.body || "",
+      tag: m.tag,
+      icon: "/icons/icon-192.png",
+      data: { url: m.url || "/", actions },
+      actions: actions.map((a) => ({ action: a.action, title: a.title })),
+    }),
+  );
+});
+
+async function openApp(url) {
+  const open = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+  const win = open.find((c) => new URL(c.url).origin === self.location.origin);
+  if (win) {
+    await win.focus();
+    return win.navigate(url);
+  }
+  return self.clients.openWindow(url);
+}
+
+async function runAction(action, url) {
+  try {
+    const res = await fetch(action.post, {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(action.body),
+    });
+    // Logged out, already done, …: the app shows what happened.
+    if (!res.ok) await openApp(url);
+  } catch {
+    await openApp(url);
+  }
+}
+
+self.addEventListener("notificationclick", (event) => {
+  const data = event.notification.data || {};
+  event.notification.close();
+  const action = (data.actions || []).find((a) => a.action === event.action);
+  event.waitUntil(action ? runAction(action, data.url) : openApp(data.url || "/"));
+});

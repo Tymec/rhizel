@@ -1,5 +1,6 @@
 import { daysBetween, dueText, type TaskView } from "@hydrocore/shared";
-import { type CSSProperties, useState } from "react";
+import { type CSSProperties, useEffect, useRef, useState } from "react";
+import { useSearchParams } from "react-router";
 import { useSettings, useTasks, useTaskAction, useUndoCare } from "../api/careQueries";
 import { CareSheet } from "../components/care/CareSheet";
 import { CARE_ICON, isOneTap, kindLabel, todayIn } from "../components/care/careWords";
@@ -38,6 +39,15 @@ export function Today() {
   const today = todayIn(tz);
   const date = new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long", ...(tz && { timeZone: tz }) }).format(new Date());
   const list = tasks.data ?? [];
+  // A notification links to one task: /?task=<id> scrolls to its row and highlights it once.
+  const [params, setParams] = useSearchParams();
+  const [focus, setFocus] = useState<string | null>(null);
+  const linked = params.get("task");
+  useEffect(() => {
+    if (!linked || !tasks.data) return;
+    if (tasks.data.some((t) => t.id === linked)) setFocus(linked);
+    setParams((p) => (p.delete("task"), p), { replace: true });
+  }, [linked, tasks.data, setParams]);
   const todo = list.filter((t) => t.state === "overdue");
   const soon = list.filter((t) => t.state !== "overdue");
   const byKind = new Map<string, TaskView[]>();
@@ -70,15 +80,15 @@ export function Today() {
       {tasks.data &&
         (group === "time" ? (
           <div className="today-cols">
-            <TaskCard title={strings.today.todo} tasks={todo} today={today} onLog={setLogging} empty={<EmptyState title={strings.today.allDone} />} />
-            <TaskCard title={strings.today.comingUp} tasks={soon} today={today} onLog={setLogging} empty={<p className="muted small">{strings.today.nothingSoon}</p>} />
+            <TaskCard title={strings.today.todo} tasks={todo} today={today} onLog={setLogging} focus={focus} empty={<EmptyState title={strings.today.allDone} />} />
+            <TaskCard title={strings.today.comingUp} tasks={soon} today={today} onLog={setLogging} focus={focus} empty={<p className="muted small">{strings.today.nothingSoon}</p>} />
           </div>
         ) : list.length === 0 ? (
           <EmptyState title={strings.today.allDone} />
         ) : (
           <div className="today-cols">
             {[...byKind.entries()].map(([kind, ts]) => (
-              <TaskCard key={kind} title={kindLabel(ts[0]!.kind, ts[0]!.text)} tasks={ts} today={today} onLog={setLogging} byTask />
+              <TaskCard key={kind} title={kindLabel(ts[0]!.kind, ts[0]!.text)} tasks={ts} today={today} onLog={setLogging} focus={focus} byTask />
             ))}
           </div>
         ))}
@@ -99,7 +109,7 @@ export function Today() {
   );
 }
 
-function TaskCard({ title, tasks, today, onLog, empty, byTask = false }: { title: string; tasks: TaskView[]; today: string; onLog: (t: TaskView) => void; empty?: React.ReactNode; byTask?: boolean }) {
+function TaskCard({ title, tasks, today, onLog, empty, byTask = false, focus = null }: { title: string; tasks: TaskView[]; today: string; onLog: (t: TaskView) => void; empty?: React.ReactNode; byTask?: boolean; focus?: string | null }) {
   return (
     <section className="stack-tight" aria-label={title}>
       <div className="section-h">
@@ -110,7 +120,7 @@ function TaskCard({ title, tasks, today, onLog, empty, byTask = false }: { title
       ) : (
         <Card className="stagger">
           {tasks.map((t, i) => (
-            <TaskRow key={t.id} t={t} today={today} byTask={byTask} i={i} onLog={onLog} />
+            <TaskRow key={t.id} t={t} today={today} byTask={byTask} i={i} onLog={onLog} focused={t.id === focus} />
           ))}
         </Card>
       )}
@@ -118,7 +128,7 @@ function TaskCard({ title, tasks, today, onLog, empty, byTask = false }: { title
   );
 }
 
-function TaskRow({ t, today, byTask, i, onLog }: { t: TaskView; today: string; byTask: boolean; i: number; onLog: (t: TaskView) => void }) {
+function TaskRow({ t, today, byTask, i, onLog, focused }: { t: TaskView; today: string; byTask: boolean; i: number; onLog: (t: TaskView) => void; focused: boolean }) {
   const action = useTaskAction();
   const undo = useUndoCare();
   const toast = useToast();
@@ -126,6 +136,10 @@ function TaskRow({ t, today, byTask, i, onLog }: { t: TaskView; today: string; b
   const [leaving, setLeaving] = useState(false);
   const [menu, setMenu] = useState(false);
   const label = what(t);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (focused) ref.current?.scrollIntoView({ block: "center", behavior: reduced ? "auto" : "smooth" });
+  }, [focused, reduced]);
 
   const done = () => action.mutateAsync({ task: t, action: "done", body: {} }).then((r) => toast.show(label, () => undo(r)));
   const check = () => {
@@ -141,7 +155,7 @@ function TaskRow({ t, today, byTask, i, onLog }: { t: TaskView; today: string; b
   };
 
   return (
-    <div className={leaving ? "task-row task-leaving" : "task-row"} style={{ "--i": i } as CSSProperties}>
+    <div ref={ref} className={["task-row", leaving && "task-leaving", focused && "task-focus"].filter(Boolean).join(" ")} style={{ "--i": i } as CSSProperties}>
       <button type="button" className="task-check" aria-label={strings.today.done(label)} onClick={check}>
         <Icon name="check" size={18} />
       </button>

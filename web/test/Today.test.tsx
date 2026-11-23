@@ -182,4 +182,16 @@ describe("Quick log", () => {
     gates["rule:d"]!();
     expect(await screen.findByText(strings.today.allDone)).toBeInTheDocument();
   });
+
+  it("a task link highlights its row", async () => {
+    mockApi({ "GET /api/tasks": TASKS, "GET /api/settings": { timezone: "UTC" } });
+    const scrolled = vi.fn();
+    Element.prototype.scrollIntoView = scrolled;
+    renderAt(<Today />, { path: "/", url: "/?task=rule%3Aa" });
+    const row = (await screen.findByRole("button", { name: "Done: Top up · DWC tote A" })).closest(".task-row")!;
+    await waitFor(() => expect(row).toHaveClass("task-focus"));
+    expect(scrolled).toHaveBeenCalled();
+    const other = screen.getByRole("button", { name: "Done: Reading · DWC tote A" }).closest(".task-row")!;
+    expect(other).not.toHaveClass("task-focus");
+  });
 });
