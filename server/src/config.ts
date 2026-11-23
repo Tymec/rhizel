@@ -12,6 +12,8 @@ export type Config = {
   webDist?: string;
   /** Default only: the timezone setting wins once the user sets it in Settings. */
   timezone: string;
+  /** apprise-api base URL (e.g. http://apprise:8000); unset = no Apprise services. */
+  appriseUrl?: string;
 };
 
 /** <repo>/data/species, from both src/ and dist/. */
@@ -45,6 +47,9 @@ export function loadConfig(env: NodeJS.ProcessEnv): Config {
     trustProxy = env.TRUST_PROXY === "true";
   }
 
+  const appriseUrl = env.APPRISE_URL?.trim() || undefined;
+  if (appriseUrl && !/^https?:\/\//.test(appriseUrl)) problems.push("APPRISE_URL must be an http(s) URL, like http://apprise:8000");
+
   if (problems.length > 0) throw new Error(`Invalid configuration:\n- ${problems.join("\n- ")}`);
 
   return {
@@ -58,5 +63,6 @@ export function loadConfig(env: NodeJS.ProcessEnv): Config {
     speciesDir: env.SPECIES_DIR || DEFAULT_SPECIES_DIR,
     webDist: env.WEB_DIST || undefined,
     timezone: env.TZ || "UTC",
+    appriseUrl,
   };
 }

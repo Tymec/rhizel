@@ -1,4 +1,4 @@
-import type { Message, PushDeviceInput } from "@hydrocore/shared";
+import { covers, type DeviceView, type Message, type PushDeviceInput, type Topics } from "@hydrocore/shared";
 import { eq } from "drizzle-orm";
 import webpush from "web-push";
 import type { Config } from "../config.js";
@@ -30,12 +30,13 @@ export async function addDevice(db: Executor, input: PushDeviceInput): Promise<s
   return row!.id;
 }
 
-export async function listDevices(db: Executor) {
+export async function listDevices(db: Executor): Promise<DeviceView[]> {
   const rows = await db.select().from(pushDevice).orderBy(pushDevice.createdAt);
   return rows.map((r) => ({
     id: r.id,
     label: r.label,
     created_at: r.createdAt.toISOString(),
+    topics: r.topics as Topics,
     status: { ok_at: r.okAt?.toISOString() ?? null, error: r.error, error_at: r.errorAt?.toISOString() ?? null },
   }));
 }
@@ -45,7 +46,9 @@ export async function listDevices(db: Executor) {
  * "ok" when any device got it, else the first error; null when there are no devices.
  */
 export async function sendPush(db: Executor, config: Config, m: Message, deviceId?: string): Promise<"ok" | string | null> {
-  const devices = deviceId ? await db.select().from(pushDevice).where(eq(pushDevice.id, deviceId)) : await db.select().from(pushDevice);
+  // A test goes to the devices asked for whatever their topics; anything else only where the topics cover it.
+  const all = deviceId ? await db.select().from(pushDevice).where(eq(pushDevice.id, deviceId)) : await db.select().from(pushDevice);
+  const devices = m.topic === "test" ? all : all.filter((d) => covers(d.topics as string[], m.topic));
   if (!devices.length) return null;
   const vapid = await vapidKeys(db);
   const payload = JSON.stringify({ title: m.title, body: m.body, url: m.url, tag: m.tag, actions: m.actions });
@@ -82,3 +85,8 @@ export async function sendPush(db: Executor, config: Config, m: Message, deviceI
 }
 
 export const noDevices = () => new HttpError(400, "invalid_input", "Turn on push on a device first");
+
+export async function setDeviceTopics(db: Executor, id: string, topics: Topics): Promise<void> {
+  const rows = await db.update(pushDevice).set({ topics }).where(eq(pushDevice.id, id)).returning({ id: pushDevice.id });
+  if (!rows.length) throw new HttpError(404, "not_found", "No such device");
+}

@@ -6,18 +6,23 @@ export const HHMM = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, { message: "Us
 export const QuietHoursSchema = z.object({ from: HHMM, to: HHMM }).refine((q) => q.from !== q.to, { message: "Start and end must differ" });
 export type QuietHours = z.infer<typeof QuietHoursSchema>;
 
-export const CHANNELS = ["gotify", "discord", "healthchecks"] as const;
-export type Channel = (typeof CHANNELS)[number];
+/** What a destination can receive; "*" = everything, future topics included. "alert" arrives with nodes (M5). */
+export const TOPICS = ["digest", "alert"] as const;
+export type Topic = (typeof TOPICS)[number];
+export const TopicsSchema = z.array(z.enum([...TOPICS, "*"])).min(1).max(3);
+export type Topics = z.infer<typeof TopicsSchema>;
+export const covers = (topics: readonly string[], topic: string): boolean => topics.includes("*") || topics.includes(topic);
 
-const httpUrl = (protocol: RegExp, words: string) => z.url({ protocol, error: `Use ${words} address` }).trim().max(300);
-const ANY = /^https?$/;
+/** An Apprise link: "discord://…", "gotifys://…", "ntfy://…", "tgram://…". */
+const AppriseUrl = z.string().trim().min(1).max(1000).regex(/^[a-z][a-z0-9+.-]*:\/\/\S+$/i, { message: "Use an Apprise link, like discord://… or ntfy://…" });
+export const AppriseTargetInputSchema = z.object({ name: z.string().trim().min(1).max(60), url: AppriseUrl, topics: TopicsSchema, enabled: z.boolean() });
+export const AppriseTargetPatchSchema = AppriseTargetInputSchema.partial();
+export type AppriseTargetInput = z.infer<typeof AppriseTargetInputSchema>;
+export type AppriseTargetPatch = z.infer<typeof AppriseTargetPatchSchema>;
 
-export const GotifyInputSchema = z.object({ enabled: z.boolean(), url: httpUrl(ANY, "an http or https"), token: z.string().trim().min(1).max(200).optional() });
-export const DiscordInputSchema = z.object({ enabled: z.boolean(), webhook_url: httpUrl(/^https$/, "an https").optional() });
-export const HealthchecksInputSchema = z.object({ enabled: z.boolean(), ping_url: httpUrl(ANY, "an http or https").optional() });
-export type GotifyInput = z.infer<typeof GotifyInputSchema>;
-export type DiscordInput = z.infer<typeof DiscordInputSchema>;
-export type HealthchecksInput = z.infer<typeof HealthchecksInputSchema>;
+const HttpUrl = z.url({ protocol: /^https?$/, error: "Use an http or https address" }).trim().max(300);
+export const HeartbeatInputSchema = z.object({ enabled: z.boolean(), url: HttpUrl.optional(), fail_url: HttpUrl.nullable().optional(), every_min: z.number().int().min(1).max(60).optional() });
+export type HeartbeatInput = z.infer<typeof HeartbeatInputSchema>;
 
 export const PushDeviceInputSchema = z.object({
   endpoint: z.url({ protocol: /^https$/, error: "Use an https address" }).max(1000),
@@ -25,19 +30,24 @@ export const PushDeviceInputSchema = z.object({
   label: z.string().trim().max(80),
 });
 export type PushDeviceInput = z.infer<typeof PushDeviceInputSchema>;
+export const PushDevicePatchSchema = z.object({ topics: TopicsSchema });
 
 export type ChannelStatus = { ok_at: string | null; error: string | null; error_at: string | null };
+export type TargetView = { id: string; name: string; scheme: string; topics: Topics; enabled: boolean; status: ChannelStatus };
+export type DeviceView = { id: string; label: string; created_at: string; topics: Topics; status: ChannelStatus };
+export type HeartbeatView = { enabled: boolean; host: string | null; fail_set: boolean; every_min: number; status: ChannelStatus };
 export type NotifyView = {
-  gotify: { enabled: boolean; host: string | null; token_set: boolean; status: ChannelStatus };
-  discord: { enabled: boolean; webhook_set: boolean; status: ChannelStatus };
-  healthchecks: { enabled: boolean; host: string | null; status: ChannelStatus };
-  push: { public_key: string; devices: { id: string; label: string; created_at: string; status: ChannelStatus }[] };
-  /** Gotify enabled with a good send, or any device with one (WS-ALR-05, used from M5). */
+  /** apprise-api is configured on the server (APPRISE_URL). */
+  apprise: { available: boolean };
+  targets: TargetView[];
+  push: { public_key: string; devices: DeviceView[] };
+  heartbeat: HeartbeatView;
+  /** A working destination for alerts exists (WS-ALR-05, used from M5). */
   push_ready: boolean;
 };
 
 export type MessageAction = { action: "done" | "snooze"; title: string; post: string; body: unknown };
-export type Message = { title: string; body: string; url: string; level: "normal" | "warning"; tag: string; actions?: MessageAction[] };
+export type Message = { title: string; body: string; url: string; level: "normal" | "warning"; tag: string; topic: Topic | "test"; actions?: MessageAction[] };
 
 /** Care kinds in plain words (UI design §4); custom tasks use their own text. */
 export const CARE_KIND_WORDS: Record<CareKind, string> = {
@@ -100,6 +110,7 @@ export function digestMessage(tasks: TaskView[], o: { baseUrl: string; escalateA
     url: one ? `${base}/?task=${encodeURIComponent(one.id)}` : `${base}/`,
     level: late ? "warning" : "normal",
     tag: `digest-${o.today}`,
+    topic: "digest",
   };
   if (one) {
     const snooze: MessageAction = { action: "snooze", title: "Snooze 1 d", post: `/api/tasks/${one.id}/snooze`, body: { days: 1 } };

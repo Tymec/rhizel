@@ -1,30 +1,26 @@
-import type { Message } from "@hydrocore/shared";
+import { covers, type Message } from "@hydrocore/shared";
 import type { Config } from "../config.js";
 import type { Executor } from "../places/service.js";
-import { readChannels, sendOn } from "./channels.js";
+import { listTargets, sendToTarget } from "./channels.js";
 import { sendPush } from "./push.js";
 
-export type DispatchResult = Partial<Record<"gotify" | "discord" | "push", "ok" | string>>;
+/** Per destination (Apprise target id, or "push"): "ok" or the error. */
+export type DispatchResult = Record<string, "ok" | string>;
 
-/** One message to every enabled channel, in parallel; each result is also saved as the channel's status. */
+/** One message to every enabled destination whose topics cover it, in parallel; each result is saved as its status. */
 export async function dispatch(db: Executor, config: Config, m: Message): Promise<DispatchResult> {
-  const rows = await readChannels(db);
   const out: DispatchResult = {};
-  const jobs: Promise<void>[] = [];
-  for (const c of ["gotify", "discord"] as const) {
-    if (!rows[c]?.enabled) continue;
-    jobs.push(
-      sendOn(db, c, rows, m).then(
-        () => void (out[c] = "ok"),
-        (err: Error) => void (out[c] = err.message),
+  const targets = config.appriseUrl ? (await listTargets(db)).filter((t) => t.enabled && covers(t.topics as string[], m.topic)) : [];
+  await Promise.all([
+    ...targets.map((t) =>
+      sendToTarget(db, config, t, m).then(
+        () => void (out[t.id] = "ok"),
+        (err: Error) => void (out[t.id] = err.message),
       ),
-    );
-  }
-  jobs.push(
+    ),
     sendPush(db, config, m).then((r) => {
       if (r !== null) out.push = r;
     }),
-  );
-  await Promise.all(jobs);
+  ]);
   return out;
 }

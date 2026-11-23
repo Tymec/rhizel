@@ -455,6 +455,21 @@ export const pushDevice = pgTable("push_device", {
   p256dh: text("p256dh").notNull(),
   auth: text("auth").notNull(),
   label: text("label").notNull().default(""),
+  /** Topics it receives (TOPICS or "*"). */
+  topics: jsonb("topics").notNull().default(["*"]),
+  okAt: ts("ok_at"),
+  error: text("error"),
+  errorAt: ts("error_at"),
+  createdAt: createdAt(),
+});
+
+/** An Apprise service (plan 4). The URL holds its token: never returned or exported. */
+export const notifyTarget = pgTable("notify_target", {
+  id: id(),
+  name: text("name").notNull(),
+  url: text("url").notNull(),
+  topics: jsonb("topics").notNull().default(["*"]),
+  enabled: boolean("enabled").notNull().default(true),
   okAt: ts("ok_at"),
   error: text("error"),
   errorAt: ts("error_at"),

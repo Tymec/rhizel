@@ -1,32 +1,43 @@
 import type { FastifyBaseLogger } from "fastify";
 import type { Config } from "../config.js";
 import type { Db } from "../db/client.js";
-import { pingOn, readChannels } from "./channels.js";
+import { pingHeartbeat, readHeartbeat } from "./channels.js";
 import { runDigest } from "./digest.js";
 
-const PING_EVERY_TICKS = 5;
+type Deps = { db: Db; config: Config; log: FastifyBaseLogger };
 
-/** One tick a minute: the digest, and every 5th tick (the first included) the healthchecks.io ping. Returns stop. */
-export function startScheduler(deps: { db: Db; config: Config; log: FastifyBaseLogger }, everyMs = 60_000): () => void {
-  let n = 0;
-  let running = false;
-  const tick = async () => {
-    if (running) return; // a slow tick skips the next one
-    running = true;
+/** One scheduler tick at `now`: the heartbeat when `every_min` minutes have passed since its last ping, then the digest. */
+export function makeTick(deps: Deps): (now: Date) => Promise<void> {
+  let lastPing: number | null = null;
+  return async (now) => {
     try {
-      if (n++ % PING_EVERY_TICKS === 0) {
-        const channels = await readChannels(deps.db);
-        if (channels.healthchecks?.enabled) await pingOn(deps.db, channels).catch((err: Error) => deps.log.warn({ err }, "healthchecks ping failed"));
+      const hb = await readHeartbeat(deps.db);
+      if (hb.enabled && hb.url && (lastPing === null || now.getTime() - lastPing >= hb.every_min * 60_000 - 1_000)) {
+        lastPing = now.getTime();
+        await pingHeartbeat(deps.db).catch((err: Error) => deps.log.warn({ err }, "heartbeat ping failed"));
       }
-      const r = await runDigest(deps.db, deps.config, new Date());
+      const r = await runDigest(deps.db, deps.config, now);
       if (r === "sent" || r === "failed") deps.log.info({ digest: r }, "daily digest");
     } catch (err) {
       deps.log.error({ err }, "notify tick failed");
+    }
+  };
+}
+
+/** Ticks every minute (the first one right away); a tick still running skips the next. Returns stop. */
+export function startScheduler(deps: Deps, everyMs = 60_000): () => void {
+  const tick = makeTick(deps);
+  let running = false;
+  const run = async () => {
+    if (running) return;
+    running = true;
+    try {
+      await tick(new Date());
     } finally {
       running = false;
     }
   };
-  void tick();
-  const timer = setInterval(() => void tick(), everyMs);
+  void run();
+  const timer = setInterval(() => void run(), everyMs);
   return () => clearInterval(timer);
 }

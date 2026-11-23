@@ -21,4 +21,9 @@ describe("loadConfig", () => {
   test("TRUST_PROXY=true enables proxy trust", () => {
     expect(loadConfig({ ...valid, TRUST_PROXY: "true" }).trustProxy).toBe(true);
   });
+  test("APPRISE_URL is optional and must be a URL", () => {
+    expect(loadConfig(valid).appriseUrl).toBeUndefined();
+    expect(loadConfig({ ...valid, APPRISE_URL: "http://apprise:8000" }).appriseUrl).toBe("http://apprise:8000");
+    expect(() => loadConfig({ ...valid, APPRISE_URL: "apprise:8000" })).toThrow(/APPRISE_URL/);
+  });
 });

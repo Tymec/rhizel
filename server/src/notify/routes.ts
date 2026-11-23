@@ -1,13 +1,13 @@
-import { CHANNELS, DiscordInputSchema, PushDeviceInputSchema, GotifyInputSchema, HealthchecksInputSchema, type Message, type NotifyView } from "@hydrocore/shared";
+import { AppriseTargetInputSchema, AppriseTargetPatchSchema, covers, HeartbeatInputSchema, type Message, type NotifyView, PushDeviceInputSchema, PushDevicePatchSchema } from "@hydrocore/shared";
+import { eq } from "drizzle-orm";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 import type { Config } from "../config.js";
-import type { Executor } from "../places/service.js";
-import { channelViews, pingOn, readChannels, saveChannel, SendError, sendOn } from "./channels.js";
-import { addDevice, listDevices, noDevices, sendPush, vapidKeys } from "./push.js";
 import { pushDevice } from "../db/schema.js";
-import { eq } from "drizzle-orm";
 import { NotFoundError } from "../errors.js";
+import type { Executor } from "../places/service.js";
+import { createTarget, deleteTarget, heartbeatView, listTargets, patchTarget, pingHeartbeat, readHeartbeat, saveHeartbeat, SendError, targetView, testTarget } from "./channels.js";
+import { addDevice, listDevices, noDevices, sendPush, setDeviceTopics, vapidKeys } from "./push.js";
 
 export const testMessage = (config: Config): Message => ({
   title: "Test from hydro-core",
@@ -15,39 +15,52 @@ export const testMessage = (config: Config): Message => ({
   url: `${config.publicBaseUrl.replace(/\/+$/, "")}/settings/notifications`,
   level: "normal",
   tag: "test",
+  topic: "test",
 });
 
-export async function notifyView(db: Executor): Promise<NotifyView> {
-  const ch = channelViews(await readChannels(db));
+export async function notifyView(db: Executor, config: Config): Promise<NotifyView> {
+  const targets = (await listTargets(db)).map(targetView);
   const devices = await listDevices(db);
-  const push = { public_key: (await vapidKeys(db)).publicKey, devices };
-  return { ...ch, push, push_ready: (ch.gotify.enabled && !!ch.gotify.status.ok_at) || devices.some((d) => !!d.status.ok_at) };
+  const alertsWork = [...targets.filter((t) => t.enabled), ...devices].some((d) => !!d.status.ok_at && covers(d.topics, "alert"));
+  return {
+    apprise: { available: !!config.appriseUrl },
+    targets,
+    push: { public_key: (await vapidKeys(db)).publicKey, devices },
+    heartbeat: heartbeatView(await readHeartbeat(db)),
+    push_ready: alertsWork,
+  };
 }
 
+const Id = z.object({ id: z.uuid() });
+
 export const notifyRoutes: FastifyPluginAsyncZod = async (app) => {
-  const { db } = app;
-  app.get("/api/notify", async () => notifyView(db));
-  app.put("/api/notify/gotify", { schema: { body: GotifyInputSchema } }, async (req) => (await saveChannel(db, "gotify", req.body), notifyView(db)));
-  app.put("/api/notify/discord", { schema: { body: DiscordInputSchema } }, async (req) => (await saveChannel(db, "discord", req.body), notifyView(db)));
-  app.put("/api/notify/healthchecks", { schema: { body: HealthchecksInputSchema } }, async (req) => (await saveChannel(db, "healthchecks", req.body), notifyView(db)));
+  const { db, config } = app;
+  const view = () => notifyView(db, config);
+  app.get("/api/notify", view);
+
+  app.post("/api/notify/targets", { schema: { body: AppriseTargetInputSchema } }, async (req, reply) => reply.code(201).send(await createTarget(db, config, req.body)));
+  app.patch("/api/notify/targets/:id", { schema: { params: Id, body: AppriseTargetPatchSchema } }, async (req) => patchTarget(db, req.params.id, req.body));
+  app.delete("/api/notify/targets/:id", { schema: { params: Id } }, async (req, reply) => (await deleteTarget(db, req.params.id), reply.code(204).send()));
+  app.post("/api/notify/targets/:id/test", { schema: { params: Id } }, async (req, reply) => (await testTarget(db, config, req.params.id, testMessage(config)), reply.code(204).send()));
+
+  app.put("/api/notify/heartbeat", { schema: { body: HeartbeatInputSchema } }, async (req) => (await saveHeartbeat(db, req.body), view()));
+  app.post("/api/notify/heartbeat/test", async (_req, reply) => (await pingHeartbeat(db), reply.code(204).send()));
+
   const pushTest = async (deviceId?: string) => {
-    const r = await sendPush(db, app.config, testMessage(app.config), deviceId);
+    const r = await sendPush(db, config, testMessage(config), deviceId);
     if (r === null) throw deviceId ? new NotFoundError("No such device") : noDevices();
     if (r !== "ok") throw new SendError(r);
   };
   app.post("/api/notify/push/devices", { schema: { body: PushDeviceInputSchema } }, async (req, reply) => reply.code(201).send({ id: await addDevice(db, req.body) }));
-  app.delete("/api/notify/push/devices/:id", { schema: { params: z.object({ id: z.uuid() }) } }, async (req, reply) => {
+  app.patch("/api/notify/push/devices/:id", { schema: { params: Id, body: PushDevicePatchSchema } }, async (req) => {
+    await setDeviceTopics(db, req.params.id, req.body.topics);
+    return (await listDevices(db)).find((d) => d.id === req.params.id)!;
+  });
+  app.delete("/api/notify/push/devices/:id", { schema: { params: Id } }, async (req, reply) => {
     const rows = await db.delete(pushDevice).where(eq(pushDevice.id, req.params.id)).returning({ id: pushDevice.id });
     if (!rows.length) throw new NotFoundError("No such device");
     return reply.code(204).send();
   });
-  app.post("/api/notify/push/devices/:id/test", { schema: { params: z.object({ id: z.uuid() }) } }, async (req, reply) => (await pushTest(req.params.id), reply.code(204).send()));
+  app.post("/api/notify/push/devices/:id/test", { schema: { params: Id } }, async (req, reply) => (await pushTest(req.params.id), reply.code(204).send()));
   app.post("/api/notify/push/test", async (_req, reply) => (await pushTest(), reply.code(204).send()));
-  app.post("/api/notify/:channel/test", { schema: { params: z.object({ channel: z.enum(CHANNELS) }) } }, async (req, reply) => {
-    const rows = await readChannels(db);
-    const c = req.params.channel;
-    if (c === "healthchecks") await pingOn(db, rows);
-    else await sendOn(db, c, rows, testMessage(app.config));
-    return reply.code(204).send();
-  });
 };

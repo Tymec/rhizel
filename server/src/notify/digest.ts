@@ -1,11 +1,11 @@
-import { digestMessage, digestTimeFor, inQuietHours, localClock } from "@hydrocore/shared";
+import { covers, digestMessage, digestTimeFor, inQuietHours, localClock } from "@hydrocore/shared";
 import { eq, sql } from "drizzle-orm";
 import { listTasks } from "../care/tasks.js";
 import type { Config } from "../config.js";
 import type { Db } from "../db/client.js";
 import { notifyLog, pushDevice } from "../db/schema.js";
 import { getSettings } from "../settings/service.js";
-import { pingOn, readChannels } from "./channels.js";
+import { listTargets, pingHeartbeat, readHeartbeat } from "./channels.js";
 import { dispatch } from "./dispatch.js";
 
 export type DigestResult = "sent" | "empty" | "failed" | "not_yet" | "done_today" | "off";
@@ -23,9 +23,10 @@ export async function runDigest(db: Db, config: Config, now: Date): Promise<Dige
   const { date, time } = localClock(now, s.timezone);
   if (time < digestTimeFor(s.digest_time, s.quiet_hours) || inQuietHours(time, s.quiet_hours)) return "not_yet";
 
-  const channels = await readChannels(db);
-  const devices = await db.select({ id: pushDevice.id }).from(pushDevice).limit(1);
-  if (!channels.gotify?.enabled && !channels.discord?.enabled && !devices.length) return "off";
+  // Nowhere to send a digest → nothing to do (not a failure).
+  const targets = config.appriseUrl ? (await listTargets(db)).filter((t) => t.enabled && covers(t.topics as string[], "digest")) : [];
+  const devices = (await db.select({ topics: pushDevice.topics }).from(pushDevice)).filter((d) => covers(d.topics as string[], "digest"));
+  if (!targets.length && !devices.length) return "off";
 
   const key = `digest:${date}`;
   return db.transaction(async (tx) => {
@@ -48,8 +49,11 @@ export async function runDigest(db: Db, config: Config, now: Date): Promise<Dige
     const result = await dispatch(tx, config, m);
     const sent = Object.values(result).includes("ok");
     await write(sent ? "sent" : "failed", result);
-    // healthchecks.io hears about the first failed attempt of the day (its own integrations alert).
-    if (!sent && !log && channels.healthchecks?.enabled) await pingOn(tx, channels, true).catch(() => {});
+    // The heartbeat's fail link hears about the first failed attempt of the day (healthchecks.io and the like alert on it).
+    if (!sent && !log) {
+      const hb = await readHeartbeat(tx);
+      if (hb.enabled && hb.fail_url) await pingHeartbeat(tx, true).catch(() => {});
+    }
     return sent ? "sent" : "failed";
   });
 }

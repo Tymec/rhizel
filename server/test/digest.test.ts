@@ -1,7 +1,6 @@
 import { and, eq, ne } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { careRule, notifyLog, setting } from "../src/db/schema.js";
-import { NO_STATUS } from "../src/notify/channels.js";
+import { careRule, notifyLog } from "../src/db/schema.js";
 import { runDigest } from "../src/notify/digest.js";
 import { startScheduler } from "../src/notify/scheduler.js";
 import { careApi } from "./careHelpers.js";
@@ -18,16 +17,18 @@ afterAll(async () => {
   await fake?.close();
 });
 // A fresh database per test: task counts in the digest stay exact.
+// Two Apprise services ("gotify" and "discord") and a heartbeat with a fail link, all on the local fake.
 beforeEach(async () => {
   await t?.close();
   t = await makeTestApp();
+  t.app.config.appriseUrl = `${fake.url}/apprise`;
   fake.requests.length = 0;
-  fake.reply(204);
+  fake.reply(200);
+  fake.answer(null);
   await ok("PATCH", "/api/settings", { timezone: "Europe/Warsaw" });
-  await ok("PUT", "/api/notify/gotify", { enabled: true, url: `${fake.url}/gotify`, token: "tok" });
-  // Discord only takes https through the API; the local fake is http, so its row goes in directly.
-  await t.db.insert(setting).values({ key: "channel.discord", value: { enabled: true, webhook_url: `${fake.url}/discord`, status: NO_STATUS } });
-  await ok("PUT", "/api/notify/healthchecks", { enabled: true, ping_url: `${fake.url}/hc` });
+  await ok("POST", "/api/notify/targets", { name: "Gotify", url: "gotifys://g.example.test/tok", topics: ["*"], enabled: true }, 201);
+  await ok("POST", "/api/notify/targets", { name: "Discord", url: "discord://1/abc", topics: ["digest"], enabled: true }, 201);
+  await ok("PUT", "/api/notify/heartbeat", { enabled: true, url: `${fake.url}/hc`, fail_url: `${fake.url}/hc/fail`, every_min: 5 });
 });
 afterAll(() => t?.close());
 
@@ -42,7 +43,10 @@ async function lateTopUp(now: Date, late: number) {
 }
 const run = (iso: string) => runDigest(t.db, t.app.config, new Date(iso));
 const sent = (path: string) => fake.requests.filter((r) => r.path === path);
-const gotify = () => sent("/gotify/message").map((r) => JSON.parse(r.body));
+const calls = () => sent("/apprise/notify/").map((r) => JSON.parse(r.body) as { urls: string; title: string; body: string; type: string });
+/** The Apprise calls that went to one service. */
+const gotify = () => calls().filter((c) => c.urls.startsWith("gotifys://"));
+const discord = () => calls().filter((c) => c.urls.startsWith("discord://"));
 
 describe("daily digest", () => {
   it("nothing before the digest time", async () => {
@@ -54,8 +58,8 @@ describe("daily digest", () => {
   it("digest is sent once a day", async () => {
     await lateTopUp(new Date("2026-11-23T07:00:00Z"), 1);
     expect(await run("2026-11-23T07:00:00Z")).toBe("sent");
-    expect(gotify()[0]).toMatchObject({ title: "1 to do today", message: "Top up · Tote · 1 d late", priority: 5 });
-    expect(sent("/discord")).toHaveLength(1);
+    expect(gotify()[0]).toMatchObject({ title: "1 to do today", body: "Top up · Tote · 1 d late\n\nhttps://hydro.example.test/?task=" + gotify()[0]!.body.split("?task=")[1], type: "info" });
+    expect(discord()).toHaveLength(1);
     expect(await run("2026-11-23T07:01:00Z")).toBe("done_today");
     expect(await runDigest(t.db, t.app.config, new Date("2026-11-23T12:00:00Z"))).toBe("done_today");
     expect(gotify()).toHaveLength(1);
@@ -78,35 +82,35 @@ describe("daily digest", () => {
 
   it("an empty day sends nothing", async () => {
     expect(await run("2026-11-23T07:00:00Z")).toBe("empty");
-    expect(fake.requests.filter((r) => r.path !== "/hc")).toEqual([]);
+    expect(calls()).toEqual([]);
     expect(await run("2026-11-23T08:00:00Z")).toBe("done_today");
   });
 
   it("long overdue raises the priority", async () => {
     await lateTopUp(new Date("2026-11-23T07:00:00Z"), 4);
     expect(await run("2026-11-23T07:00:00Z")).toBe("sent");
-    expect(gotify()[0]).toMatchObject({ title: "1 to do today · 1 late", priority: 8 });
+    expect(gotify()[0]).toMatchObject({ title: "1 to do today · 1 late", type: "warning" });
   });
 
   it("one channel failing doesn't stop the others", async () => {
     await lateTopUp(new Date("2026-11-23T07:00:00Z"), 1);
-    fake.reply(500, "/gotify/message");
+    fake.answer((r) => (r.body.includes("gotifys://") ? 500 : undefined));
     expect(await run("2026-11-23T07:00:00Z")).toBe("sent");
-    expect(sent("/discord")).toHaveLength(1);
-    expect((await ok("GET", "/api/notify")).gotify.status.error).toBe("Gotify answered 500");
+    expect(discord()).toHaveLength(1);
+    const targets = (await ok("GET", "/api/notify")).targets as { name: string; status: { error: string | null } }[];
+    expect(targets.find((x) => x.name === "Gotify")!.status.error).toBe("Apprise answered 500");
     expect(sent("/hc/fail")).toEqual([]);
   });
 
   it("all channels failing retries and reports", async () => {
     await lateTopUp(new Date("2026-11-23T07:00:00Z"), 1);
-    fake.reply(500, "/gotify/message");
-    fake.reply(500, "/discord");
+    fake.reply(500, "/apprise/notify/");
     expect(await run("2026-11-23T07:00:00Z")).toBe("failed");
     expect(sent("/hc/fail")).toHaveLength(1);
     expect(await run("2026-11-23T07:10:00Z")).toBe("done_today");
     expect(await run("2026-11-23T07:15:00Z")).toBe("failed");
     expect(sent("/hc/fail")).toHaveLength(1);
-    fake.reply(204, "/gotify/message");
+    fake.answer((r) => (r.body.includes("gotifys://") ? 200 : undefined));
     expect(await run("2026-11-23T07:30:00Z")).toBe("sent");
     expect((await t.db.select().from(notifyLog))[0]).toMatchObject({ state: "sent", attempts: 3 });
   });
@@ -124,7 +128,7 @@ describe("daily digest", () => {
     expect(await run("2026-11-23T07:00:00Z")).toBe("off");
   });
 
-  it("the scheduler pings healthchecks on its first tick", async () => {
+  it("the scheduler pings the heartbeat on its first tick", async () => {
     const log = { info() {}, warn() {}, error() {} } as never;
     const stop = startScheduler({ db: t.db, config: t.app.config, log }, 60_000);
     try {
