@@ -1,0 +1,84 @@
+import type { Message, PushDeviceInput } from "@hydrocore/shared";
+import { eq } from "drizzle-orm";
+import webpush from "web-push";
+import type { Config } from "../config.js";
+import { pushDevice, setting } from "../db/schema.js";
+import { HttpError } from "../errors.js";
+import type { Executor } from "../places/service.js";
+
+type Vapid = { publicKey: string; privateKey: string };
+
+/** The VAPID key pair, made once and kept in the setting table (the private key never leaves the server). */
+export async function vapidKeys(db: Executor): Promise<Vapid> {
+  const read = async () => (await db.select().from(setting).where(eq(setting.key, "vapid")))[0]?.value as Vapid | undefined;
+  const have = await read();
+  if (have) return have;
+  await db.insert(setting).values({ key: "vapid", value: webpush.generateVAPIDKeys() }).onConflictDoNothing();
+  return (await read())!;
+}
+
+/** web-push wants an https URL or a mailto: as the subject; a plain-http dev address gets a placeholder. */
+const subjectOf = (config: Config) => (config.publicBaseUrl.startsWith("https://") ? config.publicBaseUrl : "mailto:hydro-core@localhost");
+
+export async function addDevice(db: Executor, input: PushDeviceInput): Promise<string> {
+  const values = { endpoint: input.endpoint, p256dh: input.keys.p256dh, auth: input.keys.auth, label: input.label };
+  const [row] = await db
+    .insert(pushDevice)
+    .values(values)
+    .onConflictDoUpdate({ target: pushDevice.endpoint, set: { p256dh: values.p256dh, auth: values.auth, label: values.label, okAt: null } })
+    .returning({ id: pushDevice.id });
+  return row!.id;
+}
+
+export async function listDevices(db: Executor) {
+  const rows = await db.select().from(pushDevice).orderBy(pushDevice.createdAt);
+  return rows.map((r) => ({
+    id: r.id,
+    label: r.label,
+    created_at: r.createdAt.toISOString(),
+    status: { ok_at: r.okAt?.toISOString() ?? null, error: r.error, error_at: r.errorAt?.toISOString() ?? null },
+  }));
+}
+
+/**
+ * Sends to every device (or one). A device whose push service says it's gone (404/410) is removed.
+ * "ok" when any device got it, else the first error; null when there are no devices.
+ */
+export async function sendPush(db: Executor, config: Config, m: Message, deviceId?: string): Promise<"ok" | string | null> {
+  const devices = deviceId ? await db.select().from(pushDevice).where(eq(pushDevice.id, deviceId)) : await db.select().from(pushDevice);
+  if (!devices.length) return null;
+  const vapid = await vapidKeys(db);
+  const payload = JSON.stringify({ title: m.title, body: m.body, url: m.url, tag: m.tag, actions: m.actions });
+  const results = await Promise.all(
+    devices.map(async (d) => {
+      // web-push builds the encrypted request; fetch sends it (same timeout and errors as the other channels).
+      const req = webpush.generateRequestDetails({ endpoint: d.endpoint, keys: { p256dh: d.p256dh, auth: d.auth } }, payload, {
+        vapidDetails: { subject: subjectOf(config), ...vapid },
+        TTL: 43_200,
+        urgency: m.level === "warning" ? "high" : "normal",
+      });
+      let status: number | null = null;
+      try {
+        const res = await fetch(req.endpoint, { method: req.method, headers: req.headers as Record<string, string>, body: req.body as Buffer, signal: AbortSignal.timeout(10_000) });
+        await res.body?.cancel();
+        status = res.status;
+      } catch {
+        status = null;
+      }
+      if (status !== null && status >= 200 && status < 300) {
+        await db.update(pushDevice).set({ okAt: new Date(), error: null, errorAt: null }).where(eq(pushDevice.id, d.id));
+        return "ok";
+      }
+      if (status === 404 || status === 410) {
+        await db.delete(pushDevice).where(eq(pushDevice.id, d.id));
+        return "The push service says this device is gone";
+      }
+      const error = status ? `The push service answered ${status}` : "Couldn't reach the push service";
+      await db.update(pushDevice).set({ error, errorAt: new Date() }).where(eq(pushDevice.id, d.id));
+      return error;
+    }),
+  );
+  return results.includes("ok") ? "ok" : results[0]!;
+}
+
+export const noDevices = () => new HttpError(400, "invalid_input", "Turn on push on a device first");
