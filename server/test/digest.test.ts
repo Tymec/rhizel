@@ -106,13 +106,28 @@ describe("daily digest", () => {
     await lateTopUp(new Date("2026-11-23T07:00:00Z"), 1);
     fake.reply(500, "/apprise/notify/");
     expect(await run("2026-11-23T07:00:00Z")).toBe("failed");
-    expect(sent("/hc/fail")).toHaveLength(1);
+    await expect.poll(() => sent("/hc/fail").length).toBe(1);
     expect(await run("2026-11-23T07:10:00Z")).toBe("done_today");
     expect(await run("2026-11-23T07:15:00Z")).toBe("failed");
     expect(sent("/hc/fail")).toHaveLength(1);
     fake.answer((r) => (r.body.includes("gotifys://") ? 200 : undefined));
     expect(await run("2026-11-23T07:30:00Z")).toBe("sent");
     expect((await t.db.select().from(notifyLog))[0]).toMatchObject({ state: "sent", attempts: 3 });
+  });
+
+  it("a slow fail link doesn't hold up the digest", async () => {
+    await ok("PUT", "/api/notify/heartbeat", { enabled: true, timeout_s: 5, retries: 0 });
+    await lateTopUp(new Date("2026-11-23T07:00:00Z"), 1);
+    fake.reply(500, "/apprise/notify/");
+    fake.slow("/hc/fail", 1500);
+    try {
+      const started = Date.now();
+      expect(await run("2026-11-23T07:00:00Z")).toBe("failed");
+      expect(Date.now() - started).toBeLessThan(1000);
+      await expect.poll(() => sent("/hc/fail").length, { timeout: 3000 }).toBe(1);
+    } finally {
+      fake.slow("/hc/fail", 0);
+    }
   });
 
   it("two ticks at once send once", async () => {

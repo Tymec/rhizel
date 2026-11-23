@@ -29,7 +29,8 @@ export async function runDigest(db: Db, config: Config, now: Date): Promise<Dige
   if (!targets.length && !devices.length) return "off";
 
   const key = `digest:${date}`;
-  return db.transaction(async (tx) => {
+  let firstFailure = false;
+  const result = await db.transaction(async (tx): Promise<DigestResult> => {
     const [lock] = await tx.execute<{ locked: boolean }>(sql`select pg_try_advisory_xact_lock(hashtext(${key})) as locked`);
     if (!lock?.locked) return "done_today";
     const [log] = await tx.select().from(notifyLog).where(eq(notifyLog.key, key));
@@ -49,11 +50,14 @@ export async function runDigest(db: Db, config: Config, now: Date): Promise<Dige
     const result = await dispatch(tx, config, m);
     const sent = Object.values(result).includes("ok");
     await write(sent ? "sent" : "failed", result);
-    // The heartbeat's fail link hears about the first failed attempt of the day (healthchecks.io and the like alert on it).
-    if (!sent && !log) {
-      const hb = await readHeartbeat(tx);
-      if (hb.enabled && hb.fail_url) await pingHeartbeat(tx, { fail: true }).catch(() => {});
-    }
+    firstFailure = !sent && !log;
     return sent ? "sent" : "failed";
   });
+  // The heartbeat's fail link hears about the first failed attempt of the day (healthchecks.io and the like alert on it).
+  // After the commit and in the background: with its retries it can take minutes, and a network outage is the likely cause.
+  if (firstFailure) {
+    const hb = await readHeartbeat(db);
+    if (hb.enabled && hb.fail_url) void pingHeartbeat(db, { fail: true }).catch(() => {});
+  }
+  return result;
 }

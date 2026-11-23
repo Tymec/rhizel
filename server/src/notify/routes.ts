@@ -44,7 +44,7 @@ export const notifyRoutes: FastifyPluginAsyncZod = async (app) => {
   app.post("/api/notify/targets/:id/test", { schema: { params: Id } }, async (req, reply) => (await testTarget(db, config, req.params.id, testMessage(config)), reply.code(204).send()));
 
   app.put("/api/notify/heartbeat", { schema: { body: HeartbeatInputSchema } }, async (req) => (await saveHeartbeat(db, req.body), view()));
-  app.post("/api/notify/heartbeat/test", async (_req, reply) => (await pingHeartbeat(db), reply.code(204).send()));
+  app.post("/api/notify/heartbeat/test", async (_req, reply) => (await pingHeartbeat(db, { once: true }), reply.code(204).send()));
 
   const pushTest = async (deviceId?: string) => {
     const r = await sendPush(db, config, testMessage(config), deviceId);

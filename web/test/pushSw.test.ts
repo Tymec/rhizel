@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 const code = readFileSync(resolve(process.cwd(), "public/push-sw.js"), "utf8");
 
 /** Runs push-sw.js against a fake service-worker global; returns its listeners and spies. */
-function load(fetchStatus = 201) {
+function load(fetchStatus = 201, windows: unknown[] = []) {
   const listeners: Record<string, (e: unknown) => void> = {};
   const showNotification = vi.fn(async () => {});
   const openWindow = vi.fn(async () => null);
@@ -13,7 +13,7 @@ function load(fetchStatus = 201) {
   const self = {
     addEventListener: (type: string, fn: (e: unknown) => void) => (listeners[type] = fn),
     registration: { showNotification },
-    clients: { matchAll: vi.fn(async () => []), openWindow },
+    clients: { matchAll: vi.fn(async () => windows), openWindow },
     location: { origin: "https://h.test" },
   };
   new Function("self", "fetch", code)(self, fetchFn);
@@ -69,6 +69,13 @@ describe("push service worker", () => {
   it("a refused Done opens the app", async () => {
     const sw = load(401);
     await sw.fire("notificationclick", { action: "done", notification: notification() });
+    expect(sw.openWindow).toHaveBeenCalledWith(payload.url);
+  });
+
+  it("a window that can't be steered gets a new one", async () => {
+    const win = { url: "https://h.test/plants", focus: vi.fn(async () => {}), navigate: vi.fn(async () => Promise.reject(new TypeError("not controlled"))) };
+    const sw = load(201, [win]);
+    await sw.fire("notificationclick", { action: "", notification: notification() });
     expect(sw.openWindow).toHaveBeenCalledWith(payload.url);
   });
 

@@ -170,6 +170,14 @@ describe("heartbeat", () => {
     expect((await ok("GET", "/api/notify")).heartbeat.status.error).toBe("The heartbeat link answered 503");
   });
 
+  it("Ping now tries once", async () => {
+    await ok("PUT", "/api/notify/heartbeat", { enabled: true, url: `${fake.url}/hb`, retries: 2, retry_delay_s: 1 });
+    fake.reply(500, "/hb");
+    const res = await api("POST", "/api/notify/heartbeat/test");
+    expect(res.statusCode).toBe(502);
+    expect(hbCalls()).toBe(1);
+  });
+
   it("heartbeat times out", async () => {
     await ok("PUT", "/api/notify/heartbeat", { enabled: true, url: `${fake.url}/hb`, timeout_s: 1, retries: 0 });
     fake.slow("/hb", 1500);

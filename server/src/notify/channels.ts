@@ -150,13 +150,15 @@ const realSleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
  * GETs the heartbeat link (or its fail link) with its timeout, retrying `retries` times `retry_delay_s` apart,
  * and records the result. Throws the last failure.
  */
-export async function pingHeartbeat(db: Executor, opts: { fail?: boolean; sleep?: (ms: number) => Promise<void> } = {}): Promise<void> {
+export async function pingHeartbeat(db: Executor, opts: { fail?: boolean; once?: boolean; sleep?: (ms: number) => Promise<void> } = {}): Promise<void> {
   const h = await readHeartbeat(db);
   const url = opts.fail ? h.fail_url : h.url;
   if (!url) throw new HttpError(400, "invalid_input", "Add the heartbeat link first");
   const sleep = opts.sleep ?? realSleep;
   let last: unknown;
-  for (let attempt = 0; attempt <= h.retries; attempt++) {
+  // `once`: Ping now in Settings answers right away instead of after the retries.
+  const retries = opts.once ? 0 : h.retries;
+  for (let attempt = 0; attempt <= retries; attempt++) {
     if (attempt) await sleep(h.retry_delay_s * 1000);
     try {
       await send("The heartbeat link", url, {}, h.timeout_s * 1000);

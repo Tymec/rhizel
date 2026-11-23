@@ -20,7 +20,12 @@ async function openApp(url) {
   const win = open.find((c) => new URL(c.url).origin === self.location.origin);
   if (win) {
     await win.focus();
-    return win.navigate(url);
+    // navigate() refuses windows this worker doesn't control; open a new one then.
+    try {
+      return await win.navigate(url);
+    } catch {
+      // fall through
+    }
   }
   return self.clients.openWindow(url);
 }
