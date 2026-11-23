@@ -1,0 +1,68 @@
+import { createECDH, randomBytes } from "node:crypto";
+import { eq } from "drizzle-orm";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { pushDevice, setting } from "../src/db/schema.js";
+import { EXPORT_TABLES, toCsv } from "../src/export/service.js";
+import { careApi } from "./careHelpers.js";
+import { makeTestApp, type TestApp } from "./helpers.js";
+
+let t: TestApp;
+const { api, ok, room, tote, plant } = careApi(() => t);
+let plantId: string;
+beforeAll(async () => {
+  t = await makeTestApp({ species: true });
+  const sys = await tote(await room());
+  plantId = (await plant({ type: "site", id: sys.sites[0]!.id }, { name: "Habanero" })).id;
+});
+afterAll(() => t?.close());
+
+describe("export", () => {
+  it("json has every table", async () => {
+    const res = await api("GET", "/api/export.json");
+    expect(res.statusCode).toBe(200);
+    expect(res.headers["content-disposition"]).toMatch(/attachment; filename="hydro-core-\d{4}-\d{2}-\d{2}\.json"/);
+    const body = res.json();
+    expect(body).toMatchObject({ app: "hydro-core", version: expect.any(String), exported_at: expect.any(String) });
+    expect(Object.keys(body.tables)).toEqual(Object.keys(EXPORT_TABLES));
+    expect(body.tables.plants[0]).toMatchObject({ id: plantId, name: "Habanero", species_id: "capsicum-annuum" });
+    expect(body.tables.rooms).toHaveLength(1);
+  });
+
+  it("export leaves secrets out", async () => {
+    await ok("PUT", "/api/notify/gotify", { enabled: true, url: "https://gotify.example.test", token: "tok-secret" });
+    await t.db.insert(pushDevice).values({ endpoint: "https://push.example.test/sub-secret", p256dh: createECDH("prime256v1").generateKeys().toString("base64url"), auth: randomBytes(16).toString("base64url") });
+    await ok("GET", "/api/notify"); // makes the VAPID keys
+    const [vapid] = await t.db.select().from(setting).where(eq(setting.key, "vapid"));
+    const res = await api("GET", "/api/export.json");
+    expect(res.body).not.toContain("tok-secret");
+    expect(res.body).not.toContain("sub-secret");
+    expect(res.body).not.toContain((vapid!.value as { privateKey: string }).privateKey);
+    expect(res.json().tables.settings.map((r: { key: string }) => r.key).sort()).toEqual(["digest_time", "escalate_after_days", "quiet_hours", "timezone"]);
+  });
+
+  it("csv quotes what it must", () => {
+    expect(toCsv(["a", "b"], [{ a: 'say "hi"', b: "x,y" }, { a: null, b: "line\nbreak" }])).toBe('﻿a,b\r\n"say ""hi""","x,y"\r\n,"line\nbreak"\r\n');
+    expect(toCsv(["t", "j", "n"], [{ t: new Date("2026-11-23T10:00:00Z"), j: { x: 1 }, n: 2.5 }])).toBe('﻿t,j,n\r\n2026-11-23T10:00:00.000Z,"{""x"":1}",2.5\r\n');
+  });
+
+  it("csv per table", async () => {
+    const res = await api("GET", "/api/export/plants.csv");
+    expect(res.statusCode).toBe(200);
+    expect(res.headers["content-type"]).toBe("text/csv; charset=utf-8");
+    expect(res.headers["content-disposition"]).toMatch(/filename="hydro-core-plants-\d{4}-\d{2}-\d{2}\.csv"/);
+    const [head, row] = res.body.replace("﻿", "").split("\r\n");
+    expect(head!.split(",")).toContain("name");
+    expect(row).toContain("Habanero");
+    expect((await api("GET", "/api/export/nope.csv")).statusCode).toBe(404);
+    expect((await api("GET", "/api/export/settings.csv")).body).not.toContain("tok-secret");
+  });
+
+  it("deleted notes stay out", async () => {
+    const kept = await ok("POST", `/api/plants/${plantId}/journal`, { text: "keep me" }, 201);
+    const gone = await ok("POST", `/api/plants/${plantId}/journal`, { text: "drop me" }, 201);
+    await ok("DELETE", `/api/plants/${plantId}/journal/${gone.id}`, undefined, 204);
+    const notes = (await ok("GET", "/api/export.json")).tables.journal.map((j: { id: string }) => j.id);
+    expect(notes).toContain(kept.id);
+    expect(notes).not.toContain(gone.id);
+  });
+});

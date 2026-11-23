@@ -3,7 +3,7 @@ import type { TestApp } from "./helpers.js";
 
 type Method = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 // The plain shape of an inject response, so the helper's type can be named.
-type Res = { statusCode: number; body: string; json: () => any };
+type Res = { statusCode: number; body: string; headers: Record<string, string | string[] | number | undefined>; json: () => any };
 
 /** Request helpers bound to one test app. */
 export function careApi(t: () => TestApp) {
