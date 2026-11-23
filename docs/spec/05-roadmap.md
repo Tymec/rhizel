@@ -5,7 +5,7 @@
 | M | Goal | Done when |
 |---|---|---|
 | M0 ✓ | Repo scaffold (done 2026-11-21) | pnpm workspace + CI + `packages/shared`. The other directories in the layout below appear with their milestone. CI typechecks and tests the TS packages (firmware envs join at M1). |
-| **MA** | **App v1 — plant manager** ([design](../superpowers/specs/2026-11-20-plant-app-v1-design.md)) | Compose stack (Postgres/Timescale + server) behind the reverse proxy over HTTPS. Rooms, racks, systems (incl. soil pots and DWC without a node), plants with timeline/photos/health/harvests, propagation + seed batches, species, care tasks + Today + daily digest via Gotify / PWA push / Discord, manual readings + dose log, healthchecks.io ping. Installable PWA, in daily use for the real plants. |
+| **MA** | **App v1 — plant manager** ([design](../superpowers/specs/2026-11-20-plant-app-v1-design.md)) | Compose stack (Postgres/Timescale + server) behind the reverse proxy over HTTPS. Rooms, racks, systems (incl. soil pots and DWC without a node), plants with timeline/photos/health/harvests, propagation + seed batches, species, care tasks + Today + daily digest via PWA push and Apprise services, manual readings + dose log, heartbeat link. Installable PWA, in daily use for the real plants. |
 | M1 | Unit node bench | DS18B20, pH (divider) and EC (time-multiplexed) read correctly. **pH stays stable with the EC probe and DS18B20 in the same water and the EC board switched off** (if not: galvanic isolation, 01 §2). XKC-Y25 verified **through the walls of every phase-1 container type**. Calibration persists. |
 | M2 | Protocol end to end | `packages/protocol` with v1 schemas + fixtures. Mosquitto added to the compose stack. The unit publishes; the server ingests into Timescale and shows the readings on its system in the app. |
 | M3 | Rack node + **safety bus** | Leak probes with open-circuit detection, floor sentinel, buzzer, bus master + a dummy member with a 12 V pump on a MOSFET. **Bus trip < 100 ms proven, and cable-pull = trip. Trip proven with the end-of-chain node and a worst-case trip part** (pinout §4). Master reboot = short `BUS_LOST`, no latch (WS-BUS-05). Maintenance mode (WS-MNT-*). Smart-plug proxy for light/pump, RTC light schedule, RJ11 dimming verified. |
@@ -48,7 +48,7 @@ hydro-core/
 | Q11 | Containment | Shallow tray per single container (T1). Tower and NFT get one tray each, sized by gravity-releasable + in-transit volume (T2). RDWC needs real containment, not sensors only (06 §2.1–2.2). |
 | Q12 | Nutrient line | Generic default: a 2-part A/B line, plus Cal-Mag if your water needs it (record yours in the build template). Doser channels 1–4 = A, B, pH-down, HOCl; ch 5 = Cal-Mag when needed. |
 | Q14 | Rack and trays | Size the rack from the trays (00 §2): N trays in a row need Σ(tray widths) of shelf, or split them across shelves. Trays are ≥ 5 cm bigger than each container on every side, measured at the tray floor (WS-CON-01). Check this in the build template. |
-| Q15 | Notifications | Gotify + PWA web push + optional Discord webhook; healthchecks.io as the dead-man switch (D7). ntfy dropped. |
+| Q15 | Notifications | PWA web push built in + Apprise services (Gotify, Discord, …), each choosing what it receives; a heartbeat link as the dead-man switch (D7). ntfy dropped. |
 | Q16 | Build order | App first (MA), then nodes and addons (D19). |
 
 ## Open questions

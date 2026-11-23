@@ -23,7 +23,7 @@ Delete the hints in *italics* as you fill things in.
 | Mains | *Voltage. A 30 mA RCD is required on the rack feed: is there one in your fuse box (30 mA / ΔI + a T button), or do you need a plug-in adapter? (05 Q8)* | 30 mA RCD on the rack feed (01 §3) |
 | Server host | *Any small amd64 box that runs Docker* | Resource budget in 04 §1 |
 | Network | *LAN only? How do you reach it remotely (VPN)? Reverse proxy + HTTPS?* | 04 §1 (HTTPS, base URL from config) |
-| Notifications | *Gotify / PWA push / Discord / healthchecks.io: which ones* | D7, WS-ALR-05 |
+| Notifications | *Web push devices; Apprise services (Gotify, Discord, ntfy, …) and what each receives; heartbeat watcher (healthchecks.io, Uptime Kuma, …)* | D7, WS-ALR-05 |
 | Timezone | *POSIX TZ string, e.g. `CET-1CEST,M3.5.0,M10.5.0/3`* | FW-TIME-01, quiet hours, digest |
 | Rack and trays | *Rack and shelf size; tray size per container (≥ 5 cm bigger on every side, measured at the floor). N trays in a row need Σ(tray widths) of shelf, so check the sum fits.* | WS-CON-01, 05 Q14 |
 

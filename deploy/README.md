@@ -57,6 +57,28 @@ The app never trusts proxy headers for **login**: identity always comes from its
 
 If port 8080 is already taken on the host, set `HOST_PORT` in `.env`. The app inside the container keeps using 8080.
 
+## Notifications
+
+Everything is set up in the app under **Settings › Notifications**. Each destination has **Send test** and shows its last result.
+
+**Web push** is built in. Open the app on each phone or computer that should get notifications and tap **This device**. It needs HTTPS (`PUBLIC_BASE_URL` must be `https://…`); on an iPhone, add the app to the home screen first. Android shows **Done** and **Snooze** buttons on the digest.
+
+**Other services go through Apprise** (Gotify, Discord, ntfy, Telegram, email and 100+ more). It is an optional container with no published port:
+
+1. Start it: `docker compose --profile apprise up -d`.
+2. Set `APPRISE_URL=http://apprise:8000` in `.env` and restart `server`.
+3. In Settings › Notifications › Services, tap **Add** and paste an Apprise link, for example:
+   - Gotify: `gotifys://gotify.example.org/<app token>` (`gotify://` without TLS)
+   - Discord: `discord://<webhook id>/<webhook token>` (the two parts of the webhook URL)
+   - ntfy: `ntfys://ntfy.sh/<topic>`
+   - Telegram: `tgram://<bot token>/<chat id>`
+
+   The [Apprise wiki](https://github.com/caronc/apprise/wiki) lists every service. Links are stored in the database, never shown again and left out of exports.
+
+Each device and service chooses what it **receives**: the daily digest, alerts (with sensor nodes, later), or everything.
+
+**Heartbeat.** Under Heartbeat, paste a link the server should call every few minutes, such as a healthchecks.io check (`https://hc-ping.com/<uuid>`) or an Uptime Kuma push monitor. If the calls stop (server, host or network down), that service alerts you through its own channels. An optional fail link (e.g. `https://hc-ping.com/<uuid>/fail`) is called once when a digest couldn't be sent anywhere. More options set the timeout, retries and the wait between retries.
+
 ## Backups
 
 `backup.sh` writes a database dump (`pg_dump`, custom format) and a tar of the photos volume to `./backups`, and keeps the newest 14 of each. The stack must be running. Run it nightly from cron:
@@ -101,5 +123,6 @@ Migrations run automatically on start. Take a backup first.
 |---|---|
 | `db` | `timescale/timescaledb` (the tag is pinned in `docker-compose.yml` and in `server/test/image.ts`, keep them the same), volume `db-data`, `shared_buffers=256MB`, 768 MB limit |
 | `server` | Node 22, runs as the non-root `node` user, volume `photos` at `/data/photos`, 512 MB limit, health check on `/api/health` |
+| `apprise` | optional (`--profile apprise`), `caronc/apprise` (tag pinned in `docker-compose.yml`), internal only, 256 MB limit; stateless — the links live in the app's database |
 
 The MQTT broker (Mosquitto) joins this stack at milestone M2.

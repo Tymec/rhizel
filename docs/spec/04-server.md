@@ -36,7 +36,7 @@ Node 22 LTS, TypeScript, Fastify, MQTT.js, Drizzle on Postgres/Timescale. Domain
 | `photos` | Upload, thumbnails, attach to plants, systems, vessels, batches, journal entries, health issues |
 | `config` | Builds `config/desired` (including `interlock_peers` derived from bindings, `rack_peers` from the rack assignment, and `tz` from the Settings timezone), tracks the reported rev |
 | `rules` | Targets, staleness, built-in alerts. Opens and closes alerts. |
-| `notify` | Channels: **Gotify**, **PWA web push**, **Discord webhook** (each optional, set in Settings, each with a **Send test**; at least one of Gotify or PWA push must be configured and test-sent before a node with a leak sensor or water mover can be adopted, WS-ALR-05; Discord is a mirror and doesn't count). Deep links into the app, dedup, quiet hours, daily digest, critical re-notify (WS-ALR-01). Pings **healthchecks.io** as the dead-man switch (WS-ALR-04). |
+| `notify` | Destinations: **PWA web push** per device (built in) and any number of **Apprise services** (Gotify, Discord, ntfy, … through the optional apprise-api container), each choosing what it receives (digest, alerts or everything) and each with a **Send test**. At least one destination receiving alerts must have a good send before a node with a leak sensor or water mover can be adopted (WS-ALR-05, `push_ready`). Deep links into the app, once-a-day dedup, quiet hours, daily digest, critical re-notify (WS-ALR-01). Calls a **heartbeat** link every N minutes as the dead-man switch (WS-ALR-04). |
 | `maintenance` | Log entries (incl. every dose: product, ml, volume, pH/EC before and after), manual readings, "days since" |
 | `care` | Care rules → tasks with due dates (refill, change, flush, clean, pH/EC adjust, calibrate, check, water, fertilize, repot, …) for systems, plants and propagation vessels, incl. **anything with no node** (§4a). Feeds the daily digest. |
 | `automation` | **Addon orchestration** (§5). Disabled entirely until an addon is adopted. |
@@ -81,6 +81,9 @@ maintenance(id, scope_type: system|reservoir|site|plant|vessel|device, scope_id,
 manual_reading(id, scope_type: system|reservoir|site|plant|vessel, scope_id, time, metric, value, note)   -- pen checks, systems without a node
 care_rule(id, scope_type: reservoir|site|plant|vessel|device|system, scope_id, kind, trigger jsonb, lead_time_s, enabled, source: template|user)
 task(id, rule_id?, scope_type, scope_id, kind, due_at, state: open|done|snoozed|skipped, snoozed_until?, text, suggestion jsonb, done_at?, maintenance_id?)
+push_device(id, endpoint unique, p256dh, auth, label, topics jsonb, created_at, ok_at?, error?, error_at?)   -- web push; 404/410 from the push service deletes the row
+notify_target(id, name, url, topics jsonb, enabled, ok_at?, error?, error_at?)   -- an Apprise service; url is secret (never returned, never exported)
+notify_log(key, state: sent|empty|failed, attempts, updated_at, detail jsonb)   -- key "digest:<local date>": one digest a day
 calibration(id, device_id, entity_id, time, points jsonb, slope_pct?)
 safety_test(id, device_id, entity_id, time, result)                   -- WS-VER-02
 commissioning(id, system_id?, device_id?, kind: leak_test|t2_worksheet|sensor_checklist, passed_at, note, data jsonb)   -- exactly one of system_id/device_id is set. System items: `leak_test` (WS-VER-01 wet test) and `t2_worksheet` (T2 containment exists + §8 worksheet done, M7). Device items: `sensor_checklist` (WS-VER-01b). `data` holds e.g. `{ own_alarm: true }` for an off-rack `static` leak test. A leak test is **stale** when it predates the latest container change or the latest return to `commissioning` (06 WS-VER-01): a re-entry to `static` from `none` needs a new one, while a container change on an `active` system only shows a re-test warning. Created in full by app v1; `device_id` is unused until M5
@@ -147,8 +150,8 @@ Tells the user **what to do and when** for every reservoir, plant and node. It a
 **Notifications** (through `notify`)
 - **Daily digest** at a user-chosen time: everything due today, with overdue items first. This is the "What should I do today?" list.
 - Sensor-driven tasks at `warning` go out immediately. Critical problems stay alerts (§4), never tasks.
-- Every notification **deep-links** to the task, where Done is one tap (with an optional quick-log form for values). **PWA push on Android** also shows Done · Snooze 1 d buttons; Gotify and Discord can't.
-- Overdue tasks come back in the next digest. After a configurable number of days they become a `warning`.
+- Every notification **deep-links** to the task, where Done is one tap (with an optional quick-log form for values). **PWA push on Android** also shows Done · Snooze 1 d buttons; Apprise services can't.
+- Overdue tasks come back in the next digest. After a configurable number of days (`escalate_after_days`, default 3) they become a `warning`: in v1 that is the digest's priority (Apprise type `warning`, web push urgency `high`, the title counts the late ones), never extra messages.
 - Reminders respect quiet hours. They're never critical.
 
 **Learning:** estimate triggers use the maintenance and manual-reading history (litres added vs days between refills), smoothed with an exponential moving average so they follow the seasons. The more you log, the better the "due" dates get.
@@ -192,4 +195,4 @@ React + Vite, react-three-fiber + drei, TanStack Query, uPlot. Live updates over
 
 - Ingest ≥ 50 nodes × 20 entities at 1 msg/s.
 - UI latency < 2 s from publish.
-- Server or broker down → nodes keep every safety function. Automation and history pause. The dead-man alert comes from **healthchecks.io** when the server's pings stop (WS-ALR-04).
+- Server or broker down → nodes keep every safety function. Automation and history pause. The dead-man alert comes from the **heartbeat** watcher (e.g. healthchecks.io) when the server's calls stop (WS-ALR-04).
