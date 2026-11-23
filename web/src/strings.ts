@@ -436,6 +436,14 @@ export const strings = {
     },
     pushOn: (n: number) => (n === 1 ? "Push works on 1 device" : `Push works on ${n} devices`),
   },
+  exportData: {
+    everything: "Everything (JSON)",
+    everythingHint: "Every plant, place, log and setting in one file",
+    spreadsheets: "Spreadsheets (CSV)",
+    csv: { plants: "Plants", harvests: "Harvests", maintenance: "Care log", readings: "Readings", journal: "Notes" },
+    csvName: (label: string) => `${label} (CSV)`,
+    photos: "Photos aren't included. The backup keeps them.",
+  },
   notify: {
     when: "When",
     digest: "Daily digest",

@@ -703,3 +703,6 @@ a.button-main { display: grid; place-items: center; text-decoration: none; }
 .dialog .sheet-foot .sheet-buttons .button-primary { min-height: 46px; padding: 0 20px; }
 .sheet-remove { justify-self: center; }
 .notify-times { display: flex; align-items: center; gap: 8px; }
+.export-main { color: var(--text); }
+.export-main > svg, .export-row > svg { color: var(--accent); flex: none; }
+.export-row { min-height: 52px; }

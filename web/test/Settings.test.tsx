@@ -57,4 +57,22 @@ describe("Settings", () => {
     expect(screen.getByRole("button", { name: "Light" })).toHaveAttribute("aria-pressed", "true");
     expect(document.documentElement.dataset.theme).toBe("light");
   });
+
+  it("export links", async () => {
+    renderAt(<Settings section="export" />, { path: "/settings/export", url: "/settings/export" });
+    const json = screen.getByRole("link", { name: /Everything \(JSON\)/ });
+    expect(json).toHaveAttribute("href", "/api/export.json");
+    expect(json).toHaveAttribute("download");
+    const care = screen.getByRole("link", { name: "Care log (CSV)" });
+    expect(care).toHaveAttribute("href", "/api/export/maintenance.csv");
+    expect(care).toHaveAttribute("download");
+    expect(screen.getByRole("link", { name: "Notes (CSV)" })).toHaveAttribute("href", "/api/export/journal.csv");
+    expect(screen.getByText(strings.exportData.photos)).toBeInTheDocument();
+  });
+
+  it("phone: Export is in the section list", () => {
+    mockApi({ "GET /api/notify": notify });
+    renderAt(<Settings />, { path: "/settings", url: "/settings" });
+    expect(within(screen.getByRole("navigation", { name: strings.pages.settings })).getByRole("link", { name: /Export/ })).toHaveAttribute("href", "/settings/export");
+  });
 });

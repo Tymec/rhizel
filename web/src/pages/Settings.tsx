@@ -6,16 +6,18 @@ import { Icon, type IconName } from "../components/icons";
 import { PageTitle, TopBar } from "../components/kit";
 import { strings } from "../strings";
 import { useWide } from "../useWide";
+import { Export } from "./settings/Export";
 import { General } from "./settings/General";
 import { Notifications } from "./settings/Notifications";
 import { SpeciesList } from "./Species";
 
-export type SettingsSection = "general" | "notifications" | "species";
+export type SettingsSection = "general" | "notifications" | "species" | "export";
 
 const SECTIONS: { key: SettingsSection; icon: IconName }[] = [
   { key: "general", icon: "settings" },
   { key: "notifications", icon: "bell" },
   { key: "species", icon: "plants" },
+  { key: "export", icon: "download" },
 ];
 
 /**
@@ -43,7 +45,7 @@ export function Settings({ section }: { section?: SettingsSection }) {
 
 function Section({ name }: { name: SettingsSection }) {
   if (name === "species") return <SpeciesList />;
-  const body = name === "general" ? <General /> : <Notifications />;
+  const body = name === "general" ? <General /> : name === "notifications" ? <Notifications /> : <Export />;
   return <SectionPage title={strings.settings.sections[name]}>{body}</SectionPage>;
 }
 

@@ -113,6 +113,7 @@ export const router = createBrowserRouter([
       { path: "/settings/general", element: <Settings section="general" /> },
       { path: "/settings/notifications", element: <Settings section="notifications" /> },
       { path: "/settings/species", element: <Settings section="species" /> },
+      { path: "/settings/export", element: <Settings section="export" /> },
       { path: "/settings/species/new", element: <NewSpecies /> },
       { path: "/settings/species/:id", element: <SpeciesDetail /> },
       { path: "*", element: <NotFound /> },
