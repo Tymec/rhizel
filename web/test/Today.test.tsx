@@ -153,4 +153,33 @@ describe("Quick log", () => {
     await user.click(await screen.findByRole("button", { name: /^Water/ }));
     await waitFor(() => expect(calls.find((c) => c.method === "POST")?.body).toEqual({ scope_type: "system", scope_id: pot.id, kind: "water" }));
   });
+
+  it("two quick dones don't bring the second back while it's saving", async () => {
+    const user = userEvent.setup();
+    const gates: Record<string, () => void> = {};
+    const posted: string[] = [];
+    let list = [task("rule:a", "top_up", today, "overdue"), task("rule:d", "clean", today, "overdue")];
+    const done = (id: string, m: string) => async () => {
+      posted.push(id);
+      await new Promise<void>((r) => (gates[id] = r));
+      list = list.filter((t) => t.id !== id);
+      return { maintenance_id: m };
+    };
+    mockApi({
+      "GET /api/tasks": () => list,
+      "GET /api/settings": { timezone: "UTC" },
+      "POST /api/tasks/rule:a/done": done("rule:a", "m1"),
+      "POST /api/tasks/rule:d/done": done("rule:d", "m2"),
+    });
+    renderAt(<Today />, { path: "/", url: "/" });
+    const second = await screen.findByRole("button", { name: "Done: Clean · DWC tote A" });
+    await user.click(screen.getByRole("button", { name: "Done: Top up · DWC tote A" }));
+    await user.click(second);
+    await waitFor(() => expect(posted).toEqual(["rule:a", "rule:d"]));
+    gates["rule:a"]!();
+    await new Promise((r) => setTimeout(r, 300));
+    expect(screen.queryByRole("button", { name: "Done: Clean · DWC tote A" })).toBeNull();
+    gates["rule:d"]!();
+    expect(await screen.findByText(strings.today.allDone)).toBeInTheDocument();
+  });
 });

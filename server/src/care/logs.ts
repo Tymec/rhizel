@@ -1,5 +1,5 @@
 import { type CareKind, type CareScope, type MaintenanceInput, RESERVOIR_KINDS, READING_METRICS, type ReadingInput, type ReadingMetric } from "@hydrocore/shared";
-import { and, desc, eq, isNull } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull } from "drizzle-orm";
 import { careRule, location, maintenance, manualReading, placement, plant, site, system, vessel } from "../db/schema.js";
 import { NotFoundError } from "../errors.js";
 import type { Executor } from "../places/service.js";
@@ -24,6 +24,43 @@ export async function assertScope(tx: Executor, type: CareScope, id: string): Pr
   const home = await plantHome(tx, id);
   const room = home ? (await assertScope(tx, home.type, home.id)).room : "";
   return { type, id, name: row.name, room, live: row.status === "alive" };
+}
+
+/** assertScope for many scopes at once (task lists, summaries), plus each plant's home. Keyed "type:id". */
+export async function scopeInfos(tx: Executor, scopes: ScopeRef[]): Promise<{ info: Map<string, ScopeInfo>; homes: Map<string, ScopeRef> }> {
+  const ids = (t: CareScope) => scopes.filter((s) => s.type === t).map((s) => s.id);
+  const plantIds = ids("plant");
+  const homes = new Map<string, ScopeRef>();
+  const plants = plantIds.length ? await tx.select({ id: plant.id, name: plant.name, status: plant.status }).from(plant).where(inArray(plant.id, plantIds)) : [];
+  const placed = plantIds.length
+    ? await tx
+        .select({ plantId: placement.plantId, systemId: site.systemId, vesselId: placement.vesselId })
+        .from(placement)
+        .leftJoin(site, eq(site.id, placement.siteId))
+        .where(and(inArray(placement.plantId, plantIds), isNull(placement.validTo)))
+    : [];
+  for (const p of placed) {
+    if (p.systemId) homes.set(p.plantId, { type: "system", id: p.systemId });
+    else if (p.vesselId) homes.set(p.plantId, { type: "vessel", id: p.vesselId });
+  }
+  const homeIds = (t: CareScope) => [...homes.values()].filter((h) => h.type === t).map((h) => h.id);
+  const sysIds = [...new Set([...ids("system"), ...homeIds("system")])];
+  const vesIds = [...new Set([...ids("vessel"), ...homeIds("vessel")])];
+  const systems = sysIds.length
+    ? await tx.select({ id: system.id, name: system.name, status: system.status, room: location.name }).from(system).innerJoin(location, eq(location.id, system.locationId)).where(inArray(system.id, sysIds))
+    : [];
+  const vessels = vesIds.length
+    ? await tx.select({ id: vessel.id, name: vessel.name, status: vessel.status, room: location.name }).from(vessel).innerJoin(location, eq(location.id, vessel.locationId)).where(inArray(vessel.id, vesIds))
+    : [];
+  const info = new Map<string, ScopeInfo>();
+  for (const r of systems) info.set(`system:${r.id}`, { type: "system", id: r.id, name: r.name, room: r.room, live: r.status !== "retired" });
+  for (const r of vessels) info.set(`vessel:${r.id}`, { type: "vessel", id: r.id, name: r.name, room: r.room, live: r.status === "active" });
+  for (const p of plants) {
+    const h = homes.get(p.id);
+    const room = h ? (info.get(`${h.type}:${h.id}`)?.room ?? "") : "";
+    info.set(`plant:${p.id}`, { type: "plant", id: p.id, name: p.name, room, live: p.status === "alive" });
+  }
+  return { info, homes };
 }
 
 /** The system (site placement) or vessel a plant lives in now, if any. */
@@ -114,4 +151,18 @@ export async function latestReadings(tx: Executor, type: CareScope, id: string):
     .where(and(eq(manualReading.scopeType, type), eq(manualReading.scopeId, id)))
     .orderBy(manualReading.metric, desc(manualReading.time));
   return Object.fromEntries(rows.map((r) => [r.metric, { value: r.value, time: r.time.toISOString() }]));
+}
+
+/** latestReadings of every scope in one query. Keyed "type:id". */
+export async function latestReadingsAll(tx: Executor): Promise<Map<string, LatestReadings>> {
+  const rows = await tx
+    .selectDistinctOn([manualReading.scopeType, manualReading.scopeId, manualReading.metric])
+    .from(manualReading)
+    .orderBy(manualReading.scopeType, manualReading.scopeId, manualReading.metric, desc(manualReading.time));
+  const out = new Map<string, LatestReadings>();
+  for (const r of rows) {
+    const k = `${r.scopeType}:${r.scopeId}`;
+    out.set(k, { ...out.get(k), [r.metric]: { value: r.value, time: r.time.toISOString() } });
+  }
+  return out;
 }

@@ -57,7 +57,7 @@ import { EntrySheet, type Filter, FILTERS } from "./History";
 import { CountUp } from "../components/CountUp";
 import { type Scope, useCareStatus } from "../api/careQueries";
 import { CareTiles, useCareLogger } from "../components/care/CareTiles";
-import { CARE_ICON, careSub, kindLabel } from "../components/care/careWords";
+import { CARE_ICON, careSub, kindLabel, useToday } from "../components/care/careWords";
 import { ReadingsCard } from "../components/care/ReadingsCard";
 
 const NO_HARVEST: readonly string[] = ["germinating", "rooting", "seedling"];
@@ -327,12 +327,13 @@ const MORE_EXTRAS: Record<Scope["type"], readonly CareKind[]> = {
 /** More…: every care kind of the plant's scopes not on the tiles, no-reminder ones included. */
 function MoreCare({ scope, onPick }: { scope: Scope; onPick: (t: { scope: Scope; place: string; kind: CareKind; text?: string | null }) => void }) {
   const status = useCareStatus(scope);
+  const today = useToday();
   return (
     <div className="care-more">
       {(status.data ?? []).map((g) => {
         const shown = new Set(g.kinds.map((k) => `${k.kind}:${k.text ?? ""}`));
         const items = [
-          ...g.kinds.filter((k) => !primaryCare(k.kind, g.scope)).map((k) => ({ kind: k.kind, text: k.text, sub: careSub(k) })),
+          ...g.kinds.filter((k) => !primaryCare(k.kind, g.scope)).map((k) => ({ kind: k.kind, text: k.text, sub: careSub(k, today) })),
           ...MORE_EXTRAS[g.scope.type].filter((kind) => !shown.has(`${kind}:`)).map((kind) => ({ kind, text: null as string | null, sub: "" })),
         ];
         if (!items.length) return null;

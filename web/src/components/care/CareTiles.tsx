@@ -7,7 +7,7 @@ import { errorText } from "../SaveForm";
 import { Tile } from "../Tile";
 import { useToast } from "../Toast";
 import { CareSheet, type CareValues } from "./CareSheet";
-import { CARE_ICON, careSub, isOneTap, kindLabel, tileStatus } from "./careWords";
+import { CARE_ICON, careSub, isOneTap, kindLabel, tileStatus, useToday } from "./careWords";
 
 type Target = { scope: Scope; place: string; kind: CareKind; text?: string | null };
 
@@ -56,6 +56,7 @@ export function useCareLogger(): { log: (t: Target) => void; sheet: ReactNode } 
 /** Care tiles of a scope (and, for a plant, of its system or vessel), each with its last-done or due line and mark (UI design §6.3, §7). */
 export function CareTiles({ scope, only, extra }: { scope: Scope; only?: (kind: CareKind, scope: Scope) => boolean; extra?: ReactNode }) {
   const status = useCareStatus(scope);
+  const today = useToday();
   const { log, sheet } = useCareLogger();
   const home = status.data?.find((g) => g.scope.type === "system" && scope.type === "plant");
   const sharing = usePlants(home ? { system_id: home.scope.id } : {});
@@ -76,7 +77,7 @@ export function CareTiles({ scope, only, extra }: { scope: Scope; only?: (kind: 
                 key={k.rule_id ?? k.kind}
                 icon={CARE_ICON[k.kind]}
                 label={kindLabel(k.kind, k.text)}
-                sub={careSub(k)}
+                sub={careSub(k, today)}
                 status={tileStatus(k)}
                 onClick={() => log({ scope: g.scope, place: g.scope.name, kind: k.kind, text: k.text })}
               />

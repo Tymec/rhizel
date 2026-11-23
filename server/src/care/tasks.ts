@@ -20,12 +20,12 @@ import { and, desc, eq, inArray, isNull, ne, or, sql } from "drizzle-orm";
 import type { Config } from "../config.js";
 import type { Db } from "../db/client.js";
 import { careRule, maintenance, placement, plant, plantStage, reservoir, site, species, system, task, vessel } from "../db/schema.js";
-import { HttpError, NotFoundError } from "../errors.js";
+import { ConflictError, HttpError, NotFoundError } from "../errors.js";
 import type { Executor } from "../places/service.js";
 import { todayIn } from "../plants/service.js";
 import { timezoneFor } from "../settings/service.js";
-import { addMaintenance, addReading, assertScope, latestReadings, plantHome, type ScopeInfo, type ScopeRef } from "./logs.js";
-import { scopeCare } from "./rules.js";
+import { addMaintenance, addReading, latestReadings, latestReadingsAll, type ScopeRef, scopeInfos } from "./logs.js";
+import { scopeCareAll } from "./rules.js";
 
 const order = (k: string) => CARE_KINDS.indexOf(k as CareKind);
 const RANK: Record<CareState, number> = { overdue: 0, soon: 1, ok: 2, none: 3 };
@@ -42,82 +42,101 @@ async function liveScopes(db: Executor): Promise<ScopeRef[]> {
 
 const halfLitres = (l: number) => Math.max(0.5, Math.round(l * 2) / 2);
 const litres = (l: number) => `about ${Number.isInteger(l) ? l : l.toFixed(1)} L`;
+const key = (s: ScopeRef) => `${s.type}:${s.id}`;
 
-/** "about 3.5 L": the last top-up's litres, else 10 % of the reservoir (04 §4a amounts). */
-async function topUpHint(db: Executor, scope: ScopeRef): Promise<string | null> {
-  const [last] = await db
-    .select({ data: maintenance.data })
+/** "about 3.5 L": the last top-up's litres, else 10 % of the reservoir (04 §4a amounts). Two queries for every scope. */
+async function topUpHints(db: Executor): Promise<(s: ScopeRef) => string | null> {
+  const last = await db
+    .selectDistinctOn([maintenance.scopeType, maintenance.scopeId], { scopeType: maintenance.scopeType, scopeId: maintenance.scopeId, data: maintenance.data })
     .from(maintenance)
-    .where(and(eq(maintenance.scopeType, scope.type), eq(maintenance.scopeId, scope.id), eq(maintenance.kind, "top_up"), sql`${maintenance.data} ? 'litres'`))
-    .orderBy(desc(maintenance.time))
-    .limit(1);
-  const l = Number((last?.data as { litres?: number } | undefined)?.litres);
-  if (l > 0) return litres(halfLitres(l));
-  if (scope.type !== "system") return null;
-  const [res] = await db.select({ volume: reservoir.volumeL }).from(reservoir).where(eq(reservoir.systemId, scope.id));
-  return res?.volume ? litres(halfLitres(res.volume * 0.1)) : null;
+    .where(and(eq(maintenance.kind, "top_up"), sql`${maintenance.data} ? 'litres'`))
+    .orderBy(maintenance.scopeType, maintenance.scopeId, desc(maintenance.time));
+  const volumes = await db.select({ systemId: reservoir.systemId, volume: reservoir.volumeL }).from(reservoir);
+  const lastL = new Map(last.map((r) => [`${r.scopeType}:${r.scopeId}`, Number((r.data as { litres?: number }).litres)]));
+  const volume = new Map(volumes.map((r) => [r.systemId, r.volume]));
+  return (s) => {
+    const l = lastL.get(key(s));
+    if (l && l > 0) return litres(halfLitres(l));
+    if (s.type !== "system") return null;
+    const v = volume.get(s.id);
+    return v ? litres(halfLitres(v * 0.1)) : null;
+  };
 }
 
 type ListOpts = { days: number; now?: Date };
+type Collected = { tasks: TaskView[]; scopes: ScopeRef[]; homes: Map<string, ScopeRef> };
 
-/** Interval tasks derived from the rules plus open one-off and reading tasks, due by today + `days` (plan 3). */
-export async function listTasks(db: Executor, config: Config, { days, now = new Date() }: ListOpts): Promise<TaskView[]> {
+/** The task list plus what it was built from, loaded in a fixed number of queries (no per-scope round trips). */
+async function collectTasks(db: Executor, config: Config, { days, now = new Date() }: ListOpts): Promise<Collected> {
   const tz = await timezoneFor(db, config);
   const today = todayIn(tz, now);
   const until = addDays(today, days);
+  const scopes = await liveScopes(db);
+  const [cares, { info, homes }, hint, rows] = await Promise.all([
+    scopeCareAll(db, scopes, tz, today),
+    scopeInfos(db, scopes),
+    topUpHints(db),
+    db.select().from(task).where(or(eq(task.state, "open"), eq(task.state, "snoozed"))),
+  ]);
   const out: TaskView[] = [];
-  const info = new Map<string, ScopeInfo>();
-  const scopeInfo = async (s: ScopeRef) => {
-    const k = `${s.type}:${s.id}`;
-    if (!info.has(k)) info.set(k, await assertScope(db, s.type, s.id));
-    return info.get(k)!;
-  };
-  const view = async (s: ScopeRef, t: Omit<TaskView, "scope" | "state" | "late_days">): Promise<TaskView> => {
-    const i = await scopeInfo(s);
+  const view = (s: ScopeRef, t: Omit<TaskView, "scope" | "state" | "late_days">): TaskView => {
+    const i = info.get(key(s))!;
     return { ...t, scope: { type: s.type, id: s.id, name: i.name, room: i.room }, state: careState(t.due, today), late_days: Math.max(0, daysBetween(t.due, today)) };
   };
 
-  const scopes = await liveScopes(db);
   for (const s of scopes) {
-    const { kinds } = await scopeCare(db, s, tz, today);
-    for (const k of kinds) {
+    for (const k of cares.get(key(s))!.kinds) {
       if (!k.rule_id || !k.due || k.due > until) continue;
-      out.push(await view(s, { id: `rule:${k.rule_id}`, kind: k.kind, text: k.text, due: k.due, hint: k.kind === "top_up" ? await topUpHint(db, s) : null, source: "rule" }));
+      out.push(view(s, { id: `rule:${k.rule_id}`, kind: k.kind, text: k.text, due: k.due, hint: k.kind === "top_up" ? hint(s) : null, source: "rule" }));
     }
   }
 
-  const live = new Set(scopes.map((s) => `${s.type}:${s.id}`));
-  const rows = await db.select().from(task).where(or(eq(task.state, "open"), eq(task.state, "snoozed")));
+  const live = new Set(scopes.map(key));
   for (const r of rows) {
     const s = { type: r.scopeType as CareScope, id: r.scopeId };
-    if (!live.has(`${s.type}:${s.id}`)) continue;
+    if (!live.has(key(s))) continue;
     const due = r.snoozedUntil && r.snoozedUntil > r.due ? r.snoozedUntil : r.due;
     if (due > until) continue;
     const reading = r.source === "reading";
-    out.push(await view(s, { id: r.id, kind: r.kind as CareKind, text: reading ? null : r.text, due, hint: reading ? r.text : null, source: r.source as "reading" | "one_off" }));
+    out.push(view(s, { id: r.id, kind: r.kind as CareKind, text: reading ? null : r.text, due, hint: reading ? r.text : null, source: r.source as "reading" | "one_off" }));
   }
-  return out.sort((a, b) => a.due.localeCompare(b.due) || order(a.kind) - order(b.kind));
+  out.sort((a, b) => a.due.localeCompare(b.due) || order(a.kind) - order(b.kind));
+  return { tasks: out, scopes, homes };
+}
+
+/** Interval tasks derived from the rules plus open one-off and reading tasks, due by today + `days` (plan 3). */
+export async function listTasks(db: Executor, config: Config, opts: ListOpts): Promise<TaskView[]> {
+  return (await collectTasks(db, config, opts)).tasks;
 }
 
 // ------------------------------------------------------------------------------- done / snooze / skip
 
 type Found = { rule: typeof careRule.$inferSelect; row?: undefined } | { row: typeof task.$inferSelect; rule?: undefined };
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** A task id is "rule:<uuid>" or a task uuid; anything else is simply not found (never a database error). */
 async function findTask(db: Executor, id: string): Promise<Found> {
   if (id.startsWith("rule:")) {
     const ruleId = id.slice(5);
-    const [rule] = /^[0-9a-f-]{36}$/.test(ruleId) ? await db.select().from(careRule).where(eq(careRule.id, ruleId)) : [];
+    const [rule] = UUID.test(ruleId) ? await db.select().from(careRule).where(eq(careRule.id, ruleId)) : [];
     if (!rule) throw new NotFoundError("No such task");
     return { rule };
   }
-  const [row] = /^[0-9a-f-]{36}$/.test(id) ? await db.select().from(task).where(eq(task.id, id)) : [];
+  const [row] = UUID.test(id) ? await db.select().from(task).where(eq(task.id, id)) : [];
   if (!row) throw new NotFoundError("No such task");
   return { row };
+}
+
+/** Done, snooze and skip act on open tasks only; a second tap on a finished one is refused. */
+function assertOpen(found: Found): void {
+  if (found.row && found.row.state !== "open" && found.row.state !== "snoozed") throw new ConflictError("That task is already done");
 }
 
 export async function completeTask(db: Db, config: Config, id: string, input: DoneInput): Promise<{ maintenance_id?: string; reading_entry_id?: string }> {
   return db.transaction(async (tx) => {
     const found = await findTask(tx, id);
+    assertOpen(found);
     const src = found.rule ?? found.row;
     const scope = { scope_type: src.scopeType as CareScope, scope_id: src.scopeId };
     let result: { maintenance_id?: string; reading_entry_id?: string };
@@ -138,6 +157,7 @@ export async function completeTask(db: Db, config: Config, id: string, input: Do
 
 export async function snoozeTask(db: Executor, config: Config, id: string, days: number): Promise<void> {
   const found = await findTask(db, id);
+  assertOpen(found);
   const until = addDays(todayIn(await timezoneFor(db, config)), days);
   if (found.rule) await db.update(careRule).set({ snoozedUntil: until }).where(eq(careRule.id, found.rule.id));
   // A snoozed one-off stays open (snoozed_until hides it), so a reading can still find and close it.
@@ -147,11 +167,11 @@ export async function snoozeTask(db: Executor, config: Config, id: string, days:
 /** Skip this time: an interval restarts from today; a one-off task is dropped. */
 export async function skipTask(db: Executor, id: string): Promise<void> {
   const found = await findTask(db, id);
+  assertOpen(found);
   if (found.rule) await db.update(careRule).set({ anchorAt: new Date(), snoozedUntil: null }).where(eq(careRule.id, found.rule.id));
   else await db.update(task).set({ state: "skipped" }).where(eq(task.id, found.row.id));
 }
 
-/** Undo of a done one-off task: deleting its log entry opens it again. */
 /** After a reading is deleted (Undo), the adjust tasks follow the latest reading that is left. */
 export async function recheckReadings(db: Executor, config: Config, scope: ScopeRef): Promise<void> {
   const latest = await latestReadings(db, scope.type, scope.id);
@@ -160,8 +180,21 @@ export async function recheckReadings(db: Executor, config: Config, scope: Scope
   await checkReadingTargets(db, config, scope, values, cleared);
 }
 
+/**
+ * Undo of a done one-off task: deleting its log entry opens it again. A reading-triggered task stays done
+ * when a newer reading has already opened another one for the same scope and kind (only one may be open).
+ */
 export async function reopenTaskFor(db: Executor, maintenanceId: string): Promise<void> {
-  await db.update(task).set({ state: "open", doneAt: null, maintenanceId: null }).where(eq(task.maintenanceId, maintenanceId));
+  const [row] = await db.select().from(task).where(eq(task.maintenanceId, maintenanceId));
+  if (!row) return;
+  if (row.source === "reading") {
+    const [newer] = await db
+      .select({ id: task.id })
+      .from(task)
+      .where(and(eq(task.scopeType, row.scopeType), eq(task.scopeId, row.scopeId), eq(task.kind, row.kind), eq(task.source, "reading"), eq(task.state, "open")));
+    if (newer) return void (await db.update(task).set({ maintenanceId: null }).where(eq(task.id, row.id)));
+  }
+  await db.update(task).set({ state: "open", doneAt: null, maintenanceId: null }).where(eq(task.id, row.id));
 }
 
 // ---------------------------------------------------------------------------------- reading targets
@@ -229,35 +262,27 @@ export async function checkReadingTargets(
 
 // ----------------------------------------------------------------------------------------- summary
 
-type Worst = { kind: CareKind; state: CareState; due: string } | null;
+type Worst = { kind: CareKind; text: string | null; state: CareState; due: string } | null;
 export type CareSummary = Record<string, { worst: Worst; due_count: number; reading: { ph?: number; ec?: number; time: string } | null }>;
 
 /** Per live scope: the most urgent care, how many are due, and the last reading (Places, Plants, Propagate; UI design §7). */
 export async function careSummary(db: Executor, config: Config, now = new Date()): Promise<CareSummary> {
-  const tasks = await listTasks(db, config, { days: 365, now });
+  const [{ tasks, scopes, homes }, readings] = await Promise.all([collectTasks(db, config, { days: 365, now }), latestReadingsAll(db)]);
   const byScope = new Map<string, TaskView[]>();
-  for (const t of tasks) byScope.set(`${t.scope.type}:${t.scope.id}`, [...(byScope.get(`${t.scope.type}:${t.scope.id}`) ?? []), t]);
+  for (const t of tasks) byScope.set(key(t.scope), [...(byScope.get(key(t.scope)) ?? []), t]);
   const sumOf = (list: TaskView[]) => {
     const sorted = [...list].sort((a, b) => RANK[a.state] - RANK[b.state] || a.due.localeCompare(b.due) || order(a.kind) - order(b.kind));
     const w = sorted[0];
-    return { worst: w ? { kind: w.kind, state: w.state, due: w.due } : null, due_count: list.filter((t) => t.state === "overdue").length };
+    return { worst: w ? { kind: w.kind, text: w.kind === "custom" ? w.text : null, state: w.state, due: w.due } : null, due_count: list.filter((t) => t.state === "overdue").length };
   };
   const out: CareSummary = {};
-  for (const s of await liveScopes(db)) {
-    const own = byScope.get(`${s.type}:${s.id}`) ?? [];
-    let list = own;
-    let readingScope: ScopeRef = s;
-    if (s.type === "plant") {
-      const home = await plantHome(db, s.id);
-      if (home) {
-        list = [...own, ...(byScope.get(`${home.type}:${home.id}`) ?? [])];
-        readingScope = home;
-      }
-    }
-    const r = await latestReadings(db, readingScope.type, readingScope.id);
+  for (const s of scopes) {
+    const home = s.type === "plant" ? homes.get(s.id) : undefined;
+    const list = home ? [...(byScope.get(key(s)) ?? []), ...(byScope.get(key(home)) ?? [])] : (byScope.get(key(s)) ?? []);
+    const r = readings.get(key(home ?? s)) ?? {};
     const times = Object.values(r).map((x) => x.time);
     const reading = times.length ? { ...(r.ph && { ph: r.ph.value }), ...(r.ec && { ec: r.ec.value }), time: times.sort().at(-1)! } : null;
-    out[`${s.type}:${s.id}`] = { ...sumOf(list), reading };
+    out[key(s)] = { ...sumOf(list), reading };
   }
   return out;
 }

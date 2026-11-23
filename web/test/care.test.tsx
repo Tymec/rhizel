@@ -3,6 +3,7 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CareTiles } from "../src/components/care/CareTiles";
+import { todayIn } from "../src/components/care/careWords";
 import { strings } from "../src/strings";
 import { SYS_ID, system } from "./fixtures";
 import { httpError, mockApi, renderAt } from "./render";
@@ -105,5 +106,14 @@ describe("care tiles", () => {
     await userEvent.click(await tile(strings.careKinds.reservoir_change!));
     const dialog = await screen.findByRole("dialog");
     await waitFor(() => expect(within(dialog).getByTestId("stepper-litres-value")).toHaveTextContent("18.0"));
+  });
+});
+
+describe("today", () => {
+  it("is counted in the settings timezone, the device's when it's unknown", () => {
+    const now = new Date("2026-11-22T11:00:00Z");
+    expect(todayIn("Pacific/Kiritimati", now)).toBe("2026-11-23");
+    expect(todayIn("Etc/GMT+12", now)).toBe("2026-11-21");
+    expect(todayIn("Not/AZone", now)).toBe(now.toLocaleDateString("sv"));
   });
 });

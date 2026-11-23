@@ -1,5 +1,5 @@
 import { addDays } from "@hydrocore/shared";
-import { and, eq } from "drizzle-orm";
+import { and, eq, ne } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { listTasks } from "../src/care/tasks.js";
 import { careRule } from "../src/db/schema.js";
@@ -8,7 +8,7 @@ import { careApi } from "./careHelpers.js";
 import { makeTestApp, type TestApp } from "./helpers.js";
 
 let t: TestApp;
-const { ok, room, tote, plant, vessel } = careApi(() => t);
+const { api, ok, room, tote, plant, vessel } = careApi(() => t);
 let roomId: string;
 beforeAll(async () => {
   t = await makeTestApp({ species: true });
@@ -180,5 +180,44 @@ describe("tasks", () => {
     await ok("POST", `/api/tasks/${task!.id}/snooze`, { days: 3 }, 204);
     await ok("POST", "/api/maintenance", { scope_type: "vessel", scope_id: v.id, kind: "mist" }, 201);
     expect((await forScope(v.id, 1)).find((x) => x.kind === "mist")?.due).toBe(addDays(today(), 1));
+  });
+
+  it("malformed task ids are not found", async () => {
+    for (const id of ["------------------------------------", "rule:------------------------------------", "rule:nope", "x"])
+      expect((await api("POST", `/api/tasks/${id}/skip`)).statusCode).toBe(404);
+  });
+
+  it("a finished one-off task can't be done again", async () => {
+    const sys = await tote(roomId);
+    await plant({ type: "site", id: sys.sites[0]!.id });
+    await ok("POST", "/api/readings", { scope_type: "system", scope_id: sys.id, ph: 6.8 }, 201);
+    const [adj] = (await forScope(sys.id, 0)).filter((x) => x.kind === "ph_adjust");
+    await ok("POST", `/api/tasks/${adj!.id}/done`, {}, 201);
+    for (const a of ["done", "skip"]) expect((await api("POST", `/api/tasks/${adj!.id}/${a}`, {})).statusCode).toBe(409);
+    expect((await api("POST", `/api/tasks/${adj!.id}/snooze`, { days: 1 })).statusCode).toBe(409);
+    const log = await ok("GET", `/api/maintenance?scope_type=system&scope_id=${sys.id}&kind=ph_adjust`);
+    expect(log).toHaveLength(1);
+  });
+
+  it("undo of a done adjust task keeps one open when a newer reading opened another", async () => {
+    const sys = await tote(roomId);
+    await plant({ type: "site", id: sys.sites[0]!.id });
+    await ok("POST", "/api/readings", { scope_type: "system", scope_id: sys.id, ph: 6.8 }, 201);
+    const [adj] = (await forScope(sys.id, 0)).filter((x) => x.kind === "ph_adjust");
+    const done = await ok("POST", `/api/tasks/${adj!.id}/done`, {}, 201);
+    await ok("POST", "/api/readings", { scope_type: "system", scope_id: sys.id, ph: 7.0 }, 201);
+    await ok("DELETE", `/api/maintenance/${done.maintenance_id}`, undefined, 204);
+    const open = (await forScope(sys.id, 0)).filter((x) => x.kind === "ph_adjust");
+    expect(open).toHaveLength(1);
+    expect(open[0]).toMatchObject({ hint: "pH 7 · target 5.8–6.3" });
+  });
+
+  it("summary names custom reminders by their text", async () => {
+    const v = await vessel(roomId);
+    const rule = await ok("POST", "/api/care/rules", { scope_type: "vessel", scope_id: v.id, kind: "custom", every_days: 1, text: "Open the vents" }, 201);
+    await t.db.update(careRule).set({ anchorAt: daysAgo(3) }).where(eq(careRule.id, rule.id));
+    await t.db.update(careRule).set({ everyDays: 30 }).where(and(eq(careRule.scopeId, v.id), ne(careRule.kind, "custom")));
+    const sum = await ok("GET", "/api/care/summary");
+    expect(sum[`vessel:${v.id}`].worst).toMatchObject({ kind: "custom", text: "Open the vents", state: "overdue" });
   });
 });

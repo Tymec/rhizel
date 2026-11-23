@@ -68,13 +68,15 @@ export async function listVessels(db: Db, q: { location_id?: string; include_arc
 }
 
 export async function createVessel(db: Db, input: VesselInput): Promise<VesselView> {
-  await assertRoom(db, input.location_id);
-  const [row] = await db
-    .insert(vessel)
-    .values({ locationId: input.location_id, name: input.name, kind: input.kind, medium: input.medium })
-    .returning();
-  await ensureTemplateRules(db, { type: "vessel", id: row!.id });
-  return (await toVesselViews(db, [row!]))[0]!;
+  return db.transaction(async (tx) => {
+    await assertRoom(tx, input.location_id);
+    const [row] = await tx
+      .insert(vessel)
+      .values({ locationId: input.location_id, name: input.name, kind: input.kind, medium: input.medium })
+      .returning();
+    await ensureTemplateRules(tx, { type: "vessel", id: row!.id });
+    return (await toVesselViews(tx, [row!]))[0]!;
+  });
 }
 
 export async function patchVessel(db: Db, id: string, input: VesselPatch): Promise<VesselView> {

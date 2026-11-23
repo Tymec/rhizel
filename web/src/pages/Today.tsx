@@ -2,7 +2,7 @@ import { daysBetween, dueText, type TaskView } from "@hydrocore/shared";
 import { type CSSProperties, useState } from "react";
 import { useSettings, useTasks, useTaskAction, useUndoCare } from "../api/careQueries";
 import { CareSheet } from "../components/care/CareSheet";
-import { CARE_ICON, isOneTap, kindLabel, localToday } from "../components/care/careWords";
+import { CARE_ICON, isOneTap, kindLabel, todayIn } from "../components/care/careWords";
 import { QuickLog } from "../components/care/QuickLog";
 import { Icon } from "../components/icons";
 import { Card, EmptyState, Segmented, useStoredChoice } from "../components/kit";
@@ -34,8 +34,8 @@ export function Today() {
   const action = useTaskAction();
   const undo = useUndoCare();
   const toast = useToast();
-  const today = localToday();
   const tz = settings.data?.timezone;
+  const today = todayIn(tz);
   const date = new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long", ...(tz && { timeZone: tz }) }).format(new Date());
   const list = tasks.data ?? [];
   const todo = list.filter((t) => t.state === "overdue");

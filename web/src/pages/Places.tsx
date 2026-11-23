@@ -1,6 +1,6 @@
 import { daysBetween, type PlantView, relTime, type SystemView, type VesselView } from "@hydrocore/shared";
 import { type CareSummary, useCareSummary } from "../api/careQueries";
-import { localToday } from "../components/care/careWords";
+import { kindLabel, useToday } from "../components/care/careWords";
 import { type CSSProperties, useState } from "react";
 import { Link } from "react-router";
 import { useCreateLocation, useLocations, usePlants, useSpeciesIcons, useSystems, useVessels } from "../api/queries";
@@ -29,18 +29,18 @@ export function occupantsBySite(plants: PlantView[] | undefined, systemId: strin
 type Sum = CareSummary[string] | undefined;
 
 /** The worst care state in words, "+N more" when several are due (UI design §6.4). */
-function careLine(sum: Sum): { tone: "ok" | "warn" | "plain"; text: string } {
+function careLine(sum: Sum, today: string): { tone: "ok" | "warn" | "plain"; text: string } {
   const w = sum?.worst;
   if (!w || w.state === "ok" || w.state === "none") return { tone: "ok", text: strings.places.status.ok };
-  const text = strings.care.statusWords(strings.careKinds[w.kind] ?? w.kind, daysBetween(localToday(), w.due));
+  const text = strings.care.statusWords(kindLabel(w.kind, w.text), daysBetween(today, w.due));
   const more = sum.due_count > 1 ? ` · ${strings.care.more(sum.due_count - 1)}` : "";
   return { tone: w.state === "overdue" ? "warn" : "plain", text: text + more };
 }
 
-function status(s: SystemView, sum: Sum): { tone: "ok" | "warn" | "plain"; text: string } {
+function status(s: SystemView, sum: Sum, today: string): { tone: "ok" | "warn" | "plain"; text: string } {
   if (s.status === "commissioning") return { tone: "warn", text: strings.places.status.leakTest };
   if (s.leak_test?.stale) return { tone: "warn", text: strings.places.status.staleLeakTest };
-  return careLine(sum);
+  return careLine(sum, today);
 }
 
 const readingLine = (sum: Sum) => (sum?.reading ? strings.care.readingLine(sum.reading.ph, sum.reading.ec, relTime(sum.reading.time)) : strings.places.noReadings);
@@ -51,7 +51,8 @@ function PlaceCard({ s, plants, iconOf, sum }: { s: SystemView; plants: PlantVie
   const active = s.sites.filter((x) => x.status === "active").map((x) => x.site_key);
   const soil = s.type === "soil_pot";
   const here = (plants ?? []).filter((p) => p.placement?.type === "site" && p.placement.system_id === s.id);
-  const st = status(s, sum);
+  const today = useToday();
+  const st = status(s, sum, today);
   const volume = s.reservoir?.volume_l ?? s.container?.volume_l;
   return (
     <Link to={`/systems/${s.id}`} className="place-card">
@@ -81,7 +82,8 @@ function PlaceCard({ s, plants, iconOf, sum }: { s: SystemView; plants: PlantVie
 
 /** A propagation vessel in a room panel: same card shape, tagged "Vessel" (UI design §11.5). */
 function VesselCard({ v, plants, iconOf, sum }: { v: VesselView; plants: PlantView[] | undefined; iconOf: ReturnType<typeof useSpeciesIcons>; sum: Sum }) {
-  const st = careLine(sum);
+  const today = useToday();
+  const st = careLine(sum, today);
   const here = (plants ?? []).filter((p) => p.placement?.type === "vessel" && p.placement.vessel_id === v.id);
   return (
     <Link to={`/vessels/${v.id}`} className="place-card">

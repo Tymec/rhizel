@@ -1,4 +1,5 @@
 import { type CareKind, type CareStatus, daysBetween, dueText, ONE_TAP_KINDS, relTime } from "@hydrocore/shared";
+import { useSettings } from "../../api/careQueries";
 import { strings } from "../../strings";
 import type { TileStatus } from "../Tile";
 import type { IconName } from "../icons";
@@ -32,11 +33,20 @@ export const kindLabel = (kind: CareKind, text?: string | null) => (kind === "cu
 /** A calendar day as local noon, so relTime counts it as that day in any timezone. */
 const noon = (d: string) => `${d}T12:00:00`;
 
-/** Today on this device, "YYYY-MM-DD". */
-export const localToday = () => new Date().toLocaleDateString("sv");
+/** Today in a timezone (the device's when none is given or it's unknown here), "YYYY-MM-DD". */
+export function todayIn(tz?: string, now = new Date()): string {
+  try {
+    return now.toLocaleDateString("sv", tz ? { timeZone: tz } : undefined);
+  } catch {
+    return now.toLocaleDateString("sv");
+  }
+}
+
+/** Today in the Settings timezone, the one the server counts due dates in (design §7). */
+export const useToday = () => todayIn(useSettings().data?.timezone);
 
 /** The tile's second line (UI design §6.3, §7): late / due soon / last done / no reminder. */
-export function careSub(k: CareStatus, today = localToday()): string {
+export function careSub(k: CareStatus, today: string): string {
   if (k.state === "none") return k.last_done ? `${relTime(noon(k.last_done))} · ${strings.care.noReminder}` : strings.care.noReminder;
   if (k.state === "overdue" || k.state === "soon") return dueText(daysBetween(today, k.due!));
   if (k.learned && k.every_days) return strings.care.everyLearned(k.every_days);

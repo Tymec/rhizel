@@ -1,4 +1,4 @@
-import { CARE_KINDS, type CareKind } from "@hydrocore/shared";
+import { CARE_KINDS, type CareKind, RESERVOIR_KINDS } from "@hydrocore/shared";
 import { useState } from "react";
 import { type Rule, type Scope, useCreateRule, useDeleteRule, usePatchRule, useRules } from "../../api/careQueries";
 import { strings } from "../../strings";
@@ -52,7 +52,7 @@ function RuleForm({ scope, rule, taken, onDone }: { scope: Scope; rule: Rule | n
   const patch = usePatchRule();
   const create = useCreateRule();
   const remove = useDeleteRule();
-  const free = CARE_KINDS.filter((k) => k === "custom" || !taken.some((r) => r.kind === k));
+  const free = CARE_KINDS.filter((k) => (k === "custom" || !taken.some((r) => r.kind === k)) && !(scope.type === "plant" && RESERVOIR_KINDS.includes(k)));
   const [kind, setKind] = useState<CareKind>(rule?.kind ?? free[0] ?? "custom");
   const [text, setText] = useState(rule?.text ?? "");
   const [mode, setMode] = useState<"remind" | "none">(rule && rule.every_days === null ? "none" : "remind");

@@ -122,4 +122,11 @@ describe("care rules", () => {
     await ok("PATCH", `/api/care/rules/${water.rule_id}`, { every_days: null });
     expect(kind((await status("system", p.id))[0]!, "water")).toMatchObject({ every_days: null, due: null, state: "none" });
   });
+
+  it("a plant can't get its own reminder for reservoir care", async () => {
+    const sys = await tote(roomId);
+    const pl = await plant({ type: "site", id: sys.sites[0]!.id });
+    for (const k of ["top_up", "reading"]) expect((await api("POST", "/api/care/rules", { scope_type: "plant", scope_id: pl.id, kind: k, every_days: 3 })).statusCode).toBe(400);
+    await ok("POST", "/api/care/rules", { scope_type: "plant", scope_id: pl.id, kind: "prune", every_days: 14 }, 201);
+  });
 });

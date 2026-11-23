@@ -10,6 +10,7 @@ import {
   learnedDays,
   type RuleInput,
   type RulePatch,
+  RESERVOIR_KINDS,
   type Species,
   type SpeciesStage,
   type SystemType,
@@ -81,21 +82,30 @@ export async function backfillTemplateRules(db: Db): Promise<void> {
 type RuleRow = typeof careRule.$inferSelect;
 export type ScopeCare = { scope: ScopeRef; kinds: CareStatus[]; rules: RuleRow[] };
 
-/** Days ("YYYY-MM-DD", in the user's timezone) each kind was done on this scope; custom kinds keyed by their text. */
-async function doneDays(tx: Executor, scope: ScopeRef, tz: string): Promise<Map<string, string[]>> {
+type DoneDays = Map<string, string[]>;
+const scopeKey = (type: string, id: string) => `${type}:${id}`;
+
+/**
+ * Days ("YYYY-MM-DD", in the user's timezone) each kind was done, per scope ("type:id"); custom kinds keyed by
+ * their text. One scope, or every scope at once (task lists).
+ */
+async function doneByScope(tx: Executor, tz: string, scope?: ScopeRef): Promise<Map<string, DoneDays>> {
   const day = (d: Date) => todayIn(tz, d);
   const logs = await tx
-    .select({ kind: maintenance.kind, note: maintenance.note, time: maintenance.time })
+    .select({ scopeType: maintenance.scopeType, scopeId: maintenance.scopeId, kind: maintenance.kind, note: maintenance.note, time: maintenance.time })
     .from(maintenance)
-    .where(and(eq(maintenance.scopeType, scope.type), eq(maintenance.scopeId, scope.id)));
+    .where(scope && and(eq(maintenance.scopeType, scope.type), eq(maintenance.scopeId, scope.id)));
   const readings = await tx
-    .selectDistinct({ entry: manualReading.entryId, time: manualReading.time })
+    .selectDistinct({ scopeType: manualReading.scopeType, scopeId: manualReading.scopeId, entry: manualReading.entryId, time: manualReading.time })
     .from(manualReading)
-    .where(and(eq(manualReading.scopeType, scope.type), eq(manualReading.scopeId, scope.id)));
-  const out = new Map<string, string[]>();
-  const add = (k: string, t: Date) => out.set(k, [...(out.get(k) ?? []), day(t)]);
-  for (const l of logs) add(l.kind === "custom" ? `custom:${l.note ?? ""}` : l.kind, l.time);
-  for (const r of readings) add("reading", r.time);
+    .where(scope && and(eq(manualReading.scopeType, scope.type), eq(manualReading.scopeId, scope.id)));
+  const out = new Map<string, DoneDays>();
+  const add = (s: string, k: string, t: Date) => {
+    const m = out.get(s) ?? out.set(s, new Map()).get(s)!;
+    m.set(k, [...(m.get(k) ?? []), day(t)]);
+  };
+  for (const l of logs) add(scopeKey(l.scopeType, l.scopeId), l.kind === "custom" ? `custom:${l.note ?? ""}` : l.kind, l.time);
+  for (const r of readings) add(scopeKey(r.scopeType, r.scopeId), "reading", r.time);
   return out;
 }
 
@@ -103,9 +113,7 @@ const keyOf = (kind: string, text: string | null) => (kind === "custom" ? `custo
 const latest = (days: string[] | undefined) => (days?.length ? days.reduce((a, b) => (b > a ? b : a)) : null);
 
 /** Status of every rule of one scope, plus kinds logged without a rule (UI design §7). */
-export async function scopeCare(tx: Executor, scope: ScopeRef, tz: string, today: string): Promise<ScopeCare> {
-  const rules = await tx.select().from(careRule).where(and(eq(careRule.scopeType, scope.type), eq(careRule.scopeId, scope.id)));
-  const done = await doneDays(tx, scope, tz);
+function careOf(scope: ScopeRef, rules: RuleRow[], done: DoneDays, tz: string, today: string): ScopeCare {
   const kinds: CareStatus[] = rules.map((r) => {
     const days = done.get(keyOf(r.kind, r.text));
     const learned = r.learn ? learnedDays(days ?? []) : null;
@@ -122,6 +130,24 @@ export async function scopeCare(tx: Executor, scope: ScopeRef, tz: string, today
   }
   kinds.sort((a, b) => order(a.kind) - order(b.kind));
   return { scope, kinds, rules };
+}
+
+export async function scopeCare(tx: Executor, scope: ScopeRef, tz: string, today: string): Promise<ScopeCare> {
+  const rules = await tx.select().from(careRule).where(and(eq(careRule.scopeType, scope.type), eq(careRule.scopeId, scope.id)));
+  const done = (await doneByScope(tx, tz, scope)).get(scopeKey(scope.type, scope.id)) ?? new Map();
+  return careOf(scope, rules, done, tz, today);
+}
+
+/** scopeCare for many scopes in three queries (Today, summaries). Keyed "type:id". */
+export async function scopeCareAll(tx: Executor, scopes: ScopeRef[], tz: string, today: string): Promise<Map<string, ScopeCare>> {
+  const rules = await tx.select().from(careRule);
+  const done = await doneByScope(tx, tz);
+  const bySc = new Map<string, RuleRow[]>();
+  for (const r of rules) {
+    const k = scopeKey(r.scopeType, r.scopeId);
+    bySc.set(k, [...(bySc.get(k) ?? []), r]);
+  }
+  return new Map(scopes.map((s) => [scopeKey(s.type, s.id), careOf(s, bySc.get(scopeKey(s.type, s.id)) ?? [], done.get(scopeKey(s.type, s.id)) ?? new Map(), tz, today)]));
 }
 
 /** The scopes whose care shows for a scope: a plant's own, then its system's or vessel's. */
@@ -167,6 +193,8 @@ export async function listRules(db: Executor, type: CareScope, id: string): Prom
 export async function createRule(db: Executor, input: RuleInput): Promise<RuleView> {
   await assertScope(db, input.scope_type, input.scope_id);
   if (input.kind === "custom" && !input.text) throw new HttpError(400, "invalid_input", "A custom reminder needs a text");
+  // Reservoir care is logged on the plant's system (design §5.3), so a plant can't have its own reminder for it.
+  if (input.scope_type === "plant" && RESERVOIR_KINDS.includes(input.kind)) throw new HttpError(400, "invalid_input", "That's done on the system. Set the reminder there.");
   const rows = await db
     .insert(careRule)
     .values({ scopeType: input.scope_type, scopeId: input.scope_id, kind: input.kind, everyDays: input.every_days, text: input.kind === "custom" ? input.text! : null, source: "user" })

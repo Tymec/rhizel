@@ -9,7 +9,7 @@ import { Icon, type IconName } from "../components/icons";
 import { Skeleton } from "../components/Skeleton";
 import { useWide } from "../useWide";
 import { type CareSummary, useCareSummary } from "../api/careQueries";
-import { localToday } from "../components/care/careWords";
+import { kindLabel, useToday } from "../components/care/careWords";
 import { PlantIcon } from "../components/PlantIcon";
 import { errorText } from "../components/SaveForm";
 import { Sheet } from "../components/Sheet";
@@ -58,9 +58,10 @@ function BatchCard({ b, common }: { b: BatchView; common: string }) {
 
 /** The vessel's next care as a pill (UI design §11.6): "Mist today" amber, "In 3 d" green. */
 function CarePill({ sum }: { sum: CareSummary[string] | undefined }) {
+  const today = useToday();
   const w = sum?.worst;
   if (!w || w.state === "none") return null;
-  const text = strings.care.pill(strings.careKinds[w.kind] ?? w.kind, daysBetween(localToday(), w.due));
+  const text = strings.care.pill(kindLabel(w.kind, w.text), daysBetween(today, w.due));
   return <Badge tone={w.state === "overdue" ? "warn" : "ok"}>{text}</Badge>;
 }
 
