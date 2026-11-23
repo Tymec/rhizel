@@ -93,14 +93,27 @@ export function inQuietHours(time: string, quiet: QuietHours | null): boolean {
 export const digestTimeFor = (digest: string, quiet: QuietHours | null): string => (inQuietHours(digest, quiet) ? quiet!.to : digest);
 
 const MAX_LINES = 8;
+const GROUP_ABOVE = 5;
 
 /** The daily digest (04 §4a): overdue first, then due today; null when nothing is due. */
 export function digestMessage(tasks: TaskView[], o: { baseUrl: string; escalateAfter: number | null; today: string }): Message | null {
   if (!tasks.length) return null;
   const words = (t: TaskView) => (t.kind === "custom" && t.text ? t.text : CARE_KIND_WORDS[t.kind]);
   const when = (t: TaskView) => (t.late_days > 0 ? `${t.late_days} d late` : "due today");
-  const lines = tasks.slice(0, MAX_LINES).map((t) => `${words(t)} · ${t.scope.name} · ${when(t)}`);
-  if (tasks.length > MAX_LINES) lines.push(`+${tasks.length - MAX_LINES} more`);
+  // Up to 5 tasks: one line each. More: one line per place, in the order of each place's first task.
+  let lines: string[];
+  if (tasks.length <= GROUP_ABOVE) lines = tasks.map((t) => `${words(t)} · ${t.scope.name} · ${when(t)}`);
+  else {
+    const places = new Map<string, { name: string; items: string[] }>();
+    for (const t of tasks) {
+      const key = `${t.scope.type}:${t.scope.id}`;
+      const p = places.get(key) ?? places.set(key, { name: t.scope.name, items: [] }).get(key)!;
+      p.items.push(t.late_days > 0 ? `${words(t)} (${t.late_days} d late)` : words(t));
+    }
+    lines = [...places.values()].map((p) => `${p.name}: ${p.items.join(", ")}`);
+  }
+  const extra = lines.length - MAX_LINES;
+  if (extra > 0) lines = [...lines.slice(0, MAX_LINES), `+${extra} more`];
   const late = o.escalateAfter === null ? 0 : tasks.filter((t) => t.late_days >= o.escalateAfter!).length;
   const base = o.baseUrl.replace(/\/+$/, "");
   const one = tasks.length === 1 ? tasks[0]! : null;

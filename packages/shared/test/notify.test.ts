@@ -55,11 +55,42 @@ describe("notify", () => {
     expect(digestMessage(tasks, opts(null))!.level).toBe("normal");
   });
 
-  it("ten tasks show eight lines", () => {
-    const tasks = Array.from({ length: 10 }, (_, i) => task(`rule:${i}`, "clean", 0));
+  it("many tasks group by place", () => {
+    const at = (name: string) => ({ scope: { type: "system" as const, id: name, name, room: "R" } });
+    const tasks = [
+      task("1", "reservoir_change", 4, at("Strawberry tower")),
+      task("2", "top_up", 3, at("DWC tote A")),
+      task("3", "reading", 0, at("DWC tote A")),
+      task("4", "mist", 0, at("Seed tray")),
+      task("5", "water", 0, at("Monstera")),
+      task("6", "water", 0, at("Calathea")),
+      task("7", "fertilize", 0, at("Monstera")),
+      task("8", "rotate", 0, at("Calathea")),
+      task("9", "check", 0, at("Seed tray")),
+      task("10", "custom", 0, { ...at("Seed tray"), text: "Open the vents" }),
+    ];
+    const m = digestMessage(tasks, opts(3))!;
+    expect(m.title).toBe("10 to do today · 2 late");
+    expect(m.body.split("\n")).toEqual([
+      "Strawberry tower: Nutrient change (4 d late)",
+      "DWC tote A: Top up (3 d late), Reading",
+      "Seed tray: Mist, Check, Open the vents",
+      "Monstera: Water, Feed",
+      "Calathea: Water, Turn pot",
+    ]);
+  });
+
+  it("more than eight places show eight lines", () => {
+    const tasks = Array.from({ length: 12 }, (_, i) => task(`rule:${i}`, "clean", 0, { scope: { type: "system", id: `s${i}`, name: `Place ${i}`, room: "R" } }));
     const lines = digestMessage(tasks, opts(3))!.body.split("\n");
     expect(lines).toHaveLength(9);
-    expect(lines.at(-1)).toBe("+2 more");
+    expect(lines[0]).toBe("Place 0: Clean");
+    expect(lines.at(-1)).toBe("+4 more");
+  });
+
+  it("five tasks stay one per line", () => {
+    const tasks = Array.from({ length: 5 }, (_, i) => task(`rule:${i}`, "clean", 0));
+    expect(digestMessage(tasks, opts(3))!.body.split("\n")).toEqual(Array(5).fill("Clean · DWC tote A · due today"));
   });
 
   it("one task links to it with buttons", () => {
