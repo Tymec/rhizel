@@ -99,15 +99,41 @@ function WhenCard() {
   );
 }
 
-/** A time input that saves when it loses focus (typing hour then minutes would otherwise save twice). */
+/**
+ * "08:00" as plain text (the browser's time input follows the OS language). Takes "8:00", "800" or "0800" too.
+ * Saves when it loses focus or on Enter; anything else goes back to the saved value.
+ */
 function TimeField({ label, value, onSave }: { label: string; value: string; onSave: (v: string) => void }) {
   const [text, setText] = useState(value);
   useEffect(() => setText(value), [value]);
   const commit = () => {
-    if (text !== value && HHMM.safeParse(text).success) onSave(text);
-    else setText(value);
+    const t = toHHMM(text);
+    if (t && t !== value) onSave(t);
+    setText(t ?? value);
   };
-  return <input type="time" className="time-input" aria-label={label} value={text} onChange={(e) => setText(e.target.value)} onBlur={commit} />;
+  return (
+    <input
+      type="text"
+      inputMode="numeric"
+      autoComplete="off"
+      maxLength={5}
+      placeholder="00:00"
+      className="time-input"
+      aria-label={label}
+      value={text}
+      onChange={(e) => setText(e.target.value)}
+      onBlur={commit}
+      onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+    />
+  );
+}
+
+/** "8:00", "800", "0800", "08.00" → "08:00"; null when it isn't a time. */
+export function toHHMM(text: string): string | null {
+  const m = /^(\d{1,2})[:.]?(\d{2})$/.exec(text.trim());
+  if (!m) return null;
+  const t = `${m[1]!.padStart(2, "0")}:${m[2]}`;
+  return HHMM.safeParse(t).success ? t : null;
 }
 
 // ── Rows and pieces ─────────────────────────────────────────────────────

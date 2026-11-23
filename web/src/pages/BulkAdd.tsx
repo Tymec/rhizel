@@ -3,6 +3,7 @@ import { useId, useState } from "react";
 import { useNavigate } from "react-router";
 import { apiFetch } from "../api/client";
 import { invalidatePlaces } from "../api/queries";
+import { Icon } from "../components/icons";
 import { PageTitle, TopBar } from "../components/kit";
 import { errorText } from "../components/SaveForm";
 import { useToast } from "../components/Toast";
@@ -21,7 +22,7 @@ type Preview = { format: string; errors: { line: number; message: string }[]; ro
 export function BulkAdd() {
   const [text, setText] = useState("");
   const pasteId = useId();
-  const fileId = useId();
+  const [fileName, setFileName] = useState<string | null>(null);
   const navigate = useNavigate();
   const qc = useQueryClient();
   const toast = useToast();
@@ -55,21 +56,24 @@ export function BulkAdd() {
           }}
         />
       </div>
-      <div className="field">
-        <label htmlFor={fileId}>{strings.bulk.chooseFile}</label>
+      {/* The browser's own file button would follow the OS language; this one says the app's words. */}
+      <label className="photo-pick">
         <input
-          id={fileId}
+          className="visually-hidden"
           type="file"
           accept=".csv,.yaml,.yml,.md,.txt,text/plain,text/csv"
           onChange={async (e) => {
             const f = e.target.files?.[0];
             if (f) {
+              setFileName(f.name);
               setText(await f.text());
               preview.reset();
             }
           }}
         />
-      </div>
+        <Icon name="plus" />
+        {fileName ? strings.bulk.fileChosen(fileName) : strings.bulk.chooseFile}
+      </label>
       <button type="button" className="button-soft" disabled={!text.trim() || preview.isPending} onClick={() => preview.mutate(text)}>
         {strings.bulk.preview}
       </button>

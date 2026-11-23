@@ -2,6 +2,8 @@
 # hydro-core app: Fastify server + built web app in one image (amd64).
 
 ARG NODE_IMAGE=node:22-slim
+# Node and the libraries it needs, without npm, yarn or a shell (~120 MB less than node:22-slim).
+ARG RUNTIME_IMAGE=gcr.io/distroless/nodejs22-debian12
 ARG PNPM_VERSION=10.34.9
 
 # ---------------------------------------------------------------------------------- build
@@ -21,9 +23,17 @@ COPY . .
 RUN pnpm -r build
 # Server + its production dependencies (shared included) in a self-contained folder.
 RUN pnpm --filter @hydrocore/server deploy --legacy --prod /out/server
+# Drop what never runs: type definitions, source maps, readmes, and native builds for other platforms
+# (sodium-native ships 15 of them). The image is amd64 on glibc only.
+RUN cd /out/server/node_modules/.pnpm \
+ && find . \( -name '*.d.ts' -o -name '*.d.mts' -o -name '*.d.cts' -o -name '*.map' -o -name '*.md' \) -type f -delete \
+ && find . -path '*/prebuilds/*' -mindepth 1 -maxdepth 5 -type d -name '*-*' ! -name 'linux-x64' -prune -exec rm -rf {} + \
+ && rm -rf @types+node@*
+# The runtime image has no shell to make this; the photos volume inherits its ownership on first use.
+RUN mkdir -p /out/photos
 
 # ---------------------------------------------------------------------------------- runtime
-FROM ${NODE_IMAGE}
+FROM ${RUNTIME_IMAGE}
 ENV NODE_ENV=production \
     PORT=8080 \
     WEB_DIST=/app/web/dist \
@@ -34,11 +44,12 @@ WORKDIR /app
 COPY --from=build /out/server /app/server
 COPY --from=build /app/web/dist /app/web/dist
 COPY --from=build /app/data /app/data
-# The photos volume inherits this ownership on first use.
-RUN mkdir -p /data/photos && chown node:node /data/photos
+# uid 1000 like the `node` user of the earlier node:22-slim image, so existing photo volumes keep working.
+COPY --from=build --chown=1000:1000 /out/photos /data/photos
 
-USER node
+USER 1000:1000
 EXPOSE 8080
+# The image's entrypoint is node itself.
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
-  CMD node -e "fetch('http://127.0.0.1:'+(process.env.PORT||8080)+'/api/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"
-CMD ["node", "server/dist/main.js"]
+  CMD ["/nodejs/bin/node", "-e", "fetch('http://127.0.0.1:'+(process.env.PORT||8080)+'/api/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+CMD ["server/dist/main.js"]

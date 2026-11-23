@@ -684,7 +684,7 @@ a.button-main { display: grid; place-items: center; text-decoration: none; }
 .dot-ok { background: var(--accent); opacity: 1; }
 .dot-bad { background: var(--danger); opacity: 1; }
 .danger-text { color: var(--danger); }
-.time-input { width: auto; min-height: 40px; padding: 0 8px; border-radius: 12px; background: var(--surface-2); border-color: transparent; font-weight: 700; }
+.time-input { width: 4.5em; text-align: center; font-variant-numeric: tabular-nums; min-height: 40px; padding: 0 8px; border-radius: 12px; background: var(--surface-2); border-color: transparent; font-weight: 700; }
 .switch { width: 52px; height: 32px; flex: none; padding: 3px; border: 0; border-radius: 999px; display: flex; background: var(--surface-2); cursor: pointer; transition: background 160ms; }
 .switch-knob { width: 26px; height: 26px; border-radius: 50%; background: var(--muted); transition: transform 160ms var(--ease), background 160ms; }
 .switch[aria-checked="true"] { background: var(--accent); }

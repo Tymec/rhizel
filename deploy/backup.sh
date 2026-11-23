@@ -13,7 +13,7 @@ mkdir -p backups
 docker compose exec -T db pg_dump -U hydrocore -d hydrocore -Fc > "backups/.hydrocore-$STAMP.dump.tmp"
 mv "backups/.hydrocore-$STAMP.dump.tmp" "backups/hydrocore-$STAMP.dump"
 
-docker compose exec -T server tar czf - -C /data/photos . > "backups/.photos-$STAMP.tar.gz.tmp"
+docker run --rm -v hydrocore_photos:/data/photos:ro busybox tar czf - -C /data/photos . > "backups/.photos-$STAMP.tar.gz.tmp"
 mv "backups/.photos-$STAMP.tar.gz.tmp" "backups/photos-$STAMP.tar.gz"
 
 (cd backups && ls -1t hydrocore-*.dump 2>/dev/null | tail -n +$((KEEP + 1)) | xargs -r rm -f --)

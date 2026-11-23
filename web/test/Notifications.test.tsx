@@ -51,6 +51,19 @@ describe("Notifications — when", () => {
     await waitFor(() => expect(calls.find((c) => c.method === "PATCH")?.body).toEqual({ digest_time: "07:30" }));
   });
 
+  it("times take short forms and refuse the rest", async () => {
+    const calls = mockApi({ "GET /api/settings": settings(), "PATCH /api/settings": settings({ digest_time: "07:30" }), "GET /api/notify": view() });
+    open();
+    const time = await screen.findByLabelText(strings.notify.digestTime);
+    await waitFor(() => expect(time).toHaveValue("08:00"));
+    fireEvent.change(time, { target: { value: "25:00" } });
+    fireEvent.blur(time);
+    expect(time).toHaveValue("08:00");
+    fireEvent.change(time, { target: { value: "730" } });
+    fireEvent.blur(time);
+    await waitFor(() => expect(calls.filter((c) => c.method === "PATCH").map((c) => c.body)).toEqual([{ digest_time: "07:30" }]));
+  });
+
   it("digest off", async () => {
     const calls = mockApi({ "GET /api/settings": settings(), "PATCH /api/settings": settings({ digest_time: null }), "GET /api/notify": view() });
     open();

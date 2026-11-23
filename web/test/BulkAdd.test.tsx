@@ -16,6 +16,15 @@ const row = (line: number, name: string, errors: string[] = [], warnings: string
 });
 
 describe("BulkAdd", () => {
+  it("a chosen file fills the list and names itself", async () => {
+    mockApi({});
+    renderAt(<BulkAdd />, { path: "/plants/import", url: "/plants/import" });
+    const input = screen.getByLabelText(strings.bulk.chooseFile);
+    await userEvent.upload(input, new File(["name,species\nPepper 1,pepper"], "plants.csv", { type: "text/csv" }));
+    expect(await screen.findByText(strings.bulk.fileChosen("plants.csv"))).toBeInTheDocument();
+    expect(screen.getByLabelText(strings.bulk.paste)).toHaveValue("name,species\nPepper 1,pepper");
+  });
+
   it("shows errors per line and blocks import", async () => {
     const user = userEvent.setup();
     mockApi({ "POST /api/plants/import/preview": { format: "csv", errors: [], rows: [row(2, "Pepper 1"), row(3, "Mystery", ["Unknown species: mystery"], [])] } });

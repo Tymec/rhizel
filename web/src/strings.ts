@@ -410,6 +410,7 @@ export const strings = {
     hint: "Columns: name, species, cultivar, origin, where, stage, since, notes. CSV, YAML or the build template's plant table all work. Nothing is saved until every line is fine.",
     paste: "Paste your plant list",
     chooseFile: "Or choose a file",
+    fileChosen: (name: string) => `${name} · choose another`,
     preview: "Check the list",
     importN: (n: number) => (n === 1 ? "Import 1 plant" : `Import ${n} plants`),
     imported: (n: number) => (n === 1 ? "1 plant added" : `${n} plants added`),

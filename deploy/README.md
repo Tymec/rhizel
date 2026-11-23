@@ -28,7 +28,7 @@ To make the password hash, run one of these. The first works before anything is 
 read -s PW && echo -n "$PW" | pnpm -F @hydrocore/server hash-password
 
 # or with the image, once it is built
-read -s PW && echo -n "$PW" | docker compose run --rm -T server node server/dist/scripts/hash-password.js
+read -s PW && echo -n "$PW" | docker compose run --rm -T server server/dist/scripts/hash-password.js
 ```
 
 Then start it:
@@ -105,8 +105,10 @@ docker compose start server
 The photos:
 
 ```sh
-docker compose exec -T server sh -c 'rm -rf /data/photos/* && tar xzf - -C /data/photos' < backups/photos-YYYYMMDD-HHMM.tar.gz
+docker run --rm -i -v hydrocore_photos:/data/photos busybox sh -c 'rm -rf /data/photos/* && tar xzf - -C /data/photos && chown -R 1000:1000 /data/photos' < backups/photos-YYYYMMDD-HHMM.tar.gz
 ```
+
+The server image has no shell or `tar`, so the photo steps use a throwaway `busybox` container on the `photos` volume.
 
 ## Upgrading
 
