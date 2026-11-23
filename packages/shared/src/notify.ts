@@ -21,7 +21,18 @@ export type AppriseTargetInput = z.infer<typeof AppriseTargetInputSchema>;
 export type AppriseTargetPatch = z.infer<typeof AppriseTargetPatchSchema>;
 
 const HttpUrl = z.url({ protocol: /^https?$/, error: "Use an http or https address" }).trim().max(300);
-export const HeartbeatInputSchema = z.object({ enabled: z.boolean(), url: HttpUrl.optional(), fail_url: HttpUrl.nullable().optional(), every_min: z.number().int().min(1).max(60).optional() });
+export const HeartbeatInputSchema = z.object({
+  enabled: z.boolean(),
+  url: HttpUrl.optional(),
+  fail_url: HttpUrl.nullable().optional(),
+  every_min: z.number().int().min(1).max(60).optional(),
+  /** Per attempt. */
+  timeout_s: z.number().int().min(1).max(60).optional(),
+  /** Extra attempts after a failed ping. */
+  retries: z.number().int().min(0).max(5).optional(),
+  retry_delay_s: z.number().int().min(1).max(300).optional(),
+});
+export const HEARTBEAT_DEFAULTS = { every_min: 5, timeout_s: 10, retries: 2, retry_delay_s: 30 } as const;
 export type HeartbeatInput = z.infer<typeof HeartbeatInputSchema>;
 
 export const PushDeviceInputSchema = z.object({
@@ -35,7 +46,7 @@ export const PushDevicePatchSchema = z.object({ topics: TopicsSchema });
 export type ChannelStatus = { ok_at: string | null; error: string | null; error_at: string | null };
 export type TargetView = { id: string; name: string; scheme: string; topics: Topics; enabled: boolean; status: ChannelStatus };
 export type DeviceView = { id: string; label: string; created_at: string; topics: Topics; status: ChannelStatus };
-export type HeartbeatView = { enabled: boolean; host: string | null; fail_set: boolean; every_min: number; status: ChannelStatus };
+export type HeartbeatView = { enabled: boolean; host: string | null; fail_set: boolean; every_min: number; timeout_s: number; retries: number; retry_delay_s: number; status: ChannelStatus };
 export type NotifyView = {
   /** apprise-api is configured on the server (APPRISE_URL). */
   apprise: { available: boolean };

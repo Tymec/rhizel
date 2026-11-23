@@ -52,7 +52,7 @@ export async function runDigest(db: Db, config: Config, now: Date): Promise<Dige
     // The heartbeat's fail link hears about the first failed attempt of the day (healthchecks.io and the like alert on it).
     if (!sent && !log) {
       const hb = await readHeartbeat(tx);
-      if (hb.enabled && hb.fail_url) await pingHeartbeat(tx, true).catch(() => {});
+      if (hb.enabled && hb.fail_url) await pingHeartbeat(tx, { fail: true }).catch(() => {});
     }
     return sent ? "sent" : "failed";
   });

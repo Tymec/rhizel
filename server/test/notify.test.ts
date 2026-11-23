@@ -2,6 +2,7 @@ import { createECDH, randomBytes } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { pushDevice } from "../src/db/schema.js";
 import { dispatch } from "../src/notify/dispatch.js";
+import { pingHeartbeat } from "../src/notify/channels.js";
 import { makeTick } from "../src/notify/scheduler.js";
 import { careApi } from "./careHelpers.js";
 import { type Fake, startFake } from "./fakeHttp.js";
@@ -127,7 +128,10 @@ describe("heartbeat", () => {
     const log = { info() {}, warn() {}, error() {} } as never;
     const tick = makeTick({ db: t.db, config: t.app.config, log });
     const t0 = new Date("2026-11-23T10:00:00Z").getTime();
-    for (const m of [0, 1, 2, 3]) await tick(new Date(t0 + m * 60_000));
+    for (const m of [0, 1, 2, 3]) {
+      await tick(new Date(t0 + m * 60_000));
+      await new Promise((r) => setTimeout(r, 100)); // the ping runs in the background
+    }
     expect(fake.requests.filter((r) => r.path === "/hb")).toHaveLength(2);
   });
 
@@ -136,5 +140,57 @@ describe("heartbeat", () => {
     const tick = makeTick({ db: t.db, config: t.app.config, log: { info() {}, warn() {}, error() {} } as never });
     await tick(new Date());
     expect(fake.requests.filter((r) => r.path === "/hb")).toEqual([]);
+  });
+
+  const noWait = async () => {};
+  const hbCalls = () => fake.requests.filter((r) => r.path === "/hb").length;
+
+  it("heartbeat has timeout and retry defaults", async () => {
+    await ok("PUT", "/api/notify/heartbeat", { enabled: true, url: `${fake.url}/hb` });
+    expect((await ok("GET", "/api/notify")).heartbeat).toMatchObject({ every_min: 5, timeout_s: 10, retries: 2, retry_delay_s: 30 });
+    for (const bad of [{ timeout_s: 0 }, { retries: 6 }, { retry_delay_s: 301 }]) expect((await api("PUT", "/api/notify/heartbeat", { enabled: true, ...bad })).statusCode).toBe(400);
+  });
+
+  it("heartbeat retries a failed ping", async () => {
+    await ok("PUT", "/api/notify/heartbeat", { enabled: true, url: `${fake.url}/hb`, retries: 2, retry_delay_s: 30 });
+    let n = 0;
+    fake.answer((r) => (r.path === "/hb" ? (++n <= 2 ? 500 : 200) : undefined));
+    const waits: number[] = [];
+    await pingHeartbeat(t.db, { sleep: async (ms) => void waits.push(ms) });
+    expect(hbCalls()).toBe(3);
+    expect(waits).toEqual([30_000, 30_000]);
+    expect((await ok("GET", "/api/notify")).heartbeat.status).toMatchObject({ ok_at: expect.any(String), error: null });
+  });
+
+  it("heartbeat gives up after its retries", async () => {
+    await ok("PUT", "/api/notify/heartbeat", { enabled: true, url: `${fake.url}/hb`, retries: 1 });
+    fake.reply(503, "/hb");
+    await expect(pingHeartbeat(t.db, { sleep: noWait })).rejects.toThrow("The heartbeat link answered 503");
+    expect(hbCalls()).toBe(2);
+    expect((await ok("GET", "/api/notify")).heartbeat.status.error).toBe("The heartbeat link answered 503");
+  });
+
+  it("heartbeat times out", async () => {
+    await ok("PUT", "/api/notify/heartbeat", { enabled: true, url: `${fake.url}/hb`, timeout_s: 1, retries: 0 });
+    fake.slow("/hb", 1500);
+    try {
+      await expect(pingHeartbeat(t.db, { sleep: noWait })).rejects.toThrow("The heartbeat link didn't answer in 1 s");
+    } finally {
+      fake.slow("/hb", 0);
+    }
+  });
+
+  it("a slow heartbeat doesn't hold up the tick", async () => {
+    await ok("PUT", "/api/notify/heartbeat", { enabled: true, url: `${fake.url}/hb`, timeout_s: 5, retries: 0 });
+    fake.slow("/hb", 1500);
+    try {
+      const tick = makeTick({ db: t.db, config: t.app.config, log: { info() {}, warn() {}, error() {} } as never });
+      const started = Date.now();
+      await tick(new Date());
+      expect(Date.now() - started).toBeLessThan(1000);
+      await expect.poll(() => hbCalls(), { timeout: 3000 }).toBe(1);
+    } finally {
+      fake.slow("/hb", 0);
+    }
   });
 });

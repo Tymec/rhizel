@@ -1,4 +1,4 @@
-import type { AppriseTargetInput, AppriseTargetPatch, ChannelStatus, HeartbeatInput, HeartbeatView, Message, TargetView, Topics } from "@hydrocore/shared";
+import { type AppriseTargetInput, type AppriseTargetPatch, type ChannelStatus, HEARTBEAT_DEFAULTS, type HeartbeatInput, type HeartbeatView, type Message, type TargetView, type Topics } from "@hydrocore/shared";
 import { eq } from "drizzle-orm";
 import type { Config } from "../config.js";
 import { notifyTarget, setting } from "../db/schema.js";
@@ -15,13 +15,13 @@ export class SendError extends HttpError {
 const TIMEOUT_MS = 10_000;
 
 /** fetch with the 10 s timeout; any non-2xx answer, timeout or network error becomes a SendError. */
-export async function send(name: string, url: string, init: RequestInit = {}): Promise<void> {
+export async function send(name: string, url: string, init: RequestInit = {}, timeoutMs = TIMEOUT_MS): Promise<void> {
   let res: Response;
   try {
-    res = await fetch(url, { ...init, signal: AbortSignal.timeout(TIMEOUT_MS) });
+    res = await fetch(url, { ...init, signal: AbortSignal.timeout(timeoutMs) });
   } catch (err) {
     const timeout = err instanceof DOMException && err.name === "TimeoutError";
-    throw new SendError(timeout ? `${name} didn't answer in 10 s` : `Couldn't reach ${name}`);
+    throw new SendError(timeout ? `${name} didn't answer in ${Math.round(timeoutMs / 1000)} s` : `Couldn't reach ${name}`);
   }
   await res.body?.cancel();
   if (!res.ok) throw new SendError(`${name} answered ${res.status}`);
@@ -102,8 +102,8 @@ export async function testTarget(db: Executor, config: Config, id: string, m: Me
 
 // ------------------------------------------------------------------------------------ heartbeat
 
-type HeartbeatRow = { enabled: boolean; url?: string; fail_url?: string | null; every_min: number; status: ChannelStatus };
-const HEARTBEAT_DEFAULT: HeartbeatRow = { enabled: false, every_min: 5, status: NO_STATUS };
+type HeartbeatRow = { enabled: boolean; url?: string; fail_url?: string | null; every_min: number; timeout_s: number; retries: number; retry_delay_s: number; status: ChannelStatus };
+const HEARTBEAT_DEFAULT: HeartbeatRow = { enabled: false, ...HEARTBEAT_DEFAULTS, status: NO_STATUS };
 
 export async function readHeartbeat(db: Executor): Promise<HeartbeatRow> {
   const [row] = await db.select().from(setting).where(eq(setting.key, "heartbeat"));
@@ -115,7 +115,16 @@ async function writeHeartbeat(db: Executor, value: HeartbeatRow): Promise<void> 
 }
 
 const hostOf = (u?: string) => (u && URL.canParse(u) ? new URL(u).host : null);
-export const heartbeatView = (h: HeartbeatRow): HeartbeatView => ({ enabled: h.enabled, host: hostOf(h.url), fail_set: !!h.fail_url, every_min: h.every_min, status: h.status });
+export const heartbeatView = (h: HeartbeatRow): HeartbeatView => ({
+  enabled: h.enabled,
+  host: hostOf(h.url),
+  fail_set: !!h.fail_url,
+  every_min: h.every_min,
+  timeout_s: h.timeout_s,
+  retries: h.retries,
+  retry_delay_s: h.retry_delay_s,
+  status: h.status,
+});
 
 /** Links left out keep the stored ones; fail_url null removes it. */
 export async function saveHeartbeat(db: Executor, input: HeartbeatInput): Promise<void> {
@@ -126,23 +135,39 @@ export async function saveHeartbeat(db: Executor, input: HeartbeatInput): Promis
     ...(input.url !== undefined && { url: input.url }),
     ...(input.fail_url !== undefined && { fail_url: input.fail_url }),
     ...(input.every_min !== undefined && { every_min: input.every_min }),
+    ...(input.timeout_s !== undefined && { timeout_s: input.timeout_s }),
+    ...(input.retries !== undefined && { retries: input.retries }),
+    ...(input.retry_delay_s !== undefined && { retry_delay_s: input.retry_delay_s }),
   };
   if (next.enabled && !next.url) throw new HttpError(400, "invalid_input", "Add the heartbeat link first");
   if (next.url !== old.url) next.status = NO_STATUS;
   await writeHeartbeat(db, next);
 }
 
-/** GETs the heartbeat link (or its fail link) and records the result. */
-export async function pingHeartbeat(db: Executor, fail = false): Promise<void> {
+const realSleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+
+/**
+ * GETs the heartbeat link (or its fail link) with its timeout, retrying `retries` times `retry_delay_s` apart,
+ * and records the result. Throws the last failure.
+ */
+export async function pingHeartbeat(db: Executor, opts: { fail?: boolean; sleep?: (ms: number) => Promise<void> } = {}): Promise<void> {
   const h = await readHeartbeat(db);
-  const url = fail ? h.fail_url : h.url;
+  const url = opts.fail ? h.fail_url : h.url;
   if (!url) throw new HttpError(400, "invalid_input", "Add the heartbeat link first");
-  const now = new Date().toISOString();
-  try {
-    await send("The heartbeat link", url);
-  } catch (err) {
-    if (err instanceof SendError) await writeHeartbeat(db, { ...(await readHeartbeat(db)), status: { ...h.status, error: err.message, error_at: now } });
-    throw err;
+  const sleep = opts.sleep ?? realSleep;
+  let last: unknown;
+  for (let attempt = 0; attempt <= h.retries; attempt++) {
+    if (attempt) await sleep(h.retry_delay_s * 1000);
+    try {
+      await send("The heartbeat link", url, {}, h.timeout_s * 1000);
+      if (!opts.fail) await writeHeartbeat(db, { ...(await readHeartbeat(db)), status: { ok_at: new Date().toISOString(), error: null, error_at: null } });
+      return;
+    } catch (err) {
+      if (!(err instanceof SendError)) throw err;
+      last = err;
+    }
   }
-  if (!fail) await writeHeartbeat(db, { ...(await readHeartbeat(db)), status: { ok_at: now, error: null, error_at: null } });
+  const message = (last as SendError).message;
+  await writeHeartbeat(db, { ...(await readHeartbeat(db)), status: { ...h.status, error: message, error_at: new Date().toISOString() } });
+  throw last;
 }

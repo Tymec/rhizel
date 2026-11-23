@@ -9,12 +9,17 @@ type Deps = { db: Db; config: Config; log: FastifyBaseLogger };
 /** One scheduler tick at `now`: the heartbeat when `every_min` minutes have passed since its last ping, then the digest. */
 export function makeTick(deps: Deps): (now: Date) => Promise<void> {
   let lastPing: number | null = null;
+  let pinging = false;
   return async (now) => {
     try {
       const hb = await readHeartbeat(deps.db);
-      if (hb.enabled && hb.url && (lastPing === null || now.getTime() - lastPing >= hb.every_min * 60_000 - 1_000)) {
+      if (hb.enabled && hb.url && !pinging && (lastPing === null || now.getTime() - lastPing >= hb.every_min * 60_000 - 1_000)) {
         lastPing = now.getTime();
-        await pingHeartbeat(deps.db).catch((err: Error) => deps.log.warn({ err }, "heartbeat ping failed"));
+        // In the background: retries can take minutes and must not hold up the digest.
+        pinging = true;
+        void pingHeartbeat(deps.db)
+          .catch((err: Error) => deps.log.warn({ err }, "heartbeat ping failed"))
+          .finally(() => (pinging = false));
       }
       const r = await runDigest(deps.db, deps.config, now);
       if (r === "sent" || r === "failed") deps.log.info({ digest: r }, "daily digest");
