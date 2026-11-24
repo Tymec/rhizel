@@ -14,7 +14,6 @@ import { z } from "zod";
 import { inGroup } from "../activity/context.js";
 import {
   addMaintenance,
-  addReading,
   assertScope,
   deleteMaintenance,
   deleteReading,
@@ -24,9 +23,9 @@ import {
 import { careStatus, createRule, deleteRule, listRules, patchRule } from "./rules.js";
 import {
   careSummary,
-  checkReadingTargets,
   completeTask,
   listTasks,
+  logReadingWithChecks,
   recheckReadings,
   reopenTaskFor,
   skipTask,
@@ -60,15 +59,7 @@ export const careRoutes: FastifyPluginAsyncZod = async (app) => {
   });
 
   app.post("/api/readings", { schema: { body: ReadingInputSchema } }, async (req, reply) => {
-    // The reading and any task the reading check opens share one activity group.
-    const result = await inGroup(randomUUID(), () =>
-      db.transaction(async (tx) => {
-        const r = await addReading(tx, req.body);
-        await checkReadingTargets(tx, app.config, r.scope, req.body);
-        return r;
-      }),
-    );
-    return reply.code(201).send(result);
+    return reply.code(201).send(await logReadingWithChecks(db, app.config, req.body));
   });
   app.get("/api/readings/latest", { schema: { querystring: ScopeQuery } }, async (req) =>
     latestReadings(db, req.query.scope_type, req.query.scope_id),

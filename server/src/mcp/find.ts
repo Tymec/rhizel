@@ -1,0 +1,147 @@
+import type { Species } from "@rhizel/shared";
+import { scopeInfos } from "../care/logs.js";
+import type { Executor } from "../db/client.js";
+import { location, plant, rack, species, system, vessel } from "../db/schema.js";
+
+export const FIND_KINDS = ["plant", "system", "room", "rack", "vessel", "species"] as const;
+export type FindKind = (typeof FIND_KINDS)[number];
+
+export type FindMatch = {
+  id: string;
+  kind: FindKind;
+  name: string;
+  /** Where it is ("Tote · Bedroom"), or a species' latin name. */
+  where: string;
+  /** Set when it isn't in use any more: an ended plant, a retired system or vessel. */
+  status?: string;
+};
+
+/** Lower case without accents or extra spaces: " Jalapeño " → "jalapeno". */
+export const normalize = (s: string) =>
+  s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/\s+/g, " ").trim();
+
+/** True when a and b differ by at most one inserted, deleted or changed letter. */
+function withinOne(a: string, b: string): boolean {
+  if (Math.abs(a.length - b.length) > 1) return false;
+  let i = 0;
+  let j = 0;
+  let edits = 0;
+  while (i < a.length && j < b.length) {
+    if (a[i] === b[j]) {
+      i++;
+      j++;
+      continue;
+    }
+    if (++edits > 1) return false;
+    if (a.length > b.length) i++;
+    else if (b.length > a.length) j++;
+    else {
+      i++;
+      j++;
+    }
+  }
+  return edits + (a.length - i) + (b.length - j) <= 1;
+}
+
+/** How well a query matches a name: 0 = not at all. */
+function score(q: string, name: string): number {
+  const n = normalize(name);
+  if (!n) return 0;
+  if (n === q) return 100;
+  if (n.startsWith(q)) return 80;
+  const words = n.split(" ");
+  if (words.some((w) => w.startsWith(q))) return 70;
+  if (n.includes(q)) return 60;
+  if (q.length >= 4 && (withinOne(q, n) || words.some((w) => withinOne(q, w)))) return 40;
+  return 0;
+}
+
+type Candidate = FindMatch & { names: string[] };
+
+async function candidates(db: Executor, kinds: Set<FindKind>): Promise<Candidate[]> {
+  const out: Candidate[] = [];
+  const rooms = await db.select({ id: location.id, name: location.name }).from(location);
+  const roomName = new Map(rooms.map((r) => [r.id, r.name]));
+  if (kinds.has("room"))
+    for (const r of rooms) out.push({ id: r.id, kind: "room", name: r.name, where: "", names: [r.name] });
+  if (kinds.has("rack")) {
+    for (const r of await db.select().from(rack))
+      out.push({ id: r.id, kind: "rack", name: r.name, where: roomName.get(r.locationId) ?? "", names: [r.name] });
+  }
+  if (kinds.has("system")) {
+    for (const s of await db.select().from(system))
+      out.push({
+        id: s.id,
+        kind: "system",
+        name: s.name,
+        where: roomName.get(s.locationId) ?? "",
+        names: [s.name],
+        ...(s.status === "retired" && { status: s.status }),
+      });
+  }
+  if (kinds.has("vessel")) {
+    for (const v of await db.select().from(vessel))
+      out.push({
+        id: v.id,
+        kind: "vessel",
+        name: v.name,
+        where: roomName.get(v.locationId) ?? "",
+        names: [v.name],
+        ...(v.status !== "active" && { status: v.status }),
+      });
+  }
+  if (kinds.has("plant")) {
+    const plants = await db.select({ id: plant.id, name: plant.name, status: plant.status }).from(plant);
+    const { info, homes } = await scopeInfos(
+      db,
+      plants.map((p) => ({ type: "plant" as const, id: p.id })),
+    );
+    for (const p of plants) {
+      const home = homes.get(p.id);
+      const homeName = home ? info.get(`${home.type}:${home.id}`)?.name : undefined;
+      const room = info.get(`plant:${p.id}`)?.room ?? "";
+      out.push({
+        id: p.id,
+        kind: "plant",
+        name: p.name,
+        where: [homeName, room].filter(Boolean).join(" · "),
+        names: [p.name],
+        ...(p.status !== "alive" && { status: p.status }),
+      });
+    }
+  }
+  if (kinds.has("species")) {
+    for (const s of await db.select({ id: species.id, data: species.data }).from(species)) {
+      const names = (s.data as Species).names;
+      out.push({
+        id: s.id,
+        kind: "species",
+        name: names.common,
+        where: names.latin ?? "",
+        names: [names.common, names.latin ?? "", s.id.replaceAll("-", " ")],
+      });
+    }
+  }
+  return out;
+}
+
+/**
+ * Typo-tolerant lookup across plants, places and species: exact, prefix, word prefix, substring, then one
+ * letter off. Best first; everything that ties with the last one kept is returned too (two rooms called
+ * "Bedroom" both come back, so the assistant asks which).
+ */
+export async function findEntities(
+  db: Executor,
+  query: string,
+  opts: { kinds?: readonly FindKind[]; limit?: number } = {},
+): Promise<FindMatch[]> {
+  const q = normalize(query);
+  if (!q) return [];
+  const limit = opts.limit ?? 10;
+  const scored = (await candidates(db, new Set(opts.kinds?.length ? opts.kinds : FIND_KINDS)))
+    .map((c) => ({ c, s: Math.max(...c.names.map((n) => score(q, n))) - (c.status ? 1 : 0) }))
+    .filter((x) => x.s > 0)
+    .sort((a, b) => b.s - a.s || a.c.name.localeCompare(b.c.name));
+  const cut = scored.length > limit ? scored[limit - 1]!.s : -1;
+  return scored.filter((x, i) => i < limit || x.s === cut).map(({ c: { names: _names, ...m } }) => m);
+}

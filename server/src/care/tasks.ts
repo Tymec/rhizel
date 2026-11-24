@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import {
   addDays,
   CARE_KINDS,
@@ -10,8 +11,10 @@ import {
   daysBetween,
   effectiveProfile,
   intersectRanges,
+  type OneOffInput,
   outOfRange,
   type Range,
+  type ReadingInput,
   type ReadingMetric,
   type Species,
   type SpeciesStage,
@@ -19,7 +22,7 @@ import {
   todayIn,
 } from "@rhizel/shared";
 import { and, desc, eq, inArray, isNull, ne, or, sql } from "drizzle-orm";
-import { currentActor, READING_CHECK, withActor } from "../activity/context.js";
+import { currentActor, inGroup, READING_CHECK, withActor } from "../activity/context.js";
 import { record } from "../activity/record.js";
 import type { Config } from "../config.js";
 import { type Db, type Executor, isUuid } from "../db/client.js";
@@ -41,6 +44,7 @@ import { timezoneFor } from "../settings/service.js";
 import {
   addMaintenance,
   addReading,
+  assertScope,
   latestReadings,
   latestReadingsAll,
   type ScopeRef,
@@ -167,6 +171,46 @@ async function collectTasks(db: Executor, config: Config, { days, now = new Date
 /** Interval tasks derived from the rules plus open one-off and reading tasks, due by today + `days`. */
 export async function listTasks(db: Executor, config: Config, opts: ListOpts): Promise<TaskView[]> {
   return (await collectTasks(db, config, opts)).tasks;
+}
+
+// ------------------------------------------------------------------------------- one-off tasks & readings
+
+/** A reminder for one day ("check the towels on Friday"); done, snooze and skip work as on any task. */
+export async function createOneOffTask(
+  db: Executor,
+  input: OneOffInput,
+): Promise<{ id: string; kind: CareKind; text: string | null; due: string; scope: ScopeRef }> {
+  const scope = { type: input.scope_type, id: input.scope_id };
+  await assertScope(db, scope.type, scope.id);
+  const [row] = await db
+    .insert(task)
+    .values({
+      scopeType: scope.type,
+      scopeId: scope.id,
+      kind: input.kind,
+      due: input.due,
+      text: input.text ?? null,
+      source: "one_off",
+    })
+    .returning();
+  await record(db, {
+    action: "task.open",
+    ...(await scopeTarget(db, scope)),
+    entry: { type: "task", id: row!.id },
+    data: { kind: input.kind, due: input.due, text: row!.text },
+  });
+  return { id: row!.id, kind: input.kind, text: row!.text, due: input.due, scope };
+}
+
+/** A manual reading and the target check it triggers, as one activity group (app and assistant alike). */
+export function logReadingWithChecks(db: Db, config: Config, input: ReadingInput) {
+  return inGroup(randomUUID(), () =>
+    db.transaction(async (tx) => {
+      const r = await addReading(tx, input);
+      await checkReadingTargets(tx, config, r.scope, input);
+      return r;
+    }),
+  );
 }
 
 // ------------------------------------------------------------------------------- done / snooze / skip

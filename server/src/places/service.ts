@@ -35,6 +35,8 @@ export const MESSAGES = {
   noLeakTest: "This system has no leak test",
   retiredLeakTest: "Retired systems have no leak test",
   ownAlarm: "Confirm the battery water alarm is in place",
+  leakTestFuture: "The leak test can't have passed in the future",
+  leakTestBeforeSystem: "The leak test can't have passed before the system was added",
   gridNeedsRect: "Grid layouts need a rectangular container",
   rackOtherRoom: "The rack is in another room",
   unknownRoom: "Unknown room",
@@ -349,13 +351,35 @@ export async function changeLayout(db: Db, id: string, layout: Layout): Promise<
   });
 }
 
-export async function recordLeakTest(db: Db, id: string, input: LeakTestInput): Promise<SystemView> {
+/** How the grower confirmed a leak test given through an assistant (MB design §6.6). */
+export type LeakTestConfirmation = {
+  /** Structured audit of the confirmation (method, answers or the grower's quoted words). */
+  confirmation?: Record<string, unknown>;
+  /** One line the Activity page shows. */
+  confirmed?: string;
+  now?: Date;
+};
+
+/** A pass can't be in the future (a minute of clock slack) or from before the system existed. */
+const PASS_SLACK_MS = 60_000;
+
+export async function recordLeakTest(
+  db: Db,
+  id: string,
+  input: LeakTestInput,
+  opts: LeakTestConfirmation = {},
+): Promise<SystemView> {
   return db.transaction(async (tx) => {
     const row = await lockSystem(tx, id);
     if (row.status === "retired") throw invalid(MESSAGES.retiredLeakTest);
     // v1: only `static` has a wet test; `active` also needs the T2 worksheet, which comes with M7.
     if (effectiveRisk(row) !== "static") throw invalid(MESSAGES.noLeakTest);
     if (!row.rackId && input.own_alarm !== true) throw invalid(MESSAGES.ownAlarm);
+    if (input.passed_at) {
+      const passed = new Date(input.passed_at).getTime();
+      if (passed > (opts.now ?? new Date()).getTime() + PASS_SLACK_MS) throw invalid(MESSAGES.leakTestFuture);
+      if (passed < row.createdAt.getTime()) throw invalid(MESSAGES.leakTestBeforeSystem);
+    }
 
     const ownAlarm = input.own_alarm ?? false;
     const [test] = await tx
@@ -384,6 +408,8 @@ export async function recordLeakTest(db: Db, id: string, input: LeakTestInput): 
         own_alarm: ownAlarm,
         note: input.note ?? null,
         ...(row.status === "commissioning" && { changes: { status: ["commissioning", "active"] } }),
+        ...(opts.confirmation && { confirmation: opts.confirmation }),
+        ...(opts.confirmed && { confirmed: opts.confirmed }),
       },
     });
     return getSystemView(tx, id);
