@@ -3,6 +3,7 @@ import secureSession from "@fastify/secure-session";
 import Fastify, { type FastifyInstance } from "fastify";
 import { serializerCompiler, validatorCompiler, type ZodTypeProvider } from "fastify-type-provider-zod";
 import { registerActorHook } from "./activity/context.js";
+import { activityRoutes } from "./activity/routes.js";
 import { guardApiRoutes } from "./auth/guard.js";
 import { authRoutes } from "./auth/routes.js";
 import type { Config } from "./config.js";
@@ -74,6 +75,7 @@ export async function buildApp(config: Config, deps: AppDeps): Promise<FastifyIn
   await app.register(notifyRoutes);
   await app.register(exportRoutes);
   await app.register(careRoutes);
+  await app.register(activityRoutes);
   if (config.webDist) await registerStatic(app, config.webDist);
 
   await app.ready();

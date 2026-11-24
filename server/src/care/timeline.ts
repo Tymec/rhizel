@@ -3,6 +3,7 @@ import { and, desc, eq, or, sql } from "drizzle-orm";
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import { maintenance, manualReading, photo, system, systemLog } from "../db/schema.js";
 import type { Executor } from "../places/service.js";
+import { withVia } from "../activity/query.js";
 import { assertScope } from "./logs.js";
 
 /** A scope, optionally limited to a time window (a plant's stay in a system or vessel); `name` is shown on events of shared scopes. */
@@ -65,5 +66,5 @@ export async function scopeTimeline(db: Executor, type: "system" | "vessel", id:
       kind: "photo",
       data: { photo_id: ph.id, owner_type: ph.ownerType, owner_id: ph.ownerId, caption: ph.caption, thumb_url: `/api/photos/${ph.id}/thumb`, full_url: `/api/photos/${ph.id}/full` },
     });
-  return events.sort(newestFirst);
+  return withVia(db, events.sort(newestFirst));
 }

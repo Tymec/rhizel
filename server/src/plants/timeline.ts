@@ -2,6 +2,7 @@ import { type PlantPlacement, recordHarvestIds, type TimelineEvent } from "@hydr
 import { and, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import type { Db } from "../db/client.js";
 import { harvest, healthIssue, healthScore, journalEntry, photo, placement, plant, plantStage, site, system, systemLog, treatment, vessel } from "../db/schema.js";
+import { withVia } from "../activity/query.js";
 import { careEvents, type CareWindow } from "../care/timeline.js";
 import { NotFoundError } from "../errors.js";
 
@@ -130,5 +131,5 @@ export async function plantTimeline(db: Db, plantId: string): Promise<TimelineEv
   }
   events.push(...(await careEvents(db, careWindows)));
 
-  return events.sort((a, b) => (a.time < b.time ? 1 : a.time > b.time ? -1 : 0));
+  return withVia(db, events.sort((a, b) => (a.time < b.time ? 1 : a.time > b.time ? -1 : 0)));
 }

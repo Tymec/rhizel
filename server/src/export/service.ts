@@ -34,6 +34,8 @@ export const EXPORT_TABLES = {
   readings: { table: s.manualReading },
   care_rules: { table: s.careRule },
   tasks: { table: s.task },
+  /** Who changed what (MB-1). JSON only. */
+  activity: { table: s.activity },
   /** The effective Settings values (defaults included), never the stored channel secrets. */
   settings: { table: s.setting },
 } satisfies Record<string, Source>;
