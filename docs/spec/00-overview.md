@@ -4,7 +4,7 @@
 
 ## 1. Goal
 
-A modular, self-hosted monitoring and control platform for indoor hydroponics. Growing systems (DWC, Eurobox DWC, grow tower, NFT, RDWC, …) and **addons** (dosing, automatic drain/refill, …) are made of ESP32 **nodes** that describe themselves over MQTT. A dockerized server auto-discovers them, shows them in a 3D scene, tracks targets, sends alerts, keeps a maintenance log and, once addons exist, coordinates automation.
+A modular, self-hosted monitoring and control platform for indoor hydroponics. Growing systems (DWC, Eurobox DWC, grow tower, NFT, RDWC, …) and **addons** (dosing, automatic drain/refill, …) are made of ESP32 **nodes** that describe themselves over MQTT. A dockerized server auto-discovers them, shows them in the app (a 3D view comes as a plugin, M6), tracks targets, sends alerts, keeps a maintenance log and, once addons exist, coordinates automation.
 
 It is built for one person, but new system types and addons should need **a new preset and a new driver, not a redesign**. [07-system-model.md](07-system-model.md) defines how.
 
@@ -82,7 +82,7 @@ Phase 1 (M4) is a handful of static T1 systems with no water movers: typically D
 |---|---|---|---|
 | D1 | Node topology | Per-reservoir nodes + one rack node per rack + addon nodes | Shared things have exactly one owner. Modular. |
 | D2 | Firmware | Custom C++, PlatformIO, Arduino-ESP32 core | Full control over protocol, safety and calibration |
-| D3 | Server stack | TypeScript end to end (Fastify, MQTT.js, React, react-three-fiber) | One language, shared protocol types |
+| D3 | Server stack | TypeScript end to end (Fastify, MQTT.js, React; react-three-fiber in the 3D plugin) | One language, shared protocol types |
 | D4 | TDS | Computed from EC | A "TDS meter" is an EC meter |
 | D5 | Config model | Pin mapping = build-time profile. Runtime config = desired/reported over MQTT, persisted in NVS. | Works without the server |
 | D6 | Time-series DB | TimescaleDB | Retention + continuous aggregates |

@@ -108,6 +108,6 @@ Commands: `calibrate_ph`, `calibrate_ec`, `calibrate_channel` (doser ml/s), `job
 
 1. The server subscribes to `hydrocore/+/meta` and `hydrocore/+/status`.
 2. An unknown id → a **pending device** in the UI.
-3. Adoption wizard: name → rack → **bind entities** to a system, reservoir, rack or tank (preset defaults from `binding_role`) → 3D placement → WS-VER-01b sensor-trigger checklist (WS-VER-01 must already be passed for a system at water-risk level `static` or `active`). Adoption of a node with a leak sensor or a water mover is blocked until a push channel has been test-sent (WS-ALR-05).
+3. Adoption wizard: name → rack → **bind entities** to a system, reservoir, rack or tank (preset defaults from `binding_role`) → position on the rack (used by the 3D plugin) → WS-VER-01b sensor-trigger checklist (WS-VER-01 must already be passed for a system at water-risk level `static` or `active`). Adoption of a node with a leak sensor or a water mover is blocked until a push channel has been test-sent (WS-ALR-05).
 4. The server writes `config/desired` (retained). The node applies it and keeps it across reconnects.
 5. When `meta` changes, the server diffs it. New entities show up as "unbound". History is never deleted.

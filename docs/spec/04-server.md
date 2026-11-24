@@ -156,7 +156,7 @@ Tells the user **what to do and when** for every reservoir, plant and node. It a
 
 **Learning:** estimate triggers use the maintenance and manual-reading history (litres added vs days between refills), smoothed with an exponential moving average so they follow the seasons. The more you log, the better the "due" dates get.
 
-**UI:** a Tasks page (Today · Upcoming · Overdue), task chips on reservoir and plant cards and in the 3D scene, one-tap complete, and a rule editor per reservoir or plant.
+**UI:** a Tasks page (Today · Upcoming · Overdue), task chips on reservoir and plant cards, one-tap complete, and a rule editor per reservoir or plant.
 
 ## 5. Automation (addons, M9+)
 
@@ -174,15 +174,15 @@ Guards (on top of the node's hard caps): no automation while any `safety` state 
 
 ## 6. Web UI
 
-React + Vite, react-three-fiber + drei, TanStack Query, uPlot. Live updates over WebSocket. Mobile-first, installable **PWA**. English only for now, with every UI string in one place.
+React + Vite, TanStack Query, uPlot. Live updates over WebSocket. Mobile-first, installable **PWA**. English only for now, with every UI string in one place.
 
-1. **Scene (3D):** a procedural rack, trays, the light frame and fixtures (overhead panels, vertical tower bars). Systems are generated from template + `hint` (bucket, rect box, tower, NFT channels, RDWC with pipes, doser with bottles, exchanger with Clean/Dirty tanks).
+1. **Scene (3D), the 3D plugin (M6, 05-roadmap MD):** a separate service with react-three-fiber + drei, opened from the app's Plugins section; it reads the API. Nothing about safety lives only here. A procedural rack, trays, the light frame and fixtures (overhead panels, vertical tower bars). Systems are generated from template + `hint` (bucket, rect box, tower, NFT channels, RDWC with pipes, doser with bottles, exchanger with Clean/Dirty tanks).
    - Water fill shows level or volume. Tint follows the worst alert. Badges show pH and EC.
    - The light glows when on. Pumps animate when running. A **leak flashes red on the exact tray**.
    - Click → side panel: live values, 24 h sparklines, alerts, "days since" chips, quick actions (identify, override, log maintenance, start a job).
    - Edit mode: drag onto shelves, with snapping.
 2. **Dashboard (2D):** card grid per reservoir. Fallback for weak phones.
-3. **Safety:** rack-wide safety state, bus state per node, **maintenance mode** per tray (start / extend / end, countdown, also as a quick action on each container in the scene and the dashboard), last sensor test per probe, guided monthly test (WS-VER-02), commissioning checklists (WS-VER-01, WS-VER-01b), and a persistent banner while no push channel works (WS-ALR-05).
+3. **Safety:** rack-wide safety state, bus state per node, **maintenance mode** per tray (start / extend / end, countdown, also as a quick action on each container in the dashboard), last sensor test per probe, guided monthly test (WS-VER-02), commissioning checklists (WS-VER-01, WS-VER-01b), and a persistent banner while no push channel works (WS-ALR-05).
 4. **Reservoir detail:** charts, targets (by default the intersection of its plants' effective care profiles, with a warning when they conflict), a **site map** (grid, tower faces or single; click a pot to see or place its plants; harvests are logged on a plant in the site; a site with no open placement shows as empty), maintenance timeline, automation policies + decision log.
 5. **Device detail:** entities, bindings, calibration wizard (live stability), schedules, caps (raising one asks you to press the node's button within 60 s, WS-STP-02), run level, config sync, firmware.
 6. **Jobs:** queue and history. Approve or cancel (`confirm` run level).

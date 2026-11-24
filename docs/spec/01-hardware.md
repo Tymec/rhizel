@@ -81,7 +81,7 @@ The rack node talks to the plugs **directly over local HTTP** (Shelly: `Switch.S
 - **Tall-plant height budget:** bucket ~36 cm + plant up to 1.5–2 m + 40–60 cm to the light ≈ 2.5–3 m, more than a garment rack gives (~1.6–1.9 m). Plan to **top** indeterminate plants or "lower and lean" them once they reach the frame (grow/04), and put the tall plants' containers on the **lowest level** (floor tray or bottom shelf) with the strong light on the frame above them, not above a rack shelf.
 
 - Buy dimmable fixtures with **0–10 V or RJ11 dimming**, never "app-only" (Wi-Fi/Bluetooth) dimming, so they fit the same light-group model.
-- Vertical tower bars hang from a ring or cross-bar on the frame around the tower, or clamp to the rack posts. Placement is set in the UI (3D scene) and assumed to be ≈ 15–30 cm from the tower surface.
+- Vertical tower bars hang from a ring or cross-bar on the frame around the tower, or clamp to the rack posts. Placement is set in the UI and assumed to be ≈ 15–30 cm from the tower surface.
 
 ## 4. Water-mover nodes (circulator, doser, exchanger) — common rules
 
