@@ -50,8 +50,25 @@ export function useDaysSince(): (day: string) => number {
   return (day) => Math.max(0, daysBetween(day.slice(0, 10), today));
 }
 
-/** The tile's second line (UI design §6.3, §7): late / due soon / last done / no reminder. */
+/** "23 Dec" for a "YYYY-MM-DD" day or an instant. */
+export const shortDay = (day: string) =>
+  new Date(day.length === 10 ? noon(day) : day).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+
+/** Why a reminder is paused (care modifiers). */
+export function pausedText(p: NonNullable<CareStatus["paused"]>): string {
+  if (p.reason === "settling") return strings.settling.pausedSettling(p.until ? shortDay(p.until) : null);
+  if (p.reason === "resting") return strings.settling.pausedResting;
+  return strings.settling.pausedDisplay;
+}
+
+/** The tile's second line (UI design §6.3, §7): paused / late / due soon / last done / no reminder, after a hint. */
 export function careSub(k: CareStatus, today: string): string {
+  if (k.paused) return pausedText(k.paused);
+  const base = careSubBase(k, today);
+  return k.hint ? `${k.hint} · ${base}` : base;
+}
+
+function careSubBase(k: CareStatus, today: string): string {
   if (k.state === "none")
     return k.last_done ? `${relTime(noon(k.last_done))} · ${strings.care.noReminder}` : strings.care.noReminder;
   if (k.state === "overdue" || k.state === "soon") return dueText(daysBetween(today, k.due!));

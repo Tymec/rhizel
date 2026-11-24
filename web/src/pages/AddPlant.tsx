@@ -1,7 +1,9 @@
 import {
+  DEFAULT_RECOVERY_DAYS,
   PLANT_ORIGINS,
   type PlacementTarget,
   type PlantOrigin,
+  type PlantTracking,
   type SpeciesStage,
   startingStage,
 } from "@rhizel/shared";
@@ -14,6 +16,7 @@ import { PageTitle, Segmented, TopBar } from "../components/kit";
 import { errorText, SaveForm } from "../components/SaveForm";
 import { SpotPicker } from "../components/SpotPicker";
 import { strings } from "../strings";
+import { ParentPicker, SettleSwitch } from "./plant/modifiers";
 
 type Draft = {
   name: string;
@@ -25,6 +28,10 @@ type Draft = {
   acquired: string | null;
   target: PlacementTarget | null;
   notes: string;
+  parentId: string;
+  /** null: the default for the origin (on for a division). */
+  settling: boolean | null;
+  tracking: PlantTracking;
 };
 
 export function AddPlant() {
@@ -57,7 +64,13 @@ function AddPlantForm({ species }: { species: SpeciesView[] }) {
     acquired: null,
     target: site ? { type: "site", id: site } : null,
     notes: "",
+    parentId: "",
+    settling: null,
+    tracking: "full",
   };
+  const fromParent = (o: PlantOrigin) => o === "division" || o === "cutting";
+  const settles = (d: Draft) =>
+    d.tracking === "full" && fromParent(d.origin) && (d.settling ?? d.origin === "division");
 
   return (
     <SaveForm
@@ -74,6 +87,9 @@ function AddPlantForm({ species }: { species: SpeciesView[] }) {
           acquired_at: d.acquired ?? today,
           target: d.target,
           ...(d.notes.trim() ? { notes: d.notes.trim() } : {}),
+          ...(fromParent(d.origin) && d.parentId ? { parent_plant_id: d.parentId } : {}),
+          ...(d.tracking === "display" ? { tracking: "display" as const } : {}),
+          settling_in: settles(d),
         })
       }
       onSaved={(p) => navigate(`/plants/${(p as { id: string }).id}`, { replace: true })}
@@ -109,23 +125,49 @@ function AddPlantForm({ species }: { species: SpeciesView[] }) {
                 options={PLANT_ORIGINS.map((o) => ({ value: o, label: strings.plants.origins[o] }))}
               />
             </div>
-            <SelectField
-              label={strings.plants.stage}
-              value={d.stage}
-              onChange={(stage) => set({ ...d, stage: stage as SpeciesStage })}
-            >
-              {sp.stages.map((s) => (
-                <option key={s} value={s}>
-                  {strings.stages[s] ?? s}
-                </option>
-              ))}
-            </SelectField>
+            {fromParent(d.origin) && (
+              <ParentPicker value={d.parentId} onChange={(parentId) => set({ ...d, parentId })} />
+            )}
+            {d.tracking === "full" && (
+              <SelectField
+                label={strings.plants.stage}
+                value={d.stage}
+                onChange={(stage) => set({ ...d, stage: stage as SpeciesStage })}
+              >
+                {sp.stages.map((s) => (
+                  <option key={s} value={s}>
+                    {strings.stages[s] ?? s}
+                  </option>
+                ))}
+              </SelectField>
+            )}
             <DateField
               label={strings.plants.acquired}
               value={d.acquired ?? today}
               today={today}
               onChange={(acquired) => set({ ...d, acquired })}
             />
+            {d.tracking === "full" && (d.origin === "division" || d.origin === "cutting") && (
+              <SettleSwitch
+                origin={d.origin}
+                days={sp.profiles.default?.recovery_days ?? DEFAULT_RECOVERY_DAYS}
+                on={settles(d)}
+                onChange={(settling) => set({ ...d, settling })}
+              />
+            )}
+            <div className="field">
+              <span className="field-label">{strings.lineage.tracking}</span>
+              <Segmented
+                label={strings.lineage.tracking}
+                value={d.tracking}
+                onChange={(tracking) => set({ ...d, tracking })}
+                options={[
+                  { value: "full" as const, label: strings.lineage.growing },
+                  { value: "display" as const, label: strings.lineage.displayOnly },
+                ]}
+              />
+              <small className="muted">{strings.lineage.trackingHint}</small>
+            </div>
             <SpotPicker label={strings.plants.where} value={d.target} onChange={(target) => set({ ...d, target })} />
             <TextArea label={strings.plants.notes} value={d.notes} onChange={(notes) => set({ ...d, notes })} />
           </>

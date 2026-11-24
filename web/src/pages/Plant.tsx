@@ -32,10 +32,22 @@ import {
 } from "./plant/forms";
 import { HarvestCard, HeroStats } from "./plant/harvest";
 import { MoveSheet } from "./plant/MoveSheet";
+import { Lineage, ModifierChips, MoreModifiers, SettlingSheet } from "./plant/modifiers";
 
 const NO_HARVEST: readonly string[] = ["germinating", "rooting", "seedling"];
 
-type SheetName = "harvest" | "note" | "photo" | "health" | "stage" | "move" | "more" | "details" | "end" | "targets";
+type SheetName =
+  | "harvest"
+  | "note"
+  | "photo"
+  | "health"
+  | "stage"
+  | "move"
+  | "more"
+  | "details"
+  | "end"
+  | "targets"
+  | "settling";
 
 export function Plant() {
   const { id = "" } = useParams();
@@ -70,7 +82,8 @@ function PlantPage({ p, species }: { p: PlantView; species?: SpeciesView }) {
 
   const openIssues = issues.data?.filter((i) => !i.resolved_at) ?? [];
   const hasHarvests = !!harvests.data && harvests.data.stats.harvests > 0;
-  const canHarvest = !NO_HARVEST.includes(stage);
+  const display = p.tracking === "display";
+  const canHarvest = !NO_HARVEST.includes(stage) && !display;
   const issueCards = openIssues.map((i) => (
     <OpenIssue key={i.id} plantId={p.id} issue={i} onTreat={() => setTreating(i.id)} />
   ));
@@ -99,11 +112,14 @@ function PlantPage({ p, species }: { p: PlantView; species?: SpeciesView }) {
                 <div className="muted latin">
                   {[p.species.latin ?? p.species.common, p.cultivar].filter(Boolean).join(" · ")}
                 </div>
+                <Lineage p={p} />
               </div>
               <div className="chips">
-                <span className="chip-pill chip-soft">
-                  {strings.plant.stageDay(strings.stages[stage] ?? stage, daysSince(p.acquired_at))}
-                </span>
+                {!display && (
+                  <span className="chip-pill chip-soft">
+                    {strings.plant.stageDay(strings.stages[stage] ?? stage, daysSince(p.acquired_at))}
+                  </span>
+                )}
                 {placeLink ? (
                   <Link to={placeLink} className="chip-pill chip-link">
                     {where}
@@ -117,6 +133,7 @@ function PlantPage({ p, species }: { p: PlantView; species?: SpeciesView }) {
                   </span>
                 ))}
                 {!alive && <Badge tone="plain">{strings.plants.endStatus[p.status as EndStatus]}</Badge>}
+                {alive && <ModifierChips p={p} onSettling={() => setSheet("settling")} />}
               </div>
               {hasHarvests && <HeroStats data={harvests.data!} endedAt={p.ended_at} />}
               <div className="plant-actions">
@@ -129,7 +146,9 @@ function PlantPage({ p, species }: { p: PlantView; species?: SpeciesView }) {
                 <Action icon="note" label={strings.plant.tiles.note} onClick={() => setSheet("note")} />
                 <Action icon="photo" label={strings.plant.tiles.photo} onClick={() => setSheet("photo")} />
                 <Action icon="health" label={strings.plant.tiles.health} onClick={() => setSheet("health")} />
-                {alive && <Action icon="stage" label={strings.plant.tiles.stage} onClick={() => setSheet("stage")} />}
+                {alive && !display && (
+                  <Action icon="stage" label={strings.plant.tiles.stage} onClick={() => setSheet("stage")} />
+                )}
                 {alive && <Action icon="move" label={strings.plant.tiles.move} onClick={() => setSheet("move")} />}
                 {alive && <Action icon="more" label={strings.plant.tiles.more} onClick={() => setSheet("more")} />}
               </div>
@@ -163,13 +182,15 @@ function PlantPage({ p, species }: { p: PlantView; species?: SpeciesView }) {
               <div className="muted latin">
                 {[p.species.latin ?? p.species.common, p.cultivar].filter(Boolean).join(" · ")}
               </div>
+              <Lineage p={p} />
             </div>
           </header>
           <div className="chips">
-            <span className="chip-pill">{strings.stages[stage] ?? stage}</span>
-            <span className="chip-pill">{strings.plant.dayN(daysSince(p.acquired_at))}</span>
+            {!display && <span className="chip-pill">{strings.stages[stage] ?? stage}</span>}
+            {!display && <span className="chip-pill">{strings.plant.dayN(daysSince(p.acquired_at))}</span>}
             <span className="chip-pill">{where}</span>
             {!alive && <Badge tone="plain">{strings.plants.endStatus[p.status as EndStatus]}</Badge>}
+            {alive && <ModifierChips p={p} onSettling={() => setSheet("settling")} />}
           </div>
 
           {issueCards}
@@ -187,7 +208,7 @@ function PlantPage({ p, species }: { p: PlantView; species?: SpeciesView }) {
             <Tile icon="note" label={strings.plant.tiles.note} onClick={() => setSheet("note")} />
             <Tile icon="photo" label={strings.plant.tiles.photo} onClick={() => setSheet("photo")} />
             <Tile icon="health" label={strings.plant.tiles.health} onClick={() => setSheet("health")} />
-            {alive && (
+            {alive && !display && (
               <Tile
                 icon="stage"
                 label={strings.plant.tiles.stage}
@@ -254,6 +275,7 @@ function PlantPage({ p, species }: { p: PlantView; species?: SpeciesView }) {
             careLog.log(t);
           }}
         />
+        {alive && <MoreModifiers p={p} onDone={close} />}
         <button type="button" className="button-soft" onClick={() => setSheet("details")}>
           {strings.plant.editDetails}
         </button>
@@ -293,6 +315,7 @@ function PlantPage({ p, species }: { p: PlantView; species?: SpeciesView }) {
       >
         {archiveAsk && <ArchivePrompt vessel={archiveAsk} onDone={() => setArchiveAsk(null)} />}
       </Sheet>
+      <SettlingSheet p={p} open={sheet === "settling"} onClose={close} />
       <EntrySheet plantId={p.id} event={entry} onClose={() => setEntry(null)} />
     </section>
   );

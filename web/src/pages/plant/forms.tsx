@@ -21,6 +21,8 @@ import {
 } from "../../api/plantQueries";
 import { type SpeciesView, useSpeciesList } from "../../api/queries";
 import { useSingleFlight } from "../../api/singleFlight";
+import { useToday } from "../../components/care/careWords";
+import { DateField } from "../../components/DateField";
 import { NumberField, num, SelectField, str, TextArea, TextField } from "../../components/fields";
 import { Segmented } from "../../components/kit";
 import { errorText, SaveForm } from "../../components/SaveForm";
@@ -28,6 +30,7 @@ import { useToast } from "../../components/Toast";
 import { strings } from "../../strings";
 
 import { METRICS } from "./cards";
+import { ParentPicker } from "./modifiers";
 
 export function TargetsForm({ p, species, onDone }: { p: PlantView; species: SpeciesView; onDone: () => void }) {
   const patch = useSingleFlight(usePatchPlant(p.id));
@@ -220,6 +223,7 @@ export function StageForm({ p, stages, onDone }: { p: PlantView; stages: Species
           </option>
         ))}
       </SelectField>
+      {stage === "dormant" && <p className="muted small">{strings.settling.dormantNote}</p>}
       <Failed error={set.error} />
       <button
         type="button"
@@ -246,18 +250,27 @@ export function StageForm({ p, stages, onDone }: { p: PlantView; stages: Species
 /** Name, species and cultivar. Only species that have the plant's current stage are offered. */
 export function DetailsForm({ p, onDone }: { p: PlantView; onDone: () => void }) {
   const patch = usePatchPlant(p.id);
+  const today = useToday();
   const list = useSpeciesList();
   const toast = useToast();
   const species = (list.data ?? []).filter((s) => s.id === p.species.id || s.stages.includes(p.stage.stage));
   return (
     <SaveForm
-      initial={{ name: p.name, speciesId: p.species.id, cultivar: p.cultivar ?? "" }}
+      initial={{
+        name: p.name,
+        speciesId: p.species.id,
+        cultivar: p.cultivar ?? "",
+        parentId: p.parent?.id ?? "",
+        acquired: p.acquired_at,
+      }}
       canSubmit={(d) => !!d.name.trim()}
       onSave={(d) =>
         patch.mutateAsync({
           ...(d.name.trim() !== p.name && { name: d.name.trim() }),
           ...(d.speciesId !== p.species.id && { species_id: d.speciesId }),
           ...(d.cultivar.trim() !== (p.cultivar ?? "") && { cultivar: d.cultivar.trim() || null }),
+          ...(d.parentId !== (p.parent?.id ?? "") && { parent_plant_id: d.parentId || null }),
+          ...(d.acquired !== p.acquired_at && { acquired_at: d.acquired }),
         })
       }
       onSaved={() => {
@@ -286,6 +299,13 @@ export function DetailsForm({ p, onDone }: { p: PlantView; onDone: () => void })
             value={d.cultivar}
             onChange={(cultivar) => set({ ...d, cultivar })}
           />
+          <DateField
+            label={strings.plants.acquired}
+            value={d.acquired}
+            today={today}
+            onChange={(acquired) => set({ ...d, acquired })}
+          />
+          <ParentPicker value={d.parentId} exclude={p.id} onChange={(parentId) => set({ ...d, parentId })} />
         </>
       )}
     />
@@ -313,6 +333,7 @@ export function EndForm({
           </option>
         ))}
       </SelectField>
+      {status === "divided" && <p className="muted small">{strings.lineage.dividedHint}</p>}
       <TextField label={strings.plant.endReason} value={reason} onChange={setReason} />
       <Failed error={end.error} />
       <button

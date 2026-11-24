@@ -10,6 +10,7 @@ import { PlantIcon } from "../components/PlantIcon";
 import { errorText } from "../components/SaveForm";
 import { normalize } from "../search";
 import { strings } from "../strings";
+import { ModifierBadges } from "./plant/modifiers";
 
 /** Where a plant sits, as a group key and a plain-words spot. */
 export function whereOf(p: PlantView, systems: Map<string, SystemView>) {
@@ -102,16 +103,20 @@ export function Plants() {
                     />
                   }
                   title={p.name}
-                  sub={[
-                    p.species.common,
-                    strings.stages[p.stage.stage] ?? p.stage.stage,
-                    strings.plants.day(daysSince(p.acquired_at)),
-                  ].join(" · ")}
+                  sub={(p.tracking === "display"
+                    ? [p.species.common]
+                    : [
+                        p.species.common,
+                        strings.stages[p.stage.stage] ?? p.stage.stage,
+                        strings.plants.day(daysSince(p.acquired_at)),
+                      ]
+                  ).join(" · ")}
                   side={
                     <>
                       {p.status === "alive"
                         ? whereOf(p, sysMap).spot
                         : strings.plants.endStatus[p.status as keyof typeof strings.plants.endStatus]}
+                      <ModifierBadges p={p} />
                       {p.open_issues > 0 && <Badge tone="warn">{strings.plants.issues(p.open_issues)}</Badge>}
                     </>
                   }

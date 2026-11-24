@@ -55,6 +55,13 @@ export const plant = (over: Record<string, unknown> = {}) => ({
     since: "2026-09-01T00:00:00Z",
   },
   photo_thumb: null,
+  open_issues: 0,
+  parent: null,
+  children: 0,
+  tracking: "full",
+  recovery: null,
+  modifiers: [],
+  last_repot: null,
   ...over,
 });
 

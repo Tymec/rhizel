@@ -10,6 +10,7 @@ import type {
   PlacementTarget,
   PlantPatch,
   PlantView,
+  RecoveryInput,
   SpeciesStage,
   SystemView,
   TimelineEvent,
@@ -200,6 +201,15 @@ export function usePlacePlant() {
       refresh(qc, v.plantId);
       invalidatePlaces(qc);
     },
+  });
+}
+
+/** Settling in: start, add days, or end it now. Care status and tasks change with it, so everything refetches. */
+export function useRecovery(id: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: RecoveryInput) => apiFetch<PlantView>(`${base(id)}/recovery`, { method: "POST", json: input }),
+    onSettled: () => void qc.invalidateQueries(),
   });
 }
 

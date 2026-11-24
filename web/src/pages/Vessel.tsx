@@ -16,6 +16,7 @@ import { Sheet } from "../components/Sheet";
 import { Skeleton } from "../components/Skeleton";
 import { useToast } from "../components/Toast";
 import { strings } from "../strings";
+import { ModifierBadges } from "./plant/modifiers";
 
 export function Vessel() {
   const { id = "" } = useParams();
@@ -61,7 +62,8 @@ export function Vessel() {
                 to={`/plants/${p.id}`}
                 lead={<PlantIcon icon={iconOf(p.species.id)} photoUrl={p.photo_thumb} label={p.name} />}
                 title={p.name}
-                sub={strings.stages[p.stage.stage] ?? p.stage.stage}
+                sub={p.tracking === "display" ? p.species.common : (strings.stages[p.stage.stage] ?? p.stage.stage)}
+                side={<ModifierBadges p={p} />}
               />
             ))}
           </Card>

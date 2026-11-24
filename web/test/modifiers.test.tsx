@@ -1,0 +1,179 @@
+import type { CareStatus } from "@rhizel/shared";
+import { screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { careSub } from "../src/components/care/careWords";
+import { AddPlant } from "../src/pages/AddPlant";
+import { Plant } from "../src/pages/Plant";
+import { Plants } from "../src/pages/Plants";
+import { strings } from "../src/strings";
+import { plant, ROOM, SYS_ID, species, system, vessel } from "./fixtures";
+import { mockApi, renderAt } from "./render";
+
+// Settling in, resting, display plants and lineage (care modifiers design).
+afterEach(() => vi.unstubAllGlobals());
+
+const harvests = {
+  harvests: [],
+  stats: {
+    harvests: 0,
+    total_count: 0,
+    total_weight_g: 0,
+    best_g: null,
+    worst_g: null,
+    average_g: null,
+    per_week: [],
+    biggest_fruit_g: null,
+    smallest_fruit_g: null,
+    average_fruit_g: null,
+  },
+};
+const settling = {
+  started_at: "2026-11-18T10:00:00.000Z",
+  ends_at: "2026-12-23T10:00:00.000Z",
+  day: 7,
+  days: 35,
+  reason: "repot",
+};
+
+function api(p: ReturnType<typeof plant>, extra: Record<string, unknown> = {}) {
+  return mockApi({
+    [`GET /api/plants/${p.id}`]: p,
+    "GET /api/species": species,
+    [`GET /api/species/${p.species.id}`]: species[0],
+    [`GET /api/systems/${SYS_ID}`]: system(),
+    "GET /api/systems": [system()],
+    "GET /api/locations": [ROOM],
+    "GET /api/vessels": [vessel()],
+    "GET /api/plants": [p],
+    [`GET /api/plants/${p.id}/timeline`]: [],
+    [`GET /api/plants/${p.id}/harvests`]: harvests,
+    [`GET /api/plants/${p.id}/health-issues`]: [],
+    "GET /api/care/status": [],
+    "GET /api/care/summary": {},
+    "GET /api/settings": { timezone: "UTC" },
+    ...extra,
+  });
+}
+const openPlant = (id: string) => renderAt(<Plant />, { path: "/plants/:id", url: `/plants/${id}` });
+
+describe("plant page", () => {
+  it("shows the settling pill; its sheet adds 7 days", async () => {
+    const p = plant({ recovery: settling, modifiers: ["settling"], last_repot: "2026-11-18T10:00:00.000Z" });
+    const calls = api(p, { [`POST /api/plants/${p.id}/recovery`]: p });
+    openPlant(p.id);
+    await userEvent.click(await screen.findByRole("button", { name: "Settling in · day 7/35" }));
+    expect(await screen.findByText("Day 7 of 35")).toBeInTheDocument();
+    expect(screen.getByText(/Fertilize reminders resume on 23 Dec/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: strings.settling.extend }));
+    await waitFor(() => expect(calls.find((c) => c.method === "POST")?.body).toEqual({ action: "extend", days: 7 }));
+  });
+
+  it("shows where a division came from, and Resting", async () => {
+    const p = plant({
+      modifiers: ["resting"],
+      parent: {
+        id: "44444444-4444-4444-8444-444444444444",
+        name: "Parent A",
+        status: "divided",
+        acquired_at: "2026-11-17",
+        ended_at: "2026-11-18T10:00:00.000Z",
+      },
+    });
+    api(p);
+    openPlant(p.id);
+    const link = await screen.findByRole("link", { name: /From Parent A · bought 17 Nov, divided 18 Nov/ });
+    expect(link).toHaveAttribute("href", "/plants/44444444-4444-4444-8444-444444444444");
+    expect(screen.getByText(strings.settling.resting)).toBeInTheDocument();
+  });
+
+  it("a display plant has no stage or harvest actions and can switch to growth tracking", async () => {
+    const p = plant({ tracking: "display", modifiers: ["display"] });
+    const calls = api(p, { [`PATCH /api/plants/${p.id}`]: { ...p, tracking: "full" } });
+    openPlant(p.id);
+    expect(await screen.findByText(strings.settling.display)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: new RegExp(strings.plant.tiles.stage) })).toBeNull();
+    expect(screen.queryByRole("button", { name: new RegExp(strings.plant.tiles.harvest) })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: new RegExp(strings.plant.tiles.more) }));
+    await userEvent.click(await screen.findByRole("button", { name: new RegExp(strings.settling.trackGrowth) }));
+    await waitFor(() => expect(calls.find((c) => c.method === "PATCH")?.body).toEqual({ tracking: "full" }));
+  });
+});
+
+describe("plant rows", () => {
+  it("carry the settling and display badges", async () => {
+    mockApi({
+      "GET /api/plants": [
+        plant({ recovery: settling, modifiers: ["settling"] }),
+        plant({
+          id: "55555555-5555-4555-8555-555555555555",
+          name: "Leaf",
+          tracking: "display",
+          modifiers: ["display"],
+        }),
+      ],
+      "GET /api/systems": [system()],
+      "GET /api/locations": [ROOM],
+      "GET /api/vessels": [vessel()],
+      "GET /api/species": species,
+      "GET /api/care/summary": {},
+      "GET /api/settings": { timezone: "UTC" },
+    });
+    renderAt(<Plants />, { path: "/plants", url: "/plants" });
+    expect(await screen.findByText("Settling in · 7/35")).toBeInTheDocument();
+    expect(screen.getByText(strings.settling.display)).toBeInTheDocument();
+  });
+});
+
+describe("add plant", () => {
+  it("a division asks where it came from and settles in by default", async () => {
+    const parent = plant({ id: "66666666-6666-4666-8666-666666666666", name: "Parent B", status: "divided" });
+    const calls = mockApi({
+      "GET /api/species": species,
+      "GET /api/plants": [parent],
+      "GET /api/systems": [system()],
+      "GET /api/locations": [ROOM],
+      "GET /api/vessels": [vessel()],
+      "GET /api/settings": { timezone: "UTC" },
+      "POST /api/plants": plant(),
+    });
+    renderAt(<AddPlant />, { path: "/plants/new", url: "/plants/new" });
+    await userEvent.type(await screen.findByLabelText(strings.plants.name), "Monstera 1");
+    await userEvent.click(screen.getByRole("button", { name: strings.plants.origins.division }));
+    expect(screen.getByRole("switch", { name: strings.lineage.settleSplit })).toHaveAttribute("aria-checked", "true");
+    await userEvent.selectOptions(await screen.findByLabelText(/From plant/), parent.id);
+    await userEvent.click(screen.getByRole("button", { name: strings.plants.add }));
+    await waitFor(() => {
+      const body = calls.find((c) => c.method === "POST")?.body as Record<string, unknown>;
+      expect(body).toMatchObject({ origin: "division", parent_plant_id: parent.id, settling_in: true });
+    });
+  });
+});
+
+describe("care tile words", () => {
+  const k = (over: Partial<CareStatus>): CareStatus => ({
+    kind: "fertilize",
+    rule_id: "r",
+    every_days: 28,
+    learned: false,
+    text: null,
+    last_done: null,
+    due: "2026-12-01",
+    state: "ok",
+    paused: null,
+    hint: null,
+    ...over,
+  });
+  it("say why feeding is paused and add the watering hint", () => {
+    expect(careSub(k({ paused: { reason: "settling", until: "2026-12-23" }, due: null }), "2026-11-24")).toBe(
+      "Paused while it settles in · resumes 23 Dec",
+    );
+    expect(careSub(k({ paused: { reason: "resting", until: null } }), "2026-11-24")).toBe("Paused while it rests");
+    expect(
+      careSub(
+        k({ kind: "water", hint: "Only when the top few cm are dry", state: "soon", due: "2026-11-25" }),
+        "2026-11-24",
+      ),
+    ).toMatch(/^Only when the top few cm are dry · /);
+  });
+});
