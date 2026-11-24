@@ -13,3 +13,4 @@ export * from "./time.js";
 export * from "./care.js";
 export * from "./settings.js";
 export * from "./notify.js";
+export * from "./activity.js";
