@@ -211,27 +211,6 @@ textarea {
   color: var(--danger);
 }
 
-.button {
-  font: inherit;
-  min-height: var(--tap);
-  padding: 0 1.25rem;
-  border-radius: 999px;
-  border: 1px solid var(--border);
-  background: var(--surface);
-  color: var(--text);
-  cursor: pointer;
-}
-.button.primary {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--accent-text);
-  font-weight: 600;
-}
-.button:disabled {
-  opacity: 0.6;
-  cursor: default;
-}
-
 .login {
   max-width: 360px;
   margin: 0 auto;
@@ -256,8 +235,9 @@ h3 {
   border-radius: var(--radius);
   padding: 1rem;
 }
-.card > .button {
-  margin-top: 0.5rem;
+.card > .button-main,
+.card > .button-soft {
+  margin-top: 0.75rem;
 }
 details > summary {
   cursor: pointer;
@@ -298,16 +278,6 @@ details > summary {
   width: 1.5rem;
   height: 1.5rem;
   min-height: 0;
-}
-a.button {
-  display: inline-flex;
-  align-items: center;
-  text-decoration: none;
-}
-.button.danger {
-  background: var(--danger);
-  border-color: var(--danger);
-  color: var(--accent-text);
 }
 .warning {
   background: var(--warn-bg);

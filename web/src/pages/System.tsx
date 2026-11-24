@@ -185,7 +185,7 @@ function LeakTestCard({ s }: { s: SystemView }) {
       )}
       <button
         type="button"
-        className="button primary"
+        className="button-main"
         disabled={leakTest.isPending || (needsAlarm && !ownAlarm)}
         onClick={() => leakTest.mutate(needsAlarm ? { own_alarm: true } : {})}
       >
@@ -243,7 +243,7 @@ function RiskForm({ s, onDone }: { s: SystemView; onDone: () => void }) {
       )}
       <button
         type="button"
-        className="button"
+        className="button-soft"
         disabled={patch.isPending}
         onClick={() => patch.mutate({ water_risk_override: raising ? "static" : null }, { onSuccess: onDone })}
       >
@@ -314,22 +314,22 @@ function RetireForm({ s, onDone }: { s: SystemView; onDone: () => void }) {
       {confirming ? (
         <>
           <p>{strings.retire.confirm}</p>
-          <div className="form-actions">
+          <div className="stack-tight">
             <button
               type="button"
-              className="button danger"
+              className="button-danger"
               disabled={retire.isPending}
               onClick={() => retire.mutate(undefined, { onSuccess: onDone })}
             >
               {strings.retire.yes}
             </button>
-            <button type="button" className="button" onClick={() => setConfirming(false)}>
+            <button type="button" className="button-soft" onClick={() => setConfirming(false)}>
               {strings.actions.cancel}
             </button>
           </div>
         </>
       ) : (
-        <button type="button" className="button" onClick={() => setConfirming(true)}>
+        <button type="button" className="button-danger" onClick={() => setConfirming(true)}>
           {strings.retire.action}
         </button>
       )}

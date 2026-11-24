@@ -156,13 +156,17 @@
 }
 .dialog > .button-main,
 .dialog > .button-danger,
-.dialog .form > .button-main {
+.dialog .form > .button-main,
+.dialog .form .form-actions .button-main {
   width: auto;
   justify-self: end;
   min-height: 46px;
   padding: 0 22px;
   font-size: 15px;
   border-radius: 12px;
+}
+.dialog .form .form-actions {
+  justify-content: flex-end;
 }
 .dialog .sheet-foot {
   display: flex;

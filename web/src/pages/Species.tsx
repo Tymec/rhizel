@@ -43,7 +43,7 @@ export function SpeciesList() {
           </li>
         ))}
       </ul>
-      <Link className="button primary" to="/settings/species/new">
+      <Link className="button-main as-link" to="/settings/species/new">
         {strings.species.add}
       </Link>
     </>

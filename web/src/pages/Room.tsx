@@ -54,7 +54,7 @@ export function Room() {
             ) : (
               <p className="muted small">{strings.places.emptyRack}</p>
             )}
-            <Link className="button" to={`/systems/new?location_id=${locationId}&rack_id=${r.id}`}>
+            <Link className="button-soft as-link" to={`/systems/new?location_id=${locationId}&rack_id=${r.id}`}>
               {strings.places.addSystem}
             </Link>
           </div>
@@ -64,7 +64,7 @@ export function Room() {
       <div className="card">
         <h2>{strings.places.freeStanding}</h2>
         {loose.length ? <SystemList systems={loose} /> : <p className="muted small">{strings.places.noSystems}</p>}
-        <Link className="button primary" to={`/systems/new?location_id=${locationId}`}>
+        <Link className="button-main as-link" to={`/systems/new?location_id=${locationId}`}>
           {strings.places.addSystem}
         </Link>
       </div>

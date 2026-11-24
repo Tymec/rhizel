@@ -351,7 +351,9 @@
   font-weight: 800;
   cursor: pointer;
 }
-.button-main:disabled {
+.button-main:disabled,
+.button-soft:disabled,
+.button-danger:disabled {
   opacity: 0.55;
   cursor: default;
 }
@@ -687,13 +689,7 @@
   background: var(--accent);
   color: var(--accent-text);
 }
-/* the older screen classes on the new tokens: main buttons 56 px, cards without borders */
-.button.primary {
-  min-height: var(--tap-main);
-  border-radius: var(--radius);
-  font-weight: 800;
-  font-size: 16px;
-}
+/* cards without borders */
 .card,
 .list-item {
   border: 0;

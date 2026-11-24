@@ -56,7 +56,7 @@ export function SaveForm<T>({ initial, onSave, onSaved, render, submitLabel, can
         </p>
       )}
       <div className="form-actions">
-        <button type="submit" className="button primary" disabled={saving || (canSubmit ? !canSubmit(values) : false)}>
+        <button type="submit" className="button-main" disabled={saving || (canSubmit ? !canSubmit(values) : false)}>
           {label}
         </button>
         {extraActions}
