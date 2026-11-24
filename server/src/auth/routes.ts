@@ -13,7 +13,14 @@ export const authRoutes: FastifyPluginAsyncZod = async (app) => {
       reply.header("retry-after", String(limit.retryAfterSec));
       throw new HttpError(429, "rate_limited", "Too many failed tries. Wait a moment and try again.");
     }
-    if (!(await verifyPassword(app.config.passwordHash, req.body.password))) {
+    let ok: boolean;
+    try {
+      ok = await verifyPassword(app.config.passwordHash, req.body.password);
+    } catch (err) {
+      limiter.release(req.ip);
+      throw err;
+    }
+    if (!ok) {
       limiter.recordFailure(req.ip);
       throw new HttpError(401, "unauthorized", "Wrong password");
     }
