@@ -1,0 +1,333 @@
+import { randomUUID } from "node:crypto";
+import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import type { RequestHandlerExtra } from "@modelcontextprotocol/sdk/shared/protocol.js";
+import {
+  type CallToolResult,
+  ElicitResultSchema,
+  type ServerNotification,
+  type ServerRequest,
+} from "@modelcontextprotocol/sdk/types.js";
+import { type CareScope, END_STATUSES } from "@rhizel/shared";
+import { and, eq } from "drizzle-orm";
+import { z } from "zod";
+import { inGroup } from "../../activity/context.js";
+import { assertScope, deleteMaintenance, deleteReading } from "../../care/logs.js";
+import { recheckReadings, reopenTaskFor } from "../../care/tasks.js";
+import type { Executor } from "../../db/client.js";
+import {
+  harvest,
+  healthIssue,
+  healthScore,
+  journalEntry,
+  location,
+  maintenance,
+  manualReading,
+  plant,
+  system,
+  treatment,
+} from "../../db/schema.js";
+import { NotFoundError } from "../../errors.js";
+import { deleteLocation } from "../../places/rooms.js";
+import { retireSystem } from "../../places/service.js";
+import { deleteHarvest, deleteHealthScore, deleteJournal, deleteTreatment, restoreJournal } from "../../plants/logs.js";
+import { endPlant } from "../../plants/service.js";
+import { timezoneFor } from "../../settings/service.js";
+import type { McpDeps } from "../server.js";
+import { ELICIT_TIMEOUT_MS } from "./leakTest.js";
+import { refuse, resolveAt, run } from "./result.js";
+
+/** Tools that delete or can't be undone: the server asks the grower itself and acts only on their yes. */
+const CONFIRMED = { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false } as const;
+const NOTE =
+  " The grower is asked to confirm in a form from Rhizel; you can't confirm for them. Clients without forms can't do this: the grower does it in the app.";
+export const NO_FORMS = "This client can't show the grower a confirmation form, so this can only be done in the app.";
+export const NOT_CONFIRMED = "Not done: the grower didn't confirm.";
+
+type Extra = RequestHandlerExtra<ServerRequest, ServerNotification>;
+
+/** Asks the grower a yes/no question through the client. True only on an explicit yes. */
+async function confirmWithGrower(server: McpServer, extra: Extra, message: string): Promise<boolean | "no_forms"> {
+  if (!server.server.getClientCapabilities()?.elicitation) return "no_forms";
+  const answer = await extra.sendRequest(
+    {
+      method: "elicitation/create",
+      params: {
+        message,
+        requestedSchema: {
+          type: "object",
+          properties: { confirm: { type: "boolean", title: "Yes, do it", description: message } },
+          required: ["confirm"],
+        },
+      },
+    },
+    ElicitResultSchema,
+    { timeout: ELICIT_TIMEOUT_MS },
+  );
+  return answer.action === "accept" && (answer.content as { confirm?: unknown } | undefined)?.confirm === true;
+}
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+export function registerConfirmedTools(server: McpServer, { db, config }: McpDeps): void {
+  const day = async (d: Date) => {
+    const tz = await timezoneFor(db, config);
+    const [, m, dd] = new Intl.DateTimeFormat("en-CA", { timeZone: tz }).format(d).split("-");
+    return `${Number(dd)} ${MONTHS[Number(m) - 1]}`;
+  };
+  const plantName = async (tx: Executor, id: string) => {
+    const [p] = await tx.select({ name: plant.name }).from(plant).where(eq(plant.id, id));
+    if (!p) throw new NotFoundError("No such plant");
+    return p.name;
+  };
+  /** Describe, ask, then act. `describe` throws NotFound before anything is asked. */
+  const guarded =
+    <A>(describe: (a: A) => Promise<string>, act: (a: A) => Promise<unknown>) =>
+    (args: A, extra: Extra): Promise<CallToolResult> =>
+      run(async () => {
+        const message = await describe(args);
+        const ok = await confirmWithGrower(server, extra, message);
+        if (ok === "no_forms") return refuse(NO_FORMS);
+        if (!ok) return refuse(NOT_CONFIRMED);
+        return (await act(args)) ?? { done: true };
+      });
+  server.registerTool(
+    "delete_care_log",
+    {
+      title: "Delete care log",
+      description: `Delete a care log entry (an id from history, "maintenance:<id>"). A task it completed opens again.${NOTE}`,
+      inputSchema: { id: z.uuid() },
+      annotations: CONFIRMED,
+    },
+    guarded(
+      async ({ id }: { id: string }) => {
+        const [m] = await db.select().from(maintenance).where(eq(maintenance.id, id));
+        if (!m) throw new NotFoundError("No such log entry");
+        const { name } = await assertScope(db, m.scopeType as CareScope, m.scopeId);
+        return `Delete the “${m.kind.replace(/_/g, " ")}” log on ${name} from ${await day(m.time)}? This can't be undone.`;
+      },
+      ({ id }) =>
+        inGroup(randomUUID(), () =>
+          db.transaction(async (tx) => {
+            await deleteMaintenance(tx, id);
+            await reopenTaskFor(tx, id);
+            return { deleted: id };
+          }),
+        ),
+    ),
+  );
+
+  server.registerTool(
+    "delete_reading",
+    {
+      title: "Delete reading",
+      description: `Delete a manual reading (an id from history, "reading:<id>"); adjust tasks follow the latest reading left.${NOTE}`,
+      inputSchema: { id: z.uuid() },
+      annotations: CONFIRMED,
+    },
+    guarded(
+      async ({ id }: { id: string }) => {
+        const rows = await db.select().from(manualReading).where(eq(manualReading.entryId, id));
+        if (!rows.length) throw new NotFoundError("No such reading");
+        const { name } = await assertScope(db, rows[0]!.scopeType as CareScope, rows[0]!.scopeId);
+        const label: Record<string, string> = { ph: "pH", ec: "EC", water_c: "water °C" };
+        const values = rows.map((r) => `${label[r.metric] ?? r.metric} ${r.value}`).join(", ");
+        return `Delete the reading ${values} on ${name} from ${await day(rows[0]!.time)}? This can't be undone.`;
+      },
+      ({ id }) =>
+        inGroup(randomUUID(), () =>
+          db.transaction(async (tx) => {
+            const scope = await deleteReading(tx, id);
+            await recheckReadings(tx, config, scope);
+            return { deleted: id };
+          }),
+        ),
+    ),
+  );
+
+  server.registerTool(
+    "delete_journal_entry",
+    {
+      title: "Delete journal entry",
+      description: `Delete a note from a plant's journal (it can be brought back with restore_journal_entry).${NOTE}`,
+      inputSchema: { plant_id: z.uuid(), id: z.uuid() },
+      annotations: CONFIRMED,
+    },
+    guarded(
+      async ({ plant_id, id }: { plant_id: string; id: string }) => {
+        const [j] = await db
+          .select()
+          .from(journalEntry)
+          .where(and(eq(journalEntry.id, id), eq(journalEntry.plantId, plant_id)));
+        if (!j) throw new NotFoundError("No such journal entry");
+        const text = j.text.length > 60 ? `${j.text.slice(0, 60)}…` : j.text;
+        return `Delete the note “${text}” on ${await plantName(db, plant_id)} from ${await day(j.time)}?`;
+      },
+      async ({ plant_id, id }) => {
+        await deleteJournal(db, config.photoDir, plant_id, id);
+        return { deleted: id, restore_with: "restore_journal_entry" };
+      },
+    ),
+  );
+
+  server.registerTool(
+    "restore_journal_entry",
+    {
+      title: "Restore journal entry",
+      description: "Bring back a deleted journal note (the id delete_journal_entry was given).",
+      inputSchema: { plant_id: z.uuid(), id: z.uuid() },
+      annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
+    },
+    ({ plant_id, id }) =>
+      run(async () => {
+        await restoreJournal(db, plant_id, id);
+        return { restored: id };
+      }),
+  );
+
+  server.registerTool(
+    "delete_harvest",
+    {
+      title: "Delete harvest",
+      description: `Delete a harvest entry (an id from history, "harvest:<id>").${NOTE}`,
+      inputSchema: { plant_id: z.uuid(), id: z.uuid() },
+      annotations: CONFIRMED,
+    },
+    guarded(
+      async ({ plant_id, id }: { plant_id: string; id: string }) => {
+        const [h] = await db
+          .select()
+          .from(harvest)
+          .where(and(eq(harvest.id, id), eq(harvest.plantId, plant_id)));
+        if (!h) throw new NotFoundError("No such harvest");
+        const what = [h.count && `${h.count} fruit`, h.weightG && `${h.weightG} g`].filter(Boolean).join(", ");
+        return `Delete the harvest${what ? ` of ${what}` : ""} from ${await plantName(db, plant_id)} on ${await day(h.time)}? This can't be undone.`;
+      },
+      async ({ plant_id, id }) => {
+        await deleteHarvest(db, plant_id, id);
+        return { deleted: id };
+      },
+    ),
+  );
+
+  server.registerTool(
+    "delete_health_score",
+    {
+      title: "Delete health score",
+      description: `Delete a health score (an id from history).${NOTE}`,
+      inputSchema: { plant_id: z.uuid(), id: z.uuid() },
+      annotations: CONFIRMED,
+    },
+    guarded(
+      async ({ plant_id, id }: { plant_id: string; id: string }) => {
+        const [s] = await db
+          .select()
+          .from(healthScore)
+          .where(and(eq(healthScore.id, id), eq(healthScore.plantId, plant_id)));
+        if (!s) throw new NotFoundError("No such health score");
+        return `Delete the health score ${s.score}/5 on ${await plantName(db, plant_id)} from ${await day(s.time)}? This can't be undone.`;
+      },
+      async ({ plant_id, id }) => {
+        await deleteHealthScore(db, plant_id, id);
+        return { deleted: id };
+      },
+    ),
+  );
+
+  server.registerTool(
+    "delete_treatment",
+    {
+      title: "Delete treatment",
+      description: `Delete a treatment from a health issue (ids from get_plant).${NOTE}`,
+      inputSchema: { plant_id: z.uuid(), issue_id: z.uuid(), id: z.uuid() },
+      annotations: CONFIRMED,
+    },
+    guarded(
+      async ({ plant_id, issue_id, id }: { plant_id: string; issue_id: string; id: string }) => {
+        const [row] = await db
+          .select({ what: treatment.what, time: treatment.time, issue: healthIssue.name })
+          .from(treatment)
+          .innerJoin(healthIssue, eq(healthIssue.id, treatment.healthIssueId))
+          .where(and(eq(treatment.id, id), eq(healthIssue.id, issue_id), eq(healthIssue.plantId, plant_id)));
+        if (!row) throw new NotFoundError("No such treatment");
+        return `Delete the treatment “${row.what}” for ${row.issue} on ${await plantName(db, plant_id)} from ${await day(row.time)}? This can't be undone.`;
+      },
+      async ({ plant_id, issue_id, id }) => {
+        await deleteTreatment(db, plant_id, issue_id, id);
+        return { deleted: id };
+      },
+    ),
+  );
+
+  server.registerTool(
+    "delete_location",
+    {
+      title: "Delete room",
+      description: `Delete an empty room (no racks, systems or vessels, archived or retired ones included).${NOTE}`,
+      inputSchema: { location_id: z.uuid() },
+      annotations: CONFIRMED,
+    },
+    guarded(
+      async ({ location_id }: { location_id: string }) => {
+        const [r] = await db.select().from(location).where(eq(location.id, location_id));
+        if (!r) throw new NotFoundError("No such room");
+        return `Delete the room “${r.name}”? This can't be undone.`;
+      },
+      ({ location_id }) => deleteLocation(db, location_id).then((r) => ({ deleted: r })),
+    ),
+  );
+
+  server.registerTool(
+    "retire_system",
+    {
+      title: "Retire system",
+      description: `Retire a system that's taken down (no plants left in it). Retired systems keep their history but can't be changed or used again.${NOTE}`,
+      inputSchema: { system_id: z.uuid() },
+      annotations: CONFIRMED,
+    },
+    guarded(
+      async ({ system_id }: { system_id: string }) => {
+        const [s] = await db.select().from(system).where(eq(system.id, system_id));
+        if (!s) throw new NotFoundError("No such system");
+        return `Retire ${s.name}? A retired system keeps its history but can't be changed or used again.`;
+      },
+      ({ system_id }) => retireSystem(db, system_id),
+    ),
+  );
+
+  server.registerTool(
+    "end_plant",
+    {
+      title: "End plant",
+      description: `A plant's life in the app ends: dead, given_away, composted, lost, or divided (split into new plants, which then name it as parent_plant_id). This can't be undone.${NOTE}`,
+      inputSchema: {
+        plant_id: z.uuid(),
+        status: z.enum(END_STATUSES),
+        at: z
+          .string()
+          .max(40)
+          .optional()
+          .describe("When: the grower's local time YYYY-MM-DDTHH:mm, or ISO 8601 with an offset. Default now."),
+        reason: z.string().max(500).optional(),
+      },
+      annotations: CONFIRMED,
+    },
+    guarded(
+      async ({ plant_id, status }: { plant_id: string; status: string; at?: string; reason?: string }) => {
+        const words: Record<string, string> = {
+          dead: "as dead",
+          given_away: "as given away",
+          composted: "as composted",
+          lost: "as lost",
+          divided: "as divided into new plants",
+        };
+        return `End ${await plantName(db, plant_id)} ${words[status] ?? status}? This can't be undone.`;
+      },
+      async ({ plant_id, status, at, reason }) =>
+        endPlant(db, plant_id, {
+          status: status as (typeof END_STATUSES)[number],
+          at: await resolveAt(db, config, at),
+          reason,
+        }),
+    ),
+  );
+}

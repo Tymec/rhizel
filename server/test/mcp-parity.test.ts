@@ -1,4 +1,5 @@
 import type { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { ElicitRequestSchema } from "@modelcontextprotocol/sdk/types.js";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { activity } from "../src/db/schema.js";
 import { careApi } from "./careHelpers.js";
@@ -40,12 +41,24 @@ async function added(fn: () => Promise<unknown>) {
   await fn();
   return (await t.db.select().from(activity)).filter((r) => !before.has(r.id));
 }
+/** A client that says yes to Rhizel's confirmation forms. */
+const yesClient = async () => {
+  const y = await mcpClient(t, key.token, { capabilities: { capabilities: { elicitation: {} } } });
+  y.setRequestHandler(ElicitRequestSchema, async () => ({ action: "accept", content: { confirm: true } }));
+  return y;
+};
+const endWithYes = async (args: Record<string, unknown>) => {
+  const res = await (await yesClient()).callTool({ name: "end_plant", arguments: args });
+  const text = (res.content as { text: string }[])[0]!.text;
+  if (res.isError) throw new Error(text);
+  return JSON.parse(text);
+};
 const actions = (rows: (typeof activity.$inferSelect)[]) => rows.map((r) => r.action);
 const byAssistant = (rows: (typeof activity.$inferSelect)[]) =>
   rows.length > 0 && rows.every((r) => r.actorType === "assistant" && r.actorId === key.id);
 
 describe("MCP parity tools", () => {
-  it("lists the new tools; only end_plant is marked destructive", async () => {
+  it("lists the new tools", async () => {
     const tools = (await c.listTools()).tools;
     const names = tools.map((x) => x.name);
     for (const n of [
@@ -62,8 +75,6 @@ describe("MCP parity tools", () => {
       "resolve_health_issue",
     ])
       expect(names).toContain(n);
-    const destructive = tools.filter((x) => x.annotations?.destructiveHint).map((x) => x.name);
-    expect(destructive).toEqual(["end_plant"]);
   });
 
   it("vessels: create, rename, move room and archive", async () => {
@@ -147,7 +158,7 @@ describe("MCP parity tools", () => {
       plants: [{ name: "Parent", species_id: "monstera-deliciosa", origin: "bought", acquired_at: "2026-11-17" }],
     });
     const parentId = parent.plants[0].id;
-    const ended = await okCall("end_plant", { plant_id: parentId, status: "divided", at: "2026-11-18T12:00" });
+    const ended = await endWithYes({ plant_id: parentId, status: "divided", at: "2026-11-18T12:00" });
     expect(ended.plant).toMatchObject({ status: "divided", ended_at: "2026-11-18T11:00:00.000Z" });
 
     const s = await pot(await room());
@@ -179,8 +190,12 @@ describe("MCP parity tools", () => {
       acquired_at: "2026-11-18",
       parent: { id: parentId, status: "divided" },
     });
-    const again = await call("end_plant", { plant_id: parentId, status: "dead" });
-    expect(again).toMatchObject({ isError: true, text: "This plant has ended" });
+    const again = await (await yesClient()).callTool({
+      name: "end_plant",
+      arguments: { plant_id: parentId, status: "dead" },
+    });
+    expect(again.isError).toBe(true);
+    expect((again.content as { text: string }[])[0]!.text).toBe("This plant has ended");
   });
 
   it("health issues: open and resolve, shown by get_plant", async () => {

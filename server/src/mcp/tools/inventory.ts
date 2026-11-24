@@ -1,7 +1,6 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import {
   BatchCountSchema,
-  END_STATUSES,
   GraduateSchema,
   HEALTH_KINDS,
   HEALTH_SEVERITIES,
@@ -16,7 +15,7 @@ import {
 } from "@rhizel/shared";
 import { z } from "zod";
 import { addHealthIssue, listHealthIssues, resolveIssue } from "../../plants/logs.js";
-import { endPlant, patchPlant } from "../../plants/service.js";
+import { patchPlant } from "../../plants/service.js";
 import { addCount, createBatch, graduate, setBatchStatus } from "../../propagation/batches.js";
 import { createVessel, patchVessel } from "../../propagation/vessels.js";
 import { timezoneFor } from "../../settings/service.js";
@@ -188,24 +187,6 @@ export function registerInventoryTools(server: McpServer, { db, config }: McpDep
       annotations: WRITE,
     },
     ({ plant_id, ...patch }) => run(() => patchPlant(db, plant_id, PlantPatchSchema.parse(patch))),
-  );
-
-  server.registerTool(
-    "end_plant",
-    {
-      title: "End plant",
-      description:
-        "A plant's life in the app ends: dead, given_away, composted, lost, or divided (split into new plants, which then name it as parent_plant_id). This can't be undone; confirm with the grower first.",
-      inputSchema: {
-        plant_id: z.uuid(),
-        status: z.enum(END_STATUSES),
-        at: at(),
-        reason: z.string().max(500).optional(),
-      },
-      annotations: { ...WRITE, destructiveHint: true, idempotentHint: false },
-    },
-    ({ plant_id, status, at: t, reason }) =>
-      run(async () => endPlant(db, plant_id, { status, at: await when(t), reason })),
   );
 
   server.registerTool(

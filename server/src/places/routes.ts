@@ -3,7 +3,6 @@ import {
   LeakTestInputSchema,
   LocationInputSchema,
   LocationPatchSchema,
-  type Rack,
   RackInputSchema,
   RackPatchSchema,
   RackQuerySchema,
@@ -14,11 +13,12 @@ import {
 import { and, asc, count, eq, ne, type SQL } from "drizzle-orm";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
-import { changes, record } from "../activity/record.js";
+import { record } from "../activity/record.js";
 import { scopeTimeline } from "../care/timeline.js";
-import { location, rack, system, vessel } from "../db/schema.js";
-import { ConflictError, HttpError, NotFoundError } from "../errors.js";
-import { createLocation, locationView, roomNameFree, roomRef } from "./rooms.js";
+import { location, rack, system } from "../db/schema.js";
+import { ConflictError, NotFoundError } from "../errors.js";
+import { createRack, patchRack, rackRef, rackView } from "./racks.js";
+import { createLocation, deleteLocation, locationView, patchLocation } from "./rooms.js";
 import {
   changeLayout,
   createSystem,
@@ -31,23 +31,8 @@ import {
 
 const IdParams = z.object({ id: z.uuid() });
 
-const rackRef = (r: { id: string; name: string }) => ({ type: "rack", id: r.id, label: r.name });
-
-const rackView = (r: typeof rack.$inferSelect): Rack => ({
-  id: r.id,
-  location_id: r.locationId,
-  name: r.name,
-  dims_cm: (r.dimsCm as Rack["dims_cm"]) ?? null,
-  created_at: r.createdAt.toISOString(),
-});
-
 export const placesRoutes: FastifyPluginAsyncZod = async (app) => {
   const { db } = app;
-
-  const locationExists = async (id: string) => {
-    const [row] = await db.select({ id: location.id }).from(location).where(eq(location.id, id));
-    if (!row) throw new HttpError(400, "invalid_input", "Unknown room");
-  };
 
   // ------------------------------------------------------------------------------------ locations
 
@@ -66,42 +51,12 @@ export const placesRoutes: FastifyPluginAsyncZod = async (app) => {
     reply.code(201).send(await createLocation(db, req.body)),
   );
 
-  app.patch("/api/locations/:id", { schema: { params: IdParams, body: LocationPatchSchema } }, async (req) => {
-    if (req.body.name !== undefined) await roomNameFree(db, req.body.name, req.params.id);
-    return db.transaction(async (tx) => {
-      const [old] = await tx.select().from(location).where(eq(location.id, req.params.id)).for("update");
-      if (!old) throw new NotFoundError("No such room");
-      // Drizzle refuses an empty SET, so an empty body is a plain read.
-      if (Object.keys(req.body).length === 0) return locationView(old);
-      const [row] = await tx.update(location).set(req.body).where(eq(location.id, old.id)).returning();
-      const diff = changes(old, row!, ["name", "sort", "notes"]);
-      if (diff)
-        await record(tx, {
-          action: "location.update",
-          target: roomRef(row!),
-          placeId: row!.id,
-          data: { changes: diff },
-        });
-      return locationView(row!);
-    });
-  });
+  app.patch("/api/locations/:id", { schema: { params: IdParams, body: LocationPatchSchema } }, async (req) =>
+    patchLocation(db, req.params.id, req.body),
+  );
 
   app.delete("/api/locations/:id", { schema: { params: IdParams } }, async (req, reply) => {
-    await db.transaction(async (tx) => {
-      const [row] = await tx.select().from(location).where(eq(location.id, req.params.id)).for("update");
-      if (!row) throw new NotFoundError("No such room");
-      const [racks] = await tx.select({ n: count() }).from(rack).where(eq(rack.locationId, row.id));
-      const [systems] = await tx.select({ n: count() }).from(system).where(eq(system.locationId, row.id));
-      // Archived vessels count too: they keep their history.
-      const [vessels] = await tx.select({ n: count() }).from(vessel).where(eq(vessel.locationId, row.id));
-      if (racks!.n > 0 || systems!.n > 0 || vessels!.n > 0) {
-        throw new ConflictError(
-          "This room still has racks, systems or vessels (retired and archived ones count too), so it can't be deleted",
-        );
-      }
-      await tx.delete(location).where(eq(location.id, row.id));
-      await record(tx, { action: "location.delete", target: roomRef(row), placeId: row.id });
-    });
+    await deleteLocation(db, req.params.id);
     return reply.code(204).send();
   });
 
@@ -113,49 +68,13 @@ export const placesRoutes: FastifyPluginAsyncZod = async (app) => {
     return rows.map(rackView);
   });
 
-  app.post("/api/racks", { schema: { body: RackInputSchema } }, async (req, reply) => {
-    await locationExists(req.body.location_id);
-    const row = await db.transaction(async (tx) => {
-      const [row] = await tx
-        .insert(rack)
-        .values({ locationId: req.body.location_id, name: req.body.name, dimsCm: req.body.dims_cm ?? null })
-        .returning();
-      await record(tx, { action: "rack.create", target: rackRef(row!), placeId: row!.locationId });
-      return row!;
-    });
-    return reply.code(201).send(rackView(row));
-  });
+  app.post("/api/racks", { schema: { body: RackInputSchema } }, async (req, reply) =>
+    reply.code(201).send(await createRack(db, req.body)),
+  );
 
-  app.patch("/api/racks/:id", { schema: { params: IdParams, body: RackPatchSchema } }, async (req) => {
-    return db.transaction(async (tx) => {
-      const [old] = await tx.select().from(rack).where(eq(rack.id, req.params.id)).for("update");
-      if (!old) throw new NotFoundError("No such rack");
-      const { location_id, name, dims_cm } = req.body;
-      if (location_id && location_id !== old.locationId) {
-        await locationExists(location_id);
-        // Every system in the rack moves with it, retired ones included.
-        await tx.update(system).set({ locationId: location_id }).where(eq(system.rackId, old.id));
-      }
-      const [row] = await tx
-        .update(rack)
-        .set({
-          locationId: location_id ?? old.locationId,
-          name: name ?? old.name,
-          dimsCm: dims_cm !== undefined ? dims_cm : old.dimsCm,
-        })
-        .where(eq(rack.id, old.id))
-        .returning();
-      const diff = changes(rackView(old), rackView(row!), ["name", "location_id", "dims_cm"]);
-      if (diff)
-        await record(tx, {
-          action: "rack.update",
-          target: rackRef(row!),
-          placeId: row!.locationId,
-          data: { changes: diff },
-        });
-      return rackView(row!);
-    });
-  });
+  app.patch("/api/racks/:id", { schema: { params: IdParams, body: RackPatchSchema } }, async (req) =>
+    patchRack(db, req.params.id, req.body),
+  );
 
   app.delete("/api/racks/:id", { schema: { params: IdParams } }, async (req, reply) => {
     await db.transaction(async (tx) => {

@@ -1,0 +1,247 @@
+import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import {
+  CARE_KINDS,
+  CARE_SCOPES,
+  LayoutSchema,
+  RuleInputSchema,
+  RulePatchSchema,
+  SpeciesInputSchema,
+  SystemPatchSchema,
+} from "@rhizel/shared";
+import { z } from "zod";
+import { careStatus, createRule, patchRule } from "../../care/rules.js";
+import { skipTask } from "../../care/tasks.js";
+import { scopeTimeline } from "../../care/timeline.js";
+import { createRack, patchRack } from "../../places/racks.js";
+import { patchLocation } from "../../places/rooms.js";
+import { changeLayout, patchSystem } from "../../places/service.js";
+import { addHealthScore, addTreatment } from "../../plants/logs.js";
+import { plantTimeline } from "../../plants/timeline.js";
+import { getSpecies, updateSpecies } from "../../species/service.js";
+import type { McpDeps } from "../server.js";
+import { resolveAt, run } from "./result.js";
+
+const READ = { readOnlyHint: true, openWorldHint: false } as const;
+const WRITE = { readOnlyHint: false, destructiveHint: false, openWorldHint: false } as const;
+const at = z
+  .string()
+  .max(40)
+  .optional()
+  .describe("When: the grower's local time YYYY-MM-DDTHH:mm, or ISO 8601 with an offset. Default now.");
+const scope = { scope_type: z.enum(CARE_SCOPES), scope_id: z.uuid() };
+const dims = z.object({ w: z.number().positive(), d: z.number().positive(), h: z.number().positive() });
+
+/** Reminders, treatments, scores, room/rack/system/species edits, skipping tasks, and the reads they need. */
+export function registerMoreTools(server: McpServer, { db, config }: McpDeps): void {
+  const when = (v: string | undefined) => resolveAt(db, config, v);
+
+  // ------------------------------------------------------------------------------------------ reads
+  server.registerTool(
+    "get_care",
+    {
+      title: "Get care",
+      description:
+        "Care status of a plant (with its system's or vessel's), a system or a vessel: each kind's reminder (rule_id, every_days, on/off), when it was last done and when it is due.",
+      inputSchema: scope,
+      annotations: READ,
+    },
+    ({ scope_type, scope_id }) => run(() => careStatus(db, config, scope_type, scope_id)),
+  );
+
+  server.registerTool(
+    "history",
+    {
+      title: "History",
+      description:
+        'The timeline of a plant, system or vessel, newest first, with entry ids ("maintenance:<id>", "reading:<id>", "journal:<id>", "harvest:<id>", …). The part after the colon is the id the delete tools take.',
+      inputSchema: { ...scope, limit: z.number().int().min(1).max(200).default(30) },
+      annotations: READ,
+    },
+    ({ scope_type, scope_id, limit }) =>
+      run(async () => {
+        const events =
+          scope_type === "plant" ? await plantTimeline(db, scope_id) : await scopeTimeline(db, scope_type, scope_id);
+        const sorted = [...events].sort((a, b) => b.time.localeCompare(a.time));
+        return { events: sorted.slice(0, limit), more: sorted.length > limit };
+      }),
+  );
+
+  server.registerTool(
+    "get_species",
+    {
+      title: "Get species",
+      description:
+        "A species' whole document: names, kind, stages, care profiles per stage, icon, and whether it is built in.",
+      inputSchema: { id: z.string().min(1).max(80) },
+      annotations: READ,
+    },
+    ({ id }) => run(() => getSpecies(db, id)),
+  );
+
+  // ------------------------------------------------------------------------------------------ care
+  server.registerTool(
+    "add_care_rule",
+    {
+      title: "Add care reminder",
+      description:
+        "A repeating reminder on a plant, system or vessel: a kind every N days (null: logged but never reminded). A custom kind needs text. Reservoir kinds go on the system. Use update_care_rule to change one that exists (get_care shows them).",
+      inputSchema: {
+        ...scope,
+        kind: z.enum(CARE_KINDS),
+        every_days: z.number().int().min(1).max(365).nullable(),
+        text: z.string().trim().min(1).max(120).optional(),
+      },
+      annotations: WRITE,
+    },
+    (args) => run(() => db.transaction((tx) => createRule(tx, RuleInputSchema.parse(args)))),
+  );
+
+  server.registerTool(
+    "update_care_rule",
+    {
+      title: "Update care reminder",
+      description: "Change a reminder's interval in days, or turn it off/on (enabled). The clock restarts today.",
+      inputSchema: {
+        rule_id: z.uuid(),
+        every_days: z.number().int().min(1).max(365).nullable().optional(),
+        enabled: z.boolean().optional(),
+      },
+      annotations: WRITE,
+    },
+    ({ rule_id, ...patch }) => run(() => db.transaction((tx) => patchRule(tx, rule_id, RulePatchSchema.parse(patch)))),
+  );
+
+  server.registerTool(
+    "skip_task",
+    {
+      title: "Skip task",
+      description:
+        "Skip a task from whats_due this time (no care is logged): a reminder restarts from today, a one-off is dropped.",
+      inputSchema: { task_id: z.string().max(60) },
+      annotations: WRITE,
+    },
+    ({ task_id }) =>
+      run(async () => {
+        await db.transaction((tx) => skipTask(tx, task_id));
+        return { skipped: task_id };
+      }),
+  );
+
+  // ------------------------------------------------------------------------------------------ health
+  server.registerTool(
+    "add_treatment",
+    {
+      title: "Add treatment",
+      description: "What was done about an open health issue (from get_plant): “Wiped off by hand”, “Neem spray”.",
+      inputSchema: {
+        plant_id: z.uuid(),
+        issue_id: z.uuid(),
+        what: z.string().trim().min(1).max(200),
+        note: z.string().max(5000).optional(),
+        at,
+      },
+      annotations: WRITE,
+    },
+    ({ plant_id, issue_id, at: t, ...rest }) =>
+      run(async () => addTreatment(db, plant_id, issue_id, { ...rest, at: await when(t) })),
+  );
+
+  server.registerTool(
+    "log_health_score",
+    {
+      title: "Log health score",
+      description: "How the plant looks overall, 1 (dying) to 5 (thriving).",
+      inputSchema: { plant_id: z.uuid(), score: z.number().int().min(1).max(5), at },
+      annotations: WRITE,
+    },
+    ({ plant_id, score, at: t }) => run(async () => addHealthScore(db, plant_id, { score, at: await when(t) })),
+  );
+
+  // ------------------------------------------------------------------------------------------ places
+  server.registerTool(
+    "update_location",
+    {
+      title: "Update room",
+      description: "Rename a room (names are unique, ignoring case), change its notes or its sort order.",
+      inputSchema: {
+        location_id: z.uuid(),
+        name: z.string().trim().min(1).max(80).optional(),
+        notes: z.string().max(2000).nullable().optional(),
+        sort: z.number().int().optional(),
+      },
+      annotations: WRITE,
+    },
+    ({ location_id, ...patch }) => run(() => patchLocation(db, location_id, patch as never)),
+  );
+
+  server.registerTool(
+    "create_rack",
+    {
+      title: "Create rack",
+      description: "A shelf or rack in a room; systems can stand on it (create_system / update_system rack_id).",
+      inputSchema: { location_id: z.uuid(), name: z.string().trim().min(1).max(80), dims_cm: dims.optional() },
+      annotations: WRITE,
+    },
+    (args) => run(() => createRack(db, args)),
+  );
+
+  server.registerTool(
+    "update_rack",
+    {
+      title: "Update rack",
+      description: "Rename a rack, change its size, or move it (and every system on it) to another room.",
+      inputSchema: {
+        rack_id: z.uuid(),
+        name: z.string().trim().min(1).max(80).optional(),
+        location_id: z.uuid().optional(),
+        dims_cm: dims.nullable().optional(),
+      },
+      annotations: WRITE,
+    },
+    ({ rack_id, ...patch }) => run(() => patchRack(db, rack_id, patch)),
+  );
+
+  server.registerTool(
+    "update_system",
+    {
+      title: "Update system",
+      description:
+        "Rename a system, change its notes or container, put it on or take it off a rack, or move it to another room. Layout changes go through change_layout.",
+      inputSchema: { system_id: z.uuid(), ...SystemPatchSchema.shape },
+      annotations: WRITE,
+    },
+    ({ system_id, ...patch }) => run(() => patchSystem(db, system_id, SystemPatchSchema.parse(patch))),
+  );
+
+  server.registerTool(
+    "change_layout",
+    {
+      title: "Change layout",
+      description:
+        "A system's new site layout (grid rows × cols, or single). Spots with plants must stay; the app refuses otherwise.",
+      inputSchema: { system_id: z.uuid(), layout: LayoutSchema },
+      annotations: WRITE,
+    },
+    ({ system_id, layout }) => run(() => changeLayout(db, system_id, layout)),
+  );
+
+  // ------------------------------------------------------------------------------------------ species
+  server.registerTool(
+    "update_species",
+    {
+      title: "Update species",
+      description:
+        "Replace a species' document (names, kind, stages, profiles, icon), e.g. to change targets. Send the whole document: read it with get_species first and change only what the grower asked. Built-in species become “edited” and stop following updates.",
+      inputSchema: {
+        id: z.string().min(1).max(80),
+        names: z.object({ common: z.string().min(1).max(80), latin: z.string().max(120).optional() }),
+        kind: z.enum(["hydro", "soil", "both"]),
+        stages: z.array(z.string()).min(1),
+        profiles: z.record(z.string(), z.record(z.string(), z.unknown())).default({}),
+        icon: z.string().optional(),
+      },
+      annotations: WRITE,
+    },
+    (args) => run(() => updateSpecies(db, SpeciesInputSchema.parse(args))),
+  );
+}

@@ -230,14 +230,30 @@ into a time.
 | `sow_batch` / `record_batch_counts` / `graduate_seedlings` / `close_batch` | Seed batches, past dates allowed | `createBatch` / `addCount` / `graduate` / `setBatchStatus` |
 | `create_species` | A user species when none fits (Claude asks the grower about targets first) | `createSpecies` |
 | `update_plant` | Name, cultivar, species, acquired date, parent plant | `patchPlant` |
-| `end_plant` | Dead, given away, composted, lost or divided. The one tool marked `destructiveHint`, so clients ask before running it | `endPlant` |
 | `open_health_issue` / `resolve_health_issue` | A health issue on a plant | `addHealthIssue` / `resolveIssue` |
 
-`list_places` also lists each vessel's active seed batches, so batch ids can be found.
+| `add_care_rule` / `update_care_rule` | Repeating reminders on a plant, system or vessel; change the interval or turn one off | `createRule` / `patchRule` |
+| `skip_task` | Skip a task this time | `skipTask` |
+| `add_treatment` / `log_health_score` | A treatment on an open issue; an overall 1–5 score | `addTreatment` / `addHealthScore` |
+| `update_location`, `create_rack`, `update_rack`, `update_system`, `change_layout` | Room, rack and system edits | `patchLocation`, `createRack`, `patchRack`, `patchSystem`, `changeLayout` |
+| `update_species` | Replace a species document (built-ins become "edited") | `updateSpecies` |
+
+Read tools added with them: `get_care` (a scope's reminders with rule ids), `history` (a timeline with entry ids,
+newest first) and `get_species` (a whole species document). `list_places` also lists each vessel's active seed
+batches.
+
+**Confirmed tools.** Deleting a care log, reading, journal entry, harvest, health score, treatment or empty room,
+retiring a system and ending a plant are available, but each one first asks the grower through an MCP
+elicitation form that the server sends itself ("Delete the reading pH 6.8 on Tote from 12 Nov? This can't be
+undone."), and acts only on an explicit yes. A client without elicitation is refused: unlike the leak test there
+is no quoted-words fallback, because the model could write the words itself. So an assistant running with
+automatic tool approval still can't delete anything on its own. These tools carry `destructiveHint`.
+`restore_journal_entry` needs no confirmation.
 
 **Never exposed:** anything that moves water or runs pumps (none exists yet; the rule holds when nodes come),
-safety acknowledgements and maintenance mode, deleting anything, settings, notifications, keys, retiring systems.
-These stay in the app.
+safety acknowledgements and maintenance mode, photos (an assistant can't see them), settings (a timezone change
+moves every due date), notification targets and keys (where a prompt injection could redirect alerts or mint
+access). These stay in the app.
 
 Errors come back as tool errors with the app's own message ("That spot already has a plant", "Retired systems can't
 be changed"), so Claude can explain them.

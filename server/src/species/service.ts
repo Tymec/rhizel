@@ -1,8 +1,9 @@
 import type { Species, SpeciesInput, SpeciesView } from "@rhizel/shared";
+import { eq } from "drizzle-orm";
 import { record } from "../activity/record.js";
 import type { Db } from "../db/client.js";
 import { species } from "../db/schema.js";
-import { ConflictError } from "../errors.js";
+import { ConflictError, NotFoundError } from "../errors.js";
 
 type Row = typeof species.$inferSelect;
 
@@ -28,5 +29,36 @@ export async function createSpecies(db: Db, input: SpeciesInput): Promise<Specie
     });
     return inserted[0]!;
   });
+  return toApi(row);
+}
+
+/** Replaces a species document (builtin ones are marked edited, so the file sync leaves them alone). */
+export async function updateSpecies(db: Db, input: SpeciesInput): Promise<SpeciesView> {
+  return db.transaction(async (tx) => {
+    const [old] = await tx.select().from(species).where(eq(species.id, input.id)).for("update");
+    if (!old) throw new NotFoundError(`No species "${input.id}"`);
+    const [row] = await tx
+      .update(species)
+      .set({ data: input, editedAt: new Date() })
+      .where(eq(species.id, input.id))
+      .returning();
+    const before = old.data as Record<string, unknown>;
+    const after = input as Record<string, unknown>;
+    const fields = [...new Set([...Object.keys(before), ...Object.keys(after)])].filter(
+      (k) => JSON.stringify(before[k]) !== JSON.stringify(after[k]),
+    );
+    if (fields.length)
+      await record(tx, {
+        action: "species.update",
+        target: { type: "species", id: input.id, label: input.names.common },
+        data: { fields },
+      });
+    return toApi(row!);
+  });
+}
+
+export async function getSpecies(db: Db, id: string): Promise<SpeciesView> {
+  const [row] = await db.select().from(species).where(eq(species.id, id));
+  if (!row) throw new NotFoundError(`No species "${id}"`);
   return toApi(row);
 }
