@@ -1,15 +1,14 @@
-import { localClock } from "@rhizel/shared";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { NotFoundError } from "../errors.js";
-import { timezoneFor } from "../settings/service.js";
+import { todayFor } from "../settings/service.js";
 import { EXPORT_TABLES, type ExportTable, exportAll, exportRows, toCsv } from "./service.js";
 
 /** Too nested for a spreadsheet; in the JSON export only. */
 const JSON_ONLY = new Set(["activity"]);
 
 export const exportRoutes: FastifyPluginAsyncZod = async (app) => {
-  const day = async () => localClock(new Date(), await timezoneFor(app.db, app.config)).date;
+  const day = () => todayFor(app.db, app.config);
 
   app.get("/api/export.json", async (_req, reply) =>
     reply

@@ -5,7 +5,7 @@ import type { FastifyInstance, FastifyRequest } from "fastify";
 /** Who is making changes right now (MB design §5.2). `groupId` ties entries of one action together. */
 export type Actor = { type: ActorType; id: string | null; label: string; groupId?: string };
 
-const store = new AsyncLocalStorage<Actor>();
+const store = new AsyncLocalStorage<Actor | undefined>();
 
 export const USER: Actor = { type: "user", id: null, label: "You" };
 export const READING_CHECK = "Reading check";
@@ -36,7 +36,7 @@ export const actorForRequest = (req: FastifyRequest): Actor | undefined =>
  */
 export function registerActorHook(app: FastifyInstance): void {
   app.addHook("onRequest", (req, _reply, done) => {
-    store.enterWith(actorForRequest(req) as Actor);
+    store.enterWith(actorForRequest(req));
     done();
   });
 }

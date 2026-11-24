@@ -40,9 +40,10 @@ describe("empty PATCH bodies", () => {
   });
 });
 
-describe("empty PATCH bodies on racks and systems", () => {
+describe("empty PATCH bodies on racks, systems, care rules and notify targets", () => {
   it("are no-ops", async () => {
     const h = { cookie: t.cookie };
+    t.app.config.appriseUrl = "http://127.0.0.1:9/apprise";
     const room = (
       await t.app.inject({ method: "POST", url: "/api/locations", headers: h, payload: { name: "R" } })
     ).json();
@@ -62,11 +63,34 @@ describe("empty PATCH bodies on racks and systems", () => {
         payload: { location_id: room.id, type: "soil_pot", name: "Pot", layout: { type: "single" } },
       })
     ).json();
+    const rule = (
+      await t.app.inject({
+        method: "POST",
+        url: "/api/care/rules",
+        headers: h,
+        payload: { scope_type: "system", scope_id: sys.id, kind: "custom", every_days: 7, text: "Check" },
+      })
+    ).json();
+    const target = (
+      await t.app.inject({
+        method: "POST",
+        url: "/api/notify/targets",
+        headers: h,
+        payload: { name: "Gotify", url: "gotify://example.test/tok", topics: ["*"], enabled: true },
+      })
+    ).json();
     expect(
       (await t.app.inject({ method: "PATCH", url: `/api/racks/${rack.id}`, headers: h, payload: {} })).statusCode,
     ).toBe(200);
     expect(
       (await t.app.inject({ method: "PATCH", url: `/api/systems/${sys.id}`, headers: h, payload: {} })).statusCode,
+    ).toBe(200);
+    expect(
+      (await t.app.inject({ method: "PATCH", url: `/api/care/rules/${rule.id}`, headers: h, payload: {} })).statusCode,
+    ).toBe(200);
+    expect(
+      (await t.app.inject({ method: "PATCH", url: `/api/notify/targets/${target.id}`, headers: h, payload: {} }))
+        .statusCode,
     ).toBe(200);
   });
 });

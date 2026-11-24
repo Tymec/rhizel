@@ -97,14 +97,21 @@ export async function patchVessel(db: Db, id: string, input: VesselPatch): Promi
       const n = (await vesselPlantCounts(tx, [id])).get(id) ?? 0;
       if (n > 0) throw new ConflictError("Move the plants out first");
     }
+    const after = {
+      location_id: input.location_id ?? old.locationId,
+      name: input.name ?? old.name,
+      kind: input.kind ?? old.kind,
+      medium: input.medium ?? old.medium,
+      status: input.status ?? old.status,
+    };
     await tx
       .update(vessel)
       .set({
-        locationId: input.location_id ?? old.locationId,
-        name: input.name ?? old.name,
-        kind: input.kind ?? old.kind,
-        medium: input.medium ?? old.medium,
-        status: input.status ?? old.status,
+        locationId: after.location_id,
+        name: after.name,
+        kind: after.kind,
+        medium: after.medium,
+        status: after.status,
       })
       .where(eq(vessel.id, id));
     const view = await getVesselView(tx, id);
@@ -115,7 +122,7 @@ export async function patchVessel(db: Db, id: string, input: VesselPatch): Promi
       medium: old.medium,
       status: old.status,
     };
-    const diff = changes(before, { ...before, ...input }, ["location_id", "name", "kind", "medium", "status"]);
+    const diff = changes(before, after, ["location_id", "name", "kind", "medium", "status"]);
     if (diff)
       await record(tx, {
         action: "vessel.update",

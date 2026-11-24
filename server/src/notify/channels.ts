@@ -97,10 +97,17 @@ export async function createTarget(db: Executor, config: Config, input: AppriseT
 export async function patchTarget(db: Executor, id: string, patch: AppriseTargetPatch): Promise<TargetView> {
   const [old] = await db.select().from(notifyTarget).where(eq(notifyTarget.id, id));
   if (!old) throw new NotFoundError("No such service");
+  const set = {
+    ...(patch.name !== undefined && { name: patch.name }),
+    ...(patch.url !== undefined && { url: patch.url }),
+    ...(patch.topics !== undefined && { topics: patch.topics }),
+    ...(patch.enabled !== undefined && { enabled: patch.enabled }),
+  };
+  if (!Object.keys(set).length) return targetView(old);
   const linkChanged = patch.url !== undefined && patch.url !== old.url;
   const [row] = await db
     .update(notifyTarget)
-    .set({ ...patch, ...(linkChanged && { okAt: null }) })
+    .set({ ...set, ...(linkChanged && { okAt: null }) })
     .where(eq(notifyTarget.id, id))
     .returning();
   const diff = changes({ ...old, url: HIDDEN }, { ...row!, url: linkChanged ? HIDDEN_NEW : HIDDEN }, [
@@ -198,24 +205,17 @@ export async function saveHeartbeat(db: Executor, input: HeartbeatInput): Promis
     if (next.enabled && !next.url) throw new HttpError(400, "invalid_input", "Add the heartbeat link first");
     if (next.url !== old.url) next.status = NO_STATUS;
     await writeHeartbeat(tx, next);
-    // Links are secrets: the log only says that they changed.
-    const shown = (h: HeartbeatRow, isNew = false) => ({
-      ...h,
-      url: h.url ? (isNew ? HIDDEN_NEW : HIDDEN) : null,
-      fail_url: h.fail_url ? (isNew ? HIDDEN_NEW : HIDDEN) : null,
-    });
-    const diff = changes(shown(old), shown(next, true), [
-      "enabled",
-      "every_min",
-      "timeout_s",
-      "retries",
-      "retry_delay_s",
-    ]);
-    const links = changes({ url: old.url, fail_url: old.fail_url }, { url: next.url, fail_url: next.fail_url }, [
-      "url",
-      "fail_url",
-    ]);
-    const all = { ...diff, ...Object.fromEntries(Object.keys(links ?? {}).map((k) => [k, [HIDDEN, HIDDEN_NEW]])) };
+    // Links are secrets: the log only says whether one was added, changed or cleared.
+    const diff = changes(old, next, ["enabled", "every_min", "timeout_s", "retries", "retry_delay_s"]);
+    const linkDiff = (a?: string | null, b?: string | null): [string | null, string | null] | null =>
+      (a ?? null) === (b ?? null) ? null : [a ? HIDDEN : null, b ? HIDDEN_NEW : null];
+    const urlChange = linkDiff(old.url, next.url);
+    const failChange = linkDiff(old.fail_url, next.fail_url);
+    const all = {
+      ...diff,
+      ...(urlChange && { url: urlChange }),
+      ...(failChange && { fail_url: failChange }),
+    };
     if (Object.keys(all).length) await record(tx, { action: "heartbeat.update", data: { changes: all } });
   });
 }

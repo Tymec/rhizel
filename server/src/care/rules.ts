@@ -320,6 +320,7 @@ export async function createRule(db: Executor, input: RuleInput): Promise<RuleVi
 export async function patchRule(db: Executor, id: string, patch: RulePatch): Promise<RuleView> {
   const [old] = await db.select().from(careRule).where(eq(careRule.id, id));
   if (!old) throw new NotFoundError("No such reminder");
+  if (patch.every_days === undefined && patch.enabled === undefined) return ruleView(old);
   const changed =
     (patch.every_days !== undefined && patch.every_days !== old.everyDays) ||
     (patch.enabled !== undefined && patch.enabled !== old.enabled);
