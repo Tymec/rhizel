@@ -566,6 +566,9 @@ const NOT_LOGGED = new Set([
   "POST /api/notify/push/devices/:id/test",
   "POST /api/notify/push/test",
   "POST /api/notify/push/resubscribe",
+  // The MCP transport itself; each write tool logs its own entries (mcp-write.test.ts).
+  "POST /mcp",
+  "DELETE /mcp",
 ]);
 
 const ids = async () => new Set((await t.db.select({ id: activity.id }).from(activity)).map((r) => r.id));

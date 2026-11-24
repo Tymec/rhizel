@@ -12,6 +12,7 @@ import type { Db } from "./db/client.js";
 import { registerErrorHandling } from "./errors.js";
 import { exportRoutes } from "./export/routes.js";
 import { keyRoutes } from "./keys/routes.js";
+import { mcpRoutes } from "./mcp/routes.js";
 import { notifyRoutes } from "./notify/routes.js";
 import { photoRoutes } from "./photos/routes.js";
 import { placesRoutes } from "./places/routes.js";
@@ -82,6 +83,7 @@ export async function buildApp(config: Config, deps: AppDeps): Promise<FastifyIn
   await app.register(careRoutes);
   await app.register(activityRoutes);
   await app.register(keyRoutes);
+  await app.register(mcpRoutes);
   if (config.webDist) await registerStatic(app, config.webDist);
 
   await app.ready();

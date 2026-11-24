@@ -13,7 +13,7 @@ function cacheControl(filePath: string): string {
 
 /**
  * Serves the built web app (web/dist). Unknown non-API paths without a file extension get
- * index.html (SPA routing); /api/* misses and missing files stay 404s.
+ * index.html (SPA routing); /api/* and /mcp/* misses and missing files stay 404s.
  */
 export async function registerStatic(app: FastifyInstance, dir: string): Promise<void> {
   await app.register(fastifyStatic, {
@@ -27,7 +27,8 @@ export async function registerStatic(app: FastifyInstance, dir: string): Promise
 
   app.get("/*", async (req, reply) => {
     const path = req.url.split("?")[0]!;
-    if (path.startsWith("/api/") || path === "/api" || extname(path) !== "") return reply.callNotFound();
+    const server = ["/api", "/mcp"].some((p) => path === p || path.startsWith(`${p}/`));
+    if (server || extname(path) !== "") return reply.callNotFound();
     return reply.sendFile("index.html");
   });
 }
