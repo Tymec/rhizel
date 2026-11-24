@@ -733,3 +733,48 @@ a.button-main { display: grid; place-items: center; text-decoration: none; }
 .date-day.date-picked { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
 .date-day:disabled { color: var(--muted); opacity: 0.45; cursor: default; }
 .date-foot { margin: 0; text-align: center; }
+
+/* Activity (MB-1): the log page, its rows, the entry details. */
+.pill-link { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font-weight: 700; font-size: 14px; text-decoration: none; }
+.pill-link svg { color: var(--accent); }
+.side-nav-bottom { margin-top: auto; }
+.activity-filters { display: grid; gap: 12px; }
+.activity-who { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+.activity-who .chip-button { flex: none; min-height: 36px; padding: 0 12px; }
+.activity-narrow { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-items: end; }
+.activity-days { display: grid; gap: 14px; }
+.activity-day { display: grid; gap: 6px; }
+.activity-list { display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+.activity-row { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 8px 14px; border: 0; border-bottom: 1px solid var(--border); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.activity-row:last-child { border-bottom: 0; }
+.activity-row[aria-current="true"] { background: var(--soft); }
+@media (hover: hover) { .activity-row:hover { background: var(--hover); } }
+.activity-row-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.activity-row-what { font-weight: 700; }
+.activity-meta { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); flex: none; }
+.activity-time { font-variant-numeric: tabular-nums; }
+.activity-chip { padding: 1px 7px; border-radius: 6px; font-weight: 700; font-size: 12.5px; background: var(--surface-2); color: var(--text); max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.activity-chip-assistant { background: var(--soft); color: var(--accent); }
+.activity-chip-automation { background: var(--warn-bg); color: var(--warn); }
+.activity-chip-system { color: var(--muted); }
+.activity-split { display: flex; gap: 20px; align-items: flex-start; }
+.activity-split-list { flex: 1; min-width: 0; }
+.activity-panel { width: 400px; flex: none; position: sticky; top: 16px; padding: 20px; border-radius: 18px; background: var(--panel); border: 1px solid var(--edge); display: grid; gap: 10px; }
+.activity-panel .sheet-title { margin: 0; }
+.activity-panel .sheet-sub { margin: 0; color: var(--muted); }
+.activity-entry { display: grid; gap: 14px; }
+.activity-facts { margin: 0; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+.activity-facts div { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; }
+.activity-facts dt { color: var(--muted); }
+.activity-facts dd { margin: 0; font-weight: 700; text-align: right; }
+.activity-block { display: grid; gap: 6px; }
+.activity-block h3 { margin: 0; }
+.activity-note { display: grid; gap: 4px; padding: 12px 14px; border-radius: 12px; background: var(--surface-2); font-weight: 600; }
+.activity-note p { margin: 0; }
+.activity-group { display: grid; gap: 6px; }
+.activity-group-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 48px; padding: 6px 12px; border-radius: 12px; border: 1px solid var(--border); background: none; color: inherit; font: inherit; font-weight: 700; text-align: left; cursor: pointer; }
+.activity-open { display: flex; align-items: center; justify-content: center; text-decoration: none; }
+.timeline-via { font-size: 12.5px; color: var(--accent); font-weight: 600; }
+.today-top { display: flex; justify-content: flex-end; margin-bottom: -6px; }
+.activity-narrow .date-button { min-height: var(--tap); }
+@media (max-width: 899px) { .activity-narrow .date-button > .muted { display: none; } }

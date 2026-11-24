@@ -38,7 +38,8 @@ describe("Shell layout", () => {
     renderAt(<Shell />, { path: "/", url: "/" });
     const nav = await screen.findByRole("navigation", { name: "Main" });
     expect(nav).toHaveTextContent(strings.appName);
-    expect(within(nav).getAllByRole("link")).toHaveLength(5);
+    // The five destinations plus Activity at the bottom.
+    expect(within(nav).getAllByRole("link")).toHaveLength(6);
   });
 
   it("phone keeps the bottom tab bar", async () => {

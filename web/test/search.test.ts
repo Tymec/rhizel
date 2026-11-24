@@ -34,7 +34,11 @@ describe("search", () => {
     expect(searchAll("habanero", data([plant()])).plants[0]!.sub).toBe("Habanero · DWC tote A");
   });
 
+  it("finds the Activity page by name", () => {
+    expect(searchAll("hist", data([plant()])).pages).toEqual([expect.objectContaining({ to: "/activity" })]);
+  });
+
   it("blank query finds nothing", () => {
-    expect(searchAll("  ", data([plant()]))).toEqual({ plants: [], places: [] });
+    expect(searchAll("  ", data([plant()]))).toEqual({ plants: [], places: [], pages: [] });
   });
 });

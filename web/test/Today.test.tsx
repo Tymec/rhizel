@@ -52,6 +52,11 @@ function setup(extra: Record<string, unknown> = {}, tasks: unknown[] = TASKS) {
 }
 
 describe("Today", () => {
+  it("on the phone the header opens Activity", async () => {
+    setup();
+    expect(await screen.findByRole("link", { name: strings.activity.button })).toHaveAttribute("href", "/activity");
+  });
+
   it("today lists to do and coming up", async () => {
     setup();
     const todo = await screen.findByRole("region", { name: strings.today.todo });

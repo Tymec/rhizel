@@ -1,0 +1,136 @@
+import type { ActivityEntry } from "@hydrocore/shared";
+import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { todayIn } from "../src/components/care/careWords";
+import { SideNav } from "../src/components/SideNav";
+import { TimelineList } from "../src/components/Timeline";
+import { Activity, dayHeading, localDay } from "../src/pages/Activity";
+import { strings } from "../src/strings";
+import { ROOM, SYS_ID } from "./fixtures";
+import { mockApi, renderAt } from "./render";
+
+afterEach(() => vi.unstubAllGlobals());
+
+const T = strings.activity;
+const GROUP = "99999999-9999-4999-8999-999999999999";
+const entry = (over: Partial<ActivityEntry>): ActivityEntry => ({
+  id: crypto.randomUUID(),
+  time: "2026-11-24T08:40:00Z",
+  actor: { type: "user", id: null, label: "You" },
+  action: "location.create",
+  target: { type: "system", id: SYS_ID, label: "DWC tote A" },
+  entry: null,
+  place_id: ROOM.id,
+  data: {},
+  reason: null,
+  group_id: null,
+  ...over,
+});
+const reading = entry({ action: "reading.add", time: "2026-11-24T08:39:00Z", actor: { type: "assistant", id: null, label: "Claude Code on PC" }, data: { ph: 6.9 }, group_id: GROUP });
+const opened = entry({
+  action: "task.open",
+  actor: { type: "automation", id: null, label: "Reading check" },
+  data: { kind: "ph_adjust", text: "pH 6.9 · target 5.8–6.3" },
+  reason: { metric: "ph", value: 6.9, range: { min: 5.8, max: 6.3 } },
+  group_id: GROUP,
+});
+const SETTINGS = { timezone: "Europe/Warsaw", digest_time: "08:00", quiet_hours: null, escalate_after_days: 3 };
+
+const routes = (entries: ActivityEntry[], extra: Record<string, unknown> = {}) => ({
+  "GET /api/settings": SETTINGS,
+  "GET /api/locations": [ROOM],
+  "GET /api/activity": (_b: unknown, url: URL) =>
+    url.searchParams.get("group_id") === GROUP ? { entries: [opened, reading], next: null } : { entries, next: null },
+  ...extra,
+});
+const show = () => renderAt(<Activity />, { path: "/activity", url: "/activity" });
+
+describe("Activity", () => {
+  it("lists entries with what, who and when", async () => {
+    mockApi(routes([opened, reading]));
+    show();
+    const row = await screen.findByRole("button", { name: /Opened task Adjust pH · DWC tote A/ });
+    expect(within(row).getByText("Reading check")).toBeInTheDocument();
+    expect(within(row).getByText(/^\d\d:\d\d$/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Reading pH 6.9 · DWC tote A/ })).toBeInTheDocument();
+  });
+
+  it("an automation's entry says why and what caused it", async () => {
+    const user = userEvent.setup();
+    mockApi(routes([opened, reading]));
+    show();
+    await user.click(await screen.findByRole("button", { name: /Opened task Adjust pH/ }));
+    const sheet = await screen.findByRole("dialog");
+    expect(within(sheet).getByText("pH 6.9 is above the target 5.8 – 6.3")).toBeInTheDocument();
+    expect(within(sheet).getByText(T.causedBy)).toBeInTheDocument();
+    expect(await within(sheet).findByRole("button", { name: /Reading pH 6.9/ })).toBeInTheDocument();
+    expect(within(sheet).getByRole("link", { name: T.open("DWC tote A") })).toHaveAttribute("href", `/systems/${SYS_ID}`);
+  });
+
+  it("the who chips filter on the server", async () => {
+    const user = userEvent.setup();
+    const calls = mockApi(routes([opened, reading]));
+    show();
+    await user.click(await screen.findByRole("button", { name: T.who.assistant }));
+    await waitFor(() => expect(calls.some((c) => c.path === "/api/activity")).toBe(true));
+    const fetchMock = vi.mocked(fetch);
+    await waitFor(() => expect(fetchMock.mock.calls.some(([u]) => String(u).includes("actor_type=assistant"))).toBe(true));
+  });
+
+  it("groups by the local day in the Settings timezone", async () => {
+    expect(localDay("2026-11-23T23:30:00Z", "Europe/Warsaw")).toBe("2026-11-24");
+    expect(localDay("2026-11-23T23:30:00Z", "UTC")).toBe("2026-11-23");
+    mockApi(routes([entry({ time: "2026-11-23T23:30:00Z", action: "care.log", data: { kind: "top_up" } })]));
+    show();
+    const heading = dayHeading("2026-11-24", todayIn("Europe/Warsaw"));
+    expect(await screen.findByRole("region", { name: heading })).toBeInTheDocument();
+  });
+
+  it("Show older asks for the next page", async () => {
+    const user = userEvent.setup();
+    mockApi({
+      ...routes([]),
+      "GET /api/activity": (_b: unknown, url: URL) =>
+        url.searchParams.get("before") === "CUR" ? { entries: [entry({ action: "rack.create", target: null })], next: null } : { entries: [reading], next: "CUR" },
+    });
+    show();
+    await user.click(await screen.findByRole("button", { name: T.showOlder }));
+    expect(await screen.findByRole("button", { name: /Added rack/ })).toBeInTheDocument();
+  });
+
+  it("an import shows as one row", async () => {
+    const g = crypto.randomUUID();
+    const plant = (n: number) => entry({ action: "plant.create", target: { type: "plant", id: crypto.randomUUID(), label: `P${n}` }, group_id: g });
+    mockApi(routes([plant(1), plant(2), plant(3)]));
+    show();
+    expect(await screen.findByRole("button", { name: /Added 3 plants/ })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Added plant · P2/ })).not.toBeInTheDocument();
+  });
+
+  it("is empty with a plain line", async () => {
+    mockApi(routes([]));
+    show();
+    expect(await screen.findByText(T.empty)).toBeInTheDocument();
+  });
+});
+
+describe("via labels", () => {
+  it("a timeline row made by an assistant says so", () => {
+    renderAt(
+      <TimelineList
+        events={[{ id: "maintenance:1", time: "2026-11-24T09:02:00Z", kind: "maintenance", data: { kind: "watering", via: { type: "assistant", label: "Claude Code on PC" } } }]}
+      />,
+      { path: "/", url: "/" },
+    );
+    expect(screen.getByText("via Claude Code on PC")).toBeInTheDocument();
+  });
+});
+
+describe("ways in", () => {
+  it("the side nav has Activity", async () => {
+    mockApi({ "GET /api/auth/me": { authenticated: true }, "GET /api/tasks": [] });
+    renderAt(<SideNav />, { path: "/", url: "/" });
+    expect(screen.getByRole("link", { name: T.title })).toHaveAttribute("href", "/activity");
+  });
+});

@@ -1,6 +1,6 @@
 import { daysBetween, dueText, type TaskView } from "@hydrocore/shared";
 import { type CSSProperties, useEffect, useRef, useState } from "react";
-import { useSearchParams } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import { useSettings, useTasks, useTaskAction, useUndoCare } from "../api/careQueries";
 import { CareSheet } from "../components/care/CareSheet";
 import { CARE_ICON, isOneTap, kindLabel, todayIn } from "../components/care/careWords";
@@ -55,6 +55,14 @@ export function Today() {
 
   return (
     <section className="page stack">
+      {!wide && (
+        <div className="today-top">
+          <Link to="/activity" className="pill-link">
+            <Icon name="history" size={17} />
+            {strings.activity.button}
+          </Link>
+        </div>
+      )}
       <header className="page-head">
         <div className="page-head-main">
           <h1>{strings.pages.today}</h1>

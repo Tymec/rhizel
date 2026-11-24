@@ -10,9 +10,13 @@ const MAX = 8;
 export const normalize = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
 /** Search the lists already loaded (UI design §11.8): plants by name, species or cultivar (living first), then rooms, systems and vessels. */
-export function searchAll(q: string, data: Data): { plants: Hit[]; places: Hit[] } {
+/** App pages search can open by name (Activity has no tab of its own). */
+const PAGES: (Hit & { words: string[] })[] = [{ id: "activity", title: strings.activity.title, sub: strings.activity.sub, to: "/activity", words: ["activity", "history", "log", "audit"] }];
+
+export function searchAll(q: string, data: Data): { plants: Hit[]; places: Hit[]; pages: Hit[] } {
   const needle = normalize(q.trim());
-  if (!needle) return { plants: [], places: [] };
+  if (!needle) return { plants: [], places: [], pages: [] };
+  const pages = PAGES.filter((p) => p.words.some((w) => w.startsWith(needle))).map(({ words: _w, ...h }) => h);
   const has = (...fields: (string | null | undefined)[]) => fields.some((f) => f && normalize(f).includes(needle));
   const rooms = new Map(data.locations.map((l) => [l.id, l.name]));
 
@@ -31,5 +35,5 @@ export function searchAll(q: string, data: Data): { plants: Hit[]; places: Hit[]
     ...data.vessels.filter((v) => v.status === "active" && has(v.name)).map((v) => ({ id: v.id, title: v.name, sub: rooms.get(v.location_id) ?? "", to: `/vessels/${v.id}` })),
   ].slice(0, MAX);
 
-  return { plants, places };
+  return { plants, places, pages };
 }

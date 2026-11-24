@@ -1,0 +1,126 @@
+import type { ActivityAction, ActivityEntry, CareKind } from "@hydrocore/shared";
+import { strings } from "../strings";
+import { kindLabel } from "./care/careWords";
+
+type D = Record<string, unknown>;
+const T = strings.activity;
+const num = (v: unknown) => (typeof v === "number" ? v : Number(v));
+const kind = (d: D) => kindLabel(d.kind as CareKind, (d.text as string | null) ?? null);
+const metricName: Record<string, string> = { ph: "pH", ec: "EC", water_c: "Water °C" };
+const readings = (d: D) =>
+  ["ph", "ec", "water_c"]
+    .filter((m) => d[m] !== undefined && d[m] !== null)
+    .map((m) => `${metricName[m]} ${d[m]}`)
+    .join(", ");
+const stage = (s: unknown) => strings.stages[String(s)] ?? String(s);
+
+/** What happened, without the target: "Logged Top up", "Moved → DWC tote A". */
+const WHAT: Record<ActivityAction, (d: D) => string> = {
+  "location.create": () => "Added room",
+  "location.update": () => "Changed room",
+  "location.delete": () => "Deleted room",
+  "rack.create": () => "Added rack",
+  "rack.update": () => "Changed rack",
+  "rack.delete": () => "Deleted rack",
+  "system.create": () => "Added system",
+  "system.update": () => "Changed system",
+  "system.layout": () => "Changed spots",
+  "system.leak_test": () => "Leak test passed",
+  "system.retire": () => "Retired system",
+  "species.create": () => "Added species",
+  "species.update": () => "Edited species",
+  "species.sync": (d) => `Built-in species updated (${num(d.added) + num(d.updated)})`,
+  "vessel.create": () => "Added vessel",
+  "vessel.update": () => "Changed vessel",
+  "batch.create": (d) => `Sowed ${d.sown_count ?? ""}`.trim(),
+  "batch.update": () => "Changed batch",
+  "batch.count": (d) => `Counted ${d.sprouted} sprouted`,
+  "batch.graduate": (d) => `Moved on ${strings.activity.plants(num(d.plants)).replace("Added ", "")}`,
+  "plant.create": () => "Added plant",
+  "plant.update": () => "Changed plant",
+  "plant.move": (d) => `Moved → ${(d.to as { label?: string } | null)?.label ?? T.notPlaced}`,
+  "plant.stage": (d) => `Now ${stage((d.changes as D | undefined)?.stage ? ((d.changes as D).stage as unknown[])[1] : "")}`,
+  "plant.end": (d) => `Ended (${String(((d.changes as D | undefined)?.status as unknown[] | undefined)?.[1] ?? "").replace("_", " ")})`,
+  "harvest.add": (d) => `Harvest${d.count ? ` · ${d.count}` : ""}${d.weight_g ? ` · ${d.weight_g} g` : ""}`,
+  "harvest.update": () => "Changed harvest",
+  "harvest.delete": () => "Deleted harvest",
+  "health_issue.add": (d) => `Health issue: ${d.name}`,
+  "health_issue.resolve": (d) => `Resolved ${d.name}`,
+  "treatment.add": (d) => `Treatment: ${d.what}`,
+  "treatment.delete": () => "Deleted treatment",
+  "health_score.add": (d) => `Health ${d.score}/5`,
+  "health_score.delete": () => "Deleted health score",
+  "journal.add": () => "Note",
+  "journal.update": () => "Edited note",
+  "journal.delete": () => "Deleted note",
+  "journal.restore": () => "Restored note",
+  "journal.purge": (d) => `Cleared ${d.count} deleted notes`,
+  "photo.add": () => "Photo",
+  "photo.update": () => "Changed caption",
+  "photo.delete": () => "Deleted photo",
+  "care.log": (d) => `Logged ${kind(d)}`,
+  "care.delete": (d) => `Deleted ${kind(d)}`,
+  "reading.add": (d) => `Reading ${readings(d)}`,
+  "reading.delete": (d) => `Deleted reading ${readings(d)}`,
+  "rule.create": (d) => `New reminder: ${kind(d)}`,
+  "rule.update": (d) => `Changed reminder: ${kind(d)}`,
+  "rule.delete": (d) => `Deleted reminder: ${kind(d)}`,
+  "task.done": (d) => `Done: ${kind(d)}`,
+  "task.snooze": (d) => `Snoozed ${kind(d)} for ${d.days} d`,
+  "task.skip": (d) => `Skipped ${kind(d)}`,
+  "task.open": (d) => `Opened task ${kind(d)}`,
+  "task.update": (d) => `Updated task ${kind(d)}`,
+  "task.close": (d) => `Closed task ${kind(d)}`,
+  "settings.update": () => "Changed settings",
+  "notify_target.create": () => "Added notification service",
+  "notify_target.update": () => "Changed notification service",
+  "notify_target.delete": () => "Removed notification service",
+  "heartbeat.update": () => "Changed heartbeat",
+  "push_device.create": () => "Added device",
+  "push_device.update": () => "Changed device",
+  "push_device.delete": () => "Removed device",
+  "key.create": () => "Made assistant key",
+  "key.revoke": () => "Revoked assistant key",
+};
+
+export const entryWhat = (e: ActivityEntry): string => (WHAT[e.action] ?? (() => e.action))(e.data);
+/** The row's line: "Logged Top up · DWC tote A". */
+export const entryLine = (e: ActivityEntry): string => (e.target ? `${entryWhat(e)} · ${e.target.label}` : entryWhat(e));
+
+/** The automation's reason as one sentence: "pH 6.9 is above the target 5.8 – 6.3". */
+export function reasonText(r: D | null): string | null {
+  if (!r) return null;
+  const metric = metricName[String(r.metric)] ?? String(r.metric ?? "");
+  if (r.cleared) return T.cleared(metric);
+  if (typeof r.value !== "number") return null;
+  const range = r.range as { min: number; max: number } | null;
+  if (!range) return T.noTarget(metric, r.value);
+  if (r.value > range.max) return T.above(metric, r.value, range.min, range.max);
+  if (r.value < range.min) return T.below(metric, r.value, range.min, range.max);
+  return T.inRange(metric, r.value, range.min, range.max);
+}
+
+const show = (v: unknown): string => {
+  if (v === null || v === undefined || v === "") return "—";
+  if (typeof v === "boolean") return v ? "Yes" : "No";
+  if (typeof v === "object") return Array.isArray(v) ? v.map(show).join(", ") : JSON.stringify(v);
+  return String(v);
+};
+
+/** data.changes as lines: "Name: Before → After". */
+export function changeLines(d: D): string[] {
+  const c = d.changes as Record<string, [unknown, unknown]> | undefined;
+  if (!c) return [];
+  return Object.entries(c).map(([field, [a, b]]) => {
+    const name = T.fields[field] ?? field;
+    const fmt = field === "stage" ? stage : show;
+    return `${name}: ${fmt(a)} → ${fmt(b)}`;
+  });
+}
+
+/** Where a target opens in the app; null when it has no page. */
+export function targetPath(t: ActivityEntry["target"]): string | null {
+  if (!t) return null;
+  const to: Record<string, string> = { plant: "/plants/", system: "/systems/", location: "/places/", vessel: "/vessels/", batch: "/batches/", species: "/settings/species/" };
+  return to[t.type] ? `${to[t.type]}${t.id}` : null;
+}

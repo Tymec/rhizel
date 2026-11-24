@@ -50,7 +50,7 @@ function SearchBody({ onClose }: { onClose: () => void }) {
       speciesName: (sid) => names.get(sid) ?? sid,
     });
   }, [q, plants.data, locations.data, systems.data, vessels.data, species.data]);
-  const flat = [...results.plants, ...results.places];
+  const flat = [...results.plants, ...results.places, ...results.pages];
   const go = (h: Hit) => {
     onClose();
     void navigate(h.to);
@@ -103,6 +103,7 @@ function SearchBody({ onClose }: { onClose: () => void }) {
       <div id={`${id}-list`} role="listbox" aria-label={strings.search.label} className="search-results">
         {group(strings.search.plants, results.plants, 0)}
         {group(strings.search.places, results.places, results.plants.length)}
+        {group(strings.search.pages, results.pages, results.plants.length + results.places.length)}
       </div>
       {!q.trim() && <p className="muted small">{strings.search.hint}</p>}
       {q.trim() && flat.length === 0 && <p className="muted small">{strings.search.none(q.trim())}</p>}

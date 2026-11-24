@@ -75,6 +75,7 @@ export function TimelineList({ events, onOpen }: { events: TimelineEvent[]; onOp
             </span>
             <span className="timeline-text">
               <span>{eventText(e)}</span>
+              {typeof (d.via as { label?: unknown } | undefined)?.label === "string" && <span className="timeline-via">{strings.activity.via((d.via as { label: string }).label)}</span>}
               {d.record === true && <Badge tone="ok">{relTime(e.time, now) === "today" ? strings.plant.newBadge : strings.history.record}</Badge>}
             </span>
             {e.kind === "photo" && typeof d.thumb_url === "string" && <img className="timeline-thumb" src={d.thumb_url} alt="" loading="lazy" />}

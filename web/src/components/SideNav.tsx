@@ -35,6 +35,10 @@ export function SideNav() {
           </NavLink>
         );
       })}
+      <NavLink to="/activity" className="side-nav-item side-nav-bottom">
+        <Icon name="history" size={21} />
+        <span>{strings.activity.title}</span>
+      </NavLink>
       <QuickLog open={quick} onClose={() => setQuick(false)} />
     </nav>
   );

@@ -23,6 +23,7 @@ import { Places } from "./pages/Places";
 import { Room } from "./pages/Room";
 import { Today } from "./pages/Today";
 import { Settings } from "./pages/Settings";
+import { Activity } from "./pages/Activity";
 import { NewSpecies, SpeciesDetail } from "./pages/Species";
 import { System } from "./pages/System";
 import { strings } from "./strings";
@@ -109,6 +110,7 @@ export const router = createBrowserRouter([
       { path: "/vessels/:id", element: <Vessel /> },
       { path: "/batches/:id", element: <Batch /> },
       { path: "/batches/:id/graduate", element: <Graduate /> },
+      { path: "/activity", element: <Activity /> },
       { path: "/settings", element: <Settings /> },
       { path: "/settings/general", element: <Settings section="general" /> },
       { path: "/settings/notifications", element: <Settings section="notifications" /> },

@@ -1,0 +1,205 @@
+import type { ActivityEntry, ActorType } from "@hydrocore/shared";
+import { type CSSProperties, useMemo, useState } from "react";
+import { type ActivityFilters, useActivity } from "../api/activityQueries";
+import { useSettings } from "../api/careQueries";
+import { useLocations } from "../api/queries";
+import { ActivityEntryView } from "../components/ActivityEntry";
+import { entryLine, entryWhat } from "../components/activityWords";
+import { todayIn } from "../components/care/careWords";
+import { DateField, describeDay } from "../components/DateField";
+import { SelectField } from "../components/fields";
+import { EmptyState, TopBar } from "../components/kit";
+import { errorText } from "../components/SaveForm";
+import { Sheet } from "../components/Sheet";
+import { Skeleton } from "../components/Skeleton";
+import { strings } from "../strings";
+import { useWide } from "../useWide";
+
+const T = strings.activity;
+const WHO: ("all" | ActorType)[] = ["all", "user", "assistant", "automation", "system"];
+
+const safe = <R,>(fn: () => R, fallback: () => R): R => {
+  try {
+    return fn();
+  } catch {
+    return fallback();
+  }
+};
+/** "YYYY-MM-DD" of an instant in the Settings timezone. */
+export const localDay = (iso: string, tz?: string) => safe(() => new Date(iso).toLocaleDateString("sv", { timeZone: tz }), () => new Date(iso).toLocaleDateString("sv"));
+const clock = (iso: string, tz?: string) =>
+  safe(
+    () => new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: tz }),
+    () => new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }),
+  );
+/** "Today", "Yesterday · Sun 22 Nov", "Sat 21 Nov 2026". */
+export function dayHeading(day: string, today: string): string {
+  const d = describeDay(day, today);
+  if (d.main === strings.dates.today) return d.main;
+  if (d.main === strings.dates.yesterday) return `${d.main} · ${d.side}`;
+  return `${d.side} ${d.main}`;
+}
+
+type Line = { entry: ActivityEntry; text: string };
+
+/**
+ * Rows as shown: an import's plants collapse to one "Added N plants" row; plants made by a graduation hide
+ * behind the batch's row (both open the group in the details).
+ */
+function lines(entries: ActivityEntry[]): Line[] {
+  const plantsIn = new Map<string, number>();
+  const hasOther = new Set<string>();
+  for (const e of entries) {
+    if (!e.group_id) continue;
+    if (e.action === "plant.create") plantsIn.set(e.group_id, (plantsIn.get(e.group_id) ?? 0) + 1);
+    else hasOther.add(e.group_id);
+  }
+  const shown = new Set<string>();
+  const out: Line[] = [];
+  for (const e of entries) {
+    const g = e.group_id;
+    if (g && e.action === "plant.create" && (hasOther.has(g) || (plantsIn.get(g) ?? 0) > 1)) {
+      if (hasOther.has(g) || shown.has(g)) continue;
+      shown.add(g);
+      out.push({ entry: e, text: T.plants(plantsIn.get(g)!) });
+      continue;
+    }
+    out.push({ entry: e, text: entryLine(e) });
+  }
+  return out;
+}
+
+export function Activity() {
+  const wide = useWide();
+  const tz = useSettings().data?.timezone;
+  const today = todayIn(tz);
+  const rooms = useLocations();
+  const [who, setWho] = useState<"all" | ActorType>("all");
+  const [room, setRoom] = useState("");
+  const [upTo, setUpTo] = useState<string | null>(null);
+  const [picked, setPicked] = useState<ActivityEntry | null>(null);
+
+  const filters: ActivityFilters = {
+    ...(who !== "all" && { actor_type: who }),
+    ...(room && { place_id: room }),
+    ...(upTo && upTo < today && { until: upTo }),
+  };
+  const log = useActivity(filters);
+  const entries = useMemo(() => log.data?.pages.flatMap((p) => p.entries) ?? [], [log.data]);
+  const days = useMemo(() => {
+    const out: { day: string; rows: Line[] }[] = [];
+    for (const l of lines(entries)) {
+      const day = localDay(l.entry.time, tz);
+      if (out.at(-1)?.day !== day) out.push({ day, rows: [] });
+      out.at(-1)!.rows.push(l);
+    }
+    return out;
+  }, [entries, tz]);
+  const filtered = who !== "all" || room !== "" || filters.until !== undefined;
+
+  const list = log.isPending ? (
+    <Skeleton kind="rows" rows={6} />
+  ) : log.isError ? (
+    <p className="form-error" role="alert">
+      {errorText(log.error)}
+    </p>
+  ) : days.length === 0 ? (
+    <EmptyState title={filtered ? T.noMatch : T.empty} />
+  ) : (
+    <div className="activity-days stagger">
+      {days.map((d, i) => (
+        <section key={d.day} className="activity-day" style={{ "--i": i } as CSSProperties} aria-label={dayHeading(d.day, today)}>
+          <h2 className="step-h">{dayHeading(d.day, today)}</h2>
+          <div className="activity-list">
+            {d.rows.map(({ entry, text }) => (
+              <button
+                key={entry.id}
+                type="button"
+                className="activity-row"
+                aria-current={wide && picked?.id === entry.id ? "true" : undefined}
+                onClick={() => setPicked(entry)}
+              >
+                <span className="activity-row-main">
+                  <span className="activity-row-what ellipsis">{text}</span>
+                  {!wide && <Meta entry={entry} tz={tz} />}
+                </span>
+                {wide && <Meta entry={entry} tz={tz} />}
+              </button>
+            ))}
+          </div>
+        </section>
+      ))}
+      {log.hasNextPage && (
+        <button type="button" className="button-soft" disabled={log.isFetchingNextPage} onClick={() => void log.fetchNextPage()}>
+          {T.showOlder}
+        </button>
+      )}
+    </div>
+  );
+
+  const sub = picked ? `${picked.target?.label ? `${picked.target.label} · ` : ""}${dayHeading(localDay(picked.time, tz), today)} ${clock(picked.time, tz)}` : "";
+
+  return (
+    <section className="page stack">
+      <TopBar backTo="/" backLabel={strings.pages.today} title={T.title} />
+      <header className="page-head">
+        <div className="page-head-main">
+          <h1>{T.title}</h1>
+          <p className="muted">{T.sub}</p>
+        </div>
+      </header>
+      <div className="activity-filters">
+        <div className="activity-who" role="group" aria-label={T.filterWho}>
+          {WHO.map((w) => (
+            <button key={w} type="button" className="chip-button" aria-pressed={who === w} onClick={() => setWho(w)}>
+              {w === "all" ? T.who.everyone : T.who[w]}
+            </button>
+          ))}
+        </div>
+        <div className="activity-narrow">
+          <SelectField label={T.room} value={room} onChange={setRoom}>
+            <option value="">{T.allRooms}</option>
+            {rooms.data?.map((l) => (
+              <option key={l.id} value={l.id}>
+                {l.name}
+              </option>
+            ))}
+          </SelectField>
+          <DateField label={T.upTo} value={upTo ?? today} onChange={setUpTo} today={today} />
+        </div>
+      </div>
+      {wide ? (
+        <div className="activity-split">
+          <div className="activity-split-list">{list}</div>
+          <aside className="activity-panel" aria-label={picked ? entryWhat(picked) : T.title}>
+            {picked ? (
+              <>
+                <h2 className="sheet-title">{entryWhat(picked)}</h2>
+                <p className="sheet-sub">{sub}</p>
+                <ActivityEntryView entry={picked} onPick={setPicked} />
+              </>
+            ) : (
+              <p className="muted">{T.pick}</p>
+            )}
+          </aside>
+        </div>
+      ) : (
+        list
+      )}
+      {!wide && (
+        <Sheet open={picked !== null} title={picked ? entryWhat(picked) : ""} sub={sub} onClose={() => setPicked(null)}>
+          {picked && <ActivityEntryView entry={picked} onPick={setPicked} />}
+        </Sheet>
+      )}
+    </section>
+  );
+}
+
+function Meta({ entry, tz }: { entry: ActivityEntry; tz?: string }) {
+  return (
+    <span className="activity-meta">
+      <span className={`activity-chip activity-chip-${entry.actor.type}`}>{entry.actor.type === "user" ? T.who.user : entry.actor.label}</span>
+      <span className="activity-time">{clock(entry.time, tz)}</span>
+    </span>
+  );
+}
