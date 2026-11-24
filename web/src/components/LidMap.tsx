@@ -1,9 +1,30 @@
-import { type Layout, type PlantIconName, siteKeys, siteLabel } from "@rhizel/shared";
+import { type Layout, type PlantIconName, type PlantView, siteKeys, siteLabel } from "@rhizel/shared";
 import { Link } from "react-router";
 import { strings } from "../strings";
 import { PlantGlyph } from "./icons";
 
 export type Occupant = { id: string; name: string; icon: PlantIconName; photoUrl?: string | null };
+
+/** Plants per site key, for the lid maps. */
+export function occupantsBySite(
+  plants: PlantView[] | undefined,
+  systemId: string,
+  iconOf: (speciesId: string) => PlantIconName,
+) {
+  const out: Record<string, Occupant[]> = {};
+  for (const p of plants ?? []) {
+    if (p.placement?.type !== "site" || p.placement.system_id !== systemId) continue;
+    const key = p.placement.site_key;
+    out[key] ??= [];
+    out[key].push({
+      id: p.id,
+      name: p.name,
+      icon: iconOf(p.species.id),
+      photoUrl: p.photo_thumb,
+    });
+  }
+  return out;
+}
 
 type Props = {
   layout: Layout;

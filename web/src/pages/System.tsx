@@ -22,13 +22,12 @@ import { PhotoStrip, ScopeHistory } from "../components/care/ScopeHistory";
 import { SelectField, TextArea, TextField } from "../components/fields";
 import { Icon } from "../components/icons";
 import { TopBar } from "../components/kit";
-import { LidMap } from "../components/LidMap";
+import { LidMap, occupantsBySite } from "../components/LidMap";
 import { errorText, SaveForm } from "../components/SaveForm";
 import { Sheet } from "../components/Sheet";
 import { Skeleton } from "../components/Skeleton";
 import { FitErrors, fitErrors, LayoutFields, layoutDraft, toLayout } from "../components/systemForm";
 import { strings } from "../strings";
-import { occupantsBySite } from "./Places";
 
 type Panel = "edit" | "layout" | "risk" | "retire";
 

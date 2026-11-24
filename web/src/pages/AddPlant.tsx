@@ -7,6 +7,7 @@ import {
 } from "@rhizel/shared";
 import { useNavigate, useSearchParams } from "react-router";
 import { type SpeciesView, useCreatePlant, useSpeciesList } from "../api/queries";
+import { useToday } from "../components/care/careWords";
 import { DateField } from "../components/DateField";
 import { SelectField, TextArea, TextField } from "../components/fields";
 import { PageTitle, Segmented, TopBar } from "../components/kit";
@@ -24,8 +25,6 @@ type Draft = {
   target: PlacementTarget | null;
   notes: string;
 };
-
-const today = () => new Date().toLocaleDateString("sv"); // YYYY-MM-DD in the phone's zone
 
 export function AddPlant() {
   const list = useSpeciesList();
@@ -47,13 +46,14 @@ function AddPlantForm({ species }: { species: SpeciesView[] }) {
   const navigate = useNavigate();
   const find = (id: string) => species.find((s) => s.id === id) ?? species[0]!;
   const first = species[0]!;
+  const today = useToday();
   const initial: Draft = {
     name: "",
     speciesId: first.id,
     cultivar: "",
     origin: "bought",
     stage: startingStage(first, "bought"),
-    acquired: today(),
+    acquired: today,
     target: site ? { type: "site", id: site } : null,
     notes: "",
   };

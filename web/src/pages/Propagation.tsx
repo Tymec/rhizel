@@ -299,7 +299,8 @@ export function BatchForm({
   const [sp, setSp] = useState("");
   const [cultivar, setCultivar] = useState("");
   const [count, setCount] = useState("10");
-  const [sownAt, setSownAt] = useState(new Date().toLocaleDateString("sv"));
+  const today = useToday();
+  const [sownAt, setSownAt] = useState(today);
   const speciesId = sp || species.data?.[0]?.id || "";
   const n = num(count);
   return (

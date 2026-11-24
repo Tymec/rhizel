@@ -15,12 +15,11 @@ import { useSingleFlight } from "../../api/singleFlight";
 import { CARE_ICON, careSub, kindLabel, useToday } from "../../components/care/careWords";
 import { ReadingsCard } from "../../components/care/ReadingsCard";
 import { Icon } from "../../components/icons";
-import { LidMap } from "../../components/LidMap";
+import { LidMap, occupantsBySite } from "../../components/LidMap";
 import { TimelineList } from "../../components/Timeline";
 import { useToast } from "../../components/Toast";
 import { strings } from "../../strings";
 import { FILTERS, type Filter } from "../History";
-import { occupantsBySite } from "../Places";
 
 export function OpenIssue({
   plantId,

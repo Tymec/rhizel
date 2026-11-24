@@ -8,34 +8,13 @@ import { kindLabel, useToday } from "../components/care/careWords";
 import { TextField } from "../components/fields";
 import { Icon } from "../components/icons";
 import { Panel } from "../components/kit";
-import { LidMap, type Occupant } from "../components/LidMap";
+import { LidMap, occupantsBySite } from "../components/LidMap";
 import { PlantIcon } from "../components/PlantIcon";
 import { errorText } from "../components/SaveForm";
 import { Sheet } from "../components/Sheet";
 import { Skeleton } from "../components/Skeleton";
 import { strings } from "../strings";
 import { useWide } from "../useWide";
-
-/** Plants per site key, for the lid maps. */
-export function occupantsBySite(
-  plants: PlantView[] | undefined,
-  systemId: string,
-  iconOf: ReturnType<typeof useSpeciesIcons>,
-) {
-  const out: Record<string, Occupant[]> = {};
-  for (const p of plants ?? []) {
-    if (p.placement?.type !== "site" || p.placement.system_id !== systemId) continue;
-    const key = p.placement.site_key;
-    out[key] ??= [];
-    out[key].push({
-      id: p.id,
-      name: p.name,
-      icon: iconOf(p.species.id),
-      photoUrl: p.photo_thumb,
-    });
-  }
-  return out;
-}
 
 type Sum = CareSummary[string] | undefined;
 
