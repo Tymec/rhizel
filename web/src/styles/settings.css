@@ -287,3 +287,61 @@
 .export-row {
   min-height: 52px;
 }
+
+/* Settings › Assistants */
+.key-prefix {
+  flex: none;
+  font-family: ui-monospace, "SFMono-Regular", Menlo, monospace;
+  font-size: 13px;
+  color: var(--muted);
+}
+.key-revoked {
+  color: var(--muted);
+}
+.key-revoked .key-prefix {
+  text-decoration: line-through;
+}
+.key-new {
+  align-self: flex-start;
+  justify-self: start;
+  width: auto;
+  padding: 0 18px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.key-activity {
+  justify-content: space-between;
+}
+.key-field {
+  display: grid;
+  gap: 6px;
+}
+.key-box {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  padding: 8px 8px 8px 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--bg);
+}
+.key-box code {
+  flex: 1;
+  min-width: 0;
+  align-self: center;
+  font-family: ui-monospace, "SFMono-Regular", Menlo, monospace;
+  font-size: 12.5px;
+  line-height: 1.5;
+  word-break: break-all;
+  user-select: all;
+}
+.key-box button {
+  flex: none;
+  width: auto;
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: 999px;
+  font-size: 15px;
+}

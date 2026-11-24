@@ -1,6 +1,6 @@
-import type { ActivityEntry, ActivityPage, ActorType } from "@rhizel/shared";
-import { todayIn } from "@rhizel/shared";
+import { ACTOR_TYPES, type ActivityEntry, type ActivityPage, type ActorType, todayIn } from "@rhizel/shared";
 import { type CSSProperties, useMemo, useState } from "react";
+import { useSearchParams } from "react-router";
 import { type ActivityFilters, useActivity } from "../api/activityQueries";
 import { useSettings } from "../api/careQueries";
 import { useLocations } from "../api/queries";
@@ -71,7 +71,12 @@ export function Activity() {
   const tz = useSettings().data?.timezone;
   const today = todayIn(tz);
   const rooms = useLocations();
-  const [who, setWho] = useState<"all" | ActorType>("all");
+  const [params] = useSearchParams();
+  // Settings › Assistants links here already filtered to assistants.
+  const [who, setWho] = useState<"all" | ActorType>(() => {
+    const t = params.get("actor_type");
+    return ACTOR_TYPES.includes(t as ActorType) ? (t as ActorType) : "all";
+  });
   const [room, setRoom] = useState("");
   const [upTo, setUpTo] = useState<string | null>(null);
   const [picked, setPicked] = useState<ActivityEntry | null>(null);

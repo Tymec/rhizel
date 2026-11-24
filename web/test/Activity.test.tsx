@@ -102,6 +102,16 @@ describe("Activity", () => {
     );
   });
 
+  it("opens already filtered from ?actor_type= (the link from Settings › Assistants)", async () => {
+    mockApi(routes([opened, reading]));
+    renderAt(<Activity />, { path: "/activity", url: "/activity?actor_type=assistant" });
+    expect(await screen.findByRole("button", { name: T.who.assistant })).toHaveAttribute("aria-pressed", "true");
+    const fetchMock = vi.mocked(fetch);
+    await waitFor(() =>
+      expect(fetchMock.mock.calls.some(([u]) => String(u).includes("actor_type=assistant"))).toBe(true),
+    );
+  });
+
   it("groups by the local day in the Settings timezone", async () => {
     expect(localDay("2026-11-23T23:30:00Z", "Europe/Warsaw")).toBe("2026-11-24");
     expect(localDay("2026-11-23T23:30:00Z", "UTC")).toBe("2026-11-23");
