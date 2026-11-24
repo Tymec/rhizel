@@ -1,3 +1,4 @@
+import { changes, record } from "../activity/record.js";
 import { covers, type DeviceView, type Message, type PushDeviceInput, type PushResubscribe, type Topics } from "@hydrocore/shared";
 import { eq } from "drizzle-orm";
 import webpush from "web-push";
@@ -27,6 +28,7 @@ export async function addDevice(db: Executor, input: PushDeviceInput): Promise<s
     .values(values)
     .onConflictDoUpdate({ target: pushDevice.endpoint, set: { p256dh: values.p256dh, auth: values.auth, label: values.label, okAt: null } })
     .returning({ id: pushDevice.id });
+  await record(db, { action: "push_device.create", target: { type: "push_device", id: row!.id, label: input.label } });
   return row!.id;
 }
 
@@ -106,6 +108,9 @@ export async function sendPush(db: Executor, config: Config, m: Message, deviceI
 export const noDevices = () => new HttpError(400, "invalid_input", "Turn on push on a device first");
 
 export async function setDeviceTopics(db: Executor, id: string, topics: Topics): Promise<void> {
-  const rows = await db.update(pushDevice).set({ topics }).where(eq(pushDevice.id, id)).returning({ id: pushDevice.id });
-  if (!rows.length) throw new HttpError(404, "not_found", "No such device");
+  const [old] = await db.select().from(pushDevice).where(eq(pushDevice.id, id));
+  if (!old) throw new HttpError(404, "not_found", "No such device");
+  await db.update(pushDevice).set({ topics }).where(eq(pushDevice.id, id));
+  const diff = changes({ topics: old.topics }, { topics }, ["topics"]);
+  if (diff) await record(db, { action: "push_device.update", target: { type: "push_device", id, label: old.label }, data: { changes: diff } });
 }

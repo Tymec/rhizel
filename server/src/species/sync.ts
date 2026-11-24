@@ -1,3 +1,5 @@
+import { SPECIES_SYNC, withActor } from "../activity/context.js";
+import { record } from "../activity/record.js";
 import { createHash } from "node:crypto";
 import { readdir, readFile } from "node:fs/promises";
 import { basename, join } from "node:path";
@@ -41,7 +43,7 @@ export async function syncBuiltinSpecies(db: Db, dir: string): Promise<{ inserte
   const files = await readBuiltinFiles(dir);
   const counts = { inserted: 0, updated: 0, skipped: 0 };
 
-  await db.transaction(async (tx) => {
+  await withActor(SPECIES_SYNC, () => db.transaction(async (tx) => {
     for (const { hash, data } of files) {
       const [row] = await tx.select().from(species).where(eq(species.id, data.id));
       if (!row) {
@@ -54,6 +56,7 @@ export async function syncBuiltinSpecies(db: Db, dir: string): Promise<{ inserte
         counts.updated++;
       }
     }
-  });
+    if (counts.inserted || counts.updated) await record(tx, { action: "species.sync", data: { added: counts.inserted, updated: counts.updated } });
+  }));
   return counts;
 }

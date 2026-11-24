@@ -1,3 +1,4 @@
+import { changes, record } from "../activity/record.js";
 import { type Settings, SETTINGS_DEFAULTS, SettingsSchema } from "@hydrocore/shared";
 import { eq, inArray, sql } from "drizzle-orm";
 import type { Config } from "../config.js";
@@ -32,11 +33,15 @@ export async function getSettings(db: Executor, config: Config): Promise<Setting
 }
 
 export async function patchSettings(db: Executor, config: Config, patch: Partial<Settings>): Promise<Settings> {
+  const before = await getSettings(db, config);
   for (const [key, value] of Object.entries(patch)) {
     if (value === undefined) continue;
     // null is stored as JSON null (the column itself is not null).
     const v = value === null ? sql`'null'::jsonb` : value;
     await db.insert(setting).values({ key, value: v }).onConflictDoUpdate({ target: setting.key, set: { value: v } });
   }
-  return getSettings(db, config);
+  const after = await getSettings(db, config);
+  const diff = changes(before, after, Object.keys(after) as (keyof Settings)[]);
+  if (diff) await record(db, { action: "settings.update", data: { changes: diff } });
+  return after;
 }

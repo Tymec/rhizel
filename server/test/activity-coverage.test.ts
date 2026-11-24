@@ -1,8 +1,10 @@
-import { randomUUID } from "node:crypto";
+import { createECDH, randomBytes, randomUUID } from "node:crypto";
+import sharp from "sharp";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { activity, journalEntry } from "../src/db/schema.js";
-import { makeTestApp, type TestApp } from "./helpers.js";
+import { syncBuiltinSpecies } from "../src/species/sync.js";
+import { makeTestApp, SPECIES_DATA_DIR, type TestApp } from "./helpers.js";
 
 /**
  * Every route that changes data must leave the activity entries listed here (MB design §5.3, §7).
@@ -12,13 +14,21 @@ import { makeTestApp, type TestApp } from "./helpers.js";
 let t: TestApp;
 beforeAll(async () => {
   t = await makeTestApp({ species: true });
+  t.app.config.appriseUrl = "http://127.0.0.1:9/apprise"; // never called: creating a service needs it set
 });
 afterAll(async () => {
   await t?.close();
 });
 
 type Ids = Record<string, string>;
-type Case = { setup?: () => Promise<Ids>; url: string | ((ids: Ids) => string); body?: ((ids: Ids) => unknown) | Record<string, unknown>; expect: string[] };
+type Case = {
+  setup?: () => Promise<Ids>;
+  url?: string | ((ids: Ids) => string);
+  body?: ((ids: Ids) => unknown) | Record<string, unknown>;
+  /** For requests api() can't make (multipart). */
+  call?: (ids: Ids) => Promise<unknown>;
+  expect: string[];
+};
 
 const api = async (method: string, url: string, payload?: unknown) => {
   const res = await t.app.inject({ method: method as "POST", url, headers: { cookie: t.cookie }, ...(payload !== undefined && { payload: payload as object }) });
@@ -72,6 +82,30 @@ const logged = async () => {
   const sys = await bucket();
   return { id: (await api("POST", "/api/maintenance", { scope_type: "system", scope_id: sys, kind: "top_up", data: { litres: 2 } })).id as string };
 };
+
+const speciesDoc = async (id: string) => {
+  const { source: _s, edited: _e, ...doc } = await api("GET", "/api/species/capsicum-chinense");
+  return { ...doc, id, names: { ...doc.names, common: uniq("Chilli") } };
+};
+const pushKeys = () => ({ p256dh: createECDH("prime256v1").generateKeys().toString("base64url"), auth: randomBytes(16).toString("base64url") });
+const device = async () => (await api("POST", "/api/notify/push/devices", { endpoint: `https://push.example.test/${randomUUID()}`, keys: pushKeys(), label: uniq("Phone") })).id as string;
+const targetIn = async () => (await api("POST", "/api/notify/targets", { name: uniq("Gotify"), url: "gotify://example.test/secret", topics: ["digest"], enabled: true })).id as string;
+async function uploadPhoto(ownerId: string) {
+  const data = await sharp({ create: { width: 8, height: 8, channels: 3, background: "#4a7" } }).jpeg().toBuffer();
+  const boundary = `b${randomUUID()}`;
+  const part = (name: string, v: string) => Buffer.from(`--${boundary}\r\nContent-Disposition: form-data; name="${name}"\r\n\r\n${v}\r\n`);
+  const payload = Buffer.concat([
+    part("owner_type", "plant"),
+    part("owner_id", ownerId),
+    Buffer.from(`--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="p.jpg"\r\nContent-Type: image/jpeg\r\n\r\n`),
+    data,
+    Buffer.from(`\r\n--${boundary}--\r\n`),
+  ]);
+  const res = await t.app.inject({ method: "POST", url: "/api/photos", headers: { cookie: t.cookie, "content-type": `multipart/form-data; boundary=${boundary}` }, payload });
+  if (res.statusCode !== 201) throw new Error(`upload → ${res.statusCode} ${res.body}`);
+  return res.json().id as string;
+}
+const photoIn = async () => ({ id: await uploadPhoto(await plantIn()) });
 
 // ---------------------------------------------------------------------------------------------- the table
 
@@ -161,6 +195,27 @@ const CASES: Record<string, Case> = {
   "POST /api/tasks/:id/done": { setup: async () => ({ id: `rule:${(await customRule()).rule}` }), url: (i) => `/api/tasks/${i.id}/done`, body: {}, expect: ["task.done"] },
   "POST /api/tasks/:id/snooze": { setup: async () => ({ id: `rule:${(await customRule()).rule}` }), url: (i) => `/api/tasks/${i.id}/snooze`, body: { days: 2 }, expect: ["task.snooze"] },
   "POST /api/tasks/:id/skip": { setup: async () => ({ id: `rule:${(await customRule()).rule}` }), url: (i) => `/api/tasks/${i.id}/skip`, expect: ["task.skip"] },
+  "POST /api/species": { url: "/api/species", body: () => ({}), call: async () => api("POST", "/api/species", await speciesDoc(`test-${randomUUID().slice(0, 8)}`)), expect: ["species.create"] },
+  "PUT /api/species/:id": {
+    setup: async () => {
+      const id = `test-${randomUUID().slice(0, 8)}`;
+      await api("POST", "/api/species", await speciesDoc(id));
+      return { id };
+    },
+    call: async (i) => api("PUT", `/api/species/${i.id}`, await speciesDoc(i.id!)),
+    expect: ["species.update"],
+  },
+  "POST /api/photos": { setup: async () => ({ plant: await plantIn() }), call: (i) => uploadPhoto(i.plant!), expect: ["photo.add"] },
+  "PATCH /api/photos/:id": { setup: photoIn, url: (i) => `/api/photos/${i.id}`, body: { caption: "First fruit" }, expect: ["photo.update"] },
+  "DELETE /api/photos/:id": { setup: photoIn, url: (i) => `/api/photos/${i.id}`, expect: ["photo.delete"] },
+  "PATCH /api/settings": { url: "/api/settings", body: () => ({ digest_time: `0${Math.floor(Math.random() * 9)}:${String(Math.floor(Math.random() * 60)).padStart(2, "0")}` }), expect: ["settings.update"] },
+  "POST /api/notify/targets": { url: "/api/notify/targets", body: () => ({ name: uniq("Discord"), url: "discord://1/secret", topics: ["*"], enabled: true }), expect: ["notify_target.create"] },
+  "PATCH /api/notify/targets/:id": { setup: async () => ({ id: await targetIn() }), url: (i) => `/api/notify/targets/${i.id}`, body: { enabled: false }, expect: ["notify_target.update"] },
+  "DELETE /api/notify/targets/:id": { setup: async () => ({ id: await targetIn() }), url: (i) => `/api/notify/targets/${i.id}`, expect: ["notify_target.delete"] },
+  "PUT /api/notify/heartbeat": { url: "/api/notify/heartbeat", body: () => ({ enabled: true, url: `https://hc.example.test/${randomUUID()}`, every_min: 7 }), expect: ["heartbeat.update"] },
+  "POST /api/notify/push/devices": { url: "/api/notify/push/devices", body: () => ({ endpoint: `https://push.example.test/${randomUUID()}`, keys: pushKeys(), label: "Tablet" }), expect: ["push_device.create"] },
+  "PATCH /api/notify/push/devices/:id": { setup: async () => ({ id: await device() }), url: (i) => `/api/notify/push/devices/${i.id}`, body: { topics: ["alert"] }, expect: ["push_device.update"] },
+  "DELETE /api/notify/push/devices/:id": { setup: async () => ({ id: await device() }), url: (i) => `/api/notify/push/devices/${i.id}`, expect: ["push_device.delete"] },
 };
 
 /** Changes nothing the log is about (MB design §5.3). */
@@ -175,23 +230,6 @@ const NOT_LOGGED = new Set([
   "POST /api/notify/push/resubscribe",
 ]);
 
-/** Routes whose area isn't wired yet (plan MB-1 tasks 4–7). Emptied and removed by task 7. */
-const PENDING = new Set([
-  "POST /api/species",
-  "PUT /api/species/:id",
-  "POST /api/notify/targets",
-  "PATCH /api/notify/targets/:id",
-  "DELETE /api/notify/targets/:id",
-  "PUT /api/notify/heartbeat",
-  "POST /api/notify/push/devices",
-  "PATCH /api/notify/push/devices/:id",
-  "DELETE /api/notify/push/devices/:id",
-  "POST /api/photos",
-  "PATCH /api/photos/:id",
-  "DELETE /api/photos/:id",
-  "PATCH /api/settings",
-]);
-
 const ids = async () => new Set((await t.db.select({ id: activity.id }).from(activity)).map((r) => r.id));
 /** Runs fn and returns the activity rows it added. */
 async function added(fn: () => Promise<unknown>) {
@@ -201,23 +239,23 @@ async function added(fn: () => Promise<unknown>) {
 }
 
 describe("activity coverage", () => {
-  it("every write route is logged, pending, or on the not-logged list", () => {
-    const missing = t.app.writeRoutes.filter((r) => !(r in CASES) && !NOT_LOGGED.has(r) && !PENDING.has(r));
+  it("every write route is logged or on the not-logged list", () => {
+    const missing = t.app.writeRoutes.filter((r) => !(r in CASES) && !NOT_LOGGED.has(r));
     expect(missing).toEqual([]);
   });
 
   it("the lists name only routes that exist", () => {
     const real = new Set(t.app.writeRoutes);
-    expect([...Object.keys(CASES), ...NOT_LOGGED, ...PENDING].filter((r) => !real.has(r))).toEqual([]);
+    expect([...Object.keys(CASES), ...NOT_LOGGED].filter((r) => !real.has(r))).toEqual([]);
   });
 
   for (const [route, c] of Object.entries(CASES)) {
     it(`${route} → ${c.expect.join(", ")}`, async () => {
       const [method] = route.split(" ");
       const i = (await c.setup?.()) ?? {};
-      const url = typeof c.url === "function" ? c.url(i) : c.url;
+      const url = typeof c.url === "function" ? c.url(i) : c.url!;
       const body = typeof c.body === "function" ? c.body(i) : c.body;
-      const rows = await added(() => api(method!, url, body));
+      const rows = await added(() => (c.call ? c.call(i) : api(method!, url, body)));
       expect(rows.map((r) => r.action).sort()).toEqual([...c.expect].sort());
       expect(rows.every((r) => r.actorType === "user" && r.actorLabel === "You")).toBe(true);
     });
@@ -344,5 +382,30 @@ describe("the reading check", () => {
     const { rule } = await customRule();
     const [row] = await added(() => api("POST", `/api/tasks/rule:${rule}/done`, {}));
     expect(row).toMatchObject({ action: "task.done", entryType: "maintenance", data: { kind: "custom", task_id: `rule:${rule}` } });
+  });
+});
+
+describe("secrets and the start-up sync", () => {
+  it("a changed notification link is logged without the link", async () => {
+    const id = await targetIn();
+    const [row] = await added(() => api("PATCH", `/api/notify/targets/${id}`, { url: "gotify://example.test/new-secret" }));
+    expect(row!.data).toEqual({ changes: { url: ["(hidden)", "(new link, hidden)"] } });
+    expect(JSON.stringify(row)).not.toContain("secret");
+  });
+
+  it("the heartbeat link never shows", async () => {
+    const rows = await added(() => api("PUT", "/api/notify/heartbeat", { enabled: true, url: "https://hc.example.test/very-secret", every_min: 3 }));
+    expect(JSON.stringify(rows)).not.toContain("very-secret");
+  });
+
+  it("the first sync (at set-up) was logged once, as the system", async () => {
+    const rows = (await t.db.select().from(activity)).filter((r) => r.action === "species.sync");
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ actorType: "system", actorLabel: "Species sync", data: { added: 6, updated: 0 } });
+  });
+
+  it("species sync logs only when it changed something", async () => {
+    const rows = await added(() => syncBuiltinSpecies(t.db, SPECIES_DATA_DIR));
+    expect(rows).toEqual([]);
   });
 });

@@ -1,3 +1,8 @@
+import { changes, record } from "../activity/record.js";
+
+/** Notification links are secrets: the activity log shows only that one changed. */
+const HIDDEN = "(hidden)";
+const HIDDEN_NEW = "(new link, hidden)";
 import { type AppriseTargetInput, type AppriseTargetPatch, type ChannelStatus, HEARTBEAT_DEFAULTS, type HeartbeatInput, type HeartbeatView, type Message, type TargetView, type Topics } from "@hydrocore/shared";
 import { and, eq, sql } from "drizzle-orm";
 import type { Config } from "../config.js";
@@ -62,6 +67,7 @@ export const listTargets = (db: Executor) => db.select().from(notifyTarget).orde
 export async function createTarget(db: Executor, config: Config, input: AppriseTargetInput): Promise<TargetView> {
   needApprise(config);
   const [row] = await db.insert(notifyTarget).values(input).returning();
+  await record(db, { action: "notify_target.create", target: { type: "notify_target", id: row!.id, label: row!.name }, data: { topics: row!.topics, enabled: row!.enabled } });
   return targetView(row!);
 }
 
@@ -75,12 +81,15 @@ export async function patchTarget(db: Executor, id: string, patch: AppriseTarget
     .set({ ...patch, ...(linkChanged && { okAt: null }) })
     .where(eq(notifyTarget.id, id))
     .returning();
+  const diff = changes({ ...old, url: HIDDEN }, { ...row!, url: linkChanged ? HIDDEN_NEW : HIDDEN }, ["name", "topics", "enabled", "url"]);
+  if (diff) await record(db, { action: "notify_target.update", target: { type: "notify_target", id, label: row!.name }, data: { changes: diff } });
   return targetView(row!);
 }
 
 export async function deleteTarget(db: Executor, id: string): Promise<void> {
-  const rows = await db.delete(notifyTarget).where(eq(notifyTarget.id, id)).returning({ id: notifyTarget.id });
+  const rows = await db.delete(notifyTarget).where(eq(notifyTarget.id, id)).returning();
   if (!rows.length) throw new NotFoundError("No such service");
+  await record(db, { action: "notify_target.delete", target: { type: "notify_target", id, label: rows[0]!.name } });
 }
 
 /** Sends to one target and records the result as its status; throws SendError on failure. */
@@ -144,6 +153,12 @@ export async function saveHeartbeat(db: Executor, input: HeartbeatInput): Promis
     if (next.enabled && !next.url) throw new HttpError(400, "invalid_input", "Add the heartbeat link first");
     if (next.url !== old.url) next.status = NO_STATUS;
     await writeHeartbeat(tx, next);
+    // Links are secrets: the log only says that they changed.
+    const shown = (h: HeartbeatRow, isNew = false) => ({ ...h, url: h.url ? (isNew ? HIDDEN_NEW : HIDDEN) : null, fail_url: h.fail_url ? (isNew ? HIDDEN_NEW : HIDDEN) : null });
+    const diff = changes(shown(old), shown(next, true), ["enabled", "every_min", "timeout_s", "retries", "retry_delay_s"]);
+    const links = changes({ url: old.url, fail_url: old.fail_url }, { url: next.url, fail_url: next.fail_url }, ["url", "fail_url"]);
+    const all = { ...diff, ...Object.fromEntries(Object.keys(links ?? {}).map((k) => [k, [HIDDEN, HIDDEN_NEW]])) };
+    if (Object.keys(all).length) await record(tx, { action: "heartbeat.update", data: { changes: all } });
   });
 }
 

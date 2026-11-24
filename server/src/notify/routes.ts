@@ -1,3 +1,4 @@
+import { record } from "../activity/record.js";
 import { AppriseTargetInputSchema, AppriseTargetPatchSchema, covers, HeartbeatInputSchema, type Message, type NotifyView, PushDeviceInputSchema, PushDevicePatchSchema, PushResubscribeSchema } from "@hydrocore/shared";
 import { eq } from "drizzle-orm";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
@@ -40,9 +41,9 @@ export const notifyRoutes: FastifyPluginAsyncZod = async (app) => {
   const view = () => notifyView(db, config);
   app.get("/api/notify", view);
 
-  app.post("/api/notify/targets", { schema: { body: AppriseTargetInputSchema } }, async (req, reply) => reply.code(201).send(await createTarget(db, config, req.body)));
-  app.patch("/api/notify/targets/:id", { schema: { params: Id, body: AppriseTargetPatchSchema } }, async (req) => patchTarget(db, req.params.id, req.body));
-  app.delete("/api/notify/targets/:id", { schema: { params: Id } }, async (req, reply) => (await deleteTarget(db, req.params.id), reply.code(204).send()));
+  app.post("/api/notify/targets", { schema: { body: AppriseTargetInputSchema } }, async (req, reply) => reply.code(201).send(await db.transaction((tx) => createTarget(tx, config, req.body))));
+  app.patch("/api/notify/targets/:id", { schema: { params: Id, body: AppriseTargetPatchSchema } }, async (req) => db.transaction((tx) => patchTarget(tx, req.params.id, req.body)));
+  app.delete("/api/notify/targets/:id", { schema: { params: Id } }, async (req, reply) => (await db.transaction((tx) => deleteTarget(tx, req.params.id)), reply.code(204).send()));
   app.post("/api/notify/targets/:id/test", { schema: { params: Id } }, async (req, reply) => (await testTarget(db, config, req.params.id, testMessage(config)), reply.code(204).send()));
 
   app.put("/api/notify/heartbeat", { schema: { body: HeartbeatInputSchema } }, async (req) => (await saveHeartbeat(db, req.body), view()));
@@ -53,18 +54,21 @@ export const notifyRoutes: FastifyPluginAsyncZod = async (app) => {
     if (r === null) throw deviceId ? new NotFoundError("No such device") : noDevices();
     if (r !== "ok") throw new SendError(r);
   };
-  app.post("/api/notify/push/devices", { schema: { body: PushDeviceInputSchema } }, async (req, reply) => reply.code(201).send({ id: await addDevice(db, req.body) }));
+  app.post("/api/notify/push/devices", { schema: { body: PushDeviceInputSchema } }, async (req, reply) => reply.code(201).send({ id: await db.transaction((tx) => addDevice(tx, req.body)) }));
   app.post("/api/notify/push/resubscribe", { schema: { body: PushResubscribeSchema } }, async (req, reply) => {
     if (!(await resubscribeDevice(db, req.body))) throw new NotFoundError("No such device");
     return reply.code(204).send();
   });
   app.patch("/api/notify/push/devices/:id", { schema: { params: Id, body: PushDevicePatchSchema } }, async (req) => {
-    await setDeviceTopics(db, req.params.id, req.body.topics);
+    await db.transaction((tx) => setDeviceTopics(tx, req.params.id, req.body.topics));
     return (await listDevices(db)).find((d) => d.id === req.params.id)!;
   });
   app.delete("/api/notify/push/devices/:id", { schema: { params: Id } }, async (req, reply) => {
-    const rows = await db.delete(pushDevice).where(eq(pushDevice.id, req.params.id)).returning({ id: pushDevice.id });
-    if (!rows.length) throw new NotFoundError("No such device");
+    await db.transaction(async (tx) => {
+      const rows = await tx.delete(pushDevice).where(eq(pushDevice.id, req.params.id)).returning();
+      if (!rows.length) throw new NotFoundError("No such device");
+      await record(tx, { action: "push_device.delete", target: { type: "push_device", id: rows[0]!.id, label: rows[0]!.label } });
+    });
     return reply.code(204).send();
   });
   app.post("/api/notify/push/devices/:id/test", { schema: { params: Id } }, async (req, reply) => (await pushTest(req.params.id), reply.code(204).send()));

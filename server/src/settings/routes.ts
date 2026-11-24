@@ -4,5 +4,5 @@ import { getSettings, patchSettings } from "./service.js";
 
 export const settingsRoutes: FastifyPluginAsyncZod = async (app) => {
   app.get("/api/settings", async () => getSettings(app.db, app.config));
-  app.patch("/api/settings", { schema: { body: SettingsPatchSchema } }, async (req) => patchSettings(app.db, app.config, req.body));
+  app.patch("/api/settings", { schema: { body: SettingsPatchSchema } }, async (req) => app.db.transaction((tx) => patchSettings(tx, app.config, req.body)));
 };

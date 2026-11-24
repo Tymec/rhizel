@@ -1,3 +1,7 @@
+import { changes, placeOf, record } from "../activity/record.js";
+import { scopeTarget } from "../care/logs.js";
+import type { Executor } from "../places/service.js";
+import { plantTarget } from "../plants/logs.js";
 import { createReadStream } from "node:fs";
 import { mkdir, rename, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
@@ -50,6 +54,18 @@ async function writeAtomic(path: string, data: Buffer) {
   await rename(tmp, path);
 }
 
+/** What a photo belongs to, as an activity target: journal and health photos count for their plant. */
+async function ownerTarget(tx: Executor, type: PhotoOwnerType, id: string) {
+  if (type === "plant") return plantTarget(tx, id);
+  if (type === "journal" || type === "health_issue") {
+    const t = type === "journal" ? journalEntry : healthIssue;
+    const [r] = await tx.select({ plantId: t.plantId }).from(t).where(eq(t.id, id));
+    return r ? plantTarget(tx, r.plantId) : { target: undefined, placeId: null };
+  }
+  if (type === "system" || type === "vessel") return scopeTarget(tx, { type, id });
+  return { target: { type: "batch", id, label: "Seed batch" }, placeId: await placeOf(tx, { type: "batch", id }) };
+}
+
 export const photoRoutes: FastifyPluginAsyncZod = async (app) => {
   const { db } = app;
   const root = app.config.photoDir;
@@ -87,11 +103,15 @@ export const photoRoutes: FastifyPluginAsyncZod = async (app) => {
     await writeAtomic(join(root, file), img.full);
     await writeAtomic(join(root, thumb), img.thumb);
     try {
-      const [row] = await db
-        .insert(photo)
-        .values({ id, ownerType: owner_type, ownerId: owner_id, takenAt: img.taken_at ?? now, file, thumb, width: img.width, height: img.height, caption: caption || null })
-        .returning();
-      return reply.code(201).send(photoView(row!));
+      const row = await db.transaction(async (tx) => {
+        const [row] = await tx
+          .insert(photo)
+          .values({ id, ownerType: owner_type, ownerId: owner_id, takenAt: img.taken_at ?? now, file, thumb, width: img.width, height: img.height, caption: caption || null })
+          .returning();
+        await record(tx, { action: "photo.add", ...(await ownerTarget(tx, owner_type, owner_id)), entry: { type: "photo", id }, data: { owner_type, caption: caption || null } });
+        return row!;
+      });
+      return reply.code(201).send(photoView(row));
     } catch (err) {
       await rm(join(root, file), { force: true });
       await rm(join(root, thumb), { force: true });
@@ -125,18 +145,23 @@ export const photoRoutes: FastifyPluginAsyncZod = async (app) => {
   }
 
   app.patch("/api/photos/:id", { schema: { params: IdParams, body: PhotoPatchSchema } }, async (req) => {
-    const [row] = await db
-      .update(photo)
-      .set({ caption: req.body.caption || null })
-      .where(eq(photo.id, req.params.id))
-      .returning();
-    if (!row) throw new NotFoundError("No such photo");
-    return photoView(row);
+    return db.transaction(async (tx) => {
+      const [old] = await tx.select().from(photo).where(eq(photo.id, req.params.id)).for("update");
+      if (!old) throw new NotFoundError("No such photo");
+      const [row] = await tx.update(photo).set({ caption: req.body.caption || null }).where(eq(photo.id, old.id)).returning();
+      const diff = changes(old, row!, ["caption"]);
+      if (diff) await record(tx, { action: "photo.update", ...(await ownerTarget(tx, old.ownerType as PhotoOwnerType, old.ownerId)), entry: { type: "photo", id: old.id }, data: { changes: diff } });
+      return photoView(row!);
+    });
   });
 
   app.delete("/api/photos/:id", { schema: { params: IdParams } }, async (req, reply) => {
-    const [row] = await db.delete(photo).where(eq(photo.id, req.params.id)).returning();
-    if (!row) throw new NotFoundError("No such photo");
+    const row = await db.transaction(async (tx) => {
+      const [row] = await tx.delete(photo).where(eq(photo.id, req.params.id)).returning();
+      if (!row) throw new NotFoundError("No such photo");
+      await record(tx, { action: "photo.delete", ...(await ownerTarget(tx, row.ownerType as PhotoOwnerType, row.ownerId)), entry: { type: "photo", id: row.id }, data: { caption: row.caption } });
+      return row;
+    });
     await rm(join(root, row.file), { force: true });
     await rm(join(root, row.thumb), { force: true });
     return reply.code(204).send();
