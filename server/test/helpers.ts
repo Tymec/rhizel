@@ -66,7 +66,12 @@ export async function makeTestApp(
   await runMigrations(db);
   if (opts.species) await syncBuiltinSpecies(db, SPECIES_DATA_DIR);
   const photoDir = await mkdtemp(join(tmpdir(), "hydro-photos-"));
-  const app = await buildApp({ ...testConfig(url.toString(), await testPasswordHash(), opts), photoDir }, { db });
+  // A real folder, so a daily backup started by a scheduler test succeeds instead of sending a failure notice.
+  const backupDir = await mkdtemp(join(tmpdir(), "hydro-backups-"));
+  const app = await buildApp(
+    { ...testConfig(url.toString(), await testPasswordHash(), opts), photoDir, backupDir },
+    { db },
+  );
 
   const res = await app.inject({ method: "POST", url: "/api/auth/login", payload: { password: TEST_PASSWORD } });
   if (res.statusCode !== 204) throw new Error(`test login failed: ${res.statusCode} ${res.body}`);
@@ -81,6 +86,7 @@ export async function makeTestApp(
       await app.close();
       await closeDb();
       await rm(photoDir, { recursive: true, force: true });
+      await rm(backupDir, { recursive: true, force: true });
     },
   };
 }

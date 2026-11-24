@@ -28,4 +28,4 @@ process.once("SIGTERM", shutdown);
 process.once("SIGINT", shutdown);
 
 await app.listen({ host: "0.0.0.0", port: config.port });
-stopScheduler = startScheduler({ db, config, log: app.log });
+stopScheduler = startScheduler({ db, config, log: app.log, lock: app.backupLock });

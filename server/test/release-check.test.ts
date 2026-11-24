@@ -88,7 +88,7 @@ describe("release check", () => {
     await setCheck(true);
     const f = fakeFetch({ status: 200, body: RELEASE });
     const quiet = { info() {}, warn() {}, error() {}, debug() {} } as never;
-    await makeTick({ db: t.db, config: config(), log: quiet, fetchImpl: f.impl })(T0);
+    await makeTick({ db: t.db, config: config(), log: quiet, lock: t.app.backupLock, fetchImpl: f.impl })(T0);
     await expect.poll(stored).toMatchObject({ version: "0.2.0" });
   });
 });

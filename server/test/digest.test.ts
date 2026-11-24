@@ -182,7 +182,7 @@ describe("daily digest", () => {
 
   it("the scheduler pings the heartbeat on its first tick", async () => {
     const log = { info() {}, warn() {}, error() {} } as never;
-    const stop = startScheduler({ db: t.db, config: t.app.config, log }, 60_000);
+    const stop = startScheduler({ db: t.db, config: t.app.config, log, lock: t.app.backupLock }, 60_000);
     try {
       await expect.poll(() => sent("/hc").length).toBe(1);
     } finally {
@@ -196,7 +196,7 @@ describe("daily digest", () => {
     fake.slow("/apprise/notify/", 400);
     try {
       const stop = startScheduler(
-        { db: t.db, config: t.app.config, log },
+        { db: t.db, config: t.app.config, log, lock: t.app.backupLock },
         60_000,
         () => new Date("2026-11-23T07:00:00Z"),
       );

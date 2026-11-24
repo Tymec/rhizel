@@ -188,7 +188,7 @@ describe("heartbeat", () => {
   it("heartbeat pings every N minutes", async () => {
     await ok("PUT", "/api/notify/heartbeat", { enabled: true, url: `${fake.url}/hb`, every_min: 2 });
     const log = { info() {}, warn() {}, error() {} } as never;
-    const tick = makeTick({ db: t.db, config: t.app.config, log });
+    const tick = makeTick({ db: t.db, config: t.app.config, log, lock: t.app.backupLock });
     const t0 = new Date("2026-11-23T10:00:00Z").getTime();
     for (const m of [0, 1, 2, 3]) {
       await tick(new Date(t0 + m * 60_000));
@@ -199,7 +199,12 @@ describe("heartbeat", () => {
 
   it("heartbeat off sends nothing", async () => {
     await ok("PUT", "/api/notify/heartbeat", { enabled: false, url: `${fake.url}/hb` });
-    const tick = makeTick({ db: t.db, config: t.app.config, log: { info() {}, warn() {}, error() {} } as never });
+    const tick = makeTick({
+      db: t.db,
+      config: t.app.config,
+      log: { info() {}, warn() {}, error() {} } as never,
+      lock: t.app.backupLock,
+    });
     await tick(new Date());
     expect(fake.requests.filter((r) => r.path === "/hb")).toEqual([]);
   });
@@ -260,7 +265,12 @@ describe("heartbeat", () => {
     await ok("PUT", "/api/notify/heartbeat", { enabled: true, url: `${fake.url}/hb`, timeout_s: 5, retries: 0 });
     fake.slow("/hb", 1500);
     try {
-      const tick = makeTick({ db: t.db, config: t.app.config, log: { info() {}, warn() {}, error() {} } as never });
+      const tick = makeTick({
+        db: t.db,
+        config: t.app.config,
+        log: { info() {}, warn() {}, error() {} } as never,
+        lock: t.app.backupLock,
+      });
       const started = Date.now();
       await tick(new Date());
       expect(Date.now() - started).toBeLessThan(1000);
