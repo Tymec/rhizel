@@ -2,6 +2,7 @@ export const VERSION = "0.1.0";
 
 export * from "./activity.js";
 export * from "./care.js";
+export * from "./changelog.js";
 export * from "./errors.js";
 export * from "./inventory.js";
 export * from "./keys.js";

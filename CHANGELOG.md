@@ -1,0 +1,12 @@
+# Changelog
+
+## Coming next
+
+- Rooms, racks and systems, each with its spot map, water-risk level and leak test.
+- Plants from seed or shop to harvest: stages, moves, a journal, photos, health issues and harvest weights.
+- Propagation: jars and trays, seed batches with sprout counts, and moving seedlings on.
+- Care tasks on Today, learned watering intervals, readings that suggest a fix, and a daily digest with quiet hours.
+- Notifications by web push or any Apprise service, and a heartbeat that tells you when the app goes quiet.
+- Settling in, resting and display plants change their own care.
+- Assistant keys and a built-in MCP endpoint, so Claude can check what's due and log care; every change shows in Activity.
+- The version and this changelog in Settings, and a short note like this one after each update.
