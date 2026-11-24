@@ -3,6 +3,8 @@ import { and, desc, eq, inArray, isNull } from "drizzle-orm";
 import { careRule, location, maintenance, manualReading, placement, plant, site, system, vessel } from "../db/schema.js";
 import { NotFoundError } from "../errors.js";
 import type { Executor } from "../places/service.js";
+import { currentActor } from "../activity/context.js";
+import { placeOf, record } from "../activity/record.js";
 
 export type ScopeRef = { type: CareScope; id: string };
 export type ScopeInfo = ScopeRef & { name: string; room: string; live: boolean };
@@ -84,19 +86,44 @@ async function resolveScope(tx: Executor, type: CareScope, id: string, kind: Car
 
 const when = (at?: string) => (at ? new Date(at) : new Date());
 
-export async function addMaintenance(tx: Executor, input: MaintenanceInput, source = "user"): Promise<{ id: string; time: string; scope: ScopeRef }> {
+/** A care scope as an activity target, with its room. */
+export async function scopeTarget(tx: Executor, scope: ScopeRef) {
+  const info = await assertScope(tx, scope.type, scope.id);
+  return { target: { type: scope.type, id: scope.id, label: info.name }, placeId: await placeOf(tx, scope) };
+}
+
+/** maintenance.source follows who logged it (04 §2: user | automation | node; assistant from MB-2). */
+const sourceOfActor = () => (currentActor()?.type === "automation" ? "automation" : currentActor()?.type === "assistant" ? "assistant" : "user");
+
+/** `quiet`: the caller writes the activity entry itself (a task done → one "task.done" entry). */
+export async function addMaintenance(tx: Executor, input: MaintenanceInput, opts: { source?: string; quiet?: boolean } = {}): Promise<{ id: string; time: string; scope: ScopeRef }> {
   const scope = await resolveScope(tx, input.scope_type, input.scope_id, input.kind);
   const [row] = await tx
     .insert(maintenance)
-    .values({ scopeType: scope.type, scopeId: scope.id, kind: input.kind, time: when(input.at), data: input.data ?? {}, note: input.note?.trim() || null, source })
+    .values({ scopeType: scope.type, scopeId: scope.id, kind: input.kind, time: when(input.at), data: input.data ?? {}, note: input.note?.trim() || null, source: opts.source ?? sourceOfActor() })
     .returning();
   await clearSnooze(tx, scope, input.kind);
+  if (!opts.quiet) {
+    await record(tx, {
+      action: "care.log",
+      ...(await scopeTarget(tx, scope)),
+      entry: { type: "maintenance", id: row!.id },
+      data: { kind: input.kind, ...(input.data ?? {}), note: row!.note, at: row!.time.toISOString() },
+    });
+  }
   return { id: row!.id, time: row!.time.toISOString(), scope };
 }
 
 export async function deleteMaintenance(tx: Executor, id: string): Promise<void> {
-  const rows = await tx.delete(maintenance).where(eq(maintenance.id, id)).returning({ id: maintenance.id });
+  const rows = await tx.delete(maintenance).where(eq(maintenance.id, id)).returning();
   if (!rows.length) throw new NotFoundError("No such log entry");
+  const m = rows[0]!;
+  await record(tx, {
+    action: "care.delete",
+    ...(await scopeTarget(tx, { type: m.scopeType as CareScope, id: m.scopeId })),
+    entry: { type: "maintenance", id: m.id },
+    data: { kind: m.kind, at: m.time.toISOString() },
+  });
 }
 
 export async function listMaintenance(tx: Executor, q: { scope_type: CareScope; scope_id: string; kind?: CareKind }) {
@@ -109,7 +136,7 @@ export async function listMaintenance(tx: Executor, q: { scope_type: CareScope; 
   return rows.map((r) => ({ id: r.id, kind: r.kind as CareKind, time: r.time.toISOString(), data: r.data, note: r.note }));
 }
 
-export async function addReading(tx: Executor, input: ReadingInput): Promise<{ entry_id: string; time: string; scope: ScopeRef }> {
+export async function addReading(tx: Executor, input: ReadingInput, opts: { quiet?: boolean } = {}): Promise<{ entry_id: string; time: string; scope: ScopeRef }> {
   const scope = await resolveScope(tx, input.scope_type, input.scope_id, "reading");
   const entryId = crypto.randomUUID();
   const time = when(input.at);
@@ -124,14 +151,21 @@ export async function addReading(tx: Executor, input: ReadingInput): Promise<{ e
   }));
   await tx.insert(manualReading).values(values);
   await clearSnooze(tx, scope, "reading");
+  if (!opts.quiet) {
+    const metrics = Object.fromEntries(values.map((v) => [v.metric, v.value]));
+    await record(tx, { action: "reading.add", ...(await scopeTarget(tx, scope)), entry: { type: "reading", id: entryId }, data: { ...metrics, at: time.toISOString() } });
+  }
   return { entry_id: entryId, time: time.toISOString(), scope };
 }
 
 /** Deletes one logged reading (all its metrics); returns the scope it was on. */
 export async function deleteReading(tx: Executor, entryId: string): Promise<ScopeRef> {
-  const rows = await tx.delete(manualReading).where(eq(manualReading.entryId, entryId)).returning({ type: manualReading.scopeType, id: manualReading.scopeId });
+  const rows = await tx.delete(manualReading).where(eq(manualReading.entryId, entryId)).returning();
   if (!rows.length) throw new NotFoundError("No such reading");
-  return { type: rows[0]!.type as CareScope, id: rows[0]!.id };
+  const scope = { type: rows[0]!.scopeType as CareScope, id: rows[0]!.scopeId };
+  const metrics = Object.fromEntries(rows.map((r) => [r.metric, r.value]));
+  await record(tx, { action: "reading.delete", ...(await scopeTarget(tx, scope)), entry: { type: "reading", id: entryId }, data: metrics });
+  return scope;
 }
 
 /** Doing something ends its snooze: the next due date comes from this log entry. */

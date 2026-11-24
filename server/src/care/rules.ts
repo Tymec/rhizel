@@ -27,7 +27,8 @@ import { ConflictError, HttpError, NotFoundError } from "../errors.js";
 import type { Executor } from "../places/service.js";
 import { todayIn } from "../plants/service.js";
 import { timezoneFor } from "../settings/service.js";
-import { assertScope, plantHome, type ScopeRef } from "./logs.js";
+import { changes, record } from "../activity/record.js";
+import { assertScope, plantHome, type ScopeRef, scopeTarget } from "./logs.js";
 
 const order = (k: string) => CARE_KINDS.indexOf(k as CareKind);
 
@@ -201,6 +202,7 @@ export async function createRule(db: Executor, input: RuleInput): Promise<RuleVi
     .onConflictDoNothing()
     .returning();
   if (!rows.length) throw new ConflictError("There is already a reminder for that here");
+  await record(db, { action: "rule.create", ...(await scopeTarget(db, { type: input.scope_type, id: input.scope_id })), entry: { type: "rule", id: rows[0]!.id }, data: { kind: input.kind, every_days: input.every_days, text: rows[0]!.text } });
   return ruleView(rows[0]!);
 }
 
@@ -218,6 +220,8 @@ export async function patchRule(db: Executor, id: string, patch: RulePatch): Pro
     })
     .where(eq(careRule.id, id))
     .returning();
+  const diff = changes(ruleView(old), ruleView(row!), ["every_days", "enabled"]);
+  if (diff) await record(db, { action: "rule.update", ...(await scopeTarget(db, { type: old.scopeType as CareScope, id: old.scopeId })), entry: { type: "rule", id }, data: { kind: old.kind, changes: diff } });
   return ruleView(row!);
 }
 
@@ -226,4 +230,5 @@ export async function deleteRule(db: Executor, id: string): Promise<void> {
   if (!old) throw new NotFoundError("No such reminder");
   if (old.source === "template") throw new ConflictError("Default reminders can't be deleted. Turn them off instead.");
   await db.delete(careRule).where(eq(careRule.id, id));
+  await record(db, { action: "rule.delete", ...(await scopeTarget(db, { type: old.scopeType as CareScope, id: old.scopeId })), entry: { type: "rule", id }, data: { kind: old.kind, every_days: old.everyDays, text: old.text } });
 }

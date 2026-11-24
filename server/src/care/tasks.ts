@@ -22,9 +22,11 @@ import type { Db } from "../db/client.js";
 import { careRule, maintenance, placement, plant, plantStage, reservoir, site, species, system, task, vessel } from "../db/schema.js";
 import { ConflictError, HttpError, NotFoundError } from "../errors.js";
 import type { Executor } from "../places/service.js";
+import { currentActor, READING_CHECK, withActor } from "../activity/context.js";
+import { record } from "../activity/record.js";
 import { todayIn } from "../plants/service.js";
 import { timezoneFor } from "../settings/service.js";
-import { addMaintenance, addReading, latestReadings, latestReadingsAll, type ScopeRef, scopeInfos } from "./logs.js";
+import { addMaintenance, addReading, latestReadings, latestReadingsAll, type ScopeRef, scopeInfos, scopeTarget } from "./logs.js";
 import { scopeCareAll } from "./rules.js";
 
 const order = (k: string) => CARE_KINDS.indexOf(k as CareKind);
@@ -140,17 +142,22 @@ export async function completeTask(db: Db, config: Config, id: string, input: Do
     const src = found.rule ?? found.row;
     const scope = { scope_type: src.scopeType as CareScope, scope_id: src.scopeId };
     let result: { maintenance_id?: string; reading_entry_id?: string };
+    let done: { scope: ScopeRef; entry: { type: string; id: string }; data: Record<string, unknown> };
     if (src.kind === "reading") {
       if (!input.reading) throw new HttpError(400, "invalid_input", "Give the reading's values");
-      const r = await addReading(tx, { ...scope, ...input.reading, at: input.at });
-      await checkReadingTargets(tx, config, r.scope, input.reading);
+      const r = await addReading(tx, { ...scope, ...input.reading, at: input.at }, { quiet: true });
       result = { reading_entry_id: r.entry_id };
+      done = { scope: r.scope, entry: { type: "reading", id: r.entry_id }, data: { ...input.reading } };
     } else {
-      const m = await addMaintenance(tx, { ...scope, kind: src.kind as Exclude<CareKind, "reading">, at: input.at, data: input.data, note: src.kind === "custom" ? (src.text ?? undefined) : undefined });
+      const m = await addMaintenance(tx, { ...scope, kind: src.kind as Exclude<CareKind, "reading">, at: input.at, data: input.data, note: src.kind === "custom" ? (src.text ?? undefined) : undefined }, { quiet: true });
       result = { maintenance_id: m.id };
+      done = { scope: m.scope, entry: { type: "maintenance", id: m.id }, data: { ...(input.data ?? {}) } };
     }
     if (found.rule) await tx.update(careRule).set({ snoozedUntil: null }).where(eq(careRule.id, found.rule.id));
     else await tx.update(task).set({ state: "done", doneAt: new Date(), maintenanceId: result.maintenance_id ?? null }).where(eq(task.id, found.row.id));
+    await record(tx, { action: "task.done", ...(await scopeTarget(tx, done.scope)), entry: done.entry, data: { kind: src.kind, task_id: id, ...done.data } });
+    // After the task.done entry, so the reading check's entries follow it in the group.
+    if (src.kind === "reading") await checkReadingTargets(tx, config, done.scope, input.reading!);
     return result;
   });
 }
@@ -162,6 +169,8 @@ export async function snoozeTask(db: Executor, config: Config, id: string, days:
   if (found.rule) await db.update(careRule).set({ snoozedUntil: until }).where(eq(careRule.id, found.rule.id));
   // A snoozed one-off stays open (snoozed_until hides it), so a reading can still find and close it.
   else await db.update(task).set({ snoozedUntil: until }).where(eq(task.id, found.row.id));
+  const src = found.rule ?? found.row;
+  await record(db, { action: "task.snooze", ...(await scopeTarget(db, { type: src.scopeType as CareScope, id: src.scopeId })), entry: { type: "task", id }, data: { kind: src.kind, days, until } });
 }
 
 /** Skip this time: an interval restarts from today; a one-off task is dropped. */
@@ -170,6 +179,8 @@ export async function skipTask(db: Executor, id: string): Promise<void> {
   assertOpen(found);
   if (found.rule) await db.update(careRule).set({ anchorAt: new Date(), snoozedUntil: null }).where(eq(careRule.id, found.rule.id));
   else await db.update(task).set({ state: "skipped" }).where(eq(task.id, found.row.id));
+  const src = found.rule ?? found.row;
+  await record(db, { action: "task.skip", ...(await scopeTarget(db, { type: src.scopeType as CareScope, id: src.scopeId })), entry: { type: "task", id }, data: { kind: src.kind } });
 }
 
 /** After a reading is deleted (Undo), the adjust tasks follow the latest reading that is left. */
@@ -238,26 +249,44 @@ export async function checkReadingTargets(
   cleared: readonly ReadingMetric[] = [],
 ): Promise<void> {
   if (scope.type !== "system") return;
-  const targets = await systemTargets(db, scope.id);
-  const today = todayIn(await timezoneFor(db, config));
-  for (const metric of ["ph", "ec"] as const) {
-    const value = values[metric];
-    const adjust = ADJUST[metric]!;
-    const where = and(eq(task.scopeType, scope.type), eq(task.scopeId, scope.id), eq(task.kind, adjust.kind), eq(task.source, "reading"), or(eq(task.state, "open"), eq(task.state, "snoozed")));
-    if (value === undefined) {
-      if (cleared.includes(metric)) await db.update(task).set({ state: "done", doneAt: new Date() }).where(where);
-      continue;
+  // Runs as the automation, in the same group as the reading that triggered it (MB design §5.2).
+  await withActor({ type: "automation", id: null, label: READING_CHECK, groupId: currentActor()?.groupId }, async () => {
+    const targets = await systemTargets(db, scope.id);
+    const today = todayIn(await timezoneFor(db, config));
+    let at: Awaited<ReturnType<typeof scopeTarget>> | undefined;
+    const log = async (action: "task.open" | "task.update" | "task.close", taskId: string, data: Record<string, unknown>, reason: Record<string, unknown>) =>
+      record(db, { action, ...(at ??= await scopeTarget(db, scope)), entry: { type: "task", id: taskId }, data, reason });
+    const close = async (metric: ReadingMetric, kind: CareKind, where: ReturnType<typeof and>, reason: Record<string, unknown>) => {
+      const closed = await db.update(task).set({ state: "done", doneAt: new Date() }).where(where).returning({ id: task.id });
+      for (const c of closed) await log("task.close", c.id, { kind }, { metric, ...reason });
+    };
+    for (const metric of ["ph", "ec"] as const) {
+      const value = values[metric];
+      const adjust = ADJUST[metric]!;
+      const where = and(eq(task.scopeType, scope.type), eq(task.scopeId, scope.id), eq(task.kind, adjust.kind), eq(task.source, "reading"), or(eq(task.state, "open"), eq(task.state, "snoozed")));
+      if (value === undefined) {
+        if (cleared.includes(metric)) await close(metric, adjust.kind, where, { cleared: true });
+        continue;
+      }
+      const range = targets[metric];
+      const reason = { metric, value, range: range ? { min: range[0], max: range[1] } : null, from: "the plants in this system" };
+      if (outOfRange(value, range)) {
+        const text = `${adjust.label} ${value} · target ${range![0]}–${range![1]}`;
+        const [open] = await db.select({ id: task.id, text: task.text }).from(task).where(where);
+        if (open) {
+          if (open.text !== text) {
+            await db.update(task).set({ text }).where(eq(task.id, open.id));
+            await log("task.update", open.id, { kind: adjust.kind, changes: { text: [open.text, text] } }, reason);
+          }
+        } else {
+          const [row] = await db.insert(task).values({ scopeType: scope.type, scopeId: scope.id, kind: adjust.kind, due: today, source: "reading", metric, text }).returning({ id: task.id });
+          await log("task.open", row!.id, { kind: adjust.kind, text }, reason);
+        }
+      } else {
+        await close(metric, adjust.kind, where, reason);
+      }
     }
-    const range = targets[metric];
-    if (outOfRange(value, range)) {
-      const text = `${adjust.label} ${value} · target ${range![0]}–${range![1]}`;
-      const [open] = await db.select({ id: task.id }).from(task).where(where);
-      if (open) await db.update(task).set({ text }).where(eq(task.id, open.id));
-      else await db.insert(task).values({ scopeType: scope.type, scopeId: scope.id, kind: adjust.kind, due: today, source: "reading", metric, text });
-    } else {
-      await db.update(task).set({ state: "done", doneAt: new Date() }).where(where);
-    }
-  }
+  });
 }
 
 // ----------------------------------------------------------------------------------------- summary

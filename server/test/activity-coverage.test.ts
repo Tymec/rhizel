@@ -64,6 +64,15 @@ const withHarvest = async () => {
 const vesselIn = async () => (await api("POST", "/api/vessels", { location_id: await room(), name: uniq("Tray"), kind: "cube_tray", medium: "rockwool" })).id as string;
 const batchIn = async () => (await api("POST", "/api/seed-batches", { vessel_id: await vesselIn(), species_id: SPECIES, sown_count: 10 })).id as string;
 
+const customRule = async () => {
+  const sys = await bucket();
+  return { sys, rule: (await api("POST", "/api/care/rules", { scope_type: "system", scope_id: sys, kind: "custom", every_days: 7, text: uniq("Wipe lid") })).id as string };
+};
+const logged = async () => {
+  const sys = await bucket();
+  return { id: (await api("POST", "/api/maintenance", { scope_type: "system", scope_id: sys, kind: "top_up", data: { litres: 2 } })).id as string };
+};
+
 // ---------------------------------------------------------------------------------------------- the table
 
 const CASES: Record<string, Case> = {
@@ -135,6 +144,23 @@ const CASES: Record<string, Case> = {
     body: () => ({ plants: [{ name: uniq("Seedling") }, { name: uniq("Seedling") }] }),
     expect: ["batch.graduate", "plant.create", "plant.create"],
   },
+  "POST /api/maintenance": { setup: async () => ({ sys: await bucket() }), url: "/api/maintenance", body: (i) => ({ scope_type: "system", scope_id: i.sys, kind: "top_up", data: { litres: 1.5 } }), expect: ["care.log"] },
+  "DELETE /api/maintenance/:id": { setup: logged, url: (i) => `/api/maintenance/${i.id}`, expect: ["care.delete"] },
+  "POST /api/readings": { setup: async () => ({ sys: await bucket() }), url: "/api/readings", body: (i) => ({ scope_type: "system", scope_id: i.sys, ph: 6 }), expect: ["reading.add"] },
+  "DELETE /api/readings/:id": {
+    setup: async () => {
+      const sys = await bucket();
+      return { id: (await api("POST", "/api/readings", { scope_type: "system", scope_id: sys, ec: 1.4 })).entry_id };
+    },
+    url: (i) => `/api/readings/${i.id}`,
+    expect: ["reading.delete"],
+  },
+  "POST /api/care/rules": { setup: async () => ({ sys: await bucket() }), url: "/api/care/rules", body: (i) => ({ scope_type: "system", scope_id: i.sys, kind: "custom", every_days: 3, text: "Check tubing" }), expect: ["rule.create"] },
+  "PATCH /api/care/rules/:id": { setup: async () => ({ id: (await customRule()).rule }), url: (i) => `/api/care/rules/${i.id}`, body: { every_days: 10 }, expect: ["rule.update"] },
+  "DELETE /api/care/rules/:id": { setup: async () => ({ id: (await customRule()).rule }), url: (i) => `/api/care/rules/${i.id}`, expect: ["rule.delete"] },
+  "POST /api/tasks/:id/done": { setup: async () => ({ id: `rule:${(await customRule()).rule}` }), url: (i) => `/api/tasks/${i.id}/done`, body: {}, expect: ["task.done"] },
+  "POST /api/tasks/:id/snooze": { setup: async () => ({ id: `rule:${(await customRule()).rule}` }), url: (i) => `/api/tasks/${i.id}/snooze`, body: { days: 2 }, expect: ["task.snooze"] },
+  "POST /api/tasks/:id/skip": { setup: async () => ({ id: `rule:${(await customRule()).rule}` }), url: (i) => `/api/tasks/${i.id}/skip`, expect: ["task.skip"] },
 };
 
 /** Changes nothing the log is about (MB design §5.3). */
@@ -164,16 +190,6 @@ const PENDING = new Set([
   "PATCH /api/photos/:id",
   "DELETE /api/photos/:id",
   "PATCH /api/settings",
-  "POST /api/maintenance",
-  "DELETE /api/maintenance/:id",
-  "POST /api/readings",
-  "DELETE /api/readings/:id",
-  "POST /api/care/rules",
-  "PATCH /api/care/rules/:id",
-  "DELETE /api/care/rules/:id",
-  "POST /api/tasks/:id/done",
-  "POST /api/tasks/:id/snooze",
-  "POST /api/tasks/:id/skip",
 ]);
 
 const ids = async () => new Set((await t.db.select({ id: activity.id }).from(activity)).map((r) => r.id));
@@ -291,5 +307,42 @@ describe("propagation", () => {
     const grad = rows.find((r) => r.action === "batch.graduate")!;
     expect(grad).toMatchObject({ targetType: "batch", targetLabel: "Hot pepper", data: { plants: 2 } });
     expect(grad.placeId).not.toBeNull();
+  });
+});
+
+describe("the reading check", () => {
+  const read = (sys: string, ph: number) => added(() => api("POST", "/api/readings", { scope_type: "system", scope_id: sys, ph }));
+
+  it("opens, updates and closes adjust tasks as the automation, grouped with the reading", async () => {
+    const sys = await bucket();
+    const site = (await api("GET", `/api/systems/${sys}`)).sites[0].id;
+    await api("POST", "/api/plants", { name: uniq("Chilli"), species_id: SPECIES, origin: "bought", stage: "vegetative", target: { type: "site", id: site } });
+
+    const first = await read(sys, 6.9);
+    const reading = first.find((r) => r.action === "reading.add")!;
+    const open = first.find((r) => r.action === "task.open")!;
+    expect(reading).toMatchObject({ actorType: "user" });
+    expect(open).toMatchObject({ actorType: "automation", actorLabel: "Reading check", entryType: "task", targetType: "system" });
+    expect(open.groupId).toBe(reading.groupId);
+    expect(open.reason).toMatchObject({ metric: "ph", value: 6.9, range: { min: 5.8, max: 6.3 } });
+
+    const second = await read(sys, 7.2);
+    expect(second.map((r) => r.action).sort()).toEqual(["reading.add", "task.update"]);
+
+    const third = await read(sys, 6);
+    expect(third.map((r) => r.action).sort()).toEqual(["reading.add", "task.close"]);
+
+    // A bad reading opens it again; deleting that reading closes it, since the one before is fine.
+    const again = await read(sys, 7);
+    const entry = again.find((r) => r.action === "reading.add")!.entryId!;
+    const undo = await added(() => api("DELETE", `/api/readings/${entry}`));
+    expect(undo.map((r) => `${r.action}:${r.actorType}`).sort()).toEqual(["reading.delete:user", "task.close:automation"]);
+    expect(new Set(undo.map((r) => r.groupId)).size).toBe(1);
+  });
+
+  it("a task done is one entry pointing at its care log", async () => {
+    const { rule } = await customRule();
+    const [row] = await added(() => api("POST", `/api/tasks/rule:${rule}/done`, {}));
+    expect(row).toMatchObject({ action: "task.done", entryType: "maintenance", data: { kind: "custom", task_id: `rule:${rule}` } });
   });
 });
