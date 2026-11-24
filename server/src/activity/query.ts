@@ -78,7 +78,11 @@ export async function listActivity(db: Executor, config: Config, q: ActivityQuer
         .groupBy(activity.groupId, activity.action)
     : [];
   const groups: ActivityPage["groups"] = {};
-  for (const c of counts) (groups[c.group!] ??= {})[c.action as ActivityAction] = c.n;
+  for (const c of counts) {
+    const key = c.group!;
+    groups[key] ??= {};
+    groups[key][c.action as ActivityAction] = c.n;
+  }
   return {
     entries: page.map((r) => toEntry(r.row)),
     next: rows.length > q.limit && last ? encode(last.cursor, last.row.id) : null,

@@ -56,7 +56,13 @@ export function Today() {
   useEffect(() => {
     if (!linked || !tasks.data) return;
     if (tasks.data.some((t) => t.id === linked)) setFocus(linked);
-    setParams((p) => (p.delete("task"), p), { replace: true });
+    setParams(
+      (p) => {
+        p.delete("task");
+        return p;
+      },
+      { replace: true },
+    );
   }, [linked, tasks.data, setParams]);
   const todo = list.filter((t) => t.state === "overdue");
   const soon = list.filter((t) => t.state !== "overdue");
@@ -228,7 +234,11 @@ function TaskRow({
     setLeaving(true);
     // The row slides out, then the task is completed (UI design §6.1).
     setTimeout(
-      () => done().catch((err: unknown) => (setLeaving(false), toast.show(errorText(err)))),
+      () =>
+        done().catch((err: unknown) => {
+          setLeaving(false);
+          return toast.show(errorText(err));
+        }),
       reduced ? 0 : 200,
     );
   };

@@ -44,7 +44,12 @@ const opened = entry({
 /** What the server sends: whole-group action counts for the groups on the page. */
 const groupsOf = (all: ActivityEntry[]) => {
   const out: Record<string, Record<string, number>> = {};
-  for (const e of all) if (e.group_id) (out[e.group_id] ??= {})[e.action] = (out[e.group_id]![e.action] ?? 0) + 1;
+  for (const e of all) {
+    if (!e.group_id) continue;
+    const key = e.group_id;
+    out[key] ??= {};
+    out[key][e.action] = (out[key][e.action] ?? 0) + 1;
+  }
   return out;
 };
 const SETTINGS = { timezone: "Europe/Warsaw", digest_time: "08:00", quiet_hours: null, escalate_after_days: 3 };

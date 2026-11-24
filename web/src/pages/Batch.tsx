@@ -132,7 +132,10 @@ function CountForm({
         id="sprouted"
         label={strings.batch.sprouted}
         value={sprouted}
-        onChange={(v) => (setSprouted(v), setAlive(Math.min(alive, v)))}
+        onChange={(v) => {
+          setSprouted(v);
+          setAlive(Math.min(alive, v));
+        }}
         step={1}
         min={0}
         max={sown}
@@ -156,7 +159,15 @@ function CountForm({
         className="button-main"
         disabled={log.isPending}
         onClick={() =>
-          log.mutate({ sprouted, alive }, { onSuccess: () => (onDone(), toast.show(strings.batch.saveCount)) })
+          log.mutate(
+            { sprouted, alive },
+            {
+              onSuccess: () => {
+                onDone();
+                toast.show(strings.batch.saveCount);
+              },
+            },
+          )
         }
       >
         {strings.batch.saveCount}

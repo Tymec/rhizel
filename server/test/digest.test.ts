@@ -84,7 +84,7 @@ describe("daily digest", () => {
     expect(await run("2026-11-23T07:00:00Z")).toBe("sent");
     expect(gotify()[0]).toMatchObject({
       title: "1 to do today",
-      body: "Top up · Tote · 1 d late\n\nhttps://hydro.example.test/?task=" + gotify()[0]!.body.split("?task=")[1],
+      body: `Top up · Tote · 1 d late\n\nhttps://hydro.example.test/?task=${gotify()[0]!.body.split("?task=")[1]}`,
       type: "info",
     });
     expect(discord()).toHaveLength(1);

@@ -267,7 +267,12 @@ function VesselForm({ onDone }: { onDone: () => void }) {
         onClick={() =>
           create.mutate(
             { name: name.trim(), kind, medium, location_id: locationId },
-            { onSuccess: () => (onDone(), toast.show(strings.propagation.saveVessel)) },
+            {
+              onSuccess: () => {
+                onDone();
+                toast.show(strings.propagation.saveVessel);
+              },
+            },
           )
         }
       >
@@ -335,7 +340,12 @@ export function BatchForm({
               sown_at: sownAt,
               ...(cultivar.trim() ? { cultivar: cultivar.trim() } : {}),
             },
-            { onSuccess: () => (onDone(), toast.show(strings.batch.save)) },
+            {
+              onSuccess: () => {
+                onDone();
+                toast.show(strings.batch.save);
+              },
+            },
           )
         }
       >

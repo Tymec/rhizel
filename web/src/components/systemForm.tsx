@@ -212,6 +212,7 @@ export function SiteMap({
   return (
     <div
       className="site-map"
+      role="img"
       style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 3rem))` }}
       aria-label={strings.layout.preview}
     >

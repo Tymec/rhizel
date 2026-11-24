@@ -56,19 +56,24 @@ function SearchBody({ onClose }: { onClose: () => void }) {
     void navigate(h.to);
   };
   const onKey = (e: React.KeyboardEvent) => {
-    if (e.key === "ArrowDown") e.preventDefault(), setActive((a) => Math.max(0, Math.min(flat.length - 1, a + 1)));
-    else if (e.key === "ArrowUp") e.preventDefault(), setActive((a) => Math.max(0, a - 1));
-    else if (e.key === "Enter" && flat[active]) e.preventDefault(), go(flat[active]!);
+    const hit = flat[active];
+    if (e.key === "ArrowDown") setActive((a) => Math.max(0, Math.min(flat.length - 1, a + 1)));
+    else if (e.key === "ArrowUp") setActive((a) => Math.max(0, a - 1));
+    else if (e.key === "Enter" && hit) go(hit);
+    else return;
+    e.preventDefault();
   };
   const optId = (i: number) => `${id}-opt-${i}`;
   useEffect(() => {
-    document.getElementById(optId(active))?.scrollIntoView?.({ block: "nearest" });
-  }, [active]);
+    document.getElementById(`${id}-opt-${active}`)?.scrollIntoView?.({ block: "nearest" });
+  }, [id, active]);
   const group = (label: string, hits: Hit[], offset: number) =>
     hits.length > 0 && (
       <div role="group" aria-label={label} className="search-group">
         <div className="month-h">{label}</div>
         {hits.map((h, i) => (
+          // biome-ignore lint/a11y/useKeyWithClickEvents: the combobox input handles the keys (aria-activedescendant)
+          // biome-ignore lint/a11y/useFocusableInteractive: options stay unfocusable in the combobox pattern
           <div
             key={h.to}
             id={optId(offset + i)}
@@ -97,7 +102,10 @@ function SearchBody({ onClose }: { onClose: () => void }) {
         className="search-input"
         placeholder={strings.search.label}
         value={q}
-        onChange={(e) => (setQ(e.target.value), setActive(0))}
+        onChange={(e) => {
+          setQ(e.target.value);
+          setActive(0);
+        }}
         onKeyDown={onKey}
       />
       <div id={`${id}-list`} role="listbox" aria-label={strings.search.label} className="search-results">

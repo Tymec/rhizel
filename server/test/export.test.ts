@@ -41,13 +41,11 @@ describe("export", () => {
       url: "https://hc.example.test/ping-secret",
       every_min: 5,
     });
-    await t.db
-      .insert(pushDevice)
-      .values({
-        endpoint: "https://push.example.test/sub-secret",
-        p256dh: createECDH("prime256v1").generateKeys().toString("base64url"),
-        auth: randomBytes(16).toString("base64url"),
-      });
+    await t.db.insert(pushDevice).values({
+      endpoint: "https://push.example.test/sub-secret",
+      p256dh: createECDH("prime256v1").generateKeys().toString("base64url"),
+      auth: randomBytes(16).toString("base64url"),
+    });
     await ok("GET", "/api/notify"); // makes the VAPID keys
     const [vapid] = await t.db.select().from(setting).where(eq(setting.key, "vapid"));
     const res = await api("GET", "/api/export.json");

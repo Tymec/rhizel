@@ -31,7 +31,10 @@ function QuickLogBody() {
               role="radio"
               aria-checked={roomId === r.id}
               className="picker-chip"
-              onClick={() => (setRoomId(r.id), setPick(null))}
+              onClick={() => {
+                setRoomId(r.id);
+                setPick(null);
+              }}
             >
               {r.name}
               <span className="picker-chip-count">{r.containers.length}</span>

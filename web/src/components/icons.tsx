@@ -87,7 +87,7 @@ function Svg({ paths, size, stroke }: { paths: string; size: number; stroke: num
       strokeLinejoin="round"
       aria-hidden="true"
       focusable="false"
-      // Paths are constants in this file, never user input.
+      // biome-ignore lint/security/noDangerouslySetInnerHtml: paths are constants in this file, never user input
       dangerouslySetInnerHTML={{ __html: paths }}
     />
   );

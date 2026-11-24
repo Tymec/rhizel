@@ -25,7 +25,9 @@ export function occupantsBySite(
   const out: Record<string, Occupant[]> = {};
   for (const p of plants ?? []) {
     if (p.placement?.type !== "site" || p.placement.system_id !== systemId) continue;
-    (out[p.placement.site_key] ??= []).push({
+    const key = p.placement.site_key;
+    out[key] ??= [];
+    out[key].push({
       id: p.id,
       name: p.name,
       icon: iconOf(p.species.id),
@@ -176,7 +178,15 @@ export function Places() {
   const saveRoom = (name: string) => {
     setAdding(false);
     setDraft({ name: "", error: null });
-    create.mutate({ name }, { onError: (error) => (setDraft({ name, error }), setAdding(true)) });
+    create.mutate(
+      { name },
+      {
+        onError: (error) => {
+          setDraft({ name, error });
+          setAdding(true);
+        },
+      },
+    );
   };
   const liveSystems = systems.data?.filter((s) => s.status !== "retired") ?? [];
   const liveVessels = vessels.data?.filter((v) => v.status === "active") ?? [];
@@ -277,7 +287,10 @@ export function Places() {
       <Sheet
         open={adding}
         title={strings.places.addRoom}
-        onClose={() => (setAdding(false), setDraft({ name: "", error: null }))}
+        onClose={() => {
+          setAdding(false);
+          setDraft({ name: "", error: null });
+        }}
       >
         {adding && <AddRoomForm initial={draft.name} error={draft.error} onSave={saveRoom} />}
       </Sheet>

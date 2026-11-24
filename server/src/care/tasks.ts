@@ -385,14 +385,16 @@ export async function checkReadingTargets(
         taskId: string,
         data: Record<string, unknown>,
         reason: Record<string, unknown>,
-      ) =>
-        record(db, {
+      ) => {
+        at ??= await scopeTarget(db, scope);
+        return record(db, {
           action,
-          ...(at ??= await scopeTarget(db, scope)),
+          ...at,
           entry: { type: "task", id: taskId },
           data,
           reason,
         });
+      };
       const close = async (
         metric: ReadingMetric,
         kind: CareKind,

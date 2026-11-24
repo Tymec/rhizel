@@ -16,8 +16,12 @@ export async function dispatch(db: Executor, config: Config, m: Message): Promis
   await Promise.all([
     ...targets.map((t) =>
       sendToTarget(db, config, t, m).then(
-        () => void (out[t.id] = "ok"),
-        (err: Error) => void (out[t.id] = err.message),
+        () => {
+          out[t.id] = "ok";
+        },
+        (err: Error) => {
+          out[t.id] = err.message;
+        },
       ),
     ),
     sendPush(db, config, m).then((r) => {

@@ -41,8 +41,13 @@ function setup(extra: Record<string, unknown> = {}, tasks: unknown[] = TASKS) {
     "GET /api/care/status": [],
     "GET /api/maintenance": [],
     "GET /api/readings/latest": {},
-    "POST /api/tasks/rule:a/done": () => ((list = list.filter((t) => t.id !== "rule:a")), { maintenance_id: "m1" }),
-    "DELETE /api/maintenance/m1": () => ((list = [...tasks] as { id: string }[]), undefined),
+    "POST /api/tasks/rule:a/done": () => {
+      list = list.filter((t) => t.id !== "rule:a");
+      return { maintenance_id: "m1" };
+    },
+    "DELETE /api/maintenance/m1": () => {
+      list = [...tasks] as { id: string }[];
+    },
     "POST /api/tasks/rule:a/snooze": undefined,
     "POST /api/tasks/rule:a/skip": undefined,
     ...extra,

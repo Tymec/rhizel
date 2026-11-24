@@ -356,7 +356,12 @@ function DeviceSheet({
     setLocal(t);
     setTopics.mutate(
       { id: device.id, topics: t },
-      { onError: (err) => (setLocal(before), toast.show(errorText(err))) },
+      {
+        onError: (err) => {
+          setLocal(before);
+          toast.show(errorText(err));
+        },
+      },
     );
   };
   return (
@@ -471,7 +476,10 @@ function ServiceSheet({ target, tz, onClose }: { target: TargetView | null; tz: 
   const [enabled, setEnabled] = useState(target?.enabled ?? true);
   const busy = add.isPending || patch.isPending;
   const fail = (err: unknown) => toast.show(errorText(err));
-  const done = () => (toast.show(T.saved), onClose());
+  const done = () => {
+    toast.show(T.saved);
+    onClose();
+  };
 
   const save = () => {
     if (!target)
@@ -554,7 +562,13 @@ function ServiceSheet({ target, tz, onClose }: { target: TargetView | null; tz: 
             className="link-button danger-text sheet-remove"
             disabled={remove.isPending}
             onClick={() =>
-              remove.mutate(target.id, { onSuccess: () => (toast.show(T.removed), onClose()), onError: fail })
+              remove.mutate(target.id, {
+                onSuccess: () => {
+                  toast.show(T.removed);
+                  onClose();
+                },
+                onError: fail,
+              })
             }
           >
             {T.removeService}
@@ -612,7 +626,13 @@ function HeartbeatSheet({ hb, tz, onClose }: { hb: HeartbeatView; tz: string; on
       ...(failUrl.trim() ? { fail_url: failUrl.trim() } : clearFail ? { fail_url: null } : {}),
       ...n,
     };
-    save.mutate(body, { onSuccess: () => (toast.show(T.saved), onClose()), onError: fail });
+    save.mutate(body, {
+      onSuccess: () => {
+        toast.show(T.saved);
+        onClose();
+      },
+      onError: fail,
+    });
   };
 
   return (
@@ -671,7 +691,14 @@ function HeartbeatSheet({ hb, tz, onClose }: { hb: HeartbeatView; tz: string; on
                 onChange={(e) => setFailUrl(e.target.value)}
               />
               {hb.fail_set && !clearFail && (
-                <button type="button" className="link-button" onClick={() => (setClearFail(true), setFailUrl(""))}>
+                <button
+                  type="button"
+                  className="link-button"
+                  onClick={() => {
+                    setClearFail(true);
+                    setFailUrl("");
+                  }}
+                >
                   {T.clearFailLink}
                 </button>
               )}

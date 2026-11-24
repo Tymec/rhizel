@@ -21,6 +21,7 @@ export function Login() {
               <input
                 type="password"
                 autoComplete="current-password"
+                // biome-ignore lint/a11y/noAutofocus: the login form is the whole page
                 autoFocus
                 value={v.password}
                 onChange={(e) => set({ password: e.target.value })}

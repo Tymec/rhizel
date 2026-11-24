@@ -69,26 +69,23 @@ export const notifyRoutes: FastifyPluginAsyncZod = async (app) => {
   app.patch("/api/notify/targets/:id", { schema: { params: Id, body: AppriseTargetPatchSchema } }, async (req) =>
     db.transaction((tx) => patchTarget(tx, req.params.id, req.body)),
   );
-  app.delete(
-    "/api/notify/targets/:id",
-    { schema: { params: Id } },
-    async (req, reply) => (await db.transaction((tx) => deleteTarget(tx, req.params.id)), reply.code(204).send()),
-  );
-  app.post(
-    "/api/notify/targets/:id/test",
-    { schema: { params: Id } },
-    async (req, reply) => (await testTarget(db, config, req.params.id, testMessage(config)), reply.code(204).send()),
-  );
+  app.delete("/api/notify/targets/:id", { schema: { params: Id } }, async (req, reply) => {
+    await db.transaction((tx) => deleteTarget(tx, req.params.id));
+    return reply.code(204).send();
+  });
+  app.post("/api/notify/targets/:id/test", { schema: { params: Id } }, async (req, reply) => {
+    await testTarget(db, config, req.params.id, testMessage(config));
+    return reply.code(204).send();
+  });
 
-  app.put(
-    "/api/notify/heartbeat",
-    { schema: { body: HeartbeatInputSchema } },
-    async (req) => (await saveHeartbeat(db, req.body), view()),
-  );
-  app.post(
-    "/api/notify/heartbeat/test",
-    async (_req, reply) => (await pingHeartbeat(db, { once: true }), reply.code(204).send()),
-  );
+  app.put("/api/notify/heartbeat", { schema: { body: HeartbeatInputSchema } }, async (req) => {
+    await saveHeartbeat(db, req.body);
+    return view();
+  });
+  app.post("/api/notify/heartbeat/test", async (_req, reply) => {
+    await pingHeartbeat(db, { once: true });
+    return reply.code(204).send();
+  });
 
   const pushTest = async (deviceId?: string) => {
     const r = await sendPush(db, config, testMessage(config), deviceId);
@@ -117,10 +114,12 @@ export const notifyRoutes: FastifyPluginAsyncZod = async (app) => {
     });
     return reply.code(204).send();
   });
-  app.post(
-    "/api/notify/push/devices/:id/test",
-    { schema: { params: Id } },
-    async (req, reply) => (await pushTest(req.params.id), reply.code(204).send()),
-  );
-  app.post("/api/notify/push/test", async (_req, reply) => (await pushTest(), reply.code(204).send()));
+  app.post("/api/notify/push/devices/:id/test", { schema: { params: Id } }, async (req, reply) => {
+    await pushTest(req.params.id);
+    return reply.code(204).send();
+  });
+  app.post("/api/notify/push/test", async (_req, reply) => {
+    await pushTest();
+    return reply.code(204).send();
+  });
 };

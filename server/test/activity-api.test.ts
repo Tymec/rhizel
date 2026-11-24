@@ -56,18 +56,16 @@ describe("GET /api/activity", () => {
   it("pages through rows that share one time without skipping or repeating", async () => {
     const group = randomUUID();
     const time = new Date("2026-11-20T10:00:00.123Z");
-    await t.db
-      .insert(activity)
-      .values(
-        Array.from({ length: 12 }, (_, i) => ({
-          time,
-          actorType: "system",
-          actorLabel: "Test",
-          action: "species.sync",
-          data: { i },
-          groupId: group,
-        })),
-      );
+    await t.db.insert(activity).values(
+      Array.from({ length: 12 }, (_, i) => ({
+        time,
+        actorType: "system",
+        actorLabel: "Test",
+        action: "species.sync",
+        data: { i },
+        groupId: group,
+      })),
+    );
     const seen: string[] = [];
     let next: string | null = null;
     let pages = 0;

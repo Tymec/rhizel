@@ -134,14 +134,12 @@ export async function addCount(db: Db, id: string, input: BatchCount): Promise<B
     const [row] = await tx.select().from(seedBatch).where(eq(seedBatch.id, id)).for("update");
     if (!row) throw new NotFoundError("No such seed batch");
     if (input.sprouted > row.sownCount) throw invalid(`Sprouted can't be more than the ${row.sownCount} sown`);
-    await tx
-      .insert(batchCount)
-      .values({
-        batchId: id,
-        time: input.at ? new Date(input.at) : new Date(),
-        sprouted: input.sprouted,
-        alive: input.alive,
-      });
+    await tx.insert(batchCount).values({
+      batchId: id,
+      time: input.at ? new Date(input.at) : new Date(),
+      sprouted: input.sprouted,
+      alive: input.alive,
+    });
     await record(tx, {
       action: "batch.count",
       ...(await batchTarget(tx, row)),

@@ -52,7 +52,8 @@ export function LidMap({ layout, occupants, keys, here, size, linkTo = (id) => `
                   onClick={() => onEmpty(key)}
                 />
               );
-            return <span key={key} className="hole hole-empty" style={style} aria-label={mini ? undefined : name} />;
+            if (mini) return <span key={key} className="hole hole-empty" style={style} />;
+            return <span key={key} className="hole hole-empty" style={style} role="img" aria-label={name} />;
           }
           const cls = `hole hole-full${first.id === here ? " hole-here" : ""}`;
           const glyph = <PlantGlyph name={first.icon} size={Math.round(hole * 0.56)} />;

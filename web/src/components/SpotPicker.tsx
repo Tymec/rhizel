@@ -41,6 +41,7 @@ export function usePickerRooms(
   const iconOf = useSpeciesIcons();
   // Callers often build `reserved` fresh each render; key the memo on its contents.
   const reservedKey = JSON.stringify(reserved ?? {});
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reservedKey stands in for reserved
   return useMemo(
     () =>
       locations.data && systems.data && vessels.data && plants.data

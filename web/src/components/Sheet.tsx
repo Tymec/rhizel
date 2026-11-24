@@ -66,6 +66,8 @@ export function Sheet({ open, title, sub, onClose, children, closeLabel = "Cance
   const cls = ["sheet", wide && "dialog", wide && size === "wide" && "dialog-wide"].filter(Boolean).join(" ");
   return createPortal(
     <div className={wide ? "sheet-layer sheet-layer-wide" : "sheet-layer"}>
+      {/* biome-ignore lint/a11y/noStaticElementInteractions: the backdrop is a mouse shortcut; Escape and the close button cover keyboards */}
+      {/* biome-ignore lint/a11y/useKeyWithClickEvents: as above */}
       <div className="sheet-scrim" onClick={onClose} />
       <div ref={panel} className={cls} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1}>
         <div className="sheet-grab" aria-hidden="true" />

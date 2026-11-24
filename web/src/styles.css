@@ -2862,10 +2862,11 @@ button.kit-row:active,
 .notify-note + .notify-line {
   box-shadow: inset 0 1px 0 var(--line);
 }
-.notify-line-flat {
+.notify-line-flat,
+.notify-line + .notify-line-flat {
   min-height: 0;
   padding: 0;
-  box-shadow: none !important;
+  box-shadow: none;
 }
 .notify-line-label {
   flex: 1 0 auto;

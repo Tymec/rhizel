@@ -36,9 +36,12 @@ export function ReadingsCard({ scope, place, targets }: { scope: Scope; place: s
               {range ? strings.readings.range(range[0], range[1], unit) : strings.readings.noTarget}
             </span>
             <span className="reading-value tabular">
-              {v !== undefined && (
-                <span className="reading-dot" aria-label={out ? strings.readings.outOfRange : undefined} />
-              )}
+              {v !== undefined &&
+                (out ? (
+                  <span className="reading-dot" role="img" aria-label={strings.readings.outOfRange} />
+                ) : (
+                  <span className="reading-dot" aria-hidden="true" />
+                ))}
               {v !== undefined ? <b>{v}</b> : <span className="muted">—</span>}
             </span>
           </div>

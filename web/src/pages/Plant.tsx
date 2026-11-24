@@ -274,7 +274,13 @@ function PlantPage({ p, species }: { p: PlantView; species?: SpeciesView }) {
         />
       )}
       <Sheet open={sheet === "more"} title={p.name} onClose={close}>
-        <MoreCare scope={careScope} onPick={(t) => (close(), careLog.log(t))} />
+        <MoreCare
+          scope={careScope}
+          onPick={(t) => {
+            close();
+            careLog.log(t);
+          }}
+        />
         <button type="button" className="button-soft" onClick={() => setSheet("details")}>
           {strings.plant.editDetails}
         </button>
@@ -360,7 +366,7 @@ function WhereItSits({ p, systemId }: { p: PlantView; systemId: string }) {
   const plants = usePlants({ system_id: systemId });
   const iconOf = useSpeciesIcons();
   const s = system.data;
-  if (!s || s.layout.type !== "grid" || p.placement?.type !== "site") return null;
+  if (s?.layout.type !== "grid" || p.placement?.type !== "site") return null;
   return (
     <section className="stack-tight">
       <div className="section-h">
@@ -677,7 +683,12 @@ function TargetsForm({ p, species, onDone }: { p: PlantView; species: SpeciesVie
     }
     patch.mutate(
       { care_overrides: { ...p.care_overrides, [stage]: prof } },
-      { onSuccess: () => (onDone(), toast.show(strings.plant.toasts.targets)) },
+      {
+        onSuccess: () => {
+          onDone();
+          toast.show(strings.plant.toasts.targets);
+        },
+      },
     );
   };
   return (
@@ -782,7 +793,12 @@ function HealthForm({ plantId, onDone }: { plantId: string; onDone: () => void }
         onClick={() =>
           add.mutate(
             { kind, name: name.trim(), severity },
-            { onSuccess: () => (onDone(), toast.show(strings.plant.toasts.health)) },
+            {
+              onSuccess: () => {
+                onDone();
+                toast.show(strings.plant.toasts.health);
+              },
+            },
           )
         }
       >
@@ -807,7 +823,12 @@ function TreatmentForm({ plantId, issueId, onDone }: { plantId: string; issueId:
         onClick={() =>
           add.mutate(
             { issueId, what: what.trim() },
-            { onSuccess: () => (onDone(), toast.show(strings.plant.toasts.treatment)) },
+            {
+              onSuccess: () => {
+                onDone();
+                toast.show(strings.plant.toasts.treatment);
+              },
+            },
           )
         }
       >
@@ -835,7 +856,17 @@ function StageForm({ p, stages, onDone }: { p: PlantView; stages: SpeciesStage[]
         type="button"
         className="button-main"
         disabled={stage === p.stage.stage || set.isPending}
-        onClick={() => set.mutate({ stage }, { onSuccess: () => (onDone(), toast.show(strings.plant.toasts.stage)) })}
+        onClick={() =>
+          set.mutate(
+            { stage },
+            {
+              onSuccess: () => {
+                onDone();
+                toast.show(strings.plant.toasts.stage);
+              },
+            },
+          )
+        }
       >
         {strings.plant.stageSave}
       </button>
@@ -863,6 +894,7 @@ function MoveSheet({
   const wide = useWide();
   const move = useSingleFlight(useMovePlant(p.id));
   const toast = useToast();
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only a new placement changes the target
   const current = useMemo(() => currentTarget(p), [p.placement]);
   const [target, setTarget] = useState<PlacementTarget | null>(current);
   const rooms = usePickerRooms(current);
@@ -870,7 +902,12 @@ function MoveSheet({
   const at = rooms ? locate(rooms, target) : null;
   const short = target === null ? strings.picker.takeOut : (at?.spot?.label ?? at?.container.name ?? "");
   const submit = () =>
-    move.mutate(target, { onSuccess: (r) => (toast.show(strings.plant.toasts.moved), onDone(r.emptied_vessel)) });
+    move.mutate(target, {
+      onSuccess: (r) => {
+        toast.show(strings.plant.toasts.moved);
+        onDone(r.emptied_vessel);
+      },
+    });
   const disabled = same || move.isPending;
   const footer = (
     <>
@@ -936,7 +973,10 @@ function DetailsForm({ p, onDone }: { p: PlantView; onDone: () => void }) {
           ...(d.cultivar.trim() !== (p.cultivar ?? "") && { cultivar: d.cultivar.trim() || null }),
         })
       }
-      onSaved={() => (toast.show(strings.plant.toasts.details), onDone())}
+      onSaved={() => {
+        toast.show(strings.plant.toasts.details);
+        onDone();
+      }}
       render={(d, set) => (
         <>
           <TextField label={strings.plants.name} value={d.name} onChange={(name) => set({ ...d, name })} />
@@ -995,7 +1035,12 @@ function EndForm({
         onClick={() =>
           end.mutate(
             { status, ...(reason.trim() ? { reason: reason.trim() } : {}) },
-            { onSuccess: (r) => (toast.show(strings.plant.toasts.ended), onDone(r.emptied_vessel)) },
+            {
+              onSuccess: (r) => {
+                toast.show(strings.plant.toasts.ended);
+                onDone(r.emptied_vessel);
+              },
+            },
           )
         }
       >
@@ -1016,7 +1061,12 @@ function ArchivePrompt({ vessel, onDone }: { vessel: { id: string; name: string 
         className="button-main"
         disabled={archive.isPending}
         onClick={() =>
-          archive.mutate(vessel.id, { onSuccess: () => (onDone(), toast.show(strings.plant.toasts.archived)) })
+          archive.mutate(vessel.id, {
+            onSuccess: () => {
+              onDone();
+              toast.show(strings.plant.toasts.archived);
+            },
+          })
         }
       >
         {strings.plant.archive}

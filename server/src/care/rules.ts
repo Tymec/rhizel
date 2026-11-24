@@ -74,7 +74,7 @@ async function soilDefaults(
 
 /** Inserts the scope's template rules that are missing (04 §4a); existing rules and user edits are left alone. Clocks start now. */
 export async function ensureTemplateRules(tx: Executor, scope: ScopeRef): Promise<void> {
-  let rules;
+  let rules: ReturnType<typeof templateRules>;
   if (scope.type === "system") {
     const [row] = await tx.select().from(system).where(eq(system.id, scope.id));
     if (!row || row.status === "retired") return;
@@ -92,7 +92,7 @@ export async function ensureTemplateRules(tx: Executor, scope: ScopeRef): Promis
     });
   } else if (scope.type === "vessel") {
     const [row] = await tx.select().from(vessel).where(eq(vessel.id, scope.id));
-    if (!row || row.status !== "active") return;
+    if (row?.status !== "active") return;
     rules = templateRules({ scope: "vessel", kind: row.kind as VesselKind });
   } else return;
   if (!rules.length) return;
@@ -164,7 +164,8 @@ async function doneByScope(tx: Executor, tz: string, scope?: ScopeRef): Promise<
 }
 
 const keyOf = (kind: string, text: string | null) => (kind === "custom" ? `custom:${text ?? ""}` : kind);
-const latest = (days: string[] | undefined) => (days?.length ? days.reduce((a, b) => (b > a ? b : a)) : null);
+/** The latest `YYYY-MM-DD` (they sort as strings). */
+const latest = (days: string[] | undefined) => (days?.length ? [...days].sort().at(-1)! : null);
 
 /** Status of every rule of one scope, plus kinds logged without a rule (UI design §7). */
 function careOf(scope: ScopeRef, rules: RuleRow[], done: DoneDays, tz: string, today: string): ScopeCare {

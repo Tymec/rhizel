@@ -194,9 +194,10 @@ describe("Plant page", () => {
     let release: () => void = () => {};
     const gate = new Promise<void>((r) => (release = r));
     api({
-      [`POST /api/plants/${pid}/move`]: async () => (
-        await gate, httpError(409, "Someone is already in Row 2 · spot 3.")
-      ),
+      [`POST /api/plants/${pid}/move`]: async () => {
+        await gate;
+        return httpError(409, "Someone is already in Row 2 · spot 3.");
+      },
     });
     open();
     await user.click(await screen.findByRole("button", { name: /Move/ }));

@@ -19,6 +19,7 @@ jobs:
       # Installs node + pnpm from mise.toml, the same versions used locally.
       - uses: jdx/mise-action@v5
       - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
       - run: pnpm -r typecheck
       # Docker is available on ubuntu-latest for testcontainers (server tests).
       - run: pnpm -r test
