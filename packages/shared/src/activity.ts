@@ -61,6 +61,7 @@ export const ACTIVITY_ACTIONS = [
   "task.open",
   "task.update",
   "task.close",
+  "task.reopen",
   "settings.update",
   "notify_target.create",
   "notify_target.update",
@@ -99,7 +100,7 @@ export const ActivityQuerySchema = z.object({
   target_id: z.string().max(60).optional(),
   group_id: z.uuid().optional(),
   /** Entries on or before this local day (Settings timezone). */
-  until: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, { message: "Use YYYY-MM-DD" }).optional(),
+  until: z.iso.date({ message: "Use YYYY-MM-DD" }).optional(),
   limit: z.coerce.number().int().min(1).max(100).default(50),
 });
 export type ActivityQuery = z.infer<typeof ActivityQuerySchema>;

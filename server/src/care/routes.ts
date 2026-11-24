@@ -19,10 +19,12 @@ export const careRoutes: FastifyPluginAsyncZod = async (app) => {
   );
   app.get("/api/maintenance", { schema: { querystring: ScopeQuery.extend({ kind: z.enum(CARE_KINDS).optional() }) } }, async (req) => listMaintenance(db, req.query));
   app.delete("/api/maintenance/:id", { schema: { params: IdParams } }, async (req, reply) => {
-    await db.transaction(async (tx) => {
-      await deleteMaintenance(tx, req.params.id);
-      await reopenTaskFor(tx, req.params.id);
-    });
+    await inGroup(randomUUID(), () =>
+      db.transaction(async (tx) => {
+        await deleteMaintenance(tx, req.params.id);
+        await reopenTaskFor(tx, req.params.id);
+      }),
+    );
     return reply.code(204).send();
   });
 

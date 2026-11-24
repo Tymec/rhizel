@@ -1,5 +1,5 @@
 import type { ActivityAction } from "@hydrocore/shared";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { plantHome } from "../care/logs.js";
 import { activity, location, rack, seedBatch, system, vessel } from "../db/schema.js";
 import type { Executor } from "../places/service.js";
@@ -26,6 +26,8 @@ export async function record(ex: Executor, e: ActivityInput): Promise<string> {
   const [row] = await ex
     .insert(activity)
     .values({
+      // clock_timestamp(), not now(): entries of one transaction keep the order they were written in.
+      time: sql`clock_timestamp()`,
       actorType: actor.type,
       actorId: actor.id,
       actorLabel: actor.label,

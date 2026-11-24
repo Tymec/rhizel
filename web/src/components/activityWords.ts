@@ -71,6 +71,7 @@ const WHAT: Record<ActivityAction, (d: D) => string> = {
   "task.open": (d) => `Opened task ${kind(d)}`,
   "task.update": (d) => `Updated task ${kind(d)}`,
   "task.close": (d) => `Closed task ${kind(d)}`,
+  "task.reopen": (d) => `Reopened task ${kind(d)}`,
   "settings.update": () => "Changed settings",
   "notify_target.create": () => "Added notification service",
   "notify_target.update": () => "Changed notification service",

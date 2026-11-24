@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { withActor } from "../src/activity/context.js";
 import { record } from "../src/activity/record.js";
 import { addMaintenance } from "../src/care/logs.js";
+import { activity } from "../src/db/schema.js";
 import { makeTestApp, type TestApp } from "./helpers.js";
 
 let t: TestApp;
@@ -39,11 +40,8 @@ describe("GET /api/activity", () => {
 
   it("pages through rows that share one time without skipping or repeating", async () => {
     const group = randomUUID();
-    await withActor({ ...SYSTEM, groupId: group }, () =>
-      t.db.transaction(async (tx) => {
-        for (let i = 0; i < 12; i++) await record(tx, { action: "species.sync", data: { i } });
-      }),
-    );
+    const time = new Date("2026-11-20T10:00:00.123Z");
+    await t.db.insert(activity).values(Array.from({ length: 12 }, (_, i) => ({ time, actorType: "system", actorLabel: "Test", action: "species.sync", data: { i }, groupId: group })));
     const seen: string[] = [];
     let next: string | null = null;
     let pages = 0;
@@ -65,9 +63,23 @@ describe("GET /api/activity", () => {
     expect((await page("until=2999-01-01")).entries.length).toBeGreaterThan(0);
   });
 
-  it("a bad cursor is invalid input", async () => {
-    const res = await t.app.inject({ method: "GET", url: "/api/activity?before=nonsense", headers: { cookie: t.cookie } });
-    expect(res.statusCode).toBe(400);
+  it("a bad cursor or day is invalid input, not a crash", async () => {
+    const forged = Buffer.from(JSON.stringify(["not a time", "not-a-uuid"])).toString("base64url");
+    for (const qs of ["before=nonsense", `before=${forged}`, "until=2026-02-30"]) {
+      const res = await t.app.inject({ method: "GET", url: `/api/activity?${qs}`, headers: { cookie: t.cookie } });
+      expect(res.statusCode, qs).toBe(400);
+    }
+  });
+
+  it("entries of one transaction keep their order", async () => {
+    const group = randomUUID();
+    await withActor({ ...SYSTEM, groupId: group }, () =>
+      t.db.transaction(async (tx) => {
+        for (let i = 0; i < 5; i++) await record(tx, { action: "species.sync", data: { i } });
+      }),
+    );
+    const { entries } = await page(`group_id=${group}`);
+    expect(entries.map((e: { data: { i: number } }) => e.data.i)).toEqual([4, 3, 2, 1, 0]);
   });
 
   it("needs a session", async () => {

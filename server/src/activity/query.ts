@@ -21,12 +21,17 @@ const toEntry = (r: Row): ActivityEntry => ({
   group_id: r.groupId,
 });
 
+/** A timestamptz as Postgres prints it: "2026-11-20 10:00:00.123456+00". */
+const PG_TIME = /^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}(\.\d{1,6})?([+-]\d{2}(:?\d{2})?|Z)$/;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 /** The cursor keeps Postgres' microseconds: a JS Date would round them and skip or repeat rows. */
 const encode = (time: string, id: string) => Buffer.from(JSON.stringify([time, id])).toString("base64url");
 function decode(cursor: string): [string, string] {
   try {
     const v = JSON.parse(Buffer.from(cursor, "base64url").toString());
-    if (Array.isArray(v) && typeof v[0] === "string" && typeof v[1] === "string") return [v[0], v[1]];
+    const ok = Array.isArray(v) && typeof v[0] === "string" && PG_TIME.test(v[0]) && typeof v[1] === "string" && UUID.test(v[1]);
+    if (ok) return [v[0], v[1]];
   } catch {}
   throw new HttpError(400, "invalid_input", "Bad page cursor");
 }
@@ -64,11 +69,15 @@ export async function listActivity(db: Executor, config: Config, q: ActivityQuer
  */
 export async function withVia(db: Executor, events: TimelineEvent[]): Promise<TimelineEvent[]> {
   if (!events.length) return events;
-  const keys = events.map((e) => e.id);
+  // (entry_type, entry_id) pairs, so activity_entry_idx serves the lookup.
+  const pairs = events.map((e) => {
+    const i = e.id.indexOf(":");
+    return sql`(${e.id.slice(0, i)}, ${e.id.slice(i + 1)})`;
+  });
   const rows = await db
     .select({ key: sql<string>`${activity.entryType} || ':' || ${activity.entryId}`, type: activity.actorType, label: activity.actorLabel, time: activity.time })
     .from(activity)
-    .where(and(inArray(activity.actorType, ["assistant", "automation"]), inArray(sql<string>`${activity.entryType} || ':' || ${activity.entryId}`, keys)))
+    .where(and(inArray(activity.actorType, ["assistant", "automation"]), sql`(${activity.entryType}, ${activity.entryId}) in (${sql.join(pairs, sql`, `)})`))
     .orderBy(activity.time);
   const by = new Map<string, { type: string; label: string }>();
   for (const r of rows) if (!by.has(r.key)) by.set(r.key, { type: r.type, label: r.label });

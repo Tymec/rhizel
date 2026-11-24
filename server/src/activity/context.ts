@@ -1,6 +1,6 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import type { ActorType } from "@hydrocore/shared";
-import type { FastifyInstance } from "fastify";
+import type { FastifyInstance, FastifyRequest } from "fastify";
 
 /** Who is making changes right now (MB design §5.2). `groupId` ties entries of one action together. */
 export type Actor = { type: ActorType; id: string | null; label: string; groupId?: string };
@@ -26,13 +26,17 @@ export function inGroup<T>(groupId: string, fn: () => Promise<T>): Promise<T> {
   return withActor({ ...actor, groupId }, fn);
 }
 
+/** The actor a request starts with: the user for an /api/ request with a valid session, else none. */
+export const actorForRequest = (req: FastifyRequest): Actor | undefined =>
+  req.url.startsWith("/api/") && req.session.get("authenticated") === true ? USER : undefined;
+
 /**
- * Every /api/ request with a valid session acts as the user. Runs as a preHandler after the session guard,
- * so the handler and everything it awaits see the actor.
+ * Sets the actor at the start of **every** request, also to "none": `enterWith` sticks to the async context,
+ * so without the reset a request on a reused keep-alive connection would inherit the previous one's actor.
  */
 export function registerActorHook(app: FastifyInstance): void {
-  app.addHook("preHandler", (req, _reply, done) => {
-    if (req.url.startsWith("/api/") && req.session.get("authenticated") === true) store.enterWith(USER);
+  app.addHook("onRequest", (req, _reply, done) => {
+    store.enterWith(actorForRequest(req) as Actor);
     done();
   });
 }

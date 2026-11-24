@@ -1,6 +1,6 @@
 import { changes, record } from "../activity/record.js";
 import { covers, type DeviceView, type Message, type PushDeviceInput, type PushResubscribe, type Topics } from "@hydrocore/shared";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import webpush from "web-push";
 import type { Config } from "../config.js";
 import { pushDevice, setting } from "../db/schema.js";
@@ -27,8 +27,9 @@ export async function addDevice(db: Executor, input: PushDeviceInput): Promise<s
     .insert(pushDevice)
     .values(values)
     .onConflictDoUpdate({ target: pushDevice.endpoint, set: { p256dh: values.p256dh, auth: values.auth, label: values.label, okAt: null } })
-    .returning({ id: pushDevice.id });
-  await record(db, { action: "push_device.create", target: { type: "push_device", id: row!.id, label: input.label } });
+    .returning({ id: pushDevice.id, inserted: sql<boolean>`xmax = 0` });
+  // The same browser registering again updates its row; only a new device is an entry.
+  if (row!.inserted) await record(db, { action: "push_device.create", target: { type: "push_device", id: row!.id, label: input.label } });
   return row!.id;
 }
 

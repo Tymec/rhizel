@@ -206,6 +206,14 @@ export async function reopenTaskFor(db: Executor, maintenanceId: string): Promis
     if (newer) return void (await db.update(task).set({ maintenanceId: null }).where(eq(task.id, row.id)));
   }
   await db.update(task).set({ state: "open", doneAt: null, maintenanceId: null }).where(eq(task.id, row.id));
+  if (row.state !== "open") {
+    await record(db, {
+      action: "task.reopen",
+      ...(await scopeTarget(db, { type: row.scopeType as CareScope, id: row.scopeId })),
+      entry: { type: "task", id: row.id },
+      data: { kind: row.kind, text: row.text, changes: { state: [row.state, "open"] } },
+    });
+  }
 }
 
 // ---------------------------------------------------------------------------------- reading targets

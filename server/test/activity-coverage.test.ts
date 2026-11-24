@@ -409,3 +409,22 @@ describe("secrets and the start-up sync", () => {
     expect(rows).toEqual([]);
   });
 });
+
+describe("review fixes", () => {
+  it("undoing the care log of a done task reopens it, logged and grouped", async () => {
+    const sys = await bucket();
+    const site = (await api("GET", `/api/systems/${sys}`)).sites[0].id;
+    await api("POST", "/api/plants", { name: uniq("Chilli"), species_id: SPECIES, origin: "bought", stage: "vegetative", target: { type: "site", id: site } });
+    const opened = (await added(() => api("POST", "/api/readings", { scope_type: "system", scope_id: sys, ph: 7 }))).find((r) => r.action === "task.open")!;
+    const done = await api("POST", `/api/tasks/${opened.entryId}/done`, {});
+    const undo = await added(() => api("DELETE", `/api/maintenance/${done.maintenance_id}`));
+    expect(undo.map((r) => r.action).sort()).toEqual(["care.delete", "task.reopen"]);
+    expect(new Set(undo.map((r) => r.groupId)).size).toBe(1);
+  });
+
+  it("the same browser registering again is not a new device", async () => {
+    const body = { endpoint: `https://push.example.test/${randomUUID()}`, keys: pushKeys(), label: "Phone" };
+    expect((await added(() => api("POST", "/api/notify/push/devices", body))).map((r) => r.action)).toEqual(["push_device.create"]);
+    expect(await added(() => api("POST", "/api/notify/push/devices", { ...body, keys: pushKeys() }))).toEqual([]);
+  });
+});
