@@ -9,7 +9,7 @@
 | MCU | ESP32-WROOM-32E DevKitC (or ESP32-S3 DevKitC-1). Must have ≥ 4 MB flash for dual OTA partitions. |
 | Carrier | Screw-terminal breakout shield or a custom carrier PCB later. No dupont wires in the final build. |
 | Power | 5 V low voltage only, from one shared 5 V supply on the rack (or individual USB chargers). **No 230 V inside any hydro-core enclosure** (D8). Water-mover nodes get 12 V DC plus a buck converter to 5 V. |
-| Status indicator | Optional WS2812 LED. Phase-1 unit nodes use the DevKit's onboard LED and the web UI. |
+| Status indicator | WS2812 LED, **required on every node from M5** (the status light, 05 M5). Until then, phase-1 unit nodes use the DevKit's onboard LED and the web UI. |
 | Button | The DevKit's **BOOT button (GPIO0)** works as the user button after boot (short = ack, 10 s = re-provision). An **external button on GPIO27** (on the enclosure or mounted outside it) is **required on every node with a safety-bus port** (rack, satellite, circulator, doser, exchanger): it acks a latched trip locally (WS-BUS-07) and confirms cap raises (FW-SAFE-08). On the rack node it also does the maintenance double-press. Optional on phase-1 unit nodes. |
 | ADC | **ADS1115** at **3.3 V**, I²C, 0x48. The internal ADC is not used for chemistry. |
 | Safety bus port | **Required on nodes with a water mover or a leak or overflow sensor** (rack, satellite, circulator, doser, exchanger): 2 × GX12-3 with an opto-isolated reader (PC817) + a **PhotoMOS trip switch** (pinout §4; a plain PC817 can't reliably sink the loop current) (06 §4.2). Phase-1 unit nodes leave it out (GPIO 13/35 reserved). **A unit node fitted with a leak probe must also fit the bus port and the external button.** Otherwise its probe is wired to the rack node instead. |
