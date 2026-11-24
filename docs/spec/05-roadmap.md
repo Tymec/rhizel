@@ -1,4 +1,4 @@
-# hydro-core — Roadmap & Open Questions
+# Rhizel — Roadmap & Open Questions
 
 ## Milestones
 
@@ -9,6 +9,7 @@ Numbered milestones (M0–M10) are the original plan. Milestones added later get
 | M0 ✓ | Repo scaffold (done 2026-11-21) | pnpm workspace + CI + `packages/shared`. The other directories in the layout below appear with their milestone. CI typechecks and tests the TS packages (firmware envs join at M1). |
 | **MA** | **App v1 — plant manager** ([design](../design/2026-11-20-plant-app-v1-design.md)) | Compose stack (Postgres/Timescale + server) behind the reverse proxy over HTTPS. Rooms, racks, systems (incl. soil pots and DWC without a node), plants with timeline/photos/health/harvests, propagation + seed batches, species, care tasks + Today + daily digest via PWA push and Apprise services, manual readings + dose log, heartbeat link. Installable PWA, in daily use for the real plants. |
 | **MB** | **Assistant (MCP) + activity log** (MB-1, the activity log, built 2026-11-24) | An add-only **activity log** written in the same transaction as every change: who (you, an assistant with its key's name, an automation with its rule or node, the system), what (action, target, before → after) and, for automations, why (the inputs behind the decision). A filterable page in the app. **Assistant keys** made, named and revoked in Settings › Assistants, each with scopes (`mcp` now; `api`, `plugin` later), hash stored, shown once. A Streamable HTTP **MCP endpoint inside the server** (`/mcp`): tools that read (what's due, find, plants, systems, places) and write (log care, complete/snooze tasks, readings, journal, stage, harvest, create rooms/systems/plants, move plants) through the same service functions as the app; the grow guides and safety spec as resources; guided prompts (new system incl. the leak test, maintenance). A leak test is recorded only after the grower confirms in the chat. Never: anything that moves water, safety acks, deleting, settings, keys. |
+| **MI** | **Backup & restore in the app** | **Restore:** Settings › Data imports a full export (database + photos) into an empty instance and reports what it brought in; a round trip export → fresh instance → import loses nothing, tested against a fresh dev database. **Automatic backups:** a daily backup made by the server itself (time, how many to keep, target folder or volume), with the last result on the Settings page and a notification when one fails. It replaces the cron-only `deploy/backup.sh` as the default, which stays as a fallback. |
 | **MC** | **Offline queue** | The PWA logs readings, care, tasks and photos without a connection and syncs when it's back, without duplicates. |
 | **MH** | **Seed stash** | Your seed packets in the app, as a **Seeds** tab in Propagate: species, cultivar, where from, packed/bought date, how many are left, notes and a photo of the packet. Sowing a batch takes its seeds from a packet (the count goes down); each packet shows its germination rate from the batches sown from it; older packets show first, with a "sow soon" hint from the species' typical seed life. Software only, part of the main app (not a plugin: batches and packets share data). |
 | M1 | Unit node bench | DS18B20, pH (divider) and EC (time-multiplexed) read correctly. **pH stays stable with the EC probe and DS18B20 in the same water and the EC board switched off** (if not: galvanic isolation, 01 §2). XKC-Y25 verified **through the walls of every phase-1 container type**. Calibration persists. |
@@ -25,12 +26,12 @@ Numbered milestones (M0–M10) are the original plan. Milestones added later get
 | M8 | Continuous volume | Bubbler (or alternative) level → litres. Prerequisite for addons. |
 | M9 | Doser addon | Hardware, channel calibration, caps, `simulate` → `confirm` → `auto`, automation policies. Every decision lands in the activity log with its inputs. Follow-up: an **ORP sensor** for measured (not only scheduled) HOCl dosing. |
 | M10 | Exchanger addon | Clean/Dirty tanks, fill/drain jobs, volume accounting, `change` hand-off to the doser. |
-| Later | — | Ideas in the [backlog](../plans/backlog.md) (camera timelapse, propagation-station node, …) |
+| Later | — | Ideas not scheduled yet (camera timelapse, propagation-station node, …) |
 
 ## Repo layout (proposed)
 
 ```
-hydro-core/
+rhizel/
   docs/spec/            this spec
   data/species/         built-in species files (YAML, app v1)
   mise.toml             pinned Node + pnpm versions (local and CI)
@@ -50,7 +51,7 @@ hydro-core/
 |---|---|---|
 | Q1 | Sensor tier | Budget everywhere (D11). The only upgrade is a K=1 EC board on the fruiting reservoirs, because the cheap one can't read past ~2 mS/cm. Plus a handheld pen as the reference. |
 | Q2 | Light dimming | Main light = a ~200 W LED with a dimmer and, ideally, a 0–10 V input → 0–10 V from the rack node, verified at M3. If there's no usable input, `lg_main` is plug-only. Fixtures declare `dimming: none \| 0_10v` (01 §3.1). |
-| Q3 | Relays vs. smart plugs | Smart plugs with a local API and metering for the 230 V light and air pump (D8). **Model still open** (Shelly or Tasmota; D8 allows a relay only as an enclosed, certified unit, never a bare module). Water pumps are 12 V DC on hydro-core nodes with hardware interlocks and the safety bus (D9, D10), so a leak stops them without depending on Wi-Fi. Night-off schedules run locally. |
+| Q3 | Relays vs. smart plugs | Smart plugs with a local API and metering for the 230 V light and air pump (D8). **Model still open** (Shelly or Tasmota; D8 allows a relay only as an enclosed, certified unit, never a bare module). Water pumps are 12 V DC on Rhizel nodes with hardware interlocks and the safety bus (D9, D10), so a leak stops them without depending on Wi-Fi. Night-off schedules run locally. |
 | Q4 | Docker host | Any small amd64 Docker host (04 §1). |
 | Q8 | RCD | A 30 mA RCD is required on the rack's feed: check your fuse box for a 30 mA / ΔI device with a T button, and if there is none, use a 30 mA RCD plug adapter (build template). |
 | Q9 | MQTT broker | Mosquitto ships in `deploy/docker-compose.yml`. Reuse an existing broker if you have one. |

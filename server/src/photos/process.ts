@@ -1,4 +1,4 @@
-import { PHOTO_LIMITS } from "@hydrocore/shared";
+import { PHOTO_LIMITS } from "@rhizel/shared";
 import exifReader from "exif-reader";
 import heicConvert from "heic-convert";
 import sharp, { type Metadata } from "sharp";

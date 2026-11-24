@@ -1,4 +1,4 @@
-import type { PlacementTarget } from "@hydrocore/shared";
+import type { PlacementTarget } from "@rhizel/shared";
 import { focusManager } from "@tanstack/react-query";
 import { act, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";

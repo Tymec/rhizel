@@ -1,4 +1,4 @@
-import type { Location, PlantView, SystemView, VesselView } from "@hydrocore/shared";
+import type { Location, PlantView, SystemView, VesselView } from "@rhizel/shared";
 import { strings } from "./strings";
 
 export type Hit = { id: string; title: string; sub: string; to: string };

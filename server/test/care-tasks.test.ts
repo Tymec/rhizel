@@ -1,4 +1,4 @@
-import { addDays, todayIn } from "@hydrocore/shared";
+import { addDays, todayIn } from "@rhizel/shared";
 import { and, eq, ne } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { listTasks } from "../src/care/tasks.js";

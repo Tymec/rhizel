@@ -5,7 +5,7 @@ import {
   type HealthIssueView,
   harvestStats,
   recordHarvestIds,
-} from "@hydrocore/shared";
+} from "@rhizel/shared";
 import { and, asc, desc, eq, inArray, isNotNull, isNull, lt, sql } from "drizzle-orm";
 import { JOURNAL_PURGE, withActor } from "../activity/context.js";
 import { changes, placeOf, record } from "../activity/record.js";

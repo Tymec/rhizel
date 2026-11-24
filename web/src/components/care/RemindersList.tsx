@@ -1,4 +1,4 @@
-import { CARE_KINDS, type CareKind, RESERVOIR_KINDS } from "@hydrocore/shared";
+import { CARE_KINDS, type CareKind, RESERVOIR_KINDS } from "@rhizel/shared";
 import { useState } from "react";
 import { type Rule, type Scope, useCreateRule, useDeleteRule, usePatchRule, useRules } from "../../api/careQueries";
 import { strings } from "../../strings";

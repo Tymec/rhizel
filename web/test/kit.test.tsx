@@ -159,7 +159,7 @@ describe("Toast", () => {
 
 describe("Segmented and Tile", () => {
   function Choice() {
-    const [v, setV] = useStoredChoice<"a" | "b">("hc-test", "a");
+    const [v, setV] = useStoredChoice<"a" | "b">("rz-test", "a");
     return (
       <Segmented
         label="Group by"

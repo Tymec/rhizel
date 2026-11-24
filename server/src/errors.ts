@@ -1,4 +1,4 @@
-import type { ApiError, ApiErrorCode } from "@hydrocore/shared";
+import type { ApiError, ApiErrorCode } from "@rhizel/shared";
 import type { FastifyError, FastifyInstance } from "fastify";
 import { hasZodFastifySchemaValidationErrors } from "fastify-type-provider-zod";
 import { ZodError } from "zod";

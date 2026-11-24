@@ -1,4 +1,4 @@
-import { addDays, todayIn } from "@hydrocore/shared";
+import { addDays, todayIn } from "@rhizel/shared";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";

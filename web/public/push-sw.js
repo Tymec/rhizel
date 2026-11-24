@@ -1,11 +1,11 @@
-// Web push for hydro-core (plan 4). Pulled into the generated service worker with importScripts.
+// Web push for Rhizel (plan 4). Pulled into the generated service worker with importScripts.
 // Payload: { title, body, url, tag, actions?: [{ action, title, post, body }] }.
 
 self.addEventListener("push", (event) => {
   const m = event.data ? event.data.json() : {};
   const actions = m.actions || [];
   event.waitUntil(
-    self.registration.showNotification(m.title || "hydro-core", {
+    self.registration.showNotification(m.title || "Rhizel", {
       body: m.body || "",
       tag: m.tag,
       icon: "/icons/icon-192.png",

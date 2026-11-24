@@ -17,7 +17,7 @@ import {
   type SpeciesStage,
   type TaskView,
   todayIn,
-} from "@hydrocore/shared";
+} from "@rhizel/shared";
 import { and, desc, eq, inArray, isNull, ne, or, sql } from "drizzle-orm";
 import { currentActor, READING_CHECK, withActor } from "../activity/context.js";
 import { record } from "../activity/record.js";

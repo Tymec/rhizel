@@ -319,7 +319,7 @@ describe("Notifications — this device", () => {
       }),
     );
     expect(subscribe).toHaveBeenCalledWith(expect.objectContaining({ userVisibleOnly: true }));
-    expect(localStorage.getItem("hc-push-device")).toBe(D_ID);
+    expect(localStorage.getItem("rz-push-device")).toBe(D_ID);
   });
 
   it("blocked permission says so", async () => {
@@ -348,7 +348,7 @@ describe("Notifications — this device", () => {
   });
 
   it("the registered device is marked as this one", async () => {
-    localStorage.setItem("hc-push-device", D_ID);
+    localStorage.setItem("rz-push-device", D_ID);
     stubPush("granted");
     mockApi({ "GET /api/settings": settings(), "GET /api/notify": view() });
     open();

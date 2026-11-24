@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-# hydro-core app: Fastify server + built web app in one image (amd64).
+# Rhizel app: Fastify server + built web app in one image (amd64).
 
 ARG NODE_IMAGE=node:22-slim
 # Node and the libraries it needs, without npm, yarn or a shell (~120 MB less than node:22-slim).
@@ -22,7 +22,7 @@ RUN pnpm install --frozen-lockfile
 COPY . .
 RUN pnpm -r build
 # Server + its production dependencies (shared included) in a self-contained folder.
-RUN pnpm --filter @hydrocore/server deploy --legacy --prod /out/server
+RUN pnpm --filter @rhizel/server deploy --legacy --prod /out/server
 # Drop what never runs: type definitions, source maps, readmes, and native builds for other platforms
 # (sodium-native ships 15 of them). The image is amd64 on glibc only.
 RUN cd /out/server/node_modules/.pnpm \

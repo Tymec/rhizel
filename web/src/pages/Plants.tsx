@@ -1,4 +1,4 @@
-import { type PlantView, type SystemView, siteLabel } from "@hydrocore/shared";
+import { type PlantView, type SystemView, siteLabel } from "@rhizel/shared";
 import type { CSSProperties } from "react";
 import { useState } from "react";
 import { Link } from "react-router";

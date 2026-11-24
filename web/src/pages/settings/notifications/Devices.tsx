@@ -1,4 +1,4 @@
-import type { DeviceView, Topics } from "@hydrocore/shared";
+import type { DeviceView, Topics } from "@rhizel/shared";
 import { useState } from "react";
 import {
   PushBlockedError,

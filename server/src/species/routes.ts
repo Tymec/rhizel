@@ -1,4 +1,4 @@
-import { type Species, SpeciesInputSchema, type SpeciesView } from "@hydrocore/shared";
+import { type Species, SpeciesInputSchema, type SpeciesView } from "@rhizel/shared";
 import { eq } from "drizzle-orm";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";

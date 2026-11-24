@@ -1,5 +1,5 @@
 {
-  "name": "@hydrocore/server",
+  "name": "@rhizel/server",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -14,13 +14,13 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "hash-password": "tsx --conditions=development src/scripts/hash-password.ts",
-    "db:generate": "pnpm -F @hydrocore/shared build && drizzle-kit generate --name"
+    "db:generate": "pnpm -F @rhizel/shared build && drizzle-kit generate --name"
   },
   "dependencies": {
     "@fastify/multipart": "^10.1.9",
     "@fastify/secure-session": "^8.4.2",
     "@fastify/static": "^10.1.12",
-    "@hydrocore/shared": "workspace:*",
+    "@rhizel/shared": "workspace:*",
     "@node-rs/argon2": "^2.2.2",
     "drizzle-orm": "^0.45.4",
     "exif-reader": "^2.0.3",

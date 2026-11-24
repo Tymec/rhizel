@@ -1,4 +1,4 @@
-import type { PlacementTarget, PlantView } from "@hydrocore/shared";
+import type { PlacementTarget, PlantView } from "@rhizel/shared";
 import { useMemo, useState } from "react";
 import { useMovePlant } from "../../api/plantQueries";
 import { useSingleFlight } from "../../api/singleFlight";

@@ -1,11 +1,4 @@
-import {
-  type Container,
-  ContainerSchema,
-  type Layout,
-  LayoutSchema,
-  layoutFitErrors,
-  siteKeys,
-} from "@hydrocore/shared";
+import { type Container, ContainerSchema, type Layout, LayoutSchema, layoutFitErrors, siteKeys } from "@rhizel/shared";
 import { strings } from "../strings";
 import { NumberField, num, SelectField, str } from "./fields";
 

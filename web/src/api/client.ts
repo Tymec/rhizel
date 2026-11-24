@@ -1,4 +1,4 @@
-import { ApiErrorSchema } from "@hydrocore/shared";
+import { ApiErrorSchema } from "@rhizel/shared";
 
 /** Any failed API call. `status: 0, code: "network"` means the server couldn't be reached. */
 export class ApiRequestError extends Error {

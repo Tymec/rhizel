@@ -7,7 +7,7 @@ import type {
   PushDeviceInput,
   TargetView,
   Topics,
-} from "@hydrocore/shared";
+} from "@rhizel/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiFetch } from "./client";
 
@@ -54,7 +54,7 @@ export const usePingHeartbeat = () =>
   useNotifyChange(() => apiFetch<void>("/api/notify/heartbeat/test", { method: "POST" }));
 
 /** The id of the push device this browser registered, so its row can say "this device". */
-const DEVICE_KEY = "hc-push-device";
+const DEVICE_KEY = "rz-push-device";
 export function thisDeviceId(): string | null {
   try {
     return localStorage.getItem(DEVICE_KEY);

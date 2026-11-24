@@ -1,4 +1,4 @@
-# hydro-core — Hardware Spec
+# Rhizel — Hardware Spec
 
 > Status: DRAFT v0.2. Part numbers are recommendations. Anything marked ⚠ needs bench verification. Water-safety hardware requirements live in [06](06-water-safety.md); this doc implements them.
 
@@ -8,7 +8,7 @@
 |---|---|
 | MCU | ESP32-WROOM-32E DevKitC (or ESP32-S3 DevKitC-1). Must have ≥ 4 MB flash for dual OTA partitions. |
 | Carrier | Screw-terminal breakout shield or a custom carrier PCB later. No dupont wires in the final build. |
-| Power | 5 V low voltage only, from one shared 5 V supply on the rack (or individual USB chargers). **No 230 V inside any hydro-core enclosure** (D8). Water-mover nodes get 12 V DC plus a buck converter to 5 V. |
+| Power | 5 V low voltage only, from one shared 5 V supply on the rack (or individual USB chargers). **No 230 V inside any Rhizel enclosure** (D8). Water-mover nodes get 12 V DC plus a buck converter to 5 V. |
 | Status indicator | WS2812 LED, **required on every node from M5** (the status light, 05 M5). Until then, phase-1 unit nodes use the DevKit's onboard LED and the web UI. |
 | Button | The DevKit's **BOOT button (GPIO0)** works as the user button after boot (short = ack, 10 s = re-provision). An **external button on GPIO27** (on the enclosure or mounted outside it) is **required on every node with a safety-bus port** (rack, satellite, circulator, doser, exchanger): it acks a latched trip locally (WS-BUS-07) and confirms cap raises (FW-SAFE-08). On the rack node it also does the maintenance double-press. Optional on phase-1 unit nodes. |
 | ADC | **ADS1115** at **3.3 V**, I²C, 0x48. The internal ADC is not used for chemistry. |
@@ -61,7 +61,7 @@ What each plug must do. The setting names differ per brand.
 | Air pump | `on` | **on 15 min after any off** (local fail-safe). Shelly: `auto_on` 900 s. Tasmota: `PowerOnState 1` + a rule that starts a 900 s `RuleTimer` on `Power1#State=0` and switches back on when it fires. | — | Rack node proxies it. Power < threshold → `air_pump_not_running`. |
 | Each light group | `off` | — | **Yes: a schedule on the plug itself that turns it off ~30 min after the photoperiod ends** (Shelly schedule / Tasmota `Timer`). It's a backstop, so a crashed rack node can't leave the light on all night. Only the "off" lives on the plug. "On" stays with the rack node, so dimming ramps and the bus-trip rule keep working. | Rack node runs the schedule (RTC-backed). It turns the light off only when the **floor sentinel** trips (best-effort, WS-BUS-02); tray leaks don't touch the lights. After the trip clears, the light **returns to its schedule**. The server keeps the plug's backstop time in sync whenever the schedule changes. |
 
-The rack node talks to the plugs **directly over local HTTP** (Shelly: `Switch.Set` / `Switch.GetStatus`; Tasmota: `cm?cmnd=Power`), so light and pump control depends on Wi-Fi only, not on the broker or server. It re-exposes them as hydro-core entities (`light`, `light_power`, `air_pump`, `air_pump_power`), so the server never needs plug-specific code. ⚠ Give the plugs static DHCP leases.
+The rack node talks to the plugs **directly over local HTTP** (Shelly: `Switch.Set` / `Switch.GetStatus`; Tasmota: `cm?cmnd=Power`), so light and pump control depends on Wi-Fi only, not on the broker or server. It re-exposes them as Rhizel entities (`light`, `light_power`, `air_pump`, `air_pump_power`), so the server never needs plug-specific code. ⚠ Give the plugs static DHCP leases.
 
 **Mains hygiene:** one power strip, on the top shelf, protected by a **30 mA RCD**: the one in the home's fuse box if it has one (look for "30 mA"/"ΔI" + a T test button), otherwise a plug-in RCD adapter. Cable drip loops. Nothing mains-powered sits in a tray or on the floor next to one.
 

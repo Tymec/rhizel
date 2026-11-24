@@ -1,5 +1,5 @@
 import { AsyncLocalStorage } from "node:async_hooks";
-import type { ActorType } from "@hydrocore/shared";
+import type { ActorType } from "@rhizel/shared";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 
 /** Who is making changes right now (MB design §5.2). `groupId` ties entries of one action together. */

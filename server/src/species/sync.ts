@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { readdir, readFile } from "node:fs/promises";
 import { basename, join } from "node:path";
-import { type Species, SpeciesSchema } from "@hydrocore/shared";
+import { type Species, SpeciesSchema } from "@rhizel/shared";
 import { eq } from "drizzle-orm";
 import { parse } from "yaml";
 import { SPECIES_SYNC, withActor } from "../activity/context.js";

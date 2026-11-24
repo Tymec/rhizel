@@ -6,7 +6,7 @@ import type {
   VesselInput,
   VesselPatch,
   VesselView,
-} from "@hydrocore/shared";
+} from "@rhizel/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiFetch } from "./client";
 import { invalidatePlaces } from "./queries";

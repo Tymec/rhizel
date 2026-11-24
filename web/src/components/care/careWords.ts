@@ -1,12 +1,4 @@
-import {
-  type CareKind,
-  type CareStatus,
-  daysBetween,
-  dueText,
-  ONE_TAP_KINDS,
-  relTime,
-  todayIn,
-} from "@hydrocore/shared";
+import { type CareKind, type CareStatus, daysBetween, dueText, ONE_TAP_KINDS, relTime, todayIn } from "@rhizel/shared";
 import { useSettings } from "../../api/careQueries";
 import { strings } from "../../strings";
 import type { IconName } from "../icons";

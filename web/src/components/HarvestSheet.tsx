@@ -1,4 +1,4 @@
-import type { HarvestInput } from "@hydrocore/shared";
+import type { HarvestInput } from "@rhizel/shared";
 import { useRef, useState } from "react";
 import { type Harvest, useAddHarvest, usePatchHarvest, useUndoEntry } from "../api/plantQueries";
 import { strings } from "../strings";

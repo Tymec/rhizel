@@ -1,4 +1,4 @@
-import { type Range, relTime } from "@hydrocore/shared";
+import { type Range, relTime } from "@rhizel/shared";
 import { type Scope, useLatestReadings } from "../../api/careQueries";
 import { strings } from "../../strings";
 import { useCareLogger } from "./CareTiles";

@@ -7,7 +7,7 @@ import {
   VesselInputSchema,
   VesselPatchSchema,
   VesselQuerySchema,
-} from "@hydrocore/shared";
+} from "@rhizel/shared";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { scopeTimeline } from "../care/timeline.js";

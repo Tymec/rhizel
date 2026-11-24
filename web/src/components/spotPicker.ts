@@ -6,7 +6,7 @@ import {
   type SystemView,
   siteLabel,
   type VesselView,
-} from "@hydrocore/shared";
+} from "@rhizel/shared";
 import { strings } from "../strings";
 
 export type Spot = {

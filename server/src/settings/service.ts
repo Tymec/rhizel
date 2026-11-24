@@ -1,4 +1,4 @@
-import { SETTINGS_DEFAULTS, type Settings, SettingsSchema, todayIn } from "@hydrocore/shared";
+import { SETTINGS_DEFAULTS, type Settings, SettingsSchema, todayIn } from "@rhizel/shared";
 import { eq, inArray, sql } from "drizzle-orm";
 import { changes, record } from "../activity/record.js";
 import type { Config } from "../config.js";

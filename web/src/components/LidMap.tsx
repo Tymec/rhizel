@@ -1,4 +1,4 @@
-import { type Layout, type PlantIconName, siteKeys, siteLabel } from "@hydrocore/shared";
+import { type Layout, type PlantIconName, siteKeys, siteLabel } from "@rhizel/shared";
 import { Link } from "react-router";
 import { strings } from "../strings";
 import { PlantGlyph } from "./icons";

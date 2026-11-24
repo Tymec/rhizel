@@ -8,7 +8,7 @@ import {
   type Message,
   type TargetView,
   type Topics,
-} from "@hydrocore/shared";
+} from "@rhizel/shared";
 import { and, eq, sql } from "drizzle-orm";
 import { changes, record } from "../activity/record.js";
 import type { Config } from "../config.js";

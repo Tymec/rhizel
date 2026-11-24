@@ -7,7 +7,7 @@ import {
   type PlantView,
   type Profile,
   type SpeciesStage,
-} from "@hydrocore/shared";
+} from "@rhizel/shared";
 import { useState } from "react";
 import {
   useAddHealthIssue,

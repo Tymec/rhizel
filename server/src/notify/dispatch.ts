@@ -1,4 +1,4 @@
-import { covers, type Message } from "@hydrocore/shared";
+import { covers, type Message } from "@rhizel/shared";
 import type { Config } from "../config.js";
 import type { Executor } from "../db/client.js";
 import { listTargets, sendToTarget } from "./channels.js";

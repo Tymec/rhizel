@@ -1,31 +1,31 @@
-# hydro-core — MQTT Protocol (v1)
+# Rhizel — MQTT Protocol (v1)
 
 > Status: DRAFT v0.2. This is **the contract** between firmware and server. Schemas live in `packages/protocol` (Zod → JSON Schema). Firmware fixtures are checked against them in CI.
 
 ## 1. Conventions
 
-- Prefix `hydrocore/`. Node ID `hc-<role>-<mac6>`.
+- Prefix `rhizel/`. Node ID `rz-<role>-<mac6>`.
 - JSON payloads. `ts` = Unix seconds (omitted if the node has no valid time; the server stamps on receipt).
 - Units: °C, % RH, kPa, pH, mS/cm, ppm, W, Wh, L, ml, L/min.
 - `meta.v` = protocol version. **Rule:** the server must accept unknown fields, entity kinds and classes, and render them generically. That's what makes new hardware plug-and-play.
-- Mosquitto: a credential per node plus a **static** ACL. A node **writes** only `hydrocore/<its id>/#`. It **reads** its own `set`, `cmd` and `config` topics, plus **every** node's `hydrocore/+/e/+/state`, `hydrocore/+/safety`, `hydrocore/+/status` and `hydrocore/+/job/+` (for interlock checks, node-liveness checks and WS-BUS-06). Reading state is harmless on a single-user LAN, and a static file can't follow runtime bindings. No node can write to another node's topics. The **server** has its own credential: it writes every node's `e/+/set`, `cmd` and `config/desired`, and clears retained `job/+` messages when a device is retired. It reads `hydrocore/#`.
+- Mosquitto: a credential per node plus a **static** ACL. A node **writes** only `rhizel/<its id>/#`. It **reads** its own `set`, `cmd` and `config` topics, plus **every** node's `rhizel/+/e/+/state`, `rhizel/+/safety`, `rhizel/+/status` and `rhizel/+/job/+` (for interlock checks, node-liveness checks and WS-BUS-06). Reading state is harmless on a single-user LAN, and a static file can't follow runtime bindings. No node can write to another node's topics. The **server** has its own credential: it writes every node's `e/+/set`, `cmd` and `config/desired`, and clears retained `job/+` messages when a device is retired. It reads `rhizel/#`.
 
 ## 2. Topics
 
 | Topic | Dir | Ret. | QoS | Purpose |
 |---|---|---|---|---|
-| `hydrocore/<id>/status` | node → | ✔ | 1 | `online` / `offline` (LWT) |
-| `hydrocore/<id>/meta` | node → | ✔ | 1 | Self-description (**discovery**) |
-| `hydrocore/<id>/e/<entity>/state` | node → | ✔ | 0 | Latest value |
-| `hydrocore/<id>/e/<entity>/set` | → node | ✘ | 1 | Actuator command |
-| `hydrocore/<id>/safety` | node → | ✔ | 1 | Safety engine state + bus state |
-| `hydrocore/<id>/event` | node → | ✘ | 1 | Discrete events |
-| `hydrocore/<id>/job/<mover>` | node → | ✔ | 1 | Latest job of that water mover: lifecycle + progress |
-| `hydrocore/<id>/config/desired` | server → | ✔ | 1 | Desired runtime config |
-| `hydrocore/<id>/config/reported` | node → | ✔ | 1 | Applied runtime config |
-| `hydrocore/<id>/cmd` | server → | ✘ | 1 | RPC request |
-| `hydrocore/<id>/cmd/result` | node → | ✘ | 1 | RPC response |
-| `hydrocore/server/status` | server → | ✔ | 1 | Server presence (informational) |
+| `rhizel/<id>/status` | node → | ✔ | 1 | `online` / `offline` (LWT) |
+| `rhizel/<id>/meta` | node → | ✔ | 1 | Self-description (**discovery**) |
+| `rhizel/<id>/e/<entity>/state` | node → | ✔ | 0 | Latest value |
+| `rhizel/<id>/e/<entity>/set` | → node | ✘ | 1 | Actuator command |
+| `rhizel/<id>/safety` | node → | ✔ | 1 | Safety engine state + bus state |
+| `rhizel/<id>/event` | node → | ✘ | 1 | Discrete events |
+| `rhizel/<id>/job/<mover>` | node → | ✔ | 1 | Latest job of that water mover: lifecycle + progress |
+| `rhizel/<id>/config/desired` | server → | ✔ | 1 | Desired runtime config |
+| `rhizel/<id>/config/reported` | node → | ✔ | 1 | Applied runtime config |
+| `rhizel/<id>/cmd` | server → | ✘ | 1 | RPC request |
+| `rhizel/<id>/cmd/result` | node → | ✘ | 1 | RPC response |
+| `rhizel/server/status` | server → | ✔ | 1 | Server presence (informational) |
 
 ## 3. Payloads
 
@@ -33,7 +33,7 @@
 ```json
 {
   "v": 1,
-  "id": "hc-exch-a1b2c3",
+  "id": "rz-exch-a1b2c3",
   "role": "exchanger",
   "profile": "exchanger-v1",
   "fw": "0.6.0+g1a2b3c",
@@ -91,13 +91,13 @@ Started with `cmd {"cmd":"job_start","args":{type,…}}`. Cancelled with `job_ca
   "intervals": { "chem_s": 60 },
   "tds_factor": 0.5,
   "schedules": { "lg_main": { "on": "06:00", "hours": 16, "dim_pct": 60, "ramp_min": 15 } },
-  "interlock_peers": [ { "node": "hc-unit-a1b2c3", "entities": ["level_critical", "ph"], "max_age_s": 180 } ],
+  "interlock_peers": [ { "node": "rz-unit-a1b2c3", "entities": ["level_critical", "ph"], "max_age_s": 180 } ],
   "caps": { "part_a": { "max_ml_dose": 20, "max_ml_24h": 60, "min_interval_s": 900 } },
   "run_level": "simulate",
   "quiet_hours": { "from": "22:00", "to": "07:00" }
 }
 ```
-The rack node's config also carries `rack_peers: ["hc-unit-…", …]`. `schedules` is keyed by light group (up to 4 on the rack node, 01 §3.1). The node validates, applies and persists, then echoes `reported` with the same `rev`, or emits `config_rejected` with reasons. Caps can be **lowered** by any accepted config. A config that **raises** a cap is held as pending: the node emits `caps_pending` and applies the raise only if its physical button is pressed within 60 s, otherwise `config_rejected` with `caps_not_confirmed` (WS-STP-02). The UI shows "press the button on the node now". `tz` comes from the server's Settings timezone, and `rack_peers` lists the node ids on its rack. Targets and alert rules stay server-side.
+The rack node's config also carries `rack_peers: ["rz-unit-…", …]`. `schedules` is keyed by light group (up to 4 on the rack node, 01 §3.1). The node validates, applies and persists, then echoes `reported` with the same `rev`, or emits `config_rejected` with reasons. Caps can be **lowered** by any accepted config. A config that **raises** a cap is held as pending: the node emits `caps_pending` and applies the raise only if its physical button is pressed within 60 s, otherwise `config_rejected` with `caps_not_confirmed` (WS-STP-02). The UI shows "press the button on the node now". `tz` comes from the server's Settings timezone, and `rack_peers` lists the node ids on its rack. Targets and alert rules stay server-side.
 
 ### `cmd` / `cmd/result`
 `{ "req": "c0ffee01", "cmd": "calibrate_ph", "args": { "step": "capture", "buffer": 4.01 } }`
@@ -106,7 +106,7 @@ Commands: `calibrate_ph`, `calibrate_ec`, `calibrate_channel` (doser ml/s), `job
 
 ## 4. Discovery & adoption
 
-1. The server subscribes to `hydrocore/+/meta` and `hydrocore/+/status`.
+1. The server subscribes to `rhizel/+/meta` and `rhizel/+/status`.
 2. An unknown id → a **pending node** in the UI.
 3. Adoption wizard: name → rack → **bind entities** to a system, reservoir, rack or tank (preset defaults from `binding_role`) → position on the rack (used by the 3D plugin) → WS-VER-01b sensor-trigger checklist (WS-VER-01 must already be passed for a system at water-risk level `static` or `active`). Adoption of a node with a leak sensor or a water mover is blocked until a push channel has been test-sent (WS-ALR-05).
 4. The server writes `config/desired` (retained). The node applies it and keeps it across reconnects.

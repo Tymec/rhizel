@@ -1,11 +1,11 @@
-# hydro-core app v1 — Plant manager (design)
+# Rhizel app v1 — Plant manager (design)
 
 > Status: **Approved** (2026-11-20). Comes out of a full review of `docs/spec/*`, `hardware/*` and `docs/grow/*`.
 > The spec changes in §9 have been applied to `docs/spec`, `docs/grow`, `hardware`, the backlog and the README. The specs are the source of truth; this doc records the decisions and why.
 
 ## 1. Intent
 
-hydro-core was planned nodes-first: the MQTT pipeline (M2) came before any plant or care features (M5). But the plants exist **today**: soil houseplants, plants in water, and soon seed batches and a first DWC grow. The nodes are months away (M1/M3 bench work).
+Rhizel was planned nodes-first: the MQTT pipeline (M2) came before any plant or care features (M5). But the plants exist **today**: soil houseplants, plants in water, and soon seed batches and a first DWC grow. The nodes are months away (M1/M3 bench work).
 
 So the **first software is the app itself**: a self-hosted, mobile-first plant manager that tracks every plant in the home, tells the owner what to do today, and records everything (telemetry is a feature, not an afterthought). Nodes and addons are then plugged into a working app one by one, which also exposes inconsistencies in the spec early.
 
@@ -177,7 +177,7 @@ These changes were applied to the specs before any code. (The shopping lists and
 3. **07 §4 / Q7:** continuous volume sensing is decided at **M8** (07 said M6).
 4. **07 §2 + 04:** systems go `active` without a node (§5.2 here); add `soil_pot`, `water_culture`, Location, the plant/placement/propagation model (§5 here). Harvest moves from site to plant.
 5. **02-dwc-setup, 00 §3:** rect DWC box → a 22 cm deep box with a stacked shallow box as the lid (~14 L usable for a 40 × 30 footprint, ~2.3 L/plant for 6). Air stones: 1 large per bucket, 2 small in a box (00 §3 said 2–3 per bucket).
-6. **03 §1:** Mosquitto ACL: every node may **read** `hydrocore/+/e/+/state`, `hydrocore/+/safety`, `hydrocore/+/status` and `hydrocore/+/job/+`; it may **write** only `hydrocore/<own id>/#`. Static ACL file, no dynamic-security plugin.
+6. **03 §1:** Mosquitto ACL: every node may **read** `rhizel/+/e/+/state`, `rhizel/+/safety`, `rhizel/+/status` and `rhizel/+/job/+`; it may **write** only `rhizel/<own id>/#`. Static ACL file, no dynamic-security plugin.
 7. **01 §1 / pinout / FW-SAFE-08:** an **external button** (GPIO27) is required on every node with a safety-bus port (rack, satellite, circulator, doser, exchanger); optional on phase-1 unit nodes.
 8. **Backlog and build template:** add a standalone **battery floor water alarm** to phase 1.
 9. **01 §3.1, Q2:** main light = a ~200 W LED with a dimmer and ideally a 0–10 V input. Fixtures get `dimming: none | 0_10v` (later `pwm`); the server always commands `dim_pct`, the rack node translates. Verify the fixture's 0–10 V wires at M3; otherwise `lg_main` is plug-only.

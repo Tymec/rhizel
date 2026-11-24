@@ -1,4 +1,4 @@
-import type { CareKind } from "@hydrocore/shared";
+import type { CareKind } from "@rhizel/shared";
 import { type ReactNode, useRef, useState } from "react";
 import { type Scope, useCareStatus, useLogCare, useLogReading, useUndoCare } from "../../api/careQueries";
 import { usePlants } from "../../api/queries";

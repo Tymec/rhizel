@@ -13,7 +13,7 @@ import type {
   SystemView,
   TimelineEvent,
   VesselView,
-} from "@hydrocore/shared";
+} from "@rhizel/shared";
 import { type QueryClient, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiFetch } from "./client";
 import { invalidatePlaces, keys } from "./queries";

@@ -1,4 +1,4 @@
-# hydro-core — System Model & Addons
+# Rhizel — System Model & Addons
 
 > Status: DRAFT v0.3 (2026-11-20). Defines how DWC, RDWC, NFT, towers, addons, soil and water plants and propagation fit one model, so the future ones don't need a redesign.
 
@@ -9,7 +9,7 @@ One word per thing, used the same way in every doc, the app and the code.
 | Word | Means | Examples | Not |
 |---|---|---|---|
 | **System** | A grow setup: a container (or several) with its spots. Plants live in its sites. Works with no electronics at all. | DWC bucket, Eurobox DWC, Kratky jar, soil pot, tower, NFT, RDWC | not the ESP32 on it |
-| **Node** | A hydro-core ESP32 board that describes itself over MQTT and is adopted in the app. Has a **role**. | unit node (pH/EC/temp on a system), rack node (safety bus, plugs, lights), circulator | not a phone, not a lamp |
+| **Node** | A Rhizel ESP32 board that describes itself over MQTT and is adopted in the app. Has a **role**. | unit node (pH/EC/temp on a system), rack node (safety bus, plugs, lights), circulator | not a phone, not a lamp |
 | **Addon** | A node that adds automation to systems, with its tanks and pumps. A kind of node. | doser, exchanger, auto top-off | not a software plugin |
 | **Entity** | One sensor or actuator a node exposes. Bound to a reservoir, system, rack or tank. | `ph`, `leak_base`, `fill_pump` | |
 | **Equipment** | Anything that does a job but isn't a node. Optionally on a smart plug (metered or not), which is how its energy is counted (MF). | grow lamp, fan, air pump, heater, battery floor alarm | |
@@ -45,7 +45,7 @@ Nodes ── expose ──► Entities ── bound to ──► Reservoir / Sys
 - **Equipment** = anything that does a job but isn't a node (§0): lamps, fans, the air pump, heaters, a battery floor alarm. It may sit on a smart plug; `power` says how its energy is counted for costs (05 MF): `metered` (the plug measures it), `fixed` (watts × hours on, hours from its light group's schedule or `hours_per_day`) or `none`.
 - **Fixture** = equipment that gives light. It serves one or more systems but isn't part of their water. A fixture has a **mount** (`overhead` on a frame, `vertical` bars around a tower, `side`) and a position. Several fixtures can serve one system (a tower lit by 4 vertical bars), and one fixture can serve several systems (one panel over two buckets).
 - **Light group** = the unit of control. It's a set of fixtures switched by one plug and dimmed by at most one dimming channel, with **one schedule**. Photoperiod is set per light group, so plants with different needs can sit under different groups (Q5).
-- **Binding** = "entity `hc-unit-a1b2c3/ph` measures reservoir `R-1`", or "entity `hc-exch-…/fill_pump` fills reservoir `R-1`". Bindings are made in the UI (adoption wizard). Sensible defaults come from the node's preset.
+- **Binding** = "entity `rz-unit-a1b2c3/ph` measures reservoir `R-1`", or "entity `rz-exch-…/fill_pump` fills reservoir `R-1`". Bindings are made in the UI (adoption wizard). Sensible defaults come from the node's preset.
 - When a node is swapped, its bindings move to the new one and the reservoir's history continues.
 - **A system needs no node.** Attaching a node later only adds bindings; adopting a water-moving addon is the one case that changes the status (§2).
 
@@ -172,7 +172,7 @@ Rollout per WS-VER-03: `simulate` → `confirm` → `auto`.
 
 ### 3.3 Generic addon contract
 Any future addon (auto top-off from a single tank, chiller, CO₂, camera, …) must:
-1. Be a hydro-core node with its own `meta` (role + entities + capabilities).
+1. Be a Rhizel node with its own `meta` (role + entities + capabilities).
 2. Declare which **binding roles** it needs (`fills: reservoir`, `doses: reservoir`, `measures: reservoir`, …).
 3. Expose long-running operations as **jobs** (03 §3).
 4. If it moves water: meet every `WS-STP-*` and `WS-BUS-*` requirement, and ship a §8 max-release worksheet.

@@ -4,7 +4,7 @@ import {
   type PlantOrigin,
   type SpeciesStage,
   startingStage,
-} from "@hydrocore/shared";
+} from "@rhizel/shared";
 import { useNavigate, useSearchParams } from "react-router";
 import { type SpeciesView, useCreatePlant, useSpeciesList } from "../api/queries";
 import { DateField } from "../components/DateField";

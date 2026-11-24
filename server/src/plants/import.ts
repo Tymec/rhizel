@@ -11,7 +11,7 @@ import {
   parseInventory,
   type Species,
   type SpeciesStage,
-} from "@hydrocore/shared";
+} from "@rhizel/shared";
 import { and, eq, ne } from "drizzle-orm";
 import { inGroup } from "../activity/context.js";
 import type { Db, Executor } from "../db/client.js";

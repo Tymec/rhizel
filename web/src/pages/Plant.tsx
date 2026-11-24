@@ -1,4 +1,4 @@
-import type { EndStatus, PlantView, TimelineEvent } from "@hydrocore/shared";
+import type { EndStatus, PlantView, TimelineEvent } from "@rhizel/shared";
 import { useMemo, useState } from "react";
 import { Link, useParams } from "react-router";
 import { useHarvests, useHealthIssues, usePlant, useTimeline } from "../api/plantQueries";

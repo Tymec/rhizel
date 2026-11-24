@@ -1,6 +1,6 @@
 import { rm } from "node:fs/promises";
 import { join } from "node:path";
-import type { PhotoOwnerType } from "@hydrocore/shared";
+import type { PhotoOwnerType } from "@rhizel/shared";
 import { and, eq, inArray } from "drizzle-orm";
 import type { Executor } from "../db/client.js";
 import { photo } from "../db/schema.js";

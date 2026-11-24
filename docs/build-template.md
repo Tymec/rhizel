@@ -1,6 +1,6 @@
 # Build template
 
-The specs in [`spec/`](spec/) say **what** hydro-core needs. This template is for writing down **your** build of it: your space, containers, plants, lights and parts.
+The specs in [`spec/`](spec/) say **what** Rhizel needs. This template is for writing down **your** build of it: your space, containers, plants, lights and parts.
 
 **How to use it:** copy this file to `docs/local/reference-build.md` and fill it in. Keep your build docs (this one, shopping lists, plant notes) in `docs/local/`, and exclude that folder from git: add `docs/local/` to `.git/info/exclude` (local only) or to `.gitignore`. That keeps your crops, shops, prices and location out of the shared repo. Once the app runs, your plants and containers live in the app, and most of this file isn't needed any more.
 

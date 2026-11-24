@@ -1,4 +1,4 @@
-import type { CareScope, TimelineEvent } from "@hydrocore/shared";
+import type { CareScope, TimelineEvent } from "@rhizel/shared";
 import { and, desc, eq, or, sql } from "drizzle-orm";
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import { withVia } from "../activity/query.js";

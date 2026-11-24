@@ -32,7 +32,7 @@ declare module "fastify" {
 const SESSION_MAX_AGE_S = 30 * 24 * 60 * 60;
 
 /** 32-byte libsodium key derived from SESSION_SECRET. */
-const sessionKey = (secret: string) => Buffer.from(hkdfSync("sha256", secret, "hydro-core", "session-cookie", 32));
+const sessionKey = (secret: string) => Buffer.from(hkdfSync("sha256", secret, "rhizel", "session-cookie", 32));
 
 export type AppDeps = { db: Db; logger?: boolean };
 

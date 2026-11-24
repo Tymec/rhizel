@@ -1,4 +1,4 @@
-import { type SystemView, siteKeys, siteLabel } from "@hydrocore/shared";
+import { type SystemView, siteKeys, siteLabel } from "@rhizel/shared";
 import { useState } from "react";
 import { Link, useParams } from "react-router";
 import { useSystemTargets } from "../api/careQueries";

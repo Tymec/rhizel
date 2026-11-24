@@ -5,7 +5,7 @@ import {
   relTime,
   siteLabel,
   type TimelineEvent,
-} from "@hydrocore/shared";
+} from "@rhizel/shared";
 import { useState } from "react";
 import { Link } from "react-router";
 import { type Scope, useCareStatus } from "../../api/careQueries";

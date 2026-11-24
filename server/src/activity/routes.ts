@@ -1,4 +1,4 @@
-import { ActivityQuerySchema } from "@hydrocore/shared";
+import { ActivityQuerySchema } from "@rhizel/shared";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { listActivity } from "./query.js";
 

@@ -8,7 +8,7 @@ import {
   SPECIES_STAGES,
   type Species,
   SpeciesSchema,
-} from "@hydrocore/shared";
+} from "@rhizel/shared";
 import { Link, useNavigate, useParams } from "react-router";
 import { type SpeciesView, useSaveSpecies, useSpecies, useSpeciesList } from "../api/queries";
 import { NumberField, num, SelectField, str, TextArea, TextField } from "../components/fields";

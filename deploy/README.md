@@ -1,4 +1,4 @@
-# Deploying hydro-core
+# Deploying Rhizel
 
 The app is two containers: `db` (Postgres with TimescaleDB) and `server` (the API plus the built web app). It serves plain HTTP and expects a **TLS-terminating reverse proxy** in front of it. Budget: about 1.5 GB RAM in total. An idle stack uses well under 200 MB.
 
@@ -25,7 +25,7 @@ To make the password hash, run one of these. The first works before anything is 
 
 ```sh
 # from the repo root, with Node 22 + pnpm (mise install)
-read -s PW && echo -n "$PW" | pnpm -F @hydrocore/server hash-password
+read -s PW && echo -n "$PW" | pnpm -F @rhizel/server hash-password
 
 # or with the image, once it is built
 read -s PW && echo -n "$PW" | docker compose run --rm -T server server/dist/scripts/hash-password.js
@@ -84,7 +84,7 @@ Each device and service chooses what it **receives**: the daily digest, alerts (
 `backup.sh` writes a database dump (`pg_dump`, custom format) and a tar of the photos volume to `./backups`, and keeps the newest 14 of each. The stack must be running. Run it nightly from cron:
 
 ```cron
-15 3 * * *  /path/to/hydro-core/deploy/backup.sh >> /path/to/hydro-core/deploy/backups/backup.log 2>&1
+15 3 * * *  /path/to/rhizel/deploy/backup.sh >> /path/to/rhizel/deploy/backups/backup.log 2>&1
 ```
 
 `pg_dump` prints a warning about circular foreign keys in TimescaleDB's own catalog tables. That warning is expected. Copy `backups/` off the host as well, e.g. with your usual file backup.
@@ -95,17 +95,17 @@ The database:
 
 ```sh
 docker compose stop server
-docker compose exec -T db psql -U hydrocore -d postgres -c "DROP DATABASE hydrocore" -c "CREATE DATABASE hydrocore"
-docker compose exec -T db psql -U hydrocore -d hydrocore -c "CREATE EXTENSION IF NOT EXISTS timescaledb" -c "SELECT timescaledb_pre_restore()"
-docker compose exec -T db pg_restore -U hydrocore -d hydrocore --no-owner < backups/hydrocore-YYYYMMDD-HHMM.dump
-docker compose exec -T db psql -U hydrocore -d hydrocore -c "SELECT timescaledb_post_restore()"
+docker compose exec -T db psql -U rhizel -d postgres -c "DROP DATABASE rhizel" -c "CREATE DATABASE rhizel"
+docker compose exec -T db psql -U rhizel -d rhizel -c "CREATE EXTENSION IF NOT EXISTS timescaledb" -c "SELECT timescaledb_pre_restore()"
+docker compose exec -T db pg_restore -U rhizel -d rhizel --no-owner < backups/rhizel-YYYYMMDD-HHMM.dump
+docker compose exec -T db psql -U rhizel -d rhizel -c "SELECT timescaledb_post_restore()"
 docker compose start server
 ```
 
 The photos:
 
 ```sh
-docker run --rm -i -v hydrocore_photos:/data/photos busybox sh -c 'rm -rf /data/photos/* && tar xzf - -C /data/photos && chown -R 1000:1000 /data/photos' < backups/photos-YYYYMMDD-HHMM.tar.gz
+docker run --rm -i -v rhizel_photos:/data/photos busybox sh -c 'rm -rf /data/photos/* && tar xzf - -C /data/photos && chown -R 1000:1000 /data/photos' < backups/photos-YYYYMMDD-HHMM.tar.gz
 ```
 
 The server image has no shell or `tar`, so the photo steps use a throwaway `busybox` container on the `photos` volume.

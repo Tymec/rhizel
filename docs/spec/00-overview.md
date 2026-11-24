@@ -1,4 +1,4 @@
-# hydro-core — System Overview
+# Rhizel — System Overview
 
 > Status: **DRAFT v0.3** (2026-11-20, aligned with the [app v1 design](../design/2026-11-20-plant-app-v1-design.md)). This is the source of truth for the project. The specs describe requirements and capabilities; named parts are examples or tested references. A concrete build (containers, crops, lights, host) is the owner's own business and is kept outside the repo.
 
@@ -46,7 +46,7 @@ Phase 1 (M4) is a handful of static T1 systems with no water movers: typically D
 
 ```
             ┌──────────────── Docker host (any small amd64 box) ────────────────┐
-            │  mosquitto  ◄──►  hydro-core server (TS)  ◄──►  TimescaleDB       │
+            │  mosquitto  ◄──►  Rhizel server (TS)  ◄──►  TimescaleDB       │
             │                    rules · automation · notify        · web UI    │
             └───────────────────────────────▲───────────────────────────────────┘
                                             │ MQTT (Wi-Fi)
@@ -88,7 +88,7 @@ Phase 1 (M4) is a handful of static T1 systems with no water movers: typically D
 | D6 | Time-series DB | TimescaleDB | Retention + continuous aggregates |
 | D7 | Notifications | **PWA web push** built in + any number of services through **Apprise** (Gotify, Discord, ntfy, Telegram, …), each choosing what it receives; a **heartbeat** link (healthchecks.io, Uptime Kuma, …) as the dead-man switch (changed 2026-11-20, ntfy dropped; Apprise and heartbeat 2026-11-23) | No Node library covers as many services as Apprise; its API container is optional and stateless. Every notification deep-links into the app. The heartbeat's watcher alerts from outside when the server stops calling. |
 | D8 | 230 V loads (light, air pump) | **Off-the-shelf smart plugs with a local API and power metering**, proxied by the rack node. Model not fixed yet: e.g. Shelly Plug S Gen3 / Plus Plug S, or a Tasmota plug (Nous A1T). | No DIY mains in a rental, built-in power metering, a local "re-enable after 15 min" fail-safe for the air pump. A bare relay module would mean DIY 230 V wiring, which this rule exists to avoid; revisit only with an enclosed, certified relay. |
-| D9 | Installed water-moving pumps | **12 V DC only**, MOSFET-switched by a hydro-core node | Interlocks are local and in hardware. Never on a smart plug. |
+| D9 | Installed water-moving pumps | **12 V DC only**, MOSFET-switched by a Rhizel node | Interlocks are local and in hardware. Never on a smart plug. |
 | D10 | Cross-node safety | **Wired fail-safe safety bus** (06 §4) | A leak anywhere stops every water mover within 100 ms of confirmed detection (debounce, ≤ 100 ms, comes on top; 02 §3) with no network |
 | D11 | Sensor budget | Budget boards everywhere; only the EC board is upgraded where the cheap one runs out of range (01 §2) | Cost. Accuracy is backed by calibration reminders and a handheld pen. |
 | D12 | System model | Rack → System (container + site layout) → Reservoir and Sites, with entities *bound* to reservoirs. A Eurobox is `dwc` with a `grid` layout, not its own type. | Covers DWC, RDWC, NFT, tower and addons without special cases (07) |

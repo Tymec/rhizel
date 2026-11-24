@@ -21,7 +21,7 @@ import {
   type VesselKind,
   type WaterRisk,
   waterRisk,
-} from "@hydrocore/shared";
+} from "@rhizel/shared";
 import { and, desc, eq, isNull, ne } from "drizzle-orm";
 import { changes, record } from "../activity/record.js";
 import type { Config } from "../config.js";

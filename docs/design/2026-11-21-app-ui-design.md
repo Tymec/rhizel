@@ -288,7 +288,7 @@ The app stays phone-first. Everything in §1–§10 still describes the phone. T
 
 - **Breakpoint:** a viewport at least **900 px** wide is "wide". Below it the phone layout applies unchanged.
 - **Side nav** (wide only) replaces the bottom tab bar: 240 px, `--panel` background, a hairline edge on its right.
-  - Top: the app mark (leaf icon on a `--soft` tile) and "hydro-core".
+  - Top: the app mark (leaf icon on a `--soft` tile) and "Rhizel".
   - Then the five destinations as rows (icon + label, 44 px tall, radius 12); the active one has a `--soft` background and `--accent` text.
   - Reserved for plan 3: a **Quick log** primary button above the rows, and the Today count badge on the Today row.
 - **Pages use the width:** content max 1180 px, padding 30 px top and 40 px sides. Forms, Settings and other single-column pages stay at 720 px, centred.

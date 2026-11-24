@@ -20,9 +20,9 @@ describe("export", () => {
   it("json has every table", async () => {
     const res = await api("GET", "/api/export.json");
     expect(res.statusCode).toBe(200);
-    expect(res.headers["content-disposition"]).toMatch(/attachment; filename="hydro-core-\d{4}-\d{2}-\d{2}\.json"/);
+    expect(res.headers["content-disposition"]).toMatch(/attachment; filename="rhizel-\d{4}-\d{2}-\d{2}\.json"/);
     const body = res.json();
-    expect(body).toMatchObject({ app: "hydro-core", version: expect.any(String), exported_at: expect.any(String) });
+    expect(body).toMatchObject({ app: "rhizel", version: expect.any(String), exported_at: expect.any(String) });
     expect(Object.keys(body.tables)).toEqual(Object.keys(EXPORT_TABLES));
     expect(body.tables.plants[0]).toMatchObject({ id: plantId, name: "Habanero", species_id: "capsicum-annuum" });
     expect(body.tables.rooms).toHaveLength(1);
@@ -80,7 +80,7 @@ describe("export", () => {
     const res = await api("GET", "/api/export/plants.csv");
     expect(res.statusCode).toBe(200);
     expect(res.headers["content-type"]).toBe("text/csv; charset=utf-8");
-    expect(res.headers["content-disposition"]).toMatch(/filename="hydro-core-plants-\d{4}-\d{2}-\d{2}\.csv"/);
+    expect(res.headers["content-disposition"]).toMatch(/filename="rhizel-plants-\d{4}-\d{2}-\d{2}\.csv"/);
     const [head, row] = res.body.replace("﻿", "").split("\r\n");
     expect(head!.split(",")).toContain("name");
     expect(row).toContain("Habanero");

@@ -1,4 +1,4 @@
-import type { Location, PlantView, SystemView, VesselView } from "@hydrocore/shared";
+import type { Location, PlantView, SystemView, VesselView } from "@rhizel/shared";
 import { describe, expect, it } from "vitest";
 import { searchAll } from "../src/search";
 import { plant, ROOM, system, vessel } from "./fixtures";

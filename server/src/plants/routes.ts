@@ -13,7 +13,7 @@ import {
   ResolveSchema,
   StageSchema,
   TreatmentInputSchema,
-} from "@hydrocore/shared";
+} from "@rhizel/shared";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { todayFor } from "../settings/service.js";

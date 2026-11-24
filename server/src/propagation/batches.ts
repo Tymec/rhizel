@@ -7,7 +7,7 @@ import type {
   PlantView,
   Pretreatment,
   SeedBatchInput,
-} from "@hydrocore/shared";
+} from "@rhizel/shared";
 import { and, asc, count, desc, eq, inArray, type SQL } from "drizzle-orm";
 import { inGroup } from "../activity/context.js";
 import { changes, placeOf, record } from "../activity/record.js";

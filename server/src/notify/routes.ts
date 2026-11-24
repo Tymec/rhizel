@@ -8,7 +8,7 @@ import {
   PushDeviceInputSchema,
   PushDevicePatchSchema,
   PushResubscribeSchema,
-} from "@hydrocore/shared";
+} from "@rhizel/shared";
 import { eq } from "drizzle-orm";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
@@ -33,7 +33,7 @@ import {
 import { addDevice, listDevices, noDevices, resubscribeDevice, sendPush, setDeviceTopics, vapidKeys } from "./push.js";
 
 export const testMessage = (config: Config): Message => ({
-  title: "Test from hydro-core",
+  title: "Test from Rhizel",
   body: "If you can read this, notifications work.",
   url: `${config.publicBaseUrl.replace(/\/+$/, "")}/settings/notifications`,
   level: "normal",

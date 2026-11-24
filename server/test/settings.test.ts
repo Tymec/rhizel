@@ -1,4 +1,4 @@
-import { todayIn } from "@hydrocore/shared";
+import { todayIn } from "@rhizel/shared";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { makeTestApp, type TestApp } from "./helpers.js";
 

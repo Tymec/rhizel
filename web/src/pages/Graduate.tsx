@@ -1,4 +1,4 @@
-import type { BatchView, PlacementTarget } from "@hydrocore/shared";
+import type { BatchView, PlacementTarget } from "@rhizel/shared";
 import { useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import { useBatch, useGraduate } from "../api/propagationQueries";

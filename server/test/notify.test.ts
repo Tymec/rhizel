@@ -63,7 +63,7 @@ describe("apprise services", () => {
     const [call] = appriseCalls();
     expect(call).toMatchObject({
       urls: "gotifys://gotify.example.test/tok",
-      title: "Test from hydro-core",
+      title: "Test from Rhizel",
       type: "info",
       format: "text",
     });

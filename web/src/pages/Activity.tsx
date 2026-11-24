@@ -1,5 +1,5 @@
-import type { ActivityEntry, ActivityPage, ActorType } from "@hydrocore/shared";
-import { todayIn } from "@hydrocore/shared";
+import type { ActivityEntry, ActivityPage, ActorType } from "@rhizel/shared";
+import { todayIn } from "@rhizel/shared";
 import { type CSSProperties, useMemo, useState } from "react";
 import { type ActivityFilters, useActivity } from "../api/activityQueries";
 import { useSettings } from "../api/careQueries";

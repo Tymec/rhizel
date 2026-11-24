@@ -1,4 +1,4 @@
-import type { VesselInput, VesselPatch, VesselView } from "@hydrocore/shared";
+import type { VesselInput, VesselPatch, VesselView } from "@rhizel/shared";
 import { and, asc, count, eq, inArray, isNull, ne, type SQL } from "drizzle-orm";
 import { changes, record } from "../activity/record.js";
 import { ensureTemplateRules } from "../care/rules.js";

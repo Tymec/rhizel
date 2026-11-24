@@ -1,4 +1,4 @@
-import { type Layout, siteLabel } from "@hydrocore/shared";
+import { type Layout, siteLabel } from "@rhizel/shared";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";

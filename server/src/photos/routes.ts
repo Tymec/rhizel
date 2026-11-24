@@ -9,7 +9,7 @@ import {
   type PhotoOwnerType,
   PhotoPatchSchema,
   PhotoQuerySchema,
-} from "@hydrocore/shared";
+} from "@rhizel/shared";
 import { and, desc, eq, isNull } from "drizzle-orm";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";

@@ -1,4 +1,4 @@
-import { CARE_KIND_WORDS } from "@hydrocore/shared";
+import { CARE_KIND_WORDS } from "@rhizel/shared";
 
 export const care = {
   care: {

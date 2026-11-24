@@ -1,7 +1,7 @@
 export const APPEARANCES = ["system", "dark", "light"] as const;
 export type Appearance = (typeof APPEARANCES)[number];
 
-const KEY = "hc-appearance";
+const KEY = "rz-appearance";
 
 export function getAppearance(): Appearance {
   try {

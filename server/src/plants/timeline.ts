@@ -1,4 +1,4 @@
-import { type PlantPlacement, recordHarvestIds, type TimelineEvent } from "@hydrocore/shared";
+import { type PlantPlacement, recordHarvestIds, type TimelineEvent } from "@rhizel/shared";
 import { and, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { withVia } from "../activity/query.js";
 import { type CareWindow, careEvents, newestFirst, photoEvent } from "../care/timeline.js";

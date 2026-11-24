@@ -1,8 +1,12 @@
-# hydro-core
+# Rhizel
 
-Modular ESP32 + MQTT monitoring and control for indoor home hydroponics: static DWC systems (buckets and rectangular boxes) first; a grow tower, NFT and RDWC later; plus dosing and automatic drain/refill addons. A self-hosted web app auto-discovers the nodes and also tracks every plant in the home (soil, water, propagation). Water safety comes first.
+*/ˈraɪ.zəl/ · RYE-zel · from Greek* rhiza, *"root"*
 
-**Status: app v1 in progress.** The foundation (rooms, racks, systems, species, login, PWA) is built; plants, propagation and care tasks come next ([Implementation plans](docs/superpowers/plans/README.md)). No node firmware yet. For the grow itself, start with the [Getting started](docs/grow/README.md#getting-started) path or the [Build template](docs/build-template.md).
+A calm, self-hosted plant manager for indoor growing. It keeps track of every plant in the home, whether it grows in hydroponics, soil or water or is still being propagated, with care reminders, readings, harvests and photos. It runs on a home server as an installable web app.
+
+Next come its own ESP32 sensor nodes over MQTT, starting with static DWC systems (buckets and rectangular boxes), then a grow tower, NFT and RDWC, plus dosing and automatic drain/refill addons. Water safety comes first: nothing it runs may flood the home.
+
+**Status:** the plant app (v1) is built. No node firmware yet. For the grow itself, start with the [Getting started](docs/grow/README.md#getting-started) path or the [Build template](docs/build-template.md).
 
 ## Running the app
 - [Deploying](deploy/README.md): Docker Compose behind a TLS-terminating reverse proxy, backups, upgrades
@@ -30,7 +34,3 @@ Modular ESP32 + MQTT monitoring and control for indoor home hydroponics: static 
 
 ## Designs
 - [App v1 — plant manager](docs/design/2026-11-20-plant-app-v1-design.md) — the first software milestone after the repo scaffold (MA, after M0)
-- [Implementation plans](docs/superpowers/plans/README.md) — app v1 is built in three plans; plans 2 and 3 are written after plan 1 is built
-
-## Plans
-- [Backlog](docs/plans/backlog.md) — addons, future systems, ideas

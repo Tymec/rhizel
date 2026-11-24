@@ -8,7 +8,7 @@ import {
   RuleInputSchema,
   RulePatchSchema,
   SnoozeSchema,
-} from "@hydrocore/shared";
+} from "@rhizel/shared";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { inGroup } from "../activity/context.js";

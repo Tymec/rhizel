@@ -1,4 +1,4 @@
-import { localClock } from "@hydrocore/shared";
+import { localClock } from "@rhizel/shared";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { NotFoundError } from "../errors.js";
@@ -13,7 +13,7 @@ export const exportRoutes: FastifyPluginAsyncZod = async (app) => {
 
   app.get("/api/export.json", async (_req, reply) =>
     reply
-      .header("content-disposition", `attachment; filename="hydro-core-${await day()}.json"`)
+      .header("content-disposition", `attachment; filename="rhizel-${await day()}.json"`)
       .send(await exportAll(app.db, app.config)),
   );
   app.get(
@@ -25,7 +25,7 @@ export const exportRoutes: FastifyPluginAsyncZod = async (app) => {
       const { columns, rows } = await exportRows(app.db, app.config, name as ExportTable);
       return reply
         .type("text/csv; charset=utf-8")
-        .header("content-disposition", `attachment; filename="hydro-core-${name}-${await day()}.csv"`)
+        .header("content-disposition", `attachment; filename="rhizel-${name}-${await day()}.csv"`)
         .send(toCsv(columns, rows));
     },
   );

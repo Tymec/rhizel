@@ -1,4 +1,4 @@
-import { relTime, type TimelineEvent } from "@hydrocore/shared";
+import { relTime, type TimelineEvent } from "@rhizel/shared";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useParams } from "react-router";

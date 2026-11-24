@@ -2,7 +2,7 @@ import { appendFileSync, cpSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { PLANT_ICONS } from "@hydrocore/shared";
+import { PLANT_ICONS } from "@rhizel/shared";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { syncBuiltinSpecies } from "../src/species/sync.js";
 import { makeTestApp, type TestApp } from "./helpers.js";

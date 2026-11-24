@@ -16,7 +16,7 @@ import {
   WATER_RISK_LEVELS,
   type WaterRisk,
   waterRisk,
-} from "@hydrocore/shared";
+} from "@rhizel/shared";
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { changes, record } from "../activity/record.js";
 import { ensureTemplateRules } from "../care/rules.js";

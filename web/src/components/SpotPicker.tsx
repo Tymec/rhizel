@@ -1,4 +1,4 @@
-import type { PlacementTarget } from "@hydrocore/shared";
+import type { PlacementTarget } from "@rhizel/shared";
 import { useMemo, useState } from "react";
 import { useLocations, usePlants, useSpeciesIcons, useSystems, useVessels } from "../api/queries";
 import { strings } from "../strings";

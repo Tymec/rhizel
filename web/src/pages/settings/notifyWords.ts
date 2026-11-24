@@ -1,4 +1,4 @@
-import { type ChannelStatus, localClock, type Topics } from "@hydrocore/shared";
+import { type ChannelStatus, localClock, type Topics } from "@rhizel/shared";
 import { strings } from "../../strings";
 
 const T = strings.notify;

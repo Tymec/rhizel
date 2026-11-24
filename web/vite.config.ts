@@ -7,7 +7,7 @@ import { VitePWA } from "vite-plugin-pwa";
 export default defineConfig({
   resolve: {
     // Bundle the shared package from source; no separate build step for the web app.
-    alias: { "@hydrocore/shared": fileURLToPath(new URL("../packages/shared/src/index.ts", import.meta.url)) },
+    alias: { "@rhizel/shared": fileURLToPath(new URL("../packages/shared/src/index.ts", import.meta.url)) },
   },
   plugins: [
     react(),
@@ -15,8 +15,8 @@ export default defineConfig({
       registerType: "autoUpdate",
       injectRegister: "auto",
       manifest: {
-        name: "hydro-core",
-        short_name: "hydro-core",
+        name: "Rhizel",
+        short_name: "Rhizel",
         description: "Plants, systems and care tasks",
         display: "standalone",
         start_url: "/",

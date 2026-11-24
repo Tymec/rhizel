@@ -1,4 +1,4 @@
-import type { ActivityAction } from "@hydrocore/shared";
+import type { ActivityAction } from "@rhizel/shared";
 import { eq, sql } from "drizzle-orm";
 import { plantHome } from "../care/logs.js";
 import type { Executor } from "../db/client.js";

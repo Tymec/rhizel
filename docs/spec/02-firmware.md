@@ -1,4 +1,4 @@
-# hydro-core — Firmware Spec
+# Rhizel — Firmware Spec
 
 > Status: DRAFT v0.2. Requirement IDs (`FW-xxx-nn`) are referenced from issues, tests and commits. Safety requirements `WS-*` from [06](06-water-safety.md) are binding on firmware.
 
@@ -22,8 +22,8 @@
 
 | ID | Requirement |
 |---|---|
-| FW-BOOT-01 | First boot: captive portal AP `hydrocore-<id>` asking for Wi-Fi + MQTT host, port, user, password and the POSIX TZ string. Stored in NVS. |
-| FW-BOOT-02 | Node ID = `hc-<role>-<last 3 MAC bytes hex>`. It never changes. |
+| FW-BOOT-01 | First boot: captive portal AP `rhizel-<id>` asking for Wi-Fi + MQTT host, port, user, password and the POSIX TZ string. Stored in NVS. |
+| FW-BOOT-02 | Node ID = `rz-<role>-<last 3 MAC bytes hex>`. It never changes. |
 | FW-BOOT-03 | On every MQTT connect: publish `meta` (retained) and `status=online`. The LWT is `offline`. |
 | FW-BOOT-04 | Report the boot reason as an event. |
 | FW-BOOT-05 | **Self-check before arming** (WS-STP-06). Every safety sensor reads valid and the bus is healthy, otherwise the node stays in `SAFE_HOLD`: water movers are inhibited and the node reports why. |
@@ -72,7 +72,7 @@ Every value carries a quality flag: `ok`, `warming_up`, `uncalibrated`, `stale`,
 | FW-ACT-03 | Air pump: 24/7 by default. Cycling is allowed only with off-period ≤ 15 min and duty ≥ 50%. Backed up by the plug's own 15 min re-enable (01 §3). |
 | FW-ACT-04 | Circulating pumps (tower/NFT/RDWC): schedule as continuous, interval (on X / off Y), or night-off window. Flow verification is on whenever the pump is ON. |
 | FW-ACT-05 | Min switch interval of 10 s per actuator. |
-| FW-JOB-01 | **Jobs** are the unit of work for addons (`dose`, `drain`, `fill`, `change`, `top_up`, `prime`). A job has an id, state (`queued → running → done / failed / cancelled`), progress (ml or L), and a reason on failure. One job per water mover at a time. Each mover publishes its latest job, retained, on `hydrocore/<id>/job/<mover>` (03 §3). |
+| FW-JOB-01 | **Jobs** are the unit of work for addons (`dose`, `drain`, `fill`, `change`, `top_up`, `prime`). A job has an id, state (`queued → running → done / failed / cancelled`), progress (ml or L), and a reason on failure. One job per water mover at a time. Each mover publishes its latest job, retained, on `rhizel/<id>/job/<mover>` (03 §3). |
 | FW-JOB-02 | Every job checks the interlocks **before start and continuously while running**. Any interlock → immediate stop, `failed` with the reason. |
 | FW-JOB-03 | Jobs are not resumed after a reboot. A job interrupted by a reboot is reported as `failed: reboot`. The server decides whether to retry. |
 | FW-JOB-04 | Addon run levels (WS-VER-03): `simulate` (logs what it would do, pumps stay off), `confirm` (needs a per-job `approve` cmd), `auto`. Set by config, default `simulate`. |
@@ -108,7 +108,7 @@ Every value carries a quality flag: `ok`, `warming_up`, `uncalibrated`, `stale`,
 | FW-SAFE-07 | Bus latching follows WS-BUS-05: members latch only their own sources. The master latches every trip it sees while supplying the loop, persists the latch in NVS, and re-powers the loop after boot only if no latch is stored. After re-powering following an ack, a loop that a member still holds low shows TRIPPED but does not latch the master again; the master latches again only on a new trip after the loop has been healthy. **Exception:** a trip from a tray in maintenance mode is latched by neither the source nor the master; it clears once the probe reads dry for ≥ 10 s (WS-MNT-02). |
 | FW-SAFE-08 | Cap raises (WS-STP-02) are held as *pending* until the node's **external button** (GPIO27, 01 §1) is pressed within 60 s. Lowering applies immediately. |
 | FW-SAFE-09 | Lights (rack node): only a **floor-sentinel** trip turns the light plugs off. When the trip clears, every light group returns to its schedule (on if inside the photoperiod). |
-| FW-SAFE-10 | The rack node learns its rack members from a `rack_peers` list in its `config/desired` (the server derives it from the rack assignment) and subscribes to their `job/+` topics (03 §1 ACL) and **refuses OTA and planned reboots while any of them reports a job in state `running`** (WS-BUS-06). Until it has that list, it refuses while it sees any retained `running` message on `hydrocore/+/job/+`. Either way it ignores `running` jobs from nodes whose `status` is `offline` (stale retained jobs). |
+| FW-SAFE-10 | The rack node learns its rack members from a `rack_peers` list in its `config/desired` (the server derives it from the rack assignment) and subscribes to their `job/+` topics (03 §1 ACL) and **refuses OTA and planned reboots while any of them reports a job in state `running`** (WS-BUS-06). Until it has that list, it refuses while it sees any retained `running` message on `rhizel/+/job/+`. Either way it ignores `running` jobs from nodes whose `status` is `offline` (stale retained jobs). |
 
 ## 7. Persistence (NVS)
 

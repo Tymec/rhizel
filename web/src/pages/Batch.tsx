@@ -1,4 +1,4 @@
-import { relTime } from "@hydrocore/shared";
+import { relTime } from "@rhizel/shared";
 import { useState } from "react";
 import { Link, useParams } from "react-router";
 import { useBatch, useLogCount, useSetBatchStatus, useVessel } from "../api/propagationQueries";

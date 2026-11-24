@@ -1,4 +1,4 @@
-import type { ActivityAction, ActivityEntry, CareKind } from "@hydrocore/shared";
+import type { ActivityAction, ActivityEntry, CareKind } from "@rhizel/shared";
 import { strings } from "../strings";
 import { kindLabel } from "./care/careWords";
 

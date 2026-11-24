@@ -1,4 +1,4 @@
-import type { Location, PlantView, SystemView, VesselView } from "@hydrocore/shared";
+import type { Location, PlantView, SystemView, VesselView } from "@rhizel/shared";
 import { describe, expect, it } from "vitest";
 import { buildPicker, placeLabel } from "../src/components/spotPicker";
 import { plant, ROOM, SYS_ID, system, VESSEL_ID, vessel } from "./fixtures";

@@ -1,4 +1,4 @@
-import { type CareKind, relTime, type TimelineEvent } from "@hydrocore/shared";
+import { type CareKind, relTime, type TimelineEvent } from "@rhizel/shared";
 import type { CSSProperties } from "react";
 import { strings } from "../strings";
 import { CARE_ICON } from "./care/careWords";

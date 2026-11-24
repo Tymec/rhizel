@@ -1,4 +1,4 @@
-import type { CareData, CareKind } from "@hydrocore/shared";
+import type { CareData, CareKind } from "@rhizel/shared";
 import { useState } from "react";
 import { type Scope, useCareLog, useLatestReadings } from "../../api/careQueries";
 import { useSystem } from "../../api/queries";
@@ -42,7 +42,7 @@ export function CareSheet({ open, scope, kind, place, text, prefill, onClose, on
   );
 }
 
-const PRODUCT_KEY = "hc-last-product";
+const PRODUCT_KEY = "rz-last-product";
 const lastProduct = () => {
   try {
     return localStorage.getItem(PRODUCT_KEY) ?? "";

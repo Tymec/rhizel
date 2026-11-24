@@ -1,4 +1,4 @@
-import { addDays } from "@hydrocore/shared";
+import { addDays } from "@rhizel/shared";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -132,7 +132,7 @@ describe("Today", () => {
     setup();
     await user.click(await screen.findByRole("button", { name: strings.today.byTask }));
     expect(await screen.findByRole("region", { name: strings.careKinds.top_up })).toBeInTheDocument();
-    expect(localStorage.getItem("hc-today-group")).toBe("task");
+    expect(localStorage.getItem("rz-today-group")).toBe("task");
   });
 
   it("all done shows the empty state", async () => {

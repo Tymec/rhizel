@@ -1,4 +1,4 @@
-import type { SystemView } from "@hydrocore/shared";
+import type { SystemView } from "@rhizel/shared";
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { useCreateRack, useDeleteLocation, useLocation, useRacks, useSystems, useVessels } from "../api/queries";

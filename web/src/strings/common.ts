@@ -1,5 +1,5 @@
 export const common = {
-  appName: "hydro-core",
+  appName: "Rhizel",
   breadcrumb: "Breadcrumb",
   nav: {
     today: "Today",

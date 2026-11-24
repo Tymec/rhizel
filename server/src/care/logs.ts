@@ -8,7 +8,7 @@ import {
   READING_METRICS,
   RESERVOIR_KINDS,
   type ReadingInput,
-} from "@hydrocore/shared";
+} from "@rhizel/shared";
 import { and, desc, eq, inArray, isNull } from "drizzle-orm";
 import { currentActor } from "../activity/context.js";
 import { placeOf, record } from "../activity/record.js";

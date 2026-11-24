@@ -11,7 +11,7 @@ import {
   type Species,
   type SpeciesStage,
   startingStage,
-} from "@hydrocore/shared";
+} from "@rhizel/shared";
 import { and, asc, count, desc, eq, inArray, isNull, ne, type SQL, sql } from "drizzle-orm";
 import { changes, placeOf, record } from "../activity/record.js";
 import type { Db, Executor, Tx } from "../db/client.js";

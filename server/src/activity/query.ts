@@ -5,7 +5,7 @@ import type {
   ActivityQuery,
   ActorType,
   TimelineEvent,
-} from "@hydrocore/shared";
+} from "@rhizel/shared";
 import { and, count, desc, eq, inArray, type SQL, sql } from "drizzle-orm";
 import type { Config } from "../config.js";
 import { type Executor, isUuid } from "../db/client.js";

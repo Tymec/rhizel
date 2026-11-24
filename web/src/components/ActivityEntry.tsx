@@ -1,4 +1,4 @@
-import type { ActivityEntry } from "@hydrocore/shared";
+import type { ActivityEntry } from "@rhizel/shared";
 import { Link } from "react-router";
 import { useActivityGroup } from "../api/activityQueries";
 import { strings } from "../strings";

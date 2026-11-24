@@ -1,4 +1,4 @@
-import type { HeartbeatInput, HeartbeatView } from "@hydrocore/shared";
+import type { HeartbeatInput, HeartbeatView } from "@rhizel/shared";
 import { useState } from "react";
 import { usePingHeartbeat, useSaveHeartbeat } from "../../../api/notifyQueries";
 import { MiniStepper } from "../../../components/MiniStepper";

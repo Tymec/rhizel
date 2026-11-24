@@ -1,4 +1,4 @@
-import type { PlantIconName } from "@hydrocore/shared";
+import type { PlantIconName } from "@rhizel/shared";
 import { PlantGlyph } from "./icons";
 
 type Props = { icon: PlantIconName; photoUrl?: string | null; size?: 46 | 72; dot?: boolean; label: string };

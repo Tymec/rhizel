@@ -1,4 +1,4 @@
-import { harvestWeeks, lastWeeks, relTime } from "@hydrocore/shared";
+import { harvestWeeks, lastWeeks, relTime } from "@rhizel/shared";
 import type { ReactNode } from "react";
 import type { useHarvests } from "../../api/plantQueries";
 import { CountUp } from "../../components/CountUp";

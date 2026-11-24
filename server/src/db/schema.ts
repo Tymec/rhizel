@@ -19,7 +19,7 @@ import {
   VESSEL_MEDIA,
   VESSEL_STATUSES,
   WATER_RISK_LEVELS,
-} from "@hydrocore/shared";
+} from "@rhizel/shared";
 import { type SQL, sql } from "drizzle-orm";
 import {
   type AnyPgColumn,

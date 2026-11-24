@@ -1,4 +1,4 @@
-import { SettingsPatchSchema } from "@hydrocore/shared";
+import { SettingsPatchSchema } from "@rhizel/shared";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { getSettings, patchSettings } from "./service.js";
 

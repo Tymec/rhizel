@@ -1,4 +1,4 @@
-import { CREATABLE_TYPES, type CreatableType, initialStatus, siteKeys, waterRisk } from "@hydrocore/shared";
+import { CREATABLE_TYPES, type CreatableType, initialStatus, siteKeys, waterRisk } from "@rhizel/shared";
 import { useNavigate, useSearchParams } from "react-router";
 import { useCreateSystem, useLocations, useRacks } from "../api/queries";
 import { SelectField, TextArea, TextField } from "../components/fields";

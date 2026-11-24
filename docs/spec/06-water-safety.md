@@ -1,4 +1,4 @@
-# hydro-core — Water Safety Spec
+# Rhizel — Water Safety Spec
 
 > Status: DRAFT v0.2. **This document overrides all others.** Requirement IDs are `WS-<area>-nn`. No growing system or addon gets built unless it meets every requirement that applies to it.
 
@@ -88,7 +88,7 @@ Containment is **tiered by risk**. What a system needs depends on what can actua
 | WS-DET-05 | Unexpected level change: a reservoir level dropping faster than evaporation and uptake can explain, while no drain job runs, raises a `suspected_leak` warning (server-side, once continuous level exists). |
 | WS-DET-06 | Every water mover has a **run verification**: a flow sensor (litre-scale) or a stall/current check, so "pump on but no flow" and "flow while it should be off" both raise faults. |
 | WS-DET-07 | **Sump draw-down check (local, on the circulator node):** after a pump starts, the sump level may drop only by the known in-transit volume (± margin) within the fill time. Dropping further while the pump runs = water is going somewhere it shouldn't (a sprayed hose, a blocked return overflowing) → pump stops and the bus trips. With level switches only, `level_low` reached while pumping with a full sump at start = trip. Continuous level (M8) makes this precise. |
-| WS-DET-08 | An **independent battery water alarm** on the floor next to the rack, with no connection to any hydro-core electronics. It is the last line of defence while the server, the rack node or the power is down. **Required from phase 1.** |
+| WS-DET-08 | An **independent battery water alarm** on the floor next to the rack, with no connection to any Rhizel electronics. It is the last line of defence while the server, the rack node or the power is down. **Required from phase 1.** |
 | WS-DET-09 | **Interim detection, until the rack node with the tray leak probes is commissioned (M3):** systems at water-risk level `static` may run with their T1 trays (WS-CON-01), the WS-VER-01 wet test passed, the WS-DET-08 battery floor alarm, and a care task "check that every tray is dry" every 2 days. During this period there are no water movers, no automatic filling and no `active`-level systems. WS-DET-01, WS-DET-02 and WS-ALR-01 apply from M3 on. **A `static` system that no rack node covers** (e.g. one off the rack) **stays under these terms permanently**: a tray, the wet test, its own battery water alarm in or next to its tray, and the tray-dry care task, until a node with a leak probe covers it. |
 
 ## 4. Stop — local interlocks and the safety bus

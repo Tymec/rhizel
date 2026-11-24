@@ -5,7 +5,7 @@ import {
   type PushDeviceInput,
   type PushResubscribe,
   type Topics,
-} from "@hydrocore/shared";
+} from "@rhizel/shared";
 import { eq, sql } from "drizzle-orm";
 import webpush from "web-push";
 import { changes, record } from "../activity/record.js";
@@ -28,7 +28,7 @@ export async function vapidKeys(db: Executor): Promise<Vapid> {
 
 /** web-push wants an https URL or a mailto: as the subject; a plain-http dev address gets a placeholder. */
 const subjectOf = (config: Config) =>
-  config.publicBaseUrl.startsWith("https://") ? config.publicBaseUrl : "mailto:hydro-core@localhost";
+  config.publicBaseUrl.startsWith("https://") ? config.publicBaseUrl : "mailto:rhizel@localhost";
 
 export async function addDevice(db: Executor, input: PushDeviceInput): Promise<string> {
   const values = { endpoint: input.endpoint, p256dh: input.keys.p256dh, auth: input.keys.auth, label: input.label };

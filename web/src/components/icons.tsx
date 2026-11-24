@@ -1,4 +1,4 @@
-import type { PlantIconName } from "@hydrocore/shared";
+import type { PlantIconName } from "@rhizel/shared";
 
 /** One stroke set: 24 px grid, 1.8 stroke, round caps (UI design §3.4). */
 const UI = {

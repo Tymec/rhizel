@@ -1,6 +1,6 @@
 # MB — Assistant (MCP) + activity log (design)
 
-> Status: **Approved** (2026-11-24) after a builder check. Mockups: Design canvas "hydro-core — Assistants & Activity". Milestone **MB** in [05-roadmap](../spec/05-roadmap.md).
+> Status: **Approved** (2026-11-24) after a builder check. Mockups: Design canvas "Rhizel — Assistants & Activity". Milestone **MB** in [05-roadmap](../spec/05-roadmap.md).
 > Built as two plans, in order: **MB-1 activity log**, then **MB-2 keys + Assistants + MCP**.
 
 ## 1. Intent
@@ -11,7 +11,7 @@ bedroom on the rack, with 1 net pot for a chilli"*. Claude should act on that **
 shows in the plant's history, updates Today and goes through the same checks as a tap in the app. On top of single
 actions, Claude can **walk the owner through a procedure** (setting up a new system and its leak test, the weekly
 maintenance), reading our own grow guides and safety rules rather than generic internet advice. In effect, a
-hydro_core agent.
+Rhizel agent.
 
 The moment something other than the owner can change data, the owner needs to see **who did what, and why**. The
 same need grows later: when the doser (M9) does something unexpected, like dosing 5× what it should, the owner must
@@ -160,8 +160,8 @@ later clean-up, not part of MB.
 ```
 access_key(id uuid, name text, prefix text, hash text, scopes text[], created_at, last_used_at?, revoked_at?)
 ```
-- Format `hc_` + 32 random bytes (base64url). Stored as **SHA-256** (the key is long and random, so a slow hash adds
-  nothing); `prefix` = the first 8 characters after `hc_`, shown in the list so the owner can tell keys apart.
+- Format `rz_` + 32 random bytes (base64url). Stored as **SHA-256** (the key is long and random, so a slow hash adds
+  nothing); `prefix` = the first 8 characters after `rz_`, shown in the list so the owner can tell keys apart.
 - Scopes: `mcp` now. `api` and `plugin` are reserved for MD; MB rejects them.
 - Revoking is immediate; revoked keys stay listed (greyed) so old activity entries still name them. Names are unique
   among keys that aren't revoked.
@@ -172,12 +172,12 @@ access_key(id uuid, name text, prefix text, hash text, scopes text[], created_at
 - The list: name, "made 24 Nov", "last used 2 h ago" or "never", the prefix. A row opens a sheet with **Revoke**.
 - **New key:** a name ("Claude Code on PC") → the key, shown once, with a Copy button and the ready command, with
   this server's address filled in from the page's own origin:
-  `claude mcp add --transport http hydro <origin>/mcp --header "Authorization: Bearer hc_…"`.
+  `claude mcp add --transport http rhizel <origin>/mcp --header "Authorization: Bearer rz_…"`.
   Closing the sheet warns once that the key can't be shown again.
 
 ### 6.3 The endpoint
 - `POST /mcp` (and `GET`/`DELETE` as the transport needs), registered **outside `/api/`**, so the session guard
-  doesn't apply. Its own check: `Authorization: Bearer hc_…`, an unrevoked key with the `mcp` scope, else 401. **A
+  doesn't apply. Its own check: `Authorization: Bearer rz_…`, an unrevoked key with the `mcp` scope, else 401. **A
   session cookie alone never authorises `/mcp`.**
 - If a request carries an `Origin` header that isn't this server's own origin, reject it (DNS-rebinding protection,
   as the MCP spec recommends). Claude Code sends none.

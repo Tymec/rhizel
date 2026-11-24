@@ -1,4 +1,4 @@
-import { daysBetween, type PlantView, relTime, type SystemView, type VesselView } from "@hydrocore/shared";
+import { daysBetween, type PlantView, relTime, type SystemView, type VesselView } from "@rhizel/shared";
 import { type CSSProperties, useState } from "react";
 import { Link } from "react-router";
 import { type CareSummary, useCareSummary } from "../api/careQueries";

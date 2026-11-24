@@ -1,4 +1,4 @@
-import { harvestStats } from "@hydrocore/shared";
+import { harvestStats } from "@rhizel/shared";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { makeTestApp, type TestApp } from "./helpers.js";
 

@@ -1,4 +1,4 @@
-import { covers, digestMessage, digestTimeFor, inQuietHours, localClock } from "@hydrocore/shared";
+import { covers, digestMessage, digestTimeFor, inQuietHours, localClock } from "@rhizel/shared";
 import { eq, sql } from "drizzle-orm";
 import { listTasks } from "../care/tasks.js";
 import type { Config } from "../config.js";

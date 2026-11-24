@@ -1,4 +1,4 @@
-import { HHMM, type Topics } from "@hydrocore/shared";
+import { HHMM, type Topics } from "@rhizel/shared";
 import { type ReactNode, useEffect, useId, useState } from "react";
 import { Icon } from "../../../components/icons";
 import { strings } from "../../../strings";

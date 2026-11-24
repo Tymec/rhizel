@@ -1,4 +1,4 @@
-import type { TargetView, Topics } from "@hydrocore/shared";
+import type { TargetView, Topics } from "@rhizel/shared";
 import { useState } from "react";
 import { useAddTarget, usePatchTarget, useRemoveTarget, useTestTarget } from "../../../api/notifyQueries";
 import { Icon } from "../../../components/icons";

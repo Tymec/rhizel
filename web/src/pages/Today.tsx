@@ -1,4 +1,4 @@
-import { daysBetween, dueText, type TaskView, todayIn } from "@hydrocore/shared";
+import { daysBetween, dueText, type TaskView, todayIn } from "@rhizel/shared";
 import { type CSSProperties, useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { useSettings, useTaskAction, useTasks, useUndoCare } from "../api/careQueries";
@@ -32,7 +32,7 @@ export function Today() {
   const tasks = useTasks(2);
   const settings = useSettings();
   const wide = useWide();
-  const [group, setGroup] = useStoredChoice<"time" | "task">("hc-today-group", "time");
+  const [group, setGroup] = useStoredChoice<"time" | "task">("rz-today-group", "time");
   const [quick, setQuick] = useState(false);
   // The logging sheet lives here, not in the row: the row leaves the list as soon as the save starts,
   // and a failed save must keep the sheet open with its values.

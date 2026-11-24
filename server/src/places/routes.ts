@@ -11,7 +11,7 @@ import {
   SystemInputSchema,
   SystemPatchSchema,
   SystemQuerySchema,
-} from "@hydrocore/shared";
+} from "@rhizel/shared";
 import { and, asc, count, eq, ne, type SQL, sql } from "drizzle-orm";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";

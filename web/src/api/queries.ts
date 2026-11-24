@@ -13,12 +13,12 @@ import type {
   SystemPatch,
   SystemView,
   VesselView,
-} from "@hydrocore/shared";
+} from "@rhizel/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { apiFetch } from "./client";
 
-export type { SpeciesView } from "@hydrocore/shared";
+export type { SpeciesView } from "@rhizel/shared";
 
 export const keys = {
   me: ["me"] as const,

@@ -1,4 +1,4 @@
-import type { PlantView } from "@hydrocore/shared";
+import type { PlantView } from "@rhizel/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, renderHook } from "@testing-library/react";
 import type { ReactNode } from "react";

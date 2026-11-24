@@ -1,13 +1,13 @@
 {
-  "name": "hydro-core",
+  "name": "rhizel",
   "private": true,
   "type": "module",
   "engines": {
     "node": ">=22 <23"
   },
   "scripts": {
-    "dev": "pnpm --parallel -F @hydrocore/server -F @hydrocore/web dev",
-    "dev:db": "docker run --rm -d --name hydro-dev-db -e POSTGRES_PASSWORD=dev -p 55432:5432 -v hydro-dev-db:/var/lib/postgresql/data timescale/timescaledb:2.32.1-pg16",
+    "dev": "pnpm --parallel -F @rhizel/server -F @rhizel/web dev",
+    "dev:db": "docker run --rm -d --name rhizel-dev-db -e POSTGRES_PASSWORD=dev -p 55432:5432 -v rhizel-dev-db:/var/lib/postgresql/data timescale/timescaledb:2.32.1-pg16",
     "typecheck": "pnpm -r typecheck",
     "test": "pnpm -r test",
     "build": "pnpm -r build",

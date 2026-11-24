@@ -1,4 +1,4 @@
-import { inQuietHours, SETTINGS_DEFAULTS } from "@hydrocore/shared";
+import { inQuietHours, SETTINGS_DEFAULTS } from "@rhizel/shared";
 import { usePatchSettings, useSettings } from "../../api/careQueries";
 import { useNotify } from "../../api/notifyQueries";
 import { MiniStepper } from "../../components/MiniStepper";

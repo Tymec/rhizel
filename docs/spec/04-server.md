@@ -1,4 +1,4 @@
-# hydro-core — Server & Web UI Spec
+# Rhizel — Server & Web UI Spec
 
 > Status: DRAFT v0.3 (2026-11-20). Milestone **MA (app v1)** builds the parts that need no node first: locations, plants, propagation, species, photos, care tasks, manual logs and notifications. Full design: [app v1 design](../design/2026-11-20-plant-app-v1-design.md).
 
@@ -27,7 +27,7 @@ Node 22 LTS, TypeScript, Fastify, MQTT.js, Drizzle on Postgres/Timescale. Domain
 
 | Module | Responsibility |
 |---|---|
-| `ingest` | Subscribe `hydrocore/#`, validate (invalid → log + counter, never crash), write samples, live cache, WS fan-out |
+| `ingest` | Subscribe `rhizel/#`, validate (invalid → log + counter, never crash), write samples, live cache, WS fan-out |
 | `registry` | Nodes, entities, meta history, adoption. Retiring a node clears its retained `job/+` messages. |
 | `model` | Physical model: **locations (rooms)**, racks, systems (from templates), reservoirs, sites, tanks, **bindings** (07 §1) |
 | `plants` | Plants, placements, stage history, journal, health issues + treatments, health score, harvests + stats (07 §1b) |
@@ -201,7 +201,7 @@ React + Vite, TanStack Query, uPlot. Live updates over WebSocket. Mobile-first, 
 
 ## 8. Security
 
-**Threat model.** One user, home network only, no internet exposure (remote access through a VPN). The network itself is **not trusted**: another service on it (a media server, a NAS app, a smart TV) can be compromised and used to reach hydro-core. The goal is that someone on the network, or even inside the server, can't flood the home or hurt the plants beyond what the hardware allows.
+**Threat model.** One user, home network only, no internet exposure (remote access through a VPN). The network itself is **not trusted**: another service on it (a media server, a NAS app, a smart TV) can be compromised and used to reach Rhizel. The goal is that someone on the network, or even inside the server, can't flood the home or hurt the plants beyond what the hardware allows.
 
 **1. Safety is local (00 R1).** This carries most of the weight. Everything that moves water has hard caps in the node's firmware (max run time, ml per dose and per 24 h, min interval; WS-STP-02). The network can only *lower* a cap. *Raising* one needs the node's physical button within 60 s. Interlocks and leak sensors are wired to the node or the safety bus, and there is no "force" command (WS-STP-07). A compromised server or broker can at worst dose up to the existing caps or switch lights and plug loads on and off. That is annoying, not a flood.
 

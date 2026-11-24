@@ -1,4 +1,4 @@
-import type { ActivityPage, ActorType } from "@hydrocore/shared";
+import type { ActivityPage, ActorType } from "@rhizel/shared";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { apiFetch } from "./client";
 
