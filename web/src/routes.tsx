@@ -7,6 +7,7 @@ import { errorText } from "./components/SaveForm";
 import { OpenSearch, SearchDialog } from "./components/SearchDialog";
 import { SideNav } from "./components/SideNav";
 import { Skeleton } from "./components/Skeleton";
+import { WhatsNew } from "./components/WhatsNew";
 import { Activity } from "./pages/Activity";
 import { AddPlant } from "./pages/AddPlant";
 import { Batch } from "./pages/Batch";
@@ -80,6 +81,7 @@ export function Shell() {
         </main>
         {!wide && <BottomNav />}
       </div>
+      {me.isSuccess && <WhatsNew />}
       {wide && me.isSuccess && <SearchDialog open={searching} onClose={() => setSearching(false)} />}
     </OpenSearch.Provider>
   );
@@ -120,6 +122,7 @@ export const router = createBrowserRouter([
       { path: "/settings/species", element: <Settings section="species" /> },
       { path: "/settings/assistants", element: <Settings section="assistants" /> },
       { path: "/settings/export", element: <Settings section="export" /> },
+      { path: "/settings/changelog", element: <Settings section="general" page="changelog" /> },
       { path: "/settings/species/new", element: <NewSpecies /> },
       { path: "/settings/species/:id", element: <SpeciesDetail /> },
       { path: "*", element: <NotFound /> },

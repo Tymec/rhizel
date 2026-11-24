@@ -345,3 +345,66 @@
   border-radius: 999px;
   font-size: 15px;
 }
+
+/* About (Settings › General), the changelog and "What's new" (design: versioning). */
+.settings-group-title {
+  margin: 12px 0 0;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.version-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.version-dot {
+  width: 8px;
+  height: 8px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.release {
+  display: grid;
+  gap: 10px;
+}
+.release-upcoming {
+  background: var(--soft);
+}
+.release + .release {
+  padding-top: 0;
+}
+.release-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+.release-version {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+}
+.release-items {
+  margin: 0;
+  padding-left: 18px;
+  line-height: 1.45;
+}
+.release-items li + li {
+  margin-top: 6px;
+}
+.side-nav-version {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  font-size: 12px;
+  color: var(--muted);
+  text-decoration: none;
+}
+.side-nav-version:hover {
+  color: var(--text);
+}

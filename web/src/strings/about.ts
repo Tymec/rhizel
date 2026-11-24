@@ -1,0 +1,22 @@
+export const about = {
+  about: {
+    title: "About",
+    version: (v: string) => `Version ${v}`,
+    dev: "Development build",
+    isOut: (v: string) => `${v} is out`,
+    ahead: (n: number) => (n === 1 ? "+ 1 change" : `+ ${n} changes`),
+    newer: "Newer version available",
+    changelog: "Changelog",
+    check: "Check for new versions",
+    checkHint: "Once a day, asks GitHub for the latest release. Nothing else is sent.",
+    youAreOn: (what: string) => `You're on ${what}.`,
+    inThisBuild: "In this build",
+    notReleased: "not yet released",
+    noReleases: "No releases yet.",
+    whatsNew: "What's new",
+    updatedTo: (v: string) => `Rhizel was updated to ${v}.`,
+    gotIt: "Got it",
+    fullChangelog: "Full changelog",
+    releaseNotes: "Release notes",
+  },
+} as const;

@@ -1,0 +1,183 @@
+import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { Settings } from "../src/pages/Settings";
+import { Shell } from "../src/routes";
+import { strings } from "../src/strings";
+import { setWide } from "./media";
+import { mockApi, renderAt } from "./render";
+
+// The app's bundled changelog, as a released app would have it.
+vi.mock("../src/changelog", async () => {
+  const { parseChangelog } = await import("@rhizel/shared");
+  return {
+    changelog: parseChangelog(`# Changelog
+
+## Coming next
+
+- Leaving with a key you haven't copied now asks first.
+
+## 0.3.0 — 2026-12-09
+
+- Back up and restore from Settings.
+
+## 0.2.0 — 2026-12-01
+
+- The version and a changelog in Settings.
+
+## 0.1.0 — 2026-11-25
+
+- Plants, rooms and systems.
+`),
+  };
+});
+
+const A = strings.about;
+const about = (over: Record<string, unknown> = {}) => ({
+  version: "0.1.0",
+  commit: "a8337cd",
+  commits_since: 3,
+  seen_version: "0.1.0",
+  latest: null,
+  release_check: false,
+  ...over,
+});
+const settings = (release_check = false) => ({ timezone: "UTC", release_check });
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  setWide(false);
+});
+
+describe("Settings › General › About", () => {
+  const open = () => renderAt(<Settings section="general" />, { path: "/settings/general", url: "/settings/general" });
+
+  it("shows the version, how far past it this build is, and the commit", async () => {
+    mockApi({ "GET /api/about": about(), "GET /api/settings": settings() });
+    open();
+    const row = await screen.findByRole("link", { name: /Version 0\.1\.0/ });
+    expect(row).toHaveTextContent("+ 3 changes · a8337cd");
+    expect(row).toHaveAttribute("href", "/settings/changelog");
+    expect(screen.queryByRole("img", { name: A.newer })).toBeNull();
+  });
+
+  it("a newer release gets a dot and a line; an older or equal one doesn't", async () => {
+    const latest = { version: "0.2.0", url: "https://x/releases/v0.2.0", checked_at: "2026-12-02T08:00:00Z" };
+    mockApi({ "GET /api/about": about({ latest, release_check: true }), "GET /api/settings": settings(true) });
+    open();
+    const row = await screen.findByRole("link", { name: /Version 0\.1\.0/ });
+    expect(row).toHaveTextContent("0.2.0 is out");
+    expect(within(row).getByRole("img", { name: A.newer })).toBeInTheDocument();
+  });
+
+  it("no dot when the check found the version already running", async () => {
+    const latest = { version: "0.1.0", url: "u", checked_at: "2026-12-02T08:00:00Z" };
+    mockApi({ "GET /api/about": about({ latest }), "GET /api/settings": settings(true) });
+    open();
+    const row = await screen.findByRole("link", { name: /Version 0\.1\.0/ });
+    expect(row).not.toHaveTextContent("is out");
+    expect(screen.queryByRole("img", { name: A.newer })).toBeNull();
+  });
+
+  it("a dev build says so", async () => {
+    mockApi({
+      "GET /api/about": about({ version: "dev", commit: null, commits_since: 0 }),
+      "GET /api/settings": settings(),
+    });
+    open();
+    expect(await screen.findByRole("link", { name: new RegExp(A.dev) })).toBeInTheDocument();
+  });
+
+  it("the switch turns the release check on", async () => {
+    const user = userEvent.setup();
+    const calls = mockApi({
+      "GET /api/about": about(),
+      "GET /api/settings": settings(),
+      "PATCH /api/settings": settings(true),
+    });
+    open();
+    const sw = await screen.findByRole("switch", { name: A.check });
+    expect(sw).toHaveAttribute("aria-checked", "false");
+    await user.click(sw);
+    await waitFor(() => expect(calls.find((c) => c.method === "PATCH")?.body).toEqual({ release_check: true }));
+  });
+});
+
+describe("Changelog page", () => {
+  const open = () =>
+    renderAt(<Settings section="general" page="changelog" />, {
+      path: "/settings/changelog",
+      url: "/settings/changelog",
+    });
+
+  it("lists releases newest first, and this build's unreleased lines when it's ahead", async () => {
+    mockApi({ "GET /api/about": about({ version: "0.3.0" }), "GET /api/settings": settings() });
+    open();
+    expect(await screen.findByRole("heading", { name: A.changelog })).toBeInTheDocument();
+    expect(await screen.findByText(/You.re on 0\.3\.0 \+ 3 changes \(a8337cd\)/)).toBeInTheDocument();
+    const inBuild = screen.getByRole("region", { name: A.inThisBuild });
+    expect(inBuild).toHaveTextContent("Leaving with a key you haven't copied now asks first.");
+    const versions = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
+    expect(versions).toEqual([A.inThisBuild, "0.3.0", "0.2.0", "0.1.0"]);
+    expect(screen.getByText("9 Dec 2026")).toBeInTheDocument();
+  });
+
+  it("a build at its release has no unreleased card", async () => {
+    mockApi({ "GET /api/about": about({ version: "0.3.0", commits_since: 0 }), "GET /api/settings": settings() });
+    open();
+    await screen.findByRole("heading", { name: "0.3.0" });
+    expect(screen.queryByRole("region", { name: A.inThisBuild })).toBeNull();
+  });
+});
+
+describe("What's new", () => {
+  const shell = (over: Record<string, unknown>) => {
+    const calls = mockApi({
+      "GET /api/auth/me": { ok: true },
+      "GET /api/about": about(over),
+      "POST /api/about/seen": undefined,
+    });
+    renderAt(<Shell />, { path: "/", url: "/" });
+    return calls;
+  };
+
+  it("after an upgrade: every release since the last seen, newest first; Got it records it", async () => {
+    const user = userEvent.setup();
+    const calls = shell({ version: "0.3.0", seen_version: "0.1.0", commits_since: 0 });
+    const sheet = await screen.findByRole("dialog", { name: A.whatsNew });
+    expect(sheet).toHaveTextContent(A.updatedTo("0.3.0"));
+    expect(
+      within(sheet)
+        .getAllByRole("heading", { level: 3 })
+        .map((h) => h.textContent),
+    ).toEqual(["0.3.0", "0.2.0"]);
+    expect(sheet).toHaveTextContent("Back up and restore from Settings.");
+    expect(sheet).not.toHaveTextContent("Plants, rooms and systems.");
+    await user.click(within(sheet).getByRole("button", { name: A.gotIt }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(calls.some((c) => c.method === "POST" && c.path === "/api/about/seen")).toBe(true);
+  });
+
+  it("nothing when already seen or on a dev build", async () => {
+    shell({ version: "0.3.0", seen_version: "0.3.0" });
+    await screen.findByRole("navigation", { name: "Main" });
+    await new Promise((r) => setTimeout(r, 50));
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+});
+
+describe("sidebar", () => {
+  it("shows the version under Activity, linking to the changelog, with a dot when a newer one is out", async () => {
+    setWide(true);
+    const latest = { version: "0.4.0", url: "u", checked_at: "2026-12-10T08:00:00Z" };
+    mockApi({
+      "GET /api/auth/me": { ok: true },
+      "GET /api/about": about({ version: "0.3.0", seen_version: "0.3.0", latest }),
+    });
+    renderAt(<Shell />, { path: "/", url: "/" });
+    const nav = await screen.findByRole("navigation", { name: "Main" });
+    const link = await within(nav).findByRole("link", { name: /v0\.3\.0/ });
+    expect(link).toHaveAttribute("href", "/settings/changelog");
+    expect(within(link).getByRole("img", { name: A.newer })).toBeInTheDocument();
+  });
+});

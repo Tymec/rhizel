@@ -1,13 +1,16 @@
 import { useState } from "react";
-import { NavLink } from "react-router";
+import { Link, NavLink } from "react-router";
+import { useAbout } from "../api/aboutQueries";
+import { newerRelease, VersionDot } from "../pages/settings/About";
 import { strings } from "../strings";
 import { QuickLog } from "./care/QuickLog";
 import { Icon } from "./icons";
 import { NAV_ITEMS, useDueCount } from "./navItems";
 
-/** Wide-screen navigation (UI design §11.1): the app mark, Quick log, the five destinations. */
+/** Wide-screen navigation (UI design §11.1): the app mark, Quick log, the five destinations, the version. */
 export function SideNav() {
   const due = useDueCount();
+  const about = useAbout().data;
   const [quick, setQuick] = useState(false);
   return (
     <nav className="side-nav" aria-label="Main">
@@ -45,6 +48,12 @@ export function SideNav() {
         <Icon name="history" size={21} />
         <span>{strings.activity.title}</span>
       </NavLink>
+      {about && (
+        <Link to="/settings/changelog" className="side-nav-version">
+          {about.version === "dev" ? strings.about.dev : `v${about.version}`}
+          {newerRelease(about) && <VersionDot />}
+        </Link>
+      )}
       <QuickLog open={quick} onClose={() => setQuick(false)} />
     </nav>
   );

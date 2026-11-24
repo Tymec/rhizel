@@ -7,6 +7,7 @@ import { PageTitle, TopBar } from "../components/kit";
 import { strings } from "../strings";
 import { useWide } from "../useWide";
 import { SpeciesList } from "./Species";
+import { Changelog } from "./settings/About";
 import { Assistants } from "./settings/Assistants";
 import { Export } from "./settings/Export";
 import { General } from "./settings/General";
@@ -26,15 +27,27 @@ const SECTIONS: { key: SettingsSection; icon: IconName }[] = [
  * Settings is a list of sections. Phone: the list, and each section its own page with a back link.
  * Wide: the list on the left and the section (General by default) on the right.
  */
-export function Settings({ section }: { section?: SettingsSection }) {
+export function Settings({ section, page }: { section?: SettingsSection; page?: "changelog" }) {
   const wide = useWide();
+  // A page inside a section (General › Changelog): the section stays current in the list.
+  const body =
+    page === "changelog" ? (
+      <SectionPage
+        title={strings.about.changelog}
+        backTo="/settings/general"
+        backLabel={strings.settings.sections.general}
+      >
+        <Changelog />
+      </SectionPage>
+    ) : null;
   if (wide)
     return (
       <div className="settings-split">
         <SectionList current={section ?? "general"} />
-        <Section name={section ?? "general"} />
+        {body ?? <Section name={section ?? "general"} />}
       </div>
     );
+  if (body) return body;
   if (!section)
     return (
       <section className="page page-narrow stack">
@@ -62,11 +75,21 @@ function Section({ name }: { name: SettingsSection }) {
 }
 
 /** A section's page: on the phone a back link to Settings above the title. */
-export function SectionPage({ title, children }: { title: string; children: ReactNode }) {
+export function SectionPage({
+  title,
+  children,
+  backTo = "/settings",
+  backLabel = strings.pages.settings,
+}: {
+  title: string;
+  children: ReactNode;
+  backTo?: string;
+  backLabel?: string;
+}) {
   const wide = useWide();
   return (
     <section className="page page-narrow stack">
-      {!wide && <TopBar backTo="/settings" backLabel={strings.pages.settings} />}
+      {!wide && <TopBar backTo={backTo} backLabel={backLabel} />}
       <PageTitle title={title} />
       {children}
     </section>

@@ -5,8 +5,9 @@ import { errorText } from "../../components/SaveForm";
 import { useToast } from "../../components/Toast";
 import { strings } from "../../strings";
 import { APPEARANCES, type Appearance, getAppearance, setAppearance } from "../../theme";
+import { AboutGroup } from "./About";
 
-/** Appearance (this device) and the home timezone. */
+/** Appearance (this device), the home timezone, and About (version, changelog, release check). */
 export function General() {
   const [appearance, setChoice] = useState<Appearance>(getAppearance);
   const choose = (a: Appearance) => {
@@ -25,6 +26,7 @@ export function General() {
         />
       </div>
       <TimezoneRow />
+      <AboutGroup />
     </>
   );
 }
