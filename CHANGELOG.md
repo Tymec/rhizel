@@ -2,6 +2,7 @@
 
 ## Coming next
 
+- Rhizel backs itself up every night, and a new Rhizel can be restored from a backup in Settings › Data.
 - Moving a plant you just added to its next stage no longer fails in the first hour or two after midnight.
 
 ## 0.1.0 — 2026-11-24

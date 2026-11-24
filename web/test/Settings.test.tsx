@@ -87,8 +87,20 @@ describe("Settings", () => {
   });
 
   it("export links", async () => {
-    renderAt(<Settings section="export" />, { path: "/settings/export", url: "/settings/export" });
-    const json = screen.getByRole("link", { name: /Everything \(JSON\)/ });
+    mockApi({
+      "GET /api/backups": {
+        dir: "/data/backups",
+        time: "03:30",
+        keep: 14,
+        last: null,
+        running: false,
+        files: [],
+        empty: false,
+      },
+      "GET /api/settings": { timezone: "UTC", backup_time: "03:30", backup_keep: 14 },
+    });
+    renderAt(<Settings section="data" />, { path: "/settings/data", url: "/settings/data" });
+    const json = await screen.findByRole("link", { name: /Everything \(JSON\)/ });
     expect(json).toHaveAttribute("href", "/api/export.json");
     expect(json).toHaveAttribute("download");
     const care = screen.getByRole("link", { name: "Care log (CSV)" });
@@ -98,12 +110,12 @@ describe("Settings", () => {
     expect(screen.getByText(strings.exportData.photos)).toBeInTheDocument();
   });
 
-  it("phone: Export is in the section list", () => {
+  it("phone: Data is in the section list", () => {
     mockApi({ "GET /api/notify": notify });
     renderAt(<Settings />, { path: "/settings", url: "/settings" });
     expect(
-      within(screen.getByRole("navigation", { name: strings.pages.settings })).getByRole("link", { name: /Export/ }),
-    ).toHaveAttribute("href", "/settings/export");
+      within(screen.getByRole("navigation", { name: strings.pages.settings })).getByRole("link", { name: /Data/ }),
+    ).toHaveAttribute("href", "/settings/data");
   });
 
   it("PC: Species uses the split header without a redundant Settings back link", async () => {

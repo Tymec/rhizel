@@ -9,18 +9,18 @@ import { useWide } from "../useWide";
 import { SpeciesList } from "./Species";
 import { Changelog } from "./settings/About";
 import { Assistants } from "./settings/Assistants";
-import { Export } from "./settings/Export";
+import { Data } from "./settings/Data";
 import { General } from "./settings/General";
 import { Notifications } from "./settings/Notifications";
 
-export type SettingsSection = "general" | "notifications" | "species" | "assistants" | "export";
+export type SettingsSection = "general" | "notifications" | "species" | "assistants" | "data";
 
 const SECTIONS: { key: SettingsSection; icon: IconName }[] = [
   { key: "general", icon: "settings" },
   { key: "notifications", icon: "bell" },
   { key: "species", icon: "plants" },
   { key: "assistants", icon: "key" },
-  { key: "export", icon: "download" },
+  { key: "data", icon: "download" },
 ];
 
 /**
@@ -69,7 +69,7 @@ function Section({ name }: { name: SettingsSection }) {
     ) : name === "assistants" ? (
       <Assistants />
     ) : (
-      <Export />
+      <Data />
     );
   return <SectionPage title={strings.settings.sections[name]}>{body}</SectionPage>;
 }

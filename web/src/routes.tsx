@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { createBrowserRouter, Link, Outlet, useLocation } from "react-router";
+import { createBrowserRouter, Link, Navigate, Outlet, useLocation } from "react-router";
 import { ApiRequestError } from "./api/client";
 import { useMe } from "./api/queries";
 import { BottomNav } from "./components/BottomNav";
@@ -121,7 +121,9 @@ export const router = createBrowserRouter([
       { path: "/settings/notifications", element: <Settings section="notifications" /> },
       { path: "/settings/species", element: <Settings section="species" /> },
       { path: "/settings/assistants", element: <Settings section="assistants" /> },
-      { path: "/settings/export", element: <Settings section="export" /> },
+      { path: "/settings/data", element: <Settings section="data" /> },
+      // The section was called Export before backups joined it (MI).
+      { path: "/settings/export", element: <Navigate to="/settings/data" replace /> },
       { path: "/settings/changelog", element: <Settings section="general" page="changelog" /> },
       { path: "/settings/species/new", element: <NewSpecies /> },
       { path: "/settings/species/:id", element: <SpeciesDetail /> },

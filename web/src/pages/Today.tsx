@@ -6,6 +6,7 @@ import { CareSheet } from "../components/care/CareSheet";
 import { CARE_ICON, isOneTap, kindLabel } from "../components/care/careWords";
 import { QuickLog } from "../components/care/QuickLog";
 import { Icon } from "../components/icons";
+import { RestoreHint } from "../components/RestoreHint";
 import { Badge, Card, EmptyState, Segmented, useStoredChoice } from "../components/kit";
 import { errorText } from "../components/SaveForm";
 import { Sheet } from "../components/Sheet";
@@ -93,6 +94,7 @@ export function Today() {
           </button>
         )}
       </header>
+      <RestoreHint />
       <Segmented
         label={strings.today.groupBy}
         value={group}

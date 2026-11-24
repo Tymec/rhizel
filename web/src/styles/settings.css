@@ -408,3 +408,104 @@
 .side-nav-version:hover {
   color: var(--text);
 }
+
+/* Settings › Data (MI): backups and restore */
+.backup-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex: none;
+  background: var(--line);
+}
+.backup-dot-ok {
+  background: var(--accent);
+}
+.backup-dot-failed {
+  background: var(--warn);
+}
+.backup-dot-running {
+  background: var(--accent);
+  animation: backup-pulse 1.2s ease-in-out infinite;
+}
+@keyframes backup-pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .backup-dot-running {
+    animation: none;
+  }
+}
+.backup-folder {
+  font-family: ui-monospace, "SFMono-Regular", Menlo, monospace;
+  font-size: 13px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.backup-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.backup-actions > * {
+  flex: 1 1 160px;
+  text-align: center;
+}
+.backup-files {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.backup-files li + li {
+  border-top: 1px solid var(--line);
+}
+.backup-more {
+  width: 100%;
+  color: var(--muted);
+  font-size: 13px;
+  border-top: 1px solid var(--line);
+}
+.restore-card {
+  display: grid;
+  gap: 12px;
+  padding: 18px 16px;
+}
+.restore-title,
+.restored-title {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+}
+.restored-title {
+  font-size: 26px;
+}
+.restore-choose {
+  cursor: pointer;
+  text-align: center;
+}
+.restore-choose:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.backup-counts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 14px;
+  margin: 0;
+  padding: 4px 16px;
+}
+.backup-counts > div {
+  display: flex;
+  justify-content: space-between;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 14px;
+}
+.backup-counts dt {
+  color: var(--muted);
+}
+.backup-counts dd {
+  margin: 0;
+  font-weight: 600;
+}
