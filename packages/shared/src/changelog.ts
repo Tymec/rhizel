@@ -73,3 +73,14 @@ export function compareVersions(a: string, b: string): number {
 }
 
 export const isNewer = (a: string, b: string) => compareVersions(a, b) > 0;
+
+/**
+ * The releases "What's new" shows: after the last one seen, up to the running one, newest first. Nothing on a dev
+ * build, or when this app's changelog doesn't have the running version yet (an older cached app; it would
+ * otherwise mark notes as seen that it can't show). Nothing seen yet (an install with history): the running one.
+ */
+export function releasesToShow(log: Changelog, running: string, seen: string | null): ChangelogRelease[] {
+  if (!log.releases.some((r) => r.version === running)) return [];
+  if (seen === null) return log.releases.filter((r) => r.version === running);
+  return log.releases.filter((r) => isNewer(r.version, seen) && !isNewer(r.version, running));
+}

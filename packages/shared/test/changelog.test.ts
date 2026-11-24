@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { compareVersions, isNewer, parseChangelog } from "../src/index.js";
+import { compareVersions, isNewer, parseChangelog, releasesToShow } from "../src/index.js";
 
 const EXAMPLE = `# Changelog
 
@@ -65,5 +65,36 @@ describe("compareVersions", () => {
     expect(compareVersions("0.1.2", "0.2.0")).toBeLessThan(0);
     expect(isNewer("0.2.0", "0.1.0")).toBe(true);
     expect(isNewer("0.1.0", "0.1.0")).toBe(false);
+  });
+});
+
+describe("releasesToShow (What's new)", () => {
+  const log = parseChangelog(`# Changelog
+
+## 0.3.0 — 2026-12-09
+
+- C
+
+## 0.2.0 — 2026-12-01
+
+- B
+
+## 0.1.0 — 2026-11-25
+
+- A
+`);
+  const versions = (running: string, seen: string | null) => releasesToShow(log, running, seen).map((r) => r.version);
+
+  it("every release after the last one seen, up to the running one, newest first", () => {
+    expect(versions("0.3.0", "0.1.0")).toEqual(["0.3.0", "0.2.0"]);
+    expect(versions("0.2.0", "0.1.0")).toEqual(["0.2.0"]);
+  });
+  it("nothing when already seen, on a dev build, or when this app's changelog doesn't know the running version", () => {
+    expect(versions("0.3.0", "0.3.0")).toEqual([]);
+    expect(versions("dev", null)).toEqual([]);
+    expect(versions("0.4.0", "0.1.0")).toEqual([]); // an older cached app: wait for the new one rather than mark seen
+  });
+  it("first release on an install with history: just the running one", () => {
+    expect(versions("0.2.0", null)).toEqual(["0.2.0"]);
   });
 });
