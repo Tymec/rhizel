@@ -2,6 +2,8 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { VERSION } from "@rhizel/shared";
 import type { Config } from "../config.js";
 import type { Db } from "../db/client.js";
+import { registerPrompts } from "./prompts.js";
+import { registerResources } from "./resources.js";
 import { registerLeakTestTool } from "./tools/leakTest.js";
 import { registerReadTools } from "./tools/read.js";
 import { registerWriteTools } from "./tools/write.js";
@@ -18,5 +20,7 @@ export function createMcpServer(deps: McpDeps): McpServer {
   registerReadTools(server, deps);
   registerWriteTools(server, deps);
   registerLeakTestTool(server, deps);
+  registerResources(server, deps);
+  registerPrompts(server);
   return server;
 }

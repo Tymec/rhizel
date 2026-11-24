@@ -9,6 +9,8 @@ export type Config = {
   passwordHash: string;
   photoDir: string;
   speciesDir: string;
+  /** Grow guides and specs the MCP endpoint serves as resources (<repo>/docs; /app/docs in the image). */
+  docsDir: string;
   webDist?: string;
   /** Default only: the timezone setting wins once the user sets it in Settings. */
   timezone: string;
@@ -18,6 +20,8 @@ export type Config = {
 
 /** <repo>/data/species, from both src/ and dist/. */
 const DEFAULT_SPECIES_DIR = fileURLToPath(new URL("../../data/species", import.meta.url));
+/** <repo>/docs, from both src/ and dist/. */
+const DEFAULT_DOCS_DIR = fileURLToPath(new URL("../../docs", import.meta.url));
 
 /** Reads the environment; throws one error listing every missing or invalid variable. */
 export function loadConfig(env: NodeJS.ProcessEnv): Config {
@@ -62,6 +66,7 @@ export function loadConfig(env: NodeJS.ProcessEnv): Config {
     passwordHash,
     photoDir: env.PHOTO_DIR || "/data/photos",
     speciesDir: env.SPECIES_DIR || DEFAULT_SPECIES_DIR,
+    docsDir: env.DOCS_DIR || DEFAULT_DOCS_DIR,
     webDist: env.WEB_DIST || undefined,
     timezone: env.TZ || "UTC",
     appriseUrl,

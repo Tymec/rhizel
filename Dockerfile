@@ -38,12 +38,18 @@ ENV NODE_ENV=production \
     PORT=8080 \
     WEB_DIST=/app/web/dist \
     SPECIES_DIR=/app/data/species \
-    PHOTO_DIR=/data/photos
+    PHOTO_DIR=/data/photos \
+    DOCS_DIR=/app/docs
 WORKDIR /app
 
 COPY --from=build /out/server /app/server
 COPY --from=build /app/web/dist /app/web/dist
 COPY --from=build /app/data /app/data
+# The grow guides and safety docs the MCP endpoint serves (server/src/mcp/resources.ts; a test checks this list).
+COPY --from=build /app/docs/grow /app/docs/grow
+COPY --from=build /app/docs/build-template.md /app/docs/build-template.md
+COPY --from=build /app/docs/spec/06-water-safety.md /app/docs/spec/06-water-safety.md
+COPY --from=build /app/docs/spec/07-system-model.md /app/docs/spec/07-system-model.md
 # uid 1000 like the `node` user of the earlier node:22-slim image, so existing photo volumes keep working.
 COPY --from=build --chown=1000:1000 /out/photos /data/photos
 

@@ -35,6 +35,7 @@ export function testConfig(
     passwordHash,
     photoDir: "/tmp/hydro-test-photos",
     speciesDir: "/nonexistent",
+    docsDir: fileURLToPath(new URL("../../docs", import.meta.url)),
     webDist: opts.webDist,
     timezone: "UTC",
   };
