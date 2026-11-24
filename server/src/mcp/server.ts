@@ -1,5 +1,4 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import { VERSION } from "@rhizel/shared";
 import type { Config } from "../config.js";
 import type { Db } from "../db/client.js";
 import { registerPrompts } from "./prompts.js";
@@ -20,7 +19,7 @@ Deleting, retiring and ending plants ask the grower in a form from Rhizel; never
 
 /** One MCP server per session: the tools, resources and prompts (MB design §6.3–6.6). */
 export function createMcpServer(deps: McpDeps): McpServer {
-  const server = new McpServer({ name: "rhizel", version: VERSION }, { instructions: INSTRUCTIONS });
+  const server = new McpServer({ name: "rhizel", version: deps.config.build.version }, { instructions: INSTRUCTIONS });
   registerReadTools(server, deps);
   registerWriteTools(server, deps);
   registerInventoryTools(server, deps);

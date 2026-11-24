@@ -77,6 +77,7 @@ export async function buildApp(config: Config, deps: AppDeps): Promise<FastifyIn
   registerActorHook(app);
 
   app.get("/api/health", async () => ({ ok: true }));
+  app.get("/api/version", async () => config.build);
   await app.register(authRoutes);
   await app.register(speciesRoutes);
   await app.register(placesRoutes);

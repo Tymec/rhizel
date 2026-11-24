@@ -53,6 +53,13 @@ COPY --from=build /app/docs/spec/07-system-model.md /app/docs/spec/07-system-mod
 # uid 1000 like the `node` user of the earlier node:22-slim image, so existing photo volumes keep working.
 COPY --from=build --chown=1000:1000 /out/photos /data/photos
 
+# The version this image reports (/api/version): `git describe --tags --long --always` and the short commit.
+# Last, so a new version doesn't bust the layers above. Without them the app says "dev".
+ARG RHIZEL_DESCRIBE=""
+ARG RHIZEL_COMMIT=""
+ENV RHIZEL_DESCRIBE=${RHIZEL_DESCRIBE} \
+    RHIZEL_COMMIT=${RHIZEL_COMMIT}
+
 USER 1000:1000
 EXPOSE 8080
 # The image's entrypoint is node itself.

@@ -38,6 +38,7 @@ export function testConfig(
     docsDir: fileURLToPath(new URL("../../docs", import.meta.url)),
     webDist: opts.webDist,
     timezone: "UTC",
+    build: { version: "dev", commit: null, commits_since: 0 },
   };
 }
 

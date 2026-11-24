@@ -15,6 +15,11 @@ describe("app skeleton", () => {
     expect(res.statusCode).toBe(200);
     expect(res.json()).toEqual({ ok: true });
   });
+  test("the version needs no login", async () => {
+    const res = await t.app.inject({ method: "GET", url: "/api/version" });
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({ version: "dev", commit: null, commits_since: 0 });
+  });
   test("unknown api route is a not_found error", async () => {
     const nf = await t.app.inject({ method: "GET", url: "/api/nope" });
     expect(nf.statusCode).toBe(404);

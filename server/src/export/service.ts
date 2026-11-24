@@ -1,4 +1,3 @@
-import { VERSION } from "@rhizel/shared";
 import { getTableColumns, isNull, type SQL } from "drizzle-orm";
 import type { PgTable } from "drizzle-orm/pg-core";
 import type { Config } from "../config.js";
@@ -66,7 +65,7 @@ export async function exportAll(db: Executor, config: Config, now = new Date()) 
   const tables: Record<string, Record<string, unknown>[]> = {};
   for (const name of Object.keys(EXPORT_TABLES) as ExportTable[])
     tables[name] = (await exportRows(db, config, name)).rows;
-  return { app: "rhizel", version: VERSION, exported_at: now.toISOString(), tables };
+  return { app: "rhizel", version: config.build.version, exported_at: now.toISOString(), tables };
 }
 
 const cell = (v: unknown): string => {

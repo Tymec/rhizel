@@ -1,5 +1,3 @@
-export const VERSION = "0.1.0";
-
 export * from "./activity.js";
 export * from "./care.js";
 export * from "./changelog.js";
@@ -16,3 +14,4 @@ export * from "./settings.js";
 export * from "./species.js";
 export * from "./systems.js";
 export * from "./time.js";
+export * from "./version.js";
