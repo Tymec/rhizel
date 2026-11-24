@@ -1,7 +1,8 @@
-import { harvestWeeks, lastWeeks, relTime } from "@rhizel/shared";
+import { harvestWeeks, lastWeeks } from "@rhizel/shared";
 import type { ReactNode } from "react";
 import type { useHarvests } from "../../api/plantQueries";
 import { CountUp } from "../../components/CountUp";
+import { useIsToday } from "../../components/care/careWords";
 import { Badge, Card } from "../../components/kit";
 import { strings } from "../../strings";
 
@@ -81,9 +82,10 @@ export function HarvestCard({
   endedAt: string | null;
   compact?: boolean;
 }) {
+  const isToday = useIsToday();
   const s = data.stats;
   const n = harvestNumbers(data, endedAt);
-  const newRecord = data.harvests.some((h) => h.record && relTime(h.time) === "today");
+  const newRecord = data.harvests.some((h) => h.record && isToday(h.time));
   return (
     <section className={compact ? "kit-card card-section stack-tight" : "stack-tight"}>
       <div className="section-h">

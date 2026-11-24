@@ -21,7 +21,8 @@ type Draft = {
   cultivar: string;
   origin: PlantOrigin;
   stage: SpeciesStage;
-  acquired: string;
+  /** null until picked, so it follows Settings' today when Settings finishes loading. */
+  acquired: string | null;
   target: PlacementTarget | null;
   notes: string;
 };
@@ -53,7 +54,7 @@ function AddPlantForm({ species }: { species: SpeciesView[] }) {
     cultivar: "",
     origin: "bought",
     stage: startingStage(first, "bought"),
-    acquired: today,
+    acquired: null,
     target: site ? { type: "site", id: site } : null,
     notes: "",
   };
@@ -70,7 +71,7 @@ function AddPlantForm({ species }: { species: SpeciesView[] }) {
           ...(d.cultivar.trim() ? { cultivar: d.cultivar.trim() } : {}),
           origin: d.origin,
           stage: d.stage,
-          acquired_at: d.acquired,
+          acquired_at: d.acquired ?? today,
           target: d.target,
           ...(d.notes.trim() ? { notes: d.notes.trim() } : {}),
         })
@@ -121,7 +122,8 @@ function AddPlantForm({ species }: { species: SpeciesView[] }) {
             </SelectField>
             <DateField
               label={strings.plants.acquired}
-              value={d.acquired}
+              value={d.acquired ?? today}
+              today={today}
               onChange={(acquired) => set({ ...d, acquired })}
             />
             <SpotPicker label={strings.plants.where} value={d.target} onChange={(target) => set({ ...d, target })} />

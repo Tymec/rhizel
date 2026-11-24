@@ -35,7 +35,7 @@ const WHAT: Record<ActivityAction, (d: D) => string> = {
   "batch.create": (d) => `Sowed ${d.sown_count ?? ""}`.trim(),
   "batch.update": () => "Changed batch",
   "batch.count": (d) => `Counted ${d.sprouted} sprouted`,
-  "batch.graduate": (d) => `Moved on ${strings.activity.plants(num(d.plants)).replace("Added ", "")}`,
+  "batch.graduate": (d) => T.movedOn(num(d.plants)),
   "plant.create": () => "Added plant",
   "plant.update": () => "Changed plant",
   "plant.move": (d) => `Moved → ${(d.to as { label?: string } | null)?.label ?? T.notPlaced}`,

@@ -304,7 +304,8 @@ export function BatchForm({
   const [cultivar, setCultivar] = useState("");
   const [count, setCount] = useState("10");
   const today = useToday();
-  const [sownAt, setSownAt] = useState(today);
+  // null until picked, so it follows Settings' today when Settings finishes loading.
+  const [sownAt, setSownAt] = useState<string | null>(null);
   const speciesId = sp || species.data?.[0]?.id || "";
   const n = num(count);
   return (
@@ -327,7 +328,7 @@ export function BatchForm({
       </SelectField>
       <TextField label={strings.batch.cultivar} value={cultivar} onChange={setCultivar} />
       <NumberField label={strings.batch.sownCount} value={count} onChange={setCount} />
-      <DateField label={strings.batch.sownAt} value={sownAt} onChange={setSownAt} />
+      <DateField label={strings.batch.sownAt} value={sownAt ?? today} today={today} onChange={setSownAt} />
       {create.error && (
         <p className="form-error" role="alert">
           {errorText(create.error)}
@@ -343,7 +344,7 @@ export function BatchForm({
               vessel_id: vessel,
               species_id: speciesId,
               sown_count: n!,
-              sown_at: sownAt,
+              sown_at: sownAt ?? today,
               ...(cultivar.trim() ? { cultivar: cultivar.trim() } : {}),
             },
             {

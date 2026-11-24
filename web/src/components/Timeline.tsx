@@ -1,7 +1,7 @@
 import { type CareKind, relTime, type TimelineEvent } from "@rhizel/shared";
 import type { CSSProperties } from "react";
 import { strings } from "../strings";
-import { CARE_ICON } from "./care/careWords";
+import { CARE_ICON, useIsToday } from "./care/careWords";
 import { Icon, type IconName } from "./icons";
 import { Badge } from "./kit";
 
@@ -67,6 +67,7 @@ export function eventText(e: TimelineEvent): string {
 
 /** Events as tappable rows: icon, words, when; harvests that set a record carry a badge. */
 export function TimelineList({ events, onOpen }: { events: TimelineEvent[]; onOpen?: (e: TimelineEvent) => void }) {
+  const isToday = useIsToday();
   const now = new Date();
   return (
     <div className="timeline stagger">
@@ -94,9 +95,7 @@ export function TimelineList({ events, onOpen }: { events: TimelineEvent[]; onOp
                 <span className="timeline-via">{strings.activity.via((d.via as { label: string }).label)}</span>
               )}
               {d.record === true && (
-                <Badge tone="ok">
-                  {relTime(e.time, now) === "today" ? strings.plant.newBadge : strings.history.record}
-                </Badge>
+                <Badge tone="ok">{isToday(e.time) ? strings.plant.newBadge : strings.history.record}</Badge>
               )}
             </span>
             {e.kind === "photo" && typeof d.thumb_url === "string" && (

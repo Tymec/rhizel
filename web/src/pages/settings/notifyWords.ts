@@ -1,4 +1,4 @@
-import { type ChannelStatus, localClock, type Topics } from "@rhizel/shared";
+import { addDays, type ChannelStatus, localClock, type Topics } from "@rhizel/shared";
 import { strings } from "../../strings";
 
 const T = strings.notify;
@@ -27,7 +27,7 @@ export function whenText(iso: string, tz: string, now = new Date()): string {
   if (mins >= 0 && mins < 60) return mins <= 1 ? "just now" : `${mins} min ago`;
   const a = localClock(at, tz);
   const today = localClock(now, tz).date;
-  const yesterday = localClock(new Date(now.getTime() - 86_400_000), tz).date;
+  const yesterday = addDays(today, -1);
   const day = a.date === today ? "today" : a.date === yesterday ? "yesterday" : dayText(iso, tz);
   return `${day}, ${a.time}`;
 }

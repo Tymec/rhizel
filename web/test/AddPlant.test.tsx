@@ -82,6 +82,25 @@ describe("AddPlant", () => {
     await waitFor(() => expect(calls.find((c) => c.method === "POST")?.body).toMatchObject({ target: null }));
   });
 
+  it("uses the Settings timezone's day once settings load", async () => {
+    const user = userEvent.setup();
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-11-22T11:00:00Z"));
+    try {
+      const calls = await openAdd({
+        "GET /api/settings": { timezone: "Pacific/Kiritimati" },
+        "POST /api/plants": plant(),
+      });
+      await user.type(screen.getByLabelText(strings.plants.name), "Basil");
+      await user.click(screen.getByRole("button", { name: strings.plants.add }));
+      await waitFor(() =>
+        expect(calls.find((c) => c.method === "POST")?.body).toMatchObject({ acquired_at: "2026-11-23" }),
+      );
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("keeps input when the save fails", async () => {
     const user = userEvent.setup();
     await openAdd();

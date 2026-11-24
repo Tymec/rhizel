@@ -1,21 +1,27 @@
 import type { ActivityEntry } from "@rhizel/shared";
 import { Link } from "react-router";
 import { useActivityGroup } from "../api/activityQueries";
+import { useSettings } from "../api/careQueries";
 import { strings } from "../strings";
 import { changeLines, entryLine, reasonText, targetPath } from "./activityWords";
 
 const T = strings.activity;
 
+function formatDateTime(iso: string, tz?: string): string {
+  try {
+    return new Date(iso).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: tz });
+  } catch {
+    return new Date(iso).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" });
+  }
+}
+
 /** Plain facts from `data` worth showing besides the changes (leak test, journal text, …). */
-function facts(e: ActivityEntry): string[] {
+function facts(e: ActivityEntry, tz?: string): string[] {
   const d = e.data as Record<string, unknown>;
   const out: string[] = [];
   if (typeof d.text === "string" && e.action.startsWith("journal.")) out.push(`“${d.text}”`);
   if (e.action === "system.leak_test") {
-    if (typeof d.passed_at === "string")
-      out.push(
-        `Passed at ${new Date(d.passed_at).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })}`,
-      );
+    if (typeof d.passed_at === "string") out.push(`Passed at ${formatDateTime(d.passed_at, tz)}`);
     out.push(`Own water alarm: ${d.own_alarm ? "yes" : "no"}`);
     if (typeof d.confirmed === "string") out.push(String(d.confirmed));
   }
@@ -31,9 +37,10 @@ function facts(e: ActivityEntry): string[] {
 /** One entry's details: who, why (automations), the change, what else happened with it, and a link to the thing. */
 export function ActivityEntryView({ entry, onPick }: { entry: ActivityEntry; onPick?: (e: ActivityEntry) => void }) {
   const group = useActivityGroup(entry.group_id);
+  const tz = useSettings().data?.timezone;
   const others = (group.data ?? []).filter((x) => x.id !== entry.id);
   const why = reasonText(entry.reason);
-  const lines = [...changeLines(entry.data as Record<string, unknown>), ...facts(entry)];
+  const lines = [...changeLines(entry.data as Record<string, unknown>), ...facts(entry, tz)];
   const path = targetPath(entry.target);
   return (
     <div className="activity-entry">

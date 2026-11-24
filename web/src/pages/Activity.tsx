@@ -26,11 +26,7 @@ const safe = <R,>(fn: () => R, fallback: () => R): R => {
   }
 };
 /** "YYYY-MM-DD" of an instant in the Settings timezone. */
-export const localDay = (iso: string, tz?: string) =>
-  safe(
-    () => new Date(iso).toLocaleDateString("sv", { timeZone: tz }),
-    () => new Date(iso).toLocaleDateString("sv"),
-  );
+export const localDay = (iso: string, tz?: string) => todayIn(tz, new Date(iso));
 const clock = (iso: string, tz?: string) =>
   safe(
     () => new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: tz }),

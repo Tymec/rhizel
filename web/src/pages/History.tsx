@@ -2,6 +2,7 @@ import { relTime, type TimelineEvent } from "@rhizel/shared";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useParams } from "react-router";
+import { useSettings } from "../api/careQueries";
 import {
   entryRef,
   type Harvest,
@@ -34,18 +35,28 @@ export const FILTERS = {
 } as const;
 export type Filter = keyof typeof FILTERS;
 
-const monthOf = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { month: "long", year: "numeric" });
+function monthOf(iso: string, tz?: string): string {
+  try {
+    return new Date(iso).toLocaleDateString("en-GB", { month: "long", year: "numeric", timeZone: tz });
+  } catch {
+    return new Date(iso).toLocaleDateString("en-GB", { month: "long", year: "numeric" });
+  }
+}
 
 /** The whole history: grouped by month, with filters (UI design §6.3). */
 export function History() {
   const { id = "" } = useParams();
   const plant = usePlant(id);
   const timeline = useTimeline(id);
+  const tz = useSettings().data?.timezone;
   const [filter, setFilter] = useState<Filter>("all");
   const [open, setOpen] = useState<TimelineEvent | null>(null);
   const shown = (timeline.data ?? []).filter(FILTERS[filter]);
   const months = new Map<string, TimelineEvent[]>();
-  for (const e of shown) months.set(monthOf(e.time), [...(months.get(monthOf(e.time)) ?? []), e]);
+  for (const e of shown) {
+    const m = monthOf(e.time, tz);
+    months.set(m, [...(months.get(m) ?? []), e]);
+  }
 
   return (
     <section className="page stack">

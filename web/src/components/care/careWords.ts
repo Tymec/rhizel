@@ -37,6 +37,13 @@ const noon = (d: string) => `${d}T12:00:00`;
 /** Today in the Settings timezone, the one the server counts due dates in (design §7). */
 export const useToday = () => todayIn(useSettings().data?.timezone);
 
+/** Whether an instant falls on today in the Settings timezone. */
+export function useIsToday(): (iso: string) => boolean {
+  const tz = useSettings().data?.timezone;
+  const today = todayIn(tz);
+  return (iso) => todayIn(tz, new Date(iso)) === today;
+}
+
 /** Whole days from a "YYYY-MM-DD" day to today (Settings timezone), never negative: "Day 12". */
 export function useDaysSince(): (day: string) => number {
   const today = useToday();
