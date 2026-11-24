@@ -4,6 +4,7 @@ export * from "./activity.js";
 export * from "./care.js";
 export * from "./errors.js";
 export * from "./inventory.js";
+export * from "./keys.js";
 export * from "./layout.js";
 export * from "./notify.js";
 export * from "./photos.js";

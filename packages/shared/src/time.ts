@@ -17,6 +17,66 @@ export function todayIn(timeZone?: string, now = new Date()): string {
   }
 }
 
+// ------------------------------------------------------------------------------- wall-clock times
+
+const WALL = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?$/;
+const WITH_OFFSET = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/;
+
+/** The zone's offset from UTC (ms) at an instant. */
+function offsetAt(timeZone: string, at: number): number {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone,
+    hourCycle: "h23",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+  }).formatToParts(new Date(at));
+  const n = (t: string) => Number(parts.find((p) => p.type === t)?.value);
+  const wall = Date.UTC(n("year"), n("month") - 1, n("day"), n("hour"), n("minute"), n("second"));
+  return wall - Math.floor(at / 1000) * 1000;
+}
+
+/**
+ * An instant from either a full ISO time with an offset ("…Z", "…+02:00"), passed through, or a wall-clock
+ * "YYYY-MM-DDTHH:mm[:ss]" read in `timeZone`. Null for anything else or an impossible date.
+ */
+export function parseLocalTime(input: string, timeZone: string): Date | null {
+  if (WITH_OFFSET.test(input)) {
+    const d = new Date(input);
+    return Number.isNaN(d.getTime()) ? null : d;
+  }
+  const m = WALL.exec(input);
+  if (!m) return null;
+  const [y, mo, d, h, mi, s] = m.slice(1).map((v) => Number(v ?? 0)) as [
+    number,
+    number,
+    number,
+    number,
+    number,
+    number,
+  ];
+  const asUtc = Date.UTC(y, mo - 1, d, h, mi, s);
+  const check = new Date(asUtc);
+  if (check.getUTCMonth() !== mo - 1 || check.getUTCDate() !== d || h > 23 || mi > 59 || s > 59) return null;
+  try {
+    // Guess with the offset at the UTC reading, then correct once for a DST change between the two.
+    let t = asUtc - offsetAt(timeZone, asUtc);
+    t = asUtc - offsetAt(timeZone, t);
+    return new Date(t);
+  } catch {
+    return null; // unknown zone
+  }
+}
+
+/** The wall clock in a zone as "YYYY-MM-DDTHH:mm". */
+export function nowIn(timeZone: string, now = new Date()): string {
+  const local = new Date(now.getTime() + offsetAt(timeZone, now.getTime()));
+  return local.toISOString().slice(0, 16);
+}
+
 // ------------------------------------------------------------------------------- relative wording
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];

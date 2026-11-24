@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dueText, relTime } from "../src/index.js";
+import { dueText, nowIn, parseLocalTime, relTime } from "../src/index.js";
 
 describe("time words", () => {
   const now = new Date("2026-11-21T15:00:00Z");
@@ -14,5 +14,28 @@ describe("time words", () => {
     expect(dueText(-2)).toBe("2 d late");
     expect(dueText(0)).toBe("due today");
     expect(dueText(2)).toBe("due in 2 d");
+  });
+});
+
+describe("local times", () => {
+  it("parseLocalTime reads wall-clock times in the given zone, across DST", () => {
+    expect(parseLocalTime("2026-07-10T09:00", "Europe/Warsaw")?.toISOString()).toBe("2026-07-10T07:00:00.000Z");
+    expect(parseLocalTime("2026-01-10T09:00", "Europe/Warsaw")?.toISOString()).toBe("2026-01-10T08:00:00.000Z");
+    expect(parseLocalTime("2026-01-10T09:00:30", "Europe/Warsaw")?.toISOString()).toBe("2026-01-10T08:00:30.000Z");
+    expect(parseLocalTime("2026-07-10T09:00", "UTC")?.toISOString()).toBe("2026-07-10T09:00:00.000Z");
+  });
+  it("parseLocalTime passes explicit offsets through", () => {
+    expect(parseLocalTime("2026-07-10T09:00:00Z", "Europe/Warsaw")?.toISOString()).toBe("2026-07-10T09:00:00.000Z");
+    expect(parseLocalTime("2026-07-10T09:00+05:00", "Europe/Warsaw")?.toISOString()).toBe("2026-07-10T04:00:00.000Z");
+  });
+  it("parseLocalTime rejects garbage and impossible dates", () => {
+    expect(parseLocalTime("tomorrow", "UTC")).toBeNull();
+    expect(parseLocalTime("2026-02-30T09:00", "UTC")).toBeNull();
+    expect(parseLocalTime("2026-07-10T25:00", "UTC")).toBeNull();
+    expect(parseLocalTime("2026-07-10", "UTC")).toBeNull();
+  });
+  it("nowIn gives the local wall clock", () => {
+    expect(nowIn("Europe/Warsaw", new Date("2026-07-10T07:05:00Z"))).toBe("2026-07-10T09:05");
+    expect(nowIn("UTC", new Date("2026-01-10T23:59:00Z"))).toBe("2026-01-10T23:59");
   });
 });
