@@ -12,6 +12,7 @@ import { writeBackup } from "./archive.js";
 import type { BackupLock } from "./lock.js";
 
 export const LAST_BACKUP_KEY = "last_backup";
+const STALE_UPLOAD_MS = 60 * 60_000;
 /** Who asked: the grower (Back up now), the browser (Download a backup) or the daily run. */
 export type BackupHow = "now" | "download" | "daily";
 
@@ -80,6 +81,12 @@ export async function backupToFolder(
     const prefs = await getSettings(db, config);
     // Left by a crash or a restart mid-backup: nothing else writes these while the lock is held.
     for (const n of await readdir(dir)) if (/^\.rhizel-.*\.tmp$/.test(n)) await rm(join(dir, n), { force: true });
+    // Restore uploads wait 15 min for their confirm; one left by a restart is gone after an hour.
+    for (const n of await readdir(dir)) {
+      if (!/^\.upload-.*\.tar\.gz$/.test(n)) continue;
+      const st = await stat(join(dir, n)).catch(() => null);
+      if (st && Date.now() - st.mtime.getTime() > STALE_UPLOAD_MS) await rm(join(dir, n), { force: true });
+    }
 
     const name = backupFileName(now, prefs.timezone);
     const tmp = join(dir, `.${name}.tmp`);

@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readdir, rm, utimes, writeFile } from "node:fs/promises";
 import { request } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -55,6 +55,15 @@ describe("backup folder", () => {
     for (const d of ["2026-11-21", "2026-11-22", "2026-11-23"]) await run(at(`${d}T03:30:00Z`));
     expect(await files()).toEqual(["notes.txt", "rhizel-20261122-0330.tar.gz", "rhizel-20261123-0330.tar.gz"]);
     await h.ok("PATCH", "/api/settings", { backup_keep: 14 });
+  });
+
+  it("clears uploads a restart left behind, once they're an hour old", async () => {
+    await writeFile(join(dir, ".upload-old.tar.gz"), "x");
+    await writeFile(join(dir, ".upload-new.tar.gz"), "x");
+    const hourAgo = new Date(Date.now() - 61 * 60_000);
+    await utimes(join(dir, ".upload-old.tar.gz"), hourAgo, hourAgo);
+    await run(at("2026-11-25T03:30:00Z"));
+    expect(await files()).toEqual([".upload-new.tar.gz", "rhizel-20261125-0330.tar.gz"]);
   });
 
   it("a missing folder fails with a plain reason and creates nothing", async () => {
