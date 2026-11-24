@@ -131,6 +131,44 @@ export async function readBackup(file: string, scratch: string): Promise<ReadBac
   return { manifest, data, photos };
 }
 
+/** Only the manifest of a backup file (its first entry), for the confirm sheet. */
+export async function readManifest(file: string): Promise<BackupManifest> {
+  const source = createReadStream(file);
+  const gunzip = createGunzip();
+  const extract = tar.extract();
+  const first = new Promise<BackupManifest>((resolve, reject) => {
+    extract.once("entry", (header, stream) => {
+      if (header.type !== "file" || header.name !== MANIFEST_ENTRY) return reject(notBackup());
+      readAll(stream, MAX_MANIFEST).then((buf) => {
+        try {
+          const parsed = BackupManifestSchema.safeParse(JSON.parse(buf.toString()));
+          if (parsed.success) resolve(parsed.data);
+          else reject(notBackup());
+        } catch {
+          reject(notBackup());
+        }
+      }, reject);
+    });
+    extract.once("finish", () => reject(notBackup()));
+  });
+  const flow = pipeline(source, gunzip, extract);
+  flow.catch(() => {});
+  try {
+    return await Promise.race([
+      first,
+      flow.then(
+        () => Promise.reject(notBackup()),
+        (err: NodeJS.ErrnoException) =>
+          Promise.reject(
+            err.code === "Z_BUF_ERROR" ? new HttpError(400, "invalid_input", RESTORE_MESSAGES.damaged) : notBackup(),
+          ),
+      ),
+    ]);
+  } finally {
+    source.destroy();
+  }
+}
+
 /** A Postgres array literal ({"a","b"}), so a pg array column gets one parameter. */
 const pgArray = (v: unknown[]): string =>
   `{${v.map((x) => (x === null ? "NULL" : `"${String(x).replaceAll("\\", "\\\\").replaceAll('"', '\\"')}"`)).join(",")}}`;

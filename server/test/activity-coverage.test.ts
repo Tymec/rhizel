@@ -591,6 +591,10 @@ const NOT_LOGGED = new Set([
   "POST /api/notify/push/devices/:id/test",
   "POST /api/notify/push/test",
   "POST /api/notify/push/resubscribe",
+  // Reads a backup's manifest; the upload is kept 15 min for the restore. Changes nothing.
+  "POST /api/restore/preview",
+  // Needs an empty Rhizel, which this file's isn't; backup-routes.test.ts checks its backup.restore entry.
+  "POST /api/restore",
   // The MCP transport itself; each write tool logs its own entries (mcp-write.test.ts).
   "POST /mcp",
   "DELETE /mcp",

@@ -7,12 +7,12 @@ import { registerActorHook } from "./activity/context.js";
 import { activityRoutes } from "./activity/routes.js";
 import { guardApiRoutes } from "./auth/guard.js";
 import { authRoutes } from "./auth/routes.js";
-import { type BackupLock, createBackupLock } from "./backup/lock.js";
+import { type BackupLock, BUSY_MESSAGE, createBackupLock } from "./backup/lock.js";
 import { backupRoutes } from "./backup/routes.js";
 import { careRoutes } from "./care/routes.js";
 import type { Config } from "./config.js";
 import type { Db } from "./db/client.js";
-import { registerErrorHandling } from "./errors.js";
+import { HttpError, registerErrorHandling } from "./errors.js";
 import { exportRoutes } from "./export/routes.js";
 import { keyRoutes } from "./keys/routes.js";
 import { mcpRoutes } from "./mcp/routes.js";
@@ -66,6 +66,13 @@ export async function buildApp(config: Config, deps: AppDeps): Promise<FastifyIn
       if (["POST", "PUT", "PATCH", "DELETE"].includes(m)) writeRoutes.push(`${m} ${r.url}`);
   });
   registerErrorHandling(app);
+  // A restore rewrites every table: other changes wait until it's done; reads go on (design: backup & restore).
+  app.addHook("onRequest", async (req) => {
+    if (app.backupLock.busy() !== "restore" || !["POST", "PUT", "PATCH", "DELETE"].includes(req.method)) return;
+    const path = req.url.split("?")[0]!;
+    if (path === "/api/restore" || path.startsWith("/api/auth/")) return;
+    throw new HttpError(503, "busy", BUSY_MESSAGE.restore);
+  });
 
   await app.register(secureSession, {
     key: sessionKey(config.sessionSecret),

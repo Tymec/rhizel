@@ -1,19 +1,28 @@
-import { createReadStream } from "node:fs";
-import { stat } from "node:fs/promises";
+import { randomUUID } from "node:crypto";
+import { createReadStream, createWriteStream } from "node:fs";
+import { access, constants, rm, stat } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { PassThrough } from "node:stream";
+import { pipeline } from "node:stream/promises";
+import multipart from "@fastify/multipart";
 import { BACKUP_FILE_RE, type BackupStatus, backupFileName } from "@rhizel/shared";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { record } from "../activity/record.js";
-import { ConflictError, NotFoundError } from "../errors.js";
+import { ConflictError, HttpError, NotFoundError } from "../errors.js";
 import { getSettings } from "../settings/service.js";
 import { writeBackup } from "./archive.js";
 import { backupToFolder, listBackups, readLastBackup } from "./folder.js";
 import { BUSY_MESSAGE } from "./lock.js";
-import { isEmpty } from "./restore.js";
+import { isEmpty, RESTORE_MESSAGES, readManifest, restoreBackup } from "./restore.js";
 
 const attachment = (name: string) => `attachment; filename="${name}"`;
+
+/** An uploaded backup waits this long for its Restore (the confirm sheet) before it's removed. */
+const UPLOAD_TTL_MS = 15 * 60_000;
+const FileBody = z.object({ file: z.string().regex(BACKUP_FILE_RE) });
+const RestoreBody = z.union([FileBody, z.object({ upload: z.uuid() })]);
 
 export const backupRoutes: FastifyPluginAsyncZod = async (app) => {
   const { db, config, backupLock: lock } = app;
@@ -73,5 +82,74 @@ export const backupRoutes: FastifyPluginAsyncZod = async (app) => {
     if (!BACKUP_FILE_RE.test(file) || !(await stat(path).catch(() => null))?.isFile())
       throw new NotFoundError("No such backup");
     return reply.type("application/gzip").header("content-disposition", attachment(file)).send(createReadStream(path));
+  });
+
+  // ------------------------------------------------------------------------------------------------ restore
+
+  await app.register(multipart, { limits: { files: 1, fields: 0 } });
+  const uploads = new Map<string, { path: string; timer: NodeJS.Timeout }>();
+  const forget = async (id: string) => {
+    const u = uploads.get(id);
+    if (!u) return;
+    clearTimeout(u.timer);
+    uploads.delete(id);
+    await rm(u.path, { force: true });
+  };
+  app.addHook("onClose", async () => {
+    for (const id of [...uploads.keys()]) await forget(id);
+  });
+  /** Uploads land next to the backups (same disk as big files belong on); /tmp when that folder isn't usable. */
+  const uploadDir = async () =>
+    access(config.backupDir, constants.W_OK).then(
+      () => config.backupDir,
+      () => tmpdir(),
+    );
+  const folderFile = async (file: string) => {
+    const path = join(config.backupDir, file);
+    if (!(await stat(path).catch(() => null))?.isFile()) throw new NotFoundError("No such backup");
+    return path;
+  };
+  const mustBeEmpty = async () => {
+    if (!(await isEmpty(db))) throw new ConflictError(RESTORE_MESSAGES.notEmpty);
+  };
+
+  /** What a backup holds, before restoring it: an upload (kept for the restore) or one of the folder's files. */
+  app.post("/api/restore/preview", async (req) => {
+    await mustBeEmpty();
+    if (!req.isMultipart()) {
+      const { file } = FileBody.parse(req.body);
+      return { manifest: await readManifest(await folderFile(file)) };
+    }
+    const id = randomUUID();
+    const path = join(await uploadDir(), `.upload-${id}.tar.gz`);
+    try {
+      const part = await req.file({ limits: { fileSize: config.restoreMaxBytes } });
+      if (!part) throw new HttpError(400, "invalid_input", "Choose a backup file.");
+      await pipeline(part.file, createWriteStream(path));
+      if (part.file.truncated) throw new HttpError(413, "too_large", "That file is bigger than this Rhizel accepts.");
+      const manifest = await readManifest(path);
+      uploads.set(id, { path, timer: setTimeout(() => void forget(id), UPLOAD_TTL_MS).unref() });
+      return { manifest, upload: id };
+    } catch (err) {
+      await rm(path, { force: true });
+      if ((err as { code?: string }).code === "FST_REQ_FILE_TOO_LARGE")
+        throw new HttpError(413, "too_large", "That file is bigger than this Rhizel accepts.");
+      if (err instanceof HttpError || (err as NodeJS.ErrnoException).syscall) throw err;
+      // The form itself was broken or cut off (busboy).
+      throw new HttpError(400, "invalid_input", "The upload didn't arrive whole. Try again.");
+    }
+  });
+
+  /** Restores an upload from the preview, or one of the folder's backups, into this empty Rhizel. */
+  app.post("/api/restore", { schema: { body: RestoreBody } }, async (req) => {
+    const body = req.body;
+    if ("file" in body) return restoreBackup(db, config, lock, await folderFile(body.file));
+    const u = uploads.get(body.upload);
+    if (!u) throw new NotFoundError("That upload has expired. Choose the file again.");
+    try {
+      return await restoreBackup(db, config, lock, u.path);
+    } finally {
+      await forget(body.upload);
+    }
   });
 };

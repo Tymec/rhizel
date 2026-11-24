@@ -9,6 +9,8 @@ export const API_ERROR_CODES = [
   "rate_limited",
   "send_failed",
   "internal",
+  "too_large",
+  "busy",
 ] as const;
 export type ApiErrorCode = (typeof API_ERROR_CODES)[number];
 
