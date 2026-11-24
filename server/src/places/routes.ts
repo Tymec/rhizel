@@ -1,7 +1,6 @@
 import {
   LayoutChangeSchema,
   LeakTestInputSchema,
-  type Location,
   LocationInputSchema,
   LocationPatchSchema,
   type Rack,
@@ -12,13 +11,14 @@ import {
   SystemPatchSchema,
   SystemQuerySchema,
 } from "@rhizel/shared";
-import { and, asc, count, eq, ne, type SQL, sql } from "drizzle-orm";
+import { and, asc, count, eq, ne, type SQL } from "drizzle-orm";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { changes, record } from "../activity/record.js";
 import { scopeTimeline } from "../care/timeline.js";
 import { location, rack, system, vessel } from "../db/schema.js";
 import { ConflictError, HttpError, NotFoundError } from "../errors.js";
+import { createLocation, locationView, roomNameFree, roomRef } from "./rooms.js";
 import {
   changeLayout,
   createSystem,
@@ -31,16 +31,7 @@ import {
 
 const IdParams = z.object({ id: z.uuid() });
 
-const roomRef = (r: { id: string; name: string }) => ({ type: "location", id: r.id, label: r.name });
 const rackRef = (r: { id: string; name: string }) => ({ type: "rack", id: r.id, label: r.name });
-
-const locationView = (r: typeof location.$inferSelect): Location => ({
-  id: r.id,
-  name: r.name,
-  sort: r.sort,
-  notes: r.notes,
-  created_at: r.createdAt.toISOString(),
-});
 
 const rackView = (r: typeof rack.$inferSelect): Rack => ({
   id: r.id,
@@ -60,16 +51,6 @@ export const placesRoutes: FastifyPluginAsyncZod = async (app) => {
 
   // ------------------------------------------------------------------------------------ locations
 
-  /** Room names are unique ignoring case (names arrive trimmed). */
-  const roomNameFree = async (name: string, exceptId?: string) => {
-    const same = sql`lower(${location.name}) = lower(${name})`;
-    const [row] = await db
-      .select({ id: location.id })
-      .from(location)
-      .where(exceptId ? and(same, ne(location.id, exceptId)) : same);
-    if (row) throw new ConflictError(`There's already a room called “${name}”`);
-  };
-
   app.get("/api/locations", async () => {
     const rows = await db.select().from(location).orderBy(asc(location.sort), asc(location.name));
     return rows.map(locationView);
@@ -81,21 +62,12 @@ export const placesRoutes: FastifyPluginAsyncZod = async (app) => {
     return locationView(row);
   });
 
-  app.post("/api/locations", { schema: { body: LocationInputSchema } }, async (req, reply) => {
-    await roomNameFree(req.body.name);
-    const row = await db.transaction(async (tx) => {
-      const [row] = await tx
-        .insert(location)
-        .values({ name: req.body.name, sort: req.body.sort ?? 0, notes: req.body.notes ?? null })
-        .returning();
-      await record(tx, { action: "location.create", target: roomRef(row!), placeId: row!.id });
-      return row!;
-    });
-    return reply.code(201).send(locationView(row));
-  });
+  app.post("/api/locations", { schema: { body: LocationInputSchema } }, async (req, reply) =>
+    reply.code(201).send(await createLocation(db, req.body)),
+  );
 
   app.patch("/api/locations/:id", { schema: { params: IdParams, body: LocationPatchSchema } }, async (req) => {
-    if (req.body.name !== undefined) await roomNameFree(req.body.name, req.params.id);
+    if (req.body.name !== undefined) await roomNameFree(db, req.body.name, req.params.id);
     return db.transaction(async (tx) => {
       const [old] = await tx.select().from(location).where(eq(location.id, req.params.id)).for("update");
       if (!old) throw new NotFoundError("No such room");

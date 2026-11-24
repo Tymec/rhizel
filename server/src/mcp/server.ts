@@ -2,7 +2,9 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { VERSION } from "@rhizel/shared";
 import type { Config } from "../config.js";
 import type { Db } from "../db/client.js";
+import { registerLeakTestTool } from "./tools/leakTest.js";
 import { registerReadTools } from "./tools/read.js";
+import { registerWriteTools } from "./tools/write.js";
 
 export type McpDeps = { db: Db; config: Config };
 
@@ -14,5 +16,7 @@ Every change you make shows in the app's Activity under this key's name.`;
 export function createMcpServer(deps: McpDeps): McpServer {
   const server = new McpServer({ name: "rhizel", version: VERSION }, { instructions: INSTRUCTIONS });
   registerReadTools(server, deps);
+  registerWriteTools(server, deps);
+  registerLeakTestTool(server, deps);
   return server;
 }
