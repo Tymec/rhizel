@@ -1,4 +1,4 @@
-import type { ActivityEntry, ActorType } from "@hydrocore/shared";
+import type { ActivityEntry, ActivityPage, ActorType } from "@hydrocore/shared";
 import { type CSSProperties, useMemo, useState } from "react";
 import { type ActivityFilters, useActivity } from "../api/activityQueries";
 import { useSettings } from "../api/careQueries";
@@ -44,24 +44,21 @@ type Line = { entry: ActivityEntry; text: string };
 
 /**
  * Rows as shown: an import's plants collapse to one "Added N plants" row; plants made by a graduation hide
- * behind the batch's row (both open the group in the details).
+ * behind the batch's row (both open the group in the details). Uses the server's whole-group counts, so it
+ * doesn't matter which pages are loaded.
  */
-function lines(entries: ActivityEntry[]): Line[] {
-  const plantsIn = new Map<string, number>();
-  const hasOther = new Set<string>();
-  for (const e of entries) {
-    if (!e.group_id) continue;
-    if (e.action === "plant.create") plantsIn.set(e.group_id, (plantsIn.get(e.group_id) ?? 0) + 1);
-    else hasOther.add(e.group_id);
-  }
+export function lines(entries: ActivityEntry[], groups: ActivityPage["groups"]): Line[] {
   const shown = new Set<string>();
   const out: Line[] = [];
   for (const e of entries) {
     const g = e.group_id;
-    if (g && e.action === "plant.create" && (hasOther.has(g) || (plantsIn.get(g) ?? 0) > 1)) {
-      if (hasOther.has(g) || shown.has(g)) continue;
+    const counts = g ? groups[g] : undefined;
+    const plants = counts?.["plant.create"] ?? 0;
+    const other = counts ? Object.keys(counts).some((a) => a !== "plant.create") : false;
+    if (g && e.action === "plant.create" && (other || plants > 1)) {
+      if (other || shown.has(g)) continue;
       shown.add(g);
-      out.push({ entry: e, text: T.plants(plantsIn.get(g)!) });
+      out.push({ entry: e, text: T.plants(plants) });
       continue;
     }
     out.push({ entry: e, text: entryLine(e) });
@@ -86,15 +83,16 @@ export function Activity() {
   };
   const log = useActivity(filters);
   const entries = useMemo(() => log.data?.pages.flatMap((p) => p.entries) ?? [], [log.data]);
+  const groups = useMemo(() => Object.assign({}, ...(log.data?.pages.map((p) => p.groups) ?? [])) as ActivityPage["groups"], [log.data]);
   const days = useMemo(() => {
     const out: { day: string; rows: Line[] }[] = [];
-    for (const l of lines(entries)) {
+    for (const l of lines(entries, groups)) {
       const day = localDay(l.entry.time, tz);
       if (out.at(-1)?.day !== day) out.push({ day, rows: [] });
       out.at(-1)!.rows.push(l);
     }
     return out;
-  }, [entries, tz]);
+  }, [entries, groups, tz]);
   const filtered = who !== "all" || room !== "" || filters.until !== undefined;
 
   const list = log.isPending ? (

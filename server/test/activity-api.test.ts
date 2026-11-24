@@ -52,6 +52,8 @@ describe("GET /api/activity", () => {
       pages++;
     } while (next);
     expect(pages).toBe(3);
+    const first = await page(`group_id=${group}&limit=5`);
+    expect(first.groups[group]).toEqual({ "species.sync": 12 });
     expect(seen).toHaveLength(12);
     expect(new Set(seen).size).toBe(12);
   });

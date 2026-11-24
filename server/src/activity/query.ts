@@ -1,5 +1,5 @@
 import type { ActivityAction, ActivityEntry, ActivityPage, ActivityQuery, ActorType, TimelineEvent } from "@hydrocore/shared";
-import { and, desc, eq, inArray, type SQL, sql } from "drizzle-orm";
+import { and, count, desc, eq, inArray, type SQL, sql } from "drizzle-orm";
 import type { Config } from "../config.js";
 import { activity } from "../db/schema.js";
 import { HttpError } from "../errors.js";
@@ -60,7 +60,14 @@ export async function listActivity(db: Executor, config: Config, q: ActivityQuer
     .limit(q.limit + 1);
   const page = rows.slice(0, q.limit);
   const last = page.at(-1);
-  return { entries: page.map((r) => toEntry(r.row)), next: rows.length > q.limit && last ? encode(last.cursor, last.row.id) : null };
+  // Whole-group counts, so the page can collapse an import or a graduation even when it spans pages.
+  const ids = [...new Set(page.map((r) => r.row.groupId).filter((g): g is string => g !== null))];
+  const counts = ids.length
+    ? await db.select({ group: activity.groupId, action: activity.action, n: count() }).from(activity).where(inArray(activity.groupId, ids)).groupBy(activity.groupId, activity.action)
+    : [];
+  const groups: ActivityPage["groups"] = {};
+  for (const c of counts) (groups[c.group!] ??= {})[c.action as ActivityAction] = c.n;
+  return { entries: page.map((r) => toEntry(r.row)), next: rows.length > q.limit && last ? encode(last.cursor, last.row.id) : null, groups };
 }
 
 /**

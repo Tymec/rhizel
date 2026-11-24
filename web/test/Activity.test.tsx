@@ -35,13 +35,19 @@ const opened = entry({
   reason: { metric: "ph", value: 6.9, range: { min: 5.8, max: 6.3 } },
   group_id: GROUP,
 });
+/** What the server sends: whole-group action counts for the groups on the page. */
+const groupsOf = (all: ActivityEntry[]) => {
+  const out: Record<string, Record<string, number>> = {};
+  for (const e of all) if (e.group_id) (out[e.group_id] ??= {})[e.action] = (out[e.group_id]![e.action] ?? 0) + 1;
+  return out;
+};
 const SETTINGS = { timezone: "Europe/Warsaw", digest_time: "08:00", quiet_hours: null, escalate_after_days: 3 };
 
 const routes = (entries: ActivityEntry[], extra: Record<string, unknown> = {}) => ({
   "GET /api/settings": SETTINGS,
   "GET /api/locations": [ROOM],
   "GET /api/activity": (_b: unknown, url: URL) =>
-    url.searchParams.get("group_id") === GROUP ? { entries: [opened, reading], next: null } : { entries, next: null },
+    url.searchParams.get("group_id") === GROUP ? { entries: [opened, reading], next: null, groups: groupsOf([opened, reading]) } : { entries, next: null, groups: groupsOf(entries) },
   ...extra,
 });
 const show = () => renderAt(<Activity />, { path: "/activity", url: "/activity" });
@@ -92,7 +98,7 @@ describe("Activity", () => {
     mockApi({
       ...routes([]),
       "GET /api/activity": (_b: unknown, url: URL) =>
-        url.searchParams.get("before") === "CUR" ? { entries: [entry({ action: "rack.create", target: null })], next: null } : { entries: [reading], next: "CUR" },
+        url.searchParams.get("before") === "CUR" ? { entries: [entry({ action: "rack.create", target: null })], next: null, groups: {} } : { entries: [reading], next: "CUR", groups: groupsOf([reading]) },
     });
     show();
     await user.click(await screen.findByRole("button", { name: T.showOlder }));
@@ -132,5 +138,25 @@ describe("ways in", () => {
     mockApi({ "GET /api/auth/me": { authenticated: true }, "GET /api/tasks": [] });
     renderAt(<SideNav />, { path: "/", url: "/" });
     expect(screen.getByRole("link", { name: T.title })).toHaveAttribute("href", "/activity");
+  });
+});
+
+describe("groups across pages", () => {
+  it("an import split over two pages is still one row with the full count", async () => {
+    const user = userEvent.setup();
+    const g = crypto.randomUUID();
+    const plant = (n: number) => entry({ action: "plant.create", target: { type: "plant", id: crypto.randomUUID(), label: `P${n}` }, group_id: g });
+    const all = [plant(1), plant(2), plant(3), plant(4)];
+    mockApi({
+      ...routes([]),
+      "GET /api/activity": (_b: unknown, url: URL) =>
+        url.searchParams.get("before") === "CUR" ? { entries: all.slice(2), next: null, groups: groupsOf(all) } : { entries: all.slice(0, 2), next: "CUR", groups: groupsOf(all) },
+    });
+    show();
+    expect(await screen.findByRole("button", { name: /Added 4 plants/ })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: T.showOlder }));
+    await waitFor(() => expect(screen.queryByRole("button", { name: T.showOlder })).not.toBeInTheDocument());
+    expect(screen.getAllByRole("button", { name: /Added 4 plants/ })).toHaveLength(1);
+    expect(screen.queryByRole("button", { name: /Added plant · P3/ })).not.toBeInTheDocument();
   });
 });

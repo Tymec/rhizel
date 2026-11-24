@@ -28,7 +28,7 @@ function facts(e: ActivityEntry): string[] {
 /** One entry's details: who, why (automations), the change, what else happened with it, and a link to the thing. */
 export function ActivityEntryView({ entry, onPick }: { entry: ActivityEntry; onPick?: (e: ActivityEntry) => void }) {
   const group = useActivityGroup(entry.group_id);
-  const others = (group.data?.entries ?? []).filter((x) => x.id !== entry.id);
+  const others = (group.data ?? []).filter((x) => x.id !== entry.id);
   const why = reasonText(entry.reason);
   const lines = [...changeLines(entry.data as Record<string, unknown>), ...facts(entry)];
   const path = targetPath(entry.target);

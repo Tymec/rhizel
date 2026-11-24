@@ -198,3 +198,29 @@ React + Vite, TanStack Query, uPlot. Live updates over WebSocket. Mobile-first, 
 - Ingest ≥ 50 nodes × 20 entities at 1 msg/s.
 - UI latency < 2 s from publish.
 - Server or broker down → nodes keep every safety function. Automation and history pause. The dead-man alert comes from the **heartbeat** watcher (e.g. healthchecks.io) when the server's calls stop (WS-ALR-04).
+
+## 8. Security
+
+**Threat model.** One user, home network only, no internet exposure (remote access through a VPN). The network itself is **not trusted**: another service on it (a media server, a NAS app, a smart TV) can be compromised and used to reach hydro-core. The goal is that someone on the network, or even inside the server, can't flood the home or hurt the plants beyond what the hardware allows.
+
+**1. Safety is local (00 R1).** This carries most of the weight. Everything that moves water has hard caps in the node's firmware (max run time, ml per dose and per 24 h, min interval; WS-STP-02). The network can only *lower* a cap. *Raising* one needs the node's physical button within 60 s. Interlocks and leak sensors are wired to the node or the safety bus, and there is no "force" command (WS-STP-07). A compromised server or broker can at worst dose up to the existing caps or switch lights and plug loads on and off. That is annoying, not a flood.
+
+**2. The app.**
+- One password, stored as an argon2 hash. Sessions are a signed, http-only cookie. Proxy headers are never trusted for identity.
+- **Login rate limit** (MB-2): a few failed tries per client, then a growing wait, plus a global cap, so guessing the password from the network is slow.
+- **Assistant keys** (MB-2): long and random, stored as SHA-256, scoped (`mcp`, later `api`, `plugin`), revocable, shown once. A session cookie alone never authorises `/mcp`, and a foreign `Origin` header is refused (DNS rebinding).
+- **Activity log** (MB-1): every change says who made it (you, which key, which automation), so a misuse can be traced afterwards. Add-only.
+- Secrets (notification links, push keys, key hashes) are never returned by the API, never exported, never written to the activity log.
+
+**3. MQTT (M2+).** One credential per node and a static ACL: a node writes only its own topics (03 §1). The broker is reachable only from the nodes' network segment and the server, never from the main LAN.
+
+**4. The network (the owner's setup; recommended).**
+- Put nodes, smart plugs and the broker on their own IoT network (VLAN or separate Wi-Fi). The main network reaches only the app's HTTPS port. Other services sit where they can't reach the IoT segment.
+- **Smart plugs:** turn on their own authentication (several models ship without it), keep their firmware updated, use the local API only, no vendor cloud.
+
+**5. The server and its code.**
+- The image is distroless and runs as a non-root user with no shell. Secrets come from the environment or the database, never from the repo.
+- **Dependencies** (to set up): Dependabot (npm via pnpm, the Docker base images, GitHub Actions), grouped into one weekly pull request per ecosystem, with security updates as they come. CI runs on those pull requests. `pnpm audit` in CI flags known holes. A Dependabot PR is the one exception to "push straight to main".
+- Backups (database dump + photo volume) are kept off the server box.
+
+**6. Out of scope for now.** Internet exposure, and with it claude.ai or phone-app connectors (they need a public HTTPS endpoint and OAuth; MB design §6.7). Multi-user accounts.

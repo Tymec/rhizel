@@ -105,4 +105,9 @@ export const ActivityQuerySchema = z.object({
 });
 export type ActivityQuery = z.infer<typeof ActivityQuerySchema>;
 
-export type ActivityPage = { entries: ActivityEntry[]; next: string | null };
+export type ActivityPage = {
+  entries: ActivityEntry[];
+  next: string | null;
+  /** For each group on this page, how many entries of each action it has in total (also on other pages). */
+  groups: Record<string, Partial<Record<ActivityAction, number>>>;
+};

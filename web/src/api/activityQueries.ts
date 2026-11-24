@@ -19,10 +19,19 @@ export const useActivity = (f: ActivityFilters) =>
     getNextPageParam: (last) => last.next ?? undefined,
   });
 
-/** Everything done together with one entry (a reading and the tasks it opened, an import). */
+/** Everything done together with one entry (a reading and the tasks it opened, an import), all pages of it. */
 export const useActivityGroup = (groupId: string | null) =>
   useQuery({
     queryKey: ["activity", "group", groupId],
-    queryFn: () => apiFetch<ActivityPage>(`/api/activity?${qs({ group_id: groupId!, limit: 100 })}`),
+    queryFn: async () => {
+      const entries: ActivityPage["entries"] = [];
+      let before: string | undefined;
+      do {
+        const p: ActivityPage = await apiFetch<ActivityPage>(`/api/activity?${qs({ group_id: groupId!, limit: 100, before })}`);
+        entries.push(...p.entries);
+        before = p.next ?? undefined;
+      } while (before);
+      return entries;
+    },
     enabled: groupId !== null,
   });
