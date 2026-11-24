@@ -48,6 +48,16 @@ describe("/mcp auth", () => {
     expect(res.json().error.code).toBe("forbidden");
   });
 
+  it("refuses a rebound name even when Origin and Host agree", async () => {
+    const k = await makeKey(t);
+    const res = await post(t.app, {
+      authorization: `Bearer ${k.token}`,
+      origin: "http://evil.example",
+      host: "evil.example",
+    });
+    expect(res.statusCode).toBe(403);
+  });
+
   it("allows the app's own origin", async () => {
     const k = await makeKey(t);
     const res = await post(t.app, { authorization: `Bearer ${k.token}`, origin: "https://hydro.example.test" });
@@ -67,6 +77,7 @@ describe("/mcp auth", () => {
     await c.ping();
     await t.app.inject({ method: "POST", url: `/api/keys/${k.id}/revoke`, headers: { cookie: t.cookie } });
     await expect(c.ping()).rejects.toThrow(/unauthorized/);
+    expect(t.app.mcpSessions.countForKey(k.id)).toBe(0);
     await c.close().catch(() => {});
   });
 

@@ -6,13 +6,13 @@ import { authenticateKey, type KeyIdentity } from "../keys/service.js";
 
 /**
  * DNS-rebinding guard (MCP transport spec): a browser page on another site can't drive /mcp. Claude Code
- * sends no Origin, so none is fine; one that is sent must be this app's own address.
+ * sends no Origin, so none is fine; one that is sent must be PUBLIC_BASE_URL's. Never compared with the Host
+ * header: after a rebinding the page's Origin and Host are both the attacker's name.
  */
 export function checkOrigin(req: FastifyRequest, config: Config): void {
   const origin = req.headers.origin;
-  if (!origin) return;
-  const allowed = new Set([new URL(config.publicBaseUrl).origin, `${req.protocol}://${req.headers.host}`]);
-  if (!allowed.has(origin)) throw new HttpError(403, "forbidden", "Origin not allowed");
+  if (origin && origin !== new URL(config.publicBaseUrl).origin)
+    throw new HttpError(403, "forbidden", "Origin not allowed");
 }
 
 /** The assistant key in `Authorization: Bearer …`. A session cookie never counts here. */

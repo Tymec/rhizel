@@ -6,14 +6,14 @@ import { withActor } from "../activity/context.js";
 import { HttpError, NotFoundError } from "../errors.js";
 import { authenticateMcp, checkOrigin } from "./auth.js";
 import { createMcpServer } from "./server.js";
-import { createSessionStore, type McpSession } from "./sessions.js";
+import type { McpSession } from "./sessions.js";
 
 /**
  * The MCP endpoint (Streamable HTTP), outside /api/: an assistant key, never the session cookie, opens it.
  * Every request runs as the key's assistant, so what the tools change is logged under the key's name.
  */
 export async function mcpRoutes(app: FastifyInstance): Promise<void> {
-  const sessions = createSessionStore();
+  const sessions = app.mcpSessions;
   // preClose: open SSE streams would otherwise keep the server from closing.
   app.addHook("preClose", async () => sessions.closeAll());
 

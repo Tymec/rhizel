@@ -12,6 +12,8 @@ Only the grower can say it passed. If your client supports elicitation, the grow
 Otherwise pass owner_confirmation: the grower's own words from this chat, quoted exactly; never write them yourself.
 A system that isn't on a rack also needs its own battery water alarm (own_alarm).`;
 
+export const ELICIT_TIMEOUT_MS = 15 * 60_000;
+
 /** The §6.6 gate: a leak test is recorded only on the grower's own confirmation. */
 export function registerLeakTestTool(server: McpServer, { db, config }: McpDeps): void {
   server.registerTool(
@@ -69,6 +71,8 @@ export function registerLeakTestTool(server: McpServer, { db, config }: McpDeps)
               },
             },
             ElicitResultSchema,
+            // The grower may go and look at the towels first; the SDK default (60 s) is too short.
+            { timeout: ELICIT_TIMEOUT_MS },
           );
           const content = answer.content as { passed?: boolean; own_alarm?: boolean } | undefined;
           if (answer.action !== "accept" || content?.passed !== true)

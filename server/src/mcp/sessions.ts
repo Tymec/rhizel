@@ -45,6 +45,11 @@ export function createSessionStore(opts: { ttlMs?: number; max?: number; now?: (
       sessions.delete(id);
     },
     size: () => sessions.size,
+    countForKey: (keyId: string) => [...sessions.values()].filter((s) => s.keyId === keyId).length,
+    /** A revoked key's sessions end now: open streams close, nothing more runs on them. */
+    closeForKey(keyId: string) {
+      for (const [id, s] of [...sessions]) if (s.keyId === keyId) end(id);
+    },
     closeAll() {
       clearInterval(timer);
       for (const id of [...sessions.keys()]) end(id);

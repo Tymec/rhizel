@@ -51,6 +51,29 @@ describe("createLoginLimiter", () => {
   });
 });
 
+describe("rate limit behind the reverse proxy", () => {
+  let p: TestApp;
+  beforeAll(async () => {
+    p = await makeTestApp({ trustProxy: true });
+  });
+  afterAll(async () => {
+    await p?.close();
+  });
+
+  it("a client can't dodge the limit by making up X-Forwarded-For entries", async () => {
+    const tryAs = (fake: string) =>
+      p.app.inject({
+        method: "POST",
+        url: "/api/auth/login",
+        // The proxy appends the real client (198.51.100.7) after whatever the client sent.
+        headers: { "x-forwarded-for": `${fake}, 198.51.100.7` },
+        payload: { password: "wrong" },
+      });
+    for (let i = 0; i < 5; i++) expect((await tryAs(`10.0.0.${i}`)).statusCode).toBe(401);
+    expect((await tryAs("10.0.0.99")).statusCode).toBe(429);
+  });
+});
+
 describe("POST /api/auth/login rate limit", () => {
   let t: TestApp;
   beforeAll(async () => {

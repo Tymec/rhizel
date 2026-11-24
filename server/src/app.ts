@@ -13,6 +13,7 @@ import { registerErrorHandling } from "./errors.js";
 import { exportRoutes } from "./export/routes.js";
 import { keyRoutes } from "./keys/routes.js";
 import { mcpRoutes } from "./mcp/routes.js";
+import { createSessionStore, type SessionStore } from "./mcp/sessions.js";
 import { notifyRoutes } from "./notify/routes.js";
 import { photoRoutes } from "./photos/routes.js";
 import { placesRoutes } from "./places/routes.js";
@@ -28,6 +29,8 @@ declare module "fastify" {
     db: Db;
     /** "METHOD /url" of every route that changes data; the activity coverage test checks each one. */
     writeRoutes: string[];
+    /** Open MCP sessions; revoking a key closes its own. */
+    mcpSessions: SessionStore;
   }
 }
 
@@ -40,7 +43,9 @@ export type AppDeps = { db: Db; logger?: boolean };
 
 export async function buildApp(config: Config, deps: AppDeps): Promise<FastifyInstance> {
   const app = Fastify({
-    trustProxy: config.trustProxy,
+    // Trust exactly one hop, the proxy itself (deploy/README: it is the only way in). req.ip is then the
+    // address the proxy appended to X-Forwarded-For, never one the client made up (the login limit keys on it).
+    trustProxy: config.trustProxy ? (_addr: string, hop: number) => hop === 0 : false,
     logger: deps.logger ?? false,
   }).withTypeProvider<ZodTypeProvider>();
   app.setValidatorCompiler(validatorCompiler);
@@ -49,6 +54,7 @@ export async function buildApp(config: Config, deps: AppDeps): Promise<FastifyIn
   app.decorate("db", deps.db);
   const writeRoutes: string[] = [];
   app.decorate("writeRoutes", writeRoutes);
+  app.decorate("mcpSessions", createSessionStore());
   app.addHook("onRoute", (r) => {
     for (const m of [r.method].flat())
       if (["POST", "PUT", "PATCH", "DELETE"].includes(m)) writeRoutes.push(`${m} ${r.url}`);
