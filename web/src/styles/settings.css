@@ -450,7 +450,16 @@
 }
 .backup-actions > * {
   flex: 1 1 160px;
-  text-align: center;
+  min-height: var(--tap-main);
+}
+/* Links and labels dressed as buttons: centred like the real ones, no underline. */
+.backup-actions > *,
+.restore-choose,
+.restored-today {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
 }
 .backup-files {
   list-style: none;
@@ -501,6 +510,10 @@
   padding: 10px 0;
   border-bottom: 1px solid var(--line);
   font-size: 14px;
+}
+.backup-counts > div:nth-last-child(-n + 2):nth-child(odd),
+.backup-counts > div:last-child {
+  border-bottom: 0;
 }
 .backup-counts dt {
   color: var(--muted);

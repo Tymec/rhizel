@@ -61,7 +61,7 @@ export function Data() {
   const backups = useBackups();
   const tz = useSettings().data?.timezone ?? "UTC";
   const [report, setReport] = useState<RestoreReport | null>(null);
-  if (report) return <Restored report={report} tz={tz} onBack={() => setReport(null)} />;
+  if (report) return <Restored report={report} tz={tz} />;
   if (!backups.data)
     return backups.isError ? <p role="alert">{errorText(backups.error)}</p> : <Skeleton kind="rows" rows={4} />;
   const b = backups.data;
@@ -320,12 +320,9 @@ const AGAIN_LINKS = {
   keys: "/settings/assistants",
 } as const;
 
-function Restored({ report, tz, onBack }: { report: RestoreReport; tz: string; onBack: () => void }) {
+function Restored({ report, tz }: { report: RestoreReport; tz: string }) {
   return (
     <section aria-labelledby="restored-title" className="stack">
-      <button type="button" className="as-link back-link" onClick={onBack}>
-        ‹ {D.backToData}
-      </button>
       <h2 id="restored-title" className="restored-title">
         {D.restored}
       </h2>
@@ -352,7 +349,7 @@ function Restored({ report, tz, onBack }: { report: RestoreReport; tz: string; o
           </div>
         </>
       )}
-      <Link to="/" className="button-main">
+      <Link to="/" className="button-main restored-today">
         {D.today}
       </Link>
     </section>

@@ -44,7 +44,6 @@ export const data = {
       heartbeat: "Heartbeat link",
       keys: "Assistant keys",
     },
-    backToData: "Data",
     today: "Go to Today",
     counts: {
       rooms: "Rooms",
