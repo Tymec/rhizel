@@ -45,7 +45,10 @@ On start the server runs any new database migrations and syncs the built-in spec
 Point the proxy at the app and make sure it:
 
 - forwards `X-Forwarded-Proto` (and `X-Forwarded-For`). With `TRUST_PROXY=true` the app uses it to mark the session cookie `Secure`;
-- allows WebSocket upgrades on the app's host (live updates arrive later, with sensor nodes).
+- allows WebSocket upgrades on the app's host (live updates arrive later, with sensor nodes);
+- passes `/mcp` through like the rest, **without buffering responses**: assistants (Claude Code) talk to the built-in MCP endpoint there, and its answers can stream as server-sent events. Pass the `Authorization` and `Mcp-Session-Id` headers through unchanged.
+
+To connect an assistant, make a key in **Settings › Assistants**; it shows the ready `claude mcp add` command with this server's address.
 
 The app never trusts proxy headers for **login**: identity always comes from its own session cookie. That means an identity-aware proxy can be added in front later without changing anything.
 

@@ -20,16 +20,17 @@ See the [overview](docs/spec/00-overview.md) and [roadmap](docs/spec/05-roadmap.
 
 ## What's built and what isn't
 
-**Built (M0, MA, MB-1):**
+**Built (M0, MA, MB):**
 - **Stack:** TypeScript monorepo (`packages/shared`, Fastify + TimescaleDB/Postgres server, installable React PWA) with Docker Compose deployment and single-user password auth.
 - **Places & systems:** rooms, racks and static/passive systems (DWC, Kratky, hydroculture, soil pots, water culture) with container dimensions, grid/single lid maps, water-risk levels and leak-test commissioning.
 - **Plants & propagation:** full plant lifecycle (stages, moves, ending), journal with undo, photos (EXIF stripped, thumbnails, HEIC conversion), health issues/treatments/scores, harvests with per-fruit weights and weekly stats, bulk import (CSV/YAML/Markdown), propagation vessels, seed batches and a graduate wizard.
 - **Species:** built-in YAML species profiles with editable defaults and custom user species.
 - **Care & notifications:** template and custom care rules (including learned watering intervals), manual pH/EC/temperature readings with out-of-range adjust tasks, Today view and quick log, PWA web push + Apprise services, daily digest with quiet hours and escalation, heartbeat dead-man switch, and CSV/JSON data export.
 - **Activity log:** add-only audit trail recorded in the same transaction as every change, filterable `/activity` view, and attribution on timelines.
+- **Assistants (MCP):** revocable assistant keys in Settings › Assistants and a built-in `/mcp` endpoint, so Claude Code can see what's due, find plants and places, log care and readings, set up systems and plants, read the grow guides, and record a leak test only on the grower's own confirmation. Every change shows in Activity under the key's name. Login is rate-limited.
 
 **Not built yet:**
-- **Software milestones next in line:** assistant API keys and the built-in `/mcp` endpoint (MB-2), in-app backup & restore (MI), PWA offline queue (MC), seed stash (MH), cost & energy tracking (MF), and the REST API + plugin system including a 3D view plugin (MD, M6).
+- **Software milestones next in line:** in-app backup & restore (MI), PWA offline queue (MC), seed stash (MH), cost & energy tracking (MF), and the REST API + plugin system including a 3D view plugin (MD, M6).
 - **Hardware & automation:** ESP32 node firmware, MQTT protocol & broker integration (M1–M3, M5), simulated nodes, soil moisture nodes (MG), and anything that moves water — auto top-off (ME), circulating systems (M7), continuous volume sensing (M8), dosing (M9) and automatic drain/refill (M10).
 
 ## Running the app
