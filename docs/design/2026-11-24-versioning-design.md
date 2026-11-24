@@ -1,6 +1,6 @@
 # Versioning, changelog and "What's new" (MJ)
 
-Status: approved and built (2026-11-24). Mockups: a Design canvas linked from the local handoff. Roadmap row MJ (`docs/spec/05-roadmap.md`).
+Status: approved and built (2026-11-24). Roadmap row MJ (`docs/spec/05-roadmap.md`).
 
 ## Why
 
@@ -95,7 +95,8 @@ Root `CHANGELOG.md`, in this exact shape:
   (and right after it's switched on), 10 s timeout, no token. `<repo>` is `RELEASE_REPO` (default the project's
   GitHub repo). It stores `{ version, url, checked_at }` under `setting` key `latest_release`. Any error (offline,
   404 while private, rate limit) is logged at debug and leaves the stored value as it was. Nothing else is sent.
-- The dot shows only when `latest.version` is newer (semver) than the running version.
+- The dot shows only when `latest.version` is newer (semver) than the running version. Switched off, `/api/about` reports
+  `latest: null`, so nothing an earlier check found stays on screen.
 
 ## Left to the builder
 

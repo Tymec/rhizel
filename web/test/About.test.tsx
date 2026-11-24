@@ -79,6 +79,15 @@ describe("Settings › General › About", () => {
     expect(screen.queryByRole("img", { name: A.newer })).toBeNull();
   });
 
+  it("switching the check off hides what it found", async () => {
+    const latest = { version: "0.2.0", url: "u", checked_at: "2026-12-02T08:00:00Z" };
+    mockApi({ "GET /api/about": about({ latest, release_check: false }), "GET /api/settings": settings(false) });
+    open();
+    const row = await screen.findByRole("link", { name: /Version 0\.1\.0/ });
+    expect(row).not.toHaveTextContent("is out");
+    expect(screen.queryByRole("img", { name: A.newer })).toBeNull();
+  });
+
   it("a dev build says so", async () => {
     mockApi({
       "GET /api/about": about({ version: "dev", commit: null, commits_since: 0 }),
@@ -172,7 +181,7 @@ describe("sidebar", () => {
     const latest = { version: "0.4.0", url: "u", checked_at: "2026-12-10T08:00:00Z" };
     mockApi({
       "GET /api/auth/me": { ok: true },
-      "GET /api/about": about({ version: "0.3.0", seen_version: "0.3.0", latest }),
+      "GET /api/about": about({ version: "0.3.0", seen_version: "0.3.0", latest, release_check: true }),
     });
     renderAt(<Shell />, { path: "/", url: "/" });
     const nav = await screen.findByRole("navigation", { name: "Main" });

@@ -36,10 +36,12 @@ export async function markSeen(db: Executor, build: BuildInfo): Promise<void> {
 }
 
 export async function getAbout(db: Executor, config: Config): Promise<AboutView> {
+  const releaseCheck = (await getSettings(db, config)).release_check;
   return {
     ...config.build,
     seen_version: await read<string>(db, SEEN_KEY),
-    latest: await readLatest(db),
-    release_check: (await getSettings(db, config)).release_check,
+    // Switched off: what an earlier check found isn't shown (no dot); kept for when it's switched back on.
+    latest: releaseCheck ? await readLatest(db) : null,
+    release_check: releaseCheck,
   };
 }

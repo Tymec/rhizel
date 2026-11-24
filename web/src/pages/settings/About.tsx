@@ -11,9 +11,9 @@ import { strings } from "../../strings";
 
 const A = strings.about;
 
-/** The newer release the optional check found, if it really is newer than what's running. */
+/** The newer release the optional check found, if it's switched on and really newer than what's running. */
 export function newerRelease(a: AboutView): string | null {
-  if (!a.latest || a.version === "dev") return null;
+  if (!a.release_check || !a.latest || a.version === "dev") return null;
   return isNewer(a.latest.version, a.version) ? a.latest.version : null;
 }
 

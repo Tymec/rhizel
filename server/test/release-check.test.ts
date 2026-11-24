@@ -59,8 +59,10 @@ describe("release check", () => {
     expect(await check(t.db, config(), at(25 * HOUR))).toBe("stored");
     expect(f.calls).toHaveLength(2);
 
-    const about = await t.app.inject({ method: "GET", url: "/api/about", headers: { cookie: t.cookie } });
-    expect(about.json().latest).toMatchObject({ version: "0.2.0" });
+    const getAbout = () => t.app.inject({ method: "GET", url: "/api/about", headers: { cookie: t.cookie } });
+    expect((await getAbout()).json().latest).toMatchObject({ version: "0.2.0" });
+    await setCheck(false); // switched off: what it found isn't shown any more
+    expect((await getAbout()).json().latest).toBeNull();
   });
 
   it("a failure (private repo, offline, not a version) keeps what was stored and waits a day to retry", async () => {
