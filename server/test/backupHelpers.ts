@@ -97,3 +97,26 @@ export async function seedSecrets(t: TestApp, h: ReturnType<typeof careApi>) {
     ],
   };
 }
+
+/** A .tar.gz from entries (to build broken or hand-made backups). */
+export async function writeTarGz(
+  entries: { name: string; data?: Buffer | string; type?: "file" | "symlink" | "directory"; linkname?: string }[],
+): Promise<Buffer> {
+  const { gzipSync } = await import("node:zlib");
+  const pack = tar.pack();
+  const chunks: Buffer[] = [];
+  pack.on("data", (c) => {
+    chunks.push(c as Buffer);
+  });
+  const ended = new Promise<void>((resolve) => pack.on("end", () => resolve()));
+  for (const e of entries)
+    await new Promise<void>((resolve, reject) => {
+      const done = (err?: Error | null) => (err ? reject(err) : resolve());
+      const header = { name: e.name, type: e.type ?? "file", linkname: e.linkname };
+      if (e.type && e.type !== "file") pack.entry(header, done);
+      else pack.entry(header, e.data ?? "", done);
+    });
+  pack.finalize();
+  await ended;
+  return gzipSync(Buffer.concat(chunks));
+}

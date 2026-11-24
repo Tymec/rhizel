@@ -1,0 +1,194 @@
+import { mkdtemp, readdir, readFile, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { sql } from "drizzle-orm";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { USER, withActor } from "../src/activity/context.js";
+import { writeBackup } from "../src/backup/archive.js";
+import { BACKUP_TABLES, collectData } from "../src/backup/data.js";
+import { restoreBackup } from "../src/backup/restore.js";
+import { setting } from "../src/db/schema.js";
+import { addPhoto, readTarGz, seedSecrets, sink, writeTarGz } from "./backupHelpers.js";
+import { careApi } from "./careHelpers.js";
+import { makeTestApp, type TestApp } from "./helpers.js";
+
+let src: TestApp;
+let dst: TestApp;
+const a = careApi(() => src);
+const b = careApi(() => dst);
+let work: string;
+let archive: string;
+
+/** POST that accepts any 2xx. */
+const post = async (url: string, body: unknown) => {
+  const r = await a.api("POST", url, body);
+  if (r.statusCode >= 300) throw new Error(`${url}: ${r.statusCode} ${r.body}`);
+  return r.json();
+};
+
+/** A Rhizel with a row in every backed-up table. */
+async function seedEverything() {
+  const loc = await a.room();
+  await post("/api/racks", { location_id: loc, name: "Rack 1" });
+  const sys = await a.tote(loc);
+  await post(`/api/systems/${sys.id}/leak-test`, { own_alarm: true });
+  const vessel = await a.vessel(loc);
+  const batch = await post("/api/seed-batches", { vessel_id: vessel.id, species_id: "capsicum-annuum", sown_count: 6 });
+  await post(`/api/seed-batches/${batch.id}/counts`, { sprouted: 4, alive: 4 });
+  const mother = await a.plant({ type: "site", id: sys.sites[0]!.id }, { name: "Mother" });
+  const child = await a.plant(null, { name: "Cutting", origin: "cutting", parent_plant_id: mother.id });
+  await post(`/api/plants/${mother.id}/stage`, { stage: "flowering" });
+  await post(`/api/plants/${mother.id}/recovery`, { action: "start" });
+  await post(`/api/plants/${mother.id}/harvests`, { weight_g: 40 });
+  const issue = await post(`/api/plants/${mother.id}/health-issues`, { kind: "pest", name: "Aphids", severity: "low" });
+  await post(`/api/plants/${mother.id}/health-issues/${issue.id}/treatments`, { what: "Neem oil" });
+  await post(`/api/plants/${mother.id}/health-scores`, { score: 4 });
+  await post(`/api/plants/${child.id}/journal`, { text: "Rooting" });
+  const gone = await post(`/api/plants/${child.id}/journal`, { text: "Oops" });
+  await a.ok("DELETE", `/api/plants/${child.id}/journal/${gone.id}`, undefined, 204);
+  await post("/api/maintenance", { scope_type: "system", scope_id: sys.id, kind: "top_up", data: { litres: 1.5 } });
+  await post("/api/readings", { scope_type: "system", scope_id: sys.id, ph: 3 });
+  await post("/api/care/rules", {
+    scope_type: "system",
+    scope_id: sys.id,
+    kind: "custom",
+    every_days: 3,
+    text: "Check tubing",
+  });
+  await addPhoto(src, mother.id, "mother");
+  await src.db.execute(sql`
+    INSERT INTO species SELECT (jsonb_populate_record(NULL::species,
+      to_jsonb(s) || '{"id":"my-pepper","source":"user"}'::jsonb)).* FROM species s WHERE id = 'capsicum-annuum'`);
+  await src.db.execute(
+    sql`UPDATE species SET edited_at = now(), data = data || '{"notes":"mine"}' WHERE id = 'lactuca-sativa'`,
+  );
+  await a.ok("PATCH", "/api/settings", { timezone: "Europe/Warsaw", digest_time: "09:15", backup_keep: 7 });
+}
+
+beforeAll(async () => {
+  src = await makeTestApp({ species: true });
+  dst = await makeTestApp({ species: true });
+  work = await mkdtemp(join(tmpdir(), "rhizel-restore-"));
+  await seedEverything();
+  await seedSecrets(src, a);
+  archive = join(work, "full.tar.gz");
+  const out = sink();
+  await writeBackup(src.db, src.app.config, out.stream);
+  await writeFile(archive, out.bytes());
+}, 60_000);
+afterAll(async () => {
+  await src?.close();
+  await dst?.close();
+});
+
+const restore = (t: TestApp, file: string) =>
+  withActor(USER, () => restoreBackup(t.db, t.app.config, t.app.backupLock, file));
+
+/** Rewrites one table of the full archive's data. */
+async function variant(name: string, edit: (data: { tables: Record<string, Record<string, unknown>[]> }) => void) {
+  const entries = await readTarGz(await readFile(archive));
+  const data = JSON.parse(entries[1]!.data.toString());
+  edit(data);
+  entries[1]!.data = Buffer.from(JSON.stringify(data));
+  const file = join(work, name);
+  await writeFile(file, await writeTarGz(entries.map((e) => ({ name: e.name, data: e.data }))));
+  return file;
+}
+
+const snapshot = async (t: TestApp) => {
+  const data = await collectData(t.db);
+  for (const rows of Object.values(data))
+    rows.sort((x, y) => String(x.id ?? x.key).localeCompare(String(y.id ?? y.key)));
+  return data;
+};
+const photoFiles = async (dir: string) =>
+  (await readdir(dir, { recursive: true })).filter((f) => f.endsWith(".jpg")).sort();
+
+describe("restore", () => {
+  it("the seed fills every backed-up table", async () => {
+    const data = await collectData(src.db);
+    for (const name of Object.keys(BACKUP_TABLES)) expect([name, data[name]!.length > 0]).toEqual([name, true]);
+  });
+
+  it("refuses a file that isn't a backup, and a damaged one", async () => {
+    const notTar = join(work, "nope.tar.gz");
+    await writeFile(notTar, "hello");
+    await expect(restore(dst, notTar)).rejects.toThrow("This isn't a Rhizel backup.");
+    const half = join(work, "half.tar.gz");
+    const full = await readFile(archive);
+    await writeFile(half, full.subarray(0, Math.floor(full.length / 2)));
+    await expect(restore(dst, half)).rejects.toThrow("The backup file is damaged or incomplete.");
+  });
+
+  it("refuses a backup from a newer Rhizel", async () => {
+    const entries = await readTarGz(await readFile(archive));
+    const m = JSON.parse(entries[0]!.data.toString());
+    const file = join(work, "newer.tar.gz");
+    await writeFile(
+      file,
+      await writeTarGz([
+        { name: "rhizel-backup.json", data: JSON.stringify({ ...m, migration: 999, version: "0.4.0" }) },
+        ...entries.slice(1).map((e) => ({ name: e.name, data: e.data })),
+      ]),
+    );
+    await expect(restore(dst, file)).rejects.toThrow(
+      "This backup was made by a newer Rhizel (0.4.0). Update this one first.",
+    );
+  });
+
+  it("refuses paths that leave the photos folder and links", async () => {
+    const entries = await readTarGz(await readFile(archive));
+    for (const bad of [
+      { name: "photos/../../escape.jpg", data: "x" },
+      { name: "/etc/escape.jpg", data: "x" },
+      { name: "photos/link.jpg", type: "symlink" as const, linkname: "/etc/passwd" },
+    ]) {
+      const file = join(work, "evil.tar.gz");
+      await writeFile(file, await writeTarGz([...entries.map((e) => ({ name: e.name, data: e.data })), bad]));
+      await expect(restore(dst, file)).rejects.toThrow("This isn't a Rhizel backup.");
+    }
+    expect(await photoFiles(dst.photoDir)).toEqual([]);
+    expect((await readdir(join(work, ".."))).filter((f) => f === "escape.jpg")).toEqual([]);
+  });
+
+  it("a row that fails leaves the Rhizel as it was", async () => {
+    const before = await snapshot(dst);
+    const file = await variant("bad-row.tar.gz", (d) => {
+      d.tables.tasks!.push({ ...d.tables.tasks![0], id: "00000000-0000-4000-8000-000000000001", source: "nonsense" });
+    });
+    await expect(restore(dst, file)).rejects.toThrow();
+    expect(await snapshot(dst)).toEqual(before);
+    expect(await photoFiles(dst.photoDir)).toEqual([]);
+    expect((await readdir(dst.photoDir)).filter((f) => f.startsWith(".restore"))).toEqual([]);
+  });
+
+  it("brings back every row and photo, keeps this Rhizel's own channels, keys and push keys", async () => {
+    const { secrets: _ } = await seedSecrets(dst, b);
+    const localVapid = (await dst.db.select().from(setting)).find((r) => r.key === "vapid")!.value;
+    const report = await restore(dst, archive);
+
+    const want = await snapshot(src);
+    const got = await snapshot(dst);
+    for (const name of Object.keys(BACKUP_TABLES)) {
+      if (name === "activity") {
+        const ids = new Set(got.activity!.map((r) => r.id));
+        expect(want.activity!.filter((r) => !ids.has(r.id))).toEqual([]);
+      } else expect([name, got[name]]).toEqual([name, want[name]]);
+    }
+    expect(await photoFiles(dst.photoDir)).toEqual(await photoFiles(src.photoDir));
+    for (const f of await photoFiles(src.photoDir))
+      expect(await readFile(join(dst.photoDir, f))).toEqual(await readFile(join(src.photoDir, f)));
+
+    expect((await dst.db.select().from(setting)).find((r) => r.key === "vapid")!.value).toEqual(localVapid);
+    expect((await b.ok("GET", "/api/notify")).targets).toHaveLength(1);
+    expect(report.counts.plants).toBe(2);
+    expect(report.set_up_again).toEqual([]); // this Rhizel already has its channel, push, heartbeat and key
+    expect(report.from.migration).toBe(12);
+  });
+
+  it("refuses a Rhizel that already has data", async () => {
+    await expect(restore(dst, archive)).rejects.toThrow(
+      "This Rhizel already has data. Restoring works on an empty Rhizel.",
+    );
+  });
+});
