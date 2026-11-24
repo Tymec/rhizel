@@ -66,7 +66,8 @@ export async function buildApp(config: Config, deps: AppDeps): Promise<FastifyIn
       if (["POST", "PUT", "PATCH", "DELETE"].includes(m)) writeRoutes.push(`${m} ${r.url}`);
   });
   registerErrorHandling(app);
-  // A restore rewrites every table: other changes wait until it's done; reads go on (design: backup & restore).
+  // A restore rewrites every table: other changes wait until it's done (design: backup & restore). Reads go on,
+  // except while an older backup's schema is replayed: its table locks make them wait for the commit.
   app.addHook("onRequest", async (req) => {
     if (app.backupLock.busy() !== "restore" || !["POST", "PUT", "PATCH", "DELETE"].includes(req.method)) return;
     const path = req.url.split("?")[0]!;

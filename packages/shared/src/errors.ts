@@ -11,6 +11,7 @@ export const API_ERROR_CODES = [
   "internal",
   "too_large",
   "busy",
+  "storage",
 ] as const;
 export type ApiErrorCode = (typeof API_ERROR_CODES)[number];
 

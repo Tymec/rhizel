@@ -44,6 +44,9 @@ export const RESTORE_MESSAGES = {
   damaged: "The backup file is damaged or incomplete.",
   notEmpty: "This Rhizel already has data. Restoring works on an empty Rhizel.",
   newer: (version: string) => `This backup was made by a newer Rhizel (${version}). Update this one first.`,
+  disk: (code: string) =>
+    `The backup couldn't be unpacked here (${code}). Check the photos disk has room and the app can write to it.`,
+  badRow: (table: string) => `The backup has a row this Rhizel can't take (${table}).`,
   unknownColumn: (table: string, column: string) =>
     `The backup has ${table}.${column}, which this Rhizel doesn't know. Update this one first.`,
 };
@@ -62,13 +65,18 @@ async function readAll(stream: AsyncIterable<unknown>, max = Number.POSITIVE_INF
   return Buffer.concat(chunks);
 }
 
+/** A relative path that stays inside the folder it's joined to: no "..", ".", empty segments, "\\" or NUL. */
+export function isSafeRelPath(rel: unknown): rel is string {
+  if (typeof rel !== "string" || !rel || rel.includes("\\") || rel.includes("\0") || posix.isAbsolute(rel))
+    return false;
+  return !rel.split("/").some((seg) => seg === "" || seg === "." || seg === "..");
+}
+
 /** A tar entry's path under photos/, or null when it would leave the folder. */
 function photoPath(name: string): string | null {
   if (!name.startsWith(PHOTOS_PREFIX)) return null;
   const rel = name.slice(PHOTOS_PREFIX.length);
-  if (!rel || rel.includes("\\") || rel.includes("\0") || posix.isAbsolute(rel)) return null;
-  if (rel.split("/").some((seg) => seg === "" || seg === "." || seg === "..")) return null;
-  return rel;
+  return isSafeRelPath(rel) ? rel : null;
 }
 
 export type ReadBackup = { manifest: BackupManifest; data: BackupData; photos: string[] };
@@ -99,6 +107,10 @@ export async function readBackup(file: string, scratch: string): Promise<ReadBac
         if (header.name !== DATA_ENTRY) throw notBackup();
         const body = JSON.parse((await readAll(stream)).toString()) as { tables?: unknown };
         if (!body.tables || typeof body.tables !== "object") throw notBackup();
+        if (!Object.values(body.tables).every((rows) => Array.isArray(rows))) throw notBackup();
+        // A photo row's file and thumb are joined to the photos folder later (serving, deleting, backing up).
+        const photoRows = (body.tables as BackupData).photos ?? [];
+        if (!photoRows.every((r) => isSafeRelPath(r.file) && isSafeRelPath(r.thumb))) throw notBackup();
         data = body.tables as BackupData;
         return;
       }
@@ -123,6 +135,8 @@ export async function readBackup(file: string, scratch: string): Promise<ReadBac
   } catch (err) {
     if (err instanceof HttpError) throw err;
     const e = err as NodeJS.ErrnoException;
+    // The file may be fine: the disk here isn't (full, read-only, permissions).
+    if (e.syscall) throw new HttpError(507, "storage", RESTORE_MESSAGES.disk(e.code ?? e.message));
     if (e.code === "Z_BUF_ERROR" || /unexpected end/i.test(e.message ?? ""))
       throw new HttpError(400, "invalid_input", RESTORE_MESSAGES.damaged);
     throw notBackup();
@@ -259,7 +273,21 @@ async function insertAll(tx: Executor, data: BackupData): Promise<Record<string,
     let rows = data[name] ?? [];
     if (name === "plants") rows = parentsFirst(rows);
     const pk = PK[name];
-    await insertRows(tx, name, tableName(src.table), rows, pk ? { pk, mode: "update" } : undefined);
+    // This Rhizel's add-only log may already hold some of the backup's entries (same Rhizel, data deleted since).
+    const conflict = pk
+      ? ({ pk, mode: "update" } as const)
+      : name === "activity"
+        ? ({ pk: "id", mode: "nothing" } as const)
+        : undefined;
+    try {
+      await insertRows(tx, name, tableName(src.table), rows, conflict);
+    } catch (err) {
+      if (err instanceof HttpError) throw err;
+      // A constraint or type the row breaks (class 22 / 23): the backup's fault, not the server's.
+      const code = String((err as { cause?: { code?: string } }).cause?.code ?? "");
+      if (/^2[23]/.test(code)) throw new HttpError(400, "invalid_input", RESTORE_MESSAGES.badRow(name));
+      throw err;
+    }
     counts[name] = rows.length;
   }
   return counts;
@@ -317,6 +345,9 @@ async function moveTree(from: string, to: string) {
  */
 export async function restoreBackup(db: Db, config: Config, lock: BackupLock, file: string): Promise<RestoreReport> {
   return lock.run("restore", async () => {
+    // Left by a restore the process didn't finish (killed, out of memory): it can hold every photo of a backup.
+    for (const n of await readdir(config.photoDir).catch(() => [] as string[]))
+      if (n.startsWith(".restore-")) await rm(join(config.photoDir, n), { recursive: true, force: true });
     if (!(await isEmpty(db))) throw new ConflictError(RESTORE_MESSAGES.notEmpty);
     const scratch = join(config.photoDir, `.restore-${randomUUID()}`);
     await mkdir(scratch, { recursive: true });

@@ -1,4 +1,4 @@
-import { mkdtemp, readdir, readFile, writeFile } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, readdir, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { sql } from "drizzle-orm";
@@ -6,8 +6,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { USER, withActor } from "../src/activity/context.js";
 import { writeBackup } from "../src/backup/archive.js";
 import { BACKUP_TABLES, collectData } from "../src/backup/data.js";
-import { restoreBackup } from "../src/backup/restore.js";
-import { setting } from "../src/db/schema.js";
+import { readBackup, restoreBackup } from "../src/backup/restore.js";
+import { activity, setting } from "../src/db/schema.js";
 import { addPhoto, readTarGz, seedSecrets, sink, writeTarGz } from "./backupHelpers.js";
 import { careApi } from "./careHelpers.js";
 import { makeTestApp, type TestApp } from "./helpers.js";
@@ -156,15 +156,55 @@ describe("restore", () => {
     const file = await variant("bad-row.tar.gz", (d) => {
       d.tables.tasks!.push({ ...d.tables.tasks![0], id: "00000000-0000-4000-8000-000000000001", source: "nonsense" });
     });
-    await expect(restore(dst, file)).rejects.toThrow();
+    await expect(restore(dst, file)).rejects.toThrow("The backup has a row this Rhizel can't take (tasks).");
     expect(await snapshot(dst)).toEqual(before);
     expect(await photoFiles(dst.photoDir)).toEqual([]);
+    expect((await readdir(dst.photoDir)).filter((f) => f.startsWith(".restore"))).toEqual([]);
+  });
+
+  it("refuses photo rows whose files would leave the photos folder", async () => {
+    const before = await snapshot(dst);
+    for (const bad of ["../../escape.jpg", "/etc/passwd", "a/../../b.jpg"]) {
+      const file = await variant("bad-photo.tar.gz", (d) => {
+        d.tables.photos![0]!.file = bad;
+      });
+      await expect(restore(dst, file)).rejects.toThrow("This isn't a Rhizel backup.");
+    }
+    expect(await snapshot(dst)).toEqual(before);
+  });
+
+  it("refuses data whose tables aren't lists", async () => {
+    const file = await variant("not-a-list.tar.gz", (d) => {
+      (d.tables as Record<string, unknown>).plants = "lots";
+    });
+    await expect(restore(dst, file)).rejects.toThrow("This isn't a Rhizel backup.");
+  });
+
+  it("a disk problem while unpacking says so, instead of blaming the file", async () => {
+    const locked = await mkdtemp(join(tmpdir(), "rhizel-locked-"));
+    await chmod(locked, 0o500);
+    try {
+      await expect(readBackup(archive, locked)).rejects.toThrow(/couldn't be unpacked here/);
+    } finally {
+      await chmod(locked, 0o700);
+    }
+  });
+
+  it("clears scratch folders a crashed restore left", async () => {
+    await mkdir(join(dst.photoDir, ".restore-crashed"), { recursive: true });
+    await writeFile(join(dst.photoDir, ".restore-crashed", "big.jpg"), "x");
+    const notTar = join(work, "nope2.tar.gz");
+    await writeFile(notTar, "hello");
+    await expect(restore(dst, notTar)).rejects.toThrow();
     expect((await readdir(dst.photoDir)).filter((f) => f.startsWith(".restore"))).toEqual([]);
   });
 
   it("brings back every row and photo, keeps this Rhizel's own channels, keys and push keys", async () => {
     const { secrets: _ } = await seedSecrets(dst, b);
     const localVapid = (await dst.db.select().from(setting)).find((r) => r.key === "vapid")!.value;
+    // This Rhizel once had the same data (deleted since): its add-only log still has some of the backup's entries.
+    const [old] = await src.db.select().from(activity).limit(1);
+    await dst.db.insert(activity).values(old!);
     const report = await restore(dst, archive);
 
     const want = await snapshot(src);
