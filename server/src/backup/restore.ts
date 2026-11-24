@@ -5,17 +5,17 @@ import { basename, dirname, join, posix } from "node:path";
 import { pipeline } from "node:stream/promises";
 import { createGunzip } from "node:zlib";
 import { type BackupManifest, BackupManifestSchema, type RestoreReport, type SetUpAgain } from "@rhizel/shared";
-import { eq, isNull, ne, sql } from "drizzle-orm";
+import { eq, getTableName, isNull, ne, sql } from "drizzle-orm";
 import type { PgTable } from "drizzle-orm/pg-core";
 import * as tar from "tar-stream";
 import { record } from "../activity/record.js";
 import type { Config } from "../config.js";
 import type { Db, Executor } from "../db/client.js";
-import { currentMigration } from "../db/migrate.js";
+import { applyMigrations, currentMigration, dropAppSchema } from "../db/migrate.js";
 import * as s from "../db/schema.js";
 import { ConflictError, HttpError } from "../errors.js";
 import { DATA_ENTRY, MANIFEST_ENTRY, PHOTOS_PREFIX } from "./archive.js";
-import { BACKUP_TABLES, type BackupData, columnsOf } from "./data.js";
+import { BACKUP_TABLES, type BackupData } from "./data.js";
 import type { BackupLock } from "./lock.js";
 
 /** Tables whose rows don't make a Rhizel "used": settings, activity, and species (built-in ones are checked apart). */
@@ -131,16 +131,66 @@ export async function readBackup(file: string, scratch: string): Promise<ReadBac
   return { manifest, data, photos };
 }
 
-/** A backup row (database column names, JSON values) as a Drizzle insert row. */
-function toInsert(table: PgTable, name: string, row: Record<string, unknown>): Record<string, unknown> {
-  const cols = new Map(columnsOf(table).map((c) => [c.name, c]));
-  const out: Record<string, unknown> = {};
-  for (const [k, v] of Object.entries(row)) {
-    const c = cols.get(k);
-    if (!c) throw new HttpError(400, "invalid_input", RESTORE_MESSAGES.unknownColumn(name, k));
-    out[c.key] = c.column.dataType === "date" && v != null ? new Date(v as string) : v;
+/** A Postgres array literal ({"a","b"}), so a pg array column gets one parameter. */
+const pgArray = (v: unknown[]): string =>
+  `{${v.map((x) => (x === null ? "NULL" : `"${String(x).replaceAll("\\", "\\\\").replaceAll('"', '\\"')}"`)).join(",")}}`;
+
+/** Column name → data_type of a table as the database has it now (at whatever migration it is). */
+async function liveColumns(tx: Executor, table: string): Promise<Map<string, string>> {
+  const rows = (await tx.execute(
+    sql`SELECT column_name, data_type FROM information_schema.columns WHERE table_schema = 'public' AND table_name = ${table}`,
+  )) as unknown as { column_name: string; data_type: string }[];
+  return new Map(rows.map((r) => [r.column_name, r.data_type]));
+}
+
+const encode = (type: string, v: unknown): unknown => {
+  if (v === null || v === undefined) return null;
+  if (type === "json" || type === "jsonb") return JSON.stringify(v);
+  if (type === "ARRAY") return pgArray(v as unknown[]);
+  return v;
+};
+
+/**
+ * Inserts rows (database column names) into `table` naming only the columns the rows have, so it works against the
+ * schema of the backup's migration. A column the table doesn't have refuses the backup. `conflict` upserts on `pk`.
+ */
+async function insertRows(
+  tx: Executor,
+  label: string,
+  table: string,
+  rows: Record<string, unknown>[],
+  conflict?: { pk: string; mode: "update" | "nothing" },
+) {
+  if (!rows.length) return;
+  const types = await liveColumns(tx, table);
+  const names = [...new Set(rows.flatMap((r) => Object.keys(r)))];
+  for (const n of names)
+    if (!types.has(n)) throw new HttpError(400, "invalid_input", RESTORE_MESSAGES.unknownColumn(label, n));
+  const cols = sql.join(
+    names.map((n) => sql.identifier(n)),
+    sql`, `,
+  );
+  const onConflict = !conflict
+    ? sql``
+    : conflict.mode === "nothing"
+      ? sql` ON CONFLICT (${sql.identifier(conflict.pk)}) DO NOTHING`
+      : sql` ON CONFLICT (${sql.identifier(conflict.pk)}) DO UPDATE SET ${sql.join(
+          names.filter((n) => n !== conflict.pk).map((n) => sql`${sql.identifier(n)} = excluded.${sql.identifier(n)}`),
+          sql`, `,
+        )}`;
+  for (let i = 0; i < rows.length; i += BATCH) {
+    const values = sql.join(
+      rows.slice(i, i + BATCH).map(
+        (r) =>
+          sql`(${sql.join(
+            names.map((n) => (n in r ? sql`${encode(types.get(n)!, r[n])}` : sql`DEFAULT`)),
+            sql`, `,
+          )})`,
+      ),
+      sql`, `,
+    );
+    await tx.execute(sql`INSERT INTO ${sql.identifier(table)} (${cols}) VALUES ${values}${onConflict}`);
   }
-  return out;
 }
 
 /** Parents before their children (plant.parent_plant_id points into the same table). */
@@ -160,8 +210,9 @@ function parentsFirst(rows: Record<string, unknown>[]): Record<string, unknown>[
 }
 
 const BATCH = 200;
-/** Tables restored over what this Rhizel already has (built-in species, its default settings). */
-const UPSERT: Record<string, PgTable> = { species: s.species, settings: s.setting };
+const tableName = (t: PgTable) => getTableName(t);
+/** Tables restored over what this Rhizel already has (built-in species, its default settings): the backup wins. */
+const PK: Record<string, string> = { species: "id", settings: "key" };
 
 /** Inserts every backed-up table, in order. Returns rows per table. */
 async function insertAll(tx: Executor, data: BackupData): Promise<Record<string, number>> {
@@ -169,22 +220,35 @@ async function insertAll(tx: Executor, data: BackupData): Promise<Record<string,
   for (const [name, src] of Object.entries(BACKUP_TABLES)) {
     let rows = data[name] ?? [];
     if (name === "plants") rows = parentsFirst(rows);
-    const values = rows.map((r) => toInsert(src.table, name, r));
-    const cols = columnsOf(src.table);
-    const pk = name === "settings" ? "key" : "id";
-    for (let i = 0; i < values.length; i += BATCH) {
-      const chunk = values.slice(i, i + BATCH);
-      if (UPSERT[name]) {
-        const set = Object.fromEntries(
-          cols.filter((c) => c.name !== pk).map((c) => [c.key, sql.raw(`excluded."${c.name}"`)]),
-        );
-        const target = cols.find((c) => c.name === pk)!.column;
-        await tx.insert(src.table).values(chunk).onConflictDoUpdate({ target, set });
-      } else await tx.insert(src.table).values(chunk);
-    }
-    counts[name] = values.length;
+    const pk = PK[name];
+    await insertRows(tx, name, tableName(src.table), rows, pk ? { pk, mode: "update" } : undefined);
+    counts[name] = rows.length;
   }
   return counts;
+}
+
+/** This Rhizel's own rows that a backup never carries, kept across a schema replay; re-added with the key named. */
+const LOCAL_TABLES: [PgTable, string][] = [
+  [s.setting, "key"],
+  [s.species, "id"],
+  [s.notifyTarget, "id"],
+  [s.pushDevice, "id"],
+  [s.accessKey, "id"],
+  [s.notifyLog, "id"],
+  [s.activity, "id"],
+];
+
+async function readLocal(tx: Executor) {
+  const out: { table: string; pk: string; rows: Record<string, unknown>[] }[] = [];
+  for (const [t, pk] of LOCAL_TABLES) {
+    const table = tableName(t);
+    const rows = (await tx.execute(sql`SELECT * FROM ${sql.identifier(table)}`)) as unknown as Record<
+      string,
+      unknown
+    >[];
+    out.push({ table, pk, rows: [...rows] });
+  }
+  return out;
 }
 
 /** What a backup never holds and this Rhizel doesn't have yet. */
@@ -222,12 +286,21 @@ export async function restoreBackup(db: Db, config: Config, lock: BackupLock, fi
       const { manifest, data } = await readBackup(file, scratch);
       const current = await currentMigration(db);
       if (manifest.migration > current) throw new ConflictError(RESTORE_MESSAGES.newer(manifest.version));
-      if (manifest.migration < current)
-        throw new HttpError(400, "invalid_input", "Restoring a backup from an older Rhizel isn't possible yet.");
 
       const { counts, missing } = await db.transaction(async (tx) => {
         if (!(await isEmpty(tx))) throw new ConflictError(RESTORE_MESSAGES.notEmpty);
-        const counts = await insertAll(tx, data);
+        let counts: Record<string, number>;
+        if (manifest.migration === current) counts = await insertAll(tx, data);
+        else {
+          // An older backup goes in at its own schema; the real migrations then bring it (and any data fix-ups
+          // they carry) to this build's. This Rhizel's own rows sit out the replay and come back after.
+          const local = await readLocal(tx);
+          await dropAppSchema(tx);
+          await applyMigrations(tx, 0, manifest.migration);
+          counts = await insertAll(tx, data);
+          await applyMigrations(tx, manifest.migration + 1, current);
+          for (const l of local) await insertRows(tx, l.table, l.table, l.rows, { pk: l.pk, mode: "nothing" });
+        }
         const missing = await setUpAgain(tx);
         await record(tx, {
           action: "backup.restore",

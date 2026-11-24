@@ -1,0 +1,127 @@
+import { mkdtemp, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { sql } from "drizzle-orm";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { USER, withActor } from "../src/activity/context.js";
+import { restoreBackup } from "../src/backup/restore.js";
+import { applyMigrations, currentMigration, dropAppSchema, runMigrations } from "../src/db/migrate.js";
+import { seedSecrets, writeTarGz } from "./backupHelpers.js";
+import { careApi } from "./careHelpers.js";
+import { makeTestApp, type TestApp } from "./helpers.js";
+
+let a: TestApp;
+let b: TestApp;
+const hb = careApi(() => b);
+beforeAll(async () => {
+  a = await makeTestApp({ species: true });
+  b = await makeTestApp({ species: true });
+});
+afterAll(async () => {
+  await a?.close();
+  await b?.close();
+});
+
+const shape = async (t: TestApp) =>
+  t.db.execute(sql`
+    SELECT table_name, column_name, data_type, is_nullable, column_default FROM information_schema.columns
+    WHERE table_schema = 'public' ORDER BY table_name, column_name`);
+const checks = async (t: TestApp) =>
+  t.db.execute(sql`
+    SELECT conrelid::regclass::text AS t, conname, pg_get_constraintdef(oid) AS def FROM pg_constraint
+    WHERE connamespace = 'public'::regnamespace ORDER BY 1, 2`);
+
+describe("replaying migrations", () => {
+  it("drop + replay inside a transaction gives the schema the migrator makes", async () => {
+    const before = { cols: await shape(a), cons: await checks(a) };
+    await a.db.transaction(async (tx) => {
+      await dropAppSchema(tx);
+      await applyMigrations(tx, 0, 12);
+    });
+    expect({ cols: await shape(a), cons: await checks(a) }).toEqual(before);
+    expect(await currentMigration(a.db)).toBe(12);
+    await runMigrations(a.db); // nothing left to apply
+    expect(await currentMigration(a.db)).toBe(12);
+  });
+});
+
+describe("restoring an older backup", () => {
+  it("goes in at its own migration and comes out at the latest", async () => {
+    const loc = "11111111-1111-4111-8111-111111111111";
+    const ves = "22222222-2222-4222-8222-222222222222";
+    const bat = "33333333-3333-4333-8333-333333333333";
+    // A real backup carries every species, built-in ones included.
+    const [pepper] = (await b.db.execute(
+      sql`SELECT id, source, data, file_hash, edited_at, created_at FROM species WHERE id = 'capsicum-annuum'`,
+    )) as unknown as Record<string, unknown>[];
+    // Rows as a migration-10 Rhizel has them: seed_batch has no first_sprout_on yet.
+    const tables = {
+      rooms: [{ id: loc, name: "Old room", sort: 0, notes: null, created_at: "2026-11-01T10:00:00.000Z" }],
+      vessels: [
+        {
+          id: ves,
+          location_id: loc,
+          kind: "cube_tray",
+          medium: "rockwool",
+          name: "Old tray",
+          status: "active",
+          created_at: "2026-11-01T10:00:00.000Z",
+        },
+      ],
+      seed_batches: [
+        {
+          id: bat,
+          vessel_id: ves,
+          species_id: "capsicum-annuum",
+          sown_at: "2026-11-02",
+          sown_count: 10,
+          pretreatment: {},
+          status: "active",
+          given_away: 0,
+          composted: 0,
+          created_at: "2026-11-02T10:00:00.000Z",
+        },
+      ],
+      species: [pepper],
+      settings: [{ key: "digest_time", value: "06:45" }],
+    };
+    const manifest = {
+      app: "rhizel",
+      format: 1,
+      version: "0.0.9",
+      commit: null,
+      migration: 10,
+      created_at: "2026-11-03T10:00:00.000Z",
+      counts: { rooms: 1, vessels: 1, seed_batches: 1, settings: 1, photo_files: 0 },
+      missing_photos: [],
+    };
+    const dir = await mkdtemp(join(tmpdir(), "rhizel-older-"));
+    const file = join(dir, "old.tar.gz");
+    await writeFile(
+      file,
+      await writeTarGz([
+        { name: "rhizel-backup.json", data: JSON.stringify(manifest) },
+        { name: "data.json", data: JSON.stringify({ tables }) },
+      ]),
+    );
+    await seedSecrets(b, hb);
+
+    const report = await withActor(USER, () => restoreBackup(b.db, b.app.config, b.app.backupLock, file));
+    expect(report.counts).toMatchObject({ rooms: 1, vessels: 1, seed_batches: 1 });
+    expect(await currentMigration(b.db)).toBe(12);
+    const [batch] = (await b.db.execute(sql`SELECT first_sprout_on, sown_count FROM seed_batch`)) as unknown as {
+      first_sprout_on: string | null;
+      sown_count: number;
+    }[];
+    expect(batch).toEqual({ first_sprout_on: null, sown_count: 10 });
+    expect((await hb.ok("GET", "/api/settings")).digest_time).toBe("06:45");
+    expect((await hb.ok("GET", "/api/notify")).targets).toHaveLength(1); // local channel kept
+    expect((await hb.ok("GET", "/api/keys")).length).toBe(1); // local key kept
+    const builtin = (await b.db.execute(
+      sql`SELECT count(*)::int AS n FROM species WHERE source = 'builtin'`,
+    )) as unknown as {
+      n: number;
+    }[];
+    expect(builtin[0]!.n).toBeGreaterThan(1); // the other built-in species survive (the backup had one)
+  });
+});
