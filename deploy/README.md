@@ -84,6 +84,23 @@ Each device and service chooses what it **receives**: the daily digest, alerts (
 
 ## Backups
 
+Rhizel backs itself up every night: one `rhizel-YYYYMMDD-HHMM.tar.gz` with all your data and photos, written to the
+`backups` volume (`/data/backups` in the container). Settings › Data shows the last result, sets the time and how
+many to keep (14 by default), makes one now, and downloads any of them. A backup that fails sends an alert to your
+notification channels. Notification links, push keys and assistant keys are never in a backup.
+
+Put the folder on another disk with a bind mount instead of the volume, e.g. `- /mnt/backup/rhizel:/data/backups`
+(the folder must exist and belong to uid 1000; the app never creates it). Copy it off the host as well.
+
+### Restoring in the app
+
+Start a fresh Rhizel (same or newer version), log in, open Settings › Data and choose the backup file, or pick one
+already in the backup folder. A restore only runs on an empty Rhizel, takes all or nothing, and lists what to set up
+again (notification channels, push on each phone, the heartbeat link, assistant keys). A backup from an older
+version is brought up to date on the way in; one from a newer version is refused.
+
+### Database dumps (fallback)
+
 `backup.sh` writes a database dump (`pg_dump`, custom format) and a tar of the photos volume to `./backups`, and keeps the newest 14 of each. The stack must be running. Run it nightly from cron:
 
 ```cron
@@ -92,7 +109,7 @@ Each device and service chooses what it **receives**: the daily digest, alerts (
 
 `pg_dump` prints a warning about circular foreign keys in TimescaleDB's own catalog tables. That warning is expected. Copy `backups/` off the host as well, e.g. with your usual file backup.
 
-### Restoring
+### Restoring a dump
 
 The database:
 

@@ -30,7 +30,7 @@ RUN cd /out/server/node_modules/.pnpm \
  && find . -path '*/prebuilds/*' -mindepth 1 -maxdepth 5 -type d -name '*-*' ! -name 'linux-x64' -prune -exec rm -rf {} + \
  && rm -rf @types+node@*
 # The runtime image has no shell to make this; the photos volume inherits its ownership on first use.
-RUN mkdir -p /out/photos
+RUN mkdir -p /out/photos /out/backups
 
 # ---------------------------------------------------------------------------------- runtime
 FROM ${RUNTIME_IMAGE}
@@ -39,6 +39,7 @@ ENV NODE_ENV=production \
     WEB_DIST=/app/web/dist \
     SPECIES_DIR=/app/data/species \
     PHOTO_DIR=/data/photos \
+    BACKUP_DIR=/data/backups \
     DOCS_DIR=/app/docs
 WORKDIR /app
 
@@ -52,6 +53,8 @@ COPY --from=build /app/docs/spec/06-water-safety.md /app/docs/spec/06-water-safe
 COPY --from=build /app/docs/spec/07-system-model.md /app/docs/spec/07-system-model.md
 # uid 1000 like the `node` user of the earlier node:22-slim image, so existing photo volumes keep working.
 COPY --from=build --chown=1000:1000 /out/photos /data/photos
+# The app's own daily backups (Settings › Data); a volume (or bind mount) goes here.
+COPY --from=build --chown=1000:1000 /out/backups /data/backups
 
 # The version this image reports (/api/version): `git describe --tags --long --always` and the short commit.
 # Last, so a new version doesn't bust the layers above. Without them the app says "dev".
