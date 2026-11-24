@@ -171,8 +171,8 @@ export const useRetireSystem = (id: string) =>
 
 // -------------------------------------------------------------------------------- plants
 
-export function usePlants(q: PlantQuery = {}) {
-  return useQuery({ queryKey: keys.plants(q), queryFn: () => apiFetch<PlantView[]>(`/api/plants${qs(q)}`) });
+export function usePlants(q: PlantQuery = {}, enabled = true) {
+  return useQuery({ queryKey: keys.plants(q), queryFn: () => apiFetch<PlantView[]>(`/api/plants${qs(q)}`), enabled });
 }
 
 export function useVessels(q: { location_id?: string; include_archived?: string } = {}) {
@@ -207,7 +207,11 @@ export function useSpeciesList() {
 }
 
 export function useSpecies(id: string) {
-  return useQuery({ queryKey: keys.species(id), queryFn: () => apiFetch<SpeciesView>(`/api/species/${id}`) });
+  return useQuery({
+    queryKey: keys.species(id),
+    queryFn: () => apiFetch<SpeciesView>(`/api/species/${id}`),
+    enabled: id !== "",
+  });
 }
 
 export function useSaveSpecies(existingId?: string) {

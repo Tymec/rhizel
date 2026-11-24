@@ -46,7 +46,7 @@ function WhenCard() {
   const s = settings.data;
   const patch = (p: Parameters<typeof save.mutate>[0]) =>
     save.mutate(p, { onError: (err) => toast.show(errorText(err)) });
-  if (!s) return <Skeleton kind="rows" rows={3} />;
+  if (!s) return settings.isError ? <p role="alert">{errorText(settings.error)}</p> : <Skeleton kind="rows" rows={3} />;
   const digest = s.digest_time ?? null;
   // null = off for both.
   const quiet = s.quiet_hours ?? null;

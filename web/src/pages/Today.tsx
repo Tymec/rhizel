@@ -62,7 +62,10 @@ export function Today() {
   const todo = list.filter((t) => t.state === "overdue");
   const soon = list.filter((t) => t.state !== "overdue");
   const byKind = new Map<string, TaskView[]>();
-  for (const t of list) byKind.set(t.kind, [...(byKind.get(t.kind) ?? []), t]);
+  for (const t of list) {
+    const k = t.kind === "custom" ? `custom:${t.text ?? ""}` : t.kind;
+    byKind.set(k, [...(byKind.get(k) ?? []), t]);
+  }
 
   return (
     <section className="page stack">

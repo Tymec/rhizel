@@ -56,6 +56,29 @@ describe("System page", () => {
     );
   });
 
+  it("picks the active site when an older removed site had the same key", async () => {
+    const user = userEvent.setup();
+    const withRemoved = system({
+      sites: [
+        { id: "s0", site_key: "R1C1", status: "active" },
+        { id: "s1-old", site_key: "R1C2", status: "removed" },
+        { id: "s1-new", site_key: "R1C2", status: "active" },
+      ],
+    });
+    const calls = api({
+      [`GET /api/systems/${SYS_ID}`]: withRemoved,
+      [`POST /api/plants/${loose.id}/move`]: { plant: { ...loose, placement: placed.placement }, emptied_vessel: null },
+    });
+    open();
+    await user.click(await screen.findByRole("button", { name: emptySpot }));
+    await user.click(await within(screen.getByRole("dialog")).findByRole("button", { name: /Basil/ }));
+    await waitFor(() =>
+      expect(calls.find((c) => c.method === "POST")).toMatchObject({
+        body: { target: { type: "site", id: "s1-new" } },
+      }),
+    );
+  });
+
   it("says so when every plant already has a place", async () => {
     const user = userEvent.setup();
     api({ "GET /api/plants": [placed] });

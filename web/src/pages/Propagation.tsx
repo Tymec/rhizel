@@ -130,9 +130,13 @@ export function Propagation() {
           </button>
         )}
       </header>
-      {vessels.error && <p className="form-error">{errorText(vessels.error)}</p>}
-      {!vessels.data && !vessels.error && <Skeleton kind="cards" rows={2} />}
-      {vessels.data?.length === 0 && <p className="muted">{strings.propagation.none}</p>}
+      {(vessels.error ?? locations.error) && (
+        <p className="form-error">{errorText(vessels.error ?? locations.error)}</p>
+      )}
+      {(!vessels.data || !locations.data) && !vessels.error && !locations.error && <Skeleton kind="cards" rows={2} />}
+      {vessels.data && locations.data && vessels.data.length === 0 && (
+        <p className="muted">{strings.propagation.none}</p>
+      )}
       <div className="vessel-panels stagger">
         {ordered.map(({ v, room }, i) => {
           const vb = batches.data?.filter((b) => b.vessel_id === v.id) ?? [];

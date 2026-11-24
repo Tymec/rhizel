@@ -17,8 +17,9 @@ export function Graduate() {
   const { id = "" } = useParams();
   const batch = useBatch(id);
   const species = useSpeciesList();
+  const err = batch.error ?? species.error;
   if (!batch.data || !species.data)
-    return batch.error ? <p className="page muted">{errorText(batch.error)}</p> : <Skeleton kind="page" />;
+    return err ? <p className="page muted">{errorText(err)}</p> : <Skeleton kind="page" />;
   const common = species.data.find((s) => s.id === batch.data.species_id)?.names.common ?? strings.plants.species;
   return <Wizard b={batch.data} common={common} />;
 }

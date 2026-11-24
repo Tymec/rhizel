@@ -136,6 +136,17 @@ describe("Today", () => {
     expect(localStorage.getItem("rz-today-group")).toBe("task");
   });
 
+  it("group by task keeps distinct custom reminders separate", async () => {
+    const user = userEvent.setup();
+    setup({}, [
+      task("rule:x1", "custom", today, "overdue", { text: "Wipe lid" }),
+      task("rule:x2", "custom", today, "overdue", { text: "Check pump" }),
+    ]);
+    await user.click(await screen.findByRole("button", { name: strings.today.byTask }));
+    expect(await screen.findByRole("region", { name: "Wipe lid" })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Check pump" })).toBeInTheDocument();
+  });
+
   it("all done shows the empty state", async () => {
     setup({}, [task("rule:c", "reservoir_change", addDays(today, 2), "soon")]);
     expect(await screen.findByText(strings.today.allDone)).toBeInTheDocument();

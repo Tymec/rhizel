@@ -341,7 +341,7 @@ function RetireForm({ s, onDone }: { s: SystemView; onDone: () => void }) {
 function PutHere({ s, siteKey, onDone }: { s: SystemView; siteKey: string; onDone: () => void }) {
   const all = usePlants();
   const place = useSingleFlight(usePlacePlant());
-  const site = s.sites.find((x) => x.site_key === siteKey);
+  const site = s.sites.find((x) => x.status === "active" && x.site_key === siteKey);
   if (!site) return null;
   const loose = (all.data ?? []).filter((p) => p.placement === null);
   return (

@@ -80,7 +80,7 @@ export function CareTiles({
   const today = useToday();
   const { log, sheet } = useCareLogger();
   const home = status.data?.find((g) => g.scope.type === "system" && scope.type === "plant");
-  const sharing = usePlants(home ? { system_id: home.scope.id } : {});
+  const sharing = usePlants(home ? { system_id: home.scope.id } : {}, Boolean(home));
   const groups = (status.data ?? [])
     .map((g) => ({ ...g, kinds: g.kinds.filter((k) => (only ? only(k.kind, g.scope) : true)) }))
     .filter((g) => g.kinds.length > 0);

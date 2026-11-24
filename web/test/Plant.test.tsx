@@ -53,6 +53,13 @@ function api(extra: Record<string, unknown> = {}, p = P) {
 const open = () => renderAt(<Plant />, { path: "/plants/:id", url: `/plants/${pid}` });
 
 describe("Plant page", () => {
+  it("does not request an empty species id while the plant is loading", async () => {
+    const calls = api();
+    open();
+    await screen.findByRole("heading", { name: P.name });
+    expect(calls.some((c) => c.path === "/api/species/")).toBe(false);
+  });
+
   it("shows the last five history entries and links to all", async () => {
     api();
     open();
