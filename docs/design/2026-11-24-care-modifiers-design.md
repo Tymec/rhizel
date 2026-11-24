@@ -1,6 +1,8 @@
 # Care modifiers: settling in, resting and display plants
 
-Status: draft for review (2026-11-24). Mockups: a Design canvas linked from the local handoff.
+Status: approved and built (2026-11-24). Mockups: a Design canvas linked from the local handoff.
+
+Built as designed, except: display plants still count in the room, vessel and system plant counts, and Today shows the settling-in watering hint on the task but not a badge.
 
 Three requests share one mechanism. A plant can be in a state that changes its care for a while: it is
 **settling in** after a repot, division or a change of medium; it is **resting** (stage `dormant`); or it is a
