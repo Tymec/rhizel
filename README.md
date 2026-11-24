@@ -29,7 +29,7 @@ Modular ESP32 + MQTT monitoring and control for indoor home hydroponics: static 
 - [Grow guides](docs/grow/README.md) — germination, DWC setup, maintenance, light & crop basics
 
 ## Designs
-- [App v1 — plant manager](docs/superpowers/specs/2026-11-20-plant-app-v1-design.md) — the first software milestone after the repo scaffold (MA, after M0)
+- [App v1 — plant manager](docs/design/2026-11-20-plant-app-v1-design.md) — the first software milestone after the repo scaffold (MA, after M0)
 - [Implementation plans](docs/superpowers/plans/README.md) — app v1 is built in three plans; plans 2 and 3 are written after plan 1 is built
 
 ## Plans

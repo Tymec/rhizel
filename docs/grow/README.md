@@ -24,5 +24,5 @@ The order to do things in, from nothing to a running phase-1 grow. No electronic
 | 7 | **Hang the lights** on the frame, each with a safety cord. | [01 §3.1](../spec/01-hardware.md#31-light-frame--light-groups), [grow/04 § Light](04-crops.md#light) | WS-PRV-09. Drivers never directly above an unlidded container. |
 | 8 | **Transplant** when white roots show at the bottom of the cubes. | [02 § Transplant](02-dwc-setup.md#transplant) | Start at the SEEDLING level and low EC; lower to NORMAL once the roots reach the water. |
 | 9 | **Maintain.** | [03 Maintenance](03-maintenance.md) | Daily look for the first weeks, pH/EC every 1–3 days, tray-dry check every 2 days (WS-DET-09), full change every 1–2 weeks. |
-| 10 | **Move it into the app** once app v1 runs. | [App v1 design](../superpowers/specs/2026-11-20-plant-app-v1-design.md) | Enter rooms, containers and plants; care tasks then tell you what's due. |
+| 10 | **Move it into the app** once app v1 runs. | [App v1 design](../design/2026-11-20-plant-app-v1-design.md) | Enter rooms, containers and plants; care tasks then tell you what's due. |
 | 11 | **Add electronics** one node at a time. | [05 Roadmap](../spec/05-roadmap.md) (M1–M3) | Unit nodes for pH/EC/temperature/level, then the rack node with tray leak probes and the safety bus. |

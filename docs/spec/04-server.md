@@ -1,6 +1,6 @@
 # hydro-core — Server & Web UI Spec
 
-> Status: DRAFT v0.3 (2026-11-20). Milestone **MA (app v1)** builds the parts that need no node first: locations, plants, propagation, species, photos, care tasks, manual logs and notifications. Full design: [app v1 design](../superpowers/specs/2026-11-20-plant-app-v1-design.md).
+> Status: DRAFT v0.3 (2026-11-20). Milestone **MA (app v1)** builds the parts that need no node first: locations, plants, propagation, species, photos, care tasks, manual logs and notifications. Full design: [app v1 design](../design/2026-11-20-plant-app-v1-design.md).
 
 ## 1. Deployment
 

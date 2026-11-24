@@ -1,6 +1,6 @@
 # hydro-core — System Overview
 
-> Status: **DRAFT v0.3** (2026-11-20, aligned with the [app v1 design](../superpowers/specs/2026-11-20-plant-app-v1-design.md)). This is the source of truth for the project. The specs describe requirements and capabilities; named parts are examples or tested references. A concrete build (containers, crops, lights, host) is the owner's own business and is kept outside the repo.
+> Status: **DRAFT v0.3** (2026-11-20, aligned with the [app v1 design](../design/2026-11-20-plant-app-v1-design.md)). This is the source of truth for the project. The specs describe requirements and capabilities; named parts are examples or tested references. A concrete build (containers, crops, lights, host) is the owner's own business and is kept outside the repo.
 
 ## 1. Goal
 

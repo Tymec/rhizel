@@ -109,7 +109,7 @@ The node is electronics, and it can be moved to another box tomorrow. So:
 - **Species** come from built-in files in the repo plus user-made species and edits (D20). A plant's effective care profile = its species' stage profile + its own overrides.
 - **Stages** use one shared vocabulary: `germinating, rooting, seedling, vegetative, flowering, fruiting, growing, dormant`. Each species declares an ordered subset of it, and care templates match stages by these names (04 §4a).
 
-Full detail: [app v1 design §5](../superpowers/specs/2026-11-20-plant-app-v1-design.md).
+Full detail: [app v1 design §5](../design/2026-11-20-plant-app-v1-design.md).
 
 ## 2. System types
 
