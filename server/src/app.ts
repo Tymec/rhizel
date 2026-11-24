@@ -2,6 +2,7 @@ import { hkdfSync } from "node:crypto";
 import secureSession from "@fastify/secure-session";
 import Fastify, { type FastifyInstance } from "fastify";
 import { serializerCompiler, validatorCompiler, type ZodTypeProvider } from "fastify-type-provider-zod";
+import { registerActorHook } from "./activity/context.js";
 import { guardApiRoutes } from "./auth/guard.js";
 import { authRoutes } from "./auth/routes.js";
 import type { Config } from "./config.js";
@@ -53,6 +54,7 @@ export async function buildApp(config: Config, deps: AppDeps): Promise<FastifyIn
     },
   });
   guardApiRoutes(app);
+  registerActorHook(app);
 
   app.get("/api/health", async () => ({ ok: true }));
   await app.register(authRoutes);

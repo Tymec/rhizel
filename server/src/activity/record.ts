@@ -1,0 +1,86 @@
+import type { ActivityAction } from "@hydrocore/shared";
+import { eq } from "drizzle-orm";
+import { plantHome } from "../care/logs.js";
+import { activity, location, rack, seedBatch, system, vessel } from "../db/schema.js";
+import type { Executor } from "../places/service.js";
+import { currentActor } from "./context.js";
+
+export type Ref = { type: string; id: string; label: string };
+
+export type ActivityInput = {
+  action: ActivityAction;
+  /** The plant / system / room it's about; the label is its name now. */
+  target?: Ref;
+  /** The record made or changed, when it isn't the target; type = the timeline id prefix. */
+  entry?: { type: string; id: string };
+  placeId?: string | null;
+  data?: Record<string, unknown>;
+  reason?: Record<string, unknown>;
+  groupId?: string;
+};
+
+/** One activity entry for the current actor, on the caller's executor (same transaction as the change). */
+export async function record(ex: Executor, e: ActivityInput): Promise<string> {
+  const actor = currentActor();
+  if (!actor) throw new Error("activity: no actor");
+  const [row] = await ex
+    .insert(activity)
+    .values({
+      actorType: actor.type,
+      actorId: actor.id,
+      actorLabel: actor.label,
+      action: e.action,
+      targetType: e.target?.type ?? null,
+      targetId: e.target?.id ?? null,
+      targetLabel: e.target?.label ?? null,
+      entryType: e.entry?.type ?? null,
+      entryId: e.entry?.id ?? null,
+      placeId: e.placeId ?? null,
+      data: e.data ?? {},
+      reason: e.reason ?? null,
+      groupId: e.groupId ?? actor.groupId ?? null,
+    })
+    .returning({ id: activity.id });
+  return row!.id;
+}
+
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+
+/** The fields that differ, as {field: [before, after]}; null when nothing changed. */
+export function changes<T extends object>(before: T, after: T, fields: readonly (keyof T)[]): Record<string, [unknown, unknown]> | null {
+  const out: Record<string, [unknown, unknown]> = {};
+  for (const f of fields) if (!same(before[f], after[f])) out[String(f)] = [before[f] ?? null, after[f] ?? null];
+  return Object.keys(out).length ? out : null;
+}
+
+type Placeable = "plant" | "system" | "vessel" | "location" | "rack" | "batch";
+
+/** The room the thing is in now, for the place filter. */
+export async function placeOf(ex: Executor, t: { type: Placeable; id: string }): Promise<string | null> {
+  switch (t.type) {
+    case "location": {
+      const [r] = await ex.select({ id: location.id }).from(location).where(eq(location.id, t.id));
+      return r?.id ?? null;
+    }
+    case "rack": {
+      const [r] = await ex.select({ id: rack.locationId }).from(rack).where(eq(rack.id, t.id));
+      return r?.id ?? null;
+    }
+    case "system": {
+      const [r] = await ex.select({ id: system.locationId }).from(system).where(eq(system.id, t.id));
+      return r?.id ?? null;
+    }
+    case "vessel": {
+      const [r] = await ex.select({ id: vessel.locationId }).from(vessel).where(eq(vessel.id, t.id));
+      return r?.id ?? null;
+    }
+    case "batch": {
+      const [r] = await ex.select({ id: vessel.locationId }).from(seedBatch).innerJoin(vessel, eq(vessel.id, seedBatch.vesselId)).where(eq(seedBatch.id, t.id));
+      return r?.id ?? null;
+    }
+    case "plant": {
+      const home = await plantHome(ex, t.id);
+      return home ? placeOf(ex, home) : null;
+    }
+  }
+}

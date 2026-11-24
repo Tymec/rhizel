@@ -1,4 +1,5 @@
 import {
+  ACTOR_TYPES,
   BATCH_STATUSES,
   CARE_KINDS,
   CARE_SCOPES,
@@ -487,4 +488,37 @@ export const notifyLog = pgTable(
     detail: jsonb("detail").notNull().default({}),
   },
   (t) => [check("notify_log_state_check", oneOf(t.state, ["sent", "empty", "failed"]))],
+);
+
+// ---------------------------------------------------------------------------------- activity log (MB-1)
+
+/** Add-only (a trigger rejects UPDATE/DELETE). MB design §5.1. */
+export const activity = pgTable(
+  "activity",
+  {
+    id: id(),
+    time: ts("time").notNull().defaultNow(),
+    actorType: text("actor_type").notNull(),
+    actorId: uuid("actor_id"),
+    actorLabel: text("actor_label").notNull(),
+    action: text("action").notNull(),
+    targetType: text("target_type"),
+    targetId: text("target_id"),
+    targetLabel: text("target_label"),
+    entryType: text("entry_type"),
+    entryId: text("entry_id"),
+    placeId: uuid("place_id"),
+    data: jsonb("data").notNull().default({}),
+    reason: jsonb("reason"),
+    groupId: uuid("group_id"),
+  },
+  (t) => [
+    check("activity_actor_type_check", oneOf(t.actorType, ACTOR_TYPES)),
+    index("activity_time_idx").on(t.time, t.id),
+    index("activity_target_idx").on(t.targetType, t.targetId, t.time),
+    index("activity_entry_idx").on(t.entryType, t.entryId),
+    index("activity_actor_idx").on(t.actorType, t.time),
+    index("activity_place_idx").on(t.placeId, t.time),
+    index("activity_group_idx").on(t.groupId),
+  ],
 );
