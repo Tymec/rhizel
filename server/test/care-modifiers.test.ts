@@ -272,3 +272,42 @@ describe("display plants", () => {
     expect(upd!.data).toMatchObject({ changes: { tracking: ["display", "full"] } });
   });
 });
+
+describe("small follow-ups", () => {
+  it("tasks of a settling plant's pot carry a settling badge", async () => {
+    const { sys, plant } = await potted({ name: "Badge Monstera" });
+    await ok(
+      "POST",
+      "/api/maintenance",
+      { scope_type: "plant", scope_id: plant.id, kind: "repot", at: daysAgo(6) },
+      201,
+    );
+    const all = await ok("GET", "/api/tasks?days=365");
+    const water = all.find((x: { kind: string; scope: { id: string } }) => x.kind === "water" && x.scope.id === sys.id);
+    expect(water.settling).toEqual({ plant: "Badge Monstera", day: 7, days: 35 });
+    const check = all.find((x: { kind: string; scope: { id: string } }) => x.kind === "check" && x.scope.id === sys.id);
+    expect(check.settling).toEqual({ plant: "Badge Monstera", day: 7, days: 35 });
+  });
+
+  it("vases are vessels with the jar's reminders; vessels count display plants apart", async () => {
+    const vase = await vessel(await room(), { kind: "vase", medium: "water", name: "Vase" });
+    expect(kind(await care("vessel", vase.id), "change_water").every_days).toBe(5);
+    await ok(
+      "POST",
+      "/api/plants",
+      monstera({ name: "Leaf", tracking: "display", target: { type: "vessel", id: vase.id } }),
+      201,
+    );
+    await ok(
+      "POST",
+      "/api/plants",
+      monstera({ name: "Cutting", origin: "cutting", target: { type: "vessel", id: vase.id } }),
+      201,
+    );
+    expect(await ok("GET", `/api/vessels/${vase.id}`)).toMatchObject({
+      kind: "vase",
+      plant_count: 2,
+      display_count: 1,
+    });
+  });
+});

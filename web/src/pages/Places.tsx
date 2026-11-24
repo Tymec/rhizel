@@ -77,7 +77,12 @@ function PlaceCard({
           {volume ? ` · ${strings.places.litres(volume)}` : ""}
         </span>
         <span className="ellipsis muted tabular">
-          {soil ? strings.places.plantCount(here.length) : readingLine(sum)}
+          {soil
+            ? strings.places.plantCount(
+                here.filter((p) => p.tracking !== "display").length,
+                here.filter((p) => p.tracking === "display").length,
+              )
+            : readingLine(sum)}
         </span>
         <span className={`ellipsis place-card-status tone-${st.tone}`}>{st.text}</span>
       </span>
@@ -117,7 +122,9 @@ function VesselCard({
         <span className="ellipsis muted">
           {strings.propagation.kinds[v.kind]} · {strings.propagation.media[v.medium]}
         </span>
-        <span className="ellipsis muted tabular">{strings.places.vesselCount(v.plant_count, v.active_batches)}</span>
+        <span className="ellipsis muted tabular">
+          {strings.places.vesselCount(v.plant_count - v.display_count, v.active_batches, v.display_count)}
+        </span>
         <span className={`ellipsis place-card-status tone-${st.tone}`}>{st.text}</span>
       </span>
     </Link>

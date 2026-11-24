@@ -80,3 +80,10 @@
   display: grid;
   gap: 2px;
 }
+.task-main > .badge {
+  align-self: flex-start;
+  margin-top: 4px;
+}
+.hole-settling {
+  box-shadow: 0 0 0 2px var(--accent);
+}

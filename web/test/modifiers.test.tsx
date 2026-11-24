@@ -3,9 +3,11 @@ import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { careSub } from "../src/components/care/careWords";
+import { LidMap } from "../src/components/LidMap";
 import { AddPlant } from "../src/pages/AddPlant";
 import { Plant } from "../src/pages/Plant";
 import { Plants } from "../src/pages/Plants";
+import { Today } from "../src/pages/Today";
 import { strings } from "../src/strings";
 import { plant, ROOM, SYS_ID, species, system, vessel } from "./fixtures";
 import { mockApi, renderAt } from "./render";
@@ -175,5 +177,61 @@ describe("care tile words", () => {
         "2026-11-24",
       ),
     ).toMatch(/^Only when the top few cm are dry · /);
+  });
+});
+
+describe("follow-ups", () => {
+  it("Today shows who is settling in on the pot's water task", async () => {
+    const today = new Date().toLocaleDateString("sv");
+    mockApi({
+      "GET /api/tasks": [
+        {
+          id: "rule:w",
+          kind: "water",
+          text: null,
+          scope: { type: "system", id: SYS_ID, name: "Big pot", room: "Living room" },
+          due: today,
+          state: "soon",
+          late_days: 0,
+          hint: "Only when the top few cm are dry",
+          litres: null,
+          source: "rule",
+          settling: { plant: "Monstera 1", day: 7, days: 35 },
+        },
+      ],
+      "GET /api/settings": { timezone: "UTC" },
+      "GET /api/care/status": [],
+      "GET /api/maintenance": [],
+      "GET /api/readings/latest": {},
+      "GET /api/locations": [ROOM],
+      "GET /api/systems": [system()],
+      "GET /api/vessels": [],
+      "GET /api/plants": [],
+      "GET /api/care/summary": {},
+      "GET /api/activity": { entries: [], next: null },
+    });
+    renderAt(<Today />, { path: "/", url: "/" });
+    expect(await screen.findByText("Monstera 1 settling in · 7/35")).toBeInTheDocument();
+    expect(screen.getByText(/Only when the top few cm are dry/)).toBeInTheDocument();
+  });
+
+  it("a settling plant's spot is ringed and says so", () => {
+    renderAt(
+      <LidMap
+        layout={{ type: "single" }}
+        occupants={{ S1: [{ id: "p1", name: "Monstera 1", icon: "foliage", settling: true }] }}
+        size="full"
+      />,
+      { path: "/", url: "/" },
+    );
+    const spot = screen.getByRole("link", { name: "Monstera 1 · settling in" });
+    expect(spot).toHaveClass("hole-settling");
+  });
+
+  it("counts keep display plants apart", () => {
+    expect(strings.places.plantCount(2, 1)).toBe("2 plants · 1 display");
+    expect(strings.places.plantCount(0, 1)).toBe("1 display");
+    expect(strings.places.plantCount(1)).toBe("1 plant");
+    expect(strings.places.vesselCount(1, 0, 1)).toBe("1 plant · 1 display");
   });
 });

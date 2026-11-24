@@ -97,6 +97,7 @@ export const vessel = (over: Record<string, unknown> = {}) => ({
   medium: "rockwool",
   status: "active",
   plant_count: 0,
+  display_count: 0,
   active_batches: 1,
   ...over,
 });

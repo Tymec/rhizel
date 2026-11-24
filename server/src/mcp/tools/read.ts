@@ -154,7 +154,7 @@ export function registerReadTools(server: McpServer, { db, config }: McpDeps): v
           db.select().from(rack).orderBy(asc(rack.name)),
           db.select().from(system).where(ne(system.status, "retired")).orderBy(asc(system.name)),
           db.select().from(vessel).where(eq(vessel.status, "active")).orderBy(asc(vessel.name)),
-          db.select({ id: plant.id }).from(plant).where(eq(plant.status, "alive")),
+          db.select({ id: plant.id, tracking: plant.tracking }).from(plant).where(eq(plant.status, "alive")),
           listBatches(db, { status: "active" }),
         ]);
         const speciesNames = new Map(
@@ -167,14 +167,22 @@ export function registerReadTools(server: McpServer, { db, config }: McpDeps): v
           db,
           plants.map((p) => ({ type: "plant" as const, id: p.id })),
         );
+        // Display-only plants (a leaf in a jar, a terrarium) are counted apart from growing ones.
+        const shown = new Set(plants.filter((p) => p.tracking === "display").map((p) => p.id));
         const count = new Map<string, number>();
-        for (const h of homes.values()) count.set(h.id, (count.get(h.id) ?? 0) + 1);
+        const displayCount = new Map<string, number>();
+        for (const [plantId, h] of homes) {
+          const m = shown.has(plantId) ? displayCount : count;
+          m.set(h.id, (m.get(h.id) ?? 0) + 1);
+        }
+        const display = (id: string) => (displayCount.get(id) ? { display_plants: displayCount.get(id) } : {});
         const sys = (s: (typeof systems)[number]) => ({
           id: s.id,
           name: s.name,
           type: s.type,
           status: s.status,
           plants: count.get(s.id) ?? 0,
+          ...display(s.id),
         });
         return {
           rooms: rooms.map((r) => ({
@@ -192,6 +200,7 @@ export function registerReadTools(server: McpServer, { db, config }: McpDeps): v
                 kind: v.kind,
                 medium: v.medium,
                 plants: count.get(v.id) ?? 0,
+                ...display(v.id),
                 batches: batches
                   .filter((b) => b.vessel_id === v.id)
                   .map((b) => ({

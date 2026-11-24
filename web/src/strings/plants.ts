@@ -62,6 +62,7 @@ export const plants = {
     pausedResting: "Paused while it rests",
     pausedDisplay: "Not needed for a display plant",
     dormantNote: "Less water, no feeding until it leaves this stage.",
+    taskBadge: (plant: string, day: number, days: number) => `${plant} settling in · ${day}/${days}`,
   },
   lineage: {
     from: "From",

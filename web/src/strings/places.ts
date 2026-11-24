@@ -10,7 +10,12 @@ export const places = {
     status: { ok: "All good", leakTest: "Needs a leak test", staleLeakTest: "Leak test is out of date" },
     noReadings: "No readings yet",
     litres: (l: number) => `${l} L`,
-    plantCount: (n: number) => (n === 1 ? "1 plant" : `${n} plants`),
+    /** Display-only plants are counted apart: "2 plants · 1 display". */
+    plantCount: (n: number, display = 0) => {
+      const main = n === 1 ? "1 plant" : `${n} plants`;
+      if (!display) return main;
+      return n ? `${main} · ${display} display` : `${display} display`;
+    },
     racks: "Racks",
     addRack: "Add rack",
     rackName: "Rack name",
@@ -34,8 +39,12 @@ export const places = {
         .join(" · ") || "Empty",
     emptyRoom: "Nothing here yet. Add a system (tote, tower, pot) or a propagation vessel.",
     vesselTag: "Vessel",
-    vesselCount: (plants: number, batches: number) =>
-      [plants && count(plants, "plant"), batches && count(batches, "seed batch", "seed batches")]
+    vesselCount: (plants: number, batches: number, display = 0) =>
+      [
+        plants && count(plants, "plant"),
+        display && `${display} display`,
+        batches && count(batches, "seed batch", "seed batches"),
+      ]
         .filter(Boolean)
         .join(" · ") || "Empty",
   },

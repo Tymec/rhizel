@@ -16,6 +16,7 @@ const task = (id: string, kind: TaskView["kind"], late: number, over: Partial<Ta
   hint: null,
   litres: null,
   source: "rule",
+  settling: null,
   ...over,
 });
 const opts = (escalateAfter: number | null) => ({ baseUrl: "https://h.test", escalateAfter, today });

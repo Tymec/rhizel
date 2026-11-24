@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { DateSchema, PlacementTargetSchema, TimeSchema } from "./plants.js";
 
-export const VESSEL_KINDS = ["cube_tray", "jar", "glass", "pot", "other"] as const;
+export const VESSEL_KINDS = ["cube_tray", "jar", "glass", "vase", "pot", "other"] as const;
 export type VesselKind = (typeof VESSEL_KINDS)[number];
 export const VESSEL_MEDIA = ["rockwool", "leca", "perlite", "water", "soil", "other"] as const;
 export type VesselMedium = (typeof VESSEL_MEDIA)[number];
@@ -70,6 +70,8 @@ export type VesselView = {
   medium: VesselMedium;
   status: VesselStatus;
   plant_count: number;
+  /** Of plant_count, the display-only ones (left out of "N plants" counts). */
+  display_count: number;
   active_batches: number;
 };
 

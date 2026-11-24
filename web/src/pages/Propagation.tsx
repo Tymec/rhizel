@@ -29,6 +29,7 @@ export const VESSEL_ICON: Record<VesselKind, IconName> = {
   cube_tray: "tray",
   jar: "jar",
   glass: "glass",
+  vase: "glass",
   pot: "pot",
   other: "propagate",
 };

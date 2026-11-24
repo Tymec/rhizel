@@ -15,7 +15,7 @@ export const propagation = {
     vesselMedium: "Medium",
     room: "Room",
     vessel: "Vessel",
-    kinds: { cube_tray: "Cube tray", jar: "Jar", glass: "Glass", pot: "Pot", other: "Other" },
+    kinds: { cube_tray: "Cube tray", jar: "Jar", glass: "Glass", vase: "Vase", pot: "Pot", other: "Other" },
     media: { rockwool: "Rockwool", leca: "LECA", perlite: "Perlite", water: "Water", soil: "Soil", other: "Other" },
     saveVessel: "Save vessel",
     archive: "Archive vessel",

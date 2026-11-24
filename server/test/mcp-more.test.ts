@@ -149,4 +149,19 @@ describe("MCP: more write tools", () => {
     const shown = await okCall("update_plant", { plant_id: p.id, tracking: "display" });
     expect(shown).toMatchObject({ tracking: "display", modifiers: ["display"] });
   });
+
+  it("list_places counts growing plants and display plants apart", async () => {
+    const r = await room();
+    const v = await vessel(r, { kind: "glass", medium: "water", name: "Display glass" });
+    await plant(
+      { type: "vessel", id: v.id },
+      { name: "Leaf", tracking: "display", species_id: "monstera-deliciosa", stage: "growing" },
+    );
+    await plant({ type: "vessel", id: v.id }, { name: "Cut", species_id: "monstera-deliciosa", stage: "rooting" });
+    const places = await okCall("list_places", {});
+    const found = places.rooms
+      .flatMap((x: { vessels: { id: string }[] }) => x.vessels)
+      .find((x: { id: string }) => x.id === v.id);
+    expect(found).toMatchObject({ plants: 1, display_plants: 1 });
+  });
 });

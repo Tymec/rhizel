@@ -2,7 +2,11 @@
 
 Status: approved and built (2026-11-24). Mockups: a Design canvas linked from the local handoff.
 
-Built as designed, except: display plants still count in the room, vessel and system plant counts, and Today shows the settling-in watering hint on the task but not a badge.
+Built as designed. Today shows the settling badge on the water task; on a system's spot map a settling plant's spot
+gets a sage ring (a badge there would be clutter). Display plants are counted apart ("2 plants · 1 display").
+
+Later (with soil sensors): while watering is softened or paused, a soil moisture reading should decide when to water
+instead of the interval.
 
 Three requests share one mechanism. A plant can be in a state that changes its care for a while: it is
 **settling in** after a repot, division or a change of medium; it is **resting** (stage `dormant`); or it is a

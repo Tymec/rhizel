@@ -202,6 +202,8 @@ export type TaskView = {
   /** Top-ups: the suggested amount (the hint's number), to prefill the log. */
   litres: number | null;
   source: "rule" | "reading" | "one_off";
+  /** A plant at this scope is settling in (the first one, for a pot or vessel). */
+  settling: { plant: string; day: number; days: number } | null;
 };
 
 /** Next due day: the interval after the later of last done and the anchor, pushed (never pulled) by a snooze. */
@@ -247,7 +249,7 @@ const r = (kind: CareKind, every_days: number | null): TemplateRule => ({ kind, 
 export function templateRules(t: TemplateFor): TemplateRule[] {
   if (t.scope === "vessel") {
     if (t.kind === "cube_tray") return [r("mist", 1), r("check", 7)];
-    if (t.kind === "jar" || t.kind === "glass") return [r("change_water", 5), r("check", 7)];
+    if (t.kind === "jar" || t.kind === "glass" || t.kind === "vase") return [r("change_water", 5), r("check", 7)];
     return [r("check", 7)];
   }
   const rules: TemplateRule[] = (() => {

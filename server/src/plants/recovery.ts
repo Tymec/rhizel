@@ -271,3 +271,39 @@ export async function logSettled(db: Db, now = new Date()): Promise<number> {
     }),
   );
 }
+
+export type SettlingBadge = { plant: string; day: number; days: number };
+
+/** Plants settling in now, keyed by "plant:<id>" and by their home ("system:<id>" / "vessel:<id>"), first come first. */
+export async function settlingByScope(tx: Executor, now = new Date()): Promise<Map<string, SettlingBadge>> {
+  const rows = await tx
+    .select({
+      r: plantRecovery,
+      name: plant.name,
+      systemId: site.systemId,
+      vesselId: placement.vesselId,
+    })
+    .from(plantRecovery)
+    .innerJoin(plant, and(eq(plant.id, plantRecovery.plantId), eq(plant.status, "alive")))
+    .leftJoin(placement, and(eq(placement.plantId, plant.id), isNull(placement.validTo)))
+    .leftJoin(site, eq(site.id, placement.siteId))
+    .where(
+      and(
+        lte(plantRecovery.startedAt, now),
+        sql`coalesce(${plantRecovery.endedAt}, ${plantRecovery.endsAt}) > ${now.toISOString()}`,
+      ),
+    )
+    .orderBy(plant.name);
+  const out = new Map<string, SettlingBadge>();
+  for (const x of rows) {
+    const v = recoveryView(x.r, now);
+    const badge = { plant: x.name, day: v.day, days: v.days };
+    for (const k of [
+      `plant:${x.r.plantId}`,
+      x.systemId ? `system:${x.systemId}` : null,
+      x.vesselId ? `vessel:${x.vesselId}` : null,
+    ])
+      if (k && !out.has(k)) out.set(k, badge);
+  }
+  return out;
+}

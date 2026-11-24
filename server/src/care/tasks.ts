@@ -40,6 +40,7 @@ import {
   vessel,
 } from "../db/schema.js";
 import { ConflictError, HttpError, NotFoundError } from "../errors.js";
+import { settlingByScope } from "../plants/recovery.js";
 import { timezoneFor } from "../settings/service.js";
 import {
   addMaintenance,
@@ -119,10 +120,12 @@ async function collectTasks(db: Executor, config: Config, { days, now = new Date
       .where(or(eq(task.state, "open"), eq(task.state, "snoozed"))),
   ]);
   const out: TaskView[] = [];
-  const view = (s: ScopeRef, t: Omit<TaskView, "scope" | "state" | "late_days">): TaskView => {
+  const settling = await settlingByScope(db, now);
+  const view = (s: ScopeRef, t: Omit<TaskView, "scope" | "state" | "late_days" | "settling">): TaskView => {
     const i = info.get(key(s))!;
     return {
       ...t,
+      settling: settling.get(key(s)) ?? null,
       scope: { type: s.type, id: s.id, name: i.name, room: i.room },
       state: careState(t.due, today),
       late_days: Math.max(0, daysBetween(t.due, today)),

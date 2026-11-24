@@ -3,7 +3,7 @@ import { and, asc, count, eq, inArray, isNull, ne, type SQL } from "drizzle-orm"
 import { changes, record } from "../activity/record.js";
 import { ensureTemplateRules } from "../care/rules.js";
 import type { Db, Executor } from "../db/client.js";
-import { location, placement, seedBatch, vessel } from "../db/schema.js";
+import { location, placement, plant, seedBatch, vessel } from "../db/schema.js";
 import { ConflictError, HttpError, NotFoundError } from "../errors.js";
 
 type VesselRow = typeof vessel.$inferSelect;
@@ -11,6 +11,18 @@ type VesselRow = typeof vessel.$inferSelect;
 async function assertRoom(tx: Executor, id: string) {
   const [row] = await tx.select({ id: location.id }).from(location).where(eq(location.id, id));
   if (!row) throw new HttpError(400, "invalid_input", "Unknown room");
+}
+
+/** Open placements of display plants per vessel. */
+async function vesselDisplayCounts(tx: Executor, ids: string[]): Promise<Map<string, number>> {
+  if (ids.length === 0) return new Map();
+  const rows = await tx
+    .select({ id: placement.vesselId, n: count() })
+    .from(placement)
+    .innerJoin(plant, eq(plant.id, placement.plantId))
+    .where(and(inArray(placement.vesselId, ids), isNull(placement.validTo), eq(plant.tracking, "display")))
+    .groupBy(placement.vesselId);
+  return new Map(rows.map((r) => [r.id!, r.n]));
 }
 
 /** Open placements per vessel. */
@@ -28,6 +40,7 @@ export async function vesselPlantCounts(tx: Executor, ids: string[]): Promise<Ma
 export async function toVesselViews(tx: Executor, rows: VesselRow[]): Promise<VesselView[]> {
   const ids = rows.map((r) => r.id);
   const plants = await vesselPlantCounts(tx, ids);
+  const display = await vesselDisplayCounts(tx, ids);
   const batches = new Map<string, number>();
   if (ids.length > 0) {
     const b = await tx
@@ -45,6 +58,7 @@ export async function toVesselViews(tx: Executor, rows: VesselRow[]): Promise<Ve
     medium: r.medium as VesselView["medium"],
     status: r.status as VesselView["status"],
     plant_count: plants.get(r.id) ?? 0,
+    display_count: display.get(r.id) ?? 0,
     active_batches: batches.get(r.id) ?? 0,
   }));
 }

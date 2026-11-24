@@ -3,7 +3,14 @@ import { Link } from "react-router";
 import { strings } from "../strings";
 import { PlantGlyph } from "./icons";
 
-export type Occupant = { id: string; name: string; icon: PlantIconName; photoUrl?: string | null };
+export type Occupant = {
+  id: string;
+  name: string;
+  icon: PlantIconName;
+  photoUrl?: string | null;
+  /** Settling in after a repot or a new medium: a sage ring on its spot. */
+  settling?: boolean;
+};
 
 /** Plants per site key, for the lid maps. */
 export function occupantsBySite(
@@ -21,6 +28,7 @@ export function occupantsBySite(
       name: p.name,
       icon: iconOf(p.species.id),
       photoUrl: p.photo_thumb,
+      settling: !!p.recovery,
     });
   }
   return out;
@@ -76,7 +84,7 @@ export function LidMap({ layout, occupants, keys, here, size, linkTo = (id) => `
             if (mini) return <span key={key} className="hole hole-empty" style={style} />;
             return <span key={key} className="hole hole-empty" style={style} role="img" aria-label={name} />;
           }
-          const cls = `hole hole-full${first.id === here ? " hole-here" : ""}`;
+          const cls = `hole hole-full${first.id === here ? " hole-here" : ""}${first.settling ? " hole-settling" : ""}`;
           const glyph = <PlantGlyph name={first.icon} size={Math.round(hole * 0.56)} />;
           if (mini)
             return (
@@ -90,7 +98,9 @@ export function LidMap({ layout, occupants, keys, here, size, linkTo = (id) => `
               to={linkTo(first.id)}
               className={cls}
               style={style}
-              aria-label={label ? `${first.name} · ${label}` : first.name}
+              aria-label={[first.name, label, first.settling && strings.settling.title.toLowerCase()]
+                .filter(Boolean)
+                .join(" · ")}
             >
               {glyph}
             </Link>

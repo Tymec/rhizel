@@ -1,0 +1,2 @@
+ALTER TABLE "vessel" DROP CONSTRAINT "vessel_kind_check";--> statement-breakpoint
+ALTER TABLE "vessel" ADD CONSTRAINT "vessel_kind_check" CHECK ("vessel"."kind" in ('cube_tray', 'jar', 'glass', 'vase', 'pot', 'other'));

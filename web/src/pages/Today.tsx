@@ -6,7 +6,7 @@ import { CareSheet } from "../components/care/CareSheet";
 import { CARE_ICON, isOneTap, kindLabel } from "../components/care/careWords";
 import { QuickLog } from "../components/care/QuickLog";
 import { Icon } from "../components/icons";
-import { Card, EmptyState, Segmented, useStoredChoice } from "../components/kit";
+import { Badge, Card, EmptyState, Segmented, useStoredChoice } from "../components/kit";
 import { errorText } from "../components/SaveForm";
 import { Sheet } from "../components/Sheet";
 import { Skeleton } from "../components/Skeleton";
@@ -262,6 +262,9 @@ function TaskRow({
         <span className={t.state === "overdue" ? "kit-row-sub task-late" : "kit-row-sub"}>
           {[when(t, today), t.hint].filter(Boolean).join(" · ")}
         </span>
+        {t.settling && t.kind === "water" && (
+          <Badge tone="ok">{strings.settling.taskBadge(t.settling.plant, t.settling.day, t.settling.days)}</Badge>
+        )}
       </button>
       <Icon name={CARE_ICON[t.kind]} size={18} />
       <button type="button" className="icon-button" aria-label={strings.today.more} onClick={() => setMenu(true)}>
