@@ -15,10 +15,9 @@ import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { changes, placeOf, record } from "../activity/record.js";
 import { scopeTarget } from "../care/logs.js";
-import type { Db } from "../db/client.js";
+import type { Db, Executor } from "../db/client.js";
 import { healthIssue, journalEntry, photo, plant, seedBatch, system, vessel } from "../db/schema.js";
 import { HttpError, NotFoundError } from "../errors.js";
-import type { Executor } from "../places/service.js";
 import { plantTarget } from "../plants/logs.js";
 import { PHOTO_MESSAGES, processImage } from "./process.js";
 

@@ -2,10 +2,9 @@ import type { VesselInput, VesselPatch, VesselView } from "@hydrocore/shared";
 import { and, asc, count, eq, inArray, isNull, ne, type SQL } from "drizzle-orm";
 import { changes, record } from "../activity/record.js";
 import { ensureTemplateRules } from "../care/rules.js";
-import type { Db } from "../db/client.js";
+import type { Db, Executor } from "../db/client.js";
 import { location, placement, seedBatch, vessel } from "../db/schema.js";
 import { ConflictError, HttpError, NotFoundError } from "../errors.js";
-import type { Executor } from "../places/service.js";
 
 type VesselRow = typeof vessel.$inferSelect;
 

@@ -4,12 +4,11 @@ import { useState } from "react";
 import { Link } from "react-router";
 import { useCareSummary } from "../api/careQueries";
 import { useLocations, usePlants, useSpeciesIcons, useSystems } from "../api/queries";
+import { useDaysSince } from "../components/care/careWords";
 import { Badge, Card, GroupHeader, PageTitle, Row } from "../components/kit";
 import { PlantIcon } from "../components/PlantIcon";
 import { errorText } from "../components/SaveForm";
 import { strings } from "../strings";
-
-const daysSince = (date: string) => Math.max(0, Math.floor((Date.now() - new Date(date).getTime()) / 86_400_000));
 
 /** Where a plant sits, as a group key and a plain-words spot. */
 export function whereOf(p: PlantView, systems: Map<string, SystemView>) {
@@ -27,6 +26,7 @@ export function whereOf(p: PlantView, systems: Map<string, SystemView>) {
 }
 
 export function Plants() {
+  const daysSince = useDaysSince();
   const plants = usePlants({ status: "all" });
   const systems = useSystems();
   const locations = useLocations();

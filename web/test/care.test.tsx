@@ -1,9 +1,8 @@
-import { addDays } from "@hydrocore/shared";
+import { addDays, todayIn } from "@hydrocore/shared";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CareTiles } from "../src/components/care/CareTiles";
-import { todayIn } from "../src/components/care/careWords";
 import { strings } from "../src/strings";
 import { SYS_ID, system } from "./fixtures";
 import { httpError, mockApi, renderAt } from "./render";

@@ -2,8 +2,8 @@ import { rm } from "node:fs/promises";
 import { join } from "node:path";
 import type { PhotoOwnerType } from "@hydrocore/shared";
 import { and, eq, inArray } from "drizzle-orm";
+import type { Executor } from "../db/client.js";
 import { photo } from "../db/schema.js";
-import type { Executor } from "../places/service.js";
 
 /** Deletes the rows of every photo owned by these owners. Returns their files, to remove once the transaction commits. */
 export async function deleteOwnedPhotos(

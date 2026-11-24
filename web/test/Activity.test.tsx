@@ -1,8 +1,8 @@
 import type { ActivityEntry } from "@hydrocore/shared";
+import { todayIn } from "@hydrocore/shared";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { todayIn } from "../src/components/care/careWords";
 import { SideNav } from "../src/components/SideNav";
 import { TimelineList } from "../src/components/Timeline";
 import { Activity, dayHeading, localDay } from "../src/pages/Activity";

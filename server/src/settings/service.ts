@@ -1,10 +1,9 @@
-import { SETTINGS_DEFAULTS, type Settings, SettingsSchema } from "@hydrocore/shared";
+import { SETTINGS_DEFAULTS, type Settings, SettingsSchema, todayIn } from "@hydrocore/shared";
 import { eq, inArray, sql } from "drizzle-orm";
 import { changes, record } from "../activity/record.js";
 import type { Config } from "../config.js";
+import type { Executor } from "../db/client.js";
 import { setting } from "../db/schema.js";
-import type { Executor } from "../places/service.js";
-import { todayIn } from "../plants/service.js";
 
 /** The Settings timezone wins over the server's TZ, which is only the default (design §7). */
 export async function timezoneFor(db: Executor, config: Config): Promise<string> {

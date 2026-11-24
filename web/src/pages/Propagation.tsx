@@ -13,7 +13,7 @@ import { type CareSummary, useCareSummary } from "../api/careQueries";
 import { useBatches, useCreateBatch, useCreateVessel } from "../api/propagationQueries";
 import { useLocations, usePlants, useSpeciesIcons, useSpeciesList, useVessels } from "../api/queries";
 import { useSingleFlight } from "../api/singleFlight";
-import { kindLabel, useToday } from "../components/care/careWords";
+import { kindLabel, useDaysSince, useToday } from "../components/care/careWords";
 import { DateField } from "../components/DateField";
 import { NumberField, num, SelectField, TextField } from "../components/fields";
 import { Icon, type IconName } from "../components/icons";
@@ -26,9 +26,8 @@ import { useToast } from "../components/Toast";
 import { strings } from "../strings";
 import { useWide } from "../useWide";
 
-const daysSince = (date: string) => Math.max(0, Math.floor((Date.now() - new Date(date).getTime()) / 86_400_000));
-
 export function BatchRow({ b, common }: { b: BatchView; common: string }) {
+  const daysSince = useDaysSince();
   const iconOf = useSpeciesIcons();
   const alive = b.counts.at(-1)?.alive ?? 0;
   return (
@@ -54,6 +53,7 @@ export const VESSEL_ICON: Record<VesselKind, IconName> = {
 
 /** A seed batch as a card with a sprouted bar (UI design §11.6). */
 function BatchCard({ b, common }: { b: BatchView; common: string }) {
+  const daysSince = useDaysSince();
   const alive = b.counts.at(-1)?.alive ?? 0;
   const pct = b.sown_count ? Math.min(100, Math.round((alive / b.sown_count) * 100)) : 0;
   return (
@@ -84,6 +84,7 @@ function CarePill({ sum }: { sum: CareSummary[string] | undefined }) {
 
 /** One panel per vessel, in room order (UI design §11.6). */
 export function Propagation() {
+  const daysSince = useDaysSince();
   const [archived, setArchived] = useState(false);
   const vessels = useVessels(archived ? { include_archived: "true" } : {});
   const locations = useLocations();

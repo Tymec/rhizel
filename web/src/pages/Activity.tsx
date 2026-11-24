@@ -1,11 +1,11 @@
 import type { ActivityEntry, ActivityPage, ActorType } from "@hydrocore/shared";
+import { todayIn } from "@hydrocore/shared";
 import { type CSSProperties, useMemo, useState } from "react";
 import { type ActivityFilters, useActivity } from "../api/activityQueries";
 import { useSettings } from "../api/careQueries";
 import { useLocations } from "../api/queries";
 import { ActivityEntryView } from "../components/ActivityEntry";
 import { entryLine, entryWhat } from "../components/activityWords";
-import { todayIn } from "../components/care/careWords";
 import { DateField, describeDay } from "../components/DateField";
 import { SelectField } from "../components/fields";
 import { EmptyState, TopBar } from "../components/kit";

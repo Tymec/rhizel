@@ -10,9 +10,9 @@ import { eq, sql } from "drizzle-orm";
 import webpush from "web-push";
 import { changes, record } from "../activity/record.js";
 import type { Config } from "../config.js";
+import type { Executor } from "../db/client.js";
 import { pushDevice, setting } from "../db/schema.js";
 import { HttpError } from "../errors.js";
-import type { Executor } from "../places/service.js";
 
 type Vapid = { publicKey: string; privateKey: string };
 

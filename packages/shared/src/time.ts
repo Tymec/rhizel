@@ -1,3 +1,24 @@
+// ------------------------------------------------------------------------------- calendar days ("YYYY-MM-DD")
+
+const DAY = 86_400_000;
+const toUtc = (d: string) => Date.parse(`${d}T00:00:00Z`);
+
+/** "YYYY-MM-DD" plus n days. */
+export const addDays = (d: string, n: number) => new Date(toUtc(d) + n * DAY).toISOString().slice(0, 10);
+/** Whole days from a to b ("YYYY-MM-DD"). */
+export const daysBetween = (a: string, b: string) => Math.round((toUtc(b) - toUtc(a)) / DAY);
+
+/** Today in a timezone as "YYYY-MM-DD"; the runtime's own zone when none is given or it's unknown. */
+export function todayIn(timeZone?: string, now = new Date()): string {
+  try {
+    return new Intl.DateTimeFormat("en-CA", { timeZone }).format(now);
+  } catch {
+    return new Intl.DateTimeFormat("en-CA").format(now);
+  }
+}
+
+// ------------------------------------------------------------------------------- relative wording
+
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 /** Whole calendar days between two instants, in the runtime's local time zone. */

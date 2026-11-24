@@ -2,11 +2,10 @@ import { type HarvestInput, type HarvestPatch, harvestStats, recordHarvestIds } 
 import { and, asc, desc, eq, inArray, isNotNull, isNull, lt, sql } from "drizzle-orm";
 import { JOURNAL_PURGE, withActor } from "../activity/context.js";
 import { changes, placeOf, record } from "../activity/record.js";
-import type { Db } from "../db/client.js";
+import type { Db, Executor } from "../db/client.js";
 import { harvest, healthIssue, healthScore, journalEntry, plant, treatment } from "../db/schema.js";
 import { ConflictError, HttpError, NotFoundError } from "../errors.js";
 import { deleteOwnedPhotos, removePhotoFiles } from "../photos/store.js";
-import type { Executor } from "../places/service.js";
 
 const when = (at?: string) => (at ? new Date(at) : new Date());
 

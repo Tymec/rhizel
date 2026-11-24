@@ -4,6 +4,7 @@ import { Link, useParams } from "react-router";
 import { useHarvests, useHealthIssues, usePlant, useTimeline } from "../api/plantQueries";
 import { type SpeciesView, useSpecies, useSpeciesIcons } from "../api/queries";
 import { CareTiles, useCareLogger } from "../components/care/CareTiles";
+import { useDaysSince } from "../components/care/careWords";
 import { HarvestSheet } from "../components/HarvestSheet";
 import { Icon, type IconName, PlantGlyph } from "../components/icons";
 import { Badge, Card, TopBar } from "../components/kit";
@@ -35,8 +36,6 @@ import {
 import { HarvestCard, HeroStats } from "./plant/harvest";
 import { MoveSheet } from "./plant/MoveSheet";
 
-const daysSince = (date: string) => Math.max(0, Math.floor((Date.now() - new Date(date).getTime()) / 86_400_000));
-
 type SheetName = "harvest" | "note" | "photo" | "health" | "stage" | "move" | "more" | "details" | "end" | "targets";
 
 export function Plant() {
@@ -49,6 +48,7 @@ export function Plant() {
 }
 
 function PlantPage({ p, species }: { p: PlantView; species?: SpeciesView }) {
+  const daysSince = useDaysSince();
   const iconOf = useSpeciesIcons();
   const timeline = useTimeline(p.id);
   const harvests = useHarvests(p.id);

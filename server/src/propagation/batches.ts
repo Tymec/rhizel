@@ -11,11 +11,10 @@ import type {
 import { and, asc, count, desc, eq, inArray, type SQL } from "drizzle-orm";
 import { inGroup } from "../activity/context.js";
 import { changes, placeOf, record } from "../activity/record.js";
-import type { Db } from "../db/client.js";
+import type { Db, Executor } from "../db/client.js";
 import { batchCount, plant, seedBatch } from "../db/schema.js";
 import { ConflictError, HttpError, NotFoundError } from "../errors.js";
 import { assertPlaceable } from "../places/occupancy.js";
-import type { Executor } from "../places/service.js";
 import { type CreateCtx, createPlant, loadSpecies, toPlantViews } from "../plants/service.js";
 
 type BatchRow = typeof seedBatch.$inferSelect;

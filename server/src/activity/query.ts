@@ -8,9 +8,9 @@ import type {
 } from "@hydrocore/shared";
 import { and, count, desc, eq, inArray, type SQL, sql } from "drizzle-orm";
 import type { Config } from "../config.js";
+import type { Executor } from "../db/client.js";
 import { activity } from "../db/schema.js";
 import { HttpError } from "../errors.js";
-import type { Executor } from "../places/service.js";
 import { timezoneFor } from "../settings/service.js";
 
 type Row = typeof activity.$inferSelect;

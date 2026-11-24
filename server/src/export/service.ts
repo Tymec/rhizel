@@ -2,8 +2,8 @@ import { VERSION } from "@hydrocore/shared";
 import { getTableColumns, isNull, type SQL } from "drizzle-orm";
 import type { PgTable } from "drizzle-orm/pg-core";
 import type { Config } from "../config.js";
+import type { Executor } from "../db/client.js";
 import * as s from "../db/schema.js";
-import type { Executor } from "../places/service.js";
 import { getSettings } from "../settings/service.js";
 
 type Source = { table: PgTable; where?: SQL };

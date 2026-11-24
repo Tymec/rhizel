@@ -1,8 +1,8 @@
 import type { ActivityAction } from "@hydrocore/shared";
 import { eq, sql } from "drizzle-orm";
 import { plantHome } from "../care/logs.js";
+import type { Executor } from "../db/client.js";
 import { activity, location, rack, seedBatch, system, vessel } from "../db/schema.js";
-import type { Executor } from "../places/service.js";
 import { currentActor } from "./context.js";
 
 export type Ref = { type: string; id: string; label: string };

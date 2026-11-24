@@ -1,6 +1,6 @@
 import { covers, type Message } from "@hydrocore/shared";
 import type { Config } from "../config.js";
-import type { Executor } from "../places/service.js";
+import type { Executor } from "../db/client.js";
 import { listTargets, sendToTarget } from "./channels.js";
 import { sendPush } from "./push.js";
 

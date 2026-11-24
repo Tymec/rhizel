@@ -15,6 +15,7 @@ import {
   type SpeciesStage,
   type SystemType,
   templateRules,
+  todayIn,
   type VesselKind,
   type WaterRisk,
   waterRisk,
@@ -22,7 +23,7 @@ import {
 import { and, desc, eq, isNull, ne } from "drizzle-orm";
 import { changes, record } from "../activity/record.js";
 import type { Config } from "../config.js";
-import type { Db } from "../db/client.js";
+import type { Db, Executor } from "../db/client.js";
 import {
   careRule,
   maintenance,
@@ -36,8 +37,6 @@ import {
   vessel,
 } from "../db/schema.js";
 import { ConflictError, HttpError, NotFoundError } from "../errors.js";
-import type { Executor } from "../places/service.js";
-import { todayIn } from "../plants/service.js";
 import { timezoneFor } from "../settings/service.js";
 import { assertScope, plantHome, type ScopeRef, scopeTarget } from "./logs.js";
 

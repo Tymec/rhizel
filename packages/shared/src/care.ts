@@ -2,6 +2,7 @@ import { z } from "zod";
 import type { VesselKind } from "./propagation.js";
 import type { Range } from "./species.js";
 import type { SystemType, WaterRisk } from "./systems.js";
+import { addDays, daysBetween } from "./time.js";
 
 /** Care scopes in v1. A system's reservoir is 1:1 with it, so reservoir care is scoped to the system (plan 3). */
 export const CARE_SCOPES = ["system", "vessel", "plant"] as const;
@@ -161,16 +162,6 @@ export type TaskView = {
   hint: string | null;
   source: "rule" | "reading" | "one_off";
 };
-
-// ------------------------------------------------------------------------------- calendar days
-
-const DAY = 86_400_000;
-const toUtc = (d: string) => Date.parse(`${d}T00:00:00Z`);
-
-/** "YYYY-MM-DD" plus n days. */
-export const addDays = (d: string, n: number) => new Date(toUtc(d) + n * DAY).toISOString().slice(0, 10);
-/** Whole days from a to b ("YYYY-MM-DD"). */
-export const daysBetween = (a: string, b: string) => Math.round((toUtc(b) - toUtc(a)) / DAY);
 
 /** Next due day: the interval after the later of last done and the anchor, pushed (never pulled) by a snooze. */
 export function dueDate(o: {

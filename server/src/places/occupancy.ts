@@ -1,8 +1,8 @@
 import { type Layout, type PlacementTarget, siteLabel } from "@hydrocore/shared";
 import { and, asc, count, eq, inArray, isNull } from "drizzle-orm";
+import type { Executor } from "../db/client.js";
 import { placement, plant, site, system, vessel } from "../db/schema.js";
 import { ConflictError, HttpError, NotFoundError } from "../errors.js";
-import type { Executor } from "./service.js";
 
 export const OCCUPANCY_MESSAGES = {
   siteGone: "That site no longer exists",

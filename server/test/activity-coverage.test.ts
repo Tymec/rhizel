@@ -501,10 +501,10 @@ const CASES: Record<string, Case> = {
   },
   "DELETE /api/photos/:id": { setup: photoIn, url: (i) => `/api/photos/${i.id}`, expect: ["photo.delete"] },
   "PATCH /api/settings": {
+    // Always a different time: an unchanged setting rightly logs nothing.
+    setup: async () => ({ time: (await api("GET", "/api/settings")).digest_time === "06:15" ? "06:45" : "06:15" }),
     url: "/api/settings",
-    body: () => ({
-      digest_time: `0${Math.floor(Math.random() * 9)}:${String(Math.floor(Math.random() * 60)).padStart(2, "0")}`,
-    }),
+    body: (i) => ({ digest_time: i.time }),
     expect: ["settings.update"],
   },
   "POST /api/notify/targets": {

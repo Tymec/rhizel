@@ -14,9 +14,9 @@ import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { record } from "../activity/record.js";
 import type { Config } from "../config.js";
+import type { Executor } from "../db/client.js";
 import { pushDevice } from "../db/schema.js";
 import { NotFoundError } from "../errors.js";
-import type { Executor } from "../places/service.js";
 import {
   createTarget,
   deleteTarget,

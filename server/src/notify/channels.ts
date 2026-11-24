@@ -17,9 +17,9 @@ import {
 } from "@hydrocore/shared";
 import { and, eq, sql } from "drizzle-orm";
 import type { Config } from "../config.js";
+import type { Executor } from "../db/client.js";
 import { notifyTarget, setting } from "../db/schema.js";
 import { HttpError, NotFoundError } from "../errors.js";
-import type { Executor } from "../places/service.js";
 
 /** A send that failed; 502 send_failed with a plain message ("Apprise answered 424"). */
 export class SendError extends HttpError {

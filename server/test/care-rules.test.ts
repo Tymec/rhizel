@@ -1,9 +1,8 @@
-import { addDays } from "@hydrocore/shared";
+import { addDays, todayIn } from "@hydrocore/shared";
 import { and, eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { backfillTemplateRules } from "../src/care/rules.js";
 import { careRule } from "../src/db/schema.js";
-import { todayIn } from "../src/plants/service.js";
 import { careApi } from "./careHelpers.js";
 import { makeTestApp, type TestApp } from "./helpers.js";
 

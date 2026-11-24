@@ -20,13 +20,11 @@ import {
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { changes, record } from "../activity/record.js";
 import { ensureTemplateRules } from "../care/rules.js";
-import type { Db } from "../db/client.js";
+import type { Db, Executor, Tx } from "../db/client.js";
 import { commissioning, location, rack, reservoir, site, system, systemLog } from "../db/schema.js";
 import { ConflictError, HttpError, NotFoundError } from "../errors.js";
 import { OCCUPANCY_MESSAGES, occupiedSites, systemPlantCount } from "./occupancy.js";
 
-export type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
-export type Executor = Db | Tx;
 type SystemRow = typeof system.$inferSelect;
 
 export const MESSAGES = {

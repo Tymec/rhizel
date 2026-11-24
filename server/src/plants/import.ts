@@ -14,10 +14,9 @@ import {
 } from "@hydrocore/shared";
 import { and, eq, ne } from "drizzle-orm";
 import { inGroup } from "../activity/context.js";
-import type { Db } from "../db/client.js";
+import type { Db, Executor } from "../db/client.js";
 import { plant, site, species, system, vessel } from "../db/schema.js";
 import { HttpError } from "../errors.js";
-import type { Executor } from "../places/service.js";
 import { type CreateCtx, createPlant, PLANT_MESSAGES } from "./service.js";
 
 export type ImportPreviewRow = {

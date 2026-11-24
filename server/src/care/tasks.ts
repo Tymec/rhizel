@@ -15,12 +15,13 @@ import {
   type Species,
   type SpeciesStage,
   type TaskView,
+  todayIn,
 } from "@hydrocore/shared";
 import { and, desc, eq, inArray, isNull, ne, or, sql } from "drizzle-orm";
 import { currentActor, READING_CHECK, withActor } from "../activity/context.js";
 import { record } from "../activity/record.js";
 import type { Config } from "../config.js";
-import type { Db } from "../db/client.js";
+import type { Db, Executor } from "../db/client.js";
 import {
   careRule,
   maintenance,
@@ -35,8 +36,6 @@ import {
   vessel,
 } from "../db/schema.js";
 import { ConflictError, HttpError, NotFoundError } from "../errors.js";
-import type { Executor } from "../places/service.js";
-import { todayIn } from "../plants/service.js";
 import { timezoneFor } from "../settings/service.js";
 import {
   addMaintenance,

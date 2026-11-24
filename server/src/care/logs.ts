@@ -10,6 +10,7 @@ import {
 import { and, desc, eq, inArray, isNull } from "drizzle-orm";
 import { currentActor } from "../activity/context.js";
 import { placeOf, record } from "../activity/record.js";
+import type { Executor } from "../db/client.js";
 import {
   careRule,
   location,
@@ -22,7 +23,6 @@ import {
   vessel,
 } from "../db/schema.js";
 import { NotFoundError } from "../errors.js";
-import type { Executor } from "../places/service.js";
 
 export type ScopeRef = { type: CareScope; id: string };
 export type ScopeInfo = ScopeRef & { name: string; room: string; live: boolean };

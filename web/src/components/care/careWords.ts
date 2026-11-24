@@ -1,4 +1,12 @@
-import { type CareKind, type CareStatus, daysBetween, dueText, ONE_TAP_KINDS, relTime } from "@hydrocore/shared";
+import {
+  type CareKind,
+  type CareStatus,
+  daysBetween,
+  dueText,
+  ONE_TAP_KINDS,
+  relTime,
+  todayIn,
+} from "@hydrocore/shared";
 import { useSettings } from "../../api/careQueries";
 import { strings } from "../../strings";
 import type { IconName } from "../icons";
@@ -34,17 +42,14 @@ export const kindLabel = (kind: CareKind, text?: string | null) =>
 /** A calendar day as local noon, so relTime counts it as that day in any timezone. */
 const noon = (d: string) => `${d}T12:00:00`;
 
-/** Today in a timezone (the device's when none is given or it's unknown here), "YYYY-MM-DD". */
-export function todayIn(tz?: string, now = new Date()): string {
-  try {
-    return now.toLocaleDateString("sv", tz ? { timeZone: tz } : undefined);
-  } catch {
-    return now.toLocaleDateString("sv");
-  }
-}
-
 /** Today in the Settings timezone, the one the server counts due dates in (design §7). */
 export const useToday = () => todayIn(useSettings().data?.timezone);
+
+/** Whole days from a "YYYY-MM-DD" day to today (Settings timezone), never negative: "Day 12". */
+export function useDaysSince(): (day: string) => number {
+  const today = useToday();
+  return (day) => Math.max(0, daysBetween(day.slice(0, 10), today));
+}
 
 /** The tile's second line (UI design §6.3, §7): late / due soon / last done / no reminder. */
 export function careSub(k: CareStatus, today: string): string {

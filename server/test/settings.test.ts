@@ -1,5 +1,5 @@
+import { todayIn } from "@hydrocore/shared";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { todayIn } from "../src/plants/service.js";
 import { makeTestApp, type TestApp } from "./helpers.js";
 
 let t: TestApp;

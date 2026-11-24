@@ -13,7 +13,7 @@ import {
 } from "@hydrocore/shared";
 import { and, asc, count, desc, eq, inArray, isNull, ne, type SQL, sql } from "drizzle-orm";
 import { changes, placeOf, record } from "../activity/record.js";
-import type { Db } from "../db/client.js";
+import type { Db, Executor, Tx } from "../db/client.js";
 import {
   healthIssue,
   journalEntry,
@@ -29,7 +29,6 @@ import {
 } from "../db/schema.js";
 import { ConflictError, HttpError, NotFoundError } from "../errors.js";
 import { assertPlaceable } from "../places/occupancy.js";
-import type { Executor, Tx } from "../places/service.js";
 
 type PlantRow = typeof plant.$inferSelect;
 export type EmptiedVessel = { id: string; name: string } | null;
@@ -46,9 +45,6 @@ export const PLANT_MESSAGES = {
 
 const invalid = (message: string) => new HttpError(400, "invalid_input", message);
 
-/** `YYYY-MM-DD` of now in `timeZone`. */
-export const todayIn = (timeZone: string, now = new Date()) =>
-  new Intl.DateTimeFormat("en-CA", { timeZone }).format(now);
 const midnightUtc = (date: string) => new Date(`${date}T00:00:00Z`);
 
 export async function loadSpecies(tx: Executor, id: string): Promise<Species> {
