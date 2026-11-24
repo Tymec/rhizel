@@ -706,3 +706,30 @@ a.button-main { display: grid; place-items: center; text-decoration: none; }
 .export-main { color: var(--text); }
 .export-main > svg, .export-row > svg { color: var(--accent); flex: none; }
 .export-row { min-height: 52px; }
+
+/* Date field + picker sheet (our own: the browser's follows the OS language). */
+.date-button {
+  display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 0 14px;
+  border: 1px solid var(--border); border-radius: var(--radius-tile); background: var(--surface);
+  color: var(--text); font: inherit; text-align: left; cursor: pointer;
+}
+.date-button svg { color: var(--accent); flex: none; }
+.date-main { flex-grow: 1; font-weight: 700; }
+.date-sheet { display: grid; gap: 16px; }
+.date-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.date-chips .chip-button { min-height: 40px; padding: 0 14px; font-size: 14px; font-weight: 700; }
+.date-nav { display: flex; align-items: center; justify-content: space-between; }
+.date-nav b { font-size: 16px; font-weight: 800; }
+.date-nav .icon-button { background: var(--surface-2); color: var(--text); }
+.date-nav .icon-button:disabled { color: var(--muted); opacity: 0.4; cursor: default; }
+.date-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; text-align: center; }
+.date-weekday { font-size: 12px; font-weight: 700; color: var(--muted); padding-bottom: 4px; }
+.date-day {
+  height: 44px; border: 1px solid transparent; border-radius: 12px; background: none; color: var(--text);
+  font: inherit; font-weight: 700; font-variant-numeric: tabular-nums; cursor: pointer;
+}
+.date-day:hover:not(:disabled) { background: var(--hover); }
+.date-day.date-today { border-color: var(--accent); color: var(--accent); }
+.date-day.date-picked { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+.date-day:disabled { color: var(--muted); opacity: 0.45; cursor: default; }
+.date-foot { margin: 0; text-align: center; }

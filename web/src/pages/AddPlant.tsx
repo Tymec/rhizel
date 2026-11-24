@@ -2,6 +2,7 @@ import { type PlacementTarget, PLANT_ORIGINS, type PlantOrigin, type SpeciesStag
 import { useNavigate, useSearchParams } from "react-router";
 import { type SpeciesView, useCreatePlant, useSpeciesList } from "../api/queries";
 import { SelectField, TextArea, TextField } from "../components/fields";
+import { DateField } from "../components/DateField";
 import { PageTitle, Segmented, TopBar } from "../components/kit";
 import { SpotPicker } from "../components/SpotPicker";
 import { errorText, SaveForm } from "../components/SaveForm";
@@ -100,7 +101,7 @@ function AddPlantForm({ species }: { species: SpeciesView[] }) {
                 </option>
               ))}
             </SelectField>
-            <TextField label={strings.plants.acquired} type="date" value={d.acquired} onChange={(acquired) => set({ ...d, acquired })} />
+            <DateField label={strings.plants.acquired} value={d.acquired} onChange={(acquired) => set({ ...d, acquired })} />
             <SpotPicker label={strings.plants.where} value={d.target} onChange={(target) => set({ ...d, target })} />
             <TextArea label={strings.plants.notes} value={d.notes} onChange={(notes) => set({ ...d, notes })} />
           </>

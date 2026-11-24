@@ -24,6 +24,18 @@ export const strings = {
     propagation: "Propagate",
     settings: "Settings",
   },
+  dates: {
+    today: "Today",
+    yesterday: "Yesterday",
+    weekAgo: "A week ago",
+    prevMonth: "Previous month",
+    nextMonth: "Next month",
+    foot: "Tap a day to pick it. Later days can't be picked.",
+    months: ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"],
+    monthsShort: ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],
+    weekdaysShort: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
+    weekdaysMin: ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"],
+  },
   actions: {
     save: "Save",
     saving: "Saving…",

@@ -5,7 +5,7 @@ type Base = { label: string; hint?: string };
 export function TextField({ label, hint, value, onChange, type = "text", ...rest }: Base & {
   value: string;
   onChange: (v: string) => void;
-  type?: "text" | "number" | "date";
+  type?: "text" | "number";
   inputMode?: "decimal" | "numeric";
   autoFocus?: boolean;
   placeholder?: string;

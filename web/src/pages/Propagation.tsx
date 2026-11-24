@@ -4,6 +4,7 @@ import { Link } from "react-router";
 import { useBatches, useCreateBatch, useCreateVessel } from "../api/propagationQueries";
 import { useLocations, usePlants, useSpeciesIcons, useSpeciesList, useVessels } from "../api/queries";
 import { NumberField, num, SelectField, TextField } from "../components/fields";
+import { DateField } from "../components/DateField";
 import { Badge, Panel, Row } from "../components/kit";
 import { Icon, type IconName } from "../components/icons";
 import { Skeleton } from "../components/Skeleton";
@@ -253,7 +254,7 @@ export function BatchForm({ vessels, vesselId, onDone }: { vessels: VesselView[]
       </SelectField>
       <TextField label={strings.batch.cultivar} value={cultivar} onChange={setCultivar} />
       <NumberField label={strings.batch.sownCount} value={count} onChange={setCount} />
-      <TextField label={strings.batch.sownAt} type="date" value={sownAt} onChange={setSownAt} />
+      <DateField label={strings.batch.sownAt} value={sownAt} onChange={setSownAt} />
       {create.error && (
         <p className="form-error" role="alert">
           {errorText(create.error)}
