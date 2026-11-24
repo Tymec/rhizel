@@ -4,6 +4,8 @@ import type { Db } from "../db/client.js";
 import { harvest, healthIssue, healthScore, journalEntry, plant, treatment } from "../db/schema.js";
 import { ConflictError, HttpError, NotFoundError } from "../errors.js";
 import type { Executor } from "../places/service.js";
+import { JOURNAL_PURGE, withActor } from "../activity/context.js";
+import { changes, placeOf, record } from "../activity/record.js";
 import { deleteOwnedPhotos, removePhotoFiles } from "../photos/store.js";
 
 const when = (at?: string) => (at ? new Date(at) : new Date());
@@ -13,6 +15,15 @@ export async function assertPlant(tx: Executor, id: string): Promise<void> {
   const [row] = await tx.select({ id: plant.id }).from(plant).where(eq(plant.id, id));
   if (!row) throw new NotFoundError("No such plant");
 }
+
+/** The plant as an activity target, with the room it's in now. */
+export async function plantTarget(tx: Executor, plantId: string) {
+  const [p] = await tx.select({ id: plant.id, name: plant.name }).from(plant).where(eq(plant.id, plantId));
+  if (!p) throw new NotFoundError("No such plant");
+  return { target: { type: "plant", id: p.id, label: p.name }, placeId: await placeOf(tx, { type: "plant", id: p.id }) };
+}
+
+const snippet = (text: string) => (text.length > 80 ? `${text.slice(0, 79)}…` : text);
 
 async function findIssue(tx: Executor, plantId: string, issueId: string) {
   const [row] = await tx
@@ -48,18 +59,13 @@ export async function harvestRecords(db: Executor, plantId: string): Promise<Set
 }
 
 export async function addHarvest(db: Db, plantId: string, input: HarvestInput): Promise<{ id: string; record: boolean }> {
-  await assertPlant(db, plantId);
-  const [row] = await db
-    .insert(harvest)
-    .values({
-      plantId,
-      time: when(input.at),
-      ...amounts(input),
-      quality: input.quality ?? null,
-      note: input.note?.trim() || null,
-    })
-    .returning({ id: harvest.id });
-  return { id: row!.id, record: (await harvestRecords(db, plantId)).has(row!.id) };
+  return db.transaction(async (tx) => {
+    const at = await plantTarget(tx, plantId);
+    const values = { plantId, time: when(input.at), ...amounts(input), quality: input.quality ?? null, note: input.note?.trim() || null };
+    const [row] = await tx.insert(harvest).values(values).returning({ id: harvest.id });
+    await record(tx, { action: "harvest.add", ...at, entry: { type: "harvest", id: row!.id }, data: { count: values.count, weight_g: values.weightG } });
+    return { id: row!.id, record: (await harvestRecords(tx, plantId)).has(row!.id) };
+  });
 }
 
 export async function patchHarvest(db: Db, plantId: string, harvestId: string, input: HarvestPatch) {
@@ -83,13 +89,19 @@ export async function patchHarvest(db: Db, plantId: string, harvestId: string, i
       })
       .where(eq(harvest.id, old.id))
       .returning();
+    const diff = changes(harvestView(old), harvestView(row!), ["time", "count", "weight_g", "fruits_g", "quality", "note"]);
+    if (diff) await record(tx, { action: "harvest.update", ...(await plantTarget(tx, plantId)), entry: { type: "harvest", id: old.id }, data: { changes: diff } });
     return { ...harvestView(row!), record: (await harvestRecords(tx, plantId)).has(old.id) };
   });
 }
 
 export async function deleteHarvest(db: Db, plantId: string, harvestId: string): Promise<void> {
-  const rows = await db.delete(harvest).where(and(eq(harvest.id, harvestId), eq(harvest.plantId, plantId))).returning({ id: harvest.id });
-  if (!rows.length) throw new NotFoundError("No such harvest");
+  await db.transaction(async (tx) => {
+    const rows = await tx.delete(harvest).where(and(eq(harvest.id, harvestId), eq(harvest.plantId, plantId))).returning();
+    if (!rows.length) throw new NotFoundError("No such harvest");
+    const h = rows[0]!;
+    await record(tx, { action: "harvest.delete", ...(await plantTarget(tx, plantId)), entry: { type: "harvest", id: h.id }, data: { count: h.count, weight_g: h.weightG, time: h.time.toISOString() } });
+  });
 }
 
 export async function listHarvests(db: Db, plantId: string) {
@@ -108,21 +120,27 @@ export async function addHealthIssue(
   plantId: string,
   input: { kind: string; name: string; severity: string; started_at?: string; note?: string },
 ): Promise<{ id: string }> {
-  await assertPlant(db, plantId);
-  const [row] = await db
-    .insert(healthIssue)
-    .values({ plantId, kind: input.kind, name: input.name, severity: input.severity, startedAt: when(input.started_at), note: input.note?.trim() || null })
-    .returning({ id: healthIssue.id });
-  return row!;
+  return db.transaction(async (tx) => {
+    const at = await plantTarget(tx, plantId);
+    const [row] = await tx
+      .insert(healthIssue)
+      .values({ plantId, kind: input.kind, name: input.name, severity: input.severity, startedAt: when(input.started_at), note: input.note?.trim() || null })
+      .returning({ id: healthIssue.id });
+    await record(tx, { action: "health_issue.add", ...at, entry: { type: "health_issue", id: row!.id }, data: { kind: input.kind, name: input.name, severity: input.severity } });
+    return row!;
+  });
 }
 
 export async function addTreatment(db: Db, plantId: string, issueId: string, input: { at?: string; what: string; note?: string }): Promise<{ id: string }> {
-  await findIssue(db, plantId, issueId);
-  const [row] = await db
-    .insert(treatment)
-    .values({ healthIssueId: issueId, time: when(input.at), what: input.what, note: input.note?.trim() || null })
-    .returning({ id: treatment.id });
-  return row!;
+  return db.transaction(async (tx) => {
+    const issue = await findIssue(tx, plantId, issueId);
+    const [row] = await tx
+      .insert(treatment)
+      .values({ healthIssueId: issueId, time: when(input.at), what: input.what, note: input.note?.trim() || null })
+      .returning({ id: treatment.id });
+    await record(tx, { action: "treatment.add", ...(await plantTarget(tx, plantId)), entry: { type: "treatment", id: row!.id }, data: { issue: issue.name, what: input.what } });
+    return row!;
+  });
 }
 
 export async function resolveIssue(db: Db, plantId: string, issueId: string, at?: string): Promise<{ id: string; resolved_at: string }> {
@@ -136,6 +154,8 @@ export async function resolveIssue(db: Db, plantId: string, issueId: string, at?
       await findIssue(tx, plantId, issueId);
       throw new ConflictError("This issue is already resolved");
     }
+    const issue = await findIssue(tx, plantId, issueId);
+    await record(tx, { action: "health_issue.resolve", ...(await plantTarget(tx, plantId)), entry: { type: "health_resolved", id: row.id }, data: { name: issue.name } });
     return { id: row.id, resolved_at: row.resolvedAt!.toISOString() };
   });
 }
@@ -166,9 +186,12 @@ export async function listHealthIssues(db: Db, plantId: string) {
 }
 
 export async function addHealthScore(db: Db, plantId: string, input: { score: number; at?: string }): Promise<{ id: string }> {
-  await assertPlant(db, plantId);
-  const [row] = await db.insert(healthScore).values({ plantId, score: input.score, time: when(input.at) }).returning({ id: healthScore.id });
-  return row!;
+  return db.transaction(async (tx) => {
+    const at = await plantTarget(tx, plantId);
+    const [row] = await tx.insert(healthScore).values({ plantId, score: input.score, time: when(input.at) }).returning({ id: healthScore.id });
+    await record(tx, { action: "health_score.add", ...at, entry: { type: "health_score", id: row!.id }, data: { score: input.score } });
+    return row!;
+  });
 }
 
 export async function listHealthScores(db: Db, plantId: string) {
@@ -184,11 +207,15 @@ export async function patchJournal(db: Db, plantId: string, entryId: string, inp
   if (input.text !== undefined) set.text = input.text;
   if (input.at !== undefined) set.time = new Date(input.at);
   const where = and(eq(journalEntry.id, entryId), eq(journalEntry.plantId, plantId), isNull(journalEntry.deletedAt));
-  const [row] = Object.keys(set).length
-    ? await db.update(journalEntry).set(set).where(where).returning()
-    : await db.select().from(journalEntry).where(where);
-  if (!row) throw new NotFoundError("No such journal entry");
-  return { id: row.id, time: row.time.toISOString(), text: row.text };
+  return db.transaction(async (tx) => {
+    const [old] = await tx.select().from(journalEntry).where(where).for("update");
+    if (!old) throw new NotFoundError("No such journal entry");
+    const [row] = Object.keys(set).length ? await tx.update(journalEntry).set(set).where(where).returning() : [old];
+    const view = (j: typeof old) => ({ time: j.time.toISOString(), text: j.text });
+    const diff = changes(view(old), view(row!), ["time", "text"]);
+    if (diff) await record(tx, { action: "journal.update", ...(await plantTarget(tx, plantId)), entry: { type: "journal", id: old.id }, data: { changes: diff } });
+    return { id: row!.id, time: row!.time.toISOString(), text: row!.text };
+  });
 }
 
 /** How long a deleted journal entry (and its photos) can still be restored. */
@@ -196,46 +223,63 @@ export const JOURNAL_UNDO_MS = 86_400_000;
 
 /** Hides the entry so Undo can restore it with its photos; entries deleted over a day ago are purged. */
 export async function deleteJournal(db: Db, photoDir: string, plantId: string, entryId: string): Promise<void> {
-  const rows = await db
-    .update(journalEntry)
-    .set({ deletedAt: new Date() })
-    .where(and(eq(journalEntry.id, entryId), eq(journalEntry.plantId, plantId), isNull(journalEntry.deletedAt)))
-    .returning({ id: journalEntry.id });
-  if (!rows.length) throw new NotFoundError("No such journal entry");
-  await purgeDeletedJournal(db, photoDir, new Date(Date.now() - JOURNAL_UNDO_MS));
+  await db.transaction(async (tx) => {
+    const rows = await tx
+      .update(journalEntry)
+      .set({ deletedAt: new Date() })
+      .where(and(eq(journalEntry.id, entryId), eq(journalEntry.plantId, plantId), isNull(journalEntry.deletedAt)))
+      .returning();
+    if (!rows.length) throw new NotFoundError("No such journal entry");
+    await record(tx, { action: "journal.delete", ...(await plantTarget(tx, plantId)), entry: { type: "journal", id: rows[0]!.id }, data: { text: snippet(rows[0]!.text) } });
+  });
+  await withActor(JOURNAL_PURGE, () => purgeDeletedJournal(db, photoDir, new Date(Date.now() - JOURNAL_UNDO_MS)));
 }
 
 export async function restoreJournal(db: Db, plantId: string, entryId: string): Promise<void> {
-  const rows = await db
-    .update(journalEntry)
-    .set({ deletedAt: null })
-    .where(and(eq(journalEntry.id, entryId), eq(journalEntry.plantId, plantId), isNotNull(journalEntry.deletedAt)))
-    .returning({ id: journalEntry.id });
-  if (!rows.length) throw new NotFoundError("No such deleted journal entry");
+  await db.transaction(async (tx) => {
+    const rows = await tx
+      .update(journalEntry)
+      .set({ deletedAt: null })
+      .where(and(eq(journalEntry.id, entryId), eq(journalEntry.plantId, plantId), isNotNull(journalEntry.deletedAt)))
+      .returning();
+    if (!rows.length) throw new NotFoundError("No such deleted journal entry");
+    await record(tx, { action: "journal.restore", ...(await plantTarget(tx, plantId)), entry: { type: "journal", id: rows[0]!.id }, data: { text: snippet(rows[0]!.text) } });
+  });
 }
 
 /** Removes entries deleted before `before`, their photo rows, then their files (after the commit). */
 export async function purgeDeletedJournal(db: Db, photoDir: string, before: Date): Promise<void> {
   const files = await db.transaction(async (tx) => {
     const rows = await tx.delete(journalEntry).where(lt(journalEntry.deletedAt, before)).returning({ id: journalEntry.id });
-    return rows.length ? deleteOwnedPhotos(tx, "journal", rows.map((r) => r.id)) : [];
+    if (!rows.length) return [];
+    await record(tx, { action: "journal.purge", data: { count: rows.length } });
+    return deleteOwnedPhotos(tx, "journal", rows.map((r) => r.id));
   });
   await removePhotoFiles(photoDir, files);
 }
 
 export async function deleteHealthScore(db: Db, plantId: string, scoreId: string): Promise<void> {
-  const rows = await db.delete(healthScore).where(and(eq(healthScore.id, scoreId), eq(healthScore.plantId, plantId))).returning({ id: healthScore.id });
-  if (!rows.length) throw new NotFoundError("No such health score");
+  await db.transaction(async (tx) => {
+    const rows = await tx.delete(healthScore).where(and(eq(healthScore.id, scoreId), eq(healthScore.plantId, plantId))).returning();
+    if (!rows.length) throw new NotFoundError("No such health score");
+    await record(tx, { action: "health_score.delete", ...(await plantTarget(tx, plantId)), entry: { type: "health_score", id: scoreId }, data: { score: rows[0]!.score } });
+  });
 }
 
 export async function deleteTreatment(db: Db, plantId: string, issueId: string, treatmentId: string): Promise<void> {
-  await findIssue(db, plantId, issueId);
-  const rows = await db.delete(treatment).where(and(eq(treatment.id, treatmentId), eq(treatment.healthIssueId, issueId))).returning({ id: treatment.id });
-  if (!rows.length) throw new NotFoundError("No such treatment");
+  await db.transaction(async (tx) => {
+    const issue = await findIssue(tx, plantId, issueId);
+    const rows = await tx.delete(treatment).where(and(eq(treatment.id, treatmentId), eq(treatment.healthIssueId, issueId))).returning();
+    if (!rows.length) throw new NotFoundError("No such treatment");
+    await record(tx, { action: "treatment.delete", ...(await plantTarget(tx, plantId)), entry: { type: "treatment", id: treatmentId }, data: { issue: issue.name, what: rows[0]!.what } });
+  });
 }
 
 export async function addJournal(db: Db, plantId: string, input: { at?: string; text: string }): Promise<{ id: string }> {
-  await assertPlant(db, plantId);
-  const [row] = await db.insert(journalEntry).values({ plantId, time: when(input.at), text: input.text }).returning({ id: journalEntry.id });
-  return row!;
+  return db.transaction(async (tx) => {
+    const at = await plantTarget(tx, plantId);
+    const [row] = await tx.insert(journalEntry).values({ plantId, time: when(input.at), text: input.text }).returning({ id: journalEntry.id });
+    await record(tx, { action: "journal.add", ...at, entry: { type: "journal", id: row!.id }, data: { text: snippet(input.text) } });
+    return row!;
+  });
 }

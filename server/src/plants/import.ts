@@ -1,3 +1,5 @@
+import { randomUUID } from "node:crypto";
+import { inGroup } from "../activity/context.js";
 import {
   DateSchema,
   type InventoryParse,
@@ -122,13 +124,14 @@ export async function previewImport(tx: Executor, text: string, ctx: CreateCtx):
 }
 
 /** Creates every row in one transaction, or nothing when any row (or the file) has an error. */
+/** One plant.create entry per row, all in one activity group ("Imported N plants"). */
 export async function commitImport(db: Db, text: string, ctx: CreateCtx): Promise<{ created: number }> {
-  return db.transaction(async (tx) => {
+  return inGroup(randomUUID(), () => db.transaction(async (tx) => {
     const preview = await previewImport(tx, text, ctx);
     const bad = preview.errors.length > 0 || preview.rows.some((r) => r.errors.length > 0);
     if (bad) throw new HttpError(400, "invalid_input", "Fix the rows with errors first", preview);
     if (preview.rows.length === 0) throw new HttpError(400, "invalid_input", "Nothing to import", preview);
     for (const row of preview.rows) await createPlant(tx, row.plant!, ctx);
     return { created: preview.rows.length };
-  });
+  }));
 }

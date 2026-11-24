@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { activity } from "../src/db/schema.js";
+import { activity, journalEntry } from "../src/db/schema.js";
 import { makeTestApp, type TestApp } from "./helpers.js";
 
 /**
@@ -40,6 +40,27 @@ const bucket = async () =>
 const eurobox = async () =>
   (await api("POST", "/api/systems", { location_id: await room(), type: "dwc", name: uniq("Eurobox"), container: euroboxContainer, layout: grid(2, 3) })).id as string;
 
+const SPECIES = "capsicum-chinense";
+const plantIn = async (where?: "site") => {
+  const body: Record<string, unknown> = { name: uniq("Habanero"), species_id: SPECIES, origin: "bought", stage: "vegetative" };
+  if (where === "site") body.target = { type: "site", id: (await api("GET", `/api/systems/${await bucket()}`)).sites[0].id };
+  return (await api("POST", "/api/plants", body)).id as string;
+};
+const freeSite = async () => (await api("GET", `/api/systems/${await bucket()}`)).sites[0].id as string;
+const withIssue = async () => {
+  const id = await plantIn();
+  const issue = (await api("POST", `/api/plants/${id}/health-issues`, { kind: "pest", name: "Aphids", severity: "low" })).id as string;
+  return { id, issue };
+};
+const withJournal = async () => {
+  const id = await plantIn();
+  return { id, entry: (await api("POST", `/api/plants/${id}/journal`, { text: "First flower" })).id as string };
+};
+const withHarvest = async () => {
+  const id = await plantIn();
+  return { id, entry: (await api("POST", `/api/plants/${id}/harvests`, { count: 3 })).id as string };
+};
+
 // ---------------------------------------------------------------------------------------------- the table
 
 const CASES: Record<string, Case> = {
@@ -59,6 +80,47 @@ const CASES: Record<string, Case> = {
   "PUT /api/systems/:id/layout": { setup: async () => ({ id: await eurobox() }), url: (i) => `/api/systems/${i.id}/layout`, body: { layout: grid(2, 2) }, expect: ["system.layout"] },
   "POST /api/systems/:id/leak-test": { setup: async () => ({ id: await bucket() }), url: (i) => `/api/systems/${i.id}/leak-test`, body: { own_alarm: true }, expect: ["system.leak_test"] },
   "POST /api/systems/:id/retire": { setup: async () => ({ id: await bucket() }), url: (i) => `/api/systems/${i.id}/retire`, expect: ["system.retire"] },
+  "POST /api/plants": { url: "/api/plants", body: () => ({ name: uniq("Habanero"), species_id: SPECIES, origin: "seed" }), expect: ["plant.create"] },
+  "POST /api/plants/import": { url: "/api/plants/import", body: () => ({ text: `name,species\n${uniq("A")},pepper\n${uniq("B")},pepper\n` }), expect: ["plant.create", "plant.create"] },
+  "PATCH /api/plants/:id": { setup: async () => ({ id: await plantIn() }), url: (i) => `/api/plants/${i.id}`, body: () => ({ name: uniq("Renamed") }), expect: ["plant.update"] },
+  "POST /api/plants/:id/move": { setup: async () => ({ id: await plantIn(), site: await freeSite() }), url: (i) => `/api/plants/${i.id}/move`, body: (i) => ({ target: { type: "site", id: i.site } }), expect: ["plant.move"] },
+  "POST /api/plants/:id/stage": { setup: async () => ({ id: await plantIn() }), url: (i) => `/api/plants/${i.id}/stage`, body: { stage: "flowering" }, expect: ["plant.stage"] },
+  "POST /api/plants/:id/end": { setup: async () => ({ id: await plantIn("site") }), url: (i) => `/api/plants/${i.id}/end`, body: { status: "composted" }, expect: ["plant.end"] },
+  "POST /api/plants/:id/harvests": { setup: async () => ({ id: await plantIn() }), url: (i) => `/api/plants/${i.id}/harvests`, body: { weight_g: 40 }, expect: ["harvest.add"] },
+  "PATCH /api/plants/:id/harvests/:entryId": { setup: withHarvest, url: (i) => `/api/plants/${i.id}/harvests/${i.entry}`, body: { count: 4 }, expect: ["harvest.update"] },
+  "DELETE /api/plants/:id/harvests/:entryId": { setup: withHarvest, url: (i) => `/api/plants/${i.id}/harvests/${i.entry}`, expect: ["harvest.delete"] },
+  "POST /api/plants/:id/health-issues": { setup: async () => ({ id: await plantIn() }), url: (i) => `/api/plants/${i.id}/health-issues`, body: { kind: "pest", name: "Thrips", severity: "medium" }, expect: ["health_issue.add"] },
+  "POST /api/plants/:id/health-issues/:issueId/treatments": { setup: withIssue, url: (i) => `/api/plants/${i.id}/health-issues/${i.issue}/treatments`, body: { what: "Neem oil" }, expect: ["treatment.add"] },
+  "DELETE /api/plants/:id/health-issues/:issueId/treatments/:entryId": {
+    setup: async () => {
+      const w = await withIssue();
+      return { ...w, entry: (await api("POST", `/api/plants/${w.id}/health-issues/${w.issue}/treatments`, { what: "Soap" })).id };
+    },
+    url: (i) => `/api/plants/${i.id}/health-issues/${i.issue}/treatments/${i.entry}`,
+    expect: ["treatment.delete"],
+  },
+  "POST /api/plants/:id/health-issues/:issueId/resolve": { setup: withIssue, url: (i) => `/api/plants/${i.id}/health-issues/${i.issue}/resolve`, body: {}, expect: ["health_issue.resolve"] },
+  "POST /api/plants/:id/health-scores": { setup: async () => ({ id: await plantIn() }), url: (i) => `/api/plants/${i.id}/health-scores`, body: { score: 4 }, expect: ["health_score.add"] },
+  "DELETE /api/plants/:id/health-scores/:entryId": {
+    setup: async () => {
+      const id = await plantIn();
+      return { id, entry: (await api("POST", `/api/plants/${id}/health-scores`, { score: 2 })).id };
+    },
+    url: (i) => `/api/plants/${i.id}/health-scores/${i.entry}`,
+    expect: ["health_score.delete"],
+  },
+  "POST /api/plants/:id/journal": { setup: async () => ({ id: await plantIn() }), url: (i) => `/api/plants/${i.id}/journal`, body: { text: "Looks happy" }, expect: ["journal.add"] },
+  "PATCH /api/plants/:id/journal/:entryId": { setup: withJournal, url: (i) => `/api/plants/${i.id}/journal/${i.entry}`, body: { text: "Second flower" }, expect: ["journal.update"] },
+  "DELETE /api/plants/:id/journal/:entryId": { setup: withJournal, url: (i) => `/api/plants/${i.id}/journal/${i.entry}`, expect: ["journal.delete"] },
+  "POST /api/plants/:id/journal/:entryId/restore": {
+    setup: async () => {
+      const w = await withJournal();
+      await api("DELETE", `/api/plants/${w.id}/journal/${w.entry}`);
+      return w;
+    },
+    url: (i) => `/api/plants/${i.id}/journal/${i.entry}/restore`,
+    expect: ["journal.restore"],
+  },
 };
 
 /** Changes nothing the log is about (MB design §5.3). */
@@ -104,25 +166,6 @@ const PENDING = new Set([
   "POST /api/tasks/:id/done",
   "POST /api/tasks/:id/snooze",
   "POST /api/tasks/:id/skip",
-  "POST /api/plants/import",
-  "POST /api/plants",
-  "PATCH /api/plants/:id",
-  "POST /api/plants/:id/move",
-  "POST /api/plants/:id/stage",
-  "POST /api/plants/:id/end",
-  "POST /api/plants/:id/harvests",
-  "POST /api/plants/:id/health-issues",
-  "POST /api/plants/:id/health-issues/:issueId/treatments",
-  "POST /api/plants/:id/health-issues/:issueId/resolve",
-  "POST /api/plants/:id/health-scores",
-  "POST /api/plants/:id/journal",
-  "PATCH /api/plants/:id/harvests/:entryId",
-  "PATCH /api/plants/:id/journal/:entryId",
-  "DELETE /api/plants/:id/harvests/:entryId",
-  "DELETE /api/plants/:id/journal/:entryId",
-  "POST /api/plants/:id/journal/:entryId/restore",
-  "DELETE /api/plants/:id/health-scores/:entryId",
-  "DELETE /api/plants/:id/health-issues/:issueId/treatments/:entryId",
 ]);
 
 const ids = async () => new Set((await t.db.select({ id: activity.id }).from(activity)).map((r) => r.id));
@@ -186,5 +229,47 @@ describe("labels are kept from the time", () => {
     const [row] = await added(() => api("PATCH", `/api/locations/${id}`, { name: "After" }));
     expect(row!.data).toEqual({ changes: { name: ["Before", "After"] } });
     expect(row!.placeId).toBe(id);
+  });
+});
+
+describe("plants", () => {
+  it("an import is one group", async () => {
+    const rows = await added(() => api("POST", "/api/plants/import", { text: `name,species\n${uniq("A")},pepper\n${uniq("B")},pepper\n${uniq("C")},pepper\n` }));
+    expect(rows.length).toBe(3);
+    expect(rows[0]!.groupId).not.toBeNull();
+    expect(new Set(rows.map((r) => r.groupId)).size).toBe(1);
+  });
+
+  it("a refused move (the plant has ended) leaves no entry", async () => {
+    const id = await plantIn();
+    await api("POST", `/api/plants/${id}/end`, { status: "dead" });
+    const site = await freeSite();
+    expect(await added(() => api("POST", `/api/plants/${id}/move`, { target: { type: "site", id: site } }).catch(() => null))).toEqual([]);
+  });
+
+  it("a move names where from and where to, with the room", async () => {
+    const id = await plantIn("site");
+    const site = await freeSite();
+    const [row] = await added(() => api("POST", `/api/plants/${id}/move`, { target: { type: "site", id: site } }));
+    expect((row!.data as { from: { type: string } }).from.type).toBe("system");
+    expect((row!.data as { to: { type: string } }).to.type).toBe("system");
+    expect(row!.placeId).not.toBeNull();
+  });
+
+  it("a deleted journal entry keeps the start of its text", async () => {
+    const w = await withJournal();
+    const [row] = await added(() => api("DELETE", `/api/plants/${w.id}/journal/${w.entry}`));
+    expect(row).toMatchObject({ action: "journal.delete", entryType: "journal", entryId: w.entry, data: { text: "First flower" } });
+  });
+
+  it("purging old deleted entries is logged once, as the system", async () => {
+    const w = await withJournal();
+    await api("DELETE", `/api/plants/${w.id}/journal/${w.entry}`);
+    await t.db.update(journalEntry).set({ deletedAt: new Date(Date.now() - 2 * 86_400_000) }).where(eq(journalEntry.id, w.entry));
+    const other = await withJournal();
+    const rows = await added(() => api("DELETE", `/api/plants/${other.id}/journal/${other.entry}`));
+    const purge = rows.find((r) => r.action === "journal.purge");
+    expect(purge).toMatchObject({ actorType: "system", actorLabel: "Journal clean-up" });
+    expect((purge!.data as { count: number }).count).toBeGreaterThanOrEqual(1);
   });
 });

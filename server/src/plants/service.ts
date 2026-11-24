@@ -16,6 +16,7 @@ import type { Db } from "../db/client.js";
 import { healthIssue, journalEntry, photo, placement, plant, plantStage, seedBatch, site, species, system, vessel } from "../db/schema.js";
 import { ConflictError, HttpError, NotFoundError } from "../errors.js";
 import { assertPlaceable } from "../places/occupancy.js";
+import { changes, placeOf, record } from "../activity/record.js";
 import type { Executor, Tx } from "../places/service.js";
 
 type PlantRow = typeof plant.$inferSelect;
@@ -216,6 +217,11 @@ async function place(tx: Tx, plantId: string, target: PlacementTarget, at: Date)
 
 export type CreateCtx = { today: string };
 
+/** Where a plant lives, as the activity log shows it. */
+const whereRef = (p: PlantPlacement | null) =>
+  !p ? null : p.type === "site" ? { type: "system", id: p.system_id, label: p.system_name, site_key: p.site_key } : { type: "vessel", id: p.vessel_id, label: p.vessel_name };
+const plantRef = (v: { id: string; name: string }) => ({ type: "plant", id: v.id, label: v.name });
+
 /** Creates a plant with its first stage, placement and journal entry. Call inside a transaction. */
 export async function createPlant(tx: Tx, input: PlantInput, ctx: CreateCtx): Promise<string> {
   const sp = await loadSpecies(tx, input.species_id);
@@ -245,6 +251,12 @@ export async function createPlant(tx: Tx, input: PlantInput, ctx: CreateCtx): Pr
   await tx.insert(plantStage).values({ plantId: id, stage: startingStage(sp, input.origin, input.stage), time: start });
   if (input.target) await place(tx, id, input.target, start);
   if (input.notes?.trim()) await tx.insert(journalEntry).values({ plantId: id, time: start, text: input.notes.trim() });
+  await record(tx, {
+    action: "plant.create",
+    target: { type: "plant", id, label: input.name },
+    placeId: await placeOf(tx, { type: "plant", id }),
+    data: { species_id: input.species_id, origin: input.origin, ...(input.origin_batch_id && { batch_id: input.origin_batch_id }) },
+  });
   return id;
 }
 
@@ -275,7 +287,17 @@ export async function patchPlant(db: Db, id: string, input: PlantPatch): Promise
         careOverrides: input.care_overrides ?? row.careOverrides,
       })
       .where(eq(plant.id, id));
-    return getPlantView(tx, id);
+    const fields = (p: { name: string; cultivar: string | null; speciesId: string; careOverrides: unknown }) => ({
+      name: p.name,
+      cultivar: p.cultivar,
+      species_id: p.speciesId,
+      care_overrides: p.careOverrides,
+    });
+    const after = { name: input.name ?? row.name, cultivar: input.cultivar !== undefined ? input.cultivar || null : row.cultivar, speciesId, careOverrides: input.care_overrides ?? row.careOverrides };
+    const diff = changes(fields(row), fields(after), ["name", "cultivar", "species_id", "care_overrides"]);
+    const view = await getPlantView(tx, id);
+    if (diff) await record(tx, { action: "plant.update", target: plantRef(view), placeId: view.placement?.location_id ?? null, data: { changes: diff } });
+    return view;
   });
 }
 
@@ -284,9 +306,17 @@ export async function movePlant(db: Db, id: string, target: PlacementTarget | nu
     const row = await lockPlant(tx, id);
     assertAlive(row);
     const when = at ? new Date(at) : new Date();
+    const before = await getPlantView(tx, id);
     const emptied = await closePlacement(tx, id, when);
     if (target) await place(tx, id, target, when);
-    return { plant: await getPlantView(tx, id), emptied_vessel: emptied };
+    const after = await getPlantView(tx, id);
+    await record(tx, {
+      action: "plant.move",
+      target: plantRef(after),
+      placeId: after.placement?.location_id ?? before.placement?.location_id ?? null,
+      data: { from: whereRef(before.placement), to: whereRef(after.placement), at: when.toISOString() },
+    });
+    return { plant: after, emptied_vessel: emptied };
   });
 }
 
@@ -299,8 +329,17 @@ export async function setStage(db: Db, id: string, stage: SpeciesStage, at?: str
     const when = at ? new Date(at) : new Date();
     const [last] = await tx.select({ time: plantStage.time }).from(plantStage).where(eq(plantStage.plantId, id)).orderBy(desc(plantStage.time)).limit(1);
     if (last && when < last.time) throw invalid(PLANT_MESSAGES.beforeStage);
-    await tx.insert(plantStage).values({ plantId: id, stage, time: when });
-    return getPlantView(tx, id);
+    const was = await currentStage(tx, id);
+    const [st] = await tx.insert(plantStage).values({ plantId: id, stage, time: when }).returning({ id: plantStage.id });
+    const view = await getPlantView(tx, id);
+    await record(tx, {
+      action: "plant.stage",
+      target: plantRef(view),
+      entry: { type: "stage", id: st!.id },
+      placeId: view.placement?.location_id ?? null,
+      data: { changes: { stage: [was, stage] }, at: when.toISOString() },
+    });
+    return view;
   });
 }
 
@@ -309,11 +348,18 @@ export async function endPlant(db: Db, id: string, input: { status: EndStatus; a
     const row = await lockPlant(tx, id);
     assertAlive(row);
     const when = input.at ? new Date(input.at) : new Date();
+    const before = await getPlantView(tx, id);
     const emptied = await closePlacement(tx, id, when);
     await tx
       .update(plant)
       .set({ status: input.status, endedAt: when, endReason: input.reason?.trim() || null })
       .where(and(eq(plant.id, id), ne(plant.status, input.status)));
+    await record(tx, {
+      action: "plant.end",
+      target: plantRef(before),
+      placeId: before.placement?.location_id ?? null,
+      data: { changes: { status: [row.status, input.status] }, reason: input.reason?.trim() || null, from: whereRef(before.placement), at: when.toISOString() },
+    });
     return { plant: await getPlantView(tx, id), emptied_vessel: emptied };
   });
 }
