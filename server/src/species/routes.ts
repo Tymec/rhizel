@@ -1,4 +1,4 @@
-import { type Species, SpeciesInputSchema } from "@hydrocore/shared";
+import { type Species, SpeciesInputSchema, type SpeciesView } from "@hydrocore/shared";
 import { eq } from "drizzle-orm";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
@@ -7,10 +7,10 @@ import { species } from "../db/schema.js";
 import { ConflictError, HttpError, NotFoundError } from "../errors.js";
 
 type Row = typeof species.$inferSelect;
-const toApi = (row: Row) => ({
+const toApi = (row: Row): SpeciesView => ({
   ...(row.data as Species),
   icon: (row.data as Partial<Species>).icon ?? "seedling",
-  source: row.source,
+  source: row.source as SpeciesView["source"],
   edited: row.editedAt !== null,
 });
 

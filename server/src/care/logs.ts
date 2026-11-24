@@ -1,11 +1,13 @@
 import {
   type CareKind,
   type CareScope,
+  type CareScopeRef,
+  type LatestReadings,
+  type MaintenanceEntry,
   type MaintenanceInput,
   READING_METRICS,
   RESERVOIR_KINDS,
   type ReadingInput,
-  type ReadingMetric,
 } from "@hydrocore/shared";
 import { and, desc, eq, inArray, isNull } from "drizzle-orm";
 import { currentActor } from "../activity/context.js";
@@ -24,7 +26,7 @@ import {
 } from "../db/schema.js";
 import { NotFoundError } from "../errors.js";
 
-export type ScopeRef = { type: CareScope; id: string };
+export type ScopeRef = CareScopeRef;
 export type ScopeInfo = ScopeRef & { name: string; room: string; live: boolean };
 
 /** Name, room and liveness of a care scope; 404 when it doesn't exist. Logging on a non-live scope is allowed (history). */
@@ -187,7 +189,10 @@ export async function deleteMaintenance(tx: Executor, id: string): Promise<void>
   });
 }
 
-export async function listMaintenance(tx: Executor, q: { scope_type: CareScope; scope_id: string; kind?: CareKind }) {
+export async function listMaintenance(
+  tx: Executor,
+  q: { scope_type: CareScope; scope_id: string; kind?: CareKind },
+): Promise<MaintenanceEntry[]> {
   const rows = await tx
     .select()
     .from(maintenance)
@@ -262,8 +267,6 @@ async function clearSnooze(tx: Executor, scope: ScopeRef, kind: CareKind): Promi
     .set({ snoozedUntil: null })
     .where(and(eq(careRule.scopeType, scope.type), eq(careRule.scopeId, scope.id), eq(careRule.kind, kind)));
 }
-
-export type LatestReadings = Partial<Record<ReadingMetric, { value: number; time: string }>>;
 
 export async function latestReadings(tx: Executor, type: CareScope, id: string): Promise<LatestReadings> {
   const rows = await tx

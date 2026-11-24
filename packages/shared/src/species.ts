@@ -79,6 +79,8 @@ export const SpeciesSchema = z
     }
   });
 export type Species = z.infer<typeof SpeciesSchema>;
+/** GET /api/species: a species with where it came from and whether the user edited it. */
+export type SpeciesView = Species & { source: "builtin" | "user"; edited: boolean };
 
 /** User species use a slug the UI derives from the common name. */
 export const SpeciesInputSchema = SpeciesSchema;

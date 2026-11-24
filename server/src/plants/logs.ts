@@ -1,4 +1,11 @@
-import { type HarvestInput, type HarvestPatch, harvestStats, recordHarvestIds } from "@hydrocore/shared";
+import {
+  type HarvestInput,
+  type HarvestList,
+  type HarvestPatch,
+  type HealthIssueView,
+  harvestStats,
+  recordHarvestIds,
+} from "@hydrocore/shared";
 import { and, asc, desc, eq, inArray, isNotNull, isNull, lt, sql } from "drizzle-orm";
 import { JOURNAL_PURGE, withActor } from "../activity/context.js";
 import { changes, placeOf, record } from "../activity/record.js";
@@ -155,7 +162,7 @@ export async function deleteHarvest(db: Db, plantId: string, harvestId: string):
   });
 }
 
-export async function listHarvests(db: Db, plantId: string) {
+export async function listHarvests(db: Db, plantId: string): Promise<HarvestList> {
   await assertPlant(db, plantId);
   const rows = await db.select().from(harvest).where(eq(harvest.plantId, plantId)).orderBy(desc(harvest.time));
   const views = rows.map(harvestView);
@@ -259,7 +266,7 @@ export async function resolveIssue(
   });
 }
 
-export async function listHealthIssues(db: Db, plantId: string) {
+export async function listHealthIssues(db: Db, plantId: string): Promise<HealthIssueView[]> {
   await assertPlant(db, plantId);
   const issues = await db
     .select()

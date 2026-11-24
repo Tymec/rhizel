@@ -1,8 +1,11 @@
 import type {
   EndStatus,
   HarvestInput,
+  HarvestList,
   HarvestPatch,
-  HarvestStats,
+  HarvestView,
+  HealthIssueView,
+  MoveResult,
   PlacementTarget,
   PlantPatch,
   PlantView,
@@ -15,27 +18,9 @@ import { type QueryClient, useMutation, useQuery, useQueryClient } from "@tansta
 import { apiFetch } from "./client";
 import { invalidatePlaces, keys } from "./queries";
 
-export type Harvest = {
-  id: string;
-  time: string;
-  count: number | null;
-  weight_g: number | null;
-  fruits_g: number[] | null;
-  quality: number | null;
-  note: string | null;
-  record: boolean;
-};
-export type HealthIssue = {
-  id: string;
-  kind: string;
-  name: string;
-  severity: string;
-  started_at: string;
-  resolved_at: string | null;
-  note: string | null;
-  treatments: { id: string; time: string; what: string; note: string | null }[];
-};
-export type Moved = { plant: PlantView; emptied_vessel: { id: string; name: string } | null };
+export type Harvest = HarvestView;
+export type HealthIssue = HealthIssueView;
+export type Moved = MoveResult;
 
 const pk = {
   timeline: (id: string) => [...keys.plant(id), "timeline"] as const,
@@ -56,10 +41,10 @@ export const useTimeline = (id: string) =>
 export const useHarvests = (id: string) =>
   useQuery({
     queryKey: pk.harvests(id),
-    queryFn: () => apiFetch<{ harvests: Harvest[]; stats: HarvestStats }>(`${base(id)}/harvests`),
+    queryFn: () => apiFetch<HarvestList>(`${base(id)}/harvests`),
   });
 export const useHealthIssues = (id: string) =>
-  useQuery({ queryKey: pk.issues(id), queryFn: () => apiFetch<HealthIssue[]>(`${base(id)}/health-issues`) });
+  useQuery({ queryKey: pk.issues(id), queryFn: () => apiFetch<HealthIssueView[]>(`${base(id)}/health-issues`) });
 
 /** Optimistic: a placeholder event goes into the timeline at once and is rolled back if the server refuses. */
 function useLog<I, O>(id: string, path: string, method: "POST" | "PATCH", placeholder?: (input: I) => TimelineEvent) {
@@ -167,7 +152,7 @@ export function useMovePlant(id: string) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (target: PlacementTarget | null) =>
-      apiFetch<Moved>(`${base(id)}/move`, { method: "POST", json: { target } }),
+      apiFetch<MoveResult>(`${base(id)}/move`, { method: "POST", json: { target } }),
     onMutate: async (target) => {
       const placement = predictPlacement(qc, target);
       if (placement === undefined) return { snapshot: [] as [readonly unknown[], unknown][] };
@@ -209,7 +194,7 @@ export function usePlacePlant() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ plantId, target }: { plantId: string; target: PlacementTarget }) =>
-      apiFetch<Moved>(`${base(plantId)}/move`, { method: "POST", json: { target } }),
+      apiFetch<MoveResult>(`${base(plantId)}/move`, { method: "POST", json: { target } }),
     onSettled: (_r, _e, v) => {
       refresh(qc, v.plantId);
       invalidatePlaces(qc);
@@ -221,7 +206,7 @@ export function useEndPlant(id: string) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (input: { status: EndStatus; reason?: string }) =>
-      apiFetch<Moved>(`${base(id)}/end`, { method: "POST", json: input }),
+      apiFetch<MoveResult>(`${base(id)}/end`, { method: "POST", json: input }),
     onSettled: () => {
       refresh(qc, id);
       invalidatePlaces(qc);

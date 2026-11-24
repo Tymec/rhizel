@@ -11,6 +11,8 @@ import {
   RESERVOIR_KINDS,
   type RuleInput,
   type RulePatch,
+  type RuleView,
+  type ScopeCareView,
   type Species,
   type SpeciesStage,
   type SystemType,
@@ -245,10 +247,16 @@ export async function careScopes(tx: Executor, type: CareScope, id: string): Pro
   return home ? [{ type, id }, home] : [{ type, id }];
 }
 
-export async function careStatus(db: Executor, config: Config, type: CareScope, id: string, now = new Date()) {
+export async function careStatus(
+  db: Executor,
+  config: Config,
+  type: CareScope,
+  id: string,
+  now = new Date(),
+): Promise<ScopeCareView[]> {
   const tz = await timezoneFor(db, config);
   const today = todayIn(tz, now);
-  const groups = [];
+  const groups: ScopeCareView[] = [];
   for (const scope of await careScopes(db, type, id)) {
     const { kinds } = await scopeCare(db, scope, tz, today);
     const info = await assertScope(db, scope.type, scope.id);
@@ -259,7 +267,7 @@ export async function careStatus(db: Executor, config: Config, type: CareScope, 
 
 // ------------------------------------------------------------------------------------------- rules
 
-const ruleView = (r: RuleRow) => ({
+const ruleView = (r: RuleRow): RuleView => ({
   id: r.id,
   scope_type: r.scopeType as CareScope,
   scope_id: r.scopeId,
@@ -270,7 +278,6 @@ const ruleView = (r: RuleRow) => ({
   enabled: r.enabled,
   source: r.source as "template" | "user",
 });
-export type RuleView = ReturnType<typeof ruleView>;
 
 export async function listRules(db: Executor, type: CareScope, id: string): Promise<RuleView[]> {
   const rows = await db

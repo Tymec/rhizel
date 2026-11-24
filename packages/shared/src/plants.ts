@@ -187,6 +187,32 @@ export type HarvestStats = {
   average_fruit_g: number | null;
 };
 
+/** GET /api/plants/:id/harvests: one harvest; `record` marks a new biggest fruit. */
+export type HarvestView = {
+  id: string;
+  time: string;
+  count: number | null;
+  weight_g: number | null;
+  fruits_g: number[] | null;
+  quality: number | null;
+  note: string | null;
+  record: boolean;
+};
+export type HarvestList = { harvests: HarvestView[]; stats: HarvestStats };
+/** GET /api/plants/:id/health-issues: open ones first, each with its treatments. */
+export type HealthIssueView = {
+  id: string;
+  kind: string;
+  name: string;
+  severity: string;
+  started_at: string;
+  resolved_at: string | null;
+  note: string | null;
+  treatments: { id: string; time: string; what: string; note: string | null }[];
+};
+/** A move or end: the plant now, and the vessel it left if that vessel is now empty. */
+export type MoveResult = { plant: PlantView; emptied_vessel: { id: string; name: string } | null };
+
 type HarvestLike = { time: string; count: number | null; weight_g: number | null; fruits_g?: number[] | null };
 
 export function harvestStats(h: HarvestLike[]): HarvestStats {

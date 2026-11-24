@@ -1,5 +1,6 @@
 import {
   type EndStatus,
+  type MoveResult,
   type PlacementTarget,
   type PlantInput,
   type PlantPatch,
@@ -342,7 +343,7 @@ export async function patchPlant(db: Db, id: string, input: PlantPatch): Promise
   });
 }
 
-export async function movePlant(db: Db, id: string, target: PlacementTarget | null, at?: string) {
+export async function movePlant(db: Db, id: string, target: PlacementTarget | null, at?: string): Promise<MoveResult> {
   return db.transaction(async (tx) => {
     const row = await lockPlant(tx, id);
     assertAlive(row);
@@ -392,7 +393,11 @@ export async function setStage(db: Db, id: string, stage: SpeciesStage, at?: str
   });
 }
 
-export async function endPlant(db: Db, id: string, input: { status: EndStatus; at?: string; reason?: string }) {
+export async function endPlant(
+  db: Db,
+  id: string,
+  input: { status: EndStatus; at?: string; reason?: string },
+): Promise<MoveResult> {
   return db.transaction(async (tx) => {
     const row = await lockPlant(tx, id);
     assertAlive(row);

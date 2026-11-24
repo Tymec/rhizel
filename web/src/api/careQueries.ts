@@ -1,13 +1,18 @@
 import type {
   CareKind,
-  CareScope,
-  CareStatus,
+  CareScopeRef,
+  CareSummary,
   DoneInput,
+  LatestReadings,
+  Logged,
+  MaintenanceEntry,
   MaintenanceInput,
   Range,
   ReadingInput,
   RuleInput,
   RulePatch,
+  RuleView,
+  ScopeCareView,
   Settings,
   TaskView,
   TimelineEvent,
@@ -15,36 +20,11 @@ import type {
 import { type QueryClient, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiFetch } from "./client";
 
-export type Scope = { type: CareScope; id: string };
-export type ScopeCare = { scope: Scope & { name: string }; kinds: CareStatus[] };
-export type LatestReadings = Partial<Record<"ph" | "ec" | "water_c", { value: number; time: string }>>;
-export type CareEntry = {
-  id: string;
-  kind: CareKind;
-  time: string;
-  data: Record<string, unknown>;
-  note: string | null;
-};
-export type Rule = {
-  id: string;
-  scope_type: CareScope;
-  scope_id: string;
-  kind: CareKind;
-  every_days: number | null;
-  learn: boolean;
-  text: string | null;
-  enabled: boolean;
-  source: "template" | "user";
-};
-export type CareSummary = Record<
-  string,
-  {
-    worst: { kind: CareKind; text: string | null; state: CareStatus["state"]; due: string } | null;
-    due_count: number;
-    reading: { ph?: number; ec?: number; time: string } | null;
-  }
->;
-export type Logged = { id: string; time: string; scope: Scope };
+export type { CareSummary, LatestReadings, Logged };
+export type ScopeCare = ScopeCareView;
+export type CareEntry = MaintenanceEntry;
+export type Rule = RuleView;
+export type Scope = CareScopeRef;
 
 const q = (s: Scope) => `scope_type=${s.type}&scope_id=${s.id}`;
 export const careKeys = {

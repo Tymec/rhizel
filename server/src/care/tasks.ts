@@ -4,6 +4,7 @@ import {
   type CareKind,
   type CareScope,
   type CareState,
+  type CareSummary,
   careState,
   type DoneInput,
   daysBetween,
@@ -461,12 +462,6 @@ export async function checkReadingTargets(
 }
 
 // ----------------------------------------------------------------------------------------- summary
-
-type Worst = { kind: CareKind; text: string | null; state: CareState; due: string } | null;
-export type CareSummary = Record<
-  string,
-  { worst: Worst; due_count: number; reading: { ph?: number; ec?: number; time: string } | null }
->;
 
 /** Per live scope: the most urgent care, how many are due, and the last reading (Places, Plants, Propagate; UI design §7). */
 export async function careSummary(db: Executor, config: Config, now = new Date()): Promise<CareSummary> {

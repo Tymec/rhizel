@@ -151,6 +151,40 @@ export type CareStatus = {
   state: CareState;
 };
 export type CareScopeRef = { type: CareScope; id: string };
+/** GET /api/care/status: a plant's own care, then its system's or vessel's. */
+export type ScopeCareView = { scope: CareScopeRef & { name: string }; kinds: CareStatus[] };
+/** GET /api/readings/latest: the newest value of each metric. */
+export type LatestReadings = Partial<Record<ReadingMetric, { value: number; time: string }>>;
+/** GET /api/maintenance: one care log entry. */
+export type MaintenanceEntry = {
+  id: string;
+  kind: CareKind;
+  time: string;
+  data: Record<string, unknown>;
+  note: string | null;
+};
+/** A care log entry or reading just written, and the scope it went to. */
+export type Logged = { id: string; time: string; scope: CareScopeRef };
+export type RuleView = {
+  id: string;
+  scope_type: CareScope;
+  scope_id: string;
+  kind: CareKind;
+  every_days: number | null;
+  learn: boolean;
+  text: string | null;
+  enabled: boolean;
+  source: "template" | "user";
+};
+/** GET /api/care/summary, keyed "type:id": the most urgent care, how many are late, the last reading. */
+export type CareSummary = Record<
+  string,
+  {
+    worst: { kind: CareKind; text: string | null; state: CareState; due: string } | null;
+    due_count: number;
+    reading: { ph?: number; ec?: number; time: string } | null;
+  }
+>;
 export type TaskView = {
   id: string;
   kind: CareKind;

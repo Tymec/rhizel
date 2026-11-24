@@ -8,6 +8,7 @@ import type {
   PlantView,
   Rack,
   Species,
+  SpeciesView,
   SystemInput,
   SystemPatch,
   SystemView,
@@ -17,7 +18,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { apiFetch } from "./client";
 
-export type SpeciesView = Species & { source: "builtin" | "user"; edited: boolean };
+export type { SpeciesView } from "@hydrocore/shared";
 
 export const keys = {
   me: ["me"] as const,
