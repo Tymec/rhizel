@@ -14,11 +14,6 @@ import { useToast } from "../components/Toast";
 import { strings } from "../strings";
 import { useReducedMotion, useWide } from "../useWide";
 
-/** "about 3.5 L" → { litres: 3.5 }. */
-const hintLitres = (hint: string | null) => {
-  const m = hint?.match(/about ([\d.]+) L/);
-  return m ? { litres: Number(m[1]) } : undefined;
-};
 const what = (t: TaskView) => `${kindLabel(t.kind, t.text)} · ${t.scope.name}`;
 const when = (t: TaskView, today: string) =>
   t.late_days > 0
@@ -150,7 +145,7 @@ export function Today() {
           kind={logging.kind}
           place={logging.scope.name}
           text={logging.text}
-          prefill={hintLitres(logging.hint)}
+          prefill={logging.litres === null ? undefined : { litres: logging.litres }}
           onClose={() => setLogging(null)}
           onSubmit={(v) =>
             action

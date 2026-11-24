@@ -23,6 +23,7 @@ type Task = {
   state: string;
   late_days: number;
   hint: string | null;
+  litres: number | null;
   source: string;
 };
 const today = () => todayIn("UTC");
@@ -153,7 +154,10 @@ describe("tasks", () => {
 
   it("top-up hint uses the last litres", async () => {
     const sys = await tote(roomId);
-    expect((await forScope(sys.id, 3)).find((x) => x.kind === "top_up")?.hint).toBe("about 2 L");
+    expect((await forScope(sys.id, 3)).find((x) => x.kind === "top_up")).toMatchObject({
+      hint: "about 2 L",
+      litres: 2,
+    });
     await ok(
       "POST",
       "/api/maintenance",
@@ -161,7 +165,10 @@ describe("tasks", () => {
       201,
     );
     await makeDue(sys.id, "top_up", 1);
-    expect((await forScope(sys.id, 0)).find((x) => x.kind === "top_up")?.hint).toBe("about 3.5 L");
+    expect((await forScope(sys.id, 0)).find((x) => x.kind === "top_up")).toMatchObject({
+      hint: "about 3.5 L",
+      litres: 3.5,
+    });
   });
 
   it("summary marks plants by their system", async () => {

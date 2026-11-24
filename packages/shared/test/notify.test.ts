@@ -14,6 +14,7 @@ const task = (id: string, kind: TaskView["kind"], late: number, over: Partial<Ta
   state: "overdue",
   late_days: late,
   hint: null,
+  litres: null,
   source: "rule",
   ...over,
 });

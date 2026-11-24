@@ -69,9 +69,10 @@ async function liveScopes(db: Executor): Promise<ScopeRef[]> {
 const halfLitres = (l: number) => Math.max(0.5, Math.round(l * 2) / 2);
 const litres = (l: number) => `about ${Number.isInteger(l) ? l : l.toFixed(1)} L`;
 const key = (s: ScopeRef) => `${s.type}:${s.id}`;
+const withLitres = (l: number | null) => ({ hint: l === null ? null : litres(l), litres: l });
 
-/** "about 3.5 L": the last top-up's litres, else 10 % of the reservoir (04 §4a amounts). Two queries for every scope. */
-async function topUpHints(db: Executor): Promise<(s: ScopeRef) => string | null> {
+/** Suggested top-up litres: the last top-up's, else 10 % of the reservoir (04 §4a amounts). Two queries for every scope. */
+async function topUpLitres(db: Executor): Promise<(s: ScopeRef) => number | null> {
   const last = await db
     .selectDistinctOn([maintenance.scopeType, maintenance.scopeId], {
       scopeType: maintenance.scopeType,
@@ -88,10 +89,10 @@ async function topUpHints(db: Executor): Promise<(s: ScopeRef) => string | null>
   const volume = new Map(volumes.map((r) => [r.systemId, r.volume]));
   return (s) => {
     const l = lastL.get(key(s));
-    if (l && l > 0) return litres(halfLitres(l));
+    if (l && l > 0) return halfLitres(l);
     if (s.type !== "system") return null;
     const v = volume.get(s.id);
-    return v ? litres(halfLitres(v * 0.1)) : null;
+    return v ? halfLitres(v * 0.1) : null;
   };
 }
 
@@ -104,10 +105,10 @@ async function collectTasks(db: Executor, config: Config, { days, now = new Date
   const today = todayIn(tz, now);
   const until = addDays(today, days);
   const scopes = await liveScopes(db);
-  const [cares, { info, homes }, hint, rows] = await Promise.all([
+  const [cares, { info, homes }, topUp, rows] = await Promise.all([
     scopeCareAll(db, scopes, tz, today),
     scopeInfos(db, scopes),
-    topUpHints(db),
+    topUpLitres(db),
     db
       .select()
       .from(task)
@@ -133,7 +134,7 @@ async function collectTasks(db: Executor, config: Config, { days, now = new Date
           kind: k.kind,
           text: k.text,
           due: k.due,
-          hint: k.kind === "top_up" ? hint(s) : null,
+          ...(k.kind === "top_up" ? withLitres(topUp(s)) : { hint: null, litres: null }),
           source: "rule",
         }),
       );
@@ -154,6 +155,7 @@ async function collectTasks(db: Executor, config: Config, { days, now = new Date
         text: reading ? null : r.text,
         due,
         hint: reading ? r.text : null,
+        litres: null,
         source: r.source as "reading" | "one_off",
       }),
     );

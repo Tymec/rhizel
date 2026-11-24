@@ -193,7 +193,10 @@ export type TaskView = {
   due: string;
   state: CareState;
   late_days: number;
+  /** A line shown under the task: "about 3.5 L", "pH 6.8 · target 5.8–6.3". */
   hint: string | null;
+  /** Top-ups: the suggested amount (the hint's number), to prefill the log. */
+  litres: number | null;
   source: "rule" | "reading" | "one_off";
 };
 

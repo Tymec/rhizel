@@ -24,11 +24,12 @@ const task = (id: string, kind: string, due: string, state: string, over: object
   state,
   late_days: Math.max(0, (Date.parse(today) - Date.parse(due)) / 86_400_000),
   hint: null,
+  litres: null,
   source: "rule",
   ...over,
 });
 const TASKS = [
-  task("rule:a", "top_up", addDays(today, -2), "overdue", { hint: "about 3.5 L" }),
+  task("rule:a", "top_up", addDays(today, -2), "overdue", { hint: "about 3.5 L", litres: 3.5 }),
   task("rule:b", "reading", today, "overdue"),
   task("rule:c", "reservoir_change", addDays(today, 2), "soon"),
 ];
