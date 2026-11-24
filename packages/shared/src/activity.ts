@@ -76,6 +76,8 @@ export const ACTIVITY_ACTIONS = [
   "push_device.delete",
   "key.create",
   "key.revoke",
+  "backup.create",
+  "backup.restore",
 ] as const;
 export type ActivityAction = (typeof ACTIVITY_ACTIONS)[number];
 

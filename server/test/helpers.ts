@@ -34,6 +34,8 @@ export function testConfig(
     sessionSecret: TEST_SECRET,
     passwordHash,
     photoDir: "/tmp/hydro-test-photos",
+    backupDir: "/tmp/hydro-test-backups",
+    restoreMaxBytes: 10 * 1024 ** 3,
     speciesDir: "/nonexistent",
     docsDir: fileURLToPath(new URL("../../docs", import.meta.url)),
     webDist: opts.webDist,

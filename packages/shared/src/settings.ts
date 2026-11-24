@@ -20,6 +20,10 @@ export const SettingsSchema = z.object({
   escalate_after_days: z.number().int().min(1).max(30).nullable(),
   /** Ask GitHub once a day for a newer release. Off until the repo is public (design: versioning). */
   release_check: z.boolean(),
+  /** Daily backup time; null = off (design: backup & restore). */
+  backup_time: HHMM.nullable(),
+  /** How many of the app's backups the folder keeps. */
+  backup_keep: z.number().int().min(1).max(90),
 });
 export type Settings = z.infer<typeof SettingsSchema>;
 export const SettingsPatchSchema = SettingsSchema.partial();
@@ -29,4 +33,6 @@ export const SETTINGS_DEFAULTS: Omit<Settings, "timezone"> = {
   quiet_hours: { from: "22:00", to: "07:00" },
   escalate_after_days: 3,
   release_check: false,
+  backup_time: "03:30",
+  backup_keep: 14,
 };

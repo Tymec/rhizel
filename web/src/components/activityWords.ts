@@ -88,6 +88,8 @@ const WHAT: Record<ActivityAction, (d: D) => string> = {
   "push_device.delete": () => "Removed device",
   "key.create": () => "Made assistant key",
   "key.revoke": () => "Revoked assistant key",
+  "backup.create": () => "Made a backup",
+  "backup.restore": () => "Restored a backup",
 };
 
 export const entryWhat = (e: ActivityEntry): string => (WHAT[e.action] ?? (() => e.action))(e.data);

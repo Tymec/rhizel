@@ -27,3 +27,15 @@ describe("loadConfig", () => {
     expect(() => loadConfig({ ...valid, APPRISE_URL: "apprise:8000" })).toThrow(/APPRISE_URL/);
   });
 });
+
+describe("backup config", () => {
+  test("the backup folder defaults to /data/backups", () => {
+    expect(loadConfig(valid).backupDir).toBe("/data/backups");
+    expect(loadConfig({ ...valid, BACKUP_DIR: "/mnt/b" }).backupDir).toBe("/mnt/b");
+  });
+  test("RESTORE_MAX_BYTES defaults to 10 GiB and must be a positive integer", () => {
+    expect(loadConfig(valid).restoreMaxBytes).toBe(10 * 1024 ** 3);
+    expect(loadConfig({ ...valid, RESTORE_MAX_BYTES: "1000" }).restoreMaxBytes).toBe(1000);
+    expect(() => loadConfig({ ...valid, RESTORE_MAX_BYTES: "lots" })).toThrow(/RESTORE_MAX_BYTES/);
+  });
+});

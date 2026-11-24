@@ -19,6 +19,10 @@ export type Config = {
   appriseUrl?: string;
   /** GitHub "owner/repo" the optional release check asks (RELEASE_REPO). */
   releaseRepo: string;
+  /** Where the app writes its own backups (BACKUP_DIR). Never created by the app. */
+  backupDir: string;
+  /** Largest backup an upload may restore (RESTORE_MAX_BYTES). */
+  restoreMaxBytes: number;
   /** This build's version, from the image's build args (dev without them). */
   build: BuildInfo;
 };
@@ -60,6 +64,13 @@ export function loadConfig(env: NodeJS.ProcessEnv): Config {
   if (appriseUrl && !/^https?:\/\//.test(appriseUrl))
     problems.push("APPRISE_URL must be an http(s) URL, like http://apprise:8000");
 
+  let restoreMaxBytes = 10 * 1024 ** 3;
+  if (env.RESTORE_MAX_BYTES) {
+    restoreMaxBytes = Number(env.RESTORE_MAX_BYTES);
+    if (!Number.isSafeInteger(restoreMaxBytes) || restoreMaxBytes < 1)
+      problems.push("RESTORE_MAX_BYTES must be a positive integer (bytes)");
+  }
+
   if (problems.length > 0) throw new Error(`Invalid configuration:\n- ${problems.join("\n- ")}`);
 
   return {
@@ -75,6 +86,8 @@ export function loadConfig(env: NodeJS.ProcessEnv): Config {
     webDist: env.WEB_DIST || undefined,
     timezone: env.TZ || "UTC",
     appriseUrl,
+    backupDir: env.BACKUP_DIR?.trim() || "/data/backups",
+    restoreMaxBytes,
     releaseRepo: env.RELEASE_REPO?.trim() || "Tymec/rhizel",
     build: parseDescribe(env.RHIZEL_DESCRIBE, env.RHIZEL_COMMIT),
   };

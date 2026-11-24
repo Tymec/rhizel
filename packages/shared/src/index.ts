@@ -1,4 +1,5 @@
 export * from "./activity.js";
+export * from "./backup.js";
 export * from "./care.js";
 export * from "./changelog.js";
 export * from "./errors.js";
