@@ -2,6 +2,7 @@ import { hkdfSync } from "node:crypto";
 import secureSession from "@fastify/secure-session";
 import Fastify, { type FastifyInstance } from "fastify";
 import { serializerCompiler, validatorCompiler, type ZodTypeProvider } from "fastify-type-provider-zod";
+import { aboutRoutes } from "./about/routes.js";
 import { registerActorHook } from "./activity/context.js";
 import { activityRoutes } from "./activity/routes.js";
 import { guardApiRoutes } from "./auth/guard.js";
@@ -85,6 +86,7 @@ export async function buildApp(config: Config, deps: AppDeps): Promise<FastifyIn
   await app.register(plantRoutes);
   await app.register(photoRoutes);
   await app.register(settingsRoutes);
+  await app.register(aboutRoutes);
   await app.register(notifyRoutes);
   await app.register(exportRoutes);
   await app.register(careRoutes);

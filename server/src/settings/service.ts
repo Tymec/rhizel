@@ -17,7 +17,7 @@ export async function todayFor(db: Executor, config: Config, now = new Date()): 
   return todayIn(await timezoneFor(db, config), now);
 }
 
-const PREFS = ["digest_time", "quiet_hours", "escalate_after_days"] as const;
+const PREFS = ["digest_time", "quiet_hours", "escalate_after_days", "release_check"] as const;
 
 /** The Settings values; a missing or invalid stored value falls back to its default. */
 export async function getSettings(db: Executor, config: Config): Promise<Settings> {

@@ -18,6 +18,8 @@ export const SettingsSchema = z.object({
   quiet_hours: QuietHoursSchema.nullable(),
   /** Days late before a task makes the digest a warning; null = never. */
   escalate_after_days: z.number().int().min(1).max(30).nullable(),
+  /** Ask GitHub once a day for a newer release. Off until the repo is public (design: versioning). */
+  release_check: z.boolean(),
 });
 export type Settings = z.infer<typeof SettingsSchema>;
 export const SettingsPatchSchema = SettingsSchema.partial();
@@ -26,4 +28,5 @@ export const SETTINGS_DEFAULTS: Omit<Settings, "timezone"> = {
   digest_time: "08:00",
   quiet_hours: { from: "22:00", to: "07:00" },
   escalate_after_days: 3,
+  release_check: false,
 };

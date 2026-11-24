@@ -12,3 +12,13 @@ export function parseDescribe(describe: string | undefined, commit: string | und
   const bare = /^([0-9a-f]{4,40})(?:-dirty)?$/.exec(d);
   return { version: "dev", commit: c ?? bare?.[1] ?? null, commits_since: 0 };
 }
+
+/** The newest release the optional check found (setting `latest_release`). */
+export type LatestRelease = { version: string; url: string; checked_at: string };
+
+/** GET /api/about: the build, what the grower has seen, and the release check. */
+export type AboutView = BuildInfo & {
+  seen_version: string | null;
+  latest: LatestRelease | null;
+  release_check: boolean;
+};

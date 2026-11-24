@@ -58,7 +58,7 @@ describe("export", () => {
         .json()
         .tables.settings.map((r: { key: string }) => r.key)
         .sort(),
-    ).toEqual(["digest_time", "escalate_after_days", "quiet_hours", "timezone"]);
+    ).toEqual(["digest_time", "escalate_after_days", "quiet_hours", "release_check", "timezone"]);
   });
 
   it("csv quotes what it must", () => {

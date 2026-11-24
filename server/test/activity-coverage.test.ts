@@ -570,6 +570,8 @@ const CASES: Record<string, Case> = {
 
 /** Changes nothing the log is about (MB design §5.3). */
 const NOT_LOGGED = new Set([
+  // The grower closed "What's new": UI state, not a change.
+  "POST /api/about/seen",
   "POST /api/auth/login",
   "POST /api/auth/logout",
   "POST /api/plants/import/preview",
