@@ -1,4 +1,5 @@
 import { isMap, isNode, isSeq, LineCounter, parseDocument } from "yaml";
+import type { PlantInput } from "./plants.js";
 
 /** The build template's plant inventory columns (build-template §5), as written in the file. */
 export const INVENTORY_COLUMNS = ["name", "species", "cultivar", "origin", "where", "stage", "since", "notes"] as const;
@@ -8,6 +9,19 @@ export type InventoryParse = {
   format: "csv" | "yaml" | "markdown";
   rows: InventoryRow[];
   errors: { line: number; message: string }[];
+};
+/** POST /api/plants/import/preview: one parsed row resolved against the database. */
+export type ImportPreviewRow = {
+  line: number;
+  input: InventoryRow;
+  plant: PlantInput | null;
+  errors: string[];
+  warnings: string[];
+};
+export type ImportPreview = {
+  format: InventoryParse["format"];
+  errors: InventoryParse["errors"];
+  rows: ImportPreviewRow[];
 };
 
 const REQUIRED: InventoryColumn[] = ["name", "species"];

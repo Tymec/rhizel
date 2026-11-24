@@ -8,6 +8,7 @@ import { useDaysSince } from "../components/care/careWords";
 import { Badge, Card, GroupHeader, PageTitle, Row } from "../components/kit";
 import { PlantIcon } from "../components/PlantIcon";
 import { errorText } from "../components/SaveForm";
+import { normalize } from "../search";
 import { strings } from "../strings";
 
 /** Where a plant sits, as a group key and a plain-words spot. */
@@ -41,10 +42,10 @@ export function Plants() {
   const alive = all.filter((p) => p.status === "alive");
   const ended = all.filter((p) => p.status !== "alive");
   const shown = showEnded ? all : alive;
-  const q = query.trim().toLowerCase();
+  const q = normalize(query.trim());
   const matches = q
     ? shown.filter((p) =>
-        [p.name, p.species.common, p.cultivar ?? "", whereOf(p, sysMap).title].join(" ").toLowerCase().includes(q),
+        normalize([p.name, p.species.common, p.cultivar ?? "", whereOf(p, sysMap).title].join(" ")).includes(q),
       )
     : shown;
 

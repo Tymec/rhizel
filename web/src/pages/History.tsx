@@ -6,7 +6,6 @@ import { useSettings } from "../api/careQueries";
 import {
   entryRef,
   type Harvest,
-  plantKeys,
   recreateEntry,
   useDeleteEntry,
   usePatchJournal,
@@ -20,20 +19,9 @@ import { HarvestSheet } from "../components/HarvestSheet";
 import { Card, EmptyState, PageTitle, TopBar } from "../components/kit";
 import { errorText } from "../components/SaveForm";
 import { Sheet } from "../components/Sheet";
-import { eventText, TimelineList } from "../components/Timeline";
+import { eventText, TIMELINE_FILTERS, type TimelineFilter, TimelineList } from "../components/Timeline";
 import { useToast } from "../components/Toast";
 import { strings } from "../strings";
-
-export const FILTERS = {
-  all: () => true,
-  care: (e: TimelineEvent) => e.kind === "maintenance" || e.kind === "reading",
-  harvest: (e: TimelineEvent) => e.kind === "harvest",
-  health: (e: TimelineEvent) => ["health_issue", "treatment", "health_resolved", "health_score"].includes(e.kind),
-  notes: (e: TimelineEvent) => e.kind === "journal",
-  photos: (e: TimelineEvent) => e.kind === "photo",
-  stages: (e: TimelineEvent) => ["stage", "placement", "ended"].includes(e.kind),
-} as const;
-export type Filter = keyof typeof FILTERS;
 
 function monthOf(iso: string, tz?: string): string {
   try {
@@ -49,9 +37,9 @@ export function History() {
   const plant = usePlant(id);
   const timeline = useTimeline(id);
   const tz = useSettings().data?.timezone;
-  const [filter, setFilter] = useState<Filter>("all");
+  const [filter, setFilter] = useState<TimelineFilter>("all");
   const [open, setOpen] = useState<TimelineEvent | null>(null);
-  const shown = (timeline.data ?? []).filter(FILTERS[filter]);
+  const shown = (timeline.data ?? []).filter(TIMELINE_FILTERS[filter]);
   const months = new Map<string, TimelineEvent[]>();
   for (const e of shown) {
     const m = monthOf(e.time, tz);
@@ -67,7 +55,7 @@ export function History() {
       />
       <PageTitle title={strings.history.title} aside={String(shown.length)} />
       <div className="filter-chips" role="group" aria-label={strings.history.title}>
-        {(Object.keys(FILTERS) as Filter[]).map((f) => (
+        {(Object.keys(TIMELINE_FILTERS) as TimelineFilter[]).map((f) => (
           <button
             key={f}
             type="button"
@@ -228,5 +216,3 @@ function JournalEdit({ plantId, event, onDone }: { plantId: string; event: Timel
     </>
   );
 }
-
-export { plantKeys };

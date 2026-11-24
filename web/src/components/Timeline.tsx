@@ -5,6 +5,17 @@ import { CARE_ICON, useIsToday } from "./care/careWords";
 import { Icon, type IconName } from "./icons";
 import { Badge } from "./kit";
 
+export const TIMELINE_FILTERS = {
+  all: () => true,
+  care: (e: TimelineEvent) => e.kind === "maintenance" || e.kind === "reading",
+  harvest: (e: TimelineEvent) => e.kind === "harvest",
+  health: (e: TimelineEvent) => ["health_issue", "treatment", "health_resolved", "health_score"].includes(e.kind),
+  notes: (e: TimelineEvent) => e.kind === "journal",
+  photos: (e: TimelineEvent) => e.kind === "photo",
+  stages: (e: TimelineEvent) => ["stage", "placement", "ended"].includes(e.kind),
+} as const;
+export type TimelineFilter = keyof typeof TIMELINE_FILTERS;
+
 const ICONS: Record<TimelineEvent["kind"], IconName> = {
   stage: "stage",
   placement: "move",

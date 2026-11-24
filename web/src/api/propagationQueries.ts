@@ -8,16 +8,12 @@ import type {
   VesselView,
 } from "@rhizel/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { apiFetch } from "./client";
+import { apiFetch, qs } from "./client";
 import { invalidatePlaces } from "./queries";
 
 const bk = {
   list: (q: { vessel_id?: string; status?: string }) => ["batches", "list", q] as const,
   one: (id: string) => ["batches", "one", id] as const,
-};
-const qs = (q: Record<string, string | undefined>) => {
-  const p = new URLSearchParams(Object.entries(q).filter((e): e is [string, string] => e[1] !== undefined)).toString();
-  return p ? `?${p}` : "";
 };
 
 export const useVessel = (id: string) =>

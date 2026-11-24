@@ -1,8 +1,8 @@
 import { randomUUID } from "node:crypto";
 import {
   DateSchema,
-  type InventoryParse,
-  type InventoryRow,
+  type ImportPreview,
+  type ImportPreviewRow,
   PLANT_ORIGINS,
   type PlacementTarget,
   type PlantInput,
@@ -18,19 +18,6 @@ import type { Db, Executor } from "../db/client.js";
 import { plant, site, species, system, vessel } from "../db/schema.js";
 import { HttpError } from "../errors.js";
 import { type CreateCtx, createPlant, PLANT_MESSAGES } from "./service.js";
-
-export type ImportPreviewRow = {
-  line: number;
-  input: InventoryRow;
-  plant: PlantInput | null;
-  errors: string[];
-  warnings: string[];
-};
-export type ImportPreview = {
-  format: InventoryParse["format"];
-  errors: InventoryParse["errors"];
-  rows: ImportPreviewRow[];
-};
 
 const norm = (s: string) => s.trim().replace(/\s+/g, " ").toLowerCase();
 

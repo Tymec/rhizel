@@ -15,6 +15,14 @@ export class ApiRequestError extends Error {
 
 export type ApiInit = RequestInit & { json?: unknown };
 
+/** Builds a "?a=1&b=2" query string, skipping undefined and empty values. */
+export function qs(q: Record<string, string | number | undefined>): string {
+  const p = new URLSearchParams();
+  for (const [k, v] of Object.entries(q)) if (v !== undefined && v !== "") p.set(k, String(v));
+  const s = p.toString();
+  return s ? `?${s}` : "";
+}
+
 /** Same-origin fetch with the session cookie. Resolves to the parsed JSON body (undefined for 204). */
 export async function apiFetch<T>(path: string, init: ApiInit = {}): Promise<T> {
   const { json, headers, ...rest } = init;

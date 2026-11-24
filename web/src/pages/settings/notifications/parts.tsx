@@ -141,8 +141,6 @@ export const statusSub = (r: ReturnType<typeof lastResult>) => (
   <span className={r.tone === "bad" ? "danger-text" : undefined}>{r.detail ?? r.line}</span>
 );
 
-// ── Devices ─────────────────────────────────────────────────────────────
-
 export function MoreLine({ label, hint, children }: { label: string; hint: string; children: ReactNode }) {
   return (
     <div className="notify-line notify-line-flat">

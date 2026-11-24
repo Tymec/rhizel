@@ -3,6 +3,7 @@ import { useParams } from "react-router";
 import { useBatches, usePatchVessel, useVessel } from "../api/propagationQueries";
 import { useLocations, usePlants, useSpeciesIcons, useSpeciesList } from "../api/queries";
 import { useSingleFlight } from "../api/singleFlight";
+import { BatchForm, BatchRow } from "../components/BatchParts";
 import { CareTiles } from "../components/care/CareTiles";
 import { RemindersList } from "../components/care/RemindersList";
 import { ScopeHistory } from "../components/care/ScopeHistory";
@@ -15,7 +16,6 @@ import { Sheet } from "../components/Sheet";
 import { Skeleton } from "../components/Skeleton";
 import { useToast } from "../components/Toast";
 import { strings } from "../strings";
-import { BatchForm, BatchRow } from "./Propagation";
 
 export function Vessel() {
   const { id = "" } = useParams();

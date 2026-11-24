@@ -16,7 +16,7 @@ import type {
 } from "@rhizel/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo } from "react";
-import { apiFetch } from "./client";
+import { apiFetch, qs } from "./client";
 
 export type { SpeciesView } from "@rhizel/shared";
 
@@ -32,12 +32,6 @@ export const keys = {
   plant: (id: string) => ["plants", "one", id] as const,
   vessels: (q: { location_id?: string; include_archived?: string } = {}) => ["vessels", "list", q] as const,
   species: (id: string) => ["species", id] as const,
-};
-
-const qs = (q: Record<string, string | undefined>) => {
-  const p = new URLSearchParams(Object.entries(q).filter((e): e is [string, string] => e[1] !== undefined));
-  const s = p.toString();
-  return s ? `?${s}` : "";
 };
 
 // -------------------------------------------------------------------------------- auth
@@ -166,8 +160,6 @@ export const useLeakTest = (id: string) =>
 
 export const useRetireSystem = (id: string) =>
   useSystemMutation(() => apiFetch<SystemView>(`/api/systems/${id}/retire`, { method: "POST" }));
-
-// -------------------------------------------------------------------------------- species
 
 // -------------------------------------------------------------------------------- plants
 

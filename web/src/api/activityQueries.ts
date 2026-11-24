@@ -1,21 +1,15 @@
 import type { ActivityPage, ActorType } from "@rhizel/shared";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import { apiFetch } from "./client";
+import { apiFetch, qs } from "./client";
 
 export type ActivityFilters = { actor_type?: ActorType; place_id?: string; until?: string };
-
-const qs = (f: Record<string, string | number | undefined>) =>
-  Object.entries(f)
-    .filter(([, v]) => v !== undefined && v !== "")
-    .map(([k, v]) => `${k}=${encodeURIComponent(String(v))}`)
-    .join("&");
 
 /** The activity log, newest first, a page at a time ("Show older"). */
 export const useActivity = (f: ActivityFilters) =>
   useInfiniteQuery({
     queryKey: ["activity", f],
     initialPageParam: undefined as string | undefined,
-    queryFn: ({ pageParam }) => apiFetch<ActivityPage>(`/api/activity?${qs({ ...f, before: pageParam, limit: 50 })}`),
+    queryFn: ({ pageParam }) => apiFetch<ActivityPage>(`/api/activity${qs({ ...f, before: pageParam, limit: 50 })}`),
     getNextPageParam: (last) => last.next ?? undefined,
   });
 
@@ -28,7 +22,7 @@ export const useActivityGroup = (groupId: string | null) =>
       let before: string | undefined;
       do {
         const p: ActivityPage = await apiFetch<ActivityPage>(
-          `/api/activity?${qs({ group_id: groupId!, limit: 100, before })}`,
+          `/api/activity${qs({ group_id: groupId!, limit: 100, before })}`,
         );
         entries.push(...p.entries);
         before = p.next ?? undefined;

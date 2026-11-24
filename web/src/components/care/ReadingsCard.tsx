@@ -1,4 +1,4 @@
-import { type Range, relTime } from "@rhizel/shared";
+import { outOfRange, type Range, relTime } from "@rhizel/shared";
 import { type Scope, useLatestReadings } from "../../api/careQueries";
 import { strings } from "../../strings";
 import { useCareLogger } from "./CareTiles";
@@ -28,7 +28,7 @@ export function ReadingsCard({ scope, place, targets }: { scope: Scope; place: s
       {ROWS.map(({ m, unit }) => {
         const v = data[m]?.value;
         const range = targets[m];
-        const out = v !== undefined && !!range && (v < range[0] || v > range[1]);
+        const out = v !== undefined && outOfRange(v, range);
         return (
           <div key={m} className="reading-row" data-out={String(out)}>
             <span className="reading-label">{strings.readings.metric[m]}</span>

@@ -172,5 +172,3 @@ export function DeviceSheet({
     </Sheet>
   );
 }
-
-// ── Services (Apprise) ──────────────────────────────────────────────────

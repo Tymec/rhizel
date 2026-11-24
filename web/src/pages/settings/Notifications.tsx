@@ -7,13 +7,12 @@ import { Skeleton } from "../../components/Skeleton";
 import { Switch } from "../../components/Switch";
 import { useToast } from "../../components/Toast";
 import { strings } from "../../strings";
-
-const T = strings.notify;
-
 import { Devices } from "./notifications/Devices";
 import { Heartbeat } from "./notifications/Heartbeat";
 import { TimeField } from "./notifications/parts";
 import { Services } from "./notifications/Services";
+
+const T = strings.notify;
 
 /** Settings › Notifications: when, then devices, services and the heartbeat as calm rows; a row opens a sheet. */
 export function Notifications() {

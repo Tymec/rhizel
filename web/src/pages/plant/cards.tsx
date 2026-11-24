@@ -16,10 +16,9 @@ import { CARE_ICON, careSub, kindLabel, useToday } from "../../components/care/c
 import { ReadingsCard } from "../../components/care/ReadingsCard";
 import { Icon } from "../../components/icons";
 import { LidMap, occupantsBySite } from "../../components/LidMap";
-import { TimelineList } from "../../components/Timeline";
+import { TIMELINE_FILTERS, type TimelineFilter, TimelineList } from "../../components/Timeline";
 import { useToast } from "../../components/Toast";
 import { strings } from "../../strings";
-import { FILTERS, type Filter } from "../History";
 
 export function OpenIssue({
   plantId,
@@ -160,7 +159,7 @@ export function PlantReadings({ p, species, systemId }: { p: PlantView; species:
   );
 }
 
-export const HISTORY_CHIPS: Filter[] = ["all", "care", "harvest", "health", "notes"];
+export const HISTORY_CHIPS: TimelineFilter[] = ["all", "care", "harvest", "health", "notes"];
 
 /** Wide screens: the history beside the page, with filter chips and the last 8 entries. */
 export function HistoryCard({
@@ -172,8 +171,8 @@ export function HistoryCard({
   events: TimelineEvent[];
   onOpen: (e: TimelineEvent) => void;
 }) {
-  const [filter, setFilter] = useState<Filter>("all");
-  const shown = events.filter(FILTERS[filter]);
+  const [filter, setFilter] = useState<TimelineFilter>("all");
+  const shown = events.filter(TIMELINE_FILTERS[filter]);
   return (
     <section className="kit-card card-section history-card" aria-label={strings.plant.history}>
       <div className="section-h">

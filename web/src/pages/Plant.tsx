@@ -19,9 +19,6 @@ import { useToast } from "../components/Toast";
 import { strings } from "../strings";
 import { useWide } from "../useWide";
 import { EntrySheet } from "./History";
-
-const NO_HARVEST: readonly string[] = ["germinating", "rooting", "seedling"];
-
 import { CareTargets, HistoryCard, MoreCare, OpenIssue, PlantReadings, primaryCare, WhereItSits } from "./plant/cards";
 import {
   ArchivePrompt,
@@ -35,6 +32,8 @@ import {
 } from "./plant/forms";
 import { HarvestCard, HeroStats } from "./plant/harvest";
 import { MoveSheet } from "./plant/MoveSheet";
+
+const NO_HARVEST: readonly string[] = ["germinating", "rooting", "seedling"];
 
 type SheetName = "harvest" | "note" | "photo" | "health" | "stage" | "move" | "more" | "details" | "end" | "targets";
 

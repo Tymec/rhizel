@@ -5,6 +5,7 @@ import type {
   HarvestPatch,
   HarvestView,
   HealthIssueView,
+  ImportPreview,
   MoveResult,
   PlacementTarget,
   PlantPatch,
@@ -336,4 +337,18 @@ export function useUploadPhoto() {
   });
 }
 
-export const plantKeys = pk;
+export function usePreviewImport() {
+  return useMutation({
+    mutationFn: (text: string) =>
+      apiFetch<ImportPreview>("/api/plants/import/preview", { method: "POST", json: { text } }),
+  });
+}
+
+export function useCommitImport() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (text: string) =>
+      apiFetch<{ created: number }>("/api/plants/import", { method: "POST", json: { text } }),
+    onSuccess: () => invalidatePlaces(qc),
+  });
+}

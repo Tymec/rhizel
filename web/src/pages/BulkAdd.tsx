@@ -1,22 +1,12 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useId, useState } from "react";
 import { useNavigate } from "react-router";
-import { apiFetch } from "../api/client";
-import { invalidatePlaces } from "../api/queries";
+import { useCommitImport, usePreviewImport } from "../api/plantQueries";
+import { useSingleFlight } from "../api/singleFlight";
 import { Icon } from "../components/icons";
 import { PageTitle, TopBar } from "../components/kit";
 import { errorText } from "../components/SaveForm";
 import { useToast } from "../components/Toast";
 import { strings } from "../strings";
-
-type PreviewRow = {
-  line: number;
-  input: { name: string; species: string; stage: string; where: string };
-  plant: unknown;
-  errors: string[];
-  warnings: string[];
-};
-type Preview = { format: string; errors: { line: number; message: string }[]; rows: PreviewRow[] };
 
 /** Paste or pick an inventory (CSV, YAML or the build template's table), preview it, import all or nothing. */
 export function BulkAdd() {
@@ -24,20 +14,9 @@ export function BulkAdd() {
   const pasteId = useId();
   const [fileName, setFileName] = useState<string | null>(null);
   const navigate = useNavigate();
-  const qc = useQueryClient();
   const toast = useToast();
-  const preview = useMutation({
-    mutationFn: (t: string) => apiFetch<Preview>("/api/plants/import/preview", { method: "POST", json: { text: t } }),
-  });
-  const commit = useMutation({
-    mutationFn: (t: string) =>
-      apiFetch<{ created: number }>("/api/plants/import", { method: "POST", json: { text: t } }),
-    onSuccess: (r) => {
-      invalidatePlaces(qc);
-      toast.show(strings.bulk.imported(r.created));
-      navigate("/plants", { replace: true });
-    },
-  });
+  const preview = usePreviewImport();
+  const commit = useSingleFlight(useCommitImport());
   const p = preview.data;
   const clean = p && p.errors.length === 0 && p.rows.length > 0 && p.rows.every((r) => r.errors.length === 0);
 
@@ -147,7 +126,14 @@ export function BulkAdd() {
           type="button"
           className="button-main"
           disabled={!clean || commit.isPending}
-          onClick={() => commit.mutate(text)}
+          onClick={() =>
+            commit.mutate(text, {
+              onSuccess: (r) => {
+                toast.show(strings.bulk.imported(r.created));
+                navigate("/plants", { replace: true });
+              },
+            })
+          }
         >
           {strings.bulk.importN(p.rows.length)}
         </button>

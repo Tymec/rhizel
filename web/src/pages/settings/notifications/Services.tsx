@@ -181,5 +181,3 @@ export function ServiceSheet({ target, tz, onClose }: { target: TargetView | nul
     </Sheet>
   );
 }
-
-// ── Heartbeat ───────────────────────────────────────────────────────────

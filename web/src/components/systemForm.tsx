@@ -40,20 +40,6 @@ export const defaultLayout: LayoutDraft = {
   margin_mm: "20",
 };
 
-export function containerDraft(c: Container | null): ContainerDraft {
-  if (!c) return emptyContainer;
-  const d = c.dims_mm as Record<string, number | undefined>;
-  return {
-    shape: c.shape,
-    top_d: str(d.top_d),
-    bottom_d: str(d.bottom_d),
-    l: str(d.l),
-    w: str(d.w),
-    h: str(d.h),
-    volume_l: str(c.volume_l),
-  };
-}
-
 export function layoutDraft(l: Layout): LayoutDraft {
   if (l.type === "single") return { ...defaultLayout, type: "single" };
   return {

@@ -1,3 +1,4 @@
+import { addDays } from "@rhizel/shared";
 import { useId, useState } from "react";
 import { strings } from "../strings";
 import { Icon } from "./icons";
@@ -8,15 +9,10 @@ const T = strings.dates;
 /** "YYYY-MM-DD" for a local date. */
 export const isoDay = (d: Date): string =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-/** Noon, so adding days never trips over a DST change. */
+/** Noon, so date parts never trip over a DST change. */
 const parse = (v: string): Date => {
   const [y, m, d] = v.split("-").map(Number);
   return new Date(y!, m! - 1, d!, 12);
-};
-const daysBefore = (v: string, n: number): string => {
-  const d = parse(v);
-  d.setDate(d.getDate() - n);
-  return isoDay(d);
 };
 /** Monday = 0. */
 const weekday = (d: Date) => (d.getDay() + 6) % 7;
@@ -26,7 +22,7 @@ export function describeDay(v: string, today: string): { main: string; side: str
   const d = parse(v);
   const short = `${T.weekdaysShort[weekday(d)]} ${d.getDate()} ${T.monthsShort[d.getMonth()]}`;
   if (v === today) return { main: T.today, side: short };
-  if (v === daysBefore(today, 1)) return { main: T.yesterday, side: short };
+  if (v === addDays(today, -1)) return { main: T.yesterday, side: short };
   return {
     main: `${d.getDate()} ${T.monthsShort[d.getMonth()]} ${d.getFullYear()}`,
     side: T.weekdaysShort[weekday(d)]!,
@@ -122,8 +118,8 @@ function DateSheet({
   const days = new Date(month.y, month.m + 1, 0, 12).getDate();
   const chips: [string, string][] = [
     [T.today, today],
-    [T.yesterday, daysBefore(today, 1)],
-    [T.weekAgo, daysBefore(today, 7)],
+    [T.yesterday, addDays(today, -1)],
+    [T.weekAgo, addDays(today, -7)],
   ];
 
   return (
