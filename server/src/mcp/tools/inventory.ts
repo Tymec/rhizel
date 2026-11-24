@@ -1,0 +1,243 @@
+import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import {
+  BatchCountSchema,
+  END_STATUSES,
+  GraduateSchema,
+  HEALTH_KINDS,
+  HEALTH_SEVERITIES,
+  PlantPatchSchema,
+  SeedBatchInputSchema,
+  SpeciesInputSchema,
+  todayIn,
+  VESSEL_KINDS,
+  VESSEL_MEDIA,
+  VESSEL_STATUSES,
+  VesselInputSchema,
+} from "@rhizel/shared";
+import { z } from "zod";
+import { addHealthIssue, listHealthIssues, resolveIssue } from "../../plants/logs.js";
+import { endPlant, patchPlant } from "../../plants/service.js";
+import { addCount, createBatch, graduate, setBatchStatus } from "../../propagation/batches.js";
+import { createVessel, patchVessel } from "../../propagation/vessels.js";
+import { timezoneFor } from "../../settings/service.js";
+import { createSpecies } from "../../species/service.js";
+import type { McpDeps } from "../server.js";
+import { resolveAt, run } from "./result.js";
+
+const WRITE = { readOnlyHint: false, destructiveHint: false, openWorldHint: false } as const;
+const at = (what = "When it happened") =>
+  z
+    .string()
+    .max(40)
+    .optional()
+    .describe(`${what}: the grower's local time YYYY-MM-DDTHH:mm, or ISO 8601 with an offset. Default now.`);
+const date = (what: string) => z.iso.date().optional().describe(`${what} (YYYY-MM-DD). Default today.`);
+
+/** Tools for what the app's Propagate, species and plant pages can do (vessels, batches, species, plant edits). */
+export function registerInventoryTools(server: McpServer, { db, config }: McpDeps): void {
+  const when = (v: string | undefined) => resolveAt(db, config, v);
+  const tz = () => timezoneFor(db, config);
+
+  // ------------------------------------------------------------------------------------ vessels
+  server.registerTool(
+    "create_vessel",
+    {
+      title: "Create vessel",
+      description:
+        "A propagation vessel in a room: a cube tray, jar, glass, pot (e.g. a seed tray) or other. Plants and seed batches go in vessels; systems are for growing setups (create_system).",
+      inputSchema: {
+        location_id: z.uuid().describe("A room id"),
+        name: z.string().trim().min(1).max(80),
+        kind: z.enum(VESSEL_KINDS),
+        medium: z.enum(VESSEL_MEDIA),
+      },
+      annotations: WRITE,
+    },
+    (args) => run(() => createVessel(db, VesselInputSchema.parse(args))),
+  );
+
+  server.registerTool(
+    "update_vessel",
+    {
+      title: "Update vessel",
+      description: "Rename a vessel, change its kind or medium, move it to another room, or archive it (once empty).",
+      inputSchema: {
+        vessel_id: z.uuid(),
+        name: z.string().trim().min(1).max(80).optional(),
+        location_id: z.uuid().optional().describe("Move it to this room"),
+        kind: z.enum(VESSEL_KINDS).optional(),
+        medium: z.enum(VESSEL_MEDIA).optional(),
+        status: z.enum(VESSEL_STATUSES).optional(),
+      },
+      annotations: WRITE,
+    },
+    ({ vessel_id, ...patch }) => run(() => patchVessel(db, vessel_id, patch)),
+  );
+
+  // ------------------------------------------------------------------------------------ seed batches
+  server.registerTool(
+    "sow_batch",
+    {
+      title: "Sow seed batch",
+      description:
+        "Seeds sown in a vessel: species (from find), cultivar, how many, when (past dates are fine). Sprouts become plants later with graduate_seedlings.",
+      inputSchema: {
+        vessel_id: z.uuid(),
+        species_id: z.string().min(1),
+        cultivar: z.string().trim().max(80).optional(),
+        sown_at: date("The day they were sown"),
+        sown_count: z.number().int().min(1).max(1000),
+        seed_source: z.string().trim().max(200).optional().describe("Where the seeds came from"),
+        pretreatment: z
+          .object({
+            stratified_days: z.number().int().min(0).optional(),
+            soaked_h: z.number().min(0).optional(),
+            notes: z.string().max(2000).optional(),
+          })
+          .optional(),
+      },
+      annotations: WRITE,
+    },
+    (args) =>
+      run(async () => {
+        const zone = await tz();
+        return createBatch(db, SeedBatchInputSchema.parse(args), { today: todayIn(zone) }, zone);
+      }),
+  );
+
+  server.registerTool(
+    "record_batch_counts",
+    {
+      title: "Record batch counts",
+      description:
+        "How many seeds of a batch have sprouted so far and how many of those are alive (totals, not changes).",
+      inputSchema: {
+        batch_id: z.uuid(),
+        sprouted: z.number().int().min(0),
+        alive: z.number().int().min(0),
+        at: at("When they were counted"),
+      },
+      annotations: WRITE,
+    },
+    ({ batch_id, ...rest }) =>
+      run(async () => addCount(db, batch_id, BatchCountSchema.parse({ ...rest, at: await when(rest.at) }), await tz())),
+  );
+
+  server.registerTool(
+    "graduate_seedlings",
+    {
+      title: "Graduate seedlings",
+      description:
+        "Turn sprouts of a batch into plants (one name each; they stay in the batch's vessel unless a target is given). Optionally count some as given away or composted, and mark the batch done.",
+      inputSchema: GraduateSchema.extend({ batch_id: z.uuid() }).shape,
+      annotations: WRITE,
+    },
+    ({ batch_id, ...rest }) =>
+      run(async () => {
+        const zone = await tz();
+        return graduate(db, batch_id, GraduateSchema.parse(rest), { today: todayIn(zone) }, zone);
+      }),
+  );
+
+  server.registerTool(
+    "close_batch",
+    {
+      title: "Close batch",
+      description: "Mark a seed batch done: everything that will come up has, or it never came up.",
+      inputSchema: { batch_id: z.uuid() },
+      annotations: WRITE,
+    },
+    ({ batch_id }) => run(async () => setBatchStatus(db, batch_id, "done", await tz())),
+  );
+
+  // ------------------------------------------------------------------------------------ species
+  server.registerTool(
+    "create_species",
+    {
+      title: "Create species",
+      description:
+        "A user species, when find has none that fits. id is a lowercase slug (the latin name, e.g. ocimum-basilicum). stages is an ordered subset of germinating, rooting, seedling, vegetative, flowering, fruiting, growing, dormant. profiles are keyed by stage or `default`: ph, ec (mS/cm), water_c, water_every_days, humidity_pct ([min, max]), fertilize_every_days, light, notes. Ask the grower before guessing targets.",
+      inputSchema: {
+        id: z.string().min(1).max(80),
+        names: z.object({ common: z.string().min(1).max(80), latin: z.string().max(120).optional() }),
+        kind: z.enum(["hydro", "soil", "both"]),
+        stages: z.array(z.string()).min(1),
+        profiles: z.record(z.string(), z.record(z.string(), z.unknown())).default({}),
+        icon: z.string().optional().describe("pepper, tomato, berry, herb, leafy, cactus, foliage, flower or seedling"),
+      },
+      annotations: WRITE,
+    },
+    (args) => run(() => createSpecies(db, SpeciesInputSchema.parse(args))),
+  );
+
+  // ------------------------------------------------------------------------------------ plants
+  server.registerTool(
+    "update_plant",
+    {
+      title: "Update plant",
+      description:
+        "Edit a plant: name, cultivar, species, the day it was acquired (its first stage and spot move with it), or the plant it was divided or cut from (parent_plant_id; null clears it; ended plants are fine).",
+      inputSchema: {
+        plant_id: z.uuid(),
+        name: z.string().trim().min(1).max(80).optional(),
+        cultivar: z.string().trim().max(80).nullable().optional(),
+        species_id: z.string().min(1).optional(),
+        acquired_at: z.iso.date().optional().describe("YYYY-MM-DD"),
+        parent_plant_id: z.uuid().nullable().optional(),
+      },
+      annotations: WRITE,
+    },
+    ({ plant_id, ...patch }) => run(() => patchPlant(db, plant_id, PlantPatchSchema.parse(patch))),
+  );
+
+  server.registerTool(
+    "end_plant",
+    {
+      title: "End plant",
+      description:
+        "A plant's life in the app ends: dead, given_away, composted, lost, or divided (split into new plants, which then name it as parent_plant_id). This can't be undone; confirm with the grower first.",
+      inputSchema: {
+        plant_id: z.uuid(),
+        status: z.enum(END_STATUSES),
+        at: at(),
+        reason: z.string().max(500).optional(),
+      },
+      annotations: { ...WRITE, destructiveHint: true, idempotentHint: false },
+    },
+    ({ plant_id, status, at: t, reason }) =>
+      run(async () => endPlant(db, plant_id, { status, at: await when(t), reason })),
+  );
+
+  server.registerTool(
+    "open_health_issue",
+    {
+      title: "Open health issue",
+      description: "A problem on a plant (pest, disease, deficiency, damage, other) with a short name and severity.",
+      inputSchema: {
+        plant_id: z.uuid(),
+        kind: z.enum(HEALTH_KINDS),
+        name: z.string().trim().min(1).max(80).describe("e.g. “Spider mites”, “Leaf drop, cold draught”"),
+        severity: z.enum(HEALTH_SEVERITIES),
+        started_at: at("When it was first seen"),
+        note: z.string().max(5000).optional(),
+      },
+      annotations: WRITE,
+    },
+    ({ plant_id, ...input }) =>
+      run(async () => {
+        const { id } = await addHealthIssue(db, plant_id, { ...input, started_at: await when(input.started_at) });
+        return (await listHealthIssues(db, plant_id)).find((i) => i.id === id);
+      }),
+  );
+
+  server.registerTool(
+    "resolve_health_issue",
+    {
+      title: "Resolve health issue",
+      description: "Mark an open health issue (from get_plant) resolved.",
+      inputSchema: { plant_id: z.uuid(), issue_id: z.uuid(), at: at("When it was resolved") },
+      annotations: WRITE,
+    },
+    ({ plant_id, issue_id, at: t }) => run(async () => resolveIssue(db, plant_id, issue_id, await when(t))),
+  );
+}

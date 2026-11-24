@@ -4,6 +4,7 @@ import type { Config } from "../config.js";
 import type { Db } from "../db/client.js";
 import { registerPrompts } from "./prompts.js";
 import { registerResources } from "./resources.js";
+import { registerInventoryTools } from "./tools/inventory.js";
 import { registerLeakTestTool } from "./tools/leakTest.js";
 import { registerReadTools } from "./tools/read.js";
 import { registerWriteTools } from "./tools/write.js";
@@ -19,6 +20,7 @@ export function createMcpServer(deps: McpDeps): McpServer {
   const server = new McpServer({ name: "rhizel", version: VERSION }, { instructions: INSTRUCTIONS });
   registerReadTools(server, deps);
   registerWriteTools(server, deps);
+  registerInventoryTools(server, deps);
   registerLeakTestTool(server, deps);
   registerResources(server, deps);
   registerPrompts(server);

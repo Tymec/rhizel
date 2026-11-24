@@ -219,13 +219,25 @@ into a time.
 | `log_harvest` | Count and/or weight | `addHarvest` |
 | `create_location` | A room | places service |
 | `create_system` | A system in a room (optionally on a rack): type, container, layout | `createSystem` (same validation as the app) |
-| `add_plants` | One or more plants into a system's spots or a vessel; the species comes from `find` (Claude asks when it's unclear; it never creates a species, that stays in the app) | `createPlant` + `assertPlaceable` |
+| `add_plants` | One or more plants into a system's spots or a vessel; the species comes from `find` (Claude asks when it's unclear) | `createPlant` + `assertPlaceable` |
 | `move_plant` | To another spot, vessel or "not placed" | `movePlant` |
 | `record_leak_test` | Mark a system's leak test passed (§6.6) | `recordLeakTest` |
 
+**Added later (UI parity, so an assistant can enter a real inventory):**
+| Tool | Does | Uses |
+|---|---|---|
+| `create_vessel` / `update_vessel` | A jar, tray, glass or pot in a room; rename, move room, change medium, archive | `createVessel` / `patchVessel` |
+| `sow_batch` / `record_batch_counts` / `graduate_seedlings` / `close_batch` | Seed batches, past dates allowed | `createBatch` / `addCount` / `graduate` / `setBatchStatus` |
+| `create_species` | A user species when none fits (Claude asks the grower about targets first) | `createSpecies` |
+| `update_plant` | Name, cultivar, species, acquired date, parent plant | `patchPlant` |
+| `end_plant` | Dead, given away, composted, lost or divided. The one tool marked `destructiveHint`, so clients ask before running it | `endPlant` |
+| `open_health_issue` / `resolve_health_issue` | A health issue on a plant | `addHealthIssue` / `resolveIssue` |
+
+`list_places` also lists each vessel's active seed batches, so batch ids can be found.
+
 **Never exposed:** anything that moves water or runs pumps (none exists yet; the rule holds when nodes come),
-safety acknowledgements and maintenance mode, deleting anything, settings, notifications, keys, retiring systems,
-ending plants. These stay in the app.
+safety acknowledgements and maintenance mode, deleting anything, settings, notifications, keys, retiring systems.
+These stay in the app.
 
 Errors come back as tool errors with the app's own message ("That spot already has a plant", "Retired systems can't
 be changed"), so Claude can explain them.

@@ -1,18 +1,11 @@
-import { type Species, SpeciesInputSchema, type SpeciesView } from "@rhizel/shared";
+import { SpeciesInputSchema } from "@rhizel/shared";
 import { eq } from "drizzle-orm";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { record } from "../activity/record.js";
 import { species } from "../db/schema.js";
-import { ConflictError, HttpError, NotFoundError } from "../errors.js";
-
-type Row = typeof species.$inferSelect;
-const toApi = (row: Row): SpeciesView => ({
-  ...(row.data as Species),
-  icon: (row.data as Partial<Species>).icon ?? "seedling",
-  source: row.source as SpeciesView["source"],
-  edited: row.editedAt !== null,
-});
+import { HttpError, NotFoundError } from "../errors.js";
+import { createSpecies, toApi } from "./service.js";
 
 const IdParams = z.object({ id: z.string() });
 
@@ -30,22 +23,9 @@ export const speciesRoutes: FastifyPluginAsyncZod = async (app) => {
 
   app.get("/api/species/:id", { schema: { params: IdParams } }, async (req) => toApi(await find(req.params.id)));
 
-  app.post("/api/species", { schema: { body: SpeciesInputSchema } }, async (req, reply) => {
-    const row = await app.db.transaction(async (tx) => {
-      const inserted = await tx
-        .insert(species)
-        .values({ id: req.body.id, source: "user", data: req.body })
-        .onConflictDoNothing()
-        .returning();
-      if (inserted.length === 0) throw new ConflictError(`A species with id "${req.body.id}" already exists`);
-      await record(tx, {
-        action: "species.create",
-        target: { type: "species", id: req.body.id, label: req.body.names.common },
-      });
-      return inserted[0]!;
-    });
-    return reply.code(201).send(toApi(row));
-  });
+  app.post("/api/species", { schema: { body: SpeciesInputSchema } }, async (req, reply) =>
+    reply.code(201).send(await createSpecies(app.db, req.body)),
+  );
 
   app.put("/api/species/:id", { schema: { params: IdParams, body: SpeciesInputSchema } }, async (req) => {
     if (req.body.id !== req.params.id) {

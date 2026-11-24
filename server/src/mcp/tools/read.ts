@@ -1,15 +1,16 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import { ACTOR_TYPES, ActivityQuerySchema, nowIn, type TaskView, todayIn } from "@rhizel/shared";
+import { ACTOR_TYPES, ActivityQuerySchema, nowIn, type Species, type TaskView, todayIn } from "@rhizel/shared";
 import { and, asc, eq, isNull, ne } from "drizzle-orm";
 import { z } from "zod";
 import { listActivity } from "../../activity/query.js";
 import { latestReadings, listMaintenance, scopeInfos } from "../../care/logs.js";
 import { careStatus } from "../../care/rules.js";
 import { listTasks, systemTargets } from "../../care/tasks.js";
-import { location, placement, plant, rack, site, system, vessel } from "../../db/schema.js";
+import { location, placement, plant, rack, site, species, system, vessel } from "../../db/schema.js";
 import { getSystemView } from "../../places/service.js";
 import { listHarvests, listHealthIssues } from "../../plants/logs.js";
 import { getPlantView } from "../../plants/service.js";
+import { listBatches } from "../../propagation/batches.js";
 import { timezoneFor } from "../../settings/service.js";
 import { FIND_KINDS, findEntities } from "../find.js";
 import type { McpDeps } from "../server.js";
@@ -142,19 +143,26 @@ export function registerReadTools(server: McpServer, { db, config }: McpDeps): v
     {
       title: "List places",
       description:
-        "Every room with its racks, systems (not retired) and propagation vessels, and how many plants each holds.",
+        "Every room with its racks, systems (not retired) and propagation vessels (with their active seed batches), and how many plants each holds.",
       inputSchema: {},
       annotations: READ,
     },
     () =>
       run(async () => {
-        const [rooms, racks, systems, vessels, plants] = await Promise.all([
+        const [rooms, racks, systems, vessels, plants, batches] = await Promise.all([
           db.select().from(location).orderBy(asc(location.sort), asc(location.name)),
           db.select().from(rack).orderBy(asc(rack.name)),
           db.select().from(system).where(ne(system.status, "retired")).orderBy(asc(system.name)),
           db.select().from(vessel).where(eq(vessel.status, "active")).orderBy(asc(vessel.name)),
           db.select({ id: plant.id }).from(plant).where(eq(plant.status, "alive")),
+          listBatches(db, { status: "active" }),
         ]);
+        const speciesNames = new Map(
+          (await db.select({ id: species.id, data: species.data }).from(species)).map((s) => [
+            s.id,
+            (s.data as Species).names.common,
+          ]),
+        );
         const { homes } = await scopeInfos(
           db,
           plants.map((p) => ({ type: "plant" as const, id: p.id })),
@@ -178,7 +186,24 @@ export function registerReadTools(server: McpServer, { db, config }: McpDeps): v
             systems: systems.filter((s) => s.locationId === r.id && !s.rackId).map(sys),
             vessels: vessels
               .filter((v) => v.locationId === r.id)
-              .map((v) => ({ id: v.id, name: v.name, kind: v.kind, plants: count.get(v.id) ?? 0 })),
+              .map((v) => ({
+                id: v.id,
+                name: v.name,
+                kind: v.kind,
+                medium: v.medium,
+                plants: count.get(v.id) ?? 0,
+                batches: batches
+                  .filter((b) => b.vessel_id === v.id)
+                  .map((b) => ({
+                    id: b.id,
+                    species: speciesNames.get(b.species_id) ?? b.species_id,
+                    cultivar: b.cultivar,
+                    sown_at: b.sown_at,
+                    sown_count: b.sown_count,
+                    sprouted: b.counts.at(-1)?.sprouted ?? 0,
+                    remaining: b.remaining,
+                  })),
+              })),
           })),
         };
       }),
