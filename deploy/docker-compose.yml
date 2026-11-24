@@ -50,7 +50,7 @@ services:
   # Start it with `docker compose --profile apprise up -d` and set APPRISE_URL=http://apprise:8000 in .env.
   # Internal only: no published port.
   apprise:
-    image: caronc/apprise:1.3.2
+    image: caronc/apprise:2.1.0
     profiles: ["apprise"]
     restart: unless-stopped
     mem_limit: 256m
