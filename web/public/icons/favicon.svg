@@ -1,6 +1,15 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" fill="#2f7d4f"/>
-  <!-- Leaf kept inside the central 80% so it survives maskable cropping. -->
-  <path d="M168 352c0-120 72-188 200-196-8 128-76 200-196 200" fill="#ffffff"/>
-  <path d="M176 344c40-60 92-112 156-156" stroke="#2f7d4f" stroke-width="14" stroke-linecap="round" fill="none"/>
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1b3024"/>
+      <stop offset="100%" stop-color="#0f1813"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <line x1="116" y1="274" x2="396" y2="274" stroke="#7dbb98" stroke-opacity="0.26" stroke-width="10" stroke-linecap="round"/>
+  <path d="M256 270c0-94-58-148-130-144 0 72 54 130 130 144z" fill="#eef1ed"/>
+  <path d="M256 270c0-94 58-148 130-144 0 72-54 130-130 144z" fill="#7dbb98"/>
+  <path d="M256 226v166" stroke="#7dbb98" stroke-width="22" stroke-linecap="round" fill="none"/>
+  <path d="M256 288c0 46-32 64-80 86" stroke="#7dbb98" stroke-width="18" stroke-linecap="round" fill="none"/>
+  <path d="M256 288c0 46 32 64 80 86" stroke="#7dbb98" stroke-width="18" stroke-linecap="round" fill="none"/>
 </svg>

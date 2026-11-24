@@ -12,8 +12,8 @@ export function SideNav() {
   return (
     <nav className="side-nav" aria-label="Main">
       <div className="side-nav-brand">
-        <span className="side-nav-mark">
-          <Icon name="plants" size={20} />
+        <span className="side-nav-mark" aria-hidden="true">
+          <img src="/icons/favicon.svg" alt="" width={34} height={34} />
         </span>
         <b>{strings.appName}</b>
       </div>

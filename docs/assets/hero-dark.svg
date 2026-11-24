@@ -1,0 +1,87 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 280" width="1200" height="280" role="img" aria-label="Rhizel — A calm, self-hosted plant manager for indoor growing">
+  <defs>
+    <radialGradient id="glow-dark" cx="82%" cy="50%" r="48%">
+      <stop offset="0%" stop-color="#7dbb98" stop-opacity="0.10"/>
+      <stop offset="100%" stop-color="#7dbb98" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="root-fade-dark" gradientUnits="userSpaceOnUse" x1="790" y1="140" x2="1140" y2="140">
+      <stop offset="0%" stop-color="#7dbb98" stop-opacity="0.25"/>
+      <stop offset="55%" stop-color="#7dbb98" stop-opacity="0.80"/>
+      <stop offset="100%" stop-color="#7dbb98" stop-opacity="0.35"/>
+    </linearGradient>
+  </defs>
+
+  <rect x="1" y="1" width="1198" height="278" rx="22" fill="#0f1210" stroke="#222823" stroke-width="1.5"/>
+  <rect x="1" y="1" width="1198" height="278" rx="22" fill="url(#glow-dark)"/>
+
+  <!-- Subtle architectural grid on right -->
+  <g stroke="#253028" stroke-width="1" opacity="0.55">
+    <line x1="820" y1="24" x2="820" y2="256"/>
+    <line x1="900" y1="24" x2="900" y2="256"/>
+    <line x1="980" y1="24" x2="980" y2="256"/>
+    <line x1="1060" y1="24" x2="1060" y2="256"/>
+    <line x1="1140" y1="24" x2="1140" y2="256"/>
+    <line x1="780" y1="68" x2="1170" y2="68"/>
+    <line x1="780" y1="140" x2="1170" y2="140"/>
+    <line x1="780" y1="212" x2="1170" y2="212"/>
+  </g>
+
+  <!-- Minimalist rhizome / root-to-node vector motif -->
+  <g fill="none" stroke="url(#root-fade-dark)" stroke-width="2" stroke-linecap="round">
+    <path d="M 790 140 C 845 140, 865 78, 932 78 L 980 78"/>
+    <path d="M 790 140 L 1060 140"/>
+    <path d="M 790 140 C 845 140, 865 202, 932 202 L 980 202"/>
+    <path d="M 980 78 C 1025 78, 1045 104, 1086 104"/>
+    <path d="M 980 202 C 1025 202, 1045 176, 1086 176"/>
+  </g>
+
+  <circle cx="790" cy="140" r="6" fill="#0f1210" stroke="#7dbb98" stroke-width="2"/>
+
+  <g>
+    <rect x="956" y="54" width="48" height="48" rx="14" fill="#1f2c24" stroke="#2c322d" stroke-width="1.2"/>
+    <g transform="translate(968.0,66.0) scale(1.0000)" fill="none" stroke="#7dbb98" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" color="#7dbb98"><path d="M8.5 9.5c-2.8 1.3-3.6 5.4-2.4 8.4 1.2 2.8 3.7 3.2 6 1.6 3-2.1 5.5-5.8 6.1-9.6.3-1.9-1.4-3.1-3.3-2.5-1.9.6-4.3 1-6.4 2.1z"/><path d="M14.5 7.4c-.2-1.8.7-3.3 2.6-4"/></g>
+
+    <rect x="1036" y="116" width="48" height="48" rx="14" fill="#1f2c24" stroke="#2c322d" stroke-width="1.2"/>
+    <g transform="translate(1048.0,128.0) scale(1.0000)" fill="none" stroke="#7dbb98" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" color="#7dbb98"><path d="M12 21v-5.5"/><path d="M12 15.5c-5 0-8-3.2-8-7.2C4 6 6 4 8.2 4c1.5 0 2.9.8 3.8 2 .9-1.2 2.3-2 3.8-2C18 4 20 6 20 8.3c0 4-3 7.2-8 7.2z"/><path d="M8.5 8.5l1.5 2.5M15.5 8.5L14 11"/></g>
+
+    <rect x="956" y="178" width="48" height="48" rx="14" fill="#1f2c24" stroke="#2c322d" stroke-width="1.2"/>
+    <g transform="translate(968.0,190.0) scale(1.0000)" fill="none" stroke="#7dbb98" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" color="#7dbb98"><path d="M12 21V9"/><path d="M12 13.5c-4 0-6.2-2.2-6.2-5.3 3.2 0 6.2 2 6.2 5.3z"/><path d="M12 10.5c3.4 0 5.4-2.1 5.4-5.2-3.2 0-5.4 2.1-5.4 5.2z"/><path d="M12 17.5c3.2 0 5.2-1.6 5.2-4.2-3 0-5.2 1.6-5.2 4.2z"/></g>
+
+    <circle cx="1096" cy="104" r="14" fill="#191d1a" stroke="#2c322d" stroke-width="1.2"/>
+    <circle cx="1096" cy="104" r="4.5" fill="#7dbb98"/>
+
+    <circle cx="1096" cy="176" r="14" fill="#191d1a" stroke="#e2a265" stroke-width="1.3"/>
+    <circle cx="1096" cy="176" r="4.5" fill="#e2a265"/>
+
+    <circle cx="888" cy="140" r="4" fill="#7dbb98"/>
+    <circle cx="1140" cy="140" r="3.5" fill="#97a099" opacity="0.6"/>
+  </g>
+
+  <!-- Brand identity (left) -->
+  
+  <defs>
+    <linearGradient id="bm-bg-hero-dark" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1b3024"/>
+      <stop offset="100%" stop-color="#0f1813"/>
+    </linearGradient>
+  </defs>
+  <g transform="translate(56.0,48.0)">
+    <rect width="64.0" height="64.0" rx="14.1" fill="url(#bm-bg-hero-dark)" stroke="#2c322d" stroke-width="1.2"/>
+    <g transform="scale(0.12500)">
+      <line x1="116" y1="274" x2="396" y2="274" stroke="#7dbb98" stroke-opacity="0.26" stroke-width="10" stroke-linecap="round"/>
+      <path d="M256 270c0-94-58-148-130-144 0 72 54 130 130 144z" fill="#eef1ed"/>
+      <path d="M256 270c0-94 58-148 130-144 0 72-54 130-130 144z" fill="#7dbb98"/>
+      <path d="M256 226v166" stroke="#7dbb98" stroke-width="22" stroke-linecap="round" fill="none"/>
+      <path d="M256 288c0 46-32 64-80 86" stroke="#7dbb98" stroke-width="18" stroke-linecap="round" fill="none"/>
+      <path d="M256 288c0 46 32 64 80 86" stroke="#7dbb98" stroke-width="18" stroke-linecap="round" fill="none"/>
+    </g>
+  </g>
+
+  <text x="138" y="96" font-family="'Fira Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif" font-size="48" font-weight="800" letter-spacing="-0.025em" fill="#eef1ed">Rhizel</text>
+
+  <text x="56" y="146" font-family="'Fira Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif" font-size="15.5" font-style="italic" fill="#97a099">/ˈraɪ.zəl/ · RYE-zel · from Greek rhiza, "root"</text>
+
+  <text x="56" y="190" font-family="'Fira Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif" font-size="22" font-weight="600" letter-spacing="-0.01em" fill="#eef1ed">A calm, self-hosted plant manager for indoor growing.</text>
+
+  <text x="56" y="226" font-family="'Fira Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif" font-size="15.5" fill="#97a099">Hydroponics, soil, and propagation in one private app — built with water safety first.</text>
+</svg>
