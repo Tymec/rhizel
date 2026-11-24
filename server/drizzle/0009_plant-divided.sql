@@ -1,0 +1,2 @@
+ALTER TABLE "plant" DROP CONSTRAINT "plant_status_check";--> statement-breakpoint
+ALTER TABLE "plant" ADD CONSTRAINT "plant_status_check" CHECK ("plant"."status" in ('alive', 'dead', 'given_away', 'composted', 'lost', 'divided'));

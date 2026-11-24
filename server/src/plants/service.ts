@@ -3,9 +3,11 @@ import {
   type MoveResult,
   type PlacementTarget,
   type PlantInput,
+  type PlantParent,
   type PlantPatch,
   type PlantPlacement,
   type PlantQuery,
+  type PlantStatus,
   type PlantView,
   type Profile,
   type Species,
@@ -42,6 +44,8 @@ export const PLANT_MESSAGES = {
   beforePlacement: "That's before the plant got to where it is now",
   beforeStage: "That's before the current stage started",
   notAStage: (stage: string, common: string) => `${stage} isn't a stage of ${common}`,
+  ownAncestor: "A plant can't descend from itself",
+  acquiredAfterHistory: "The plant's history starts before that date",
 } as const;
 
 const invalid = (message: string) => new HttpError(400, "invalid_input", message);
@@ -153,6 +157,15 @@ export async function toPlantViews(tx: Executor, rows: PlantRow[]): Promise<Plan
     .where(and(inArray(healthIssue.plantId, ids), isNull(healthIssue.resolvedAt)))
     .groupBy(healthIssue.plantId);
   const issuesById = new Map(issues.map((i) => [i.plantId, Number(i.n)]));
+  const parentIds = [...new Set(rows.map((r) => r.parentPlantId).filter((x): x is string => x !== null))];
+  const parents = parentIds.length ? await tx.select().from(plant).where(inArray(plant.id, parentIds)) : [];
+  const parentById = new Map(parents.map((p) => [p.id, p]));
+  const kids = await tx
+    .select({ id: plant.parentPlantId, n: count() })
+    .from(plant)
+    .where(inArray(plant.parentPlantId, ids))
+    .groupBy(plant.parentPlantId);
+  const kidsById = new Map(kids.map((k) => [k.id!, Number(k.n)]));
 
   return rows.map((r) => {
     const sp = speciesById.get(r.speciesId);
@@ -174,8 +187,21 @@ export async function toPlantViews(tx: Executor, rows: PlantRow[]): Promise<Plan
       placement: placeById.get(r.id) ?? null,
       photo_thumb: thumbById.get(r.id) ?? null,
       open_issues: issuesById.get(r.id) ?? 0,
+      parent: parentOf(r.parentPlantId ? parentById.get(r.parentPlantId) : undefined),
+      children: kidsById.get(r.id) ?? 0,
     };
   });
+}
+
+function parentOf(p: PlantRow | undefined): PlantParent | null {
+  if (!p) return null;
+  return {
+    id: p.id,
+    name: p.name,
+    status: p.status as PlantStatus,
+    acquired_at: p.acquiredAt,
+    ended_at: p.endedAt?.toISOString() ?? null,
+  };
 }
 
 export async function getPlantView(tx: Executor, id: string): Promise<PlantView> {
@@ -303,6 +329,44 @@ export async function createPlantView(db: Db, input: PlantInput, ctx: CreateCtx)
   return db.transaction(async (tx) => getPlantView(tx, await createPlant(tx, input, ctx)));
 }
 
+/** Refuses a parent that is the plant itself or descends from it. */
+async function assertParent(tx: Executor, id: string, parentId: string) {
+  let at: string | null = parentId;
+  for (let hops = 0; at && hops < 1000; hops++) {
+    if (at === id) throw invalid(PLANT_MESSAGES.ownAncestor);
+    const [row] = await tx.select({ parent: plant.parentPlantId }).from(plant).where(eq(plant.id, at));
+    if (!row) throw invalid(PLANT_MESSAGES.unknownParent);
+    at = row.parent;
+  }
+}
+
+/**
+ * A new acquired date. The first stage and the first placement started at acquisition (midnight UTC of that date),
+ * so they move with it; anything recorded later must stay after the new date.
+ */
+async function moveAcquired(tx: Tx, row: PlantRow, date: string) {
+  const oldStart = midnightUtc(row.acquiredAt).getTime();
+  const start = midnightUtc(date);
+  const stages = await tx.select().from(plantStage).where(eq(plantStage.plantId, row.id)).orderBy(asc(plantStage.time));
+  const places = await tx
+    .select()
+    .from(placement)
+    .where(eq(placement.plantId, row.id))
+    .orderBy(asc(placement.validFrom));
+  const first = <T extends { time: Date }>(list: T[]) =>
+    list[0] && list[0].time.getTime() === oldStart ? list[0] : undefined;
+  const firstStage = first(stages);
+  const firstPlace = first(places.map((p) => ({ ...p, time: p.validFrom })));
+  const later = [
+    ...stages.filter((x) => x !== firstStage).map((x) => x.time),
+    ...places.filter((x) => x.id !== firstPlace?.id).map((x) => x.validFrom),
+    ...(firstPlace?.validTo ? [firstPlace.validTo] : []),
+  ];
+  if (later.some((t) => t < start)) throw invalid(PLANT_MESSAGES.acquiredAfterHistory);
+  if (firstStage) await tx.update(plantStage).set({ time: start }).where(eq(plantStage.id, firstStage.id));
+  if (firstPlace) await tx.update(placement).set({ validFrom: start }).where(eq(placement.id, firstPlace.id));
+}
+
 export async function patchPlant(db: Db, id: string, input: PlantPatch): Promise<PlantView> {
   return db.transaction(async (tx) => {
     const row = await lockPlant(tx, id);
@@ -317,11 +381,15 @@ export async function patchPlant(db: Db, id: string, input: PlantPatch): Promise
       const bad = Object.keys(input.care_overrides).find((k) => !allowed.has(k));
       if (bad) throw invalid(PLANT_MESSAGES.notAStage(bad, sp.names.common));
     }
+    if (input.parent_plant_id) await assertParent(tx, id, input.parent_plant_id);
+    if (input.acquired_at && input.acquired_at !== row.acquiredAt) await moveAcquired(tx, row, input.acquired_at);
     const after = {
       name: input.name ?? row.name,
       cultivar: input.cultivar !== undefined ? input.cultivar || null : row.cultivar,
       speciesId,
       careOverrides: input.care_overrides ?? row.careOverrides,
+      acquiredAt: input.acquired_at ?? row.acquiredAt,
+      parentPlantId: input.parent_plant_id !== undefined ? input.parent_plant_id : row.parentPlantId,
     };
     await tx.update(plant).set(after).where(eq(plant.id, id));
     const fields = (p: typeof after) => ({
@@ -329,8 +397,17 @@ export async function patchPlant(db: Db, id: string, input: PlantPatch): Promise
       cultivar: p.cultivar,
       species_id: p.speciesId,
       care_overrides: p.careOverrides,
+      acquired_at: p.acquiredAt,
+      parent_plant_id: p.parentPlantId,
     });
-    const diff = changes(fields(row), fields(after), ["name", "cultivar", "species_id", "care_overrides"]);
+    const diff = changes(fields(row), fields(after), [
+      "name",
+      "cultivar",
+      "species_id",
+      "care_overrides",
+      "acquired_at",
+      "parent_plant_id",
+    ]);
     const view = await getPlantView(tx, id);
     if (diff)
       await record(tx, {

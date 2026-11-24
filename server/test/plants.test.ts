@@ -305,3 +305,79 @@ describe("ending", () => {
     expect((await api("PUT", `/api/systems/${box.id}/layout`, { layout: grid(2, 2) })).statusCode).toBe(200);
   });
 });
+
+describe("divisions and lineage", () => {
+  const monstera = (extra: object = {}) => ({
+    name: "Monstera",
+    species_id: "monstera-deliciosa",
+    origin: "bought",
+    acquired_at: "2026-11-17",
+    ...extra,
+  });
+
+  it("a parent can end as divided and its children show where they came from", async () => {
+    const parent = await createPlant(monstera({ name: "Parent A" }));
+    const ended = await api("POST", `/api/plants/${parent.id}/end`, {
+      status: "divided",
+      at: "2026-11-18T10:00:00Z",
+    });
+    expect(ended.statusCode, ended.body).toBe(200);
+    expect(ended.json().plant).toMatchObject({ status: "divided", ended_at: "2026-11-18T10:00:00.000Z" });
+
+    const child = await createPlant(
+      monstera({ name: "Division 1", origin: "division", acquired_at: "2026-11-18", parent_plant_id: parent.id }),
+    );
+    expect(child.parent).toEqual({
+      id: parent.id,
+      name: "Parent A",
+      status: "divided",
+      acquired_at: "2026-11-17",
+      ended_at: "2026-11-18T10:00:00.000Z",
+    });
+    await createPlant(monstera({ name: "Division 2", origin: "division", parent_plant_id: parent.id }));
+    const p = (await api("GET", `/api/plants/${parent.id}`)).json();
+    expect(p.parent).toBeNull();
+    expect(p.children).toBe(2);
+    const listed = (await api("GET", "/api/plants?status=divided")).json();
+    expect(listed.map((x: { id: string }) => x.id)).toContain(parent.id);
+  });
+
+  it("a plant's parent and acquired date can be set later", async () => {
+    const parent = await createPlant(monstera({ name: "Parent B" }));
+    const pot = await soilPot();
+    const child = await createPlant(
+      monstera({ name: "Late child", origin: "division", acquired_at: "2026-11-24", target: site(pot, "S1") }),
+    );
+    const res = await api("PATCH", `/api/plants/${child.id}`, {
+      parent_plant_id: parent.id,
+      acquired_at: "2026-11-18",
+    });
+    expect(res.statusCode, res.body).toBe(200);
+    expect(res.json()).toMatchObject({
+      acquired_at: "2026-11-18",
+      parent: { id: parent.id, name: "Parent B" },
+      // The first stage and placement started at acquisition, so they move with it.
+      stage: { since: "2026-11-18T00:00:00.000Z" },
+      placement: { since: "2026-11-18T00:00:00.000Z" },
+    });
+    // Clearing the parent.
+    expect((await api("PATCH", `/api/plants/${child.id}`, { parent_plant_id: null })).json().parent).toBeNull();
+  });
+
+  it("refuses a parent that is the plant itself or one of its descendants", async () => {
+    const a = await createPlant(monstera({ name: "Gen 1" }));
+    const b = await createPlant(monstera({ name: "Gen 2", origin: "division", parent_plant_id: a.id }));
+    const self = await api("PATCH", `/api/plants/${a.id}`, { parent_plant_id: a.id });
+    expect(self.statusCode).toBe(400);
+    const loop = await api("PATCH", `/api/plants/${a.id}`, { parent_plant_id: b.id });
+    expect(loop.statusCode).toBe(400);
+    expect(loop.json().error.message).toBe("A plant can't descend from itself");
+  });
+
+  it("refuses an acquired date after the plant's history starts", async () => {
+    const p = await createPlant(monstera({ name: "Dated", acquired_at: "2026-11-10" }));
+    await api("POST", `/api/plants/${p.id}/stage`, { stage: "growing", at: "2026-11-12T09:00:00Z" });
+    const res = await api("PATCH", `/api/plants/${p.id}`, { acquired_at: "2026-11-20" });
+    expect(res.statusCode).toBe(400);
+  });
+});

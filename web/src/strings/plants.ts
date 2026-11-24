@@ -11,7 +11,7 @@ export const plants = {
     showEnded: (n: number) => `Show ended plants (${n})`,
     hideEnded: "Hide ended plants",
     ended: "Ended",
-    endStatus: { dead: "Died", given_away: "Given away", composted: "Composted", lost: "Lost" },
+    endStatus: { dead: "Died", given_away: "Given away", composted: "Composted", lost: "Lost", divided: "Divided" },
     noMatch: (q: string) => `No plants match "${q}".`,
     none: "No plants yet. Add the first one.",
     notPlaced: "Not placed yet",

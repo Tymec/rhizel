@@ -3,9 +3,10 @@ import { type Profile, ProfileSchema, SPECIES_STAGES, type Species, type Species
 
 export const PLANT_ORIGINS = ["seed", "cutting", "division", "bought"] as const;
 export type PlantOrigin = (typeof PLANT_ORIGINS)[number];
-export const PLANT_STATUSES = ["alive", "dead", "given_away", "composted", "lost"] as const;
+export const PLANT_STATUSES = ["alive", "dead", "given_away", "composted", "lost", "divided"] as const;
 export type PlantStatus = (typeof PLANT_STATUSES)[number];
-export const END_STATUSES = ["dead", "given_away", "composted", "lost"] as const satisfies readonly Exclude<
+/** `divided`: the plant was split into new plants (they point back with `parent_plant_id`). */
+export const END_STATUSES = ["dead", "given_away", "composted", "lost", "divided"] as const satisfies readonly Exclude<
   PlantStatus,
   "alive"
 >[];
@@ -52,6 +53,9 @@ export const PlantPatchSchema = z.object({
   cultivar: z.string().trim().max(80).nullable().optional(),
   species_id: z.string().min(1).optional(),
   care_overrides: z.record(z.string(), ProfileSchema).optional(),
+  acquired_at: DateSchema.optional(),
+  /** The plant it was divided from or cut from; null clears it. */
+  parent_plant_id: z.uuid().nullable().optional(),
 });
 export type PlantPatch = z.infer<typeof PlantPatchSchema>;
 
@@ -292,6 +296,17 @@ export type PlantView = {
   photo_thumb: string | null;
   /** Unresolved health issues (plant rows show a badge). */
   open_issues: number;
+  /** The plant it came from (a division or cutting), even when that plant has ended. */
+  parent: PlantParent | null;
+  /** Plants that name this one as their parent. */
+  children: number;
+};
+export type PlantParent = {
+  id: string;
+  name: string;
+  status: PlantStatus;
+  acquired_at: string;
+  ended_at: string | null;
 };
 
 export const TIMELINE_KINDS = [
