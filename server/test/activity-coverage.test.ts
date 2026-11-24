@@ -1,0 +1,190 @@
+import { randomUUID } from "node:crypto";
+import { eq } from "drizzle-orm";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { activity } from "../src/db/schema.js";
+import { makeTestApp, type TestApp } from "./helpers.js";
+
+/**
+ * Every route that changes data must leave the activity entries listed here (MB design §5.3, §7).
+ * A new write route fails this test until it is added to CASES or, with a reason, to NOT_LOGGED.
+ */
+
+let t: TestApp;
+beforeAll(async () => {
+  t = await makeTestApp({ species: true });
+});
+afterAll(async () => {
+  await t?.close();
+});
+
+type Ids = Record<string, string>;
+type Case = { setup?: () => Promise<Ids>; url: string | ((ids: Ids) => string); body?: ((ids: Ids) => unknown) | Record<string, unknown>; expect: string[] };
+
+const api = async (method: string, url: string, payload?: unknown) => {
+  const res = await t.app.inject({ method: method as "POST", url, headers: { cookie: t.cookie }, ...(payload !== undefined && { payload: payload as object }) });
+  if (res.statusCode >= 300) throw new Error(`${method} ${url} → ${res.statusCode} ${res.body}`);
+  return res.statusCode === 204 ? null : res.json();
+};
+const uniq = (p: string) => `${p} ${randomUUID().slice(0, 8)}`;
+
+// ---------------------------------------------------------------------------------------------- fixtures
+
+const bucketContainer = { shape: "round_tapered", dims_mm: { top_d: 300, bottom_d: 260, h: 360 }, volume_l: 20 };
+const grid = (rows: number, cols: number) => ({ type: "grid", rows, cols, pitch_mm: 125, pot_mm: 50, margin_mm: 20 });
+const euroboxContainer = { shape: "rect", dims_mm: { l: 400, w: 300, h: 220 }, volume_l: 14 };
+
+const room = async () => (await api("POST", "/api/locations", { name: uniq("Room") })).id as string;
+const rack = async () => (await api("POST", "/api/racks", { location_id: await room(), name: uniq("Rack") })).id as string;
+const bucket = async () =>
+  (await api("POST", "/api/systems", { location_id: await room(), type: "dwc", name: uniq("Bucket"), container: bucketContainer, layout: { type: "single" } })).id as string;
+const eurobox = async () =>
+  (await api("POST", "/api/systems", { location_id: await room(), type: "dwc", name: uniq("Eurobox"), container: euroboxContainer, layout: grid(2, 3) })).id as string;
+
+// ---------------------------------------------------------------------------------------------- the table
+
+const CASES: Record<string, Case> = {
+  "POST /api/locations": { url: "/api/locations", body: () => ({ name: uniq("Room") }), expect: ["location.create"] },
+  "PATCH /api/locations/:id": { setup: async () => ({ id: await room() }), url: (i) => `/api/locations/${i.id}`, body: () => ({ name: uniq("Renamed") }), expect: ["location.update"] },
+  "DELETE /api/locations/:id": { setup: async () => ({ id: await room() }), url: (i) => `/api/locations/${i.id}`, expect: ["location.delete"] },
+  "POST /api/racks": { setup: async () => ({ room: await room() }), url: "/api/racks", body: (i) => ({ location_id: i.room, name: uniq("Rack") }), expect: ["rack.create"] },
+  "PATCH /api/racks/:id": { setup: async () => ({ id: await rack() }), url: (i) => `/api/racks/${i.id}`, body: () => ({ name: uniq("Rack") }), expect: ["rack.update"] },
+  "DELETE /api/racks/:id": { setup: async () => ({ id: await rack() }), url: (i) => `/api/racks/${i.id}`, expect: ["rack.delete"] },
+  "POST /api/systems": {
+    setup: async () => ({ room: await room() }),
+    url: "/api/systems",
+    body: (i) => ({ location_id: i.room, type: "dwc", name: uniq("Bucket"), container: bucketContainer, layout: { type: "single" } }),
+    expect: ["system.create"],
+  },
+  "PATCH /api/systems/:id": { setup: async () => ({ id: await bucket() }), url: (i) => `/api/systems/${i.id}`, body: () => ({ name: uniq("Bucket") }), expect: ["system.update"] },
+  "PUT /api/systems/:id/layout": { setup: async () => ({ id: await eurobox() }), url: (i) => `/api/systems/${i.id}/layout`, body: { layout: grid(2, 2) }, expect: ["system.layout"] },
+  "POST /api/systems/:id/leak-test": { setup: async () => ({ id: await bucket() }), url: (i) => `/api/systems/${i.id}/leak-test`, body: { own_alarm: true }, expect: ["system.leak_test"] },
+  "POST /api/systems/:id/retire": { setup: async () => ({ id: await bucket() }), url: (i) => `/api/systems/${i.id}/retire`, expect: ["system.retire"] },
+};
+
+/** Changes nothing the log is about (MB design §5.3). */
+const NOT_LOGGED = new Set([
+  "POST /api/auth/login",
+  "POST /api/auth/logout",
+  "POST /api/plants/import/preview",
+  "POST /api/notify/targets/:id/test",
+  "POST /api/notify/heartbeat/test",
+  "POST /api/notify/push/devices/:id/test",
+  "POST /api/notify/push/test",
+  "POST /api/notify/push/resubscribe",
+]);
+
+/** Routes whose area isn't wired yet (plan MB-1 tasks 4–7). Emptied and removed by task 7. */
+const PENDING = new Set([
+  "POST /api/species",
+  "PUT /api/species/:id",
+  "POST /api/vessels",
+  "PATCH /api/vessels/:id",
+  "POST /api/seed-batches",
+  "PATCH /api/seed-batches/:id",
+  "POST /api/seed-batches/:id/counts",
+  "POST /api/seed-batches/:id/graduate",
+  "POST /api/notify/targets",
+  "PATCH /api/notify/targets/:id",
+  "DELETE /api/notify/targets/:id",
+  "PUT /api/notify/heartbeat",
+  "POST /api/notify/push/devices",
+  "PATCH /api/notify/push/devices/:id",
+  "DELETE /api/notify/push/devices/:id",
+  "POST /api/photos",
+  "PATCH /api/photos/:id",
+  "DELETE /api/photos/:id",
+  "PATCH /api/settings",
+  "POST /api/maintenance",
+  "DELETE /api/maintenance/:id",
+  "POST /api/readings",
+  "DELETE /api/readings/:id",
+  "POST /api/care/rules",
+  "PATCH /api/care/rules/:id",
+  "DELETE /api/care/rules/:id",
+  "POST /api/tasks/:id/done",
+  "POST /api/tasks/:id/snooze",
+  "POST /api/tasks/:id/skip",
+  "POST /api/plants/import",
+  "POST /api/plants",
+  "PATCH /api/plants/:id",
+  "POST /api/plants/:id/move",
+  "POST /api/plants/:id/stage",
+  "POST /api/plants/:id/end",
+  "POST /api/plants/:id/harvests",
+  "POST /api/plants/:id/health-issues",
+  "POST /api/plants/:id/health-issues/:issueId/treatments",
+  "POST /api/plants/:id/health-issues/:issueId/resolve",
+  "POST /api/plants/:id/health-scores",
+  "POST /api/plants/:id/journal",
+  "PATCH /api/plants/:id/harvests/:entryId",
+  "PATCH /api/plants/:id/journal/:entryId",
+  "DELETE /api/plants/:id/harvests/:entryId",
+  "DELETE /api/plants/:id/journal/:entryId",
+  "POST /api/plants/:id/journal/:entryId/restore",
+  "DELETE /api/plants/:id/health-scores/:entryId",
+  "DELETE /api/plants/:id/health-issues/:issueId/treatments/:entryId",
+]);
+
+const ids = async () => new Set((await t.db.select({ id: activity.id }).from(activity)).map((r) => r.id));
+/** Runs fn and returns the activity rows it added. */
+async function added(fn: () => Promise<unknown>) {
+  const before = await ids();
+  await fn();
+  return (await t.db.select().from(activity)).filter((r) => !before.has(r.id));
+}
+
+describe("activity coverage", () => {
+  it("every write route is logged, pending, or on the not-logged list", () => {
+    const missing = t.app.writeRoutes.filter((r) => !(r in CASES) && !NOT_LOGGED.has(r) && !PENDING.has(r));
+    expect(missing).toEqual([]);
+  });
+
+  it("the lists name only routes that exist", () => {
+    const real = new Set(t.app.writeRoutes);
+    expect([...Object.keys(CASES), ...NOT_LOGGED, ...PENDING].filter((r) => !real.has(r))).toEqual([]);
+  });
+
+  for (const [route, c] of Object.entries(CASES)) {
+    it(`${route} → ${c.expect.join(", ")}`, async () => {
+      const [method] = route.split(" ");
+      const i = (await c.setup?.()) ?? {};
+      const url = typeof c.url === "function" ? c.url(i) : c.url;
+      const body = typeof c.body === "function" ? c.body(i) : c.body;
+      const rows = await added(() => api(method!, url, body));
+      expect(rows.map((r) => r.action).sort()).toEqual([...c.expect].sort());
+      expect(rows.every((r) => r.actorType === "user" && r.actorLabel === "You")).toBe(true);
+    });
+  }
+});
+
+describe("what doesn't make an entry", () => {
+  it("an empty PATCH or one that changes nothing", async () => {
+    const name = uniq("Same");
+    const { id } = await api("POST", "/api/locations", { name });
+    expect(await added(() => api("PATCH", `/api/locations/${id}`, {}))).toEqual([]);
+    expect(await added(() => api("PATCH", `/api/locations/${id}`, { name }))).toEqual([]);
+  });
+
+  it("a rejected write", async () => {
+    const name = uniq("Taken");
+    await api("POST", "/api/locations", { name });
+    expect(await added(() => api("POST", "/api/locations", { name }).catch(() => null))).toEqual([]);
+  });
+});
+
+describe("labels are kept from the time", () => {
+  it("renaming a room doesn't change its older entries", async () => {
+    const name = uniq("Old name");
+    const rows = await added(() => api("POST", "/api/locations", { name }));
+    await api("PATCH", `/api/locations/${rows[0]!.targetId}`, { name: uniq("New name") });
+    const [created] = await t.db.select().from(activity).where(eq(activity.id, rows[0]!.id));
+    expect(created!.targetLabel).toBe(name);
+  });
+
+  it("an update entry holds before → after", async () => {
+    const { id } = await api("POST", "/api/locations", { name: "Before" });
+    const [row] = await added(() => api("PATCH", `/api/locations/${id}`, { name: "After" }));
+    expect(row!.data).toEqual({ changes: { name: ["Before", "After"] } });
+    expect(row!.placeId).toBe(id);
+  });
+});

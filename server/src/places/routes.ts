@@ -17,10 +17,14 @@ import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { location, rack, system, vessel } from "../db/schema.js";
 import { ConflictError, HttpError, NotFoundError } from "../errors.js";
+import { changes, record } from "../activity/record.js";
 import { scopeTimeline } from "../care/timeline.js";
 import { changeLayout, createSystem, getSystemView, patchSystem, recordLeakTest, retireSystem, toViews } from "./service.js";
 
 const IdParams = z.object({ id: z.uuid() });
+
+const roomRef = (r: { id: string; name: string }) => ({ type: "location", id: r.id, label: r.name });
+const rackRef = (r: { id: string; name: string }) => ({ type: "rack", id: r.id, label: r.name });
 
 const locationView = (r: typeof location.$inferSelect): Location => ({
   id: r.id,
@@ -68,22 +72,29 @@ export const placesRoutes: FastifyPluginAsyncZod = async (app) => {
 
   app.post("/api/locations", { schema: { body: LocationInputSchema } }, async (req, reply) => {
     await roomNameFree(req.body.name);
-    const [row] = await db
-      .insert(location)
-      .values({ name: req.body.name, sort: req.body.sort ?? 0, notes: req.body.notes ?? null })
-      .returning();
-    return reply.code(201).send(locationView(row!));
+    const row = await db.transaction(async (tx) => {
+      const [row] = await tx
+        .insert(location)
+        .values({ name: req.body.name, sort: req.body.sort ?? 0, notes: req.body.notes ?? null })
+        .returning();
+      await record(tx, { action: "location.create", target: roomRef(row!), placeId: row!.id });
+      return row!;
+    });
+    return reply.code(201).send(locationView(row));
   });
 
   app.patch("/api/locations/:id", { schema: { params: IdParams, body: LocationPatchSchema } }, async (req) => {
     if (req.body.name !== undefined) await roomNameFree(req.body.name, req.params.id);
-    // Drizzle refuses an empty SET, so an empty body is a plain read.
-    const [row] =
-      Object.keys(req.body).length === 0
-        ? await db.select().from(location).where(eq(location.id, req.params.id))
-        : await db.update(location).set(req.body).where(eq(location.id, req.params.id)).returning();
-    if (!row) throw new NotFoundError("No such room");
-    return locationView(row);
+    return db.transaction(async (tx) => {
+      const [old] = await tx.select().from(location).where(eq(location.id, req.params.id)).for("update");
+      if (!old) throw new NotFoundError("No such room");
+      // Drizzle refuses an empty SET, so an empty body is a plain read.
+      if (Object.keys(req.body).length === 0) return locationView(old);
+      const [row] = await tx.update(location).set(req.body).where(eq(location.id, old.id)).returning();
+      const diff = changes(old, row!, ["name", "sort", "notes"]);
+      if (diff) await record(tx, { action: "location.update", target: roomRef(row!), placeId: row!.id, data: { changes: diff } });
+      return locationView(row!);
+    });
   });
 
   app.delete("/api/locations/:id", { schema: { params: IdParams } }, async (req, reply) => {
@@ -98,6 +109,7 @@ export const placesRoutes: FastifyPluginAsyncZod = async (app) => {
         throw new ConflictError("This room still has racks, systems or vessels (retired and archived ones count too), so it can't be deleted");
       }
       await tx.delete(location).where(eq(location.id, row.id));
+      await record(tx, { action: "location.delete", target: roomRef(row), placeId: row.id });
     });
     return reply.code(204).send();
   });
@@ -112,11 +124,15 @@ export const placesRoutes: FastifyPluginAsyncZod = async (app) => {
 
   app.post("/api/racks", { schema: { body: RackInputSchema } }, async (req, reply) => {
     await locationExists(req.body.location_id);
-    const [row] = await db
-      .insert(rack)
-      .values({ locationId: req.body.location_id, name: req.body.name, dimsCm: req.body.dims_cm ?? null })
-      .returning();
-    return reply.code(201).send(rackView(row!));
+    const row = await db.transaction(async (tx) => {
+      const [row] = await tx
+        .insert(rack)
+        .values({ locationId: req.body.location_id, name: req.body.name, dimsCm: req.body.dims_cm ?? null })
+        .returning();
+      await record(tx, { action: "rack.create", target: rackRef(row!), placeId: row!.locationId });
+      return row!;
+    });
+    return reply.code(201).send(rackView(row));
   });
 
   app.patch("/api/racks/:id", { schema: { params: IdParams, body: RackPatchSchema } }, async (req) => {
@@ -138,6 +154,8 @@ export const placesRoutes: FastifyPluginAsyncZod = async (app) => {
         })
         .where(eq(rack.id, old.id))
         .returning();
+      const diff = changes(rackView(old), rackView(row!), ["name", "location_id", "dims_cm"]);
+      if (diff) await record(tx, { action: "rack.update", target: rackRef(row!), placeId: row!.locationId, data: { changes: diff } });
       return rackView(row!);
     });
   });
@@ -150,6 +168,7 @@ export const placesRoutes: FastifyPluginAsyncZod = async (app) => {
       const [systems] = await tx.select({ n: count() }).from(system).where(eq(system.rackId, row.id));
       if (systems!.n > 0) throw new ConflictError("Move the systems out of this rack first (retired ones too)");
       await tx.delete(rack).where(eq(rack.id, row.id));
+      await record(tx, { action: "rack.delete", target: rackRef(row), placeId: row.locationId });
     });
     return reply.code(204).send();
   });

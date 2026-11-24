@@ -20,6 +20,7 @@ import {
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import type { Db } from "../db/client.js";
 import { commissioning, location, rack, reservoir, site, system, systemLog } from "../db/schema.js";
+import { changes, record } from "../activity/record.js";
 import { ensureTemplateRules } from "../care/rules.js";
 import { ConflictError, HttpError, NotFoundError } from "../errors.js";
 import { OCCUPANCY_MESSAGES, occupiedSites, systemPlantCount } from "./occupancy.js";
@@ -77,10 +78,11 @@ async function lockSystem(tx: Tx, id: string): Promise<SystemRow> {
   return row;
 }
 
-async function setStatus(tx: Tx, row: SystemRow, to: SystemStatus, extra: Partial<SystemRow> = {}): Promise<void> {
-  if (row.status === to) return;
+async function setStatus(tx: Tx, row: SystemRow, to: SystemStatus, extra: Partial<SystemRow> = {}): Promise<SystemStatus> {
+  if (row.status === to) return to;
   await tx.update(system).set({ status: to, ...extra }).where(eq(system.id, row.id));
   await log(tx, row.id, "status_changed", { from: row.status, to });
+  return to;
 }
 
 // ---------------------------------------------------------------------------------------------- views
@@ -184,6 +186,12 @@ export async function createSystem(db: Db, input: CreateSystem): Promise<SystemV
     }
     await tx.insert(site).values(siteKeys(input.layout).map((siteKey) => ({ systemId: row!.id, reservoirId, siteKey })));
     await ensureTemplateRules(tx, { type: "system", id: row!.id });
+    await record(tx, {
+      action: "system.create",
+      target: { type: "system", id: row!.id, label: row!.name },
+      placeId: row!.locationId,
+      data: { type: input.type, rack_id: row!.rackId, status: row!.status },
+    });
     return getSystemView(tx, row!.id);
   });
 }
@@ -242,15 +250,22 @@ export async function patchSystem(db: Db, id: string, patch: PatchSystem): Promi
     // A higher water-risk level brings its template rules (WS-DET-09 tray checks).
     if (containerChanged || overrideChanged) await ensureTemplateRules(tx, { type: "system", id });
 
+    let status = row.status;
     if (containerChanged || overrideChanged) {
       const before = effectiveRisk(row);
       const after = waterRisk(type, container ?? undefined, override);
       if (row.status === "active" && rank(after) > rank(before)) {
-        await setStatus(tx, row, "commissioning"); // a wet test is needed (06 WS-VER-01)
+        status = await setStatus(tx, row, "commissioning"); // a wet test is needed (06 WS-VER-01)
       } else if (row.status === "commissioning" && after === "none") {
-        await setStatus(tx, row, "active"); // `none` needs no wet test
+        status = await setStatus(tx, row, "active"); // `none` needs no wet test
       }
     }
+    const diff = changes(
+      { name: row.name, notes: row.notes, location_id: row.locationId, rack_id: row.rackId, container: oldContainer, water_risk_override: oldOverride, status: row.status },
+      { name: patch.name ?? row.name, notes: patch.notes !== undefined ? patch.notes : row.notes, location_id: locationId, rack_id: rackId, container, water_risk_override: override, status },
+      ["name", "notes", "location_id", "rack_id", "container", "water_risk_override", "status"],
+    );
+    if (diff) await record(tx, { action: "system.update", target: { type: "system", id, label: patch.name ?? row.name }, placeId: locationId, data: { changes: diff } });
     return getSystemView(tx, id);
   });
 }
@@ -288,6 +303,7 @@ export async function changeLayout(db: Db, id: string, layout: Layout): Promise<
     }
     await tx.update(system).set({ layout }).where(eq(system.id, id));
     await log(tx, id, "layout_changed", { removed, added });
+    await record(tx, { action: "system.layout", target: { type: "system", id, label: row.name }, placeId: row.locationId, data: { changes: { layout: [row.layout, layout] }, removed, added } });
     return getSystemView(tx, id);
   });
 }
@@ -314,6 +330,17 @@ export async function recordLeakTest(db: Db, id: string, input: LeakTestInput): 
       .returning({ passedAt: commissioning.passedAt });
     await log(tx, id, "leak_test", { passed_at: test!.passedAt.toISOString(), own_alarm: ownAlarm, note: input.note ?? null });
     if (row.status === "commissioning") await setStatus(tx, row, "active");
+    await record(tx, {
+      action: "system.leak_test",
+      target: { type: "system", id, label: row.name },
+      placeId: row.locationId,
+      data: {
+        passed_at: test!.passedAt.toISOString(),
+        own_alarm: ownAlarm,
+        note: input.note ?? null,
+        ...(row.status === "commissioning" && { changes: { status: ["commissioning", "active"] } }),
+      },
+    });
     return getSystemView(tx, id);
   });
 }
@@ -322,7 +349,10 @@ export async function retireSystem(db: Db, id: string): Promise<SystemView> {
   return db.transaction(async (tx) => {
     const row = await lockSystem(tx, id);
     if (row.status !== "retired" && (await systemPlantCount(tx, id)) > 0) throw new ConflictError(OCCUPANCY_MESSAGES.systemHasPlants);
-    await setStatus(tx, row, "retired", { retiredAt: new Date() });
+    if (row.status !== "retired") {
+      await setStatus(tx, row, "retired", { retiredAt: new Date() });
+      await record(tx, { action: "system.retire", target: { type: "system", id, label: row.name }, placeId: row.locationId, data: { changes: { status: [row.status, "retired"] } } });
+    }
     return getSystemView(tx, id);
   });
 }

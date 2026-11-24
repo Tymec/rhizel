@@ -23,6 +23,8 @@ declare module "fastify" {
   interface FastifyInstance {
     config: Config;
     db: Db;
+    /** "METHOD /url" of every route that changes data; the activity coverage test checks each one. */
+    writeRoutes: string[];
   }
 }
 
@@ -39,6 +41,11 @@ export async function buildApp(config: Config, deps: AppDeps): Promise<FastifyIn
   app.setSerializerCompiler(serializerCompiler);
   app.decorate("config", config);
   app.decorate("db", deps.db);
+  const writeRoutes: string[] = [];
+  app.decorate("writeRoutes", writeRoutes);
+  app.addHook("onRoute", (r) => {
+    for (const m of [r.method].flat()) if (["POST", "PUT", "PATCH", "DELETE"].includes(m)) writeRoutes.push(`${m} ${r.url}`);
+  });
   registerErrorHandling(app);
 
   await app.register(secureSession, {
