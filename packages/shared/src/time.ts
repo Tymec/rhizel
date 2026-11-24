@@ -39,9 +39,12 @@ function offsetAt(timeZone: string, at: number): number {
   return wall - Math.floor(at / 1000) * 1000;
 }
 
+const HALF_DAY_MS = 12 * 3_600_000;
+
 /**
  * An instant from either a full ISO time with an offset ("…Z", "…+02:00"), passed through, or a wall-clock
- * "YYYY-MM-DDTHH:mm[:ss]" read in `timeZone`. Null for anything else or an impossible date.
+ * "YYYY-MM-DDTHH:mm[:ss]" read in `timeZone`. Null for anything else or an impossible date. Around a DST change,
+ * a skipped time moves forward by the gap and a repeated time is the earlier of the two.
  */
 export function parseLocalTime(input: string, timeZone: string): Date | null {
   if (WITH_OFFSET.test(input)) {
@@ -62,10 +65,13 @@ export function parseLocalTime(input: string, timeZone: string): Date | null {
   const check = new Date(asUtc);
   if (check.getUTCMonth() !== mo - 1 || check.getUTCDate() !== d || h > 23 || mi > 59 || s > 59) return null;
   try {
-    // Guess with the offset at the UTC reading, then correct once for a DST change between the two.
-    let t = asUtc - offsetAt(timeZone, asUtc);
-    t = asUtc - offsetAt(timeZone, t);
-    return new Date(t);
+    // The offsets in force half a day before and after (no zone changes twice in a day). A candidate is real
+    // when the zone's offset at that instant is the one it was made with. Same rule everywhere: a time a DST
+    // change repeats is the earlier one; a time it skips moves forward by the gap (the "before" reading).
+    const before = asUtc - offsetAt(timeZone, asUtc - HALF_DAY_MS);
+    const after = asUtc - offsetAt(timeZone, asUtc + HALF_DAY_MS);
+    const real = [before, after].filter((t) => asUtc - offsetAt(timeZone, t) === t);
+    return new Date(real.length > 0 ? Math.min(...real) : before);
   } catch {
     return null; // unknown zone
   }
