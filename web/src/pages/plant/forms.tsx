@@ -4,9 +4,13 @@ import {
   effectiveProfile,
   HEALTH_KINDS,
   HEALTH_SEVERITIES,
+  type HealthIssueView,
+  type HealthKind,
+  type HealthSeverity,
   type PlantView,
   type Profile,
   type SpeciesStage,
+  todayIn,
 } from "@rhizel/shared";
 import { useState } from "react";
 import {
@@ -15,6 +19,7 @@ import {
   useAddTreatment,
   useArchiveVessel,
   useEndPlant,
+  usePatchIssue,
   usePatchPlant,
   useSetStage,
   useUndoEntry,
@@ -177,6 +182,76 @@ export function HealthForm({ plantId, onDone }: { plantId: string; onDone: () =>
         {strings.plant.healthSave}
       </button>
     </>
+  );
+}
+
+/** Correct an issue: kind, name, severity, the day it started, a note. */
+export function IssueEditForm({
+  plantId,
+  issue,
+  onDone,
+}: {
+  plantId: string;
+  issue: HealthIssueView;
+  onDone: () => void;
+}) {
+  const patch = usePatchIssue(plantId);
+  const toast = useToast();
+  const today = useToday();
+  const startDay = todayIn(undefined, new Date(issue.started_at));
+  return (
+    <SaveForm
+      initial={{
+        kind: issue.kind,
+        name: issue.name,
+        severity: issue.severity,
+        started: startDay,
+        note: issue.note ?? "",
+      }}
+      canSubmit={(d) => !!d.name.trim()}
+      onSave={(d) =>
+        patch.mutateAsync({
+          issueId: issue.id,
+          ...(d.kind !== issue.kind && { kind: d.kind as HealthKind }),
+          ...(d.name.trim() !== issue.name && { name: d.name.trim() }),
+          ...(d.severity !== issue.severity && { severity: d.severity as HealthSeverity }),
+          ...(d.started !== startDay && { started_at: new Date(`${d.started}T12:00:00`).toISOString() }),
+          ...(d.note.trim() !== (issue.note ?? "") && { note: d.note.trim() || null }),
+        })
+      }
+      onSaved={() => {
+        toast.show(strings.issueEdit.saved);
+        onDone();
+      }}
+      render={(d, set) => (
+        <>
+          <SelectField label={strings.plant.healthKind} value={d.kind} onChange={(kind) => set({ ...d, kind })}>
+            {HEALTH_KINDS.map((k) => (
+              <option key={k} value={k}>
+                {strings.healthKinds[k]}
+              </option>
+            ))}
+          </SelectField>
+          <TextField label={strings.plant.healthName} value={d.name} onChange={(name) => set({ ...d, name })} />
+          <div className="field">
+            <span className="field-label">{strings.plant.healthSeverity}</span>
+            <Segmented
+              label={strings.plant.healthSeverity}
+              value={d.severity}
+              onChange={(severity) => set({ ...d, severity })}
+              options={HEALTH_SEVERITIES.map((s) => ({ value: s, label: strings.severities[s] }))}
+            />
+          </div>
+          <DateField
+            label={strings.issueEdit.started}
+            value={d.started}
+            today={today}
+            onChange={(started) => set({ ...d, started })}
+          />
+          <TextArea label={strings.issueEdit.note} value={d.note} onChange={(note) => set({ ...d, note })} />
+        </>
+      )}
+    />
   );
 }
 

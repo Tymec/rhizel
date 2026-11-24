@@ -2,6 +2,7 @@ import {
   type HarvestInput,
   type HarvestList,
   type HarvestPatch,
+  type HealthIssuePatch,
   type HealthIssueView,
   harvestStats,
   recordHarvestIds,
@@ -199,6 +200,45 @@ export async function addHealthIssue(
     });
     return row!;
   });
+}
+
+/** Corrects an issue: name, kind, severity, note, or an earlier (or later) start, which must stay before its end. */
+export async function patchHealthIssue(
+  db: Db,
+  plantId: string,
+  issueId: string,
+  input: HealthIssuePatch,
+): Promise<HealthIssueView> {
+  await db.transaction(async (tx) => {
+    const old = await findIssue(tx, plantId, issueId);
+    const started = input.started_at ? new Date(input.started_at) : old.startedAt;
+    if (old.resolvedAt && started > old.resolvedAt)
+      throw new HttpError(400, "invalid_input", "It can't start after it was resolved");
+    const after = {
+      kind: input.kind ?? old.kind,
+      name: input.name ?? old.name,
+      severity: input.severity ?? old.severity,
+      startedAt: started,
+      note: input.note !== undefined ? input.note?.trim() || null : old.note,
+    };
+    await tx.update(healthIssue).set(after).where(eq(healthIssue.id, issueId));
+    const view = (r: typeof after) => ({
+      kind: r.kind,
+      name: r.name,
+      severity: r.severity,
+      started_at: r.startedAt.toISOString(),
+      note: r.note,
+    });
+    const diff = changes(view(old), view(after), ["kind", "name", "severity", "started_at", "note"]);
+    if (diff)
+      await record(tx, {
+        action: "health_issue.update",
+        ...(await plantTarget(tx, plantId)),
+        entry: { type: "health_issue", id: issueId },
+        data: { name: after.name, changes: diff },
+      });
+  });
+  return (await listHealthIssues(db, plantId)).find((i) => i.id === issueId)!;
 }
 
 export async function addTreatment(

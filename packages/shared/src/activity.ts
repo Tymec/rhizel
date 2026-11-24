@@ -38,6 +38,7 @@ export const ACTIVITY_ACTIONS = [
   "harvest.update",
   "harvest.delete",
   "health_issue.add",
+  "health_issue.update",
   "health_issue.resolve",
   "treatment.add",
   "treatment.delete",

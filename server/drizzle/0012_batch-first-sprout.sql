@@ -1,0 +1,1 @@
+ALTER TABLE "seed_batch" ADD COLUMN "first_sprout_on" date;

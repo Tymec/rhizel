@@ -43,7 +43,17 @@ export const SeedBatchInputSchema = z.object({
   pretreatment: PretreatmentSchema.optional(),
 });
 export type SeedBatchInput = z.infer<typeof SeedBatchInputSchema>;
-export const SeedBatchPatchSchema = z.object({ status: z.enum(BATCH_STATUSES) });
+/** Status, or corrections to what was entered at sowing. */
+export const SeedBatchPatchSchema = z.object({
+  status: z.enum(BATCH_STATUSES).optional(),
+  sown_at: DateSchema.optional(),
+  sown_count: z.number().int().min(1).max(1000).optional(),
+  seed_source: z.string().trim().max(200).nullable().optional(),
+  cultivar: z.string().trim().max(80).nullable().optional(),
+  /** The day the first seed came up, when known (else days to first sprout comes from the counts). */
+  first_sprout_on: DateSchema.nullable().optional(),
+});
+export type SeedBatchPatch = z.infer<typeof SeedBatchPatchSchema>;
 export const SeedBatchQuerySchema = z.object({
   vessel_id: z.uuid().optional(),
   status: z.enum(BATCH_STATUSES).optional(),
@@ -91,5 +101,7 @@ export type BatchView = {
   graduated: number;
   remaining: number;
   germination_rate: number | null;
+  first_sprout_on: string | null;
+  /** From first_sprout_on, else the first count with sprouts; null when unknown (counted only when entered late). */
   days_to_first_sprout: number | null;
 };

@@ -209,6 +209,8 @@ export const seedBatch = pgTable(
     pretreatment: jsonb("pretreatment").notNull().default({}),
     status: text("status").notNull().default("active"),
     givenAway: integer("given_away").notNull().default(0),
+    /** The day the first seed came up, when the grower knows it. */
+    firstSproutOn: date("first_sprout_on"),
     composted: integer("composted").notNull().default(0),
     createdAt: createdAt(),
   },

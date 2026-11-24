@@ -24,10 +24,12 @@ export function OpenIssue({
   plantId,
   issue,
   onTreat,
+  onEdit,
 }: {
   plantId: string;
   issue: NonNullable<ReturnType<typeof useHealthIssues>["data"]>[number];
   onTreat: () => void;
+  onEdit?: () => void;
 }) {
   const resolve = useSingleFlight(useResolveIssue(plantId));
   const toast = useToast();
@@ -51,6 +53,11 @@ export function OpenIssue({
         >
           {strings.plant.resolved}
         </button>
+        {onEdit && (
+          <button type="button" className="button-soft" onClick={onEdit}>
+            {strings.issueEdit.edit}
+          </button>
+        )}
       </div>
     </div>
   );

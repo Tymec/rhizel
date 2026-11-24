@@ -415,6 +415,11 @@ async function moveAcquired(tx: Tx, row: PlantRow, date: string) {
   ];
   if (later.some((t) => t < start)) throw invalid(PLANT_MESSAGES.acquiredAfterHistory);
   if (firstStage) await tx.update(plantStage).set({ time: start }).where(eq(plantStage.id, firstStage.id));
+  // The note entered with the plant sits at acquisition too.
+  await tx
+    .update(journalEntry)
+    .set({ time: start })
+    .where(and(eq(journalEntry.plantId, row.id), eq(journalEntry.time, new Date(oldStart))));
   if (firstPlace) await tx.update(placement).set({ validFrom: start }).where(eq(placement.id, firstPlace.id));
 }
 

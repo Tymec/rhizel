@@ -50,6 +50,7 @@ const WHAT: Record<ActivityAction, (d: D) => string> = {
   "harvest.update": () => "Changed harvest",
   "harvest.delete": () => "Deleted harvest",
   "health_issue.add": (d) => `Health issue: ${d.name}`,
+  "health_issue.update": (d) => `Changed health issue: ${d.name}`,
   "health_issue.resolve": (d) => `Resolved ${d.name}`,
   "treatment.add": (d) => `Treatment: ${d.what}`,
   "treatment.delete": () => "Deleted treatment",

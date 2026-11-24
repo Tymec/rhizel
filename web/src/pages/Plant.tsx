@@ -25,6 +25,7 @@ import {
   DetailsForm,
   EndForm,
   HealthForm,
+  IssueEditForm,
   NoteForm,
   StageForm,
   TargetsForm,
@@ -67,6 +68,7 @@ function PlantPage({ p, species }: { p: PlantView; species?: SpeciesView }) {
   const toast = useToast();
   const [sheet, setSheet] = useState<SheetName | null>(null);
   const [treating, setTreating] = useState<string | null>(null);
+  const [editing, setEditing] = useState<string | null>(null);
   const [archiveAsk, setArchiveAsk] = useState<{ id: string; name: string } | null>(null);
   const [entry, setEntry] = useState<TimelineEvent | null>(null);
   const alive = p.status === "alive";
@@ -85,7 +87,7 @@ function PlantPage({ p, species }: { p: PlantView; species?: SpeciesView }) {
   const display = p.tracking === "display";
   const canHarvest = !NO_HARVEST.includes(stage) && !display;
   const issueCards = openIssues.map((i) => (
-    <OpenIssue key={i.id} plantId={p.id} issue={i} onTreat={() => setTreating(i.id)} />
+    <OpenIssue key={i.id} plantId={p.id} issue={i} onTreat={() => setTreating(i.id)} onEdit={() => setEditing(i.id)} />
   ));
   const placeLink = !pl ? null : pl.type === "vessel" ? `/vessels/${pl.vessel_id}` : `/systems/${pl.system_id}`;
 
@@ -316,6 +318,15 @@ function PlantPage({ p, species }: { p: PlantView; species?: SpeciesView }) {
         {archiveAsk && <ArchivePrompt vessel={archiveAsk} onDone={() => setArchiveAsk(null)} />}
       </Sheet>
       <SettlingSheet p={p} open={sheet === "settling"} onClose={close} />
+      <Sheet open={editing !== null} title={strings.issueEdit.title} sub={p.name} onClose={() => setEditing(null)}>
+        {editing && openIssues.find((i) => i.id === editing) && (
+          <IssueEditForm
+            plantId={p.id}
+            issue={openIssues.find((i) => i.id === editing)!}
+            onDone={() => setEditing(null)}
+          />
+        )}
+      </Sheet>
       <EntrySheet plantId={p.id} event={entry} onClose={() => setEntry(null)} />
     </section>
   );

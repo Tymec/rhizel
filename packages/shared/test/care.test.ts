@@ -61,6 +61,12 @@ describe("care model", () => {
       { kind: "mist", every_days: 1 },
       { kind: "check", every_days: 7 },
     ]);
+    // Water vessels: the water change is the reminder; a check is logged, not reminded.
+    for (const kind of ["jar", "glass", "vase"] as const)
+      expect(templateRules({ scope: "vessel", kind })).toEqual([
+        { kind: "change_water", every_days: 5 },
+        { kind: "check", every_days: null },
+      ]);
   });
 
   it("intersecting ranges", () => {

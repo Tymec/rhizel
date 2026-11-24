@@ -122,6 +122,7 @@ export const batch = (over: Record<string, unknown> = {}) => ({
   graduated: 2,
   remaining: 4,
   germination_rate: 0.5,
+  first_sprout_on: null,
   days_to_first_sprout: 7,
   ...over,
 });

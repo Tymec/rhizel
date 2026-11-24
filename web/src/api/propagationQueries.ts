@@ -3,6 +3,7 @@ import type {
   BatchView,
   GraduateInput,
   SeedBatchInput,
+  SeedBatchPatch,
   VesselInput,
   VesselPatch,
   VesselView,
@@ -48,6 +49,8 @@ export const useLogCount = (id: string) =>
   useChange((c: BatchCount) => apiFetch<BatchView>(`/api/seed-batches/${id}/counts`, { method: "POST", json: c }));
 export const useGraduate = (id: string) =>
   useChange((g: GraduateInput) => apiFetch<unknown>(`/api/seed-batches/${id}/graduate`, { method: "POST", json: g }));
+export const usePatchBatch = (id: string) =>
+  useChange((p: SeedBatchPatch) => apiFetch<BatchView>(`/api/seed-batches/${id}`, { method: "PATCH", json: p }));
 export const useSetBatchStatus = (id: string) =>
   useChange((status: "active" | "done") =>
     apiFetch<BatchView>(`/api/seed-batches/${id}`, { method: "PATCH", json: { status } }),

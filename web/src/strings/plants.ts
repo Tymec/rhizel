@@ -64,6 +64,14 @@ export const plants = {
     dormantNote: "Less water, no feeding until it leaves this stage.",
     taskBadge: (plant: string, day: number, days: number) => `${plant} settling in · ${day}/${days}`,
   },
+  issueEdit: {
+    edit: "Edit",
+    title: "Edit health issue",
+    started: "Started on",
+    note: "Note (optional)",
+    save: "Save changes",
+    saved: "Health issue updated",
+  },
   lineage: {
     from: "From",
     bought: (date: string) => `bought ${date}`,

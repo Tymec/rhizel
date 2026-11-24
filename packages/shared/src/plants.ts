@@ -135,6 +135,15 @@ export const HealthIssueInputSchema = z.object({
   started_at: TimeSchema.optional(),
   note: note.optional(),
 });
+/** Correcting an issue entered wrong (a start that was earlier, a better name). */
+export const HealthIssuePatchSchema = z.object({
+  kind: z.enum(HEALTH_KINDS).optional(),
+  name: name.optional(),
+  severity: z.enum(HEALTH_SEVERITIES).optional(),
+  started_at: TimeSchema.optional(),
+  note: note.nullable().optional(),
+});
+export type HealthIssuePatch = z.infer<typeof HealthIssuePatchSchema>;
 export const TreatmentInputSchema = z.object({
   at: TimeSchema.optional(),
   what: z.string().trim().min(1).max(200),

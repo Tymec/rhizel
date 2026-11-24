@@ -60,6 +60,9 @@ export const propagation = {
     done: "Done",
     reopen: "Reopen batch",
     markDone: "Mark batch done",
+    edit: "Edit batch",
+    knowsFirst: "I know when the first one came up",
+    firstSproutOn: "First one came up on",
   },
   graduate: {
     title: "Graduate seedlings",

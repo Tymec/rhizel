@@ -8,13 +8,14 @@ import {
   type PlantView,
   type Pretreatment,
   type SeedBatchInput,
+  type SeedBatchPatch,
   todayIn,
 } from "@rhizel/shared";
 import { and, asc, count, desc, eq, inArray, type SQL } from "drizzle-orm";
 import { inGroup } from "../activity/context.js";
 import { changes, placeOf, record } from "../activity/record.js";
 import type { Db, Executor } from "../db/client.js";
-import { batchCount, plant, seedBatch } from "../db/schema.js";
+import { batchCount, plant, plantStage, seedBatch } from "../db/schema.js";
 import { ConflictError, HttpError, NotFoundError } from "../errors.js";
 import { assertPlaceable } from "../places/occupancy.js";
 import { type CreateCtx, createPlant, loadSpecies, toPlantViews } from "../plants/service.js";
@@ -45,7 +46,14 @@ export async function toBatchViews(tx: Executor, rows: BatchRow[], tz = "UTC"): 
     const graduated = gradById.get(r.id) ?? 0;
     const latestAlive = mine.length ? mine[mine.length - 1]!.alive : r.sownCount;
     const maxSprouted = mine.length ? Math.max(...mine.map((c) => c.sprouted)) : null;
-    const firstSprout = mine.find((c) => c.sprouted > 0);
+    const first = mine.find((c) => c.sprouted > 0);
+    // A batch entered long after sowing, counted at entry time (no date given), says nothing about when they
+    // came up: unknown, unless the grower sets first_sprout_on. Back-dated counts are trusted.
+    const backfilled =
+      first &&
+      first.time.getTime() >= r.createdAt.getTime() - 3_600_000 &&
+      daysBetween(r.sownAt, todayIn(tz, r.createdAt)) > 3;
+    const firstSprout = backfilled ? undefined : first;
     return {
       id: r.id,
       vessel_id: r.vesselId,
@@ -62,7 +70,12 @@ export async function toBatchViews(tx: Executor, rows: BatchRow[], tz = "UTC"): 
       graduated,
       remaining: Math.max(0, latestAlive - graduated - r.givenAway - r.composted),
       germination_rate: maxSprouted === null ? null : maxSprouted / r.sownCount,
-      days_to_first_sprout: firstSprout ? Math.max(0, daysBetween(r.sownAt, todayIn(tz, firstSprout.time))) : null,
+      first_sprout_on: r.firstSproutOn,
+      days_to_first_sprout: r.firstSproutOn
+        ? Math.max(0, daysBetween(r.sownAt, r.firstSproutOn))
+        : firstSprout
+          ? Math.max(0, daysBetween(r.sownAt, todayIn(tz, firstSprout.time)))
+          : null,
     };
   });
 }
@@ -121,15 +134,60 @@ export async function createBatch(db: Db, input: SeedBatchInput, ctx: CreateCtx,
   });
 }
 
-export async function setBatchStatus(db: Db, id: string, status: BatchStatus, tz = "UTC"): Promise<BatchView> {
+/** Status, or corrections to what was entered at sowing. */
+export async function patchBatch(db: Db, id: string, input: SeedBatchPatch, tz = "UTC"): Promise<BatchView> {
   return db.transaction(async (tx) => {
     const [old] = await tx.select().from(seedBatch).where(eq(seedBatch.id, id)).for("update");
     if (!old) throw new NotFoundError("No such seed batch");
-    const [row] = await tx.update(seedBatch).set({ status }).where(eq(seedBatch.id, id)).returning();
-    const diff = changes({ status: old.status }, { status }, ["status"]);
-    if (diff) await record(tx, { action: "batch.update", ...(await batchTarget(tx, old)), data: { changes: diff } });
+    const view = (await toBatchViews(tx, [old], tz))[0]!;
+    const sprouted = Math.max(0, ...view.counts.map((c) => c.sprouted));
+    const after = {
+      status: input.status ?? old.status,
+      sown_at: input.sown_at ?? old.sownAt,
+      sown_count: input.sown_count ?? old.sownCount,
+      seed_source: input.seed_source !== undefined ? input.seed_source || null : old.seedSource,
+      cultivar: input.cultivar !== undefined ? input.cultivar || null : old.cultivar,
+      first_sprout_on: input.first_sprout_on !== undefined ? input.first_sprout_on : old.firstSproutOn,
+    };
+    if (after.sown_count < sprouted)
+      throw invalid(`${sprouted} have already sprouted, so at least ${sprouted} were sown`);
+    if (after.first_sprout_on && after.first_sprout_on < after.sown_at)
+      throw invalid("The first sprout can't be before sowing");
+    const [row] = await tx
+      .update(seedBatch)
+      .set({
+        status: after.status,
+        sownAt: after.sown_at,
+        sownCount: after.sown_count,
+        seedSource: after.seed_source,
+        cultivar: after.cultivar,
+        firstSproutOn: after.first_sprout_on,
+      })
+      .where(eq(seedBatch.id, id))
+      .returning();
+    const before = {
+      status: old.status,
+      sown_at: old.sownAt,
+      sown_count: old.sownCount,
+      seed_source: old.seedSource,
+      cultivar: old.cultivar,
+      first_sprout_on: old.firstSproutOn,
+    };
+    const diff = changes(before, after, [
+      "status",
+      "sown_at",
+      "sown_count",
+      "seed_source",
+      "cultivar",
+      "first_sprout_on",
+    ]);
+    if (diff) await record(tx, { action: "batch.update", ...(await batchTarget(tx, row!)), data: { changes: diff } });
     return (await toBatchViews(tx, [row!], tz))[0]!;
   });
+}
+
+export async function setBatchStatus(db: Db, id: string, status: BatchStatus, tz = "UTC"): Promise<BatchView> {
+  return patchBatch(db, id, { status }, tz);
 }
 
 export async function addCount(db: Db, id: string, input: BatchCount, tz = "UTC"): Promise<BatchView> {
@@ -173,22 +231,27 @@ export async function graduate(
 
       const sp = await loadSpecies(tx, row.speciesId);
       const ids: string[] = [];
+      // A seedling's life starts at sowing: acquired on the sowing day, germinating from then, seedling from now.
+      const germinates = sp.stages.includes("germinating");
+      const seedling = sp.stages.includes("seedling");
+      const now = new Date();
       for (const p of input.plants) {
-        ids.push(
-          await createPlant(
-            tx,
-            {
-              name: p.name,
-              species_id: row.speciesId,
-              cultivar: row.cultivar ?? undefined,
-              origin: "seed",
-              origin_batch_id: row.id,
-              stage: sp.stages.includes("seedling") ? "seedling" : undefined,
-              target: p.target === undefined ? { type: "vessel", id: row.vesselId } : p.target,
-            },
-            ctx,
-          ),
+        const plantId = await createPlant(
+          tx,
+          {
+            name: p.name,
+            species_id: row.speciesId,
+            cultivar: row.cultivar ?? undefined,
+            origin: "seed",
+            origin_batch_id: row.id,
+            acquired_at: row.sownAt,
+            stage: germinates ? "germinating" : seedling ? "seedling" : undefined,
+            target: p.target === undefined ? { type: "vessel", id: row.vesselId } : p.target,
+          },
+          ctx,
         );
+        if (germinates && seedling) await tx.insert(plantStage).values({ plantId, stage: "seedling", time: now });
+        ids.push(plantId);
       }
       await tx
         .update(seedBatch)

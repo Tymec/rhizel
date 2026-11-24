@@ -164,4 +164,29 @@ describe("MCP: more write tools", () => {
       .find((x: { id: string }) => x.id === v.id);
     expect(found).toMatchObject({ plants: 1, display_plants: 1 });
   });
+
+  it("update_health_issue and update_batch correct what was entered", async () => {
+    const p = await plant(null);
+    const issue = await okCall("open_health_issue", {
+      plant_id: p.id,
+      kind: "damage",
+      name: "Leaf drop",
+      severity: "low",
+    });
+    const fixed = await okCall("update_health_issue", {
+      plant_id: p.id,
+      issue_id: issue.id,
+      started_at: "2026-11-01T12:00",
+      severity: "medium",
+    });
+    expect(fixed).toMatchObject({ started_at: "2026-11-01T11:00:00.000Z", severity: "medium" });
+
+    const v = await vessel(await room(), { kind: "pot", medium: "soil" });
+    const b = await okCall("sow_batch", { vessel_id: v.id, species_id: "selenicereus-undatus", sown_count: 3 });
+    const rows = await added(() =>
+      okCall("update_batch", { batch_id: b.id, sown_count: 30, seed_source: "From a fruit" }),
+    );
+    expect(rows.map((r) => r.action)).toEqual(["batch.update"]);
+    expect(byAssistant(rows)).toBe(true);
+  });
 });

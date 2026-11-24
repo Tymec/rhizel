@@ -249,7 +249,8 @@ const r = (kind: CareKind, every_days: number | null): TemplateRule => ({ kind, 
 export function templateRules(t: TemplateFor): TemplateRule[] {
   if (t.scope === "vessel") {
     if (t.kind === "cube_tray") return [r("mist", 1), r("check", 7)];
-    if (t.kind === "jar" || t.kind === "glass" || t.kind === "vase") return [r("change_water", 5), r("check", 7)];
+    // Fresh water is the care; a look happens then too, so no separate weekly check.
+    if (t.kind === "jar" || t.kind === "glass" || t.kind === "vase") return [r("change_water", 5), r("check", null)];
     return [r("check", 7)];
   }
   const rules: TemplateRule[] = (() => {

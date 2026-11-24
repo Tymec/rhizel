@@ -4,10 +4,12 @@ import {
   GraduateSchema,
   HEALTH_KINDS,
   HEALTH_SEVERITIES,
+  HealthIssuePatchSchema,
   PLANT_TRACKING,
   PlantPatchSchema,
   RecoveryInputSchema,
   SeedBatchInputSchema,
+  SeedBatchPatchSchema,
   SpeciesInputSchema,
   todayIn,
   VESSEL_KINDS,
@@ -16,10 +18,10 @@ import {
   VesselInputSchema,
 } from "@rhizel/shared";
 import { z } from "zod";
-import { addHealthIssue, listHealthIssues, resolveIssue } from "../../plants/logs.js";
+import { addHealthIssue, listHealthIssues, patchHealthIssue, resolveIssue } from "../../plants/logs.js";
 import { setRecovery } from "../../plants/recovery.js";
 import { getPlantView, patchPlant } from "../../plants/service.js";
-import { addCount, createBatch, graduate, setBatchStatus } from "../../propagation/batches.js";
+import { addCount, createBatch, graduate, patchBatch, setBatchStatus } from "../../propagation/batches.js";
 import { createVessel, patchVessel } from "../../propagation/vessels.js";
 import { timezoneFor } from "../../settings/service.js";
 import { createSpecies } from "../../species/service.js";
@@ -142,6 +144,26 @@ export function registerInventoryTools(server: McpServer, { db, config }: McpDep
   );
 
   server.registerTool(
+    "update_batch",
+    {
+      title: "Update batch",
+      description:
+        "Correct a seed batch: when it was sown, how many seeds, where they came from, the cultivar, or the day the first one came up (first_sprout_on; null if unknown).",
+      inputSchema: {
+        batch_id: z.uuid(),
+        sown_at: z.iso.date().optional().describe("YYYY-MM-DD"),
+        sown_count: z.number().int().min(1).max(1000).optional(),
+        seed_source: z.string().trim().max(200).nullable().optional(),
+        cultivar: z.string().trim().max(80).nullable().optional(),
+        first_sprout_on: z.iso.date().nullable().optional().describe("YYYY-MM-DD"),
+      },
+      annotations: WRITE,
+    },
+    ({ batch_id, ...patch }) =>
+      run(async () => patchBatch(db, batch_id, SeedBatchPatchSchema.parse(patch), await tz())),
+  );
+
+  server.registerTool(
     "close_batch",
     {
       title: "Close batch",
@@ -241,6 +263,34 @@ export function registerInventoryTools(server: McpServer, { db, config }: McpDep
         const { id } = await addHealthIssue(db, plant_id, { ...input, started_at: await when(input.started_at) });
         return (await listHealthIssues(db, plant_id)).find((i) => i.id === id);
       }),
+  );
+
+  server.registerTool(
+    "update_health_issue",
+    {
+      title: "Update health issue",
+      description:
+        "Correct a health issue (ids from get_plant): its name, kind, severity, note, or when it started (e.g. it began weeks before it was entered).",
+      inputSchema: {
+        plant_id: z.uuid(),
+        issue_id: z.uuid(),
+        kind: z.enum(HEALTH_KINDS).optional(),
+        name: z.string().trim().min(1).max(80).optional(),
+        severity: z.enum(HEALTH_SEVERITIES).optional(),
+        started_at: z.string().max(40).optional().describe("Local YYYY-MM-DDTHH:mm or ISO 8601"),
+        note: z.string().max(5000).nullable().optional(),
+      },
+      annotations: WRITE,
+    },
+    ({ plant_id, issue_id, ...patch }) =>
+      run(async () =>
+        patchHealthIssue(
+          db,
+          plant_id,
+          issue_id,
+          HealthIssuePatchSchema.parse({ ...patch, started_at: await when(patch.started_at) }),
+        ),
+      ),
   );
 
   server.registerTool(

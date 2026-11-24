@@ -4,6 +4,7 @@ import type {
   HarvestList,
   HarvestPatch,
   HarvestView,
+  HealthIssuePatch,
   HealthIssueView,
   ImportPreview,
   MoveResult,
@@ -108,6 +109,15 @@ export function useAddTreatment(id: string) {
   return useMutation({
     mutationFn: ({ issueId, ...input }: { issueId: string; what: string; at?: string; note?: string }) =>
       apiFetch<{ id: string }>(`${base(id)}/health-issues/${issueId}/treatments`, { method: "POST", json: input }),
+    onSettled: () => refresh(qc, id),
+  });
+}
+
+export function usePatchIssue(id: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ issueId, ...patch }: HealthIssuePatch & { issueId: string }) =>
+      apiFetch(`${base(id)}/health-issues/${issueId}`, { method: "PATCH", json: patch }),
     onSettled: () => refresh(qc, id),
   });
 }

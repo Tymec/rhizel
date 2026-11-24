@@ -13,7 +13,7 @@ import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { scopeTimeline } from "../care/timeline.js";
 import { timezoneFor } from "../settings/service.js";
-import { addCount, createBatch, getBatchView, graduate, listBatches, setBatchStatus } from "./batches.js";
+import { addCount, createBatch, getBatchView, graduate, listBatches, patchBatch } from "./batches.js";
 import { createVessel, getVesselView, listVessels, patchVessel } from "./vessels.js";
 
 const IdParams = z.object({ id: z.uuid() });
@@ -45,7 +45,7 @@ export const propagationRoutes: FastifyPluginAsyncZod = async (app) => {
     return reply.code(201).send(await createBatch(db, req.body, { today: todayIn(zone) }, zone));
   });
   app.patch("/api/seed-batches/:id", { schema: { params: IdParams, body: SeedBatchPatchSchema } }, async (req) =>
-    setBatchStatus(db, req.params.id, req.body.status, await tz()),
+    patchBatch(db, req.params.id, req.body, await tz()),
   );
   app.post("/api/seed-batches/:id/counts", { schema: { params: IdParams, body: BatchCountSchema } }, async (req) =>
     addCount(db, req.params.id, req.body, await tz()),

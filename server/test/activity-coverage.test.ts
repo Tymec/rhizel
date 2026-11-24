@@ -342,6 +342,12 @@ const CASES: Record<string, Case> = {
     url: (i) => `/api/plants/${i.id}/health-issues/${i.issue}/treatments/${i.entry}`,
     expect: ["treatment.delete"],
   },
+  "PATCH /api/plants/:id/health-issues/:issueId": {
+    setup: withIssue,
+    url: (i) => `/api/plants/${i.id}/health-issues/${i.issue}`,
+    body: { severity: "high" },
+    expect: ["health_issue.update"],
+  },
   "POST /api/plants/:id/health-issues/:issueId/resolve": {
     setup: withIssue,
     url: (i) => `/api/plants/${i.id}/health-issues/${i.issue}/resolve`,

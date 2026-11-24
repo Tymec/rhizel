@@ -3,6 +3,7 @@ import {
   HarvestInputSchema,
   HarvestPatchSchema,
   HealthIssueInputSchema,
+  HealthIssuePatchSchema,
   HealthScoreInputSchema,
   JournalInputSchema,
   JournalPatchSchema,
@@ -33,6 +34,7 @@ import {
   listHealthIssues,
   listHealthScores,
   patchHarvest,
+  patchHealthIssue,
   patchJournal,
   resolveIssue,
   restoreJournal,
@@ -94,6 +96,11 @@ export const plantRoutes: FastifyPluginAsyncZod = async (app) => {
   );
   app.get("/api/plants/:id/health-issues", { schema: { params: IdParams } }, async (req) =>
     listHealthIssues(db, req.params.id),
+  );
+  app.patch(
+    "/api/plants/:id/health-issues/:issueId",
+    { schema: { params: IssueParams, body: HealthIssuePatchSchema } },
+    async (req) => patchHealthIssue(db, req.params.id, req.params.issueId, req.body),
   );
   app.post(
     "/api/plants/:id/health-issues/:issueId/treatments",

@@ -13,6 +13,7 @@ import { Skeleton } from "../components/Skeleton";
 import { Stepper } from "../components/Stepper";
 import { useToast } from "../components/Toast";
 import { strings } from "../strings";
+import { BatchEditForm } from "./BatchEdit";
 
 export function Batch() {
   const { id = "" } = useParams();
@@ -22,7 +23,7 @@ export function Batch() {
   const iconOf = useSpeciesIcons();
   const status = useSingleFlight(useSetBatchStatus(id));
   const toast = useToast();
-  const [sheet, setSheet] = useState<"count" | "photo" | null>(null);
+  const [sheet, setSheet] = useState<"count" | "photo" | "edit" | null>(null);
   if (!batch.data)
     return batch.error ? <p className="page muted">{errorText(batch.error)}</p> : <Skeleton kind="page" />;
   const b = batch.data;
@@ -88,6 +89,9 @@ export function Batch() {
       <button type="button" className="button-soft" onClick={() => setSheet("photo")}>
         {strings.propagation.addPhoto}
       </button>
+      <button type="button" className="button-soft" onClick={() => setSheet("edit")}>
+        {strings.batch.edit}
+      </button>
       <button
         type="button"
         className="link-button"
@@ -101,6 +105,9 @@ export function Batch() {
         {b.status === "active" ? strings.batch.markDone : strings.batch.reopen}
       </button>
 
+      <Sheet open={sheet === "edit"} title={strings.batch.edit} sub={common} onClose={() => setSheet(null)}>
+        {sheet === "edit" && <BatchEditForm b={b} onDone={() => setSheet(null)} />}
+      </Sheet>
       <Sheet open={sheet === "count"} title={strings.batch.logCount} sub={common} onClose={() => setSheet(null)}>
         {sheet === "count" && <CountForm id={b.id} sown={b.sown_count} last={last} onDone={() => setSheet(null)} />}
       </Sheet>
