@@ -42,7 +42,11 @@ export function SaveForm<T>({ initial, onSave, onSaved, render, submitLabel, can
     }
   }
 
-  const label = saving ? strings.actions.saving : error ? strings.actions.tryAgain : (submitLabel ?? strings.actions.save);
+  const label = saving
+    ? strings.actions.saving
+    : error
+      ? strings.actions.tryAgain
+      : (submitLabel ?? strings.actions.save);
   return (
     <form className="form" onSubmit={submit} noValidate>
       {render(values, setValues)}

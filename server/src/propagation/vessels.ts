@@ -1,11 +1,11 @@
 import type { VesselInput, VesselPatch, VesselView } from "@hydrocore/shared";
 import { and, asc, count, eq, inArray, isNull, ne, type SQL } from "drizzle-orm";
+import { changes, record } from "../activity/record.js";
 import { ensureTemplateRules } from "../care/rules.js";
 import type { Db } from "../db/client.js";
 import { location, placement, seedBatch, vessel } from "../db/schema.js";
 import { ConflictError, HttpError, NotFoundError } from "../errors.js";
 import type { Executor } from "../places/service.js";
-import { changes, record } from "../activity/record.js";
 
 type VesselRow = typeof vessel.$inferSelect;
 
@@ -56,7 +56,10 @@ export async function getVesselView(tx: Executor, id: string): Promise<VesselVie
   return (await toVesselViews(tx, [row]))[0]!;
 }
 
-export async function listVessels(db: Db, q: { location_id?: string; include_archived?: "true" | "false" }): Promise<VesselView[]> {
+export async function listVessels(
+  db: Db,
+  q: { location_id?: string; include_archived?: "true" | "false" },
+): Promise<VesselView[]> {
   const filters: SQL[] = [];
   if (q.location_id) filters.push(eq(vessel.locationId, q.location_id));
   if (q.include_archived !== "true") filters.push(ne(vessel.status, "archived"));
@@ -76,7 +79,12 @@ export async function createVessel(db: Db, input: VesselInput): Promise<VesselVi
       .values({ locationId: input.location_id, name: input.name, kind: input.kind, medium: input.medium })
       .returning();
     await ensureTemplateRules(tx, { type: "vessel", id: row!.id });
-    await record(tx, { action: "vessel.create", target: { type: "vessel", id: row!.id, label: row!.name }, placeId: row!.locationId, data: { kind: row!.kind, medium: row!.medium } });
+    await record(tx, {
+      action: "vessel.create",
+      target: { type: "vessel", id: row!.id, label: row!.name },
+      placeId: row!.locationId,
+      data: { kind: row!.kind, medium: row!.medium },
+    });
     return (await toVesselViews(tx, [row!]))[0]!;
   });
 }
@@ -101,9 +109,21 @@ export async function patchVessel(db: Db, id: string, input: VesselPatch): Promi
       })
       .where(eq(vessel.id, id));
     const view = await getVesselView(tx, id);
-    const before = { location_id: old.locationId, name: old.name, kind: old.kind, medium: old.medium, status: old.status };
+    const before = {
+      location_id: old.locationId,
+      name: old.name,
+      kind: old.kind,
+      medium: old.medium,
+      status: old.status,
+    };
     const diff = changes(before, { ...before, ...input }, ["location_id", "name", "kind", "medium", "status"]);
-    if (diff) await record(tx, { action: "vessel.update", target: { type: "vessel", id, label: view.name }, placeId: view.location_id, data: { changes: diff } });
+    if (diff)
+      await record(tx, {
+        action: "vessel.update",
+        target: { type: "vessel", id, label: view.name },
+        placeId: view.location_id,
+        data: { changes: diff },
+      });
     return view;
   });
 }

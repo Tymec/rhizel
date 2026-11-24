@@ -1,10 +1,10 @@
 import { daysBetween, type PlantView, relTime, type SystemView, type VesselView } from "@hydrocore/shared";
-import { type CareSummary, useCareSummary } from "../api/careQueries";
-import { kindLabel, useToday } from "../components/care/careWords";
 import { type CSSProperties, useState } from "react";
 import { Link } from "react-router";
+import { type CareSummary, useCareSummary } from "../api/careQueries";
 import { useCreateLocation, useLocations, usePlants, useSpeciesIcons, useSystems, useVessels } from "../api/queries";
 import { useSingleFlight } from "../api/singleFlight";
+import { kindLabel, useToday } from "../components/care/careWords";
 import { TextField } from "../components/fields";
 import { Icon } from "../components/icons";
 import { Panel } from "../components/kit";
@@ -17,11 +17,20 @@ import { strings } from "../strings";
 import { useWide } from "../useWide";
 
 /** Plants per site key, for the lid maps. */
-export function occupantsBySite(plants: PlantView[] | undefined, systemId: string, iconOf: ReturnType<typeof useSpeciesIcons>) {
+export function occupantsBySite(
+  plants: PlantView[] | undefined,
+  systemId: string,
+  iconOf: ReturnType<typeof useSpeciesIcons>,
+) {
   const out: Record<string, Occupant[]> = {};
   for (const p of plants ?? []) {
     if (p.placement?.type !== "site" || p.placement.system_id !== systemId) continue;
-    (out[p.placement.site_key] ??= []).push({ id: p.id, name: p.name, icon: iconOf(p.species.id), photoUrl: p.photo_thumb });
+    (out[p.placement.site_key] ??= []).push({
+      id: p.id,
+      name: p.name,
+      icon: iconOf(p.species.id),
+      photoUrl: p.photo_thumb,
+    });
   }
   return out;
 }
@@ -43,10 +52,23 @@ function status(s: SystemView, sum: Sum, today: string): { tone: "ok" | "warn" |
   return careLine(sum, today);
 }
 
-const readingLine = (sum: Sum) => (sum?.reading ? strings.care.readingLine(sum.reading.ph, sum.reading.ec, relTime(sum.reading.time)) : strings.places.noReadings);
+const readingLine = (sum: Sum) =>
+  sum?.reading
+    ? strings.care.readingLine(sum.reading.ph, sum.reading.ec, relTime(sum.reading.time))
+    : strings.places.noReadings;
 
 /** Uniform card: a 96 px square map, then four lined-up lines (UI design §6.4). */
-function PlaceCard({ s, plants, iconOf, sum }: { s: SystemView; plants: PlantView[] | undefined; iconOf: ReturnType<typeof useSpeciesIcons>; sum: Sum }) {
+function PlaceCard({
+  s,
+  plants,
+  iconOf,
+  sum,
+}: {
+  s: SystemView;
+  plants: PlantView[] | undefined;
+  iconOf: ReturnType<typeof useSpeciesIcons>;
+  sum: Sum;
+}) {
   const occupants = occupantsBySite(plants, s.id, iconOf);
   const active = s.sites.filter((x) => x.status === "active").map((x) => x.site_key);
   const soil = s.type === "soil_pot";
@@ -73,7 +95,9 @@ function PlaceCard({ s, plants, iconOf, sum }: { s: SystemView; plants: PlantVie
           {strings.systemTypes[s.type]}
           {volume ? ` · ${strings.places.litres(volume)}` : ""}
         </span>
-        <span className="ellipsis muted tabular">{soil ? strings.places.plantCount(here.length) : readingLine(sum)}</span>
+        <span className="ellipsis muted tabular">
+          {soil ? strings.places.plantCount(here.length) : readingLine(sum)}
+        </span>
         <span className={`ellipsis place-card-status tone-${st.tone}`}>{st.text}</span>
       </span>
     </Link>
@@ -81,7 +105,17 @@ function PlaceCard({ s, plants, iconOf, sum }: { s: SystemView; plants: PlantVie
 }
 
 /** A propagation vessel in a room panel: same card shape, tagged "Vessel" (UI design §11.5). */
-function VesselCard({ v, plants, iconOf, sum }: { v: VesselView; plants: PlantView[] | undefined; iconOf: ReturnType<typeof useSpeciesIcons>; sum: Sum }) {
+function VesselCard({
+  v,
+  plants,
+  iconOf,
+  sum,
+}: {
+  v: VesselView;
+  plants: PlantView[] | undefined;
+  iconOf: ReturnType<typeof useSpeciesIcons>;
+  sum: Sum;
+}) {
   const today = useToday();
   const st = careLine(sum, today);
   const here = (plants ?? []).filter((p) => p.placement?.type === "vessel" && p.placement.vessel_id === v.id);
@@ -165,7 +199,12 @@ export function Places() {
             {strings.places.addRoom}
           </button>
         ) : (
-          <button type="button" className="square-button" aria-label={strings.places.addRoom} onClick={() => setAdding(true)}>
+          <button
+            type="button"
+            className="square-button"
+            aria-label={strings.places.addRoom}
+            onClick={() => setAdding(true)}
+          >
             <Icon name="plus" size={20} />
           </button>
         )}
@@ -211,10 +250,22 @@ export function Places() {
                 ) : (
                   <div className="place-cards">
                     {sys.map((s) => (
-                      <PlaceCard key={s.id} s={s} plants={plants.data} iconOf={iconOf} sum={care.data?.[`system:${s.id}`]} />
+                      <PlaceCard
+                        key={s.id}
+                        s={s}
+                        plants={plants.data}
+                        iconOf={iconOf}
+                        sum={care.data?.[`system:${s.id}`]}
+                      />
                     ))}
                     {ves.map((v) => (
-                      <VesselCard key={v.id} v={v} plants={plants.data} iconOf={iconOf} sum={care.data?.[`vessel:${v.id}`]} />
+                      <VesselCard
+                        key={v.id}
+                        v={v}
+                        plants={plants.data}
+                        iconOf={iconOf}
+                        sum={care.data?.[`vessel:${v.id}`]}
+                      />
                     ))}
                   </div>
                 )}
@@ -223,7 +274,11 @@ export function Places() {
           );
         })}
       </div>
-      <Sheet open={adding} title={strings.places.addRoom} onClose={() => (setAdding(false), setDraft({ name: "", error: null }))}>
+      <Sheet
+        open={adding}
+        title={strings.places.addRoom}
+        onClose={() => (setAdding(false), setDraft({ name: "", error: null }))}
+      >
         {adding && <AddRoomForm initial={draft.name} error={draft.error} onSave={saveRoom} />}
       </Sheet>
     </section>

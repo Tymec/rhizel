@@ -29,7 +29,13 @@ export const RackPatchSchema = z.object({
 });
 export const RackQuerySchema = z.object({ location_id: z.uuid().optional() });
 
-export type Rack = { id: string; location_id: string; name: string; dims_cm: z.infer<typeof DimsCmSchema> | null; created_at: string };
+export type Rack = {
+  id: string;
+  location_id: string;
+  name: string;
+  dims_cm: z.infer<typeof DimsCmSchema> | null;
+  created_at: string;
+};
 
 export const SystemInputSchema = z.object({
   location_id: z.uuid(),

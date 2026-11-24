@@ -1,4 +1,13 @@
-import { type DeviceView, HHMM, type HeartbeatInput, type HeartbeatView, inQuietHours, SETTINGS_DEFAULTS, type TargetView, type Topics } from "@hydrocore/shared";
+import {
+  type DeviceView,
+  type HeartbeatInput,
+  type HeartbeatView,
+  HHMM,
+  inQuietHours,
+  SETTINGS_DEFAULTS,
+  type TargetView,
+  type Topics,
+} from "@hydrocore/shared";
 import { type ReactNode, useEffect, useId, useState } from "react";
 import { usePatchSettings, useSettings } from "../../api/careQueries";
 import {
@@ -62,7 +71,8 @@ function WhenCard() {
   const save = usePatchSettings();
   const toast = useToast();
   const s = settings.data;
-  const patch = (p: Parameters<typeof save.mutate>[0]) => save.mutate(p, { onError: (err) => toast.show(errorText(err)) });
+  const patch = (p: Parameters<typeof save.mutate>[0]) =>
+    save.mutate(p, { onError: (err) => toast.show(errorText(err)) });
   if (!s) return <Skeleton kind="rows" rows={3} />;
   const digest = s.digest_time ?? null;
   // null = off for both.
@@ -73,27 +83,58 @@ function WhenCard() {
       <div className="notify-line">
         <b className="notify-line-label">{T.digest}</b>
         {digest !== null && <TimeField label={T.digestTime} value={digest} onSave={(v) => patch({ digest_time: v })} />}
-        <Switch label={T.digest} on={digest !== null} onChange={(on) => patch({ digest_time: on ? SETTINGS_DEFAULTS.digest_time : null })} />
+        <Switch
+          label={T.digest}
+          on={digest !== null}
+          onChange={(on) => patch({ digest_time: on ? SETTINGS_DEFAULTS.digest_time : null })}
+        />
       </div>
-      {digest !== null && quiet && inQuietHours(digest, quiet) && <p className="notify-note">{T.digestWaits(quiet.to)}</p>}
+      {digest !== null && quiet && inQuietHours(digest, quiet) && (
+        <p className="notify-note">{T.digestWaits(quiet.to)}</p>
+      )}
       <div className="notify-line">
         <b className="notify-line-label">{T.quietHours}</b>
         {quiet && (
           <span className="notify-times">
-            <TimeField label={T.quietFrom} value={quiet.from} onSave={(v) => patch({ quiet_hours: { ...quiet, from: v } })} />
+            <TimeField
+              label={T.quietFrom}
+              value={quiet.from}
+              onSave={(v) => patch({ quiet_hours: { ...quiet, from: v } })}
+            />
             <span className="muted">–</span>
-            <TimeField label={T.quietUntil} value={quiet.to} onSave={(v) => patch({ quiet_hours: { ...quiet, to: v } })} />
+            <TimeField
+              label={T.quietUntil}
+              value={quiet.to}
+              onSave={(v) => patch({ quiet_hours: { ...quiet, to: v } })}
+            />
           </span>
         )}
-        <Switch label={T.quietHours} on={quiet !== null} onChange={(on) => patch({ quiet_hours: on ? SETTINGS_DEFAULTS.quiet_hours : null })} />
+        <Switch
+          label={T.quietHours}
+          on={quiet !== null}
+          onChange={(on) => patch({ quiet_hours: on ? SETTINGS_DEFAULTS.quiet_hours : null })}
+        />
       </div>
       <div className="notify-line">
         <span className="notify-line-label">
           <b>{T.lateAfter}</b>
           <small className="muted">{T.lateHint}</small>
         </span>
-        {late !== null && <MiniStepper label={T.lateAfter} value={late} min={1} max={30} format={T.days} onChange={(v) => patch({ escalate_after_days: v })} />}
-        <Switch label={T.lateAfter} on={late !== null} onChange={(on) => patch({ escalate_after_days: on ? SETTINGS_DEFAULTS.escalate_after_days : null })} />
+        {late !== null && (
+          <MiniStepper
+            label={T.lateAfter}
+            value={late}
+            min={1}
+            max={30}
+            format={T.days}
+            onChange={(v) => patch({ escalate_after_days: v })}
+          />
+        )}
+        <Switch
+          label={T.lateAfter}
+          on={late !== null}
+          onChange={(on) => patch({ escalate_after_days: on ? SETTINGS_DEFAULTS.escalate_after_days : null })}
+        />
       </div>
     </section>
   );
@@ -182,7 +223,13 @@ function TopicChips({ topics, onChange }: { topics: Topics; onChange: (t: Topics
         {chips.map(([t, label]) => {
           const on = topics.includes(t);
           return (
-            <button key={t} type="button" className="topic-chip" aria-pressed={on} onClick={() => onChange(toggleTopic(topics, t))}>
+            <button
+              key={t}
+              type="button"
+              className="topic-chip"
+              aria-pressed={on}
+              onClick={() => onChange(toggleTopic(topics, t))}
+            >
               {on && <Icon name="check" size={15} />}
               {label}
             </button>
@@ -206,7 +253,9 @@ function Field({ label, children, hint }: { label: string; children: (id: string
   );
 }
 
-const statusSub = (r: ReturnType<typeof lastResult>) => <span className={r.tone === "bad" ? "danger-text" : undefined}>{r.detail ?? r.line}</span>;
+const statusSub = (r: ReturnType<typeof lastResult>) => (
+  <span className={r.tone === "bad" ? "danger-text" : undefined}>{r.detail ?? r.line}</span>
+);
 
 // ── Devices ─────────────────────────────────────────────────────────────
 
@@ -221,10 +270,24 @@ function Devices({ devices, publicKey, tz }: { devices: DeviceView[]; publicKey:
       <section aria-label={T.devices} className="kit-card">
         {!devices.some((d) => d.id === mine) && <ThisDeviceRow publicKey={publicKey} />}
         {devices.map((d) => (
-          <ChannelRow key={d.id} title={name(d)} tone={lastResult(d.status, true, tz).tone} line={`${receivesText(d.topics)} · ${lastResult(d.status, true, tz).line}`} onClick={() => setOpenId(d.id)} />
+          <ChannelRow
+            key={d.id}
+            title={name(d)}
+            tone={lastResult(d.status, true, tz).tone}
+            line={`${receivesText(d.topics)} · ${lastResult(d.status, true, tz).line}`}
+            onClick={() => setOpenId(d.id)}
+          />
         ))}
       </section>
-      {opened && <DeviceSheet device={opened} title={name(opened)} isThis={opened.id === mine} tz={tz} onClose={() => setOpenId(null)} />}
+      {opened && (
+        <DeviceSheet
+          device={opened}
+          title={name(opened)}
+          isThis={opened.id === mine}
+          tz={tz}
+          onClose={() => setOpenId(null)}
+        />
+      )}
     </>
   );
 }
@@ -232,7 +295,8 @@ function Devices({ devices, publicKey, tz }: { devices: DeviceView[]; publicKey:
 /** The label, plus "this device", or the day it was added when another device has the same label. */
 function deviceName(d: DeviceView, all: DeviceView[], mine: string | null, tz: string): string {
   if (d.id === mine) return `${d.label} · ${T.thisOne}`;
-  if (all.some((o) => o.id !== d.id && o.label === d.label)) return `${d.label} · ${T.added(dayText(d.created_at, tz))}`;
+  if (all.some((o) => o.id !== d.id && o.label === d.label))
+    return `${d.label} · ${T.added(dayText(d.created_at, tz))}`;
   return d.label;
 }
 
@@ -259,10 +323,29 @@ function ThisDeviceRow({ publicKey }: { publicKey: string }) {
       setBusy(false);
     }
   };
-  return <ChannelRow title={T.thisDevice} tone="off" line={busy ? strings.actions.saving : T.turnOn} onClick={busy ? undefined : () => void turnOn()} />;
+  return (
+    <ChannelRow
+      title={T.thisDevice}
+      tone="off"
+      line={busy ? strings.actions.saving : T.turnOn}
+      onClick={busy ? undefined : () => void turnOn()}
+    />
+  );
 }
 
-function DeviceSheet({ device, title, isThis, tz, onClose }: { device: DeviceView; title: string; isThis: boolean; tz: string; onClose: () => void }) {
+function DeviceSheet({
+  device,
+  title,
+  isThis,
+  tz,
+  onClose,
+}: {
+  device: DeviceView;
+  title: string;
+  isThis: boolean;
+  tz: string;
+  onClose: () => void;
+}) {
   const setTopics = useDeviceTopics();
   const test = useTestDevice();
   const remove = useRemoveDevice();
@@ -271,7 +354,10 @@ function DeviceSheet({ device, title, isThis, tz, onClose }: { device: DeviceVie
   const choose = (t: Topics) => {
     const before = topics;
     setLocal(t);
-    setTopics.mutate({ id: device.id, topics: t }, { onError: (err) => (setLocal(before), toast.show(errorText(err))) });
+    setTopics.mutate(
+      { id: device.id, topics: t },
+      { onError: (err) => (setLocal(before), toast.show(errorText(err))) },
+    );
   };
   return (
     <Sheet
@@ -280,7 +366,17 @@ function DeviceSheet({ device, title, isThis, tz, onClose }: { device: DeviceVie
       sub={statusSub(lastResult(device.status, true, tz))}
       onClose={onClose}
       footer={
-        <button type="button" className="button-soft" disabled={test.isPending} onClick={() => test.mutate(device.id, { onSuccess: () => toast.show(T.testSent), onError: (err) => toast.show(errorText(err)) })}>
+        <button
+          type="button"
+          className="button-soft"
+          disabled={test.isPending}
+          onClick={() =>
+            test.mutate(device.id, {
+              onSuccess: () => toast.show(T.testSent),
+              onError: (err) => toast.show(errorText(err)),
+            })
+          }
+        >
           {T.sendTest}
         </button>
       }
@@ -319,7 +415,12 @@ function Services({ targets, available, tz }: { targets: TargetView[]; available
       <GroupLabel
         action={
           available && (
-            <button type="button" className="link-button settings-add" aria-label={T.addService} onClick={() => setOpen("new")}>
+            <button
+              type="button"
+              className="link-button settings-add"
+              aria-label={T.addService}
+              onClick={() => setOpen("new")}
+            >
               <Icon name="plus" size={16} />
               {T.add}
             </button>
@@ -340,10 +441,20 @@ function Services({ targets, available, tz }: { targets: TargetView[]; available
         {available && !targets.length && <p className="notify-empty muted">{T.noServices}</p>}
         {targets.map((t) => {
           const r = lastResult(t.status, t.enabled, tz);
-          return <ChannelRow key={t.id} title={t.name} tone={r.tone} line={`${receivesText(t.topics)} · ${r.line}`} onClick={() => setOpen(t.id)} />;
+          return (
+            <ChannelRow
+              key={t.id}
+              title={t.name}
+              tone={r.tone}
+              line={`${receivesText(t.topics)} · ${r.line}`}
+              onClick={() => setOpen(t.id)}
+            />
+          );
         })}
       </section>
-      {(open === "new" || opened) && <ServiceSheet key={open} target={opened ?? null} tz={tz} onClose={() => setOpen(null)} />}
+      {(open === "new" || opened) && (
+        <ServiceSheet key={open} target={opened ?? null} tz={tz} onClose={() => setOpen(null)} />
+      )}
     </>
   );
 }
@@ -363,7 +474,8 @@ function ServiceSheet({ target, tz, onClose }: { target: TargetView | null; tz: 
   const done = () => (toast.show(T.saved), onClose());
 
   const save = () => {
-    if (!target) return add.mutate({ name: name.trim(), url: url.trim(), topics, enabled }, { onSuccess: done, onError: fail });
+    if (!target)
+      return add.mutate({ name: name.trim(), url: url.trim(), topics, enabled }, { onSuccess: done, onError: fail });
     const changes = {
       ...(name.trim() !== target.name && { name: name.trim() }),
       ...(url.trim() && { url: url.trim() }),
@@ -383,11 +495,21 @@ function ServiceSheet({ target, tz, onClose }: { target: TargetView | null; tz: 
       footer={
         <div className="sheet-buttons">
           {target && (
-            <button type="button" className="button-soft" disabled={test.isPending} onClick={() => test.mutate(target.id, { onSuccess: () => toast.show(T.testSent), onError: fail })}>
+            <button
+              type="button"
+              className="button-soft"
+              disabled={test.isPending}
+              onClick={() => test.mutate(target.id, { onSuccess: () => toast.show(T.testSent), onError: fail })}
+            >
               {T.sendTest}
             </button>
           )}
-          <button type="button" className="button-primary" disabled={busy || !name.trim() || (!target && !url.trim())} onClick={save}>
+          <button
+            type="button"
+            className="button-primary"
+            disabled={busy || !name.trim() || (!target && !url.trim())}
+            onClick={save}
+          >
             {strings.actions.save}
           </button>
         </div>
@@ -400,7 +522,9 @@ function ServiceSheet({ target, tz, onClose }: { target: TargetView | null; tz: 
             <Switch label={T.on(target.name)} on={enabled} onChange={setEnabled} autoFocus />
           </div>
         )}
-        <Field label={T.name}>{(id) => <input id={id} value={name} maxLength={60} onChange={(e) => setName(e.target.value)} />}</Field>
+        <Field label={T.name}>
+          {(id) => <input id={id} value={name} maxLength={60} onChange={(e) => setName(e.target.value)} />}
+        </Field>
         <Field
           label={T.appriseLink}
           hint={
@@ -412,7 +536,16 @@ function ServiceSheet({ target, tz, onClose }: { target: TargetView | null; tz: 
             </>
           }
         >
-          {(id) => <input id={id} value={url} autoComplete="off" spellCheck={false} placeholder={target ? T.savedReplace : "gotifys://host/token"} onChange={(e) => setUrl(e.target.value)} />}
+          {(id) => (
+            <input
+              id={id}
+              value={url}
+              autoComplete="off"
+              spellCheck={false}
+              placeholder={target ? T.savedReplace : "gotifys://host/token"}
+              onChange={(e) => setUrl(e.target.value)}
+            />
+          )}
         </Field>
         <TopicChips topics={topics} onChange={setTopics} />
         {target && (
@@ -420,7 +553,9 @@ function ServiceSheet({ target, tz, onClose }: { target: TargetView | null; tz: 
             type="button"
             className="link-button danger-text sheet-remove"
             disabled={remove.isPending}
-            onClick={() => remove.mutate(target.id, { onSuccess: () => (toast.show(T.removed), onClose()), onError: fail })}
+            onClick={() =>
+              remove.mutate(target.id, { onSuccess: () => (toast.show(T.removed), onClose()), onError: fail })
+            }
           >
             {T.removeService}
           </button>
@@ -435,12 +570,18 @@ function ServiceSheet({ target, tz, onClose }: { target: TargetView | null; tz: 
 function Heartbeat({ hb, tz }: { hb: HeartbeatView; tz: string }) {
   const [open, setOpen] = useState(false);
   const r = lastResult(hb.status, hb.enabled, tz);
-  const last = r.tone === "bad" ? T.lastPingFailed : hb.status.ok_at ? T.lastPing(whenText(hb.status.ok_at, tz)) : T.nothingYet;
+  const last =
+    r.tone === "bad" ? T.lastPingFailed : hb.status.ok_at ? T.lastPing(whenText(hb.status.ok_at, tz)) : T.nothingYet;
   return (
     <>
       <GroupLabel>{T.heartbeat}</GroupLabel>
       <section aria-label={T.heartbeat} className="kit-card">
-        <ChannelRow title={hb.host ?? T.notSetUp} tone={hb.enabled ? r.tone : "off"} line={hb.enabled ? `${T.everyLine(hb.every_min)} · ${last}` : T.heartbeatOff} onClick={() => setOpen(true)} />
+        <ChannelRow
+          title={hb.host ?? T.notSetUp}
+          tone={hb.enabled ? r.tone : "off"}
+          line={hb.enabled ? `${T.everyLine(hb.every_min)} · ${last}` : T.heartbeatOff}
+          onClick={() => setOpen(true)}
+        />
       </section>
       {open && <HeartbeatSheet hb={hb} tz={tz} onClose={() => setOpen(false)} />}
     </>
@@ -455,7 +596,12 @@ function HeartbeatSheet({ hb, tz, onClose }: { hb: HeartbeatView; tz: string; on
   const [url, setUrl] = useState("");
   const [failUrl, setFailUrl] = useState("");
   const [clearFail, setClearFail] = useState(false);
-  const [n, setN] = useState({ every_min: hb.every_min, timeout_s: hb.timeout_s, retries: hb.retries, retry_delay_s: hb.retry_delay_s });
+  const [n, setN] = useState({
+    every_min: hb.every_min,
+    timeout_s: hb.timeout_s,
+    retries: hb.retries,
+    retry_delay_s: hb.retry_delay_s,
+  });
   const set = (k: keyof typeof n) => (v: number) => setN((o) => ({ ...o, [k]: v }));
   const fail = (err: unknown) => toast.show(errorText(err));
 
@@ -477,10 +623,20 @@ function HeartbeatSheet({ hb, tz, onClose }: { hb: HeartbeatView; tz: string; on
       onClose={onClose}
       footer={
         <div className="sheet-buttons">
-          <button type="button" className="button-soft" disabled={!hb.host || ping.isPending} onClick={() => ping.mutate(undefined, { onSuccess: () => toast.show(T.pinged), onError: fail })}>
+          <button
+            type="button"
+            className="button-soft"
+            disabled={!hb.host || ping.isPending}
+            onClick={() => ping.mutate(undefined, { onSuccess: () => toast.show(T.pinged), onError: fail })}
+          >
             {T.pingNow}
           </button>
-          <button type="button" className="button-primary" disabled={save.isPending || (enabled && !hb.host && !url.trim())} onClick={submit}>
+          <button
+            type="button"
+            className="button-primary"
+            disabled={save.isPending || (enabled && !hb.host && !url.trim())}
+            onClick={submit}
+          >
             {strings.actions.save}
           </button>
         </div>
@@ -491,11 +647,29 @@ function HeartbeatSheet({ hb, tz, onClose }: { hb: HeartbeatView; tz: string; on
           <b className="notify-line-label">{T.onShort}</b>
           <Switch label={T.on(T.heartbeat)} on={enabled} onChange={setEnabled} autoFocus={!!hb.host} />
         </div>
-        <Field label={T.link}>{(id) => <input id={id} type="url" value={url} autoComplete="off" placeholder={hb.host ? T.savedReplace : "https://hc-ping.com/…"} onChange={(e) => setUrl(e.target.value)} />}</Field>
+        <Field label={T.link}>
+          {(id) => (
+            <input
+              id={id}
+              type="url"
+              value={url}
+              autoComplete="off"
+              placeholder={hb.host ? T.savedReplace : "https://hc-ping.com/…"}
+              onChange={(e) => setUrl(e.target.value)}
+            />
+          )}
+        </Field>
         <Field label={T.failLink}>
           {(id) => (
             <span className="notify-inline">
-              <input id={id} type="url" value={failUrl} autoComplete="off" placeholder={hb.fail_set && !clearFail ? T.savedReplace : "https://hc-ping.com/…/fail"} onChange={(e) => setFailUrl(e.target.value)} />
+              <input
+                id={id}
+                type="url"
+                value={failUrl}
+                autoComplete="off"
+                placeholder={hb.fail_set && !clearFail ? T.savedReplace : "https://hc-ping.com/…/fail"}
+                onChange={(e) => setFailUrl(e.target.value)}
+              />
               {hb.fail_set && !clearFail && (
                 <button type="button" className="link-button" onClick={() => (setClearFail(true), setFailUrl(""))}>
                   {T.clearFailLink}
@@ -506,19 +680,48 @@ function HeartbeatSheet({ hb, tz, onClose }: { hb: HeartbeatView; tz: string; on
         </Field>
         <div className="notify-line notify-line-flat">
           <b className="notify-line-label">{T.every}</b>
-          <MiniStepper label={T.every} value={n.every_min} min={1} max={60} format={T.minutes} onChange={set("every_min")} />
+          <MiniStepper
+            label={T.every}
+            value={n.every_min}
+            min={1}
+            max={60}
+            format={T.minutes}
+            onChange={set("every_min")}
+          />
         </div>
         <details className="notify-more">
           <summary>{T.moreOptions}</summary>
           <div className="stack-tight">
             <MoreLine label={T.timeout} hint={T.timeoutHint}>
-              <MiniStepper label={T.timeout} value={n.timeout_s} min={1} max={60} format={T.seconds} onChange={set("timeout_s")} />
+              <MiniStepper
+                label={T.timeout}
+                value={n.timeout_s}
+                min={1}
+                max={60}
+                format={T.seconds}
+                onChange={set("timeout_s")}
+              />
             </MoreLine>
             <MoreLine label={T.retries} hint={T.retriesHint}>
-              <MiniStepper label={T.retries} value={n.retries} min={0} max={5} format={String} onChange={set("retries")} />
+              <MiniStepper
+                label={T.retries}
+                value={n.retries}
+                min={0}
+                max={5}
+                format={String}
+                onChange={set("retries")}
+              />
             </MoreLine>
             <MoreLine label={T.retryDelay} hint={T.retryDelayHint}>
-              <MiniStepper label={T.retryDelay} value={n.retry_delay_s} min={1} max={300} step={n.retry_delay_s >= 60 ? 30 : 5} format={T.seconds} onChange={set("retry_delay_s")} />
+              <MiniStepper
+                label={T.retryDelay}
+                value={n.retry_delay_s}
+                min={1}
+                max={300}
+                step={n.retry_delay_s >= 60 ? 30 : 5}
+                format={T.seconds}
+                onChange={set("retry_delay_s")}
+              />
             </MoreLine>
           </div>
         </details>
@@ -545,4 +748,3 @@ function MoreLine({ label, hint, children }: { label: string; hint: string; chil
     </div>
   );
 }
-

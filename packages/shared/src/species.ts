@@ -1,7 +1,16 @@
 import { z } from "zod";
 
 /** Shared stage vocabulary (design §5.5, 07 §1b). Each species declares an ordered subset. */
-export const SPECIES_STAGES = ["germinating", "rooting", "seedling", "vegetative", "flowering", "fruiting", "growing", "dormant"] as const;
+export const SPECIES_STAGES = [
+  "germinating",
+  "rooting",
+  "seedling",
+  "vegetative",
+  "flowering",
+  "fruiting",
+  "growing",
+  "dormant",
+] as const;
 export type SpeciesStage = (typeof SPECIES_STAGES)[number];
 
 export const SPECIES_KINDS = ["hydro", "soil", "both"] as const;
@@ -26,7 +35,17 @@ export const ProfileSchema = z.object({
 export type Profile = z.infer<typeof ProfileSchema>;
 
 /** Plant type icons; each species names one. */
-export const PLANT_ICONS = ["pepper", "tomato", "berry", "herb", "leafy", "cactus", "foliage", "flower", "seedling"] as const;
+export const PLANT_ICONS = [
+  "pepper",
+  "tomato",
+  "berry",
+  "herb",
+  "leafy",
+  "cactus",
+  "foliage",
+  "flower",
+  "seedling",
+] as const;
 export type PlantIconName = (typeof PLANT_ICONS)[number];
 
 /** Ids that are routes in the UI ("new" is the Add species page). */
@@ -51,7 +70,11 @@ export const SpeciesSchema = z
     const allowed = new Set<string>([...species.stages, "default"]);
     for (const key of Object.keys(species.profiles)) {
       if (!allowed.has(key)) {
-        ctx.addIssue({ code: "custom", path: ["profiles", key], message: `"${key}" is not one of this species' stages` });
+        ctx.addIssue({
+          code: "custom",
+          path: ["profiles", key],
+          message: `"${key}" is not one of this species' stages`,
+        });
       }
     }
   });

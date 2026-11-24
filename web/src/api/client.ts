@@ -44,5 +44,9 @@ export async function apiFetch<T>(path: string, init: ApiInit = {}): Promise<T> 
     throw new ApiRequestError(res.status, code, message, issues);
   }
   // Not our JSON: a proxy error page, a gateway timeout, …
-  throw new ApiRequestError(res.status, res.status === 401 ? "unauthorized" : "internal", res.statusText || `HTTP ${res.status}`);
+  throw new ApiRequestError(
+    res.status,
+    res.status === 401 ? "unauthorized" : "internal",
+    res.statusText || `HTTP ${res.status}`,
+  );
 }

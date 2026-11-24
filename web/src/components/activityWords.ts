@@ -39,8 +39,10 @@ const WHAT: Record<ActivityAction, (d: D) => string> = {
   "plant.create": () => "Added plant",
   "plant.update": () => "Changed plant",
   "plant.move": (d) => `Moved → ${(d.to as { label?: string } | null)?.label ?? T.notPlaced}`,
-  "plant.stage": (d) => `Now ${stage((d.changes as D | undefined)?.stage ? ((d.changes as D).stage as unknown[])[1] : "")}`,
-  "plant.end": (d) => `Ended (${String(((d.changes as D | undefined)?.status as unknown[] | undefined)?.[1] ?? "").replace("_", " ")})`,
+  "plant.stage": (d) =>
+    `Now ${stage((d.changes as D | undefined)?.stage ? ((d.changes as D).stage as unknown[])[1] : "")}`,
+  "plant.end": (d) =>
+    `Ended (${String(((d.changes as D | undefined)?.status as unknown[] | undefined)?.[1] ?? "").replace("_", " ")})`,
   "harvest.add": (d) => `Harvest${d.count ? ` · ${d.count}` : ""}${d.weight_g ? ` · ${d.weight_g} g` : ""}`,
   "harvest.update": () => "Changed harvest",
   "harvest.delete": () => "Deleted harvest",
@@ -86,7 +88,8 @@ const WHAT: Record<ActivityAction, (d: D) => string> = {
 
 export const entryWhat = (e: ActivityEntry): string => (WHAT[e.action] ?? (() => e.action))(e.data);
 /** The row's line: "Logged Top up · DWC tote A". */
-export const entryLine = (e: ActivityEntry): string => (e.target ? `${entryWhat(e)} · ${e.target.label}` : entryWhat(e));
+export const entryLine = (e: ActivityEntry): string =>
+  e.target ? `${entryWhat(e)} · ${e.target.label}` : entryWhat(e);
 
 /** The automation's reason as one sentence: "pH 6.9 is above the target 5.8 – 6.3". */
 export function reasonText(r: D | null): string | null {
@@ -122,6 +125,13 @@ export function changeLines(d: D): string[] {
 /** Where a target opens in the app; null when it has no page. */
 export function targetPath(t: ActivityEntry["target"]): string | null {
   if (!t) return null;
-  const to: Record<string, string> = { plant: "/plants/", system: "/systems/", location: "/places/", vessel: "/vessels/", batch: "/batches/", species: "/settings/species/" };
+  const to: Record<string, string> = {
+    plant: "/plants/",
+    system: "/systems/",
+    location: "/places/",
+    vessel: "/vessels/",
+    batch: "/batches/",
+    species: "/settings/species/",
+  };
   return to[t.type] ? `${to[t.type]}${t.id}` : null;
 }

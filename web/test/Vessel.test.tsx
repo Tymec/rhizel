@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Vessel } from "../src/pages/Vessel";
 import { strings } from "../src/strings";
-import { ROOM, species, vessel, VESSEL_ID } from "./fixtures";
+import { ROOM, species, VESSEL_ID, vessel } from "./fixtures";
 import { mockApi, renderAt } from "./render";
 
 afterEach(() => vi.unstubAllGlobals());
@@ -27,7 +27,9 @@ describe("Vessel page", () => {
     await user.type(name, "Tray 2");
     await user.selectOptions(await screen.findByLabelText(strings.propagation.room), other.id);
     await user.click(screen.getByRole("button", { name: strings.actions.save }));
-    await waitFor(() => expect(calls.find((c) => c.method === "PATCH")?.body).toEqual({ name: "Tray 2", location_id: other.id }));
+    await waitFor(() =>
+      expect(calls.find((c) => c.method === "PATCH")?.body).toEqual({ name: "Tray 2", location_id: other.id }),
+    );
   });
 });
 
@@ -39,12 +41,42 @@ describe("Vessel page care", () => {
       "GET /api/seed-batches": [],
       "GET /api/plants": [],
       "GET /api/species": species,
-      "GET /api/care/status": [{ scope: { type: "vessel", id: VESSEL_ID, name: "Cube tray" }, kinds: [{ kind: "mist", rule_id: "r1", every_days: 1, learned: false, text: null, last_done: today, due: null, state: "soon" }] }],
-      "GET /api/care/rules": [{ id: "r1", scope_type: "vessel", scope_id: VESSEL_ID, kind: "mist", every_days: 1, learn: false, text: null, enabled: true, source: "template" }],
+      "GET /api/care/status": [
+        {
+          scope: { type: "vessel", id: VESSEL_ID, name: "Cube tray" },
+          kinds: [
+            {
+              kind: "mist",
+              rule_id: "r1",
+              every_days: 1,
+              learned: false,
+              text: null,
+              last_done: today,
+              due: null,
+              state: "soon",
+            },
+          ],
+        },
+      ],
+      "GET /api/care/rules": [
+        {
+          id: "r1",
+          scope_type: "vessel",
+          scope_id: VESSEL_ID,
+          kind: "mist",
+          every_days: 1,
+          learn: false,
+          text: null,
+          enabled: true,
+          source: "template",
+        },
+      ],
       [`GET /api/vessels/${VESSEL_ID}/timeline`]: [],
     });
     renderAt(<Vessel />, { path: "/vessels/:id", url: `/vessels/${VESSEL_ID}` });
     expect(await screen.findByRole("button", { name: /^Mist/ })).toBeInTheDocument();
-    expect(await screen.findByRole("region", { name: strings.reminders.title })).toHaveTextContent(strings.care.every(1));
+    expect(await screen.findByRole("region", { name: strings.reminders.title })).toHaveTextContent(
+      strings.care.every(1),
+    );
   });
 });

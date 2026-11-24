@@ -26,7 +26,11 @@ describe("apiFetch", () => {
   it("maps API errors", async () => {
     vi.stubGlobal(
       "fetch",
-      vi.fn().mockResolvedValue(jsonResponse(400, { error: { code: "invalid_input", message: "Name is required", issues: [1] } })),
+      vi
+        .fn()
+        .mockResolvedValue(
+          jsonResponse(400, { error: { code: "invalid_input", message: "Name is required", issues: [1] } }),
+        ),
     );
     const err = await apiFetch("/api/locations").catch((e: unknown) => e);
     expect(err).toBeInstanceOf(ApiRequestError);

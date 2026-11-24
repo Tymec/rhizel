@@ -1,13 +1,21 @@
-import type { BatchCount, BatchStatus, BatchView, GraduateInput, PlantView, Pretreatment, SeedBatchInput } from "@hydrocore/shared";
+import { randomUUID } from "node:crypto";
+import type {
+  BatchCount,
+  BatchStatus,
+  BatchView,
+  GraduateInput,
+  PlantView,
+  Pretreatment,
+  SeedBatchInput,
+} from "@hydrocore/shared";
 import { and, asc, count, desc, eq, inArray, type SQL } from "drizzle-orm";
+import { inGroup } from "../activity/context.js";
+import { changes, placeOf, record } from "../activity/record.js";
 import type { Db } from "../db/client.js";
 import { batchCount, plant, seedBatch } from "../db/schema.js";
 import { ConflictError, HttpError, NotFoundError } from "../errors.js";
 import { assertPlaceable } from "../places/occupancy.js";
 import type { Executor } from "../places/service.js";
-import { randomUUID } from "node:crypto";
-import { inGroup } from "../activity/context.js";
-import { changes, placeOf, record } from "../activity/record.js";
 import { type CreateCtx, createPlant, loadSpecies, toPlantViews } from "../plants/service.js";
 
 type BatchRow = typeof seedBatch.$inferSelect;
@@ -20,7 +28,11 @@ export const onlyLeft = (n: number) => `Only ${n} ${n === 1 ? "seedling is" : "s
 export async function toBatchViews(tx: Executor, rows: BatchRow[]): Promise<BatchView[]> {
   if (rows.length === 0) return [];
   const ids = rows.map((r) => r.id);
-  const counts = await tx.select().from(batchCount).where(inArray(batchCount.batchId, ids)).orderBy(asc(batchCount.time));
+  const counts = await tx
+    .select()
+    .from(batchCount)
+    .where(inArray(batchCount.batchId, ids))
+    .orderBy(asc(batchCount.time));
   const grads = await tx
     .select({ id: plant.originBatchId, n: count() })
     .from(plant)
@@ -97,7 +109,11 @@ export async function createBatch(db: Db, input: SeedBatchInput, ctx: CreateCtx)
         pretreatment: input.pretreatment ?? {},
       })
       .returning();
-    await record(tx, { action: "batch.create", ...(await batchTarget(tx, row!)), data: { sown_count: row!.sownCount, sown_at: row!.sownAt, vessel_id: row!.vesselId } });
+    await record(tx, {
+      action: "batch.create",
+      ...(await batchTarget(tx, row!)),
+      data: { sown_count: row!.sownCount, sown_at: row!.sownAt, vessel_id: row!.vesselId },
+    });
     return (await toBatchViews(tx, [row!]))[0]!;
   });
 }
@@ -118,57 +134,84 @@ export async function addCount(db: Db, id: string, input: BatchCount): Promise<B
     const [row] = await tx.select().from(seedBatch).where(eq(seedBatch.id, id)).for("update");
     if (!row) throw new NotFoundError("No such seed batch");
     if (input.sprouted > row.sownCount) throw invalid(`Sprouted can't be more than the ${row.sownCount} sown`);
-    await tx.insert(batchCount).values({ batchId: id, time: input.at ? new Date(input.at) : new Date(), sprouted: input.sprouted, alive: input.alive });
-    await record(tx, { action: "batch.count", ...(await batchTarget(tx, row)), data: { sprouted: input.sprouted, alive: input.alive, sown: row.sownCount } });
+    await tx
+      .insert(batchCount)
+      .values({
+        batchId: id,
+        time: input.at ? new Date(input.at) : new Date(),
+        sprouted: input.sprouted,
+        alive: input.alive,
+      });
+    await record(tx, {
+      action: "batch.count",
+      ...(await batchTarget(tx, row)),
+      data: { sprouted: input.sprouted, alive: input.alive, sown: row.sownCount },
+    });
     return getBatchView(tx, id);
   });
 }
 
 /** Seedlings become plants; the rest are given away or composted. All or nothing. */
-export async function graduate(db: Db, id: string, input: GraduateInput, ctx: CreateCtx): Promise<{ batch: BatchView; plants: PlantView[] }> {
+export async function graduate(
+  db: Db,
+  id: string,
+  input: GraduateInput,
+  ctx: CreateCtx,
+): Promise<{ batch: BatchView; plants: PlantView[] }> {
   // The batch entry and one plant.create per seedling share a group.
-  return inGroup(randomUUID(), () => db.transaction(async (tx) => {
-    const [row] = await tx.select().from(seedBatch).where(eq(seedBatch.id, id)).for("update");
-    if (!row) throw new NotFoundError("No such seed batch");
-    if (row.status === "done") throw new ConflictError("This batch is done");
-    const { remaining } = (await toBatchViews(tx, [row]))[0]!;
-    const given = input.given_away ?? 0;
-    const composted = input.composted ?? 0;
-    if (input.plants.length + given + composted > remaining) throw invalid(onlyLeft(remaining));
+  return inGroup(randomUUID(), () =>
+    db.transaction(async (tx) => {
+      const [row] = await tx.select().from(seedBatch).where(eq(seedBatch.id, id)).for("update");
+      if (!row) throw new NotFoundError("No such seed batch");
+      if (row.status === "done") throw new ConflictError("This batch is done");
+      const { remaining } = (await toBatchViews(tx, [row]))[0]!;
+      const given = input.given_away ?? 0;
+      const composted = input.composted ?? 0;
+      if (input.plants.length + given + composted > remaining) throw invalid(onlyLeft(remaining));
 
-    const sp = await loadSpecies(tx, row.speciesId);
-    const ids: string[] = [];
-    for (const p of input.plants) {
-      ids.push(
-        await createPlant(
-          tx,
-          {
-            name: p.name,
-            species_id: row.speciesId,
-            cultivar: row.cultivar ?? undefined,
-            origin: "seed",
-            origin_batch_id: row.id,
-            stage: sp.stages.includes("seedling") ? "seedling" : undefined,
-            target: p.target === undefined ? { type: "vessel", id: row.vesselId } : p.target,
-          },
-          ctx,
-        ),
-      );
-    }
-    await tx
-      .update(seedBatch)
-      .set({ givenAway: row.givenAway + given, composted: row.composted + composted, status: input.done ? "done" : row.status })
-      .where(eq(seedBatch.id, id));
+      const sp = await loadSpecies(tx, row.speciesId);
+      const ids: string[] = [];
+      for (const p of input.plants) {
+        ids.push(
+          await createPlant(
+            tx,
+            {
+              name: p.name,
+              species_id: row.speciesId,
+              cultivar: row.cultivar ?? undefined,
+              origin: "seed",
+              origin_batch_id: row.id,
+              stage: sp.stages.includes("seedling") ? "seedling" : undefined,
+              target: p.target === undefined ? { type: "vessel", id: row.vesselId } : p.target,
+            },
+            ctx,
+          ),
+        );
+      }
+      await tx
+        .update(seedBatch)
+        .set({
+          givenAway: row.givenAway + given,
+          composted: row.composted + composted,
+          status: input.done ? "done" : row.status,
+        })
+        .where(eq(seedBatch.id, id));
 
-    const plantRows = ids.length ? await tx.select().from(plant).where(inArray(plant.id, ids)) : [];
-    const views = await toPlantViews(tx, plantRows);
-    const order = new Map(ids.map((x, i) => [x, i]));
-    views.sort((a, b) => order.get(a.id)! - order.get(b.id)!);
-    await record(tx, {
-      action: "batch.graduate",
-      ...(await batchTarget(tx, row)),
-      data: { plants: ids.length, given_away: given, composted, ...(input.done && row.status !== "done" && { changes: { status: [row.status, "done"] } }) },
-    });
-    return { batch: await getBatchView(tx, id), plants: views };
-  }));
+      const plantRows = ids.length ? await tx.select().from(plant).where(inArray(plant.id, ids)) : [];
+      const views = await toPlantViews(tx, plantRows);
+      const order = new Map(ids.map((x, i) => [x, i]));
+      views.sort((a, b) => order.get(a.id)! - order.get(b.id)!);
+      await record(tx, {
+        action: "batch.graduate",
+        ...(await batchTarget(tx, row)),
+        data: {
+          plants: ids.length,
+          given_away: given,
+          composted,
+          ...(input.done && row.status !== "done" && { changes: { status: [row.status, "done"] } }),
+        },
+      });
+      return { batch: await getBatchView(tx, id), plants: views };
+    }),
+  );
 }

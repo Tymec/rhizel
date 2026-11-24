@@ -13,7 +13,10 @@ export const OCCUPANCY_MESSAGES = {
 } as const;
 
 /** Sites (of `siteIds`) that have open placements, with how many plants are on each. */
-export async function occupiedSites(tx: Executor, siteIds: string[]): Promise<{ site_id: string; site_key: string; plants: number }[]> {
+export async function occupiedSites(
+  tx: Executor,
+  siteIds: string[],
+): Promise<{ site_id: string; site_key: string; plants: number }[]> {
   if (siteIds.length === 0) return [];
   const rows = await tx
     .select({ site_id: site.id, site_key: site.siteKey, plants: count(placement.id) })
@@ -32,14 +35,21 @@ export async function occupiedSites(tx: Executor, siteIds: string[]): Promise<{ 
 export async function assertPlaceable(tx: Executor, target: PlacementTarget): Promise<{ location_id: string }> {
   if (target.type === "site") {
     const [row] = await tx
-      .select({ status: site.status, siteKey: site.siteKey, systemStatus: system.status, locationId: system.locationId, layout: system.layout })
+      .select({
+        status: site.status,
+        siteKey: site.siteKey,
+        systemStatus: system.status,
+        locationId: system.locationId,
+        layout: system.layout,
+      })
       .from(site)
       .innerJoin(system, eq(system.id, site.systemId))
       .where(eq(site.id, target.id))
       // An update lock: two plants racing for the same grid spot queue up here.
       .for("update", { of: site });
     if (!row) throw new NotFoundError("No such site");
-    if (row.status !== "active" || row.systemStatus === "retired") throw new HttpError(400, "invalid_input", OCCUPANCY_MESSAGES.siteGone);
+    if (row.status !== "active" || row.systemStatus === "retired")
+      throw new HttpError(400, "invalid_input", OCCUPANCY_MESSAGES.siteGone);
     // A grid spot is one net pot: one plant. A single container (pot, glass) can hold several.
     const layout = row.layout as Layout;
     if (layout.type === "grid") {
@@ -53,7 +63,11 @@ export async function assertPlaceable(tx: Executor, target: PlacementTarget): Pr
     }
     return { location_id: row.locationId };
   }
-  const [row] = await tx.select({ status: vessel.status, locationId: vessel.locationId }).from(vessel).where(eq(vessel.id, target.id)).for("share");
+  const [row] = await tx
+    .select({ status: vessel.status, locationId: vessel.locationId })
+    .from(vessel)
+    .where(eq(vessel.id, target.id))
+    .for("share");
   if (!row) throw new NotFoundError("No such vessel");
   if (row.status !== "active") throw new HttpError(400, "invalid_input", OCCUPANCY_MESSAGES.vesselArchived);
   return { location_id: row.locationId };

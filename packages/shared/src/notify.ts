@@ -3,24 +3,43 @@ import { type CareKind, ONE_TAP_KINDS, type TaskView } from "./care.js";
 
 /** "HH:MM", 24 h, local to the Settings timezone. */
 export const HHMM = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, { message: "Use HH:MM" });
-export const QuietHoursSchema = z.object({ from: HHMM, to: HHMM }).refine((q) => q.from !== q.to, { message: "Start and end must differ" });
+export const QuietHoursSchema = z
+  .object({ from: HHMM, to: HHMM })
+  .refine((q) => q.from !== q.to, { message: "Start and end must differ" });
 export type QuietHours = z.infer<typeof QuietHoursSchema>;
 
 /** What a destination can receive; "*" = everything, future topics included. "alert" arrives with nodes (M5). */
 export const TOPICS = ["digest", "alert"] as const;
 export type Topic = (typeof TOPICS)[number];
-export const TopicsSchema = z.array(z.enum([...TOPICS, "*"])).min(1).max(3);
+export const TopicsSchema = z
+  .array(z.enum([...TOPICS, "*"]))
+  .min(1)
+  .max(3);
 export type Topics = z.infer<typeof TopicsSchema>;
-export const covers = (topics: readonly string[], topic: string): boolean => topics.includes("*") || topics.includes(topic);
+export const covers = (topics: readonly string[], topic: string): boolean =>
+  topics.includes("*") || topics.includes(topic);
 
 /** An Apprise link: "discord://…", "gotifys://…", "ntfy://…", "tgram://…". */
-const AppriseUrl = z.string().trim().min(1).max(1000).regex(/^[a-z][a-z0-9+.-]*:\/\/\S+$/i, { message: "Use an Apprise link, like discord://… or ntfy://…" });
-export const AppriseTargetInputSchema = z.object({ name: z.string().trim().min(1).max(60), url: AppriseUrl, topics: TopicsSchema, enabled: z.boolean() });
+const AppriseUrl = z
+  .string()
+  .trim()
+  .min(1)
+  .max(1000)
+  .regex(/^[a-z][a-z0-9+.-]*:\/\/\S+$/i, { message: "Use an Apprise link, like discord://… or ntfy://…" });
+export const AppriseTargetInputSchema = z.object({
+  name: z.string().trim().min(1).max(60),
+  url: AppriseUrl,
+  topics: TopicsSchema,
+  enabled: z.boolean(),
+});
 export const AppriseTargetPatchSchema = AppriseTargetInputSchema.partial();
 export type AppriseTargetInput = z.infer<typeof AppriseTargetInputSchema>;
 export type AppriseTargetPatch = z.infer<typeof AppriseTargetPatchSchema>;
 
-const HttpUrl = z.url({ protocol: /^https?$/, error: "Use an http or https address" }).trim().max(300);
+const HttpUrl = z
+  .url({ protocol: /^https?$/, error: "Use an http or https address" })
+  .trim()
+  .max(300);
 export const HeartbeatInputSchema = z.object({
   enabled: z.boolean(),
   url: HttpUrl.optional(),
@@ -43,13 +62,31 @@ export const PushDeviceInputSchema = z.object({
 export type PushDeviceInput = z.infer<typeof PushDeviceInputSchema>;
 export const PushDevicePatchSchema = z.object({ topics: TopicsSchema });
 /** From the service worker when the browser replaced a subscription: the device keeps its name and topics. */
-export const PushResubscribeSchema = PushDeviceInputSchema.pick({ endpoint: true, keys: true }).extend({ old_endpoint: z.string().max(1000) });
+export const PushResubscribeSchema = PushDeviceInputSchema.pick({ endpoint: true, keys: true }).extend({
+  old_endpoint: z.string().max(1000),
+});
 export type PushResubscribe = z.infer<typeof PushResubscribeSchema>;
 
 export type ChannelStatus = { ok_at: string | null; error: string | null; error_at: string | null };
-export type TargetView = { id: string; name: string; scheme: string; topics: Topics; enabled: boolean; status: ChannelStatus };
+export type TargetView = {
+  id: string;
+  name: string;
+  scheme: string;
+  topics: Topics;
+  enabled: boolean;
+  status: ChannelStatus;
+};
 export type DeviceView = { id: string; label: string; created_at: string; topics: Topics; status: ChannelStatus };
-export type HeartbeatView = { enabled: boolean; host: string | null; fail_set: boolean; every_min: number; timeout_s: number; retries: number; retry_delay_s: number; status: ChannelStatus };
+export type HeartbeatView = {
+  enabled: boolean;
+  host: string | null;
+  fail_set: boolean;
+  every_min: number;
+  timeout_s: number;
+  retries: number;
+  retry_delay_s: number;
+  status: ChannelStatus;
+};
 export type NotifyView = {
   /** apprise-api is configured on the server (APPRISE_URL). */
   apprise: { available: boolean };
@@ -61,7 +98,15 @@ export type NotifyView = {
 };
 
 export type MessageAction = { action: "done" | "snooze"; title: string; post: string; body: unknown };
-export type Message = { title: string; body: string; url: string; level: "normal" | "warning"; tag: string; topic: Topic | "test"; actions?: MessageAction[] };
+export type Message = {
+  title: string;
+  body: string;
+  url: string;
+  level: "normal" | "warning";
+  tag: string;
+  topic: Topic | "test";
+  actions?: MessageAction[];
+};
 
 /** Care kinds in plain words (UI design §4); custom tasks use their own text. */
 export const CARE_KIND_WORDS: Record<CareKind, string> = {
@@ -90,7 +135,15 @@ export const CARE_KIND_WORDS: Record<CareKind, string> = {
 /** Local calendar date and wall-clock time in a timezone. */
 export function localClock(now: Date, tz: string): { date: string; time: string } {
   const parts = Object.fromEntries(
-    new Intl.DateTimeFormat("en-GB", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
+    new Intl.DateTimeFormat("en-GB", {
+      timeZone: tz,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+    })
       .formatToParts(now)
       .map((p) => [p.type, p.value]),
   );
@@ -104,7 +157,8 @@ export function inQuietHours(time: string, quiet: QuietHours | null): boolean {
 }
 
 /** A digest time inside quiet hours goes out when they end, the same day. */
-export const digestTimeFor = (digest: string, quiet: QuietHours | null): string => (inQuietHours(digest, quiet) ? quiet!.to : digest);
+export const digestTimeFor = (digest: string, quiet: QuietHours | null): string =>
+  inQuietHours(digest, quiet) ? quiet!.to : digest;
 
 const MAX_LINES = 8;
 const GROUP_ABOVE = 5;
@@ -113,7 +167,10 @@ const MAX_LINE = 120;
 const cut = (line: string) => (line.length > MAX_LINE ? `${line.slice(0, MAX_LINE - 1).trimEnd()}…` : line);
 
 /** The daily digest (04 §4a): overdue first, then due today; null when nothing is due. */
-export function digestMessage(tasks: TaskView[], o: { baseUrl: string; escalateAfter: number | null; today: string }): Message | null {
+export function digestMessage(
+  tasks: TaskView[],
+  o: { baseUrl: string; escalateAfter: number | null; today: string },
+): Message | null {
   if (!tasks.length) return null;
   const words = (t: TaskView) => (t.kind === "custom" && t.text ? t.text : CARE_KIND_WORDS[t.kind]);
   const when = (t: TaskView) => (t.late_days > 0 ? `${t.late_days} d late` : "due today");
@@ -144,8 +201,15 @@ export function digestMessage(tasks: TaskView[], o: { baseUrl: string; escalateA
     topic: "digest",
   };
   if (one) {
-    const snooze: MessageAction = { action: "snooze", title: "Snooze 1 d", post: `/api/tasks/${one.id}/snooze`, body: { days: 1 } };
-    m.actions = ONE_TAP_KINDS.includes(one.kind) ? [{ action: "done", title: "Done", post: `/api/tasks/${one.id}/done`, body: {} }, snooze] : [snooze];
+    const snooze: MessageAction = {
+      action: "snooze",
+      title: "Snooze 1 d",
+      post: `/api/tasks/${one.id}/snooze`,
+      body: { days: 1 },
+    };
+    m.actions = ONE_TAP_KINDS.includes(one.kind)
+      ? [{ action: "done", title: "Done", post: `/api/tasks/${one.id}/done`, body: {} }, snooze]
+      : [snooze];
   }
   return m;
 }

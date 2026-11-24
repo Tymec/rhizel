@@ -45,13 +45,19 @@ export const strings = {
     alsoDone: "Done together",
     open: (label: string) => `Open ${label}`,
     via: (label: string) => `via ${label}`,
-    actor: (type: string, label: string) => (type === "user" ? "You" : `${({ assistant: "Assistant", automation: "Automation", system: "System" } as Record<string, string>)[type] ?? type} · ${label}`),
+    actor: (type: string, label: string) =>
+      type === "user"
+        ? "You"
+        : `${({ assistant: "Assistant", automation: "Automation", system: "System" } as Record<string, string>)[type] ?? type} · ${label}`,
     plants: (n: number) => `Added ${count(n, "plant")}`,
     hidden: "(hidden)",
     notPlaced: "Not placed",
-    above: (metric: string, value: number, min: number, max: number) => `${metric} ${value} is above the target ${min} – ${max}`,
-    below: (metric: string, value: number, min: number, max: number) => `${metric} ${value} is below the target ${min} – ${max}`,
-    inRange: (metric: string, value: number, min: number, max: number) => `${metric} ${value} is back in ${min} – ${max}`,
+    above: (metric: string, value: number, min: number, max: number) =>
+      `${metric} ${value} is above the target ${min} – ${max}`,
+    below: (metric: string, value: number, min: number, max: number) =>
+      `${metric} ${value} is below the target ${min} – ${max}`,
+    inRange: (metric: string, value: number, min: number, max: number) =>
+      `${metric} ${value} is back in ${min} – ${max}`,
     cleared: (metric: string) => `No ${metric} reading is left`,
     noTarget: (metric: string, value: number) => `${metric} ${value}, no target set`,
     fields: {
@@ -101,7 +107,20 @@ export const strings = {
     prevMonth: "Previous month",
     nextMonth: "Next month",
     foot: "Tap a day to pick it. Later days can't be picked.",
-    months: ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"],
+    months: [
+      "January",
+      "February",
+      "March",
+      "April",
+      "May",
+      "June",
+      "July",
+      "August",
+      "September",
+      "October",
+      "November",
+      "December",
+    ],
     monthsShort: ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],
     weekdaysShort: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
     weekdaysMin: ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"],
@@ -186,7 +205,15 @@ export const strings = {
     averageOf: (n: number) => `average of ${n}`,
     newBadge: "New",
     soFar: (g: number) => `${g} g so far`,
-    tiles: { harvest: "Harvest", note: "Note", photo: "Photo", health: "Health", stage: "Stage", move: "Move", more: "More…" },
+    tiles: {
+      harvest: "Harvest",
+      note: "Note",
+      photo: "Photo",
+      health: "Health",
+      stage: "Stage",
+      move: "Move",
+      more: "More…",
+    },
     editDetails: "Edit details",
     detailsTitle: "Details",
     end: "End this plant",
@@ -260,7 +287,15 @@ export const strings = {
   },
   history: {
     title: "History",
-    filters: { all: "All", care: "Care", harvest: "Harvests", health: "Health", notes: "Notes", photos: "Photos", stages: "Stages & moves" },
+    filters: {
+      all: "All",
+      care: "Care",
+      harvest: "Harvests",
+      health: "Health",
+      notes: "Notes",
+      photos: "Photos",
+      stages: "Stages & moves",
+    },
     empty: "Nothing here yet.",
     delete: "Delete entry",
     edit: "Edit",
@@ -299,10 +334,16 @@ export const strings = {
     reservoirShared: (n: number) => (n === 1 ? "Reservoir care · 1 plant" : `Reservoir care · shared by ${n} plants`),
     ownCare: "This plant",
     /** Places card status (UI design §6.4): "Reading 1 d late", "Top up due today", "Water due in 2 d". */
-    statusWords: (kind: string, daysLeft: number) => (daysLeft < 0 ? `${kind} ${-daysLeft} d late` : daysLeft === 0 ? `${kind} due today` : `${kind} due in ${daysLeft} d`),
+    statusWords: (kind: string, daysLeft: number) =>
+      daysLeft < 0
+        ? `${kind} ${-daysLeft} d late`
+        : daysLeft === 0
+          ? `${kind} due today`
+          : `${kind} due in ${daysLeft} d`,
     more: (n: number) => `+${n} more`,
     /** Propagate pill (UI design §11.6): "Mist today", "Mist 2 d late", "In 3 d". */
-    pill: (kind: string, daysLeft: number) => (daysLeft < 0 ? `${kind} ${-daysLeft} d late` : daysLeft === 0 ? `${kind} today` : `In ${daysLeft} d`),
+    pill: (kind: string, daysLeft: number) =>
+      daysLeft < 0 ? `${kind} ${-daysLeft} d late` : daysLeft === 0 ? `${kind} today` : `In ${daysLeft} d`,
     readingLine: (ph: number | undefined, ec: number | undefined, when: string) =>
       [ph !== undefined && `pH ${ph}`, ec !== undefined && `EC ${ec}`, when].filter(Boolean).join(" · "),
   },
@@ -349,14 +390,22 @@ export const strings = {
     delete: "Delete reminder",
     editTitle: (kind: string) => `Reminder · ${kind}`,
   },
-  scopeHistory: { showAll: (n: number) => `Show all ${n}`, showLess: "Show less", photos: "Photos", addPhoto: "Add photo" },
+  scopeHistory: {
+    showAll: (n: number) => `Show all ${n}`,
+    showLess: "Show less",
+    photos: "Photos",
+    addPhoto: "Add photo",
+  },
   plantCare: { title: "Care" },
   /** Care kinds in plain words (UI design §4). */
   careKinds: CARE_KIND_WORDS as Record<string, string>,
   timeline: {
     /** "Top up · 3.5 L", "Adjust pH · pH down 1.2 ml", "Water"; "· DWC tote A" when it was the shared system's. */
     care: (d: Record<string, unknown>) => {
-      const kind = d.kind === "custom" && typeof d.note === "string" ? d.note : (strings.careKinds[d.kind as string] ?? String(d.kind));
+      const kind =
+        d.kind === "custom" && typeof d.note === "string"
+          ? d.note
+          : (strings.careKinds[d.kind as string] ?? String(d.kind));
       const parts = [kind];
       if (typeof d.litres === "number") parts.push(`${d.litres} L`);
       if (typeof d.ml === "number") parts.push([d.product, `${d.ml} ml`].filter(Boolean).join(" "));
@@ -442,7 +491,9 @@ export const strings = {
     edit: "Edit",
     editTitle: "Edit vessel",
     summary: (vessels: number, batches: number, plants: number) =>
-      [count(vessels, "vessel"), count(batches, "seed batch", "seed batches"), count(plants, "young plant")].join(" · "),
+      [count(vessels, "vessel"), count(batches, "seed batch", "seed batches"), count(plants, "young plant")].join(
+        " · ",
+      ),
     batchDay: (n: number) => `day ${n}`,
     sprouted: (alive: number, sown: number) => `${alive} of ${sown} sprouted`,
     sproutedAria: (alive: number, sown: number) => `${alive} of ${sown} seeds sprouted`,
@@ -450,7 +501,8 @@ export const strings = {
     youngPlants: (n: number) => count(n, "young plant"),
     oneYoung: (name: string, day: number) => `${name} · day ${day}`,
     emptyVessel: "Nothing growing here yet",
-    vesselMeta: (room: string, kind: string, medium: string) => `${room} · ${kind.toLowerCase()} · ${medium.toLowerCase()}`,
+    vesselMeta: (room: string, kind: string, medium: string) =>
+      `${room} · ${kind.toLowerCase()} · ${medium.toLowerCase()}`,
   },
   batch: {
     sown: "sown",
@@ -625,18 +677,23 @@ export const strings = {
     deleteRoom: "Delete room",
     deleteRoomAsk: (name: string) => `Delete “${name}”? This can't be undone.`,
     deleteRoomConfirm: "Delete for good",
-    deleteRoomBlocked: "Only an empty room can be deleted. Move its systems and vessels to another room first (Edit on each one).",
+    deleteRoomBlocked:
+      "Only an empty room can be deleted. Move its systems and vessels to another room first (Edit on each one).",
     vessels: "Propagation",
     saveRoom: "Save room",
     summary: (rooms: number, systems: number, vessels: number, plants: number) =>
       [count(rooms, "room"), count(systems, "system"), count(vessels, "vessel"), count(plants, "plant")].join(" · "),
     summaryShort: (rooms: number, plants: number) => `${count(rooms, "room")} · ${count(plants, "plant")}`,
     roomMeta: (systems: number, vessels: number, plants: number) =>
-      [systems && count(systems, "system"), vessels && count(vessels, "vessel"), plants && count(plants, "plant")].filter(Boolean).join(" · ") || "Empty",
+      [systems && count(systems, "system"), vessels && count(vessels, "vessel"), plants && count(plants, "plant")]
+        .filter(Boolean)
+        .join(" · ") || "Empty",
     emptyRoom: "Nothing here yet. Add a system (tote, tower, pot) or a propagation vessel.",
     vesselTag: "Vessel",
     vesselCount: (plants: number, batches: number) =>
-      [plants && count(plants, "plant"), batches && count(batches, "seed batch", "seed batches")].filter(Boolean).join(" · ") || "Empty",
+      [plants && count(plants, "plant"), batches && count(batches, "seed batch", "seed batches")]
+        .filter(Boolean)
+        .join(" · ") || "Empty",
   },
   systemTypes: {
     dwc: "DWC bucket / box",
@@ -713,7 +770,8 @@ export const strings = {
   },
   risk: {
     treatHigher: "Treat as higher risk",
-    treatHigherHint: "Use this for a pot or vase that could still spill a lot of water. It needs a leak test before it's active.",
+    treatHigherHint:
+      "Use this for a pot or vase that could still spill a lot of water. It needs a leak test before it's active.",
     clearOverride: "Back to the computed risk level",
   },
   retire: {
@@ -754,7 +812,10 @@ export const strings = {
     } as Record<string, string>,
     fertilizeEvery: "Fertilise every (days)",
     light: "Light",
-    lights: { low: "Low", medium: "Medium", bright_indirect: "Bright, indirect", direct: "Direct sun" } as Record<string, string>,
+    lights: { low: "Low", medium: "Medium", bright_indirect: "Bright, indirect", direct: "Direct sun" } as Record<
+      string,
+      string
+    >,
     notes: "Notes",
     min: "min",
     max: "max",

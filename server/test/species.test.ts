@@ -1,4 +1,4 @@
-import { cpSync, mkdtempSync, appendFileSync, rmSync } from "node:fs";
+import { appendFileSync, cpSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -80,14 +80,26 @@ describe("species", () => {
   });
 
   it("creates a user species", async () => {
-    const payload = { id: "basil", names: { common: "Basil", latin: "Ocimum basilicum" }, kind: "both", stages: ["seedling", "growing"], profiles: {} };
+    const payload = {
+      id: "basil",
+      names: { common: "Basil", latin: "Ocimum basilicum" },
+      kind: "both",
+      stages: ["seedling", "growing"],
+      profiles: {},
+    };
     const res = await t.app.inject({ method: "POST", url: "/api/species", headers: { cookie: t.cookie }, payload });
     expect(res.statusCode).toBe(201);
     expect((await get("basil")).source).toBe("user");
   });
 
   it("user species conflict", async () => {
-    const payload = { id: "capsicum-annuum", names: { common: "Mine" }, kind: "hydro", stages: ["seedling"], profiles: {} };
+    const payload = {
+      id: "capsicum-annuum",
+      names: { common: "Mine" },
+      kind: "hydro",
+      stages: ["seedling"],
+      profiles: {},
+    };
     const res = await t.app.inject({ method: "POST", url: "/api/species", headers: { cookie: t.cookie }, payload });
     expect(res.statusCode).toBe(409);
     expect(res.json().error.code).toBe("conflict");
@@ -102,7 +114,12 @@ describe("species", () => {
 
   it("PUT with a mismatched id is invalid input", async () => {
     const payload = { id: "other", names: { common: "X" }, kind: "hydro", stages: ["seedling"], profiles: {} };
-    const res = await t.app.inject({ method: "PUT", url: "/api/species/basil", headers: { cookie: t.cookie }, payload });
+    const res = await t.app.inject({
+      method: "PUT",
+      url: "/api/species/basil",
+      headers: { cookie: t.cookie },
+      payload,
+    });
     expect(res.statusCode).toBe(400);
   });
 

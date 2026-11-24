@@ -18,11 +18,27 @@ afterAll(() => t?.close());
 
 const today = () => todayIn("UTC");
 const daysAgo = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString();
-type Group = { scope: { type: string; id: string }; kinds: { kind: string; rule_id: string | null; every_days: number | null; learned: boolean; last_done: string | null; due: string | null; state: string }[] };
-const status = async (type: string, id: string) => (await ok("GET", `/api/care/status?scope_type=${type}&scope_id=${id}`)) as Group[];
+type Group = {
+  scope: { type: string; id: string };
+  kinds: {
+    kind: string;
+    rule_id: string | null;
+    every_days: number | null;
+    learned: boolean;
+    last_done: string | null;
+    due: string | null;
+    state: string;
+  }[];
+};
+const status = async (type: string, id: string) =>
+  (await ok("GET", `/api/care/status?scope_type=${type}&scope_id=${id}`)) as Group[];
 const kind = (g: Group, k: string) => g.kinds.find((x) => x.kind === k)!;
 /** Pretend the rules were made a month ago, so the log decides the dates. */
-const ageRules = (scopeId: string) => t.db.update(careRule).set({ anchorAt: new Date(Date.now() - 30 * 86_400_000) }).where(eq(careRule.scopeId, scopeId));
+const ageRules = (scopeId: string) =>
+  t.db
+    .update(careRule)
+    .set({ anchorAt: new Date(Date.now() - 30 * 86_400_000) })
+    .where(eq(careRule.scopeId, scopeId));
 
 describe("care rules", () => {
   it("a new dwc gets its template rules", async () => {
@@ -53,7 +69,12 @@ describe("care rules", () => {
   it("logging resets the clock", async () => {
     const sys = await tote(roomId);
     await ageRules(sys.id);
-    await ok("POST", "/api/maintenance", { scope_type: "system", scope_id: sys.id, kind: "top_up", data: { litres: 2 } }, 201);
+    await ok(
+      "POST",
+      "/api/maintenance",
+      { scope_type: "system", scope_id: sys.id, kind: "top_up", data: { litres: 2 } },
+      201,
+    );
     const [g] = await status("system", sys.id);
     expect(kind(g!, "top_up")).toMatchObject({ last_done: today(), due: addDays(today(), 3), state: "ok" });
   });
@@ -61,8 +82,18 @@ describe("care rules", () => {
   it("deleting the last entry moves last done back", async () => {
     const sys = await tote(roomId);
     await ageRules(sys.id);
-    await ok("POST", "/api/maintenance", { scope_type: "system", scope_id: sys.id, kind: "top_up", at: daysAgo(5) }, 201);
-    const newer = await ok("POST", "/api/maintenance", { scope_type: "system", scope_id: sys.id, kind: "top_up", at: daysAgo(1) }, 201);
+    await ok(
+      "POST",
+      "/api/maintenance",
+      { scope_type: "system", scope_id: sys.id, kind: "top_up", at: daysAgo(5) },
+      201,
+    );
+    const newer = await ok(
+      "POST",
+      "/api/maintenance",
+      { scope_type: "system", scope_id: sys.id, kind: "top_up", at: daysAgo(1) },
+      201,
+    );
     await ok("DELETE", `/api/maintenance/${newer.id}`, undefined, 204);
     const [g] = await status("system", sys.id);
     expect(kind(g!, "top_up")).toMatchObject({ last_done: daysAgo(5).slice(0, 10), state: "overdue" });
@@ -79,7 +110,13 @@ describe("care rules", () => {
   it("soil water interval is learned", async () => {
     const p = await pot(roomId);
     await ageRules(p.id);
-    for (const d of [15, 10, 6, 0]) await ok("POST", "/api/maintenance", { scope_type: "system", scope_id: p.id, kind: "water", at: daysAgo(d) }, 201);
+    for (const d of [15, 10, 6, 0])
+      await ok(
+        "POST",
+        "/api/maintenance",
+        { scope_type: "system", scope_id: p.id, kind: "water", at: daysAgo(d) },
+        201,
+      );
     const water = kind((await status("system", p.id))[0]!, "water");
     expect(water).toMatchObject({ every_days: 5, learned: true, due: addDays(today(), 5) });
   });
@@ -108,25 +145,47 @@ describe("care rules", () => {
     const sys = await tote(roomId);
     const rule = kind((await status("system", sys.id))[0]!, "clean");
     expect((await api("DELETE", `/api/care/rules/${rule.rule_id}`)).statusCode).toBe(409);
-    const custom = await ok("POST", "/api/care/rules", { scope_type: "system", scope_id: sys.id, kind: "custom", every_days: 21, text: "Wipe the lid" }, 201);
+    const custom = await ok(
+      "POST",
+      "/api/care/rules",
+      { scope_type: "system", scope_id: sys.id, kind: "custom", every_days: 21, text: "Wipe the lid" },
+      201,
+    );
     await ok("DELETE", `/api/care/rules/${custom.id}`, undefined, 204);
-    const left = await t.db.select().from(careRule).where(and(eq(careRule.scopeId, sys.id), eq(careRule.kind, "custom")));
+    const left = await t.db
+      .select()
+      .from(careRule)
+      .where(and(eq(careRule.scopeId, sys.id), eq(careRule.kind, "custom")));
     expect(left).toEqual([]);
   });
 
   it("no reminder on a learned rule stays off", async () => {
     const p = await pot(roomId);
     await ageRules(p.id);
-    for (const d of [15, 10, 6, 0]) await ok("POST", "/api/maintenance", { scope_type: "system", scope_id: p.id, kind: "water", at: daysAgo(d) }, 201);
+    for (const d of [15, 10, 6, 0])
+      await ok(
+        "POST",
+        "/api/maintenance",
+        { scope_type: "system", scope_id: p.id, kind: "water", at: daysAgo(d) },
+        201,
+      );
     const water = kind((await status("system", p.id))[0]!, "water");
     await ok("PATCH", `/api/care/rules/${water.rule_id}`, { every_days: null });
-    expect(kind((await status("system", p.id))[0]!, "water")).toMatchObject({ every_days: null, due: null, state: "none" });
+    expect(kind((await status("system", p.id))[0]!, "water")).toMatchObject({
+      every_days: null,
+      due: null,
+      state: "none",
+    });
   });
 
   it("a plant can't get its own reminder for reservoir care", async () => {
     const sys = await tote(roomId);
     const pl = await plant({ type: "site", id: sys.sites[0]!.id });
-    for (const k of ["top_up", "reading"]) expect((await api("POST", "/api/care/rules", { scope_type: "plant", scope_id: pl.id, kind: k, every_days: 3 })).statusCode).toBe(400);
+    for (const k of ["top_up", "reading"])
+      expect(
+        (await api("POST", "/api/care/rules", { scope_type: "plant", scope_id: pl.id, kind: k, every_days: 3 }))
+          .statusCode,
+      ).toBe(400);
     await ok("POST", "/api/care/rules", { scope_type: "plant", scope_id: pl.id, kind: "prune", every_days: 14 }, 201);
   });
 });

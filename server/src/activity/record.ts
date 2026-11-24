@@ -49,7 +49,11 @@ export async function record(ex: Executor, e: ActivityInput): Promise<string> {
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
 /** The fields that differ, as {field: [before, after]}; null when nothing changed. */
-export function changes<T extends object>(before: T, after: T, fields: readonly (keyof T)[]): Record<string, [unknown, unknown]> | null {
+export function changes<T extends object>(
+  before: T,
+  after: T,
+  fields: readonly (keyof T)[],
+): Record<string, [unknown, unknown]> | null {
   const out: Record<string, [unknown, unknown]> = {};
   for (const f of fields) if (!same(before[f], after[f])) out[String(f)] = [before[f] ?? null, after[f] ?? null];
   return Object.keys(out).length ? out : null;
@@ -77,7 +81,11 @@ export async function placeOf(ex: Executor, t: { type: Placeable; id: string }):
       return r?.id ?? null;
     }
     case "batch": {
-      const [r] = await ex.select({ id: vessel.locationId }).from(seedBatch).innerJoin(vessel, eq(vessel.id, seedBatch.vesselId)).where(eq(seedBatch.id, t.id));
+      const [r] = await ex
+        .select({ id: vessel.locationId })
+        .from(seedBatch)
+        .innerJoin(vessel, eq(vessel.id, seedBatch.vesselId))
+        .where(eq(seedBatch.id, t.id));
       return r?.id ?? null;
     }
     case "plant": {

@@ -32,9 +32,13 @@ export function ReadingsCard({ scope, place, targets }: { scope: Scope; place: s
         return (
           <div key={m} className="reading-row" data-out={String(out)}>
             <span className="reading-label">{strings.readings.metric[m]}</span>
-            <span className="muted tabular">{range ? strings.readings.range(range[0], range[1], unit) : strings.readings.noTarget}</span>
+            <span className="muted tabular">
+              {range ? strings.readings.range(range[0], range[1], unit) : strings.readings.noTarget}
+            </span>
             <span className="reading-value tabular">
-              {v !== undefined && <span className="reading-dot" aria-label={out ? strings.readings.outOfRange : undefined} />}
+              {v !== undefined && (
+                <span className="reading-dot" aria-label={out ? strings.readings.outOfRange : undefined} />
+              )}
               {v !== undefined ? <b>{v}</b> : <span className="muted">—</span>}
             </span>
           </div>

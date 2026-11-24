@@ -1,27 +1,37 @@
 import { randomUUID } from "node:crypto";
-import { inGroup } from "../activity/context.js";
 import {
   DateSchema,
   type InventoryParse,
   type InventoryRow,
-  parseInventory,
-  type PlacementTarget,
   PLANT_ORIGINS,
+  type PlacementTarget,
   type PlantInput,
   PlantInputSchema,
   type PlantOrigin,
+  parseInventory,
   type Species,
   type SpeciesStage,
 } from "@hydrocore/shared";
 import { and, eq, ne } from "drizzle-orm";
+import { inGroup } from "../activity/context.js";
 import type { Db } from "../db/client.js";
 import { plant, site, species, system, vessel } from "../db/schema.js";
 import { HttpError } from "../errors.js";
 import type { Executor } from "../places/service.js";
 import { type CreateCtx, createPlant, PLANT_MESSAGES } from "./service.js";
 
-export type ImportPreviewRow = { line: number; input: InventoryRow; plant: PlantInput | null; errors: string[]; warnings: string[] };
-export type ImportPreview = { format: InventoryParse["format"]; errors: InventoryParse["errors"]; rows: ImportPreviewRow[] };
+export type ImportPreviewRow = {
+  line: number;
+  input: InventoryRow;
+  plant: PlantInput | null;
+  errors: string[];
+  warnings: string[];
+};
+export type ImportPreview = {
+  format: InventoryParse["format"];
+  errors: InventoryParse["errors"];
+  rows: ImportPreviewRow[];
+};
 
 const norm = (s: string) => s.trim().replace(/\s+/g, " ").toLowerCase();
 
@@ -34,7 +44,10 @@ async function placeIndex(tx: Executor) {
   };
   const multiSite = new Map<string, { name: string; sites: number; first: string }>();
 
-  for (const v of await tx.select({ id: vessel.id, name: vessel.name }).from(vessel).where(eq(vessel.status, "active"))) {
+  for (const v of await tx
+    .select({ id: vessel.id, name: vessel.name })
+    .from(vessel)
+    .where(eq(vessel.status, "active"))) {
     add(v.name, { type: "vessel", id: v.id });
   }
   const sites = await tx
@@ -64,7 +77,9 @@ export async function previewImport(tx: Executor, text: string, ctx: CreateCtx):
     for (const k of [s.id, sp.names.common, sp.names.latin]) if (k) speciesByKey.set(norm(k), sp);
   }
   const { places, multiSite } = await placeIndex(tx);
-  const alive = new Set((await tx.select({ name: plant.name }).from(plant).where(eq(plant.status, "alive"))).map((p) => norm(p.name)));
+  const alive = new Set(
+    (await tx.select({ name: plant.name }).from(plant).where(eq(plant.status, "alive"))).map((p) => norm(p.name)),
+  );
   const seen = new Set<string>();
 
   const rows = parsed.rows.map((input): ImportPreviewRow => {
@@ -91,7 +106,8 @@ export async function previewImport(tx: Executor, text: string, ctx: CreateCtx):
       const multi = multiSite.get(norm(input.where));
       if (found.length === 1) target = found[0]!;
       else if (found.length > 1) errors.push(`${found.length} places are called ${input.where}`);
-      else if (multi) errors.push(`"${multi.name}" has ${multi.sites} sites: add one, e.g. "${multi.name} ${multi.first}"`);
+      else if (multi)
+        errors.push(`"${multi.name}" has ${multi.sites} sites: add one, e.g. "${multi.name} ${multi.first}"`);
       else errors.push(`No place called "${input.where}"`);
     }
 
@@ -126,12 +142,14 @@ export async function previewImport(tx: Executor, text: string, ctx: CreateCtx):
 /** Creates every row in one transaction, or nothing when any row (or the file) has an error. */
 /** One plant.create entry per row, all in one activity group ("Imported N plants"). */
 export async function commitImport(db: Db, text: string, ctx: CreateCtx): Promise<{ created: number }> {
-  return inGroup(randomUUID(), () => db.transaction(async (tx) => {
-    const preview = await previewImport(tx, text, ctx);
-    const bad = preview.errors.length > 0 || preview.rows.some((r) => r.errors.length > 0);
-    if (bad) throw new HttpError(400, "invalid_input", "Fix the rows with errors first", preview);
-    if (preview.rows.length === 0) throw new HttpError(400, "invalid_input", "Nothing to import", preview);
-    for (const row of preview.rows) await createPlant(tx, row.plant!, ctx);
-    return { created: preview.rows.length };
-  }));
+  return inGroup(randomUUID(), () =>
+    db.transaction(async (tx) => {
+      const preview = await previewImport(tx, text, ctx);
+      const bad = preview.errors.length > 0 || preview.rows.some((r) => r.errors.length > 0);
+      if (bad) throw new HttpError(400, "invalid_input", "Fix the rows with errors first", preview);
+      if (preview.rows.length === 0) throw new HttpError(400, "invalid_input", "Nothing to import", preview);
+      for (const row of preview.rows) await createPlant(tx, row.plant!, ctx);
+      return { created: preview.rows.length };
+    }),
+  );
 }

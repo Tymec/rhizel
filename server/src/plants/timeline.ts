@@ -1,9 +1,23 @@
 import { type PlantPlacement, recordHarvestIds, type TimelineEvent } from "@hydrocore/shared";
 import { and, eq, inArray, isNull, or, sql } from "drizzle-orm";
-import type { Db } from "../db/client.js";
-import { harvest, healthIssue, healthScore, journalEntry, photo, placement, plant, plantStage, site, system, systemLog, treatment, vessel } from "../db/schema.js";
 import { withVia } from "../activity/query.js";
-import { careEvents, type CareWindow } from "../care/timeline.js";
+import { type CareWindow, careEvents } from "../care/timeline.js";
+import type { Db } from "../db/client.js";
+import {
+  harvest,
+  healthIssue,
+  healthScore,
+  journalEntry,
+  photo,
+  placement,
+  plant,
+  plantStage,
+  site,
+  system,
+  systemLog,
+  treatment,
+  vessel,
+} from "../db/schema.js";
 import { NotFoundError } from "../errors.js";
 
 /**
@@ -35,25 +49,40 @@ export async function plantTimeline(db: Db, plantId: string): Promise<TimelineEv
       .leftJoin(system, eq(system.id, site.systemId))
       .leftJoin(vessel, eq(vessel.id, placement.vesselId))
       .where(eq(placement.plantId, plantId)),
-    db.select().from(journalEntry).where(and(eq(journalEntry.plantId, plantId), isNull(journalEntry.deletedAt))),
+    db
+      .select()
+      .from(journalEntry)
+      .where(and(eq(journalEntry.plantId, plantId), isNull(journalEntry.deletedAt))),
     db.select().from(healthIssue).where(eq(healthIssue.plantId, plantId)),
     db.select().from(healthScore).where(eq(healthScore.plantId, plantId)),
     db.select().from(harvest).where(eq(harvest.plantId, plantId)),
   ]);
   const issueIds = issues.map((i) => i.id);
   const journalIds = journal.map((j) => j.id);
-  const treatments = issueIds.length ? await db.select().from(treatment).where(inArray(treatment.healthIssueId, issueIds)) : [];
+  const treatments = issueIds.length
+    ? await db.select().from(treatment).where(inArray(treatment.healthIssueId, issueIds))
+    : [];
 
   const owners = [and(eq(photo.ownerType, "plant"), eq(photo.ownerId, plantId))];
   if (journalIds.length) owners.push(and(eq(photo.ownerType, "journal"), inArray(photo.ownerId, journalIds)));
   if (issueIds.length) owners.push(and(eq(photo.ownerType, "health_issue"), inArray(photo.ownerId, issueIds)));
-  const photos = await db.select().from(photo).where(or(...owners));
+  const photos = await db
+    .select()
+    .from(photo)
+    .where(or(...owners));
 
   // System events inside each site placement's window.
   const windows = places.filter((x) => x.systemId);
   const logs = windows.length
     ? await db
-        .select({ id: systemLog.id, time: systemLog.time, kind: systemLog.kind, data: systemLog.data, systemId: systemLog.systemId, systemName: system.name })
+        .select({
+          id: systemLog.id,
+          time: systemLog.time,
+          kind: systemLog.kind,
+          data: systemLog.data,
+          systemId: systemLog.systemId,
+          systemName: system.name,
+        })
         .from(systemLog)
         .innerJoin(system, eq(system.id, systemLog.systemId))
         .where(
@@ -86,7 +115,13 @@ export async function plantTimeline(db: Db, plantId: string): Promise<TimelineEv
           location_id: x.systemLocation!,
           since: x.from.toISOString(),
         }
-      : { type: "vessel", vessel_id: x.vesselId!, vessel_name: x.vesselName!, location_id: x.vesselLocation!, since: x.from.toISOString() };
+      : {
+          type: "vessel",
+          vessel_id: x.vesselId!,
+          vessel_name: x.vesselName!,
+          location_id: x.vesselLocation!,
+          since: x.from.toISOString(),
+        };
     push(`placement:${x.id}`, x.from, "placement", { to });
     // A close with no move in the same instant: taken out (unplaced) or ended.
     const endedHere = p.endedAt && x.to && p.endedAt.getTime() === x.to.getTime();
@@ -94,12 +129,22 @@ export async function plantTimeline(db: Db, plantId: string): Promise<TimelineEv
   }
   for (const j of journal) push(`journal:${j.id}`, j.time, "journal", { journal_id: j.id, text: j.text });
   for (const i of issues) {
-    push(`health_issue:${i.id}`, i.startedAt, "health_issue", { issue_id: i.id, kind: i.kind, name: i.name, severity: i.severity, note: i.note });
-    if (i.resolvedAt) push(`health_resolved:${i.id}`, i.resolvedAt, "health_resolved", { issue_id: i.id, name: i.name });
+    push(`health_issue:${i.id}`, i.startedAt, "health_issue", {
+      issue_id: i.id,
+      kind: i.kind,
+      name: i.name,
+      severity: i.severity,
+      note: i.note,
+    });
+    if (i.resolvedAt)
+      push(`health_resolved:${i.id}`, i.resolvedAt, "health_resolved", { issue_id: i.id, name: i.name });
   }
-  for (const tr of treatments) push(`treatment:${tr.id}`, tr.time, "treatment", { issue_id: tr.healthIssueId, what: tr.what, note: tr.note });
+  for (const tr of treatments)
+    push(`treatment:${tr.id}`, tr.time, "treatment", { issue_id: tr.healthIssueId, what: tr.what, note: tr.note });
   for (const s of scores) push(`health_score:${s.id}`, s.time, "health_score", { score: s.score });
-  const records = recordHarvestIds(harvests.map((h) => ({ id: h.id, time: h.time.toISOString(), fruits_g: h.fruitsG })));
+  const records = recordHarvestIds(
+    harvests.map((h) => ({ id: h.id, time: h.time.toISOString(), fruits_g: h.fruitsG })),
+  );
   for (const h of harvests)
     push(`harvest:${h.id}`, h.time, "harvest", {
       harvest_id: h.id,
@@ -121,15 +166,25 @@ export async function plantTimeline(db: Db, plantId: string): Promise<TimelineEv
     });
   }
   if (p.endedAt) push(`ended:${p.id}`, p.endedAt, "ended", { status: p.status, reason: p.endReason });
-  for (const l of logs) push(`system_log:${l.id}`, l.time, "system_log", { system_id: l.systemId, system_name: l.systemName, kind: l.kind, data: l.data });
+  for (const l of logs)
+    push(`system_log:${l.id}`, l.time, "system_log", {
+      system_id: l.systemId,
+      system_name: l.systemName,
+      kind: l.kind,
+      data: l.data,
+    });
 
   // Care of the plant itself, and of each system or vessel while it lived there (the reservoir is shared).
   const careWindows: CareWindow[] = [{ type: "plant", id: plantId }];
   for (const x of places) {
     if (x.systemId) careWindows.push({ type: "system", id: x.systemId, from: x.from, to: x.to, name: x.systemName! });
-    else if (x.vesselId) careWindows.push({ type: "vessel", id: x.vesselId, from: x.from, to: x.to, name: x.vesselName! });
+    else if (x.vesselId)
+      careWindows.push({ type: "vessel", id: x.vesselId, from: x.from, to: x.to, name: x.vesselName! });
   }
   events.push(...(await careEvents(db, careWindows)));
 
-  return withVia(db, events.sort((a, b) => (a.time < b.time ? 1 : a.time > b.time ? -1 : 0)));
+  return withVia(
+    db,
+    events.sort((a, b) => (a.time < b.time ? 1 : a.time > b.time ? -1 : 0)),
+  );
 }

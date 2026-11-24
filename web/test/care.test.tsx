@@ -11,7 +11,17 @@ import { httpError, mockApi, renderAt } from "./render";
 afterEach(() => vi.unstubAllGlobals());
 
 const today = new Date().toLocaleDateString("sv");
-const k = (kind: string, over: object = {}) => ({ kind, rule_id: `r-${kind}`, every_days: 3, learned: false, text: null, last_done: addDays(today, -1), due: addDays(today, 2), state: "soon", ...over });
+const k = (kind: string, over: object = {}) => ({
+  kind,
+  rule_id: `r-${kind}`,
+  every_days: 3,
+  learned: false,
+  text: null,
+  last_done: addDays(today, -1),
+  due: addDays(today, 2),
+  state: "soon",
+  ...over,
+});
 const status = [
   {
     scope: { type: "system", id: SYS_ID, name: "DWC tote A" },
@@ -27,7 +37,9 @@ const status = [
 function setup(extra: Record<string, unknown> = {}) {
   const calls = mockApi({
     "GET /api/care/status": status,
-    "GET /api/maintenance": [{ id: "m0", kind: "top_up", time: "2026-11-01T10:00:00Z", data: { litres: 3.5 }, note: null }],
+    "GET /api/maintenance": [
+      { id: "m0", kind: "top_up", time: "2026-11-01T10:00:00Z", data: { litres: 3.5 }, note: null },
+    ],
     "GET /api/readings/latest": { ph: { value: 6.2, time: "2026-11-01T10:00:00Z" } },
     "POST /api/maintenance": { id: "m1", time: new Date().toISOString(), scope: { type: "system", id: SYS_ID } },
     "POST /api/readings": { entry_id: "e1", time: new Date().toISOString(), scope: { type: "system", id: SYS_ID } },
@@ -53,9 +65,17 @@ describe("care tiles", () => {
   it("a one-tap kind saves on tap and offers Undo", async () => {
     const calls = setup();
     await userEvent.click(await tile(strings.careKinds.clean!));
-    await waitFor(() => expect(calls.find((c) => c.method === "POST")?.body).toEqual({ scope_type: "system", scope_id: SYS_ID, kind: "clean" }));
+    await waitFor(() =>
+      expect(calls.find((c) => c.method === "POST")?.body).toEqual({
+        scope_type: "system",
+        scope_id: SYS_ID,
+        kind: "clean",
+      }),
+    );
     await userEvent.click(await screen.findByRole("button", { name: strings.actions.undo }));
-    await waitFor(() => expect(calls.some((c) => c.method === "DELETE" && c.path === "/api/maintenance/m1")).toBe(true));
+    await waitFor(() =>
+      expect(calls.some((c) => c.method === "DELETE" && c.path === "/api/maintenance/m1")).toBe(true),
+    );
   });
 
   it("a top-up opens the litres sheet prefilled from the last one", async () => {
@@ -64,7 +84,9 @@ describe("care tiles", () => {
     const dialog = await screen.findByRole("dialog");
     await waitFor(() => expect(within(dialog).getByTestId("stepper-litres-value")).toHaveTextContent("3.5"));
     await userEvent.click(within(dialog).getByRole("button", { name: strings.care.save(strings.careKinds.top_up!) }));
-    await waitFor(() => expect(calls.find((c) => c.method === "POST")?.body).toMatchObject({ kind: "top_up", data: { litres: 3.5 } }));
+    await waitFor(() =>
+      expect(calls.find((c) => c.method === "POST")?.body).toMatchObject({ kind: "top_up", data: { litres: 3.5 } }),
+    );
   });
 
   it("a reading saves only the metrics that were set", async () => {
@@ -74,7 +96,13 @@ describe("care tiles", () => {
     await waitFor(() => expect(within(dialog).getByTestId("stepper-ph-value")).toHaveTextContent("6.2"));
     await userEvent.click(within(dialog).getByRole("button", { name: "EC" })); // switch EC off
     await userEvent.click(within(dialog).getByRole("button", { name: strings.care.save(strings.careKinds.reading!) }));
-    await waitFor(() => expect(calls.find((c) => c.path === "/api/readings")?.body).toEqual({ scope_type: "system", scope_id: SYS_ID, ph: 6.2 }));
+    await waitFor(() =>
+      expect(calls.find((c) => c.path === "/api/readings")?.body).toEqual({
+        scope_type: "system",
+        scope_id: SYS_ID,
+        ph: 6.2,
+      }),
+    );
   });
 
   it("double tap saves once", async () => {
@@ -98,7 +126,9 @@ describe("care tiles", () => {
 
   it("a nutrient change prefills the reservoir volume", async () => {
     mockApi({
-      "GET /api/care/status": [{ scope: { type: "system", id: SYS_ID, name: "DWC tote A" }, kinds: [k("reservoir_change")] }],
+      "GET /api/care/status": [
+        { scope: { type: "system", id: SYS_ID, name: "DWC tote A" }, kinds: [k("reservoir_change")] },
+      ],
       [`GET /api/systems/${SYS_ID}`]: system(),
       "GET /api/readings/latest": {},
     });

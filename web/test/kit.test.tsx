@@ -4,19 +4,29 @@ import { useState } from "react";
 import { createMemoryRouter, RouterProvider, useNavigate } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Segmented, TopBar, useStoredChoice } from "../src/components/kit";
-import { strings } from "../src/strings";
-import { setWide } from "./media";
 import { Sheet } from "../src/components/Sheet";
 import { Stepper } from "../src/components/Stepper";
 import { Tile } from "../src/components/Tile";
 import { ToastProvider, useToast } from "../src/components/Toast";
+import { strings } from "../src/strings";
+import { setWide } from "./media";
 
 afterEach(() => {
   vi.useRealTimers();
   localStorage.clear();
 });
 
-function StepperHarness({ start, ...rest }: { start: number; step: number; min: number; max: number; decimals?: 0 | 1; quick?: number[] }) {
+function StepperHarness({
+  start,
+  ...rest
+}: {
+  start: number;
+  step: number;
+  min: number;
+  max: number;
+  decimals?: 0 | 1;
+  quick?: number[];
+}) {
   const [v, setV] = useState(start);
   return <Stepper id="s" label="pH" value={v} onChange={setV} {...rest} />;
 }
@@ -196,7 +206,9 @@ describe("Toast failures", () => {
 describe("TopBar", () => {
   it("top bar is a breadcrumb on wide", () => {
     setWide(true);
-    const router = createMemoryRouter([{ path: "/", element: <TopBar backTo="/plants" backLabel="Plants" title="Habanero 1" /> }]);
+    const router = createMemoryRouter([
+      { path: "/", element: <TopBar backTo="/plants" backLabel="Plants" title="Habanero 1" /> },
+    ]);
     render(<RouterProvider router={router} />);
     const crumbs = screen.getByRole("navigation", { name: strings.breadcrumb });
     expect(within(crumbs).getByRole("link", { name: "Plants" })).toHaveAttribute("href", "/plants");

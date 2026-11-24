@@ -1,6 +1,20 @@
-import type { Location, Rack, Species, SystemInput, SystemPatch, SystemView, Layout, LeakTestInput, PlantInput, PlantQuery, PlantView, PlantIconName, VesselView } from "@hydrocore/shared";
-import { useMemo } from "react";
+import type {
+  Layout,
+  LeakTestInput,
+  Location,
+  PlantIconName,
+  PlantInput,
+  PlantQuery,
+  PlantView,
+  Rack,
+  Species,
+  SystemInput,
+  SystemPatch,
+  SystemView,
+  VesselView,
+} from "@hydrocore/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMemo } from "react";
 import { apiFetch } from "./client";
 
 export type SpeciesView = Species & { source: "builtin" | "user"; edited: boolean };
@@ -54,7 +68,11 @@ export function useLocations() {
 }
 
 export function useLocation(id: string) {
-  return useQuery({ queryKey: keys.location(id), queryFn: () => apiFetch<Location>(`/api/locations/${id}`), enabled: id !== "" });
+  return useQuery({
+    queryKey: keys.location(id),
+    queryFn: () => apiFetch<Location>(`/api/locations/${id}`),
+    enabled: id !== "",
+  });
 }
 
 export function useCreateLocation() {
@@ -65,7 +83,13 @@ export function useCreateLocation() {
     onMutate: async (body) => {
       await qc.cancelQueries({ queryKey: keys.locations });
       const before = qc.getQueryData<Location[]>(keys.locations);
-      const pending = { id: `pending:${body.name}`, name: body.name, sort: Number.MAX_SAFE_INTEGER, notes: null, created_at: new Date().toISOString() } as Location;
+      const pending = {
+        id: `pending:${body.name}`,
+        name: body.name,
+        sort: Number.MAX_SAFE_INTEGER,
+        notes: null,
+        created_at: new Date().toISOString(),
+      } as Location;
       qc.setQueryData<Location[]>(keys.locations, (old) => [...(old ?? []), pending]);
       return { before };
     },
@@ -93,7 +117,8 @@ export function useRacks(locationId: string | undefined) {
 export function useCreateRack() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (body: { location_id: string; name: string }) => apiFetch<Rack>("/api/racks", { method: "POST", json: body }),
+    mutationFn: (body: { location_id: string; name: string }) =>
+      apiFetch<Rack>("/api/racks", { method: "POST", json: body }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["racks"] }),
   });
 }
@@ -103,7 +128,11 @@ export function useSystems(q: { location_id?: string } = {}) {
 }
 
 export function useSystem(id: string, enabled = true) {
-  return useQuery({ queryKey: keys.system(id), queryFn: () => apiFetch<SystemView>(`/api/systems/${id}`), enabled: enabled && id !== "" });
+  return useQuery({
+    queryKey: keys.system(id),
+    queryFn: () => apiFetch<SystemView>(`/api/systems/${id}`),
+    enabled: enabled && id !== "",
+  });
 }
 
 /** Every system mutation returns the fresh SystemView: store it and refresh the lists. */
@@ -125,10 +154,14 @@ export const usePatchSystem = (id: string) =>
   useSystemMutation((body: SystemPatch) => apiFetch<SystemView>(`/api/systems/${id}`, { method: "PATCH", json: body }));
 
 export const useChangeLayout = (id: string) =>
-  useSystemMutation((layout: Layout) => apiFetch<SystemView>(`/api/systems/${id}/layout`, { method: "PUT", json: { layout } }));
+  useSystemMutation((layout: Layout) =>
+    apiFetch<SystemView>(`/api/systems/${id}/layout`, { method: "PUT", json: { layout } }),
+  );
 
 export const useLeakTest = (id: string) =>
-  useSystemMutation((body: LeakTestInput) => apiFetch<SystemView>(`/api/systems/${id}/leak-test`, { method: "POST", json: body }));
+  useSystemMutation((body: LeakTestInput) =>
+    apiFetch<SystemView>(`/api/systems/${id}/leak-test`, { method: "POST", json: body }),
+  );
 
 export const useRetireSystem = (id: string) =>
   useSystemMutation(() => apiFetch<SystemView>(`/api/systems/${id}/retire`, { method: "POST" }));

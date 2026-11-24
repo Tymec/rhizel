@@ -1,4 +1,3 @@
-import { Skeleton } from "../components/Skeleton";
 import type { SystemView } from "@hydrocore/shared";
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
@@ -6,6 +5,7 @@ import { useCreateRack, useDeleteLocation, useLocation, useRacks, useSystems, us
 import { useSingleFlight } from "../api/singleFlight";
 import { TextField } from "../components/fields";
 import { errorText, SaveForm } from "../components/SaveForm";
+import { Skeleton } from "../components/Skeleton";
 import { strings } from "../strings";
 
 function SystemList({ systems }: { systems: SystemView[] }) {
@@ -33,7 +33,7 @@ export function Room() {
   const createRack = useCreateRack();
   const vessels = useVessels({ location_id: locationId });
 
-  if (!room.data) return (room.error ? <p className="page muted">{errorText(room.error)}</p> : <Skeleton kind="page" />);
+  if (!room.data) return room.error ? <p className="page muted">{errorText(room.error)}</p> : <Skeleton kind="page" />;
   const all = systems.data ?? [];
   const loose = all.filter((s) => !s.rack_id);
 
@@ -49,7 +49,11 @@ export function Room() {
         return (
           <div key={r.id} className="card">
             <h2>{r.name}</h2>
-            {inRack.length ? <SystemList systems={inRack} /> : <p className="muted small">{strings.places.emptyRack}</p>}
+            {inRack.length ? (
+              <SystemList systems={inRack} />
+            ) : (
+              <p className="muted small">{strings.places.emptyRack}</p>
+            )}
             <Link className="button" to={`/systems/new?location_id=${locationId}&rack_id=${r.id}`}>
               {strings.places.addSystem}
             </Link>
@@ -87,12 +91,18 @@ export function Room() {
           initial={{ name: "" }}
           canSubmit={(v) => v.name.trim() !== ""}
           onSave={(v) => createRack.mutateAsync({ location_id: locationId, name: v.name.trim() })}
-          render={(v, set) => <TextField label={strings.places.rackName} value={v.name} onChange={(name) => set({ name })} />}
+          render={(v, set) => (
+            <TextField label={strings.places.rackName} value={v.name} onChange={(name) => set({ name })} />
+          )}
         />
       </details>
 
       {racks.data && systems.data && vessels.data && (
-        <DeleteRoom id={locationId} name={room.data.name} empty={!racks.data.length && !systems.data.length && !vessels.data.length} />
+        <DeleteRoom
+          id={locationId}
+          name={room.data.name}
+          empty={!racks.data.length && !systems.data.length && !vessels.data.length}
+        />
       )}
     </section>
   );
@@ -118,7 +128,12 @@ function DeleteRoom({ id, name, empty }: { id: string; name: string; empty: bool
           {errorText(del.error)}
         </p>
       )}
-      <button type="button" className="button-danger" disabled={del.isPending} onClick={() => del.mutate(id, { onSuccess: () => navigate("/places", { replace: true }) })}>
+      <button
+        type="button"
+        className="button-danger"
+        disabled={del.isPending}
+        onClick={() => del.mutate(id, { onSuccess: () => navigate("/places", { replace: true }) })}
+      >
         {strings.places.deleteRoomConfirm}
       </button>
       <button type="button" className="button-soft" onClick={() => setAsking(false)}>

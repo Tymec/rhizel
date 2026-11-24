@@ -1,11 +1,17 @@
-import { type PlacementTarget, PLANT_ORIGINS, type PlantOrigin, type SpeciesStage, startingStage } from "@hydrocore/shared";
+import {
+  PLANT_ORIGINS,
+  type PlacementTarget,
+  type PlantOrigin,
+  type SpeciesStage,
+  startingStage,
+} from "@hydrocore/shared";
 import { useNavigate, useSearchParams } from "react-router";
 import { type SpeciesView, useCreatePlant, useSpeciesList } from "../api/queries";
-import { SelectField, TextArea, TextField } from "../components/fields";
 import { DateField } from "../components/DateField";
+import { SelectField, TextArea, TextField } from "../components/fields";
 import { PageTitle, Segmented, TopBar } from "../components/kit";
-import { SpotPicker } from "../components/SpotPicker";
 import { errorText, SaveForm } from "../components/SaveForm";
+import { SpotPicker } from "../components/SpotPicker";
 import { strings } from "../strings";
 
 type Draft = {
@@ -77,14 +83,22 @@ function AddPlantForm({ species }: { species: SpeciesView[] }) {
         return (
           <>
             <TextField label={strings.plants.name} value={d.name} onChange={(name) => set({ ...d, name })} />
-            <SelectField label={strings.plants.species} value={d.speciesId} onChange={(speciesId) => reStage({ ...d, speciesId })}>
+            <SelectField
+              label={strings.plants.species}
+              value={d.speciesId}
+              onChange={(speciesId) => reStage({ ...d, speciesId })}
+            >
               {species.map((s) => (
                 <option key={s.id} value={s.id}>
                   {s.names.latin ? `${s.names.common} (${s.names.latin})` : s.names.common}
                 </option>
               ))}
             </SelectField>
-            <TextField label={strings.plants.cultivar} value={d.cultivar} onChange={(cultivar) => set({ ...d, cultivar })} />
+            <TextField
+              label={strings.plants.cultivar}
+              value={d.cultivar}
+              onChange={(cultivar) => set({ ...d, cultivar })}
+            />
             <div className="field">
               <span className="field-label">{strings.plants.origin}</span>
               <Segmented
@@ -94,14 +108,22 @@ function AddPlantForm({ species }: { species: SpeciesView[] }) {
                 options={PLANT_ORIGINS.map((o) => ({ value: o, label: strings.plants.origins[o] }))}
               />
             </div>
-            <SelectField label={strings.plants.stage} value={d.stage} onChange={(stage) => set({ ...d, stage: stage as SpeciesStage })}>
+            <SelectField
+              label={strings.plants.stage}
+              value={d.stage}
+              onChange={(stage) => set({ ...d, stage: stage as SpeciesStage })}
+            >
               {sp.stages.map((s) => (
                 <option key={s} value={s}>
                   {strings.stages[s] ?? s}
                 </option>
               ))}
             </SelectField>
-            <DateField label={strings.plants.acquired} value={d.acquired} onChange={(acquired) => set({ ...d, acquired })} />
+            <DateField
+              label={strings.plants.acquired}
+              value={d.acquired}
+              onChange={(acquired) => set({ ...d, acquired })}
+            />
             <SpotPicker label={strings.plants.where} value={d.target} onChange={(target) => set({ ...d, target })} />
             <TextArea label={strings.plants.notes} value={d.notes} onChange={(notes) => set({ ...d, notes })} />
           </>

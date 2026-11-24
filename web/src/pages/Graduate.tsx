@@ -1,23 +1,24 @@
-import { Skeleton } from "../components/Skeleton";
 import type { BatchView, PlacementTarget } from "@hydrocore/shared";
 import { useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import { useBatch, useGraduate } from "../api/propagationQueries";
 import { useSpeciesList } from "../api/queries";
+import { useSingleFlight } from "../api/singleFlight";
 import { TextField } from "../components/fields";
 import { PageTitle, TopBar } from "../components/kit";
-import { SpotPicker } from "../components/SpotPicker";
 import { errorText } from "../components/SaveForm";
+import { Skeleton } from "../components/Skeleton";
+import { SpotPicker } from "../components/SpotPicker";
 import { Stepper } from "../components/Stepper";
 import { useToast } from "../components/Toast";
 import { strings } from "../strings";
-import { useSingleFlight } from "../api/singleFlight";
 
 export function Graduate() {
   const { id = "" } = useParams();
   const batch = useBatch(id);
   const species = useSpeciesList();
-  if (!batch.data || !species.data) return (batch.error ? <p className="page muted">{errorText(batch.error)}</p> : <Skeleton kind="page" />);
+  if (!batch.data || !species.data)
+    return batch.error ? <p className="page muted">{errorText(batch.error)}</p> : <Skeleton kind="page" />;
   const common = species.data.find((s) => s.id === batch.data.species_id)?.names.common ?? strings.plants.species;
   return <Wizard b={batch.data} common={common} />;
 }
@@ -72,22 +73,56 @@ function Wizard({ b, common }: { b: BatchView; common: string }) {
       <h2 className="step-h">{strings.graduate.step(step)}</h2>
       {step === 1 && (
         <>
-          <Stepper id="count" label={strings.graduate.howMany} value={count} onChange={setCount} step={1} min={0} max={Math.max(0, b.remaining)} />
+          <Stepper
+            id="count"
+            label={strings.graduate.howMany}
+            value={count}
+            onChange={setCount}
+            step={1}
+            min={0}
+            max={Math.max(0, b.remaining)}
+          />
           {Array.from({ length: count }, (_, i) => (
-            <TextField key={i} label={strings.graduate.nameOf(i + 1)} value={nameAt(i)} onChange={(v) => setNames((n) => Object.assign([...n], { [i]: v }))} />
+            <TextField
+              key={i}
+              label={strings.graduate.nameOf(i + 1)}
+              value={nameAt(i)}
+              onChange={(v) => setNames((n) => Object.assign([...n], { [i]: v }))}
+            />
           ))}
         </>
       )}
       {step === 2 &&
         Array.from({ length: count }, (_, i) => (
           <div key={i} role="group" aria-label={strings.graduate.whereOf(nameAt(i))} className="kit-card picker-group">
-            <SpotPicker label={strings.graduate.whereOf(nameAt(i))} value={targetAt(i)} reserved={reservedFor(i)} onChange={(t) => setTargets((ts) => Object.assign([...ts], { [i]: t }))} />
+            <SpotPicker
+              label={strings.graduate.whereOf(nameAt(i))}
+              value={targetAt(i)}
+              reserved={reservedFor(i)}
+              onChange={(t) => setTargets((ts) => Object.assign([...ts], { [i]: t }))}
+            />
           </div>
         ))}
       {step === 3 && (
         <>
-          <Stepper id="given" label={strings.graduate.givenAway} value={given} onChange={setGiven} step={1} min={0} max={1000} />
-          <Stepper id="composted" label={strings.graduate.composted} value={composted} onChange={setComposted} step={1} min={0} max={1000} />
+          <Stepper
+            id="given"
+            label={strings.graduate.givenAway}
+            value={given}
+            onChange={setGiven}
+            step={1}
+            min={0}
+            max={1000}
+          />
+          <Stepper
+            id="composted"
+            label={strings.graduate.composted}
+            value={composted}
+            onChange={setComposted}
+            step={1}
+            min={0}
+            max={1000}
+          />
           <label className="check">
             <input type="checkbox" checked={done} onChange={(e) => setDone(e.target.checked)} />
             <span>{strings.graduate.done}</span>
@@ -107,11 +142,21 @@ function Wizard({ b, common }: { b: BatchView; common: string }) {
           </button>
         )}
         {step < 3 ? (
-          <button type="button" className="button-main" disabled={names.slice(0, count).some((n) => n !== undefined && !n.trim())} onClick={() => setStep(step + 1)}>
+          <button
+            type="button"
+            className="button-main"
+            disabled={names.slice(0, count).some((n) => n !== undefined && !n.trim())}
+            onClick={() => setStep(step + 1)}
+          >
             {strings.graduate.next}
           </button>
         ) : (
-          <button type="button" className="button-main" disabled={over || total === 0 || graduate.isPending} onClick={submit}>
+          <button
+            type="button"
+            className="button-main"
+            disabled={over || total === 0 || graduate.isPending}
+            onClick={submit}
+          >
             {strings.graduate.submit}
           </button>
         )}

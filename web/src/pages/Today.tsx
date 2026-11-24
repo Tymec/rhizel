@@ -1,7 +1,7 @@
 import { daysBetween, dueText, type TaskView } from "@hydrocore/shared";
 import { type CSSProperties, useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
-import { useSettings, useTasks, useTaskAction, useUndoCare } from "../api/careQueries";
+import { useSettings, useTaskAction, useTasks, useUndoCare } from "../api/careQueries";
 import { CareSheet } from "../components/care/CareSheet";
 import { CARE_ICON, isOneTap, kindLabel, todayIn } from "../components/care/careWords";
 import { QuickLog } from "../components/care/QuickLog";
@@ -20,7 +20,12 @@ const hintLitres = (hint: string | null) => {
   return m ? { litres: Number(m[1]) } : undefined;
 };
 const what = (t: TaskView) => `${kindLabel(t.kind, t.text)} · ${t.scope.name}`;
-const when = (t: TaskView, today: string) => (t.late_days > 0 ? dueText(-t.late_days) : t.due === today ? strings.today.dueToday : dueText(daysBetween(today, t.due)));
+const when = (t: TaskView, today: string) =>
+  t.late_days > 0
+    ? dueText(-t.late_days)
+    : t.due === today
+      ? strings.today.dueToday
+      : dueText(daysBetween(today, t.due));
 
 /** Today (UI design §6.1): what's due, done in one tap with Undo. */
 export function Today() {
@@ -37,7 +42,12 @@ export function Today() {
   const toast = useToast();
   const tz = settings.data?.timezone;
   const today = todayIn(tz);
-  const date = new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long", ...(tz && { timeZone: tz }) }).format(new Date());
+  const date = new Intl.DateTimeFormat("en-GB", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    ...(tz && { timeZone: tz }),
+  }).format(new Date());
   const list = tasks.data ?? [];
   // A notification links to one task: /?task=<id> scrolls to its row and highlights it once.
   const [params, setParams] = useSearchParams();
@@ -69,7 +79,12 @@ export function Today() {
           <p className="muted">{date}</p>
         </div>
         {!wide && (
-          <button type="button" className="square-button" aria-label={strings.today.quickLog} onClick={() => setQuick(true)}>
+          <button
+            type="button"
+            className="square-button"
+            aria-label={strings.today.quickLog}
+            onClick={() => setQuick(true)}
+          >
             <Icon name="plus" size={20} />
           </button>
         )}
@@ -88,15 +103,37 @@ export function Today() {
       {tasks.data &&
         (group === "time" ? (
           <div className="today-cols">
-            <TaskCard title={strings.today.todo} tasks={todo} today={today} onLog={setLogging} focus={focus} empty={<EmptyState title={strings.today.allDone} />} />
-            <TaskCard title={strings.today.comingUp} tasks={soon} today={today} onLog={setLogging} focus={focus} empty={<p className="muted small">{strings.today.nothingSoon}</p>} />
+            <TaskCard
+              title={strings.today.todo}
+              tasks={todo}
+              today={today}
+              onLog={setLogging}
+              focus={focus}
+              empty={<EmptyState title={strings.today.allDone} />}
+            />
+            <TaskCard
+              title={strings.today.comingUp}
+              tasks={soon}
+              today={today}
+              onLog={setLogging}
+              focus={focus}
+              empty={<p className="muted small">{strings.today.nothingSoon}</p>}
+            />
           </div>
         ) : list.length === 0 ? (
           <EmptyState title={strings.today.allDone} />
         ) : (
           <div className="today-cols">
             {[...byKind.entries()].map(([kind, ts]) => (
-              <TaskCard key={kind} title={kindLabel(ts[0]!.kind, ts[0]!.text)} tasks={ts} today={today} onLog={setLogging} focus={focus} byTask />
+              <TaskCard
+                key={kind}
+                title={kindLabel(ts[0]!.kind, ts[0]!.text)}
+                tasks={ts}
+                today={today}
+                onLog={setLogging}
+                focus={focus}
+                byTask
+              />
             ))}
           </div>
         ))}
@@ -109,7 +146,11 @@ export function Today() {
           text={logging.text}
           prefill={hintLitres(logging.hint)}
           onClose={() => setLogging(null)}
-          onSubmit={(v) => action.mutateAsync({ task: logging, action: "done", body: v }).then((r) => toast.show(what(logging), () => undo(r)))}
+          onSubmit={(v) =>
+            action
+              .mutateAsync({ task: logging, action: "done", body: v })
+              .then((r) => toast.show(what(logging), () => undo(r)))
+          }
         />
       )}
       <QuickLog open={quick} onClose={() => setQuick(false)} />
@@ -117,7 +158,23 @@ export function Today() {
   );
 }
 
-function TaskCard({ title, tasks, today, onLog, empty, byTask = false, focus = null }: { title: string; tasks: TaskView[]; today: string; onLog: (t: TaskView) => void; empty?: React.ReactNode; byTask?: boolean; focus?: string | null }) {
+function TaskCard({
+  title,
+  tasks,
+  today,
+  onLog,
+  empty,
+  byTask = false,
+  focus = null,
+}: {
+  title: string;
+  tasks: TaskView[];
+  today: string;
+  onLog: (t: TaskView) => void;
+  empty?: React.ReactNode;
+  byTask?: boolean;
+  focus?: string | null;
+}) {
   return (
     <section className="stack-tight" aria-label={title}>
       <div className="section-h">
@@ -136,7 +193,21 @@ function TaskCard({ title, tasks, today, onLog, empty, byTask = false, focus = n
   );
 }
 
-function TaskRow({ t, today, byTask, i, onLog, focused }: { t: TaskView; today: string; byTask: boolean; i: number; onLog: (t: TaskView) => void; focused: boolean }) {
+function TaskRow({
+  t,
+  today,
+  byTask,
+  i,
+  onLog,
+  focused,
+}: {
+  t: TaskView;
+  today: string;
+  byTask: boolean;
+  i: number;
+  onLog: (t: TaskView) => void;
+  focused: boolean;
+}) {
   const action = useTaskAction();
   const undo = useUndoCare();
   const toast = useToast();
@@ -149,13 +220,17 @@ function TaskRow({ t, today, byTask, i, onLog, focused }: { t: TaskView; today: 
     if (focused) ref.current?.scrollIntoView({ block: "center", behavior: reduced ? "auto" : "smooth" });
   }, [focused, reduced]);
 
-  const done = () => action.mutateAsync({ task: t, action: "done", body: {} }).then((r) => toast.show(label, () => undo(r)));
+  const done = () =>
+    action.mutateAsync({ task: t, action: "done", body: {} }).then((r) => toast.show(label, () => undo(r)));
   const check = () => {
     if (leaving || action.isPending) return;
     if (t.kind === "reading") return onLog(t); // a reading needs its values
     setLeaving(true);
     // The row slides out, then the task is completed (UI design §6.1).
-    setTimeout(() => done().catch((err: unknown) => (setLeaving(false), toast.show(errorText(err)))), reduced ? 0 : 200);
+    setTimeout(
+      () => done().catch((err: unknown) => (setLeaving(false), toast.show(errorText(err)))),
+      reduced ? 0 : 200,
+    );
   };
   const later = (a: { action: "snooze"; days: number } | { action: "skip" }) => {
     setMenu(false);
@@ -163,7 +238,11 @@ function TaskRow({ t, today, byTask, i, onLog, focused }: { t: TaskView; today: 
   };
 
   return (
-    <div ref={ref} className={["task-row", leaving && "task-leaving", focused && "task-focus"].filter(Boolean).join(" ")} style={{ "--i": i } as CSSProperties}>
+    <div
+      ref={ref}
+      className={["task-row", leaving && "task-leaving", focused && "task-focus"].filter(Boolean).join(" ")}
+      style={{ "--i": i } as CSSProperties}
+    >
       <button type="button" className="task-check" aria-label={strings.today.done(label)} onClick={check}>
         <Icon name="check" size={18} />
       </button>
@@ -172,7 +251,9 @@ function TaskRow({ t, today, byTask, i, onLog, focused }: { t: TaskView; today: 
           {byTask ? t.scope.name : kindLabel(t.kind, t.text)}
           {!byTask && <span className="muted"> · {t.scope.name}</span>}
         </span>
-        <span className={t.state === "overdue" ? "kit-row-sub task-late" : "kit-row-sub"}>{[when(t, today), t.hint].filter(Boolean).join(" · ")}</span>
+        <span className={t.state === "overdue" ? "kit-row-sub task-late" : "kit-row-sub"}>
+          {[when(t, today), t.hint].filter(Boolean).join(" · ")}
+        </span>
       </button>
       <Icon name={CARE_ICON[t.kind]} size={18} />
       <button type="button" className="icon-button" aria-label={strings.today.more} onClick={() => setMenu(true)}>

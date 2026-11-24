@@ -11,7 +11,9 @@ const app = Fastify();
 app.decorateRequest("session", null as never);
 app.addHook("onRequest", (req, _reply, done) => {
   const authed = req.headers["x-test-auth"] === "yes";
-  (req as unknown as { session: unknown }).session = { get: (k: string) => (k === "authenticated" ? authed : undefined) };
+  (req as unknown as { session: unknown }).session = {
+    get: (k: string) => (k === "authenticated" ? authed : undefined),
+  };
   done();
 });
 registerActorHook(app);
@@ -30,11 +32,14 @@ afterAll(async () => {
 const agent = new http.Agent({ keepAlive: true, maxSockets: 1 });
 function who(method: string, authed: boolean): Promise<{ actor: { type: string } | null }> {
   return new Promise((resolve, reject) => {
-    const req = http.request({ host: "127.0.0.1", port, path: "/api/who", method, agent, headers: authed ? { "x-test-auth": "yes" } : {} }, (res) => {
-      let body = "";
-      res.on("data", (c) => (body += c));
-      res.on("end", () => resolve(JSON.parse(body)));
-    });
+    const req = http.request(
+      { host: "127.0.0.1", port, path: "/api/who", method, agent, headers: authed ? { "x-test-auth": "yes" } : {} },
+      (res) => {
+        let body = "";
+        res.on("data", (c) => (body += c));
+        res.on("end", () => resolve(JSON.parse(body)));
+      },
+    );
     req.on("error", reject);
     req.end();
   });

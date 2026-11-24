@@ -3,7 +3,14 @@ import { MemoryRouter } from "react-router";
 import { describe, expect, it } from "vitest";
 import { LidMap } from "../src/components/LidMap";
 
-const grid = (rows: number, cols: number) => ({ type: "grid" as const, rows, cols, pitch_mm: 125, pot_mm: 50, margin_mm: 20 });
+const grid = (rows: number, cols: number) => ({
+  type: "grid" as const,
+  rows,
+  cols,
+  pitch_mm: 125,
+  pot_mm: 50,
+  margin_mm: 20,
+});
 const pepper = { id: "p1", name: "Habanero 1", icon: "pepper" as const };
 
 describe("LidMap", () => {

@@ -16,18 +16,59 @@ afterAll(async () => {
 });
 
 function api(method: "GET" | "POST" | "PATCH" | "PUT" | "DELETE", url: string, payload?: unknown) {
-  return t.app.inject({ method, url, headers: { cookie: t.cookie }, ...(payload === undefined ? {} : { payload: payload as object }) });
+  return t.app.inject({
+    method,
+    url,
+    headers: { cookie: t.cookie },
+    ...(payload === undefined ? {} : { payload: payload as object }),
+  });
 }
 
-const round = (volume_l?: number) => ({ shape: "round", dims_mm: { top_d: 200, bottom_d: 180, h: 200 }, ...(volume_l ? { volume_l } : {}) });
-const bucketContainer = (volume_l = 20) => ({ shape: "round_tapered", dims_mm: { top_d: 300, bottom_d: 260, h: 360 }, volume_l });
+const round = (volume_l?: number) => ({
+  shape: "round",
+  dims_mm: { top_d: 200, bottom_d: 180, h: 200 },
+  ...(volume_l ? { volume_l } : {}),
+});
+const bucketContainer = (volume_l = 20) => ({
+  shape: "round_tapered",
+  dims_mm: { top_d: 300, bottom_d: 260, h: 360 },
+  volume_l,
+});
 const euroboxContainer = (volume_l = 14) => ({ shape: "rect", dims_mm: { l: 400, w: 300, h: 220 }, volume_l });
 const grid = (rows: number, cols: number) => ({ type: "grid", rows, cols, pitch_mm: 125, pot_mm: 50, margin_mm: 20 });
 
-const bucket = (extra: object = {}) => ({ location_id: roomA, type: "dwc", name: "Bucket", container: bucketContainer(), layout: { type: "single" }, ...extra });
-const eurobox = (extra: object = {}) => ({ location_id: roomA, type: "dwc", name: "Eurobox", container: euroboxContainer(), layout: grid(2, 3), ...extra });
-const soilPot = (extra: object = {}) => ({ location_id: roomA, type: "soil_pot", name: "Monstera pot", container: round(10), layout: { type: "single" }, ...extra });
-const waterCulture = (volume_l: number, extra: object = {}) => ({ location_id: roomA, type: "water_culture", name: "Vase", container: round(volume_l), layout: { type: "single" }, ...extra });
+const bucket = (extra: object = {}) => ({
+  location_id: roomA,
+  type: "dwc",
+  name: "Bucket",
+  container: bucketContainer(),
+  layout: { type: "single" },
+  ...extra,
+});
+const eurobox = (extra: object = {}) => ({
+  location_id: roomA,
+  type: "dwc",
+  name: "Eurobox",
+  container: euroboxContainer(),
+  layout: grid(2, 3),
+  ...extra,
+});
+const soilPot = (extra: object = {}) => ({
+  location_id: roomA,
+  type: "soil_pot",
+  name: "Monstera pot",
+  container: round(10),
+  layout: { type: "single" },
+  ...extra,
+});
+const waterCulture = (volume_l: number, extra: object = {}) => ({
+  location_id: roomA,
+  type: "water_culture",
+  name: "Vase",
+  container: round(volume_l),
+  layout: { type: "single" },
+  ...extra,
+});
 
 async function create(body: object) {
   const res = await api("POST", "/api/systems", body);
@@ -58,7 +99,10 @@ async function logs(systemId: string, kind?: string) {
   return kind ? rows.filter((r) => r.kind === kind) : rows;
 }
 const activeKeys = (s: { sites: { site_key: string; status: string }[] }) =>
-  s.sites.filter((x) => x.status === "active").map((x) => x.site_key).sort();
+  s.sites
+    .filter((x) => x.status === "active")
+    .map((x) => x.site_key)
+    .sort();
 
 describe("auth", () => {
   it("needs a session", async () => {
@@ -99,7 +143,10 @@ describe("creating systems", () => {
   it("rejects layout that doesn't fit", async () => {
     const res = await api("POST", "/api/systems", eurobox({ layout: grid(3, 4) }));
     expect(res.statusCode).toBe(400);
-    expect(res.json().error).toMatchObject({ code: "invalid_input", message: "Grid is 465 × 340 mm but the container is 400 × 300 mm" });
+    expect(res.json().error).toMatchObject({
+      code: "invalid_input",
+      message: "Grid is 465 × 340 mm but the container is 400 × 300 mm",
+    });
     expect(res.json().error.issues).toEqual(["Grid is 465 × 340 mm but the container is 400 × 300 mm"]);
   });
 
@@ -116,7 +163,12 @@ describe("creating systems", () => {
   });
 
   it("rejects a tower in v1", async () => {
-    const res = await api("POST", "/api/systems", { location_id: roomA, type: "tower", name: "Tower", layout: { type: "single" } });
+    const res = await api("POST", "/api/systems", {
+      location_id: roomA,
+      type: "tower",
+      name: "Tower",
+      layout: { type: "single" },
+    });
     expect(res.statusCode).toBe(400);
     expect(res.json().error.message).toBe("This system type becomes available with circulating systems (M7)");
   });
@@ -211,12 +263,19 @@ describe("editing systems", () => {
     for (const site of shrunk.sites.filter((x: { status: string }) => x.status === "active")) {
       expect(site.id).toBe(before.get(site.site_key));
     }
-    expect(shrunk.sites.filter((x: { status: string }) => x.status === "removed").map((x: { site_key: string }) => x.site_key).sort()).toEqual(["R1C3", "R2C3"]);
+    expect(
+      shrunk.sites
+        .filter((x: { status: string }) => x.status === "removed")
+        .map((x: { site_key: string }) => x.site_key)
+        .sort(),
+    ).toEqual(["R1C3", "R2C3"]);
 
     const regrown = (await api("PUT", `/api/systems/${s.id}/layout`, { layout: grid(2, 3) })).json();
     expect(regrown.sites).toHaveLength(8);
     expect(activeKeys(regrown)).toEqual(["R1C1", "R1C2", "R1C3", "R2C1", "R2C2", "R2C3"]);
-    const newR1C3 = regrown.sites.find((x: { site_key: string; status: string }) => x.site_key === "R1C3" && x.status === "active");
+    const newR1C3 = regrown.sites.find(
+      (x: { site_key: string; status: string }) => x.site_key === "R1C3" && x.status === "active",
+    );
     expect(newR1C3.id).not.toBe(before.get("R1C3"));
   });
 
@@ -328,7 +387,9 @@ describe("water risk and status", () => {
       const s = await create(body);
       const res = await patch(s.id, { water_risk_override: "active" });
       expect(res.statusCode).toBe(400);
-      expect(res.json().error.message).toBe("Systems with pumps or automatic filling come with circulating systems (M7)");
+      expect(res.json().error.message).toBe(
+        "Systems with pumps or automatic filling come with circulating systems (M7)",
+      );
       const after = await get(s.id);
       expect(after.water_risk_override).toBeNull();
       expect(after.status).toBe(s.status);

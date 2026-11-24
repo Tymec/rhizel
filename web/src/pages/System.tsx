@@ -1,24 +1,34 @@
+import { type SystemView, siteKeys, siteLabel } from "@hydrocore/shared";
+import { useState } from "react";
+import { Link, useParams } from "react-router";
 import { useSystemTargets } from "../api/careQueries";
+import { usePlacePlant } from "../api/plantQueries";
+import {
+  useChangeLayout,
+  useLeakTest,
+  useLocation,
+  useLocations,
+  usePatchSystem,
+  usePlants,
+  useRetireSystem,
+  useSpeciesIcons,
+  useSystem,
+} from "../api/queries";
+import { useSingleFlight } from "../api/singleFlight";
 import { CareTiles } from "../components/care/CareTiles";
 import { ReadingsCard } from "../components/care/ReadingsCard";
 import { RemindersList } from "../components/care/RemindersList";
 import { PhotoStrip, ScopeHistory } from "../components/care/ScopeHistory";
-import { Skeleton } from "../components/Skeleton";
-import { siteKeys, siteLabel, type SystemView } from "@hydrocore/shared";
-import { useState } from "react";
-import { Link, useParams } from "react-router";
-import { usePlacePlant } from "../api/plantQueries";
-import { useChangeLayout, useLeakTest, useLocation, useLocations, usePatchSystem, usePlants, useRetireSystem, useSpeciesIcons, useSystem } from "../api/queries";
+import { SelectField, TextArea, TextField } from "../components/fields";
 import { Icon } from "../components/icons";
 import { TopBar } from "../components/kit";
 import { LidMap } from "../components/LidMap";
-import { Sheet } from "../components/Sheet";
-import { occupantsBySite } from "./Places";
-import { SelectField, TextArea, TextField } from "../components/fields";
 import { errorText, SaveForm } from "../components/SaveForm";
+import { Sheet } from "../components/Sheet";
+import { Skeleton } from "../components/Skeleton";
 import { FitErrors, fitErrors, LayoutFields, layoutDraft, toLayout } from "../components/systemForm";
 import { strings } from "../strings";
-import { useSingleFlight } from "../api/singleFlight";
+import { occupantsBySite } from "./Places";
 
 type Panel = "edit" | "layout" | "risk" | "retire";
 
@@ -31,7 +41,8 @@ export function System() {
   const [panel, setPanel] = useState<Panel | null>(null);
   const [spot, setSpot] = useState<string | null>(null);
   const room = useLocation(system.data?.location_id ?? "");
-  if (!system.data) return (system.error ? <p className="page muted">{errorText(system.error)}</p> : <Skeleton kind="page" />);
+  if (!system.data)
+    return system.error ? <p className="page muted">{errorText(system.error)}</p> : <Skeleton kind="page" />;
   const s = system.data;
   const careScope = { type: "system" as const, id: s.id };
   const retired = s.status === "retired";
@@ -57,7 +68,12 @@ export function System() {
         title={s.name}
         menu={
           !retired && (
-            <button type="button" className="icon-button" aria-label={strings.system.menu} onClick={() => setMenu(true)}>
+            <button
+              type="button"
+              className="icon-button"
+              aria-label={strings.system.menu}
+              onClick={() => setMenu(true)}
+            >
               <Icon name="more" />
             </button>
           )
@@ -67,7 +83,9 @@ export function System() {
         <div>
           <h1 className="hero-title">{s.name}</h1>
           <div className="muted">
-            {[strings.systemTypes[s.type], volume ? strings.places.litres(volume) : null, room.data?.name].filter(Boolean).join(" · ")}
+            {[strings.systemTypes[s.type], volume ? strings.places.litres(volume) : null, room.data?.name]
+              .filter(Boolean)
+              .join(" · ")}
           </div>
         </div>
       </header>
@@ -94,7 +112,12 @@ export function System() {
       <ScopeHistory scope={{ type: "system", id: s.id, name: s.name }} />
       <PhotoStrip scope={{ type: "system", id: s.id, name: s.name }} />
 
-      <Sheet open={spot !== null} title={strings.system.putHere} sub={spot ? siteLabel(s.layout, spot) || undefined : undefined} onClose={() => setSpot(null)}>
+      <Sheet
+        open={spot !== null}
+        title={strings.system.putHere}
+        sub={spot ? siteLabel(s.layout, spot) || undefined : undefined}
+        onClose={() => setSpot(null)}
+      >
         {spot && <PutHere s={s} siteKey={spot} onDone={() => setSpot(null)} />}
       </Sheet>
 
@@ -237,45 +260,45 @@ function LayoutForm({ s, onDone }: { s: SystemView; onDone: () => void }) {
   const active = s.sites.filter((x) => x.status === "active").map((x) => x.site_key);
 
   return (
-      <SaveForm
-        key={JSON.stringify(s.layout)}
-        initial={layoutDraft(s.layout)}
-        submitLabel={confirming ? strings.layout.confirm : strings.layout.change}
-        canSubmit={(d) => {
-          const layout = toLayout(d);
-          return layout !== null && fitErrors(s.container, layout).length === 0;
-        }}
-        onSave={async (d) => {
-          if (!confirming) {
-            setConfirming(true);
-            return;
-          }
-          await change.mutateAsync(toLayout(d)!);
-          setConfirming(false);
-          onDone();
-        }}
-        render={(d, set) => {
-          const layout = toLayout(d);
-          const removed = layout ? active.filter((k) => !siteKeys(layout).includes(k)) : [];
-          return (
-            <>
-              <LayoutFields
-                draft={d}
-                set={(next) => {
-                  setConfirming(false);
-                  set(next);
-                }}
-              />
-              <FitErrors errors={fitErrors(s.container, layout)} />
-              {confirming && (
-                <p className={removed.length ? "warning" : "muted"} role="status">
-                  {removed.length ? strings.layout.confirmRemoval(removed) : strings.layout.noRemoval}
-                </p>
-              )}
-            </>
-          );
-        }}
-      />
+    <SaveForm
+      key={JSON.stringify(s.layout)}
+      initial={layoutDraft(s.layout)}
+      submitLabel={confirming ? strings.layout.confirm : strings.layout.change}
+      canSubmit={(d) => {
+        const layout = toLayout(d);
+        return layout !== null && fitErrors(s.container, layout).length === 0;
+      }}
+      onSave={async (d) => {
+        if (!confirming) {
+          setConfirming(true);
+          return;
+        }
+        await change.mutateAsync(toLayout(d)!);
+        setConfirming(false);
+        onDone();
+      }}
+      render={(d, set) => {
+        const layout = toLayout(d);
+        const removed = layout ? active.filter((k) => !siteKeys(layout).includes(k)) : [];
+        return (
+          <>
+            <LayoutFields
+              draft={d}
+              set={(next) => {
+                setConfirming(false);
+                set(next);
+              }}
+            />
+            <FitErrors errors={fitErrors(s.container, layout)} />
+            {confirming && (
+              <p className={removed.length ? "warning" : "muted"} role="status">
+                {removed.length ? strings.layout.confirmRemoval(removed) : strings.layout.noRemoval}
+              </p>
+            )}
+          </>
+        );
+      }}
+    />
   );
 }
 
@@ -293,7 +316,12 @@ function RetireForm({ s, onDone }: { s: SystemView; onDone: () => void }) {
         <>
           <p>{strings.retire.confirm}</p>
           <div className="form-actions">
-            <button type="button" className="button danger" disabled={retire.isPending} onClick={() => retire.mutate(undefined, { onSuccess: onDone })}>
+            <button
+              type="button"
+              className="button danger"
+              disabled={retire.isPending}
+              onClick={() => retire.mutate(undefined, { onSuccess: onDone })}
+            >
               {strings.retire.yes}
             </button>
             <button type="button" className="button" onClick={() => setConfirming(false)}>

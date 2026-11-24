@@ -3,7 +3,18 @@ import { changes, record } from "../activity/record.js";
 /** Notification links are secrets: the activity log shows only that one changed. */
 const HIDDEN = "(hidden)";
 const HIDDEN_NEW = "(new link, hidden)";
-import { type AppriseTargetInput, type AppriseTargetPatch, type ChannelStatus, HEARTBEAT_DEFAULTS, type HeartbeatInput, type HeartbeatView, type Message, type TargetView, type Topics } from "@hydrocore/shared";
+
+import {
+  type AppriseTargetInput,
+  type AppriseTargetPatch,
+  type ChannelStatus,
+  HEARTBEAT_DEFAULTS,
+  type HeartbeatInput,
+  type HeartbeatView,
+  type Message,
+  type TargetView,
+  type Topics,
+} from "@hydrocore/shared";
 import { and, eq, sql } from "drizzle-orm";
 import type { Config } from "../config.js";
 import { notifyTarget, setting } from "../db/schema.js";
@@ -26,7 +37,9 @@ export async function send(name: string, url: string, init: RequestInit = {}, ti
     res = await fetch(url, { ...init, signal: AbortSignal.timeout(timeoutMs) });
   } catch (err) {
     const timeout = err instanceof DOMException && err.name === "TimeoutError";
-    throw new SendError(timeout ? `${name} didn't answer in ${Math.round(timeoutMs / 1000)} s` : `Couldn't reach ${name}`);
+    throw new SendError(
+      timeout ? `${name} didn't answer in ${Math.round(timeoutMs / 1000)} s` : `Couldn't reach ${name}`,
+    );
   }
   await res.body?.cancel();
   if (!res.ok) throw new SendError(`${name} answered ${res.status}`);
@@ -42,7 +55,13 @@ export async function sendApprise(appriseUrl: string, url: string, m: Message): 
   await send("Apprise", `${trim(appriseUrl)}/notify/`, {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ urls: url, title: m.title, body: `${m.body}\n\n${m.url}`, type: m.level === "warning" ? "warning" : "info", format: "text" }),
+    body: JSON.stringify({
+      urls: url,
+      title: m.title,
+      body: `${m.body}\n\n${m.url}`,
+      type: m.level === "warning" ? "warning" : "info",
+      format: "text",
+    }),
   });
 }
 
@@ -67,7 +86,11 @@ export const listTargets = (db: Executor) => db.select().from(notifyTarget).orde
 export async function createTarget(db: Executor, config: Config, input: AppriseTargetInput): Promise<TargetView> {
   needApprise(config);
   const [row] = await db.insert(notifyTarget).values(input).returning();
-  await record(db, { action: "notify_target.create", target: { type: "notify_target", id: row!.id, label: row!.name }, data: { topics: row!.topics, enabled: row!.enabled } });
+  await record(db, {
+    action: "notify_target.create",
+    target: { type: "notify_target", id: row!.id, label: row!.name },
+    data: { topics: row!.topics, enabled: row!.enabled },
+  });
   return targetView(row!);
 }
 
@@ -81,8 +104,18 @@ export async function patchTarget(db: Executor, id: string, patch: AppriseTarget
     .set({ ...patch, ...(linkChanged && { okAt: null }) })
     .where(eq(notifyTarget.id, id))
     .returning();
-  const diff = changes({ ...old, url: HIDDEN }, { ...row!, url: linkChanged ? HIDDEN_NEW : HIDDEN }, ["name", "topics", "enabled", "url"]);
-  if (diff) await record(db, { action: "notify_target.update", target: { type: "notify_target", id, label: row!.name }, data: { changes: diff } });
+  const diff = changes({ ...old, url: HIDDEN }, { ...row!, url: linkChanged ? HIDDEN_NEW : HIDDEN }, [
+    "name",
+    "topics",
+    "enabled",
+    "url",
+  ]);
+  if (diff)
+    await record(db, {
+      action: "notify_target.update",
+      target: { type: "notify_target", id, label: row!.name },
+      data: { changes: diff },
+    });
   return targetView(row!);
 }
 
@@ -97,7 +130,8 @@ export async function sendToTarget(db: Executor, config: Config, t: TargetRow, m
   try {
     await sendApprise(needApprise(config), t.url, m);
   } catch (err) {
-    if (err instanceof SendError) await db.update(notifyTarget).set({ error: err.message, errorAt: new Date() }).where(eq(notifyTarget.id, t.id));
+    if (err instanceof SendError)
+      await db.update(notifyTarget).set({ error: err.message, errorAt: new Date() }).where(eq(notifyTarget.id, t.id));
     throw err;
   }
   await db.update(notifyTarget).set({ okAt: new Date(), error: null, errorAt: null }).where(eq(notifyTarget.id, t.id));
@@ -111,7 +145,16 @@ export async function testTarget(db: Executor, config: Config, id: string, m: Me
 
 // ------------------------------------------------------------------------------------ heartbeat
 
-type HeartbeatRow = { enabled: boolean; url?: string; fail_url?: string | null; every_min: number; timeout_s: number; retries: number; retry_delay_s: number; status: ChannelStatus };
+type HeartbeatRow = {
+  enabled: boolean;
+  url?: string;
+  fail_url?: string | null;
+  every_min: number;
+  timeout_s: number;
+  retries: number;
+  retry_delay_s: number;
+  status: ChannelStatus;
+};
 const HEARTBEAT_DEFAULT: HeartbeatRow = { enabled: false, ...HEARTBEAT_DEFAULTS, status: NO_STATUS };
 
 export async function readHeartbeat(db: Executor): Promise<HeartbeatRow> {
@@ -120,7 +163,10 @@ export async function readHeartbeat(db: Executor): Promise<HeartbeatRow> {
 }
 
 async function writeHeartbeat(db: Executor, value: HeartbeatRow): Promise<void> {
-  await db.insert(setting).values({ key: "heartbeat", value }).onConflictDoUpdate({ target: setting.key, set: { value } });
+  await db
+    .insert(setting)
+    .values({ key: "heartbeat", value })
+    .onConflictDoUpdate({ target: setting.key, set: { value } });
 }
 
 const hostOf = (u?: string) => (u && URL.canParse(u) ? new URL(u).host : null);
@@ -154,9 +200,22 @@ export async function saveHeartbeat(db: Executor, input: HeartbeatInput): Promis
     if (next.url !== old.url) next.status = NO_STATUS;
     await writeHeartbeat(tx, next);
     // Links are secrets: the log only says that they changed.
-    const shown = (h: HeartbeatRow, isNew = false) => ({ ...h, url: h.url ? (isNew ? HIDDEN_NEW : HIDDEN) : null, fail_url: h.fail_url ? (isNew ? HIDDEN_NEW : HIDDEN) : null });
-    const diff = changes(shown(old), shown(next, true), ["enabled", "every_min", "timeout_s", "retries", "retry_delay_s"]);
-    const links = changes({ url: old.url, fail_url: old.fail_url }, { url: next.url, fail_url: next.fail_url }, ["url", "fail_url"]);
+    const shown = (h: HeartbeatRow, isNew = false) => ({
+      ...h,
+      url: h.url ? (isNew ? HIDDEN_NEW : HIDDEN) : null,
+      fail_url: h.fail_url ? (isNew ? HIDDEN_NEW : HIDDEN) : null,
+    });
+    const diff = changes(shown(old), shown(next, true), [
+      "enabled",
+      "every_min",
+      "timeout_s",
+      "retries",
+      "retry_delay_s",
+    ]);
+    const links = changes({ url: old.url, fail_url: old.fail_url }, { url: next.url, fail_url: next.fail_url }, [
+      "url",
+      "fail_url",
+    ]);
     const all = { ...diff, ...Object.fromEntries(Object.keys(links ?? {}).map((k) => [k, [HIDDEN, HIDDEN_NEW]])) };
     if (Object.keys(all).length) await record(tx, { action: "heartbeat.update", data: { changes: all } });
   });
@@ -166,7 +225,9 @@ export async function saveHeartbeat(db: Executor, input: HeartbeatInput): Promis
 async function recordPing(db: Executor, url: string, change: Partial<ChannelStatus>): Promise<void> {
   await db
     .update(setting)
-    .set({ value: sql`jsonb_set(${setting.value}, '{status}', coalesce(${setting.value}->'status', '{}'::jsonb) || ${JSON.stringify(change)}::jsonb)` })
+    .set({
+      value: sql`jsonb_set(${setting.value}, '{status}', coalesce(${setting.value}->'status', '{}'::jsonb) || ${JSON.stringify(change)}::jsonb)`,
+    })
     .where(and(eq(setting.key, "heartbeat"), sql`${setting.value}->>'url' = ${url}`));
 }
 
@@ -176,7 +237,10 @@ const realSleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
  * GETs the heartbeat link (or its fail link) with its timeout, retrying `retries` times `retry_delay_s` apart,
  * and records the heartbeat link's result as its status. Throws the last failure.
  */
-export async function pingHeartbeat(db: Executor, opts: { fail?: boolean; once?: boolean; sleep?: (ms: number) => Promise<void> } = {}): Promise<void> {
+export async function pingHeartbeat(
+  db: Executor,
+  opts: { fail?: boolean; once?: boolean; sleep?: (ms: number) => Promise<void> } = {},
+): Promise<void> {
   const h = await readHeartbeat(db);
   const url = opts.fail ? h.fail_url : h.url;
   if (!url) throw new HttpError(400, "invalid_input", "Add the heartbeat link first");

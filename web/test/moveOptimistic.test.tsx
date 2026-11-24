@@ -11,17 +11,24 @@ afterEach(() => vi.unstubAllGlobals());
 
 describe("optimistic move", () => {
   it("a move to another system shows on both lid maps at once", async () => {
-    vi.stubGlobal("fetch", vi.fn(() => new Promise(() => {})));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => new Promise(() => {})),
+    );
     const other = system({ id: "other", name: "Tower", sites: [{ id: "t1", site_key: "R1C1", status: "active" }] });
     const p = plant() as unknown as PlantView;
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
     qc.setQueryData(keys.systems(), [system(), other]);
     qc.setQueryData(keys.plants({ system_id: SYS_ID }), [p]);
     qc.setQueryData(keys.plants({ system_id: "other" }), []);
-    const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={qc}>{children}</QueryClientProvider>;
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={qc}>{children}</QueryClientProvider>
+    );
     const { result } = renderHook(() => useMovePlant(p.id), { wrapper });
     act(() => result.current.mutate({ type: "site", id: "t1" }));
-    await vi.waitFor(() => expect(qc.getQueryData<PlantView[]>(keys.plants({ system_id: "other" }))?.map((x) => x.id)).toEqual([p.id]));
+    await vi.waitFor(() =>
+      expect(qc.getQueryData<PlantView[]>(keys.plants({ system_id: "other" }))?.map((x) => x.id)).toEqual([p.id]),
+    );
     expect(qc.getQueryData<PlantView[]>(keys.plants({ system_id: SYS_ID }))).toEqual([]);
     expect(ROOM.id).toBeTruthy();
   });

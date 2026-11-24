@@ -10,7 +10,11 @@ import { Stepper } from "../Stepper";
 import { kindLabel } from "./careWords";
 
 const ruleSub = (r: Rule) =>
-  !r.enabled ? strings.reminders.off : r.every_days === null ? strings.care.noReminder : `${strings.care.every(r.every_days)}${r.learn ? ` · ${strings.reminders.learns}` : ""}`;
+  !r.enabled
+    ? strings.reminders.off
+    : r.every_days === null
+      ? strings.care.noReminder
+      : `${strings.care.every(r.every_days)}${r.learn ? ` · ${strings.reminders.learns}` : ""}`;
 
 /** Each care kind of a scope with its interval or "no reminder", and an editor (UI design §6.5, §7). */
 export function RemindersList({ scope }: { scope: Scope }) {
@@ -41,18 +45,48 @@ export function RemindersList({ scope }: { scope: Scope }) {
           ))}
         </Card>
       )}
-      <Sheet open={editing !== null} title={editing === "new" ? strings.reminders.add : editing ? strings.reminders.editTitle(kindLabel(editing.kind, editing.text)) : ""} onClose={() => setEditing(null)}>
-        {editing && <RuleForm scope={scope} rule={editing === "new" ? null : editing} taken={list} onDone={() => setEditing(null)} />}
+      <Sheet
+        open={editing !== null}
+        title={
+          editing === "new"
+            ? strings.reminders.add
+            : editing
+              ? strings.reminders.editTitle(kindLabel(editing.kind, editing.text))
+              : ""
+        }
+        onClose={() => setEditing(null)}
+      >
+        {editing && (
+          <RuleForm
+            scope={scope}
+            rule={editing === "new" ? null : editing}
+            taken={list}
+            onDone={() => setEditing(null)}
+          />
+        )}
       </Sheet>
     </section>
   );
 }
 
-function RuleForm({ scope, rule, taken, onDone }: { scope: Scope; rule: Rule | null; taken: Rule[]; onDone: () => void }) {
+function RuleForm({
+  scope,
+  rule,
+  taken,
+  onDone,
+}: {
+  scope: Scope;
+  rule: Rule | null;
+  taken: Rule[];
+  onDone: () => void;
+}) {
   const patch = usePatchRule();
   const create = useCreateRule();
   const remove = useDeleteRule();
-  const free = CARE_KINDS.filter((k) => (k === "custom" || !taken.some((r) => r.kind === k)) && !(scope.type === "plant" && RESERVOIR_KINDS.includes(k)));
+  const free = CARE_KINDS.filter(
+    (k) =>
+      (k === "custom" || !taken.some((r) => r.kind === k)) && !(scope.type === "plant" && RESERVOIR_KINDS.includes(k)),
+  );
   const [kind, setKind] = useState<CareKind>(rule?.kind ?? free[0] ?? "custom");
   const [text, setText] = useState(rule?.text ?? "");
   const [mode, setMode] = useState<"remind" | "none">(rule && rule.every_days === null ? "none" : "remind");
@@ -74,7 +108,13 @@ function RuleForm({ scope, rule, taken, onDone }: { scope: Scope; rule: Rule | n
     run(() =>
       rule
         ? patch.mutateAsync({ id: rule.id, patch: { every_days: every } })
-        : create.mutateAsync({ scope_type: scope.type, scope_id: scope.id, kind, every_days: every, ...(kind === "custom" ? { text: text.trim() } : {}) }),
+        : create.mutateAsync({
+            scope_type: scope.type,
+            scope_id: scope.id,
+            kind,
+            every_days: every,
+            ...(kind === "custom" ? { text: text.trim() } : {}),
+          }),
     );
 
   return (
@@ -100,22 +140,49 @@ function RuleForm({ scope, rule, taken, onDone }: { scope: Scope; rule: Rule | n
           { value: "none", label: strings.reminders.noReminder },
         ]}
       />
-      {mode === "remind" && <Stepper id="every" label={strings.reminders.days} value={days} onChange={setDays} step={1} min={1} max={365} unit="d" quick={[1, 3, 7, 14, 30]} />}
+      {mode === "remind" && (
+        <Stepper
+          id="every"
+          label={strings.reminders.days}
+          value={days}
+          onChange={setDays}
+          step={1}
+          min={1}
+          max={365}
+          unit="d"
+          quick={[1, 3, 7, 14, 30]}
+        />
+      )}
       {error && (
         <p className="form-error" role="alert">
           {error}
         </p>
       )}
-      <button type="button" className="button-main" disabled={busy || (!rule && kind === "custom" && !text.trim())} onClick={save}>
+      <button
+        type="button"
+        className="button-main"
+        disabled={busy || (!rule && kind === "custom" && !text.trim())}
+        onClick={save}
+      >
         {strings.actions.save}
       </button>
       {rule?.source === "template" && (
-        <button type="button" className="button-soft" disabled={busy} onClick={() => run(() => patch.mutateAsync({ id: rule.id, patch: { enabled: !rule.enabled } }))}>
+        <button
+          type="button"
+          className="button-soft"
+          disabled={busy}
+          onClick={() => run(() => patch.mutateAsync({ id: rule.id, patch: { enabled: !rule.enabled } }))}
+        >
           {rule.enabled ? strings.reminders.turnOff : strings.reminders.turnOn}
         </button>
       )}
       {rule?.source === "user" && (
-        <button type="button" className="button-danger" disabled={busy} onClick={() => run(() => remove.mutateAsync(rule.id))}>
+        <button
+          type="button"
+          className="button-danger"
+          disabled={busy}
+          onClick={() => run(() => remove.mutateAsync(rule.id))}
+        >
           {strings.reminders.delete}
         </button>
       )}

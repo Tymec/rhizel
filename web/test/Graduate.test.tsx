@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { Batch } from "../src/pages/Batch";
 import { Graduate } from "../src/pages/Graduate";
 import { strings } from "../src/strings";
-import { batch, BATCH_ID, ROOM, species, system, vessel, VESSEL_ID } from "./fixtures";
+import { BATCH_ID, batch, ROOM, species, system, VESSEL_ID, vessel } from "./fixtures";
 import { mockApi, renderAt } from "./render";
 
 afterEach(() => vi.unstubAllGlobals());

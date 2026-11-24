@@ -13,7 +13,12 @@ export function makeTick(deps: Deps): (now: Date) => Promise<void> {
   return async (now) => {
     try {
       const hb = await readHeartbeat(deps.db);
-      if (hb.enabled && hb.url && !pinging && (lastPing === null || now.getTime() - lastPing >= hb.every_min * 60_000 - 1_000)) {
+      if (
+        hb.enabled &&
+        hb.url &&
+        !pinging &&
+        (lastPing === null || now.getTime() - lastPing >= hb.every_min * 60_000 - 1_000)
+      ) {
         lastPing = now.getTime();
         // In the background: retries can take minutes and must not hold up the digest.
         pinging = true;

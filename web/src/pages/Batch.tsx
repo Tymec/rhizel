@@ -1,18 +1,18 @@
-import { Skeleton } from "../components/Skeleton";
 import { relTime } from "@hydrocore/shared";
 import { useState } from "react";
 import { Link, useParams } from "react-router";
 import { useBatch, useLogCount, useSetBatchStatus, useVessel } from "../api/propagationQueries";
 import { useSpeciesIcons, useSpeciesList } from "../api/queries";
+import { useSingleFlight } from "../api/singleFlight";
 import { Card, PageTitle, Row, TopBar } from "../components/kit";
 import { PhotoInput } from "../components/PhotoInput";
 import { PlantIcon } from "../components/PlantIcon";
 import { errorText } from "../components/SaveForm";
 import { Sheet } from "../components/Sheet";
+import { Skeleton } from "../components/Skeleton";
 import { Stepper } from "../components/Stepper";
 import { useToast } from "../components/Toast";
 import { strings } from "../strings";
-import { useSingleFlight } from "../api/singleFlight";
 
 export function Batch() {
   const { id = "" } = useParams();
@@ -23,7 +23,8 @@ export function Batch() {
   const status = useSingleFlight(useSetBatchStatus(id));
   const toast = useToast();
   const [sheet, setSheet] = useState<"count" | "photo" | null>(null);
-  if (!batch.data) return (batch.error ? <p className="page muted">{errorText(batch.error)}</p> : <Skeleton kind="page" />);
+  if (!batch.data)
+    return batch.error ? <p className="page muted">{errorText(batch.error)}</p> : <Skeleton kind="page" />;
   const b = batch.data;
   const common = species.data?.find((s) => s.id === b.species_id)?.names.common ?? b.species_id;
   const last = b.counts.at(-1);
@@ -31,7 +32,11 @@ export function Batch() {
 
   return (
     <section className="page stack">
-      <TopBar backTo={`/vessels/${b.vessel_id}`} backLabel={vessel.data?.name ?? strings.propagation.vessel} title={[common, b.cultivar].filter(Boolean).join(" · ")} />
+      <TopBar
+        backTo={`/vessels/${b.vessel_id}`}
+        backLabel={vessel.data?.name ?? strings.propagation.vessel}
+        title={[common, b.cultivar].filter(Boolean).join(" · ")}
+      />
       <header className="hero">
         <PlantIcon icon={iconOf(b.species_id)} size={72} label={common} />
         <div className="hero-main">
@@ -65,7 +70,9 @@ export function Batch() {
           )}
         </>
       )}
-      {b.days_to_first_sprout !== null && <p className="muted small">{strings.batch.firstSprout(b.days_to_first_sprout)}</p>}
+      {b.days_to_first_sprout !== null && (
+        <p className="muted small">{strings.batch.firstSprout(b.days_to_first_sprout)}</p>
+      )}
       {b.counts.length > 0 && (
         <div className="stack-tight">
           <div className="section-h">
@@ -85,7 +92,11 @@ export function Batch() {
         type="button"
         className="link-button"
         disabled={status.isPending}
-        onClick={() => status.mutate(b.status === "active" ? "done" : "active", { onSuccess: () => toast.show(b.status === "active" ? strings.batch.done : strings.batch.reopen) })}
+        onClick={() =>
+          status.mutate(b.status === "active" ? "done" : "active", {
+            onSuccess: () => toast.show(b.status === "active" ? strings.batch.done : strings.batch.reopen),
+          })
+        }
       >
         {b.status === "active" ? strings.batch.markDone : strings.batch.reopen}
       </button>
@@ -100,21 +111,54 @@ export function Batch() {
   );
 }
 
-function CountForm({ id, sown, last, onDone }: { id: string; sown: number; last?: { sprouted: number; alive: number }; onDone: () => void }) {
+function CountForm({
+  id,
+  sown,
+  last,
+  onDone,
+}: {
+  id: string;
+  sown: number;
+  last?: { sprouted: number; alive: number };
+  onDone: () => void;
+}) {
   const log = useSingleFlight(useLogCount(id));
   const toast = useToast();
   const [sprouted, setSprouted] = useState(last?.sprouted ?? 0);
   const [alive, setAlive] = useState(last?.alive ?? 0);
   return (
     <>
-      <Stepper id="sprouted" label={strings.batch.sprouted} value={sprouted} onChange={(v) => (setSprouted(v), setAlive(Math.min(alive, v)))} step={1} min={0} max={sown} />
-      <Stepper id="alive" label={strings.batch.alive} value={alive} onChange={setAlive} step={1} min={0} max={sprouted} />
+      <Stepper
+        id="sprouted"
+        label={strings.batch.sprouted}
+        value={sprouted}
+        onChange={(v) => (setSprouted(v), setAlive(Math.min(alive, v)))}
+        step={1}
+        min={0}
+        max={sown}
+      />
+      <Stepper
+        id="alive"
+        label={strings.batch.alive}
+        value={alive}
+        onChange={setAlive}
+        step={1}
+        min={0}
+        max={sprouted}
+      />
       {log.error && (
         <p className="form-error" role="alert">
           {errorText(log.error)}
         </p>
       )}
-      <button type="button" className="button-main" disabled={log.isPending} onClick={() => log.mutate({ sprouted, alive }, { onSuccess: () => (onDone(), toast.show(strings.batch.saveCount)) })}>
+      <button
+        type="button"
+        className="button-main"
+        disabled={log.isPending}
+        onClick={() =>
+          log.mutate({ sprouted, alive }, { onSuccess: () => (onDone(), toast.show(strings.batch.saveCount)) })
+        }
+      >
         {strings.batch.saveCount}
       </button>
     </>

@@ -9,14 +9,21 @@ let tray: string;
 beforeAll(async () => {
   t = await makeTestApp({ species: true });
   room = (await api("POST", "/api/locations", { name: "Shelf" })).json().id;
-  tray = (await api("POST", "/api/vessels", { location_id: room, name: "Cube tray", kind: "cube_tray", medium: "rockwool" })).json().id;
+  tray = (
+    await api("POST", "/api/vessels", { location_id: room, name: "Cube tray", kind: "cube_tray", medium: "rockwool" })
+  ).json().id;
 });
 afterAll(async () => {
   await t?.close();
 });
 
 function api(method: "GET" | "POST" | "PATCH", url: string, payload?: unknown) {
-  return t.app.inject({ method, url, headers: { cookie: t.cookie }, ...(payload === undefined ? {} : { payload: payload as object }) });
+  return t.app.inject({
+    method,
+    url,
+    headers: { cookie: t.cookie },
+    ...(payload === undefined ? {} : { payload: payload as object }),
+  });
 }
 async function ok(method: "GET" | "POST" | "PATCH", url: string, payload?: unknown, status = 200) {
   const res = await api(method, url, payload);
@@ -24,8 +31,21 @@ async function ok(method: "GET" | "POST" | "PATCH", url: string, payload?: unkno
   return res.json();
 }
 const sow = (extra: object = {}) =>
-  ok("POST", "/api/seed-batches", { vessel_id: tray, species_id: "capsicum-annuum", cultivar: "Kalocsai", sown_at: "2026-03-01", sown_count: 10, ...extra }, 201);
-const count = (id: string, at: string, sprouted: number, alive = sprouted) => ok("POST", `/api/seed-batches/${id}/counts`, { at, sprouted, alive });
+  ok(
+    "POST",
+    "/api/seed-batches",
+    {
+      vessel_id: tray,
+      species_id: "capsicum-annuum",
+      cultivar: "Kalocsai",
+      sown_at: "2026-03-01",
+      sown_count: 10,
+      ...extra,
+    },
+    201,
+  );
+const count = (id: string, at: string, sprouted: number, alive = sprouted) =>
+  ok("POST", `/api/seed-batches/${id}/counts`, { at, sprouted, alive });
 const plantsOf = (batchId: string) => t.db.select().from(plant).where(eq(plant.originBatchId, batchId));
 
 describe("seed batches", () => {
@@ -52,8 +72,13 @@ describe("seed batches", () => {
   it("rejects an archived vessel or unknown species", async () => {
     const old = await ok("POST", "/api/vessels", { location_id: room, name: "Old", kind: "jar", medium: "water" }, 201);
     await ok("PATCH", `/api/vessels/${old.id}`, { status: "archived" });
-    expect((await api("POST", "/api/seed-batches", { vessel_id: old.id, species_id: "capsicum-annuum", sown_count: 5 })).statusCode).toBe(400);
-    expect((await api("POST", "/api/seed-batches", { vessel_id: tray, species_id: "nope", sown_count: 5 })).statusCode).toBe(400);
+    expect(
+      (await api("POST", "/api/seed-batches", { vessel_id: old.id, species_id: "capsicum-annuum", sown_count: 5 }))
+        .statusCode,
+    ).toBe(400);
+    expect(
+      (await api("POST", "/api/seed-batches", { vessel_id: tray, species_id: "nope", sown_count: 5 })).statusCode,
+    ).toBe(400);
   });
 
   it("tracks counts and germination", async () => {
@@ -76,7 +101,9 @@ describe("seed batches", () => {
   it("graduates seedlings into plants", async () => {
     const b = await sow();
     await count(b.id, "2026-03-07T12:00:00Z", 7);
-    const res = await ok("POST", `/api/seed-batches/${b.id}/graduate`, { plants: [{ name: "Pepper 1" }, { name: "Pepper 2" }, { name: "Pepper 3", target: null }] });
+    const res = await ok("POST", `/api/seed-batches/${b.id}/graduate`, {
+      plants: [{ name: "Pepper 1" }, { name: "Pepper 2" }, { name: "Pepper 3", target: null }],
+    });
     expect(res.batch).toMatchObject({ graduated: 3, remaining: 4 });
     expect(res.plants).toHaveLength(3);
     expect(res.plants[0]).toMatchObject({
@@ -95,11 +122,19 @@ describe("seed batches", () => {
     const box = await ok(
       "POST",
       "/api/systems",
-      { location_id: room, type: "soil_pot", name: "Pot", container: { shape: "round", dims_mm: { top_d: 200, h: 200 }, volume_l: 5 }, layout: { type: "single" } },
+      {
+        location_id: room,
+        type: "soil_pot",
+        name: "Pot",
+        container: { shape: "round", dims_mm: { top_d: 200, h: 200 }, volume_l: 5 },
+        layout: { type: "single" },
+      },
       201,
     );
     const b = await sow();
-    const res = await ok("POST", `/api/seed-batches/${b.id}/graduate`, { plants: [{ name: "Potted", target: { type: "site", id: box.sites[0].id } }] });
+    const res = await ok("POST", `/api/seed-batches/${b.id}/graduate`, {
+      plants: [{ name: "Potted", target: { type: "site", id: box.sites[0].id } }],
+    });
     expect(res.plants[0].placement).toMatchObject({ type: "site", system_id: box.id });
   });
 
@@ -107,7 +142,10 @@ describe("seed batches", () => {
     const b = await sow();
     await count(b.id, "2026-03-07T12:00:00Z", 7);
     await ok("POST", `/api/seed-batches/${b.id}/graduate`, { plants: [{ name: "A" }, { name: "B" }, { name: "C" }] });
-    const res = await api("POST", `/api/seed-batches/${b.id}/graduate`, { plants: [{ name: "D" }, { name: "E" }, { name: "F" }], given_away: 2 });
+    const res = await api("POST", `/api/seed-batches/${b.id}/graduate`, {
+      plants: [{ name: "D" }, { name: "E" }, { name: "F" }],
+      given_away: 2,
+    });
     expect(res.statusCode).toBe(400);
     expect(res.json().error.message).toBe("Only 4 seedlings are left in this batch");
     expect(await plantsOf(b.id)).toHaveLength(3);
@@ -122,15 +160,24 @@ describe("seed batches", () => {
     const res = await api("POST", `/api/seed-batches/${b.id}/graduate`, { plants: [{ name: "E" }, { name: "F" }] });
     expect(res.statusCode).toBe(400);
     expect(res.json().error.message).toBe("Only 1 seedling is left in this batch");
-    expect(await ok("GET", `/api/seed-batches/${b.id}`)).toMatchObject({ graduated: 4, given_away: 1, composted: 1, remaining: 1 });
+    expect(await ok("GET", `/api/seed-batches/${b.id}`)).toMatchObject({
+      graduated: 4,
+      given_away: 1,
+      composted: 1,
+      remaining: 1,
+    });
   });
 
   it("done closes the batch", async () => {
     const b = await sow();
     const res = await ok("POST", `/api/seed-batches/${b.id}/graduate`, { plants: [], composted: 10, done: true });
     expect(res.batch).toMatchObject({ status: "done", remaining: 0, composted: 10 });
-    expect((await api("POST", `/api/seed-batches/${b.id}/graduate`, { plants: [{ name: "Late" }] })).statusCode).toBe(409);
-    expect((await ok("GET", `/api/seed-batches?vessel_id=${tray}&status=done`)).map((x: { id: string }) => x.id)).toContain(b.id);
+    expect((await api("POST", `/api/seed-batches/${b.id}/graduate`, { plants: [{ name: "Late" }] })).statusCode).toBe(
+      409,
+    );
+    expect(
+      (await ok("GET", `/api/seed-batches?vessel_id=${tray}&status=done`)).map((x: { id: string }) => x.id),
+    ).toContain(b.id);
     expect((await ok("PATCH", `/api/seed-batches/${b.id}`, { status: "active" })).status).toBe("active");
   });
 });

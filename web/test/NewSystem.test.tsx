@@ -8,7 +8,13 @@ import { mockApi, renderAt } from "./render";
 
 afterEach(() => vi.unstubAllGlobals());
 
-const ROOM = { id: "11111111-1111-4111-8111-111111111111", name: "Grow room", sort: 0, notes: null, created_at: "2026-01-01T00:00:00Z" };
+const ROOM = {
+  id: "11111111-1111-4111-8111-111111111111",
+  name: "Grow room",
+  sort: 0,
+  notes: null,
+  created_at: "2026-01-01T00:00:00Z",
+};
 
 async function openNewSystem() {
   mockApi({ "GET /api/locations": [ROOM], "GET /api/racks": [] });
@@ -59,7 +65,9 @@ describe("NewSystem", () => {
 
   it("offers only the v1 creatable types", async () => {
     await openNewSystem();
-    const values = Array.from((screen.getByLabelText(strings.system.type) as HTMLSelectElement).options).map((o) => o.value);
+    const values = Array.from((screen.getByLabelText(strings.system.type) as HTMLSelectElement).options).map(
+      (o) => o.value,
+    );
     expect(values.sort()).toEqual(["dwc", "hydroculture", "kratky", "soil_pot", "water_culture"]);
   });
 });

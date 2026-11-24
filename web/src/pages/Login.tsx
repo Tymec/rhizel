@@ -9,25 +9,25 @@ export function Login() {
   return (
     <main className="login">
       <div className="login-card">
-      <h1 className="login-title">{strings.appName}</h1>
-      <SaveForm
-        initial={{ password: "" }}
-        submitLabel={strings.actions.logIn}
-        onSave={(v) => login.mutateAsync(v.password)}
-        onSaved={() => navigate("/", { replace: true })}
-        render={(v, set) => (
-          <label className="field">
-            <span>{strings.login.password}</span>
-            <input
-              type="password"
-              autoComplete="current-password"
-              autoFocus
-              value={v.password}
-              onChange={(e) => set({ password: e.target.value })}
-            />
-          </label>
-        )}
-      />
+        <h1 className="login-title">{strings.appName}</h1>
+        <SaveForm
+          initial={{ password: "" }}
+          submitLabel={strings.actions.logIn}
+          onSave={(v) => login.mutateAsync(v.password)}
+          onSaved={() => navigate("/", { replace: true })}
+          render={(v, set) => (
+            <label className="field">
+              <span>{strings.login.password}</span>
+              <input
+                type="password"
+                autoComplete="current-password"
+                autoFocus
+                value={v.password}
+                onChange={(e) => set({ password: e.target.value })}
+              />
+            </label>
+          )}
+        />
       </div>
     </main>
   );

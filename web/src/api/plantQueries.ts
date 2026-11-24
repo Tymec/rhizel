@@ -1,9 +1,30 @@
-import type { EndStatus, HarvestInput, HarvestPatch, HarvestStats, PlacementTarget, PlantPatch, PlantView, SpeciesStage, SystemView, TimelineEvent, VesselView } from "@hydrocore/shared";
+import type {
+  EndStatus,
+  HarvestInput,
+  HarvestPatch,
+  HarvestStats,
+  PlacementTarget,
+  PlantPatch,
+  PlantView,
+  SpeciesStage,
+  SystemView,
+  TimelineEvent,
+  VesselView,
+} from "@hydrocore/shared";
 import { type QueryClient, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiFetch } from "./client";
 import { invalidatePlaces, keys } from "./queries";
 
-export type Harvest = { id: string; time: string; count: number | null; weight_g: number | null; fruits_g: number[] | null; quality: number | null; note: string | null; record: boolean };
+export type Harvest = {
+  id: string;
+  time: string;
+  count: number | null;
+  weight_g: number | null;
+  fruits_g: number[] | null;
+  quality: number | null;
+  note: string | null;
+  record: boolean;
+};
 export type HealthIssue = {
   id: string;
   kind: string;
@@ -28,11 +49,17 @@ const refresh = (qc: QueryClient, id: string) => {
   void qc.invalidateQueries({ queryKey: ["plants", "list"] });
 };
 
-export const usePlant = (id: string) => useQuery({ queryKey: keys.plant(id), queryFn: () => apiFetch<PlantView>(base(id)) });
-export const useTimeline = (id: string) => useQuery({ queryKey: pk.timeline(id), queryFn: () => apiFetch<TimelineEvent[]>(`${base(id)}/timeline`) });
+export const usePlant = (id: string) =>
+  useQuery({ queryKey: keys.plant(id), queryFn: () => apiFetch<PlantView>(base(id)) });
+export const useTimeline = (id: string) =>
+  useQuery({ queryKey: pk.timeline(id), queryFn: () => apiFetch<TimelineEvent[]>(`${base(id)}/timeline`) });
 export const useHarvests = (id: string) =>
-  useQuery({ queryKey: pk.harvests(id), queryFn: () => apiFetch<{ harvests: Harvest[]; stats: HarvestStats }>(`${base(id)}/harvests`) });
-export const useHealthIssues = (id: string) => useQuery({ queryKey: pk.issues(id), queryFn: () => apiFetch<HealthIssue[]>(`${base(id)}/health-issues`) });
+  useQuery({
+    queryKey: pk.harvests(id),
+    queryFn: () => apiFetch<{ harvests: Harvest[]; stats: HarvestStats }>(`${base(id)}/harvests`),
+  });
+export const useHealthIssues = (id: string) =>
+  useQuery({ queryKey: pk.issues(id), queryFn: () => apiFetch<HealthIssue[]>(`${base(id)}/health-issues`) });
 
 /** Optimistic: a placeholder event goes into the timeline at once and is rolled back if the server refuses. */
 function useLog<I, O>(id: string, path: string, method: "POST" | "PATCH", placeholder?: (input: I) => TimelineEvent) {
@@ -59,17 +86,35 @@ export const useAddHarvest = (id: string) =>
     id: "pending:harvest",
     time: h.at ?? now(),
     kind: "harvest",
-    data: { count: h.fruits_g?.length ?? h.count ?? null, weight_g: h.fruits_g ? h.fruits_g.reduce((a, b) => a + b, 0) : (h.weight_g ?? null), fruits_g: h.fruits_g ?? null, record: false },
+    data: {
+      count: h.fruits_g?.length ?? h.count ?? null,
+      weight_g: h.fruits_g ? h.fruits_g.reduce((a, b) => a + b, 0) : (h.weight_g ?? null),
+      fruits_g: h.fruits_g ?? null,
+      record: false,
+    },
   }));
 export const useAddJournal = (id: string) =>
-  useLog<{ text: string; at?: string }, { id: string }>(id, "/journal", "POST", (j) => ({ id: "pending:journal", time: j.at ?? now(), kind: "journal", data: { text: j.text } }));
+  useLog<{ text: string; at?: string }, { id: string }>(id, "/journal", "POST", (j) => ({
+    id: "pending:journal",
+    time: j.at ?? now(),
+    kind: "journal",
+    data: { text: j.text },
+  }));
 export const useAddHealthIssue = (id: string) =>
-  useLog<{ kind: string; name: string; severity: string; started_at?: string; note?: string }, { id: string }>(id, "/health-issues", "POST");
-export const useAddHealthScore = (id: string) => useLog<{ score: number; at?: string }, { id: string }>(id, "/health-scores", "POST");
-export const useSetStage = (id: string) => useLog<{ stage: SpeciesStage; at?: string }, PlantView>(id, "/stage", "POST");
+  useLog<{ kind: string; name: string; severity: string; started_at?: string; note?: string }, { id: string }>(
+    id,
+    "/health-issues",
+    "POST",
+  );
+export const useAddHealthScore = (id: string) =>
+  useLog<{ score: number; at?: string }, { id: string }>(id, "/health-scores", "POST");
+export const useSetStage = (id: string) =>
+  useLog<{ stage: SpeciesStage; at?: string }, PlantView>(id, "/stage", "POST");
 export const usePatchPlant = (id: string) => useLog<PlantPatch, PlantView>(id, "", "PATCH");
-export const usePatchJournal = (id: string, entryId: string) => useLog<{ text?: string }, unknown>(id, `/journal/${entryId}`, "PATCH");
-export const usePatchHarvest = (id: string, harvestId: string) => useLog<HarvestPatch, Harvest>(id, `/harvests/${harvestId}`, "PATCH");
+export const usePatchJournal = (id: string, entryId: string) =>
+  useLog<{ text?: string }, unknown>(id, `/journal/${entryId}`, "PATCH");
+export const usePatchHarvest = (id: string, harvestId: string) =>
+  useLog<HarvestPatch, Harvest>(id, `/harvests/${harvestId}`, "PATCH");
 
 export function useAddTreatment(id: string) {
   const qc = useQueryClient();
@@ -83,7 +128,8 @@ export function useAddTreatment(id: string) {
 export function useResolveIssue(id: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (issueId: string) => apiFetch(`${base(id)}/health-issues/${issueId}/resolve`, { method: "POST", json: {} }),
+    mutationFn: (issueId: string) =>
+      apiFetch(`${base(id)}/health-issues/${issueId}/resolve`, { method: "POST", json: {} }),
     onSettled: () => refresh(qc, id),
   });
 }
@@ -93,13 +139,25 @@ function predictPlacement(qc: QueryClient, target: PlacementTarget | null): Plan
   if (!target) return null;
   const since = new Date().toISOString();
   if (target.type === "vessel") {
-    const v = qc.getQueriesData<VesselView[]>({ queryKey: ["vessels", "list"] }).flatMap(([, d]) => d ?? []).find((x) => x.id === target.id);
+    const v = qc
+      .getQueriesData<VesselView[]>({ queryKey: ["vessels", "list"] })
+      .flatMap(([, d]) => d ?? [])
+      .find((x) => x.id === target.id);
     return v ? { type: "vessel", vessel_id: v.id, vessel_name: v.name, location_id: v.location_id, since } : undefined;
   }
   for (const [, list] of qc.getQueriesData<SystemView[]>({ queryKey: ["systems", "list"] }))
     for (const s of list ?? []) {
       const site = s.sites.find((x) => x.id === target.id);
-      if (site) return { type: "site", site_id: site.id, site_key: site.site_key, system_id: s.id, system_name: s.name, location_id: s.location_id, since };
+      if (site)
+        return {
+          type: "site",
+          site_id: site.id,
+          site_key: site.site_key,
+          system_id: s.id,
+          system_name: s.name,
+          location_id: s.location_id,
+          since,
+        };
     }
   return undefined;
 }
@@ -108,13 +166,18 @@ function predictPlacement(qc: QueryClient, target: PlacementTarget | null): Plan
 export function useMovePlant(id: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (target: PlacementTarget | null) => apiFetch<Moved>(`${base(id)}/move`, { method: "POST", json: { target } }),
+    mutationFn: (target: PlacementTarget | null) =>
+      apiFetch<Moved>(`${base(id)}/move`, { method: "POST", json: { target } }),
     onMutate: async (target) => {
       const placement = predictPlacement(qc, target);
       if (placement === undefined) return { snapshot: [] as [readonly unknown[], unknown][] };
       await qc.cancelQueries({ queryKey: ["plants"] });
-      const snapshot = qc.getQueriesData({ queryKey: ["plants"] }).filter(([key]) => key[1] === "list" || (key[1] === "one" && key[2] === id && key.length === 3));
-      const before = snapshot.flatMap(([, d]) => (Array.isArray(d) ? (d as PlantView[]) : d ? [d as PlantView] : [])).find((p) => p.id === id);
+      const snapshot = qc
+        .getQueriesData({ queryKey: ["plants"] })
+        .filter(([key]) => key[1] === "list" || (key[1] === "one" && key[2] === id && key.length === 3));
+      const before = snapshot
+        .flatMap(([, d]) => (Array.isArray(d) ? (d as PlantView[]) : d ? [d as PlantView] : []))
+        .find((p) => p.id === id);
       const moved = before ? { ...before, placement } : undefined;
       const newSystem = placement?.type === "site" ? placement.system_id : null;
       for (const [key, data] of snapshot) {
@@ -145,7 +208,8 @@ export function useMovePlant(id: string) {
 export function usePlacePlant() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ plantId, target }: { plantId: string; target: PlacementTarget }) => apiFetch<Moved>(`${base(plantId)}/move`, { method: "POST", json: { target } }),
+    mutationFn: ({ plantId, target }: { plantId: string; target: PlacementTarget }) =>
+      apiFetch<Moved>(`${base(plantId)}/move`, { method: "POST", json: { target } }),
     onSettled: (_r, _e, v) => {
       refresh(qc, v.plantId);
       invalidatePlaces(qc);
@@ -156,7 +220,8 @@ export function usePlacePlant() {
 export function useEndPlant(id: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (input: { status: EndStatus; reason?: string }) => apiFetch<Moved>(`${base(id)}/end`, { method: "POST", json: input }),
+    mutationFn: (input: { status: EndStatus; reason?: string }) =>
+      apiFetch<Moved>(`${base(id)}/end`, { method: "POST", json: input }),
     onSettled: () => {
       refresh(qc, id);
       invalidatePlaces(qc);
@@ -167,13 +232,18 @@ export function useEndPlant(id: string) {
 export function useArchiveVessel() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (vesselId: string) => apiFetch<VesselView>(`/api/vessels/${vesselId}`, { method: "PATCH", json: { status: "archived" } }),
+    mutationFn: (vesselId: string) =>
+      apiFetch<VesselView>(`/api/vessels/${vesselId}`, { method: "PATCH", json: { status: "archived" } }),
     onSettled: () => invalidatePlaces(qc),
   });
 }
 
 /** A deletable log entry, addressed by its timeline event. */
-export type EntryRef = { kind: "harvest" | "journal" | "health_score" | "treatment"; entryId: string; issueId?: string };
+export type EntryRef = {
+  kind: "harvest" | "journal" | "health_score" | "treatment";
+  entryId: string;
+  issueId?: string;
+};
 
 export function entryPath(id: string, ref: EntryRef): string {
   switch (ref.kind) {
@@ -195,7 +265,9 @@ export function useDeleteEntry(id: string) {
     onMutate: async (ref: EntryRef) => {
       await qc.cancelQueries({ queryKey: pk.timeline(id) });
       const before = qc.getQueryData<TimelineEvent[]>(pk.timeline(id));
-      qc.setQueryData<TimelineEvent[]>(pk.timeline(id), (old) => old?.filter((e) => e.id !== `${ref.kind}:${ref.entryId}`));
+      qc.setQueryData<TimelineEvent[]>(pk.timeline(id), (old) =>
+        old?.filter((e) => e.id !== `${ref.kind}:${ref.entryId}`),
+      );
       return { before };
     },
     onError: (_e, _r, ctx) => {
@@ -222,7 +294,9 @@ export function recreateEntry(id: string, e: TimelineEvent): Promise<unknown> | 
     case "harvest":
       return post("/harvests", {
         at: e.time,
-        ...(d.fruits_g ? { fruits_g: d.fruits_g } : { ...(d.count ? { count: d.count } : {}), ...(d.weight_g ? { weight_g: d.weight_g } : {}) }),
+        ...(d.fruits_g
+          ? { fruits_g: d.fruits_g }
+          : { ...(d.count ? { count: d.count } : {}), ...(d.weight_g ? { weight_g: d.weight_g } : {}) }),
         ...(d.quality ? { quality: d.quality } : {}),
         ...(d.note ? { note: d.note } : {}),
       });
@@ -232,7 +306,11 @@ export function recreateEntry(id: string, e: TimelineEvent): Promise<unknown> | 
     case "health_score":
       return post("/health-scores", { at: e.time, score: d.score });
     case "treatment":
-      return post(`/health-issues/${d.issue_id as string}/treatments`, { at: e.time, what: d.what, ...(d.note ? { note: d.note } : {}) });
+      return post(`/health-issues/${d.issue_id as string}/treatments`, {
+        at: e.time,
+        what: d.what,
+        ...(d.note ? { note: d.note } : {}),
+      });
     default:
       return null;
   }
@@ -249,7 +327,17 @@ export function entryRef(e: TimelineEvent): EntryRef | null {
 export function useUploadPhoto() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ ownerType, ownerId, file, caption }: { ownerType: string; ownerId: string; file: File; caption: string }) => {
+    mutationFn: ({
+      ownerType,
+      ownerId,
+      file,
+      caption,
+    }: {
+      ownerType: string;
+      ownerId: string;
+      file: File;
+      caption: string;
+    }) => {
       const body = new FormData();
       body.set("owner_type", ownerType);
       body.set("owner_id", ownerId);

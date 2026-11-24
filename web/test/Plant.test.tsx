@@ -4,16 +4,35 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { History } from "../src/pages/History";
 import { Plant } from "../src/pages/Plant";
 import { strings } from "../src/strings";
-import { plant, ROOM, species, system, SYS_ID, vessel, VESSEL_ID } from "./fixtures";
-import { httpError, mockApi, renderAt } from "./render";
+import { plant, ROOM, SYS_ID, species, system, VESSEL_ID, vessel } from "./fixtures";
 import { setMedia, setWide } from "./media";
+import { httpError, mockApi, renderAt } from "./render";
 
 afterEach(() => vi.unstubAllGlobals());
 
 const P = plant();
 const pid = P.id;
-const journal = (i: number) => ({ id: `journal:j${i}`, time: `2026-11-0${i}T10:00:00Z`, kind: "journal", data: { journal_id: `j${i}`, text: `Note ${i}` } });
-const harvests = { harvests: [], stats: { harvests: 0, total_count: 0, total_weight_g: 0, best_g: null, worst_g: null, average_g: null, per_week: [], biggest_fruit_g: null, smallest_fruit_g: null, average_fruit_g: null } };
+const journal = (i: number) => ({
+  id: `journal:j${i}`,
+  time: `2026-11-0${i}T10:00:00Z`,
+  kind: "journal",
+  data: { journal_id: `j${i}`, text: `Note ${i}` },
+});
+const harvests = {
+  harvests: [],
+  stats: {
+    harvests: 0,
+    total_count: 0,
+    total_weight_g: 0,
+    best_g: null,
+    worst_g: null,
+    average_g: null,
+    per_week: [],
+    biggest_fruit_g: null,
+    smallest_fruit_g: null,
+    average_fruit_g: null,
+  },
+};
 
 function api(extra: Record<string, unknown> = {}, p = P) {
   return mockApi({
@@ -39,7 +58,10 @@ describe("Plant page", () => {
     open();
     const history = await screen.findByRole("region", { name: strings.plant.history });
     await waitFor(() => expect(within(history).getAllByRole("button", { name: /Note \d/ })).toHaveLength(5));
-    expect(within(history).getByRole("link", { name: strings.plant.seeAll(7) })).toHaveAttribute("href", `/plants/${pid}/history`);
+    expect(within(history).getByRole("link", { name: strings.plant.seeAll(7) })).toHaveAttribute(
+      "href",
+      `/plants/${pid}/history`,
+    );
   });
 
   it("double tap saves once", async () => {
@@ -54,9 +76,33 @@ describe("Plant page", () => {
   });
 
   it.each([
-    { name: "note", tile: /Note/, post: `/api/plants/${pid}/journal`, reply: { id: "j9" }, fill: async (u: ReturnType<typeof userEvent.setup>) => u.type(within(screen.getByRole("dialog")).getByRole("textbox"), "hi"), save: strings.plant.noteSave },
-    { name: "health issue", tile: /Health/, post: `/api/plants/${pid}/health-issues`, reply: { id: "i1" }, fill: async (u: ReturnType<typeof userEvent.setup>) => u.type(screen.getByLabelText(strings.plant.healthName), "aphids"), save: strings.plant.healthSave },
-    { name: "move", tile: /Move/, post: `/api/plants/${pid}/move`, reply: { plant: P, emptied_vessel: null }, fill: async (u: ReturnType<typeof userEvent.setup>) => u.click(await screen.findByRole("radio", { name: "Row 2 · spot 3, free" })), save: strings.picker.moveTo("Row 2 · spot 3") },
+    {
+      name: "note",
+      tile: /Note/,
+      post: `/api/plants/${pid}/journal`,
+      reply: { id: "j9" },
+      fill: async (u: ReturnType<typeof userEvent.setup>) =>
+        u.type(within(screen.getByRole("dialog")).getByRole("textbox"), "hi"),
+      save: strings.plant.noteSave,
+    },
+    {
+      name: "health issue",
+      tile: /Health/,
+      post: `/api/plants/${pid}/health-issues`,
+      reply: { id: "i1" },
+      fill: async (u: ReturnType<typeof userEvent.setup>) =>
+        u.type(screen.getByLabelText(strings.plant.healthName), "aphids"),
+      save: strings.plant.healthSave,
+    },
+    {
+      name: "move",
+      tile: /Move/,
+      post: `/api/plants/${pid}/move`,
+      reply: { plant: P, emptied_vessel: null },
+      fill: async (u: ReturnType<typeof userEvent.setup>) =>
+        u.click(await screen.findByRole("radio", { name: "Row 2 · spot 3, free" })),
+      save: strings.picker.moveTo("Row 2 · spot 3"),
+    },
   ])("double tap saves the $name once", async ({ tile, post, reply, fill, save }) => {
     const user = userEvent.setup();
     const calls = api({ [`POST ${post}`]: reply });
@@ -97,18 +143,25 @@ describe("Plant page", () => {
     await user.type(name, "Big pepper");
     await user.type(screen.getByLabelText(strings.plants.cultivar), "{Control>}a{/Control}Habanero");
     await user.click(screen.getByRole("button", { name: strings.actions.save }));
-    await waitFor(() => expect(calls.find((c) => c.method === "PATCH")?.body).toEqual({ name: "Big pepper", cultivar: "Habanero" }));
+    await waitFor(() =>
+      expect(calls.find((c) => c.method === "PATCH")?.body).toEqual({ name: "Big pepper", cultivar: "Habanero" }),
+    );
     expect(await screen.findByText(strings.plant.toasts.details)).toBeInTheDocument();
   });
 
   it("undo deletes the harvest", async () => {
     const user = userEvent.setup();
-    const calls = api({ [`POST /api/plants/${pid}/harvests`]: { id: "h1", record: false }, [`DELETE /api/plants/${pid}/harvests/h1`]: undefined });
+    const calls = api({
+      [`POST /api/plants/${pid}/harvests`]: { id: "h1", record: false },
+      [`DELETE /api/plants/${pid}/harvests/h1`]: undefined,
+    });
     open();
     await user.click(await screen.findByRole("button", { name: /Harvest/ }));
     await user.click(screen.getByRole("button", { name: strings.harvest.save }));
     await user.click(await screen.findByRole("button", { name: strings.actions.undo }));
-    await waitFor(() => expect(calls.some((c) => c.method === "DELETE" && c.path === `/api/plants/${pid}/harvests/h1`)).toBe(true));
+    await waitFor(() =>
+      expect(calls.some((c) => c.method === "DELETE" && c.path === `/api/plants/${pid}/harvests/h1`)).toBe(true),
+    );
   });
 
   it("offers to archive the emptied vessel after a move", async () => {
@@ -140,7 +193,11 @@ describe("Plant page", () => {
     const user = userEvent.setup();
     let release: () => void = () => {};
     const gate = new Promise<void>((r) => (release = r));
-    api({ [`POST /api/plants/${pid}/move`]: async () => (await gate, httpError(409, "Someone is already in Row 2 · spot 3.")) });
+    api({
+      [`POST /api/plants/${pid}/move`]: async () => (
+        await gate, httpError(409, "Someone is already in Row 2 · spot 3.")
+      ),
+    });
     open();
     await user.click(await screen.findByRole("button", { name: /Move/ }));
     const dialog = await screen.findByRole("dialog");
@@ -178,10 +235,29 @@ describe("Plant page", () => {
 
 describe("Plant page care", () => {
   const today = new Date().toLocaleDateString("sv");
-  const k = (kind: string, over: object = {}) => ({ kind, rule_id: `r-${kind}`, every_days: 3, learned: false, text: null, last_done: today, due: null, state: "ok", ...over });
+  const k = (kind: string, over: object = {}) => ({
+    kind,
+    rule_id: `r-${kind}`,
+    every_days: 3,
+    learned: false,
+    text: null,
+    last_done: today,
+    due: null,
+    state: "ok",
+    ...over,
+  });
   const careStatus = (systemName = "DWC tote A") => [
     { scope: { type: "plant", id: pid, name: P.name }, kinds: [] },
-    { scope: { type: "system", id: SYS_ID, name: systemName }, kinds: [k("top_up"), k("reservoir_change"), k("reading"), k("calibrate"), k("clean", { every_days: null, state: "none" })] },
+    {
+      scope: { type: "system", id: SYS_ID, name: systemName },
+      kinds: [
+        k("top_up"),
+        k("reservoir_change"),
+        k("reading"),
+        k("calibrate"),
+        k("clean", { every_days: null, state: "none" }),
+      ],
+    },
   ];
   const fourDaysAgo = new Date(Date.now() - 4 * 86_400_000).toISOString();
 
@@ -218,7 +294,10 @@ describe("Plant page care", () => {
     api({
       "GET /api/care/status": careStatus(),
       "GET /api/readings/latest": { ph: { value: 6.1, time: fourDaysAgo }, ec: { value: 2.6, time: fourDaysAgo } },
-      [`GET /api/species/${P.species.id}`]: { ...species[0], profiles: { fruiting: { ph: [5.8, 6.3], ec: [1.8, 2.4] } } },
+      [`GET /api/species/${P.species.id}`]: {
+        ...species[0],
+        profiles: { fruiting: { ph: [5.8, 6.3], ec: [1.8, 2.4] } },
+      },
     });
     open();
     const card = await screen.findByRole("region", { name: strings.readings.title });
@@ -235,7 +314,12 @@ describe("History", () => {
     mockApi({
       [`GET /api/plants/${pid}`]: P,
       [`GET /api/plants/${pid}/timeline`]: [
-        { id: "maintenance:m1", time: "2026-11-05T10:00:00Z", kind: "maintenance", data: { kind: "top_up", litres: 2, scope_name: "DWC tote A" } },
+        {
+          id: "maintenance:m1",
+          time: "2026-11-05T10:00:00Z",
+          kind: "maintenance",
+          data: { kind: "top_up", litres: 2, scope_name: "DWC tote A" },
+        },
         journal(1),
       ],
     });
@@ -284,7 +368,9 @@ describe("History", () => {
     await user.click(await screen.findByRole("button", { name: /Note 2/ }));
     await user.click(screen.getByRole("button", { name: strings.history.delete }));
     await user.click(await screen.findByRole("button", { name: strings.actions.undo }));
-    await waitFor(() => expect(calls.some((c) => c.method === "POST" && c.path === `/api/plants/${pid}/journal/j2/restore`)).toBe(true));
+    await waitFor(() =>
+      expect(calls.some((c) => c.method === "POST" && c.path === `/api/plants/${pid}/journal/j2/restore`)).toBe(true),
+    );
     expect(calls.some((c) => c.method === "POST" && c.path === `/api/plants/${pid}/journal`)).toBe(false);
     expect(await screen.findByRole("button", { name: /Note 2/ })).toBeInTheDocument();
   });
@@ -298,8 +384,29 @@ describe("Plant page on wide screens", () => {
     return `${y}-W${String(Math.ceil(((t.getTime() - Date.UTC(y, 0, 1)) / 86_400_000 + 1) / 7)).padStart(2, "0")}`;
   };
   const withHarvests = {
-    harvests: [{ id: "h1", time: new Date().toISOString(), count: 4, weight_g: 245, fruits_g: null, quality: null, note: null, record: false }],
-    stats: { ...harvests.stats, harvests: 1, total_count: 4, total_weight_g: 245, best_g: 245, per_week: [{ week: week(new Date()), count: 4, weight_g: 245 }], biggest_fruit_g: 61, smallest_fruit_g: 61, average_fruit_g: 61 },
+    harvests: [
+      {
+        id: "h1",
+        time: new Date().toISOString(),
+        count: 4,
+        weight_g: 245,
+        fruits_g: null,
+        quality: null,
+        note: null,
+        record: false,
+      },
+    ],
+    stats: {
+      ...harvests.stats,
+      harvests: 1,
+      total_count: 4,
+      total_weight_g: 245,
+      best_g: 245,
+      per_week: [{ week: week(new Date()), count: 4, weight_g: 245 }],
+      biggest_fruit_g: 61,
+      smallest_fruit_g: 61,
+      average_fruit_g: 61,
+    },
   };
 
   it("wide plant page shows stats and actions as buttons", async () => {

@@ -28,7 +28,9 @@ beforeAll(async () => {
       layout: { type: "single" },
     })
   ).json();
-  tray = (await api("POST", "/api/vessels", { location_id: room, name: "Cube tray", kind: "cube_tray", medium: "rockwool" })).json().id;
+  tray = (
+    await api("POST", "/api/vessels", { location_id: room, name: "Cube tray", kind: "cube_tray", medium: "rockwool" })
+  ).json().id;
   // Two places called "Twin": a vessel and a single-site system.
   await api("POST", "/api/vessels", { location_id: room, name: "Twin", kind: "jar", medium: "water" });
   await api("POST", "/api/systems", {
@@ -44,7 +46,12 @@ afterAll(async () => {
 });
 
 function api(method: "GET" | "POST", url: string, payload?: unknown) {
-  return t.app.inject({ method, url, headers: { cookie: t.cookie }, ...(payload === undefined ? {} : { payload: payload as object }) });
+  return t.app.inject({
+    method,
+    url,
+    headers: { cookie: t.cookie },
+    ...(payload === undefined ? {} : { payload: payload as object }),
+  });
 }
 async function preview(text: string) {
   const res = await api("POST", "/api/plants/import/preview", { text });
@@ -60,12 +67,19 @@ const plantCount = async () => (await t.db.select().from(plant)).length;
 describe("bulk add", () => {
   it("resolves species by latin or common name", async () => {
     const res = await preview("name,species\nA,Capsicum annuum\nB,pepper\nC,MONSTERA-DELICIOSA\nD,Dragon fruit\n");
-    expect(res.rows.map((r) => r.plant?.species_id ?? null)).toEqual(["capsicum-annuum", "capsicum-annuum", "monstera-deliciosa", null]);
+    expect(res.rows.map((r) => r.plant?.species_id ?? null)).toEqual([
+      "capsicum-annuum",
+      "capsicum-annuum",
+      "monstera-deliciosa",
+      null,
+    ]);
     expect(res.rows[3]!.errors).toEqual(['Unknown species "Dragon fruit"']);
   });
 
   it("resolves where to a vessel, a single-site system, or 'System R1C2'", async () => {
-    const res = await preview("name,species,where\nA,pepper,cube tray\nB,pepper,Window pot\nC,pepper,eurobox r1c2\nD,pepper,\nE,pepper,Eurobox\nF,pepper,Nowhere\n");
+    const res = await preview(
+      "name,species,where\nA,pepper,cube tray\nB,pepper,Window pot\nC,pepper,eurobox r1c2\nD,pepper,\nE,pepper,Eurobox\nF,pepper,Nowhere\n",
+    );
     const targets = res.rows.map((r) => (r.plant ? r.plant.target : "error"));
     expect(targets).toEqual([
       { type: "vessel", id: tray },
@@ -85,7 +99,9 @@ describe("bulk add", () => {
   });
 
   it("checks stage, origin and date", async () => {
-    const res = await preview("name,species,stage,origin,since\nA,monstera,fruiting,,\nB,pepper,,stolen,\nC,pepper,,,2026-02-30\nD,monstera,,cutting,2026-02-01\n");
+    const res = await preview(
+      "name,species,stage,origin,since\nA,monstera,fruiting,,\nB,pepper,,stolen,\nC,pepper,,,2026-02-30\nD,monstera,,cutting,2026-02-01\n",
+    );
     expect(res.rows[0]!.errors).toEqual(["fruiting isn't a stage of Monstera"]);
     expect(res.rows[1]!.errors).toEqual(["Origin must be one of seed, cutting, division, bought"]);
     expect(res.rows[2]!.errors).toEqual(["Since must be a date like 2026-05-01"]);
@@ -96,7 +112,11 @@ describe("bulk add", () => {
   it("warns about names already in use", async () => {
     await api("POST", "/api/plants", { name: "Old timer", species_id: "capsicum-annuum", origin: "bought" });
     const res = await preview("name,species\nOld timer,pepper\nNew,pepper\nNew,pepper\n");
-    expect(res.rows.map((r) => r.warnings)).toEqual([['A plant called "Old timer" already exists'], [], ['"New" appears more than once in this list']]);
+    expect(res.rows.map((r) => r.warnings)).toEqual([
+      ['A plant called "Old timer" already exists'],
+      [],
+      ['"New" appears more than once in this list'],
+    ]);
     expect(res.rows.every((r) => r.errors.length === 0)).toBe(true);
   });
 
@@ -128,10 +148,23 @@ describe("bulk add", () => {
     expect(res.json()).toEqual({ created: 3 });
     expect(await plantCount()).toBe(before + 3);
 
-    const list = (await api("GET", "/api/plants")).json() as { name: string; id: string; stage: { stage: string }; placement: unknown; cultivar: string | null }[];
+    const list = (await api("GET", "/api/plants")).json() as {
+      name: string;
+      id: string;
+      stage: { stage: string };
+      placement: unknown;
+      cultivar: string | null;
+    }[];
     const imp1 = list.find((p) => p.name === "Imp 1")!;
-    expect(imp1).toMatchObject({ cultivar: "Kalocsai", stage: { stage: "vegetative" }, placement: { type: "site", site_key: "R2C1" } });
-    expect(list.find((p) => p.name === "Imp 2")).toMatchObject({ stage: { stage: "rooting" }, placement: { type: "vessel", vessel_id: tray } });
+    expect(imp1).toMatchObject({
+      cultivar: "Kalocsai",
+      stage: { stage: "vegetative" },
+      placement: { type: "site", site_key: "R2C1" },
+    });
+    expect(list.find((p) => p.name === "Imp 2")).toMatchObject({
+      stage: { stage: "rooting" },
+      placement: { type: "vessel", vessel_id: tray },
+    });
     const notes = await t.db.select().from(journalEntry).where(eq(journalEntry.plantId, imp1.id));
     expect(notes.map((n) => n.text)).toEqual(["From seed"]);
   });

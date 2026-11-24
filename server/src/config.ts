@@ -48,7 +48,8 @@ export function loadConfig(env: NodeJS.ProcessEnv): Config {
   }
 
   const appriseUrl = env.APPRISE_URL?.trim() || undefined;
-  if (appriseUrl && !/^https?:\/\//.test(appriseUrl)) problems.push("APPRISE_URL must be an http(s) URL, like http://apprise:8000");
+  if (appriseUrl && !/^https?:\/\//.test(appriseUrl))
+    problems.push("APPRISE_URL must be an http(s) URL, like http://apprise:8000");
 
   if (problems.length > 0) throw new Error(`Invalid configuration:\n- ${problems.join("\n- ")}`);
 

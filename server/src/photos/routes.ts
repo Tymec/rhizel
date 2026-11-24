@@ -1,18 +1,25 @@
-import { changes, placeOf, record } from "../activity/record.js";
-import { scopeTarget } from "../care/logs.js";
-import type { Executor } from "../places/service.js";
-import { plantTarget } from "../plants/logs.js";
 import { createReadStream } from "node:fs";
 import { mkdir, rename, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import multipart from "@fastify/multipart";
-import { type Photo, PHOTO_LIMITS, PHOTO_OWNER_TYPES, type PhotoOwnerType, PhotoPatchSchema, PhotoQuerySchema } from "@hydrocore/shared";
+import {
+  PHOTO_LIMITS,
+  PHOTO_OWNER_TYPES,
+  type Photo,
+  type PhotoOwnerType,
+  PhotoPatchSchema,
+  PhotoQuerySchema,
+} from "@hydrocore/shared";
 import { and, desc, eq, isNull } from "drizzle-orm";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
+import { changes, placeOf, record } from "../activity/record.js";
+import { scopeTarget } from "../care/logs.js";
 import type { Db } from "../db/client.js";
 import { healthIssue, journalEntry, photo, plant, seedBatch, system, vessel } from "../db/schema.js";
 import { HttpError, NotFoundError } from "../errors.js";
+import type { Executor } from "../places/service.js";
+import { plantTarget } from "../plants/logs.js";
 import { PHOTO_MESSAGES, processImage } from "./process.js";
 
 const IdParams = z.object({ id: z.uuid() });
@@ -87,9 +94,14 @@ export const photoRoutes: FastifyPluginAsyncZod = async (app) => {
     }
 
     const parsed = z
-      .object({ owner_type: z.enum(PHOTO_OWNER_TYPES), owner_id: z.uuid(), caption: z.string().trim().max(500).optional() })
+      .object({
+        owner_type: z.enum(PHOTO_OWNER_TYPES),
+        owner_id: z.uuid(),
+        caption: z.string().trim().max(500).optional(),
+      })
       .safeParse(fields);
-    if (!parsed.success) throw new HttpError(400, "invalid_input", "Say what the photo belongs to", parsed.error.issues);
+    if (!parsed.success)
+      throw new HttpError(400, "invalid_input", "Say what the photo belongs to", parsed.error.issues);
     if (!data || data.length === 0) throw invalid("Choose a photo");
     const { owner_type, owner_id, caption } = parsed.data;
     if (!(await ownerExists(db, owner_type, owner_id))) throw invalid("That photo's owner doesn't exist");
@@ -106,9 +118,24 @@ export const photoRoutes: FastifyPluginAsyncZod = async (app) => {
       const row = await db.transaction(async (tx) => {
         const [row] = await tx
           .insert(photo)
-          .values({ id, ownerType: owner_type, ownerId: owner_id, takenAt: img.taken_at ?? now, file, thumb, width: img.width, height: img.height, caption: caption || null })
+          .values({
+            id,
+            ownerType: owner_type,
+            ownerId: owner_id,
+            takenAt: img.taken_at ?? now,
+            file,
+            thumb,
+            width: img.width,
+            height: img.height,
+            caption: caption || null,
+          })
           .returning();
-        await record(tx, { action: "photo.add", ...(await ownerTarget(tx, owner_type, owner_id)), entry: { type: "photo", id }, data: { owner_type, caption: caption || null } });
+        await record(tx, {
+          action: "photo.add",
+          ...(await ownerTarget(tx, owner_type, owner_id)),
+          entry: { type: "photo", id },
+          data: { owner_type, caption: caption || null },
+        });
         return row!;
       });
       return reply.code(201).send(photoView(row));
@@ -148,9 +175,19 @@ export const photoRoutes: FastifyPluginAsyncZod = async (app) => {
     return db.transaction(async (tx) => {
       const [old] = await tx.select().from(photo).where(eq(photo.id, req.params.id)).for("update");
       if (!old) throw new NotFoundError("No such photo");
-      const [row] = await tx.update(photo).set({ caption: req.body.caption || null }).where(eq(photo.id, old.id)).returning();
+      const [row] = await tx
+        .update(photo)
+        .set({ caption: req.body.caption || null })
+        .where(eq(photo.id, old.id))
+        .returning();
       const diff = changes(old, row!, ["caption"]);
-      if (diff) await record(tx, { action: "photo.update", ...(await ownerTarget(tx, old.ownerType as PhotoOwnerType, old.ownerId)), entry: { type: "photo", id: old.id }, data: { changes: diff } });
+      if (diff)
+        await record(tx, {
+          action: "photo.update",
+          ...(await ownerTarget(tx, old.ownerType as PhotoOwnerType, old.ownerId)),
+          entry: { type: "photo", id: old.id },
+          data: { changes: diff },
+        });
       return photoView(row!);
     });
   });
@@ -159,7 +196,12 @@ export const photoRoutes: FastifyPluginAsyncZod = async (app) => {
     const row = await db.transaction(async (tx) => {
       const [row] = await tx.delete(photo).where(eq(photo.id, req.params.id)).returning();
       if (!row) throw new NotFoundError("No such photo");
-      await record(tx, { action: "photo.delete", ...(await ownerTarget(tx, row.ownerType as PhotoOwnerType, row.ownerId)), entry: { type: "photo", id: row.id }, data: { caption: row.caption } });
+      await record(tx, {
+        action: "photo.delete",
+        ...(await ownerTarget(tx, row.ownerType as PhotoOwnerType, row.ownerId)),
+        entry: { type: "photo", id: row.id },
+        data: { caption: row.caption },
+      });
       return row;
     });
     await rm(join(root, row.file), { force: true });

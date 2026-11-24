@@ -1,7 +1,14 @@
-import { changes, record } from "../activity/record.js";
-import { covers, type DeviceView, type Message, type PushDeviceInput, type PushResubscribe, type Topics } from "@hydrocore/shared";
+import {
+  covers,
+  type DeviceView,
+  type Message,
+  type PushDeviceInput,
+  type PushResubscribe,
+  type Topics,
+} from "@hydrocore/shared";
 import { eq, sql } from "drizzle-orm";
 import webpush from "web-push";
+import { changes, record } from "../activity/record.js";
 import type { Config } from "../config.js";
 import { pushDevice, setting } from "../db/schema.js";
 import { HttpError } from "../errors.js";
@@ -11,7 +18,8 @@ type Vapid = { publicKey: string; privateKey: string };
 
 /** The VAPID key pair, made once and kept in the setting table (the private key never leaves the server). */
 export async function vapidKeys(db: Executor): Promise<Vapid> {
-  const read = async () => (await db.select().from(setting).where(eq(setting.key, "vapid")))[0]?.value as Vapid | undefined;
+  const read = async () =>
+    (await db.select().from(setting).where(eq(setting.key, "vapid")))[0]?.value as Vapid | undefined;
   const have = await read();
   if (have) return have;
   await db.insert(setting).values({ key: "vapid", value: webpush.generateVAPIDKeys() }).onConflictDoNothing();
@@ -19,17 +27,25 @@ export async function vapidKeys(db: Executor): Promise<Vapid> {
 }
 
 /** web-push wants an https URL or a mailto: as the subject; a plain-http dev address gets a placeholder. */
-const subjectOf = (config: Config) => (config.publicBaseUrl.startsWith("https://") ? config.publicBaseUrl : "mailto:hydro-core@localhost");
+const subjectOf = (config: Config) =>
+  config.publicBaseUrl.startsWith("https://") ? config.publicBaseUrl : "mailto:hydro-core@localhost";
 
 export async function addDevice(db: Executor, input: PushDeviceInput): Promise<string> {
   const values = { endpoint: input.endpoint, p256dh: input.keys.p256dh, auth: input.keys.auth, label: input.label };
   const [row] = await db
     .insert(pushDevice)
     .values(values)
-    .onConflictDoUpdate({ target: pushDevice.endpoint, set: { p256dh: values.p256dh, auth: values.auth, label: values.label, okAt: null } })
+    .onConflictDoUpdate({
+      target: pushDevice.endpoint,
+      set: { p256dh: values.p256dh, auth: values.auth, label: values.label, okAt: null },
+    })
     .returning({ id: pushDevice.id, inserted: sql<boolean>`xmax = 0` });
   // The same browser registering again updates its row; only a new device is an entry.
-  if (row!.inserted) await record(db, { action: "push_device.create", target: { type: "push_device", id: row!.id, label: input.label } });
+  if (row!.inserted)
+    await record(db, {
+      action: "push_device.create",
+      target: { type: "push_device", id: row!.id, label: input.label },
+    });
   return row!.id;
 }
 
@@ -39,15 +55,35 @@ export async function addDevice(db: Executor, input: PushDeviceInput): Promise<s
  */
 export async function resubscribeDevice(db: Executor, input: PushResubscribe): Promise<boolean> {
   return db.transaction(async (tx) => {
-    const [old] = await tx.select({ id: pushDevice.id }).from(pushDevice).where(eq(pushDevice.endpoint, input.old_endpoint));
+    const [old] = await tx
+      .select({ id: pushDevice.id })
+      .from(pushDevice)
+      .where(eq(pushDevice.endpoint, input.old_endpoint));
     if (!old) return false;
     if (input.endpoint === input.old_endpoint) {
-      await tx.update(pushDevice).set({ p256dh: input.keys.p256dh, auth: input.keys.auth, okAt: null }).where(eq(pushDevice.id, old.id));
+      await tx
+        .update(pushDevice)
+        .set({ p256dh: input.keys.p256dh, auth: input.keys.auth, okAt: null })
+        .where(eq(pushDevice.id, old.id));
       return true;
     }
-    const [taken] = await tx.select({ id: pushDevice.id }).from(pushDevice).where(eq(pushDevice.endpoint, input.endpoint));
+    const [taken] = await tx
+      .select({ id: pushDevice.id })
+      .from(pushDevice)
+      .where(eq(pushDevice.endpoint, input.endpoint));
     if (taken) await tx.delete(pushDevice).where(eq(pushDevice.id, old.id));
-    else await tx.update(pushDevice).set({ endpoint: input.endpoint, p256dh: input.keys.p256dh, auth: input.keys.auth, okAt: null, error: null, errorAt: null }).where(eq(pushDevice.id, old.id));
+    else
+      await tx
+        .update(pushDevice)
+        .set({
+          endpoint: input.endpoint,
+          p256dh: input.keys.p256dh,
+          auth: input.keys.auth,
+          okAt: null,
+          error: null,
+          errorAt: null,
+        })
+        .where(eq(pushDevice.id, old.id));
     return true;
   });
 }
@@ -67,9 +103,16 @@ export async function listDevices(db: Executor): Promise<DeviceView[]> {
  * Sends to every device (or one). A device whose push service says it's gone (404/410) is removed.
  * "ok" when any device got it, else the first error; null when there are no devices.
  */
-export async function sendPush(db: Executor, config: Config, m: Message, deviceId?: string): Promise<"ok" | string | null> {
+export async function sendPush(
+  db: Executor,
+  config: Config,
+  m: Message,
+  deviceId?: string,
+): Promise<"ok" | string | null> {
   // A test goes to the devices asked for whatever their topics; anything else only where the topics cover it.
-  const all = deviceId ? await db.select().from(pushDevice).where(eq(pushDevice.id, deviceId)) : await db.select().from(pushDevice);
+  const all = deviceId
+    ? await db.select().from(pushDevice).where(eq(pushDevice.id, deviceId))
+    : await db.select().from(pushDevice);
   const devices = m.topic === "test" ? all : all.filter((d) => covers(d.topics as string[], m.topic));
   if (!devices.length) return null;
   const vapid = await vapidKeys(db);
@@ -77,21 +120,33 @@ export async function sendPush(db: Executor, config: Config, m: Message, deviceI
   const results = await Promise.all(
     devices.map(async (d) => {
       // web-push builds the encrypted request; fetch sends it (same timeout and errors as the other channels).
-      const req = webpush.generateRequestDetails({ endpoint: d.endpoint, keys: { p256dh: d.p256dh, auth: d.auth } }, payload, {
-        vapidDetails: { subject: subjectOf(config), ...vapid },
-        TTL: 43_200,
-        urgency: m.level === "warning" ? "high" : "normal",
-      });
+      const req = webpush.generateRequestDetails(
+        { endpoint: d.endpoint, keys: { p256dh: d.p256dh, auth: d.auth } },
+        payload,
+        {
+          vapidDetails: { subject: subjectOf(config), ...vapid },
+          TTL: 43_200,
+          urgency: m.level === "warning" ? "high" : "normal",
+        },
+      );
       let status: number | null = null;
       try {
-        const res = await fetch(req.endpoint, { method: req.method, headers: req.headers as Record<string, string>, body: req.body as Buffer, signal: AbortSignal.timeout(10_000) });
+        const res = await fetch(req.endpoint, {
+          method: req.method,
+          headers: req.headers as Record<string, string>,
+          body: req.body as Buffer,
+          signal: AbortSignal.timeout(10_000),
+        });
         await res.body?.cancel();
         status = res.status;
       } catch {
         status = null;
       }
       if (status !== null && status >= 200 && status < 300) {
-        await db.update(pushDevice).set({ okAt: new Date(), error: null, errorAt: null }).where(eq(pushDevice.id, d.id));
+        await db
+          .update(pushDevice)
+          .set({ okAt: new Date(), error: null, errorAt: null })
+          .where(eq(pushDevice.id, d.id));
         return "ok";
       }
       if (status === 404 || status === 410) {
@@ -113,5 +168,10 @@ export async function setDeviceTopics(db: Executor, id: string, topics: Topics):
   if (!old) throw new HttpError(404, "not_found", "No such device");
   await db.update(pushDevice).set({ topics }).where(eq(pushDevice.id, id));
   const diff = changes({ topics: old.topics }, { topics }, ["topics"]);
-  if (diff) await record(db, { action: "push_device.update", target: { type: "push_device", id, label: old.label }, data: { changes: diff } });
+  if (diff)
+    await record(db, {
+      action: "push_device.update",
+      target: { type: "push_device", id, label: old.label },
+      data: { changes: diff },
+    });
 }

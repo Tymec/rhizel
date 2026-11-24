@@ -1,7 +1,7 @@
-import type { CSSProperties } from "react";
 import { type CareKind, relTime, type TimelineEvent } from "@hydrocore/shared";
-import { CARE_ICON } from "./care/careWords";
+import type { CSSProperties } from "react";
 import { strings } from "../strings";
+import { CARE_ICON } from "./care/careWords";
 import { Icon, type IconName } from "./icons";
 import { Badge } from "./kit";
 
@@ -50,9 +50,14 @@ export function eventText(e: TimelineEvent): string {
     case "photo":
       return (d.caption as string | null) || strings.timeline.photo;
     case "ended":
-      return strings.timeline.ended(strings.plants.endStatus[d.status as keyof typeof strings.plants.endStatus] ?? (d.status as string));
+      return strings.timeline.ended(
+        strings.plants.endStatus[d.status as keyof typeof strings.plants.endStatus] ?? (d.status as string),
+      );
     case "system_log":
-      return strings.timeline.systemLog(d.system_name as string, strings.timeline.systemKinds[d.kind as string] ?? (d.kind as string));
+      return strings.timeline.systemLog(
+        d.system_name as string,
+        strings.timeline.systemKinds[d.kind as string] ?? (d.kind as string),
+      );
     case "maintenance":
       return strings.timeline.care(d as D);
     case "reading":
@@ -69,16 +74,34 @@ export function TimelineList({ events, onOpen }: { events: TimelineEvent[]; onOp
         const d = e.data as D;
         const pending = e.id.startsWith("pending:");
         return (
-          <button key={e.id} type="button" className="timeline-item" style={{ "--i": i } as CSSProperties} onClick={() => onOpen?.(e)} disabled={pending || !onOpen}>
+          <button
+            key={e.id}
+            type="button"
+            className="timeline-item"
+            style={{ "--i": i } as CSSProperties}
+            onClick={() => onOpen?.(e)}
+            disabled={pending || !onOpen}
+          >
             <span className="timeline-icon">
-              <Icon name={e.kind === "maintenance" ? (CARE_ICON[d.kind as CareKind] ?? ICONS.maintenance) : ICONS[e.kind]} size={17} />
+              <Icon
+                name={e.kind === "maintenance" ? (CARE_ICON[d.kind as CareKind] ?? ICONS.maintenance) : ICONS[e.kind]}
+                size={17}
+              />
             </span>
             <span className="timeline-text">
               <span>{eventText(e)}</span>
-              {typeof (d.via as { label?: unknown } | undefined)?.label === "string" && <span className="timeline-via">{strings.activity.via((d.via as { label: string }).label)}</span>}
-              {d.record === true && <Badge tone="ok">{relTime(e.time, now) === "today" ? strings.plant.newBadge : strings.history.record}</Badge>}
+              {typeof (d.via as { label?: unknown } | undefined)?.label === "string" && (
+                <span className="timeline-via">{strings.activity.via((d.via as { label: string }).label)}</span>
+              )}
+              {d.record === true && (
+                <Badge tone="ok">
+                  {relTime(e.time, now) === "today" ? strings.plant.newBadge : strings.history.record}
+                </Badge>
+              )}
             </span>
-            {e.kind === "photo" && typeof d.thumb_url === "string" && <img className="timeline-thumb" src={d.thumb_url} alt="" loading="lazy" />}
+            {e.kind === "photo" && typeof d.thumb_url === "string" && (
+              <img className="timeline-thumb" src={d.thumb_url} alt="" loading="lazy" />
+            )}
             <span className="timeline-when">{relTime(e.time, now)}</span>
           </button>
         );

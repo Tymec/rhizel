@@ -34,11 +34,17 @@ describe("maintenance log", () => {
   });
 
   it("unknown data keys are refused", async () => {
-    expect((await api("POST", "/api/maintenance", { ...S(), kind: "top_up", data: { gallons: 1 } })).statusCode).toBe(400);
+    expect((await api("POST", "/api/maintenance", { ...S(), kind: "top_up", data: { gallons: 1 } })).statusCode).toBe(
+      400,
+    );
   });
 
   it("unknown scope is 404", async () => {
-    const res = await api("POST", "/api/maintenance", { scope_type: "system", scope_id: "11111111-1111-4111-8111-111111111111", kind: "water" });
+    const res = await api("POST", "/api/maintenance", {
+      scope_type: "system",
+      scope_id: "11111111-1111-4111-8111-111111111111",
+      kind: "water",
+    });
     expect(res.statusCode).toBe(404);
   });
 
@@ -48,7 +54,12 @@ describe("maintenance log", () => {
 
   it("reservoir care on a plant goes to its system", async () => {
     const p = await plant({ type: "site", id: sys.sites[1]!.id }, { name: "Reaper" });
-    const res = await ok("POST", "/api/maintenance", { scope_type: "plant", scope_id: p.id, kind: "top_up", data: { litres: 1 } }, 201);
+    const res = await ok(
+      "POST",
+      "/api/maintenance",
+      { scope_type: "plant", scope_id: p.id, kind: "top_up", data: { litres: 1 } },
+      201,
+    );
     expect(res.scope).toEqual({ type: "system", id: sys.id });
     const own = await ok("POST", "/api/maintenance", { scope_type: "plant", scope_id: p.id, kind: "prune" }, 201);
     expect(own.scope).toEqual({ type: "plant", id: p.id });
@@ -60,7 +71,10 @@ describe("manual readings", () => {
     const r = await ok("POST", "/api/readings", { ...S(), ph: 6.1, ec: 2.6, at: "2026-11-02T08:00:00Z" }, 201);
     expect(r.entry_id).toBeTruthy();
     let latest = await ok("GET", `/api/readings/latest?scope_type=system&scope_id=${sys.id}`);
-    expect(latest).toEqual({ ph: { value: 6.1, time: "2026-11-02T08:00:00.000Z" }, ec: { value: 2.6, time: "2026-11-02T08:00:00.000Z" } });
+    expect(latest).toEqual({
+      ph: { value: 6.1, time: "2026-11-02T08:00:00.000Z" },
+      ec: { value: 2.6, time: "2026-11-02T08:00:00.000Z" },
+    });
     await ok("DELETE", `/api/readings/${r.entry_id}`, undefined, 204);
     latest = await ok("GET", `/api/readings/latest?scope_type=system&scope_id=${sys.id}`);
     expect(latest).toEqual({});

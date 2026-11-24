@@ -9,7 +9,17 @@ afterEach(() => vi.unstubAllGlobals());
 
 const row = (line: number, name: string, errors: string[] = [], warnings: string[] = []) => ({
   line,
-  input: { line, name, species: "pepper", cultivar: "", origin: "", where: "Tote", stage: "fruiting", since: "", notes: "" },
+  input: {
+    line,
+    name,
+    species: "pepper",
+    cultivar: "",
+    origin: "",
+    where: "Tote",
+    stage: "fruiting",
+    since: "",
+    notes: "",
+  },
   plant: errors.length ? null : { name, species_id: "capsicum-annuum", origin: "bought" },
   errors,
   warnings,
@@ -27,7 +37,13 @@ describe("BulkAdd", () => {
 
   it("shows errors per line and blocks import", async () => {
     const user = userEvent.setup();
-    mockApi({ "POST /api/plants/import/preview": { format: "csv", errors: [], rows: [row(2, "Pepper 1"), row(3, "Mystery", ["Unknown species: mystery"], [])] } });
+    mockApi({
+      "POST /api/plants/import/preview": {
+        format: "csv",
+        errors: [],
+        rows: [row(2, "Pepper 1"), row(3, "Mystery", ["Unknown species: mystery"], [])],
+      },
+    });
     renderAt(<BulkAdd />, { path: "/plants/import", url: "/plants/import" });
     await user.type(screen.getByLabelText(strings.bulk.paste), "name,species");
     await user.click(screen.getByRole("button", { name: strings.bulk.preview }));

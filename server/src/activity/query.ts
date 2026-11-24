@@ -1,4 +1,11 @@
-import type { ActivityAction, ActivityEntry, ActivityPage, ActivityQuery, ActorType, TimelineEvent } from "@hydrocore/shared";
+import type {
+  ActivityAction,
+  ActivityEntry,
+  ActivityPage,
+  ActivityQuery,
+  ActorType,
+  TimelineEvent,
+} from "@hydrocore/shared";
 import { and, count, desc, eq, inArray, type SQL, sql } from "drizzle-orm";
 import type { Config } from "../config.js";
 import { activity } from "../db/schema.js";
@@ -30,7 +37,8 @@ const encode = (time: string, id: string) => Buffer.from(JSON.stringify([time, i
 function decode(cursor: string): [string, string] {
   try {
     const v = JSON.parse(Buffer.from(cursor, "base64url").toString());
-    const ok = Array.isArray(v) && typeof v[0] === "string" && PG_TIME.test(v[0]) && typeof v[1] === "string" && UUID.test(v[1]);
+    const ok =
+      Array.isArray(v) && typeof v[0] === "string" && PG_TIME.test(v[0]) && typeof v[1] === "string" && UUID.test(v[1]);
     if (ok) return [v[0], v[1]];
   } catch {}
   throw new HttpError(400, "invalid_input", "Bad page cursor");
@@ -63,11 +71,19 @@ export async function listActivity(db: Executor, config: Config, q: ActivityQuer
   // Whole-group counts, so the page can collapse an import or a graduation even when it spans pages.
   const ids = [...new Set(page.map((r) => r.row.groupId).filter((g): g is string => g !== null))];
   const counts = ids.length
-    ? await db.select({ group: activity.groupId, action: activity.action, n: count() }).from(activity).where(inArray(activity.groupId, ids)).groupBy(activity.groupId, activity.action)
+    ? await db
+        .select({ group: activity.groupId, action: activity.action, n: count() })
+        .from(activity)
+        .where(inArray(activity.groupId, ids))
+        .groupBy(activity.groupId, activity.action)
     : [];
   const groups: ActivityPage["groups"] = {};
   for (const c of counts) (groups[c.group!] ??= {})[c.action as ActivityAction] = c.n;
-  return { entries: page.map((r) => toEntry(r.row)), next: rows.length > q.limit && last ? encode(last.cursor, last.row.id) : null, groups };
+  return {
+    entries: page.map((r) => toEntry(r.row)),
+    next: rows.length > q.limit && last ? encode(last.cursor, last.row.id) : null,
+    groups,
+  };
 }
 
 /**
@@ -82,9 +98,19 @@ export async function withVia(db: Executor, events: TimelineEvent[]): Promise<Ti
     return sql`(${e.id.slice(0, i)}, ${e.id.slice(i + 1)})`;
   });
   const rows = await db
-    .select({ key: sql<string>`${activity.entryType} || ':' || ${activity.entryId}`, type: activity.actorType, label: activity.actorLabel, time: activity.time })
+    .select({
+      key: sql<string>`${activity.entryType} || ':' || ${activity.entryId}`,
+      type: activity.actorType,
+      label: activity.actorLabel,
+      time: activity.time,
+    })
     .from(activity)
-    .where(and(inArray(activity.actorType, ["assistant", "automation"]), sql`(${activity.entryType}, ${activity.entryId}) in (${sql.join(pairs, sql`, `)})`))
+    .where(
+      and(
+        inArray(activity.actorType, ["assistant", "automation"]),
+        sql`(${activity.entryType}, ${activity.entryId}) in (${sql.join(pairs, sql`, `)})`,
+      ),
+    )
     .orderBy(activity.time);
   const by = new Map<string, { type: string; label: string }>();
   for (const r of rows) if (!by.has(r.key)) by.set(r.key, { type: r.type, label: r.label });

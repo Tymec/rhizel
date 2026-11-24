@@ -6,10 +6,10 @@ import { Icon, type IconName } from "../components/icons";
 import { PageTitle, TopBar } from "../components/kit";
 import { strings } from "../strings";
 import { useWide } from "../useWide";
+import { SpeciesList } from "./Species";
 import { Export } from "./settings/Export";
 import { General } from "./settings/General";
 import { Notifications } from "./settings/Notifications";
-import { SpeciesList } from "./Species";
 
 export type SettingsSection = "general" | "notifications" | "species" | "export";
 
@@ -67,12 +67,18 @@ function SectionList({ current }: { current?: SettingsSection }) {
   const navigate = useNavigate();
   const notify = useNotify();
   const devices = notify.data?.push.devices.length ?? 0;
-  const hint = (key: SettingsSection) => (key === "notifications" && devices ? strings.settings.pushOn(devices) : strings.settings.hints[key]);
+  const hint = (key: SettingsSection) =>
+    key === "notifications" && devices ? strings.settings.pushOn(devices) : strings.settings.hints[key];
   return (
     <div className={wide ? "settings-side" : "stack"}>
       <nav aria-label={strings.pages.settings} className="kit-card">
         {SECTIONS.map(({ key, icon }) => (
-          <Link key={key} to={`/settings/${key}`} className="kit-row settings-link" aria-current={current === key ? "page" : undefined}>
+          <Link
+            key={key}
+            to={`/settings/${key}`}
+            className="kit-row settings-link"
+            aria-current={current === key ? "page" : undefined}
+          >
             <span className="settings-link-icon">
               <Icon name={icon} size={20} />
             </span>

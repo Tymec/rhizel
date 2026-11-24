@@ -25,7 +25,10 @@ describe("Shell", () => {
 
 describe("Shell loading", () => {
   it("shows a skeleton while signing in", async () => {
-    vi.stubGlobal("fetch", vi.fn(() => new Promise(() => {})));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => new Promise(() => {})),
+    );
     renderAt(<Shell />, { path: "/", url: "/" });
     expect(await screen.findByRole("status", { name: strings.loading })).toBeInTheDocument();
   });

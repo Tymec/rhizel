@@ -27,7 +27,13 @@ const entry = (over: Partial<ActivityEntry>): ActivityEntry => ({
   group_id: null,
   ...over,
 });
-const reading = entry({ action: "reading.add", time: "2026-11-24T08:39:00Z", actor: { type: "assistant", id: null, label: "Claude Code on PC" }, data: { ph: 6.9 }, group_id: GROUP });
+const reading = entry({
+  action: "reading.add",
+  time: "2026-11-24T08:39:00Z",
+  actor: { type: "assistant", id: null, label: "Claude Code on PC" },
+  data: { ph: 6.9 },
+  group_id: GROUP,
+});
 const opened = entry({
   action: "task.open",
   actor: { type: "automation", id: null, label: "Reading check" },
@@ -47,7 +53,9 @@ const routes = (entries: ActivityEntry[], extra: Record<string, unknown> = {}) =
   "GET /api/settings": SETTINGS,
   "GET /api/locations": [ROOM],
   "GET /api/activity": (_b: unknown, url: URL) =>
-    url.searchParams.get("group_id") === GROUP ? { entries: [opened, reading], next: null, groups: groupsOf([opened, reading]) } : { entries, next: null, groups: groupsOf(entries) },
+    url.searchParams.get("group_id") === GROUP
+      ? { entries: [opened, reading], next: null, groups: groupsOf([opened, reading]) }
+      : { entries, next: null, groups: groupsOf(entries) },
   ...extra,
 });
 const show = () => renderAt(<Activity />, { path: "/activity", url: "/activity" });
@@ -71,7 +79,10 @@ describe("Activity", () => {
     expect(within(sheet).getByText("pH 6.9 is above the target 5.8 – 6.3")).toBeInTheDocument();
     expect(within(sheet).getByText(T.causedBy)).toBeInTheDocument();
     expect(await within(sheet).findByRole("button", { name: /Reading pH 6.9/ })).toBeInTheDocument();
-    expect(within(sheet).getByRole("link", { name: T.open("DWC tote A") })).toHaveAttribute("href", `/systems/${SYS_ID}`);
+    expect(within(sheet).getByRole("link", { name: T.open("DWC tote A") })).toHaveAttribute(
+      "href",
+      `/systems/${SYS_ID}`,
+    );
   });
 
   it("the who chips filter on the server", async () => {
@@ -81,7 +92,9 @@ describe("Activity", () => {
     await user.click(await screen.findByRole("button", { name: T.who.assistant }));
     await waitFor(() => expect(calls.some((c) => c.path === "/api/activity")).toBe(true));
     const fetchMock = vi.mocked(fetch);
-    await waitFor(() => expect(fetchMock.mock.calls.some(([u]) => String(u).includes("actor_type=assistant"))).toBe(true));
+    await waitFor(() =>
+      expect(fetchMock.mock.calls.some(([u]) => String(u).includes("actor_type=assistant"))).toBe(true),
+    );
   });
 
   it("groups by the local day in the Settings timezone", async () => {
@@ -98,7 +111,9 @@ describe("Activity", () => {
     mockApi({
       ...routes([]),
       "GET /api/activity": (_b: unknown, url: URL) =>
-        url.searchParams.get("before") === "CUR" ? { entries: [entry({ action: "rack.create", target: null })], next: null, groups: {} } : { entries: [reading], next: "CUR", groups: groupsOf([reading]) },
+        url.searchParams.get("before") === "CUR"
+          ? { entries: [entry({ action: "rack.create", target: null })], next: null, groups: {} }
+          : { entries: [reading], next: "CUR", groups: groupsOf([reading]) },
     });
     show();
     await user.click(await screen.findByRole("button", { name: T.showOlder }));
@@ -107,7 +122,12 @@ describe("Activity", () => {
 
   it("an import shows as one row", async () => {
     const g = crypto.randomUUID();
-    const plant = (n: number) => entry({ action: "plant.create", target: { type: "plant", id: crypto.randomUUID(), label: `P${n}` }, group_id: g });
+    const plant = (n: number) =>
+      entry({
+        action: "plant.create",
+        target: { type: "plant", id: crypto.randomUUID(), label: `P${n}` },
+        group_id: g,
+      });
     mockApi(routes([plant(1), plant(2), plant(3)]));
     show();
     expect(await screen.findByRole("button", { name: /Added 3 plants/ })).toBeInTheDocument();
@@ -125,7 +145,14 @@ describe("via labels", () => {
   it("a timeline row made by an assistant says so", () => {
     renderAt(
       <TimelineList
-        events={[{ id: "maintenance:1", time: "2026-11-24T09:02:00Z", kind: "maintenance", data: { kind: "watering", via: { type: "assistant", label: "Claude Code on PC" } } }]}
+        events={[
+          {
+            id: "maintenance:1",
+            time: "2026-11-24T09:02:00Z",
+            kind: "maintenance",
+            data: { kind: "watering", via: { type: "assistant", label: "Claude Code on PC" } },
+          },
+        ]}
       />,
       { path: "/", url: "/" },
     );
@@ -145,12 +172,19 @@ describe("groups across pages", () => {
   it("an import split over two pages is still one row with the full count", async () => {
     const user = userEvent.setup();
     const g = crypto.randomUUID();
-    const plant = (n: number) => entry({ action: "plant.create", target: { type: "plant", id: crypto.randomUUID(), label: `P${n}` }, group_id: g });
+    const plant = (n: number) =>
+      entry({
+        action: "plant.create",
+        target: { type: "plant", id: crypto.randomUUID(), label: `P${n}` },
+        group_id: g,
+      });
     const all = [plant(1), plant(2), plant(3), plant(4)];
     mockApi({
       ...routes([]),
       "GET /api/activity": (_b: unknown, url: URL) =>
-        url.searchParams.get("before") === "CUR" ? { entries: all.slice(2), next: null, groups: groupsOf(all) } : { entries: all.slice(0, 2), next: "CUR", groups: groupsOf(all) },
+        url.searchParams.get("before") === "CUR"
+          ? { entries: all.slice(2), next: null, groups: groupsOf(all) }
+          : { entries: all.slice(0, 2), next: "CUR", groups: groupsOf(all) },
     });
     show();
     expect(await screen.findByRole("button", { name: /Added 4 plants/ })).toBeInTheDocument();

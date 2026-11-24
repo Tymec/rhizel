@@ -10,7 +10,13 @@ export function BottomNav() {
       {NAV_ITEMS.map((item) => {
         const badge = item.to === "/" && due > 0;
         return (
-          <NavLink key={item.to} to={item.to} end={item.end} className="bottom-nav-item" aria-label={badge ? strings.today.badge(due) : undefined}>
+          <NavLink
+            key={item.to}
+            to={item.to}
+            end={item.end}
+            className="bottom-nav-item"
+            aria-label={badge ? strings.today.badge(due) : undefined}
+          >
             <Icon name={item.icon} />
             <span>{item.label}</span>
             {badge && (

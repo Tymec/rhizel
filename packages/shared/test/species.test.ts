@@ -31,7 +31,9 @@ describe("SpeciesSchema", () => {
   });
   it("rejects unknown stage names", () => {
     expect(SpeciesSchema.safeParse({ ...base, stages: ["seedling", "sprouting"] }).success).toBe(false);
-    expect(SpeciesSchema.safeParse({ ...base, stages: ["rooting", "growing", "dormant"], profiles: {} }).success).toBe(true);
+    expect(SpeciesSchema.safeParse({ ...base, stages: ["rooting", "growing", "dormant"], profiles: {} }).success).toBe(
+      true,
+    );
   });
   it("rejects empty or duplicate stages", () => {
     expect(SpeciesSchema.safeParse({ ...base, stages: [], profiles: {} }).success).toBe(false);

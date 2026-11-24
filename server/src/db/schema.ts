@@ -3,13 +3,13 @@ import {
   BATCH_STATUSES,
   CARE_KINDS,
   CARE_SCOPES,
-  READING_METRICS,
   COMMISSIONING_KINDS,
   HEALTH_KINDS,
   HEALTH_SEVERITIES,
   PHOTO_OWNER_TYPES,
   PLANT_ORIGINS,
   PLANT_STATUSES,
+  READING_METRICS,
   SITE_STATUSES,
   SPECIES_STAGES,
   SYSTEM_LOG_KINDS,
@@ -20,8 +20,22 @@ import {
   VESSEL_STATUSES,
   WATER_RISK_LEVELS,
 } from "@hydrocore/shared";
-import { sql, type SQL } from "drizzle-orm";
-import { type AnyPgColumn, boolean, check, date, index, integer, jsonb, pgTable, real, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { type SQL, sql } from "drizzle-orm";
+import {
+  type AnyPgColumn,
+  boolean,
+  check,
+  date,
+  index,
+  integer,
+  jsonb,
+  pgTable,
+  real,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+} from "drizzle-orm/pg-core";
 
 const id = () => uuid("id").primaryKey().default(sql`gen_random_uuid()`);
 const createdAt = () => timestamp("created_at", { withTimezone: true }).notNull().defaultNow();
@@ -43,7 +57,9 @@ export const location = pgTable("location", {
 
 export const rack = pgTable("rack", {
   id: id(),
-  locationId: uuid("location_id").notNull().references(() => location.id),
+  locationId: uuid("location_id")
+    .notNull()
+    .references(() => location.id),
   name: text("name").notNull(),
   dimsCm: jsonb("dims_cm"),
   createdAt: createdAt(),
@@ -53,7 +69,9 @@ export const system = pgTable(
   "system",
   {
     id: id(),
-    locationId: uuid("location_id").notNull().references(() => location.id),
+    locationId: uuid("location_id")
+      .notNull()
+      .references(() => location.id),
     rackId: uuid("rack_id").references(() => rack.id),
     type: text("type").notNull(),
     name: text("name").notNull(),
@@ -74,7 +92,9 @@ export const system = pgTable(
 
 export const reservoir = pgTable("reservoir", {
   id: id(),
-  systemId: uuid("system_id").notNull().references(() => system.id),
+  systemId: uuid("system_id")
+    .notNull()
+    .references(() => system.id),
   name: text("name").notNull(),
   volumeL: real("volume_l"),
   createdAt: createdAt(),
@@ -84,7 +104,9 @@ export const site = pgTable(
   "site",
   {
     id: id(),
-    systemId: uuid("system_id").notNull().references(() => system.id),
+    systemId: uuid("system_id")
+      .notNull()
+      .references(() => system.id),
     reservoirId: uuid("reservoir_id").references(() => reservoir.id),
     siteKey: text("site_key").notNull(),
     status: text("status").notNull().default("active"),
@@ -133,12 +155,17 @@ export const systemLog = pgTable(
   "system_log",
   {
     id: id(),
-    systemId: uuid("system_id").notNull().references(() => system.id),
+    systemId: uuid("system_id")
+      .notNull()
+      .references(() => system.id),
     time: ts("time").notNull().defaultNow(),
     kind: text("kind").notNull(),
     data: jsonb("data").notNull(),
   },
-  (t) => [check("system_log_kind_check", oneOf(t.kind, SYSTEM_LOG_KINDS)), index("system_log_system_idx").on(t.systemId, t.time)],
+  (t) => [
+    check("system_log_kind_check", oneOf(t.kind, SYSTEM_LOG_KINDS)),
+    index("system_log_system_idx").on(t.systemId, t.time),
+  ],
 );
 
 // ---------------------------------------------------------------------------------- plants (plan 2)
@@ -147,7 +174,9 @@ export const vessel = pgTable(
   "vessel",
   {
     id: id(),
-    locationId: uuid("location_id").notNull().references(() => location.id),
+    locationId: uuid("location_id")
+      .notNull()
+      .references(() => location.id),
     name: text("name").notNull(),
     kind: text("kind").notNull(),
     medium: text("medium").notNull(),
@@ -165,8 +194,12 @@ export const seedBatch = pgTable(
   "seed_batch",
   {
     id: id(),
-    vesselId: uuid("vessel_id").notNull().references(() => vessel.id),
-    speciesId: text("species_id").notNull().references(() => species.id),
+    vesselId: uuid("vessel_id")
+      .notNull()
+      .references(() => vessel.id),
+    speciesId: text("species_id")
+      .notNull()
+      .references(() => species.id),
     cultivar: text("cultivar"),
     seedSource: text("seed_source"),
     sownAt: date("sown_at").notNull(),
@@ -187,7 +220,9 @@ export const batchCount = pgTable(
   "batch_count",
   {
     id: id(),
-    batchId: uuid("batch_id").notNull().references(() => seedBatch.id),
+    batchId: uuid("batch_id")
+      .notNull()
+      .references(() => seedBatch.id),
     time: ts("time").notNull(),
     sprouted: integer("sprouted").notNull(),
     alive: integer("alive").notNull(),
@@ -200,7 +235,9 @@ export const plant = pgTable(
   {
     id: id(),
     name: text("name").notNull(),
-    speciesId: text("species_id").notNull().references(() => species.id),
+    speciesId: text("species_id")
+      .notNull()
+      .references(() => species.id),
     cultivar: text("cultivar"),
     origin: text("origin").notNull(),
     originBatchId: uuid("origin_batch_id").references(() => seedBatch.id),
@@ -224,7 +261,9 @@ export const placement = pgTable(
   "placement",
   {
     id: id(),
-    plantId: uuid("plant_id").notNull().references(() => plant.id),
+    plantId: uuid("plant_id")
+      .notNull()
+      .references(() => plant.id),
     siteId: uuid("site_id").references(() => site.id),
     vesselId: uuid("vessel_id").references(() => vessel.id),
     validFrom: ts("valid_from").notNull(),
@@ -242,18 +281,25 @@ export const plantStage = pgTable(
   "plant_stage",
   {
     id: id(),
-    plantId: uuid("plant_id").notNull().references(() => plant.id),
+    plantId: uuid("plant_id")
+      .notNull()
+      .references(() => plant.id),
     stage: text("stage").notNull(),
     time: ts("time").notNull(),
   },
-  (t) => [check("plant_stage_stage_check", oneOf(t.stage, SPECIES_STAGES)), index("plant_stage_plant_idx").on(t.plantId, t.time)],
+  (t) => [
+    check("plant_stage_stage_check", oneOf(t.stage, SPECIES_STAGES)),
+    index("plant_stage_plant_idx").on(t.plantId, t.time),
+  ],
 );
 
 export const harvest = pgTable(
   "harvest",
   {
     id: id(),
-    plantId: uuid("plant_id").notNull().references(() => plant.id),
+    plantId: uuid("plant_id")
+      .notNull()
+      .references(() => plant.id),
     time: ts("time").notNull(),
     count: integer("count"),
     weightG: real("weight_g"),
@@ -272,7 +318,9 @@ export const healthIssue = pgTable(
   "health_issue",
   {
     id: id(),
-    plantId: uuid("plant_id").notNull().references(() => plant.id),
+    plantId: uuid("plant_id")
+      .notNull()
+      .references(() => plant.id),
     kind: text("kind").notNull(),
     name: text("name").notNull(),
     severity: text("severity").notNull(),
@@ -291,7 +339,9 @@ export const treatment = pgTable(
   "treatment",
   {
     id: id(),
-    healthIssueId: uuid("health_issue_id").notNull().references(() => healthIssue.id),
+    healthIssueId: uuid("health_issue_id")
+      .notNull()
+      .references(() => healthIssue.id),
     time: ts("time").notNull(),
     what: text("what").notNull(),
     note: text("note"),
@@ -303,18 +353,25 @@ export const healthScore = pgTable(
   "health_score",
   {
     id: id(),
-    plantId: uuid("plant_id").notNull().references(() => plant.id),
+    plantId: uuid("plant_id")
+      .notNull()
+      .references(() => plant.id),
     time: ts("time").notNull(),
     score: integer("score").notNull(),
   },
-  (t) => [check("health_score_score_check", sql`${t.score} between 1 and 5`), index("health_score_plant_idx").on(t.plantId, t.time)],
+  (t) => [
+    check("health_score_score_check", sql`${t.score} between 1 and 5`),
+    index("health_score_plant_idx").on(t.plantId, t.time),
+  ],
 );
 
 export const journalEntry = pgTable(
   "journal_entry",
   {
     id: id(),
-    plantId: uuid("plant_id").notNull().references(() => plant.id),
+    plantId: uuid("plant_id")
+      .notNull()
+      .references(() => plant.id),
     time: ts("time").notNull(),
     text: text("text").notNull(),
     /** Set on delete; the entry can be restored (Undo) until it's purged a day later, photos included. */
@@ -439,7 +496,9 @@ export const task = pgTable(
     check("task_kind_check", oneOf(t.kind, CARE_KINDS)),
     check("task_state_check", oneOf(t.state, ["open", "done", "snoozed", "skipped"])),
     check("task_source_check", oneOf(t.source, ["reading", "one_off"])),
-    uniqueIndex("task_open_reading_uq").on(t.scopeType, t.scopeId, t.kind).where(sql`${t.state} = 'open' and ${t.source} = 'reading'`),
+    uniqueIndex("task_open_reading_uq")
+      .on(t.scopeType, t.scopeId, t.kind)
+      .where(sql`${t.state} = 'open' and ${t.source} = 'reading'`),
     index("task_open_idx").on(t.state, t.due),
   ],
 );

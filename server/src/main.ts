@@ -2,8 +2,8 @@ import { buildApp } from "./app.js";
 import { backfillTemplateRules } from "./care/rules.js";
 import { loadConfig } from "./config.js";
 import { createDb } from "./db/client.js";
-import { startScheduler } from "./notify/scheduler.js";
 import { runMigrations } from "./db/migrate.js";
+import { startScheduler } from "./notify/scheduler.js";
 import { syncBuiltinSpecies } from "./species/sync.js";
 
 const config = loadConfig(process.env);

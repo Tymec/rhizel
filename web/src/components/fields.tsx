@@ -2,7 +2,14 @@ import { type ReactNode, useId } from "react";
 
 type Base = { label: string; hint?: string };
 
-export function TextField({ label, hint, value, onChange, type = "text", ...rest }: Base & {
+export function TextField({
+  label,
+  hint,
+  value,
+  onChange,
+  type = "text",
+  ...rest
+}: Base & {
   value: string;
   onChange: (v: string) => void;
   type?: "text" | "number";
@@ -25,7 +32,13 @@ export function NumberField(props: Base & { value: string; onChange: (v: string)
   return <TextField {...rest} type="text" inputMode={decimal ? "decimal" : "numeric"} />;
 }
 
-export function SelectField({ label, hint, value, onChange, children }: Base & {
+export function SelectField({
+  label,
+  hint,
+  value,
+  onChange,
+  children,
+}: Base & {
   value: string;
   onChange: (v: string) => void;
   children: ReactNode;

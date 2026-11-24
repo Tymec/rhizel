@@ -1,10 +1,10 @@
 import { VERSION } from "@hydrocore/shared";
 import { getTableColumns, isNull, type SQL } from "drizzle-orm";
-import type { Config } from "../config.js";
-import { getSettings } from "../settings/service.js";
 import type { PgTable } from "drizzle-orm/pg-core";
+import type { Config } from "../config.js";
 import * as s from "../db/schema.js";
 import type { Executor } from "../places/service.js";
+import { getSettings } from "../settings/service.js";
 
 type Source = { table: PgTable; where?: SQL };
 
@@ -42,17 +42,29 @@ export const EXPORT_TABLES = {
 export type ExportTable = keyof typeof EXPORT_TABLES;
 
 /** Rows of one export table with the database's snake_case column names. */
-export async function exportRows(db: Executor, config: Config, name: ExportTable): Promise<{ columns: string[]; rows: Record<string, unknown>[] }> {
-  if (name === "settings") return { columns: ["key", "value"], rows: Object.entries(await getSettings(db, config)).map(([key, value]) => ({ key, value })) };
+export async function exportRows(
+  db: Executor,
+  config: Config,
+  name: ExportTable,
+): Promise<{ columns: string[]; rows: Record<string, unknown>[] }> {
+  if (name === "settings")
+    return {
+      columns: ["key", "value"],
+      rows: Object.entries(await getSettings(db, config)).map(([key, value]) => ({ key, value })),
+    };
   const src: Source = EXPORT_TABLES[name];
   const cols = Object.entries(getTableColumns(src.table));
   const rows = (await db.select().from(src.table).where(src.where)) as Record<string, unknown>[];
-  return { columns: cols.map(([, c]) => c.name), rows: rows.map((r) => Object.fromEntries(cols.map(([k, c]) => [c.name, r[k]]))) };
+  return {
+    columns: cols.map(([, c]) => c.name),
+    rows: rows.map((r) => Object.fromEntries(cols.map(([k, c]) => [c.name, r[k]]))),
+  };
 }
 
 export async function exportAll(db: Executor, config: Config, now = new Date()) {
   const tables: Record<string, Record<string, unknown>[]> = {};
-  for (const name of Object.keys(EXPORT_TABLES) as ExportTable[]) tables[name] = (await exportRows(db, config, name)).rows;
+  for (const name of Object.keys(EXPORT_TABLES) as ExportTable[])
+    tables[name] = (await exportRows(db, config, name)).rows;
   return { app: "hydro-core", version: VERSION, exported_at: now.toISOString(), tables };
 }
 

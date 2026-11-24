@@ -18,7 +18,9 @@ const SYNC = { type: "system" as const, id: null, label: "Species sync" };
 
 describe("record()", () => {
   it("needs an actor", async () => {
-    await expect(t.db.transaction((tx) => record(tx, { action: "species.sync" }))).rejects.toThrow("activity: no actor");
+    await expect(t.db.transaction((tx) => record(tx, { action: "species.sync" }))).rejects.toThrow(
+      "activity: no actor",
+    );
   });
 
   it("writes one row as the current actor", async () => {
@@ -26,7 +28,12 @@ describe("record()", () => {
     await withActor(SYNC, () => t.db.transaction((tx) => record(tx, { action: "species.sync", data: { added: 1 } })));
     const all = await rows();
     expect(all.length).toBe(before + 1);
-    expect(all.at(-1)).toMatchObject({ actorType: "system", actorLabel: "Species sync", action: "species.sync", data: { added: 1 } });
+    expect(all.at(-1)).toMatchObject({
+      actorType: "system",
+      actorLabel: "Species sync",
+      action: "species.sync",
+      data: { added: 1 },
+    });
   });
 
   it("a nested actor overrides, then the outer one is back", async () => {

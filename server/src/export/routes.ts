@@ -12,15 +12,21 @@ export const exportRoutes: FastifyPluginAsyncZod = async (app) => {
   const day = async () => localClock(new Date(), await timezoneFor(app.db, app.config)).date;
 
   app.get("/api/export.json", async (_req, reply) =>
-    reply.header("content-disposition", `attachment; filename="hydro-core-${await day()}.json"`).send(await exportAll(app.db, app.config)),
+    reply
+      .header("content-disposition", `attachment; filename="hydro-core-${await day()}.json"`)
+      .send(await exportAll(app.db, app.config)),
   );
-  app.get("/api/export/:table.csv", { schema: { params: z.object({ table: z.string().max(40) }) } }, async (req, reply) => {
-    const name = req.params.table;
-    if (!Object.hasOwn(EXPORT_TABLES, name) || JSON_ONLY.has(name)) throw new NotFoundError("No such table");
-    const { columns, rows } = await exportRows(app.db, app.config, name as ExportTable);
-    return reply
-      .type("text/csv; charset=utf-8")
-      .header("content-disposition", `attachment; filename="hydro-core-${name}-${await day()}.csv"`)
-      .send(toCsv(columns, rows));
-  });
+  app.get(
+    "/api/export/:table.csv",
+    { schema: { params: z.object({ table: z.string().max(40) }) } },
+    async (req, reply) => {
+      const name = req.params.table;
+      if (!Object.hasOwn(EXPORT_TABLES, name) || JSON_ONLY.has(name)) throw new NotFoundError("No such table");
+      const { columns, rows } = await exportRows(app.db, app.config, name as ExportTable);
+      return reply
+        .type("text/csv; charset=utf-8")
+        .header("content-disposition", `attachment; filename="hydro-core-${name}-${await day()}.csv"`)
+        .send(toCsv(columns, rows));
+    },
+  );
 };

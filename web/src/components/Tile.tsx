@@ -2,7 +2,14 @@ import type { IconName } from "./icons";
 import { Icon } from "./icons";
 
 export type TileStatus = "due" | "soon" | "ok" | "none";
-type Props = { icon: IconName; label: string; sub?: string; status?: TileStatus; onClick: () => void; disabled?: boolean };
+type Props = {
+  icon: IconName;
+  label: string;
+  sub?: string;
+  status?: TileStatus;
+  onClick: () => void;
+  disabled?: boolean;
+};
 
 /** Action tile: icon, label, "last done" line; amber dot when due, ring when due soon (UI design §7). */
 export function Tile({ icon, label, sub, status = "none", onClick, disabled }: Props) {

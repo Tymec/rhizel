@@ -12,11 +12,19 @@ export type BatchStatus = (typeof BATCH_STATUSES)[number];
 
 const name = z.string().trim().min(1).max(80);
 
-export const VesselInputSchema = z.object({ location_id: z.uuid(), name, kind: z.enum(VESSEL_KINDS), medium: z.enum(VESSEL_MEDIA) });
+export const VesselInputSchema = z.object({
+  location_id: z.uuid(),
+  name,
+  kind: z.enum(VESSEL_KINDS),
+  medium: z.enum(VESSEL_MEDIA),
+});
 export type VesselInput = z.infer<typeof VesselInputSchema>;
 export const VesselPatchSchema = VesselInputSchema.partial().extend({ status: z.enum(VESSEL_STATUSES).optional() });
 export type VesselPatch = z.infer<typeof VesselPatchSchema>;
-export const VesselQuerySchema = z.object({ location_id: z.uuid().optional(), include_archived: z.enum(["true", "false"]).optional() });
+export const VesselQuerySchema = z.object({
+  location_id: z.uuid().optional(),
+  include_archived: z.enum(["true", "false"]).optional(),
+});
 
 export const PretreatmentSchema = z.object({
   stratified_days: z.number().int().min(0).optional(),
@@ -36,7 +44,10 @@ export const SeedBatchInputSchema = z.object({
 });
 export type SeedBatchInput = z.infer<typeof SeedBatchInputSchema>;
 export const SeedBatchPatchSchema = z.object({ status: z.enum(BATCH_STATUSES) });
-export const SeedBatchQuerySchema = z.object({ vessel_id: z.uuid().optional(), status: z.enum(BATCH_STATUSES).optional() });
+export const SeedBatchQuerySchema = z.object({
+  vessel_id: z.uuid().optional(),
+  status: z.enum(BATCH_STATUSES).optional(),
+});
 
 export const BatchCountSchema = z
   .object({ at: TimeSchema.optional(), sprouted: z.number().int().min(0), alive: z.number().int().min(0) })

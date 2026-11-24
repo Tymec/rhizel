@@ -36,7 +36,8 @@ export function Sheet({ open, title, sub, onClose, children, closeLabel = "Cance
   useEffect(() => {
     if (!open) return;
     opener.current = document.activeElement as HTMLElement | null;
-    const first = panel.current?.querySelector<HTMLElement>("input, textarea, select, [data-autofocus]") ?? panel.current;
+    const first =
+      panel.current?.querySelector<HTMLElement>("input, textarea, select, [data-autofocus]") ?? panel.current;
     first?.focus();
     const me = Symbol("sheet");
     stack.push(me);
@@ -75,7 +76,12 @@ export function Sheet({ open, title, sub, onClose, children, closeLabel = "Cance
             </h2>
             {sub && <div className="sheet-sub">{sub}</div>}
           </div>
-          <button type="button" className={wide ? "icon-button sheet-close" : "link-button"} onClick={onClose} aria-label={wide ? strings.actions.close : undefined}>
+          <button
+            type="button"
+            className={wide ? "icon-button sheet-close" : "link-button"}
+            onClick={onClose}
+            aria-label={wide ? strings.actions.close : undefined}
+          >
             {wide ? <Icon name="close" size={18} /> : closeLabel}
           </button>
         </div>

@@ -14,7 +14,12 @@ afterAll(async () => {
 });
 
 function api(method: "GET" | "POST" | "PUT" | "DELETE", url: string, payload?: unknown) {
-  return t.app.inject({ method, url, headers: { cookie: t.cookie }, ...(payload === undefined ? {} : { payload: payload as object }) });
+  return t.app.inject({
+    method,
+    url,
+    headers: { cookie: t.cookie },
+    ...(payload === undefined ? {} : { payload: payload as object }),
+  });
 }
 
 const grid = (rows: number, cols: number) => ({ type: "grid", rows, cols, pitch_mm: 125, pot_mm: 50, margin_mm: 20 });
@@ -33,7 +38,10 @@ async function newSystem() {
 }
 
 async function newPlant(name = "Pepper") {
-  const [p] = await t.db.insert(plant).values({ name, speciesId: "capsicum-annuum", origin: "seed", acquiredAt: "2026-05-01" }).returning();
+  const [p] = await t.db
+    .insert(plant)
+    .values({ name, speciesId: "capsicum-annuum", origin: "seed", acquiredAt: "2026-05-01" })
+    .returning();
   return p!.id;
 }
 
@@ -41,7 +49,8 @@ async function placeOn(plantId: string, siteId: string) {
   await t.db.insert(placement).values({ plantId, siteId, validFrom: new Date() });
 }
 
-const siteId = (s: { sites: { id: string; site_key: string }[] }, key: string) => s.sites.find((x) => x.site_key === key)!.id;
+const siteId = (s: { sites: { id: string; site_key: string }[] }, key: string) =>
+  s.sites.find((x) => x.site_key === key)!.id;
 
 describe("occupied sites", () => {
   it("layout change refuses occupied sites", async () => {
@@ -50,7 +59,10 @@ describe("occupied sites", () => {
     const res = await api("PUT", `/api/systems/${s.id}/layout`, { layout: grid(2, 2) });
     expect(res.statusCode).toBe(409);
     expect(res.json().error.message).toBe("Move the plants off Row 1 · spot 3 first");
-    const active = await t.db.select().from(site).where(and(eq(site.systemId, s.id), eq(site.status, "active")));
+    const active = await t.db
+      .select()
+      .from(site)
+      .where(and(eq(site.systemId, s.id), eq(site.status, "active")));
     expect(active).toHaveLength(6);
   });
 
@@ -72,7 +84,9 @@ describe("occupied sites", () => {
   it("a closed placement doesn't count", async () => {
     const s = await newSystem();
     const p = await newPlant();
-    await t.db.insert(placement).values({ plantId: p, siteId: siteId(s, "R1C3"), validFrom: new Date(Date.now() - 60_000), validTo: new Date() });
+    await t.db
+      .insert(placement)
+      .values({ plantId: p, siteId: siteId(s, "R1C3"), validFrom: new Date(Date.now() - 60_000), validTo: new Date() });
     expect((await api("PUT", `/api/systems/${s.id}/layout`, { layout: grid(2, 2) })).statusCode).toBe(200);
   });
 
@@ -105,7 +119,8 @@ describe("occupied sites", () => {
 });
 
 describe("one plant per grid spot", () => {
-  const post = (url: string, payload: unknown) => t.app.inject({ method: "POST", url, headers: { cookie: t.cookie }, payload: payload as object });
+  const post = (url: string, payload: unknown) =>
+    t.app.inject({ method: "POST", url, headers: { cookie: t.cookie }, payload: payload as object });
   const create = (name: string, target: unknown) =>
     post("/api/plants", { name, species_id: "capsicum-annuum", origin: "bought", acquired_at: "2026-05-01", target });
 
@@ -118,7 +133,9 @@ describe("one plant per grid spot", () => {
     expect(second.json().error.message).toBe("Row 1 · spot 3 already has Pepper A");
     const loose = (await create("Pepper C", null)).json().id;
     expect((await post(`/api/plants/${loose}/move`, { target: spot })).statusCode).toBe(409);
-    expect((await post(`/api/plants/${loose}/move`, { target: { type: "site", id: siteId(s, "R1C2") } })).statusCode).toBe(200);
+    expect(
+      (await post(`/api/plants/${loose}/move`, { target: { type: "site", id: siteId(s, "R1C2") } })).statusCode,
+    ).toBe(200);
   });
 
   it("a single container can hold several plants", async () => {

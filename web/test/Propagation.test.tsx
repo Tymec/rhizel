@@ -11,14 +11,41 @@ afterEach(() => vi.useRealTimers());
 const daysAgo = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString().slice(0, 10);
 const V2 = "66666666-6666-4666-8666-666666666666";
 const inVessel = (id: string, name: string, vesselId: string, acquired: string) =>
-  plant({ id, name, acquired_at: acquired, species: { id: "monstera-deliciosa", common: "Monstera", latin: null }, placement: { type: "vessel", vessel_id: vesselId, vessel_name: "x", location_id: ROOM.id, since: "2026-11-01T00:00:00Z" } });
+  plant({
+    id,
+    name,
+    acquired_at: acquired,
+    species: { id: "monstera-deliciosa", common: "Monstera", latin: null },
+    placement: {
+      type: "vessel",
+      vessel_id: vesselId,
+      vessel_name: "x",
+      location_id: ROOM.id,
+      since: "2026-11-01T00:00:00Z",
+    },
+  });
 
 function setup(extra: Record<string, unknown> = {}) {
   return mockApi({
     "GET /api/locations": [ROOM],
-    "GET /api/vessels": [vessel({ plant_count: 3 }), vessel({ id: V2, name: "Rooting jar", kind: "jar", medium: "water", plant_count: 1, active_batches: 0 })],
-    "GET /api/seed-batches": [batch({ sown_at: daysAgo(34), sown_count: 12, counts: [{ time: "2026-11-01T10:00:00Z", sprouted: 7, alive: 7 }], remaining: 5 })],
-    "GET /api/plants": [inVessel("a", "Dragon 1", VESSEL_ID, daysAgo(30)), inVessel("b", "Dragon 2", VESSEL_ID, daysAgo(30)), inVessel("c", "Chili 1", VESSEL_ID, daysAgo(18)), inVessel("d", "Monstera cutting", V2, daysAgo(15))],
+    "GET /api/vessels": [
+      vessel({ plant_count: 3 }),
+      vessel({ id: V2, name: "Rooting jar", kind: "jar", medium: "water", plant_count: 1, active_batches: 0 }),
+    ],
+    "GET /api/seed-batches": [
+      batch({
+        sown_at: daysAgo(34),
+        sown_count: 12,
+        counts: [{ time: "2026-11-01T10:00:00Z", sprouted: 7, alive: 7 }],
+        remaining: 5,
+      }),
+    ],
+    "GET /api/plants": [
+      inVessel("a", "Dragon 1", VESSEL_ID, daysAgo(30)),
+      inVessel("b", "Dragon 2", VESSEL_ID, daysAgo(30)),
+      inVessel("c", "Chili 1", VESSEL_ID, daysAgo(18)),
+      inVessel("d", "Monstera cutting", V2, daysAgo(15)),
+    ],
     "GET /api/species": species,
     ...extra,
   });
@@ -40,7 +67,9 @@ describe("Propagate", () => {
     const tray = await screen.findByRole("region", { name: "Cube tray" });
     expect(await within(tray).findByText("3 young plants")).toBeInTheDocument();
     expect(within(tray).getByRole("link", { name: "Dragon 1" })).toHaveAttribute("href", "/plants/a");
-    expect(within(screen.getByRole("region", { name: "Rooting jar" })).getByText("Monstera cutting · day 15")).toBeInTheDocument();
+    expect(
+      within(screen.getByRole("region", { name: "Rooting jar" })).getByText("Monstera cutting · day 15"),
+    ).toBeInTheDocument();
   });
 
   it("new seed batch starts in that vessel", async () => {
@@ -55,7 +84,11 @@ describe("Propagate", () => {
   });
 
   it("an empty vessel says so", async () => {
-    setup({ "GET /api/vessels": [vessel({ plant_count: 0, active_batches: 0 })], "GET /api/seed-batches": [], "GET /api/plants": [] });
+    setup({
+      "GET /api/vessels": [vessel({ plant_count: 0, active_batches: 0 })],
+      "GET /api/seed-batches": [],
+      "GET /api/plants": [],
+    });
     renderAt(<Propagation />, { path: "/propagation", url: "/propagation" });
     expect(await screen.findByText(strings.propagation.emptyVessel)).toBeInTheDocument();
   });
@@ -72,6 +105,8 @@ describe("Propagate", () => {
     renderAt(<Propagation />, { path: "/propagation", url: "/propagation" });
     const tray = await screen.findByRole("region", { name: "Cube tray" });
     expect(await within(tray).findByText("Mist today")).toHaveClass("badge-warn");
-    expect(await within(screen.getByRole("region", { name: "Rooting jar" })).findByText("In 3 d")).toHaveClass("badge-ok");
+    expect(await within(screen.getByRole("region", { name: "Rooting jar" })).findByText("In 3 d")).toHaveClass(
+      "badge-ok",
+    );
   });
 });

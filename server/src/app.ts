@@ -6,16 +6,16 @@ import { registerActorHook } from "./activity/context.js";
 import { activityRoutes } from "./activity/routes.js";
 import { guardApiRoutes } from "./auth/guard.js";
 import { authRoutes } from "./auth/routes.js";
+import { careRoutes } from "./care/routes.js";
 import type { Config } from "./config.js";
 import type { Db } from "./db/client.js";
 import { registerErrorHandling } from "./errors.js";
-import { placesRoutes } from "./places/routes.js";
-import { photoRoutes } from "./photos/routes.js";
-import { plantRoutes } from "./plants/routes.js";
-import { propagationRoutes } from "./propagation/routes.js";
-import { careRoutes } from "./care/routes.js";
 import { exportRoutes } from "./export/routes.js";
 import { notifyRoutes } from "./notify/routes.js";
+import { photoRoutes } from "./photos/routes.js";
+import { placesRoutes } from "./places/routes.js";
+import { plantRoutes } from "./plants/routes.js";
+import { propagationRoutes } from "./propagation/routes.js";
 import { settingsRoutes } from "./settings/routes.js";
 import { speciesRoutes } from "./species/routes.js";
 import { registerStatic } from "./static.js";
@@ -37,7 +37,10 @@ const sessionKey = (secret: string) => Buffer.from(hkdfSync("sha256", secret, "h
 export type AppDeps = { db: Db; logger?: boolean };
 
 export async function buildApp(config: Config, deps: AppDeps): Promise<FastifyInstance> {
-  const app = Fastify({ trustProxy: config.trustProxy, logger: deps.logger ?? false }).withTypeProvider<ZodTypeProvider>();
+  const app = Fastify({
+    trustProxy: config.trustProxy,
+    logger: deps.logger ?? false,
+  }).withTypeProvider<ZodTypeProvider>();
   app.setValidatorCompiler(validatorCompiler);
   app.setSerializerCompiler(serializerCompiler);
   app.decorate("config", config);
@@ -45,7 +48,8 @@ export async function buildApp(config: Config, deps: AppDeps): Promise<FastifyIn
   const writeRoutes: string[] = [];
   app.decorate("writeRoutes", writeRoutes);
   app.addHook("onRoute", (r) => {
-    for (const m of [r.method].flat()) if (["POST", "PUT", "PATCH", "DELETE"].includes(m)) writeRoutes.push(`${m} ${r.url}`);
+    for (const m of [r.method].flat())
+      if (["POST", "PUT", "PATCH", "DELETE"].includes(m)) writeRoutes.push(`${m} ${r.url}`);
   });
   registerErrorHandling(app);
 

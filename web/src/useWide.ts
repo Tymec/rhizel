@@ -4,7 +4,8 @@ import { useSyncExternalStore } from "react";
 export const WIDE_QUERY = "(min-width: 900px)";
 export const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
 
-const media = (query: string) => (typeof window !== "undefined" && typeof window.matchMedia === "function" ? window.matchMedia(query) : null);
+const media = (query: string) =>
+  typeof window !== "undefined" && typeof window.matchMedia === "function" ? window.matchMedia(query) : null;
 
 export function useMedia(query: string): boolean {
   return useSyncExternalStore(

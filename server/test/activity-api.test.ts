@@ -15,7 +15,12 @@ afterAll(async () => {
 });
 
 const api = async (method: string, url: string, payload?: unknown) => {
-  const res = await t.app.inject({ method: method as "GET", url, headers: { cookie: t.cookie }, ...(payload !== undefined && { payload: payload as object }) });
+  const res = await t.app.inject({
+    method: method as "GET",
+    url,
+    headers: { cookie: t.cookie },
+    ...(payload !== undefined && { payload: payload as object }),
+  });
   if (res.statusCode >= 300) throw new Error(`${method} ${url} → ${res.statusCode} ${res.body}`);
   return res.statusCode === 204 ? null : res.json();
 };
@@ -27,13 +32,23 @@ describe("GET /api/activity", () => {
   it("newest first, with filters", async () => {
     const room = await api("POST", "/api/locations", { name: "Filter room" });
     await api("PATCH", `/api/locations/${room.id}`, { name: "Filter room 2" });
-    await withActor(ASSISTANT, () => t.db.transaction((tx) => record(tx, { action: "journal.add", target: { type: "plant", id: randomUUID(), label: "P" } })));
+    await withActor(ASSISTANT, () =>
+      t.db.transaction((tx) =>
+        record(tx, { action: "journal.add", target: { type: "plant", id: randomUUID(), label: "P" } }),
+      ),
+    );
 
     const all = await page("limit=10");
     expect(all.entries[0].actor).toEqual({ type: "assistant", id: null, label: "Test key" });
-    expect(all.entries[1]).toMatchObject({ action: "location.update", target: { type: "location", id: room.id, label: "Filter room 2" }, place_id: room.id });
+    expect(all.entries[1]).toMatchObject({
+      action: "location.update",
+      target: { type: "location", id: room.id, label: "Filter room 2" },
+      place_id: room.id,
+    });
 
-    expect((await page("actor_type=assistant")).entries.map((e: { action: string }) => e.action)).toEqual(["journal.add"]);
+    expect((await page("actor_type=assistant")).entries.map((e: { action: string }) => e.action)).toEqual([
+      "journal.add",
+    ]);
     expect((await page(`place_id=${room.id}`)).entries).toHaveLength(2);
     expect((await page(`target_type=location&target_id=${room.id}`)).entries).toHaveLength(2);
   });
@@ -41,7 +56,18 @@ describe("GET /api/activity", () => {
   it("pages through rows that share one time without skipping or repeating", async () => {
     const group = randomUUID();
     const time = new Date("2026-11-20T10:00:00.123Z");
-    await t.db.insert(activity).values(Array.from({ length: 12 }, (_, i) => ({ time, actorType: "system", actorLabel: "Test", action: "species.sync", data: { i }, groupId: group })));
+    await t.db
+      .insert(activity)
+      .values(
+        Array.from({ length: 12 }, (_, i) => ({
+          time,
+          actorType: "system",
+          actorLabel: "Test",
+          action: "species.sync",
+          data: { i },
+          groupId: group,
+        })),
+      );
     const seen: string[] = [];
     let next: string | null = null;
     let pages = 0;
@@ -92,7 +118,10 @@ describe("GET /api/activity", () => {
 describe("export and timelines", () => {
   it("the JSON export has the activity table, the CSV export doesn't", async () => {
     expect((await api("GET", "/api/export.json")).tables.activity.length).toBeGreaterThan(0);
-    expect((await t.app.inject({ method: "GET", url: "/api/export/activity.csv", headers: { cookie: t.cookie } })).statusCode).toBe(404);
+    expect(
+      (await t.app.inject({ method: "GET", url: "/api/export/activity.csv", headers: { cookie: t.cookie } }))
+        .statusCode,
+    ).toBe(404);
   });
 
   it("care logged by an assistant shows via its key on the system's timeline", async () => {
@@ -104,7 +133,9 @@ describe("export and timelines", () => {
       container: { shape: "round_tapered", dims_mm: { top_d: 300, bottom_d: 260, h: 360 }, volume_l: 20 },
       layout: { type: "single" },
     });
-    const byKey = await withActor(ASSISTANT, () => t.db.transaction((tx) => addMaintenance(tx, { scope_type: "system", scope_id: sys.id, kind: "top_up" })));
+    const byKey = await withActor(ASSISTANT, () =>
+      t.db.transaction((tx) => addMaintenance(tx, { scope_type: "system", scope_id: sys.id, kind: "top_up" })),
+    );
     const byUser = await api("POST", "/api/maintenance", { scope_type: "system", scope_id: sys.id, kind: "clean" });
     const events = await api("GET", `/api/systems/${sys.id}/timeline`);
     const find = (id: string) => events.find((e: { id: string }) => e.id === `maintenance:${id}`);

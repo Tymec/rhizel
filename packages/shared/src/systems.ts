@@ -1,10 +1,25 @@
 import type { Container } from "./layout.js";
 
-export const SYSTEM_TYPES = ["dwc", "rdwc", "nft", "tower", "kratky", "hydroculture", "soil_pot", "water_culture"] as const;
+export const SYSTEM_TYPES = [
+  "dwc",
+  "rdwc",
+  "nft",
+  "tower",
+  "kratky",
+  "hydroculture",
+  "soil_pot",
+  "water_culture",
+] as const;
 export type SystemType = (typeof SYSTEM_TYPES)[number];
 
 /** rdwc, nft and tower are enabled at M7 together with T2 containment (WS-CON-03). */
-export const CREATABLE_TYPES = ["dwc", "kratky", "hydroculture", "soil_pot", "water_culture"] as const satisfies readonly SystemType[];
+export const CREATABLE_TYPES = [
+  "dwc",
+  "kratky",
+  "hydroculture",
+  "soil_pot",
+  "water_culture",
+] as const satisfies readonly SystemType[];
 export type CreatableType = (typeof CREATABLE_TYPES)[number];
 
 export const WATER_RISK_LEVELS = ["none", "static", "active"] as const;
@@ -21,7 +36,13 @@ export type SystemStatus = (typeof SYSTEM_STATUSES)[number];
 export const COMMISSIONING_KINDS = ["leak_test", "t2_worksheet", "sensor_checklist"] as const;
 export type CommissioningKind = (typeof COMMISSIONING_KINDS)[number];
 
-export const SYSTEM_LOG_KINDS = ["override_changed", "status_changed", "layout_changed", "container_changed", "leak_test"] as const;
+export const SYSTEM_LOG_KINDS = [
+  "override_changed",
+  "status_changed",
+  "layout_changed",
+  "container_changed",
+  "leak_test",
+] as const;
 export type SystemLogKind = (typeof SYSTEM_LOG_KINDS)[number];
 
 const ALWAYS_ACTIVE: readonly SystemType[] = ["rdwc", "nft", "tower"];

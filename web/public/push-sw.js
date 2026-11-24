@@ -63,7 +63,11 @@ async function resubscribe(event) {
     method: "POST",
     credentials: "same-origin",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ old_endpoint: old.endpoint, endpoint: json.endpoint, keys: { p256dh: json.keys.p256dh, auth: json.keys.auth } }),
+    body: JSON.stringify({
+      old_endpoint: old.endpoint,
+      endpoint: json.endpoint,
+      keys: { p256dh: json.keys.p256dh, auth: json.keys.auth },
+    }),
   });
 }
 

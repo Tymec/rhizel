@@ -9,7 +9,13 @@ import { mockApi, renderAt } from "./render";
 
 afterEach(() => vi.unstubAllGlobals());
 
-const base = { "GET /api/species": species, "GET /api/locations": [ROOM], "GET /api/systems": [system()], "GET /api/vessels": [vessel()], "GET /api/plants": [plant()] };
+const base = {
+  "GET /api/species": species,
+  "GET /api/locations": [ROOM],
+  "GET /api/systems": [system()],
+  "GET /api/vessels": [vessel()],
+  "GET /api/plants": [plant()],
+};
 
 async function openAdd(extra: Record<string, unknown> = {}) {
   const calls = mockApi({ ...base, ...extra });
@@ -34,7 +40,9 @@ describe("AddPlant", () => {
     const user = userEvent.setup();
     await openAdd();
     await user.selectOptions(screen.getByLabelText(strings.plants.species), "monstera-deliciosa");
-    const options = within(screen.getByLabelText(strings.plants.stage)).getAllByRole("option").map((o) => o.getAttribute("value"));
+    const options = within(screen.getByLabelText(strings.plants.stage))
+      .getAllByRole("option")
+      .map((o) => o.getAttribute("value"));
     expect(options).toEqual(["rooting", "vegetative"]);
   });
 
@@ -58,7 +66,9 @@ describe("AddPlant", () => {
     expect(await screen.findByRole("radio", { name: "Row 1 · spot 2, free" })).toBeChecked();
     await user.type(screen.getByLabelText(strings.plants.name), "Basil");
     await user.click(screen.getByRole("button", { name: strings.plants.add }));
-    await waitFor(() => expect(calls.find((c) => c.method === "POST")?.body).toMatchObject({ target: { type: "site", id: "s1" } }));
+    await waitFor(() =>
+      expect(calls.find((c) => c.method === "POST")?.body).toMatchObject({ target: { type: "site", id: "s1" } }),
+    );
   });
 
   it("tapping a room picks nothing until a card is chosen", async () => {
@@ -88,7 +98,13 @@ describe("Plants care marks", () => {
     mockApi({
       ...base,
       "GET /api/plants": [p],
-      "GET /api/care/summary": { [`plant:${p.id}`]: { worst: { kind: "top_up", state: "overdue", due: "2026-11-01" }, due_count: 1, reading: null } },
+      "GET /api/care/summary": {
+        [`plant:${p.id}`]: {
+          worst: { kind: "top_up", state: "overdue", due: "2026-11-01" },
+          due_count: 1,
+          reading: null,
+        },
+      },
     });
     renderAt(<Plants />, { path: "/plants", url: "/plants" });
     const row = await screen.findByRole("link", { name: /Habanero 1/ });
@@ -98,8 +114,18 @@ describe("Plants care marks", () => {
 });
 
 describe("Plants", () => {
-  const basil = plant({ id: "66666666-6666-4666-8666-666666666666", name: "Basil", species: { id: "monstera-deliciosa", common: "Monstera", latin: null }, placement: null });
-  const dead = plant({ id: "77777777-7777-4777-8777-777777777777", name: "Old chili", status: "dead", placement: null });
+  const basil = plant({
+    id: "66666666-6666-4666-8666-666666666666",
+    name: "Basil",
+    species: { id: "monstera-deliciosa", common: "Monstera", latin: null },
+    placement: null,
+  });
+  const dead = plant({
+    id: "77777777-7777-4777-8777-777777777777",
+    name: "Old chili",
+    status: "dead",
+    placement: null,
+  });
 
   it("groups plants by place and searches", async () => {
     const user = userEvent.setup();

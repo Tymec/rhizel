@@ -30,9 +30,24 @@ describe("export", () => {
 
   it("export leaves secrets out", async () => {
     t.app.config.appriseUrl = "http://apprise.example.test";
-    await ok("POST", "/api/notify/targets", { name: "Gotify", url: "gotifys://gotify.example.test/tok-secret", topics: ["*"], enabled: true }, 201);
-    await ok("PUT", "/api/notify/heartbeat", { enabled: true, url: "https://hc.example.test/ping-secret", every_min: 5 });
-    await t.db.insert(pushDevice).values({ endpoint: "https://push.example.test/sub-secret", p256dh: createECDH("prime256v1").generateKeys().toString("base64url"), auth: randomBytes(16).toString("base64url") });
+    await ok(
+      "POST",
+      "/api/notify/targets",
+      { name: "Gotify", url: "gotifys://gotify.example.test/tok-secret", topics: ["*"], enabled: true },
+      201,
+    );
+    await ok("PUT", "/api/notify/heartbeat", {
+      enabled: true,
+      url: "https://hc.example.test/ping-secret",
+      every_min: 5,
+    });
+    await t.db
+      .insert(pushDevice)
+      .values({
+        endpoint: "https://push.example.test/sub-secret",
+        p256dh: createECDH("prime256v1").generateKeys().toString("base64url"),
+        auth: randomBytes(16).toString("base64url"),
+      });
     await ok("GET", "/api/notify"); // makes the VAPID keys
     const [vapid] = await t.db.select().from(setting).where(eq(setting.key, "vapid"));
     const res = await api("GET", "/api/export.json");
@@ -40,12 +55,27 @@ describe("export", () => {
     expect(res.body).not.toContain("sub-secret");
     expect(res.body).not.toContain("ping-secret");
     expect(res.body).not.toContain((vapid!.value as { privateKey: string }).privateKey);
-    expect(res.json().tables.settings.map((r: { key: string }) => r.key).sort()).toEqual(["digest_time", "escalate_after_days", "quiet_hours", "timezone"]);
+    expect(
+      res
+        .json()
+        .tables.settings.map((r: { key: string }) => r.key)
+        .sort(),
+    ).toEqual(["digest_time", "escalate_after_days", "quiet_hours", "timezone"]);
   });
 
   it("csv quotes what it must", () => {
-    expect(toCsv(["a", "b"], [{ a: 'say "hi"', b: "x,y" }, { a: null, b: "line\nbreak" }])).toBe('﻿a,b\r\n"say ""hi""","x,y"\r\n,"line\nbreak"\r\n');
-    expect(toCsv(["t", "j", "n"], [{ t: new Date("2026-11-23T10:00:00Z"), j: { x: 1 }, n: 2.5 }])).toBe('﻿t,j,n\r\n2026-11-23T10:00:00.000Z,"{""x"":1}",2.5\r\n');
+    expect(
+      toCsv(
+        ["a", "b"],
+        [
+          { a: 'say "hi"', b: "x,y" },
+          { a: null, b: "line\nbreak" },
+        ],
+      ),
+    ).toBe('﻿a,b\r\n"say ""hi""","x,y"\r\n,"line\nbreak"\r\n');
+    expect(toCsv(["t", "j", "n"], [{ t: new Date("2026-11-23T10:00:00Z"), j: { x: 1 }, n: 2.5 }])).toBe(
+      '﻿t,j,n\r\n2026-11-23T10:00:00.000Z,"{""x"":1}",2.5\r\n',
+    );
   });
 
   it("csv per table", async () => {

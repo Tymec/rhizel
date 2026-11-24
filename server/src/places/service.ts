@@ -4,24 +4,24 @@ import {
   CREATABLE_TYPES,
   initialStatus,
   type Layout,
-  layoutFitErrors,
   type LeakTestInput,
+  layoutFitErrors,
   RESERVOIRLESS_TYPES,
-  siteKeys,
-  siteLabel,
   type SystemLogKind,
   type SystemStatus,
   type SystemType,
   type SystemView,
+  siteKeys,
+  siteLabel,
   WATER_RISK_LEVELS,
   type WaterRisk,
   waterRisk,
 } from "@hydrocore/shared";
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
-import type { Db } from "../db/client.js";
-import { commissioning, location, rack, reservoir, site, system, systemLog } from "../db/schema.js";
 import { changes, record } from "../activity/record.js";
 import { ensureTemplateRules } from "../care/rules.js";
+import type { Db } from "../db/client.js";
+import { commissioning, location, rack, reservoir, site, system, systemLog } from "../db/schema.js";
 import { ConflictError, HttpError, NotFoundError } from "../errors.js";
 import { OCCUPANCY_MESSAGES, occupiedSites, systemPlantCount } from "./occupancy.js";
 
@@ -47,10 +47,15 @@ const invalid = (message: string, issues?: unknown) => new HttpError(400, "inval
 const rank = (r: WaterRisk) => WATER_RISK_LEVELS.indexOf(r);
 
 /** Deep equality that ignores key order (jsonb reorders keys). */
-const sameJson = (a: unknown, b: unknown) => isDeepStrictEqual(JSON.parse(JSON.stringify(a ?? null)), JSON.parse(JSON.stringify(b ?? null)));
+const sameJson = (a: unknown, b: unknown) =>
+  isDeepStrictEqual(JSON.parse(JSON.stringify(a ?? null)), JSON.parse(JSON.stringify(b ?? null)));
 
 const effectiveRisk = (row: Pick<SystemRow, "type" | "container" | "waterRiskOverride">): WaterRisk =>
-  waterRisk(row.type as SystemType, (row.container as Container | null) ?? undefined, row.waterRiskOverride as WaterRisk | null);
+  waterRisk(
+    row.type as SystemType,
+    (row.container as Container | null) ?? undefined,
+    row.waterRiskOverride as WaterRisk | null,
+  );
 
 function assertFits(container: Container | null | undefined, layout: Layout): void {
   if (layout.type === "single") return;
@@ -78,9 +83,17 @@ async function lockSystem(tx: Tx, id: string): Promise<SystemRow> {
   return row;
 }
 
-async function setStatus(tx: Tx, row: SystemRow, to: SystemStatus, extra: Partial<SystemRow> = {}): Promise<SystemStatus> {
+async function setStatus(
+  tx: Tx,
+  row: SystemRow,
+  to: SystemStatus,
+  extra: Partial<SystemRow> = {},
+): Promise<SystemStatus> {
   if (row.status === to) return to;
-  await tx.update(system).set({ status: to, ...extra }).where(eq(system.id, row.id));
+  await tx
+    .update(system)
+    .set({ status: to, ...extra })
+    .where(eq(system.id, row.id));
   await log(tx, row.id, "status_changed", { from: row.status, to });
   return to;
 }
@@ -184,7 +197,9 @@ export async function createSystem(db: Db, input: CreateSystem): Promise<SystemV
         .returning({ id: reservoir.id });
       reservoirId = res!.id;
     }
-    await tx.insert(site).values(siteKeys(input.layout).map((siteKey) => ({ systemId: row!.id, reservoirId, siteKey })));
+    await tx
+      .insert(site)
+      .values(siteKeys(input.layout).map((siteKey) => ({ systemId: row!.id, reservoirId, siteKey })));
     await ensureTemplateRules(tx, { type: "system", id: row!.id });
     await record(tx, {
       action: "system.create",
@@ -243,7 +258,10 @@ export async function patchSystem(db: Db, id: string, patch: PatchSystem): Promi
 
     if (containerChanged) {
       // v1 systems have at most one container, so the reservoir follows it.
-      await tx.update(reservoir).set({ volumeL: container?.volume_l ?? null }).where(eq(reservoir.systemId, id));
+      await tx
+        .update(reservoir)
+        .set({ volumeL: container?.volume_l ?? null })
+        .where(eq(reservoir.systemId, id));
       await log(tx, id, "container_changed", { from: oldContainer, to: container });
     }
     if (overrideChanged) await log(tx, id, "override_changed", { from: oldOverride, to: override });
@@ -261,11 +279,33 @@ export async function patchSystem(db: Db, id: string, patch: PatchSystem): Promi
       }
     }
     const diff = changes(
-      { name: row.name, notes: row.notes, location_id: row.locationId, rack_id: row.rackId, container: oldContainer, water_risk_override: oldOverride, status: row.status },
-      { name: patch.name ?? row.name, notes: patch.notes !== undefined ? patch.notes : row.notes, location_id: locationId, rack_id: rackId, container, water_risk_override: override, status },
+      {
+        name: row.name,
+        notes: row.notes,
+        location_id: row.locationId,
+        rack_id: row.rackId,
+        container: oldContainer,
+        water_risk_override: oldOverride,
+        status: row.status,
+      },
+      {
+        name: patch.name ?? row.name,
+        notes: patch.notes !== undefined ? patch.notes : row.notes,
+        location_id: locationId,
+        rack_id: rackId,
+        container,
+        water_risk_override: override,
+        status,
+      },
       ["name", "notes", "location_id", "rack_id", "container", "water_risk_override", "status"],
     );
-    if (diff) await record(tx, { action: "system.update", target: { type: "system", id, label: patch.name ?? row.name }, placeId: locationId, data: { changes: diff } });
+    if (diff)
+      await record(tx, {
+        action: "system.update",
+        target: { type: "system", id, label: patch.name ?? row.name },
+        placeId: locationId,
+        data: { changes: diff },
+      });
     return getSystemView(tx, id);
   });
 }
@@ -289,7 +329,10 @@ export async function changeLayout(db: Db, id: string, layout: Layout): Promise<
       tx,
       removedSites.map((s) => s.id),
     );
-    if (occupied.length > 0) throw new ConflictError(OCCUPANCY_MESSAGES.moveOff(occupied.map((s) => siteLabel(row.layout as Layout, s.site_key) || s.site_key)));
+    if (occupied.length > 0)
+      throw new ConflictError(
+        OCCUPANCY_MESSAGES.moveOff(occupied.map((s) => siteLabel(row.layout as Layout, s.site_key) || s.site_key)),
+      );
 
     if (removed.length > 0) {
       await tx
@@ -303,7 +346,12 @@ export async function changeLayout(db: Db, id: string, layout: Layout): Promise<
     }
     await tx.update(system).set({ layout }).where(eq(system.id, id));
     await log(tx, id, "layout_changed", { removed, added });
-    await record(tx, { action: "system.layout", target: { type: "system", id, label: row.name }, placeId: row.locationId, data: { changes: { layout: [row.layout, layout] }, removed, added } });
+    await record(tx, {
+      action: "system.layout",
+      target: { type: "system", id, label: row.name },
+      placeId: row.locationId,
+      data: { changes: { layout: [row.layout, layout] }, removed, added },
+    });
     return getSystemView(tx, id);
   });
 }
@@ -328,7 +376,11 @@ export async function recordLeakTest(db: Db, id: string, input: LeakTestInput): 
         data: { own_alarm: ownAlarm },
       })
       .returning({ passedAt: commissioning.passedAt });
-    await log(tx, id, "leak_test", { passed_at: test!.passedAt.toISOString(), own_alarm: ownAlarm, note: input.note ?? null });
+    await log(tx, id, "leak_test", {
+      passed_at: test!.passedAt.toISOString(),
+      own_alarm: ownAlarm,
+      note: input.note ?? null,
+    });
     if (row.status === "commissioning") await setStatus(tx, row, "active");
     await record(tx, {
       action: "system.leak_test",
@@ -348,10 +400,16 @@ export async function recordLeakTest(db: Db, id: string, input: LeakTestInput): 
 export async function retireSystem(db: Db, id: string): Promise<SystemView> {
   return db.transaction(async (tx) => {
     const row = await lockSystem(tx, id);
-    if (row.status !== "retired" && (await systemPlantCount(tx, id)) > 0) throw new ConflictError(OCCUPANCY_MESSAGES.systemHasPlants);
+    if (row.status !== "retired" && (await systemPlantCount(tx, id)) > 0)
+      throw new ConflictError(OCCUPANCY_MESSAGES.systemHasPlants);
     if (row.status !== "retired") {
       await setStatus(tx, row, "retired", { retiredAt: new Date() });
-      await record(tx, { action: "system.retire", target: { type: "system", id, label: row.name }, placeId: row.locationId, data: { changes: { status: [row.status, "retired"] } } });
+      await record(tx, {
+        action: "system.retire",
+        target: { type: "system", id, label: row.name },
+        placeId: row.locationId,
+        data: { changes: { status: [row.status, "retired"] } },
+      });
     }
     return getSystemView(tx, id);
   });

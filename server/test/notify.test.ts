@@ -1,8 +1,8 @@
 import { createECDH, randomBytes } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { pushDevice } from "../src/db/schema.js";
-import { dispatch } from "../src/notify/dispatch.js";
 import { pingHeartbeat } from "../src/notify/channels.js";
+import { dispatch } from "../src/notify/dispatch.js";
 import { makeTick } from "../src/notify/scheduler.js";
 import { careApi } from "./careHelpers.js";
 import { type Fake, startFake } from "./fakeHttp.js";
@@ -27,16 +27,32 @@ beforeEach(async () => {
   fake.answer(null);
 });
 
-const target = (name: string, topics: string[], url = `discord://1/${name.replaceAll(" ", "-")}-secret`) => ok("POST", "/api/notify/targets", { name, url, topics, enabled: true }, 201);
+const target = (name: string, topics: string[], url = `discord://1/${name.replaceAll(" ", "-")}-secret`) =>
+  ok("POST", "/api/notify/targets", { name, url, topics, enabled: true }, 201);
 const appriseCalls = () => fake.requests.filter((r) => r.path === "/apprise/notify/").map((r) => JSON.parse(r.body));
-const keys = () => ({ p256dh: createECDH("prime256v1").generateKeys().toString("base64url"), auth: randomBytes(16).toString("base64url") });
-const msg = (topic: "digest" | "alert") => ({ title: "T", body: "B", url: "https://hydro.example.test/", level: "normal" as const, tag: "x", topic });
+const keys = () => ({
+  p256dh: createECDH("prime256v1").generateKeys().toString("base64url"),
+  auth: randomBytes(16).toString("base64url"),
+});
+const msg = (topic: "digest" | "alert") => ({
+  title: "T",
+  body: "B",
+  url: "https://hydro.example.test/",
+  level: "normal" as const,
+  tag: "x",
+  topic,
+});
 
 describe("apprise services", () => {
   it("targets need Apprise", async () => {
     t.app.config.appriseUrl = undefined;
     expect((await ok("GET", "/api/notify")).apprise).toEqual({ available: false });
-    const res = await api("POST", "/api/notify/targets", { name: "Phone", url: "ntfy://topic", topics: ["digest"], enabled: true });
+    const res = await api("POST", "/api/notify/targets", {
+      name: "Phone",
+      url: "ntfy://topic",
+      topics: ["digest"],
+      enabled: true,
+    });
     expect(res.statusCode).toBe(400);
     expect(res.json().error.message).toBe("Apprise isn't set up on the server");
   });
@@ -45,11 +61,25 @@ describe("apprise services", () => {
     const a = await target("Gotify", ["alert"], "gotifys://gotify.example.test/tok");
     await ok("POST", `/api/notify/targets/${a.id}/test`, undefined, 204);
     const [call] = appriseCalls();
-    expect(call).toMatchObject({ urls: "gotifys://gotify.example.test/tok", title: "Test from hydro-core", type: "info", format: "text" });
-    expect(call.body).toBe("If you can read this, notifications work.\n\nhttps://hydro.example.test/settings/notifications");
+    expect(call).toMatchObject({
+      urls: "gotifys://gotify.example.test/tok",
+      title: "Test from hydro-core",
+      type: "info",
+      format: "text",
+    });
+    expect(call.body).toBe(
+      "If you can read this, notifications work.\n\nhttps://hydro.example.test/settings/notifications",
+    );
     const view = await ok("GET", "/api/notify");
     expect(view.apprise).toEqual({ available: true });
-    expect(view.targets[0]).toMatchObject({ id: a.id, name: "Gotify", scheme: "gotifys", topics: ["alert"], enabled: true, status: { ok_at: expect.any(String), error: null } });
+    expect(view.targets[0]).toMatchObject({
+      id: a.id,
+      name: "Gotify",
+      scheme: "gotifys",
+      topics: ["alert"],
+      enabled: true,
+      status: { ok_at: expect.any(String), error: null },
+    });
   });
 
   it("the URL is never returned", async () => {
@@ -57,7 +87,12 @@ describe("apprise services", () => {
     const res = await api("GET", "/api/notify");
     expect(res.body).not.toContain("Discord-secret");
     expect(res.json().targets[0].scheme).toBe("discord");
-    const bad = await api("POST", "/api/notify/targets", { name: "x", url: "not a link", topics: ["digest"], enabled: true });
+    const bad = await api("POST", "/api/notify/targets", {
+      name: "x",
+      url: "not a link",
+      topics: ["digest"],
+      enabled: true,
+    });
     expect(bad.statusCode).toBe(400);
   });
 
@@ -78,12 +113,19 @@ describe("apprise services", () => {
     const off = await target("D", ["*"]);
     await ok("PATCH", `/api/notify/targets/${off.id}`, { enabled: false });
     const r = await dispatch(t.db, t.app.config, msg("digest"));
-    expect(appriseCalls().map((c) => c.urls).sort()).toEqual(["discord://1/B-secret", "discord://1/C-secret"]);
+    expect(
+      appriseCalls()
+        .map((c) => c.urls)
+        .sort(),
+    ).toEqual(["discord://1/B-secret", "discord://1/C-secret"]);
     expect(Object.values(r)).toEqual(["ok", "ok"]);
   });
 
   it("push devices choose topics too", async () => {
-    const [d] = await t.db.insert(pushDevice).values({ endpoint: `${fake.url}/push/1`, ...keys() }).returning();
+    const [d] = await t.db
+      .insert(pushDevice)
+      .values({ endpoint: `${fake.url}/push/1`, ...keys() })
+      .returning();
     await ok("PATCH", `/api/notify/push/devices/${d!.id}`, { topics: ["alert"] });
     expect((await ok("GET", "/api/notify")).push.devices[0].topics).toEqual(["alert"]);
     fake.reply(201);
@@ -99,7 +141,10 @@ describe("apprise services", () => {
     const res = await api("POST", `/api/notify/targets/${a.id}/test`);
     expect(res.statusCode).toBe(502);
     expect(res.json().error).toEqual({ code: "send_failed", message: "Apprise answered 424" });
-    expect((await ok("GET", "/api/notify")).targets[0].status).toMatchObject({ ok_at: null, error: "Apprise answered 424" });
+    expect((await ok("GET", "/api/notify")).targets[0].status).toMatchObject({
+      ok_at: null,
+      error: "Apprise answered 424",
+    });
   });
 
   it("push_ready needs a working destination for alerts", async () => {
@@ -121,10 +166,20 @@ describe("apprise services", () => {
 
 describe("heartbeat", () => {
   it("heartbeat saves and hides its links", async () => {
-    await ok("PUT", "/api/notify/heartbeat", { enabled: true, url: `${fake.url}/hb/secret-1`, fail_url: `${fake.url}/hb/secret-1/fail`, every_min: 2 });
+    await ok("PUT", "/api/notify/heartbeat", {
+      enabled: true,
+      url: `${fake.url}/hb/secret-1`,
+      fail_url: `${fake.url}/hb/secret-1/fail`,
+      every_min: 2,
+    });
     const res = await api("GET", "/api/notify");
     expect(res.body).not.toContain("secret-1");
-    expect(res.json().heartbeat).toMatchObject({ enabled: true, host: new URL(fake.url).host, fail_set: true, every_min: 2 });
+    expect(res.json().heartbeat).toMatchObject({
+      enabled: true,
+      host: new URL(fake.url).host,
+      fail_set: true,
+      every_min: 2,
+    });
     await ok("POST", "/api/notify/heartbeat/test", undefined, 204);
     expect(fake.requests.at(-1)).toMatchObject({ method: "GET", path: "/hb/secret-1" });
     expect((await api("PUT", "/api/notify/heartbeat", { enabled: true, every_min: 0 })).statusCode).toBe(400);
@@ -154,8 +209,14 @@ describe("heartbeat", () => {
 
   it("heartbeat has timeout and retry defaults", async () => {
     await ok("PUT", "/api/notify/heartbeat", { enabled: true, url: `${fake.url}/hb` });
-    expect((await ok("GET", "/api/notify")).heartbeat).toMatchObject({ every_min: 5, timeout_s: 10, retries: 2, retry_delay_s: 30 });
-    for (const bad of [{ timeout_s: 0 }, { retries: 6 }, { retry_delay_s: 301 }]) expect((await api("PUT", "/api/notify/heartbeat", { enabled: true, ...bad })).statusCode).toBe(400);
+    expect((await ok("GET", "/api/notify")).heartbeat).toMatchObject({
+      every_min: 5,
+      timeout_s: 10,
+      retries: 2,
+      retry_delay_s: 30,
+    });
+    for (const bad of [{ timeout_s: 0 }, { retries: 6 }, { retry_delay_s: 301 }])
+      expect((await api("PUT", "/api/notify/heartbeat", { enabled: true, ...bad })).statusCode).toBe(400);
   });
 
   it("heartbeat retries a failed ping", async () => {
@@ -210,7 +271,12 @@ describe("heartbeat", () => {
   });
 
   it("a failing fail link isn't the heartbeat's status", async () => {
-    await ok("PUT", "/api/notify/heartbeat", { enabled: true, url: `${fake.url}/hb`, fail_url: `${fake.url}/hb/fail`, retries: 0 });
+    await ok("PUT", "/api/notify/heartbeat", {
+      enabled: true,
+      url: `${fake.url}/hb`,
+      fail_url: `${fake.url}/hb/fail`,
+      retries: 0,
+    });
     await pingHeartbeat(t.db, { sleep: noWait });
     fake.reply(500, "/hb/fail");
     await expect(pingHeartbeat(t.db, { fail: true, sleep: noWait })).rejects.toThrow("answered 500");
@@ -228,6 +294,9 @@ describe("heartbeat", () => {
     } finally {
       fake.slow("/hb", 0);
     }
-    expect((await ok("GET", "/api/notify")).heartbeat).toMatchObject({ every_min: 7, status: { ok_at: null, error: null } });
+    expect((await ok("GET", "/api/notify")).heartbeat).toMatchObject({
+      every_min: 7,
+      status: { ok_at: null, error: null },
+    });
   });
 });

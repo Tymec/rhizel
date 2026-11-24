@@ -14,20 +14,30 @@ describe("Places", () => {
   it("places cards show plain status", async () => {
     mockApi({
       "GET /api/locations": [ROOM],
-      "GET /api/systems": [system(), system({ id: "44444444-4444-4444-8444-444444444444", name: "Kratky jar", status: "commissioning" })],
+      "GET /api/systems": [
+        system(),
+        system({ id: "44444444-4444-4444-8444-444444444444", name: "Kratky jar", status: "commissioning" }),
+      ],
       "GET /api/plants": [],
       "GET /api/species": species,
     });
     renderAt(<Places />, { path: "/places", url: "/places" });
     const tote = await screen.findByRole("link", { name: /DWC tote A/ });
     expect(within(tote).getByText(strings.places.status.ok)).toBeInTheDocument();
-    expect(within(screen.getByRole("link", { name: /Kratky jar/ })).getByText(strings.places.status.leakTest)).toBeInTheDocument();
+    expect(
+      within(screen.getByRole("link", { name: /Kratky jar/ })).getByText(strings.places.status.leakTest),
+    ).toBeInTheDocument();
     expect(within(tote).queryByText(/R1C1/)).toBeNull();
   });
 
   it("places cards keep one height with long names", async () => {
     const long = "A very long system name that goes on and on";
-    mockApi({ "GET /api/locations": [ROOM], "GET /api/systems": [system({ name: long })], "GET /api/plants": [], "GET /api/species": species });
+    mockApi({
+      "GET /api/locations": [ROOM],
+      "GET /api/systems": [system({ name: long })],
+      "GET /api/plants": [],
+      "GET /api/species": species,
+    });
     renderAt(<Places />, { path: "/places", url: "/places" });
     const card = await screen.findByRole("link", { name: new RegExp(long) });
     expect(card).toHaveClass("place-card");
@@ -45,7 +55,11 @@ describe("Places care status", () => {
       "GET /api/plants": [],
       "GET /api/species": species,
       "GET /api/care/summary": {
-        [`system:${SYS_ID}`]: { worst: { kind: "reading", state: "overdue", due: yesterday }, due_count: 2, reading: { ph: 6.1, ec: 2.6, time: new Date(Date.now() - 4 * 86_400_000).toISOString() } },
+        [`system:${SYS_ID}`]: {
+          worst: { kind: "reading", state: "overdue", due: yesterday },
+          due_count: 2,
+          reading: { ph: 6.1, ec: 2.6, time: new Date(Date.now() - 4 * 86_400_000).toISOString() },
+        },
       },
     });
     renderAt(<Places />, { path: "/places", url: "/places" });
@@ -66,7 +80,21 @@ describe("Places panels", () => {
       system({ id: "99999999-9999-4999-8999-999999999999", name: "Old tote", status: "retired" }),
     ],
     "GET /api/vessels": [vessel({ location_id: ROOM_B.id, name: "Rooting jar", plant_count: 1, active_batches: 0 })],
-    "GET /api/plants": [plant(), plant({ id: "p2", name: "Reaper" }), plant({ id: "p3", name: "Cutting", placement: { type: "vessel", vessel_id: "55555555-5555-4555-8555-555555555555", vessel_name: "Rooting jar", location_id: ROOM_B.id, since: "2026-11-01T00:00:00Z" } })],
+    "GET /api/plants": [
+      plant(),
+      plant({ id: "p2", name: "Reaper" }),
+      plant({
+        id: "p3",
+        name: "Cutting",
+        placement: {
+          type: "vessel",
+          vessel_id: "55555555-5555-4555-8555-555555555555",
+          vessel_name: "Rooting jar",
+          location_id: ROOM_B.id,
+          since: "2026-11-01T00:00:00Z",
+        },
+      }),
+    ],
     "GET /api/species": species,
   });
 
@@ -116,7 +144,10 @@ describe("System page", () => {
   it("system page shows plants on the lid map", async () => {
     mockApi({ [`GET /api/systems/${SYS_ID}`]: system(), "GET /api/plants": [plant()], "GET /api/species": species });
     renderAt(<System />, { path: "/systems/:id", url: `/systems/${SYS_ID}` });
-    expect(await screen.findByRole("link", { name: "Habanero 1 · Row 1 · spot 1" })).toHaveAttribute("href", `/plants/${plant().id}`);
+    expect(await screen.findByRole("link", { name: "Habanero 1 · Row 1 · spot 1" })).toHaveAttribute(
+      "href",
+      `/plants/${plant().id}`,
+    );
     expect(screen.getByText("1 of 6 spots used")).toBeInTheDocument();
   });
 

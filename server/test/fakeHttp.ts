@@ -25,7 +25,12 @@ export async function startFake(): Promise<Fake> {
     req.on("data", (c: Buffer) => chunks.push(c));
     req.on("end", () => {
       const path = req.url ?? "/";
-      const r: FakeRequest = { method: req.method ?? "GET", path, headers: req.headers as Record<string, string>, body: Buffer.concat(chunks).toString("utf8") };
+      const r: FakeRequest = {
+        method: req.method ?? "GET",
+        path,
+        headers: req.headers as Record<string, string>,
+        body: Buffer.concat(chunks).toString("utf8"),
+      };
       requests.push(r);
       res.statusCode = decide?.(r) ?? byPath.get(path) ?? status;
       const wait = delays.get(path) ?? 0;

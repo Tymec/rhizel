@@ -1,8 +1,8 @@
+import { type PlantView, type SystemView, siteLabel } from "@hydrocore/shared";
 import type { CSSProperties } from "react";
-import { useCareSummary } from "../api/careQueries";
-import { type PlantView, siteLabel, type SystemView } from "@hydrocore/shared";
 import { useState } from "react";
 import { Link } from "react-router";
+import { useCareSummary } from "../api/careQueries";
 import { useLocations, usePlants, useSpeciesIcons, useSystems } from "../api/queries";
 import { Badge, Card, GroupHeader, PageTitle, Row } from "../components/kit";
 import { PlantIcon } from "../components/PlantIcon";
@@ -15,9 +15,15 @@ const daysSince = (date: string) => Math.max(0, Math.floor((Date.now() - new Dat
 export function whereOf(p: PlantView, systems: Map<string, SystemView>) {
   const pl = p.placement;
   if (!pl) return { key: "none", title: strings.plants.notPlaced, location: null, spot: "" };
-  if (pl.type === "vessel") return { key: `v:${pl.vessel_id}`, title: pl.vessel_name, location: pl.location_id, spot: "" };
+  if (pl.type === "vessel")
+    return { key: `v:${pl.vessel_id}`, title: pl.vessel_name, location: pl.location_id, spot: "" };
   const s = systems.get(pl.system_id);
-  return { key: `s:${pl.system_id}`, title: pl.system_name, location: pl.location_id, spot: s ? siteLabel(s.layout, pl.site_key) : "" };
+  return {
+    key: `s:${pl.system_id}`,
+    title: pl.system_name,
+    location: pl.location_id,
+    spot: s ? siteLabel(s.layout, pl.site_key) : "",
+  };
 }
 
 export function Plants() {
@@ -37,7 +43,9 @@ export function Plants() {
   const shown = showEnded ? all : alive;
   const q = query.trim().toLowerCase();
   const matches = q
-    ? shown.filter((p) => [p.name, p.species.common, p.cultivar ?? "", whereOf(p, sysMap).title].join(" ").toLowerCase().includes(q))
+    ? shown.filter((p) =>
+        [p.name, p.species.common, p.cultivar ?? "", whereOf(p, sysMap).title].join(" ").toLowerCase().includes(q),
+      )
     : shown;
 
   const groups = new Map<string, { title: string; sub: string; plants: PlantView[] }>();
@@ -64,33 +72,53 @@ export function Plants() {
           {strings.plants.bulkAdd}
         </Link>
       </div>
-      <input type="search" className="search-input" placeholder={strings.plants.search} aria-label={strings.plants.search} value={query} onChange={(e) => setQuery(e.target.value)} />
+      <input
+        type="search"
+        className="search-input"
+        placeholder={strings.plants.search}
+        aria-label={strings.plants.search}
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+      />
       {plants.error && <p className="form-error">{errorText(plants.error)}</p>}
       {plants.data && all.length === 0 && <p className="muted">{strings.plants.none}</p>}
       {q && matches.length === 0 && <p className="muted">{strings.plants.noMatch(query.trim())}</p>}
       <div className="stack stagger plant-groups">
-      {[...groups.entries()].map(([key, g], i) => (
-        <div key={key} style={{ "--i": i } as CSSProperties}>
-          <GroupHeader title={g.title} sub={g.sub} count={g.plants.length} />
-          <Card>
-            {g.plants.map((p) => (
-              <Row
-                key={p.id}
-                to={`/plants/${p.id}`}
-                lead={<PlantIcon icon={iconOf(p.species.id)} photoUrl={p.photo_thumb} label={p.name} dot={summary.data?.[`plant:${p.id}`]?.worst?.state === "overdue"} />}
-                title={p.name}
-                sub={[p.species.common, strings.stages[p.stage.stage] ?? p.stage.stage, strings.plants.day(daysSince(p.acquired_at))].join(" · ")}
-                side={
-                  <>
-                    {p.status === "alive" ? whereOf(p, sysMap).spot : strings.plants.endStatus[p.status as keyof typeof strings.plants.endStatus]}
-                    {p.open_issues > 0 && <Badge tone="warn">{strings.plants.issues(p.open_issues)}</Badge>}
-                  </>
-                }
-              />
-            ))}
-          </Card>
-        </div>
-      ))}
+        {[...groups.entries()].map(([key, g], i) => (
+          <div key={key} style={{ "--i": i } as CSSProperties}>
+            <GroupHeader title={g.title} sub={g.sub} count={g.plants.length} />
+            <Card>
+              {g.plants.map((p) => (
+                <Row
+                  key={p.id}
+                  to={`/plants/${p.id}`}
+                  lead={
+                    <PlantIcon
+                      icon={iconOf(p.species.id)}
+                      photoUrl={p.photo_thumb}
+                      label={p.name}
+                      dot={summary.data?.[`plant:${p.id}`]?.worst?.state === "overdue"}
+                    />
+                  }
+                  title={p.name}
+                  sub={[
+                    p.species.common,
+                    strings.stages[p.stage.stage] ?? p.stage.stage,
+                    strings.plants.day(daysSince(p.acquired_at)),
+                  ].join(" · ")}
+                  side={
+                    <>
+                      {p.status === "alive"
+                        ? whereOf(p, sysMap).spot
+                        : strings.plants.endStatus[p.status as keyof typeof strings.plants.endStatus]}
+                      {p.open_issues > 0 && <Badge tone="warn">{strings.plants.issues(p.open_issues)}</Badge>}
+                    </>
+                  }
+                />
+              ))}
+            </Card>
+          </div>
+        ))}
       </div>
       {ended.length > 0 && (
         <button type="button" className="button-soft" onClick={() => setShowEnded((v) => !v)}>

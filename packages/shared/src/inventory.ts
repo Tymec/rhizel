@@ -4,7 +4,11 @@ import { isMap, isNode, isSeq, LineCounter, parseDocument } from "yaml";
 export const INVENTORY_COLUMNS = ["name", "species", "cultivar", "origin", "where", "stage", "since", "notes"] as const;
 export type InventoryColumn = (typeof INVENTORY_COLUMNS)[number];
 export type InventoryRow = { line: number } & Record<InventoryColumn, string>;
-export type InventoryParse = { format: "csv" | "yaml" | "markdown"; rows: InventoryRow[]; errors: { line: number; message: string }[] };
+export type InventoryParse = {
+  format: "csv" | "yaml" | "markdown";
+  rows: InventoryRow[];
+  errors: { line: number; message: string }[];
+};
 
 const REQUIRED: InventoryColumn[] = ["name", "species"];
 
@@ -42,7 +46,11 @@ function parseMarkdown(lines: string[]): InventoryParse {
       if (header) break; // the table ended
       continue;
     }
-    const cells = text.replace(/^\|/, "").replace(/\|$/, "").split("|").map((c) => c.trim());
+    const cells = text
+      .replace(/^\|/, "")
+      .replace(/\|$/, "")
+      .split("|")
+      .map((c) => c.trim());
     if (!header) {
       header = headerIndex(cells, i + 1, errors);
       continue;
@@ -119,7 +127,11 @@ function parseYaml(text: string): InventoryParse {
   const doc = parseDocument(text, { lineCounter, prettyErrors: false });
   if (doc.errors.length) {
     const e = doc.errors[0]!;
-    return { format: "yaml", rows: [], errors: [{ line: lineCounter.linePos(e.pos[0]).line, message: e.message.split("\n")[0]! }] };
+    return {
+      format: "yaml",
+      rows: [],
+      errors: [{ line: lineCounter.linePos(e.pos[0]).line, message: e.message.split("\n")[0]! }],
+    };
   }
   const root = doc.contents;
   const list: unknown = isMap(root) ? root.get("plants", true) : root;
@@ -133,7 +145,11 @@ function parseYaml(text: string): InventoryParse {
       continue;
     }
     const obj = new Map<string, unknown>();
-    for (const pair of item.items) obj.set(String((pair.key as { value?: unknown })?.value ?? pair.key).toLowerCase(), (pair.value as { value?: unknown } | null)?.value);
+    for (const pair of item.items)
+      obj.set(
+        String((pair.key as { value?: unknown })?.value ?? pair.key).toLowerCase(),
+        (pair.value as { value?: unknown } | null)?.value,
+      );
     rows.push(toRow(line, (col) => obj.get(col)));
   }
   return { format: "yaml", rows, errors };

@@ -26,7 +26,11 @@ const safe = <R,>(fn: () => R, fallback: () => R): R => {
   }
 };
 /** "YYYY-MM-DD" of an instant in the Settings timezone. */
-export const localDay = (iso: string, tz?: string) => safe(() => new Date(iso).toLocaleDateString("sv", { timeZone: tz }), () => new Date(iso).toLocaleDateString("sv"));
+export const localDay = (iso: string, tz?: string) =>
+  safe(
+    () => new Date(iso).toLocaleDateString("sv", { timeZone: tz }),
+    () => new Date(iso).toLocaleDateString("sv"),
+  );
 const clock = (iso: string, tz?: string) =>
   safe(
     () => new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: tz }),
@@ -83,7 +87,10 @@ export function Activity() {
   };
   const log = useActivity(filters);
   const entries = useMemo(() => log.data?.pages.flatMap((p) => p.entries) ?? [], [log.data]);
-  const groups = useMemo(() => Object.assign({}, ...(log.data?.pages.map((p) => p.groups) ?? [])) as ActivityPage["groups"], [log.data]);
+  const groups = useMemo(
+    () => Object.assign({}, ...(log.data?.pages.map((p) => p.groups) ?? [])) as ActivityPage["groups"],
+    [log.data],
+  );
   const days = useMemo(() => {
     const out: { day: string; rows: Line[] }[] = [];
     for (const l of lines(entries, groups)) {
@@ -106,7 +113,12 @@ export function Activity() {
   ) : (
     <div className="activity-days stagger">
       {days.map((d, i) => (
-        <section key={d.day} className="activity-day" style={{ "--i": i } as CSSProperties} aria-label={dayHeading(d.day, today)}>
+        <section
+          key={d.day}
+          className="activity-day"
+          style={{ "--i": i } as CSSProperties}
+          aria-label={dayHeading(d.day, today)}
+        >
           <h2 className="step-h">{dayHeading(d.day, today)}</h2>
           <div className="activity-list">
             {d.rows.map(({ entry, text }) => (
@@ -128,14 +140,21 @@ export function Activity() {
         </section>
       ))}
       {log.hasNextPage && (
-        <button type="button" className="button-soft" disabled={log.isFetchingNextPage} onClick={() => void log.fetchNextPage()}>
+        <button
+          type="button"
+          className="button-soft"
+          disabled={log.isFetchingNextPage}
+          onClick={() => void log.fetchNextPage()}
+        >
           {T.showOlder}
         </button>
       )}
     </div>
   );
 
-  const sub = picked ? `${picked.target?.label ? `${picked.target.label} · ` : ""}${dayHeading(localDay(picked.time, tz), today)} ${clock(picked.time, tz)}` : "";
+  const sub = picked
+    ? `${picked.target?.label ? `${picked.target.label} · ` : ""}${dayHeading(localDay(picked.time, tz), today)} ${clock(picked.time, tz)}`
+    : "";
 
   return (
     <section className="page stack">
@@ -196,7 +215,9 @@ export function Activity() {
 function Meta({ entry, tz }: { entry: ActivityEntry; tz?: string }) {
   return (
     <span className="activity-meta">
-      <span className={`activity-chip activity-chip-${entry.actor.type}`}>{entry.actor.type === "user" ? T.who.user : entry.actor.label}</span>
+      <span className={`activity-chip activity-chip-${entry.actor.type}`}>
+        {entry.actor.type === "user" ? T.who.user : entry.actor.label}
+      </span>
       <span className="activity-time">{clock(entry.time, tz)}</span>
     </span>
   );

@@ -10,7 +10,9 @@ function load(fetchStatus = 201, windows: unknown[] = []) {
   const showNotification = vi.fn(async () => {});
   const openWindow = vi.fn(async () => null);
   const fetchFn = vi.fn(async () => new Response(null, { status: fetchStatus }));
-  const subscribe = vi.fn(async () => ({ toJSON: () => ({ endpoint: "https://push.example/fresh", keys: { p256dh: "p2", auth: "a2" } }) }));
+  const subscribe = vi.fn(async () => ({
+    toJSON: () => ({ endpoint: "https://push.example/fresh", keys: { p256dh: "p2", auth: "a2" } }),
+  }));
   const self = {
     addEventListener: (type: string, fn: (e: unknown) => void) => (listeners[type] = fn),
     registration: { showNotification, pushManager: { subscribe } },
@@ -43,13 +45,19 @@ describe("push service worker", () => {
   it("shows the message", async () => {
     const sw = load();
     await sw.fire("push", { data: { json: () => payload } });
-    expect(sw.showNotification).toHaveBeenCalledWith("1 to do today", expect.objectContaining({
-      body: payload.body,
-      tag: payload.tag,
-      icon: "/icons/icon-192.png",
-      data: { url: payload.url, actions: payload.actions },
-      actions: [{ action: "done", title: "Done" }, { action: "snooze", title: "Snooze 1 d" }],
-    }));
+    expect(sw.showNotification).toHaveBeenCalledWith(
+      "1 to do today",
+      expect.objectContaining({
+        body: payload.body,
+        tag: payload.tag,
+        icon: "/icons/icon-192.png",
+        data: { url: payload.url, actions: payload.actions },
+        actions: [
+          { action: "done", title: "Done" },
+          { action: "snooze", title: "Snooze 1 d" },
+        ],
+      }),
+    );
   });
 
   it("Done posts the task", async () => {
@@ -57,14 +65,20 @@ describe("push service worker", () => {
     const close = vi.fn();
     await sw.fire("notificationclick", { action: "done", notification: notification(close) });
     expect(close).toHaveBeenCalled();
-    expect(sw.fetchFn).toHaveBeenCalledWith("/api/tasks/rule:x/done", expect.objectContaining({ method: "POST", credentials: "same-origin", body: "{}" }));
+    expect(sw.fetchFn).toHaveBeenCalledWith(
+      "/api/tasks/rule:x/done",
+      expect.objectContaining({ method: "POST", credentials: "same-origin", body: "{}" }),
+    );
     expect(sw.openWindow).not.toHaveBeenCalled();
   });
 
   it("Snooze sends a day", async () => {
     const sw = load(204);
     await sw.fire("notificationclick", { action: "snooze", notification: notification() });
-    expect(sw.fetchFn).toHaveBeenCalledWith("/api/tasks/rule:x/snooze", expect.objectContaining({ body: '{"days":1}' }));
+    expect(sw.fetchFn).toHaveBeenCalledWith(
+      "/api/tasks/rule:x/snooze",
+      expect.objectContaining({ body: '{"days":1}' }),
+    );
   });
 
   it("a refused Done opens the app", async () => {
@@ -74,7 +88,11 @@ describe("push service worker", () => {
   });
 
   it("a window that can't be steered gets a new one", async () => {
-    const win = { url: "https://h.test/plants", focus: vi.fn(async () => {}), navigate: vi.fn(async () => Promise.reject(new TypeError("not controlled"))) };
+    const win = {
+      url: "https://h.test/plants",
+      focus: vi.fn(async () => {}),
+      navigate: vi.fn(async () => Promise.reject(new TypeError("not controlled"))),
+    };
     const sw = load(201, [win]);
     await sw.fire("notificationclick", { action: "", notification: notification() });
     expect(sw.openWindow).toHaveBeenCalledWith(payload.url);
@@ -92,16 +110,29 @@ describe("push service worker", () => {
     const options = { userVisibleOnly: true, applicationServerKey: "k" };
     await sw.fire("pushsubscriptionchange", { oldSubscription: { endpoint: "https://push.example/old", options } });
     expect(sw.subscribe).toHaveBeenCalledWith(options);
-    expect(sw.fetchFn).toHaveBeenCalledWith("/api/notify/push/resubscribe", expect.objectContaining({ method: "POST", credentials: "same-origin" }));
+    expect(sw.fetchFn).toHaveBeenCalledWith(
+      "/api/notify/push/resubscribe",
+      expect.objectContaining({ method: "POST", credentials: "same-origin" }),
+    );
     const body = JSON.parse((sw.fetchFn.mock.calls[0] as unknown as [string, { body: string }])[1].body);
-    expect(body).toEqual({ old_endpoint: "https://push.example/old", endpoint: "https://push.example/fresh", keys: { p256dh: "p2", auth: "a2" } });
+    expect(body).toEqual({
+      old_endpoint: "https://push.example/old",
+      endpoint: "https://push.example/fresh",
+      keys: { p256dh: "p2", auth: "a2" },
+    });
   });
 
   it("the browser's new subscription is used when it gives one", async () => {
     const sw = load(204);
     const fresh = { toJSON: () => ({ endpoint: "https://push.example/given", keys: { p256dh: "p3", auth: "a3" } }) };
-    await sw.fire("pushsubscriptionchange", { oldSubscription: { endpoint: "https://push.example/old", options: {} }, newSubscription: fresh });
+    await sw.fire("pushsubscriptionchange", {
+      oldSubscription: { endpoint: "https://push.example/old", options: {} },
+      newSubscription: fresh,
+    });
     expect(sw.subscribe).not.toHaveBeenCalled();
-    expect(sw.fetchFn).toHaveBeenCalledWith("/api/notify/push/resubscribe", expect.objectContaining({ body: expect.stringContaining("push.example/given") }));
+    expect(sw.fetchFn).toHaveBeenCalledWith(
+      "/api/notify/push/resubscribe",
+      expect.objectContaining({ body: expect.stringContaining("push.example/given") }),
+    );
   });
 });

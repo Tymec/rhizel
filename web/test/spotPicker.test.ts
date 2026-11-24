@@ -1,12 +1,28 @@
+import type { Location, PlantView, SystemView, VesselView } from "@hydrocore/shared";
 import { describe, expect, it } from "vitest";
 import { buildPicker, placeLabel } from "../src/components/spotPicker";
-import { plant, ROOM, SYS_ID, system, vessel, VESSEL_ID } from "./fixtures";
-import type { Location, PlantView, SystemView, VesselView } from "@hydrocore/shared";
+import { plant, ROOM, SYS_ID, system, VESSEL_ID, vessel } from "./fixtures";
 
 const on = (id: string, name: string, key: string, over: Record<string, unknown> = {}) =>
-  plant({ id, name, placement: { type: "site", site_id: `s${["R1C1", "R1C2", "R1C3", "R2C1", "R2C2", "R2C3"].indexOf(key)}`, site_key: key, system_id: SYS_ID, system_name: "DWC tote A", location_id: ROOM.id, since: "2026-09-01T00:00:00Z" }, ...over });
+  plant({
+    id,
+    name,
+    placement: {
+      type: "site",
+      site_id: `s${["R1C1", "R1C2", "R1C3", "R2C1", "R2C2", "R2C3"].indexOf(key)}`,
+      site_key: key,
+      system_id: SYS_ID,
+      system_name: "DWC tote A",
+      location_id: ROOM.id,
+      since: "2026-09-01T00:00:00Z",
+    },
+    ...over,
+  });
 
-function build(plants: unknown[], extra: { systems?: unknown[]; vessels?: unknown[]; reserved?: Record<string, string> } = {}) {
+function build(
+  plants: unknown[],
+  extra: { systems?: unknown[]; vessels?: unknown[]; reserved?: Record<string, string> } = {},
+) {
   return buildPicker({
     locations: [ROOM] as Location[],
     systems: (extra.systems ?? [system()]) as SystemView[],
@@ -39,8 +55,41 @@ describe("spot picker model", () => {
   });
 
   it("single layouts and vessels need no spot", () => {
-    const pot = system({ id: "pot", name: "Pot", layout: { type: "single" }, sites: [{ id: "x1", site_key: "S1", status: "active" }] });
-    const rooms = build([plant({ id: "a", placement: { type: "site", site_id: "x1", site_key: "S1", system_id: "pot", system_name: "Pot", location_id: ROOM.id, since: "" } }), plant({ id: "b", placement: { type: "site", site_id: "x1", site_key: "S1", system_id: "pot", system_name: "Pot", location_id: ROOM.id, since: "" } })], { systems: [pot] });
+    const pot = system({
+      id: "pot",
+      name: "Pot",
+      layout: { type: "single" },
+      sites: [{ id: "x1", site_key: "S1", status: "active" }],
+    });
+    const rooms = build(
+      [
+        plant({
+          id: "a",
+          placement: {
+            type: "site",
+            site_id: "x1",
+            site_key: "S1",
+            system_id: "pot",
+            system_name: "Pot",
+            location_id: ROOM.id,
+            since: "",
+          },
+        }),
+        plant({
+          id: "b",
+          placement: {
+            type: "site",
+            site_id: "x1",
+            site_key: "S1",
+            system_id: "pot",
+            system_name: "Pot",
+            location_id: ROOM.id,
+            since: "",
+          },
+        }),
+      ],
+      { systems: [pot] },
+    );
     const [p, v] = rooms[0]!.containers;
     expect(p).toMatchObject({ grid: null, target: { type: "site", id: "x1" }, summary: "2 plants" });
     expect(v).toMatchObject({ kind: "vessel", grid: null, target: { type: "vessel", id: VESSEL_ID } });

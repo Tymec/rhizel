@@ -14,7 +14,8 @@ class HttpError {
   ) {}
 }
 /** A handler result that answers with an error status, e.g. httpError(409, "Taken"). */
-export const httpError = (status: number, message: string, code = "conflict") => new HttpError(status, { error: { code, message } });
+export const httpError = (status: number, message: string, code = "conflict") =>
+  new HttpError(status, { error: { code, message } });
 
 /** Stubs fetch with "METHOD /path" handlers (query string ignored for matching). Returns the call log. */
 export function mockApi(routes: Record<string, unknown>) {
@@ -29,14 +30,21 @@ export function mockApi(routes: Record<string, unknown>) {
       const key = `${method} ${url.pathname}`;
       const handler = routes[key];
       if (!(key in routes)) {
-        return new Response(JSON.stringify({ error: { code: "not_found", message: `no mock for ${method} ${url.pathname}` } }), {
-          status: 404,
-          headers: { "content-type": "application/json" },
-        });
+        return new Response(
+          JSON.stringify({ error: { code: "not_found", message: `no mock for ${method} ${url.pathname}` } }),
+          {
+            status: 404,
+            headers: { "content-type": "application/json" },
+          },
+        );
       }
       const result = await (typeof handler === "function" ? (handler as Handler)(body, url) : handler);
       if (result === undefined) return new Response(null, { status: 204 });
-      if (result instanceof HttpError) return new Response(JSON.stringify(result.body), { status: result.status, headers: { "content-type": "application/json" } });
+      if (result instanceof HttpError)
+        return new Response(JSON.stringify(result.body), {
+          status: result.status,
+          headers: { "content-type": "application/json" },
+        });
       return new Response(JSON.stringify(result), { status: 200, headers: { "content-type": "application/json" } });
     }),
   );
@@ -46,7 +54,13 @@ export function mockApi(routes: Record<string, unknown>) {
 /** Renders `element` at `path` (pattern) for `url` inside a fresh QueryClient and memory router. */
 export function renderAt(element: ReactNode, { path, url }: { path: string; url: string }) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
-  const router = createMemoryRouter([{ path, element }, { path: "*", element: <p>elsewhere</p> }], { initialEntries: [url] });
+  const router = createMemoryRouter(
+    [
+      { path, element },
+      { path: "*", element: <p>elsewhere</p> },
+    ],
+    { initialEntries: [url] },
+  );
   return render(
     <QueryClientProvider client={client}>
       <ToastProvider>

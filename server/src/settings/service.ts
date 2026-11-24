@@ -1,6 +1,6 @@
-import { changes, record } from "../activity/record.js";
-import { type Settings, SETTINGS_DEFAULTS, SettingsSchema } from "@hydrocore/shared";
+import { SETTINGS_DEFAULTS, type Settings, SettingsSchema } from "@hydrocore/shared";
 import { eq, inArray, sql } from "drizzle-orm";
+import { changes, record } from "../activity/record.js";
 import type { Config } from "../config.js";
 import { setting } from "../db/schema.js";
 import type { Executor } from "../places/service.js";
@@ -22,7 +22,10 @@ const PREFS = ["digest_time", "quiet_hours", "escalate_after_days"] as const;
 
 /** The Settings values; a missing or invalid stored value falls back to its default. */
 export async function getSettings(db: Executor, config: Config): Promise<Settings> {
-  const rows = await db.select().from(setting).where(inArray(setting.key, [...PREFS]));
+  const rows = await db
+    .select()
+    .from(setting)
+    .where(inArray(setting.key, [...PREFS]));
   const out: Settings = { timezone: await timezoneFor(db, config), ...SETTINGS_DEFAULTS };
   for (const key of PREFS) {
     const row = rows.find((r) => r.key === key);
@@ -38,7 +41,10 @@ export async function patchSettings(db: Executor, config: Config, patch: Partial
     if (value === undefined) continue;
     // null is stored as JSON null (the column itself is not null).
     const v = value === null ? sql`'null'::jsonb` : value;
-    await db.insert(setting).values({ key, value: v }).onConflictDoUpdate({ target: setting.key, set: { value: v } });
+    await db
+      .insert(setting)
+      .values({ key, value: v })
+      .onConflictDoUpdate({ target: setting.key, set: { value: v } });
   }
   const after = await getSettings(db, config);
   const diff = changes(before, after, Object.keys(after) as (keyof Settings)[]);

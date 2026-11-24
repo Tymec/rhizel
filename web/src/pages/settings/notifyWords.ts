@@ -5,7 +5,8 @@ const T = strings.notify;
 export type Tone = "ok" | "bad" | "off";
 
 /** "Everything", "Digest", "Alerts" or "Digest, Alerts". */
-export const receivesText = (topics: Topics) => (topics.includes("*") ? T.everything : topics.map((t) => T.topicWords[t] ?? t).join(", "));
+export const receivesText = (topics: Topics) =>
+  topics.includes("*") ? T.everything : topics.map((t) => T.topicWords[t] ?? t).join(", ");
 
 /** Multi-select with Everything on its own: picking it clears the rest, picking another clears it; never empty. */
 export function toggleTopic(topics: Topics, t: Topics[number]): Topics {
@@ -16,7 +17,8 @@ export function toggleTopic(topics: Topics, t: Topics[number]): Topics {
 }
 
 /** "21 Nov" in the home timezone. */
-export const dayText = (iso: string, tz: string) => new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: tz }).format(new Date(iso));
+export const dayText = (iso: string, tz: string) =>
+  new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: tz }).format(new Date(iso));
 
 /** "3 min ago" within the hour, else "today, 08:00", "yesterday, 08:00" or "21 Nov, 08:00" in the home timezone. */
 export function whenText(iso: string, tz: string, now = new Date()): string {
@@ -31,10 +33,19 @@ export function whenText(iso: string, tz: string, now = new Date()): string {
 }
 
 /** The newer of the last good send and the last error decides the dot. */
-export function lastResult(status: ChannelStatus, enabled: boolean, tz: string): { tone: Tone; line: string; detail: string | null } {
+export function lastResult(
+  status: ChannelStatus,
+  enabled: boolean,
+  tz: string,
+): { tone: Tone; line: string; detail: string | null } {
   if (!enabled) return { tone: "off", line: T.off, detail: null };
   const failed = !!status.error_at && (!status.ok_at || status.error_at > status.ok_at);
-  if (failed) return { tone: "bad", line: T.lastFailed, detail: T.failed(status.error ?? T.lastFailed, whenText(status.error_at!, tz)) };
+  if (failed)
+    return {
+      tone: "bad",
+      line: T.lastFailed,
+      detail: T.failed(status.error ?? T.lastFailed, whenText(status.error_at!, tz)),
+    };
   if (status.ok_at) return { tone: "ok", line: T.sent(whenText(status.ok_at, tz)), detail: null };
   return { tone: "off", line: T.nothingYet, detail: null };
 }

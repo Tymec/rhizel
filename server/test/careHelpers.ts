@@ -3,18 +3,29 @@ import type { TestApp } from "./helpers.js";
 
 type Method = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 // The plain shape of an inject response, so the helper's type can be named.
-type Res = { statusCode: number; body: string; headers: Record<string, string | string[] | number | undefined>; json: () => any };
+type Res = {
+  statusCode: number;
+  body: string;
+  headers: Record<string, string | string[] | number | undefined>;
+  json: () => any;
+};
 
 /** Request helpers bound to one test app. */
 export function careApi(t: () => TestApp) {
   const api = (method: Method, url: string, payload?: unknown): Promise<Res> =>
-    t().app.inject({ method, url, headers: { cookie: t().cookie }, ...(payload === undefined ? {} : { payload: payload as object }) });
+    t().app.inject({
+      method,
+      url,
+      headers: { cookie: t().cookie },
+      ...(payload === undefined ? {} : { payload: payload as object }),
+    });
   const ok = async (method: Method, url: string, payload?: unknown, status = 200) => {
     const res = await api(method, url, payload);
     expect(res.statusCode, res.body).toBe(status);
     return status === 204 ? undefined : res.json();
   };
-  const room = async (name = `Room ${Math.random().toString(36).slice(2, 7)}`) => (await ok("POST", "/api/locations", { name }, 201)).id as string;
+  const room = async (name = `Room ${Math.random().toString(36).slice(2, 7)}`) =>
+    (await ok("POST", "/api/locations", { name }, 201)).id as string;
   const tote = async (location_id: string, extra: object = {}) =>
     ok(
       "POST",
@@ -33,17 +44,37 @@ export function careApi(t: () => TestApp) {
     ok(
       "POST",
       "/api/systems",
-      { location_id, type: "soil_pot", name: "Pot", container: { shape: "round", dims_mm: { top_d: 200, h: 200 }, volume_l: 5 }, layout: { type: "single" }, ...extra },
+      {
+        location_id,
+        type: "soil_pot",
+        name: "Pot",
+        container: { shape: "round", dims_mm: { top_d: 200, h: 200 }, volume_l: 5 },
+        layout: { type: "single" },
+        ...extra,
+      },
       201,
     ) as Promise<{ id: string; sites: { id: string }[] }>;
   const plant = async (target: { type: "site" | "vessel"; id: string } | null, extra: object = {}) =>
     ok(
       "POST",
       "/api/plants",
-      { name: "Pepper", species_id: "capsicum-annuum", origin: "bought", stage: "fruiting", acquired_at: "2026-05-01", target, ...extra },
+      {
+        name: "Pepper",
+        species_id: "capsicum-annuum",
+        origin: "bought",
+        stage: "fruiting",
+        acquired_at: "2026-05-01",
+        target,
+        ...extra,
+      },
       201,
     ) as Promise<{ id: string }>;
   const vessel = async (location_id: string, extra: object = {}) =>
-    (await ok("POST", "/api/vessels", { location_id, name: "Tray", kind: "cube_tray", medium: "rockwool", ...extra }, 201)) as { id: string };
+    (await ok(
+      "POST",
+      "/api/vessels",
+      { location_id, name: "Tray", kind: "cube_tray", medium: "rockwool", ...extra },
+      201,
+    )) as { id: string };
   return { api, ok, room, tote, pot, plant, vessel };
 }

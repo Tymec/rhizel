@@ -1,16 +1,19 @@
 import type { CareScope, TimelineEvent } from "@hydrocore/shared";
 import { and, desc, eq, or, sql } from "drizzle-orm";
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
+import { withVia } from "../activity/query.js";
 import { maintenance, manualReading, photo, system, systemLog } from "../db/schema.js";
 import type { Executor } from "../places/service.js";
-import { withVia } from "../activity/query.js";
 import { assertScope } from "./logs.js";
 
 /** A scope, optionally limited to a time window (a plant's stay in a system or vessel); `name` is shown on events of shared scopes. */
 export type CareWindow = { type: CareScope; id: string; from?: Date; to?: Date | null; name?: string };
 
 const inWindow = (time: AnyPgColumn, w: CareWindow) =>
-  and(w.from ? sql`${time} >= ${w.from.toISOString()}` : undefined, w.to ? sql`${time} <= ${w.to.toISOString()}` : undefined);
+  and(
+    w.from ? sql`${time} >= ${w.from.toISOString()}` : undefined,
+    w.to ? sql`${time} <= ${w.to.toISOString()}` : undefined,
+  );
 
 /** Care log entries and readings of the given scopes, as timeline events. */
 export async function careEvents(db: Executor, windows: CareWindow[]): Promise<TimelineEvent[]> {
@@ -18,17 +21,35 @@ export async function careEvents(db: Executor, windows: CareWindow[]): Promise<T
   const logs = await db
     .select()
     .from(maintenance)
-    .where(or(...windows.map((w) => and(eq(maintenance.scopeType, w.type), eq(maintenance.scopeId, w.id), inWindow(maintenance.time, w)))));
+    .where(
+      or(
+        ...windows.map((w) =>
+          and(eq(maintenance.scopeType, w.type), eq(maintenance.scopeId, w.id), inWindow(maintenance.time, w)),
+        ),
+      ),
+    );
   const reads = await db
     .select()
     .from(manualReading)
-    .where(or(...windows.map((w) => and(eq(manualReading.scopeType, w.type), eq(manualReading.scopeId, w.id), inWindow(manualReading.time, w)))));
+    .where(
+      or(
+        ...windows.map((w) =>
+          and(eq(manualReading.scopeType, w.type), eq(manualReading.scopeId, w.id), inWindow(manualReading.time, w)),
+        ),
+      ),
+    );
   const nameOf = (type: string, id: string) => windows.find((w) => w.type === type && w.id === id)?.name;
   const events: TimelineEvent[] = logs.map((m) => ({
     id: `maintenance:${m.id}`,
     time: m.time.toISOString(),
     kind: "maintenance",
-    data: { maintenance_id: m.id, kind: m.kind, ...m.data, note: m.note, ...(nameOf(m.scopeType, m.scopeId) && { scope_name: nameOf(m.scopeType, m.scopeId) }) },
+    data: {
+      maintenance_id: m.id,
+      kind: m.kind,
+      ...m.data,
+      note: m.note,
+      ...(nameOf(m.scopeType, m.scopeId) && { scope_name: nameOf(m.scopeType, m.scopeId) }),
+    },
   }));
   const entries = new Map<string, TimelineEvent>();
   for (const r of reads) {
@@ -36,7 +57,11 @@ export async function careEvents(db: Executor, windows: CareWindow[]): Promise<T
       id: `reading:${r.entryId}`,
       time: r.time.toISOString(),
       kind: "reading" as const,
-      data: { entry_id: r.entryId, note: r.note, ...(nameOf(r.scopeType, r.scopeId) && { scope_name: nameOf(r.scopeType, r.scopeId) }) },
+      data: {
+        entry_id: r.entryId,
+        note: r.note,
+        ...(nameOf(r.scopeType, r.scopeId) && { scope_name: nameOf(r.scopeType, r.scopeId) }),
+      },
     };
     e.data[r.metric] = r.value;
     entries.set(r.entryId, e);
@@ -56,15 +81,32 @@ export async function scopeTimeline(db: Executor, type: "system" | "vessel", id:
       .from(systemLog)
       .innerJoin(system, eq(system.id, systemLog.systemId))
       .where(eq(systemLog.systemId, id));
-    for (const l of logs) events.push({ id: `system_log:${l.id}`, time: l.time.toISOString(), kind: "system_log", data: { system_id: id, system_name: l.name, kind: l.kind, data: l.data } });
+    for (const l of logs)
+      events.push({
+        id: `system_log:${l.id}`,
+        time: l.time.toISOString(),
+        kind: "system_log",
+        data: { system_id: id, system_name: l.name, kind: l.kind, data: l.data },
+      });
   }
-  const photos = await db.select().from(photo).where(and(eq(photo.ownerType, type), eq(photo.ownerId, id))).orderBy(desc(photo.takenAt));
+  const photos = await db
+    .select()
+    .from(photo)
+    .where(and(eq(photo.ownerType, type), eq(photo.ownerId, id)))
+    .orderBy(desc(photo.takenAt));
   for (const ph of photos)
     events.push({
       id: `photo:${ph.id}`,
       time: ph.takenAt.toISOString(),
       kind: "photo",
-      data: { photo_id: ph.id, owner_type: ph.ownerType, owner_id: ph.ownerId, caption: ph.caption, thumb_url: `/api/photos/${ph.id}/thumb`, full_url: `/api/photos/${ph.id}/full` },
+      data: {
+        photo_id: ph.id,
+        owner_type: ph.ownerType,
+        owner_id: ph.ownerId,
+        caption: ph.caption,
+        thumb_url: `/api/photos/${ph.id}/thumb`,
+        full_url: `/api/photos/${ph.id}/full`,
+      },
     });
   return withVia(db, events.sort(newestFirst));
 }

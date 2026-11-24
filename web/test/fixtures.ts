@@ -1,4 +1,10 @@
-export const ROOM = { id: "11111111-1111-4111-8111-111111111111", name: "Spare room", sort: 0, notes: null, created_at: "2026-01-01T00:00:00Z" };
+export const ROOM = {
+  id: "11111111-1111-4111-8111-111111111111",
+  name: "Spare room",
+  sort: 0,
+  notes: null,
+  created_at: "2026-01-01T00:00:00Z",
+};
 export const SYS_ID = "22222222-2222-4222-8222-222222222222";
 
 export const system = (over: Record<string, unknown> = {}) => ({
@@ -16,7 +22,11 @@ export const system = (over: Record<string, unknown> = {}) => ({
   created_at: "2026-01-01T00:00:00Z",
   water_risk: "static",
   reservoir: { id: "r1", volume_l: 18 },
-  sites: ["R1C1", "R1C2", "R1C3", "R2C1", "R2C2", "R2C3"].map((k, i) => ({ id: `s${i}`, site_key: k, status: "active" })),
+  sites: ["R1C1", "R1C2", "R1C3", "R2C1", "R2C2", "R2C3"].map((k, i) => ({
+    id: `s${i}`,
+    site_key: k,
+    status: "active",
+  })),
   leak_test: { passed_at: "2026-01-02T00:00:00Z", note: null, stale: false },
   ...over,
 });
@@ -35,19 +45,53 @@ export const plant = (over: Record<string, unknown> = {}) => ({
   end_reason: null,
   care_overrides: {},
   stage: { stage: "fruiting", since: "2026-10-01T00:00:00Z" },
-  placement: { type: "site", site_id: "s0", site_key: "R1C1", system_id: SYS_ID, system_name: "DWC tote A", location_id: ROOM.id, since: "2026-09-01T00:00:00Z" },
+  placement: {
+    type: "site",
+    site_id: "s0",
+    site_key: "R1C1",
+    system_id: SYS_ID,
+    system_name: "DWC tote A",
+    location_id: ROOM.id,
+    since: "2026-09-01T00:00:00Z",
+  },
   photo_thumb: null,
   ...over,
 });
 
 export const species = [
-  { id: "capsicum-chinense", names: { common: "Habanero", latin: "Capsicum chinense" }, kind: "hydro", stages: ["germinating", "seedling", "vegetative", "flowering", "fruiting"], profiles: {}, icon: "pepper", source: "builtin", edited: false },
-  { id: "monstera-deliciosa", names: { common: "Monstera", latin: "Monstera deliciosa" }, kind: "both", stages: ["rooting", "vegetative"], profiles: {}, icon: "foliage", source: "builtin", edited: false },
+  {
+    id: "capsicum-chinense",
+    names: { common: "Habanero", latin: "Capsicum chinense" },
+    kind: "hydro",
+    stages: ["germinating", "seedling", "vegetative", "flowering", "fruiting"],
+    profiles: {},
+    icon: "pepper",
+    source: "builtin",
+    edited: false,
+  },
+  {
+    id: "monstera-deliciosa",
+    names: { common: "Monstera", latin: "Monstera deliciosa" },
+    kind: "both",
+    stages: ["rooting", "vegetative"],
+    profiles: {},
+    icon: "foliage",
+    source: "builtin",
+    edited: false,
+  },
 ];
 
 export const VESSEL_ID = "55555555-5555-4555-8555-555555555555";
 export const vessel = (over: Record<string, unknown> = {}) => ({
-  id: VESSEL_ID, location_id: ROOM.id, name: "Cube tray", kind: "cube_tray", medium: "rockwool", status: "active", plant_count: 0, active_batches: 1, ...over,
+  id: VESSEL_ID,
+  location_id: ROOM.id,
+  name: "Cube tray",
+  kind: "cube_tray",
+  medium: "rockwool",
+  status: "active",
+  plant_count: 0,
+  active_batches: 1,
+  ...over,
 });
 
 export const BATCH_ID = "88888888-8888-4888-8888-888888888888";

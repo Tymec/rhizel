@@ -6,7 +6,11 @@ import { photo } from "../db/schema.js";
 import type { Executor } from "../places/service.js";
 
 /** Deletes the rows of every photo owned by these owners. Returns their files, to remove once the transaction commits. */
-export async function deleteOwnedPhotos(tx: Executor, ownerType: PhotoOwnerType, ownerIds: string[]): Promise<string[]> {
+export async function deleteOwnedPhotos(
+  tx: Executor,
+  ownerType: PhotoOwnerType,
+  ownerIds: string[],
+): Promise<string[]> {
   if (!ownerIds.length) return [];
   const rows = await tx
     .delete(photo)

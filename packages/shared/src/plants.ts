@@ -1,11 +1,14 @@
 import { z } from "zod";
-import { type Profile, ProfileSchema, type Species, SPECIES_STAGES, type SpeciesStage } from "./species.js";
+import { type Profile, ProfileSchema, SPECIES_STAGES, type Species, type SpeciesStage } from "./species.js";
 
 export const PLANT_ORIGINS = ["seed", "cutting", "division", "bought"] as const;
 export type PlantOrigin = (typeof PLANT_ORIGINS)[number];
 export const PLANT_STATUSES = ["alive", "dead", "given_away", "composted", "lost"] as const;
 export type PlantStatus = (typeof PLANT_STATUSES)[number];
-export const END_STATUSES = ["dead", "given_away", "composted", "lost"] as const satisfies readonly Exclude<PlantStatus, "alive">[];
+export const END_STATUSES = ["dead", "given_away", "composted", "lost"] as const satisfies readonly Exclude<
+  PlantStatus,
+  "alive"
+>[];
 export type EndStatus = (typeof END_STATUSES)[number];
 export const HEALTH_KINDS = ["pest", "disease", "deficiency", "damage", "other"] as const;
 export type HealthKind = (typeof HEALTH_KINDS)[number];
@@ -62,9 +65,13 @@ export const PlantQuerySchema = z.object({
 });
 export type PlantQuery = z.infer<typeof PlantQuerySchema>;
 
-export const MoveSchema =z.object({ target: PlacementTargetSchema.nullable(), at: TimeSchema.optional() });
+export const MoveSchema = z.object({ target: PlacementTargetSchema.nullable(), at: TimeSchema.optional() });
 export const StageSchema = z.object({ stage: z.enum(SPECIES_STAGES), at: TimeSchema.optional() });
-export const EndSchema = z.object({ status: z.enum(END_STATUSES), at: TimeSchema.optional(), reason: z.string().max(500).optional() });
+export const EndSchema = z.object({
+  status: z.enum(END_STATUSES),
+  at: TimeSchema.optional(),
+  reason: z.string().max(500).optional(),
+});
 
 const harvestFields = {
   at: TimeSchema.optional(),
@@ -92,7 +99,11 @@ export const HealthIssueInputSchema = z.object({
   started_at: TimeSchema.optional(),
   note: note.optional(),
 });
-export const TreatmentInputSchema = z.object({ at: TimeSchema.optional(), what: z.string().trim().min(1).max(200), note: note.optional() });
+export const TreatmentInputSchema = z.object({
+  at: TimeSchema.optional(),
+  what: z.string().trim().min(1).max(200),
+  note: note.optional(),
+});
 export const ResolveSchema = z.object({ at: TimeSchema.optional() });
 export const HealthScoreInputSchema = z.object({ score: z.number().int().min(1).max(5), at: TimeSchema.optional() });
 export const JournalInputSchema = z.object({ at: TimeSchema.optional(), text: z.string().trim().min(1).max(5000) });
@@ -103,7 +114,11 @@ export const JournalPatchSchema = JournalInputSchema.partial();
  * (vegetative or growing, else the last stage before those that only young plants have passed).
  * Falls back to the species' first stage.
  */
-export function startingStage(species: { stages: readonly SpeciesStage[] }, origin: PlantOrigin, chosen?: SpeciesStage): SpeciesStage {
+export function startingStage(
+  species: { stages: readonly SpeciesStage[] },
+  origin: PlantOrigin,
+  chosen?: SpeciesStage,
+): SpeciesStage {
   const byOrigin: Partial<Record<PlantOrigin, SpeciesStage>> = { seed: "germinating", cutting: "rooting" };
   const preferred = chosen ?? byOrigin[origin];
   if (preferred && species.stages.includes(preferred)) return preferred;
@@ -125,7 +140,11 @@ export function harvestWeeks(firstHarvest: string | null, until: string): number
 }
 
 /** Shallow merge: species default, species stage, overrides default, overrides stage. */
-export function effectiveProfile(species: Pick<Species, "profiles">, stage: SpeciesStage, overrides: Record<string, Profile> = {}): Profile {
+export function effectiveProfile(
+  species: Pick<Species, "profiles">,
+  stage: SpeciesStage,
+  overrides: Record<string, Profile> = {},
+): Profile {
   return { ...species.profiles.default, ...species.profiles[stage], ...overrides.default, ...overrides[stage] };
 }
 
@@ -143,7 +162,11 @@ export function isoWeek(d: Date): string {
  * The `n` ISO weeks ending with `now`'s week, oldest first, with grams per week (0 for weeks without a harvest),
  * for the harvest bar chart (UI design §11.1). `label` is "W47".
  */
-export function lastWeeks(perWeek: { week: string; weight_g: number }[], now: Date, n: number): { week: string; label: string; weight_g: number }[] {
+export function lastWeeks(
+  perWeek: { week: string; weight_g: number }[],
+  now: Date,
+  n: number,
+): { week: string; label: string; weight_g: number }[] {
   const grams = new Map(perWeek.map((w) => [w.week, w.weight_g]));
   return Array.from({ length: n }, (_, i) => {
     const week = isoWeek(new Date(now.getTime() - (n - 1 - i) * 7 * 86_400_000));
@@ -214,7 +237,15 @@ export function recordHarvestIds(h: { id: string; time: string; fruits_g?: numbe
 }
 
 export type PlantPlacement =
-  | { type: "site"; site_id: string; site_key: string; system_id: string; system_name: string; location_id: string; since: string }
+  | {
+      type: "site";
+      site_id: string;
+      site_key: string;
+      system_id: string;
+      system_name: string;
+      location_id: string;
+      since: string;
+    }
   | { type: "vessel"; vessel_id: string; vessel_name: string; location_id: string; since: string };
 
 export type PlantView = {
@@ -252,4 +283,9 @@ export const TIMELINE_KINDS = [
   "maintenance",
   "reading",
 ] as const;
-export type TimelineEvent = { id: string; time: string; kind: (typeof TIMELINE_KINDS)[number]; data: Record<string, unknown> };
+export type TimelineEvent = {
+  id: string;
+  time: string;
+  kind: (typeof TIMELINE_KINDS)[number];
+  data: Record<string, unknown>;
+};

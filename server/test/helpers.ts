@@ -46,7 +46,9 @@ export const SPECIES_DATA_DIR = fileURLToPath(new URL("../../data/species", impo
  * Fresh database per call (call it once per test file), with a logged-in session cookie.
  * `species: true` loads the built-in species.
  */
-export async function makeTestApp(opts: { trustProxy?: boolean; webDist?: string; species?: boolean } = {}): Promise<TestApp> {
+export async function makeTestApp(
+  opts: { trustProxy?: boolean; webDist?: string; species?: boolean } = {},
+): Promise<TestApp> {
   const baseUrl = inject("pgUrl");
   const name = `t_${randomUUID().replaceAll("-", "")}`;
   const admin = postgres(baseUrl, { max: 1, onnotice: () => {} });

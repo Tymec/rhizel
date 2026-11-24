@@ -1,22 +1,30 @@
-import { type BatchView, daysBetween, VESSEL_KINDS, VESSEL_MEDIA, type VesselKind, type VesselMedium, type VesselView } from "@hydrocore/shared";
+import {
+  type BatchView,
+  daysBetween,
+  VESSEL_KINDS,
+  VESSEL_MEDIA,
+  type VesselKind,
+  type VesselMedium,
+  type VesselView,
+} from "@hydrocore/shared";
 import { type CSSProperties, useState } from "react";
 import { Link } from "react-router";
+import { type CareSummary, useCareSummary } from "../api/careQueries";
 import { useBatches, useCreateBatch, useCreateVessel } from "../api/propagationQueries";
 import { useLocations, usePlants, useSpeciesIcons, useSpeciesList, useVessels } from "../api/queries";
-import { NumberField, num, SelectField, TextField } from "../components/fields";
-import { DateField } from "../components/DateField";
-import { Badge, Panel, Row } from "../components/kit";
-import { Icon, type IconName } from "../components/icons";
-import { Skeleton } from "../components/Skeleton";
-import { useWide } from "../useWide";
-import { type CareSummary, useCareSummary } from "../api/careQueries";
+import { useSingleFlight } from "../api/singleFlight";
 import { kindLabel, useToday } from "../components/care/careWords";
+import { DateField } from "../components/DateField";
+import { NumberField, num, SelectField, TextField } from "../components/fields";
+import { Icon, type IconName } from "../components/icons";
+import { Badge, Panel, Row } from "../components/kit";
 import { PlantIcon } from "../components/PlantIcon";
 import { errorText } from "../components/SaveForm";
 import { Sheet } from "../components/Sheet";
+import { Skeleton } from "../components/Skeleton";
 import { useToast } from "../components/Toast";
 import { strings } from "../strings";
-import { useSingleFlight } from "../api/singleFlight";
+import { useWide } from "../useWide";
 
 const daysSince = (date: string) => Math.max(0, Math.floor((Date.now() - new Date(date).getTime()) / 86_400_000));
 
@@ -29,12 +37,20 @@ export function BatchRow({ b, common }: { b: BatchView; common: string }) {
       lead={<PlantIcon icon={iconOf(b.species_id)} label={common} />}
       title={[common, b.cultivar].filter(Boolean).join(" · ")}
       sub={strings.propagation.batchRow(alive, b.sown_count, daysSince(b.sown_at))}
-      side={b.germination_rate !== null ? <Badge tone="ok">{strings.propagation.percent(b.germination_rate)}</Badge> : null}
+      side={
+        b.germination_rate !== null ? <Badge tone="ok">{strings.propagation.percent(b.germination_rate)}</Badge> : null
+      }
     />
   );
 }
 
-export const VESSEL_ICON: Record<VesselKind, IconName> = { cube_tray: "tray", jar: "jar", glass: "glass", pot: "pot", other: "propagate" };
+export const VESSEL_ICON: Record<VesselKind, IconName> = {
+  cube_tray: "tray",
+  jar: "jar",
+  glass: "glass",
+  pot: "pot",
+  other: "propagate",
+};
 
 /** A seed batch as a card with a sprouted bar (UI design §11.6). */
 function BatchCard({ b, common }: { b: BatchView; common: string }) {
@@ -80,7 +96,9 @@ export function Propagation() {
   const [sheet, setSheet] = useState<{ kind: "vessel" } | { kind: "batch"; vesselId: string } | null>(null);
   const common = (id: string) => species.data?.find((s) => s.id === id)?.names.common ?? id;
   const rooms = locations.data ?? [];
-  const ordered = rooms.flatMap((l) => (vessels.data ?? []).filter((v) => v.location_id === l.id).map((v) => ({ v, room: l.name })));
+  const ordered = rooms.flatMap((l) =>
+    (vessels.data ?? []).filter((v) => v.location_id === l.id).map((v) => ({ v, room: l.name })),
+  );
   const young = (plants.data ?? []).filter((p) => p.status === "alive" && p.placement?.type === "vessel");
   const active = vessels.data?.filter((v) => v.status === "active") ?? [];
 
@@ -89,7 +107,11 @@ export function Propagation() {
       <header className="page-head">
         <div className="page-head-main">
           <h1>{strings.pages.propagation}</h1>
-          {vessels.data && <p className="muted">{strings.propagation.summary(active.length, batches.data?.length ?? 0, young.length)}</p>}
+          {vessels.data && (
+            <p className="muted">
+              {strings.propagation.summary(active.length, batches.data?.length ?? 0, young.length)}
+            </p>
+          )}
         </div>
         {wide ? (
           <button type="button" className="button-outline" onClick={() => setSheet({ kind: "vessel" })}>
@@ -97,7 +119,12 @@ export function Propagation() {
             {strings.propagation.addVessel}
           </button>
         ) : (
-          <button type="button" className="square-button" aria-label={strings.propagation.addVessel} onClick={() => setSheet({ kind: "vessel" })}>
+          <button
+            type="button"
+            className="square-button"
+            aria-label={strings.propagation.addVessel}
+            onClick={() => setSheet({ kind: "vessel" })}
+          >
             <Icon name="plus" size={20} />
           </button>
         )}
@@ -121,14 +148,24 @@ export function Propagation() {
                     </span>
                     <span className="vessel-head-text">
                       <b className="ellipsis">{v.name}</b>
-                      <small className="muted">{strings.propagation.vesselMeta(room, strings.propagation.kinds[v.kind], strings.propagation.media[v.medium])}</small>
+                      <small className="muted">
+                        {strings.propagation.vesselMeta(
+                          room,
+                          strings.propagation.kinds[v.kind],
+                          strings.propagation.media[v.medium],
+                        )}
+                      </small>
                     </span>
                     <CarePill sum={summary.data?.[`vessel:${v.id}`]} />
                   </Link>
                 }
                 action={
                   isActive && (
-                    <button type="button" className="text-button" onClick={() => setSheet({ kind: "batch", vesselId: v.id })}>
+                    <button
+                      type="button"
+                      className="text-button"
+                      onClick={() => setSheet({ kind: "batch", vesselId: v.id })}
+                    >
                       <Icon name="plus" size={16} />
                       {strings.propagation.newBatch}
                     </button>
@@ -146,10 +183,16 @@ export function Propagation() {
                         <PlantIcon icon={iconOf(p.species.id)} photoUrl={p.photo_thumb} label={p.name} />
                       </Link>
                     ))}
-                    <span className="muted small">{vp.length === 1 ? strings.propagation.oneYoung(vp[0]!.name, daysSince(vp[0]!.acquired_at)) : strings.propagation.youngPlants(vp.length)}</span>
+                    <span className="muted small">
+                      {vp.length === 1
+                        ? strings.propagation.oneYoung(vp[0]!.name, daysSince(vp[0]!.acquired_at))
+                        : strings.propagation.youngPlants(vp.length)}
+                    </span>
                   </div>
                 )}
-                {isActive && vb.length + vp.length === 0 && <p className="muted small">{strings.propagation.emptyVessel}</p>}
+                {isActive && vb.length + vp.length === 0 && (
+                  <p className="muted small">{strings.propagation.emptyVessel}</p>
+                )}
               </Panel>
             </div>
           );
@@ -167,7 +210,9 @@ export function Propagation() {
         sub={sheet?.kind === "batch" ? vessels.data?.find((v) => v.id === sheet.vesselId)?.name : undefined}
         onClose={() => setSheet(null)}
       >
-        {sheet?.kind === "batch" && <BatchForm vessels={active} vesselId={sheet.vesselId} onDone={() => setSheet(null)} />}
+        {sheet?.kind === "batch" && (
+          <BatchForm vessels={active} vesselId={sheet.vesselId} onDone={() => setSheet(null)} />
+        )}
       </Sheet>
     </section>
   );
@@ -199,7 +244,11 @@ function VesselForm({ onDone }: { onDone: () => void }) {
           </option>
         ))}
       </SelectField>
-      <SelectField label={strings.propagation.vesselMedium} value={medium} onChange={(v) => setMedium(v as VesselMedium)}>
+      <SelectField
+        label={strings.propagation.vesselMedium}
+        value={medium}
+        onChange={(v) => setMedium(v as VesselMedium)}
+      >
         {VESSEL_MEDIA.map((m) => (
           <option key={m} value={m}>
             {strings.propagation.media[m]}
@@ -215,7 +264,12 @@ function VesselForm({ onDone }: { onDone: () => void }) {
         type="button"
         className="button-main"
         disabled={!name.trim() || !locationId || create.isPending}
-        onClick={() => create.mutate({ name: name.trim(), kind, medium, location_id: locationId }, { onSuccess: () => (onDone(), toast.show(strings.propagation.saveVessel)) })}
+        onClick={() =>
+          create.mutate(
+            { name: name.trim(), kind, medium, location_id: locationId },
+            { onSuccess: () => (onDone(), toast.show(strings.propagation.saveVessel)) },
+          )
+        }
       >
         {strings.propagation.saveVessel}
       </button>
@@ -223,7 +277,15 @@ function VesselForm({ onDone }: { onDone: () => void }) {
   );
 }
 
-export function BatchForm({ vessels, vesselId, onDone }: { vessels: VesselView[]; vesselId?: string; onDone: () => void }) {
+export function BatchForm({
+  vessels,
+  vesselId,
+  onDone,
+}: {
+  vessels: VesselView[];
+  vesselId?: string;
+  onDone: () => void;
+}) {
   const create = useSingleFlight(useCreateBatch());
   const species = useSpeciesList();
   const toast = useToast();
@@ -266,7 +328,13 @@ export function BatchForm({ vessels, vesselId, onDone }: { vessels: VesselView[]
         disabled={!vessel || !speciesId || !n || n < 1 || create.isPending}
         onClick={() =>
           create.mutate(
-            { vessel_id: vessel, species_id: speciesId, sown_count: n!, sown_at: sownAt, ...(cultivar.trim() ? { cultivar: cultivar.trim() } : {}) },
+            {
+              vessel_id: vessel,
+              species_id: speciesId,
+              sown_count: n!,
+              sown_at: sownAt,
+              ...(cultivar.trim() ? { cultivar: cultivar.trim() } : {}),
+            },
             { onSuccess: () => (onDone(), toast.show(strings.batch.save)) },
           )
         }

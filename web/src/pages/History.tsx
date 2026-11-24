@@ -2,8 +2,18 @@ import { relTime, type TimelineEvent } from "@hydrocore/shared";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useParams } from "react-router";
-import { entryRef, type Harvest, plantKeys, recreateEntry, useDeleteEntry, usePatchJournal, usePlant, useTimeline } from "../api/plantQueries";
+import {
+  entryRef,
+  type Harvest,
+  plantKeys,
+  recreateEntry,
+  useDeleteEntry,
+  usePatchJournal,
+  usePlant,
+  useTimeline,
+} from "../api/plantQueries";
 import { keys } from "../api/queries";
+import { useSingleFlight } from "../api/singleFlight";
 import { TextArea } from "../components/fields";
 import { HarvestSheet } from "../components/HarvestSheet";
 import { Card, EmptyState, PageTitle, TopBar } from "../components/kit";
@@ -12,7 +22,6 @@ import { Sheet } from "../components/Sheet";
 import { eventText, TimelineList } from "../components/Timeline";
 import { useToast } from "../components/Toast";
 import { strings } from "../strings";
-import { useSingleFlight } from "../api/singleFlight";
 
 export const FILTERS = {
   all: () => true,
@@ -40,11 +49,21 @@ export function History() {
 
   return (
     <section className="page stack">
-      <TopBar backTo={`/plants/${id}`} backLabel={plant.data?.name ?? strings.pages.plants} title={strings.history.title} />
+      <TopBar
+        backTo={`/plants/${id}`}
+        backLabel={plant.data?.name ?? strings.pages.plants}
+        title={strings.history.title}
+      />
       <PageTitle title={strings.history.title} aside={String(shown.length)} />
       <div className="filter-chips" role="group" aria-label={strings.history.title}>
         {(Object.keys(FILTERS) as Filter[]).map((f) => (
-          <button key={f} type="button" className="chip-button" aria-pressed={f === filter} onClick={() => setFilter(f)}>
+          <button
+            key={f}
+            type="button"
+            className="chip-button"
+            aria-pressed={f === filter}
+            onClick={() => setFilter(f)}
+          >
             {strings.history.filters[f]}
           </button>
         ))}
@@ -79,7 +98,15 @@ const asHarvest = (e: TimelineEvent): Harvest => {
 };
 
 /** One entry: its details, Edit (harvests and notes) and Delete entry with Undo. */
-export function EntrySheet({ plantId, event, onClose }: { plantId: string; event: TimelineEvent | null; onClose: () => void }) {
+export function EntrySheet({
+  plantId,
+  event,
+  onClose,
+}: {
+  plantId: string;
+  event: TimelineEvent | null;
+  onClose: () => void;
+}) {
   const del = useSingleFlight(useDeleteEntry(plantId));
   const qc = useQueryClient();
   const toast = useToast();
@@ -106,16 +133,27 @@ export function EntrySheet({ plantId, event, onClose }: { plantId: string; event
     });
   };
 
-  if (event && editing === "harvest") return <HarvestSheet open plantId={plantId} plantName={eventText(event)} edit={asHarvest(event)} onClose={close} />;
+  if (event && editing === "harvest")
+    return <HarvestSheet open plantId={plantId} plantName={eventText(event)} edit={asHarvest(event)} onClose={close} />;
   return (
-    <Sheet open={event !== null} title={event ? eventText(event) : ""} sub={event ? relTime(event.time) : undefined} onClose={close} closeLabel={strings.actions.close}>
+    <Sheet
+      open={event !== null}
+      title={event ? eventText(event) : ""}
+      sub={event ? relTime(event.time) : undefined}
+      onClose={close}
+      closeLabel={strings.actions.close}
+    >
       {event && editing === "journal" && <JournalEdit plantId={plantId} event={event} onDone={close} />}
       {event && editing === null && (
         <>
           {fruits && fruits.length > 0 && (
             <div>
               <div className="field-label">
-                {strings.history.fruitsLine(fruits.length, Math.round(fruits.reduce((a, b) => a + b, 0)), Math.round(fruits.reduce((a, b) => a + b, 0) / fruits.length))}
+                {strings.history.fruitsLine(
+                  fruits.length,
+                  Math.round(fruits.reduce((a, b) => a + b, 0)),
+                  Math.round(fruits.reduce((a, b) => a + b, 0) / fruits.length),
+                )}
               </div>
               <div className="fruit-chips">
                 {fruits.map((g, i) => (
@@ -124,11 +162,17 @@ export function EntrySheet({ plantId, event, onClose }: { plantId: string; event
                   </span>
                 ))}
               </div>
-              {(event.data as { record?: boolean }).record && <p className="muted small">{strings.history.recordHint}</p>}
+              {(event.data as { record?: boolean }).record && (
+                <p className="muted small">{strings.history.recordHint}</p>
+              )}
             </div>
           )}
           {(event.kind === "harvest" || event.kind === "journal") && (
-            <button type="button" className="button-soft" onClick={() => setEditing(event.kind as "harvest" | "journal")}>
+            <button
+              type="button"
+              className="button-soft"
+              onClick={() => setEditing(event.kind as "harvest" | "journal")}
+            >
               {strings.history.edit}
             </button>
           )}
@@ -162,7 +206,12 @@ function JournalEdit({ plantId, event, onDone }: { plantId: string; event: Timel
           {errorText(patch.error)}
         </p>
       )}
-      <button type="button" className="button-main" disabled={!text.trim() || patch.isPending} onClick={() => patch.mutate({ text: text.trim() }, { onSuccess: onDone })}>
+      <button
+        type="button"
+        className="button-main"
+        disabled={!text.trim() || patch.isPending}
+        onClick={() => patch.mutate({ text: text.trim() }, { onSuccess: onDone })}
+      >
         {strings.plant.noteSave}
       </button>
     </>

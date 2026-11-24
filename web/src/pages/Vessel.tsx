@@ -1,21 +1,21 @@
-import { CareTiles } from "../components/care/CareTiles";
-import { RemindersList } from "../components/care/RemindersList";
-import { ScopeHistory } from "../components/care/ScopeHistory";
-import { Skeleton } from "../components/Skeleton";
 import { useState } from "react";
 import { useParams } from "react-router";
 import { useBatches, usePatchVessel, useVessel } from "../api/propagationQueries";
 import { useLocations, usePlants, useSpeciesIcons, useSpeciesList } from "../api/queries";
+import { useSingleFlight } from "../api/singleFlight";
+import { CareTiles } from "../components/care/CareTiles";
+import { RemindersList } from "../components/care/RemindersList";
+import { ScopeHistory } from "../components/care/ScopeHistory";
 import { SelectField, TextField } from "../components/fields";
 import { Card, GroupHeader, PageTitle, Row, TopBar } from "../components/kit";
 import { PhotoInput } from "../components/PhotoInput";
 import { PlantIcon } from "../components/PlantIcon";
 import { errorText, SaveForm } from "../components/SaveForm";
 import { Sheet } from "../components/Sheet";
+import { Skeleton } from "../components/Skeleton";
 import { useToast } from "../components/Toast";
 import { strings } from "../strings";
 import { BatchForm, BatchRow } from "./Propagation";
-import { useSingleFlight } from "../api/singleFlight";
 
 export function Vessel() {
   const { id = "" } = useParams();
@@ -27,7 +27,8 @@ export function Vessel() {
   const patch = useSingleFlight(usePatchVessel(id));
   const toast = useToast();
   const [sheet, setSheet] = useState<"batch" | "photo" | "edit" | null>(null);
-  if (!vessel.data) return (vessel.error ? <p className="page muted">{errorText(vessel.error)}</p> : <Skeleton kind="page" />);
+  if (!vessel.data)
+    return vessel.error ? <p className="page muted">{errorText(vessel.error)}</p> : <Skeleton kind="page" />;
   const v = vessel.data;
   const common = (sid: string) => species.data?.find((s) => s.id === sid)?.names.common ?? sid;
   const active = v.status === "active";
@@ -35,7 +36,10 @@ export function Vessel() {
   return (
     <section className="page stack">
       <TopBar backTo="/propagation" backLabel={strings.pages.propagation} title={v.name} />
-      <PageTitle title={v.name} aside={`${strings.propagation.kinds[v.kind]} · ${strings.propagation.media[v.medium]}`} />
+      <PageTitle
+        title={v.name}
+        aside={`${strings.propagation.kinds[v.kind]} · ${strings.propagation.media[v.medium]}`}
+      />
       {active && <CareTiles scope={{ type: "vessel", id: v.id }} />}
       {active && (
         <div className="header-actions">
@@ -52,7 +56,13 @@ export function Vessel() {
           <GroupHeader title={strings.propagation.plants} count={plants.data!.length} />
           <Card>
             {plants.data!.map((p) => (
-              <Row key={p.id} to={`/plants/${p.id}`} lead={<PlantIcon icon={iconOf(p.species.id)} photoUrl={p.photo_thumb} label={p.name} />} title={p.name} sub={strings.stages[p.stage.stage] ?? p.stage.stage} />
+              <Row
+                key={p.id}
+                to={`/plants/${p.id}`}
+                lead={<PlantIcon icon={iconOf(p.species.id)} photoUrl={p.photo_thumb} label={p.name} />}
+                title={p.name}
+                sub={strings.stages[p.stage.stage] ?? p.stage.stage}
+              />
             ))}
           </Card>
         </div>
@@ -78,7 +88,14 @@ export function Vessel() {
         {strings.propagation.edit}
       </button>
       {active && (
-        <button type="button" className="button-soft" disabled={patch.isPending} onClick={() => patch.mutate({ status: "archived" }, { onSuccess: () => toast.show(strings.plant.toasts.archived) })}>
+        <button
+          type="button"
+          className="button-soft"
+          disabled={patch.isPending}
+          onClick={() =>
+            patch.mutate({ status: "archived" }, { onSuccess: () => toast.show(strings.plant.toasts.archived) })
+          }
+        >
           {strings.propagation.archive}
         </button>
       )}

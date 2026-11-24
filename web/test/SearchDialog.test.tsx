@@ -1,6 +1,6 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Sheet } from "../src/components/Sheet";
@@ -13,9 +13,27 @@ import { mockApi } from "./render";
 afterEach(() => vi.unstubAllGlobals());
 
 function renderShell(home = <p>home</p>) {
-  mockApi({ "GET /api/auth/me": { authenticated: true }, "GET /api/plants": [plant()], "GET /api/locations": [ROOM], "GET /api/systems": [system()], "GET /api/vessels": [vessel()], "GET /api/species": species });
+  mockApi({
+    "GET /api/auth/me": { authenticated: true },
+    "GET /api/plants": [plant()],
+    "GET /api/locations": [ROOM],
+    "GET /api/systems": [system()],
+    "GET /api/vessels": [vessel()],
+    "GET /api/species": species,
+  });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const router = createMemoryRouter([{ element: <Shell />, children: [{ path: "/", element: home }, { path: "/plants/:id", element: <p>plant page</p> }] }], { initialEntries: ["/"] });
+  const router = createMemoryRouter(
+    [
+      {
+        element: <Shell />,
+        children: [
+          { path: "/", element: home },
+          { path: "/plants/:id", element: <p>plant page</p> },
+        ],
+      },
+    ],
+    { initialEntries: ["/"] },
+  );
   render(
     <QueryClientProvider client={client}>
       <RouterProvider router={router} />

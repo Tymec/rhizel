@@ -52,7 +52,14 @@ export const ONE_TAP_KINDS: readonly CareKind[] = [
 ];
 
 /** Kinds that act on the shared reservoir: logged on a plant, they go to its system. */
-export const RESERVOIR_KINDS: readonly CareKind[] = ["top_up", "reservoir_change", "reading", "ph_adjust", "ec_adjust", "flush"];
+export const RESERVOIR_KINDS: readonly CareKind[] = [
+  "top_up",
+  "reservoir_change",
+  "reading",
+  "ph_adjust",
+  "ec_adjust",
+  "flush",
+];
 
 export const READING_METRICS = ["ph", "ec", "water_c"] as const;
 export type ReadingMetric = (typeof READING_METRICS)[number];
@@ -92,25 +99,41 @@ const readingValues = {
   water_c: z.number().min(-5).max(50).optional(),
   note: z.string().max(2000).optional(),
 };
-const someMetric = (r: { ph?: number; ec?: number; water_c?: number }) => r.ph !== undefined || r.ec !== undefined || r.water_c !== undefined;
+const someMetric = (r: { ph?: number; ec?: number; water_c?: number }) =>
+  r.ph !== undefined || r.ec !== undefined || r.water_c !== undefined;
 
-export const ReadingInputSchema = z.object({ ...scope, at, ...readingValues }).refine(someMetric, { message: "Give at least one of pH, EC or water temperature" });
+export const ReadingInputSchema = z
+  .object({ ...scope, at, ...readingValues })
+  .refine(someMetric, { message: "Give at least one of pH, EC or water temperature" });
 export type ReadingInput = z.infer<typeof ReadingInputSchema>;
 
 const everyDays = z.number().int().min(1).max(365);
-export const RuleInputSchema = z.object({ ...scope, kind: z.enum(CARE_KINDS), every_days: everyDays.nullable(), text: z.string().trim().min(1).max(120).optional() });
+export const RuleInputSchema = z.object({
+  ...scope,
+  kind: z.enum(CARE_KINDS),
+  every_days: everyDays.nullable(),
+  text: z.string().trim().min(1).max(120).optional(),
+});
 export type RuleInput = z.infer<typeof RuleInputSchema>;
 export const RulePatchSchema = z.object({ every_days: everyDays.nullable(), enabled: z.boolean() }).partial();
 export type RulePatch = z.infer<typeof RulePatchSchema>;
 
 const ymd = z.iso.date();
-export const OneOffInputSchema = z.object({ ...scope, kind: z.enum(CARE_KINDS), due: ymd, text: z.string().trim().min(1).max(120).optional() });
+export const OneOffInputSchema = z.object({
+  ...scope,
+  kind: z.enum(CARE_KINDS),
+  due: ymd,
+  text: z.string().trim().min(1).max(120).optional(),
+});
 export type OneOffInput = z.infer<typeof OneOffInputSchema>;
 
 export const DoneSchema = z.object({
   at,
   data: CareDataSchema.optional(),
-  reading: z.object(readingValues).refine(someMetric, { message: "Give at least one of pH, EC or water temperature" }).optional(),
+  reading: z
+    .object(readingValues)
+    .refine(someMetric, { message: "Give at least one of pH, EC or water temperature" })
+    .optional(),
 });
 export type DoneInput = z.infer<typeof DoneSchema>;
 export const SnoozeSchema = z.object({ days: z.number().int().min(1).max(30) });
@@ -150,7 +173,12 @@ export const addDays = (d: string, n: number) => new Date(toUtc(d) + n * DAY).to
 export const daysBetween = (a: string, b: string) => Math.round((toUtc(b) - toUtc(a)) / DAY);
 
 /** Next due day: the interval after the later of last done and the anchor, pushed (never pulled) by a snooze. */
-export function dueDate(o: { lastDone: string | null; anchor: string; everyDays: number; snoozedUntil: string | null }): string {
+export function dueDate(o: {
+  lastDone: string | null;
+  anchor: string;
+  everyDays: number;
+  snoozedUntil: string | null;
+}): string {
   const from = o.lastDone && o.lastDone > o.anchor ? o.lastDone : o.anchor;
   const due = addDays(from, o.everyDays);
   return o.snoozedUntil && o.snoozedUntil > due ? o.snoozedUntil : due;
@@ -177,7 +205,9 @@ export function learnedDays(doneDates: string[]): number | null {
 // ------------------------------------------------------------------------------------- templates
 
 export type TemplateRule = { kind: CareKind; every_days: number | null; learn?: true };
-type TemplateFor = { scope: "system"; type: SystemType; waterRisk: WaterRisk; soil?: { waterEvery?: number; fertilizeEvery?: number } } | { scope: "vessel"; kind: VesselKind };
+type TemplateFor =
+  | { scope: "system"; type: SystemType; waterRisk: WaterRisk; soil?: { waterEvery?: number; fertilizeEvery?: number } }
+  | { scope: "vessel"; kind: VesselKind };
 
 const r = (kind: CareKind, every_days: number | null): TemplateRule => ({ kind, every_days });
 

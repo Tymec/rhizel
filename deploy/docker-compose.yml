@@ -46,7 +46,6 @@ services:
       db:
         condition: service_healthy
     # No Mosquitto yet: it joins at M2.
-
   # Optional: Apprise sends notifications to Gotify, Discord, ntfy, Telegram and 100+ more.
   # Start it with `docker compose --profile apprise up -d` and set APPRISE_URL=http://apprise:8000 in .env.
   # Internal only: no published port.

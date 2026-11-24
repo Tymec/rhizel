@@ -31,14 +31,27 @@ export function LidMap({ layout, occupants, keys, here, size, linkTo = (id) => `
 
   return (
     <div className={`lid lid-${size}`} aria-hidden={mini ? "true" : undefined}>
-      <div className="lid-grid" style={{ gridTemplateColumns: `repeat(${cols}, ${hole}px)`, gap: mini ? MINI_GAP : 12 }}>
+      <div
+        className="lid-grid"
+        style={{ gridTemplateColumns: `repeat(${cols}, ${hole}px)`, gap: mini ? MINI_GAP : 12 }}
+      >
         {all.map((key) => {
           const first = occupants[key]?.[0];
           const label = siteLabel(layout, key);
           const style = { width: hole, height: hole };
           if (!first) {
             const name = `${label || strings.lid.spot}, ${strings.lid.empty}`;
-            if (onEmpty && !mini) return <button key={key} type="button" className="hole hole-empty hole-add" style={style} aria-label={name} onClick={() => onEmpty(key)} />;
+            if (onEmpty && !mini)
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  className="hole hole-empty hole-add"
+                  style={style}
+                  aria-label={name}
+                  onClick={() => onEmpty(key)}
+                />
+              );
             return <span key={key} className="hole hole-empty" style={style} aria-label={mini ? undefined : name} />;
           }
           const cls = `hole hole-full${first.id === here ? " hole-here" : ""}`;
@@ -50,7 +63,13 @@ export function LidMap({ layout, occupants, keys, here, size, linkTo = (id) => `
               </span>
             );
           return (
-            <Link key={key} to={linkTo(first.id)} className={cls} style={style} aria-label={label ? `${first.name} · ${label}` : first.name}>
+            <Link
+              key={key}
+              to={linkTo(first.id)}
+              className={cls}
+              style={style}
+              aria-label={label ? `${first.name} · ${label}` : first.name}
+            >
               {glyph}
             </Link>
           );

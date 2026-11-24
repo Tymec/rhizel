@@ -26,7 +26,13 @@ export function Export() {
       </div>
       <div className="kit-card">
         {CSV.map(([table, label]) => (
-          <a key={table} href={`/api/export/${table}.csv`} download aria-label={E.csvName(label)} className="kit-row export-row">
+          <a
+            key={table}
+            href={`/api/export/${table}.csv`}
+            download
+            aria-label={E.csvName(label)}
+            className="kit-row export-row"
+          >
             <span className="kit-row-main kit-row-title">{label}</span>
             <Icon name="download" size={18} />
           </a>

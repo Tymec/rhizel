@@ -1,23 +1,42 @@
 import { describe, expect, it } from "vitest";
-import { careState, dueDate, intersectRanges, learnedDays, MaintenanceInputSchema, outOfRange, ReadingInputSchema, templateRules } from "../src/care.js";
+import {
+  careState,
+  dueDate,
+  intersectRanges,
+  learnedDays,
+  MaintenanceInputSchema,
+  outOfRange,
+  ReadingInputSchema,
+  templateRules,
+} from "../src/care.js";
 
 const ID = "11111111-1111-4111-8111-111111111111";
 
 describe("care model", () => {
   it("dueDate adds the interval to the later of last done and anchor", () => {
-    expect(dueDate({ lastDone: "2026-11-01", anchor: "2026-11-10", everyDays: 3, snoozedUntil: null })).toBe("2026-11-13");
-    expect(dueDate({ lastDone: "2026-11-12", anchor: "2026-11-10", everyDays: 3, snoozedUntil: null })).toBe("2026-11-15");
+    expect(dueDate({ lastDone: "2026-11-01", anchor: "2026-11-10", everyDays: 3, snoozedUntil: null })).toBe(
+      "2026-11-13",
+    );
+    expect(dueDate({ lastDone: "2026-11-12", anchor: "2026-11-10", everyDays: 3, snoozedUntil: null })).toBe(
+      "2026-11-15",
+    );
     expect(dueDate({ lastDone: null, anchor: "2026-12-30", everyDays: 3, snoozedUntil: null })).toBe("2027-01-02");
   });
 
   it("snooze pushes the due date, never pulls it", () => {
-    expect(dueDate({ lastDone: "2026-11-12", anchor: "2026-11-01", everyDays: 3, snoozedUntil: "2026-11-20" })).toBe("2026-11-20");
-    expect(dueDate({ lastDone: "2026-11-12", anchor: "2026-11-01", everyDays: 3, snoozedUntil: "2026-11-10" })).toBe("2026-11-15");
+    expect(dueDate({ lastDone: "2026-11-12", anchor: "2026-11-01", everyDays: 3, snoozedUntil: "2026-11-20" })).toBe(
+      "2026-11-20",
+    );
+    expect(dueDate({ lastDone: "2026-11-12", anchor: "2026-11-01", everyDays: 3, snoozedUntil: "2026-11-10" })).toBe(
+      "2026-11-15",
+    );
   });
 
   it("states by calendar day", () => {
     const today = "2026-11-15";
-    expect(["2026-11-14", "2026-11-15", "2026-11-16", "2026-11-17", "2026-11-18", null].map((d) => careState(d, today))).toEqual(["overdue", "overdue", "soon", "soon", "ok", "none"]);
+    expect(
+      ["2026-11-14", "2026-11-15", "2026-11-16", "2026-11-17", "2026-11-18", null].map((d) => careState(d, today)),
+    ).toEqual(["overdue", "overdue", "soon", "soon", "ok", "none"]);
   });
 
   it("learned interval needs three gaps", () => {
@@ -46,7 +65,12 @@ describe("care model", () => {
 
   it("intersecting ranges", () => {
     expect(intersectRanges([[5.5, 6.5], [5.8, 6.3], undefined])).toEqual([5.8, 6.3]);
-    expect(intersectRanges([[5, 5.5], [6, 7]])).toBeUndefined();
+    expect(
+      intersectRanges([
+        [5, 5.5],
+        [6, 7],
+      ]),
+    ).toBeUndefined();
     expect(intersectRanges([undefined])).toBeUndefined();
     expect(outOfRange(6.8, [5.8, 6.3])).toBe(true);
     expect(outOfRange(6.0, [5.8, 6.3])).toBe(false);
@@ -54,9 +78,17 @@ describe("care model", () => {
   });
 
   it("inputs are validated", () => {
-    expect(MaintenanceInputSchema.safeParse({ scope_type: "system", scope_id: ID, kind: "reading" }).success).toBe(false);
-    expect(MaintenanceInputSchema.safeParse({ scope_type: "system", scope_id: ID, kind: "top_up", data: { litres: 3.5 } }).success).toBe(true);
-    expect(MaintenanceInputSchema.safeParse({ scope_type: "system", scope_id: ID, kind: "top_up", data: { foo: 1 } }).success).toBe(false);
+    expect(MaintenanceInputSchema.safeParse({ scope_type: "system", scope_id: ID, kind: "reading" }).success).toBe(
+      false,
+    );
+    expect(
+      MaintenanceInputSchema.safeParse({ scope_type: "system", scope_id: ID, kind: "top_up", data: { litres: 3.5 } })
+        .success,
+    ).toBe(true);
+    expect(
+      MaintenanceInputSchema.safeParse({ scope_type: "system", scope_id: ID, kind: "top_up", data: { foo: 1 } })
+        .success,
+    ).toBe(false);
     expect(ReadingInputSchema.safeParse({ scope_type: "system", scope_id: ID }).success).toBe(false);
     expect(ReadingInputSchema.safeParse({ scope_type: "system", scope_id: ID, ph: 15 }).success).toBe(false);
     expect(ReadingInputSchema.safeParse({ scope_type: "system", scope_id: ID, ph: 6.1 }).success).toBe(true);

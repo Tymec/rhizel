@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { System } from "../src/pages/System";
 import { strings } from "../src/strings";
-import { plant, ROOM, species, SYS_ID, system } from "./fixtures";
+import { plant, ROOM, SYS_ID, species, system } from "./fixtures";
 import { mockApi, renderAt } from "./render";
 
 afterEach(() => vi.unstubAllGlobals());
@@ -29,13 +29,20 @@ const open = () => renderAt(<System />, { path: "/systems/:id", url: `/systems/$
 describe("System page", () => {
   it("tapping an empty spot offers the plants that aren't anywhere, and places the chosen one there", async () => {
     const user = userEvent.setup();
-    const calls = api({ [`POST /api/plants/${loose.id}/move`]: { plant: { ...loose, placement: placed.placement }, emptied_vessel: null } });
+    const calls = api({
+      [`POST /api/plants/${loose.id}/move`]: { plant: { ...loose, placement: placed.placement }, emptied_vessel: null },
+    });
     open();
     await user.click(await screen.findByRole("button", { name: emptySpot }));
     const sheet = screen.getByRole("dialog");
     expect(within(sheet).queryByRole("button", { name: /Habanero 1/ })).toBeNull();
     await user.click(await within(sheet).findByRole("button", { name: /Basil/ }));
-    await waitFor(() => expect(calls.find((c) => c.method === "POST")).toMatchObject({ path: `/api/plants/${loose.id}/move`, body: { target: { type: "site", id: "s1" } } }));
+    await waitFor(() =>
+      expect(calls.find((c) => c.method === "POST")).toMatchObject({
+        path: `/api/plants/${loose.id}/move`,
+        body: { target: { type: "site", id: "s1" } },
+      }),
+    );
   });
 
   it("offers a new plant for that spot", async () => {
@@ -43,7 +50,10 @@ describe("System page", () => {
     api();
     open();
     await user.click(await screen.findByRole("button", { name: emptySpot }));
-    expect(within(screen.getByRole("dialog")).getByRole("link", { name: strings.system.newPlantHere })).toHaveAttribute("href", "/plants/new?site=s1");
+    expect(within(screen.getByRole("dialog")).getByRole("link", { name: strings.system.newPlantHere })).toHaveAttribute(
+      "href",
+      "/plants/new?site=s1",
+    );
   });
 
   it("says so when every plant already has a place", async () => {
@@ -65,22 +75,62 @@ describe("Editing a system", () => {
     await user.click(screen.getByRole("button", { name: strings.system.edit }));
     await user.selectOptions(await screen.findByLabelText(strings.system.room), other.id);
     await user.click(screen.getByRole("button", { name: strings.actions.save }));
-    await waitFor(() => expect(calls.find((c) => c.method === "PATCH")?.body).toMatchObject({ location_id: other.id, rack_id: null }));
+    await waitFor(() =>
+      expect(calls.find((c) => c.method === "PATCH")?.body).toMatchObject({ location_id: other.id, rack_id: null }),
+    );
   });
 });
 
 describe("System page care", () => {
   const today = new Date().toLocaleDateString("sv");
   const rules = [
-    { id: "r1", scope_type: "system", scope_id: SYS_ID, kind: "top_up", every_days: 3, learn: false, text: null, enabled: true, source: "template" },
-    { id: "r2", scope_type: "system", scope_id: SYS_ID, kind: "calibrate", every_days: 21, learn: false, text: null, enabled: true, source: "template" },
+    {
+      id: "r1",
+      scope_type: "system",
+      scope_id: SYS_ID,
+      kind: "top_up",
+      every_days: 3,
+      learn: false,
+      text: null,
+      enabled: true,
+      source: "template",
+    },
+    {
+      id: "r2",
+      scope_type: "system",
+      scope_id: SYS_ID,
+      kind: "calibrate",
+      every_days: 21,
+      learn: false,
+      text: null,
+      enabled: true,
+      source: "template",
+    },
   ];
   const care = [
     {
       scope: { type: "system", id: SYS_ID, name: "DWC tote A" },
       kinds: [
-        { kind: "top_up", rule_id: "r1", every_days: 3, learned: false, text: null, last_done: today, due: null, state: "ok" },
-        { kind: "calibrate", rule_id: "r2", every_days: 21, learned: false, text: null, last_done: null, due: null, state: "ok" },
+        {
+          kind: "top_up",
+          rule_id: "r1",
+          every_days: 3,
+          learned: false,
+          text: null,
+          last_done: today,
+          due: null,
+          state: "ok",
+        },
+        {
+          kind: "calibrate",
+          rule_id: "r2",
+          every_days: 21,
+          learned: false,
+          text: null,
+          last_done: null,
+          due: null,
+          state: "ok",
+        },
       ],
     },
   ];
@@ -91,7 +141,12 @@ describe("System page care", () => {
       "GET /api/readings/latest": { ph: { value: 6.1, time: new Date().toISOString() } },
       [`GET /api/systems/${SYS_ID}/targets`]: { ph: [5.8, 6.3] },
       [`GET /api/systems/${SYS_ID}/timeline`]: [
-        { id: "maintenance:m1", time: new Date().toISOString(), kind: "maintenance", data: { kind: "top_up", litres: 2 } },
+        {
+          id: "maintenance:m1",
+          time: new Date().toISOString(),
+          kind: "maintenance",
+          data: { kind: "top_up", litres: 2 },
+        },
       ],
       ...extra,
     });
@@ -119,7 +174,9 @@ describe("System page care", () => {
 
   it("a custom reminder can be added", async () => {
     const user = userEvent.setup();
-    const calls = careApi({ "POST /api/care/rules": { ...rules[0], id: "r9", kind: "custom", text: "Wipe the lid", source: "user" } });
+    const calls = careApi({
+      "POST /api/care/rules": { ...rules[0], id: "r9", kind: "custom", text: "Wipe the lid", source: "user" },
+    });
     open();
     const reminders = await screen.findByRole("region", { name: strings.reminders.title });
     await user.click(within(reminders).getByRole("button", { name: strings.reminders.add }));
@@ -127,7 +184,15 @@ describe("System page care", () => {
     await user.selectOptions(within(dialog).getByLabelText(strings.reminders.kind), "custom");
     await user.type(within(dialog).getByLabelText(strings.reminders.text), "Wipe the lid");
     await user.click(within(dialog).getByRole("button", { name: strings.actions.save }));
-    await waitFor(() => expect(calls.find((c) => c.method === "POST")?.body).toEqual({ scope_type: "system", scope_id: SYS_ID, kind: "custom", every_days: 7, text: "Wipe the lid" }));
+    await waitFor(() =>
+      expect(calls.find((c) => c.method === "POST")?.body).toEqual({
+        scope_type: "system",
+        scope_id: SYS_ID,
+        kind: "custom",
+        every_days: 7,
+        text: "Wipe the lid",
+      }),
+    );
   });
 
   it("system history lists its top-ups", async () => {

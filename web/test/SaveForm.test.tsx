@@ -23,7 +23,10 @@ describe("SaveForm", () => {
 
   it("retrying sends the same values and reports success", async () => {
     const user = userEvent.setup();
-    const onSave = vi.fn().mockRejectedValueOnce(new ApiRequestError(0, "network", "x")).mockResolvedValueOnce({ id: "1" });
+    const onSave = vi
+      .fn()
+      .mockRejectedValueOnce(new ApiRequestError(0, "network", "x"))
+      .mockResolvedValueOnce({ id: "1" });
     const onSaved = vi.fn();
     render(<SaveForm initial={{ name: "" }} onSave={onSave} onSaved={onSaved} render={nameField} />);
     await user.type(screen.getByLabelText("Name"), "Bucket 1");

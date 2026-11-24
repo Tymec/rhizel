@@ -1,11 +1,21 @@
-import { Skeleton } from "../components/Skeleton";
-import { type PlantIconName, PLANT_ICONS, type Profile, type Range, SPECIES_KINDS, SPECIES_STAGES, type Species, SpeciesSchema, LIGHT_LEVELS } from "@hydrocore/shared";
+import {
+  LIGHT_LEVELS,
+  PLANT_ICONS,
+  type PlantIconName,
+  type Profile,
+  type Range,
+  SPECIES_KINDS,
+  SPECIES_STAGES,
+  type Species,
+  SpeciesSchema,
+} from "@hydrocore/shared";
 import { Link, useNavigate, useParams } from "react-router";
 import { type SpeciesView, useSaveSpecies, useSpecies, useSpeciesList } from "../api/queries";
 import { NumberField, num, SelectField, str, TextArea, TextField } from "../components/fields";
 import { PlantGlyph } from "../components/icons";
 import { PlantIcon } from "../components/PlantIcon";
 import { errorText, SaveForm } from "../components/SaveForm";
+import { Skeleton } from "../components/Skeleton";
 import { strings } from "../strings";
 
 const RANGE_METRICS = ["ph", "ec", "water_c", "water_every_days", "humidity_pct"] as const;
@@ -97,7 +107,8 @@ function ProfileTable({ species }: { species: Species }) {
 export function SpeciesDetail() {
   const { id = "" } = useParams();
   const species = useSpecies(id);
-  if (!species.data) return (species.error ? <p className="page muted">{errorText(species.error)}</p> : <Skeleton kind="page" />);
+  if (!species.data)
+    return species.error ? <p className="page muted">{errorText(species.error)}</p> : <Skeleton kind="page" />;
   const s = species.data;
   return (
     <section className="page page-narrow stack">
@@ -109,7 +120,8 @@ export function SpeciesDetail() {
       </h1>
       {s.names.latin && <p className="muted">{s.names.latin}</p>}
       <p className="muted small">
-        {strings.species.kind}: {strings.species.kinds[s.kind]} · {strings.species.stages}: {s.stages.map((x) => strings.stages[x] ?? x).join(", ")}
+        {strings.species.kind}: {strings.species.kinds[s.kind]} · {strings.species.stages}:{" "}
+        {s.stages.map((x) => strings.stages[x] ?? x).join(", ")}
       </p>
       <ProfileTable species={s} />
       <details className="card">
@@ -134,8 +146,20 @@ export function NewSpecies() {
 
 // ---------------------------------------------------------------------------------- form
 
-type ProfileDraft = { ranges: Record<RangeMetric, [string, string]>; fertilize_every_days: string; light: string; notes: string };
-type Draft = { common: string; latin: string; kind: string; icon: PlantIconName; stages: string[]; profiles: Record<string, ProfileDraft> };
+type ProfileDraft = {
+  ranges: Record<RangeMetric, [string, string]>;
+  fertilize_every_days: string;
+  light: string;
+  notes: string;
+};
+type Draft = {
+  common: string;
+  latin: string;
+  kind: string;
+  icon: PlantIconName;
+  stages: string[];
+  profiles: Record<string, ProfileDraft>;
+};
 
 const emptyProfile = (): ProfileDraft => ({
   ranges: Object.fromEntries(RANGE_METRICS.map((m) => [m, ["", ""]])) as ProfileDraft["ranges"],
@@ -217,7 +241,11 @@ function SpeciesForm({ existing }: { existing?: SpeciesView }) {
         const firstIssue = parsed.success ? null : parsed.error.issues[0];
         return (
           <>
-            <TextField label={strings.species.commonName} value={d.common} onChange={(common) => set({ ...d, common })} />
+            <TextField
+              label={strings.species.commonName}
+              value={d.common}
+              onChange={(common) => set({ ...d, common })}
+            />
             <TextField label={strings.species.latinName} value={d.latin} onChange={(latin) => set({ ...d, latin })} />
             <IconPicker value={d.icon} onChange={(icon) => set({ ...d, icon })} />
             <SelectField label={strings.species.kind} value={d.kind} onChange={(kind) => set({ ...d, kind })}>
@@ -235,7 +263,10 @@ function SpeciesForm({ existing }: { existing?: SpeciesView }) {
                     type="checkbox"
                     checked={d.stages.includes(stage)}
                     onChange={(e) =>
-                      set({ ...d, stages: e.target.checked ? [...d.stages, stage] : d.stages.filter((x) => x !== stage) })
+                      set({
+                        ...d,
+                        stages: e.target.checked ? [...d.stages, stage] : d.stages.filter((x) => x !== stage),
+                      })
                     }
                   />
                   <span>{strings.stages[stage]}</span>
@@ -268,7 +299,13 @@ function IconPicker({ value, onChange }: { value: PlantIconName; onChange: (v: P
       <legend>{strings.species.icon}</legend>
       <div className="icon-picker">
         {PLANT_ICONS.map((i) => (
-          <button key={i} type="button" aria-pressed={i === value} aria-label={strings.species.icons[i]} onClick={() => onChange(i)}>
+          <button
+            key={i}
+            type="button"
+            aria-pressed={i === value}
+            aria-label={strings.species.icons[i]}
+            onClick={() => onChange(i)}
+          >
             <PlantGlyph name={i} />
           </button>
         ))}

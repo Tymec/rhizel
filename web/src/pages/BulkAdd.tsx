@@ -26,9 +26,12 @@ export function BulkAdd() {
   const navigate = useNavigate();
   const qc = useQueryClient();
   const toast = useToast();
-  const preview = useMutation({ mutationFn: (t: string) => apiFetch<Preview>("/api/plants/import/preview", { method: "POST", json: { text: t } }) });
+  const preview = useMutation({
+    mutationFn: (t: string) => apiFetch<Preview>("/api/plants/import/preview", { method: "POST", json: { text: t } }),
+  });
   const commit = useMutation({
-    mutationFn: (t: string) => apiFetch<{ created: number }>("/api/plants/import", { method: "POST", json: { text: t } }),
+    mutationFn: (t: string) =>
+      apiFetch<{ created: number }>("/api/plants/import", { method: "POST", json: { text: t } }),
     onSuccess: (r) => {
       invalidatePlaces(qc);
       toast.show(strings.bulk.imported(r.created));
@@ -74,7 +77,12 @@ export function BulkAdd() {
         <Icon name="plus" />
         {fileName ? strings.bulk.fileChosen(fileName) : strings.bulk.chooseFile}
       </label>
-      <button type="button" className="button-soft" disabled={!text.trim() || preview.isPending} onClick={() => preview.mutate(text)}>
+      <button
+        type="button"
+        className="button-soft"
+        disabled={!text.trim() || preview.isPending}
+        onClick={() => preview.mutate(text)}
+      >
         {strings.bulk.preview}
       </button>
       {preview.error && (
@@ -135,7 +143,12 @@ export function BulkAdd() {
         </p>
       )}
       {p && (
-        <button type="button" className="button-main" disabled={!clean || commit.isPending} onClick={() => commit.mutate(text)}>
+        <button
+          type="button"
+          className="button-main"
+          disabled={!clean || commit.isPending}
+          onClick={() => commit.mutate(text)}
+        >
           {strings.bulk.importN(p.rows.length)}
         </button>
       )}

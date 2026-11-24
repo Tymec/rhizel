@@ -1,12 +1,12 @@
 import { type HarvestInput, type HarvestPatch, harvestStats, recordHarvestIds } from "@hydrocore/shared";
 import { and, asc, desc, eq, inArray, isNotNull, isNull, lt, sql } from "drizzle-orm";
+import { JOURNAL_PURGE, withActor } from "../activity/context.js";
+import { changes, placeOf, record } from "../activity/record.js";
 import type { Db } from "../db/client.js";
 import { harvest, healthIssue, healthScore, journalEntry, plant, treatment } from "../db/schema.js";
 import { ConflictError, HttpError, NotFoundError } from "../errors.js";
-import type { Executor } from "../places/service.js";
-import { JOURNAL_PURGE, withActor } from "../activity/context.js";
-import { changes, placeOf, record } from "../activity/record.js";
 import { deleteOwnedPhotos, removePhotoFiles } from "../photos/store.js";
+import type { Executor } from "../places/service.js";
 
 const when = (at?: string) => (at ? new Date(at) : new Date());
 
@@ -20,7 +20,10 @@ export async function assertPlant(tx: Executor, id: string): Promise<void> {
 export async function plantTarget(tx: Executor, plantId: string) {
   const [p] = await tx.select({ id: plant.id, name: plant.name }).from(plant).where(eq(plant.id, plantId));
   if (!p) throw new NotFoundError("No such plant");
-  return { target: { type: "plant", id: p.id, label: p.name }, placeId: await placeOf(tx, { type: "plant", id: p.id }) };
+  return {
+    target: { type: "plant", id: p.id, label: p.name },
+    placeId: await placeOf(tx, { type: "plant", id: p.id }),
+  };
 }
 
 const snippet = (text: string) => (text.length > 80 ? `${text.slice(0, 79)}…` : text);
@@ -38,7 +41,12 @@ async function findIssue(tx: Executor, plantId: string, issueId: string) {
 
 /** Per-fruit weights win: count and total weight are derived from them. */
 function amounts(input: Pick<HarvestInput, "count" | "weight_g" | "fruits_g">) {
-  if (input.fruits_g) return { count: input.fruits_g.length, weightG: input.fruits_g.reduce((a, b) => a + b, 0), fruitsG: input.fruits_g };
+  if (input.fruits_g)
+    return {
+      count: input.fruits_g.length,
+      weightG: input.fruits_g.reduce((a, b) => a + b, 0),
+      fruitsG: input.fruits_g,
+    };
   return { count: input.count ?? null, weightG: input.weight_g ?? null, fruitsG: null };
 }
 
@@ -54,23 +62,45 @@ const harvestView = (r: typeof harvest.$inferSelect) => ({
 
 /** Record flags for all of a plant's harvests (a record beats every earlier fruit). */
 export async function harvestRecords(db: Executor, plantId: string): Promise<Set<string>> {
-  const rows = await db.select({ id: harvest.id, time: harvest.time, fruitsG: harvest.fruitsG }).from(harvest).where(eq(harvest.plantId, plantId));
+  const rows = await db
+    .select({ id: harvest.id, time: harvest.time, fruitsG: harvest.fruitsG })
+    .from(harvest)
+    .where(eq(harvest.plantId, plantId));
   return recordHarvestIds(rows.map((r) => ({ id: r.id, time: r.time.toISOString(), fruits_g: r.fruitsG })));
 }
 
-export async function addHarvest(db: Db, plantId: string, input: HarvestInput): Promise<{ id: string; record: boolean }> {
+export async function addHarvest(
+  db: Db,
+  plantId: string,
+  input: HarvestInput,
+): Promise<{ id: string; record: boolean }> {
   return db.transaction(async (tx) => {
     const at = await plantTarget(tx, plantId);
-    const values = { plantId, time: when(input.at), ...amounts(input), quality: input.quality ?? null, note: input.note?.trim() || null };
+    const values = {
+      plantId,
+      time: when(input.at),
+      ...amounts(input),
+      quality: input.quality ?? null,
+      note: input.note?.trim() || null,
+    };
     const [row] = await tx.insert(harvest).values(values).returning({ id: harvest.id });
-    await record(tx, { action: "harvest.add", ...at, entry: { type: "harvest", id: row!.id }, data: { count: values.count, weight_g: values.weightG } });
+    await record(tx, {
+      action: "harvest.add",
+      ...at,
+      entry: { type: "harvest", id: row!.id },
+      data: { count: values.count, weight_g: values.weightG },
+    });
     return { id: row!.id, record: (await harvestRecords(tx, plantId)).has(row!.id) };
   });
 }
 
 export async function patchHarvest(db: Db, plantId: string, harvestId: string, input: HarvestPatch) {
   return db.transaction(async (tx) => {
-    const [old] = await tx.select().from(harvest).where(and(eq(harvest.id, harvestId), eq(harvest.plantId, plantId))).for("update");
+    const [old] = await tx
+      .select()
+      .from(harvest)
+      .where(and(eq(harvest.id, harvestId), eq(harvest.plantId, plantId)))
+      .for("update");
     if (!old) throw new NotFoundError("No such harvest");
     // New fruit weights replace everything; a new count or weight drops the old per-fruit list.
     const next = input.fruits_g
@@ -78,7 +108,8 @@ export async function patchHarvest(db: Db, plantId: string, harvestId: string, i
       : input.count !== undefined || input.weight_g !== undefined
         ? { count: input.count ?? old.count, weightG: input.weight_g ?? old.weightG, fruitsG: null }
         : { count: old.count, weightG: old.weightG, fruitsG: old.fruitsG };
-    if (next.count === null && next.weightG === null) throw new HttpError(400, "invalid_input", "Enter a count or a weight");
+    if (next.count === null && next.weightG === null)
+      throw new HttpError(400, "invalid_input", "Enter a count or a weight");
     const [row] = await tx
       .update(harvest)
       .set({
@@ -89,18 +120,39 @@ export async function patchHarvest(db: Db, plantId: string, harvestId: string, i
       })
       .where(eq(harvest.id, old.id))
       .returning();
-    const diff = changes(harvestView(old), harvestView(row!), ["time", "count", "weight_g", "fruits_g", "quality", "note"]);
-    if (diff) await record(tx, { action: "harvest.update", ...(await plantTarget(tx, plantId)), entry: { type: "harvest", id: old.id }, data: { changes: diff } });
+    const diff = changes(harvestView(old), harvestView(row!), [
+      "time",
+      "count",
+      "weight_g",
+      "fruits_g",
+      "quality",
+      "note",
+    ]);
+    if (diff)
+      await record(tx, {
+        action: "harvest.update",
+        ...(await plantTarget(tx, plantId)),
+        entry: { type: "harvest", id: old.id },
+        data: { changes: diff },
+      });
     return { ...harvestView(row!), record: (await harvestRecords(tx, plantId)).has(old.id) };
   });
 }
 
 export async function deleteHarvest(db: Db, plantId: string, harvestId: string): Promise<void> {
   await db.transaction(async (tx) => {
-    const rows = await tx.delete(harvest).where(and(eq(harvest.id, harvestId), eq(harvest.plantId, plantId))).returning();
+    const rows = await tx
+      .delete(harvest)
+      .where(and(eq(harvest.id, harvestId), eq(harvest.plantId, plantId)))
+      .returning();
     if (!rows.length) throw new NotFoundError("No such harvest");
     const h = rows[0]!;
-    await record(tx, { action: "harvest.delete", ...(await plantTarget(tx, plantId)), entry: { type: "harvest", id: h.id }, data: { count: h.count, weight_g: h.weightG, time: h.time.toISOString() } });
+    await record(tx, {
+      action: "harvest.delete",
+      ...(await plantTarget(tx, plantId)),
+      entry: { type: "harvest", id: h.id },
+      data: { count: h.count, weight_g: h.weightG, time: h.time.toISOString() },
+    });
   });
 }
 
@@ -124,26 +176,53 @@ export async function addHealthIssue(
     const at = await plantTarget(tx, plantId);
     const [row] = await tx
       .insert(healthIssue)
-      .values({ plantId, kind: input.kind, name: input.name, severity: input.severity, startedAt: when(input.started_at), note: input.note?.trim() || null })
+      .values({
+        plantId,
+        kind: input.kind,
+        name: input.name,
+        severity: input.severity,
+        startedAt: when(input.started_at),
+        note: input.note?.trim() || null,
+      })
       .returning({ id: healthIssue.id });
-    await record(tx, { action: "health_issue.add", ...at, entry: { type: "health_issue", id: row!.id }, data: { kind: input.kind, name: input.name, severity: input.severity } });
+    await record(tx, {
+      action: "health_issue.add",
+      ...at,
+      entry: { type: "health_issue", id: row!.id },
+      data: { kind: input.kind, name: input.name, severity: input.severity },
+    });
     return row!;
   });
 }
 
-export async function addTreatment(db: Db, plantId: string, issueId: string, input: { at?: string; what: string; note?: string }): Promise<{ id: string }> {
+export async function addTreatment(
+  db: Db,
+  plantId: string,
+  issueId: string,
+  input: { at?: string; what: string; note?: string },
+): Promise<{ id: string }> {
   return db.transaction(async (tx) => {
     const issue = await findIssue(tx, plantId, issueId);
     const [row] = await tx
       .insert(treatment)
       .values({ healthIssueId: issueId, time: when(input.at), what: input.what, note: input.note?.trim() || null })
       .returning({ id: treatment.id });
-    await record(tx, { action: "treatment.add", ...(await plantTarget(tx, plantId)), entry: { type: "treatment", id: row!.id }, data: { issue: issue.name, what: input.what } });
+    await record(tx, {
+      action: "treatment.add",
+      ...(await plantTarget(tx, plantId)),
+      entry: { type: "treatment", id: row!.id },
+      data: { issue: issue.name, what: input.what },
+    });
     return row!;
   });
 }
 
-export async function resolveIssue(db: Db, plantId: string, issueId: string, at?: string): Promise<{ id: string; resolved_at: string }> {
+export async function resolveIssue(
+  db: Db,
+  plantId: string,
+  issueId: string,
+  at?: string,
+): Promise<{ id: string; resolved_at: string }> {
   return db.transaction(async (tx) => {
     const [row] = await tx
       .update(healthIssue)
@@ -155,7 +234,12 @@ export async function resolveIssue(db: Db, plantId: string, issueId: string, at?
       throw new ConflictError("This issue is already resolved");
     }
     const issue = await findIssue(tx, plantId, issueId);
-    await record(tx, { action: "health_issue.resolve", ...(await plantTarget(tx, plantId)), entry: { type: "health_resolved", id: row.id }, data: { name: issue.name } });
+    await record(tx, {
+      action: "health_issue.resolve",
+      ...(await plantTarget(tx, plantId)),
+      entry: { type: "health_resolved", id: row.id },
+      data: { name: issue.name },
+    });
     return { id: row.id, resolved_at: row.resolvedAt!.toISOString() };
   });
 }
@@ -185,18 +269,34 @@ export async function listHealthIssues(db: Db, plantId: string) {
   }));
 }
 
-export async function addHealthScore(db: Db, plantId: string, input: { score: number; at?: string }): Promise<{ id: string }> {
+export async function addHealthScore(
+  db: Db,
+  plantId: string,
+  input: { score: number; at?: string },
+): Promise<{ id: string }> {
   return db.transaction(async (tx) => {
     const at = await plantTarget(tx, plantId);
-    const [row] = await tx.insert(healthScore).values({ plantId, score: input.score, time: when(input.at) }).returning({ id: healthScore.id });
-    await record(tx, { action: "health_score.add", ...at, entry: { type: "health_score", id: row!.id }, data: { score: input.score } });
+    const [row] = await tx
+      .insert(healthScore)
+      .values({ plantId, score: input.score, time: when(input.at) })
+      .returning({ id: healthScore.id });
+    await record(tx, {
+      action: "health_score.add",
+      ...at,
+      entry: { type: "health_score", id: row!.id },
+      data: { score: input.score },
+    });
     return row!;
   });
 }
 
 export async function listHealthScores(db: Db, plantId: string) {
   await assertPlant(db, plantId);
-  const rows = await db.select().from(healthScore).where(eq(healthScore.plantId, plantId)).orderBy(asc(healthScore.time));
+  const rows = await db
+    .select()
+    .from(healthScore)
+    .where(eq(healthScore.plantId, plantId))
+    .orderBy(asc(healthScore.time));
   return rows.map((r) => ({ time: r.time.toISOString(), score: r.score }));
 }
 
@@ -213,7 +313,13 @@ export async function patchJournal(db: Db, plantId: string, entryId: string, inp
     const [row] = Object.keys(set).length ? await tx.update(journalEntry).set(set).where(where).returning() : [old];
     const view = (j: typeof old) => ({ time: j.time.toISOString(), text: j.text });
     const diff = changes(view(old), view(row!), ["time", "text"]);
-    if (diff) await record(tx, { action: "journal.update", ...(await plantTarget(tx, plantId)), entry: { type: "journal", id: old.id }, data: { changes: diff } });
+    if (diff)
+      await record(tx, {
+        action: "journal.update",
+        ...(await plantTarget(tx, plantId)),
+        entry: { type: "journal", id: old.id },
+        data: { changes: diff },
+      });
     return { id: row!.id, time: row!.time.toISOString(), text: row!.text };
   });
 }
@@ -230,7 +336,12 @@ export async function deleteJournal(db: Db, photoDir: string, plantId: string, e
       .where(and(eq(journalEntry.id, entryId), eq(journalEntry.plantId, plantId), isNull(journalEntry.deletedAt)))
       .returning();
     if (!rows.length) throw new NotFoundError("No such journal entry");
-    await record(tx, { action: "journal.delete", ...(await plantTarget(tx, plantId)), entry: { type: "journal", id: rows[0]!.id }, data: { text: snippet(rows[0]!.text) } });
+    await record(tx, {
+      action: "journal.delete",
+      ...(await plantTarget(tx, plantId)),
+      entry: { type: "journal", id: rows[0]!.id },
+      data: { text: snippet(rows[0]!.text) },
+    });
   });
   await withActor(JOURNAL_PURGE, () => purgeDeletedJournal(db, photoDir, new Date(Date.now() - JOURNAL_UNDO_MS)));
 }
@@ -243,43 +354,83 @@ export async function restoreJournal(db: Db, plantId: string, entryId: string): 
       .where(and(eq(journalEntry.id, entryId), eq(journalEntry.plantId, plantId), isNotNull(journalEntry.deletedAt)))
       .returning();
     if (!rows.length) throw new NotFoundError("No such deleted journal entry");
-    await record(tx, { action: "journal.restore", ...(await plantTarget(tx, plantId)), entry: { type: "journal", id: rows[0]!.id }, data: { text: snippet(rows[0]!.text) } });
+    await record(tx, {
+      action: "journal.restore",
+      ...(await plantTarget(tx, plantId)),
+      entry: { type: "journal", id: rows[0]!.id },
+      data: { text: snippet(rows[0]!.text) },
+    });
   });
 }
 
 /** Removes entries deleted before `before`, their photo rows, then their files (after the commit). */
 export async function purgeDeletedJournal(db: Db, photoDir: string, before: Date): Promise<void> {
   const files = await db.transaction(async (tx) => {
-    const rows = await tx.delete(journalEntry).where(lt(journalEntry.deletedAt, before)).returning({ id: journalEntry.id });
+    const rows = await tx
+      .delete(journalEntry)
+      .where(lt(journalEntry.deletedAt, before))
+      .returning({ id: journalEntry.id });
     if (!rows.length) return [];
     await record(tx, { action: "journal.purge", data: { count: rows.length } });
-    return deleteOwnedPhotos(tx, "journal", rows.map((r) => r.id));
+    return deleteOwnedPhotos(
+      tx,
+      "journal",
+      rows.map((r) => r.id),
+    );
   });
   await removePhotoFiles(photoDir, files);
 }
 
 export async function deleteHealthScore(db: Db, plantId: string, scoreId: string): Promise<void> {
   await db.transaction(async (tx) => {
-    const rows = await tx.delete(healthScore).where(and(eq(healthScore.id, scoreId), eq(healthScore.plantId, plantId))).returning();
+    const rows = await tx
+      .delete(healthScore)
+      .where(and(eq(healthScore.id, scoreId), eq(healthScore.plantId, plantId)))
+      .returning();
     if (!rows.length) throw new NotFoundError("No such health score");
-    await record(tx, { action: "health_score.delete", ...(await plantTarget(tx, plantId)), entry: { type: "health_score", id: scoreId }, data: { score: rows[0]!.score } });
+    await record(tx, {
+      action: "health_score.delete",
+      ...(await plantTarget(tx, plantId)),
+      entry: { type: "health_score", id: scoreId },
+      data: { score: rows[0]!.score },
+    });
   });
 }
 
 export async function deleteTreatment(db: Db, plantId: string, issueId: string, treatmentId: string): Promise<void> {
   await db.transaction(async (tx) => {
     const issue = await findIssue(tx, plantId, issueId);
-    const rows = await tx.delete(treatment).where(and(eq(treatment.id, treatmentId), eq(treatment.healthIssueId, issueId))).returning();
+    const rows = await tx
+      .delete(treatment)
+      .where(and(eq(treatment.id, treatmentId), eq(treatment.healthIssueId, issueId)))
+      .returning();
     if (!rows.length) throw new NotFoundError("No such treatment");
-    await record(tx, { action: "treatment.delete", ...(await plantTarget(tx, plantId)), entry: { type: "treatment", id: treatmentId }, data: { issue: issue.name, what: rows[0]!.what } });
+    await record(tx, {
+      action: "treatment.delete",
+      ...(await plantTarget(tx, plantId)),
+      entry: { type: "treatment", id: treatmentId },
+      data: { issue: issue.name, what: rows[0]!.what },
+    });
   });
 }
 
-export async function addJournal(db: Db, plantId: string, input: { at?: string; text: string }): Promise<{ id: string }> {
+export async function addJournal(
+  db: Db,
+  plantId: string,
+  input: { at?: string; text: string },
+): Promise<{ id: string }> {
   return db.transaction(async (tx) => {
     const at = await plantTarget(tx, plantId);
-    const [row] = await tx.insert(journalEntry).values({ plantId, time: when(input.at), text: input.text }).returning({ id: journalEntry.id });
-    await record(tx, { action: "journal.add", ...at, entry: { type: "journal", id: row!.id }, data: { text: snippet(input.text) } });
+    const [row] = await tx
+      .insert(journalEntry)
+      .values({ plantId, time: when(input.at), text: input.text })
+      .returning({ id: journalEntry.id });
+    await record(tx, {
+      action: "journal.add",
+      ...at,
+      entry: { type: "journal", id: row!.id },
+      data: { text: snippet(input.text) },
+    });
     return row!;
   });
 }

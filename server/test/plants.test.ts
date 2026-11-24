@@ -16,7 +16,12 @@ afterAll(async () => {
 });
 
 function api(method: "GET" | "POST" | "PATCH" | "PUT", url: string, payload?: unknown) {
-  return t.app.inject({ method, url, headers: { cookie: t.cookie }, ...(payload === undefined ? {} : { payload: payload as object }) });
+  return t.app.inject({
+    method,
+    url,
+    headers: { cookie: t.cookie },
+    ...(payload === undefined ? {} : { payload: payload as object }),
+  });
 }
 
 const grid = (rows: number, cols: number) => ({ type: "grid", rows, cols, pitch_mm: 125, pot_mm: 50, margin_mm: 20 });
@@ -68,7 +73,13 @@ describe("creating plants", () => {
       status: "alive",
       acquired_at: "2026-04-01",
       stage: { stage: "germinating", since: "2026-04-01T00:00:00.000Z" },
-      placement: { type: "vessel", vessel_id: v.id, vessel_name: "Cube tray", location_id: room, since: "2026-04-01T00:00:00.000Z" },
+      placement: {
+        type: "vessel",
+        vessel_id: v.id,
+        vessel_name: "Cube tray",
+        location_id: room,
+        since: "2026-04-01T00:00:00.000Z",
+      },
       photo_thumb: null,
     });
     expect((await api("GET", `/api/plants/${p.id}`)).json()).toEqual(p);
@@ -109,7 +120,12 @@ describe("creating plants", () => {
 
   it("links a cutting to its mother plant", async () => {
     const mother = await createPlant({ name: "Mother", species_id: "monstera-deliciosa", origin: "bought" });
-    const p = await createPlant({ name: "Child", species_id: "monstera-deliciosa", origin: "cutting", parent_plant_id: mother.id });
+    const p = await createPlant({
+      name: "Child",
+      species_id: "monstera-deliciosa",
+      origin: "cutting",
+      parent_plant_id: mother.id,
+    });
     expect(p.parent_plant_id).toBe(mother.id);
   });
 
@@ -145,7 +161,9 @@ describe("placing", () => {
   });
 
   it("404s a target that doesn't exist", async () => {
-    expect((await api("POST", "/api/plants", pepper({ target: { type: "site", id: crypto.randomUUID() } }))).statusCode).toBe(404);
+    expect(
+      (await api("POST", "/api/plants", pepper({ target: { type: "site", id: crypto.randomUUID() } }))).statusCode,
+    ).toBe(404);
   });
 
   it("moving to a site closes the vessel placement and reports the empty vessel", async () => {
@@ -156,7 +174,13 @@ describe("placing", () => {
     expect(res.statusCode, res.body).toBe(200);
     const body = res.json();
     expect(body.emptied_vessel).toEqual({ id: v.id, name: "Lonely tray" });
-    expect(body.plant.placement).toMatchObject({ type: "site", site_key: "R1C2", system_id: box.id, system_name: "Eurobox", location_id: room });
+    expect(body.plant.placement).toMatchObject({
+      type: "site",
+      site_key: "R1C2",
+      system_id: box.id,
+      system_name: "Eurobox",
+      location_id: room,
+    });
     expect((await api("GET", `/api/vessels/${v.id}`)).json().plant_count).toBe(0);
   });
 
@@ -171,7 +195,9 @@ describe("placing", () => {
   it("refuses a move dated before the current placement", async () => {
     const v = await vessel();
     const p = await createPlant(pepper({ target: { type: "vessel", id: v.id }, acquired_at: "2026-04-01" }));
-    expect((await api("POST", `/api/plants/${p.id}/move`, { target: null, at: "2026-03-01T00:00:00Z" })).statusCode).toBe(400);
+    expect(
+      (await api("POST", `/api/plants/${p.id}/move`, { target: null, at: "2026-03-01T00:00:00Z" })).statusCode,
+    ).toBe(400);
   });
 
   it("a grid spot holds one plant", async () => {
@@ -187,7 +213,12 @@ describe("listing", () => {
     const box = await eurobox(room2);
     const v = await vessel("Living tray", room2);
     const a = await createPlant(pepper({ name: "A pepper", target: site(box, "R1C1") }));
-    const b = await createPlant({ name: "B monstera", species_id: "monstera-deliciosa", origin: "cutting", target: { type: "vessel", id: v.id } });
+    const b = await createPlant({
+      name: "B monstera",
+      species_id: "monstera-deliciosa",
+      origin: "cutting",
+      target: { type: "vessel", id: v.id },
+    });
     const c = await createPlant(pepper({ name: "C dead", target: site(box, "R1C2") }));
     expect((await api("POST", `/api/plants/${c.id}/end`, { status: "dead" })).statusCode).toBe(200);
 
@@ -205,7 +236,12 @@ describe("listing", () => {
 
 describe("stages", () => {
   it("stage must belong to the species", async () => {
-    const m = await createPlant({ name: "Monstera", species_id: "monstera-deliciosa", origin: "bought", acquired_at: "2026-04-01" });
+    const m = await createPlant({
+      name: "Monstera",
+      species_id: "monstera-deliciosa",
+      origin: "bought",
+      acquired_at: "2026-04-01",
+    });
     const res = await api("POST", `/api/plants/${m.id}/stage`, { stage: "fruiting" });
     expect(res.statusCode).toBe(400);
     const early = await api("POST", `/api/plants/${m.id}/stage`, { stage: "dormant", at: "2026-03-01T12:00:00Z" });
@@ -220,14 +256,22 @@ describe("stages", () => {
     const res = await api("PATCH", `/api/plants/${p.id}`, { species_id: "monstera-deliciosa" });
     expect(res.statusCode).toBe(400);
     expect(res.json().error.message).toBe("fruiting isn't a stage of Monstera");
-    const ok = await api("PATCH", `/api/plants/${p.id}`, { species_id: "capsicum-chinense", cultivar: "Habanero", name: "Hot one" });
+    const ok = await api("PATCH", `/api/plants/${p.id}`, {
+      species_id: "capsicum-chinense",
+      cultivar: "Habanero",
+      name: "Hot one",
+    });
     expect(ok.json()).toMatchObject({ species: { id: "capsicum-chinense" }, cultivar: "Habanero", name: "Hot one" });
   });
 
   it("care overrides only take the species' stages", async () => {
     const p = await createPlant(pepper());
-    expect((await api("PATCH", `/api/plants/${p.id}`, { care_overrides: { dormant: { ec: [1, 2] } } })).statusCode).toBe(400);
-    const ok = await api("PATCH", `/api/plants/${p.id}`, { care_overrides: { fruiting: { ec: [2, 2.2] }, default: { ph: [6, 6.2] } } });
+    expect(
+      (await api("PATCH", `/api/plants/${p.id}`, { care_overrides: { dormant: { ec: [1, 2] } } })).statusCode,
+    ).toBe(400);
+    const ok = await api("PATCH", `/api/plants/${p.id}`, {
+      care_overrides: { fruiting: { ec: [2, 2.2] }, default: { ph: [6, 6.2] } },
+    });
     expect(ok.json().care_overrides).toEqual({ fruiting: { ec: [2, 2.2] }, default: { ph: [6, 6.2] } });
   });
 });

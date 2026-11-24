@@ -30,7 +30,10 @@ function roveRadios(e: React.KeyboardEvent<HTMLElement>) {
 }
 
 /** Load the picker's rooms from the cached lists. */
-export function usePickerRooms(current: PlacementTarget | null, reserved?: Record<string, string>): PickerRoom[] | undefined {
+export function usePickerRooms(
+  current: PlacementTarget | null,
+  reserved?: Record<string, string>,
+): PickerRoom[] | undefined {
   const locations = useLocations();
   const systems = useSystems();
   const vessels = useVessels();
@@ -41,7 +44,15 @@ export function usePickerRooms(current: PlacementTarget | null, reserved?: Recor
   return useMemo(
     () =>
       locations.data && systems.data && vessels.data && plants.data
-        ? buildPicker({ locations: locations.data, systems: systems.data, vessels: vessels.data, plants: plants.data, iconOf, current, reserved })
+        ? buildPicker({
+            locations: locations.data,
+            systems: systems.data,
+            vessels: vessels.data,
+            plants: plants.data,
+            iconOf,
+            current,
+            reserved,
+          })
         : undefined,
     [locations.data, systems.data, vessels.data, plants.data, iconOf, current, reservedKey],
   );
@@ -63,7 +74,8 @@ export function SpotPicker({ value, onChange, current = null, reserved, label }:
   const roomSel = known ?? at?.room.id ?? NONE;
   const room = rooms.find((r) => r.id === roomSel);
   // Only a card the user tapped, or the one holding the value, counts as chosen: a highlighted card always means "this is where it goes".
-  const container = room?.containers.find((c) => c.id === containerId) ?? (at?.room.id === room?.id ? at?.container : undefined);
+  const container =
+    room?.containers.find((c) => c.id === containerId) ?? (at?.room.id === room?.id ? at?.container : undefined);
 
   const pickRoom = (id: string) => {
     setRoomId(id);
@@ -83,12 +95,27 @@ export function SpotPicker({ value, onChange, current = null, reserved, label }:
         <p className="step-h">{strings.picker.room}</p>
         <div className="picker-chips" role="radiogroup" aria-label={strings.picker.room} onKeyDown={roveRadios}>
           {rooms.map((r) => (
-            <button key={r.id} type="button" role="radio" aria-checked={roomSel === r.id} tabIndex={roomSel === r.id ? 0 : -1} className="picker-chip" onClick={() => pickRoom(r.id)}>
+            <button
+              key={r.id}
+              type="button"
+              role="radio"
+              aria-checked={roomSel === r.id}
+              tabIndex={roomSel === r.id ? 0 : -1}
+              className="picker-chip"
+              onClick={() => pickRoom(r.id)}
+            >
               {r.name}
               <span className="picker-chip-count">{r.containers.length}</span>
             </button>
           ))}
-          <button type="button" role="radio" aria-checked={roomSel === NONE} tabIndex={roomSel === NONE ? 0 : -1} className="picker-chip" onClick={() => pickRoom(NONE)}>
+          <button
+            type="button"
+            role="radio"
+            aria-checked={roomSel === NONE}
+            tabIndex={roomSel === NONE ? 0 : -1}
+            className="picker-chip"
+            onClick={() => pickRoom(NONE)}
+          >
             {strings.plants.notPlaced}
           </button>
         </div>
@@ -102,7 +129,15 @@ export function SpotPicker({ value, onChange, current = null, reserved, label }:
           ) : (
             <div className="picker-cards" role="radiogroup" aria-label={strings.picker.system} onKeyDown={roveRadios}>
               {room.containers.map((c, i) => (
-                <button key={c.id} type="button" role="radio" aria-checked={container?.id === c.id} tabIndex={(container ? container.id === c.id : i === 0) ? 0 : -1} className="picker-card" onClick={() => pickContainer(c)}>
+                <button
+                  key={c.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={container?.id === c.id}
+                  tabIndex={(container ? container.id === c.id : i === 0) ? 0 : -1}
+                  className="picker-card"
+                  onClick={() => pickContainer(c)}
+                >
                   <MiniDots c={c} />
                   <span className="picker-card-text">
                     <b className="ellipsis">{c.name}</b>
@@ -119,10 +154,18 @@ export function SpotPicker({ value, onChange, current = null, reserved, label }:
         <div>
           <p className="step-h">{strings.picker.spot(container.name)}</p>
           <div className="picker-lid">
-            <div className="picker-holes" role="radiogroup" aria-label={strings.picker.spot(container.name)} onKeyDown={roveRadios} style={{ gridTemplateColumns: `repeat(${container.grid.cols}, var(--hole-cell))` }}>
+            <div
+              className="picker-holes"
+              role="radiogroup"
+              aria-label={strings.picker.spot(container.name)}
+              onKeyDown={roveRadios}
+              style={{ gridTemplateColumns: `repeat(${container.grid.cols}, var(--hole-cell))` }}
+            >
               {container.spots.map((s) => {
                 const target: PlacementTarget = { type: "site", id: s.siteId };
-                const stop = container.spots.some((x) => isValue({ type: "site", id: x.siteId })) ? isValue(target) : s === container.spots.find((x) => x.state !== "taken");
+                const stop = container.spots.some((x) => isValue({ type: "site", id: x.siteId }))
+                  ? isValue(target)
+                  : s === container.spots.find((x) => x.state !== "taken");
                 const picked = isValue(target) && s.state !== "here";
                 const state = picked ? "pick" : s.state;
                 return (
@@ -141,12 +184,18 @@ export function SpotPicker({ value, onChange, current = null, reserved, label }:
                       {s.state === "taken" && s.occupant ? (
                         <PlantGlyph name={s.occupant.icon} size={26} />
                       ) : s.state === "here" ? (
-                        s.occupant ? <PlantGlyph name={s.occupant.icon} size={26} /> : <Icon name="plants" size={24} />
+                        s.occupant ? (
+                          <PlantGlyph name={s.occupant.icon} size={26} />
+                        ) : (
+                          <Icon name="plants" size={24} />
+                        )
                       ) : picked ? (
                         <Icon name="check" size={26} />
                       ) : null}
                     </span>
-                    <span className="picker-hole-name ellipsis">{s.state === "here" ? strings.picker.hereNow : s.state === "taken" ? s.occupant?.name : s.label}</span>
+                    <span className="picker-hole-name ellipsis">
+                      {s.state === "here" ? strings.picker.hereNow : s.state === "taken" ? s.occupant?.name : s.label}
+                    </span>
                     {s.state !== "free" && <span className="picker-hole-spot">{s.label}</span>}
                   </button>
                 );

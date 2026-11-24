@@ -28,7 +28,16 @@ type Props = {
 export function CareSheet({ open, scope, kind, place, text, prefill, onClose, onSubmit }: Props) {
   return (
     <Sheet open={open} title={kindLabel(kind, text)} sub={place} onClose={onClose}>
-      {open && <CareForm scope={scope} kind={kind} label={kindLabel(kind, text)} prefill={prefill} onClose={onClose} onSubmit={onSubmit} />}
+      {open && (
+        <CareForm
+          scope={scope}
+          kind={kind}
+          label={kindLabel(kind, text)}
+          prefill={prefill}
+          onClose={onClose}
+          onSubmit={onSubmit}
+        />
+      )}
     </Sheet>
   );
 }
@@ -43,14 +52,34 @@ const lastProduct = () => {
 };
 
 type Metric = "ph" | "ec" | "water_c";
-const METRIC: Record<Metric, { step: number; min: number; max: number; fallback: number; decimals: 0 | 1; unit?: string }> = {
+const METRIC: Record<
+  Metric,
+  { step: number; min: number; max: number; fallback: number; decimals: 0 | 1; unit?: string }
+> = {
   ph: { step: 0.1, min: 3, max: 9, fallback: 6.0, decimals: 1 },
   ec: { step: 0.1, min: 0, max: 5, fallback: 1.5, decimals: 1, unit: "mS/cm" },
   water_c: { step: 0.5, min: 5, max: 35, fallback: 20, decimals: 1, unit: "°C" },
 };
 
-function CareForm({ scope, kind, label, prefill, onClose, onSubmit }: { scope: Scope; kind: CareKind; label: string; prefill?: Props["prefill"]; onClose: () => void; onSubmit: Props["onSubmit"] }) {
-  const latest = useLatestReadings(scope, kind === "reading" || kind === "reservoir_change" || kind === "ph_adjust" || kind === "ec_adjust");
+function CareForm({
+  scope,
+  kind,
+  label,
+  prefill,
+  onClose,
+  onSubmit,
+}: {
+  scope: Scope;
+  kind: CareKind;
+  label: string;
+  prefill?: Props["prefill"];
+  onClose: () => void;
+  onSubmit: Props["onSubmit"];
+}) {
+  const latest = useLatestReadings(
+    scope,
+    kind === "reading" || kind === "reservoir_change" || kind === "ph_adjust" || kind === "ec_adjust",
+  );
   const lastTopUp = useCareLog(scope, "top_up", kind === "top_up");
   const prevLitres = Number(lastTopUp.data?.[0]?.data.litres) || undefined;
   // A nutrient change refills the whole reservoir (plan 3 Task 7).
@@ -59,7 +88,11 @@ function CareForm({ scope, kind, label, prefill, onClose, onSubmit }: { scope: S
 
   const [litres, setLitres] = useState<number | null>(null);
   const [values, setValues] = useState<Partial<Record<Metric, number>>>({});
-  const [on, setOn] = useState<Record<Metric, boolean>>({ ph: kind === "reading", ec: kind === "reading", water_c: false });
+  const [on, setOn] = useState<Record<Metric, boolean>>({
+    ph: kind === "reading",
+    ec: kind === "reading",
+    water_c: false,
+  });
   const [product, setProduct] = useState(lastProduct);
   const [ml, setMl] = useState(1);
   const [before, setBefore] = useState<number | null>(null);
@@ -75,14 +108,31 @@ function CareForm({ scope, kind, label, prefill, onClose, onSubmit }: { scope: S
     if (saving) return;
     setSaving(true);
     setError(null);
-    const reading = Object.fromEntries((Object.keys(on) as Metric[]).filter((m) => on[m]).map((m) => [m, metricValue(m)]));
+    const reading = Object.fromEntries(
+      (Object.keys(on) as Metric[]).filter((m) => on[m]).map((m) => [m, metricValue(m)]),
+    );
     let v: CareValues;
     if (kind === "reading") v = { reading };
     else if (kind === "top_up") v = { data: { litres: litresValue } };
-    else if (kind === "reservoir_change") v = { data: { litres: litresValue, ...(on.ph && { ph_after: metricValue("ph") }), ...(on.ec && { ec_after: metricValue("ec") }) } };
+    else if (kind === "reservoir_change")
+      v = {
+        data: {
+          litres: litresValue,
+          ...(on.ph && { ph_after: metricValue("ph") }),
+          ...(on.ec && { ec_after: metricValue("ec") }),
+        },
+      };
     else {
-      const [b, a] = adjustMetric === "ph" ? (["ph_before", "ph_after"] as const) : (["ec_before", "ec_after"] as const);
-      v = { data: { ...(product.trim() && { product: product.trim() }), ml, [b]: before ?? metricValue(adjustMetric), ...(after !== null && { [a]: after }) } };
+      const [b, a] =
+        adjustMetric === "ph" ? (["ph_before", "ph_after"] as const) : (["ec_before", "ec_after"] as const);
+      v = {
+        data: {
+          ...(product.trim() && { product: product.trim() }),
+          ml,
+          [b]: before ?? metricValue(adjustMetric),
+          ...(after !== null && { [a]: after }),
+        },
+      };
       try {
         if (product.trim()) localStorage.setItem(PRODUCT_KEY, product.trim());
       } catch {
@@ -100,19 +150,47 @@ function CareForm({ scope, kind, label, prefill, onClose, onSubmit }: { scope: S
   };
 
   const metricToggle = (m: Metric) => (
-    <button key={m} type="button" className="chip-button" aria-pressed={on[m]} onClick={() => setOn({ ...on, [m]: !on[m] })}>
+    <button
+      key={m}
+      type="button"
+      className="chip-button"
+      aria-pressed={on[m]}
+      onClick={() => setOn({ ...on, [m]: !on[m] })}
+    >
       {strings.care[m]}
     </button>
   );
   const metricStepper = (m: Metric, label = strings.care[m]) =>
     on[m] && (
-      <Stepper key={m} id={m} label={label} value={metricValue(m)} onChange={(x) => setValues({ ...values, [m]: x })} step={METRIC[m].step} min={METRIC[m].min} max={METRIC[m].max} decimals={METRIC[m].decimals} unit={METRIC[m].unit} />
+      <Stepper
+        key={m}
+        id={m}
+        label={label}
+        value={metricValue(m)}
+        onChange={(x) => setValues({ ...values, [m]: x })}
+        step={METRIC[m].step}
+        min={METRIC[m].min}
+        max={METRIC[m].max}
+        decimals={METRIC[m].decimals}
+        unit={METRIC[m].unit}
+      />
     );
 
   return (
     <>
       {(kind === "top_up" || kind === "reservoir_change") && (
-        <Stepper id="litres" label={strings.care.litres} value={litresValue} onChange={setLitres} step={0.5} min={0.5} max={500} decimals={1} unit="L" quick={[0.5, 1, 2, 5]} />
+        <Stepper
+          id="litres"
+          label={strings.care.litres}
+          value={litresValue}
+          onChange={setLitres}
+          step={0.5}
+          min={0.5}
+          max={500}
+          decimals={1}
+          unit="L"
+          quick={[0.5, 1, 2, 5]}
+        />
       )}
       {(kind === "reading" || kind === "reservoir_change") && (
         <>
@@ -127,7 +205,18 @@ function CareForm({ scope, kind, label, prefill, onClose, onSubmit }: { scope: S
       {(kind === "ph_adjust" || kind === "ec_adjust") && (
         <>
           <TextField label={strings.care.product} value={product} onChange={setProduct} />
-          <Stepper id="ml" label={strings.care.ml} value={ml} onChange={setMl} step={0.1} min={0.1} max={500} decimals={1} unit="ml" quick={[0.5, 1, 5]} />
+          <Stepper
+            id="ml"
+            label={strings.care.ml}
+            value={ml}
+            onChange={setMl}
+            step={0.1}
+            min={0.1}
+            max={500}
+            decimals={1}
+            unit="ml"
+            quick={[0.5, 1, 5]}
+          />
           <Stepper
             id="before"
             label={adjustMetric === "ph" ? strings.care.phBefore : strings.care.ecBefore}
@@ -155,7 +244,12 @@ function CareForm({ scope, kind, label, prefill, onClose, onSubmit }: { scope: S
           {error}
         </p>
       )}
-      <button type="button" className="button-main" disabled={saving || (kind === "reading" && !on.ph && !on.ec && !on.water_c)} onClick={save}>
+      <button
+        type="button"
+        className="button-main"
+        disabled={saving || (kind === "reading" && !on.ph && !on.ec && !on.water_c)}
+        onClick={save}
+      >
         {strings.care.save(label)}
       </button>
     </>

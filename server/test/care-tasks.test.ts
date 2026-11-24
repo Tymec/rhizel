@@ -16,40 +16,66 @@ beforeAll(async () => {
 });
 afterAll(() => t?.close());
 
-type Task = { id: string; kind: string; scope: { type: string; id: string; name: string; room: string }; due: string; state: string; late_days: number; hint: string | null; source: string };
+type Task = {
+  id: string;
+  kind: string;
+  scope: { type: string; id: string; name: string; room: string };
+  due: string;
+  state: string;
+  late_days: number;
+  hint: string | null;
+  source: string;
+};
 const today = () => todayIn("UTC");
 const daysAgo = (n: number) => new Date(Date.now() - n * 86_400_000);
 const tasks = async (days = 2) => (await ok("GET", `/api/tasks?days=${days}`)) as Task[];
 const forScope = async (id: string, days = 2) => (await tasks(days)).filter((x) => x.scope.id === id);
 /** Make one rule of a scope due `n` days ago (others stay in the future). */
 const makeDue = (scopeId: string, kind: string, lateDays: number, every = 3) =>
-  t.db.update(careRule).set({ everyDays: every, anchorAt: daysAgo(every + lateDays) }).where(and(eq(careRule.scopeId, scopeId), eq(careRule.kind, kind)));
+  t.db
+    .update(careRule)
+    .set({ everyDays: every, anchorAt: daysAgo(every + lateDays) })
+    .where(and(eq(careRule.scopeId, scopeId), eq(careRule.kind, kind)));
 
 describe("tasks", () => {
   it("today lists due and overdue, coming up the next two days", async () => {
     const sys = await tote(roomId, { name: "Tote T1" });
     await makeDue(sys.id, "top_up", 2);
     await makeDue(sys.id, "reading", 0);
-    await t.db.update(careRule).set({ everyDays: 3, anchorAt: daysAgo(1) }).where(and(eq(careRule.scopeId, sys.id), eq(careRule.kind, "reservoir_change")));
+    await t.db
+      .update(careRule)
+      .set({ everyDays: 3, anchorAt: daysAgo(1) })
+      .where(and(eq(careRule.scopeId, sys.id), eq(careRule.kind, "reservoir_change")));
     const now = await forScope(sys.id, 0);
     expect(now.map((x) => [x.kind, x.state, x.late_days])).toEqual([
       ["top_up", "overdue", 2],
       ["reading", "overdue", 0],
     ]);
-    expect(now[0]).toMatchObject({ id: expect.stringMatching(/^rule:/), source: "rule", scope: { type: "system", name: "Tote T1" } });
+    expect(now[0]).toMatchObject({
+      id: expect.stringMatching(/^rule:/),
+      source: "rule",
+      scope: { type: "system", name: "Tote T1" },
+    });
     const soon = await forScope(sys.id, 2);
     expect(soon.map((x) => x.kind)).toEqual(["top_up", "reading", "reservoir_change", "check_trays"]);
   });
 
   it("due today follows the settings timezone", async () => {
     const sys = await tote(roomId);
-    await t.db.update(careRule).set({ everyDays: 2, anchorAt: new Date("2026-11-21T00:00:00Z") }).where(and(eq(careRule.scopeId, sys.id), eq(careRule.kind, "reading")));
+    await t.db
+      .update(careRule)
+      .set({ everyDays: 2, anchorAt: new Date("2026-11-21T00:00:00Z") })
+      .where(and(eq(careRule.scopeId, sys.id), eq(careRule.kind, "reading")));
     const now = new Date("2026-11-22T11:00:00Z");
     await ok("PATCH", "/api/settings", { timezone: "UTC" });
     expect((await listTasks(t.db, t.app.config, { days: 0, now })).some((x) => x.scope.id === sys.id)).toBe(false);
     await ok("PATCH", "/api/settings", { timezone: "Pacific/Kiritimati" });
     const list = await listTasks(t.db, t.app.config, { days: 0, now });
-    expect(list.find((x) => x.scope.id === sys.id)).toMatchObject({ kind: "reading", due: "2026-11-23", state: "overdue" });
+    expect(list.find((x) => x.scope.id === sys.id)).toMatchObject({
+      kind: "reading",
+      due: "2026-11-23",
+      state: "overdue",
+    });
     await ok("PATCH", "/api/settings", { timezone: "UTC" });
   });
 
@@ -87,7 +113,9 @@ describe("tasks", () => {
     await makeDue(sys.id, "top_up", 1);
     const [task] = await forScope(sys.id, 0);
     await ok("POST", `/api/tasks/${task!.id}/snooze`, { days: 3 }, 204);
-    expect(await forScope(sys.id, 2)).toEqual(expect.not.arrayContaining([expect.objectContaining({ kind: "top_up" })]));
+    expect(await forScope(sys.id, 2)).toEqual(
+      expect.not.arrayContaining([expect.objectContaining({ kind: "top_up" })]),
+    );
     expect((await forScope(sys.id, 3)).find((x) => x.kind === "top_up")?.due).toBe(addDays(today(), 3));
   });
 
@@ -102,7 +130,8 @@ describe("tasks", () => {
   it("one adjust task per scope and metric", async () => {
     const sys = await tote(roomId);
     await plant({ type: "site", id: sys.sites[0]!.id }); // pepper, fruiting: pH 5.8–6.3
-    for (let i = 0; i < 3; i++) await ok("POST", "/api/readings", { scope_type: "system", scope_id: sys.id, ph: 6.8 }, 201);
+    for (let i = 0; i < 3; i++)
+      await ok("POST", "/api/readings", { scope_type: "system", scope_id: sys.id, ph: 6.8 }, 201);
     let adjust = (await forScope(sys.id, 0)).filter((x) => x.kind === "ph_adjust");
     expect(adjust).toHaveLength(1);
     expect(adjust[0]).toMatchObject({ source: "reading", hint: "pH 6.8 · target 5.8–6.3" });
@@ -126,7 +155,12 @@ describe("tasks", () => {
   it("top-up hint uses the last litres", async () => {
     const sys = await tote(roomId);
     expect((await forScope(sys.id, 3)).find((x) => x.kind === "top_up")?.hint).toBe("about 2 L");
-    await ok("POST", "/api/maintenance", { scope_type: "system", scope_id: sys.id, kind: "top_up", data: { litres: 3.5 }, at: daysAgo(4).toISOString() }, 201);
+    await ok(
+      "POST",
+      "/api/maintenance",
+      { scope_type: "system", scope_id: sys.id, kind: "top_up", data: { litres: 3.5 }, at: daysAgo(4).toISOString() },
+      201,
+    );
     await makeDue(sys.id, "top_up", 1);
     expect((await forScope(sys.id, 0)).find((x) => x.kind === "top_up")?.hint).toBe("about 3.5 L");
   });
@@ -137,14 +171,22 @@ describe("tasks", () => {
     await makeDue(sys.id, "top_up", 1);
     await ok("POST", "/api/readings", { scope_type: "system", scope_id: sys.id, ph: 6.1, ec: 2.0 }, 201);
     const sum = await ok("GET", "/api/care/summary");
-    expect(sum[`system:${sys.id}`]).toMatchObject({ worst: { kind: "top_up", state: "overdue" }, due_count: 1, reading: { ph: 6.1, ec: 2 } });
+    expect(sum[`system:${sys.id}`]).toMatchObject({
+      worst: { kind: "top_up", state: "overdue" },
+      due_count: 1,
+      reading: { ph: 6.1, ec: 2 },
+    });
     expect(sum[`plant:${pl.id}`].worst).toMatchObject({ kind: "top_up", state: "overdue" });
   });
 
   it("system targets are the overlap of its plants", async () => {
     const sys = await tote(roomId);
     await plant({ type: "site", id: sys.sites[0]!.id }); // pepper fruiting
-    expect(await ok("GET", `/api/systems/${sys.id}/targets`)).toEqual({ ph: [5.8, 6.3], ec: [1.8, 2.5], water_c: [18, 23] });
+    expect(await ok("GET", `/api/systems/${sys.id}/targets`)).toEqual({
+      ph: [5.8, 6.3],
+      ec: [1.8, 2.5],
+      water_c: [18, 23],
+    });
   });
 
   it("a snoozed adjust task stays the only one and still closes", async () => {
@@ -166,7 +208,12 @@ describe("tasks", () => {
     expect((await forScope(sys.id, 0)).some((x) => x.kind === "ph_adjust")).toBe(true);
     await ok("DELETE", `/api/readings/${bad.entry_id}`, undefined, 204);
     expect((await forScope(sys.id, 0)).some((x) => x.kind === "ph_adjust")).toBe(false);
-    await ok("POST", "/api/readings", { scope_type: "system", scope_id: sys.id, ph: 6.8, at: daysAgo(1).toISOString() }, 201);
+    await ok(
+      "POST",
+      "/api/readings",
+      { scope_type: "system", scope_id: sys.id, ph: 6.8, at: daysAgo(1).toISOString() },
+      201,
+    );
     const good = await ok("POST", "/api/readings", { scope_type: "system", scope_id: sys.id, ph: 6.0 }, 201);
     expect((await forScope(sys.id, 0)).some((x) => x.kind === "ph_adjust")).toBe(false);
     await ok("DELETE", `/api/readings/${good.entry_id}`, undefined, 204);
@@ -183,7 +230,12 @@ describe("tasks", () => {
   });
 
   it("malformed task ids are not found", async () => {
-    for (const id of ["------------------------------------", "rule:------------------------------------", "rule:nope", "x"])
+    for (const id of [
+      "------------------------------------",
+      "rule:------------------------------------",
+      "rule:nope",
+      "x",
+    ])
       expect((await api("POST", `/api/tasks/${id}/skip`)).statusCode).toBe(404);
   });
 
@@ -193,7 +245,8 @@ describe("tasks", () => {
     await ok("POST", "/api/readings", { scope_type: "system", scope_id: sys.id, ph: 6.8 }, 201);
     const [adj] = (await forScope(sys.id, 0)).filter((x) => x.kind === "ph_adjust");
     await ok("POST", `/api/tasks/${adj!.id}/done`, {}, 201);
-    for (const a of ["done", "skip"]) expect((await api("POST", `/api/tasks/${adj!.id}/${a}`, {})).statusCode).toBe(409);
+    for (const a of ["done", "skip"])
+      expect((await api("POST", `/api/tasks/${adj!.id}/${a}`, {})).statusCode).toBe(409);
     expect((await api("POST", `/api/tasks/${adj!.id}/snooze`, { days: 1 })).statusCode).toBe(409);
     const log = await ok("GET", `/api/maintenance?scope_type=system&scope_id=${sys.id}&kind=ph_adjust`);
     expect(log).toHaveLength(1);
@@ -214,9 +267,20 @@ describe("tasks", () => {
 
   it("summary names custom reminders by their text", async () => {
     const v = await vessel(roomId);
-    const rule = await ok("POST", "/api/care/rules", { scope_type: "vessel", scope_id: v.id, kind: "custom", every_days: 1, text: "Open the vents" }, 201);
-    await t.db.update(careRule).set({ anchorAt: daysAgo(3) }).where(eq(careRule.id, rule.id));
-    await t.db.update(careRule).set({ everyDays: 30 }).where(and(eq(careRule.scopeId, v.id), ne(careRule.kind, "custom")));
+    const rule = await ok(
+      "POST",
+      "/api/care/rules",
+      { scope_type: "vessel", scope_id: v.id, kind: "custom", every_days: 1, text: "Open the vents" },
+      201,
+    );
+    await t.db
+      .update(careRule)
+      .set({ anchorAt: daysAgo(3) })
+      .where(eq(careRule.id, rule.id));
+    await t.db
+      .update(careRule)
+      .set({ everyDays: 30 })
+      .where(and(eq(careRule.scopeId, v.id), ne(careRule.kind, "custom")));
     const sum = await ok("GET", "/api/care/summary");
     expect(sum[`vessel:${v.id}`].worst).toMatchObject({ kind: "custom", text: "Open the vents", state: "overdue" });
   });

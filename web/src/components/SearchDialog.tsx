@@ -56,9 +56,9 @@ function SearchBody({ onClose }: { onClose: () => void }) {
     void navigate(h.to);
   };
   const onKey = (e: React.KeyboardEvent) => {
-    if (e.key === "ArrowDown") (e.preventDefault(), setActive((a) => Math.max(0, Math.min(flat.length - 1, a + 1))));
-    else if (e.key === "ArrowUp") (e.preventDefault(), setActive((a) => Math.max(0, a - 1)));
-    else if (e.key === "Enter" && flat[active]) (e.preventDefault(), go(flat[active]!));
+    if (e.key === "ArrowDown") e.preventDefault(), setActive((a) => Math.max(0, Math.min(flat.length - 1, a + 1)));
+    else if (e.key === "ArrowUp") e.preventDefault(), setActive((a) => Math.max(0, a - 1));
+    else if (e.key === "Enter" && flat[active]) e.preventDefault(), go(flat[active]!);
   };
   const optId = (i: number) => `${id}-opt-${i}`;
   useEffect(() => {

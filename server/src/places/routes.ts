@@ -15,11 +15,19 @@ import {
 import { and, asc, count, eq, ne, type SQL, sql } from "drizzle-orm";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
-import { location, rack, system, vessel } from "../db/schema.js";
-import { ConflictError, HttpError, NotFoundError } from "../errors.js";
 import { changes, record } from "../activity/record.js";
 import { scopeTimeline } from "../care/timeline.js";
-import { changeLayout, createSystem, getSystemView, patchSystem, recordLeakTest, retireSystem, toViews } from "./service.js";
+import { location, rack, system, vessel } from "../db/schema.js";
+import { ConflictError, HttpError, NotFoundError } from "../errors.js";
+import {
+  changeLayout,
+  createSystem,
+  getSystemView,
+  patchSystem,
+  recordLeakTest,
+  retireSystem,
+  toViews,
+} from "./service.js";
 
 const IdParams = z.object({ id: z.uuid() });
 
@@ -55,7 +63,10 @@ export const placesRoutes: FastifyPluginAsyncZod = async (app) => {
   /** Room names are unique ignoring case (names arrive trimmed). */
   const roomNameFree = async (name: string, exceptId?: string) => {
     const same = sql`lower(${location.name}) = lower(${name})`;
-    const [row] = await db.select({ id: location.id }).from(location).where(exceptId ? and(same, ne(location.id, exceptId)) : same);
+    const [row] = await db
+      .select({ id: location.id })
+      .from(location)
+      .where(exceptId ? and(same, ne(location.id, exceptId)) : same);
     if (row) throw new ConflictError(`There's already a room called “${name}”`);
   };
 
@@ -92,7 +103,13 @@ export const placesRoutes: FastifyPluginAsyncZod = async (app) => {
       if (Object.keys(req.body).length === 0) return locationView(old);
       const [row] = await tx.update(location).set(req.body).where(eq(location.id, old.id)).returning();
       const diff = changes(old, row!, ["name", "sort", "notes"]);
-      if (diff) await record(tx, { action: "location.update", target: roomRef(row!), placeId: row!.id, data: { changes: diff } });
+      if (diff)
+        await record(tx, {
+          action: "location.update",
+          target: roomRef(row!),
+          placeId: row!.id,
+          data: { changes: diff },
+        });
       return locationView(row!);
     });
   });
@@ -106,7 +123,9 @@ export const placesRoutes: FastifyPluginAsyncZod = async (app) => {
       // Archived vessels count too: they keep their history.
       const [vessels] = await tx.select({ n: count() }).from(vessel).where(eq(vessel.locationId, row.id));
       if (racks!.n > 0 || systems!.n > 0 || vessels!.n > 0) {
-        throw new ConflictError("This room still has racks, systems or vessels (retired and archived ones count too), so it can't be deleted");
+        throw new ConflictError(
+          "This room still has racks, systems or vessels (retired and archived ones count too), so it can't be deleted",
+        );
       }
       await tx.delete(location).where(eq(location.id, row.id));
       await record(tx, { action: "location.delete", target: roomRef(row), placeId: row.id });
@@ -155,7 +174,13 @@ export const placesRoutes: FastifyPluginAsyncZod = async (app) => {
         .where(eq(rack.id, old.id))
         .returning();
       const diff = changes(rackView(old), rackView(row!), ["name", "location_id", "dims_cm"]);
-      if (diff) await record(tx, { action: "rack.update", target: rackRef(row!), placeId: row!.locationId, data: { changes: diff } });
+      if (diff)
+        await record(tx, {
+          action: "rack.update",
+          target: rackRef(row!),
+          placeId: row!.locationId,
+          data: { changes: diff },
+        });
       return rackView(row!);
     });
   });
@@ -202,7 +227,9 @@ export const placesRoutes: FastifyPluginAsyncZod = async (app) => {
     changeLayout(db, req.params.id, req.body.layout),
   );
 
-  app.get("/api/systems/:id/timeline", { schema: { params: IdParams } }, async (req) => scopeTimeline(db, "system", req.params.id));
+  app.get("/api/systems/:id/timeline", { schema: { params: IdParams } }, async (req) =>
+    scopeTimeline(db, "system", req.params.id),
+  );
   app.post("/api/systems/:id/leak-test", { schema: { params: IdParams, body: LeakTestInputSchema } }, async (req) =>
     recordLeakTest(db, req.params.id, req.body),
   );

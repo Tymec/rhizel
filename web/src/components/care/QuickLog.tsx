@@ -25,7 +25,14 @@ function QuickLogBody() {
         <p className="step-h">{strings.picker.room}</p>
         <div className="picker-chips" role="radiogroup" aria-label={strings.picker.room}>
           {rooms.map((r) => (
-            <button key={r.id} type="button" role="radio" aria-checked={roomId === r.id} className="picker-chip" onClick={() => (setRoomId(r.id), setPick(null))}>
+            <button
+              key={r.id}
+              type="button"
+              role="radio"
+              aria-checked={roomId === r.id}
+              className="picker-chip"
+              onClick={() => (setRoomId(r.id), setPick(null))}
+            >
               {r.name}
               <span className="picker-chip-count">{r.containers.length}</span>
             </button>
@@ -37,7 +44,14 @@ function QuickLogBody() {
           <p className="step-h">{strings.picker.system}</p>
           <div className="picker-cards" role="radiogroup" aria-label={strings.picker.system}>
             {room.containers.map((c) => (
-              <button key={c.id} type="button" role="radio" aria-checked={pick?.id === c.id} className="picker-card" onClick={() => setPick({ type: c.kind, id: c.id })}>
+              <button
+                key={c.id}
+                type="button"
+                role="radio"
+                aria-checked={pick?.id === c.id}
+                className="picker-card"
+                onClick={() => setPick({ type: c.kind, id: c.id })}
+              >
                 <span className="picker-card-text">
                   <b className="ellipsis">{c.name}</b>
                   <small className="muted">{c.summary}</small>

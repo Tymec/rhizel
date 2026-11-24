@@ -24,25 +24,38 @@ export async function runDigest(db: Db, config: Config, now: Date): Promise<Dige
   if (time < digestTimeFor(s.digest_time, s.quiet_hours) || inQuietHours(time, s.quiet_hours)) return "not_yet";
 
   // Nowhere to send a digest → nothing to do (not a failure).
-  const targets = config.appriseUrl ? (await listTargets(db)).filter((t) => t.enabled && covers(t.topics as string[], "digest")) : [];
-  const devices = (await db.select({ topics: pushDevice.topics }).from(pushDevice)).filter((d) => covers(d.topics as string[], "digest"));
+  const targets = config.appriseUrl
+    ? (await listTargets(db)).filter((t) => t.enabled && covers(t.topics as string[], "digest"))
+    : [];
+  const devices = (await db.select({ topics: pushDevice.topics }).from(pushDevice)).filter((d) =>
+    covers(d.topics as string[], "digest"),
+  );
   if (!targets.length && !devices.length) return "off";
 
   const key = `digest:${date}`;
   let firstFailure = false;
   const result = await db.transaction(async (tx): Promise<DigestResult> => {
-    const [lock] = await tx.execute<{ locked: boolean }>(sql`select pg_try_advisory_xact_lock(hashtext(${key})) as locked`);
+    const [lock] = await tx.execute<{ locked: boolean }>(
+      sql`select pg_try_advisory_xact_lock(hashtext(${key})) as locked`,
+    );
     if (!lock?.locked) return "done_today";
     const [log] = await tx.select().from(notifyLog).where(eq(notifyLog.key, key));
     if (log && (log.state !== "failed" || now.getTime() - log.updatedAt.getTime() < RETRY_MS)) return "done_today";
 
     const tasks = await listTasks(tx, config, { days: 0, now });
-    const m = digestMessage(tasks, { baseUrl: config.publicBaseUrl, escalateAfter: s.escalate_after_days, today: date });
+    const m = digestMessage(tasks, {
+      baseUrl: config.publicBaseUrl,
+      escalateAfter: s.escalate_after_days,
+      today: date,
+    });
     const write = (state: "sent" | "empty" | "failed", detail: object) =>
       tx
         .insert(notifyLog)
         .values({ key, state, attempts: m ? 1 : 0, updatedAt: now, detail })
-        .onConflictDoUpdate({ target: notifyLog.key, set: { state, attempts: sql`${notifyLog.attempts} + 1`, updatedAt: now, detail } });
+        .onConflictDoUpdate({
+          target: notifyLog.key,
+          set: { state, attempts: sql`${notifyLog.attempts} + 1`, updatedAt: now, detail },
+        });
     if (!m) {
       await write("empty", {});
       return "empty";

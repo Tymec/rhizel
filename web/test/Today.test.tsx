@@ -6,7 +6,7 @@ import { BottomNav } from "../src/components/BottomNav";
 import { QuickLog } from "../src/components/care/QuickLog";
 import { Today } from "../src/pages/Today";
 import { strings } from "../src/strings";
-import { ROOM, species, SYS_ID, system } from "./fixtures";
+import { ROOM, SYS_ID, species, system } from "./fixtures";
 import { httpError, mockApi, renderAt } from "./render";
 
 afterEach(() => {
@@ -61,7 +61,10 @@ describe("Today", () => {
     setup();
     const todo = await screen.findByRole("region", { name: strings.today.todo });
     const rows = within(todo).getAllByRole("button", { name: /^Done:/ });
-    expect(rows.map((r) => r.getAttribute("aria-label"))).toEqual(["Done: Top up · DWC tote A", "Done: Reading · DWC tote A"]);
+    expect(rows.map((r) => r.getAttribute("aria-label"))).toEqual([
+      "Done: Top up · DWC tote A",
+      "Done: Reading · DWC tote A",
+    ]);
     expect(within(todo).getByText("2 d late · about 3.5 L")).toBeInTheDocument();
     const soon = screen.getByRole("region", { name: strings.today.comingUp });
     expect(within(soon).getByText(/Nutrient change/)).toBeInTheDocument();
@@ -71,7 +74,9 @@ describe("Today", () => {
     const user = userEvent.setup();
     const calls = setup();
     await user.click(await screen.findByRole("button", { name: "Done: Top up · DWC tote A" }));
-    await waitFor(() => expect(calls.some((c) => c.method === "POST" && c.path === "/api/tasks/rule:a/done")).toBe(true));
+    await waitFor(() =>
+      expect(calls.some((c) => c.method === "POST" && c.path === "/api/tasks/rule:a/done")).toBe(true),
+    );
     await waitFor(() => expect(screen.queryByRole("button", { name: "Done: Top up · DWC tote A" })).toBeNull());
     await user.click(await screen.findByRole("button", { name: strings.actions.undo }));
     expect(await screen.findByRole("button", { name: "Done: Top up · DWC tote A" })).toBeInTheDocument();
@@ -83,13 +88,20 @@ describe("Today", () => {
     await user.click(await screen.findByRole("button", { name: /^Top up/ }));
     const dialog = await screen.findByRole("dialog");
     await user.click(within(dialog).getByRole("button", { name: strings.care.save(strings.careKinds.top_up!) }));
-    await waitFor(() => expect(calls.find((c) => c.path === "/api/tasks/rule:a/done")?.body).toEqual({ data: { litres: 3.5 } }));
+    await waitFor(() =>
+      expect(calls.find((c) => c.path === "/api/tasks/rule:a/done")?.body).toEqual({ data: { litres: 3.5 } }),
+    );
   });
 
   it("a failed save from the sheet keeps the values and says why", async () => {
     const user = userEvent.setup();
     // Slow enough for the optimistic removal to render before the refusal (as on a real network).
-    setup({ "POST /api/tasks/rule:a/done": () => new Promise((r) => setTimeout(() => r(httpError(400, "That is more than the reservoir holds", "invalid_input")), 50)) });
+    setup({
+      "POST /api/tasks/rule:a/done": () =>
+        new Promise((r) =>
+          setTimeout(() => r(httpError(400, "That is more than the reservoir holds", "invalid_input")), 50),
+        ),
+    });
     await user.click(await screen.findByRole("button", { name: /^Top up/ }));
     const dialog = await screen.findByRole("dialog");
     await user.click(within(dialog).getByRole("button", { name: `More ${strings.care.litres}` }));
@@ -142,21 +154,49 @@ describe("Today badge", () => {
 describe("Quick log", () => {
   it("quick log saves a watering for a chosen pot", async () => {
     const user = userEvent.setup();
-    const pot = system({ id: "55555555-0000-4000-8000-000000000001", name: "Window pot", type: "soil_pot", layout: { type: "single" }, sites: [{ id: "p1", site_key: "S1", status: "active" }] });
+    const pot = system({
+      id: "55555555-0000-4000-8000-000000000001",
+      name: "Window pot",
+      type: "soil_pot",
+      layout: { type: "single" },
+      sites: [{ id: "p1", site_key: "S1", status: "active" }],
+    });
     const calls = mockApi({
       "GET /api/locations": [ROOM],
       "GET /api/systems": [pot],
       "GET /api/vessels": [],
       "GET /api/plants": [],
       "GET /api/species": species,
-      "GET /api/care/status": [{ scope: { type: "system", id: pot.id, name: "Window pot" }, kinds: [{ kind: "water", rule_id: "w", every_days: 7, learned: false, text: null, last_done: null, due: null, state: "ok" }] }],
+      "GET /api/care/status": [
+        {
+          scope: { type: "system", id: pot.id, name: "Window pot" },
+          kinds: [
+            {
+              kind: "water",
+              rule_id: "w",
+              every_days: 7,
+              learned: false,
+              text: null,
+              last_done: null,
+              due: null,
+              state: "ok",
+            },
+          ],
+        },
+      ],
       "POST /api/maintenance": { id: "m9", time: new Date().toISOString(), scope: { type: "system", id: pot.id } },
     });
     renderAt(<QuickLog open onClose={() => {}} />, { path: "/", url: "/" });
     await user.click(await screen.findByRole("radio", { name: /Spare room/ }));
     await user.click(await screen.findByRole("radio", { name: /Window pot/ }));
     await user.click(await screen.findByRole("button", { name: /^Water/ }));
-    await waitFor(() => expect(calls.find((c) => c.method === "POST")?.body).toEqual({ scope_type: "system", scope_id: pot.id, kind: "water" }));
+    await waitFor(() =>
+      expect(calls.find((c) => c.method === "POST")?.body).toEqual({
+        scope_type: "system",
+        scope_id: pot.id,
+        kind: "water",
+      }),
+    );
   });
 
   it("two quick dones don't bring the second back while it's saving", async () => {

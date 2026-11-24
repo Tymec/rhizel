@@ -27,7 +27,10 @@ export function describeDay(v: string, today: string): { main: string; side: str
   const short = `${T.weekdaysShort[weekday(d)]} ${d.getDate()} ${T.monthsShort[d.getMonth()]}`;
   if (v === today) return { main: T.today, side: short };
   if (v === daysBefore(today, 1)) return { main: T.yesterday, side: short };
-  return { main: `${d.getDate()} ${T.monthsShort[d.getMonth()]} ${d.getFullYear()}`, side: T.weekdaysShort[weekday(d)]! };
+  return {
+    main: `${d.getDate()} ${T.monthsShort[d.getMonth()]} ${d.getFullYear()}`,
+    side: T.weekdaysShort[weekday(d)]!,
+  };
 }
 
 /** Screen-reader name for a day: "Today, Mon 23 Nov" or "Sat 21 Nov 2026". */
@@ -40,7 +43,13 @@ const dayLabel = (v: string, today: string) => {
  * A past-or-today date, picked in a sheet (UI: the date picker mockup). The browser's date input follows the
  * OS language, so this is our own. Value is "YYYY-MM-DD" in the phone's zone; later days can't be picked.
  */
-export function DateField({ label, value, onChange, hint, today: todayProp }: {
+export function DateField({
+  label,
+  value,
+  onChange,
+  hint,
+  today: todayProp,
+}: {
   label: string;
   value: string;
   onChange: (v: string) => void;
@@ -55,7 +64,13 @@ export function DateField({ label, value, onChange, hint, today: todayProp }: {
   return (
     <div className="field">
       <label htmlFor={labelId}>{label}</label>
-      <button id={labelId} type="button" className="date-button" aria-describedby={`${labelId}-v`} onClick={() => setOpen(true)}>
+      <button
+        id={labelId}
+        type="button"
+        className="date-button"
+        aria-describedby={`${labelId}-v`}
+        onClick={() => setOpen(true)}
+      >
         <Icon name="calendar" size={18} />
         <span id={`${labelId}-v`} className="date-main">
           {shown.main}
@@ -79,7 +94,13 @@ export function DateField({ label, value, onChange, hint, today: todayProp }: {
   );
 }
 
-function DateSheet({ title, value, today, onPick, onClose }: {
+function DateSheet({
+  title,
+  value,
+  today,
+  onPick,
+  onClose,
+}: {
   title: string;
   value: string;
   today: string;
@@ -110,7 +131,13 @@ function DateSheet({ title, value, today, onPick, onClose }: {
       <div className="date-sheet">
         <div className="date-chips">
           {chips.map(([text, v]) => (
-            <button key={text} type="button" className="chip-button" aria-pressed={value === v} onClick={() => onPick(v)}>
+            <button
+              key={text}
+              type="button"
+              className="chip-button"
+              aria-pressed={value === v}
+              onClick={() => onPick(v)}
+            >
               {text}
             </button>
           ))}
@@ -122,7 +149,13 @@ function DateSheet({ title, value, today, onPick, onClose }: {
           <b aria-live="polite">
             {T.months[month.m]} {month.y}
           </b>
-          <button type="button" className="icon-button" aria-label={T.nextMonth} disabled={atLatest} onClick={() => shift(1)}>
+          <button
+            type="button"
+            className="icon-button"
+            aria-label={T.nextMonth}
+            disabled={atLatest}
+            onClick={() => shift(1)}
+          >
             <Icon name="forward" size={20} />
           </button>
         </div>
@@ -138,7 +171,9 @@ function DateSheet({ title, value, today, onPick, onClose }: {
           {Array.from({ length: days }, (_, i) => {
             const v = isoDay(new Date(month.y, month.m, i + 1, 12));
             const future = v > today;
-            const cls = ["date-day", v === today && "date-today", v === value && "date-picked"].filter(Boolean).join(" ");
+            const cls = ["date-day", v === today && "date-today", v === value && "date-picked"]
+              .filter(Boolean)
+              .join(" ");
             return (
               <button
                 key={v}

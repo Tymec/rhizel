@@ -22,4 +22,8 @@ export const SettingsSchema = z.object({
 export type Settings = z.infer<typeof SettingsSchema>;
 export const SettingsPatchSchema = SettingsSchema.partial();
 
-export const SETTINGS_DEFAULTS: Omit<Settings, "timezone"> = { digest_time: "08:00", quiet_hours: { from: "22:00", to: "07:00" }, escalate_after_days: 3 };
+export const SETTINGS_DEFAULTS: Omit<Settings, "timezone"> = {
+  digest_time: "08:00",
+  quiet_hours: { from: "22:00", to: "07:00" },
+  escalate_after_days: 3,
+};

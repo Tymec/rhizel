@@ -13,7 +13,12 @@ afterAll(async () => {
 });
 
 function api(method: "GET" | "POST" | "PATCH", url: string, payload?: unknown) {
-  return t.app.inject({ method, url, headers: { cookie: t.cookie }, ...(payload === undefined ? {} : { payload: payload as object }) });
+  return t.app.inject({
+    method,
+    url,
+    headers: { cookie: t.cookie },
+    ...(payload === undefined ? {} : { payload: payload as object }),
+  });
 }
 
 async function newVessel(name = "Cube tray", location_id = room) {
@@ -25,7 +30,15 @@ async function newVessel(name = "Cube tray", location_id = room) {
 describe("vessels", () => {
   it("creates and lists vessels with counts", async () => {
     const v = await newVessel();
-    expect(v).toMatchObject({ location_id: room, name: "Cube tray", kind: "cube_tray", medium: "rockwool", status: "active", plant_count: 0, active_batches: 0 });
+    expect(v).toMatchObject({
+      location_id: room,
+      name: "Cube tray",
+      kind: "cube_tray",
+      medium: "rockwool",
+      status: "active",
+      plant_count: 0,
+      active_batches: 0,
+    });
     const list = (await api("GET", `/api/vessels?location_id=${room}`)).json();
     expect(list.map((x: { id: string }) => x.id)).toContain(v.id);
     expect((await api("GET", `/api/vessels/${v.id}`)).json()).toEqual(v);
@@ -43,7 +56,10 @@ describe("vessels", () => {
 
   it("won't archive a vessel with plants", async () => {
     const v = await newVessel("Busy tray");
-    const [p] = await t.db.insert(plant).values({ name: "Pepper", speciesId: "capsicum-annuum", origin: "seed", acquiredAt: "2026-05-01" }).returning();
+    const [p] = await t.db
+      .insert(plant)
+      .values({ name: "Pepper", speciesId: "capsicum-annuum", origin: "seed", acquiredAt: "2026-05-01" })
+      .returning();
     await t.db.insert(placement).values({ plantId: p!.id, vesselId: v.id, validFrom: new Date() });
     expect((await api("GET", `/api/vessels/${v.id}`)).json().plant_count).toBe(1);
     const res = await api("PATCH", `/api/vessels/${v.id}`, { status: "archived" });
@@ -59,9 +75,17 @@ describe("vessels", () => {
   });
 
   it("rejects an unknown room", async () => {
-    const res = await api("POST", "/api/vessels", { location_id: crypto.randomUUID(), name: "X", kind: "jar", medium: "water" });
+    const res = await api("POST", "/api/vessels", {
+      location_id: crypto.randomUUID(),
+      name: "X",
+      kind: "jar",
+      medium: "water",
+    });
     expect(res.statusCode).toBe(400);
-    expect((await api("PATCH", `/api/vessels/${(await newVessel("Y")).id}`, { location_id: crypto.randomUUID() })).statusCode).toBe(400);
+    expect(
+      (await api("PATCH", `/api/vessels/${(await newVessel("Y")).id}`, { location_id: crypto.randomUUID() }))
+        .statusCode,
+    ).toBe(400);
   });
 
   it("404s an unknown vessel", async () => {

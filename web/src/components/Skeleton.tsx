@@ -6,7 +6,12 @@ type Props = { kind: "page" | "rows" | "cards"; rows?: number };
 export function Skeleton({ kind, rows = 4 }: Props) {
   const blocks = Array.from({ length: rows }, (_, i) => i);
   return (
-    <div className={`skeleton skeleton-${kind}${kind === "page" ? " page" : ""}`} role="status" aria-busy="true" aria-label={strings.loading}>
+    <div
+      className={`skeleton skeleton-${kind}${kind === "page" ? " page" : ""}`}
+      role="status"
+      aria-busy="true"
+      aria-label={strings.loading}
+    >
       {kind === "page" && (
         <>
           <span className="skel skel-title" aria-hidden="true" />

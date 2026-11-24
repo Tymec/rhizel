@@ -31,7 +31,12 @@ export function useCareLogger(): { log: (t: Target) => void; sheet: ReactNode } 
       const r = await logReading.mutateAsync({ ...base, ...v.reading });
       toast.show(label, () => undo({ reading_entry_id: r.entry_id }));
     } else {
-      const m = await logCare.mutateAsync({ ...base, kind: t.kind, ...(v.data && { data: v.data }), ...(t.kind === "custom" && t.text ? { note: t.text } : {}) });
+      const m = await logCare.mutateAsync({
+        ...base,
+        kind: t.kind,
+        ...(v.data && { data: v.data }),
+        ...(t.kind === "custom" && t.text ? { note: t.text } : {}),
+      });
       toast.show(label, () => undo({ maintenance_id: m.id }));
     }
   };
@@ -48,19 +53,37 @@ export function useCareLogger(): { log: (t: Target) => void; sheet: ReactNode } 
   };
 
   const sheet = open && (
-    <CareSheet open scope={open.scope} kind={open.kind} place={open.place} text={open.text} onClose={() => setOpen(null)} onSubmit={(v) => save(open, v)} />
+    <CareSheet
+      open
+      scope={open.scope}
+      kind={open.kind}
+      place={open.place}
+      text={open.text}
+      onClose={() => setOpen(null)}
+      onSubmit={(v) => save(open, v)}
+    />
   );
   return { log, sheet };
 }
 
 /** Care tiles of a scope (and, for a plant, of its system or vessel), each with its last-done or due line and mark (UI design §6.3, §7). */
-export function CareTiles({ scope, only, extra }: { scope: Scope; only?: (kind: CareKind, scope: Scope) => boolean; extra?: ReactNode }) {
+export function CareTiles({
+  scope,
+  only,
+  extra,
+}: {
+  scope: Scope;
+  only?: (kind: CareKind, scope: Scope) => boolean;
+  extra?: ReactNode;
+}) {
   const status = useCareStatus(scope);
   const today = useToday();
   const { log, sheet } = useCareLogger();
   const home = status.data?.find((g) => g.scope.type === "system" && scope.type === "plant");
   const sharing = usePlants(home ? { system_id: home.scope.id } : {});
-  const groups = (status.data ?? []).map((g) => ({ ...g, kinds: g.kinds.filter((k) => (only ? only(k.kind, g.scope) : true)) })).filter((g) => g.kinds.length > 0);
+  const groups = (status.data ?? [])
+    .map((g) => ({ ...g, kinds: g.kinds.filter((k) => (only ? only(k.kind, g.scope) : true)) }))
+    .filter((g) => g.kinds.length > 0);
 
   return (
     <>
@@ -68,7 +91,8 @@ export function CareTiles({ scope, only, extra }: { scope: Scope; only?: (kind: 
         <section key={`${g.scope.type}:${g.scope.id}`} className="care-group" aria-label={g.scope.name}>
           {scope.type === "plant" && g.scope.type === "system" && (
             <div className="care-group-h muted small">
-              {strings.care.reservoirShared((sharing.data ?? []).filter((p) => p.status === "alive").length || 1)} · {g.scope.name}
+              {strings.care.reservoirShared((sharing.data ?? []).filter((p) => p.status === "alive").length || 1)} ·{" "}
+              {g.scope.name}
             </div>
           )}
           <div className="tiles care-tiles">

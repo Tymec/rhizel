@@ -1,13 +1,18 @@
-import { record } from "../activity/record.js";
 import { type Species, SpeciesInputSchema } from "@hydrocore/shared";
 import { eq } from "drizzle-orm";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
+import { record } from "../activity/record.js";
 import { species } from "../db/schema.js";
 import { ConflictError, HttpError, NotFoundError } from "../errors.js";
 
 type Row = typeof species.$inferSelect;
-const toApi = (row: Row) => ({ ...(row.data as Species), icon: (row.data as Partial<Species>).icon ?? "seedling", source: row.source, edited: row.editedAt !== null });
+const toApi = (row: Row) => ({
+  ...(row.data as Species),
+  icon: (row.data as Partial<Species>).icon ?? "seedling",
+  source: row.source,
+  edited: row.editedAt !== null,
+});
 
 const IdParams = z.object({ id: z.string() });
 
@@ -27,9 +32,16 @@ export const speciesRoutes: FastifyPluginAsyncZod = async (app) => {
 
   app.post("/api/species", { schema: { body: SpeciesInputSchema } }, async (req, reply) => {
     const row = await app.db.transaction(async (tx) => {
-      const inserted = await tx.insert(species).values({ id: req.body.id, source: "user", data: req.body }).onConflictDoNothing().returning();
+      const inserted = await tx
+        .insert(species)
+        .values({ id: req.body.id, source: "user", data: req.body })
+        .onConflictDoNothing()
+        .returning();
       if (inserted.length === 0) throw new ConflictError(`A species with id "${req.body.id}" already exists`);
-      await record(tx, { action: "species.create", target: { type: "species", id: req.body.id, label: req.body.names.common } });
+      await record(tx, {
+        action: "species.create",
+        target: { type: "species", id: req.body.id, label: req.body.names.common },
+      });
       return inserted[0]!;
     });
     return reply.code(201).send(toApi(row));
@@ -41,11 +53,22 @@ export const speciesRoutes: FastifyPluginAsyncZod = async (app) => {
     }
     const old = await find(req.params.id);
     return app.db.transaction(async (tx) => {
-      const [row] = await tx.update(species).set({ data: req.body, editedAt: new Date() }).where(eq(species.id, req.params.id)).returning();
+      const [row] = await tx
+        .update(species)
+        .set({ data: req.body, editedAt: new Date() })
+        .where(eq(species.id, req.params.id))
+        .returning();
       const before = old.data as Record<string, unknown>;
       const after = req.body as Record<string, unknown>;
-      const fields = [...new Set([...Object.keys(before), ...Object.keys(after)])].filter((k) => JSON.stringify(before[k]) !== JSON.stringify(after[k]));
-      if (fields.length) await record(tx, { action: "species.update", target: { type: "species", id: req.params.id, label: req.body.names.common }, data: { fields } });
+      const fields = [...new Set([...Object.keys(before), ...Object.keys(after)])].filter(
+        (k) => JSON.stringify(before[k]) !== JSON.stringify(after[k]),
+      );
+      if (fields.length)
+        await record(tx, {
+          action: "species.update",
+          target: { type: "species", id: req.params.id, label: req.body.names.common },
+          data: { fields },
+        });
       return toApi(row!);
     });
   });

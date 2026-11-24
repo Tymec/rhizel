@@ -9,7 +9,15 @@ import { errorText } from "./SaveForm";
  * Take a photo with the camera or pick one from the gallery, see it, add a caption, upload.
  * A failure keeps both. "Take photo" shows only on touch devices (CSS); a PC gets the file picker.
  */
-export function PhotoInput({ ownerType, ownerId, onDone }: { ownerType: string; ownerId: string; onDone?: () => void }) {
+export function PhotoInput({
+  ownerType,
+  ownerId,
+  onDone,
+}: {
+  ownerType: string;
+  ownerId: string;
+  onDone?: () => void;
+}) {
   const upload = useSingleFlight(useUploadPhoto());
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);

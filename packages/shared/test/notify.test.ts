@@ -37,16 +37,33 @@ describe("notify", () => {
   });
 
   it("local time across DST", () => {
-    expect(localClock(new Date("2026-10-25T07:00:00Z"), "Europe/Warsaw")).toEqual({ date: "2026-10-25", time: "08:00" });
-    expect(localClock(new Date("2027-03-28T06:00:00Z"), "Europe/Warsaw")).toEqual({ date: "2027-03-28", time: "08:00" });
-    expect(localClock(new Date("2026-11-22T23:30:00Z"), "Europe/Warsaw")).toEqual({ date: "2026-11-23", time: "00:30" });
+    expect(localClock(new Date("2026-10-25T07:00:00Z"), "Europe/Warsaw")).toEqual({
+      date: "2026-10-25",
+      time: "08:00",
+    });
+    expect(localClock(new Date("2027-03-28T06:00:00Z"), "Europe/Warsaw")).toEqual({
+      date: "2027-03-28",
+      time: "08:00",
+    });
+    expect(localClock(new Date("2026-11-22T23:30:00Z"), "Europe/Warsaw")).toEqual({
+      date: "2026-11-23",
+      time: "00:30",
+    });
   });
 
   it("digest words", () => {
-    const tasks = [task("rule:a", "top_up", 2), task("rule:b", "reading", 0), task("t1", "custom", 0, { text: "Open the vents", scope: { type: "vessel", id: "v", name: "Tray", room: "R" } })];
+    const tasks = [
+      task("rule:a", "top_up", 2),
+      task("rule:b", "reading", 0),
+      task("t1", "custom", 0, { text: "Open the vents", scope: { type: "vessel", id: "v", name: "Tray", room: "R" } }),
+    ];
     const m = digestMessage(tasks, opts(3))!;
     expect(m.title).toBe("3 to do today");
-    expect(m.body.split("\n")).toEqual(["Top up · DWC tote A · 2 d late", "Reading · DWC tote A · due today", "Open the vents · Tray · due today"]);
+    expect(m.body.split("\n")).toEqual([
+      "Top up · DWC tote A · 2 d late",
+      "Reading · DWC tote A · due today",
+      "Open the vents · Tray · due today",
+    ]);
     expect(m).toMatchObject({ level: "normal", url: "https://h.test/", tag: `digest-${today}` });
     expect(m.actions).toBeUndefined();
     const w = digestMessage(tasks, opts(2))!;
@@ -81,7 +98,9 @@ describe("notify", () => {
   });
 
   it("more than eight places show eight lines", () => {
-    const tasks = Array.from({ length: 12 }, (_, i) => task(`rule:${i}`, "clean", 0, { scope: { type: "system", id: `s${i}`, name: `Place ${i}`, room: "R" } }));
+    const tasks = Array.from({ length: 12 }, (_, i) =>
+      task(`rule:${i}`, "clean", 0, { scope: { type: "system", id: `s${i}`, name: `Place ${i}`, room: "R" } }),
+    );
     const lines = digestMessage(tasks, opts(3))!.body.split("\n");
     expect(lines).toHaveLength(9);
     expect(lines[0]).toBe("Place 0: Clean");
@@ -90,7 +109,12 @@ describe("notify", () => {
 
   it("long lines are cut so the digest fits in a push", () => {
     const long = "Wipe the condensation off the lid and check the roots for slime ".repeat(4);
-    const tasks = Array.from({ length: 30 }, (_, i) => task(`t:${i}`, "custom", 0, { text: long, scope: { type: "system", id: `s${i % 10}`, name: `Place ${i % 10}`, room: "R" } }));
+    const tasks = Array.from({ length: 30 }, (_, i) =>
+      task(`t:${i}`, "custom", 0, {
+        text: long,
+        scope: { type: "system", id: `s${i % 10}`, name: `Place ${i % 10}`, room: "R" },
+      }),
+    );
     const lines = digestMessage(tasks, opts(3))!.body.split("\n");
     for (const l of lines) expect(l.length).toBeLessThanOrEqual(120);
     expect(lines[0]).toMatch(/^Place 0: Wipe .*…$/);
@@ -118,7 +142,11 @@ describe("notify", () => {
     expect(SettingsPatchSchema.safeParse({ digest_time: "24:00" }).success).toBe(false);
     expect(SettingsPatchSchema.safeParse({ quiet_hours: { from: "08:00", to: "08:00" } }).success).toBe(false);
     expect(SettingsPatchSchema.safeParse({ escalate_after_days: 0 }).success).toBe(false);
-    expect(SettingsPatchSchema.safeParse({ digest_time: null, quiet_hours: null, escalate_after_days: null }).success).toBe(true);
-    expect(SettingsPatchSchema.safeParse({ digest_time: "07:30", quiet_hours: Q, escalate_after_days: 5 }).success).toBe(true);
+    expect(
+      SettingsPatchSchema.safeParse({ digest_time: null, quiet_hours: null, escalate_after_days: null }).success,
+    ).toBe(true);
+    expect(
+      SettingsPatchSchema.safeParse({ digest_time: "07:30", quiet_hours: Q, escalate_after_days: 5 }).success,
+    ).toBe(true);
   });
 });

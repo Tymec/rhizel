@@ -4,14 +4,14 @@ import { useCreateSystem, useLocations, useRacks } from "../api/queries";
 import { SelectField, TextArea, TextField } from "../components/fields";
 import { SaveForm } from "../components/SaveForm";
 import {
-  ContainerFields,
   type ContainerDraft,
+  ContainerFields,
   defaultLayout,
   emptyContainer,
   FitErrors,
   fitErrors,
-  LayoutFields,
   type LayoutDraft,
+  LayoutFields,
   SiteMap,
   toContainer,
   toLayout,
@@ -33,7 +33,8 @@ function derive(d: Draft) {
   const container = toContainer(d.container);
   const layout = toLayout(d.layout);
   const errors = fitErrors(container, layout);
-  const valid = d.name.trim() !== "" && d.location_id !== "" && container !== null && layout !== null && errors.length === 0;
+  const valid =
+    d.name.trim() !== "" && d.location_id !== "" && container !== null && layout !== null && errors.length === 0;
   return { container, layout, errors, valid };
 }
 
@@ -78,7 +79,15 @@ export function NewSystem() {
   );
 }
 
-function NewSystemFields({ d, set, rooms }: { d: Draft; set: (d: Draft) => void; rooms: { id: string; name: string }[] }) {
+function NewSystemFields({
+  d,
+  set,
+  rooms,
+}: {
+  d: Draft;
+  set: (d: Draft) => void;
+  rooms: { id: string; name: string }[];
+}) {
   const racks = useRacks(d.location_id || undefined);
   const { container, layout, errors } = derive(d);
   const isSoil = d.type === "soil_pot";
@@ -94,7 +103,11 @@ function NewSystemFields({ d, set, rooms }: { d: Draft; set: (d: Draft) => void;
         ))}
       </SelectField>
       <TextField label={strings.system.name} value={d.name} onChange={(v) => set({ ...d, name: v })} />
-      <SelectField label={strings.system.room} value={d.location_id} onChange={(v) => set({ ...d, location_id: v, rack_id: "" })}>
+      <SelectField
+        label={strings.system.room}
+        value={d.location_id}
+        onChange={(v) => set({ ...d, location_id: v, rack_id: "" })}
+      >
         <option value="" disabled>
           {strings.system.unknownRoom}
         </option>
@@ -131,7 +144,8 @@ function NewSystemFields({ d, set, rooms }: { d: Draft; set: (d: Draft) => void;
       )}
 
       <p className="muted small">
-        {strings.waterRisk.label}: {strings.waterRisk.levels[risk]} · {strings.waterRisk.startsAs(strings.statuses[initialStatus(risk)]!)}
+        {strings.waterRisk.label}: {strings.waterRisk.levels[risk]} ·{" "}
+        {strings.waterRisk.startsAs(strings.statuses[initialStatus(risk)]!)}
       </p>
       <TextArea label={strings.system.notes} value={d.notes} onChange={(v) => set({ ...d, notes: v })} />
     </>

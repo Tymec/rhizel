@@ -1,14 +1,51 @@
-import { type Container, ContainerSchema, type Layout, layoutFitErrors, LayoutSchema, siteKeys } from "@hydrocore/shared";
+import {
+  type Container,
+  ContainerSchema,
+  type Layout,
+  LayoutSchema,
+  layoutFitErrors,
+  siteKeys,
+} from "@hydrocore/shared";
 import { strings } from "../strings";
 import { NumberField, num, SelectField, str } from "./fields";
 
 // ---------------------------------------------------------------------------------- drafts (form state as strings)
 
-export type ContainerDraft = { shape: string; top_d: string; bottom_d: string; l: string; w: string; h: string; volume_l: string };
-export type LayoutDraft = { type: string; rows: string; cols: string; pitch_mm: string; pot_mm: string; margin_mm: string };
+export type ContainerDraft = {
+  shape: string;
+  top_d: string;
+  bottom_d: string;
+  l: string;
+  w: string;
+  h: string;
+  volume_l: string;
+};
+export type LayoutDraft = {
+  type: string;
+  rows: string;
+  cols: string;
+  pitch_mm: string;
+  pot_mm: string;
+  margin_mm: string;
+};
 
-export const emptyContainer: ContainerDraft = { shape: "round", top_d: "", bottom_d: "", l: "", w: "", h: "", volume_l: "" };
-export const defaultLayout: LayoutDraft = { type: "single", rows: "2", cols: "3", pitch_mm: "125", pot_mm: "50", margin_mm: "20" };
+export const emptyContainer: ContainerDraft = {
+  shape: "round",
+  top_d: "",
+  bottom_d: "",
+  l: "",
+  w: "",
+  h: "",
+  volume_l: "",
+};
+export const defaultLayout: LayoutDraft = {
+  type: "single",
+  rows: "2",
+  cols: "3",
+  pitch_mm: "125",
+  pot_mm: "50",
+  margin_mm: "20",
+};
 
 export function containerDraft(c: Container | null): ContainerDraft {
   if (!c) return emptyContainer;
@@ -26,7 +63,14 @@ export function containerDraft(c: Container | null): ContainerDraft {
 
 export function layoutDraft(l: Layout): LayoutDraft {
   if (l.type === "single") return { ...defaultLayout, type: "single" };
-  return { type: "grid", rows: str(l.rows), cols: str(l.cols), pitch_mm: str(l.pitch_mm), pot_mm: str(l.pot_mm), margin_mm: str(l.margin_mm) };
+  return {
+    type: "grid",
+    rows: str(l.rows),
+    cols: str(l.cols),
+    pitch_mm: str(l.pitch_mm),
+    pot_mm: str(l.pot_mm),
+    margin_mm: str(l.margin_mm),
+  };
 }
 
 const isBlank = (d: ContainerDraft) => [d.top_d, d.bottom_d, d.l, d.w, d.h, d.volume_l].every((v) => v.trim() === "");
@@ -50,7 +94,14 @@ export function toLayout(d: LayoutDraft): Layout | null {
   const raw =
     d.type === "single"
       ? { type: "single" }
-      : { type: "grid", rows: num(d.rows), cols: num(d.cols), pitch_mm: num(d.pitch_mm), pot_mm: num(d.pot_mm), margin_mm: num(d.margin_mm) };
+      : {
+          type: "grid",
+          rows: num(d.rows),
+          cols: num(d.cols),
+          pitch_mm: num(d.pitch_mm),
+          pot_mm: num(d.pot_mm),
+          margin_mm: num(d.margin_mm),
+        };
   const parsed = LayoutSchema.safeParse(raw);
   return parsed.success ? parsed.data : null;
 }
@@ -66,7 +117,12 @@ export function fitErrors(container: Container | undefined | null, layout: Layou
 
 // ---------------------------------------------------------------------------------- fields
 
-export function ContainerFields({ draft, set, volumeLabel, volumeHint }: {
+export function ContainerFields({
+  draft,
+  set,
+  volumeLabel,
+  volumeHint,
+}: {
   draft: ContainerDraft;
   set: (d: ContainerDraft) => void;
   volumeLabel: string;
@@ -142,11 +198,23 @@ export function FitErrors({ errors }: { errors: string[] }) {
 }
 
 /** Grid drawn rows × cols; single as one circle. `testId` marks each site for tests. */
-export function SiteMap({ layout, keys = layout ? siteKeys(layout) : [], testId }: { layout: Layout | null; keys?: string[]; testId?: string }) {
+export function SiteMap({
+  layout,
+  keys = layout ? siteKeys(layout) : [],
+  testId,
+}: {
+  layout: Layout | null;
+  keys?: string[];
+  testId?: string;
+}) {
   if (!layout) return null;
   const cols = layout.type === "grid" ? layout.cols : 1;
   return (
-    <div className="site-map" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 3rem))` }} aria-label={strings.layout.preview}>
+    <div
+      className="site-map"
+      style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 3rem))` }}
+      aria-label={strings.layout.preview}
+    >
       {keys.map((k) => (
         <span key={k} className="site" data-testid={testId}>
           {k}

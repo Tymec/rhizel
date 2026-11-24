@@ -47,7 +47,10 @@ function HarvestForm({ plantId, onDone, edit }: { plantId: string; onDone: () =>
       }
       const res = await add.mutateAsync(body);
       onDone();
-      const text = res.record && each ? strings.harvest.newRecord(Math.max(...fruits)) : strings.plant.toasts.harvest(each ? total : grams);
+      const text =
+        res.record && each
+          ? strings.harvest.newRecord(Math.max(...fruits))
+          : strings.plant.toasts.harvest(each ? total : grams);
       toast.show(text, () => undo({ kind: "harvest", entryId: res.id }));
     } catch (err) {
       setError(errorText(err));
@@ -60,7 +63,17 @@ function HarvestForm({ plantId, onDone, edit }: { plantId: string; onDone: () =>
     <>
       {each ? (
         <>
-          <Stepper id="fruit" label={strings.harvest.thisFruit} value={one} onChange={setOne} step={1} min={1} max={20000} unit="g" quick={[-10, 10, 50]} />
+          <Stepper
+            id="fruit"
+            label={strings.harvest.thisFruit}
+            value={one}
+            onChange={setOne}
+            step={1}
+            min={1}
+            max={20000}
+            unit="g"
+            quick={[-10, 10, 50]}
+          />
           <button type="button" className="button-soft" onClick={() => setFruits((f) => [...f, one])}>
             {strings.harvest.addFruit}
           </button>
@@ -69,7 +82,13 @@ function HarvestForm({ plantId, onDone, edit }: { plantId: string; onDone: () =>
             <div className="fruit-chips">
               {fruits.length === 0 && <span className="muted small">{strings.harvest.noneYet}</span>}
               {fruits.map((g, i) => (
-                <button key={i} type="button" className="chip-button tabular" aria-label={strings.harvest.removeFruit(g)} onClick={() => setFruits((f) => f.filter((_, j) => j !== i))}>
+                <button
+                  key={i}
+                  type="button"
+                  className="chip-button tabular"
+                  aria-label={strings.harvest.removeFruit(g)}
+                  onClick={() => setFruits((f) => f.filter((_, j) => j !== i))}
+                >
                   {g} g
                 </button>
               ))}
@@ -81,8 +100,26 @@ function HarvestForm({ plantId, onDone, edit }: { plantId: string; onDone: () =>
         </>
       ) : (
         <>
-          <Stepper id="grams" label={strings.harvest.weight} value={grams} onChange={setGrams} step={5} min={0} max={100000} unit="g" quick={[10, 25, 50, 100]} />
-          <Stepper id="count" label={strings.harvest.fruits} value={count} onChange={setCount} step={1} min={0} max={500} />
+          <Stepper
+            id="grams"
+            label={strings.harvest.weight}
+            value={grams}
+            onChange={setGrams}
+            step={5}
+            min={0}
+            max={100000}
+            unit="g"
+            quick={[10, 25, 50, 100]}
+          />
+          <Stepper
+            id="count"
+            label={strings.harvest.fruits}
+            value={count}
+            onChange={setCount}
+            step={1}
+            min={0}
+            max={500}
+          />
           <button type="button" className="link-button" onClick={() => setEach(true)}>
             {strings.harvest.weighEach}
           </button>
@@ -93,7 +130,12 @@ function HarvestForm({ plantId, onDone, edit }: { plantId: string; onDone: () =>
           {error}
         </p>
       )}
-      <button type="button" className="button-main" disabled={saving || (each ? fruits.length === 0 : grams <= 0)} onClick={save}>
+      <button
+        type="button"
+        className="button-main"
+        disabled={saving || (each ? fruits.length === 0 : grams <= 0)}
+        onClick={save}
+      >
         {each ? strings.harvest.saveFruits(fruits.length, total) : strings.harvest.save}
       </button>
     </>

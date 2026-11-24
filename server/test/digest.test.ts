@@ -26,9 +26,24 @@ beforeEach(async () => {
   fake.reply(200);
   fake.answer(null);
   await ok("PATCH", "/api/settings", { timezone: "Europe/Warsaw" });
-  await ok("POST", "/api/notify/targets", { name: "Gotify", url: "gotifys://g.example.test/tok", topics: ["*"], enabled: true }, 201);
-  await ok("POST", "/api/notify/targets", { name: "Discord", url: "discord://1/abc", topics: ["digest"], enabled: true }, 201);
-  await ok("PUT", "/api/notify/heartbeat", { enabled: true, url: `${fake.url}/hc`, fail_url: `${fake.url}/hc/fail`, every_min: 5 });
+  await ok(
+    "POST",
+    "/api/notify/targets",
+    { name: "Gotify", url: "gotifys://g.example.test/tok", topics: ["*"], enabled: true },
+    201,
+  );
+  await ok(
+    "POST",
+    "/api/notify/targets",
+    { name: "Discord", url: "discord://1/abc", topics: ["digest"], enabled: true },
+    201,
+  );
+  await ok("PUT", "/api/notify/heartbeat", {
+    enabled: true,
+    url: `${fake.url}/hc`,
+    fail_url: `${fake.url}/hc/fail`,
+    every_min: 5,
+  });
 });
 afterAll(() => t?.close());
 
@@ -36,14 +51,23 @@ const DAY = 86_400_000;
 /** A system whose top_up is `late` days late at `now`. */
 async function lateTopUp(now: Date, late: number) {
   const sys = await tote(await room());
-  await t.db.update(careRule).set({ everyDays: 3, anchorAt: new Date(now.getTime() - (3 + late) * DAY) }).where(and(eq(careRule.scopeId, sys.id), eq(careRule.kind, "top_up")));
+  await t.db
+    .update(careRule)
+    .set({ everyDays: 3, anchorAt: new Date(now.getTime() - (3 + late) * DAY) })
+    .where(and(eq(careRule.scopeId, sys.id), eq(careRule.kind, "top_up")));
   // keep the system's other rules out of today's digest
-  await t.db.update(careRule).set({ anchorAt: new Date(now.getTime() + 30 * DAY) }).where(and(eq(careRule.scopeId, sys.id), ne(careRule.kind, "top_up")));
+  await t.db
+    .update(careRule)
+    .set({ anchorAt: new Date(now.getTime() + 30 * DAY) })
+    .where(and(eq(careRule.scopeId, sys.id), ne(careRule.kind, "top_up")));
   return sys;
 }
 const run = (iso: string) => runDigest(t.db, t.app.config, new Date(iso));
 const sent = (path: string) => fake.requests.filter((r) => r.path === path);
-const calls = () => sent("/apprise/notify/").map((r) => JSON.parse(r.body) as { urls: string; title: string; body: string; type: string });
+const calls = () =>
+  sent("/apprise/notify/").map(
+    (r) => JSON.parse(r.body) as { urls: string; title: string; body: string; type: string },
+  );
 /** The Apprise calls that went to one service. */
 const gotify = () => calls().filter((c) => c.urls.startsWith("gotifys://"));
 const discord = () => calls().filter((c) => c.urls.startsWith("discord://"));
@@ -58,7 +82,11 @@ describe("daily digest", () => {
   it("digest is sent once a day", async () => {
     await lateTopUp(new Date("2026-11-23T07:00:00Z"), 1);
     expect(await run("2026-11-23T07:00:00Z")).toBe("sent");
-    expect(gotify()[0]).toMatchObject({ title: "1 to do today", body: "Top up · Tote · 1 d late\n\nhttps://hydro.example.test/?task=" + gotify()[0]!.body.split("?task=")[1], type: "info" });
+    expect(gotify()[0]).toMatchObject({
+      title: "1 to do today",
+      body: "Top up · Tote · 1 d late\n\nhttps://hydro.example.test/?task=" + gotify()[0]!.body.split("?task=")[1],
+      type: "info",
+    });
     expect(discord()).toHaveLength(1);
     expect(await run("2026-11-23T07:01:00Z")).toBe("done_today");
     expect(await runDigest(t.db, t.app.config, new Date("2026-11-23T12:00:00Z"))).toBe("done_today");
@@ -167,7 +195,11 @@ describe("daily digest", () => {
     const log = { info() {}, warn() {}, error() {} } as never;
     fake.slow("/apprise/notify/", 400);
     try {
-      const stop = startScheduler({ db: t.db, config: t.app.config, log }, 60_000, () => new Date("2026-11-23T07:00:00Z"));
+      const stop = startScheduler(
+        { db: t.db, config: t.app.config, log },
+        60_000,
+        () => new Date("2026-11-23T07:00:00Z"),
+      );
       await expect.poll(() => sent("/apprise/notify/").length).toBeGreaterThan(0);
       await stop();
       expect((await t.db.select().from(notifyLog))[0]).toMatchObject({ state: "sent" });

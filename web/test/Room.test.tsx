@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Room } from "../src/pages/Room";
 import { strings } from "../src/strings";
-import { ROOM, system, vessel, VESSEL_ID } from "./fixtures";
+import { ROOM, system, VESSEL_ID, vessel } from "./fixtures";
 import { mockApi, renderAt } from "./render";
 
 afterEach(() => vi.unstubAllGlobals());
@@ -27,7 +27,9 @@ describe("Room page", () => {
     await user.click(await screen.findByRole("button", { name: strings.places.deleteRoom }));
     expect(calls.some((c) => c.method === "DELETE")).toBe(false);
     await user.click(screen.getByRole("button", { name: strings.places.deleteRoomConfirm }));
-    await waitFor(() => expect(calls.some((c) => c.method === "DELETE" && c.path === `/api/locations/${ROOM.id}`)).toBe(true));
+    await waitFor(() =>
+      expect(calls.some((c) => c.method === "DELETE" && c.path === `/api/locations/${ROOM.id}`)).toBe(true),
+    );
     expect(await screen.findByText("elsewhere")).toBeInTheDocument();
   });
 
@@ -50,10 +52,13 @@ describe("Room page", () => {
     const real = fetchMock.getMockImplementation()!;
     fetchMock.mockImplementation(async (input, init) =>
       init?.method === "DELETE"
-        ? new Response(JSON.stringify({ error: { code: "conflict", message: "This room still has racks, systems or vessels" } }), {
-            status: 409,
-            headers: { "content-type": "application/json" },
-          })
+        ? new Response(
+            JSON.stringify({ error: { code: "conflict", message: "This room still has racks, systems or vessels" } }),
+            {
+              status: 409,
+              headers: { "content-type": "application/json" },
+            },
+          )
         : real(input, init),
     );
     open();

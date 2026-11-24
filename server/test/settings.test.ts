@@ -8,7 +8,8 @@ beforeAll(async () => {
 });
 afterAll(() => t.close());
 
-const api = (method: "GET" | "POST" | "PATCH", url: string, payload?: unknown) => t.app.inject({ method, url, payload: payload as object, headers: { cookie: t.cookie } });
+const api = (method: "GET" | "POST" | "PATCH", url: string, payload?: unknown) =>
+  t.app.inject({ method, url, payload: payload as object, headers: { cookie: t.cookie } });
 
 describe("settings", () => {
   it("timezone defaults to TZ", async () => {
@@ -36,9 +37,17 @@ describe("settings", () => {
   });
 
   it("digest settings default and change", async () => {
-    expect((await api("GET", "/api/settings")).json()).toMatchObject({ digest_time: "08:00", quiet_hours: { from: "22:00", to: "07:00" }, escalate_after_days: 3 });
+    expect((await api("GET", "/api/settings")).json()).toMatchObject({
+      digest_time: "08:00",
+      quiet_hours: { from: "22:00", to: "07:00" },
+      escalate_after_days: 3,
+    });
     const res = await api("PATCH", "/api/settings", { digest_time: null, quiet_hours: { from: "23:00", to: "06:30" } });
-    expect(res.json()).toMatchObject({ digest_time: null, quiet_hours: { from: "23:00", to: "06:30" }, escalate_after_days: 3 });
+    expect(res.json()).toMatchObject({
+      digest_time: null,
+      quiet_hours: { from: "23:00", to: "06:30" },
+      escalate_after_days: 3,
+    });
     expect((await api("PATCH", "/api/settings", { digest_time: "25:00" })).statusCode).toBe(400);
     await api("PATCH", "/api/settings", { digest_time: "08:00", quiet_hours: { from: "22:00", to: "07:00" } });
   });

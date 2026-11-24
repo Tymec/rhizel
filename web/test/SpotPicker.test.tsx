@@ -1,6 +1,6 @@
 import type { PlacementTarget } from "@hydrocore/shared";
-import { act, screen } from "@testing-library/react";
 import { focusManager } from "@tanstack/react-query";
+import { act, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -11,7 +11,19 @@ import { mockApi, renderAt } from "./render";
 
 afterEach(() => vi.unstubAllGlobals());
 
-const reaper = plant({ id: "r", name: "Reaper", placement: { type: "site", site_id: "s1", site_key: "R1C2", system_id: SYS_ID, system_name: "DWC tote A", location_id: ROOM.id, since: "" } });
+const reaper = plant({
+  id: "r",
+  name: "Reaper",
+  placement: {
+    type: "site",
+    site_id: "s1",
+    site_key: "R1C2",
+    system_id: SYS_ID,
+    system_name: "DWC tote A",
+    location_id: ROOM.id,
+    since: "",
+  },
+});
 
 function Harness({ onChange }: { onChange: (t: PlacementTarget | null) => void }) {
   const [v, setV] = useState<PlacementTarget | null>({ type: "site", id: "s0" });
@@ -29,7 +41,13 @@ function Harness({ onChange }: { onChange: (t: PlacementTarget | null) => void }
 
 function setup() {
   const onChange = vi.fn();
-  mockApi({ "GET /api/locations": [ROOM], "GET /api/systems": [system()], "GET /api/vessels": [vessel()], "GET /api/plants": [plant(), reaper], "GET /api/species": species });
+  mockApi({
+    "GET /api/locations": [ROOM],
+    "GET /api/systems": [system()],
+    "GET /api/vessels": [vessel()],
+    "GET /api/plants": [plant(), reaper],
+    "GET /api/species": species,
+  });
   renderAt(<Harness onChange={onChange} />, { path: "/", url: "/" });
   return onChange;
 }
@@ -92,7 +110,13 @@ describe("SpotPicker keyboard", () => {
 describe("SpotPicker data changes", () => {
   it("a picked room that disappears falls back to the plant's room", async () => {
     let rooms = [ROOM, { ...ROOM, id: "r2", name: "Kitchen" }];
-    mockApi({ "GET /api/locations": () => rooms, "GET /api/systems": [system()], "GET /api/vessels": [vessel()], "GET /api/plants": [plant(), reaper], "GET /api/species": species });
+    mockApi({
+      "GET /api/locations": () => rooms,
+      "GET /api/systems": [system()],
+      "GET /api/vessels": [vessel()],
+      "GET /api/plants": [plant(), reaper],
+      "GET /api/species": species,
+    });
     renderAt(<Harness onChange={() => {}} />, { path: "/", url: "/" });
     await userEvent.click(await screen.findByRole("radio", { name: /Kitchen/ }));
     rooms = [ROOM];

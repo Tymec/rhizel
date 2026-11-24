@@ -7,7 +7,12 @@ describe("siteKeys", () => {
   });
   test("grid keys run row by row", () => {
     expect(siteKeys({ type: "grid", rows: 2, cols: 3, pitch_mm: 125, pot_mm: 50, margin_mm: 20 })).toEqual([
-      "R1C1", "R1C2", "R1C3", "R2C1", "R2C2", "R2C3",
+      "R1C1",
+      "R1C2",
+      "R1C3",
+      "R2C1",
+      "R2C2",
+      "R2C3",
     ]);
   });
 });
@@ -15,7 +20,9 @@ describe("siteKeys", () => {
 describe("layoutFitErrors", () => {
   const box = { shape: "rect", dims_mm: { l: 400, w: 300, h: 220 } } as const;
   test("a grid that fits has no errors", () => {
-    expect(layoutFitErrors(box, { type: "grid", rows: 2, cols: 3, pitch_mm: 125, pot_mm: 50, margin_mm: 20 })).toEqual([]);
+    expect(layoutFitErrors(box, { type: "grid", rows: 2, cols: 3, pitch_mm: 125, pot_mm: 50, margin_mm: 20 })).toEqual(
+      [],
+    );
   });
   test("a grid too big for the box is reported in mm", () => {
     expect(layoutFitErrors(box, { type: "grid", rows: 3, cols: 4, pitch_mm: 125, pot_mm: 50, margin_mm: 20 })).toEqual([
@@ -34,10 +41,14 @@ describe("layoutFitErrors", () => {
 
 describe("schemas", () => {
   test("rows = 0 is rejected", () => {
-    expect(LayoutSchema.safeParse({ type: "grid", rows: 0, cols: 3, pitch_mm: 125, pot_mm: 50, margin_mm: 20 }).success).toBe(false);
+    expect(
+      LayoutSchema.safeParse({ type: "grid", rows: 0, cols: 3, pitch_mm: 125, pot_mm: 50, margin_mm: 20 }).success,
+    ).toBe(false);
   });
   test("negative pitch is rejected", () => {
-    expect(LayoutSchema.safeParse({ type: "grid", rows: 2, cols: 3, pitch_mm: -1, pot_mm: 50, margin_mm: 20 }).success).toBe(false);
+    expect(
+      LayoutSchema.safeParse({ type: "grid", rows: 2, cols: 3, pitch_mm: -1, pot_mm: 50, margin_mm: 20 }).success,
+    ).toBe(false);
   });
   test("round_tapered requires bottom_d", () => {
     expect(ContainerSchema.safeParse({ shape: "round_tapered", dims_mm: { top_d: 300, h: 360 } }).success).toBe(false);
@@ -50,7 +61,14 @@ describe("schemas", () => {
 });
 
 describe("siteLabel", () => {
-  const grid = (rows: number, cols: number) => ({ type: "grid" as const, rows, cols, pitch_mm: 125, pot_mm: 50, margin_mm: 20 });
+  const grid = (rows: number, cols: number) => ({
+    type: "grid" as const,
+    rows,
+    cols,
+    pitch_mm: 125,
+    pot_mm: 50,
+    margin_mm: 20,
+  });
   test("labels spots in plain words", () => {
     expect(siteLabel(grid(2, 3), "R1C2")).toBe("Row 1 · spot 2");
     expect(siteLabel(grid(1, 4), "R1C3")).toBe("Spot 3");

@@ -20,13 +20,24 @@ describe("parseInventory", () => {
     expect(res.format).toBe("markdown");
     expect(res.errors).toEqual([]);
     expect(res.rows).toEqual([
-      { line: 6, name: "Pepper 1", species: "Capsicum annuum", cultivar: "Kalocsai", origin: "seed", where: "Eurobox R1C2", stage: "seedling", since: "2026-03-01", notes: "Strong one" },
+      {
+        line: 6,
+        name: "Pepper 1",
+        species: "Capsicum annuum",
+        cultivar: "Kalocsai",
+        origin: "seed",
+        where: "Eurobox R1C2",
+        stage: "seedling",
+        since: "2026-03-01",
+        notes: "Strong one",
+      },
       { ...blank, line: 7, name: "Monstera", species: "monstera", origin: "bought" },
     ]);
   });
 
   it("reads CSV with semicolons and quotes", () => {
-    const text = 'name;Species;notes;where\n"Pepper; the big one";capsicum-annuum;"said ""hi""";Tray\n\nBasil;basil;;\n';
+    const text =
+      'name;Species;notes;where\n"Pepper; the big one";capsicum-annuum;"said ""hi""";Tray\n\nBasil;basil;;\n';
     const res = parseInventory(text);
     expect(res.format).toBe("csv");
     expect(res.rows).toEqual([
@@ -45,7 +56,8 @@ describe("parseInventory", () => {
   });
 
   it("reads YAML lists", () => {
-    const text = "# my plants\n- name: Pepper 1\n  species: Capsicum annuum\n  since: 2026-03-01\n- name: Monstera\n  species: monstera-deliciosa\n  stage: growing\n";
+    const text =
+      "# my plants\n- name: Pepper 1\n  species: Capsicum annuum\n  since: 2026-03-01\n- name: Monstera\n  species: monstera-deliciosa\n  stage: growing\n";
     const res = parseInventory(text);
     expect(res.format).toBe("yaml");
     expect(res.rows).toEqual([

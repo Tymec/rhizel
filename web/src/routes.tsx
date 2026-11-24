@@ -1,32 +1,32 @@
-import { Skeleton } from "./components/Skeleton";
 import { useCallback, useEffect, useState } from "react";
 import { createBrowserRouter, Link, Outlet, useLocation } from "react-router";
 import { ApiRequestError } from "./api/client";
 import { useMe } from "./api/queries";
 import { BottomNav } from "./components/BottomNav";
-import { SideNav } from "./components/SideNav";
-import { OpenSearch, SearchDialog } from "./components/SearchDialog";
-import { useWide } from "./useWide";
 import { errorText } from "./components/SaveForm";
+import { OpenSearch, SearchDialog } from "./components/SearchDialog";
+import { SideNav } from "./components/SideNav";
+import { Skeleton } from "./components/Skeleton";
+import { Activity } from "./pages/Activity";
 import { AddPlant } from "./pages/AddPlant";
-import { Login } from "./pages/Login";
 import { Batch } from "./pages/Batch";
 import { BulkAdd } from "./pages/BulkAdd";
 import { Graduate } from "./pages/Graduate";
 import { History } from "./pages/History";
+import { Login } from "./pages/Login";
+import { NewSystem } from "./pages/NewSystem";
+import { Places } from "./pages/Places";
 import { Plant } from "./pages/Plant";
 import { Plants } from "./pages/Plants";
 import { Propagation } from "./pages/Propagation";
-import { Vessel } from "./pages/Vessel";
-import { NewSystem } from "./pages/NewSystem";
-import { Places } from "./pages/Places";
 import { Room } from "./pages/Room";
-import { Today } from "./pages/Today";
 import { Settings } from "./pages/Settings";
-import { Activity } from "./pages/Activity";
 import { NewSpecies, SpeciesDetail } from "./pages/Species";
 import { System } from "./pages/System";
+import { Today } from "./pages/Today";
+import { Vessel } from "./pages/Vessel";
 import { strings } from "./strings";
+import { useWide } from "./useWide";
 
 /** Logged-in layout. A 401 anywhere redirects to /login (see App.tsx). */
 /** Tab roots don't slide; every page below them slides in from the right (UI design §5). */
@@ -59,24 +59,27 @@ export function Shell() {
   const unreachable = me.isError && !(me.error instanceof ApiRequestError && me.error.status === 401);
   return (
     <OpenSearch.Provider value={wide ? openSearch : null}>
-    <div className={wide ? "shell shell-wide" : "shell"}>
-      {wide && <SideNav />}
-      <main key={slide ? pathname : "tab"} className={slide ? `content ${wide ? "page-fade" : "page-slide"}` : "content"}>
-        {me.isSuccess ? (
-          <Outlet />
-        ) : unreachable ? (
-          <section className="page">
-            <p role="alert">{errorText(me.error)}</p>
-            <button type="button" onClick={() => void me.refetch()} disabled={me.isFetching}>
-              {strings.actions.tryAgain}
-            </button>
-          </section>
-        ) : (
-          <Skeleton kind="page" />
-        )}
-      </main>
-      {!wide && <BottomNav />}
-    </div>
+      <div className={wide ? "shell shell-wide" : "shell"}>
+        {wide && <SideNav />}
+        <main
+          key={slide ? pathname : "tab"}
+          className={slide ? `content ${wide ? "page-fade" : "page-slide"}` : "content"}
+        >
+          {me.isSuccess ? (
+            <Outlet />
+          ) : unreachable ? (
+            <section className="page">
+              <p role="alert">{errorText(me.error)}</p>
+              <button type="button" onClick={() => void me.refetch()} disabled={me.isFetching}>
+                {strings.actions.tryAgain}
+              </button>
+            </section>
+          ) : (
+            <Skeleton kind="page" />
+          )}
+        </main>
+        {!wide && <BottomNav />}
+      </div>
       {wide && me.isSuccess && <SearchDialog open={searching} onClose={() => setSearching(false)} />}
     </OpenSearch.Provider>
   );

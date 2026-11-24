@@ -12,7 +12,10 @@ function facts(e: ActivityEntry): string[] {
   const out: string[] = [];
   if (typeof d.text === "string" && e.action.startsWith("journal.")) out.push(`“${d.text}”`);
   if (e.action === "system.leak_test") {
-    if (typeof d.passed_at === "string") out.push(`Passed at ${new Date(d.passed_at).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })}`);
+    if (typeof d.passed_at === "string")
+      out.push(
+        `Passed at ${new Date(d.passed_at).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })}`,
+      );
     out.push(`Own water alarm: ${d.own_alarm ? "yes" : "no"}`);
     if (typeof d.confirmed === "string") out.push(String(d.confirmed));
   }
@@ -63,7 +66,9 @@ export function ActivityEntryView({ entry, onPick }: { entry: ActivityEntry; onP
             {others.map((o) => (
               <button key={o.id} type="button" className="activity-group-row" onClick={() => onPick?.(o)}>
                 <span className="ellipsis">{entryLine(o)}</span>
-                <span className={`activity-chip activity-chip-${o.actor.type}`}>{o.actor.type === "user" ? T.who.user : o.actor.label}</span>
+                <span className={`activity-chip activity-chip-${o.actor.type}`}>
+                  {o.actor.type === "user" ? T.who.user : o.actor.label}
+                </span>
               </button>
             ))}
           </div>

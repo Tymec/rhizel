@@ -27,7 +27,9 @@ export const useActivityGroup = (groupId: string | null) =>
       const entries: ActivityPage["entries"] = [];
       let before: string | undefined;
       do {
-        const p: ActivityPage = await apiFetch<ActivityPage>(`/api/activity?${qs({ group_id: groupId!, limit: 100, before })}`);
+        const p: ActivityPage = await apiFetch<ActivityPage>(
+          `/api/activity?${qs({ group_id: groupId!, limit: 100, before })}`,
+        );
         entries.push(...p.entries);
         before = p.next ?? undefined;
       } while (before);
