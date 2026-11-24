@@ -1,0 +1,314 @@
+/* ---------------------------------------------------------------- panels, page heads (UI design §11.5–11.6) */
+.page-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+.page-head-main {
+  flex: 1;
+  min-width: 200px;
+}
+.page-head h1 {
+  margin: 0;
+  font-size: 30px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+.page-head p {
+  margin: 2px 0 0;
+  font-size: 13px;
+}
+.button-outline {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  text-decoration: none;
+}
+.button-outline svg {
+  color: var(--accent);
+}
+.square-button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--soft);
+  color: var(--accent);
+  cursor: pointer;
+}
+.text-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 38px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+}
+.group-panel {
+  display: grid;
+  gap: 12px;
+  padding: 14px 10px 4px;
+}
+.panel-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 14px;
+  padding: 0 6px;
+}
+.panel-title {
+  min-width: 0;
+}
+.panel-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--text);
+  text-decoration: none;
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+.panel-name svg {
+  color: var(--accent);
+}
+.panel-meta {
+  flex: 1;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.panel-head .panel-meta {
+  flex-basis: 100%;
+}
+.panel-foot {
+  margin: -4px -10px 0;
+}
+.panel-foot .text-button {
+  width: 100%;
+  min-height: 46px;
+  padding: 0 16px;
+}
+.empty-box {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 18px;
+  border: 2px dashed var(--line);
+  border-radius: 16px;
+  color: var(--muted);
+}
+.empty-box svg {
+  color: var(--accent);
+  flex: none;
+}
+.place-card-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.place-card-name .badge {
+  flex: none;
+}
+.group-panel .place-card {
+  background: var(--surface);
+}
+@media (max-width: 899px) {
+  .group-panel .place-card {
+    grid-template-columns: 64px minmax(0, 1fr);
+    min-height: 88px;
+    padding: 10px;
+    gap: 12px;
+  }
+  .group-panel .place-card-pic {
+    width: 64px;
+    height: 64px;
+  }
+  .group-panel .place-card-text b {
+    font-size: 15px;
+  }
+  .group-panel .place-card-icons {
+    grid-template-columns: repeat(2, 26px);
+    gap: 4px;
+  }
+  .group-panel .place-card-icons .plant-icon {
+    width: 26px;
+    height: 26px;
+  }
+  .group-panel .place-card-pic .lid-grid {
+    transform: scale(0.62);
+  }
+  .group-panel .place-card-pic .hole-full {
+    background: color-mix(in srgb, var(--accent) 45%, var(--surface));
+    transform: scale(0.6);
+  }
+  .group-panel .place-card-pic .hole-full svg {
+    display: none;
+  }
+}
+@media (min-width: 900px) {
+  .page-head h1 {
+    font-size: 36px;
+    letter-spacing: -0.025em;
+  }
+  .group-panel {
+    padding: 18px 20px 20px;
+    gap: 16px;
+  }
+  .panel-head {
+    padding: 0;
+  }
+  .panel-name {
+    font-size: 21px;
+  }
+  .panel-head .panel-meta {
+    flex-basis: auto;
+    font-size: 13.5px;
+  }
+  .group-panel .place-cards {
+    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+    gap: 12px;
+  }
+  .group-panel .place-card {
+    grid-template-columns: 104px minmax(0, 1fr);
+    gap: 16px;
+  }
+  .group-panel .place-card-pic {
+    width: 104px;
+    height: 104px;
+  }
+}
+.place-card-pic .hole-empty {
+  border-color: color-mix(in srgb, var(--muted) 45%, transparent);
+}
+
+.vessel-panels {
+  display: grid;
+  gap: 16px;
+}
+.vessel-panels .group-panel {
+  padding: 14px;
+}
+.vessel-panels .panel-body {
+  display: grid;
+  gap: 10px;
+}
+.vessel-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--text);
+  text-decoration: none;
+  min-width: 0;
+}
+.vessel-tile {
+  width: 44px;
+  height: 44px;
+  flex: none;
+  border-radius: 13px;
+  background: var(--soft);
+  color: var(--accent);
+  display: grid;
+  place-items: center;
+}
+.vessel-head-text {
+  display: grid;
+  min-width: 0;
+}
+.vessel-head-text b {
+  font-size: 17px;
+  font-weight: 800;
+}
+.vessel-head-text small {
+  font-size: 12.5px;
+}
+.batch-card {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 14px;
+  background: var(--surface);
+  border: 1px solid var(--edge);
+  color: var(--text);
+  text-decoration: none;
+}
+.batch-card-top {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.batch-card-top b {
+  flex: 1;
+  font-size: 14.5px;
+}
+.batch-card-top span,
+.batch-card-counts {
+  font-size: 12.5px;
+}
+.batch-card-counts {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+.bar {
+  display: block;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--surface-2);
+  overflow: hidden;
+}
+.bar > span {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  background: var(--accent);
+}
+.young-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 2px;
+}
+.young-tile .plant-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+}
+@media (hover: hover) {
+  .batch-card:hover {
+    background: var(--hover);
+  }
+}
+@media (min-width: 900px) {
+  .vessel-panels {
+    grid-template-columns: repeat(auto-fill, minmax(420px, 1fr));
+    align-items: start;
+  }
+  .vessel-panels .group-panel {
+    padding: 18px 20px;
+  }
+}
+.panel-action {
+  margin-left: auto;
+}

@@ -1,0 +1,363 @@
+import {
+  END_STATUSES,
+  type EndStatus,
+  effectiveProfile,
+  HEALTH_KINDS,
+  HEALTH_SEVERITIES,
+  type PlantView,
+  type Profile,
+  type SpeciesStage,
+} from "@hydrocore/shared";
+import { useState } from "react";
+import {
+  useAddHealthIssue,
+  useAddJournal,
+  useAddTreatment,
+  useArchiveVessel,
+  useEndPlant,
+  usePatchPlant,
+  useSetStage,
+  useUndoEntry,
+} from "../../api/plantQueries";
+import { type SpeciesView, useSpeciesList } from "../../api/queries";
+import { useSingleFlight } from "../../api/singleFlight";
+import { NumberField, num, SelectField, str, TextArea, TextField } from "../../components/fields";
+import { Segmented } from "../../components/kit";
+import { errorText, SaveForm } from "../../components/SaveForm";
+import { useToast } from "../../components/Toast";
+import { strings } from "../../strings";
+
+import { METRICS } from "./cards";
+
+export function TargetsForm({ p, species, onDone }: { p: PlantView; species: SpeciesView; onDone: () => void }) {
+  const patch = useSingleFlight(usePatchPlant(p.id));
+  const toast = useToast();
+  const stage = p.stage.stage;
+  const current = effectiveProfile(species, stage, p.care_overrides);
+  const [d, setD] = useState(
+    () =>
+      Object.fromEntries(METRICS.map((m) => [m, [str(current[m]?.[0]), str(current[m]?.[1])]])) as Record<
+        (typeof METRICS)[number],
+        [string, string]
+      >,
+  );
+  const save = () => {
+    const prof: Profile = { ...(p.care_overrides[stage] ?? {}) };
+    for (const m of METRICS) {
+      const [lo, hi] = d[m];
+      const a = num(lo),
+        b = num(hi);
+      if (a !== undefined && b !== undefined && Number.isFinite(a) && Number.isFinite(b)) prof[m] = [a, b];
+      else delete prof[m];
+    }
+    patch.mutate(
+      { care_overrides: { ...p.care_overrides, [stage]: prof } },
+      {
+        onSuccess: () => {
+          onDone();
+          toast.show(strings.plant.toasts.targets);
+        },
+      },
+    );
+  };
+  return (
+    <>
+      {METRICS.map((m) => (
+        <div key={m} className="row-2">
+          <NumberField
+            decimal
+            label={`${strings.species.metrics[m]} ${strings.plant.min}`}
+            value={d[m][0]}
+            onChange={(v) => setD({ ...d, [m]: [v, d[m][1]] })}
+          />
+          <NumberField
+            decimal
+            label={`${strings.species.metrics[m]} ${strings.plant.max}`}
+            value={d[m][1]}
+            onChange={(v) => setD({ ...d, [m]: [d[m][0], v] })}
+          />
+        </div>
+      ))}
+      {patch.error && (
+        <p className="form-error" role="alert">
+          {errorText(patch.error)}
+        </p>
+      )}
+      <button type="button" className="button-main" disabled={patch.isPending} onClick={save}>
+        {strings.plant.overridesSave}
+      </button>
+    </>
+  );
+}
+
+export function Failed({ error }: { error: unknown }) {
+  return error ? (
+    <p className="form-error" role="alert">
+      {errorText(error)}
+    </p>
+  ) : null;
+}
+
+export function NoteForm({ plantId, onDone }: { plantId: string; onDone: () => void }) {
+  const add = useSingleFlight(useAddJournal(plantId));
+  const toast = useToast();
+  const undo = useUndoEntry(plantId);
+  const [text, setText] = useState("");
+  return (
+    <>
+      <TextArea label={strings.plant.noteTitle} value={text} onChange={setText} />
+      <Failed error={add.error} />
+      <button
+        type="button"
+        className="button-main"
+        disabled={!text.trim() || add.isPending}
+        onClick={() =>
+          add.mutate(
+            { text: text.trim() },
+            {
+              onSuccess: (r) => {
+                onDone();
+                toast.show(strings.plant.toasts.note, () => undo({ kind: "journal", entryId: r.id }));
+              },
+            },
+          )
+        }
+      >
+        {strings.plant.noteSave}
+      </button>
+    </>
+  );
+}
+
+export function HealthForm({ plantId, onDone }: { plantId: string; onDone: () => void }) {
+  const add = useSingleFlight(useAddHealthIssue(plantId));
+  const toast = useToast();
+  const [kind, setKind] = useState<string>("pest");
+  const [name, setName] = useState("");
+  const [severity, setSeverity] = useState<string>("low");
+  return (
+    <>
+      <SelectField label={strings.plant.healthKind} value={kind} onChange={setKind}>
+        {HEALTH_KINDS.map((k) => (
+          <option key={k} value={k}>
+            {strings.healthKinds[k]}
+          </option>
+        ))}
+      </SelectField>
+      <TextField label={strings.plant.healthName} value={name} onChange={setName} />
+      <div className="field">
+        <span className="field-label">{strings.plant.healthSeverity}</span>
+        <Segmented
+          label={strings.plant.healthSeverity}
+          value={severity}
+          onChange={setSeverity}
+          options={HEALTH_SEVERITIES.map((s) => ({ value: s, label: strings.severities[s] }))}
+        />
+      </div>
+      <Failed error={add.error} />
+      <button
+        type="button"
+        className="button-main"
+        disabled={!name.trim() || add.isPending}
+        onClick={() =>
+          add.mutate(
+            { kind, name: name.trim(), severity },
+            {
+              onSuccess: () => {
+                onDone();
+                toast.show(strings.plant.toasts.health);
+              },
+            },
+          )
+        }
+      >
+        {strings.plant.healthSave}
+      </button>
+    </>
+  );
+}
+
+export function TreatmentForm({ plantId, issueId, onDone }: { plantId: string; issueId: string; onDone: () => void }) {
+  const add = useSingleFlight(useAddTreatment(plantId));
+  const toast = useToast();
+  const [what, setWhat] = useState("");
+  return (
+    <>
+      <TextField label={strings.plant.treatmentWhat} value={what} onChange={setWhat} />
+      <Failed error={add.error} />
+      <button
+        type="button"
+        className="button-main"
+        disabled={!what.trim() || add.isPending}
+        onClick={() =>
+          add.mutate(
+            { issueId, what: what.trim() },
+            {
+              onSuccess: () => {
+                onDone();
+                toast.show(strings.plant.toasts.treatment);
+              },
+            },
+          )
+        }
+      >
+        {strings.plant.treatmentSave}
+      </button>
+    </>
+  );
+}
+
+export function StageForm({ p, stages, onDone }: { p: PlantView; stages: SpeciesStage[]; onDone: () => void }) {
+  const set = useSingleFlight(useSetStage(p.id));
+  const toast = useToast();
+  const [stage, setStage] = useState<SpeciesStage>(p.stage.stage);
+  return (
+    <>
+      <SelectField label={strings.plants.stage} value={stage} onChange={(v) => setStage(v as SpeciesStage)}>
+        {stages.map((s) => (
+          <option key={s} value={s}>
+            {strings.stages[s] ?? s}
+          </option>
+        ))}
+      </SelectField>
+      <Failed error={set.error} />
+      <button
+        type="button"
+        className="button-main"
+        disabled={stage === p.stage.stage || set.isPending}
+        onClick={() =>
+          set.mutate(
+            { stage },
+            {
+              onSuccess: () => {
+                onDone();
+                toast.show(strings.plant.toasts.stage);
+              },
+            },
+          )
+        }
+      >
+        {strings.plant.stageSave}
+      </button>
+    </>
+  );
+}
+
+/** Name, species and cultivar. Only species that have the plant's current stage are offered. */
+export function DetailsForm({ p, onDone }: { p: PlantView; onDone: () => void }) {
+  const patch = usePatchPlant(p.id);
+  const list = useSpeciesList();
+  const toast = useToast();
+  const species = (list.data ?? []).filter((s) => s.id === p.species.id || s.stages.includes(p.stage.stage));
+  return (
+    <SaveForm
+      initial={{ name: p.name, speciesId: p.species.id, cultivar: p.cultivar ?? "" }}
+      canSubmit={(d) => !!d.name.trim()}
+      onSave={(d) =>
+        patch.mutateAsync({
+          ...(d.name.trim() !== p.name && { name: d.name.trim() }),
+          ...(d.speciesId !== p.species.id && { species_id: d.speciesId }),
+          ...(d.cultivar.trim() !== (p.cultivar ?? "") && { cultivar: d.cultivar.trim() || null }),
+        })
+      }
+      onSaved={() => {
+        toast.show(strings.plant.toasts.details);
+        onDone();
+      }}
+      render={(d, set) => (
+        <>
+          <TextField label={strings.plants.name} value={d.name} onChange={(name) => set({ ...d, name })} />
+          <SelectField
+            label={strings.plants.species}
+            value={d.speciesId}
+            onChange={(speciesId) => set({ ...d, speciesId })}
+          >
+            {(species.length
+              ? species
+              : [{ id: p.species.id, names: { common: p.species.common, latin: p.species.latin } }]
+            ).map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.names.latin ? `${s.names.common} (${s.names.latin})` : s.names.common}
+              </option>
+            ))}
+          </SelectField>
+          <TextField
+            label={strings.plants.cultivar}
+            value={d.cultivar}
+            onChange={(cultivar) => set({ ...d, cultivar })}
+          />
+        </>
+      )}
+    />
+  );
+}
+
+export function EndForm({
+  plantId,
+  onDone,
+}: {
+  plantId: string;
+  onDone: (emptied: { id: string; name: string } | null) => void;
+}) {
+  const end = useSingleFlight(useEndPlant(plantId));
+  const toast = useToast();
+  const [status, setStatus] = useState<EndStatus>("dead");
+  const [reason, setReason] = useState("");
+  return (
+    <>
+      <p className="muted small">{strings.plant.endHint}</p>
+      <SelectField label={strings.plant.endStatus} value={status} onChange={(v) => setStatus(v as EndStatus)}>
+        {END_STATUSES.map((s) => (
+          <option key={s} value={s}>
+            {strings.plants.endStatus[s]}
+          </option>
+        ))}
+      </SelectField>
+      <TextField label={strings.plant.endReason} value={reason} onChange={setReason} />
+      <Failed error={end.error} />
+      <button
+        type="button"
+        className="button-danger"
+        disabled={end.isPending}
+        onClick={() =>
+          end.mutate(
+            { status, ...(reason.trim() ? { reason: reason.trim() } : {}) },
+            {
+              onSuccess: (r) => {
+                toast.show(strings.plant.toasts.ended);
+                onDone(r.emptied_vessel);
+              },
+            },
+          )
+        }
+      >
+        {strings.plant.endSave}
+      </button>
+    </>
+  );
+}
+
+export function ArchivePrompt({ vessel, onDone }: { vessel: { id: string; name: string }; onDone: () => void }) {
+  const archive = useSingleFlight(useArchiveVessel());
+  const toast = useToast();
+  return (
+    <>
+      <Failed error={archive.error} />
+      <button
+        type="button"
+        className="button-main"
+        disabled={archive.isPending}
+        onClick={() =>
+          archive.mutate(vessel.id, {
+            onSuccess: () => {
+              onDone();
+              toast.show(strings.plant.toasts.archived);
+            },
+          })
+        }
+      >
+        {strings.plant.archive}
+      </button>
+    </>
+  );
+}

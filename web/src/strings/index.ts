@@ -1,0 +1,19 @@
+/** Every user-visible string lives here, so a second UI language can be added later. One file per area. */
+
+import { activity } from "./activity";
+import { care } from "./care";
+import { common } from "./common";
+import { places } from "./places";
+import { plants } from "./plants";
+import { propagation } from "./propagation";
+import { settings } from "./settings";
+
+export const strings = {
+  ...common,
+  ...plants,
+  ...care,
+  ...propagation,
+  ...places,
+  ...settings,
+  ...activity,
+} as const;

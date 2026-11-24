@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
 
-/** UI design §11.1: at least 900 px wide is "wide". styles.css uses the same width. */
+/** UI design §11.1: at least 900 px wide is "wide". the styles use the same width (styles/wide.css). */
 export const WIDE_QUERY = "(min-width: 900px)";
 export const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
 

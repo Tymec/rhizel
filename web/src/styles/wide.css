@@ -1,0 +1,203 @@
+/* ---------------------------------------------------------------- wide layout (UI design §11.1) */
+.page-fade {
+  animation: fade-rise 200ms var(--ease);
+}
+@keyframes fade-rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.side-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  position: sticky;
+  top: 0;
+  height: 100dvh;
+  overflow-y: auto;
+  padding: 22px 16px;
+  background: var(--panel);
+  border-right: 1px solid var(--edge);
+}
+.side-nav-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 10px 18px;
+  font-size: 17px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+.side-nav-mark {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: var(--soft);
+  color: var(--accent);
+  display: grid;
+  place-items: center;
+}
+.side-nav-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 12px;
+  color: var(--muted);
+  font-weight: 700;
+  text-decoration: none;
+}
+.side-nav-item.active {
+  background: var(--soft);
+  color: var(--accent);
+}
+@media (hover: hover) {
+  .side-nav-item:not(.active):hover {
+    background: var(--hover);
+    color: var(--text);
+    filter: none;
+  }
+}
+.crumbs {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: var(--tap);
+  color: var(--muted);
+  font-size: 14px;
+}
+.crumbs a {
+  color: var(--muted);
+  text-decoration: none;
+}
+.crumbs-here {
+  color: var(--text);
+  font-weight: 600;
+}
+@media (min-width: 900px) {
+  .shell-wide {
+    display: grid;
+    grid-template-columns: 240px minmax(0, 1fr);
+  }
+  .shell-wide .content {
+    padding-bottom: 0;
+    min-width: 0;
+  }
+  .shell-wide .page {
+    max-width: 1180px;
+    padding: 30px 40px 48px;
+  }
+  .shell-wide .page.page-narrow {
+    max-width: 800px;
+  }
+  .shell-wide .top-bar {
+    padding-top: 0;
+  }
+  .shell-wide .page-title h1 {
+    font-size: 36px;
+    letter-spacing: -0.025em;
+  }
+  .plant-groups {
+    grid-template-columns: repeat(auto-fill, minmax(420px, 1fr));
+    align-items: start;
+  }
+  .toast {
+    bottom: 24px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .page-fade {
+    animation: none;
+  }
+}
+
+/* ---------------------------------------------------------------- dialogs on wide screens (UI design §11.1) */
+.sheet-foot {
+  display: grid;
+  gap: 10px;
+}
+.dialog {
+  top: 90px;
+  bottom: auto;
+  left: 50%;
+  right: auto;
+  transform: translateX(-50%);
+  width: min(560px, calc(100vw - 48px));
+  max-width: none;
+  max-height: calc(100dvh - 120px);
+  padding: 22px 26px;
+  border-radius: 24px;
+  border: 1px solid var(--edge);
+  box-shadow: var(--dialog-shadow);
+  animation: dialog-in 200ms var(--ease);
+}
+.dialog-wide {
+  width: min(860px, calc(100vw - 48px));
+}
+.dialog .sheet-grab {
+  display: none;
+}
+.dialog .sheet-title {
+  font-size: 22px;
+  letter-spacing: -0.01em;
+}
+.sheet-close {
+  background: var(--surface-2);
+  color: var(--text);
+  width: 40px;
+  height: 40px;
+}
+.dialog > .button-main,
+.dialog > .button-danger,
+.dialog .form > .button-main {
+  width: auto;
+  justify-self: end;
+  min-height: 46px;
+  padding: 0 22px;
+  font-size: 15px;
+  border-radius: 12px;
+}
+.dialog .sheet-foot {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  margin: 4px -26px -22px;
+  padding: 16px 26px;
+  border-top: 1px solid var(--edge);
+}
+.dialog .sheet-foot .button-main,
+.dialog .sheet-foot .button-soft {
+  width: auto;
+  min-height: 46px;
+  padding: 0 20px;
+  font-size: 15px;
+  border-radius: 12px;
+}
+@keyframes dialog-in {
+  from {
+    opacity: 0;
+    transform: translateX(-50%) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(-50%);
+  }
+}
+.sheet-layer-wide .sheet-scrim {
+  background: rgb(0 0 0 / 0.55);
+  animation: fade-in 200ms;
+}
+@media (prefers-reduced-motion: reduce) {
+  .dialog,
+  .sheet-layer-wide .sheet-scrim {
+    animation: none;
+  }
+}

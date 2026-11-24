@@ -1,0 +1,225 @@
+import {
+  type CareKind,
+  effectiveProfile,
+  type PlantView,
+  relTime,
+  siteLabel,
+  type TimelineEvent,
+} from "@hydrocore/shared";
+import { useState } from "react";
+import { Link } from "react-router";
+import { type Scope, useCareStatus } from "../../api/careQueries";
+import { type useHealthIssues, useResolveIssue } from "../../api/plantQueries";
+import { type SpeciesView, usePlants, useSpeciesIcons, useSystem } from "../../api/queries";
+import { useSingleFlight } from "../../api/singleFlight";
+import { CARE_ICON, careSub, kindLabel, useToday } from "../../components/care/careWords";
+import { ReadingsCard } from "../../components/care/ReadingsCard";
+import { Icon } from "../../components/icons";
+import { LidMap } from "../../components/LidMap";
+import { TimelineList } from "../../components/Timeline";
+import { useToast } from "../../components/Toast";
+import { strings } from "../../strings";
+import { FILTERS, type Filter } from "../History";
+import { occupantsBySite } from "../Places";
+
+export function OpenIssue({
+  plantId,
+  issue,
+  onTreat,
+}: {
+  plantId: string;
+  issue: NonNullable<ReturnType<typeof useHealthIssues>["data"]>[number];
+  onTreat: () => void;
+}) {
+  const resolve = useSingleFlight(useResolveIssue(plantId));
+  const toast = useToast();
+  return (
+    <div className="alert-card">
+      <b>{issue.name}</b>
+      <span className="muted small">
+        {[strings.plant.since(relTime(issue.started_at)), strings.plant.treatments(issue.treatments.length)].join(
+          " · ",
+        )}
+      </span>
+      <div className="alert-actions">
+        <button type="button" className="button-soft" onClick={onTreat}>
+          {strings.plant.treatment}
+        </button>
+        <button
+          type="button"
+          className="button-soft"
+          disabled={resolve.isPending}
+          onClick={() => resolve.mutate(issue.id, { onSuccess: () => toast.show(strings.plant.toasts.resolved) })}
+        >
+          {strings.plant.resolved}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+export function WhereItSits({ p, systemId }: { p: PlantView; systemId: string }) {
+  const system = useSystem(systemId);
+  const plants = usePlants({ system_id: systemId });
+  const iconOf = useSpeciesIcons();
+  const s = system.data;
+  if (s?.layout.type !== "grid" || p.placement?.type !== "site") return null;
+  return (
+    <section className="stack-tight">
+      <div className="section-h">
+        <h2>{strings.plant.whereItSits}</h2>
+        <span className="muted small">{siteLabel(s.layout, p.placement.site_key)}</span>
+      </div>
+      <LidMap
+        layout={s.layout}
+        keys={s.sites.filter((x) => x.status === "active").map((x) => x.site_key)}
+        occupants={occupantsBySite(plants.data, s.id, iconOf)}
+        here={p.id}
+        size="full"
+      />
+    </section>
+  );
+}
+
+/** Phone tiles show the main care of the plant's home (UI design §6.3); the rest is under More. */
+export const PRIMARY_CARE: readonly CareKind[] = [
+  "top_up",
+  "reservoir_change",
+  "reading",
+  "water",
+  "fertilize",
+  "rotate",
+  "change_water",
+  "mist",
+];
+export const primaryCare = (kind: CareKind, scope: Scope) => scope.type === "plant" || PRIMARY_CARE.includes(kind);
+/** Kinds More… always offers, ruled or not (doses are logged here, design §5.7). */
+export const MORE_EXTRAS: Record<Scope["type"], readonly CareKind[]> = {
+  system: ["ph_adjust", "ec_adjust", "flush", "clean", "check"],
+  vessel: ["change_water", "mist", "check"],
+  plant: ["prune", "wipe_leaves", "treat", "repot"],
+};
+
+/** More…: every care kind of the plant's scopes not on the tiles, no-reminder ones included. */
+export function MoreCare({
+  scope,
+  onPick,
+}: {
+  scope: Scope;
+  onPick: (t: { scope: Scope; place: string; kind: CareKind; text?: string | null }) => void;
+}) {
+  const status = useCareStatus(scope);
+  const today = useToday();
+  return (
+    <div className="care-more">
+      {(status.data ?? []).map((g) => {
+        const shown = new Set(g.kinds.map((k) => `${k.kind}:${k.text ?? ""}`));
+        const items = [
+          ...g.kinds
+            .filter((k) => !primaryCare(k.kind, g.scope))
+            .map((k) => ({ kind: k.kind, text: k.text, sub: careSub(k, today) })),
+          ...MORE_EXTRAS[g.scope.type]
+            .filter((kind) => !shown.has(`${kind}:`))
+            .map((kind) => ({ kind, text: null as string | null, sub: "" })),
+        ];
+        if (!items.length) return null;
+        return (
+          <div key={`${g.scope.type}:${g.scope.id}`} className="care-more">
+            <div className="care-more-h muted small">{g.scope.name}</div>
+            {items.map((it) => (
+              <button
+                key={`${it.kind}:${it.text ?? ""}`}
+                type="button"
+                className="kit-row"
+                onClick={() => onPick({ scope: g.scope, place: g.scope.name, kind: it.kind, text: it.text })}
+              >
+                <Icon name={CARE_ICON[it.kind]} size={20} />
+                <span className="kit-row-main">
+                  <span className="kit-row-title">{kindLabel(it.kind, it.text)}</span>
+                  {it.sub && <span className="kit-row-sub">{it.sub}</span>}
+                </span>
+              </button>
+            ))}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Readings of the plant's system against this plant's stage targets (hydro only). */
+export function PlantReadings({ p, species, systemId }: { p: PlantView; species: SpeciesView; systemId: string }) {
+  const system = useSystem(systemId);
+  if (!system.data || system.data.type === "soil_pot") return null;
+  const profile = effectiveProfile(species, p.stage.stage, p.care_overrides);
+  return (
+    <ReadingsCard
+      scope={{ type: "system", id: systemId }}
+      place={system.data.name}
+      targets={{ ph: profile.ph, ec: profile.ec, water_c: profile.water_c }}
+    />
+  );
+}
+
+export const HISTORY_CHIPS: Filter[] = ["all", "care", "harvest", "health", "notes"];
+
+/** Wide screens: the history beside the page, with filter chips and the last 8 entries. */
+export function HistoryCard({
+  plantId,
+  events,
+  onOpen,
+}: {
+  plantId: string;
+  events: TimelineEvent[];
+  onOpen: (e: TimelineEvent) => void;
+}) {
+  const [filter, setFilter] = useState<Filter>("all");
+  const shown = events.filter(FILTERS[filter]);
+  return (
+    <section className="kit-card card-section history-card" aria-label={strings.plant.history}>
+      <div className="section-h">
+        <h2>{strings.plant.history}</h2>
+        {events.length > 8 && <Link to={`/plants/${plantId}/history`}>{strings.plant.seeAll(events.length)}</Link>}
+      </div>
+      <div className="filter-chips" role="group" aria-label={strings.history.title}>
+        {HISTORY_CHIPS.map((f) => (
+          <button
+            key={f}
+            type="button"
+            className="chip-button"
+            aria-pressed={f === filter}
+            onClick={() => setFilter(f)}
+          >
+            {strings.history.filters[f]}
+          </button>
+        ))}
+      </div>
+      <TimelineList events={shown.slice(0, 8)} onOpen={onOpen} />
+    </section>
+  );
+}
+
+export const METRICS = ["ph", "ec", "water_c"] as const;
+export const fmt = (r?: [number, number]) => (r ? `${r[0]}–${r[1]}` : "—");
+
+export function CareTargets({ p, species, open }: { p: PlantView; species: SpeciesView; open: () => void }) {
+  const profile = effectiveProfile(species, p.stage.stage, p.care_overrides);
+  const shown = METRICS.filter((m) => profile[m]);
+  return (
+    <details className="kit-card kit-card-pad disclosure">
+      <summary>{strings.plant.careTargets}</summary>
+      {shown.length === 0 && <p className="muted small">{strings.plant.noTargets}</p>}
+      {shown.map((m) => (
+        <div key={m} className="target-row">
+          <span>{strings.species.metrics[m]}</span>
+          <span className="muted tabular">{fmt(profile[m])}</span>
+        </div>
+      ))}
+      {p.status === "alive" && (
+        <button type="button" className="link-button" onClick={open}>
+          {strings.plant.editOverrides}
+        </button>
+      )}
+    </details>
+  );
+}

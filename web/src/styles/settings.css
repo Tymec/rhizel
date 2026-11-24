@@ -1,0 +1,289 @@
+/* Settings sections (plan 4): a list of sections; on wide screens the list on the left, the section on the right. */
+.settings-split {
+  display: grid;
+  grid-template-columns: 240px minmax(0, 1fr);
+  gap: 28px;
+  align-items: start;
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 12px var(--gutter) 24px;
+}
+.settings-split > .page {
+  padding: 0;
+  margin: 0;
+}
+.settings-side {
+  position: sticky;
+  top: 12px;
+  display: grid;
+  gap: 12px;
+  padding-top: 52px;
+}
+.settings-link-icon {
+  width: 36px;
+  height: 36px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 11px;
+  background: var(--soft);
+  color: var(--accent);
+}
+.settings-side .kit-row {
+  min-height: 52px;
+}
+.settings-side .kit-row[aria-current="page"] {
+  background: var(--soft);
+  color: var(--accent);
+}
+.settings-side .kit-row:hover:not([aria-current="page"]) {
+  background: var(--hover);
+}
+.settings-group {
+  display: flex;
+  align-items: center;
+  min-height: 36px;
+  margin: 10px 4px -6px;
+}
+.settings-group h2 {
+  flex: 1;
+  margin: 0;
+  font-size: 12.5px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.settings-add {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 14px;
+  font-weight: 800;
+}
+
+/* Notifications: calm rows (a name and one line with a dot); everything else is in the row's sheet. */
+.notify-line {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
+  min-height: 62px;
+  padding: 8px 14px;
+}
+.notify-line + .notify-line,
+.notify-note + .notify-line {
+  box-shadow: inset 0 1px 0 var(--line);
+}
+.notify-line-flat,
+.notify-line + .notify-line-flat {
+  min-height: 0;
+  padding: 0;
+  box-shadow: none;
+}
+.notify-line-label {
+  flex: 1 0 auto;
+  display: grid;
+  white-space: nowrap;
+}
+.notify-line-label small {
+  white-space: normal;
+}
+.notify-line-label small {
+  font-size: 12.5px;
+}
+.notify-note {
+  margin: -6px 0 0;
+  padding: 0 14px 12px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.notify-sub {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+.notify-empty {
+  margin: 0;
+  padding: 16px 14px;
+  cursor: default;
+}
+.notify-inline {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.notify-more {
+  border-radius: var(--radius-tile);
+  background: var(--surface-2);
+  padding: 0 12px;
+}
+.notify-more summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.notify-more[open] {
+  padding-bottom: 12px;
+}
+.notify-more .mini-stepper {
+  background: var(--surface);
+}
+.dot {
+  width: 8px;
+  height: 8px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--muted);
+  opacity: 0.6;
+}
+.dot-ok {
+  background: var(--accent);
+  opacity: 1;
+}
+.dot-bad {
+  background: var(--danger);
+  opacity: 1;
+}
+.danger-text {
+  color: var(--danger);
+}
+.time-input {
+  width: 4.5em;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  min-height: 40px;
+  padding: 0 8px;
+  border-radius: 12px;
+  background: var(--surface-2);
+  border-color: transparent;
+  font-weight: 700;
+}
+.switch {
+  width: 52px;
+  height: 32px;
+  flex: none;
+  padding: 3px;
+  border: 0;
+  border-radius: 999px;
+  display: flex;
+  background: var(--surface-2);
+  cursor: pointer;
+  transition: background 160ms;
+}
+.switch-knob {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--muted);
+  transition:
+    transform 160ms var(--ease),
+    background 160ms;
+}
+.switch[aria-checked="true"] {
+  background: var(--accent);
+}
+.switch[aria-checked="true"] .switch-knob {
+  transform: translateX(20px);
+  background: var(--accent-text);
+}
+.mini-stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 14px;
+  background: var(--surface-2);
+}
+.mini-stepper button {
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 11px;
+  background: var(--hover);
+  color: var(--text);
+  font: inherit;
+  font-size: 19px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.mini-stepper button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.mini-stepper b {
+  min-width: 52px;
+  text-align: center;
+}
+.topic-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.topic-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.topic-chip[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--soft);
+  color: var(--accent);
+}
+.sheet-buttons {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+.sheet-buttons .button-primary {
+  justify-content: center;
+  min-height: 48px;
+  border-radius: var(--radius-tile);
+}
+.sheet-buttons .button-primary:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.dialog .sheet-foot .sheet-buttons {
+  display: flex;
+}
+.dialog .sheet-foot .sheet-buttons .button-primary {
+  min-height: 46px;
+  padding: 0 20px;
+}
+.sheet-remove {
+  justify-self: center;
+}
+.notify-times {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.export-main {
+  color: var(--text);
+}
+.export-main > svg,
+.export-row > svg {
+  color: var(--accent);
+  flex: none;
+}
+.export-row {
+  min-height: 52px;
+}

@@ -1,0 +1,67 @@
+/* ---------------------------------------------------------------- search (UI design §11.8) */
+.search-box {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 300px;
+  max-width: 40%;
+  height: 40px;
+  margin-left: auto;
+  padding: 0 12px;
+  border-radius: 12px;
+  background: var(--surface);
+  border: 1px solid var(--edge);
+  color: var(--muted);
+  font: inherit;
+  font-size: 14px;
+  cursor: text;
+}
+.search-box-text {
+  flex: 1;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.search-box kbd {
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: var(--surface-2);
+}
+.top-bar {
+  gap: 12px;
+}
+.search-results {
+  display: grid;
+  gap: 12px;
+  max-height: 50dvh;
+  overflow-y: auto;
+}
+.search-group {
+  display: grid;
+  gap: 2px;
+}
+.search-hit {
+  display: grid;
+  gap: 1px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  cursor: pointer;
+}
+.search-hit[aria-selected="true"] {
+  background: var(--soft);
+}
+.search-hit[aria-selected="true"] b {
+  color: var(--accent);
+}
+
+/* The Move dialog's actions stay in view however tall the lid map is. */
+.dialog .sheet-foot {
+  position: sticky;
+  bottom: -22px;
+  z-index: 1;
+  background: var(--surface);
+}
