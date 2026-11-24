@@ -363,6 +363,14 @@ export type LeakTestConfirmation = {
 /** A pass can't be in the future (a minute of clock slack) or from before the system existed. */
 const PASS_SLACK_MS = 60_000;
 
+/** A leak test can't end in the future (beyond a minute of clock drift) or before its system existed. */
+export function assertPassTime(createdAt: Date, passedAt: string | undefined, now = new Date()): void {
+  if (!passedAt) return;
+  const passed = new Date(passedAt).getTime();
+  if (passed > now.getTime() + PASS_SLACK_MS) throw invalid(MESSAGES.leakTestFuture);
+  if (passed < createdAt.getTime()) throw invalid(MESSAGES.leakTestBeforeSystem);
+}
+
 export async function recordLeakTest(
   db: Db,
   id: string,
@@ -375,11 +383,7 @@ export async function recordLeakTest(
     // v1: only `static` has a wet test; `active` also needs the T2 worksheet, which comes with M7.
     if (effectiveRisk(row) !== "static") throw invalid(MESSAGES.noLeakTest);
     if (!row.rackId && input.own_alarm !== true) throw invalid(MESSAGES.ownAlarm);
-    if (input.passed_at) {
-      const passed = new Date(input.passed_at).getTime();
-      if (passed > (opts.now ?? new Date()).getTime() + PASS_SLACK_MS) throw invalid(MESSAGES.leakTestFuture);
-      if (passed < row.createdAt.getTime()) throw invalid(MESSAGES.leakTestBeforeSystem);
-    }
+    assertPassTime(row.createdAt, input.passed_at, opts.now);
 
     const ownAlarm = input.own_alarm ?? false;
     const [test] = await tx

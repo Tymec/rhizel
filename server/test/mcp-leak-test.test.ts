@@ -104,4 +104,21 @@ describe("record_leak_test (MB design §6.6)", () => {
     expect(r.isError).toBe(true);
     expect(await statusOf(sys.id)).toBe("commissioning");
   });
+
+  it("refuses an impossible pass time before asking the grower", async () => {
+    const sys = await tote(await room());
+    for (const passed_at of ["2099-01-01T00:00:00Z", "2001-01-01T00:00:00Z"]) {
+      let asked = false;
+      const c = await mcpClient(t, token, { capabilities: { capabilities: { elicitation: {} } } });
+      c.setRequestHandler(ElicitRequestSchema, async () => {
+        asked = true;
+        return { action: "accept", content: { passed: true, own_alarm: true } };
+      });
+      opened.push(c);
+      const r = await leak(c, { system_id: sys.id, passed_at });
+      expect(r.isError).toBe(true);
+      expect(asked).toBe(false);
+    }
+    expect(await statusOf(sys.id)).toBe("commissioning");
+  });
 });
