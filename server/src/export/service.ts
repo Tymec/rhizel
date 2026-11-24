@@ -76,5 +76,5 @@ const cell = (v: unknown): string => {
 
 /** RFC 4180 CSV with a BOM (so Excel reads UTF-8), CRLF line ends. */
 export function toCsv(columns: string[], rows: Record<string, unknown>[]): string {
-  return `﻿${[columns, ...rows.map((r) => columns.map((c) => r[c]))].map((line) => line.map(cell).join(",")).join("\r\n")}\r\n`;
+  return `\uFEFF${[columns, ...rows.map((r) => columns.map((c) => r[c]))].map((line) => line.map(cell).join(",")).join("\r\n")}\r\n`;
 }

@@ -687,7 +687,7 @@
   background: var(--accent);
   color: var(--accent-text);
 }
-/* plan 1 classes on the new tokens: main buttons 56 px, cards without borders */
+/* the older screen classes on the new tokens: main buttons 56 px, cards without borders */
 .button.primary {
   min-height: var(--tap-main);
   border-radius: var(--radius);

@@ -148,7 +148,7 @@ const sourceOfActor = () =>
 export async function addMaintenance(
   tx: Executor,
   input: MaintenanceInput,
-  opts: { source?: string; quiet?: boolean } = {},
+  opts: { quiet?: boolean } = {},
 ): Promise<{ id: string; time: string; scope: ScopeRef }> {
   const scope = await resolveScope(tx, input.scope_type, input.scope_id, input.kind);
   const [row] = await tx
@@ -160,7 +160,7 @@ export async function addMaintenance(
       time: when(input.at),
       data: input.data ?? {},
       note: input.note?.trim() || null,
-      source: opts.source ?? sourceOfActor(),
+      source: sourceOfActor(),
     })
     .returning();
   await clearSnooze(tx, scope, input.kind);

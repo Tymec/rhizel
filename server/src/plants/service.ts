@@ -316,27 +316,19 @@ export async function patchPlant(db: Db, id: string, input: PlantPatch): Promise
       const bad = Object.keys(input.care_overrides).find((k) => !allowed.has(k));
       if (bad) throw invalid(PLANT_MESSAGES.notAStage(bad, sp.names.common));
     }
-    await tx
-      .update(plant)
-      .set({
-        name: input.name ?? row.name,
-        cultivar: input.cultivar !== undefined ? input.cultivar || null : row.cultivar,
-        speciesId,
-        careOverrides: input.care_overrides ?? row.careOverrides,
-      })
-      .where(eq(plant.id, id));
-    const fields = (p: { name: string; cultivar: string | null; speciesId: string; careOverrides: unknown }) => ({
-      name: p.name,
-      cultivar: p.cultivar,
-      species_id: p.speciesId,
-      care_overrides: p.careOverrides,
-    });
     const after = {
       name: input.name ?? row.name,
       cultivar: input.cultivar !== undefined ? input.cultivar || null : row.cultivar,
       speciesId,
       careOverrides: input.care_overrides ?? row.careOverrides,
     };
+    await tx.update(plant).set(after).where(eq(plant.id, id));
+    const fields = (p: typeof after) => ({
+      name: p.name,
+      cultivar: p.cultivar,
+      species_id: p.speciesId,
+      care_overrides: p.careOverrides,
+    });
     const diff = changes(fields(row), fields(after), ["name", "cultivar", "species_id", "care_overrides"]);
     const view = await getPlantView(tx, id);
     if (diff)

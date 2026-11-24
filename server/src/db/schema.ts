@@ -168,7 +168,7 @@ export const systemLog = pgTable(
   ],
 );
 
-// ---------------------------------------------------------------------------------- plants (plan 2)
+// ---------------------------------------------------------------------------------- plants
 
 export const vessel = pgTable(
   "vessel",
@@ -401,7 +401,7 @@ export const photo = pgTable(
   ],
 );
 
-// ------------------------------------------------------------------------------------------ care (plan 3)
+// ------------------------------------------------------------------------------------------ care
 
 /** Care log (04 §3): every top-up, change, dose, watering… `data` holds litres, product, ml, pH/EC before and after. */
 export const maintenance = pgTable(
@@ -445,7 +445,7 @@ export const manualReading = pgTable(
   ],
 );
 
-/** Care rules; interval tasks are derived from these (plan 3). `every_days` null = no reminder. */
+/** Care rules; interval tasks are derived from these. `every_days` null = no reminder. */
 export const careRule = pgTable(
   "care_rule",
   {
@@ -508,7 +508,7 @@ export const setting = pgTable("setting", {
   value: jsonb("value").notNull(),
 });
 
-/** A browser subscribed to web push (plan 4). Keys are secrets: never returned or exported. */
+/** A browser subscribed to web push. Keys are secrets: never returned or exported. */
 export const pushDevice = pgTable("push_device", {
   id: id(),
   endpoint: text("endpoint").notNull().unique(),
@@ -523,7 +523,7 @@ export const pushDevice = pgTable("push_device", {
   createdAt: createdAt(),
 });
 
-/** An Apprise service (plan 4). The URL holds its token: never returned or exported. */
+/** An Apprise service. The URL holds its token: never returned or exported. */
 export const notifyTarget = pgTable("notify_target", {
   id: id(),
   name: text("name").notNull(),
@@ -536,7 +536,7 @@ export const notifyTarget = pgTable("notify_target", {
   createdAt: createdAt(),
 });
 
-/** Once-only sends, e.g. "digest:2026-11-23" (plan 4). */
+/** Once-only sends, e.g. "digest:2026-11-23". */
 export const notifyLog = pgTable(
   "notify_log",
   {

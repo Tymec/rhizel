@@ -82,7 +82,7 @@ function CareForm({
   );
   const lastTopUp = useCareLog(scope, "top_up", kind === "top_up");
   const prevLitres = Number(lastTopUp.data?.[0]?.data.litres) || undefined;
-  // A nutrient change refills the whole reservoir (plan 3 Task 7).
+  // A nutrient change refills the whole reservoir.
   const sys = useSystem(scope.id, kind === "reservoir_change" && scope.type === "system");
   const reservoirL = sys.data?.reservoir?.volume_l ?? sys.data?.container?.volume_l ?? undefined;
 

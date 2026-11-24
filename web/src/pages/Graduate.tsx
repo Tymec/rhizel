@@ -23,7 +23,7 @@ export function Graduate() {
   return <Wizard b={batch.data} common={common} />;
 }
 
-/** Three steps: how many + names, where each goes, the rest (plan 2 Task 12 behaviour). */
+/** Three steps: how many + names, where each goes, the rest. */
 function Wizard({ b, common }: { b: BatchView; common: string }) {
   const graduate = useSingleFlight(useGraduate(b.id));
   const navigate = useNavigate();

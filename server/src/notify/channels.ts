@@ -1,9 +1,3 @@
-import { changes, record } from "../activity/record.js";
-
-/** Notification links are secrets: the activity log shows only that one changed. */
-const HIDDEN = "(hidden)";
-const HIDDEN_NEW = "(new link, hidden)";
-
 import {
   type AppriseTargetInput,
   type AppriseTargetPatch,
@@ -16,10 +10,15 @@ import {
   type Topics,
 } from "@hydrocore/shared";
 import { and, eq, sql } from "drizzle-orm";
+import { changes, record } from "../activity/record.js";
 import type { Config } from "../config.js";
 import type { Executor } from "../db/client.js";
 import { notifyTarget, setting } from "../db/schema.js";
 import { HttpError, NotFoundError } from "../errors.js";
+
+/** Notification links are secrets: the activity log shows only that one changed. */
+const HIDDEN = "(hidden)";
+const HIDDEN_NEW = "(new link, hidden)";
 
 /** A send that failed; 502 send_failed with a plain message ("Apprise answered 424"). */
 export class SendError extends HttpError {

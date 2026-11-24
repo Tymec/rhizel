@@ -1,4 +1,4 @@
-/* Settings sections (plan 4): a list of sections; on wide screens the list on the left, the section on the right. */
+/* Settings sections: a list of sections; on wide screens the list on the left, the section on the right. */
 .settings-split {
   display: grid;
   grid-template-columns: 240px minmax(0, 1fr);

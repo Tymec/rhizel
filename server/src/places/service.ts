@@ -242,16 +242,11 @@ export async function patchSystem(db: Db, id: string, patch: PatchSystem): Promi
     }
     const overrideChanged = override !== oldOverride;
 
+    const name = patch.name ?? row.name;
+    const notes = patch.notes !== undefined ? patch.notes : row.notes;
     await tx
       .update(system)
-      .set({
-        name: patch.name ?? row.name,
-        notes: patch.notes !== undefined ? patch.notes : row.notes,
-        locationId,
-        rackId,
-        container,
-        waterRiskOverride: override,
-      })
+      .set({ name, notes, locationId, rackId, container, waterRiskOverride: override })
       .where(eq(system.id, id));
 
     if (containerChanged) {
@@ -287,8 +282,8 @@ export async function patchSystem(db: Db, id: string, patch: PatchSystem): Promi
         status: row.status,
       },
       {
-        name: patch.name ?? row.name,
-        notes: patch.notes !== undefined ? patch.notes : row.notes,
+        name,
+        notes,
         location_id: locationId,
         rack_id: rackId,
         container,
@@ -300,7 +295,7 @@ export async function patchSystem(db: Db, id: string, patch: PatchSystem): Promi
     if (diff)
       await record(tx, {
         action: "system.update",
-        target: { type: "system", id, label: patch.name ?? row.name },
+        target: { type: "system", id, label: name },
         placeId: locationId,
         data: { changes: diff },
       });

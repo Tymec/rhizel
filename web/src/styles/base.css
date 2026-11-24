@@ -22,7 +22,7 @@
   --hover: #202521;
   --dialog-shadow: 0 40px 90px -30px rgb(0 0 0 / 0.8);
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
-  /* aliases used by plan 1 styles */
+  /* aliases used by the older screen styles */
   --border: var(--line);
   --radius: 16px;
   --radius-tile: 14px;

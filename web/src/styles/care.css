@@ -1,4 +1,4 @@
-/* ---------------------------------------------------------------- care (plan 3) */
+/* ---------------------------------------------------------------- care */
 .care-group {
   display: grid;
   gap: 8px;
@@ -169,7 +169,7 @@
   font-weight: 800;
   cursor: pointer;
 }
-/* A notification's task link (plan 4): the row lights up, then fades back over 2 s. */
+/* A notification's task link: the row lights up, then fades back over 2 s. */
 .task-focus {
   border-radius: 12px;
   background: var(--hover);

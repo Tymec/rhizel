@@ -69,7 +69,22 @@ export async function careEvents(db: Executor, windows: CareWindow[]): Promise<T
   return [...events, ...entries.values()];
 }
 
-const newestFirst = (a: TimelineEvent, b: TimelineEvent) => (a.time < b.time ? 1 : a.time > b.time ? -1 : 0);
+export const newestFirst = (a: TimelineEvent, b: TimelineEvent) => (a.time < b.time ? 1 : a.time > b.time ? -1 : 0);
+
+/** A photo as a timeline event. */
+export const photoEvent = (ph: typeof photo.$inferSelect): TimelineEvent => ({
+  id: `photo:${ph.id}`,
+  time: ph.takenAt.toISOString(),
+  kind: "photo",
+  data: {
+    photo_id: ph.id,
+    owner_type: ph.ownerType,
+    owner_id: ph.ownerId,
+    caption: ph.caption,
+    thumb_url: `/api/photos/${ph.id}/thumb`,
+    full_url: `/api/photos/${ph.id}/full`,
+  },
+});
 
 /** A system's or vessel's own history: system log, care, readings, photos (UI design §6.5). */
 export async function scopeTimeline(db: Executor, type: "system" | "vessel", id: string): Promise<TimelineEvent[]> {
@@ -94,19 +109,6 @@ export async function scopeTimeline(db: Executor, type: "system" | "vessel", id:
     .from(photo)
     .where(and(eq(photo.ownerType, type), eq(photo.ownerId, id)))
     .orderBy(desc(photo.takenAt));
-  for (const ph of photos)
-    events.push({
-      id: `photo:${ph.id}`,
-      time: ph.takenAt.toISOString(),
-      kind: "photo",
-      data: {
-        photo_id: ph.id,
-        owner_type: ph.ownerType,
-        owner_id: ph.ownerId,
-        caption: ph.caption,
-        thumb_url: `/api/photos/${ph.id}/thumb`,
-        full_url: `/api/photos/${ph.id}/full`,
-      },
-    });
+  events.push(...photos.map(photoEvent));
   return withVia(db, events.sort(newestFirst));
 }

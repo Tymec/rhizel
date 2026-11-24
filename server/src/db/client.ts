@@ -13,3 +13,6 @@ export function createDb(url: string): { db: Db; close(): Promise<void> } {
   const db = drizzle(client, { schema });
   return { db, close: () => client.end({ timeout: 5 }) };
 }
+
+/** A uuid as Postgres accepts it; check before querying a uuid column with untrusted text. */
+export const isUuid = (s: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s);

@@ -138,8 +138,10 @@ export async function previewImport(tx: Executor, text: string, ctx: CreateCtx):
   return { format: parsed.format, errors: parsed.errors, rows };
 }
 
-/** Creates every row in one transaction, or nothing when any row (or the file) has an error. */
-/** One plant.create entry per row, all in one activity group ("Imported N plants"). */
+/**
+ * Creates every row in one transaction, or nothing when any row (or the file) has an error.
+ * One plant.create entry per row, all in one activity group ("Imported N plants").
+ */
 export async function commitImport(db: Db, text: string, ctx: CreateCtx): Promise<{ created: number }> {
   return inGroup(randomUUID(), () =>
     db.transaction(async (tx) => {

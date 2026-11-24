@@ -110,7 +110,7 @@ export async function ensureTemplateRules(tx: Executor, scope: ScopeRef): Promis
     .onConflictDoNothing();
 }
 
-/** Startup: every live system and vessel gets its template rules (systems made before plan 3 included). */
+/** Startup: every live system and vessel gets its template rules (also systems made before care rules existed). */
 export async function backfillTemplateRules(db: Db): Promise<void> {
   const systems = await db.select({ id: system.id }).from(system).where(ne(system.status, "retired"));
   const vessels = await db.select({ id: vessel.id }).from(vessel).where(eq(vessel.status, "active"));

@@ -4,7 +4,7 @@ import type { Range } from "./species.js";
 import type { SystemType, WaterRisk } from "./systems.js";
 import { addDays, daysBetween } from "./time.js";
 
-/** Care scopes in v1. A system's reservoir is 1:1 with it, so reservoir care is scoped to the system (plan 3). */
+/** Care scopes in v1. A system's reservoir is 1:1 with it, so reservoir care is scoped to the system. */
 export const CARE_SCOPES = ["system", "vessel", "plant"] as const;
 export type CareScope = (typeof CARE_SCOPES)[number];
 
@@ -202,7 +202,7 @@ type TemplateFor =
 
 const r = (kind: CareKind, every_days: number | null): TemplateRule => ({ kind, every_days });
 
-/** Default rules per system type or vessel kind (04 §4a, design §5.7; plan 3 Global Constraints). */
+/** Default rules per system type or vessel kind (04 §4a, design §5.7). */
 export function templateRules(t: TemplateFor): TemplateRule[] {
   if (t.scope === "vessel") {
     if (t.kind === "cube_tray") return [r("mist", 1), r("check", 7)];

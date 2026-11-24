@@ -1,5 +1,5 @@
 import { createReadStream } from "node:fs";
-import { mkdir, rename, rm, writeFile } from "node:fs/promises";
+import { mkdir, rename, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import multipart from "@fastify/multipart";
 import {
@@ -20,6 +20,7 @@ import { healthIssue, journalEntry, photo, plant, seedBatch, system, vessel } fr
 import { HttpError, NotFoundError } from "../errors.js";
 import { plantTarget } from "../plants/logs.js";
 import { PHOTO_MESSAGES, processImage } from "./process.js";
+import { removePhotoFiles } from "./store.js";
 
 const IdParams = z.object({ id: z.uuid() });
 const invalid = (message: string) => new HttpError(400, "invalid_input", message);
@@ -139,8 +140,7 @@ export const photoRoutes: FastifyPluginAsyncZod = async (app) => {
       });
       return reply.code(201).send(photoView(row));
     } catch (err) {
-      await rm(join(root, file), { force: true });
-      await rm(join(root, thumb), { force: true });
+      await removePhotoFiles(root, [file, thumb]);
       throw err;
     }
   });
@@ -203,8 +203,7 @@ export const photoRoutes: FastifyPluginAsyncZod = async (app) => {
       });
       return row;
     });
-    await rm(join(root, row.file), { force: true });
-    await rm(join(root, row.thumb), { force: true });
+    await removePhotoFiles(root, [row.file, row.thumb]);
     return reply.code(204).send();
   });
 };

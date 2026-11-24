@@ -1,7 +1,7 @@
 import { type PlantPlacement, recordHarvestIds, type TimelineEvent } from "@hydrocore/shared";
 import { and, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { withVia } from "../activity/query.js";
-import { type CareWindow, careEvents } from "../care/timeline.js";
+import { type CareWindow, careEvents, newestFirst, photoEvent } from "../care/timeline.js";
 import type { Db } from "../db/client.js";
 import {
   harvest,
@@ -155,16 +155,7 @@ export async function plantTimeline(db: Db, plantId: string): Promise<TimelineEv
       quality: h.quality,
       note: h.note,
     });
-  for (const ph of photos) {
-    push(`photo:${ph.id}`, ph.takenAt, "photo", {
-      photo_id: ph.id,
-      owner_type: ph.ownerType,
-      owner_id: ph.ownerId,
-      caption: ph.caption,
-      thumb_url: `/api/photos/${ph.id}/thumb`,
-      full_url: `/api/photos/${ph.id}/full`,
-    });
-  }
+  events.push(...photos.map(photoEvent));
   if (p.endedAt) push(`ended:${p.id}`, p.endedAt, "ended", { status: p.status, reason: p.endReason });
   for (const l of logs)
     push(`system_log:${l.id}`, l.time, "system_log", {
@@ -183,8 +174,5 @@ export async function plantTimeline(db: Db, plantId: string): Promise<TimelineEv
   }
   events.push(...(await careEvents(db, careWindows)));
 
-  return withVia(
-    db,
-    events.sort((a, b) => (a.time < b.time ? 1 : a.time > b.time ? -1 : 0)),
-  );
+  return withVia(db, events.sort(newestFirst));
 }

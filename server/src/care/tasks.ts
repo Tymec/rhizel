@@ -21,7 +21,7 @@ import { and, desc, eq, inArray, isNull, ne, or, sql } from "drizzle-orm";
 import { currentActor, READING_CHECK, withActor } from "../activity/context.js";
 import { record } from "../activity/record.js";
 import type { Config } from "../config.js";
-import type { Db, Executor } from "../db/client.js";
+import { type Db, type Executor, isUuid } from "../db/client.js";
 import {
   careRule,
   maintenance,
@@ -161,7 +161,7 @@ async function collectTasks(db: Executor, config: Config, { days, now = new Date
   return { tasks: out, scopes, homes };
 }
 
-/** Interval tasks derived from the rules plus open one-off and reading tasks, due by today + `days` (plan 3). */
+/** Interval tasks derived from the rules plus open one-off and reading tasks, due by today + `days`. */
 export async function listTasks(db: Executor, config: Config, opts: ListOpts): Promise<TaskView[]> {
   return (await collectTasks(db, config, opts)).tasks;
 }
@@ -172,17 +172,15 @@ type Found =
   | { rule: typeof careRule.$inferSelect; row?: undefined }
   | { row: typeof task.$inferSelect; rule?: undefined };
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
 /** A task id is "rule:<uuid>" or a task uuid; anything else is simply not found (never a database error). */
 async function findTask(db: Executor, id: string): Promise<Found> {
   if (id.startsWith("rule:")) {
     const ruleId = id.slice(5);
-    const [rule] = UUID.test(ruleId) ? await db.select().from(careRule).where(eq(careRule.id, ruleId)) : [];
+    const [rule] = isUuid(ruleId) ? await db.select().from(careRule).where(eq(careRule.id, ruleId)) : [];
     if (!rule) throw new NotFoundError("No such task");
     return { rule };
   }
-  const [row] = UUID.test(id) ? await db.select().from(task).where(eq(task.id, id)) : [];
+  const [row] = isUuid(id) ? await db.select().from(task).where(eq(task.id, id)) : [];
   if (!row) throw new NotFoundError("No such task");
   return { row };
 }
@@ -304,7 +302,10 @@ export async function reopenTaskFor(db: Executor, maintenanceId: string): Promis
           eq(task.state, "open"),
         ),
       );
-    if (newer) return void (await db.update(task).set({ maintenanceId: null }).where(eq(task.id, row.id)));
+    if (newer) {
+      await db.update(task).set({ maintenanceId: null }).where(eq(task.id, row.id));
+      return;
+    }
   }
   await db.update(task).set({ state: "open", doneAt: null, maintenanceId: null }).where(eq(task.id, row.id));
   if (row.state !== "open") {

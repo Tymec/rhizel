@@ -35,7 +35,7 @@ export function Today() {
   const [group, setGroup] = useStoredChoice<"time" | "task">("hc-today-group", "time");
   const [quick, setQuick] = useState(false);
   // The logging sheet lives here, not in the row: the row leaves the list as soon as the save starts,
-  // and a failed save must keep the sheet open with its values (plan Global Constraints).
+  // and a failed save must keep the sheet open with its values.
   const [logging, setLogging] = useState<TaskView | null>(null);
   const action = useTaskAction();
   const undo = useUndoCare();
