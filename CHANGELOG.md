@@ -2,6 +2,8 @@
 
 ## Coming next
 
+## 0.1.0 — 2026-11-24
+
 - Rooms, racks and systems, each with its spot map, water-risk level and leak test.
 - Plants from seed or shop to harvest: stages, moves, a journal, photos, health issues and harvest weights.
 - Propagation: jars and trays, seed batches with sprout counts, and moving seedlings on.
