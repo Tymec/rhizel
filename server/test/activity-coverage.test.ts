@@ -61,6 +61,9 @@ const withHarvest = async () => {
   return { id, entry: (await api("POST", `/api/plants/${id}/harvests`, { count: 3 })).id as string };
 };
 
+const vesselIn = async () => (await api("POST", "/api/vessels", { location_id: await room(), name: uniq("Tray"), kind: "cube_tray", medium: "rockwool" })).id as string;
+const batchIn = async () => (await api("POST", "/api/seed-batches", { vessel_id: await vesselIn(), species_id: SPECIES, sown_count: 10 })).id as string;
+
 // ---------------------------------------------------------------------------------------------- the table
 
 const CASES: Record<string, Case> = {
@@ -121,6 +124,17 @@ const CASES: Record<string, Case> = {
     url: (i) => `/api/plants/${i.id}/journal/${i.entry}/restore`,
     expect: ["journal.restore"],
   },
+  "POST /api/vessels": { setup: async () => ({ room: await room() }), url: "/api/vessels", body: (i) => ({ location_id: i.room, name: uniq("Tray"), kind: "jar", medium: "water" }), expect: ["vessel.create"] },
+  "PATCH /api/vessels/:id": { setup: async () => ({ id: await vesselIn() }), url: (i) => `/api/vessels/${i.id}`, body: () => ({ name: uniq("Tray") }), expect: ["vessel.update"] },
+  "POST /api/seed-batches": { setup: async () => ({ v: await vesselIn() }), url: "/api/seed-batches", body: (i) => ({ vessel_id: i.v, species_id: SPECIES, sown_count: 6 }), expect: ["batch.create"] },
+  "PATCH /api/seed-batches/:id": { setup: async () => ({ id: await batchIn() }), url: (i) => `/api/seed-batches/${i.id}`, body: { status: "done" }, expect: ["batch.update"] },
+  "POST /api/seed-batches/:id/counts": { setup: async () => ({ id: await batchIn() }), url: (i) => `/api/seed-batches/${i.id}/counts`, body: { sprouted: 7, alive: 7 }, expect: ["batch.count"] },
+  "POST /api/seed-batches/:id/graduate": {
+    setup: async () => ({ id: await batchIn() }),
+    url: (i) => `/api/seed-batches/${i.id}/graduate`,
+    body: () => ({ plants: [{ name: uniq("Seedling") }, { name: uniq("Seedling") }] }),
+    expect: ["batch.graduate", "plant.create", "plant.create"],
+  },
 };
 
 /** Changes nothing the log is about (MB design §5.3). */
@@ -139,12 +153,6 @@ const NOT_LOGGED = new Set([
 const PENDING = new Set([
   "POST /api/species",
   "PUT /api/species/:id",
-  "POST /api/vessels",
-  "PATCH /api/vessels/:id",
-  "POST /api/seed-batches",
-  "PATCH /api/seed-batches/:id",
-  "POST /api/seed-batches/:id/counts",
-  "POST /api/seed-batches/:id/graduate",
   "POST /api/notify/targets",
   "PATCH /api/notify/targets/:id",
   "DELETE /api/notify/targets/:id",
@@ -271,5 +279,17 @@ describe("plants", () => {
     const purge = rows.find((r) => r.action === "journal.purge");
     expect(purge).toMatchObject({ actorType: "system", actorLabel: "Journal clean-up" });
     expect((purge!.data as { count: number }).count).toBeGreaterThanOrEqual(1);
+  });
+});
+
+describe("propagation", () => {
+  it("graduating is one group: the batch and each new plant", async () => {
+    const id = await batchIn();
+    const rows = await added(() => api("POST", `/api/seed-batches/${id}/graduate`, { plants: [{ name: uniq("S") }, { name: uniq("S") }] }));
+    expect(new Set(rows.map((r) => r.groupId)).size).toBe(1);
+    expect(rows[0]!.groupId).not.toBeNull();
+    const grad = rows.find((r) => r.action === "batch.graduate")!;
+    expect(grad).toMatchObject({ targetType: "batch", targetLabel: "Hot pepper", data: { plants: 2 } });
+    expect(grad.placeId).not.toBeNull();
   });
 });
