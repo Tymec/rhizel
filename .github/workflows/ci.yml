@@ -21,5 +21,6 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
       - run: pnpm -r typecheck
+      - run: pnpm audit --audit-level=high
       # Docker is available on ubuntu-latest for testcontainers (server tests).
       - run: pnpm -r test

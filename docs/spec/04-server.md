@@ -220,7 +220,7 @@ React + Vite, TanStack Query, uPlot. Live updates over WebSocket. Mobile-first, 
 
 **5. The server and its code.**
 - The image is distroless and runs as a non-root user with no shell. Secrets come from the environment or the database, never from the repo.
-- **Dependencies** (to set up): Dependabot (npm via pnpm, the Docker base images, GitHub Actions), grouped into one weekly pull request per ecosystem, with security updates as they come. CI runs on those pull requests. `pnpm audit` in CI flags known holes. A Dependabot PR is the one exception to "push straight to main".
+- **Dependencies:** Dependabot (npm via pnpm, the Dockerfile and Compose base images, GitHub Actions), grouped into one weekly pull request per ecosystem, with security updates as they come. CI runs on those pull requests and runs `pnpm audit --audit-level=high` to flag known holes. A Dependabot PR is the one exception to "push straight to main".
 - Backups (database dump + photo volume) are kept off the server box.
 
 **6. Out of scope for now.** Internet exposure, and with it claude.ai or phone-app connectors (they need a public HTTPS endpoint and OAuth; MB design §6.7). Multi-user accounts.
