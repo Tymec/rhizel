@@ -4,7 +4,9 @@ export const API_ERROR_CODES = [
   "invalid_input",
   "not_found",
   "unauthorized",
+  "forbidden",
   "conflict",
+  "rate_limited",
   "send_failed",
   "internal",
 ] as const;

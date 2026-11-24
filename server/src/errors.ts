@@ -34,8 +34,10 @@ const body = (code: ApiErrorCode, message: string, issues?: unknown): ApiError =
 const CODE_BY_STATUS: Record<number, ApiErrorCode> = {
   400: "invalid_input",
   401: "unauthorized",
+  403: "forbidden",
   404: "not_found",
   409: "conflict",
+  429: "rate_limited",
 };
 
 export function registerErrorHandling(app: FastifyInstance): void {

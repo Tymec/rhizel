@@ -1,0 +1,72 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { createLoginLimiter } from "../src/auth/rateLimit.js";
+import { makeTestApp, TEST_PASSWORD, type TestApp } from "./helpers.js";
+
+describe("createLoginLimiter", () => {
+  const clock = () => {
+    let t = 1_000_000;
+    return { now: () => t, advance: (ms: number) => (t += ms) };
+  };
+
+  it("lets 5 failures through, then waits 2 s, doubling on each further failure", () => {
+    const c = clock();
+    const l = createLoginLimiter({ now: c.now });
+    for (let i = 0; i < 5; i++) {
+      expect(l.check("a")).toEqual({ allowed: true });
+      l.recordFailure("a");
+    }
+    expect(l.check("a")).toEqual({ allowed: false, retryAfterSec: 2 });
+    expect(l.check("b")).toEqual({ allowed: true }); // other clients unaffected
+    c.advance(2000);
+    expect(l.check("a")).toEqual({ allowed: true });
+    l.recordFailure("a");
+    expect(l.check("a")).toEqual({ allowed: false, retryAfterSec: 4 });
+    c.advance(4000);
+    expect(l.check("a")).toEqual({ allowed: true });
+  });
+
+  it("caps the wait at 15 minutes", () => {
+    const c = clock();
+    const l = createLoginLimiter({ now: c.now, globalMax: 1000 });
+    for (let i = 0; i < 30; i++) l.recordFailure("a");
+    expect(l.check("a")).toEqual({ allowed: false, retryAfterSec: 900 });
+  });
+
+  it("a success clears the client's record", () => {
+    const c = clock();
+    const l = createLoginLimiter({ now: c.now });
+    for (let i = 0; i < 6; i++) l.recordFailure("a");
+    l.recordSuccess("a");
+    expect(l.check("a")).toEqual({ allowed: true });
+  });
+
+  it("blocks everyone once too many failures arrive across clients", () => {
+    const c = clock();
+    const l = createLoginLimiter({ now: c.now, globalMax: 10, globalWindowMs: 60_000 });
+    for (let i = 0; i < 10; i++) l.recordFailure(`ip${i}`);
+    const blocked = l.check("fresh");
+    expect(blocked.allowed).toBe(false);
+    c.advance(60_001);
+    expect(l.check("fresh")).toEqual({ allowed: true });
+  });
+});
+
+describe("POST /api/auth/login rate limit", () => {
+  let t: TestApp;
+  beforeAll(async () => {
+    t = await makeTestApp();
+  });
+  afterAll(async () => {
+    await t?.close();
+  });
+
+  const login = (password: string) => t.app.inject({ method: "POST", url: "/api/auth/login", payload: { password } });
+
+  it("answers 429 with Retry-After after 5 wrong passwords, even for the right one", async () => {
+    for (let i = 0; i < 5; i++) expect((await login("wrong")).statusCode).toBe(401);
+    const res = await login(TEST_PASSWORD);
+    expect(res.statusCode).toBe(429);
+    expect(res.headers["retry-after"]).toBe("2");
+    expect(res.json().error.code).toBe("rate_limited");
+  });
+});
