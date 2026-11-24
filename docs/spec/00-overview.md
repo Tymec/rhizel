@@ -74,7 +74,7 @@ Phase 1 (M4) is a handful of static T1 systems with no water movers: typically D
 ### Hard rules
 - **R1 — Safety is local.** Every water-moving actuator has its interlocks wired to **its own node** or to the **wired safety bus**. Wi-Fi, MQTT and the server can only make the system *more* careful, never less.
 - **R2 — The server is the brain, nodes are guarded executors.** The server decides *when* to dose or exchange. The node enforces hard limits it will not exceed whatever it is told.
-- **R3 — Everything is an entity.** Nodes describe themselves. The server never hard-codes a device type.
+- **R3 — Everything is an entity.** Nodes describe themselves. The server never hard-codes a node type.
 
 ## 5. Decisions log
 

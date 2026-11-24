@@ -28,7 +28,7 @@ Node 22 LTS, TypeScript, Fastify, MQTT.js, Drizzle on Postgres/Timescale. Domain
 | Module | Responsibility |
 |---|---|
 | `ingest` | Subscribe `hydrocore/#`, validate (invalid → log + counter, never crash), write samples, live cache, WS fan-out |
-| `registry` | Devices, entities, meta history, adoption. Retiring a device clears its retained `job/+` messages. |
+| `registry` | Nodes, entities, meta history, adoption. Retiring a node clears its retained `job/+` messages. |
 | `model` | Physical model: **locations (rooms)**, racks, systems (from templates), reservoirs, sites, tanks, **bindings** (07 §1) |
 | `plants` | Plants, placements, stage history, journal, health issues + treatments, health score, harvests + stats (07 §1b) |
 | `propagation` | Propagation vessels, seed batches, sprout counts, graduating seedlings into plants (07 §1b) |
@@ -50,7 +50,7 @@ Node 22 LTS, TypeScript, Fastify, MQTT.js, Drizzle on Postgres/Timescale. Domain
 location(id, name, sort, notes)                                       -- a room
 rack(id, location_id, name, dims_cm)
 containment(id, rack_id, tier: t1|t2, capacity_l, serves jsonb)
-fixture(id, light_group_id, kind, mount: overhead|vertical|side, watts, scene_pos)
+equipment(id, location_id, rack_id?, kind: light|fan|air_pump|heater|alarm|other, name, light_group_id?, plug_entity?, mount: overhead|vertical|side|null, power: metered|fixed|none, watts?, hours_per_day?, scene_pos?)   -- 07 §0; lights are fixtures; `power`, `watts`, `hours_per_day` feed costs (05 MF)
 light_group(id, rack_id, name, plug_entity, dim_entity?, schedule jsonb)
 system(id, location_id, rack_id?, type, template_version, name, status: commissioning|active|retired, container jsonb, layout jsonb, water_risk_override: none|static|active|null, notes?, retired_at?)   -- container + layout live here; sites hang off the system. rack_id set ⇒ location_id = the rack's. `template_version` is added at M6. App v1 accepts only `static` or null for `water_risk_override`; `active` comes with M7
 reservoir(id, system_id, name (defaults to the system name), volume_l, volume_curve jsonb, targets_mode: intersect|manual)   -- `volume_curve` is added at M8 and `targets_mode` at M5. Single-container systems: volume_l follows system.container.volume_l (same transaction); multi-container (RDWC) revisited at M7
@@ -69,29 +69,29 @@ batch_count(batch_id, time, sprouted, alive)
 species(id, source: builtin|user, data jsonb, file_hash?, edited_at?)   -- data = the species document (names, kind: hydro|soil|both, stages, profiles); builtin rows sync from data/species/*.yaml (D20)
 photo(id, owner_type, owner_id, taken_at, file, thumb, caption)
 tank(id, rack_id, kind: clean|dirty|dose_bottle, liquid?, capacity_l)
-device(id, role, name, status, rack_id, scene_pos, scene_rot, last_meta jsonb, adopted_at, retired_at?)
-entity(device_id, entity_id, kind, class, unit, meta jsonb)
-binding(device_id, entity_id, target_type: reservoir|system|rack|tank, target_id, role, valid_from, valid_to?)
-sample(time, device_id, entity_id, value, quality)                    -- hypertable
-event(time, device_id, type, entity_id?, data jsonb)
-job(id, device_id, type, target_id, args jsonb, state, run_level, created_by: user|automation, reason?, started_at, ended_at)
+node(id, role, name, status, rack_id, scene_pos, scene_rot, last_meta jsonb, adopted_at, retired_at?)
+entity(node_id, entity_id, kind, class, unit, meta jsonb)
+binding(node_id, entity_id, target_type: reservoir|system|rack|tank, target_id, role, valid_from, valid_to?)
+sample(time, node_id, entity_id, value, quality)                    -- hypertable
+event(time, node_id, type, entity_id?, data jsonb)
+job(id, node_id, type, target_id, args jsonb, state, run_level, created_by: user|automation, reason?, started_at, ended_at)
 target(reservoir_id, metric, min, max, warn_band, min_duration_s, enabled)
 alert(id, scope_type, scope_id, kind, severity, opened_at, closed_at?, acked_at?, last_value)
-maintenance(id, scope_type: system|reservoir|site|plant|vessel|device, scope_id, kind, time, data jsonb, note, source: user|automation|node)
+maintenance(id, scope_type: system|reservoir|site|plant|vessel|node|equipment, scope_id, kind, time, data jsonb, note, source: user|automation|node)
 manual_reading(id, scope_type: system|reservoir|site|plant|vessel, scope_id, time, metric, value, note)   -- pen checks, systems without a node
-care_rule(id, scope_type: reservoir|site|plant|vessel|device|system, scope_id, kind, trigger jsonb, lead_time_s, enabled, source: template|user)
+care_rule(id, scope_type: reservoir|site|plant|vessel|node|equipment|system, scope_id, kind, trigger jsonb, lead_time_s, enabled, source: template|user)
 task(id, rule_id?, scope_type, scope_id, kind, due_at, state: open|done|snoozed|skipped, snoozed_until?, text, suggestion jsonb, done_at?, maintenance_id?)
 push_device(id, endpoint unique, p256dh, auth, label, topics jsonb, created_at, ok_at?, error?, error_at?)   -- web push; 404/410 from the push service deletes the row
 notify_target(id, name, url, topics jsonb, enabled, ok_at?, error?, error_at?)   -- an Apprise service; url is secret (never returned, never exported)
 notify_log(key, state: sent|empty|failed, attempts, updated_at, detail jsonb)   -- key "digest:<local date>": one digest a day
-calibration(id, device_id, entity_id, time, points jsonb, slope_pct?)
-safety_test(id, device_id, entity_id, time, result)                   -- WS-VER-02
-commissioning(id, system_id?, device_id?, kind: leak_test|t2_worksheet|sensor_checklist, passed_at, note, data jsonb)   -- exactly one of system_id/device_id is set. System items: `leak_test` (WS-VER-01 wet test) and `t2_worksheet` (T2 containment exists + §8 worksheet done, M7). Device items: `sensor_checklist` (WS-VER-01b). `data` holds e.g. `{ own_alarm: true }` for an off-rack `static` leak test. A leak test is **stale** when it predates the latest container change or the latest return to `commissioning` (06 WS-VER-01): a re-entry to `static` from `none` needs a new one, while a container change on an `active` system only shows a re-test warning. Created in full by app v1; `device_id` is unused until M5
+calibration(id, node_id, entity_id, time, points jsonb, slope_pct?)
+safety_test(id, node_id, entity_id, time, result)                   -- WS-VER-02
+commissioning(id, system_id?, node_id?, kind: leak_test|t2_worksheet|sensor_checklist, passed_at, note, data jsonb)   -- exactly one of system_id/node_id is set (the column is still `device_id` in the app v1 code; it's renamed when M5 adds nodes). System items: `leak_test` (WS-VER-01 wet test) and `t2_worksheet` (T2 containment exists + §8 worksheet done, M7). Node items: `sensor_checklist` (WS-VER-01b). `data` holds e.g. `{ own_alarm: true }` for an off-rack `static` leak test. A leak test is **stale** when it predates the latest container change or the latest return to `commissioning` (06 WS-VER-01): a re-entry to `static` from `none` needs a new one, while a container change on an `active` system only shows a re-test warning. Created in full by app v1; `node_id` is unused until M5
 system_log(id, system_id, time, kind: override_changed|status_changed|layout_changed|container_changed|leak_test, data jsonb)   -- written in the same transaction as the change; plan 3's maintenance timeline shows these
 -- water risk (06 §2): effective level = computed level (type + container volume_l as free-water volume + bound addons; `soil_pot` is always `none`), raised by water_risk_override if that is stricter. The hand override can't go below the computed level; clearing it returns to the computed level (allowed, logged as `override_changed`). A container change can lower the computed level. A system at effective level `active` reaches status `active` only with both a `leak_test` and a `t2_worksheet` item; any rise to `active` returns it to `commissioning` (06 §2, WS-VER-01).
 ```
 
-**Targets attach to reservoirs, not devices**, so swapping a node keeps them. Readings are shown per reservoir by resolving the bindings at that point in time. Reservoir targets default to the intersection of its plants' effective care profiles (species stage profile + plant overrides). Retention: raw samples 30 days, 5-min aggregates 1 year, hourly forever.
+**Targets attach to reservoirs, not nodes**, so swapping a node keeps them. Readings are shown per reservoir by resolving the bindings at that point in time. Reservoir targets default to the intersection of its plants' effective care profiles (species stage profile + plant overrides). Retention: raw samples 30 days, 5-min aggregates 1 year, hourly forever.
 
 ## 4. Targets & alerting
 
@@ -117,7 +117,7 @@ The water °C column is the ideal range shown on charts. **Water-temperature ale
 Tells the user **what to do and when** for every reservoir, plant and node. It also covers **everything with no node at all**: a Kratky bucket, a houseplant in a hydroculture pot (e.g. LENI, with a float indicator), soil pots, plants living in water, and propagation vessels. Alerts (§4) say "something is wrong now". Tasks say "this is due". A task is advice only. If an addon policy (§5) is enabled for the same job, the policy replaces the task.
 
 **Concepts**
-- **Care rule:** scope (reservoir, site, plant, propagation vessel, device, or system) + kind + trigger + lead time. The system template creates default rules (below). Every rule can be edited, disabled or added per reservoir or plant.
+- **Care rule:** scope (reservoir, site, plant, propagation vessel, node, equipment, or system) + kind + trigger + lead time. The system template creates default rules (below). Every rule can be edited, disabled or added per reservoir or plant.
 - **Task:** one concrete instance with a due date: `open → done | snoozed | skipped`. Marking it **done** creates a `maintenance` entry, optionally with values (pH/EC measured, litres added, ml dosed). That entry resets interval rules and feeds the estimates.
 
 **Kinds:** `refill` / `top_up`, `reservoir_change`, `flush`, `clean`, `ph_adjust` (up/down), `ec_adjust` (add nutrients / dilute), `calibrate`, `check` (look at the level indicator, the roots, for pests), `stage` (e.g. "lower to NORMAL", "raise EC toward fruiting"), `water` (soil), `fertilize`, `repot`, `rotate`, `wipe_leaves`, `prune`, `treat`, `custom`.
@@ -184,7 +184,7 @@ React + Vite, TanStack Query, uPlot. Live updates over WebSocket. Mobile-first, 
 2. **Dashboard (2D):** card grid per reservoir. Fallback for weak phones.
 3. **Safety:** rack-wide safety state, bus state per node, **maintenance mode** per tray (start / extend / end, countdown, also as a quick action on each container in the dashboard), last sensor test per probe, guided monthly test (WS-VER-02), commissioning checklists (WS-VER-01, WS-VER-01b), and a persistent banner while no push channel works (WS-ALR-05).
 4. **Reservoir detail:** charts, targets (by default the intersection of its plants' effective care profiles, with a warning when they conflict), a **site map** (grid, tower faces or single; click a pot to see or place its plants; harvests are logged on a plant in the site; a site with no open placement shows as empty), maintenance timeline, automation policies + decision log.
-5. **Device detail:** entities, bindings, calibration wizard (live stability), schedules, caps (raising one asks you to press the node's button within 60 s, WS-STP-02), run level, config sync, firmware.
+5. **Node detail:** entities, bindings, calibration wizard (live stability), schedules, caps (raising one asks you to press the node's button within 60 s, WS-STP-02), run level, config sync, firmware.
 6. **Jobs:** queue and history. Approve or cancel (`confirm` run level).
 7. **Today / Tasks** (§4a; Today is the default landing page), **Alerts**, **Maintenance**, **Discovery/adoption wizard**, **Settings** (notification channels with **Send test**, digest time, quiet hours, units, timezone (this setting wins for the digest and quiet hours; the server's `TZ` env var is only the default until it's set), TDS scale, species editor, export CSV/JSON).
 8. **Plants:** grid/list filtered by room, system, species and status. **Plant detail:** timeline (stages, moves, photos, journal, health, harvests, care done, the reservoir's events), harvest stats, health issues, care profile + overrides. **Add plant:** one short form (what, origin, where now, stage).

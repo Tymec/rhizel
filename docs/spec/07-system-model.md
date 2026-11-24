@@ -2,6 +2,22 @@
 
 > Status: DRAFT v0.3 (2026-11-20). Defines how DWC, RDWC, NFT, towers, addons, soil and water plants and propagation fit one model, so the future ones don't need a redesign.
 
+## 0. Words
+
+One word per thing, used the same way in every doc, the app and the code.
+
+| Word | Means | Examples | Not |
+|---|---|---|---|
+| **System** | A grow setup: a container (or several) with its spots. Plants live in its sites. Works with no electronics at all. | DWC bucket, Eurobox DWC, Kratky jar, soil pot, tower, NFT, RDWC | not the ESP32 on it |
+| **Node** | A hydro-core ESP32 board that describes itself over MQTT and is adopted in the app. Has a **role**. | unit node (pH/EC/temp on a system), rack node (safety bus, plugs, lights), circulator | not a phone, not a lamp |
+| **Addon** | A node that adds automation to systems, with its tanks and pumps. A kind of node. | doser, exchanger, auto top-off | not a software plugin |
+| **Entity** | One sensor or actuator a node exposes. Bound to a reservoir, system, rack or tank. | `ph`, `leak_base`, `fill_pump` | |
+| **Equipment** | Anything that does a job but isn't a node. Optionally on a smart plug (metered or not), which is how its energy is counted (MF). | grow lamp, fan, air pump, heater, battery floor alarm | |
+| **Fixture** | Equipment that gives light. | LED panel, vertical bar | |
+| **Light group** | Fixtures switched by one plug, dimmed by at most one channel, with one schedule. | `lg_main`, `lg_short` | |
+| **Plugin** | A separate software service that registers with the app and opens from its Plugins section (05 MD). | the 3D view (M6) | not an addon |
+| **Push device** | A phone or browser subscribed to web push. | | not a node |
+
 ## 1. Two layers: physical model vs. nodes
 
 Nodes are *electronics*. The physical model is *water and plants*. They are kept separate and joined by **bindings**.
@@ -26,7 +42,8 @@ Nodes ── expose ──► Entities ── bound to ──► Reservoir / Sys
 - **Site** = one plant position (a net pot, a pot). Sites are generated from the container's **site layout** (§1a). A site can hold **several plants** (two cuttings in one vase). `site.reservoir_id` is null for types without a reservoir (`soil_pot`).
 - **Plant** = a first-class record: species, cultivar, origin, stage history, photos, journal, health and harvests (§1b). It is **placed in** a site or a propagation vessel, and its placement history is kept.
 - **Tank** = a non-growing vessel (doser bottle, Clean tank, Dirty tank).
-- **Fixture** = a light (or later a fan or heater) that serves one or more systems but isn't part of their water. A fixture has a **mount** (`overhead` on a frame, `vertical` bars around a tower, `side`) and a position. Several fixtures can serve one system (a tower lit by 4 vertical bars), and one fixture can serve several systems (one panel over two buckets).
+- **Equipment** = anything that does a job but isn't a node (§0): lamps, fans, the air pump, heaters, a battery floor alarm. It may sit on a smart plug; `power` says how its energy is counted for costs (05 MF): `metered` (the plug measures it), `fixed` (watts × hours on, hours from its light group's schedule or `hours_per_day`) or `none`.
+- **Fixture** = equipment that gives light. It serves one or more systems but isn't part of their water. A fixture has a **mount** (`overhead` on a frame, `vertical` bars around a tower, `side`) and a position. Several fixtures can serve one system (a tower lit by 4 vertical bars), and one fixture can serve several systems (one panel over two buckets).
 - **Light group** = the unit of control. It's a set of fixtures switched by one plug and dimmed by at most one dimming channel, with **one schedule**. Photoperiod is set per light group, so plants with different needs can sit under different groups (Q5).
 - **Binding** = "entity `hc-unit-a1b2c3/ph` measures reservoir `R-1`", or "entity `hc-exch-…/fill_pump` fills reservoir `R-1`". Bindings are made in the UI (adoption wizard). Sensible defaults come from the node's preset.
 - When a node is swapped, its bindings move to the new one and the reservoir's history continues.
@@ -108,7 +125,7 @@ Full detail: [app v1 design §5](../superpowers/specs/2026-11-20-plant-app-v1-de
 | `water_culture` | 1 per vessel | **none** | none | A plant living long-term in water (not propagation). Care tasks: change and top up the water. |
 | `dutch_bucket`, `ebb_flow`, … | — | — | — | Added later by writing a preset + a 3D model, with no protocol changes |
 
-The server treats system types as **templates**: required bindings (once a node is attached), default targets, default care rules, a 3D model generator, and a list of applicable safety requirements. **No system needs a node to go `active`.** Status follows the **water-risk level** (06 §2), which the server computes from the type, the container volume and the bound addons: level `none` (e.g. `soil_pot`, `hydroculture`, a small `water_culture`) goes `active` as soon as it's created; level `static` (e.g. `dwc`, `kratky`) stays `commissioning` until its WS-VER-01 leak test is done, and level `active` until it has both a `leak_test` and a `t2_worksheet` item. **A node never changes a system's status, except that adopting a water-moving addon raises the level to `active`, which returns the system to `commissioning` until its T2 items are done.** Otherwise attaching a node only adds bindings. Each device or binding needs its own sensor-trigger checklist (WS-VER-01b) before it counts for alerts or interlocks. The pumped types (`rdwc`, `nft`, `tower`) are **not creatable in app v1**. They are enabled at M7 and are level `active`, so they need the T2 containment + §8 max-release worksheet checklist item before `active` (WS-CON-03). They can't run their pumps until their circulator node is adopted and commissioned. Systems without a node are tracked through manual readings and care tasks.
+The server treats system types as **templates**: required bindings (once a node is attached), default targets, default care rules, a 3D model generator, and a list of applicable safety requirements. **No system needs a node to go `active`.** Status follows the **water-risk level** (06 §2), which the server computes from the type, the container volume and the bound addons: level `none` (e.g. `soil_pot`, `hydroculture`, a small `water_culture`) goes `active` as soon as it's created; level `static` (e.g. `dwc`, `kratky`) stays `commissioning` until its WS-VER-01 leak test is done, and level `active` until it has both a `leak_test` and a `t2_worksheet` item. **A node never changes a system's status, except that adopting a water-moving addon raises the level to `active`, which returns the system to `commissioning` until its T2 items are done.** Otherwise attaching a node only adds bindings. Each node or binding needs its own sensor-trigger checklist (WS-VER-01b) before it counts for alerts or interlocks. The pumped types (`rdwc`, `nft`, `tower`) are **not creatable in app v1**. They are enabled at M7 and are level `active`, so they need the T2 containment + §8 max-release worksheet checklist item before `active` (WS-CON-03). They can't run their pumps until their circulator node is adopted and commissioned. Systems without a node are tracked through manual readings and care tasks.
 
 ## 3. Addons
 
