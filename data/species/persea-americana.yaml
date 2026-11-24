@@ -1,0 +1,19 @@
+# Starting points from docs/spec/04-server.md §4. Edit in the app to make them yours.
+id: persea-americana
+names:
+  common: Avocado
+  latin: Persea americana
+kind: both
+icon: foliage
+stages: [germinating, rooting, growing, dormant]
+profiles:
+  default:
+    water_every_days: [5, 8]
+    fertilize_every_days: 42
+    light: bright_indirect
+    humidity_pct: [50, 60]
+    # Salt-sensitive: keep feed weak. pH and EC apply to water / hydroculture only.
+    ph: [5.5, 6.5]
+    ec: [0.4, 0.8]
+    notes: Salt-sensitive; feed weakly. In soil, water when the top few cm are dry.
+  germinating: { notes: "Stone half in water, pointed end up; change the water every 1–2 weeks." }

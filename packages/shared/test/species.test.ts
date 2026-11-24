@@ -48,13 +48,19 @@ describe("builtin species files", () => {
   const dir = fileURLToPath(new URL("../../../data/species", import.meta.url));
   const files = readdirSync(dir).filter((f) => f.endsWith(".yaml"));
 
-  it("has the six v1 builtins", () => {
+  it("has the builtins", () => {
     expect(files.sort()).toEqual([
       "capsicum-annuum.yaml",
+      "capsicum-baccatum.yaml",
       "capsicum-chinense.yaml",
+      "citrullus-lanatus.yaml",
+      "ficus-microcarpa.yaml",
       "fragaria-vesca.yaml",
+      "mixed-planting.yaml",
       "monstera-deliciosa.yaml",
+      "persea-americana.yaml",
       "seedling-generic.yaml",
+      "selenicereus-undatus.yaml",
       "solanum-lycopersicum.yaml",
     ]);
   });

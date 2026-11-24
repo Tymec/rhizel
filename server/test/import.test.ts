@@ -66,14 +66,14 @@ const plantCount = async () => (await t.db.select().from(plant)).length;
 
 describe("bulk add", () => {
   it("resolves species by latin or common name", async () => {
-    const res = await preview("name,species\nA,Capsicum annuum\nB,pepper\nC,MONSTERA-DELICIOSA\nD,Dragon fruit\n");
+    const res = await preview("name,species\nA,Capsicum annuum\nB,pepper\nC,MONSTERA-DELICIOSA\nD,Durian\n");
     expect(res.rows.map((r) => r.plant?.species_id ?? null)).toEqual([
       "capsicum-annuum",
       "capsicum-annuum",
       "monstera-deliciosa",
       null,
     ]);
-    expect(res.rows[3]!.errors).toEqual(['Unknown species "Dragon fruit"']);
+    expect(res.rows[3]!.errors).toEqual(['Unknown species "Durian"']);
   });
 
   it("resolves where to a vessel, a single-site system, or 'System R1C2'", async () => {

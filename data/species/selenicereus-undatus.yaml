@@ -1,0 +1,15 @@
+# Starting points from docs/spec/04-server.md §4. Edit in the app to make them yours.
+id: selenicereus-undatus
+names:
+  common: Dragon fruit
+  latin: Selenicereus undatus
+kind: soil
+icon: cactus
+stages: [germinating, seedling, growing, flowering, fruiting]
+profiles:
+  default:
+    water_every_days: [10, 14]
+    fertilize_every_days: 30
+    light: direct
+    notes: A climbing cactus. Let the mix dry out between waterings.
+  seedling: { water_every_days: [4, 7], light: bright_indirect }

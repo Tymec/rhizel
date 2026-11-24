@@ -1,0 +1,16 @@
+# Starting points from docs/spec/04-server.md §4. Edit in the app to make them yours.
+id: ficus-microcarpa
+names:
+  common: Ficus (bonsai)
+  latin: Ficus microcarpa
+kind: soil
+icon: foliage
+stages: [growing, dormant]
+profiles:
+  default:
+    water_every_days: [4, 7]
+    fertilize_every_days: 28
+    light: bright_indirect
+    humidity_pct: [40, 60]
+    notes: Water when the top 1–2 cm are dry. Drops leaves after cold draughts, moves or a change in light.
+  dormant: { water_every_days: [7, 10] }

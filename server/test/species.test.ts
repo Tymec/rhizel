@@ -30,11 +30,11 @@ const get = async (id: string) => {
 // The tests build on each other: insert → idempotent → edit + re-sync → API.
 describe("species", () => {
   it("sync inserts builtin files", async () => {
-    expect(await syncBuiltinSpecies(t.db, tmpDir)).toEqual({ inserted: 6, updated: 0, skipped: 0 });
+    expect(await syncBuiltinSpecies(t.db, tmpDir)).toEqual({ inserted: 12, updated: 0, skipped: 0 });
   });
 
   it("sync is idempotent", async () => {
-    expect(await syncBuiltinSpecies(t.db, tmpDir)).toEqual({ inserted: 0, updated: 0, skipped: 6 });
+    expect(await syncBuiltinSpecies(t.db, tmpDir)).toEqual({ inserted: 0, updated: 0, skipped: 12 });
   });
 
   it("sync skips edited species", async () => {
@@ -50,7 +50,7 @@ describe("species", () => {
 
     appendFileSync(join(tmpDir, "monstera-deliciosa.yaml"), "# changed upstream\n");
     appendFileSync(join(tmpDir, "capsicum-annuum.yaml"), "# changed upstream\n");
-    expect(await syncBuiltinSpecies(t.db, tmpDir)).toEqual({ inserted: 0, updated: 1, skipped: 5 });
+    expect(await syncBuiltinSpecies(t.db, tmpDir)).toEqual({ inserted: 0, updated: 1, skipped: 11 });
 
     const after = await get("monstera-deliciosa");
     expect(after.names.common).toBe("My Monstera");
@@ -70,7 +70,7 @@ describe("species", () => {
     expect(res.statusCode).toBe(200);
     const names = res.json().map((s: { names: { common: string } }) => s.names.common);
     expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b)));
-    expect(names).toHaveLength(6);
+    expect(names).toHaveLength(12);
   });
 
   it("built-in species all name a known icon", async () => {

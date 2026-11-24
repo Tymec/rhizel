@@ -783,7 +783,7 @@ describe("secrets and the start-up sync", () => {
   it("the first sync (at set-up) was logged once, as the system", async () => {
     const rows = (await t.db.select().from(activity)).filter((r) => r.action === "species.sync");
     expect(rows).toHaveLength(1);
-    expect(rows[0]).toMatchObject({ actorType: "system", actorLabel: "Species sync", data: { added: 6, updated: 0 } });
+    expect(rows[0]).toMatchObject({ actorType: "system", actorLabel: "Species sync", data: { added: 12, updated: 0 } });
   });
 
   it("species sync logs only when it changed something", async () => {

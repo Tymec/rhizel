@@ -1,0 +1,8 @@
+# For terrariums and pots with several plants that are kept as one. No feeding or targets.
+id: mixed-planting
+names:
+  common: Terrarium / mixed planting
+kind: soil
+icon: leafy
+stages: [growing]
+profiles: {}
