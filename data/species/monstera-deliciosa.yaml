@@ -8,6 +8,7 @@ icon: foliage
 stages: [rooting, growing, dormant]
 profiles:
   default:
+    recovery_days: 35
     water_every_days: [7, 10]
     fertilize_every_days: 28
     light: bright_indirect

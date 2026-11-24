@@ -44,7 +44,7 @@ export function registerWriteTools(server: McpServer, { db, config }: McpDeps): 
     {
       title: "Log care",
       description:
-        "Log care that was done: top-up, reservoir change, pH/EC adjust, clean, water, … (not readings: use log_reading). Reservoir kinds logged on a plant go to its system.",
+        "Log care that was done: top-up, reservoir change, pH/EC adjust, clean, water, repot, … (not readings: use log_reading). Reservoir kinds logged on a plant go to its system. A repot starts the plant's settling-in period (back-dated with `at`).",
       inputSchema: {
         ...scope,
         kind: z.enum(CARE_KINDS).exclude(["reading"]),
@@ -57,7 +57,10 @@ export function registerWriteTools(server: McpServer, { db, config }: McpDeps): 
     (args) =>
       run(async () => {
         const input = MaintenanceInputSchema.parse({ ...args, at: await when(args.at) });
-        return db.transaction((tx) => addMaintenance(tx, input));
+        const out = await db.transaction((tx) => addMaintenance(tx, input));
+        return input.kind === "repot"
+          ? { ...out, settling_in: "A repot starts settling in (no feeding, water only when dry); see get_plant." }
+          : out;
       }),
   );
 

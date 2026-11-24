@@ -30,6 +30,8 @@ const ICONS: Record<TimelineEvent["kind"], IconName> = {
   system_log: "places",
   maintenance: "top_up",
   reading: "reading",
+  recovery_start: "repot",
+  recovery_end: "check",
 };
 
 type D = Record<string, unknown>;
@@ -73,6 +75,13 @@ export function eventText(e: TimelineEvent): string {
       return strings.timeline.care(d as D);
     case "reading":
       return strings.timeline.reading(num(d.ph), num(d.ec), num(d.water_c));
+    case "recovery_start":
+      return strings.timeline.recoveryStart(
+        strings.timeline.recoveryReasons[d.reason as string] ?? String(d.reason),
+        num(d.days) ?? 0,
+      );
+    case "recovery_end":
+      return strings.timeline.recoveryEnd(d.early === true);
   }
 }
 

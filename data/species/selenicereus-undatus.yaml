@@ -8,6 +8,7 @@ icon: cactus
 stages: [germinating, seedling, growing, flowering, fruiting]
 profiles:
   default:
+    recovery_days: 21
     water_every_days: [10, 14]
     fertilize_every_days: 30
     light: direct

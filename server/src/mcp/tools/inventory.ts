@@ -4,7 +4,9 @@ import {
   GraduateSchema,
   HEALTH_KINDS,
   HEALTH_SEVERITIES,
+  PLANT_TRACKING,
   PlantPatchSchema,
+  RecoveryInputSchema,
   SeedBatchInputSchema,
   SpeciesInputSchema,
   todayIn,
@@ -15,7 +17,8 @@ import {
 } from "@rhizel/shared";
 import { z } from "zod";
 import { addHealthIssue, listHealthIssues, resolveIssue } from "../../plants/logs.js";
-import { patchPlant } from "../../plants/service.js";
+import { setRecovery } from "../../plants/recovery.js";
+import { getPlantView, patchPlant } from "../../plants/service.js";
 import { addCount, createBatch, graduate, setBatchStatus } from "../../propagation/batches.js";
 import { createVessel, patchVessel } from "../../propagation/vessels.js";
 import { timezoneFor } from "../../settings/service.js";
@@ -183,10 +186,39 @@ export function registerInventoryTools(server: McpServer, { db, config }: McpDep
         species_id: z.string().min(1).optional(),
         acquired_at: z.iso.date().optional().describe("YYYY-MM-DD"),
         parent_plant_id: z.uuid().nullable().optional(),
+        tracking: z
+          .enum(PLANT_TRACKING)
+          .optional()
+          .describe("display: kept for looks (a leaf in a jar, a sealed terrarium): no stages, feeding or harvests"),
       },
       annotations: WRITE,
     },
     ({ plant_id, ...patch }) => run(() => patchPlant(db, plant_id, PlantPatchSchema.parse(patch))),
+  );
+
+  server.registerTool(
+    "set_recovery",
+    {
+      title: "Settling in",
+      description:
+        "A plant's settling-in period after a repot, division or new medium (no feeding, water only when dry). A repot logged with log_care starts it on its own. start (optionally back-dated with at, or with days), extend (by days, default 7, or to a last day `until`), or end it now.",
+      inputSchema: {
+        plant_id: z.uuid(),
+        action: z.enum(["start", "extend", "end"]),
+        at: z.string().max(40).optional().describe("start/end: local YYYY-MM-DDTHH:mm or ISO 8601. Default now."),
+        days: z.number().int().min(1).max(180).optional(),
+        until: z.iso.date().optional().describe("extend: the new last day, YYYY-MM-DD"),
+      },
+      annotations: WRITE,
+    },
+    ({ plant_id, ...input }) =>
+      run(async () => {
+        const parsed = RecoveryInputSchema.parse({ ...input, at: await when(input.at) });
+        return db.transaction(async (tx) => {
+          await setRecovery(tx, plant_id, parsed);
+          return getPlantView(tx, plant_id);
+        });
+      }),
   );
 
   server.registerTool(

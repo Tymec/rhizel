@@ -24,6 +24,7 @@ export const EXPORT_TABLES = {
   plants: { table: s.plant },
   placements: { table: s.placement },
   plant_stages: { table: s.plantStage },
+  plant_recoveries: { table: s.plantRecovery },
   harvests: { table: s.harvest },
   health_issues: { table: s.healthIssue },
   treatments: { table: s.treatment },

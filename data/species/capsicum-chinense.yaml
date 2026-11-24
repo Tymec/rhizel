@@ -7,6 +7,7 @@ kind: hydro
 icon: pepper
 stages: [germinating, rooting, seedling, vegetative, flowering, fruiting]
 profiles:
+  default: { recovery_days: 10 }
   seedling: { ph: [5.8, 6.2], ec: [0.4, 0.8], water_c: [20, 24] }
   vegetative: { ph: [5.8, 6.3], ec: [1.2, 1.8], water_c: [18, 23] }
   flowering: &bloom { ph: [5.8, 6.3], ec: [1.8, 2.5], water_c: [18, 23] }

@@ -1,6 +1,7 @@
 import type { FastifyBaseLogger } from "fastify";
 import type { Config } from "../config.js";
 import type { Db } from "../db/client.js";
+import { logSettled } from "../plants/recovery.js";
 import { pingHeartbeat, readHeartbeat } from "./channels.js";
 import { runDigest } from "./digest.js";
 
@@ -26,6 +27,7 @@ export function makeTick(deps: Deps): (now: Date) => Promise<void> {
           .catch((err: Error) => deps.log.warn({ err }, "heartbeat ping failed"))
           .finally(() => (pinging = false));
       }
+      await logSettled(deps.db, now);
       const r = await runDigest(deps.db, deps.config, now);
       if (r === "sent" || r === "failed") deps.log.info({ digest: r }, "daily digest");
     } catch (err) {

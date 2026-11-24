@@ -183,6 +183,15 @@ export const plants = {
       `Harvested ${[g !== null ? `${Math.round(g)} g` : null, n !== null ? (n === 1 ? "1 fruit" : `${n} fruits`) : null].filter(Boolean).join(" · ")}`,
     photo: "Photo added",
     ended: (status: string) => `Ended · ${status}`,
+    recoveryStart: (reason: string, days: number) => `Settling in · ${reason} (${days} days)`,
+    recoveryEnd: (early: boolean) => (early ? "Settled in (ended early)" : "Settled in"),
+    recoveryReasons: {
+      repot: "after repot",
+      division: "after the split",
+      cutting: "new cutting",
+      medium_change: "new medium",
+      manual: "started by hand",
+    } as Record<string, string>,
     systemLog: (system: string, what: string) => `${system}: ${what}`,
     systemKinds: {
       leak_test: "leak test passed",

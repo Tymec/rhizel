@@ -19,6 +19,7 @@ import {
   vessel,
 } from "../db/schema.js";
 import { NotFoundError } from "../errors.js";
+import { recoveriesOf } from "./recovery.js";
 
 /**
  * Everything that happened to a plant, newest first, plus the events of every system it lived on
@@ -157,6 +158,13 @@ export async function plantTimeline(db: Db, plantId: string): Promise<TimelineEv
     });
   events.push(...photos.map(photoEvent));
   if (p.endedAt) push(`ended:${p.id}`, p.endedAt, "ended", { status: p.status, reason: p.endReason });
+  const now = new Date();
+  for (const r of await recoveriesOf(db, [plantId])) {
+    const days = Math.round((r.endsAt.getTime() - r.startedAt.getTime()) / 86_400_000);
+    push(`recovery_start:${r.id}`, r.startedAt, "recovery_start", { reason: r.reason, days });
+    const end = r.endedAt ?? r.endsAt;
+    if (end <= now) push(`recovery_end:${r.id}`, end, "recovery_end", { reason: r.reason, early: r.endedAt !== null });
+  }
   for (const l of logs)
     push(`system_log:${l.id}`, l.time, "system_log", {
       system_id: l.systemId,

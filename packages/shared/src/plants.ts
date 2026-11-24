@@ -11,6 +11,17 @@ export const END_STATUSES = ["dead", "given_away", "composted", "lost", "divided
   "alive"
 >[];
 export type EndStatus = (typeof END_STATUSES)[number];
+/** `display`: kept for looks (a leaf in a jar, a sealed terrarium): no stages, feeding or harvests. */
+export const PLANT_TRACKING = ["full", "display"] as const;
+export type PlantTracking = (typeof PLANT_TRACKING)[number];
+/** Why a plant is settling in. */
+export const RECOVERY_REASONS = ["repot", "division", "cutting", "medium_change", "manual"] as const;
+export type RecoveryReason = (typeof RECOVERY_REASONS)[number];
+/** Settling-in length when neither the species nor the plant sets `recovery_days`. */
+export const DEFAULT_RECOVERY_DAYS = 21;
+/** States that change a plant's care for a while (design: care modifiers). */
+export const CARE_MODIFIERS = ["settling", "resting", "display"] as const;
+export type CareModifierKind = (typeof CARE_MODIFIERS)[number];
 export const HEALTH_KINDS = ["pest", "disease", "deficiency", "damage", "other"] as const;
 export type HealthKind = (typeof HEALTH_KINDS)[number];
 export const HEALTH_SEVERITIES = ["low", "medium", "high"] as const;
@@ -45,6 +56,9 @@ export const PlantInputSchema = z.object({
   stage: z.enum(SPECIES_STAGES).optional(),
   target: PlacementTargetSchema.nullable().optional(),
   notes: z.string().max(5000).optional(),
+  tracking: z.enum(PLANT_TRACKING).optional(),
+  /** Start a settling-in period on the acquired date. Default: on for a division (full tracking), else off. */
+  settling_in: z.boolean().optional(),
 });
 export type PlantInput = z.infer<typeof PlantInputSchema>;
 
@@ -56,6 +70,7 @@ export const PlantPatchSchema = z.object({
   acquired_at: DateSchema.optional(),
   /** The plant it was divided from or cut from; null clears it. */
   parent_plant_id: z.uuid().nullable().optional(),
+  tracking: z.enum(PLANT_TRACKING).optional(),
 });
 export type PlantPatch = z.infer<typeof PlantPatchSchema>;
 
@@ -68,6 +83,23 @@ export const PlantQuerySchema = z.object({
   status: z.enum([...PLANT_STATUSES, "all"]).optional(),
 });
 export type PlantQuery = z.infer<typeof PlantQuerySchema>;
+
+/** POST /api/plants/:id/recovery: start (or lengthen) settling in, add days, or end it now. */
+export const RecoveryInputSchema = z.discriminatedUnion("action", [
+  z.object({
+    action: z.literal("start"),
+    at: TimeSchema.optional(),
+    days: z.number().int().min(1).max(180).optional(),
+  }),
+  z.object({
+    action: z.literal("extend"),
+    days: z.number().int().min(1).max(180).optional(),
+    /** A new last day instead of adding days. */
+    until: DateSchema.optional(),
+  }),
+  z.object({ action: z.literal("end"), at: TimeSchema.optional() }),
+]);
+export type RecoveryInput = z.infer<typeof RecoveryInputSchema>;
 
 export const MoveSchema = z.object({ target: PlacementTargetSchema.nullable(), at: TimeSchema.optional() });
 export const StageSchema = z.object({ stage: z.enum(SPECIES_STAGES), at: TimeSchema.optional() });
@@ -300,6 +332,21 @@ export type PlantView = {
   parent: PlantParent | null;
   /** Plants that name this one as their parent. */
   children: number;
+  tracking: PlantTracking;
+  /** The settling-in period running now. */
+  recovery: PlantRecovery | null;
+  /** What changes its care now: settling in, resting (stage dormant), display. */
+  modifiers: CareModifierKind[];
+  /** The last repot logged on the plant or its pot. */
+  last_repot: string | null;
+};
+export type PlantRecovery = {
+  started_at: string;
+  ends_at: string;
+  /** Day of the period, 1 on the day it started. */
+  day: number;
+  days: number;
+  reason: RecoveryReason;
 };
 export type PlantParent = {
   id: string;
@@ -323,6 +370,8 @@ export const TIMELINE_KINDS = [
   "system_log",
   "maintenance",
   "reading",
+  "recovery_start",
+  "recovery_end",
 ] as const;
 export type TimelineEvent = {
   id: string;

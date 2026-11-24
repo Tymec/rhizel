@@ -71,6 +71,13 @@
       "when": 1795551647332,
       "tag": "0009_plant-divided",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1795552877169,
+      "tag": "0010_care-modifiers",
+      "breakpoints": true
     }
   ]
 }

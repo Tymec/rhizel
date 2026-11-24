@@ -149,6 +149,10 @@ export type CareStatus = {
   last_done: string | null;
   due: string | null;
   state: CareState;
+  /** Not reminded for now: why, and the day it resumes when that is known. */
+  paused: { reason: "settling" | "resting" | "display"; until: string | null } | null;
+  /** A line about how to do it now ("Only when the top few cm are dry"). */
+  hint: string | null;
 };
 export type CareScopeRef = { type: CareScope; id: string };
 /** GET /api/care/status: a plant's own care, then its system's or vessel's. */

@@ -110,7 +110,7 @@ async function collectTasks(db: Executor, config: Config, { days, now = new Date
   const until = addDays(today, days);
   const scopes = await liveScopes(db);
   const [cares, { info, homes }, topUp, rows] = await Promise.all([
-    scopeCareAll(db, scopes, tz, today),
+    scopeCareAll(db, scopes, tz, today, now),
     scopeInfos(db, scopes),
     topUpLitres(db),
     db
@@ -138,7 +138,7 @@ async function collectTasks(db: Executor, config: Config, { days, now = new Date
           kind: k.kind,
           text: k.text,
           due: k.due,
-          ...(k.kind === "top_up" ? withLitres(topUp(s)) : { hint: null, litres: null }),
+          ...(k.kind === "top_up" ? withLitres(topUp(s)) : { hint: k.hint, litres: null }),
           source: "rule",
         }),
       );

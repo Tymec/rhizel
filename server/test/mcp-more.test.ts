@@ -133,4 +133,20 @@ describe("MCP: more write tools", () => {
     ]);
     expect(h.events[0].id).toMatch(/^journal:/);
   });
+
+  it("settling in: a repot starts it, get_plant shows it, set_recovery extends and ends it; tracking edits", async () => {
+    const s = await pot(await room());
+    const p = await plant({ type: "site", id: s.sites[0]!.id }, { species_id: "monstera-deliciosa", stage: "growing" });
+    const logged = await okCall("log_care", { scope_type: "plant", scope_id: p.id, kind: "repot" });
+    expect(logged.settling_in).toMatch(/settling in/i);
+    const got = await okCall("get_plant", { id: p.id });
+    expect(got.plant).toMatchObject({ modifiers: ["settling"], recovery: { day: 1, days: 35, reason: "repot" } });
+    const ext = await okCall("set_recovery", { plant_id: p.id, action: "extend", days: 7 });
+    expect(ext.recovery.days).toBe(42);
+    const rows = await added(() => okCall("set_recovery", { plant_id: p.id, action: "end" }));
+    expect(rows.map((r) => r.action)).toEqual(["plant.recovery_end"]);
+    expect(byAssistant(rows)).toBe(true);
+    const shown = await okCall("update_plant", { plant_id: p.id, tracking: "display" });
+    expect(shown).toMatchObject({ tracking: "display", modifiers: ["display"] });
+  });
 });

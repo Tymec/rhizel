@@ -1,4 +1,5 @@
 import {
+  type CareModifierKind,
   type EndStatus,
   type MoveResult,
   type PlacementTarget,
@@ -7,19 +8,22 @@ import {
   type PlantPatch,
   type PlantPlacement,
   type PlantQuery,
+  type PlantRecovery,
   type PlantStatus,
+  type PlantTracking,
   type PlantView,
   type Profile,
   type Species,
   type SpeciesStage,
   startingStage,
 } from "@rhizel/shared";
-import { and, asc, count, desc, eq, inArray, isNull, ne, type SQL, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, isNull, max, ne, type SQL, sql } from "drizzle-orm";
 import { changes, placeOf, record } from "../activity/record.js";
 import type { Db, Executor, Tx } from "../db/client.js";
 import {
   healthIssue,
   journalEntry,
+  maintenance,
   photo,
   placement,
   plant,
@@ -32,6 +36,7 @@ import {
 } from "../db/schema.js";
 import { ConflictError, HttpError, NotFoundError } from "../errors.js";
 import { assertPlaceable } from "../places/occupancy.js";
+import { isActive, mediumOf, recoveriesOf, recoveryView, startRecovery } from "./recovery.js";
 
 type PlantRow = typeof plant.$inferSelect;
 export type EmptiedVessel = { id: string; name: string } | null;
@@ -166,10 +171,24 @@ export async function toPlantViews(tx: Executor, rows: PlantRow[]): Promise<Plan
     .where(inArray(plant.parentPlantId, ids))
     .groupBy(plant.parentPlantId);
   const kidsById = new Map(kids.map((k) => [k.id!, Number(k.n)]));
+  const now = new Date();
+  const recs = await recoveriesOf(tx, ids);
+  const recoveryById = new Map<string, PlantRecovery>();
+  for (const r of recs)
+    if (!recoveryById.has(r.plantId) && isActive(r, now)) recoveryById.set(r.plantId, recoveryView(r, now));
+  // The last repot on the plant or on where it lives now.
+  const homes = [...placeById.values()].map((p) => (p.type === "site" ? p.system_id : p.vessel_id));
+  const repots = await tx
+    .select({ scopeId: maintenance.scopeId, time: max(maintenance.time) })
+    .from(maintenance)
+    .where(and(eq(maintenance.kind, "repot"), inArray(maintenance.scopeId, [...ids, ...homes])))
+    .groupBy(maintenance.scopeId);
+  const repotAt = new Map(repots.map((r) => [r.scopeId, r.time]));
 
   return rows.map((r) => {
     const sp = speciesById.get(r.speciesId);
     const st = stageById.get(r.id)!;
+    const place = placeById.get(r.id);
     return {
       id: r.id,
       name: r.name,
@@ -189,8 +208,30 @@ export async function toPlantViews(tx: Executor, rows: PlantRow[]): Promise<Plan
       open_issues: issuesById.get(r.id) ?? 0,
       parent: parentOf(r.parentPlantId ? parentById.get(r.parentPlantId) : undefined),
       children: kidsById.get(r.id) ?? 0,
+      tracking: r.tracking as PlantTracking,
+      recovery: r.status === "alive" ? (recoveryById.get(r.id) ?? null) : null,
+      modifiers: modifiersOf(r, st.stage, recoveryById.has(r.id)),
+      last_repot: latestOf(
+        repotAt.get(r.id),
+        place ? repotAt.get(place.type === "site" ? place.system_id : place.vessel_id) : undefined,
+      ),
     };
   });
+}
+
+/** Settling in, resting (stage dormant) and display, for a living plant. */
+function modifiersOf(r: PlantRow, stage: string, settling: boolean): CareModifierKind[] {
+  if (r.status !== "alive") return [];
+  if (r.tracking === "display") return ["display"];
+  const out: CareModifierKind[] = [];
+  if (settling) out.push("settling");
+  if (stage === "dormant") out.push("resting");
+  return out;
+}
+
+function latestOf(...times: (Date | null | undefined)[]): string | null {
+  const t = times.filter((x): x is Date => !!x).sort((a, b) => b.getTime() - a.getTime())[0];
+  return t ? t.toISOString() : null;
 }
 
 function parentOf(p: PlantRow | undefined): PlantParent | null {
@@ -274,6 +315,9 @@ async function place(tx: Tx, plantId: string, target: PlacementTarget, at: Date)
 
 export type CreateCtx = { today: string };
 
+const homeOf = (p: PlantPlacement | null) =>
+  !p ? null : p.type === "site" ? { system_id: p.system_id } : { vessel_id: p.vessel_id };
+
 /** Where a plant lives, as the activity log shows it. */
 const whereRef = (p: PlantPlacement | null) =>
   !p
@@ -306,6 +350,7 @@ export async function createPlant(tx: Tx, input: PlantInput, ctx: CreateCtx): Pr
       originBatchId: input.origin_batch_id ?? null,
       parentPlantId: input.parent_plant_id ?? null,
       acquiredAt,
+      tracking: input.tracking ?? "full",
     })
     .returning({ id: plant.id });
   const id = row!.id;
@@ -322,6 +367,12 @@ export async function createPlant(tx: Tx, input: PlantInput, ctx: CreateCtx): Pr
       ...(input.origin_batch_id && { batch_id: input.origin_batch_id }),
     },
   });
+  const display = (input.tracking ?? "full") === "display";
+  if (input.settling_in ?? (input.origin === "division" && !display))
+    await startRecovery(tx, id, {
+      at: start,
+      reason: input.origin === "division" || input.origin === "cutting" ? input.origin : "manual",
+    });
   return id;
 }
 
@@ -390,6 +441,7 @@ export async function patchPlant(db: Db, id: string, input: PlantPatch): Promise
       careOverrides: input.care_overrides ?? row.careOverrides,
       acquiredAt: input.acquired_at ?? row.acquiredAt,
       parentPlantId: input.parent_plant_id !== undefined ? input.parent_plant_id : row.parentPlantId,
+      tracking: input.tracking ?? row.tracking,
     };
     await tx.update(plant).set(after).where(eq(plant.id, id));
     const fields = (p: typeof after) => ({
@@ -399,6 +451,7 @@ export async function patchPlant(db: Db, id: string, input: PlantPatch): Promise
       care_overrides: p.careOverrides,
       acquired_at: p.acquiredAt,
       parent_plant_id: p.parentPlantId,
+      tracking: p.tracking,
     });
     const diff = changes(fields(row), fields(after), [
       "name",
@@ -407,6 +460,7 @@ export async function patchPlant(db: Db, id: string, input: PlantPatch): Promise
       "care_overrides",
       "acquired_at",
       "parent_plant_id",
+      "tracking",
     ]);
     const view = await getPlantView(tx, id);
     if (diff)
@@ -435,6 +489,13 @@ export async function movePlant(db: Db, id: string, target: PlacementTarget | nu
       placeId: after.placement?.location_id ?? before.placement?.location_id ?? null,
       data: { from: whereRef(before.placement), to: whereRef(after.placement), at: when.toISOString() },
     });
+    // A new medium (soil → LECA, water → soil, …) means settling in.
+    const from = await mediumOf(tx, homeOf(before.placement));
+    const to = await mediumOf(tx, homeOf(after.placement));
+    if (from && to && from !== to && row.tracking !== "display") {
+      await startRecovery(tx, id, { at: when, reason: "medium_change" });
+      return { plant: await getPlantView(tx, id), emptied_vessel: emptied };
+    }
     return { plant: after, emptied_vessel: emptied };
   });
 }

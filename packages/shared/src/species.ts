@@ -30,6 +30,8 @@ export const ProfileSchema = z.object({
   fertilize_every_days: z.number().int().positive().optional(),
   light: z.enum(LIGHT_LEVELS).optional(),
   humidity_pct: RangeSchema.optional(),
+  /** Days a plant takes to settle in after a repot, division or a new medium (no feeding meanwhile). */
+  recovery_days: z.number().int().min(1).max(180).optional(),
   notes: z.string().optional(),
 });
 export type Profile = z.infer<typeof ProfileSchema>;

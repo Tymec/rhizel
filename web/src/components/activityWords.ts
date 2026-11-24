@@ -43,6 +43,9 @@ const WHAT: Record<ActivityAction, (d: D) => string> = {
     `Now ${stage((d.changes as D | undefined)?.stage ? ((d.changes as D).stage as unknown[])[1] : "")}`,
   "plant.end": (d) =>
     `Ended (${String(((d.changes as D | undefined)?.status as unknown[] | undefined)?.[1] ?? "").replace("_", " ")})`,
+  "plant.recovery_start": () => "Settling in",
+  "plant.recovery_update": () => "Settling in changed",
+  "plant.recovery_end": (d) => (d.removed ? "Settling in removed" : "Settled in"),
   "harvest.add": (d) => `Harvest${d.count ? ` · ${d.count}` : ""}${d.weight_g ? ` · ${d.weight_g} g` : ""}`,
   "harvest.update": () => "Changed harvest",
   "harvest.delete": () => "Deleted harvest",

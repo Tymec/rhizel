@@ -290,6 +290,12 @@ const CASES: Record<string, Case> = {
     body: { stage: "flowering" },
     expect: ["plant.stage"],
   },
+  "POST /api/plants/:id/recovery": {
+    setup: async () => ({ id: await plantIn("site") }),
+    url: (i) => `/api/plants/${i.id}/recovery`,
+    body: { action: "start" },
+    expect: ["plant.recovery_start"],
+  },
   "POST /api/plants/:id/end": {
     setup: async () => ({ id: await plantIn("site") }),
     url: (i) => `/api/plants/${i.id}/end`,

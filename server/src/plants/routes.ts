@@ -10,6 +10,7 @@ import {
   PlantInputSchema,
   PlantPatchSchema,
   PlantQuerySchema,
+  RecoveryInputSchema,
   ResolveSchema,
   StageSchema,
   TreatmentInputSchema,
@@ -36,6 +37,7 @@ import {
   resolveIssue,
   restoreJournal,
 } from "./logs.js";
+import { setRecovery } from "./recovery.js";
 import { createPlantView, endPlant, getPlantView, listPlants, movePlant, patchPlant, setStage } from "./service.js";
 import { plantTimeline } from "./timeline.js";
 
@@ -68,6 +70,12 @@ export const plantRoutes: FastifyPluginAsyncZod = async (app) => {
   );
   app.post("/api/plants/:id/stage", { schema: { params: IdParams, body: StageSchema } }, async (req) =>
     setStage(db, req.params.id, req.body.stage, req.body.at),
+  );
+  app.post("/api/plants/:id/recovery", { schema: { params: IdParams, body: RecoveryInputSchema } }, async (req) =>
+    db.transaction(async (tx) => {
+      await setRecovery(tx, req.params.id, req.body);
+      return getPlantView(tx, req.params.id);
+    }),
   );
   app.post("/api/plants/:id/end", { schema: { params: IdParams, body: EndSchema } }, async (req) =>
     endPlant(db, req.params.id, req.body),

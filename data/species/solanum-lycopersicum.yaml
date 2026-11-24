@@ -7,6 +7,7 @@ kind: hydro
 icon: tomato
 stages: [germinating, rooting, seedling, vegetative, flowering, fruiting]
 profiles:
+  default: { recovery_days: 10 }
   seedling: { ph: [5.8, 6.2], ec: [0.4, 0.8], water_c: [20, 24] }
   vegetative: { ph: [5.8, 6.3], ec: [1.5, 2.0], water_c: [18, 22] }
   flowering: &bloom { ph: [5.8, 6.3], ec: [2.0, 3.0], water_c: [18, 22] }

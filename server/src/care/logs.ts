@@ -25,6 +25,7 @@ import {
   vessel,
 } from "../db/schema.js";
 import { NotFoundError } from "../errors.js";
+import { removeForMaintenance, startForRepot } from "../plants/recovery.js";
 
 export type ScopeRef = CareScopeRef;
 export type ScopeInfo = ScopeRef & { name: string; room: string; live: boolean };
@@ -166,6 +167,7 @@ export async function addMaintenance(
     })
     .returning();
   await clearSnooze(tx, scope, input.kind);
+  if (input.kind === "repot") await startForRepot(tx, scope, row!.time, row!.id);
   if (!opts.quiet) {
     await record(tx, {
       action: "care.log",
@@ -181,6 +183,7 @@ export async function deleteMaintenance(tx: Executor, id: string): Promise<void>
   const rows = await tx.delete(maintenance).where(eq(maintenance.id, id)).returning();
   if (!rows.length) throw new NotFoundError("No such log entry");
   const m = rows[0]!;
+  if (m.kind === "repot") await removeForMaintenance(tx, m.id);
   await record(tx, {
     action: "care.delete",
     ...(await scopeTarget(tx, { type: m.scopeType as CareScope, id: m.scopeId })),

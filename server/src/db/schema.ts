@@ -9,7 +9,9 @@ import {
   PHOTO_OWNER_TYPES,
   PLANT_ORIGINS,
   PLANT_STATUSES,
+  PLANT_TRACKING,
   READING_METRICS,
+  RECOVERY_REASONS,
   SITE_STATUSES,
   SPECIES_STAGES,
   SYSTEM_LOG_KINDS,
@@ -247,11 +249,13 @@ export const plant = pgTable(
     endedAt: ts("ended_at"),
     endReason: text("end_reason"),
     careOverrides: jsonb("care_overrides").notNull().default({}),
+    tracking: text("tracking").notNull().default("full"),
     createdAt: createdAt(),
   },
   (t) => [
     check("plant_origin_check", oneOf(t.origin, PLANT_ORIGINS)),
     check("plant_status_check", oneOf(t.status, PLANT_STATUSES)),
+    check("plant_tracking_check", oneOf(t.tracking, PLANT_TRACKING)),
     index("plant_origin_batch_idx").on(t.originBatchId),
   ],
 );
@@ -290,6 +294,35 @@ export const plantStage = pgTable(
   (t) => [
     check("plant_stage_stage_check", oneOf(t.stage, SPECIES_STAGES)),
     index("plant_stage_plant_idx").on(t.plantId, t.time),
+  ],
+);
+
+/** A settling-in period after a repot, division or a new medium (care modifiers design §2). */
+export const plantRecovery = pgTable(
+  "plant_recovery",
+  {
+    id: id(),
+    plantId: uuid("plant_id")
+      .notNull()
+      .references(() => plant.id),
+    startedAt: ts("started_at").notNull(),
+    endsAt: ts("ends_at").notNull(),
+    /** Set when the grower ends it early. */
+    endedAt: ts("ended_at"),
+    reason: text("reason").notNull(),
+    /** The repot log that started it: deleting that log removes an unedited period. */
+    maintenanceId: uuid("maintenance_id"),
+    /** Extended or ended by hand. */
+    edited: boolean("edited").notNull().default(false),
+    /** The natural end has been written to the activity log. */
+    settledLogged: boolean("settled_logged").notNull().default(false),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    check("plant_recovery_reason_check", oneOf(t.reason, RECOVERY_REASONS)),
+    check("plant_recovery_span_check", sql`${t.endsAt} > ${t.startedAt}`),
+    index("plant_recovery_plant_idx").on(t.plantId, t.startedAt),
+    index("plant_recovery_maintenance_idx").on(t.maintenanceId),
   ],
 );
 

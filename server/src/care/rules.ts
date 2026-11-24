@@ -1,6 +1,7 @@
 import {
   CARE_KINDS,
   type CareKind,
+  type CareModifierKind,
   type CareScope,
   type CareStatus,
   type Container,
@@ -8,6 +9,7 @@ import {
   dueDate,
   effectiveProfile,
   learnedDays,
+  type Profile,
   RESERVOIR_KINDS,
   type RuleInput,
   type RulePatch,
@@ -22,7 +24,7 @@ import {
   type WaterRisk,
   waterRisk,
 } from "@rhizel/shared";
-import { and, desc, eq, isNull, ne } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, ne } from "drizzle-orm";
 import { changes, record } from "../activity/record.js";
 import type { Config } from "../config.js";
 import type { Db, Executor } from "../db/client.js";
@@ -39,6 +41,7 @@ import {
   vessel,
 } from "../db/schema.js";
 import { ConflictError, HttpError, NotFoundError } from "../errors.js";
+import { isActive, recoveriesOf } from "../plants/recovery.js";
 import { timezoneFor } from "../settings/service.js";
 import { assertScope, plantHome, type ScopeRef, scopeTarget } from "./logs.js";
 
@@ -120,6 +123,124 @@ export async function backfillTemplateRules(db: Db): Promise<void> {
   for (const v of vessels) await ensureTemplateRules(db, { type: "vessel", id: v.id });
 }
 
+// ------------------------------------------------------------------------------------------ modifiers
+
+type Pause = { reason: CareModifierKind; until: string | null };
+/** How settling in, resting and display plants change one scope's care (care modifiers design §1). */
+export type ScopeMods = {
+  pause: Map<string, Pause>;
+  waterHint: string | null;
+  waterNeverLate: boolean;
+  waterFactor: number | null;
+  waterEvery: number | null;
+  /** The local day the last settling-in period ended: feeding counts from there. */
+  resumed: string | null;
+};
+export const WATER_WHEN_DRY = "Only when the top few cm are dry";
+const RESTING_WATER_FACTOR = 1.5;
+
+type PlantMods = {
+  display: boolean;
+  settling: Pause | null;
+  resting: boolean;
+  restWaterEvery: number | null;
+  resumed: string | null;
+};
+
+/** Modifiers of every scope that has any: living plants, and the systems and vessels they live in. */
+export async function careModifiers(tx: Executor, tz: string, now = new Date()): Promise<Map<string, ScopeMods>> {
+  const plants = await tx
+    .select({ id: plant.id, tracking: plant.tracking, speciesId: plant.speciesId, overrides: plant.careOverrides })
+    .from(plant)
+    .where(eq(plant.status, "alive"));
+  const out = new Map<string, ScopeMods>();
+  if (!plants.length) return out;
+  const ids = plants.map((p) => p.id);
+  const [stages, homes, recs, speciesRows] = await Promise.all([
+    tx
+      .selectDistinctOn([plantStage.plantId], { plantId: plantStage.plantId, stage: plantStage.stage })
+      .from(plantStage)
+      .where(inArray(plantStage.plantId, ids))
+      .orderBy(plantStage.plantId, desc(plantStage.time)),
+    tx
+      .select({ plantId: placement.plantId, systemId: site.systemId, vesselId: placement.vesselId })
+      .from(placement)
+      .leftJoin(site, eq(site.id, placement.siteId))
+      .where(and(inArray(placement.plantId, ids), isNull(placement.validTo))),
+    recoveriesOf(tx, ids),
+    tx.select({ id: species.id, data: species.data }).from(species),
+  ]);
+  const stageOf = new Map(stages.map((s) => [s.plantId, s.stage]));
+  const speciesById = new Map(speciesRows.map((s) => [s.id, s.data as Species]));
+
+  const perPlant = new Map<string, PlantMods>();
+  for (const p of plants) {
+    const display = p.tracking === "display";
+    const mine = recs.filter((r) => r.plantId === p.id);
+    const active = display ? undefined : mine.find((r) => isActive(r, now));
+    const ended = mine
+      .map((r) => r.endedAt ?? r.endsAt)
+      .filter((d) => d <= now)
+      .sort((a, b) => b.getTime() - a.getTime())[0];
+    const resting = !display && stageOf.get(p.id) === "dormant";
+    const overrides = (p.overrides ?? {}) as Record<string, Profile>;
+    const dormant =
+      overrides.dormant?.water_every_days ?? speciesById.get(p.speciesId)?.profiles.dormant?.water_every_days;
+    perPlant.set(p.id, {
+      display,
+      settling: active ? { reason: "settling", until: todayIn(tz, active.endsAt) } : null,
+      resting,
+      restWaterEvery: resting && dormant ? dormant[0] : null,
+      resumed: ended ? todayIn(tz, ended) : null,
+    });
+  }
+
+  const combine = (list: PlantMods[]): ScopeMods | null => {
+    if (!list.length) return null;
+    const growing = list.filter((m) => !m.display);
+    const pause = new Map<string, Pause>();
+    const settling = growing
+      .map((m) => m.settling)
+      .filter((x): x is Pause => !!x)
+      .sort((a, b) => (b.until ?? "").localeCompare(a.until ?? ""))[0];
+    if (settling) pause.set("fertilize", settling);
+    else if (growing.some((m) => m.resting)) pause.set("fertilize", { reason: "resting", until: null });
+    else if (!growing.length) pause.set("fertilize", { reason: "display", until: null });
+    if (!growing.length) pause.set("water", { reason: "display", until: null });
+    const restingOne = growing.find((m) => m.resting);
+    const resumed =
+      list
+        .map((m) => m.resumed)
+        .filter((x): x is string => !!x)
+        .sort()
+        .at(-1) ?? null;
+    if (!pause.size && !restingOne && !resumed) return null;
+    return {
+      pause,
+      waterHint: settling ? WATER_WHEN_DRY : null,
+      waterNeverLate: !!settling,
+      waterFactor: restingOne && restingOne.restWaterEvery === null ? RESTING_WATER_FACTOR : null,
+      waterEvery: restingOne?.restWaterEvery ?? null,
+      resumed,
+    };
+  };
+
+  const byHome = new Map<string, PlantMods[]>();
+  for (const h of homes) {
+    const k = h.systemId ? scopeKey("system", h.systemId) : h.vesselId ? scopeKey("vessel", h.vesselId) : null;
+    if (k) byHome.set(k, [...(byHome.get(k) ?? []), perPlant.get(h.plantId)!]);
+  }
+  for (const [id, m] of perPlant) {
+    const c = combine([m]);
+    if (c) out.set(scopeKey("plant", id), c);
+  }
+  for (const [k, list] of byHome) {
+    const c = combine(list);
+    if (c) out.set(k, c);
+  }
+  return out;
+}
+
 // ------------------------------------------------------------------------------------------ status
 
 type RuleRow = typeof careRule.$inferSelect;
@@ -169,16 +290,31 @@ const keyOf = (kind: string, text: string | null) => (kind === "custom" ? `custo
 const latest = (days: string[] | undefined) => (days?.length ? [...days].sort().at(-1)! : null);
 
 /** Status of every rule of one scope, plus kinds logged without a rule (UI design §7). */
-function careOf(scope: ScopeRef, rules: RuleRow[], done: DoneDays, tz: string, today: string): ScopeCare {
+function careOf(
+  scope: ScopeRef,
+  rules: RuleRow[],
+  done: DoneDays,
+  tz: string,
+  today: string,
+  mods?: ScopeMods,
+): ScopeCare {
   const kinds: CareStatus[] = rules.map((r) => {
     const days = done.get(keyOf(r.kind, r.text));
     const learned = r.learn ? learnedDays(days ?? []) : null;
     // "No reminder" (every_days null) wins over a learned interval.
-    const every = r.enabled && r.everyDays !== null ? (learned ?? r.everyDays) : null;
+    let every = r.enabled && r.everyDays !== null ? (learned ?? r.everyDays) : null;
+    const water = r.kind === "water" && mods;
+    if (every !== null && water && mods.waterEvery !== null) every = mods.waterEvery;
+    else if (every !== null && water && mods.waterFactor !== null) every = Math.round(every * mods.waterFactor);
     const last = latest(days);
-    const due = every
-      ? dueDate({ lastDone: last, anchor: todayIn(tz, r.anchorAt), everyDays: every, snoozedUntil: r.snoozedUntil })
-      : null;
+    let anchor = todayIn(tz, r.anchorAt);
+    // Feeding counts again from the day a settling-in period ended, so it isn't overdue at once.
+    if (r.kind === "fertilize" && mods?.resumed && mods.resumed > anchor) anchor = mods.resumed;
+    const paused = mods?.pause.get(r.kind) ?? null;
+    let due =
+      every && !paused ? dueDate({ lastDone: last, anchor, everyDays: every, snoozedUntil: r.snoozedUntil }) : null;
+    // Settling in: water when the soil is dry, so watering is never shown late.
+    if (due && water && mods.waterNeverLate && due < today) due = today;
     return {
       kind: r.kind as CareKind,
       rule_id: r.id,
@@ -188,6 +324,8 @@ function careOf(scope: ScopeRef, rules: RuleRow[], done: DoneDays, tz: string, t
       last_done: last,
       due,
       state: careState(due, today),
+      paused,
+      hint: water ? mods.waterHint : null,
     };
   });
   const ruled = new Set(rules.map((r) => keyOf(r.kind, r.text)));
@@ -202,19 +340,28 @@ function careOf(scope: ScopeRef, rules: RuleRow[], done: DoneDays, tz: string, t
       last_done: latest(days),
       due: null,
       state: "none",
+      paused: null,
+      hint: null,
     });
   }
   kinds.sort((a, b) => order(a.kind) - order(b.kind));
   return { scope, kinds, rules };
 }
 
-export async function scopeCare(tx: Executor, scope: ScopeRef, tz: string, today: string): Promise<ScopeCare> {
+export async function scopeCare(
+  tx: Executor,
+  scope: ScopeRef,
+  tz: string,
+  today: string,
+  now = new Date(),
+): Promise<ScopeCare> {
   const rules = await tx
     .select()
     .from(careRule)
     .where(and(eq(careRule.scopeType, scope.type), eq(careRule.scopeId, scope.id)));
   const done = (await doneByScope(tx, tz, scope)).get(scopeKey(scope.type, scope.id)) ?? new Map();
-  return careOf(scope, rules, done, tz, today);
+  const mods = (await careModifiers(tx, tz, now)).get(scopeKey(scope.type, scope.id));
+  return careOf(scope, rules, done, tz, today, mods);
 }
 
 /** scopeCare for many scopes in three queries (Today, summaries). Keyed "type:id". */
@@ -223,8 +370,10 @@ export async function scopeCareAll(
   scopes: ScopeRef[],
   tz: string,
   today: string,
+  now = new Date(),
 ): Promise<Map<string, ScopeCare>> {
   const rules = await tx.select().from(careRule);
+  const mods = await careModifiers(tx, tz, now);
   const done = await doneByScope(tx, tz);
   const bySc = new Map<string, RuleRow[]>();
   for (const r of rules) {
@@ -234,7 +383,14 @@ export async function scopeCareAll(
   return new Map(
     scopes.map((s) => [
       scopeKey(s.type, s.id),
-      careOf(s, bySc.get(scopeKey(s.type, s.id)) ?? [], done.get(scopeKey(s.type, s.id)) ?? new Map(), tz, today),
+      careOf(
+        s,
+        bySc.get(scopeKey(s.type, s.id)) ?? [],
+        done.get(scopeKey(s.type, s.id)) ?? new Map(),
+        tz,
+        today,
+        mods.get(scopeKey(s.type, s.id)),
+      ),
     ]),
   );
 }
@@ -258,7 +414,7 @@ export async function careStatus(
   const today = todayIn(tz, now);
   const groups: ScopeCareView[] = [];
   for (const scope of await careScopes(db, type, id)) {
-    const { kinds } = await scopeCare(db, scope, tz, today);
+    const { kinds } = await scopeCare(db, scope, tz, today, now);
     const info = await assertScope(db, scope.type, scope.id);
     groups.push({ scope: { ...scope, name: info.name }, kinds });
   }
