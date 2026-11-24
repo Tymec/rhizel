@@ -13,6 +13,10 @@ describe("build info from the environment", () => {
     const c = loadConfig({ ...base, RHIZEL_DESCRIBE: "v0.1.0-3-gabc1234", RHIZEL_COMMIT: "abc1234" });
     expect(c.build).toEqual({ version: "0.1.0", commit: "abc1234", commits_since: 3 });
   });
+  it("the release check asks RELEASE_REPO, the project's repo by default", () => {
+    expect(loadConfig({ ...base, RELEASE_REPO: "someone/fork" }).releaseRepo).toBe("someone/fork");
+    expect(loadConfig(base).releaseRepo).toBe("Tymec/rhizel");
+  });
   it("is dev without them", () => {
     expect(loadConfig(base).build.version).toBe("dev");
   });

@@ -1,16 +1,19 @@
 import type { FastifyBaseLogger } from "fastify";
+import { createReleaseChecker } from "../about/releaseCheck.js";
 import type { Config } from "../config.js";
 import type { Db } from "../db/client.js";
 import { logSettled } from "../plants/recovery.js";
 import { pingHeartbeat, readHeartbeat } from "./channels.js";
 import { runDigest } from "./digest.js";
 
-type Deps = { db: Db; config: Config; log: FastifyBaseLogger };
+type Deps = { db: Db; config: Config; log: FastifyBaseLogger; fetchImpl?: typeof fetch };
 
 /** One scheduler tick at `now`: the heartbeat when `every_min` minutes have passed since its last ping, then the digest. */
 export function makeTick(deps: Deps): (now: Date) => Promise<void> {
   let lastPing: number | null = null;
   let pinging = false;
+  const checkRelease = createReleaseChecker(deps.fetchImpl);
+  let checking = false;
   return async (now) => {
     try {
       const hb = await readHeartbeat(deps.db);
@@ -26,6 +29,14 @@ export function makeTick(deps: Deps): (now: Date) => Promise<void> {
         void pingHeartbeat(deps.db)
           .catch((err: Error) => deps.log.warn({ err }, "heartbeat ping failed"))
           .finally(() => (pinging = false));
+      }
+      if (!checking) {
+        // In the background too: a slow GitHub must not hold up the digest. Quiet on failure (design: versioning).
+        checking = true;
+        void checkRelease(deps.db, deps.config, now)
+          .then((r) => r !== "skipped" && deps.log.debug({ release_check: r }, "release check"))
+          .catch((err: Error) => deps.log.debug({ err }, "release check failed"))
+          .finally(() => (checking = false));
       }
       await logSettled(deps.db, now);
       const r = await runDigest(deps.db, deps.config, now);

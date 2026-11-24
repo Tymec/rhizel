@@ -17,6 +17,8 @@ export type Config = {
   timezone: string;
   /** apprise-api base URL (e.g. http://apprise:8000); unset = no Apprise services. */
   appriseUrl?: string;
+  /** GitHub "owner/repo" the optional release check asks (RELEASE_REPO). */
+  releaseRepo: string;
   /** This build's version, from the image's build args (dev without them). */
   build: BuildInfo;
 };
@@ -73,6 +75,7 @@ export function loadConfig(env: NodeJS.ProcessEnv): Config {
     webDist: env.WEB_DIST || undefined,
     timezone: env.TZ || "UTC",
     appriseUrl,
+    releaseRepo: env.RELEASE_REPO?.trim() || "Tymec/rhizel",
     build: parseDescribe(env.RHIZEL_DESCRIBE, env.RHIZEL_COMMIT),
   };
 }
