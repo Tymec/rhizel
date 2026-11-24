@@ -1,0 +1,220 @@
+import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { ACTOR_TYPES, ActivityQuerySchema, nowIn, type TaskView, todayIn } from "@rhizel/shared";
+import { and, asc, eq, isNull, ne } from "drizzle-orm";
+import { z } from "zod";
+import { listActivity } from "../../activity/query.js";
+import { latestReadings, listMaintenance, scopeInfos } from "../../care/logs.js";
+import { careStatus } from "../../care/rules.js";
+import { listTasks, systemTargets } from "../../care/tasks.js";
+import { location, placement, plant, rack, site, system, vessel } from "../../db/schema.js";
+import { getSystemView } from "../../places/service.js";
+import { listHarvests, listHealthIssues } from "../../plants/logs.js";
+import { getPlantView } from "../../plants/service.js";
+import { timezoneFor } from "../../settings/service.js";
+import { FIND_KINDS, findEntities } from "../find.js";
+import type { McpDeps } from "../server.js";
+import { run } from "./result.js";
+
+const READ = { readOnlyHint: true, openWorldHint: false } as const;
+
+const taskLine = (t: TaskView) => ({
+  id: t.id,
+  kind: t.kind,
+  text: t.text,
+  hint: t.hint,
+  due: t.due,
+  late_days: t.late_days,
+  for: { type: t.scope.type, id: t.scope.id, name: t.scope.name },
+});
+/** Tasks under their room, rooms in the order they first appear (most urgent first). */
+function byRoom(tasks: TaskView[]) {
+  const rooms = new Map<string, ReturnType<typeof taskLine>[]>();
+  for (const t of tasks) {
+    const room = t.scope.room || "No room";
+    rooms.set(room, [...(rooms.get(room) ?? []), taskLine(t)]);
+  }
+  return [...rooms].map(([room, list]) => ({ room, tasks: list }));
+}
+
+export function registerReadTools(server: McpServer, { db, config }: McpDeps): void {
+  server.registerTool(
+    "whats_due",
+    {
+      title: "What's due",
+      description:
+        "Care tasks that are late, due today, and due in the next days, grouped by room, with the grower's local time and timezone. Use task ids with complete_task / snooze_task.",
+      inputSchema: { days: z.number().int().min(0).max(30).default(2).describe("How many days ahead to include") },
+      annotations: READ,
+    },
+    ({ days }) =>
+      run(async () => {
+        const tz = await timezoneFor(db, config);
+        const today = todayIn(tz);
+        const tasks = await listTasks(db, config, { days });
+        return {
+          now: nowIn(tz),
+          timezone: tz,
+          overdue: byRoom(tasks.filter((t) => t.due < today)),
+          today: byRoom(tasks.filter((t) => t.due === today)),
+          upcoming: byRoom(tasks.filter((t) => t.due > today)),
+        };
+      }),
+  );
+
+  server.registerTool(
+    "find",
+    {
+      title: "Find",
+      description:
+        "Turn a name into ids: plants, systems, rooms, racks, vessels and species. Tolerates typos. Several matches with the same name are all returned; ask the grower which one they mean.",
+      inputSchema: {
+        query: z.string().min(1).max(100),
+        kinds: z.array(z.enum(FIND_KINDS)).optional().describe("Only these kinds"),
+      },
+      annotations: READ,
+    },
+    ({ query, kinds }) => run(async () => ({ matches: await findEntities(db, query, { kinds }) })),
+  );
+
+  server.registerTool(
+    "get_plant",
+    {
+      title: "Get plant",
+      description:
+        "A plant: species, stage, where it is, its care status, recent care, open health issues and harvests.",
+      inputSchema: { id: z.uuid() },
+      annotations: READ,
+    },
+    ({ id }) =>
+      run(async () => {
+        const view = await getPlantView(db, id);
+        const [care, recent, issues, harvests] = await Promise.all([
+          careStatus(db, config, "plant", id),
+          listMaintenance(db, { scope_type: "plant", scope_id: id }),
+          listHealthIssues(db, id),
+          listHarvests(db, id),
+        ]);
+        return {
+          plant: view,
+          care,
+          recent_care: recent.slice(0, 10),
+          open_health_issues: issues.filter((i) => !i.resolved_at),
+          harvests: harvests.stats,
+        };
+      }),
+  );
+
+  server.registerTool(
+    "get_system",
+    {
+      title: "Get system",
+      description:
+        "A system: type, status (commissioning until its leak test passes), leak test, sites and the plants in them, latest readings, targets and its due tasks.",
+      inputSchema: { id: z.uuid() },
+      annotations: READ,
+    },
+    ({ id }) =>
+      run(async () => {
+        const view = await getSystemView(db, id);
+        const [occupants, readings, targets, tasks] = await Promise.all([
+          db
+            .select({ site_key: site.siteKey, plant_id: plant.id, plant: plant.name })
+            .from(placement)
+            .innerJoin(site, eq(site.id, placement.siteId))
+            .innerJoin(plant, eq(plant.id, placement.plantId))
+            .where(and(eq(site.systemId, id), isNull(placement.validTo))),
+          latestReadings(db, "system", id),
+          systemTargets(db, id),
+          listTasks(db, config, { days: 7 }),
+        ]);
+        return {
+          system: { ...view, sites: view.sites.filter((s) => s.status === "active") },
+          plants: occupants,
+          latest_readings: readings,
+          targets,
+          due_tasks: tasks.filter((t) => t.scope.type === "system" && t.scope.id === id).map(taskLine),
+        };
+      }),
+  );
+
+  server.registerTool(
+    "list_places",
+    {
+      title: "List places",
+      description:
+        "Every room with its racks, systems (not retired) and propagation vessels, and how many plants each holds.",
+      inputSchema: {},
+      annotations: READ,
+    },
+    () =>
+      run(async () => {
+        const [rooms, racks, systems, vessels, plants] = await Promise.all([
+          db.select().from(location).orderBy(asc(location.sort), asc(location.name)),
+          db.select().from(rack).orderBy(asc(rack.name)),
+          db.select().from(system).where(ne(system.status, "retired")).orderBy(asc(system.name)),
+          db.select().from(vessel).where(eq(vessel.status, "active")).orderBy(asc(vessel.name)),
+          db.select({ id: plant.id }).from(plant).where(eq(plant.status, "alive")),
+        ]);
+        const { homes } = await scopeInfos(
+          db,
+          plants.map((p) => ({ type: "plant" as const, id: p.id })),
+        );
+        const count = new Map<string, number>();
+        for (const h of homes.values()) count.set(h.id, (count.get(h.id) ?? 0) + 1);
+        const sys = (s: (typeof systems)[number]) => ({
+          id: s.id,
+          name: s.name,
+          type: s.type,
+          status: s.status,
+          plants: count.get(s.id) ?? 0,
+        });
+        return {
+          rooms: rooms.map((r) => ({
+            id: r.id,
+            name: r.name,
+            racks: racks
+              .filter((k) => k.locationId === r.id)
+              .map((k) => ({ id: k.id, name: k.name, systems: systems.filter((s) => s.rackId === k.id).map(sys) })),
+            systems: systems.filter((s) => s.locationId === r.id && !s.rackId).map(sys),
+            vessels: vessels
+              .filter((v) => v.locationId === r.id)
+              .map((v) => ({ id: v.id, name: v.name, kind: v.kind, plants: count.get(v.id) ?? 0 })),
+          })),
+        };
+      }),
+  );
+
+  server.registerTool(
+    "recent_activity",
+    {
+      title: "Recent activity",
+      description:
+        "The activity log, newest first: who changed what (the grower, an assistant by key name, an automation, the system). Pass `next` back as `before` for older entries.",
+      inputSchema: {
+        actor_type: z.enum(ACTOR_TYPES).optional(),
+        place_id: z.uuid().optional().describe("A room id"),
+        target_type: z.string().max(40).optional().describe("plant, system, location, …"),
+        target_id: z.string().max(60).optional(),
+        until: z.iso.date().optional().describe("Entries on or before this local day"),
+        before: z.string().max(200).optional(),
+        limit: z.number().int().min(1).max(100).default(20),
+      },
+      annotations: READ,
+    },
+    (args) =>
+      run(async () => {
+        const page = await listActivity(db, config, ActivityQuerySchema.parse(args));
+        return {
+          entries: page.entries.map((e) => ({
+            time: e.time,
+            who: e.actor.type === "user" ? "grower" : `${e.actor.type}: ${e.actor.label}`,
+            action: e.action,
+            target: e.target,
+            data: e.data,
+            ...(e.reason && { reason: e.reason }),
+          })),
+          next: page.next,
+        };
+      }),
+  );
+}

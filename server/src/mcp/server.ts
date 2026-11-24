@@ -2,6 +2,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { VERSION } from "@rhizel/shared";
 import type { Config } from "../config.js";
 import type { Db } from "../db/client.js";
+import { registerReadTools } from "./tools/read.js";
 
 export type McpDeps = { db: Db; config: Config };
 
@@ -10,6 +11,8 @@ Write tools take ids only. Never guess an id: when find returns more than one ma
 Every change you make shows in the app's Activity under this key's name.`;
 
 /** One MCP server per session: the tools, resources and prompts (MB design §6.3–6.6). */
-export function createMcpServer(_deps: McpDeps): McpServer {
-  return new McpServer({ name: "rhizel", version: VERSION }, { instructions: INSTRUCTIONS });
+export function createMcpServer(deps: McpDeps): McpServer {
+  const server = new McpServer({ name: "rhizel", version: VERSION }, { instructions: INSTRUCTIONS });
+  registerReadTools(server, deps);
+  return server;
 }
