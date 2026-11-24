@@ -92,6 +92,23 @@ describe("seed batches", () => {
     ]);
   });
 
+  it("counts days to first sprout in the Settings timezone and never goes negative", async () => {
+    await ok("PATCH", "/api/settings", { timezone: "Europe/Warsaw" });
+    try {
+      const b = await sow({ sown_at: "2026-03-01" });
+      // 23:30 UTC on Feb 28 is 00:30 local on Mar 1 in Europe/Warsaw (UTC+1).
+      const after = await count(b.id, "2026-02-28T23:30:00Z", 1);
+      expect(after.days_to_first_sprout).toBe(0);
+      expect((await ok("GET", `/api/seed-batches/${b.id}`)).days_to_first_sprout).toBe(0);
+
+      // Even a back-dated count before sown_at clamps at 0.
+      const earlier = await sow({ sown_at: "2026-03-05" });
+      expect((await count(earlier.id, "2026-03-04T10:00:00Z", 1)).days_to_first_sprout).toBe(0);
+    } finally {
+      await ok("PATCH", "/api/settings", { timezone: "UTC" });
+    }
+  });
+
   it("rejects sprouted above sown", async () => {
     const b = await sow();
     expect((await api("POST", `/api/seed-batches/${b.id}/counts`, { sprouted: 11, alive: 3 })).statusCode).toBe(400);

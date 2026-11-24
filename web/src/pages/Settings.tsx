@@ -44,8 +44,16 @@ export function Settings({ section }: { section?: SettingsSection }) {
 }
 
 function Section({ name }: { name: SettingsSection }) {
-  if (name === "species") return <SpeciesList />;
-  const body = name === "general" ? <General /> : name === "notifications" ? <Notifications /> : <Export />;
+  const body =
+    name === "general" ? (
+      <General />
+    ) : name === "notifications" ? (
+      <Notifications />
+    ) : name === "species" ? (
+      <SpeciesList />
+    ) : (
+      <Export />
+    );
   return <SectionPage title={strings.settings.sections[name]}>{body}</SectionPage>;
 }
 

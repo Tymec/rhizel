@@ -26,11 +26,7 @@ type RangeMetric = (typeof RANGE_METRICS)[number];
 export function SpeciesList() {
   const list = useSpeciesList();
   return (
-    <section className="page page-narrow stack">
-      <p className="muted small">
-        <Link to="/settings">{strings.pages.settings}</Link>
-      </p>
-      <h1>{strings.species.title}</h1>
+    <>
       {list.error && <p className="form-error">{errorText(list.error)}</p>}
       <ul className="list">
         {list.data?.map((s) => (
@@ -50,7 +46,7 @@ export function SpeciesList() {
       <Link className="button primary" to="/settings/species/new">
         {strings.species.add}
       </Link>
-    </section>
+    </>
   );
 }
 

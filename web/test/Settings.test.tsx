@@ -105,4 +105,19 @@ describe("Settings", () => {
       within(screen.getByRole("navigation", { name: strings.pages.settings })).getByRole("link", { name: /Export/ }),
     ).toHaveAttribute("href", "/settings/export");
   });
+
+  it("PC: Species uses the split header without a redundant Settings back link", async () => {
+    setWide(true);
+    mockApi({ "GET /api/notify": notify, "GET /api/species": [] });
+    renderAt(<Settings section="species" />, { path: "/settings/species", url: "/settings/species" });
+    expect(screen.getByRole("heading", { level: 1, name: strings.settings.sections.species })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: strings.pages.settings })).toBeNull();
+  });
+
+  it("phone: Species shows the TopBar back link to Settings", async () => {
+    mockApi({ "GET /api/species": [] });
+    renderAt(<Settings section="species" />, { path: "/settings/species", url: "/settings/species" });
+    expect(screen.getByRole("heading", { level: 1, name: strings.settings.sections.species })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: strings.pages.settings })).toHaveAttribute("href", "/settings");
+  });
 });

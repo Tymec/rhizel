@@ -1,12 +1,14 @@
 import { randomUUID } from "node:crypto";
-import type {
-  BatchCount,
-  BatchStatus,
-  BatchView,
-  GraduateInput,
-  PlantView,
-  Pretreatment,
-  SeedBatchInput,
+import {
+  type BatchCount,
+  type BatchStatus,
+  type BatchView,
+  daysBetween,
+  type GraduateInput,
+  type PlantView,
+  type Pretreatment,
+  type SeedBatchInput,
+  todayIn,
 } from "@rhizel/shared";
 import { and, asc, count, desc, eq, inArray, type SQL } from "drizzle-orm";
 import { inGroup } from "../activity/context.js";
@@ -18,13 +20,12 @@ import { assertPlaceable } from "../places/occupancy.js";
 import { type CreateCtx, createPlant, loadSpecies, toPlantViews } from "../plants/service.js";
 
 type BatchRow = typeof seedBatch.$inferSelect;
-const DAY_MS = 86_400_000;
 
 const invalid = (message: string) => new HttpError(400, "invalid_input", message);
 export const onlyLeft = (n: number) => `Only ${n} ${n === 1 ? "seedling is" : "seedlings are"} left in this batch`;
 
 /** Views for batch rows in a fixed number of queries. */
-export async function toBatchViews(tx: Executor, rows: BatchRow[]): Promise<BatchView[]> {
+export async function toBatchViews(tx: Executor, rows: BatchRow[], tz = "UTC"): Promise<BatchView[]> {
   if (rows.length === 0) return [];
   const ids = rows.map((r) => r.id);
   const counts = await tx
@@ -45,7 +46,6 @@ export async function toBatchViews(tx: Executor, rows: BatchRow[]): Promise<Batc
     const latestAlive = mine.length ? mine[mine.length - 1]!.alive : r.sownCount;
     const maxSprouted = mine.length ? Math.max(...mine.map((c) => c.sprouted)) : null;
     const firstSprout = mine.find((c) => c.sprouted > 0);
-    const sownMs = new Date(`${r.sownAt}T00:00:00Z`).getTime();
     return {
       id: r.id,
       vessel_id: r.vesselId,
@@ -62,18 +62,22 @@ export async function toBatchViews(tx: Executor, rows: BatchRow[]): Promise<Batc
       graduated,
       remaining: Math.max(0, latestAlive - graduated - r.givenAway - r.composted),
       germination_rate: maxSprouted === null ? null : maxSprouted / r.sownCount,
-      days_to_first_sprout: firstSprout ? Math.floor((firstSprout.time.getTime() - sownMs) / DAY_MS) : null,
+      days_to_first_sprout: firstSprout ? Math.max(0, daysBetween(r.sownAt, todayIn(tz, firstSprout.time))) : null,
     };
   });
 }
 
-export async function getBatchView(tx: Executor, id: string): Promise<BatchView> {
+export async function getBatchView(tx: Executor, id: string, tz = "UTC"): Promise<BatchView> {
   const [row] = await tx.select().from(seedBatch).where(eq(seedBatch.id, id));
   if (!row) throw new NotFoundError("No such seed batch");
-  return (await toBatchViews(tx, [row]))[0]!;
+  return (await toBatchViews(tx, [row], tz))[0]!;
 }
 
-export async function listBatches(db: Db, q: { vessel_id?: string; status?: BatchStatus }): Promise<BatchView[]> {
+export async function listBatches(
+  db: Db,
+  q: { vessel_id?: string; status?: BatchStatus },
+  tz = "UTC",
+): Promise<BatchView[]> {
   const filters: SQL[] = [];
   if (q.vessel_id) filters.push(eq(seedBatch.vesselId, q.vessel_id));
   if (q.status) filters.push(eq(seedBatch.status, q.status));
@@ -82,7 +86,7 @@ export async function listBatches(db: Db, q: { vessel_id?: string; status?: Batc
     .from(seedBatch)
     .where(and(...filters))
     .orderBy(desc(seedBatch.sownAt), desc(seedBatch.createdAt));
-  return toBatchViews(db, rows);
+  return toBatchViews(db, rows, tz);
 }
 
 /** A batch as an activity target: "Habanero 'Red'" with its vessel's room. */
@@ -92,7 +96,7 @@ async function batchTarget(tx: Executor, row: { id: string; speciesId: string; c
   return { target: { type: "batch", id: row.id, label }, placeId: await placeOf(tx, { type: "batch", id: row.id }) };
 }
 
-export async function createBatch(db: Db, input: SeedBatchInput, ctx: CreateCtx): Promise<BatchView> {
+export async function createBatch(db: Db, input: SeedBatchInput, ctx: CreateCtx, tz = "UTC"): Promise<BatchView> {
   return db.transaction(async (tx) => {
     await assertPlaceable(tx, { type: "vessel", id: input.vessel_id });
     await loadSpecies(tx, input.species_id);
@@ -113,22 +117,22 @@ export async function createBatch(db: Db, input: SeedBatchInput, ctx: CreateCtx)
       ...(await batchTarget(tx, row!)),
       data: { sown_count: row!.sownCount, sown_at: row!.sownAt, vessel_id: row!.vesselId },
     });
-    return (await toBatchViews(tx, [row!]))[0]!;
+    return (await toBatchViews(tx, [row!], tz))[0]!;
   });
 }
 
-export async function setBatchStatus(db: Db, id: string, status: BatchStatus): Promise<BatchView> {
+export async function setBatchStatus(db: Db, id: string, status: BatchStatus, tz = "UTC"): Promise<BatchView> {
   return db.transaction(async (tx) => {
     const [old] = await tx.select().from(seedBatch).where(eq(seedBatch.id, id)).for("update");
     if (!old) throw new NotFoundError("No such seed batch");
     const [row] = await tx.update(seedBatch).set({ status }).where(eq(seedBatch.id, id)).returning();
     const diff = changes({ status: old.status }, { status }, ["status"]);
     if (diff) await record(tx, { action: "batch.update", ...(await batchTarget(tx, old)), data: { changes: diff } });
-    return (await toBatchViews(tx, [row!]))[0]!;
+    return (await toBatchViews(tx, [row!], tz))[0]!;
   });
 }
 
-export async function addCount(db: Db, id: string, input: BatchCount): Promise<BatchView> {
+export async function addCount(db: Db, id: string, input: BatchCount, tz = "UTC"): Promise<BatchView> {
   return db.transaction(async (tx) => {
     const [row] = await tx.select().from(seedBatch).where(eq(seedBatch.id, id)).for("update");
     if (!row) throw new NotFoundError("No such seed batch");
@@ -144,7 +148,7 @@ export async function addCount(db: Db, id: string, input: BatchCount): Promise<B
       ...(await batchTarget(tx, row)),
       data: { sprouted: input.sprouted, alive: input.alive, sown: row.sownCount },
     });
-    return getBatchView(tx, id);
+    return getBatchView(tx, id, tz);
   });
 }
 
@@ -154,6 +158,7 @@ export async function graduate(
   id: string,
   input: GraduateInput,
   ctx: CreateCtx,
+  tz = "UTC",
 ): Promise<{ batch: BatchView; plants: PlantView[] }> {
   // The batch entry and one plant.create per seedling share a group.
   return inGroup(randomUUID(), () =>
@@ -161,7 +166,7 @@ export async function graduate(
       const [row] = await tx.select().from(seedBatch).where(eq(seedBatch.id, id)).for("update");
       if (!row) throw new NotFoundError("No such seed batch");
       if (row.status === "done") throw new ConflictError("This batch is done");
-      const { remaining } = (await toBatchViews(tx, [row]))[0]!;
+      const { remaining } = (await toBatchViews(tx, [row], tz))[0]!;
       const given = input.given_away ?? 0;
       const composted = input.composted ?? 0;
       if (input.plants.length + given + composted > remaining) throw invalid(onlyLeft(remaining));
@@ -208,7 +213,7 @@ export async function graduate(
           ...(input.done && row.status !== "done" && { changes: { status: [row.status, "done"] } }),
         },
       });
-      return { batch: await getBatchView(tx, id), plants: views };
+      return { batch: await getBatchView(tx, id, tz), plants: views };
     }),
   );
 }
