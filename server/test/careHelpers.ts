@@ -8,6 +8,7 @@ type Res = {
   body: string;
   headers: Record<string, string | string[] | number | undefined>;
   json: () => any;
+  rawPayload: Buffer;
 };
 
 /** Request helpers bound to one test app. */

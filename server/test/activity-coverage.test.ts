@@ -1,4 +1,7 @@
 import { createECDH, randomBytes, randomUUID } from "node:crypto";
+import { mkdtemp } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { eq } from "drizzle-orm";
 import sharp from "sharp";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -560,6 +563,14 @@ const CASES: Record<string, Case> = {
     url: "/api/keys",
     body: () => ({ name: uniq("Key") }),
     expect: ["key.create"],
+  },
+  "POST /api/backups": {
+    setup: async () => {
+      t.app.config.backupDir = await mkdtemp(join(tmpdir(), "rhizel-backups-"));
+      return {};
+    },
+    url: "/api/backups",
+    expect: ["backup.create"],
   },
   "POST /api/keys/:id/revoke": {
     setup: async () => ({ id: (await api("POST", "/api/keys", { name: uniq("Key") })).id as string }),

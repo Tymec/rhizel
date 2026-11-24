@@ -7,6 +7,8 @@ import { registerActorHook } from "./activity/context.js";
 import { activityRoutes } from "./activity/routes.js";
 import { guardApiRoutes } from "./auth/guard.js";
 import { authRoutes } from "./auth/routes.js";
+import { type BackupLock, createBackupLock } from "./backup/lock.js";
+import { backupRoutes } from "./backup/routes.js";
 import { careRoutes } from "./care/routes.js";
 import type { Config } from "./config.js";
 import type { Db } from "./db/client.js";
@@ -32,6 +34,8 @@ declare module "fastify" {
     writeRoutes: string[];
     /** Open MCP sessions; revoking a key closes its own. */
     mcpSessions: SessionStore;
+    /** One backup or restore at a time; the scheduler shares it. */
+    backupLock: BackupLock;
   }
 }
 
@@ -56,6 +60,7 @@ export async function buildApp(config: Config, deps: AppDeps): Promise<FastifyIn
   const writeRoutes: string[] = [];
   app.decorate("writeRoutes", writeRoutes);
   app.decorate("mcpSessions", createSessionStore());
+  app.decorate("backupLock", createBackupLock());
   app.addHook("onRoute", (r) => {
     for (const m of [r.method].flat())
       if (["POST", "PUT", "PATCH", "DELETE"].includes(m)) writeRoutes.push(`${m} ${r.url}`);
@@ -89,6 +94,7 @@ export async function buildApp(config: Config, deps: AppDeps): Promise<FastifyIn
   await app.register(aboutRoutes);
   await app.register(notifyRoutes);
   await app.register(exportRoutes);
+  await app.register(backupRoutes);
   await app.register(careRoutes);
   await app.register(activityRoutes);
   await app.register(keyRoutes);

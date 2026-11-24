@@ -23,6 +23,11 @@ const addFile = (pack: tar.Pack, name: string, path: string, size: number) =>
     const entry = pack.entry({ name, size }, (err) => (err ? reject(err) : resolve()));
     const src = createReadStream(path);
     src.on("error", (err) => entry.destroy(err));
+    // A torn-down pack (cancelled download) errors the entry; pipe() doesn't listen for that.
+    entry.on("error", (err) => {
+      src.destroy();
+      reject(err);
+    });
     src.pipe(entry);
   });
 
@@ -58,6 +63,8 @@ export async function writeBackup(db: Db, config: Config, out: Writable, now = n
 
   const pack = tar.pack();
   const done = pipeline(pack, createGzip(), out);
+  // Awaited below; until then a failed `out` (a cancelled download) must not count as unhandled.
+  done.catch(() => {});
   try {
     await addEntry(pack, MANIFEST_ENTRY, JSON.stringify(manifest));
     await addEntry(pack, DATA_ENTRY, JSON.stringify({ tables }));
