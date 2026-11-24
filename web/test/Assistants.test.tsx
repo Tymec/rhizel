@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Settings } from "../src/pages/Settings";
@@ -89,6 +89,53 @@ describe("Settings › Assistants", () => {
     expect(write).toHaveBeenLastCalledWith(TOKEN);
     await user.click(within(dialog).getByRole("button", { name: A.done }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  it("an uncopied key isn't lost to a navigation or a reload", async () => {
+    const user = userEvent.setup();
+    mockApi({
+      "GET /api/keys": [],
+      "GET /api/settings": { timezone: "UTC" },
+      "POST /api/keys": { ...active, token: TOKEN },
+    });
+    const { router } = open();
+    await user.click(await screen.findByRole("button", { name: A.newKey }));
+    await user.type(screen.getByLabelText(A.name), "Claude Code on PC");
+    await user.click(screen.getByRole("button", { name: A.make }));
+    const dialog = await screen.findByRole("dialog");
+
+    const unload = () => {
+      const e = new Event("beforeunload", { cancelable: true });
+      window.dispatchEvent(e);
+      return e.defaultPrevented;
+    };
+    expect(unload()).toBe(true);
+
+    await act(() => router.navigate("/elsewhere"));
+    expect(await within(dialog).findByText(A.notCopied)).toBeInTheDocument();
+    expect(screen.queryByText("elsewhere")).toBeNull();
+
+    await user.click(within(dialog).getByRole("button", { name: A.copyKey }));
+    expect(unload()).toBe(false);
+    await act(() => router.navigate("/elsewhere"));
+    expect(await screen.findByText("elsewhere")).toBeInTheDocument();
+  });
+
+  it("leaving anyway from the warning goes where you were heading", async () => {
+    const user = userEvent.setup();
+    mockApi({
+      "GET /api/keys": [],
+      "GET /api/settings": { timezone: "UTC" },
+      "POST /api/keys": { ...active, token: TOKEN },
+    });
+    const { router } = open();
+    await user.click(await screen.findByRole("button", { name: A.newKey }));
+    await user.type(screen.getByLabelText(A.name), "Claude Code on PC");
+    await user.click(screen.getByRole("button", { name: A.make }));
+    const dialog = await screen.findByRole("dialog");
+    await act(() => router.navigate("/elsewhere"));
+    await user.click(await within(dialog).findByRole("button", { name: A.closeAnyway }));
+    expect(await screen.findByText("elsewhere")).toBeInTheDocument();
   });
 
   it("revokes a key from its sheet", async () => {

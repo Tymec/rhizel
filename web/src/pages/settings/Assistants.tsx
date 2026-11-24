@@ -1,6 +1,6 @@
 import type { KeyCreatedView, KeyView } from "@rhizel/shared";
-import { type FormEvent, useState } from "react";
-import { Link } from "react-router";
+import { type FormEvent, useEffect, useState } from "react";
+import { Link, useBlocker } from "react-router";
 import { useSettings } from "../../api/careQueries";
 import { useCreateKey, useKeys, useRevokeKey } from "../../api/keyQueries";
 import { TextField } from "../../components/fields";
@@ -148,11 +148,25 @@ function NewKeySheet({ onClose }: { onClose: () => void }) {
   );
 }
 
-/** The one time the key is shown. Closing before anything was copied asks first. */
+/** The one time the key is shown. Closing, leaving or reloading before anything was copied asks first. */
 function Reveal({ made, onClose }: { made: KeyCreatedView; onClose: () => void }) {
   const toast = useToast();
   const [copied, setCopied] = useState(false);
   const [warn, setWarn] = useState(false);
+  // In-app navigation (a link, Back) waits here; the warning shows and "Close anyway" lets it go on.
+  const blocker = useBlocker(!copied);
+  const blocked = blocker.state === "blocked";
+  useEffect(() => {
+    if (blocked) setWarn(true);
+  }, [blocked]);
+  // A reload or closing the tab: the browser's own prompt, the only one it allows.
+  useEffect(() => {
+    if (copied) return;
+    const ask = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener("beforeunload", ask);
+    return () => window.removeEventListener("beforeunload", ask);
+  }, [copied]);
+  const leave = () => (blocked ? blocker.proceed() : onClose());
   const command = mcpCommand(made.token);
   const copy = async (text: string) => {
     try {
@@ -164,7 +178,7 @@ function Reveal({ made, onClose }: { made: KeyCreatedView; onClose: () => void }
       toast.show(A.copyFailed);
     }
   };
-  const close = () => (copied ? onClose() : setWarn(true));
+  const close = () => (copied ? leave() : setWarn(true));
   return (
     <Sheet
       open
@@ -175,7 +189,7 @@ function Reveal({ made, onClose }: { made: KeyCreatedView; onClose: () => void }
       footer={
         <>
           {warn && (
-            <button type="button" className="button-soft" onClick={onClose}>
+            <button type="button" className="button-soft" onClick={leave}>
               {A.closeAnyway}
             </button>
           )}

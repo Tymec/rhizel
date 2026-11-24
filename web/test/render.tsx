@@ -61,11 +61,12 @@ export function renderAt(element: ReactNode, { path, url }: { path: string; url:
     ],
     { initialEntries: [url] },
   );
-  return render(
+  const result = render(
     <QueryClientProvider client={client}>
       <ToastProvider>
         <RouterProvider router={router} />
       </ToastProvider>
     </QueryClientProvider>,
   );
+  return { ...result, router };
 }
