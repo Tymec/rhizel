@@ -25,7 +25,7 @@ export async function mcpRoutes(app: FastifyInstance): Promise<void> {
       onsessionclosed: (id) => sessions.forget(id),
     });
     await server.connect(transport);
-    return { transport, server, keyId, seen: Date.now() };
+    return { transport, server, keyId, seen: Date.now(), streams: 0 };
   };
 
   const handle = async (req: FastifyRequest, reply: FastifyReply) => {
@@ -44,6 +44,7 @@ export async function mcpRoutes(app: FastifyInstance): Promise<void> {
     }
     // The SDK writes the response itself; Fastify must not send another.
     reply.hijack();
+    if (req.method === "GET" && typeof sid === "string") reply.raw.once("close", sessions.hold(sid));
     await withActor({ type: "assistant", id: key.id, label: key.name }, () =>
       session.transport.handleRequest(req.raw, reply.raw, req.body),
     );

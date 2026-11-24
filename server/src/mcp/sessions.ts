@@ -1,11 +1,19 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 
-export type McpSession = { transport: StreamableHTTPServerTransport; server: McpServer; keyId: string; seen: number };
+export type McpSession = {
+  transport: StreamableHTTPServerTransport;
+  server: McpServer;
+  keyId: string;
+  seen: number;
+  /** Open GET (SSE) streams: a client listening on one is alive even without new requests. */
+  streams: number;
+};
 
 /**
- * Open MCP sessions, in memory: each belongs to the key that opened it, ends after `ttlMs` without a request,
- * and the oldest goes when there are `max`. A restart simply makes clients initialize again.
+ * Open MCP sessions, in memory: each belongs to the key that opened it, ends after `ttlMs` without a request or an
+ * open stream, and the least recently used goes when there are `max`. A restart simply makes clients initialize
+ * again. The Map's order is the order of last use.
  */
 export function createSessionStore(opts: { ttlMs?: number; max?: number; now?: () => number } = {}) {
   const ttl = opts.ttlMs ?? 30 * 60_000;
@@ -21,7 +29,7 @@ export function createSessionStore(opts: { ttlMs?: number; max?: number; now?: (
     void s.server.close().catch(() => {});
   };
   const sweep = () => {
-    for (const [id, s] of sessions) if (now() - s.seen > ttl) end(id);
+    for (const [id, s] of sessions) if (s.streams === 0 && now() - s.seen > ttl) end(id);
   };
   const timer = setInterval(sweep, 60_000);
   timer.unref();
@@ -33,12 +41,27 @@ export function createSessionStore(opts: { ttlMs?: number; max?: number; now?: (
       const s = sessions.get(id);
       if (!s || s.keyId !== keyId) return undefined;
       s.seen = now();
+      sessions.delete(id);
+      sessions.set(id, s);
       return s;
     },
-    add(id: string, s: Omit<McpSession, "seen">) {
+    add(id: string, s: Omit<McpSession, "seen" | "streams">) {
       sweep();
       while (sessions.size >= max) end(sessions.keys().next().value!);
-      sessions.set(id, { ...s, seen: now() });
+      sessions.set(id, { ...s, seen: now(), streams: 0 });
+    },
+    /** A stream on this session opened; call the result once when it closes. */
+    hold(id: string): () => void {
+      const s = sessions.get(id);
+      if (!s) return () => {};
+      s.streams++;
+      let open = true;
+      return () => {
+        if (!open) return;
+        open = false;
+        s.streams--;
+        s.seen = now();
+      };
     },
     /** Forget a session its transport already closed. */
     forget(id: string) {
