@@ -8,7 +8,12 @@ import { mockApi, renderAt } from "./render";
 
 afterEach(() => vi.useRealTimers());
 
-const daysAgo = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString().slice(0, 10);
+/** A local date n days back: the page counts days in local time, so a UTC date is a day off just after midnight. */
+const daysAgo = (n: number) => {
+  const d = new Date();
+  d.setDate(d.getDate() - n);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+};
 const V2 = "66666666-6666-4666-8666-666666666666";
 const inVessel = (id: string, name: string, vesselId: string, acquired: string) =>
   plant({

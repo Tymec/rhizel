@@ -511,13 +511,15 @@ export async function setStage(db: Db, id: string, stage: SpeciesStage, at?: str
     assertAlive(row);
     const sp = await loadSpecies(tx, row.speciesId);
     if (!sp.stages.includes(stage)) throw invalid(PLANT_MESSAGES.notAStage(stage, sp.names.common));
-    const when = at ? new Date(at) : new Date();
     const [last] = await tx
       .select({ time: plantStage.time })
       .from(plantStage)
       .where(eq(plantStage.plantId, id))
       .orderBy(desc(plantStage.time))
       .limit(1);
+    // "Now" never lands before the current stage: a plant added just after local midnight east of UTC starts at a
+    // midnight UTC that hasn't happened yet.
+    const when = at ? new Date(at) : new Date(Math.max(Date.now(), last?.time.getTime() ?? 0));
     if (last && when < last.time) throw invalid(PLANT_MESSAGES.beforeStage);
     const was = await currentStage(tx, id);
     const [st] = await tx

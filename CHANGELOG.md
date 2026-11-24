@@ -2,6 +2,8 @@
 
 ## Coming next
 
+- Moving a plant you just added to its next stage no longer fails in the first hour or two after midnight.
+
 ## 0.1.0 — 2026-11-24
 
 - Rooms, racks and systems, each with its spot map, water-risk level and leak test.

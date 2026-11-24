@@ -381,3 +381,22 @@ describe("divisions and lineage", () => {
     expect(res.statusCode).toBe(400);
   });
 });
+
+describe("just after local midnight", () => {
+  // East of UTC the local date is a day ahead for an hour or two, so a plant added then starts at a midnight UTC
+  // that hasn't happened yet. Moving it to its next stage straight away must still work.
+  it("a new plant can change stage at once", async () => {
+    const { createPlantView, setStage } = await import("../src/plants/service.js");
+    const { withActor } = await import("../src/activity/context.js");
+    const tomorrow = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
+    const view = await withActor({ type: "user", id: null, label: "You" }, async () => {
+      const p = await createPlantView(
+        t.db,
+        { name: "Midnight pepper", species_id: "capsicum-annuum", origin: "seed" } as never,
+        { today: tomorrow },
+      );
+      return setStage(t.db, p.id, "flowering");
+    });
+    expect(view.stage.stage).toBe("flowering");
+  });
+});
