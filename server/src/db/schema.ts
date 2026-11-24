@@ -581,3 +581,19 @@ export const activity = pgTable(
     index("activity_group_idx").on(t.groupId),
   ],
 );
+
+/** Assistant keys (MB design §6.2): only the SHA-256 of the key is kept; the key itself is shown once. */
+export const accessKey = pgTable(
+  "access_key",
+  {
+    id: id(),
+    name: text("name").notNull(),
+    prefix: text("prefix").notNull(),
+    hash: text("hash").notNull().unique(),
+    scopes: text("scopes").array().notNull(),
+    createdAt: ts("created_at").notNull().defaultNow(),
+    lastUsedAt: ts("last_used_at"),
+    revokedAt: ts("revoked_at"),
+  },
+  (t) => [uniqueIndex("access_key_active_name_uq").on(sql`lower(${t.name})`).where(sql`${t.revokedAt} is null`)],
+);

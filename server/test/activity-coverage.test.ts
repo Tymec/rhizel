@@ -544,6 +544,16 @@ const CASES: Record<string, Case> = {
     url: (i) => `/api/notify/push/devices/${i.id}`,
     expect: ["push_device.delete"],
   },
+  "POST /api/keys": {
+    url: "/api/keys",
+    body: () => ({ name: uniq("Key") }),
+    expect: ["key.create"],
+  },
+  "POST /api/keys/:id/revoke": {
+    setup: async () => ({ id: (await api("POST", "/api/keys", { name: uniq("Key") })).id as string }),
+    url: (i) => `/api/keys/${i.id}/revoke`,
+    expect: ["key.revoke"],
+  },
 };
 
 /** Changes nothing the log is about (MB design §5.3). */
