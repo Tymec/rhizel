@@ -92,6 +92,14 @@ cp .env.example .env          # set APP_PASSWORD_HASH (see deploy/README.md)
 pnpm dev                      # Fastify API + Vite web app
 ```
 
+### Releases and the changelog
+
+A release is a `vX.Y.Z` git tag; images built in between report "X.Y.Z + N changes" (`GET /api/version`). The app
+shows [`CHANGELOG.md`](CHANGELOG.md) as its changelog and its "What's new" note, so it keeps one strict shape (a test
+checks it): every change a user would notice adds one plain line under **Coming next**.
+`mise exec -- scripts/release.sh X.Y.Z` moves those lines under the new version, tags it, pushes, and creates the
+GitHub release; CI then publishes the `:X.Y.Z` image.
+
 ## Roadmap
 
 Full milestone order and open questions live in [docs/spec/05-roadmap.md](docs/spec/05-roadmap.md).
