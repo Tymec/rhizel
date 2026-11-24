@@ -4,7 +4,7 @@ import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import { record } from "../activity/record.js";
 import type { Db, Executor } from "../db/client.js";
 import { accessKey } from "../db/schema.js";
-import { ConflictError, NotFoundError } from "../errors.js";
+import { ConflictError, isUniqueViolation, NotFoundError } from "../errors.js";
 
 const TOKEN_PREFIX = "rz_";
 const hashOf = (token: string) => createHash("sha256").update(token).digest("hex");
@@ -26,13 +26,18 @@ export async function createKey(tx: Executor, input: KeyCreateInput): Promise<Ke
     .select({ id: accessKey.id })
     .from(accessKey)
     .where(and(sql`lower(${accessKey.name}) = lower(${input.name})`, isNull(accessKey.revokedAt)));
-  if (taken) throw new ConflictError(`There's already a key called “${input.name}”`);
+  const nameTaken = () => new ConflictError(`There's already a key called “${input.name}”`);
+  if (taken) throw nameTaken();
 
   const token = TOKEN_PREFIX + randomBytes(32).toString("base64url");
   const [row] = await tx
     .insert(accessKey)
     .values({ name: input.name, prefix: token.slice(3, 11), hash: hashOf(token), scopes: input.scopes })
-    .returning();
+    .returning()
+    .catch((err: unknown) => {
+      // Another create with this name committed between our check and this insert.
+      throw isUniqueViolation(err, "access_key_active_name_uq") ? nameTaken() : err;
+    });
   // Never the token or its hash: the log is exported and shown in the app.
   await record(tx, { action: "key.create", target: ref(row!), data: { prefix: row!.prefix, scopes: row!.scopes } });
   return { ...view(row!), token };

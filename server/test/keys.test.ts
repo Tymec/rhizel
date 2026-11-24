@@ -1,8 +1,9 @@
 import { createHash } from "node:crypto";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { USER, withActor } from "../src/activity/context.js";
 import { accessKey, activity } from "../src/db/schema.js";
-import { authenticateKey } from "../src/keys/service.js";
+import { authenticateKey, createKey } from "../src/keys/service.js";
 import { makeTestApp, type TestApp } from "./helpers.js";
 
 let t: TestApp;
@@ -93,6 +94,37 @@ describe("authenticateKey", () => {
     expect(await authenticateKey(t.db, k.token.slice(3), "mcp")).toBeNull();
     await api("POST", `/api/keys/${k.id}/revoke`);
     expect(await authenticateKey(t.db, k.token, "mcp")).toBeNull();
+  });
+});
+
+describe("two creates with one name at once", () => {
+  it("the loser gets a 409, not a 500", async () => {
+    // A inserts and holds its transaction open; B's pre-check can't see A's row, so B's INSERT waits on the index.
+    let inserted!: () => void;
+    let release!: () => void;
+    const didInsert = new Promise<void>((r) => (inserted = r));
+    const gate = new Promise<void>((r) => (release = r));
+    const a = withActor(USER, () =>
+      t.db.transaction(async (tx) => {
+        await createKey(tx, { name: "Race", scopes: ["mcp"] });
+        inserted();
+        await gate;
+      }),
+    );
+    await didInsert;
+    const b = api("POST", "/api/keys", { name: "race" });
+    for (let i = 0; i < 100; i++) {
+      const rows = await t.db.execute(
+        sql`select 1 from pg_stat_activity where wait_event_type = 'Lock' and query ilike 'insert into "access_key"%'`,
+      );
+      if (rows.length > 0) break;
+      await new Promise((r) => setTimeout(r, 20));
+    }
+    release();
+    await a;
+    const res = await b;
+    expect(res.statusCode).toBe(409);
+    expect(res.json().error.message).toBe("There's already a key called “race”");
   });
 });
 

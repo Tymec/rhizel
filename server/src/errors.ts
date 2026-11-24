@@ -1,4 +1,5 @@
 import type { ApiError, ApiErrorCode } from "@rhizel/shared";
+import { DrizzleQueryError } from "drizzle-orm";
 import type { FastifyError, FastifyInstance } from "fastify";
 import { hasZodFastifySchemaValidationErrors } from "fastify-type-provider-zod";
 import { ZodError } from "zod";
@@ -25,6 +26,28 @@ export class ConflictError extends HttpError {
   constructor(message: string) {
     super(409, "conflict", message);
   }
+}
+
+/** True when a query failed on this unique index (Postgres 23505), e.g. two requests racing past a pre-check. */
+export function isUniqueViolation(err: unknown, constraint: string): boolean {
+  const pg = (err instanceof DrizzleQueryError ? err.cause : err) as { code?: string; constraint_name?: string };
+  return pg?.code === "23505" && pg.constraint_name === constraint;
+}
+
+/**
+ * A Drizzle query error carries the query's parameters (in `params`, its message and its stack): new key hashes,
+ * notes, anything the grower typed. Log the query and the database's own error, never the values.
+ */
+export function loggable(err: unknown): unknown {
+  if (!(err instanceof DrizzleQueryError)) return err;
+  const pg = err.cause as { message?: string; code?: string; constraint_name?: string } | undefined;
+  const safe = Object.assign(new Error(`Failed query: ${err.query}`), {
+    ...(pg && { db: { message: pg.message, code: pg.code, constraint: pg.constraint_name } }),
+  });
+  safe.name = "DrizzleQueryError";
+  const frames = (err.stack ?? "").split("\n").filter((l) => /^\s+at /.test(l));
+  safe.stack = [`${safe.name}: ${safe.message}`, ...frames].join("\n");
+  return safe;
 }
 
 const body = (code: ApiErrorCode, message: string, issues?: unknown): ApiError => ({
@@ -60,7 +83,7 @@ export function registerErrorHandling(app: FastifyInstance): void {
       // Fastify's own client errors: malformed JSON, wrong content type, body too large, …
       return reply.code(status).send(body(CODE_BY_STATUS[status] ?? "invalid_input", err.message));
     }
-    req.log.error({ err }, "unhandled error");
+    req.log.error({ err: loggable(err) }, "unhandled error");
     return reply.code(500).send(body("internal", "Internal server error"));
   });
 }
