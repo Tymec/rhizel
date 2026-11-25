@@ -361,6 +361,7 @@
 .button-main {
   width: 100%;
   min-height: var(--tap-main);
+  padding: 8px 16px;
   border: 0;
   border-radius: var(--radius);
   background: var(--accent);
@@ -368,6 +369,7 @@
   font: inherit;
   font-size: 17px;
   font-weight: 800;
+  text-align: center;
   cursor: pointer;
 }
 .button-main:disabled,
@@ -379,23 +381,27 @@
 .button-soft {
   width: 100%;
   min-height: 48px;
+  padding: 8px 14px;
   border: 0;
   border-radius: var(--radius-tile);
   background: var(--surface-2);
   color: var(--text);
   font: inherit;
   font-weight: 700;
+  text-align: center;
   cursor: pointer;
 }
 .button-danger {
   width: 100%;
   min-height: 50px;
+  padding: 8px 14px;
   border: 0;
   border-radius: var(--radius-tile);
   background: var(--danger-bg);
   color: var(--danger);
   font: inherit;
   font-weight: 800;
+  text-align: center;
   cursor: pointer;
 }
 
@@ -758,12 +764,13 @@ h1 {
 }
 .header-actions {
   display: grid;
-  grid-template-columns: 2fr 1fr;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
   gap: 8px;
 }
 .as-link {
   display: grid;
   place-items: center;
+  text-align: center;
   text-decoration: none;
 }
 .search-input {
