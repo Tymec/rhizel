@@ -647,6 +647,35 @@ const CASES: Record<string, Case> = {
   },
 };
 
+/** Developer mode on, and a simulated unit node to throw faults at. */
+const sim = async () => {
+  await api("PATCH", "/api/settings", { developer_mode: true });
+  return { id: (await api("POST", "/api/dev/sims", { kind: "unit" })).id as string };
+};
+const devOn = async () => {
+  await api("PATCH", "/api/settings", { developer_mode: true });
+  return {};
+};
+const fault = (name: string, body: Record<string, unknown>): Case => ({
+  setup: sim,
+  url: (i) => `/api/dev/sims/${i.id}/${name}`,
+  body,
+  expect: ["sim.inject"],
+});
+for (const [name, body] of [
+  ["set", { entity: "water_temp", value: 50, for_s: 60 }],
+  ["drift", { entity: "ph", per_hour: 0.1 }],
+  ["drop", { entity: "ec", for_s: 60 }],
+  ["offline", { for_s: 1 }],
+  ["online", {}],
+  ["wake", {}],
+  ["reset", {}],
+  ["raw", { suffix: "e/ph/state", payload: "{bad" }],
+] as const)
+  CASES[`POST /api/dev/sims/:id/${name}`] = fault(name, body);
+CASES["POST /api/dev/sims"] = { setup: devOn, url: "/api/dev/sims", body: { kind: "unit" }, expect: ["sim.create"] };
+CASES["DELETE /api/dev/sims/:id"] = { setup: sim, url: (i) => `/api/dev/sims/${i.id}`, expect: ["sim.remove"] };
+
 const newNodeId = () => nodeId("unit", 0xe00000);
 /** A node that has connected once (its meta is in). */
 const addedNode = async () => {

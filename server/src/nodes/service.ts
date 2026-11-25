@@ -6,6 +6,7 @@ import type { Executor } from "../db/client.js";
 import { binding, entity, node, nodeConfig, reservoir, system } from "../db/schema.js";
 import { ConflictError, HttpError, NotFoundError } from "../errors.js";
 import { makeNodePassword } from "../ingest/password.js";
+import { instanceId } from "../settings/service.js";
 import { bindableTarget, CHEMISTRY } from "./attach.js";
 import { publishConfig, wantedReportS } from "./config.js";
 import type { NodesRuntime } from "./runtime.js";
@@ -29,10 +30,10 @@ async function liveNode(tx: Executor, id: string): Promise<NodeRow> {
 }
 
 /** Makes or resets the node's broker login; the password goes back to the caller only. */
-async function makeLogin(rt: NodesRuntime, id: string, simulated = false): Promise<string> {
+async function makeLogin(rt: NodesRuntime, id: string, simulatedBy?: string): Promise<string> {
   const password = makeNodePassword();
   if (await rt.broker.getClient(id)) await rt.broker.setPassword(id, password);
-  else await rt.broker.createNode(id, password, { simulated });
+  else await rt.broker.createNode(id, password, { simulatedBy });
   rt.missingLogins.delete(id);
   return password;
 }
@@ -61,7 +62,13 @@ export async function addNode(tx: Executor, rt: NodesRuntime, id: string, tz: st
 
 export async function newPassword(tx: Executor, rt: NodesRuntime, id: string): Promise<NodeCreatedView> {
   const r = await liveNode(tx, id);
-  const password = await makeLogin(rt, id, r.simulated);
+  const password = await makeLogin(rt, id, r.simulated ? await instanceId(tx) : undefined);
+  // A simulated node keeps its login (the server connects as it).
+  if (r.simulated)
+    await tx
+      .update(node)
+      .set({ sim: { ...(r.sim as object), password } })
+      .where(eq(node.id, id));
   await tx.update(node).set({ credential: "app", credentialAt: new Date() }).where(eq(node.id, id));
   await record(tx, { action: "node.password", target: nodeRef(r) });
   return created(tx, rt, id, password);

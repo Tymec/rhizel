@@ -1,9 +1,9 @@
-import { covers, digestMessage, digestTimeFor, inQuietHours, localClock } from "@rhizel/shared";
-import { eq, sql } from "drizzle-orm";
+import { covers, digestMessage, digestTimeFor, inQuietHours, localClock, type TaskView } from "@rhizel/shared";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { listTasks } from "../care/tasks.js";
 import type { Config } from "../config.js";
-import type { Db } from "../db/client.js";
-import { notifyLog, pushDevice } from "../db/schema.js";
+import type { Db, Executor } from "../db/client.js";
+import { notifyLog, pushDevice, system } from "../db/schema.js";
 import { getSettings } from "../settings/service.js";
 import { listTargets, pingHeartbeat, readHeartbeat } from "./channels.js";
 import { dispatch } from "./dispatch.js";
@@ -42,7 +42,7 @@ export async function runDigest(db: Db, config: Config, now: Date): Promise<Dige
     const [log] = await tx.select().from(notifyLog).where(eq(notifyLog.key, key));
     if (log && (log.state !== "failed" || now.getTime() - log.updatedAt.getTime() < RETRY_MS)) return "done_today";
 
-    const tasks = await listTasks(tx, config, { days: 0, now });
+    const tasks = await withoutTestSystems(tx, await listTasks(tx, config, { days: 0, now }));
     const m = digestMessage(tasks, {
       baseUrl: config.publicBaseUrl,
       escalateAfter: s.escalate_after_days,
@@ -73,4 +73,19 @@ export async function runDigest(db: Db, config: Config, now: Date): Promise<Dige
     if (hb.enabled && hb.fail_url) void pingHeartbeat(db, { fail: true }).catch(() => {});
   }
   return result;
+}
+
+/** Test systems (developer mode) stay out of the digest: they're for trying simulated nodes (design §7). */
+export async function withoutTestSystems(db: Executor, tasks: TaskView[]): Promise<TaskView[]> {
+  const ids = tasks.filter((t) => t.scope.type === "system").map((t) => t.scope.id);
+  if (!ids.length) return tasks;
+  const test = new Set(
+    (
+      await db
+        .select({ id: system.id })
+        .from(system)
+        .where(and(inArray(system.id, ids), eq(system.isTest, true)))
+    ).map((r) => r.id),
+  );
+  return tasks.filter((t) => !(t.scope.type === "system" && test.has(t.scope.id)));
 }

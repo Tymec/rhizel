@@ -22,7 +22,7 @@ afterAll(async () => {
 /** Messages the server login sees on `filter` during `ms`. */
 async function heard(filter: string, ms: number, act: () => Promise<void>): Promise<string[]> {
   const seen: string[] = [];
-  const on = (t: string, p: Buffer) => seen.push(`${t} ${p.toString()}`);
+  const on = (t: string, p: Buffer) => t.startsWith("rhizel/") && seen.push(`${t} ${p.toString()}`);
   server.on("message", on);
   await server.subscribeAsync(filter, { qos: 1 });
   await act();

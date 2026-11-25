@@ -1,7 +1,8 @@
 import { eq, sql } from "drizzle-orm";
 import type { Db } from "../db/client.js";
 import { node } from "../db/schema.js";
-import { SERVER_USER, SIMULATED_TEXTNAME } from "../ingest/broker.js";
+import { SERVER_USER, simulatedTextname } from "../ingest/broker.js";
+import { instanceId } from "../settings/service.js";
 import type { NodesRuntime } from "./runtime.js";
 
 /**
@@ -18,18 +19,20 @@ export async function reconcile(
   const rows = await db.select().from(node).where(sql`${node.status} <> 'removed'`);
   const known = new Set((await db.select({ id: node.id }).from(node)).map((r) => r.id));
   const out = { recreated: [] as string[], deleted: [] as string[], missing: [] as string[] };
+  const instance = await instanceId(db);
 
   for (const r of rows) {
     if (clients.has(r.id)) continue;
     const password = (r.sim as { password?: string } | null)?.password;
     if (r.simulated && password) {
-      await rt.broker.createNode(r.id, password, { simulated: true });
+      await rt.broker.createNode(r.id, password, { simulatedBy: instance });
       out.recreated.push(r.id);
     } else if (!r.simulated) out.missing.push(r.id);
   }
   for (const c of clients) {
     if (c === SERVER_USER || (known.has(c) && !(await isSimGone(db, c)))) continue;
-    if ((await rt.broker.getClient(c))?.textname === SIMULATED_TEXTNAME) {
+    // Only this instance's own simulated logins: another Rhizel may share the broker.
+    if ((await rt.broker.getClient(c))?.textname === simulatedTextname(instance)) {
       await rt.broker.deleteNode(c);
       out.deleted.push(c);
     }

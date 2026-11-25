@@ -4,6 +4,7 @@ import { node } from "../src/db/schema.js";
 import { connectMqtt } from "../src/ingest/mqtt.js";
 import { makeNodePassword } from "../src/ingest/password.js";
 import { reconcile } from "../src/nodes/reconcile.js";
+import { instanceId } from "../src/settings/service.js";
 import { careApi } from "./careHelpers.js";
 import { makeTestApp, type TestApp } from "./helpers.js";
 import { nodeId } from "./nodeHelpers.js";
@@ -47,7 +48,10 @@ describe("reconcile", () => {
   it("deletes the login of a simulated node that no longer exists, leaves other unknown logins alone", async () => {
     const gone = id();
     const outside = id();
-    await rt().broker.createNode(gone, makeNodePassword(), { simulated: true });
+    await rt().broker.createNode(gone, makeNodePassword(), { simulatedBy: await instanceId(t.db) });
+    // Another Rhizel's simulated node on the same broker is none of this one's business.
+    const theirs = id();
+    await rt().broker.createNode(theirs, makeNodePassword(), { simulatedBy: "another-instance" });
     await rt().broker.createNode(outside, makeNodePassword());
     const r = await reconcile(t.db, rt());
     expect(r.deleted).toContain(gone);
@@ -55,6 +59,7 @@ describe("reconcile", () => {
     const clients = await rt().broker.listClients();
     expect(clients).not.toContain(gone);
     expect(clients).toContain(outside);
+    expect(clients).toContain(theirs);
   });
 
   it("ignores removed nodes", async () => {

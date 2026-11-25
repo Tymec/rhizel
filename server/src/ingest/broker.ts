@@ -29,11 +29,12 @@ export const SERVER_ACLS: Acl[] = [
   allow("publishClientSend", "rhizel/server/status"),
 ];
 
-/** Marks the broker logins of simulated nodes, so a login whose node is gone can be told apart (reconcile). */
-export const SIMULATED_TEXTNAME = "Rhizel simulated node";
+/** Marks the broker logins of simulated nodes (with the instance that made them), for reconcile. */
+export const simulatedTextname = (instance: string) => `Rhizel simulated node ${instance}`;
 
 export interface BrokerAdmin {
-  createNode(id: string, password: string, opts?: { simulated?: boolean }): Promise<void>;
+  /** `simulatedBy`: the instance id of the Rhizel that simulates this node. */
+  createNode(id: string, password: string, opts?: { simulatedBy?: string }): Promise<void>;
   /** null when there's no such login. */
   getClient(id: string): Promise<{ textname: string | null } | null>;
   setPassword(id: string, password: string): Promise<void>;
@@ -141,7 +142,7 @@ export async function createBrokerAdmin(client: MqttClient, timeoutMs = 10_000):
         username: id,
         password,
         roles: [{ rolename: NODE_ROLE }],
-        ...(opts?.simulated && { textname: SIMULATED_TEXTNAME }),
+        ...(opts?.simulatedBy && { textname: simulatedTextname(opts.simulatedBy) }),
       });
     },
     async getClient(id) {

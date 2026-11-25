@@ -219,7 +219,18 @@ export type PatchSystem = {
   location_id?: string;
   container?: Container;
   water_risk_override?: WaterRisk | null;
+  is_test?: boolean;
 };
+
+/** A simulated node bound to this system (or its reservoir) now. */
+async function hasSimulatedNode(tx: Executor, systemId: string): Promise<boolean> {
+  const rows = (await tx.execute(sql`
+    SELECT 1 FROM binding b JOIN node n ON n.id = b.node_id AND n.simulated
+    WHERE b.valid_to IS NULL AND ((b.target_type = 'system' AND b.target_id = ${systemId})
+      OR (b.target_type = 'reservoir' AND b.target_id IN (SELECT id FROM reservoir WHERE system_id = ${systemId})))
+    LIMIT 1`)) as unknown as unknown[];
+  return rows.length > 0;
+}
 
 export async function patchSystem(db: Db, id: string, patch: PatchSystem): Promise<SystemView> {
   return db.transaction(async (tx) => {
@@ -247,9 +258,12 @@ export async function patchSystem(db: Db, id: string, patch: PatchSystem): Promi
 
     const name = patch.name ?? row.name;
     const notes = patch.notes !== undefined ? patch.notes : row.notes;
+    const isTest = patch.is_test ?? row.isTest;
+    if (row.isTest && !isTest && (await hasSimulatedNode(tx, id)))
+      throw new ConflictError("Detach the simulated node first");
     await tx
       .update(system)
-      .set({ name, notes, locationId, rackId, container, waterRiskOverride: override })
+      .set({ name, notes, locationId, rackId, container, waterRiskOverride: override, isTest })
       .where(eq(system.id, id));
 
     if (containerChanged) {
@@ -283,6 +297,7 @@ export async function patchSystem(db: Db, id: string, patch: PatchSystem): Promi
         container: oldContainer,
         water_risk_override: oldOverride,
         status: row.status,
+        is_test: row.isTest,
       },
       {
         name,
@@ -292,8 +307,9 @@ export async function patchSystem(db: Db, id: string, patch: PatchSystem): Promi
         container,
         water_risk_override: override,
         status,
+        is_test: isTest,
       },
-      ["name", "notes", "location_id", "rack_id", "container", "water_risk_override", "status"],
+      ["name", "notes", "location_id", "rack_id", "container", "water_risk_override", "status", "is_test"],
     );
     if (diff)
       await record(tx, {

@@ -25,6 +25,8 @@ import { placesRoutes } from "./places/routes.js";
 import { plantRoutes } from "./plants/routes.js";
 import { propagationRoutes } from "./propagation/routes.js";
 import { settingsRoutes } from "./settings/routes.js";
+import { simRoutes } from "./sim/routes.js";
+import { SimRunner } from "./sim/runner.js";
 import { speciesRoutes } from "./species/routes.js";
 import { registerStatic } from "./static.js";
 
@@ -40,6 +42,8 @@ declare module "fastify" {
     backupLock: BackupLock;
     /** The broker connection and node logins (M2); null without MQTT_URL. */
     nodes: NodesRuntime | null;
+    /** Simulated nodes (developer mode, M2); they run only while there's a broker. */
+    sims: SimRunner;
   }
 }
 
@@ -66,6 +70,8 @@ export async function buildApp(config: Config, deps: AppDeps): Promise<FastifyIn
   app.decorate("mcpSessions", createSessionStore());
   app.decorate("backupLock", createBackupLock());
   app.decorate("nodes", deps.nodes ?? null);
+  app.decorate("sims", new SimRunner(deps.db, () => app.nodes, app.log));
+  app.addHook("onClose", async () => app.sims.close());
   app.addHook("onRoute", (r) => {
     for (const m of [r.method].flat())
       if (["POST", "PUT", "PATCH", "DELETE"].includes(m)) writeRoutes.push(`${m} ${r.url}`);
@@ -125,6 +131,7 @@ export async function buildApp(config: Config, deps: AppDeps): Promise<FastifyIn
   await app.register(activityRoutes);
   await app.register(keyRoutes);
   await app.register(nodeRoutes);
+  await app.register(simRoutes);
   await app.register(mcpRoutes);
   if (config.webDist) await registerStatic(app, config.webDist);
 

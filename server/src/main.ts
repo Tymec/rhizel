@@ -7,6 +7,7 @@ import { runMigrations } from "./db/migrate.js";
 import { type Ingest, startIngest } from "./ingest/client.js";
 import { type NodesRuntime, startNodesRuntime } from "./nodes/runtime.js";
 import { startScheduler } from "./notify/scheduler.js";
+import { getSettings } from "./settings/service.js";
 import { syncBuiltinSpecies } from "./species/sync.js";
 
 const config = loadConfig(process.env);
@@ -52,6 +53,7 @@ async function connectNodes(): Promise<void> {
   }
   app.nodes = rt;
   ingest = await startIngest(db, rt, app.log);
+  if ((await getSettings(db, config)).developer_mode) await app.sims.startAll();
   app.log.info("MQTT broker connected");
 }
 void connectNodes();

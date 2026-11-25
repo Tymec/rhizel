@@ -10,6 +10,9 @@ export const settingsRoutes: FastifyPluginAsyncZod = async (app) => {
     const after = await app.db.transaction((tx) => patchSettings(tx, app.config, req.body));
     // Nodes keep their own clock zone (FW-TIME-01): a new timezone is sent to each.
     if (app.nodes && after.timezone !== before.timezone) await republishAll(app.db, app.nodes, after.timezone);
+    // Developer mode runs the simulated nodes; off stops them (they stay until removed).
+    if (after.developer_mode !== before.developer_mode)
+      await (after.developer_mode ? app.sims.startAll() : app.sims.stopAll());
     return after;
   });
 };
