@@ -140,6 +140,7 @@ export const router = createBrowserRouter([
       { path: "/settings/assistants", element: <Settings section="assistants" /> },
       { path: "/settings/data", element: <Settings section="data" /> },
       { path: "/settings/nodes", element: <Settings section="nodes" /> },
+      { path: "/settings/developer", element: <Settings section="developer" /> },
       { path: "/nodes/:id", element: <Node /> },
       // The section was called Export before backups joined it (MI).
       { path: "/settings/export", element: <Navigate to="/settings/data" replace /> },

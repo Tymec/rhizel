@@ -10,7 +10,8 @@ export function useCreateKey() {
   const qc = useQueryClient();
   return useSingleFlight(
     useMutation({
-      mutationFn: (name: string) => apiFetch<KeyCreatedView>("/api/keys", { method: "POST", json: { name } }),
+      mutationFn: (body: { name: string; scopes?: ("mcp" | "dev")[] }) =>
+        apiFetch<KeyCreatedView>("/api/keys", { method: "POST", json: body }),
       onSettled: () => qc.invalidateQueries({ queryKey: KEY }),
     }),
   );

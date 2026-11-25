@@ -1,5 +1,5 @@
 import type { EntityView, NodeListItem } from "@rhizel/shared";
-import { localClock } from "@rhizel/shared";
+import { localClock, relTime } from "@rhizel/shared";
 import { whenText } from "../../pages/settings/notifyWords";
 import { strings } from "../../strings";
 
@@ -65,3 +65,11 @@ export function sensorValue(e: Pick<EntityView, "value" | "unit" | "class">): st
 
 export const dayRange = (e: EntityView) =>
   e.day ? N.day(`${fmt(e.day.min)}–${e.unit ? withUnit(e.day.max, e.unit) : fmt(e.day.max)}`) : "";
+
+/** "just now", "12 min ago", then "today", "yesterday", "3 d ago". */
+export function agoText(iso: string, now = new Date()): string {
+  const mins = Math.round((now.getTime() - Date.parse(iso)) / 60_000);
+  if (mins < 2) return "just now";
+  if (mins < 60) return `${mins} min ago`;
+  return relTime(iso, now);
+}

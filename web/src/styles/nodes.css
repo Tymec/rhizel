@@ -236,3 +236,80 @@
   font-weight: 700;
   letter-spacing: 0.1em;
 }
+
+.readings-card .reading-row[data-stale="true"] {
+  opacity: 0.55;
+}
+.node-card {
+  display: grid;
+  gap: 10px;
+  padding: 14px 16px;
+  color: inherit;
+  text-decoration: none;
+}
+.node-card-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.node-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.node-chip {
+  background: var(--soft);
+  border-radius: 999px;
+  padding: 6px 12px;
+  font-size: 13px;
+}
+.node-chip[data-warn="true"] {
+  background: var(--warn-bg);
+  color: var(--warn);
+}
+.node-values {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: 8px;
+}
+.node-value {
+  display: grid;
+  gap: 2px;
+}
+.node-value[data-stale="true"] {
+  opacity: 0.55;
+}
+.chip-test {
+  background: var(--muted);
+  color: var(--bg);
+  font-weight: 700;
+}
+.dev-add {
+  display: flex;
+  gap: 8px;
+}
+.dev-add > * {
+  flex: 1;
+}
+.dev-code {
+  display: block;
+  white-space: pre;
+  overflow-x: auto;
+  background: var(--bg);
+  border-radius: 10px;
+  padding: 10px 12px;
+  font-size: 12px;
+  line-height: 1.6;
+}
+.dev-sim {
+  gap: 8px;
+}
+.dev-sim-link {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 1;
+  min-width: 0;
+  color: inherit;
+  text-decoration: none;
+}

@@ -1,5 +1,30 @@
 /** Nodes (M2): Settings › Nodes, the node page, adding and attaching a node. */
 export const nodes = {
+  developer: {
+    title: "Developer",
+    mode: "Developer mode",
+    modeHint: "Simulated nodes, test systems and keys for the fault script.",
+    sims: "Simulated nodes",
+    none: "No simulated nodes yet.",
+    addUnit: "+ Unit node",
+    addPot: "+ Pot node",
+    added: "Simulated node added. Attach it to a test system.",
+    remove: (id: string) => `Remove ${id}`,
+    removeConfirm: "Remove it",
+    removeHint: "Its login, readings and history are deleted.",
+    removed: "Simulated node removed",
+    fence:
+      "Simulated nodes attach only to test systems. Their data stays out of exports, backups and the digest. Removing one deletes its data.",
+    script: "Fault script",
+    scriptIntro: "Throw faults at simulated nodes from your computer, with an assistant key that has the dev scope.",
+    scriptExample:
+      "pnpm sim set rz-unit-4f2a91 water_temp 50 --for 10m\npnpm sim run server/src/scripts/sim/scenarios/heatwave.yaml rz-unit-4f2a91",
+    makeKey: "Make a dev key in Assistants",
+    scope: "Key for",
+    scopeMcp: "Assistant (MCP)",
+    scopeDev: "Fault script (dev)",
+    simCommandHint: "Run it in the Rhizel repo on your computer. pnpm sim --help lists what it can do.",
+  },
   nodes: {
     title: "Nodes",
     intro: "Nodes connect to the broker on your nodes' network. Each one has its own login.",
@@ -107,6 +132,17 @@ export const nodes = {
       battery: "Battery",
     } as Record<string, string>,
     levelWords: (above: boolean) => (above ? "Water above" : "Water below"),
+    card: {
+      levelLow: (above: boolean) => (above ? "Water above low mark" : "Water below low mark"),
+      levelCritical: (above: boolean) => (above ? "Above critical mark" : "Below critical mark"),
+      onOff: (name: string, on: boolean) => `${name}: ${on ? "on" : "off"}`,
+      battery: (pct: number) => `battery ${pct} %`,
+      fromNode: (when: string) => `node · ${when}`,
+      fromYou: (when: string) => `you · ${when}`,
+    },
+    testBadge: "TEST",
+    testSystem: "Test system",
+    testSystemHint: "For trying simulated nodes. Its tasks stay out of the daily digest.",
     add: {
       button: "Add a node",
       title: "Add a node",

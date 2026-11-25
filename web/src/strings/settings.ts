@@ -14,6 +14,7 @@ export const settings = {
       assistants: "Assistants",
       nodes: "Nodes",
       data: "Data",
+      developer: "Developer",
     },
     hints: {
       general: "Appearance, timezone",
@@ -21,6 +22,7 @@ export const settings = {
       species: "Built-in list and your edits",
       assistants: "Keys for Claude Code and other assistants",
       nodes: "Sensor boards and their logins",
+      developer: "Simulated nodes and the fault script",
       data: "Backups, restore and export",
     },
     pushOn: (n: number) => (n === 1 ? "Push works on 1 device" : `Push works on ${n} devices`),
