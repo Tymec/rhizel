@@ -124,5 +124,33 @@ export const batch = (over: Record<string, unknown> = {}) => ({
   germination_rate: 0.5,
   first_sprout_on: null,
   days_to_first_sprout: 7,
+  packet_id: null,
+  packet_taken: 0,
+  packet_linked_later: false,
+  packet: null,
+  ...over,
+});
+
+export const PACKET_ID = "99999999-9999-4999-8999-999999999999";
+export const packet = (over: Record<string, unknown> = {}) => ({
+  id: PACKET_ID,
+  species_id: "capsicum-chinense",
+  cultivar: "Habanada",
+  source: "Seed swap",
+  notes: null,
+  packed_on: "2025-03-01",
+  bought_on: null,
+  count_kind: "exact",
+  count: 8,
+  used: 0,
+  used_up: false,
+  used_up_at: null,
+  germination_rate: null,
+  batches: 0,
+  counted_batches: 0,
+  hint: null,
+  keeps_until: "2028-03-01",
+  photo_thumb: null,
+  created_at: "2025-04-01T10:00:00Z",
   ...over,
 });

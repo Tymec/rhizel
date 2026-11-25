@@ -1,6 +1,6 @@
 # Node Pinout & Circuit Blocks (for the KiCad schematic)
 
-> Status: DRAFT v0.1. Target: **ESP32-DevKitC WROOM-32E (38-pin)**. Firmware profiles use these same assignments, so change them here first.
+> Status: DRAFT v0.2. §2–4 target the **ESP32-DevKitC WROOM-32E (38-pin)** for bench and phase-1 builds. §6 is the **core board** (ESP32-S3-MINI-1, 01 §1a) that replaces the DevKit. Firmware profiles use these same assignments, so change them here first.
 
 ## 1. ESP32 pin rules (why the map looks like this)
 - **Avoid strapping pins** for anything that's pulled at boot: GPIO 0, 2, 5, 12, 15. GPIO 12 is especially bad, because high at boot = wrong flash voltage.
@@ -146,6 +146,41 @@ This circuit is generic for any driver with a 0–10 V input.
 - Water-mover nodes (later): their pump MOSFET gate goes through an AND (e.g. 74AHCT1G08) of `GPIO_pump` and the inverted `GPIO35`, so the pump is cut in hardware (01 §4).
 
 ## 5. KiCad tips
-- **One carrier PCB for every role** (it fits the "one firmware, many profiles" idea): DevKit socket, ADS1115 footprint, 2 × GX12/BNC edge positions, safety-bus block, LED/button, EC gate, 4 × MOSFET pump outputs (left unpopulated on units and the rack), 12 V → 5 V buck (unpopulated). Populate per role, and order 5–10 from JLCPCB once the M1/M3 bench builds prove the circuits.
+- **One core board + a carrier per role** (01 §1a, §6 below). The core is identical everywhere and ordered in quantity (JLCPCB with assembly). Carriers hold the role's parts: the unit carrier has the ADS1115, pH divider, EC gate and the reserved safety-bus block; later carriers add the 12 V buck, MOSFET pump outputs and dimming. Order once the M1/M3 bench builds prove the circuits.
 - Put the analog front end (pH divider, ADS1115, EC) on its own ground region, joined at one point.
 - Label every connector with the entity ID it carries (`level_low`, `leak_tray_1`, …), so the schematic and the firmware profile read the same.
+
+## 6. Core board — ESP32-S3-MINI-1 (01 §1a) ⚠ draft
+
+### 6.1 S3 pin rules
+- **Strapping pins** 0, 3, 45, 46: leave unconnected (GPIO0 only via the boot pad).
+- **GPIO 19/20** = native USB D−/D+.
+- **GPIO 15/16** = the 32.768 kHz crystal (XTAL_32K_P/N).
+- **GPIO 1–10** are both ADC1 and RTC GPIOs: sensor ports and every analog signal go here (ADC2 doesn't work with Wi-Fi on).
+- **GPIO 0–21** are RTC GPIOs: everything that wakes the node or that the ULP drives while asleep (status LED) goes here.
+- Don't use GPIOs the module reserves for its flash/PSRAM; pick a variant without octal PSRAM.
+
+### 6.2 Map
+
+| GPIO | Function | Dir | Circuit |
+|---|---|---|---|
+| 1 | Port 1 A | io | ADC / digital. Moisture probe out, float switch (≥ 1 MΩ pull-up), … |
+| 2 | Port 1 B | io | Digital / 1-Wire (4.7 kΩ pull-up to the switched rail) |
+| 4 | Port 2 A | io | as Port 1 A |
+| 5 | Port 2 B | io | as Port 1 B |
+| 6 | Battery sense | in | Cell → divider (e.g. 220 k / 220 k) → GPIO6, 100 nF to GND. Divider top switched by GPIO21. |
+| 7 | Carrier ID | in | Carrier: ID resistor to GND; core: 100 kΩ pull-up. No carrier = pot node. |
+| 8 / 9 | I²C SDA / SCL | io | Built-in SHT40 (0x44), VEML7700 (0x10), Qwiic port, carrier. 4.7 kΩ pull-ups on the core. |
+| 10 | Carrier analog (spare) | in | To the carrier header |
+| 11 / 12 / 13 | Status LED R / G / B | out | Through series resistors to the RGB LED (common cathode). Driven by the ULP while asleep (FW-PWR-03). |
+| 14 | Button | in | To GND, external 1 MΩ pull-up (deep-sleep wake on low). Also on the carrier header for a panel button in parallel. |
+| 17 | VBUS sense | in | USB 5 V → 100 k / 200 k divider → GPIO17 (wake on high) |
+| 18 | Sensor rail enable | out | High-side P-MOSFET (as §2.3) powering ports 1–2, the Qwiic port and the carrier's sensor supply. Off = default. |
+| 21 | Battery divider enable | out | P-MOSFET at the divider top. Off = default. |
+| 38, 39, 40, 41, 42, 47, 48 | Carrier header | io | Direct GPIOs for the carrier. `unit` carrier: `level_low`, `level_critical` (XKC-Y25 outputs, 10 kΩ pull-ups to 3.3 V as §2), EC supply gate, safety-bus sense and trip (reserved); 2 spare. |
+
+### 6.3 Power
+- **USB-C 5 V** → charger (battery section fitted) or, on carrier builds (no battery), diode-ORed (Schottky) with the header's VIN into the LDO, so a USB cable plugged into a powered node doesn't back-feed the rack supply.
+- **Cell** → protection (in the pouch) → charger output / LDO input. LDO 3.3 V, ≤ 5 µA idle, ≥ 500 mA, 220–470 µF + 100 nF at the module.
+- Charger NTC on the cell (01 §1a). The charge-status pin can go to a spare carrier-header GPIO if the firmware should report "charging".
+- **Carrier builds:** 5 V comes from the carrier's supply into the header's VIN; the core makes its own 3.3 V. The carrier's 5 V parts (PH-4502C, XKC-Y25) take 5 V from the carrier, not from the core.

@@ -34,6 +34,8 @@ function useChange<I, O>(fn: (input: I) => Promise<O>) {
     mutationFn: fn,
     onSettled: () => {
       void qc.invalidateQueries({ queryKey: ["batches"] });
+      // Sowing and sown-count edits change their packet's count.
+      void qc.invalidateQueries({ queryKey: ["packets"] });
       invalidatePlaces(qc);
     },
   });

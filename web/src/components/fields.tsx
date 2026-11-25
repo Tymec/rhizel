@@ -38,16 +38,18 @@ export function SelectField({
   value,
   onChange,
   children,
+  disabled,
 }: Base & {
   value: string;
   onChange: (v: string) => void;
   children: ReactNode;
+  disabled?: boolean;
 }) {
   const id = useId();
   return (
     <div className="field">
       <label htmlFor={id}>{label}</label>
-      <select id={id} value={value} onChange={(e) => onChange(e.target.value)}>
+      <select id={id} value={value} disabled={disabled} onChange={(e) => onChange(e.target.value)}>
         {children}
       </select>
       {hint && <small className="muted">{hint}</small>}

@@ -5,6 +5,7 @@ names:
   latin: Fragaria vesca
 kind: hydro
 icon: berry
+seed_life_years: 3
 stages: [germinating, rooting, seedling, vegetative, flowering, fruiting]
 profiles:
   default: { recovery_days: 14, ph: [5.5, 6.2], ec: [0.8, 1.4], water_c: [16, 21] }

@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { activity } from "../src/db/schema.js";
 import { careApi } from "./careHelpers.js";
 import { makeTestApp, type TestApp } from "./helpers.js";
+import { oldBatch, packetFor } from "./packetHelpers.js";
 
 // Corrections found while entering a real inventory: editing health issues and seed batches, graduated plants
 // keeping their sowing date, honest days-to-sprout, and creation notes that move with the acquired date.
@@ -72,11 +73,10 @@ describe("health issues can be corrected", () => {
 describe("seed batches can be corrected", () => {
   it("sown date, count, source, cultivar and first sprout day; logged with the changes", async () => {
     const v = await vessel(await room(), { kind: "pot", medium: "soil" });
+    // A batch from before packets: its free-text source can still be corrected.
     const b = await ok(
-      "POST",
-      "/api/seed-batches",
-      { vessel_id: v.id, species_id: "selenicereus-undatus", sown_count: 3, sown_at: "2026-08-05" },
-      201,
+      "GET",
+      `/api/seed-batches/${await oldBatch(t, { vessel_id: v.id, species_id: "selenicereus-undatus", sown_count: 3, sown_at: "2026-08-05" })}`,
     );
     const fixed = await ok("PATCH", `/api/seed-batches/${b.id}`, {
       sown_count: 40,
@@ -103,7 +103,7 @@ describe("seed batches can be corrected", () => {
     const b = await ok(
       "POST",
       "/api/seed-batches",
-      { vessel_id: v.id, species_id: "capsicum-annuum", sown_count: 5 },
+      { vessel_id: v.id, packet_id: await packetFor(t, "capsicum-annuum"), sown_count: 5 },
       201,
     );
     await ok("POST", `/api/seed-batches/${b.id}/counts`, { sprouted: 4, alive: 4 });
@@ -116,7 +116,7 @@ describe("seed batches can be corrected", () => {
     const late = await ok(
       "POST",
       "/api/seed-batches",
-      { vessel_id: v.id, species_id: "capsicum-annuum", sown_count: 2, sown_at: "2026-08-05" },
+      { vessel_id: v.id, packet_id: await packetFor(t, "capsicum-annuum"), sown_count: 2, sown_at: "2026-08-05" },
       201,
     );
     const counted = await ok("POST", `/api/seed-batches/${late.id}/counts`, {
@@ -127,7 +127,7 @@ describe("seed batches can be corrected", () => {
     const watched = await ok(
       "POST",
       "/api/seed-batches",
-      { vessel_id: v.id, species_id: "capsicum-annuum", sown_count: 2, sown_at: "2026-08-05" },
+      { vessel_id: v.id, packet_id: await packetFor(t, "capsicum-annuum"), sown_count: 2, sown_at: "2026-08-05" },
       201,
     );
     await ok("POST", `/api/seed-batches/${watched.id}/counts`, { sprouted: 0, alive: 0, at: "2026-08-10T10:00:00Z" });
@@ -146,7 +146,7 @@ describe("graduated seedlings keep their sowing date", () => {
     const b = await ok(
       "POST",
       "/api/seed-batches",
-      { vessel_id: v.id, species_id: "capsicum-baccatum", sown_count: 2, sown_at: "2026-08-05" },
+      { vessel_id: v.id, packet_id: await packetFor(t, "capsicum-baccatum"), sown_count: 2, sown_at: "2026-08-05" },
       201,
     );
     await ok("POST", `/api/seed-batches/${b.id}/counts`, { sprouted: 1, alive: 1 });

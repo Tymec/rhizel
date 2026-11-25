@@ -23,6 +23,8 @@ import {
   maintenance,
   manualReading,
   plant,
+  seedPacket,
+  species,
   system,
   treatment,
 } from "../../db/schema.js";
@@ -31,6 +33,7 @@ import { deleteLocation } from "../../places/rooms.js";
 import { retireSystem } from "../../places/service.js";
 import { deleteHarvest, deleteHealthScore, deleteJournal, deleteTreatment, restoreJournal } from "../../plants/logs.js";
 import { endPlant } from "../../plants/service.js";
+import { deletePacket } from "../../propagation/packets.js";
 import { timezoneFor } from "../../settings/service.js";
 import type { McpDeps } from "../server.js";
 import { ELICIT_TIMEOUT_MS } from "./leakTest.js";
@@ -273,6 +276,26 @@ export function registerConfirmedTools(server: McpServer, { db, config }: McpDep
         return `Delete the room “${r.name}”? This can't be undone.`;
       },
       ({ location_id }) => deleteLocation(db, location_id).then((r) => ({ deleted: r })),
+    ),
+  );
+
+  server.registerTool(
+    "delete_packet",
+    {
+      title: "Delete seed packet",
+      description: `Delete a seed packet added by mistake (only one nothing was sown from; otherwise use_up_packet).${NOTE}`,
+      inputSchema: { packet_id: z.uuid() },
+      annotations: CONFIRMED,
+    },
+    guarded(
+      async ({ packet_id }: { packet_id: string }) => {
+        const [p] = await db.select().from(seedPacket).where(eq(seedPacket.id, packet_id));
+        if (!p) throw new NotFoundError("No such packet");
+        const [s] = await db.select({ data: species.data }).from(species).where(eq(species.id, p.speciesId));
+        const name = p.cultivar ?? (s?.data as { names: { common: string } } | undefined)?.names.common ?? "";
+        return `Delete the seed packet “${name}”? This can't be undone.`;
+      },
+      ({ packet_id }) => deletePacket(db, config.photoDir, packet_id),
     ),
   );
 

@@ -7,6 +7,7 @@ import { care } from "./care";
 import { common } from "./common";
 import { data } from "./data";
 import { offline } from "./offline";
+import { packets } from "./packets";
 import { places } from "./places";
 import { plants } from "./plants";
 import { propagation } from "./propagation";
@@ -17,6 +18,7 @@ export const strings = {
   ...plants,
   ...care,
   ...propagation,
+  ...packets,
   ...places,
   ...settings,
   ...activity,

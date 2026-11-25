@@ -46,7 +46,7 @@ export function sink(): { stream: PassThrough; bytes: () => Buffer } {
 }
 
 /** A photo row with real files on disk. */
-export async function addPhoto(t: TestApp, ownerId: string, name: string) {
+export async function addPhoto(t: TestApp, ownerId: string, name: string, ownerType: "plant" | "packet" = "plant") {
   const file = `2026/11/${name}.jpg`;
   const thumb = `2026/11/${name}.thumb.jpg`;
   for (const [f, body] of [
@@ -56,10 +56,7 @@ export async function addPhoto(t: TestApp, ownerId: string, name: string) {
     await mkdir(dirname(join(t.photoDir, f)), { recursive: true });
     await writeFile(join(t.photoDir, f), body);
   }
-  const [row] = await t.db
-    .insert(photo)
-    .values({ ownerType: "plant", ownerId, takenAt: new Date(), file, thumb })
-    .returning();
+  const [row] = await t.db.insert(photo).values({ ownerType, ownerId, takenAt: new Date(), file, thumb }).returning();
   return row!;
 }
 

@@ -1,13 +1,11 @@
 # syntax=docker/dockerfile:1
 # Rhizel app: Fastify server + built web app in one image (amd64).
 
-ARG NODE_IMAGE=node:22-slim
-# Node and the libraries it needs, without npm, yarn or a shell (~120 MB less than node:22-slim).
-ARG RUNTIME_IMAGE=gcr.io/distroless/nodejs22-debian12
+# Base images are written out in FROM (not passed through ARG) so Dependabot can update them.
 ARG PNPM_VERSION=10.34.9
 
 # ---------------------------------------------------------------------------------- build
-FROM ${NODE_IMAGE} AS build
+FROM node:22-slim AS build
 ARG PNPM_VERSION
 RUN npm install -g pnpm@${PNPM_VERSION}
 WORKDIR /app
@@ -33,7 +31,8 @@ RUN cd /out/server/node_modules/.pnpm \
 RUN mkdir -p /out/photos /out/backups
 
 # ---------------------------------------------------------------------------------- runtime
-FROM ${RUNTIME_IMAGE}
+# Node and the libraries it needs, without npm, yarn or a shell (~120 MB less than node:22-slim).
+FROM gcr.io/distroless/nodejs22-debian12
 ENV NODE_ENV=production \
     PORT=8080 \
     WEB_DIST=/app/web/dist \

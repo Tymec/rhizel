@@ -53,6 +53,7 @@ describe("confirmed MCP tools", () => {
         "delete_health_score",
         "delete_journal_entry",
         "delete_location",
+        "delete_packet",
         "delete_reading",
         "delete_treatment",
         "end_plant",

@@ -33,11 +33,10 @@ export const PretreatmentSchema = z.object({
 });
 export type Pretreatment = z.infer<typeof PretreatmentSchema>;
 
+/** Every new batch is sown from a packet; species and cultivar come from it (design: seed stash). */
 export const SeedBatchInputSchema = z.object({
   vessel_id: z.uuid(),
-  species_id: z.string().min(1),
-  cultivar: z.string().trim().max(80).optional(),
-  seed_source: z.string().trim().max(200).optional(),
+  packet_id: z.uuid(),
   sown_at: DateSchema.optional(),
   sown_count: z.number().int().min(1).max(1000),
   pretreatment: PretreatmentSchema.optional(),
@@ -52,6 +51,8 @@ export const SeedBatchPatchSchema = z.object({
   cultivar: z.string().trim().max(80).nullable().optional(),
   /** The day the first seed came up, when known (else days to first sprout comes from the counts). */
   first_sprout_on: DateSchema.nullable().optional(),
+  /** Link a batch sown before packets (takes no seeds), or null to unlink it. */
+  packet_id: z.uuid().nullable().optional(),
 });
 export type SeedBatchPatch = z.infer<typeof SeedBatchPatchSchema>;
 export const SeedBatchQuerySchema = z.object({
@@ -104,4 +105,10 @@ export type BatchView = {
   first_sprout_on: string | null;
   /** From first_sprout_on, else the first count with sprouts; null when unknown (counted only when entered late). */
   days_to_first_sprout: number | null;
+  packet_id: string | null;
+  /** Seeds this batch took from its packet's exact count (0 when linked later or from a non-exact packet). */
+  packet_taken: number;
+  /** Linked to its packet after sowing (a batch from before packets); only such a link can be undone. */
+  packet_linked_later: boolean;
+  packet: { id: string; name: string } | null;
 };

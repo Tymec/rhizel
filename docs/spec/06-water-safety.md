@@ -84,7 +84,7 @@ Containment is **tiered by risk**. What a system needs depends on what can actua
 | WS-DET-01 | One leak probe at the **lowest point of every tray** and every T2 containment. |
 | WS-DET-02 | One **floor sentinel** probe on the floor just *outside* the trays, at the side nearest furniture or the downhill side. If it is wet, containment has failed. It is always critical. |
 | WS-DET-03 | Leak probes report a fault when disconnected (a third "sense" wire or resistor-coded probe, so open-circuit ≠ dry). A probe nobody can see is a probe that isn't working. |
-| WS-DET-04 | Every vessel **served by a node** has at least `level_low` and `level_critical` (systems without a node, such as Kratky, hydroculture, soil pots, water culture and propagation vessels, are covered by care tasks instead). Every automatically filled vessel also has `level_high`. Every addon tank has the sensor that matters for it: Clean `empty`, Dirty `full`, doser bottle `low`. |
+| WS-DET-04 | Every vessel **served by a node** (except a pot node, below) has at least `level_low` and `level_critical` (systems without a node, such as Kratky, hydroculture, soil pots, water culture and propagation vessels, are covered by care tasks instead). **Passive vessels served only by a pot node** (01 §2a: Kratky, hydroculture, water culture) are exempt: their level falls on purpose, so their single float (`level_roots_dry` on Kratky, `level_min` on hydroculture, `level_top_up` on water culture) is care information that makes a refill or top-up task due, not a safety sensor, and their water-risk level stays as the type sets it (§2). Every automatically filled vessel also has `level_high`. Every addon tank has the sensor that matters for it: Clean `empty`, Dirty `full`, doser bottle `low`. |
 | WS-DET-05 | Unexpected level change: a reservoir level dropping faster than evaporation and uptake can explain, while no drain job runs, raises a `suspected_leak` warning (server-side, once continuous level exists). |
 | WS-DET-06 | Every water mover has a **run verification**: a flow sensor (litre-scale) or a stall/current check, so "pump on but no flow" and "flow while it should be off" both raise faults. |
 | WS-DET-07 | **Sump draw-down check (local, on the circulator node):** after a pump starts, the sump level may drop only by the known in-transit volume (± margin) within the fill time. Dropping further while the pump runs = water is going somewhere it shouldn't (a sprayed hose, a blocked return overflowing) → pump stops and the bus trips. With level switches only, `level_low` reached while pumping with a full sump at start = trip. Continuous level (M8) makes this precise. |
@@ -105,7 +105,7 @@ Containment is **tiered by risk**. What a system needs depends on what can actua
 | WS-STP-07 | MQTT commands **cannot** override an interlock. There is no "force" flag, ever. Clearing a latch needs a physical button press, or a remote ack while every sensor reads OK. |
 
 ### 4.2 Wired safety bus (D10)
-A daisy-chained 3-wire line (GX12-3) between every node on a rack.
+A daisy-chained 3-wire line (GX12-3) between the nodes on a rack that need it: every node with a water mover or a leak or overflow sensor (01 §1). Nodes without either (phase-1 unit nodes, pot nodes) stay off it.
 
 - **Master** (the rack node) supplies a current-limited "OK" voltage onto the loop.
 - **Any node can trip it** by pulling it low (open-drain, through an optocoupler on each node to avoid ground loops through shared water).

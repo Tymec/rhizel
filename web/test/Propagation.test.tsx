@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Propagation } from "../src/pages/Propagation";
 import { strings } from "../src/strings";
-import { batch, plant, ROOM, species, VESSEL_ID, vessel } from "./fixtures";
+import { batch, PACKET_ID, packet, plant, ROOM, species, VESSEL_ID, vessel } from "./fixtures";
 import { mockApi, renderAt } from "./render";
 
 afterEach(() => vi.useRealTimers());
@@ -78,14 +78,20 @@ describe("Propagate", () => {
   });
 
   it("new seed batch starts in that vessel", async () => {
-    const calls = setup({ "POST /api/seed-batches": (b: unknown) => ({ ...batch(), ...(b as object) }) });
+    const calls = setup({
+      "POST /api/seed-batches": (b: unknown) => ({ ...batch(), ...(b as object) }),
+      "GET /api/packets": [packet()],
+    });
     renderAt(<Propagation />, { path: "/propagation", url: "/propagation" });
     const jar = await screen.findByRole("region", { name: "Rooting jar" });
     await userEvent.click(within(jar).getByRole("button", { name: strings.propagation.newBatch }));
     const dialog = screen.getByRole("dialog");
     expect(within(dialog).queryByRole("combobox", { name: strings.propagation.vessel })).toBeNull();
-    await userEvent.click(within(dialog).getByRole("button", { name: strings.batch.save }));
-    await vi.waitFor(() => expect(calls.find((c) => c.method === "POST")?.body).toMatchObject({ vessel_id: V2 }));
+    await userEvent.click(await within(dialog).findByRole("radio", { name: /Habanada/ }));
+    await userEvent.click(within(dialog).getByRole("button", { name: strings.batch.sowN(8) }));
+    await vi.waitFor(() =>
+      expect(calls.find((c) => c.method === "POST")?.body).toMatchObject({ vessel_id: V2, packet_id: PACKET_ID }),
+    );
   });
 
   it("an empty vessel says so", async () => {

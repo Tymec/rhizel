@@ -1,0 +1,37 @@
+name: PR template
+
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize]
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  template:
+    # Dependabot writes its own description and never uses the template.
+    if: github.event.pull_request.user.login != 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Check the description follows the template
+        env:
+          BODY: ${{ github.event.pull_request.body }}
+        run: |
+          # Drop HTML comments (the template's placeholders), then require text under each section.
+          body=$(printf '%s' "$BODY" | tr -d '\r' | perl -0pe 's/<!--.*?-->//gs')
+          fail=0
+          for heading in "What & why" "Verification"; do
+            if ! grep -qxF "## $heading" <<<"$body"; then
+              echo "::error::Missing the '## $heading' section from .github/pull_request_template.md"
+              fail=1
+              continue
+            fi
+            text=$(awk -v h="## $heading" '$0==h{on=1;next} /^## /{on=0} on' <<<"$body" | tr -d '[:space:]')
+            if [ -z "$text" ]; then
+              echo "::error::The '## $heading' section is empty"
+              fail=1
+            fi
+          done
+          exit $fail

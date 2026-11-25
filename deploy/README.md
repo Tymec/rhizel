@@ -145,6 +145,6 @@ Migrations run automatically on start. Take a backup first.
 |---|---|
 | `db` | `timescale/timescaledb` (the tag is pinned in `docker-compose.yml` and in `server/test/image.ts`, keep them the same), volume `db-data`, `shared_buffers=256MB`, 768 MB limit |
 | `server` | Node 22, runs as the non-root `node` user, volume `photos` at `/data/photos`, 512 MB limit, health check on `/api/health` |
-| `apprise` | optional (`--profile apprise`), `caronc/apprise` (tag pinned in `docker-compose.yml`), internal only, 256 MB limit; stateless — the links live in the app's database |
+| `apprise` | optional (`--profile apprise`), `caronc/apprise` (tag pinned in `docker-compose.yml`), internal only, 256 MB limit with one worker (`APPRISE_WORKER_COUNT`); stateless — the links live in the app's database |
 
 The MQTT broker (Mosquitto) joins this stack at milestone M2.

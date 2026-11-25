@@ -7,6 +7,7 @@ import { registerConfirmedTools } from "./tools/confirmed.js";
 import { registerInventoryTools } from "./tools/inventory.js";
 import { registerLeakTestTool } from "./tools/leakTest.js";
 import { registerMoreTools } from "./tools/more.js";
+import { registerPacketTools } from "./tools/packets.js";
 import { registerReadTools } from "./tools/read.js";
 import { registerWriteTools } from "./tools/write.js";
 
@@ -14,6 +15,7 @@ export type McpDeps = { db: Db; config: Config };
 
 const INSTRUCTIONS = `Rhizel is the grower's plant and hydroponics manager. Use find to turn names into ids, then the other tools.
 Write tools take ids only. Never guess an id: when find returns more than one match, ask the grower which one.
+Seed batches are sown from the grower's seed packets: find the packet (kind packet) or add it first, then sow_batch.
 Every change you make shows in the app's Activity under this key's name.
 Deleting, retiring and ending plants ask the grower in a form from Rhizel; never try to confirm for them.`;
 
@@ -24,6 +26,7 @@ export function createMcpServer(deps: McpDeps): McpServer {
   registerWriteTools(server, deps);
   registerInventoryTools(server, deps);
   registerMoreTools(server, deps);
+  registerPacketTools(server, deps);
   registerConfirmedTools(server, deps);
   registerLeakTestTool(server, deps);
   registerResources(server, deps);

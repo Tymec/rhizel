@@ -1,0 +1,1 @@
+ALTER TABLE "seed_batch" ADD COLUMN "packet_linked_later" boolean DEFAULT false NOT NULL;

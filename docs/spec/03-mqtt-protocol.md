@@ -1,6 +1,6 @@
 # Rhizel — MQTT Protocol (v1)
 
-> Status: DRAFT v0.2. This is **the contract** between firmware and server. Schemas live in `packages/protocol` (Zod → JSON Schema). Firmware fixtures are checked against them in CI.
+> Status: DRAFT v0.3 (v0.3 adds battery nodes). This is **the contract** between firmware and server. Schemas live in `packages/protocol` (Zod → JSON Schema). Firmware fixtures are checked against them in CI.
 
 ## 1. Conventions
 
@@ -14,7 +14,7 @@
 
 | Topic | Dir | Ret. | QoS | Purpose |
 |---|---|---|---|---|
-| `rhizel/<id>/status` | node → | ✔ | 1 | `online` / `offline` (LWT) |
+| `rhizel/<id>/status` | node → | ✔ | 1 | `online` / `offline` (LWT); battery nodes also `asleep` (below) |
 | `rhizel/<id>/meta` | node → | ✔ | 1 | Self-description (**discovery**) |
 | `rhizel/<id>/e/<entity>/state` | node → | ✔ | 0 | Latest value |
 | `rhizel/<id>/e/<entity>/set` | → node | ✘ | 1 | Actuator command |
@@ -53,6 +53,10 @@
 }
 ```
 `kind` ∈ `sensor | binary_sensor | switch | dimmer | pump | dosing_channel | button`.
+Battery nodes add `"power": "battery"` (mains nodes: `"usb"`, the default when omitted) and their current `"report_s"`, so the server knows the node sleeps and how long it may be quiet.
+
+### `status` (battery nodes)
+Before each sleep a battery node publishes, retained, `{ "state": "asleep", "next_wake": 1794660800 }` and disconnects cleanly (no LWT). Mains nodes keep the plain `online` / `offline` strings; the server accepts both shapes.
 `class` drives icons, default targets and 3D bindings.
 `binding_role` suggests how the entity binds to the physical model (07 §1). `hint` (optional) suggests a container and site layout, e.g. `"hint": { "container": { "shape": "rect", "volume_l": 14 }, "layout": { "type": "grid", "rows": 2, "cols": 3 } }`. It is **only a default for the adoption wizard**; after adoption the server owns container and layout (07 §1a). An addon with tanks suggests them as `hint.tanks` instead, so `container` always means the growing container.
 
@@ -94,9 +98,11 @@ Started with `cmd {"cmd":"job_start","args":{type,…}}`. Cancelled with `job_ca
   "interlock_peers": [ { "node": "rz-unit-a1b2c3", "entities": ["level_critical", "ph"], "max_age_s": 180 } ],
   "caps": { "part_a": { "max_ml_dose": 20, "max_ml_24h": 60, "min_interval_s": 900 } },
   "run_level": "simulate",
-  "quiet_hours": { "from": "22:00", "to": "07:00" }
+  "quiet_hours": { "from": "22:00", "to": "07:00" },
+  "attention_ack": 1794650000
 }
 ```
+Battery nodes: `intervals.report_s` is the wake interval (60–86 400 s, default 10 800; FW-PWR-01), and `attention_ack` (set by the server when the matching care task is done) stops the status-light blink for every attention state that began before that time, until a later reading shows the condition again (FW-PWR-03). A battery node applies `config/desired` at its next wake, and only then echoes `reported`.
 The rack node's config also carries `rack_peers: ["rz-unit-…", …]`. `schedules` is keyed by light group (up to 4 on the rack node, 01 §3.1). The node validates, applies and persists, then echoes `reported` with the same `rev`, or emits `config_rejected` with reasons. Caps can be **lowered** by any accepted config. A config that **raises** a cap is held as pending: the node emits `caps_pending` and applies the raise only if its physical button is pressed within 60 s, otherwise `config_rejected` with `caps_not_confirmed` (WS-STP-02). The UI shows "press the button on the node now". `tz` comes from the server's Settings timezone, and `rack_peers` lists the node ids on its rack. Targets and alert rules stay server-side.
 
 ### `cmd` / `cmd/result`
@@ -110,4 +116,6 @@ Commands: `calibrate_ph`, `calibrate_ec`, `calibrate_channel` (doser ml/s), `job
 2. An unknown id → a **pending node** in the UI.
 3. Adoption wizard: name → rack → **bind entities** to a system, reservoir, rack or tank (preset defaults from `binding_role`) → position on the rack (used by the 3D plugin) → WS-VER-01b sensor-trigger checklist (WS-VER-01 must already be passed for a system at water-risk level `static` or `active`). Adoption of a node with a leak sensor or a water mover is blocked until a push channel has been test-sent (WS-ALR-05).
 4. The server writes `config/desired` (retained). The node applies it and keeps it across reconnects.
+
+A **battery node** is adopted while awake: on USB power or in setup mode (FW-PWR-02), so the wizard's sensor-trigger checklist sees each trigger live.
 5. When `meta` changes, the server diffs it. New entities show up as "unbound". History is never deleted.

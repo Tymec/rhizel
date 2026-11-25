@@ -63,6 +63,9 @@ describe("restoring an older backup", () => {
     const [pepper] = (await b.db.execute(
       sql`SELECT id, source, data, file_hash, edited_at, created_at FROM species WHERE id = 'capsicum-annuum'`,
     )) as unknown as Record<string, unknown>[];
+    // Older backups know nothing of seed life: the restore fills it in from the built-in files.
+    const { seed_life_years: _life, ...oldData } = pepper!.data as Record<string, unknown>;
+    pepper!.data = oldData;
     // Rows as a migration-10 Rhizel has them: seed_batch has no first_sprout_on yet.
     const tables = {
       rooms: [{ id: loc, name: "Old room", sort: 0, notes: null, created_at: "2026-11-01T10:00:00.000Z" }],
@@ -132,6 +135,10 @@ describe("restoring an older backup", () => {
       n: number;
     }[];
     expect(builtin[0]!.n).toBeGreaterThan(1); // the other built-in species survive (the backup had one)
+    const [restored] = (await b.db.execute(
+      sql`SELECT data->'seed_life_years' AS life FROM species WHERE id = 'capsicum-annuum'`,
+    )) as unknown as { life: number | null }[];
+    expect(restored!.life).toBe(3);
   });
 });
 
@@ -144,7 +151,7 @@ describe("migration 0013", () => {
         sql`SELECT count(*)::int AS n FROM information_schema.tables WHERE table_name = 'idempotency_key'`,
       )) as unknown as { n: number }[];
       expect(rows[0]!.n).toBe(1);
-      expect(await currentMigration(t.db)).toBe(13);
+      expect(await currentMigration(t.db)).toBeGreaterThanOrEqual(13);
     } finally {
       await t.close();
     }

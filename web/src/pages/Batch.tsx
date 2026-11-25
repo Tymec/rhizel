@@ -1,6 +1,6 @@
 import { relTime } from "@rhizel/shared";
 import { useState } from "react";
-import { useParams } from "react-router";
+import { Link, useParams } from "react-router";
 import { useBatch, useLogCount, useSetBatchStatus, useVessel } from "../api/propagationQueries";
 import { useSpeciesIcons, useSpeciesList } from "../api/queries";
 import { useSingleFlight } from "../api/singleFlight";
@@ -49,6 +49,13 @@ export function Batch() {
           <div className="hero-main">
             <h1 className="hero-title">{heading}</h1>
             <div className="muted">{subline}</div>
+            {b.packet ? (
+              <Link to={`/packets/${b.packet.id}`} className="small">
+                {`${strings.batch.fromPacketShort}: ${b.packet.name} ›`}
+              </Link>
+            ) : (
+              b.seed_source && <div className="muted small">{b.seed_source}</div>
+            )}
           </div>
         </div>
         {wide && b.status === "active" && (

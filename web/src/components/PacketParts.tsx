@@ -1,0 +1,230 @@
+import type { PacketCountKind, PacketView } from "@rhizel/shared";
+import { useCreatePacket, usePatchPacket } from "../api/packetQueries";
+import { useSpeciesIcons, useSpeciesList } from "../api/queries";
+import { strings } from "../strings";
+import { useToday } from "./care/careWords";
+import { DateField } from "./DateField";
+import { NumberField, num, SelectField, str, TextArea, TextField } from "./fields";
+import { Badge, Row } from "./kit";
+import { PlantIcon } from "./PlantIcon";
+import { SaveForm } from "./SaveForm";
+
+const S = strings.packets;
+
+/** "5 left", "about 320 · 45 used", "45 used", "Not sown from yet", "Used up". */
+export function packetCountText(p: PacketView): string {
+  if (p.used_up && p.count_kind === "exact" && p.count === 0) return S.usedUp;
+  if (p.count_kind === "exact") return S.left(p.count ?? 0);
+  if (p.count_kind === "approx") return p.used ? `${S.about(p.count ?? 0)} · ${S.used(p.used)}` : S.about(p.count ?? 0);
+  return p.used ? S.used(p.used) : S.notSown;
+}
+
+/** The packet's cultivar, or its species' common name. */
+export const packetName = (p: { cultivar: string | null; species_id: string }, common: (id: string) => string) =>
+  p.cultivar ?? common(p.species_id);
+
+export function HintBadge({ hint }: { hint: PacketView["hint"] }) {
+  if (hint === "sow_soon") return <Badge tone="ok">{S.sowSoon}</Badge>;
+  if (hint === "old") return <Badge tone="warn">{S.old}</Badge>;
+  return null;
+}
+
+export function PacketRow({ p, common }: { p: PacketView; common: (id: string) => string }) {
+  const iconOf = useSpeciesIcons();
+  const name = packetName(p, common);
+  const sub = [
+    p.cultivar ? common(p.species_id) : null,
+    p.packed_on ? S.packed(p.packed_on) : p.bought_on ? S.bought(p.bought_on) : p.source,
+    p.germination_rate !== null ? S.rate(p.germination_rate) : null,
+  ].filter(Boolean);
+  return (
+    <Row
+      to={`/packets/${p.id}`}
+      lead={<PlantIcon icon={iconOf(p.species_id)} photoUrl={p.photo_thumb} label={name} />}
+      title={name}
+      sub={sub.join(" · ")}
+      side={
+        <>
+          {packetCountText(p)}
+          <HintBadge hint={p.hint} />
+        </>
+      }
+    />
+  );
+}
+
+/** A date that may be left out: "Add packed date" until set, then the picker with Remove. */
+function OptionalDate({
+  label,
+  addLabel,
+  value,
+  today,
+  onChange,
+}: {
+  label: string;
+  addLabel: string;
+  value: string;
+  today: string;
+  onChange: (v: string) => void;
+}) {
+  if (!value)
+    return (
+      <button type="button" className="link-button" onClick={() => onChange(today)}>
+        {addLabel}
+      </button>
+    );
+  return (
+    <div className="stack-tight">
+      <DateField label={label} value={value} today={today} onChange={onChange} />
+      <button type="button" className="link-button" onClick={() => onChange("")}>
+        {`${S.fields.remove}: ${label.toLowerCase()}`}
+      </button>
+    </div>
+  );
+}
+
+type Values = {
+  species: string;
+  cultivar: string;
+  source: string;
+  packed: string;
+  bought: string;
+  kind: PacketCountKind;
+  count: string;
+  notes: string;
+};
+
+/**
+ * Add or edit a packet. `compact` (adding one while sowing) asks only what sowing needs; dates, notes and a photo
+ * can be added on the packet later. The species can't change once something was sown from the packet.
+ */
+export function PacketForm({
+  packet,
+  speciesId,
+  compact = false,
+  onDone,
+}: {
+  packet?: PacketView;
+  speciesId?: string;
+  compact?: boolean;
+  onDone: (p: PacketView) => void;
+}) {
+  const create = useCreatePacket();
+  const patch = usePatchPacket(packet?.id ?? "");
+  const species = useSpeciesList();
+  const today = useToday();
+  const initial: Values = {
+    species: packet?.species_id ?? speciesId ?? "",
+    cultivar: packet?.cultivar ?? "",
+    source: packet?.source ?? "",
+    packed: packet?.packed_on ?? "",
+    bought: packet?.bought_on ?? "",
+    kind: packet?.count_kind ?? (compact ? "unknown" : "exact"),
+    count: str(packet?.count),
+    notes: packet?.notes ?? "",
+  };
+  // No species is picked for the grower: a wrong one can't be changed once something is sown from the packet.
+  const speciesOf = (d: Values) => d.species;
+  const countOk = (d: Values) => d.kind === "unknown" || (num(d.count) !== undefined && Number.isInteger(num(d.count)));
+  return (
+    <SaveForm
+      initial={initial}
+      submitLabel={compact ? S.saveCompact : S.save}
+      canSubmit={(d) => speciesOf(d) !== "" && countOk(d)}
+      onSave={(d) => {
+        const body = {
+          species_id: speciesOf(d),
+          count_kind: d.kind,
+          ...(d.kind === "unknown" ? {} : { count: num(d.count)! }),
+        };
+        if (!packet)
+          return create.mutateAsync({
+            ...body,
+            ...(d.cultivar.trim() ? { cultivar: d.cultivar.trim() } : {}),
+            ...(d.source.trim() ? { source: d.source.trim() } : {}),
+            ...(d.notes.trim() ? { notes: d.notes.trim() } : {}),
+            ...(d.packed ? { packed_on: d.packed } : {}),
+            ...(d.bought ? { bought_on: d.bought } : {}),
+          });
+        return patch.mutateAsync({
+          ...body,
+          ...(d.kind === "unknown" ? { count: null } : {}),
+          ...(body.species_id === packet.species_id ? { species_id: undefined } : {}),
+          cultivar: d.cultivar.trim() || null,
+          source: d.source.trim() || null,
+          notes: d.notes.trim() || null,
+          packed_on: d.packed || null,
+          bought_on: d.bought || null,
+        });
+      }}
+      onSaved={(p) => onDone(p as PacketView)}
+      render={(d, set) => (
+        <>
+          <SelectField
+            label={S.fields.species}
+            value={speciesOf(d)}
+            onChange={(sp) => set({ ...d, species: sp })}
+            disabled={!!packet && packet.batches > 0}
+          >
+            {!d.species && (
+              <option value="" disabled>
+                {S.fields.chooseSpecies}
+              </option>
+            )}
+            {species.data?.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.names.common}
+              </option>
+            ))}
+          </SelectField>
+          <TextField label={S.fields.cultivar} value={d.cultivar} onChange={(cultivar) => set({ ...d, cultivar })} />
+          <TextField label={S.fields.source} value={d.source} onChange={(source) => set({ ...d, source })} />
+          {!compact && (
+            <>
+              <OptionalDate
+                label={S.fields.packed}
+                addLabel={S.fields.addPacked}
+                value={d.packed}
+                today={today}
+                onChange={(packed) => set({ ...d, packed })}
+              />
+              <OptionalDate
+                label={S.fields.bought}
+                addLabel={S.fields.addBought}
+                value={d.bought}
+                today={today}
+                onChange={(bought) => set({ ...d, bought })}
+              />
+            </>
+          )}
+          <fieldset className="field segmented-field">
+            <legend className="field-label">{S.fields.howMany}</legend>
+            <div className="segmented">
+              {(["exact", "approx", "unknown"] as const).map((k) => (
+                <label key={k} className="segmented-option">
+                  <input
+                    type="radio"
+                    className="visually-hidden"
+                    name="count-kind"
+                    checked={d.kind === k}
+                    onChange={() => set({ ...d, kind: k })}
+                  />
+                  <span>{S.kinds[k]}</span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+          {d.kind !== "unknown" && (
+            <NumberField
+              label={d.kind === "exact" ? S.fields.countExact : S.fields.countApprox}
+              value={d.count}
+              onChange={(count) => set({ ...d, count })}
+            />
+          )}
+          <small className="muted">{S.kindHint}</small>
+          {!compact && <TextArea label={S.fields.notes} value={d.notes} onChange={(notes) => set({ ...d, notes })} />}
+        </>
+      )}
+    />
+  );
+}

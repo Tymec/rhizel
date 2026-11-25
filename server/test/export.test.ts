@@ -84,6 +84,12 @@ describe("export", () => {
     );
   });
 
+  it("exports seed packets as a table", async () => {
+    const res = await api("GET", "/api/export/seed_packets.csv");
+    expect(res.statusCode).toBe(200);
+    expect(res.body.split("\n")[0]).toContain("count_kind");
+  });
+
   it("csv per table", async () => {
     const res = await api("GET", "/api/export/plants.csv");
     expect(res.statusCode).toBe(200);

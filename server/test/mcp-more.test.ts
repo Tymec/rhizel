@@ -4,6 +4,7 @@ import { activity } from "../src/db/schema.js";
 import { careApi } from "./careHelpers.js";
 import { makeTestApp, type TestApp } from "./helpers.js";
 import { makeKey, mcpClient } from "./mcpClient.js";
+import { oldBatch } from "./packetHelpers.js";
 
 // Reminders, treatments, health scores, room/rack/system/species edits, skipping a task, and the reads
 // that hand out ids for them (get_care, history).
@@ -182,7 +183,8 @@ describe("MCP: more write tools", () => {
     expect(fixed).toMatchObject({ started_at: "2026-11-01T11:00:00.000Z", severity: "medium" });
 
     const v = await vessel(await room(), { kind: "pot", medium: "soil" });
-    const b = await okCall("sow_batch", { vessel_id: v.id, species_id: "selenicereus-undatus", sown_count: 3 });
+    // A batch from before packets: its free-text source can still be corrected.
+    const b = { id: await oldBatch(t, { vessel_id: v.id, species_id: "selenicereus-undatus", sown_count: 3 }) };
     const rows = await added(() =>
       okCall("update_batch", { batch_id: b.id, sown_count: 30, seed_source: "From a fruit" }),
     );

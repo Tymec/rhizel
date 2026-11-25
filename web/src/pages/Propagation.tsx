@@ -7,8 +7,9 @@ import {
   type VesselMedium,
 } from "@rhizel/shared";
 import { type CSSProperties, useState } from "react";
-import { Link } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import { type CareSummary, useCareSummary } from "../api/careQueries";
+import { usePackets } from "../api/packetQueries";
 import { useBatches, useCreateVessel } from "../api/propagationQueries";
 import { useLocations, usePlants, useSpeciesIcons, useSpeciesList, useVessels } from "../api/queries";
 import { useSingleFlight } from "../api/singleFlight";
@@ -16,7 +17,8 @@ import { BatchForm } from "../components/BatchParts";
 import { kindLabel, useDaysSince, useToday } from "../components/care/careWords";
 import { SelectField, TextField } from "../components/fields";
 import { Icon, type IconName } from "../components/icons";
-import { Badge, EmptyBox, Panel } from "../components/kit";
+import { Badge, EmptyBox, Panel, Segmented } from "../components/kit";
+import { PacketForm } from "../components/PacketParts";
 import { PlantIcon } from "../components/PlantIcon";
 import { errorText } from "../components/SaveForm";
 import { Sheet } from "../components/Sheet";
@@ -24,6 +26,7 @@ import { Skeleton } from "../components/Skeleton";
 import { useToast } from "../components/Toast";
 import { strings } from "../strings";
 import { useWide } from "../useWide";
+import { SeedsTab } from "./SeedsTab";
 
 export const VESSEL_ICON: Record<VesselKind, IconName> = {
   cube_tray: "tray",
@@ -69,6 +72,10 @@ function CarePill({ sum }: { sum: CareSummary[string] | undefined }) {
 export function Propagation() {
   const daysSince = useDaysSince();
   const [archived, setArchived] = useState(false);
+  // The tab lives in the URL so back, links and reloads keep it (design: seed stash).
+  const [params, setParams] = useSearchParams();
+  const seeds = params.get("tab") === "seeds";
+  const packets = usePackets();
   const vessels = useVessels(archived ? { include_archived: "true" } : {});
   const locations = useLocations();
   const batches = useBatches({ status: "active" });
@@ -77,7 +84,9 @@ export function Propagation() {
   const iconOf = useSpeciesIcons();
   const wide = useWide();
   const summary = useCareSummary();
-  const [sheet, setSheet] = useState<{ kind: "vessel" } | { kind: "batch"; vesselId: string } | null>(null);
+  const [sheet, setSheet] = useState<
+    { kind: "vessel" } | { kind: "packet" } | { kind: "batch"; vesselId: string } | null
+  >(null);
   const common = (id: string) => species.data?.find((s) => s.id === id)?.names.common ?? id;
   const rooms = locations.data ?? [];
   const ordered = rooms.flatMap((l) =>
@@ -91,104 +100,142 @@ export function Propagation() {
       <header className="page-head">
         <div className="page-head-main">
           <h1>{strings.pages.propagation}</h1>
-          {vessels.data && (
-            <p className="muted">
-              {strings.propagation.summary(active.length, batches.data?.length ?? 0, young.length)}
-            </p>
-          )}
+          {seeds
+            ? packets.data && (
+                <p className="muted">
+                  {strings.packets.summary(
+                    packets.data.length,
+                    packets.data.filter((p) => p.hint === "sow_soon").length,
+                  )}
+                </p>
+              )
+            : vessels.data && (
+                <p className="muted">
+                  {strings.propagation.summary(active.length, batches.data?.length ?? 0, young.length)}
+                </p>
+              )}
         </div>
         {wide ? (
-          <button type="button" className="button-outline" onClick={() => setSheet({ kind: "vessel" })}>
+          <button
+            type="button"
+            className="button-outline"
+            onClick={() => setSheet({ kind: seeds ? "packet" : "vessel" })}
+          >
             <Icon name="plus" size={18} />
-            {strings.propagation.addVessel}
+            {seeds ? strings.packets.addPacket : strings.propagation.addVessel}
           </button>
         ) : (
           <button
             type="button"
             className="square-button"
-            aria-label={strings.propagation.addVessel}
-            onClick={() => setSheet({ kind: "vessel" })}
+            aria-label={seeds ? strings.packets.addPacket : strings.propagation.addVessel}
+            onClick={() => setSheet({ kind: seeds ? "packet" : "vessel" })}
           >
             <Icon name="plus" size={20} />
           </button>
         )}
       </header>
-      {(vessels.error ?? locations.error) && (
-        <p className="form-error">{errorText(vessels.error ?? locations.error)}</p>
-      )}
-      {(!vessels.data || !locations.data) && !vessels.error && !locations.error && <Skeleton kind="cards" rows={2} />}
-      {vessels.data && locations.data && vessels.data.length === 0 && (
-        <EmptyBox icon="propagate" text={strings.propagation.none} />
-      )}
-      <div className="vessel-panels stagger masonry">
-        {ordered.map(({ v, room }, i) => {
-          const vb = batches.data?.filter((b) => b.vessel_id === v.id) ?? [];
-          const vp = young.filter((p) => p.placement?.type === "vessel" && p.placement.vessel_id === v.id);
-          const isActive = v.status === "active";
-          return (
-            <div key={v.id} style={{ "--i": i } as CSSProperties}>
-              <Panel
-                label={v.name}
-                title={
-                  <Link to={`/vessels/${v.id}`} className="vessel-head">
-                    <span className="vessel-tile">
-                      <Icon name={VESSEL_ICON[v.kind]} size={24} />
-                    </span>
-                    <span className="vessel-head-text">
-                      <b className="ellipsis">{v.name}</b>
-                      <small className="muted">
-                        {strings.propagation.vesselMeta(
-                          room,
-                          strings.propagation.kinds[v.kind],
-                          strings.propagation.media[v.medium],
-                        )}
-                      </small>
-                    </span>
-                    <CarePill sum={summary.data?.[`vessel:${v.id}`]} />
-                  </Link>
-                }
-                action={
-                  isActive && (
-                    <button
-                      type="button"
-                      className="text-button"
-                      onClick={() => setSheet({ kind: "batch", vesselId: v.id })}
-                    >
-                      <Icon name="plus" size={16} />
-                      {strings.propagation.newBatch}
-                    </button>
-                  )
-                }
-              >
-                {!isActive && <p className="muted small">{strings.propagation.archived}</p>}
-                {vb.map((b) => (
-                  <BatchCard key={b.id} b={b} common={common(b.species_id)} />
-                ))}
-                {vp.length > 0 && (
-                  <div className="young-row">
-                    {vp.slice(0, 8).map((p) => (
-                      <Link key={p.id} to={`/plants/${p.id}`} aria-label={p.name} title={p.name} className="young-tile">
-                        <PlantIcon icon={iconOf(p.species.id)} photoUrl={p.photo_thumb} label={p.name} />
+      <Segmented
+        label={strings.packets.tabsLabel}
+        value={seeds ? "seeds" : "vessels"}
+        options={[
+          { value: "vessels", label: strings.packets.tabs.vessels },
+          { value: "seeds", label: strings.packets.tabs.seeds },
+        ]}
+        onChange={(t) => setParams(t === "seeds" ? { tab: "seeds" } : {}, { replace: true })}
+      />
+      {seeds && <SeedsTab />}
+      {!seeds && (
+        <>
+          {(vessels.error ?? locations.error) && (
+            <p className="form-error">{errorText(vessels.error ?? locations.error)}</p>
+          )}
+          {(!vessels.data || !locations.data) && !vessels.error && !locations.error && (
+            <Skeleton kind="cards" rows={2} />
+          )}
+          {vessels.data && locations.data && vessels.data.length === 0 && (
+            <EmptyBox icon="propagate" text={strings.propagation.none} />
+          )}
+          <div className="vessel-panels stagger masonry">
+            {ordered.map(({ v, room }, i) => {
+              const vb = batches.data?.filter((b) => b.vessel_id === v.id) ?? [];
+              const vp = young.filter((p) => p.placement?.type === "vessel" && p.placement.vessel_id === v.id);
+              const isActive = v.status === "active";
+              return (
+                <div key={v.id} style={{ "--i": i } as CSSProperties}>
+                  <Panel
+                    label={v.name}
+                    title={
+                      <Link to={`/vessels/${v.id}`} className="vessel-head">
+                        <span className="vessel-tile">
+                          <Icon name={VESSEL_ICON[v.kind]} size={24} />
+                        </span>
+                        <span className="vessel-head-text">
+                          <b className="ellipsis">{v.name}</b>
+                          <small className="muted">
+                            {strings.propagation.vesselMeta(
+                              room,
+                              strings.propagation.kinds[v.kind],
+                              strings.propagation.media[v.medium],
+                            )}
+                          </small>
+                        </span>
+                        <CarePill sum={summary.data?.[`vessel:${v.id}`]} />
                       </Link>
+                    }
+                    action={
+                      isActive && (
+                        <button
+                          type="button"
+                          className="text-button"
+                          onClick={() => setSheet({ kind: "batch", vesselId: v.id })}
+                        >
+                          <Icon name="plus" size={16} />
+                          {strings.propagation.newBatch}
+                        </button>
+                      )
+                    }
+                  >
+                    {!isActive && <p className="muted small">{strings.propagation.archived}</p>}
+                    {vb.map((b) => (
+                      <BatchCard key={b.id} b={b} common={common(b.species_id)} />
                     ))}
-                    <span className="muted small">
-                      {vp.length === 1
-                        ? strings.propagation.oneYoung(vp[0]!.name, daysSince(vp[0]!.acquired_at))
-                        : strings.propagation.youngPlants(vp.length)}
-                    </span>
-                  </div>
-                )}
-                {isActive && vb.length + vp.length === 0 && (
-                  <p className="muted small">{strings.propagation.emptyVessel}</p>
-                )}
-              </Panel>
-            </div>
-          );
-        })}
-      </div>
-      <button type="button" className="link-button" onClick={() => setArchived((a) => !a)}>
-        {archived ? strings.propagation.hideArchived : strings.propagation.showArchived}
-      </button>
+                    {vp.length > 0 && (
+                      <div className="young-row">
+                        {vp.slice(0, 8).map((p) => (
+                          <Link
+                            key={p.id}
+                            to={`/plants/${p.id}`}
+                            aria-label={p.name}
+                            title={p.name}
+                            className="young-tile"
+                          >
+                            <PlantIcon icon={iconOf(p.species.id)} photoUrl={p.photo_thumb} label={p.name} />
+                          </Link>
+                        ))}
+                        <span className="muted small">
+                          {vp.length === 1
+                            ? strings.propagation.oneYoung(vp[0]!.name, daysSince(vp[0]!.acquired_at))
+                            : strings.propagation.youngPlants(vp.length)}
+                        </span>
+                      </div>
+                    )}
+                    {isActive && vb.length + vp.length === 0 && (
+                      <p className="muted small">{strings.propagation.emptyVessel}</p>
+                    )}
+                  </Panel>
+                </div>
+              );
+            })}
+          </div>
+          <button type="button" className="link-button" onClick={() => setArchived((a) => !a)}>
+            {archived ? strings.propagation.hideArchived : strings.propagation.showArchived}
+          </button>
+        </>
+      )}
+      <Sheet open={sheet?.kind === "packet"} title={strings.packets.addTitle} onClose={() => setSheet(null)}>
+        {sheet?.kind === "packet" && <PacketForm onDone={() => setSheet(null)} />}
+      </Sheet>
       <Sheet open={sheet?.kind === "vessel"} title={strings.propagation.addVessel} onClose={() => setSheet(null)}>
         {sheet?.kind === "vessel" && <VesselForm onDone={() => setSheet(null)} />}
       </Sheet>

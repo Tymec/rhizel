@@ -1,16 +1,17 @@
 # Rhizel — Firmware Spec
 
-> Status: DRAFT v0.2. Requirement IDs (`FW-xxx-nn`) are referenced from issues, tests and commits. Safety requirements `WS-*` from [06](06-water-safety.md) are binding on firmware.
+> Status: DRAFT v0.3 (v0.3 adds battery nodes, §2a). Requirement IDs (`FW-xxx-nn`) are referenced from issues, tests and commits. Safety requirements `WS-*` from [06](06-water-safety.md) are binding on firmware.
 
 ## 1. Platform & structure
 
-- PlatformIO, Arduino-ESP32 core 3.x, C++17. **One codebase**, with environments per hardware profile (`env:unit`, `env:rack`, `env:doser`, `env:exchanger`, `env:circulator`, …).
+- PlatformIO, Arduino-ESP32 core 3.x, C++17. **One codebase**, with environments per hardware profile (`env:pot`, `env:unit`, `env:rack`, `env:doser`, `env:exchanger`, `env:circulator`, …).
 - A **profile** declares entities: id, driver, pins/bus, fail-safe state, interlocks.
 - Layered design, so new hardware means a new driver plus a profile:
 
 ```
  profiles/   ─ which entities exist on this board
- drivers/    ─ DS18B20, ADS1115-pH, ADS1115-EC, XKC level, leak probe, SHT4x, DS3231,
+ drivers/    ─ DS18B20, ADS1115-pH, ADS1115-EC, XKC level, float/reed level, capacitive moisture,
+               VEML7700, battery gauge, RGB status LED (ULP), leak probe, SHT4x, DS3231,
                smart-plug proxy (Shelly RPC and/or Tasmota HTTP, per plug model), MOSFET pump, peristaltic channel, flow meter, safety bus, buzzer
  core/       ─ entity registry, scheduler, interlock engine, job runner, config store (NVS),
                calibration engine, MQTT protocol, provisioning, OTA, time
@@ -26,11 +27,23 @@
 | FW-BOOT-02 | Node ID = `rz-<role>-<last 3 MAC bytes hex>`. It never changes. |
 | FW-BOOT-03 | On every MQTT connect: publish `meta` (retained) and `status=online`. The LWT is `offline`. |
 | FW-BOOT-04 | Report the boot reason as an event. |
-| FW-BOOT-05 | **Self-check before arming** (WS-STP-06). Every safety sensor reads valid and the bus is healthy, otherwise the node stays in `SAFE_HOLD`: water movers are inhibited and the node reports why. |
-| FW-NET-01 | Reconnect with backoff 1 s → 60 s. Safety and schedules never depend on connectivity. |
+| FW-BOOT-05 | **Self-check before arming** (WS-STP-06). Every safety sensor reads valid and the bus is healthy, otherwise the node stays in `SAFE_HOLD`: water movers are inhibited and the node reports why. On the core board (01 §1a) the self-check also reads the **carrier ID**: an ID that doesn't match the build profile → `SAFE_HOLD` with a `fault` (`carrier_mismatch`). |
+| FW-NET-01 | Reconnect with backoff 1 s → 60 s. Safety and schedules never depend on connectivity. Battery nodes don't retry: FW-PWR-01. |
 | FW-TIME-01 | NTP. The POSIX TZ string comes from provisioning (FW-BOOT-01) or `config/desired` (`tz`); e.g. `CET-1CEST,M3.5.0,M10.5.0/3`. The rack node falls back to DS3231. Without valid time, scheduled water-mover jobs don't run. |
 | FW-OTA-01 | v1: ArduinoOTA with password. v2: server-pushed HTTP OTA. Dual partitions with rollback if MQTT isn't reached within 120 s. **OTA is refused while a job is running.** |
 | FW-WDT-01 | Task watchdog. On reset every water mover is OFF (hardware pull-downs). |
+
+## 2a. Battery nodes (pot node, 01 §2a)
+
+A battery node spends almost all its time in deep sleep. It is never connected between wakes, so it only acts on **retained** topics (`config/desired`); non-retained `cmd` and `set` reach it only while it is awake (setup mode or on USB power).
+
+| ID | Requirement |
+|---|---|
+| FW-PWR-01 | **Wake cycle:** wake → sensor rail on → read every entity → rail off → connect (saved channel + BSSID; static IP optional; **give up after ~10 s**, keep the readings with their time and send them at the next successful wake) → publish states → read retained `config/desired` and apply it → publish `status=asleep` with the next wake time → disconnect cleanly → deep sleep. A clean disconnect doesn't fire the LWT; the server judges liveness from the interval (04 §4). The interval is `intervals.report_s`: default **10 800 s (3 h)**, allowed **60 s – 86 400 s**. A value outside it is rejected (`config_rejected`, `out_of_range`), and the firmware clamps to the range whatever it receives, so a bad value can never put the node to sleep for longer than a day. Time: NTP at most once a day (FW-TIME-01); the 32 kHz crystal keeps it between syncs. |
+| FW-PWR-02 | **Wake sources:** the timer; the **button** (short press = the preset's button action, e.g. "just watered", plus an immediate publish; hold 3 s = **setup mode**, awake and connected for 5 min to take `cmd`, config and OTA; hold 10 s = re-provision as on every node, 01 §1); **USB power** (VBUS sense): the node stays awake and connected while powered; and optionally a **level switch** on a port, re-armed for the opposite level before each sleep, so a level change is reported when it happens. Quiet-hours boundaries are scheduled timer wakes (FW-PWR-03). |
+| FW-PWR-03 | **Status light while asleep:** the ULP coprocessor blinks the RGB LED (~20 ms every 5 s) in the colour of the current attention state, while the main CPU sleeps. It blinks **until addressed**, meaning until the cause is dealt with, never muted (05 M5): the button's preset action (e.g. "just watered" logs the care), the condition clearing at a later reading, or an `attention_ack` in `config/desired` (03 §3) that the server sets when the matching care task is done in the app, picked up at the next wake. If a later reading still shows the condition (e.g. the soil is still dry after "just watered"), the blink starts again. The node schedules extra timer wakes at the start and end of quiet hours (time kept by the 32 kHz crystal) to stop and restart the blink. Battery nodes have no safety states, so nothing on them overrides quiet hours. |
+| FW-PWR-04 | **Battery:** read the cell once per wake (divider switched on only for the reading) and publish `battery` (%, V). At empty (below ~3.4 V at rest) the node publishes once and then sleeps with no timer until USB power wakes it, to protect the cell. |
+| FW-PWR-05 | **OTA on battery** only while on USB power or in setup mode with the battery ≥ 50 %. Never on a timer wake. |
 
 ## 3. Sampling & publishing
 
@@ -43,6 +56,7 @@
 | `room_climate` | 30 s | — | 60 s + VPD |
 | `flow_*` | pulse counter | 1 s window | 5 s while running |
 | proxied smart plug | 10 s poll | — | on change + 60 s |
+| battery-node entities (`soil_moisture`, `climate`, `light`, `water_temp`, `level_*`, `battery`) | once per wake (FW-PWR-01) | moisture: median of 5 reads | every wake; a level switch set up as a wake source also publishes on change |
 
 Every value carries a quality flag: `ok`, `warming_up`, `uncalibrated`, `stale`, `out_of_range`, `fault`, `test`.
 
@@ -106,7 +120,7 @@ Every value carries a quality flag: `ok`, `warming_up`, `uncalibrated`, `stale`,
 | FW-SAFE-05 | Test mode auto-expires after 10 min. |
 | FW-SAFE-06 | Maintenance mode (WS-MNT-*) is run by the node that owns the tray probes, which is always the rack node (every tray and T2-containment probe is wired to it, WS-MNT-01). Addon-internal leak sensors are never in a maintenance scope. The timer runs locally and is stored in NVS, so a reboot can't leave a tray muted with no expiry. |
 | FW-SAFE-07 | Bus latching follows WS-BUS-05: members latch only their own sources. The master latches every trip it sees while supplying the loop, persists the latch in NVS, and re-powers the loop after boot only if no latch is stored. After re-powering following an ack, a loop that a member still holds low shows TRIPPED but does not latch the master again; the master latches again only on a new trip after the loop has been healthy. **Exception:** a trip from a tray in maintenance mode is latched by neither the source nor the master; it clears once the probe reads dry for ≥ 10 s (WS-MNT-02). |
-| FW-SAFE-08 | Cap raises (WS-STP-02) are held as *pending* until the node's **external button** (GPIO27, 01 §1) is pressed within 60 s. Lowering applies immediately. |
+| FW-SAFE-08 | Cap raises (WS-STP-02) are held as *pending* until the node's **external button** (GPIO27 on DevKit builds, the core button on the core board; 01 §1, §1a) is pressed within 60 s. Lowering applies immediately. |
 | FW-SAFE-09 | Lights (rack node): only a **floor-sentinel** trip turns the light plugs off. When the trip clears, every light group returns to its schedule (on if inside the photoperiod). |
 | FW-SAFE-10 | The rack node learns its rack members from a `rack_peers` list in its `config/desired` (the server derives it from the rack assignment) and subscribes to their `job/+` topics (03 §1 ACL) and **refuses OTA and planned reboots while any of them reports a job in state `running`** (WS-BUS-06). Until it has that list, it refuses while it sees any retained `running` message on `rhizel/+/job/+`. Either way it ignores `running` jobs from nodes whose `status` is `offline` (stale retained jobs). |
 

@@ -5,6 +5,7 @@ names:
   latin: Selenicereus undatus
 kind: soil
 icon: cactus
+seed_life_years: 1
 stages: [germinating, seedling, growing, flowering, fruiting]
 profiles:
   default:

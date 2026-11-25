@@ -1,20 +1,50 @@
 # Rhizel — Hardware Spec
 
-> Status: DRAFT v0.2. Part numbers are recommendations. Anything marked ⚠ needs bench verification. Water-safety hardware requirements live in [06](06-water-safety.md); this doc implements them.
+> Status: DRAFT v0.3 (v0.3 adds the core board + carriers, §1a, and the battery pot node, §2a). Part numbers are recommendations. Anything marked ⚠ needs bench verification. Water-safety hardware requirements live in [06](06-water-safety.md); this doc implements them.
 
 ## 1. Common to all nodes
 
 | Item | Spec |
 |---|---|
-| MCU | ESP32-WROOM-32E DevKitC (or ESP32-S3 DevKitC-1). Must have ≥ 4 MB flash for dual OTA partitions. |
-| Carrier | Screw-terminal breakout shield or a custom carrier PCB later. No dupont wires in the final build. |
-| Power | 5 V low voltage only, from one shared 5 V supply on the rack (or individual USB chargers). **No 230 V inside any Rhizel enclosure** (D8). Water-mover nodes get 12 V DC plus a buck converter to 5 V. |
-| Status indicator | WS2812 LED, **required on every node from M5** (the status light, 05 M5). Until then, phase-1 unit nodes use the DevKit's onboard LED and the web UI. |
-| Button | The DevKit's **BOOT button (GPIO0)** works as the user button after boot (short = ack, 10 s = re-provision). An **external button on GPIO27** (on the enclosure or mounted outside it) is **required on every node with a safety-bus port** (rack, satellite, circulator, doser, exchanger): it acks a latched trip locally (WS-BUS-07) and confirms cap raises (FW-SAFE-08). On the rack node it also does the maintenance double-press. Optional on phase-1 unit nodes. |
+| MCU | **Core board** (§1a) with an **ESP32-S3-MINI-1** module (≥ 4 MB flash for dual OTA partitions). Bench builds and phase-1 unit nodes may use an ESP32-WROOM-32E DevKitC (pinout §2–3) until the core board exists. |
+| Carrier | The core board plugs onto a **carrier** per role (§1a). Until then: a screw-terminal breakout shield. No dupont wires in the final build. |
+| Power | Low voltage only: 5 V from one shared 5 V supply on the rack (or individual USB chargers), or a **LiPo cell** on battery pot nodes (§2a). **No 230 V inside any Rhizel enclosure** (D8). Water-mover nodes get 12 V DC plus a buck converter to 5 V. |
+| Status indicator | Status light, **required on every node from M5** (05 M5). On the core board it's a **discrete RGB LED** on three RTC GPIOs, so the ULP coprocessor can blink it while the main CPU sleeps (§2a, FW-PWR-03). No WS2812 on the core: one draws ~0.6 mA even when dark. Until the core board exists, phase-1 unit nodes use the DevKit's onboard LED (or a WS2812, pinout §2.4) and the web UI. |
+| Button | On the core board: its own button on an RTC GPIO (§1a). On DevKit builds: the DevKit's **BOOT button (GPIO0)** works as the user button after boot (short = ack, 10 s = re-provision). An **external button on GPIO27** (on the enclosure or mounted outside it) is **required on every node with a safety-bus port** (rack, satellite, circulator, doser, exchanger): it acks a latched trip locally (WS-BUS-07) and confirms cap raises (FW-SAFE-08). On the rack node it also does the maintenance double-press. Optional on phase-1 unit nodes. |
 | ADC | **ADS1115** at **3.3 V**, I²C, 0x48. The internal ADC is not used for chemistry. |
 | Safety bus port | **Required on nodes with a water mover or a leak or overflow sensor** (rack, satellite, circulator, doser, exchanger): 2 × GX12-3 with an opto-isolated reader (PC817) + a **PhotoMOS trip switch** (pinout §4; a plain PC817 can't reliably sink the loop current) (06 §4.2). Phase-1 unit nodes leave it out (GPIO 13/35 reserved). **A unit node fitted with a leak probe must also fit the bus port and the external button.** Otherwise its probe is wired to the rack node instead. |
 | Probe connectors | **Default: none.** Probes run through cable glands to screw terminals, and a container is detached by sliding its probes out of the lid holders. GX12 plugs are an optional upgrade. |
-| Enclosure | Junction box (IP54+), mounted **above the water lines** of the shelf it serves, glands facing down (drip loops on every cable) |
+| Enclosure | Junction box (IP54+), mounted **above the water lines** of the shelf it serves, glands facing down (drip loops on every cable). Pot nodes have their own printed case (§2a). |
+
+## 1a. Core board + carriers
+
+One small **core board** is made in quantity and used by every role. Role-specific hardware lives on a **carrier** board that the core plugs onto through pin headers. A pot node (§2a) is a core board on its own, with a battery.
+
+| On the core board | Spec |
+|---|---|
+| MCU | ESP32-S3-MINI-1 module (not a DevKit). The S3, not the C3: a carrier needs more free GPIOs than the C3 has. |
+| USB-C | Power, charging and flashing (native USB). VBUS goes through a divider to an RTC GPIO, so **plugging in wakes the node** (FW-PWR-02). |
+| Battery section *(fitted on pot nodes only)* | LiPo charger with an **NTC input** on the cell (TP4056 class with its TEMP pin used, or a power-path charger such as the BQ24074): no charging above ~45 °C, which a case in direct sun can reach. Only cells with a built-in protection circuit (PCM). |
+| Regulator | Low-quiescent LDO, **≤ 5 µA idle, ≥ 500 mA** (ME6211, RT9080 or HT7833 class). Never an AMS1117 (~5 mA idle). 220–470 µF bulk capacitor at the module for the Wi-Fi current peaks. |
+| Battery reading | Divider from the cell to an ADC1 pin, switched on only while reading (FW-PWR-04). |
+| 32.768 kHz crystal | Keeps time in deep sleep for quiet hours and scheduled wakes (FW-PWR-03). |
+| Status light | Discrete RGB LED (common cathode, high-efficiency, a few mA per colour) on 3 RTC GPIOs. |
+| Button | On an RTC GPIO, so it wakes the node. It is the node's user button **and** its external button (§1). The button line is on the carrier header, so a carrier build wires a panel button on the enclosure in parallel. |
+| Sensor ports | **2 × JST-PH 4-pin** and **1 × Qwiic/STEMMA QT** (JST-SH 4-pin, I²C), below. Every pot sensor plugs in here, so nodes are interchangeable and new sensors need no new board. |
+| Switched sensor rail | One high-side switch powers every port and the Qwiic port only during a reading. |
+| Carrier header | 3V3, 5 V in (VIN, diode-ORed with USB VBUS so neither back-feeds the other), GND, I²C, the button line, a carrier-ID analog pin, one spare analog pin and 7 direct GPIOs (pinout §6). |
+
+**Sensor ports (JST-PH 4-pin):** `1` switched 3V3 · `2` GND · `3` A · `4` B. A and B are taken from **GPIO 1–10**, the S3 pins that are ADC-capable and RTC GPIOs at once, so any port takes any sensor: a capacitive moisture probe on A, a DS18B20 on B (4.7 kΩ pull-up on the board), a float switch on A or B. A level switch can also wake the node when it changes (FW-PWR-02), with a ≥ 1 MΩ pull-up so a closed switch draws ~3 µA. The Qwiic port follows the standard pinout (GND, 3V3, SDA, SCL) on the same I²C bus as any built-in sensors.
+
+**Carriers.** The core is the same everywhere; the carrier makes the role:
+
+| Carrier | Adds |
+|---|---|
+| none (pot node) | Battery section fitted, built-in SHT40 + VEML7700 (§2a) |
+| `unit` (DWC, Eurobox) | 5 V for the PH-4502C and XKC-Y25, ADS1115, pH divider, EC supply gate, the isolation option (§2), safety-bus port (reserved, §1), and its own **level connectors** for the two XKC-Y25 (5 V supply, output pulled up to 3.3 V into header GPIOs): the core's ports carry only 3.3 V. The DS18B20 uses a core port. |
+| `rack`, tower/`circulator`, `doser`, `exchanger` (later) | Their §3–4 parts: safety bus, buzzer, dimming, 12 V buck, MOSFET pump outputs with the hardware AND interlock. A carrier that needs more outputs than the header has puts slow ones on I²C (e.g. a PCA9685 for the dimming PWM). **Safety-bus sense/trip and pump gates always use direct GPIOs.** |
+
+Each carrier has an **ID resistor** on the carrier-ID pin. The firmware profile is still chosen at build time (D5). At boot the node checks the ID against its profile, and a mismatch → `SAFE_HOLD` with a fault (FW-BOOT-05), so an image can't drive a carrier it wasn't built for.
 
 ## 2. Unit node — one per reservoir
 
@@ -39,6 +69,44 @@
 **pH/EC interference ⚠:** switching the EC board off may not be enough. Its electrodes, and a grounded DS18B20 sheath, can still give the solution a path to the shared ground, which shifts the pH reference. Test this at M1. If pH wanders, isolate the pH front end (isolated 5 V DC-DC + an I²C isolator such as the ISO1540, or an isolated pH board).
 
 **Probe placement:** pH, EC and temperature probes ≥ 10 cm apart, held in a lid-mounted probe holder (no cable glands below the waterline). Air stones not directly under the pH bulb.
+
+## 2a. Pot node — one per pot (battery)
+
+A core board (§1a) on its own, with a LiPo cell, in a small printed case. It serves the passive types: `soil_pot`, `hydroculture` (LECA), `kratky` and `water_culture` (07 §2). It moves no water and has no safety-bus port, so it never changes a system's water-risk level. pH and EC are **not** pot-node sensors: a passive container that needs them gets a unit node (§2), because the chemistry front end needs 5 V, warm-up time, a wet probe and regular calibration, which a battery node can't give.
+
+**Built-in sensors** (in or on the case, not plugged in):
+
+| Entity | Part | Notes |
+|---|---|---|
+| `climate` | SHT40, I²C | In its **own vented pocket**, separated from the electronics (mill slots around it in the PCB), vent facing down. Inside a closed case it would read the case's heat and trapped moisture. |
+| `light` | VEML7700, I²C (lux) | Behind a clear window facing up, at a fixed angle that's the same on every node. Lux is a rough stand-in for plant light, good for "too dark" and "too much sun"; a rim-mounted node sits below the leaves and reads low. |
+| `battery` | Cell divider (§1a) | %, V. `battery_low` alert at 20 % (04 §4). |
+
+**Sensors per medium** (plugged into the ports; the preset chosen at adoption says what each one means):
+
+| Medium | Port A | Port B | What the app does with it |
+|---|---|---|---|
+| Soil | Capacitive moisture probe (v1.2 type), sensor-rail powered, edges sealed | *(optional)* DS18B20 soil temperature | Watering task becomes "water when dry" (05 MG). Dry/wet calibration per probe, done in setup mode (FW-PWR-02) and stored on the node; uncalibrated values are published as `uncalibrated` (FW-CHEM-05). Buy probes from 2–3 sellers and keep the ones that read stably: many clones have the wrong regulator or a missing resistor. |
+| Hydroculture (LECA) | `level_min` from the pot's own **float indicator**: a small magnet (e.g. 3 × 2 mm neodymium) on top of the indicator rod, a reed switch or a µA hall switch (e.g. DRV5032) on the outside of the indicator tube at the rod's MIN height | — | "Reached MIN at 14:20" → the refill task is due after the pot's rest days (04 §4a). Nothing new in the water or the gap between the pots. Measure the rod's travel per pot first ⚠. |
+| Kratky | `level_roots_dry`: float switch at the roots-dry mark | DS18B20 water temperature | Refill task due now. Warm still water is the main root-rot risk, so water temperature gets the Q6 alert bands. |
+| Water culture (jar, vase) | `level_top_up`: float switch at the top-up line | DS18B20 water temperature | Top-up task. The water change stays a time-based care task. |
+
+**Level sensing on pot nodes uses float switches** (reed type, zero power, works at 3.3 V), not the XKC-Y25: the XKC needs 5–24 V, which a LiPo can't give without a boost converter. The roots, biofilm and air-stone bubbles that make floats unreliable in DWC (D13) don't apply to passive pots, so floats are fine here. DWC and every other unit-node vessel keep the XKC-Y25 (§2). Pot-node floats have their own entity names (`level_min`, `level_roots_dry`, `level_top_up`), not `level_low`/`level_critical`, so they make care tasks due and never raise the `level_low`/`level_critical` alerts (04 §4, 06 WS-DET-04).
+
+**Case and mounting.** A printed case (PETG or ASA: PLA softens in sun) with **one back plate and swappable mounts**: a rim clip (2–3 sizes, or sprung, for 2–10 mm rims), a pole/support clip (C-clip or a strap slot for 8–30 mm stakes and moss poles), a **stake** that carries the case and runs the probe cable down into the pot, and a replaceable tape pad (VHB, for smooth pots only). The light window must not be blocked by the mount.
+
+**Splash-proof, not waterproof** (≈ IPX4). The case never touches water, but watering splashes, misting and 60–80 % RH reach it: nothing open on top (the light window glued or press-fit, the top edge overhanging like a roof); USB-C (with a rubber flap), the probe cable (with a drip loop) and the SHT40 vent face down; a small drain hole at the lowest point; conformal coating on the PCB, except the SHT40, the light window and the connectors.
+
+**Battery life** (flat LiPo pouch, 80 % of capacity usable before brown-out under Wi-Fi peaks; 0.05–0.1 mAh per wake with fast reconnect, ~25 µA asleep including the ULP status blink):
+
+| Cell | Size, about | Every 1 h | Every 3 h (default) |
+|---|---|---|---|
+| 150 mAh | 30 × 20 × 4 mm | 1.5–2.5 months | 3–5 months |
+| 300 mAh | 35 × 20 × 5 mm | 3–5 months | 7–10 months |
+| 500 mAh | 40 × 30 × 5 mm | 5–8 months | about 1 year |
+| 1000 mAh | 50 × 34 × 6 mm | 10–18 months | 1.5+ years (self-discharge) |
+
+Recommended: **300–500 mAh at the 3 h default**. Weak Wi-Fi (retries) can double the energy per wake. ⚠ Measure the real per-wake charge and sleep current on the bench and correct this table.
 
 ## 3. Rack node — one per rack (no mains)
 

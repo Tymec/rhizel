@@ -14,6 +14,7 @@ import type { Db, Executor } from "../db/client.js";
 import { applyMigrations, currentMigration, dropAppSchema } from "../db/migrate.js";
 import * as s from "../db/schema.js";
 import { ConflictError, HttpError } from "../errors.js";
+import { fillSeedLife } from "../species/sync.js";
 import { DATA_ENTRY, MANIFEST_ENTRY, PHOTOS_PREFIX } from "./archive.js";
 import { BACKUP_TABLES, type BackupData } from "./data.js";
 import type { BackupLock } from "./lock.js";
@@ -389,6 +390,8 @@ export async function restoreBackup(db: Db, config: Config, lock: BackupLock, fi
           await applyMigrations(tx, manifest.migration + 1, current);
           for (const l of local) await insertRows(tx, l.table, l.table, l.rows, { pk: l.pk, mode: "nothing" });
         }
+        // A backup from before seed life (or with built-ins edited back then) gets it from the built-in files.
+        await fillSeedLife(tx, config.speciesDir);
         const missing = await setUpAgain(tx);
         await record(tx, {
           action: "backup.restore",

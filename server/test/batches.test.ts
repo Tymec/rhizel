@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { plant } from "../src/db/schema.js";
 import { makeTestApp, type TestApp } from "./helpers.js";
+import { packetFor } from "./packetHelpers.js";
 
 let t: TestApp;
 let room: string;
@@ -30,14 +31,13 @@ async function ok(method: "GET" | "POST" | "PATCH", url: string, payload?: unkno
   expect(res.statusCode, res.body).toBe(status);
   return res.json();
 }
-const sow = (extra: object = {}) =>
+const sow = async (extra: object = {}) =>
   ok(
     "POST",
     "/api/seed-batches",
     {
       vessel_id: tray,
-      species_id: "capsicum-annuum",
-      cultivar: "Kalocsai",
+      packet_id: await packetFor(t, "capsicum-annuum", { cultivar: "Kalocsai" }),
       sown_at: "2026-03-01",
       sown_count: 10,
       ...extra,
@@ -69,16 +69,22 @@ describe("seed batches", () => {
     expect((await ok("GET", `/api/seed-batches?vessel_id=${tray}`)).map((x: { id: string }) => x.id)).toContain(b.id);
   });
 
-  it("rejects an archived vessel or unknown species", async () => {
+  it("rejects an archived vessel or a missing packet", async () => {
     const old = await ok("POST", "/api/vessels", { location_id: room, name: "Old", kind: "jar", medium: "water" }, 201);
     await ok("PATCH", `/api/vessels/${old.id}`, { status: "archived" });
+    const packet_id = await packetFor(t, "capsicum-annuum");
+    expect((await api("POST", "/api/seed-batches", { vessel_id: old.id, packet_id, sown_count: 5 })).statusCode).toBe(
+      400,
+    );
     expect(
-      (await api("POST", "/api/seed-batches", { vessel_id: old.id, species_id: "capsicum-annuum", sown_count: 5 }))
-        .statusCode,
-    ).toBe(400);
-    expect(
-      (await api("POST", "/api/seed-batches", { vessel_id: tray, species_id: "nope", sown_count: 5 })).statusCode,
-    ).toBe(400);
+      (
+        await api("POST", "/api/seed-batches", {
+          vessel_id: tray,
+          packet_id: "00000000-0000-4000-8000-000000000000",
+          sown_count: 5,
+        })
+      ).statusCode,
+    ).toBe(404);
   });
 
   it("tracks counts and germination", async () => {

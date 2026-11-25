@@ -18,6 +18,7 @@ export const EXPORT_TABLES = {
   commissioning: { table: s.commissioning },
   system_log: { table: s.systemLog },
   vessels: { table: s.vessel },
+  seed_packets: { table: s.seedPacket },
   seed_batches: { table: s.seedBatch },
   batch_counts: { table: s.batchCount },
   plants: { table: s.plant },

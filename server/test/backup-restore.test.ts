@@ -34,8 +34,18 @@ async function seedEverything() {
   const sys = await a.tote(loc);
   await post(`/api/systems/${sys.id}/leak-test`, { own_alarm: true });
   const vessel = await a.vessel(loc);
-  const batch = await post("/api/seed-batches", { vessel_id: vessel.id, species_id: "capsicum-annuum", sown_count: 6 });
+  const annuum = await post("/api/packets", { species_id: "capsicum-annuum", count_kind: "unknown" });
+  const batch = await post("/api/seed-batches", { vessel_id: vessel.id, packet_id: annuum.id, sown_count: 6 });
   await post(`/api/seed-batches/${batch.id}/counts`, { sprouted: 4, alive: 4 });
+  const packet = await post("/api/packets", {
+    species_id: "capsicum-chinense",
+    cultivar: "Habanada",
+    packed_on: "2025-03-01",
+    count_kind: "exact",
+    count: 8,
+  });
+  await post("/api/seed-batches", { vessel_id: vessel.id, packet_id: packet.id, sown_count: 5 });
+  await addPhoto(src, packet.id, "packet", "packet");
   const mother = await a.plant({ type: "site", id: sys.sites[0]!.id }, { name: "Mother" });
   const child = await a.plant(null, { name: "Cutting", origin: "cutting", parent_plant_id: mother.id });
   await post(`/api/plants/${mother.id}/stage`, { stage: "flowering" });
