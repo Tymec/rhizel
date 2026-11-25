@@ -318,6 +318,7 @@ const AGAIN_LINKS = {
   push: "/settings/notifications",
   heartbeat: "/settings/notifications",
   keys: "/settings/assistants",
+  node_logins: "/settings/nodes",
 } as const;
 
 function Restored({ report, tz }: { report: RestoreReport; tz: string }) {

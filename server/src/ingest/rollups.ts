@@ -1,15 +1,20 @@
 import { sql } from "drizzle-orm";
-import type { Db } from "../db/client.js";
+import type { Executor } from "../db/client.js";
 
 /** How far back each run looks again, so buffered readings a battery node sends late are folded in. */
-const LOOKBACK = "24 hours";
+const LOOKBACKS = ["24 hours", "31 days"] as const;
 
 /**
  * 5-minute averages from the raw samples and hourly ones from those, for closed buckets only (design §3); every
  * run redoes the last day, so it's safe to repeat. Values that are only a quality (no number) don't count.
  */
-export async function rollUp(db: Db, now: Date): Promise<{ m5: number; h1: number }> {
+export async function rollUp(
+  db: Executor,
+  now: Date,
+  opts: { lookback?: (typeof LOOKBACKS)[number] } = {},
+): Promise<{ m5: number; h1: number }> {
   const at = now.toISOString();
+  const LOOKBACK = opts.lookback ?? LOOKBACKS[0];
   const m5 = (await db.execute(sql`
     INSERT INTO sample_5m (bucket, node_id, entity_id, avg, min, max, n)
     SELECT time_bucket('5 minutes', time) AS b, node_id, entity_id, avg(value), min(value), max(value), count(value)
