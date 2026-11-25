@@ -107,5 +107,6 @@ export const propagation = {
     takeOut: "Take out of its place",
     moveTo: (label: string) => `Move to ${label}`,
     noRooms: "Add a room on Places first.",
+    emptyRoom: "No systems or vessels in this room yet.",
   },
 } as const;

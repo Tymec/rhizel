@@ -5,11 +5,13 @@ import { Link } from "react-router";
 import { useCareSummary } from "../api/careQueries";
 import { useLocations, usePlants, useSpeciesIcons, useSystems } from "../api/queries";
 import { useDaysSince } from "../components/care/careWords";
-import { Badge, Card, GroupHeader, PageTitle, Row } from "../components/kit";
+import { Icon } from "../components/icons";
+import { Badge, Card, EmptyBox, GroupHeader, Row } from "../components/kit";
 import { PlantIcon } from "../components/PlantIcon";
 import { errorText } from "../components/SaveForm";
 import { normalize } from "../search";
 import { strings } from "../strings";
+import { useWide } from "../useWide";
 import { ModifierBadges } from "./plant/modifiers";
 
 /** Where a plant sits, as a group key and a plain-words spot. */
@@ -28,6 +30,7 @@ export function whereOf(p: PlantView, systems: Map<string, SystemView>) {
 }
 
 export function Plants() {
+  const wide = useWide();
   const daysSince = useDaysSince();
   const plants = usePlants({ status: "all" });
   const systems = useSystems();
@@ -65,25 +68,61 @@ export function Plants() {
 
   return (
     <section className="page stack">
-      <PageTitle title={strings.pages.plants} aside={strings.plants.growing(alive.length)} />
-      <div className="header-actions">
-        <Link to="/plants/new" className="button-main as-link">
-          {strings.plants.add}
-        </Link>
-        <Link to="/plants/import" className="button-soft as-link">
-          {strings.plants.bulkAdd}
-        </Link>
+      <header className="page-head">
+        <div className="page-head-main">
+          <h1>{strings.pages.plants}</h1>
+          {plants.data && <p className="muted">{strings.plants.growing(alive.length)}</p>}
+        </div>
+        <div className="page-head-actions">
+          {wide ? (
+            <>
+              <Link to="/plants/import" className="button-outline">
+                {strings.plants.bulkAdd}
+              </Link>
+              <Link to="/plants/new" className="button-primary as-link">
+                <Icon name="plus" size={18} />
+                {strings.plants.add}
+              </Link>
+            </>
+          ) : (
+            <>
+              <Link to="/plants/import" className="pill-link">
+                {strings.plants.bulkAdd}
+              </Link>
+              <Link to="/plants/new" className="square-button" aria-label={strings.plants.add}>
+                <Icon name="plus" size={20} />
+              </Link>
+            </>
+          )}
+        </div>
+      </header>
+      <div className="plants-toolbar">
+        <div className="search-field">
+          <Icon name="search" size={17} />
+          <input
+            type="search"
+            className="search-input"
+            placeholder={strings.plants.search}
+            aria-label={strings.plants.search}
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+          {query && (
+            <button
+              type="button"
+              className="icon-button search-clear"
+              aria-label={strings.actions.close}
+              onClick={() => setQuery("")}
+            >
+              <Icon name="close" size={15} />
+            </button>
+          )}
+        </div>
       </div>
-      <input
-        type="search"
-        className="search-input"
-        placeholder={strings.plants.search}
-        aria-label={strings.plants.search}
-        value={query}
-        onChange={(e) => setQuery(e.target.value)}
-      />
       {plants.error && <p className="form-error">{errorText(plants.error)}</p>}
-      {plants.data && all.length === 0 && <p className="muted">{strings.plants.none}</p>}
+      {plants.data && all.length === 0 && (
+        <EmptyBox icon="plants" text={strings.plants.none} to="/plants/new" link={strings.plants.add} />
+      )}
       {q && matches.length === 0 && <p className="muted">{strings.plants.noMatch(query.trim())}</p>}
       <div className="stack stagger masonry">
         {[...groups.entries()].map(([key, g], i) => (

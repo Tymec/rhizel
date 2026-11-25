@@ -77,12 +77,13 @@ const PLANT: Record<PlantIconName, string> = {
     '<path d="M12 20v-8"/><path d="M12 12C12 8 9 6 5 6c0 4 3 6 7 6z"/><path d="M12 10.5c0-3 2-5.2 6-5.2 0 3-2 5.2-6 5.2z"/><path d="M7 20h10"/>',
 };
 
-function Svg({ paths, size, stroke }: { paths: string; size: number; stroke: number }) {
+function Svg({ paths, size, stroke, className }: { paths: string; size: number; stroke: number; className?: string }) {
   return (
     <svg
       viewBox="0 0 24 24"
       width={size}
       height={size}
+      className={className}
       fill="none"
       stroke="currentColor"
       strokeWidth={stroke}
@@ -96,8 +97,8 @@ function Svg({ paths, size, stroke }: { paths: string; size: number; stroke: num
   );
 }
 
-export function Icon({ name, size = 22 }: { name: IconName; size?: number }) {
-  return <Svg paths={UI[name]} size={size} stroke={1.8} />;
+export function Icon({ name, size = 22, className }: { name: IconName; size?: number; className?: string }) {
+  return <Svg paths={UI[name]} size={size} stroke={1.8} className={className} />;
 }
 
 export function PlantGlyph({ name, size = 26 }: { name: PlantIconName; size?: number }) {

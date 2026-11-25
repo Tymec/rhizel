@@ -146,7 +146,6 @@ function PlantPage({ p, species }: { p: PlantView; species?: SpeciesView }) {
                   </button>
                 )}
                 <Action icon="note" label={strings.plant.tiles.note} onClick={() => setSheet("note")} />
-                <Action icon="photo" label={strings.plant.tiles.photo} onClick={() => setSheet("photo")} />
                 <Action icon="health" label={strings.plant.tiles.health} onClick={() => setSheet("health")} />
                 {alive && !display && (
                   <Action icon="stage" label={strings.plant.tiles.stage} onClick={() => setSheet("stage")} />
@@ -188,9 +187,15 @@ function PlantPage({ p, species }: { p: PlantView; species?: SpeciesView }) {
             </div>
           </header>
           <div className="chips">
-            {!display && <span className="chip-pill">{strings.stages[stage] ?? stage}</span>}
+            {!display && <span className="chip-pill chip-soft">{strings.stages[stage] ?? stage}</span>}
             {!display && <span className="chip-pill">{strings.plant.dayN(daysSince(p.acquired_at))}</span>}
-            <span className="chip-pill">{where}</span>
+            {placeLink ? (
+              <Link to={placeLink} className="chip-pill chip-link">
+                {where}
+              </Link>
+            ) : (
+              <span className="chip-pill">{where}</span>
+            )}
             {!alive && <Badge tone="plain">{strings.plants.endStatus[p.status as EndStatus]}</Badge>}
             {alive && <ModifierChips p={p} onSettling={() => setSheet("settling")} />}
           </div>

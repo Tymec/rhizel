@@ -20,10 +20,13 @@ type Props = {
   footer?: ReactNode;
 };
 
+const FOCUSABLE =
+  'a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])';
+
 /**
  * Bottom sheet on the phone, centred dialog on wide screens (UI design §5, §11.1). Both are the same
  * element tree, so resizing across the breakpoint keeps whatever was typed.
- * Escape or a scrim tap closes it; focus returns to the opener.
+ * Escape or a scrim tap closes it; focus stays trapped while open and returns to the opener.
  */
 export function Sheet({ open, title, sub, onClose, children, closeLabel = "Cancel", size = "normal", footer }: Props) {
   const wide = useWide();
@@ -40,14 +43,40 @@ export function Sheet({ open, title, sub, onClose, children, closeLabel = "Cance
       panel.current?.querySelector<HTMLElement>("input, textarea, select, [data-autofocus]") ?? panel.current;
     first?.focus();
     const me = Symbol("sheet");
+    const prevOverflow = document.body.style.overflow;
+    if (stack.length === 0) document.body.style.overflow = "hidden";
     stack.push(me);
-    // Only the top sheet answers Escape, so closing a dialog opened over another keeps the one below.
+    // Only the top sheet answers Escape and Tab trapping, so nested dialogs stay independent.
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && stack.at(-1) === me) close.current();
+      if (stack.at(-1) !== me) return;
+      if (e.key === "Escape") {
+        close.current();
+        return;
+      }
+      if (e.key === "Tab" && panel.current) {
+        const items = [...panel.current.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
+          (el) => el.offsetParent !== null || el.getClientRects().length > 0,
+        );
+        if (items.length === 0) {
+          e.preventDefault();
+          panel.current.focus();
+          return;
+        }
+        const firstEl = items[0]!;
+        const lastEl = items.at(-1)!;
+        if (e.shiftKey && (document.activeElement === firstEl || !panel.current.contains(document.activeElement))) {
+          e.preventDefault();
+          lastEl.focus();
+        } else if (!e.shiftKey && document.activeElement === lastEl) {
+          e.preventDefault();
+          firstEl.focus();
+        }
+      }
     };
     document.addEventListener("keydown", onKey);
     return () => {
       stack.splice(stack.indexOf(me), 1);
+      if (stack.length === 0) document.body.style.overflow = prevOverflow;
       document.removeEventListener("keydown", onKey);
       const back = opener.current;
       if (back?.isConnected) back.focus();

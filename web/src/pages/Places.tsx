@@ -7,7 +7,7 @@ import { useSingleFlight } from "../api/singleFlight";
 import { kindLabel, useToday } from "../components/care/careWords";
 import { TextField } from "../components/fields";
 import { Icon } from "../components/icons";
-import { Panel } from "../components/kit";
+import { EmptyBox, Panel } from "../components/kit";
 import { LidMap, occupantsBySite } from "../components/LidMap";
 import { PlantIcon } from "../components/PlantIcon";
 import { errorText } from "../components/SaveForm";
@@ -15,6 +15,7 @@ import { Sheet } from "../components/Sheet";
 import { Skeleton } from "../components/Skeleton";
 import { strings } from "../strings";
 import { useWide } from "../useWide";
+import { VESSEL_ICON } from "./Propagation";
 
 type Sum = CareSummary[string] | undefined;
 
@@ -61,11 +62,21 @@ function PlaceCard({
     <Link to={`/systems/${s.id}`} className="place-card">
       <span className="place-card-pic">
         {soil ? (
-          <span className="place-card-icons">
-            {here.slice(0, 4).map((p) => (
-              <PlantIcon key={p.id} icon={iconOf(p.species.id)} photoUrl={p.photo_thumb} label={p.name} />
-            ))}
-          </span>
+          here.length === 0 ? (
+            <span className="place-card-pic-empty">
+              <Icon name="pot" size={28} />
+            </span>
+          ) : here.length === 1 ? (
+            <span className="place-card-icons-one">
+              <PlantIcon icon={iconOf(here[0]!.species.id)} photoUrl={here[0]!.photo_thumb} label={here[0]!.name} />
+            </span>
+          ) : (
+            <span className="place-card-icons">
+              {here.slice(0, 4).map((p) => (
+                <PlantIcon key={p.id} icon={iconOf(p.species.id)} photoUrl={p.photo_thumb} label={p.name} />
+              ))}
+            </span>
+          )
         ) : (
           <LidMap layout={s.layout} keys={active} occupants={occupants} size="mini" />
         )}
@@ -108,11 +119,21 @@ function VesselCard({
   return (
     <Link to={`/vessels/${v.id}`} className="place-card">
       <span className="place-card-pic">
-        <span className="place-card-icons">
-          {here.slice(0, 4).map((p) => (
-            <PlantIcon key={p.id} icon={iconOf(p.species.id)} photoUrl={p.photo_thumb} label={p.name} />
-          ))}
-        </span>
+        {here.length === 0 ? (
+          <span className="place-card-pic-empty">
+            <Icon name={VESSEL_ICON[v.kind]} size={28} />
+          </span>
+        ) : here.length === 1 ? (
+          <span className="place-card-icons-one">
+            <PlantIcon icon={iconOf(here[0]!.species.id)} photoUrl={here[0]!.photo_thumb} label={here[0]!.name} />
+          </span>
+        ) : (
+          <span className="place-card-icons">
+            {here.slice(0, 4).map((p) => (
+              <PlantIcon key={p.id} icon={iconOf(p.species.id)} photoUrl={p.photo_thumb} label={p.name} />
+            ))}
+          </span>
+        )}
       </span>
       <span className="place-card-text">
         <span className="place-card-name">
@@ -207,7 +228,7 @@ export function Places() {
       </header>
       {locations.error && <p className="form-error">{errorText(locations.error)}</p>}
       {!locations.data && !locations.error && <Skeleton kind="cards" rows={3} />}
-      {locations.data?.length === 0 && <p className="muted">{strings.places.noRooms}</p>}
+      {locations.data?.length === 0 && <EmptyBox text={strings.places.noRooms} />}
       <div className="stack stagger">
         {rooms.map((l, i) => {
           const sys = liveSystems.filter((s) => s.location_id === l.id);

@@ -75,19 +75,24 @@ export function Shell() {
               <Outlet />
             </>
           ) : unreachable ? (
-            <section className="page">
-              <p role="alert">{errorText(me.error)}</p>
-              <button
-                type="button"
-                onClick={() => {
-                  // Try now: a paused (offline) refetch would never go out.
-                  reportReachable();
-                  void me.refetch();
-                }}
-                disabled={me.isFetching}
-              >
-                {strings.actions.tryAgain}
-              </button>
+            <section className="page page-narrow stack">
+              <div className="kit-card card-section">
+                <p role="alert" className="form-error">
+                  {errorText(me.error)}
+                </p>
+                <button
+                  type="button"
+                  className="button-main"
+                  onClick={() => {
+                    // Try now: a paused (offline) refetch would never go out.
+                    reportReachable();
+                    void me.refetch();
+                  }}
+                  disabled={me.isFetching}
+                >
+                  {strings.actions.tryAgain}
+                </button>
+              </div>
             </section>
           ) : (
             <Skeleton kind="page" />
@@ -103,17 +108,44 @@ export function Shell() {
 
 function NotFound() {
   return (
-    <section className="page">
-      <h1>{strings.pages.notFound}</h1>
-      <Link to="/">{strings.backHome}</Link>
+    <section className="page page-narrow stack">
+      <div className="kit-card card-section">
+        <h1>{strings.pages.notFound}</h1>
+        <Link to="/" className="button-main as-link">
+          {strings.backHome}
+        </Link>
+      </div>
     </section>
   );
 }
 
+function RouteError() {
+  return (
+    <main className="login">
+      <div className="login-card">
+        <div className="login-head">
+          <span className="login-mark" aria-hidden="true">
+            <img src="/icons/favicon.svg" alt="" width={52} height={52} />
+          </span>
+          <h1 className="login-title">Something went wrong</h1>
+          <p className="login-sub">This screen hit an unexpected error.</p>
+        </div>
+        <button type="button" className="button-main" onClick={() => window.location.reload()}>
+          {strings.actions.tryAgain}
+        </button>
+        <Link to="/" className="button-soft as-link">
+          {strings.backHome}
+        </Link>
+      </div>
+    </main>
+  );
+}
+
 export const router = createBrowserRouter([
-  { path: "/login", element: <Login /> },
+  { path: "/login", element: <Login />, errorElement: <RouteError /> },
   {
     element: <Shell />,
+    errorElement: <RouteError />,
     children: [
       { path: "/", element: <Today /> },
       { path: "/plants", element: <Plants /> },

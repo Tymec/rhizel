@@ -16,7 +16,7 @@ import { BatchForm } from "../components/BatchParts";
 import { kindLabel, useDaysSince, useToday } from "../components/care/careWords";
 import { SelectField, TextField } from "../components/fields";
 import { Icon, type IconName } from "../components/icons";
-import { Badge, Panel } from "../components/kit";
+import { Badge, EmptyBox, Panel } from "../components/kit";
 import { PlantIcon } from "../components/PlantIcon";
 import { errorText } from "../components/SaveForm";
 import { Sheet } from "../components/Sheet";
@@ -118,7 +118,7 @@ export function Propagation() {
       )}
       {(!vessels.data || !locations.data) && !vessels.error && !locations.error && <Skeleton kind="cards" rows={2} />}
       {vessels.data && locations.data && vessels.data.length === 0 && (
-        <p className="muted">{strings.propagation.none}</p>
+        <EmptyBox icon="propagate" text={strings.propagation.none} />
       )}
       <div className="vessel-panels stagger masonry">
         {ordered.map(({ v, room }, i) => {

@@ -100,19 +100,36 @@
 }
 .alert-card {
   display: grid;
-  gap: 4px;
-  padding: 12px 14px;
+  gap: 6px;
+  padding: 14px 16px;
   border-radius: var(--radius);
   background: var(--warn-bg);
+  border: 1px solid color-mix(in srgb, var(--warn) 28%, transparent);
 }
 .alert-card b {
   color: var(--warn);
 }
 .alert-actions {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
+  display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   margin-top: 6px;
+}
+.alert-actions .button-soft {
+  width: auto;
+  flex: 0 0 auto;
+  min-height: 38px;
+  padding: 0 14px;
+  font-size: 13.5px;
+  border-radius: 10px;
+  background: var(--surface);
+  border: 1px solid color-mix(in srgb, var(--warn) 26%, var(--edge));
+}
+@media (hover: hover) {
+  .alert-actions .button-soft:hover:not(:disabled) {
+    background: var(--hover);
+    border-color: var(--warn);
+  }
 }
 .stat-row {
   display: grid;

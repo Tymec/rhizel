@@ -148,7 +148,7 @@ function SectionList({ current }: { current?: SettingsSection }) {
       {!wide && <p className="muted small">{strings.settings.remindersNote}</p>}
       <button
         type="button"
-        className="button-soft"
+        className={wide ? "button-soft settings-logout" : "button-soft"}
         disabled={logout.isPending}
         onClick={() => (outbox.length ? setAsking(true) : leave())}
       >

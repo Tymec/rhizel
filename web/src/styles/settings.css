@@ -39,6 +39,22 @@
 .settings-side .kit-row:hover:not([aria-current="page"]) {
   background: var(--hover);
 }
+.settings-side .settings-logout {
+  min-height: 40px;
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 700;
+}
+@media (hover: hover) {
+  .settings-side .settings-logout:hover:not(:disabled) {
+    background: var(--hover);
+    border-color: var(--line);
+    color: var(--text);
+  }
+}
 .settings-group {
   display: flex;
   align-items: center;
@@ -446,11 +462,21 @@
 .backup-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 10px;
 }
 .backup-actions > * {
   flex: 1 1 160px;
   min-height: var(--tap-main);
+}
+@media (min-width: 900px) {
+  .backup-actions > * {
+    flex: 0 0 auto;
+    width: auto;
+    min-height: 44px;
+    padding: 0 20px;
+    font-size: 15px;
+    border-radius: 12px;
+  }
 }
 /* Links and labels dressed as buttons: centred like the real ones, no underline. */
 .backup-actions > *,
@@ -561,7 +587,7 @@
   align-items: center;
   gap: 4px;
   margin-left: 6px;
-  color: #c9b37a;
+  color: var(--pending);
   font-size: 12px;
   white-space: nowrap;
 }
@@ -626,7 +652,7 @@ button.offline-line {
   border-top: 1px solid var(--line);
 }
 .outbox-list li > svg {
-  color: #c9b37a;
+  color: var(--pending);
   flex: none;
 }
 .outbox-list .outbox-label {

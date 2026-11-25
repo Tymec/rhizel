@@ -7,7 +7,7 @@
 }
 .page-head-main {
   flex: 1;
-  min-width: 200px;
+  min-width: 140px;
 }
 .page-head h1 {
   margin: 0;
@@ -117,6 +117,9 @@
   border-radius: 16px;
   color: var(--muted);
 }
+.empty-box-text {
+  flex: 1;
+}
 .empty-box svg {
   color: var(--accent);
   flex: none;
@@ -129,6 +132,20 @@
 }
 .place-card-name .badge {
   flex: none;
+}
+.place-card-pic-empty {
+  color: var(--accent);
+  opacity: 0.7;
+  display: grid;
+  place-items: center;
+}
+.place-card-icons-one {
+  display: grid;
+  place-items: center;
+}
+.place-card-icons-one .plant-icon {
+  width: 52px;
+  height: 52px;
 }
 .group-panel .place-card {
   background: var(--surface);
@@ -143,24 +160,27 @@
   .group-panel .place-card-pic {
     width: 64px;
     height: 64px;
+    padding: 6px;
   }
   .group-panel .place-card-text b {
     font-size: 15px;
   }
   .group-panel .place-card-icons {
-    grid-template-columns: repeat(2, 26px);
+    grid-template-columns: repeat(2, 24px);
     gap: 4px;
   }
   .group-panel .place-card-icons .plant-icon {
-    width: 26px;
-    height: 26px;
+    width: 24px;
+    height: 24px;
+    border-radius: 7px;
   }
-  .group-panel .place-card-pic .lid-grid {
-    transform: scale(0.62);
+  .group-panel .place-card-icons-one .plant-icon {
+    width: 40px;
+    height: 40px;
+    border-radius: 11px;
   }
   .group-panel .place-card-pic .hole-full {
     background: color-mix(in srgb, var(--accent) 45%, var(--surface));
-    transform: scale(0.6);
   }
   .group-panel .place-card-pic .hole-full svg {
     display: none;

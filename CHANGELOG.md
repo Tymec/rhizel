@@ -7,6 +7,7 @@
 - Rhizel backs itself up every night, and a new Rhizel can be restored from a backup in Settings › Data.
 - Moving a plant you just added to its next stage no longer fails in the first hour or two after midnight.
 - On a computer, the Plants and Propagate pages fit groups of different sizes into two columns without big empty gaps.
+- Polished the whole interface on phone and desktop: consistent controls and sage focus states, always-available Search in the sidebar, two-column system pages, sharper empty states, and a cleaner login screen.
 
 ## 0.1.0 — 2026-11-24
 

@@ -8,8 +8,12 @@
 }
 @media (min-width: 900px) {
   .care-tiles {
-    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
     gap: 10px;
+  }
+  .plant-cols .care-tiles,
+  .system-cols .care-tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 .readings-card {
@@ -159,15 +163,33 @@
   align-items: center;
   justify-content: center;
   gap: 8px;
-  min-height: 46px;
-  margin-bottom: 14px;
+  min-height: 40px;
+  margin-bottom: 8px;
   border: 0;
-  border-radius: 14px;
+  border-radius: 10px;
   background: var(--accent);
   color: var(--accent-text);
   font: inherit;
+  font-size: 14px;
   font-weight: 800;
   cursor: pointer;
+}
+.today-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.page-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.section-count {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
 }
 /* A notification's task link: the row lights up, then fades back over 2 s. */
 .task-focus {
@@ -192,6 +214,9 @@
   .page > .segmented {
     max-width: 360px;
   }
+  .page-head .segmented {
+    width: 240px;
+  }
 }
 .vessel-head {
   flex: 1;
@@ -202,6 +227,6 @@
 .vessel-head .badge {
   flex: none;
 }
-.panel-title {
+.vessel-panels .panel-title {
   flex: 1;
 }

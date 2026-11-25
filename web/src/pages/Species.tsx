@@ -13,6 +13,7 @@ import { Link, useNavigate, useParams } from "react-router";
 import { type SpeciesView, useSaveSpecies, useSpecies, useSpeciesList } from "../api/queries";
 import { NumberField, num, SelectField, str, TextArea, TextField } from "../components/fields";
 import { PlantGlyph } from "../components/icons";
+import { Card, PageTitle, Row, TopBar } from "../components/kit";
 import { PlantIcon } from "../components/PlantIcon";
 import { errorText, SaveForm } from "../components/SaveForm";
 import { Skeleton } from "../components/Skeleton";
@@ -28,21 +29,24 @@ export function SpeciesList() {
   return (
     <>
       {list.error && <p className="form-error">{errorText(list.error)}</p>}
-      <ul className="list">
-        {list.data?.map((s) => (
-          <li key={s.id}>
-            <Link to={`/settings/species/${s.id}`} className="list-item list-item-icon">
-              <PlantIcon icon={s.icon} label={s.names.common} />
-              <span className="kit-row-main">
-                <span className="ellipsis">
+      {list.data && (
+        <Card>
+          {list.data.map((s) => (
+            <Row
+              key={s.id}
+              to={`/settings/species/${s.id}`}
+              lead={<PlantIcon icon={s.icon} label={s.names.common} />}
+              title={
+                <>
                   {s.names.common} <Badges s={s} />
-                </span>
-                {s.names.latin && <em className="muted small ellipsis">{s.names.latin}</em>}
-              </span>
-            </Link>
-          </li>
-        ))}
-      </ul>
+                </>
+              }
+              sub={s.names.latin ? <em>{s.names.latin}</em> : undefined}
+              chevron
+            />
+          ))}
+        </Card>
+      )}
       <Link className="button-main as-link" to="/settings/species/new">
         {strings.species.add}
       </Link>
@@ -108,19 +112,19 @@ export function SpeciesDetail() {
   const s = species.data;
   return (
     <section className="page page-narrow stack">
-      <p className="muted small">
-        <Link to="/settings/species">{strings.species.title}</Link>
-      </p>
-      <h1>
-        {s.names.common} <Badges s={s} />
-      </h1>
+      <TopBar backTo="/settings/species" backLabel={strings.species.title} title={s.names.common} />
+      <div className="page-title">
+        <h1>
+          {s.names.common} <Badges s={s} />
+        </h1>
+      </div>
       {s.names.latin && <p className="muted">{s.names.latin}</p>}
       <p className="muted small">
         {strings.species.kind}: {strings.species.kinds[s.kind]} · {strings.species.stages}:{" "}
         {s.stages.map((x) => strings.stages[x] ?? x).join(", ")}
       </p>
       <ProfileTable species={s} />
-      <details className="card">
+      <details className="kit-card kit-card-pad disclosure">
         <summary>{strings.actions.edit}</summary>
         <SpeciesForm existing={s} />
       </details>
@@ -131,10 +135,8 @@ export function SpeciesDetail() {
 export function NewSpecies() {
   return (
     <section className="page page-narrow stack">
-      <p className="muted small">
-        <Link to="/settings/species">{strings.species.title}</Link>
-      </p>
-      <h1>{strings.species.add}</h1>
+      <TopBar backTo="/settings/species" backLabel={strings.species.title} title={strings.species.add} />
+      <PageTitle title={strings.species.add} />
       <SpeciesForm />
     </section>
   );

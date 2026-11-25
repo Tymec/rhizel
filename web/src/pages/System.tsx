@@ -28,11 +28,13 @@ import { Sheet } from "../components/Sheet";
 import { Skeleton } from "../components/Skeleton";
 import { FitErrors, fitErrors, LayoutFields, layoutDraft, toLayout } from "../components/systemForm";
 import { strings } from "../strings";
+import { useWide } from "../useWide";
 
 type Panel = "edit" | "layout" | "risk" | "retire";
 
 export function System() {
   const { id = "" } = useParams();
+  const wide = useWide();
   const system = useSystem(id);
   const plants = usePlants({ system_id: id });
   const iconOf = useSpeciesIcons();
@@ -78,38 +80,64 @@ export function System() {
           )
         }
       />
-      <header className="hero">
-        <div>
-          <h1 className="hero-title">{s.name}</h1>
-          <div className="muted">
+      <header className="page-head">
+        <div className="page-head-main">
+          <h1>{s.name}</h1>
+          <p className="muted">
             {[strings.systemTypes[s.type], volume ? strings.places.litres(volume) : null, room.data?.name]
               .filter(Boolean)
               .join(" · ")}
-          </div>
+          </p>
         </div>
       </header>
-      <p className="chips">
-        <span className={`chip chip-${s.status}`}>{strings.statuses[s.status]}</span>
-        <span className="chip">
+      <div className="chips">
+        <span
+          className={`chip-pill ${s.status === "active" ? "chip-soft" : s.status === "commissioning" ? "chip-warn" : ""}`}
+        >
+          {strings.statuses[s.status]}
+        </span>
+        <span className="chip-pill">
           {strings.waterRisk.label}: {strings.waterRisk.levels[s.water_risk]}
         </span>
-      </p>
+      </div>
 
       {!retired && <LeakTestCard s={s} />}
 
-      <LidMap
-        layout={s.layout}
-        keys={s.sites.filter((x) => x.status === "active").map((x) => x.site_key)}
-        occupants={occupantsBySite(plants.data, s.id, iconOf)}
-        size="full"
-        onEmpty={retired ? undefined : setSpot}
-      />
-
-      {!retired && <CareTiles scope={careScope} />}
-      {s.type !== "soil_pot" && <SystemReadings id={s.id} name={s.name} />}
-      {!retired && <RemindersList scope={careScope} />}
-      <ScopeHistory scope={{ type: "system", id: s.id, name: s.name }} />
-      <PhotoStrip scope={{ type: "system", id: s.id, name: s.name }} />
+      {wide ? (
+        <div className="system-cols">
+          <div className="stack">
+            <LidMap
+              layout={s.layout}
+              keys={s.sites.filter((x) => x.status === "active").map((x) => x.site_key)}
+              occupants={occupantsBySite(plants.data, s.id, iconOf)}
+              size="full"
+              onEmpty={retired ? undefined : setSpot}
+            />
+            {!retired && <CareTiles scope={careScope} />}
+            {!retired && <RemindersList scope={careScope} />}
+          </div>
+          <div className="stack">
+            {s.type !== "soil_pot" && <SystemReadings id={s.id} name={s.name} />}
+            <ScopeHistory scope={{ type: "system", id: s.id, name: s.name }} />
+            <PhotoStrip scope={{ type: "system", id: s.id, name: s.name }} />
+          </div>
+        </div>
+      ) : (
+        <>
+          <LidMap
+            layout={s.layout}
+            keys={s.sites.filter((x) => x.status === "active").map((x) => x.site_key)}
+            occupants={occupantsBySite(plants.data, s.id, iconOf)}
+            size="full"
+            onEmpty={retired ? undefined : setSpot}
+          />
+          {!retired && <CareTiles scope={careScope} />}
+          {s.type !== "soil_pot" && <SystemReadings id={s.id} name={s.name} />}
+          {!retired && <RemindersList scope={careScope} />}
+          <ScopeHistory scope={{ type: "system", id: s.id, name: s.name }} />
+          <PhotoStrip scope={{ type: "system", id: s.id, name: s.name }} />
+        </>
+      )}
 
       <Sheet
         open={spot !== null}

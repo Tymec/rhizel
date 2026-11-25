@@ -2,6 +2,7 @@ import { CREATABLE_TYPES, type CreatableType, initialStatus, siteKeys, waterRisk
 import { useNavigate, useSearchParams } from "react-router";
 import { useCreateSystem, useLocations, useRacks } from "../api/queries";
 import { SelectField, TextArea, TextField } from "../components/fields";
+import { PageTitle, TopBar } from "../components/kit";
 import { SaveForm } from "../components/SaveForm";
 import {
   type ContainerDraft,
@@ -56,7 +57,12 @@ export function NewSystem() {
 
   return (
     <section className="page page-narrow">
-      <h1>{strings.system.newTitle}</h1>
+      <TopBar
+        backTo={params.get("location_id") ? `/places/${params.get("location_id")}` : "/places"}
+        backLabel={strings.pages.places}
+        title={strings.system.newTitle}
+      />
+      <PageTitle title={strings.system.newTitle} />
       <SaveForm
         initial={initial}
         canSubmit={(d) => derive(d).valid}
