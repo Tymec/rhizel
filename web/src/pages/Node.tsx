@@ -5,6 +5,7 @@ import { useSettings } from "../api/careQueries";
 import { useClearBad, useDetachNode, useNode, useRemoveNode, useUpdateNode } from "../api/nodeQueries";
 import { TextField } from "../components/fields";
 import { PageTitle, TopBar } from "../components/kit";
+import { AddNodeSheet } from "../components/nodes/AddNodeSheet";
 import { AttachSheet } from "../components/nodes/AttachSheet";
 import { LiveDot } from "../components/nodes/NodeRow";
 import {
@@ -65,7 +66,7 @@ function NodeBody({ id }: { id: string }) {
 
 function NodeDetail({ n, tz }: { n: NodeView; tz: string }) {
   const status = statusText(n, tz);
-  const [sheet, setSheet] = useState<"attach" | "rename" | "remove" | null>(null);
+  const [sheet, setSheet] = useState<"attach" | "rename" | "remove" | "password" | null>(null);
   const detach = useDetachNode(n.id);
   const toast = useToast();
   const sub = [n.id, roleWord(n.role), n.system && `${N.onSystem} ${n.system.name}`].filter(Boolean).join(" · ");
@@ -175,6 +176,9 @@ function NodeDetail({ n, tz }: { n: NodeView; tz: string }) {
               <span className="kit-row-main kit-row-title">{N.detach}</span>
             </button>
           )}
+          <button type="button" className="kit-row" onClick={() => setSheet("password")}>
+            <span className="kit-row-main kit-row-title">{N.add.newPassword}</span>
+          </button>
           <button type="button" className="kit-row danger-text" onClick={() => setSheet("remove")}>
             <span className="kit-row-main kit-row-title">{N.remove}</span>
           </button>
@@ -185,6 +189,7 @@ function NodeDetail({ n, tz }: { n: NodeView; tz: string }) {
       {sheet === "attach" && <AttachSheet node={n} onClose={() => setSheet(null)} />}
       {sheet === "rename" && <RenameSheet n={n} onClose={() => setSheet(null)} />}
       {sheet === "remove" && <RemoveSheet n={n} onClose={() => setSheet(null)} />}
+      {sheet === "password" && <AddNodeSheet node={n} onClose={() => setSheet(null)} />}
     </>
   );
 }

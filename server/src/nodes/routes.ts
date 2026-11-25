@@ -2,6 +2,7 @@ import { type BrokerInfo, NodeAttachSchema, NodeCreateSchema, NodeIdSchema, Node
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { timezoneFor } from "../settings/service.js";
+import { posixTz } from "./posixTz.js";
 import {
   addNode,
   attachNode,
@@ -24,7 +25,8 @@ export const nodeRoutes: FastifyPluginAsyncZod = async (app) => {
 
   app.get("/api/nodes/broker", async (): Promise<BrokerInfo> => {
     const m = app.config.mqtt;
-    return { configured: Boolean(app.nodes), host: m?.nodeHost ?? null, port: m?.nodePort ?? 1883 };
+    const tz = posixTz(await timezoneFor(app.db, app.config));
+    return { configured: Boolean(app.nodes), host: m?.nodeHost ?? null, port: m?.nodePort ?? 1883, tz };
   });
   app.get(
     "/api/nodes",

@@ -73,8 +73,8 @@ export type NodeView = NodeListItem & {
 
 /** POST /api/nodes, POST /api/nodes/:id/password: the only time the password is ever sent. */
 export type NodeCreatedView = { node: NodeListItem; password: string; setup_code: string | null };
-/** Where nodes reach the broker; `configured` false = no MQTT_URL. */
-export type BrokerInfo = { configured: boolean; host: string | null; port: number };
+/** Where nodes reach the broker; `configured` false = no MQTT_URL. `tz`: the Settings timezone as POSIX (sent in pairing). */
+export type BrokerInfo = { configured: boolean; host: string | null; port: number; tz: string };
 
 /** One code for the node's setup page (contract change 7): the user is the node's own id. */
 export function makeSetupCode(host: string, port: number, password: string): string {

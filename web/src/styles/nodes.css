@@ -161,3 +161,78 @@
   margin: 0;
   font-size: 22px;
 }
+
+.node-add {
+  justify-self: start;
+}
+.step-of {
+  font-size: 12px;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.add-node-title {
+  margin: 0;
+  font-size: 20px;
+}
+.add-node-progress {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+}
+.add-node-progress li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.add-node-progress li[data-state="done"] svg {
+  color: var(--accent);
+}
+.add-node-progress li[data-state="later"] {
+  color: var(--muted);
+}
+.add-node-spin {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2px solid var(--accent);
+  border-right-color: transparent;
+  box-sizing: border-box;
+  flex: none;
+  animation: add-node-spin 0.9s linear infinite;
+}
+.add-node-progress li[data-state="later"] .add-node-spin {
+  animation: none;
+  border-color: var(--line);
+}
+@keyframes add-node-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.setup-code {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  padding: 16px;
+}
+.setup-qr {
+  width: 120px;
+  height: 120px;
+  border-radius: 8px;
+  background: #fff;
+  flex: none;
+  image-rendering: pixelated;
+}
+.setup-code-text {
+  overflow-wrap: anywhere;
+  font-size: 14px;
+}
+.setup-password {
+  font-family: ui-monospace, "SFMono-Regular", Menlo, monospace;
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+}

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useSettings } from "../../api/careQueries";
 import { useBroker, useNodes } from "../../api/nodeQueries";
+import { AddNodeSheet } from "../../components/nodes/AddNodeSheet";
 import { NodeRow } from "../../components/nodes/NodeRow";
 import { nodeName } from "../../components/nodes/nodeWords";
 import { errorText } from "../../components/SaveForm";
@@ -13,6 +14,7 @@ const N = strings.nodes;
 export function Nodes({ current, children }: { current?: string; children?: React.ReactNode }) {
   const broker = useBroker();
   const [showRemoved, setShowRemoved] = useState(false);
+  const [adding, setAdding] = useState(false);
   const nodes = useNodes(showRemoved);
   const tz = useSettings().data?.timezone ?? "UTC";
   if (broker.data && !broker.data.configured && nodes.data?.length === 0) return <p className="muted">{N.noBroker}</p>;
@@ -36,6 +38,12 @@ export function Nodes({ current, children }: { current?: string; children?: Reac
     <>
       {children}
       {broker.data && !broker.data.configured && <p className="muted">{N.noBroker}</p>}
+      {broker.data?.configured && (
+        <button type="button" className="button-main node-add" onClick={() => setAdding(true)}>
+          {N.add.button}
+        </button>
+      )}
+      {adding && <AddNodeSheet onClose={() => setAdding(false)} />}
       {nodes.isPending ? (
         <Skeleton kind="rows" rows={2} />
       ) : nodes.isError ? (

@@ -62,7 +62,12 @@ describe("adding a node", () => {
   });
 
   it("says where nodes reach the broker", async () => {
-    expect(await h.ok("GET", "/api/nodes/broker")).toEqual({ configured: true, host: "192.168.20.5", port: 1883 });
+    expect(await h.ok("GET", "/api/nodes/broker")).toEqual({
+      configured: true,
+      host: "192.168.20.5",
+      port: 1883,
+      tz: "UTC0",
+    });
   });
 });
 
@@ -200,7 +205,7 @@ describe("listing, renaming, removing", () => {
 describe("without a broker", () => {
   it("says so, reads work and changes answer 503", async () => {
     const b = careApi(() => bare);
-    expect(await b.ok("GET", "/api/nodes/broker")).toEqual({ configured: false, host: null, port: 1883 });
+    expect(await b.ok("GET", "/api/nodes/broker")).toEqual({ configured: false, host: null, port: 1883, tz: "UTC0" });
     expect(await b.ok("GET", "/api/nodes")).toEqual([]);
     const res = await b.api("POST", "/api/nodes", { id: "rz-unit-aaaaaa" });
     expect(res.statusCode).toBe(503);
