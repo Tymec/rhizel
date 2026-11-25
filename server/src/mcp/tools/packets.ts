@@ -1,0 +1,126 @@
+import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { PACKET_COUNT_KINDS, PacketInputSchema, PacketPatchSchema, todayIn } from "@rhizel/shared";
+import { z } from "zod";
+import {
+  createPacket,
+  getPacketView,
+  listPackets,
+  patchPacket,
+  restorePacket,
+  useUpPacket,
+} from "../../propagation/packets.js";
+import { timezoneFor } from "../../settings/service.js";
+import type { McpDeps } from "../server.js";
+import { run } from "./result.js";
+
+const READ = { readOnlyHint: true, openWorldHint: false } as const;
+const WRITE = { readOnlyHint: false, destructiveHint: false, openWorldHint: false } as const;
+
+const COUNT_HELP =
+  "count_kind: exact (count = seeds in it now; sowing counts it down), approx (count = about how many it held; only a note, never changes) or unknown (no count).";
+const fields = {
+  cultivar: z.string().trim().max(80),
+  source: z.string().trim().max(200).describe("Where it came from: a shop, a swap, free with an order"),
+  notes: z.string().trim().max(2000),
+  packed_on: z.iso.date().describe("Packed date on the packet (YYYY-MM-DD)"),
+  bought_on: z.iso.date().describe("When the grower got it (YYYY-MM-DD)"),
+  count: z.number().int().min(0).max(100_000),
+};
+
+/** The grower's seed packets (design: seed stash). Deleting one is a confirmed tool (delete_packet). */
+export function registerPacketTools(server: McpServer, { db, config }: McpDeps): void {
+  const today = async () => todayIn(await timezoneFor(db, config));
+
+  server.registerTool(
+    "list_packets",
+    {
+      title: "List seed packets",
+      description:
+        "The grower's seed packets: species, cultivar, seeds left (count, count_kind) and used, germination rate, and hint (sow_soon in the last 6 months of the species' seed life, old after it). Packets that need sowing come first. Used-up packets only with include_used_up.",
+      inputSchema: { include_used_up: z.boolean().optional() },
+      annotations: READ,
+    },
+    ({ include_used_up }) => run(async () => listPackets(db, { include_used_up: !!include_used_up }, await today())),
+  );
+
+  server.registerTool(
+    "get_packet",
+    {
+      title: "Get seed packet",
+      description: "One seed packet with the batches sown from it (batch_list) and its germination rate.",
+      inputSchema: { packet_id: z.uuid() },
+      annotations: READ,
+    },
+    ({ packet_id }) =>
+      run(async () => {
+        const tz = await timezoneFor(db, config);
+        return getPacketView(db, packet_id, todayIn(tz), tz);
+      }),
+  );
+
+  server.registerTool(
+    "add_packet",
+    {
+      title: "Add seed packet",
+      description: `A seed packet the grower has (species from find). New seed batches are sown from a packet (sow_batch). ${COUNT_HELP}`,
+      inputSchema: {
+        species_id: z.string().min(1),
+        cultivar: fields.cultivar.optional(),
+        source: fields.source.optional(),
+        notes: fields.notes.optional(),
+        packed_on: fields.packed_on.optional(),
+        bought_on: fields.bought_on.optional(),
+        count_kind: z.enum(PACKET_COUNT_KINDS),
+        count: fields.count.optional(),
+      },
+      annotations: WRITE,
+    },
+    (args) => run(async () => createPacket(db, PacketInputSchema.parse(args), await today())),
+  );
+
+  server.registerTool(
+    "update_packet",
+    {
+      title: "Update seed packet",
+      description: `Correct a seed packet or recount it (count). Clear a field with null. The species can't change once something was sown from it. ${COUNT_HELP}`,
+      inputSchema: {
+        packet_id: z.uuid(),
+        species_id: z.string().min(1).optional(),
+        cultivar: fields.cultivar.nullable().optional(),
+        source: fields.source.nullable().optional(),
+        notes: fields.notes.nullable().optional(),
+        packed_on: fields.packed_on.nullable().optional(),
+        bought_on: fields.bought_on.nullable().optional(),
+        count_kind: z.enum(PACKET_COUNT_KINDS).optional(),
+        count: fields.count.nullable().optional(),
+      },
+      annotations: WRITE,
+    },
+    ({ packet_id, ...patch }) =>
+      run(async () => patchPacket(db, packet_id, PacketPatchSchema.parse(patch), await today())),
+  );
+
+  server.registerTool(
+    "use_up_packet",
+    {
+      title: "Mark packet used up",
+      description:
+        "The packet is finished (or lost, or the rest is bad), even with seeds left. It keeps its history; restore_packet undoes it.",
+      inputSchema: { packet_id: z.uuid() },
+      annotations: WRITE,
+    },
+    ({ packet_id }) => run(async () => useUpPacket(db, packet_id, await today())),
+  );
+
+  server.registerTool(
+    "restore_packet",
+    {
+      title: "Put packet back in use",
+      description:
+        "Undo use_up_packet. An exact packet with 0 left stays used up until it's recounted with update_packet.",
+      inputSchema: { packet_id: z.uuid() },
+      annotations: WRITE,
+    },
+    ({ packet_id }) => run(async () => restorePacket(db, packet_id, await today())),
+  );
+}

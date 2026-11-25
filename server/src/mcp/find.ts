@@ -1,9 +1,9 @@
 import type { Species } from "@rhizel/shared";
 import { scopeInfos } from "../care/logs.js";
 import type { Executor } from "../db/client.js";
-import { location, plant, rack, species, system, vessel } from "../db/schema.js";
+import { location, plant, rack, seedPacket, species, system, vessel } from "../db/schema.js";
 
-export const FIND_KINDS = ["plant", "system", "room", "rack", "vessel", "species"] as const;
+export const FIND_KINDS = ["plant", "system", "room", "rack", "vessel", "species", "packet"] as const;
 export type FindKind = (typeof FIND_KINDS)[number];
 
 export type FindMatch = {
@@ -110,8 +110,26 @@ async function candidates(db: Executor, kinds: Set<FindKind>): Promise<Candidate
       });
     }
   }
+  const allSpecies =
+    kinds.has("species") || kinds.has("packet")
+      ? await db.select({ id: species.id, data: species.data }).from(species)
+      : [];
+  if (kinds.has("packet")) {
+    const common = new Map(allSpecies.map((s) => [s.id, (s.data as Species).names]));
+    for (const p of await db.select().from(seedPacket)) {
+      const names = common.get(p.speciesId);
+      out.push({
+        id: p.id,
+        kind: "packet",
+        name: p.cultivar ?? names?.common ?? p.speciesId,
+        where: names?.common ?? p.speciesId,
+        names: [p.cultivar ?? "", names?.common ?? "", names?.latin ?? "", p.source ?? ""],
+        ...(p.usedUpAt || (p.countKind === "exact" && p.count === 0) ? { status: "used_up" } : {}),
+      });
+    }
+  }
   if (kinds.has("species")) {
-    for (const s of await db.select({ id: species.id, data: species.data }).from(species)) {
+    for (const s of allSpecies) {
       const names = (s.data as Species).names;
       out.push({
         id: s.id,

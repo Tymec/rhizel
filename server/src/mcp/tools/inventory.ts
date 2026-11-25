@@ -84,10 +84,11 @@ export function registerInventoryTools(server: McpServer, { db, config }: McpDep
     {
       title: "Sow seed batch",
       description:
-        "Seeds sown in a vessel: species (from find), cultivar, how many, when (past dates are fine). Sprouts become plants later with graduate_seedlings.",
+        "Seeds sown in a vessel from a seed packet (find kind packet, or add_packet first): how many, when (past dates are fine). Species and cultivar come from the packet; an exact packet counts down and refuses more than it has. Sprouts become plants later with graduate_seedlings.",
       inputSchema: {
         vessel_id: z.uuid(),
-        species_id: z.string().min(1),
+        packet_id: z.uuid().optional(),
+        species_id: z.string().min(1).optional().describe("Only without a packet_id (being retired)"),
         cultivar: z.string().trim().max(80).optional(),
         sown_at: date("The day they were sown"),
         sown_count: z.number().int().min(1).max(1000),
@@ -148,7 +149,7 @@ export function registerInventoryTools(server: McpServer, { db, config }: McpDep
     {
       title: "Update batch",
       description:
-        "Correct a seed batch: when it was sown, how many seeds, where they came from, the cultivar, or the day the first one came up (first_sprout_on; null if unknown).",
+        "Correct a seed batch: when it was sown, how many seeds (moves seeds to or from its exact packet), where they came from (only batches without a packet), the cultivar, or the day the first one came up (first_sprout_on; null if unknown). packet_id links a batch sown before packets existed to its packet (same species; takes no seeds), null unlinks it.",
       inputSchema: {
         batch_id: z.uuid(),
         sown_at: z.iso.date().optional().describe("YYYY-MM-DD"),
@@ -156,6 +157,7 @@ export function registerInventoryTools(server: McpServer, { db, config }: McpDep
         seed_source: z.string().trim().max(200).nullable().optional(),
         cultivar: z.string().trim().max(80).nullable().optional(),
         first_sprout_on: z.iso.date().nullable().optional().describe("YYYY-MM-DD"),
+        packet_id: z.uuid().nullable().optional(),
       },
       annotations: WRITE,
     },
@@ -188,6 +190,14 @@ export function registerInventoryTools(server: McpServer, { db, config }: McpDep
         stages: z.array(z.string()).min(1),
         profiles: z.record(z.string(), z.record(z.string(), z.unknown())).default({}),
         icon: z.string().optional().describe("pepper, tomato, berry, herb, leafy, cactus, foliage, flower or seedling"),
+        seed_life_years: z
+          .number()
+          .int()
+          .min(1)
+          .max(20)
+          .nullable()
+          .optional()
+          .describe("How many years its seeds usually keep (packets say sow soon in the last 6 months)"),
       },
       annotations: WRITE,
     },

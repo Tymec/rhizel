@@ -67,7 +67,7 @@ export function registerReadTools(server: McpServer, { db, config }: McpDeps): v
     {
       title: "Find",
       description:
-        "Turn a name into ids: plants, systems, rooms, racks, vessels and species. Tolerates typos. Several matches with the same name are all returned; ask the grower which one they mean.",
+        "Turn a name into ids: plants, systems, rooms, racks, vessels, species and seed packets. Tolerates typos. Several matches with the same name are all returned; ask the grower which one they mean.",
       inputSchema: {
         query: z.string().min(1).max(100),
         kinds: z.array(z.enum(FIND_KINDS)).optional().describe("Only these kinds"),
