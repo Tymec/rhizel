@@ -2,6 +2,7 @@
 
 ## Coming next
 
+- The app works without a connection: what you last opened stays readable, and logs, readings, tasks, notes and photos wait on the phone and sync when it's back, without doubles.
 - Turning on notifications for this device is a clear Turn on button, and it says what's wrong instead of saving forever when the browser hides its question.
 - Rhizel backs itself up every night, and a new Rhizel can be restored from a backup in Settings › Data.
 - Moving a plant you just added to its next stage no longer fails in the first hour or two after midnight.
