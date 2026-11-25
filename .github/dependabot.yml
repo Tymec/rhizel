@@ -6,10 +6,27 @@ updates:
       interval: "weekly"
       day: "monday"
     groups:
+      # Safe updates land together; each major arrives as its own PR so one break can't block the rest.
       dependencies:
         applies-to: version-updates
+        update-types: ["minor", "patch"]
         patterns:
           - "*"
+    ignore:
+      # Types must match the Node major we run (engines, mise.toml, Docker images).
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
+      # The React 19 / react-router 8 upgrade is a deliberate milestone, not a weekly bump.
+      - dependency-name: "react"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "react-dom"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@types/react"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@types/react-dom"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "react-router"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: "docker"
     directory: "/"
@@ -21,6 +38,10 @@ updates:
         applies-to: version-updates
         patterns:
           - "*"
+    ignore:
+      # Node majors move together with engines, mise.toml and @types/node.
+      - dependency-name: "node"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: "docker-compose"
     directory: "/deploy"
