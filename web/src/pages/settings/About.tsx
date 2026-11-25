@@ -85,8 +85,8 @@ export function ReleaseNotes({ r, level }: { r: ChangelogRelease; level: 2 | 3 }
         <span className="muted small">{releaseDate(r.date)}</span>
       </div>
       <ul className="release-items">
-        {r.items.map((item) => (
-          <li key={item}>{item}</li>
+        {r.items.map((item, i) => (
+          <li key={i}>{item}</li>
         ))}
       </ul>
     </>
@@ -110,8 +110,8 @@ export function Changelog() {
             <span className="muted small">{A.notReleased}</span>
           </div>
           <ul className="release-items">
-            {changelog.upcoming.map((item) => (
-              <li key={item}>{item}</li>
+            {changelog.upcoming.map((item, i) => (
+              <li key={i}>{item}</li>
             ))}
           </ul>
         </section>

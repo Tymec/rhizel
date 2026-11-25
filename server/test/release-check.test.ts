@@ -69,19 +69,31 @@ describe("release check", () => {
     await setCheck(true);
     const old = { version: "0.1.5", url: "u", checked_at: at(-30 * HOUR).toISOString() };
     await t.db.insert(setting).values({ key: "latest_release", value: old });
-    for (const answer of [
-      { status: 404, body: { message: "Not Found" } },
-      "throw" as const,
-      { status: 200, body: { tag_name: "nightly", html_url: "x" } },
-      { status: 200, body: "garbage" },
-    ]) {
+    for (const [answer, reason] of [
+      [{ status: 404, body: { message: "Not Found" } }, "failed: HTTP 404"],
+      ["throw" as const, "failed: offline"],
+      [{ status: 200, body: { tag_name: "nightly", html_url: "x" } }, "failed: not a release tag"],
+      [{ status: 200, body: "garbage" }, "failed: not a release tag"],
+    ] as const) {
       const f = fakeFetch(answer);
       const check = createReleaseChecker(f.impl);
-      expect(await check(t.db, config(), T0)).toBe("failed");
+      expect(await check(t.db, config(), T0)).toBe(reason);
       expect(await check(t.db, config(), at(60_000))).toBe("skipped"); // the next minute's tick
       expect(f.calls).toHaveLength(1);
       expect(await stored()).toEqual(old);
     }
+  });
+
+  it("switching it off and on after a failure tries again at once", async () => {
+    await setCheck(true);
+    const f = fakeFetch({ status: 404 });
+    const check = createReleaseChecker(f.impl);
+    expect(await check(t.db, config(), T0)).toBe("failed: HTTP 404");
+    await setCheck(false);
+    expect(await check(t.db, config(), at(60_000))).toBe("skipped");
+    await setCheck(true);
+    expect(await check(t.db, config(), at(120_000))).toBe("failed: HTTP 404");
+    expect(f.calls).toHaveLength(2);
   });
 
   it("the scheduler's tick runs it in the background", async () => {
