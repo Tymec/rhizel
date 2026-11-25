@@ -1,9 +1,11 @@
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { useNotify } from "../api/notifyQueries";
 import { useLogout } from "../api/queries";
 import { Icon, type IconName } from "../components/icons";
 import { PageTitle, TopBar } from "../components/kit";
+import { Sheet } from "../components/Sheet";
+import { clearOutbox, useOutbox } from "../offline/outbox";
 import { strings } from "../strings";
 import { useWide } from "../useWide";
 import { SpeciesList } from "./Species";
@@ -100,6 +102,9 @@ function SectionList({ current }: { current?: SettingsSection }) {
   const wide = useWide();
   const logout = useLogout();
   const navigate = useNavigate();
+  const outbox = useOutbox();
+  const [asking, setAsking] = useState(false);
+  const leave = () => logout.mutate(undefined, { onSettled: () => navigate("/login", { replace: true }) });
   const notify = useNotify();
   const devices = notify.data?.push.devices.length ?? 0;
   const hint = (key: SettingsSection) =>
@@ -130,10 +135,32 @@ function SectionList({ current }: { current?: SettingsSection }) {
         type="button"
         className="button-soft"
         disabled={logout.isPending}
-        onClick={() => logout.mutate(undefined, { onSettled: () => navigate("/login", { replace: true }) })}
+        onClick={() => (outbox.length ? setAsking(true) : leave())}
       >
         {strings.actions.logOut}
       </button>
+      {/* Changes made offline live only on this phone: logging out would lose them, so ask first. */}
+      <Sheet
+        open={asking}
+        title={strings.offline.logoutTitle(outbox.length)}
+        sub={strings.offline.logoutBody}
+        onClose={() => setAsking(false)}
+        footer={
+          <button
+            type="button"
+            className="button-danger"
+            onClick={async () => {
+              setAsking(false);
+              await clearOutbox();
+              leave();
+            }}
+          >
+            {strings.offline.logoutAnyway}
+          </button>
+        }
+      >
+        {null}
+      </Sheet>
     </div>
   );
 }

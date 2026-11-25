@@ -1,5 +1,6 @@
 import { type FormEvent, type ReactNode, useState } from "react";
 import { ApiRequestError } from "../api/client";
+import { useOnline } from "../offline/online";
 import { strings } from "../strings";
 
 type Props<T> = {
@@ -20,7 +21,7 @@ export function errorText(err: unknown): string {
 
 /**
  * A form that never loses input: on any error the values stay on screen with the error and a
- * "Try again" button. No offline queue in v1.
+ * "Try again" button. Edits need a connection: offline the button waits (the offline queue is for logs only).
  */
 export function SaveForm<T>({ initial, onSave, onSaved, render, submitLabel, canSubmit, extraActions }: Props<T>) {
   const [values, setValues] = useState<T>(initial);
@@ -42,6 +43,8 @@ export function SaveForm<T>({ initial, onSave, onSaved, render, submitLabel, can
     }
   }
 
+  // Offline, an edit can't wait in the queue (design: offline queue): the button waits, the typing stays.
+  const online = useOnline();
   const label = saving
     ? strings.actions.saving
     : error
@@ -56,11 +59,16 @@ export function SaveForm<T>({ initial, onSave, onSaved, render, submitLabel, can
         </p>
       )}
       <div className="form-actions">
-        <button type="submit" className="button-main" disabled={saving || (canSubmit ? !canSubmit(values) : false)}>
+        <button
+          type="submit"
+          className="button-main"
+          disabled={!online || saving || (canSubmit ? !canSubmit(values) : false)}
+        >
           {label}
         </button>
         {extraActions}
       </div>
+      {!online && <p className="muted small form-offline">{strings.offline.editOffline}</p>}
     </form>
   );
 }

@@ -13,6 +13,7 @@ import {
   todayIn,
 } from "@rhizel/shared";
 import { useState } from "react";
+import { useUndoCare } from "../../api/careQueries";
 import {
   useAddHealthIssue,
   useAddJournal,
@@ -110,6 +111,7 @@ export function NoteForm({ plantId, onDone }: { plantId: string; onDone: () => v
   const add = useSingleFlight(useAddJournal(plantId));
   const toast = useToast();
   const undo = useUndoEntry(plantId);
+  const undoQueued = useUndoCare();
   const [text, setText] = useState("");
   return (
     <>
@@ -125,7 +127,10 @@ export function NoteForm({ plantId, onDone }: { plantId: string; onDone: () => v
             {
               onSuccess: (r) => {
                 onDone();
-                toast.show(strings.plant.toasts.note, () => undo({ kind: "journal", entryId: r.id }));
+                // A note still in the offline queue is taken back out of it; a saved one is deleted.
+                toast.show(strings.plant.toasts.note, () =>
+                  r.queued_id ? undoQueued({ queued_id: r.queued_id }) : undo({ kind: "journal", entryId: r.id }),
+                );
               },
             },
           )
