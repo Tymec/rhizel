@@ -135,7 +135,13 @@ async function resolveScope(tx: Executor, type: CareScope, id: string, kind: Car
   return home?.type === "system" ? home : { type, id };
 }
 
-const when = (at?: string) => (at ? new Date(at) : new Date());
+/** When it happened: the given time (a queued write keeps when it was made), never later than now. */
+const when = (at?: string) => {
+  const now = new Date();
+  if (!at) return now;
+  const d = new Date(at);
+  return d > now ? now : d;
+};
 
 /** A care scope as an activity target, with its room. */
 export async function scopeTarget(tx: Executor, scope: ScopeRef) {

@@ -15,7 +15,13 @@ import { harvest, healthIssue, healthScore, journalEntry, plant, treatment } fro
 import { ConflictError, HttpError, NotFoundError } from "../errors.js";
 import { deleteOwnedPhotos, removePhotoFiles } from "../photos/store.js";
 
-const when = (at?: string) => (at ? new Date(at) : new Date());
+/** When it happened: the given time (a queued write keeps when it was made), never later than now. */
+const when = (at?: string) => {
+  const now = new Date();
+  if (!at) return now;
+  const d = new Date(at);
+  return d > now ? now : d;
+};
 
 /** Logs go on any plant, ended ones included: a dead plant's last note is still history. */
 export async function assertPlant(tx: Executor, id: string): Promise<void> {
@@ -383,13 +389,19 @@ export async function listHealthScores(db: Db, plantId: string) {
 export async function addJournal(
   db: Db | Tx,
   plantId: string,
-  input: { at?: string; text: string },
+  input: { id?: string; at?: string; text: string },
 ): Promise<{ id: string }> {
   return db.transaction(async (tx) => {
     const at = await plantTarget(tx, plantId);
+    // A note made offline brings its own id; a resend with the same key never gets here (offline/idempotency).
+    if (
+      input.id &&
+      (await tx.select({ id: journalEntry.id }).from(journalEntry).where(eq(journalEntry.id, input.id))).length
+    )
+      throw new ConflictError("That note already exists");
     const [row] = await tx
       .insert(journalEntry)
-      .values({ plantId, time: when(input.at), text: input.text })
+      .values({ ...(input.id ? { id: input.id } : {}), plantId, time: when(input.at), text: input.text })
       .returning({ id: journalEntry.id });
     await record(tx, {
       action: "journal.add",

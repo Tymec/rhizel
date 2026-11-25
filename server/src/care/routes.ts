@@ -105,12 +105,12 @@ export const careRoutes: FastifyPluginAsyncZod = async (app) => {
   );
   app.post("/api/tasks/:id/snooze", { schema: { params: TaskParams, body: SnoozeSchema } }, async (req, reply) =>
     withIdempotency(db, req, reply, 204, async (ex) => {
-      await ex.transaction((tx) => snoozeTask(tx, app.config, req.params.id, req.body.days));
+      await ex.transaction((tx) => snoozeTask(tx, app.config, req.params.id, req.body.days, req.body.at));
     }),
   );
   app.post("/api/tasks/:id/skip", { schema: { params: TaskParams, body: SkipSchema.nullish() } }, async (req, reply) =>
     withIdempotency(db, req, reply, 204, async (ex) => {
-      await ex.transaction((tx) => skipTask(tx, req.params.id));
+      await ex.transaction((tx) => skipTask(tx, req.params.id, req.body?.at));
     }),
   );
   app.get("/api/care/summary", async () => careSummary(db, app.config));

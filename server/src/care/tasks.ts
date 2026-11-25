@@ -292,10 +292,12 @@ export async function completeTask(
   });
 }
 
-export async function snoozeTask(db: Executor, config: Config, id: string, days: number): Promise<void> {
+/** `at`: when the grower tapped (a queued snooze); the days count from that day, never a later one than today. */
+export async function snoozeTask(db: Executor, config: Config, id: string, days: number, at?: string): Promise<void> {
   const found = await findTask(db, id);
   assertOpen(found);
-  const until = addDays(todayIn(await timezoneFor(db, config)), days);
+  const tapped = at && new Date(at) < new Date() ? new Date(at) : new Date();
+  const until = addDays(todayIn(await timezoneFor(db, config), tapped), days);
   if (found.rule) await db.update(careRule).set({ snoozedUntil: until }).where(eq(careRule.id, found.rule.id));
   // A snoozed one-off stays open (snoozed_until hides it), so a reading can still find and close it.
   else await db.update(task).set({ snoozedUntil: until }).where(eq(task.id, found.row.id));
@@ -309,11 +311,13 @@ export async function snoozeTask(db: Executor, config: Config, id: string, days:
 }
 
 /** Skip this time: an interval restarts from today; a one-off task is dropped. */
-export async function skipTask(db: Executor, id: string): Promise<void> {
+/** `at`: when the grower tapped (a queued skip); the interval restarts there, never later than now. */
+export async function skipTask(db: Executor, id: string, at?: string): Promise<void> {
   const found = await findTask(db, id);
   assertOpen(found);
+  const tapped = at && new Date(at) < new Date() ? new Date(at) : new Date();
   if (found.rule)
-    await db.update(careRule).set({ anchorAt: new Date(), snoozedUntil: null }).where(eq(careRule.id, found.rule.id));
+    await db.update(careRule).set({ anchorAt: tapped, snoozedUntil: null }).where(eq(careRule.id, found.rule.id));
   else await db.update(task).set({ state: "skipped" }).where(eq(task.id, found.row.id));
   const src = found.rule ?? found.row;
   await record(db, {

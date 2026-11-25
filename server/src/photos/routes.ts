@@ -99,13 +99,15 @@ export const photoRoutes: FastifyPluginAsyncZod = async (app) => {
         owner_type: z.enum(PHOTO_OWNER_TYPES),
         owner_id: z.uuid(),
         caption: z.string().trim().max(500).optional(),
+        /** When it was taken, for a photo queued offline; the file's own date wins. */
+        taken_at: z.iso.datetime({ offset: true }).optional(),
       })
       .safeParse(fields);
     if (!parsed.success)
       throw new HttpError(400, "invalid_input", "Say what the photo belongs to", parsed.error.issues);
     if (!data || data.length === 0) throw invalid("Choose a photo");
     const bytes: Buffer = data;
-    const { owner_type, owner_id, caption } = parsed.data;
+    const { owner_type, owner_id, caption, taken_at } = parsed.data;
     if (!(await ownerExists(db, owner_type, owner_id))) throw invalid("That photo's owner doesn't exist");
 
     // The files are written inside the idempotent part, so a resend that gets the stored answer makes none. If the
@@ -135,7 +137,7 @@ export const photoRoutes: FastifyPluginAsyncZod = async (app) => {
               id,
               ownerType: owner_type,
               ownerId: owner_id,
-              takenAt: img.taken_at ?? now,
+              takenAt: img.taken_at ?? (taken_at && new Date(taken_at) < now ? new Date(taken_at) : now),
               file,
               thumb,
               width: img.width,
