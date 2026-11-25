@@ -57,6 +57,8 @@ export const SystemPatchSchema = z.object({
   container: ContainerSchema.optional(),
   /** Any level parses; v1 only accepts `static` or null (enforced by the server). */
   water_risk_override: z.enum(WATER_RISK_LEVELS).nullable().optional(),
+  /** A test system takes simulated nodes; only offered in developer mode. */
+  is_test: z.boolean().optional(),
 });
 export type SystemPatch = z.input<typeof SystemPatchSchema>;
 

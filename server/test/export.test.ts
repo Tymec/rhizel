@@ -61,6 +61,7 @@ describe("export", () => {
     ).toEqual([
       "backup_keep",
       "backup_time",
+      "developer_mode",
       "digest_time",
       "escalate_after_days",
       "quiet_hours",

@@ -12,6 +12,8 @@ const readings = (d: D) =>
     .filter((m) => d[m] !== undefined && d[m] !== null)
     .map((m) => `${metricName[m]} ${d[m]}`)
     .join(", ");
+/** 900 → "15 min", 10800 → "3 h". */
+const wake = (s: number) => (s % 3600 === 0 ? `${s / 3600} h` : `${Math.round(s / 60)} min`);
 const stage = (s: unknown) => strings.stages[String(s)] ?? String(s);
 
 /** What happened, without the target: "Logged Top up", "Moved → DWC tote A". */
@@ -95,6 +97,15 @@ const WHAT: Record<ActivityAction, (d: D) => string> = {
   "key.revoke": () => "Revoked assistant key",
   "backup.create": () => "Made a backup",
   "backup.restore": () => "Restored a backup",
+  "node.add": () => "Added node",
+  "node.update": (d) => (d.report_s ? `Set node to wake every ${wake(num(d.report_s))}` : "Changed node"),
+  "node.attach": () => "Attached node",
+  "node.detach": () => "Detached node",
+  "node.remove": () => "Removed node",
+  "node.password": () => "Made a new node password",
+  "sim.create": () => "Added simulated node",
+  "sim.remove": () => "Removed simulated node",
+  "sim.inject": (d) => `Simulated: ${String(d.what ?? "a change")}`,
 };
 
 export const entryWhat = (e: ActivityEntry): string => (WHAT[e.action] ?? (() => e.action))(e.data);
