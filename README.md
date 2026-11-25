@@ -11,7 +11,7 @@
 
 **Rhizel** is a self-hosted web app for managing indoor plants: hydroponic systems, soil pots, water culture, and propagation. It is single-user and LAN-only, meant to run on a small `amd64` home server behind your own reverse proxy (with a VPN for remote access), with no cloud services or accounts.
 
-The web app is built and in daily use. Seed packet tracking comes next, followed by custom ESP32 sensor nodes, MQTT telemetry, and water-moving addons. If you are planning a physical grow setup, start with the [grow guides](docs/grow/README.md) or the [build template](docs/build-template.md).
+The web app is built and in daily use. Custom ESP32 sensor nodes come next, followed by MQTT telemetry and water-moving addons. If you are planning a physical grow setup, start with the [grow guides](docs/grow/README.md) or the [build template](docs/build-template.md).
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/preview-dark.svg" />
@@ -22,7 +22,7 @@ The web app is built and in daily use. Seed packet tracking comes next, followed
 ## What it does today
 
 - **Rooms, racks & systems** — Plants organized by room and rack across DWC, Kratky, hydroculture, soil pots, and water culture, with water-risk levels and leak-test tracking.
-- **Plants & propagation** — Per-plant timelines from seed batch or cutting through stages, moves, health issues, photos, and harvests, with built-in and custom species profiles.
+- **Plants & propagation** — Per-plant timelines from seed batch or cutting through stages, moves, health issues, photos, and harvests, with built-in and custom species profiles. A seed stash keeps your packets: what's left, how well each came up, and which to sow soon.
 - **Care & notifications** — Care schedules (including watering intervals learned from history) and manual pH, EC, and temperature readings that create follow-up tasks when values drift. Sends a daily digest via web push or [Apprise](https://github.com/caronc/apprise) with quiet hours, plus an optional external heartbeat check.
 - **Offline PWA & backups** — Installable PWA that stays readable offline and queues logs, tasks, and photos until you reconnect. Automatic nightly backups (database and photos) with in-app restore.
 - **Assistants (`/mcp`) & activity log** — Built-in MCP server with scoped, revocable keys so an assistant (e.g. Claude Code) can check what's due, log care, or create records. Safety-critical and destructive actions (like leak tests or deleting records) require explicit confirmation, and every change is recorded in an append-only activity log.
@@ -48,8 +48,8 @@ Full milestone details and open questions are in [docs/spec/05-roadmap.md](docs/
 | **Plant app** | Rooms, racks, systems, plants, propagation, species, care schedules, web push & Apprise | Done |
 | **Assistants & audit** | Append-only activity log, scoped assistant keys, built-in `/mcp` endpoint | Done |
 | **Versioning, backups & offline** | Release notes & changelog, nightly backup & restore, offline PWA queue | Done |
-| **Seed stash** | Seed packets linked to batches, remaining counts, germination rates | Next |
-| **ESP32 nodes** | Unit & rack nodes, MQTT protocol v1, simulated nodes, wired safety bus, soil moisture nodes | Planned |
+| **Seed stash** | Seed packets linked to batches, remaining counts, germination rates, sow-soon hints | Done |
+| **ESP32 nodes** | Unit & rack nodes, MQTT protocol v1, simulated nodes, wired safety bus, soil moisture nodes | Next |
 | **Costs & energy** | Per-plant and per-harvest spend, metered or estimated equipment power | Planned |
 | **API, plugins & 3D** | Keyed REST API, external plugins, Home Assistant MQTT bridge, 3D view plugin | Planned |
 | **Water-moving addons** | Auto top-off, circulating systems (tower, NFT, RDWC), volume sensing, 6-channel doser, drain/refill exchanger | Planned |
@@ -124,6 +124,7 @@ Run `pnpm lint`, `pnpm -r typecheck`, and `pnpm -r test` before committing (serv
 - [Versioning & changelog](docs/design/2026-11-24-versioning-design.md)
 - [Backup & restore](docs/design/2026-11-25-backup-restore-design.md)
 - [Offline queue](docs/design/2026-11-25-offline-queue-design.md)
+- [Seed stash](docs/design/2026-11-25-seed-stash-design.md)
 
 </details>
 
