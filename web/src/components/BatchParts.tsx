@@ -9,6 +9,7 @@ import { strings } from "../strings";
 import { useDaysSince, useToday } from "./care/careWords";
 import { DateField } from "./DateField";
 import { NumberField, num, SelectField } from "./fields";
+import { Icon } from "./icons";
 import { Badge, Row } from "./kit";
 import { HintBadge, PacketForm, packetCountText, packetName } from "./PacketParts";
 import { PlantIcon } from "./PlantIcon";
@@ -88,39 +89,54 @@ export function BatchForm({
         <p className="muted small">
           {strings.batch.fromPacketShort}: <b>{packet ? packetName(packet, common) : ""}</b>
         </p>
-      ) : (
-        <fieldset className="fieldset packet-pick">
-          <legend>{strings.batch.fromPacket}</legend>
-          {inUse.length > 0 && (
-            <div className={adding ? "packet-pick-list packet-pick-list-compact" : "packet-pick-list"}>
-              {inUse.map((p) => (
-                <label key={p.id} className="packet-pick-option">
-                  <input
-                    type="radio"
-                    name="packet"
-                    checked={!adding && chosen === p.id}
-                    onChange={() => {
-                      setAdding(false);
-                      setChosen(p.id);
-                    }}
-                  />
-                  <span className="packet-pick-text">
-                    <b className="ellipsis">{packetName(p, common)}</b>
-                    <span className="muted small tabular">
-                      {[p.cultivar ? common(p.species_id) : null, packetCountText(p)].filter(Boolean).join(" · ")}
-                    </span>
-                  </span>
-                  <HintBadge hint={p.hint} />
-                </label>
-              ))}
-            </div>
-          )}
-          <label className="packet-pick-option packet-pick-new">
-            <input type="radio" name="packet" checked={adding} onChange={() => setAdding(true)} />
-            <span className="packet-pick-text">
-              <b>{strings.batch.newPacket}</b>
-            </span>
+      ) : adding ? (
+        <div className="packet-pick-bar">
+          <label className="packet-pick-bar-label">
+            <input type="radio" name="packet" checked readOnly />
+            <b>{strings.batch.newPacket}</b>
           </label>
+          {inUse.length > 0 && (
+            <button type="button" className="packet-pick-back" onClick={() => setAdding(false)}>
+              {strings.packets.chooseExisting}
+            </button>
+          )}
+        </div>
+      ) : (
+        <fieldset className="field segmented-field">
+          <legend className="field-label">{strings.batch.fromPacket}</legend>
+          <div className="packet-pick-card">
+            {inUse.length > 0 && (
+              <div className="packet-pick-list">
+                {inUse.map((p) => (
+                  <label key={p.id} className="packet-pick-option">
+                    <input
+                      type="radio"
+                      name="packet"
+                      checked={chosen === p.id}
+                      onChange={() => {
+                        setAdding(false);
+                        setChosen(p.id);
+                      }}
+                    />
+                    <span className="packet-pick-text">
+                      <b className="ellipsis">{packetName(p, common)}</b>
+                      <span className="muted small tabular">
+                        {[p.cultivar ? common(p.species_id) : null, packetCountText(p)].filter(Boolean).join(" · ")}
+                      </span>
+                    </span>
+                    <HintBadge hint={p.hint} />
+                  </label>
+                ))}
+              </div>
+            )}
+            <label className="packet-pick-option packet-pick-new">
+              <input type="radio" name="packet" checked={false} onChange={() => setAdding(true)} />
+              <span className="packet-pick-text">
+                <b>{strings.batch.newPacket}</b>
+              </span>
+              <Icon name="plus" size={16} />
+            </label>
+          </div>
         </fieldset>
       )}
     </>
@@ -140,14 +156,14 @@ export function BatchForm({
                 renderLayout(
                   <>
                     {picker}
-                    {packetBody}
+                    <div className="form-section-box">{packetBody}</div>
                   </>,
                   packetFooter,
                 )
             : (packetBody, packetFooter) => (
                 <>
                   {picker}
-                  {packetBody}
+                  <div className="form-section-box">{packetBody}</div>
                   {packetFooter}
                 </>
               )

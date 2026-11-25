@@ -108,7 +108,7 @@ export function Propagation() {
   );
 
   return (
-    <section className="page stack">
+    <section className="page page-propagate stack">
       <header className="page-head">
         <div className="page-head-main">
           <h1>{strings.pages.propagation}</h1>

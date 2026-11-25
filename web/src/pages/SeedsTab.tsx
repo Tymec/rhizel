@@ -36,7 +36,7 @@ export function SeedsTab() {
       {inUse.length === 0 && gone.length === 0 && <EmptyBox icon="propagate" text={S.none} />}
       {inUse.length > 0 &&
         (wide ? (
-          <div className="stagger masonry">
+          <div className="stack stagger seed-groups">
             {[...groups.entries()].map(([sid, list], i) => (
               <div key={sid} style={{ "--i": i } as CSSProperties}>
                 <GroupHeader title={common(sid)} count={list.length} />
@@ -56,7 +56,7 @@ export function SeedsTab() {
           </Card>
         ))}
       {usedUp && gone.length > 0 && (
-        <div className="seeds-used-up">
+        <div className="seed-groups">
           <GroupHeader title={S.usedUpGroup} count={gone.length} />
           <Card>
             {gone.map((p) => (

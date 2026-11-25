@@ -152,7 +152,7 @@ export const places = {
     commonName: "Common name",
     latinName: "Latin name",
     seedLife: "Seed life (years, optional)",
-    seedLifeHint: "How long seeds usually keep. Packets say “Sow soon” in the last 6 months.",
+    seedLifeHint: "How long seeds keep; flags “Sow soon” in the last 6 months.",
     kind: "Grown in",
     kinds: { hydro: "Hydro", soil: "Soil", both: "Hydro or soil" } as Record<string, string>,
     stages: "Stages",

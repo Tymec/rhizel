@@ -414,7 +414,7 @@ Direct URLs (`/plants/new`, `/batches/:id/graduate`) may remain as route fallbac
 
 ### 12.4 Core & secondary page conventions
 
-- **Plants (wide):** single-column grouped list (`max-width: 960 px`, compact `52 px` one-line rows with `34 px` icons and inline metadata) — avoids uneven multi-column masonry heights across groups of different sizes.
+- **Plants & Propagate › Seeds (wide):** single-column grouped list (`max-width: 960 px` on Plants, `1120 px` on Propagate; compact `52 px` one-line rows with `34 px` icons and inline metadata) — avoids uneven multi-column masonry heights across groups of different sizes and keeps `Used up` aligned with active groups.
 - **System & Vessel (wide):** two-column `.system-cols` (`3fr / 2fr`) with header actions right-aligned in `.page-head-actions`. Primary contents, Care tiles, and Reminders stay in the left column; History (and Readings on System) stays pinned at the top of the right rail so adding reminders never pushes History down.
 - **Narrow inspection & setup pages:** `Batch`, `Packet`, `History`, `Species detail`, and `Bulk add` use `page-narrow` (`800 px`) so single-column lists and forms never stretch across `1180 px`.
 - **Detail headers:** badges sit vertically centred beside the title (`align-items: center`), and edit/primary actions sit in `.page-head-actions` (never as a full-width card at the bottom of the page). On `Batch`, the cultivar (when present) leads as the `<h1>` with species + sown date underneath so long names stay readable on phones.

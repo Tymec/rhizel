@@ -153,35 +153,46 @@
   .shell-wide .page.page-plants {
     max-width: 960px;
   }
-  .shell-wide .plant-groups {
+  .shell-wide .page.page-propagate {
+    max-width: 1120px;
+  }
+  .shell-wide .plant-groups,
+  .shell-wide .seed-groups {
     gap: 20px;
   }
-  .shell-wide .plant-groups .kit-row {
+  .shell-wide .plant-groups .kit-row,
+  .shell-wide .seed-groups .kit-row {
     min-height: 52px;
     padding: 8px 14px;
     gap: 12px;
   }
-  .shell-wide .plant-groups .plant-icon-46 {
+  .shell-wide .plant-groups .plant-icon-46,
+  .shell-wide .seed-groups .plant-icon-46 {
     width: 34px;
     height: 34px;
     border-radius: 9px;
   }
-  .shell-wide .plant-groups .plant-icon-46 svg {
+  .shell-wide .plant-groups .plant-icon-46 svg,
+  .shell-wide .seed-groups .plant-icon-46 svg {
     width: 19px;
     height: 19px;
   }
-  .shell-wide .plant-groups .kit-row-main {
+  .shell-wide .plant-groups .kit-row-main,
+  .shell-wide .seed-groups .kit-row-main {
     display: flex;
     align-items: baseline;
     gap: 12px;
   }
-  .shell-wide .plant-groups .kit-row-title {
+  .shell-wide .plant-groups .kit-row-title,
+  .shell-wide .seed-groups .kit-row-title {
     flex: 0 1 auto;
   }
-  .shell-wide .plant-groups .kit-row-sub {
+  .shell-wide .plant-groups .kit-row-sub,
+  .shell-wide .seed-groups .kit-row-sub {
     flex: 1 1 auto;
   }
-  .shell-wide .plant-groups .kit-row-side {
+  .shell-wide .plant-groups .kit-row-side,
+  .shell-wide .seed-groups .kit-row-side {
     flex-direction: row;
     align-items: center;
     gap: 10px;
@@ -339,7 +350,14 @@
   }
 }
 .dialog .sheet-body {
-  padding: 2px 4px 4px 2px;
+  margin: 0 -26px;
+  padding: 4px 26px 6px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
+}
+.dialog .sheet-body::-webkit-scrollbar {
+  display: auto;
+  width: 6px;
 }
 .dialog .form {
   gap: 10px;

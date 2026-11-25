@@ -13,7 +13,7 @@ import { type ReactNode, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { type SpeciesView, useSaveSpecies, useSpecies, useSpeciesList } from "../api/queries";
 import { NumberField, num, SelectField, str, TextArea, TextField } from "../components/fields";
-import { PlantGlyph } from "../components/icons";
+import { Icon, PlantGlyph } from "../components/icons";
 import { Badge, Card, PageTitle, Row, TopBar } from "../components/kit";
 import { PlantIcon } from "../components/PlantIcon";
 import { errorText, SaveForm } from "../components/SaveForm";
@@ -307,21 +307,28 @@ function SpeciesForm({
             </div>
             <fieldset className="fieldset">
               <legend>{strings.species.stages}</legend>
-              {SPECIES_STAGES.map((stage) => (
-                <label key={stage} className="check">
-                  <input
-                    type="checkbox"
-                    checked={d.stages.includes(stage)}
-                    onChange={(e) =>
-                      set({
-                        ...d,
-                        stages: e.target.checked ? [...d.stages, stage] : d.stages.filter((x) => x !== stage),
-                      })
-                    }
-                  />
-                  <span>{strings.stages[stage]}</span>
-                </label>
-              ))}
+              <div className="stage-chips">
+                {SPECIES_STAGES.map((stage) => {
+                  const checked = d.stages.includes(stage);
+                  return (
+                    <label key={stage} className="stage-chip">
+                      <input
+                        type="checkbox"
+                        className="visually-hidden"
+                        checked={checked}
+                        onChange={(e) =>
+                          set({
+                            ...d,
+                            stages: e.target.checked ? [...d.stages, stage] : d.stages.filter((x) => x !== stage),
+                          })
+                        }
+                      />
+                      {checked && <Icon name="check" size={14} />}
+                      <span>{strings.stages[stage]}</span>
+                    </label>
+                  );
+                })}
+              </div>
             </fieldset>
             {["default", ...SPECIES_STAGES.filter((s) => d.stages.includes(s))].map((k) => (
               <ProfileFields

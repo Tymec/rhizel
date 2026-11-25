@@ -236,6 +236,7 @@ export function PacketForm({
                 </label>
               ))}
             </div>
+            <small className="muted field-hint">{S.kindHint}</small>
           </fieldset>
           {d.kind !== "unknown" && (
             <NumberField
@@ -244,7 +245,6 @@ export function PacketForm({
               onChange={(count) => set({ ...d, count })}
             />
           )}
-          <small className="muted">{S.kindHint}</small>
           {!compact && <TextArea label={S.fields.notes} value={d.notes} onChange={(notes) => set({ ...d, notes })} />}
         </>
       )}
