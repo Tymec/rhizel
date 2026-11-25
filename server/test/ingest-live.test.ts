@@ -47,8 +47,11 @@ describe("ingest through the broker", () => {
 
   it("reports connected, then down when the broker connection drops, and the app keeps answering", async () => {
     expect(ingest.status()).toBe("connected");
+    expect((await t.app.inject({ method: "GET", url: "/api/health" })).json()).toEqual({ ok: true, mqtt: "connected" });
     t.app.nodes!.client.end(true);
     expect(await until(async () => ingest.status() === "down")).toBe(true);
-    expect((await t.app.inject({ method: "GET", url: "/api/health" })).statusCode).toBe(200);
+    const health = await t.app.inject({ method: "GET", url: "/api/health" });
+    expect(health.statusCode).toBe(200);
+    expect(health.json()).toEqual({ ok: true, mqtt: "down" });
   });
 });

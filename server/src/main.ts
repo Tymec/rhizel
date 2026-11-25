@@ -5,7 +5,6 @@ import { loadConfig } from "./config.js";
 import { createDb } from "./db/client.js";
 import { runMigrations } from "./db/migrate.js";
 import { type Ingest, startIngest } from "./ingest/client.js";
-import { reconcile } from "./nodes/reconcile.js";
 import { type NodesRuntime, startNodesRuntime } from "./nodes/runtime.js";
 import { startScheduler } from "./notify/scheduler.js";
 import { syncBuiltinSpecies } from "./species/sync.js";
@@ -38,7 +37,7 @@ process.once("SIGTERM", shutdown);
 process.once("SIGINT", shutdown);
 
 await app.listen({ host: "0.0.0.0", port: config.port });
-stopScheduler = startScheduler({ db, config, log: app.log, lock: app.backupLock });
+stopScheduler = startScheduler({ db, config, log: app.log, lock: app.backupLock, nodes: () => app.nodes });
 
 /** The broker (M2) is optional and may be down: the app runs without it and keeps trying every 30 s. */
 async function connectNodes(): Promise<void> {
@@ -54,6 +53,5 @@ async function connectNodes(): Promise<void> {
   app.nodes = rt;
   ingest = await startIngest(db, rt, app.log);
   app.log.info("MQTT broker connected");
-  await reconcile(db, rt).catch((err) => app.log.warn({ err: String(err) }, "node logins check failed"));
 }
 void connectNodes();

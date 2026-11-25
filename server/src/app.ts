@@ -104,7 +104,11 @@ export async function buildApp(config: Config, deps: AppDeps): Promise<FastifyIn
   guardApiRoutes(app);
   registerActorHook(app);
 
-  app.get("/api/health", async () => ({ ok: true }));
+  // The broker is optional: its state is reported, never a failed check (deploys verify this route).
+  app.get("/api/health", async () => ({
+    ok: true,
+    mqtt: !app.nodes ? "off" : app.nodes.client.connected ? "connected" : "down",
+  }));
   app.get("/api/version", async () => config.build);
   await app.register(authRoutes);
   await app.register(speciesRoutes);
