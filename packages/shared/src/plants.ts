@@ -151,8 +151,13 @@ export const TreatmentInputSchema = z.object({
 });
 export const ResolveSchema = z.object({ at: TimeSchema.optional() });
 export const HealthScoreInputSchema = z.object({ score: z.number().int().min(1).max(5), at: TimeSchema.optional() });
-export const JournalInputSchema = z.object({ at: TimeSchema.optional(), text: z.string().trim().min(1).max(5000) });
-export const JournalPatchSchema = JournalInputSchema.partial();
+/** `id`: a note made offline picks its own, so a photo queued on it can name its owner before either syncs. */
+export const JournalInputSchema = z.object({
+  id: z.uuid().optional(),
+  at: TimeSchema.optional(),
+  text: z.string().trim().min(1).max(5000),
+});
+export const JournalPatchSchema = JournalInputSchema.omit({ id: true }).partial();
 
 /**
  * Seed → germinating, cutting → rooting, bought/division → the chosen stage, else an established one

@@ -632,3 +632,15 @@ export const accessKey = pgTable(
   },
   (t) => [uniqueIndex("access_key_active_name_uq").on(sql`lower(${t.name})`).where(sql`${t.revokedAt} is null`)],
 );
+
+/**
+ * Offline queue (MC): a queued write's one-time key and the answer it got, so a resend gets the same answer instead
+ * of a second row. Stored in the write's own transaction; kept 30 days.
+ */
+export const idempotencyKey = pgTable("idempotency_key", {
+  key: uuid("key").primaryKey(),
+  route: text("route").notNull(),
+  status: integer("status").notNull(),
+  body: jsonb("body"),
+  createdAt: createdAt(),
+});

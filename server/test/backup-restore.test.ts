@@ -7,6 +7,7 @@ import { USER, withActor } from "../src/activity/context.js";
 import { writeBackup } from "../src/backup/archive.js";
 import { BACKUP_TABLES, collectData } from "../src/backup/data.js";
 import { readBackup, restoreBackup } from "../src/backup/restore.js";
+import { migrationJournal } from "../src/db/migrate.js";
 import { activity, setting } from "../src/db/schema.js";
 import { addPhoto, readTarGz, seedSecrets, sink, writeTarGz } from "./backupHelpers.js";
 import { careApi } from "./careHelpers.js";
@@ -230,7 +231,7 @@ describe("restore", () => {
     expect((await b.ok("GET", "/api/notify")).targets).toHaveLength(1);
     expect(report.counts.plants).toBe(2);
     expect(report.set_up_again).toEqual([]); // this Rhizel already has its channel, push, heartbeat and key
-    expect(report.from.migration).toBe(12);
+    expect(report.from.migration).toBe(migrationJournal().length - 1);
   });
 
   it("refuses a Rhizel that already has data", async () => {

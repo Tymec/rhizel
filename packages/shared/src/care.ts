@@ -128,8 +128,12 @@ export const OneOffInputSchema = z.object({
 });
 export type OneOffInput = z.infer<typeof OneOffInputSchema>;
 
+/** When the phone last loaded the task as open (offline queue): a task done since then isn't done again. */
+const seen_at = z.iso.datetime({ offset: true }).optional();
+
 export const DoneSchema = z.object({
   at,
+  seen_at,
   data: CareDataSchema.optional(),
   reading: z
     .object(readingValues)
@@ -137,7 +141,10 @@ export const DoneSchema = z.object({
     .optional(),
 });
 export type DoneInput = z.infer<typeof DoneSchema>;
-export const SnoozeSchema = z.object({ days: z.number().int().min(1).max(30) });
+/** `at`: when the grower tapped (queued offline); the days count from that day. */
+export const SnoozeSchema = z.object({ days: z.number().int().min(1).max(30), at, seen_at });
+export const SkipSchema = z.object({ at, seen_at });
+export type SkipInput = z.infer<typeof SkipSchema>;
 
 export type CareState = "overdue" | "soon" | "ok" | "none";
 export type CareStatus = {

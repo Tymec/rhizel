@@ -5,7 +5,7 @@ import { BackupManifestSchema } from "@rhizel/shared";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { writeBackup } from "../src/backup/archive.js";
 import { BACKUP_TABLES } from "../src/backup/data.js";
-import { currentMigration } from "../src/db/migrate.js";
+import { currentMigration, migrationJournal } from "../src/db/migrate.js";
 import { addPhoto, readTarGz, seedSecrets, sink } from "./backupHelpers.js";
 import { careApi } from "./careHelpers.js";
 import { makeTestApp, type TestApp } from "./helpers.js";
@@ -33,7 +33,7 @@ const backup = async () => {
 
 describe("backup archive", () => {
   it("knows the newest applied migration", async () => {
-    expect(await currentMigration(t.db)).toBe(12);
+    expect(await currentMigration(t.db)).toBe(migrationJournal().length - 1);
   });
 
   it("holds the manifest, the data and the photos, in that order", async () => {
@@ -46,7 +46,13 @@ describe("backup archive", () => {
     ]);
     const parsed = BackupManifestSchema.parse(JSON.parse(entries[0]!.data.toString()));
     expect(parsed).toEqual(manifest);
-    expect(manifest).toMatchObject({ app: "rhizel", format: 1, version: "dev", migration: 12, missing_photos: [] });
+    expect(manifest).toMatchObject({
+      app: "rhizel",
+      format: 1,
+      version: "dev",
+      migration: migrationJournal().length - 1,
+      missing_photos: [],
+    });
     expect(manifest.counts).toMatchObject({ plants: 1, photos: 1, photo_files: 2 });
     expect(entries[2]!.data.toString()).toBe("full a");
   });

@@ -7,6 +7,7 @@ export * from "./inventory.js";
 export * from "./keys.js";
 export * from "./layout.js";
 export * from "./notify.js";
+export * from "./offline.js";
 export * from "./photos.js";
 export * from "./places.js";
 export * from "./plants.js";

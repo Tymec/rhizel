@@ -5,7 +5,16 @@ import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { USER, withActor } from "../src/activity/context.js";
 import { restoreBackup } from "../src/backup/restore.js";
-import { applyMigrations, currentMigration, dropAppSchema, runMigrations } from "../src/db/migrate.js";
+import {
+  applyMigrations,
+  currentMigration,
+  dropAppSchema,
+  migrationJournal,
+  runMigrations,
+} from "../src/db/migrate.js";
+
+const LATEST = migrationJournal().length - 1;
+
 import { seedSecrets, writeTarGz } from "./backupHelpers.js";
 import { careApi } from "./careHelpers.js";
 import { makeTestApp, type TestApp } from "./helpers.js";
@@ -36,12 +45,12 @@ describe("replaying migrations", () => {
     const before = { cols: await shape(a), cons: await checks(a) };
     await a.db.transaction(async (tx) => {
       await dropAppSchema(tx);
-      await applyMigrations(tx, 0, 12);
+      await applyMigrations(tx, 0, LATEST);
     });
     expect({ cols: await shape(a), cons: await checks(a) }).toEqual(before);
-    expect(await currentMigration(a.db)).toBe(12);
+    expect(await currentMigration(a.db)).toBe(LATEST);
     await runMigrations(a.db); // nothing left to apply
-    expect(await currentMigration(a.db)).toBe(12);
+    expect(await currentMigration(a.db)).toBe(LATEST);
   });
 });
 
@@ -108,7 +117,7 @@ describe("restoring an older backup", () => {
 
     const report = await withActor(USER, () => restoreBackup(b.db, b.app.config, b.app.backupLock, file));
     expect(report.counts).toMatchObject({ rooms: 1, vessels: 1, seed_batches: 1 });
-    expect(await currentMigration(b.db)).toBe(12);
+    expect(await currentMigration(b.db)).toBe(LATEST);
     const [batch] = (await b.db.execute(sql`SELECT first_sprout_on, sown_count FROM seed_batch`)) as unknown as {
       first_sprout_on: string | null;
       sown_count: number;
@@ -123,5 +132,21 @@ describe("restoring an older backup", () => {
       n: number;
     }[];
     expect(builtin[0]!.n).toBeGreaterThan(1); // the other built-in species survive (the backup had one)
+  });
+});
+
+describe("migration 0013", () => {
+  it("adds the idempotency table on a database with data", async () => {
+    const t = await makeTestApp({ species: true });
+    try {
+      await careApi(() => t).room();
+      const rows = (await t.db.execute(
+        sql`SELECT count(*)::int AS n FROM information_schema.tables WHERE table_name = 'idempotency_key'`,
+      )) as unknown as { n: number }[];
+      expect(rows[0]!.n).toBe(1);
+      expect(await currentMigration(t.db)).toBe(13);
+    } finally {
+      await t.close();
+    }
   });
 });
