@@ -23,8 +23,8 @@ type Row = {
 };
 
 /**
- * The newest value of every entity bound to the system (or its reservoir) now, counting only values from while it
- * was bound. One indexed lookup per binding.
+ * The newest value of every entity bound to the system (or its reservoir) now, counting values from since the node
+ * left any earlier system. One indexed lookup per binding.
  */
 async function boundLatest(db: Executor, systemId: string): Promise<Row[]> {
   return (await db.execute(sql`
@@ -34,7 +34,12 @@ async function boundLatest(db: Executor, systemId: string): Promise<Row[]> {
     LEFT JOIN entity e ON e.node_id = b.node_id AND e.entity_id = b.entity_id
     CROSS JOIN LATERAL (
       SELECT value, quality, time FROM sample
-      WHERE node_id = b.node_id AND entity_id = b.entity_id AND time >= b.valid_from
+      WHERE node_id = b.node_id AND entity_id = b.entity_id
+        -- Since the node left any earlier system: what it measured while waiting counts on its first system
+        -- (a battery node may not report again for hours), what it measured on another system never does.
+        AND time >= coalesce((SELECT max(p.valid_to) FROM binding p
+                              WHERE p.node_id = b.node_id AND p.entity_id = b.entity_id AND p.valid_to <= b.valid_from),
+                             '-infinity')
       ORDER BY time DESC LIMIT 1
     ) s
     WHERE b.valid_to IS NULL AND (

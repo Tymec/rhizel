@@ -47,10 +47,16 @@ export function statusText(n: NodeListItem, tz: string, now = new Date()): { tit
   }
 }
 
-const fmt = (v: number) => new Intl.NumberFormat("en-GB", { maximumFractionDigits: 2 }).format(v);
+/** pH and EC read as chemistry: always a decimal ("6.0"). */
+const ONE_DECIMAL = new Set(["ph", "ec"]);
+const fmt = (v: number, cls?: string | null) =>
+  new Intl.NumberFormat("en-GB", {
+    maximumFractionDigits: 2,
+    minimumFractionDigits: cls && ONE_DECIMAL.has(cls) ? 1 : 0,
+  }).format(v);
 /** "44 %", "21.4 °C", "1,920 lux", "6.12". */
-export const withUnit = (v: number, unit: string | null) =>
-  unit ? `${fmt(v)}${unit === "%" ? " %" : ` ${unit}`}` : fmt(v);
+export const withUnit = (v: number, unit: string | null, cls?: string | null) =>
+  unit ? `${fmt(v, cls)}${unit === "%" ? " %" : ` ${unit}`}` : fmt(v, cls);
 
 export function sensorName(e: Pick<EntityView, "id" | "class">): string {
   return N.sensorNames[e.id] ?? N.unknownSensor(e.id, e.class);
@@ -60,7 +66,7 @@ export function sensorName(e: Pick<EntityView, "id" | "class">): string {
 export function sensorValue(e: Pick<EntityView, "value" | "unit" | "class">): string {
   if (e.value === null) return "—";
   if (typeof e.value === "boolean") return N.levelWords(e.value);
-  return withUnit(e.value, e.unit);
+  return withUnit(e.value, e.unit, e.class);
 }
 
 export const dayRange = (e: EntityView) =>

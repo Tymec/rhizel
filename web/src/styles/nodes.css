@@ -109,6 +109,13 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 12px;
+}
+.node-bad-head .button-soft {
+  width: auto;
+  flex: none;
+  min-height: 36px;
+  padding: 0 14px;
 }
 .node-bad code {
   overflow-wrap: anywhere;

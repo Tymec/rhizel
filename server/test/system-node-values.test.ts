@@ -57,14 +57,29 @@ describe("readings card", () => {
     expect(r.ec).toMatchObject({ value: 1.9, source: "node", stale: true });
   });
 
-  it("values from before attaching or after detaching don't count", async () => {
+  it("values from while it was waiting count on its first system; after a move, only the new system's", async () => {
+    const nid = nodeId("pot", 0xb30000);
+    await seedMeta(t, potMeta(nid));
+    // A battery node reports once while waiting, then sleeps for hours.
+    await put(nid, "soil_moisture", 44, ago(10));
+    const first = await h.pot(await h.room());
+    await h.ok("POST", `/api/nodes/${nid}/attach`, { system_id: first.id });
+    const [card] = await h.ok("GET", `/api/systems/${first.id}/nodes`);
+    expect(card.values.find((v: { entity_id: string }) => v.entity_id === "soil_moisture")).toMatchObject({
+      value: 44,
+    });
+    // Moved: the new system doesn't show what it measured on the first one.
+    const second = await h.pot(await h.room());
+    await h.ok("POST", `/api/nodes/${nid}/attach`, { system_id: second.id });
+    const [moved] = await h.ok("GET", `/api/systems/${second.id}/nodes`);
+    expect(moved.values.find((v: { entity_id: string }) => v.entity_id === "soil_moisture")).toBeUndefined();
+  });
+
+  it("values after detaching don't count", async () => {
     const { nid, sys } = await attachUnit();
-    await put(nid, "ph", 7.7, ago(60 * 24 * 3)); // before it was attached
     await h.ok("POST", `/api/nodes/${nid}/detach`);
     await put(nid, "ec", 2.2, ago(0));
-    const r = await latest(sys.id);
-    expect(r.ph).toBeUndefined();
-    expect(r.ec).toBeUndefined();
+    expect((await latest(sys.id)).ec).toBeUndefined();
   });
 
   it("node values never open an adjust task (M2 only shows them)", async () => {
