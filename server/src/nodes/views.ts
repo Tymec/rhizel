@@ -134,7 +134,11 @@ export async function getNode(db: Executor, missing: Set<string>, id: string, no
   return {
     ...item(r, systems.get(id), bats.get(id), missing, now),
     power: r.power as "usb" | "battery",
-    report_s: r.reportS,
+    // What the server asked for (pending until the node echoes it), else what the node said.
+    report_s:
+      r.power === "battery"
+        ? ((cfg?.desired.intervals as { report_s?: number } | undefined)?.report_s ?? r.reportS)
+        : null,
     fw: meta?.fw ?? null,
     hw: meta?.hw ?? null,
     battery_volts: bats.get(id)?.volts ?? null,

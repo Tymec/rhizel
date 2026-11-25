@@ -126,6 +126,8 @@ async function onReported(ctx: IngestContext, nodeId: string, r: { rev: number }
   const [c] = await ctx.db.select().from(nodeConfig).where(eq(nodeConfig.nodeId, nodeId));
   if (!c) return;
   const fresh = c.reportedRev !== r.rev && r.rev === c.rev;
+  const reportS = (r as { intervals?: { report_s?: number } }).intervals?.report_s;
+  if (reportS) await ctx.db.update(node).set({ reportS }).where(eq(node.id, nodeId));
   await ctx.db
     .update(nodeConfig)
     .set({

@@ -3,10 +3,11 @@ import { makeSetupCode, type NodeAttach, type NodeCreatedView, type NodeUpdate }
 import { and, eq, isNull } from "drizzle-orm";
 import { record } from "../activity/record.js";
 import type { Executor } from "../db/client.js";
-import { binding, entity, node, reservoir, system } from "../db/schema.js";
+import { binding, entity, node, nodeConfig, reservoir, system } from "../db/schema.js";
 import { ConflictError, HttpError, NotFoundError } from "../errors.js";
 import { makeNodePassword } from "../ingest/password.js";
 import { bindableTarget, CHEMISTRY } from "./attach.js";
+import { publishConfig, wantedReportS } from "./config.js";
 import type { NodesRuntime } from "./runtime.js";
 import { listNodes } from "./views.js";
 
@@ -43,7 +44,7 @@ async function created(tx: Executor, rt: NodesRuntime, id: string, password: str
 }
 
 /** Add a node (pairing or a setup code): a login for its id. A removed id comes back with its history. */
-export async function addNode(tx: Executor, rt: NodesRuntime, id: string): Promise<NodeCreatedView> {
+export async function addNode(tx: Executor, rt: NodesRuntime, id: string, tz: string): Promise<NodeCreatedView> {
   const [old] = await tx.select().from(node).where(eq(node.id, id)).for("update");
   if (old && old.status !== "removed") throw new ConflictError("This node is already added");
   const role = /^rz-([a-z]+)-/.exec(id)![1]!;
@@ -53,6 +54,8 @@ export async function addNode(tx: Executor, rt: NodesRuntime, id: string): Promi
   else await tx.insert(node).values({ id, role, ...fields });
   const password = await makeLogin(rt, id);
   await record(tx, { action: "node.add", target: nodeRef({ id, name: old?.name ?? null }) });
+  // Retained: the node reads it the moment it connects (timezone, and its name if it had one).
+  await publishConfig(tx, rt, id, tz);
   return created(tx, rt, id, password);
 }
 
@@ -84,19 +87,29 @@ export async function removeNode(tx: Executor, rt: NodesRuntime, id: string): Pr
   await record(tx, { action: "node.remove", target: nodeRef(r) });
 }
 
-export async function updateNode(tx: Executor, id: string, patch: NodeUpdate): Promise<NodeRow> {
+/** Rename and, for battery nodes, the wake interval: both are sent to the node in its config. */
+export async function updateNode(tx: Executor, rt: NodesRuntime, id: string, patch: NodeUpdate, tz: string) {
   const r = await liveNode(tx, id);
-  if (patch.name === undefined || patch.name === r.name) return r;
-  const [row] = await tx.update(node).set({ name: patch.name }).where(eq(node.id, id)).returning();
-  await record(tx, { action: "node.update", target: nodeRef(row!), data: { name: [r.name, patch.name] } });
-  return row!;
+  if (patch.report_s !== undefined && r.power !== "battery") throw new ConflictError("Only battery nodes sleep");
+  const [cfg] = await tx.select().from(nodeConfig).where(eq(nodeConfig.nodeId, id));
+  const wanted = wantedReportS(r, cfg?.desired);
+  const rename = patch.name !== undefined && patch.name !== r.name;
+  const rewake = patch.report_s !== undefined && patch.report_s !== wanted;
+  if (!rename && !rewake) return;
+  if (rename) await tx.update(node).set({ name: patch.name }).where(eq(node.id, id));
+  await record(tx, {
+    action: "node.update",
+    target: nodeRef({ id, name: rename ? patch.name! : r.name }),
+    data: { ...(rename && { name: [r.name, patch.name] }), ...(rewake && { report_s: patch.report_s, was: wanted }) },
+  });
+  await publishConfig(tx, rt, id, tz, { reportS: patch.report_s });
 }
 
 /**
  * Attach only (design §6): the node's known sensors bind to the system (its reservoir for water things). A node
  * with a leak sensor or a water mover needs the full M5 setup; simulated nodes attach only to test systems.
  */
-export async function attachNode(tx: Executor, id: string, input: NodeAttach): Promise<void> {
+export async function attachNode(tx: Executor, rt: NodesRuntime, id: string, input: NodeAttach, tz: string) {
   const r = await liveNode(tx, id);
   if (!r.lastMeta) throw new ConflictError("Wait until the node has connected once");
   const ents = await tx.select().from(entity).where(eq(entity.nodeId, id));
@@ -129,6 +142,7 @@ export async function attachNode(tx: Executor, id: string, input: NodeAttach): P
   if (rows.length) await tx.insert(binding).values(rows);
   const name = input.name ?? r.name;
   await tx.update(node).set({ status: "attached", name }).where(eq(node.id, id));
+  if (name !== r.name) await publishConfig(tx, rt, id, tz);
   await record(tx, {
     action: "node.attach",
     target: nodeRef({ id, name }),

@@ -1,6 +1,7 @@
 import { type BrokerInfo, NodeAttachSchema, NodeCreateSchema, NodeIdSchema, NodeUpdateSchema } from "@rhizel/shared";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
+import { timezoneFor } from "../settings/service.js";
 import {
   addNode,
   attachNode,
@@ -33,20 +34,23 @@ export const nodeRoutes: FastifyPluginAsyncZod = async (app) => {
 
   app.post("/api/nodes", { schema: { body: NodeCreateSchema } }, async (req, reply) => {
     const rt = requireRuntime(app.nodes);
-    return reply.code(201).send(await app.db.transaction((tx) => addNode(tx, rt, req.body.id)));
+    const tz = await timezoneFor(app.db, app.config);
+    return reply.code(201).send(await app.db.transaction((tx) => addNode(tx, rt, req.body.id, tz)));
   });
   app.post("/api/nodes/:id/password", { schema: { params: Params } }, async (req) => {
     const rt = requireRuntime(app.nodes);
     return app.db.transaction((tx) => newPassword(tx, rt, req.params.id));
   });
   app.patch("/api/nodes/:id", { schema: { params: Params, body: NodeUpdateSchema } }, async (req) => {
-    requireRuntime(app.nodes);
-    await app.db.transaction((tx) => updateNode(tx, req.params.id, req.body));
+    const rt = requireRuntime(app.nodes);
+    const tz = await timezoneFor(app.db, app.config);
+    await app.db.transaction((tx) => updateNode(tx, rt, req.params.id, req.body, tz));
     return view(req.params.id);
   });
   app.post("/api/nodes/:id/attach", { schema: { params: Params, body: NodeAttachSchema } }, async (req) => {
-    requireRuntime(app.nodes);
-    await app.db.transaction((tx) => attachNode(tx, req.params.id, req.body));
+    const rt = requireRuntime(app.nodes);
+    const tz = await timezoneFor(app.db, app.config);
+    await app.db.transaction((tx) => attachNode(tx, rt, req.params.id, req.body, tz));
     return view(req.params.id);
   });
   app.post("/api/nodes/:id/detach", { schema: { params: Params } }, async (req) => {
