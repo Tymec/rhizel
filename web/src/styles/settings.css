@@ -534,3 +534,18 @@
   padding: 0 16px;
   flex: none;
 }
+
+/* Offline queue (MC): the calm line under the page head */
+.offline-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  margin: 0 0 12px;
+  padding: 0 12px;
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+}

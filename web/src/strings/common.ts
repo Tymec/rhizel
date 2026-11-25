@@ -51,6 +51,7 @@ export const common = {
     not_found: "This no longer exists.",
     rate_limited: "Too many wrong tries. Wait a moment and try again.",
     forbidden: "This isn't allowed from here.",
+    offline: "Needs a connection",
   } as Record<string, string | undefined> & { network: string; unauthorized: string; internal: string },
   login: {
     title: "Log in",

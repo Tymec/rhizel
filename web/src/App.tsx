@@ -1,7 +1,9 @@
-import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MutationCache, QueryCache, QueryClient } from "@tanstack/react-query";
+import { PersistQueryClientProvider } from "@tanstack/react-query-persist-client";
 import { RouterProvider } from "react-router";
 import { ApiRequestError } from "./api/client";
 import { ToastProvider } from "./components/Toast";
+import { CACHE_MAX_AGE, persister } from "./offline/persist";
 import { router } from "./routes";
 
 function onApiError(err: unknown) {
@@ -15,19 +17,25 @@ const queryClient = new QueryClient({
   mutationCache: new MutationCache({ onError: onApiError }),
   defaultOptions: {
     queries: {
-      // Retry network blips, never client errors.
-      retry: (count, err) => err instanceof ApiRequestError && (err.status === 0 || err.status >= 500) && count < 2,
+      // Retry server errors, never client errors. A network error isn't retried here: it marks the app offline and
+      // the health probe brings it back (offline/online.ts), and a retry would only sit paused meanwhile.
+      retry: (count, err) => err instanceof ApiRequestError && err.status >= 500 && count < 2,
     },
-    mutations: { retry: false },
+    // Always run: offline, a queued write goes to the outbox and any other fails with "Needs a connection",
+    // instead of TanStack pausing it out of sight.
+    mutations: { retry: false, networkMode: "always" },
   },
 });
 
+/** A new build (its bundle's hashed name) throws the old cache away, so no page sees an old data shape. */
+const buster = new URL(import.meta.url).pathname;
+
 export function App() {
   return (
-    <QueryClientProvider client={queryClient}>
+    <PersistQueryClientProvider client={queryClient} persistOptions={{ persister, maxAge: CACHE_MAX_AGE, buster }}>
       <ToastProvider>
         <RouterProvider router={router} />
       </ToastProvider>
-    </QueryClientProvider>
+    </PersistQueryClientProvider>
   );
 }

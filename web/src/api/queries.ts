@@ -16,6 +16,7 @@ import type {
 } from "@rhizel/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo } from "react";
+import { clearPersistedCache } from "../offline/persist";
 import { apiFetch, qs } from "./client";
 
 export type { SpeciesView } from "@rhizel/shared";
@@ -52,7 +53,10 @@ export function useLogout() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: () => apiFetch<void>("/api/auth/logout", { method: "POST" }),
-    onSuccess: () => qc.clear(),
+    onSuccess: async () => {
+      qc.clear();
+      await clearPersistedCache();
+    },
   });
 }
 

@@ -1,4 +1,6 @@
 import { ApiErrorSchema } from "@rhizel/shared";
+import { onlineManager } from "@tanstack/react-query";
+import { reportReachable, reportUnreachable } from "../offline/online";
 
 /** Any failed API call. `status: 0, code: "network"` means the server couldn't be reached. */
 export class ApiRequestError extends Error {
@@ -30,6 +32,10 @@ export async function apiFetch<T>(path: string, init: ApiInit = {}): Promise<T> 
   if (json !== undefined) h.set("content-type", "application/json");
   h.set("accept", "application/json");
 
+  const method = (rest.method ?? "GET").toUpperCase();
+  // Offline, a write that can't wait in the queue (an edit, a delete) fails plainly instead of hanging.
+  if (method !== "GET" && !onlineManager.isOnline()) throw new ApiRequestError(0, "offline", "Needs a connection");
+
   let res: Response;
   try {
     res = await fetch(path, {
@@ -39,8 +45,10 @@ export async function apiFetch<T>(path: string, init: ApiInit = {}): Promise<T> 
       ...(json !== undefined ? { body: JSON.stringify(json) } : {}),
     });
   } catch (err) {
+    reportUnreachable();
     throw new ApiRequestError(0, "network", err instanceof Error ? err.message : "Network error");
   }
+  if (!onlineManager.isOnline()) reportReachable();
 
   if (res.status === 204) return undefined as T;
   const body: unknown = await res.json().catch(() => undefined);

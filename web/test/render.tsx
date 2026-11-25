@@ -52,8 +52,12 @@ export function mockApi(routes: Record<string, unknown>) {
 }
 
 /** Renders `element` at `path` (pattern) for `url` inside a fresh QueryClient and memory router. */
-export function renderAt(element: ReactNode, { path, url }: { path: string; url: string }) {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+export function renderAt(
+  element: ReactNode,
+  { path, url, client: given }: { path: string; url: string; client?: QueryClient },
+) {
+  const client =
+    given ?? new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   const router = createMemoryRouter(
     [
       { path, element },

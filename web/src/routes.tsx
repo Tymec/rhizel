@@ -3,11 +3,13 @@ import { createBrowserRouter, Link, Navigate, Outlet, useLocation } from "react-
 import { ApiRequestError } from "./api/client";
 import { useMe } from "./api/queries";
 import { BottomNav } from "./components/BottomNav";
+import { OfflineLine } from "./components/OfflineLine";
 import { errorText } from "./components/SaveForm";
 import { OpenSearch, SearchDialog } from "./components/SearchDialog";
 import { SideNav } from "./components/SideNav";
 import { Skeleton } from "./components/Skeleton";
 import { WhatsNew } from "./components/WhatsNew";
+import { reportReachable } from "./offline/online";
 import { Activity } from "./pages/Activity";
 import { AddPlant } from "./pages/AddPlant";
 import { Batch } from "./pages/Batch";
@@ -66,12 +68,24 @@ export function Shell() {
           key={slide ? pathname : "tab"}
           className={slide ? `content ${wide ? "page-fade" : "page-slide"}` : "content"}
         >
-          {me.isSuccess ? (
-            <Outlet />
+          {/* A cached answer counts: offline, the app shows what was last loaded (design: offline queue). */}
+          {me.data !== undefined ? (
+            <>
+              <OfflineLine />
+              <Outlet />
+            </>
           ) : unreachable ? (
             <section className="page">
               <p role="alert">{errorText(me.error)}</p>
-              <button type="button" onClick={() => void me.refetch()} disabled={me.isFetching}>
+              <button
+                type="button"
+                onClick={() => {
+                  // Try now: a paused (offline) refetch would never go out.
+                  reportReachable();
+                  void me.refetch();
+                }}
+                disabled={me.isFetching}
+              >
                 {strings.actions.tryAgain}
               </button>
             </section>
@@ -81,8 +95,8 @@ export function Shell() {
         </main>
         {!wide && <BottomNav />}
       </div>
-      {me.isSuccess && <WhatsNew />}
-      {wide && me.isSuccess && <SearchDialog open={searching} onClose={() => setSearching(false)} />}
+      {me.data !== undefined && <WhatsNew />}
+      {wide && me.data !== undefined && <SearchDialog open={searching} onClose={() => setSearching(false)} />}
     </OpenSearch.Provider>
   );
 }
