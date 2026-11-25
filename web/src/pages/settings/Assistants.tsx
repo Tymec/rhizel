@@ -28,7 +28,7 @@ export function Assistants() {
   const opened = keys.data?.find((k) => k.id === openId && !k.revoked_at);
   return (
     <>
-      <p className="muted">{A.intro}</p>
+      <p className="muted settings-intro">{A.intro}</p>
       <div className="settings-group">
         <h2>{A.keys}</h2>
         <button type="button" className="link-button settings-add" onClick={() => setMaking(true)}>

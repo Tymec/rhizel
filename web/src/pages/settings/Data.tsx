@@ -97,6 +97,7 @@ function StatusRow({ status, tz }: { status: BackupStatus; tz: string }) {
         <span className="kit-row-title">{title}</span>
         {sub && <span className="kit-row-sub">{sub}</span>}
       </span>
+      <BackupActions />
     </div>
   );
 }
@@ -152,7 +153,6 @@ function BackupsCard({ status, tz }: { status: BackupStatus; tz: string }) {
           <span className="kit-row-sub">{D.folderHint}</span>
         </span>
       </div>
-      <BackupActions />
     </section>
   );
 }

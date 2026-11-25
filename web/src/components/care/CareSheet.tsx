@@ -261,14 +261,16 @@ function CareForm({
           {error}
         </p>
       )}
-      <button
-        type="button"
-        className="button-main"
-        disabled={saving || (kind === "reading" && !on.ph && !on.ec && !on.water_c)}
-        onClick={save}
-      >
-        {strings.care.save(label)}
-      </button>
+      <div className="sheet-inline-foot sheet-inline-foot-end">
+        <button
+          type="button"
+          className="button-main"
+          disabled={saving || (kind === "reading" && !on.ph && !on.ec && !on.water_c)}
+          onClick={save}
+        >
+          {strings.care.save(label)}
+        </button>
+      </div>
     </>
   );
 }

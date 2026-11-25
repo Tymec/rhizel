@@ -103,6 +103,11 @@
 .settings-inline-link:hover {
   color: var(--accent);
 }
+.settings-intro {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+}
 .settings-link-icon {
   width: 36px;
   height: 36px;
@@ -163,20 +168,50 @@
   order: 3;
 }
 @media (max-width: 560px) {
-  .notify-line:not(.notify-line-compact) {
-    display: grid;
-    gap: 10px;
-    padding: 13px 14px 14px;
-    min-height: 58px;
+  .notify-line {
+    gap: 8px;
+    padding: 10px 12px;
+    min-height: 56px;
   }
-  .notify-line:not(.notify-line-compact) .notify-line-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
+  .notify-line-label {
+    font-size: 14.5px;
   }
-  .notify-line:not(.notify-line-compact) .notify-line-ctrl {
-    justify-content: flex-start;
+  .notify-times {
+    gap: 4px;
+  }
+  .notify-line .time-input {
+    width: 3.9em;
+    min-height: 36px;
+    padding: 0 6px;
+    font-size: 13.5px;
+    border-radius: 10px;
+  }
+  .notify-line .mini-stepper {
+    gap: 2px;
+    padding: 2px;
+    border-radius: 11px;
+  }
+  .notify-line .mini-stepper button {
+    width: 30px;
+    height: 30px;
+    border-radius: 9px;
+    font-size: 17px;
+  }
+  .notify-line .mini-stepper b {
+    min-width: 36px;
+    font-size: 13.5px;
+  }
+  .notify-line .switch {
+    width: 46px;
+    height: 28px;
+    padding: 3px;
+  }
+  .notify-line .switch-knob {
+    width: 22px;
+    height: 22px;
+  }
+  .notify-line .switch[aria-checked="true"] .switch-knob {
+    transform: translateX(18px);
   }
 }
 /* Uniform dividers across mixed .kit-row and .notify-line siblings inside a card. */
@@ -615,28 +650,32 @@
   color: var(--muted);
   overflow-wrap: anywhere;
 }
+.backup-status {
+  flex-wrap: wrap;
+}
 .backup-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px;
-  padding: 12px 14px;
-  border-top: 1px solid var(--line);
-  background: color-mix(in srgb, var(--panel) 50%, var(--surface));
+  align-items: center;
+  gap: 8px;
+  flex: none;
 }
 .backup-actions > * {
-  flex: 1 1 150px;
-  min-height: 44px;
-  border-radius: 12px;
-  font-size: 15px;
+  width: auto;
+  min-height: 36px;
+  padding: 0 14px;
+  border-radius: 10px;
+  font-size: 13.5px;
 }
-@media (min-width: 900px) {
+@media (max-width: 560px) {
+  .backup-actions {
+    width: 100%;
+    padding-top: 6px;
+  }
   .backup-actions > * {
-    flex: 0 0 auto;
-    width: auto;
-    min-height: 40px;
-    padding: 0 18px;
+    flex: 1 1 130px;
+    min-height: 42px;
     font-size: 14px;
-    border-radius: 10px;
   }
 }
 /* Links and labels dressed as buttons: centred like the real ones, no underline. */

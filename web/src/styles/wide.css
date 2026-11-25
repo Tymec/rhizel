@@ -298,30 +298,48 @@
 }
 .side-nav-footer {
   margin-top: auto;
-  padding-top: 12px;
+  padding-top: 10px;
   border-top: 1px solid var(--edge);
   display: flex;
-  flex-direction: column;
-  gap: 2px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
 }
 .side-nav-logout {
-  width: 100%;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 8px;
   border: 0;
+  border-radius: 8px;
   background: none;
+  color: var(--muted);
   font: inherit;
-  font-size: 14.5px;
+  font-size: 12.5px;
   font-weight: 600;
-  text-align: left;
   cursor: pointer;
+  transition:
+    background-color 140ms var(--ease),
+    color 140ms var(--ease);
+}
+@media (hover: hover) {
+  .side-nav-logout:hover:not(:disabled) {
+    background: var(--hover);
+    color: var(--text);
+  }
 }
 .dialog .sheet-body {
   padding: 2px 4px 4px 2px;
 }
 .dialog .form {
-  gap: 12px;
+  gap: 10px;
 }
 .dialog textarea {
-  min-height: 3.5rem;
+  min-height: 3rem;
+}
+.dialog .form-section-box {
+  padding: 12px 14px;
 }
 .dialog .stepper-grid {
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -333,6 +351,9 @@
   gap: 12px;
   padding-top: 12px;
   border-top: 1px solid var(--edge);
+}
+.dialog .sheet-inline-foot-end {
+  justify-content: flex-end;
 }
 .dialog .sheet-inline-foot .button-main {
   width: auto;

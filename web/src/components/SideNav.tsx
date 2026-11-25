@@ -54,18 +54,20 @@ export function SideNav() {
           </NavLink>
         );
       })}
+      <NavLink to="/activity" className="side-nav-item">
+        <Icon name="history" size={20} />
+        <span>{strings.activity.title}</span>
+      </NavLink>
       <div className="side-nav-footer">
-        <NavLink to="/activity" className="side-nav-item">
-          <Icon name="history" size={19} />
-          <span>{strings.activity.title}</span>
-        </NavLink>
-        <LogoutButton variant="nav" />
-        {about && (
+        {about ? (
           <Link to="/settings/changelog" className="side-nav-version">
             {about.version === "dev" ? strings.about.dev : `v${about.version}`}
             {newerRelease(about) && <VersionDot />}
           </Link>
+        ) : (
+          <span />
         )}
+        <LogoutButton variant="footer" />
       </div>
       <QuickLog open={quick} onClose={() => setQuick(false)} />
     </nav>

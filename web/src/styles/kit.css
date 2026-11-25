@@ -735,6 +735,9 @@
   font-weight: 800;
   letter-spacing: -0.015em;
 }
+.page-head .hero-title {
+  font-size: 26px;
+}
 .menu-list {
   display: grid;
   gap: 8px;

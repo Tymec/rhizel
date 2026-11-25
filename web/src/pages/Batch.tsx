@@ -51,13 +51,15 @@ export function Batch() {
             <div className="muted">{subline}</div>
           </div>
         </div>
-        {wide && (
+        {wide && b.status === "active" && (
           <div className="page-head-actions">
-            <button type="button" className="button-outline" onClick={() => setSheet("photo")}>
-              {strings.propagation.addPhoto}
-            </button>
-            <button type="button" className="button-outline" onClick={() => setSheet("edit")}>
-              {strings.batch.edit}
+            {b.remaining > 0 && (
+              <button type="button" className="button-outline" onClick={() => setSheet("graduate")}>
+                {strings.batch.graduate}
+              </button>
+            )}
+            <button type="button" className="button-primary" onClick={() => setSheet("count")}>
+              {strings.batch.logCount}
             </button>
           </div>
         )}
@@ -76,7 +78,7 @@ export function Batch() {
           <span>{strings.batch.left}</span>
         </div>
       </div>
-      {b.status === "active" && (
+      {!wide && b.status === "active" && (
         <div className="header-actions">
           <button type="button" className="button-main" onClick={() => setSheet("count")}>
             {strings.batch.logCount}
@@ -88,13 +90,16 @@ export function Batch() {
           )}
         </div>
       )}
-      {b.days_to_first_sprout !== null && (
+      {!wide && b.days_to_first_sprout !== null && (
         <p className="muted small">{strings.batch.firstSprout(b.days_to_first_sprout)}</p>
       )}
       {b.counts.length > 0 && (
         <div className="stack-tight">
           <div className="section-h">
             <h2>{strings.batch.counts}</h2>
+            {wide && b.days_to_first_sprout !== null && (
+              <span className="muted small">{strings.batch.firstSprout(b.days_to_first_sprout)}</span>
+            )}
           </div>
           <Card>
             {[...b.counts].reverse().map((c) => (
@@ -103,28 +108,51 @@ export function Batch() {
           </Card>
         </div>
       )}
-      {!wide && (
-        <div className="header-actions">
-          <button type="button" className="button-soft" onClick={() => setSheet("photo")}>
+      {wide ? (
+        <div className="batch-foot-actions">
+          <button type="button" className="button-outline" onClick={() => setSheet("photo")}>
             {strings.propagation.addPhoto}
           </button>
-          <button type="button" className="button-soft" onClick={() => setSheet("edit")}>
+          <button type="button" className="button-outline" onClick={() => setSheet("edit")}>
             {strings.batch.edit}
           </button>
+          <button
+            type="button"
+            className="link-button"
+            disabled={status.isPending}
+            onClick={() =>
+              status.mutate(b.status === "active" ? "done" : "active", {
+                onSuccess: () => toast.show(b.status === "active" ? strings.batch.done : strings.batch.reopen),
+              })
+            }
+          >
+            {b.status === "active" ? strings.batch.markDone : strings.batch.reopen}
+          </button>
         </div>
+      ) : (
+        <>
+          <div className="header-actions">
+            <button type="button" className="button-soft" onClick={() => setSheet("photo")}>
+              {strings.propagation.addPhoto}
+            </button>
+            <button type="button" className="button-soft" onClick={() => setSheet("edit")}>
+              {strings.batch.edit}
+            </button>
+          </div>
+          <button
+            type="button"
+            className="link-button"
+            disabled={status.isPending}
+            onClick={() =>
+              status.mutate(b.status === "active" ? "done" : "active", {
+                onSuccess: () => toast.show(b.status === "active" ? strings.batch.done : strings.batch.reopen),
+              })
+            }
+          >
+            {b.status === "active" ? strings.batch.markDone : strings.batch.reopen}
+          </button>
+        </>
       )}
-      <button
-        type="button"
-        className="link-button"
-        disabled={status.isPending}
-        onClick={() =>
-          status.mutate(b.status === "active" ? "done" : "active", {
-            onSuccess: () => toast.show(b.status === "active" ? strings.batch.done : strings.batch.reopen),
-          })
-        }
-      >
-        {b.status === "active" ? strings.batch.markDone : strings.batch.reopen}
-      </button>
 
       <GraduateSheet open={sheet === "graduate"} batch={b} common={common} onClose={() => setSheet(null)} />
       <Sheet open={sheet === "edit"} title={strings.batch.edit} sub={common} onClose={() => setSheet(null)}>

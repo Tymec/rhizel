@@ -2,6 +2,7 @@ import { CARE_KIND_WORDS } from "@rhizel/shared";
 
 export const care = {
   care: {
+    title: "Care",
     noReminder: "no reminder",
     every: (n: number) => `every ${n} d`,
     everyLearned: (n: number) => `every ~${n} d (learned)`,

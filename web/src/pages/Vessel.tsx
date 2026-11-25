@@ -122,7 +122,14 @@ export function Vessel() {
             {plantsBlock}
           </div>
           <div className="stack">
-            {active && <CareTiles scope={{ type: "vessel", id: v.id }} />}
+            {active && (
+              <div className="stack-tight">
+                <div className="section-h">
+                  <h2>{strings.care.title}</h2>
+                </div>
+                <CareTiles scope={{ type: "vessel", id: v.id }} />
+              </div>
+            )}
             {active && <RemindersList scope={{ type: "vessel", id: v.id }} />}
             <ScopeHistory scope={{ type: "vessel", id: v.id, name: v.name }} />
           </div>
