@@ -4,6 +4,7 @@ import { strings } from "../strings";
 import { CARE_ICON, useIsToday } from "./care/careWords";
 import { Icon, type IconName } from "./icons";
 import { Badge } from "./kit";
+import { PendingMark } from "./PendingMark";
 
 export const TIMELINE_FILTERS = {
   all: () => true,
@@ -93,7 +94,9 @@ export function TimelineList({ events, onOpen }: { events: TimelineEvent[]; onOp
     <div className="timeline stagger">
       {events.map((e, i) => {
         const d = e.data as D;
-        const pending = e.id.startsWith("pending:");
+        // In flight (pending:) or waiting in the offline queue (queued:): not openable yet.
+        const queued = e.id.startsWith("queued:");
+        const pending = queued || e.id.startsWith("pending:");
         return (
           <button
             key={e.id}
@@ -121,7 +124,10 @@ export function TimelineList({ events, onOpen }: { events: TimelineEvent[]; onOp
             {e.kind === "photo" && typeof d.thumb_url === "string" && (
               <img className="timeline-thumb" src={d.thumb_url} alt="" loading="lazy" />
             )}
-            <span className="timeline-when">{relTime(e.time, now)}</span>
+            <span className="timeline-when">
+              {relTime(e.time, now)}
+              {queued && <PendingMark />}
+            </span>
           </button>
         );
       })}

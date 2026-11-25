@@ -69,6 +69,7 @@ describe("care tiles", () => {
         scope_type: "system",
         scope_id: SYS_ID,
         kind: "clean",
+        at: expect.any(String),
       }),
     );
     await userEvent.click(await screen.findByRole("button", { name: strings.actions.undo }));
@@ -100,6 +101,7 @@ describe("care tiles", () => {
         scope_type: "system",
         scope_id: SYS_ID,
         ph: 6.2,
+        at: expect.any(String),
       }),
     );
   });

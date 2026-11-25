@@ -17,8 +17,12 @@ import type {
   TaskView,
   TimelineEvent,
 } from "@rhizel/shared";
+import { CARE_KIND_WORDS } from "@rhizel/shared";
 import { type QueryClient, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { remove as removeQueued } from "../offline/outbox";
+import { isQueued, type Queued, sendOrQueue } from "../offline/queue";
 import { apiFetch } from "./client";
+import { keys } from "./queries";
 
 export type { CareSummary, LatestReadings, Logged };
 export type ScopeCare = ScopeCareView;
@@ -91,12 +95,68 @@ function useCareChange<I, O>(fn: (input: I) => Promise<O>) {
   return useMutation({ mutationFn: fn, onSettled: () => invalidateCare(qc) });
 }
 
-export const useLogCare = () =>
-  useCareChange((input: MaintenanceInput) => apiFetch<Logged>("/api/maintenance", { method: "POST", json: input }));
-export const useLogReading = () =>
-  useCareChange((input: ReadingInput) =>
-    apiFetch<{ entry_id: string; time: string; scope: Scope }>("/api/readings", { method: "POST", json: input }),
-  );
+const nowIso = () => new Date().toISOString();
+
+/** The timeline a care scope's entries show on. */
+const timelineKey = (type: string, id: string) =>
+  type === "plant"
+    ? [...keys.plant(id), "timeline"]
+    : [type === "system" ? "systems" : "vessels", "one", id, "timeline"];
+
+/** A queued entry shows on its timeline at once, marked "waiting to sync" until the sync refreshes it. */
+function showQueued(qc: QueryClient, scope: { scope_type: string; scope_id: string }, e: TimelineEvent) {
+  qc.setQueryData<TimelineEvent[]>(timelineKey(scope.scope_type, scope.scope_id), (old) => (old ? [e, ...old] : old));
+}
+
+const careLabel = (kind: CareKind, data?: Record<string, unknown>) =>
+  [CARE_KIND_WORDS[kind], typeof data?.litres === "number" ? `${data.litres} L` : null].filter(Boolean).join(" · ");
+const readingLabel = (r: { ph?: number; ec?: number; water_c?: number }) =>
+  [
+    "Reading",
+    [
+      r.ph !== undefined && `pH ${r.ph}`,
+      r.ec !== undefined && `EC ${r.ec}`,
+      r.water_c !== undefined && `${r.water_c} °C`,
+    ]
+      .filter(Boolean)
+      .join(", "),
+  ].join(" · ");
+
+/** Logs care now, or queues it offline (design: offline queue). */
+export const useLogCare = () => {
+  const qc = useQueryClient();
+  return useCareChange(async (input: MaintenanceInput) => {
+    const body = { ...input, at: input.at ?? nowIso() };
+    const r = await sendOrQueue<Logged>({ path: "/api/maintenance", body, label: careLabel(input.kind, input.data) });
+    if (isQueued(r))
+      showQueued(qc, input, {
+        id: `queued:${r.queued_id}`,
+        time: body.at,
+        kind: "maintenance",
+        data: { kind: input.kind, ...(input.data ?? {}), note: input.note ?? null },
+      });
+    return r;
+  });
+};
+export const useLogReading = () => {
+  const qc = useQueryClient();
+  return useCareChange(async (input: ReadingInput) => {
+    const body = { ...input, at: input.at ?? nowIso() };
+    const r = await sendOrQueue<{ entry_id: string; time: string; scope: Scope }>({
+      path: "/api/readings",
+      body,
+      label: readingLabel(input),
+    });
+    if (isQueued(r))
+      showQueued(qc, input, {
+        id: `queued:${r.queued_id}`,
+        time: body.at,
+        kind: "reading",
+        data: { ph: input.ph, ec: input.ec, water_c: input.water_c, note: input.note ?? null },
+      });
+    return r;
+  });
+};
 export const usePatchRule = () =>
   useCareChange(({ id, patch }: { id: string; patch: RulePatch }) =>
     apiFetch<Rule>(`/api/care/rules/${id}`, { method: "PATCH", json: patch }),
@@ -106,10 +166,32 @@ export const useCreateRule = () =>
 export const useDeleteRule = () =>
   useCareChange((id: string) => apiFetch<void>(`/api/care/rules/${id}`, { method: "DELETE" }));
 
-/** Undo for a care save: deletes the log entry or reading it made. */
+/** Tasks taken off the lists by an action that's waiting in the queue, so an Undo can put them back. */
+const queuedTasks = new Map<string, TaskView>();
+
+/** Undo for a care save: deletes the log entry or reading it made, or takes a queued one out of the queue. */
 export function useUndoCare() {
   const qc = useQueryClient();
-  return async (ref: { maintenance_id?: string; reading_entry_id?: string }) => {
+  return async (ref: { maintenance_id?: string; reading_entry_id?: string } | Queued) => {
+    if (isQueued(ref)) {
+      await removeQueued(ref.queued_id);
+      const t = queuedTasks.get(ref.queued_id);
+      queuedTasks.delete(ref.queued_id);
+      if (t)
+        for (const [key, list] of qc.getQueriesData<TaskView[]>({ queryKey: ["tasks"] }))
+          if (list && !list.some((x) => x.id === t.id))
+            qc.setQueryData(
+              key,
+              [...list, t].sort((x, y) => x.due.localeCompare(y.due)),
+            );
+      for (const [key, list] of qc.getQueriesData<TimelineEvent[]>({ queryKey: [] }))
+        if (Array.isArray(list) && list.some((e) => (e as TimelineEvent)?.id === `queued:${ref.queued_id}`))
+          qc.setQueryData(
+            key,
+            list.filter((e) => (e as TimelineEvent).id !== `queued:${ref.queued_id}`),
+          );
+      return;
+    }
     if (ref.maintenance_id) await apiFetch<void>(`/api/maintenance/${ref.maintenance_id}`, { method: "DELETE" });
     if (ref.reading_entry_id) await apiFetch<void>(`/api/readings/${ref.reading_entry_id}`, { method: "DELETE" });
     invalidateCare(qc);
@@ -117,6 +199,8 @@ export function useUndoCare() {
 }
 
 const TASK_ACTION = ["task-action"] as const;
+/** Per action: when its task list was loaded (set in onMutate, read in mutationFn). */
+const seenAt = new WeakMap<object, number>();
 type TaskAction = { task: TaskView } & (
   | { action: "done"; body: DoneInput }
   | { action: "snooze"; days: number }
@@ -128,19 +212,43 @@ export function useTaskAction() {
   const qc = useQueryClient();
   return useMutation({
     mutationKey: TASK_ACTION,
-    mutationFn: (a: TaskAction) => {
+    mutationFn: async (a: TaskAction): Promise<{ maintenance_id?: string; reading_entry_id?: string } | Queued> => {
       // Task ids are "rule:<uuid>" or a uuid: URL-safe as they are.
       const path = `/api/tasks/${a.task.id}`;
-      if (a.action === "done")
-        return apiFetch<{ maintenance_id?: string; reading_entry_id?: string }>(`${path}/done`, {
-          method: "POST",
-          json: a.body,
-        });
-      if (a.action === "snooze")
-        return apiFetch<void>(`${path}/snooze`, { method: "POST", json: { days: a.days } }).then(() => ({}));
-      return apiFetch<void>(`${path}/skip`, { method: "POST", json: {} }).then(() => ({}));
+      const seen = seenAt.get(a) ?? 0;
+      const stamp = { at: nowIso(), ...(seen ? { seen_at: new Date(seen).toISOString() } : {}) };
+      const what = `${a.task.text || CARE_KIND_WORDS[a.task.kind]} · ${a.task.scope.name}`;
+      const task = { kind: a.task.kind, scope_type: a.task.scope.type, scope_id: a.task.scope.id };
+      const send =
+        a.action === "done"
+          ? { path: `${path}/done`, body: { ...a.body, ...stamp, at: a.body.at ?? stamp.at }, label: what }
+          : a.action === "snooze"
+            ? { path: `${path}/snooze`, body: { days: a.days, ...stamp }, label: `${what} · snoozed ${a.days} d` }
+            : { path: `${path}/skip`, body: stamp, label: `${what} · skipped` };
+      const r = await sendOrQueue<{ maintenance_id?: string; reading_entry_id?: string } | undefined>({
+        ...send,
+        task,
+      });
+      if (isQueued(r)) {
+        queuedTasks.set(r.queued_id, a.task);
+        return r;
+      }
+      return r ?? {};
     },
     onMutate: async (a) => {
+      // When the phone last loaded this task as open, read before the lists change below: a task done since
+      // isn't done again (offline queue).
+      seenAt.set(
+        a,
+        Math.max(
+          0,
+          ...qc
+            .getQueryCache()
+            .findAll({ queryKey: ["tasks"] })
+            .filter((q) => (q.state.data as TaskView[] | undefined)?.some((t) => t.id === a.task.id))
+            .map((q) => q.state.dataUpdatedAt),
+        ),
+      );
       await qc.cancelQueries({ queryKey: ["tasks"] });
       const had = new Set<string>();
       for (const [key, list] of qc.getQueriesData<TaskView[]>({ queryKey: ["tasks"] })) {

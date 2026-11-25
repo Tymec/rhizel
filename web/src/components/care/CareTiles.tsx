@@ -2,6 +2,7 @@ import type { CareKind } from "@rhizel/shared";
 import { type ReactNode, useRef, useState } from "react";
 import { type Scope, useCareStatus, useLogCare, useLogReading, useUndoCare } from "../../api/careQueries";
 import { usePlants } from "../../api/queries";
+import { isQueued } from "../../offline/queue";
 import { strings } from "../../strings";
 import { errorText } from "../SaveForm";
 import { Tile } from "../Tile";
@@ -29,7 +30,7 @@ export function useCareLogger(): { log: (t: Target) => void; sheet: ReactNode } 
     const base = { scope_type: t.scope.type, scope_id: t.scope.id };
     if (t.kind === "reading") {
       const r = await logReading.mutateAsync({ ...base, ...v.reading });
-      toast.show(label, () => undo({ reading_entry_id: r.entry_id }));
+      toast.show(label, () => undo(isQueued(r) ? r : { reading_entry_id: r.entry_id }));
     } else {
       const m = await logCare.mutateAsync({
         ...base,
@@ -37,7 +38,7 @@ export function useCareLogger(): { log: (t: Target) => void; sheet: ReactNode } 
         ...(v.data && { data: v.data }),
         ...(t.kind === "custom" && t.text ? { note: t.text } : {}),
       });
-      toast.show(label, () => undo({ maintenance_id: m.id }));
+      toast.show(label, () => undo(isQueued(m) ? m : { maintenance_id: m.id }));
     }
   };
 

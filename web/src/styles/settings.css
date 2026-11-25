@@ -549,3 +549,12 @@
   font-size: 13px;
   font-weight: 600;
 }
+.pending-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 6px;
+  color: #c9b37a;
+  font-size: 12px;
+  white-space: nowrap;
+}

@@ -95,7 +95,10 @@ describe("Today", () => {
     const dialog = await screen.findByRole("dialog");
     await user.click(within(dialog).getByRole("button", { name: strings.care.save(strings.careKinds.top_up!) }));
     await waitFor(() =>
-      expect(calls.find((c) => c.path === "/api/tasks/rule:a/done")?.body).toEqual({ data: { litres: 3.5 } }),
+      expect(calls.find((c) => c.path === "/api/tasks/rule:a/done")?.body).toMatchObject({
+        data: { litres: 3.5 },
+        at: expect.any(String),
+      }),
     );
   });
 
@@ -122,7 +125,12 @@ describe("Today", () => {
     const calls = setup();
     await user.click((await screen.findAllByRole("button", { name: strings.today.more }))[0]!);
     await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: strings.today.snooze(3) }));
-    await waitFor(() => expect(calls.find((c) => c.path === "/api/tasks/rule:a/snooze")?.body).toEqual({ days: 3 }));
+    await waitFor(() =>
+      expect(calls.find((c) => c.path === "/api/tasks/rule:a/snooze")?.body).toMatchObject({
+        days: 3,
+        at: expect.any(String),
+      }),
+    );
     await user.click((await screen.findAllByRole("button", { name: strings.today.more }))[0]!);
     await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: strings.today.skip }));
     await waitFor(() => expect(calls.some((c) => c.path === "/api/tasks/rule:a/skip")).toBe(true));
@@ -212,6 +220,7 @@ describe("Quick log", () => {
         scope_type: "system",
         scope_id: pot.id,
         kind: "water",
+        at: expect.any(String),
       }),
     );
   });

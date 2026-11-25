@@ -18,6 +18,7 @@ import type {
   VesselView,
 } from "@rhizel/shared";
 import { type QueryClient, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { isQueued, type Queued, queuedNoteFor, sendOrQueue } from "../offline/queue";
 import { apiFetch } from "./client";
 import { invalidatePlaces, keys } from "./queries";
 
@@ -81,13 +82,29 @@ export const useAddHarvest = (id: string) =>
       record: false,
     },
   }));
-export const useAddJournal = (id: string) =>
-  useLog<{ text: string; at?: string }, { id: string }>(id, "/journal", "POST", (j) => ({
-    id: "pending:journal",
-    time: j.at ?? now(),
-    kind: "journal",
-    data: { text: j.text },
-  }));
+/**
+ * A note: sent now, or queued offline (design: offline queue). It brings its own id, so a photo added to it before
+ * either syncs can name it; on the timeline it shows at once, marked "waiting to sync" while queued.
+ */
+export function useAddJournal(id: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (j: { text: string; at?: string }): Promise<{ id: string } & Partial<Queued>> => {
+      const body = { id: crypto.randomUUID(), text: j.text, at: j.at ?? now() };
+      const r = await sendOrQueue<{ id: string }>({
+        path: `${base(id)}/journal`,
+        body,
+        label: `Note · ${j.text.length > 40 ? `${j.text.slice(0, 40)}…` : j.text}`,
+      });
+      if (!isQueued(r)) return r;
+      qc.setQueryData<TimelineEvent[]>(pk.timeline(id), (old) =>
+        old ? [{ id: `queued:${r.queued_id}`, time: body.at, kind: "journal", data: { text: j.text } }, ...old] : old,
+      );
+      return { id: body.id, queued_id: r.queued_id };
+    },
+    onSettled: () => refresh(qc, id),
+  });
+}
 export const useAddHealthIssue = (id: string) =>
   useLog<{ kind: string; name: string; severity: string; started_at?: string; note?: string }, { id: string }>(
     id,
@@ -344,12 +361,16 @@ export function useUploadPhoto() {
       file: File;
       caption: string;
     }) => {
-      const body = new FormData();
-      body.set("owner_type", ownerType);
-      body.set("owner_id", ownerId);
-      if (caption.trim()) body.set("caption", caption.trim());
-      body.set("file", file);
-      return apiFetch<{ id: string }>("/api/photos", { method: "POST", body });
+      // A photo on a note made offline goes after that note (design: offline queue).
+      return queuedNoteFor(ownerType, ownerId).then((after) =>
+        sendOrQueue<{ id: string }>({
+          path: "/api/photos",
+          body: { owner_type: ownerType, owner_id: ownerId, ...(caption.trim() ? { caption: caption.trim() } : {}) },
+          photo: file,
+          label: "Photo",
+          after,
+        }),
+      );
     },
     onSettled: () => {
       for (const k of ["plants", "systems", "vessels"]) void qc.invalidateQueries({ queryKey: [k] });
