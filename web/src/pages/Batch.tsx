@@ -1,6 +1,6 @@
 import { relTime } from "@rhizel/shared";
 import { useState } from "react";
-import { Link, useParams } from "react-router";
+import { useParams } from "react-router";
 import { useBatch, useLogCount, useSetBatchStatus, useVessel } from "../api/propagationQueries";
 import { useSpeciesIcons, useSpeciesList } from "../api/queries";
 import { useSingleFlight } from "../api/singleFlight";
@@ -13,7 +13,9 @@ import { Skeleton } from "../components/Skeleton";
 import { Stepper } from "../components/Stepper";
 import { useToast } from "../components/Toast";
 import { strings } from "../strings";
+import { useWide } from "../useWide";
 import { BatchEditForm } from "./BatchEdit";
+import { GraduateSheet } from "./Graduate";
 
 export function Batch() {
   const { id = "" } = useParams();
@@ -23,27 +25,42 @@ export function Batch() {
   const iconOf = useSpeciesIcons();
   const status = useSingleFlight(useSetBatchStatus(id));
   const toast = useToast();
-  const [sheet, setSheet] = useState<"count" | "photo" | "edit" | null>(null);
+  const wide = useWide();
+  const [sheet, setSheet] = useState<"count" | "graduate" | "photo" | "edit" | null>(null);
   if (!batch.data)
     return batch.error ? <p className="page muted">{errorText(batch.error)}</p> : <Skeleton kind="page" />;
   const b = batch.data;
   const common = species.data?.find((s) => s.id === b.species_id)?.names.common ?? b.species_id;
+  const heading = b.cultivar || common;
+  const subline = [b.cultivar ? common : null, relTime(`${b.sown_at}T12:00:00`)].filter(Boolean).join(" · ");
   const last = b.counts.at(-1);
   const pct = b.germination_rate !== null ? strings.propagation.percent(b.germination_rate) : "—";
 
   return (
-    <section className="page stack">
+    <section className="page page-narrow stack">
       <TopBar
         backTo={`/vessels/${b.vessel_id}`}
         backLabel={vessel.data?.name ?? strings.propagation.vessel}
-        title={[common, b.cultivar].filter(Boolean).join(" · ")}
+        title={heading}
       />
-      <header className="hero">
-        <PlantIcon icon={iconOf(b.species_id)} size={72} label={common} />
-        <div className="hero-main">
-          <h1 className="hero-title">{[common, b.cultivar].filter(Boolean).join(" · ")}</h1>
-          <div className="muted">{relTime(`${b.sown_at}T12:00:00`)}</div>
+      <header className="page-head">
+        <div className="hero">
+          <PlantIcon icon={iconOf(b.species_id)} size={72} label={common} />
+          <div className="hero-main">
+            <h1 className="hero-title">{heading}</h1>
+            <div className="muted">{subline}</div>
+          </div>
         </div>
+        {wide && (
+          <div className="page-head-actions">
+            <button type="button" className="button-outline" onClick={() => setSheet("photo")}>
+              {strings.propagation.addPhoto}
+            </button>
+            <button type="button" className="button-outline" onClick={() => setSheet("edit")}>
+              {strings.batch.edit}
+            </button>
+          </div>
+        )}
       </header>
       <div className="number-tiles">
         <div>
@@ -65,9 +82,9 @@ export function Batch() {
             {strings.batch.logCount}
           </button>
           {b.remaining > 0 && (
-            <Link to={`/batches/${b.id}/graduate`} className="button-soft as-link">
+            <button type="button" className="button-soft" onClick={() => setSheet("graduate")}>
               {strings.batch.graduate}
-            </Link>
+            </button>
           )}
         </div>
       )}
@@ -86,14 +103,16 @@ export function Batch() {
           </Card>
         </div>
       )}
-      <div className="header-actions">
-        <button type="button" className="button-soft" onClick={() => setSheet("photo")}>
-          {strings.propagation.addPhoto}
-        </button>
-        <button type="button" className="button-soft" onClick={() => setSheet("edit")}>
-          {strings.batch.edit}
-        </button>
-      </div>
+      {!wide && (
+        <div className="header-actions">
+          <button type="button" className="button-soft" onClick={() => setSheet("photo")}>
+            {strings.propagation.addPhoto}
+          </button>
+          <button type="button" className="button-soft" onClick={() => setSheet("edit")}>
+            {strings.batch.edit}
+          </button>
+        </div>
+      )}
       <button
         type="button"
         className="link-button"
@@ -107,6 +126,7 @@ export function Batch() {
         {b.status === "active" ? strings.batch.markDone : strings.batch.reopen}
       </button>
 
+      <GraduateSheet open={sheet === "graduate"} batch={b} common={common} onClose={() => setSheet(null)} />
       <Sheet open={sheet === "edit"} title={strings.batch.edit} sub={common} onClose={() => setSheet(null)}>
         {sheet === "edit" && <BatchEditForm b={b} onDone={() => setSheet(null)} />}
       </Sheet>
@@ -137,27 +157,29 @@ function CountForm({
   const [alive, setAlive] = useState(last?.alive ?? 0);
   return (
     <>
-      <Stepper
-        id="sprouted"
-        label={strings.batch.sprouted}
-        value={sprouted}
-        onChange={(v) => {
-          setSprouted(v);
-          setAlive(Math.min(alive, v));
-        }}
-        step={1}
-        min={0}
-        max={sown}
-      />
-      <Stepper
-        id="alive"
-        label={strings.batch.alive}
-        value={alive}
-        onChange={setAlive}
-        step={1}
-        min={0}
-        max={sprouted}
-      />
+      <div className="stepper-grid">
+        <Stepper
+          id="sprouted"
+          label={strings.batch.sprouted}
+          value={sprouted}
+          onChange={(v) => {
+            setSprouted(v);
+            setAlive(Math.min(alive, v));
+          }}
+          step={1}
+          min={0}
+          max={sown}
+        />
+        <Stepper
+          id="alive"
+          label={strings.batch.alive}
+          value={alive}
+          onChange={setAlive}
+          step={1}
+          min={0}
+          max={sprouted}
+        />
+      </div>
       {log.error && (
         <p className="form-error" role="alert">
           {errorText(log.error)}

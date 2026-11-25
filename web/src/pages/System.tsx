@@ -1,6 +1,6 @@
 import { type SystemView, siteKeys, siteLabel } from "@rhizel/shared";
 import { useState } from "react";
-import { Link, useParams } from "react-router";
+import { useParams } from "react-router";
 import { useSystemTargets } from "../api/careQueries";
 import { usePlacePlant } from "../api/plantQueries";
 import {
@@ -29,6 +29,7 @@ import { Skeleton } from "../components/Skeleton";
 import { FitErrors, fitErrors, LayoutFields, layoutDraft, toLayout } from "../components/systemForm";
 import { strings } from "../strings";
 import { useWide } from "../useWide";
+import { AddPlantSheet } from "./AddPlant";
 
 type Panel = "edit" | "layout" | "risk" | "retire";
 
@@ -41,6 +42,7 @@ export function System() {
   const [menu, setMenu] = useState(false);
   const [panel, setPanel] = useState<Panel | null>(null);
   const [spot, setSpot] = useState<string | null>(null);
+  const [newAtSite, setNewAtSite] = useState<{ id: string; label: string } | null>(null);
   const room = useLocation(system.data?.location_id ?? "");
   if (!system.data)
     return system.error ? <p className="page muted">{errorText(system.error)}</p> : <Skeleton kind="page" />;
@@ -145,8 +147,25 @@ export function System() {
         sub={spot ? siteLabel(s.layout, spot) || undefined : undefined}
         onClose={() => setSpot(null)}
       >
-        {spot && <PutHere s={s} siteKey={spot} onDone={() => setSpot(null)} />}
+        {spot && (
+          <PutHere
+            s={s}
+            siteKey={spot}
+            onDone={() => setSpot(null)}
+            onNewPlant={(siteId) => {
+              const label = siteLabel(s.layout, spot);
+              setSpot(null);
+              setNewAtSite({ id: siteId, label: label ? `${s.name} · ${label}` : s.name });
+            }}
+          />
+        )}
       </Sheet>
+      <AddPlantSheet
+        open={newAtSite !== null}
+        siteId={newAtSite?.id}
+        sub={newAtSite?.label}
+        onClose={() => setNewAtSite(null)}
+      />
 
       <Sheet open={menu} title={s.name} onClose={() => setMenu(false)}>
         <div className="menu-list">
@@ -366,7 +385,17 @@ function RetireForm({ s, onDone }: { s: SystemView; onDone: () => void }) {
 }
 
 /** From an empty spot: place a plant that has no place yet, or start a new one here. */
-function PutHere({ s, siteKey, onDone }: { s: SystemView; siteKey: string; onDone: () => void }) {
+function PutHere({
+  s,
+  siteKey,
+  onDone,
+  onNewPlant,
+}: {
+  s: SystemView;
+  siteKey: string;
+  onDone: () => void;
+  onNewPlant: (siteId: string) => void;
+}) {
   const all = usePlants();
   const place = useSingleFlight(usePlacePlant());
   const site = s.sites.find((x) => x.status === "active" && x.site_key === siteKey);
@@ -393,9 +422,9 @@ function PutHere({ s, siteKey, onDone }: { s: SystemView; siteKey: string; onDon
           {errorText(place.error)}
         </p>
       )}
-      <Link className="button-main" to={`/plants/new?site=${site.id}`}>
+      <button type="button" className="button-main" onClick={() => onNewPlant(site.id)}>
         {strings.system.newPlantHere}
-      </Link>
+      </button>
     </div>
   );
 }

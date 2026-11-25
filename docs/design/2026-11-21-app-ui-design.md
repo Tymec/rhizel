@@ -1,6 +1,6 @@
 # App v1 — UI design (look, feel, layout)
 
-**Status:** approved by the owner on 2026-11-21, after five rounds of clickable mockups. Round 6 (approved 2026-11-22) added §11: wide screens, depth, motion, and new Places, Propagate and Move designs. Where §11 and an earlier section disagree, §11 wins.
+**Status:** approved by the owner on 2026-11-21, after five rounds of clickable mockups. Round 6 (approved 2026-11-22) added §11: wide screens, depth, motion, and new Places, Propagate and Move designs. Round 7 (2026-11-25) added §12: UI consistency ground truth, Dialog vs. Subpage policy, Settings & secondary screen standards, and desktop Plants/logging refinements. Where a later section disagrees with an earlier one, the later section wins.
 **Extends:** [plant app v1 design](2026-11-20-plant-app-v1-design.md) §7 (screens). Where the two disagree on how something looks or behaves on screen, this document wins.
 
 ## 1. Intent
@@ -380,3 +380,41 @@ Used everywhere a place is chosen: Move, Add plant, the empty-spot flow, and the
 - Focusing it (or Ctrl+K) opens a dialog: a text field and results grouped as **Plants** (name, species, cultivar; living plants first), **Places** (rooms, systems, vessels). Matching is case- and accent-insensitive on the data already loaded; up to 8 results per group.
 - Arrow keys move, Enter opens, Escape closes. With no text it lists nothing but a hint.
 - The phone keeps the search box on Plants; no Ctrl+K.
+
+## 12. Round 7: UI consistency ground truth (2026-11-25)
+
+Every screen — core or secondary — follows the same rules so newer screens and older setup flows feel built by one hand. Where §12 and an earlier section disagree, §12 wins.
+
+### 12.1 Dialog vs. Subpage policy
+
+| Pattern | When to use it | Screens |
+|---|---|---|
+| **Dialog** *(bottom sheet on phone, centred modal on wide)* | Focused creation, logging, editing, or state-change flows launched from a list or detail screen, where staying over the underlying view preserves context. | Quick log, Move, Harvest, Reading, Care log, Note, Health, Stage, Add room, Add vessel, New seed batch, **Add plant**, **Graduate seedlings**, Edit species/vessel/batch/system, What's new, Search |
+| **Subpage** | Navigable entities with their own URLs and history, or multi-section / bulk setup flows that need full width and vertical space. | Today, Plants, Places, Propagate, Plant, System, Vessel, Batch, Room, Species detail, History, Activity, Settings, **Bulk add** *(paste + preview table)*, **New system** *(container/layout geometry + live preview)* |
+
+Direct URLs (`/plants/new`, `/batches/:id/graduate`) may remain as route fallbacks using the exact same form/wizard components, while in-app triggers open them as dialogs (`size="wide"`).
+
+### 12.2 Dialogs & logging controls
+
+- **Scroll contract:** every sheet/dialog is a flex column with a **pinned header** (`.sheet-head`), a **scrollable body** (`.sheet-body`), and a **pinned footer** (`.sheet-foot`) so primary actions never scroll out of view on long release notes or pickers.
+- **Steppers:** each stepper sits inside a framed `--panel` card (`--edge` hairline). Its unit sits top-right in the card header so big numerals remain dead-centre and aligned across rows. Optional target range hints sit quietly underneath. On wide screens, multi-metric logging (`Reading`, `Harvest`, `Sprout count`, `Graduate` step 3) packs into a 2-column grid, and clicking (or pressing Enter on) any stepper numeral switches it to a direct numeric input.
+- **Scrim & focus:** frosted backdrop scrim (`backdrop-filter: blur(6px)`), body scroll lock, and keyboard Tab focus trapping while open.
+
+### 12.3 Navigation & Settings
+
+- **Wide sidebar:** brand mark + **Quick log** (`40 px`) + persistent **Search (`Ctrl K`)** trigger at top; the five primary destinations; a hairline-separated footer holding **Activity**, **Log out** (reusing the offline-queue confirmation sheet), and the version link/dot.
+- **Wide Settings layout:** matches standard page padding (`30 px 40 px 48 px`). The section list on the left is a flat, borderless vertical sub-nav (`210 px`, compact `38 px` rows, `17 px` icons, no outer card box, no floating Log out button). Phone keeps the grouped card list with Log out at the bottom.
+- **Section rhythm:** avoid sandwiching small standalone buttons between full-width cards. Put creation actions (`+ New key`, `+ Add`) right-aligned in section headers, and card-level actions (`Back up now`, `Download a backup`) inside a subtle card footer bar.
+- **Settings rows & dividers:** every adjacent `.kit-row` / `.notify-line` pair inside a `.kit-card` shares a uniform `--line` divider. On narrow screens (`≤ 560 px`), toggle rows keep **Label + Switch** aligned on line 1 and drop time inputs or steppers neatly onto line 2 underneath.
+- **Exports:** every download link uses consistent right-aligned format/download affordances (`JSON` pill for full export; compact responsive tile grid with `CSV` + icon for spreadsheets).
+- **Changelog:** every release card keeps uniform `18 px 20 px` padding, calm `14.5 px / 1.55` line height, and `--accent` list markers.
+
+### 12.4 Core & secondary page conventions
+
+- **Plants (wide):** single-column grouped list (`max-width: 960 px`, compact `52 px` one-line rows with `34 px` icons and inline metadata) — avoids uneven multi-column masonry heights across groups of different sizes.
+- **System & Vessel (wide):** two-column `.system-cols` (`3fr / 2fr`) with header actions right-aligned in `.page-head-actions`.
+- **Narrow inspection & setup pages:** `Batch`, `History`, `Species detail`, and `Bulk add` use `page-narrow` (`800 px`) so single-column lists and forms never stretch across `1180 px`.
+- **Detail headers:** badges sit vertically centred beside the title (`align-items: center`), and edit/primary actions sit in `.page-head-actions` (never as a full-width card at the bottom of the page). On `Batch`, the cultivar (when present) leads as the `<h1>` with species + sown date underneath so long names stay readable on phones.
+- **Forms:** wrap form groups in `--surface` cards (styled `<fieldset>` / `.form-surface`, never raw notched browser borders), pair short inputs into 2-column `.form-grid-2` rows on `≥ 640 px`, and give `New system` a 2-column wide layout with a sticky live spot-preview card on the right.
+- **History:** timeline text clamps to 3 lines in the list; tapping any note opens the full untruncated text inside the entry sheet.
+- **Unified controls:** every focusable element uses `--accent` `:focus-visible` rings; every input/select/date field uses `44 px` height, `12 px` radius, and `--focus-ring`; paired mobile `.header-actions` buttons use `minmax(0, 1.35fr) minmax(0, 1fr)` with centred text and horizontal padding.

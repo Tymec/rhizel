@@ -8,6 +8,7 @@ import { CareTiles } from "../components/care/CareTiles";
 import { RemindersList } from "../components/care/RemindersList";
 import { ScopeHistory } from "../components/care/ScopeHistory";
 import { SelectField, TextField } from "../components/fields";
+import { Icon } from "../components/icons";
 import { Card, GroupHeader, Row, TopBar } from "../components/kit";
 import { PhotoInput } from "../components/PhotoInput";
 import { PlantIcon } from "../components/PlantIcon";
@@ -16,10 +17,12 @@ import { Sheet } from "../components/Sheet";
 import { Skeleton } from "../components/Skeleton";
 import { useToast } from "../components/Toast";
 import { strings } from "../strings";
+import { useWide } from "../useWide";
 import { ModifierBadges } from "./plant/modifiers";
 
 export function Vessel() {
   const { id = "" } = useParams();
+  const wide = useWide();
   const vessel = useVessel(id);
   const batches = useBatches({ vessel_id: id });
   const plants = usePlants({ vessel_id: id });
@@ -34,6 +37,49 @@ export function Vessel() {
   const common = (sid: string) => species.data?.find((s) => s.id === sid)?.names.common ?? sid;
   const active = v.status === "active";
 
+  const plantsBlock = (plants.data?.length ?? 0) > 0 && (
+    <div>
+      <GroupHeader title={strings.propagation.plants} count={plants.data!.length} />
+      <Card>
+        {plants.data!.map((p) => (
+          <Row
+            key={p.id}
+            to={`/plants/${p.id}`}
+            lead={<PlantIcon icon={iconOf(p.species.id)} photoUrl={p.photo_thumb} label={p.name} />}
+            title={p.name}
+            sub={p.tracking === "display" ? p.species.common : (strings.stages[p.stage.stage] ?? p.stage.stage)}
+            side={<ModifierBadges p={p} />}
+            chevron
+          />
+        ))}
+      </Card>
+    </div>
+  );
+
+  const batchesBlock = (batches.data?.length ?? 0) > 0 && (
+    <div>
+      <GroupHeader title={strings.propagation.batches} count={batches.data!.length} />
+      <Card>
+        {batches.data!.map((b) => (
+          <BatchRow key={b.id} b={b} common={common(b.species_id)} />
+        ))}
+      </Card>
+    </div>
+  );
+
+  const archiveBtn = active && (
+    <button
+      type="button"
+      className={wide ? "button-outline" : "button-soft"}
+      disabled={patch.isPending}
+      onClick={() =>
+        patch.mutate({ status: "archived" }, { onSuccess: () => toast.show(strings.plant.toasts.archived) })
+      }
+    >
+      {strings.propagation.archive}
+    </button>
+  );
+
   return (
     <section className="page stack">
       <TopBar backTo="/propagation" backLabel={strings.pages.propagation} title={v.name} />
@@ -44,69 +90,68 @@ export function Vessel() {
             {strings.propagation.kinds[v.kind]} · {strings.propagation.media[v.medium]}
           </p>
         </div>
+        {wide && (
+          <div className="page-head-actions">
+            {active && (
+              <button type="button" className="button-outline" onClick={() => setSheet("photo")}>
+                {strings.propagation.addPhoto}
+              </button>
+            )}
+            <button type="button" className="button-outline" onClick={() => setSheet("edit")}>
+              {strings.propagation.edit}
+            </button>
+            {archiveBtn}
+            {active && (
+              <button type="button" className="button-primary" onClick={() => setSheet("batch")}>
+                <Icon name="plus" size={18} />
+                {strings.propagation.newBatch}
+              </button>
+            )}
+          </div>
+        )}
       </header>
-      {active && <CareTiles scope={{ type: "vessel", id: v.id }} />}
-      {active && (
-        <div className="header-actions">
-          <button type="button" className="button-main" onClick={() => setSheet("batch")}>
-            {strings.propagation.newBatch}
-          </button>
-          <button type="button" className="button-soft" onClick={() => setSheet("photo")}>
-            {strings.propagation.addPhoto}
-          </button>
-        </div>
-      )}
-      {(plants.data?.length ?? 0) > 0 && (
-        <div>
-          <GroupHeader title={strings.propagation.plants} count={plants.data!.length} />
-          <Card>
-            {plants.data!.map((p) => (
-              <Row
-                key={p.id}
-                to={`/plants/${p.id}`}
-                lead={<PlantIcon icon={iconOf(p.species.id)} photoUrl={p.photo_thumb} label={p.name} />}
-                title={p.name}
-                sub={p.tracking === "display" ? p.species.common : (strings.stages[p.stage.stage] ?? p.stage.stage)}
-                side={<ModifierBadges p={p} />}
-              />
-            ))}
-          </Card>
-        </div>
-      )}
-      {(batches.data?.length ?? 0) > 0 && (
-        <div>
-          <GroupHeader title={strings.propagation.batches} count={batches.data!.length} />
-          <Card>
-            {batches.data!.map((b) => (
-              <BatchRow key={b.id} b={b} common={common(b.species_id)} />
-            ))}
-          </Card>
-        </div>
-      )}
       {patch.error && (
         <p className="form-error" role="alert">
           {errorText(patch.error)}
         </p>
       )}
-      {active && <RemindersList scope={{ type: "vessel", id: v.id }} />}
-      <ScopeHistory scope={{ type: "vessel", id: v.id, name: v.name }} />
-      <div className="header-actions">
-        <button type="button" className="button-soft" onClick={() => setSheet("edit")}>
-          {strings.propagation.edit}
-        </button>
-        {active && (
-          <button
-            type="button"
-            className="button-soft"
-            disabled={patch.isPending}
-            onClick={() =>
-              patch.mutate({ status: "archived" }, { onSuccess: () => toast.show(strings.plant.toasts.archived) })
-            }
-          >
-            {strings.propagation.archive}
-          </button>
-        )}
-      </div>
+      {wide ? (
+        <div className="system-cols">
+          <div className="stack">
+            {batchesBlock}
+            {plantsBlock}
+          </div>
+          <div className="stack">
+            {active && <CareTiles scope={{ type: "vessel", id: v.id }} />}
+            {active && <RemindersList scope={{ type: "vessel", id: v.id }} />}
+            <ScopeHistory scope={{ type: "vessel", id: v.id, name: v.name }} />
+          </div>
+        </div>
+      ) : (
+        <>
+          {active && <CareTiles scope={{ type: "vessel", id: v.id }} />}
+          {active && (
+            <div className="header-actions">
+              <button type="button" className="button-main" onClick={() => setSheet("batch")}>
+                {strings.propagation.newBatch}
+              </button>
+              <button type="button" className="button-soft" onClick={() => setSheet("photo")}>
+                {strings.propagation.addPhoto}
+              </button>
+            </div>
+          )}
+          {plantsBlock}
+          {batchesBlock}
+          {active && <RemindersList scope={{ type: "vessel", id: v.id }} />}
+          <ScopeHistory scope={{ type: "vessel", id: v.id, name: v.name }} />
+          <div className="header-actions">
+            <button type="button" className="button-soft" onClick={() => setSheet("edit")}>
+              {strings.propagation.edit}
+            </button>
+            {archiveBtn}
+          </div>
+        </>
+      )}
       <Sheet open={sheet === "batch"} title={strings.propagation.newBatch} sub={v.name} onClose={() => setSheet(null)}>
         {sheet === "batch" && <BatchForm vessels={[v]} vesselId={v.id} onDone={() => setSheet(null)} />}
       </Sheet>

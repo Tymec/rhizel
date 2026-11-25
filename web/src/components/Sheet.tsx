@@ -116,7 +116,7 @@ export function Sheet({ open, title, sub, onClose, children, closeLabel = "Cance
             {wide ? <Icon name="close" size={18} /> : closeLabel}
           </button>
         </div>
-        {children}
+        <div className="sheet-body">{children}</div>
         {footer && <div className="sheet-foot">{footer}</div>}
       </div>
     </div>,

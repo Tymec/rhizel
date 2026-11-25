@@ -227,14 +227,16 @@
     flex-wrap: wrap;
     gap: 10px;
   }
-  .shell-wide .wizard-actions {
+  .shell-wide .wizard-actions,
+  .dialog .wizard-actions {
     display: flex;
     justify-content: flex-end;
     gap: 10px;
   }
-  .shell-wide .wizard-actions > * {
+  .shell-wide .wizard-actions > *,
+  .dialog .wizard-actions > * {
     width: fit-content;
-    min-height: 46px;
+    min-height: 44px;
     padding: 0 22px;
     font-size: 15px;
     border-radius: 12px;
@@ -294,8 +296,53 @@
   width: 40px;
   height: 40px;
 }
-.dialog > .button-main,
-.dialog > .button-danger,
+.side-nav-footer {
+  margin-top: auto;
+  padding-top: 12px;
+  border-top: 1px solid var(--edge);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.side-nav-logout {
+  width: 100%;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 14.5px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+.dialog .sheet-body {
+  padding: 2px 4px 4px 2px;
+}
+.dialog .form {
+  gap: 12px;
+}
+.dialog textarea {
+  min-height: 3.5rem;
+}
+.dialog .stepper-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.dialog .sheet-inline-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--edge);
+}
+.dialog .sheet-inline-foot .button-main {
+  width: auto;
+  min-height: 44px;
+  padding: 0 22px;
+  font-size: 15px;
+  border-radius: 12px;
+}
+.dialog .sheet-body > .button-main,
+.dialog .sheet-body > .button-danger,
 .dialog .form > .button-main,
 .dialog .form .form-actions .button-main {
   width: auto;
@@ -309,11 +356,12 @@
   justify-content: flex-end;
 }
 .dialog .sheet-foot {
+  flex: none;
   display: flex;
   align-items: center;
   justify-content: flex-end;
   gap: 12px;
-  margin: 4px -26px -22px;
+  margin: 0 -26px -22px;
   padding: 16px 26px;
   border-top: 1px solid var(--edge);
 }

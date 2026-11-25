@@ -52,7 +52,7 @@ export const settings = {
     thisOne: "this device",
     turnOn: "Turn on",
     turnOnLabel: "Turn on notifications on this device",
-    notHereYet: "Not getting notifications here yet",
+    notHereYet: "Off on this device",
     promptHidden:
       "The browser is still waiting for your answer. Look for a bell or lock icon in the address bar, allow notifications, then tap Turn on again.",
     workerNotReady: "The app hasn't finished loading. Reload the page, then tap Turn on again.",

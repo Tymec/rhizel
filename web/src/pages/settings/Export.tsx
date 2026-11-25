@@ -15,26 +15,32 @@ export function Export() {
   return (
     <>
       <a href="/api/export.json" download className="kit-card kit-row export-main">
-        <Icon name="download" size={22} />
         <span className="kit-row-main">
           <span className="kit-row-title">{E.everything}</span>
           <span className="kit-row-sub">{E.everythingHint}</span>
+        </span>
+        <span className="export-pill">
+          <Icon name="download" size={16} />
+          JSON
         </span>
       </a>
       <div className="settings-group">
         <h2>{E.spreadsheets}</h2>
       </div>
-      <div className="kit-card">
+      <div className="export-grid">
         {CSV.map(([table, label]) => (
           <a
             key={table}
             href={`/api/export/${table}.csv`}
             download
             aria-label={E.csvName(label)}
-            className="kit-row export-row"
+            className="export-tile"
           >
-            <span className="kit-row-main kit-row-title">{label}</span>
-            <Icon name="download" size={18} />
+            <span className="export-tile-name">{label}</span>
+            <span className="export-tile-meta">
+              <span>CSV</span>
+              <Icon name="download" size={16} />
+            </span>
           </a>
         ))}
       </div>

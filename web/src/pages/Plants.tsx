@@ -12,6 +12,7 @@ import { errorText } from "../components/SaveForm";
 import { normalize } from "../search";
 import { strings } from "../strings";
 import { useWide } from "../useWide";
+import { AddPlantSheet } from "./AddPlant";
 import { ModifierBadges } from "./plant/modifiers";
 
 /** Where a plant sits, as a group key and a plain-words spot. */
@@ -39,6 +40,7 @@ export function Plants() {
   const summary = useCareSummary();
   const [query, setQuery] = useState("");
   const [showEnded, setShowEnded] = useState(false);
+  const [adding, setAdding] = useState(false);
 
   const sysMap = new Map(systems.data?.map((s) => [s.id, s]));
   const roomName = new Map(locations.data?.map((l) => [l.id, l.name]));
@@ -79,19 +81,24 @@ export function Plants() {
               <Link to="/plants/import" className="button-outline">
                 {strings.plants.bulkAdd}
               </Link>
-              <Link to="/plants/new" className="button-primary as-link">
+              <button type="button" className="button-primary" onClick={() => setAdding(true)}>
                 <Icon name="plus" size={18} />
                 {strings.plants.add}
-              </Link>
+              </button>
             </>
           ) : (
             <>
               <Link to="/plants/import" className="pill-link">
                 {strings.plants.bulkAdd}
               </Link>
-              <Link to="/plants/new" className="square-button" aria-label={strings.plants.add}>
+              <button
+                type="button"
+                className="square-button"
+                aria-label={strings.plants.add}
+                onClick={() => setAdding(true)}
+              >
                 <Icon name="plus" size={20} />
-              </Link>
+              </button>
             </>
           )}
         </div>
@@ -170,6 +177,7 @@ export function Plants() {
           {showEnded ? strings.plants.hideEnded : strings.plants.showEnded(ended.length)}
         </button>
       )}
+      <AddPlantSheet open={adding} onClose={() => setAdding(false)} />
     </section>
   );
 }

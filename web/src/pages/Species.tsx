@@ -9,6 +9,7 @@ import {
   type Species,
   SpeciesSchema,
 } from "@rhizel/shared";
+import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { type SpeciesView, useSaveSpecies, useSpecies, useSpeciesList } from "../api/queries";
 import { NumberField, num, SelectField, str, TextArea, TextField } from "../components/fields";
@@ -16,6 +17,7 @@ import { PlantGlyph } from "../components/icons";
 import { Badge, Card, PageTitle, Row, TopBar } from "../components/kit";
 import { PlantIcon } from "../components/PlantIcon";
 import { errorText, SaveForm } from "../components/SaveForm";
+import { Sheet } from "../components/Sheet";
 import { Skeleton } from "../components/Skeleton";
 import { strings } from "../strings";
 
@@ -107,6 +109,7 @@ function ProfileTable({ species }: { species: Species }) {
 export function SpeciesDetail() {
   const { id = "" } = useParams();
   const species = useSpecies(id);
+  const [editing, setEditing] = useState(false);
   if (!species.data)
     return species.error ? <p className="page muted">{errorText(species.error)}</p> : <Skeleton kind="page" />;
   const s = species.data;
@@ -115,21 +118,32 @@ export function SpeciesDetail() {
       <TopBar backTo="/settings/species" backLabel={strings.species.title} title={s.names.common} />
       <header className="page-head">
         <div className="page-head-main">
-          <h1 className="version-title">
-            {s.names.common} <Badges s={s} />
-          </h1>
+          <div className="species-head-title">
+            <h1>{s.names.common}</h1>
+            <Badges s={s} />
+          </div>
           {s.names.latin && <p className="muted latin">{s.names.latin}</p>}
           <p className="muted small">
             {strings.species.kind}: {strings.species.kinds[s.kind]} · {strings.species.stages}:{" "}
             {s.stages.map((x) => strings.stages[x] ?? x).join(", ")}
           </p>
         </div>
+        <div className="page-head-actions">
+          <button type="button" className="button-outline" onClick={() => setEditing(true)}>
+            {strings.actions.edit}
+          </button>
+        </div>
       </header>
       <ProfileTable species={s} />
-      <details className="kit-card kit-card-pad disclosure">
-        <summary>{strings.actions.edit}</summary>
-        <SpeciesForm existing={s} />
-      </details>
+      <Sheet
+        open={editing}
+        size="wide"
+        title={strings.actions.edit}
+        sub={s.names.common}
+        onClose={() => setEditing(false)}
+      >
+        {editing && <SpeciesForm existing={s} onDone={() => setEditing(false)} />}
+      </Sheet>
     </section>
   );
 }
@@ -225,7 +239,7 @@ function toSpecies(d: Draft, id: string) {
   });
 }
 
-function SpeciesForm({ existing }: { existing?: SpeciesView }) {
+function SpeciesForm({ existing, onDone }: { existing?: SpeciesView; onDone?: () => void }) {
   const save = useSaveSpecies(existing?.id);
   const navigate = useNavigate();
   const idFor = (d: Draft) => existing?.id ?? slugify(d.common);
@@ -235,7 +249,10 @@ function SpeciesForm({ existing }: { existing?: SpeciesView }) {
       initial={toDraft(existing)}
       canSubmit={(d) => toSpecies(d, idFor(d)).success}
       onSave={(d) => save.mutateAsync(toSpecies(d, idFor(d)).data!)}
-      onSaved={(v) => navigate(`/settings/species/${(v as SpeciesView).id}`, { replace: true })}
+      onSaved={(v) => {
+        if (onDone) onDone();
+        else navigate(`/settings/species/${(v as SpeciesView).id}`, { replace: true });
+      }}
       render={(d, set) => {
         const parsed = toSpecies(d, idFor(d));
         const firstIssue = parsed.success ? null : parsed.error.issues[0];

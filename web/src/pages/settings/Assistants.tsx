@@ -29,12 +29,21 @@ export function Assistants() {
   return (
     <>
       <p className="muted">{A.intro}</p>
+      <div className="settings-group">
+        <h2>{A.keys}</h2>
+        <button type="button" className="link-button settings-add" onClick={() => setMaking(true)}>
+          <Icon name="plus" size={16} />
+          {A.newKey}
+        </button>
+      </div>
       {keys.isPending ? (
         <Skeleton kind="rows" rows={2} />
       ) : keys.isError ? (
         <p role="alert">{errorText(keys.error)}</p>
       ) : keys.data.length === 0 ? (
-        <p className="muted">{A.empty}</p>
+        <section aria-label={A.keys} className="kit-card">
+          <p className="muted notify-empty">{A.empty}</p>
+        </section>
       ) : (
         <section aria-label={A.keys} className="kit-card">
           {keys.data.map((k) => (
@@ -42,10 +51,6 @@ export function Assistants() {
           ))}
         </section>
       )}
-      <button type="button" className="button-soft key-new" onClick={() => setMaking(true)}>
-        <Icon name="plus" size={18} />
-        {A.newKey}
-      </button>
       <Link to="/activity?actor_type=assistant" className="kit-card kit-row key-activity">
         <span className="kit-row-main kit-row-title">{A.seeActivity}</span>
         <Icon name="forward" size={18} />

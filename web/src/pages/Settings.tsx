@@ -1,13 +1,9 @@
-import { type ReactNode, useState } from "react";
-import { Link, useNavigate } from "react-router";
-import { ApiRequestError } from "../api/client";
+import type { ReactNode } from "react";
+import { Link } from "react-router";
 import { useNotify } from "../api/notifyQueries";
-import { useLogout } from "../api/queries";
 import { Icon, type IconName } from "../components/icons";
 import { PageTitle, TopBar } from "../components/kit";
-import { Sheet } from "../components/Sheet";
-import { useToast } from "../components/Toast";
-import { clearOutbox, useOutbox } from "../offline/outbox";
+import { LogoutButton } from "../components/LogoutButton";
 import { strings } from "../strings";
 import { useWide } from "../useWide";
 import { SpeciesList } from "./Species";
@@ -102,30 +98,32 @@ export function SectionPage({
 
 function SectionList({ current }: { current?: SettingsSection }) {
   const wide = useWide();
-  const logout = useLogout();
-  const navigate = useNavigate();
-  const outbox = useOutbox();
-  const [asking, setAsking] = useState(false);
-  const toast = useToast();
-  // Waiting changes are dropped only once the server has really logged this phone out: offline, nothing changes.
-  const leave = (dropQueue = false) =>
-    logout.mutate(undefined, {
-      onSuccess: async () => {
-        if (dropQueue) await clearOutbox();
-        navigate("/login", { replace: true });
-      },
-      onError: (err) => {
-        if (err instanceof ApiRequestError && (err.code === "offline" || err.code === "network"))
-          toast.show(strings.offline.needsConnection);
-        else navigate("/login", { replace: true });
-      },
-    });
   const notify = useNotify();
   const devices = notify.data?.push.devices.length ?? 0;
   const hint = (key: SettingsSection) =>
     key === "notifications" && devices ? strings.settings.pushOn(devices) : strings.settings.hints[key];
+  if (wide) {
+    return (
+      <aside className="settings-side">
+        <div className="settings-side-label">{strings.pages.settings}</div>
+        <nav aria-label={strings.pages.settings} className="settings-nav">
+          {SECTIONS.map(({ key, icon }) => (
+            <Link
+              key={key}
+              to={`/settings/${key}`}
+              className="settings-nav-item"
+              aria-current={current === key ? "page" : undefined}
+            >
+              <Icon name={icon} size={17} />
+              <span className="ellipsis">{strings.settings.sections[key]}</span>
+            </Link>
+          ))}
+        </nav>
+      </aside>
+    );
+  }
   return (
-    <div className={wide ? "settings-side" : "stack"}>
+    <div className="stack">
       <nav aria-label={strings.pages.settings} className="kit-card">
         {SECTIONS.map(({ key, icon }) => (
           <Link
@@ -139,42 +137,14 @@ function SectionList({ current }: { current?: SettingsSection }) {
             </span>
             <span className="kit-row-main">
               <span className="kit-row-title ellipsis">{strings.settings.sections[key]}</span>
-              {!wide && <span className="kit-row-sub ellipsis">{hint(key)}</span>}
+              <span className="kit-row-sub ellipsis">{hint(key)}</span>
             </span>
-            {!wide && <Icon name="forward" size={18} />}
+            <Icon name="forward" size={18} />
           </Link>
         ))}
       </nav>
-      {!wide && <p className="muted small">{strings.settings.remindersNote}</p>}
-      <button
-        type="button"
-        className={wide ? "button-soft settings-logout" : "button-soft"}
-        disabled={logout.isPending}
-        onClick={() => (outbox.length ? setAsking(true) : leave())}
-      >
-        {strings.actions.logOut}
-      </button>
-      {/* Changes made offline live only on this phone: logging out would lose them, so ask first. */}
-      <Sheet
-        open={asking}
-        title={strings.offline.logoutTitle(outbox.length)}
-        sub={strings.offline.logoutBody}
-        onClose={() => setAsking(false)}
-        footer={
-          <button
-            type="button"
-            className="button-danger"
-            onClick={() => {
-              setAsking(false);
-              leave(true);
-            }}
-          >
-            {strings.offline.logoutAnyway}
-          </button>
-        }
-      >
-        {null}
-      </Sheet>
+      <p className="muted small">{strings.settings.remindersNote}</p>
+      <LogoutButton />
     </div>
   );
 }

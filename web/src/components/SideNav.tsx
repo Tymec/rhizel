@@ -5,6 +5,7 @@ import { newerRelease, VersionDot } from "../pages/settings/About";
 import { strings } from "../strings";
 import { QuickLog } from "./care/QuickLog";
 import { Icon } from "./icons";
+import { LogoutButton } from "./LogoutButton";
 import { NAV_ITEMS, useDueCount } from "./navItems";
 import { OpenSearch } from "./SearchDialog";
 
@@ -53,16 +54,19 @@ export function SideNav() {
           </NavLink>
         );
       })}
-      <NavLink to="/activity" className="side-nav-item side-nav-bottom">
-        <Icon name="history" size={21} />
-        <span>{strings.activity.title}</span>
-      </NavLink>
-      {about && (
-        <Link to="/settings/changelog" className="side-nav-version">
-          {about.version === "dev" ? strings.about.dev : `v${about.version}`}
-          {newerRelease(about) && <VersionDot />}
-        </Link>
-      )}
+      <div className="side-nav-footer">
+        <NavLink to="/activity" className="side-nav-item">
+          <Icon name="history" size={19} />
+          <span>{strings.activity.title}</span>
+        </NavLink>
+        <LogoutButton variant="nav" />
+        {about && (
+          <Link to="/settings/changelog" className="side-nav-version">
+            {about.version === "dev" ? strings.about.dev : `v${about.version}`}
+            {newerRelease(about) && <VersionDot />}
+          </Link>
+        )}
+      </div>
       <QuickLog open={quick} onClose={() => setQuick(false)} />
     </nav>
   );

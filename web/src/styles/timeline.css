@@ -41,6 +41,22 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
+.timeline-text > span:first-child {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.entry-full-text {
+  margin: 0;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: var(--panel);
+  border: 1px solid var(--edge);
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
 .timeline-when {
   color: var(--muted);
   font-size: 12.5px;

@@ -56,7 +56,7 @@ export function NewSystem() {
   };
 
   return (
-    <section className="page page-narrow">
+    <section className="page stack">
       <TopBar
         backTo={params.get("location_id") ? `/places/${params.get("location_id")}` : "/places"}
         backLabel={strings.pages.places}
@@ -100,60 +100,78 @@ function NewSystemFields({
   const risk = waterRisk(d.type, container ?? undefined);
 
   return (
-    <>
-      <SelectField label={strings.system.type} value={d.type} onChange={(v) => set({ ...d, type: v as CreatableType })}>
-        {CREATABLE_TYPES.map((t) => (
-          <option key={t} value={t}>
-            {strings.systemTypes[t]}
-          </option>
-        ))}
-      </SelectField>
-      <TextField label={strings.system.name} value={d.name} onChange={(v) => set({ ...d, name: v })} />
-      <SelectField
-        label={strings.system.room}
-        value={d.location_id}
-        onChange={(v) => set({ ...d, location_id: v, rack_id: "" })}
-      >
-        <option value="" disabled>
-          {strings.system.unknownRoom}
-        </option>
-        {rooms.map((r) => (
-          <option key={r.id} value={r.id}>
-            {r.name}
-          </option>
-        ))}
-      </SelectField>
-      {(racks.data?.length ?? 0) > 0 && (
-        <SelectField label={strings.system.rack} value={d.rack_id} onChange={(v) => set({ ...d, rack_id: v })}>
-          <option value="">{strings.system.noRack}</option>
-          {racks.data!.map((r) => (
-            <option key={r.id} value={r.id}>
-              {r.name}
-            </option>
-          ))}
-        </SelectField>
-      )}
-
-      <ContainerFields
-        draft={d.container}
-        set={(c) => set({ ...d, container: c })}
-        volumeLabel={isSoil ? strings.container.potSize : strings.container.waterVolume}
-        volumeHint={isSoil ? strings.container.potSizeHint : undefined}
-      />
-      <LayoutFields draft={d.layout} set={(l) => set({ ...d, layout: l })} />
-      <FitErrors errors={errors} />
-      {layout && errors.length === 0 && (
-        <div>
-          <p className="muted small">{strings.layout.preview}</p>
-          <SiteMap layout={layout} keys={siteKeys(layout)} testId="site-preview" />
+    <div className="new-system-cols">
+      <div className="stack">
+        <div className="form-surface stack">
+          <div className="form-grid-2">
+            <SelectField
+              label={strings.system.type}
+              value={d.type}
+              onChange={(v) => set({ ...d, type: v as CreatableType })}
+            >
+              {CREATABLE_TYPES.map((t) => (
+                <option key={t} value={t}>
+                  {strings.systemTypes[t]}
+                </option>
+              ))}
+            </SelectField>
+            <TextField label={strings.system.name} value={d.name} onChange={(v) => set({ ...d, name: v })} />
+          </div>
+          <div className={(racks.data?.length ?? 0) > 0 ? "form-grid-2" : undefined}>
+            <SelectField
+              label={strings.system.room}
+              value={d.location_id}
+              onChange={(v) => set({ ...d, location_id: v, rack_id: "" })}
+            >
+              <option value="" disabled>
+                {strings.system.unknownRoom}
+              </option>
+              {rooms.map((r) => (
+                <option key={r.id} value={r.id}>
+                  {r.name}
+                </option>
+              ))}
+            </SelectField>
+            {(racks.data?.length ?? 0) > 0 && (
+              <SelectField label={strings.system.rack} value={d.rack_id} onChange={(v) => set({ ...d, rack_id: v })}>
+                <option value="">{strings.system.noRack}</option>
+                {racks.data!.map((r) => (
+                  <option key={r.id} value={r.id}>
+                    {r.name}
+                  </option>
+                ))}
+              </SelectField>
+            )}
+          </div>
+          <TextArea label={strings.system.notes} value={d.notes} onChange={(v) => set({ ...d, notes: v })} />
         </div>
-      )}
 
-      <p className="muted small">
-        {strings.waterRisk.label}: {strings.waterRisk.levels[risk]} ·{" "}
-        {strings.waterRisk.startsAs(strings.statuses[initialStatus(risk)]!)}
-      </p>
-      <TextArea label={strings.system.notes} value={d.notes} onChange={(v) => set({ ...d, notes: v })} />
-    </>
+        <ContainerFields
+          draft={d.container}
+          set={(c) => set({ ...d, container: c })}
+          volumeLabel={isSoil ? strings.container.potSize : strings.container.waterVolume}
+          volumeHint={isSoil ? strings.container.potSizeHint : undefined}
+        />
+        <LayoutFields draft={d.layout} set={(l) => set({ ...d, layout: l })} />
+        <FitErrors errors={errors} />
+      </div>
+
+      <aside className="preview-card">
+        <div className="form-card-title">{strings.layout.preview}</div>
+        {layout && errors.length === 0 ? (
+          <div className="preview-map-wrap">
+            <SiteMap layout={layout} keys={siteKeys(layout)} testId="site-preview" />
+          </div>
+        ) : (
+          <p className="muted small">Fix layout fit errors to preview spots.</p>
+        )}
+        <div className="preview-meta">
+          <span>
+            {strings.waterRisk.label}: <b>{strings.waterRisk.levels[risk]}</b>
+          </span>
+          <span className="muted small">{strings.waterRisk.startsAs(strings.statuses[initialStatus(risk)]!)}</span>
+        </div>
+      </aside>
+    </div>
   );
 }
