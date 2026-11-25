@@ -17,6 +17,7 @@ import type {
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { clearPersistedCache } from "../offline/persist";
+import { resumeAfterLogin } from "../offline/sender";
 import { apiFetch, qs } from "./client";
 
 export type { SpeciesView } from "@rhizel/shared";
@@ -45,7 +46,11 @@ export function useLogin() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (password: string) => apiFetch<void>("/api/auth/login", { method: "POST", json: { password } }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: keys.me }),
+    onSuccess: async () => {
+      await qc.invalidateQueries({ queryKey: keys.me });
+      // Changes that waited for this login go out now.
+      void resumeAfterLogin(qc);
+    },
   });
 }
 

@@ -3,5 +3,6 @@ export const offline = {
     offline: "Offline",
     asOf: (time: string) => `Offline · as of ${time}`,
     needsConnection: "Needs a connection",
+    noteFailed: "Its note didn't sync.",
   },
 };

@@ -1,9 +1,11 @@
 import { MutationCache, QueryCache, QueryClient } from "@tanstack/react-query";
 import { PersistQueryClientProvider } from "@tanstack/react-query-persist-client";
+import { useEffect } from "react";
 import { RouterProvider } from "react-router";
 import { ApiRequestError } from "./api/client";
 import { ToastProvider } from "./components/Toast";
 import { CACHE_MAX_AGE, persister } from "./offline/persist";
+import { startSender } from "./offline/sender";
 import { router } from "./routes";
 
 function onApiError(err: unknown) {
@@ -31,6 +33,8 @@ const queryClient = new QueryClient({
 const buster = new URL(import.meta.url).pathname;
 
 export function App() {
+  // Changes made offline go out once there's a connection (design: offline queue).
+  useEffect(() => startSender(queryClient), []);
   return (
     <PersistQueryClientProvider client={queryClient} persistOptions={{ persister, maxAge: CACHE_MAX_AGE, buster }}>
       <ToastProvider>
