@@ -120,7 +120,7 @@ export function Propagation() {
       {vessels.data && locations.data && vessels.data.length === 0 && (
         <p className="muted">{strings.propagation.none}</p>
       )}
-      <div className="vessel-panels stagger">
+      <div className="vessel-panels stagger masonry">
         {ordered.map(({ v, room }, i) => {
           const vb = batches.data?.filter((b) => b.vessel_id === v.id) ?? [];
           const vp = young.filter((p) => p.placement?.type === "vessel" && p.placement.vessel_id === v.id);

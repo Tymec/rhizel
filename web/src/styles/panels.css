@@ -301,10 +301,6 @@
   }
 }
 @media (min-width: 900px) {
-  .vessel-panels {
-    grid-template-columns: repeat(auto-fill, minmax(420px, 1fr));
-    align-items: start;
-  }
   .vessel-panels .group-panel {
     padding: 18px 20px;
   }

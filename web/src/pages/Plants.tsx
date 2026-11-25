@@ -85,7 +85,7 @@ export function Plants() {
       {plants.error && <p className="form-error">{errorText(plants.error)}</p>}
       {plants.data && all.length === 0 && <p className="muted">{strings.plants.none}</p>}
       {q && matches.length === 0 && <p className="muted">{strings.plants.noMatch(query.trim())}</p>}
-      <div className="stack stagger plant-groups">
+      <div className="stack stagger masonry">
         {[...groups.entries()].map(([key, g], i) => (
           <div key={key} style={{ "--i": i } as CSSProperties}>
             <GroupHeader title={g.title} sub={g.sub} count={g.plants.length} />

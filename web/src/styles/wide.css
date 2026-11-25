@@ -108,9 +108,15 @@
     font-size: 36px;
     letter-spacing: -0.025em;
   }
-  .plant-groups {
-    grid-template-columns: repeat(auto-fill, minmax(420px, 1fr));
-    align-items: start;
+  /* Groups of different heights pack into up to two columns (a grid row would leave holes under short groups). */
+  .shell-wide .masonry {
+    display: block;
+    columns: 420px 2;
+    column-gap: 16px;
+  }
+  .shell-wide .masonry > * {
+    break-inside: avoid;
+    margin-bottom: 16px;
   }
   .toast {
     bottom: 24px;

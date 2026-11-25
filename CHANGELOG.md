@@ -6,6 +6,7 @@
 - Turning on notifications for this device is a clear Turn on button, and it says what's wrong instead of saving forever when the browser hides its question.
 - Rhizel backs itself up every night, and a new Rhizel can be restored from a backup in Settings › Data.
 - Moving a plant you just added to its next stage no longer fails in the first hour or two after midnight.
+- On a computer, the Plants and Propagate pages fit groups of different sizes into two columns without big empty gaps.
 
 ## 0.1.0 — 2026-11-24
 
