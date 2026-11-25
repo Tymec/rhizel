@@ -7,7 +7,7 @@ import {
   type Topics,
 } from "@rhizel/shared";
 import { eq, sql } from "drizzle-orm";
-import webpush from "web-push";
+import * as webpush from "web-push";
 import { changes, record } from "../activity/record.js";
 import type { Config } from "../config.js";
 import type { Executor } from "../db/client.js";
