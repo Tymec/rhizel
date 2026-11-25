@@ -1,7 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { createReadStream, createWriteStream } from "node:fs";
-import { access, constants, rm, stat } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { access, constants, readdir, rm, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { PassThrough } from "node:stream";
 import { pipeline } from "node:stream/promises";
@@ -14,7 +13,6 @@ import { ConflictError, HttpError, NotFoundError } from "../errors.js";
 import { getSettings } from "../settings/service.js";
 import { writeBackup } from "./archive.js";
 import { backupToFolder, listBackups, readLastBackup } from "./folder.js";
-import { BUSY_MESSAGE } from "./lock.js";
 import { isEmpty, RESTORE_MESSAGES, readManifest, restoreBackup } from "./restore.js";
 
 const attachment = (name: string) => `attachment; filename="${name}"`;
@@ -44,10 +42,16 @@ export const backupRoutes: FastifyPluginAsyncZod = async (app) => {
 
   /** A fresh backup straight to the browser; nothing is kept on the server. */
   app.get("/api/backup", async (_req, reply) => {
-    const busy = lock.busy();
-    if (busy) throw new ConflictError(BUSY_MESSAGE[busy]);
+    // Taken before any await: no window in which a restore could start after the check.
+    const release = lock.take("backup");
     const now = new Date();
-    const name = backupFileName(now, (await getSettings(db, config)).timezone);
+    let name: string;
+    try {
+      name = backupFileName(now, (await getSettings(db, config)).timezone);
+    } catch (err) {
+      release();
+      throw err;
+    }
     const inner = new PassThrough();
     const out = new PassThrough();
     inner.pipe(out, { end: false });
@@ -58,21 +62,23 @@ export const backupRoutes: FastifyPluginAsyncZod = async (app) => {
     });
     // Holds the lock while streaming (no restore under a download). The response ends only after the job, lock
     // released and activity logged, so whatever the browser does next sees it finished.
-    lock
-      .run("backup", async () => {
+    (async () => {
+      try {
         const manifest = await writeBackup(db, config, inner, now);
         await record(db, { action: "backup.create", data: { how: "download", file: name, counts: manifest.counts } });
-      })
-      .then(
-        () => {
-          finished = true;
-          out.end();
-        },
-        (err: Error) => {
-          app.log.warn({ err }, "backup download failed");
-          out.destroy(err);
-        },
-      );
+      } finally {
+        release();
+      }
+    })().then(
+      () => {
+        finished = true;
+        out.end();
+      },
+      (err: Error) => {
+        app.log.warn({ err }, "backup download failed");
+        out.destroy(err);
+      },
+    );
     return reply.type("application/gzip").header("content-disposition", attachment(name)).send(out);
   });
 
@@ -98,12 +104,21 @@ export const backupRoutes: FastifyPluginAsyncZod = async (app) => {
   app.addHook("onClose", async () => {
     for (const id of [...uploads.keys()]) await forget(id);
   });
-  /** Uploads land next to the backups (same disk as big files belong on); /tmp when that folder isn't usable. */
+  /** Uploads land next to the backups; in the photos folder (a volume too) when that folder isn't usable. */
   const uploadDir = async () =>
     access(config.backupDir, constants.W_OK).then(
       () => config.backupDir,
-      () => tmpdir(),
+      () => config.photoDir,
     );
+  /** Uploads nobody restored (closed sheet, restart) go after an hour, wherever they landed. */
+  const sweepUploads = async () => {
+    for (const dir of [config.backupDir, config.photoDir])
+      for (const n of await readdir(dir).catch(() => [] as string[])) {
+        if (!/^\.upload-.*\.tar\.gz$/.test(n) || [...uploads.values()].some((u) => u.path === join(dir, n))) continue;
+        const st = await stat(join(dir, n)).catch(() => null);
+        if (st && Date.now() - st.mtime.getTime() > UPLOAD_TTL_MS * 4) await rm(join(dir, n), { force: true });
+      }
+  };
   const folderFile = async (file: string) => {
     const path = join(config.backupDir, file);
     if (!(await stat(path).catch(() => null))?.isFile()) throw new NotFoundError("No such backup");
@@ -115,6 +130,7 @@ export const backupRoutes: FastifyPluginAsyncZod = async (app) => {
 
   /** What a backup holds, before restoring it: an upload (kept for the restore) or one of the folder's files. */
   app.post("/api/restore/preview", async (req) => {
+    await sweepUploads();
     await mustBeEmpty();
     if (!req.isMultipart()) {
       const { file } = FileBody.parse(req.body);

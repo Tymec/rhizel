@@ -68,12 +68,21 @@ export async function buildApp(config: Config, deps: AppDeps): Promise<FastifyIn
   registerErrorHandling(app);
   // A restore rewrites every table: other changes wait until it's done (design: backup & restore). Reads go on,
   // except while an older backup's schema is replayed: its table locks make them wait for the commit.
+  // Writes in flight are counted, so a restore starts only after they finish.
+  const writeDone = new WeakMap<object, () => void>();
   app.addHook("onRequest", async (req) => {
-    if (app.backupLock.busy() !== "restore" || !["POST", "PUT", "PATCH", "DELETE"].includes(req.method)) return;
+    if (!["POST", "PUT", "PATCH", "DELETE"].includes(req.method)) return;
     const path = req.url.split("?")[0]!;
     if (path === "/api/restore" || path.startsWith("/api/auth/")) return;
-    throw new HttpError(503, "busy", BUSY_MESSAGE.restore);
+    if (app.backupLock.busy() === "restore") throw new HttpError(503, "busy", BUSY_MESSAGE.restore);
+    writeDone.set(req, app.backupLock.enterWrite());
   });
+  const finishWrite = async (req: object) => {
+    writeDone.get(req)?.();
+    writeDone.delete(req);
+  };
+  app.addHook("onResponse", finishWrite);
+  app.addHook("onRequestAbort", finishWrite);
 
   await app.register(secureSession, {
     key: sessionKey(config.sessionSecret),

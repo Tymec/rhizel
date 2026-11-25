@@ -54,12 +54,19 @@ export const RESTORE_MESSAGES = {
 const notBackup = () => new HttpError(400, "invalid_input", RESTORE_MESSAGES.notBackup);
 const MAX_MANIFEST = 1024 * 1024;
 
-async function readAll(stream: AsyncIterable<unknown>, max = Number.POSITIVE_INFINITY): Promise<Buffer> {
+const tooBigData = () =>
+  new HttpError(413, "too_large", "The backup's data is bigger than this Rhizel can read at once.");
+
+async function readAll(
+  stream: AsyncIterable<unknown>,
+  max = Number.POSITIVE_INFINITY,
+  tooBig: () => Error = notBackup,
+): Promise<Buffer> {
   const chunks: Buffer[] = [];
   let size = 0;
   for await (const c of stream) {
     size += (c as Buffer).length;
-    if (size > max) throw notBackup();
+    if (size > max) throw tooBig();
     chunks.push(c as Buffer);
   }
   return Buffer.concat(chunks);
@@ -85,11 +92,21 @@ export type ReadBackup = { manifest: BackupManifest; data: BackupData; photos: s
  * Reads a backup: the manifest (first), the data (second) and the photo files, extracted into `scratch`. Anything
  * else (another entry, a link, a path leaving photos/) refuses the whole file before a row is written.
  */
-export async function readBackup(file: string, scratch: string): Promise<ReadBackup> {
+/** data.json is parsed whole; V8 can't hold a much bigger string anyway. */
+export const MAX_DATA_BYTES = 512 * 1024 * 1024;
+
+export async function readBackup(
+  file: string,
+  scratch: string,
+  opts: { maxDataBytes?: number } = {},
+): Promise<ReadBackup> {
+  const maxData = opts.maxDataBytes ?? MAX_DATA_BYTES;
   let manifest: BackupManifest | undefined;
   let data: BackupData | undefined;
   const photos: string[] = [];
   let index = 0;
+  /** The first problem an entry had: the pipeline itself may report a later "premature close" instead. */
+  let failure: Error | undefined;
 
   const extract = tar.extract();
   extract.on("entry", (header, stream, next) => {
@@ -105,7 +122,7 @@ export async function readBackup(file: string, scratch: string): Promise<ReadBac
       }
       if (at === 1) {
         if (header.name !== DATA_ENTRY) throw notBackup();
-        const body = JSON.parse((await readAll(stream)).toString()) as { tables?: unknown };
+        const body = JSON.parse((await readAll(stream, maxData, tooBigData)).toString()) as { tables?: unknown };
         if (!body.tables || typeof body.tables !== "object") throw notBackup();
         if (!Object.values(body.tables).every((rows) => Array.isArray(rows))) throw notBackup();
         // A photo row's file and thumb are joined to the photos folder later (serving, deleting, backing up).
@@ -125,14 +142,16 @@ export async function readBackup(file: string, scratch: string): Promise<ReadBac
       () => next(),
       (err: unknown) => {
         stream.resume();
-        extract.destroy(err instanceof SyntaxError ? notBackup() : (err as Error));
+        failure ??= err instanceof SyntaxError ? notBackup() : (err as Error);
+        extract.destroy(failure);
       },
     );
   });
 
   try {
     await pipeline(createReadStream(file), createGunzip(), extract);
-  } catch (err) {
+  } catch (caught) {
+    const err = failure ?? caught;
     if (err instanceof HttpError) throw err;
     const e = err as NodeJS.ErrnoException;
     // The file may be fine: the disk here isn't (full, read-only, permissions).

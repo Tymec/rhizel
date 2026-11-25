@@ -180,6 +180,13 @@ describe("restore", () => {
     await expect(restore(dst, file)).rejects.toThrow("This isn't a Rhizel backup.");
   });
 
+  it("a data part too big to read at once is refused plainly", async () => {
+    const scratch = await mkdtemp(join(tmpdir(), "rhizel-cap-"));
+    await expect(readBackup(archive, scratch, { maxDataBytes: 100 })).rejects.toThrow(
+      "The backup's data is bigger than this Rhizel can read at once.",
+    );
+  });
+
   it("a disk problem while unpacking says so, instead of blaming the file", async () => {
     const locked = await mkdtemp(join(tmpdir(), "rhizel-locked-"));
     await chmod(locked, 0o500);

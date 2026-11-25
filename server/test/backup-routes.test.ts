@@ -1,4 +1,4 @@
-import { readdir, readFile, rm } from "node:fs/promises";
+import { readdir, readFile, rm, utimes, writeFile } from "node:fs/promises";
 import { request } from "node:http";
 import { join } from "node:path";
 import type { BackupManifest, RestoreReport } from "@rhizel/shared";
@@ -111,6 +111,22 @@ describe("restore routes", () => {
     });
     await expect.poll(() => temps(dst), { timeout: 3000 }).toEqual([]);
     expect(dst.app.backupLock.busy()).toBe(null);
+  });
+
+  it("without a usable backup folder uploads wait in the photos folder, and old ones are swept", async () => {
+    const folder = dst.app.config.backupDir;
+    dst.app.config.backupDir = "/nonexistent-backups";
+    try {
+      const stale = join(dst.photoDir, ".upload-stale.tar.gz");
+      await writeFile(stale, "x");
+      const hourAgo = new Date(Date.now() - 61 * 60_000);
+      await utimes(stale, hourAgo, hourAgo);
+      const res = await upload(dst, Buffer.from("not a backup"));
+      expect(res.statusCode).toBe(400);
+      expect((await readdir(dst.photoDir)).filter((f) => f.startsWith(".upload-"))).toEqual([]);
+    } finally {
+      dst.app.config.backupDir = folder;
+    }
   });
 
   it("writes wait while a restore runs; reads don't", async () => {

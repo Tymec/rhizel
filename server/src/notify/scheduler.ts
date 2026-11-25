@@ -21,6 +21,8 @@ export function makeTick(deps: Deps): (now: Date) => Promise<void> {
   return async (now) => {
     // A restore rewrites every table: nothing else runs until it's done (design: backup & restore).
     if (deps.lock.busy() === "restore") return;
+    // The tick's own writes (digest, settled plants) count as in flight, so a restore waits for them.
+    const done = deps.lock.enterWrite();
     try {
       const hb = await readHeartbeat(deps.db);
       if (
@@ -57,6 +59,8 @@ export function makeTick(deps: Deps): (now: Date) => Promise<void> {
       if (r === "sent" || r === "failed") deps.log.info({ digest: r }, "daily digest");
     } catch (err) {
       deps.log.error({ err }, "notify tick failed");
+    } finally {
+      done();
     }
   };
 }
