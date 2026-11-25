@@ -43,6 +43,21 @@ describe("Places", () => {
     expect(card).toHaveClass("place-card");
     expect(within(card).getByText(long)).toHaveClass("ellipsis");
   });
+
+  it("test systems (developer mode) are marked TEST", async () => {
+    mockApi({
+      "GET /api/locations": [ROOM],
+      "GET /api/systems": [
+        system({ name: "Test bucket", is_test: true }),
+        system({ id: "44444444-4444-4444-8444-444444444444", name: "Real tote" }),
+      ],
+      "GET /api/plants": [],
+      "GET /api/species": species,
+    });
+    renderAt(<Places />, { path: "/places", url: "/places" });
+    expect(await screen.findByRole("link", { name: /Test bucket/ })).toHaveTextContent(strings.nodes.testBadge);
+    expect(screen.getByRole("link", { name: /Real tote/ })).not.toHaveTextContent(strings.nodes.testBadge);
+  });
 });
 
 describe("Places care status", () => {
