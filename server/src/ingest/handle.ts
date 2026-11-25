@@ -73,8 +73,8 @@ const nodeTime = (ts: number | undefined, now: Date) =>
   ts !== undefined && Math.abs(ts * 1000 - now.getTime()) <= DAY_MS ? new Date(ts * 1000) : now;
 
 async function onStatus(ctx: IngestContext, n: NodeRow, s: Status, retained: boolean, now: Date) {
-  // A retained status replayed at (re)connect is old news unless the server knows nothing yet.
-  if (retained && n.conn !== "unknown") return;
+  // A retained status replayed at (re)connect is the broker's latest (an LWT may have fired while the server was
+  // away): it's applied, but the change itself happened at an unknown time, so it makes no event.
   const prev = n.conn;
   await ctx.db
     .update(node)

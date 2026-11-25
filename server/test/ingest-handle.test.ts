@@ -161,18 +161,14 @@ describe("status", () => {
     expect(await events(nid)).toEqual(["came_online", "went_offline"]);
   });
 
-  it("a retained status replayed at connect doesn't overwrite what the server already knows", async () => {
+  it("a retained status replayed at connect is the broker's latest: applied, but makes no event", async () => {
     const nid = id();
     await send(`rhizel/${nid}/meta`, unitMeta(nid));
-    await send(`rhizel/${nid}/status`, "offline");
-    await send(`rhizel/${nid}/status`, "online", true);
+    await send(`rhizel/${nid}/status`, "online");
+    // The node dropped (its LWT) while the server was restarting: the replay says so.
+    await send(`rhizel/${nid}/status`, "offline", true);
     expect((await row(nid)).conn).toBe("offline");
-    // A node the server has never seen online takes the retained status.
-    const fresh = id();
-    await send(`rhizel/${fresh}/meta`, unitMeta(fresh), true);
-    await send(`rhizel/${fresh}/status`, "online", true);
-    expect((await row(fresh)).conn).toBe("online");
-    expect(await events(fresh)).toEqual([]);
+    expect(await events(nid)).toEqual(["came_online"]);
   });
 
   it("messages from a removed node are ignored", async () => {
