@@ -4,6 +4,7 @@ import { backfillTemplateRules } from "./care/rules.js";
 import { loadConfig } from "./config.js";
 import { createDb } from "./db/client.js";
 import { runMigrations } from "./db/migrate.js";
+import { type Ingest, startIngest } from "./ingest/client.js";
 import { reconcile } from "./nodes/reconcile.js";
 import { type NodesRuntime, startNodesRuntime } from "./nodes/runtime.js";
 import { startScheduler } from "./notify/scheduler.js";
@@ -21,12 +22,14 @@ app.log.info({ species: synced }, "builtin species synced");
 let stopScheduler = async () => {};
 let stopping = false;
 let retry: NodeJS.Timeout | undefined;
+let ingest: Ingest | undefined;
 const shutdown = async () => {
   stopping = true;
   clearTimeout(retry);
   // Lets a digest in flight finish and be recorded, so it isn't sent again after the restart.
   await stopScheduler();
   await app.close();
+  await ingest?.stop().catch(() => {});
   await app.nodes?.close().catch(() => {});
   await close();
   process.exit(0);
@@ -49,6 +52,7 @@ async function connectNodes(): Promise<void> {
     return;
   }
   app.nodes = rt;
+  ingest = await startIngest(db, rt, app.log);
   app.log.info("MQTT broker connected");
   await reconcile(db, rt).catch((err) => app.log.warn({ err: String(err) }, "node logins check failed"));
 }

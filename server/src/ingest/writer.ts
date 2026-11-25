@@ -1,0 +1,57 @@
+import type { Db } from "../db/client.js";
+import { sample } from "../db/schema.js";
+
+export type SampleRow = typeof sample.$inferInsert;
+
+/**
+ * Batches node values: written every second or at 500 rows. Bounded: past `max` rows (the database is down) the
+ * oldest are dropped and counted, so a flood can't eat the server's memory. A re-sent reading (same node, entity
+ * and time) is kept once.
+ */
+export class SampleWriter {
+  private rows: SampleRow[] = [];
+  private timer: NodeJS.Timeout | undefined;
+  private writing: Promise<void> = Promise.resolve();
+  dropped = 0;
+
+  constructor(
+    private readonly db: Db,
+    private readonly opts: { flushMs?: number; batch?: number; max?: number; onError?: (err: unknown) => void } = {},
+  ) {}
+
+  add(row: SampleRow): void {
+    this.rows.push(row);
+    const max = this.opts.max ?? 50_000;
+    if (this.rows.length > max) {
+      this.dropped += this.rows.length - max;
+      this.rows.splice(0, this.rows.length - max);
+    }
+    if (this.rows.length >= (this.opts.batch ?? 500)) void this.flush();
+    else this.timer ??= setTimeout(() => void this.flush(), this.opts.flushMs ?? 1000);
+  }
+
+  /** Writes what's buffered; resolves once it (and any write before it) is in the database. */
+  flush(): Promise<void> {
+    clearTimeout(this.timer);
+    this.timer = undefined;
+    const batch = this.rows;
+    this.rows = [];
+    this.writing = this.writing.then(async () => {
+      if (!batch.length) return;
+      try {
+        await this.db.insert(sample).values(batch).onConflictDoNothing();
+      } catch (err) {
+        // Put them back (bounded by add's cap) and try again later.
+        this.rows.unshift(...batch);
+        this.opts.onError?.(err);
+        this.timer ??= setTimeout(() => void this.flush(), 5000);
+      }
+    });
+    return this.writing;
+  }
+
+  async close(): Promise<void> {
+    await this.flush();
+    clearTimeout(this.timer);
+  }
+}
