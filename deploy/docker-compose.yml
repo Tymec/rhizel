@@ -57,6 +57,10 @@ services:
     profiles: ["apprise"]
     restart: unless-stopped
     mem_limit: 256m
+    environment:
+      # Apprise 2 starts 2×CPU+1 workers by default, which overruns the memory limit; one worker
+      # (gevent, so it still handles sends at the same time) uses about 130 MB.
+      APPRISE_WORKER_COUNT: "1"
 
 volumes:
   db-data:
