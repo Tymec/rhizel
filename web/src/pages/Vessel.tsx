@@ -120,8 +120,6 @@ export function Vessel() {
           <div className="stack">
             {batchesBlock}
             {plantsBlock}
-          </div>
-          <div className="stack">
             {active && (
               <div className="stack-tight">
                 <div className="section-h">
@@ -131,6 +129,8 @@ export function Vessel() {
               </div>
             )}
             {active && <RemindersList scope={{ type: "vessel", id: v.id }} />}
+          </div>
+          <div className="stack">
             <ScopeHistory scope={{ type: "vessel", id: v.id, name: v.name }} />
           </div>
         </div>

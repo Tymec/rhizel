@@ -171,33 +171,54 @@
   display: none;
 }
 @media (max-width: 560px) {
-  .notify-line:not(.notify-line-compact) {
+  .notify-when {
     display: grid;
     gap: 10px;
-    padding: 13px 14px 14px;
-    min-height: 58px;
+    background: none;
+    border: 0;
+    border-radius: 0;
+    overflow: visible;
   }
-  .notify-line:not(.notify-line-compact) .notify-line-head {
+  .notify-when > .notify-line {
+    display: grid;
+    gap: 0;
+    padding: 0;
+    min-height: 0;
+    background: var(--surface);
+    border: 1px solid var(--edge);
+    border-radius: var(--radius);
+    overflow: hidden;
+    box-shadow: none;
+  }
+  .notify-when > .notify-line + .notify-line {
+    box-shadow: none;
+  }
+  .notify-when .notify-line-head {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 12px;
+    min-height: 54px;
+    padding: 10px 14px;
   }
-  .notify-line:not(.notify-line-compact) .notify-line-ctrl {
+  .notify-when .notify-line-ctrl {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 10px;
-    padding: 6px 8px 6px 12px;
-    border-radius: 12px;
-    background: var(--panel);
-    border: 1px solid var(--edge);
+    min-height: 52px;
+    padding: 8px 14px;
+    border-top: 1px solid var(--line);
   }
-  .notify-line:not(.notify-line-compact) .notify-ctrl-label {
+  .notify-when .notify-ctrl-label {
     display: inline;
-    font-size: 13px;
-    font-weight: 600;
+    font-size: 14px;
+    font-weight: 500;
     color: var(--muted);
+  }
+  .notify-when > .notify-note {
+    margin: -4px 4px 2px;
+    padding: 0;
   }
 }
 /* Uniform dividers across mixed .kit-row and .notify-line siblings inside a card. */

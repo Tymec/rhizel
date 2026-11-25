@@ -65,7 +65,7 @@ describe("AddPlant", () => {
     await screen.findByRole("option", { name: /Monstera/ });
     expect(await screen.findByRole("radio", { name: "Row 1 · spot 2, free" })).toBeChecked();
     await user.type(screen.getByLabelText(strings.plants.name), "Basil");
-    await user.click(screen.getByRole("button", { name: strings.plants.add }));
+    await user.click(screen.getByRole("button", { name: strings.actions.add }));
     await waitFor(() =>
       expect(calls.find((c) => c.method === "POST")?.body).toMatchObject({ target: { type: "site", id: "s1" } }),
     );
@@ -78,7 +78,7 @@ describe("AddPlant", () => {
     const cards = screen.getByRole("radiogroup", { name: strings.picker.system });
     expect(within(cards).queryByRole("radio", { checked: true })).toBeNull();
     await user.type(screen.getByLabelText(strings.plants.name), "Basil");
-    await user.click(screen.getByRole("button", { name: strings.plants.add }));
+    await user.click(screen.getByRole("button", { name: strings.actions.add }));
     await waitFor(() => expect(calls.find((c) => c.method === "POST")?.body).toMatchObject({ target: null }));
   });
 
@@ -92,7 +92,7 @@ describe("AddPlant", () => {
         "POST /api/plants": plant(),
       });
       await user.type(screen.getByLabelText(strings.plants.name), "Basil");
-      await user.click(screen.getByRole("button", { name: strings.plants.add }));
+      await user.click(screen.getByRole("button", { name: strings.actions.add }));
       await waitFor(() =>
         expect(calls.find((c) => c.method === "POST")?.body).toMatchObject({ acquired_at: "2026-11-23" }),
       );
@@ -105,7 +105,7 @@ describe("AddPlant", () => {
     const user = userEvent.setup();
     await openAdd();
     await user.type(screen.getByLabelText(strings.plants.name), "Pepper 7");
-    await user.click(screen.getByRole("button", { name: strings.plants.add }));
+    await user.click(screen.getByRole("button", { name: strings.actions.add }));
     expect(await screen.findByRole("alert")).toBeInTheDocument();
     expect(screen.getByLabelText(strings.plants.name)).toHaveValue("Pepper 7");
   });

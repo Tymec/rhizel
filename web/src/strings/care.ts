@@ -7,7 +7,7 @@ export const care = {
     every: (n: number) => `every ${n} d`,
     everyLearned: (n: number) => `every ~${n} d (learned)`,
     never: "not done yet",
-    save: (kind: string) => `Save ${kind.toLowerCase()}`,
+    save: (_kind: string) => "Save",
     toast: (kind: string, place: string) => `${kind} · ${place}`,
     litres: "Litres",
     ph: "pH",

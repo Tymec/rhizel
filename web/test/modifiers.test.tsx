@@ -144,7 +144,7 @@ describe("add plant", () => {
     await userEvent.click(screen.getByRole("button", { name: strings.plants.origins.division }));
     expect(screen.getByRole("switch", { name: strings.lineage.settleSplit })).toHaveAttribute("aria-checked", "true");
     await userEvent.selectOptions(await screen.findByLabelText(/From plant/), parent.id);
-    await userEvent.click(screen.getByRole("button", { name: strings.plants.add }));
+    await userEvent.click(screen.getByRole("button", { name: strings.actions.add }));
     await waitFor(() => {
       const body = calls.find((c) => c.method === "POST")?.body as Record<string, unknown>;
       expect(body).toMatchObject({ origin: "division", parent_plant_id: parent.id, settling_in: true });

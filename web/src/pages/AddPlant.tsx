@@ -137,7 +137,7 @@ function AddPlantForm({
   return (
     <SaveForm
       initial={initial}
-      submitLabel={strings.plants.add}
+      submitLabel={strings.actions.add}
       renderLayout={renderLayout}
       canSubmit={(d) => d.name.trim() !== ""}
       onSave={(d) =>

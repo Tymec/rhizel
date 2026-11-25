@@ -34,6 +34,7 @@ export const common = {
     weekdaysMin: ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"],
   },
   actions: {
+    add: "Add",
     save: "Save",
     saving: "Saving…",
     tryAgain: "Try again",

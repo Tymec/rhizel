@@ -51,7 +51,7 @@ function WhenCard() {
   const quiet = s.quiet_hours ?? null;
   const late = s.escalate_after_days ?? null;
   return (
-    <section aria-label={T.when} className="kit-card">
+    <section aria-label={T.when} className="kit-card notify-when">
       <div className="notify-line">
         <div className="notify-line-head">
           <b className="notify-line-label">{T.digest}</b>
@@ -64,7 +64,7 @@ function WhenCard() {
         {digest !== null && (
           <div className="notify-line-ctrl">
             <span className="notify-ctrl-label" aria-hidden="true">
-              Time
+              Send at
             </span>
             <TimeField label={T.digestTime} value={digest} onSave={(v) => patch({ digest_time: v })} />
           </div>
@@ -85,7 +85,7 @@ function WhenCard() {
         {quiet && (
           <div className="notify-line-ctrl">
             <span className="notify-ctrl-label" aria-hidden="true">
-              Window
+              Hours
             </span>
             <span className="notify-times">
               <TimeField

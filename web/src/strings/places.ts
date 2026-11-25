@@ -29,7 +29,7 @@ export const places = {
     deleteRoomBlocked:
       "Only an empty room can be deleted. Move its systems and vessels to another room first (Edit on each one).",
     vessels: "Propagation",
-    saveRoom: "Save room",
+    saveRoom: "Save",
     summary: (rooms: number, systems: number, vessels: number, plants: number) =>
       [count(rooms, "room"), count(systems, "system"), count(vessels, "vessel"), count(plants, "plant")].join(" · "),
     summaryShort: (rooms: number, plants: number) => `${count(rooms, "room")} · ${count(plants, "plant")}`,
