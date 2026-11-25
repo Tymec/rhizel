@@ -37,7 +37,7 @@ export function OfflineLine() {
       .map((q) => q.state.dataUpdatedAt),
   );
   const parts = failed
-    ? [O.failedN(failed)]
+    ? [!online && O.offline, O.failedN(failed)]
     : needsLogin
       ? [O.logIn(waiting)]
       : [!online && (newest ? O.asOf(hhmm(newest)) : O.offline), waiting > 0 && O.waitingN(waiting)];
@@ -81,7 +81,15 @@ export function OutboxSheet({ entries, onClose }: { entries: OutboxEntry[]; onCl
       id: crypto.randomUUID(),
       method: "POST",
       path: "/api/maintenance",
-      body: { scope_type: e.task.scope_type, scope_id: e.task.scope_id, kind: e.task.kind, at: e.at },
+      // What was entered (an amount, a feed) and a custom task's text stay with it.
+      body: {
+        scope_type: e.task.scope_type,
+        scope_id: e.task.scope_id,
+        kind: e.task.kind,
+        at: e.at,
+        ...((e.body as { data?: unknown } | undefined)?.data ? { data: (e.body as { data: unknown }).data } : {}),
+        ...(e.task.note ? { note: e.task.note } : {}),
+      },
       at: e.at,
       label: e.label,
     });

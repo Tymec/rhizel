@@ -29,8 +29,6 @@ export function reportReachable(): void {
   onlineManager.setOnline(true);
 }
 
-export const useOnline = () =>
-  useSyncExternalStore(
-    (cb) => onlineManager.subscribe(cb),
-    () => onlineManager.isOnline(),
-  );
+const subscribeOnline = (cb: () => void) => onlineManager.subscribe(cb);
+const isOnline = () => onlineManager.isOnline();
+export const useOnline = () => useSyncExternalStore(subscribeOnline, isOnline);

@@ -5,6 +5,7 @@ import { RouterProvider } from "react-router";
 import { ApiRequestError } from "./api/client";
 import { ToastProvider } from "./components/Toast";
 import { CACHE_MAX_AGE, persister } from "./offline/persist";
+import { startReapply } from "./offline/reapply";
 import { startSender } from "./offline/sender";
 import { router } from "./routes";
 
@@ -29,14 +30,36 @@ const queryClient = new QueryClient({
   },
 });
 
-/** A new build (its bundle's hashed name) throws the old cache away, so no page sees an old data shape. */
-const buster = new URL(import.meta.url).pathname;
+/**
+ * Bump when a cached API answer changes shape incompatibly: the cache kept on the phone is then thrown away instead of
+ * fed to a page that expects the new shape. Kept across ordinary deploys, so an update doesn't empty the app offline.
+ */
+const CACHE_VERSION = "1";
+/** Not kept on the phone: big, or only useful live. */
+const NOT_KEPT = new Set(["activity", "search", "backups"]);
 
 export function App() {
   // Changes made offline go out once there's a connection (design: offline queue).
-  useEffect(() => startSender(queryClient), []);
+  useEffect(() => {
+    const stopSender = startSender(queryClient);
+    const stopReapply = startReapply(queryClient);
+    return () => {
+      stopSender();
+      stopReapply();
+    };
+  }, []);
   return (
-    <PersistQueryClientProvider client={queryClient} persistOptions={{ persister, maxAge: CACHE_MAX_AGE, buster }}>
+    <PersistQueryClientProvider
+      client={queryClient}
+      persistOptions={{
+        persister,
+        maxAge: CACHE_MAX_AGE,
+        buster: CACHE_VERSION,
+        dehydrateOptions: {
+          shouldDehydrateQuery: (q) => q.state.status === "success" && !NOT_KEPT.has(String(q.queryKey[0])),
+        },
+      }}
+    >
       <ToastProvider>
         <RouterProvider router={router} />
       </ToastProvider>

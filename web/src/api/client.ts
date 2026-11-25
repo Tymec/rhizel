@@ -15,7 +15,8 @@ export class ApiRequestError extends Error {
   }
 }
 
-export type ApiInit = RequestInit & { json?: unknown };
+/** `timeoutMs`: give up after that long (a hung request on flaky Wi-Fi counts as no connection). */
+export type ApiInit = RequestInit & { json?: unknown; timeoutMs?: number };
 
 /** Builds a "?a=1&b=2" query string, skipping undefined and empty values. */
 export function qs(q: Record<string, string | number | undefined>): string {
@@ -25,16 +26,25 @@ export function qs(q: Record<string, string | number | undefined>): string {
   return s ? `?${s}` : "";
 }
 
+/** Server clock minus phone clock, learned from the Date header of each answer (whole seconds). */
+let clockOffset = 0;
+/** Now by the server's clock: times the phone sends (when something was done or last seen) must match the server's. */
+export const serverNow = (): Date => new Date(Date.now() + clockOffset);
+/** A phone time (like when a list was loaded) on the server's clock. */
+export const toServerTime = (ms: number): Date => new Date(ms + clockOffset);
+
 /** Same-origin fetch with the session cookie. Resolves to the parsed JSON body (undefined for 204). */
 export async function apiFetch<T>(path: string, init: ApiInit = {}): Promise<T> {
-  const { json, headers, ...rest } = init;
+  const { json, headers, timeoutMs, ...rest } = init;
   const h = new Headers(headers);
   if (json !== undefined) h.set("content-type", "application/json");
   h.set("accept", "application/json");
 
   const method = (rest.method ?? "GET").toUpperCase();
-  // Offline, a write that can't wait in the queue (an edit, a delete) fails plainly instead of hanging.
-  if (method !== "GET" && !onlineManager.isOnline()) throw new ApiRequestError(0, "offline", "Needs a connection");
+  // Offline, a write that can't wait in the queue (an edit, a delete) fails plainly instead of hanging. Logging in
+  // and out always try: right after a blip the app may still think it's offline.
+  if (method !== "GET" && !onlineManager.isOnline() && !path.startsWith("/api/auth/"))
+    throw new ApiRequestError(0, "offline", "Needs a connection");
 
   let res: Response;
   try {
@@ -42,6 +52,7 @@ export async function apiFetch<T>(path: string, init: ApiInit = {}): Promise<T> 
       ...rest,
       headers: h,
       credentials: "include",
+      ...(timeoutMs ? { signal: AbortSignal.timeout(timeoutMs) } : {}),
       ...(json !== undefined ? { body: JSON.stringify(json) } : {}),
     });
   } catch (err) {
@@ -49,6 +60,8 @@ export async function apiFetch<T>(path: string, init: ApiInit = {}): Promise<T> 
     throw new ApiRequestError(0, "network", err instanceof Error ? err.message : "Network error");
   }
   if (!onlineManager.isOnline()) reportReachable();
+  const date = Date.parse(res.headers.get("date") ?? "");
+  if (Number.isFinite(date)) clockOffset = date - Date.now();
 
   if (res.status === 204) return undefined as T;
   const body: unknown = await res.json().catch(() => undefined);

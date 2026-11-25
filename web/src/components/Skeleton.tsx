@@ -1,9 +1,18 @@
+import { useOnline } from "../offline/online";
 import { strings } from "../strings";
 
 type Props = { kind: "page" | "rows" | "cards"; rows?: number };
 
 /** Grey placeholder shapes while data loads (UI design §11.4), announced as "Loading…". */
 export function Skeleton({ kind, rows = 4 }: Props) {
+  // Offline with nothing cached, it would wait forever: say what's going on instead (design: offline queue).
+  const online = useOnline();
+  if (!online)
+    return (
+      <p className={`muted small skeleton-offline${kind === "page" ? " page" : ""}`} role="status">
+        {strings.offline.notLoaded}
+      </p>
+    );
   const blocks = Array.from({ length: rows }, (_, i) => i);
   return (
     <div

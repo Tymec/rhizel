@@ -1,10 +1,12 @@
 import { type ReactNode, useState } from "react";
 import { Link, useNavigate } from "react-router";
+import { ApiRequestError } from "../api/client";
 import { useNotify } from "../api/notifyQueries";
 import { useLogout } from "../api/queries";
 import { Icon, type IconName } from "../components/icons";
 import { PageTitle, TopBar } from "../components/kit";
 import { Sheet } from "../components/Sheet";
+import { useToast } from "../components/Toast";
 import { clearOutbox, useOutbox } from "../offline/outbox";
 import { strings } from "../strings";
 import { useWide } from "../useWide";
@@ -104,7 +106,20 @@ function SectionList({ current }: { current?: SettingsSection }) {
   const navigate = useNavigate();
   const outbox = useOutbox();
   const [asking, setAsking] = useState(false);
-  const leave = () => logout.mutate(undefined, { onSettled: () => navigate("/login", { replace: true }) });
+  const toast = useToast();
+  // Waiting changes are dropped only once the server has really logged this phone out: offline, nothing changes.
+  const leave = (dropQueue = false) =>
+    logout.mutate(undefined, {
+      onSuccess: async () => {
+        if (dropQueue) await clearOutbox();
+        navigate("/login", { replace: true });
+      },
+      onError: (err) => {
+        if (err instanceof ApiRequestError && (err.code === "offline" || err.code === "network"))
+          toast.show(strings.offline.needsConnection);
+        else navigate("/login", { replace: true });
+      },
+    });
   const notify = useNotify();
   const devices = notify.data?.push.devices.length ?? 0;
   const hint = (key: SettingsSection) =>
@@ -149,10 +164,9 @@ function SectionList({ current }: { current?: SettingsSection }) {
           <button
             type="button"
             className="button-danger"
-            onClick={async () => {
+            onClick={() => {
               setAsking(false);
-              await clearOutbox();
-              leave();
+              leave(true);
             }}
           >
             {strings.offline.logoutAnyway}

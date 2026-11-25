@@ -19,7 +19,7 @@ import type {
 } from "@rhizel/shared";
 import { type QueryClient, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { isQueued, type Queued, queuedNoteFor, sendOrQueue } from "../offline/queue";
-import { apiFetch } from "./client";
+import { apiFetch, serverNow } from "./client";
 import { invalidatePlaces, keys } from "./queries";
 
 export type Harvest = HarvestView;
@@ -69,7 +69,8 @@ function useLog<I, O>(id: string, path: string, method: "POST" | "PATCH", placeh
   });
 }
 
-const now = () => new Date().toISOString();
+/** Now by the server's clock (api/client). */
+const now = () => serverNow().toISOString();
 export const useAddHarvest = (id: string) =>
   useLog<HarvestInput, { id: string; record: boolean }>(id, "/harvests", "POST", (h) => ({
     id: "pending:harvest",
@@ -95,12 +96,12 @@ export function useAddJournal(id: string) {
         path: `${base(id)}/journal`,
         body,
         label: `Note · ${j.text.length > 40 ? `${j.text.slice(0, 40)}…` : j.text}`,
+        placeholder: {
+          key: pk.timeline(id),
+          event: { id: "", time: body.at, kind: "journal", data: { text: j.text } },
+        },
       });
-      if (!isQueued(r)) return r;
-      qc.setQueryData<TimelineEvent[]>(pk.timeline(id), (old) =>
-        old ? [{ id: `queued:${r.queued_id}`, time: body.at, kind: "journal", data: { text: j.text } }, ...old] : old,
-      );
-      return { id: body.id, queued_id: r.queued_id };
+      return isQueued(r) ? { id: body.id, queued_id: r.queued_id } : r;
     },
     onSettled: () => refresh(qc, id),
   });

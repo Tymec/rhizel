@@ -1,7 +1,8 @@
 import { IDEMPOTENCY_HEADER } from "@rhizel/shared";
 import { onlineManager } from "@tanstack/react-query";
-import { ApiRequestError, apiFetch } from "../api/client";
-import { enqueue, list, type OutboxEntry } from "./outbox";
+import { ApiRequestError, apiFetch, serverNow } from "../api/client";
+import { current, enqueue, list, type OutboxEntry } from "./outbox";
+import { kick, SEND_TIMEOUT } from "./sender";
 
 /** What a queued write answers instead of the server's reply. */
 export type Queued = { queued_id: string };
@@ -15,19 +16,25 @@ export type Send = {
   label: string;
   task?: OutboxEntry["task"];
   after?: string;
+  /** Keep this task off the lists while it waits. */
+  hides?: string;
+  /** Show this on a timeline while it waits. */
+  placeholder?: OutboxEntry["placeholder"];
 };
 
-const now = () => new Date().toISOString();
+const now = () => serverNow().toISOString();
 
 /**
- * A write that may wait (design: offline queue): online it goes now with a one-time key; offline, or when the
- * connection drops on the way, it goes into the outbox under that same key (a reply that got lost can't make a
- * second row when it's resent). Any other error is thrown as usual.
+ * A write that may wait (design: offline queue): online, with nothing else waiting, it goes now with a one-time
+ * key; offline, behind other waiting changes (sync keeps the order they were made in), or when the connection drops
+ * or hangs on the way, it goes into the outbox under that same key, so a reply that got lost can't make a second row
+ * when it's resent. Any other error is thrown as usual.
  */
 export async function sendOrQueue<T>(s: Send): Promise<T | Queued> {
   const id = crypto.randomUUID();
   const at = typeof s.body?.at === "string" ? s.body.at : now();
-  if (onlineManager.isOnline()) {
+  const behind = current().some((e) => e.state !== "failed") || (await list()).some((e) => e.state !== "failed");
+  if (onlineManager.isOnline() && !behind) {
     const headers = { [IDEMPOTENCY_HEADER]: id };
     try {
       if (s.photo) {
@@ -35,9 +42,9 @@ export async function sendOrQueue<T>(s: Send): Promise<T | Queued> {
         for (const [k, v] of Object.entries(s.body ?? {})) if (v !== undefined && v !== "") form.set(k, String(v));
         form.set("taken_at", at);
         form.set("file", s.photo);
-        return await apiFetch<T>(s.path, { method: "POST", body: form, headers });
+        return await apiFetch<T>(s.path, { method: "POST", body: form, headers, timeoutMs: SEND_TIMEOUT.photoMs });
       }
-      return await apiFetch<T>(s.path, { method: "POST", json: s.body ?? {}, headers });
+      return await apiFetch<T>(s.path, { method: "POST", json: s.body ?? {}, headers, timeoutMs: SEND_TIMEOUT.ms });
     } catch (err) {
       if (!(err instanceof ApiRequestError && err.code === "network")) throw err;
     }
@@ -52,7 +59,10 @@ export async function sendOrQueue<T>(s: Send): Promise<T | Queued> {
     label: s.label,
     task: s.task,
     after: s.after,
+    hides: s.hides,
+    placeholder: s.placeholder,
   });
+  if (onlineManager.isOnline()) kick();
   return { queued_id: id };
 }
 
