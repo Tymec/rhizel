@@ -14,8 +14,12 @@ throw bad values at it ("water temperature is suddenly 50 °C") and see what the
 - `packages/protocol`: v1 Zod schemas for every topic and payload in `docs/spec/03-mqtt-protocol.md`, topic
   helpers, JSON Schema export, and fixtures that firmware messages can be checked against.
 - Mosquitto in the compose stack: a login per node, a node writes only its own topics (03 §1).
-- **Adding a node in the app:** Settings › Nodes › Add a node → the id → a password shown once, `K7QM-4XHT` style.
-  `deploy/add-node.sh` does the same from the shell when the app is down.
+- **Pairing like a smart-home app:** Settings › Nodes › Add a node finds a node in setup mode over **Bluetooth**
+  (Chrome on Android and desktop; Web Serial over USB on a PC), makes its login, sends it the Wi-Fi, broker and
+  login, waits for it to connect and attaches it, in one flow with nothing typed but the Wi-Fi password.
+  **Fallback** where Bluetooth isn't there (iPhone, Firefox, a node without BLE): the app makes the login and shows
+  a **setup code** (text and QR) that goes into the node's setup page; the password inside it (`K7QM-4XHT` style)
+  is shown once. `deploy/add-node.sh` makes a login from the shell when the app is down.
 - **Attach only:** a connected node shows as *Waiting*; attaching it to a system binds its known sensors to that
   system (its reservoir, or the system itself when it has none). The full adoption wizard stays in M5.
 - The server takes in MQTT itself and stores samples in a Timescale hypertable (raw 30 days, 5-minute averages a
@@ -63,6 +67,15 @@ the hardware arrives is the realistic test.
 password once; the server manages the broker's logins, so simulated nodes get real logins and test the access
 rules too. (b) **A shell script** (also built, as the fallback): `deploy/add-node.sh <id>`. The owner wanted both.
 
+**How a node gets its login (pairing).** (a) **Bluetooth from the app, Improv Wi-Fi** (picked for Android and
+desktop Chrome): Web Bluetooth finds nodes advertising the Improv service, reads the node id from its device info,
+and sends the Wi-Fi and broker login; the same protocol runs over Web Serial when the node is on USB. Seamless, but
+needs BLE in the firmware's setup mode and Chrome. (b) **A setup code** (picked as the fallback): one code with the
+broker address and login, pasted or scanned into the node's setup page. Little firmware, but the grower still joins
+the node's setup network. (c) A shared "enrol" login that receives its own login over MQTT: weakens the broker's
+rules (every unpaired node could read the replies) and still needs Wi-Fi from somewhere. The owner picked (a) with
+(b) as the fallback; the captive portal (FW-BOOT-01) stays for both.
+
 **How the broker learns logins.** (a) A password file the server rewrites: Mosquitto only rereads it on SIGHUP,
 which another container can't send without the Docker socket. (b) An auth plugin that asks the server
 (mosquitto-go-auth with an HTTP backend): logins and node-to-node interlock reads would stop working whenever the
@@ -103,6 +116,18 @@ and restore like everything else.
 5. **`config/desired.rev` is the Unix time (seconds) of the change**, so it only ever goes up, also after a
    restore or when a removed node is added again. A node applies any `rev` other than the one it last applied and
    echoes it in `reported` (no "newer than" comparison needed in firmware).
+
+6. **Bluetooth setup (Improv Wi-Fi over BLE, and over serial on USB).** In setup mode (first boot, FW-BOOT-01;
+   a battery node's 3 s hold, FW-PWR-02) the node advertises the standard Improv service with the local name
+   `rhizel-<id>`; its *device info* answer carries the node id as the device name and the firmware version. Before
+   the standard *Wi-Fi settings* command the app sends one vendor command, **`0xE0` "Rhizel broker"**, whose
+   strings are `host`, `port`, `user` (the node id), `password`, `tz`; the node stores them and answers OK. Then the
+   Wi-Fi settings; on success the node answers with its usual Improv result and connects to the broker. A node that
+   gets Wi-Fi without `0xE0` keeps asking for the broker in its captive portal.
+7. **Setup code** (the fallback, typed or scanned into the setup page's one "Setup code" field):
+   `rz1:<host>:<port>:<password>` (the user is the node's own id, which the node knows), e.g.
+   `rz1:192.168.20.5:1883:K7QM-4XHT`; the QR holds the same text. The portal keeps its separate fields as an
+   advanced option.
 
 Nothing else in 03 changes. Everything M2 doesn't use (jobs, cmd, safety, set) still gets schemas and fixtures,
 so the firmware can be checked against all of it.
@@ -149,7 +174,8 @@ development, `dist/` built).
   - `server`: read `rhizel/#`; write `rhizel/+/config/desired`, `rhizel/+/e/+/set`, `rhizel/+/cmd`,
     `rhizel/+/job/+` (to clear on retire), `rhizel/server/status`; plus the dynamic security control topic.
 - The server logs in as `rhizel-server` with `MQTT_ADMIN_PASSWORD`. New env: `MQTT_URL` (e.g.
-  `mqtt://mosquitto:1883`), `MQTT_ADMIN_PASSWORD`. **Without `MQTT_URL` the app runs as today**: Settings › Nodes
+  `mqtt://mosquitto:1883`), `MQTT_ADMIN_PASSWORD`, and `NODE_MQTT_HOST` / `NODE_MQTT_PORT` (the broker as the
+  nodes reach it, e.g. the host's address on the nodes' network; sent in pairing and setup codes). **Without `MQTT_URL` the app runs as today**: Settings › Nodes
   says the broker isn't set up and links to the README; no ingest, no simulator.
 - `deploy/add-node.sh <id>` / `remove-node.sh <id>`: create or delete the client and its role with
   `docker compose exec mosquitto mosquitto_ctrl …`, print the password. The app shows such a node as soon as it
@@ -233,9 +259,24 @@ change 5); two changes in one second take the last `rev` + 1.
 ### 6. Nodes in the app
 
 - **Settings › Nodes** (new section): Waiting and Attached lists (removed nodes behind "Show removed"); each row
-  name or id, role, online / asleep / offline, last online, battery. **Add a node**: a sheet takes the id (pattern
-  checked), makes the login and shows the password once, big and spaced, with a copy button and "You won't see it
-  again". When `MQTT_URL` isn't set, the section says so.
+  name or id, role, online / asleep / offline, last online, battery. When `MQTT_URL` isn't set, the section says so.
+- **Add a node** (one flow, a sheet on the phone, a dialog on a PC):
+  1. "Put the node in setup mode" (first power-up, or hold the button 3 s on a battery node) → **Find nodes**
+     (Web Bluetooth `requestDevice` filtered on the Improv service; on a PC also "Connected by USB" with Web
+     Serial). The browser's own picker lists `rhizel-<id>` devices.
+  2. The app reads the node id, the server makes the login (`POST /api/nodes`, the password goes back to this
+     page only and is never shown), and the grower enters the **Wi-Fi** name and password (the name is
+     remembered on this device, the password never stored).
+  3. The app sends `0xE0` (broker address from `NODE_MQTT_HOST` / `NODE_MQTT_PORT`, the login, the POSIX tz),
+     then the Wi-Fi settings; "Connecting…" until the node's first message reaches the server (polling
+     `GET /api/nodes/:id`, 60 s, then a plain hint: Wi-Fi password, 2.4 GHz network, the broker's port).
+  4. **Name it and pick a system** (the Attach step below), Done.
+  Without Web Bluetooth (or when the grower taps "Use a setup code instead"): enter the id (shown in the setup
+  network's name), the server makes the login, and the page shows the **setup code** and its QR plus the password
+  part big ("You won't see it again"), with steps to join `rhizel-<id>` and paste it. The node then shows under
+  Waiting with Attach. **Make a new password** on a node's page runs the same flow (Bluetooth or code).
+  The Improv client lives in `web/src/nodes/improv.ts` (BLE and serial transports behind one interface), unit
+  tested against a fake device.
 - **Node page** (`/nodes/:id`): status line (online / asleep since 14:20, next wake ~17:20 / offline since …),
   battery (% and volts), firmware and hardware from `meta`, **Wake every** for battery nodes (15 min · 1 h · 3 h ·
   6 h · 24 h or custom, 1 min – 24 h), each entity with its latest value, quality and 24 h min / avg / max (unknown
