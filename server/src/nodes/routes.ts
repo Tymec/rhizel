@@ -45,7 +45,8 @@ export const nodeRoutes: FastifyPluginAsyncZod = async (app) => {
   });
   app.post("/api/nodes/:id/password", { schema: { params: Params } }, async (req) => {
     const rt = requireRuntime(app.nodes);
-    return app.db.transaction((tx) => newPassword(tx, rt, req.params.id));
+    const tz = await timezoneFor(app.db, app.config);
+    return app.db.transaction((tx) => newPassword(tx, rt, req.params.id, tz));
   });
   app.patch("/api/nodes/:id", { schema: { params: Params, body: NodeUpdateSchema } }, async (req) => {
     const rt = requireRuntime(app.nodes);

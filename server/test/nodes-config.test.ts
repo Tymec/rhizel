@@ -4,6 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { nodeConfig } from "../src/db/schema.js";
 import { handleMessage } from "../src/ingest/handle.js";
 import { SampleWriter } from "../src/ingest/writer.js";
+import { syncConfigs } from "../src/nodes/config.js";
 import { careApi } from "./careHelpers.js";
 import { makeTestApp, type TestApp } from "./helpers.js";
 import { nodeId, potMeta, seedMeta, unitMeta } from "./nodeHelpers.js";
@@ -93,5 +94,28 @@ describe("config to nodes", () => {
     const tz = "<+01>-1<+02>,M3.5.0,M10.5.0/3";
     expect(await until(() => desired.get(a)?.tz === tz && desired.get(b)?.tz === tz)).toBe(true);
     await h.ok("PATCH", "/api/settings", { timezone: "UTC" });
+  });
+
+  it("when the broker connects (or comes back), configs made while it was away reach the nodes", async () => {
+    const nid = await potNode();
+    const [before] = await t.db.select().from(nodeConfig).where(eq(nodeConfig.nodeId, nid));
+    // The timezone changed (to Tokyo) while the broker was down: the stored config still has UTC.
+    desired.delete(nid);
+    await syncConfigs(t.db, t.app.nodes!, "Asia/Tokyo");
+    expect(await until(() => desired.get(nid)?.tz === "<+09>-9")).toBe(true);
+    expect(desired.get(nid)!.rev as number).toBeGreaterThan(before!.rev);
+    // Nothing changed since: the same config again, at the same rev (a broker that lost its retained messages).
+    const [now] = await t.db.select().from(nodeConfig).where(eq(nodeConfig.nodeId, nid));
+    desired.delete(nid);
+    await syncConfigs(t.db, t.app.nodes!, "Asia/Tokyo");
+    expect(await until(() => desired.get(nid)?.rev === now!.rev)).toBe(true);
+  });
+
+  it("a new password sends the node its config again (a fresh broker has none retained)", async () => {
+    const nid = await potNode();
+    expect(await until(() => desired.has(nid))).toBe(true);
+    desired.delete(nid);
+    await h.ok("POST", `/api/nodes/${nid}/password`);
+    expect(await until(() => desired.has(nid))).toBe(true);
   });
 });

@@ -21,10 +21,15 @@ const entity = z.string().regex(/^[a-z0-9_]{1,32}$/);
  * session or an assistant key with the `dev` scope (checked in auth/guard.ts).
  */
 export const simRoutes: FastifyPluginAsyncZod = async (app) => {
-  app.addHook("preHandler", async (req) => {
-    if (!req.url.startsWith("/api/dev/")) return;
-    if (!(await getSettings(app.db, app.config)).developer_mode) throw new NotFoundError("Developer mode is off");
+  // Route-level, so it runs after the login check (a caller without one can't tell whether it's on).
+  app.addHook("onRoute", (route) => {
+    if (!route.url.startsWith("/api/dev/")) return;
+    const existing = route.preHandler ? [route.preHandler].flat() : [];
+    route.preHandler = [...existing, devModeOn];
   });
+  async function devModeOn() {
+    if (!(await getSettings(app.db, app.config)).developer_mode) throw new NotFoundError("Developer mode is off");
+  }
 
   /** A dev key's changes are logged under its name; a session's as yours. */
   const as = <T>(req: { devActor?: Parameters<typeof withActor>[0] }, fn: () => Promise<T>) =>

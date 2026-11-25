@@ -8,7 +8,7 @@ import { nodeId, seedMeta, unitMeta } from "./nodeHelpers.js";
 let t: TestApp;
 const h = careApi(() => t);
 beforeAll(async () => {
-  t = await makeTestApp({ nodes: true });
+  t = await makeTestApp({ nodes: true, species: true });
 });
 afterAll(async () => t?.close());
 
@@ -46,5 +46,20 @@ describe("test systems", () => {
     const kept = await withoutTestSystems(t.db, tasks);
     expect(kept.some((x) => x.scope.id === real.id)).toBe(true);
     expect(kept.some((x) => x.scope.id === test.id)).toBe(false);
+  });
+
+  it("tasks of plants in a test system stay out of the digest too", async () => {
+    const test = await h.tote(await h.room());
+    await h.ok("PATCH", `/api/systems/${test.id}`, { is_test: true });
+    const p = await h.plant({ type: "site", id: test.sites[0]!.id }, { name: "Test basil" });
+    await h.ok(
+      "POST",
+      "/api/care/rules",
+      { scope_type: "plant", scope_id: p.id, kind: "custom", every_days: 1, text: "Mist" },
+      201,
+    );
+    const tasks = await listTasks(t.db, t.app.config, { days: 30 });
+    expect(tasks.some((x) => x.scope.id === p.id)).toBe(true);
+    expect((await withoutTestSystems(t.db, tasks)).some((x) => x.scope.id === p.id)).toBe(false);
   });
 });

@@ -54,7 +54,15 @@ export function AddNodeSheet({ node, onClose }: { node?: NodeListItem; onClose: 
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const client = useRef<ImprovClient | null>(null);
-  useEffect(() => () => void client.current?.close().catch(() => {}), []);
+  // Closing the sheet stops a flow in progress (the wait for the node's first message polls).
+  const closed = useRef(false);
+  useEffect(
+    () => () => {
+      closed.current = true;
+      void client.current?.close().catch(() => {});
+    },
+    [],
+  );
   const refresh = () => qc.invalidateQueries({ queryKey: ["nodes"] });
 
   const find = async (open: () => Promise<Awaited<ReturnType<typeof openBluetooth>>>) => {
@@ -97,9 +105,10 @@ export function AddNodeSheet({ node, onClose }: { node?: NodeListItem; onClose: 
       await c.sendWifi(ssid, password);
       show({ done: 3 });
       const started = Date.now();
-      for (;;) {
+      while (!closed.current) {
         const view = await apiFetch<NodeView>(`/api/nodes/${info.name}`);
-        if (view.last_seen_at && (!node || Date.parse(view.last_seen_at) >= started - 5000)) {
+        // Only a message from now counts: a node added again after removing has an old last_seen_at.
+        if (view.last_seen_at && Date.parse(view.last_seen_at) >= started - 5000) {
           await refresh();
           if (node) {
             toast.show(A.repairDone);

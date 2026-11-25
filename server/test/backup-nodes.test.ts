@@ -76,6 +76,21 @@ describe("export", () => {
   });
 });
 
+describe("export after a simulated node is removed", () => {
+  it("still leaves out what was logged about it", async () => {
+    await src.db.execute(sql`INSERT INTO node (id, role, simulated) VALUES ('rz-unit-ba0003', 'unit', true)`);
+    await withActor(USER, () =>
+      src.db.transaction((tx) =>
+        record(tx, { action: "node.attach", target: { type: "node", id: "rz-unit-ba0003", label: "x" } }),
+      ),
+    );
+    await src.db.execute(sql`DELETE FROM node WHERE id = 'rz-unit-ba0003'`);
+    const { tables } = await a.ok("GET", "/api/export.json");
+    expect(tables.activity.some((r: { target_id: string | null }) => r.target_id === "rz-unit-ba0003")).toBe(false);
+    expect(tables.activity.some((r: { target_id: string | null }) => r.target_id === REAL)).toBe(true);
+  });
+});
+
 describe("backup and restore", () => {
   it("brings back the real node with its bindings and samples, rebuilds the 5-minute averages, asks for new node logins", async () => {
     const report = await withActor(USER, () => restoreBackup(dst.db, dst.app.config, dst.app.backupLock, archive));

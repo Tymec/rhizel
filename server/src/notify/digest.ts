@@ -1,9 +1,9 @@
 import { covers, digestMessage, digestTimeFor, inQuietHours, localClock, type TaskView } from "@rhizel/shared";
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { listTasks } from "../care/tasks.js";
 import type { Config } from "../config.js";
 import type { Db, Executor } from "../db/client.js";
-import { notifyLog, pushDevice, system } from "../db/schema.js";
+import { notifyLog, pushDevice } from "../db/schema.js";
 import { getSettings } from "../settings/service.js";
 import { listTargets, pingHeartbeat, readHeartbeat } from "./channels.js";
 import { dispatch } from "./dispatch.js";
@@ -75,17 +75,15 @@ export async function runDigest(db: Db, config: Config, now: Date): Promise<Dige
   return result;
 }
 
-/** Test systems (developer mode) stay out of the digest: they're for trying simulated nodes (design §7). */
+/** Test systems (developer mode), and the plants in them, stay out of the digest (design §7). */
 export async function withoutTestSystems(db: Executor, tasks: TaskView[]): Promise<TaskView[]> {
-  const ids = tasks.filter((t) => t.scope.type === "system").map((t) => t.scope.id);
-  if (!ids.length) return tasks;
-  const test = new Set(
-    (
-      await db
-        .select({ id: system.id })
-        .from(system)
-        .where(and(inArray(system.id, ids), eq(system.isTest, true)))
-    ).map((r) => r.id),
-  );
-  return tasks.filter((t) => !(t.scope.type === "system" && test.has(t.scope.id)));
+  const rows = (await db.execute(sql`
+    SELECT s.id AS id FROM system s WHERE s.is_test
+    UNION
+    SELECT p.plant_id FROM placement p JOIN site st ON st.id = p.site_id
+    JOIN system s ON s.id = st.system_id
+    WHERE s.is_test AND p.valid_to IS NULL`)) as unknown as { id: string }[];
+  if (!rows.length) return tasks;
+  const test = new Set(rows.map((r) => r.id));
+  return tasks.filter((t) => !((t.scope.type === "system" || t.scope.type === "plant") && test.has(t.scope.id)));
 }

@@ -94,6 +94,16 @@ describe("node values on a system", () => {
     );
   });
 
+  it("refreshes every 5 s while open (node values keep coming)", async () => {
+    const calls = api();
+    open();
+    await screen.findByRole("region", { name: strings.readings.title });
+    const count = () => calls.filter((c) => c.path === "/api/readings/latest").length;
+    const first = count();
+    await vi.advanceTimersByTimeAsync(5500);
+    await waitFor(() => expect(count()).toBeGreaterThan(first));
+  });
+
   it("a card per node: status, water marks, battery and soil, linking to the node", async () => {
     api();
     open();

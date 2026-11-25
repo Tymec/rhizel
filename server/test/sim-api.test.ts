@@ -51,6 +51,7 @@ describe("developer mode", () => {
 
 describe("a simulated unit node", () => {
   let id: string;
+  let savedSim: Record<string, unknown> | null = null;
   it("is made with its own login and goes online through the broker", async () => {
     const res = await dev("POST", "/api/dev/sims", { kind: "unit" });
     expect(res.statusCode).toBe(201);
@@ -61,6 +62,7 @@ describe("a simulated unit node", () => {
     const view = await h.ok("GET", `/api/nodes/${id}`);
     expect(view).toMatchObject({ simulated: true, role: "unit" });
     expect(view.entities.map((e: { id: string }) => e.id)).toContain("water_temp");
+    savedSim = (await t.db.select().from(node).where(eq(node.id, id)))[0]!.sim;
   });
 
   it("set: water temperature 50 °C shows up at once, and the change is in Activity under the key's name", async () => {
@@ -101,6 +103,25 @@ describe("a simulated unit node", () => {
     await h.ok("POST", `/api/nodes/${id}/detach`);
   });
 
+  it("a simulated node keeps its own login: no new password", async () => {
+    const res = await h.api("POST", `/api/nodes/${id}/password`);
+    expect(res.statusCode).toBe(409);
+    expect(res.json().error.message).toBe("A simulated node keeps its own login");
+  });
+
+  it("the simulator never writes its state onto a node that isn't simulated", async () => {
+    await t.db.update(node).set({ simulated: false, sim: null }).where(eq(node.id, id));
+    await dev("POST", `/api/dev/sims/${id}/wake`, {});
+    await new Promise((r) => setTimeout(r, 300));
+    await t.app.sims.stop(id);
+    const [r] = await t.db.select().from(node).where(eq(node.id, id));
+    expect(r!.sim).toBeNull();
+    const [orig] = await t.db.select().from(node).where(eq(node.id, id));
+    void orig;
+    await t.db.update(node).set({ simulated: true, sim: savedSim }).where(eq(node.id, id));
+    await t.app.sims.start(id);
+  });
+
   it("refuses an entity it doesn't have and a node that isn't simulated", async () => {
     expect((await dev("POST", `/api/dev/sims/${id}/set`, { entity: "nope", value: 1 })).statusCode).toBe(400);
     await t.db.insert(node).values({ id: "rz-unit-0e0e0e", role: "unit" });
@@ -123,6 +144,15 @@ describe("a simulated unit node", () => {
     await new Promise((r) => setTimeout(r, 500));
     c.off("message", on);
     expect(retained).toEqual([]);
+  });
+});
+
+describe("guards", () => {
+  it("without a login the dev API says so, even with developer mode off (it doesn't tell which)", async () => {
+    await h.ok("PATCH", "/api/settings", { developer_mode: false });
+    expect((await t.app.inject({ method: "GET", url: "/api/dev/sims" })).statusCode).toBe(401);
+    expect((await dev("GET", "/api/dev/sims")).statusCode).toBe(404);
+    await h.ok("PATCH", "/api/settings", { developer_mode: true });
   });
 });
 

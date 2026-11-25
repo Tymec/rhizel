@@ -6,9 +6,8 @@ import type { Executor } from "../db/client.js";
 import { binding, entity, node, nodeConfig, reservoir, system } from "../db/schema.js";
 import { ConflictError, HttpError, NotFoundError } from "../errors.js";
 import { makeNodePassword } from "../ingest/password.js";
-import { instanceId } from "../settings/service.js";
 import { bindableTarget, CHEMISTRY } from "./attach.js";
-import { publishConfig, wantedReportS } from "./config.js";
+import { publishConfig, resendConfig, wantedReportS } from "./config.js";
 import type { NodesRuntime } from "./runtime.js";
 import { attachedSystems, listNodes } from "./views.js";
 
@@ -30,10 +29,10 @@ async function liveNode(tx: Executor, id: string): Promise<NodeRow> {
 }
 
 /** Makes or resets the node's broker login; the password goes back to the caller only. */
-async function makeLogin(rt: NodesRuntime, id: string, simulatedBy?: string): Promise<string> {
+async function makeLogin(rt: NodesRuntime, id: string): Promise<string> {
   const password = makeNodePassword();
   if (await rt.broker.getClient(id)) await rt.broker.setPassword(id, password);
-  else await rt.broker.createNode(id, password, { simulatedBy });
+  else await rt.broker.createNode(id, password);
   rt.missingLogins.delete(id);
   return password;
 }
@@ -60,17 +59,15 @@ export async function addNode(tx: Executor, rt: NodesRuntime, id: string, tz: st
   return created(tx, rt, id, password);
 }
 
-export async function newPassword(tx: Executor, rt: NodesRuntime, id: string): Promise<NodeCreatedView> {
+export async function newPassword(tx: Executor, rt: NodesRuntime, id: string, tz: string): Promise<NodeCreatedView> {
   const r = await liveNode(tx, id);
-  const password = await makeLogin(rt, id, r.simulated ? await instanceId(tx) : undefined);
-  // A simulated node keeps its login (the server connects as it).
-  if (r.simulated)
-    await tx
-      .update(node)
-      .set({ sim: { ...(r.sim as object), password } })
-      .where(eq(node.id, id));
+  // The server itself logs in as a simulated node, with the password it keeps.
+  if (r.simulated) throw new ConflictError("A simulated node keeps its own login");
+  const password = await makeLogin(rt, id);
   await tx.update(node).set({ credential: "app", credentialAt: new Date() }).where(eq(node.id, id));
   await record(tx, { action: "node.password", target: nodeRef(r) });
+  // A fresh broker (a restore onto a new host) has no retained config for it.
+  await resendConfig(tx, rt, id, tz);
   return created(tx, rt, id, password);
 }
 

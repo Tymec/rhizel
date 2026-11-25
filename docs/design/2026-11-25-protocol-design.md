@@ -173,7 +173,10 @@ development, `dist/` built).
     its own role built from this template.
   - `server`: read `rhizel/#`; write `rhizel/+/config/desired`, `rhizel/+/e/+/set`, `rhizel/+/cmd`,
     `rhizel/+/job/+` (to clear on retire), `rhizel/server/status`; plus the dynamic security control topic.
-- The server logs in as `rhizel-server` with `MQTT_ADMIN_PASSWORD`. New env: `MQTT_URL` (e.g.
+- The server logs in as `rhizel-server` with `MQTT_ADMIN_PASSWORD`, client id `rhizel-server-<instance>` (two
+  Rhizels may share a broker). Every MQTT client keeps an error listener (a broker restart never ends the process);
+  publishing while the broker is down answers 503 at once; on every (re)connect each node's config is sent again
+  (a new rev when it changed while the broker was away). New env: `MQTT_URL` (e.g.
   `mqtt://mosquitto:1883`), `MQTT_ADMIN_PASSWORD`, and `NODE_MQTT_HOST` / `NODE_MQTT_PORT` (the broker as the
   nodes reach it, e.g. the host's address on the nodes' network; sent in pairing and setup codes). **Without `MQTT_URL` the app runs as today**: Settings › Nodes
   says the broker isn't set up and links to the README; no ingest, no simulator.
@@ -228,8 +231,10 @@ system.is_test bool default false
   Removed nodes are ignored.
 - `meta`: update the node, diff entities (new ones added, missing ones get `gone_at`; nothing is deleted).
 - `status`: set `conn`, `conn_at`, `next_wake_at`. `last_seen_at` moves on every message.
-- `e/<entity>/state`: buffered and written in batches (every second or 500 rows); `ts` from the node, or the
-  receive time when missing or more than a day off. The buffer is bounded (50 000 rows): past that, the oldest are
+- `e/<entity>/state`: buffered and written in batches (every second or 500 rows); `ts` from the node when it's
+  believable (after 2024, at most 5 min ahead, within the 30-day raw retention), else the receive time; a retained
+  replay without a usable `ts` is dropped (never stamped "now"). `last_seen_at` is written at most every 10 s per
+  node; each node's messages queue in order, at most 1 000 waiting. The buffer is bounded (50 000 rows): past that, the oldest are
   dropped and counted in the log.
 - `event`: stored in `node_event`. `config/reported`: stored; `rejected` from a `config_rejected` event.
 - **Liveness of battery nodes** is computed, not stored: *asleep* until `next_wake_at` + max(2 min, 10 % of
@@ -289,7 +294,9 @@ change 5); two changes in one second take the last `rev` + 1.
   system can have several nodes; a node is attached to one system at a time.
 - **System page:** the readings card shows, per metric, the newest of the hand-logged and the node value, with
   where it came from ("node · 2 min ago" / "you · yesterday"); stale node values (older than 3 × their expected
-  interval) are muted. Water level rows from a unit node. A **node card** under it: name, status, last online,
+  interval) are muted. Water levels show as chips on the node card (as on the approved mockups). Values count from
+  when the node left any earlier system, so a battery node's readings from while it waited show on its first one.
+  Entities a node adds to its meta after it's attached stay unbound until it's attached again (03 §4.5). A **node card** under it: name, status, last online,
   next wake, battery, and the values the readings card doesn't show (climate, light, moisture, unknown ones), with
   a link to the node page. Soil pots get the node card too. Display only: no tasks, no alerts.
 - **Freshness:** M2 has no WebSocket. The node page, node card and readings card refetch every 5 s while visible

@@ -1,5 +1,5 @@
 import { topic } from "@rhizel/protocol";
-import { eq, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import type { MqttClient } from "mqtt";
 import { type CareLogged, careListeners } from "../care/events.js";
 import type { Db } from "../db/client.js";
@@ -31,7 +31,8 @@ const RAW_PATTERN =
  */
 export class SimRunner {
   private sims = new Map<string, Running>();
-  private readonly onCareLogged = (e: CareLogged) => void this.nudge(e);
+  private readonly onCareLogged = (e: CareLogged) =>
+    void this.nudge(e).catch((err) => this.log.warn({ err: String(err) }, "nudging simulated nodes failed"));
 
   constructor(
     private readonly db: Db,
@@ -106,9 +107,16 @@ export class SimRunner {
       });
       return sim.state;
     }
-    const [r] = await this.db.select().from(node).where(eq(node.id, id));
-    const next = fn(r!.sim as SimState);
-    await this.db.update(node).set({ sim: next }).where(eq(node.id, id));
+    const [r] = await this.db
+      .select()
+      .from(node)
+      .where(and(eq(node.id, id), eq(node.simulated, true)));
+    if (!r?.sim) throw new Error("No such simulated node");
+    const next = fn(r.sim as SimState);
+    await this.db
+      .update(node)
+      .set({ sim: next })
+      .where(and(eq(node.id, id), eq(node.simulated, true)));
     return next;
   }
 
@@ -146,6 +154,26 @@ export class SimRunner {
 
   // ------------------------------------------------------------------------------------------------ internals
 
+  /** A connect that fails (the broker restarting) is tried again in 30 s instead of stopping the node for good. */
+  private async tryConnect(
+    sim: Running,
+    again: () => Promise<void>,
+    url: string,
+    o: Parameters<typeof connectMqtt>[1],
+  ): Promise<MqttClient | null> {
+    try {
+      return await connectMqtt(url, o);
+    } catch (err) {
+      this.log.warn({ err: String(err), node: sim.id }, "simulated node couldn't connect; trying again in 30 s");
+      this.schedule(sim, 30_000, again);
+      return null;
+    }
+  }
+
+  private onClientError(id: string) {
+    return (err: Error) => this.log.warn({ err: String(err), node: id }, "simulated node's connection");
+  }
+
   private serial(sim: Running, fn: () => Promise<void>): Promise<void> {
     const next = sim.busy.then(fn, fn).catch((err) => this.log.warn({ err: String(err), node: sim.id }, "sim failed"));
     sim.busy = next;
@@ -158,9 +186,13 @@ export class SimRunner {
     sim.lastStep = now;
   }
 
+  /** Only ever onto a simulated node's row (a restore may have replaced it with a real one). */
   private async save(sim: Running) {
     sim.lastSaved = Date.now();
-    await this.db.update(node).set({ sim: sim.state }).where(eq(node.id, sim.id));
+    await this.db
+      .update(node)
+      .set({ sim: sim.state })
+      .where(and(eq(node.id, sim.id), eq(node.simulated, true)));
   }
 
   private async connectAs(id: string, useOwn = true): Promise<MqttClient> {
@@ -170,7 +202,12 @@ export class SimRunner {
     if (!rt) throw new Error("The broker isn't set up");
     const [r] = await this.db.select().from(node).where(eq(node.id, id));
     const password = (r?.sim as SimState | undefined)?.password ?? "";
-    return connectMqtt(rt.config.url, { clientId: `${id}-x${Date.now() % 100000}`, username: id, password });
+    return connectMqtt(rt.config.url, {
+      clientId: `${id}-x${Date.now() % 100000}`,
+      username: id,
+      password,
+      onError: this.onClientError(id),
+    });
   }
 
   private async publishReadings(sim: Running, list: SimReading[], client: MqttClient) {
@@ -199,12 +236,14 @@ export class SimRunner {
       this.schedule(sim, sim.state.offline_until - Date.now() + 50, () => this.unitConnect(sim));
       return;
     }
-    sim.client = await connectMqtt(rt.config.url, {
+    sim.client = await this.tryConnect(sim, () => this.unitConnect(sim), rt.config.url, {
       clientId: sim.id,
       username: sim.id,
       password: sim.state.password,
       will: { topic: topic.status(sim.id), payload: Buffer.from("offline"), qos: 1, retain: true },
+      onError: this.onClientError(sim.id),
     });
+    if (!sim.client) return;
     await sim.client.publishAsync(topic.meta(sim.id), JSON.stringify(simMeta(sim.id, sim.state)), {
       qos: 1,
       retain: true,
@@ -259,11 +298,13 @@ export class SimRunner {
       this.schedule(sim, interval(), () => this.potWake(sim));
       return;
     }
-    const client = await connectMqtt(rt.config.url, {
+    const client = await this.tryConnect(sim, () => this.potWake(sim), rt.config.url, {
       clientId: sim.id,
       username: sim.id,
       password: sim.state.password,
+      onError: this.onClientError(sim.id),
     });
+    if (!client) return;
     try {
       await client.publishAsync(topic.status(sim.id), "online", { qos: 1, retain: true });
       await client.publishAsync(topic.meta(sim.id), JSON.stringify(simMeta(sim.id, sim.state)), {

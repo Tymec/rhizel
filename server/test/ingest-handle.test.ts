@@ -8,7 +8,7 @@ import { nodeId, potMeta, unitMeta } from "./nodeHelpers.js";
 
 let t: TestApp;
 let ctx: IngestContext;
-const now = new Date("2026-11-25T12:00:00Z");
+let now = new Date("2026-11-25T12:00:00Z");
 beforeAll(async () => {
   t = await makeTestApp();
   ctx = {
@@ -100,12 +100,38 @@ describe("state", () => {
     expect(await samples(nid, "ph")).toHaveLength(1);
   });
 
-  it("a time more than a day off is replaced by the time it arrived", async () => {
+  it("a node without a clock yet (a time before 2024) or one ahead of now is stamped with the time it arrived", async () => {
     const nid = id();
     await send(`rhizel/${nid}/meta`, unitMeta(nid));
     await send(`rhizel/${nid}/e/ec/state`, { val: 1.4, ts: 1000 });
-    const [s] = await samples(nid, "ec");
-    expect(new Date(s!.time).toISOString()).toBe(now.toISOString());
+    await send(`rhizel/${nid}/e/ph/state`, { val: 6, ts: ts("2026-11-25T12:30:00Z") });
+    expect(new Date((await samples(nid, "ec"))[0]!.time).toISOString()).toBe(now.toISOString());
+    expect(new Date((await samples(nid, "ph"))[0]!.time).toISOString()).toBe(now.toISOString());
+  });
+
+  it("readings a battery node kept for more than a day land at their own time, and a re-send is kept once", async () => {
+    const nid = id("pot");
+    await send(`rhizel/${nid}/meta`, potMeta(nid));
+    const old = { val: 41, ts: ts("2026-11-23T09:00:00Z") };
+    await send(`rhizel/${nid}/e/soil_moisture/state`, old);
+    await send(`rhizel/${nid}/e/soil_moisture/state`, old);
+    const rows = await samples(nid, "soil_moisture");
+    expect(rows).toHaveLength(1);
+    expect(new Date(rows[0]!.time).toISOString()).toBe("2026-11-23T09:00:00.000Z");
+  });
+
+  it("a retained reading replayed at connect keeps its own time; without a usable time it's dropped", async () => {
+    const nid = id();
+    await send(`rhizel/${nid}/meta`, unitMeta(nid));
+    // A node that's been gone three days: its last pH comes back on every reconnect.
+    const stale = { val: 6.9, ts: ts("2026-11-22T12:00:00Z") };
+    await send(`rhizel/${nid}/e/ph/state`, stale, true);
+    await send(`rhizel/${nid}/e/ph/state`, stale, true);
+    await send(`rhizel/${nid}/e/ec/state`, { val: 1.4 }, true);
+    const ph = await samples(nid, "ph");
+    expect(ph).toHaveLength(1);
+    expect(new Date(ph[0]!.time).toISOString()).toBe("2026-11-22T12:00:00.000Z");
+    expect(await samples(nid, "ec")).toHaveLength(0);
   });
 
   it("a fault with no value keeps its quality", async () => {
@@ -113,6 +139,31 @@ describe("state", () => {
     await send(`rhizel/${nid}/meta`, unitMeta(nid));
     await send(`rhizel/${nid}/e/water_temp/state`, { val: null, q: "fault" });
     expect((await samples(nid, "water_temp"))[0]).toMatchObject({ value: null, quality: "fault" });
+  });
+
+  it("last seen is written at most every 10 s per node (a chatty node doesn't cost a write per message)", async () => {
+    const nid = id();
+    await send(`rhizel/${nid}/meta`, unitMeta(nid));
+    const t0 = now;
+    await send(`rhizel/${nid}/e/ph/state`, { val: 6 });
+    now = new Date(t0.getTime() + 5000);
+    await send(`rhizel/${nid}/e/ph/state`, { val: 6.1 });
+    expect((await row(nid)).lastSeenAt?.toISOString()).toBe(t0.toISOString());
+    now = new Date(t0.getTime() + 11_000);
+    await send(`rhizel/${nid}/e/ph/state`, { val: 6.2 });
+    expect((await row(nid)).lastSeenAt?.toISOString()).toBe(now.toISOString());
+    now = t0;
+  });
+
+  it("an LWT replayed at connect keeps when the node really went offline", async () => {
+    const nid = id();
+    await send(`rhizel/${nid}/meta`, unitMeta(nid));
+    await send(`rhizel/${nid}/status`, "offline");
+    const since = (await row(nid)).connAt?.toISOString();
+    now = new Date(now.getTime() + 3 * 86_400_000);
+    await send(`rhizel/${nid}/status`, "offline", true);
+    expect((await row(nid)).connAt?.toISOString()).toBe(since);
+    now = new Date("2026-11-25T12:00:00Z");
   });
 
   it("moves last seen on live messages, not on retained ones replayed at connect", async () => {

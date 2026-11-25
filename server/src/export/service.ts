@@ -50,7 +50,8 @@ export const EXPORT_TABLES = {
   /** Who changed what (MB-1). JSON only. Not what the simulator did. */
   activity: {
     table: s.activity,
-    where: sql`${s.activity.action} NOT LIKE 'sim.%' AND NOT coalesce(${s.activity.targetType} = 'node' AND ${s.activity.targetId} IN (SELECT id FROM node WHERE simulated), false)`,
+    // A real node's row is never deleted (removed ones stay); a node row that's gone was a simulated one.
+    where: sql`${s.activity.action} NOT LIKE 'sim.%' AND NOT coalesce(${s.activity.targetType} = 'node' AND (${s.activity.targetId} IN (SELECT id FROM node WHERE simulated) OR ${s.activity.targetId} NOT IN (SELECT id FROM node)), false)`,
   },
   /** The effective Settings values (defaults included), never the stored channel secrets. */
   settings: { table: s.setting },

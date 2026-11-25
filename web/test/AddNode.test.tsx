@@ -68,9 +68,10 @@ describe("Add a node", () => {
       "GET /api/nodes": [],
       "GET /api/settings": { timezone: "UTC" },
       "POST /api/nodes": created,
-      [`GET /api/nodes/${ID}`]: {
+      // The node's first message arrives just as the app asks.
+      [`GET /api/nodes/${ID}`]: () => ({
         ...waiting,
-        last_seen_at: "2026-11-25T14:00:00Z",
+        last_seen_at: new Date().toISOString(),
         entities: [],
         power: "usb",
         report_s: null,
@@ -81,7 +82,7 @@ describe("Add a node", () => {
         events: [],
         bad: { count: 0, last: null },
         risky: false,
-      },
+      }),
       "GET /api/systems": systems,
       [`POST /api/nodes/${ID}/attach`]: { ...waiting, status: "attached" },
     });
@@ -106,6 +107,43 @@ describe("Add a node", () => {
     ]);
     expect(localStorage.getItem("rhizel.wifi_ssid")).toBe("Garden-IoT");
     expect(JSON.stringify(localStorage)).not.toContain("secret");
+  });
+
+  it("a node seen long ago (added again after removing) isn't taken as online until it really connects", async () => {
+    const calls = mockApi({
+      "GET /api/nodes/broker": broker,
+      "GET /api/nodes": [],
+      "GET /api/settings": { timezone: "UTC" },
+      "POST /api/nodes": created,
+      [`GET /api/nodes/${ID}`]: {
+        ...waiting,
+        last_seen_at: "2026-01-01T00:00:00Z",
+        entities: [],
+        power: "usb",
+        report_s: null,
+        fw: null,
+        hw: null,
+        battery_volts: null,
+        config: null,
+        events: [],
+        bad: { count: 0, last: null },
+        risky: false,
+      },
+    });
+    const { unmount } = open();
+    await userEvent.click(await screen.findByRole("button", { name: A.button }));
+    const sheet = await screen.findByRole("dialog");
+    await userEvent.click(within(sheet).getByRole("button", { name: A.find }));
+    await userEvent.type(await within(sheet).findByRole("textbox", { name: A.ssid }), "Garden-IoT");
+    await userEvent.click(within(sheet).getByRole("button", { name: A.connect }));
+    await waitFor(() => expect(calls.filter((c) => c.path === `/api/nodes/${ID}`).length).toBeGreaterThan(0));
+    expect(within(sheet).queryByText(A.whereTitle)).toBeNull();
+    expect(within(sheet).getByText(A.progress.waiting)).toBeInTheDocument();
+    // Closing stops the waiting.
+    unmount();
+    const polls = calls.filter((c) => c.path === `/api/nodes/${ID}`).length;
+    await new Promise((r) => setTimeout(r, 2500));
+    expect(calls.filter((c) => c.path === `/api/nodes/${ID}`).length).toBe(polls);
   });
 
   it("without Bluetooth: the setup code, its QR and the password part, shown once", async () => {

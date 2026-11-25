@@ -9,6 +9,11 @@ export type ConnectOptions = {
   /** Keep subscriptions and queued QoS 1 messages across reconnects. */
   persistent?: boolean;
   will?: IClientOptions["will"];
+  /**
+   * Errors after the connect (a broker restart: ECONNRESET, a keepalive timeout). mqtt.js emits them as 'error'
+   * events, and an EventEmitter 'error' nobody listens to ends the process, so one listener always stays.
+   */
+  onError?: (err: Error) => void;
 };
 
 /** Connects and resolves once the broker accepts; rejects on refusal (wrong login) or an unreachable broker. */
@@ -33,6 +38,7 @@ export function connectMqtt(url: string, o: ConnectOptions): Promise<MqttClient>
     const ok = () => {
       client.removeListener("error", fail);
       client.removeListener("close", closed);
+      client.on("error", (err) => o.onError?.(err));
       resolve(client);
     };
     const closed = () => fail(new Error("The broker closed the connection"));

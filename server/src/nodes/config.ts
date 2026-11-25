@@ -52,3 +52,20 @@ export async function republishAll(db: Executor, rt: NodesRuntime, tz: string): 
   const rows = await db.select({ id: node.id }).from(node).where(ne(node.status, "removed"));
   for (const r of rows) await publishConfig(db, rt, r.id, tz);
 }
+
+/**
+ * When the broker connects (at start, or back after an outage): every node gets its config again. One that
+ * changed while the broker was away (a new timezone) gets a new rev; the rest go out unchanged, at the same rev,
+ * which a node that has them ignores (a broker that lost its retained messages has none to give).
+ */
+export async function syncConfigs(db: Executor, rt: NodesRuntime, tz: string): Promise<void> {
+  const rows = await db.select({ id: node.id }).from(node).where(ne(node.status, "removed"));
+  for (const r of rows) await resendConfig(db, rt, r.id, tz);
+}
+
+/** The stored config again, or a new one when it has none yet or its timezone is out of date. */
+export async function resendConfig(db: Executor, rt: NodesRuntime, nodeId: string, tz: string): Promise<void> {
+  const [cfg] = await db.select().from(nodeConfig).where(eq(nodeConfig.nodeId, nodeId));
+  if (!cfg || cfg.desired.tz !== posixTz(tz)) return publishConfig(db, rt, nodeId, tz);
+  await rt.publish(topic.configDesired(nodeId), JSON.stringify(cfg.desired), { retain: true });
+}

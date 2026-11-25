@@ -115,4 +115,14 @@ describe("broker logins", () => {
     await admin.createNode(id(7), pw);
     await expect(admin.createNode(id(7), pw)).rejects.toThrow(/exists/i);
   });
+
+  it("refuses a message bigger than 64 KiB (the server's limit is 16 KiB anyway)", async () => {
+    const pw = makeNodePassword();
+    await admin.createNode(id(8), pw);
+    const node = await connectMqtt(url(), { clientId: id(8), username: id(8), password: pw, onError: () => {} });
+    const closed = new Promise<void>((r) => node.once("close", () => r()));
+    node.publish(`rhizel/${id(8)}/meta`, "x".repeat(70_000), { qos: 0 });
+    await closed;
+    node.end(true);
+  });
 });
