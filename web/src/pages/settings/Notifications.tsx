@@ -52,7 +52,7 @@ function WhenCard() {
   const late = s.escalate_after_days ?? null;
   return (
     <section aria-label={T.when} className="kit-card">
-      <div className="notify-line notify-line-compact">
+      <div className="notify-line">
         <div className="notify-line-head">
           <b className="notify-line-label">{T.digest}</b>
           <Switch
@@ -63,6 +63,9 @@ function WhenCard() {
         </div>
         {digest !== null && (
           <div className="notify-line-ctrl">
+            <span className="notify-ctrl-label" aria-hidden="true">
+              Time
+            </span>
             <TimeField label={T.digestTime} value={digest} onSave={(v) => patch({ digest_time: v })} />
           </div>
         )}
@@ -81,6 +84,9 @@ function WhenCard() {
         </div>
         {quiet && (
           <div className="notify-line-ctrl">
+            <span className="notify-ctrl-label" aria-hidden="true">
+              Window
+            </span>
             <span className="notify-times">
               <TimeField
                 label={T.quietFrom}
@@ -111,6 +117,9 @@ function WhenCard() {
         </div>
         {late !== null && (
           <div className="notify-line-ctrl">
+            <span className="notify-ctrl-label" aria-hidden="true">
+              After
+            </span>
             <MiniStepper
               label={T.lateAfter}
               value={late}

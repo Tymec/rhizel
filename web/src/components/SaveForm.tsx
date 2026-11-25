@@ -1,4 +1,4 @@
-import { type FormEvent, type ReactNode, useState } from "react";
+import { type FormEvent, type ReactNode, useId, useState } from "react";
 import { ApiRequestError } from "../api/client";
 import { useOnline } from "../offline/online";
 import { strings } from "../strings";
@@ -12,6 +12,8 @@ type Props<T> = {
   /** Keeps submit disabled while it returns false (e.g. live validation errors). */
   canSubmit?: (values: T) => boolean;
   extraActions?: ReactNode;
+  /** When used inside a Sheet/dialog, splits form body and submit action so actions sit in Sheet's pinned footer. */
+  renderLayout?: (body: ReactNode, actions: ReactNode) => ReactNode;
 };
 
 export function errorText(err: unknown): string {
@@ -23,7 +25,17 @@ export function errorText(err: unknown): string {
  * A form that never loses input: on any error the values stay on screen with the error and a
  * "Try again" button. Edits need a connection: offline the button waits (the offline queue is for logs only).
  */
-export function SaveForm<T>({ initial, onSave, onSaved, render, submitLabel, canSubmit, extraActions }: Props<T>) {
+export function SaveForm<T>({
+  initial,
+  onSave,
+  onSaved,
+  render,
+  submitLabel,
+  canSubmit,
+  extraActions,
+  renderLayout,
+}: Props<T>) {
+  const formId = useId();
   const [values, setValues] = useState<T>(initial);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -50,25 +62,41 @@ export function SaveForm<T>({ initial, onSave, onSaved, render, submitLabel, can
     : error
       ? strings.actions.tryAgain
       : (submitLabel ?? strings.actions.save);
-  return (
-    <form className="form" onSubmit={submit} noValidate>
+  const submitButton = (
+    <button
+      type="submit"
+      form={renderLayout ? formId : undefined}
+      className="button-main"
+      disabled={!online || saving || (canSubmit ? !canSubmit(values) : false)}
+    >
+      {label}
+    </button>
+  );
+  const body = (
+    <form id={renderLayout ? formId : undefined} className="form" onSubmit={submit} noValidate>
       {render(values, setValues)}
       {error && (
         <p className="form-error" role="alert">
           {error}
         </p>
       )}
-      <div className="form-actions">
-        <button
-          type="submit"
-          className="button-main"
-          disabled={!online || saving || (canSubmit ? !canSubmit(values) : false)}
-        >
-          {label}
-        </button>
-        {extraActions}
-      </div>
+      {!renderLayout && (
+        <div className="form-actions">
+          {submitButton}
+          {extraActions}
+        </div>
+      )}
       {!online && <p className="muted small form-offline">{strings.offline.editOffline}</p>}
     </form>
   );
+  if (renderLayout) {
+    return renderLayout(
+      body,
+      <>
+        {extraActions}
+        {submitButton}
+      </>,
+    );
+  }
+  return body;
 }

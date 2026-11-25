@@ -71,18 +71,20 @@ export function AddPlantSheet({
   sub?: string;
   onClose: () => void;
 }) {
-  return (
-    <Sheet open={open} size="wide" title={strings.plants.add} sub={sub} onClose={onClose}>
-      {open && <AddPlantSheetBody siteId={siteId} onClose={onClose} />}
-    </Sheet>
-  );
+  if (!open) return null;
+  return <AddPlantDialog siteId={siteId} sub={sub} onClose={onClose} />;
 }
 
-function AddPlantSheetBody({ siteId, onClose }: { siteId: string | null; onClose: () => void }) {
+function AddPlantDialog({ siteId, sub, onClose }: { siteId: string | null; sub?: string; onClose: () => void }) {
   const list = useSpeciesList();
   const navigate = useNavigate();
-  if (list.error) return <p className="form-error">{errorText(list.error)}</p>;
-  if (!list.data) return <Skeleton kind="rows" rows={4} />;
+  if (list.error || !list.data) {
+    return (
+      <Sheet open size="wide" title={strings.plants.add} sub={sub} onClose={onClose}>
+        {list.error ? <p className="form-error">{errorText(list.error)}</p> : <Skeleton kind="rows" rows={4} />}
+      </Sheet>
+    );
+  }
   return (
     <AddPlantForm
       species={list.data}
@@ -91,6 +93,11 @@ function AddPlantSheetBody({ siteId, onClose }: { siteId: string | null; onClose
         onClose();
         navigate(`/plants/${id}`);
       }}
+      renderLayout={(body, footer) => (
+        <Sheet open size="wide" title={strings.plants.add} sub={sub} onClose={onClose} footer={footer}>
+          {body}
+        </Sheet>
+      )}
     />
   );
 }
@@ -99,10 +106,12 @@ function AddPlantForm({
   species,
   siteId,
   onSaved,
+  renderLayout,
 }: {
   species: SpeciesView[];
   siteId: string | null;
   onSaved: (id: string) => void;
+  renderLayout?: (body: import("react").ReactNode, footer: import("react").ReactNode) => import("react").ReactNode;
 }) {
   const create = useCreatePlant();
   const find = (id: string) => species.find((s) => s.id === id) ?? species[0]!;
@@ -129,6 +138,7 @@ function AddPlantForm({
     <SaveForm
       initial={initial}
       submitLabel={strings.plants.add}
+      renderLayout={renderLayout}
       canSubmit={(d) => d.name.trim() !== ""}
       onSave={(d) =>
         create.mutateAsync({

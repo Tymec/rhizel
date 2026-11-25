@@ -44,7 +44,7 @@ export function Batch() {
         title={heading}
       />
       <header className="page-head">
-        <div className="hero">
+        <div className="page-head-main hero">
           <PlantIcon icon={iconOf(b.species_id)} size={72} label={common} />
           <div className="hero-main">
             <h1 className="hero-title">{heading}</h1>

@@ -52,16 +52,26 @@ export function GraduateSheet({
   common: string;
   onClose: () => void;
 }) {
-  const [step, setStep] = useState(1);
+  if (!open) return null;
   const sub = [batch.cultivar || common, batch.cultivar ? common : null].filter(Boolean).join(" · ");
-  const close = () => {
-    setStep(1);
-    onClose();
-  };
   return (
-    <Sheet open={open} size={step === 2 ? "wide" : "normal"} title={strings.graduate.title} sub={sub} onClose={close}>
-      {open && <GraduateWizard b={batch} common={common} onDone={close} onStepChange={setStep} />}
-    </Sheet>
+    <GraduateWizard
+      b={batch}
+      common={common}
+      onDone={onClose}
+      renderShell={(body, footer, step) => (
+        <Sheet
+          open
+          size={step === 2 ? "wide" : "normal"}
+          title={strings.graduate.title}
+          sub={sub}
+          onClose={onClose}
+          footer={footer}
+        >
+          {body}
+        </Sheet>
+      )}
+    />
   );
 }
 
@@ -70,21 +80,21 @@ function GraduateWizard({
   b,
   common,
   onDone,
-  onStepChange,
+  renderShell,
 }: {
   b: BatchView;
   common: string;
   onDone: () => void;
-  onStepChange?: (step: number) => void;
+  renderShell?: (
+    body: import("react").ReactNode,
+    footer: import("react").ReactNode,
+    step: number,
+  ) => import("react").ReactNode;
 }) {
   const graduate = useSingleFlight(useGraduate(b.id));
   const toast = useToast();
   const home: PlacementTarget = { type: "vessel", id: b.vessel_id };
-  const [step, setStepState] = useState(1);
-  const setStep = (n: number) => {
-    setStepState(n);
-    onStepChange?.(n);
-  };
+  const [step, setStep] = useState(1);
   const [count, setCount] = useState(Math.min(1, b.remaining));
   const [names, setNames] = useState<string[]>([]);
   const [targets, setTargets] = useState<(PlacementTarget | null)[]>([]);
@@ -121,7 +131,36 @@ function GraduateWizard({
       },
     );
 
-  return (
+  const actions = (
+    <div className="wizard-actions">
+      {step > 1 && (
+        <button type="button" className="button-soft" onClick={() => setStep(step - 1)}>
+          {strings.graduate.back}
+        </button>
+      )}
+      {step < 3 ? (
+        <button
+          type="button"
+          className="button-main"
+          disabled={names.slice(0, count).some((n) => n !== undefined && !n.trim())}
+          onClick={() => setStep(step + 1)}
+        >
+          {strings.graduate.next}
+        </button>
+      ) : (
+        <button
+          type="button"
+          className="button-main"
+          disabled={over || total === 0 || graduate.isPending}
+          onClick={submit}
+        >
+          {strings.graduate.submit}
+        </button>
+      )}
+    </div>
+  );
+
+  const body = (
     <div className="stack">
       <div className="wizard-steps">
         <h2 className="step-h">{strings.graduate.step(step)}</h2>
@@ -202,32 +241,9 @@ function GraduateWizard({
           {errorText(graduate.error)}
         </p>
       )}
-      <div className="wizard-actions">
-        {step > 1 && (
-          <button type="button" className="button-soft" onClick={() => setStep(step - 1)}>
-            {strings.graduate.back}
-          </button>
-        )}
-        {step < 3 ? (
-          <button
-            type="button"
-            className="button-main"
-            disabled={names.slice(0, count).some((n) => n !== undefined && !n.trim())}
-            onClick={() => setStep(step + 1)}
-          >
-            {strings.graduate.next}
-          </button>
-        ) : (
-          <button
-            type="button"
-            className="button-main"
-            disabled={over || total === 0 || graduate.isPending}
-            onClick={submit}
-          >
-            {strings.graduate.submit}
-          </button>
-        )}
-      </div>
+      {!renderShell && actions}
     </div>
   );
+
+  return renderShell ? renderShell(body, actions, step) : body;
 }

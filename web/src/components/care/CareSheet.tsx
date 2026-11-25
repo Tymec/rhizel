@@ -26,19 +26,17 @@ type Props = {
 
 /** Logging sheet for kinds with values (UI design §5): big steppers, pre-filled, one primary button. */
 export function CareSheet({ open, scope, kind, place, text, prefill, onClose, onSubmit }: Props) {
+  if (!open) return null;
   return (
-    <Sheet open={open} title={kindLabel(kind, text)} sub={place} onClose={onClose}>
-      {open && (
-        <CareForm
-          scope={scope}
-          kind={kind}
-          label={kindLabel(kind, text)}
-          prefill={prefill}
-          onClose={onClose}
-          onSubmit={onSubmit}
-        />
-      )}
-    </Sheet>
+    <CareDialog
+      scope={scope}
+      kind={kind}
+      place={place}
+      label={kindLabel(kind, text)}
+      prefill={prefill}
+      onClose={onClose}
+      onSubmit={onSubmit}
+    />
   );
 }
 
@@ -61,9 +59,10 @@ const METRIC: Record<
   water_c: { step: 0.5, min: 5, max: 35, fallback: 20, decimals: 1, unit: "°C" },
 };
 
-function CareForm({
+function CareDialog({
   scope,
   kind,
+  place,
   label,
   prefill,
   onClose,
@@ -71,6 +70,7 @@ function CareForm({
 }: {
   scope: Scope;
   kind: CareKind;
+  place: string;
   label: string;
   prefill?: Props["prefill"];
   onClose: () => void;
@@ -190,7 +190,22 @@ function CareForm({
   ).filter((m) => on[m]);
 
   return (
-    <>
+    <Sheet
+      open
+      title={label}
+      sub={place}
+      onClose={onClose}
+      footer={
+        <button
+          type="button"
+          className="button-main"
+          disabled={saving || (kind === "reading" && !on.ph && !on.ec && !on.water_c)}
+          onClick={save}
+        >
+          {strings.care.save(label)}
+        </button>
+      }
+    >
       {(kind === "top_up" || kind === "reservoir_change") && (
         <Stepper
           id="litres"
@@ -261,16 +276,6 @@ function CareForm({
           {error}
         </p>
       )}
-      <div className="sheet-inline-foot sheet-inline-foot-end">
-        <button
-          type="button"
-          className="button-main"
-          disabled={saving || (kind === "reading" && !on.ph && !on.ec && !on.water_c)}
-          onClick={save}
-        >
-          {strings.care.save(label)}
-        </button>
-      </div>
-    </>
+    </Sheet>
   );
 }

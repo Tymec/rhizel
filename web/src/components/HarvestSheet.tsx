@@ -11,14 +11,21 @@ type Props = { open: boolean; plantId: string; plantName: string; onClose: () =>
 
 /** Total weight + count, or each fruit weighed one by one (UI design §6.3). */
 export function HarvestSheet({ open, plantId, plantName, onClose, edit }: Props) {
-  return (
-    <Sheet open={open} title={strings.harvest.title} sub={plantName} onClose={onClose}>
-      {open && <HarvestForm plantId={plantId} onDone={onClose} edit={edit} />}
-    </Sheet>
-  );
+  if (!open) return null;
+  return <HarvestDialog plantId={plantId} plantName={plantName} onDone={onClose} edit={edit} />;
 }
 
-function HarvestForm({ plantId, onDone, edit }: { plantId: string; onDone: () => void; edit?: Harvest }) {
+function HarvestDialog({
+  plantId,
+  plantName,
+  onDone,
+  edit,
+}: {
+  plantId: string;
+  plantName: string;
+  onDone: () => void;
+  edit?: Harvest;
+}) {
   const add = useAddHarvest(plantId);
   const patch = usePatchHarvest(plantId, edit?.id ?? "");
   const toast = useToast();
@@ -59,8 +66,24 @@ function HarvestForm({ plantId, onDone, edit }: { plantId: string; onDone: () =>
     }
   };
 
+  const footer = (
+    <div className="sheet-foot-split">
+      <button type="button" className="link-button" onClick={() => setEach(!each)}>
+        {each ? strings.harvest.weighTotal : strings.harvest.weighEach}
+      </button>
+      <button
+        type="button"
+        className="button-main"
+        disabled={saving || (each ? fruits.length === 0 : grams <= 0)}
+        onClick={save}
+      >
+        {each ? strings.harvest.saveFruits(fruits.length, total) : strings.harvest.save}
+      </button>
+    </div>
+  );
+
   return (
-    <>
+    <Sheet open title={strings.harvest.title} sub={plantName} onClose={onDone} footer={footer}>
       {each ? (
         <>
           <Stepper
@@ -94,59 +117,36 @@ function HarvestForm({ plantId, onDone, edit }: { plantId: string; onDone: () =>
               ))}
             </div>
           </div>
-          <div className="sheet-inline-foot">
-            <button type="button" className="link-button" onClick={() => setEach(false)}>
-              {strings.harvest.weighTotal}
-            </button>
-            <button type="button" className="button-main" disabled={saving || fruits.length === 0} onClick={save}>
-              {strings.harvest.saveFruits(fruits.length, total)}
-            </button>
-          </div>
         </>
       ) : (
-        <>
-          <div className="stepper-grid">
-            <Stepper
-              id="grams"
-              label={strings.harvest.weight}
-              value={grams}
-              onChange={setGrams}
-              step={5}
-              min={0}
-              max={100000}
-              unit="g"
-              quick={[10, 25, 50, 100]}
-            />
-            <Stepper
-              id="count"
-              label={strings.harvest.fruits}
-              value={count}
-              onChange={setCount}
-              step={1}
-              min={0}
-              max={500}
-            />
-          </div>
-          {error && (
-            <p className="form-error" role="alert">
-              {error}
-            </p>
-          )}
-          <div className="sheet-inline-foot">
-            <button type="button" className="link-button" onClick={() => setEach(true)}>
-              {strings.harvest.weighEach}
-            </button>
-            <button type="button" className="button-main" disabled={saving || grams <= 0} onClick={save}>
-              {strings.harvest.save}
-            </button>
-          </div>
-        </>
+        <div className="stepper-grid">
+          <Stepper
+            id="grams"
+            label={strings.harvest.weight}
+            value={grams}
+            onChange={setGrams}
+            step={5}
+            min={0}
+            max={100000}
+            unit="g"
+            quick={[10, 25, 50, 100]}
+          />
+          <Stepper
+            id="count"
+            label={strings.harvest.fruits}
+            value={count}
+            onChange={setCount}
+            step={1}
+            min={0}
+            max={500}
+          />
+        </div>
       )}
-      {each && error && (
+      {error && (
         <p className="form-error" role="alert">
           {error}
         </p>
       )}
-    </>
+    </Sheet>
   );
 }

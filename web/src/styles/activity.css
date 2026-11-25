@@ -163,26 +163,6 @@
   display: grid;
   gap: 14px;
 }
-.activity-facts {
-  margin: 0;
-  border-top: 1px solid var(--line);
-  border-bottom: 1px solid var(--line);
-}
-.activity-facts div {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 10px 0;
-  font-size: 14px;
-}
-.activity-facts dt {
-  color: var(--muted);
-}
-.activity-facts dd {
-  margin: 0;
-  font-weight: 700;
-  text-align: right;
-}
 .activity-block {
   display: grid;
   gap: 6px;
@@ -205,6 +185,10 @@
   font-size: 14px;
   font-weight: 500;
   line-height: 1.5;
+}
+.activity-note.activity-who-val {
+  display: flex;
+  align-items: center;
 }
 .activity-note p {
   margin: 0;

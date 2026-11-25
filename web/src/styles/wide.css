@@ -386,10 +386,23 @@
   padding: 16px 26px;
   border-top: 1px solid var(--edge);
 }
+.sheet-foot-split {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.dialog .sheet-foot .wizard-actions {
+  width: 100%;
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
 .dialog .sheet-foot .button-main,
 .dialog .sheet-foot .button-soft {
   width: auto;
-  min-height: 46px;
+  min-height: 44px;
   padding: 0 20px;
   font-size: 15px;
   border-radius: 12px;

@@ -167,51 +167,37 @@
 .notify-line-head > .switch {
   order: 3;
 }
+.notify-ctrl-label {
+  display: none;
+}
 @media (max-width: 560px) {
-  .notify-line {
-    gap: 8px;
-    padding: 10px 12px;
-    min-height: 56px;
+  .notify-line:not(.notify-line-compact) {
+    display: grid;
+    gap: 10px;
+    padding: 13px 14px 14px;
+    min-height: 58px;
   }
-  .notify-line-label {
-    font-size: 14.5px;
+  .notify-line:not(.notify-line-compact) .notify-line-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
   }
-  .notify-times {
-    gap: 4px;
+  .notify-line:not(.notify-line-compact) .notify-line-ctrl {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 6px 8px 6px 12px;
+    border-radius: 12px;
+    background: var(--panel);
+    border: 1px solid var(--edge);
   }
-  .notify-line .time-input {
-    width: 3.9em;
-    min-height: 36px;
-    padding: 0 6px;
-    font-size: 13.5px;
-    border-radius: 10px;
-  }
-  .notify-line .mini-stepper {
-    gap: 2px;
-    padding: 2px;
-    border-radius: 11px;
-  }
-  .notify-line .mini-stepper button {
-    width: 30px;
-    height: 30px;
-    border-radius: 9px;
-    font-size: 17px;
-  }
-  .notify-line .mini-stepper b {
-    min-width: 36px;
-    font-size: 13.5px;
-  }
-  .notify-line .switch {
-    width: 46px;
-    height: 28px;
-    padding: 3px;
-  }
-  .notify-line .switch-knob {
-    width: 22px;
-    height: 22px;
-  }
-  .notify-line .switch[aria-checked="true"] .switch-knob {
-    transform: translateX(18px);
+  .notify-line:not(.notify-line-compact) .notify-ctrl-label {
+    display: inline;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--muted);
   }
 }
 /* Uniform dividers across mixed .kit-row and .notify-line siblings inside a card. */
