@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import {
   addDays,
+  CARE_KIND_WORDS,
   CARE_KINDS,
   type CareKind,
   type CareScope,
@@ -11,6 +12,7 @@ import {
   daysBetween,
   effectiveProfile,
   intersectRanges,
+  localClock,
   type OneOffInput,
   outOfRange,
   type Range,
@@ -21,12 +23,13 @@ import {
   type TaskView,
   todayIn,
 } from "@rhizel/shared";
-import { and, desc, eq, inArray, isNull, ne, or, sql } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, isNull, ne, or, sql } from "drizzle-orm";
 import { currentActor, inGroup, READING_CHECK, withActor } from "../activity/context.js";
 import { record } from "../activity/record.js";
 import type { Config } from "../config.js";
 import { type Db, type Executor, isUuid, type Tx } from "../db/client.js";
 import {
+  activity,
   careRule,
   maintenance,
   placement,
@@ -235,6 +238,56 @@ async function findTask(db: Executor, id: string): Promise<Found> {
   return { row };
 }
 
+/**
+ * Offline queue (design: offline queue): a task action made on a phone that last saw the task open at `seenAt` isn't
+ * applied when the task was done since: a row task no longer open, or for a rule task a care log, reading or done of
+ * its kind and scope recorded after `seenAt`. The 409 says who did it and when. Without `seenAt` nothing changes.
+ */
+async function assertNotDoneSince(tx: Executor, config: Config, found: Found, id: string, seenAt?: string) {
+  if (!seenAt) return;
+  const src = found.rule ?? found.row;
+  const words = src.text || CARE_KIND_WORDS[src.kind as CareKind];
+  let by: { actorLabel: string; actorType: string; time: Date } | undefined;
+  if (found.row) {
+    if (found.row.state === "open" || found.row.state === "snoozed") return;
+    [by] = await tx
+      .select({ actorLabel: activity.actorLabel, actorType: activity.actorType, time: activity.time })
+      .from(activity)
+      .where(
+        or(
+          and(eq(activity.action, "task.done"), sql`${activity.data}->>'task_id' = ${id}`),
+          and(eq(activity.action, "task.skip"), eq(activity.entryId, id)),
+        ),
+      )
+      .orderBy(desc(activity.time))
+      .limit(1);
+    by ??= { actorLabel: "someone", actorType: "system", time: found.row.doneAt ?? new Date() };
+  } else {
+    const kind = src.kind;
+    [by] = await tx
+      .select({ actorLabel: activity.actorLabel, actorType: activity.actorType, time: activity.time })
+      .from(activity)
+      .where(
+        and(
+          eq(activity.targetType, src.scopeType),
+          eq(activity.targetId, src.scopeId),
+          gt(activity.time, new Date(seenAt)),
+          or(
+            and(inArray(activity.action, ["task.done", "care.log"]), sql`${activity.data}->>'kind' = ${kind}`),
+            kind === "reading" ? eq(activity.action, "reading.add") : sql`false`,
+            and(eq(activity.action, "task.skip"), eq(activity.entryId, id)),
+          ),
+        ),
+      )
+      .orderBy(desc(activity.time))
+      .limit(1);
+    if (!by) return;
+  }
+  const who = by.actorType === "user" ? "you" : by.actorLabel;
+  const at = localClock(by.time, await timezoneFor(tx, config)).time;
+  throw new ConflictError(`${words} was already done by ${who} at ${at}.`);
+}
+
 /** Done, snooze and skip act on open tasks only; a second tap on a finished one is refused. */
 function assertOpen(found: Found): void {
   if (found.row && found.row.state !== "open" && found.row.state !== "snoozed")
@@ -249,6 +302,7 @@ export async function completeTask(
 ): Promise<{ maintenance_id?: string; reading_entry_id?: string }> {
   return db.transaction(async (tx) => {
     const found = await findTask(tx, id);
+    await assertNotDoneSince(tx, config, found, id, input.seen_at);
     assertOpen(found);
     const src = found.rule ?? found.row;
     const scope = { scope_type: src.scopeType as CareScope, scope_id: src.scopeId };
@@ -293,8 +347,16 @@ export async function completeTask(
 }
 
 /** `at`: when the grower tapped (a queued snooze); the days count from that day, never a later one than today. */
-export async function snoozeTask(db: Executor, config: Config, id: string, days: number, at?: string): Promise<void> {
+export async function snoozeTask(
+  db: Executor,
+  config: Config,
+  id: string,
+  days: number,
+  at?: string,
+  seenAt?: string,
+): Promise<void> {
   const found = await findTask(db, id);
+  await assertNotDoneSince(db, config, found, id, seenAt);
   assertOpen(found);
   const tapped = at && new Date(at) < new Date() ? new Date(at) : new Date();
   const until = addDays(todayIn(await timezoneFor(db, config), tapped), days);
@@ -312,8 +374,14 @@ export async function snoozeTask(db: Executor, config: Config, id: string, days:
 
 /** Skip this time: an interval restarts from today; a one-off task is dropped. */
 /** `at`: when the grower tapped (a queued skip); the interval restarts there, never later than now. */
-export async function skipTask(db: Executor, id: string, at?: string): Promise<void> {
+export async function skipTask(
+  db: Executor,
+  id: string,
+  at?: string,
+  opts: { config?: Config; seenAt?: string } = {},
+): Promise<void> {
   const found = await findTask(db, id);
+  if (opts.config) await assertNotDoneSince(db, opts.config, found, id, opts.seenAt);
   assertOpen(found);
   const tapped = at && new Date(at) < new Date() ? new Date(at) : new Date();
   if (found.rule)
