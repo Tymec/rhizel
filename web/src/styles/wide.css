@@ -150,6 +150,42 @@
   .shell-wide .page.page-narrow {
     max-width: 800px;
   }
+  .shell-wide .page.page-plants {
+    max-width: 960px;
+  }
+  .shell-wide .plant-groups {
+    gap: 20px;
+  }
+  .shell-wide .plant-groups .kit-row {
+    min-height: 52px;
+    padding: 8px 14px;
+    gap: 12px;
+  }
+  .shell-wide .plant-groups .plant-icon-46 {
+    width: 34px;
+    height: 34px;
+    border-radius: 9px;
+  }
+  .shell-wide .plant-groups .plant-icon-46 svg {
+    width: 19px;
+    height: 19px;
+  }
+  .shell-wide .plant-groups .kit-row-main {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+  }
+  .shell-wide .plant-groups .kit-row-title {
+    flex: 0 1 auto;
+  }
+  .shell-wide .plant-groups .kit-row-sub {
+    flex: 1 1 auto;
+  }
+  .shell-wide .plant-groups .kit-row-side {
+    flex-direction: row;
+    align-items: center;
+    gap: 10px;
+  }
   .shell-wide .top-bar {
     padding-top: 0;
   }

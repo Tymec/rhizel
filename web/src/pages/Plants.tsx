@@ -67,7 +67,7 @@ export function Plants() {
   }
 
   return (
-    <section className="page stack">
+    <section className="page page-plants stack">
       <header className="page-head">
         <div className="page-head-main">
           <h1>{strings.pages.plants}</h1>
@@ -124,7 +124,7 @@ export function Plants() {
         <EmptyBox icon="plants" text={strings.plants.none} to="/plants/new" link={strings.plants.add} />
       )}
       {q && matches.length === 0 && <p className="muted">{strings.plants.noMatch(query.trim())}</p>}
-      <div className="stack stagger masonry">
+      <div className="stack stagger plant-groups">
         {[...groups.entries()].map(([key, g], i) => (
           <div key={key} style={{ "--i": i } as CSSProperties}>
             <GroupHeader title={g.title} sub={g.sub} count={g.plants.length} />
