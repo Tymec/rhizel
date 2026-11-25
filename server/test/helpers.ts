@@ -36,7 +36,8 @@ export function testConfig(
     photoDir: "/tmp/hydro-test-photos",
     backupDir: "/tmp/hydro-test-backups",
     restoreMaxBytes: 10 * 1024 ** 3,
-    speciesDir: "/nonexistent",
+    // The real files: a restore fills seed life from them, as the server does.
+    speciesDir: SPECIES_DATA_DIR,
     docsDir: fileURLToPath(new URL("../../docs", import.meta.url)),
     webDist: opts.webDist,
     timezone: "UTC",
