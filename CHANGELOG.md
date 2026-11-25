@@ -2,6 +2,7 @@
 
 ## Coming next
 
+- The installed app's top and bottom phone bars match the app's background (and your light or dark choice) instead of showing green strips.
 - When a phone doesn't ask about notifications, Rhizel now says where to allow them: an installed Rhizel app has its own switch in the phone's settings.
 - Your seed packets live in Propagate › Seeds: what's left, how old they are, how well they came up, and sowing straight from a packet.
 - The app works without a connection: what you last opened stays readable, and logs, readings, tasks, notes and photos wait on the phone and sync when it's back, without doubles.

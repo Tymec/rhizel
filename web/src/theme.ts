@@ -3,6 +3,27 @@ export type Appearance = (typeof APPEARANCES)[number];
 
 const KEY = "rz-appearance";
 
+/** The page background (--bg in base.css): phones paint their status and navigation bars in it. */
+export const THEME_COLORS = { dark: "#0f1210", light: "#f3f5f1" } as const;
+
+/**
+ * index.html has one theme-color per prefers-color-scheme. A chosen appearance paints both in its colour (media
+ * dropped); "system" puts each back on its own scheme.
+ */
+function applyThemeColor(a: Appearance): void {
+  for (const m of document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')) {
+    m.dataset.media ??= m.getAttribute("media") ?? "";
+    const own = m.dataset.media;
+    if (a === "system") {
+      if (own) m.setAttribute("media", own);
+      m.content = own.includes("dark") ? THEME_COLORS.dark : THEME_COLORS.light;
+    } else {
+      m.removeAttribute("media");
+      m.content = THEME_COLORS[a];
+    }
+  }
+}
+
 export function getAppearance(): Appearance {
   try {
     const v = localStorage.getItem(KEY);
@@ -17,6 +38,7 @@ export function applyAppearance(a: Appearance): void {
   const root = document.documentElement;
   if (a === "system") delete root.dataset.theme;
   else root.dataset.theme = a;
+  applyThemeColor(a);
 }
 
 export function setAppearance(a: Appearance): void {
