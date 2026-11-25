@@ -70,7 +70,12 @@ export function Data() {
       {b.empty && <RestoreCard status={b} tz={tz} onRestored={setReport} />}
       <h2 className="settings-group-title">{D.backups}</h2>
       <BackupsCard status={b} tz={tz} />
-      {!b.empty && b.files.length > 0 && <FileList files={b.files} tz={tz} />}
+      {!b.empty && b.files.length > 0 && (
+        <>
+          <h2 className="settings-group-title">{D.savedBackups}</h2>
+          <FileList files={b.files} tz={tz} />
+        </>
+      )}
       {!b.empty && <small className="muted small">{D.onlyEmpty}</small>}
       <h2 className="settings-group-title">{D.export}</h2>
       <Export />
@@ -108,7 +113,7 @@ function BackupsCard({ status, tz }: { status: BackupStatus; tz: string }) {
   return (
     <section aria-label={D.backups} className="kit-card">
       <StatusRow status={status} tz={tz} />
-      <div className="notify-line">
+      <div className="notify-line notify-line-compact">
         <div className="notify-line-head">
           <b className="notify-line-label">{D.dailyAt}</b>
           <Switch
@@ -124,7 +129,7 @@ function BackupsCard({ status, tz }: { status: BackupStatus; tz: string }) {
           </div>
         )}
       </div>
-      <div className="notify-line">
+      <div className="notify-line notify-line-compact">
         <div className="notify-line-head">
           <b className="notify-line-label">{D.keep}</b>
         </div>

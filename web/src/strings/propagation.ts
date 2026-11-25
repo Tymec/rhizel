@@ -43,7 +43,7 @@ export const propagation = {
     sown: "sown",
     sprouted: "Sprouted",
     alive: "Alive now",
-    left: "left to graduate",
+    left: "remaining",
     sproutedPct: (pct: string) => `sprouted · ${pct}`,
     logCount: "Log sprout count",
     saveCount: "Save count",

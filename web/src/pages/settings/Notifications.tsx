@@ -52,7 +52,7 @@ function WhenCard() {
   const late = s.escalate_after_days ?? null;
   return (
     <section aria-label={T.when} className="kit-card">
-      <div className="notify-line">
+      <div className="notify-line notify-line-compact">
         <div className="notify-line-head">
           <b className="notify-line-label">{T.digest}</b>
           <Switch

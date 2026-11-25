@@ -15,6 +15,7 @@ export const data = {
     folderHint: "Set on the server. Copy it off this machine too.",
     now: "Back up now",
     download: "Download a backup",
+    savedBackups: "Saved backups",
     filesLabel: "Backups in the folder",
     all: (n: number) => `All ${n} backups`,
     fewer: "Show fewer",

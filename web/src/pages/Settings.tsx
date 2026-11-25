@@ -36,14 +36,18 @@ export function Settings({ section, page }: { section?: SettingsSection; page?: 
         title={strings.about.changelog}
         backTo="/settings/general"
         backLabel={strings.settings.sections.general}
+        showHeadingOnWide
       >
         <Changelog />
       </SectionPage>
     ) : null;
   if (wide)
     return (
-      <div className="settings-split">
-        <SectionList current={section ?? "general"} />
+      <div className="settings-shell">
+        <header className="settings-tabs-head">
+          <div className="settings-page-title">{strings.pages.settings}</div>
+          <SectionList current={section ?? "general"} />
+        </header>
         {body ?? <Section name={section ?? "general"} />}
       </div>
     );
@@ -74,23 +78,37 @@ function Section({ name }: { name: SettingsSection }) {
   return <SectionPage title={strings.settings.sections[name]}>{body}</SectionPage>;
 }
 
-/** A section's page: on the phone a back link to Settings above the title. */
+/** A section's page: on the phone a back link to Settings above the title; on wide screens tabs sit above. */
 export function SectionPage({
   title,
   children,
   backTo = "/settings",
   backLabel = strings.pages.settings,
+  showHeadingOnWide = false,
 }: {
   title: string;
   children: ReactNode;
   backTo?: string;
   backLabel?: string;
+  showHeadingOnWide?: boolean;
 }) {
   const wide = useWide();
   return (
-    <section className="page page-narrow stack">
+    <section className={wide ? "settings-section stack" : "page page-narrow stack"}>
       {!wide && <TopBar backTo={backTo} backLabel={backLabel} />}
-      <PageTitle title={title} />
+      {wide && showHeadingOnWide ? (
+        <div className="settings-sub-head">
+          <Link to={backTo} className="settings-sub-back">
+            <Icon name="back" size={16} />
+            {backLabel}
+          </Link>
+          <h1 className="settings-sub-title">{title}</h1>
+        </div>
+      ) : wide ? (
+        <h1 className="visually-hidden">{title}</h1>
+      ) : (
+        <PageTitle title={title} />
+      )}
       {children}
     </section>
   );
@@ -104,22 +122,19 @@ function SectionList({ current }: { current?: SettingsSection }) {
     key === "notifications" && devices ? strings.settings.pushOn(devices) : strings.settings.hints[key];
   if (wide) {
     return (
-      <aside className="settings-side">
-        <div className="settings-side-label">{strings.pages.settings}</div>
-        <nav aria-label={strings.pages.settings} className="settings-nav">
-          {SECTIONS.map(({ key, icon }) => (
-            <Link
-              key={key}
-              to={`/settings/${key}`}
-              className="settings-nav-item"
-              aria-current={current === key ? "page" : undefined}
-            >
-              <Icon name={icon} size={17} />
-              <span className="ellipsis">{strings.settings.sections[key]}</span>
-            </Link>
-          ))}
-        </nav>
-      </aside>
+      <nav aria-label={strings.pages.settings} className="settings-tabs">
+        {SECTIONS.map(({ key, icon }) => (
+          <Link
+            key={key}
+            to={`/settings/${key}`}
+            className="settings-tab"
+            aria-current={current === key ? "page" : undefined}
+          >
+            <Icon name={icon} size={16} />
+            <span>{strings.settings.sections[key]}</span>
+          </Link>
+        ))}
+      </nav>
     );
   }
   return (

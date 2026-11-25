@@ -1,60 +1,107 @@
-/* Settings sections: a list of sections; on wide screens a flat sub-nav on the left, the section on the right. */
-.settings-split {
-  display: grid;
-  grid-template-columns: 210px minmax(0, 1fr);
-  gap: 36px;
-  align-items: start;
-  max-width: 1120px;
+/* Settings sections: grouped card list on phone; centered horizontal tabs on wide screens (UI design §12.3). */
+.settings-shell {
+  max-width: 800px;
   margin: 0 auto;
   padding: 30px 40px 48px;
-}
-.settings-split > .page {
-  padding: 0;
-  margin: 0;
-}
-.settings-side {
-  position: sticky;
-  top: 24px;
   display: grid;
-  gap: 8px;
+  gap: 22px;
 }
-.settings-side-label {
-  padding: 0 10px 4px;
-  font-size: 12px;
+.settings-tabs-head {
+  display: grid;
+  gap: 14px;
+}
+.settings-page-title {
+  font-size: 36px;
   font-weight: 800;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--muted);
+  letter-spacing: -0.025em;
+  line-height: 1.1;
 }
-.settings-nav {
-  display: grid;
-  gap: 2px;
-}
-.settings-nav-item {
+.settings-tabs {
   display: flex;
   align-items: center;
-  gap: 10px;
-  min-height: 38px;
-  padding: 0 11px;
-  border-radius: 10px;
+  gap: 4px;
+  border-bottom: 1px solid var(--edge);
+}
+.settings-tab {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 42px;
+  padding: 0 14px;
+  border-radius: 10px 10px 0 0;
   color: var(--muted);
   font-size: 14px;
   font-weight: 600;
   text-decoration: none;
+  white-space: nowrap;
   transition:
-    background-color 140ms var(--ease),
-    color 140ms var(--ease);
+    color 140ms var(--ease),
+    background-color 140ms var(--ease);
 }
-.settings-nav-item[aria-current="page"] {
-  background: var(--soft);
-  color: var(--accent);
+.settings-tab[aria-current="page"] {
+  color: var(--text);
   font-weight: 700;
 }
+.settings-tab[aria-current="page"] svg {
+  color: var(--accent);
+}
+.settings-tab[aria-current="page"]::after {
+  content: "";
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: -1px;
+  height: 2px;
+  border-radius: 999px;
+  background: var(--accent);
+}
 @media (hover: hover) {
-  .settings-nav-item:not([aria-current="page"]):hover {
-    background: var(--hover);
+  .settings-tab:not([aria-current="page"]):hover {
     color: var(--text);
+    background: color-mix(in srgb, var(--hover) 70%, transparent);
   }
+}
+.settings-sub-head {
+  display: grid;
+  gap: 4px;
+}
+.settings-sub-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  justify-self: start;
+  color: var(--muted);
+  font-size: 13.5px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.settings-sub-back:hover {
+  color: var(--accent);
+}
+.settings-sub-title {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+.settings-inline-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  justify-self: start;
+  padding: 6px 2px;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+  transition: color 140ms var(--ease);
+}
+.settings-inline-link svg:first-child {
+  color: var(--accent);
+}
+.settings-inline-link:hover {
+  color: var(--accent);
 }
 .settings-link-icon {
   width: 36px;
@@ -116,19 +163,19 @@
   order: 3;
 }
 @media (max-width: 560px) {
-  .notify-line {
+  .notify-line:not(.notify-line-compact) {
     display: grid;
     gap: 10px;
-    padding: 12px 14px;
+    padding: 13px 14px 14px;
     min-height: 58px;
   }
-  .notify-line-head {
+  .notify-line:not(.notify-line-compact) .notify-line-head {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 12px;
   }
-  .notify-line-ctrl {
+  .notify-line:not(.notify-line-compact) .notify-line-ctrl {
     justify-content: flex-start;
   }
 }
@@ -348,7 +395,7 @@
 }
 .export-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(215px, 1fr));
   gap: 8px;
 }
 .export-tile {
@@ -663,16 +710,32 @@
   font-weight: 600;
 }
 
-/* Notifications › Devices: "this device" is an action to take, not one of the devices */
-.this-device > svg {
-  color: var(--accent);
-  flex: none;
-}
+/* Notifications › Devices: "this device" shares the same text axis as registered devices, with a sage Turn on pill */
 .this-device-on {
   width: auto;
-  min-height: 40px;
-  padding: 0 16px;
+  min-height: 36px;
+  padding: 0 14px;
   flex: none;
+  border-radius: 10px;
+  border: 1px solid color-mix(in srgb, var(--accent) 32%, var(--edge));
+  background: var(--soft);
+  color: var(--accent);
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition:
+    background-color 140ms var(--ease),
+    border-color 140ms var(--ease);
+}
+.this-device-on:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+@media (hover: hover) {
+  .this-device-on:hover:not(:disabled) {
+    border-color: var(--accent);
+  }
 }
 
 /* Offline queue (MC): the calm line under the page head */

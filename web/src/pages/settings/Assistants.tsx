@@ -51,9 +51,10 @@ export function Assistants() {
           ))}
         </section>
       )}
-      <Link to="/activity?actor_type=assistant" className="kit-card kit-row key-activity">
-        <span className="kit-row-main kit-row-title">{A.seeActivity}</span>
-        <Icon name="forward" size={18} />
+      <Link to="/activity?actor_type=assistant" className="settings-inline-link">
+        <Icon name="history" size={16} />
+        <span>{A.seeActivity}</span>
+        <Icon name="forward" size={15} />
       </Link>
       {making && <NewKeySheet onClose={() => setMaking(false)} />}
       {opened && <KeySheet k={opened} tz={tz} onClose={() => setOpenId(null)} />}
