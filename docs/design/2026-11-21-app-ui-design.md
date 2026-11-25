@@ -389,8 +389,8 @@ Every screen — core or secondary — follows the same rules so newer screens a
 
 | Pattern | When to use it | Screens |
 |---|---|---|
-| **Dialog** *(bottom sheet on phone, centred modal on wide)* | Focused creation, logging, editing, or state-change flows launched from a list or detail screen, where staying over the underlying view preserves context. | Quick log, Move, Harvest, Reading, Care log, Note, Health, Stage, Add room, Add vessel, New seed batch, **Add plant**, **Graduate seedlings**, Edit species/vessel/batch/system, What's new, Search |
-| **Subpage** | Navigable entities with their own URLs and history, or multi-section / bulk setup flows that need full width and vertical space. | Today, Plants, Places, Propagate, Plant, System, Vessel, Batch, Room, Species detail, History, Activity, Settings, **Bulk add** *(paste + preview table)*, **New system** *(container/layout geometry + live preview)* |
+| **Dialog** *(bottom sheet on phone, centred modal on wide)* | Focused creation, logging, editing, or state-change flows launched from a list or detail screen, where staying over the underlying view preserves context. | Quick log, Move, Harvest, Reading, Care log, Note, Health, Stage, Add room, Add vessel, Add/Edit seed packet, New seed batch, **Add plant**, **Graduate seedlings**, Edit species/vessel/batch/system, Add photo, What's new, Search |
+| **Subpage** | Navigable entities with their own URLs and history, or multi-section / bulk setup flows that need full width and vertical space. | Today, Plants, Places, Propagate, Plant, System, Vessel, Batch, Packet, Room, Species detail, History, Activity, Settings, **Bulk add** *(paste + preview table)*, **New system** *(container/layout geometry + live preview)* |
 
 Direct URLs (`/plants/new`, `/batches/:id/graduate`) may remain as route fallbacks using the exact same form/wizard components, while in-app triggers open them as dialogs (`size="wide"`).
 
@@ -416,7 +416,7 @@ Direct URLs (`/plants/new`, `/batches/:id/graduate`) may remain as route fallbac
 
 - **Plants (wide):** single-column grouped list (`max-width: 960 px`, compact `52 px` one-line rows with `34 px` icons and inline metadata) — avoids uneven multi-column masonry heights across groups of different sizes.
 - **System & Vessel (wide):** two-column `.system-cols` (`3fr / 2fr`) with header actions right-aligned in `.page-head-actions`. Primary contents, Care tiles, and Reminders stay in the left column; History (and Readings on System) stays pinned at the top of the right rail so adding reminders never pushes History down.
-- **Narrow inspection & setup pages:** `Batch`, `History`, `Species detail`, and `Bulk add` use `page-narrow` (`800 px`) so single-column lists and forms never stretch across `1180 px`.
+- **Narrow inspection & setup pages:** `Batch`, `Packet`, `History`, `Species detail`, and `Bulk add` use `page-narrow` (`800 px`) so single-column lists and forms never stretch across `1180 px`.
 - **Detail headers:** badges sit vertically centred beside the title (`align-items: center`), and edit/primary actions sit in `.page-head-actions` (never as a full-width card at the bottom of the page). On `Batch`, the cultivar (when present) leads as the `<h1>` with species + sown date underneath so long names stay readable on phones.
 - **Forms:** wrap form groups in `--surface` cards (styled `<fieldset>` / `.form-surface`, never raw notched browser borders), pair short inputs into 2-column `.form-grid-2` rows on `≥ 640 px`, and give `New system` a 2-column wide layout with a sticky live spot-preview card on the right.
 - **History:** timeline text clamps to 3 lines in the list; tapping any note opens the full untruncated text inside the entry sheet.

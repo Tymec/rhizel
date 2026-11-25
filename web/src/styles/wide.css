@@ -262,8 +262,17 @@
 
 /* ---------------------------------------------------------------- dialogs on wide screens (UI design §11.1) */
 .sheet-foot {
+  flex: none;
   display: grid;
   gap: 10px;
+}
+.sheet-foot:empty {
+  display: none;
+}
+.sheet:not(.dialog) .sheet-foot {
+  margin: 0 calc(var(--gutter) * -1) calc(-22px - env(safe-area-inset-bottom));
+  padding: 12px var(--gutter) calc(16px + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--edge);
 }
 .dialog {
   top: min(10vh, 84px);

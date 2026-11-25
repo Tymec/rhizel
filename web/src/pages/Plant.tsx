@@ -8,7 +8,7 @@ import { useDaysSince } from "../components/care/careWords";
 import { HarvestSheet } from "../components/HarvestSheet";
 import { Icon, type IconName, PlantGlyph } from "../components/icons";
 import { Badge, Card, TopBar } from "../components/kit";
-import { PhotoInput } from "../components/PhotoInput";
+import { PhotoSheet } from "../components/PhotoInput";
 import { PlantIcon } from "../components/PlantIcon";
 import { errorText } from "../components/SaveForm";
 import { Sheet } from "../components/Sheet";
@@ -248,16 +248,17 @@ function PlantPage({ p, species }: { p: PlantView; species?: SpeciesView }) {
       <Sheet open={sheet === "note"} title={strings.plant.noteTitle} sub={p.name} onClose={close}>
         <NoteForm plantId={p.id} onDone={close} />
       </Sheet>
-      <Sheet open={sheet === "photo"} title={strings.photo.title} sub={p.name} onClose={close}>
-        <PhotoInput
-          ownerType="plant"
-          ownerId={p.id}
-          onDone={() => {
-            close();
-            toast.show(strings.plant.toasts.photo);
-          }}
-        />
-      </Sheet>
+      <PhotoSheet
+        open={sheet === "photo"}
+        sub={p.name}
+        ownerType="plant"
+        ownerId={p.id}
+        onClose={close}
+        onDone={() => {
+          close();
+          toast.show(strings.plant.toasts.photo);
+        }}
+      />
       <Sheet open={sheet === "health"} title={strings.plant.healthTitle} sub={p.name} onClose={close}>
         <HealthForm plantId={p.id} onDone={close} />
       </Sheet>

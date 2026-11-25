@@ -96,19 +96,28 @@ export function Room() {
         </Panel>
       )}
 
-      <Sheet open={addingRack} title={strings.places.addRack} sub={room.data.name} onClose={() => setAddingRack(false)}>
-        {addingRack && (
-          <SaveForm
-            initial={{ name: "" }}
-            canSubmit={(v) => v.name.trim() !== ""}
-            onSave={(v) => createRack.mutateAsync({ location_id: locationId, name: v.name.trim() })}
-            onSaved={() => setAddingRack(false)}
-            render={(v, set) => (
-              <TextField label={strings.places.rackName} value={v.name} onChange={(name) => set({ name })} />
-            )}
-          />
-        )}
-      </Sheet>
+      {addingRack && (
+        <SaveForm
+          initial={{ name: "" }}
+          canSubmit={(v) => v.name.trim() !== ""}
+          onSave={(v) => createRack.mutateAsync({ location_id: locationId, name: v.name.trim() })}
+          onSaved={() => setAddingRack(false)}
+          renderLayout={(body, footer) => (
+            <Sheet
+              open
+              title={strings.places.addRack}
+              sub={room.data.name}
+              onClose={() => setAddingRack(false)}
+              footer={footer}
+            >
+              {body}
+            </Sheet>
+          )}
+          render={(v, set) => (
+            <TextField label={strings.places.rackName} value={v.name} onChange={(name) => set({ name })} />
+          )}
+        />
+      )}
 
       {racks.data && systems.data && vessels.data && (
         <div className="room-foot">

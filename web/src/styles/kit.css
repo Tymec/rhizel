@@ -256,16 +256,30 @@
 .segmented-option {
   display: grid;
   place-items: center;
+  border: 1px solid transparent;
   border-radius: 9px;
-  min-height: 38px;
+  min-height: 36px;
+  padding: 0 10px;
   font-weight: 700;
   font-size: 13.5px;
   color: var(--muted);
   cursor: pointer;
+  transition:
+    background-color 140ms var(--ease),
+    color 140ms var(--ease),
+    border-color 140ms var(--ease),
+    box-shadow 140ms var(--ease);
 }
 .segmented-option:has(input:checked) {
-  background: var(--surface);
-  color: var(--text);
+  background: var(--seg-active-bg, var(--surface));
+  border-color: var(--seg-active-border, var(--edge));
+  color: var(--seg-active-text, var(--text));
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.2);
+}
+.kit-card .segmented .segmented-option:has(input:checked) {
+  background: var(--seg-active-bg, var(--surface-2));
+  border-color: var(--seg-active-border, var(--line));
+  color: var(--seg-active-text, var(--text));
 }
 .segmented-option:has(input:focus-visible) {
   outline: 2px solid var(--accent);
@@ -366,6 +380,7 @@
   display: grid;
   gap: 14px;
   align-content: start;
+  padding: 3px 3px 4px;
 }
 .sheet-inline-foot {
   display: grid;

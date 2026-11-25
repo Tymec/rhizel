@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useId, useRef } from "react";
+import { createContext, type ReactNode, useContext, useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { strings } from "../strings";
 import { useWide } from "../useWide";
@@ -6,6 +6,14 @@ import { Icon } from "./icons";
 
 /** Open sheets, oldest first. */
 const stack: symbol[] = [];
+
+const SheetFooterCtx = createContext<HTMLDivElement | null>(null);
+
+/** Portals action buttons into the enclosing Sheet's pinned full-bleed footer without remounting the Sheet. */
+export function SheetFooter({ children }: { children: ReactNode }) {
+  const target = useContext(SheetFooterCtx);
+  return target ? createPortal(children, target) : null;
+}
 
 type Props = {
   open: boolean;
@@ -32,6 +40,7 @@ export function Sheet({ open, title, sub, onClose, children, closeLabel = "Cance
   const wide = useWide();
   const panel = useRef<HTMLDivElement>(null);
   const opener = useRef<HTMLElement | null>(null);
+  const [footEl, setFootEl] = useState<HTMLDivElement | null>(null);
   const titleId = useId();
   const close = useRef(onClose);
   close.current = onClose;
@@ -116,8 +125,12 @@ export function Sheet({ open, title, sub, onClose, children, closeLabel = "Cance
             {wide ? <Icon name="close" size={18} /> : closeLabel}
           </button>
         </div>
-        <div className="sheet-body">{children}</div>
-        {footer && <div className="sheet-foot">{footer}</div>}
+        <SheetFooterCtx.Provider value={footEl}>
+          <div className="sheet-body">{children}</div>
+          <div ref={setFootEl} className="sheet-foot">
+            {footer}
+          </div>
+        </SheetFooterCtx.Provider>
       </div>
     </div>,
     document.body,

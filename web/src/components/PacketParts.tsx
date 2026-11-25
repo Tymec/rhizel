@@ -1,13 +1,16 @@
 import type { PacketCountKind, PacketView } from "@rhizel/shared";
+import type { ReactNode } from "react";
 import { useCreatePacket, usePatchPacket } from "../api/packetQueries";
 import { useSpeciesIcons, useSpeciesList } from "../api/queries";
 import { strings } from "../strings";
 import { useToday } from "./care/careWords";
 import { DateField } from "./DateField";
 import { NumberField, num, SelectField, str, TextArea, TextField } from "./fields";
+import { Icon } from "./icons";
 import { Badge, Row } from "./kit";
 import { PlantIcon } from "./PlantIcon";
 import { SaveForm } from "./SaveForm";
+import { Sheet } from "./Sheet";
 
 const S = strings.packets;
 
@@ -45,38 +48,31 @@ export function PacketRow({ p, common }: { p: PacketView; common: (id: string) =
       sub={sub.join(" · ")}
       side={
         <>
-          {packetCountText(p)}
+          <span className="tabular">{packetCountText(p)}</span>
           <HintBadge hint={p.hint} />
         </>
       }
+      chevron
     />
   );
 }
 
-/** A date that may be left out: "Add packed date" until set, then the picker with Remove. */
-function OptionalDate({
+/** Active date field with a quiet left-aligned Remove button underneath. */
+function ActiveOptionalDate({
   label,
-  addLabel,
   value,
   today,
   onChange,
 }: {
   label: string;
-  addLabel: string;
   value: string;
   today: string;
   onChange: (v: string) => void;
 }) {
-  if (!value)
-    return (
-      <button type="button" className="link-button" onClick={() => onChange(today)}>
-        {addLabel}
-      </button>
-    );
   return (
-    <div className="stack-tight">
+    <div className="packet-date-active">
       <DateField label={label} value={value} today={today} onChange={onChange} />
-      <button type="button" className="link-button" onClick={() => onChange("")}>
+      <button type="button" className="packet-date-remove" onClick={() => onChange("")}>
         {`${S.fields.remove}: ${label.toLowerCase()}`}
       </button>
     </div>
@@ -103,11 +99,13 @@ export function PacketForm({
   speciesId,
   compact = false,
   onDone,
+  renderLayout,
 }: {
   packet?: PacketView;
   speciesId?: string;
   compact?: boolean;
   onDone: (p: PacketView) => void;
+  renderLayout?: (body: ReactNode, actions: ReactNode) => ReactNode;
 }) {
   const create = useCreatePacket();
   const patch = usePatchPacket(packet?.id ?? "");
@@ -130,6 +128,7 @@ export function PacketForm({
     <SaveForm
       initial={initial}
       submitLabel={compact ? S.saveCompact : S.save}
+      renderLayout={renderLayout}
       canSubmit={(d) => speciesOf(d) !== "" && countOk(d)}
       onSave={(d) => {
         const body = {
@@ -160,41 +159,65 @@ export function PacketForm({
       onSaved={(p) => onDone(p as PacketView)}
       render={(d, set) => (
         <>
-          <SelectField
-            label={S.fields.species}
-            value={speciesOf(d)}
-            onChange={(sp) => set({ ...d, species: sp })}
-            disabled={!!packet && packet.batches > 0}
-          >
-            {!d.species && (
-              <option value="" disabled>
-                {S.fields.chooseSpecies}
-              </option>
-            )}
-            {species.data?.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.names.common}
-              </option>
-            ))}
-          </SelectField>
-          <TextField label={S.fields.cultivar} value={d.cultivar} onChange={(cultivar) => set({ ...d, cultivar })} />
+          <div className="form-grid-2">
+            <SelectField
+              label={S.fields.species}
+              value={speciesOf(d)}
+              onChange={(sp) => set({ ...d, species: sp })}
+              disabled={!!packet && packet.batches > 0}
+            >
+              {!d.species && (
+                <option value="" disabled>
+                  {S.fields.chooseSpecies}
+                </option>
+              )}
+              {species.data?.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.names.common}
+                </option>
+              ))}
+            </SelectField>
+            <TextField label={S.fields.cultivar} value={d.cultivar} onChange={(cultivar) => set({ ...d, cultivar })} />
+          </div>
           <TextField label={S.fields.source} value={d.source} onChange={(source) => set({ ...d, source })} />
           {!compact && (
             <>
-              <OptionalDate
-                label={S.fields.packed}
-                addLabel={S.fields.addPacked}
-                value={d.packed}
-                today={today}
-                onChange={(packed) => set({ ...d, packed })}
-              />
-              <OptionalDate
-                label={S.fields.bought}
-                addLabel={S.fields.addBought}
-                value={d.bought}
-                today={today}
-                onChange={(bought) => set({ ...d, bought })}
-              />
+              {(d.packed || d.bought) && (
+                <div className={d.packed && d.bought ? "form-grid-2" : undefined}>
+                  {d.packed && (
+                    <ActiveOptionalDate
+                      label={S.fields.packed}
+                      value={d.packed}
+                      today={today}
+                      onChange={(packed) => set({ ...d, packed })}
+                    />
+                  )}
+                  {d.bought && (
+                    <ActiveOptionalDate
+                      label={S.fields.bought}
+                      value={d.bought}
+                      today={today}
+                      onChange={(bought) => set({ ...d, bought })}
+                    />
+                  )}
+                </div>
+              )}
+              {(!d.packed || !d.bought) && (
+                <div className="packet-dates-add">
+                  {!d.packed && (
+                    <button type="button" className="packet-date-btn" onClick={() => set({ ...d, packed: today })}>
+                      <Icon name="plus" size={15} />
+                      {S.fields.addPacked}
+                    </button>
+                  )}
+                  {!d.bought && (
+                    <button type="button" className="packet-date-btn" onClick={() => set({ ...d, bought: today })}>
+                      <Icon name="plus" size={15} />
+                      {S.fields.addBought}
+                    </button>
+                  )}
+                </div>
+              )}
             </>
           )}
           <fieldset className="field segmented-field">
@@ -224,6 +247,34 @@ export function PacketForm({
           <small className="muted">{S.kindHint}</small>
           {!compact && <TextArea label={S.fields.notes} value={d.notes} onChange={(notes) => set({ ...d, notes })} />}
         </>
+      )}
+    />
+  );
+}
+
+/** Add or edit seed packet dialog with a pinned full-bleed footer (UI design §12.2). */
+export function PacketSheet({
+  open,
+  packet,
+  title,
+  sub,
+  onClose,
+}: {
+  open: boolean;
+  packet?: PacketView;
+  title: string;
+  sub?: string;
+  onClose: () => void;
+}) {
+  if (!open) return null;
+  return (
+    <PacketForm
+      packet={packet}
+      onDone={onClose}
+      renderLayout={(body, footer) => (
+        <Sheet open title={title} sub={sub} onClose={onClose} footer={footer}>
+          {body}
+        </Sheet>
       )}
     />
   );

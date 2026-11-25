@@ -5,7 +5,7 @@ import { useBatch, useLogCount, useSetBatchStatus, useVessel } from "../api/prop
 import { useSpeciesIcons, useSpeciesList } from "../api/queries";
 import { useSingleFlight } from "../api/singleFlight";
 import { Card, Row, TopBar } from "../components/kit";
-import { PhotoInput } from "../components/PhotoInput";
+import { PhotoSheet } from "../components/PhotoInput";
 import { PlantIcon } from "../components/PlantIcon";
 import { errorText } from "../components/SaveForm";
 import { Sheet } from "../components/Sheet";
@@ -50,7 +50,7 @@ export function Batch() {
             <h1 className="hero-title">{heading}</h1>
             <div className="muted">{subline}</div>
             {b.packet ? (
-              <Link to={`/packets/${b.packet.id}`} className="small">
+              <Link to={`/packets/${b.packet.id}`} className="small batch-packet-link">
                 {`${strings.batch.fromPacketShort}: ${b.packet.name} ›`}
               </Link>
             ) : (
@@ -162,36 +162,70 @@ export function Batch() {
       )}
 
       <GraduateSheet open={sheet === "graduate"} batch={b} common={common} onClose={() => setSheet(null)} />
-      <Sheet open={sheet === "edit"} title={strings.batch.edit} sub={common} onClose={() => setSheet(null)}>
-        {sheet === "edit" && <BatchEditForm b={b} onDone={() => setSheet(null)} />}
-      </Sheet>
-      <Sheet open={sheet === "count"} title={strings.batch.logCount} sub={common} onClose={() => setSheet(null)}>
-        {sheet === "count" && <CountForm id={b.id} sown={b.sown_count} last={last} onDone={() => setSheet(null)} />}
-      </Sheet>
-      <Sheet open={sheet === "photo"} title={strings.photo.title} sub={common} onClose={() => setSheet(null)}>
-        <PhotoInput ownerType="batch" ownerId={b.id} onDone={() => setSheet(null)} />
-      </Sheet>
+      {sheet === "edit" && (
+        <BatchEditForm
+          b={b}
+          onDone={() => setSheet(null)}
+          renderLayout={(body, footer) => (
+            <Sheet open title={strings.batch.edit} sub={common} onClose={() => setSheet(null)} footer={footer}>
+              {body}
+            </Sheet>
+          )}
+        />
+      )}
+      {sheet === "count" && (
+        <CountSheet id={b.id} sub={common} sown={b.sown_count} last={last} onClose={() => setSheet(null)} />
+      )}
+      <PhotoSheet
+        open={sheet === "photo"}
+        sub={common}
+        ownerType="batch"
+        ownerId={b.id}
+        onClose={() => setSheet(null)}
+      />
     </section>
   );
 }
 
-function CountForm({
+function CountSheet({
   id,
+  sub,
   sown,
   last,
-  onDone,
+  onClose,
 }: {
   id: string;
+  sub: string;
   sown: number;
   last?: { sprouted: number; alive: number };
-  onDone: () => void;
+  onClose: () => void;
 }) {
   const log = useSingleFlight(useLogCount(id));
   const toast = useToast();
   const [sprouted, setSprouted] = useState(last?.sprouted ?? 0);
   const [alive, setAlive] = useState(last?.alive ?? 0);
+  const footer = (
+    <button
+      type="button"
+      className="button-main"
+      disabled={log.isPending}
+      onClick={() =>
+        log.mutate(
+          { sprouted, alive },
+          {
+            onSuccess: () => {
+              onClose();
+              toast.show(strings.batch.saveCount);
+            },
+          },
+        )
+      }
+    >
+      {strings.batch.saveCount}
+    </button>
+  );
   return (
-    <>
+    <Sheet open title={strings.batch.logCount} sub={sub} onClose={onClose} footer={footer}>
       <div className="stepper-grid">
         <Stepper
           id="sprouted"
@@ -220,24 +254,6 @@ function CountForm({
           {errorText(log.error)}
         </p>
       )}
-      <button
-        type="button"
-        className="button-main"
-        disabled={log.isPending}
-        onClick={() =>
-          log.mutate(
-            { sprouted, alive },
-            {
-              onSuccess: () => {
-                onDone();
-                toast.show(strings.batch.saveCount);
-              },
-            },
-          )
-        }
-      >
-        {strings.batch.saveCount}
-      </button>
-    </>
+    </Sheet>
   );
 }

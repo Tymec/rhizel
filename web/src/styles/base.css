@@ -213,6 +213,8 @@
     --accent: #0f7a53;
     --accent-text: #ffffff;
     --soft: #ddf3ea;
+    --warn: #b05c10;
+    --warn-bg: #faebd7;
     --seg-active-bg: #ddf3ea;
     --seg-active-border: #1fa372;
     --seg-active-text: #0c6645;
@@ -232,6 +234,8 @@
     --accent: #1f7a44;
     --accent-text: #ffffff;
     --soft: #daf0e2;
+    --warn: #a65c12;
+    --warn-bg: #f8ebda;
     --seg-active-bg: #daf0e2;
     --seg-active-border: #389e60;
     --seg-active-text: #176335;
@@ -251,6 +255,8 @@
     --accent: #2c6e46;
     --accent-text: #ffffff;
     --soft: #e0efe4;
+    --warn: #ad5814;
+    --warn-bg: #f8e9d8;
     --seg-active-bg: #e0efe4;
     --seg-active-border: #499466;
     --seg-active-text: #215a37;
@@ -292,6 +298,8 @@
   --accent: #0f7a53;
   --accent-text: #ffffff;
   --soft: #ddf3ea;
+  --warn: #b05c10;
+  --warn-bg: #faebd7;
   --seg-active-bg: #ddf3ea;
   --seg-active-border: #1fa372;
   --seg-active-text: #0c6645;
@@ -311,6 +319,8 @@
   --accent: #1f7a44;
   --accent-text: #ffffff;
   --soft: #daf0e2;
+  --warn: #a65c12;
+  --warn-bg: #f8ebda;
   --seg-active-bg: #daf0e2;
   --seg-active-border: #389e60;
   --seg-active-text: #176335;
@@ -330,6 +340,8 @@
   --accent: #2c6e46;
   --accent-text: #ffffff;
   --soft: #e0efe4;
+  --warn: #ad5814;
+  --warn-bg: #f8e9d8;
   --seg-active-bg: #e0efe4;
   --seg-active-border: #499466;
   --seg-active-text: #215a37;
@@ -748,9 +760,15 @@ details > summary {
   min-height: var(--tap);
 }
 .check input {
-  width: 1.5rem;
-  height: 1.5rem;
+  width: 1.35rem;
+  height: 1.35rem;
   min-height: 0;
+  padding: 0;
+  accent-color: var(--accent);
+}
+input[type="checkbox"],
+input[type="radio"] {
+  accent-color: var(--accent);
 }
 .warning {
   background: var(--warn-bg);

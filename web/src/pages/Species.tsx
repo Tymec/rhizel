@@ -9,7 +9,7 @@ import {
   type Species,
   SpeciesSchema,
 } from "@rhizel/shared";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { type SpeciesView, useSaveSpecies, useSpecies, useSpeciesList } from "../api/queries";
 import { NumberField, num, SelectField, str, TextArea, TextField } from "../components/fields";
@@ -126,6 +126,7 @@ export function SpeciesDetail() {
           <p className="muted small">
             {strings.species.kind}: {strings.species.kinds[s.kind]} · {strings.species.stages}:{" "}
             {s.stages.map((x) => strings.stages[x] ?? x).join(", ")}
+            {s.seed_life_years ? ` · ${strings.packets.seedLife}: ${strings.packets.years(s.seed_life_years)}` : ""}
           </p>
         </div>
         <div className="page-head-actions">
@@ -135,15 +136,24 @@ export function SpeciesDetail() {
         </div>
       </header>
       <ProfileTable species={s} />
-      <Sheet
-        open={editing}
-        size="wide"
-        title={strings.actions.edit}
-        sub={s.names.common}
-        onClose={() => setEditing(false)}
-      >
-        {editing && <SpeciesForm existing={s} onDone={() => setEditing(false)} />}
-      </Sheet>
+      {editing && (
+        <SpeciesForm
+          existing={s}
+          onDone={() => setEditing(false)}
+          renderLayout={(body, footer) => (
+            <Sheet
+              open
+              size="wide"
+              title={strings.actions.edit}
+              sub={s.names.common}
+              onClose={() => setEditing(false)}
+              footer={footer}
+            >
+              {body}
+            </Sheet>
+          )}
+        />
+      )}
     </section>
   );
 }
@@ -243,7 +253,15 @@ function toSpecies(d: Draft, id: string) {
   });
 }
 
-function SpeciesForm({ existing, onDone }: { existing?: SpeciesView; onDone?: () => void }) {
+function SpeciesForm({
+  existing,
+  onDone,
+  renderLayout,
+}: {
+  existing?: SpeciesView;
+  onDone?: () => void;
+  renderLayout?: (body: ReactNode, actions: ReactNode) => ReactNode;
+}) {
   const save = useSaveSpecies(existing?.id);
   const navigate = useNavigate();
   const idFor = (d: Draft) => existing?.id ?? slugify(d.common);
@@ -251,6 +269,7 @@ function SpeciesForm({ existing, onDone }: { existing?: SpeciesView; onDone?: ()
   return (
     <SaveForm
       initial={toDraft(existing)}
+      renderLayout={renderLayout}
       canSubmit={(d) => toSpecies(d, idFor(d)).success}
       onSave={(d) => save.mutateAsync(toSpecies(d, idFor(d)).data!)}
       onSaved={(v) => {
@@ -262,26 +281,30 @@ function SpeciesForm({ existing, onDone }: { existing?: SpeciesView; onDone?: ()
         const firstIssue = parsed.success ? null : parsed.error.issues[0];
         return (
           <>
-            <TextField
-              label={strings.species.commonName}
-              value={d.common}
-              onChange={(common) => set({ ...d, common })}
-            />
-            <TextField label={strings.species.latinName} value={d.latin} onChange={(latin) => set({ ...d, latin })} />
+            <div className="form-grid-2">
+              <TextField
+                label={strings.species.commonName}
+                value={d.common}
+                onChange={(common) => set({ ...d, common })}
+              />
+              <TextField label={strings.species.latinName} value={d.latin} onChange={(latin) => set({ ...d, latin })} />
+            </div>
             <IconPicker value={d.icon} onChange={(icon) => set({ ...d, icon })} />
-            <NumberField
-              label={strings.species.seedLife}
-              hint={strings.species.seedLifeHint}
-              value={d.seedLife}
-              onChange={(seedLife) => set({ ...d, seedLife })}
-            />
-            <SelectField label={strings.species.kind} value={d.kind} onChange={(kind) => set({ ...d, kind })}>
-              {SPECIES_KINDS.map((k) => (
-                <option key={k} value={k}>
-                  {strings.species.kinds[k]}
-                </option>
-              ))}
-            </SelectField>
+            <div className="form-grid-2">
+              <SelectField label={strings.species.kind} value={d.kind} onChange={(kind) => set({ ...d, kind })}>
+                {SPECIES_KINDS.map((k) => (
+                  <option key={k} value={k}>
+                    {strings.species.kinds[k]}
+                  </option>
+                ))}
+              </SelectField>
+              <NumberField
+                label={strings.species.seedLife}
+                hint={strings.species.seedLifeHint}
+                value={d.seedLife}
+                onChange={(seedLife) => set({ ...d, seedLife })}
+              />
+            </div>
             <fieldset className="fieldset">
               <legend>{strings.species.stages}</legend>
               {SPECIES_STAGES.map((stage) => (

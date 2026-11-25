@@ -3,14 +3,14 @@ import { useParams } from "react-router";
 import { useBatches, usePatchVessel, useVessel } from "../api/propagationQueries";
 import { useLocations, usePlants, useSpeciesIcons, useSpeciesList } from "../api/queries";
 import { useSingleFlight } from "../api/singleFlight";
-import { BatchForm, BatchRow } from "../components/BatchParts";
+import { BatchRow, BatchSheet } from "../components/BatchParts";
 import { CareTiles } from "../components/care/CareTiles";
 import { RemindersList } from "../components/care/RemindersList";
 import { ScopeHistory } from "../components/care/ScopeHistory";
 import { SelectField, TextField } from "../components/fields";
 import { Icon } from "../components/icons";
 import { Card, GroupHeader, Row, TopBar } from "../components/kit";
-import { PhotoInput } from "../components/PhotoInput";
+import { PhotoSheet } from "../components/PhotoInput";
 import { PlantIcon } from "../components/PlantIcon";
 import { errorText, SaveForm } from "../components/SaveForm";
 import { Sheet } from "../components/Sheet";
@@ -159,15 +159,15 @@ export function Vessel() {
           </div>
         </>
       )}
-      <Sheet open={sheet === "batch"} title={strings.propagation.newBatch} sub={v.name} onClose={() => setSheet(null)}>
-        {sheet === "batch" && <BatchForm vessels={[v]} vesselId={v.id} onDone={() => setSheet(null)} />}
-      </Sheet>
-      <Sheet open={sheet === "edit"} title={strings.propagation.editTitle} sub={v.name} onClose={() => setSheet(null)}>
-        {sheet === "edit" && <EditVessel v={v} onDone={() => setSheet(null)} />}
-      </Sheet>
-      <Sheet open={sheet === "photo"} title={strings.photo.title} sub={v.name} onClose={() => setSheet(null)}>
-        <PhotoInput ownerType="vessel" ownerId={v.id} onDone={() => setSheet(null)} />
-      </Sheet>
+      <BatchSheet open={sheet === "batch"} sub={v.name} vessels={[v]} vesselId={v.id} onClose={() => setSheet(null)} />
+      {sheet === "edit" && <EditVessel v={v} onDone={() => setSheet(null)} />}
+      <PhotoSheet
+        open={sheet === "photo"}
+        sub={v.name}
+        ownerType="vessel"
+        ownerId={v.id}
+        onClose={() => setSheet(null)}
+      />
     </section>
   );
 }
@@ -181,6 +181,11 @@ function EditVessel({ v, onDone }: { v: { id: string; name: string; location_id:
       canSubmit={(d) => d.name.trim() !== ""}
       onSave={(d) => patch.mutateAsync({ name: d.name.trim(), location_id: d.room })}
       onSaved={onDone}
+      renderLayout={(body, footer) => (
+        <Sheet open title={strings.propagation.editTitle} sub={v.name} onClose={onDone} footer={footer}>
+          {body}
+        </Sheet>
+      )}
       render={(d, set) => (
         <>
           <TextField label={strings.propagation.vesselName} value={d.name} onChange={(name) => set({ ...d, name })} />

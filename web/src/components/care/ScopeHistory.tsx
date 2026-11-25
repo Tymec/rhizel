@@ -2,8 +2,7 @@ import { useState } from "react";
 import { useScopeTimeline } from "../../api/careQueries";
 import { strings } from "../../strings";
 import { Card } from "../kit";
-import { PhotoInput } from "../PhotoInput";
-import { Sheet } from "../Sheet";
+import { PhotoSheet } from "../PhotoInput";
 import { TimelineList } from "../Timeline";
 
 type ScopeRef = { type: "system" | "vessel"; id: string; name: string };
@@ -53,9 +52,13 @@ export function PhotoStrip({ scope }: { scope: ScopeRef }) {
           ))}
         </div>
       )}
-      <Sheet open={adding} title={strings.photo.title} sub={scope.name} onClose={() => setAdding(false)}>
-        {adding && <PhotoInput ownerType={scope.type} ownerId={scope.id} onDone={() => setAdding(false)} />}
-      </Sheet>
+      <PhotoSheet
+        open={adding}
+        sub={scope.name}
+        ownerType={scope.type}
+        ownerId={scope.id}
+        onClose={() => setAdding(false)}
+      />
     </section>
   );
 }
