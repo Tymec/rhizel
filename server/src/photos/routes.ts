@@ -108,19 +108,22 @@ export const photoRoutes: FastifyPluginAsyncZod = async (app) => {
     if (!data || data.length === 0) throw invalid("Choose a photo");
     const bytes: Buffer = data;
     const { owner_type, owner_id, caption, taken_at } = parsed.data;
-    if (!(await ownerExists(db, owner_type, owner_id))) throw invalid("That photo's owner doesn't exist");
+    // Outside the transaction: resizing can take a moment and shouldn't hold a connection and the key's lock.
+    // (A resend that gets the stored answer resizes for nothing; that's rare.)
+    const img = await processImage(bytes);
 
     // The files are written inside the idempotent part, so a resend that gets the stored answer makes none. If the
     // outer transaction fails after they're written (storing the key), they go too.
     const written: string[] = [];
     try {
-      return await withIdempotency(db, req, reply, 201, (ex) => addPhoto(ex, written));
+      return await withIdempotency(db, req, reply, 201, (ex) => addPhoto(ex, written), { at: taken_at });
     } catch (err) {
       await removePhotoFiles(root, written);
       throw err;
     }
     async function addPhoto(ex: Db | Tx, written: string[]) {
-      const img = await processImage(bytes);
+      // Inside: a resend whose owner is gone by now still gets the stored answer.
+      if (!(await ownerExists(ex, owner_type, owner_id))) throw invalid("That photo's owner doesn't exist");
       const id = crypto.randomUUID();
       const now = new Date();
       const dir = `${now.getUTCFullYear()}/${String(now.getUTCMonth() + 1).padStart(2, "0")}`;

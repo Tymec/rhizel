@@ -271,7 +271,8 @@ async function assertNotDoneSince(tx: Executor, config: Config, found: Found, id
         and(
           eq(activity.targetType, src.scopeType),
           eq(activity.targetId, src.scopeId),
-          gt(activity.time, new Date(seenAt)),
+          // A phone clock running ahead can't hide a done that happened before now.
+          gt(activity.time, new Date(Math.min(Date.parse(seenAt), Date.now()))),
           or(
             and(inArray(activity.action, ["task.done", "care.log"]), sql`${activity.data}->>'kind' = ${kind}`),
             kind === "reading" ? eq(activity.action, "reading.add") : sql`false`,

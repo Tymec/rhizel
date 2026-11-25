@@ -12,7 +12,7 @@ import { JOURNAL_PURGE, withActor } from "../activity/context.js";
 import { changes, placeOf, record } from "../activity/record.js";
 import type { Db, Executor, Tx } from "../db/client.js";
 import { harvest, healthIssue, healthScore, journalEntry, plant, treatment } from "../db/schema.js";
-import { ConflictError, HttpError, NotFoundError } from "../errors.js";
+import { ConflictError, HttpError, isUniqueViolation, NotFoundError } from "../errors.js";
 import { deleteOwnedPhotos, removePhotoFiles } from "../photos/store.js";
 
 /** When it happened: the given time (a queued write keeps when it was made), never later than now. */
@@ -402,7 +402,12 @@ export async function addJournal(
     const [row] = await tx
       .insert(journalEntry)
       .values({ ...(input.id ? { id: input.id } : {}), plantId, time: when(input.at), text: input.text })
-      .returning({ id: journalEntry.id });
+      .returning({ id: journalEntry.id })
+      .catch((err: unknown) => {
+        // Two notes racing for one client id: the second is told, not a server error.
+        if (isUniqueViolation(err, "journal_entry_pkey")) throw new ConflictError("That note already exists");
+        throw err;
+      });
     await record(tx, {
       action: "journal.add",
       ...at,

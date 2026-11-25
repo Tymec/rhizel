@@ -3,6 +3,7 @@ import { eq, sql } from "drizzle-orm";
 import { plantHome } from "../care/logs.js";
 import type { Executor } from "../db/client.js";
 import { activity, location, rack, seedBatch, system, vessel } from "../db/schema.js";
+import { currentQueuedAt } from "../offline/idempotency.js";
 import { currentActor } from "./context.js";
 
 export type Ref = { type: string; id: string; label: string };
@@ -23,6 +24,9 @@ export type ActivityInput = {
 export async function record(ex: Executor, e: ActivityInput): Promise<string> {
   const actor = currentActor();
   if (!actor) throw new Error("activity: no actor");
+  // A change made offline and synced later: the log can say "logged offline at 14:02".
+  const late = currentQueuedAt();
+  if (late) e = { ...e, data: { ...(e.data ?? {}), queued_at: late } };
   const [row] = await ex
     .insert(activity)
     .values({

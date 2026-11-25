@@ -79,7 +79,7 @@ reply got lost; a page that pretends to be live when it's from yesterday.
   (`completeTask`, `logReadingWithChecks`, `addJournal`) are changed to take a `tx`; the photo route keeps writing
   its files first (an orphan file on a refused key is removed). *(Builder check: `record()` runs several times per
   transaction, so it can't be where the key is stored.)*
-- Keys older than 30 days are deleted by the scheduler tick (daily). Requests without the header behave as today.
+- Keys older than 30 days are deleted by the scheduler tick (at most once an hour). Requests without the header behave as today.
 - A key reused for another route answers 422 "That key was used for something else".
 
 ## Conflicts
@@ -117,7 +117,7 @@ reply got lost; a page that pretends to be live when it's from yesterday.
 
 - Server: same key twice → one row and the same answer; concurrent same key → one row; key reused on another route →
   422; key stored only when the write commits (a refused write stores nothing, so a fixed retry can go through);
-  `If-Task-Due` mismatch → 409 with the who/when sentence and nothing written; cleanup after 30 days; future `at`
+  a task done after `seen_at` → 409 with the who/when sentence and nothing written; cleanup after 30 days; future `at`
   capped.
 - Web: offline log → shows at once with the mark → online → sent once with the key → mark gone; a lost reply then a
   resend → one entry (server mock answers the stored body); a 409 → failed entry with the sentence, Discard removes
