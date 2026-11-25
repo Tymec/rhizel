@@ -28,6 +28,7 @@ updates:
       - dependency-name: "react-router"
         update-types: ["version-update:semver-major"]
 
+  # Majors of images and actions arrive as their own PRs, like npm, so one break can't block the rest.
   - package-ecosystem: "docker"
     directory: "/"
     schedule:
@@ -36,6 +37,7 @@ updates:
     groups:
       docker:
         applies-to: version-updates
+        update-types: ["minor", "patch"]
         patterns:
           - "*"
     ignore:
@@ -51,6 +53,7 @@ updates:
     groups:
       docker-compose:
         applies-to: version-updates
+        update-types: ["minor", "patch"]
         patterns:
           - "*"
 
@@ -62,5 +65,6 @@ updates:
     groups:
       actions:
         applies-to: version-updates
+        update-types: ["minor", "patch"]
         patterns:
           - "*"
