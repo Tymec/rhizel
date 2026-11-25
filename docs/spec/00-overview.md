@@ -66,6 +66,7 @@ Phase 1 (M4) is a handful of static T1 systems with no water movers: typically D
 |---|---|---|
 | `rack` | Leak trays + floor sensor, buzzer, room climate, light dimming, **safety bus master**, proxy for the smart plugs | No |
 | `unit` | One reservoir's sensors: pH, EC (→ TDS), water temp, level | No |
+| `pot` | Battery node on one passive pot (soil, hydroculture, Kratky, water culture): moisture or a level float, water temp, climate, light (01 §2a) | No |
 | `satellite` | Level and leak only, for RDWC buckets or tower top tanks | No |
 | `circulator` | Pump + flow + level for tower, NFT and RDWC loops (often merged into a `unit`) | **Yes** |
 | `doser` *(addon)* | N peristaltic channels | **Yes** (ml-scale) |
@@ -80,7 +81,7 @@ Phase 1 (M4) is a handful of static T1 systems with no water movers: typically D
 
 | # | Decision | Chosen | Why |
 |---|---|---|---|
-| D1 | Node topology | Per-reservoir nodes + one rack node per rack + addon nodes | Shared things have exactly one owner. Modular. |
+| D1 | Node topology | Per-reservoir nodes + one rack node per rack + addon nodes, plus battery pot nodes on passive pots | Shared things have exactly one owner. Modular. |
 | D2 | Firmware | Custom C++, PlatformIO, Arduino-ESP32 core | Full control over protocol, safety and calibration |
 | D3 | Server stack | TypeScript end to end (Fastify, MQTT.js, React; react-three-fiber in the 3D plugin) | One language, shared protocol types |
 | D4 | TDS | Computed from EC | A "TDS meter" is an EC meter |
@@ -100,6 +101,7 @@ Phase 1 (M4) is a handful of static T1 systems with no water movers: typically D
 | D18 | Plants & places | **Plants are first-class records** (origin, stages, placements, photos, health, harvests), placed in a site or a propagation vessel over time. A **Location (room)** sits above racks and free-standing systems. Soil and water plants are system types (`soil_pot`, `water_culture`). | Full per-plant history and telemetry, and one place for every plant in the home (07 §1, §1b) |
 | D19 | Build order | **App first** (plants, rooms, propagation, care tasks, manual logs), then nodes and addons plugged in one by one (milestone MA, 05) | The plants exist today; the nodes are months away. Using the app early exposes spec problems. |
 | D20 | Species data | Built-in species files in the repo + user-made species and edits in the DB. Online databases maybe later. | Tens of species, not thousands. Hydro targets aren't in houseplant databases. |
+| D21 | Node hardware | **One core board** (ESP32-S3, ports, status light, optional battery) used by every role, plus a **carrier board per role** (01 §1a). Pot nodes are a core on battery; level floats there, XKC-Y25 on unit nodes. | One board made in quantity; new sensors plug into standard ports instead of needing a new board. |
 
 ## 6. Spec index
 [01 Hardware](01-hardware.md) · [02 Firmware](02-firmware.md) · [03 MQTT protocol](03-mqtt-protocol.md) · [04 Server](04-server.md) · [05 Roadmap](05-roadmap.md) · [06 Water safety](06-water-safety.md) · [07 System model & addons](07-system-model.md)

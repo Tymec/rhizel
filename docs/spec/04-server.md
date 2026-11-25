@@ -103,7 +103,7 @@ system_log(id, system_id, time, kind: override_changed|status_changed|layout_cha
 ## 4. Targets & alerting
 
 - Per-reservoir `min`/`max`, optional warn band, `min_duration_s` (default 10 min for chemistry, 0 for safety), and 5% hysteresis.
-- Built-in alerts: everything from WS-ALR-*, plus `node_offline`, `stale_entity`, `uncalibrated`, `calibration_due` (pH > 21 days), `probe_slope_low`, `pen_mismatch`, `air_pump_not_running`, `flow_fault`, `level_low`, `level_critical`, `suspected_leak` (WS-DET-05), `sensor_test_due` (WS-VER-02), `config_out_of_sync`, `cap_reached`, `job_failed`, `tank_empty/full`, `maintenance_expiring` (5 min before, with an "Extend 30 min" action; WS-MNT-03).
+- Built-in alerts: everything from WS-ALR-*, plus `node_offline` (for a battery node: nothing heard for **2 × `report_s` + 5 min**, since it sleeps between reports), `battery_low` (20 %), `stale_entity` (staleness also scales with `report_s` on battery nodes), `uncalibrated`, `calibration_due` (pH > 21 days), `probe_slope_low`, `pen_mismatch`, `air_pump_not_running`, `flow_fault`, `level_low`, `level_critical`, `suspected_leak` (WS-DET-05), `sensor_test_due` (WS-VER-02), `config_out_of_sync` (for a battery node only once a wake has passed without the matching `reported` rev; until then the app shows "applies at the next wake, about HH:MM"), `cap_reached`, `job_failed`, `tank_empty/full`, `maintenance_expiring` (5 min before, with an "Extend 30 min" action; WS-MNT-03).
 - Severities: `info`, `warning`, `critical`. Critical alerts ignore quiet hours and re-notify until acked.
 
 ### Default species profiles (starting points — tune per plant)
@@ -146,6 +146,7 @@ Tells the user **what to do and when** for every reservoir, plant and node. It a
 |---|---|
 | `dwc` with a node | Sensor-driven refill and pH/EC tasks. Change every 14 d. Calibrate every 21 d. Clean the air stones between grows. **While any plant placed in this reservoir is at the `seedling` stage:** check the level every 2 d, because the fixed level sensors sit at the established-plant marks and don't see a drop from SEEDLING to NORMAL (01 §2). |
 | `dwc` before its node exists | Check the level and pH/EC every 3 d. Change every 14 d. |
+| `soil_pot` / `hydroculture` / `kratky` / `water_culture` with a pot node | The node's reading makes the task due instead of the interval (01 §2a): water when dry, refill 2–3 d after MIN, refill when the roots-dry float drops, top up at the top-up float. The interval stays as a fallback while the node is offline or its binding hasn't passed WS-VER-01b. Everything else as below. |
 | `kratky` | Check the level weekly. Top up **only to the mark below the net pot**, never to full once the roots have an air zone. Full change/flush every 4–6 weeks. |
 | `hydroculture` | Check the indicator every 5–7 d. At MIN, a two-step task: **wait 2–3 d → refill to OPT**. Flush every 4–6 weeks. |
 | `soil_pot` | Water every N days (species default, then learned from logged waterings). Fertilize every N weeks in the growing season. Check for pests every 2 weeks. Repot, prune, clean and wipe leaves: logged when done, **no reminder** by default. |
