@@ -243,6 +243,8 @@ export const seedBatch = pgTable(
     packetId: uuid("packet_id").references(() => seedPacket.id),
     /** Seeds this batch took from its packet's exact count: all it can ever give back. */
     packetTaken: integer("packet_taken").notNull().default(0),
+    /** Linked to its packet after sowing (batches from before packets): only these can be unlinked. */
+    packetLinkedLater: boolean("packet_linked_later").notNull().default(false),
     createdAt: createdAt(),
   },
   (t) => [

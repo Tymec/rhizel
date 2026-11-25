@@ -26,6 +26,7 @@ type Packet = {
   hint: string | null;
   germination_rate: number | null;
   batches: number;
+  counted_batches: number;
 };
 const today = new Date().toISOString().slice(0, 10);
 const yearsAgo = (y: number, months = 0) => {
@@ -272,6 +273,29 @@ describe("batches sown before packets", () => {
     expect(message(res)).toBe("This packet is a different species");
   });
 
+  it("won't unlink a batch sown from an approximate or unknown packet", async () => {
+    for (const kind of [
+      { count_kind: "approx", count: 50 },
+      { count_kind: "unknown", count: undefined },
+    ]) {
+      const p = await addPacket(kind);
+      const b = await sowOk(p.id, 2);
+      expect(b.packet_linked_later).toBe(false);
+      const res = await api("PATCH", `/api/seed-batches/${b.id}`, { packet_id: null });
+      expect(res.statusCode).toBe(400);
+      expect(message(res)).toBe("This batch was sown from the packet");
+    }
+  });
+
+  it("marks a later link, and refuses a free-text source sent with it", async () => {
+    const p = await addPacket();
+    const b = await oldBatch();
+    const both = await api("PATCH", `/api/seed-batches/${b.id}`, { packet_id: p.id, seed_source: "Shop" });
+    expect(both.statusCode).toBe(400);
+    expect(message(both)).toBe("The packet is this batch's source");
+    expect((await ok("PATCH", `/api/seed-batches/${b.id}`, { packet_id: p.id })).packet_linked_later).toBe(true);
+  });
+
   it("won't unlink a batch sown from the packet", async () => {
     const p = await addPacket();
     const b = await sowOk(p.id, 2);
@@ -353,6 +377,7 @@ describe("germination rate", () => {
     await ok("POST", `/api/seed-batches/${b.id}/counts`, { sprouted: 3, alive: 3 });
     const v = await getPacket(p.id);
     expect(v.germination_rate).toBeCloseTo(8 / 13);
+    expect(v).toMatchObject({ batches: 3, counted_batches: 2 });
     expect(v.batch_list).toHaveLength(3);
   });
 

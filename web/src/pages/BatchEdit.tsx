@@ -28,8 +28,8 @@ export function BatchEditForm({ b, onDone }: { b: BatchView; onDone: () => void 
   const patch = usePatchBatch(b.id);
   const today = useToday();
   const B = strings.batch;
-  // Only a batch that took no seeds can change its link (old batches, or one linked later).
-  const canLink = b.packet_taken === 0;
+  // Only a batch from before packets can be linked, and only such a link can be undone.
+  const canLink = !b.packet_id || b.packet_linked_later;
   const packets = usePackets({ include_used_up: true });
   const species = useSpeciesList();
   const common = (id: string) => species.data?.find((s) => s.id === id)?.names.common ?? id;

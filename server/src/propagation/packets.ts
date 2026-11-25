@@ -88,6 +88,7 @@ export async function toPacketViews(tx: Executor, rows: PacketRow[], today: stri
         ? counted.reduce((n, b) => n + (sproutedById.get(b.id) ?? 0), 0) / countedSown
         : null,
       batches: mine.length,
+      counted_batches: counted.length,
       hint: age.hint,
       keeps_until: age.keeps_until,
       photo_thumb: thumbById.get(r.id) ?? null,

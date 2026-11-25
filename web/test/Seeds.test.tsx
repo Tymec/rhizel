@@ -66,14 +66,16 @@ describe("Seeds tab", () => {
     seeds();
     await screen.findByText("Habanada");
     expect(screen.queryByText("Old Reaper")).toBeNull();
-    await userEvent.click(screen.getByRole("button", { name: S.showUsedUp }));
+    await userEvent.click(screen.getByRole("button", { name: S.showUsedUp(1) }));
     expect(await screen.findByText("Old Reaper")).toBeInTheDocument();
   });
 
-  it("says when there are no packets", async () => {
+  it("says when there are no packets, used up shown or not", async () => {
     setup({ "GET /api/packets": [] });
     seeds();
     expect(await screen.findByText(S.none)).toBeInTheDocument();
+    // Nothing used up either: no toggle to press.
+    expect(screen.queryByRole("button", { name: S.showUsedUp(0) })).toBeNull();
   });
 
   it("adds a packet from the header", async () => {
@@ -85,6 +87,9 @@ describe("Seeds tab", () => {
     await userEvent.type(within(dialog).getByLabelText(S.fields.cultivar), "Starfish");
     await userEvent.clear(within(dialog).getByLabelText(S.fields.countExact));
     await userEvent.type(within(dialog).getByLabelText(S.fields.countExact), "5");
+    // No species is picked for you: a wrong one can't be changed once something is sown.
+    expect(within(dialog).getByRole("button", { name: S.save })).toBeDisabled();
+    await userEvent.selectOptions(within(dialog).getByLabelText(S.fields.species), "capsicum-chinense");
     await userEvent.click(within(dialog).getByRole("button", { name: S.save }));
     await vi.waitFor(() =>
       expect(calls.find((c) => c.method === "POST")?.body).toMatchObject({

@@ -54,7 +54,7 @@ export function Packet() {
         {p.germination_rate !== null && (
           <div className="card packet-stat">
             <b>{strings.propagation.percent(p.germination_rate)}</b>
-            <span className="muted small">{S.cameUp(p.batches)}</span>
+            <span className="muted small">{S.cameUp(p.counted_batches)}</span>
           </div>
         )}
       </div>
@@ -74,7 +74,7 @@ export function Packet() {
           <Card>
             {p.batch_list.map((b) => {
               const sprouted = Math.max(0, ...b.counts.map((c) => c.sprouted));
-              const later = b.packet_taken === 0 && p.count_kind === "exact";
+              const later = b.packet_linked_later;
               return (
                 <Row
                   key={b.id}

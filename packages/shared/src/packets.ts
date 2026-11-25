@@ -78,6 +78,8 @@ export type PacketView = {
   used_up_at: string | null;
   germination_rate: number | null;
   batches: number;
+  /** Batches with at least one count: the ones the germination rate comes from. */
+  counted_batches: number;
   hint: PacketHint;
   keeps_until: string | null;
   photo_thumb: string | null;

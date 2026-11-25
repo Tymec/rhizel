@@ -108,5 +108,7 @@ export type BatchView = {
   packet_id: string | null;
   /** Seeds this batch took from its packet's exact count (0 when linked later or from a non-exact packet). */
   packet_taken: number;
+  /** Linked to its packet after sowing (a batch from before packets); only such a link can be undone. */
+  packet_linked_later: boolean;
   packet: { id: string; name: string } | null;
 };

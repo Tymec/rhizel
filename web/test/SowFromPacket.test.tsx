@@ -70,6 +70,8 @@ describe("sowing from a packet", () => {
     });
     const dialog = await openForm();
     await userEvent.click(await within(dialog).findByRole("radio", { name: strings.batch.newPacket }));
+    expect(within(dialog).getByRole("button", { name: strings.packets.saveCompact })).toBeDisabled();
+    await userEvent.selectOptions(within(dialog).getByLabelText(strings.packets.fields.species), "capsicum-chinense");
     await userEvent.type(within(dialog).getByLabelText(strings.packets.fields.cultivar), "Shop pepper");
     await userEvent.click(within(dialog).getByRole("button", { name: strings.packets.saveCompact }));
     await vi.waitFor(() =>
@@ -104,9 +106,10 @@ describe("editing a batch's packet", () => {
     );
   });
 
-  it("hides the source and the link for a batch sown from a packet", async () => {
+  it("hides the source and the link for a batch sown from a packet, whatever it took", async () => {
     setup();
-    edit({ packet_id: PACKET_ID, packet_taken: 6, packet: { id: PACKET_ID, name: "Habanada" } });
+    // Sown from an "about" packet: took no seeds, still not unlinkable.
+    edit({ packet_id: PACKET_ID, packet_taken: 0, packet: { id: PACKET_ID, name: "Habanada" } });
     await screen.findByLabelText(strings.batch.sownCount);
     expect(screen.queryByLabelText(strings.batch.seedSource)).toBeNull();
     expect(screen.queryByLabelText(strings.batch.linkPacket)).toBeNull();

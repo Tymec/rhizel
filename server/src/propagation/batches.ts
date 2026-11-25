@@ -91,6 +91,7 @@ export async function toBatchViews(tx: Executor, rows: BatchRow[], tz = "UTC"): 
           : null,
       packet_id: r.packetId,
       packet_taken: r.packetTaken,
+      packet_linked_later: r.packetLinkedLater,
       packet: r.packetId ? { id: r.packetId, name: packetName.get(r.packetId) ?? "" } : null,
     };
   });
@@ -181,7 +182,7 @@ export async function patchBatch(db: Db, id: string, input: SeedBatchPatch, tz =
     if (after.first_sprout_on && after.first_sprout_on < after.sown_at)
       throw invalid("The first sprout can't be before sowing");
     const seeds = await packetChanges(tx, old, input, after.sown_count);
-    if (old.packetId && input.packet_id !== null && input.seed_source != null)
+    if ((old.packetId || input.packet_id) && input.packet_id !== null && input.seed_source != null)
       throw invalid("The packet is this batch's source");
     const [row] = await tx
       .update(seedBatch)
@@ -194,6 +195,7 @@ export async function patchBatch(db: Db, id: string, input: SeedBatchPatch, tz =
         firstSproutOn: after.first_sprout_on,
         packetId: seeds.packetId,
         packetTaken: seeds.taken,
+        packetLinkedLater: seeds.linkedLater,
       })
       .where(eq(seedBatch.id, id))
       .returning();
@@ -240,32 +242,45 @@ async function packetChanges(
 ): Promise<{
   packetId: string | null;
   taken: number;
+  linkedLater: boolean;
   count: { packetId: string; change: { before: number | null; after: number | null } } | null;
 }> {
   // Link or unlink.
   if (input.packet_id !== undefined && input.packet_id !== old.packetId) {
     if (input.packet_id === null) {
-      if (old.packetTaken > 0) throw invalid("This batch was sown from the packet");
+      // Only a link made after sowing can be undone; a batch sown from the packet keeps it (whatever its count kind).
+      if (!old.packetLinkedLater) throw invalid("This batch was sown from the packet");
       await lockPacket(tx, old.packetId!);
-      return { packetId: null, taken: 0, count: null };
+      return { packetId: null, taken: 0, linkedLater: false, count: null };
     }
     if (old.packetId) throw invalid("This batch already has a packet");
     const p = await lockPacket(tx, input.packet_id);
     if (p.speciesId !== old.speciesId) throw invalid("This packet is a different species");
-    return { packetId: p.id, taken: 0, count: null };
+    return { packetId: p.id, taken: 0, linkedLater: true, count: null };
   }
   if (!old.packetId || sownCount === old.sownCount)
-    return { packetId: old.packetId, taken: old.packetTaken, count: null };
+    return { packetId: old.packetId, taken: old.packetTaken, linkedLater: old.packetLinkedLater, count: null };
   const p = await lockPacket(tx, old.packetId);
-  if (p.countKind !== "exact") return { packetId: p.id, taken: old.packetTaken, count: null };
+  if (p.countKind !== "exact")
+    return { packetId: p.id, taken: old.packetTaken, linkedLater: old.packetLinkedLater, count: null };
   if (sownCount > old.sownCount) {
     const t = await takeSeeds(tx, p, sownCount - old.sownCount);
-    return { packetId: p.id, taken: old.packetTaken + t.taken, count: { packetId: p.id, change: t } };
+    return {
+      packetId: p.id,
+      taken: old.packetTaken + t.taken,
+      linkedLater: old.packetLinkedLater,
+      count: { packetId: p.id, change: t },
+    };
   }
   const back = Math.min(old.sownCount - sownCount, old.packetTaken);
-  if (back === 0) return { packetId: p.id, taken: old.packetTaken, count: null };
+  if (back === 0) return { packetId: p.id, taken: old.packetTaken, linkedLater: old.packetLinkedLater, count: null };
   const g = await giveSeeds(tx, p, back);
-  return { packetId: p.id, taken: old.packetTaken - back, count: { packetId: p.id, change: g } };
+  return {
+    packetId: p.id,
+    taken: old.packetTaken - back,
+    linkedLater: old.packetLinkedLater,
+    count: { packetId: p.id, change: g },
+  };
 }
 
 export async function setBatchStatus(db: Db, id: string, status: BatchStatus, tz = "UTC"): Promise<BatchView> {

@@ -25,7 +25,7 @@ export const packets = {
     addTitle: "Add seed packet",
     editTitle: "Edit packet",
     none: "No seed packets yet. Add the ones in your drawer.",
-    showUsedUp: "Show used up",
+    showUsedUp: (n: number) => `Show used up (${n})`,
     hideUsedUp: "Hide used up",
     usedUpGroup: "Used up",
     summary: (packets: number, soon: number) =>
@@ -42,6 +42,7 @@ export const packets = {
     rate: (r: number) => `${Math.round(r * 100)}% came up`,
     fields: {
       species: "Species",
+      chooseSpecies: "Choose a species",
       cultivar: "Cultivar",
       source: "Where from",
       packed: "Packed",

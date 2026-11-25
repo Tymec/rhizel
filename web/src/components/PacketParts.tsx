@@ -5,7 +5,7 @@ import { strings } from "../strings";
 import { useToday } from "./care/careWords";
 import { DateField } from "./DateField";
 import { NumberField, num, SelectField, str, TextArea, TextField } from "./fields";
-import { Badge, Row, Segmented } from "./kit";
+import { Badge, Row } from "./kit";
 import { PlantIcon } from "./PlantIcon";
 import { SaveForm } from "./SaveForm";
 
@@ -123,7 +123,8 @@ export function PacketForm({
     count: str(packet?.count),
     notes: packet?.notes ?? "",
   };
-  const speciesOf = (d: Values) => d.species || species.data?.[0]?.id || "";
+  // No species is picked for the grower: a wrong one can't be changed once something is sown from the packet.
+  const speciesOf = (d: Values) => d.species;
   const countOk = (d: Values) => d.kind === "unknown" || (num(d.count) !== undefined && Number.isInteger(num(d.count)));
   return (
     <SaveForm
@@ -165,6 +166,11 @@ export function PacketForm({
             onChange={(sp) => set({ ...d, species: sp })}
             disabled={!!packet && packet.batches > 0}
           >
+            {!d.species && (
+              <option value="" disabled>
+                {S.fields.chooseSpecies}
+              </option>
+            )}
             {species.data?.map((s) => (
               <option key={s.id} value={s.id}>
                 {s.names.common}
@@ -191,15 +197,23 @@ export function PacketForm({
               />
             </>
           )}
-          <div className="field">
-            <span className="field-label">{S.fields.howMany}</span>
-            <Segmented
-              label={S.fields.howMany}
-              value={d.kind}
-              options={(["exact", "approx", "unknown"] as const).map((k) => ({ value: k, label: S.kinds[k] }))}
-              onChange={(kind) => set({ ...d, kind })}
-            />
-          </div>
+          <fieldset className="field segmented-field">
+            <legend className="field-label">{S.fields.howMany}</legend>
+            <div className="segmented">
+              {(["exact", "approx", "unknown"] as const).map((k) => (
+                <label key={k} className="segmented-option">
+                  <input
+                    type="radio"
+                    className="visually-hidden"
+                    name="count-kind"
+                    checked={d.kind === k}
+                    onChange={() => set({ ...d, kind: k })}
+                  />
+                  <span>{S.kinds[k]}</span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
           {d.kind !== "unknown" && (
             <NumberField
               label={d.kind === "exact" ? S.fields.countExact : S.fields.countApprox}

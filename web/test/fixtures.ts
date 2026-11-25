@@ -126,6 +126,7 @@ export const batch = (over: Record<string, unknown> = {}) => ({
   days_to_first_sprout: 7,
   packet_id: null,
   packet_taken: 0,
+  packet_linked_later: false,
   packet: null,
   ...over,
 });
@@ -146,6 +147,7 @@ export const packet = (over: Record<string, unknown> = {}) => ({
   used_up_at: null,
   germination_rate: null,
   batches: 0,
+  counted_batches: 0,
   hint: null,
   keeps_until: "2028-03-01",
   photo_thumb: null,

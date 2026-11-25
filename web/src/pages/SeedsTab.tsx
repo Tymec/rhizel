@@ -17,7 +17,8 @@ const S = strings.packets;
  */
 export function SeedsTab() {
   const [usedUp, setUsedUp] = useState(false);
-  const packets = usePackets({ include_used_up: usedUp });
+  // Used-up packets come along (hidden until asked for), so the toggle can say how many there are.
+  const packets = usePackets({ include_used_up: true });
   const species = useSpeciesList();
   const wide = useWide();
   const common = (id: string) => species.data?.find((s) => s.id === id)?.names.common ?? id;
@@ -32,7 +33,7 @@ export function SeedsTab() {
 
   return (
     <>
-      {inUse.length === 0 && !usedUp && <p className="muted">{S.none}</p>}
+      {inUse.length === 0 && gone.length === 0 && <p className="muted">{S.none}</p>}
       {inUse.length > 0 &&
         (wide ? (
           <div className="stagger masonry">
@@ -64,9 +65,11 @@ export function SeedsTab() {
           </Card>
         </div>
       )}
-      <button type="button" className="link-button" onClick={() => setUsedUp((v) => !v)}>
-        {usedUp ? S.hideUsedUp : S.showUsedUp}
-      </button>
+      {gone.length > 0 && (
+        <button type="button" className="link-button" onClick={() => setUsedUp((v) => !v)}>
+          {usedUp ? S.hideUsedUp : S.showUsedUp(gone.length)}
+        </button>
+      )}
     </>
   );
 }
