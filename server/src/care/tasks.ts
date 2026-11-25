@@ -25,7 +25,7 @@ import { and, desc, eq, inArray, isNull, ne, or, sql } from "drizzle-orm";
 import { currentActor, inGroup, READING_CHECK, withActor } from "../activity/context.js";
 import { record } from "../activity/record.js";
 import type { Config } from "../config.js";
-import { type Db, type Executor, isUuid } from "../db/client.js";
+import { type Db, type Executor, isUuid, type Tx } from "../db/client.js";
 import {
   careRule,
   maintenance,
@@ -206,7 +206,7 @@ export async function createOneOffTask(
 }
 
 /** A manual reading and the target check it triggers, as one activity group (app and assistant alike). */
-export function logReadingWithChecks(db: Db, config: Config, input: ReadingInput) {
+export function logReadingWithChecks(db: Db | Tx, config: Config, input: ReadingInput) {
   return inGroup(randomUUID(), () =>
     db.transaction(async (tx) => {
       const r = await addReading(tx, input);
@@ -242,7 +242,7 @@ function assertOpen(found: Found): void {
 }
 
 export async function completeTask(
-  db: Db,
+  db: Db | Tx,
   config: Config,
   id: string,
   input: DoneInput,

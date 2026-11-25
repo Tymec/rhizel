@@ -7,11 +7,13 @@ import {
   ReadingInputSchema,
   RuleInputSchema,
   RulePatchSchema,
+  SkipSchema,
   SnoozeSchema,
 } from "@rhizel/shared";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { inGroup } from "../activity/context.js";
+import { withIdempotency } from "../offline/idempotency.js";
 import {
   addMaintenance,
   assertScope,
@@ -41,7 +43,7 @@ export const careRoutes: FastifyPluginAsyncZod = async (app) => {
   const { db } = app;
 
   app.post("/api/maintenance", { schema: { body: MaintenanceInputSchema } }, async (req, reply) =>
-    reply.code(201).send(await db.transaction((tx) => addMaintenance(tx, req.body))),
+    withIdempotency(db, req, reply, 201, (ex) => ex.transaction((tx) => addMaintenance(tx, req.body))),
   );
   app.get(
     "/api/maintenance",
@@ -59,7 +61,7 @@ export const careRoutes: FastifyPluginAsyncZod = async (app) => {
   });
 
   app.post("/api/readings", { schema: { body: ReadingInputSchema } }, async (req, reply) => {
-    return reply.code(201).send(await logReadingWithChecks(db, app.config, req.body));
+    return withIdempotency(db, req, reply, 201, (ex) => logReadingWithChecks(ex, app.config, req.body));
   });
   app.get("/api/readings/latest", { schema: { querystring: ScopeQuery } }, async (req) =>
     latestReadings(db, req.query.scope_type, req.query.scope_id),
@@ -97,16 +99,20 @@ export const careRoutes: FastifyPluginAsyncZod = async (app) => {
     async (req) => listTasks(db, app.config, { days: req.query.days }),
   );
   app.post("/api/tasks/:id/done", { schema: { params: TaskParams, body: DoneSchema } }, async (req, reply) =>
-    reply.code(201).send(await inGroup(randomUUID(), () => completeTask(db, app.config, req.params.id, req.body))),
+    withIdempotency(db, req, reply, 201, (ex) =>
+      inGroup(randomUUID(), () => completeTask(ex, app.config, req.params.id, req.body)),
+    ),
   );
-  app.post("/api/tasks/:id/snooze", { schema: { params: TaskParams, body: SnoozeSchema } }, async (req, reply) => {
-    await db.transaction((tx) => snoozeTask(tx, app.config, req.params.id, req.body.days));
-    return reply.code(204).send();
-  });
-  app.post("/api/tasks/:id/skip", { schema: { params: TaskParams } }, async (req, reply) => {
-    await db.transaction((tx) => skipTask(tx, req.params.id));
-    return reply.code(204).send();
-  });
+  app.post("/api/tasks/:id/snooze", { schema: { params: TaskParams, body: SnoozeSchema } }, async (req, reply) =>
+    withIdempotency(db, req, reply, 204, async (ex) => {
+      await ex.transaction((tx) => snoozeTask(tx, app.config, req.params.id, req.body.days));
+    }),
+  );
+  app.post("/api/tasks/:id/skip", { schema: { params: TaskParams, body: SkipSchema.nullish() } }, async (req, reply) =>
+    withIdempotency(db, req, reply, 204, async (ex) => {
+      await ex.transaction((tx) => skipTask(tx, req.params.id));
+    }),
+  );
   app.get("/api/care/summary", async () => careSummary(db, app.config));
   app.get("/api/systems/:id/targets", { schema: { params: IdParams } }, async (req) => {
     await assertScope(db, "system", req.params.id);

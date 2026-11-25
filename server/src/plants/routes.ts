@@ -18,6 +18,7 @@ import {
 } from "@rhizel/shared";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
+import { withIdempotency } from "../offline/idempotency.js";
 import { todayFor } from "../settings/service.js";
 import { commitImport, previewImport } from "./import.js";
 import {
@@ -123,7 +124,7 @@ export const plantRoutes: FastifyPluginAsyncZod = async (app) => {
   );
 
   app.post("/api/plants/:id/journal", { schema: { params: IdParams, body: JournalInputSchema } }, async (req, reply) =>
-    reply.code(201).send(await addJournal(db, req.params.id, req.body)),
+    withIdempotency(db, req, reply, 201, (ex) => addJournal(ex, req.params.id, req.body)),
   );
 
   // Editing and deleting single entries (for mistakes). Plants themselves are never deleted.

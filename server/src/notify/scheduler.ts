@@ -4,6 +4,7 @@ import { createDailyBackup } from "../backup/daily.js";
 import type { BackupLock } from "../backup/lock.js";
 import type { Config } from "../config.js";
 import type { Db } from "../db/client.js";
+import { cleanupIdempotencyKeys } from "../offline/idempotency.js";
 import { logSettled } from "../plants/recovery.js";
 import { pingHeartbeat, readHeartbeat } from "./channels.js";
 import { runDigest } from "./digest.js";
@@ -18,6 +19,7 @@ export function makeTick(deps: Deps): (now: Date) => Promise<void> {
   let checking = false;
   const dailyBackup = createDailyBackup(deps);
   let backingUp = false;
+  let lastKeyCleanup: number | null = null;
   return async (now) => {
     // A restore rewrites every table: nothing else runs until it's done (design: backup & restore).
     if (deps.lock.busy() === "restore") return;
@@ -53,6 +55,10 @@ export function makeTick(deps: Deps): (now: Date) => Promise<void> {
           .then((r) => r !== "skipped" && deps.log.info({ backup: r }, "daily backup"))
           .catch((err: Error) => deps.log.error({ err }, "daily backup failed"))
           .finally(() => (backingUp = false));
+      }
+      if (lastKeyCleanup === null || now.getTime() - lastKeyCleanup >= 3_600_000) {
+        lastKeyCleanup = now.getTime();
+        await cleanupIdempotencyKeys(deps.db, now);
       }
       await logSettled(deps.db, now);
       const r = await runDigest(deps.db, deps.config, now);

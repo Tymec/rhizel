@@ -10,7 +10,7 @@ import {
 import { and, asc, desc, eq, inArray, isNotNull, isNull, lt, sql } from "drizzle-orm";
 import { JOURNAL_PURGE, withActor } from "../activity/context.js";
 import { changes, placeOf, record } from "../activity/record.js";
-import type { Db, Executor } from "../db/client.js";
+import type { Db, Executor, Tx } from "../db/client.js";
 import { harvest, healthIssue, healthScore, journalEntry, plant, treatment } from "../db/schema.js";
 import { ConflictError, HttpError, NotFoundError } from "../errors.js";
 import { deleteOwnedPhotos, removePhotoFiles } from "../photos/store.js";
@@ -381,7 +381,7 @@ export async function listHealthScores(db: Db, plantId: string) {
 // ----------------------------------------------------------------------------------------- journal
 
 export async function addJournal(
-  db: Db,
+  db: Db | Tx,
   plantId: string,
   input: { at?: string; text: string },
 ): Promise<{ id: string }> {

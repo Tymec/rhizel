@@ -15,9 +15,10 @@ import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { changes, placeOf, record } from "../activity/record.js";
 import { scopeTarget } from "../care/logs.js";
-import type { Db, Executor } from "../db/client.js";
+import type { Db, Executor, Tx } from "../db/client.js";
 import { healthIssue, journalEntry, photo, plant, seedBatch, system, vessel } from "../db/schema.js";
 import { HttpError, NotFoundError } from "../errors.js";
+import { withIdempotency } from "../offline/idempotency.js";
 import { plantTarget } from "../plants/logs.js";
 import { PHOTO_MESSAGES, processImage } from "./process.js";
 import { removePhotoFiles } from "./store.js";
@@ -103,45 +104,58 @@ export const photoRoutes: FastifyPluginAsyncZod = async (app) => {
     if (!parsed.success)
       throw new HttpError(400, "invalid_input", "Say what the photo belongs to", parsed.error.issues);
     if (!data || data.length === 0) throw invalid("Choose a photo");
+    const bytes: Buffer = data;
     const { owner_type, owner_id, caption } = parsed.data;
     if (!(await ownerExists(db, owner_type, owner_id))) throw invalid("That photo's owner doesn't exist");
 
-    const img = await processImage(data);
-    const id = crypto.randomUUID();
-    const now = new Date();
-    const dir = `${now.getUTCFullYear()}/${String(now.getUTCMonth() + 1).padStart(2, "0")}`;
-    const file = `${dir}/${id}.jpg`;
-    const thumb = `${dir}/${id}.thumb.jpg`;
-    await writeAtomic(join(root, file), img.full);
-    await writeAtomic(join(root, thumb), img.thumb);
+    // The files are written inside the idempotent part, so a resend that gets the stored answer makes none. If the
+    // outer transaction fails after they're written (storing the key), they go too.
+    const written: string[] = [];
     try {
-      const row = await db.transaction(async (tx) => {
-        const [row] = await tx
-          .insert(photo)
-          .values({
-            id,
-            ownerType: owner_type,
-            ownerId: owner_id,
-            takenAt: img.taken_at ?? now,
-            file,
-            thumb,
-            width: img.width,
-            height: img.height,
-            caption: caption || null,
-          })
-          .returning();
-        await record(tx, {
-          action: "photo.add",
-          ...(await ownerTarget(tx, owner_type, owner_id)),
-          entry: { type: "photo", id },
-          data: { owner_type, caption: caption || null },
-        });
-        return row!;
-      });
-      return reply.code(201).send(photoView(row));
+      return await withIdempotency(db, req, reply, 201, (ex) => addPhoto(ex, written));
     } catch (err) {
-      await removePhotoFiles(root, [file, thumb]);
+      await removePhotoFiles(root, written);
       throw err;
+    }
+    async function addPhoto(ex: Db | Tx, written: string[]) {
+      const img = await processImage(bytes);
+      const id = crypto.randomUUID();
+      const now = new Date();
+      const dir = `${now.getUTCFullYear()}/${String(now.getUTCMonth() + 1).padStart(2, "0")}`;
+      const file = `${dir}/${id}.jpg`;
+      const thumb = `${dir}/${id}.thumb.jpg`;
+      written.push(file, thumb);
+      await writeAtomic(join(root, file), img.full);
+      await writeAtomic(join(root, thumb), img.thumb);
+      try {
+        const row = await ex.transaction(async (tx) => {
+          const [row] = await tx
+            .insert(photo)
+            .values({
+              id,
+              ownerType: owner_type,
+              ownerId: owner_id,
+              takenAt: img.taken_at ?? now,
+              file,
+              thumb,
+              width: img.width,
+              height: img.height,
+              caption: caption || null,
+            })
+            .returning();
+          await record(tx, {
+            action: "photo.add",
+            ...(await ownerTarget(tx, owner_type, owner_id)),
+            entry: { type: "photo", id },
+            data: { owner_type, caption: caption || null },
+          });
+          return row!;
+        });
+        return photoView(row);
+      } catch (err) {
+        await removePhotoFiles(root, [file, thumb]);
+        throw err;
+      }
     }
   });
 
