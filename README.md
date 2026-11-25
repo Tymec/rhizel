@@ -9,9 +9,9 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0-2f7d4f?style=flat-square&labelColor=191d1a" alt="License: AGPL-3.0" /></a>
 </p>
 
-**Rhizel** is a self-hosted web app for managing indoor plants: hydroponic systems, soil pots, water culture, and propagation. It is single-user and LAN-only, meant to run on a small home server behind your own reverse proxy and VPN, with no cloud services or accounts.
+**Rhizel** is a self-hosted web app for managing indoor plants: hydroponic systems, soil pots, water culture, and propagation. It is single-user and LAN-only, meant to run on a small `amd64` home server behind your own reverse proxy (with a VPN for remote access), with no cloud services or accounts.
 
-The web app is built and in daily use. Custom ESP32 sensor nodes, MQTT telemetry, and water-moving addons come next. If you are planning a physical grow setup, start with the [grow guides](docs/grow/README.md) or the [build template](docs/build-template.md).
+The web app is built and in daily use. Seed packet tracking comes next, followed by custom ESP32 sensor nodes, MQTT telemetry, and water-moving addons. If you are planning a physical grow setup, start with the [grow guides](docs/grow/README.md) or the [build template](docs/build-template.md).
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/preview-dark.svg" />
@@ -21,11 +21,11 @@ The web app is built and in daily use. Custom ESP32 sensor nodes, MQTT telemetry
 
 ## What it does today
 
-- **Rooms, racks & systems** — Group plants by room and rack across DWC, Kratky, hydroculture, soil pots, and water culture, with water-risk levels and leak-test tracking.
-- **Plants & propagation** — Follow each plant from seed batch or cutting through stages, moves, health issues, photos, and harvests, with built-in and custom species profiles.
+- **Rooms, racks & systems** — Plants organized by room and rack across DWC, Kratky, hydroculture, soil pots, and water culture, with water-risk levels and leak-test tracking.
+- **Plants & propagation** — Per-plant timelines from seed batch or cutting through stages, moves, health issues, photos, and harvests, with built-in and custom species profiles.
 - **Care & notifications** — Care schedules (including watering intervals learned from history) and manual pH, EC, and temperature readings that create follow-up tasks when values drift. Sends a daily digest via web push or [Apprise](https://github.com/caronc/apprise) with quiet hours, plus an optional external heartbeat check.
 - **Offline PWA & backups** — Installable PWA that stays readable offline and queues logs, tasks, and photos until you reconnect. Automatic nightly backups (database and photos) with in-app restore.
-- **Assistants (`/mcp`) & activity log** — Built-in MCP server with scoped, revocable keys so an assistant (e.g. Claude Code) can check what's due, log care, or create records. Safety-critical steps like leak tests require explicit confirmation, and every change is recorded in an append-only activity log.
+- **Assistants (`/mcp`) & activity log** — Built-in MCP server with scoped, revocable keys so an assistant (e.g. Claude Code) can check what's due, log care, or create records. Safety-critical and destructive actions (like leak tests or deleting records) require explicit confirmation, and every change is recorded in an append-only activity log.
 
 ## Hardware & water safety
 
@@ -35,7 +35,7 @@ The web app is built and in daily use. Custom ESP32 sensor nodes, MQTT telemetry
   <img alt="Rhizel overview: home server app today, modular ESP32 hardware and wired safety bus next" src="docs/assets/architecture-dark.svg" width="100%" />
 </picture>
 
-Hardware is built around modular ESP32 nodes over MQTT: rack nodes, per-reservoir sensor units, soil moisture nodes, and later dosing and drain/refill addons. Nodes describe their own capabilities so the server discovers them without hard-coding node types.
+Planned hardware is designed around modular ESP32 nodes over MQTT. Nodes will describe their own capabilities so the server discovers them without hard-coding node types.
 
 Because the setup lives inside a home, [**06-water-safety.md**](docs/spec/06-water-safety.md) overrides every other spec in this repo. Containment trays, local firmware caps, and a wired `< 100 ms` fail-safe safety bus stop pumps even when Wi-Fi, MQTT, or the server is down. The network can only make the system more conservative, never less.
 
@@ -48,8 +48,9 @@ Full milestone details and open questions are in [docs/spec/05-roadmap.md](docs/
 | **Plant app** | Rooms, racks, systems, plants, propagation, species, care schedules, web push & Apprise | Done |
 | **Assistants & audit** | Append-only activity log, scoped assistant keys, built-in `/mcp` endpoint | Done |
 | **Versioning, backups & offline** | Release notes & changelog, nightly backup & restore, offline PWA queue | Done |
-| **Software next** | Seed packet stash, cost & energy tracking | Next |
+| **Seed stash** | Seed packets linked to batches, remaining counts, germination rates | Next |
 | **ESP32 nodes** | Unit & rack nodes, MQTT protocol v1, simulated nodes, wired safety bus, soil moisture nodes | Planned |
+| **Costs & energy** | Per-plant and per-harvest spend, metered or estimated equipment power | Planned |
 | **API, plugins & 3D** | Keyed REST API, external plugins, Home Assistant MQTT bridge, 3D view plugin | Planned |
 | **Water-moving addons** | Auto top-off, circulating systems (tower, NFT, RDWC), volume sensing, 6-channel doser, drain/refill exchanger | Planned |
 
@@ -57,7 +58,7 @@ Full milestone details and open questions are in [docs/spec/05-roadmap.md](docs/
 
 ### Docker Compose
 
-Two containers (`db` running TimescaleDB and `server` serving the API and web UI) behind your own TLS-terminating reverse proxy. Idle memory is well under 200 MB (budget ~1.5 GB).
+Two containers (`db` running TimescaleDB and `server` serving the API and web UI) targeting `linux/amd64`, behind your own TLS-terminating reverse proxy. Idle memory is well under 200 MB (budget ~1.5 GB).
 
 ```sh
 cd deploy
@@ -76,8 +77,10 @@ mise install                  # Node 22 + pnpm 10
 pnpm install
 pnpm dev:db                   # TimescaleDB on localhost:55432
 cp .env.example .env          # set APP_PASSWORD_HASH (see deploy/README.md)
-pnpm dev                      # Fastify API + Vite web app
+pnpm dev                      # Fastify API (:8080) + Vite web UI (http://localhost:5173)
 ```
+
+Run `pnpm lint`, `pnpm -r typecheck`, and `pnpm -r test` before committing (server tests use Testcontainers and require Docker).
 
 **Releases & changelog:** Releases are `vX.Y.Z` tags, and the app displays [`CHANGELOG.md`](CHANGELOG.md) directly (its format is checked by a test). Add one plain line under `Coming next` for each user-visible change; `mise exec -- scripts/release.sh X.Y.Z` cuts the version, tags, pushes, and creates the GitHub release.
 
