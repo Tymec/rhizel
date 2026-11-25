@@ -8,7 +8,7 @@ import { CareTiles } from "../components/care/CareTiles";
 import { RemindersList } from "../components/care/RemindersList";
 import { ScopeHistory } from "../components/care/ScopeHistory";
 import { SelectField, TextField } from "../components/fields";
-import { Card, GroupHeader, PageTitle, Row, TopBar } from "../components/kit";
+import { Card, GroupHeader, Row, TopBar } from "../components/kit";
 import { PhotoInput } from "../components/PhotoInput";
 import { PlantIcon } from "../components/PlantIcon";
 import { errorText, SaveForm } from "../components/SaveForm";
@@ -37,10 +37,14 @@ export function Vessel() {
   return (
     <section className="page stack">
       <TopBar backTo="/propagation" backLabel={strings.pages.propagation} title={v.name} />
-      <PageTitle
-        title={v.name}
-        aside={`${strings.propagation.kinds[v.kind]} · ${strings.propagation.media[v.medium]}`}
-      />
+      <header className="page-head">
+        <div className="page-head-main">
+          <h1>{v.name}</h1>
+          <p className="muted">
+            {strings.propagation.kinds[v.kind]} · {strings.propagation.media[v.medium]}
+          </p>
+        </div>
+      </header>
       {active && <CareTiles scope={{ type: "vessel", id: v.id }} />}
       {active && (
         <div className="header-actions">
@@ -86,21 +90,23 @@ export function Vessel() {
       )}
       {active && <RemindersList scope={{ type: "vessel", id: v.id }} />}
       <ScopeHistory scope={{ type: "vessel", id: v.id, name: v.name }} />
-      <button type="button" className="button-soft" onClick={() => setSheet("edit")}>
-        {strings.propagation.edit}
-      </button>
-      {active && (
-        <button
-          type="button"
-          className="button-soft"
-          disabled={patch.isPending}
-          onClick={() =>
-            patch.mutate({ status: "archived" }, { onSuccess: () => toast.show(strings.plant.toasts.archived) })
-          }
-        >
-          {strings.propagation.archive}
+      <div className="header-actions">
+        <button type="button" className="button-soft" onClick={() => setSheet("edit")}>
+          {strings.propagation.edit}
         </button>
-      )}
+        {active && (
+          <button
+            type="button"
+            className="button-soft"
+            disabled={patch.isPending}
+            onClick={() =>
+              patch.mutate({ status: "archived" }, { onSuccess: () => toast.show(strings.plant.toasts.archived) })
+            }
+          >
+            {strings.propagation.archive}
+          </button>
+        )}
+      </div>
       <Sheet open={sheet === "batch"} title={strings.propagation.newBatch} sub={v.name} onClose={() => setSheet(null)}>
         {sheet === "batch" && <BatchForm vessels={[v]} vesselId={v.id} onDone={() => setSheet(null)} />}
       </Sheet>

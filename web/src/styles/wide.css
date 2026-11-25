@@ -227,6 +227,18 @@
     flex-wrap: wrap;
     gap: 10px;
   }
+  .shell-wide .wizard-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+  }
+  .shell-wide .wizard-actions > * {
+    width: fit-content;
+    min-height: 46px;
+    padding: 0 22px;
+    font-size: 15px;
+    border-radius: 12px;
+  }
   .room-foot .card {
     max-width: 480px;
   }

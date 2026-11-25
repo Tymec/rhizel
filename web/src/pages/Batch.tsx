@@ -4,7 +4,7 @@ import { Link, useParams } from "react-router";
 import { useBatch, useLogCount, useSetBatchStatus, useVessel } from "../api/propagationQueries";
 import { useSpeciesIcons, useSpeciesList } from "../api/queries";
 import { useSingleFlight } from "../api/singleFlight";
-import { Card, PageTitle, Row, TopBar } from "../components/kit";
+import { Card, Row, TopBar } from "../components/kit";
 import { PhotoInput } from "../components/PhotoInput";
 import { PlantIcon } from "../components/PlantIcon";
 import { errorText } from "../components/SaveForm";
@@ -41,7 +41,7 @@ export function Batch() {
       <header className="hero">
         <PlantIcon icon={iconOf(b.species_id)} size={72} label={common} />
         <div className="hero-main">
-          <PageTitle title={[common, b.cultivar].filter(Boolean).join(" · ")} />
+          <h1 className="hero-title">{[common, b.cultivar].filter(Boolean).join(" · ")}</h1>
           <div className="muted">{relTime(`${b.sown_at}T12:00:00`)}</div>
         </div>
       </header>
@@ -60,7 +60,7 @@ export function Batch() {
         </div>
       </div>
       {b.status === "active" && (
-        <>
+        <div className="header-actions">
           <button type="button" className="button-main" onClick={() => setSheet("count")}>
             {strings.batch.logCount}
           </button>
@@ -69,7 +69,7 @@ export function Batch() {
               {strings.batch.graduate}
             </Link>
           )}
-        </>
+        </div>
       )}
       {b.days_to_first_sprout !== null && (
         <p className="muted small">{strings.batch.firstSprout(b.days_to_first_sprout)}</p>
@@ -86,12 +86,14 @@ export function Batch() {
           </Card>
         </div>
       )}
-      <button type="button" className="button-soft" onClick={() => setSheet("photo")}>
-        {strings.propagation.addPhoto}
-      </button>
-      <button type="button" className="button-soft" onClick={() => setSheet("edit")}>
-        {strings.batch.edit}
-      </button>
+      <div className="header-actions">
+        <button type="button" className="button-soft" onClick={() => setSheet("photo")}>
+          {strings.propagation.addPhoto}
+        </button>
+        <button type="button" className="button-soft" onClick={() => setSheet("edit")}>
+          {strings.batch.edit}
+        </button>
+      </div>
       <button
         type="button"
         className="link-button"
