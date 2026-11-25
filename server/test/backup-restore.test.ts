@@ -223,7 +223,16 @@ describe("restore", () => {
     // This Rhizel once had the same data (deleted since): its add-only log still has some of the backup's entries.
     const [old] = await src.db.select().from(activity).limit(1);
     await dst.db.insert(activity).values(old!);
+    // Node values in Timescale hypertables (with their policies) are dropped and made again by the restore.
+    await dst.db.execute(sql`INSERT INTO node (id, role) VALUES ('rz-unit-a1b2c3', 'unit')`);
+    await dst.db.execute(
+      sql`INSERT INTO sample (time, node_id, entity_id, value) VALUES (now(), 'rz-unit-a1b2c3', 'ph', 6.1)`,
+    );
     const report = await restore(dst, archive);
+    const hyper = (await dst.db.execute(
+      sql`SELECT count(*)::int AS n FROM timescaledb_information.jobs WHERE hypertable_name = 'sample'`,
+    )) as unknown as { n: number }[];
+    expect(hyper[0]?.n).toBe(2); // retention + compression, once each
 
     const want = await snapshot(src);
     const got = await snapshot(dst);

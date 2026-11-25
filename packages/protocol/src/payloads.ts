@@ -2,6 +2,9 @@ import { z } from "zod";
 import { ENTITY_ID_RE, MAX_ENTITIES, MAX_PAYLOAD_BYTES, NODE_ID_RE, QUALITIES } from "./limits.js";
 import type { TopicKind } from "./topics.js";
 
+/** Browsers and Node both have it; declared here so the package needs neither DOM nor Node types. */
+declare const TextDecoder: new () => { decode(input: Uint8Array): string };
+
 // Every object is loose: unknown fields pass and are kept (03 §1), so new firmware never breaks an older server.
 const num = z.number().refine(Number.isFinite, { message: "must be a finite number" });
 const ts = z.number().int().nonnegative();
@@ -164,10 +167,10 @@ export function parseStatus(text: string): Status | null {
 }
 
 /** Size check, JSON, schema. Never throws. */
-export function parsePayload<K extends TopicKind>(kind: K, raw: Buffer | Uint8Array): ParseResult<PayloadOf<K>> {
+export function parsePayload<K extends TopicKind>(kind: K, raw: Uint8Array): ParseResult<PayloadOf<K>> {
   if (raw.byteLength > MAX_PAYLOAD_BYTES)
     return { ok: false, error: `payload too large (${raw.byteLength} bytes, max ${MAX_PAYLOAD_BYTES})` };
-  const text = Buffer.from(raw).toString("utf8");
+  const text = new TextDecoder().decode(raw);
   if (kind === "status") {
     const s = parseStatus(text);
     return s

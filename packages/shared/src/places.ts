@@ -94,6 +94,8 @@ export type SystemView = {
   notes: string | null;
   retired_at: string | null;
   created_at: string;
+  /** Takes simulated nodes (developer mode). */
+  is_test: boolean;
   /** Effective level: computed from type + container, raised by the override. */
   water_risk: WaterRisk;
   reservoir: { id: string; volume_l: number | null } | null;

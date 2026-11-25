@@ -138,6 +138,7 @@ export async function toViews(db: Executor, rows: SystemRow[]): Promise<SystemVi
       container: (row.container as Container | null) ?? null,
       layout: row.layout as Layout,
       water_risk_override: row.waterRiskOverride as WaterRisk | null,
+      is_test: row.isTest,
       notes: row.notes,
       retired_at: row.retiredAt?.toISOString() ?? null,
       created_at: row.createdAt.toISOString(),
