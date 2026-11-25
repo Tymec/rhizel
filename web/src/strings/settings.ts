@@ -2,6 +2,14 @@ export const settings = {
   settings: {
     appearance: "Appearance",
     appearanceOptions: { system: "System", dark: "Dark", light: "Light" },
+    colorScheme: "Color scheme",
+    colorSchemes: {
+      default: "Default",
+      terracotta: "Terracotta",
+      slate: "Slate",
+      moss: "Moss",
+      espresso: "Espresso",
+    },
     remindersNote: "Reminders show as dots in the app. The only push message is the daily digest.",
     species: "Species",
     speciesHint: "Built-in care profiles and your own species",

@@ -10,6 +10,8 @@ afterEach(() => {
   vi.unstubAllGlobals();
   setWide(false);
   localStorage.clear();
+  delete document.documentElement.dataset.theme;
+  delete document.documentElement.dataset.palette;
 });
 
 const notify = {
@@ -84,6 +86,18 @@ describe("Settings", () => {
     await userEvent.click(screen.getByRole("button", { name: "Light" }));
     expect(screen.getByRole("button", { name: "Light" })).toHaveAttribute("aria-pressed", "true");
     expect(document.documentElement.dataset.theme).toBe("light");
+  });
+
+  it("color scheme is chosen in General", async () => {
+    mockApi({ "GET /api/settings": { timezone: "UTC" } });
+    renderAt(<Settings section="general" />, { path: "/settings/general", url: "/settings/general" });
+    const group = screen.getByRole("radiogroup", { name: strings.settings.colorScheme });
+    expect(within(group).getByRole("radio", { name: "Default" })).toHaveAttribute("aria-checked", "true");
+    await userEvent.click(within(group).getByRole("radio", { name: "Terracotta" }));
+    expect(within(group).getByRole("radio", { name: "Terracotta" })).toHaveAttribute("aria-checked", "true");
+    expect(document.documentElement.dataset.palette).toBe("terracotta");
+    await userEvent.click(within(group).getByRole("radio", { name: "Default" }));
+    expect(document.documentElement.dataset.palette).toBeUndefined();
   });
 
   it("export links", async () => {

@@ -234,17 +234,18 @@
     box-shadow 140ms var(--ease);
 }
 .segmented button[aria-pressed="true"] {
-  background: var(--surface);
-  border-color: var(--edge);
-  color: var(--text);
+  background: var(--seg-active-bg, var(--surface));
+  border-color: var(--seg-active-border, var(--edge));
+  color: var(--seg-active-text, var(--text));
   box-shadow: 0 1px 3px rgb(0 0 0 / 0.2);
 }
 .kit-card .segmented {
   background: var(--bg);
 }
 .kit-card .segmented button[aria-pressed="true"] {
-  background: var(--surface-2);
-  border-color: var(--line);
+  background: var(--seg-active-bg, var(--surface-2));
+  border-color: var(--seg-active-border, var(--line));
+  color: var(--seg-active-text, var(--text));
 }
 
 .tile {
