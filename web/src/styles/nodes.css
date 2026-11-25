@@ -1,0 +1,163 @@
+/* Nodes (M2): Settings › Nodes, the node page, the node card on a system, adding a node. */
+
+.node-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex: none;
+  background: var(--muted);
+}
+.node-dot[data-live="online"] {
+  background: var(--accent);
+}
+.node-dot[data-live="late"],
+.node-dot[data-live="offline"] {
+  background: var(--warn);
+}
+.node-row .node-id {
+  font-family: ui-monospace, "SFMono-Regular", Menlo, monospace;
+  font-size: 14px;
+}
+.node-sim {
+  margin-left: 6px;
+  vertical-align: 2px;
+}
+.node-attach {
+  color: var(--accent);
+  font-weight: 600;
+  font-size: 14px;
+}
+.node-row[aria-current="page"] {
+  background: var(--soft);
+}
+
+.notice-warn {
+  background: var(--warn-bg);
+  color: var(--text);
+  border-radius: var(--radius-tile);
+  padding: 10px 12px;
+  margin: 0;
+}
+.notice-warn b {
+  color: var(--warn);
+}
+
+.chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.chip-row .chip-button {
+  min-height: 40px;
+  padding: 6px 14px;
+}
+
+.node-sub {
+  margin-top: -6px;
+  overflow-wrap: anywhere;
+}
+.node-status {
+  padding: 14px 16px;
+  display: grid;
+  gap: 12px;
+}
+.node-status-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.node-facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.node-facts dt {
+  font-size: 13px;
+  color: var(--muted);
+}
+.node-facts dd {
+  margin: 2px 0 0;
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  font-size: 20px;
+}
+.node-sensor b {
+  font-size: 16px;
+}
+.node-events {
+  padding: 4px 16px;
+}
+.node-event {
+  display: flex;
+  gap: 12px;
+  padding: 8px 0;
+  font-size: 14px;
+}
+.node-event > :first-child {
+  width: 48px;
+  flex: none;
+}
+.node-bad {
+  display: grid;
+  gap: 6px;
+}
+.node-bad-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.node-bad code {
+  overflow-wrap: anywhere;
+}
+.node-custom {
+  display: flex;
+  gap: 8px;
+  align-items: end;
+}
+.node-systems {
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+.node-systems legend {
+  padding: 10px 16px 0;
+}
+.node-system {
+  cursor: pointer;
+}
+.node-system input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--accent);
+}
+.node-system[data-disabled="true"] {
+  opacity: 0.55;
+  cursor: default;
+}
+
+/* Wide: the node list stays on the left of a node's page. */
+.node-split {
+  display: grid;
+  grid-template-columns: 340px minmax(0, 1fr);
+  gap: 28px;
+  align-items: start;
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 24px 0;
+}
+.node-split > .page {
+  padding: 0;
+  margin: 0;
+}
+.node-split-list {
+  position: sticky;
+  top: 12px;
+}
+.node-split-title {
+  margin: 0;
+  font-size: 22px;
+}

@@ -15,15 +15,17 @@ import { Changelog } from "./settings/About";
 import { Assistants } from "./settings/Assistants";
 import { Data } from "./settings/Data";
 import { General } from "./settings/General";
+import { Nodes } from "./settings/Nodes";
 import { Notifications } from "./settings/Notifications";
 
-export type SettingsSection = "general" | "notifications" | "species" | "assistants" | "data";
+export type SettingsSection = "general" | "notifications" | "species" | "assistants" | "nodes" | "data";
 
 const SECTIONS: { key: SettingsSection; icon: IconName }[] = [
   { key: "general", icon: "settings" },
   { key: "notifications", icon: "bell" },
   { key: "species", icon: "plants" },
   { key: "assistants", icon: "key" },
+  { key: "nodes", icon: "node" },
   { key: "data", icon: "download" },
 ];
 
@@ -72,6 +74,8 @@ function Section({ name }: { name: SettingsSection }) {
       <SpeciesList />
     ) : name === "assistants" ? (
       <Assistants />
+    ) : name === "nodes" ? (
+      <Nodes />
     ) : (
       <Data />
     );

@@ -1,0 +1,67 @@
+import type { EntityView, NodeListItem } from "@rhizel/shared";
+import { localClock } from "@rhizel/shared";
+import { whenText } from "../../pages/settings/notifyWords";
+import { strings } from "../../strings";
+
+const N = strings.nodes;
+
+/** "14:20" in the home timezone. */
+export const clock = (iso: string | null, tz: string) => (iso ? localClock(new Date(iso), tz).time : null);
+
+export const nodeName = (n: Pick<NodeListItem, "name" | "id">) => n.name ?? n.id;
+export const roleWord = (role: string) => N.role[role] ?? `${role} node`;
+
+/** The list row's second line: "Pot node · asleep · next wake 17:20". */
+export function liveLine(n: NodeListItem, tz: string): string {
+  const live =
+    n.liveness === "asleep"
+      ? N.live.asleep(clock(n.next_wake_at, tz))
+      : n.liveness === "late"
+        ? N.live.late(clock(n.next_wake_at, tz))
+        : N.live[n.liveness];
+  return [roleWord(n.role), live, n.system && n.status !== "removed" ? n.system.name : null]
+    .filter(Boolean)
+    .join(" · ");
+}
+
+/** The node page's status: title and the line under it. */
+export function statusText(n: NodeListItem, tz: string, now = new Date()): { title: string; sub: string } {
+  const last = clock(n.last_seen_at, tz);
+  switch (n.liveness) {
+    case "asleep":
+      return {
+        title: last ? N.status.asleepSince(last) : N.status.asleep,
+        sub: n.next_wake_at ? N.statusSub.nextWake(clock(n.next_wake_at, tz)!) : "",
+      };
+    case "late":
+      return { title: N.status.late, sub: N.statusSub.dueAt(clock(n.next_wake_at, tz) ?? "?", last ?? "?") };
+    case "offline":
+      return { title: N.status.offline, sub: last ? N.statusSub.lastOnline(last) : "" };
+    case "online":
+      return {
+        title: N.status.online,
+        sub: n.last_seen_at ? N.statusSub.lastMessage(whenText(n.last_seen_at, tz, now)) : "",
+      };
+    default:
+      return { title: N.status.unknown, sub: N.statusSub.waitingFirst };
+  }
+}
+
+const fmt = (v: number) => new Intl.NumberFormat("en-GB", { maximumFractionDigits: 2 }).format(v);
+/** "44 %", "21.4 °C", "1,920 lux", "6.12". */
+export const withUnit = (v: number, unit: string | null) =>
+  unit ? `${fmt(v)}${unit === "%" ? " %" : ` ${unit}`}` : fmt(v);
+
+export function sensorName(e: Pick<EntityView, "id" | "class">): string {
+  return N.sensorNames[e.id] ?? N.unknownSensor(e.id, e.class);
+}
+
+/** A sensor's value in words: levels as above/below, numbers with their unit. */
+export function sensorValue(e: Pick<EntityView, "value" | "unit" | "class">): string {
+  if (e.value === null) return "—";
+  if (typeof e.value === "boolean") return N.levelWords(e.value);
+  return withUnit(e.value, e.unit);
+}
+
+export const dayRange = (e: EntityView) =>
+  e.day ? N.day(`${fmt(e.day.min)}–${e.unit ? withUnit(e.day.max, e.unit) : fmt(e.day.max)}`) : "";
