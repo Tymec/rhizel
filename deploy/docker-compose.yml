@@ -61,6 +61,8 @@ services:
       # Apprise 2 starts 2×CPU+1 workers by default, which overruns the memory limit; one worker
       # (gevent, so it still handles sends at the same time) uses about 130 MB.
       APPRISE_WORKER_COUNT: "1"
+      # Apprise 2.2 adds a reminder scheduler process (~90 MB); Rhizel only uses /notify.
+      APPRISE_REMINDER_ENABLED: "false"
 
 volumes:
   db-data:
