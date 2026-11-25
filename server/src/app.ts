@@ -17,6 +17,8 @@ import { exportRoutes } from "./export/routes.js";
 import { keyRoutes } from "./keys/routes.js";
 import { mcpRoutes } from "./mcp/routes.js";
 import { createSessionStore, type SessionStore } from "./mcp/sessions.js";
+import { nodeRoutes } from "./nodes/routes.js";
+import type { NodesRuntime } from "./nodes/runtime.js";
 import { notifyRoutes } from "./notify/routes.js";
 import { photoRoutes } from "./photos/routes.js";
 import { placesRoutes } from "./places/routes.js";
@@ -36,6 +38,8 @@ declare module "fastify" {
     mcpSessions: SessionStore;
     /** One backup or restore at a time; the scheduler shares it. */
     backupLock: BackupLock;
+    /** The broker connection and node logins (M2); null without MQTT_URL. */
+    nodes: NodesRuntime | null;
   }
 }
 
@@ -44,7 +48,7 @@ const SESSION_MAX_AGE_S = 30 * 24 * 60 * 60;
 /** 32-byte libsodium key derived from SESSION_SECRET. */
 const sessionKey = (secret: string) => Buffer.from(hkdfSync("sha256", secret, "rhizel", "session-cookie", 32));
 
-export type AppDeps = { db: Db; logger?: boolean };
+export type AppDeps = { db: Db; logger?: boolean; nodes?: NodesRuntime | null };
 
 export async function buildApp(config: Config, deps: AppDeps): Promise<FastifyInstance> {
   const app = Fastify({
@@ -61,6 +65,7 @@ export async function buildApp(config: Config, deps: AppDeps): Promise<FastifyIn
   app.decorate("writeRoutes", writeRoutes);
   app.decorate("mcpSessions", createSessionStore());
   app.decorate("backupLock", createBackupLock());
+  app.decorate("nodes", deps.nodes ?? null);
   app.addHook("onRoute", (r) => {
     for (const m of [r.method].flat())
       if (["POST", "PUT", "PATCH", "DELETE"].includes(m)) writeRoutes.push(`${m} ${r.url}`);
@@ -115,6 +120,7 @@ export async function buildApp(config: Config, deps: AppDeps): Promise<FastifyIn
   await app.register(careRoutes);
   await app.register(activityRoutes);
   await app.register(keyRoutes);
+  await app.register(nodeRoutes);
   await app.register(mcpRoutes);
   if (config.webDist) await registerStatic(app, config.webDist);
 

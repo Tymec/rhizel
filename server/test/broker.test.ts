@@ -45,14 +45,15 @@ describe("broker logins", () => {
     const pw = makeNodePassword();
     await admin.createNode(id(1), pw);
     const node = await connectMqtt(url(), { clientId: id(1), username: id(1), password: pw });
-    const seen = await heard("rhizel/#", 400, async () => {
+    const seen = await heard(`rhizel/+/meta`, 400, async () => {
       await node.publishAsync(`rhizel/${id(1)}/meta`, "mine", { qos: 1 });
       await expect(node.publishAsync(`rhizel/${id(99)}/meta`, "not mine", { qos: 1 })).rejects.toThrow(/authorized/);
       await expect(node.publishAsync(`rhizel/${id(1)}/config/desired`, "forged", { qos: 1 })).rejects.toThrow(
         /authorized/,
       );
     });
-    expect(seen).toEqual([`rhizel/${id(1)}/meta mine`]);
+    // Other test files share the broker: only this test's two node ids matter.
+    expect(seen.filter((m) => m.includes(id(1)) || m.includes(id(99)))).toEqual([`rhizel/${id(1)}/meta mine`]);
     await node.endAsync();
   });
 

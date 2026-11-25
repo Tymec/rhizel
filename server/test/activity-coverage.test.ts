@@ -8,6 +8,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { activity, journalEntry } from "../src/db/schema.js";
 import { syncBuiltinSpecies } from "../src/species/sync.js";
 import { makeTestApp, SPECIES_DATA_DIR, type TestApp } from "./helpers.js";
+import { nodeId, seedMeta, unitMeta } from "./nodeHelpers.js";
 
 /**
  * Every route that changes data must leave the activity entries listed here (MB design §5.3, §7).
@@ -16,7 +17,7 @@ import { makeTestApp, SPECIES_DATA_DIR, type TestApp } from "./helpers.js";
 
 let t: TestApp;
 beforeAll(async () => {
-  t = await makeTestApp({ species: true });
+  t = await makeTestApp({ species: true, nodes: true });
   t.app.config.appriseUrl = "http://127.0.0.1:9/apprise"; // never called: creating a service needs it set
 });
 afterAll(async () => {
@@ -608,6 +609,51 @@ const CASES: Record<string, Case> = {
     url: (i) => `/api/keys/${i.id}/revoke`,
     expect: ["key.revoke"],
   },
+  "POST /api/nodes": {
+    url: "/api/nodes",
+    body: () => ({ id: newNodeId() }),
+    expect: ["node.add"],
+  },
+  "POST /api/nodes/:id/password": {
+    setup: async () => ({ id: await addedNode() }),
+    url: (i) => `/api/nodes/${i.id}/password`,
+    expect: ["node.password"],
+  },
+  "PATCH /api/nodes/:id": {
+    setup: async () => ({ id: await addedNode() }),
+    url: (i) => `/api/nodes/${i.id}`,
+    body: { name: "Renamed node" },
+    expect: ["node.update"],
+  },
+  "POST /api/nodes/:id/attach": {
+    setup: async () => ({ id: await addedNode(), system: await bucket() }),
+    url: (i) => `/api/nodes/${i.id}/attach`,
+    body: (i) => ({ system_id: i.system }),
+    expect: ["node.attach"],
+  },
+  "POST /api/nodes/:id/detach": {
+    setup: async () => {
+      const id = await addedNode();
+      await api("POST", `/api/nodes/${id}/attach`, { system_id: await bucket() });
+      return { id };
+    },
+    url: (i) => `/api/nodes/${i.id}/detach`,
+    expect: ["node.detach"],
+  },
+  "DELETE /api/nodes/:id": {
+    setup: async () => ({ id: await addedNode() }),
+    url: (i) => `/api/nodes/${i.id}`,
+    expect: ["node.remove"],
+  },
+};
+
+const newNodeId = () => nodeId("unit", 0xe00000);
+/** A node that has connected once (its meta is in). */
+const addedNode = async () => {
+  const id = newNodeId();
+  await api("POST", "/api/nodes", { id });
+  await seedMeta(t, unitMeta(id));
+  return id;
 };
 
 /** Changes nothing the log is about (MB design §5.3). */
@@ -624,6 +670,8 @@ const NOT_LOGGED = new Set([
   "POST /api/notify/push/resubscribe",
   // Reads a backup's manifest; the upload is kept 15 min for the restore. Changes nothing.
   "POST /api/restore/preview",
+  // Clears the node page's bad-message box: a view reset for firmware debugging, not the grower's data.
+  "POST /api/nodes/:id/bad/clear",
   // Needs an empty Rhizel, which this file's isn't; backup-routes.test.ts checks its backup.restore entry.
   "POST /api/restore",
   // The MCP transport itself; each write tool logs its own entries (mcp-write.test.ts).

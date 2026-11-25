@@ -11,6 +11,7 @@ import { hashPassword } from "../src/auth/password.js";
 import type { Config } from "../src/config.js";
 import { createDb, type Db } from "../src/db/client.js";
 import { runMigrations } from "../src/db/migrate.js";
+import { startNodesRuntime } from "../src/nodes/runtime.js";
 import { syncBuiltinSpecies } from "../src/species/sync.js";
 
 export type TestApp = { app: FastifyInstance; db: Db; cookie: string; photoDir: string; close(): Promise<void> };
@@ -46,6 +47,18 @@ export function testConfig(
   };
 }
 
+/** The test broker (test/setup.ts); nodes reach it at a made-up LAN address. */
+const TEST_MQTT = {
+  get url() {
+    return inject("mqttUrl");
+  },
+  get adminPassword() {
+    return inject("mqttAdminPassword");
+  },
+  nodeHost: "192.168.20.5",
+  nodePort: 1883,
+};
+
 export const SPECIES_DATA_DIR = fileURLToPath(new URL("../../data/species", import.meta.url));
 
 /**
@@ -53,7 +66,7 @@ export const SPECIES_DATA_DIR = fileURLToPath(new URL("../../data/species", impo
  * `species: true` loads the built-in species.
  */
 export async function makeTestApp(
-  opts: { trustProxy?: boolean; webDist?: string; species?: boolean } = {},
+  opts: { trustProxy?: boolean; webDist?: string; species?: boolean; nodes?: boolean } = {},
 ): Promise<TestApp> {
   const baseUrl = inject("pgUrl");
   const name = `t_${randomUUID().replaceAll("-", "")}`;
@@ -69,9 +82,12 @@ export async function makeTestApp(
   const photoDir = await mkdtemp(join(tmpdir(), "hydro-photos-"));
   // A real folder, so a daily backup started by a scheduler test succeeds instead of sending a failure notice.
   const backupDir = await mkdtemp(join(tmpdir(), "hydro-backups-"));
+  const mqtt = opts.nodes ? TEST_MQTT : undefined;
+  // Each app its own server client id: two clients with one id would keep disconnecting each other.
+  const nodes = mqtt ? await startNodesRuntime(mqtt, `rhizel-server-${name}`) : null;
   const app = await buildApp(
-    { ...testConfig(url.toString(), await testPasswordHash(), opts), photoDir, backupDir },
-    { db },
+    { ...testConfig(url.toString(), await testPasswordHash(), opts), photoDir, backupDir, mqtt },
+    { db, nodes },
   );
 
   const res = await app.inject({ method: "POST", url: "/api/auth/login", payload: { password: TEST_PASSWORD } });
@@ -87,6 +103,7 @@ export async function makeTestApp(
       // A daily backup a scheduler test started in the background may still be writing into backupDir.
       for (let i = 0; i < 100 && app.backupLock.busy(); i++) await new Promise((r) => setTimeout(r, 50));
       await app.close();
+      await nodes?.close();
       await closeDb();
       await rm(photoDir, { recursive: true, force: true });
       await rm(backupDir, { recursive: true, force: true, maxRetries: 3 });

@@ -2,6 +2,7 @@ import { fileURLToPath } from "node:url";
 import { PostgreSqlContainer } from "@testcontainers/postgresql";
 import { GenericContainer, Wait } from "testcontainers";
 import type { TestProject } from "vitest/node";
+import { ensureBrokerRoles } from "../src/ingest/broker.js";
 import { MOSQUITTO_IMAGE, POSTGRES_IMAGE } from "./image.js";
 
 declare module "vitest" {
@@ -30,8 +31,11 @@ export default async function setup(project: TestProject) {
       .withWaitStrategy(Wait.forListeningPorts())
       .start(),
   ]);
+  const mqttUrl = `mqtt://${mq.getHost()}:${mq.getMappedPort(1883)}`;
+  // Once, before any test file connects: giving the server login its role disconnects every server login.
+  await ensureBrokerRoles(mqttUrl, TEST_MQTT_ADMIN_PASSWORD);
   project.provide("pgUrl", pg.getConnectionUri());
-  project.provide("mqttUrl", `mqtt://${mq.getHost()}:${mq.getMappedPort(1883)}`);
+  project.provide("mqttUrl", mqttUrl);
   project.provide("mqttAdminPassword", TEST_MQTT_ADMIN_PASSWORD);
   return async () => {
     await Promise.all([pg.stop(), mq.stop()]);

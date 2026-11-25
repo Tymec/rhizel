@@ -70,6 +70,9 @@ importers:
       '@node-rs/argon2':
         specifier: ^2.2.2
         version: 2.2.2
+      '@rhizel/protocol':
+        specifier: workspace:*
+        version: link:../packages/protocol
       '@rhizel/shared':
         specifier: workspace:*
         version: link:../packages/shared

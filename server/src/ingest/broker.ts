@@ -29,8 +29,13 @@ export const SERVER_ACLS: Acl[] = [
   allow("publishClientSend", "rhizel/server/status"),
 ];
 
+/** Marks the broker logins of simulated nodes, so a login whose node is gone can be told apart (reconcile). */
+export const SIMULATED_TEXTNAME = "Rhizel simulated node";
+
 export interface BrokerAdmin {
-  createNode(id: string, password: string): Promise<void>;
+  createNode(id: string, password: string, opts?: { simulated?: boolean }): Promise<void>;
+  /** null when there's no such login. */
+  getClient(id: string): Promise<{ textname: string | null } | null>;
   setPassword(id: string, password: string): Promise<void>;
   deleteNode(id: string): Promise<void>;
   listClients(): Promise<string[]>;
@@ -41,45 +46,47 @@ type Response = { command: string; error?: string; data?: Record<string, unknown
 
 type Sender = (commands: Command[]) => Promise<Response[]>;
 
-/** Request/response over the dynamic security control topic, one request at a time. */
+/**
+ * Request/response over the dynamic security control topic. Every admin login gets every answer, so each command
+ * carries its own `correlationData`, which the plugin echoes back.
+ */
 async function controlChannel(client: MqttClient, timeoutMs: number): Promise<Sender> {
-  let waiting: ((r: Response[]) => void) | null = null;
+  const pending = new Map<string, (r: Response) => void>();
   client.on("message", (topic, payload) => {
-    if (topic !== `${CONTROL}/response` || !waiting) return;
-    const w = waiting;
-    waiting = null;
+    if (topic !== `${CONTROL}/response`) return;
+    let responses: (Response & { correlationData?: string })[] = [];
     try {
-      w((JSON.parse(payload.toString()) as { responses: Response[] }).responses);
+      responses = (JSON.parse(payload.toString()) as { responses: typeof responses }).responses ?? [];
     } catch {
-      w([]);
+      return;
+    }
+    for (const r of responses) {
+      const done = r.correlationData ? pending.get(r.correlationData) : undefined;
+      if (done) done(r);
     }
   });
   await client.subscribeAsync(`${CONTROL}/response`, { qos: 1 });
 
-  let queue: Promise<unknown> = Promise.resolve();
-  return (commands) => {
-    const run = queue.then(
-      () =>
-        new Promise<Response[]>((resolve, reject) => {
-          const timer = setTimeout(() => {
-            waiting = null;
-            reject(new Error("The broker didn't answer"));
-          }, timeoutMs);
-          waiting = (r) => {
-            clearTimeout(timer);
-            resolve(r);
-          };
-          client.publish(CONTROL, JSON.stringify({ commands }), { qos: 1 }, (err) => {
-            if (!err) return;
-            clearTimeout(timer);
-            waiting = null;
-            reject(err);
-          });
-        }),
-    );
-    queue = run.catch(() => {});
-    return run;
-  };
+  const ask = (c: Command) =>
+    new Promise<Response>((resolve, reject) => {
+      const correlationData = randomUUID();
+      const timer = setTimeout(() => {
+        pending.delete(correlationData);
+        reject(new Error("The broker didn't answer"));
+      }, timeoutMs);
+      pending.set(correlationData, (r) => {
+        clearTimeout(timer);
+        pending.delete(correlationData);
+        resolve(r);
+      });
+      client.publish(CONTROL, JSON.stringify({ commands: [{ ...c, correlationData }] }), { qos: 1 }, (err) => {
+        if (!err) return;
+        clearTimeout(timer);
+        pending.delete(correlationData);
+        reject(err);
+      });
+    });
+  return (commands) => Promise.all(commands.map(ask));
 }
 
 /**
@@ -128,8 +135,19 @@ export async function createBrokerAdmin(client: MqttClient, timeoutMs = 10_000):
     return r;
   };
   return {
-    async createNode(id, password) {
-      await one({ command: "createClient", username: id, password, roles: [{ rolename: NODE_ROLE }] });
+    async createNode(id, password, opts) {
+      await one({
+        command: "createClient",
+        username: id,
+        password,
+        roles: [{ rolename: NODE_ROLE }],
+        ...(opts?.simulated && { textname: SIMULATED_TEXTNAME }),
+      });
+    },
+    async getClient(id) {
+      const [r] = await send([{ command: "getClient", username: id }]);
+      if (!r || r.error) return null;
+      return { textname: ((r.data?.client as { textname?: string } | undefined)?.textname as string) ?? null };
     },
     async setPassword(id, password) {
       await one({ command: "setClientPassword", username: id, password });
