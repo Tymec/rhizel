@@ -4,6 +4,8 @@ import { useDeletePacket, usePacket, useRestorePacket, useUseUpPacket } from "..
 import { useSpeciesList, useVessels } from "../api/queries";
 import { useSingleFlight } from "../api/singleFlight";
 import { BatchForm } from "../components/BatchParts";
+import { useToday } from "../components/care/careWords";
+import { describeDay } from "../components/DateField";
 import { Card, GroupHeader, PageTitle, Row, TopBar } from "../components/kit";
 import { HintBadge, PacketForm, packetCountText, packetName } from "../components/PacketParts";
 import { PhotoInput } from "../components/PhotoInput";
@@ -25,6 +27,7 @@ export function Packet() {
   const useUp = useSingleFlight(useUseUpPacket(id));
   const restore = useSingleFlight(useRestorePacket(id));
   const online = useOnline();
+  const today = useToday();
   const [sheet, setSheet] = useState<"edit" | "photo" | "sow" | null>(null);
   if (!packet.data)
     return packet.error ? <p className="page muted">{errorText(packet.error)}</p> : <Skeleton kind="page" />;
@@ -78,7 +81,7 @@ export function Packet() {
                   to={`/batches/${b.id}`}
                   title={vesselName(b.vessel_id) || name}
                   sub={[
-                    `${b.sown_at} · ${b.counts.length ? `${sprouted} of ${b.sown_count} came up` : `${b.sown_count} sown`}`,
+                    `${S.sownOn(describeDay(b.sown_at, today).main)} · ${b.counts.length ? S.cameUpOf(sprouted, b.sown_count) : S.sownCount(b.sown_count)}`,
                     later ? S.linkedLater : null,
                   ]
                     .filter(Boolean)

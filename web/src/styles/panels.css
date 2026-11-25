@@ -338,6 +338,7 @@
   margin: 0;
 }
 .packet-details {
+  padding: 14px 16px;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   gap: 10px 16px;
