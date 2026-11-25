@@ -1,0 +1,3 @@
+# The node loses power for ten minutes (its LWT fires), then comes back.
+- { at: "+0s", do: offline, for: 10m }
+- { at: "+10m", do: online }
