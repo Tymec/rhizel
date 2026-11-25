@@ -2,6 +2,8 @@
 
 ## Coming next
 
+- Nodes: add a sensor node from Settings › Nodes (over Bluetooth on Android and computers, or with a setup code), attach it to a system, and see its readings there next to the ones you log, with its battery and when it was last online. A battery node's wake interval is set in the app.
+- Developer mode adds simulated nodes and test systems to try it all before the hardware exists, plus a fault script for throwing bad values at them.
 - The installed app's top and bottom phone bars match the app's background (and your light or dark choice) instead of showing green strips.
 - When a phone doesn't ask about notifications, Rhizel now says where to allow them: an installed Rhizel app has its own switch in the phone's settings.
 - Your seed packets live in Propagate › Seeds: what's left, how old they are, how well they came up, and sowing straight from a packet.

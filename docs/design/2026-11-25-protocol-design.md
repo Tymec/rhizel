@@ -1,6 +1,6 @@
 # Protocol end to end (M2)
 
-Status: draft (2026-11-25), waiting for the owner's review. Builder check done. Roadmap row M2 (`docs/spec/05-roadmap.md`).
+Status: approved (2026-11-25); built on `feat/m2-protocol`. Roadmap row M2 (`docs/spec/05-roadmap.md`).
 
 ## Why
 
@@ -323,7 +323,7 @@ change 5); two changes in one second take the last `rev` + 1.
 
 ### 8. Fault script (`pnpm sim`)
 
-`scripts/sim/` in the repo (TypeScript, run with the workspace's tooling), reading `RHIZEL_URL` and `RHIZEL_KEY`
+`server/src/scripts/sim/` (TypeScript, run with `pnpm sim` from the repo root), reading `RHIZEL_URL` and `RHIZEL_KEY`
 (an assistant key with the `dev` scope). It calls `/api/dev/sim/…`, which takes that key or a session and works
 only while developer mode is on, and only on simulated nodes.
 
@@ -342,7 +342,7 @@ pnpm sim run scenarios/heatwave.yaml                # timed steps of the command
 
 `--for` expires on the server, so a fault ends even if the script is stopped. A scenario file is a list of
 `{ at: "+5m", do: "set", node, entity, value, for? }` steps run by the script in order; Ctrl-C stops it and resets
-what it set. `scripts/sim/scenarios/` ships a few: heat wave, pH crash, sensor dropout, node offline, a
+what it set. `server/src/scripts/sim/scenarios/` ships a few: heat wave, pH crash, sensor dropout, node offline, a
 broken payload.
 
 ### 9. Assistants (MCP)
