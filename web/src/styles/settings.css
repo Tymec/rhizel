@@ -522,3 +522,15 @@
   margin: 0;
   font-weight: 600;
 }
+
+/* Notifications › Devices: "this device" is an action to take, not one of the devices */
+.this-device > svg {
+  color: var(--accent);
+  flex: none;
+}
+.this-device-on {
+  width: auto;
+  min-height: 40px;
+  padding: 0 16px;
+  flex: none;
+}

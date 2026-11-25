@@ -129,12 +129,50 @@ export function deviceLabel(ua = navigator.userAgent): string {
   return [browser, os].filter(Boolean).join(" · ") || "Browser";
 }
 
+/** The browser didn't answer the permission question in time (Chrome hides it behind an address-bar icon). */
+export class PushPromptPendingError extends Error {
+  constructor() {
+    super("prompt pending");
+    this.name = "PushPromptPendingError";
+  }
+}
+/** The service worker never became ready, so there's nothing to subscribe with. */
+export class PushWorkerError extends Error {
+  constructor() {
+    super("worker not ready");
+    this.name = "PushWorkerError";
+  }
+}
+
+/** How long to wait for the permission answer and the service worker before saying why nothing happens. */
+export const PUSH_WAIT = { permissionMs: 30_000, workerMs: 15_000 };
+
+function within<T>(p: Promise<T>, ms: number, timeout: () => Error): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const t = setTimeout(() => reject(timeout()), ms);
+    p.then(
+      (v) => {
+        clearTimeout(t);
+        resolve(v);
+      },
+      (e) => {
+        clearTimeout(t);
+        reject(e);
+      },
+    );
+  });
+}
+
 /** Asks for permission and subscribes this browser to push. Throws PushBlockedError when refused, PushDismissedError when the prompt was closed. */
 export async function subscribeThisDevice(publicKey: string): Promise<PushDeviceInput> {
-  const permission = await Notification.requestPermission();
+  const permission = await within(
+    Notification.requestPermission(),
+    PUSH_WAIT.permissionMs,
+    () => new PushPromptPendingError(),
+  );
   if (permission === "default") throw new PushDismissedError();
   if (permission !== "granted") throw new PushBlockedError();
-  const reg = await navigator.serviceWorker.ready;
+  const reg = await within(navigator.serviceWorker.ready, PUSH_WAIT.workerMs, () => new PushWorkerError());
   const sub =
     (await reg.pushManager.getSubscription()) ??
     (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(publicKey) }));

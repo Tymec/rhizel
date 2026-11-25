@@ -311,7 +311,7 @@ describe("Notifications — this device", () => {
       "POST /api/notify/push/devices": { id: D_ID },
     });
     open();
-    await userEvent.click(await screen.findByRole("button", { name: new RegExp(strings.notify.thisDevice) }));
+    await userEvent.click(await screen.findByRole("button", { name: strings.notify.turnOnLabel }));
     await waitFor(() =>
       expect(calls.find((c) => c.method === "POST")?.body).toMatchObject({
         endpoint: "https://push.example/abc",
@@ -329,7 +329,7 @@ describe("Notifications — this device", () => {
       "GET /api/notify": view({ push: { public_key: "BAAA", devices: [] } }),
     });
     open();
-    await userEvent.click(await screen.findByRole("button", { name: new RegExp(strings.notify.thisDevice) }));
+    await userEvent.click(await screen.findByRole("button", { name: strings.notify.turnOnLabel }));
     expect(await screen.findByText(strings.notify.blocked)).toBeInTheDocument();
     expect(calls.some((c) => c.method === "POST")).toBe(false);
   });
@@ -341,10 +341,78 @@ describe("Notifications — this device", () => {
       "GET /api/notify": view({ push: { public_key: "BAAA", devices: [] } }),
     });
     open();
-    await userEvent.click(await screen.findByRole("button", { name: new RegExp(strings.notify.thisDevice) }));
+    await userEvent.click(await screen.findByRole("button", { name: strings.notify.turnOnLabel }));
     expect(await screen.findByText(strings.notify.notAllowed)).toBeInTheDocument();
     expect(screen.queryByText(strings.notify.blocked)).toBeNull();
-    expect(screen.getByRole("button", { name: new RegExp(strings.notify.thisDevice) })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: strings.notify.turnOnLabel })).toBeInTheDocument();
+  });
+
+  it("this device reads as something to turn on, not as a device", async () => {
+    stubPush("granted");
+    mockApi({
+      "GET /api/settings": settings(),
+      "GET /api/notify": view({ push: { public_key: "BAAA", devices: [] } }),
+    });
+    open();
+    const devices = await screen.findByRole("region", { name: strings.notify.devices });
+    expect(await within(devices).findByText(strings.notify.notHereYet)).toBeInTheDocument();
+    expect(within(devices).getByRole("button", { name: strings.notify.turnOnLabel })).toHaveTextContent("Turn on");
+  });
+
+  it("a prompt the browser hid doesn't leave it saving forever", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      stubPush("granted");
+      vi.stubGlobal("Notification", { permission: "default", requestPermission: vi.fn(() => new Promise(() => {})) });
+      mockApi({
+        "GET /api/settings": settings(),
+        "GET /api/notify": view({ push: { public_key: "BAAA", devices: [] } }),
+      });
+      open();
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+      await user.click(await screen.findByRole("button", { name: strings.notify.turnOnLabel }));
+      await vi.advanceTimersByTimeAsync(31_000);
+      expect(await screen.findByText(strings.notify.promptHidden)).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: strings.notify.turnOnLabel })).toBeEnabled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("an app worker that never starts says to reload", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      stubPush("granted");
+      Object.defineProperty(navigator, "serviceWorker", {
+        configurable: true,
+        value: { ready: new Promise(() => {}) },
+      });
+      mockApi({
+        "GET /api/settings": settings(),
+        "GET /api/notify": view({ push: { public_key: "BAAA", devices: [] } }),
+      });
+      open();
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+      await user.click(await screen.findByRole("button", { name: strings.notify.turnOnLabel }));
+      await vi.advanceTimersByTimeAsync(16_000);
+      expect(await screen.findByText(strings.notify.workerNotReady)).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("a browser push error shows what the browser said", async () => {
+    const subscribe = stubPush("granted");
+    subscribe.mockRejectedValueOnce(new DOMException("Registration failed - push service error", "AbortError"));
+    mockApi({
+      "GET /api/settings": settings(),
+      "GET /api/notify": view({ push: { public_key: "BAAA", devices: [] } }),
+    });
+    open();
+    await userEvent.click(await screen.findByRole("button", { name: strings.notify.turnOnLabel }));
+    expect(
+      await screen.findByText(strings.notify.pushFailed("Registration failed - push service error")),
+    ).toBeInTheDocument();
   });
 
   it("the registered device is marked as this one", async () => {
@@ -354,7 +422,7 @@ describe("Notifications — this device", () => {
     open();
     const devices = await screen.findByRole("region", { name: strings.notify.devices });
     expect(within(devices).getByRole("button", { name: /Firefox · Linux/ })).toHaveTextContent(strings.notify.thisOne);
-    expect(within(devices).queryByRole("button", { name: new RegExp(`^${strings.notify.thisDevice}`) })).toBeNull();
+    expect(within(devices).queryByRole("button", { name: strings.notify.turnOnLabel })).toBeNull();
   });
 });
 

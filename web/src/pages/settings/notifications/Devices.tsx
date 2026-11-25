@@ -1,8 +1,11 @@
 import type { DeviceView, Topics } from "@rhizel/shared";
 import { useState } from "react";
+import { ApiRequestError } from "../../../api/client";
 import {
   PushBlockedError,
   PushDismissedError,
+  PushPromptPendingError,
+  PushWorkerError,
   pushSupported,
   rememberThisDevice,
   subscribeThisDevice,
@@ -12,6 +15,7 @@ import {
   useRemoveDevice,
   useTestDevice,
 } from "../../../api/notifyQueries";
+import { Icon } from "../../../components/icons";
 import { errorText } from "../../../components/SaveForm";
 import { Sheet } from "../../../components/Sheet";
 import { useToast } from "../../../components/Toast";
@@ -81,18 +85,34 @@ export function ThisDeviceRow({ publicKey }: { publicKey: string }) {
     } catch (err) {
       if (err instanceof PushBlockedError) setBlocked(true);
       else if (err instanceof PushDismissedError) toast.show(T.notAllowed);
+      else if (err instanceof PushPromptPendingError) toast.show(T.promptHidden);
+      else if (err instanceof PushWorkerError) toast.show(T.workerNotReady);
+      // The browser's own words (a DOMException from subscribe); our API errors keep their wording.
+      else if (!(err instanceof ApiRequestError) && typeof (err as { message?: unknown })?.message === "string")
+        toast.show(T.pushFailed((err as { message: string }).message));
       else toast.show(errorText(err));
     } finally {
       setBusy(false);
     }
   };
+  // An action, not a device: it doesn't look like the registered devices below it.
   return (
-    <ChannelRow
-      title={T.thisDevice}
-      tone="off"
-      line={busy ? strings.actions.saving : T.turnOn}
-      onClick={busy ? undefined : () => void turnOn()}
-    />
+    <div className="kit-row this-device">
+      <Icon name="bell" size={20} />
+      <span className="kit-row-main">
+        <span className="kit-row-title">{T.thisDevice}</span>
+        <span className="kit-row-sub">{busy ? strings.actions.saving : T.notHereYet}</span>
+      </span>
+      <button
+        type="button"
+        className="button-soft this-device-on"
+        aria-label={T.turnOnLabel}
+        disabled={busy}
+        onClick={() => void turnOn()}
+      >
+        {T.turnOn}
+      </button>
+    </div>
   );
 }
 
