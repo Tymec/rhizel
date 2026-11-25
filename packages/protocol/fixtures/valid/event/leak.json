@@ -1,0 +1,9 @@
+{
+  "topic": "rhizel/rz-exch-a1b2c3/event",
+  "payload": {
+    "type": "leak_detected",
+    "entity": "leak_base",
+    "ts": 1794650000,
+    "data": {}
+  }
+}

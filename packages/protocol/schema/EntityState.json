@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "val": {
+      "type": ["number", "boolean", "null"]
+    },
+    "q": {
+      "type": "string",
+      "enum": ["ok", "warming_up", "uncalibrated", "stale", "out_of_range", "fault", "test"]
+    },
+    "ts": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "volts": {
+      "type": "number"
+    },
+    "mode": {
+      "type": "string",
+      "maxLength": 32
+    },
+    "until": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": ["val"],
+  "additionalProperties": {}
+}

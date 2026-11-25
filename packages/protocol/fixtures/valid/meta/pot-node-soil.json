@@ -1,0 +1,51 @@
+{
+  "topic": "rhizel/rz-pot-9f04e1/meta",
+  "payload": {
+    "v": 1,
+    "id": "rz-pot-9f04e1",
+    "role": "pot",
+    "profile": "pot-soil-v1",
+    "fw": "0.1.0",
+    "hw": "esp32-s3-mini-1",
+    "power": "battery",
+    "report_s": 10800,
+    "entities": [
+      {
+        "id": "air_temp",
+        "kind": "sensor",
+        "class": "temperature",
+        "unit": "°C"
+      },
+      {
+        "id": "air_rh",
+        "kind": "sensor",
+        "class": "humidity",
+        "unit": "%"
+      },
+      {
+        "id": "light",
+        "kind": "sensor",
+        "class": "illuminance",
+        "unit": "lux"
+      },
+      {
+        "id": "soil_moisture",
+        "kind": "sensor",
+        "class": "moisture",
+        "unit": "%"
+      },
+      {
+        "id": "soil_temp",
+        "kind": "sensor",
+        "class": "temperature",
+        "unit": "°C"
+      },
+      {
+        "id": "battery",
+        "kind": "sensor",
+        "class": "battery",
+        "unit": "%"
+      }
+    ]
+  }
+}

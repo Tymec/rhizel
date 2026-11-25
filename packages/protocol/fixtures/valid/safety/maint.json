@@ -1,0 +1,15 @@
+{
+  "topic": "rhizel/rz-rack-0a0b0c/safety",
+  "payload": {
+    "state": "MAINT",
+    "since": 1794650000,
+    "sources": [],
+    "maintenance": [
+      {
+        "scope": "leak_tray_2",
+        "until": 1794651800,
+        "by": "ui"
+      }
+    ]
+  }
+}

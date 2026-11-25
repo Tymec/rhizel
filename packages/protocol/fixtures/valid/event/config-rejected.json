@@ -1,0 +1,11 @@
+{
+  "topic": "rhizel/rz-pot-9f04e1/event",
+  "payload": {
+    "type": "config_rejected",
+    "ts": 1794650000,
+    "data": {
+      "rev": 1794649000,
+      "reasons": ["out_of_range"]
+    }
+  }
+}

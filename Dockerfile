@@ -13,6 +13,7 @@ WORKDIR /app
 # Install with only the manifests first so the dependency layer caches across code changes.
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json ./
 COPY packages/shared/package.json packages/shared/
+COPY packages/protocol/package.json packages/protocol/
 COPY server/package.json server/
 COPY web/package.json web/
 RUN pnpm install --frozen-lockfile

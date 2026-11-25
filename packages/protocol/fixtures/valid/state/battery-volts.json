@@ -1,0 +1,9 @@
+{
+  "topic": "rhizel/rz-pot-9f04e1/e/battery/state",
+  "payload": {
+    "val": 82,
+    "volts": 3.91,
+    "q": "ok",
+    "ts": 1794650000
+  }
+}

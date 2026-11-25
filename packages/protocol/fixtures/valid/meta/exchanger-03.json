@@ -1,0 +1,68 @@
+{
+  "topic": "rhizel/rz-exch-a1b2c3/meta",
+  "payload": {
+    "v": 1,
+    "id": "rz-exch-a1b2c3",
+    "role": "exchanger",
+    "profile": "exchanger-v1",
+    "fw": "0.6.0+g1a2b3c",
+    "hw": "esp32-wroom-32e",
+    "entities": [
+      {
+        "id": "drain_pump",
+        "kind": "pump",
+        "class": "water_mover",
+        "unit": "L",
+        "binding_role": "drains"
+      },
+      {
+        "id": "fill_pump",
+        "kind": "pump",
+        "class": "water_mover",
+        "unit": "L",
+        "binding_role": "fills"
+      },
+      {
+        "id": "flow_fill",
+        "kind": "sensor",
+        "class": "flow",
+        "unit": "L/min"
+      },
+      {
+        "id": "res_high",
+        "kind": "binary_sensor",
+        "class": "water_level",
+        "meaning": "true=above_mark",
+        "binding_role": "level_high"
+      },
+      {
+        "id": "clean_empty",
+        "kind": "binary_sensor",
+        "class": "tank_level",
+        "tank": "clean"
+      },
+      {
+        "id": "dirty_full",
+        "kind": "binary_sensor",
+        "class": "tank_level",
+        "tank": "dirty"
+      },
+      {
+        "id": "leak_base",
+        "kind": "binary_sensor",
+        "class": "leak"
+      }
+    ],
+    "jobs": ["drain", "fill", "change", "top_up", "prime"],
+    "capabilities": ["safety_bus", "run_levels", "ota_arduino"],
+    "hint": {
+      "tanks": {
+        "type": "exchanger_base",
+        "tanks_l": {
+          "clean": 20,
+          "dirty": 25
+        }
+      }
+    }
+  }
+}

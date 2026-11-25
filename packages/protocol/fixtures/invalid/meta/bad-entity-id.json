@@ -1,0 +1,15 @@
+{
+  "topic": "rhizel/rz-unit-a1b2c3/meta",
+  "payload": {
+    "v": 1,
+    "id": "rz-unit-a1b2c3",
+    "role": "unit",
+    "entities": [
+      {
+        "id": "pH Sensor",
+        "kind": "sensor"
+      }
+    ]
+  },
+  "error": "entities.0.id"
+}
