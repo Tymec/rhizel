@@ -33,25 +33,14 @@ export const PretreatmentSchema = z.object({
 });
 export type Pretreatment = z.infer<typeof PretreatmentSchema>;
 
-/**
- * A batch sown from a packet (species and cultivar come from it, design: seed stash). Until every caller sows from
- * a packet, species_id (+ cultivar, seed_source) is still accepted instead.
- */
-export const SeedBatchInputSchema = z
-  .object({
-    vessel_id: z.uuid(),
-    packet_id: z.uuid().optional(),
-    species_id: z.string().min(1).optional(),
-    cultivar: z.string().trim().max(80).optional(),
-    seed_source: z.string().trim().max(200).optional(),
-    sown_at: DateSchema.optional(),
-    sown_count: z.number().int().min(1).max(1000),
-    pretreatment: PretreatmentSchema.optional(),
-  })
-  .refine((b) => (b.packet_id === undefined) !== (b.species_id === undefined), {
-    message: "Choose the seed packet",
-    path: ["packet_id"],
-  });
+/** Every new batch is sown from a packet; species and cultivar come from it (design: seed stash). */
+export const SeedBatchInputSchema = z.object({
+  vessel_id: z.uuid(),
+  packet_id: z.uuid(),
+  sown_at: DateSchema.optional(),
+  sown_count: z.number().int().min(1).max(1000),
+  pretreatment: PretreatmentSchema.optional(),
+});
 export type SeedBatchInput = z.infer<typeof SeedBatchInputSchema>;
 /** Status, or corrections to what was entered at sowing. */
 export const SeedBatchPatchSchema = z.object({

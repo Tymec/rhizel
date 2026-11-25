@@ -129,23 +129,21 @@ export async function createBatch(db: Db, input: SeedBatchInput, ctx: CreateCtx,
   return db.transaction(async (tx) => {
     await assertPlaceable(tx, { type: "vessel", id: input.vessel_id });
     // From a packet (locked: two sowings or a sowing and a delete can't both win), species and cultivar come from it.
-    const packet = input.packet_id ? await lockPacket(tx, input.packet_id) : null;
-    if (packet && isUsedUp(packet)) throw new ConflictError(PACKET_MESSAGES.usedUp);
-    const take = packet ? await takeSeeds(tx, packet, input.sown_count) : null;
-    const speciesId = packet?.speciesId ?? input.species_id!;
-    await loadSpecies(tx, speciesId);
+    const packet = await lockPacket(tx, input.packet_id);
+    if (isUsedUp(packet)) throw new ConflictError(PACKET_MESSAGES.usedUp);
+    const take = await takeSeeds(tx, packet, input.sown_count);
     const [row] = await tx
       .insert(seedBatch)
       .values({
         vesselId: input.vessel_id,
-        speciesId,
-        cultivar: packet ? packet.cultivar : input.cultivar || null,
-        seedSource: packet ? null : input.seed_source || null,
+        speciesId: packet.speciesId,
+        cultivar: packet.cultivar,
+        seedSource: null,
         sownAt: input.sown_at ?? ctx.today,
         sownCount: input.sown_count,
         pretreatment: input.pretreatment ?? {},
-        packetId: packet?.id ?? null,
-        packetTaken: take?.taken ?? 0,
+        packetId: packet.id,
+        packetTaken: take.taken,
       })
       .returning();
     await record(tx, {
@@ -155,8 +153,8 @@ export async function createBatch(db: Db, input: SeedBatchInput, ctx: CreateCtx,
         sown_count: row!.sownCount,
         sown_at: row!.sownAt,
         vessel_id: row!.vesselId,
-        ...(packet ? { packet_id: packet.id } : {}),
-        ...(take && take.before !== take.after ? { packet_count: { before: take.before, after: take.after } } : {}),
+        packet_id: packet.id,
+        ...(take.before !== take.after ? { packet_count: { before: take.before, after: take.after } } : {}),
       },
     });
     return (await toBatchViews(tx, [row!], tz))[0]!;

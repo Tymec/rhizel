@@ -95,12 +95,16 @@ describe("MCP parity tools", () => {
 
   it("seed batches: sow in the past, count, graduate, close", async () => {
     const v = await okCall("create_vessel", { location_id: await room(), name: "Tray", kind: "pot", medium: "soil" });
+    const pk = await okCall("add_packet", {
+      species_id: "selenicereus-undatus",
+      source: "Fruit",
+      count_kind: "unknown",
+    });
     const batch = await okCall("sow_batch", {
       vessel_id: v.id,
-      species_id: "selenicereus-undatus",
+      packet_id: pk.id,
       sown_at: "2026-09-01",
       sown_count: 5,
-      seed_source: "Fruit",
     });
     expect(batch).toMatchObject({ sown_at: "2026-09-01", sown_count: 5, status: "active" });
 
@@ -222,7 +226,8 @@ describe("MCP parity tools", () => {
   it("list_places shows each vessel's active seed batches", async () => {
     const r = await room();
     const v = await okCall("create_vessel", { location_id: r, name: "Seed tray", kind: "pot", medium: "soil" });
-    const b = await okCall("sow_batch", { vessel_id: v.id, species_id: "capsicum-baccatum", sown_count: 2 });
+    const pk = await okCall("add_packet", { species_id: "capsicum-baccatum", count_kind: "unknown" });
+    const b = await okCall("sow_batch", { vessel_id: v.id, packet_id: pk.id, sown_count: 2 });
     const places = await okCall("list_places", {});
     const vessel = places.rooms
       .flatMap((x: { vessels: { id: string }[] }) => x.vessels)

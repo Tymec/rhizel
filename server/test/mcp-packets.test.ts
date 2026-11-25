@@ -5,12 +5,13 @@ import { activity } from "../src/db/schema.js";
 import { careApi } from "./careHelpers.js";
 import { makeTestApp, type TestApp } from "./helpers.js";
 import { makeKey, mcpClient } from "./mcpClient.js";
+import { oldBatch } from "./packetHelpers.js";
 
 let t: TestApp;
 let c: Client;
 let key: { id: string; token: string };
 let tray: string;
-const { ok, room, vessel } = careApi(() => t);
+const { room, vessel } = careApi(() => t);
 
 beforeAll(async () => {
   t = await makeTestApp({ species: true });
@@ -86,12 +87,7 @@ describe("MCP seed packets", () => {
 
   it("links a batch sown before packets", async () => {
     const p = await addHabanada();
-    const old = await ok(
-      "POST",
-      "/api/seed-batches",
-      { vessel_id: tray, species_id: "capsicum-chinense", sown_count: 4 },
-      201,
-    );
+    const old = { id: await oldBatch(t, { vessel_id: tray, species_id: "capsicum-chinense", sown_count: 4 }) };
     expect(await okCall("update_batch", { batch_id: old.id, packet_id: p.id })).toMatchObject({
       packet_id: p.id,
       packet_taken: 0,

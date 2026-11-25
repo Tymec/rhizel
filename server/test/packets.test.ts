@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { activity, photo, seedBatch } from "../src/db/schema.js";
 import { careApi } from "./careHelpers.js";
 import { makeTestApp, type TestApp } from "./helpers.js";
+import { oldBatch as insertOld } from "./packetHelpers.js";
 
 let t: TestApp;
 let tray: string;
@@ -131,6 +132,17 @@ describe("sowing from a packet", () => {
   });
 });
 
+describe("a new batch", () => {
+  it("needs a packet", async () => {
+    const res = await api("POST", "/api/seed-batches", {
+      vessel_id: tray,
+      species_id: "capsicum-chinense",
+      sown_count: 2,
+    });
+    expect(res.statusCode).toBe(400);
+  });
+});
+
 describe("used up", () => {
   it("is used up at an exact zero and refuses sowing", async () => {
     const p = await addPacket({ count: 3 });
@@ -213,12 +225,16 @@ describe("batch edits on a packet batch", () => {
 });
 
 describe("batches sown before packets", () => {
-  const oldBatch = () =>
+  const oldBatch = async () =>
     ok(
-      "POST",
-      "/api/seed-batches",
-      { vessel_id: tray, species_id: "capsicum-chinense", cultivar: "Old", seed_source: "Shop", sown_count: 5 },
-      201,
+      "GET",
+      `/api/seed-batches/${await insertOld(t, {
+        vessel_id: tray,
+        species_id: "capsicum-chinense",
+        cultivar: "Old",
+        seed_source: "Shop",
+        sown_count: 5,
+      })}`,
     );
 
   it("still edits and graduates as before", async () => {

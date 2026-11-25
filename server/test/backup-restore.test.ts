@@ -34,7 +34,8 @@ async function seedEverything() {
   const sys = await a.tote(loc);
   await post(`/api/systems/${sys.id}/leak-test`, { own_alarm: true });
   const vessel = await a.vessel(loc);
-  const batch = await post("/api/seed-batches", { vessel_id: vessel.id, species_id: "capsicum-annuum", sown_count: 6 });
+  const annuum = await post("/api/packets", { species_id: "capsicum-annuum", count_kind: "unknown" });
+  const batch = await post("/api/seed-batches", { vessel_id: vessel.id, packet_id: annuum.id, sown_count: 6 });
   await post(`/api/seed-batches/${batch.id}/counts`, { sprouted: 4, alive: 4 });
   const packet = await post("/api/packets", {
     species_id: "capsicum-chinense",

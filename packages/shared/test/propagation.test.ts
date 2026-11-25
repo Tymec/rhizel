@@ -23,17 +23,18 @@ describe("propagation schemas", () => {
       GraduateSchema.safeParse({ plants: [{ name: "Pepper 1", target: { type: "site", id: uuid } }] }).success,
     ).toBe(true);
   });
-  it("a seed batch", () => {
+  it("a seed batch, always from a packet", () => {
     expect(
       SeedBatchInputSchema.safeParse({
         vessel_id: uuid,
-        species_id: "capsicum-annuum",
+        packet_id: uuid,
         sown_count: 10,
         pretreatment: { soaked_h: 10 },
       }).success,
     ).toBe(true);
+    expect(SeedBatchInputSchema.safeParse({ vessel_id: uuid, packet_id: uuid, sown_count: 0 }).success).toBe(false);
     expect(
-      SeedBatchInputSchema.safeParse({ vessel_id: uuid, species_id: "capsicum-annuum", sown_count: 0 }).success,
+      SeedBatchInputSchema.safeParse({ vessel_id: uuid, species_id: "capsicum-annuum", sown_count: 10 }).success,
     ).toBe(false);
   });
   it("a vessel", () => {

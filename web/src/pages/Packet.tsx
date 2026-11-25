@@ -3,6 +3,7 @@ import { useNavigate, useParams } from "react-router";
 import { useDeletePacket, usePacket, useRestorePacket, useUseUpPacket } from "../api/packetQueries";
 import { useSpeciesList, useVessels } from "../api/queries";
 import { useSingleFlight } from "../api/singleFlight";
+import { BatchForm } from "../components/BatchParts";
 import { Card, GroupHeader, PageTitle, Row, TopBar } from "../components/kit";
 import { HintBadge, PacketForm, packetCountText, packetName } from "../components/PacketParts";
 import { PhotoInput } from "../components/PhotoInput";
@@ -24,7 +25,7 @@ export function Packet() {
   const useUp = useSingleFlight(useUseUpPacket(id));
   const restore = useSingleFlight(useRestorePacket(id));
   const online = useOnline();
-  const [sheet, setSheet] = useState<"edit" | "photo" | null>(null);
+  const [sheet, setSheet] = useState<"edit" | "photo" | "sow" | null>(null);
   if (!packet.data)
     return packet.error ? <p className="page muted">{errorText(packet.error)}</p> : <Skeleton kind="page" />;
   const p = packet.data;
@@ -58,6 +59,11 @@ export function Packet() {
         <p className="muted packet-age">
           {age.join(" · ")} <HintBadge hint={p.hint === "sow_soon" ? p.hint : null} />
         </p>
+      )}
+      {!p.used_up && (
+        <button type="button" className="button-main" onClick={() => setSheet("sow")}>
+          {S.sow}
+        </button>
       )}
       {p.batch_list.length > 0 && (
         <section aria-label={S.sownFrom}>
@@ -141,6 +147,15 @@ export function Packet() {
       {p.batches === 0 && <DeletePacket id={p.id} name={name} />}
       <Sheet open={sheet === "edit"} title={S.editTitle} sub={name} onClose={() => setSheet(null)}>
         {sheet === "edit" && <PacketForm packet={p} onDone={() => setSheet(null)} />}
+      </Sheet>
+      <Sheet open={sheet === "sow"} title={strings.propagation.newBatch} sub={name} onClose={() => setSheet(null)}>
+        {sheet === "sow" && (
+          <BatchForm
+            vessels={(vessels.data ?? []).filter((v) => v.status === "active")}
+            packetId={p.id}
+            onDone={() => setSheet(null)}
+          />
+        )}
       </Sheet>
       <Sheet open={sheet === "photo"} title={strings.photo.title} sub={name} onClose={() => setSheet(null)}>
         <PhotoInput ownerType="packet" ownerId={p.id} onDone={() => setSheet(null)} />

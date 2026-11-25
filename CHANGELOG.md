@@ -2,6 +2,7 @@
 
 ## Coming next
 
+- Your seed packets live in Propagate › Seeds: what's left, how old they are, how well they came up, and sowing straight from a packet.
 - The app works without a connection: what you last opened stays readable, and logs, readings, tasks, notes and photos wait on the phone and sync when it's back, without doubles.
 - Turning on notifications for this device is a clear Turn on button, and it says what's wrong instead of saving forever when the browser hides its question.
 - Rhizel backs itself up every night, and a new Rhizel can be restored from a backup in Settings › Data.

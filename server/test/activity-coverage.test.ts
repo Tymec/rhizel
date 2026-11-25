@@ -113,12 +113,11 @@ const vesselIn = async () =>
       medium: "rockwool",
     })
   ).id as string;
-const batchIn = async () =>
-  (await api("POST", "/api/seed-batches", { vessel_id: await vesselIn(), species_id: SPECIES, sown_count: 10 }))
-    .id as string;
-
 const packetIn = async () =>
   (await api("POST", "/api/packets", { species_id: SPECIES, count_kind: "exact", count: 10 })).id as string;
+const batchIn = async () =>
+  (await api("POST", "/api/seed-batches", { vessel_id: await vesselIn(), packet_id: await packetIn(), sown_count: 10 }))
+    .id as string;
 const customRule = async () => {
   const sys = await bucket();
   return {
@@ -412,9 +411,9 @@ const CASES: Record<string, Case> = {
     expect: ["vessel.update"],
   },
   "POST /api/seed-batches": {
-    setup: async () => ({ v: await vesselIn() }),
+    setup: async () => ({ v: await vesselIn(), p: await packetIn() }),
     url: "/api/seed-batches",
-    body: (i) => ({ vessel_id: i.v, species_id: SPECIES, sown_count: 6 }),
+    body: (i) => ({ vessel_id: i.v, packet_id: i.p, sown_count: 6 }),
     expect: ["batch.create"],
   },
   "POST /api/packets": {

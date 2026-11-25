@@ -1,13 +1,16 @@
 import type { BatchView, VesselView } from "@rhizel/shared";
 import { useState } from "react";
+import { usePackets } from "../api/packetQueries";
 import { useCreateBatch } from "../api/propagationQueries";
 import { useSpeciesIcons, useSpeciesList } from "../api/queries";
 import { useSingleFlight } from "../api/singleFlight";
+import { useOnline } from "../offline/online";
 import { strings } from "../strings";
 import { useDaysSince, useToday } from "./care/careWords";
 import { DateField } from "./DateField";
-import { NumberField, num, SelectField, TextField } from "./fields";
+import { NumberField, num, SelectField } from "./fields";
 import { Badge, Row } from "./kit";
+import { HintBadge, PacketForm, packetCountText, packetName } from "./PacketParts";
 import { PlantIcon } from "./PlantIcon";
 import { errorText } from "./SaveForm";
 import { useToast } from "./Toast";
@@ -29,27 +32,42 @@ export function BatchRow({ b, common }: { b: BatchView; common: string }) {
   );
 }
 
+/**
+ * Sow a batch from a seed packet (design: seed stash): pick the packet (or add one on the way), then how many and
+ * when. Species and cultivar come from the packet; an exact packet caps the count at what's left.
+ */
 export function BatchForm({
   vessels,
   vesselId,
+  packetId,
   onDone,
 }: {
   vessels: VesselView[];
   vesselId?: string;
+  packetId?: string;
   onDone: () => void;
 }) {
   const create = useSingleFlight(useCreateBatch());
+  const packets = usePackets();
   const species = useSpeciesList();
   const toast = useToast();
+  const online = useOnline();
   const [vessel, setVessel] = useState(vesselId ?? vessels[0]?.id ?? "");
-  const [sp, setSp] = useState("");
-  const [cultivar, setCultivar] = useState("");
+  const [chosen, setChosen] = useState(packetId ?? "");
+  const [adding, setAdding] = useState(false);
   const [count, setCount] = useState("10");
+  const [countTouched, setCountTouched] = useState(false);
   const today = useToday();
   // null until picked, so it follows Settings' today when Settings finishes loading.
   const [sownAt, setSownAt] = useState<string | null>(null);
-  const speciesId = sp || species.data?.[0]?.id || "";
-  const n = num(count);
+  const common = (id: string) => species.data?.find((s) => s.id === id)?.names.common ?? id;
+  const inUse = packets.data?.filter((p) => !p.used_up) ?? [];
+  const packet = packets.data?.find((p) => p.id === chosen);
+  const max = packet?.count_kind === "exact" ? (packet.count ?? 0) : undefined;
+  // An untouched count starts at what an exact packet has left, not more.
+  const shown = !countTouched && max !== undefined && (num(count) ?? 0) > max ? String(max) : count;
+  const n = num(shown);
+  const tooMany = max !== undefined && n !== undefined && n > max;
   return (
     <>
       {!vesselId && (
@@ -61,45 +79,94 @@ export function BatchForm({
           ))}
         </SelectField>
       )}
-      <SelectField label={strings.batch.species} value={speciesId} onChange={setSp}>
-        {species.data?.map((s) => (
-          <option key={s.id} value={s.id}>
-            {s.names.common}
-          </option>
-        ))}
-      </SelectField>
-      <TextField label={strings.batch.cultivar} value={cultivar} onChange={setCultivar} />
-      <NumberField label={strings.batch.sownCount} value={count} onChange={setCount} />
-      <DateField label={strings.batch.sownAt} value={sownAt ?? today} today={today} onChange={setSownAt} />
-      {create.error && (
-        <p className="form-error" role="alert">
-          {errorText(create.error)}
+      {packetId ? (
+        <p className="muted small">
+          {strings.batch.fromPacketShort}: <b>{packet ? packetName(packet, common) : ""}</b>
         </p>
+      ) : (
+        <fieldset className="fieldset packet-pick">
+          <legend>{strings.batch.fromPacket}</legend>
+          {inUse.map((p) => (
+            <label key={p.id} className="packet-pick-option">
+              <input
+                type="radio"
+                name="packet"
+                checked={!adding && chosen === p.id}
+                onChange={() => {
+                  setAdding(false);
+                  setChosen(p.id);
+                }}
+              />
+              <span className="packet-pick-text">
+                <b>{packetName(p, common)}</b>
+                <span className="muted small">
+                  {[p.cultivar ? common(p.species_id) : null, packetCountText(p)].filter(Boolean).join(" · ")}
+                </span>
+              </span>
+              <HintBadge hint={p.hint === "sow_soon" ? p.hint : null} />
+            </label>
+          ))}
+          <label className="packet-pick-option">
+            <input type="radio" name="packet" checked={adding} onChange={() => setAdding(true)} />
+            <span className="packet-pick-text">
+              <b>{strings.batch.newPacket}</b>
+            </span>
+          </label>
+        </fieldset>
       )}
-      <button
-        type="button"
-        className="button-main"
-        disabled={!vessel || !speciesId || !n || n < 1 || create.isPending}
-        onClick={() =>
-          create.mutate(
-            {
-              vessel_id: vessel,
-              species_id: speciesId,
-              sown_count: n!,
-              sown_at: sownAt ?? today,
-              ...(cultivar.trim() ? { cultivar: cultivar.trim() } : {}),
-            },
-            {
-              onSuccess: () => {
-                onDone();
-                toast.show(strings.batch.save);
-              },
-            },
-          )
-        }
-      >
-        {strings.batch.save}
-      </button>
+      {adding ? (
+        <PacketForm
+          compact
+          onDone={(p) => {
+            setAdding(false);
+            setChosen(p.id);
+          }}
+        />
+      ) : (
+        <>
+          <NumberField
+            label={strings.batch.sownCount}
+            value={shown}
+            onChange={(v) => {
+              setCountTouched(true);
+              setCount(v);
+            }}
+            hint={max !== undefined ? strings.batch.upTo(max) : undefined}
+          />
+          <DateField label={strings.batch.sownAt} value={sownAt ?? today} today={today} onChange={setSownAt} />
+          {chosen && (
+            <p className="muted small">
+              {max !== undefined && n !== undefined && !tooMany
+                ? strings.batch.fromPacketNote(max - n)
+                : strings.batch.fromPacketLine}
+            </p>
+          )}
+          {!chosen && <p className="muted small">{strings.batch.morePackets}</p>}
+          {create.error && (
+            <p className="form-error" role="alert">
+              {errorText(create.error)}
+            </p>
+          )}
+          <button
+            type="button"
+            className="button-main"
+            disabled={!online || !vessel || !chosen || !n || n < 1 || tooMany || create.isPending}
+            onClick={() =>
+              create.mutate(
+                { vessel_id: vessel, packet_id: chosen, sown_count: n!, sown_at: sownAt ?? today },
+                {
+                  onSuccess: () => {
+                    onDone();
+                    toast.show(strings.batch.sowN(n!));
+                  },
+                },
+              )
+            }
+          >
+            {strings.batch.sowN(n && n > 0 ? n : 0)}
+          </button>
+        </>
+      )}
     </>
   );
 }

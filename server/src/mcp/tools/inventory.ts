@@ -87,12 +87,9 @@ export function registerInventoryTools(server: McpServer, { db, config }: McpDep
         "Seeds sown in a vessel from a seed packet (find kind packet, or add_packet first): how many, when (past dates are fine). Species and cultivar come from the packet; an exact packet counts down and refuses more than it has. Sprouts become plants later with graduate_seedlings.",
       inputSchema: {
         vessel_id: z.uuid(),
-        packet_id: z.uuid().optional(),
-        species_id: z.string().min(1).optional().describe("Only without a packet_id (being retired)"),
-        cultivar: z.string().trim().max(80).optional(),
+        packet_id: z.uuid(),
         sown_at: date("The day they were sown"),
         sown_count: z.number().int().min(1).max(1000),
-        seed_source: z.string().trim().max(200).optional().describe("Where the seeds came from"),
         pretreatment: z
           .object({
             stratified_days: z.number().int().min(0).optional(),

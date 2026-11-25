@@ -155,6 +155,7 @@ type Draft = {
   icon: PlantIconName;
   stages: string[];
   profiles: Record<string, ProfileDraft>;
+  seedLife: string;
 };
 
 const emptyProfile = (): ProfileDraft => ({
@@ -180,6 +181,7 @@ function toDraft(s?: Species): Draft {
     icon: s?.icon ?? "seedling",
     stages: s?.stages ?? ["seedling", "vegetative"],
     profiles: Object.fromEntries(keys.map((k) => [k, profileDraft(s?.profiles[k])])),
+    seedLife: str(s?.seed_life_years),
   };
 }
 
@@ -218,6 +220,8 @@ function toSpecies(d: Draft, id: string) {
     stages,
     profiles,
     icon: d.icon,
+    // Cleared on purpose is null, so the built-in value isn't filled back in.
+    seed_life_years: d.seedLife.trim() ? num(d.seedLife) : null,
   });
 }
 
@@ -244,6 +248,12 @@ function SpeciesForm({ existing }: { existing?: SpeciesView }) {
             />
             <TextField label={strings.species.latinName} value={d.latin} onChange={(latin) => set({ ...d, latin })} />
             <IconPicker value={d.icon} onChange={(icon) => set({ ...d, icon })} />
+            <NumberField
+              label={strings.species.seedLife}
+              hint={strings.species.seedLifeHint}
+              value={d.seedLife}
+              onChange={(seedLife) => set({ ...d, seedLife })}
+            />
             <SelectField label={strings.species.kind} value={d.kind} onChange={(kind) => set({ ...d, kind })}>
               {SPECIES_KINDS.map((k) => (
                 <option key={k} value={k}>

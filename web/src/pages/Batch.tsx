@@ -43,6 +43,13 @@ export function Batch() {
         <div className="hero-main">
           <PageTitle title={[common, b.cultivar].filter(Boolean).join(" · ")} />
           <div className="muted">{relTime(`${b.sown_at}T12:00:00`)}</div>
+          {b.packet ? (
+            <Link to={`/packets/${b.packet.id}`} className="small">
+              {`${strings.batch.fromPacketShort}: ${b.packet.name} ›`}
+            </Link>
+          ) : (
+            b.seed_source && <div className="muted small">{b.seed_source}</div>
+          )}
         </div>
       </header>
       <div className="number-tiles">
