@@ -83,10 +83,12 @@ export async function makeTestApp(
     cookie,
     photoDir,
     async close() {
+      // A daily backup a scheduler test started in the background may still be writing into backupDir.
+      for (let i = 0; i < 100 && app.backupLock.busy(); i++) await new Promise((r) => setTimeout(r, 50));
       await app.close();
       await closeDb();
       await rm(photoDir, { recursive: true, force: true });
-      await rm(backupDir, { recursive: true, force: true });
+      await rm(backupDir, { recursive: true, force: true, maxRetries: 3 });
     },
   };
 }
