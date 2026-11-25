@@ -5,6 +5,7 @@ import {
   type BatchView,
   daysBetween,
   type GraduateInput,
+  PACKET_MESSAGES,
   type PlantView,
   type Pretreatment,
   type SeedBatchInput,
@@ -19,6 +20,7 @@ import { batchCount, plant, plantStage, seedBatch, seedPacket, species } from ".
 import { ConflictError, HttpError, NotFoundError } from "../errors.js";
 import { assertPlaceable } from "../places/occupancy.js";
 import { type CreateCtx, createPlant, loadSpecies, toPlantViews } from "../plants/service.js";
+import { giveSeeds, isUsedUp, lockPacket, takeSeeds } from "./packets.js";
 
 type BatchRow = typeof seedBatch.$inferSelect;
 
@@ -126,24 +128,36 @@ async function batchTarget(tx: Executor, row: { id: string; speciesId: string; c
 export async function createBatch(db: Db, input: SeedBatchInput, ctx: CreateCtx, tz = "UTC"): Promise<BatchView> {
   return db.transaction(async (tx) => {
     await assertPlaceable(tx, { type: "vessel", id: input.vessel_id });
-    if (!input.species_id) throw new NotFoundError("No such packet");
-    await loadSpecies(tx, input.species_id);
+    // From a packet (locked: two sowings or a sowing and a delete can't both win), species and cultivar come from it.
+    const packet = input.packet_id ? await lockPacket(tx, input.packet_id) : null;
+    if (packet && isUsedUp(packet)) throw new ConflictError(PACKET_MESSAGES.usedUp);
+    const take = packet ? await takeSeeds(tx, packet, input.sown_count) : null;
+    const speciesId = packet?.speciesId ?? input.species_id!;
+    await loadSpecies(tx, speciesId);
     const [row] = await tx
       .insert(seedBatch)
       .values({
         vesselId: input.vessel_id,
-        speciesId: input.species_id,
-        cultivar: input.cultivar || null,
-        seedSource: input.seed_source || null,
+        speciesId,
+        cultivar: packet ? packet.cultivar : input.cultivar || null,
+        seedSource: packet ? null : input.seed_source || null,
         sownAt: input.sown_at ?? ctx.today,
         sownCount: input.sown_count,
         pretreatment: input.pretreatment ?? {},
+        packetId: packet?.id ?? null,
+        packetTaken: take?.taken ?? 0,
       })
       .returning();
     await record(tx, {
       action: "batch.create",
       ...(await batchTarget(tx, row!)),
-      data: { sown_count: row!.sownCount, sown_at: row!.sownAt, vessel_id: row!.vesselId },
+      data: {
+        sown_count: row!.sownCount,
+        sown_at: row!.sownAt,
+        vessel_id: row!.vesselId,
+        ...(packet ? { packet_id: packet.id } : {}),
+        ...(take && take.before !== take.after ? { packet_count: { before: take.before, after: take.after } } : {}),
+      },
     });
     return (await toBatchViews(tx, [row!], tz))[0]!;
   });
@@ -168,6 +182,9 @@ export async function patchBatch(db: Db, id: string, input: SeedBatchPatch, tz =
       throw invalid(`${sprouted} have already sprouted, so at least ${sprouted} were sown`);
     if (after.first_sprout_on && after.first_sprout_on < after.sown_at)
       throw invalid("The first sprout can't be before sowing");
+    const seeds = await packetChanges(tx, old, input, after.sown_count);
+    if (old.packetId && input.packet_id !== null && input.seed_source != null)
+      throw invalid("The packet is this batch's source");
     const [row] = await tx
       .update(seedBatch)
       .set({
@@ -177,6 +194,8 @@ export async function patchBatch(db: Db, id: string, input: SeedBatchPatch, tz =
         seedSource: after.seed_source,
         cultivar: after.cultivar,
         firstSproutOn: after.first_sprout_on,
+        packetId: seeds.packetId,
+        packetTaken: seeds.taken,
       })
       .where(eq(seedBatch.id, id))
       .returning();
@@ -196,9 +215,59 @@ export async function patchBatch(db: Db, id: string, input: SeedBatchPatch, tz =
       "cultivar",
       "first_sprout_on",
     ]);
-    if (diff) await record(tx, { action: "batch.update", ...(await batchTarget(tx, row!)), data: { changes: diff } });
+    const linkDiff = old.packetId !== seeds.packetId ? { packet_id: [old.packetId, seeds.packetId] } : {};
+    const allDiff = diff || Object.keys(linkDiff).length ? { ...diff, ...linkDiff } : null;
+    if (allDiff)
+      await record(tx, {
+        action: "batch.update",
+        ...(await batchTarget(tx, row!)),
+        data: {
+          changes: allDiff,
+          ...(seeds.count ? { packet_id: seeds.count.packetId, packet_count: seeds.count.change } : {}),
+        },
+      });
     return (await toBatchViews(tx, [row!], tz))[0]!;
   });
+}
+
+/**
+ * What a batch edit does to its packet (design: seed stash, batch edits): a sown-count change moves seeds through
+ * packet_taken on an exact packet; a packet-less batch can be linked (takes nothing) and a later link unlinked.
+ */
+async function packetChanges(
+  tx: Executor,
+  old: BatchRow,
+  input: SeedBatchPatch,
+  sownCount: number,
+): Promise<{
+  packetId: string | null;
+  taken: number;
+  count: { packetId: string; change: { before: number | null; after: number | null } } | null;
+}> {
+  // Link or unlink.
+  if (input.packet_id !== undefined && input.packet_id !== old.packetId) {
+    if (input.packet_id === null) {
+      if (old.packetTaken > 0) throw invalid("This batch was sown from the packet");
+      await lockPacket(tx, old.packetId!);
+      return { packetId: null, taken: 0, count: null };
+    }
+    if (old.packetId) throw invalid("This batch already has a packet");
+    const p = await lockPacket(tx, input.packet_id);
+    if (p.speciesId !== old.speciesId) throw invalid("This packet is a different species");
+    return { packetId: p.id, taken: 0, count: null };
+  }
+  if (!old.packetId || sownCount === old.sownCount)
+    return { packetId: old.packetId, taken: old.packetTaken, count: null };
+  const p = await lockPacket(tx, old.packetId);
+  if (p.countKind !== "exact") return { packetId: p.id, taken: old.packetTaken, count: null };
+  if (sownCount > old.sownCount) {
+    const t = await takeSeeds(tx, p, sownCount - old.sownCount);
+    return { packetId: p.id, taken: old.packetTaken + t.taken, count: { packetId: p.id, change: t } };
+  }
+  const back = Math.min(old.sownCount - sownCount, old.packetTaken);
+  if (back === 0) return { packetId: p.id, taken: old.packetTaken, count: null };
+  const g = await giveSeeds(tx, p, back);
+  return { packetId: p.id, taken: old.packetTaken - back, count: { packetId: p.id, change: g } };
 }
 
 export async function setBatchStatus(db: Db, id: string, status: BatchStatus, tz = "UTC"): Promise<BatchView> {

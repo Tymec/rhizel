@@ -117,6 +117,8 @@ const batchIn = async () =>
   (await api("POST", "/api/seed-batches", { vessel_id: await vesselIn(), species_id: SPECIES, sown_count: 10 }))
     .id as string;
 
+const packetIn = async () =>
+  (await api("POST", "/api/packets", { species_id: SPECIES, count_kind: "exact", count: 10 })).id as string;
 const customRule = async () => {
   const sys = await bucket();
   return {
@@ -414,6 +416,36 @@ const CASES: Record<string, Case> = {
     url: "/api/seed-batches",
     body: (i) => ({ vessel_id: i.v, species_id: SPECIES, sown_count: 6 }),
     expect: ["batch.create"],
+  },
+  "POST /api/packets": {
+    url: "/api/packets",
+    body: { species_id: SPECIES, cultivar: "Habanada", count_kind: "unknown" },
+    expect: ["packet.create"],
+  },
+  "PATCH /api/packets/:id": {
+    setup: async () => ({ id: await packetIn() }),
+    url: (i) => `/api/packets/${i.id}`,
+    body: { notes: "Sweet" },
+    expect: ["packet.update"],
+  },
+  "POST /api/packets/:id/use-up": {
+    setup: async () => ({ id: await packetIn() }),
+    url: (i) => `/api/packets/${i.id}/use-up`,
+    expect: ["packet.use_up"],
+  },
+  "POST /api/packets/:id/restore": {
+    setup: async () => {
+      const id = await packetIn();
+      await api("POST", `/api/packets/${id}/use-up`);
+      return { id };
+    },
+    url: (i) => `/api/packets/${i.id}/restore`,
+    expect: ["packet.restore"],
+  },
+  "DELETE /api/packets/:id": {
+    setup: async () => ({ id: await packetIn() }),
+    url: (i) => `/api/packets/${i.id}`,
+    expect: ["packet.delete"],
   },
   "PATCH /api/seed-batches/:id": {
     setup: async () => ({ id: await batchIn() }),
