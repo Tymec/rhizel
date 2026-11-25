@@ -18,6 +18,7 @@ import { Graduate } from "./pages/Graduate";
 import { History } from "./pages/History";
 import { Login } from "./pages/Login";
 import { NewSystem } from "./pages/NewSystem";
+import { Packet } from "./pages/Packet";
 import { Places } from "./pages/Places";
 import { Plant } from "./pages/Plant";
 import { Plants } from "./pages/Plants";
@@ -127,6 +128,7 @@ export const router = createBrowserRouter([
       { path: "/systems/:id", element: <System /> },
       { path: "/propagation", element: <Propagation /> },
       { path: "/vessels/:id", element: <Vessel /> },
+      { path: "/packets/:id", element: <Packet /> },
       { path: "/batches/:id", element: <Batch /> },
       { path: "/batches/:id/graduate", element: <Graduate /> },
       { path: "/activity", element: <Activity /> },
