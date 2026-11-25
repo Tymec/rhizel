@@ -2,6 +2,7 @@
 
 ## Coming next
 
+- When a phone doesn't ask about notifications, Rhizel now says where to allow them: an installed Rhizel app has its own switch in the phone's settings.
 - Your seed packets live in Propagate › Seeds: what's left, how old they are, how well they came up, and sowing straight from a packet.
 - The app works without a connection: what you last opened stays readable, and logs, readings, tasks, notes and photos wait on the phone and sync when it's back, without doubles.
 - Turning on notifications for this device is a clear Turn on button, and it says what's wrong instead of saving forever when the browser hides its question.

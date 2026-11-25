@@ -129,6 +129,13 @@ export function deviceLabel(ua = navigator.userAgent): string {
   return [browser, os].filter(Boolean).join(" · ") || "Browser";
 }
 
+/** Running as the installed app (no address bar to find a hidden prompt in). */
+export const INSTALLED_QUERY = "(display-mode: standalone)";
+export const runsInstalled = () =>
+  typeof window !== "undefined" &&
+  (window.matchMedia?.(INSTALLED_QUERY).matches === true ||
+    (navigator as Navigator & { standalone?: boolean }).standalone === true);
+
 /** The browser didn't answer the permission question in time (Chrome hides it behind an address-bar icon). */
 export class PushPromptPendingError extends Error {
   constructor() {
