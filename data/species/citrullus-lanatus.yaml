@@ -5,6 +5,7 @@ names:
   latin: Citrullus lanatus
 kind: both
 icon: berry
+seed_life_years: 5
 stages: [germinating, rooting, seedling, vegetative, flowering, fruiting]
 profiles:
   default: { recovery_days: 10 }

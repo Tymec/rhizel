@@ -5,6 +5,7 @@ names:
   latin: Capsicum annuum
 kind: hydro
 icon: pepper
+seed_life_years: 3
 stages: [germinating, rooting, seedling, vegetative, flowering, fruiting]
 profiles:
   default: { recovery_days: 10 }

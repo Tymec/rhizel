@@ -6,6 +6,7 @@ import {
   COMMISSIONING_KINDS,
   HEALTH_KINDS,
   HEALTH_SEVERITIES,
+  PACKET_COUNT_KINDS,
   PHOTO_OWNER_TYPES,
   PLANT_ORIGINS,
   PLANT_STATUSES,
@@ -192,6 +193,32 @@ export const vessel = pgTable(
   ],
 );
 
+/** A seed packet in the grower's drawer (design: seed stash). */
+export const seedPacket = pgTable(
+  "seed_packet",
+  {
+    id: id(),
+    speciesId: text("species_id")
+      .notNull()
+      .references(() => species.id),
+    cultivar: text("cultivar"),
+    source: text("source"),
+    notes: text("notes"),
+    packedOn: date("packed_on"),
+    boughtOn: date("bought_on"),
+    countKind: text("count_kind").notNull(),
+    /** Exact: seeds left. Approximate: what it held when added. Unknown: null. */
+    count: integer("count"),
+    usedUpAt: ts("used_up_at"),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    check("seed_packet_count_kind_check", oneOf(t.countKind, PACKET_COUNT_KINDS)),
+    check("seed_packet_count_check", sql`${t.count} IS NULL OR ${t.count} >= 0`),
+    check("seed_packet_count_fits_check", sql`(${t.countKind} = 'unknown') = (${t.count} IS NULL)`),
+  ],
+);
+
 export const seedBatch = pgTable(
   "seed_batch",
   {
@@ -212,11 +239,17 @@ export const seedBatch = pgTable(
     /** The day the first seed came up, when the grower knows it. */
     firstSproutOn: date("first_sprout_on"),
     composted: integer("composted").notNull().default(0),
+    /** The packet it was sown from; null for batches sown before packets existed. */
+    packetId: uuid("packet_id").references(() => seedPacket.id),
+    /** Seeds this batch took from its packet's exact count: all it can ever give back. */
+    packetTaken: integer("packet_taken").notNull().default(0),
     createdAt: createdAt(),
   },
   (t) => [
     check("seed_batch_sown_count_check", sql`${t.sownCount} > 0`),
     check("seed_batch_status_check", oneOf(t.status, BATCH_STATUSES)),
+    check("seed_batch_packet_taken_check", sql`${t.packetTaken} >= 0`),
+    index("seed_batch_packet_idx").on(t.packetId),
   ],
 );
 

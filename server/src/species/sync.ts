@@ -6,7 +6,7 @@ import { eq } from "drizzle-orm";
 import { parse } from "yaml";
 import { SPECIES_SYNC, withActor } from "../activity/context.js";
 import { record } from "../activity/record.js";
-import type { Db } from "../db/client.js";
+import type { Db, Executor } from "../db/client.js";
 import { species } from "../db/schema.js";
 
 type BuiltinFile = { file: string; hash: string; data: Species };
@@ -60,9 +60,39 @@ export async function syncBuiltinSpecies(
           counts.updated++;
         }
       }
-      if (counts.inserted || counts.updated)
-        await record(tx, { action: "species.sync", data: { added: counts.inserted, updated: counts.updated } });
+      const seedLife = await fillFrom(tx, files);
+      if (counts.inserted || counts.updated || seedLife)
+        await record(tx, {
+          action: "species.sync",
+          data: { added: counts.inserted, updated: counts.updated, ...(seedLife ? { seed_life: seedLife } : {}) },
+        });
     }),
   );
   return counts;
+}
+
+/**
+ * Add-only: gives built-in species the files' seed life when their stored document has no such key (edited before
+ * seed life existed, or restored from an older backup). A cleared value (null) stays cleared. Returns rows filled.
+ */
+async function fillFrom(tx: Executor, files: BuiltinFile[]): Promise<number> {
+  let filled = 0;
+  for (const { data } of files) {
+    if (data.seed_life_years == null) continue;
+    const [row] = await tx.select().from(species).where(eq(species.id, data.id));
+    if (row?.source !== "builtin") continue;
+    const stored = row.data as Record<string, unknown>;
+    if ("seed_life_years" in stored) continue;
+    await tx
+      .update(species)
+      .set({ data: { ...stored, seed_life_years: data.seed_life_years } })
+      .where(eq(species.id, data.id));
+    filled++;
+  }
+  return filled;
+}
+
+/** fillFrom for callers outside the sync (restore runs it after putting species back). */
+export async function fillSeedLife(tx: Executor, dir: string): Promise<number> {
+  return fillFrom(tx, await readBuiltinFiles(dir));
 }

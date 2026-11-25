@@ -67,6 +67,8 @@ export const SpeciesSchema = z
       .refine((s) => new Set(s).size === s.length, { message: "Stages must be unique" }),
     profiles: z.record(z.string(), ProfileSchema),
     icon: z.enum(PLANT_ICONS).default("seedling"),
+    /** Typical years seeds keep; null = cleared by the grower, absent = never set (design: seed stash). */
+    seed_life_years: z.number().int().min(1).max(20).nullable().optional(),
   })
   .superRefine((species, ctx) => {
     const allowed = new Set<string>([...species.stages, "default"]);

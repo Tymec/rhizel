@@ -16,7 +16,7 @@ import { z } from "zod";
 import { changes, placeOf, record } from "../activity/record.js";
 import { scopeTarget } from "../care/logs.js";
 import type { Db, Executor, Tx } from "../db/client.js";
-import { healthIssue, journalEntry, photo, plant, seedBatch, system, vessel } from "../db/schema.js";
+import { healthIssue, journalEntry, photo, plant, seedBatch, seedPacket, system, vessel } from "../db/schema.js";
 import { HttpError, NotFoundError } from "../errors.js";
 import { withIdempotency } from "../offline/idempotency.js";
 import { plantTarget } from "../plants/logs.js";
@@ -46,6 +46,7 @@ const OWNER_TABLES = {
   batch: seedBatch,
   journal: journalEntry,
   health_issue: healthIssue,
+  packet: seedPacket,
 } as const satisfies Record<PhotoOwnerType, unknown>;
 
 async function ownerExists(db: Db, type: PhotoOwnerType, id: string): Promise<boolean> {

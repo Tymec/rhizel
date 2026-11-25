@@ -37,13 +37,19 @@ export async function updateSpecies(db: Db, input: SpeciesInput): Promise<Specie
   return db.transaction(async (tx) => {
     const [old] = await tx.select().from(species).where(eq(species.id, input.id)).for("update");
     if (!old) throw new NotFoundError(`No species "${input.id}"`);
+    const prev = old.data as Record<string, unknown>;
+    // Left out = keep (an older client or assistant that doesn't know the field); null = cleared on purpose.
+    const data =
+      !("seed_life_years" in input) && "seed_life_years" in prev
+        ? { ...input, seed_life_years: prev.seed_life_years as number | null }
+        : input;
     const [row] = await tx
       .update(species)
-      .set({ data: input, editedAt: new Date() })
+      .set({ data, editedAt: new Date() })
       .where(eq(species.id, input.id))
       .returning();
     const before = old.data as Record<string, unknown>;
-    const after = input as Record<string, unknown>;
+    const after = data as Record<string, unknown>;
     const fields = [...new Set([...Object.keys(before), ...Object.keys(after)])].filter(
       (k) => JSON.stringify(before[k]) !== JSON.stringify(after[k]),
     );

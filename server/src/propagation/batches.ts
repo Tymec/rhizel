@@ -15,7 +15,7 @@ import { and, asc, count, desc, eq, inArray, type SQL } from "drizzle-orm";
 import { inGroup } from "../activity/context.js";
 import { changes, placeOf, record } from "../activity/record.js";
 import type { Db, Executor } from "../db/client.js";
-import { batchCount, plant, plantStage, seedBatch } from "../db/schema.js";
+import { batchCount, plant, plantStage, seedBatch, seedPacket, species } from "../db/schema.js";
 import { ConflictError, HttpError, NotFoundError } from "../errors.js";
 import { assertPlaceable } from "../places/occupancy.js";
 import { type CreateCtx, createPlant, loadSpecies, toPlantViews } from "../plants/service.js";
@@ -40,6 +40,17 @@ export async function toBatchViews(tx: Executor, rows: BatchRow[], tz = "UTC"): 
     .where(inArray(plant.originBatchId, ids))
     .groupBy(plant.originBatchId);
   const gradById = new Map(grads.map((g) => [g.id!, g.n]));
+  const packetIds = [...new Set(rows.flatMap((r) => (r.packetId ? [r.packetId] : [])))];
+  const packets = packetIds.length
+    ? await tx
+        .select({ id: seedPacket.id, cultivar: seedPacket.cultivar, data: species.data })
+        .from(seedPacket)
+        .innerJoin(species, eq(species.id, seedPacket.speciesId))
+        .where(inArray(seedPacket.id, packetIds))
+    : [];
+  const packetName = new Map(
+    packets.map((p) => [p.id, p.cultivar ?? (p.data as { names: { common: string } }).names.common]),
+  );
 
   return rows.map((r) => {
     const mine = counts.filter((c) => c.batchId === r.id);
@@ -76,6 +87,9 @@ export async function toBatchViews(tx: Executor, rows: BatchRow[], tz = "UTC"): 
         : firstSprout
           ? Math.max(0, daysBetween(r.sownAt, todayIn(tz, firstSprout.time)))
           : null,
+      packet_id: r.packetId,
+      packet_taken: r.packetTaken,
+      packet: r.packetId ? { id: r.packetId, name: packetName.get(r.packetId) ?? "" } : null,
     };
   });
 }
@@ -112,6 +126,7 @@ async function batchTarget(tx: Executor, row: { id: string; speciesId: string; c
 export async function createBatch(db: Db, input: SeedBatchInput, ctx: CreateCtx, tz = "UTC"): Promise<BatchView> {
   return db.transaction(async (tx) => {
     await assertPlaceable(tx, { type: "vessel", id: input.vessel_id });
+    if (!input.species_id) throw new NotFoundError("No such packet");
     await loadSpecies(tx, input.species_id);
     const [row] = await tx
       .insert(seedBatch)

@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export const PHOTO_OWNER_TYPES = ["plant", "system", "vessel", "batch", "journal", "health_issue"] as const;
+export const PHOTO_OWNER_TYPES = ["plant", "system", "vessel", "batch", "journal", "health_issue", "packet"] as const;
 export type PhotoOwnerType = (typeof PHOTO_OWNER_TYPES)[number];
 
 export const PHOTO_LIMITS = {

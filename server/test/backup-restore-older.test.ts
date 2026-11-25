@@ -144,7 +144,7 @@ describe("migration 0013", () => {
         sql`SELECT count(*)::int AS n FROM information_schema.tables WHERE table_name = 'idempotency_key'`,
       )) as unknown as { n: number }[];
       expect(rows[0]!.n).toBe(1);
-      expect(await currentMigration(t.db)).toBe(13);
+      expect(await currentMigration(t.db)).toBeGreaterThanOrEqual(13);
     } finally {
       await t.close();
     }
