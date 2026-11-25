@@ -4,6 +4,7 @@ import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import { withVia } from "../activity/query.js";
 import type { Executor } from "../db/client.js";
 import { maintenance, manualReading, photo, system, systemLog } from "../db/schema.js";
+import { nodeTimeline } from "../nodes/timeline.js";
 import { assertScope } from "./logs.js";
 
 /** A scope, optionally limited to a time window (a plant's stay in a system or vessel); `name` is shown on events of shared scopes. */
@@ -103,6 +104,7 @@ export async function scopeTimeline(db: Executor, type: "system" | "vessel", id:
         kind: "system_log",
         data: { system_id: id, system_name: l.name, kind: l.kind, data: l.data },
       });
+    events.push(...(await nodeTimeline(db, id)));
   }
   const photos = await db
     .select()

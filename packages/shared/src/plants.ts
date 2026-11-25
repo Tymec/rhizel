@@ -382,6 +382,8 @@ export const TIMELINE_KINDS = [
   "photo",
   "ended",
   "system_log",
+  /** A node attached to the system came online, went offline, applied its config … (M2). */
+  "node_event",
   "maintenance",
   "reading",
   "recovery_start",

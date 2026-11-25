@@ -258,6 +258,17 @@ export const plants = {
       manual: "started by hand",
     } as Record<string, string>,
     systemLog: (system: string, what: string) => `${system}: ${what}`,
+    nodeEvent: (node: string, type: string) =>
+      (
+        ({
+          came_online: `${node} came online`,
+          went_offline: `${node} went offline`,
+          attached: `${node} attached`,
+          detached: `${node} detached`,
+          config_applied: `${node} took its new settings`,
+          config_rejected: `${node} refused its new settings`,
+        }) as Record<string, string>
+      )[type] ?? `${node}: ${type}`,
     systemKinds: {
       leak_test: "leak test passed",
       layout_changed: "lid layout changed",

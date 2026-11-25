@@ -87,3 +87,26 @@ export function parseSetupCode(code: string): { host: string; port: number; pass
   const port = Number(m[2]);
   return port >= 1 && port <= 65_535 ? { host: m[1]!, port, password: m[3]! } : null;
 }
+
+/** GET /api/systems/:id/nodes: a node attached to the system, for its node card. */
+export type SystemNodeCard = {
+  id: string;
+  name: string | null;
+  role: string;
+  simulated: boolean;
+  power: "usb" | "battery";
+  liveness: Liveness;
+  last_seen_at: string | null;
+  next_wake_at: string | null;
+  battery_pct: number | null;
+  /** What the readings card doesn't show: water levels, climate, light, soil, unknown sensors. */
+  values: {
+    entity_id: string;
+    class: string | null;
+    unit: string | null;
+    value: number | boolean | null;
+    quality: string;
+    time: string;
+    stale: boolean;
+  }[];
+};

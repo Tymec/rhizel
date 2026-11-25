@@ -165,7 +165,16 @@ export type CareScopeRef = { type: CareScope; id: string };
 /** GET /api/care/status: a plant's own care, then its system's or vessel's. */
 export type ScopeCareView = { scope: CareScopeRef & { name: string }; kinds: CareStatus[] };
 /** GET /api/readings/latest: the newest value of each metric. */
-export type LatestReadings = Partial<Record<ReadingMetric, { value: number; time: string }>>;
+export type LatestReading = {
+  value: number;
+  time: string;
+  /** Display only (M2): where the newest value came from; node values never make tasks yet. */
+  source?: "manual" | "node";
+  node_id?: string;
+  /** A node value older than three of its expected intervals. */
+  stale?: boolean;
+};
+export type LatestReadings = Partial<Record<ReadingMetric, LatestReading>>;
 /** GET /api/maintenance: one care log entry. */
 export type MaintenanceEntry = {
   id: string;

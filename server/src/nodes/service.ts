@@ -9,7 +9,7 @@ import { makeNodePassword } from "../ingest/password.js";
 import { bindableTarget, CHEMISTRY } from "./attach.js";
 import { publishConfig, wantedReportS } from "./config.js";
 import type { NodesRuntime } from "./runtime.js";
-import { listNodes } from "./views.js";
+import { attachedSystems, listNodes } from "./views.js";
 
 type NodeRow = typeof node.$inferSelect;
 
@@ -153,9 +153,10 @@ export async function attachNode(tx: Executor, rt: NodesRuntime, id: string, inp
 
 export async function detachNode(tx: Executor, id: string): Promise<void> {
   const r = await liveNode(tx, id);
+  const sys = (await attachedSystems(tx, [id])).get(id);
   await closeBindings(tx, id, new Date());
   await tx.update(node).set({ status: "waiting" }).where(eq(node.id, id));
-  await record(tx, { action: "node.detach", target: nodeRef(r) });
+  await record(tx, { action: "node.detach", target: nodeRef(r), data: sys ? { system: sys } : {} });
 }
 
 /** "Clear" on the bad-messages box: a view reset, not a change to the grower's data. */

@@ -12,6 +12,7 @@ import {
   requireRuntime,
   updateNode,
 } from "./service.js";
+import { systemNodeCards } from "./values.js";
 import { getNode, listNodes } from "./views.js";
 
 const Params = z.object({ id: NodeIdSchema });
@@ -31,6 +32,9 @@ export const nodeRoutes: FastifyPluginAsyncZod = async (app) => {
     (req) => listNodes(app.db, missing(), new Date(), { removed: req.query.removed === "true" }),
   );
   app.get("/api/nodes/:id", { schema: { params: Params } }, (req) => view(req.params.id));
+  app.get("/api/systems/:id/nodes", { schema: { params: z.object({ id: z.uuid() }) } }, (req) =>
+    systemNodeCards(app.db, req.params.id, new Date()),
+  );
 
   app.post("/api/nodes", { schema: { body: NodeCreateSchema } }, async (req, reply) => {
     const rt = requireRuntime(app.nodes);
