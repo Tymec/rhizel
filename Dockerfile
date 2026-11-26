@@ -2,6 +2,7 @@
 # Rhizel app: Fastify server + built web app in one image (amd64).
 
 # Base images are written out in FROM (not passed through ARG) so Dependabot can update them.
+# Same version as packageManager in package.json.
 ARG PNPM_VERSION=10.34.9
 
 # ---------------------------------------------------------------------------------- build

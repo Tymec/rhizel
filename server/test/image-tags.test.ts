@@ -18,7 +18,8 @@ describe("pinned image tags", () => {
     expect(compose.services.mosquitto?.image).toBe(MOSQUITTO_IMAGE);
   });
 
-  it("the dev database uses the same image", () => {
+  it("the dev database and dev broker use the same images", () => {
     expect(rootScripts["dev:db"]).toContain(` ${POSTGRES_IMAGE}`);
+    expect(rootScripts["dev:mqtt"]).toContain(` ${MOSQUITTO_IMAGE}`);
   });
 });

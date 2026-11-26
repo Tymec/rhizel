@@ -25,6 +25,10 @@ _autosave-*
 # Tests
 coverage/
 
+# Local tooling (git worktrees, agent ledgers)
+.worktrees/
+.superpowers/
+
 # Owner-only build docs
 docs/local/
 
