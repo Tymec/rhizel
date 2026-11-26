@@ -1,0 +1,8 @@
+{
+  "topic": "rhizel/rz-unit-a1b2c3/e/ph/state",
+  "payload": {
+    "val": 6.1,
+    "ts": -5
+  },
+  "error": "ts:"
+}

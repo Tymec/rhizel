@@ -1,5 +1,6 @@
 import { type ReactNode, useState } from "react";
 import { Link, useNavigate } from "react-router";
+import { useSettings } from "../api/careQueries";
 import { ApiRequestError } from "../api/client";
 import { useNotify } from "../api/notifyQueries";
 import { useLogout } from "../api/queries";
@@ -14,17 +15,22 @@ import { SpeciesList } from "./Species";
 import { Changelog } from "./settings/About";
 import { Assistants } from "./settings/Assistants";
 import { Data } from "./settings/Data";
+import { Developer } from "./settings/Developer";
 import { General } from "./settings/General";
+import { Nodes } from "./settings/Nodes";
 import { Notifications } from "./settings/Notifications";
 
-export type SettingsSection = "general" | "notifications" | "species" | "assistants" | "data";
+export type SettingsSection = "general" | "notifications" | "species" | "assistants" | "nodes" | "data" | "developer";
 
 const SECTIONS: { key: SettingsSection; icon: IconName }[] = [
   { key: "general", icon: "settings" },
   { key: "notifications", icon: "bell" },
   { key: "species", icon: "plants" },
   { key: "assistants", icon: "key" },
+  { key: "nodes", icon: "node" },
   { key: "data", icon: "download" },
+  // Only while developer mode is on (General).
+  { key: "developer", icon: "settings" },
 ];
 
 /**
@@ -72,6 +78,10 @@ function Section({ name }: { name: SettingsSection }) {
       <SpeciesList />
     ) : name === "assistants" ? (
       <Assistants />
+    ) : name === "nodes" ? (
+      <Nodes />
+    ) : name === "developer" ? (
+      <Developer />
     ) : (
       <Data />
     );
@@ -121,13 +131,14 @@ function SectionList({ current }: { current?: SettingsSection }) {
       },
     });
   const notify = useNotify();
+  const devMode = useSettings().data?.developer_mode ?? false;
   const devices = notify.data?.push.devices.length ?? 0;
   const hint = (key: SettingsSection) =>
     key === "notifications" && devices ? strings.settings.pushOn(devices) : strings.settings.hints[key];
   return (
     <div className={wide ? "settings-side" : "stack"}>
       <nav aria-label={strings.pages.settings} className="kit-card">
-        {SECTIONS.map(({ key, icon }) => (
+        {SECTIONS.filter((x) => x.key !== "developer" || devMode || current === "developer").map(({ key, icon }) => (
           <Link
             key={key}
             to={`/settings/${key}`}

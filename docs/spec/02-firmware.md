@@ -23,7 +23,7 @@
 
 | ID | Requirement |
 |---|---|
-| FW-BOOT-01 | First boot: captive portal AP `rhizel-<id>` asking for Wi-Fi + MQTT host, port, user, password and the POSIX TZ string. Stored in NVS. |
+| FW-BOOT-01 | First boot (and setup mode): captive portal AP `rhizel-<id>` asking for Wi-Fi and a **setup code** (`rz1:<host>:<port>:<password>`; the MQTT user is the node's own id), with MQTT host, port, user, password and the POSIX TZ string as an advanced option. Also **Improv Wi-Fi over Bluetooth** (and over USB serial) with the Rhizel broker command `0xE0`, so the app can pair it without typing (03 §5). Stored in NVS. |
 | FW-BOOT-02 | Node ID = `rz-<role>-<last 3 MAC bytes hex>`. It never changes. |
 | FW-BOOT-03 | On every MQTT connect: publish `meta` (retained) and `status=online`. The LWT is `offline`. |
 | FW-BOOT-04 | Report the boot reason as an event. |

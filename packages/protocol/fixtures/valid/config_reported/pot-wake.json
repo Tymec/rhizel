@@ -1,0 +1,11 @@
+{
+  "topic": "rhizel/rz-pot-9f04e1/config/reported",
+  "payload": {
+    "rev": 1794650000,
+    "name": "Monstera pot",
+    "tz": "CET-1CEST,M3.5.0,M10.5.0/3",
+    "intervals": {
+      "report_s": 3600
+    }
+  }
+}

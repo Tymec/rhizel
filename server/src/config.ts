@@ -25,6 +25,18 @@ export type Config = {
   restoreMaxBytes: number;
   /** This build's version, from the image's build args (dev without them). */
   build: BuildInfo;
+  /** The MQTT broker (M2); unset = no nodes, the app works as before. */
+  mqtt?: MqttConfig;
+};
+
+export type MqttConfig = {
+  /** How the server reaches the broker (MQTT_URL), e.g. mqtt://mosquitto:1883. */
+  url: string;
+  /** The broker's admin login `rhizel-server` (MQTT_ADMIN_PASSWORD). */
+  adminPassword: string;
+  /** How nodes reach the broker (NODE_MQTT_HOST / NODE_MQTT_PORT), sent when pairing; null = ask in the app. */
+  nodeHost: string | null;
+  nodePort: number;
 };
 
 /** <repo>/data/species, from both src/ and dist/. */
@@ -71,6 +83,21 @@ export function loadConfig(env: NodeJS.ProcessEnv): Config {
       problems.push("RESTORE_MAX_BYTES must be a positive integer (bytes)");
   }
 
+  let mqtt: MqttConfig | undefined;
+  const mqttUrl = env.MQTT_URL?.trim();
+  if (mqttUrl) {
+    if (!/^mqtts?:\/\/[^/]+/.test(mqttUrl)) problems.push("MQTT_URL must look like mqtt://mosquitto:1883");
+    const adminPassword = env.MQTT_ADMIN_PASSWORD?.trim();
+    if (!adminPassword) problems.push("MQTT_ADMIN_PASSWORD is required with MQTT_URL");
+    const nodeHost = env.NODE_MQTT_HOST?.trim() || null;
+    if (nodeHost && !/^[A-Za-z0-9.-]+$/.test(nodeHost))
+      problems.push("NODE_MQTT_HOST must be a host name or IPv4 address, without a port");
+    const nodePort = env.NODE_MQTT_PORT ? Number(env.NODE_MQTT_PORT) : 1883;
+    if (!Number.isInteger(nodePort) || nodePort < 1 || nodePort > 65535)
+      problems.push("NODE_MQTT_PORT must be an integer 1–65535");
+    mqtt = { url: mqttUrl, adminPassword: adminPassword ?? "", nodeHost, nodePort };
+  }
+
   if (problems.length > 0) throw new Error(`Invalid configuration:\n- ${problems.join("\n- ")}`);
 
   return {
@@ -90,5 +117,6 @@ export function loadConfig(env: NodeJS.ProcessEnv): Config {
     restoreMaxBytes,
     releaseRepo: env.RELEASE_REPO?.trim() || "Tymec/rhizel",
     build: parseDescribe(env.RHIZEL_DESCRIBE, env.RHIZEL_COMMIT),
+    mqtt,
   };
 }

@@ -1,0 +1,11 @@
+{
+  "topic": "rhizel/rz-rack-0a0b0c/safety",
+  "payload": {
+    "state": "TRIPPED",
+    "since": 1794650000,
+    "sources": ["leak_base"],
+    "bus": "tripped",
+    "bus_role": "member",
+    "silenced_until": null
+  }
+}

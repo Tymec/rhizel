@@ -48,7 +48,7 @@ export type BackupStatus = {
   empty: boolean;
 };
 
-export const SET_UP_AGAIN = ["channels", "push", "heartbeat", "keys"] as const;
+export const SET_UP_AGAIN = ["channels", "push", "heartbeat", "keys", "node_logins"] as const;
 export type SetUpAgain = (typeof SET_UP_AGAIN)[number];
 
 export type RestoreReport = {

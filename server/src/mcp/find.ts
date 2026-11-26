@@ -1,9 +1,10 @@
 import type { Species } from "@rhizel/shared";
 import { scopeInfos } from "../care/logs.js";
 import type { Executor } from "../db/client.js";
-import { location, plant, rack, seedPacket, species, system, vessel } from "../db/schema.js";
+import { location, node, plant, rack, seedPacket, species, system, vessel } from "../db/schema.js";
+import { attachedSystems } from "../nodes/views.js";
 
-export const FIND_KINDS = ["plant", "system", "room", "rack", "vessel", "species", "packet"] as const;
+export const FIND_KINDS = ["plant", "system", "room", "rack", "vessel", "species", "packet", "node"] as const;
 export type FindKind = (typeof FIND_KINDS)[number];
 
 export type FindMatch = {
@@ -77,6 +78,21 @@ async function candidates(db: Executor, kinds: Set<FindKind>): Promise<Candidate
         where: roomName.get(s.locationId) ?? "",
         names: [s.name],
         ...(s.status === "retired" && { status: s.status }),
+      });
+  }
+  if (kinds.has("node")) {
+    const rows = (await db.select().from(node)).filter((n) => n.status !== "removed");
+    const systems = await attachedSystems(
+      db,
+      rows.map((n) => n.id),
+    );
+    for (const n of rows)
+      out.push({
+        id: n.id,
+        kind: "node",
+        name: n.name ?? n.id,
+        where: systems.get(n.id)?.name ?? "not attached",
+        names: [n.id, ...(n.name ? [n.name] : [])],
       });
   }
   if (kinds.has("vessel")) {

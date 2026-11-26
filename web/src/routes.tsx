@@ -18,6 +18,7 @@ import { Graduate } from "./pages/Graduate";
 import { History } from "./pages/History";
 import { Login } from "./pages/Login";
 import { NewSystem } from "./pages/NewSystem";
+import { Node } from "./pages/Node";
 import { Packet } from "./pages/Packet";
 import { Places } from "./pages/Places";
 import { Plant } from "./pages/Plant";
@@ -138,6 +139,9 @@ export const router = createBrowserRouter([
       { path: "/settings/species", element: <Settings section="species" /> },
       { path: "/settings/assistants", element: <Settings section="assistants" /> },
       { path: "/settings/data", element: <Settings section="data" /> },
+      { path: "/settings/nodes", element: <Settings section="nodes" /> },
+      { path: "/settings/developer", element: <Settings section="developer" /> },
+      { path: "/nodes/:id", element: <Node /> },
       // The section was called Export before backups joined it (MI).
       { path: "/settings/export", element: <Navigate to="/settings/data" replace /> },
       { path: "/settings/changelog", element: <Settings section="general" page="changelog" /> },

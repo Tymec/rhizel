@@ -6,6 +6,7 @@ import { assistants } from "./assistants";
 import { care } from "./care";
 import { common } from "./common";
 import { data } from "./data";
+import { nodes } from "./nodes";
 import { offline } from "./offline";
 import { packets } from "./packets";
 import { places } from "./places";
@@ -25,5 +26,6 @@ export const strings = {
   ...assistants,
   ...about,
   ...data,
+  ...nodes,
   ...offline,
 } as const;

@@ -12,6 +12,8 @@ export const API_ERROR_CODES = [
   "too_large",
   "busy",
   "storage",
+  /** A part of the stack isn't set up (the MQTT broker). */
+  "unavailable",
 ] as const;
 export type ApiErrorCode = (typeof API_ERROR_CODES)[number];
 

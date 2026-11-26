@@ -1,0 +1,4 @@
+# pH crashes over a few minutes (a dosing mistake), stays low, then recovers.
+- { at: "+0s", do: set, entity: ph, value: 5.2, for: 5m }
+- { at: "+5m", do: set, entity: ph, value: 4.4, for: 20m }
+- { at: "+25m", do: reset }

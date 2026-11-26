@@ -1,0 +1,8 @@
+{
+  "topic": "rhizel/rz-rack-0a0b0c/e/lg_main/state",
+  "payload": {
+    "val": true,
+    "mode": "timed_override",
+    "until": 1794651800
+  }
+}

@@ -1,17 +1,20 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { Config } from "../config.js";
 import type { Db } from "../db/client.js";
+import type { NodesRuntime } from "../nodes/runtime.js";
 import { registerPrompts } from "./prompts.js";
 import { registerResources } from "./resources.js";
 import { registerConfirmedTools } from "./tools/confirmed.js";
 import { registerInventoryTools } from "./tools/inventory.js";
 import { registerLeakTestTool } from "./tools/leakTest.js";
 import { registerMoreTools } from "./tools/more.js";
+import { registerNodeTools } from "./tools/nodes.js";
 import { registerPacketTools } from "./tools/packets.js";
 import { registerReadTools } from "./tools/read.js";
 import { registerWriteTools } from "./tools/write.js";
 
-export type McpDeps = { db: Db; config: Config };
+/** `nodes`: the broker connection, when there is one (node tools need it to change anything). */
+export type McpDeps = { db: Db; config: Config; nodes: () => NodesRuntime | null };
 
 const INSTRUCTIONS = `Rhizel is the grower's plant and hydroponics manager. Use find to turn names into ids, then the other tools.
 Write tools take ids only. Never guess an id: when find returns more than one match, ask the grower which one.
@@ -27,6 +30,7 @@ export function createMcpServer(deps: McpDeps): McpServer {
   registerInventoryTools(server, deps);
   registerMoreTools(server, deps);
   registerPacketTools(server, deps);
+  registerNodeTools(server, deps);
   registerConfirmedTools(server, deps);
   registerLeakTestTool(server, deps);
   registerResources(server, deps);

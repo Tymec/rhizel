@@ -91,7 +91,7 @@ Run `pnpm lint`, `pnpm -r typecheck`, and `pnpm -r test` before committing (serv
 | **Frontend** | React, TypeScript, Vite, TanStack Query |
 | **Backend** | Fastify, TypeScript, Drizzle ORM, Zod, `@modelcontextprotocol/sdk` |
 | **Data & deploy** | PostgreSQL 16 + TimescaleDB, distroless Node 22 Docker image, optional Apprise |
-| **Tooling** | pnpm monorepo (`packages/shared`, `server`, `web`), Biome, Vitest, Testcontainers, mise |
+| **Tooling** | pnpm monorepo (`packages/shared`, `packages/protocol`, `server`, `web`), Biome, Vitest, Testcontainers, mise |
 | **Hardware (planned)** | ESP32 (PlatformIO), Mosquitto (MQTT) |
 
 ## Docs

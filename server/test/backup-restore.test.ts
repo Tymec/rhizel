@@ -12,6 +12,7 @@ import { activity, setting } from "../src/db/schema.js";
 import { addPhoto, readTarGz, seedSecrets, sink, writeTarGz } from "./backupHelpers.js";
 import { careApi } from "./careHelpers.js";
 import { makeTestApp, type TestApp } from "./helpers.js";
+import { seedMeta, unitMeta } from "./nodeHelpers.js";
 
 let src: TestApp;
 let dst: TestApp;
@@ -58,6 +59,17 @@ async function seedEverything() {
   const gone = await post(`/api/plants/${child.id}/journal`, { text: "Oops" });
   await a.ok("DELETE", `/api/plants/${child.id}/journal/${gone.id}`, undefined, 204);
   await post("/api/maintenance", { scope_type: "system", scope_id: sys.id, kind: "top_up", data: { litres: 1.5 } });
+  // A node attached to the system, with a config, an event, a raw value and an hourly average.
+  await seedMeta(src, unitMeta("rz-unit-5eed01"));
+  await src.db.execute(sql`INSERT INTO binding (node_id, entity_id, target_type, target_id, role)
+    VALUES ('rz-unit-5eed01', 'ph', 'system', ${sys.id}, 'ph')`);
+  await src.db.execute(sql`INSERT INTO node_config (node_id, rev, desired, desired_at)
+    VALUES ('rz-unit-5eed01', 1794650000, '{"rev":1794650000}', now())`);
+  await src.db.execute(sql`INSERT INTO node_event (time, node_id, type) VALUES (now(), 'rz-unit-5eed01', 'boot')`);
+  await src.db.execute(sql`INSERT INTO sample (time, node_id, entity_id, value)
+    VALUES (now() - interval '1 hour', 'rz-unit-5eed01', 'ph', 6.1)`);
+  await src.db.execute(sql`INSERT INTO sample_1h (bucket, node_id, entity_id, avg, min, max, n)
+    VALUES (now() - interval '40 days', 'rz-unit-5eed01', 'ph', 6, 5.9, 6.1, 60)`);
   await post("/api/readings", { scope_type: "system", scope_id: sys.id, ph: 3 });
   await post("/api/care/rules", {
     scope_type: "system",
@@ -223,7 +235,16 @@ describe("restore", () => {
     // This Rhizel once had the same data (deleted since): its add-only log still has some of the backup's entries.
     const [old] = await src.db.select().from(activity).limit(1);
     await dst.db.insert(activity).values(old!);
+    // Node values in Timescale hypertables (with their policies) are dropped and made again by the restore.
+    await dst.db.execute(sql`INSERT INTO node (id, role) VALUES ('rz-unit-a1b2c3', 'unit')`);
+    await dst.db.execute(
+      sql`INSERT INTO sample (time, node_id, entity_id, value) VALUES (now(), 'rz-unit-a1b2c3', 'ph', 6.1)`,
+    );
     const report = await restore(dst, archive);
+    const hyper = (await dst.db.execute(
+      sql`SELECT count(*)::int AS n FROM timescaledb_information.jobs WHERE hypertable_name = 'sample'`,
+    )) as unknown as { n: number }[];
+    expect(hyper[0]?.n).toBe(2); // retention + compression, once each
 
     const want = await snapshot(src);
     const got = await snapshot(dst);
@@ -231,6 +252,9 @@ describe("restore", () => {
       if (name === "activity") {
         const ids = new Set(got.activity!.map((r) => r.id));
         expect(want.activity!.filter((r) => !ids.has(r.id))).toEqual([]);
+      } else if (name === "samples_hourly") {
+        // The restore rolls the raw values up again, which can add hours the source hadn't rolled up yet.
+        for (const row of want.samples_hourly!) expect(got.samples_hourly).toContainEqual(row);
       } else expect([name, got[name]]).toEqual([name, want[name]]);
     }
     expect(await photoFiles(dst.photoDir)).toEqual(await photoFiles(src.photoDir));
@@ -240,7 +264,8 @@ describe("restore", () => {
     expect((await dst.db.select().from(setting)).find((r) => r.key === "vapid")!.value).toEqual(localVapid);
     expect((await b.ok("GET", "/api/notify")).targets).toHaveLength(1);
     expect(report.counts.plants).toBe(2);
-    expect(report.set_up_again).toEqual([]); // this Rhizel already has its channel, push, heartbeat and key
+    // This Rhizel already has its channel, push, heartbeat and key; the node needs a password on a new broker.
+    expect(report.set_up_again).toEqual(["node_logins"]);
     expect(report.from.migration).toBe(migrationJournal().length - 1);
   });
 

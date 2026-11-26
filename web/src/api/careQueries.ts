@@ -55,6 +55,8 @@ export const useLatestReadings = (s: Scope, enabled = true) =>
     queryKey: careKeys.latest(s),
     queryFn: () => apiFetch<LatestReadings>(`/api/readings/latest?${q(s)}`),
     enabled,
+    // A system's card shows its nodes' values too (M2): kept fresh while it's open.
+    ...(s.type === "system" && { refetchInterval: 5000, refetchOnWindowFocus: true }),
   });
 export const useCareLog = (s: Scope, kind?: CareKind, enabled = true) =>
   useQuery({

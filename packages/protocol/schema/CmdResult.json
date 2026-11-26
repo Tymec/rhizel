@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "req": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 32
+    },
+    "ok": {
+      "type": "boolean"
+    },
+    "data": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": {}
+    },
+    "error": {
+      "type": "string",
+      "maxLength": 200
+    }
+  },
+  "required": ["req", "ok"],
+  "additionalProperties": {}
+}

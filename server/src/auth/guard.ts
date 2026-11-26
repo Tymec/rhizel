@@ -1,5 +1,14 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest, RouteOptions } from "fastify";
+import type { Actor } from "../activity/context.js";
 import { HttpError } from "../errors.js";
+import { authenticateKey } from "../keys/service.js";
+
+declare module "fastify" {
+  interface FastifyRequest {
+    /** Set by the developer API's guard when an assistant key with the `dev` scope made the request. */
+    devActor?: Actor;
+  }
+}
 
 declare module "@fastify/secure-session" {
   interface SessionData {
@@ -25,6 +34,21 @@ export function guardApiRoutes(app: FastifyInstance): void {
   app.addHook("onRoute", (route: RouteOptions) => {
     if (!route.url.startsWith("/api/") || PUBLIC_ROUTES.has(route.url)) return;
     const existing = route.preHandler ? [route.preHandler].flat() : [];
-    route.preHandler = [requireSession, ...existing];
+    const guard = route.url.startsWith("/api/dev/") ? sessionOrDevKey(app) : requireSession;
+    route.preHandler = [guard, ...existing];
   });
+}
+
+/**
+ * The developer API also takes an assistant key with the `dev` scope (the fault script on the grower's computer,
+ * M2); what it does is logged under the key's name, like an assistant's changes.
+ */
+function sessionOrDevKey(app: FastifyInstance) {
+  return async (req: FastifyRequest, _reply: FastifyReply): Promise<void> => {
+    if (req.session.get("authenticated") === true) return;
+    const m = /^Bearer\s+(\S+)$/i.exec(req.headers.authorization ?? "");
+    const key = m ? await authenticateKey(app.db, m[1]!, "dev") : null;
+    if (!key) throw new HttpError(401, "unauthorized", "Log in or use an assistant key with the dev scope");
+    req.devActor = { type: "assistant", id: key.id, label: key.name };
+  };
 }

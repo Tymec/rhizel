@@ -1,0 +1,19 @@
+{
+  "topic": "rhizel/rz-pot-9f04e1/meta",
+  "payload": {
+    "v": 1,
+    "id": "rz-pot-9f04e1",
+    "role": "pot",
+    "entities": [
+      {
+        "id": "leaf_wetness",
+        "kind": "gizmo",
+        "class": "wetness",
+        "unit": ""
+      }
+    ],
+    "future_field": {
+      "x": 1
+    }
+  }
+}

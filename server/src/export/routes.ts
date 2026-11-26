@@ -5,7 +5,7 @@ import { todayFor } from "../settings/service.js";
 import { EXPORT_TABLES, type ExportTable, exportAll, exportRows, toCsv } from "./service.js";
 
 /** Too nested for a spreadsheet; in the JSON export only. */
-const JSON_ONLY = new Set(["activity"]);
+const JSON_ONLY = new Set(["activity", "samples", "samples_hourly"]);
 
 export const exportRoutes: FastifyPluginAsyncZod = async (app) => {
   const day = () => todayFor(app.db, app.config);

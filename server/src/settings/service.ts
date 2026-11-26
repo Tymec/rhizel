@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { SETTINGS_DEFAULTS, type Settings, SettingsSchema, todayIn } from "@rhizel/shared";
 import { eq, inArray, sql } from "drizzle-orm";
 import { changes, record } from "../activity/record.js";
@@ -24,6 +25,7 @@ const PREFS = [
   "release_check",
   "backup_time",
   "backup_keep",
+  "developer_mode",
 ] as const;
 
 /** The Settings values; a missing or invalid stored value falls back to its default. */
@@ -56,4 +58,14 @@ export async function patchSettings(db: Executor, config: Config, patch: Partial
   const diff = changes(before, after, Object.keys(after) as (keyof Settings)[]);
   if (diff) await record(db, { action: "settings.update", data: { changes: diff } });
   return after;
+}
+
+/**
+ * This Rhizel's own id, made once (never exported or backed up). Marks the broker logins of its simulated nodes, so
+ * two instances sharing a broker (a dev stack and the real one) never clean up each other's.
+ */
+export async function instanceId(db: Executor): Promise<string> {
+  await db.insert(setting).values({ key: "instance_id", value: randomUUID() }).onConflictDoNothing();
+  const [row] = await db.select().from(setting).where(eq(setting.key, "instance_id"));
+  return String(row!.value);
 }

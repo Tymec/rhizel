@@ -38,4 +38,31 @@ describe("backup config", () => {
     expect(loadConfig({ ...valid, RESTORE_MAX_BYTES: "1000" }).restoreMaxBytes).toBe(1000);
     expect(() => loadConfig({ ...valid, RESTORE_MAX_BYTES: "lots" })).toThrow(/RESTORE_MAX_BYTES/);
   });
+  test("the broker is optional; MQTT_URL needs MQTT_ADMIN_PASSWORD", () => {
+    expect(loadConfig(valid).mqtt).toBeUndefined();
+    expect(() => loadConfig({ ...valid, MQTT_URL: "mqtt://mosquitto:1883" })).toThrow(/MQTT_ADMIN_PASSWORD/);
+    expect(() => loadConfig({ ...valid, MQTT_URL: "http://x", MQTT_ADMIN_PASSWORD: "pw" })).toThrow(/MQTT_URL/);
+    expect(loadConfig({ ...valid, MQTT_URL: "mqtt://mosquitto:1883", MQTT_ADMIN_PASSWORD: "pw" }).mqtt).toEqual({
+      url: "mqtt://mosquitto:1883",
+      adminPassword: "pw",
+      nodeHost: null,
+      nodePort: 1883,
+    });
+  });
+  test("NODE_MQTT_HOST and NODE_MQTT_PORT say where nodes reach the broker", () => {
+    const c = loadConfig({
+      ...valid,
+      MQTT_URL: "mqtt://mosquitto:1883",
+      MQTT_ADMIN_PASSWORD: "pw",
+      NODE_MQTT_HOST: "192.168.20.5",
+      NODE_MQTT_PORT: "8883",
+    });
+    expect(c.mqtt).toMatchObject({ nodeHost: "192.168.20.5", nodePort: 8883 });
+    expect(() =>
+      loadConfig({ ...valid, MQTT_URL: "mqtt://m:1883", MQTT_ADMIN_PASSWORD: "pw", NODE_MQTT_HOST: "a:b" }),
+    ).toThrow(/NODE_MQTT_HOST/);
+    expect(() =>
+      loadConfig({ ...valid, MQTT_URL: "mqtt://m:1883", MQTT_ADMIN_PASSWORD: "pw", NODE_MQTT_PORT: "0" }),
+    ).toThrow(/NODE_MQTT_PORT/);
+  });
 });

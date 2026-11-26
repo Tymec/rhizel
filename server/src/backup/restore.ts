@@ -14,13 +14,26 @@ import type { Db, Executor } from "../db/client.js";
 import { applyMigrations, currentMigration, dropAppSchema } from "../db/migrate.js";
 import * as s from "../db/schema.js";
 import { ConflictError, HttpError } from "../errors.js";
+import { rollUp } from "../ingest/rollups.js";
 import { fillSeedLife } from "../species/sync.js";
 import { DATA_ENTRY, MANIFEST_ENTRY, PHOTOS_PREFIX } from "./archive.js";
 import { BACKUP_TABLES, type BackupData } from "./data.js";
 import type { BackupLock } from "./lock.js";
 
 /** Tables whose rows don't make a Rhizel "used": settings, activity, and species (built-in ones are checked apart). */
-const NOT_GROWER_DATA = new Set(["settings", "activity", "species"]);
+// Node rows appear on their own as soon as a node connects (a waiting node and its values); bindings mean the
+// grower attached one, so they count.
+const NOT_GROWER_DATA = new Set([
+  "settings",
+  "activity",
+  "species",
+  "nodes",
+  "entities",
+  "node_configs",
+  "node_events",
+  "samples",
+  "samples_hourly",
+]);
 
 /**
  * No grower data yet, so a backup may be restored here. Built-in species (synced at every start), settings,
@@ -346,6 +359,9 @@ async function setUpAgain(tx: Executor): Promise<SetUpAgain[]> {
   if (!(hb?.value as { url?: string } | undefined)?.url) out.push("heartbeat");
   const keys = await tx.select({ id: s.accessKey.id }).from(s.accessKey).where(isNull(s.accessKey.revokedAt)).limit(1);
   if (!keys.length) out.push("keys");
+  // Node logins live in the broker, not in a backup: on a new broker each node needs a new password.
+  const nodes = await tx.select({ id: s.node.id }).from(s.node).where(ne(s.node.status, "removed")).limit(1);
+  if (nodes.length) out.push("node_logins");
   return out;
 }
 
@@ -379,6 +395,10 @@ export async function restoreBackup(db: Db, config: Config, lock: BackupLock, fi
       const { counts, missing } = await db.transaction(async (tx) => {
         if (!(await isEmpty(tx))) throw new ConflictError(RESTORE_MESSAGES.notEmpty);
         let counts: Record<string, number>;
+        // Rows a node made on its own here (it connected before the restore) give way to the backup's.
+        await tx.execute(
+          sql`TRUNCATE binding, entity, node_config, node_event, sample, sample_5m, sample_1h, node CASCADE`,
+        );
         if (manifest.migration === current) counts = await insertAll(tx, data);
         else {
           // An older backup goes in at its own schema; the real migrations then bring it (and any data fix-ups
@@ -392,6 +412,8 @@ export async function restoreBackup(db: Db, config: Config, lock: BackupLock, fi
         }
         // A backup from before seed life (or with built-ins edited back then) gets it from the built-in files.
         await fillSeedLife(tx, config.speciesDir);
+        // 5-minute averages aren't in a backup: made again from the raw values it has (the last 30 days).
+        await rollUp(tx, new Date(), { lookback: "31 days" });
         const missing = await setUpAgain(tx);
         await record(tx, {
           action: "backup.restore",

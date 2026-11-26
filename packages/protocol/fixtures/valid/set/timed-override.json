@@ -1,0 +1,8 @@
+{
+  "topic": "rhizel/rz-rack-0a0b0c/e/lg_main/set",
+  "payload": {
+    "mode": "timed_override",
+    "val": false,
+    "minutes": 30
+  }
+}

@@ -14,7 +14,10 @@ function SystemList({ systems }: { systems: SystemView[] }) {
       {systems.map((s) => (
         <li key={s.id}>
           <Link to={`/systems/${s.id}`} className="list-item">
-            <span>{s.name}</span>
+            <span>
+              {s.name}
+              {s.is_test && <span className="badge badge-plain node-sim">{strings.nodes.testBadge}</span>}
+            </span>
             <span className="muted small">
               {strings.systemTypes[s.type]} · {strings.statuses[s.status]}
             </span>

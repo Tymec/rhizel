@@ -139,6 +139,27 @@ docker compose build && docker compose up -d
 
 Migrations run automatically on start. Take a backup first.
 
+## Nodes
+
+Rhizel's nodes (ESP32 boards with sensors) talk to the app through an MQTT broker, Mosquitto, which is an optional
+part of this stack. Without it the app works as before, and Settings › Nodes says the broker isn't set up.
+
+1. In `.env`, set `MQTT_ADMIN_PASSWORD` (`openssl rand -base64 32 | tr -d '/+='`), `MQTT_URL=mqtt://mosquitto:1883`,
+   and `NODE_MQTT_HOST` / `MQTT_BIND_ADDR` to this host's address on the network your nodes use.
+2. Start it: `docker compose --profile nodes up -d`, then restart `server`.
+
+**Keep the broker off your main network.** Put the nodes on their own network (a VLAN or a separate Wi-Fi) and
+publish port 1883 only there (`MQTT_BIND_ADDR`). The broker has no TLS; every node has its own login and can write
+only its own topics, so one node can never pose as another.
+
+**Adding a node.** In the app: Settings › Nodes › **Add a node**. On Android (Chrome) or a computer, the app finds a
+node in setup mode over Bluetooth (or USB), sends it your Wi-Fi and its login, and it shows up ready to attach. On
+other phones it shows a **setup code** to paste into the node's setup page. Without the app (for example while
+it's down), make a login from this folder: `./add-node.sh rz-unit-a1b2c3` (and `./remove-node.sh` to delete one).
+
+Logins live in the broker's own volume (`mosquitto-data`), not in the app's backups: after moving to a new broker,
+make a new password for each node (the app marks them "No login on the broker").
+
 ## What runs where
 
 | | |
@@ -146,5 +167,4 @@ Migrations run automatically on start. Take a backup first.
 | `db` | `timescale/timescaledb` (the tag is pinned in `docker-compose.yml` and in `server/test/image.ts`, keep them the same), volume `db-data`, `shared_buffers=256MB`, 768 MB limit |
 | `server` | Node 22, runs as the non-root `node` user, volume `photos` at `/data/photos`, 512 MB limit, health check on `/api/health` |
 | `apprise` | optional (`--profile apprise`), `caronc/apprise` (tag pinned in `docker-compose.yml`), internal only, 256 MB limit with one worker (`APPRISE_WORKER_COUNT`); stateless — the links live in the app's database |
-
-The MQTT broker (Mosquitto) joins this stack at milestone M2.
+| `mosquitto` | optional (`--profile nodes`), `eclipse-mosquitto` (tag pinned in `docker-compose.yml` and `server/test/image.ts`, keep them the same), dynamic security plugin for logins, volume `mosquitto-data`, port 1883 on `MQTT_BIND_ADDR`, 64 MB limit |

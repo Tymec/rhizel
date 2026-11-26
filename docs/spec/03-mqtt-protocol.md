@@ -1,6 +1,6 @@
 # Rhizel — MQTT Protocol (v1)
 
-> Status: DRAFT v0.3 (v0.3 adds battery nodes). This is **the contract** between firmware and server. Schemas live in `packages/protocol` (Zod → JSON Schema). Firmware fixtures are checked against them in CI.
+> Status: DRAFT v0.4 (v0.3 adds battery nodes; v0.4, M2: logins, status time, battery volts, entity names, config rev, pairing). This is **the contract** between firmware and server. Schemas live in `packages/protocol` (Zod → JSON Schema). Firmware fixtures are checked against them in CI.
 
 ## 1. Conventions
 
@@ -8,7 +8,9 @@
 - JSON payloads. `ts` = Unix seconds (omitted if the node has no valid time; the server stamps on receipt).
 - Units: °C, % RH, kPa, pH, mS/cm, ppm, W, Wh, L, ml, L/min.
 - `meta.v` = protocol version. **Rule:** the server must accept unknown fields, entity kinds and classes, and render them generically. That's what makes new hardware plug-and-play.
-- Mosquitto: a credential per node plus a **static** ACL. A node **writes** only `rhizel/<its id>/#`. It **reads** its own `set`, `cmd` and `config` topics, plus **every** node's `rhizel/+/e/+/state`, `rhizel/+/safety`, `rhizel/+/status` and `rhizel/+/job/+` (for interlock checks, node-liveness checks and WS-BUS-06). Reading state is harmless on a single-user LAN, and a static file can't follow runtime bindings. No node can write to another node's topics. The **server** has its own credential: it writes every node's `e/+/set`, `cmd` and `config/desired`, and clears retained `job/+` messages when a device is retired. It reads `rhizel/#`.
+- Mosquitto: a credential per node plus **one fixed rule set for every node**, kept by the broker's dynamic security plugin as a role whose topics use `%u` (the login, which is the node id). The rules never follow runtime bindings. A node **writes** only `rhizel/<its id>/#`. It **reads** its own `set`, `cmd` and `config` topics, plus **every** node's `rhizel/+/e/+/state`, `rhizel/+/safety`, `rhizel/+/status` and `rhizel/+/job/+` (for interlock checks, node-liveness checks and WS-BUS-06). Reading state is harmless on a single-user LAN, and a static file can't follow runtime bindings. No node can write to another node's topics. The **server** has its own credential: it writes every node's `e/+/set`, `cmd` and `config/desired`, and clears retained `job/+` messages when a device is retired. It reads `rhizel/#`.
+
+- **Logins.** The MQTT user name is the node id (`rz-unit-a1b2c3`). The password is 8 characters, `XXXX-XXXX`, from `23456789ABCDEFGHJKMNPQRSTUVWXYZ`, sent as typed. The app makes it (pairing, a setup code) or `deploy/add-node.sh` does.
 
 ## 2. Topics
 
@@ -55,13 +57,20 @@
 `kind` ∈ `sensor | binary_sensor | switch | dimmer | pump | dosing_channel | button`.
 Battery nodes add `"power": "battery"` (mains nodes: `"usb"`, the default when omitted) and their current `"report_s"`, so the server knows the node sleeps and how long it may be quiet.
 
-### `status` (battery nodes)
-Before each sleep a battery node publishes, retained, `{ "state": "asleep", "next_wake": 1794660800 }` and disconnects cleanly (no LWT). Mains nodes keep the plain `online` / `offline` strings; the server accepts both shapes.
+### `status`
+Plain `online` / `offline` (the LWT stays the plain `offline`), or the object form with a time: `{ "state": "online", "ts": 1794650000 }`. Before each sleep a battery node publishes, retained, `{ "state": "asleep", "ts": 1794650000, "next_wake": 1794660800 }`, where `ts` is when it went to sleep (its "last online"), and disconnects cleanly (no LWT). The server accepts both shapes.
 `class` drives icons, default targets and 3D bindings.
 `binding_role` suggests how the entity binds to the physical model (07 §1). `hint` (optional) suggests a container and site layout, e.g. `"hint": { "container": { "shape": "rect", "volume_l": 14 }, "layout": { "type": "grid", "rows": 2, "cols": 3 } }`. It is **only a default for the adoption wizard**; after adoption the server owns container and layout (07 §1a). An addon with tanks suggests them as `hint.tanks` instead, so `container` always means the growing container.
 
 ### `e/<entity>/state`
-`{ "val": 6.12, "q": "ok", "ts": 1794650000 }`. For a switch or pump: add `"mode"` and `"until"`.
+`{ "val": 6.12, "q": "ok", "ts": 1794650000 }`. For a switch or pump: add `"mode"` and `"until"`. The server keeps a node's `ts` when it's believable: after 2024 (the node has a clock), at most 5 min ahead and within the 30 days raw values are kept; otherwise it uses the time the message arrived. A retained reading replayed by the broker keeps its own `ts`, and one without a usable `ts` is ignored. Messages are at most 64 KiB at the broker; the server refuses more than 16 KiB. The battery entity adds the cell voltage: `{ "val": 82, "volts": 3.91, "q": "ok", "ts": … }` (`class: battery`, `unit: %`; `volts` optional). A reading re-sent later (a battery node that couldn't connect) keeps its own `ts`; the server keeps one value per entity and time.
+
+**Entity names** (the server binds these to a system when a node is attached; anything else is accepted and shown generically):
+
+| Node | Entities (`kind` / `class` / unit) |
+|---|---|
+| Unit | `ph` (sensor / ph), `ec` (sensor / ec / mS/cm), `tds` (sensor / tds / ppm), `water_temp` (sensor / temperature / °C), `level_low`, `level_critical` (binary_sensor / water_level, `true` = water above the mark) |
+| Pot | `air_temp` (sensor / temperature / °C), `air_rh` (sensor / humidity / %), `light` (sensor / illuminance / lux), `soil_moisture` (sensor / moisture / %), `soil_temp` (sensor / temperature / °C), `water_temp`, `battery` (sensor / battery / %), floats `level_min`, `level_roots_dry`, `level_top_up` (binary_sensor / water_level) |
 
 ### `e/<entity>/set`
 `{ "mode": "timed_override", "val": false, "minutes": 30 }`. Accepted only for `switch`/`dimmer`. **Pumps are commanded only through jobs.**
@@ -102,6 +111,7 @@ Started with `cmd {"cmd":"job_start","args":{type,…}}`. Cancelled with `job_ca
   "attention_ack": 1794650000
 }
 ```
+`rev` is the Unix time (seconds) of the change, so it only goes up, also after a restore or when a removed node is added again (two changes in one second: the last `rev` + 1). A node applies any `rev` other than the one it last applied and echoes it in `reported`; it needs no "newer than" check.
 Battery nodes: `intervals.report_s` is the wake interval (60–86 400 s, default 10 800; FW-PWR-01), and `attention_ack` (set by the server when the matching care task is done) stops the status-light blink for every attention state that began before that time, until a later reading shows the condition again (FW-PWR-03). A battery node applies `config/desired` at its next wake, and only then echoes `reported`.
 The rack node's config also carries `rack_peers: ["rz-unit-…", …]`. `schedules` is keyed by light group (up to 4 on the rack node, 01 §3.1). The node validates, applies and persists, then echoes `reported` with the same `rev`, or emits `config_rejected` with reasons. Caps can be **lowered** by any accepted config. A config that **raises** a cap is held as pending: the node emits `caps_pending` and applies the raise only if its physical button is pressed within 60 s, otherwise `config_rejected` with `caps_not_confirmed` (WS-STP-02). The UI shows "press the button on the node now". `tz` comes from the server's Settings timezone, and `rack_peers` lists the node ids on its rack. Targets and alert rules stay server-side.
 
@@ -119,3 +129,14 @@ Commands: `calibrate_ph`, `calibrate_ec`, `calibrate_channel` (doser ml/s), `job
 
 A **battery node** is adopted while awake: on USB power or in setup mode (FW-PWR-02), so the wizard's sensor-trigger checklist sees each trigger live.
 5. When `meta` changes, the server diffs it. New entities show up as "unbound". History is never deleted.
+
+## 5. Pairing (setup mode)
+
+In setup mode (first boot, FW-BOOT-01; a battery node's 3 s hold, FW-PWR-02) a node can be given its Wi-Fi and broker login three ways. All end with the node connecting with its login.
+
+1. **Bluetooth, Improv Wi-Fi** ([improv-wifi.com/ble](https://www.improv-wifi.com/ble/)). The node advertises the standard Improv service (`00467768-6228-2272-4663-277478268000`, with the service data `4677`) under the local name `rhizel-<id>`. The app (Chrome on Android and desktop) reads **device info** (RPC `0x03`; the 4th string, device name, is the node id; the 2nd its firmware version), then sends **`0xE0` "Rhizel broker"**, then the standard **Wi-Fi settings** (RPC `0x01`). A node may start in *authorization required* (`0x01`): the app asks the grower to press the node's button and waits for *authorized* (`0x02`). **Device info must answer without authorization** (the app reads the node id first). Writes longer than one BLE packet (`0xE0` and Wi-Fi settings can be ~100 bytes) arrive as a long write: the RPC characteristic must accept up to 512 bytes.
+   - `0xE0` data: five length-prefixed strings, `host`, `port` (decimal), `user` (the node id), `password`, `tz` (POSIX). The node stores them and answers with an RPC result for `0xE0` (no strings). It is a Rhizel command, outside the standard's `0x01`–`0x07`.
+   - Packets follow the standard: `[command, data length, data…, checksum]`, the checksum being the sum of every byte before it, low byte only. Errors use the standard codes (`0x03` = couldn't join the Wi-Fi).
+   - A node that gets Wi-Fi without `0xE0` asks for the broker in its setup page.
+2. **USB serial, Improv over serial** ([improv-wifi.com/serial](https://www.improv-wifi.com/serial/)), 115 200 baud, for a node plugged into a computer: frames `"IMPROV"`, version `1`, type, length, data, checksum (the sum of every byte before it, low byte only); types `0x01` state, `0x02` error, `0x03` RPC command (`[command, length, data…]`, no inner checksum), `0x04` RPC result. The same commands as over Bluetooth (serial `0x02` asks for the current state).
+3. **Setup code**, typed or scanned into the setup page's one "Setup code" field: `rz1:<host>:<port>:<password>`, e.g. `rz1:192.168.20.5:1883:K7QM-4XHT` (the user is the node's own id). The QR holds the same text. The page keeps its separate fields as an advanced option.

@@ -1,0 +1,10 @@
+{
+  "topic": "rhizel/rz-unit-a1b2c3/cmd/result",
+  "payload": {
+    "req": "c0ffee01",
+    "ok": true,
+    "data": {
+      "slope_pct": 97.5
+    }
+  }
+}

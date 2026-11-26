@@ -24,6 +24,8 @@ export const SettingsSchema = z.object({
   backup_time: HHMM.nullable(),
   /** How many of the app's backups the folder keeps. */
   backup_keep: z.number().int().min(1).max(90),
+  /** Simulated nodes, test systems and the `dev` key scope (M2). */
+  developer_mode: z.boolean(),
 });
 export type Settings = z.infer<typeof SettingsSchema>;
 export const SettingsPatchSchema = SettingsSchema.partial();
@@ -35,4 +37,5 @@ export const SETTINGS_DEFAULTS: Omit<Settings, "timezone"> = {
   release_check: false,
   backup_time: "03:30",
   backup_keep: 14,
+  developer_mode: false,
 };
