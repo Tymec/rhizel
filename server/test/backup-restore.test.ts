@@ -128,6 +128,32 @@ async function seedEverything() {
     hours_per_day: 16,
     serves: [{ type: "system", id: sys.id }],
   });
+  // Costs: a split line, a line linked to the product (and to a container), a receipt, prices, a harvest value, a done batch.
+  const purchase = await post("/api/purchases", {
+    bought_on: "2026-11-20",
+    shop: "Castorama",
+    lines: [
+      {
+        what: "Pots",
+        amount_minor: 5400,
+        split: {
+          mode: "even",
+          targets: [
+            { type: "plant", id: mother.id },
+            { type: "plant", id: child.id },
+          ],
+        },
+      },
+      { what: "Grow A", amount_minor: 8900, link: { type: "product", id: nutrient.id } },
+    ],
+  });
+  await post(`/api/products/${nutrient.id}/containers`, { purchase_line_id: purchase.lines[1].id });
+  await addPhoto(src, purchase.id, "receipt", "purchase");
+  await post("/api/energy-prices", { from_on: "2026-10-01", per_kwh: 1.1 });
+  await post("/api/species/capsicum-annuum/prices", { from_on: "2026-10-01", per_kg: 40 });
+  const harvested = await post(`/api/plants/${mother.id}/harvests`, { weight_g: 20 });
+  await a.ok("PATCH", `/api/plants/${mother.id}/harvests/${harvested.id}`, { value_minor: 1200 });
+  await a.ok("PATCH", `/api/seed-batches/${batch.id}`, { status: "done" });
   await a.ok("PATCH", "/api/settings", { timezone: "Europe/Warsaw", digest_time: "09:15", backup_keep: 7 });
 }
 

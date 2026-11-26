@@ -62,6 +62,12 @@ export const EXPORT_TABLES = {
   /** Gear. Insert order: these must come after maintenance, treatments and the product tables they reference. */
   equipment: { table: s.equipment },
   equipment_serves: { table: s.equipmentServes },
+  /** Costs. Before the product tables: a container points at the purchase line it was bought on (purchase, then lines, then shares). */
+  purchases: { table: s.purchase },
+  purchase_lines: { table: s.purchaseLine },
+  purchase_shares: { table: s.purchaseShare },
+  energy_prices: { table: s.energyPrice },
+  market_prices: { table: s.marketPrice },
   products: { table: s.product },
   product_containers: { table: s.productContainer },
   product_uses: { table: s.productUse },
