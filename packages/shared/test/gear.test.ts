@@ -1,6 +1,21 @@
 import { describe, expect, it } from "vitest";
-import { MaintenanceInputSchema } from "../src/care.js";
-import { doseFor, percentLeft, roundLeft, toSmall, UseLineSchema, UseSetSchema } from "../src/gear.js";
+import { DoneSchema, MaintenanceInputSchema } from "../src/care.js";
+import {
+  doseFor,
+  EquipmentInputSchema,
+  EquipmentPatchSchema,
+  NUTRIENT_CARE_KINDS,
+  ProductPatchSchema,
+  percentLeft,
+  ROLES_FOR,
+  roundLeft,
+  toSmall,
+  UseLineSchema,
+  UseSetSchema,
+} from "../src/gear.js";
+import { SystemInputSchema } from "../src/places.js";
+import { TreatmentInputSchema } from "../src/plants.js";
+import { SeedBatchInputSchema } from "../src/propagation.js";
 
 const ID = "11111111-1111-4111-8111-111111111111";
 const ID2 = "22222222-2222-4222-8222-222222222222";
@@ -52,5 +67,36 @@ describe("gear schemas", () => {
       uses: [{ product_id: ID, amount: 40 }],
     });
     expect(r.uses).toEqual([{ product_id: ID, amount: 40 }]);
+  });
+
+  const uses = [{ product_id: ID, amount: 3 }];
+  it("the other inputs keep uses", () => {
+    expect(
+      SystemInputSchema.parse({ location_id: ID, type: "dwc", name: "A", layout: { type: "single" }, uses }).uses,
+    ).toEqual(uses);
+    expect(TreatmentInputSchema.parse({ what: "neem", uses }).uses).toEqual(uses);
+    expect(SeedBatchInputSchema.parse({ vessel_id: ID, packet_id: ID, sown_count: 3, uses }).uses).toEqual(uses);
+    expect(DoneSchema.parse({ at: "2026-11-26T10:00:00Z", seen_at: "2026-11-26T10:00:00Z", uses }).uses).toEqual(uses);
+  });
+
+  it("an equipment patch never fills in power, a create does", () => {
+    expect("power" in EquipmentPatchSchema.parse({ name: "x" })).toBe(false);
+    expect(EquipmentPatchSchema.parse({ power: "none" }).power).toBe("none");
+    expect(EquipmentInputSchema.parse({ location_id: ID, kind: "fan", name: "x" }).power).toBe("fixed");
+  });
+
+  it("a product patch fills in nothing", () => {
+    expect(ProductPatchSchema.parse({})).toEqual({});
+  });
+
+  it("pins the role and care-kind tables", () => {
+    expect(ROLES_FOR).toEqual({
+      nutrient_care: ["nutrient", "supplement"],
+      ph: ["ph_down", "ph_up"],
+      clean: ["sanitiser"],
+      treat: ["pest"],
+      medium: ["medium"],
+    });
+    expect(NUTRIENT_CARE_KINDS).toEqual(["reservoir_change", "top_up", "fertilize", "change_water"]);
   });
 });

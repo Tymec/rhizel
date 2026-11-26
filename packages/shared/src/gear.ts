@@ -83,7 +83,7 @@ export const ProductInputSchema = z.object({
   notes: notes.optional(),
 });
 export type ProductInput = z.infer<typeof ProductInputSchema>;
-/** `size` edits the open container. */
+/** `size` edits the open container. `dose_by_stage` replaces the whole map. */
 export const ProductPatchSchema = ProductInputSchema.partial();
 export type ProductPatch = z.infer<typeof ProductPatchSchema>;
 
@@ -94,12 +94,12 @@ export const ContainerInputSchema = z.object({
 });
 export type ProductContainerInput = z.infer<typeof ContainerInputSchema>;
 
-export const EquipmentInputSchema = z.object({
+const EquipmentBase = z.object({
   location_id: z.uuid(),
   rack_id: z.uuid().nullable().optional(),
   kind: z.enum(EQUIPMENT_KINDS),
   name,
-  power: z.enum(EQUIPMENT_POWER).default("fixed"),
+  power: z.enum(EQUIPMENT_POWER),
   watts: z.number().positive().max(100000).nullable().optional(),
   hours_per_day: z.number().positive().max(24).nullable().optional(),
   in_use_since: date.optional(),
@@ -109,8 +109,10 @@ export const EquipmentInputSchema = z.object({
     .max(50)
     .optional(),
 });
+/** `power` defaults to fixed on create only; a patch that leaves it out must not reset it. */
+export const EquipmentInputSchema = EquipmentBase.extend({ power: z.enum(EQUIPMENT_POWER).default("fixed") });
 export type EquipmentInput = z.input<typeof EquipmentInputSchema>;
-export const EquipmentPatchSchema = EquipmentInputSchema.omit({ location_id: true }).partial();
+export const EquipmentPatchSchema = EquipmentBase.omit({ location_id: true }).partial();
 export type EquipmentPatch = z.input<typeof EquipmentPatchSchema>;
 
 /** Replace the products used on one log. */
