@@ -47,7 +47,8 @@ export const usesData = (views: UseView[]) => (views.length ? { uses: useLines(v
  */
 export async function writeUses(
   tx: Executor,
-  lines: UseLine[],
+  /** `createdAt` keeps a rewritten line in the place of the one it replaces. */
+  lines: (UseLine & { createdAt?: Date })[],
   at: {
     time: Date;
     target: { type: UseTarget; id: string };
@@ -86,7 +87,7 @@ export async function writeUses(
       treatmentId: at.treatmentId ?? null,
       context: at.context,
       note: at.note?.trim() || null,
-      createdAt: new Date(start + n),
+      createdAt: l.createdAt ?? new Date(start + n),
     });
   }
   const inserted = await tx.insert(productUse).values(values).returning();
@@ -159,9 +160,22 @@ async function replaceLogUses(tx: Executor, input: UseSetInput, append: boolean)
     if (match) kept.add(match.id);
     else added.push(l);
   }
-  const gone = append ? [] : current.filter((r) => !kept.has(r.id)).map((r) => r.id);
-  if (gone.length) await tx.delete(productUse).where(inArray(productUse.id, gone));
-  await writeUses(tx, added, at, new Set(current.map((r) => r.productId)));
+  const left = append ? [] : current.filter((r) => !kept.has(r.id));
+  if (left.length)
+    await tx.delete(productUse).where(
+      inArray(
+        productUse.id,
+        left.map((r) => r.id),
+      ),
+    );
+  // A line whose amount changed takes the place of the row it replaces (the same product's, in order).
+  const placed = added.map((l) => {
+    const i = left.findIndex((r) => r.productId === l.product_id);
+    if (i === -1) return l;
+    const [was] = left.splice(i, 1);
+    return { ...l, createdAt: was!.createdAt };
+  });
+  await writeUses(tx, placed, at, new Set(current.map((r) => r.productId)));
   const views = await useViews(tx, (await tx.select().from(productUse).where(ofLog)).sort(byEntry));
   const target = at.target as { type: CareScope; id: string };
   await record(tx, {

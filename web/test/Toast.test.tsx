@@ -57,6 +57,10 @@ describe("Toast action", () => {
     const text = screen.getByText("Logged");
     expect(text).not.toHaveClass("ellipsis");
     expect(text.closest(".toast")).toHaveClass("toast-two");
+    // Both buttons share one row under the text, Undo first.
+    const row = screen.getByRole("button", { name: "Undo" }).parentElement!;
+    expect(row).toHaveClass("toast-actions");
+    expect([...row.querySelectorAll("button")].map((b) => b.textContent)).toEqual(["Undo", "What you used"]);
   });
 
   it("an Undo-only toast keeps its one line", async () => {
@@ -64,5 +68,6 @@ describe("Toast action", () => {
     const text = screen.getByText("Logged");
     expect(text).toHaveClass("ellipsis");
     expect(text.closest(".toast")).not.toHaveClass("toast-two");
+    expect(screen.getByRole("button", { name: "Undo" }).parentElement).toHaveClass("toast");
   });
 });

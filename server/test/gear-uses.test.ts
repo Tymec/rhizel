@@ -216,6 +216,35 @@ describe("order of the uses on a log", () => {
   });
 });
 
+describe("editing an amount on a log", () => {
+  it("keeps the line in its place", async () => {
+    const sys = await tote(await room());
+    const z = await product("Zinc");
+    const m = await product("Magnesium");
+    const a = await product("Part A");
+    const log = await change({ type: "system", id: sys.id }, [
+      { product_id: z.id, amount: 1 },
+      { product_id: m.id, amount: 2 },
+      { product_id: a.id, amount: 3 },
+    ]);
+    const set = await ok("PUT", "/api/uses", {
+      maintenance_id: log.id,
+      uses: [
+        { product_id: z.id, amount: 1 },
+        { product_id: m.id, amount: 5 },
+        { product_id: a.id, amount: 3 },
+      ],
+    });
+    expect(set.map((u: { product_id: string; amount: number }) => [u.product_id, u.amount])).toEqual([
+      [z.id, 1],
+      [m.id, 5],
+      [a.id, 3],
+    ]);
+    const rows = await timelineUses(t.db, { maintenance: [log.id] });
+    expect(rows.get(log.id)!.map((u) => u.product_id)).toEqual([z.id, m.id, a.id]);
+  });
+});
+
 describe("a finished product already on a log", () => {
   it("doesn't block saving the same set or appending a line; a new finished product is still refused", async () => {
     const sys = await tote(await room());

@@ -493,7 +493,9 @@
   opacity: 1;
   pointer-events: auto;
 }
+/* The full toast width, like a one-line toast at its widest: text on line 1, both buttons on line 2. */
 .toast-two {
+  width: calc(100% - 24px);
   flex-wrap: wrap;
   border-radius: 18px;
   row-gap: 6px;
@@ -503,7 +505,9 @@
   flex: 1 0 100%;
   white-space: normal;
 }
-.toast-two > button:first-of-type {
+.toast-actions {
+  display: flex;
+  gap: 14px;
   margin-left: auto;
 }
 .toast button {

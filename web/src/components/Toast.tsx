@@ -45,6 +45,12 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     action?.run();
   };
 
+  const undoButton = toast?.undo && (
+    <button type="button" onClick={runUndo}>
+      {strings.actions.undo}
+    </button>
+  );
+
   return (
     <Ctx.Provider value={api}>
       {children}
@@ -55,17 +61,17 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       >
         {toast && (
           <>
-            {/* Two buttons leave a phone too little room for one line: the text gets a line of its own. */}
+            {/* Two buttons leave a phone too little room for one line: the text gets a line, the buttons the next. */}
             <span className={toast.action ? undefined : "ellipsis"}>{toast.text}</span>
-            {toast.undo && (
-              <button type="button" onClick={runUndo}>
-                {strings.actions.undo}
-              </button>
-            )}
-            {toast.action && (
-              <button type="button" onClick={runAction}>
-                {toast.action.label}
-              </button>
+            {toast.action ? (
+              <div className="toast-actions">
+                {undoButton}
+                <button type="button" onClick={runAction}>
+                  {toast.action.label}
+                </button>
+              </div>
+            ) : (
+              undoButton
             )}
           </>
         )}
