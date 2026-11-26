@@ -246,17 +246,18 @@ export function WishForm({ wish, onDone }: { wish?: WishView; onDone: (w: WishVi
 }
 
 /**
- * Got it with a species that isn't in the list yet (packets and plants need one): the text the grower wrote, and a
- * link to the new-species form with the name filled in that comes back to `back` with the new species picked.
+ * Got it with a species that isn't in the list yet (packets and plants need one): the species the grower typed, and a
+ * link to the new-species form with it filled in that comes back to `back` with the new species picked.
  */
 export function WishSpeciesHint({ wish: w, back }: { wish: WishView; back: string }) {
-  if (w.species_id || !w.species_text) return null;
-  const name = wishName(w, () => "");
-  const to = `/settings/species/new?common=${encodeURIComponent(name)}&back=${encodeURIComponent(back)}`;
+  if (w.species_id) return null;
+  // The typed species is the name to add, never the cultivar; a cultivar-only wish gets an empty new-species form.
+  const text = w.species_text;
+  const to = `/settings/species/new?${text ? `common=${encodeURIComponent(text)}&` : ""}back=${encodeURIComponent(back)}`;
   return (
     <div className="wish-species-hint">
-      <small className="muted">{S.youWrote(w.species_text)}</small>
-      <Link to={to}>{S.addAsSpecies(name)}</Link>
+      {text && <small className="muted">{S.youWrote(text)}</small>}
+      <Link to={to}>{text ? S.addAsSpecies(text) : strings.species.add}</Link>
     </div>
   );
 }

@@ -87,13 +87,29 @@ describe("Got it on a seeds wish", () => {
     expect(await screen.findByText(S.youWrote("Passiflora edulis"))).toBeInTheDocument();
     expect(screen.getByLabelText(P.fields.species)).toHaveValue("");
     expect(screen.getByRole("button", { name: P.save })).toBeDisabled();
-    const link = screen.getByRole("link", { name: S.addAsSpecies("Passion fruit") });
+    // The typed species is the new species' name, never the cultivar.
+    const link = screen.getByRole("link", { name: S.addAsSpecies("Passiflora edulis") });
     const href = new URL(link.getAttribute("href")!, "http://localhost");
     expect(href.pathname).toBe("/settings/species/new");
-    expect(href.searchParams.get("common")).toBe("Passion fruit");
+    expect(href.searchParams.get("common")).toBe("Passiflora edulis");
     expect(href.searchParams.get("back")).toBe(`/propagation?tab=wishlist&wish=${W}&got=1`);
-    expect(link.getAttribute("href")).toContain("common=Passion%20fruit");
+    expect(link.getAttribute("href")).toContain("common=Passiflora%20edulis");
+    expect(screen.queryByRole("link", { name: S.addAsSpecies("Passion fruit") })).toBeNull();
     expect(router.state.location.pathname).toBe("/propagation");
+  });
+
+  it("offers an empty new species, with no hint, for a cultivar-only wish", async () => {
+    setup(wish({ id: W, cultivar: "Mara des Bois", form: "seeds" }));
+    wishlist();
+    await gotIt("Mara des Bois");
+    expect(await screen.findByText(S.fromWish("Mara des Bois"))).toBeInTheDocument();
+    expect(screen.getByLabelText(P.fields.species)).toHaveValue("");
+    expect(screen.queryByText(/You wrote/)).toBeNull();
+    const link = screen.getByRole("link", { name: strings.species.add });
+    const href = new URL(link.getAttribute("href")!, "http://localhost");
+    expect(href.pathname).toBe("/settings/species/new");
+    expect(href.searchParams.has("common")).toBe(false);
+    expect(href.searchParams.get("back")).toBe(`/propagation?tab=wishlist&wish=${W}&got=1`);
   });
 
   it("reopens the packet form with the new species after the detour, then clears the params", async () => {
@@ -150,8 +166,9 @@ describe("Got it on a plant or cutting wish", () => {
     expect(screen.getByLabelText(strings.plants.species)).toHaveValue("");
     expect(screen.getByRole("button", { name: strings.plants.origins.bought })).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByRole("button", { name: strings.plants.add })).toBeDisabled();
-    const link = screen.getByRole("link", { name: S.addAsSpecies("Little Miss Figgy") });
+    const link = screen.getByRole("link", { name: S.addAsSpecies("Dwarf fig") });
     const href = new URL(link.getAttribute("href")!, "http://localhost");
+    expect(href.searchParams.get("common")).toBe("Dwarf fig");
     expect(href.searchParams.get("back")).toBe(`/plants/new?wish=${W}`);
     await userEvent.selectOptions(screen.getByLabelText(strings.plants.species), "capsicum-chinense");
     await userEvent.click(screen.getByRole("button", { name: strings.plants.add }));
@@ -181,13 +198,13 @@ describe("New species detour", () => {
     const back = `/propagation?tab=wishlist&wish=${W}&got=1`;
     const { router } = renderAt(<NewSpecies />, {
       path: "/settings/species/new",
-      url: `/settings/species/new?common=Passion%20fruit&back=${encodeURIComponent(back)}`,
+      url: `/settings/species/new?common=Passiflora%20edulis&back=${encodeURIComponent(back)}`,
     });
-    expect(await screen.findByLabelText(strings.species.commonName)).toHaveValue("Passion fruit");
+    expect(await screen.findByLabelText(strings.species.commonName)).toHaveValue("Passiflora edulis");
     await userEvent.click(screen.getByRole("button", { name: strings.actions.save }));
     await waitFor(() => expect(router.state.location.pathname).toBe("/propagation"));
     const q = new URLSearchParams(router.state.location.search);
-    expect(Object.fromEntries(q)).toEqual({ tab: "wishlist", wish: W, got: "1", species: "passion-fruit" });
+    expect(Object.fromEntries(q)).toEqual({ tab: "wishlist", wish: W, got: "1", species: "passiflora-edulis" });
   });
 
   it("lands on the species page when back isn't a same-app path", async () => {
