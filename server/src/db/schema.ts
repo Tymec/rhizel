@@ -4,6 +4,9 @@ import {
   CARE_KINDS,
   CARE_SCOPES,
   COMMISSIONING_KINDS,
+  FEEDBACK_CATEGORIES,
+  FEEDBACK_STATUSES,
+  type FeedbackContext,
   HEALTH_KINDS,
   HEALTH_SEVERITIES,
   NODE_CONN,
@@ -862,5 +865,32 @@ export const wish = pgTable(
       "wish_got_check",
       sql`${t.gotAt} IS NOT NULL OR (${t.gotPacketId} IS NULL AND ${t.gotPlantId} IS NULL AND ${t.gotSpeciesText} IS NULL)`,
     ),
+  ],
+);
+
+// ---------------------------------------------------------------------------------- feedback (developer mode)
+
+/** Notes the grower leaves about the app itself, with a screenshot and the context it was taken in. */
+export const feedback = pgTable(
+  "feedback",
+  {
+    id: id(),
+    category: text("category").notNull(),
+    note: text("note").notNull(),
+    status: text("status").notNull().default("open"),
+    fixedNote: text("fixed_note"),
+    fixedAt: ts("fixed_at"),
+    image: text("image"),
+    thumb: text("thumb"),
+    width: integer("width"),
+    height: integer("height"),
+    context: jsonb("context").$type<FeedbackContext>().notNull(),
+    createdAt: createdAt(),
+    updatedAt: ts("updated_at").notNull().defaultNow(),
+  },
+  (t) => [
+    check("feedback_category_check", oneOf(t.category, FEEDBACK_CATEGORIES)),
+    check("feedback_status_check", oneOf(t.status, FEEDBACK_STATUSES)),
+    index("feedback_status_idx").on(t.status, t.createdAt),
   ],
 );

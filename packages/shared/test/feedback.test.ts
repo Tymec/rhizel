@@ -1,0 +1,34 @@
+import { describe, expect, it } from "vitest";
+import { FeedbackInputSchema, FeedbackPatchSchema } from "../src/index.js";
+
+const context = {
+  route: "/plants",
+  app_version: "0.9.0",
+  viewport: { w: 390, h: 844 },
+  dpr: 3,
+  theme: { resolved: "dark", appearance: "system" },
+  user_agent: "test",
+  console: [{ at: "2026-11-26T10:00:00.000Z", level: "error", message: "boom" }],
+};
+const body = { category: "broken", note: "  it broke ", context };
+
+describe("FeedbackInputSchema", () => {
+  it("accepts a full body and trims the note", () => {
+    expect(FeedbackInputSchema.parse(body).note).toBe("it broke");
+  });
+  it("refuses a blank note, an unknown category and too many console entries", () => {
+    expect(FeedbackInputSchema.safeParse({ ...body, note: "   " }).success).toBe(false);
+    expect(FeedbackInputSchema.safeParse({ ...body, category: "idea" }).success).toBe(false);
+    const entry = context.console[0];
+    const many = { ...context, console: Array.from({ length: 21 }, () => entry) };
+    expect(FeedbackInputSchema.safeParse({ ...body, context: many }).success).toBe(false);
+  });
+});
+
+describe("FeedbackPatchSchema", () => {
+  it("needs a note to mark fixed, but not to reopen", () => {
+    expect(FeedbackPatchSchema.safeParse({ status: "fixed" }).success).toBe(false);
+    expect(FeedbackPatchSchema.safeParse({ status: "fixed", fixed_note: "done" }).success).toBe(true);
+    expect(FeedbackPatchSchema.safeParse({ status: "open" }).success).toBe(true);
+  });
+});
