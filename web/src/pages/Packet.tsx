@@ -69,20 +69,20 @@ export function Packet() {
   return (
     <section className="page page-narrow stack">
       <TopBar backTo="/propagation?tab=seeds" backLabel={strings.pages.propagation} title={name} />
-      <header className="page-head">
-        <div className="page-head-main hero">
-          <PlantIcon icon={iconOf(p.species_id)} photoUrl={p.photo_thumb} size={72} label={name} />
-          <div className="hero-main">
-            <div className="species-head-title">
-              <h1 className="hero-title">{name}</h1>
-              <HintBadge hint={p.hint} />
-              {p.used_up && <Badge tone="plain">{S.usedUp}</Badge>}
+      {wide ? (
+        <header className="page-head">
+          <div className="page-head-main hero">
+            <PlantIcon icon={iconOf(p.species_id)} photoUrl={p.photo_thumb} size={72} label={name} />
+            <div className="hero-main">
+              <div className="species-head-title">
+                <h1 className="hero-title">{name}</h1>
+                <HintBadge hint={p.hint} />
+                {p.used_up && <Badge tone="plain">{S.usedUp}</Badge>}
+              </div>
+              {speciesLine && <div className="muted">{speciesLine}</div>}
+              {age.length > 0 && <div className="muted small">{age.join(" · ")}</div>}
             </div>
-            {speciesLine && <div className="muted">{speciesLine}</div>}
-            {age.length > 0 && <div className="muted small">{age.join(" · ")}</div>}
           </div>
-        </div>
-        {wide && (
           <div className="page-head-actions">
             <button type="button" className="button-outline" onClick={() => setSheet("edit")}>
               {S.edit}
@@ -93,8 +93,25 @@ export function Packet() {
               </button>
             )}
           </div>
-        )}
-      </header>
+        </header>
+      ) : (
+        <header className="stack-tight">
+          <div className="hero packet-hero-phone">
+            <PlantIcon icon={iconOf(p.species_id)} photoUrl={p.photo_thumb} size={72} label={name} />
+            <div className="hero-main">
+              <h1 className="hero-title">{name}</h1>
+              {speciesLine && <div className="muted">{speciesLine}</div>}
+            </div>
+          </div>
+          {(p.hint || p.used_up || age.length > 0) && (
+            <div className="packet-phone-meta">
+              <HintBadge hint={p.hint} />
+              {p.used_up && <Badge tone="plain">{S.usedUp}</Badge>}
+              {age.length > 0 && <span className="muted small">{age.join(" · ")}</span>}
+            </div>
+          )}
+        </header>
+      )}
       {p.photo_thumb && <img className="packet-photo" src={p.photo_thumb} alt={name} />}
       <div className="packet-stats">
         <div className="packet-stat">

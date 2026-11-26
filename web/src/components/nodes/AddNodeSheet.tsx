@@ -195,7 +195,7 @@ function WifiStep({ info, onConnect }: { info: DeviceInfo; onConnect: (ssid: str
           <code className="kit-row-sub">{info.name}</code>
         </span>
       </div>
-      <TextField label={A.ssid} value={ssid} onChange={setSsid} />
+      <TextField label={A.ssid} required value={ssid} onChange={setSsid} />
       <div className="field">
         <label htmlFor="wifi-pw">{A.wifiPassword}</label>
         <input
@@ -301,7 +301,7 @@ function CodeIdStep({
   };
   return (
     <form id={formId} className="stack" onSubmit={submit}>
-      {!known && <TextField label={A.nodeId} hint={A.nodeIdHint} value={id} onChange={setId} />}
+      {!known && <TextField label={A.nodeId} required hint={A.nodeIdHint} value={id} onChange={setId} />}
       {onBack && (
         <button type="button" className="link-button add-node-alt" onClick={onBack}>
           {A.useBluetooth}

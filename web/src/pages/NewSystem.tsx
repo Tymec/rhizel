@@ -106,6 +106,7 @@ function NewSystemFields({
           <div className="form-grid-2">
             <SelectField
               label={strings.system.type}
+              required
               value={d.type}
               onChange={(v) => set({ ...d, type: v as CreatableType })}
             >
@@ -115,11 +116,12 @@ function NewSystemFields({
                 </option>
               ))}
             </SelectField>
-            <TextField label={strings.system.name} value={d.name} onChange={(v) => set({ ...d, name: v })} />
+            <TextField label={strings.system.name} required value={d.name} onChange={(v) => set({ ...d, name: v })} />
           </div>
           <div className={(racks.data?.length ?? 0) > 0 ? "form-grid-2" : undefined}>
             <SelectField
               label={strings.system.room}
+              required
               value={d.location_id}
               onChange={(v) => set({ ...d, location_id: v, rack_id: "" })}
             >

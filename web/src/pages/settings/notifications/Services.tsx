@@ -133,11 +133,14 @@ export function ServiceSheet({ target, tz, onClose }: { target: TargetView | nul
             <Switch label={T.on(target.name)} on={enabled} onChange={setEnabled} autoFocus />
           </div>
         )}
-        <Field label={T.name}>
-          {(id) => <input id={id} value={name} maxLength={60} onChange={(e) => setName(e.target.value)} />}
+        <Field label={T.name} required>
+          {(id) => (
+            <input id={id} value={name} maxLength={60} aria-required="true" onChange={(e) => setName(e.target.value)} />
+          )}
         </Field>
         <Field
           label={T.appriseLink}
+          required={!target}
           hint={
             <>
               {T.linkHint}{" "}

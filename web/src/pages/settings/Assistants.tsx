@@ -159,7 +159,7 @@ function NewKeySheet({ onClose }: { onClose: () => void }) {
       }
     >
       <form id="new-key" className="stack" onSubmit={submit}>
-        <TextField label={A.name} hint={A.nameHint} value={name} onChange={setName} />
+        <TextField label={A.name} required hint={A.nameHint} value={name} onChange={setName} />
         {devMode && (
           <Segmented
             label={strings.developer.scope}

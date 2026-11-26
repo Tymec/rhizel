@@ -84,12 +84,13 @@
   display: grid;
   grid-template-columns: 260px minmax(0, 1fr);
   gap: 28px;
-  align-items: start;
+  align-items: stretch;
 }
 .plant-pic {
   position: relative;
   width: 260px;
-  height: 260px;
+  min-height: 260px;
+  align-self: stretch;
   border-radius: 22px;
   background: var(--soft);
   color: var(--accent);
@@ -123,7 +124,8 @@
 }
 .plant-hero-main {
   display: grid;
-  gap: 14px;
+  gap: 12px;
+  align-content: space-between;
   min-width: 0;
   max-width: 820px;
 }
@@ -144,7 +146,7 @@
   gap: 10px;
 }
 .stat-tile {
-  padding: 14px 16px;
+  padding: 12px 14px;
   border-radius: 16px;
   background: var(--surface);
   border: 1px solid var(--edge);
@@ -185,6 +187,6 @@
   }
   .plant-pic {
     width: 180px;
-    height: 180px;
+    min-height: 180px;
   }
 }

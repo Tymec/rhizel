@@ -150,7 +150,13 @@ export function Plants() {
                       dot={summary.data?.[`plant:${p.id}`]?.worst?.state === "overdue"}
                     />
                   }
-                  title={p.name}
+                  title={
+                    <span className="row-title-inline">
+                      <span className="ellipsis">{p.name}</span>
+                      <ModifierBadges p={p} />
+                      {p.open_issues > 0 && <Badge tone="warn">{strings.plants.issues(p.open_issues)}</Badge>}
+                    </span>
+                  }
                   sub={(p.tracking === "display"
                     ? [p.species.common]
                     : [
@@ -160,13 +166,9 @@ export function Plants() {
                       ]
                   ).join(" · ")}
                   side={
-                    <>
-                      {p.status === "alive"
-                        ? whereOf(p, sysMap).spot
-                        : strings.plants.endStatus[p.status as keyof typeof strings.plants.endStatus]}
-                      <ModifierBadges p={p} />
-                      {p.open_issues > 0 && <Badge tone="warn">{strings.plants.issues(p.open_issues)}</Badge>}
-                    </>
+                    p.status === "alive"
+                      ? whereOf(p, sysMap).spot || undefined
+                      : strings.plants.endStatus[p.status as keyof typeof strings.plants.endStatus]
                   }
                 />
               ))}

@@ -161,6 +161,7 @@ export function WishSheet({
   );
   const edit = !w.got_at && (
     <button type="button" className="button-outline wish-action" onClick={onEdit}>
+      <Icon name="note" size={17} />
       {S.edit}
     </button>
   );

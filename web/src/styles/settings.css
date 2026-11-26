@@ -506,6 +506,17 @@
 .sheet-remove {
   justify-self: center;
 }
+.notify-when {
+  --notify-ctrl-w: 172px;
+}
+.notify-when .notify-times {
+  width: var(--notify-ctrl-w);
+  justify-content: space-between;
+}
+.notify-when .mini-stepper {
+  width: var(--notify-ctrl-w);
+  justify-content: space-between;
+}
 .notify-times {
   display: flex;
   align-items: center;

@@ -171,7 +171,6 @@ function SectionList({ current }: { current?: SettingsSection }) {
           </Link>
         ))}
       </nav>
-      <p className="muted small">{strings.settings.remindersNote}</p>
       <LogoutButton />
     </div>
   );

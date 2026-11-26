@@ -119,7 +119,7 @@ export function Room() {
             </Sheet>
           )}
           render={(v, set) => (
-            <TextField label={strings.places.rackName} value={v.name} onChange={(name) => set({ name })} />
+            <TextField label={strings.places.rackName} required value={v.name} onChange={(name) => set({ name })} />
           )}
         />
       )}

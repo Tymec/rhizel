@@ -1,6 +1,6 @@
 import { WISH_MESSAGES } from "@rhizel/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -58,7 +58,7 @@ const wishlist = (url = "/propagation?tab=wishlist") => renderAt(<Propagation />
 
 async function gotIt(name: string) {
   await userEvent.click(await screen.findByText(name));
-  await userEvent.click(screen.getByRole("button", { name: /^Add (packet|plant)$/ }));
+  await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: strings.actions.add }));
 }
 
 describe("Add as seed packet", () => {
@@ -542,7 +542,7 @@ describe("Adding from a wish: edges", () => {
     await userEvent.click(screen.getByRole("button", { name: P.save }));
     const link = await screen.findByRole("link", { name: S.isNowPacket("Orange") });
     expect(link).toHaveAttribute("href", `/packets/${packet().id}`);
-    expect(link.closest("p")).toHaveTextContent(`Already got — ${S.isNowPacket("Orange")}.`);
+    expect(link.closest("p")).toHaveTextContent(`${S.alreadyGotLead}${S.isNowPacket("Orange")}.`);
     expect(screen.queryByRole("button", { name: P.save })).toBeNull();
   });
 

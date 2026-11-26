@@ -40,6 +40,11 @@
     opacity: 0.6;
   }
 }
+@media (max-width: 899px) {
+  .fb-button {
+    display: none;
+  }
+}
 @media (min-width: 900px) {
   .fb-button {
     right: 24px;
@@ -385,6 +390,16 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+}
+.fb-shake-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.fb-shake-row p {
+  margin: 0;
 }
 .fb-switch {
   display: grid;

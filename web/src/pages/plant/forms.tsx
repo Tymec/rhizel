@@ -115,7 +115,7 @@ export function NoteForm({ plantId, onDone }: { plantId: string; onDone: () => v
   const [text, setText] = useState("");
   return (
     <>
-      <TextArea label={strings.plant.noteTitle} value={text} onChange={setText} />
+      <TextArea label={strings.plant.noteTitle} required value={text} onChange={setText} />
       <Failed error={add.error} />
       <button
         type="button"
@@ -157,7 +157,7 @@ export function HealthForm({ plantId, onDone }: { plantId: string; onDone: () =>
           </option>
         ))}
       </SelectField>
-      <TextField label={strings.plant.healthName} value={name} onChange={setName} />
+      <TextField label={strings.plant.healthName} required value={name} onChange={setName} />
       <div className="field">
         <span className="field-label">{strings.plant.healthSeverity}</span>
         <Segmented
@@ -237,7 +237,12 @@ export function IssueEditForm({
               </option>
             ))}
           </SelectField>
-          <TextField label={strings.plant.healthName} value={d.name} onChange={(name) => set({ ...d, name })} />
+          <TextField
+            label={strings.plant.healthName}
+            required
+            value={d.name}
+            onChange={(name) => set({ ...d, name })}
+          />
           <div className="field">
             <span className="field-label">{strings.plant.healthSeverity}</span>
             <Segmented
@@ -266,7 +271,7 @@ export function TreatmentForm({ plantId, issueId, onDone }: { plantId: string; i
   const [what, setWhat] = useState("");
   return (
     <>
-      <TextField label={strings.plant.treatmentWhat} value={what} onChange={setWhat} />
+      <TextField label={strings.plant.treatmentWhat} required value={what} onChange={setWhat} />
       <Failed error={add.error} />
       <button
         type="button"
@@ -359,9 +364,10 @@ export function DetailsForm({ p, onDone }: { p: PlantView; onDone: () => void })
       }}
       render={(d, set) => (
         <>
-          <TextField label={strings.plants.name} value={d.name} onChange={(name) => set({ ...d, name })} />
+          <TextField label={strings.plants.name} required value={d.name} onChange={(name) => set({ ...d, name })} />
           <SelectField
             label={strings.plants.species}
+            required
             value={d.speciesId}
             onChange={(speciesId) => set({ ...d, speciesId })}
           >

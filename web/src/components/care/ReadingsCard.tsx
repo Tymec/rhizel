@@ -20,45 +20,47 @@ export function ReadingsCard({ scope, place, targets }: { scope: Scope; place: s
   const hasNode = Object.values(data).some((x) => x.source === "node");
   const newest = times.sort().at(-1);
   return (
-    <section className="kit-card card-section readings-card" aria-label={strings.readings.title}>
+    <section className="stack-tight" aria-label={strings.readings.title}>
       <div className="section-h">
         <h2>{strings.readings.title}</h2>
         <button type="button" className="link-button" onClick={() => log({ scope, place, kind: "reading" })}>
           {strings.readings.log}
         </button>
       </div>
-      {ROWS.map(({ m, unit }) => {
-        const r = data[m];
-        const v = r?.value;
-        const range = targets[m];
-        const out = v !== undefined && outOfRange(v, range);
-        const target = range ? strings.readings.range(range[0], range[1], unit) : strings.readings.noTarget;
-        // Where the value came from, when nodes are involved (M2): "node · 2 min ago" or "you · yesterday".
-        const from =
-          r?.source === "node"
-            ? strings.nodes.card.fromNode(agoText(r.time))
-            : r?.source === "manual" && hasNode
-              ? strings.nodes.card.fromYou(agoText(r.time))
-              : null;
-        return (
-          <div key={m} className="reading-row" data-out={String(out)} data-stale={r?.stale ? "true" : undefined}>
-            <span className="reading-label">{strings.readings.metric[m]}</span>
-            <span className="muted tabular">{from ? `${from} · ${target}` : target}</span>
-            <span className="reading-value tabular">
-              {v !== undefined &&
-                (out ? (
-                  <span className="reading-dot" role="img" aria-label={strings.readings.outOfRange} />
-                ) : (
-                  <span className="reading-dot" aria-hidden="true" />
-                ))}
-              {v !== undefined ? <b>{v}</b> : <span className="muted">—</span>}
-            </span>
-          </div>
-        );
-      })}
-      {!hasNode && (
-        <p className="muted small">{newest ? strings.readings.measured(relTime(newest)) : strings.readings.none}</p>
-      )}
+      <div className="kit-card card-section readings-card">
+        {ROWS.map(({ m, unit }) => {
+          const r = data[m];
+          const v = r?.value;
+          const range = targets[m];
+          const out = v !== undefined && outOfRange(v, range);
+          const target = range ? strings.readings.range(range[0], range[1], unit) : strings.readings.noTarget;
+          // Where the value came from, when nodes are involved (M2): "node · 2 min ago" or "you · yesterday".
+          const from =
+            r?.source === "node"
+              ? strings.nodes.card.fromNode(agoText(r.time))
+              : r?.source === "manual" && hasNode
+                ? strings.nodes.card.fromYou(agoText(r.time))
+                : null;
+          return (
+            <div key={m} className="reading-row" data-out={String(out)} data-stale={r?.stale ? "true" : undefined}>
+              <span className="reading-label">{strings.readings.metric[m]}</span>
+              <span className="muted tabular">{from ? `${from} · ${target}` : target}</span>
+              <span className="reading-value tabular">
+                {v !== undefined &&
+                  (out ? (
+                    <span className="reading-dot" role="img" aria-label={strings.readings.outOfRange} />
+                  ) : (
+                    <span className="reading-dot" aria-hidden="true" />
+                  ))}
+                {v !== undefined ? <b>{v}</b> : <span className="muted">—</span>}
+              </span>
+            </div>
+          );
+        })}
+        {!hasNode && (
+          <p className="muted small">{newest ? strings.readings.measured(relTime(newest)) : strings.readings.none}</p>
+        )}
+      </div>
       {sheet}
     </section>
   );

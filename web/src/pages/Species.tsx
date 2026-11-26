@@ -32,8 +32,8 @@ export function SpeciesList() {
   const list = useSpeciesList();
   return (
     <>
-      <div className="settings-group">
-        <h2>{strings.species.title}</h2>
+      <div className="nodes-intro-row">
+        <p className="muted settings-intro">{strings.settings.hints.species}</p>
         <Link className="link-button settings-add" to="/settings/species/new">
           <Icon name="plus" size={16} />
           {strings.actions.add}
@@ -336,6 +336,7 @@ function SpeciesForm({
             <div className="form-grid-2">
               <TextField
                 label={strings.species.commonName}
+                required
                 value={d.common}
                 onChange={(common) => set({ ...d, common })}
               />

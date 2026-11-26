@@ -165,11 +165,14 @@ export function WishForm({
       render={(d, set) => (
         <>
           <div className="field">
-            <label htmlFor={inputId}>{S.fields.species}</label>
+            <label htmlFor={inputId} className={!d.cultivar.trim() ? "field-req" : undefined}>
+              {S.fields.species}
+            </label>
             <input
               id={inputId}
               list={listId}
               autoComplete="off"
+              aria-required={!d.cultivar.trim() || undefined}
               aria-describedby={`${inputId}-hint`}
               value={d.species}
               onChange={(e) => set({ ...d, species: e.target.value })}

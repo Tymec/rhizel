@@ -160,7 +160,7 @@ function AddRoomForm({ initial, error, onSave }: { initial: string; error: unkno
   const [name, setName] = useState(initial);
   return (
     <>
-      <TextField label={strings.places.roomName} value={name} onChange={setName} />
+      <TextField label={strings.places.roomName} required value={name} onChange={setName} />
       {error != null && (
         <p className="form-error" role="alert">
           {errorText(error)}

@@ -46,5 +46,8 @@ export const feedback = {
     openImage: "Open the full screenshot",
     fixedAgo: (age: string) => `fixed ${age}`,
     keys: "Ctrl+Z undo · Ctrl+Y redo · Ctrl+Enter save · Esc close",
+    shakeHint: "Shake your phone on any screen to send feedback.",
+    enableShake: "Enable shake",
+    shakeEnabled: "Shake to send feedback is on",
   },
 } as const;

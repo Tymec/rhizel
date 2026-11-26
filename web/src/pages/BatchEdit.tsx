@@ -73,7 +73,12 @@ export function BatchEditForm({
         <>
           <div className="form-grid-2">
             <DateField label={B.sownAt} value={d.sownAt} today={today} onChange={(sownAt) => set({ ...d, sownAt })} />
-            <NumberField label={B.sownCount} value={d.sownCount} onChange={(sownCount) => set({ ...d, sownCount })} />
+            <NumberField
+              label={B.sownCount}
+              required
+              value={d.sownCount}
+              onChange={(sownCount) => set({ ...d, sownCount })}
+            />
           </div>
           <TextField label={B.cultivar} value={d.cultivar} onChange={(cultivar) => set({ ...d, cultivar })} />
           {!d.packet && (

@@ -46,14 +46,14 @@ export function PacketRow({ p, common }: { p: PacketView; common: (id: string) =
     <Row
       to={`/packets/${p.id}`}
       lead={<PlantIcon icon={iconOf(p.species_id)} photoUrl={p.photo_thumb} label={name} />}
-      title={name}
-      sub={sub.join(" · ")}
-      side={
-        <>
-          <span className="tabular">{packetCountText(p)}</span>
+      title={
+        <span className="row-title-inline">
+          <span className="ellipsis">{name}</span>
           <HintBadge hint={p.hint} />
-        </>
+        </span>
       }
+      sub={sub.join(" · ")}
+      side={<span className="tabular">{packetCountText(p)}</span>}
       chevron
     />
   );
@@ -169,6 +169,7 @@ export function PacketForm({
           <div className="form-grid-2">
             <SelectField
               label={S.fields.species}
+              required
               value={speciesOf(d)}
               onChange={(sp) => set({ ...d, species: sp })}
               disabled={!!packet && packet.batches > 0}
@@ -251,6 +252,7 @@ export function PacketForm({
           {d.kind !== "unknown" && (
             <NumberField
               label={d.kind === "exact" ? S.fields.countExact : S.fields.countApprox}
+              required
               value={d.count}
               onChange={(count) => set({ ...d, count })}
             />

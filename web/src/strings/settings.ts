@@ -105,7 +105,7 @@ export const settings = {
     noAppriseHint: "Turn on the apprise service in the server's compose file to add Gotify, Discord, ntfy and more.",
     noServices: "No services yet.",
     link: "Link",
-    failLink: "When the digest can't be sent (optional)",
+    failLink: "When the digest can't be sent",
     clearFailLink: "Clear",
     every: "Every",
     minutes: (n: number) => `${n} min`,

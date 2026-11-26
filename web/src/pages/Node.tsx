@@ -256,7 +256,7 @@ function RenameSheet({ n, onClose }: { n: NodeView; onClose: () => void }) {
         </button>
       }
     >
-      <TextField label={N.name} value={name} onChange={setName} />
+      <TextField label={N.name} required value={name} onChange={setName} />
     </Sheet>
   );
 }

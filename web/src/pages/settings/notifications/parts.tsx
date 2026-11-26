@@ -118,17 +118,19 @@ export function TopicChips({ topics, onChange }: { topics: Topics; onChange: (t:
 
 export function Field({
   label,
+  required,
   children,
   hint,
 }: {
   label: string;
+  required?: boolean;
   children: (id: string) => ReactNode;
   hint?: ReactNode;
 }) {
   const id = useId();
   return (
     <div className="stack-tight">
-      <label className="field-label" htmlFor={id}>
+      <label className={required ? "field-label field-req" : "field-label"} htmlFor={id}>
         {label}
       </label>
       {children(id)}

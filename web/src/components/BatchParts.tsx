@@ -77,7 +77,7 @@ export function BatchForm({
   const picker = (
     <>
       {!vesselId && (
-        <SelectField label={strings.propagation.vessel} value={vessel} onChange={setVessel}>
+        <SelectField label={strings.propagation.vessel} required value={vessel} onChange={setVessel}>
           {vessels.map((v) => (
             <option key={v.id} value={v.id}>
               {v.name}
@@ -103,7 +103,7 @@ export function BatchForm({
         </div>
       ) : (
         <fieldset className="field segmented-field">
-          <legend className="field-label">{strings.batch.fromPacket}</legend>
+          <legend className="field-label field-req">{strings.batch.fromPacket}</legend>
           <div className="packet-pick-card">
             {inUse.length > 0 && (
               <div className="packet-pick-list">
@@ -199,6 +199,7 @@ export function BatchForm({
       <div className="form-grid-2">
         <NumberField
           label={strings.batch.sownCount}
+          required
           value={shown}
           onChange={(v) => {
             setCountTouched(true);

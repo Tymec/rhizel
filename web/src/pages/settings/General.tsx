@@ -4,6 +4,7 @@ import { Segmented } from "../../components/kit";
 import { errorText } from "../../components/SaveForm";
 import { Switch } from "../../components/Switch";
 import { useToast } from "../../components/Toast";
+import { requestShakePermission } from "../../feedback/useShake";
 import { strings } from "../../strings";
 import {
   APPEARANCES,
@@ -138,7 +139,10 @@ function DeveloperRow() {
           label={strings.developer.mode}
           on={on}
           disabled={!settings.data || save.isPending}
-          onChange={(v) => save.mutate({ developer_mode: v }, { onError: (err) => toast.show(errorText(err)) })}
+          onChange={(v) => {
+            if (v) void requestShakePermission();
+            save.mutate({ developer_mode: v }, { onError: (err) => toast.show(errorText(err)) });
+          }}
         />
       </div>
     </div>

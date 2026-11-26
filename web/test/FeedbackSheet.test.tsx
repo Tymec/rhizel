@@ -6,6 +6,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import { Sheet } from "../src/components/Sheet";
 import { capture } from "../src/feedback/capture";
 import { FeedbackRoot } from "../src/feedback/FeedbackRoot";
+import { openFeedback } from "../src/feedback/useShake";
 import { strings } from "../src/strings";
 import { setWide } from "./media";
 import { httpError, mockApi, renderAt } from "./render";
@@ -343,5 +344,27 @@ describe("feedback", () => {
     answer({ id: "f1" });
     expect(await screen.findByText(F.saved)).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByRole("dialog", { name: F.title })).toBeNull());
+  });
+
+  it("opens from a deliberate phone shake or openFeedback()", async () => {
+    api(true);
+    renderAt(<FeedbackRoot />, { path: "/", url: "/" });
+    await screen.findByRole("button", { name: F.button });
+    const now = vi.spyOn(Date, "now");
+    const fireShake = (t: number, mag: number) => {
+      now.mockReturnValue(t);
+      const ev = new Event("devicemotion");
+      Object.defineProperty(ev, "acceleration", { value: { x: mag, y: 0, z: 0 } });
+      window.dispatchEvent(ev);
+    };
+    fireShake(1000, 22);
+    fireShake(1200, 22);
+    fireShake(1400, 22);
+    expect(await screen.findByRole("dialog", { name: F.title })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: strings.actions.close }));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: F.title })).toBeNull());
+    openFeedback();
+    expect(await screen.findByRole("dialog", { name: F.title })).toBeInTheDocument();
+    now.mockRestore();
   });
 });

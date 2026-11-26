@@ -45,7 +45,14 @@
   }
 }
 .readings-card {
-  gap: 4px;
+  gap: 2px;
+}
+.readings-card .reading-row:first-child {
+  box-shadow: none;
+  padding-top: 2px;
+}
+.readings-card .reading-row:last-child {
+  padding-bottom: 2px;
 }
 .reading-row {
   display: grid;

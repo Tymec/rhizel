@@ -73,7 +73,7 @@ Switch hats and audit both your own changes and any prior changes on the branch 
 - Fix **all Critical and Major issues** found in Stage 2 (including any left behind from prior work).
 - Re-run lint, typecheck, and full test suites.
 - Re-capture and visually inspect affected screenshots to verify fixes resolved the issues without introducing new regressions.
-- Update the screenshot gallery (both desktop and phone views, plus theme comparisons) so the user can inspect every screen easily.
+- Update the screenshot gallery (both desktop and phone views, plus theme comparisons) so the user can inspect every screen easily. When addressing user feedback or follow-up fixes, include a dedicated **`Fixed`** tab/section right next to **`All`** listing the specific screens and dialogs updated in that pass.
 - **After each green pass:**
   - Commit your changes on the feature branch (staging explicit file paths only).
   - Briefly update any user-specified handoff/status notes with what was completed and what remains, so work can resume cleanly if interrupted.

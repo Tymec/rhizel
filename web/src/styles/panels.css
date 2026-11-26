@@ -357,6 +357,16 @@
   letter-spacing: -0.015em;
   line-height: 1.2;
 }
+.packet-hero-phone {
+  align-items: flex-start;
+  gap: 12px;
+}
+.packet-phone-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+}
 .packet-details {
   padding: 6px 16px;
   display: grid;

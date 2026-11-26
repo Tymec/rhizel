@@ -188,8 +188,18 @@ function EditVessel({ v, onDone }: { v: { id: string; name: string; location_id:
       )}
       render={(d, set) => (
         <>
-          <TextField label={strings.propagation.vesselName} value={d.name} onChange={(name) => set({ ...d, name })} />
-          <SelectField label={strings.propagation.room} value={d.room} onChange={(room) => set({ ...d, room })}>
+          <TextField
+            label={strings.propagation.vesselName}
+            required
+            value={d.name}
+            onChange={(name) => set({ ...d, name })}
+          />
+          <SelectField
+            label={strings.propagation.room}
+            required
+            value={d.room}
+            onChange={(room) => set({ ...d, room })}
+          >
             {(rooms.data ?? []).map((r) => (
               <option key={r.id} value={r.id}>
                 {r.name}

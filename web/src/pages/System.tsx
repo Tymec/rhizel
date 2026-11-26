@@ -269,8 +269,8 @@ function EditForm({ s, onDone }: { s: SystemView; onDone: () => void }) {
       }
       render={(v, set) => (
         <>
-          <TextField label={strings.system.name} value={v.name} onChange={(name) => set({ ...v, name })} />
-          <SelectField label={strings.system.room} value={v.room} onChange={(room) => set({ ...v, room })}>
+          <TextField label={strings.system.name} required value={v.name} onChange={(name) => set({ ...v, name })} />
+          <SelectField label={strings.system.room} required value={v.room} onChange={(room) => set({ ...v, room })}>
             {(rooms.data ?? []).map((r) => (
               <option key={r.id} value={r.id}>
                 {r.name}

@@ -312,8 +312,8 @@ function VesselForm({ onDone }: { onDone: () => void }) {
   );
   return (
     <Sheet open title={strings.propagation.addVesselTitle} onClose={onDone} footer={footer}>
-      <TextField label={strings.propagation.vesselName} value={name} onChange={setName} />
-      <SelectField label={strings.propagation.room} value={locationId} onChange={setRoom}>
+      <TextField label={strings.propagation.vesselName} required value={name} onChange={setName} />
+      <SelectField label={strings.propagation.room} required value={locationId} onChange={setRoom}>
         {locations.data?.map((l) => (
           <option key={l.id} value={l.id}>
             {l.name}

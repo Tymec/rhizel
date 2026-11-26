@@ -215,9 +215,10 @@ function AddPlantForm({
         return (
           <>
             <div className="form-grid-2">
-              <TextField label={strings.plants.name} value={d.name} onChange={(name) => set({ ...d, name })} />
+              <TextField label={strings.plants.name} required value={d.name} onChange={(name) => set({ ...d, name })} />
               <SelectField
                 label={strings.plants.species}
+                required
                 value={d.speciesId}
                 onChange={(speciesId) => reStage({ ...d, speciesId })}
               >

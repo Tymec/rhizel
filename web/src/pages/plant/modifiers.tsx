@@ -182,7 +182,7 @@ export function ParentPicker({
   const L = strings.lineage;
   const list = (plants.data ?? []).filter((x) => x.id !== exclude);
   return (
-    <SelectField label={`${L.fromPlant} ${L.optional}`} value={value} onChange={onChange}>
+    <SelectField label={L.fromPlant} value={value} onChange={onChange}>
       <option value="">{L.none}</option>
       {list.map((x) => (
         <option key={x.id} value={x.id}>
