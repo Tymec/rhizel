@@ -59,6 +59,12 @@ export const EXPORT_TABLES = {
   wishes: { table: s.wish },
   /** Developer-mode notes about the app itself (screenshots stay in the photos folder, not here). */
   feedback: { table: s.feedback },
+  /** Gear: equipment and products. product_uses comes after maintenance and treatments (FK order). */
+  equipment: { table: s.equipment },
+  equipment_serves: { table: s.equipmentServes },
+  products: { table: s.product },
+  product_containers: { table: s.productContainer },
+  product_uses: { table: s.productUse },
 } satisfies Record<string, Source>;
 export type ExportTable = keyof typeof EXPORT_TABLES;
 

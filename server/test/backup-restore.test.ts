@@ -100,6 +100,28 @@ async function seedEverything() {
       user_agent: "test",
       console: [],
     },
+  // Gear: a product with a container, used on a care log; equipment serving the system.
+  const nutrient = await post("/api/products", {
+    name: "Grow A",
+    product_role: "nutrient",
+    unit: "ml",
+    size: 1000,
+    dose_per_l: 2,
+  });
+  await post("/api/maintenance", {
+    scope_type: "system",
+    scope_id: sys.id,
+    kind: "reservoir_change",
+    data: { litres: 10 },
+    uses: [{ product_id: nutrient.id, amount: 20 }],
+  });
+  await post("/api/equipment", {
+    location_id: loc,
+    kind: "light",
+    name: "Grow light",
+    watts: 100,
+    hours_per_day: 16,
+    serves: [{ type: "system", id: sys.id }],
   });
   await a.ok("PATCH", "/api/settings", { timezone: "Europe/Warsaw", digest_time: "09:15", backup_keep: 7 });
 }
