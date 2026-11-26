@@ -11,12 +11,9 @@ import {
   todayIn,
   USE_TARGETS,
   UseLogSchema,
-  UseSetSchema,
   UsesSchema,
 } from "@rhizel/shared";
-import { asc, eq } from "drizzle-orm";
 import { z } from "zod";
-import { productUse } from "../../db/schema.js";
 import { suggestDose } from "../../gear/dose.js";
 import {
   createEquipment,
@@ -34,7 +31,7 @@ import {
   patchProduct,
   restoreProduct,
 } from "../../gear/products.js";
-import { listUses, logUse, setLogUses } from "../../gear/uses.js";
+import { appendLogUse, listUses, logUse } from "../../gear/uses.js";
 import { timezoneFor } from "../../settings/service.js";
 import type { McpDeps } from "../server.js";
 import { resolveAt, run } from "./result.js";
@@ -234,17 +231,7 @@ export function registerGearTools(server: McpServer, { db, config }: McpDeps): v
       run(async () => {
         if (maintenance_id === undefined && treatment_id === undefined)
           return logUse(db, UseLogSchema.parse({ product_id, amount, ...rest, at: await resolveAt(db, config, at) }));
-        const before = await db
-          .select({ product_id: productUse.productId, amount: productUse.amount })
-          .from(productUse)
-          .where(
-            eq(maintenance_id ? productUse.maintenanceId : productUse.treatmentId, (maintenance_id ?? treatment_id)!),
-          )
-          .orderBy(asc(productUse.createdAt));
-        return setLogUses(
-          db,
-          UseSetSchema.parse({ maintenance_id, treatment_id, uses: [...before, { product_id, amount }] }),
-        );
+        return appendLogUse(db, { maintenance_id, treatment_id, product_id, amount });
       }),
   );
 

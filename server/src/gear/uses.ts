@@ -12,10 +12,11 @@ import {
   type UseLogInput,
   type UseQuery,
   type UseSetInput,
+  UseSetSchema,
   type UseTarget,
   type UseView,
 } from "@rhizel/shared";
-import { and, desc, eq, inArray } from "drizzle-orm";
+import { and, asc, desc, eq, inArray } from "drizzle-orm";
 import { placeOf, record } from "../activity/record.js";
 import { assertScope, scopeTarget, when } from "../care/logs.js";
 import { defaultTimezone } from "../config.js";
@@ -95,46 +96,69 @@ async function treatmentOf(tx: Executor, id: string) {
 }
 
 /** Replaces the products used on one care log or treatment; its target, time and context come from the log. */
-export async function setLogUses(db: Db, input: UseSetInput): Promise<UseView[]> {
-  return db.transaction(async (tx) => {
-    let at: Parameters<typeof writeUses>[2];
-    let entry: { type: "maintenance" | "treatment"; id: string };
-    let extra: Record<string, unknown>;
-    if (input.maintenance_id) {
-      const [m] = await tx.select().from(maintenance).where(eq(maintenance.id, input.maintenance_id)).for("update");
-      if (!m) throw new NotFoundError("No such log entry");
-      at = {
-        time: m.time,
-        target: { type: m.scopeType as CareScope, id: m.scopeId },
-        context: "care",
-        maintenanceId: m.id,
-      };
-      entry = { type: "maintenance", id: m.id };
-      extra = { kind: m.kind };
-    } else {
-      const tr = await treatmentOf(tx, input.treatment_id!);
-      at = { time: tr.time, target: { type: "plant", id: tr.plantId }, context: "treatment", treatmentId: tr.id };
-      entry = { type: "treatment", id: tr.id };
-      extra = { what: tr.what };
-    }
-    const old = await tx
-      .delete(productUse)
-      .where(
-        input.maintenance_id
-          ? eq(productUse.maintenanceId, input.maintenance_id)
-          : eq(productUse.treatmentId, input.treatment_id!),
-      )
-      .returning({ id: productUse.id });
-    const views = await writeUses(tx, input.uses, at);
-    const target = at.target as { type: CareScope; id: string };
-    await record(tx, {
-      action: "use.set",
-      // No entry: the log was made by whoever made it; an entry here would relabel it in withVia.
-      ...(await scopeTarget(tx, target)),
-      data: { log: entry, ...extra, uses: useLines(views), replaced: old.length },
-    });
-    return views;
+export const setLogUses = (db: Db, input: UseSetInput): Promise<UseView[]> =>
+  db.transaction((tx) => replaceLogUses(tx, input, false));
+
+/** Adds one line to a log's uses, keeping the ones it has: read and replaced under the log's lock. */
+export async function appendLogUse(
+  db: Db,
+  input: { maintenance_id?: string; treatment_id?: string; product_id: string; amount: number },
+): Promise<UseView[]> {
+  const { product_id, amount, ...log } = input;
+  const set = UseSetSchema.parse({ ...log, uses: [{ product_id, amount }] });
+  return db.transaction((tx) => replaceLogUses(tx, set, true));
+}
+
+/** With `append`, `input.uses` is added after the log's current uses instead of replacing them. */
+async function replaceLogUses(tx: Executor, input: UseSetInput, append: boolean): Promise<UseView[]> {
+  let at: Parameters<typeof writeUses>[2];
+  let entry: { type: "maintenance" | "treatment"; id: string };
+  let extra: Record<string, unknown>;
+  if (input.maintenance_id) {
+    const [m] = await tx.select().from(maintenance).where(eq(maintenance.id, input.maintenance_id)).for("update");
+    if (!m) throw new NotFoundError("No such log entry");
+    at = {
+      time: m.time,
+      target: { type: m.scopeType as CareScope, id: m.scopeId },
+      context: "care",
+      maintenanceId: m.id,
+    };
+    entry = { type: "maintenance", id: m.id };
+    extra = { kind: m.kind };
+  } else {
+    const tr = await treatmentOf(tx, input.treatment_id!);
+    at = { time: tr.time, target: { type: "plant", id: tr.plantId }, context: "treatment", treatmentId: tr.id };
+    entry = { type: "treatment", id: tr.id };
+    extra = { what: tr.what };
+  }
+  const kept = append
+    ? await tx
+        .select({ product_id: productUse.productId, amount: productUse.amount })
+        .from(productUse)
+        .where(
+          input.maintenance_id
+            ? eq(productUse.maintenanceId, input.maintenance_id)
+            : eq(productUse.treatmentId, input.treatment_id!),
+        )
+        .orderBy(asc(productUse.createdAt))
+    : [];
+  const old = await tx
+    .delete(productUse)
+    .where(
+      input.maintenance_id
+        ? eq(productUse.maintenanceId, input.maintenance_id)
+        : eq(productUse.treatmentId, input.treatment_id!),
+    )
+    .returning({ id: productUse.id });
+  const views = await writeUses(tx, [...kept, ...input.uses], at);
+  const target = at.target as { type: CareScope; id: string };
+  await record(tx, {
+    action: "use.set",
+    // No entry: the log was made by whoever made it; an entry here would relabel it in withVia.
+    ...(await scopeTarget(tx, target)),
+    data: { log: entry, ...extra, uses: useLines(views), replaced: old.length },
   });
+  return views;
 }
 
 /** A use target as an activity target, with its room; 404 when it doesn't exist. */

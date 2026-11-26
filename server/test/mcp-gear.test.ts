@@ -6,13 +6,14 @@ import { activity, productUse } from "../src/db/schema.js";
 import { careApi } from "./careHelpers.js";
 import { makeTestApp, type TestApp } from "./helpers.js";
 import { makeKey, mcpClient } from "./mcpClient.js";
+import { packetFor } from "./packetHelpers.js";
 
 let t: TestApp;
 let c: Client;
 let key: { id: string; token: string };
 let roomId: string;
 let sysId: string;
-const { ok, room, tote } = careApi(() => t);
+const { ok, room, tote, plant, vessel } = careApi(() => t);
 
 beforeAll(async () => {
   t = await makeTestApp({ species: true });
@@ -134,6 +135,39 @@ describe("MCP gear", () => {
       const listed = (await c.listTools()).tools.find((x) => x.name === tool)!;
       expect(Object.keys((listed.inputSchema as { properties: object }).properties), tool).toContain("uses");
     }
+
+    const used = async (target_type: string, target_id: string) =>
+      (await okCall("list_uses", { target_type, target_id })).map((u: { product_id: string }) => u.product_id);
+    const line = [{ product_id: p.id, amount: 3 }];
+
+    const tray = (await vessel(roomId)).id;
+    const sown = await okCall("sow_batch", {
+      vessel_id: tray,
+      packet_id: await packetFor(t, "capsicum-annuum"),
+      sown_at: "2026-11-20",
+      sown_count: 3,
+      uses: line,
+    });
+    expect(await used("batch", sown.id)).toEqual([p.id]);
+
+    const pl = await plant({ type: "vessel", id: tray });
+    const issue = await ok(
+      "POST",
+      `/api/plants/${pl.id}/health-issues`,
+      { kind: "pest", name: "Aphids", severity: "low" },
+      201,
+    );
+    await okCall("add_treatment", { plant_id: pl.id, issue_id: issue.id, what: "Neem spray", uses: line });
+    expect(await used("plant", pl.id)).toEqual([p.id]);
+
+    const task = await okCall("add_reminder", {
+      scope_type: "system",
+      scope_id: sysId,
+      due: "2026-01-01",
+      text: "Dose the tote",
+    });
+    await okCall("complete_task", { task_id: task.id, uses: line });
+    expect(await used("system", sysId)).toContain(p.id);
   });
 
   it("suggest_dose matches GET /api/dose", async () => {
@@ -156,7 +190,7 @@ describe("MCP gear", () => {
     const p = await addProduct({ name });
     const e = await okCall("add_equipment", { location_id: roomId, kind: "fan", name: `Zetafan ${uniq()}` });
     const found = await okCall("find", { query: "Zeta" });
-    expect(found.matches ?? found).toEqual(
+    expect(found.matches).toEqual(
       expect.arrayContaining([
         expect.objectContaining({ id: p.id, kind: "product", name }),
         expect.objectContaining({ id: e.id, kind: "equipment" }),
@@ -165,13 +199,15 @@ describe("MCP gear", () => {
     await okCall("archive_product", { product_id: p.id });
     await okCall("retire_equipment", { equipment_id: e.id });
     const after = await okCall("find", { query: "Zeta", kinds: ["product", "equipment"] });
-    expect(JSON.stringify(after)).not.toContain(p.id);
-    expect(JSON.stringify(after)).not.toContain(e.id);
+    expect(after).toEqual({ matches: [] });
   });
 
   it("log_usage alone, on a log keeping earlier uses, and delete_usage", async () => {
     const a = await addProduct();
     const b = await addProduct({ name: `Cal-Mag ${uniq()}`, product_role: "supplement" });
+    const useRows = async (action: string) =>
+      (await actions("use.")).filter((r) => r.action === action && r.actorType === "assistant" && r.actorId === key.id);
+    const logged = (await useRows("use.log")).length;
     const alone = await okCall("log_usage", {
       product_id: a.id,
       amount: 40,
@@ -179,6 +215,7 @@ describe("MCP gear", () => {
       target_id: sysId,
     });
     expect(alone).toMatchObject({ amount: 40, unit: "ml" });
+    expect(await useRows("use.log")).toHaveLength(logged + 1);
     expect(await call("log_usage", { product_id: a.id, amount: 5 })).toMatchObject({ isError: true });
 
     const m = await okCall("log_care", {
@@ -188,7 +225,9 @@ describe("MCP gear", () => {
       data: { litres: 10 },
       uses: [{ product_id: a.id, amount: 10 }],
     });
+    const sets = (await useRows("use.set")).length;
     await okCall("log_usage", { product_id: b.id, amount: 7, maintenance_id: m.id });
+    expect(await useRows("use.set")).toHaveLength(sets + 1);
     const rows = await t.db.select().from(productUse).where(eq(productUse.maintenanceId, m.id));
     expect(rows.map((r) => [r.productId, r.amount]).sort()).toEqual(
       [
@@ -197,7 +236,9 @@ describe("MCP gear", () => {
       ].sort(),
     );
 
-    expect(await call("delete_usage", { use_id: alone.id })).toMatchObject({ isError: true });
+    const refused = await call("delete_usage", { use_id: alone.id });
+    expect(refused).toMatchObject({ isError: true });
+    expect(refused.text).toContain("can't show the grower a confirmation form");
     const y = await yesClient();
     try {
       expect(await okCall("delete_usage", { use_id: alone.id }, y)).toBeTruthy();
@@ -205,9 +246,24 @@ describe("MCP gear", () => {
       await y.close();
     }
     expect(await t.db.select().from(productUse).where(eq(productUse.id, alone.id))).toHaveLength(0);
-    const rows2 = await actions("use.");
-    expect(rows2.length).toBeGreaterThanOrEqual(3);
-    expect(rows2.every((r) => r.actorType === "assistant" || r.actorType === "user")).toBe(true);
+    expect((await useRows("use.delete")).length).toBeGreaterThanOrEqual(1);
+  });
+
+  it("two log_usage appends on one log at once keep both lines", async () => {
+    const a = await addProduct();
+    const b = await addProduct();
+    const m = await okCall("log_care", { scope_type: "system", scope_id: sysId, kind: "clean" });
+    await Promise.all([
+      okCall("log_usage", { product_id: a.id, amount: 4, maintenance_id: m.id }),
+      okCall("log_usage", { product_id: b.id, amount: 6, maintenance_id: m.id }),
+    ]);
+    const rows = await t.db.select().from(productUse).where(eq(productUse.maintenanceId, m.id));
+    expect(rows.map((r) => [r.productId, r.amount]).sort()).toEqual(
+      [
+        [a.id, 4],
+        [b.id, 6],
+      ].sort(),
+    );
   });
 
   it("delete_product without forms refuses with NO_FORMS; with a yes-client deletes an unused one", async () => {
