@@ -21,7 +21,7 @@ export function registerFeedbackTools(server: McpServer, { db, config }: McpDeps
       title: "List feedback",
       description:
         "The developer's notes on the app itself: id, category, note, status, route and when. Open items by default; status fixed lists the ones already done.",
-      inputSchema: { status: z.enum(FEEDBACK_STATUSES).optional() },
+      inputSchema: { status: z.enum(FEEDBACK_STATUSES).optional().describe("open (default) or fixed") },
       annotations: READ,
     },
     ({ status }) =>
@@ -43,7 +43,7 @@ export function registerFeedbackTools(server: McpServer, { db, config }: McpDeps
       title: "Get feedback",
       description:
         "One feedback item in full (note, context with route, viewport, theme and console) with its screenshot as an image.",
-      inputSchema: { feedback_id: z.uuid() },
+      inputSchema: { feedback_id: z.uuid().describe("The feedback's id, from list_feedback") },
       annotations: READ,
     },
     ({ feedback_id }) =>
@@ -71,7 +71,10 @@ export function registerFeedbackTools(server: McpServer, { db, config }: McpDeps
     {
       title: "Mark feedback fixed",
       description: "Marks a feedback item fixed, with a short note on what was done (shown to the developer).",
-      inputSchema: { feedback_id: z.uuid(), fixed_note: z.string().trim().min(1).max(2000) },
+      inputSchema: {
+        feedback_id: z.uuid().describe("The feedback's id, from list_feedback"),
+        fixed_note: z.string().trim().min(1).max(2000),
+      },
       annotations: WRITE,
     },
     ({ feedback_id, fixed_note }) => run(() => patchFeedback(db, feedback_id, { status: "fixed", fixed_note })),

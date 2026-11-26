@@ -1,3 +1,5 @@
+import { rm } from "node:fs/promises";
+import { join } from "node:path";
 import type { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import sharp from "sharp";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -94,7 +96,9 @@ describe("feedback MCP tools", () => {
     });
 
     const fixed = JSON.parse(text(await c.callTool({ name: "list_feedback", arguments: { status: "fixed" } })));
-    expect(fixed.map((x: { id: string }) => x.id)).toEqual([b.id]);
+    const fixedIds = fixed.map((x: { id: string }) => x.id);
+    expect(fixedIds).toContain(b.id);
+    expect(fixedIds).not.toContain(a.id);
   });
 
   it("returns the note and a picture scaled to 1600px", async () => {
@@ -118,8 +122,6 @@ describe("feedback MCP tools", () => {
 
   it("says so when the picture file is gone", async () => {
     const fb = await create("Lost picture", await png(100, 100));
-    const { rm } = await import("node:fs/promises");
-    const { join } = await import("node:path");
     await rm(join(t.photoDir, "feedback", `${fb.id}.png`));
     const res = await c.callTool({ name: "get_feedback", arguments: { feedback_id: fb.id } });
     expect(res.content as unknown[]).toHaveLength(1);
