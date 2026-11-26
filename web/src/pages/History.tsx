@@ -21,6 +21,7 @@ import { HarvestSheet } from "../components/HarvestSheet";
 import { Card, EmptyState, PageTitle, TopBar } from "../components/kit";
 import { errorText } from "../components/SaveForm";
 import { Sheet } from "../components/Sheet";
+import { Skeleton } from "../components/Skeleton";
 import { eventText, TIMELINE_FILTERS, type TimelineFilter, TimelineList } from "../components/Timeline";
 import { useToast } from "../components/Toast";
 import { strings } from "../strings";
@@ -151,12 +152,18 @@ export function EntrySheet({
   };
 
   if (event && editing === "harvest") {
-    // The plant's own harvest (its value, and the grower's own figure); the timeline's copy while it loads.
+    // The plant's own harvest (its value, and the grower's own figure). The form waits for it, so it starts from
+    // the real figures once and nothing typed is lost; if the list can't load, the timeline's copy stands in.
+    if (harvests.isPending)
+      return (
+        <Sheet open title={eventText(event)} onClose={close}>
+          <Skeleton kind="rows" rows={3} />
+        </Sheet>
+      );
     const hid = event.id.split(":")[1];
     const full = harvests.data?.harvests.find((h) => h.id === hid);
     return (
       <HarvestSheet
-        key={full ? "full" : "timeline"}
         open
         plantId={plantId}
         plantName={eventText(event)}

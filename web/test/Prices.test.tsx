@@ -352,6 +352,25 @@ describe("The bottle on the shelf", () => {
     expect(sent(calls, "PATCH", `/api/products/${PRODUCT_ID}/containers/${CID}`)!.body).toEqual({ price_minor: 7500 });
   });
 
+  it("Change waits for the unopened lines, and says so plainly with a retry when they fail", async () => {
+    const user = userEvent.setup();
+    let fail = true;
+    mockApi({
+      "GET /api/settings": SETTINGS,
+      [`GET /api/products/${PRODUCT_ID}`]: detail(null),
+      [`GET /api/products/${PRODUCT_ID}/unopened`]: () => (fail ? httpError(500, "Disk full", "internal") : []),
+    });
+    renderAt(<Product />, { path: "/shelf/:id", url: `/shelf/${PRODUCT_ID}` });
+    await user.click(
+      within(await screen.findByTestId("shelf-price")).getByRole("button", { name: C.purchases.change }),
+    );
+    const sheet = await screen.findByRole("dialog", { name: C.price.thisOne("bottle") });
+    expect(await within(sheet).findByRole("alert", {}, { timeout: 5000 })).toBeInTheDocument();
+    fail = false;
+    await user.click(within(sheet).getByRole("button", { name: strings.actions.tryAgain }));
+    expect(await within(sheet).findByRole("radio", { name: new RegExp(C.price.none) })).toBeChecked();
+  });
+
   it("a new product can be added with a typed price", async () => {
     const user = userEvent.setup();
     const calls = mockApi({ "GET /api/settings": SETTINGS, "POST /api/products": product() });
@@ -690,6 +709,29 @@ describe("Species average price", () => {
 
 describe("Harvest value", () => {
   const pid = "33333333-3333-4333-8333-333333333333";
+
+  it("editing from the history waits for the harvest list before the form starts", async () => {
+    const user = userEvent.setup();
+    const own = harvest({ id: "h9", weight_g: 50, value_minor: 350, value_from: "override", override_minor: 350 });
+    let release: (v: unknown) => void = () => {};
+    mockApi({
+      "GET /api/settings": SETTINGS,
+      [`GET /api/plants/${pid}`]: plant(),
+      [`GET /api/plants/${pid}/harvests`]: () => new Promise((r) => (release = r)),
+    });
+    const event = {
+      id: "harvest:h9",
+      kind: "harvest",
+      time: "2026-11-20T10:00:00Z",
+      data: { weight_g: 50, count: null, fruits_g: null, quality: null, note: null, record: false, value_minor: 350 },
+    };
+    renderAt(<EntrySheet plantId={pid} event={event as never} onClose={() => {}} />, { path: "/", url: "/" });
+    await user.click(await screen.findByRole("button", { name: strings.history.edit }));
+    expect(screen.queryByTestId("harvest-value")).toBeNull();
+    expect(screen.queryByRole("button", { name: strings.harvest.save })).toBeNull();
+    release({ harvests: [own], stats: {} });
+    expect(plain((await screen.findByTestId("harvest-value")).textContent)).toContain(C.harvests.ownFigure);
+  });
 
   it("editing from the history shows the harvest's own value and clears the grower's figure", async () => {
     const user = userEvent.setup();

@@ -75,6 +75,8 @@ function useChangePurchases<I, O>(fn: (input: I) => Promise<O>, onError?: (err: 
     onSettled: () => {
       void qc.invalidateQueries({ queryKey: ["purchases"] });
       void qc.invalidateQueries({ queryKey: ["prices"] });
+      // A product line's price shows on the product page (its open bottle's price).
+      void qc.invalidateQueries({ queryKey: ["products"] });
       invalidateMoney(qc);
     },
   });

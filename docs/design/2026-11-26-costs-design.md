@@ -114,6 +114,9 @@ logs uses of it, month by month. A bottle never logged stays 89 zł of spending 
   `product_container.purchase_line_id` holds the link. The price of a container already open (a product's
   first one, or one opened before its receipt was entered) is set or changed on the product page ("Its price
   · Change": a line with one still to open, a typed price, or no price); a new product can come with one.
+  A typed price is a one-line purchase the app makes: typed again, that purchase takes the new amount (its day
+  stays); replaced by another line or no price, it goes. A grower's own receipt line is never deleted: swapped
+  out, it is unopened again.
   A line whose containers are open can't be removed, relinked or cut below them: the 409 says to change their
   price on the product page. Containers are called by role first (medium: bags; nutrients, pH, sanitiser,
   pest: bottles), else by unit (pieces: packs; g/kg: bags; ml/l: bottles).
@@ -172,10 +175,10 @@ logs uses of it, month by month. A bottle never logged stays 89 zł of spending 
 Lifetime money in ÷ money out on a plant, in joking tiers. **Owner picked style 2**: an icon plus a joking line.
 The icon is a **little house** (not a face, so it never reads as plant health), drawn a bit differently per tier,
 with a tier colour. Tiers: no costs yet → nothing; 0 % → "Freeloader"; 1–49 % → "Behind on rent"; 50–99 % →
-"Almost paying rent"; 100–299 % → "Pays its rent"; ≥ 300 % → "Landlord". Plants of a species with no market price
-and no harvests ever get "Paid in good looks" only when there is nothing to harvest: a display plant, or a
-species that gives no crop (no fruiting stage and no crop icon); a fruiting plant that gave nothing back yet is a
-"Freeloader". The percent never reads 0 % above Freeloader, and "×" figures are floored to one decimal. The line under the name comes from a few per tier ("Basil 2 owes
+"Almost paying rent"; 100–299 % → "Pays its rent"; ≥ 300 % → "Landlord". "Paid in good looks" is only for a plant
+that can't be harvested and gave nothing back: a display plant, or a plant whose species has no fruiting stage and
+no crop icon, no market price and no harvests. Any other plant that gave nothing back yet is a "Freeloader". The
+percent never reads 0 % above Freeloader, and "×" figures are floored to one decimal. The line under the name comes from a few per tier ("Basil 2 owes
 you 9,13 zł. It's working on it."), picked steadily per plant (not reshuffled on every render).
 
 ## Data (builder refines)

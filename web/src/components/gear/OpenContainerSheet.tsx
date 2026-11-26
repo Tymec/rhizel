@@ -14,7 +14,8 @@ import { useToday } from "../care/careWords";
 import { currentLine, ItsPrice, type PricePick, pickBody, pickedPrice, pickOk } from "../costs/ItsPrice";
 import { DateField } from "../DateField";
 import { NumberField, num, str } from "../fields";
-import { SaveForm } from "../SaveForm";
+import { errorText, SaveForm } from "../SaveForm";
+import { Skeleton } from "../Skeleton";
 
 const S = strings.gear.product;
 const P = strings.costs.price;
@@ -158,7 +159,18 @@ export function ContainerPriceSheet({
   const lines = unopened.data
     ? oldestFirst([...(now ? [currentLine(now)] : []), ...unopened.data.filter((l) => l.line_id !== now?.line_id)])
     : null;
-  if (!lines) return null;
+  if (unopened.error)
+    return (
+      <div className="stack-tight">
+        <p className="form-error" role="alert">
+          {errorText(unopened.error)}
+        </p>
+        <button type="button" className="button-soft" onClick={() => void unopened.refetch()}>
+          {strings.actions.tryAgain}
+        </button>
+      </div>
+    );
+  if (!lines) return <Skeleton kind="rows" rows={3} />;
   return (
     <SaveForm<PriceValues>
       initial={{ pick: now ? `line:${now.line_id}` : "none", typed: "" }}

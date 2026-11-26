@@ -690,6 +690,89 @@ describe("a container's price", () => {
   });
 });
 
+describe("a typed container price", () => {
+  const ofProduct = async (id: string) =>
+    (await t.db.select().from(purchaseLine).where(eq(purchaseLine.linkId, id))).map((l) => l.amountMinor);
+
+  it("retyped, it changes the one purchase the app made (no double count); its day stays", async () => {
+    const pr = await product();
+    const url = `/api/products/${pr.id}/containers/${pr.container.id}`;
+    await ok("PATCH", url, { price_minor: 8900 });
+    const [first] = await t.db.select().from(purchaseLine).where(eq(purchaseLine.linkId, pr.id));
+    const [p1] = await t.db.select().from(purchase).where(eq(purchase.id, first!.purchaseId));
+    const again = await ok("PATCH", url, { price_minor: 9800 });
+    expect(again.container.price).toMatchObject({ unit_minor: 9800, line_id: first!.id });
+    expect(await ofProduct(pr.id)).toEqual([9800]);
+    const [p2] = await t.db.select().from(purchase).where(eq(purchase.id, first!.purchaseId));
+    expect(p2!.boughtOn).toBe(p1!.boughtOn);
+    expect(await ok("GET", `/api/products/${pr.id}/unopened`)).toEqual([]);
+  });
+
+  it("No price after a typed price removes that purchase", async () => {
+    const pr = await product();
+    const url = `/api/products/${pr.id}/containers/${pr.container.id}`;
+    await ok("PATCH", url, { price_minor: 8900 });
+    const [line] = await t.db.select().from(purchaseLine).where(eq(purchaseLine.linkId, pr.id));
+    expect((await ok("PATCH", url, { purchase_line_id: null })).container.price).toBeNull();
+    expect(await t.db.select().from(purchase).where(eq(purchase.id, line!.purchaseId))).toHaveLength(0);
+    expect(await ofProduct(pr.id)).toEqual([]);
+  });
+
+  it("a typed price made when adding the product goes when a receipt line replaces it", async () => {
+    const pr = await product({ price_minor: 4000 });
+    const auto = pr.container.price.purchase_id as string;
+    const p = await ok(
+      "POST",
+      "/api/purchases",
+      {
+        bought_on: "2026-11-01",
+        lines: [{ what: "Part A", amount_minor: 5000, link: { type: "product", id: pr.id } }],
+      },
+      201,
+    );
+    const url = `/api/products/${pr.id}/containers/${pr.container.id}`;
+    await ok("PATCH", url, { purchase_line_id: p.lines[0].id });
+    expect(await t.db.select().from(purchase).where(eq(purchase.id, auto))).toHaveLength(0);
+  });
+
+  it("a grower's own receipt line swapped out stays, and is unopened again", async () => {
+    const pr = await product();
+    const p = await ok(
+      "POST",
+      "/api/purchases",
+      {
+        bought_on: "2026-11-01",
+        lines: [{ what: "Part A", amount_minor: 8000, link: { type: "product", id: pr.id } }],
+      },
+      201,
+    );
+    const url = `/api/products/${pr.id}/containers/${pr.container.id}`;
+    await ok("PATCH", url, { purchase_line_id: p.lines[0].id });
+    await ok("PATCH", url, { price_minor: 7000 });
+    expect((await ok("GET", `/api/purchases/${p.id}`)).total_minor).toBe(8000);
+    expect((await ok("GET", `/api/products/${pr.id}/unopened`)).map((l: { line_id: string }) => l.line_id)).toEqual([
+      p.lines[0].id,
+    ]);
+    await ok("PATCH", url, { purchase_line_id: null });
+    expect((await ok("GET", `/api/purchases/${p.id}`)).total_minor).toBe(8000);
+  });
+
+  it("a new product taking a general line logs it on the purchase", async () => {
+    const p = await ok(
+      "POST",
+      "/api/purchases",
+      { bought_on: "2026-11-01", shop: uniq("Shop"), lines: [{ what: "Feed", amount_minor: 900 }] },
+      201,
+    );
+    const pr = await product({ purchase_line_id: p.lines[0].id });
+    const rows = (await t.db.select().from(activity)).filter(
+      (r) => r.action === "purchase.update" && r.targetId === p.id,
+    );
+    expect(rows).toHaveLength(1);
+    expect((rows[0]!.data as { changes: object }).changes).toEqual({ link: [null, { type: "product", id: pr.id }] });
+  });
+});
+
 describe("receipts", () => {
   it("uploads to a purchase and goes with it", async () => {
     const p = await ok(

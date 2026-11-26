@@ -22,6 +22,7 @@ import { and, asc, desc, eq, gte, inArray, lte, ne, sql } from "drizzle-orm";
 import { record } from "../activity/record.js";
 import type { Db, Executor } from "../db/client.js";
 import {
+  activity,
   equipment,
   location,
   photo,
@@ -587,6 +588,80 @@ export async function deletePurchase(db: Db, photoDir: string, id: string): Prom
   });
   await removePhotoFiles(photoDir, files);
   return { deleted: true };
+}
+
+/**
+ * A container's price purchase made by the app (a typed price when opening a bottle, adding a product or changing
+ * its price: the product's activity entry names it as `typed_line`), still as the app made it: one line, quantity
+ * 1, for this product, no shop, note or receipt, and no other container on it. A grower's own receipt never
+ * matches. Returns its line and purchase, else null.
+ */
+export async function autoPricePurchase(
+  tx: Executor,
+  lineId: string | null,
+  productId: string,
+  containerId: string,
+): Promise<{ line: LineRow; purchase: PurchaseRow } | null> {
+  if (!lineId) return null;
+  const [line] = await tx.select().from(purchaseLine).where(eq(purchaseLine.id, lineId));
+  if (line?.linkType !== "product" || line.linkId !== productId || line.quantity !== 1) return null;
+  const [p] = await tx.select().from(purchase).where(eq(purchase.id, line.purchaseId)).for("update");
+  if (!p || p.shop || p.note) return null;
+  const [lines, receipts, containers] = await Promise.all([
+    tx.select({ id: purchaseLine.id }).from(purchaseLine).where(eq(purchaseLine.purchaseId, p.id)),
+    tx
+      .select({ id: photo.id })
+      .from(photo)
+      .where(and(eq(photo.ownerType, "purchase"), eq(photo.ownerId, p.id))),
+    tx
+      .select({ id: productContainer.id })
+      .from(productContainer)
+      .where(and(eq(productContainer.purchaseLineId, lineId), ne(productContainer.id, containerId))),
+  ]);
+  if (lines.length !== 1 || receipts.length > 0 || containers.length > 0) return null;
+  const [typed] = await tx
+    .select({ id: activity.id })
+    .from(activity)
+    .where(
+      and(
+        eq(activity.targetType, "product"),
+        eq(activity.targetId, productId),
+        sql`${activity.data}->>'typed_line' = ${lineId}`,
+      ),
+    )
+    .limit(1);
+  return typed ? { line, purchase: p } : null;
+}
+
+/** A typed price changed again: the app's own purchase takes the new amount (its day stays). */
+export async function repriceAutoPurchase(
+  tx: Executor,
+  auto: { line: LineRow; purchase: PurchaseRow },
+  amountMinor: number,
+): Promise<void> {
+  if (auto.line.amountMinor === amountMinor) return;
+  await tx.update(purchaseLine).set({ amountMinor }).where(eq(purchaseLine.id, auto.line.id));
+  await record(tx, {
+    action: "purchase.update",
+    ...(await labelled(tx, auto.purchase)),
+    data: { changes: { total_minor: [auto.line.amountMinor, amountMinor] } },
+  });
+}
+
+/** The app's own price purchase is no longer wanted (no price, or another line): it goes. */
+export async function dropAutoPurchase(tx: Executor, auto: { purchase: PurchaseRow }): Promise<void> {
+  await dropPurchase(tx, auto.purchase);
+}
+
+/** A general line taken by a new product: the purchase's log says its link moved. */
+export async function recordLinkedToProduct(tx: Executor, line: LineRow, productId: string): Promise<void> {
+  const [p] = await tx.select().from(purchase).where(eq(purchase.id, line.purchaseId));
+  if (!p) return;
+  await record(tx, {
+    action: "purchase.update",
+    ...(await labelled(tx, p)),
+    data: { changes: { link: [null, { type: "product", id: productId }] }, line: line.what },
+  });
 }
 
 /**

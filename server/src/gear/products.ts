@@ -27,7 +27,14 @@ import { and, desc, eq, gte, inArray, sql } from "drizzle-orm";
 import { changes, record } from "../activity/record.js";
 import { defaultTimezone } from "../config.js";
 import { useTargetNames } from "../costs/names.js";
-import { createLinePurchase, unopenedLines } from "../costs/purchases.js";
+import {
+  autoPricePurchase,
+  createLinePurchase,
+  dropAutoPurchase,
+  recordLinkedToProduct,
+  repriceAutoPurchase,
+  unopenedLines,
+} from "../costs/purchases.js";
 import type { Db, Executor } from "../db/client.js";
 import { maintenance, product, productContainer, productUse, purchase, purchaseLine } from "../db/schema.js";
 import { ConflictError, HttpError, NotFoundError } from "../errors.js";
@@ -265,6 +272,7 @@ export async function createProduct(db: Db, input: ProductInput, today: string):
       if (!line || line.linkType || line.splitMode)
         throw new HttpError(400, "invalid_input", "That purchase line is already linked or split");
       await tx.update(purchaseLine).set({ linkType: "product", linkId: row!.id }).where(eq(purchaseLine.id, line.id));
+      await recordLinkedToProduct(tx, line, row!.id);
       lineId = line.id;
     } else if (input.price_minor !== undefined) {
       lineId = (
@@ -287,6 +295,7 @@ export async function createProduct(db: Db, input: ProductInput, today: string):
         unit: row!.unit,
         size: input.size,
         ...(lineId && { purchase_line_id: lineId }),
+        ...(lineId && input.price_minor !== undefined && { typed_line: lineId }),
       },
     });
     return one(tx, row!, today);
@@ -401,7 +410,12 @@ export async function openContainer(
     await record(tx, {
       action: "product.open_container",
       ...target(row),
-      data: { size, opened_on: openedOn, ...(lineId && { purchase_line_id: lineId }) },
+      data: {
+        size,
+        opened_on: openedOn,
+        ...(lineId && { purchase_line_id: lineId }),
+        ...(lineId && input.price_minor !== undefined && { typed_line: lineId }),
+      },
     });
     return one(tx, row, today);
   });
@@ -428,8 +442,14 @@ export async function setContainerPrice(
     if (!c)
       throw new NotFoundError(`No such ${containerWord(row.productRole as ProductRole, row.unit as ProductUnit)}`);
     const before = (await containerPrices(tx, [c])).get(c.id)?.unit_minor ?? null;
+    // A price the app made for this container (a typed one) is edited in place, or goes when it's replaced.
+    const auto = await autoPricePurchase(tx, c.purchaseLineId, id, c.id);
     let lineId: string | null;
-    if (input.price_minor !== undefined) {
+    let typed: string | null = null;
+    if (input.price_minor !== undefined && auto) {
+      await repriceAutoPurchase(tx, auto, input.price_minor);
+      lineId = c.purchaseLineId;
+    } else if (input.price_minor !== undefined) {
       lineId = (
         await createLinePurchase(tx, {
           boughtOn: c.openedOn,
@@ -438,6 +458,7 @@ export async function setContainerPrice(
           link: { type: "product", id },
         })
       ).line.id;
+      typed = lineId;
     } else if (input.purchase_line_id) {
       lineId = input.purchase_line_id;
       if (lineId !== c.purchaseLineId && !(await unopenedLines(tx, id)).some((l) => l.line_id === lineId))
@@ -445,17 +466,18 @@ export async function setContainerPrice(
     } else {
       lineId = null;
     }
-    if (lineId === c.purchaseLineId) return one(tx, row, today);
-    const [fresh] = await tx
-      .update(productContainer)
-      .set({ purchaseLineId: lineId })
-      .where(eq(productContainer.id, c.id))
-      .returning();
+    if (lineId !== c.purchaseLineId) {
+      await tx.update(productContainer).set({ purchaseLineId: lineId }).where(eq(productContainer.id, c.id));
+      // A grower's own receipt line just goes back to unopened; the app's own price purchase goes.
+      if (auto) await dropAutoPurchase(tx, auto);
+    }
+    const [fresh] = await tx.select().from(productContainer).where(eq(productContainer.id, c.id));
     const after = (await containerPrices(tx, [fresh!])).get(c.id)?.unit_minor ?? null;
+    if (after === before && lineId === c.purchaseLineId) return one(tx, row, today);
     await record(tx, {
       action: "product.update",
       ...target(row),
-      data: { changes: { price: [before, after] }, opened_on: c.openedOn },
+      data: { changes: { price: [before, after] }, opened_on: c.openedOn, ...(typed && { typed_line: typed }) },
     });
     return one(tx, row, today);
   });
