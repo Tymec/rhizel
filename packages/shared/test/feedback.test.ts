@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { FeedbackInputSchema, FeedbackPatchSchema } from "../src/index.js";
+import { FeedbackContextSchema, FeedbackInputSchema, FeedbackPatchSchema } from "../src/index.js";
 
 const context = {
   route: "/plants",
@@ -25,10 +25,21 @@ describe("FeedbackInputSchema", () => {
   });
 });
 
+describe("FeedbackContextSchema", () => {
+  it("refuses a dpr outside 0.5-8 and a capture_error over 500 characters", () => {
+    expect(FeedbackContextSchema.safeParse(context).success).toBe(true);
+    expect(FeedbackContextSchema.safeParse({ ...context, dpr: 0.4 }).success).toBe(false);
+    expect(FeedbackContextSchema.safeParse({ ...context, dpr: 9 }).success).toBe(false);
+    expect(FeedbackContextSchema.safeParse({ ...context, capture_error: "x".repeat(501) }).success).toBe(false);
+    expect(FeedbackContextSchema.safeParse({ ...context, capture_error: "x".repeat(500) }).success).toBe(true);
+  });
+});
+
 describe("FeedbackPatchSchema", () => {
   it("needs a note to mark fixed, but not to reopen", () => {
     expect(FeedbackPatchSchema.safeParse({ status: "fixed" }).success).toBe(false);
     expect(FeedbackPatchSchema.safeParse({ status: "fixed", fixed_note: "done" }).success).toBe(true);
     expect(FeedbackPatchSchema.safeParse({ status: "open" }).success).toBe(true);
+    expect(FeedbackPatchSchema.safeParse({ status: "done" }).success).toBe(false);
   });
 });
