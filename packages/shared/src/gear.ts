@@ -93,6 +93,7 @@ export const PRODUCT_MESSAGES = {
   unitLocked: "This product has been used; its unit can't change between ml, g and pcs",
   hasUses: "This product has been used; archive it instead",
   noProduct: "No such product",
+  noUsesOnReading: "A reading doesn't use products; log them on a care entry instead",
   finished: (name: string) => `${name} is marked finished; put it back on the shelf to use it`,
 } as const;
 

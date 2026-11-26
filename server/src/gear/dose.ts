@@ -45,7 +45,13 @@ async function lastLitres(tx: Executor, s: ScopeRef): Promise<number | null> {
   const [row] = await tx
     .select({ litres: sql<number>`(${maintenance.data}->>'litres')::float8` })
     .from(maintenance)
-    .where(and(ofScope(s), nutrientKinds, sql`${maintenance.data} ? 'litres'`))
+    .where(
+      and(
+        ofScope(s),
+        nutrientKinds,
+        sql`jsonb_typeof(${maintenance.data}->'litres') = 'number' and (${maintenance.data}->>'litres')::float8 > 0`,
+      ),
+    )
     .orderBy(desc(maintenance.time))
     .limit(1);
   return row?.litres ?? null;

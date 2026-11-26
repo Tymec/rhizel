@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { maintenance } from "../src/db/schema.js";
 import { careApi } from "./careHelpers.js";
 import { makeTestApp, type TestApp } from "./helpers.js";
 
@@ -120,6 +121,19 @@ describe("dose prefill", () => {
       201,
     );
     expect(await dose(`scope_type=vessel&scope_id=${v.id}`)).toMatchObject({ litres: 2, items: [{ amount: 4 }] });
+  });
+
+  it("an old row with litres as text doesn't break the prefill", async () => {
+    const v = await vessel(await room());
+    await t.db.insert(maintenance).values({
+      scopeType: "vessel",
+      scopeId: v.id,
+      kind: "fertilize",
+      time: new Date(),
+      data: { litres: "lots" },
+      source: "user",
+    });
+    expect(await dose(`scope_type=vessel&scope_id=${v.id}`)).toEqual({ litres: 1, stage: null, items: [] });
   });
 
   it("an unknown scope is 404", async () => {

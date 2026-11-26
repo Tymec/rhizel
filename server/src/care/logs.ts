@@ -139,7 +139,7 @@ export async function resolveScope(tx: Executor, type: CareScope, id: string, ki
 }
 
 /** When it happened: the given time (a queued write keeps when it was made), never later than now. */
-const when = (at?: string) => {
+export const when = (at?: string) => {
   const now = new Date();
   if (!at) return now;
   const d = new Date(at);

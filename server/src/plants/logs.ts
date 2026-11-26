@@ -11,19 +11,12 @@ import {
 import { and, asc, desc, eq, inArray, isNotNull, isNull, lt, sql } from "drizzle-orm";
 import { JOURNAL_PURGE, withActor } from "../activity/context.js";
 import { changes, placeOf, record } from "../activity/record.js";
+import { when } from "../care/logs.js";
 import type { Db, Executor, Tx } from "../db/client.js";
 import { harvest, healthIssue, healthScore, journalEntry, plant, treatment } from "../db/schema.js";
 import { ConflictError, HttpError, isUniqueViolation, NotFoundError } from "../errors.js";
 import { usesData, writeUses } from "../gear/uses.js";
 import { deleteOwnedPhotos, removePhotoFiles } from "../photos/store.js";
-
-/** When it happened: the given time (a queued write keeps when it was made), never later than now. */
-const when = (at?: string) => {
-  const now = new Date();
-  if (!at) return now;
-  const d = new Date(at);
-  return d > now ? now : d;
-};
 
 /** Logs go on any plant, ended ones included: a dead plant's last note is still history. */
 export async function assertPlant(tx: Executor, id: string): Promise<void> {

@@ -17,7 +17,8 @@ import {
 } from "@rhizel/shared";
 import { and, desc, eq, inArray } from "drizzle-orm";
 import { placeOf, record } from "../activity/record.js";
-import { assertScope, scopeTarget } from "../care/logs.js";
+import { assertScope, scopeTarget, when } from "../care/logs.js";
+import { defaultTimezone } from "../config.js";
 import type { Db, Executor } from "../db/client.js";
 import { healthIssue, maintenance, product, productUse, seedBatch, treatment } from "../db/schema.js";
 import { HttpError, NotFoundError } from "../errors.js";
@@ -25,7 +26,7 @@ import { timezoneFor } from "../settings/service.js";
 import { openContainerAt, useTargetNames, useViews } from "./products.js";
 
 /** The grower's zone, falling back like the config does when Settings has none. */
-const zoneOf = (tx: Executor) => timezoneFor(tx, { timezone: process.env.TZ || "UTC" });
+const zoneOf = (tx: Executor) => timezoneFor(tx, { timezone: defaultTimezone() });
 
 /** A use as it goes into an activity entry's data. */
 export const useLines = (views: UseView[]) =>
@@ -87,7 +88,8 @@ async function treatmentOf(tx: Executor, id: string) {
     .select({ id: treatment.id, time: treatment.time, what: treatment.what, plantId: healthIssue.plantId })
     .from(treatment)
     .innerJoin(healthIssue, eq(healthIssue.id, treatment.healthIssueId))
-    .where(eq(treatment.id, id));
+    .where(eq(treatment.id, id))
+    .for("update", { of: treatment });
   if (!row) throw new NotFoundError("No such treatment");
   return row;
 }
@@ -127,9 +129,9 @@ export async function setLogUses(db: Db, input: UseSetInput): Promise<UseView[]>
     const target = at.target as { type: CareScope; id: string };
     await record(tx, {
       action: "use.set",
+      // No entry: the log was made by whoever made it; an entry here would relabel it in withVia.
       ...(await scopeTarget(tx, target)),
-      entry,
-      data: { ...extra, uses: useLines(views), replaced: old.length },
+      data: { log: entry, ...extra, uses: useLines(views), replaced: old.length },
     });
     return views;
   });
@@ -144,14 +146,6 @@ async function useTarget(tx: Executor, type: UseTarget, id: string) {
   const name = (await useTargetNames(tx, [{ targetType: type, targetId: id }]))(type, id);
   return { target: { type, id, label: name }, placeId: await placeOf(tx, { type, id }) };
 }
-
-/** When it happened: the given time (a queued write keeps when it was made), never later than now. */
-const when = (at?: string) => {
-  const now = new Date();
-  if (!at) return now;
-  const d = new Date(at);
-  return d > now ? now : d;
-};
 
 /** A use on its own, not tied to a log. */
 export async function logUse(db: Db, input: UseLogInput): Promise<UseView> {

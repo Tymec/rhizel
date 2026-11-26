@@ -1,8 +1,10 @@
 import { randomUUID } from "node:crypto";
-import { addDays, todayIn } from "@rhizel/shared";
+import { addDays, PRODUCT_MESSAGES, todayIn } from "@rhizel/shared";
 import { and, desc, eq, inArray } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { withActor } from "../src/activity/context.js";
 import { activity, maintenance, productContainer, productUse } from "../src/db/schema.js";
+import { setLogUses } from "../src/gear/uses.js";
 import { careApi } from "./careHelpers.js";
 import { makeTestApp, type TestApp } from "./helpers.js";
 import { packetFor } from "./packetHelpers.js";
@@ -339,5 +341,54 @@ describe("uses on their own", () => {
         .from(productUse)
         .where(inArray(productUse.productId, [a.id])),
     ).toHaveLength(0);
+  });
+
+  it("two PUTs on one treatment at once end with one set", async () => {
+    const p = await plant(null);
+    const neem = await product("Neem", { product_role: "pest", unit: "ml", size: 250 });
+    const issue = await ok(
+      "POST",
+      `/api/plants/${p.id}/health-issues`,
+      { kind: "pest", name: "Aphids", severity: "low" },
+      201,
+    );
+    const tr = await ok("POST", `/api/plants/${p.id}/health-issues/${issue.id}/treatments`, { what: "Spray" }, 201);
+    const body = { treatment_id: tr.id, uses: [{ product_id: neem.id, amount: 4 }] };
+    const res = await Promise.all([api("PUT", "/api/uses", body), api("PUT", "/api/uses", body)]);
+    expect(res.map((r) => r.statusCode)).toEqual([200, 200]);
+    expect(await usesOf({ treatmentId: tr.id })).toMatchObject([{ productId: neem.id, amount: 4 }]);
+  });
+
+  it("uses set by an assistant don't make the grower's log 'via assistant'", async () => {
+    const sys = await tote(await room());
+    const hocl = await product("HOCl", { product_role: "sanitiser", unit: "ml", size: 1000 });
+    const m = await ok("POST", "/api/maintenance", { scope_type: "system", scope_id: sys.id, kind: "clean" }, 201);
+    await withActor({ type: "assistant", id: null, label: "Test key" }, () =>
+      setLogUses(t.db, { maintenance_id: m.id, uses: [{ product_id: hocl.id, amount: 20 }] }),
+    );
+    const row = await lastActivity("use.set");
+    expect(row.entryType).toBeNull();
+    expect(row.data).toMatchObject({ log: { type: "maintenance", id: m.id } });
+    const events = (await ok("GET", `/api/systems/${sys.id}/timeline`)) as { id: string; data: any }[];
+    const item = events.find((e) => e.id === `maintenance:${m.id}`)!;
+    expect(item.data.uses).toHaveLength(1);
+    expect(item.data).not.toHaveProperty("via");
+  });
+
+  it("a reading task refuses uses and saves nothing", async () => {
+    const sys = await tote(await room());
+    const a = await product("Part A");
+    const rules = (await ok("GET", `/api/care/rules?scope_type=system&scope_id=${sys.id}`)) as {
+      id: string;
+      kind: string;
+    }[];
+    const rule = rules.find((r) => r.kind === "reading")!;
+    const res = await api("POST", `/api/tasks/rule:${rule.id}/done`, {
+      reading: { ph: 6 },
+      uses: [{ product_id: a.id, amount: 5 }],
+    });
+    expect(res.statusCode).toBe(400);
+    expect(res.json().error.message).toBe(PRODUCT_MESSAGES.noUsesOnReading);
+    expect(await ok("GET", `/api/readings/latest?scope_type=system&scope_id=${sys.id}`)).toEqual({});
   });
 });

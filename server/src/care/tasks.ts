@@ -15,6 +15,7 @@ import {
   localClock,
   type OneOffInput,
   outOfRange,
+  PRODUCT_MESSAGES,
   type Range,
   type ReadingInput,
   type ReadingMetric,
@@ -312,6 +313,7 @@ export async function completeTask(
     let done: { scope: ScopeRef; entry: { type: string; id: string }; data: Record<string, unknown> };
     if (src.kind === "reading") {
       if (!input.reading) throw new HttpError(400, "invalid_input", "Give the reading's values");
+      if (input.uses?.length) throw new HttpError(400, "invalid_input", PRODUCT_MESSAGES.noUsesOnReading);
       const r = await addReading(tx, { ...scope, ...input.reading, at: input.at }, { quiet: true });
       result = { reading_entry_id: r.entry_id };
       done = { scope: r.scope, entry: { type: "reading", id: r.entry_id }, data: { ...input.reading } };

@@ -45,6 +45,9 @@ const DEFAULT_SPECIES_DIR = fileURLToPath(new URL("../../data/species", import.m
 const DEFAULT_DOCS_DIR = fileURLToPath(new URL("../../docs", import.meta.url));
 
 /** Reads the environment; throws one error listing every missing or invalid variable. */
+/** The timezone until the grower sets one in Settings. */
+export const defaultTimezone = (env: NodeJS.ProcessEnv = process.env) => env.TZ || "UTC";
+
 export function loadConfig(env: NodeJS.ProcessEnv): Config {
   const problems: string[] = [];
   const required = (name: string): string => {
@@ -111,7 +114,7 @@ export function loadConfig(env: NodeJS.ProcessEnv): Config {
     speciesDir: env.SPECIES_DIR || DEFAULT_SPECIES_DIR,
     docsDir: env.DOCS_DIR || DEFAULT_DOCS_DIR,
     webDist: env.WEB_DIST || undefined,
-    timezone: env.TZ || "UTC",
+    timezone: defaultTimezone(env),
     appriseUrl,
     backupDir: env.BACKUP_DIR?.trim() || "/data/backups",
     restoreMaxBytes,
