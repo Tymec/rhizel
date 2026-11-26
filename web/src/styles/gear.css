@@ -148,3 +148,10 @@
     column-gap: 18px;
   }
 }
+/* Wide room page: racks and systems left, equipment right. */
+.room-cols {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+  align-items: start;
+}

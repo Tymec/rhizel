@@ -48,14 +48,20 @@ export function EquipmentCard(props: Props) {
   const list = useEquipment(
     scope ? { target_type: scope.type, target_id: scope.id } : { location_id: locationId, include_retired: true },
   );
-  const [sheet, setSheet] = useState<EquipmentView | "new" | null>(null);
+  // The thing being edited stays until the sheet has closed, so its title doesn't flip while it slides away.
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const [editing, setEditing] = useState<EquipmentView | undefined>();
+  const openSheet = (e?: EquipmentView) => {
+    setEditing(e);
+    setSheetOpen(true);
+  };
   if (!list.data) return null;
   const active = list.data.filter((e) => e.status === "active");
   const stopped = list.data.filter((e) => e.status === "retired");
   if (readOnly && active.length === 0) return null;
   const powered = active.filter((e) => e.power === "fixed");
   const watts = powered.reduce((sum, e) => sum + (e.watts ?? 0), 0);
-  const open = (e: EquipmentView) => (readOnly ? undefined : () => setSheet(e));
+  const open = (e: EquipmentView) => (readOnly ? undefined : () => openSheet(e));
   return (
     <div className="card stack-tight">
       <div className="gear-card-head">
@@ -67,7 +73,7 @@ export function EquipmentCard(props: Props) {
         <Line key={e.id} e={e} scope={scope} onOpen={open(e)} />
       ))}
       {!readOnly && (
-        <button type="button" className="button-soft" onClick={() => setSheet("new")}>
+        <button type="button" className="button-soft" onClick={() => openSheet()}>
           {S.cardAdd}
         </button>
       )}
@@ -75,16 +81,16 @@ export function EquipmentCard(props: Props) {
         <details className="gear-fold">
           <summary>{S.stopped(stopped.length)}</summary>
           {stopped.map((e) => (
-            <Line key={e.id} e={e} onOpen={() => setSheet(e)} />
+            <Line key={e.id} e={e} onOpen={() => openSheet(e)} />
           ))}
         </details>
       )}
       <EquipmentSheet
-        open={sheet !== null}
-        onClose={() => setSheet(null)}
+        open={sheetOpen}
+        onClose={() => setSheetOpen(false)}
         locationId={locationId}
         roomName={roomName}
-        equipment={sheet && sheet !== "new" ? sheet : undefined}
+        equipment={editing}
         preServe={scope}
       />
     </div>

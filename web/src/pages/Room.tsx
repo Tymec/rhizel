@@ -9,6 +9,7 @@ import { EquipmentCard } from "../components/gear/EquipmentCard";
 import { errorText, SaveForm } from "../components/SaveForm";
 import { Skeleton } from "../components/Skeleton";
 import { strings } from "../strings";
+import { useWide } from "../useWide";
 
 function SystemList({ systems }: { systems: SystemView[] }) {
   return (
@@ -38,6 +39,7 @@ export function Room() {
   const createRack = useCreateRack();
   const vessels = useVessels({ location_id: locationId });
   // Same query as the card, so it is fetched once; retired equipment also keeps the room from being deleted.
+  const wide = useWide();
   const equipment = useEquipment({ location_id: locationId, include_retired: true });
 
   if (!room.data) return room.error ? <p className="page muted">{errorText(room.error)}</p> : <Skeleton kind="page" />;
@@ -51,60 +53,69 @@ export function Room() {
       </p>
       <h1>{room.data.name}</h1>
 
-      {racks.data?.map((r) => {
-        const inRack = all.filter((s) => s.rack_id === r.id);
-        return (
-          <div key={r.id} className="card">
-            <h2>{r.name}</h2>
-            {inRack.length ? (
-              <SystemList systems={inRack} />
-            ) : (
-              <p className="muted small">{strings.places.emptyRack}</p>
-            )}
-            <Link className="button-soft as-link" to={`/systems/new?location_id=${locationId}&rack_id=${r.id}`}>
+      <div className={wide ? "room-cols" : "stack"}>
+        <div className="stack">
+          {racks.data?.map((r) => {
+            const inRack = all.filter((s) => s.rack_id === r.id);
+            return (
+              <div key={r.id} className="card">
+                <h2>{r.name}</h2>
+                {inRack.length ? (
+                  <SystemList systems={inRack} />
+                ) : (
+                  <p className="muted small">{strings.places.emptyRack}</p>
+                )}
+                <Link className="button-soft as-link" to={`/systems/new?location_id=${locationId}&rack_id=${r.id}`}>
+                  {strings.places.addSystem}
+                </Link>
+              </div>
+            );
+          })}
+
+          <div className="card">
+            <h2>{strings.places.freeStanding}</h2>
+            {loose.length ? <SystemList systems={loose} /> : <p className="muted small">{strings.places.noSystems}</p>}
+            <Link className="button-main as-link" to={`/systems/new?location_id=${locationId}`}>
               {strings.places.addSystem}
             </Link>
           </div>
-        );
-      })}
 
-      <div className="card">
-        <h2>{strings.places.freeStanding}</h2>
-        {loose.length ? <SystemList systems={loose} /> : <p className="muted small">{strings.places.noSystems}</p>}
-        <Link className="button-main as-link" to={`/systems/new?location_id=${locationId}`}>
-          {strings.places.addSystem}
-        </Link>
-      </div>
-
-      <EquipmentCard variant="room" locationId={locationId} roomName={room.data.name} />
-
-      {(vessels.data?.length ?? 0) > 0 && (
-        <div className="card">
-          <h2>{strings.places.vessels}</h2>
-          <ul className="list">
-            {vessels.data!.map((v) => (
-              <li key={v.id}>
-                <Link to={`/vessels/${v.id}`} className="list-item">
-                  <span>{v.name}</span>
-                  <span className="muted small">{strings.propagation.kinds[v.kind]}</span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-
-      <details className="card">
-        <summary>{strings.places.addRack}</summary>
-        <SaveForm
-          initial={{ name: "" }}
-          canSubmit={(v) => v.name.trim() !== ""}
-          onSave={(v) => createRack.mutateAsync({ location_id: locationId, name: v.name.trim() })}
-          render={(v, set) => (
-            <TextField label={strings.places.rackName} value={v.name} onChange={(name) => set({ name })} />
+          {(vessels.data?.length ?? 0) > 0 && (
+            <div className="card">
+              <h2>{strings.places.vessels}</h2>
+              <ul className="list">
+                {vessels.data!.map((v) => (
+                  <li key={v.id}>
+                    <Link to={`/vessels/${v.id}`} className="list-item">
+                      <span>{v.name}</span>
+                      <span className="muted small">{strings.propagation.kinds[v.kind]}</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
           )}
-        />
-      </details>
+
+          <details className="card">
+            <summary>{strings.places.addRack}</summary>
+            <SaveForm
+              initial={{ name: "" }}
+              canSubmit={(v) => v.name.trim() !== ""}
+              onSave={(v) => createRack.mutateAsync({ location_id: locationId, name: v.name.trim() })}
+              render={(v, set) => (
+                <TextField label={strings.places.rackName} value={v.name} onChange={(name) => set({ name })} />
+              )}
+            />
+          </details>
+        </div>
+        {wide ? (
+          <div className="stack">
+            <EquipmentCard variant="room" locationId={locationId} roomName={room.data.name} />
+          </div>
+        ) : (
+          <EquipmentCard variant="room" locationId={locationId} roomName={room.data.name} />
+        )}
+      </div>
 
       {racks.data && systems.data && vessels.data && equipment.data && (
         <DeleteRoom

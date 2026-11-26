@@ -239,8 +239,8 @@ describe("Equipment on system and vessel pages", () => {
     });
   });
 
-  it("a retired system with nothing shows no card; with equipment it is read-only", async () => {
-    mockApi({
+  it("a retired system with no equipment shows no card", async () => {
+    const calls = mockApi({
       [`GET /api/systems/${SYS_ID}`]: system({ status: "retired", retired_at: "2026-11-01T00:00:00Z" }),
       [`GET /api/locations/${ROOM.id}`]: ROOM,
       "GET /api/species": [],
@@ -249,7 +249,9 @@ describe("Equipment on system and vessel pages", () => {
     });
     renderAt(<System />, { path: "/systems/:id", url: `/systems/${SYS_ID}` });
     await screen.findByRole("heading", { name: "DWC tote A" });
-    await waitFor(() => expect(screen.queryByText(S.card)).toBeNull());
+    await waitFor(() => expect(calls.some((c) => c.path === "/api/equipment")).toBe(true));
+    await new Promise((r) => setTimeout(r, 20));
+    expect(screen.queryByText(S.card)).toBeNull();
   });
 
   it("a retired system keeps showing its equipment but can't add", async () => {
@@ -313,5 +315,50 @@ describe("Equipment on system and vessel pages", () => {
     const sheet = screen.getByRole("dialog");
     expect(await within(sheet).findByRole("checkbox", { name: "Basil" })).toBeInTheDocument();
     expect(within(sheet).queryByRole("checkbox", { name: "Habanero 1" })).toBeNull();
+  });
+
+  it("only offers live things: no retired system, archived vessel or dead plant", async () => {
+    const user = userEvent.setup();
+    const inTray = (name: string, status: string) =>
+      plant({
+        id: `66666666-6666-4666-8666-${name.length.toString().padStart(12, "0")}`,
+        name,
+        status,
+        placement: {
+          type: "vessel",
+          vessel_id: VESSEL_ID,
+          vessel_name: "Cube tray",
+          location_id: ROOM.id,
+          since: "2026-11-01T00:00:00Z",
+        },
+      });
+    roomApi({
+      "GET /api/systems": [
+        system(),
+        system({ id: "22222222-2222-4222-8222-222222222299", name: "Old tote", status: "retired" }),
+      ],
+      "GET /api/vessels": [
+        vessel(),
+        vessel({ id: "55555555-5555-4555-8555-555555555599", name: "Old tray", status: "archived" }),
+      ],
+      "GET /api/plants": [inTray("Basil", "alive"), inTray("Mint", "dead")],
+    });
+    room();
+    await user.click(await screen.findByRole("button", { name: S.cardAdd }));
+    const sheet = screen.getByRole("dialog");
+    expect(await within(sheet).findByRole("checkbox", { name: "Basil" })).toBeInTheDocument();
+    for (const gone of ["Old tote", "Old tray", "Mint"])
+      expect(within(sheet).queryByRole("checkbox", { name: gone })).toBeNull();
+  });
+
+  it("on a wide screen the room has two columns: places on the left, equipment on the right", async () => {
+    setWide(true);
+    roomApi();
+    const { container } = room();
+    expect(await screen.findByRole("button", { name: /LED panel/ })).toBeInTheDocument();
+    const cols = container.querySelector(".room-cols")!;
+    expect(cols.children).toHaveLength(2);
+    expect(within(cols.children[0] as HTMLElement).getByText(strings.places.freeStanding)).toBeInTheDocument();
+    expect(within(cols.children[1] as HTMLElement).getByText(S.card)).toBeInTheDocument();
   });
 });

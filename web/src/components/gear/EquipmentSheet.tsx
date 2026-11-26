@@ -104,7 +104,7 @@ function useServeOptions(locationId: string, current: EquipmentView | undefined)
       .map((s) => ({ k: key("system", s.id), name: s.name })),
     ...(vessels.data ?? []).filter((v) => v.status === "active").map((v) => ({ k: key("vessel", v.id), name: v.name })),
     ...(plants.data ?? [])
-      .filter((p) => p.placement?.type === "vessel" && p.placement.location_id === locationId)
+      .filter((p) => p.status === "alive" && p.placement?.type === "vessel" && p.placement.location_id === locationId)
       .map((p) => ({ k: key("plant", p.id), name: p.name })),
   ];
   // Whatever it serves now stays on the list, so saving never quietly drops it.
@@ -245,7 +245,7 @@ function EquipmentForm({
               onChange={(power) => set({ ...v, power })}
             />
           </details>
-          <details className="gear-fold" open={v.notes !== ""}>
+          <details className="gear-fold" open={initial.notes !== ""}>
             <summary>{S.notes}</summary>
             <TextArea label={S.notes} value={v.notes} onChange={(notes) => set({ ...v, notes })} />
           </details>
