@@ -8,7 +8,7 @@ import { writeBackup } from "../src/backup/archive.js";
 import { BACKUP_TABLES, collectData } from "../src/backup/data.js";
 import { readBackup, restoreBackup } from "../src/backup/restore.js";
 import { migrationJournal } from "../src/db/migrate.js";
-import { activity, setting } from "../src/db/schema.js";
+import { activity, feedback, setting } from "../src/db/schema.js";
 import { addPhoto, readTarGz, seedSecrets, sink, writeTarGz } from "./backupHelpers.js";
 import { careApi } from "./careHelpers.js";
 import { makeTestApp, type TestApp } from "./helpers.js";
@@ -88,6 +88,19 @@ async function seedEverything() {
   await post("/api/wishes", { species_text: "Passion fruit", form: "seeds" });
   const wish = await post("/api/wishes", { species_id: "capsicum-annuum", cultivar: "Big Jim", form: "seeds" });
   await post(`/api/wishes/${wish.id}/got`, { packet_id: packet.id });
+  await src.db.insert(feedback).values({
+    category: "broken",
+    note: "A shortcut here",
+    context: {
+      route: "/plants",
+      app_version: "0.9.0",
+      viewport: { w: 390, h: 844 },
+      dpr: 2,
+      theme: { resolved: "light", appearance: "system" },
+      user_agent: "test",
+      console: [],
+    },
+  });
   await a.ok("PATCH", "/api/settings", { timezone: "Europe/Warsaw", digest_time: "09:15", backup_keep: 7 });
 }
 

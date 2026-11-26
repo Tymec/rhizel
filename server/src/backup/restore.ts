@@ -25,6 +25,7 @@ import type { BackupLock } from "./lock.js";
 // grower attached one, so they count.
 const NOT_GROWER_DATA = new Set([
   "settings",
+  "feedback",
   "activity",
   "species",
   "nodes",
@@ -142,6 +143,10 @@ export async function readBackup(
         // A photo row's file and thumb are joined to the photos folder later (serving, deleting, backing up).
         const photoRows = (body.tables as BackupData).photos ?? [];
         if (!photoRows.every((r) => isSafeRelPath(r.file) && isSafeRelPath(r.thumb))) throw notBackup();
+        // Feedback rows name their screenshot files the same way (absent in an older backup).
+        const feedbackRows = (body.tables as BackupData).feedback ?? [];
+        const safeOrNull = (v: unknown) => v === null || v === undefined || isSafeRelPath(v);
+        if (!feedbackRows.every((r) => safeOrNull(r.image) && safeOrNull(r.thumb))) throw notBackup();
         data = body.tables as BackupData;
         return;
       }
