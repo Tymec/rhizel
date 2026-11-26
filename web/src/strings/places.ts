@@ -175,5 +175,7 @@ export const places = {
     min: "min",
     max: "max",
     none: "—",
+    exists: "That species already exists.",
+    pickExisting: (name: string) => `Use ${name}`,
   },
 } as const;

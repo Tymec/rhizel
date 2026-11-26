@@ -21,7 +21,7 @@ const figgy = wish({
   species_text: "Dwarf fig",
   cultivar: "Little Miss Figgy",
   form: "plant",
-  source: "Kaufland.pl",
+  source: "Garden centre",
   link: "https://example.com/figgy",
   notes: "Compact, fine in a pot.",
 });
@@ -80,7 +80,7 @@ describe("Wishlist tab", () => {
     setup();
     tab();
     await screen.findByText("Little Miss Figgy");
-    expect(within(rowOf("Little Miss Figgy")).getByText("Dwarf fig · Plant · Kaufland.pl")).toBeInTheDocument();
+    expect(within(rowOf("Little Miss Figgy")).getByText("Dwarf fig · Plant · Garden centre")).toBeInTheDocument();
     expect(within(rowOf("Orange")).getByText("Habanero · Seeds")).toBeInTheDocument();
     expect(within(rowOf("Spider lily")).getByText("Plant")).toBeInTheDocument();
   });
@@ -155,13 +155,44 @@ describe("A wish's sheet", () => {
     expect(within(dialog).getByRole("button", { name: S.gotIt })).toBeInTheDocument();
     expect(within(dialog).getByRole("button", { name: S.edit })).toBeInTheDocument();
     expect(within(dialog).getByRole("button", { name: S.remove })).toBeInTheDocument();
-    expect(within(dialog).getByText(`Dwarf fig ${S.notInSpecies}`)).toBeInTheDocument();
-    expect(within(dialog).getByText("Kaufland.pl")).toBeInTheDocument();
+    expect(within(dialog).getByText(S.notInSpecies).closest("dd")).toHaveTextContent(`Dwarf fig ${S.notInSpecies}`);
+    expect(within(dialog).getByText("Garden centre")).toBeInTheDocument();
     const link = within(dialog).getByRole("link", { name: S.openLink });
     expect(link.tagName).toBe("A");
     expect(link).toHaveAttribute("href", "https://example.com/figgy");
     expect(link).toHaveAttribute("target", "_blank");
     expect(link).toHaveAttribute("rel", "noopener noreferrer");
+  });
+
+  it("puts Open link and Got it above Edit and Remove on a phone", async () => {
+    setup();
+    tab();
+    await userEvent.click(await screen.findByText("Little Miss Figgy"));
+    const dialog = screen.getByRole("dialog");
+    const order = [...dialog.querySelectorAll(".wish-action")].map((e) => e.textContent);
+    expect(order).toEqual([S.openLink, S.gotIt, S.edit, S.remove]);
+    expect(within(dialog).getByRole("button", { name: S.remove })).not.toHaveClass("button-danger");
+    expect(dialog.querySelectorAll(".wish-kv").length).toBe(3);
+  });
+
+  it("puts Remove on the left and Edit, Got it on the right on a wide screen", async () => {
+    setWide(true);
+    setup();
+    tab();
+    await userEvent.click(await screen.findByText("Mara des Bois"));
+    const row = screen.getByRole("dialog").querySelector(".wish-actions-row")!;
+    expect([...row.querySelectorAll(".wish-action")].map((e) => e.textContent)).toEqual([S.remove, S.edit, S.gotIt]);
+    // A waiting wish shows its month first.
+    expect(screen.getByRole("dialog").querySelector(".wish-kv dt")).toHaveTextContent(S.fields.from);
+  });
+
+  it("treats a written name that matches a species as that species", async () => {
+    setup([wish({ id: W2, species_text: "habanero", cultivar: "Red", form: "seeds" })]);
+    tab();
+    await userEvent.click(await screen.findByText("Red"));
+    const dialog = screen.getByRole("dialog");
+    expect(within(dialog).queryByText(S.notInSpecies)).toBeNull();
+    expect(within(dialog).getByText(S.fields.species).nextElementSibling).toHaveTextContent("Habanero");
   });
 
   it("shows no link that isn't http or https", async () => {
@@ -310,7 +341,7 @@ describe("Adding a wish", () => {
     );
   });
 
-  it("picks a month with year, and removes it", async () => {
+  it("picks a month, from this month to three years ahead", async () => {
     const calls = setup(undefined, { "POST /api/wishes": (b: object) => wish(b as Record<string, unknown>) });
     tab();
     await screen.findByText("Little Miss Figgy");
@@ -318,14 +349,16 @@ describe("Adding a wish", () => {
     const dialog = screen.getByRole("dialog");
     await userEvent.type(within(dialog).getByLabelText(S.fields.cultivar), "Albion");
     await userEvent.click(within(dialog).getByRole("button", { name: S.fields.addFrom }));
-    await userEvent.selectOptions(within(dialog).getByLabelText(S.fields.month), "3");
-    const year = within(dialog).getByLabelText(S.fields.year);
-    const years = within(year)
+    const month = within(dialog).getByLabelText(S.fields.from);
+    const values = within(month)
       .getAllByRole("option")
-      .map((o) => o.textContent);
-    const now = new Date().getFullYear();
-    expect(years).toEqual([now, now + 1, now + 2, now + 3].map(String));
-    await userEvent.selectOptions(year, String(now + 1));
+      .map((o) => (o as HTMLOptionElement).value);
+    const d = new Date();
+    const now = d.getFullYear();
+    expect(values[0]).toBe(`${now}-${String(d.getMonth() + 1).padStart(2, "0")}`);
+    expect(values.at(-1)).toBe(`${now + 3}-12`);
+    await userEvent.selectOptions(month, `${now + 1}-03`);
+    expect(within(month).getByRole("option", { selected: true })).toHaveTextContent(`March ${now + 1}`);
     await userEvent.click(within(dialog).getByRole("button", { name: S.add }));
     await vi.waitFor(() =>
       expect(calls.find((c) => c.method === "POST")?.body).toEqual({
@@ -333,6 +366,20 @@ describe("Adding a wish", () => {
         form: "seeds",
         from_month: `${now + 1}-03`,
       }),
+    );
+  });
+
+  it("starts a new month at next month, so the wish waits", async () => {
+    setup();
+    tab();
+    await screen.findByText("Little Miss Figgy");
+    await userEvent.click(screen.getByRole("button", { name: S.add }));
+    const dialog = screen.getByRole("dialog");
+    await userEvent.click(within(dialog).getByRole("button", { name: S.fields.addFrom }));
+    const d = new Date();
+    const next = new Date(d.getFullYear(), d.getMonth() + 1, 1);
+    expect(within(dialog).getByLabelText(S.fields.from)).toHaveValue(
+      `${next.getFullYear()}-${String(next.getMonth() + 1).padStart(2, "0")}`,
     );
   });
 
@@ -345,7 +392,7 @@ describe("Adding a wish", () => {
     await userEvent.type(within(dialog).getByLabelText(S.fields.cultivar), "Albion");
     await userEvent.click(within(dialog).getByRole("button", { name: S.fields.addFrom }));
     await userEvent.click(within(dialog).getByRole("button", { name: S.fields.removeFrom }));
-    expect(within(dialog).queryByLabelText(S.fields.month)).toBeNull();
+    expect(within(dialog).queryByRole("combobox", { name: S.fields.from })).toBeNull();
     await userEvent.click(within(dialog).getByRole("button", { name: S.add }));
     await vi.waitFor(() =>
       expect(calls.find((c) => c.method === "POST")?.body).toEqual({ cultivar: "Albion", form: "seeds" }),

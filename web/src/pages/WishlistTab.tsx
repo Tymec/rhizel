@@ -35,7 +35,8 @@ export function WishlistTab() {
   const back = params.get("got") === "1" ? params.get("wish") : null;
   const backSpecies = params.get("species") ?? undefined;
   // Waits for the species too: an unknown ?species= is dropped, so the form falls back to the wish's own (or none).
-  const backReady = !!back && !!wishes.data && !!species.data;
+  // Species that fail to load don't hold the params forever: the form opens without the new one.
+  const backReady = !!back && !!wishes.data && (!!species.data || !!species.error);
   useEffect(() => {
     if (!backReady || !back) return;
     const speciesId = species.data?.some((s) => s.id === backSpecies) ? backSpecies : undefined;
@@ -122,7 +123,8 @@ export function WishlistTab() {
         sub={gotWish ? S.fromWish(wishName(gotWish, common)) : undefined}
         onClose={() => setPacketFor(null)}
       >
-        {gotWish && (
+        {/* The species fill the form (a written name may match one): wait for them. */}
+        {gotWish && (species.data || species.error) && (
           <PacketForm
             key={`${gotWish.id}:${packetFor?.speciesId ?? ""}`}
             wish={gotWish}

@@ -18,7 +18,7 @@ import { SelectField, TextArea, TextField } from "../components/fields";
 import { PageTitle, Segmented, TopBar } from "../components/kit";
 import { errorText, SaveForm } from "../components/SaveForm";
 import { SpotPicker } from "../components/SpotPicker";
-import { WishSpeciesHint } from "../components/WishParts";
+import { WishSpeciesHint, wishSpeciesId } from "../components/WishParts";
 import { strings } from "../strings";
 import { ParentPicker, SettleSwitch } from "./plant/modifiers";
 
@@ -44,11 +44,17 @@ export function AddPlant() {
   const [params] = useSearchParams();
   const wish = useWish(params.get("wish"));
   const error = list.error ?? wish.error;
-  const waiting = !!params.get("wish") && !wish.data;
+  const fromWish = !!params.get("wish");
+  const waiting = fromWish && !wish.data;
   const common = (id: string) => list.data?.find((s) => s.id === id)?.names.common ?? id;
   return (
     <section className="page page-narrow stack">
-      <TopBar backTo="/plants" backLabel={strings.pages.plants} title={strings.plants.add} />
+      {/* From Got it, back goes to the wishlist. */}
+      <TopBar
+        backTo={fromWish ? "/propagation?tab=wishlist" : "/plants"}
+        backLabel={fromWish ? strings.pages.propagation : strings.pages.plants}
+        title={strings.plants.add}
+      />
       <PageTitle title={strings.plants.add} />
       {wish.data && <p className="muted">{strings.wishes.fromWish(wishName(wish.data, common))}</p>}
       {error && <p className="form-error">{errorText(error)}</p>}
@@ -68,7 +74,8 @@ function AddPlantForm({ species, wish }: { species: SpeciesView[]; wish?: WishVi
   const today = useToday();
   const common = (id: string) => find(id).names.common;
   // A wish with free text starts with no species: a plant needs a real one (design: wishlist, Got it).
-  const speciesId = known(params.get("species")) ?? (wish ? (known(wish.species_id) ?? "") : species[0]!.id);
+  const speciesId =
+    known(params.get("species")) ?? (wish ? (known(wishSpeciesId(wish, species)) ?? "") : species[0]!.id);
   const origin: PlantOrigin = wish?.form === "cutting" ? "cutting" : "bought";
   const initial: Draft = {
     name: wish ? wishName(wish, common) : "",

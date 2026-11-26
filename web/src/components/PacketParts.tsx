@@ -8,7 +8,7 @@ import { NumberField, num, SelectField, str, TextArea, TextField } from "./field
 import { Badge, Row } from "./kit";
 import { PlantIcon } from "./PlantIcon";
 import { SaveForm } from "./SaveForm";
-import { WishSpeciesHint } from "./WishParts";
+import { WishSpeciesHint, wishSpeciesId } from "./WishParts";
 
 const S = strings.packets;
 
@@ -118,7 +118,8 @@ export function PacketForm({
   const species = useSpeciesList();
   const today = useToday();
   const initial: Values = {
-    species: packet?.species_id ?? speciesId ?? wish?.species_id ?? "",
+    // A wish's written name counts when it names a species added since.
+    species: packet?.species_id ?? speciesId ?? (wish && wishSpeciesId(wish, species.data)) ?? "",
     cultivar: packet?.cultivar ?? wish?.cultivar ?? "",
     source: packet?.source ?? wish?.source ?? "",
     packed: packet?.packed_on ?? "",
@@ -188,7 +189,7 @@ export function PacketForm({
           <TextField label={S.fields.cultivar} value={d.cultivar} onChange={(cultivar) => set({ ...d, cultivar })} />
           <TextField label={S.fields.source} value={d.source} onChange={(source) => set({ ...d, source })} />
           {!compact && (
-            <>
+            <div className="packet-dates">
               <OptionalDate
                 label={S.fields.packed}
                 addLabel={S.fields.addPacked}
@@ -203,7 +204,7 @@ export function PacketForm({
                 today={today}
                 onChange={(bought) => set({ ...d, bought })}
               />
-            </>
+            </div>
           )}
           <fieldset className="field segmented-field">
             <legend className="field-label">{S.fields.howMany}</legend>
@@ -231,7 +232,7 @@ export function PacketForm({
           )}
           <small className="muted">{S.kindHint}</small>
           {!compact && <TextArea label={S.fields.notes} value={d.notes} onChange={(notes) => set({ ...d, notes })} />}
-          {wish && <small className="muted">{strings.wishes.savingMoves}</small>}
+          {wish && <small className="muted wish-saving">{strings.wishes.savingMoves}</small>}
         </>
       )}
     />

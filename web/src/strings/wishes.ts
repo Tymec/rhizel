@@ -44,8 +44,6 @@ export const wishes = {
       from: "From",
       addFrom: "Add a month",
       removeFrom: "Remove",
-      month: "Month",
-      year: "Year",
       link: "Link",
       notes: "Notes",
     },

@@ -232,21 +232,25 @@ function toSpecies(d: Draft, id: string) {
 
 function SpeciesForm({ existing, common, back }: { existing?: SpeciesView; common?: string; back?: string | null }) {
   const save = useSaveSpecies(existing?.id);
+  const list = useSpeciesList();
   const navigate = useNavigate();
   const idFor = (d: Draft) => existing?.id ?? slugify(d.common);
+  // A new species whose id is taken (the detour's name may be added already): offer the one there is.
+  const clash = (d: Draft) => (existing ? undefined : list.data?.find((s) => s.id === idFor(d)));
+  const goTo = (id: string) => (back && withParam(back, "species", id)) || `/settings/species/${id}`;
 
   return (
     <SaveForm
       initial={toDraft(existing, common)}
-      canSubmit={(d) => toSpecies(d, idFor(d)).success}
+      canSubmit={(d) => toSpecies(d, idFor(d)).success && !clash(d)}
       onSave={(d) => save.mutateAsync(toSpecies(d, idFor(d)).data!)}
       onSaved={(v) => {
-        const id = (v as SpeciesView).id;
-        navigate((back && withParam(back, "species", id)) || `/settings/species/${id}`, { replace: true });
+        navigate(goTo((v as SpeciesView).id), { replace: true });
       }}
       render={(d, set) => {
         const parsed = toSpecies(d, idFor(d));
         const firstIssue = parsed.success ? null : parsed.error.issues[0];
+        const taken = clash(d);
         return (
           <>
             <TextField
@@ -254,6 +258,12 @@ function SpeciesForm({ existing, common, back }: { existing?: SpeciesView; commo
               value={d.common}
               onChange={(common) => set({ ...d, common })}
             />
+            {taken && (
+              <p className="form-error" role="status">
+                {strings.species.exists}{" "}
+                <Link to={goTo(taken.id)}>{strings.species.pickExisting(taken.names.common)}</Link>
+              </p>
+            )}
             <TextField label={strings.species.latinName} value={d.latin} onChange={(latin) => set({ ...d, latin })} />
             <IconPicker value={d.icon} onChange={(icon) => set({ ...d, icon })} />
             <NumberField
