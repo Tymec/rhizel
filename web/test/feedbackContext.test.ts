@@ -1,0 +1,108 @@
+import { FEEDBACK_LIMITS, FeedbackContextSchema } from "@rhizel/shared";
+import { afterEach, describe, expect, it } from "vitest";
+import { recentConsole, startConsoleLog } from "../src/feedback/consoleLog";
+import { buildContext } from "../src/feedback/context";
+import { setMedia } from "./media";
+
+let stop: (() => void) | undefined;
+afterEach(() => {
+  stop?.();
+  stop = undefined;
+  delete document.documentElement.dataset.theme;
+  localStorage.clear();
+});
+
+describe("console catcher", () => {
+  it("records an Error with level and name: message", () => {
+    stop = startConsoleLog();
+    console.error(new Error("x"));
+    const e = recentConsole().at(-1);
+    expect(e?.level).toBe("error");
+    expect(e?.message).toContain("Error: x");
+  });
+
+  it("records warnings", () => {
+    stop = startConsoleLog();
+    console.warn("careful", 3);
+    expect(recentConsole().at(-1)).toMatchObject({ level: "warn", message: "careful 3" });
+  });
+
+  it("keeps the last 20 of 25", () => {
+    stop = startConsoleLog();
+    for (let i = 0; i < 25; i++) console.error(`e${i}`);
+    const all = recentConsole();
+    expect(all).toHaveLength(FEEDBACK_LIMITS.consoleEntries);
+    expect(all[0]?.message).toBe("e5");
+    expect(all.at(-1)?.message).toBe("e24");
+  });
+
+  it("catches unhandledrejection", () => {
+    stop = startConsoleLog();
+    const ev = new Event("unhandledrejection") as Event & { reason?: unknown };
+    ev.reason = new Error("nope");
+    window.dispatchEvent(ev);
+    expect(recentConsole().at(-1)?.message).toContain("nope");
+  });
+
+  it("catches window error events", () => {
+    stop = startConsoleLog();
+    window.dispatchEvent(new ErrorEvent("error", { message: "boom" }));
+    expect(recentConsole().at(-1)?.message).toContain("boom");
+  });
+
+  it("survives circular objects and symbols, and cuts long messages", () => {
+    stop = startConsoleLog();
+    const a: Record<string, unknown> = {};
+    a.self = a;
+    expect(() => console.error(a, Symbol("s"))).not.toThrow();
+    console.error("y".repeat(5000));
+    expect(recentConsole().at(-1)?.message.length).toBe(FEEDBACK_LIMITS.consoleMessage);
+  });
+
+  it("does not double-wrap on a second start", () => {
+    stop = startConsoleLog();
+    const again = startConsoleLog();
+    console.error("once");
+    again();
+    expect(recentConsole().filter((e) => e.message === "once")).toHaveLength(1);
+    stop = undefined;
+  });
+
+  it("stop restores console and listeners", () => {
+    const original = console.error;
+    const s = startConsoleLog();
+    s();
+    expect(console.error).toBe(original);
+    const before = recentConsole().length;
+    window.dispatchEvent(new ErrorEvent("error", { message: "late" }));
+    expect(recentConsole()).toHaveLength(before);
+  });
+});
+
+describe("buildContext", () => {
+  it("fills route, viewport, theme and parses", () => {
+    history.pushState({}, "", "/plants?x=1");
+    document.documentElement.dataset.theme = "light";
+    localStorage.setItem("rz-appearance", "light");
+    const c = buildContext({ appVersion: "0.9.0", captureError: "no screen" });
+    expect(c.route).toBe("/plants?x=1");
+    expect(c.viewport).toEqual({ w: window.innerWidth, h: window.innerHeight });
+    expect(c.theme).toEqual({ resolved: "light", appearance: "light" });
+    expect(c.capture_error).toBe("no screen");
+    expect(c.app_version).toBe("0.9.0");
+    expect(FeedbackContextSchema.safeParse(c).success).toBe(true);
+  });
+
+  it("follows prefers-color-scheme when no theme is chosen", () => {
+    setMedia({ "(prefers-color-scheme: light)": true });
+    expect(buildContext({ appVersion: "1" }).theme).toEqual({ resolved: "light", appearance: "system" });
+    setMedia({});
+    expect(buildContext({ appVersion: "1" }).theme.resolved).toBe("dark");
+  });
+
+  it("cuts long capture errors and user agents so it still parses", () => {
+    const c = buildContext({ appVersion: "1", captureError: "z".repeat(900) });
+    expect(c.capture_error).toHaveLength(500);
+    expect(FeedbackContextSchema.safeParse(c).success).toBe(true);
+  });
+});
