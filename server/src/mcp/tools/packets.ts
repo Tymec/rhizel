@@ -12,6 +12,7 @@ import {
 import { timezoneFor } from "../../settings/service.js";
 import type { McpDeps } from "../server.js";
 import { run } from "./result.js";
+import { WISH_GOT_HELP } from "./wishes.js";
 
 const READ = { readOnlyHint: true, openWorldHint: false } as const;
 const WRITE = { readOnlyHint: false, destructiveHint: false, openWorldHint: false } as const;
@@ -72,7 +73,7 @@ export function registerPacketTools(server: McpServer, { db, config }: McpDeps):
         bought_on: fields.bought_on.optional(),
         count_kind: z.enum(PACKET_COUNT_KINDS),
         count: fields.count.optional(),
-        wish_id: z.uuid().optional().describe("The wishlist seeds wish this packet is: marks it got"),
+        wish_id: z.uuid().optional().describe(`The wishlist seeds wish this packet is: marks it got. ${WISH_GOT_HELP}`),
       },
       annotations: WRITE,
     },

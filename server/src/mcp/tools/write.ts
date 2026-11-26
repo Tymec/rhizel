@@ -23,6 +23,7 @@ import { createPlant, getPlantView, movePlant, setStage } from "../../plants/ser
 import { todayFor } from "../../settings/service.js";
 import type { McpDeps } from "../server.js";
 import { resolveAt, run } from "./result.js";
+import { WISH_GOT_HELP } from "./wishes.js";
 
 /** Writes change the grower's records but never delete anything or touch the outside world. */
 const WRITE = { readOnlyHint: false, destructiveHint: false, openWorldHint: false } as const;
@@ -206,8 +207,7 @@ export function registerWriteTools(server: McpServer, { db, config }: McpDeps): 
     "add_plants",
     {
       title: "Add plants",
-      description:
-        "Add one or more plants at once (one activity group). species_id is a species id from find; a target is a free site or a vessel. Give a plant or cutting wish's wish_id to mark that wish got (one plant per wish).",
+      description: `Add one or more plants at once (one activity group). species_id is a species id from find; a target is a free site or a vessel. Give a plant or cutting wish's wish_id to mark that wish got (one plant per wish). ${WISH_GOT_HELP}`,
       inputSchema: { plants: z.array(PlantInputSchema).min(1).max(50) },
       annotations: WRITE,
     },

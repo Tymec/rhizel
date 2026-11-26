@@ -67,6 +67,64 @@ describe("MCP wishlist", () => {
     expect(r.text).toContain("Use YYYY-MM");
   });
 
+  it("refuses year 0000 readably, not with the database's error", async () => {
+    for (const r of [
+      await call("add_wish", { species_text: "Fig", from_month: "0000-03" }),
+      await call("update_wish", { wish_id: (await addWish()).id, from_month: "0000-03" }),
+    ]) {
+      expect(r.isError).toBe(true);
+      expect(r.text).toContain("Use YYYY-MM");
+      expect(r.text).not.toContain("Failed query");
+    }
+  });
+
+  it("got_wish with neither id says to give exactly one, with no stray colon", async () => {
+    const w = await addWish();
+    const r = await call("got_wish", { wish_id: w.id });
+    expect(r).toMatchObject({ isError: true, text: "Give exactly one of packet_id or plant_id" });
+  });
+
+  it("list_wishes gives each wish its name, and include_got lists got ones last", async () => {
+    const open = await addWish({ cultivar: "Open one" });
+    const written = await okCall("add_wish", { species_text: "Moon flower" });
+    const done = await addWish({ cultivar: "Done one" });
+    const p = await okCall("add_packet", { species_id: "capsicum-chinense", count_kind: "unknown" });
+    await okCall("got_wish", { wish_id: done.id, packet_id: p.id });
+    const byId = (l: { id: string }[], id: string) => l.find((x) => x.id === id);
+
+    const plain = await okCall("list_wishes", {});
+    expect(byId(plain, open.id)).toMatchObject({ name: "Open one" });
+    expect(byId(plain, written.id)).toMatchObject({ name: "Moon flower" });
+    expect(byId(plain, done.id)).toBeUndefined();
+    const species = await okCall("add_wish", { species_id: "capsicum-chinense" });
+    expect(species.name).not.toBe("capsicum-chinense");
+    expect(species.name).toBeTruthy();
+
+    const all: { id: string; got_at: string | null }[] = await okCall("list_wishes", { include_got: true });
+    expect(byId(all, done.id)).toMatchObject({ name: "Done one", got_packet_id: p.id });
+    const firstGot = all.findIndex((x) => x.got_at);
+    expect(firstGot).toBe(all.filter((x) => !x.got_at).length);
+  });
+
+  it("put_back_wish restores a written species that got linked", async () => {
+    const w = await okCall("add_wish", { species_text: "Spider lily" });
+    await okCall("add_packet", { species_id: "capsicum-chinense", count_kind: "unknown", wish_id: w.id });
+    const got = (await okCall("list_wishes", { include_got: true })).find((x: { id: string }) => x.id === w.id);
+    expect(got).toMatchObject({ species_id: "capsicum-chinense", species_text: null });
+    const back = await okCall("put_back_wish", { wish_id: w.id });
+    expect(back).toMatchObject({ species_id: null, species_text: "Spider lily", name: "Spider lily" });
+  });
+
+  it("add_packet with wish_id groups packet.create and wish.got", async () => {
+    const w = await addWish({ cultivar: "Grouped" });
+    const p = await okCall("add_packet", { species_id: "capsicum-chinense", count_kind: "unknown", wish_id: w.id });
+    const all = await t.db.select().from(activity);
+    const create = all.find((r) => r.action === "packet.create" && r.targetId === p.id)!;
+    const got = all.find((r) => r.action === "wish.got" && r.targetId === w.id)!;
+    expect(create.groupId).not.toBeNull();
+    expect(got.groupId).toBe(create.groupId);
+  });
+
   it("update_wish with only species_id links a written species", async () => {
     const w = await okCall("add_wish", { species_text: "Dwarf fig", form: "plant" });
     const u = await okCall("update_wish", { wish_id: w.id, species_id: "capsicum-annuum" });
