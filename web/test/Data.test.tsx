@@ -122,7 +122,8 @@ describe("Settings › Data", () => {
     const report: RestoreReport = {
       from: manifest,
       counts: manifest.counts,
-      missing_photos: ["2026/11/a.jpg"],
+      // Feedback screenshots aren't grower photos: they're left out of the count.
+      missing_photos: ["2026/11/a.jpg", "feedback/0b6c1f2e-5d8a-4c1e-9f0a-1b2c3d4e5f60.png"],
       set_up_again: ["channels", "push", "heartbeat", "keys"],
     };
     const calls = mockApi({
@@ -148,6 +149,28 @@ describe("Settings › Data", () => {
       "/settings/notifications",
     );
     expect(screen.getByRole("link", { name: "Assistant keys" })).toHaveAttribute("href", "/settings/assistants");
+  });
+
+  it("says nothing about missing photos when only feedback screenshots were missing", async () => {
+    const id = "0b6c1f2e-5d8a-4c1e-9f0a-1b2c3d4e5f60";
+    const report: RestoreReport = {
+      from: manifest,
+      counts: manifest.counts,
+      missing_photos: [`feedback/${id}.png`, `feedback/${id}.thumb.webp`],
+      set_up_again: [],
+    };
+    mockApi({
+      "GET /api/backups": status({ empty: true }),
+      "GET /api/settings": settings,
+      "POST /api/restore/preview": { manifest },
+      "POST /api/restore": report,
+    });
+    open();
+    await userEvent.click(await screen.findByRole("button", { name: "Restore the backup from yesterday 03:30" }));
+    const sheet = await screen.findByRole("dialog", { name: "Restore this backup?" });
+    await userEvent.click(within(sheet).getByRole("button", { name: "Restore" }));
+    expect(await screen.findByRole("heading", { name: "Restored" })).toBeInTheDocument();
+    expect(screen.queryByText(/already missing/)).not.toBeInTheDocument();
   });
 
   it("an empty Rhizel can restore one already in the folder", async () => {

@@ -10,6 +10,7 @@ import { errorText } from "../../components/SaveForm";
 import { Sheet } from "../../components/Sheet";
 import { Skeleton } from "../../components/Skeleton";
 import { useToast } from "../../components/Toast";
+import { FeedbackSection } from "../../feedback/FeedbackList";
 import { strings } from "../../strings";
 
 const D = strings.developer;
@@ -36,6 +37,7 @@ export function Developer() {
     add.mutate(kind, { onSuccess: () => toast.show(D.added), onError: (err) => toast.show(errorText(err)) });
   return (
     <>
+      <FeedbackSection />
       <section aria-label={D.sims} className="stack-tight">
         <h2 className="settings-group-title">{D.sims}</h2>
         {sims.isPending ? (

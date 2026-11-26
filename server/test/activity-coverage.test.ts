@@ -736,6 +736,10 @@ const NOT_LOGGED = new Set([
   "POST /api/nodes/:id/bad/clear",
   // Needs an empty Rhizel, which this file's isn't; backup-routes.test.ts checks its backup.restore entry.
   "POST /api/restore",
+  // Developer feedback: dev bookkeeping, not grow history (design: feedback).
+  "POST /api/feedback",
+  "PATCH /api/feedback/:id",
+  "DELETE /api/feedback/:id",
   // The MCP transport itself; each write tool logs its own entries (mcp-write.test.ts).
   "POST /mcp",
   "DELETE /mcp",

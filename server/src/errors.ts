@@ -43,6 +43,12 @@ export function isForeignKeyViolation(err: unknown): boolean {
   return pg?.code === "23503";
 }
 
+/** True when Postgres refused a string it can't store: a NUL in text (22021) or a lone surrogate in jsonb (22P05). */
+export function isUnstorableText(err: unknown): boolean {
+  const pg = (err instanceof DrizzleQueryError ? err.cause : err) as { code?: string } | undefined;
+  return pg?.code === "22P05" || pg?.code === "22021";
+}
+
 /**
  * A Drizzle query error carries the query's parameters (in `params`, its message and its stack): new key hashes,
  * notes, anything the grower typed. Log the query and the database's own error, never the values.

@@ -57,6 +57,8 @@ export const EXPORT_TABLES = {
   settings: { table: s.setting },
   /** The wishlist: open and got wishes. */
   wishes: { table: s.wish },
+  /** Developer-mode notes about the app itself (screenshots stay in the photos folder, not here). */
+  feedback: { table: s.feedback },
 } satisfies Record<string, Source>;
 export type ExportTable = keyof typeof EXPORT_TABLES;
 

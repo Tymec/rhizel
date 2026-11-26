@@ -15,7 +15,8 @@ type Running = {
   client: MqttClient | null;
   timer: NodeJS.Timeout | null;
   lastStep: number;
-  lastSent: Record<string, { at: number; val: number | boolean }>;
+  /** `ts`: the reading's own timestamp (whole seconds); the next one for that entity must be later. */
+  lastSent: Record<string, { at: number; val: number | boolean; ts: number }>;
   lastSaved: number;
   busy: Promise<void>;
 };
@@ -211,11 +212,14 @@ export class SimRunner {
   }
 
   private async publishReadings(sim: Running, list: SimReading[], client: MqttClient) {
-    const ts = Math.floor(Date.now() / 1000);
+    const now = Math.floor(Date.now() / 1000);
     for (const r of list) {
+      // Samples are keyed by (node, entity, second) and a repeat is dropped: a change in the same second as the last
+      // reading (a fault set right after a tick) would vanish, so it goes out one second later instead.
+      const ts = Math.max(now, (sim.lastSent[r.entity]?.ts ?? 0) + 1);
       const body = { val: r.val, q: r.q, ts, ...(r.volts !== undefined && { volts: r.volts }) };
       await client.publishAsync(topic.state(sim.id, r.entity), JSON.stringify(body), { qos: 0, retain: true });
-      sim.lastSent[r.entity] = { at: Date.now(), val: r.val };
+      sim.lastSent[r.entity] = { at: Date.now(), val: r.val, ts };
     }
   }
 
