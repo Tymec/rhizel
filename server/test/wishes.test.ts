@@ -266,4 +266,32 @@ describe("got it", () => {
     expect(res.map((r) => r.statusCode).sort()).toEqual([201, 409]);
     expect(await packetCount()).toBe(before + 1);
   });
+
+  const plantCount = async () => ((await ok("GET", "/api/plants")) as unknown[]).length;
+  const cuttingBody = (wish_id: string) => ({
+    name: "Cut",
+    species_id: "capsicum-chinense",
+    origin: "cutting",
+    wish_id,
+  });
+
+  it("a plant from a seeds wish is refused and creates nothing", async () => {
+    const w = await addWish({ form: "seeds" });
+    const before = await plantCount();
+    const res = await api("POST", "/api/plants", cuttingBody(w.id));
+    expect(res.statusCode).toBe(400);
+    expect(message(res)).toBe(WISH_MESSAGES.formMismatch("seeds"));
+    expect(await plantCount()).toBe(before);
+    expect((await find(w.id)).got_at).toBeNull();
+  });
+
+  it("a plant from an already got wish is 409 and creates nothing", async () => {
+    const w = await addWish({ form: "cutting" });
+    await ok("POST", "/api/plants", cuttingBody(w.id), 201);
+    const before = await plantCount();
+    const res = await api("POST", "/api/plants", cuttingBody(w.id));
+    expect(res.statusCode).toBe(409);
+    expect(message(res)).toBe(WISH_MESSAGES.alreadyGot);
+    expect(await plantCount()).toBe(before);
+  });
 });
