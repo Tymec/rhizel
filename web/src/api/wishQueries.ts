@@ -2,10 +2,11 @@ import type { WishInput, WishPatch, WishView } from "@rhizel/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiFetch } from "./client";
 
-export const useWishes = (q: { include_got?: boolean } = {}) =>
+export const useWishes = (q: { include_got?: boolean } = {}, enabled = true) =>
   useQuery({
     queryKey: ["wishes", "list", !!q.include_got] as const,
     queryFn: () => apiFetch<WishView[]>(`/api/wishes${q.include_got ? "?include_got=true" : ""}`),
+    enabled,
   });
 
 /** Every wish change refetches the lists. */

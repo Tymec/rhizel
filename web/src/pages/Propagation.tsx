@@ -80,7 +80,8 @@ export function Propagation() {
   const tab = params.get("tab");
   const seeds = tab === "seeds";
   const wishlist = tab === "wishlist";
-  const wishes = useWishes({ include_got: true });
+  // Only the wishlist tab says how many wishes there are.
+  const wishes = useWishes({ include_got: true }, wishlist);
   const packets = usePackets();
   const vessels = useVessels(archived ? { include_archived: "true" } : {});
   const locations = useLocations();

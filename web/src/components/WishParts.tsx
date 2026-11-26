@@ -22,6 +22,7 @@ import { Badge, Row } from "./kit";
 import { PlantIcon } from "./PlantIcon";
 import { errorText, SaveForm } from "./SaveForm";
 import { Sheet } from "./Sheet";
+import { Skeleton } from "./Skeleton";
 
 const S = strings.wishes;
 const MONTHS = strings.dates.months;
@@ -148,10 +149,14 @@ export function WishForm({ wish, onDone }: { wish?: WishView; onDone: (w: WishVi
     link: wish?.link ?? "",
     notes: wish?.notes ?? "",
   };
-  const picked = (text: string) => {
+  /** The species the text names: the wish's own while the text is untouched (names can repeat), else a match. */
+  const picked = (text: string): { id: string } | undefined => {
+    if (wish?.species_id && text === initial.species) return { id: wish.species_id };
     const t = text.trim().toLowerCase();
     return t ? species.data?.find((s) => s.names.common.toLowerCase() === t) : undefined;
   };
+  // The species names fill the field and decide the link: wait for them.
+  if (!species.data) return <Skeleton kind="cards" rows={1} />;
   return (
     <SaveForm
       initial={initial}
@@ -191,6 +196,7 @@ export function WishForm({ wish, onDone }: { wish?: WishView; onDone: (w: WishVi
               id={inputId}
               list={listId}
               autoComplete="off"
+              aria-describedby={`${inputId}-hint`}
               value={d.species}
               onChange={(e) => set({ ...d, species: e.target.value })}
             />
@@ -199,7 +205,7 @@ export function WishForm({ wish, onDone }: { wish?: WishView; onDone: (w: WishVi
                 <option key={s.id} value={s.names.common} />
               ))}
             </datalist>
-            <small className="muted">
+            <small id={`${inputId}-hint`} className="muted">
               {d.species.trim() && !picked(d.species) ? `${d.species.trim()} ${S.notInSpecies}` : S.fields.speciesHint}
             </small>
           </div>
@@ -305,7 +311,7 @@ export function WishSheet({
             </>
           )}
         </dl>
-        {w.link && (
+        {w.link && linkOk(w.link) && (
           <a className="button-soft as-link" href={w.link} target="_blank" rel="noopener noreferrer">
             {S.openLink}
           </a>

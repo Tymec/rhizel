@@ -1,3 +1,4 @@
+import { WISH_MESSAGES } from "@rhizel/shared";
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -104,7 +105,10 @@ describe("Wishlist tab", () => {
     setup();
     tab();
     await screen.findByText("Little Miss Figgy");
-    expect(document.querySelector(".wish-columns")).not.toBeNull();
+    const columns = document.querySelector(".wish-columns")!;
+    const heads = [...columns.children].map((c) => c.querySelector(".group-h-title")?.textContent);
+    expect(heads).toEqual([S.ready, S.waiting]);
+    expect(within(columns.children[1] as HTMLElement).getByText("Mara des Bois")).toBeInTheDocument();
   });
 
   it("reveals got wishes and links what they became", async () => {
@@ -160,6 +164,13 @@ describe("A wish's sheet", () => {
     expect(link).toHaveAttribute("rel", "noopener noreferrer");
   });
 
+  it("shows no link that isn't http or https", async () => {
+    setup([wish({ id: W2, species_text: "Spider lily", link: "javascript:alert(1)" })]);
+    tab();
+    await userEvent.click(await screen.findByText("Spider lily"));
+    expect(within(screen.getByRole("dialog")).queryByRole("link", { name: S.openLink })).toBeNull();
+  });
+
   it("lets a waiting wish be got early", async () => {
     setup();
     tab();
@@ -211,6 +222,66 @@ describe("A wish's sheet", () => {
         form: "plant",
       }),
     );
+  });
+});
+
+describe("Editing a wish", () => {
+  it("keeps the linked species when only the notes change, even with a twin name", async () => {
+    const twin = { ...species[0]!, id: "capsicum-twin" };
+    const linked = wish({ id: W5, species_id: "capsicum-twin", form: "seeds" });
+    const calls = setup([linked], {
+      "GET /api/species": [...species, twin],
+      [`PATCH /api/wishes/${W5}`]: (b: object) => ({ ...linked, ...b }),
+    });
+    tab();
+    await userEvent.click(await screen.findByText("Habanero"));
+    await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: S.edit }));
+    const dialog = screen.getByRole("dialog");
+    await userEvent.type(within(dialog).getByLabelText(S.fields.notes), "Hot");
+    await userEvent.click(within(dialog).getByRole("button", { name: S.save }));
+    await vi.waitFor(() =>
+      expect(calls.find((c) => c.method === "PATCH")?.body).toMatchObject({
+        species_id: "capsicum-twin",
+        species_text: null,
+        notes: "Hot",
+      }),
+    );
+  });
+
+  it("sends null for cleared fields", async () => {
+    const calls = setup(undefined, { [`PATCH /api/wishes/${W1}`]: (b: object) => ({ ...figgy, ...b }) });
+    tab();
+    await userEvent.click(await screen.findByText("Little Miss Figgy"));
+    await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: S.edit }));
+    const dialog = screen.getByRole("dialog");
+    for (const label of [S.fields.source, S.fields.link, S.fields.notes])
+      await userEvent.clear(within(dialog).getByLabelText(label));
+    await userEvent.click(within(dialog).getByRole("button", { name: S.save }));
+    await vi.waitFor(() =>
+      expect(calls.find((c) => c.method === "PATCH")?.body).toMatchObject({
+        species_text: "Dwarf fig",
+        cultivar: "Little Miss Figgy",
+        source: null,
+        link: null,
+        notes: null,
+      }),
+    );
+  });
+
+  it("ties the hints to their fields", async () => {
+    setup();
+    tab();
+    await screen.findByText("Little Miss Figgy");
+    await userEvent.click(screen.getByRole("button", { name: S.add }));
+    const dialog = screen.getByRole("dialog");
+    const sp = within(dialog).getByLabelText(S.fields.species);
+    expect(sp).toHaveAccessibleDescription(S.fields.speciesHint);
+    await userEvent.type(sp, "Spider lily");
+    expect(sp).toHaveAccessibleDescription(`Spider lily ${S.notInSpecies}`);
+    const link = within(dialog).getByLabelText(S.fields.link);
+    await userEvent.type(link, "javascript:alert(1)");
+    expect(link).toHaveAccessibleDescription(WISH_MESSAGES.badLink);
+    expect(within(dialog).getByRole("button", { name: S.add })).toBeDisabled();
   });
 });
 
