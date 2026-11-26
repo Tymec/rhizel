@@ -29,7 +29,7 @@ go? What has this plant cost so far, and has it given anything back?*
   this year, custom), where the money went, the electricity, and the purchases.
 - **Money in / money out** on each plant, harvest and history entry; small money cards on system, vessel and
   room pages; a fun **"Paying rent?"** badge on plants.
-- A **currency** setting (default from the locale, PLN for the owner) and the **price per kWh** in Settings.
+- A **currency** setting (default from the locale, e.g. PLN for a Polish one) and the **price per kWh** in Settings.
 - Assistants (MCP) can do all of it (memory `mcp-parity`).
 
 **Non-goals:**
@@ -102,14 +102,21 @@ logs uses of it, month by month. A bottle never logged stays 89 zł of spending 
 - A batch's cost goes to the plants that came out of it (`plant.origin_batch_id`), split evenly between them.
   Plants that died as seedlings, composted or given-away seedlings are not plants, so the survivors carry the
   whole batch. Until a plant graduates, the cost sits on the batch. (It's derived, so the share per plant
-  changes as more plants graduate; fine.)
+  changes as more plants graduate; fine.) A tray's own dated costs (its heat mat, a share on it) passed to a
+  batch reach only the seedlings still on the tray that day (plants that graduate after it); none left, they
+  stay on the batch. The batch's money card shows what landed on it and what a vessel passed to it.
 - Cuttings and divisions cost nothing unless a line says so.
 
 ### Shelf uses
 - A line linked to a **product** with a quantity (default 1) buys that many containers. Each container opened
   in Gear ("opened a new one") takes its price from a line: the next unopened one, oldest first, preselected
-  in the open sheet and changeable ("from Castorama, 14 Nov · 1 of 2 left", or "no price").
-  `product_container.purchase_line_id` holds the link.
+  in the open sheet and changeable ("from Garden centre, 14 Nov · 1 of 2 left", or "no price").
+  `product_container.purchase_line_id` holds the link. The price of a container already open (a product's
+  first one, or one opened before its receipt was entered) is set or changed on the product page ("Its price
+  · Change": a line with one still to open, a typed price, or no price); a new product can come with one.
+  A line whose containers are open can't be removed, relinked or cut below them: the 409 says to change their
+  price on the product page. Containers are called by role first (medium: bags; nutrients, pH, sanitiser,
+  pest: bottles), else by unit (pieces: packs; g/kg: bags; ml/l: bottles).
 - Cost of a use = amount ÷ (container size × 1000 for l/kg) × container price (Gear's formula). It lands on the
   use's target (system / vessel / plant / batch) on the use's day, and from a system/vessel on the plants placed
   there that day. Containers with no price give uses with no cost.
@@ -154,7 +161,9 @@ logs uses of it, month by month. A bottle never logged stays 89 zł of spending 
 - **Plant page**: a money **card** (owner: a card, not a tab): out (seeds, shelf, electricity, bought for it), in (harvests), the net, and the
   badge. Lifetime by default.
 - **Harvest entries**: their value; **history entries** with uses: their cost ("Reservoir change · 3,20 zł").
-- **System / vessel / room pages**: a small money card (this month, lifetime) linking to Costs filtered to it.
+- **System / vessel / room pages**: a small money card (this month, lifetime); "See in Costs" opens the Costs
+  page (this month; no filter to the place in this milestone). Their equipment rows say what each cost this
+  month ("10,30 zł this month") and who it is shared with.
 - **Packet, product (container open sheet), equipment, add plant (bought)**: a Price field.
 - **Settings**: currency, price per kWh (with "from").
 - **Species page**: average market price (with "from").
@@ -164,7 +173,9 @@ Lifetime money in ÷ money out on a plant, in joking tiers. **Owner picked style
 The icon is a **little house** (not a face, so it never reads as plant health), drawn a bit differently per tier,
 with a tier colour. Tiers: no costs yet → nothing; 0 % → "Freeloader"; 1–49 % → "Behind on rent"; 50–99 % →
 "Almost paying rent"; 100–299 % → "Pays its rent"; ≥ 300 % → "Landlord". Plants of a species with no market price
-and no harvests ever get "Paid in good looks". The line under the name comes from a few per tier ("Basil 2 owes
+and no harvests ever get "Paid in good looks" only when there is nothing to harvest: a display plant, or a
+species that gives no crop (no fruiting stage and no crop icon); a fruiting plant that gave nothing back yet is a
+"Freeloader". The percent never reads 0 % above Freeloader, and "×" figures are floored to one decimal. The line under the name comes from a few per tier ("Basil 2 owes
 you 9,13 zł. It's working on it."), picked steadily per plant (not reshuffled on every render).
 
 ## Data (builder refines)
