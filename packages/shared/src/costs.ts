@@ -43,7 +43,7 @@ export const PurchaseLineInputSchema = z
       .object({
         mode: z.enum(SPLIT_MODES),
         targets: z
-          .array(z.object({ type: z.enum(SHARE_TARGETS), id: z.uuid(), typed: z.number().optional() }))
+          .array(z.object({ type: z.enum(SHARE_TARGETS), id: z.uuid(), typed: z.number().min(0).optional() }))
           .min(1)
           .max(50),
       })
@@ -87,11 +87,17 @@ export const MarketPriceInputSchema = z
   });
 export type MarketPriceInput = z.infer<typeof MarketPriceInputSchema>;
 
-export const CostRangeQuery = z.object({
-  preset: z.enum(RANGE_PRESETS).optional(),
-  from: date.optional(),
-  to: date.optional(),
-});
+export const CostRangeQuery = z
+  .object({
+    preset: z.enum(RANGE_PRESETS).optional(),
+    from: date.optional(),
+    to: date.optional(),
+  })
+  .refine((q) => q.preset !== "custom" || (q.from !== undefined && q.to !== undefined), {
+    message: "A custom range needs from and to",
+    path: ["from"],
+  })
+  .refine((q) => !q.from || !q.to || q.from <= q.to, { message: "From must not be after to", path: ["from"] });
 export type CostRangeQuery = z.infer<typeof CostRangeQuery>;
 
 export const ScopeQuery = z.object({
@@ -212,7 +218,8 @@ export function rangeFor(
     case "all":
       return { from: null, to: today };
     case "custom":
-      return custom ? { from: custom.from, to: custom.to } : { from: null, to: today };
+      if (!custom) throw new Error("A custom range needs from and to");
+      return { from: custom.from, to: custom.to };
   }
 }
 
@@ -231,8 +238,12 @@ export class SplitError extends Error {
 
 /** Split a total over targets; the shares always sum to `totalMinor` (largest remainder, ties by index). */
 export function splitShares(totalMinor: number, mode: SplitMode, typed: number[]): number[] {
+  const bad = mode === "amount" ? "amounts" : mode === "percent" ? "percent" : "ratio";
+  if (mode !== "even" && typed.some((w) => !Number.isFinite(w) || w < 0)) throw new SplitError(bad);
   if (mode === "amount") {
-    if (typed.reduce((a, b) => a + b, 0) !== totalMinor) throw new SplitError("amounts");
+    if (typed.some((w) => !Number.isInteger(w)) || typed.reduce((a, b) => a + b, 0) !== totalMinor) {
+      throw new SplitError("amounts");
+    }
     return [...typed];
   }
   if (mode === "percent" && Math.abs(typed.reduce((a, b) => a + b, 0) - 100) > 1e-9) throw new SplitError("percent");
@@ -240,13 +251,20 @@ export function splitShares(totalMinor: number, mode: SplitMode, typed: number[]
   const sum = weights.reduce((a, b) => a + b, 0);
   if (!(sum > 0)) throw new SplitError("ratio");
   const exact = weights.map((w) => (totalMinor * w) / sum);
-  const out = exact.map(Math.floor);
-  let left = totalMinor - out.reduce((a, b) => a + b, 0);
+  const out = exact.map((x) => Math.min(totalMinor, Math.max(0, Math.floor(x))));
   const order = exact.map((x, i) => ({ i, frac: x - Math.floor(x) })).sort((a, b) => b.frac - a.frac || a.i - b.i);
-  for (const { i } of order) {
-    if (left <= 0) break;
+  // Largest remainder; the loops also repair any float drift so the sum is always exact.
+  let left = totalMinor - out.reduce((a, b) => a + b, 0);
+  for (let k = 0; left > 0; k = (k + 1) % order.length, left--) {
+    const i = order[k]?.i ?? 0;
     out[i] = (out[i] ?? 0) + 1;
-    left--;
+  }
+  for (let k = order.length - 1; left < 0; k = (k - 1 + order.length) % order.length) {
+    const i = order[k]?.i ?? 0;
+    if ((out[i] ?? 0) > 0) {
+      out[i] = (out[i] ?? 0) - 1;
+      left++;
+    }
   }
   return out;
 }
@@ -284,6 +302,7 @@ const EURO_AREA = [
   "SK",
   "SI",
   "ES",
+  "BG",
 ];
 const REGION_CURRENCY: Record<string, string> = {
   PL: "PLN",
@@ -304,7 +323,7 @@ const REGION_CURRENCY: Record<string, string> = {
 export function currencyForLocale(locale: string): string {
   let region: string | undefined;
   try {
-    const l = new Intl.Locale(locale);
+    const l = new Intl.Locale(locale.replace(/_/g, "-"));
     region = l.region ?? l.maximize().region;
   } catch {
     region = undefined;
@@ -333,7 +352,7 @@ export function lineKind(link: LinkType | null): Exclude<SpendKind, "electricity
 export const BADGE_LINES: Record<BadgeTier, readonly string[]> = {
   freeloader: [
     "{name} lives here rent-free. So far.",
-    "{name} hasn't paid a grosz yet. Early days.",
+    "{name} hasn't paid you back yet. Early days.",
     "{name} is still on the house.",
   ],
   behind: [
@@ -357,7 +376,7 @@ export const BADGE_LINES: Record<BadgeTier, readonly string[]> = {
     "{name} is {times}× ahead. Treat it to something nice.",
   ],
   good_looks: [
-    "{name}: {cost}, and worth every grosz.",
+    "{name}: {cost}, and worth every penny.",
     "{name} pays in good looks. {cost} well spent.",
     "{name} costs {cost} and asks only to be admired.",
   ],
