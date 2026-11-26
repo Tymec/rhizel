@@ -32,6 +32,18 @@ export const costs = {
     notCounted: (name: string, why: string) => `Not counted: ${name} (${why}).`,
     why: { watts: "watts missing", hours: "hours missing", metered: "metered" },
     addWatts: "Add watts",
+    /** Wide totals: "at 1,10 zł/kWh" under the kWh figure. */
+    atPrice: (price: string) => `at ${price}/kWh`,
+    kwhOnly: (kwh: string) => `${kwh} kWh`,
+    setKwhPrice: "Set a price per kWh",
+    nothingBought: "Nothing bought in this time.",
+    back: "Today",
+    /** "120 g · 3 pieces" */
+    grownParts: (grams: number, pieces: number) =>
+      [grams > 0 ? `${grams} g` : "", pieces > 0 ? `${pieces} ${pieces === 1 ? "piece" : "pieces"}` : ""]
+        .filter(Boolean)
+        .join(" · "),
+    purchaseHead: { day: "Day", shop: "Shop", what: "What", amount: "Amount" },
     ranges: {
       this_month: "This month",
       last_month: "Last month",

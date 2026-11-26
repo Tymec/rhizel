@@ -5,6 +5,7 @@ import { useSettings, useTaskAction, useTasks, useUndoCare } from "../api/careQu
 import { CareSheet } from "../components/care/CareSheet";
 import { CARE_ICON, isOneTap, kindLabel } from "../components/care/careWords";
 import { QuickLog } from "../components/care/QuickLog";
+import { SpentCard } from "../components/costs/SpentCard";
 import { useOpenUsage } from "../components/gear/UsageHost";
 import { useOffersUsage } from "../components/gear/UsageSection";
 import { Icon } from "../components/icons";
@@ -146,6 +147,7 @@ export function Today() {
             ))}
           </div>
         ))}
+      <SpentCard />
       {logging && (
         <CareSheet
           open

@@ -1,0 +1,315 @@
+import { RANGE_PRESETS, type RangePreset } from "@rhizel/shared";
+import { useState } from "react";
+import { Link, useSearchParams } from "react-router";
+import { type CostRange, useCostSummary } from "../api/costQueries";
+import { RangeSheet } from "../components/costs/RangeSheet";
+import { Icon } from "../components/icons";
+import { Card, EmptyState, Segmented } from "../components/kit";
+import { errorText } from "../components/SaveForm";
+import { Skeleton } from "../components/Skeleton";
+import { formatMoney } from "../money";
+import { strings } from "../strings";
+import { useWide } from "../useWide";
+
+const c = strings.costs;
+const noonUtc = (day: string) => new Date(`${day}T12:00:00Z`);
+const fmt = (day: string, o: Intl.DateTimeFormatOptions) =>
+  new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", ...o }).format(noonUtc(day));
+const shortDay = (day: string) => fmt(day, { day: "numeric", month: "short" });
+const kwhText = (n: number) => new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 }).format(n);
+
+/** "November", "1–26 Nov", "Sep – Nov" style detail for the range pill; empty for All time. */
+function detailOf(preset: RangePreset, from: string | null, to: string): string {
+  if (!from) return "";
+  if (preset === "this_month") return fmt(from, { month: "long" });
+  if (preset === "last_month") return fmt(from, { month: "long" });
+  if (preset === "this_year") return fmt(from, { year: "numeric" });
+  if (preset === "last_3_months") return `${fmt(from, { month: "short" })} – ${fmt(to, { month: "short" })}`;
+  if (from.slice(0, 7) === to.slice(0, 7)) return `${fmt(from, { day: "numeric" })}–${shortDay(to)}`;
+  return `${shortDay(from)} – ${shortDay(to)}`;
+}
+
+function rangeFromParams(p: URLSearchParams): CostRange {
+  const r = p.get("range");
+  const preset = RANGE_PRESETS.find((x) => x === r);
+  if (preset === "custom") {
+    const from = p.get("from");
+    const to = p.get("to");
+    if (from && to) return { preset, from, to };
+    return {};
+  }
+  return preset && preset !== "this_month" ? { preset } : {};
+}
+
+/** Costs (Costs design): what was spent and grown in a range. The purchase sheet hangs off ?purchase=<id|new>. */
+export function Costs() {
+  const wide = useWide();
+  const [params, setParams] = useSearchParams();
+  const range = rangeFromParams(params);
+  const preset: RangePreset = range.preset ?? "this_month";
+  const summary = useCostSummary(range);
+  const [picking, setPicking] = useState(false);
+  const [by, setBy] = useState<"kind" | "room">("kind");
+  const s = summary.data;
+
+  const pick = (r: CostRange) => {
+    setPicking(false);
+    setParams(
+      (p) => {
+        p.delete("range");
+        p.delete("from");
+        p.delete("to");
+        if (r.preset) p.set("range", r.preset);
+        if (r.preset === "custom" && r.from && r.to) {
+          p.set("from", r.from);
+          p.set("to", r.to);
+        }
+        return p;
+      },
+      { replace: true },
+    );
+  };
+  const openPurchase = (id: string) =>
+    setParams((p) => {
+      p.set("purchase", id);
+      return p;
+    });
+
+  const detail = s ? detailOf(preset, s.from, s.to) : "";
+  const pill = detail ? c.rangeTitle(c.ranges[preset], detail) : c.ranges[preset];
+  const money = (n: number) => formatMoney(n, s?.currency ?? "PLN");
+
+  const rangeButton = (
+    <button type="button" className="range-pill" onClick={() => setPicking(true)}>
+      {pill}
+      <Icon name="forward" size={14} />
+    </button>
+  );
+  const addButton = wide ? (
+    <button type="button" className="button-main costs-add" onClick={() => openPurchase("new")}>
+      + {c.purchases.add}
+    </button>
+  ) : (
+    <button type="button" className="square-button" aria-label={c.purchases.add} onClick={() => openPurchase("new")}>
+      <Icon name="plus" size={20} />
+    </button>
+  );
+
+  return (
+    <section className="page stack costs-page">
+      {!wide && (
+        <Link to="/" className="top-bar-back">
+          <Icon name="back" size={20} />
+          {c.back}
+        </Link>
+      )}
+      <header className="page-head">
+        <div className="page-head-main costs-head">
+          <h1>{c.title}</h1>
+          {wide && rangeButton}
+        </div>
+        {addButton}
+      </header>
+      {!wide && rangeButton}
+      {summary.error && <p className="form-error">{errorText(summary.error)}</p>}
+      {!s && !summary.error && <Skeleton kind="rows" rows={4} />}
+      {s && (
+        <>
+          <Totals s={s} wide={wide} money={money} />
+          <div className="costs-cols">
+            <div className="costs-col">
+              <Where s={s} by={by} onBy={setBy} money={money} />
+              <Electricity s={s} money={money} wide={wide} />
+            </div>
+            <Purchases s={s} wide={wide} money={money} onOpen={openPurchase} />
+          </div>
+        </>
+      )}
+      <RangeSheet
+        key={String(picking)}
+        open={picking}
+        range={preset}
+        from={s?.from ?? null}
+        to={s?.to ?? ""}
+        onPick={pick}
+        onClose={() => setPicking(false)}
+      />
+    </section>
+  );
+}
+
+type Sum = NonNullable<ReturnType<typeof useCostSummary>["data"]>;
+type Money = (n: number) => string;
+
+function Totals({ s, wide, money }: { s: Sum; wide: boolean; money: Money }) {
+  const grown = c.grownParts(s.grown.grams, s.grown.pieces);
+  const bought = c.boughtElectricity(money(s.bought_minor), money(s.electricity_minor));
+  if (!wide)
+    return (
+      <Card pad>
+        <div className="costs-tot">
+          <div>
+            <span className="cost-lab">{c.spent}</span>
+            <span className="cost-big">{money(s.spent_minor)}</span>
+          </div>
+          <div>
+            <span className="cost-lab">{c.grown}</span>
+            <span className="cost-big">{money(s.grown_minor)}</span>
+          </div>
+        </div>
+        <p className="muted small">{bought}</p>
+      </Card>
+    );
+  return (
+    <div className="costs-tots3">
+      <Card pad>
+        <span className="cost-lab">{c.spent}</span>
+        <span className="cost-big">{money(s.spent_minor)}</span>
+        <span className="muted small">{bought}</span>
+      </Card>
+      <Card pad>
+        <span className="cost-lab">{c.grown}</span>
+        <span className="cost-big">{money(s.grown_minor)}</span>
+        {grown && <span className="muted small">{grown}</span>}
+      </Card>
+      <Card pad>
+        <span className="cost-lab">{c.electricity}</span>
+        <span className="cost-big">{c.kwhOnly(kwhText(s.kwh))}</span>
+        {s.kwh_price !== null && <span className="muted small">{c.atPrice(money(Math.round(s.kwh_price * 100)))}</span>}
+      </Card>
+    </div>
+  );
+}
+
+function Where({
+  s,
+  by,
+  onBy,
+  money,
+}: {
+  s: Sum;
+  by: "kind" | "room";
+  onBy: (b: "kind" | "room") => void;
+  money: Money;
+}) {
+  const rows =
+    by === "kind"
+      ? s.by_kind.map((k) => ({ key: k.kind, name: c.kinds[k.kind], minor: k.minor }))
+      : s.by_room.map((r) => ({
+          key: r.room_id ?? "none",
+          name: r.room_id === null ? c.noRoom : r.name,
+          minor: r.minor,
+        }));
+  const sorted = [...rows].sort((a, b) => b.minor - a.minor);
+  const total = sorted.reduce((n, r) => n + r.minor, 0);
+  return (
+    <Card pad>
+      <div className="costs-card-h">
+        <h2>{c.whereItWent}</h2>
+        <Segmented
+          label={c.whereItWent}
+          value={by}
+          onChange={onBy}
+          options={[
+            { value: "kind", label: c.byKind },
+            { value: "room", label: c.byRoom },
+          ]}
+        />
+      </div>
+      {sorted.map((r) => (
+        <div key={r.key} className="cost-row" data-testid="kind-row">
+          <div className="cost-rl">
+            <span>{r.name}</span>
+            <strong>{money(r.minor)}</strong>
+          </div>
+          <div className="cost-bar">
+            <i style={{ width: `${total > 0 ? Math.round((r.minor / total) * 100) : 0}%` }} />
+          </div>
+        </div>
+      ))}
+    </Card>
+  );
+}
+
+function Electricity({ s, money, wide }: { s: Sum; money: Money; wide: boolean }) {
+  const priced = s.kwh_price !== null;
+  const head = priced
+    ? c.kwhAt(kwhText(s.kwh), money(Math.round((s.kwh_price ?? 0) * 100)))
+    : c.kwhOnly(kwhText(s.kwh));
+  return (
+    <Card pad>
+      <div className="costs-card-h">
+        <h2>{c.electricity}</h2>
+        {!wide && <span className="muted small">{head}</span>}
+      </div>
+      {!priced && (
+        <Link to="/settings/money" className="costs-hint">
+          {c.setKwhPrice}
+        </Link>
+      )}
+      {s.electricity.map((e) => (
+        <div key={e.equipment_id} className="cost-li">
+          <span>
+            <span className="cost-name">{e.name}</span>
+            <span className="muted small">{c.equipmentLine(e.room ?? c.noRoom, e.watts, e.hours_per_day)}</span>
+          </span>
+          <strong>{priced ? money(e.minor) : c.kwhOnly(kwhText(e.kwh))}</strong>
+        </div>
+      ))}
+      {s.not_counted.map((n) => (
+        // The summary names the equipment but not its room, so this goes to Places.
+        <p key={n.equipment_id} className="costs-warn">
+          {c.notCounted(n.name, c.why[n.reason])} <Link to="/places">{c.addWatts}</Link>
+        </p>
+      ))}
+    </Card>
+  );
+}
+
+function Purchases({ s, wide, money, onOpen }: { s: Sum; wide: boolean; money: Money; onOpen: (id: string) => void }) {
+  return (
+    <section className="stack-tight" aria-label={c.purchases.title}>
+      <div className="section-h">
+        <h2>{c.purchases.title}</h2>
+      </div>
+      {s.purchases.length === 0 ? (
+        <EmptyState title={c.nothingBought} />
+      ) : (
+        <Card className="costs-purchases">
+          {wide && (
+            <div className="cost-prow cost-phead" aria-hidden="true">
+              <span>{c.purchaseHead.day}</span>
+              <span>{c.purchaseHead.shop}</span>
+              <span>{c.purchaseHead.what}</span>
+              <span>{c.purchaseHead.amount}</span>
+            </div>
+          )}
+          {s.purchases.map((p) =>
+            wide ? (
+              <button key={p.id} type="button" className="cost-prow" onClick={() => onOpen(p.id)}>
+                <span>{shortDay(p.bought_on)}</span>
+                <span>
+                  {p.shop ?? ""}
+                  {p.has_receipt && <span className="muted small"> {c.purchases.withReceipt}</span>}
+                </span>
+                <span className="muted">{p.summary}</span>
+                <strong>{money(p.total_minor)}</strong>
+              </button>
+            ) : (
+              <button key={p.id} type="button" className="kit-row" onClick={() => onOpen(p.id)}>
+                <span className="kit-row-main">
+                  <span className="kit-row-title ellipsis">{p.shop ?? c.purchases.one}</span>
+                  <span className="kit-row-sub ellipsis">
+                    {c.purchases.listLine(shortDay(p.bought_on), p.summary || c.purchases.lines(p.lines))}
+                    {p.has_receipt && ` ${c.purchases.withReceipt}`}
+                  </span>
+                </span>
+                <span className="kit-row-side">{money(p.total_minor)}</span>
+              </button>
+            ),
+          )}
+        </Card>
+      )}
+    </section>
+  );
+}
