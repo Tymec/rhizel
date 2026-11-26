@@ -48,10 +48,15 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <Ctx.Provider value={api}>
       {children}
-      <div className={`toast${toast ? " toast-on" : ""}`} role="status" aria-live="polite">
+      <div
+        className={`toast${toast ? " toast-on" : ""}${toast?.action ? " toast-two" : ""}`}
+        role="status"
+        aria-live="polite"
+      >
         {toast && (
           <>
-            <span className="ellipsis">{toast.text}</span>
+            {/* Two buttons leave a phone too little room for one line: the text gets a line of its own. */}
+            <span className={toast.action ? undefined : "ellipsis"}>{toast.text}</span>
             {toast.undo && (
               <button type="button" onClick={runUndo}>
                 {strings.actions.undo}

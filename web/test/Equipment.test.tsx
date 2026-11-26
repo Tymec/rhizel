@@ -110,12 +110,21 @@ describe("Equipment on the room page", () => {
     const user = userEvent.setup();
     const calls = roomApi({ "POST /api/equipment": equipment() });
     room();
-    await user.click(await screen.findByRole("button", { name: S.cardAdd }));
+    await user.click(await screen.findByRole("button", { name: S.add }));
     const sheet = screen.getByRole("dialog");
     await user.type(within(sheet).getByLabelText(S.name), "Grow light");
     await user.click(within(sheet).getByRole("button", { name: strings.gear.kinds.light }));
     await user.click(within(sheet).getByRole("checkbox", { name: "DWC tote A" }));
     await user.click(within(sheet).getByRole("checkbox", { name: "Cube tray" }));
+    // Plain number boxes, side by side (big steppers overflowed on a phone).
+    const watts = within(sheet).getByRole("textbox", { name: S.wattsField });
+    const hours = within(sheet).getByRole("textbox", { name: S.hoursField });
+    expect(watts).toHaveAttribute("inputmode", "decimal");
+    expect(hours.closest(".gear-two")).toBe(watts.closest(".gear-two"));
+    expect(within(sheet).getByText("W")).toBeInTheDocument();
+    expect(within(sheet).getByText("h/day")).toBeInTheDocument();
+    await user.type(watts, "45");
+    await user.type(hours, "16,5");
     await user.click(within(sheet).getByRole("button", { name: S.save }));
     await waitFor(() => expect(calls.some((c) => c.method === "POST")).toBe(true));
     const body = calls.find((c) => c.method === "POST")!.body as Record<string, unknown>;
@@ -124,26 +133,72 @@ describe("Equipment on the room page", () => {
       name: "Grow light",
       kind: "light",
       power: "fixed",
+      watts: 45,
+      hours_per_day: 16.5,
       serves: [
         { type: "system", id: SYS_ID },
         { type: "vessel", id: VESSEL_ID },
       ],
     });
-    expect(typeof body.watts).toBe("number");
-    expect(typeof body.hours_per_day).toBe("number");
+  });
+
+  it("watts must be above 0 and hours between 0 and 24", async () => {
+    const user = userEvent.setup();
+    roomApi();
+    room();
+    await user.click(await screen.findByRole("button", { name: S.add }));
+    const sheet = screen.getByRole("dialog");
+    await user.type(within(sheet).getByLabelText(S.name), "Lamp");
+    const save = within(sheet).getByRole("button", { name: S.save });
+    const watts = within(sheet).getByRole("textbox", { name: S.wattsField });
+    const hours = within(sheet).getByRole("textbox", { name: S.hoursField });
+    for (const [w, h, okay] of [
+      ["0", "", false],
+      ["abc", "", false],
+      ["20", "25", false],
+      ["20", "0", false],
+      ["20", "24", true],
+      ["", "", true],
+    ] as const) {
+      await user.clear(watts);
+      if (w) await user.type(watts, w);
+      await user.clear(hours);
+      if (h) await user.type(hours, h);
+      if (okay) expect(save).toBeEnabled();
+      else expect(save).toBeDisabled();
+    }
+  });
+
+  it("moving to another room sends location_id, clears the rack and what it served", async () => {
+    const user = userEvent.setup();
+    const ATTIC = { ...ROOM, id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa9", name: "Attic" };
+    const calls = roomApi({
+      "GET /api/locations": [ROOM, ATTIC],
+      [`PATCH /api/equipment/${FAN_ID}`]: fan,
+      [`PATCH /api/equipment/${EQUIPMENT_ID}`]: lights,
+    });
+    room();
+    await user.click(await screen.findByRole("button", { name: /Clip fan/ }));
+    const sheet = screen.getByRole("dialog");
+    const pick = await within(sheet).findByRole("combobox", { name: S.room });
+    expect(pick).toHaveValue(ROOM.id);
+    await user.selectOptions(pick, ATTIC.id);
+    await user.click(within(sheet).getByRole("button", { name: S.save }));
+    await waitFor(() => expect(calls.some((c) => c.method === "PATCH")).toBe(true));
+    expect(calls.find((c) => c.method === "PATCH")!.body).toEqual({ location_id: ATTIC.id, rack_id: null });
   });
 
   it("doesn't use power: hides watts and hours and posts power none", async () => {
     const user = userEvent.setup();
     const calls = roomApi({ "POST /api/equipment": equipment() });
     room();
-    await user.click(await screen.findByRole("button", { name: S.cardAdd }));
+    await user.click(await screen.findByRole("button", { name: S.add }));
     const sheet = screen.getByRole("dialog");
-    expect(within(sheet).getByText(S.wattsField)).toBeInTheDocument();
+    expect(within(sheet).getByLabelText(S.wattsField)).toBeInTheDocument();
     await user.type(within(sheet).getByLabelText(S.name), "Timer");
     await user.click(within(sheet).getByRole("button", { name: S.powerNone }));
-    expect(within(sheet).queryByText(S.wattsField)).toBeNull();
-    expect(within(sheet).queryByText(S.hoursField)).toBeNull();
+    expect(within(sheet).queryByLabelText(S.wattsField)).toBeNull();
+    expect(within(sheet).queryByLabelText(S.hoursField)).toBeNull();
     await user.click(within(sheet).getByRole("button", { name: S.save }));
     await waitFor(() => expect(calls.some((c) => c.method === "POST")).toBe(true));
     const body = calls.find((c) => c.method === "POST")!.body as Record<string, unknown>;
@@ -156,7 +211,7 @@ describe("Equipment on the room page", () => {
     const user = userEvent.setup();
     roomApi({ "POST /api/equipment": httpError(400, "A retired system can't be served", "invalid_input") });
     room();
-    await user.click(await screen.findByRole("button", { name: S.cardAdd }));
+    await user.click(await screen.findByRole("button", { name: S.add }));
     const sheet = screen.getByRole("dialog");
     await user.type(within(sheet).getByLabelText(S.name), "Lamp");
     await user.click(within(sheet).getByRole("button", { name: S.save }));
@@ -242,7 +297,7 @@ describe("Equipment on system and vessel pages", () => {
   it("adding from a system page pre-ticks that system in the posted serves", async () => {
     const user = userEvent.setup();
     const calls = sys();
-    await user.click(await screen.findByRole("button", { name: S.cardAdd }));
+    await user.click(await screen.findByRole("button", { name: S.add }));
     const sheet = screen.getByRole("dialog");
     expect(within(sheet).getByRole("checkbox", { name: "DWC tote A" })).toBeChecked();
     await user.type(within(sheet).getByLabelText(S.name), "Extra light");
@@ -281,7 +336,7 @@ describe("Equipment on system and vessel pages", () => {
     });
     renderAt(<System />, { path: "/systems/:id", url: `/systems/${SYS_ID}` });
     expect(await screen.findByText("LED panel")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: S.cardAdd })).toBeNull();
+    expect(screen.queryByRole("button", { name: S.add })).toBeNull();
     expect(screen.queryByRole("button", { name: /LED panel/ })).toBeNull();
   });
 
@@ -301,8 +356,10 @@ describe("Equipment on system and vessel pages", () => {
     });
     renderAt(<Vessel />, { path: "/vessels/:id", url: `/vessels/${VESSEL_ID}` });
     expect(await screen.findByRole("button", { name: /Clip fan/ })).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: S.cardAdd }));
+    await user.click(screen.getByRole("button", { name: S.add }));
     const sheet = screen.getByRole("dialog");
+    // The room is the sheet's sub line, as on the room and system pages.
+    expect(within(sheet).getByText(ROOM.name)).toBeInTheDocument();
     expect(within(sheet).getByRole("checkbox", { name: "Cube tray" })).toBeChecked();
     await user.type(within(sheet).getByLabelText(S.name), "Heat mat");
     await user.click(within(sheet).getByRole("button", { name: S.save }));
@@ -328,7 +385,7 @@ describe("Equipment on system and vessel pages", () => {
     const inSystem = plant();
     roomApi({ "GET /api/plants": [inTray, inSystem] });
     room();
-    await user.click(await screen.findByRole("button", { name: S.cardAdd }));
+    await user.click(await screen.findByRole("button", { name: S.add }));
     const sheet = screen.getByRole("dialog");
     expect(await within(sheet).findByRole("checkbox", { name: "Basil" })).toBeInTheDocument();
     expect(within(sheet).queryByRole("checkbox", { name: "Habanero 1" })).toBeNull();
@@ -361,7 +418,7 @@ describe("Equipment on system and vessel pages", () => {
       "GET /api/plants": [inTray("Basil", "alive"), inTray("Mint", "dead")],
     });
     room();
-    await user.click(await screen.findByRole("button", { name: S.cardAdd }));
+    await user.click(await screen.findByRole("button", { name: S.add }));
     const sheet = screen.getByRole("dialog");
     expect(await within(sheet).findByRole("checkbox", { name: "Basil" })).toBeInTheDocument();
     for (const gone of ["Old tote", "Old tray", "Mint"])

@@ -10,7 +10,7 @@ import type {
 } from "@rhizel/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiFetch, qs } from "./client";
-import { invalidatePlaces } from "./queries";
+import { invalidatePlaces, invalidateUses } from "./queries";
 
 const bk = {
   list: (q: { vessel_id?: string; status?: string }) => ["batches", "list", q] as const,
@@ -28,7 +28,7 @@ export const useBatches = (q: { vessel_id?: string; status?: "active" | "done" }
 export const useBatch = (id: string) =>
   useQuery({ queryKey: bk.one(id), queryFn: () => apiFetch<BatchView>(`/api/seed-batches/${id}`) });
 
-function useChange<I, O>(fn: (input: I) => Promise<O>) {
+function useChange<I, O>(fn: (input: I) => Promise<O>, { uses = false } = {}) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: fn,
@@ -37,6 +37,7 @@ function useChange<I, O>(fn: (input: I) => Promise<O>) {
       // Sowing and sown-count edits change their packet's count.
       void qc.invalidateQueries({ queryKey: ["packets"] });
       invalidatePlaces(qc);
+      if (uses) invalidateUses(qc);
     },
   });
 }
@@ -45,8 +46,11 @@ export const useCreateVessel = () =>
   useChange((v: VesselInput) => apiFetch<VesselView>("/api/vessels", { method: "POST", json: v }));
 export const usePatchVessel = (id: string) =>
   useChange((v: VesselPatch) => apiFetch<VesselView>(`/api/vessels/${id}`, { method: "PATCH", json: v }));
+/** A sowing can carry the medium it used. */
 export const useCreateBatch = () =>
-  useChange((b: SeedBatchInput) => apiFetch<BatchView>("/api/seed-batches", { method: "POST", json: b }));
+  useChange((b: SeedBatchInput) => apiFetch<BatchView>("/api/seed-batches", { method: "POST", json: b }), {
+    uses: true,
+  });
 export const useLogCount = (id: string) =>
   useChange((c: BatchCount) => apiFetch<BatchView>(`/api/seed-batches/${id}/counts`, { method: "POST", json: c }));
 export const useGraduate = (id: string) =>

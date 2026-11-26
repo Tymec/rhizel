@@ -14,14 +14,13 @@ import {
   useRestoreEquipment,
   useRetireEquipment,
 } from "../../api/gearQueries";
-import { usePlants, useRacks, useSystems, useVessels } from "../../api/queries";
+import { useLocations, usePlants, useRacks, useSystems, useVessels } from "../../api/queries";
 import { strings } from "../../strings";
 import { useToday } from "../care/careWords";
 import { DateField } from "../DateField";
-import { SelectField, TextArea, TextField } from "../fields";
+import { NumberField, num, SelectField, str, TextArea, TextField } from "../fields";
 import { errorText, SaveForm } from "../SaveForm";
 import { Sheet } from "../Sheet";
-import { Stepper } from "../Stepper";
 
 const S = strings.gear.equipment;
 
@@ -30,8 +29,10 @@ type Values = {
   name: string;
   kind: EquipmentKind;
   power: Power;
-  watts: number;
-  hours: number;
+  /** As typed; "" is none. */
+  watts: string;
+  hours: string;
+  room: string;
   /** "type:id" keys, in the order they were ticked. */
   serves: string[];
   rack: string;
@@ -39,23 +40,29 @@ type Values = {
   notes: string;
 };
 
-// Neutral starting points for the steppers; the grower sets the real numbers.
-const START_WATTS = 10;
-const START_HOURS = 12;
-
 const key = (type: ServeTarget, id: string) => `${type}:${id}`;
 const unkey = (k: string) => {
   const [type, id] = k.split(":") as [ServeTarget, string];
   return { type, id };
 };
 const sameSet = (a: string[], b: string[]) => a.length === b.length && a.every((x) => b.includes(x));
+/** Blank is fine; otherwise watts above 0, and hours above 0 and at most 24. */
+const okWatts = (s: string) => s.trim() === "" || (Number.isFinite(num(s)) && num(s)! > 0);
+const okHours = (s: string) => s.trim() === "" || (Number.isFinite(num(s)) && num(s)! > 0 && num(s)! <= 24);
+const valid = (v: Values) => v.name.trim() !== "" && (v.power === "none" || (okWatts(v.watts) && okHours(v.hours)));
 
-const fromEquipment = (today: string, e?: EquipmentView, preServe?: { type: ServeTarget; id: string }): Values => ({
+const fromEquipment = (
+  today: string,
+  room: string,
+  e?: EquipmentView,
+  preServe?: { type: ServeTarget; id: string },
+): Values => ({
   name: e?.name ?? "",
   kind: e?.kind ?? "light",
   power: e?.power === "none" ? "none" : "fixed",
-  watts: e?.watts ?? START_WATTS,
-  hours: e?.hours_per_day ?? START_HOURS,
+  watts: str(e?.watts),
+  hours: str(e?.hours_per_day),
+  room: e?.location_id ?? room,
   serves: e ? e.serves.map((s) => key(s.type, s.id)) : preServe ? [key(preServe.type, preServe.id)] : [],
   rack: e?.rack_id ?? "",
   since: e?.in_use_since ?? today,
@@ -127,24 +134,25 @@ function EquipmentForm({
   const create = useCreateEquipment();
   const patch = usePatchEquipment(equipment?.id ?? "");
   const today = useToday();
-  const racks = useRacks(locationId);
-  const options = useServeOptions(locationId, equipment);
-  const initial = fromEquipment(today, equipment, preServe);
+  const initial = fromEquipment(today, locationId, equipment, preServe);
   return (
     <SaveForm
       initial={initial}
       submitLabel={S.save}
-      canSubmit={(v) => v.name.trim() !== ""}
+      canSubmit={valid}
       onSaved={onDone}
       onSave={(v) => {
         const serves = v.serves.map(unkey);
+        const watts = num(v.watts) ?? null;
+        const hours = num(v.hours) ?? null;
         if (!equipment) {
           const body: EquipmentInput = {
             location_id: locationId,
             name: v.name.trim(),
             kind: v.kind,
             power: v.power,
-            ...(v.power === "fixed" ? { watts: v.watts, hours_per_day: v.hours } : {}),
+            ...(v.power === "fixed" && watts !== null ? { watts } : {}),
+            ...(v.power === "fixed" && hours !== null ? { hours_per_day: hours } : {}),
             serves,
             ...(v.rack ? { rack_id: v.rack } : {}),
             in_use_since: v.since,
@@ -153,6 +161,7 @@ function EquipmentForm({
           return create.mutateAsync(body);
         }
         const body: EquipmentPatch = {
+          ...(v.room !== initial.room ? { location_id: v.room } : {}),
           ...(v.name.trim() !== initial.name ? { name: v.name.trim() } : {}),
           ...(v.kind !== initial.kind ? { kind: v.kind } : {}),
           ...(v.power !== initial.power ? { power: v.power } : {}),
@@ -161,8 +170,8 @@ function EquipmentForm({
               ? { watts: null, hours_per_day: null }
               : {}
             : {
-                ...(v.watts !== initial.watts || v.power !== initial.power ? { watts: v.watts } : {}),
-                ...(v.hours !== initial.hours || v.power !== initial.power ? { hours_per_day: v.hours } : {}),
+                ...(v.watts.trim() !== initial.watts || v.power !== initial.power ? { watts } : {}),
+                ...(v.hours.trim() !== initial.hours || v.power !== initial.power ? { hours_per_day: hours } : {}),
               }),
           ...(!sameSet(v.serves, initial.serves) ? { serves } : {}),
           ...(v.rack !== initial.rack ? { rack_id: v.rack || null } : {}),
@@ -171,87 +180,120 @@ function EquipmentForm({
         };
         return patch.mutateAsync(body);
       }}
-      render={(v, set) => (
-        <>
-          <TextField label={S.name} value={v.name} onChange={(name) => set({ ...v, name })} />
-          <Chips
-            label={S.kind}
-            value={v.kind}
-            options={EQUIPMENT_KINDS.map((k) => ({ value: k, label: strings.gear.kinds[k] }))}
-            onChange={(kind) => set({ ...v, kind })}
-          />
-          {v.power === "fixed" && (
-            <div className="gear-two">
-              <Stepper
-                id="equipment-watts"
-                label={S.wattsField}
-                value={v.watts}
-                onChange={(watts) => set({ ...v, watts })}
-                step={1}
-                min={1}
-                max={100000}
-                unit=" W"
-                quick={[-10, 10]}
-              />
-              <Stepper
-                id="equipment-hours"
-                label={S.hoursField}
-                value={v.hours}
-                onChange={(hours) => set({ ...v, hours })}
-                step={0.5}
-                min={0.5}
-                max={24}
-                unit=" h"
-                decimals={1}
-              />
-            </div>
-          )}
-          <fieldset className="field gear-checks">
-            <legend className="field-label">{S.servesField}</legend>
-            {options.length === 0 && <p className="muted small">{S.servesNone}</p>}
-            {options.map((o) => (
-              <label key={o.k} className="gear-check">
-                <input
-                  type="checkbox"
-                  checked={v.serves.includes(o.k)}
-                  onChange={(e) =>
-                    set({ ...v, serves: e.target.checked ? [...v.serves, o.k] : v.serves.filter((x) => x !== o.k) })
-                  }
-                />
-                <span>{o.name}</span>
-              </label>
-            ))}
-          </fieldset>
-          {(racks.data?.length ?? 0) > 0 && (
-            <SelectField label={S.rack} value={v.rack} onChange={(rack) => set({ ...v, rack })}>
-              <option value="">{S.noRack}</option>
-              {racks.data!.map((r) => (
-                <option key={r.id} value={r.id}>
-                  {r.name}
-                </option>
-              ))}
-            </SelectField>
-          )}
-          <DateField label={S.since} value={v.since} today={today} onChange={(since) => set({ ...v, since })} />
-          <details className="gear-fold">
-            <summary>{v.power === "fixed" ? S.powerFixed : S.powerNone}</summary>
-            <Chips
-              label={S.powerFold}
-              value={v.power}
-              options={[
-                { value: "fixed", label: S.powerFixed },
-                { value: "none", label: S.powerNone },
-              ]}
-              onChange={(power) => set({ ...v, power })}
-            />
-          </details>
-          <details className="gear-fold" open={initial.notes !== ""}>
-            <summary>{S.notes}</summary>
-            <TextArea label={S.notes} value={v.notes} onChange={(notes) => set({ ...v, notes })} />
-          </details>
-        </>
-      )}
+      render={(v, set) => <Fields v={v} set={set} equipment={equipment} today={today} initial={initial} />}
     />
+  );
+}
+
+/** The sheet's fields; racks and what it can serve follow the room picked. */
+function Fields({
+  v,
+  set,
+  equipment,
+  today,
+  initial,
+}: {
+  v: Values;
+  set: (v: Values) => void;
+  equipment?: EquipmentView;
+  today: string;
+  initial: Values;
+}) {
+  const rooms = useLocations();
+  const racks = useRacks(v.room);
+  // In another room, what it serves now isn't on offer: the move drops it.
+  const options = useServeOptions(v.room, v.room === equipment?.location_id ? equipment : undefined);
+  return (
+    <>
+      <TextField label={S.name} value={v.name} onChange={(name) => set({ ...v, name })} />
+      <Chips
+        label={S.kind}
+        value={v.kind}
+        options={EQUIPMENT_KINDS.map((k) => ({ value: k, label: strings.gear.kinds[k] }))}
+        onChange={(kind) => set({ ...v, kind })}
+      />
+      {v.power === "fixed" && (
+        <div className="gear-two">
+          <NumberField
+            label={S.wattsField}
+            unit="W"
+            decimal
+            value={v.watts}
+            onChange={(watts) => set({ ...v, watts })}
+          />
+          <NumberField
+            label={S.hoursField}
+            unit="h/day"
+            decimal
+            value={v.hours}
+            onChange={(hours) => set({ ...v, hours })}
+          />
+        </div>
+      )}
+      {equipment && (rooms.data?.length ?? 0) > 1 && (
+        <SelectField
+          label={S.room}
+          value={v.room}
+          onChange={(room) =>
+            // A rack and serves belong to a room: moving starts them over (back home brings them back).
+            set(
+              room === initial.room
+                ? { ...v, room, rack: initial.rack, serves: initial.serves }
+                : { ...v, room, rack: "", serves: [] },
+            )
+          }
+        >
+          {rooms.data!.map((r) => (
+            <option key={r.id} value={r.id}>
+              {r.name}
+            </option>
+          ))}
+        </SelectField>
+      )}
+      <fieldset className="field gear-checks">
+        <legend className="field-label">{S.servesField}</legend>
+        {options.length === 0 && <p className="muted small">{S.servesNone}</p>}
+        {options.map((o) => (
+          <label key={o.k} className="gear-check">
+            <input
+              type="checkbox"
+              checked={v.serves.includes(o.k)}
+              onChange={(e) =>
+                set({ ...v, serves: e.target.checked ? [...v.serves, o.k] : v.serves.filter((x) => x !== o.k) })
+              }
+            />
+            <span>{o.name}</span>
+          </label>
+        ))}
+      </fieldset>
+      {(racks.data?.length ?? 0) > 0 && (
+        <SelectField label={S.rack} value={v.rack} onChange={(rack) => set({ ...v, rack })}>
+          <option value="">{S.noRack}</option>
+          {racks.data!.map((r) => (
+            <option key={r.id} value={r.id}>
+              {r.name}
+            </option>
+          ))}
+        </SelectField>
+      )}
+      <DateField label={S.since} value={v.since} today={today} onChange={(since) => set({ ...v, since })} />
+      <details className="gear-fold">
+        <summary>{v.power === "fixed" ? S.powerFixed : S.powerNone}</summary>
+        <Chips
+          label={S.powerFold}
+          value={v.power}
+          options={[
+            { value: "fixed", label: S.powerFixed },
+            { value: "none", label: S.powerNone },
+          ]}
+          onChange={(power) => set({ ...v, power })}
+        />
+      </details>
+      <details className="gear-fold" open={initial.notes !== ""}>
+        <summary>{S.notes}</summary>
+        <TextArea label={S.notes} value={v.notes} onChange={(notes) => set({ ...v, notes })} />
+      </details>
+    </>
   );
 }
 
@@ -321,7 +363,7 @@ export function EquipmentSheet({
   preServe?: { type: ServeTarget; id: string };
 }) {
   return (
-    <Sheet open={open} title={equipment ? S.editTitle : S.addTitle} sub={roomName} onClose={onClose}>
+    <Sheet open={open} title={equipment ? S.editTitle : S.add} sub={roomName} onClose={onClose}>
       {open && (
         <>
           <EquipmentForm locationId={locationId} equipment={equipment} preServe={preServe} onDone={onClose} />

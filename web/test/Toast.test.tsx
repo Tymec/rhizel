@@ -51,4 +51,18 @@ describe("Toast action", () => {
     await userEvent.click(screen.getByRole("button", { name: "What you used" }));
     expect(run).toHaveBeenCalledTimes(1);
   });
+
+  it("with an action the text wraps instead of being cut off", async () => {
+    await open(vi.fn(), { label: "What you used", run: vi.fn() });
+    const text = screen.getByText("Logged");
+    expect(text).not.toHaveClass("ellipsis");
+    expect(text.closest(".toast")).toHaveClass("toast-two");
+  });
+
+  it("an Undo-only toast keeps its one line", async () => {
+    await open(vi.fn());
+    const text = screen.getByText("Logged");
+    expect(text).toHaveClass("ellipsis");
+    expect(text.closest(".toast")).not.toHaveClass("toast-two");
+  });
 });

@@ -140,19 +140,23 @@ export function useSystem(id: string, enabled = true) {
 }
 
 /** Every system mutation returns the fresh SystemView: store it and refresh the lists. */
-function useSystemMutation<A>(fn: (arg: A) => Promise<SystemView>) {
+function useSystemMutation<A>(fn: (arg: A) => Promise<SystemView>, { uses = false } = {}) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: fn,
     onSuccess: (view) => {
       qc.setQueryData(keys.system(view.id), view);
       void qc.invalidateQueries({ queryKey: ["systems", "list"] });
+      if (uses) invalidateUses(qc);
     },
   });
 }
 
+/** A new system can carry what it was set up with. */
 export const useCreateSystem = () =>
-  useSystemMutation((body: SystemInput) => apiFetch<SystemView>("/api/systems", { method: "POST", json: body }));
+  useSystemMutation((body: SystemInput) => apiFetch<SystemView>("/api/systems", { method: "POST", json: body }), {
+    uses: true,
+  });
 
 export const usePatchSystem = (id: string) =>
   useSystemMutation((body: SystemPatch) => apiFetch<SystemView>(`/api/systems/${id}`, { method: "PATCH", json: body }));
@@ -181,6 +185,11 @@ export function useVessels(q: { location_id?: string; include_archived?: string 
 }
 
 /** After anything that moves plants: lists of plants, vessels (counts) and systems change. */
+/** A write that can carry uses (a care log, a treatment, a new system, a sowing): % left and the last-used lists. */
+export function invalidateUses(qc: ReturnType<typeof useQueryClient>) {
+  for (const k of ["products", "uses"]) void qc.invalidateQueries({ queryKey: [k] });
+}
+
 export function invalidatePlaces(qc: ReturnType<typeof useQueryClient>) {
   for (const k of ["plants", "vessels", "systems"]) void qc.invalidateQueries({ queryKey: [k] });
 }

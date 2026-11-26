@@ -38,8 +38,8 @@ export function Room() {
   const systems = useSystems({ location_id: locationId });
   const createRack = useCreateRack();
   const vessels = useVessels({ location_id: locationId });
-  // Same query as the card, so it is fetched once; retired equipment also keeps the room from being deleted.
   const wide = useWide();
+  // Same query as the card, so it is fetched once; retired equipment also keeps the room from being deleted.
   const equipment = useEquipment({ location_id: locationId, include_retired: true });
 
   if (!room.data) return room.error ? <p className="page muted">{errorText(room.error)}</p> : <Skeleton kind="page" />;

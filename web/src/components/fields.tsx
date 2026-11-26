@@ -9,6 +9,7 @@ export function TextField({
   onChange,
   type = "text",
   invalid,
+  unit,
   ...rest
 }: Base & {
   value: string;
@@ -19,8 +20,11 @@ export function TextField({
   inputMode?: "decimal" | "numeric";
   autoFocus?: boolean;
   placeholder?: string;
+  /** Shown after the box ("W", "h/day"). */
+  unit?: string;
 }) {
   const id = useId();
+  const input = <input id={id} type={type} value={value} onChange={(e) => onChange(e.target.value)} {...rest} />;
   return (
     <div className="field">
       <label htmlFor={id}>{label}</label>
@@ -38,11 +42,22 @@ export function TextField({
           {hint}
         </small>
       )}
+      {unit ? (
+        <div className="field-unit">
+          {input}
+          <span className="muted">{unit}</span>
+        </div>
+      ) : (
+        input
+      )}
+      {hint && <small className="muted">{hint}</small>}
     </div>
   );
 }
 
-export function NumberField(props: Base & { value: string; onChange: (v: string) => void; decimal?: boolean }) {
+export function NumberField(
+  props: Base & { value: string; onChange: (v: string) => void; decimal?: boolean; unit?: string },
+) {
   const { decimal, ...rest } = props;
   return <TextField {...rest} type="text" inputMode={decimal ? "decimal" : "numeric"} />;
 }

@@ -20,7 +20,7 @@ import type {
 import { type QueryClient, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { isQueued, type Queued, queuedNoteFor, sendOrQueue } from "../offline/queue";
 import { apiFetch, serverNow } from "./client";
-import { invalidatePlaces, keys } from "./queries";
+import { invalidatePlaces, invalidateUses, keys } from "./queries";
 
 export type Harvest = HarvestView;
 export type HealthIssue = HealthIssueView;
@@ -135,7 +135,11 @@ export function useAddTreatment(id: string) {
       note?: string;
       uses?: { product_id: string; amount: number }[];
     }) => apiFetch<{ id: string }>(`${base(id)}/health-issues/${issueId}/treatments`, { method: "POST", json: input }),
-    onSettled: () => refresh(qc, id),
+    onSettled: () => {
+      refresh(qc, id);
+      // It can carry what was used.
+      invalidateUses(qc);
+    },
   });
 }
 

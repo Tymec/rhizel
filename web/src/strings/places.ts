@@ -27,7 +27,7 @@ export const places = {
     deleteRoomAsk: (name: string) => `Delete “${name}”? This can't be undone.`,
     deleteRoomConfirm: "Delete for good",
     deleteRoomBlocked:
-      "Only an empty room can be deleted. Move its systems and vessels to another room first (Edit on each one), and remove its equipment.",
+      "Only an empty room can be deleted. Move its systems and vessels to another room first (Edit on each one), and move its equipment to another room or delete it.",
     vessels: "Propagation",
     saveRoom: "Save room",
     summary: (rooms: number, systems: number, vessels: number, plants: number) =>

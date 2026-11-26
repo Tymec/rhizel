@@ -1,5 +1,6 @@
 import {
   type CareKind,
+  doseAtLitres,
   NUTRIENT_CARE_KINDS,
   ONE_TAP_KINDS,
   type ProductRole,
@@ -70,18 +71,18 @@ export function useUsePrefill({
   roles: readonly ProductRole[];
   litres?: number;
   enabled?: boolean;
-}): { prefill?: Prefill; recent: UseView[]; doseLitres?: number; refreshing: boolean } {
+}): { prefill?: Prefill; recent: UseView[]; doseLitres?: number } {
   const products = useProducts({ include_archived: true });
   const on = enabled && !!scope && (products.data?.length ?? 0) > 0;
   const uses = useUses(scope ?? { type: "system", id: "" }, on);
   const nutrient = !!kind && NUTRIENT_CARE_KINDS.includes(kind);
   const careScope = scope && scope.type !== "batch" ? { type: scope.type, id: scope.id } : undefined;
-  const dose = useDose(careScope ?? { type: "system", id: "" }, litres, on && nutrient && !!careScope);
+  const dose = useDose(careScope ?? { type: "system", id: "" }, on && nutrient && !!careScope);
   const recent = uses.data ?? [];
   const all = products.data ?? [];
   let prefill: Prefill | undefined;
   if (nutrient && dose.data) {
-    const d = dose.data;
+    const d = litres !== undefined ? doseAtLitres(dose.data, litres) : dose.data;
     const per = d.items
       .filter((i) => i.per_l !== null)
       .map((i) => `${i.name} ${i.per_l} ${unitOf(all.find((p) => p.id === i.product_id))}/L`)
@@ -102,8 +103,7 @@ export function useUsePrefill({
         how: U.lastTimeOn(U.where[scope.type], amountText(last.amount, last.unit)),
       };
   }
-  // `refreshing`: the dose shown is for the previous litres while the new one loads.
-  return { prefill, recent, doseLitres: dose.data?.litres, refreshing: dose.isPlaceholderData };
+  return { prefill, recent, doseLitres: dose.data?.litres };
 }
 
 /** − / + in steps that suit the amount: tenths for a few ml of pH down, fives for a big dose. */
@@ -165,6 +165,7 @@ export function UsageSection({
   litres,
   recent = [],
   folded = true,
+  heading = true,
 }: {
   roles: readonly ProductRole[];
   value: UseRow[];
@@ -176,6 +177,8 @@ export function UsageSection({
   recent?: readonly UseView[];
   /** Start as the one line when there's nothing in it (inside a log's sheet); the sheet of its own starts open. */
   folded?: boolean;
+  /** "What you used" above the rows; off where the sheet's title already says it. */
+  heading?: boolean;
 }) {
   const products = useProducts({ include_archived: true });
   const [open, setOpen] = useState(false);
@@ -215,7 +218,7 @@ export function UsageSection({
 
   return (
     <section className="use-section" aria-label={U.title}>
-      <div className="field-label">{U.title}</div>
+      {heading && <div className="field-label">{U.title}</div>}
       {litres && (
         <Stepper
           id="use-litres"

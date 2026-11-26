@@ -32,7 +32,6 @@ const KINDS: Record<EquipmentKind, string> = {
 };
 const UNITS: Record<ProductUnit, string> = { ml: "ml", l: "l", g: "g", kg: "kg", pcs: "pcs" };
 const small = (u: ProductUnit) => (u === "pcs" ? "pcs" : u === "l" || u === "ml" ? "ml" : "g");
-const lineName = (u: ProductUnit) => (u === "pcs" ? "pieces" : UNITS[u]);
 
 type Left = { left_pct: number; left_pcs: number | null };
 const leftPct = (n: number) => `About ${n}% left`;
@@ -47,7 +46,6 @@ const leftInline = (p: Left) =>
 export const gear = {
   gear: {
     shelf: {
-      tab: "Shelf",
       tabs: { rooms: "Rooms", shelf: "Shelf" },
       add: "Add product",
       empty: "Bottles, bags and media you use. Add one to log what you use and get doses worked out.",
@@ -60,7 +58,6 @@ export const gear = {
     roles: ROLES,
     role: ROLE_ONE,
     units: UNITS,
-    unitName: lineName,
     kinds: KINDS,
     left: {
       pct: leftPct,
@@ -97,10 +94,7 @@ export const gear = {
       delete: "Delete product",
       deleteAsk: (name: string) => `Delete ${name}? This can't be undone.`,
       deleteConfirm: "Delete",
-      deleteUnused: "Only products nobody has used can be deleted.",
       finishedNote: "Finished",
-      use: (day: string, where: string, amount: string, log?: string) =>
-        [day, [log, where].filter(Boolean).join(" · "), amount].filter(Boolean).join(" · "),
     },
     form: {
       addTitle: "Add product",
@@ -119,9 +113,6 @@ export const gear = {
       save: "Save product",
     },
     equipment: {
-      title: "Equipment",
-      add: "Add equipment",
-      addTitle: "Add equipment",
       editTitle: "Edit equipment",
       none: "No equipment yet",
       line: (name: string, kind: string, power: string) => [name, kind, power].filter(Boolean).join(" · "),
@@ -134,11 +125,11 @@ export const gear = {
       alsoOver: (names: string[]) => `also over ${names.join(", ")}`,
       total: (n: number, w: number) => `${count(n, "thing")} · ${w} W`,
       stopped: (n: number) => `Stopped using (${n})`,
-      hideStopped: "Hide stopped",
       name: "Name",
       kind: "What it is",
       wattsField: "Watts",
       hoursField: "Hours per day",
+      room: "Room",
       rack: "Rack (optional)",
       noRack: "Not on a rack",
       servesField: "What it serves",
@@ -155,7 +146,7 @@ export const gear = {
       deleteAsk: (name: string) => `Delete ${name}? This can't be undone.`,
       deleteConfirm: "Delete",
       card: "Equipment",
-      cardAdd: "Add equipment",
+      add: "Add equipment",
     },
     used: {
       title: "What you used",

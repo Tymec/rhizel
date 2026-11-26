@@ -26,6 +26,8 @@ export function Vessel() {
   const plants = usePlants({ vessel_id: id });
   const species = useSpeciesList();
   const iconOf = useSpeciesIcons();
+  // The room's name is the equipment sheet's sub line.
+  const rooms = useLocations();
   const patch = useSingleFlight(usePatchVessel(id));
   const toast = useToast();
   const [sheet, setSheet] = useState<"batch" | "photo" | "edit" | null>(null);
@@ -84,6 +86,7 @@ export function Vessel() {
         variant="scope"
         scope={{ type: "vessel", id: v.id }}
         locationId={v.location_id}
+        roomName={rooms.data?.find((r) => r.id === v.location_id)?.name}
         retired={!active}
       />
       {patch.error && (

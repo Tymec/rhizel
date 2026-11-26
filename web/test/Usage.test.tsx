@@ -1,5 +1,6 @@
 import type { TimelineEvent, VesselView } from "@rhizel/shared";
 import { addDays } from "@rhizel/shared";
+import { onlineManager } from "@tanstack/react-query";
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -110,24 +111,38 @@ describe("what you used on a reservoir change", () => {
     );
   });
 
-  it("Save waits while new litres fetch a new dose", async () => {
-    let release: (v: unknown) => void = () => {};
-    tiles(["reservoir_change"], {
-      "GET /api/dose": (_: unknown, url: URL) =>
-        url.searchParams.get("litres") === "18.5" ? new Promise((r) => (release = r)) : dose,
+  it("offline, new litres work the amounts out from the cached dose and Save stays on", async () => {
+    const calls = tiles(["reservoir_change"], {
+      "GET /api/dose": {
+        litres: 18,
+        stage: null,
+        items: [
+          { product_id: A, name: "Part A", amount: 36, per_l: 2, from: "per_l" },
+          { product_id: B, name: "Part B", amount: 40, per_l: null, from: "last" },
+        ],
+      },
     });
     await userEvent.click(await tile(strings.careKinds.reservoir_change!));
     const dialog = await screen.findByRole("dialog");
     await waitFor(() => expect(within(dialog).getByTestId("stepper-litres-value")).toHaveTextContent("18.0"));
-    await within(dialog).findByRole("group", { name: "Part A" });
-    const saveButton = within(dialog).getByRole("button", {
-      name: strings.care.save(strings.careKinds.reservoir_change!),
-    });
-    await userEvent.click(within(dialog).getByRole("button", { name: `More ${strings.care.litres}` }));
-    await waitFor(() => expect(saveButton).toBeDisabled());
-    act(() => release({ ...dose, litres: 18.5, items: dose.items.map((i) => ({ ...i, amount: 41 })) }));
-    await waitFor(() => expect(saveButton).toBeEnabled());
-    expect(within(dialog).getByRole("group", { name: "Part A" })).toHaveTextContent("41 ml");
+    expect(await within(dialog).findByRole("group", { name: "Part A" })).toHaveTextContent("36 ml");
+    const doses = () => calls.filter((c) => c.path === "/api/dose").length;
+    const before = doses();
+    onlineManager.setOnline(false);
+    try {
+      await userEvent.click(within(dialog).getByRole("button", { name: `More ${strings.care.litres}` }));
+      await waitFor(() => expect(within(dialog).getByRole("group", { name: "Part A" })).toHaveTextContent("37 ml"));
+      // Last time's amount doesn't scale.
+      expect(within(dialog).getByRole("group", { name: "Part B" })).toHaveTextContent("40 ml");
+      expect(within(dialog).getByText(/Dose × 18\.5 L/)).toBeInTheDocument();
+      expect(
+        within(dialog).getByRole("button", { name: strings.care.save(strings.careKinds.reservoir_change!) }),
+      ).toBeEnabled();
+      // Litres aren't in the query: one dose per scope, worked out here.
+      expect(doses()).toBe(before);
+    } finally {
+      onlineManager.setOnline(true);
+    }
   });
 
   it("a removed row is left out", async () => {
@@ -172,14 +187,17 @@ describe("pH adjust", () => {
     expect(posted(calls)?.uses).toBeUndefined();
   });
 
-  it("the amount is in the picked product's small unit", async () => {
-    tiles(["ph_adjust"], {
+  it("the amount is in the picked product's small unit, and grams aren't stored as ml", async () => {
+    const calls = tiles(["ph_adjust"], {
       "GET /api/products": [product({ id: D, name: "pH Down powder", product_role: "ph_down", unit: "kg" })],
     });
     await userEvent.click(await tile(strings.careKinds.ph_adjust!));
     const dialog = await screen.findByRole("dialog");
     await userEvent.selectOptions(await within(dialog).findByRole("combobox", { name: strings.care.product }), D);
     expect(within(dialog).getByTestId("stepper-ml-value")).toHaveTextContent("1.0g");
+    await save(dialog, "ph_adjust");
+    await waitFor(() => expect(posted(calls)?.uses).toEqual([{ product_id: D, amount: 1 }]));
+    expect(posted(calls)!.data).not.toHaveProperty("ml");
   });
 
   it("text typed before the shelf arrives is kept: the box stays and the text is saved", async () => {
@@ -261,6 +279,9 @@ describe("one-tap kinds", () => {
     const dialog = await screen.findByRole("dialog", { name: U.title });
     expect(await within(dialog).findByRole("group", { name: "HOCl" })).toHaveTextContent("20 ml");
     expect(within(dialog).getByText(U.lastTimeOn("system", "20 ml"))).toBeInTheDocument();
+    // The sheet's title says it; the section doesn't say it again.
+    expect(within(dialog).getAllByText(U.title)).toHaveLength(1);
+    expect(within(dialog).getByRole("region", { name: U.title })).toBeInTheDocument();
     await userEvent.click(within(dialog).getByRole("button", { name: U.save }));
     await waitFor(() =>
       expect(calls.find((c) => c.method === "PUT")?.body).toEqual({

@@ -13,7 +13,7 @@ import type {
   UseTarget,
   UseView,
 } from "@rhizel/shared";
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { invalidateCare } from "./careQueries";
 import { apiFetch } from "./client";
 
@@ -26,7 +26,7 @@ const gk = {
   product: (id: string) => ["products", "one", id] as const,
   equipment: (q: EquipmentFilter) => ["equipment", "list", q] as const,
   uses: (t: UseTargetRef) => ["uses", t.type, t.id] as const,
-  dose: (s: CareScope, litres: number | undefined) => ["dose", s.type, s.id, litres ?? null] as const,
+  dose: (s: CareScope) => ["dose", s.type, s.id] as const,
 };
 
 const qs = (q: Record<string, string | number | boolean | undefined>) => {
@@ -119,20 +119,20 @@ export function useSetLogUses() {
   return useMutation({
     mutationFn: (input: UseSetInput) => apiFetch<UseView[]>("/api/uses", { method: "PUT", json: input }),
     onSettled: () => {
-      void qc.invalidateQueries({ queryKey: ["products"] });
-      void qc.invalidateQueries({ queryKey: ["uses"] });
       void qc.invalidateQueries({ queryKey: ["timeline"] });
+      // Products and uses too.
       invalidateCare(qc, { tasks: false });
     },
   });
 }
 
-/** The dose prefill for a care scope; `litres` overrides the reservoir's volume. */
-export const useDose = (scope: CareScope, litres: number | undefined, enabled = true) =>
+/**
+ * The dose prefill for a care scope at its own litres (the reservoir's volume). Other litres are worked out in the
+ * app with `doseAtLitres`, so stepping them needs no refetch and works offline.
+ */
+export const useDose = (scope: CareScope, enabled = true) =>
   useQuery({
-    queryKey: gk.dose(scope, litres),
-    queryFn: () => apiFetch<DoseSuggestion>(`/api/dose${qs({ scope_type: scope.type, scope_id: scope.id, litres })}`),
+    queryKey: gk.dose(scope),
+    queryFn: () => apiFetch<DoseSuggestion>(`/api/dose${qs({ scope_type: scope.type, scope_id: scope.id })}`),
     enabled,
-    // Stepping the litres refetches; the rows keep the last amounts meanwhile instead of blinking empty.
-    placeholderData: keepPreviousData,
   });

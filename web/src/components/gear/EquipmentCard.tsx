@@ -74,7 +74,7 @@ export function EquipmentCard(props: Props) {
       ))}
       {!readOnly && (
         <button type="button" className="button-soft" onClick={() => openSheet()}>
-          {S.cardAdd}
+          {S.add}
         </button>
       )}
       {!scope && stopped.length > 0 && (

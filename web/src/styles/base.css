@@ -198,6 +198,19 @@ textarea {
   border-radius: 8px;
   width: 100%;
 }
+/* A box with its unit after it ("45 W"); the box takes what's left, so two fit side by side on a phone. */
+.field-unit {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.field-unit input {
+  flex: 1;
+  min-width: 0;
+}
+.field-unit > span {
+  white-space: nowrap;
+}
 .form-actions {
   display: flex;
   gap: 0.5rem;

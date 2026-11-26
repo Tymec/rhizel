@@ -493,6 +493,19 @@
   opacity: 1;
   pointer-events: auto;
 }
+.toast-two {
+  flex-wrap: wrap;
+  border-radius: 18px;
+  row-gap: 6px;
+  padding: 10px 8px 8px 16px;
+}
+.toast-two > span {
+  flex: 1 0 100%;
+  white-space: normal;
+}
+.toast-two > button:first-of-type {
+  margin-left: auto;
+}
 .toast button {
   flex: none;
   border: 0;

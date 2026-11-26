@@ -140,8 +140,6 @@ function CareForm({
   const phProduct = picked ?? lastPh?.product_id ?? "";
   const phUnit = smallUnit(onShelf.find((p) => p.id === phProduct)?.unit ?? "ml");
   const mlValue = ml ?? (phPicker && lastPh && lastPh.product_id === phProduct ? lastPh.amount : 1);
-  // Stepping the litres refetches the dose: untouched rows would post the old amounts until it lands.
-  const doseCatchingUp = nutrient && ownUses === null && usage.refreshing;
 
   const save = async () => {
     if (saving) return;
@@ -166,10 +164,12 @@ function CareForm({
         adjustMetric === "ph" ? (["ph_before", "ph_after"] as const) : (["ec_before", "ec_after"] as const);
       // From the shelf, the product is a use; typed, it stays the entry's text as before.
       const typed = !phPicker && !ecFromShelf && product.trim();
+      // A shelf product's amount is its use row; `ml` only says it again when that amount is in ml.
+      const usedFromShelf = phPicker && phProduct !== "";
       v = {
         data: {
           ...(typed && { product: typed }),
-          ml: mlValue,
+          ...(!(usedFromShelf && phUnit !== "ml") && { ml: mlValue }),
           [b]: before ?? metricValue(adjustMetric),
           ...(after !== null && { [a]: after }),
         },
@@ -312,7 +312,7 @@ function CareForm({
       <button
         type="button"
         className="button-main"
-        disabled={saving || doseCatchingUp || (kind === "reading" && !on.ph && !on.ec && !on.water_c)}
+        disabled={saving || (kind === "reading" && !on.ph && !on.ec && !on.water_c)}
         onClick={save}
       >
         {strings.care.save(label)}
