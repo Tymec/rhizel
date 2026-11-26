@@ -9,7 +9,7 @@ import { AddPlant } from "../src/pages/AddPlant";
 import { Propagation } from "../src/pages/Propagation";
 import { NewSpecies } from "../src/pages/Species";
 import { strings } from "../src/strings";
-import { endDetour } from "../src/wishDetour";
+import { endDetour, handSpecies, startDetour } from "../src/wishDetour";
 import { packet, plant, ROOM, species, system, vessel, wish } from "./fixtures";
 import { httpError, mockApi, renderAt } from "./render";
 
@@ -415,6 +415,44 @@ describe("The new-species detour, end to end", () => {
     await act(() => router.navigate(-1));
     expect(router.state.location.pathname).toBe("/propagation");
     expect(router.state.location.search).toBe("?tab=wishlist");
+  });
+
+  // A memory router's first entry has the key "default".
+  it("a detour record applies to its own wish on its own history entry only", async () => {
+    const OTHER = "77777777-7777-4777-8777-000000000099";
+    setup(figgy);
+    startDetour({ key: "default", wishId: OTHER, form: "plant" });
+    const one = renderAt(<AddPlant />, { path: "/plants/new", url: `/plants/new?wish=${W}` });
+    expect(await screen.findByLabelText(strings.plants.species)).toHaveValue("");
+    one.unmount();
+
+    startDetour({ key: "some-other-entry", wishId: W, form: "plant" });
+    handSpecies("monstera-deliciosa");
+    const two = renderAt(<AddPlant />, { path: "/plants/new", url: `/plants/new?wish=${W}` });
+    expect(await screen.findByLabelText(strings.plants.species)).toHaveValue("");
+    two.unmount();
+
+    // The control: the right wish on the right entry does pick it.
+    startDetour({ key: "default", wishId: W, form: "plant" });
+    handSpecies("monstera-deliciosa");
+    renderAt(<AddPlant />, { path: "/plants/new", url: `/plants/new?wish=${W}` });
+    expect(await screen.findByLabelText(strings.plants.species)).toHaveValue("monstera-deliciosa");
+  });
+
+  it("a stale packet record for another entry or a plant form doesn't open the packet sheet", async () => {
+    setup(passion);
+    startDetour({ key: "some-other-entry", wishId: W, form: "packet" });
+    handSpecies("monstera-deliciosa");
+    const one = wishlist();
+    await screen.findByText("Passion fruit");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    one.unmount();
+
+    startDetour({ key: "default", wishId: W, form: "plant" });
+    handSpecies("monstera-deliciosa");
+    wishlist();
+    await screen.findByText("Passion fruit");
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 
   it("after the packet detour, one Back leaves the wishlist for the page before it", async () => {

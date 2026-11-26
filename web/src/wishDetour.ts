@@ -24,12 +24,14 @@ export const isDetour = (state: unknown): boolean =>
 const KEY = "rhizel.wishDetour";
 let memory: Detour | null = null;
 
+/** The in-memory copy first (a storage write may have failed, e.g. quota); storage after a reload. */
 function read(): Detour | null {
+  if (memory) return memory;
   try {
     const raw = sessionStorage.getItem(KEY);
     return raw ? (JSON.parse(raw) as Detour) : null;
   } catch {
-    return memory;
+    return null;
   }
 }
 
