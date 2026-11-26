@@ -36,7 +36,7 @@ calculator for reservoir changes, and a record of what went into each system.
 
 Roles, the role list and where each shows up, % left as information only, one usage mechanism for liquids and
 solids, the dose calculator, pH down / sanitiser typed as you go, no Part A / B role, light groups and plugs
-wait for M3, no price fields. See `handoff-gear.md` (local) for the full list. The table below is the owner's.
+wait for M3, no price fields. The table below is the owner's.
 
 | Role | Examples | Where it's offered |
 |---|---|---|
@@ -156,6 +156,7 @@ Mockups (phone + PC, same pass) go with this doc. Plain labels throughout; Focus
   (optional), serves (checkboxes of the room's systems, vessels and plants not in a system), in use since,
   notes. "How its power is counted" folded: Watts × hours (default) / Doesn't use power. Metered isn't offered
   until M3.
+- The edit sheet also has **Room**: moving it clears the rack and drops what it served in the old room.
 - Retired equipment: "Stopped using (2)", folded.
 
 ### System and Vessel pages › Equipment
@@ -212,11 +213,11 @@ offers **What you used** to add or change them.
 
 - Read: `list_equipment` (by room / system), `list_products` (incl. % left), `get_product` (containers, recent
   uses), `suggest_dose` (scope + litres → amounts and how). `find` also finds products and equipment.
-- Write: `add_equipment`, `update_equipment` (incl. serves), `retire_equipment`; `add_product`, `update_product`,
+- Write: `add_equipment`, `update_equipment` (incl. serves and moving rooms); `add_product`, `update_product`,
   `open_new_container`, `archive_product`, `restore_product`; `log_usage` (product, amount, target, optional
   log id).
 - `log_care`, `add_treatment`, `create_system` and `sow_batch` take `uses`.
-- Asked through elicitation: `delete_equipment`, `delete_product` (unused only), `delete_usage`.
+- Asked through elicitation: `retire_equipment`, `delete_equipment`, `delete_product` (unused only), `delete_usage`.
 
 ## Spec updates
 
