@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { CANDIDATES, contrast, pickMarkColors, themeMarkColors } from "../src/feedback/markColor";
 
 const minC = (c: string, bg: string, ac: string) => Math.min(contrast(c, bg), contrast(c, ac));
@@ -22,6 +22,10 @@ describe("pickMarkColors", () => {
 });
 
 describe("themeMarkColors", () => {
+  afterEach(() => {
+    document.documentElement.style.removeProperty("--bg");
+    document.documentElement.style.removeProperty("--accent");
+  });
   it("reads the css variables, trimmed", () => {
     document.documentElement.style.setProperty("--bg", " #f3f5f1 ");
     document.documentElement.style.setProperty("--accent", "#2f6b4f");
@@ -29,6 +33,11 @@ describe("themeMarkColors", () => {
   });
   it("falls back to dark for non-hex values", () => {
     document.documentElement.style.setProperty("--bg", "rebeccapurple");
+    expect(themeMarkColors()).toEqual(pickMarkColors("#0f1210", "#7dbb98"));
+  });
+  it("falls back to dark when only --accent is invalid", () => {
+    document.documentElement.style.setProperty("--bg", "#f3f5f1");
+    document.documentElement.style.setProperty("--accent", "teal");
     expect(themeMarkColors()).toEqual(pickMarkColors("#0f1210", "#7dbb98"));
   });
 });

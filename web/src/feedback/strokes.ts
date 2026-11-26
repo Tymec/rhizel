@@ -54,7 +54,7 @@ function penPath(ctx: CanvasRenderingContext2D, pts: Point[]): void {
   ctx.lineTo(last.x, last.y);
 }
 
-function drawPass(ctx: CanvasRenderingContext2D, marks: Mark[], color: string, w: number): void {
+function drawPass(ctx: CanvasRenderingContext2D, marks: Mark[], color: string, w: number, headWidth: number): void {
   ctx.strokeStyle = color;
   ctx.fillStyle = color;
   ctx.lineWidth = w;
@@ -66,10 +66,11 @@ function drawPass(ctx: CanvasRenderingContext2D, marks: Mark[], color: string, w
       ctx.stroke();
     } else {
       ctx.beginPath();
+      const [tip, a, b] = arrowHead(m.from, m.to, headWidth);
       ctx.moveTo(m.from.x, m.from.y);
-      ctx.lineTo(m.to.x, m.to.y);
+      // End the shaft at the head's base so its round cap stays inside the head.
+      ctx.lineTo((a.x + b.x) / 2, (a.y + b.y) / 2);
       ctx.stroke();
-      const [tip, a, b] = arrowHead(m.from, m.to, w);
       ctx.beginPath();
       ctx.moveTo(tip.x, tip.y);
       ctx.lineTo(a.x, a.y);
@@ -83,6 +84,6 @@ function drawPass(ctx: CanvasRenderingContext2D, marks: Mark[], color: string, w
 
 /** Outline pass first, then the colour pass on top. `width` is the colour stroke width. */
 export function drawMarks(ctx: CanvasRenderingContext2D, marks: Mark[], colors: MarkColors, width: number): void {
-  drawPass(ctx, marks, colors.outline, width + Math.max(3, Math.round(width * 0.8)));
-  drawPass(ctx, marks, colors.stroke, width);
+  drawPass(ctx, marks, colors.outline, width + Math.max(3, Math.round(width * 0.8)), width);
+  drawPass(ctx, marks, colors.stroke, width, width);
 }

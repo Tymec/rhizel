@@ -53,6 +53,13 @@ describe("geometry", () => {
     const [tip, a, b] = arrowHead({ x: 0, y: 0 }, { x: 100, y: 50 }, 10);
     expect(tip).toEqual({ x: 100, y: 50 });
     for (const w of [a, b]) expect(Math.hypot(w.x - 100, w.y - 50)).toBeCloseTo(40);
+    // symmetric about the shaft, 28 degrees off it
+    const back = Math.atan2(0 - 50, 0 - 100);
+    for (const w of [a, b]) {
+      const d = Math.atan2(w.y - 50, w.x - 100) - back;
+      const off = Math.abs(Math.atan2(Math.sin(d), Math.cos(d)));
+      expect(off).toBeCloseTo((28 * Math.PI) / 180);
+    }
   });
 });
 
@@ -82,5 +89,37 @@ describe("drawMarks", () => {
     expect(firstColour).toBeGreaterThan(0);
     expect(strokes.slice(0, firstColour).every((s) => s === "#ffffff")).toBe(true);
     expect(strokes.lastIndexOf("#ffffff")).toBeLessThan(firstColour);
+  });
+
+  it("draws identical arrowhead vertices in both passes and keeps the shaft inside the head", () => {
+    type Path = { style: string; pts: [number, number][] };
+    const paths: Path[] = [];
+    const ctx = {
+      strokeStyle: "",
+      fillStyle: "",
+      lineWidth: 0,
+      lineCap: "",
+      lineJoin: "",
+      beginPath() {
+        paths.push({ style: this.strokeStyle, pts: [] });
+      },
+      moveTo(x: number, y: number) {
+        paths[paths.length - 1]?.pts.push([x, y]);
+      },
+      lineTo(x: number, y: number) {
+        paths[paths.length - 1]?.pts.push([x, y]);
+      },
+      closePath() {},
+      fill() {},
+      stroke() {},
+    };
+    drawMarks(ctx as unknown as CanvasRenderingContext2D, [m2], { stroke: "#ff3b3b", outline: "#ffffff" }, 10);
+    const [shaftO, headO, shaftC, headC] = paths;
+    expect(headO?.style).toBe("#ffffff");
+    expect(headC?.style).toBe("#ff3b3b");
+    expect(headO?.pts).toEqual(headC?.pts);
+    expect(shaftO?.pts).toEqual(shaftC?.pts);
+    // m2 points along +x to x=10; the shaft ends at the head base, behind the tip
+    expect(shaftC?.pts[1]?.[0]).toBeLessThan(10);
   });
 });
