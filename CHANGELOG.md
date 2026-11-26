@@ -2,6 +2,8 @@
 
 ## Coming next
 
+## 0.2.0 — 2026-11-26
+
 - Nodes: add a sensor node from Settings › Nodes (over Bluetooth on Android and computers, or with a setup code), attach it to a system, and see its readings there next to the ones you log, with its battery and when it was last online. A battery node's wake interval is set in the app.
 - Developer mode adds simulated nodes and test systems to try it all before the hardware exists, plus a fault script for throwing bad values at them.
 - The installed app's top and bottom phone bars match the app's background (and your light or dark choice) instead of showing green strips.
