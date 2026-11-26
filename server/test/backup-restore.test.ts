@@ -115,6 +115,10 @@ async function seedEverything() {
     data: { litres: 10 },
     uses: [{ product_id: nutrient.id, amount: 20 }],
   });
+  await post(`/api/plants/${mother.id}/health-issues/${issue.id}/treatments`, {
+    what: "Grow A foliar",
+    uses: [{ product_id: nutrient.id, amount: 5 }],
+  });
   await post("/api/equipment", {
     location_id: loc,
     kind: "light",
