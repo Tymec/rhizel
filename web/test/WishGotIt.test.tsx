@@ -1,6 +1,6 @@
 import { WISH_MESSAGES } from "@rhizel/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -57,7 +57,7 @@ async function gotIt(name: string) {
   await userEvent.click(screen.getByRole("button", { name: /^Add as / }));
 }
 
-describe("Got it on a seeds wish", () => {
+describe("Add as seed packet", () => {
   it("opens the packet form filled from the wish and saves it with the wish id", async () => {
     const calls = setup(orange, { "POST /api/packets": (b: unknown) => ({ ...packet(), ...(b as object) }) });
     wishlist();
@@ -158,7 +158,7 @@ describe("Got it on a seeds wish", () => {
   });
 });
 
-describe("Got it on a plant or cutting wish", () => {
+describe("Add as plant", () => {
   it("goes to Add plant with the wish", async () => {
     setup(figgy);
     const { router } = wishlist();
@@ -252,14 +252,19 @@ describe("New species detour", () => {
     expect(Object.fromEntries(q)).toEqual({ tab: "wishlist", wish: W, got: "1", species: "passiflora-edulis" });
   });
 
-  it("goes back to the Got-it flow from the breadcrumb when there's a back", async () => {
+  it("says Back on the breadcrumb and goes back to the form it came from, with no extra history step", async () => {
     mockApi({});
     const back = `/plants/new?wish=${W}`;
-    renderAt(<NewSpecies />, {
+    const { router } = renderAt(<NewSpecies />, {
       path: "/settings/species/new",
       url: `/settings/species/new?common=Kiwi&back=${encodeURIComponent(back)}`,
     });
-    expect(await screen.findByRole("link", { name: strings.species.title })).toHaveAttribute("href", back);
+    const link = await screen.findByRole("link", { name: strings.actions.back });
+    expect(link).toHaveAttribute("href", back);
+    expect(screen.queryByRole("link", { name: strings.species.title })).toBeNull();
+    await userEvent.click(link);
+    await waitFor(() => expect(router.state.location.pathname).toBe("/plants/new"));
+    expect(router.state.historyAction).toBe("REPLACE");
   });
 
   it("keeps the breadcrumb on the species list without a safe back", async () => {
@@ -322,14 +327,16 @@ describe("The new-species detour, end to end", () => {
       },
     });
     const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
-    const start = (url: string) => {
+    /** Opens the last of `urls`; the ones before it are the history behind it. */
+    const start = (...urls: string[]) => {
       const router = createMemoryRouter(
         [
           { path: "/propagation", element: <Propagation /> },
           { path: "/plants/new", element: <AddPlant /> },
           { path: "/settings/species/new", element: <NewSpecies /> },
+          { path: "*", element: <p>elsewhere</p> },
         ],
-        { initialEntries: [url] },
+        { initialEntries: urls, initialIndex: urls.length - 1 },
       );
       render(
         <QueryClientProvider client={client}>
@@ -355,6 +362,30 @@ describe("The new-species detour, end to end", () => {
     await waitFor(() => expect(router.state.location.search).toBe("?tab=wishlist"));
   });
 
+  it("after the packet detour, one Back leaves the wishlist for the page before it", async () => {
+    const { start } = detour(passion, "Passiflora edulis", "passiflora-edulis");
+    const router = start("/plants", "/propagation?tab=wishlist");
+    await gotIt("Passion fruit");
+    await userEvent.click(await screen.findByRole("link", { name: S.addAsSpecies("Passiflora edulis") }));
+    await userEvent.click(await screen.findByRole("button", { name: strings.actions.save }));
+    expect(await screen.findByText(S.fromWish("Passion fruit"))).toBeInTheDocument();
+    await waitFor(() => expect(router.state.location.search).toBe("?tab=wishlist"));
+    await act(() => router.navigate(-1));
+    expect(router.state.location.pathname).toBe("/plants");
+    expect(await screen.findByText("elsewhere")).toBeInTheDocument();
+  });
+
+  it("after the plant detour, one Back leaves Add plant for the wishlist", async () => {
+    const { start } = detour(figgy, "Dwarf fig", "dwarf-fig");
+    const router = start("/propagation?tab=wishlist", `/plants/new?wish=${W}`);
+    await userEvent.click(await screen.findByRole("link", { name: S.addAsSpecies("Dwarf fig") }));
+    await userEvent.click(await screen.findByRole("button", { name: strings.actions.save }));
+    expect(await screen.findByLabelText(strings.plants.species)).toHaveValue("dwarf-fig");
+    await act(() => router.navigate(-1));
+    expect(router.state.location.pathname).toBe("/propagation");
+    expect(router.state.location.search).toBe("?tab=wishlist");
+  });
+
   it("comes back to Add plant with the new species picked", async () => {
     const { start } = detour(figgy, "Dwarf fig", "dwarf-fig");
     const router = start(`/plants/new?wish=${W}`);
@@ -366,7 +397,7 @@ describe("The new-species detour, end to end", () => {
   });
 });
 
-describe("Got it edges", () => {
+describe("Adding from a wish: edges", () => {
   it("clears the detour params and opens the form when the species don't load", async () => {
     setup(passion, { "GET /api/species": httpError(500, "Broken", "internal") });
     const { router } = wishlist(`/propagation?tab=wishlist&wish=${W}&got=1&species=passiflora-edulis`);
@@ -399,6 +430,83 @@ describe("Got it edges", () => {
     await userEvent.click(screen.getByRole("button", { name: strings.plants.add }));
     await screen.findByRole("alert");
     await waitFor(() => expect(reads()).toBeGreaterThan(before));
+  });
+
+  it("swaps the packet form for what the wish became when a save finds it already got", async () => {
+    let posted = false;
+    setup(orange, {
+      "GET /api/wishes": () => [
+        posted ? { ...orange, got_at: "2026-11-25T10:00:00Z", got_packet_id: packet().id } : orange,
+      ],
+      "POST /api/packets": () => {
+        posted = true;
+        return httpError(409, WISH_MESSAGES.alreadyGot);
+      },
+    });
+    wishlist();
+    await gotIt("Orange");
+    await userEvent.type(await screen.findByLabelText(P.fields.countExact), "20");
+    await userEvent.click(screen.getByRole("button", { name: P.save }));
+    const link = await screen.findByRole("link", { name: S.isNowPacket("Orange") });
+    expect(link).toHaveAttribute("href", `/packets/${packet().id}`);
+    expect(link.closest("p")).toHaveTextContent(`Already got — ${S.isNowPacket("Orange")}.`);
+    expect(screen.queryByRole("button", { name: P.save })).toBeNull();
+  });
+
+  it("Add plant for a got wish says so and links the plant instead of the form", async () => {
+    const PL = "11111111-1111-4111-8111-000000000009";
+    setup({ ...monstera, got_at: "2026-11-25T10:00:00Z", got_plant_id: PL });
+    renderAt(<AddPlant />, { path: "/plants/new", url: `/plants/new?wish=${W}` });
+    expect(await screen.findByRole("link", { name: S.isNowPlant("Monstera") })).toHaveAttribute(
+      "href",
+      `/plants/${PL}`,
+    );
+    expect(screen.queryByRole("button", { name: strings.plants.add })).toBeNull();
+  });
+
+  it("Add plant for a got wish whose plant is gone just says it's got", async () => {
+    setup({ ...monstera, got_at: "2026-11-25T10:00:00Z" });
+    renderAt(<AddPlant />, { path: "/plants/new", url: `/plants/new?wish=${W}` });
+    expect(await screen.findByText(S.alreadyGot)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: strings.plants.add })).toBeNull();
+  });
+
+  it("Add plant shows the form from the cached wishlist when the wish can't be fetched", async () => {
+    setup(monstera, { [`GET /api/wishes/${W}`]: httpError(500, "Broken", "internal") });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+    client.setQueryData(["wishes", "list", true], [monstera]);
+    renderAt(<AddPlant />, { path: "/plants/new", url: `/plants/new?wish=${W}`, client });
+    expect(await screen.findByText(S.fromWish("Monstera"))).toBeInTheDocument();
+    expect(await screen.findByLabelText(strings.plants.name)).toHaveValue("Monstera");
+    expect(screen.queryByText(strings.errors.internal)).toBeNull();
+  });
+
+  it("Add plant with no species yet still offers the wish's species", async () => {
+    setup(figgy, { "GET /api/species": [] });
+    renderAt(<AddPlant />, { path: "/plants/new", url: `/plants/new?wish=${W}` });
+    expect(await screen.findByText(S.youWrote("Dwarf fig"))).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: S.addAsSpecies("Dwarf fig") })).toBeInTheDocument();
+  });
+
+  it("Add plant shows a placeholder while the wish loads", async () => {
+    setup(monstera, {
+      [`GET /api/wishes/${W}`]: async () => {
+        await new Promise((r) => setTimeout(r, 200));
+        return monstera;
+      },
+    });
+    const { container } = renderAt(<AddPlant />, { path: "/plants/new", url: `/plants/new?wish=${W}` });
+    await waitFor(() => expect(container.querySelector(".skeleton")).not.toBeNull());
+    expect(await screen.findByLabelText(strings.plants.name)).toHaveValue("Monstera");
+    expect(container.querySelector(".skeleton")).toBeNull();
+  });
+
+  it("Add plant ignores a ?wish= that isn't an id", async () => {
+    const calls = setup(monstera);
+    renderAt(<AddPlant />, { path: "/plants/new", url: "/plants/new?wish=../plants/x" });
+    expect(await screen.findByLabelText(strings.plants.name)).toHaveValue("");
+    expect(calls.some((c) => c.path.startsWith("/api/wishes"))).toBe(false);
+    expect(calls.some((c) => c.path.startsWith("/api/plants/"))).toBe(false);
   });
 
   it("offers the existing species when the new one's name is taken", async () => {

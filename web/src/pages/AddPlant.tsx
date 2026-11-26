@@ -9,16 +9,18 @@ import {
   type WishView,
   wishName,
 } from "@rhizel/shared";
-import { useNavigate, useSearchParams } from "react-router";
+import { Link, useNavigate, useSearchParams } from "react-router";
 import { type SpeciesView, useCreatePlant, useSpeciesList } from "../api/queries";
-import { useWish } from "../api/wishQueries";
+import { useWish, wishIdFrom } from "../api/wishQueries";
 import { useToday } from "../components/care/careWords";
 import { DateField } from "../components/DateField";
 import { SelectField, TextArea, TextField } from "../components/fields";
 import { PageTitle, Segmented, TopBar } from "../components/kit";
 import { errorText, SaveForm } from "../components/SaveForm";
+import { Skeleton } from "../components/Skeleton";
 import { SpotPicker } from "../components/SpotPicker";
-import { WishSpeciesHint, wishSpeciesId } from "../components/WishParts";
+import { commonOf, wishSpeciesId } from "../components/WishParts";
+import { WishAlreadyGot, WishSpeciesHint } from "../components/WishSheet";
 import { strings } from "../strings";
 import { ParentPicker, SettleSwitch } from "./plant/modifiers";
 
@@ -40,16 +42,19 @@ type Draft = {
 
 export function AddPlant() {
   const list = useSpeciesList();
-  // Got it on a plant or cutting wish: ?wish=<id> (and ?species=<id> back from adding its species).
+  // Add as plant on a plant or cutting wish: ?wish=<id> (and ?species=<id> back from adding its species).
   const [params] = useSearchParams();
-  const wish = useWish(params.get("wish"));
-  const error = list.error ?? wish.error;
-  const fromWish = !!params.get("wish");
+  const wishId = wishIdFrom(params.get("wish"));
+  const wish = useWish(wishId);
+  // A wish from the cached list shows the form even when its refetch fails (offline): the form says so on save.
+  const error = list.error ?? (wish.data ? null : wish.error);
+  const fromWish = !!wishId;
   const waiting = fromWish && !wish.data;
-  const common = (id: string) => list.data?.find((s) => s.id === id)?.names.common ?? id;
+  const common = commonOf(list.data);
+  const got = !!wish.data?.got_at;
   return (
     <section className="page page-narrow stack">
-      {/* From Got it, back goes to the wishlist. */}
+      {/* From a wish, back goes to the wishlist. */}
       <TopBar
         backTo={fromWish ? "/propagation?tab=wishlist" : "/plants"}
         backLabel={fromWish ? strings.pages.propagation : strings.pages.plants}
@@ -58,8 +63,21 @@ export function AddPlant() {
       <PageTitle title={strings.plants.add} />
       {wish.data && <p className="muted">{strings.wishes.fromWish(wishName(wish.data, common))}</p>}
       {error && <p className="form-error">{errorText(error)}</p>}
-      {list.data && list.data.length > 0 && !waiting && <AddPlantForm species={list.data} wish={wish.data} />}
+      {!error && (!list.data || waiting) && <Skeleton kind="cards" rows={2} />}
+      {wish.data && got && <WishAlreadyGot wish={wish.data} />}
+      {list.data && !waiting && !got && list.data.length === 0 && <NoSpecies wish={wish.data} />}
+      {list.data && list.data.length > 0 && !waiting && !got && <AddPlantForm species={list.data} wish={wish.data} />}
     </section>
+  );
+}
+
+/** No species yet: a plant needs one. From a wish, the hint offers its written species. */
+function NoSpecies({ wish }: { wish?: WishView }) {
+  if (wish && !wishSpeciesId(wish, [])) return <WishSpeciesHint wish={wish} back={`/plants/new?wish=${wish.id}`} />;
+  return (
+    <p className="muted">
+      <Link to="/settings/species/new">{strings.species.add}</Link>
+    </p>
   );
 }
 
@@ -73,7 +91,7 @@ function AddPlantForm({ species, wish }: { species: SpeciesView[]; wish?: WishVi
   const known = (id: string | null | undefined) => (id && species.some((s) => s.id === id) ? id : null);
   const today = useToday();
   const common = (id: string) => find(id).names.common;
-  // A wish with free text starts with no species: a plant needs a real one (design: wishlist, Got it).
+  // A wish with free text starts with no species: a plant needs a real one (design: wishlist).
   const speciesId =
     known(params.get("species")) ?? (wish ? (known(wishSpeciesId(wish, species)) ?? "") : species[0]!.id);
   const origin: PlantOrigin = wish?.form === "cutting" ? "cutting" : "bought";

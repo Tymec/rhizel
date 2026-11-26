@@ -130,14 +130,21 @@ export function SpeciesDetail() {
 }
 
 export function NewSpecies() {
-  // From Got it on a wish: ?common= fills the name, ?back= is where to go with the new species (same-app paths only).
+  // From adding a wish as a packet or plant: ?common= fills the name, ?back= is where to go with the new species
+  // (same-app paths only). The detour replaces history entries, so Back afterwards doesn't land on the same form twice.
   const [params] = useSearchParams();
   const back = safeBack(params.get("back"));
   return (
     <section className="page page-narrow stack">
       <p className="muted small">
         {/* Leaving the detour goes back to where it started. */}
-        <Link to={back ?? "/settings/species"}>{strings.species.title}</Link>
+        {back ? (
+          <Link to={back} replace>
+            {strings.actions.back}
+          </Link>
+        ) : (
+          <Link to="/settings/species">{strings.species.title}</Link>
+        )}
       </p>
       <h1>{strings.species.add}</h1>
       <SpeciesForm common={params.get("common") ?? ""} back={back} />
@@ -261,7 +268,9 @@ function SpeciesForm({ existing, common, back }: { existing?: SpeciesView; commo
             {taken && (
               <p className="form-error" role="status">
                 {strings.species.exists}{" "}
-                <Link to={goTo(taken.id)}>{strings.species.pickExisting(taken.names.common)}</Link>
+                <Link to={goTo(taken.id)} replace={!!back}>
+                  {strings.species.pickExisting(taken.names.common)}
+                </Link>
               </p>
             )}
             <TextField label={strings.species.latinName} value={d.latin} onChange={(latin) => set({ ...d, latin })} />

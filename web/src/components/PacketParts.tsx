@@ -8,7 +8,8 @@ import { NumberField, num, SelectField, str, TextArea, TextField } from "./field
 import { Badge, Row } from "./kit";
 import { PlantIcon } from "./PlantIcon";
 import { SaveForm } from "./SaveForm";
-import { WishSpeciesHint, wishSpeciesId } from "./WishParts";
+import { wishSpeciesId } from "./WishParts";
+import { WishSpeciesHint } from "./WishSheet";
 
 const S = strings.packets;
 
@@ -98,7 +99,7 @@ type Values = {
 /**
  * Add or edit a packet. `compact` (adding one while sowing) asks only what sowing needs; dates, notes and a photo
  * can be added on the packet later. The species can't change once something was sown from the packet.
- * `wish` (Got it on a seeds wish) fills in what the wish knows; saving moves the wish to Got.
+ * `wish` (Add as seed packet on a wish) fills in what the wish knows; saving moves the wish to Got.
  */
 export function PacketForm({
   packet,

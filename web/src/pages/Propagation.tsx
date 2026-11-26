@@ -25,7 +25,7 @@ import { errorText } from "../components/SaveForm";
 import { Sheet } from "../components/Sheet";
 import { Skeleton } from "../components/Skeleton";
 import { useToast } from "../components/Toast";
-import { WishForm } from "../components/WishParts";
+import { WishForm } from "../components/WishForm";
 import { strings } from "../strings";
 import { useWide } from "../useWide";
 import { SeedsTab } from "./SeedsTab";

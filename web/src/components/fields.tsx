@@ -8,11 +8,14 @@ export function TextField({
   value,
   onChange,
   type = "text",
+  invalid,
   ...rest
 }: Base & {
   value: string;
   onChange: (v: string) => void;
   type?: "text" | "number";
+  /** The hint is an error: marks the input invalid. */
+  invalid?: boolean;
   inputMode?: "decimal" | "numeric";
   autoFocus?: boolean;
   placeholder?: string;
@@ -26,6 +29,7 @@ export function TextField({
         type={type}
         value={value}
         aria-describedby={hint ? `${id}-hint` : undefined}
+        aria-invalid={invalid || undefined}
         onChange={(e) => onChange(e.target.value)}
         {...rest}
       />

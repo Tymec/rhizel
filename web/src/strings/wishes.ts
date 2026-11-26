@@ -36,6 +36,11 @@ export const wishes = {
     youWrote: (text: string) => `You wrote ${text}, which isn't in your species yet.`,
     addAsSpecies: (text: string) => `Add “${text}” as a new species`,
     savingMoves: "Saving moves the wish to Got.",
+    /** A packet or plant form opened from a wish that's already got. */
+    alreadyGotLead: "Already got — ",
+    isNowPacket: (name: string) => `${name} is now a packet`,
+    isNowPlant: (name: string) => `${name} is now a plant`,
+    alreadyGot: "This wish is already got.",
     fields: {
       species: "Species",
       speciesHint: "Pick one from your species, or just type a name.",

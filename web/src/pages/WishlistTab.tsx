@@ -8,7 +8,9 @@ import { PacketForm } from "../components/PacketParts";
 import { errorText } from "../components/SaveForm";
 import { Sheet } from "../components/Sheet";
 import { Skeleton } from "../components/Skeleton";
-import { WishForm, WishRow, WishSheet } from "../components/WishParts";
+import { WishForm } from "../components/WishForm";
+import { commonOf, WishRow } from "../components/WishParts";
+import { WishAlreadyGot, WishSheet } from "../components/WishSheet";
 import { strings } from "../strings";
 import { useWide } from "../useWide";
 
@@ -25,11 +27,11 @@ export function WishlistTab() {
   const species = useSpeciesList();
   const wide = useWide();
   const [open, setOpen] = useState<{ id: string; editing: boolean } | null>(null);
-  // Got it on a seeds wish: the packet form, filled from the wish (and the species added on the way, if any).
+  // Add as seed packet: the packet form, filled from the wish (and the species added on the way, if any).
   const [packetFor, setPacketFor] = useState<{ id: string; speciesId?: string } | null>(null);
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
-  const common = (id: string) => species.data?.find((s) => s.id === id)?.names.common ?? id;
+  const common = commonOf(species.data);
 
   // Back from adding the wish's species (?wish=&got=1&species=): reopen its packet form, then tidy the URL.
   const back = params.get("got") === "1" ? params.get("wish") : null;
@@ -111,7 +113,8 @@ export function WishlistTab() {
         open={!!current && !!open?.editing}
         title={S.editTitle}
         sub={current ? wishName(current, common) : undefined}
-        onClose={() => setOpen(null)}
+        // Cancel goes back to the wish, as Save does.
+        onClose={() => setOpen(current ? { id: current.id, editing: false } : null)}
       >
         {current && open?.editing && (
           <WishForm wish={current} onDone={() => setOpen({ id: current.id, editing: false })} />
@@ -123,8 +126,10 @@ export function WishlistTab() {
         sub={gotWish ? S.fromWish(wishName(gotWish, common)) : undefined}
         onClose={() => setPacketFor(null)}
       >
+        {/* Got meanwhile (a refused save, another tab): the form could only fail. */}
+        {gotWish?.got_at && <WishAlreadyGot wish={gotWish} />}
         {/* The species fill the form (a written name may match one): wait for them. */}
-        {gotWish && (species.data || species.error) && (
+        {gotWish && !gotWish.got_at && (species.data || species.error) && (
           <PacketForm
             key={`${gotWish.id}:${packetFor?.speciesId ?? ""}`}
             wish={gotWish}
