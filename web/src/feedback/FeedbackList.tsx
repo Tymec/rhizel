@@ -1,5 +1,4 @@
 import type { Feedback, FeedbackStatus } from "@rhizel/shared";
-import { useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { useFeedbackList } from "../api/feedbackQueries";
 import { agoText } from "../components/nodes/nodeWords";
@@ -17,16 +16,17 @@ const F = strings.feedback;
 export function FeedbackSection() {
   const wide = useWide();
   const q = useFeedbackList();
-  const [tab, setTab] = useState<FeedbackStatus>("open");
   const [params, setParams] = useSearchParams();
   const all = q.data ?? [];
+  const wanted = params.get("item");
+  // The tab lives in the URL; a bare ?item= opens on that item's own tab.
+  const tab: FeedbackStatus =
+    params.get("tab") === "fixed" ? "fixed" : (all.find((f) => f.id === wanted)?.status ?? "open");
   const count = (s: FeedbackStatus) => all.filter((f) => f.status === s).length;
   const shown = all.filter((f) => f.status === tab);
-  const wanted = params.get("item");
   const selected = wide ? (shown.find((f) => f.id === wanted) ?? shown[0]) : undefined;
   const pick = (s: FeedbackStatus) => {
-    setTab(s);
-    if (params.has("item")) setParams({}, { replace: true });
+    setParams(s === "fixed" ? { tab: s } : {}, { replace: true });
   };
   const switcher = (
     <div className="fb-switch" role="group" aria-label={F.section}>
@@ -46,7 +46,7 @@ export function FeedbackSection() {
   ) : (
     <div className="kit-card">
       {shown.map((f) => (
-        <Row key={f.id} f={f} wide={wide} selected={selected?.id === f.id} />
+        <Row key={f.id} f={f} wide={wide} tab={tab} selected={selected?.id === f.id} />
       ))}
     </div>
   );
@@ -73,12 +73,16 @@ export function FeedbackSection() {
   );
 }
 
-function Row({ f, wide, selected }: { f: Feedback; wide: boolean; selected: boolean }) {
+function Row({ f, wide, tab, selected }: { f: Feedback; wide: boolean; tab: FeedbackStatus; selected: boolean }) {
   const first = f.note.split("\n")[0];
   const age = f.status === "fixed" && f.fixed_at ? F.fixedAgo(agoText(f.fixed_at)) : agoText(f.created_at);
   return (
     <Link
-      to={wide ? `?item=${f.id}` : `/settings/developer/feedback/${f.id}`}
+      to={
+        wide
+          ? `?${new URLSearchParams({ ...(tab === "fixed" ? { tab } : {}), item: f.id })}`
+          : `/settings/developer/feedback/${f.id}`
+      }
       replace={wide}
       className={selected ? "kit-row fb-row fb-row-selected" : "kit-row fb-row"}
       aria-current={selected ? "true" : undefined}

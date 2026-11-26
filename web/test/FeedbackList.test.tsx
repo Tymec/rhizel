@@ -103,6 +103,24 @@ describe("feedback list", () => {
   });
 });
 
+describe("feedback tabs in the URL", () => {
+  it("wide with ?item=<fixed id> opens the Fixed tab on that item", async () => {
+    setWide(true);
+    mockApi({ ...base, "GET /api/feedback": list([a, b, c]), "GET /api/feedback/c": c });
+    renderAt(<Settings section="developer" />, { path: "/settings/developer", url: "/settings/developer?item=c" });
+    const detail = await screen.findByRole("region", { name: F.title });
+    expect(await within(detail).findByText("Padding fixed")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: `${F.fixed} · 1` })).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("switching tabs writes ?tab=fixed", async () => {
+    mockApi({ ...base, "GET /api/feedback": list([a, c]) });
+    const { router } = section();
+    await userEvent.click(await screen.findByRole("button", { name: `${F.fixed} · 1` }));
+    expect(router.state.location.search).toBe("?tab=fixed");
+  });
+});
+
 function detail(id: string, extra: Record<string, unknown> = {}) {
   const calls = mockApi({ ...base, ...extra });
   renderAt(<FeedbackDetailPage />, {

@@ -44,6 +44,11 @@ export function useDeleteFeedback() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (id: string) => apiFetch<void>(`/api/feedback/${id}`, { method: "DELETE" }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: KEY }),
+    // Not the deleted item itself: refetching it would 404 while its page is still on screen.
+    onSuccess: (_, id) =>
+      qc.invalidateQueries({
+        queryKey: KEY,
+        predicate: (q) => !(q.queryKey[1] === "item" && q.queryKey[2] === id),
+      }),
   });
 }

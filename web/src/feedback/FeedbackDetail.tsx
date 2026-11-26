@@ -1,3 +1,4 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Navigate, useNavigate, useParams } from "react-router";
 import { useDeleteFeedback, useFeedback, usePatchFeedback } from "../api/feedbackQueries";
@@ -37,6 +38,7 @@ export function FeedbackDetail({ id }: { id: string }) {
   const del = useDeleteFeedback();
   const toast = useToast();
   const navigate = useNavigate();
+  const qc = useQueryClient();
   const [fixing, setFixing] = useState(false);
   const [asking, setAsking] = useState(false);
   if (q.isPending) return <Skeleton kind="rows" rows={3} />;
@@ -48,7 +50,10 @@ export function FeedbackDetail({ id }: { id: string }) {
   const reopen = () => patch.mutate({ id, status: "open" }, { onError: fail });
   const remove = () =>
     del.mutate(id, {
-      onSuccess: () => navigate(DEV, { replace: true }),
+      onSuccess: () => {
+        navigate(DEV, { replace: true });
+        qc.removeQueries({ queryKey: ["feedback", "item", id] });
+      },
       onError: fail,
     });
   return (
@@ -56,7 +61,7 @@ export function FeedbackDetail({ id }: { id: string }) {
       <div className="fb-detail-top">
         {f.image_url ? (
           <a href={f.image_url} target="_blank" rel="noreferrer" aria-label={F.openImage} className="fb-shot">
-            <img src={f.image_url} alt="" />
+            <img src={wide ? f.image_url : (f.thumb_url ?? f.image_url)} alt="" />
           </a>
         ) : (
           <div className="fb-shot fb-shot-blank" />
@@ -94,8 +99,8 @@ export function FeedbackDetail({ id }: { id: string }) {
             ) : (
               <>
                 {c.console.length}
-                {c.console.map((e) => (
-                  <pre key={`${e.at}-${e.message}`}>{`${clock(e.at)} ${e.level} ${e.message}`}</pre>
+                {c.console.map((e, i) => (
+                  <pre key={`${e.at}-${i}`}>{`${clock(e.at)} ${e.level} ${e.message}`}</pre>
                 ))}
               </>
             )}
