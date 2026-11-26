@@ -152,9 +152,10 @@ export function EntrySheet({
   };
 
   if (event && editing === "harvest") {
-    // The plant's own harvest (its value, and the grower's own figure). The form waits for it, so it starts from
-    // the real figures once and nothing typed is lost; if the list can't load, the timeline's copy stands in.
-    if (harvests.isPending)
+    // The plant's own harvest (its value, and the grower's own figure). The form waits while it loads, so it starts
+    // from the real figures once and nothing typed is lost; if the list can't load (or waits for a connection), the
+    // timeline's copy stands in.
+    if (harvests.isLoading)
       return (
         <Sheet open title={eventText(event)} onClose={close}>
           <Skeleton kind="rows" rows={3} />

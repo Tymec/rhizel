@@ -159,18 +159,21 @@ export function ContainerPriceSheet({
   const lines = unopened.data
     ? oldestFirst([...(now ? [currentLine(now)] : []), ...unopened.data.filter((l) => l.line_id !== now?.line_id)])
     : null;
-  if (unopened.error)
+  if (!lines) {
+    // Loading (Try again too: the query goes back to loading): a skeleton. Failed, or waiting for a connection: a
+    // plain line and Try again, never an endless skeleton.
+    if (unopened.isLoading) return <Skeleton kind="rows" rows={3} />;
     return (
       <div className="stack-tight">
         <p className="form-error" role="alert">
-          {errorText(unopened.error)}
+          {unopened.error ? errorText(unopened.error) : strings.errors.offline}
         </p>
         <button type="button" className="button-soft" onClick={() => void unopened.refetch()}>
           {strings.actions.tryAgain}
         </button>
       </div>
     );
-  if (!lines) return <Skeleton kind="rows" rows={3} />;
+  }
   return (
     <SaveForm<PriceValues>
       initial={{ pick: now ? `line:${now.line_id}` : "none", typed: "" }}

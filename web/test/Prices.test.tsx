@@ -1,10 +1,10 @@
 import { addDays, todayIn } from "@rhizel/shared";
-import { QueryClient } from "@tanstack/react-query";
+import { onlineManager, QueryClient } from "@tanstack/react-query";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { EquipmentSheet } from "../src/components/gear/EquipmentSheet";
-import { OpenContainerSheet } from "../src/components/gear/OpenContainerSheet";
+import { ContainerPriceSheet, OpenContainerSheet } from "../src/components/gear/OpenContainerSheet";
 import { ProductForm } from "../src/components/gear/ProductForm";
 import { HarvestSheet } from "../src/components/HarvestSheet";
 import { PacketForm } from "../src/components/PacketParts";
@@ -371,6 +371,45 @@ describe("The bottle on the shelf", () => {
     expect(await within(sheet).findByRole("radio", { name: new RegExp(C.price.none) })).toBeChecked();
   });
 
+  it("Try again shows it's loading while it refetches", async () => {
+    const user = userEvent.setup();
+    let release: (v: unknown) => void = () => {};
+    let tries = 0;
+    mockApi({
+      "GET /api/settings": SETTINGS,
+      [`GET /api/products/${PRODUCT_ID}/unopened`]: () =>
+        ++tries === 1 ? httpError(500, "boom", "internal") : new Promise((r) => (release = r)),
+    });
+    const p = detail(null);
+    renderAt(<ContainerPriceSheet product={p as never} container={p.container as never} onDone={() => {}} />, {
+      path: "/",
+      url: "/",
+    });
+    await user.click(await screen.findByRole("button", { name: strings.actions.tryAgain }));
+    // Back to loading: the error and its button go while it refetches.
+    await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+    expect(screen.queryByRole("button", { name: strings.actions.tryAgain })).toBeNull();
+    release([]);
+    expect(await screen.findByRole("radio", { name: new RegExp(C.price.none) })).toBeChecked();
+  });
+
+  it("offline with nothing loaded: a plain line, not an endless skeleton", async () => {
+    mockApi({ "GET /api/settings": SETTINGS, [`GET /api/products/${PRODUCT_ID}/unopened`]: [] });
+    onlineManager.setOnline(false);
+    try {
+      const p = detail(null);
+      renderAt(<ContainerPriceSheet product={p as never} container={p.container as never} onDone={() => {}} />, {
+        path: "/",
+        url: "/",
+      });
+      expect(await screen.findByRole("alert")).toHaveTextContent(strings.errors.offline!);
+      expect(screen.getByRole("button", { name: strings.actions.tryAgain })).toBeInTheDocument();
+    } finally {
+      onlineManager.setOnline(true);
+    }
+    expect(await screen.findByRole("radio", { name: new RegExp(C.price.none) })).toBeChecked();
+  });
+
   it("a new product can be added with a typed price", async () => {
     const user = userEvent.setup();
     const calls = mockApi({ "GET /api/settings": SETTINGS, "POST /api/products": product() });
@@ -731,6 +770,26 @@ describe("Harvest value", () => {
     expect(screen.queryByRole("button", { name: strings.harvest.save })).toBeNull();
     release({ harvests: [own], stats: {} });
     expect(plain((await screen.findByTestId("harvest-value")).textContent)).toContain(C.harvests.ownFigure);
+  });
+
+  it("offline, editing from the history starts from the timeline's copy at once", async () => {
+    const user = userEvent.setup();
+    mockApi({ "GET /api/settings": SETTINGS });
+    const event = {
+      id: "harvest:h9",
+      kind: "harvest",
+      time: "2026-11-20T10:00:00Z",
+      data: { weight_g: 50, count: null, fruits_g: null, quality: null, note: null, record: false, value_minor: 350 },
+    };
+    onlineManager.setOnline(false);
+    try {
+      renderAt(<EntrySheet plantId={pid} event={event as never} onClose={() => {}} />, { path: "/", url: "/" });
+      await user.click(await screen.findByRole("button", { name: strings.history.edit }));
+      expect(plain((await screen.findByTestId("harvest-value")).textContent)).toContain("3,50 zł");
+      expect(screen.getByRole("button", { name: strings.harvest.save })).toBeInTheDocument();
+    } finally {
+      onlineManager.setOnline(true);
+    }
   });
 
   it("editing from the history shows the harvest's own value and clears the grower's figure", async () => {

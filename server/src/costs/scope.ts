@@ -159,7 +159,8 @@ async function plantSide(db: Executor, tz: string, id: string) {
         ).minor ?? 0,
     ),
   );
-  // Paid in good looks only when there is nothing to harvest: a display plant, or a species that gives no crop.
+  // Can it be harvested? Not a display plant, and its species gives a crop (a fruiting stage or a crop icon), has a
+  // market price, or the plant has harvests. Paid in good looks only when it can't (and gave nothing back).
   const crop = sp ? speciesHarvestable(sp.data as Species) : false;
   const canHarvest = p!.tracking !== "display" && (crop || prices.length > 0 || harvests.length > 0);
   return { plant: p!, gaveBack, canHarvest };

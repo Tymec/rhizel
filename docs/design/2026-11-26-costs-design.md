@@ -117,6 +117,8 @@ logs uses of it, month by month. A bottle never logged stays 89 zł of spending 
   A typed price is a one-line purchase the app makes: typed again, that purchase takes the new amount (its day
   stays); replaced by another line or no price, it goes. A grower's own receipt line is never deleted: swapped
   out, it is unopened again.
+  Editing only the date or the line text of such a purchase keeps it the app's; a shop, a note, a receipt or
+  another line makes it the grower's.
   A line whose containers are open can't be removed, relinked or cut below them: the 409 says to change their
   price on the product page. Containers are called by role first (medium: bags; nutrients, pH, sanitiser,
   pest: bottles), else by unit (pieces: packs; g/kg: bags; ml/l: bottles).
