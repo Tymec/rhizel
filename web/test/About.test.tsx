@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Settings } from "../src/pages/Settings";
 import { Shell } from "../src/routes";
+import { page } from "../src/staleApp";
 import { strings } from "../src/strings";
 import { setWide } from "./media";
 import { mockApi, renderAt } from "./render";
@@ -165,6 +166,16 @@ describe("What's new", () => {
     await user.click(within(sheet).getByRole("button", { name: A.gotIt }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(calls.some((c) => c.method === "POST" && c.path === "/api/about/seen")).toBe(true);
+  });
+
+  it("an older cached app (the server is on a release it doesn't know) shows nothing and reloads once", async () => {
+    sessionStorage.clear();
+    const reload = vi.spyOn(page, "reload").mockImplementation(() => {});
+    shell({ version: "0.4.0", seen_version: "0.3.0", commits_since: 0 });
+    await screen.findByRole("navigation", { name: "Main" });
+    await waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    reload.mockRestore();
   });
 
   it("nothing when already seen or on a dev build", async () => {
