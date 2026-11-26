@@ -49,7 +49,7 @@ async function lastLitres(tx: Executor, s: ScopeRef): Promise<number | null> {
       and(
         ofScope(s),
         nutrientKinds,
-        sql`jsonb_typeof(${maintenance.data}->'litres') = 'number' and (${maintenance.data}->>'litres')::float8 > 0`,
+        sql`case when jsonb_typeof(${maintenance.data}->'litres') = 'number' then (${maintenance.data}->>'litres')::float8 end > 0`,
       ),
     )
     .orderBy(desc(maintenance.time))

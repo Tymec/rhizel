@@ -44,10 +44,10 @@ const DEFAULT_SPECIES_DIR = fileURLToPath(new URL("../../data/species", import.m
 /** <repo>/docs, from both src/ and dist/. */
 const DEFAULT_DOCS_DIR = fileURLToPath(new URL("../../docs", import.meta.url));
 
-/** Reads the environment; throws one error listing every missing or invalid variable. */
 /** The timezone until the grower sets one in Settings. */
 export const defaultTimezone = (env: NodeJS.ProcessEnv = process.env) => env.TZ || "UTC";
 
+/** Reads the environment; throws one error listing every missing or invalid variable. */
 export function loadConfig(env: NodeJS.ProcessEnv): Config {
   const problems: string[] = [];
   const required = (name: string): string => {
