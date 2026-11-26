@@ -312,10 +312,11 @@ async function insertAll(tx: Executor, data: BackupData): Promise<Record<string,
     let rows = data[name] ?? [];
     if (name === "plants") rows = parentsFirst(rows);
     const pk = PK[name];
-    // This Rhizel's add-only log may already hold some of the backup's entries (same Rhizel, data deleted since).
+    // This Rhizel's add-only log, and its feedback (which doesn't count as data), may already hold some of the
+    // backup's entries (same Rhizel, data deleted since): the one here is kept.
     const conflict = pk
       ? ({ pk, mode: "update" } as const)
-      : name === "activity"
+      : name === "activity" || name === "feedback"
         ? ({ pk: "id", mode: "nothing" } as const)
         : undefined;
     try {
@@ -332,7 +333,10 @@ async function insertAll(tx: Executor, data: BackupData): Promise<Record<string,
   return counts;
 }
 
-/** This Rhizel's own rows that a backup never carries, kept across a schema replay; re-added with the key named. */
+/**
+ * This Rhizel's own rows that a backup never carries (or, like feedback, which doesn't count as data, may not),
+ * kept across a schema replay; re-added with the key named.
+ */
 const LOCAL_TABLES: [PgTable, string][] = [
   [s.setting, "key"],
   [s.species, "id"],
@@ -341,6 +345,7 @@ const LOCAL_TABLES: [PgTable, string][] = [
   [s.accessKey, "id"],
   [s.notifyLog, "id"],
   [s.activity, "id"],
+  [s.feedback, "id"],
 ];
 
 async function readLocal(tx: Executor) {

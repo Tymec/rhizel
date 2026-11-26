@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import sharp from "sharp";
@@ -6,6 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { USER, withActor } from "../src/activity/context.js";
 import { writeBackup } from "../src/backup/archive.js";
 import { isEmpty, restoreBackup } from "../src/backup/restore.js";
+import { currentMigration, migrationJournal } from "../src/db/migrate.js";
 import { feedback } from "../src/db/schema.js";
 import { readTarGz, sink, writeTarGz } from "./backupHelpers.js";
 import { careApi } from "./careHelpers.js";
@@ -129,7 +130,7 @@ describe("feedback in backups", () => {
     }
   });
 
-  it("an older backup without feedback restores", async () => {
+  it("a backup without a feedback table restores", async () => {
     const entries = await readTarGz(await readFile(archive));
     const dataEntry = entries.find((e) => e.name === "data.json")!;
     const data = JSON.parse(dataEntry.data.toString());
@@ -141,6 +142,74 @@ describe("feedback in backups", () => {
     try {
       await restore(fresh, file);
       expect(await fresh.db.select().from(feedback)).toHaveLength(0);
+    } finally {
+      await fresh.close();
+    }
+  }, 60_000);
+
+  it("an older-migration backup keeps this Rhizel's own feedback and its files", async () => {
+    const latest = migrationJournal().length - 1;
+    const beforeFeedback = migrationJournal().findIndex((m) => m.tag.endsWith("_feedback")) - 1;
+    expect(beforeFeedback).toBeGreaterThan(0);
+    const manifest = {
+      app: "rhizel",
+      format: 1,
+      version: "0.0.9",
+      commit: null,
+      migration: beforeFeedback,
+      created_at: "2026-11-03T10:00:00.000Z",
+      counts: { settings: 1, photo_files: 0 },
+      missing_photos: [],
+    };
+    const file = join(work, "older.tar.gz");
+    await writeFile(
+      file,
+      await writeTarGz([
+        { name: "rhizel-backup.json", data: JSON.stringify(manifest) },
+        { name: "data.json", data: JSON.stringify({ tables: { settings: [{ key: "digest_time", value: "06:45" }] } }) },
+      ]),
+    );
+    const fresh = await makeTestApp();
+    try {
+      const [local] = await fresh.db
+        .insert(feedback)
+        .values({
+          category: "broken",
+          note: "Kept",
+          context: context as typeof feedback.$inferInsert.context,
+          image: "feedback/local.png",
+          thumb: "feedback/local.thumb.webp",
+        })
+        .returning();
+      await mkdir(join(fresh.photoDir, "feedback"), { recursive: true });
+      await writeFile(join(fresh.photoDir, "feedback", "local.png"), "png");
+      await restore(fresh, file);
+      expect(await currentMigration(fresh.db)).toBe(latest);
+      const rows = await fresh.db.select().from(feedback);
+      expect(rows.map((r) => r.id)).toEqual([local!.id]);
+      expect(rows[0]).toMatchObject({ note: "Kept", image: "feedback/local.png" });
+      expect(await readFile(join(fresh.photoDir, "feedback", "local.png"), "utf8")).toBe("png");
+    } finally {
+      await fresh.close();
+    }
+  }, 60_000);
+
+  it("a same-migration backup whose feedback id is already here keeps both sides", async () => {
+    const entries = await readTarGz(await readFile(archive));
+    const data = JSON.parse(entries.find((e) => e.name === "data.json")!.data.toString());
+    const clash = data.tables.feedback.find((r: { id: string }) => r.id === without.id);
+    const fresh = await makeTestApp();
+    try {
+      await fresh.db.insert(feedback).values({
+        id: clash.id,
+        category: "looks",
+        note: "Local copy",
+        context: context as typeof feedback.$inferInsert.context,
+      });
+      await restore(fresh, archive);
+      const rows = await fresh.db.select().from(feedback);
+      expect(rows).toHaveLength(2);
+      expect(rows.find((r) => r.id === clash.id)?.note).toBe("Local copy");
     } finally {
       await fresh.close();
     }

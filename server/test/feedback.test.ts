@@ -2,7 +2,7 @@ import { existsSync } from "node:fs";
 import { readdir, rm } from "node:fs/promises";
 import { join } from "node:path";
 import sharp from "sharp";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { feedback } from "../src/db/schema.js";
 import { makeTestApp, type TestApp } from "./helpers.js";
 
@@ -149,6 +149,34 @@ describe("feedback", () => {
     const res = await post(input(), { data: Buffer.concat([sig, Buffer.from("garbage")]) });
     expect(res.statusCode).toBe(400);
     expect(res.json().error.message).toBe("That screenshot couldn't be read");
+  });
+
+  it("refuses a screenshot over the pixel limit", async () => {
+    const before = await files();
+    const huge = await sharp({ create: { width: 8000, height: 6500, channels: 3, background: "#fff" } })
+      .png({ compressionLevel: 9 })
+      .toBuffer();
+    const res = await post(input(), { data: huge });
+    expect(res.statusCode).toBe(400);
+    expect(res.json().error.message).toBe("That screenshot is too large");
+    expect(await files()).toEqual(before);
+  }, 30_000);
+
+  it("removes the files when the insert fails", async () => {
+    const before = await files();
+    const rows = (await t.db.select().from(feedback)).length;
+    const spy = vi.spyOn(t.app.db, "insert").mockImplementationOnce(() => {
+      throw new Error("insert failed");
+    });
+    try {
+      const res = await post(input(), { data: await png(100, 100) });
+      expect(res.statusCode).toBe(500);
+      expect(spy).toHaveBeenCalledTimes(1);
+    } finally {
+      spy.mockRestore();
+    }
+    expect(await files()).toEqual(before);
+    expect(await t.db.select().from(feedback)).toHaveLength(rows);
   });
 
   it("accepts the file before the data field", async () => {
