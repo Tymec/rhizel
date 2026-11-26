@@ -1,6 +1,8 @@
 # Feedback (developer mode)
 
-Status: built and verified (2026-11-26); real Android/iPhone check pending.
+> **Status:** Built · 2026-11-26 · a developer-mode feature (released in 0.2.0) · Historical record: code and docs/spec are the source of truth.
+
+A check on a real Android phone and iPhone is still pending.
 
 ## Why
 
