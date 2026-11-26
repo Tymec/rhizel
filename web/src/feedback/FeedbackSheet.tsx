@@ -56,6 +56,13 @@ export function FeedbackSheet({ shot, captureError, onClose }: Props) {
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
   const send = useSendFeedback();
   const toast = useToast();
   const appVersion = useAbout().data?.version ?? "unknown";
@@ -63,7 +70,12 @@ export function FeedbackSheet({ shot, captureError, onClose }: Props) {
   const canSave = category !== null && note.trim() !== "" && !busy;
   const dirty = history.marks.length > 0 || note.trim() !== "";
 
-  const requestClose = () => (dirty ? setConfirming(true) : onClose());
+  // Nothing closes while a save is on its way: the item would be saved after being discarded, with no word of it.
+  const requestClose = () => {
+    if (busyRef.current) return;
+    if (dirty) setConfirming(true);
+    else onClose();
+  };
 
   async function save() {
     if (!canSave || busyRef.current || category === null) return;
@@ -78,6 +90,8 @@ export function FeedbackSheet({ shot, captureError, onClose }: Props) {
         // Keep the plain picture rather than lose the report.
       }
     }
+    // Unmounted while flattening (developer mode switched off elsewhere): don't send what nobody sees.
+    if (!mounted.current) return;
     const why = captureError ?? loadError;
     send.mutate(
       { category, note: note.trim(), context: buildContext({ appVersion, captureError: why }), image },

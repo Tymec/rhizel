@@ -30,9 +30,20 @@ function posted(): FormData {
   return call![1]!.body as FormData;
 }
 
+/** Every 2D context call, as [method, args]. */
+const drawn: [string, unknown[]][] = [];
+
 beforeAll(() => {
   // jsdom has no canvas and loads no images.
-  const ctx = new Proxy({}, { get: () => () => {} });
+  const ctx = new Proxy(
+    {},
+    {
+      get:
+        (_, name) =>
+        (...args: unknown[]) =>
+          drawn.push([String(name), args]),
+    },
+  );
   HTMLCanvasElement.prototype.getContext = (() => ctx) as unknown as HTMLCanvasElement["getContext"];
   HTMLCanvasElement.prototype.toBlob = (cb: BlobCallback) => cb(new Blob(["marked"], { type: "image/png" }));
   Object.defineProperty(HTMLImageElement.prototype, "src", {
@@ -50,6 +61,7 @@ beforeAll(() => {
 });
 
 beforeEach(() => {
+  drawn.length = 0;
   vi.mocked(capture).mockResolvedValue(PNG);
   URL.createObjectURL = vi.fn(() => "blob:shot");
   URL.revokeObjectURL = vi.fn();
@@ -235,5 +247,41 @@ describe("feedback", () => {
     await userEvent.keyboard("{Control>}{Enter}{/Control}");
     expect(await screen.findByText(F.saved)).toBeInTheDocument();
     expect(JSON.parse(posted().get("data") as string).note).toBe("Wrong total");
+  });
+
+  it("marks land in image pixels when the picture is shown scaled", async () => {
+    api(true);
+    // The 400×800 shot shown at 200×400 CSS px: every point doubles.
+    const rect = vi
+      .spyOn(HTMLCanvasElement.prototype, "getBoundingClientRect")
+      .mockReturnValue({ left: 0, top: 0, width: 200, height: 400, right: 200, bottom: 400, x: 0, y: 0 } as DOMRect);
+    renderAt(<FeedbackRoot />, { path: "/", url: "/" });
+    const dialog = await open();
+    await draw(dialog);
+    rect.mockRestore();
+    const calls = (m: string) => drawn.filter(([name]) => name === m).map(([, a]) => a);
+    expect(calls("moveTo")).toContainEqual([20, 20]);
+    expect(calls("lineTo")).toContainEqual([80, 100]);
+    expect(calls("moveTo")).not.toContainEqual([10, 10]);
+  });
+
+  it("nothing closes while a save is on its way", async () => {
+    let answer!: (v: unknown) => void;
+    api(true, { "POST /api/feedback": () => new Promise((r) => (answer = r)) });
+    renderAt(<FeedbackRoot />, { path: "/", url: "/" });
+    const dialog = await open();
+    await userEvent.click(within(dialog).getByRole("radio", { name: F.categories.broken.label }));
+    await userEvent.type(within(dialog).getByRole("textbox", { name: F.note }), "Slow save");
+    const save = within(dialog).getByRole("button", { name: F.save });
+    await userEvent.click(save);
+    await waitFor(() => expect(vi.mocked(fetch).mock.calls.some(([, i]) => i?.method === "POST")).toBe(true));
+    expect(save).toBeDisabled();
+    await userEvent.keyboard("{Escape}");
+    await userEvent.click(within(dialog).getByRole("button", { name: strings.actions.close }));
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(screen.getByRole("dialog", { name: F.title })).toBeInTheDocument();
+    answer({ id: "f1" });
+    expect(await screen.findByText(F.saved)).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: F.title })).toBeNull());
   });
 });

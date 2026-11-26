@@ -32,6 +32,18 @@ export const Annotator = forwardRef<AnnotatorHandle, Props>(function Annotator(
     drawMarks(ctx, draft.current ? [...history.marks, draft.current] : history.marks, colors, width);
   }, [image, w, h, history, colors, width]);
 
+  // Let go of the full-size bitmap as soon as the sheet closes, not whenever the canvas is collected. Declared before
+  // the redraw so a StrictMode remount gets its size back before drawing.
+  useEffect(() => {
+    const c = canvas.current;
+    if (!c) return;
+    if (c.width !== w) c.width = w;
+    if (c.height !== h) c.height = h;
+    return () => {
+      c.width = 0;
+      c.height = 0;
+    };
+  }, [w, h]);
   useEffect(redraw, [redraw]);
 
   useImperativeHandle(
@@ -80,6 +92,7 @@ export const Annotator = forwardRef<AnnotatorHandle, Props>(function Annotator(
     const d = draft.current;
     if (!d || e.pointerId !== pointer.current) return;
     draft.current = null;
+    pointer.current = null;
     const done = d.kind === "arrow" ? { ...d, to: at(e) } : d;
     // A tap with the arrow tool has no direction: drop it.
     if (done.kind === "arrow" && Math.hypot(done.to.x - done.from.x, done.to.y - done.from.y) < width) redraw();
@@ -88,6 +101,7 @@ export const Annotator = forwardRef<AnnotatorHandle, Props>(function Annotator(
   const cancel = (e: PointerEvent<HTMLCanvasElement>) => {
     if (e.pointerId !== pointer.current) return;
     draft.current = null;
+    pointer.current = null;
     redraw();
   };
 
