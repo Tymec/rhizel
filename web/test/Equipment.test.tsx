@@ -1,3 +1,4 @@
+import { QueryClient } from "@tanstack/react-query";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -81,6 +82,19 @@ describe("Equipment on the room page", () => {
     // 45 + 3 + 10 = 58; the timer uses no power and the old lamp has stopped.
     expect(screen.getByText("3 things · 58 W")).toBeInTheDocument();
     expect(screen.getByText(S.stopped(1))).toBeInTheDocument();
+  });
+
+  it("on the phone the equipment card follows the free-standing card, before vessels and add rack", async () => {
+    roomApi();
+    room();
+    const free = await screen.findByRole("heading", { name: strings.places.freeStanding });
+    const eq = await screen.findByRole("heading", { name: S.card });
+    const vessels = screen.getByRole("heading", { name: strings.places.vessels });
+    const addRack = screen.getByText(strings.places.addRack);
+    const comesBefore = (a: Node, b: Node) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(comesBefore(free, eq)).toBe(true);
+    expect(comesBefore(eq, vessels)).toBe(true);
+    expect(comesBefore(eq, addRack)).toBe(true);
   });
 
   it("a room with only equipment explains instead of offering delete", async () => {
@@ -247,10 +261,12 @@ describe("Equipment on system and vessel pages", () => {
       "GET /api/plants": [],
       "GET /api/equipment": [],
     });
-    renderAt(<System />, { path: "/systems/:id", url: `/systems/${SYS_ID}` });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    renderAt(<System />, { path: "/systems/:id", url: `/systems/${SYS_ID}`, client });
     await screen.findByRole("heading", { name: "DWC tote A" });
     await waitFor(() => expect(calls.some((c) => c.path === "/api/equipment")).toBe(true));
-    await new Promise((r) => setTimeout(r, 20));
+    // Nothing is still loading, so the missing card is the settled answer.
+    await waitFor(() => expect(client.isFetching()).toBe(0));
     expect(screen.queryByText(S.card)).toBeNull();
   });
 
