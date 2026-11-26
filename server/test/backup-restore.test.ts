@@ -353,6 +353,18 @@ describe("restore", () => {
 
     const want = await snapshot(src);
     const got = await snapshot(dst);
+    // The costs columns on older tables: seeded in the source, and kept by the restore.
+    for (const [rows, col, value] of [
+      [want, "seed_batch.done_at", undefined],
+      [got, "seed_batch.done_at", undefined],
+      [want, "harvest.value_minor", 1200],
+      [got, "harvest.value_minor", 1200],
+    ] as const) {
+      const [table, column] = col.split(".") as [string, string];
+      const set = rows[table === "seed_batch" ? "seed_batches" : "harvests"]!.filter((r) => r[column] != null);
+      expect(set.length, col).toBeGreaterThan(0);
+      if (value !== undefined) expect(set.map((r) => r[column])).toContain(value);
+    }
     for (const name of Object.keys(BACKUP_TABLES)) {
       if (name === "activity") {
         const ids = new Set(got.activity!.map((r) => r.id));
