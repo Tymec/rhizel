@@ -26,6 +26,10 @@ import { HttpError, NotFoundError } from "../errors.js";
 import { timezoneFor } from "../settings/service.js";
 import { openContainerAt, useTargetNames, useViews } from "./products.js";
 
+/** Entry order: uses written together are stamped in the order given. */
+const byEntry = (a: { createdAt: Date; id: string }, b: { createdAt: Date; id: string }) =>
+  a.createdAt.getTime() - b.createdAt.getTime() || a.id.localeCompare(b.id);
+
 /** The grower's zone, falling back like the config does when Settings has none. */
 const zoneOf = (tx: Executor) => timezoneFor(tx, { timezone: defaultTimezone() });
 
@@ -63,8 +67,10 @@ export async function writeUses(
     if (p.archivedAt) throw new HttpError(400, "invalid_input", PRODUCT_MESSAGES.finished(p.name));
   }
   const day = todayIn(await zoneOf(tx), at.time);
+  // Rows written together get created_at one millisecond apart, so reads (created_at, id) give entry order.
+  const start = Date.now();
   const values = [];
-  for (const l of lines) {
+  for (const [n, l] of lines.entries()) {
     const container = await openContainerAt(tx, l.product_id, day);
     values.push({
       productId: l.product_id,
@@ -77,10 +83,11 @@ export async function writeUses(
       treatmentId: at.treatmentId ?? null,
       context: at.context,
       note: at.note?.trim() || null,
+      createdAt: new Date(start + n),
     });
   }
   const inserted = await tx.insert(productUse).values(values).returning();
-  return useViews(tx, inserted);
+  return useViews(tx, inserted.sort(byEntry));
 }
 
 /** The plant a treatment is on, through its health issue. */
@@ -140,7 +147,7 @@ async function replaceLogUses(tx: Executor, input: UseSetInput, append: boolean)
             ? eq(productUse.maintenanceId, input.maintenance_id)
             : eq(productUse.treatmentId, input.treatment_id!),
         )
-        .orderBy(asc(productUse.createdAt))
+        .orderBy(asc(productUse.createdAt), asc(productUse.id))
     : [];
   const old = await tx
     .delete(productUse)
@@ -215,17 +222,17 @@ export async function listUses(db: Executor, q: UseQuery): Promise<UseView[]> {
     .select()
     .from(productUse)
     .where(and(eq(productUse.targetType, q.target_type), eq(productUse.targetId, q.target_id)))
-    .orderBy(desc(productUse.time), desc(productUse.createdAt))
+    .orderBy(desc(productUse.time), desc(productUse.createdAt), desc(productUse.id))
     .limit(q.limit ?? 20);
   return useViews(db, rows);
 }
 
-/** Shelf order: by role, then name (uses written together share a created_at). */
+/** Shelf order: by role, then name (for the dose list). */
 export const shelfOrder = (a: { role: string; name: string }, b: { role: string; name: string }) =>
   PRODUCT_ROLES.indexOf(a.role as ProductRole) - PRODUCT_ROLES.indexOf(b.role as ProductRole) ||
   a.name.localeCompare(b.name);
 
-/** Timeline lines for care logs and treatments, keyed by log id, in shelf order. */
+/** Timeline lines for care logs and treatments, keyed by log id, in the order they were entered. */
 export async function timelineUses(
   tx: Executor,
   logs: { maintenance?: string[]; treatment?: string[] },
@@ -241,11 +248,13 @@ export async function timelineUses(
         name: product.name,
         unit: product.unit,
         role: product.productRole,
+        createdAt: productUse.createdAt,
+        id: productUse.id,
       })
       .from(productUse)
       .innerJoin(product, eq(product.id, productUse.productId))
       .where(inArray(col, ids));
-    for (const r of rows.sort(shelfOrder)) {
+    for (const r of rows.sort(byEntry)) {
       const list = out.get(r.log!) ?? [];
       list.push({
         product_id: r.productId,

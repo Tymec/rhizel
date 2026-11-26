@@ -91,7 +91,8 @@ export async function productViews(tx: Executor, rows: ProductRow[], today: stri
     .groupBy(productUse.containerId);
   const usedBy = new Map(sums.map((s) => [s.containerId, s.used]));
   return rows.map((r) => {
-    const c = open.get(r.id) as ContainerRow;
+    const c = open.get(r.id);
+    if (!c) throw new Error(`product ${r.id} has no container`);
     const unit = r.unit as ProductUnit;
     const used = usedBy.get(c.id) ?? 0;
     const pct = percentLeft(c.size, unit, used);

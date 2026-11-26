@@ -85,12 +85,13 @@ describe("Equipment on the room page", () => {
   });
 
   it("on the phone the equipment card follows the free-standing card, before vessels and add rack", async () => {
+    setWide(false);
     roomApi();
     room();
     const free = await screen.findByRole("heading", { name: strings.places.freeStanding });
     const eq = await screen.findByRole("heading", { name: S.card });
-    const vessels = screen.getByRole("heading", { name: strings.places.vessels });
-    const addRack = screen.getByText(strings.places.addRack);
+    const vessels = await screen.findByRole("heading", { name: strings.places.vessels });
+    const addRack = await screen.findByText(strings.places.addRack);
     const comesBefore = (a: Node, b: Node) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
     expect(comesBefore(free, eq)).toBe(true);
     expect(comesBefore(eq, vessels)).toBe(true);

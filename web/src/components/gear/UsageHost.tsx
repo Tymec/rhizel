@@ -3,7 +3,9 @@ import type { Scope } from "../../api/careQueries";
 import { type UsageLog, UsageSheet } from "./UsageSheet";
 
 type Open = { log: UsageLog; scope: Scope; place: string; when?: string };
-const Ctx = createContext<(o: Open) => void>(() => {});
+const Ctx = createContext<(o: Open) => void>(() => {
+  if (import.meta.env.DEV) console.warn("useOpenUsage was used outside a UsageProvider; nothing opens.");
+});
 
 /**
  * Opens "What you used" from anywhere, e.g. a toast whose page has gone (the toast outlives it). Lives in the

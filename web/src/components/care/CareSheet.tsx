@@ -102,6 +102,8 @@ function CareForm({
     water_c: false,
   });
   const [product, setProduct] = useState(lastProduct);
+  // Typed in the box here: keep the box if the shelf arrives later, so nothing the grower wrote is dropped.
+  const [typedHere, setTypedHere] = useState(false);
   const [ml, setMl] = useState<number | null>(null);
   const [before, setBefore] = useState<number | null>(null);
   const [after, setAfter] = useState<number | null>(null);
@@ -119,8 +121,9 @@ function CareForm({
   const shelf = useProducts({ include_archived: true });
   const onShelf = (shelf.data ?? []).filter((p) => p.archived_at === null);
   const hasRole = onShelf.some((p) => roles.includes(p.product_role));
-  const phPicker = kind === "ph_adjust" && hasRole;
-  const ecFromShelf = kind === "ec_adjust" && hasRole;
+  const keepText = typedHere && product.trim() !== "";
+  const phPicker = kind === "ph_adjust" && hasRole && !keepText;
+  const ecFromShelf = kind === "ec_adjust" && hasRole && !keepText;
   const withUses = nutrient || ecFromShelf;
   const usage = useUsePrefill({
     scope,
@@ -255,7 +258,14 @@ function CareForm({
               recent={usage.recent}
             />
           ) : (
-            <TextField label={strings.care.product} value={product} onChange={setProduct} />
+            <TextField
+              label={strings.care.product}
+              value={product}
+              onChange={(v) => {
+                setProduct(v);
+                setTypedHere(true);
+              }}
+            />
           )}
           <Stepper
             id="ml"

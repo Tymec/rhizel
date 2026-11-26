@@ -40,6 +40,9 @@ const leftPcs = (n: number) => `About ${n} left`;
 const leftEmpty = "About empty";
 const leftText = (p: Left) =>
   p.left_pcs !== null ? leftPcs(p.left_pcs) : p.left_pct <= 0 ? leftEmpty : leftPct(p.left_pct);
+// Mid-sentence ("5 l · about 70% left") the same words start lower case.
+const leftInline = (p: Left) =>
+  p.left_pcs !== null ? `about ${p.left_pcs} left` : p.left_pct <= 0 ? "about empty" : `about ${p.left_pct}% left`;
 
 export const gear = {
   gear: {
@@ -66,7 +69,7 @@ export const gear = {
       /** "About 70% left", "About 32 left" or "About empty". */
       text: leftText,
       /** In a shelf row: "5 l · about 70% left". */
-      row: (size: string, p: Left) => `${size} · ${leftText(p).replace(/^A/, "a")}`,
+      row: (size: string, p: Left) => `${size} · ${leftInline(p)}`,
     },
     product: {
       opened: (day: string, size: string) => `Opened ${day} · ${size}`,

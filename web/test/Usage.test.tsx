@@ -182,6 +182,29 @@ describe("pH adjust", () => {
     expect(within(dialog).getByTestId("stepper-ml-value")).toHaveTextContent("1.0g");
   });
 
+  it("text typed before the shelf arrives is kept: the box stays and the text is saved", async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((r) => {
+      release = r;
+    });
+    const calls = tiles(["ph_adjust"], {
+      "GET /api/products": async () => {
+        await gate;
+        return shelf;
+      },
+    });
+    await userEvent.click(await tile(strings.careKinds.ph_adjust!));
+    const dialog = await screen.findByRole("dialog");
+    await userEvent.type(await within(dialog).findByRole("textbox", { name: strings.care.product }), "Citric acid");
+    release();
+    await new Promise((r) => setTimeout(r, 30));
+    expect(within(dialog).getByRole("textbox", { name: strings.care.product })).toHaveValue("Citric acid");
+    expect(within(dialog).queryByRole("combobox", { name: strings.care.product })).toBeNull();
+    await save(dialog, "ph_adjust");
+    await waitFor(() => expect(posted(calls)?.data).toMatchObject({ product: "Citric acid", ml: 1 }));
+    expect(posted(calls)?.uses).toBeUndefined();
+  });
+
   for (const [what, shelfNow] of [
     ["an empty shelf", []],
     ["a shelf with no pH products", shelf.filter((p) => !["ph_down", "ph_up"].includes(p.product_role as string))],

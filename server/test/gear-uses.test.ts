@@ -1,10 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { addDays, PRODUCT_MESSAGES, todayIn } from "@rhizel/shared";
-import { and, desc, eq, inArray } from "drizzle-orm";
+import { and, asc, desc, eq, inArray } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { withActor } from "../src/activity/context.js";
 import { activity, maintenance, productContainer, productUse } from "../src/db/schema.js";
-import { setLogUses } from "../src/gear/uses.js";
+import { appendLogUse, setLogUses, timelineUses } from "../src/gear/uses.js";
 import { careApi } from "./careHelpers.js";
 import { makeTestApp, type TestApp } from "./helpers.js";
 import { packetFor } from "./packetHelpers.js";
@@ -182,6 +182,39 @@ describe("uses on care logs", () => {
 });
 
 const zone = async () => (await ok("GET", "/api/settings")).timezone as string;
+
+describe("order of the uses on a log", () => {
+  it("comes back in the order given, and an append keeps it and goes last", async () => {
+    const sys = await tote(await room());
+    // Names sort the other way round, so shelf or name order would give a different answer.
+    const z = await product("Zinc");
+    const m = await product("Magnesium");
+    const a = await product("Part A");
+    const c = await product("Calcium");
+    const log = await change({ type: "system", id: sys.id }, [
+      { product_id: z.id, amount: 1 },
+      { product_id: m.id, amount: 2 },
+      { product_id: a.id, amount: 3 },
+    ]);
+    const stored = async () =>
+      (await usesOf({ maintenanceId: log.id }).orderBy(asc(productUse.createdAt), asc(productUse.id))).map(
+        (u) => u.productId,
+      );
+    expect(await stored()).toEqual([z.id, m.id, a.id]);
+    const timeline = async () => {
+      const rows = await timelineUses(t.db, { maintenance: [log.id] });
+      return rows.get(log.id)!.map((u) => u.product_id);
+    };
+    expect(await timeline()).toEqual([z.id, m.id, a.id]);
+
+    const after = await withActor({ type: "assistant", id: null, label: "Test key" }, () =>
+      appendLogUse(t.db, { maintenance_id: log.id, product_id: c.id, amount: 4 }),
+    );
+    expect(after.map((u) => u.product_id)).toEqual([z.id, m.id, a.id, c.id]);
+    expect(await stored()).toEqual([z.id, m.id, a.id, c.id]);
+    expect(await timeline()).toEqual([z.id, m.id, a.id, c.id]);
+  });
+});
 
 describe("uses on treatments, setup and sowing", () => {
   it("a treatment's uses point at it and go when it's deleted", async () => {
