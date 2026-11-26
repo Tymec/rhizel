@@ -20,7 +20,7 @@ import { createLocation } from "../../places/rooms.js";
 import { createSystem } from "../../places/service.js";
 import { addHarvest, addJournal } from "../../plants/logs.js";
 import { createPlant, getPlantView, movePlant, setStage } from "../../plants/service.js";
-import { todayFor } from "../../settings/service.js";
+import { timezoneFor, todayFor } from "../../settings/service.js";
 import type { McpDeps } from "../server.js";
 import { usesField } from "./gear.js";
 import { resolveAt, run } from "./result.js";
@@ -180,7 +180,14 @@ export function registerWriteTools(server: McpServer, { db, config }: McpDeps): 
       annotations: WRITE,
     },
     ({ plant_id, ...rest }) =>
-      run(async () => addHarvest(db, plant_id, HarvestInputSchema.parse({ ...rest, at: await when(rest.at) }))),
+      run(async () =>
+        addHarvest(
+          db,
+          plant_id,
+          HarvestInputSchema.parse({ ...rest, at: await when(rest.at) }),
+          await timezoneFor(db, config),
+        ),
+      ),
   );
 
   server.registerTool(

@@ -71,6 +71,25 @@ const harvestView = (r: typeof harvest.$inferSelect) => ({
   value_minor: r.valueMinor,
 });
 
+/**
+ * Values harvests of one plant: `value_minor` is the effective value (the grower's own figure, else the market price in
+ * force on the harvest's local day), `value_from` says which, `override_minor` is the stored figure.
+ */
+async function harvestValuer(tx: Executor, plantId: string, timeZone: string) {
+  const [owner] = await tx.select({ speciesId: plant.speciesId }).from(plant).where(eq(plant.id, plantId));
+  if (!owner) throw new NotFoundError("No such plant");
+  const prices = await marketPricesBySpecies(tx, owner.speciesId);
+  return (r: typeof harvest.$inferSelect) => {
+    const { value_minor: override, ...view } = harvestView(r);
+    const value = harvestValueMinor({ ...view, value_minor: override }, priceOn(prices, todayIn(timeZone, r.time)));
+    return { ...view, value_minor: value.minor, value_from: value.from, override_minor: override };
+  };
+}
+
+export async function harvestWithValue(tx: Executor, row: typeof harvest.$inferSelect, timeZone: string) {
+  return (await harvestValuer(tx, row.plantId, timeZone))(row);
+}
+
 /** Record flags for all of a plant's harvests (a record beats every earlier fruit). */
 export async function harvestRecords(db: Executor, plantId: string): Promise<Set<string>> {
   const rows = await db
@@ -80,11 +99,7 @@ export async function harvestRecords(db: Executor, plantId: string): Promise<Set
   return recordHarvestIds(rows.map((r) => ({ id: r.id, time: r.time.toISOString(), fruits_g: r.fruitsG })));
 }
 
-export async function addHarvest(
-  db: Db,
-  plantId: string,
-  input: HarvestInput,
-): Promise<{ id: string; record: boolean }> {
+export async function addHarvest(db: Db, plantId: string, input: HarvestInput, timeZone: string) {
   return db.transaction(async (tx) => {
     const at = await plantTarget(tx, plantId);
     const values = {
@@ -94,18 +109,21 @@ export async function addHarvest(
       quality: input.quality ?? null,
       note: input.note?.trim() || null,
     };
-    const [row] = await tx.insert(harvest).values(values).returning({ id: harvest.id });
+    const [row] = await tx.insert(harvest).values(values).returning();
     await record(tx, {
       action: "harvest.add",
       ...at,
       entry: { type: "harvest", id: row!.id },
       data: { count: values.count, weight_g: values.weightG },
     });
-    return { id: row!.id, record: (await harvestRecords(tx, plantId)).has(row!.id) };
+    return {
+      ...(await harvestWithValue(tx, row!, timeZone)),
+      record: (await harvestRecords(tx, plantId)).has(row!.id),
+    };
   });
 }
 
-export async function patchHarvest(db: Db, plantId: string, harvestId: string, input: HarvestPatch) {
+export async function patchHarvest(db: Db, plantId: string, harvestId: string, input: HarvestPatch, timeZone: string) {
   return db.transaction(async (tx) => {
     const [old] = await tx
       .select()
@@ -148,7 +166,7 @@ export async function patchHarvest(db: Db, plantId: string, harvestId: string, i
         entry: { type: "harvest", id: old.id },
         data: { changes: diff },
       });
-    return { ...harvestView(row!), record: (await harvestRecords(tx, plantId)).has(old.id) };
+    return { ...(await harvestWithValue(tx, row!, timeZone)), record: (await harvestRecords(tx, plantId)).has(old.id) };
   });
 }
 
@@ -170,17 +188,11 @@ export async function deleteHarvest(db: Db, plantId: string, harvestId: string):
 }
 
 export async function listHarvests(db: Db, plantId: string, timeZone: string): Promise<HarvestList> {
-  const [owner] = await db.select({ speciesId: plant.speciesId }).from(plant).where(eq(plant.id, plantId));
-  if (!owner) throw new NotFoundError("No such plant");
+  const value = await harvestValuer(db, plantId, timeZone);
   const rows = await db.select().from(harvest).where(eq(harvest.plantId, plantId)).orderBy(desc(harvest.time));
-  const prices = await marketPricesBySpecies(db, owner.speciesId);
   const views = rows.map(harvestView);
   const records = recordHarvestIds(views);
-  const harvests = views.map((h) => {
-    // The price in force on the grower's day of the harvest; a later price never rewrites it.
-    const value = harvestValueMinor(h, priceOn(prices, todayIn(timeZone, new Date(h.time))));
-    return { ...h, value_minor: value.minor, value_from: value.from, record: records.has(h.id) };
-  });
+  const harvests = rows.map((r) => ({ ...value(r), record: records.has(r.id) }));
   return { harvests, stats: harvestStats([...views].reverse()) };
 }
 

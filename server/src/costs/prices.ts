@@ -18,7 +18,11 @@ export function priceOn<T extends { from_on: string }>(rows: T[], day: string): 
 }
 
 /** Whole minor units, halves away from zero. */
-const roundMinor = (n: number) => Math.sign(n) * Math.round(Math.abs(n));
+const roundMinor = (n: number) => {
+  // Products of decimals miss exact halves by float error (0.49999999...): settle at 6 places before rounding.
+  const x = Number(n.toFixed(6));
+  return Math.sign(x) * Math.round(Math.abs(x));
+};
 
 /** What a harvest is worth: the grower's own figure, else weight x per-kg price, else count x per-piece price. */
 export function harvestValueMinor(
@@ -45,8 +49,6 @@ const marketView = (r: typeof marketPrice.$inferSelect): MarketPriceView => ({
   per_piece: r.perPiece,
 });
 
-const energyTarget = (id: string) => ({ type: "setting", id, label: "Electricity price" });
-
 export async function listEnergyPrices(db: Executor): Promise<EnergyPriceView[]> {
   return (await db.select().from(energyPrice).orderBy(desc(energyPrice.fromOn))).map(energyView);
 }
@@ -60,8 +62,7 @@ export async function setEnergyPrice(db: Db, input: EnergyPriceInput): Promise<E
       .returning();
     await record(tx, {
       action: "energy_price.set",
-      target: energyTarget(row!.id),
-      data: { from_on: input.from_on, per_kwh: input.per_kwh },
+      data: { id: row!.id, from_on: input.from_on, per_kwh: input.per_kwh },
     });
     return energyView(row!);
   });
@@ -73,8 +74,7 @@ export async function deleteEnergyPrice(db: Db, id: string): Promise<void> {
     if (!row) throw new NotFoundError("No such price");
     await record(tx, {
       action: "energy_price.delete",
-      target: energyTarget(row.id),
-      data: { from_on: row.fromOn, per_kwh: row.perKwh },
+      data: { id: row.id, from_on: row.fromOn, per_kwh: row.perKwh },
     });
   });
 }
@@ -131,7 +131,14 @@ export async function deleteMarketPrice(db: Db, speciesId: string, id: string): 
   });
 }
 
-/** Every market price of the given species, grouped, for valuing harvests. */
-export async function marketPricesBySpecies(db: Executor, speciesId: string): Promise<MarketPriceView[]> {
-  return (await db.select().from(marketPrice).where(eq(marketPrice.speciesId, speciesId))).map(marketView);
+/** A species' market prices (any order), for valuing its harvests. */
+export async function marketPricesBySpecies(
+  db: Executor,
+  speciesId: string,
+): Promise<{ from_on: string; per_kg: number | null; per_piece: number | null }[]> {
+  const rows = await db
+    .select({ from_on: marketPrice.fromOn, per_kg: marketPrice.perKg, per_piece: marketPrice.perPiece })
+    .from(marketPrice)
+    .where(eq(marketPrice.speciesId, speciesId));
+  return rows;
 }

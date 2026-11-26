@@ -94,8 +94,10 @@ const asHarvest = (e: TimelineEvent): Harvest => {
     quality: (d.quality as number | null) ?? null,
     note: (d.note as string | null) ?? null,
     record: d.record === true,
+    // The timeline carries no values; the edit sheet refetches the harvest (the value UI is Task 12).
     value_minor: null,
     value_from: null,
+    override_minor: null,
   };
 };
 

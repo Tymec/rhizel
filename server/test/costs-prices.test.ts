@@ -42,6 +42,8 @@ describe("harvestValueMinor", () => {
       from: "override",
     });
     expect(harvestValueMinor(h(50, null), { per_kg: 40, per_piece: null })).toEqual({ minor: 200, from: "per_kg" });
+    // 175 g at 0.2/kg is exactly 3.5 minor units (the float product is 3.4999999999999996): rounds up to 4.
+    expect(harvestValueMinor(h(175, null), { per_kg: 0.2, per_piece: null }).minor).toBe(4);
     expect(harvestValueMinor(h(1, null), { per_kg: 0.5, per_piece: null }).minor).toBe(0);
     expect(harvestValueMinor(h(1, null), { per_kg: 1, per_piece: null }).minor).toBe(0);
     expect(harvestValueMinor(h(5, null), { per_kg: 1, per_piece: null }).minor).toBe(1);
@@ -76,7 +78,9 @@ describe("market prices and harvest values", () => {
     const a = await ok("POST", `/api/plants/${id}/harvests`, { at: "2026-11-20T12:00:00Z", weight_g: 50 }, 201);
     const b = await ok("POST", `/api/plants/${id}/harvests`, { at: "2026-08-30T12:00:00Z", weight_g: 50 }, 201);
     const c = await ok("POST", `/api/plants/${id}/harvests`, { at: "2026-11-21T12:00:00Z", weight_g: 50 }, 201);
-    await ok("PATCH", `/api/plants/${id}/harvests/${c.id}`, { value_minor: 500 });
+    expect([a.value_minor, a.value_from, a.override_minor]).toEqual([200, "per_kg", null]);
+    const patched = await ok("PATCH", `/api/plants/${id}/harvests/${c.id}`, { value_minor: 500 });
+    expect([patched.value_minor, patched.value_from, patched.override_minor]).toEqual([500, "override", 500]);
     let list = await harvests(id);
     const by = (i: string) => list.find((x) => x.id === i);
     expect([by(a.id).value_minor, by(a.id).value_from]).toEqual([200, "per_kg"]);
@@ -87,8 +91,10 @@ describe("market prices and harvest values", () => {
     list = await harvests(id);
     expect(by(a.id).value_minor).toBe(200);
     // Clearing the override falls back to the price.
-    await ok("PATCH", `/api/plants/${id}/harvests/${c.id}`, { value_minor: null });
+    const cleared = await ok("PATCH", `/api/plants/${id}/harvests/${c.id}`, { value_minor: null });
+    expect([cleared.value_minor, cleared.value_from, cleared.override_minor]).toEqual([200, "per_kg", null]);
     list = await harvests(id);
+    expect(by(c.id).override_minor).toBeNull();
     expect([by(c.id).value_minor, by(c.id).value_from]).toEqual([200, "per_kg"]);
     const prices = await ok("GET", "/api/species/capsicum-annuum/prices");
     expect(prices.map((x: any) => x.from_on)).toEqual(["2026-11-25", "2026-09-01"]);
@@ -107,15 +113,19 @@ describe("market prices and harvest values", () => {
   });
 
   it("uses the grower's day, not UTC", async () => {
+    const before = (await ok("GET", "/api/settings")).timezone as string;
     await ok("PATCH", "/api/settings", { timezone: "Pacific/Auckland" });
+    let priceId: string | undefined;
     try {
       const id = await grow("citrullus-lanatus");
-      await ok("POST", "/api/species/citrullus-lanatus/prices", { from_on: "2026-11-21", per_kg: 10 }, 201);
+      priceId = (await ok("POST", "/api/species/citrullus-lanatus/prices", { from_on: "2026-11-21", per_kg: 10 }, 201))
+        .id;
       // 20 Nov 20:00 UTC is already 21 Nov in Auckland.
       await ok("POST", `/api/plants/${id}/harvests`, { at: "2026-11-20T20:00:00Z", weight_g: 1000 }, 201);
       expect((await harvests(id))[0].value_minor).toBe(1000);
     } finally {
-      await ok("PATCH", "/api/settings", { timezone: "UTC" });
+      await ok("PATCH", "/api/settings", { timezone: before });
+      if (priceId) await ok("DELETE", `/api/species/citrullus-lanatus/prices/${priceId}`, undefined, 204);
     }
   });
 

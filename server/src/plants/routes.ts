@@ -86,7 +86,7 @@ export const plantRoutes: FastifyPluginAsyncZod = async (app) => {
 
   // ---------------------------------------------------------------------------------- logs
   app.post("/api/plants/:id/harvests", { schema: { params: IdParams, body: HarvestInputSchema } }, async (req, reply) =>
-    reply.code(201).send(await addHarvest(db, req.params.id, req.body)),
+    reply.code(201).send(await addHarvest(db, req.params.id, req.body, await timezoneFor(db, app.config))),
   );
   app.get("/api/plants/:id/harvests", { schema: { params: IdParams } }, async (req) =>
     listHarvests(db, req.params.id, await timezoneFor(db, app.config)),
@@ -133,7 +133,7 @@ export const plantRoutes: FastifyPluginAsyncZod = async (app) => {
   app.patch(
     "/api/plants/:id/harvests/:entryId",
     { schema: { params: EntryParams, body: HarvestPatchSchema } },
-    async (req) => patchHarvest(db, req.params.id, req.params.entryId, req.body),
+    async (req) => patchHarvest(db, req.params.id, req.params.entryId, req.body, await timezoneFor(db, app.config)),
   );
   app.patch(
     "/api/plants/:id/journal/:entryId",
