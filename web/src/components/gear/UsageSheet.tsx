@@ -71,7 +71,8 @@ function UsageForm({
   const fresh = current.length === 0;
   // A system's reservoir volume settles change water; a pot, jar or vessel has none to dose by.
   const system = useSystem(scope.id, scope.type === "system" && log.kind === "change_water");
-  const noReservoir = scope.type !== "system" || (system.isSuccess && !system.data.reservoir?.volume_l);
+  // Until the system has loaded, ask: the stepper goes only once a reservoir volume is known.
+  const noReservoir = scope.type !== "system" || !system.data?.reservoir?.volume_l;
   // Feeding is by the water given, whatever the scope (a soil pot too): the grower says how much.
   const askLitres = fresh && (log.kind === "fertilize" || (log.kind === "change_water" && noReservoir));
   const [litres, setLitres] = useState<number | undefined>(undefined);

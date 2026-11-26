@@ -127,10 +127,11 @@ async function batchTarget(tx: Executor, row: { id: string; speciesId: string; c
   return { target: { type: "batch", id: row.id, label }, placeId: await placeOf(tx, { type: "batch", id: row.id }) };
 }
 
-/** When a sowing's uses happened: midday of the sowing day, never later than now. */
+/** When a sowing's uses happened: now for today's sowing, midday of an earlier day; never later than now. */
 const sowingTime = (sownAt: string, tz: string) => {
-  const noon = parseLocalTime(`${sownAt}T12:00`, tz) ?? new Date(`${sownAt}T12:00:00Z`);
   const now = new Date();
+  if (sownAt >= todayIn(tz, now)) return now;
+  const noon = parseLocalTime(`${sownAt}T12:00`, tz) ?? new Date(`${sownAt}T12:00:00Z`);
   return noon > now ? now : noon;
 };
 

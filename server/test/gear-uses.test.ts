@@ -349,6 +349,17 @@ describe("finished products on a log edit", () => {
   });
 });
 
+describe("litres on a log edit", () => {
+  it("only nutrient kinds keep litres; a clean ignores them", async () => {
+    const sys = await tote(await room());
+    const hocl = await product("HOCl", { product_role: "sanitiser", unit: "ml", size: 1000 });
+    const m = await ok("POST", "/api/maintenance", { scope_type: "system", scope_id: sys.id, kind: "clean" }, 201);
+    await ok("PUT", "/api/uses", { maintenance_id: m.id, litres: 5, uses: [{ product_id: hocl.id, amount: 20 }] });
+    const [row] = await t.db.select().from(maintenance).where(eq(maintenance.id, m.id));
+    expect(row!.data).not.toHaveProperty("litres");
+  });
+});
+
 describe("what a log edit records", () => {
   it("a PUT that changes nothing records no use.set", async () => {
     const sys = await tote(await room());
@@ -454,6 +465,40 @@ describe("uses on treatments, setup and sowing", () => {
     expect(rows[0]).toMatchObject({ targetType: "batch", targetId: batch.id, context: "sowing" });
     expect((await lastActivity("batch.create")).data).toMatchObject({ uses: [{ product: wool.name, amount: 6 }] });
     expect((await ok("GET", `/api/products/${wool.id}`)).left_pcs).toBe(44);
+  });
+
+  it("today's sowing uses now; a back-dated one uses noon of its day", async () => {
+    const wool = await product("Rockwool cubes", { product_role: "medium", unit: "pcs", size: 50 });
+    const v = await vessel(await room());
+    const packet = await packetFor(t, "capsicum-annuum");
+    const tz = await zone();
+    const before = Date.now();
+    await ok(
+      "POST",
+      "/api/seed-batches",
+      {
+        vessel_id: v.id,
+        packet_id: packet,
+        sown_count: 2,
+        sown_at: todayIn(tz),
+        uses: [{ product_id: wool.id, amount: 2 }],
+      },
+      201,
+    );
+    const [today] = await usesOf({ productId: wool.id });
+    expect(today!.time.getTime()).toBeGreaterThanOrEqual(before - 1000);
+    expect(today!.time.getTime()).toBeLessThanOrEqual(Date.now());
+    const past = addDays(todayIn(tz), -3);
+    const other = await product("Plugs", { product_role: "medium", unit: "pcs", size: 50 });
+    await ok(
+      "POST",
+      "/api/seed-batches",
+      { vessel_id: v.id, packet_id: packet, sown_count: 2, sown_at: past, uses: [{ product_id: other.id, amount: 2 }] },
+      201,
+    );
+    const [old] = await usesOf({ productId: other.id });
+    expect(todayIn(tz, old!.time)).toBe(past);
+    expect(old!.time.getTime()).toBeLessThan(before - 86_400_000);
   });
 
   it("a sowing dated ahead uses now, not the future; a changed sowing day moves its uses and their container", async () => {

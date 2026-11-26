@@ -20,7 +20,7 @@ import type {
 } from "@rhizel/shared";
 import { type QueryClient, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { isQueued, type Queued, queuedNoteFor, sendOrQueue } from "../offline/queue";
-import { apiFetch, serverNow } from "./client";
+import { ApiRequestError, apiFetch, serverNow } from "./client";
 import { invalidatePlaces, invalidateUses, keys } from "./queries";
 
 export type Harvest = HarvestView;
@@ -332,7 +332,12 @@ export function useUndoEntry(id: string) {
  * Brings back a deleted entry from its timeline event (Undo after a delete): notes are restored, the rest re-created,
  * a treatment with what it used.
  */
-export function recreateEntry(id: string, e: TimelineEvent): Promise<unknown> | null {
+export function recreateEntry(
+  id: string,
+  e: TimelineEvent,
+  /** Whether a product is still on the shelf (not finished); unknown products are tried. */
+  onShelf?: (productId: string) => boolean,
+): Promise<unknown> | null {
   const d = e.data as Record<string, unknown>;
   const post = (path: string, json: unknown) => apiFetch(`${base(id)}${path}`, { method: "POST", json });
   switch (e.kind) {
@@ -350,16 +355,20 @@ export function recreateEntry(id: string, e: TimelineEvent): Promise<unknown> | 
       return post(`/journal/${e.id.split(":")[1]}/restore`, {});
     case "health_score":
       return post("/health-scores", { at: e.time, score: d.score });
-    case "treatment":
-      return post(`/health-issues/${d.issue_id as string}/treatments`, {
-        at: e.time,
-        what: d.what,
-        ...(d.note ? { note: d.note } : {}),
-        ...(Array.isArray(d.uses) &&
-          d.uses.length > 0 && {
-            uses: (d.uses as TimelineUse[]).map((u) => ({ product_id: u.product_id, amount: u.amount })),
-          }),
+    case "treatment": {
+      const path = `/health-issues/${d.issue_id as string}/treatments`;
+      const base = { at: e.time, what: d.what, ...(d.note ? { note: d.note } : {}) };
+      // Products finished since then are refused by the server: only the ones still on the shelf go back.
+      const uses = ((d.uses as TimelineUse[] | undefined) ?? [])
+        .filter((u) => onShelf?.(u.product_id) ?? true)
+        .map((u) => ({ product_id: u.product_id, amount: u.amount }));
+      if (uses.length === 0) return post(path, base);
+      return post(path, { ...base, uses }).catch((err: unknown) => {
+        if (!(err instanceof ApiRequestError && err.status === 400 && err.code === "invalid_input")) throw err;
+        // The treatment matters more than its products: bring it back without them.
+        return post(path, base).then(() => ({ usesDropped: true as const }));
       });
+    }
     default:
       return null;
   }

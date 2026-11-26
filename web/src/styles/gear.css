@@ -211,7 +211,8 @@
   font-weight: 800;
 }
 .use-amount-input {
-  width: 4.5ch;
+  min-width: 4.5ch;
+  width: 7ch;
   padding: 4px 2px;
   border: 1px solid var(--line);
   border-radius: 8px;

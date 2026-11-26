@@ -14,7 +14,7 @@ import { NewSystem } from "../src/pages/NewSystem";
 import { TreatmentForm } from "../src/pages/plant/forms";
 import { strings } from "../src/strings";
 import { PACKET_ID, packet, product, ROOM, SYS_ID, species, system, vessel } from "./fixtures";
-import { mockApi, renderAt } from "./render";
+import { httpError, mockApi, renderAt } from "./render";
 
 afterEach(async () => {
   vi.unstubAllGlobals();
@@ -439,6 +439,26 @@ describe("one-tap kinds", () => {
     );
   });
 
+  it("change water asks for litres while the system is still loading", async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((r) => {
+      release = r;
+    });
+    tiles(["change_water"], {
+      [`GET /api/systems/${SYS_ID}`]: async () => {
+        await gate;
+        return system();
+      },
+      "GET /api/dose": { litres: 18, stage: null, items: [] },
+    });
+    await userEvent.click(await tile(strings.careKinds.change_water!));
+    await userEvent.click(await screen.findByRole("button", { name: U.title }));
+    const dialog = await screen.findByRole("dialog", { name: U.title });
+    expect(await within(dialog).findByRole("button", { name: `More ${U.litres}` })).toBeInTheDocument();
+    release();
+    await waitFor(() => expect(within(dialog).queryByRole("button", { name: `More ${U.litres}` })).toBeNull());
+  });
+
   it("change water on a system with a reservoir volume doesn't ask for litres", async () => {
     tiles(["change_water"], {
       "GET /api/dose": {
@@ -625,6 +645,59 @@ describe("treatment delete and undo", () => {
       }),
     );
     await waitFor(() => expect(qc.getQueryState(["products", "list", true])?.isInvalidated).toBe(true));
+  });
+});
+
+describe("treatment undo with a finished product", () => {
+  const e: TimelineEvent = {
+    id: "treatment:t9",
+    time: "2026-11-24T10:00:00Z",
+    kind: "treatment",
+    data: {
+      issue_id: ISSUE,
+      what: "Neem spray",
+      note: null,
+      uses: [
+        { product_id: N, product_name: "Neem", amount: 5, unit: "ml" },
+        { product_id: H, product_name: "HOCl", amount: 2, unit: "ml" },
+      ],
+    },
+  };
+  const undoWith = async (post: unknown) => {
+    const calls = mockApi({
+      [`DELETE /api/plants/${PLANT}/health-issues/${ISSUE}/treatments/t9`]: undefined,
+      [`POST /api/plants/${PLANT}/health-issues/${ISSUE}/treatments`]: post,
+    });
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+    // HOCl has been finished since.
+    qc.setQueryData(
+      ["products", "list", true],
+      shelf.map((p) => (p.id === H ? { ...p, archived_at: "2026-11-25T10:00:00Z" } : p)),
+    );
+    renderAt(<EntrySheet plantId={PLANT} event={e} onClose={() => {}} />, { path: "/", url: "/", client: qc });
+    await userEvent.click(await screen.findByRole("button", { name: strings.history.delete }));
+    await userEvent.click(await screen.findByRole("button", { name: strings.actions.undo }));
+    return calls;
+  };
+
+  it("brings the treatment back with only the products still on the shelf", async () => {
+    const calls = await undoWith({ id: "t10" });
+    await waitFor(() =>
+      expect(calls.find((c) => c.method === "POST")?.body).toMatchObject({ uses: [{ product_id: N, amount: 5 }] }),
+    );
+    expect(await screen.findByText(strings.plant.toasts.restored)).toBeInTheDocument();
+  });
+
+  it("when its products are refused, it comes back without them and says so", async () => {
+    let n = 0;
+    const calls = await undoWith((body: { uses?: unknown }) => {
+      n++;
+      return body.uses ? httpError(400, "Neem is marked finished", "invalid_input") : { id: "t10" };
+    });
+    expect(await screen.findByText(strings.plant.toasts.restoredWithoutUses)).toBeInTheDocument();
+    const posts = calls.filter((c) => c.method === "POST");
+    expect(n).toBe(2);
+    expect(posts[1]!.body).not.toHaveProperty("uses");
   });
 });
 

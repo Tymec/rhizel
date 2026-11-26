@@ -1,4 +1,4 @@
-import { relTime, type TimelineEvent } from "@rhizel/shared";
+import { type ProductView, relTime, type TimelineEvent } from "@rhizel/shared";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useParams } from "react-router";
@@ -127,10 +127,18 @@ export function EntrySheet({
       onSuccess: () => {
         close();
         toast.show(strings.plant.toasts.deleted, async () => {
-          await recreateEntry(plantId, gone);
+          const shelf = qc
+            .getQueriesData<ProductView[]>({ queryKey: ["products", "list"] })
+            .flatMap(([, data]) => data ?? []);
+          const onShelf = (pid: string) => {
+            const p = shelf.find((x) => x.id === pid);
+            return !p || p.archived_at === null;
+          };
+          const result = await recreateEntry(plantId, gone, onShelf);
           void qc.invalidateQueries({ queryKey: keys.plant(plantId) });
           if (gone.kind === "treatment") invalidateUses(qc);
-          toast.show(strings.plant.toasts.restored);
+          const dropped = (result as { usesDropped?: boolean } | undefined)?.usesDropped;
+          toast.show(dropped ? strings.plant.toasts.restoredWithoutUses : strings.plant.toasts.restored);
         });
       },
     });

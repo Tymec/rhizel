@@ -1,5 +1,7 @@
 import {
+  type CareKind,
   type CareScope,
+  NUTRIENT_CARE_KINDS,
   PRODUCT_MESSAGES,
   PRODUCT_ROLES,
   type ProductRole,
@@ -153,7 +155,9 @@ async function replaceLogUses(tx: Executor, input: UseSetInput, append: boolean)
     const [m] = await tx.select().from(maintenance).where(eq(maintenance.id, input.maintenance_id)).for("update");
     if (!m) throw new NotFoundError("No such log entry");
     const data = (m.data ?? {}) as Record<string, unknown>;
-    if (input.litres !== undefined && data.litres !== input.litres) {
+    // Litres only mean something on a nutrient kind (fertilize, change water…); elsewhere they're ignored.
+    const nutrient = NUTRIENT_CARE_KINDS.includes(m.kind as CareKind);
+    if (nutrient && input.litres !== undefined && data.litres !== input.litres) {
       await tx
         .update(maintenance)
         .set({ data: { ...data, litres: input.litres } })
