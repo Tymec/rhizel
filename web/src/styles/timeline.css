@@ -104,19 +104,36 @@
 .section-h {
   display: flex;
   justify-content: space-between;
-  align-items: baseline;
+  align-items: center;
+  min-height: 28px;
   gap: 8px;
 }
 .section-h h2 {
   margin: 0;
   font-size: 17px;
   font-weight: 800;
+  line-height: 1.3;
 }
-.section-h a {
+.section-h a,
+.section-h .link-button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  padding: 2px 8px;
+  margin-right: -8px;
+  border-radius: 8px;
   color: var(--accent);
   font-weight: 700;
   text-decoration: none;
-  font-size: 13px;
+  font-size: 13.5px;
+}
+@media (pointer: coarse) {
+  .section-h a,
+  .section-h .link-button {
+    min-height: 40px;
+    margin-top: -6px;
+    margin-bottom: -6px;
+  }
 }
 .hero-main {
   min-width: 0;
@@ -138,11 +155,16 @@
 }
 .alert-card {
   display: grid;
-  gap: 6px;
+  gap: 10px;
   padding: 14px 16px;
   border-radius: var(--radius);
   background: var(--warn-bg);
   border: 1px solid color-mix(in srgb, var(--warn) 28%, transparent);
+}
+.alert-body {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
 }
 .alert-card b {
   color: var(--warn);
@@ -151,7 +173,6 @@
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  margin-top: 6px;
 }
 .alert-actions .button-soft {
   width: auto;
@@ -163,10 +184,26 @@
   background: var(--surface);
   border: 1px solid color-mix(in srgb, var(--warn) 26%, var(--edge));
 }
+.alert-actions .button-soft:first-child {
+  background: color-mix(in srgb, var(--warn) 18%, var(--surface));
+  border-color: color-mix(in srgb, var(--warn) 42%, transparent);
+}
 @media (hover: hover) {
   .alert-actions .button-soft:hover:not(:disabled) {
     background: var(--hover);
     border-color: var(--warn);
+  }
+}
+@media (min-width: 900px) {
+  .alert-card {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 14px 18px;
+  }
+  .alert-actions {
+    flex: none;
   }
 }
 @media (max-width: 600px) {
@@ -179,10 +216,6 @@
     min-height: 40px;
     padding: 0 10px;
     white-space: nowrap;
-  }
-  .alert-actions .button-soft:first-child {
-    background: color-mix(in srgb, var(--warn) 18%, var(--surface));
-    border-color: color-mix(in srgb, var(--warn) 42%, transparent);
   }
 }
 .stat-row {

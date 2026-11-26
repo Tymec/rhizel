@@ -2,6 +2,7 @@ import { type SystemView, siteKeys, siteLabel } from "@rhizel/shared";
 import { useState } from "react";
 import { useParams } from "react-router";
 import { useSettings, useSystemTargets } from "../api/careQueries";
+import { useSystemNodes } from "../api/nodeQueries";
 import { usePlacePlant } from "../api/plantQueries";
 import {
   useChangeLayout,
@@ -40,6 +41,7 @@ export function System() {
   const wide = useWide();
   const system = useSystem(id);
   const plants = usePlants({ system_id: id });
+  const nodes = useSystemNodes(wide && system.data ? id : "");
   const iconOf = useSpeciesIcons();
   const [menu, setMenu] = useState(false);
   const [panel, setPanel] = useState<Panel | null>(null);
@@ -64,6 +66,8 @@ export function System() {
     risk: s.water_risk_override === null ? strings.risk.treatHigher : strings.risk.clearOverride,
     retire: strings.retire.action,
   };
+  const hasReadings = s.type !== "soil_pot";
+  const hasNodes = (nodes.data?.length ?? 0) > 0;
   const activeSiteKeys = s.sites.filter((x) => x.status === "active").map((x) => x.site_key);
   const occupants = occupantsBySite(plants.data, s.id, iconOf);
   const usedSpots = activeSiteKeys.filter((k) => occupants[k]?.length).length;
@@ -136,24 +140,49 @@ export function System() {
       {!retired && <LeakTestCard s={s} />}
 
       {wide ? (
-        <div className="system-cols">
+        hasReadings ? (
           <div className="stack">
-            {spotsSection}
-            {careSection}
-            {!retired && <RemindersList scope={careScope} />}
+            <div className="system-cols system-row">
+              {spotsSection}
+              <SystemReadings id={s.id} name={s.name} />
+            </div>
+            {!retired && hasNodes && (
+              <div className="system-cols system-row">
+                {careSection}
+                <SystemNodes systemId={s.id} />
+              </div>
+            )}
+            <div className="system-cols">
+              <div className="stack">
+                {!retired && !hasNodes && careSection}
+                {!retired && <RemindersList scope={careScope} />}
+              </div>
+              <div className="stack">
+                {retired && hasNodes && <SystemNodes systemId={s.id} />}
+                <ScopeHistory scope={{ type: "system", id: s.id, name: s.name }} />
+                <PhotoStrip scope={{ type: "system", id: s.id, name: s.name }} />
+              </div>
+            </div>
           </div>
-          <div className="stack">
-            {s.type !== "soil_pot" && <SystemReadings id={s.id} name={s.name} />}
-            <SystemNodes systemId={s.id} />
-            <ScopeHistory scope={{ type: "system", id: s.id, name: s.name }} />
-            <PhotoStrip scope={{ type: "system", id: s.id, name: s.name }} />
+        ) : (
+          <div className="system-cols">
+            <div className="stack">
+              {spotsSection}
+              {careSection}
+              {!retired && <RemindersList scope={careScope} />}
+            </div>
+            <div className="stack">
+              <SystemNodes systemId={s.id} />
+              <ScopeHistory scope={{ type: "system", id: s.id, name: s.name }} />
+              <PhotoStrip scope={{ type: "system", id: s.id, name: s.name }} />
+            </div>
           </div>
-        </div>
+        )
       ) : (
         <>
           {spotsSection}
           {careSection}
-          {s.type !== "soil_pot" && <SystemReadings id={s.id} name={s.name} />}
+          {hasReadings && <SystemReadings id={s.id} name={s.name} />}
           <SystemNodes systemId={s.id} />
           {!retired && <RemindersList scope={careScope} />}
           <ScopeHistory scope={{ type: "system", id: s.id, name: s.name }} />

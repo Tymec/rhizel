@@ -35,12 +35,14 @@ export function OpenIssue({
   const toast = useToast();
   return (
     <div className="alert-card">
-      <b>{issue.name}</b>
-      <span className="muted small">
-        {[strings.plant.since(relTime(issue.started_at)), strings.plant.treatments(issue.treatments.length)].join(
-          " · ",
-        )}
-      </span>
+      <div className="alert-body">
+        <b>{issue.name}</b>
+        <span className="muted small">
+          {[strings.plant.since(relTime(issue.started_at)), strings.plant.treatments(issue.treatments.length)].join(
+            " · ",
+          )}
+        </span>
+      </div>
       <div className="alert-actions">
         <button type="button" className="button-soft" onClick={onTreat}>
           {strings.plant.treatment}
