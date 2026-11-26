@@ -147,19 +147,36 @@ export const costs = {
       tierPct: (tier: string, pct: number) => `${tier} · ${pct} %`,
       thisMonth: "This month",
       sinceItStarted: "Since it started",
-      allOfIt: (n: number) => `All of it is on its ${n} ${n === 1 ? "plant" : "plants"}.`,
+      /** "4 plants", "1 batch", "2 plants and 1 batch" */
+      onIts: (plants: number, batches: number) =>
+        [
+          plants > 0 ? `${plants} ${plants === 1 ? "plant" : "plants"}` : "",
+          batches > 0 ? `${batches} ${batches === 1 ? "batch" : "batches"}` : "",
+        ]
+          .filter(Boolean)
+          .join(" and "),
+      /** "All of it is on its 4 plants." */
+      allOfIt: (onIts: string) => `All of it is on its ${onIts}.`,
       /** "4,13 zł of it on its 2 plants." */
-      someOfIt: (amount: string, n: number) => `${amount} of it on its ${n} ${n === 1 ? "plant" : "plants"}.`,
+      someOfIt: (amount: string, onIts: string) => `${amount} of it on its ${onIts}.`,
       /** "Electricity 12,36 zł · Shelf 1,77 zł this month." */
       partsThisMonth: (parts: string) => `${parts} this month.`,
       /** The wide plant panel's heading. */
       moneySoFar: "Money so far",
       paidBack: (pct: number) => `Paid back ${pct} percent`,
-      harvests: "Harvests",
-      /** "180 g at 40,00 zł/kg" */
+      /** "180 g at 40 zł/kg" */
       harvestsAt: (grams: number, price: string | null) => (price ? `${grams} g at ${price}/kg` : `${grams} g`),
       /** "20 Nov · 50 g" */
       harvestRow: (day: string, amount: string) => `${day} · ${amount}`,
+      pieces: (n: number) => `${n} ${n === 1 ? "piece" : "pieces"}`,
+      /** "Part A, Part B, pH down +2 more" */
+      names: (names: readonly string[], more: number) => `${names.join(", ")}${more > 0 ? ` +${more} more` : ""}`,
+      /** "Batch 12 Aug" (phone, then batchShare); "batch 12 Aug, 1 of 2 plants" (wide). */
+      batch: (day: string) => `Batch ${day}`,
+      batchShort: (day: string, n: number, of: number) =>
+        of > 1 ? `batch ${day}, ${n} of ${of} plants` : `batch ${day}`,
+      /** On a plant's history, care logged on its system or vessel: "· its share". */
+      itsShareTag: "its share",
       seeInCosts: "See in Costs",
       change: "Change",
       serving: "serving it",
@@ -167,7 +184,6 @@ export const costs = {
       thisMonthSuffix: (amount: string) => `${amount} this month`,
     },
     harvests: {
-      title: "Harvests",
       /** "Valued at 40 zł/kg (basil, average price)." */
       valuedAt: (price: string, species: string) => `Valued at ${price}/kg (${species}, average price).`,
       value: "Value",

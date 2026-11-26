@@ -95,12 +95,12 @@ export function moneyInput(minor: number, locale?: string): string {
   }).format(minor / 100);
 }
 
-/** A unit price (per kWh, per kg) in major units, up to 4 places: 1.1 → "1,10 zł", 0.6543 → "0,6543 zł". */
+/** A unit price (per kWh, per kg) in major units, up to 4 places: 1.1 → "1,10 zł", 0.6543 → "0,6543 zł", 40 → "40 zł". */
 export function formatUnitPrice(value: number, currency: string, locale?: string): string {
   return new Intl.NumberFormat(locale ?? browserLocale(), {
     style: "currency",
     currency,
-    minimumFractionDigits: 2,
+    minimumFractionDigits: Number.isInteger(value) ? 0 : 2,
     maximumFractionDigits: 4,
   }).format(value);
 }

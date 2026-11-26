@@ -3,8 +3,10 @@ import {
   badgeTier,
   COST_PARTS,
   type CostPart,
+  type PartDetail,
   rangeFor,
   type ScopeMoney,
+  type ScopePart,
   type ScopeQuery,
   todayIn,
 } from "@rhizel/shared";
@@ -44,10 +46,8 @@ async function assertExists(db: Executor, scope: ScopeQuery) {
   if (!row) throw new NotFoundError(`No such ${scope.type === "room" ? "room" : scope.type}`);
 }
 
-const listed = (names: string[]) => {
-  const shown = names.slice(0, 3).join(", ");
-  return names.length > 3 ? `${shown} +${names.length - 3} more` : shown;
-};
+const TOP = 3;
+const top = (names: string[]) => ({ names: names.slice(0, TOP), more: Math.max(0, names.length - TOP) });
 
 /** Keys by the money they carry, biggest first. */
 function byAmount(atoms: Atom[], key: (a: Atom) => string | undefined): string[] {
@@ -59,7 +59,7 @@ function byAmount(atoms: Atom[], key: (a: Atom) => string | undefined): string[]
   return [...m].sort((a, b) => b[1] - a[1]).map(([k]) => k);
 }
 
-/** A part's detail line: equipment names, product names, the batch, the purchase lines. */
+/** A part's detail: equipment names, product names, the batch, the purchase lines, and what it came through. */
 async function details(db: Executor, occ: Occupancy, atoms: Atom[], forPlant: boolean) {
   const useIds = [...new Set(atoms.flatMap((a) => (a.source === "use" && a.ref.use_id ? [a.ref.use_id] : [])))];
   const eqIds = [
@@ -67,7 +67,11 @@ async function details(db: Executor, occ: Occupancy, atoms: Atom[], forPlant: bo
   ];
   const batchIds = [...new Set(atoms.flatMap((a) => (a.source === "seeds" && a.ref.batch_id ? [a.ref.batch_id] : [])))];
   const lineIds = [...new Set(atoms.flatMap((a) => (a.ref.line_id ? [a.ref.line_id] : [])))];
-  const [uses, eqs, batches, lines] = await Promise.all([
+  const firstIds = (type: "system" | "vessel") => [
+    ...new Set(atoms.flatMap((a) => (forPlant && a.first.type === type && a.first.id ? [a.first.id] : []))),
+  ];
+  const [sysIds, vesIds] = [firstIds("system"), firstIds("vessel")];
+  const [uses, eqs, batches, lines, systems, vessels] = await Promise.all([
     useIds.length
       ? db
           .select({ id: productUse.id, name: product.name })
@@ -87,26 +91,41 @@ async function details(db: Executor, occ: Occupancy, atoms: Atom[], forPlant: bo
           .from(purchaseLine)
           .where(inArray(purchaseLine.id, lineIds))
       : [],
+    sysIds.length ? db.select({ id: system.id, name: system.name }).from(system).where(inArray(system.id, sysIds)) : [],
+    vesIds.length ? db.select({ id: vessel.id, name: vessel.name }).from(vessel).where(inArray(vessel.id, vesIds)) : [],
   ]);
   const useName = new Map(uses.map((u) => [u.id, u.name]));
   const eqName = new Map(eqs.map((e) => [e.id, e.name]));
   const sown = new Map(batches.map((b) => [b.id, b.sownAt]));
   const what = new Map(lines.map((l) => [l.id, l.what]));
-  const batchLabel = (id: string) => {
-    const on = sown.get(id) ?? "";
-    const n = occ.plantsOf(id, on).length;
-    return forPlant && n > 1 ? `batch ${on}, 1 of ${n} plants` : `batch ${on}`;
+  const placeName = new Map([...systems, ...vessels].map((x) => [x.id, x.name]));
+  /** The system or vessel all of it came through, when there is exactly one (plant cards only). */
+  const viaOf = (of: Atom[]): PartDetail["via"] => {
+    const firsts = new Set(of.map((a) => `${a.first.type}:${a.first.id}`));
+    if (firsts.size !== 1) return null;
+    const f = of[0]!.first;
+    if ((f.type !== "system" && f.type !== "vessel") || !f.id) return null;
+    const name = placeName.get(f.id);
+    return name ? { type: f.type, name } : null;
   };
-  return (part: CostPart, of: Atom[]): string => {
+  return (part: CostPart, of: Atom[]): PartDetail => {
+    const empty = { names: [], more: 0, via: viaOf(of), batches: [] };
     switch (part) {
       case "electricity":
-        return listed(byAmount(of, (a) => eqName.get(a.ref.equipment_id ?? "")));
+        return { ...empty, ...top(byAmount(of, (a) => eqName.get(a.ref.equipment_id ?? ""))) };
       case "shelf":
-        return listed(byAmount(of, (a) => useName.get(a.ref.use_id ?? "")));
+        return { ...empty, ...top(byAmount(of, (a) => useName.get(a.ref.use_id ?? ""))) };
       case "seeds":
-        return listed(byAmount(of, (a) => a.ref.batch_id).map(batchLabel));
+        return {
+          ...empty,
+          via: null,
+          batches: byAmount(of, (a) => a.ref.batch_id).map((id) => {
+            const on = sown.get(id) ?? "";
+            return { sown_on: on, plants: occ.plantsOf(id, on).length };
+          }),
+        };
       case "bought":
-        return listed(byAmount(of, (a) => what.get(a.ref.line_id ?? "")));
+        return { ...empty, ...top(byAmount(of, (a) => what.get(a.ref.line_id ?? ""))) };
     }
   };
 }
@@ -162,18 +181,23 @@ export async function scopeMoney(
   const lifetime = roundMinor(sumOf(mine.map((a) => a.minor)));
   const month = roundMinor(sumOf(mine.filter(inMonth).map((a) => a.minor)));
 
-  const groups = COST_PARTS.map((part) => ({ part, of: mine.filter((a) => partOf(a) === part) })).filter(
-    (g) => g.of.length > 0,
-  );
-  const minors = apportion(
-    groups.map((g) => sumOf(g.of.map((a) => a.minor))),
-    lifetime,
-  );
   const detail = await details(db, occ, mine, scope.type === "plant");
-  const parts = groups
-    .map((g, i) => ({ part: g.part, minor: minors[i]!, detail: detail(g.part, g.of) }))
-    .filter((p) => p.minor !== 0)
-    .sort((a, b) => b.minor - a.minor || COST_PARTS.indexOf(a.part) - COST_PARTS.indexOf(b.part));
+  /** The parts of `of`, apportioned so they sum to `total`, biggest first. */
+  const partsOf = (of: Atom[], total: number): ScopePart[] => {
+    const groups = COST_PARTS.map((part) => ({ part, of: of.filter((a) => partOf(a) === part) })).filter(
+      (g) => g.of.length > 0,
+    );
+    const minors = apportion(
+      groups.map((g) => sumOf(g.of.map((a) => a.minor))),
+      total,
+    );
+    return groups
+      .map((g, i) => ({ part: g.part, minor: minors[i]!, detail: detail(g.part, g.of) }))
+      .filter((p) => p.minor !== 0)
+      .sort((a, b) => b.minor - a.minor || COST_PARTS.indexOf(a.part) - COST_PARTS.indexOf(b.part));
+  };
+  const parts = partsOf(mine, lifetime);
+  const monthParts = partsOf(mine.filter(inMonth), month);
 
   let passedOn: ScopeMoney["passed_on"] = null;
   if (scope.type === "system" || scope.type === "vessel") {
@@ -184,6 +208,7 @@ export async function scopeMoney(
       month_minor: roundMinor(sumOf(passed.filter(inMonth).map((a) => a.minor))),
       lifetime_minor: roundMinor(sumOf(passed.map((a) => a.minor))),
       plants: new Set(passed.filter((a) => inMonth(a) && a.final.type === "plant").map((a) => a.final.id)).size,
+      batches: new Set(passed.filter((a) => inMonth(a) && a.final.type === "batch").map((a) => a.final.id)).size,
     };
   }
 
@@ -195,6 +220,7 @@ export async function scopeMoney(
       gave_back_minor: 0,
       passed_on: passedOn,
       parts,
+      month_parts: monthParts,
       since: earliest,
       badge: null,
     };
@@ -216,6 +242,7 @@ export async function scopeMoney(
     gave_back_minor: gaveBack,
     passed_on: null,
     parts,
+    month_parts: monthParts,
     since: p.acquiredAt,
     badge: tier ? { tier, pct: Math.round(ratio * 100), line: badgeLine(tier, scope.id, vars) } : null,
   };

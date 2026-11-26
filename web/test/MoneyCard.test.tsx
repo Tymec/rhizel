@@ -22,16 +22,24 @@ const plain = (s: string | null | undefined) => (s ?? "").replace(/\s/g, " ");
 const PID = "p-basil-2";
 const SID = "ocimum-basilicum";
 
+const via = { type: "system" as const, name: "tote A" };
+const detail = (names: string[], v: typeof via | null = via) => ({ names, more: 0, via: v, batches: [] });
+const PARTS: ScopeMoney["parts"] = [
+  { part: "shelf", minor: 684, detail: detail(["Part A", "Part B", "pH down"]) },
+  { part: "electricity", minor: 912, detail: detail(["LED panel", "air pump"]) },
+  {
+    part: "seeds",
+    minor: 37,
+    detail: { names: [], more: 0, via: null, batches: [{ sown_on: "2026-08-12", plants: 2 }] },
+  },
+];
 const BASIL_MONEY: ScopeMoney = {
   month_minor: 412,
   lifetime_minor: 1633,
   gave_back_minor: 720,
   passed_on: null,
-  parts: [
-    { part: "shelf", minor: 684, detail: "Part A, Part B, pH down" },
-    { part: "electricity", minor: 912, detail: "LED panel, air pump" },
-    { part: "seeds", minor: 37, detail: "batch 2026-08-12, 1 of 2 plants" },
-  ],
+  parts: PARTS,
+  month_parts: [],
   since: "2026-09-02",
   badge: { tier: "behind", pct: 44, line: "Basil 2 owes you 9,13 zł. It's working on it." },
 };
@@ -61,10 +69,10 @@ function plantCard(money: ScopeMoney = BASIL_MONEY, extra: Record<string, unknow
     [`GET /api/species/${SID}/prices`]: [{ id: "m1", from_on: "2026-09-01", per_kg: 40, per_piece: null }],
     ...extra,
   });
-  return renderAt(
-    <MoneyCard variant="plant" scope={{ type: "plant", id: PID }} species={{ id: SID, common: "Basil" }} />,
-    { path: "/plants/:id", url: `/plants/${PID}` },
-  );
+  return renderAt(<MoneyCard variant="plant" scope={{ type: "plant", id: PID }} species={{ id: SID }} />, {
+    path: "/plants/:id",
+    url: `/plants/${PID}`,
+  });
 }
 
 describe("MoneyCard, plant", () => {
@@ -80,21 +88,12 @@ describe("MoneyCard, plant", () => {
     const parts = screen.getAllByTestId("money-part").map((r) => plain(r.textContent));
     expect(parts[0]).toContain("Electricity");
     expect(parts[0]).toContain("9,12 zł");
-    expect(parts[0]).toContain("LED panel, air pump");
+    expect(parts[0]).toContain("LED panel, air pump · its share of tote A");
     expect(parts[1]).toContain("Shelf");
-    expect(parts[2]).toContain("Seeds");
-  });
-
-  it("lists harvests with their value and the average price", async () => {
-    plantCard();
-    const list = await screen.findByRole("region", { name: strings.costs.harvests.title });
-    await waitFor(() => expect(plain(list.textContent)).toContain("20 Nov · 50 g"));
-    expect(plain(list.textContent)).toContain("2,00 zł");
-    expect(plain(list.textContent)).toContain("Valued at 40,00 zł/kg (basil, average price).");
-    expect(within(list).getByRole("link", { name: strings.costs.harvests.change })).toHaveAttribute(
-      "href",
-      `/settings/species/${SID}`,
-    );
+    expect(parts[1]).toContain("Part A, Part B, pH down · its share of tote A");
+    expect(parts[2]).toContain(`Batch ${shortDay("2026-08-12")} · 1 of 2 plants that made it`);
+    // No Harvests section of its own: the plant's Harvests card carries the values.
+    expect(screen.queryByRole("region", { name: strings.plant.harvests })).toBeNull();
   });
 
   it("shows nothing for a plant with no money", async () => {
@@ -123,14 +122,42 @@ describe("MoneyCard, plant", () => {
     setWide(true);
     plantCard();
     const card = await screen.findByRole("region", { name: M.moneySoFar });
-    expect(plain(card.textContent)).toContain("Electricity");
-    await waitFor(() => expect(plain(card.textContent)).toContain("95 g at 40,00 zł/kg"));
+    const parts = screen.getAllByTestId("money-part").map((r) => plain(r.textContent));
+    expect(parts[0]).toBe("Electricity · LED panel, air pump9,12 zł");
+    expect(parts[2]).toContain(`· batch ${shortDay("2026-08-12")}, 1 of 2 plants`);
+    await waitFor(() => expect(plain(card.textContent)).toContain("95 g at 40 zł/kg"));
+  });
+
+  it("wide: grams only when the harvests weren't all valued at one per-kg price", async () => {
+    setWide(true);
+    plantCard(BASIL_MONEY, {
+      [`GET /api/plants/${PID}/harvests`]: {
+        ...HARVESTS,
+        harvests: [...HARVESTS.harvests, { ...harvest("h1", "2026-10-01T10:00:00Z", 30, 500), value_from: "override" }],
+      },
+    });
+    const row = await screen.findByTestId("money-harvests");
+    await waitFor(() => expect(plain(row.textContent)).toContain("· 125 g"));
+    expect(plain(row.textContent)).not.toContain("/kg");
+  });
+
+  it("wide: two per-kg prices over the harvests → grams only", async () => {
+    setWide(true);
+    plantCard(BASIL_MONEY, {
+      [`GET /api/species/${SID}/prices`]: [
+        { id: "m1", from_on: "2026-09-01", per_kg: 40, per_piece: null },
+        { id: "m2", from_on: "2026-11-10", per_kg: 44.5, per_piece: null },
+      ],
+    });
+    const row = await screen.findByTestId("money-harvests");
+    await waitFor(() => expect(plain(row.textContent)).toContain("· 95 g"));
+    expect(plain(row.textContent)).not.toContain("/kg");
   });
 });
 
 const place = (money: Partial<ScopeMoney>) => {
   mockApi({
-    "GET /api/costs/scope": { ...BASIL_MONEY, gave_back_minor: 0, badge: null, ...money },
+    "GET /api/costs/scope": { ...BASIL_MONEY, gave_back_minor: 0, badge: null, month_parts: [], ...money },
     "GET /api/settings": { timezone: "UTC", currency: "PLN" },
   });
   return renderAt(<MoneyCard variant="place" scope={{ type: "system", id: "s1" }} />, {
@@ -144,40 +171,63 @@ describe("MoneyCard, place", () => {
     place({
       month_minor: 1413,
       lifetime_minor: 5810,
-      passed_on: { month_minor: 1413, lifetime_minor: 5810, plants: 4 },
+      passed_on: { month_minor: 1413, lifetime_minor: 5810, plants: 4, batches: 0 },
     });
     const card = await screen.findByRole("region", { name: M.title });
     expect(plain(card.textContent)).toContain("14,13 zł");
     expect(plain(card.textContent)).toContain("58,10 zł");
     expect(within(card).getByText(M.thisMonth)).toBeInTheDocument();
     expect(within(card).getByText(M.sinceItStarted)).toBeInTheDocument();
-    expect(plain(card.textContent)).toContain(M.allOfIt(4));
+    expect(plain(card.textContent)).toContain("All of it is on its 4 plants.");
     expect(within(card).getByRole("link", { name: M.seeInCosts })).toHaveAttribute("href", "/costs");
   });
 
-  it("part of it passed on; nothing when not passed on at all", async () => {
-    place({ month_minor: 1413, passed_on: { month_minor: 1000, lifetime_minor: 1000, plants: 1 } });
+  it("part of it passed on", async () => {
+    place({ month_minor: 1413, passed_on: { month_minor: 1000, lifetime_minor: 1000, plants: 1, batches: 0 } });
     const card = await screen.findByRole("region", { name: M.title });
-    expect(plain(card.textContent)).toContain(plain(M.someOfIt("10,00 zł", 1)));
+    expect(plain(card.textContent)).toContain("10,00 zł of it on its 1 plant.");
   });
 
-  it("shows this month's parts when all of it is from this month", async () => {
+  it("no passed-on line when nothing passes on (a room)", async () => {
+    place({ month_minor: 1413, passed_on: null });
+    const card = await screen.findByRole("region", { name: M.title });
+    expect(plain(card.textContent)).not.toContain("of it");
+    expect(plain(card.textContent)).not.toContain("on its");
+  });
+
+  it("a vessel's batches count; nothing when no plants and no batches", async () => {
+    place({ month_minor: 900, passed_on: { month_minor: 900, lifetime_minor: 900, plants: 0, batches: 1 } });
+    expect(plain((await screen.findByRole("region", { name: M.title })).textContent)).toContain(
+      "All of it is on its 1 batch.",
+    );
+    expect(M.allOfIt(M.onIts(2, 1))).toBe("All of it is on its 2 plants and 1 batch.");
+  });
+
+  it("hides the line when it passed on to no plants and no batches", async () => {
+    place({ month_minor: 900, passed_on: { month_minor: 0, lifetime_minor: 0, plants: 0, batches: 0 } });
+    const card = await screen.findByRole("region", { name: M.title });
+    expect(plain(card.textContent)).not.toContain("on its");
+  });
+
+  it("this month's parts, even when the month differs from all time", async () => {
     place({
       month_minor: 1413,
-      lifetime_minor: 1413,
+      lifetime_minor: 5810,
       passed_on: null,
-      parts: [
-        { part: "electricity", minor: 1236, detail: "" },
-        { part: "shelf", minor: 177, detail: "" },
+      month_parts: [
+        { part: "electricity", minor: 1236, detail: detail(["LED panel"], null) },
+        { part: "shelf", minor: 177, detail: detail(["Part A"], null) },
       ],
     });
     const card = await screen.findByRole("region", { name: M.title });
     expect(plain(card.textContent)).toContain("Electricity 12,36 zł · Shelf 1,77 zł this month.");
-    expect(plain(card.textContent)).not.toContain("of it");
   });
 
   it("hidden when nothing has cost anything", async () => {
     place({ month_minor: 0, lifetime_minor: 0, parts: [] });
+    await waitFor(() =>
+      expect(vi.mocked(fetch).mock.calls.some(([u]) => String(u).startsWith("/api/costs/scope"))).toBe(true),
+    );
     await new Promise((r) => setTimeout(r, 30));
     expect(screen.queryByRole("region", { name: M.title })).toBeNull();
   });
@@ -208,5 +258,28 @@ describe("Timeline money", () => {
     expect(plain(cost!.textContent)).toBe("1,45 zł");
     expect(plain(value!.textContent)).toBe("+2,00 zł");
     expect(value).toHaveClass("money-in");
+  });
+
+  it("on a plant's history, care logged on its system costs its share", async () => {
+    mockApi({ "GET /api/settings": { timezone: "UTC", currency: "PLN" } });
+    renderAt(
+      <TimelineList
+        plant
+        events={[
+          ev("maintenance:m1", "maintenance", {
+            kind: "reservoir_change",
+            scope_type: "system",
+            uses: [{ product_name: "Part A", amount: 40, unit: "ml" }],
+            cost_minor: 36,
+          }),
+          ev("maintenance:m2", "maintenance", { kind: "prune", scope_type: "plant", uses: [], cost_minor: 5 }),
+        ]}
+      />,
+      { path: "/", url: "/" },
+    );
+    const [shared, own] = await screen.findAllByRole("button");
+    expect(plain(shared!.textContent)).toContain(`· ${M.itsShareTag}`);
+    expect(plain(shared!.textContent)).toContain("0,36 zł");
+    expect(plain(own!.textContent)).not.toContain(M.itsShareTag);
   });
 });

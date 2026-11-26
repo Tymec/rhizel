@@ -74,7 +74,7 @@ export function History() {
         <div key={month} className="stack-tight">
           <div className="month-h">{month}</div>
           <Card pad>
-            <TimelineList events={events} onOpen={setOpen} />
+            <TimelineList events={events} onOpen={setOpen} plant />
           </Card>
         </div>
       ))}

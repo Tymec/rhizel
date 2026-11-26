@@ -1,7 +1,8 @@
 import { badgeLine } from "@rhizel/shared";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { scopeMoney } from "../src/costs/scope.js";
-import { harvest } from "../src/db/schema.js";
+import { harvest, purchase, purchaseLine, purchaseShare, seedBatch } from "../src/db/schema.js";
+import { careApi } from "./careHelpers.js";
 import { buildFixture, type Fixture, TODAY } from "./costsFixture.js";
 import { makeTestApp, type TestApp } from "./helpers.js";
 
@@ -11,6 +12,13 @@ const zl = (minor: number) =>
   new Intl.NumberFormat("pl-PL", { style: "currency", currency: "PLN" }).format(minor / 100);
 const money = (type: "plant" | "system" | "vessel" | "room" | "batch", id: string) =>
   scopeMoney(t.db, t.app.config, { type, id }, TODAY, { locale: "pl-PL" });
+const d = (names: string[], via: { type: "system" | "vessel"; name: string } | null = null, more = 0) => ({
+  names,
+  more,
+  via,
+  batches: [],
+});
+const toteA = { type: "system" as const, name: "Tote A" };
 const get = (url: string) => t.app.inject({ method: "GET", url, headers: { cookie: t.cookie } });
 
 beforeAll(async () => {
@@ -31,12 +39,23 @@ describe("plant cards", () => {
       since: "2026-10-20",
     });
     expect(m.parts).toEqual([
-      { part: "bought", minor: 1200, detail: "Net cups" },
-      { part: "electricity", minor: 257, detail: "LED" },
-      { part: "shelf", minor: 121, detail: "Part A, Part B, pH Down" },
-      { part: "seeds", minor: 55, detail: "batch 2026-10-06, 1 of 4 plants" },
+      { part: "bought", minor: 1200, detail: d(["Net cups"], toteA) },
+      { part: "electricity", minor: 257, detail: d(["LED"], toteA) },
+      { part: "shelf", minor: 121, detail: d(["Part A", "Part B", "pH Down"], toteA) },
+      {
+        part: "seeds",
+        minor: 55,
+        detail: { names: [], more: 0, via: null, batches: [{ sown_on: "2026-10-06", plants: 4 }] },
+      },
     ]);
     expect(m.parts.reduce((a, p) => a + p.minor, 0)).toBe(m.lifetime_minor);
+    // This month leaves out the October seeds.
+    expect(m.month_parts.map((p) => [p.part, p.minor])).toEqual([
+      ["bought", 1200],
+      ["electricity", 257],
+      ["shelf", 121],
+    ]);
+    expect(m.month_parts.reduce((a, p) => a + p.minor, 0)).toBe(m.month_minor);
     const vars = { name: "Basil 2", owed: zl(913), times: "0,4", cost: zl(1633) };
     expect(m.badge).toEqual({ tier: "behind", pct: 44, line: badgeLine("behind", f.basil[1]!, vars) });
     expect(m.badge!.line).toContain("9,13");
@@ -45,7 +64,7 @@ describe("plant cards", () => {
   it("a Monstera with only a pots share and no market price: paid in good looks", async () => {
     const m = await money("plant", f.monstera[0]!);
     expect(m).toMatchObject({ month_minor: 1800, lifetime_minor: 1800, gave_back_minor: 0 });
-    expect(m.parts).toEqual([{ part: "bought", minor: 1800, detail: "Pots" }]);
+    expect(m.parts).toEqual([{ part: "bought", minor: 1800, detail: d(["Pots"]) }]);
     expect(m.badge).toMatchObject({ tier: "good_looks", pct: 0 });
     expect(m.badge!.line).toContain("18,00");
   });
@@ -57,6 +76,7 @@ describe("plant cards", () => {
       gave_back_minor: 0,
       passed_on: null,
       parts: [],
+      month_parts: [],
       since: "2026-11-01",
       badge: null,
     });
@@ -70,14 +90,15 @@ describe("system, vessel, room and batch cards", () => {
       month_minor: 6313,
       lifetime_minor: 6313,
       gave_back_minor: 0,
-      passed_on: { month_minor: 6313, lifetime_minor: 6313, plants: 4 },
+      passed_on: { month_minor: 6313, lifetime_minor: 6313, plants: 4, batches: 0 },
       badge: null,
       since: "2026-11-01",
     });
+    // A system's own card names no "via": the money landed on it.
     expect(m.parts).toEqual([
-      { part: "bought", minor: 4800, detail: "Net cups" },
-      { part: "electricity", minor: 1030, detail: "LED" },
-      { part: "shelf", minor: 483, detail: "Part A, Part B, pH Down" },
+      { part: "bought", minor: 4800, detail: d(["Net cups"]) },
+      { part: "electricity", minor: 1030, detail: d(["LED"]) },
+      { part: "shelf", minor: 483, detail: d(["Part A", "Part B", "pH Down"]) },
     ]);
   });
 
@@ -85,7 +106,7 @@ describe("system, vessel, room and batch cards", () => {
     expect(await money("vessel", f.tray.id)).toMatchObject({
       month_minor: 0,
       lifetime_minor: 0,
-      passed_on: { month_minor: 0, lifetime_minor: 0, plants: 0 },
+      passed_on: { month_minor: 0, lifetime_minor: 0, plants: 0, batches: 0 },
       parts: [],
       since: null,
     });
@@ -96,14 +117,47 @@ describe("system, vessel, room and batch cards", () => {
     // Tote A 6312.93 + tote B 1029.6 + grow bar 2379.52 + film 1101 + Basil 4's treatment 34.39 (+ seeds 219.8).
     expect(m).toMatchObject({ month_minor: 10857, lifetime_minor: 11077, passed_on: null, badge: null });
     expect(m.parts.reduce((a, p) => a + p.minor, 0)).toBe(11077);
+    expect(m.month_parts.reduce((a, p) => a + p.minor, 0)).toBe(10857);
+    expect(m.month_parts.some((p) => p.part === "seeds")).toBe(false);
+    expect(m.parts.find((p) => p.part === "shelf")!.detail).toMatchObject({
+      names: ["Part A", "Part B", "Cal-Mag"],
+      more: 1,
+    });
   });
 
   it("the batch: its seeds", async () => {
     expect(await money("batch", f.batch)).toMatchObject({
       month_minor: 0,
       lifetime_minor: 220,
-      parts: [{ part: "seeds", minor: 220, detail: "batch 2026-10-06" }],
+      parts: [
+        {
+          part: "seeds",
+          minor: 220,
+          detail: { names: [], more: 0, via: null, batches: [{ sown_on: "2026-10-06", plants: 4 }] },
+        },
+      ],
+      month_parts: [],
       since: "2026-10-06",
+    });
+  });
+
+  it("a vessel with a batch still growing: what passed on counts the batch", async () => {
+    const tray = await careApi(() => t).vessel(f.grow, { name: "Sprouting tray" });
+    await t.db
+      .insert(seedBatch)
+      .values({ vesselId: tray.id, speciesId: "capsicum-annuum", sownAt: "2026-11-02", sownCount: 4 });
+    const [p] = await t.db.insert(purchase).values({ boughtOn: "2026-11-10" }).returning();
+    const [l] = await t.db
+      .insert(purchaseLine)
+      .values({ purchaseId: p!.id, position: 0, what: "Domes", amountMinor: 900, splitMode: "even" })
+      .returning();
+    await t.db
+      .insert(purchaseShare)
+      .values({ lineId: l!.id, targetType: "vessel", targetId: tray.id, shareMinor: 900 });
+    expect(await money("vessel", tray.id)).toMatchObject({
+      month_minor: 900,
+      passed_on: { month_minor: 900, lifetime_minor: 900, plants: 0, batches: 1 },
+      month_parts: [{ part: "bought", minor: 900, detail: d(["Domes"]) }],
     });
   });
 

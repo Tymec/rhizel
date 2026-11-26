@@ -1,6 +1,7 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { shortDay } from "../src/components/care/careWords";
 import { History } from "../src/pages/History";
 import { Plant } from "../src/pages/Plant";
 import { strings } from "../src/strings";
@@ -445,12 +446,16 @@ describe("Plant money card", () => {
     lifetime_minor: 1633,
     gave_back_minor: 720,
     passed_on: null,
-    parts: [{ part: "electricity", minor: 1633, detail: "LED panel" }],
+    parts: [{ part: "electricity", minor: 1633, detail: { names: ["LED panel"], more: 0, via: null, batches: [] } }],
+    month_parts: [],
     since: "2026-09-02",
     badge: { tier: "behind", pct: 44, line: "Basil 2 owes you 9,13 zł. It's working on it." },
   };
   const plainText = (s: string | null) => (s ?? "").replace(/\s/g, " ");
-  afterEach(() => vi.restoreAllMocks());
+  afterEach(() => {
+    vi.restoreAllMocks();
+    setWide(false);
+  });
 
   it.each([false, true])("shows the money card (wide: %s)", async (wide) => {
     vi.spyOn(navigator, "language", "get").mockReturnValue("pl-PL");
@@ -461,7 +466,45 @@ describe("Plant money card", () => {
     const card = await screen.findByRole("region", { name });
     expect(plainText(card.textContent)).toContain("16,33 zł");
     expect(within(card).getByText("Behind on rent · 44 %")).toBeInTheDocument();
-    setWide(false);
+  });
+
+  it.each([false, true])("one Harvests card carries the values and the average price (wide: %s)", async (wide) => {
+    vi.spyOn(navigator, "language", "get").mockReturnValue("pl-PL");
+    setWide(wide);
+    const h = (id: string, time: string, g: number, v: number) => ({
+      id,
+      time,
+      count: null,
+      weight_g: g,
+      fruits_g: null,
+      quality: null,
+      note: null,
+      record: false,
+      value_minor: v,
+      value_from: "per_kg",
+      override_minor: null,
+    });
+    api({
+      "GET /api/costs/scope": money,
+      "GET /api/settings": { timezone: "UTC", currency: "PLN" },
+      [`GET /api/species/${P.species.id}/prices`]: [{ id: "m1", from_on: "2026-09-01", per_kg: 40, per_piece: null }],
+      [`GET /api/plants/${pid}/harvests`]: {
+        harvests: [h("h4", "2026-11-20T10:00:00Z", 50, 200), h("h3", "2026-11-06T10:00:00Z", 45, 180)],
+        stats: { ...harvests.stats, harvests: 2, total_weight_g: 95 },
+      },
+    });
+    open();
+    await screen.findByRole("region", { name: wide ? strings.costs.money.moneySoFar : strings.costs.money.soFar });
+    const regions = await screen.findAllByRole("region", { name: strings.plant.harvests });
+    expect(regions).toHaveLength(1);
+    const card = regions[0]!;
+    await waitFor(() => expect(plainText(card.textContent)).toContain(`${shortDay("2026-11-20T10:00:00Z")} · 50 g`));
+    expect(plainText(card.textContent)).toContain("2,00 zł");
+    expect(plainText(card.textContent)).toContain("Valued at 40 zł/kg (habanero, average price).");
+    expect(within(card).getByRole("link", { name: strings.costs.harvests.change })).toHaveAttribute(
+      "href",
+      `/settings/species/${P.species.id}`,
+    );
   });
 
   it("a plant with no money shows no card", async () => {

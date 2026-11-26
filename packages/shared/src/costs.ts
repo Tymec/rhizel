@@ -172,13 +172,30 @@ export type CostSummary = {
   purchases: PurchaseListItem[];
 };
 
+/**
+ * Where a part's money came from, for the app to word: the top names (equipment, products, purchase lines; `more`
+ * beyond those), the system or vessel it came through when it all came through one (plant cards only), and for
+ * seeds the batches (`plants`: how many plants that batch made).
+ */
+export type PartDetail = {
+  names: string[];
+  more: number;
+  via: { type: "system" | "vessel"; name: string } | null;
+  batches: { sown_on: string; plants: number }[];
+};
+export type ScopePart = { part: CostPart; minor: number; detail: PartDetail };
+
 export type ScopeMoney = {
   month_minor: number;
   lifetime_minor: number;
   /** Plants only. */
   gave_back_minor: number;
-  passed_on: { month_minor: number; lifetime_minor: number; plants: number } | null;
-  parts: { part: CostPart; minor: number; detail: string }[];
+  /** Systems and vessels: what passed on to plants (and, from a vessel, to batches still growing). */
+  passed_on: { month_minor: number; lifetime_minor: number; plants: number; batches: number } | null;
+  /** All time, biggest first; they sum to `lifetime_minor`. */
+  parts: ScopePart[];
+  /** This month, biggest first; they sum to `month_minor`. */
+  month_parts: ScopePart[];
   since: string | null;
   badge: { tier: BadgeTier; pct: number; line: string } | null;
 };

@@ -233,14 +233,15 @@ describe("System money card", () => {
         month_minor: 1413,
         lifetime_minor: 5810,
         gave_back_minor: 0,
-        passed_on: { month_minor: 1413, lifetime_minor: 5810, plants: 4 },
+        passed_on: { month_minor: 1413, lifetime_minor: 5810, plants: 4, batches: 0 },
         parts: [],
+        month_parts: [],
         since: "2026-09-02",
         badge: null,
       },
     });
     open();
     const card = await screen.findByRole("region", { name: strings.costs.money.title });
-    expect(within(card).getByText(strings.costs.money.allOfIt(4), { exact: false })).toBeInTheDocument();
+    expect(within(card).getByText(strings.costs.money.allOfIt("4 plants"), { exact: false })).toBeInTheDocument();
   });
 });
