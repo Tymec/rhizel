@@ -66,6 +66,16 @@ describe("WishInputSchema", () => {
     expect(WishInputSchema.safeParse({ species_text: "A", from_month: "2027-3" }).success).toBe(false);
   });
 
+  it("keeps months within years 1900–2199", () => {
+    for (const from_month of ["0000-03", "0001-01", "1899-12", "2200-01", "9999-12"]) {
+      const r = WishInputSchema.safeParse({ species_text: "A", from_month });
+      expect(r.success).toBe(false);
+      expect(r.error?.issues[0]?.message).toBe("Use YYYY-MM");
+    }
+    for (const from_month of ["1900-01", "2199-12"])
+      expect(WishInputSchema.safeParse({ species_text: "A", from_month }).success).toBe(true);
+  });
+
   it("accepts a full wish and defaults the form to seeds", () => {
     expect(
       WishInputSchema.safeParse({
@@ -129,7 +139,7 @@ describe("WishGotSchema message", () => {
   it("says what to give", () => {
     expect(WishGotSchema.safeParse({}).error?.issues[0]?.message).toBe(WISH_MESSAGES.gotNeedsOne);
     expect(WISH_MESSAGES.formLocked).toBe("A wish you got can't change between seeds, plant and cutting");
-    expect(WISH_MESSAGES.gotNeedsOne).toBe("Give a packet_id or a plant_id, not both");
+    expect(WISH_MESSAGES.gotNeedsOne).toBe("Give exactly one of packet_id or plant_id");
   });
 });
 

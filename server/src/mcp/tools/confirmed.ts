@@ -7,7 +7,7 @@ import {
   type ServerNotification,
   type ServerRequest,
 } from "@modelcontextprotocol/sdk/types.js";
-import { type CareScope, END_STATUSES, wishName } from "@rhizel/shared";
+import { type CareScope, END_STATUSES } from "@rhizel/shared";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { inGroup } from "../../activity/context.js";
@@ -36,7 +36,7 @@ import { deleteHarvest, deleteHealthScore, deleteJournal, deleteTreatment, resto
 import { endPlant } from "../../plants/service.js";
 import { deletePacket } from "../../propagation/packets.js";
 import { timezoneFor } from "../../settings/service.js";
-import { commonNames } from "../../wishes/got.js";
+import { wishLabel } from "../../wishes/got.js";
 import { deleteWish } from "../../wishes/service.js";
 import type { McpDeps } from "../server.js";
 import { ELICIT_TIMEOUT_MS } from "./leakTest.js";
@@ -314,9 +314,7 @@ export function registerConfirmedTools(server: McpServer, { db, config }: McpDep
       async ({ wish_id }: { wish_id: string }) => {
         const [w] = await db.select().from(wish).where(eq(wish.id, wish_id));
         if (!w) throw new NotFoundError("No such wish");
-        const common = await commonNames(db, [w]);
-        const name = wishName({ cultivar: w.cultivar, species_id: w.speciesId, species_text: w.speciesText }, common);
-        return `Remove the wish “${name}”? This can't be undone.`;
+        return `Remove the wish “${await wishLabel(db, w)}”? This can't be undone.`;
       },
       ({ wish_id }) => deleteWish(db, wish_id),
     ),

@@ -11,12 +11,15 @@ import { desc, eq } from "drizzle-orm";
 import { changes, record } from "../activity/record.js";
 import type { Db, Executor } from "../db/client.js";
 import { plant, seedPacket, wish } from "../db/schema.js";
-import { ConflictError, NotFoundError } from "../errors.js";
+import { ConflictError, invalid, NotFoundError } from "../errors.js";
 import { loadSpecies } from "../plants/service.js";
-import { invalid, lockWish, markGot, type WishRow, wishTarget } from "./got.js";
+import { applyGot, assertGettable, lockWish, type WishRow, wishTarget } from "./got.js";
+
+/** The stored first-of-month date as "YYYY-MM". */
+const monthOf = (r: WishRow) => r.fromMonth?.slice(0, 7) ?? null;
 
 export function toWishView(r: WishRow, today: string): WishView {
-  const fromMonth = r.fromMonth?.slice(0, 7) ?? null;
+  const fromMonth = monthOf(r);
   return {
     id: r.id,
     species_id: r.speciesId,
@@ -92,7 +95,7 @@ const fieldsOf = (r: WishRow): WishFields => ({
   form: r.form as WishForm,
   source: r.source,
   link: r.link,
-  from_month: r.fromMonth?.slice(0, 7) ?? null,
+  from_month: monthOf(r),
   notes: r.notes,
 });
 
@@ -118,6 +121,8 @@ export async function patchWish(db: Db, id: string, input: WishPatch, today: str
     if (problem) throw invalid(problem);
     if (old.gotAt && after.form !== before.form) throw new ConflictError(WISH_MESSAGES.formLocked);
     if (after.species_id && after.species_id !== old.speciesId) await loadSpecies(tx, after.species_id);
+    // The grower chose the species themselves: put back no longer restores what got linked over.
+    const speciesChanged = after.species_id !== before.species_id || after.species_text !== before.species_text;
     const [row] = await tx
       .update(wish)
       .set({
@@ -129,6 +134,7 @@ export async function patchWish(db: Db, id: string, input: WishPatch, today: str
         link: after.link,
         fromMonth: monthStart(after.from_month),
         notes: after.notes,
+        ...(speciesChanged && { gotSpeciesText: null }),
       })
       .where(eq(wish.id, id))
       .returning();
@@ -148,7 +154,10 @@ export async function deleteWish(db: Db, id: string): Promise<{ deleted: true }>
   return { deleted: true };
 }
 
-/** Got it, from the app or an assistant: the wish is locked first, then the packet or plant must exist. */
+/**
+ * Marks a wish got with a packet or plant already in the app (assistants use this). The wish is locked and checked
+ * first, then the packet or plant is locked against a racing delete (same order as a delete's SET NULL cascade).
+ */
 export async function gotWish(
   db: Db,
   id: string,
@@ -156,36 +165,54 @@ export async function gotWish(
   today: string,
 ): Promise<WishView> {
   return db.transaction(async (tx) => {
-    await lockWish(tx, id);
+    const row = await lockWish(tx, id);
     if (got.packet_id) {
+      assertGettable(row, "packet");
       const [p] = await tx
-        .select({ id: seedPacket.id, speciesId: seedPacket.speciesId })
+        .select({ speciesId: seedPacket.speciesId })
         .from(seedPacket)
-        .where(eq(seedPacket.id, got.packet_id));
+        .where(eq(seedPacket.id, got.packet_id))
+        .for("key share");
       if (!p) throw invalid("No such packet");
-      await markGot(tx, id, { packetId: got.packet_id, speciesId: p.speciesId });
+      await applyGot(tx, row, { packetId: got.packet_id, speciesId: p.speciesId });
     } else {
+      assertGettable(row, "plant");
       const [p] = await tx
-        .select({ id: plant.id, speciesId: plant.speciesId })
+        .select({ speciesId: plant.speciesId })
         .from(plant)
-        .where(eq(plant.id, got.plant_id!));
+        .where(eq(plant.id, got.plant_id!))
+        .for("key share");
       if (!p) throw invalid("No such plant");
-      await markGot(tx, id, { plantId: got.plant_id!, speciesId: p.speciesId });
+      await applyGot(tx, row, { plantId: got.plant_id!, speciesId: p.speciesId });
     }
     return getWish(tx, id, today);
   });
 }
 
+/** Undoes a got: the wish is open again, and a species linked at got time goes back to what the grower wrote. */
 export async function putBack(db: Db, id: string, today: string): Promise<WishView> {
   return db.transaction(async (tx) => {
     const old = await lockWish(tx, id);
     if (!old.gotAt) throw new ConflictError(WISH_MESSAGES.notGot);
+    const restore = old.gotSpeciesText !== null;
     const [row] = await tx
       .update(wish)
-      .set({ gotAt: null, gotPacketId: null, gotPlantId: null })
+      .set({
+        gotAt: null,
+        gotPacketId: null,
+        gotPlantId: null,
+        gotSpeciesText: null,
+        ...(restore && { speciesId: null, speciesText: old.gotSpeciesText }),
+      })
       .where(eq(wish.id, id))
       .returning();
-    await record(tx, { action: "wish.back", ...(await wishTarget(tx, row!)) });
+    await record(tx, {
+      action: "wish.back",
+      ...(await wishTarget(tx, row!)),
+      ...(restore && {
+        data: { changes: { species_id: [old.speciesId, null], species_text: [null, old.gotSpeciesText] } },
+      }),
+    });
     return toWishView(row!, today);
   });
 }

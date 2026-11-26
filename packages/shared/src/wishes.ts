@@ -13,7 +13,7 @@ export const WISH_MESSAGES = {
   badLink: "Links start with http:// or https://",
   bothSpecies: "Pick a species or write a name, not both",
   formLocked: "A wish you got can't change between seeds, plant and cutting",
-  gotNeedsOne: "Give a packet_id or a plant_id, not both",
+  gotNeedsOne: "Give exactly one of packet_id or plant_id",
 } as const;
 
 /** One rule per wish field, shared by the REST schemas and the assistant tools. */
@@ -26,7 +26,8 @@ export const WISH_FIELDS = {
     .url({ error: WISH_MESSAGES.badLink })
     .max(500)
     .refine((u) => /^https?:\/\//i.test(u), { message: WISH_MESSAGES.badLink }),
-  from_month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, "Use YYYY-MM"),
+  /** Years 1900–2199: the database has no year 0, and nothing grows outside that anyway. */
+  from_month: z.string().regex(/^(19|2[01])\d{2}-(0[1-9]|1[0-2])$/, "Use YYYY-MM"),
   notes: z.string().trim().max(2000),
 };
 
@@ -71,7 +72,7 @@ export const WishPatchSchema = z.object({
 });
 export type WishPatch = z.infer<typeof WishPatchSchema>;
 
-/** Got it: the packet or the plant it became, exactly one. */
+/** Mark a wish got: the packet or the plant it became, exactly one. */
 export const WishGotSchema = z
   .strictObject({ packet_id: z.uuid().optional(), plant_id: z.uuid().optional() })
   .refine((g) => (g.packet_id === undefined) !== (g.plant_id === undefined), {

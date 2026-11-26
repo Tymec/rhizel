@@ -18,6 +18,7 @@ import {
   startingStage,
 } from "@rhizel/shared";
 import { and, asc, count, desc, eq, inArray, isNull, max, ne, type SQL, sql } from "drizzle-orm";
+import { inGroupWhen } from "../activity/context.js";
 import { changes, placeOf, record } from "../activity/record.js";
 import type { Db, Executor, Tx } from "../db/client.js";
 import {
@@ -34,7 +35,7 @@ import {
   system,
   vessel,
 } from "../db/schema.js";
-import { ConflictError, HttpError, NotFoundError } from "../errors.js";
+import { ConflictError, invalid, NotFoundError } from "../errors.js";
 import { assertPlaceable } from "../places/occupancy.js";
 import { markGot } from "../wishes/got.js";
 import { isActive, mediumOf, recoveriesOf, recoveryView, startRecovery } from "./recovery.js";
@@ -53,8 +54,6 @@ export const PLANT_MESSAGES = {
   ownAncestor: "A plant can't descend from itself",
   acquiredAfterHistory: "The plant's history starts before that date",
 } as const;
-
-const invalid = (message: string) => new HttpError(400, "invalid_input", message);
 
 const midnightUtc = (date: string) => new Date(`${date}T00:00:00Z`);
 
@@ -378,8 +377,11 @@ export async function createPlant(tx: Tx, input: PlantInput, ctx: CreateCtx): Pr
   return id;
 }
 
+/** With `wish_id`, the wish is marked got in the same transaction and activity group. */
 export async function createPlantView(db: Db, input: PlantInput, ctx: CreateCtx): Promise<PlantView> {
-  return db.transaction(async (tx) => getPlantView(tx, await createPlant(tx, input, ctx)));
+  return inGroupWhen(!!input.wish_id, () =>
+    db.transaction(async (tx) => getPlantView(tx, await createPlant(tx, input, ctx))),
+  );
 }
 
 /** Refuses a parent that is the plant itself or descends from it. */

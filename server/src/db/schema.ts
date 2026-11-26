@@ -844,9 +844,13 @@ export const wish = pgTable(
     gotAt: ts("got_at"),
     gotPacketId: uuid("got_packet_id").references(() => seedPacket.id, { onDelete: "set null" }),
     gotPlantId: uuid("got_plant_id").references(() => plant.id, { onDelete: "set null" }),
+    /** What the grower had written as the species when got linked a real one; put back restores it. */
+    gotSpeciesText: text("got_species_text"),
     createdAt: createdAt(),
   },
   (t) => [
+    index("wish_got_packet_idx").on(t.gotPacketId),
+    index("wish_got_plant_idx").on(t.gotPlantId),
     check("wish_form_check", oneOf(t.form, WISH_FORMS)),
     check(
       "wish_name_check",
@@ -854,5 +858,9 @@ export const wish = pgTable(
     ),
     check("wish_species_check", sql`${t.speciesId} IS NULL OR ${t.speciesText} IS NULL`),
     check("wish_got_link_check", sql`${t.gotPacketId} IS NULL OR ${t.gotPlantId} IS NULL`),
+    check(
+      "wish_got_check",
+      sql`${t.gotAt} IS NOT NULL OR (${t.gotPacketId} IS NULL AND ${t.gotPlantId} IS NULL AND ${t.gotSpeciesText} IS NULL)`,
+    ),
   ],
 );

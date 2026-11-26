@@ -27,10 +27,10 @@ export type HealthKind = (typeof HEALTH_KINDS)[number];
 export const HEALTH_SEVERITIES = ["low", "medium", "high"] as const;
 export type HealthSeverity = (typeof HEALTH_SEVERITIES)[number];
 
-/** `YYYY-MM-DD` that is a real calendar date. */
+/** `YYYY-MM-DD` that is a real calendar date, years 1900–2199 (the database has no year 0). */
 export const DateSchema = z
   .string()
-  .regex(/^\d{4}-\d{2}-\d{2}$/, "Use YYYY-MM-DD")
+  .regex(/^(19|2[01])\d{2}-\d{2}-\d{2}$/, "Use YYYY-MM-DD")
   .refine((s) => {
     const d = new Date(`${s}T00:00:00Z`);
     return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === s;

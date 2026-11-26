@@ -10,18 +10,17 @@ import {
   type Species,
 } from "@rhizel/shared";
 import { and, desc, eq, inArray, max } from "drizzle-orm";
+import { inGroupWhen } from "../activity/context.js";
 import { changes, record } from "../activity/record.js";
 import type { Db, Executor } from "../db/client.js";
 import { batchCount, photo, seedBatch, seedPacket, species } from "../db/schema.js";
-import { ConflictError, HttpError, NotFoundError } from "../errors.js";
+import { ConflictError, invalid, NotFoundError } from "../errors.js";
 import { deleteOwnedPhotos, removePhotoFiles } from "../photos/store.js";
 import { loadSpecies } from "../plants/service.js";
 import { markGot } from "../wishes/got.js";
 import { toBatchViews } from "./batches.js";
 
 export type PacketRow = typeof seedPacket.$inferSelect;
-
-const invalid = (message: string) => new HttpError(400, "invalid_input", message);
 
 /** "Hot pepper 'Habanada'", like a batch's label. */
 async function packetTarget(tx: Executor, row: PacketRow) {
@@ -155,30 +154,33 @@ export async function getPacketView(
 
 const one = async (tx: Executor, row: PacketRow, today: string) => (await toPacketViews(tx, [row], today))[0]!;
 
+/** With `wish_id`, the wish is marked got in the same transaction and activity group. */
 export async function createPacket(db: Db, input: PacketInput, today: string): Promise<PacketView> {
-  return db.transaction(async (tx) => {
-    await loadSpecies(tx, input.species_id);
-    const [row] = await tx
-      .insert(seedPacket)
-      .values({
-        speciesId: input.species_id,
-        cultivar: input.cultivar || null,
-        source: input.source || null,
-        notes: input.notes || null,
-        packedOn: input.packed_on ?? null,
-        boughtOn: input.bought_on ?? null,
-        countKind: input.count_kind,
-        count: input.count_kind === "unknown" ? null : (input.count ?? null),
-      })
-      .returning();
-    await record(tx, {
-      action: "packet.create",
-      ...(await packetTarget(tx, row!)),
-      data: { count_kind: row!.countKind, count: row!.count },
-    });
-    if (input.wish_id) await markGot(tx, input.wish_id, { packetId: row!.id, speciesId: row!.speciesId });
-    return one(tx, row!, today);
-  });
+  return inGroupWhen(!!input.wish_id, () =>
+    db.transaction(async (tx) => {
+      await loadSpecies(tx, input.species_id);
+      const [row] = await tx
+        .insert(seedPacket)
+        .values({
+          speciesId: input.species_id,
+          cultivar: input.cultivar || null,
+          source: input.source || null,
+          notes: input.notes || null,
+          packedOn: input.packed_on ?? null,
+          boughtOn: input.bought_on ?? null,
+          countKind: input.count_kind,
+          count: input.count_kind === "unknown" ? null : (input.count ?? null),
+        })
+        .returning();
+      await record(tx, {
+        action: "packet.create",
+        ...(await packetTarget(tx, row!)),
+        data: { count_kind: row!.countKind, count: row!.count },
+      });
+      if (input.wish_id) await markGot(tx, input.wish_id, { packetId: row!.id, speciesId: row!.speciesId });
+      return one(tx, row!, today);
+    }),
+  );
 }
 
 /** The packet row, locked for the rest of the transaction (sowing, edits, deletes all go through this). */

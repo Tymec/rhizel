@@ -124,6 +124,11 @@ describe("schemas", () => {
     expect(DateSchema.safeParse("2026-02-28").success).toBe(true);
     expect(DateSchema.safeParse("2026-2-28").success).toBe(false);
   });
+  it("dates stay within years 1900–2199 (the database has no year 0)", () => {
+    for (const d of ["0000-01-01", "0001-01-01", "1899-12-31", "2200-01-01", "9999-12-31"])
+      expect(DateSchema.safeParse(d).success).toBe(false);
+    for (const d of ["1900-01-01", "2199-12-31"]) expect(DateSchema.safeParse(d).success).toBe(true);
+  });
   it("times need an offset", () => {
     expect(TimeSchema.safeParse("2026-07-06T10:00:00Z").success).toBe(true);
     expect(TimeSchema.safeParse("2026-07-06T10:00:00+02:00").success).toBe(true);

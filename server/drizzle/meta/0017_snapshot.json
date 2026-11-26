@@ -1,5 +1,5 @@
 {
-  "id": "be3d2a80-8fa9-46b5-a10c-c998781c68e4",
+  "id": "2ac09873-31b5-449a-8c05-862e6f7b331e",
   "prevId": "68e95724-15d5-4189-b4e5-4d95d3d17c38",
   "version": "7",
   "dialect": "postgresql",
@@ -4126,6 +4126,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "got_species_text": {
+          "name": "got_species_text",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -4134,7 +4140,38 @@
           "default": "now()"
         }
       },
-      "indexes": {},
+      "indexes": {
+        "wish_got_packet_idx": {
+          "name": "wish_got_packet_idx",
+          "columns": [
+            {
+              "expression": "got_packet_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "wish_got_plant_idx": {
+          "name": "wish_got_plant_idx",
+          "columns": [
+            {
+              "expression": "got_plant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
       "foreignKeys": {
         "wish_species_id_species_id_fk": {
           "name": "wish_species_id_species_id_fk",
@@ -4195,6 +4232,10 @@
         "wish_got_link_check": {
           "name": "wish_got_link_check",
           "value": "\"wish\".\"got_packet_id\" IS NULL OR \"wish\".\"got_plant_id\" IS NULL"
+        },
+        "wish_got_check": {
+          "name": "wish_got_check",
+          "value": "\"wish\".\"got_at\" IS NOT NULL OR (\"wish\".\"got_packet_id\" IS NULL AND \"wish\".\"got_plant_id\" IS NULL AND \"wish\".\"got_species_text\" IS NULL)"
         }
       },
       "isRLSEnabled": false

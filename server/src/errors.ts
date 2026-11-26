@@ -16,6 +16,9 @@ export class HttpError extends Error {
   }
 }
 
+/** A 400 with the app's own message, e.g. a rule the schema can't check alone. */
+export const invalid = (message: string, issues?: unknown) => new HttpError(400, "invalid_input", message, issues);
+
 export class NotFoundError extends HttpError {
   constructor(message = "Not found") {
     super(404, "not_found", message);
@@ -32,6 +35,12 @@ export class ConflictError extends HttpError {
 export function isUniqueViolation(err: unknown, constraint: string): boolean {
   const pg = (err instanceof DrizzleQueryError ? err.cause : err) as { code?: string; constraint_name?: string };
   return pg?.code === "23505" && pg.constraint_name === constraint;
+}
+
+/** True when a query failed because a row it points at is gone (Postgres 23503), e.g. deleted by a racing request. */
+export function isForeignKeyViolation(err: unknown): boolean {
+  const pg = (err instanceof DrizzleQueryError ? err.cause : err) as { code?: string };
+  return pg?.code === "23503";
 }
 
 /**
