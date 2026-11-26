@@ -8,6 +8,7 @@ let stop: (() => void) | undefined;
 afterEach(() => {
   stop?.();
   stop = undefined;
+  setMedia({});
   delete document.documentElement.dataset.theme;
   localStorage.clear();
 });
@@ -63,19 +64,65 @@ describe("console catcher", () => {
     stop = startConsoleLog();
     const again = startConsoleLog();
     console.error("once");
-    again();
     expect(recentConsole().filter((e) => e.message === "once")).toHaveLength(1);
+    again();
     stop = undefined;
   });
 
-  it("stop restores console and listeners", () => {
-    const original = console.error;
+  it("stop restores console and listeners and clears the buffer", () => {
+    const origError = console.error;
+    const origWarn = console.warn;
     const s = startConsoleLog();
+    console.error("old");
     s();
-    expect(console.error).toBe(original);
-    const before = recentConsole().length;
+    expect(console.error).toBe(origError);
+    expect(console.warn).toBe(origWarn);
+    expect(recentConsole()).toHaveLength(0);
     window.dispatchEvent(new ErrorEvent("error", { message: "late" }));
-    expect(recentConsole()).toHaveLength(before);
+    const ev = new Event("unhandledrejection") as Event & { reason?: unknown };
+    ev.reason = "late";
+    window.dispatchEvent(ev);
+    expect(recentConsole()).toHaveLength(0);
+  });
+
+  it("a stale stop leaves a newer catcher intact", () => {
+    const s1 = startConsoleLog();
+    s1();
+    stop = startConsoleLog();
+    s1();
+    console.error("still here");
+    expect(recentConsole().at(-1)?.message).toBe("still here");
+  });
+
+  it("when wrapped over, stop leaves the outer wrapper and records nothing more", () => {
+    const origError = console.error;
+    const s = startConsoleLog();
+    const ours = console.error;
+    const outer = (...a: unknown[]) => ours(...a);
+    console.error = outer;
+    s();
+    expect(console.error).toBe(outer);
+    console.error("after");
+    expect(recentConsole()).toHaveLength(0);
+    console.error = origError;
+  });
+
+  it("trims V8 stacks past the header and keeps 3 frames elsewhere", () => {
+    stop = startConsoleLog();
+    const v8 = new Error("m");
+    v8.stack = "Error: m\n  at a\n  at b\n  at c\n  at d";
+    console.error(v8);
+    expect(recentConsole().at(-1)?.message).toBe("Error: m\n  at a\n  at b\n  at c");
+    const ff = new Error("m");
+    ff.stack = "a@x:1\nb@x:2\nc@x:3\nd@x:4";
+    console.error(ff);
+    expect(recentConsole().at(-1)?.message).toBe("Error: m\na@x:1\nb@x:2\nc@x:3");
+  });
+
+  it("skips empty error events", () => {
+    stop = startConsoleLog();
+    window.dispatchEvent(new ErrorEvent("error"));
+    expect(recentConsole()).toHaveLength(0);
   });
 });
 
