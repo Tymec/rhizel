@@ -4,7 +4,8 @@ import { type Scope, useCareStatus, useLogCare, useLogReading, useUndoCare } fro
 import { usePlants } from "../../api/queries";
 import { isQueued } from "../../offline/queue";
 import { strings } from "../../strings";
-import { UsageSheet } from "../gear/UsageSheet";
+import { useOpenUsage } from "../gear/UsageHost";
+import { offersUsage } from "../gear/UsageSection";
 import { errorText } from "../SaveForm";
 import { Tile } from "../Tile";
 import { useToast } from "../Toast";
@@ -23,8 +24,7 @@ export function useCareLogger(): { log: (t: Target) => void; sheet: ReactNode } 
   const undo = useUndoCare();
   const toast = useToast();
   const [open, setOpen] = useState<Target | null>(null);
-  // "What you used" for a one-tap log that has saved (not one still waiting to sync).
-  const [usage, setUsage] = useState<{ t: Target; id: string } | null>(null);
+  const openUsage = useOpenUsage();
   // A second tap can land before React re-renders with isPending; the ref closes that gap.
   const busy = useRef(false);
 
@@ -46,7 +46,19 @@ export function useCareLogger(): { log: (t: Target) => void; sheet: ReactNode } 
       toast.show(
         label,
         () => undo({ maintenance_id: m.id }),
-        isOneTap(t.kind) ? { label: strings.gear.used.title, run: () => setUsage({ t, id: m.id }) } : undefined,
+        // "What you used" for a one-tap log that has saved (not one still waiting to sync).
+        offersUsage(t.kind)
+          ? {
+              label: strings.gear.used.title,
+              run: () =>
+                openUsage({
+                  log: { type: "maintenance", id: m.id, kind: t.kind },
+                  scope: t.scope,
+                  place: t.place,
+                  when: strings.gear.used.justNow,
+                }),
+            }
+          : undefined,
       );
     }
   };
@@ -73,15 +85,6 @@ export function useCareLogger(): { log: (t: Target) => void; sheet: ReactNode } 
           text={open.text}
           onClose={() => setOpen(null)}
           onSubmit={(v) => save(open, v)}
-        />
-      )}
-      {usage && (
-        <UsageSheet
-          log={{ type: "maintenance", id: usage.id, kind: usage.t.kind }}
-          scope={usage.t.scope}
-          place={usage.t.place}
-          when={strings.gear.used.justNow}
-          onClose={() => setUsage(null)}
         />
       )}
     </>

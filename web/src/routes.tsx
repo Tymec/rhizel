@@ -3,6 +3,7 @@ import { createBrowserRouter, Link, Navigate, Outlet, useLocation } from "react-
 import { ApiRequestError } from "./api/client";
 import { useMe } from "./api/queries";
 import { BottomNav } from "./components/BottomNav";
+import { UsageProvider } from "./components/gear/UsageHost";
 import { OfflineLine } from "./components/OfflineLine";
 import { errorText } from "./components/SaveForm";
 import { OpenSearch, SearchDialog } from "./components/SearchDialog";
@@ -67,42 +68,44 @@ export function Shell() {
   const unreachable = me.isError && !(me.error instanceof ApiRequestError && me.error.status === 401);
   return (
     <OpenSearch.Provider value={wide ? openSearch : null}>
-      <div className={wide ? "shell shell-wide" : "shell"}>
-        {wide && <SideNav />}
-        <main
-          key={slide ? pathname : "tab"}
-          className={slide ? `content ${wide ? "page-fade" : "page-slide"}` : "content"}
-        >
-          {/* A cached answer counts: offline, the app shows what was last loaded (design: offline queue). */}
-          {me.data !== undefined ? (
-            <>
-              <OfflineLine />
-              <Outlet />
-            </>
-          ) : unreachable ? (
-            <section className="page">
-              <p role="alert">{errorText(me.error)}</p>
-              <button
-                type="button"
-                onClick={() => {
-                  // Try now: a paused (offline) refetch would never go out.
-                  reportReachable();
-                  void me.refetch();
-                }}
-                disabled={me.isFetching}
-              >
-                {strings.actions.tryAgain}
-              </button>
-            </section>
-          ) : (
-            <Skeleton kind="page" />
-          )}
-        </main>
-        {me.data !== undefined && <FeedbackRoot />}
-        {!wide && <BottomNav />}
-      </div>
-      {me.data !== undefined && <WhatsNew />}
-      {wide && me.data !== undefined && <SearchDialog open={searching} onClose={() => setSearching(false)} />}
+      <UsageProvider>
+        <div className={wide ? "shell shell-wide" : "shell"}>
+          {wide && <SideNav />}
+          <main
+            key={slide ? pathname : "tab"}
+            className={slide ? `content ${wide ? "page-fade" : "page-slide"}` : "content"}
+          >
+            {/* A cached answer counts: offline, the app shows what was last loaded (design: offline queue). */}
+            {me.data !== undefined ? (
+              <>
+                <OfflineLine />
+                <Outlet />
+              </>
+            ) : unreachable ? (
+              <section className="page">
+                <p role="alert">{errorText(me.error)}</p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    // Try now: a paused (offline) refetch would never go out.
+                    reportReachable();
+                    void me.refetch();
+                  }}
+                  disabled={me.isFetching}
+                >
+                  {strings.actions.tryAgain}
+                </button>
+              </section>
+            ) : (
+              <Skeleton kind="page" />
+            )}
+          </main>
+          {me.data !== undefined && <FeedbackRoot />}
+          {!wide && <BottomNav />}
+        </div>
+        {me.data !== undefined && <WhatsNew />}
+        {wide && me.data !== undefined && <SearchDialog open={searching} onClose={() => setSearching(false)} />}
+      </UsageProvider>
     </OpenSearch.Provider>
   );
 }

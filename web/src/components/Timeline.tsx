@@ -116,6 +116,7 @@ export function TimelineList({
         // In flight (pending:) or waiting in the offline queue (queued:): not openable yet.
         const queued = e.id.startsWith("queued:");
         const pending = queued || e.id.startsWith("pending:");
+        const used = usesText(e);
         return (
           <button
             key={e.id}
@@ -133,7 +134,7 @@ export function TimelineList({
             </span>
             <span className="timeline-text">
               <span>{eventText(e)}</span>
-              {usesText(e) && <span className="timeline-uses">{usesText(e)}</span>}
+              {used && <span className="timeline-uses">{used}</span>}
               {typeof (d.via as { label?: unknown } | undefined)?.label === "string" && (
                 <span className="timeline-via">{strings.activity.via((d.via as { label: string }).label)}</span>
               )}

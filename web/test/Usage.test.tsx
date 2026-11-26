@@ -1,6 +1,6 @@
 import type { TimelineEvent, VesselView } from "@rhizel/shared";
 import { addDays } from "@rhizel/shared";
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { BatchForm } from "../src/components/BatchParts";
@@ -17,6 +17,8 @@ import { mockApi, renderAt } from "./render";
 
 afterEach(async () => {
   vi.unstubAllGlobals();
+  // The typed pH product is remembered per device.
+  localStorage.clear();
   await clearOutbox();
 });
 
@@ -71,9 +73,10 @@ function tiles(kinds: string[], extra: Record<string, unknown> = {}) {
     "PUT /api/uses": [],
     ...extra,
   });
-  renderAt(<CareTiles scope={{ type: "system", id: SYS_ID }} />, { path: "/", url: "/" });
+  router = renderAt(<CareTiles scope={{ type: "system", id: SYS_ID }} />, { path: "/", url: "/" }).router;
   return calls;
 }
+let router: ReturnType<typeof renderAt>["router"];
 const tile = (name: string) => screen.findByRole("button", { name: new RegExp(`^${name}`) });
 const posted = (calls: { method: string; path: string; body: unknown }[]) =>
   calls.find((c) => c.method === "POST" && c.path === "/api/maintenance")?.body as Record<string, unknown> | undefined;
@@ -107,6 +110,26 @@ describe("what you used on a reservoir change", () => {
     );
   });
 
+  it("Save waits while new litres fetch a new dose", async () => {
+    let release: (v: unknown) => void = () => {};
+    tiles(["reservoir_change"], {
+      "GET /api/dose": (_: unknown, url: URL) =>
+        url.searchParams.get("litres") === "18.5" ? new Promise((r) => (release = r)) : dose,
+    });
+    await userEvent.click(await tile(strings.careKinds.reservoir_change!));
+    const dialog = await screen.findByRole("dialog");
+    await waitFor(() => expect(within(dialog).getByTestId("stepper-litres-value")).toHaveTextContent("18.0"));
+    await within(dialog).findByRole("group", { name: "Part A" });
+    const saveButton = within(dialog).getByRole("button", {
+      name: strings.care.save(strings.careKinds.reservoir_change!),
+    });
+    await userEvent.click(within(dialog).getByRole("button", { name: `More ${strings.care.litres}` }));
+    await waitFor(() => expect(saveButton).toBeDisabled());
+    act(() => release({ ...dose, litres: 18.5, items: dose.items.map((i) => ({ ...i, amount: 41 })) }));
+    await waitFor(() => expect(saveButton).toBeEnabled());
+    expect(within(dialog).getByRole("group", { name: "Part A" })).toHaveTextContent("41 ml");
+  });
+
   it("a removed row is left out", async () => {
     const calls = tiles(["reservoir_change"], { "GET /api/dose": dose });
     await userEvent.click(await tile(strings.careKinds.reservoir_change!));
@@ -121,32 +144,87 @@ describe("what you used on a reservoir change", () => {
   });
 });
 
+const save = (dialog: HTMLElement, kind: string) =>
+  userEvent.click(within(dialog).getByRole("button", { name: strings.care.save(strings.careKinds[kind]!) }));
+const lastPh = use({ product_id: D, product_name: "pH Down", amount: 2, log: { type: "maintenance", id: "m-ph" } });
+
 describe("pH adjust", () => {
-  it("with products on the shelf, the product box is a picker and the amount goes in uses", async () => {
-    const calls = tiles(["ph_adjust"]);
+  it("with pH products on the shelf, the product box is a picker; last time's product and amount come pre-picked", async () => {
+    const calls = tiles(["ph_adjust"], { "GET /api/uses": [lastPh] });
     await userEvent.click(await tile(strings.careKinds.ph_adjust!));
     const dialog = await screen.findByRole("dialog");
     const pick = await within(dialog).findByRole("combobox", { name: strings.care.product });
     expect(within(dialog).queryByRole("textbox", { name: strings.care.product })).toBeNull();
-    expect(pick).toHaveValue(D);
-    await userEvent.click(
-      within(dialog).getByRole("button", { name: strings.care.save(strings.careKinds.ph_adjust!) }),
-    );
-    await waitFor(() => expect(posted(calls)?.uses).toEqual([{ product_id: D, amount: 1 }]));
+    await waitFor(() => expect(pick).toHaveValue(D));
+    expect(within(dialog).getByTestId("stepper-ml-value")).toHaveTextContent("2.0ml");
+    await save(dialog, "ph_adjust");
+    await waitFor(() => expect(posted(calls)?.uses).toEqual([{ product_id: D, amount: 2 }]));
     expect((posted(calls)!.data as Record<string, unknown>).product).toBeUndefined();
   });
 
-  it("with an empty shelf, it stays a text box", async () => {
-    const calls = tiles(["ph_adjust"], { "GET /api/products": [] });
+  it("with no pH use on this scope yet, the picker starts at None and nothing is used", async () => {
+    const calls = tiles(["ph_adjust"]);
     await userEvent.click(await tile(strings.careKinds.ph_adjust!));
     const dialog = await screen.findByRole("dialog");
+    expect(await within(dialog).findByRole("combobox", { name: strings.care.product })).toHaveValue("");
+    await save(dialog, "ph_adjust");
+    await waitFor(() => expect(posted(calls)?.data).toMatchObject({ ml: 1 }));
+    expect(posted(calls)?.uses).toBeUndefined();
+  });
+
+  it("the amount is in the picked product's small unit", async () => {
+    tiles(["ph_adjust"], {
+      "GET /api/products": [product({ id: D, name: "pH Down powder", product_role: "ph_down", unit: "kg" })],
+    });
+    await userEvent.click(await tile(strings.careKinds.ph_adjust!));
+    const dialog = await screen.findByRole("dialog");
+    await userEvent.selectOptions(await within(dialog).findByRole("combobox", { name: strings.care.product }), D);
+    expect(within(dialog).getByTestId("stepper-ml-value")).toHaveTextContent("1.0g");
+  });
+
+  for (const [what, shelfNow] of [
+    ["an empty shelf", []],
+    ["a shelf with no pH products", shelf.filter((p) => !["ph_down", "ph_up"].includes(p.product_role as string))],
+  ] as const)
+    it(`with ${what}, it stays a text box`, async () => {
+      const calls = tiles(["ph_adjust"], { "GET /api/products": shelfNow });
+      await userEvent.click(await tile(strings.careKinds.ph_adjust!));
+      const dialog = await screen.findByRole("dialog");
+      const box = await within(dialog).findByRole("textbox", { name: strings.care.product });
+      await new Promise((r) => setTimeout(r, 20));
+      expect(within(dialog).queryByRole("combobox", { name: strings.care.product })).toBeNull();
+      await userEvent.type(box, "Phosphoric acid");
+      await save(dialog, "ph_adjust");
+      await waitFor(() => expect(posted(calls)?.data).toMatchObject({ product: "Phosphoric acid", ml: 1 }));
+      expect(posted(calls)?.uses).toBeUndefined();
+    });
+});
+
+describe("EC adjust", () => {
+  it("with nutrients on the shelf, What you used replaces the product box", async () => {
+    const calls = tiles(["ec_adjust"]);
+    await userEvent.click(await tile(strings.careKinds.ec_adjust!));
+    const dialog = await screen.findByRole("dialog");
+    await userEvent.click(await within(dialog).findByRole("button", { name: U.addLine }));
+    expect(within(dialog).queryByRole("textbox", { name: strings.care.product })).toBeNull();
+    const first = within(dialog).getByRole("group", { name: strings.gear.roles.nutrient });
+    await userEvent.click(within(first).getByRole("button", { name: "Part A" }));
+    await save(dialog, "ec_adjust");
+    await waitFor(() => expect(posted(calls)?.uses).toEqual([{ product_id: A, amount: 1 }]));
+    expect(posted(calls)?.data).toMatchObject({ ml: 1 });
+    expect((posted(calls)!.data as Record<string, unknown>).product).toBeUndefined();
+  });
+
+  it("without nutrients on the shelf, it keeps the text box and no section", async () => {
+    const calls = tiles(["ec_adjust"], { "GET /api/products": shelf.filter((p) => p.product_role === "sanitiser") });
+    await userEvent.click(await tile(strings.careKinds.ec_adjust!));
+    const dialog = await screen.findByRole("dialog");
     const box = await within(dialog).findByRole("textbox", { name: strings.care.product });
-    expect(within(dialog).queryByRole("combobox", { name: strings.care.product })).toBeNull();
-    await userEvent.type(box, "Phosphoric acid");
-    await userEvent.click(
-      within(dialog).getByRole("button", { name: strings.care.save(strings.careKinds.ph_adjust!) }),
-    );
-    await waitFor(() => expect(posted(calls)?.data).toMatchObject({ product: "Phosphoric acid", ml: 1 }));
+    await new Promise((r) => setTimeout(r, 20));
+    expect(within(dialog).queryByRole("button", { name: U.addLine })).toBeNull();
+    await userEvent.type(box, "Part A");
+    await save(dialog, "ec_adjust");
+    await waitFor(() => expect(posted(calls)?.data).toMatchObject({ product: "Part A", ml: 1 }));
     expect(posted(calls)?.uses).toBeUndefined();
   });
 });
@@ -177,6 +255,24 @@ describe("one-tap kinds", () => {
     await userEvent.click(within(dialog).getByRole("button", { name: U.nothing }));
     await waitFor(() => expect(screen.queryByRole("dialog", { name: U.title })).toBeNull());
     expect(calls.some((c) => c.method === "PUT")).toBe(false);
+  });
+
+  it("a one-tap kind without roles of its own (check) gets no What you used", async () => {
+    tiles(["check"]);
+    await userEvent.click(await tile(strings.careKinds.check!));
+    expect(await screen.findByRole("button", { name: strings.actions.undo })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: U.title })).toBeNull();
+  });
+
+  it("the toast's What you used still opens after leaving the page", async () => {
+    tiles(["clean"], { "GET /api/uses": [use({})] });
+    await userEvent.click(await tile(strings.careKinds.clean!));
+    const action = await screen.findByRole("button", { name: U.title });
+    await act(() => router.navigate("/somewhere-else"));
+    expect(screen.getByText("elsewhere")).toBeInTheDocument();
+    await userEvent.click(action);
+    const dialog = await screen.findByRole("dialog", { name: U.title });
+    expect(await within(dialog).findByRole("group", { name: "HOCl" })).toHaveTextContent("20 ml");
   });
 
   it("a log still waiting to sync gets no What you used", async () => {

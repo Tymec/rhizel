@@ -71,7 +71,7 @@ function UsageForm({
   // Jars, pots and vessels have no reservoir volume to dose by: the grower says how much water.
   const askLitres = fresh && (log.kind === "fertilize" || log.kind === "change_water") && scope.type !== "system";
   const [litres, setLitres] = useState<number | undefined>(undefined);
-  const { prefill, recent, doseLitres } = useUsePrefill({ scope, kind: log.kind, roles, litres });
+  const { prefill, recent, doseLitres, refreshing } = useUsePrefill({ scope, kind: log.kind, roles, litres });
   const [own, setOwn] = useState<UseRow[] | null>(null);
   const save = useSingleFlight(useSetLogUses());
   const toast = useToast();
@@ -96,7 +96,8 @@ function UsageForm({
       <button
         type="button"
         className="button-main"
-        disabled={save.isPending}
+        // New litres refetch the dose: don't save the old amounts meanwhile.
+        disabled={save.isPending || (fresh && own === null && refreshing)}
         onClick={() =>
           save.mutate(
             { ...(log.type === "maintenance" ? { maintenance_id: log.id } : { treatment_id: log.id }), uses: rows },

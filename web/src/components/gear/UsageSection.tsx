@@ -1,6 +1,7 @@
 import {
   type CareKind,
   NUTRIENT_CARE_KINDS,
+  ONE_TAP_KINDS,
   type ProductRole,
   type ProductView,
   ROLES_FOR,
@@ -36,6 +37,9 @@ export function rolesForKind(kind: CareKind): readonly ProductRole[] {
   return [];
 }
 
+/** One-tap kinds whose toast offers What you used: those with roles of their own (not check, rotate, mist…). */
+export const offersUsage = (kind: CareKind) => ONE_TAP_KINDS.includes(kind) && rolesForKind(kind).length > 0;
+
 const round1 = (n: number) => Math.round(n * 10) / 10;
 const amountText = (n: number, unit: string) => `${round1(n)} ${unit}`;
 const unitOf = (p: ProductView | undefined) => (p ? smallUnit(p.unit) : "ml");
@@ -66,7 +70,7 @@ export function useUsePrefill({
   roles: readonly ProductRole[];
   litres?: number;
   enabled?: boolean;
-}): { prefill?: Prefill; recent: UseView[]; doseLitres?: number } {
+}): { prefill?: Prefill; recent: UseView[]; doseLitres?: number; refreshing: boolean } {
   const products = useProducts({ include_archived: true });
   const on = enabled && !!scope && (products.data?.length ?? 0) > 0;
   const uses = useUses(scope ?? { type: "system", id: "" }, on);
@@ -98,7 +102,8 @@ export function useUsePrefill({
         how: U.lastTimeOn(U.where[scope.type], amountText(last.amount, last.unit)),
       };
   }
-  return { prefill, recent, doseLitres: dose.data?.litres };
+  // `refreshing`: the dose shown is for the previous litres while the new one loads.
+  return { prefill, recent, doseLitres: dose.data?.litres, refreshing: dose.isPlaceholderData };
 }
 
 /** − / + in steps that suit the amount: tenths for a few ml of pH down, fives for a big dose. */

@@ -4,7 +4,10 @@ import { strings } from "../../strings";
 const U = strings.gear.used;
 const MONTH_MS = 30 * 86_400_000;
 
-/** Most used in the last 30 days (of the uses given), then by name. */
+/**
+ * Most used in the last 30 days (of the uses given), then by name. Callers pass the scope's own recent uses (the
+ * latest 20 on it): a shelf-wide count would need an endpoint of its own.
+ */
 export function byUse(recent: readonly UseView[], now = Date.now()) {
   const n = new Map<string, number>();
   for (const u of recent) if (now - Date.parse(u.time) <= MONTH_MS) n.set(u.product_id, (n.get(u.product_id) ?? 0) + 1);
