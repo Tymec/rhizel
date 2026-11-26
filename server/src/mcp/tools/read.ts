@@ -94,7 +94,7 @@ export function registerReadTools(server: McpServer, { db, config }: McpDeps): v
           careStatus(db, config, "plant", id),
           listMaintenance(db, { scope_type: "plant", scope_id: id }),
           listHealthIssues(db, id),
-          listHarvests(db, id),
+          timezoneFor(db, config).then((tz) => listHarvests(db, id, tz)),
         ]);
         return {
           plant: view,

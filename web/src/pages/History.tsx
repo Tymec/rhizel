@@ -94,6 +94,8 @@ const asHarvest = (e: TimelineEvent): Harvest => {
     quality: (d.quality as number | null) ?? null,
     note: (d.note as string | null) ?? null,
     record: d.record === true,
+    value_minor: null,
+    value_from: null,
   };
 };
 

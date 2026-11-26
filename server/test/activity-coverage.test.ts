@@ -850,6 +850,31 @@ CASES["PUT /api/prices/:type/:id"] = {
   expect: ["purchase.create"],
 };
 
+CASES["POST /api/energy-prices"] = {
+  url: "/api/energy-prices",
+  body: () => ({ from_on: "2019-01-01", per_kwh: 1.2 }),
+  expect: ["energy_price.set"],
+};
+CASES["DELETE /api/energy-prices/:id"] = {
+  setup: async () => ({
+    id: (await api("POST", "/api/energy-prices", { from_on: "2018-01-01", per_kwh: 1 })).id as string,
+  }),
+  url: (i) => `/api/energy-prices/${i.id}`,
+  expect: ["energy_price.delete"],
+};
+CASES["POST /api/species/:id/prices"] = {
+  url: "/api/species/capsicum-annuum/prices",
+  body: { from_on: "2019-01-01", per_kg: 10 },
+  expect: ["market_price.set"],
+};
+CASES["DELETE /api/species/:id/prices/:priceId"] = {
+  setup: async () => ({
+    id: (await api("POST", "/api/species/capsicum-annuum/prices", { from_on: "2018-01-01", per_kg: 10 })).id as string,
+  }),
+  url: (i) => `/api/species/capsicum-annuum/prices/${i.id}`,
+  expect: ["market_price.delete"],
+};
+
 /** Changes nothing the log is about (MB design §5.3). */
 const NOT_LOGGED = new Set([
   // The grower closed "What's new": UI state, not a change.

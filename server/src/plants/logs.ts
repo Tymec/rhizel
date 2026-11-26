@@ -6,12 +6,14 @@ import {
   type HealthIssueView,
   harvestStats,
   recordHarvestIds,
+  todayIn,
   type UseLine,
 } from "@rhizel/shared";
 import { and, asc, desc, eq, inArray, isNotNull, isNull, lt, sql } from "drizzle-orm";
 import { JOURNAL_PURGE, withActor } from "../activity/context.js";
 import { changes, placeOf, record } from "../activity/record.js";
 import { when } from "../care/logs.js";
+import { harvestValueMinor, marketPricesBySpecies, priceOn } from "../costs/prices.js";
 import type { Db, Executor, Tx } from "../db/client.js";
 import { harvest, healthIssue, healthScore, journalEntry, plant, treatment } from "../db/schema.js";
 import { ConflictError, HttpError, isUniqueViolation, NotFoundError } from "../errors.js";
@@ -66,6 +68,7 @@ const harvestView = (r: typeof harvest.$inferSelect) => ({
   fruits_g: r.fruitsG ?? null,
   quality: r.quality,
   note: r.note,
+  value_minor: r.valueMinor,
 });
 
 /** Record flags for all of a plant's harvests (a record beats every earlier fruit). */
@@ -125,6 +128,7 @@ export async function patchHarvest(db: Db, plantId: string, harvestId: string, i
         time: input.at ? new Date(input.at) : old.time,
         quality: input.quality ?? old.quality,
         note: input.note !== undefined ? input.note.trim() || null : old.note,
+        valueMinor: input.value_minor !== undefined ? input.value_minor : old.valueMinor,
       })
       .where(eq(harvest.id, old.id))
       .returning();
@@ -135,6 +139,7 @@ export async function patchHarvest(db: Db, plantId: string, harvestId: string, i
       "fruits_g",
       "quality",
       "note",
+      "value_minor",
     ]);
     if (diff)
       await record(tx, {
@@ -164,12 +169,18 @@ export async function deleteHarvest(db: Db, plantId: string, harvestId: string):
   });
 }
 
-export async function listHarvests(db: Db, plantId: string): Promise<HarvestList> {
-  await assertPlant(db, plantId);
+export async function listHarvests(db: Db, plantId: string, timeZone: string): Promise<HarvestList> {
+  const [owner] = await db.select({ speciesId: plant.speciesId }).from(plant).where(eq(plant.id, plantId));
+  if (!owner) throw new NotFoundError("No such plant");
   const rows = await db.select().from(harvest).where(eq(harvest.plantId, plantId)).orderBy(desc(harvest.time));
+  const prices = await marketPricesBySpecies(db, owner.speciesId);
   const views = rows.map(harvestView);
   const records = recordHarvestIds(views);
-  const harvests = views.map((h) => ({ ...h, record: records.has(h.id) }));
+  const harvests = views.map((h) => {
+    // The price in force on the grower's day of the harvest; a later price never rewrites it.
+    const value = harvestValueMinor(h, priceOn(prices, todayIn(timeZone, new Date(h.time))));
+    return { ...h, value_minor: value.minor, value_from: value.from, record: records.has(h.id) };
+  });
   return { harvests, stats: harvestStats([...views].reverse()) };
 }
 

@@ -255,6 +255,9 @@ export type HarvestView = {
   quality: number | null;
   note: string | null;
   record: boolean;
+  /** What it was worth, in minor units: the grower's figure, else from the market price on its day. */
+  value_minor: number | null;
+  value_from: "override" | "per_kg" | "per_piece" | null;
 };
 export type HarvestList = { harvests: HarvestView[]; stats: HarvestStats };
 /** GET /api/plants/:id/health-issues: open ones first, each with its treatments. */

@@ -19,7 +19,7 @@ import {
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { withIdempotency } from "../offline/idempotency.js";
-import { todayFor } from "../settings/service.js";
+import { timezoneFor, todayFor } from "../settings/service.js";
 import { commitImport, previewImport } from "./import.js";
 import {
   addHarvest,
@@ -88,7 +88,9 @@ export const plantRoutes: FastifyPluginAsyncZod = async (app) => {
   app.post("/api/plants/:id/harvests", { schema: { params: IdParams, body: HarvestInputSchema } }, async (req, reply) =>
     reply.code(201).send(await addHarvest(db, req.params.id, req.body)),
   );
-  app.get("/api/plants/:id/harvests", { schema: { params: IdParams } }, async (req) => listHarvests(db, req.params.id));
+  app.get("/api/plants/:id/harvests", { schema: { params: IdParams } }, async (req) =>
+    listHarvests(db, req.params.id, await timezoneFor(db, app.config)),
+  );
 
   app.post(
     "/api/plants/:id/health-issues",

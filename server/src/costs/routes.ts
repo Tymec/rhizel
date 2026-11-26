@@ -1,6 +1,8 @@
 import {
   CostRangeQuery,
   CustomRangeError,
+  EnergyPriceInputSchema,
+  MarketPriceInputSchema,
   PriceInputSchema,
   PurchaseInputSchema,
   PurchasePatchSchema,
@@ -11,6 +13,14 @@ import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { invalid } from "../errors.js";
 import { timezoneFor } from "../settings/service.js";
+import {
+  deleteEnergyPrice,
+  deleteMarketPrice,
+  listEnergyPrices,
+  listMarketPrices,
+  setEnergyPrice,
+  setMarketPrice,
+} from "./prices.js";
 import {
   createPurchase,
   deletePurchase,
@@ -23,6 +33,8 @@ import {
 } from "./purchases.js";
 
 const IdParams = z.object({ id: z.uuid() });
+const SpeciesParams = z.object({ id: z.string() });
+const SpeciesPriceParams = z.object({ id: z.string(), priceId: z.uuid() });
 const PriceParams = z.object({ type: z.enum(["packet", "equipment", "plant"]), id: z.uuid() });
 
 export const costsRoutes: FastifyPluginAsyncZod = async (app) => {
@@ -64,4 +76,25 @@ export const costsRoutes: FastifyPluginAsyncZod = async (app) => {
   app.get("/api/products/:id/unopened", { schema: { params: IdParams } }, async (req) =>
     unopenedLines(db, req.params.id),
   );
+
+  app.get("/api/energy-prices", async () => listEnergyPrices(db));
+  app.post("/api/energy-prices", { schema: { body: EnergyPriceInputSchema } }, async (req, reply) =>
+    reply.code(201).send(await setEnergyPrice(db, req.body)),
+  );
+  app.delete("/api/energy-prices/:id", { schema: { params: IdParams } }, async (req, reply) => {
+    await deleteEnergyPrice(db, req.params.id);
+    reply.code(204).send();
+  });
+  app.get("/api/species/:id/prices", { schema: { params: SpeciesParams } }, async (req) =>
+    listMarketPrices(db, req.params.id),
+  );
+  app.post(
+    "/api/species/:id/prices",
+    { schema: { params: SpeciesParams, body: MarketPriceInputSchema } },
+    async (req, reply) => reply.code(201).send(await setMarketPrice(db, req.params.id, req.body)),
+  );
+  app.delete("/api/species/:id/prices/:priceId", { schema: { params: SpeciesPriceParams } }, async (req, reply) => {
+    await deleteMarketPrice(db, req.params.id, req.params.priceId);
+    reply.code(204).send();
+  });
 };
