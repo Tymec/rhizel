@@ -81,7 +81,9 @@ function showRaw(v: unknown): string {
       // straight on the frames.
       const head = v.message ? `${v.name}: ${v.message}` : v.name;
       const stack = v.stack ?? "";
-      const rest = stack.startsWith(head) ? stack.slice(head.length) : stack;
+      // Only a whole header line: "Error" must not eat the start of a frame like "ErrorBoundary@…".
+      const hasHead = stack.startsWith(head) && (stack.length === head.length || stack[head.length] === "\n");
+      const rest = hasHead ? stack.slice(head.length) : stack;
       const frames = rest.split("\n").filter(Boolean).slice(0, 3).join("\n");
       return `${head}${frames ? `\n${frames}` : ""}`;
     }

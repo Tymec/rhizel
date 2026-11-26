@@ -131,6 +131,14 @@ describe("console catcher", () => {
     expect(recentConsole().at(-1)?.message).toBe("Error\n  at f\n  at g\n  at h");
   });
 
+  it("an empty message doesn't eat the start of a Firefox frame", () => {
+    stop = startConsoleLog();
+    const ff = new Error("");
+    ff.stack = "ErrorBoundary@http://x/a.js:1:1\nb@x:2\nc@x:3\nd@x:4";
+    console.error(ff);
+    expect(recentConsole().at(-1)?.message).toBe("Error\nErrorBoundary@http://x/a.js:1:1\nb@x:2\nc@x:3");
+  });
+
   it("doesn't walk the whole of a huge object", () => {
     stop = startConsoleLog();
     const huge: Record<string, unknown> = {};
