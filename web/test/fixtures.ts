@@ -154,3 +154,22 @@ export const packet = (over: Record<string, unknown> = {}) => ({
   created_at: "2025-04-01T10:00:00Z",
   ...over,
 });
+
+export const WISH_ID = "77777777-7777-4777-8777-777777777777";
+export const wish = (over: Record<string, unknown> = {}) => ({
+  id: WISH_ID,
+  species_id: null,
+  species_text: null,
+  cultivar: null,
+  form: "seeds",
+  source: null,
+  link: null,
+  from_month: null,
+  notes: null,
+  ready: true,
+  got_at: null,
+  got_packet_id: null,
+  got_plant_id: null,
+  created_at: "2026-11-20T10:00:00Z",
+  ...over,
+});

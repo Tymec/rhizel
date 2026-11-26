@@ -1,0 +1,275 @@
+import { screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { Propagation } from "../src/pages/Propagation";
+import { strings } from "../src/strings";
+import { PACKET_ID, packet, ROOM, species, wish } from "./fixtures";
+import { setWide } from "./media";
+import { mockApi, renderAt } from "./render";
+
+const S = strings.wishes;
+const W1 = "77777777-7777-4777-8777-000000000001";
+const W2 = "77777777-7777-4777-8777-000000000002";
+const W3 = "77777777-7777-4777-8777-000000000003";
+const W4 = "77777777-7777-4777-8777-000000000004";
+const W5 = "77777777-7777-4777-8777-000000000005";
+const PLANT_ID = "11111111-1111-4111-8111-000000000009";
+
+const figgy = wish({
+  id: W1,
+  species_text: "Dwarf fig",
+  cultivar: "Little Miss Figgy",
+  form: "plant",
+  source: "Kaufland.pl",
+  link: "https://example.com/figgy",
+  notes: "Compact, fine in a pot.",
+});
+const orange = wish({ id: W5, species_id: "capsicum-chinense", cultivar: "Orange", form: "seeds" });
+const lily = wish({ id: W2, species_text: "Spider lily", form: "plant" });
+const mara = wish({
+  id: W3,
+  species_text: "Strawberry",
+  cultivar: "Mara des Bois",
+  form: "plant",
+  from_month: "2027-03",
+  ready: false,
+});
+const monstera = wish({
+  id: W4,
+  species_id: "monstera-deliciosa",
+  form: "cutting",
+  got_at: "2026-11-24T10:00:00Z",
+  got_plant_id: PLANT_ID,
+});
+
+function setup(list: unknown[] = [figgy, orange, lily, mara, monstera], extra: Record<string, unknown> = {}) {
+  return mockApi({
+    "GET /api/locations": [ROOM],
+    "GET /api/vessels": [],
+    "GET /api/seed-batches": [],
+    "GET /api/plants": [],
+    "GET /api/packets": [packet()],
+    "GET /api/species": species,
+    "GET /api/wishes": (_b: unknown, url: URL) =>
+      url.searchParams.get("include_got") ? list : list.filter((w) => !(w as { got_at: unknown }).got_at),
+    ...extra,
+  });
+}
+const tab = () => renderAt(<Propagation />, { path: "/propagation", url: "/propagation?tab=wishlist" });
+const rowOf = (name: string) => screen.getByText(name).closest(".kit-row") as HTMLElement;
+
+afterEach(() => setWide(false));
+
+describe("Wishlist tab", () => {
+  it("switches to the wishlist with Ready and Waiting in server order", async () => {
+    setup();
+    renderAt(<Propagation />, { path: "/propagation", url: "/propagation" });
+    await userEvent.click(await screen.findByRole("button", { name: S.tab }));
+    await screen.findByText("Little Miss Figgy");
+    expect(screen.getByText("4 wishes · 3 ready")).toBeInTheDocument();
+    const titles = [...document.querySelectorAll(".kit-row-title")].map((e) => e.textContent);
+    expect(titles).toEqual(["Little Miss Figgy", "Orange", "Spider lily", "Mara des Bois"]);
+    const groups = [...document.querySelectorAll(".group-h-title")].map((e) => e.textContent);
+    expect(groups).toEqual([S.ready, S.waiting]);
+    // The got wish stays hidden until asked for.
+    expect(screen.queryByText("Monstera")).toBeNull();
+  });
+
+  it("writes the species under a cultivar, then the form and source", async () => {
+    setup();
+    tab();
+    await screen.findByText("Little Miss Figgy");
+    expect(within(rowOf("Little Miss Figgy")).getByText("Dwarf fig · Plant · Kaufland.pl")).toBeInTheDocument();
+    expect(within(rowOf("Orange")).getByText("Habanero · Seeds")).toBeInTheDocument();
+    expect(within(rowOf("Spider lily")).getByText("Plant")).toBeInTheDocument();
+  });
+
+  it("says when a waiting wish can be got", async () => {
+    setup();
+    tab();
+    await screen.findByText("Mara des Bois");
+    expect(within(rowOf("Mara des Bois")).getByText("From March")).toBeInTheDocument();
+    expect(within(rowOf("Spider lily")).queryByText(/^From /)).toBeNull();
+  });
+
+  it("says when the wishlist is empty", async () => {
+    setup([]);
+    tab();
+    expect(await screen.findByText(S.none)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: S.showGot(0) })).toBeNull();
+  });
+
+  it("puts Ready and Waiting side by side on wide screens", async () => {
+    setWide(true);
+    setup();
+    tab();
+    await screen.findByText("Little Miss Figgy");
+    expect(document.querySelector(".wish-columns")).not.toBeNull();
+  });
+
+  it("reveals got wishes and links what they became", async () => {
+    setup();
+    tab();
+    await screen.findByText("Little Miss Figgy");
+    await userEvent.click(screen.getByRole("button", { name: S.showGot(1) }));
+    expect(await screen.findByText("Monstera")).toBeInTheDocument();
+    expect(screen.getByText(S.got)).toBeInTheDocument();
+    expect(within(rowOf("Monstera")).getByText("Cutting · got 24 Nov · now a plant")).toBeInTheDocument();
+    await userEvent.click(rowOf("Monstera"));
+    const dialog = screen.getByRole("dialog");
+    expect(within(dialog).getByRole("link", { name: "Monstera plant" })).toHaveAttribute("href", `/plants/${PLANT_ID}`);
+    await userEvent.keyboard("{Escape}");
+    await userEvent.click(screen.getByRole("button", { name: S.hideGot }));
+    expect(screen.queryByText("Monstera")).toBeNull();
+  });
+
+  it("links a got packet", async () => {
+    setup([
+      wish({
+        cultivar: "Habanada",
+        species_id: "capsicum-chinense",
+        got_at: "2026-12-03T10:00:00Z",
+        got_packet_id: PACKET_ID,
+      }),
+    ]);
+    tab();
+    await userEvent.click(await screen.findByRole("button", { name: S.showGot(1) }));
+    await userEvent.click(rowOf("Habanada"));
+    expect(within(screen.getByRole("dialog")).getByRole("link", { name: "Habanada packet" })).toHaveAttribute(
+      "href",
+      `/packets/${PACKET_ID}`,
+    );
+  });
+});
+
+describe("A wish's sheet", () => {
+  it("opens with Got it, Edit, Remove and the link in a new tab", async () => {
+    setup();
+    tab();
+    await userEvent.click(await screen.findByText("Little Miss Figgy"));
+    const dialog = screen.getByRole("dialog");
+    expect(within(dialog).getByRole("button", { name: S.gotIt })).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: S.edit })).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: S.remove })).toBeInTheDocument();
+    expect(within(dialog).getByText(`Dwarf fig ${S.notInSpecies}`)).toBeInTheDocument();
+    expect(within(dialog).getByText("Kaufland.pl")).toBeInTheDocument();
+    const link = within(dialog).getByRole("link", { name: S.openLink });
+    expect(link.tagName).toBe("A");
+    expect(link).toHaveAttribute("href", "https://example.com/figgy");
+    expect(link).toHaveAttribute("target", "_blank");
+    expect(link).toHaveAttribute("rel", "noopener noreferrer");
+  });
+
+  it("lets a waiting wish be got early", async () => {
+    setup();
+    tab();
+    await userEvent.click(await screen.findByText("Mara des Bois"));
+    const dialog = screen.getByRole("dialog");
+    expect(within(dialog).getByRole("button", { name: S.gotIt })).toBeInTheDocument();
+    expect(within(dialog).queryByRole("link", { name: S.openLink })).toBeNull();
+  });
+
+  it("removes a wish after asking", async () => {
+    const calls = setup(undefined, { [`DELETE /api/wishes/${W2}`]: { deleted: true } });
+    tab();
+    await userEvent.click(await screen.findByText("Spider lily"));
+    const dialog = screen.getByRole("dialog");
+    await userEvent.click(within(dialog).getByRole("button", { name: S.remove }));
+    expect(calls.some((c) => c.method === "DELETE")).toBe(false);
+    expect(within(dialog).getByText(S.removeAsk("Spider lily"))).toBeInTheDocument();
+    await userEvent.click(within(dialog).getByRole("button", { name: S.removeConfirm }));
+    await vi.waitFor(() => expect(calls.find((c) => c.method === "DELETE")?.path).toBe(`/api/wishes/${W2}`));
+    await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  it("puts a got wish back on the list", async () => {
+    const calls = setup(undefined, { [`POST /api/wishes/${W4}/back`]: { ...monstera, got_at: null } });
+    tab();
+    await userEvent.click(await screen.findByRole("button", { name: S.showGot(1) }));
+    await userEvent.click(rowOf("Monstera"));
+    const dialog = screen.getByRole("dialog");
+    expect(within(dialog).queryByRole("button", { name: S.gotIt })).toBeNull();
+    await userEvent.click(within(dialog).getByRole("button", { name: S.putBack }));
+    await vi.waitFor(() => expect(calls.find((c) => c.method === "POST")?.path).toBe(`/api/wishes/${W4}/back`));
+  });
+
+  it("edits a wish, linking a species picked from the list", async () => {
+    const calls = setup(undefined, { [`PATCH /api/wishes/${W2}`]: (b: object) => ({ ...lily, ...b }) });
+    tab();
+    await userEvent.click(await screen.findByText("Spider lily"));
+    await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: S.edit }));
+    const dialog = screen.getByRole("dialog");
+    const sp = within(dialog).getByLabelText(S.fields.species);
+    expect(sp).toHaveValue("Spider lily");
+    await userEvent.clear(sp);
+    await userEvent.type(sp, "Monstera");
+    await userEvent.click(within(dialog).getByRole("button", { name: S.save }));
+    await vi.waitFor(() =>
+      expect(calls.find((c) => c.method === "PATCH")?.body).toMatchObject({
+        species_id: "monstera-deliciosa",
+        species_text: null,
+        form: "plant",
+      }),
+    );
+  });
+});
+
+describe("Adding a wish", () => {
+  it("POSTs a free-text plant from the header", async () => {
+    const calls = setup(undefined, { "POST /api/wishes": (b: object) => wish(b as Record<string, unknown>) });
+    tab();
+    await screen.findByText("Little Miss Figgy");
+    await userEvent.click(screen.getByRole("button", { name: S.add }));
+    const dialog = screen.getByRole("dialog");
+    const save = within(dialog).getByRole("button", { name: S.add });
+    expect(save).toBeDisabled();
+    await userEvent.type(within(dialog).getByLabelText(S.fields.species), "Spider lily");
+    await userEvent.click(within(dialog).getByRole("radio", { name: S.forms.plant }));
+    await userEvent.click(save);
+    await vi.waitFor(() =>
+      expect(calls.find((c) => c.method === "POST")?.body).toEqual({ species_text: "Spider lily", form: "plant" }),
+    );
+  });
+
+  it("picks a month with year, and removes it", async () => {
+    const calls = setup(undefined, { "POST /api/wishes": (b: object) => wish(b as Record<string, unknown>) });
+    tab();
+    await screen.findByText("Little Miss Figgy");
+    await userEvent.click(screen.getByRole("button", { name: S.add }));
+    const dialog = screen.getByRole("dialog");
+    await userEvent.type(within(dialog).getByLabelText(S.fields.cultivar), "Albion");
+    await userEvent.click(within(dialog).getByRole("button", { name: S.fields.addFrom }));
+    await userEvent.selectOptions(within(dialog).getByLabelText(S.fields.month), "3");
+    const year = within(dialog).getByLabelText(S.fields.year);
+    const years = within(year)
+      .getAllByRole("option")
+      .map((o) => o.textContent);
+    const now = new Date().getFullYear();
+    expect(years).toEqual([now, now + 1, now + 2, now + 3].map(String));
+    await userEvent.selectOptions(year, String(now + 1));
+    await userEvent.click(within(dialog).getByRole("button", { name: S.add }));
+    await vi.waitFor(() =>
+      expect(calls.find((c) => c.method === "POST")?.body).toEqual({
+        cultivar: "Albion",
+        form: "seeds",
+        from_month: `${now + 1}-03`,
+      }),
+    );
+  });
+
+  it("drops a removed month", async () => {
+    const calls = setup(undefined, { "POST /api/wishes": (b: object) => wish(b as Record<string, unknown>) });
+    tab();
+    await screen.findByText("Little Miss Figgy");
+    await userEvent.click(screen.getByRole("button", { name: S.add }));
+    const dialog = screen.getByRole("dialog");
+    await userEvent.type(within(dialog).getByLabelText(S.fields.cultivar), "Albion");
+    await userEvent.click(within(dialog).getByRole("button", { name: S.fields.addFrom }));
+    await userEvent.click(within(dialog).getByRole("button", { name: S.fields.removeFrom }));
+    expect(within(dialog).queryByLabelText(S.fields.month)).toBeNull();
+    await userEvent.click(within(dialog).getByRole("button", { name: S.add }));
+    await vi.waitFor(() =>
+      expect(calls.find((c) => c.method === "POST")?.body).toEqual({ cultivar: "Albion", form: "seeds" }),
+    );
+  });
+});

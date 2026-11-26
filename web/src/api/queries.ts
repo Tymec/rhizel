@@ -189,7 +189,11 @@ export function useCreatePlant() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (input: PlantInput) => apiFetch<PlantView>("/api/plants", { method: "POST", json: input }),
-    onSuccess: () => invalidatePlaces(qc),
+    onSuccess: () => {
+      invalidatePlaces(qc);
+      // A plant can be a got wish.
+      void qc.invalidateQueries({ queryKey: ["wishes"] });
+    },
   });
 }
 

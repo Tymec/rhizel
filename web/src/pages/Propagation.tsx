@@ -13,6 +13,7 @@ import { usePackets } from "../api/packetQueries";
 import { useBatches, useCreateVessel } from "../api/propagationQueries";
 import { useLocations, usePlants, useSpeciesIcons, useSpeciesList, useVessels } from "../api/queries";
 import { useSingleFlight } from "../api/singleFlight";
+import { useWishes } from "../api/wishQueries";
 import { BatchForm } from "../components/BatchParts";
 import { kindLabel, useDaysSince, useToday } from "../components/care/careWords";
 import { SelectField, TextField } from "../components/fields";
@@ -24,9 +25,11 @@ import { errorText } from "../components/SaveForm";
 import { Sheet } from "../components/Sheet";
 import { Skeleton } from "../components/Skeleton";
 import { useToast } from "../components/Toast";
+import { WishForm } from "../components/WishParts";
 import { strings } from "../strings";
 import { useWide } from "../useWide";
 import { SeedsTab } from "./SeedsTab";
+import { WishlistTab } from "./WishlistTab";
 
 export const VESSEL_ICON: Record<VesselKind, IconName> = {
   cube_tray: "tray",
@@ -74,7 +77,10 @@ export function Propagation() {
   const [archived, setArchived] = useState(false);
   // The tab lives in the URL so back, links and reloads keep it (design: seed stash).
   const [params, setParams] = useSearchParams();
-  const seeds = params.get("tab") === "seeds";
+  const tab = params.get("tab");
+  const seeds = tab === "seeds";
+  const wishlist = tab === "wishlist";
+  const wishes = useWishes({ include_got: true });
   const packets = usePackets();
   const vessels = useVessels(archived ? { include_archived: "true" } : {});
   const locations = useLocations();
@@ -85,7 +91,7 @@ export function Propagation() {
   const wide = useWide();
   const summary = useCareSummary();
   const [sheet, setSheet] = useState<
-    { kind: "vessel" } | { kind: "packet" } | { kind: "batch"; vesselId: string } | null
+    { kind: "vessel" } | { kind: "packet" } | { kind: "batch"; vesselId: string } | { kind: "wish" } | null
   >(null);
   const common = (id: string) => species.data?.find((s) => s.id === id)?.names.common ?? id;
   const rooms = locations.data ?? [];
@@ -94,42 +100,49 @@ export function Propagation() {
   );
   const young = (plants.data ?? []).filter((p) => p.status === "alive" && p.placement?.type === "vessel");
   const active = vessels.data?.filter((v) => v.status === "active") ?? [];
+  const addKind = wishlist ? "wish" : seeds ? "packet" : "vessel";
+  const addLabel = wishlist ? strings.wishes.add : seeds ? strings.packets.addPacket : strings.propagation.addVessel;
 
   return (
     <section className="page stack">
       <header className="page-head">
         <div className="page-head-main">
           <h1>{strings.pages.propagation}</h1>
-          {seeds
-            ? packets.data && (
+          {wishlist
+            ? wishes.data && (
                 <p className="muted">
-                  {strings.packets.summary(
-                    packets.data.length,
-                    packets.data.filter((p) => p.hint === "sow_soon").length,
+                  {strings.wishes.summary(
+                    wishes.data.filter((w) => !w.got_at).length,
+                    wishes.data.filter((w) => !w.got_at && w.ready).length,
                   )}
                 </p>
               )
-            : vessels.data && (
-                <p className="muted">
-                  {strings.propagation.summary(active.length, batches.data?.length ?? 0, young.length)}
-                </p>
-              )}
+            : seeds
+              ? packets.data && (
+                  <p className="muted">
+                    {strings.packets.summary(
+                      packets.data.length,
+                      packets.data.filter((p) => p.hint === "sow_soon").length,
+                    )}
+                  </p>
+                )
+              : vessels.data && (
+                  <p className="muted">
+                    {strings.propagation.summary(active.length, batches.data?.length ?? 0, young.length)}
+                  </p>
+                )}
         </div>
         {wide ? (
-          <button
-            type="button"
-            className="button-outline"
-            onClick={() => setSheet({ kind: seeds ? "packet" : "vessel" })}
-          >
+          <button type="button" className="button-outline" onClick={() => setSheet({ kind: addKind })}>
             <Icon name="plus" size={18} />
-            {seeds ? strings.packets.addPacket : strings.propagation.addVessel}
+            {addLabel}
           </button>
         ) : (
           <button
             type="button"
             className="square-button"
-            aria-label={seeds ? strings.packets.addPacket : strings.propagation.addVessel}
-            onClick={() => setSheet({ kind: seeds ? "packet" : "vessel" })}
+            aria-label={addLabel}
+            onClick={() => setSheet({ kind: addKind })}
           >
             <Icon name="plus" size={20} />
           </button>
@@ -137,15 +150,17 @@ export function Propagation() {
       </header>
       <Segmented
         label={strings.packets.tabsLabel}
-        value={seeds ? "seeds" : "vessels"}
+        value={wishlist ? "wishlist" : seeds ? "seeds" : "vessels"}
         options={[
           { value: "vessels", label: strings.packets.tabs.vessels },
           { value: "seeds", label: strings.packets.tabs.seeds },
+          { value: "wishlist", label: strings.wishes.tab },
         ]}
-        onChange={(t) => setParams(t === "seeds" ? { tab: "seeds" } : {}, { replace: true })}
+        onChange={(t) => setParams(t === "vessels" ? {} : { tab: t }, { replace: true })}
       />
       {seeds && <SeedsTab />}
-      {!seeds && (
+      {wishlist && <WishlistTab />}
+      {!seeds && !wishlist && (
         <>
           {(vessels.error ?? locations.error) && (
             <p className="form-error">{errorText(vessels.error ?? locations.error)}</p>
@@ -235,6 +250,9 @@ export function Propagation() {
       )}
       <Sheet open={sheet?.kind === "packet"} title={strings.packets.addTitle} onClose={() => setSheet(null)}>
         {sheet?.kind === "packet" && <PacketForm onDone={() => setSheet(null)} />}
+      </Sheet>
+      <Sheet open={sheet?.kind === "wish"} title={strings.wishes.add} onClose={() => setSheet(null)}>
+        {sheet?.kind === "wish" && <WishForm onDone={() => setSheet(null)} />}
       </Sheet>
       <Sheet open={sheet?.kind === "vessel"} title={strings.propagation.addVessel} onClose={() => setSheet(null)}>
         {sheet?.kind === "vessel" && <VesselForm onDone={() => setSheet(null)} />}
