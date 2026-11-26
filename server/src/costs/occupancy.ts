@@ -58,6 +58,7 @@ export class Occupancy {
   private readonly byVessel = new Map<string, Placed[]>();
   private readonly byPlant = new Map<string, Placed[]>();
   private readonly endedAt = new Map<string, number | null>();
+  private readonly acquiredOn = new Map<string, string>();
   private readonly batchesByVessel = new Map<string, { id: string; from: string; to: string | null }[]>();
   private readonly plantsByBatch = new Map<string, string[]>();
   private readonly batchVessel = new Map<string, string>();
@@ -80,6 +81,7 @@ export class Occupancy {
     const graduatedOn = new Map<string, string>();
     for (const pl of data.plants) {
       this.endedAt.set(pl.id, pl.endedAt?.getTime() ?? null);
+      this.acquiredOn.set(pl.id, pl.acquiredAt);
       if (pl.originBatchId) {
         push(this.plantsByBatch, pl.originBatchId, pl.id);
         const last = graduatedOn.get(pl.originBatchId);
@@ -116,12 +118,21 @@ export class Occupancy {
   plantsIn(target: { type: "system" | "vessel"; id: string }, day: string): string[] {
     const t = this.noon(day);
     const rows = (target.type === "system" ? this.bySystem : this.byVessel).get(target.id) ?? [];
-    const out: string[] = [];
-    for (const p of rows) {
-      const ended = this.endedAt.get(p.plantId);
-      if (openAt(p, t) && (ended == null || ended > t) && !out.includes(p.plantId)) out.push(p.plantId);
-    }
-    return out;
+    const out = new Set<string>();
+    for (const p of rows) if (openAt(p, t) && !this.endedBy(p.plantId, day)) out.add(p.plantId);
+    return [...out];
+  }
+
+  /** Whether a plant had ended by noon of `day`. */
+  endedBy(plantId: string, day: string): boolean {
+    const ended = this.endedAt.get(plantId);
+    return ended != null && ended <= this.noon(day);
+  }
+
+  /** Whether a plant was alive at noon of `day`: acquired on or before it and not yet ended. */
+  aliveAt(plantId: string, day: string): boolean {
+    const acquired = this.acquiredOn.get(plantId);
+    return acquired !== undefined && acquired <= day && !this.endedBy(plantId, day);
   }
 
   /** Batches growing in a vessel on `day`. */
@@ -131,9 +142,12 @@ export class Occupancy {
       .map((b) => b.id);
   }
 
-  /** Every plant that came out of a batch (graduated, whatever became of it since). */
-  plantsOf(batchId: string): string[] {
-    return this.plantsByBatch.get(batchId) ?? [];
+  /**
+   * The plants that came out of a batch and hadn't ended by noon of `day`. Plants that graduate later still
+   * count (a batch's seed cost on its sowing day reaches its eventual graduates).
+   */
+  plantsOf(batchId: string, day: string): string[] {
+    return (this.plantsByBatch.get(batchId) ?? []).filter((id) => !this.endedBy(id, day));
   }
 
   occupants(target: { type: "system" | "vessel"; id: string }, day: string): { plants: string[]; batches: string[] } {

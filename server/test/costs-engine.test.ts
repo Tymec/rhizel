@@ -1,9 +1,10 @@
 import { addDays, parseLocalTime } from "@rhizel/shared";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { type Atom, attribute, energyDays, notCounted } from "../src/costs/engine.js";
+import { type Atom, attribute, costsIn, energyDays, notCounted } from "../src/costs/engine.js";
 import { noonIn, occupantsAt } from "../src/costs/occupancy.js";
 import {
+  batchCount,
   energyPrice,
   equipment,
   equipmentServes,
@@ -461,6 +462,145 @@ describe("seeds and batches", () => {
     const occ = (d: number) => occupantsAt(t.db, TZ, { type: "vessel", id: tray.id }, day(d));
     expect((await occ(8)).batches).toEqual([b!.id]);
     expect((await occ(9)).batches).toEqual([]);
+  });
+});
+
+describe("review fixes", () => {
+  it("a light serving plants directly: a share of a plant not alive at noon lands on the room", async () => {
+    const empty = await tote(roomId);
+    const gone = await addPlant("Ends on the 10th", {}, { status: "dead", endedAt: at("2026-11-10T18:00") });
+    const late = await addPlant("Comes on the 20th", {}, { acquiredAt: day(20) });
+    const lamp = await addEquipment({ name: "Desk lamp", watts: 30, hoursPerDay: 10 }, [
+      { type: "plant", id: gone },
+      { type: "plant", id: late },
+      { type: "system", id: empty.id },
+    ]);
+    const got = (await attribute(t.db, TZ, RANGE, NOW)).filter((x) => x.ref.equipment_id === lamp);
+    const third = (0.3 * 1.1 * 100) / 3;
+    const daysOn = (id: string) => got.filter((x) => x.final.id === id).map((x) => x.day);
+    expect(daysOn(gone)).toEqual(Array.from({ length: 10 }, (_, i) => day(i + 1)));
+    expect(daysOn(late)).toEqual(Array.from({ length: 7 }, (_, i) => day(i + 20)));
+    expect(daysOn(empty.id)).toHaveLength(26);
+    for (const x of got) expect(x.minor).toBeCloseTo(third, 9);
+    const onRoom = got.filter((x) => x.first.type === "room");
+    for (const x of onRoom) expect(x.final).toEqual({ type: "room", id: roomId });
+    // Days 1-10: the late plant's share; 11-19: both; 20-26: the ended plant's.
+    expect(onRoom).toHaveLength(10 + 2 * 9 + 7);
+    expect(sum(got)).toBeCloseTo(26 * 0.3 * 1.1 * 100, 6);
+  });
+
+  it("a batch passes on only to graduates that hadn't ended; all ended, the batch keeps it", async () => {
+    const tray = await vessel(roomId);
+    const [b] = await t.db
+      .insert(seedBatch)
+      .values({ vesselId: tray.id, speciesId: "capsicum-annuum", sownAt: day(1), sownCount: 4 })
+      .returning();
+    const died = await addPlant("Died", {}, { originBatchId: b!.id, status: "dead", endedAt: at("2026-11-10T18:00") });
+    const lives = await addPlant("Lives", {}, { originBatchId: b!.id, acquiredAt: day(24) });
+    const mat = await addEquipment({ name: "Mat", kind: "heater", watts: 10, hoursPerDay: 24 }, [
+      { type: "vessel", id: tray.id },
+    ]);
+    const got = (await attribute(t.db, TZ, RANGE, NOW)).filter((x) => x.ref.equipment_id === mat);
+    const on = (d: number) => got.filter((x) => x.day === day(d)).map((x) => [x.final.id, x.minor]);
+    const full = 0.24 * 1.1 * 100;
+    expect(on(10)).toEqual([
+      [died, expect.closeTo(full / 2, 9)],
+      [lives, expect.closeTo(full / 2, 9)],
+    ]);
+    expect(on(11)).toEqual([[lives, expect.closeTo(full, 9)]]);
+
+    const tray2 = await vessel(roomId);
+    const [b2] = await t.db
+      .insert(seedBatch)
+      .values({ vesselId: tray2.id, speciesId: "capsicum-annuum", sownAt: day(1), sownCount: 2 })
+      .returning();
+    const only = await addPlant("Only", {}, { originBatchId: b2!.id, status: "dead", endedAt: at("2026-11-05T18:00") });
+    const mat2 = await addEquipment({ name: "Mat 2", kind: "heater", watts: 10, hoursPerDay: 24 }, [
+      { type: "vessel", id: tray2.id },
+    ]);
+    const got2 = (await attribute(t.db, TZ, RANGE, NOW)).filter((x) => x.ref.equipment_id === mat2);
+    expect(got2.filter((x) => x.day === day(5)).map((x) => x.final)).toEqual([{ type: "plant", id: only }]);
+    expect(got2.filter((x) => x.day === day(6)).map((x) => x.final)).toEqual([{ type: "batch", id: b2!.id }]);
+  });
+
+  it("a container's price comes from its own product line, whatever the range", async () => {
+    const [p] = await t.db
+      .insert(product)
+      .values({ name: "Cal-Mag", productRole: "supplement", unit: "ml" })
+      .returning();
+    const [other] = await t.db.insert(product).values({ name: "Other", productRole: "other", unit: "ml" }).returning();
+    const { lineId } = await addLine("2026-09-15", { amountMinor: 5000, linkType: "product", linkId: p!.id });
+    const { lineId: wrong } = await addLine(day(6), { amountMinor: 5000, linkType: "product", linkId: other!.id });
+    const [c] = await t.db
+      .insert(productContainer)
+      .values({ productId: p!.id, size: 1000, openedOn: "2026-09-15", purchaseLineId: lineId })
+      .returning();
+    const [c2] = await t.db
+      .insert(productContainer)
+      .values({ productId: p!.id, size: 1000, openedOn: day(6), purchaseLineId: wrong })
+      .returning();
+    const use = async (containerId: string) =>
+      (
+        await t.db
+          .insert(productUse)
+          .values({
+            productId: p!.id,
+            containerId,
+            amount: 100,
+            time: at("2026-11-06T10:00"),
+            targetType: "plant",
+            targetId: basil[0]!,
+            context: "care",
+          })
+          .returning()
+      )[0]!.id;
+    const u1 = await use(c!.id);
+    const u2 = await use(c2!.id);
+    const got = await attribute(t.db, TZ, { from: day(6), to: day(6) }, NOW);
+    expect(sum(got.filter((x) => x.ref.use_id === u1))).toBeCloseTo(500, 9);
+    expect(got.some((x) => x.ref.use_id === u2)).toBe(false);
+  });
+
+  it("a legacy done batch ends on its last count's day", async () => {
+    const tray = await vessel(roomId);
+    const [b] = await t.db
+      .insert(seedBatch)
+      .values({ vesselId: tray.id, speciesId: "capsicum-annuum", sownAt: day(2), sownCount: 4, status: "done" })
+      .returning();
+    await t.db.insert(batchCount).values([
+      { batchId: b!.id, time: at("2026-11-05T09:00"), sprouted: 3, alive: 3 },
+      { batchId: b!.id, time: at("2026-11-12T21:00"), sprouted: 3, alive: 2 },
+    ]);
+    const occ = (d: number) => occupantsAt(t.db, TZ, { type: "vessel", id: tray.id }, day(d));
+    expect((await occ(12)).batches).toEqual([b!.id]);
+    expect((await occ(13)).batches).toEqual([]);
+  });
+
+  it("conservation: the atoms add up to the costs they came from", async () => {
+    for (const range of [RANGE, { from: null, to: day(26) }]) {
+      const { costs } = await costsIn(t.db, TZ, range, NOW);
+      const atoms = await attribute(t.db, TZ, range, NOW);
+      const key = (x: Atom | (typeof costs)[number]) =>
+        JSON.stringify([
+          x.day,
+          x.source,
+          x.first.type,
+          x.first.id,
+          x.ref.line_id,
+          x.ref.use_id,
+          x.ref.equipment_id,
+          x.ref.batch_id,
+        ]);
+      const want = new Map<string, number>();
+      for (const c of costs) want.set(key(c), (want.get(key(c)) ?? 0) + c.minor);
+      const got = new Map<string, number>();
+      for (const a of atoms) got.set(key(a), (got.get(key(a)) ?? 0) + a.minor);
+      expect([...got.keys()].sort()).toEqual([...want.keys()].sort());
+      for (const [k, v] of want) expect(Math.abs((got.get(k) ?? 0) - v)).toBeLessThan(1e-9);
+      expect(new Set(costs.map((c) => c.source))).toEqual(
+        new Set(["share", "plant_link", "equipment_link", "use", "seeds", "energy"]),
+      );
+    }
   });
 });
 

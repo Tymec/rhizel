@@ -8,7 +8,7 @@ import {
   todayIn,
   toSmall,
 } from "@rhizel/shared";
-import { and, eq, gte, inArray, lt, lte, type SQL } from "drizzle-orm";
+import { and, eq, gte, lt, lte, type SQL } from "drizzle-orm";
 import type { Executor } from "../db/client.js";
 import {
   energyPrice,
@@ -75,7 +75,7 @@ export function passOn(occ: Occupancy, first: Landing, day: string): { to: Landi
   const stay = [{ to: first, share: 1 }];
   if (first.id === null) return stay;
   const ofBatch = (batchId: string, share: number) => {
-    const plants = occ.plantsOf(batchId);
+    const plants = occ.plantsOf(batchId, day);
     if (plants.length === 0) return [{ to: { type: "batch", id: batchId } as Landing, share }];
     return plants.map((id) => ({ to: { type: "plant", id } as Landing, share: share / plants.length }));
   };
@@ -183,11 +183,18 @@ export function energyRows(
   return out;
 }
 
-/** A day's energy split evenly over what the equipment serves now; serving nothing, on its room. */
-export function energyCosts(rows: EnergyDay[], serves: Map<string, Landing[]>): Cost[] {
+/**
+ * A day's energy split evenly over what the equipment serves now; serving nothing, on its room. A plant it
+ * serves directly that isn't alive at noon (not yet acquired, or ended) leaves its share on the room.
+ */
+export function energyCosts(occ: Occupancy, rows: EnergyDay[], serves: Map<string, Landing[]>): Cost[] {
   return rows.flatMap((r) => {
+    const room: Landing = { type: "room", id: r.room_id };
     const targets = serves.get(r.equipment_id) ?? [];
-    const lands: Landing[] = targets.length > 0 ? targets : [{ type: "room", id: r.room_id }];
+    const lands: Landing[] =
+      targets.length === 0
+        ? [room]
+        : targets.map((x) => (x.type === "plant" && x.id && !occ.aliveAt(x.id, r.day) ? room : x));
     return lands.map((first) => ({
       day: r.day,
       minor: (r.minor ?? 0) / lands.length,
@@ -222,9 +229,11 @@ export type UseRow = {
   targetType: string;
   targetId: string;
   maintenanceId: string | null;
+  productId: string;
   size: number;
   unit: string;
-  purchaseLineId: string | null;
+  /** The line its container was bought on (whatever the range), null when untracked. */
+  line: LineRow | null;
 };
 export type PacketRow = { id: string; countKind: string; count: number | null };
 export type BatchRow = {
@@ -298,11 +307,12 @@ export function linkCosts(occ: Occupancy, lines: LineRow[], equipmentRoom: Map<s
 }
 
 /** A use of a priced container: amount / container size x the container's price (line amount / quantity). */
-export function useCosts(occ: Occupancy, tz: string, uses: UseRow[], lines: Map<string, LineRow>): Cost[] {
+export function useCosts(occ: Occupancy, tz: string, uses: UseRow[]): Cost[] {
   return uses.flatMap((u): Cost[] => {
-    const l = u.purchaseLineId ? lines.get(u.purchaseLineId) : undefined;
+    const l = u.line;
     const size = toSmall(u.size, u.unit as ProductUnit);
-    if (!l || !(size > 0)) return [];
+    // Only a line for this very product prices its container.
+    if (l?.linkType !== "product" || l.linkId !== u.productId || !(size > 0)) return [];
     const day = dayIn(tz, u.time);
     const first = { type: u.targetType, id: u.targetId } as Landing;
     return [
@@ -396,78 +406,96 @@ const boughtIn = (r: Range): SQL | undefined =>
 
 /** Every cost in the range, as atoms (one per cost per final landing). `now` fixes "today" (tests). */
 export async function attribute(db: Executor, tz: string, range: Range, now = new Date()): Promise<Atom[]> {
+  const { occ, costs } = await costsIn(db, tz, range, now);
+  return costs.flatMap((c) => spread(occ, c));
+}
+
+/** Every cost in the range on its first landing, before passing on (and the occupancy to pass it on with). */
+export async function costsIn(
+  db: Executor,
+  tz: string,
+  range: Range,
+  now = new Date(),
+): Promise<{ occ: Occupancy; costs: Cost[] }> {
   const today = todayIn(tz, now);
   // Uses loaded with a day of slack either side (any zone); their local day is filtered exactly below.
   const usesFrom = range.from === null ? undefined : noonIn(tz, range.from).getTime() - 36 * 3_600_000;
   const usesTo = noonIn(tz, range.to).getTime() + 36 * 3_600_000;
-  const [occ, rangeLines, pricedLines, shares, uses, packets, batches, equipments, serves, prices] = await Promise.all([
-    loadOccupancy(db, tz),
-    db
-      .select(lineCols)
-      .from(purchaseLine)
-      .innerJoin(purchase, eq(purchase.id, purchaseLine.purchaseId))
-      .where(boughtIn(range)),
-    // Lines that price things bought before the range: containers and packets.
-    db
-      .select(lineCols)
-      .from(purchaseLine)
-      .innerJoin(purchase, eq(purchase.id, purchaseLine.purchaseId))
-      .where(inArray(purchaseLine.linkType, ["product", "packet"])),
-    db
-      .select({
-        lineId: purchaseShare.lineId,
-        targetType: purchaseShare.targetType,
-        targetId: purchaseShare.targetId,
-        shareMinor: purchaseShare.shareMinor,
-      })
-      .from(purchaseShare)
-      .innerJoin(purchaseLine, eq(purchaseLine.id, purchaseShare.lineId))
-      .innerJoin(purchase, eq(purchase.id, purchaseLine.purchaseId))
-      .where(boughtIn(range)),
-    db
-      .select({
-        id: productUse.id,
-        time: productUse.time,
-        amount: productUse.amount,
-        targetType: productUse.targetType,
-        targetId: productUse.targetId,
-        maintenanceId: productUse.maintenanceId,
-        size: productContainer.size,
-        unit: product.unit,
-        purchaseLineId: productContainer.purchaseLineId,
-      })
-      .from(productUse)
-      .innerJoin(productContainer, eq(productContainer.id, productUse.containerId))
-      .innerJoin(product, eq(product.id, productUse.productId))
-      .where(
-        and(
-          usesFrom === undefined ? undefined : gte(productUse.time, new Date(usesFrom)),
-          lt(productUse.time, new Date(usesTo)),
+  const [occ, rangeLines, packetLineRows, shares, usesRaw, packets, batches, equipments, serves, prices] =
+    await Promise.all([
+      loadOccupancy(db, tz),
+      db
+        .select(lineCols)
+        .from(purchaseLine)
+        .innerJoin(purchase, eq(purchase.id, purchaseLine.purchaseId))
+        .where(boughtIn(range)),
+      // Packet prices, whenever the packet was bought.
+      db
+        .select(lineCols)
+        .from(purchaseLine)
+        .innerJoin(purchase, eq(purchase.id, purchaseLine.purchaseId))
+        .where(eq(purchaseLine.linkType, "packet")),
+      db
+        .select({
+          lineId: purchaseShare.lineId,
+          targetType: purchaseShare.targetType,
+          targetId: purchaseShare.targetId,
+          shareMinor: purchaseShare.shareMinor,
+        })
+        .from(purchaseShare)
+        .innerJoin(purchaseLine, eq(purchaseLine.id, purchaseShare.lineId))
+        .innerJoin(purchase, eq(purchase.id, purchaseLine.purchaseId))
+        .where(boughtIn(range)),
+      db
+        .select({
+          id: productUse.id,
+          time: productUse.time,
+          amount: productUse.amount,
+          targetType: productUse.targetType,
+          targetId: productUse.targetId,
+          maintenanceId: productUse.maintenanceId,
+          productId: productUse.productId,
+          size: productContainer.size,
+          unit: product.unit,
+          line: lineCols,
+        })
+        .from(productUse)
+        .innerJoin(productContainer, eq(productContainer.id, productUse.containerId))
+        .innerJoin(product, eq(product.id, productUse.productId))
+        // The container's own line, whenever it was bought.
+        .leftJoin(purchaseLine, eq(purchaseLine.id, productContainer.purchaseLineId))
+        .leftJoin(purchase, eq(purchase.id, purchaseLine.purchaseId))
+        .where(
+          and(
+            usesFrom === undefined ? undefined : gte(productUse.time, new Date(usesFrom)),
+            lt(productUse.time, new Date(usesTo)),
+          ),
         ),
-      ),
-    db.select({ id: seedPacket.id, countKind: seedPacket.countKind, count: seedPacket.count }).from(seedPacket),
-    db
-      .select({
-        id: seedBatch.id,
-        sownAt: seedBatch.sownAt,
-        sownCount: seedBatch.sownCount,
-        packetId: seedBatch.packetId,
-        packetTaken: seedBatch.packetTaken,
-      })
-      .from(seedBatch),
-    loadEquipment(db),
-    db
-      .select({
-        equipmentId: equipmentServes.equipmentId,
-        type: equipmentServes.targetType,
-        id: equipmentServes.targetId,
-      })
-      .from(equipmentServes),
-    db.select({ from_on: energyPrice.fromOn, per_kwh: energyPrice.perKwh }).from(energyPrice),
-  ]);
+      db.select({ id: seedPacket.id, countKind: seedPacket.countKind, count: seedPacket.count }).from(seedPacket),
+      db
+        .select({
+          id: seedBatch.id,
+          sownAt: seedBatch.sownAt,
+          sownCount: seedBatch.sownCount,
+          packetId: seedBatch.packetId,
+          packetTaken: seedBatch.packetTaken,
+        })
+        .from(seedBatch),
+      loadEquipment(db),
+      db
+        .select({
+          equipmentId: equipmentServes.equipmentId,
+          type: equipmentServes.targetType,
+          id: equipmentServes.targetId,
+        })
+        .from(equipmentServes),
+      db.select({ from_on: energyPrice.fromOn, per_kwh: energyPrice.perKwh }).from(energyPrice),
+    ]);
 
-  const lineById = new Map([...pricedLines, ...rangeLines].map((l) => [l.id, l]));
-  const packetLines = new Map(pricedLines.filter((l) => l.linkType === "packet").map((l) => [l.linkId!, l]));
+  const lineById = new Map(rangeLines.map((l) => [l.id, l]));
+  const packetLines = new Map(packetLineRows.map((l) => [l.linkId!, l]));
+  // A left join gives a line of nulls for an untracked container.
+  const uses: UseRow[] = usesRaw.map((u) => ({ ...u, line: u.line?.id ? (u.line as LineRow) : null }));
   const servesOf = new Map<string, Landing[]>();
   for (const s of serves) {
     const list = servesOf.get(s.equipmentId) ?? [];
@@ -477,7 +505,7 @@ export async function attribute(db: Executor, tz: string, range: Range, now = ne
   const costs: Cost[] = [
     ...shareCosts(occ, lineById, shares),
     ...linkCosts(occ, rangeLines, new Map(equipments.map((e) => [e.id, e.locationId]))),
-    ...useCosts(occ, tz, uses, lineById),
+    ...useCosts(occ, tz, uses),
     ...seedCosts(
       occ,
       batches.filter((b) => inRange(range, b.sownAt)),
@@ -485,9 +513,9 @@ export async function attribute(db: Executor, tz: string, range: Range, now = ne
       new Map(packets.map((p) => [p.id, p])),
       packetLines,
     ),
-    ...energyCosts(energyRows(equipments, prices, range, today, tz), servesOf),
+    ...energyCosts(occ, energyRows(equipments, prices, range, today, tz), servesOf),
   ];
-  return costs.filter((c) => inRange(range, c.day)).flatMap((c) => spread(occ, c));
+  return { occ, costs: costs.filter((c) => inRange(range, c.day)) };
 }
 
 /** Electricity per equipment per day in the range (countable equipment only). */
