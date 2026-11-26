@@ -19,3 +19,8 @@ docs
 hardware
 firmware
 *.log
+# Local tooling: other worktrees, assistant settings and private instruction files.
+.worktrees
+.claude
+*.local.md
+GEMINI.md

@@ -33,7 +33,8 @@ RUN mkdir -p /out/photos /out/backups
 
 # ---------------------------------------------------------------------------------- runtime
 # Node and the libraries it needs, without npm, yarn or a shell (~120 MB less than node:22-slim).
-FROM gcr.io/distroless/nodejs22-debian12
+# Pinned by digest so builds are repeatable; Dependabot bumps the digest.
+FROM gcr.io/distroless/nodejs22-debian12:latest@sha256:8a3e96fe3345b5d83ecec2066e7c498139a02a6d1214e4f6c39f9ce359f3f5bc
 ENV NODE_ENV=production \
     PORT=8080 \
     WEB_DIST=/app/web/dist \

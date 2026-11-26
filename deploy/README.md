@@ -40,6 +40,9 @@ curl -fsS localhost:8080/api/health    # → {"ok":true}
 
 On start the server runs any new database migrations and syncs the built-in species. Then open `PUBLIC_BASE_URL` and log in.
 
+After changing `.env`, run `docker compose up -d` again (with the same `--profile` flags): it recreates the containers
+whose settings changed. `docker compose restart` keeps the old environment.
+
 ## Behind the reverse proxy
 
 Point the proxy at the app and make sure it:
@@ -68,8 +71,8 @@ Everything is set up in the app under **Settings › Notifications**. Each desti
 
 **Other services go through Apprise** (Gotify, Discord, ntfy, Telegram, email and 100+ more). It is an optional container with no published port:
 
-1. Start it: `docker compose --profile apprise up -d`.
-2. Set `APPRISE_URL=http://apprise:8000` in `.env` and restart `server`.
+1. Set `APPRISE_URL=http://apprise:8000` in `.env`.
+2. Start it: `docker compose --profile apprise up -d`. This also recreates `server` with the new `.env`.
 3. In Settings › Notifications › Services, tap **Add** and paste an Apprise link, for example:
    - Gotify: `gotifys://gotify.example.org/<app token>` (`gotify://` without TLS)
    - Discord: `discord://<webhook id>/<webhook token>` (the two parts of the webhook URL)
@@ -146,7 +149,7 @@ part of this stack. Without it the app works as before, and Settings › Nodes s
 
 1. In `.env`, set `MQTT_ADMIN_PASSWORD` (`openssl rand -base64 32 | tr -d '/+='`), `MQTT_URL=mqtt://mosquitto:1883`,
    and `NODE_MQTT_HOST` / `MQTT_BIND_ADDR` to this host's address on the network your nodes use.
-2. Start it: `docker compose --profile nodes up -d`, then restart `server`.
+2. Start it: `docker compose --profile nodes up -d`. This also recreates `server` with the new `.env`.
 
 **Keep the broker off your main network.** Put the nodes on their own network (a VLAN or a separate Wi-Fi) and
 publish port 1883 only there (`MQTT_BIND_ADDR`). The broker has no TLS; every node has its own login and can write
