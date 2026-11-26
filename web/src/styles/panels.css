@@ -357,3 +357,168 @@
     max-width: 420px;
   }
 }
+
+/* Wishlist (design: wishlist) */
+.wish-columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+.wish-got {
+  margin: 0;
+  color: var(--muted);
+}
+.wish-species-hint {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 10px 12px 4px;
+  border-radius: var(--radius-tile);
+  background: var(--soft);
+}
+.wish-species-hint p {
+  margin: 0;
+  font-size: 14px;
+}
+.wish-species-hint a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  color: var(--accent);
+  font-weight: 700;
+  text-decoration: none;
+}
+.wish-details {
+  margin: 0;
+  padding: 2px 16px;
+  border-radius: var(--radius-tile);
+  background: var(--panel);
+}
+.wish-kv {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+}
+.wish-kv:first-child {
+  border-top: 0;
+}
+.wish-kv dt {
+  flex: none;
+  color: var(--muted);
+}
+.wish-kv dd {
+  margin: 0;
+  min-width: 0;
+  text-align: right;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.wish-kv dd .muted {
+  font-weight: 500;
+}
+/* Notes: the label above, the text left-aligned under it. */
+.wish-kv-block {
+  flex-direction: column;
+  gap: 4px;
+}
+.wish-kv-block dd {
+  text-align: left;
+  white-space: pre-line;
+}
+.wish-action {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+}
+.button-main.wish-action svg {
+  color: inherit;
+}
+.wish-actions-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.wish-actions-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.wish-actions-row .wish-action {
+  width: auto;
+}
+.wish-actions-row .button-main {
+  min-height: 48px;
+  padding: 0 22px;
+  font-size: 15px;
+  border-radius: 12px;
+}
+.wish-actions-gap {
+  flex: 1;
+}
+.sheet-head-main {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+.wish-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 10px;
+  /* A label that wraps ("(optional)") pushes its own input down: line the inputs up at the bottom. */
+  align-items: end;
+}
+@media (max-width: 419px) {
+  .wish-pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.field > .month-label {
+  font-size: inherit;
+  font-weight: inherit;
+}
+.month-add {
+  justify-self: start;
+  min-height: var(--tap);
+}
+.month-field {
+  position: relative;
+}
+.month-field select {
+  width: 100%;
+  appearance: none;
+  padding-right: 40px;
+}
+.month-clear {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 40px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  cursor: pointer;
+}
+.packet-dates {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 16px;
+}
+.packet-dates > .link-button {
+  padding: 0;
+}
+.packet-dates > .stack-tight {
+  flex-basis: 100%;
+}
+.wish-saving {
+  text-align: center;
+}

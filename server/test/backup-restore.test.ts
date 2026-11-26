@@ -85,6 +85,9 @@ async function seedEverything() {
   await src.db.execute(
     sql`UPDATE species SET edited_at = now(), data = data || '{"notes":"mine"}' WHERE id = 'lactuca-sativa'`,
   );
+  await post("/api/wishes", { species_text: "Passion fruit", form: "seeds" });
+  const wish = await post("/api/wishes", { species_id: "capsicum-annuum", cultivar: "Big Jim", form: "seeds" });
+  await post(`/api/wishes/${wish.id}/got`, { packet_id: packet.id });
   await a.ok("PATCH", "/api/settings", { timezone: "Europe/Warsaw", digest_time: "09:15", backup_keep: 7 });
 }
 
@@ -201,6 +204,21 @@ describe("restore", () => {
       (d.tables as Record<string, unknown>).plants = "lots";
     });
     await expect(restore(dst, file)).rejects.toThrow("This isn't a Rhizel backup.");
+  });
+
+  it("a backup without a wishes key restores with no wishes", async () => {
+    const old = await makeTestApp({ species: true });
+    try {
+      const file = await variant("no-wishes.tar.gz", (d) => {
+        delete (d.tables as Record<string, unknown>).wishes;
+      });
+      await restore(old, file);
+      const data = await collectData(old.db);
+      expect(data.wishes).toEqual([]);
+      expect(data.plants!.length).toBeGreaterThan(0);
+    } finally {
+      await old.close();
+    }
   });
 
   it("a data part too big to read at once is refused plainly", async () => {

@@ -8,11 +8,14 @@ export function TextField({
   value,
   onChange,
   type = "text",
+  invalid,
   ...rest
 }: Base & {
   value: string;
   onChange: (v: string) => void;
   type?: "text" | "number";
+  /** The hint is an error: marks the input invalid. */
+  invalid?: boolean;
   inputMode?: "decimal" | "numeric";
   autoFocus?: boolean;
   placeholder?: string;
@@ -21,8 +24,20 @@ export function TextField({
   return (
     <div className="field">
       <label htmlFor={id}>{label}</label>
-      <input id={id} type={type} value={value} onChange={(e) => onChange(e.target.value)} {...rest} />
-      {hint && <small className="muted">{hint}</small>}
+      <input
+        id={id}
+        type={type}
+        value={value}
+        aria-describedby={hint ? `${id}-hint` : undefined}
+        aria-invalid={invalid || undefined}
+        onChange={(e) => onChange(e.target.value)}
+        {...rest}
+      />
+      {hint && (
+        <small id={`${id}-hint`} className="muted">
+          {hint}
+        </small>
+      )}
     </div>
   );
 }

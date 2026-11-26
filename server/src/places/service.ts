@@ -22,7 +22,7 @@ import { changes, record } from "../activity/record.js";
 import { ensureTemplateRules } from "../care/rules.js";
 import type { Db, Executor, Tx } from "../db/client.js";
 import { commissioning, location, rack, reservoir, site, system, systemLog } from "../db/schema.js";
-import { ConflictError, HttpError, NotFoundError } from "../errors.js";
+import { ConflictError, invalid, NotFoundError } from "../errors.js";
 import { OCCUPANCY_MESSAGES, occupiedSites, systemPlantCount } from "./occupancy.js";
 
 type SystemRow = typeof system.$inferSelect;
@@ -43,7 +43,6 @@ export const MESSAGES = {
   unknownRack: "Unknown rack",
 } as const;
 
-const invalid = (message: string, issues?: unknown) => new HttpError(400, "invalid_input", message, issues);
 const rank = (r: WaterRisk) => WATER_RISK_LEVELS.indexOf(r);
 
 /** Deep equality that ignores key order (jsonb reorders keys). */

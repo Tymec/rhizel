@@ -91,6 +91,15 @@ describe("export", () => {
     expect(res.body.split("\n")[0]).toContain("count_kind");
   });
 
+  it("exports wishes as a table", async () => {
+    await ok("POST", "/api/wishes", { species_text: "Passion fruit", form: "seeds" }, 201);
+    const res = await api("GET", "/api/export/wishes.csv");
+    expect(res.statusCode).toBe(200);
+    const [head, row] = res.body.replace("﻿", "").split("\r\n");
+    expect(head!.split(",")).toContain("species_text");
+    expect(row).toContain("Passion fruit");
+  });
+
   it("csv per table", async () => {
     const res = await api("GET", "/api/export/plants.csv");
     expect(res.statusCode).toBe(200);

@@ -11,6 +11,7 @@ import { registerMoreTools } from "./tools/more.js";
 import { registerNodeTools } from "./tools/nodes.js";
 import { registerPacketTools } from "./tools/packets.js";
 import { registerReadTools } from "./tools/read.js";
+import { registerWishTools } from "./tools/wishes.js";
 import { registerWriteTools } from "./tools/write.js";
 
 /** `nodes`: the broker connection, when there is one (node tools need it to change anything). */
@@ -20,7 +21,8 @@ const INSTRUCTIONS = `Rhizel is the grower's plant and hydroponics manager. Use 
 Write tools take ids only. Never guess an id: when find returns more than one match, ask the grower which one.
 Seed batches are sown from the grower's seed packets: find the packet (kind packet) or add it first, then sow_batch.
 Every change you make shows in the app's Activity under this key's name.
-Deleting, retiring and ending plants ask the grower in a form from Rhizel; never try to confirm for them.`;
+Deleting, retiring and ending plants ask the grower in a form from Rhizel; never try to confirm for them.
+The grower's wishlist holds plants and seeds they want. When they get one, add the packet or plants with wish_id, which marks it got.`;
 
 /** One MCP server per session: the tools, resources and prompts (MB design §6.3–6.6). */
 export function createMcpServer(deps: McpDeps): McpServer {
@@ -33,6 +35,7 @@ export function createMcpServer(deps: McpDeps): McpServer {
   registerNodeTools(server, deps);
   registerConfirmedTools(server, deps);
   registerLeakTestTool(server, deps);
+  registerWishTools(server, deps);
   registerResources(server, deps);
   registerPrompts(server);
   return server;

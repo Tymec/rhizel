@@ -6,16 +6,23 @@ import {
   type PlantTracking,
   type SpeciesStage,
   startingStage,
+  type WishView,
+  wishName,
 } from "@rhizel/shared";
-import { useNavigate, useSearchParams } from "react-router";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
 import { type SpeciesView, useCreatePlant, useSpeciesList } from "../api/queries";
+import { useWish, wishIdFrom } from "../api/wishQueries";
 import { useToday } from "../components/care/careWords";
 import { DateField } from "../components/DateField";
 import { SelectField, TextArea, TextField } from "../components/fields";
 import { PageTitle, Segmented, TopBar } from "../components/kit";
 import { errorText, SaveForm } from "../components/SaveForm";
+import { Skeleton } from "../components/Skeleton";
 import { SpotPicker } from "../components/SpotPicker";
+import { commonOf, wishSpeciesId } from "../components/WishParts";
+import { WishAlreadyGot, WishSpeciesHint } from "../components/WishSheet";
 import { strings } from "../strings";
+import { detourFor, endDetour } from "../wishDetour";
 import { ParentPicker, SettleSwitch } from "./plant/modifiers";
 
 type Draft = {
@@ -36,34 +43,73 @@ type Draft = {
 
 export function AddPlant() {
   const list = useSpeciesList();
+  // Add as plant on a plant or cutting wish: ?wish=<id> (and ?species=<id> back from adding its species).
+  const [params] = useSearchParams();
+  const wishId = wishIdFrom(params.get("wish"));
+  const wish = useWish(wishId);
+  // A wish from the cached list shows the form even when its refetch fails (offline): the form says so on save.
+  const error = list.error ?? (wish.data ? null : wish.error);
+  const fromWish = !!wishId;
+  const waiting = fromWish && !wish.data;
+  const common = commonOf(list.data);
+  const got = !!wish.data?.got_at;
   return (
     <section className="page page-narrow stack">
-      <TopBar backTo="/plants" backLabel={strings.pages.plants} title={strings.plants.add} />
+      {/* From a wish, back goes to the wishlist. */}
+      <TopBar
+        backTo={fromWish ? "/propagation?tab=wishlist" : "/plants"}
+        backLabel={fromWish ? strings.pages.propagation : strings.pages.plants}
+        title={strings.plants.add}
+      />
       <PageTitle title={strings.plants.add} />
-      {list.error && <p className="form-error">{errorText(list.error)}</p>}
-      {list.data && list.data.length > 0 && <AddPlantForm species={list.data} />}
+      {wish.data && <p className="muted">{strings.wishes.fromWish(wishName(wish.data, common))}</p>}
+      {error && <p className="form-error">{errorText(error)}</p>}
+      {!error && (!list.data || waiting) && <Skeleton kind="cards" rows={2} />}
+      {wish.data && got && <WishAlreadyGot wish={wish.data} />}
+      {list.data && !waiting && !got && list.data.length === 0 && <NoSpecies wish={wish.data} />}
+      {list.data && list.data.length > 0 && !waiting && !got && <AddPlantForm species={list.data} wish={wish.data} />}
     </section>
   );
 }
 
-function AddPlantForm({ species }: { species: SpeciesView[] }) {
+/** No species yet: a plant needs one. From a wish, the hint offers its written species. */
+function NoSpecies({ wish }: { wish?: WishView }) {
+  if (wish && !wishSpeciesId(wish, [])) return <WishSpeciesHint wish={wish} back={`/plants/new?wish=${wish.id}`} />;
+  return (
+    <p className="muted">
+      <Link to="/settings/species/new">{strings.species.add}</Link>
+    </p>
+  );
+}
+
+function AddPlantForm({ species, wish }: { species: SpeciesView[]; wish?: WishView }) {
   const create = useCreatePlant();
   // Opened from an empty spot on a system: ?site=<site id>.
   const [params] = useSearchParams();
   const site = params.get("site");
   const navigate = useNavigate();
+  // Back from the new-species detour: the species added there (else the fallback URL's ?species=).
+  const handed = detourFor(useLocation().key);
+  const fromDetour = wish && handed?.wishId === wish.id ? handed.species : undefined;
   const find = (id: string) => species.find((s) => s.id === id) ?? species[0]!;
-  const first = species[0]!;
+  const known = (id: string | null | undefined) => (id && species.some((s) => s.id === id) ? id : null);
   const today = useToday();
+  const common = (id: string) => find(id).names.common;
+  // A wish with free text starts with no species: a plant needs a real one (design: wishlist).
+  const speciesId =
+    known(fromDetour) ??
+    known(params.get("species")) ??
+    (wish ? (known(wishSpeciesId(wish, species)) ?? "") : species[0]!.id);
+  const origin: PlantOrigin = wish?.form === "cutting" ? "cutting" : "bought";
   const initial: Draft = {
-    name: "",
-    speciesId: first.id,
-    cultivar: "",
-    origin: "bought",
-    stage: startingStage(first, "bought"),
+    name: wish ? wishName(wish, common) : "",
+    speciesId,
+    cultivar: wish?.cultivar ?? "",
+    origin,
+    stage: startingStage(find(speciesId), origin),
     acquired: null,
     target: site ? { type: "site", id: site } : null,
-    notes: "",
+    notes: wish?.notes ?? "",
     parentId: "",
     settling: null,
     tracking: "full",
@@ -76,7 +122,7 @@ function AddPlantForm({ species }: { species: SpeciesView[] }) {
     <SaveForm
       initial={initial}
       submitLabel={strings.plants.add}
-      canSubmit={(d) => d.name.trim() !== ""}
+      canSubmit={(d) => d.name.trim() !== "" && d.speciesId !== ""}
       onSave={(d) =>
         create.mutateAsync({
           name: d.name.trim(),
@@ -90,9 +136,13 @@ function AddPlantForm({ species }: { species: SpeciesView[] }) {
           ...(fromParent(d.origin) && d.parentId ? { parent_plant_id: d.parentId } : {}),
           ...(d.tracking === "display" ? { tracking: "display" as const } : {}),
           settling_in: settles(d),
+          ...(wish ? { wish_id: wish.id } : {}),
         })
       }
-      onSaved={(p) => navigate(`/plants/${(p as { id: string }).id}`, { replace: true })}
+      onSaved={(p) => {
+        endDetour();
+        navigate(`/plants/${(p as { id: string }).id}`, { replace: true });
+      }}
       render={(d, set) => {
         const sp = find(d.speciesId);
         // Species or origin changed → the stage follows startingStage again.
@@ -105,12 +155,18 @@ function AddPlantForm({ species }: { species: SpeciesView[] }) {
               value={d.speciesId}
               onChange={(speciesId) => reStage({ ...d, speciesId })}
             >
+              {!d.speciesId && (
+                <option value="" disabled>
+                  {strings.packets.fields.chooseSpecies}
+                </option>
+              )}
               {species.map((s) => (
                 <option key={s.id} value={s.id}>
                   {s.names.latin ? `${s.names.common} (${s.names.latin})` : s.names.common}
                 </option>
               ))}
             </SelectField>
+            {wish && !d.speciesId && <WishSpeciesHint wish={wish} back={`/plants/new?wish=${wish.id}`} />}
             <TextField
               label={strings.plants.cultivar}
               value={d.cultivar}
@@ -128,7 +184,7 @@ function AddPlantForm({ species }: { species: SpeciesView[] }) {
             {fromParent(d.origin) && (
               <ParentPicker value={d.parentId} onChange={(parentId) => set({ ...d, parentId })} />
             )}
-            {d.tracking === "full" && (
+            {d.tracking === "full" && d.speciesId && (
               <SelectField
                 label={strings.plants.stage}
                 value={d.stage}
@@ -170,6 +226,7 @@ function AddPlantForm({ species }: { species: SpeciesView[] }) {
             </div>
             <SpotPicker label={strings.plants.where} value={d.target} onChange={(target) => set({ ...d, target })} />
             <TextArea label={strings.plants.notes} value={d.notes} onChange={(notes) => set({ ...d, notes })} />
+            {wish && <small className="muted">{strings.wishes.savingMoves}</small>}
           </>
         );
       }}

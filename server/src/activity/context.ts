@@ -1,4 +1,5 @@
 import { AsyncLocalStorage } from "node:async_hooks";
+import { randomUUID } from "node:crypto";
 import type { ActorType } from "@rhizel/shared";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 
@@ -25,6 +26,11 @@ export function inGroup<T>(groupId: string, fn: () => Promise<T>): Promise<T> {
   const actor = currentActor();
   if (!actor) throw new Error("activity: no actor");
   return withActor({ ...actor, groupId }, fn);
+}
+
+/** Groups fn's entries when `when` holds (e.g. a create that also marks a wish got), unless already in a group. */
+export function inGroupWhen<T>(when: boolean, fn: () => Promise<T>): Promise<T> {
+  return when && !currentActor()?.groupId ? inGroup(randomUUID(), fn) : fn();
 }
 
 /** The actor a request starts with: the user for an /api/ request with a valid session, else none. */

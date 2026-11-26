@@ -18,6 +18,8 @@ type Props = {
   size?: "normal" | "wide";
   /** Actions under the body; on wide screens a right-aligned row above a hairline. */
   footer?: ReactNode;
+  /** An icon beside the title. */
+  lead?: ReactNode;
 };
 
 /**
@@ -25,7 +27,17 @@ type Props = {
  * element tree, so resizing across the breakpoint keeps whatever was typed.
  * Escape or a scrim tap closes it; focus returns to the opener.
  */
-export function Sheet({ open, title, sub, onClose, children, closeLabel = "Cancel", size = "normal", footer }: Props) {
+export function Sheet({
+  open,
+  title,
+  sub,
+  onClose,
+  children,
+  closeLabel = "Cancel",
+  size = "normal",
+  footer,
+  lead,
+}: Props) {
   const wide = useWide();
   const panel = useRef<HTMLDivElement>(null);
   const opener = useRef<HTMLElement | null>(null);
@@ -63,6 +75,14 @@ export function Sheet({ open, title, sub, onClose, children, closeLabel = "Cance
   }, [open]);
 
   if (!open) return null;
+  const heading = (
+    <div>
+      <h2 id={titleId} className="sheet-title">
+        {title}
+      </h2>
+      {sub && <div className="sheet-sub">{sub}</div>}
+    </div>
+  );
   const cls = ["sheet", wide && "dialog", wide && size === "wide" && "dialog-wide"].filter(Boolean).join(" ");
   return createPortal(
     <div className={wide ? "sheet-layer sheet-layer-wide" : "sheet-layer"}>
@@ -72,12 +92,14 @@ export function Sheet({ open, title, sub, onClose, children, closeLabel = "Cance
       <div ref={panel} className={cls} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1}>
         <div className="sheet-grab" aria-hidden="true" />
         <div className="sheet-head">
-          <div>
-            <h2 id={titleId} className="sheet-title">
-              {title}
-            </h2>
-            {sub && <div className="sheet-sub">{sub}</div>}
-          </div>
+          {lead ? (
+            <div className="sheet-head-main">
+              {lead}
+              {heading}
+            </div>
+          ) : (
+            heading
+          )}
           <button
             type="button"
             className={wide ? "icon-button sheet-close" : "link-button"}

@@ -120,6 +120,13 @@
       "when": 1795625589052,
       "tag": "0016_nodes",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1795698500554,
+      "tag": "0017_wishlist",
+      "breakpoints": true
     }
   ]
 }

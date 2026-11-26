@@ -9,14 +9,16 @@ import {
   type Species,
   SpeciesSchema,
 } from "@rhizel/shared";
-import { Link, useNavigate, useParams } from "react-router";
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 import { type SpeciesView, useSaveSpecies, useSpecies, useSpeciesList } from "../api/queries";
 import { NumberField, num, SelectField, str, TextArea, TextField } from "../components/fields";
 import { PlantGlyph } from "../components/icons";
 import { PlantIcon } from "../components/PlantIcon";
 import { errorText, SaveForm } from "../components/SaveForm";
 import { Skeleton } from "../components/Skeleton";
+import { safeBack, withParam } from "../safeBack";
 import { strings } from "../strings";
+import { handSpecies, isDetour } from "../wishDetour";
 
 const RANGE_METRICS = ["ph", "ec", "water_c", "water_every_days", "humidity_pct"] as const;
 type RangeMetric = (typeof RANGE_METRICS)[number];
@@ -129,13 +131,35 @@ export function SpeciesDetail() {
 }
 
 export function NewSpecies() {
+  // From adding a wish as a packet or plant: ?common= fills the name. Opened from the form (location state), leaving
+  // goes back through history (Back here and Save both land on the form); opened directly, ?back= is where to go
+  // (same-app paths only).
+  const [params] = useSearchParams();
+  const back = safeBack(params.get("back"));
+  const detour = isDetour(useLocation().state);
+  const navigate = useNavigate();
   return (
     <section className="page page-narrow stack">
       <p className="muted small">
-        <Link to="/settings/species">{strings.species.title}</Link>
+        {/* Leaving the detour goes back to where it started. */}
+        {back ? (
+          <Link
+            to={back}
+            replace
+            onClick={(e) => {
+              if (!detour) return;
+              e.preventDefault();
+              navigate(-1);
+            }}
+          >
+            {strings.actions.back}
+          </Link>
+        ) : (
+          <Link to="/settings/species">{strings.species.title}</Link>
+        )}
       </p>
       <h1>{strings.species.add}</h1>
-      <SpeciesForm />
+      <SpeciesForm common={params.get("common") ?? ""} back={back} detour={detour} />
     </section>
   );
 }
@@ -172,10 +196,10 @@ function profileDraft(p: Profile | undefined): ProfileDraft {
   return { ...d, fertilize_every_days: str(p.fertilize_every_days), light: p.light ?? "", notes: p.notes ?? "" };
 }
 
-function toDraft(s?: Species): Draft {
+function toDraft(s?: Species, common = ""): Draft {
   const keys = ["default", ...SPECIES_STAGES];
   return {
-    common: s?.names.common ?? "",
+    common: s?.names.common ?? common,
     latin: s?.names.latin ?? "",
     kind: s?.kind ?? "hydro",
     icon: s?.icon ?? "seedling",
@@ -225,20 +249,43 @@ function toSpecies(d: Draft, id: string) {
   });
 }
 
-function SpeciesForm({ existing }: { existing?: SpeciesView }) {
+function SpeciesForm({
+  existing,
+  common,
+  back,
+  detour = false,
+}: {
+  existing?: SpeciesView;
+  common?: string;
+  back?: string | null;
+  /** Opened from a wish's form: done goes back to it with the species (wishDetour). */
+  detour?: boolean;
+}) {
   const save = useSaveSpecies(existing?.id);
+  const list = useSpeciesList();
   const navigate = useNavigate();
   const idFor = (d: Draft) => existing?.id ?? slugify(d.common);
+  // A new species whose id is taken (the detour's name may be added already): offer the one there is.
+  const clash = (d: Draft) => (existing ? undefined : list.data?.find((s) => s.id === idFor(d)));
+  const goTo = (id: string) => (back && withParam(back, "species", id)) || `/settings/species/${id}`;
+  /** Done with this species: back to the wish's form through history, else to `back` (or the species' page). */
+  const finish = (id: string) => {
+    if (detour) {
+      handSpecies(id);
+      navigate(-1);
+    } else navigate(goTo(id), { replace: true });
+  };
 
   return (
     <SaveForm
-      initial={toDraft(existing)}
-      canSubmit={(d) => toSpecies(d, idFor(d)).success}
+      initial={toDraft(existing, common)}
+      canSubmit={(d) => toSpecies(d, idFor(d)).success && !clash(d)}
       onSave={(d) => save.mutateAsync(toSpecies(d, idFor(d)).data!)}
-      onSaved={(v) => navigate(`/settings/species/${(v as SpeciesView).id}`, { replace: true })}
+      onSaved={(v) => finish((v as SpeciesView).id)}
       render={(d, set) => {
         const parsed = toSpecies(d, idFor(d));
         const firstIssue = parsed.success ? null : parsed.error.issues[0];
+        const taken = clash(d);
         return (
           <>
             <TextField
@@ -246,6 +293,22 @@ function SpeciesForm({ existing }: { existing?: SpeciesView }) {
               value={d.common}
               onChange={(common) => set({ ...d, common })}
             />
+            {taken && (
+              <p className="form-error" role="status">
+                {strings.species.exists}{" "}
+                <Link
+                  to={goTo(taken.id)}
+                  replace={!!back}
+                  onClick={(e) => {
+                    if (!detour) return;
+                    e.preventDefault();
+                    finish(taken.id);
+                  }}
+                >
+                  {strings.species.pickExisting(taken.names.common)}
+                </Link>
+              </p>
+            )}
             <TextField label={strings.species.latinName} value={d.latin} onChange={(latin) => set({ ...d, latin })} />
             <IconPicker value={d.icon} onChange={(icon) => set({ ...d, icon })} />
             <NumberField

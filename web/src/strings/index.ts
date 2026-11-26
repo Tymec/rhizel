@@ -13,6 +13,7 @@ import { places } from "./places";
 import { plants } from "./plants";
 import { propagation } from "./propagation";
 import { settings } from "./settings";
+import { wishes } from "./wishes";
 
 export const strings = {
   ...common,
@@ -28,4 +29,5 @@ export const strings = {
   ...data,
   ...nodes,
   ...offline,
+  ...wishes,
 } as const;

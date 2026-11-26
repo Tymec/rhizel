@@ -27,6 +27,7 @@ import {
   species,
   system,
   treatment,
+  wish,
 } from "../../db/schema.js";
 import { NotFoundError } from "../../errors.js";
 import { deleteLocation } from "../../places/rooms.js";
@@ -35,6 +36,8 @@ import { deleteHarvest, deleteHealthScore, deleteJournal, deleteTreatment, resto
 import { endPlant } from "../../plants/service.js";
 import { deletePacket } from "../../propagation/packets.js";
 import { timezoneFor } from "../../settings/service.js";
+import { wishLabel } from "../../wishes/got.js";
+import { deleteWish } from "../../wishes/service.js";
 import type { McpDeps } from "../server.js";
 import { ELICIT_TIMEOUT_MS } from "./leakTest.js";
 import { refuse, resolveAt, run } from "./result.js";
@@ -296,6 +299,24 @@ export function registerConfirmedTools(server: McpServer, { db, config }: McpDep
         return `Delete the seed packet “${name}”? This can't be undone.`;
       },
       ({ packet_id }) => deletePacket(db, config.photoDir, packet_id),
+    ),
+  );
+
+  server.registerTool(
+    "remove_wish",
+    {
+      title: "Remove wish",
+      description: `Remove a wish from the wishlist (to undo a got, use put_back_wish).${NOTE}`,
+      inputSchema: { wish_id: z.uuid() },
+      annotations: CONFIRMED,
+    },
+    guarded(
+      async ({ wish_id }: { wish_id: string }) => {
+        const [w] = await db.select().from(wish).where(eq(wish.id, wish_id));
+        if (!w) throw new NotFoundError("No such wish");
+        return `Remove the wish “${await wishLabel(db, w)}”? This can't be undone.`;
+      },
+      ({ wish_id }) => deleteWish(db, wish_id),
     ),
   );
 
