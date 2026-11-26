@@ -41,6 +41,8 @@ export const wishes = {
     isNowPacket: (name: string) => `${name} is now a packet`,
     isNowPlant: (name: string) => `${name} is now a plant`,
     alreadyGot: "This wish is already got.",
+    /** Labels in a wish's sheet: the values are there, so nothing says "(optional)". */
+    details: { from: "From", species: "Species", source: "Where to get it", notes: "Notes" },
     fields: {
       species: "Species",
       speciesHint: "Pick one from your species, or just type a name.",

@@ -90,8 +90,9 @@ Adding and editing use the same sheet as a form. Every optional field says "(opt
 - **Free-text species:** packets and plants need a real species. The form's species field starts empty, with the
   wish's text shown ("You wrote Passiflora edulis, which isn't in your species yet") and an **Add as new species**
   link that opens the new-species form with the common name filled in and comes back with it picked. (Wishes often
-  name a species that isn't in the list yet.) The detour replaces its history entries, so one Back afterwards leaves
-  the form; the new-species page's breadcrumb says **Back** and returns to the form.
+  name a species that isn't in the list yet.) The species page is a normal step in history: Back on it (or its
+  **Back** breadcrumb) returns to the form, and saving goes back to the form with the new species picked, so one
+  Back from there leaves the form. Opened directly, with no form behind it, saving goes to the form's address.
 - **Saving marks it got in the same transaction:** the packet and plant create calls take an optional `wish_id`. The
   server refuses a wish that's already got or gone, sets `got_at` and the link, and logs it in Activity in the same
   group as the new packet or plant. Cancelling the form leaves the wish as it was.

@@ -195,7 +195,7 @@ describe("A wish's sheet", () => {
       S.gotIt.plant,
     ]);
     // A waiting wish shows its month first.
-    expect(screen.getByRole("dialog").querySelector(".wish-kv dt")).toHaveTextContent(S.fields.from);
+    expect(screen.getByRole("dialog").querySelector(".wish-kv dt")).toHaveTextContent(S.details.from);
   });
 
   it("names the main action by what the wish becomes", async () => {
@@ -219,6 +219,27 @@ describe("A wish's sheet", () => {
     for (const label of ["Cultivar (optional)", "Where to get it (optional)", "Link (optional)", "Notes (optional)"])
       expect(within(dialog).getByText(label)).toBeInTheDocument();
     expect(within(dialog).getByText("Species")).toBeInTheDocument();
+  });
+
+  it("labels the details without (optional), and puts long text under its label", async () => {
+    setup([
+      wish({
+        id: W2,
+        species_text: "Spider lily",
+        source: "The garden centre on the far side of town",
+        notes: "Short",
+        from_month: "2099-03",
+        ready: false,
+      }),
+    ]);
+    tab();
+    await userEvent.click(await screen.findByText("Spider lily"));
+    const dialog = screen.getByRole("dialog");
+    expect(within(dialog).queryByText(/\(optional\)/)).toBeNull();
+    const kv = (label: string) => within(dialog).getByText(label, { selector: "dt" }).parentElement!;
+    expect(kv(S.details.from)).not.toHaveClass("wish-kv-block");
+    expect(kv(S.details.source)).toHaveClass("wish-kv-block");
+    expect(kv(S.details.notes)).toHaveClass("wish-kv-block");
   });
 
   it("treats a written name that matches a species as that species", async () => {

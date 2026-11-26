@@ -1,6 +1,6 @@
 import { type WishView, wishName } from "@rhizel/shared";
 import { useEffect, useRef, useState } from "react";
-import { Link } from "react-router";
+import { Link, useLocation } from "react-router";
 import { useSpeciesIcons, useSpeciesList } from "../api/queries";
 import { useSingleFlight } from "../api/singleFlight";
 import { useDeleteWish, useWishBack } from "../api/wishQueries";
@@ -8,6 +8,7 @@ import { useOnline } from "../offline/online";
 import { strings } from "../strings";
 import { monthYear } from "../strings/packets";
 import { useWide } from "../useWide";
+import { DETOUR_STATE, startDetour } from "../wishDetour";
 import { Icon } from "./icons";
 import { PlantIcon } from "./PlantIcon";
 import { errorText } from "./SaveForm";
@@ -15,6 +16,8 @@ import { Sheet } from "./Sheet";
 import { commonOf, linkOk, speciesPart, useGotDay, wishSpeciesId } from "./WishParts";
 
 const S = strings.wishes;
+/** A detail longer than this goes under its label instead of beside it. */
+const LONG = 28;
 
 /** Where a got wish's packet or plant is, with the line that names it; null when it has none (deleted since). */
 function became(w: WishView, name: string): { to: string; text: string } | null {
@@ -47,12 +50,13 @@ export function WishAlreadyGot({ wish: w }: { wish: WishView }) {
 
 /**
  * Adding as a packet or plant with a species that isn't in the list yet (packets and plants need one): the species
- * the grower typed, and a link to the new-species form with it filled in that comes back to `back` with the new
- * species picked. The link replaces the form's history entry and the species page replaces its own, so one Back
- * afterwards leaves the form (no extra step back to the same page).
+ * the grower typed, and a link to the new-species form with it filled in. The species page is a normal history entry:
+ * Back on it returns to this form, and saving goes back to it with the new species picked (wishDetour). `back` is
+ * the fallback when the species page has no history to go back through (opened directly).
  */
 export function WishSpeciesHint({ wish: w, back }: { wish: WishView; back: string }) {
   const species = useSpeciesList();
+  const location = useLocation();
   if (wishSpeciesId(w, species.data)) return null;
   // The typed species is the name to add, never the cultivar; a cultivar-only wish gets an empty new-species form.
   const text = w.species_text;
@@ -60,7 +64,11 @@ export function WishSpeciesHint({ wish: w, back }: { wish: WishView; back: strin
   return (
     <div className="wish-species-hint">
       {text && <p>{S.youWrote(text)}</p>}
-      <Link to={to} replace>
+      <Link
+        to={to}
+        state={DETOUR_STATE}
+        onClick={() => startDetour({ key: location.key, wishId: w.id, form: w.form === "seeds" ? "packet" : "plant" })}
+      >
         {text ? S.addAsSpecies(text) : strings.species.add}
       </Link>
     </div>
@@ -114,9 +122,9 @@ export function WishSheet({
   const error = back.error ?? del.error;
   const link = became(w, name);
   const details = [
-    w.from_month && !w.got_at && { label: S.fields.from, value: monthYear(`${w.from_month}-01`) },
+    w.from_month && !w.got_at && { label: S.details.from, value: monthYear(`${w.from_month}-01`) },
     (sid || w.species_text) && {
-      label: S.fields.species,
+      label: S.details.species,
       value: sid ? (
         common(sid)
       ) : (
@@ -125,8 +133,9 @@ export function WishSheet({
         </>
       ),
     },
-    w.source && { label: S.fields.source, value: w.source },
-    w.notes && { label: S.fields.notes, value: w.notes, block: true },
+    // A long source reads better under its label, as notes always do.
+    w.source && { label: S.details.source, value: w.source, block: w.source.length > LONG },
+    w.notes && { label: S.details.notes, value: w.notes, block: true },
   ].filter((x) => !!x);
 
   const openLink = w.link && linkOk(w.link) && (
@@ -189,7 +198,7 @@ export function WishSheet({
         {details.length > 0 && (
           <dl className="wish-details">
             {details.map((x) => (
-              <div key={x.label} className={"block" in x ? "wish-kv wish-kv-block" : "wish-kv"}>
+              <div key={x.label} className={"block" in x && x.block ? "wish-kv wish-kv-block" : "wish-kv"}>
                 <dt>{x.label}</dt>
                 <dd>{x.value}</dd>
               </div>

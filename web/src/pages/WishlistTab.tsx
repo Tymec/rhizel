@@ -1,6 +1,6 @@
 import { type WishView, wishName } from "@rhizel/shared";
 import { useEffect, useState } from "react";
-import { useNavigate, useSearchParams } from "react-router";
+import { useLocation, useNavigate, useSearchParams } from "react-router";
 import { useSpeciesList } from "../api/queries";
 import { useWishes } from "../api/wishQueries";
 import { Card, GroupHeader } from "../components/kit";
@@ -13,6 +13,7 @@ import { commonOf, WishRow } from "../components/WishParts";
 import { WishAlreadyGot, WishSheet } from "../components/WishSheet";
 import { strings } from "../strings";
 import { useWide } from "../useWide";
+import { detourFor, endDetour } from "../wishDetour";
 
 const S = strings.wishes;
 
@@ -33,7 +34,19 @@ export function WishlistTab() {
   const [params, setParams] = useSearchParams();
   const common = commonOf(species.data);
 
-  // Back from adding the wish's species (?wish=&got=1&species=): reopen its packet form, then tidy the URL.
+  // Back on this entry from the new-species detour (Back, or Save there): reopen the packet form, with the species
+  // added on the way. Read on every visit to this entry, so StrictMode and Forward-then-Back behave the same.
+  const { key } = useLocation();
+  useEffect(() => {
+    const d = detourFor(key);
+    if (d?.form === "packet") setPacketFor({ id: d.wishId, speciesId: d.species });
+  }, [key]);
+  const closePacket = () => {
+    endDetour();
+    setPacketFor(null);
+  };
+
+  // Opened directly with the detour's fallback URL (?wish=&got=1&species=): reopen its packet form, then tidy the URL.
   const back = params.get("got") === "1" ? params.get("wish") : null;
   const backSpecies = params.get("species") ?? undefined;
   // Waits for the species too: an unknown ?species= is dropped, so the form falls back to the wish's own (or none).
@@ -124,7 +137,7 @@ export function WishlistTab() {
         open={!!gotWish}
         title={strings.packets.addTitle}
         sub={gotWish ? S.fromWish(wishName(gotWish, common)) : undefined}
-        onClose={() => setPacketFor(null)}
+        onClose={closePacket}
       >
         {/* Got meanwhile (a refused save, another tab): the form could only fail. */}
         {gotWish?.got_at && <WishAlreadyGot wish={gotWish} />}
@@ -134,7 +147,7 @@ export function WishlistTab() {
             key={`${gotWish.id}:${packetFor?.speciesId ?? ""}`}
             wish={gotWish}
             speciesId={packetFor?.speciesId}
-            onDone={() => setPacketFor(null)}
+            onDone={closePacket}
           />
         )}
       </Sheet>

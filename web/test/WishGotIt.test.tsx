@@ -9,6 +9,7 @@ import { AddPlant } from "../src/pages/AddPlant";
 import { Propagation } from "../src/pages/Propagation";
 import { NewSpecies } from "../src/pages/Species";
 import { strings } from "../src/strings";
+import { endDetour } from "../src/wishDetour";
 import { packet, plant, ROOM, species, system, vessel, wish } from "./fixtures";
 import { httpError, mockApi, renderAt } from "./render";
 
@@ -16,7 +17,10 @@ const S = strings.wishes;
 const P = strings.packets;
 const W = "77777777-7777-4777-8777-000000000001";
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  endDetour();
+});
 
 const orange = wish({
   id: W,
@@ -360,6 +364,57 @@ describe("The new-species detour, end to end", () => {
     expect(screen.getByLabelText(P.fields.species)).toHaveValue("passiflora-edulis");
     expect(screen.queryByText(/You wrote/)).toBeNull();
     await waitFor(() => expect(router.state.location.search).toBe("?tab=wishlist"));
+  });
+
+  it("packet detour: Back on the species page returns to the packet form; Save returns with the species", async () => {
+    const { start } = detour(passion, "Passiflora edulis", "passiflora-edulis");
+    const router = start("/plants", "/propagation?tab=wishlist");
+    await gotIt("Passion fruit");
+    await userEvent.click(await screen.findByRole("link", { name: S.addAsSpecies("Passiflora edulis") }));
+    expect(router.state.historyAction).toBe("PUSH");
+    await screen.findByRole("button", { name: strings.actions.save });
+
+    // Changed their mind: phone Back.
+    await act(() => router.navigate(-1));
+    expect(router.state.location.pathname).toBe("/propagation");
+    expect(await screen.findByText(S.fromWish("Passion fruit"))).toBeInTheDocument();
+    expect(screen.getByLabelText(P.fields.species)).toHaveValue("");
+
+    // Again, and this time the breadcrumb's Back.
+    await userEvent.click(screen.getByRole("link", { name: S.addAsSpecies("Passiflora edulis") }));
+    await userEvent.click(await screen.findByRole("link", { name: strings.actions.back }));
+    expect(router.state.historyAction).toBe("POP");
+    expect(await screen.findByText(S.fromWish("Passion fruit"))).toBeInTheDocument();
+
+    // And saved: back on the form with the species, and one Back leaves for the page before the wishlist.
+    await userEvent.click(screen.getByRole("link", { name: S.addAsSpecies("Passiflora edulis") }));
+    await userEvent.click(await screen.findByRole("button", { name: strings.actions.save }));
+    expect(await screen.findByText(S.fromWish("Passion fruit"))).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByLabelText(P.fields.species)).toHaveValue("passiflora-edulis"));
+    expect(router.state.location.search).toBe("?tab=wishlist");
+    await act(() => router.navigate(-1));
+    expect(router.state.location.pathname).toBe("/plants");
+  });
+
+  it("plant detour: Back on the species page returns to Add plant; Save returns with the species", async () => {
+    const { start } = detour(figgy, "Dwarf fig", "dwarf-fig");
+    const router = start("/propagation?tab=wishlist", `/plants/new?wish=${W}`);
+    await userEvent.click(await screen.findByRole("link", { name: S.addAsSpecies("Dwarf fig") }));
+    await screen.findByRole("button", { name: strings.actions.save });
+    await act(() => router.navigate(-1));
+    expect(router.state.location.pathname).toBe("/plants/new");
+    expect(await screen.findByLabelText(strings.plants.species)).toHaveValue("");
+    expect(screen.getByText(S.youWrote("Dwarf fig"))).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("link", { name: S.addAsSpecies("Dwarf fig") }));
+    await userEvent.click(await screen.findByRole("button", { name: strings.actions.save }));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/plants/new"));
+    expect(router.state.historyAction).toBe("POP");
+    expect(await screen.findByLabelText(strings.plants.species)).toHaveValue("dwarf-fig");
+    expect(router.state.location.search).toBe(`?wish=${W}`);
+    await act(() => router.navigate(-1));
+    expect(router.state.location.pathname).toBe("/propagation");
+    expect(router.state.location.search).toBe("?tab=wishlist");
   });
 
   it("after the packet detour, one Back leaves the wishlist for the page before it", async () => {

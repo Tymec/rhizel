@@ -9,7 +9,7 @@ import {
   type WishView,
   wishName,
 } from "@rhizel/shared";
-import { Link, useNavigate, useSearchParams } from "react-router";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
 import { type SpeciesView, useCreatePlant, useSpeciesList } from "../api/queries";
 import { useWish, wishIdFrom } from "../api/wishQueries";
 import { useToday } from "../components/care/careWords";
@@ -22,6 +22,7 @@ import { SpotPicker } from "../components/SpotPicker";
 import { commonOf, wishSpeciesId } from "../components/WishParts";
 import { WishAlreadyGot, WishSpeciesHint } from "../components/WishSheet";
 import { strings } from "../strings";
+import { detourFor, endDetour } from "../wishDetour";
 import { ParentPicker, SettleSwitch } from "./plant/modifiers";
 
 type Draft = {
@@ -87,13 +88,18 @@ function AddPlantForm({ species, wish }: { species: SpeciesView[]; wish?: WishVi
   const [params] = useSearchParams();
   const site = params.get("site");
   const navigate = useNavigate();
+  // Back from the new-species detour: the species added there (else the fallback URL's ?species=).
+  const handed = detourFor(useLocation().key);
+  const fromDetour = wish && handed?.wishId === wish.id ? handed.species : undefined;
   const find = (id: string) => species.find((s) => s.id === id) ?? species[0]!;
   const known = (id: string | null | undefined) => (id && species.some((s) => s.id === id) ? id : null);
   const today = useToday();
   const common = (id: string) => find(id).names.common;
   // A wish with free text starts with no species: a plant needs a real one (design: wishlist).
   const speciesId =
-    known(params.get("species")) ?? (wish ? (known(wishSpeciesId(wish, species)) ?? "") : species[0]!.id);
+    known(fromDetour) ??
+    known(params.get("species")) ??
+    (wish ? (known(wishSpeciesId(wish, species)) ?? "") : species[0]!.id);
   const origin: PlantOrigin = wish?.form === "cutting" ? "cutting" : "bought";
   const initial: Draft = {
     name: wish ? wishName(wish, common) : "",
@@ -133,7 +139,10 @@ function AddPlantForm({ species, wish }: { species: SpeciesView[]; wish?: WishVi
           ...(wish ? { wish_id: wish.id } : {}),
         })
       }
-      onSaved={(p) => navigate(`/plants/${(p as { id: string }).id}`, { replace: true })}
+      onSaved={(p) => {
+        endDetour();
+        navigate(`/plants/${(p as { id: string }).id}`, { replace: true });
+      }}
       render={(d, set) => {
         const sp = find(d.speciesId);
         // Species or origin changed → the stage follows startingStage again.
