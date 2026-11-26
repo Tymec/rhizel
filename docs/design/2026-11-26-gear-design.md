@@ -1,6 +1,8 @@
 # Gear: equipment, the shelf and what you used
 
-Status: approved (2026-11-26), with the phone + PC mockups. Built; migration `0019_gear`.
+> **Status:** Built · 2026-11-26 · gear, before costs (MF); migration `0019_gear` · Historical record: code and docs/spec are the source of truth.
+
+Approved with the phone + PC mockups.
 
 ## Why
 
