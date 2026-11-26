@@ -1,0 +1,236 @@
+import { parseLocalTime, todayIn } from "@rhizel/shared";
+import { asc, max } from "drizzle-orm";
+import type { Executor } from "../db/client.js";
+import { batchCount, placement, plant, seedBatch, site, system, vessel } from "../db/schema.js";
+
+/** Where a cost lands. `room` and `general` never pass anything on. */
+export type Landing = { type: "plant" | "system" | "vessel" | "batch" | "room" | "general"; id: string | null };
+
+/** The instant that is 12:00 on `day` in `tz` (DST-safe: the zone's offset on that day). */
+export function noonIn(tz: string, day: string): Date {
+  const d = parseLocalTime(`${day}T12:00`, tz);
+  if (!d) throw new Error(`Bad day or zone: ${day} ${tz}`);
+  return d;
+}
+
+/** The grower's calendar day of an instant. */
+export const dayIn = (tz: string, at: Date): string => todayIn(tz, at);
+
+export type OccupancyData = {
+  placements: {
+    plantId: string;
+    siteId: string | null;
+    vesselId: string | null;
+    validFrom: Date;
+    validTo: Date | null;
+  }[];
+  sites: { id: string; systemId: string }[];
+  plants: { id: string; originBatchId: string | null; acquiredAt: string; endedAt: Date | null }[];
+  batches: {
+    id: string;
+    vesselId: string;
+    sownAt: string;
+    status: string;
+    doneAt: Date | null;
+    /** The latest batch count's time (legacy done batches end there at the earliest). */
+    lastCountAt: Date | null;
+  }[];
+  systems: { id: string; locationId: string }[];
+  vessels: { id: string; locationId: string }[];
+};
+
+type Placed = OccupancyData["placements"][number];
+
+const push = <K, V>(m: Map<K, V[]>, k: K, v: V) => {
+  const list = m.get(k);
+  if (list) list.push(v);
+  else m.set(k, [v]);
+};
+const openAt = (p: Placed, t: number) => p.validFrom.getTime() <= t && (p.validTo === null || p.validTo.getTime() > t);
+
+/**
+ * Who sits where, on any day, from rows loaded once. Pure: no queries, so the engine resolves every cost in
+ * memory. A plant is in a system/vessel at an instant when a placement there is open then and the plant hadn't
+ * ended yet; a batch is in its vessel from its sowing day through the day it was marked done.
+ */
+export class Occupancy {
+  private readonly bySystem = new Map<string, Placed[]>();
+  private readonly byVessel = new Map<string, Placed[]>();
+  private readonly byPlant = new Map<string, Placed[]>();
+  private readonly endedAt = new Map<string, number | null>();
+  private readonly batchesByVessel = new Map<string, { id: string; from: string; to: string | null }[]>();
+  private readonly plantsByBatch = new Map<string, string[]>();
+  private readonly batchVessel = new Map<string, string>();
+  private readonly roomOfSystem = new Map<string, string>();
+  private readonly roomOfVessel = new Map<string, string>();
+  private readonly noons = new Map<string, number>();
+  private readonly siteSystem: Map<string, string>;
+
+  constructor(
+    data: OccupancyData,
+    private readonly tz: string,
+  ) {
+    this.siteSystem = new Map(data.sites.map((s) => [s.id, s.systemId]));
+    for (const p of data.placements) {
+      push(this.byPlant, p.plantId, p);
+      if (p.vesselId) push(this.byVessel, p.vesselId, p);
+      const sys = p.siteId ? this.siteSystem.get(p.siteId) : undefined;
+      if (sys) push(this.bySystem, sys, p);
+    }
+    const graduatedOn = new Map<string, string>();
+    for (const pl of data.plants) {
+      this.endedAt.set(pl.id, pl.endedAt?.getTime() ?? null);
+      if (pl.originBatchId) {
+        push(this.plantsByBatch, pl.originBatchId, pl.id);
+        const last = graduatedOn.get(pl.originBatchId);
+        if (!last || pl.acquiredAt > last) graduatedOn.set(pl.originBatchId, pl.acquiredAt);
+      }
+    }
+    for (const b of data.batches) {
+      this.batchVessel.set(b.id, b.vesselId);
+      push(this.batchesByVessel, b.vesselId, { id: b.id, from: b.sownAt, to: this.batchEnd(b, graduatedOn.get(b.id)) });
+    }
+    for (const s of data.systems) this.roomOfSystem.set(s.id, s.locationId);
+    for (const v of data.vessels) this.roomOfVessel.set(v.id, v.locationId);
+  }
+
+  /** The last day a batch sits in its vessel (inclusive); null while it's active. */
+  private batchEnd(b: OccupancyData["batches"][number], graduated: string | undefined): string | null {
+    if (b.doneAt) return dayIn(this.tz, b.doneAt);
+    if (b.status === "active") return null;
+    // Done before done_at existed: the latest sign of life, else just its sowing day.
+    const counted = b.lastCountAt ? dayIn(this.tz, b.lastCountAt) : null;
+    return [b.sownAt, counted, graduated].reduce<string>((a, x) => (x && x > a ? x : a), b.sownAt);
+  }
+
+  noon(day: string): number {
+    let t = this.noons.get(day);
+    if (t === undefined) {
+      t = noonIn(this.tz, day).getTime();
+      this.noons.set(day, t);
+    }
+    return t;
+  }
+
+  /** Plants in a system or vessel at noon of `day`, in placement order. */
+  plantsIn(target: { type: "system" | "vessel"; id: string }, day: string): string[] {
+    const t = this.noon(day);
+    const rows = (target.type === "system" ? this.bySystem : this.byVessel).get(target.id) ?? [];
+    const out: string[] = [];
+    for (const p of rows) {
+      const ended = this.endedAt.get(p.plantId);
+      if (openAt(p, t) && (ended == null || ended > t) && !out.includes(p.plantId)) out.push(p.plantId);
+    }
+    return out;
+  }
+
+  /** Batches growing in a vessel on `day`. */
+  batchesIn(vesselId: string, day: string): string[] {
+    return (this.batchesByVessel.get(vesselId) ?? [])
+      .filter((b) => b.from <= day && (b.to === null || b.to >= day))
+      .map((b) => b.id);
+  }
+
+  /** Every plant that came out of a batch (graduated, whatever became of it since). */
+  plantsOf(batchId: string): string[] {
+    return this.plantsByBatch.get(batchId) ?? [];
+  }
+
+  occupants(target: { type: "system" | "vessel"; id: string }, day: string): { plants: string[]; batches: string[] } {
+    return {
+      plants: this.plantsIn(target, day),
+      batches: target.type === "vessel" ? this.batchesIn(target.id, day) : [],
+    };
+  }
+
+  /** The room a landing is in on `day`: a plant by its placement at noon, the rest by their own room. */
+  roomOf(landing: Landing, day: string): string | null {
+    if (landing.id === null) return null;
+    switch (landing.type) {
+      case "room":
+        return landing.id;
+      case "system":
+        return this.roomOfSystem.get(landing.id) ?? null;
+      case "vessel":
+        return this.roomOfVessel.get(landing.id) ?? null;
+      case "batch": {
+        const v = this.batchVessel.get(landing.id);
+        return v ? (this.roomOfVessel.get(v) ?? null) : null;
+      }
+      case "plant": {
+        const t = this.noon(day);
+        const p = (this.byPlant.get(landing.id) ?? []).find((x) => openAt(x, t));
+        if (!p) return null;
+        if (p.vesselId) return this.roomOfVessel.get(p.vesselId) ?? null;
+        const sys = p.siteId ? this.siteSystem.get(p.siteId) : undefined;
+        return sys ? (this.roomOfSystem.get(sys) ?? null) : null;
+      }
+      case "general":
+        return null;
+    }
+  }
+}
+
+/** Everything occupancy needs, in a fixed number of queries. */
+export async function loadOccupancy(db: Executor, tz: string): Promise<Occupancy> {
+  const [placements, sites, plants, batches, counts, systems, vessels] = await Promise.all([
+    db
+      .select({
+        plantId: placement.plantId,
+        siteId: placement.siteId,
+        vesselId: placement.vesselId,
+        validFrom: placement.validFrom,
+        validTo: placement.validTo,
+      })
+      .from(placement)
+      .orderBy(asc(placement.validFrom), asc(placement.plantId)),
+    db.select({ id: site.id, systemId: site.systemId }).from(site),
+    db
+      .select({
+        id: plant.id,
+        originBatchId: plant.originBatchId,
+        acquiredAt: plant.acquiredAt,
+        endedAt: plant.endedAt,
+      })
+      .from(plant)
+      .orderBy(asc(plant.acquiredAt), asc(plant.id)),
+    db
+      .select({
+        id: seedBatch.id,
+        vesselId: seedBatch.vesselId,
+        sownAt: seedBatch.sownAt,
+        status: seedBatch.status,
+        doneAt: seedBatch.doneAt,
+      })
+      .from(seedBatch)
+      .orderBy(asc(seedBatch.sownAt), asc(seedBatch.id)),
+    db
+      .select({ batchId: batchCount.batchId, last: max(batchCount.time) })
+      .from(batchCount)
+      .groupBy(batchCount.batchId),
+    db.select({ id: system.id, locationId: system.locationId }).from(system),
+    db.select({ id: vessel.id, locationId: vessel.locationId }).from(vessel),
+  ]);
+  const last = new Map(counts.map((c) => [c.batchId, c.last]));
+  return new Occupancy(
+    {
+      placements,
+      sites,
+      plants,
+      batches: batches.map((b) => ({ ...b, lastCountAt: last.get(b.id) ?? null })),
+      systems,
+      vessels,
+    },
+    tz,
+  );
+}
+
+/** Plants (and, for a vessel, batches) in a system or vessel at noon of `day` in `tz`. */
+export async function occupantsAt(
+  db: Executor,
+  tz: string,
+  target: { type: "system" | "vessel"; id: string },
+  day: string,
+): Promise<{ plants: string[]; batches: string[] }> {
+  return (await loadOccupancy(db, tz)).occupants(target, day);
+}
