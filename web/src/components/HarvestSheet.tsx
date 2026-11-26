@@ -1,7 +1,9 @@
 import type { HarvestInput } from "@rhizel/shared";
 import { useRef, useState } from "react";
 import { type Harvest, useAddHarvest, usePatchHarvest, useUndoEntry } from "../api/plantQueries";
+import { formatMoney, moneyInput, parseMoney, useCurrency } from "../money";
 import { strings } from "../strings";
+import { TextField } from "./fields";
 import { errorText } from "./SaveForm";
 import { Sheet } from "./Sheet";
 import { Stepper } from "./Stepper";
@@ -29,6 +31,13 @@ function HarvestForm({ plantId, onDone, edit }: { plantId: string; onDone: () =>
   const [one, setOne] = useState(20);
   const [fruits, setFruits] = useState<number[]>(edit?.fruits_g ?? []);
   const [error, setError] = useState<string | null>(null);
+  // What the harvest was worth: the shown figure, and the grower's own one after "Change".
+  const shownValue = edit?.override_minor ?? edit?.value_minor ?? null;
+  const startText = shownValue === null ? "" : moneyInput(shownValue);
+  const [changing, setChanging] = useState(false);
+  const [valueText, setValueText] = useState(startText);
+  const typedValue = valueText.trim() === "" ? null : parseMoney(valueText);
+  const valueBad = changing && valueText.trim() !== "" && typedValue === null;
   const saving = add.isPending || patch.isPending;
   // A second tap can land before React re-renders with isPending; the ref closes that gap.
   const inFlight = useRef(false);
@@ -38,6 +47,12 @@ function HarvestForm({ plantId, onDone, edit }: { plantId: string; onDone: () =>
     if (saving || inFlight.current) return;
     inFlight.current = true;
     const body: HarvestInput = each ? { fruits_g: fruits } : { weight_g: grams, ...(count > 0 ? { count } : {}) };
+    // Empty clears the grower's figure (back to the average price); an untouched box sends nothing.
+    if (edit && changing && valueText !== startText) {
+      if (typedValue === null) {
+        if (edit.override_minor !== null) body.value_minor = null;
+      } else if (typedValue !== edit.override_minor) body.value_minor = typedValue;
+    }
     setError(null);
     try {
       if (edit) {
@@ -125,6 +140,16 @@ function HarvestForm({ plantId, onDone, edit }: { plantId: string; onDone: () =>
           </button>
         </>
       )}
+      {edit && (
+        <HarvestValue
+          edit={edit}
+          changing={changing}
+          text={valueText}
+          bad={valueBad}
+          onChange={() => setChanging(true)}
+          onText={setValueText}
+        />
+      )}
       {error && (
         <p className="form-error" role="alert">
           {error}
@@ -133,11 +158,53 @@ function HarvestForm({ plantId, onDone, edit }: { plantId: string; onDone: () =>
       <button
         type="button"
         className="button-main"
-        disabled={saving || (each ? fruits.length === 0 : grams <= 0)}
+        disabled={saving || valueBad || (each ? fruits.length === 0 : grams <= 0)}
         onClick={save}
       >
         {each ? strings.harvest.saveFruits(fruits.length, total) : strings.harvest.save}
       </button>
     </>
+  );
+}
+
+/** "Value 2,00 zł · Change": the figure from the average price (or the grower's), and a box to set their own. */
+function HarvestValue({
+  edit,
+  changing,
+  text,
+  bad,
+  onChange,
+  onText,
+}: {
+  edit: Harvest;
+  changing: boolean;
+  text: string;
+  bad: boolean;
+  onChange: () => void;
+  onText: (v: string) => void;
+}) {
+  const H = strings.costs.harvests;
+  const currency = useCurrency();
+  if (changing)
+    return (
+      <TextField
+        label={H.value}
+        inputMode="decimal"
+        autoFocus
+        value={text}
+        invalid={bad}
+        hint={bad ? strings.costs.price.bad : H.emptyUsesAverage}
+        onChange={onText}
+      />
+    );
+  return (
+    <p className="harvest-value" data-testid="harvest-value">
+      <span className="muted">{H.value}</span>{" "}
+      <b className="tabular">{edit.value_minor === null ? H.noValue : formatMoney(edit.value_minor, currency)}</b>
+      {edit.value_from === "override" && <span className="muted small"> · {H.ownFigure}</span>}{" "}
+      <button type="button" className="link-button" onClick={onChange}>
+        {H.change}
+      </button>
+    </p>
   );
 }

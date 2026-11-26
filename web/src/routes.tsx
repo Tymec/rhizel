@@ -158,6 +158,7 @@ export const router = createBrowserRouter([
       { path: "/settings/developer/feedback/:id", element: <FeedbackDetailPage /> },
       { path: "/products/:id", element: <Product /> },
       { path: "/costs", element: <Costs /> },
+      { path: "/settings/money", element: <Settings section="money" /> },
       { path: "*", element: <NotFound /> },
     ],
   },

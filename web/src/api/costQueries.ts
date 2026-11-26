@@ -104,6 +104,11 @@ export const useSetPrice = (link: PriceLink) =>
   useChangePurchases((p: PriceInput) =>
     apiFetch<{ line: unknown }>(`/api/prices/${link.type}/${link.id}`, { method: "PUT", json: p }),
   );
+/** The price of something just created (its id is known only after saving it). */
+export const useSetPriceOf = () =>
+  useChangePurchases(({ link, ...p }: PriceInput & { link: PriceLink }) =>
+    apiFetch<{ line: unknown }>(`/api/prices/${link.type}/${link.id}`, { method: "PUT", json: p }),
+  );
 export const useUnopened = (productId: string) =>
   useQuery({
     queryKey: ck.unopened(productId),

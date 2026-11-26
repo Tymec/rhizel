@@ -17,6 +17,7 @@ import {
 import { useLocations, usePlants, useRacks, useSystems, useVessels } from "../../api/queries";
 import { strings } from "../../strings";
 import { useToday } from "../care/careWords";
+import { NewPriceField, PriceField, priceOk, useSaveNewPrice } from "../costs/PriceField";
 import { DateField } from "../DateField";
 import { NumberField, num, SelectField, str, TextArea, TextField } from "../fields";
 import { errorText, SaveForm } from "../SaveForm";
@@ -38,6 +39,8 @@ type Values = {
   rack: string;
   since: string;
   notes: string;
+  /** A new one's price, put after it is saved (an existing one's field saves itself). */
+  price: string;
 };
 
 const key = (type: ServeTarget, id: string) => `${type}:${id}`;
@@ -49,7 +52,8 @@ const sameSet = (a: string[], b: string[]) => a.length === b.length && a.every((
 /** Blank is fine; otherwise watts above 0, and hours above 0 and at most 24. */
 const okWatts = (s: string) => s.trim() === "" || (Number.isFinite(num(s)) && num(s)! > 0);
 const okHours = (s: string) => s.trim() === "" || (Number.isFinite(num(s)) && num(s)! > 0 && num(s)! <= 24);
-const valid = (v: Values) => v.name.trim() !== "" && (v.power === "none" || (okWatts(v.watts) && okHours(v.hours)));
+const valid = (v: Values) =>
+  v.name.trim() !== "" && priceOk(v.price) && (v.power === "none" || (okWatts(v.watts) && okHours(v.hours)));
 
 const fromEquipment = (
   today: string,
@@ -67,6 +71,7 @@ const fromEquipment = (
   rack: e?.rack_id ?? "",
   since: e?.in_use_since ?? today,
   notes: e?.notes ?? "",
+  price: "",
 });
 
 function Chips<T extends string>({
@@ -133,6 +138,7 @@ function EquipmentForm({
 }) {
   const create = useCreateEquipment();
   const patch = usePatchEquipment(equipment?.id ?? "");
+  const savePrice = useSaveNewPrice();
   const today = useToday();
   const initial = fromEquipment(today, locationId, equipment, preServe);
   return (
@@ -141,7 +147,7 @@ function EquipmentForm({
       submitLabel={S.save}
       canSubmit={valid}
       onSaved={onDone}
-      onSave={(v) => {
+      onSave={async (v) => {
         const serves = v.serves.map(unkey);
         const watts = num(v.watts) ?? null;
         const hours = num(v.hours) ?? null;
@@ -158,7 +164,9 @@ function EquipmentForm({
             in_use_since: v.since,
             ...(v.notes.trim() ? { notes: v.notes.trim() } : {}),
           };
-          return create.mutateAsync(body);
+          const made = await create.mutateAsync(body);
+          await savePrice({ type: "equipment", id: made.id }, v.price);
+          return made;
         }
         const body: EquipmentPatch = {
           ...(v.room !== initial.room ? { location_id: v.room } : {}),
@@ -281,6 +289,11 @@ function Fields({
         </SelectField>
       )}
       <DateField label={S.since} value={v.since} today={today} onChange={(since) => set({ ...v, since })} />
+      {equipment ? (
+        <PriceField link={{ type: "equipment", id: equipment.id }} />
+      ) : (
+        <NewPriceField value={v.price} onChange={(price) => set({ ...v, price })} />
+      )}
       <details className="gear-fold">
         <summary>{v.power === "fixed" ? S.powerFixed : S.powerNone}</summary>
         <Chips

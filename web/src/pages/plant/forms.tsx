@@ -29,6 +29,7 @@ import {
 import { type SpeciesView, useSpeciesList } from "../../api/queries";
 import { useSingleFlight } from "../../api/singleFlight";
 import { useToday } from "../../components/care/careWords";
+import { PriceField } from "../../components/costs/PriceField";
 import { DateField } from "../../components/DateField";
 import { NumberField, num, SelectField, str, TextArea, TextField } from "../../components/fields";
 import { UsageSection, type UseRow, useUsePrefill } from "../../components/gear/UsageSection";
@@ -398,6 +399,7 @@ export function DetailsForm({ p, onDone }: { p: PlantView; onDone: () => void })
             onChange={(acquired) => set({ ...d, acquired })}
           />
           <ParentPicker value={d.parentId} exclude={p.id} onChange={(parentId) => set({ ...d, parentId })} />
+          {p.origin === "bought" && <PriceField link={{ type: "plant", id: p.id }} />}
         </>
       )}
     />

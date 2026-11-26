@@ -452,3 +452,88 @@
   font-weight: 700;
   color: var(--warn, #6b4a12);
 }
+
+/* Its price (opened a new one): one radio row per choice, the amount on the right. */
+.price-options {
+  display: grid;
+  gap: 8px;
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.price-option {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  cursor: pointer;
+}
+.price-option:has(input:checked) {
+  border-color: var(--accent);
+  background: var(--soft);
+}
+.price-option input {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  flex: none;
+  accent-color: var(--accent);
+}
+.price-option-main {
+  display: grid;
+  min-width: 0;
+}
+.price-option-title {
+  font-weight: 700;
+}
+.price-option-amount {
+  margin-left: auto;
+  font-weight: 800;
+}
+
+/* Settings › Money and the species' Average price. */
+.money-h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+}
+.money-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+}
+.money-two,
+.money-now {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  align-items: start;
+  margin: 0;
+}
+.money-now dd {
+  margin: 0;
+  font-weight: 700;
+}
+.money-history {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.money-history li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 0;
+  border-top: 1px solid var(--border);
+  font-size: 14px;
+}
+.money-history li:first-child {
+  border-top: 0;
+}
+.harvest-value {
+  margin: 0;
+}

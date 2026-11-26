@@ -158,6 +158,11 @@ export const costs = {
       title: "Harvests",
       /** "Valued at 40 zł/kg (basil, average price)." */
       valuedAt: (price: string, species: string) => `Valued at ${price}/kg (${species}, average price).`,
+      value: "Value",
+      change: "Change",
+      noValue: "No value",
+      ownFigure: "Your own figure",
+      emptyUsesAverage: "Leave it empty to use the average price.",
     },
     price: {
       its: "Its price",
@@ -170,6 +175,14 @@ export const costs = {
       /** "Each use of this bottle costs its share: 40 ml of 5 l = 0,71 zł." */
       eachUse: (use: string, size: string, cost: string) =>
         `Each use of this bottle costs its share: ${use} of ${size} = ${cost}.`,
+      /** The Price field on a packet, equipment and a bought plant. */
+      label: "Price",
+      typed: "Price",
+      optional: "Optional",
+      bad: "That doesn't look like an amount.",
+      notSaved: "Couldn't save the price",
+      /** "Grow shop, 9 Nov" */
+      fromLine: (shop: string | null, day: string) => (shop ? `${shop}, ${day}` : day),
     },
     settings: {
       currency: "Currency",
@@ -181,6 +194,7 @@ export const costs = {
       newPriceFrom: "New price from…",
       keepsOld: "Older months keep the price they had.",
       onSpeciesPage: "On a species page",
+      savePrice: "Save price",
     },
     market: {
       average: "Average price",
@@ -189,6 +203,10 @@ export const costs = {
       /** "Values harvests from 1 Sep. A new price counts from the day you set it; older harvests keep theirs." */
       hint: (from: string) =>
         `Values harvests from ${from}. A new price counts from the day you set it; older harvests keep theirs.`,
+      hintNew: "A new price counts from the day you set it; older harvests keep theirs.",
+      /** "40,00 zł/kg · 1,50 zł/piece" */
+      perKgShort: (price: string) => `${price}/kg`,
+      perPieceShort: (price: string) => `${price}/piece`,
     },
     tiers: {
       freeloader: "Freeloader",

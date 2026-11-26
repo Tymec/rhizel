@@ -15,6 +15,7 @@ export const settings = {
       nodes: "Nodes",
       data: "Data",
       developer: "Developer",
+      money: "Money",
     },
     hints: {
       general: "Appearance, timezone",
@@ -24,6 +25,7 @@ export const settings = {
       nodes: "Sensor boards and their logins",
       developer: "Simulated nodes and the fault script",
       data: "Backups, restore and export",
+      money: "Currency and electricity price",
     },
     pushOn: (n: number) => (n === 1 ? "Push works on 1 device" : `Push works on ${n} devices`),
   },

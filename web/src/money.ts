@@ -79,3 +79,58 @@ export function parseMoney(text: string, locale?: string): number | null {
   const n = Number(whole || "0") * 100 + Number(frac.padEnd(2, "0") || "0");
   return Number.isSafeInteger(n) ? n : null;
 }
+
+/** 5400 → "54,00": no sign, no grouping, for a box to edit. */
+export function moneyInput(minor: number, locale?: string): string {
+  return new Intl.NumberFormat(locale ?? browserLocale(), {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+    useGrouping: false,
+  }).format(minor / 100);
+}
+
+/** A unit price (per kWh, per kg) in major units, up to 4 places: 1.1 → "1,10 zł", 0.6543 → "0,6543 zł". */
+export function formatUnitPrice(value: number, currency: string, locale?: string): string {
+  return new Intl.NumberFormat(locale ?? browserLocale(), {
+    style: "currency",
+    currency,
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 4,
+  }).format(value);
+}
+
+/** 1.1 → "1,10" for a box to edit (up to 4 places). */
+export function unitPriceInput(value: number, locale?: string): string {
+  return new Intl.NumberFormat(locale ?? browserLocale(), {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 4,
+    useGrouping: false,
+  }).format(value);
+}
+
+/**
+ * A typed unit price → a number in major units, up to 4 places ("1,10", "0.6543", "40 zł"); a thousands mark is
+ * not taken (unit prices are small). Empty, garbage, zero or negative → null.
+ */
+export function parseUnitPrice(text: string): number | null {
+  if (/-|−/.test(text)) return null;
+  const bare = text.replace(/\p{Sc}/gu, "").replace(/(?<!\p{L})([A-Z]{3}|zł|zl)(?!\p{L})/gu, "");
+  if (/\p{L}/u.test(bare)) return null;
+  const t = bare.replace(/\s/g, "").replace(",", ".");
+  if (!/^\d+(\.\d{1,4})?$/.test(t) && !/^\.\d{1,4}$/.test(t)) return null;
+  const n = Number(t);
+  return Number.isFinite(n) && n > 0 ? n : null;
+}
+
+/** The currency's sign in this locale ("zł", "€"), for after a money box. */
+export function currencySign(currency: string, locale?: string): string {
+  try {
+    return (
+      new Intl.NumberFormat(locale ?? browserLocale(), { style: "currency", currency })
+        .formatToParts(0)
+        .find((p) => p.type === "currency")?.value ?? currency
+    );
+  } catch {
+    return currency;
+  }
+}

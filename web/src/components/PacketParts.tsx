@@ -3,6 +3,7 @@ import { useCreatePacket, usePatchPacket } from "../api/packetQueries";
 import { useSpeciesIcons, useSpeciesList } from "../api/queries";
 import { strings } from "../strings";
 import { useToday } from "./care/careWords";
+import { NewPriceField, PriceField, priceOk, useSaveNewPrice } from "./costs/PriceField";
 import { DateField } from "./DateField";
 import { NumberField, num, SelectField, str, TextArea, TextField } from "./fields";
 import { Badge, Row } from "./kit";
@@ -94,6 +95,8 @@ type Values = {
   kind: PacketCountKind;
   count: string;
   notes: string;
+  /** A new packet's price, put after it is saved (an existing one's field saves itself). */
+  price: string;
 };
 
 /**
@@ -116,6 +119,7 @@ export function PacketForm({
 }) {
   const create = useCreatePacket();
   const patch = usePatchPacket(packet?.id ?? "");
+  const savePrice = useSaveNewPrice();
   const species = useSpeciesList();
   const today = useToday();
   const initial: Values = {
@@ -128,6 +132,7 @@ export function PacketForm({
     kind: packet?.count_kind ?? (compact ? "unknown" : "exact"),
     count: str(packet?.count),
     notes: packet?.notes ?? wish?.notes ?? "",
+    price: "",
   };
   // No species is picked for the grower: a wrong one can't be changed once something is sown from the packet.
   const speciesOf = (d: Values) => d.species;
@@ -136,15 +141,15 @@ export function PacketForm({
     <SaveForm
       initial={initial}
       submitLabel={compact ? S.saveCompact : S.save}
-      canSubmit={(d) => speciesOf(d) !== "" && countOk(d)}
-      onSave={(d) => {
+      canSubmit={(d) => speciesOf(d) !== "" && countOk(d) && priceOk(d.price)}
+      onSave={async (d) => {
         const body = {
           species_id: speciesOf(d),
           count_kind: d.kind,
           ...(d.kind === "unknown" ? {} : { count: num(d.count)! }),
         };
-        if (!packet)
-          return create.mutateAsync({
+        if (!packet) {
+          const made = await create.mutateAsync({
             ...body,
             ...(d.cultivar.trim() ? { cultivar: d.cultivar.trim() } : {}),
             ...(d.source.trim() ? { source: d.source.trim() } : {}),
@@ -153,6 +158,9 @@ export function PacketForm({
             ...(d.bought ? { bought_on: d.bought } : {}),
             ...(wish ? { wish_id: wish.id } : {}),
           });
+          await savePrice({ type: "packet", id: made.id }, d.price, d.bought || null);
+          return made;
+        }
         return patch.mutateAsync({
           ...body,
           ...(d.kind === "unknown" ? { count: null } : {}),
@@ -232,6 +240,12 @@ export function PacketForm({
             />
           )}
           <small className="muted">{S.kindHint}</small>
+          {!compact &&
+            (packet ? (
+              <PriceField link={{ type: "packet", id: packet.id }} />
+            ) : (
+              <NewPriceField value={d.price} onChange={(price) => set({ ...d, price })} />
+            ))}
           {!compact && <TextArea label={S.fields.notes} value={d.notes} onChange={(notes) => set({ ...d, notes })} />}
           {wish && <small className="muted wish-saving">{strings.wishes.savingMoves}</small>}
         </>

@@ -20,6 +20,7 @@ export function TextField({
   inputMode?: "decimal" | "numeric";
   autoFocus?: boolean;
   placeholder?: string;
+  onBlur?: () => void;
   /** Shown after the box ("W", "h/day"). */
   unit?: string;
 }) {
