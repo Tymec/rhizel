@@ -1,6 +1,7 @@
 import { existsSync } from "node:fs";
 import { readdir, rm } from "node:fs/promises";
 import { join } from "node:path";
+import { DrizzleQueryError } from "drizzle-orm";
 import sharp from "sharp";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { feedback } from "../src/db/schema.js";
@@ -177,6 +178,71 @@ describe("feedback", () => {
     }
     expect(await files()).toEqual(before);
     expect(await t.db.select().from(feedback)).toHaveLength(rows);
+  });
+
+  it("cleans a lone surrogate in a console message before saving", async () => {
+    const message = `cut ${"\u{1F331}".slice(0, 1)} here \uDC00 too`;
+    const at = "2026-11-26T10:00:00.000Z";
+    const fb = await create({ context: context({ console: [{ at, level: "error", message }] }) });
+    expect(fb.context.console[0].message).toBe("cut \uFFFD here \uFFFD too");
+    expect((await api("GET", `/api/feedback/${fb.id}`)).json().context.console[0].message).toBe(
+      "cut \uFFFD here \uFFFD too",
+    );
+  });
+
+  it("drops NULs from the note and the context before saving", async () => {
+    const at = "2026-11-26T10:00:00.000Z";
+    const fb = await create({
+      note: "bro\u0000ken",
+      context: context({
+        console: [{ at, level: "warn", message: "a\u0000b" }],
+        capture_error: "c\u0000d",
+        user_agent: "ua\u0000",
+        route: "/pl\u0000ants",
+        app_version: "0.9\u0000.0",
+      }),
+    });
+    expect(fb.note).toBe("broken");
+    expect(fb.context).toMatchObject({
+      console: [{ message: "ab" }],
+      capture_error: "cd",
+      user_agent: "ua",
+      route: "/plants",
+      app_version: "0.9.0",
+    });
+  });
+
+  it("refuses a note that is only NULs", async () => {
+    const res = await post(input({ note: "\u0000\u0000" }));
+    expect(res.statusCode).toBe(400);
+  });
+
+  it("drops NULs and lone surrogates from the fixed note", async () => {
+    const fb = await create();
+    const res = await api("PATCH", `/api/feedback/${fb.id}`, { status: "fixed", fixed_note: "do\u0000ne \uD800" });
+    expect(res.statusCode, res.body).toBe(200);
+    expect(res.json().fixed_note).toBe("done \uFFFD");
+    const blank = await api("PATCH", `/api/feedback/${fb.id}`, { status: "fixed", fixed_note: "\u0000" });
+    expect(blank.statusCode).toBe(400);
+  });
+
+  it("answers 400 when Postgres refuses the text anyway", async () => {
+    for (const code of ["22P05", "22021"]) {
+      const cause = Object.assign(new Error("unsupported Unicode escape sequence"), { code });
+      const spy = vi.spyOn(t.app.db, "insert").mockImplementationOnce(() => {
+        throw new DrizzleQueryError('insert into "feedback"', [], cause);
+      });
+      try {
+        const res = await post(input());
+        expect(res.statusCode).toBe(400);
+        expect(res.json().error).toMatchObject({
+          code: "invalid_input",
+          message: "The note or details have characters that can't be saved",
+        });
+      } finally {
+        spy.mockRestore();
+      }
+    }
   });
 
   it("accepts the file before the data field", async () => {

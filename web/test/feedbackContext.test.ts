@@ -60,6 +60,22 @@ describe("console catcher", () => {
     expect(recentConsole().at(-1)?.message.length).toBe(FEEDBACK_LIMITS.consoleMessage);
   });
 
+  it("never cuts an emoji in half", () => {
+    const lone = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
+    const max = FEEDBACK_LIMITS.consoleMessage;
+    stop = startConsoleLog();
+    console.error(`${"y".repeat(max - 1)}\u{1F331}`);
+    console.error({ k: `${"y".repeat(max - 7)}\u{1F331}` });
+    console.error([`${"y".repeat(max)}\u{1F331}`.slice(1)]);
+    const all = recentConsole();
+    expect(all).toHaveLength(3);
+    for (const e of all) {
+      expect(lone.test(e.message), JSON.stringify(e.message.slice(-4))).toBe(false);
+      expect(e.message.length).toBeLessThanOrEqual(max);
+      expect(e.message.length).toBeGreaterThanOrEqual(max - 1);
+    }
+  });
+
   it("does not double-wrap on a second start", () => {
     stop = startConsoleLog();
     const again = startConsoleLog();
@@ -184,6 +200,11 @@ describe("buildContext", () => {
     expect(buildContext({ appVersion: "1" }).theme).toEqual({ resolved: "light", appearance: "system" });
     setMedia({});
     expect(buildContext({ appVersion: "1" }).theme.resolved).toBe("dark");
+  });
+
+  it("cuts a long capture error without leaving half an emoji", () => {
+    const c = buildContext({ appVersion: "1", captureError: `${"z".repeat(499)}\u{1F331}` });
+    expect(c.capture_error).toBe("z".repeat(499));
   });
 
   it("cuts long capture errors and user agents so it still parses", () => {

@@ -10,15 +10,22 @@ function show(v: unknown): string {
   return cap(showRaw(v));
 }
 
+/** The first `max` UTF-16 units, one fewer when the cut would split a surrogate pair (an emoji, say). */
+export function cut(s: string, max: number): string {
+  if (s.length <= max) return s;
+  const end = max > 0 && /[\uD800-\uDBFF]/.test(s[max - 1]!) && /[\uDC00-\uDFFF]/.test(s[max]!) ? max - 1 : max;
+  return s.slice(0, end);
+}
+
 function cap(s: string): string {
-  return s.slice(0, FEEDBACK_LIMITS.consoleMessage);
+  return cut(s, FEEDBACK_LIMITS.consoleMessage);
 }
 
 const STOP = Symbol("stop");
 
 /** A value that isn't walked into, as JSON: an object here is one already on the path (a cycle). */
 function scalar(x: unknown, max: number): string {
-  if (typeof x === "string") return JSON.stringify(x.slice(0, max));
+  if (typeof x === "string") return JSON.stringify(cut(x, max));
   if (typeof x === "number" || typeof x === "boolean") return JSON.stringify(x);
   if (typeof x === "bigint") return String(x);
   if (typeof x === "object" && x !== null) return '"[Circular]"';
@@ -71,7 +78,7 @@ function boundedJson(v: unknown, max: number): string {
   } catch (err) {
     if (err !== STOP) throw err;
   }
-  return out.slice(0, max);
+  return cut(out, max);
 }
 
 function showRaw(v: unknown): string {

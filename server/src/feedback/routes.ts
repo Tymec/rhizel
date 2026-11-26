@@ -7,13 +7,16 @@ import { eq } from "drizzle-orm";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { feedback } from "../db/schema.js";
-import { HttpError, NotFoundError } from "../errors.js";
+import { HttpError, isUnstorableText, NotFoundError } from "../errors.js";
 import { getSettings } from "../settings/service.js";
 import { FEEDBACK_IMAGE_MESSAGES, processScreenshot } from "./image.js";
 import { feedbackFile, feedbackView, getFeedback, listFeedback, patchFeedback } from "./service.js";
 
 const IdParams = z.object({ id: z.uuid() });
 const invalid = (message: string, details?: unknown) => new HttpError(400, "invalid_input", message, details);
+/** Safety net behind the schema's cleaning: a string Postgres still refuses is the sender's input, not a 500. */
+const badText = (err: unknown) =>
+  isUnstorableText(err) ? invalid("The note or details have characters that can't be saved") : err;
 
 async function writeAtomic(path: string, data: Buffer) {
   await mkdir(dirname(path), { recursive: true });
@@ -91,7 +94,7 @@ export const feedbackRoutes: FastifyPluginAsyncZod = async (app) => {
       return reply.code(201).send(feedbackView(row!));
     } catch (err) {
       await Promise.all([image, thumb].filter((f) => f).map((f) => rm(join(root, f!), { force: true })));
-      throw err;
+      throw badText(err);
     }
   });
 
@@ -120,7 +123,9 @@ export const feedbackRoutes: FastifyPluginAsyncZod = async (app) => {
   );
 
   app.patch("/api/feedback/:id", { schema: { params: IdParams, body: FeedbackPatchSchema } }, (req) =>
-    patchFeedback(db, req.params.id, req.body),
+    patchFeedback(db, req.params.id, req.body).catch((err: unknown) => {
+      throw badText(err);
+    }),
   );
 
   app.delete("/api/feedback/:id", { schema: { params: IdParams } }, async (req, reply) => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { FeedbackContextSchema, FeedbackInputSchema, FeedbackPatchSchema } from "../src/index.js";
+import { cleanFeedbackText, FeedbackContextSchema, FeedbackInputSchema, FeedbackPatchSchema } from "../src/index.js";
 
 const context = {
   route: "/plants",
@@ -41,5 +41,14 @@ describe("FeedbackPatchSchema", () => {
     expect(FeedbackPatchSchema.safeParse({ status: "fixed", fixed_note: "done" }).success).toBe(true);
     expect(FeedbackPatchSchema.safeParse({ status: "open" }).success).toBe(true);
     expect(FeedbackPatchSchema.safeParse({ status: "done" }).success).toBe(false);
+  });
+});
+
+describe("cleanFeedbackText", () => {
+  it("replaces lone surrogates, drops NULs and keeps whole pairs", () => {
+    expect(cleanFeedbackText("a\uD83D b\uDC00 c\u0000d \u{1F331}")).toBe("a\uFFFD b\uFFFD cd \u{1F331}");
+  });
+  it("cleans before the note's blank check", () => {
+    expect(FeedbackInputSchema.safeParse({ ...body, note: "\u0000 \u0000" }).success).toBe(false);
   });
 });

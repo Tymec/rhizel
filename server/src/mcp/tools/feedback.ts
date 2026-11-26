@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import { FEEDBACK_LIMITS, FEEDBACK_STATUSES } from "@rhizel/shared";
+import { FEEDBACK_STATUSES, FeedbackFixedNoteSchema } from "@rhizel/shared";
 import { z } from "zod";
 import { scaledForAssistant } from "../../feedback/image.js";
 import { feedbackFile, getFeedback, listFeedback, patchFeedback } from "../../feedback/service.js";
@@ -73,7 +73,7 @@ export function registerFeedbackTools(server: McpServer, { db, config }: McpDeps
       description: "Marks a feedback item fixed, with a short note on what was done (shown to the developer).",
       inputSchema: {
         feedback_id: z.uuid().describe("The feedback's id, from list_feedback"),
-        fixed_note: z.string().trim().min(1).max(FEEDBACK_LIMITS.fixedNote),
+        fixed_note: FeedbackFixedNoteSchema,
       },
       annotations: WRITE,
     },
