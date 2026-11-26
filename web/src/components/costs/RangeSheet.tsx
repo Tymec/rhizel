@@ -1,9 +1,10 @@
-import { type RangePreset, todayIn } from "@rhizel/shared";
+import { type RangePreset, rangeFor, todayIn } from "@rhizel/shared";
 import { useState } from "react";
 import type { CostRange } from "../../api/costQueries";
 import { strings } from "../../strings";
 import { DateField } from "../DateField";
 import { Sheet } from "../Sheet";
+import { detailOf } from "./rangeWords";
 
 const PRESETS: RangePreset[] = ["this_month", "last_month", "last_3_months", "last_12_months", "this_year", "all"];
 
@@ -25,6 +26,10 @@ export function RangeSheet({
   onClose: () => void;
 }) {
   const today = todayIn();
+  const detail = (p: RangePreset) => {
+    const r = rangeFor(p, today);
+    return detailOf(p, r.from, r.to);
+  };
   const [custom, setCustom] = useState(range === "custom");
   const [f, setF] = useState(from ?? `${today.slice(0, 7)}-01`);
   const [t, setT] = useState(to);
@@ -39,7 +44,8 @@ export function RangeSheet({
             aria-pressed={!custom && p === range}
             onClick={() => onPick(p === "this_month" ? {} : { preset: p })}
           >
-            {strings.costs.ranges[p]}
+            <span>{strings.costs.ranges[p]}</span>
+            <span className="muted small">{detail(p)}</span>
           </button>
         ))}
         <button type="button" className="range-opt" aria-pressed={custom} onClick={() => setCustom(true)}>

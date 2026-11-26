@@ -39,7 +39,7 @@ const SUMMARY = {
   electricity: [
     { equipment_id: "e1", name: "LED panel", room: "Grow tent", watts: 45, hours_per_day: 16, kwh: 18.7, minor: 2059 },
   ],
-  not_counted: [{ equipment_id: "e2", name: "Tower pump", reason: "watts" }],
+  not_counted: [{ equipment_id: "e2", name: "Tower pump", reason: "watts", room_id: "r1" }],
   purchases: [
     {
       id: "p1",
@@ -56,7 +56,6 @@ const SUMMARY = {
 function setup(url = "/costs", summary: object = SUMMARY) {
   const calls = mockApi({
     "GET /api/costs/summary": () => summary,
-    "GET /api/purchases": () => (summary as typeof SUMMARY).purchases,
     "GET /api/settings": { timezone: "UTC", currency: "PLN" },
   });
   const view = renderAt(<Costs />, { path: "/costs", url });
@@ -75,6 +74,39 @@ describe("Costs", () => {
     expect(kinds[3]).toContain("Plants & seeds");
     expect(screen.getByText(/Not counted: Tower pump \(watts missing\)/)).toBeInTheDocument();
     expect(screen.getByText("Castorama")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Add watts" })).toHaveAttribute("href", "/places/r1");
+  });
+
+  it("the range sheet shows each range's dates", async () => {
+    setup();
+    await screen.findByText("441,76 zł");
+    await userEvent.click(screen.getByRole("button", { name: /This month/ }));
+    expect(screen.getByRole("button", { name: /Last 3 months.* – /i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /This year.*\d{4}/ })).toBeInTheDocument();
+  });
+
+  it("Custom… then Show puts the dates in the URL", async () => {
+    const { router } = setup();
+    await screen.findByText("441,76 zł");
+    await userEvent.click(screen.getByRole("button", { name: /This month/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Custom…" }));
+    await userEvent.click(screen.getByRole("button", { name: "Show" }));
+    const q = new URLSearchParams(router.state.location.search);
+    expect(q.get("range")).toBe("custom");
+    expect(q.get("from")).toBe("2026-11-01");
+    expect(q.get("to")).toBe("2026-11-26");
+  });
+
+  it("Show is disabled when From is after To", async () => {
+    setup();
+    await screen.findByText("441,76 zł");
+    await userEvent.click(screen.getByRole("button", { name: /This month/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Custom…" }));
+    await userEvent.click(screen.getByRole("button", { name: /^From/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Today" }));
+    await userEvent.click(screen.getByRole("button", { name: /^To/ }));
+    await userEvent.click(screen.getByRole("button", { name: "A week ago" }));
+    expect(screen.getByRole("button", { name: "Show" })).toBeDisabled();
   });
 
   it("By room switches the list", async () => {

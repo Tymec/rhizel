@@ -215,9 +215,9 @@ describe("energy", () => {
     const nc = await notCounted(t.db);
     const mine = nc.filter((r) => [metered, noWatts, noHours, off, gone].includes(r.equipment_id));
     expect(mine.sort((a, b) => a.name.localeCompare(b.name))).toEqual([
-      { equipment_id: noHours, name: "No hours", reason: "hours" },
-      { equipment_id: noWatts, name: "No watts", reason: "watts" },
-      { equipment_id: metered, name: "Plug", reason: "metered" },
+      { equipment_id: noHours, name: "No hours", room_id: roomId, reason: "hours" },
+      { equipment_id: noWatts, name: "No watts", room_id: roomId, reason: "watts" },
+      { equipment_id: metered, name: "Plug", room_id: roomId, reason: "metered" },
     ]);
     const got = await attribute(t.db, TZ, RANGE, NOW);
     expect(got.some((x) => [metered, noWatts, noHours, off, gone].includes(x.ref.equipment_id ?? ""))).toBe(false);

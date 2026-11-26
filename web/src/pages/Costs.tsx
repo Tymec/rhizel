@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { type CostRange, useCostSummary } from "../api/costQueries";
 import { RangeSheet } from "../components/costs/RangeSheet";
+import { detailOf, shortDay } from "../components/costs/rangeWords";
 import { Icon } from "../components/icons";
 import { Card, EmptyState, Segmented } from "../components/kit";
 import { errorText } from "../components/SaveForm";
@@ -12,22 +13,7 @@ import { strings } from "../strings";
 import { useWide } from "../useWide";
 
 const c = strings.costs;
-const noonUtc = (day: string) => new Date(`${day}T12:00:00Z`);
-const fmt = (day: string, o: Intl.DateTimeFormatOptions) =>
-  new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", ...o }).format(noonUtc(day));
-const shortDay = (day: string) => fmt(day, { day: "numeric", month: "short" });
 const kwhText = (n: number) => new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 }).format(n);
-
-/** "November", "1–26 Nov", "Sep – Nov" style detail for the range pill; empty for All time. */
-function detailOf(preset: RangePreset, from: string | null, to: string): string {
-  if (!from) return "";
-  if (preset === "this_month") return fmt(from, { month: "long" });
-  if (preset === "last_month") return fmt(from, { month: "long" });
-  if (preset === "this_year") return fmt(from, { year: "numeric" });
-  if (preset === "last_3_months") return `${fmt(from, { month: "short" })} – ${fmt(to, { month: "short" })}`;
-  if (from.slice(0, 7) === to.slice(0, 7)) return `${fmt(from, { day: "numeric" })}–${shortDay(to)}`;
-  return `${shortDay(from)} – ${shortDay(to)}`;
-}
 
 function rangeFromParams(p: URLSearchParams): CostRange {
   const r = p.get("range");
@@ -257,9 +243,9 @@ function Electricity({ s, money, wide }: { s: Sum; money: Money; wide: boolean }
         </div>
       ))}
       {s.not_counted.map((n) => (
-        // The summary names the equipment but not its room, so this goes to Places.
         <p key={n.equipment_id} className="costs-warn">
-          {c.notCounted(n.name, c.why[n.reason])} <Link to="/places">{c.addWatts}</Link>
+          {c.notCounted(n.name, c.why[n.reason])}{" "}
+          <Link to={n.room_id ? `/places/${n.room_id}` : "/places"}>{c.addWatts}</Link>
         </p>
       ))}
     </Card>

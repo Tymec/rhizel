@@ -535,7 +535,12 @@ export async function energyDays(db: Executor, tz: string, range: Range, now = n
   return energyRows(equipments, prices, range, todayIn(tz, now), tz);
 }
 
-export type NotCounted = { equipment_id: string; name: string; reason: "watts" | "hours" | "metered" };
+export type NotCounted = {
+  equipment_id: string;
+  name: string;
+  reason: "watts" | "hours" | "metered";
+  room_id: string | null;
+};
 
 /** Active equipment whose electricity can't be worked out, and why. */
 export function notCountedOf(equipments: EquipmentRow[]): NotCounted[] {
@@ -551,7 +556,7 @@ export function notCountedOf(equipments: EquipmentRow[]): NotCounted[] {
             : e.hoursPerDay == null
               ? "hours"
               : null;
-    return reason ? [{ equipment_id: e.id, name: e.name, reason }] : [];
+    return reason ? [{ equipment_id: e.id, name: e.name, reason, room_id: e.locationId }] : [];
   });
 }
 

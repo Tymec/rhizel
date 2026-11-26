@@ -34,11 +34,20 @@ const TASKS = [
   task("rule:c", "reservoir_change", addDays(today, 2), "soon"),
 ];
 
+const COSTS = {
+  currency: "PLN",
+  bought_minor: 1000,
+  kwh: 0,
+  grown_minor: 0,
+  spent_minor: 1000,
+};
+
 function setup(extra: Record<string, unknown> = {}, tasks: unknown[] = TASKS) {
   let list = [...tasks] as { id: string }[];
   const calls = mockApi({
     "GET /api/tasks": () => list,
     "GET /api/settings": { timezone: "UTC" },
+    "GET /api/costs/summary": () => COSTS,
     "GET /api/care/status": [],
     "GET /api/maintenance": [],
     "GET /api/readings/latest": {},
@@ -58,6 +67,11 @@ function setup(extra: Record<string, unknown> = {}, tasks: unknown[] = TASKS) {
 }
 
 describe("Today", () => {
+  it("shows the Spent this month card", async () => {
+    setup();
+    expect(await screen.findByRole("link", { name: /Spent this month/ })).toHaveAttribute("href", "/costs");
+  });
+
   it("on the phone the header opens Activity", async () => {
     setup();
     expect(await screen.findByRole("link", { name: strings.activity.button })).toHaveAttribute("href", "/activity");

@@ -163,7 +163,12 @@ export type CostSummary = {
     kwh: number;
     minor: number;
   }[];
-  not_counted: { equipment_id: string; name: string; reason: "watts" | "hours" | "metered" }[];
+  not_counted: {
+    equipment_id: string;
+    name: string;
+    reason: "watts" | "hours" | "metered";
+    room_id: string | null;
+  }[];
   purchases: PurchaseListItem[];
 };
 
