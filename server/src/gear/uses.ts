@@ -34,16 +34,14 @@ const byEntry = (a: { createdAt: Date; id: string }, b: { createdAt: Date; id: s
 const zoneOf = (tx: Executor) => timezoneFor(tx, { timezone: defaultTimezone() });
 
 /** A use as it goes into an activity entry's data. */
-export const useLines = (views: UseView[]) =>
-  views.map((u) => ({ product: u.product_name, amount: u.amount, unit: u.unit }));
+const useLines = (views: UseView[]) => views.map((u) => ({ product: u.product_name, amount: u.amount, unit: u.unit }));
 
 /** `uses` for an activity entry's data, only when there are any. */
 export const usesData = (views: UseView[]) => (views.length ? { uses: useLines(views) } : {});
 
 /**
  * Writes the products used, in the caller's transaction. An unknown or finished (archived) product throws 400, so
- * the log they came with isn't saved either; `finishedOk` lists finished products the log already had, which may
- * stay. Each use lands on the container open on its day.
+ * the log they came with isn't saved either. Each use lands on the container open on its day.
  */
 export async function writeUses(
   tx: Executor,
@@ -57,7 +55,6 @@ export async function writeUses(
     treatmentId?: string;
     note?: string;
   },
-  finishedOk: ReadonlySet<string> = new Set(),
 ): Promise<UseView[]> {
   if (lines.length === 0) return [];
   const ids = [...new Set(lines.map((l) => l.product_id))];
@@ -67,8 +64,7 @@ export async function writeUses(
   for (const id of ids) {
     const p = byId.get(id);
     if (!p) throw new HttpError(400, "invalid_input", PRODUCT_MESSAGES.noProduct);
-    if (p.archivedAt && !finishedOk.has(id))
-      throw new HttpError(400, "invalid_input", PRODUCT_MESSAGES.finished(p.name));
+    if (p.archivedAt) throw new HttpError(400, "invalid_input", PRODUCT_MESSAGES.finished(p.name));
   }
   const day = todayIn(await zoneOf(tx), at.time);
   // Rows written together get created_at one millisecond apart, so reads (created_at, id) give entry order.
@@ -92,6 +88,27 @@ export async function writeUses(
   }
   const inserted = await tx.insert(productUse).values(values).returning();
   return useViews(tx, inserted.sort(byEntry));
+}
+
+/** Moves one target's uses of one context to `time`, each onto the container open on its new day. */
+export async function retimeUses(
+  tx: Executor,
+  target: { type: UseTarget; id: string },
+  context: UseContext,
+  time: Date,
+): Promise<void> {
+  const rows = await tx
+    .select({ id: productUse.id, productId: productUse.productId })
+    .from(productUse)
+    .where(
+      and(eq(productUse.targetType, target.type), eq(productUse.targetId, target.id), eq(productUse.context, context)),
+    );
+  if (rows.length === 0) return;
+  const day = todayIn(await zoneOf(tx), time);
+  for (const r of rows) {
+    const container = await openContainerAt(tx, r.productId, day);
+    await tx.update(productUse).set({ time, containerId: container.id }).where(eq(productUse.id, r.id));
+  }
 }
 
 /** The plant a treatment is on, through its health issue. */
@@ -123,15 +140,26 @@ export async function appendLogUse(
 /**
  * With `append`, `input.uses` is added after the log's current uses instead of replacing them. Rows that stay (an
  * append's, or a replace's with the same product and amount) are left as they are: same id, same container. Only the
- * differences are written, so a product finished since the log was made doesn't block editing the rest.
+ * differences are written, so a product finished since the log was made doesn't block editing the rest; a new or
+ * changed line of a finished product is refused. `litres` goes on a care log's data (a treatment has none). An edit
+ * that changes nothing records nothing.
  */
 async function replaceLogUses(tx: Executor, input: UseSetInput, append: boolean): Promise<UseView[]> {
   let at: Parameters<typeof writeUses>[2];
   let entry: { type: "maintenance" | "treatment"; id: string };
   let extra: Record<string, unknown>;
+  let litresChanged = false;
   if (input.maintenance_id) {
     const [m] = await tx.select().from(maintenance).where(eq(maintenance.id, input.maintenance_id)).for("update");
     if (!m) throw new NotFoundError("No such log entry");
+    const data = (m.data ?? {}) as Record<string, unknown>;
+    if (input.litres !== undefined && data.litres !== input.litres) {
+      await tx
+        .update(maintenance)
+        .set({ data: { ...data, litres: input.litres } })
+        .where(eq(maintenance.id, m.id));
+      litresChanged = true;
+    }
     at = {
       time: m.time,
       target: { type: m.scopeType as CareScope, id: m.scopeId },
@@ -161,6 +189,7 @@ async function replaceLogUses(tx: Executor, input: UseSetInput, append: boolean)
     else added.push(l);
   }
   const left = append ? [] : current.filter((r) => !kept.has(r.id));
+  const removed = left.length;
   if (left.length)
     await tx.delete(productUse).where(
       inArray(
@@ -175,14 +204,21 @@ async function replaceLogUses(tx: Executor, input: UseSetInput, append: boolean)
     const [was] = left.splice(i, 1);
     return { ...l, createdAt: was!.createdAt };
   });
-  await writeUses(tx, placed, at, new Set(current.map((r) => r.productId)));
+  await writeUses(tx, placed, at);
   const views = await useViews(tx, (await tx.select().from(productUse).where(ofLog)).sort(byEntry));
+  if (added.length === 0 && removed === 0 && !litresChanged) return views;
   const target = at.target as { type: CareScope; id: string };
   await record(tx, {
     action: "use.set",
     // No entry: the log was made by whoever made it; an entry here would relabel it in withVia.
     ...(await scopeTarget(tx, target)),
-    data: { log: entry, ...extra, uses: useLines(views), replaced: append ? 0 : current.length },
+    data: {
+      log: entry,
+      ...extra,
+      uses: useLines(views),
+      replaced: append ? 0 : current.length,
+      ...(litresChanged && { litres: input.litres }),
+    },
   });
   return views;
 }

@@ -90,6 +90,6 @@ export const gearRoutes: FastifyPluginAsyncZod = async (app) => {
   app.delete("/api/uses/:id", { schema: { params: IdParams } }, async (req) => deleteUse(db, req.params.id));
 
   app.get("/api/dose", { schema: { querystring: DoseQuerySchema } }, async (req) =>
-    suggestDose(db, { type: req.query.scope_type, id: req.query.scope_id }, req.query.litres),
+    suggestDose(db, { type: req.query.scope_type, id: req.query.scope_id }, req.query.litres, req.query.kind),
   );
 };

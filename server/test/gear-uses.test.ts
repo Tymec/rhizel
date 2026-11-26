@@ -312,6 +312,93 @@ describe("a finished product already on a log", () => {
   });
 });
 
+describe("finished products on a log edit", () => {
+  it("a changed line or an append of a finished product is refused; removing it is fine", async () => {
+    const sys = await tote(await room());
+    const a = await product("Part A");
+    const b = await product("Part B");
+    const log = await change({ type: "system", id: sys.id }, [
+      { product_id: a.id, amount: 40 },
+      { product_id: b.id, amount: 30 },
+    ]);
+    await ok("POST", `/api/products/${a.id}/archive`);
+    const raised = await api("PUT", "/api/uses", {
+      maintenance_id: log.id,
+      uses: [
+        { product_id: a.id, amount: 50 },
+        { product_id: b.id, amount: 30 },
+      ],
+    });
+    expect(raised.statusCode).toBe(400);
+    expect(raised.json().error.message).toBe(PRODUCT_MESSAGES.finished(a.name));
+    const twice = await api("PUT", "/api/uses", {
+      maintenance_id: log.id,
+      uses: [
+        { product_id: a.id, amount: 40 },
+        { product_id: a.id, amount: 40 },
+        { product_id: b.id, amount: 30 },
+      ],
+    });
+    expect(twice.statusCode).toBe(400);
+    await expect(appendLogUse(t.db, { maintenance_id: log.id, product_id: a.id, amount: 1 })).rejects.toThrow(
+      PRODUCT_MESSAGES.finished(a.name),
+    );
+    expect(
+      await ok("PUT", "/api/uses", { maintenance_id: log.id, uses: [{ product_id: b.id, amount: 30 }] }),
+    ).toHaveLength(1);
+  });
+});
+
+describe("what a log edit records", () => {
+  it("a PUT that changes nothing records no use.set", async () => {
+    const sys = await tote(await room());
+    const a = await product("Part A");
+    const log = await change({ type: "system", id: sys.id }, [{ product_id: a.id, amount: 40 }]);
+    const count = async () =>
+      (
+        await t.db
+          .select()
+          .from(activity)
+          .where(and(eq(activity.action, "use.set"), eq(activity.targetId, sys.id)))
+      ).length;
+    await ok("PUT", "/api/uses", { maintenance_id: log.id, uses: [{ product_id: a.id, amount: 40 }] });
+    expect(await count()).toBe(0);
+    await ok("PUT", "/api/uses", { maintenance_id: log.id, uses: [{ product_id: a.id, amount: 45 }] });
+    expect(await count()).toBe(1);
+  });
+
+  it("litres go on a care log's data; a treatment ignores them", async () => {
+    const v = await vessel(await room());
+    const feed = await product("Feed");
+    const m = await ok("POST", "/api/maintenance", { scope_type: "vessel", scope_id: v.id, kind: "fertilize" }, 201);
+    await ok("PUT", "/api/uses", { maintenance_id: m.id, litres: 3, uses: [{ product_id: feed.id, amount: 9 }] });
+    const [row] = await t.db.select().from(maintenance).where(eq(maintenance.id, m.id));
+    expect(row!.data).toMatchObject({ litres: 3 });
+    expect(await ok("GET", `/api/dose?scope_type=vessel&scope_id=${v.id}&kind=fertilize`)).toMatchObject({
+      litres: 3,
+      items: [{ product_id: feed.id, amount: 9 }],
+    });
+    // Litres alone changed: recorded as an edit too.
+    await ok("PUT", "/api/uses", { maintenance_id: m.id, litres: 4, uses: [{ product_id: feed.id, amount: 9 }] });
+    const [again] = await t.db.select().from(maintenance).where(eq(maintenance.id, m.id));
+    expect(again!.data).toMatchObject({ litres: 4 });
+    expect((await lastActivity("use.set")).data).toMatchObject({ litres: 4 });
+
+    const p = await plant(null);
+    const issue = await ok(
+      "POST",
+      `/api/plants/${p.id}/health-issues`,
+      { kind: "pest", name: "Mites", severity: "low" },
+      201,
+    );
+    const tr = await ok("POST", `/api/plants/${p.id}/health-issues/${issue.id}/treatments`, { what: "Spray" }, 201);
+    expect(
+      await ok("PUT", "/api/uses", { treatment_id: tr.id, litres: 2, uses: [{ product_id: feed.id, amount: 1 }] }),
+    ).toHaveLength(1);
+    expect((await api("PUT", "/api/uses", { maintenance_id: m.id, litres: 0, uses: [] })).statusCode).toBe(400);
+  });
+});
+
 describe("uses on treatments, setup and sowing", () => {
   it("a treatment's uses point at it and go when it's deleted", async () => {
     const sys = await tote(await room());
@@ -367,6 +454,30 @@ describe("uses on treatments, setup and sowing", () => {
     expect(rows[0]).toMatchObject({ targetType: "batch", targetId: batch.id, context: "sowing" });
     expect((await lastActivity("batch.create")).data).toMatchObject({ uses: [{ product: wool.name, amount: 6 }] });
     expect((await ok("GET", `/api/products/${wool.id}`)).left_pcs).toBe(44);
+  });
+
+  it("a sowing dated ahead uses now, not the future; a changed sowing day moves its uses and their container", async () => {
+    const wool = await product("Rockwool cubes", { product_role: "medium", unit: "pcs", size: 50 });
+    const v = await vessel(await room());
+    const packet = await packetFor(t, "capsicum-annuum");
+    const ahead = addDays(todayIn("UTC"), 2);
+    const before = Date.now();
+    const batch = await ok(
+      "POST",
+      "/api/seed-batches",
+      { vessel_id: v.id, packet_id: packet, sown_count: 6, sown_at: ahead, uses: [{ product_id: wool.id, amount: 6 }] },
+      201,
+    );
+    const [first] = await usesOf({ productId: wool.id });
+    expect(first!.time.getTime()).toBeLessThanOrEqual(Date.now());
+    expect(first!.time.getTime()).toBeGreaterThanOrEqual(before - 1000);
+    const older = await ok("POST", `/api/products/${wool.id}/containers`, { size: 100, opened_on: "2026-01-01" });
+    expect(older.container.id).toBe(wool.container.id);
+    await ok("PATCH", `/api/seed-batches/${batch.id}`, { sown_at: "2026-02-01" });
+    const [moved] = await usesOf({ productId: wool.id });
+    expect(moved!.id).toBe(first!.id);
+    expect(moved!.time.toISOString().slice(0, 10)).toBe("2026-02-01");
+    expect(moved!.containerId).not.toBe(wool.container.id);
   });
 
   it("an archived product in a new system's uses saves no system", async () => {

@@ -13,7 +13,7 @@ let c: Client;
 let key: { id: string; token: string };
 let roomId: string;
 let sysId: string;
-const { ok, room, tote, plant, vessel } = careApi(() => t);
+const { ok, room, tote, pot, plant, vessel } = careApi(() => t);
 
 beforeAll(async () => {
   t = await makeTestApp({ species: true });
@@ -191,7 +191,7 @@ describe("MCP gear", () => {
     expect(viaMcp.items.length).toBeGreaterThan(0);
   });
 
-  it("find returns a product and an equipment row; archived and retired are left out", async () => {
+  it("find returns a product and an equipment row; archived and retired ones come with their status, ranked lower", async () => {
     const name = `Zetaflor ${uniq()}`;
     const p = await addProduct({ name });
     const e = await okCall("add_equipment", { location_id: roomId, kind: "fan", name: `Zetafan ${uniq()}` });
@@ -209,8 +209,17 @@ describe("MCP gear", () => {
     } finally {
       await y.close();
     }
+    const live = await addProduct({ name: `${name} 2` });
     const after = await okCall("find", { query: "Zeta", kinds: ["product", "equipment"] });
-    expect(after).toEqual({ matches: [] });
+    expect(after.matches).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ id: p.id, kind: "product", status: "archived" }),
+        expect.objectContaining({ id: e.id, kind: "equipment", status: "retired" }),
+      ]),
+    );
+    const ids = after.matches.map((m: { id: string }) => m.id);
+    expect(after.matches.find((m: { id: string }) => m.id === live.id).status).toBeUndefined();
+    expect(ids.indexOf(live.id)).toBeLessThan(ids.indexOf(p.id));
   });
 
   it("log_usage alone, on a log keeping earlier uses, and delete_usage", async () => {
@@ -252,12 +261,71 @@ describe("MCP gear", () => {
     expect(refused.text).toContain("can't show the grower a confirmation form");
     const y = await yesClient();
     try {
-      expect(await okCall("delete_usage", { use_id: alone.id }, y)).toBeTruthy();
+      expect(await okCall("delete_usage", { use_id: alone.id }, y)).toEqual({ deleted: true });
     } finally {
       await y.close();
     }
     expect(await t.db.select().from(productUse).where(eq(productUse.id, alone.id))).toHaveLength(0);
     expect((await useRows("use.delete")).length).toBeGreaterThanOrEqual(1);
+  });
+
+  it("set_log_uses replaces a care log's uses with its litres, or a treatment's, as the assistant", async () => {
+    const a = await addProduct();
+    const b = await addProduct({ name: `Cal-Mag ${uniq()}`, product_role: "supplement" });
+    const v = await vessel(roomId);
+    const m = await okCall("log_care", {
+      scope_type: "vessel",
+      scope_id: v.id,
+      kind: "fertilize",
+      uses: [{ product_id: a.id, amount: 10 }],
+    });
+    const set = await okCall("set_log_uses", {
+      maintenance_id: m.id,
+      litres: 2,
+      uses: [
+        { product_id: a.id, amount: 12 },
+        { product_id: b.id, amount: 3 },
+      ],
+    });
+    expect(set.map((u: { product_id: string; amount: number }) => [u.product_id, u.amount])).toEqual([
+      [a.id, 12],
+      [b.id, 3],
+    ]);
+    const entry = (await actions("use.set")).find(
+      (r) => r.actorType === "assistant" && r.actorId === key.id && (r.data as { log: { id: string } }).log.id === m.id,
+    );
+    expect(entry?.data).toMatchObject({ litres: 2, uses: [{ amount: 12 }, { amount: 3 }] });
+    expect(await okCall("suggest_dose", { scope_type: "vessel", scope_id: v.id, kind: "fertilize" })).toMatchObject({
+      litres: 2,
+    });
+    expect(await okCall("set_log_uses", { maintenance_id: m.id, uses: [] })).toEqual([]);
+    expect(await call("set_log_uses", { uses: [] })).toMatchObject({ isError: true });
+
+    const p = await plant(null);
+    const issue = await ok(
+      "POST",
+      `/api/plants/${p.id}/health-issues`,
+      { kind: "pest", name: "Mites", severity: "low" },
+      201,
+    );
+    const tr = await ok("POST", `/api/plants/${p.id}/health-issues/${issue.id}/treatments`, { what: "Spray" }, 201);
+    const onTr = await okCall("set_log_uses", { treatment_id: tr.id, uses: [{ product_id: a.id, amount: 2 }] });
+    expect(onTr[0]).toMatchObject({ context: "treatment", log: { type: "treatment", id: tr.id } });
+  });
+
+  it("suggest_dose with a kind matches GET /api/dose with it", async () => {
+    const potted = await pot(roomId);
+    const pl = await plant({ type: "site", id: potted.sites[0]!.id });
+    const feed = await addProduct();
+    await okCall("log_care", {
+      scope_type: "plant",
+      scope_id: pl.id,
+      kind: "fertilize",
+      uses: [{ product_id: feed.id, amount: 4 }],
+    });
+    const viaMcp = await okCall("suggest_dose", { scope_type: "plant", scope_id: pl.id, kind: "fertilize" });
+    expect(viaMcp).toEqual(await ok("GET", `/api/dose?scope_type=plant&scope_id=${pl.id}&kind=fertilize`));
+    expect(viaMcp.items).toMatchObject([{ product_id: feed.id, amount: 4 }]);
   });
 
   it("two log_usage appends on one log at once keep both lines", async () => {

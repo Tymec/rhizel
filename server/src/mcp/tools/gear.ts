@@ -2,6 +2,7 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import {
   CARE_SCOPES,
   ContainerInputSchema,
+  DoseQuerySchema,
   EQUIPMENT_KINDS,
   EquipmentInputSchema,
   EquipmentPatchSchema,
@@ -11,6 +12,7 @@ import {
   todayIn,
   USE_TARGETS,
   UseLogSchema,
+  UseSetSchema,
   UsesSchema,
 } from "@rhizel/shared";
 import { z } from "zod";
@@ -25,7 +27,7 @@ import {
   patchProduct,
   restoreProduct,
 } from "../../gear/products.js";
-import { appendLogUse, listUses, logUse } from "../../gear/uses.js";
+import { appendLogUse, listUses, logUse, setLogUses } from "../../gear/uses.js";
 import { timezoneFor } from "../../settings/service.js";
 import type { McpDeps } from "../server.js";
 import { resolveAt, run } from "./result.js";
@@ -87,7 +89,7 @@ export function registerGearTools(server: McpServer, { db, config }: McpDeps): v
     {
       title: "Update equipment",
       description:
-        "Change equipment: name, kind, room (location_id), rack, watts, hours_per_day, in_use_since, notes, or what it serves (serves replaces the whole list). Moving it to another room clears its rack unless one in that room is given, and drops what it served outside that room. Fields left out stay as they are.",
+        "Change equipment: name, kind, room (location_id), rack, power (fixed or none; none clears watts and hours), watts, hours_per_day, in_use_since, notes, or what it serves (serves replaces the whole list). Moving it to another room clears its rack unless one in that room is given, and drops what it served outside that room. Fields left out stay as they are.",
       inputSchema: { equipment_id: z.uuid(), ...EquipmentPatchSchema.shape },
       annotations: WRITE,
     },
@@ -133,7 +135,7 @@ export function registerGearTools(server: McpServer, { db, config }: McpDeps): v
     "add_product",
     {
       title: "Add product",
-      description: `Put a product on the shelf. size is the open container's size in the product's unit (ml, l, g, kg or pcs). dose_per_l (per litre of water, in ml or g) and dose_by_stage (per growth stage) are optional and only used to prefill amounts. ${AMOUNTS} Find it again with find (kind product).`,
+      description: `Put a product on the shelf. size is the open container's size in the product's unit (ml, l, g, kg or pcs). dose_per_l (per litre of water: ml, g or pieces per litre) and dose_by_stage (per growth stage) are optional and only used to prefill amounts. ${AMOUNTS} Find it again with find (kind product).`,
       inputSchema: ProductInputSchema.shape,
       annotations: WRITE,
     },
@@ -192,7 +194,7 @@ export function registerGearTools(server: McpServer, { db, config }: McpDeps): v
     "log_usage",
     {
       title: "Log a product use",
-      description: `Record that an amount of a product was used. On its own: give target_type (${USE_TARGETS.join(", ")}) and target_id. Or add it to an existing care log (maintenance_id from history) or health treatment (treatment_id): then the log keeps its earlier uses and gets this one too, and its own target and time are used (target_*, at and note are ignored). ${AMOUNTS} amount is in that small unit, e.g. 40 for 40 ml.`,
+      description: `Record that an amount of a product was used. On its own: give target_type (${USE_TARGETS.join(", ")}) and target_id. Or add it to an existing care log (maintenance_id) or health treatment (treatment_id): the ids are the part after the colon of history ids maintenance:<id> and treatment:<id>. Then the log keeps its earlier uses and gets this one too, and its own target and time are used (target_*, at and note are ignored). ${AMOUNTS} amount is in that small unit, e.g. 40 for 40 ml.`,
       inputSchema: {
         product_id: z.uuid(),
         amount: z.number().positive().max(100000),
@@ -218,6 +220,22 @@ export function registerGearTools(server: McpServer, { db, config }: McpDeps): v
   );
 
   server.registerTool(
+    "set_log_uses",
+    {
+      title: "Set the products used on a log",
+      description: `Replace every product used on one care log (maintenance_id) or health treatment (treatment_id) with uses, like editing it in the app: lines with the same product and amount stay as they were, [] clears them. The ids are the part after the colon of history ids maintenance:<id> and treatment:<id>. litres (optional) is saved on a care log, e.g. for a fertilize, so the next dose suggestion starts from it; a treatment ignores it. A finished product can stay but can't be added or changed. ${AMOUNTS}`,
+      inputSchema: {
+        maintenance_id: z.uuid().optional(),
+        treatment_id: z.uuid().optional(),
+        uses: UsesSchema,
+        litres: z.number().positive().max(10000).optional(),
+      },
+      annotations: WRITE,
+    },
+    (args) => run(() => setLogUses(db, UseSetSchema.parse(args))),
+  );
+
+  server.registerTool(
     "list_uses",
     {
       title: "List product uses",
@@ -236,14 +254,16 @@ export function registerGearTools(server: McpServer, { db, config }: McpDeps): v
     "suggest_dose",
     {
       title: "Suggest a dose",
-      description: `The amounts to prefill on a nutrient log for a system, vessel or plant: the nutrients and supplements used last time, each at its dose for the growth stage × litres (litres defaults to the reservoir's volume), else last time's amount. Items can be empty when there's nothing to go on. Pass the items as uses to log_care. ${AMOUNTS}`,
+      description: `The amounts to prefill on a nutrient log for a system, vessel or plant: the nutrients and supplements used last time, each at its dose for the growth stage × litres, else last time's amount. Give kind, the care kind you'll log (default reservoir_change): a reservoir change or top-up on a plant reads its system, a fertilize or change_water stays on the plant. litres defaults to the reservoir's volume (for fertilize, and change_water without a reservoir volume: the last litres logged, else 1). Items can be empty when there's nothing to go on. Pass the items as uses to log_care. ${AMOUNTS}`,
       inputSchema: {
         scope_type: z.enum(CARE_SCOPES),
         scope_id: z.uuid(),
         litres: z.number().positive().max(10000).optional(),
+        kind: DoseQuerySchema.shape.kind,
       },
       annotations: READ,
     },
-    ({ scope_type, scope_id, litres }) => run(() => suggestDose(db, { type: scope_type, id: scope_id }, litres)),
+    ({ scope_type, scope_id, litres, kind }) =>
+      run(() => suggestDose(db, { type: scope_type, id: scope_id }, litres, kind)),
   );
 }

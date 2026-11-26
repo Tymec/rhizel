@@ -1,4 +1,5 @@
 import {
+  type CareKind,
   type CareScope,
   type Container,
   type DoseSuggestion,
@@ -28,14 +29,19 @@ const FEEDS = ["nutrient", "supplement"];
 const ofScope = (s: ScopeRef) => and(eq(maintenance.scopeType, s.type), eq(maintenance.scopeId, s.id));
 const nutrientKinds = inArray(maintenance.kind, [...NUTRIENT_CARE_KINDS]);
 
-/** A system's reservoir volume, else its container's. */
-async function systemLitres(tx: Executor, id: string): Promise<number | null> {
+async function reservoirLitres(tx: Executor, id: string): Promise<number | null> {
   const [res] = await tx
     .select({ v: reservoir.volumeL })
     .from(reservoir)
     .where(and(eq(reservoir.systemId, id), isNotNull(reservoir.volumeL)))
     .limit(1);
-  if (res?.v) return res.v;
+  return res?.v || null;
+}
+
+/** A system's reservoir volume, else its container's. */
+async function systemLitres(tx: Executor, id: string): Promise<number | null> {
+  const res = await reservoirLitres(tx, id);
+  if (res) return res;
   const [row] = await tx.select({ container: system.container }).from(system).where(eq(system.id, id));
   return (row?.container as Container | null)?.volume_l ?? null;
 }
@@ -93,18 +99,34 @@ async function scopeStage(tx: Executor, s: ScopeRef): Promise<SpeciesStage | nul
   return best;
 }
 
+/** The litres a log of `kind` on `s` is for, when none are given. */
+async function scopeLitres(tx: Executor, s: ScopeRef, kind: CareKind): Promise<number> {
+  // Feeding a pot or watering a jar doesn't fill the container: only a reservoir's volume, else last time's litres.
+  const own =
+    s.type !== "system"
+      ? null
+      : kind === "fertilize"
+        ? null
+        : kind === "change_water"
+          ? await reservoirLitres(tx, s.id)
+          : await systemLitres(tx, s.id);
+  return own ?? (await lastLitres(tx, s)) ?? 1;
+}
+
 /**
  * The amounts to prefill on a nutrient log: the nutrients and supplements of the scope's last nutrient-kind log
  * that had any (finished products left out), each at its dose for the stage × litres, else last time's amount.
- * A plant in a system gets its system's prefill, as a reservoir change logged on it would land there.
+ * The scope resolves like a log of `kind` would (default a reservoir change): a plant in a system gets its
+ * system's prefill for a reservoir kind, its own for fertilize or change water.
  */
 export async function suggestDose(
   tx: Executor,
   scope: { type: CareScope; id: string },
   litres?: number,
+  kind: CareKind = "reservoir_change",
 ): Promise<DoseSuggestion> {
-  const s = await resolveScope(tx, scope.type, scope.id, "reservoir_change");
-  const L = litres ?? (s.type === "system" ? await systemLitres(tx, s.id) : null) ?? (await lastLitres(tx, s)) ?? 1;
+  const s = await resolveScope(tx, scope.type, scope.id, kind);
+  const L = litres ?? (await scopeLitres(tx, s, kind));
   const stage = await scopeStage(tx, s);
 
   const fed = and(ofScope(s), nutrientKinds, inArray(product.productRole, FEEDS));

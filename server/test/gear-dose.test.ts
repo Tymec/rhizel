@@ -5,7 +5,7 @@ import { careApi } from "./careHelpers.js";
 import { makeTestApp, type TestApp } from "./helpers.js";
 
 let t: TestApp;
-const { api, ok, room, tote, plant, vessel } = careApi(() => t);
+const { api, ok, room, tote, pot, plant, vessel } = careApi(() => t);
 beforeAll(async () => {
   t = await makeTestApp({ species: true });
 });
@@ -121,6 +121,39 @@ describe("dose prefill", () => {
       201,
     );
     expect(await dose(`scope_type=vessel&scope_id=${v.id}`)).toMatchObject({ litres: 2, items: [{ amount: 4 }] });
+  });
+
+  it("a potted plant's fertilize gets its last set at its own last litres, never the pot's size", async () => {
+    const r = await room();
+    const potted = await pot(r);
+    const pl = await plant({ type: "site", id: potted.sites[0]!.id }, { stage: "vegetative" });
+    const feed = await product("Tomato feed");
+    const q = `scope_type=plant&scope_id=${pl.id}&kind=fertilize`;
+    // Nothing yet: 1 L, not the 5 L pot.
+    expect(await dose(q)).toEqual({ litres: 1, stage: "vegetative", items: [] });
+    await ok(
+      "POST",
+      "/api/maintenance",
+      {
+        scope_type: "plant",
+        scope_id: pl.id,
+        kind: "fertilize",
+        data: { litres: 2 },
+        uses: [{ product_id: feed.id, amount: 6 }],
+      },
+      201,
+    );
+    expect(await dose(q)).toMatchObject({ litres: 2, items: [{ product_id: feed.id, amount: 6, from: "last" }] });
+    // Without a kind it reads as a reservoir change, on the pot.
+    expect(await dose(`scope_type=plant&scope_id=${pl.id}`)).toMatchObject({ items: [] });
+  });
+
+  it("change water without a reservoir volume takes the last litres, not the container's", async () => {
+    const r = await room();
+    const potted = await pot(r);
+    expect(await dose(`scope_type=system&scope_id=${potted.id}&kind=change_water`)).toMatchObject({ litres: 1 });
+    expect(await dose(`scope_type=system&scope_id=${potted.id}&kind=fertilize`)).toMatchObject({ litres: 1 });
+    expect(await dose(`scope_type=system&scope_id=${potted.id}`)).toMatchObject({ litres: 5 });
   });
 
   it("an old row with litres as text doesn't break the prefill", async () => {

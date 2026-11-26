@@ -24,7 +24,7 @@ export type FindMatch = {
   name: string;
   /** Where it is ("Tote · Bedroom"), or a species' latin name. */
   where: string;
-  /** Set when it isn't in use any more: an ended plant, a retired system or vessel. */
+  /** Set when it isn't in use any more: an ended plant, a retired system, vessel or equipment, a finished product. */
   status?: string;
 };
 
@@ -156,12 +156,26 @@ async function candidates(db: Executor, kinds: Set<FindKind>): Promise<Candidate
     }
   }
   if (kinds.has("product")) {
-    for (const p of (await db.select().from(product)).filter((p) => !p.archivedAt))
-      out.push({ id: p.id, kind: "product", name: p.name, where: p.productRole.replace(/_/g, " "), names: [p.name] });
+    for (const p of await db.select().from(product))
+      out.push({
+        id: p.id,
+        kind: "product",
+        name: p.name,
+        where: p.productRole.replace(/_/g, " "),
+        names: [p.name],
+        ...(p.archivedAt && { status: "archived" }),
+      });
   }
   if (kinds.has("equipment")) {
-    for (const e of (await db.select().from(equipment)).filter((e) => e.status === "active"))
-      out.push({ id: e.id, kind: "equipment", name: e.name, where: roomName.get(e.locationId) ?? "", names: [e.name] });
+    for (const e of await db.select().from(equipment))
+      out.push({
+        id: e.id,
+        kind: "equipment",
+        name: e.name,
+        where: roomName.get(e.locationId) ?? "",
+        names: [e.name],
+        ...(e.status !== "active" && { status: e.status }),
+      });
   }
   if (kinds.has("species")) {
     for (const s of allSpecies) {
@@ -179,7 +193,7 @@ async function candidates(db: Executor, kinds: Set<FindKind>): Promise<Candidate
 }
 
 /**
- * Typo-tolerant lookup across plants, places and species: exact, prefix, word prefix, substring, then one
+ * Typo-tolerant lookup across plants, places, species, packets, nodes, products and equipment: exact, prefix, word prefix, substring, then one
  * letter off. Best first; everything that ties with the last one kept is returned too (two rooms called
  * "Bedroom" both come back, so the assistant asks which).
  */

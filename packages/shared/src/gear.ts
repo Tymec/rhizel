@@ -38,7 +38,8 @@ export const ROLES_FOR: Record<"nutrient_care" | "ph" | "clean" | "treat" | "med
   treat: ["pest"],
   medium: ["medium"],
 };
-export const NUTRIENT_CARE_KINDS: readonly CareKind[] = ["reservoir_change", "top_up", "fertilize", "change_water"];
+const DOSE_KINDS = ["reservoir_change", "top_up", "fertilize", "change_water"] as const satisfies readonly CareKind[];
+export const NUTRIENT_CARE_KINDS: readonly CareKind[] = DOSE_KINDS;
 
 /** Amounts are kept in the small unit: ml for ml|l, g for g|kg, pcs for pcs. */
 export const smallUnit = (u: ProductUnit): "ml" | "g" | "pcs" =>
@@ -167,9 +168,14 @@ export const EQUIPMENT_MESSAGES = {
   servePlantUnplaced: "That plant isn't placed anywhere, so it has no room",
 } as const;
 
-/** Replace the products used on one log. */
+/** Replace the products used on one log. `litres` goes on a care log's data (one-tap kinds have no sheet for it). */
 export const UseSetSchema = z
-  .object({ maintenance_id: z.uuid().optional(), treatment_id: z.uuid().optional(), uses: UsesSchema })
+  .object({
+    maintenance_id: z.uuid().optional(),
+    treatment_id: z.uuid().optional(),
+    uses: UsesSchema,
+    litres: z.number().positive().max(10000).optional(),
+  })
   .refine((v) => (v.maintenance_id === undefined) !== (v.treatment_id === undefined), {
     message: "Give exactly one of maintenance_id or treatment_id",
   });
@@ -193,12 +199,16 @@ export const UseQuerySchema = z.object({
 });
 export type UseQuery = z.infer<typeof UseQuerySchema>;
 
-/** The dose prefill for a care scope; `litres` overrides the reservoir's volume. */
+/**
+ * The dose prefill for a care scope; `litres` overrides the scope's own. `kind` (default reservoir_change) picks the
+ * scope like the log would: fertilize or change water on a plant stays on the plant.
+ */
 export const DoseQuerySchema = z.object({
   // CARE_SCOPES, spelled out: care.ts imports this file, so a value import back would be circular.
   scope_type: z.enum(["system", "vessel", "plant"] as const satisfies readonly CareScope[]),
   scope_id: z.uuid(),
   litres: z.coerce.number().positive().max(10000).optional(),
+  kind: z.enum(DOSE_KINDS).optional(),
 });
 
 export type ContainerView = { id: string; size: number; opened_on: string };
