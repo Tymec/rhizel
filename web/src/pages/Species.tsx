@@ -9,7 +9,7 @@ import {
   type Species,
   SpeciesSchema,
 } from "@rhizel/shared";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 import { useDeleteMarketPrice, useMarketPrices, useSetMarketPrice } from "../api/costQueries";
 import { type SpeciesView, useSaveSpecies, useSpecies, useSpeciesList } from "../api/queries";
@@ -173,8 +173,15 @@ function MarketPriceCard({ speciesId, name }: { speciesId: string; name: string 
   const kgValue = parse(kg);
   const pieceValue = parse(piece);
   const done = { onError: () => toast.show(strings.costs.price.notSaved) };
+  // A blur while a save is on its way queues one more save, run with the boxes as they are once it settles.
+  const [queued, setQueued] = useState(false);
+  const busy = set.isPending || del.isPending;
   const save = () => {
-    if (!prices.data || set.isPending || del.isPending) return;
+    if (!prices.data) return;
+    if (busy) {
+      setQueued(true);
+      return;
+    }
     // A box that doesn't hold a price yet (half-typed) keeps the saved one.
     const k = bad(kgValue) ? savedKg : (kgValue ?? null);
     const p = bad(pieceValue) ? savedPiece : (pieceValue ?? null);
@@ -190,6 +197,13 @@ function MarketPriceCard({ speciesId, name }: { speciesId: string; name: string 
     }
     set.mutate({ from_on: today, ...(k !== null ? { per_kg: k } : {}), ...(p !== null ? { per_piece: p } : {}) }, done);
   };
+  const saveNow = useRef(save);
+  saveNow.current = save;
+  useEffect(() => {
+    if (!queued || busy) return;
+    setQueued(false);
+    saveNow.current();
+  }, [queued, busy]);
   const unit = (v: number | null, of: (s: string) => string) => (v == null ? null : of(formatUnitPrice(v, currency)));
   return (
     <div className="card stack-tight">

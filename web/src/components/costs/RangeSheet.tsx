@@ -1,7 +1,8 @@
-import { type RangePreset, rangeFor, todayIn } from "@rhizel/shared";
+import { type RangePreset, rangeFor } from "@rhizel/shared";
 import { useState } from "react";
 import type { CostRange } from "../../api/costQueries";
 import { strings } from "../../strings";
+import { useToday } from "../care/careWords";
 import { DateField } from "../DateField";
 import { Sheet } from "../Sheet";
 import { detailOf } from "./rangeWords";
@@ -25,10 +26,11 @@ export function RangeSheet({
   onPick: (r: CostRange) => void;
   onClose: () => void;
 }) {
-  const today = todayIn();
+  // The grower's today (Settings timezone), like the server's ranges.
+  const today = useToday();
   const detail = (p: RangePreset) => {
     const r = rangeFor(p, today);
-    return detailOf(p, r.from, r.to);
+    return detailOf(p, r.from, r.to, { picker: true });
   };
   const [custom, setCustom] = useState(range === "custom");
   const [f, setF] = useState(from ?? `${today.slice(0, 7)}-01`);

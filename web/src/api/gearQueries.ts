@@ -1,5 +1,6 @@
 import type {
   CareKind,
+  ContainerPriceInput,
   DoseSuggestion,
   EquipmentInput,
   EquipmentPatch,
@@ -49,16 +50,17 @@ export const useProduct = (id: string) =>
     enabled: id !== "",
   });
 
-/** A product change can change what the logs show, and the other way round: uses and the timelines refetch too. */
+/**
+ * A product change can change what the logs show, and the other way round: uses and the timelines refetch too. A
+ * container's price (or a new one's) moves the money, the purchases and what is left to open.
+ */
 function useChangeProducts<I, O>(fn: (input: I) => Promise<O>) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: fn,
     onSettled: () => {
-      void qc.invalidateQueries({ queryKey: ["products"] });
-      void qc.invalidateQueries({ queryKey: ["uses"] });
-      // Doses and archive state feed the prefill.
-      void qc.invalidateQueries({ queryKey: ["dose"] });
+      for (const k of ["products", "uses", "dose", "costs", "purchases", "prices", "plants", "systems", "vessels"])
+        void qc.invalidateQueries({ queryKey: [k] });
     },
   });
 }
@@ -70,6 +72,11 @@ export const usePatchProduct = (id: string) =>
 export const useOpenContainer = (id: string) =>
   useChangeProducts((c: ProductContainerInput) =>
     apiFetch<ProductView>(`/api/products/${id}/containers`, { method: "POST", json: c }),
+  );
+/** Sets or changes one container's price: a purchase line, a typed price, or null for none. */
+export const useSetContainerPrice = (id: string, containerId: string) =>
+  useChangeProducts((c: ContainerPriceInput) =>
+    apiFetch<ProductView>(`/api/products/${id}/containers/${containerId}`, { method: "PATCH", json: c }),
   );
 export const useArchiveProduct = (id: string) =>
   useChangeProducts(() => apiFetch<ProductView>(`/api/products/${id}/archive`, { method: "POST" }));
@@ -89,7 +96,8 @@ function useChangeEquipment<I, O>(fn: (input: I) => Promise<O>) {
   return useMutation({
     mutationFn: fn,
     onSettled: () => {
-      void qc.invalidateQueries({ queryKey: ["equipment"] });
+      // Watts, hours, what it serves, its room or its price move the electricity and the money cards.
+      for (const k of ["equipment", "costs", "prices", "purchases"]) void qc.invalidateQueries({ queryKey: [k] });
     },
   });
 }

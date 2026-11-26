@@ -1,8 +1,9 @@
 import { screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { BottomNav } from "../src/components/BottomNav";
+import { detailOf } from "../src/components/costs/rangeWords";
 import { SideNav } from "../src/components/SideNav";
-import { formatMoney, parseMoney, useCurrency } from "../src/money";
+import { formatMoney, formatUnitPrice, parseMoney, useCurrency } from "../src/money";
 import { mockApi, renderAt } from "./render";
 
 const plain = (s: string) => s.replace(/[\s\u00a0\u202f]/g, " ");
@@ -13,6 +14,30 @@ describe("formatMoney", () => {
   it("formats minor units for the locale (spaces normalised: Intl uses a no-break space)", () => {
     expect(plain(formatMoney(18640, "PLN", "pl-PL"))).toBe("186,40 zł");
     expect(plain(formatMoney(0, "EUR", "en-US"))).toBe("€0.00");
+  });
+});
+
+describe("formatUnitPrice", () => {
+  it("drops the decimals of a whole price, keeps 2, and shows up to 4", () => {
+    expect(plain(formatUnitPrice(40, "PLN", "pl-PL"))).toBe("40 zł");
+    expect(plain(formatUnitPrice(1.1, "PLN", "pl-PL"))).toBe("1,10 zł");
+    expect(plain(formatUnitPrice(0.6543, "PLN", "pl-PL"))).toBe("0,6543 zł");
+    expect(plain(formatUnitPrice(0.65432, "PLN", "pl-PL"))).toBe("0,6543 zł");
+  });
+});
+
+describe("range words", () => {
+  it("the range sheet's details, as on board PhoneRange", () => {
+    const picker = { picker: true };
+    expect(detailOf("this_month", "2026-11-01", "2026-11-26", picker)).toBe("1–26 Nov");
+    expect(detailOf("last_month", "2026-10-01", "2026-10-31", picker)).toBe("October");
+    expect(detailOf("last_12_months", "2025-12-01", "2026-11-26", picker)).toBe("Dec 2025 – Nov");
+    expect(detailOf("this_year", "2026-01-01", "2026-11-26", picker)).toBe("2026");
+    expect(detailOf("all", null, "2026-11-26", picker)).toBe("");
+  });
+
+  it("the pill names this month", () => {
+    expect(detailOf("this_month", "2026-11-01", "2026-11-26")).toBe("November");
   });
 });
 

@@ -19,6 +19,7 @@ import {
   speciesHarvestable,
   splitShares,
 } from "../src/costs.js";
+import { containerWord } from "../src/gear.js";
 
 const id = "7b0f3a52-4c1e-4b8e-9a52-0d8f1f6a2c11";
 
@@ -127,6 +128,17 @@ describe("badge numbers", () => {
     expect(speciesHarvestable({ stages: ["seedling", "fruiting"], icon: "cactus" })).toBe(true);
     expect(speciesHarvestable({ stages: ["growing"], icon: "herb" })).toBe(true);
     expect(speciesHarvestable({ stages: ["growing"], icon: "foliage" })).toBe(false);
+  });
+});
+
+describe("containerWord", () => {
+  it("goes by the product's role first, then its unit", () => {
+    expect(containerWord("medium", "l")).toBe("bag");
+    expect(containerWord("nutrient", "g")).toBe("bottle");
+    expect(containerWord("pest", "pcs")).toBe("bottle");
+    expect(containerWord("other", "pcs")).toBe("pack");
+    expect(containerWord("other", "kg")).toBe("bag");
+    expect(containerWord("other", "ml")).toBe("bottle");
   });
 });
 

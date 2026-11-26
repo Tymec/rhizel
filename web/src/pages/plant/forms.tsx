@@ -404,7 +404,7 @@ export function DetailsForm({ p, onDone }: { p: PlantView; onDone: () => void })
             onChange={(acquired) => set({ ...d, acquired })}
           />
           <ParentPicker value={d.parentId} exclude={p.id} onChange={(parentId) => set({ ...d, parentId })} />
-          {bought && <PriceBox value={price.text} onChange={price.setText} />}
+          {bought && <PriceBox value={price.text} onChange={price.setText} disabled={!price.ready} />}
         </>
       )}
     />

@@ -22,10 +22,13 @@ export function LineEditor({
   line,
   onChange,
   currency,
+  focusWhat = false,
 }: {
   line: DraftLine;
   onChange: (l: DraftLine) => void;
   currency: string;
+  /** A new, blank line: its What box takes the focus. */
+  focusWhat?: boolean;
 }) {
   const setKind = (kind: LineKind) => {
     if (kind === line.kind) return;
@@ -35,7 +38,12 @@ export function LineEditor({
   return (
     <>
       <div className="purchase-two">
-        <TextField label={P.what} value={line.what} onChange={(what) => onChange({ ...line, what })} />
+        <TextField
+          label={P.what}
+          value={line.what}
+          focusFirst={focusWhat}
+          onChange={(what) => onChange({ ...line, what })}
+        />
         <TextField
           label={P.amount}
           inputMode="decimal"
@@ -82,7 +90,7 @@ function SplitEditor({
   const options = useTargetOptions();
   const [picking, setPicking] = useState(false);
   const state = lineState(line);
-  const subOf = (type: string, id: string) => options.find((o) => o.type === type && o.id === id)?.sub ?? "";
+  const roomOf = (type: string, id: string) => options.find((o) => o.type === type && o.id === id)?.room ?? "";
   const setMode = (mode: SplitMode) =>
     onChange({ ...line, mode, targets: line.targets.map((t) => ({ ...t, typed: typedFor(mode) })) });
   const labels = wide ? P.splitsShort : P.splits;
@@ -101,7 +109,8 @@ function SplitEditor({
       {line.targets.length > 0 && (
         <div className="share-rows">
           {line.targets.map((t, i) => {
-            const sub = subOf(t.type, t.id);
+            // Its room (board PhoneSplit: "Living room"); a room says nothing more.
+            const sub = t.type === "room" ? "" : t.room || roomOf(t.type, t.id);
             return (
               <div key={`${t.type}:${t.id}`} className="share-row">
                 <span className="share-name">
@@ -161,7 +170,10 @@ function SplitEditor({
         onPick={(o) =>
           onChange({
             ...line,
-            targets: [...line.targets, { type: o.type, id: o.id, name: o.name, typed: typedFor(line.mode) }],
+            targets: [
+              ...line.targets,
+              { type: o.type, id: o.id, name: o.name, room: o.room, typed: typedFor(line.mode) },
+            ],
           })
         }
       />
@@ -185,7 +197,7 @@ function ShelfEditor({ line, onChange }: { line: DraftLine; onChange: (l: DraftL
         <ProductPicker
           products={products.data ?? []}
           roles={[]}
-          onPick={(p) => onChange({ ...line, link: { id: p.id, name: p.name, unit: p.unit } })}
+          onPick={(p) => onChange({ ...line, link: { id: p.id, name: p.name, unit: p.unit, role: p.product_role } })}
         />
       )}
       <NumberField label={P.howMany} value={line.quantity} onChange={(quantity) => onChange({ ...line, quantity })} />

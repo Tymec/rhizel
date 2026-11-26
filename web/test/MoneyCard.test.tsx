@@ -97,6 +97,21 @@ describe("MoneyCard, plant", () => {
     expect(screen.queryByRole("region", { name: strings.plant.harvests })).toBeNull();
   });
 
+  it("the seeds part always says how many plants made it, even one", async () => {
+    plantCard({
+      ...BASIL_MONEY,
+      parts: [
+        {
+          part: "seeds",
+          minor: 55,
+          detail: { names: [], more: 0, via: null, batches: [{ sown_on: "2026-08-12", plants: 1 }] },
+        },
+      ],
+    });
+    const [seeds] = await screen.findAllByTestId("money-part");
+    expect(plain(seeds!.textContent)).toContain(`Batch ${shortDay("2026-08-12")} · 1 of 1 plants that made it`);
+  });
+
   it("shows nothing for a plant with no money", async () => {
     const view = plantCard({ ...BASIL_MONEY, lifetime_minor: 0, gave_back_minor: 0, parts: [], badge: null });
     await waitFor(() =>
@@ -196,7 +211,7 @@ describe("MoneyCard, place", () => {
     expect(plain(card.textContent)).not.toContain("on its");
   });
 
-  it("a vessel's batches count; nothing when no plants and no batches", async () => {
+  it("a vessel's batches count, and plants and batches together read as one list", async () => {
     place({ month_minor: 900, passed_on: { month_minor: 900, lifetime_minor: 900, plants: 0, batches: 1 } });
     expect(plain((await screen.findByRole("region", { name: M.title })).textContent)).toContain(
       "All of it is on its 1 batch.",

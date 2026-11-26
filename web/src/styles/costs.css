@@ -54,6 +54,21 @@
 }
 .costs-add {
   margin-left: auto;
+  width: auto;
+  min-height: 42px;
+  padding: 0 18px;
+  border-radius: 12px;
+  font-size: 15px;
+}
+.cost-pwhat {
+  display: grid;
+  min-width: 0;
+}
+.cost-clip {
+  display: inline-flex;
+  margin-left: 6px;
+  color: var(--muted);
+  vertical-align: -2px;
 }
 .costs-tot {
   display: grid;
@@ -136,8 +151,8 @@
   margin: 8px 0 0;
   padding: 10px 12px;
   border-radius: 12px;
-  background: var(--warn-bg, #f6efe3);
-  color: var(--warn, #6b4a12);
+  background: var(--warn-bg);
+  color: var(--warn);
   font-size: 13px;
   font-weight: 600;
 }
@@ -177,7 +192,7 @@
   text-align: left;
 }
 .range-opt[aria-pressed="true"] {
-  background: var(--accent-soft, #e3eee7);
+  background: var(--soft);
   color: var(--accent);
   font-weight: 800;
 }
@@ -198,6 +213,31 @@
   gap: 12px;
 }
 /* The purchase sheet (phone: full height) and dialog (wide), and the line editor. */
+@media (min-width: 900px) {
+  /* The dialog keeps its head and footer; the body scrolls inside its max-height (900 px tall screens). */
+  .dialog:has(> .purchase-body) {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .dialog > .purchase-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    margin: 0 -26px;
+    padding: 0 26px 4px;
+  }
+}
+/* The line sheet (phone): Remove line and Done always in view. */
+@media (max-width: 899px) {
+  .sheet:has(> .sheet-foot > .purchase-line-acts) > .sheet-foot {
+    position: sticky;
+    bottom: calc(-22px - env(safe-area-inset-bottom));
+    padding: 12px 0 calc(6px + env(safe-area-inset-bottom));
+    background: var(--surface);
+    border-top: 1px solid var(--border);
+  }
+}
 @media (max-width: 899px) {
   .sheet:has(> .purchase-phone) {
     top: 0;
@@ -253,6 +293,24 @@
   object-fit: cover;
   background: var(--surface-2);
 }
+.receipt-open {
+  padding: 0;
+  border: 0;
+  background: none;
+  border-radius: 10px;
+  cursor: pointer;
+}
+.receipt-open .receipt-thumb {
+  display: block;
+}
+.receipt-full {
+  display: block;
+  width: 100%;
+  max-height: 70dvh;
+  object-fit: contain;
+  border-radius: 12px;
+  background: var(--surface-2);
+}
 .receipt-add {
   display: flex;
   align-items: center;
@@ -301,7 +359,7 @@
   min-height: 28px;
   padding: 0 10px;
   border-radius: 999px;
-  background: var(--accent-soft, #e3eee7);
+  background: var(--soft);
   color: var(--accent);
   font-size: 13px;
   font-weight: 700;
@@ -360,7 +418,7 @@
   text-align: right;
 }
 .purchase-table tr.sel td {
-  background: var(--accent-soft, #f2f7f3);
+  background: var(--soft);
 }
 .purchase-pick {
   border: 0;
@@ -401,7 +459,7 @@
   gap: 10px;
 }
 .purchase-remove {
-  color: var(--danger, #b3261e);
+  color: var(--danger);
 }
 .share-rows {
   display: grid;
@@ -450,7 +508,7 @@
   display: block;
   font-size: 12px;
   font-weight: 700;
-  color: var(--warn, #6b4a12);
+  color: var(--warn);
 }
 
 /* Its price (opened a new one): one radio row per choice, the amount on the right. */
@@ -517,6 +575,19 @@
 .money-now dd {
   margin: 0;
   font-weight: 700;
+}
+/* The price in force, shown in a box like the field it was typed in (board PhoneSettings); never wraps. */
+.money-box {
+  display: flex;
+  align-items: center;
+  min-height: 46px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .money-history {
   list-style: none;

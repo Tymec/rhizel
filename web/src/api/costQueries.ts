@@ -6,7 +6,6 @@ import type {
   MarketPriceInput,
   PriceInput,
   PurchaseInput,
-  PurchaseListItem,
   PurchasePatch,
   PurchaseView,
   ScopeMoney,
@@ -33,7 +32,6 @@ export type PriceLink = { type: Exclude<LinkType, "product">; id: string };
 const ck = {
   costs: (r: CostRange) => ["costs", "summary", r] as const,
   scope: (s: ScopeQuery) => ["costs", "scope", s.type, s.id] as const,
-  purchases: (r: CostRange) => ["purchases", "list", r] as const,
   purchase: (id: string) => ["purchases", "one", id] as const,
   price: (l: PriceLink) => ["prices", l.type, l.id] as const,
   unopened: (id: string) => ["prices", "unopened", id] as const,
@@ -41,11 +39,12 @@ const ck = {
   market: (speciesId: string) => ["market-prices", speciesId] as const,
 };
 
-/** Any money change can move the totals, timelines and the value shown on harvests. */
+/**
+ * Any money change can move the totals, the timelines' costs and the value shown on harvests (the timelines and
+ * harvests live under ["plants"], ["systems"] and ["vessels"]).
+ */
 function invalidateMoney(qc: QueryClient) {
-  void qc.invalidateQueries({ queryKey: ["costs"] });
-  void qc.invalidateQueries({ queryKey: ["timeline"] });
-  void qc.invalidateQueries({ queryKey: ["harvests"] });
+  for (const k of ["costs", "plants", "systems", "vessels"]) void qc.invalidateQueries({ queryKey: [k] });
 }
 
 const rangeQs = (r: CostRange) => qs({ preset: r.preset, from: r.from, to: r.to });
@@ -59,11 +58,6 @@ export const useScopeMoney = (scope: ScopeQuery) =>
     enabled: scope.id !== "",
   });
 
-export const usePurchases = (range: CostRange) =>
-  useQuery({
-    queryKey: ck.purchases(range),
-    queryFn: () => apiFetch<PurchaseListItem[]>(`/api/purchases${rangeQs(range)}`),
-  });
 export const usePurchase = (id: string) =>
   useQuery({
     queryKey: ck.purchase(id),
@@ -94,6 +88,14 @@ export const usePatchPurchase = (id: string) =>
   );
 export const useDeletePurchase = (id: string) =>
   useChangePurchases(() => apiFetch<{ deleted: true }>(`/api/purchases/${id}`, { method: "DELETE" }));
+/** Removes one receipt photo from a purchase. */
+export function useDeleteReceipt() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (photoId: string) => apiFetch<void>(`/api/photos/${photoId}`, { method: "DELETE" }),
+    onSettled: () => void qc.invalidateQueries({ queryKey: ["purchases"] }),
+  });
+}
 
 export const usePrice = (link: PriceLink) =>
   useQuery({

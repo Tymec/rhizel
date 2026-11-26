@@ -1,6 +1,8 @@
 import {
+  containerWord,
   type LineView,
   type LinkType,
+  type ProductRole,
   type ProductUnit,
   type PurchaseInput,
   type PurchaseLineInput,
@@ -10,7 +12,7 @@ import {
   type SplitMode,
   splitShares,
 } from "@rhizel/shared";
-import { formatMoney, parseMoney } from "../../money";
+import { browserLocale, formatMoney, moneyInput, parseMoney } from "../../money";
 import { strings } from "../../strings";
 
 const P = strings.costs.purchases;
@@ -32,7 +34,8 @@ const KIND_OF: Record<LinkType, Linked> = {
   plant: "plant",
 };
 
-export type DraftTarget = { type: ShareTarget; id: string; name: string; typed: string };
+/** `room`: the room it is in, shown under its name in the split. */
+export type DraftTarget = { type: ShareTarget; id: string; name: string; room?: string; typed: string };
 export type DraftLine = {
   /** Stable React key; `id` is the server's, for lines that exist. */
   key: string;
@@ -43,13 +46,12 @@ export type DraftLine = {
   kind: LineKind;
   mode: SplitMode;
   targets: DraftTarget[];
-  /** `unit` is the product's, for a shelf line (it picks the word: bags, bottles, packs). */
-  link: { id: string; name: string; unit?: ProductUnit } | null;
+  /** `role` and `unit` are the product's, for a shelf line (they pick the word: bags, bottles, packs). */
+  link: { id: string; name: string; unit?: ProductUnit; role?: ProductRole } | null;
   quantity: string;
 };
 export type Draft = { bought_on: string; shop: string; note: string; lines: DraftLine[] };
 
-const locale = () => (typeof navigator === "undefined" ? "en-US" : navigator.language) || "en-US";
 let keys = 0;
 const newKey = () => `line-${++keys}`;
 
@@ -63,15 +65,13 @@ export const blankLine = (): DraftLine => ({
   link: null,
   quantity: "1",
 });
-export const blankDraft = (today: string): Draft => ({ bought_on: today, shop: "", note: "", lines: [] });
+/** A new purchase starts with one blank line, ready to type into. */
+export const blankDraft = (today: string): Draft => ({ bought_on: today, shop: "", note: "", lines: [blankLine()] });
 
 /** 5400 → "54,00" (no sign, no grouping), for a box to edit. */
-export const moneyText = (minor: number) =>
-  new Intl.NumberFormat(locale(), { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: false }).format(
-    minor / 100,
-  );
+export const moneyText = (minor: number) => moneyInput(minor, browserLocale());
 const numberText = (n: number) =>
-  new Intl.NumberFormat(locale(), { useGrouping: false, maximumFractionDigits: 4 }).format(n);
+  new Intl.NumberFormat(browserLocale(), { useGrouping: false, maximumFractionDigits: 4 }).format(n);
 
 /** What a target box holds when the split mode changes to `mode`. */
 export const typedFor = (mode: SplitMode) => (mode === "ratio" ? "1" : "");
@@ -89,6 +89,7 @@ function lineFromView(l: LineView): DraftLine {
       type: t.type,
       id: t.id,
       name: t.name,
+      room: t.room ?? "",
       typed:
         split?.mode === "even" || t.typed === null
           ? typedFor(split?.mode ?? "even")
@@ -111,7 +112,7 @@ export const draftFromView = (v: PurchaseView): Draft => ({
 /** "", "2", "1,5" → a number; junk → NaN (the split then fails). An empty box counts as 0. */
 const typedNumber = (mode: SplitMode, s: string): number => {
   if (s.trim() === "") return 0;
-  if (mode === "amount") return parseMoney(s, locale()) ?? Number.NaN;
+  if (mode === "amount") return parseMoney(s, browserLocale()) ?? Number.NaN;
   const t = s.trim().replace(",", ".");
   return /^\d+(\.\d+)?$/.test(t) ? Number(t) : Number.NaN;
 };
@@ -128,7 +129,7 @@ export type LineState = {
 };
 
 export function lineState(l: DraftLine): LineState {
-  const amountMinor = l.amount.trim() === "" ? null : parseMoney(l.amount, locale());
+  const amountMinor = l.amount.trim() === "" ? null : parseMoney(l.amount, browserLocale());
   let shares: number[] | null = null;
   let splitError: string | null = null;
   if (l.kind === "targets" && l.targets.length > 0) {
@@ -190,12 +191,15 @@ export function namesText(names: string[]): string {
 
 /**
  * The tag under a line: "For Monstera A, B, C · 2 : 1 : 1" (wide: without "For"), "Shelf: Soil · 1 bag", "General".
- * `unitOf` finds a shelf product's unit for lines loaded from the server.
+ * `productOf` finds a shelf product's role and unit for lines loaded from the server.
  */
 export function lineTag(
   l: DraftLine,
   currency: string,
-  { wide = false, unitOf }: { wide?: boolean; unitOf?: (productId: string) => ProductUnit | undefined } = {},
+  {
+    wide = false,
+    productOf,
+  }: { wide?: boolean; productOf?: (productId: string) => { role: ProductRole; unit: ProductUnit } | undefined } = {},
 ): { text: string; general: boolean } {
   if (l.kind === "general") return { text: P.general, general: true };
   if (l.kind === "targets") {
@@ -213,11 +217,14 @@ export function lineTag(
     return { text: wide ? P.targetsTag(names, how) : P.forTargets(names, how), general: false };
   }
   if (!l.link) return { text: P.for[l.kind], general: false };
-  if (l.kind === "shelf")
-    return {
-      text: P.shelfLine(l.link.name, P.container(quantityOf(l.quantity) || 1, l.link.unit ?? unitOf?.(l.link.id))),
-      general: false,
-    };
+  if (l.kind === "shelf") {
+    const known = productOf?.(l.link.id);
+    const unit = l.link.unit ?? known?.unit;
+    const role = l.link.role ?? known?.role;
+    // Unknown product: packs.
+    const word = unit ? containerWord(role ?? "other", unit) : "pack";
+    return { text: P.shelfLine(l.link.name, P.container(quantityOf(l.quantity) || 1, word)), general: false };
+  }
   return { text: `${P.for[l.kind]}: ${l.link.name}`, general: false };
 }
 

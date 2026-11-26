@@ -468,7 +468,7 @@ describe("Plant money card", () => {
     expect(within(card).getByText("Behind on rent · 44 %")).toBeInTheDocument();
   });
 
-  it.each([false, true])("one Harvests card carries the values and the average price (wide: %s)", async (wide) => {
+  it.each([false, true])("one Harvests card: values on the phone, the money panel on wide (wide: %s)", async (wide) => {
     vi.spyOn(navigator, "language", "get").mockReturnValue("pl-PL");
     setWide(wide);
     const h = (id: string, time: string, g: number, v: number) => ({
@@ -498,6 +498,13 @@ describe("Plant money card", () => {
     const regions = await screen.findAllByRole("region", { name: strings.plant.harvests });
     expect(regions).toHaveLength(1);
     const card = regions[0]!;
+    if (wide) {
+      // The wide page leaves the values to the money panel's Harvests line.
+      const panel = screen.getByRole("region", { name: strings.costs.money.moneySoFar });
+      await waitFor(() => expect(within(panel).getByTestId("money-harvests")).toBeInTheDocument());
+      expect(within(card).queryByTestId("harvest-values")).toBeNull();
+      return;
+    }
     await waitFor(() => expect(plainText(card.textContent)).toContain(`${shortDay("2026-11-20T10:00:00Z")} · 50 g`));
     expect(plainText(card.textContent)).toContain("2,00 zł");
     expect(plainText(card.textContent)).toContain("Valued at 40 zł/kg (habanero, average price).");

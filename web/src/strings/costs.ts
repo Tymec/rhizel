@@ -12,7 +12,6 @@ export const costs = {
     /** "This month · November" */
     rangeTitle: (range: string, detail: string) => `${range} · ${detail}`,
     boughtElectricity: (bought: string, electricity: string) => `Bought ${bought} · Electricity ${electricity}`,
-    grownLine: (grown: string) => `Grown ${grown}`,
     whereItWent: "Where it went",
     byKind: "By kind",
     byRoom: "By room",
@@ -62,7 +61,6 @@ export const costs = {
       day: "Day",
       shop: "Shop",
       receipt: "Receipt",
-      photo: "Photo",
       addPhoto: "+ Photo",
       whatYouBought: "What you bought",
       what: "What",
@@ -81,6 +79,11 @@ export const costs = {
       /** "14 Nov · 6 lines · Monstera A, B, C · Shelf" */
       listLine: (day: string, rest: string) => `${day} · ${rest}`,
       lines: (n: number) => `${n} ${n === 1 ? "line" : "lines"}`,
+      /** Where a purchase's lines went: "Monstera A, B, C · Shelf · General", "3 seed packets". */
+      packets: (n: number) => `${n} seed ${n === 1 ? "packet" : "packets"}`,
+      whereShelf: "Shelf",
+      whereEquipment: "Equipment",
+      whereGeneral: "General",
       withReceipt: "· receipt",
       for: {
         targets: "For plants or places",
@@ -114,11 +117,8 @@ export const costs = {
       removeTarget: (name: string) => `Remove ${name}`,
       needsTarget: "Add at least one plant, system, room or batch.",
       howMany: "How many",
-      /** "1 bag", "2 bottles", "3 packs": the word follows the product's unit (unknown → packs). */
-      container: (n: number, unit?: string) => {
-        const word = unit === "ml" || unit === "l" ? "bottle" : unit === "g" || unit === "kg" ? "bag" : "pack";
-        return `${n} ${word}${n === 1 ? "" : "s"}`;
-      },
+      /** "1 bag", "2 bottles", "3 packs" (the word from containerWord: the product's role, else its unit). */
+      container: (n: number, word: "bottle" | "bag" | "pack") => `${n} ${word}${n === 1 ? "" : "s"}`,
       /** The wide table's tag, without "For": "Monstera A, B, C · 2 : 1 : 1". */
       targetsTag: (names: string, how: string) => `${names} · ${how}`,
       unfinished: "Not finished yet",
@@ -126,6 +126,9 @@ export const costs = {
       pick: { packet: "Seed packet", equipment: "Equipment", plant: "Plant" },
       choose: "Choose…",
       addReceipt: "Add a receipt photo",
+      openReceipt: "Open the receipt",
+      removeReceipt: "Remove receipt",
+      removeReceiptAsk: "Remove this receipt photo? It can't be undone.",
       receiptUploading: "Uploading the receipt…",
       delete: "Delete purchase",
       deleteAsk: "Delete this purchase? Its lines and receipts go too.",
@@ -174,14 +177,17 @@ export const costs = {
       /** "Batch 12 Aug" (phone, then batchShare); "batch 12 Aug, 1 of 2 plants" (wide). */
       batch: (day: string) => `Batch ${day}`,
       batchShort: (day: string, n: number, of: number) =>
-        of > 1 ? `batch ${day}, ${n} of ${of} plants` : `batch ${day}`,
+        of >= 1 ? `batch ${day}, ${n} of ${of} plants` : `batch ${day}`,
       /** On a plant's history, care logged on its system or vessel: "· its share". */
       itsShareTag: "its share",
       seeInCosts: "See in Costs",
       change: "Change",
+      /** The equipment card's heading on a system or vessel: "Equipment serving it". */
       serving: "serving it",
-      equipment: "Equipment",
+      /** "10,30 zł this month" beside a piece of equipment. */
       thisMonthSuffix: (amount: string) => `${amount} this month`,
+      /** "shared with DWC tote B" */
+      sharedWith: (names: readonly string[]) => `shared with ${names.join(", ")}`,
     },
     harvests: {
       /** "Valued at 40 zł/kg (basil, average price)." */
@@ -197,12 +203,15 @@ export const costs = {
       none: "No price",
       type: "Type a price",
       unopened: "The next one you bought, not opened yet",
-      opened: "Opened a new one",
       addsPurchase: "Adds a purchase for it",
       freeUses: "Uses from it cost nothing",
-      /** "Each use of this bottle costs its share: 40 ml of 5 l = 0,71 zł." */
-      eachUse: (use: string, size: string, cost: string) =>
-        `Each use of this bottle costs its share: ${use} of ${size} = ${cost}.`,
+      /** "Each use of this bottle costs its share: 40 ml of 5 l = 0,71 zł." (bag, pack by the product) */
+      eachUse: (word: string, use: string, size: string, cost: string) =>
+        `Each use of this ${word} costs its share: ${use} of ${size} = ${cost}.`,
+      /** The product page: "Its price 89,00 zł · Grow shop, 9 Nov", or "No price". */
+      onShelf: (amount: string, from: string) => `${amount} · ${from}`,
+      /** The sheet for the one on the shelf: "This bottle's price". */
+      thisOne: (word: string) => `This ${word}'s price`,
       /** The Price field on a packet, equipment and a bought plant. */
       label: "Price",
       typed: "Price",
@@ -221,7 +230,6 @@ export const costs = {
       before: (day: string) => `Before ${day}`,
       newPriceFrom: "New price from…",
       keepsOld: "Older months keep the price they had.",
-      onSpeciesPage: "On a species page",
       savePrice: "Save price",
     },
     market: {
@@ -244,6 +252,5 @@ export const costs = {
       landlord: "Landlord",
       good_looks: "Paid in good looks",
     },
-    nothingToHarvest: "nothing to harvest",
   },
 } as const;

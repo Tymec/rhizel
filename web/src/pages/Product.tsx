@@ -1,16 +1,17 @@
-import { type ProductDetail, smallUnit, type UseView } from "@rhizel/shared";
+import { containerWord, type ProductDetail, smallUnit, type UseView } from "@rhizel/shared";
 import { useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import { useArchiveProduct, useDeleteProduct, useDeleteUse, useProduct, useRestoreProduct } from "../api/gearQueries";
 import { useSingleFlight } from "../api/singleFlight";
 import { kindLabel, shortDay } from "../components/care/careWords";
-import { OpenContainerSheet } from "../components/gear/OpenContainerSheet";
+import { ContainerPriceSheet, OpenContainerSheet } from "../components/gear/OpenContainerSheet";
 import { ProductForm } from "../components/gear/ProductForm";
 import { Icon } from "../components/icons";
 import { Card, GroupHeader, PageTitle, TopBar } from "../components/kit";
 import { errorText } from "../components/SaveForm";
 import { Sheet } from "../components/Sheet";
 import { Skeleton } from "../components/Skeleton";
+import { formatMoney, useShownCurrency } from "../money";
 import { useOnline } from "../offline/online";
 import { strings } from "../strings";
 import { useWide } from "../useWide";
@@ -18,7 +19,8 @@ import { useWide } from "../useWide";
 const S = strings.gear;
 const P = S.product;
 
-type Panel = "menu" | "edit" | "open" | "delete";
+type Panel = "menu" | "edit" | "open" | "price" | "delete";
+const C = strings.costs.price;
 
 /** "Reservoir change", "Treatment", "New system": which log a use belongs to. */
 function logName(u: UseView): string {
@@ -138,6 +140,7 @@ export function Product() {
   const del = useSingleFlight(useDeleteProduct(id));
   const [panel, setPanel] = useState<Panel | null>(null);
   const [bottles, setBottles] = useState(false);
+  const currency = useShownCurrency();
   if (!product.data)
     return product.error ? <p className="page muted">{errorText(product.error)}</p> : <Skeleton kind="page" />;
   const p = product.data;
@@ -207,6 +210,22 @@ export function Product() {
                 {P.bottleLine(P.size(p.container.size, p.unit), shortDay(p.container.opened_on))}
               </span>
             )}
+            {p.container && (
+              <span className="small" data-testid="shelf-price">
+                <span className="muted">{C.its}</span>{" "}
+                <b className="tabular">
+                  {p.container.price
+                    ? C.onShelf(
+                        formatMoney(p.container.price.unit_minor, currency),
+                        C.fromLine(p.container.price.shop, shortDay(p.container.price.bought_on)),
+                      )
+                    : C.none}
+                </b>{" "}
+                <button type="button" className="link-button" disabled={!online} onClick={() => setPanel("price")}>
+                  {strings.costs.purchases.change}
+                </button>
+              </span>
+            )}
             {!finished && (
               <button type="button" className="button-soft" onClick={() => setPanel("open")}>
                 {P.openedNew}
@@ -257,6 +276,14 @@ export function Product() {
       </Sheet>
       <Sheet open={panel === "open"} title={P.openedNew} sub={p.name} onClose={close}>
         {panel === "open" && <OpenContainerSheet product={p} onDone={close} />}
+      </Sheet>
+      <Sheet
+        open={panel === "price"}
+        title={C.thisOne(containerWord(p.product_role, p.unit))}
+        sub={p.name}
+        onClose={close}
+      >
+        {panel === "price" && p.container && <ContainerPriceSheet product={p} container={p.container} onDone={close} />}
       </Sheet>
       <Sheet open={panel === "delete"} title={P.delete} sub={p.name} onClose={close}>
         <div className="stack-tight">

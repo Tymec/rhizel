@@ -80,12 +80,15 @@ export function HarvestCard({
   plantId,
   species,
   compact = false,
+  values = true,
 }: {
   data: HarvestData;
   endedAt: string | null;
   plantId: string;
   species: { id: string; common: string };
   compact?: boolean;
+  /** The valued harvests' rows; the wide page leaves them to the money panel's Harvests line. */
+  values?: boolean;
 }) {
   const id = useId();
   const isToday = useIsToday();
@@ -121,7 +124,7 @@ export function HarvestCard({
             />
           </div>
         )}
-        <HarvestValues plantId={plantId} species={species} />
+        {values && <HarvestValues plantId={plantId} species={species} />}
       </Card>
     </section>
   );

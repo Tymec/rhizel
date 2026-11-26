@@ -17,7 +17,7 @@ export function partText(d: PartDetail, wide: boolean): string {
       .map((b) =>
         wide
           ? M.batchShort(shortDay(b.sown_on), 1, b.plants)
-          : b.plants > 1
+          : b.plants >= 1
             ? M.batchShare(M.batch(shortDay(b.sown_on)), 1, b.plants)
             : M.batch(shortDay(b.sown_on)),
       )

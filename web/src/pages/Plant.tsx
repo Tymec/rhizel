@@ -172,7 +172,14 @@ function PlantPage({ p, species }: { p: PlantView; species?: SpeciesView }) {
               {pl?.type === "site" && <WhereItSits p={p} systemId={pl.system_id} />}
               {pl?.type === "site" && species && <PlantReadings p={p} species={species} systemId={pl.system_id} />}
               {hasHarvests && (
-                <HarvestCard data={harvests.data!} endedAt={p.ended_at} plantId={p.id} species={p.species} compact />
+                <HarvestCard
+                  data={harvests.data!}
+                  endedAt={p.ended_at}
+                  plantId={p.id}
+                  species={p.species}
+                  compact
+                  values={false}
+                />
               )}
               {species && <CareTargets p={p} species={species} open={() => setSheet("targets")} />}
             </div>

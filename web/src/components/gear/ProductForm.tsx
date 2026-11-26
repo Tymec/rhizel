@@ -12,6 +12,7 @@ import {
 } from "@rhizel/shared";
 import { useCreateProduct, usePatchProduct } from "../../api/gearQueries";
 import { strings } from "../../strings";
+import { ItsPrice, type PricePick, pickOk, typedMinor } from "../costs/ItsPrice";
 import { NumberField, num, SelectField, str, TextArea, TextField } from "../fields";
 import { SaveForm } from "../SaveForm";
 
@@ -26,6 +27,9 @@ type Values = {
   byStage: Partial<Record<SpeciesStage, string>>;
   stagesOpen: boolean;
   notes: string;
+  /** A new product's price: "type" or "none" (it has no purchases yet). */
+  pick: PricePick;
+  typed: string;
 };
 
 const fromProduct = (p?: ProductView): Values => ({
@@ -37,6 +41,8 @@ const fromProduct = (p?: ProductView): Values => ({
   byStage: Object.fromEntries(Object.entries(p?.dose_by_stage ?? {}).map(([k, v]) => [k, String(v)])),
   stagesOpen: Object.keys(p?.dose_by_stage ?? {}).length > 0,
   notes: p?.notes ?? "",
+  pick: "none",
+  typed: "",
 });
 
 const stageMap = (v: Values) =>
@@ -98,7 +104,7 @@ export function ProductForm({ product, onDone }: { product?: ProductView; onDone
     <SaveForm
       initial={initial}
       submitLabel={S.form.save}
-      canSubmit={valid}
+      canSubmit={(v) => valid(v) && pickOk(v.pick, v.typed)}
       onSaved={(p) => onDone(p as ProductView)}
       onSave={(v) => {
         const small = smallUnit(v.unit);
@@ -113,6 +119,7 @@ export function ProductForm({ product, onDone }: { product?: ProductView; onDone
             ...(small !== "pcs" && dose !== undefined ? { dose_per_l: dose } : {}),
             ...(small !== "pcs" && Object.keys(stages).length > 0 ? { dose_by_stage: stages } : {}),
             ...(v.notes.trim() ? { notes: v.notes.trim() } : {}),
+            ...(v.pick === "type" ? { price_minor: typedMinor(v.typed)! } : {}),
           };
           return create.mutateAsync(body);
         }
@@ -209,6 +216,15 @@ export function ProductForm({ product, onDone }: { product?: ProductView; onDone
               </>
             )}
             <TextArea label={S.form.notes} value={v.notes} onChange={(notes) => set({ ...v, notes })} />
+            {!product && (
+              <ItsPrice
+                lines={[]}
+                pick={v.pick}
+                typed={v.typed}
+                onPick={(pick) => set({ ...v, pick })}
+                onTyped={(typed) => set({ ...v, typed })}
+              />
+            )}
           </>
         );
       }}

@@ -14,7 +14,16 @@ export const typedPrice = (text: string): number | null | undefined =>
 export const priceOk = (text: string) => typedPrice(text) !== undefined;
 
 /** The optional Price box (with the currency sign after it). The form it sits in saves it. */
-export function PriceBox({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+export function PriceBox({
+  value,
+  onChange,
+  disabled,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  /** While the saved price loads (so a box cleared too early can't be lost). */
+  disabled?: boolean;
+}) {
   const currency = useCurrency();
   const ok = priceOk(value);
   return (
@@ -26,6 +35,7 @@ export function PriceBox({ value, onChange }: { value: string; onChange: (v: str
       value={value}
       invalid={!ok}
       hint={ok ? undefined : P.bad}
+      disabled={disabled}
       onChange={onChange}
     />
   );
@@ -74,5 +84,8 @@ export function useEditPrice(link: PriceLink) {
       sending.current = undefined;
     }
   };
-  return { text, setText: setTyped, ok: priceOk(text), save };
+  // Until the saved price is in, an emptied box can't be told from "no price": the box waits, and so does Save
+  // (a price that fails to load doesn't hold the rest of the form hostage).
+  const ready = link.id === "" || !price.isPending;
+  return { text, setText: setTyped, ok: ready && priceOk(text), ready, save };
 }

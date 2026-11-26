@@ -1,7 +1,13 @@
 import type { PurchaseView } from "@rhizel/shared";
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
-import { useCreatePurchase, useDeletePurchase, usePatchPurchase, usePurchase } from "../../api/costQueries";
+import { useEffect, useRef, useState } from "react";
+import {
+  useCreatePurchase,
+  useDeletePurchase,
+  useDeleteReceipt,
+  usePatchPurchase,
+  usePurchase,
+} from "../../api/costQueries";
 import { useProducts } from "../../api/gearQueries";
 import { useUploadPhoto } from "../../api/plantQueries";
 import { formatMoney, useCurrency } from "../../money";
@@ -77,12 +83,21 @@ function Receipts({
   onPick: (f: File) => void;
 }) {
   const wide = useWide();
+  const [open, setOpen] = useState<string | null>(null);
   return (
     <div className="field">
       <span className="field-label">{P.receipt}</span>
       <div className="receipt-row">
         {saved.map((r) => (
-          <img key={r.id} className="receipt-thumb" src={`/api/photos/${r.id}/thumb`} alt={P.receipt} loading="lazy" />
+          <button
+            key={r.id}
+            type="button"
+            className="receipt-open"
+            aria-label={P.openReceipt}
+            onClick={() => setOpen(r.id)}
+          >
+            <img className="receipt-thumb" src={`/api/photos/${r.id}/thumb`} alt={P.receipt} loading="lazy" />
+          </button>
         ))}
         {queued.map((f, i) => (
           <QueuedThumb key={i} file={f} />
@@ -104,7 +119,44 @@ function Receipts({
         </label>
       </div>
       {busy && <small className="muted">{P.receiptUploading}</small>}
+      {open && <ReceiptSheet id={open} onClose={() => setOpen(null)} />}
     </div>
+  );
+}
+
+/** One receipt, full size, with Remove (asks once). */
+function ReceiptSheet({ id, onClose }: { id: string; onClose: () => void }) {
+  const del = useDeleteReceipt();
+  const [asking, setAsking] = useState(false);
+  return (
+    <Sheet open title={P.receipt} onClose={onClose} size="wide">
+      <img className="receipt-full" src={`/api/photos/${id}/full`} alt={P.receipt} />
+      {del.error && (
+        <p className="form-error" role="alert">
+          {errorText(del.error)}
+        </p>
+      )}
+      {asking ? (
+        <div className="card stack-tight">
+          <p>{P.removeReceiptAsk}</p>
+          <button
+            type="button"
+            className="button-danger"
+            disabled={del.isPending}
+            onClick={() => del.mutate(id, { onSuccess: onClose })}
+          >
+            {P.removeReceipt}
+          </button>
+          <button type="button" className="button-soft" onClick={() => setAsking(false)}>
+            {strings.actions.cancel}
+          </button>
+        </div>
+      ) : (
+        <button type="button" className="button-soft purchase-remove" onClick={() => setAsking(true)}>
+          {P.removeReceipt}
+        </button>
+      )}
+    </Sheet>
   );
 }
 
@@ -126,7 +178,18 @@ function PurchaseForm({
   const [savedId, setSavedId] = useState<string | null>(view?.id ?? null);
   const [queued, setQueued] = useState<File[]>([]);
   const [editing, setEditing] = useState<DraftLine | null>(null);
-  const [selected, setSelected] = useState<string | null>(draft.lines[0]?.key ?? null);
+  // Phone: a new purchase opens on its blank line (after this sheet has taken the focus, so What gets it).
+  const startOn = useRef(!view && !wide ? (draft.lines[0] ?? null) : null);
+  useEffect(() => {
+    if (startOn.current) setEditing(startOn.current);
+  }, []);
+  const [selected, setSelectedKey] = useState<string | null>(draft.lines[0]?.key ?? null);
+  // Lines the grower has moved away from: only those are flagged when unfinished (a fresh blank line isn't).
+  const [left, setLeft] = useState<ReadonlySet<string>>(() => new Set());
+  const setSelected = (key: string | null) => {
+    if (selected && selected !== key) setLeft((s) => new Set(s).add(selected));
+    setSelectedKey(key);
+  };
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const create = useCreatePurchase();
@@ -134,7 +197,10 @@ function PurchaseForm({
   const upload = useUploadPhoto();
   const money = (n: number) => formatMoney(n, currency);
   const products = useProducts({ include_archived: true });
-  const unitOf = (pid: string) => products.data?.find((p) => p.id === pid)?.unit;
+  const productOf = (pid: string) => {
+    const p = products.data?.find((x) => x.id === pid);
+    return p ? { role: p.product_role, unit: p.unit } : undefined;
+  };
   const refetchReceipts = () => void qc.invalidateQueries({ queryKey: ["purchases"] });
 
   const uploadOne = (ownerId: string, file: File) =>
@@ -258,7 +324,7 @@ function PurchaseForm({
                   </thead>
                   <tbody>
                     {draft.lines.map((l) => {
-                      const tag = lineTag(l, currency, { wide: true, unitOf });
+                      const tag = lineTag(l, currency, { wide: true, productOf });
                       const minor = lineState(l).amountMinor;
                       return (
                         <tr key={l.key} className={l.key === selected ? "sel" : undefined}>
@@ -271,7 +337,11 @@ function PurchaseForm({
                             >
                               {l.what || P.line}
                             </button>
-                            {lineState(l).problem !== null && <span className="purchase-flag">{P.unfinished}</span>}
+                            {lineState(l).problem !== null &&
+                              l.key !== selected &&
+                              (l.id !== undefined || left.has(l.key)) && (
+                                <span className="purchase-flag">{P.unfinished}</span>
+                              )}
                           </td>
                           <td>
                             <span className={tag.general ? "purchase-tag gen" : "purchase-tag"}>{tag.text}</span>
@@ -294,13 +364,19 @@ function PurchaseForm({
             {sel && (
               <div className="purchase-box">
                 <h3>{sel.kind === "targets" ? P.whoFor(sel.what || P.line) : sel.what || P.line}</h3>
-                <LineEditor line={sel} onChange={setLine} currency={currency} />
+                <LineEditor
+                  key={sel.key}
+                  line={sel}
+                  onChange={setLine}
+                  currency={currency}
+                  focusWhat={sel.id === undefined && sel.what === "" && sel.amount === ""}
+                />
                 <button
                   type="button"
                   className="button-soft purchase-remove"
                   onClick={() => {
                     removeLine(sel.key);
-                    setSelected(null);
+                    setSelectedKey(null);
                   }}
                 >
                   {P.removeLine}
@@ -323,7 +399,7 @@ function PurchaseForm({
         {receiptField}
         <h3 className="purchase-h">{P.whatYouBought}</h3>
         {draft.lines.map((l) => {
-          const tag = lineTag(l, currency, { unitOf });
+          const tag = lineTag(l, currency, { productOf });
           const minor = lineState(l).amountMinor;
           return (
             <button key={l.key} type="button" className="purchase-line" onClick={() => setEditing(l)}>

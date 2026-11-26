@@ -68,8 +68,8 @@ const VIEW = {
       split: {
         mode: "ratio",
         targets: [
-          { type: "plant", id: ids.a, name: "Monstera A", typed: 2, share_minor: 2700 },
-          { type: "plant", id: ids.b, name: "Monstera B", typed: 1, share_minor: 1350 },
+          { type: "plant", id: ids.a, name: "Monstera A", room: "Living room", typed: 2, share_minor: 2700 },
+          { type: "plant", id: ids.b, name: "Monstera B", room: "Bedroom", typed: 1, share_minor: 1350 },
         ],
       },
       kind: "other",
@@ -110,9 +110,11 @@ const posted = (calls: { method: string; path: string; body: unknown }[], method
     [k: string]: unknown;
   };
 
-/** Phone: "+ Add a line", type what and amount in the line sheet. */
+/** Phone: the line sheet a new purchase opens on, else "+ Add a line"; type what and amount in it. */
 async function addLine(user: ReturnType<typeof userEvent.setup>, what: string, amount: string) {
-  await user.click(await screen.findByRole("button", { name: P.addLine }));
+  await screen.findByRole("button", { name: P.addLine });
+  if (!screen.queryByRole("dialog", { name: P.line }))
+    await user.click(screen.getByRole("button", { name: P.addLine }));
   const sheet = await screen.findByRole("dialog", { name: P.line });
   await user.type(within(sheet).getByLabelText(P.what), what);
   await user.type(within(sheet).getByLabelText(P.amount), amount);
@@ -177,7 +179,9 @@ describe("Purchase sheet", () => {
     const user = userEvent.setup();
     setup("/costs?purchase=new");
     const dlg = await screen.findByRole("dialog", { name: P.add });
-    await user.click(within(dlg).getByRole("button", { name: P.addLine }));
+    // A new purchase starts on one blank line, its What box focused.
+    expect(within(dlg).getByLabelText(P.what)).toHaveFocus();
+    expect(within(dlg).queryByText(P.unfinished)).toBeNull();
     await user.type(within(dlg).getByLabelText(P.what), "Lamp share");
     await user.type(within(dlg).getByLabelText(P.amount), "100");
     await user.click(within(dlg).getByRole("button", { name: P.for.targets }));
@@ -219,6 +223,8 @@ describe("Purchase sheet", () => {
     const user = userEvent.setup();
     const { calls } = setup("/costs?purchase=new");
     expect(await screen.findByRole("button", { name: P.save })).toBeDisabled();
+    // The phone opens a new purchase on its blank line, What focused.
+    expect(within(await screen.findByRole("dialog", { name: P.line })).getByLabelText(P.what)).toHaveFocus();
     let sheet = await addLine(user, "Pots", "54,00");
     await user.click(within(sheet).getByRole("button", { name: P.done }));
     sheet = await addLine(user, "Soil", "29,99");
@@ -314,6 +320,35 @@ describe("Purchase sheet", () => {
     expect(form.get("owner_id")).toBe("p1");
   });
 
+  it("a split's rows say each target's room, with Remove line and Done in the footer", async () => {
+    const user = userEvent.setup();
+    setup("/costs?purchase=p1");
+    await user.click(await screen.findByRole("button", { name: /Pots ×3/ }));
+    const sheet = await screen.findByRole("dialog", { name: P.line });
+    expect(within(sheet).getByText("Living room")).toBeInTheDocument();
+    expect(within(sheet).getByText("Bedroom")).toBeInTheDocument();
+    const foot = sheet.querySelector(".sheet-foot")!;
+    expect(within(foot as HTMLElement).getByRole("button", { name: P.removeLine })).toBeInTheDocument();
+    expect(within(foot as HTMLElement).getByRole("button", { name: P.done })).toBeInTheDocument();
+  });
+
+  it("a receipt opens full size and can be removed (asks once)", async () => {
+    const user = userEvent.setup();
+    const { calls } = setup("/costs?purchase=p1", {
+      "GET /api/purchases/p1": { ...VIEW, receipts: [{ id: "ph1" }] },
+      "DELETE /api/photos/ph1": undefined,
+    });
+    await user.click(await screen.findByRole("button", { name: P.openReceipt }));
+    const sheet = await screen.findByRole("dialog", { name: P.receipt });
+    expect(within(sheet).getByRole("img", { name: P.receipt })).toHaveAttribute("src", "/api/photos/ph1/full");
+    await user.click(within(sheet).getByRole("button", { name: P.removeReceipt }));
+    expect(calls.some((c) => c.method === "DELETE")).toBe(false);
+    expect(within(sheet).getByText(P.removeReceiptAsk)).toBeInTheDocument();
+    await user.click(within(sheet).getByRole("button", { name: P.removeReceipt }));
+    await waitFor(() => expect(calls.some((c) => c.method === "DELETE" && c.path === "/api/photos/ph1")).toBe(true));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: P.receipt })).toBeNull());
+  });
+
   it("deleting a purchase asks once", async () => {
     const user = userEvent.setup();
     const { calls, router } = setup("/costs?purchase=p1");
@@ -356,8 +391,11 @@ describe("Purchase sheet", () => {
     expect(within(dlg).queryByText(/^For Monstera/)).toBeNull();
     expect(within(dlg).queryByText(P.unfinished)).toBeNull();
     await user.click(within(dlg).getByRole("button", { name: P.addLine }));
-    expect(within(dlg).getByText(P.unfinished)).toBeInTheDocument();
+    // Not flagged while it's the one being typed into; flagged once the grower moves on.
+    expect(within(dlg).queryByText(P.unfinished)).toBeNull();
     expect(within(dlg).getByRole("button", { name: P.save })).toBeDisabled();
+    await user.click(within(dlg).getByRole("button", { name: "Pots ×3" }));
+    expect(within(dlg).getByText(P.unfinished)).toBeInTheDocument();
     setWide(false);
   });
 

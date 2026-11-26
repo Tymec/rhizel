@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { type CostRange, useCostSummary } from "../api/costQueries";
 import { PurchaseSheet } from "../components/costs/PurchaseSheet";
+import { namesText } from "../components/costs/purchaseDraft";
 import { RangeSheet } from "../components/costs/RangeSheet";
 import { detailOf, shortDay } from "../components/costs/rangeWords";
 import { Icon } from "../components/icons";
@@ -78,7 +79,7 @@ export function Costs() {
   const rangeButton = (
     <button type="button" className="range-pill" onClick={() => setPicking(true)}>
       {pill}
-      <Icon name="forward" size={14} />
+      <Icon name="down" size={14} />
     </button>
   );
   const addButton = wide ? (
@@ -263,6 +264,30 @@ function Electricity({ s, money, wide }: { s: Sum; money: Money; wide: boolean }
   );
 }
 
+type Item = Sum["purchases"][number];
+
+/** "Monstera A, B, C · Shelf · General" or "3 seed packets": where the purchase's lines went. */
+function whereText(p: Item): string {
+  const w = p.where;
+  return [
+    namesText(w.names),
+    w.packets > 0 ? c.purchases.packets(w.packets) : "",
+    w.shelf > 0 ? c.purchases.whereShelf : "",
+    w.equipment > 0 ? c.purchases.whereEquipment : "",
+    w.general > 0 ? c.purchases.whereGeneral : "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+
+/** The phone row's second line: "14 Nov · 6 lines · Monstera A, B, C · Shelf" (a count of packets says it alone). */
+function phoneLine(p: Item): string {
+  const where = whereText(p);
+  const onlyPackets = p.where.packets === p.lines;
+  const parts = [p.lines > 1 && !onlyPackets ? c.purchases.lines(p.lines) : "", where || p.summary].filter(Boolean);
+  return c.purchases.listLine(shortDay(p.bought_on), parts.join(" · "));
+}
+
 function Purchases({ s, wide, money, onOpen }: { s: Sum; wide: boolean; money: Money; onOpen: (id: string) => void }) {
   return (
     <section className="stack-tight" aria-label={c.purchases.title}>
@@ -289,17 +314,24 @@ function Purchases({ s, wide, money, onOpen }: { s: Sum; wide: boolean; money: M
                   {p.shop ?? ""}
                   {p.has_receipt && <span className="muted small"> {c.purchases.withReceipt}</span>}
                 </span>
-                <span className="muted">{p.summary}</span>
+                <span className="cost-pwhat">
+                  <span>{p.summary}</span>
+                  {whereText(p) && <span className="muted small">{whereText(p)}</span>}
+                </span>
                 <strong>{money(p.total_minor)}</strong>
               </button>
             ) : (
               <button key={p.id} type="button" className="kit-row" onClick={() => onOpen(p.id)}>
                 <span className="kit-row-main">
-                  <span className="kit-row-title ellipsis">{p.shop ?? c.purchases.one}</span>
-                  <span className="kit-row-sub ellipsis">
-                    {c.purchases.listLine(shortDay(p.bought_on), p.summary || c.purchases.lines(p.lines))}
-                    {p.has_receipt && ` ${c.purchases.withReceipt}`}
+                  <span className="kit-row-title ellipsis">
+                    {p.shop ?? c.purchases.one}
+                    {p.has_receipt && (
+                      <span className="cost-clip" role="img" aria-label={c.purchases.receipt}>
+                        <Icon name="clip" size={14} />
+                      </span>
+                    )}
                   </span>
+                  <span className="kit-row-sub ellipsis">{phoneLine(p)}</span>
                 </span>
                 <span className="kit-row-side">{money(p.total_minor)}</span>
               </button>

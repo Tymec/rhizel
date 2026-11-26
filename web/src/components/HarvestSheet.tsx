@@ -49,9 +49,8 @@ function HarvestForm({ plantId, onDone, edit }: { plantId: string; onDone: () =>
     const body: HarvestInput = each ? { fruits_g: fruits } : { weight_g: grams, ...(count > 0 ? { count } : {}) };
     // Empty clears the grower's figure (back to the average price); an untouched box sends nothing.
     if (edit && changing && valueText !== startText) {
-      if (typedValue === null) {
-        if (edit.override_minor !== null) body.value_minor = null;
-      } else if (typedValue !== edit.override_minor) body.value_minor = typedValue;
+      if (typedValue === null) body.value_minor = null;
+      else if (typedValue !== edit.override_minor) body.value_minor = typedValue;
     }
     setError(null);
     try {

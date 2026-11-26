@@ -212,7 +212,7 @@ function Fields({
   equipment?: EquipmentView;
   today: string;
   initial: Values;
-  editPrice: { text: string; setText: (v: string) => void };
+  editPrice: { text: string; setText: (v: string) => void; ready: boolean };
 }) {
   const rooms = useLocations();
   const racks = useRacks(v.room);
@@ -297,7 +297,7 @@ function Fields({
       )}
       <DateField label={S.since} value={v.since} today={today} onChange={(since) => set({ ...v, since })} />
       {equipment ? (
-        <PriceBox value={editPrice.text} onChange={editPrice.setText} />
+        <PriceBox value={editPrice.text} onChange={editPrice.setText} disabled={!editPrice.ready} />
       ) : (
         <PriceBox value={v.price} onChange={(price) => set({ ...v, price })} />
       )}

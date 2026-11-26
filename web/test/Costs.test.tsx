@@ -47,8 +47,19 @@ const SUMMARY = {
       shop: "Garden centre",
       total_minor: 18640,
       lines: 6,
-      summary: "Monstera A, B, C · Shelf",
+      summary: "Pots, Soil 20 l, Perlite 5 l +3 more",
       has_receipt: true,
+      where: { names: ["Monstera A", "Monstera B", "Monstera C"], packets: 0, shelf: 1, equipment: 0, general: 1 },
+    },
+    {
+      id: "p3",
+      bought_on: "2026-11-03",
+      shop: "Online shop",
+      total_minor: 3297,
+      lines: 3,
+      summary: "Basil seeds, Lettuce seeds, Chili seeds",
+      has_receipt: false,
+      where: { names: [], packets: 3, shelf: 0, equipment: 0, general: 0 },
     },
   ],
 };
@@ -75,6 +86,10 @@ describe("Costs", () => {
     expect(screen.getByText(/Not counted: Tower pump \(watts missing\)/)).toBeInTheDocument();
     expect(screen.getByText("Garden centre")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Add watts" })).toHaveAttribute("href", "/places/r1");
+    // Purchase rows (board Main): where the lines went, and a clip for a receipt.
+    expect(screen.getByText("14 Nov · 6 lines · Monstera A, B, C · Shelf · General")).toBeInTheDocument();
+    expect(screen.getByText("3 Nov · 3 seed packets")).toBeInTheDocument();
+    expect(screen.getAllByRole("img", { name: "Receipt" })).toHaveLength(1);
   });
 
   it("the range sheet shows each range's dates", async () => {

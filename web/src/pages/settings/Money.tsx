@@ -112,11 +112,11 @@ function ElectricityCard() {
         <dl className="money-now" data-testid="kwh-now">
           <div>
             <dt className="field-label">{M.perKwh}</dt>
-            <dd className="tabular">{money(now.per_kwh)}</dd>
+            <dd className="money-box tabular">{money(now.per_kwh)}</dd>
           </div>
           <div>
             <dt className="field-label">{M.from}</dt>
-            <dd>{longDay(now.from_on)}</dd>
+            <dd className="money-box">{longDay(now.from_on)}</dd>
           </div>
         </dl>
       )}

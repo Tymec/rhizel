@@ -245,7 +245,7 @@ export function PacketForm({
           <small className="muted">{S.kindHint}</small>
           {!compact &&
             (packet ? (
-              <PriceBox value={editPrice.text} onChange={editPrice.setText} />
+              <PriceBox value={editPrice.text} onChange={editPrice.setText} disabled={!editPrice.ready} />
             ) : (
               <PriceBox value={d.price} onChange={(price) => set({ ...d, price })} />
             ))}

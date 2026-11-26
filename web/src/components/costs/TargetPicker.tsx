@@ -9,7 +9,8 @@ import { shortDay } from "./rangeWords";
 
 const P = strings.costs.purchases;
 
-export type TargetOption = { type: ShareTarget; id: string; name: string; sub: string };
+/** `sub`: where it is, for the picker; `room`: just its room, for a split's rows. */
+export type TargetOption = { type: ShareTarget; id: string; name: string; sub: string; room: string };
 
 /** What a purchase line can be split over: living plants, systems in use, vessels, rooms and active seed batches. */
 export function useTargetOptions(): TargetOption[] {
@@ -29,14 +30,32 @@ export function useTargetOptions(): TargetOption[] {
   return [
     ...(plants.data ?? [])
       .filter((p) => p.status === "alive")
-      .map((p) => ({ type: "plant" as const, id: p.id, name: p.name, sub: placeOf(p) })),
+      .map((p) => ({
+        type: "plant" as const,
+        id: p.id,
+        name: p.name,
+        sub: placeOf(p),
+        room: p.placement ? roomName(p.placement.location_id) : "",
+      })),
     ...(systems.data ?? [])
       .filter((s) => s.status !== "retired")
-      .map((s) => ({ type: "system" as const, id: s.id, name: s.name, sub: roomName(s.location_id) })),
+      .map((s) => ({
+        type: "system" as const,
+        id: s.id,
+        name: s.name,
+        sub: roomName(s.location_id),
+        room: roomName(s.location_id),
+      })),
     ...(vessels.data ?? [])
       .filter((v) => v.status === "active")
-      .map((v) => ({ type: "vessel" as const, id: v.id, name: v.name, sub: roomName(v.location_id) })),
-    ...(rooms.data ?? []).map((r) => ({ type: "room" as const, id: r.id, name: r.name, sub: "" })),
+      .map((v) => ({
+        type: "vessel" as const,
+        id: v.id,
+        name: v.name,
+        sub: roomName(v.location_id),
+        room: roomName(v.location_id),
+      })),
+    ...(rooms.data ?? []).map((r) => ({ type: "room" as const, id: r.id, name: r.name, sub: "", room: "" })),
     ...(batches.data ?? []).map((b) => ({
       type: "batch" as const,
       id: b.id,
@@ -45,6 +64,7 @@ export function useTargetOptions(): TargetOption[] {
         shortDay(b.sown_at.slice(0, 10)),
       ),
       sub: "",
+      room: roomName(vessels.data?.find((v) => v.id === b.vessel_id)?.location_id ?? ""),
     })),
   ];
 }

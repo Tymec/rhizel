@@ -1,16 +1,32 @@
 import { addDays, todayIn } from "@rhizel/shared";
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { QueryClient } from "@tanstack/react-query";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { EquipmentSheet } from "../src/components/gear/EquipmentSheet";
 import { OpenContainerSheet } from "../src/components/gear/OpenContainerSheet";
+import { ProductForm } from "../src/components/gear/ProductForm";
 import { HarvestSheet } from "../src/components/HarvestSheet";
 import { PacketForm } from "../src/components/PacketParts";
 import { AddPlant } from "../src/pages/AddPlant";
+import { EntrySheet } from "../src/pages/History";
+import { Product } from "../src/pages/Product";
+import { DetailsForm } from "../src/pages/plant/forms";
 import { Settings } from "../src/pages/Settings";
 import { SpeciesDetail } from "../src/pages/Species";
 import { strings } from "../src/strings";
-import { EQUIPMENT_ID, equipment, harvest, PACKET_ID, PRODUCT_ID, packet, product, ROOM, species } from "./fixtures";
+import {
+  EQUIPMENT_ID,
+  equipment,
+  harvest,
+  PACKET_ID,
+  PRODUCT_ID,
+  packet,
+  plant,
+  product,
+  ROOM,
+  species,
+} from "./fixtures";
 import { httpError, mockApi, renderAt } from "./render";
 
 const C = strings.costs;
@@ -115,10 +131,43 @@ describe("Price field", () => {
       url: "/",
     });
     const field = await screen.findByLabelText(C.price.label);
+    // The box waits for the saved price.
+    await waitFor(() => expect(field).toBeEnabled());
     await user.type(field, "189,00{Enter}");
     await waitFor(() => expect(done).toHaveBeenCalled());
     expect(calls.filter((c) => c.method === "PUT")).toHaveLength(1);
     expect(sent(calls, "PUT", `/api/prices/equipment/${EQUIPMENT_ID}`)!.body).toEqual({ amount_minor: 18900 });
+  });
+
+  it("the box of a thing that exists waits for its saved price, so clearing it early still removes it", async () => {
+    const user = userEvent.setup();
+    const done = vi.fn();
+    let release: (v: unknown) => void = () => {};
+    const calls = mockApi({
+      "GET /api/settings": SETTINGS,
+      "GET /api/locations": [ROOM],
+      "GET /api/racks": [],
+      "GET /api/systems": [],
+      "GET /api/vessels": [],
+      "GET /api/plants": [],
+      [`GET /api/prices/equipment/${EQUIPMENT_ID}`]: () => new Promise((r) => (release = r)),
+      [`PATCH /api/equipment/${EQUIPMENT_ID}`]: equipment(),
+      [`PUT /api/prices/equipment/${EQUIPMENT_ID}`]: { line: null },
+    });
+    renderAt(<EquipmentSheet open onClose={done} locationId={ROOM.id} equipment={equipment() as never} />, {
+      path: "/",
+      url: "/",
+    });
+    const box = await screen.findByLabelText(C.price.label);
+    expect(box).toBeDisabled();
+    expect(screen.getByRole("button", { name: strings.gear.equipment.save })).toBeDisabled();
+    release({ price: { amount_minor: 18900, purchase_id: "p", bought_on: "2026-11-01" } });
+    await waitFor(() => expect(box).toBeEnabled());
+    expect(box).toHaveValue("189,00");
+    await user.clear(box);
+    await user.click(screen.getByRole("button", { name: strings.gear.equipment.save }));
+    await waitFor(() => expect(done).toHaveBeenCalled());
+    expect(sent(calls, "PUT", `/api/prices/equipment/${EQUIPMENT_ID}`)!.body).toEqual({ amount_minor: null });
   });
 
   it("a failed price put on an edit shows the toast and the form stays to try again", async () => {
@@ -139,7 +188,9 @@ describe("Price field", () => {
       path: "/",
       url: "/",
     });
-    await user.type(await screen.findByLabelText(C.price.label), "189,00");
+    const box = await screen.findByLabelText(C.price.label);
+    await waitFor(() => expect(box).toBeEnabled());
+    await user.type(box, "189,00");
     await user.click(screen.getByRole("button", { name: strings.gear.equipment.save }));
     expect(await screen.findByText(C.price.notSaved)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: strings.actions.tryAgain })).toBeInTheDocument();
@@ -209,6 +260,110 @@ describe("Price field", () => {
     await user.click(screen.getByRole("button", { name: strings.plants.add }));
     await waitFor(() => expect(sent(calls, "PUT", `/api/prices/plant/${NEW}`)).toBeDefined());
     expect(sent(calls, "PUT", `/api/prices/plant/${NEW}`)!.body).toEqual({ amount_minor: 5400, bought_on: today });
+  });
+});
+
+describe("A bought plant's price on its details form", () => {
+  it("puts the typed price after the plant's own changes", async () => {
+    const user = userEvent.setup();
+    const done = vi.fn();
+    const p = plant({ origin: "bought" });
+    const calls = mockApi({
+      "GET /api/settings": SETTINGS,
+      "GET /api/species": species,
+      [`GET /api/prices/plant/${p.id}`]: { price: null },
+      [`PATCH /api/plants/${p.id}`]: p,
+      [`PUT /api/prices/plant/${p.id}`]: { line: {} },
+    });
+    renderAt(<DetailsForm p={p as never} onDone={done} />, { path: "/", url: "/" });
+    const box = await screen.findByLabelText(C.price.label);
+    await waitFor(() => expect(box).toBeEnabled());
+    await user.type(box, "54,00");
+    await user.click(screen.getByRole("button", { name: strings.actions.save }));
+    await waitFor(() => expect(done).toHaveBeenCalled());
+    expect(sent(calls, "PUT", `/api/prices/plant/${p.id}`)!.body).toEqual({ amount_minor: 5400 });
+    const patch = calls.findIndex((c) => c.method === "PATCH");
+    expect(calls.findIndex((c) => c.method === "PUT")).toBeGreaterThan(patch);
+  });
+
+  it("a plant from seed has no price box", async () => {
+    mockApi({ "GET /api/settings": SETTINGS, "GET /api/species": species });
+    renderAt(<DetailsForm p={plant() as never} onDone={() => {}} />, { path: "/", url: "/" });
+    await screen.findByLabelText(strings.plants.name);
+    expect(screen.queryByLabelText(C.price.label)).toBeNull();
+  });
+});
+
+describe("The bottle on the shelf", () => {
+  const CID = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+  const LINE = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee3";
+  const detail = (price: unknown) => ({
+    ...product({ container: { id: CID, size: 5, opened_on: "2026-11-12", price } }),
+    containers: [],
+    recent_uses: [],
+  });
+  const page = (price: unknown, unopened: unknown[] = []) => {
+    const calls = mockApi({
+      "GET /api/settings": SETTINGS,
+      [`GET /api/products/${PRODUCT_ID}`]: detail(price),
+      [`GET /api/products/${PRODUCT_ID}/unopened`]: unopened,
+      [`PATCH /api/products/${PRODUCT_ID}/containers/${CID}`]: product(),
+    });
+    renderAt(<Product />, { path: "/shelf/:id", url: `/shelf/${PRODUCT_ID}` });
+    return calls;
+  };
+
+  it("shows its price, and Change sets it from a purchase line", async () => {
+    const user = userEvent.setup();
+    const calls = page(null, [
+      { line_id: LINE, purchase_id: "p1", bought_on: "2026-11-09", shop: "Grow shop", unit_minor: 8900, left: 1 },
+    ]);
+    const line = await screen.findByTestId("shelf-price");
+    expect(plain(line.textContent)).toContain(C.price.none);
+    await user.click(within(line).getByRole("button", { name: C.purchases.change }));
+    const sheet = await screen.findByRole("dialog", { name: C.price.thisOne("bottle") });
+    expect(within(sheet).getByRole("radio", { name: new RegExp(C.price.none) })).toBeChecked();
+    await user.click(within(sheet).getByRole("radio", { name: /Grow shop, 9 Nov/ }));
+    await user.click(within(sheet).getByRole("button", { name: strings.gear.product.save }));
+    await waitFor(() => expect(sent(calls, "PATCH", `/api/products/${PRODUCT_ID}/containers/${CID}`)).toBeDefined());
+    expect(sent(calls, "PATCH", `/api/products/${PRODUCT_ID}/containers/${CID}`)!.body).toEqual({
+      purchase_line_id: LINE,
+    });
+  });
+
+  it("a priced bottle shows where its price came from; Type a price sends price_minor", async () => {
+    const user = userEvent.setup();
+    const calls = page({
+      line_id: LINE,
+      purchase_id: "p1",
+      bought_on: "2026-11-09",
+      shop: "Grow shop",
+      unit_minor: 8900,
+    });
+    const line = await screen.findByTestId("shelf-price");
+    expect(plain(line.textContent)).toContain("89,00 zł · Grow shop, 9 Nov");
+    await user.click(within(line).getByRole("button", { name: C.purchases.change }));
+    const sheet = await screen.findByRole("dialog", { name: C.price.thisOne("bottle") });
+    expect(within(sheet).getByRole("radio", { name: /Grow shop, 9 Nov/ })).toBeChecked();
+    await user.click(within(sheet).getByRole("radio", { name: new RegExp(C.price.type) }));
+    await user.type(within(sheet).getByLabelText(C.price.typed), "75");
+    await user.click(within(sheet).getByRole("button", { name: strings.gear.product.save }));
+    await waitFor(() => expect(sent(calls, "PATCH", `/api/products/${PRODUCT_ID}/containers/${CID}`)).toBeDefined());
+    expect(sent(calls, "PATCH", `/api/products/${PRODUCT_ID}/containers/${CID}`)!.body).toEqual({ price_minor: 7500 });
+  });
+
+  it("a new product can be added with a typed price", async () => {
+    const user = userEvent.setup();
+    const calls = mockApi({ "GET /api/settings": SETTINGS, "POST /api/products": product() });
+    renderAt(<ProductForm onDone={() => {}} />, { path: "/", url: "/" });
+    await user.type(await screen.findByLabelText(strings.gear.form.name), "Part B");
+    await user.type(screen.getByLabelText(strings.gear.form.size), "1");
+    expect(screen.getByRole("radio", { name: new RegExp(C.price.none) })).toBeChecked();
+    await user.click(screen.getByRole("radio", { name: new RegExp(C.price.type) }));
+    await user.type(screen.getByLabelText(C.price.typed), "40");
+    await user.click(screen.getByRole("button", { name: strings.gear.form.save }));
+    await waitFor(() => expect(sent(calls, "POST", "/api/products")).toBeDefined());
+    expect(sent(calls, "POST", "/api/products")!.body).toMatchObject({ name: "Part B", size: 1, price_minor: 4000 });
   });
 });
 
@@ -313,6 +468,25 @@ describe("Its price (opened a new one)", () => {
     await user.click(screen.getByRole("button", { name: strings.gear.product.save }));
     await waitFor(() => expect(posted(calls)).toBeDefined());
     expect(posted(calls)).toEqual({ size: 5, opened_on: today, price_minor: 7000 });
+  });
+
+  it("opening a new one refreshes the money cards and the costs", async () => {
+    const user = userEvent.setup();
+    mockApi({
+      "GET /api/settings": SETTINGS,
+      [`GET /api/products/${PRODUCT_ID}/unopened`]: [],
+      [`POST /api/products/${PRODUCT_ID}/containers`]: product(),
+    });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const spy = vi.spyOn(client, "invalidateQueries");
+    renderAt(<OpenContainerSheet product={{ ...product(), recent_uses: [] } as never} onDone={() => {}} />, {
+      path: "/",
+      url: "/",
+      client,
+    });
+    await user.click(await screen.findByRole("button", { name: strings.gear.product.save }));
+    await waitFor(() => expect(spy).toHaveBeenCalledWith({ queryKey: ["costs"] }));
+    expect(spy).toHaveBeenCalledWith({ queryKey: ["purchases"] });
   });
 
   it("with nothing unopened and no uses, No price is picked and no share line shows", async () => {
@@ -468,6 +642,34 @@ describe("Species average price", () => {
     expect(calls.some((c) => c.method === "POST" || c.method === "DELETE")).toBe(false);
   });
 
+  it("a blur while the other box is saving queues its save", async () => {
+    const user = userEvent.setup();
+    let release = () => {};
+    const posts: unknown[] = [];
+    const calls = mockApi({
+      "GET /api/settings": SETTINGS,
+      "GET /api/species/capsicum-chinense": species[0],
+      "GET /api/species/capsicum-chinense/prices": [],
+      "POST /api/species/capsicum-chinense/prices": async (b: object) => {
+        posts.push(b);
+        if (posts.length === 1) await new Promise<void>((r) => (release = r));
+        return { id: `m${posts.length}`, per_piece: null, ...b };
+      },
+    });
+    renderAt(<SpeciesDetail />, { path: "/settings/species/:id", url: "/settings/species/capsicum-chinense" });
+    const kg = await screen.findByLabelText(C.market.perKg);
+    await user.type(kg, "40");
+    fireEvent.blur(kg);
+    await waitFor(() => expect(posts).toHaveLength(1));
+    const piece = screen.getByLabelText(C.market.perPiece);
+    await user.type(piece, "2");
+    fireEvent.blur(piece);
+    release();
+    await waitFor(() => expect(posts).toHaveLength(2));
+    expect(posts[1]).toEqual({ from_on: today, per_kg: 40, per_piece: 2 });
+    expect(calls.filter((c) => c.method === "POST")).toHaveLength(2);
+  });
+
   it("shows the price in force, its day in the hint, and older ones", async () => {
     mockApi({
       "GET /api/settings": SETTINGS,
@@ -488,6 +690,33 @@ describe("Species average price", () => {
 
 describe("Harvest value", () => {
   const pid = "33333333-3333-4333-8333-333333333333";
+
+  it("editing from the history shows the harvest's own value and clears the grower's figure", async () => {
+    const user = userEvent.setup();
+    const own = harvest({ id: "h9", weight_g: 50, value_minor: 350, value_from: "override", override_minor: 350 });
+    const calls = mockApi({
+      "GET /api/settings": SETTINGS,
+      [`GET /api/plants/${pid}`]: plant(),
+      [`GET /api/plants/${pid}/harvests`]: { harvests: [own], stats: {} },
+      [`PATCH /api/plants/${pid}/harvests/h9`]: own,
+    });
+    const event = {
+      id: "harvest:h9",
+      kind: "harvest",
+      time: "2026-11-20T10:00:00Z",
+      data: { weight_g: 50, count: null, fruits_g: null, quality: null, note: null, record: false, value_minor: 350 },
+    };
+    renderAt(<EntrySheet plantId={pid} event={event as never} onClose={() => {}} />, { path: "/", url: "/" });
+    await user.click(await screen.findByRole("button", { name: strings.history.edit }));
+    const value = await screen.findByTestId("harvest-value");
+    await waitFor(() => expect(plain(value.textContent)).toContain(C.harvests.ownFigure));
+    expect(plain(screen.getByTestId("harvest-value").textContent)).toContain("3,50 zł");
+    await user.click(screen.getByRole("button", { name: C.harvests.change }));
+    await user.clear(screen.getByLabelText(C.harvests.value));
+    await user.click(screen.getByRole("button", { name: strings.harvest.save }));
+    await waitFor(() => expect(sent(calls, "PATCH", `/api/plants/${pid}/harvests/h9`)).toBeDefined());
+    expect(sent(calls, "PATCH", `/api/plants/${pid}/harvests/h9`)!.body).toMatchObject({ value_minor: null });
+  });
   const edit = harvest({ id: "h1", weight_g: 50, value_minor: 200, value_from: "per_kg" });
 
   it("shows the value and saves an override", async () => {
