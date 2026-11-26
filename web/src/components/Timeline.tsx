@@ -1,5 +1,6 @@
 import { type CareKind, relTime, type TimelineEvent, type TimelineUse } from "@rhizel/shared";
 import type { CSSProperties } from "react";
+import { formatMoney, useShownCurrency } from "../money";
 import { strings } from "../strings";
 import { CARE_ICON, useIsToday } from "./care/careWords";
 import { Icon, type IconName } from "./icons";
@@ -108,6 +109,7 @@ export function TimelineList({
   canOpen?: (e: TimelineEvent) => boolean;
 }) {
   const isToday = useIsToday();
+  const currency = useShownCurrency();
   const now = new Date();
   return (
     <div className="timeline stagger">
@@ -117,6 +119,9 @@ export function TimelineList({
         const queued = e.id.startsWith("queued:");
         const pending = queued || e.id.startsWith("pending:");
         const used = usesText(e);
+        // What priced uses cost here; what a harvest was worth (in the "in" colour). Nothing for nulls.
+        const cost = typeof d.cost_minor === "number" ? d.cost_minor : null;
+        const value = e.kind === "harvest" && typeof d.value_minor === "number" ? d.value_minor : null;
         return (
           <button
             key={e.id}
@@ -144,6 +149,16 @@ export function TimelineList({
             </span>
             {e.kind === "photo" && typeof d.thumb_url === "string" && (
               <img className="timeline-thumb" src={d.thumb_url} alt="" loading="lazy" />
+            )}
+            {cost !== null && (
+              <span className="timeline-money tabular" data-testid="timeline-money">
+                {formatMoney(cost, currency)}
+              </span>
+            )}
+            {value !== null && (
+              <span className="timeline-money tabular money-in" data-testid="timeline-money">
+                +{formatMoney(value, currency)}
+              </span>
             )}
             <span className="timeline-when">
               {relTime(e.time, now)}

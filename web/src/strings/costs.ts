@@ -147,7 +147,19 @@ export const costs = {
       tierPct: (tier: string, pct: number) => `${tier} · ${pct} %`,
       thisMonth: "This month",
       sinceItStarted: "Since it started",
-      allOfIt: (n: number) => `All of it is on its ${n} plants.`,
+      allOfIt: (n: number) => `All of it is on its ${n} ${n === 1 ? "plant" : "plants"}.`,
+      /** "4,13 zł of it on its 2 plants." */
+      someOfIt: (amount: string, n: number) => `${amount} of it on its ${n} ${n === 1 ? "plant" : "plants"}.`,
+      /** "Electricity 12,36 zł · Shelf 1,77 zł this month." */
+      partsThisMonth: (parts: string) => `${parts} this month.`,
+      /** The wide plant panel's heading. */
+      moneySoFar: "Money so far",
+      paidBack: (pct: number) => `Paid back ${pct} percent`,
+      harvests: "Harvests",
+      /** "180 g at 40,00 zł/kg" */
+      harvestsAt: (grams: number, price: string | null) => (price ? `${grams} g at ${price}/kg` : `${grams} g`),
+      /** "20 Nov · 50 g" */
+      harvestRow: (day: string, amount: string) => `${day} · ${amount}`,
       seeInCosts: "See in Costs",
       change: "Change",
       serving: "serving it",

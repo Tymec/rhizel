@@ -7,6 +7,7 @@ import { BatchForm, BatchRow } from "../components/BatchParts";
 import { CareTiles } from "../components/care/CareTiles";
 import { RemindersList } from "../components/care/RemindersList";
 import { ScopeHistory } from "../components/care/ScopeHistory";
+import { MoneyCard } from "../components/costs/MoneyCard";
 import { SelectField, TextField } from "../components/fields";
 import { EquipmentCard } from "../components/gear/EquipmentCard";
 import { Card, GroupHeader, PageTitle, Row, TopBar } from "../components/kit";
@@ -82,6 +83,7 @@ export function Vessel() {
           </Card>
         </div>
       )}
+      <MoneyCard variant="place" scope={{ type: "vessel", id: v.id }} />
       <EquipmentCard
         variant="scope"
         scope={{ type: "vessel", id: v.id }}

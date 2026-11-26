@@ -4,6 +4,7 @@ import { Link, useNavigate, useParams } from "react-router";
 import { useEquipment } from "../api/gearQueries";
 import { useCreateRack, useDeleteLocation, useLocation, useRacks, useSystems, useVessels } from "../api/queries";
 import { useSingleFlight } from "../api/singleFlight";
+import { MoneyCard } from "../components/costs/MoneyCard";
 import { TextField } from "../components/fields";
 import { EquipmentCard } from "../components/gear/EquipmentCard";
 import { errorText, SaveForm } from "../components/SaveForm";
@@ -67,6 +68,7 @@ export function Room() {
       </Link>
     </div>
   );
+  const moneyCard = <MoneyCard variant="place" scope={{ type: "room", id: locationId }} />;
   const equipmentCard = <EquipmentCard variant="room" locationId={locationId} roomName={room.data.name} />;
   const vesselsCard = (vessels.data?.length ?? 0) > 0 && (
     <div className="card">
@@ -112,12 +114,16 @@ export function Room() {
             {vesselsCard}
             {addRack}
           </div>
-          <div className="stack">{equipmentCard}</div>
+          <div className="stack">
+            {moneyCard}
+            {equipmentCard}
+          </div>
         </div>
       ) : (
         <>
           {rackCards}
           {freeStanding}
+          {moneyCard}
           {equipmentCard}
           {vesselsCard}
           {addRack}

@@ -225,3 +225,22 @@ describe("System page care", () => {
     expect(await within(history).findByText("Top up · 2 L")).toBeInTheDocument();
   });
 });
+
+describe("System money card", () => {
+  it("says all of this month's cost is on its plants", async () => {
+    api({
+      "GET /api/costs/scope": {
+        month_minor: 1413,
+        lifetime_minor: 5810,
+        gave_back_minor: 0,
+        passed_on: { month_minor: 1413, lifetime_minor: 5810, plants: 4 },
+        parts: [],
+        since: "2026-09-02",
+        badge: null,
+      },
+    });
+    open();
+    const card = await screen.findByRole("region", { name: strings.costs.money.title });
+    expect(within(card).getByText(strings.costs.money.allOfIt(4), { exact: false })).toBeInTheDocument();
+  });
+});

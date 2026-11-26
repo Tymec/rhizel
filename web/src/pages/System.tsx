@@ -19,6 +19,7 @@ import { CareTiles } from "../components/care/CareTiles";
 import { ReadingsCard } from "../components/care/ReadingsCard";
 import { RemindersList } from "../components/care/RemindersList";
 import { PhotoStrip, ScopeHistory } from "../components/care/ScopeHistory";
+import { MoneyCard } from "../components/costs/MoneyCard";
 import { SelectField, TextArea, TextField } from "../components/fields";
 import { EquipmentCard } from "../components/gear/EquipmentCard";
 import { Icon } from "../components/icons";
@@ -112,6 +113,7 @@ export function System() {
       {!retired && <CareTiles scope={careScope} />}
       {s.type !== "soil_pot" && <SystemReadings id={s.id} name={s.name} />}
       <SystemNodes systemId={s.id} />
+      <MoneyCard variant="place" scope={{ type: "system", id: s.id }} />
       <EquipmentCard
         variant="scope"
         scope={{ type: "system", id: s.id }}

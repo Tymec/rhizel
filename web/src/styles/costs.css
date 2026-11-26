@@ -537,3 +537,143 @@
 .harvest-value {
   margin: 0;
 }
+
+/* Money cards (plant and place) and the Paying rent badge. */
+.money-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.money-io {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.money-in {
+  color: var(--accent);
+}
+.money-meter {
+  height: 8px;
+  border-radius: 4px;
+  background: var(--surface-2);
+  overflow: hidden;
+}
+.money-meter i {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+.money-parts {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.money-parts li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 0;
+  border-top: 1px solid var(--border);
+}
+.money-parts li:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+.money-part-name {
+  display: grid;
+}
+.money-note {
+  margin: 0;
+}
+.rent-badge {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+/* Tier colours from board PhoneBadges (light); dark keeps the same hue on a deep tile. */
+.rent-house {
+  width: 46px;
+  height: 46px;
+  border-radius: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  background: var(--rent-bg);
+  color: var(--rent-fg);
+}
+.rent-freeloader {
+  --rent-bg: #2c2a27;
+  --rent-fg: #d8d2c8;
+}
+.rent-behind {
+  --rent-bg: #3a2e1b;
+  --rent-fg: #e9c58c;
+}
+.rent-almost {
+  --rent-bg: #2f3420;
+  --rent-fg: #d0d98f;
+}
+.rent-pays {
+  --rent-bg: #1f2c24;
+  --rent-fg: #9fd3b5;
+}
+.rent-landlord {
+  --rent-bg: #7dbb98;
+  --rent-fg: #0f1a13;
+}
+.rent-good_looks {
+  --rent-bg: #1e2836;
+  --rent-fg: #aac7ea;
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) .rent-freeloader {
+    --rent-bg: #eceae6;
+    --rent-fg: #4a4640;
+  }
+  :root:not([data-theme="dark"]) .rent-behind {
+    --rent-bg: #f6efe3;
+    --rent-fg: #6b4a12;
+  }
+  :root:not([data-theme="dark"]) .rent-almost {
+    --rent-bg: #eef1df;
+    --rent-fg: #4b5613;
+  }
+  :root:not([data-theme="dark"]) .rent-pays {
+    --rent-bg: #e3eee7;
+    --rent-fg: #1f4a36;
+  }
+  :root:not([data-theme="dark"]) .rent-landlord {
+    --rent-bg: #2f6b4f;
+    --rent-fg: #ffffff;
+  }
+  :root:not([data-theme="dark"]) .rent-good_looks {
+    --rent-bg: #e8eef6;
+    --rent-fg: #22476e;
+  }
+}
+:root[data-theme="light"] .rent-freeloader {
+  --rent-bg: #eceae6;
+  --rent-fg: #4a4640;
+}
+:root[data-theme="light"] .rent-behind {
+  --rent-bg: #f6efe3;
+  --rent-fg: #6b4a12;
+}
+:root[data-theme="light"] .rent-almost {
+  --rent-bg: #eef1df;
+  --rent-fg: #4b5613;
+}
+:root[data-theme="light"] .rent-pays {
+  --rent-bg: #e3eee7;
+  --rent-fg: #1f4a36;
+}
+:root[data-theme="light"] .rent-landlord {
+  --rent-bg: #2f6b4f;
+  --rent-fg: #ffffff;
+}
+:root[data-theme="light"] .rent-good_looks {
+  --rent-bg: #e8eef6;
+  --rent-fg: #22476e;
+}

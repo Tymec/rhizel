@@ -26,6 +26,11 @@ export function useCurrency(): string {
   return settings.data?.currency ?? guess;
 }
 
+/** The currency to show, without filling the setting (for lists that only sometimes show money). */
+export function useShownCurrency(): string {
+  return useSettings().data?.currency ?? currencyForLocale(browserLocale());
+}
+
 /** 18640, "PLN" → "186,40 zł" in a Polish locale. Intl uses no-break spaces; they are fine on screen. */
 export function formatMoney(minor: number, currency: string, locale?: string): string {
   return new Intl.NumberFormat(locale ?? browserLocale(), { style: "currency", currency }).format(minor / 100);

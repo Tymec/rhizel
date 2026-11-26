@@ -438,3 +438,39 @@ describe("Plant page on wide screens", () => {
     expect(await screen.findByRole("img", { name: /last 8 weeks/ })).toBeInTheDocument();
   });
 });
+
+describe("Plant money card", () => {
+  const money = {
+    month_minor: 412,
+    lifetime_minor: 1633,
+    gave_back_minor: 720,
+    passed_on: null,
+    parts: [{ part: "electricity", minor: 1633, detail: "LED panel" }],
+    since: "2026-09-02",
+    badge: { tier: "behind", pct: 44, line: "Basil 2 owes you 9,13 zł. It's working on it." },
+  };
+  const plainText = (s: string | null) => (s ?? "").replace(/\s/g, " ");
+  afterEach(() => vi.restoreAllMocks());
+
+  it.each([false, true])("shows the money card (wide: %s)", async (wide) => {
+    vi.spyOn(navigator, "language", "get").mockReturnValue("pl-PL");
+    setWide(wide);
+    api({ "GET /api/costs/scope": money, "GET /api/settings": { timezone: "UTC", currency: "PLN" } });
+    open();
+    const name = wide ? strings.costs.money.moneySoFar : strings.costs.money.soFar;
+    const card = await screen.findByRole("region", { name });
+    expect(plainText(card.textContent)).toContain("16,33 zł");
+    expect(within(card).getByText("Behind on rent · 44 %")).toBeInTheDocument();
+    setWide(false);
+  });
+
+  it("a plant with no money shows no card", async () => {
+    const calls = api({
+      "GET /api/costs/scope": { ...money, lifetime_minor: 0, gave_back_minor: 0, parts: [], badge: null },
+    });
+    open();
+    await waitFor(() => expect(calls.some((c) => c.path === "/api/costs/scope")).toBe(true));
+    await new Promise((r) => setTimeout(r, 30));
+    expect(screen.queryByRole("region", { name: strings.costs.money.soFar })).toBeNull();
+  });
+});
