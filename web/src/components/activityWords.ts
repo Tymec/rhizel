@@ -111,6 +111,20 @@ const WHAT: Record<ActivityAction, (d: D) => string> = {
   "wish.got": () => "Marked as got",
   "wish.back": () => "Back on the wishlist",
   "wish.delete": () => "Removed wish",
+  "equipment.create": () => "Added equipment",
+  "equipment.update": () => "Changed equipment",
+  "equipment.retire": () => "Retired equipment",
+  "equipment.restore": () => "Restored equipment",
+  "equipment.delete": () => "Deleted equipment",
+  "product.create": () => "Added product",
+  "product.update": () => "Changed product",
+  "product.open_container": () => "Opened a new container",
+  "product.archive": () => "Archived product",
+  "product.restore": () => "Restored product",
+  "product.delete": () => "Deleted product",
+  "use.set": () => "Set products used",
+  "use.log": () => "Logged product use",
+  "use.delete": () => "Removed product use",
 };
 
 export const entryWhat = (e: ActivityEntry): string => (WHAT[e.action] ?? (() => e.action))(e.data);

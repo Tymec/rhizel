@@ -97,6 +97,20 @@ export const ACTIVITY_ACTIONS = [
   "wish.got",
   "wish.back",
   "wish.delete",
+  "equipment.create",
+  "equipment.update",
+  "equipment.retire",
+  "equipment.restore",
+  "equipment.delete",
+  "product.create",
+  "product.update",
+  "product.open_container",
+  "product.archive",
+  "product.restore",
+  "product.delete",
+  "use.set",
+  "use.log",
+  "use.delete",
 ] as const;
 export type ActivityAction = (typeof ACTIVITY_ACTIONS)[number];
 
