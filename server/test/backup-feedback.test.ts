@@ -8,6 +8,7 @@ import { writeBackup } from "../src/backup/archive.js";
 import { isEmpty, restoreBackup } from "../src/backup/restore.js";
 import { feedback } from "../src/db/schema.js";
 import { readTarGz, sink, writeTarGz } from "./backupHelpers.js";
+import { careApi } from "./careHelpers.js";
 import { makeTestApp, type TestApp } from "./helpers.js";
 
 let src: TestApp;
@@ -115,14 +116,25 @@ describe("feedback in backups", () => {
   });
 
   it("feedback alone doesn't block a restore", async () => {
-    expect(await isEmpty(src.db)).toBe(true);
+    const fresh = await makeTestApp();
+    try {
+      await fresh.db
+        .insert(feedback)
+        .values({ category: "broken", note: "Only a note", context: context as typeof feedback.$inferInsert.context });
+      expect(await isEmpty(fresh.db)).toBe(true);
+      await careApi(() => fresh).room();
+      expect(await isEmpty(fresh.db)).toBe(false);
+    } finally {
+      await fresh.close();
+    }
   });
 
   it("an older backup without feedback restores", async () => {
     const entries = await readTarGz(await readFile(archive));
-    const data = JSON.parse(entries[1]!.data.toString());
+    const dataEntry = entries.find((e) => e.name === "data.json")!;
+    const data = JSON.parse(dataEntry.data.toString());
     delete data.tables.feedback;
-    entries[1]!.data = Buffer.from(JSON.stringify(data));
+    dataEntry.data = Buffer.from(JSON.stringify(data));
     const file = join(work, "no-feedback.tar.gz");
     await writeFile(file, await writeTarGz(entries.map((e) => ({ name: e.name, data: e.data }))));
     const fresh = await makeTestApp();
@@ -138,9 +150,10 @@ describe("feedback in backups", () => {
     for (const col of ["image", "thumb"] as const)
       for (const bad of ["../x.png", "/etc/passwd"]) {
         const entries = await readTarGz(await readFile(archive));
-        const data = JSON.parse(entries[1]!.data.toString());
+        const dataEntry = entries.find((e) => e.name === "data.json")!;
+        const data = JSON.parse(dataEntry.data.toString());
         data.tables.feedback[0][col] = bad;
-        entries[1]!.data = Buffer.from(JSON.stringify(data));
+        dataEntry.data = Buffer.from(JSON.stringify(data));
         const file = join(work, "bad-fb.tar.gz");
         await writeFile(file, await writeTarGz(entries.map((e) => ({ name: e.name, data: e.data }))));
         const fresh = await makeTestApp();

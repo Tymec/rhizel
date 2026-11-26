@@ -145,6 +145,7 @@ export async function readBackup(
         if (!photoRows.every((r) => isSafeRelPath(r.file) && isSafeRelPath(r.thumb))) throw notBackup();
         // Feedback rows name their screenshot files the same way (absent in an older backup).
         const feedbackRows = (body.tables as BackupData).feedback ?? [];
+        // undefined: a backup from before the feedback columns existed has no such key.
         const safeOrNull = (v: unknown) => v === null || v === undefined || isSafeRelPath(v);
         if (!feedbackRows.every((r) => safeOrNull(r.image) && safeOrNull(r.thumb))) throw notBackup();
         data = body.tables as BackupData;
