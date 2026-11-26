@@ -12,16 +12,6 @@ dist/
 .env.*
 !.env.example
 
-# PlatformIO
-.pio/
-firmware/include/secrets.h
-
-# KiCad
-*-backups/
-*.kicad_prl
-fp-info-cache
-_autosave-*
-
 # Tests
 coverage/
 
@@ -29,8 +19,8 @@ coverage/
 .worktrees/
 .superpowers/
 
-# Owner-only build docs
-docs/local/
+# Personal build notes (docs/build-template.md)
+notes/
 
 # Local dev data
 .data/
