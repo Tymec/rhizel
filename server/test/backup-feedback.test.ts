@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import sharp from "sharp";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { USER, withActor } from "../src/activity/context.js";
 import { writeBackup } from "../src/backup/archive.js";
 import { isEmpty, restoreBackup } from "../src/backup/restore.js";
@@ -11,6 +11,21 @@ import { feedback } from "../src/db/schema.js";
 import { readTarGz, sink, writeTarGz } from "./backupHelpers.js";
 import { careApi } from "./careHelpers.js";
 import { makeTestApp, type TestApp } from "./helpers.js";
+
+/** Added to the migration this Rhizel reports, so a same-migration backup takes the replay path (an "older" one). */
+const bump = vi.hoisted(() => ({ by: 0 }));
+vi.mock("../src/db/migrate.js", async (importOriginal) => {
+  const real = await importOriginal<typeof import("../src/db/migrate.js")>();
+  const latest = real.migrationJournal().length - 1;
+  return {
+    ...real,
+    currentMigration: async (db: Parameters<typeof real.currentMigration>[0]) =>
+      (await real.currentMigration(db)) + bump.by,
+    // Migrations past this build's last don't exist: nothing to apply.
+    applyMigrations: (tx: Parameters<typeof real.applyMigrations>[0], from: number, to: number) =>
+      real.applyMigrations(tx, from, Math.min(to, latest)),
+  };
+});
 
 let src: TestApp;
 let dst: TestApp;
@@ -194,6 +209,57 @@ describe("feedback in backups", () => {
     }
   }, 60_000);
 
+  /** A local feedback row with the backup's id for `withPic`, with its own screenshot files. */
+  async function localClash(t: TestApp) {
+    const [row] = await t.db
+      .insert(feedback)
+      .values({
+        id: withPic.id,
+        category: "looks",
+        note: "Local copy",
+        context: context as typeof feedback.$inferInsert.context,
+        image: `feedback/${withPic.id}.png`,
+        thumb: `feedback/${withPic.id}.thumb.webp`,
+      })
+      .returning();
+    await mkdir(join(t.photoDir, "feedback"), { recursive: true });
+    await writeFile(join(t.photoDir, "feedback", `${withPic.id}.png`), "local-png");
+    await writeFile(join(t.photoDir, "feedback", `${withPic.id}.thumb.webp`), "local-thumb");
+    return row!;
+  }
+  async function expectLocalKept(t: TestApp) {
+    const rows = await t.db.select().from(feedback);
+    expect(rows.map((r) => r.id).sort()).toEqual([withPic.id, without.id].sort());
+    expect(rows.find((r) => r.id === withPic.id)).toMatchObject({ note: "Local copy", category: "looks" });
+    expect(await readFile(join(t.photoDir, "feedback", `${withPic.id}.png`), "utf8")).toBe("local-png");
+    expect(await readFile(join(t.photoDir, "feedback", `${withPic.id}.thumb.webp`), "utf8")).toBe("local-thumb");
+  }
+
+  it("a same-migration backup keeps the local feedback row and its files on an id clash", async () => {
+    const fresh = await makeTestApp();
+    try {
+      await localClash(fresh);
+      await restore(fresh, archive);
+      await expectLocalKept(fresh);
+    } finally {
+      await fresh.close();
+    }
+  }, 60_000);
+
+  it("an older-migration backup keeps the local feedback row and its files on an id clash", async () => {
+    const fresh = await makeTestApp();
+    try {
+      await localClash(fresh);
+      bump.by = 1;
+      await restore(fresh, archive);
+      bump.by = 0;
+      await expectLocalKept(fresh);
+    } finally {
+      bump.by = 0;
+      await fresh.close();
+    }
+  }, 60_000);
+
   it("a same-migration backup whose feedback id is already here keeps both sides", async () => {
     const entries = await readTarGz(await readFile(archive));
     const data = JSON.parse(entries.find((e) => e.name === "data.json")!.data.toString());
@@ -215,23 +281,38 @@ describe("feedback in backups", () => {
     }
   }, 60_000);
 
-  it("refuses a feedback path that leaves the folder", async () => {
-    for (const col of ["image", "thumb"] as const)
-      for (const bad of ["../x.png", "/etc/passwd"]) {
+  it("refuses a feedback path that leaves the folder or isn't the row's own screenshot", async () => {
+    const other = "33333333-3333-4333-8333-333333333333";
+    const cases: [col: "image" | "thumb", bad: (id: string) => string][] = [
+      ["image", () => "../x.png"],
+      ["image", () => "/etc/passwd"],
+      ["image", () => "2026/11/a.jpg"],
+      ["image", () => `feedback/${other}.png`],
+      ["image", (id) => `feedback/${id}.thumb.webp`],
+      ["image", (id) => `feedback/${id}.jpg`],
+      ["thumb", () => "../x.png"],
+      ["thumb", () => "/etc/passwd"],
+      ["thumb", () => "2026/11/a.thumb.webp"],
+      ["thumb", () => `feedback/${other}.thumb.webp`],
+      ["thumb", (id) => `feedback/${id}.png`],
+    ];
+    const fresh = await makeTestApp();
+    try {
+      for (const [col, bad] of cases) {
         const entries = await readTarGz(await readFile(archive));
         const dataEntry = entries.find((e) => e.name === "data.json")!;
         const data = JSON.parse(dataEntry.data.toString());
-        data.tables.feedback[0][col] = bad;
+        const row = data.tables.feedback[0];
+        row[col] = bad(row.id);
         dataEntry.data = Buffer.from(JSON.stringify(data));
         const file = join(work, "bad-fb.tar.gz");
         await writeFile(file, await writeTarGz(entries.map((e) => ({ name: e.name, data: e.data }))));
-        const fresh = await makeTestApp();
-        try {
-          await expect(restore(fresh, file)).rejects.toThrow("This isn't a Rhizel backup.");
-        } finally {
-          await fresh.close();
-        }
+        await expect(restore(fresh, file), `${col} = ${row[col]}`).rejects.toThrow("This isn't a Rhizel backup.");
       }
+      expect(await fresh.db.select().from(feedback)).toHaveLength(0);
+    } finally {
+      await fresh.close();
+    }
   }, 60_000);
 
   it("lists a missing feedback file", async () => {
