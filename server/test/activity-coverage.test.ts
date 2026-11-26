@@ -818,6 +818,38 @@ CASES["POST /api/uses"] = {
 };
 CASES["DELETE /api/uses/:id"] = { setup: used, url: (i) => `/api/uses/${i.id}`, expect: ["use.delete"] };
 
+const purchaseIn = async () => ({
+  id: (
+    await api("POST", "/api/purchases", {
+      bought_on: "2026-11-20",
+      shop: uniq("Shop"),
+      lines: [{ what: "Soil", amount_minor: 1000 }],
+    })
+  ).id as string,
+});
+CASES["POST /api/purchases"] = {
+  url: "/api/purchases",
+  body: { bought_on: "2026-11-20", lines: [{ what: "Soil", amount_minor: 1000 }] },
+  expect: ["purchase.create"],
+};
+CASES["PATCH /api/purchases/:id"] = {
+  setup: purchaseIn,
+  url: (i) => `/api/purchases/${i.id}`,
+  body: () => ({ shop: uniq("Other") }),
+  expect: ["purchase.update"],
+};
+CASES["DELETE /api/purchases/:id"] = {
+  setup: purchaseIn,
+  url: (i) => `/api/purchases/${i.id}`,
+  expect: ["purchase.delete"],
+};
+CASES["PUT /api/prices/:type/:id"] = {
+  setup: async () => ({ id: await packetIn() }),
+  url: (i) => `/api/prices/packet/${i.id}`,
+  body: { amount_minor: 1099 },
+  expect: ["purchase.create"],
+};
+
 /** Changes nothing the log is about (MB design §5.3). */
 const NOT_LOGGED = new Set([
   // The grower closed "What's new": UI state, not a change.

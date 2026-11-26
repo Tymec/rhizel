@@ -11,9 +11,11 @@ import {
 } from "@rhizel/shared";
 import { and, eq, inArray, isNull, ne } from "drizzle-orm";
 import { changes, record } from "../activity/record.js";
+import { dropLinkedLine } from "../costs/purchases.js";
 import type { Db, Executor } from "../db/client.js";
 import { equipment, equipmentServes, location, placement, plant, rack, site, system, vessel } from "../db/schema.js";
 import { HttpError, NotFoundError } from "../errors.js";
+import { removePhotoFiles } from "../photos/store.js";
 
 type EquipmentRow = typeof equipment.$inferSelect;
 type Serve = { type: ServeTarget; id: string };
@@ -413,11 +415,14 @@ async function setRetired(db: Db, id: string, retired: boolean): Promise<Equipme
 export const retireEquipment = (db: Db, id: string) => setRetired(db, id, true);
 export const restoreEquipment = (db: Db, id: string) => setRetired(db, id, false);
 
-export async function deleteEquipment(db: Db, id: string): Promise<{ deleted: true }> {
-  return db.transaction(async (tx) => {
+export async function deleteEquipment(db: Db, photoDir: string, id: string): Promise<{ deleted: true }> {
+  const files = await db.transaction(async (tx) => {
     const row = await lockEquipment(tx, id);
+    const files = await dropLinkedLine(tx, { type: "equipment", id });
     await tx.delete(equipment).where(eq(equipment.id, id));
     await record(tx, { action: "equipment.delete", ...target(row), placeId: row.locationId });
-    return { deleted: true };
+    return files;
   });
+  await removePhotoFiles(photoDir, files);
+  return { deleted: true };
 }

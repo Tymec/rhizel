@@ -24,6 +24,7 @@ import {
 import { and, desc, eq, gte, inArray, sql } from "drizzle-orm";
 import { changes, record } from "../activity/record.js";
 import { defaultTimezone } from "../config.js";
+import { createLinePurchase, unopenedLines } from "../costs/purchases.js";
 import type { Db, Executor } from "../db/client.js";
 import {
   maintenance,
@@ -347,12 +348,33 @@ export async function openContainer(
     const size = input.size ?? pickOpen(rows, today)?.size;
     if (size === undefined) throw new HttpError(400, "invalid_input", PRODUCT_MESSAGES.sizeNeeded);
     const openedOn = input.opened_on ?? today;
-    const [fresh] = await tx.insert(productContainer).values({ productId: id, size, openedOn }).returning();
+    let lineId: string | null = null;
+    if (input.purchase_line_id && input.price_minor !== undefined)
+      throw new HttpError(400, "invalid_input", "Give a purchase line or a price, not both");
+    if (input.purchase_line_id) {
+      const free = (await unopenedLines(tx, id)).find((l) => l.line_id === input.purchase_line_id);
+      if (!free) throw new HttpError(400, "invalid_input", "That purchase has nothing left to open for this product");
+      lineId = free.line_id;
+    } else if (input.price_minor !== undefined) {
+      const made = await createLinePurchase(tx, {
+        boughtOn: openedOn,
+        what: row.name,
+        amountMinor: input.price_minor,
+        link: { type: "product", id },
+      });
+      lineId = made.line.id;
+    } else if (input.purchase_line_id === undefined) {
+      lineId = (await unopenedLines(tx, id))[0]?.line_id ?? null;
+    }
+    const [fresh] = await tx
+      .insert(productContainer)
+      .values({ productId: id, size, openedOn, purchaseLineId: lineId })
+      .returning();
     if (openedOn < today) await repointUses(tx, id, fresh!);
     await record(tx, {
       action: "product.open_container",
       ...target(row),
-      data: { size, opened_on: openedOn },
+      data: { size, opened_on: openedOn, ...(lineId && { purchase_line_id: lineId }) },
     });
     return one(tx, row, today);
   });

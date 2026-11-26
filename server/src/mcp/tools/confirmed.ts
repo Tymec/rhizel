@@ -340,7 +340,7 @@ export function registerConfirmedTools(server: McpServer, { db, config }: McpDep
         if (!e) throw new NotFoundError("No such equipment");
         return `Delete the equipment “${e.name}”? This can't be undone.`;
       },
-      ({ equipment_id }) => deleteEquipment(db, equipment_id),
+      ({ equipment_id }) => deleteEquipment(db, config.photoDir, equipment_id),
     ),
   );
 

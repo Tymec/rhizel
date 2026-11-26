@@ -15,8 +15,19 @@ import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { changes, placeOf, record } from "../activity/record.js";
 import { scopeTarget } from "../care/logs.js";
+import { purchaseTarget } from "../costs/purchases.js";
 import type { Db, Executor, Tx } from "../db/client.js";
-import { healthIssue, journalEntry, photo, plant, seedBatch, seedPacket, system, vessel } from "../db/schema.js";
+import {
+  healthIssue,
+  journalEntry,
+  photo,
+  plant,
+  purchase,
+  seedBatch,
+  seedPacket,
+  system,
+  vessel,
+} from "../db/schema.js";
 import { HttpError, invalid, NotFoundError } from "../errors.js";
 import { withIdempotency } from "../offline/idempotency.js";
 import { plantTarget } from "../plants/logs.js";
@@ -46,10 +57,10 @@ const OWNER_TABLES = {
   journal: journalEntry,
   health_issue: healthIssue,
   packet: seedPacket,
-} as const satisfies Record<Exclude<PhotoOwnerType, "purchase">, unknown>;
+  purchase: purchase,
+} as const satisfies Record<PhotoOwnerType, unknown>;
 
 async function ownerExists(db: Db, type: PhotoOwnerType, id: string): Promise<boolean> {
-  if (type === "purchase") return false; // the purchase table lands in the next task
   const table = OWNER_TABLES[type];
   const where = type === "journal" ? and(eq(journalEntry.id, id), isNull(journalEntry.deletedAt)) : eq(table.id, id);
   const [row] = await db.select({ id: table.id }).from(table).where(where);
@@ -71,6 +82,7 @@ async function ownerTarget(tx: Executor, type: PhotoOwnerType, id: string) {
     const [r] = await tx.select({ plantId: t.plantId }).from(t).where(eq(t.id, id));
     return r ? plantTarget(tx, r.plantId) : { target: undefined, placeId: null };
   }
+  if (type === "purchase") return { ...(await purchaseTarget(tx, id)), placeId: null };
   if (type === "system" || type === "vessel") return scopeTarget(tx, { type, id });
   return { target: { type: "batch", id, label: "Seed batch" }, placeId: await placeOf(tx, { type: "batch", id }) };
 }
