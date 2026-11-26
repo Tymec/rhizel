@@ -13,6 +13,7 @@ import {
   type SystemView,
   siteKeys,
   siteLabel,
+  type UseLine,
   WATER_RISK_LEVELS,
   type WaterRisk,
   waterRisk,
@@ -23,6 +24,7 @@ import { ensureTemplateRules } from "../care/rules.js";
 import type { Db, Executor, Tx } from "../db/client.js";
 import { commissioning, location, rack, reservoir, site, system, systemLog } from "../db/schema.js";
 import { ConflictError, invalid, NotFoundError } from "../errors.js";
+import { usesData, writeUses } from "../gear/uses.js";
 import { OCCUPANCY_MESSAGES, occupiedSites, systemPlantCount } from "./occupancy.js";
 
 type SystemRow = typeof system.$inferSelect;
@@ -167,6 +169,7 @@ export type CreateSystem = {
   container?: Container;
   layout: Layout;
   notes?: string;
+  uses?: UseLine[];
 };
 
 export async function createSystem(db: Db, input: CreateSystem): Promise<SystemView> {
@@ -201,11 +204,16 @@ export async function createSystem(db: Db, input: CreateSystem): Promise<SystemV
       .insert(site)
       .values(siteKeys(input.layout).map((siteKey) => ({ systemId: row!.id, reservoirId, siteKey })));
     await ensureTemplateRules(tx, { type: "system", id: row!.id });
+    const uses = await writeUses(tx, input.uses ?? [], {
+      time: new Date(),
+      target: { type: "system", id: row!.id },
+      context: "setup",
+    });
     await record(tx, {
       action: "system.create",
       target: { type: "system", id: row!.id, label: row!.name },
       placeId: row!.locationId,
-      data: { type: input.type, rack_id: row!.rackId, status: row!.status },
+      data: { type: input.type, rack_id: row!.rackId, status: row!.status, ...usesData(uses) },
     });
     return getSystemView(tx, row!.id);
   });

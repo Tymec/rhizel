@@ -8,6 +8,7 @@ import {
   PACKET_MESSAGES,
   type PlantView,
   type Pretreatment,
+  parseLocalTime,
   type SeedBatchInput,
   type SeedBatchPatch,
   todayIn,
@@ -18,6 +19,7 @@ import { changes, placeOf, record } from "../activity/record.js";
 import type { Db, Executor } from "../db/client.js";
 import { batchCount, plant, plantStage, seedBatch, seedPacket, species } from "../db/schema.js";
 import { ConflictError, invalid, NotFoundError } from "../errors.js";
+import { usesData, writeUses } from "../gear/uses.js";
 import { assertPlaceable } from "../places/occupancy.js";
 import { type CreateCtx, createPlant, loadSpecies, toPlantViews } from "../plants/service.js";
 import { giveSeeds, isUsedUp, lockPacket, takeSeeds } from "./packets.js";
@@ -125,6 +127,10 @@ async function batchTarget(tx: Executor, row: { id: string; speciesId: string; c
   return { target: { type: "batch", id: row.id, label }, placeId: await placeOf(tx, { type: "batch", id: row.id }) };
 }
 
+/** When a sowing's uses happened: now for today's sowing, else midday of the sowing day. */
+const sowingTime = (sownAt: string, today: string, tz: string) =>
+  sownAt === today ? new Date() : (parseLocalTime(`${sownAt}T12:00`, tz) ?? new Date(`${sownAt}T12:00:00Z`));
+
 export async function createBatch(db: Db, input: SeedBatchInput, ctx: CreateCtx, tz = "UTC"): Promise<BatchView> {
   return db.transaction(async (tx) => {
     await assertPlaceable(tx, { type: "vessel", id: input.vessel_id });
@@ -146,6 +152,11 @@ export async function createBatch(db: Db, input: SeedBatchInput, ctx: CreateCtx,
         packetTaken: take.taken,
       })
       .returning();
+    const uses = await writeUses(tx, input.uses ?? [], {
+      time: sowingTime(row!.sownAt, ctx.today, tz),
+      target: { type: "batch", id: row!.id },
+      context: "sowing",
+    });
     await record(tx, {
       action: "batch.create",
       ...(await batchTarget(tx, row!)),
@@ -155,6 +166,7 @@ export async function createBatch(db: Db, input: SeedBatchInput, ctx: CreateCtx,
         vessel_id: row!.vesselId,
         packet_id: packet.id,
         ...(take.before !== take.after ? { packet_count: { before: take.before, after: take.after } } : {}),
+        ...usesData(uses),
       },
     });
     return (await toBatchViews(tx, [row!], tz))[0]!;

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { CareKind } from "./care.js";
+import type { CareKind, CareScope } from "./care.js";
 import { SPECIES_STAGES, type SpeciesStage } from "./species.js";
 
 export const EQUIPMENT_KINDS = ["light", "pump", "air_pump", "fan", "heater", "other"] as const;
@@ -93,6 +93,7 @@ export const PRODUCT_MESSAGES = {
   unitLocked: "This product has been used; its unit can't change between ml, g and pcs",
   hasUses: "This product has been used; archive it instead",
   noProduct: "No such product",
+  finished: (name: string) => `${name} is marked finished; put it back on the shelf to use it`,
 } as const;
 
 /** Opening a new container: size defaults to the last one, the day to today. */
@@ -166,6 +167,21 @@ export const UseLogSchema = z.object({
 });
 export type UseLogInput = z.infer<typeof UseLogSchema>;
 
+export const UseQuerySchema = z.object({
+  target_type: z.enum(USE_TARGETS),
+  target_id: z.uuid(),
+  limit: z.coerce.number().int().min(1).max(100).optional(),
+});
+export type UseQuery = z.infer<typeof UseQuerySchema>;
+
+/** The dose prefill for a care scope; `litres` overrides the reservoir's volume. */
+export const DoseQuerySchema = z.object({
+  // CARE_SCOPES, spelled out: care.ts imports this file, so a value import back would be circular.
+  scope_type: z.enum(["system", "vessel", "plant"] as const satisfies readonly CareScope[]),
+  scope_id: z.uuid(),
+  litres: z.coerce.number().positive().max(10000).optional(),
+});
+
 export type ContainerView = { id: string; size: number; opened_on: string };
 export type ProductView = {
   id: string;
@@ -197,6 +213,8 @@ export type UseView = {
   context: UseContext;
   log: { type: "maintenance" | "treatment"; id: string; kind?: CareKind } | null;
 };
+/** A use as a line on a timeline's maintenance or treatment item. */
+export type TimelineUse = { product_name: string; amount: number; unit: "ml" | "g" | "pcs" };
 export type ProductDetail = ProductView & { containers: ContainerView[]; recent_uses: UseView[] };
 export type EquipmentView = {
   id: string;

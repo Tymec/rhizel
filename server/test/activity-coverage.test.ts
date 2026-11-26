@@ -798,6 +798,26 @@ CASES["DELETE /api/equipment/:id"] = {
   expect: ["equipment.delete"],
 };
 
+const used = async () => {
+  const sys = await bucket();
+  const p = await product();
+  const res = await api("POST", "/api/uses", { product_id: p.id, amount: 5, target_type: "system", target_id: sys });
+  return { sys, product: p.id, id: res.id as string };
+};
+CASES["PUT /api/uses"] = {
+  setup: async () => ({ ...(await logged()), product: (await product()).id }),
+  url: "/api/uses",
+  body: (i) => ({ maintenance_id: i.id, uses: [{ product_id: i.product, amount: 20 }] }),
+  expect: ["use.set"],
+};
+CASES["POST /api/uses"] = {
+  setup: async () => ({ sys: await bucket(), product: (await product()).id }),
+  url: "/api/uses",
+  body: (i) => ({ product_id: i.product, amount: 5, target_type: "system", target_id: i.sys }),
+  expect: ["use.log"],
+};
+CASES["DELETE /api/uses/:id"] = { setup: used, url: (i) => `/api/uses/${i.id}`, expect: ["use.delete"] };
+
 /** Changes nothing the log is about (MB design §5.3). */
 const NOT_LOGGED = new Set([
   // The grower closed "What's new": UI state, not a change.

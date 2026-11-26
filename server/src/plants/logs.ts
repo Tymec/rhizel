@@ -6,6 +6,7 @@ import {
   type HealthIssueView,
   harvestStats,
   recordHarvestIds,
+  type UseLine,
 } from "@rhizel/shared";
 import { and, asc, desc, eq, inArray, isNotNull, isNull, lt, sql } from "drizzle-orm";
 import { JOURNAL_PURGE, withActor } from "../activity/context.js";
@@ -13,6 +14,7 @@ import { changes, placeOf, record } from "../activity/record.js";
 import type { Db, Executor, Tx } from "../db/client.js";
 import { harvest, healthIssue, healthScore, journalEntry, plant, treatment } from "../db/schema.js";
 import { ConflictError, HttpError, isUniqueViolation, NotFoundError } from "../errors.js";
+import { usesData, writeUses } from "../gear/uses.js";
 import { deleteOwnedPhotos, removePhotoFiles } from "../photos/store.js";
 
 /** When it happened: the given time (a queued write keeps when it was made), never later than now. */
@@ -251,21 +253,27 @@ export async function addTreatment(
   db: Db,
   plantId: string,
   issueId: string,
-  input: { at?: string; what: string; note?: string },
+  input: { at?: string; what: string; note?: string; uses?: UseLine[] },
 ): Promise<{ id: string }> {
   return db.transaction(async (tx) => {
     const issue = await findIssue(tx, plantId, issueId);
     const [row] = await tx
       .insert(treatment)
       .values({ healthIssueId: issueId, time: when(input.at), what: input.what, note: input.note?.trim() || null })
-      .returning({ id: treatment.id });
+      .returning({ id: treatment.id, time: treatment.time });
+    const uses = await writeUses(tx, input.uses ?? [], {
+      time: row!.time,
+      target: { type: "plant", id: plantId },
+      context: "treatment",
+      treatmentId: row!.id,
+    });
     await record(tx, {
       action: "treatment.add",
       ...(await plantTarget(tx, plantId)),
       entry: { type: "treatment", id: row!.id },
-      data: { issue: issue.name, what: input.what },
+      data: { issue: issue.name, what: input.what, ...usesData(uses) },
     });
-    return row!;
+    return { id: row!.id };
   });
 }
 

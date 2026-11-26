@@ -1,0 +1,343 @@
+import { randomUUID } from "node:crypto";
+import { addDays, todayIn } from "@rhizel/shared";
+import { and, desc, eq, inArray } from "drizzle-orm";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { activity, maintenance, productContainer, productUse } from "../src/db/schema.js";
+import { careApi } from "./careHelpers.js";
+import { makeTestApp, type TestApp } from "./helpers.js";
+import { packetFor } from "./packetHelpers.js";
+
+let t: TestApp;
+const { api, ok, room, tote, plant, vessel } = careApi(() => t);
+beforeAll(async () => {
+  t = await makeTestApp({ species: true });
+});
+afterAll(() => t?.close());
+
+type P = { id: string; name: string; container: { id: string } };
+const uniq = (p: string) => `${p} ${randomUUID().slice(0, 8)}`;
+const product = (name: string, extra: object = {}): Promise<P> =>
+  ok("POST", "/api/products", { name: uniq(name), product_role: "nutrient", unit: "l", size: 1, ...extra }, 201);
+const usesOf = (where: { maintenanceId?: string; treatmentId?: string; productId?: string }) =>
+  t.db
+    .select()
+    .from(productUse)
+    .where(
+      and(
+        where.maintenanceId ? eq(productUse.maintenanceId, where.maintenanceId) : undefined,
+        where.treatmentId ? eq(productUse.treatmentId, where.treatmentId) : undefined,
+        where.productId ? eq(productUse.productId, where.productId) : undefined,
+      ),
+    );
+const lastActivity = async (action: string) =>
+  (await t.db.select().from(activity).where(eq(activity.action, action)).orderBy(desc(activity.time)).limit(1))[0]!;
+const change = (scope: { type: string; id: string }, uses: object[], extra: object = {}) =>
+  ok(
+    "POST",
+    "/api/maintenance",
+    { scope_type: scope.type, scope_id: scope.id, kind: "reservoir_change", data: { litres: 10 }, uses, ...extra },
+    201,
+  ) as Promise<{ id: string }>;
+
+describe("uses on care logs", () => {
+  it("a reservoir change writes its uses on the system, context care, and lists them in care.log", async () => {
+    const sys = await tote(await room());
+    const a = await product("Part A");
+    const b = await product("Part B");
+    const m = await change({ type: "system", id: sys.id }, [
+      { product_id: a.id, amount: 40 },
+      { product_id: b.id, amount: 40 },
+    ]);
+    const rows = await usesOf({ maintenanceId: m.id });
+    expect(rows).toHaveLength(2);
+    for (const r of rows) expect(r).toMatchObject({ targetType: "system", targetId: sys.id, context: "care" });
+    expect((await lastActivity("care.log")).data).toMatchObject({
+      uses: [
+        { product: a.name, amount: 40, unit: "ml" },
+        { product: b.name, amount: 40, unit: "ml" },
+      ],
+    });
+  });
+
+  it("a care.log without uses has no uses key", async () => {
+    const sys = await tote(await room());
+    await change({ type: "system", id: sys.id }, []);
+    expect((await lastActivity("care.log")).data).not.toHaveProperty("uses");
+  });
+
+  it("a reservoir kind logged on a plant lands its uses on the plant's system", async () => {
+    const sys = await tote(await room());
+    const p = await plant({ type: "site", id: sys.sites[0]!.id });
+    const a = await product("Part A");
+    const m = await change({ type: "plant", id: p.id }, [{ product_id: a.id, amount: 30 }]);
+    expect((await usesOf({ maintenanceId: m.id }))[0]).toMatchObject({ targetType: "system", targetId: sys.id });
+  });
+
+  it("undoing the log takes its uses with it and % left goes back up", async () => {
+    const sys = await tote(await room());
+    const a = await product("Part A");
+    const m = await change({ type: "system", id: sys.id }, [{ product_id: a.id, amount: 400 }]);
+    expect((await ok("GET", `/api/products/${a.id}`)).left_pct).toBe(60);
+    await ok("DELETE", `/api/maintenance/${m.id}`, undefined, 204);
+    expect(await usesOf({ productId: a.id })).toHaveLength(0);
+    expect((await ok("GET", `/api/products/${a.id}`)).left_pct).toBe(100);
+  });
+
+  it("the same queued log sent twice writes its uses once", async () => {
+    const sys = await tote(await room());
+    const a = await product("Part A");
+    const key = randomUUID();
+    const send = () =>
+      t.app.inject({
+        method: "POST",
+        url: "/api/maintenance",
+        headers: { cookie: t.cookie, "idempotency-key": key },
+        payload: {
+          scope_type: "system",
+          scope_id: sys.id,
+          kind: "reservoir_change",
+          uses: [{ product_id: a.id, amount: 40 }],
+        },
+      });
+    expect((await send()).statusCode).toBe(201);
+    expect((await send()).statusCode).toBe(201);
+    expect(await usesOf({ productId: a.id })).toHaveLength(1);
+  });
+
+  it("a task done with uses writes them", async () => {
+    const sys = await tote(await room());
+    const a = await product("Part A");
+    const rule = await ok(
+      "POST",
+      "/api/care/rules",
+      { scope_type: "system", scope_id: sys.id, kind: "custom", every_days: 7, text: uniq("Feed") },
+      201,
+    );
+    const done = await ok("POST", `/api/tasks/rule:${rule.id}/done`, { uses: [{ product_id: a.id, amount: 15 }] }, 201);
+    const rows = await usesOf({ maintenanceId: done.maintenance_id });
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ amount: 15, targetType: "system", targetId: sys.id, context: "care" });
+    expect((await lastActivity("task.done")).data).toMatchObject({ uses: [{ product: a.name, amount: 15 }] });
+  });
+
+  it("an archived product fails the whole write: nothing is saved", async () => {
+    const sys = await tote(await room());
+    const a = await product("Part A");
+    const old = await product("Old Bloom");
+    await ok("POST", `/api/products/${old.id}/archive`);
+    const res = await api("POST", "/api/maintenance", {
+      scope_type: "system",
+      scope_id: sys.id,
+      kind: "reservoir_change",
+      uses: [
+        { product_id: a.id, amount: 40 },
+        { product_id: old.id, amount: 40 },
+      ],
+    });
+    expect(res.statusCode).toBe(400);
+    expect(res.json().error.message).toContain(old.name);
+    expect(await t.db.select().from(maintenance).where(eq(maintenance.scopeId, sys.id))).toHaveLength(0);
+    expect(await usesOf({ productId: a.id })).toHaveLength(0);
+  });
+
+  it("an unknown product is refused with 400", async () => {
+    const sys = await tote(await room());
+    const res = await api("POST", "/api/maintenance", {
+      scope_type: "system",
+      scope_id: sys.id,
+      kind: "clean",
+      uses: [{ product_id: randomUUID(), amount: 5 }],
+    });
+    expect(res.statusCode).toBe(400);
+    expect(await t.db.select().from(maintenance).where(eq(maintenance.scopeId, sys.id))).toHaveLength(0);
+  });
+
+  it("a use dated before a second container opened keeps the first container", async () => {
+    const sys = await tote(await room());
+    const a = await product("Part A");
+    await t.db.update(productContainer).set({ openedOn: "2020-01-01" }).where(eq(productContainer.id, a.container.id));
+    const today = todayIn(await zone());
+    const second = await ok("POST", `/api/products/${a.id}/containers`, { opened_on: addDays(today, -1) });
+    const old = await change({ type: "system", id: sys.id }, [{ product_id: a.id, amount: 10 }], {
+      at: new Date(Date.now() - 4 * 86_400_000).toISOString(),
+    });
+    const now = await change({ type: "system", id: sys.id }, [{ product_id: a.id, amount: 10 }]);
+    expect((await usesOf({ maintenanceId: old.id }))[0]!.containerId).toBe(a.container.id);
+    expect((await usesOf({ maintenanceId: now.id }))[0]!.containerId).toBe(second.container.id);
+  });
+
+  it("the timeline's maintenance item lists its uses", async () => {
+    const sys = await tote(await room());
+    const a = await product("Part A");
+    const m = await change({ type: "system", id: sys.id }, [{ product_id: a.id, amount: 40 }]);
+    await ok("POST", "/api/maintenance", { scope_type: "system", scope_id: sys.id, kind: "clean" }, 201);
+    const events = (await ok("GET", `/api/systems/${sys.id}/timeline`)) as { id: string; kind: string; data: any }[];
+    const item = events.find((e) => e.id === `maintenance:${m.id}`)!;
+    expect(item.data.uses).toEqual([{ product_name: a.name, amount: 40, unit: "ml" }]);
+    const clean = events.find((e) => e.kind === "maintenance" && e.data.kind === "clean")!;
+    expect(clean.data.uses).toEqual([]);
+  });
+});
+
+const zone = async () => (await ok("GET", "/api/settings")).timezone as string;
+
+describe("uses on treatments, setup and sowing", () => {
+  it("a treatment's uses point at it and go when it's deleted", async () => {
+    const sys = await tote(await room());
+    const p = await plant({ type: "site", id: sys.sites[0]!.id });
+    const neem = await product("Neem", { product_role: "pest", unit: "ml", size: 250 });
+    const issue = await ok(
+      "POST",
+      `/api/plants/${p.id}/health-issues`,
+      { kind: "pest", name: "Aphids", severity: "low" },
+      201,
+    );
+    const tr = await ok(
+      "POST",
+      `/api/plants/${p.id}/health-issues/${issue.id}/treatments`,
+      { what: "Neem spray", uses: [{ product_id: neem.id, amount: 5 }] },
+      201,
+    );
+    const rows = await usesOf({ treatmentId: tr.id });
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ targetType: "plant", targetId: p.id, context: "treatment" });
+    expect((await lastActivity("treatment.add")).data).toMatchObject({ uses: [{ product: neem.name, amount: 5 }] });
+    const events = (await ok("GET", `/api/plants/${p.id}/timeline`)) as { id: string; data: any }[];
+    expect(events.find((e) => e.id === `treatment:${tr.id}`)!.data.uses).toEqual([
+      { product_name: neem.name, amount: 5, unit: "ml" },
+    ]);
+    await ok("DELETE", `/api/plants/${p.id}/health-issues/${issue.id}/treatments/${tr.id}`, undefined, 204);
+    expect(await usesOf({ productId: neem.id })).toHaveLength(0);
+  });
+
+  it("a new system's uses are setup uses on it", async () => {
+    const pebbles = await product("Clay pebbles", { product_role: "medium", unit: "kg", size: 10 });
+    const sys = await tote(await room(), { uses: [{ product_id: pebbles.id, amount: 3000 }] });
+    const rows = await usesOf({ productId: pebbles.id });
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ targetType: "system", targetId: sys.id, context: "setup", maintenanceId: null });
+    expect((await lastActivity("system.create")).data).toMatchObject({
+      uses: [{ product: pebbles.name, amount: 3000, unit: "g" }],
+    });
+  });
+
+  it("a sowing's uses are on the batch", async () => {
+    const wool = await product("Rockwool cubes", { product_role: "medium", unit: "pcs", size: 50 });
+    const v = await vessel(await room());
+    const packet = await packetFor(t, "capsicum-annuum");
+    const batch = await ok(
+      "POST",
+      "/api/seed-batches",
+      { vessel_id: v.id, packet_id: packet, sown_count: 6, uses: [{ product_id: wool.id, amount: 6 }] },
+      201,
+    );
+    const rows = await usesOf({ productId: wool.id });
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ targetType: "batch", targetId: batch.id, context: "sowing" });
+    expect((await lastActivity("batch.create")).data).toMatchObject({ uses: [{ product: wool.name, amount: 6 }] });
+    expect((await ok("GET", `/api/products/${wool.id}`)).left_pcs).toBe(44);
+  });
+
+  it("an archived product in a new system's uses saves no system", async () => {
+    const old = await product("Old pebbles", { product_role: "medium", unit: "kg", size: 10 });
+    await ok("POST", `/api/products/${old.id}/archive`);
+    const r = await room();
+    const res = await api("POST", "/api/systems", {
+      location_id: r,
+      type: "dwc",
+      name: "Tote",
+      container: { shape: "rect", dims_mm: { l: 400, w: 300, h: 220 }, volume_l: 18 },
+      layout: { type: "single" },
+      uses: [{ product_id: old.id, amount: 100 }],
+    });
+    expect(res.statusCode).toBe(400);
+    const systems = (await ok("GET", "/api/systems")) as { location_id: string }[];
+    expect(systems.filter((s) => s.location_id === r)).toHaveLength(0);
+  });
+});
+
+describe("uses on their own", () => {
+  it("PUT replaces a log's uses; [] clears them", async () => {
+    const sys = await tote(await room());
+    const hocl = await product("HOCl", { product_role: "sanitiser", unit: "ml", size: 1000 });
+    const m = await ok("POST", "/api/maintenance", { scope_type: "system", scope_id: sys.id, kind: "clean" }, 201);
+    const set = await ok("PUT", "/api/uses", { maintenance_id: m.id, uses: [{ product_id: hocl.id, amount: 20 }] });
+    expect(set).toHaveLength(1);
+    expect(set[0]).toMatchObject({
+      product_id: hocl.id,
+      amount: 20,
+      context: "care",
+      target: { type: "system", id: sys.id },
+      log: { type: "maintenance", id: m.id, kind: "clean" },
+    });
+    expect((await lastActivity("use.set")).data).toMatchObject({ uses: [{ product: hocl.name, amount: 20 }] });
+    await ok("PUT", "/api/uses", { maintenance_id: m.id, uses: [{ product_id: hocl.id, amount: 25 }] });
+    expect(await usesOf({ maintenanceId: m.id })).toMatchObject([{ amount: 25 }]);
+    expect(await ok("PUT", "/api/uses", { maintenance_id: m.id, uses: [] })).toEqual([]);
+    expect(await usesOf({ maintenanceId: m.id })).toHaveLength(0);
+  });
+
+  it("PUT on a treatment and on a missing log", async () => {
+    const p = await plant(null);
+    const neem = await product("Neem", { product_role: "pest", unit: "ml", size: 250 });
+    const issue = await ok(
+      "POST",
+      `/api/plants/${p.id}/health-issues`,
+      { kind: "pest", name: "Mites", severity: "low" },
+      201,
+    );
+    const tr = await ok("POST", `/api/plants/${p.id}/health-issues/${issue.id}/treatments`, { what: "Spray" }, 201);
+    const set = await ok("PUT", "/api/uses", { treatment_id: tr.id, uses: [{ product_id: neem.id, amount: 3 }] });
+    expect(set[0]).toMatchObject({ context: "treatment", target: { type: "plant", id: p.id } });
+    expect((await api("PUT", "/api/uses", { maintenance_id: randomUUID(), uses: [] })).statusCode).toBe(404);
+    expect((await api("PUT", "/api/uses", { uses: [] })).statusCode).toBe(400);
+  });
+
+  it("POST logs a standalone use; GET lists newest first; DELETE removes it", async () => {
+    const sys = await tote(await room());
+    const a = await product("Part A");
+    const first = await ok(
+      "POST",
+      "/api/uses",
+      {
+        product_id: a.id,
+        amount: 5,
+        target_type: "system",
+        target_id: sys.id,
+        at: new Date(Date.now() - 3_600_000).toISOString(),
+      },
+      201,
+    );
+    expect(first).toMatchObject({ context: "other", log: null, target: { type: "system", id: sys.id, name: "Tote" } });
+    expect((await lastActivity("use.log")).data).toMatchObject({ product: a.name, amount: 5, unit: "ml" });
+    const second = await ok(
+      "POST",
+      "/api/uses",
+      { product_id: a.id, amount: 7, target_type: "system", target_id: sys.id, note: "spill" },
+      201,
+    );
+    const list = await ok("GET", `/api/uses?target_type=system&target_id=${sys.id}`);
+    expect(list.map((u: { id: string }) => u.id)).toEqual([second.id, first.id]);
+    expect(await ok("GET", `/api/uses?target_type=system&target_id=${sys.id}&limit=1`)).toHaveLength(1);
+    expect(await ok("DELETE", `/api/uses/${first.id}`)).toEqual({ deleted: true });
+    expect((await lastActivity("use.delete")).data).toMatchObject({ product: a.name, amount: 5 });
+    expect((await api("DELETE", `/api/uses/${first.id}`)).statusCode).toBe(404);
+    const ids = (await usesOf({ productId: a.id })).map((u) => u.id);
+    expect(ids).toEqual([second.id]);
+  });
+
+  it("POST refuses an unknown target and an archived product", async () => {
+    const sys = await tote(await room());
+    const a = await product("Part A");
+    const base = { product_id: a.id, amount: 5, target_type: "system", target_id: randomUUID() };
+    expect((await api("POST", "/api/uses", base)).statusCode).toBe(404);
+    await ok("POST", `/api/products/${a.id}/archive`);
+    expect((await api("POST", "/api/uses", { ...base, target_id: sys.id })).statusCode).toBe(400);
+    expect(
+      await t.db
+        .select()
+        .from(productUse)
+        .where(inArray(productUse.productId, [a.id])),
+    ).toHaveLength(0);
+  });
+});

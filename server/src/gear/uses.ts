@@ -1,0 +1,238 @@
+import {
+  type CareScope,
+  PRODUCT_MESSAGES,
+  PRODUCT_ROLES,
+  type ProductRole,
+  type ProductUnit,
+  smallUnit,
+  type TimelineUse,
+  todayIn,
+  type UseContext,
+  type UseLine,
+  type UseLogInput,
+  type UseQuery,
+  type UseSetInput,
+  type UseTarget,
+  type UseView,
+} from "@rhizel/shared";
+import { and, desc, eq, inArray } from "drizzle-orm";
+import { placeOf, record } from "../activity/record.js";
+import { assertScope, scopeTarget } from "../care/logs.js";
+import type { Db, Executor } from "../db/client.js";
+import { healthIssue, maintenance, product, productUse, seedBatch, treatment } from "../db/schema.js";
+import { HttpError, NotFoundError } from "../errors.js";
+import { timezoneFor } from "../settings/service.js";
+import { openContainerAt, useTargetNames, useViews } from "./products.js";
+
+/** The grower's zone, falling back like the config does when Settings has none. */
+const zoneOf = (tx: Executor) => timezoneFor(tx, { timezone: process.env.TZ || "UTC" });
+
+/** A use as it goes into an activity entry's data. */
+export const useLines = (views: UseView[]) =>
+  views.map((u) => ({ product: u.product_name, amount: u.amount, unit: u.unit }));
+
+/** `uses` for an activity entry's data, only when there are any. */
+export const usesData = (views: UseView[]) => (views.length ? { uses: useLines(views) } : {});
+
+/**
+ * Writes the products used, in the caller's transaction. An unknown or finished (archived) product throws 400, so
+ * the log they came with isn't saved either. Each use lands on the container open on its day.
+ */
+export async function writeUses(
+  tx: Executor,
+  lines: UseLine[],
+  at: {
+    time: Date;
+    target: { type: UseTarget; id: string };
+    context: UseContext;
+    maintenanceId?: string;
+    treatmentId?: string;
+    note?: string;
+  },
+): Promise<UseView[]> {
+  if (lines.length === 0) return [];
+  const ids = [...new Set(lines.map((l) => l.product_id))];
+  // Shared locks: an archive or delete of these products waits for this write.
+  const rows = await tx.select().from(product).where(inArray(product.id, ids)).for("share");
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  for (const id of ids) {
+    const p = byId.get(id);
+    if (!p) throw new HttpError(400, "invalid_input", PRODUCT_MESSAGES.noProduct);
+    if (p.archivedAt) throw new HttpError(400, "invalid_input", PRODUCT_MESSAGES.finished(p.name));
+  }
+  const day = todayIn(await zoneOf(tx), at.time);
+  const values = [];
+  for (const l of lines) {
+    const container = await openContainerAt(tx, l.product_id, day);
+    values.push({
+      productId: l.product_id,
+      containerId: container.id,
+      amount: l.amount,
+      time: at.time,
+      targetType: at.target.type,
+      targetId: at.target.id,
+      maintenanceId: at.maintenanceId ?? null,
+      treatmentId: at.treatmentId ?? null,
+      context: at.context,
+      note: at.note?.trim() || null,
+    });
+  }
+  const inserted = await tx.insert(productUse).values(values).returning();
+  return useViews(tx, inserted);
+}
+
+/** The plant a treatment is on, through its health issue. */
+async function treatmentOf(tx: Executor, id: string) {
+  const [row] = await tx
+    .select({ id: treatment.id, time: treatment.time, what: treatment.what, plantId: healthIssue.plantId })
+    .from(treatment)
+    .innerJoin(healthIssue, eq(healthIssue.id, treatment.healthIssueId))
+    .where(eq(treatment.id, id));
+  if (!row) throw new NotFoundError("No such treatment");
+  return row;
+}
+
+/** Replaces the products used on one care log or treatment; its target, time and context come from the log. */
+export async function setLogUses(db: Db, input: UseSetInput): Promise<UseView[]> {
+  return db.transaction(async (tx) => {
+    let at: Parameters<typeof writeUses>[2];
+    let entry: { type: "maintenance" | "treatment"; id: string };
+    let extra: Record<string, unknown>;
+    if (input.maintenance_id) {
+      const [m] = await tx.select().from(maintenance).where(eq(maintenance.id, input.maintenance_id)).for("update");
+      if (!m) throw new NotFoundError("No such log entry");
+      at = {
+        time: m.time,
+        target: { type: m.scopeType as CareScope, id: m.scopeId },
+        context: "care",
+        maintenanceId: m.id,
+      };
+      entry = { type: "maintenance", id: m.id };
+      extra = { kind: m.kind };
+    } else {
+      const tr = await treatmentOf(tx, input.treatment_id!);
+      at = { time: tr.time, target: { type: "plant", id: tr.plantId }, context: "treatment", treatmentId: tr.id };
+      entry = { type: "treatment", id: tr.id };
+      extra = { what: tr.what };
+    }
+    const old = await tx
+      .delete(productUse)
+      .where(
+        input.maintenance_id
+          ? eq(productUse.maintenanceId, input.maintenance_id)
+          : eq(productUse.treatmentId, input.treatment_id!),
+      )
+      .returning({ id: productUse.id });
+    const views = await writeUses(tx, input.uses, at);
+    const target = at.target as { type: CareScope; id: string };
+    await record(tx, {
+      action: "use.set",
+      ...(await scopeTarget(tx, target)),
+      entry,
+      data: { ...extra, uses: useLines(views), replaced: old.length },
+    });
+    return views;
+  });
+}
+
+/** A use target as an activity target, with its room; 404 when it doesn't exist. */
+async function useTarget(tx: Executor, type: UseTarget, id: string) {
+  if (type === "batch") {
+    const [b] = await tx.select({ id: seedBatch.id }).from(seedBatch).where(eq(seedBatch.id, id));
+    if (!b) throw new NotFoundError("No such seed batch");
+  } else await assertScope(tx, type, id);
+  const name = (await useTargetNames(tx, [{ targetType: type, targetId: id }]))(type, id);
+  return { target: { type, id, label: name }, placeId: await placeOf(tx, { type, id }) };
+}
+
+/** When it happened: the given time (a queued write keeps when it was made), never later than now. */
+const when = (at?: string) => {
+  const now = new Date();
+  if (!at) return now;
+  const d = new Date(at);
+  return d > now ? now : d;
+};
+
+/** A use on its own, not tied to a log. */
+export async function logUse(db: Db, input: UseLogInput): Promise<UseView> {
+  return db.transaction(async (tx) => {
+    const t = await useTarget(tx, input.target_type, input.target_id);
+    const [view] = await writeUses(tx, [{ product_id: input.product_id, amount: input.amount }], {
+      time: when(input.at),
+      target: { type: input.target_type, id: input.target_id },
+      context: "other",
+      note: input.note,
+    });
+    await record(tx, {
+      action: "use.log",
+      ...t,
+      entry: { type: "use", id: view!.id },
+      data: { ...useLines([view!])[0], ...(input.note?.trim() && { note: input.note.trim() }) },
+    });
+    return view!;
+  });
+}
+
+export async function deleteUse(db: Db, id: string): Promise<{ deleted: true }> {
+  return db.transaction(async (tx) => {
+    const [row] = await tx.select().from(productUse).where(eq(productUse.id, id)).for("update");
+    if (!row) throw new NotFoundError("No such use");
+    const [view] = await useViews(tx, [row]);
+    await tx.delete(productUse).where(eq(productUse.id, id));
+    const type = row.targetType as UseTarget;
+    await record(tx, {
+      action: "use.delete",
+      target: { type, id: row.targetId, label: view!.target.name },
+      placeId: await placeOf(tx, { type, id: row.targetId }),
+      entry: { type: "use", id },
+      data: useLines([view!])[0],
+    });
+    return { deleted: true };
+  });
+}
+
+/** Uses on one target, newest first (20 unless asked). */
+export async function listUses(db: Executor, q: UseQuery): Promise<UseView[]> {
+  const rows = await db
+    .select()
+    .from(productUse)
+    .where(and(eq(productUse.targetType, q.target_type), eq(productUse.targetId, q.target_id)))
+    .orderBy(desc(productUse.time), desc(productUse.createdAt))
+    .limit(q.limit ?? 20);
+  return useViews(db, rows);
+}
+
+/** Shelf order: by role, then name (uses written together share a created_at). */
+export const shelfOrder = (a: { role: string; name: string }, b: { role: string; name: string }) =>
+  PRODUCT_ROLES.indexOf(a.role as ProductRole) - PRODUCT_ROLES.indexOf(b.role as ProductRole) ||
+  a.name.localeCompare(b.name);
+
+/** Timeline lines for care logs and treatments, keyed by log id, in shelf order. */
+export async function timelineUses(
+  tx: Executor,
+  logs: { maintenance?: string[]; treatment?: string[] },
+): Promise<Map<string, TimelineUse[]>> {
+  const out = new Map<string, TimelineUse[]>();
+  const fetch = async (col: typeof productUse.maintenanceId | typeof productUse.treatmentId, ids: string[]) => {
+    if (ids.length === 0) return;
+    const rows = await tx
+      .select({
+        log: col,
+        amount: productUse.amount,
+        name: product.name,
+        unit: product.unit,
+        role: product.productRole,
+      })
+      .from(productUse)
+      .innerJoin(product, eq(product.id, productUse.productId))
+      .where(inArray(col, ids));
+    for (const r of rows.sort(shelfOrder)) {
+      const list = out.get(r.log!) ?? [];
+      list.push({ product_name: r.name, amount: r.amount, unit: smallUnit(r.unit as ProductUnit) });
+      out.set(r.log!, list);
+    }
+  };
+  await fetch(productUse.maintenanceId, logs.maintenance ?? []);
+  await fetch(productUse.treatmentId, logs.treatment ?? []);
+  return out;
+}

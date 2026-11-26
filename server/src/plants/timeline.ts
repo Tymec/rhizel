@@ -19,6 +19,7 @@ import {
   vessel,
 } from "../db/schema.js";
 import { NotFoundError } from "../errors.js";
+import { timelineUses } from "../gear/uses.js";
 import { recoveriesOf } from "./recovery.js";
 
 /**
@@ -140,8 +141,14 @@ export async function plantTimeline(db: Db, plantId: string): Promise<TimelineEv
     if (i.resolvedAt)
       push(`health_resolved:${i.id}`, i.resolvedAt, "health_resolved", { issue_id: i.id, name: i.name });
   }
+  const treatmentUses = await timelineUses(db, { treatment: treatments.map((tr) => tr.id) });
   for (const tr of treatments)
-    push(`treatment:${tr.id}`, tr.time, "treatment", { issue_id: tr.healthIssueId, what: tr.what, note: tr.note });
+    push(`treatment:${tr.id}`, tr.time, "treatment", {
+      issue_id: tr.healthIssueId,
+      what: tr.what,
+      note: tr.note,
+      uses: treatmentUses.get(tr.id) ?? [],
+    });
   for (const s of scores) push(`health_score:${s.id}`, s.time, "health_score", { score: s.score });
   const records = recordHarvestIds(
     harvests.map((h) => ({ id: h.id, time: h.time.toISOString(), fruits_g: h.fruitsG })),

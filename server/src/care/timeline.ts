@@ -4,6 +4,7 @@ import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import { withVia } from "../activity/query.js";
 import type { Executor } from "../db/client.js";
 import { maintenance, manualReading, photo, system, systemLog } from "../db/schema.js";
+import { timelineUses } from "../gear/uses.js";
 import { nodeTimeline } from "../nodes/timeline.js";
 import { assertScope } from "./logs.js";
 
@@ -40,6 +41,7 @@ export async function careEvents(db: Executor, windows: CareWindow[]): Promise<T
       ),
     );
   const nameOf = (type: string, id: string) => windows.find((w) => w.type === type && w.id === id)?.name;
+  const uses = await timelineUses(db, { maintenance: logs.map((m) => m.id) });
   const events: TimelineEvent[] = logs.map((m) => ({
     id: `maintenance:${m.id}`,
     time: m.time.toISOString(),
@@ -50,6 +52,7 @@ export async function careEvents(db: Executor, windows: CareWindow[]): Promise<T
       ...m.data,
       note: m.note,
       ...(nameOf(m.scopeType, m.scopeId) && { scope_name: nameOf(m.scopeType, m.scopeId) }),
+      uses: uses.get(m.id) ?? [],
     },
   }));
   const entries = new Map<string, TimelineEvent>();

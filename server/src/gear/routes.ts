@@ -1,5 +1,6 @@
 import {
   ContainerInputSchema,
+  DoseQuerySchema,
   EquipmentInputSchema,
   EquipmentPatchSchema,
   EquipmentQuerySchema,
@@ -7,10 +8,14 @@ import {
   ProductPatchSchema,
   ProductQuerySchema,
   todayIn,
+  UseLogSchema,
+  UseQuerySchema,
+  UseSetSchema,
 } from "@rhizel/shared";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { timezoneFor } from "../settings/service.js";
+import { suggestDose } from "./dose.js";
 import {
   createEquipment,
   deleteEquipment,
@@ -29,6 +34,7 @@ import {
   patchProduct,
   restoreProduct,
 } from "./products.js";
+import { deleteUse, listUses, logUse, setLogUses } from "./uses.js";
 
 const IdParams = z.object({ id: z.uuid() });
 
@@ -75,4 +81,15 @@ export const gearRoutes: FastifyPluginAsyncZod = async (app) => {
     restoreEquipment(db, req.params.id),
   );
   app.delete("/api/equipment/:id", { schema: { params: IdParams } }, async (req) => deleteEquipment(db, req.params.id));
+
+  app.get("/api/uses", { schema: { querystring: UseQuerySchema } }, async (req) => listUses(db, req.query));
+  app.put("/api/uses", { schema: { body: UseSetSchema } }, async (req) => setLogUses(db, req.body));
+  app.post("/api/uses", { schema: { body: UseLogSchema } }, async (req, reply) =>
+    reply.code(201).send(await logUse(db, req.body)),
+  );
+  app.delete("/api/uses/:id", { schema: { params: IdParams } }, async (req) => deleteUse(db, req.params.id));
+
+  app.get("/api/dose", { schema: { querystring: DoseQuerySchema } }, async (req) =>
+    suggestDose(db, { type: req.query.scope_type, id: req.query.scope_id }, req.query.litres),
+  );
 };
