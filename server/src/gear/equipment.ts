@@ -114,7 +114,8 @@ async function lockEquipment(tx: Executor, id: string): Promise<EquipmentRow> {
 }
 
 async function assertRack(tx: Executor, rackId: string, roomId: string) {
-  const [row] = await tx.select({ locationId: rack.locationId }).from(rack).where(eq(rack.id, rackId));
+  // Shared lock, so a concurrent rack delete can't turn this 400 into a foreign-key 500.
+  const [row] = await tx.select({ locationId: rack.locationId }).from(rack).where(eq(rack.id, rackId)).for("share");
   if (!row || row.locationId !== roomId) throw bad(EQUIPMENT_MESSAGES.rackElsewhere);
 }
 
@@ -126,13 +127,11 @@ async function assertServes(tx: Executor, serves: Serve[], roomId: string) {
   const plants = ids("plant");
   const found = <T extends { id: string }>(rows: T[], wanted: string[]) => {
     const byId = new Map(rows.map((r) => [r.id, r]));
-    return wanted.map(
-      (id) =>
-        byId.get(id) ??
-        (() => {
-          throw bad(EQUIPMENT_MESSAGES.serveGone);
-        })(),
-    );
+    return wanted.map((id) => {
+      const r = byId.get(id);
+      if (!r) throw bad(EQUIPMENT_MESSAGES.serveGone);
+      return r;
+    });
   };
   if (systems.length) {
     const rows = await tx
@@ -223,9 +222,10 @@ export async function patchEquipment(db: Db, id: string, input: EquipmentPatch):
   return db.transaction(async (tx) => {
     const old = await lockEquipment(tx, id);
     const rackId = input.rack_id !== undefined ? input.rack_id : old.rackId;
-    if (rackId && input.rack_id) await assertRack(tx, rackId, old.locationId);
+    if (input.rack_id) await assertRack(tx, input.rack_id, old.locationId);
     if (input.serves) await assertServes(tx, dedupe(input.serves), old.locationId);
     const power = input.power ?? old.power;
+    // Watts and hours sent while power is none are dropped, not refused: the edit form sends every field.
     const none = power === "none";
     const before = {
       rack_id: old.rackId,

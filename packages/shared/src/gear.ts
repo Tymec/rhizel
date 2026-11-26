@@ -123,12 +123,16 @@ export type EquipmentInput = z.input<typeof EquipmentInputSchema>;
 export const EquipmentPatchSchema = EquipmentBase.omit({ location_id: true }).partial();
 export type EquipmentPatch = z.input<typeof EquipmentPatchSchema>;
 
-export const EquipmentQuerySchema = z.object({
-  location_id: z.uuid().optional(),
-  target_type: z.enum(SERVE_TARGETS).optional(),
-  target_id: z.uuid().optional(),
-  include_retired: z.enum(["true", "false"]).optional(),
-});
+export const EquipmentQuerySchema = z
+  .object({
+    location_id: z.uuid().optional(),
+    target_type: z.enum(SERVE_TARGETS).optional(),
+    target_id: z.uuid().optional(),
+    include_retired: z.enum(["true", "false"]).optional(),
+  })
+  .refine((q) => (q.target_type === undefined) === (q.target_id === undefined), {
+    message: "Give target_type and target_id together",
+  });
 export type EquipmentQuery = z.infer<typeof EquipmentQuerySchema>;
 
 export const EQUIPMENT_MESSAGES = {

@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { careApi } from "./careHelpers.js";
 import { makeTestApp, type TestApp } from "./helpers.js";
@@ -79,6 +80,23 @@ describe("equipment", () => {
     expect(bad2.statusCode).toBe(400);
   });
 
+  it("refuses dead plants, archived vessels and unknown targets, each by name", async () => {
+    const r = await room();
+    const refuse = async (serves: object[]) => {
+      const res = await api("POST", "/api/equipment", { location_id: r, kind: "fan", name: "Fan", serves });
+      expect(res.statusCode).toBe(400);
+      return res.json().error.message as string;
+    };
+    const p = await pot(r);
+    const dead = await plant({ type: "site", id: p.sites[0]!.id });
+    await ok("POST", `/api/plants/${dead.id}/end`, { status: "composted" });
+    expect(await refuse([{ type: "plant", id: dead.id }])).toMatch(/living plant/);
+    const v = await vessel(r);
+    await ok("PATCH", `/api/vessels/${v.id}`, { status: "archived" });
+    expect(await refuse([{ type: "vessel", id: v.id }])).toMatch(/archived vessel/);
+    expect(await refuse([{ type: "system", id: randomUUID() }])).toMatch(/doesn't exist/);
+  });
+
   it("refuses a rack from another room, accepts one from this room", async () => {
     const r = await room();
     const otherRack = await ok("POST", "/api/racks", { location_id: await room(), name: "R" }, 201);
@@ -122,6 +140,9 @@ describe("equipment", () => {
     const acts = await ok("GET", `/api/activity?place_id=${r}`);
     const actions = acts.entries.map((a: { action: string }) => a.action);
     expect(actions.filter((a: string) => a === "equipment.retire")).toHaveLength(1);
+    await ok("POST", `/api/equipment/${e.id}/restore`);
+    const again = (await ok("GET", `/api/activity?place_id=${r}`)).entries.map((a: { action: string }) => a.action);
+    expect(again.filter((a: string) => a === "equipment.restore")).toHaveLength(1);
   });
 
   it("patch: power none clears watts and hours; serves replaces the set; omitted power stays", async () => {
@@ -138,6 +159,11 @@ describe("equipment", () => {
     const fixed = await ok("PATCH", `/api/equipment/${e.id}`, { power: "fixed" });
     expect(fixed).toMatchObject({ power: "fixed", watts: null });
     expect((await api("PATCH", `/api/equipment/${e.id}`, { rack_id: null })).statusCode).toBe(200);
+  });
+
+  it("a target filter needs both target_type and target_id", async () => {
+    expect((await api("GET", "/api/equipment?target_type=system")).statusCode).toBe(400);
+    expect((await api("GET", `/api/equipment?target_id=${randomUUID()}`)).statusCode).toBe(400);
   });
 
   it("deletes, 404s on unknown ids", async () => {
