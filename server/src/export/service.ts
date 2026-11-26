@@ -55,6 +55,8 @@ export const EXPORT_TABLES = {
   },
   /** The effective Settings values (defaults included), never the stored channel secrets. */
   settings: { table: s.setting },
+  /** The wishlist: open and got wishes. */
+  wishes: { table: s.wish },
 } satisfies Record<string, Source>;
 export type ExportTable = keyof typeof EXPORT_TABLES;
 

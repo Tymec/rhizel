@@ -85,6 +85,9 @@ async function seedEverything() {
   await src.db.execute(
     sql`UPDATE species SET edited_at = now(), data = data || '{"notes":"mine"}' WHERE id = 'lactuca-sativa'`,
   );
+  await post("/api/wishes", { species_text: "Passion fruit", form: "seeds" });
+  const wish = await post("/api/wishes", { species_id: "capsicum-annuum", cultivar: "Big Jim", form: "seeds" });
+  await post(`/api/wishes/${wish.id}/got`, { packet_id: packet.id });
   await a.ok("PATCH", "/api/settings", { timezone: "Europe/Warsaw", digest_time: "09:15", backup_keep: 7 });
 }
 
