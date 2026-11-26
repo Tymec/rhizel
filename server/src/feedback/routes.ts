@@ -27,7 +27,7 @@ async function writeAtomic(path: string, data: Buffer) {
   }
 }
 
-const LIMIT_CODES = new Set(["FST_FIELDS_LIMIT", "FST_FILES_LIMIT", "FST_PARTS_LIMIT"]);
+const LIMIT_CODES = new Set(["FST_FIELDS_LIMIT", "FST_FILES_LIMIT"]);
 
 /** Developer feedback: notes about the app itself, with a screenshot. Writing needs developer mode; reading doesn't. */
 export const feedbackRoutes: FastifyPluginAsyncZod = async (app) => {
@@ -106,13 +106,12 @@ export const feedbackRoutes: FastifyPluginAsyncZod = async (app) => {
       const file = await feedbackFile(db, req.params.id, req.query.size);
       if (!file) throw new NotFoundError("That feedback has no image");
       const path = join(root, file);
-      if (
-        !(await stat(path).then(
-          (st) => st.isFile(),
-          () => false,
-        ))
-      )
-        throw new NotFoundError("That feedback's image is missing");
+      const missing = new NotFoundError("That feedback's image is missing");
+      const info = await stat(path).catch((err: NodeJS.ErrnoException) => {
+        if (err.code === "ENOENT") throw missing;
+        throw err;
+      });
+      if (!info.isFile()) throw missing;
       return reply
         .header("content-type", req.query.size === "full" ? "image/png" : "image/webp")
         .header("cache-control", "private, max-age=31536000, immutable")
