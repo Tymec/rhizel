@@ -1,6 +1,6 @@
 # Feedback (developer mode)
 
-Status: design agreed in brainstorm (2026-11-26); mockups next, then the owner's go.
+Status: built and verified (2026-11-26); real Android/iPhone check pending.
 
 ## Why
 
