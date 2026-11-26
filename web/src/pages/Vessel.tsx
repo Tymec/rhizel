@@ -8,6 +8,7 @@ import { CareTiles } from "../components/care/CareTiles";
 import { RemindersList } from "../components/care/RemindersList";
 import { ScopeHistory } from "../components/care/ScopeHistory";
 import { SelectField, TextField } from "../components/fields";
+import { EquipmentCard } from "../components/gear/EquipmentCard";
 import { Card, GroupHeader, PageTitle, Row, TopBar } from "../components/kit";
 import { PhotoInput } from "../components/PhotoInput";
 import { PlantIcon } from "../components/PlantIcon";
@@ -25,6 +26,8 @@ export function Vessel() {
   const plants = usePlants({ vessel_id: id });
   const species = useSpeciesList();
   const iconOf = useSpeciesIcons();
+  // The room's name is the equipment sheet's sub line.
+  const rooms = useLocations();
   const patch = useSingleFlight(usePatchVessel(id));
   const toast = useToast();
   const [sheet, setSheet] = useState<"batch" | "photo" | "edit" | null>(null);
@@ -79,6 +82,13 @@ export function Vessel() {
           </Card>
         </div>
       )}
+      <EquipmentCard
+        variant="scope"
+        scope={{ type: "vessel", id: v.id }}
+        locationId={v.location_id}
+        roomName={rooms.data?.find((r) => r.id === v.location_id)?.name}
+        retired={!active}
+      />
       {patch.error && (
         <p className="form-error" role="alert">
           {errorText(patch.error)}

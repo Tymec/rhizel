@@ -1,6 +1,8 @@
+import { relTime, type TimelineEvent } from "@rhizel/shared";
 import { useState } from "react";
 import { useScopeTimeline } from "../../api/careQueries";
 import { strings } from "../../strings";
+import { UsageSheet, usageOf } from "../gear/UsageSheet";
 import { Card } from "../kit";
 import { PhotoInput } from "../PhotoInput";
 import { Sheet } from "../Sheet";
@@ -12,6 +14,7 @@ type ScopeRef = { type: "system" | "vessel"; id: string; name: string };
 export function ScopeHistory({ scope }: { scope: ScopeRef }) {
   const timeline = useScopeTimeline(scope);
   const [all, setAll] = useState(false);
+  const [usage, setUsage] = useState<TimelineEvent | null>(null);
   const events = (timeline.data ?? []).filter((e) => e.kind !== "photo");
   if (!timeline.data || events.length === 0) return null;
   return (
@@ -25,8 +28,20 @@ export function ScopeHistory({ scope }: { scope: ScopeRef }) {
         )}
       </div>
       <Card pad>
-        <TimelineList events={all ? events : events.slice(0, 5)} />
+        <TimelineList
+          events={all ? events : events.slice(0, 5)}
+          onOpen={setUsage}
+          canOpen={(e) => e.kind === "maintenance"}
+        />
       </Card>
+      {usage && (
+        <UsageSheet
+          {...usageOf(usage, { type: scope.type, id: scope.id })}
+          place={scope.name}
+          when={relTime(usage.time)}
+          onClose={() => setUsage(null)}
+        />
+      )}
     </section>
   );
 }

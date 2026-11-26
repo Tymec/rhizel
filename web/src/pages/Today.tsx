@@ -5,6 +5,8 @@ import { useSettings, useTaskAction, useTasks, useUndoCare } from "../api/careQu
 import { CareSheet } from "../components/care/CareSheet";
 import { CARE_ICON, isOneTap, kindLabel } from "../components/care/careWords";
 import { QuickLog } from "../components/care/QuickLog";
+import { useOpenUsage } from "../components/gear/UsageHost";
+import { useOffersUsage } from "../components/gear/UsageSection";
 import { Icon } from "../components/icons";
 import { Badge, Card, EmptyState, Segmented, useStoredChoice } from "../components/kit";
 import { RestoreHint } from "../components/RestoreHint";
@@ -12,6 +14,7 @@ import { errorText } from "../components/SaveForm";
 import { Sheet } from "../components/Sheet";
 import { Skeleton } from "../components/Skeleton";
 import { useToast } from "../components/Toast";
+import { isQueued } from "../offline/queue";
 import { strings } from "../strings";
 import { useReducedMotion, useWide } from "../useWide";
 
@@ -217,6 +220,8 @@ function TaskRow({
   const action = useTaskAction();
   const undo = useUndoCare();
   const toast = useToast();
+  const openUsage = useOpenUsage();
+  const offersUsage = useOffersUsage();
   const reduced = useReducedMotion();
   const [leaving, setLeaving] = useState(false);
   const [menu, setMenu] = useState(false);
@@ -227,7 +232,24 @@ function TaskRow({
   }, [focused, reduced]);
 
   const done = () =>
-    action.mutateAsync({ task: t, action: "done", body: {} }).then((r) => toast.show(label, () => undo(r)));
+    action.mutateAsync({ task: t, action: "done", body: {} }).then((r) => {
+      const id = isQueued(r) ? undefined : r.maintenance_id;
+      // As on the tiles: a one-tap kind with roles offers What you used once it has saved.
+      const usage =
+        id && offersUsage(t.kind)
+          ? {
+              label: strings.gear.used.title,
+              run: () =>
+                openUsage({
+                  log: { type: "maintenance" as const, id, kind: t.kind },
+                  scope: { type: t.scope.type, id: t.scope.id },
+                  place: t.scope.name,
+                  when: strings.gear.used.justNow,
+                }),
+            }
+          : undefined;
+      toast.show(label, () => undo(r), usage);
+    });
   const check = () => {
     if (leaving || action.isPending) return;
     if (t.kind === "reading") return onLog(t); // a reading needs its values

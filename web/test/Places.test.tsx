@@ -11,6 +11,22 @@ import { httpError, mockApi, renderAt } from "./render";
 afterEach(() => vi.unstubAllGlobals());
 
 describe("Places", () => {
+  it("the header button follows the tab", async () => {
+    mockApi({
+      "GET /api/locations": [ROOM],
+      "GET /api/systems": [],
+      "GET /api/vessels": [],
+      "GET /api/plants": [],
+      "GET /api/species": species,
+      "GET /api/products": [],
+    });
+    renderAt(<Places />, { path: "/places", url: "/places" });
+    expect(await screen.findByRole("button", { name: strings.places.addRoom })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: strings.gear.shelf.tabs.shelf }));
+    expect(await screen.findByRole("button", { name: strings.gear.shelf.add })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: strings.places.addRoom })).toBeNull();
+  });
+
   it("places cards show plain status", async () => {
     mockApi({
       "GET /api/locations": [ROOM],

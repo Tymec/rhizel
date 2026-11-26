@@ -1,4 +1,4 @@
-import { relTime, type TimelineEvent } from "@rhizel/shared";
+import { type ProductView, relTime, type TimelineEvent } from "@rhizel/shared";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useParams } from "react-router";
@@ -12,9 +12,10 @@ import {
   usePlant,
   useTimeline,
 } from "../api/plantQueries";
-import { keys } from "../api/queries";
+import { invalidateUses, keys } from "../api/queries";
 import { useSingleFlight } from "../api/singleFlight";
 import { TextArea } from "../components/fields";
+import { UsageSheet, usageOf } from "../components/gear/UsageSheet";
 import { HarvestSheet } from "../components/HarvestSheet";
 import { Card, EmptyState, PageTitle, TopBar } from "../components/kit";
 import { errorText } from "../components/SaveForm";
@@ -107,9 +108,11 @@ export function EntrySheet({
   onClose: () => void;
 }) {
   const del = useSingleFlight(useDeleteEntry(plantId));
+  // Cached by the page: the plant's own logs say its name.
+  const plant = usePlant(plantId);
   const qc = useQueryClient();
   const toast = useToast();
-  const [editing, setEditing] = useState<"harvest" | "journal" | null>(null);
+  const [editing, setEditing] = useState<"harvest" | "journal" | "usage" | null>(null);
   const ref = event ? entryRef(event) : null;
   const fruits = event?.kind === "harvest" ? ((event.data as { fruits_g?: number[] | null }).fruits_g ?? null) : null;
   const close = () => {
@@ -124,9 +127,18 @@ export function EntrySheet({
       onSuccess: () => {
         close();
         toast.show(strings.plant.toasts.deleted, async () => {
-          await recreateEntry(plantId, gone);
+          const shelf = qc
+            .getQueriesData<ProductView[]>({ queryKey: ["products", "list"] })
+            .flatMap(([, data]) => data ?? []);
+          const onShelf = (pid: string) => {
+            const p = shelf.find((x) => x.id === pid);
+            return !p || p.archived_at === null;
+          };
+          const result = await recreateEntry(plantId, gone, onShelf);
           void qc.invalidateQueries({ queryKey: keys.plant(plantId) });
-          toast.show(strings.plant.toasts.restored);
+          if (gone.kind === "treatment") invalidateUses(qc);
+          const dropped = (result as { usesDropped?: boolean } | undefined)?.usesDropped;
+          toast.show(dropped ? strings.plant.toasts.restoredWithoutUses : strings.plant.toasts.restored);
         });
       },
     });
@@ -134,6 +146,15 @@ export function EntrySheet({
 
   if (event && editing === "harvest")
     return <HarvestSheet open plantId={plantId} plantName={eventText(event)} edit={asHarvest(event)} onClose={close} />;
+  if (event && editing === "usage")
+    return (
+      <UsageSheet
+        {...usageOf(event, { type: "plant", id: plantId })}
+        place={(event.data as { scope_name?: string }).scope_name ?? plant.data?.name ?? ""}
+        when={relTime(event.time)}
+        onClose={close}
+      />
+    );
   return (
     <Sheet
       open={event !== null}
@@ -165,6 +186,11 @@ export function EntrySheet({
                 <p className="muted small">{strings.history.recordHint}</p>
               )}
             </div>
+          )}
+          {event.kind === "maintenance" && (
+            <button type="button" className="button-soft" onClick={() => setEditing("usage")}>
+              {strings.gear.used.title}
+            </button>
           )}
           {(event.kind === "harvest" || event.kind === "journal") && (
             <button

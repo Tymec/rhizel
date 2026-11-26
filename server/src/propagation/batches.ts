@@ -8,6 +8,7 @@ import {
   PACKET_MESSAGES,
   type PlantView,
   type Pretreatment,
+  parseLocalTime,
   type SeedBatchInput,
   type SeedBatchPatch,
   todayIn,
@@ -18,6 +19,7 @@ import { changes, placeOf, record } from "../activity/record.js";
 import type { Db, Executor } from "../db/client.js";
 import { batchCount, plant, plantStage, seedBatch, seedPacket, species } from "../db/schema.js";
 import { ConflictError, invalid, NotFoundError } from "../errors.js";
+import { retimeUses, usesData, writeUses } from "../gear/uses.js";
 import { assertPlaceable } from "../places/occupancy.js";
 import { type CreateCtx, createPlant, loadSpecies, toPlantViews } from "../plants/service.js";
 import { giveSeeds, isUsedUp, lockPacket, takeSeeds } from "./packets.js";
@@ -125,6 +127,14 @@ async function batchTarget(tx: Executor, row: { id: string; speciesId: string; c
   return { target: { type: "batch", id: row.id, label }, placeId: await placeOf(tx, { type: "batch", id: row.id }) };
 }
 
+/** When a sowing's uses happened: now for today's sowing, midday of an earlier day; never later than now. */
+const sowingTime = (sownAt: string, tz: string) => {
+  const now = new Date();
+  if (sownAt >= todayIn(tz, now)) return now;
+  const noon = parseLocalTime(`${sownAt}T12:00`, tz) ?? new Date(`${sownAt}T12:00:00Z`);
+  return noon > now ? now : noon;
+};
+
 export async function createBatch(db: Db, input: SeedBatchInput, ctx: CreateCtx, tz = "UTC"): Promise<BatchView> {
   return db.transaction(async (tx) => {
     await assertPlaceable(tx, { type: "vessel", id: input.vessel_id });
@@ -146,6 +156,11 @@ export async function createBatch(db: Db, input: SeedBatchInput, ctx: CreateCtx,
         packetTaken: take.taken,
       })
       .returning();
+    const uses = await writeUses(tx, input.uses ?? [], {
+      time: sowingTime(row!.sownAt, tz),
+      target: { type: "batch", id: row!.id },
+      context: "sowing",
+    });
     await record(tx, {
       action: "batch.create",
       ...(await batchTarget(tx, row!)),
@@ -155,6 +170,7 @@ export async function createBatch(db: Db, input: SeedBatchInput, ctx: CreateCtx,
         vessel_id: row!.vesselId,
         packet_id: packet.id,
         ...(take.before !== take.after ? { packet_count: { before: take.before, after: take.after } } : {}),
+        ...usesData(uses),
       },
     });
     return (await toBatchViews(tx, [row!], tz))[0]!;
@@ -198,6 +214,9 @@ export async function patchBatch(db: Db, id: string, input: SeedBatchPatch, tz =
       })
       .where(eq(seedBatch.id, id))
       .returning();
+    // A corrected sowing day moves what was used at sowing (and onto the container open that day).
+    if (after.sown_at !== old.sownAt)
+      await retimeUses(tx, { type: "batch", id }, "sowing", sowingTime(after.sown_at, tz));
     const before = {
       status: old.status,
       sown_at: old.sownAt,

@@ -24,7 +24,7 @@ import { isQueued, type Queued, sendOrQueue } from "../offline/queue";
 import { idle, syncedAnswer } from "../offline/sender";
 import { strings } from "../strings";
 import { apiFetch, serverNow, toServerTime } from "./client";
-import { keys } from "./queries";
+import { invalidateUses, keys } from "./queries";
 
 export type { CareSummary, LatestReadings, Logged };
 export type ScopeCare = ScopeCareView;
@@ -42,10 +42,14 @@ export const careKeys = {
   tasks: (days: number) => ["tasks", days] as const,
 };
 
-/** Everything a care change can touch: statuses, tasks, summaries, the timelines of plants, systems and vessels. */
+/**
+ * Everything a care change can touch: statuses, tasks, summaries, the timelines of plants, systems and vessels, the
+ * dose prefill (it follows the last log), and the shelf and uses (a log can carry what was used).
+ */
 export function invalidateCare(qc: QueryClient, { tasks = true } = {}) {
-  for (const k of ["care", ...(tasks ? ["tasks"] : []), "plants", "systems", "vessels"])
+  for (const k of ["care", ...(tasks ? ["tasks"] : []), "plants", "systems", "vessels", "dose"])
     void qc.invalidateQueries({ queryKey: [k] });
+  invalidateUses(qc);
 }
 
 export const useCareStatus = (s: Scope) =>

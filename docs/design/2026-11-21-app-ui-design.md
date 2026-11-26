@@ -380,3 +380,11 @@ Used everywhere a place is chosen: Move, Add plant, the empty-spot flow, and the
 - Focusing it (or Ctrl+K) opens a dialog: a text field and results grouped as **Plants** (name, species, cultivar; living plants first), **Places** (rooms, systems, vessels). Matching is case- and accent-insensitive on the data already loaded; up to 8 results per group.
 - Arrow keys move, Enter opens, Escape closes. With no text it lists nothing but a hint.
 - The phone keeps the search box on Plants; no Ctrl+K.
+
+### 11.9 Gear: shelf, equipment and what you used
+
+Details in the [gear design](2026-11-26-gear-design.md).
+
+- **Places tabs:** **Rooms | Shelf**, as Propagate's tabs (`?tab=shelf`). On Shelf the header add button says **Add product**. Products are grouped by role; a row is the name, then "5 l · about 60 % left" with a thin bar. Finished ones fold under **Finished (N)**. Wide: the role groups sit in two columns.
+- **Equipment card:** on the room page after the racks and systems, and a small one on system and vessel pages. A line is "LED panel · Light · 45 W · 16 h/day", then what it serves and its rack; a total line ("4 things · 165 W") closes the room card. It opens the equipment sheet. Retired equipment folds under **Stopped using (N)**.
+- **What you used:** an optional section in the sheets that exist (reservoir change, top up, pH/EC adjust, treatment, new system, sow batch), folded to "+ Add what you used" when nothing is prefilled. One-tap kinds get it as a second action on the "Logged" toast and from the history entry, opening a sheet of its own. Rows are product + amount stepper in ml, g or pieces; on a nutrient change the amounts are prefilled from dose × litres, with a line saying where they came from, and stay editable.

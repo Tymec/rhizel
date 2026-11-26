@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { UsesSchema } from "./gear.js";
 import { DateSchema, PlacementTargetSchema, TimeSchema } from "./plants.js";
 
 export const VESSEL_KINDS = ["cube_tray", "jar", "glass", "vase", "pot", "other"] as const;
@@ -40,6 +41,7 @@ export const SeedBatchInputSchema = z.object({
   sown_at: DateSchema.optional(),
   sown_count: z.number().int().min(1).max(1000),
   pretreatment: PretreatmentSchema.optional(),
+  uses: UsesSchema.optional(),
 });
 export type SeedBatchInput = z.infer<typeof SeedBatchInputSchema>;
 /** Status, or corrections to what was entered at sowing. */

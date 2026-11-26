@@ -718,6 +718,106 @@ const addedNode = async () => {
   return id;
 };
 
+const product = async () => ({
+  id: (await api("POST", "/api/products", { name: uniq("Part A"), product_role: "nutrient", unit: "l", size: 5 }))
+    .id as string,
+});
+CASES["POST /api/products"] = {
+  url: "/api/products",
+  body: () => ({ name: uniq("Part A"), product_role: "nutrient", unit: "l", size: 5 }),
+  expect: ["product.create"],
+};
+CASES["PATCH /api/products/:id"] = {
+  setup: product,
+  url: (i) => `/api/products/${i.id}`,
+  body: () => ({ name: uniq("Renamed") }),
+  expect: ["product.update"],
+};
+CASES["POST /api/products/:id/containers"] = {
+  setup: product,
+  url: (i) => `/api/products/${i.id}/containers`,
+  body: {},
+  expect: ["product.open_container"],
+};
+CASES["POST /api/products/:id/archive"] = {
+  setup: product,
+  url: (i) => `/api/products/${i.id}/archive`,
+  expect: ["product.archive"],
+};
+CASES["POST /api/products/:id/restore"] = {
+  setup: async () => {
+    const i = await product();
+    await api("POST", `/api/products/${i.id}/archive`);
+    return i;
+  },
+  url: (i) => `/api/products/${i.id}/restore`,
+  expect: ["product.restore"],
+};
+CASES["DELETE /api/products/:id"] = {
+  setup: product,
+  url: (i) => `/api/products/${i.id}`,
+  expect: ["product.delete"],
+};
+
+const gear = async () => {
+  const r = await room();
+  return {
+    room: r,
+    id: (await api("POST", "/api/equipment", { location_id: r, kind: "light", name: uniq("Light") })).id,
+  };
+};
+CASES["POST /api/equipment"] = {
+  setup: async () => ({ room: await room() }),
+  url: "/api/equipment",
+  body: (i) => ({ location_id: i.room, kind: "light", name: uniq("Light"), watts: 40 }),
+  expect: ["equipment.create"],
+};
+CASES["PATCH /api/equipment/:id"] = {
+  setup: gear,
+  url: (i) => `/api/equipment/${i.id}`,
+  body: () => ({ name: uniq("Renamed") }),
+  expect: ["equipment.update"],
+};
+CASES["POST /api/equipment/:id/retire"] = {
+  setup: gear,
+  url: (i) => `/api/equipment/${i.id}/retire`,
+  expect: ["equipment.retire"],
+};
+CASES["POST /api/equipment/:id/restore"] = {
+  setup: async () => {
+    const i = await gear();
+    await api("POST", `/api/equipment/${i.id}/retire`);
+    return i;
+  },
+  url: (i) => `/api/equipment/${i.id}/restore`,
+  expect: ["equipment.restore"],
+};
+CASES["DELETE /api/equipment/:id"] = {
+  setup: gear,
+  url: (i) => `/api/equipment/${i.id}`,
+  expect: ["equipment.delete"],
+};
+
+const used = async () => {
+  const sys = await bucket();
+  const p = await product();
+  const res = await api("POST", "/api/uses", { product_id: p.id, amount: 5, target_type: "system", target_id: sys });
+  return { sys, product: p.id, id: res.id as string };
+};
+CASES["PUT /api/uses"] = {
+  setup: async () => ({ ...(await logged()), product: (await product()).id }),
+  url: "/api/uses",
+  body: (i) => ({ maintenance_id: i.id, uses: [{ product_id: i.product, amount: 20 }] }),
+  expect: ["use.set"],
+};
+CASES["POST /api/uses"] = {
+  setup: async () => ({ sys: await bucket(), product: (await product()).id }),
+  url: "/api/uses",
+  body: (i) => ({ product_id: i.product, amount: 5, target_type: "system", target_id: i.sys }),
+  expect: ["use.log"],
+};
+CASES["DELETE /api/uses/:id"] = { setup: used, url: (i) => `/api/uses/${i.id}`, expect: ["use.delete"] };
+
 /** Changes nothing the log is about (MB design §5.3). */
 const NOT_LOGGED = new Set([
   // The grower closed "What's new": UI state, not a change.

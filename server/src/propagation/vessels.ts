@@ -5,6 +5,7 @@ import { ensureTemplateRules } from "../care/rules.js";
 import type { Db, Executor } from "../db/client.js";
 import { location, placement, plant, seedBatch, vessel } from "../db/schema.js";
 import { ConflictError, HttpError, NotFoundError } from "../errors.js";
+import { pruneServesOf } from "../gear/equipment.js";
 
 type VesselRow = typeof vessel.$inferSelect;
 
@@ -128,6 +129,7 @@ export async function patchVessel(db: Db, id: string, input: VesselPatch): Promi
         status: after.status,
       })
       .where(eq(vessel.id, id));
+    if (after.location_id !== old.locationId) await pruneServesOf(tx, "vessel", [id], after.location_id);
     const view = await getVesselView(tx, id);
     const before = {
       location_id: old.locationId,

@@ -1,15 +1,23 @@
-import type { CareData, CareKind } from "@rhizel/shared";
+import { type CareData, type CareKind, smallUnit } from "@rhizel/shared";
 import { useState } from "react";
 import { type Scope, useCareLog, useLatestReadings } from "../../api/careQueries";
+import { useProducts } from "../../api/gearQueries";
 import { useSystem } from "../../api/queries";
 import { strings } from "../../strings";
 import { TextField } from "../fields";
+import { lastTyped, rolesForKind, UsageSection, type UseRow, useUsePrefill, useUseRows } from "../gear/UsageSection";
 import { errorText } from "../SaveForm";
 import { Sheet } from "../Sheet";
 import { Stepper } from "../Stepper";
 import { kindLabel } from "./careWords";
+import { PhProductSelect } from "./PhProductSelect";
 
-export type CareValues = { data?: CareData; reading?: { ph?: number; ec?: number; water_c?: number } };
+export type CareValues = {
+  data?: CareData;
+  reading?: { ph?: number; ec?: number; water_c?: number };
+  /** What was used; sent with the log, so a log queued offline carries them. */
+  uses?: UseRow[];
+};
 type Props = {
   open: boolean;
   scope: Scope;
@@ -94,7 +102,9 @@ function CareForm({
     water_c: false,
   });
   const [product, setProduct] = useState(lastProduct);
-  const [ml, setMl] = useState(1);
+  // Typed in the box here: keep the box if the shelf arrives later, so nothing the grower wrote is dropped.
+  const [typedHere, setTypedHere] = useState(false);
+  const [ml, setMl] = useState<number | null>(null);
   const [before, setBefore] = useState<number | null>(null);
   const [after, setAfter] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -103,6 +113,32 @@ function CareForm({
   const metricValue = (m: Metric) => values[m] ?? latest.data?.[m]?.value ?? METRIC[m].fallback;
   const litresValue = litres ?? prefill?.litres ?? (kind === "top_up" ? (prevLitres ?? 1) : (reservoirL ?? 10));
   const adjustMetric: Metric = kind === "ec_adjust" ? "ec" : "ph";
+
+  // What you used: a section on nutrient kinds. On pH and EC adjust it takes the product box's place, but only
+  // when the shelf has a product for it; otherwise the box stays as it always was.
+  const roles = rolesForKind(kind);
+  const nutrient = kind === "top_up" || kind === "reservoir_change";
+  const shelf = useProducts({ include_archived: true });
+  const onShelf = (shelf.data ?? []).filter((p) => p.archived_at === null);
+  const hasRole = onShelf.some((p) => roles.includes(p.product_role));
+  const keepText = typedHere && product.trim() !== "";
+  const phPicker = kind === "ph_adjust" && hasRole && !keepText;
+  const ecFromShelf = kind === "ec_adjust" && hasRole && !keepText;
+  const withUses = nutrient || ecFromShelf;
+  const usage = useUsePrefill({
+    scope,
+    kind: nutrient ? kind : undefined,
+    roles,
+    litres: nutrient ? litresValue : undefined,
+    enabled: nutrient || kind === "ph_adjust" || kind === "ec_adjust",
+  });
+  const [uses, setOwnUses] = useUseRows(usage.prefill?.rows ?? []);
+  const lastPh = lastTyped(usage.recent, onShelf, roles);
+  const [picked, setPicked] = useState<string | null>(null);
+  // Last time's pH product on this scope, else None: nothing is used unless the grower picks it.
+  const phProduct = picked ?? lastPh?.product_id ?? "";
+  const phUnit = smallUnit(onShelf.find((p) => p.id === phProduct)?.unit ?? "ml");
+  const mlValue = ml ?? (phPicker && lastPh && lastPh.product_id === phProduct ? lastPh.amount : 1);
 
   const save = async () => {
     if (saving) return;
@@ -125,20 +161,27 @@ function CareForm({
     else {
       const [b, a] =
         adjustMetric === "ph" ? (["ph_before", "ph_after"] as const) : (["ec_before", "ec_after"] as const);
+      // From the shelf, the product is a use; typed, it stays the entry's text as before.
+      const typed = !phPicker && !ecFromShelf && product.trim();
+      // A shelf product's amount is its use row; `ml` only says it again when that amount is in ml. EC from the
+      // shelf has no ml of its own: its rows carry the amounts.
+      const usedFromShelf = phPicker && phProduct !== "";
       v = {
         data: {
-          ...(product.trim() && { product: product.trim() }),
-          ml,
+          ...(typed && { product: typed }),
+          ...(!(usedFromShelf && phUnit !== "ml") && !ecFromShelf && { ml: mlValue }),
           [b]: before ?? metricValue(adjustMetric),
           ...(after !== null && { [a]: after }),
         },
+        ...(phPicker && phProduct && { uses: [{ product_id: phProduct, amount: mlValue }] }),
       };
       try {
-        if (product.trim()) localStorage.setItem(PRODUCT_KEY, product.trim());
+        if (typed) localStorage.setItem(PRODUCT_KEY, typed);
       } catch {
         // per-device convenience only
       }
     }
+    if (withUses && uses.length) v = { ...v, uses };
     try {
       await onSubmit(v);
       onClose();
@@ -204,19 +247,40 @@ function CareForm({
       )}
       {(kind === "ph_adjust" || kind === "ec_adjust") && (
         <>
-          <TextField label={strings.care.product} value={product} onChange={setProduct} />
-          <Stepper
-            id="ml"
-            label={strings.care.ml}
-            value={ml}
-            onChange={setMl}
-            step={0.1}
-            min={0.1}
-            max={500}
-            decimals={1}
-            unit="ml"
-            quick={[0.5, 1, 5]}
-          />
+          {phPicker ? (
+            <PhProductSelect products={onShelf} roles={roles} value={phProduct} onChange={setPicked} />
+          ) : ecFromShelf ? (
+            <UsageSection
+              roles={roles}
+              value={uses}
+              onChange={setOwnUses}
+              prefill={usage.prefill}
+              recent={usage.recent}
+            />
+          ) : (
+            <TextField
+              label={strings.care.product}
+              value={product}
+              onChange={(v) => {
+                setProduct(v);
+                setTypedHere(true);
+              }}
+            />
+          )}
+          {!ecFromShelf && (
+            <Stepper
+              id="ml"
+              label={strings.care.ml}
+              value={mlValue}
+              onChange={setMl}
+              step={0.1}
+              min={0.1}
+              max={500}
+              decimals={1}
+              unit={phPicker ? phUnit : "ml"}
+              quick={[0.5, 1, 5]}
+            />
+          )}
           <Stepper
             id="before"
             label={adjustMetric === "ph" ? strings.care.phBefore : strings.care.ecBefore}
@@ -238,6 +302,9 @@ function CareForm({
             decimals={1}
           />
         </>
+      )}
+      {nutrient && (
+        <UsageSection roles={roles} value={uses} onChange={setOwnUses} prefill={usage.prefill} recent={usage.recent} />
       )}
       {error && (
         <p className="form-error" role="alert">

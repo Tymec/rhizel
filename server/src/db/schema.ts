@@ -4,6 +4,9 @@ import {
   CARE_KINDS,
   CARE_SCOPES,
   COMMISSIONING_KINDS,
+  EQUIPMENT_KINDS,
+  EQUIPMENT_POWER,
+  EQUIPMENT_STATUSES,
   FEEDBACK_CATEGORIES,
   FEEDBACK_STATUSES,
   type FeedbackContext,
@@ -16,13 +19,18 @@ import {
   PLANT_ORIGINS,
   PLANT_STATUSES,
   PLANT_TRACKING,
+  PRODUCT_ROLES,
+  PRODUCT_UNITS,
   READING_METRICS,
   RECOVERY_REASONS,
+  SERVE_TARGETS,
   SITE_STATUSES,
   SPECIES_STAGES,
   SYSTEM_LOG_KINDS,
   SYSTEM_STATUSES,
   SYSTEM_TYPES,
+  USE_CONTEXTS,
+  USE_TARGETS,
   VESSEL_KINDS,
   VESSEL_MEDIA,
   VESSEL_STATUSES,
@@ -892,5 +900,123 @@ export const feedback = pgTable(
     check("feedback_category_check", oneOf(t.category, FEEDBACK_CATEGORIES)),
     check("feedback_status_check", oneOf(t.status, FEEDBACK_STATUSES)),
     index("feedback_status_idx").on(t.status, t.createdAt),
+  ],
+);
+
+// ---- gear
+
+export const equipment = pgTable(
+  "equipment",
+  {
+    id: id(),
+    locationId: uuid("location_id")
+      .notNull()
+      .references(() => location.id),
+    rackId: uuid("rack_id").references(() => rack.id),
+    kind: text("kind").notNull(),
+    name: text("name").notNull(),
+    power: text("power").notNull().default("fixed"),
+    watts: real("watts"),
+    hoursPerDay: real("hours_per_day"),
+    inUseSince: date("in_use_since").notNull().default(sql`current_date`),
+    notes: text("notes"),
+    status: text("status").notNull().default("active"),
+    retiredAt: ts("retired_at"),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    check("equipment_kind_check", oneOf(t.kind, EQUIPMENT_KINDS)),
+    check("equipment_power_check", oneOf(t.power, EQUIPMENT_POWER)),
+    check("equipment_status_check", oneOf(t.status, EQUIPMENT_STATUSES)),
+    check("equipment_watts_check", sql`${t.watts} is null or ${t.watts} > 0`),
+    check("equipment_hours_check", sql`${t.hoursPerDay} is null or (${t.hoursPerDay} > 0 and ${t.hoursPerDay} <= 24)`),
+    index("equipment_location_idx").on(t.locationId),
+    index("equipment_rack_idx").on(t.rackId),
+  ],
+);
+
+export const equipmentServes = pgTable(
+  "equipment_serves",
+  {
+    equipmentId: uuid("equipment_id")
+      .notNull()
+      .references(() => equipment.id, { onDelete: "cascade" }),
+    targetType: text("target_type").notNull(),
+    targetId: uuid("target_id").notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.equipmentId, t.targetType, t.targetId] }),
+    check("equipment_serves_target_type_check", oneOf(t.targetType, SERVE_TARGETS)),
+    index("equipment_serves_target_idx").on(t.targetType, t.targetId),
+  ],
+);
+
+export const product = pgTable(
+  "product",
+  {
+    id: id(),
+    name: text("name").notNull(),
+    productRole: text("product_role").notNull(),
+    unit: text("unit").notNull(),
+    dosePerL: real("dose_per_l"),
+    doseByStage: jsonb("dose_by_stage").$type<Record<string, number>>().notNull().default({}),
+    notes: text("notes"),
+    archivedAt: ts("archived_at"),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    check("product_role_check", oneOf(t.productRole, PRODUCT_ROLES)),
+    check("product_unit_check", oneOf(t.unit, PRODUCT_UNITS)),
+    check("product_dose_check", sql`${t.dosePerL} is null or ${t.dosePerL} >= 0`),
+  ],
+);
+
+export const productContainer = pgTable(
+  "product_container",
+  {
+    id: id(),
+    productId: uuid("product_id")
+      .notNull()
+      .references(() => product.id, { onDelete: "cascade" }),
+    size: real("size").notNull(),
+    openedOn: date("opened_on").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    check("product_container_size_check", sql`${t.size} > 0`),
+    index("product_container_product_idx").on(t.productId, t.openedOn),
+  ],
+);
+
+export const productUse = pgTable(
+  "product_use",
+  {
+    id: id(),
+    productId: uuid("product_id")
+      .notNull()
+      .references(() => product.id),
+    containerId: uuid("container_id")
+      .notNull()
+      .references(() => productContainer.id),
+    amount: real("amount").notNull(),
+    time: ts("time").notNull(),
+    targetType: text("target_type").notNull(),
+    targetId: uuid("target_id").notNull(),
+    maintenanceId: uuid("maintenance_id").references(() => maintenance.id, { onDelete: "cascade" }),
+    treatmentId: uuid("treatment_id").references(() => treatment.id, { onDelete: "cascade" }),
+    context: text("context").notNull(),
+    note: text("note"),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    check("product_use_target_type_check", oneOf(t.targetType, USE_TARGETS)),
+    check("product_use_context_check", oneOf(t.context, USE_CONTEXTS)),
+    check("product_use_amount_check", sql`${t.amount} > 0`),
+    check("product_use_one_log_check", sql`not (${t.maintenanceId} is not null and ${t.treatmentId} is not null)`),
+    index("product_use_product_idx").on(t.productId, t.time),
+    index("product_use_target_idx").on(t.targetType, t.targetId, t.time),
+    index("product_use_container_idx").on(t.containerId),
+    index("product_use_maintenance_idx").on(t.maintenanceId),
+    index("product_use_treatment_idx").on(t.treatmentId),
   ],
 );

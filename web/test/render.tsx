@@ -1,8 +1,9 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render } from "@testing-library/react";
 import type { ReactNode } from "react";
-import { createMemoryRouter, RouterProvider } from "react-router";
+import { createMemoryRouter, Outlet, RouterProvider } from "react-router";
 import { vi } from "vitest";
+import { UsageProvider } from "../src/components/gear/UsageHost";
 import { ToastProvider } from "../src/components/Toast";
 
 type Handler = (body: unknown, url: URL) => unknown;
@@ -58,10 +59,20 @@ export function renderAt(
 ) {
   const client =
     given ?? new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+  // A layout like the app's Shell: what it hosts (What you used) outlives the page.
   const router = createMemoryRouter(
     [
-      { path, element },
-      { path: "*", element: <p>elsewhere</p> },
+      {
+        element: (
+          <UsageProvider>
+            <Outlet />
+          </UsageProvider>
+        ),
+        children: [
+          { path, element },
+          { path: "*", element: <p>elsewhere</p> },
+        ],
+      },
     ],
     { initialEntries: [url] },
   );

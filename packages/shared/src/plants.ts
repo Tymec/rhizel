@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { UsesSchema } from "./gear.js";
 import { type Profile, ProfileSchema, SPECIES_STAGES, type Species, type SpeciesStage } from "./species.js";
 
 export const PLANT_ORIGINS = ["seed", "cutting", "division", "bought"] as const;
@@ -150,6 +151,7 @@ export const TreatmentInputSchema = z.object({
   at: TimeSchema.optional(),
   what: z.string().trim().min(1).max(200),
   note: note.optional(),
+  uses: UsesSchema.optional(),
 });
 export const ResolveSchema = z.object({ at: TimeSchema.optional() });
 export const HealthScoreInputSchema = z.object({ score: z.number().int().min(1).max(5), at: TimeSchema.optional() });

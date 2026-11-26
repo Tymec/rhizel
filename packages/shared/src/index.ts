@@ -4,6 +4,7 @@ export * from "./care.js";
 export * from "./changelog.js";
 export * from "./errors.js";
 export * from "./feedback.js";
+export * from "./gear.js";
 export * from "./inventory.js";
 export * from "./keys.js";
 export * from "./layout.js";

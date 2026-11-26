@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { UsesSchema } from "./gear.js";
 import type { VesselKind } from "./propagation.js";
 import type { Range } from "./species.js";
 import type { SystemType, WaterRisk } from "./systems.js";
@@ -91,6 +92,7 @@ export const MaintenanceInputSchema = z.object({
   at,
   data: CareDataSchema.optional(),
   note: z.string().max(2000).optional(),
+  uses: UsesSchema.optional(),
 });
 export type MaintenanceInput = z.infer<typeof MaintenanceInputSchema>;
 
@@ -139,6 +141,7 @@ export const DoneSchema = z.object({
     .object(readingValues)
     .refine(someMetric, { message: "Give at least one of pH, EC or water temperature" })
     .optional(),
+  uses: UsesSchema.optional(),
 });
 export type DoneInput = z.infer<typeof DoneSchema>;
 /** `at`: when the grower tapped (queued offline); the days count from that day. */

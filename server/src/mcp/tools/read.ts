@@ -68,7 +68,7 @@ export function registerReadTools(server: McpServer, { db, config }: McpDeps): v
     {
       title: "Find",
       description:
-        "Turn a name into ids: plants, systems, rooms, racks, vessels, species, seed packets and nodes (by name or id). Tolerates typos. Several matches with the same name are all returned; ask the grower which one they mean.",
+        "Turn a name into ids: plants, systems, rooms, racks, vessels, species, seed packets, products and equipment (by name), and nodes (by name or id). Tolerates typos. Several matches with the same name are all returned; ask the grower which one they mean. Things no longer in use (an ended plant, a retired system or equipment, a finished product: status archived) come with a status and rank just below live ones.",
       inputSchema: {
         query: z.string().min(1).max(100),
         kinds: z.array(z.enum(FIND_KINDS)).optional().describe("Only these kinds"),

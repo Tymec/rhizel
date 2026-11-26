@@ -114,6 +114,14 @@ function isOwnFeedbackFile(v: unknown, id: unknown, ext: ".png" | ".thumb.webp")
   return !!m && m[1] === id && m[2] === ext;
 }
 
+/** Every product has a container, and every use sits on a container of its own product. */
+function gearConsistent(tables: BackupData): boolean {
+  const containerOf = new Map((tables.product_containers ?? []).map((c) => [c.id, c.product_id]));
+  const withContainer = new Set(containerOf.values());
+  if (!(tables.products ?? []).every((p) => withContainer.has(p.id))) return false;
+  return (tables.product_uses ?? []).every((u) => containerOf.get(u.container_id) === u.product_id);
+}
+
 export type ReadBackup = { manifest: BackupManifest; data: BackupData; photos: string[] };
 
 /**
@@ -139,6 +147,9 @@ export async function readBackup(
   const extract = tar.extract();
   extract.on("entry", (header, stream, next) => {
     const at = index++;
+    // A refused entry destroys the extractor with `failure` (reported by the catch below), and tar-stream passes that
+    // error on to the open entry stream too: without a listener it would be an uncaught exception.
+    stream.on("error", () => {});
     const handle = async () => {
       if (header.type !== "file") throw notBackup();
       if (at === 0) {
@@ -163,6 +174,8 @@ export async function readBackup(
         const ownFiles = (r: Record<string, unknown>) =>
           isOwnFeedbackFile(r.image, r.id, ".png") && isOwnFeedbackFile(r.thumb, r.id, ".thumb.webp");
         if (!feedbackRows.every(ownFiles)) throw notBackup();
+        // Gear: every product has a container (the shelf reads its open one), and a use's container is its product's.
+        if (!gearConsistent(body.tables as BackupData)) throw notBackup();
         data = body.tables as BackupData;
         return;
       }

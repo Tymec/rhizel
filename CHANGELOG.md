@@ -20,6 +20,7 @@
 - On a computer, the Plants and Propagate pages fit groups of different sizes into two columns without big empty gaps.
 - A wishlist in Propagate for plants and seeds you'd like to get, with a "from" month for ones that have to wait, and one tap to add it as a seed packet or a plant once you have it.
 - Developer mode: a feedback button that captures the screen, lets you circle or arrow the problem and saves it with a note; assistants can read it over MCP.
+- Equipment per room (lamps, pumps, fans and more, with watts and what each serves), a Shelf tab in Places for your products with a rough how-much-is-left, and an optional "What you used" on your logs, with doses worked out for a reservoir change.
 
 ## 0.1.0 — 2026-11-24
 

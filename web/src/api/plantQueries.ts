@@ -15,12 +15,13 @@ import type {
   SpeciesStage,
   SystemView,
   TimelineEvent,
+  TimelineUse,
   VesselView,
 } from "@rhizel/shared";
 import { type QueryClient, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { isQueued, type Queued, queuedNoteFor, sendOrQueue } from "../offline/queue";
-import { apiFetch, serverNow } from "./client";
-import { invalidatePlaces, keys } from "./queries";
+import { ApiRequestError, apiFetch, serverNow } from "./client";
+import { invalidatePlaces, invalidateUses, keys } from "./queries";
 
 export type Harvest = HarvestView;
 export type HealthIssue = HealthIssueView;
@@ -125,9 +126,21 @@ export const usePatchHarvest = (id: string, harvestId: string) =>
 export function useAddTreatment(id: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ issueId, ...input }: { issueId: string; what: string; at?: string; note?: string }) =>
-      apiFetch<{ id: string }>(`${base(id)}/health-issues/${issueId}/treatments`, { method: "POST", json: input }),
-    onSettled: () => refresh(qc, id),
+    mutationFn: ({
+      issueId,
+      ...input
+    }: {
+      issueId: string;
+      what: string;
+      at?: string;
+      note?: string;
+      uses?: { product_id: string; amount: number }[];
+    }) => apiFetch<{ id: string }>(`${base(id)}/health-issues/${issueId}/treatments`, { method: "POST", json: input }),
+    onSettled: () => {
+      refresh(qc, id);
+      // It can carry what was used.
+      invalidateUses(qc);
+    },
   });
 }
 
@@ -297,7 +310,11 @@ export function useDeleteEntry(id: string) {
     onError: (_e, _r, ctx) => {
       if (ctx?.before) qc.setQueryData(pk.timeline(id), ctx.before);
     },
-    onSettled: () => refresh(qc, id),
+    onSettled: (_d, _e, ref) => {
+      refresh(qc, id);
+      // A treatment's uses go with it: % left goes back up.
+      if (ref.kind === "treatment") invalidateUses(qc);
+    },
   });
 }
 
@@ -307,11 +324,20 @@ export function useUndoEntry(id: string) {
   return async (ref: EntryRef) => {
     await apiFetch<void>(entryPath(id, ref), { method: "DELETE" });
     refresh(qc, id);
+    if (ref.kind === "treatment") invalidateUses(qc);
   };
 }
 
-/** Brings back a deleted entry from its timeline event (Undo after a delete): notes are restored, the rest re-created. */
-export function recreateEntry(id: string, e: TimelineEvent): Promise<unknown> | null {
+/**
+ * Brings back a deleted entry from its timeline event (Undo after a delete): notes are restored, the rest re-created,
+ * a treatment with what it used.
+ */
+export function recreateEntry(
+  id: string,
+  e: TimelineEvent,
+  /** Whether a product is still on the shelf (not finished); unknown products are tried. */
+  onShelf?: (productId: string) => boolean,
+): Promise<unknown> | null {
   const d = e.data as Record<string, unknown>;
   const post = (path: string, json: unknown) => apiFetch(`${base(id)}${path}`, { method: "POST", json });
   switch (e.kind) {
@@ -329,12 +355,20 @@ export function recreateEntry(id: string, e: TimelineEvent): Promise<unknown> | 
       return post(`/journal/${e.id.split(":")[1]}/restore`, {});
     case "health_score":
       return post("/health-scores", { at: e.time, score: d.score });
-    case "treatment":
-      return post(`/health-issues/${d.issue_id as string}/treatments`, {
-        at: e.time,
-        what: d.what,
-        ...(d.note ? { note: d.note } : {}),
+    case "treatment": {
+      const path = `/health-issues/${d.issue_id as string}/treatments`;
+      const base = { at: e.time, what: d.what, ...(d.note ? { note: d.note } : {}) };
+      // Products finished since then are refused by the server: only the ones still on the shelf go back.
+      const uses = ((d.uses as TimelineUse[] | undefined) ?? [])
+        .filter((u) => onShelf?.(u.product_id) ?? true)
+        .map((u) => ({ product_id: u.product_id, amount: u.amount }));
+      if (uses.length === 0) return post(path, base);
+      return post(path, { ...base, uses }).catch((err: unknown) => {
+        if (!(err instanceof ApiRequestError && err.status === 400 && err.code === "invalid_input")) throw err;
+        // The treatment matters more than its products: bring it back without them.
+        return post(path, base).then(() => ({ usesDropped: true as const }));
       });
+    }
     default:
       return null;
   }

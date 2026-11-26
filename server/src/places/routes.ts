@@ -15,7 +15,7 @@ import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { record } from "../activity/record.js";
 import { scopeTimeline } from "../care/timeline.js";
-import { location, rack, system } from "../db/schema.js";
+import { equipment, location, rack, system } from "../db/schema.js";
 import { ConflictError, NotFoundError } from "../errors.js";
 import { createRack, patchRack, rackRef, rackView } from "./racks.js";
 import { createLocation, deleteLocation, locationView, patchLocation } from "./rooms.js";
@@ -83,6 +83,8 @@ export const placesRoutes: FastifyPluginAsyncZod = async (app) => {
       // Retired systems keep their rack_id, so they count too.
       const [systems] = await tx.select({ n: count() }).from(system).where(eq(system.rackId, row.id));
       if (systems!.n > 0) throw new ConflictError("Move the systems out of this rack first (retired ones too)");
+      // Equipment stays in the room, just off the rack.
+      await tx.update(equipment).set({ rackId: null }).where(eq(equipment.rackId, row.id));
       await tx.delete(rack).where(eq(rack.id, row.id));
       await record(tx, { action: "rack.delete", target: rackRef(row), placeId: row.locationId });
     });

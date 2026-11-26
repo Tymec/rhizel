@@ -20,6 +20,7 @@ import { ReadingsCard } from "../components/care/ReadingsCard";
 import { RemindersList } from "../components/care/RemindersList";
 import { PhotoStrip, ScopeHistory } from "../components/care/ScopeHistory";
 import { SelectField, TextArea, TextField } from "../components/fields";
+import { EquipmentCard } from "../components/gear/EquipmentCard";
 import { Icon } from "../components/icons";
 import { TopBar } from "../components/kit";
 import { LidMap, occupantsBySite } from "../components/LidMap";
@@ -111,6 +112,13 @@ export function System() {
       {!retired && <CareTiles scope={careScope} />}
       {s.type !== "soil_pot" && <SystemReadings id={s.id} name={s.name} />}
       <SystemNodes systemId={s.id} />
+      <EquipmentCard
+        variant="scope"
+        scope={{ type: "system", id: s.id }}
+        locationId={s.location_id}
+        roomName={room.data?.name}
+        retired={retired}
+      />
       {!retired && <RemindersList scope={careScope} />}
       <ScopeHistory scope={{ type: "system", id: s.id, name: s.name }} />
       <PhotoStrip scope={{ type: "system", id: s.id, name: s.name }} />

@@ -173,3 +173,40 @@ export const wish = (over: Record<string, unknown> = {}) => ({
   created_at: "2026-11-20T10:00:00Z",
   ...over,
 });
+
+export const PRODUCT_ID = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+export const product = (over: Record<string, unknown> = {}) => ({
+  id: PRODUCT_ID,
+  name: "Part A",
+  product_role: "nutrient",
+  unit: "l",
+  dose_per_l: 4,
+  dose_by_stage: {},
+  notes: null,
+  archived_at: null,
+  created_at: "2026-11-01T10:00:00Z",
+  container: { id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", size: 5, opened_on: "2026-11-12" },
+  used_small: 2000,
+  left_pct: 60,
+  left_pcs: null,
+  ...over,
+});
+
+export const EQUIPMENT_ID = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
+export const equipment = (over: Record<string, unknown> = {}) => ({
+  id: EQUIPMENT_ID,
+  location_id: ROOM.id,
+  rack_id: null,
+  rack_name: null,
+  kind: "light",
+  name: "LED panel",
+  power: "fixed",
+  watts: 45,
+  hours_per_day: 16,
+  in_use_since: "2026-11-01",
+  notes: null,
+  status: "active",
+  retired_at: null,
+  serves: [],
+  ...over,
+});

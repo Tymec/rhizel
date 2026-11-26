@@ -49,15 +49,19 @@ describe("confirmed MCP tools", () => {
     expect(destructive.sort()).toEqual(
       [
         "delete_care_log",
+        "delete_equipment",
         "delete_harvest",
         "delete_health_score",
         "delete_journal_entry",
         "delete_location",
         "delete_packet",
+        "delete_product",
         "delete_reading",
         "delete_treatment",
         "remove_wish",
+        "delete_usage",
         "end_plant",
+        "retire_equipment",
         "retire_system",
       ].sort(),
     );
@@ -143,6 +147,20 @@ describe("confirmed MCP tools", () => {
 
     const r = await callOn(c, "retire_system", { system_id: sys.id });
     expect(r.isError, r.text).toBe(false);
+    expect(JSON.parse(r.text).status).toBe("retired");
+  });
+
+  it("retiring equipment asks first, naming it; a no or a client without forms leaves it in use", async () => {
+    const e = await ok("POST", "/api/equipment", { location_id: await room(), kind: "light", name: "LED panel" }, 201);
+    for (const c of [await client({ action: "decline" }), await client()]) {
+      expect((await callOn(c, "retire_equipment", { equipment_id: e.id })).isError).toBe(true);
+    }
+    expect((await ok("GET", `/api/equipment?location_id=${e.location_id}`)).map((x: { id: string }) => x.id)).toEqual([
+      e.id,
+    ]);
+    const r = await callOn(await yes(), "retire_equipment", { equipment_id: e.id });
+    expect(r.isError, r.text).toBe(false);
+    expect(asked.at(-1)).toBe("Stop using “LED panel”? It stays in the history.");
     expect(JSON.parse(r.text).status).toBe("retired");
   });
 });

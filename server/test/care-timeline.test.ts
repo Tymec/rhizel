@@ -44,6 +44,11 @@ describe("care in timelines", () => {
       ["reading", null, 6.1, "Tote A"],
       ["maintenance", "top_up", 2, "Tote A"],
     ]);
+    const logs = care.filter((e) => e.kind === "maintenance");
+    expect(logs.map((e) => [e.data.scope_type, e.data.scope_id])).toEqual([
+      ["plant", p.id],
+      ["system", a.id],
+    ]);
   });
 
   it("system timeline lists log, care, readings and photos", async () => {
