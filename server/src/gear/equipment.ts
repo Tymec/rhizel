@@ -1,0 +1,315 @@
+import {
+  EQUIPMENT_KINDS,
+  EQUIPMENT_MESSAGES,
+  type EquipmentInput,
+  type EquipmentKind,
+  type EquipmentPatch,
+  type EquipmentPower,
+  type EquipmentStatus,
+  type EquipmentView,
+  type ServeTarget,
+} from "@rhizel/shared";
+import { and, eq, inArray, isNull } from "drizzle-orm";
+import { changes, record } from "../activity/record.js";
+import type { Db, Executor } from "../db/client.js";
+import { equipment, equipmentServes, location, placement, plant, rack, site, system, vessel } from "../db/schema.js";
+import { HttpError, NotFoundError } from "../errors.js";
+
+type EquipmentRow = typeof equipment.$inferSelect;
+type Serve = { type: ServeTarget; id: string };
+
+const target = (row: { id: string; name: string }) => ({ target: { type: "equipment", id: row.id, label: row.name } });
+const bad = (message: string) => new HttpError(400, "invalid_input", message);
+
+/** Views for equipment rows in a fixed number of queries (racks, serve rows, then names per target type). */
+async function equipmentViews(tx: Executor, rows: EquipmentRow[]): Promise<EquipmentView[]> {
+  if (rows.length === 0) return [];
+  const rackIds = [...new Set(rows.flatMap((r) => (r.rackId ? [r.rackId] : [])))];
+  const racks = rackIds.length
+    ? await tx.select({ id: rack.id, name: rack.name }).from(rack).where(inArray(rack.id, rackIds))
+    : [];
+  const rackName = new Map(racks.map((r) => [r.id, r.name]));
+  const serves = await tx
+    .select()
+    .from(equipmentServes)
+    .where(
+      inArray(
+        equipmentServes.equipmentId,
+        rows.map((r) => r.id),
+      ),
+    );
+  const names = new Map<string, string>();
+  const tables = { system, vessel, plant } as const;
+  await Promise.all(
+    (Object.keys(tables) as ServeTarget[]).map(async (type) => {
+      const ids = [...new Set(serves.filter((s) => s.targetType === type).map((s) => s.targetId))];
+      if (ids.length === 0) return;
+      const t = tables[type];
+      for (const r of await tx.select({ id: t.id, name: t.name }).from(t).where(inArray(t.id, ids))) {
+        names.set(`${type}:${r.id}`, r.name);
+      }
+    }),
+  );
+  return rows.map((r) => ({
+    id: r.id,
+    location_id: r.locationId,
+    rack_id: r.rackId,
+    rack_name: r.rackId ? (rackName.get(r.rackId) ?? null) : null,
+    kind: r.kind as EquipmentKind,
+    name: r.name,
+    power: r.power as EquipmentPower,
+    watts: r.watts,
+    hours_per_day: r.hoursPerDay,
+    in_use_since: r.inUseSince,
+    notes: r.notes,
+    status: r.status as EquipmentStatus,
+    retired_at: r.retiredAt?.toISOString() ?? null,
+    serves: serves
+      .filter((s) => s.equipmentId === r.id)
+      .map((s) => ({
+        type: s.targetType as ServeTarget,
+        id: s.targetId,
+        name: names.get(`${s.targetType}:${s.targetId}`) ?? "",
+      }))
+      .sort((a, b) => a.name.localeCompare(b.name)),
+  }));
+}
+
+const one = async (tx: Executor, row: EquipmentRow) => (await equipmentViews(tx, [row]))[0]!;
+
+const kindRank = (k: string) => EQUIPMENT_KINDS.indexOf(k as EquipmentKind);
+
+/** Active first, then kind order, then name A to Z. Retired ones only on request. */
+export async function listEquipment(
+  db: Db,
+  q: { location_id?: string; target_type?: ServeTarget; target_id?: string; include_retired?: boolean },
+): Promise<EquipmentView[]> {
+  const where = [];
+  if (q.location_id) where.push(eq(equipment.locationId, q.location_id));
+  if (q.target_type && q.target_id) {
+    const ids = db
+      .select({ id: equipmentServes.equipmentId })
+      .from(equipmentServes)
+      .where(and(eq(equipmentServes.targetType, q.target_type), eq(equipmentServes.targetId, q.target_id)));
+    where.push(inArray(equipment.id, ids));
+  }
+  const rows = await db
+    .select()
+    .from(equipment)
+    .where(and(...where));
+  const kept = q.include_retired ? rows : rows.filter((r) => r.status === "active");
+  kept.sort(
+    (a, b) =>
+      Number(a.status !== "active") - Number(b.status !== "active") ||
+      kindRank(a.kind) - kindRank(b.kind) ||
+      a.name.localeCompare(b.name),
+  );
+  return equipmentViews(db, kept);
+}
+
+async function lockEquipment(tx: Executor, id: string): Promise<EquipmentRow> {
+  const [row] = await tx.select().from(equipment).where(eq(equipment.id, id)).for("update");
+  if (!row) throw new NotFoundError(EQUIPMENT_MESSAGES.noEquipment);
+  return row;
+}
+
+async function assertRack(tx: Executor, rackId: string, roomId: string) {
+  const [row] = await tx.select({ locationId: rack.locationId }).from(rack).where(eq(rack.id, rackId));
+  if (!row || row.locationId !== roomId) throw bad(EQUIPMENT_MESSAGES.rackElsewhere);
+}
+
+/** Every target must exist, be live and sit in the room (a plant's room is its open placement's). */
+async function assertServes(tx: Executor, serves: Serve[], roomId: string) {
+  const ids = (type: ServeTarget) => serves.filter((s) => s.type === type).map((s) => s.id);
+  const systems = ids("system");
+  const vessels = ids("vessel");
+  const plants = ids("plant");
+  const found = <T extends { id: string }>(rows: T[], wanted: string[]) => {
+    const byId = new Map(rows.map((r) => [r.id, r]));
+    return wanted.map(
+      (id) =>
+        byId.get(id) ??
+        (() => {
+          throw bad(EQUIPMENT_MESSAGES.serveGone);
+        })(),
+    );
+  };
+  if (systems.length) {
+    const rows = await tx
+      .select({ id: system.id, room: system.locationId, status: system.status })
+      .from(system)
+      .where(inArray(system.id, systems));
+    for (const r of found(rows, systems)) {
+      if (r.status === "retired") throw bad(EQUIPMENT_MESSAGES.serveRetired);
+      if (r.room !== roomId) throw bad(EQUIPMENT_MESSAGES.serveElsewhere);
+    }
+  }
+  if (vessels.length) {
+    const rows = await tx
+      .select({ id: vessel.id, room: vessel.locationId, status: vessel.status })
+      .from(vessel)
+      .where(inArray(vessel.id, vessels));
+    for (const r of found(rows, vessels)) {
+      if (r.status !== "active") throw bad(EQUIPMENT_MESSAGES.serveArchived);
+      if (r.room !== roomId) throw bad(EQUIPMENT_MESSAGES.serveElsewhere);
+    }
+  }
+  if (plants.length) {
+    const rows = await tx.select({ id: plant.id, status: plant.status }).from(plant).where(inArray(plant.id, plants));
+    for (const r of found(rows, plants)) if (r.status !== "alive") throw bad(EQUIPMENT_MESSAGES.serveDead);
+    const homes = await tx
+      .select({ plantId: placement.plantId, siteRoom: system.locationId, vesselRoom: vessel.locationId })
+      .from(placement)
+      .leftJoin(site, eq(site.id, placement.siteId))
+      .leftJoin(system, eq(system.id, site.systemId))
+      .leftJoin(vessel, eq(vessel.id, placement.vesselId))
+      .where(and(inArray(placement.plantId, plants), isNull(placement.validTo)));
+    const roomOf = new Map(homes.map((h) => [h.plantId, h.siteRoom ?? h.vesselRoom]));
+    for (const id of plants) {
+      const room = roomOf.get(id);
+      if (!room) throw bad(EQUIPMENT_MESSAGES.servePlantUnplaced);
+      if (room !== roomId) throw bad(EQUIPMENT_MESSAGES.serveElsewhere);
+    }
+  }
+}
+
+const dedupe = (serves: Serve[]) => [...new Map(serves.map((s) => [`${s.type}:${s.id}`, s])).values()];
+
+async function writeServes(tx: Executor, equipmentId: string, serves: Serve[]) {
+  await tx.delete(equipmentServes).where(eq(equipmentServes.equipmentId, equipmentId));
+  if (serves.length) {
+    await tx.insert(equipmentServes).values(serves.map((s) => ({ equipmentId, targetType: s.type, targetId: s.id })));
+  }
+}
+
+export async function createEquipment(db: Db, input: EquipmentInput, today: string): Promise<EquipmentView> {
+  return db.transaction(async (tx) => {
+    const [room] = await tx
+      .select({ id: location.id })
+      .from(location)
+      .where(eq(location.id, input.location_id))
+      .for("share");
+    if (!room) throw bad(EQUIPMENT_MESSAGES.unknownRoom);
+    if (input.rack_id) await assertRack(tx, input.rack_id, input.location_id);
+    const serves = dedupe(input.serves ?? []);
+    await assertServes(tx, serves, input.location_id);
+    const power = input.power ?? "fixed";
+    const [row] = await tx
+      .insert(equipment)
+      .values({
+        locationId: input.location_id,
+        rackId: input.rack_id ?? null,
+        kind: input.kind,
+        name: input.name,
+        power,
+        watts: power === "none" ? null : (input.watts ?? null),
+        hoursPerDay: power === "none" ? null : (input.hours_per_day ?? null),
+        inUseSince: input.in_use_since ?? today,
+        notes: input.notes || null,
+      })
+      .returning();
+    await writeServes(tx, row!.id, serves);
+    await record(tx, {
+      action: "equipment.create",
+      ...target(row!),
+      placeId: row!.locationId,
+      data: { kind: row!.kind, power: row!.power },
+    });
+    return one(tx, row!);
+  });
+}
+
+export async function patchEquipment(db: Db, id: string, input: EquipmentPatch): Promise<EquipmentView> {
+  return db.transaction(async (tx) => {
+    const old = await lockEquipment(tx, id);
+    const rackId = input.rack_id !== undefined ? input.rack_id : old.rackId;
+    if (rackId && input.rack_id) await assertRack(tx, rackId, old.locationId);
+    if (input.serves) await assertServes(tx, dedupe(input.serves), old.locationId);
+    const power = input.power ?? old.power;
+    const none = power === "none";
+    const before = {
+      rack_id: old.rackId,
+      kind: old.kind,
+      name: old.name,
+      power: old.power,
+      watts: old.watts,
+      hours_per_day: old.hoursPerDay,
+      in_use_since: old.inUseSince,
+      notes: old.notes,
+    };
+    const after = {
+      rack_id: rackId,
+      kind: input.kind ?? old.kind,
+      name: input.name ?? old.name,
+      power,
+      watts: none ? null : input.watts !== undefined ? input.watts : old.watts,
+      hours_per_day: none ? null : input.hours_per_day !== undefined ? input.hours_per_day : old.hoursPerDay,
+      in_use_since: input.in_use_since ?? old.inUseSince,
+      notes: input.notes !== undefined ? input.notes || null : old.notes,
+    };
+    const [row] = await tx
+      .update(equipment)
+      .set({
+        rackId: after.rack_id,
+        kind: after.kind,
+        name: after.name,
+        power: after.power,
+        watts: after.watts,
+        hoursPerDay: after.hours_per_day,
+        inUseSince: after.in_use_since,
+        notes: after.notes,
+      })
+      .where(eq(equipment.id, id))
+      .returning();
+    const diff = changes(before, after, Object.keys(after) as (keyof typeof after)[]);
+    let servesChanged = false;
+    if (input.serves) {
+      const next = dedupe(input.serves);
+      const key = (s: Serve) => `${s.type}:${s.id}`;
+      const prev = await tx.select().from(equipmentServes).where(eq(equipmentServes.equipmentId, id));
+      const a = prev.map((s) => `${s.targetType}:${s.targetId}`).sort();
+      const b = next.map(key).sort();
+      servesChanged = a.join() !== b.join();
+      if (servesChanged) await writeServes(tx, id, next);
+    }
+    if (diff || servesChanged) {
+      await record(tx, {
+        action: "equipment.update",
+        ...target(row!),
+        placeId: row!.locationId,
+        data: { changes: { ...diff, ...(servesChanged && { serves: true }) } },
+      });
+    }
+    return one(tx, row!);
+  });
+}
+
+async function setRetired(db: Db, id: string, retired: boolean): Promise<EquipmentView> {
+  return db.transaction(async (tx) => {
+    const old = await lockEquipment(tx, id);
+    if ((old.status === "retired") === retired) return one(tx, old);
+    const [row] = await tx
+      .update(equipment)
+      .set({ status: retired ? "retired" : "active", retiredAt: retired ? new Date() : null })
+      .where(eq(equipment.id, id))
+      .returning();
+    await record(tx, {
+      action: retired ? "equipment.retire" : "equipment.restore",
+      ...target(row!),
+      placeId: row!.locationId,
+    });
+    return one(tx, row!);
+  });
+}
+
+export const retireEquipment = (db: Db, id: string) => setRetired(db, id, true);
+export const restoreEquipment = (db: Db, id: string) => setRetired(db, id, false);
+
+export async function deleteEquipment(db: Db, id: string): Promise<{ deleted: true }> {
+  return db.transaction(async (tx) => {
+    const row = await lockEquipment(tx, id);
+    await tx.delete(equipment).where(eq(equipment.id, id));
+    await record(tx, { action: "equipment.delete", ...target(row), placeId: row.locationId });
+    return { deleted: true };
+  });
+}

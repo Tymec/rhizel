@@ -1,5 +1,8 @@
 import {
   ContainerInputSchema,
+  EquipmentInputSchema,
+  EquipmentPatchSchema,
+  EquipmentQuerySchema,
   ProductInputSchema,
   ProductPatchSchema,
   ProductQuerySchema,
@@ -8,6 +11,14 @@ import {
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { timezoneFor } from "../settings/service.js";
+import {
+  createEquipment,
+  deleteEquipment,
+  listEquipment,
+  patchEquipment,
+  restoreEquipment,
+  retireEquipment,
+} from "./equipment.js";
 import {
   archiveProduct,
   createProduct,
@@ -47,4 +58,21 @@ export const gearRoutes: FastifyPluginAsyncZod = async (app) => {
     restoreProduct(db, req.params.id, await today()),
   );
   app.delete("/api/products/:id", { schema: { params: IdParams } }, async (req) => deleteProduct(db, req.params.id));
+
+  app.get("/api/equipment", { schema: { querystring: EquipmentQuerySchema } }, async (req) =>
+    listEquipment(db, { ...req.query, include_retired: req.query.include_retired === "true" }),
+  );
+  app.post("/api/equipment", { schema: { body: EquipmentInputSchema } }, async (req, reply) =>
+    reply.code(201).send(await createEquipment(db, req.body, await today())),
+  );
+  app.patch("/api/equipment/:id", { schema: { params: IdParams, body: EquipmentPatchSchema } }, async (req) =>
+    patchEquipment(db, req.params.id, req.body),
+  );
+  app.post("/api/equipment/:id/retire", { schema: { params: IdParams } }, async (req) =>
+    retireEquipment(db, req.params.id),
+  );
+  app.post("/api/equipment/:id/restore", { schema: { params: IdParams } }, async (req) =>
+    restoreEquipment(db, req.params.id),
+  );
+  app.delete("/api/equipment/:id", { schema: { params: IdParams } }, async (req) => deleteEquipment(db, req.params.id));
 };

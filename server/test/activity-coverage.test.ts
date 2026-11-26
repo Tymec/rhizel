@@ -759,6 +759,45 @@ CASES["DELETE /api/products/:id"] = {
   expect: ["product.delete"],
 };
 
+const gear = async () => {
+  const r = await room();
+  return {
+    room: r,
+    id: (await api("POST", "/api/equipment", { location_id: r, kind: "light", name: uniq("Light") })).id,
+  };
+};
+CASES["POST /api/equipment"] = {
+  setup: async () => ({ room: await room() }),
+  url: "/api/equipment",
+  body: (i) => ({ location_id: i.room, kind: "light", name: uniq("Light"), watts: 40 }),
+  expect: ["equipment.create"],
+};
+CASES["PATCH /api/equipment/:id"] = {
+  setup: gear,
+  url: (i) => `/api/equipment/${i.id}`,
+  body: () => ({ name: uniq("Renamed") }),
+  expect: ["equipment.update"],
+};
+CASES["POST /api/equipment/:id/retire"] = {
+  setup: gear,
+  url: (i) => `/api/equipment/${i.id}/retire`,
+  expect: ["equipment.retire"],
+};
+CASES["POST /api/equipment/:id/restore"] = {
+  setup: async () => {
+    const i = await gear();
+    await api("POST", `/api/equipment/${i.id}/retire`);
+    return i;
+  },
+  url: (i) => `/api/equipment/${i.id}/restore`,
+  expect: ["equipment.restore"],
+};
+CASES["DELETE /api/equipment/:id"] = {
+  setup: gear,
+  url: (i) => `/api/equipment/${i.id}`,
+  expect: ["equipment.delete"],
+};
+
 /** Changes nothing the log is about (MB design §5.3). */
 const NOT_LOGGED = new Set([
   // The grower closed "What's new": UI state, not a change.

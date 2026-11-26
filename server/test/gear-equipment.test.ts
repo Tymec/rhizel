@@ -1,0 +1,163 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { careApi } from "./careHelpers.js";
+import { makeTestApp, type TestApp } from "./helpers.js";
+
+let t: TestApp;
+const { api, ok, room, tote, pot, plant, vessel } = careApi(() => t);
+beforeAll(async () => {
+  t = await makeTestApp({ species: true });
+});
+afterAll(() => t?.close());
+
+const make = (location_id: string, extra: object = {}) =>
+  ok("POST", "/api/equipment", { location_id, kind: "light", name: "Grow light", watts: 50, ...extra }, 201);
+
+describe("equipment", () => {
+  it("creates a light serving two systems, power fixed, in use since today", async () => {
+    const r = await room();
+    const a = await tote(r);
+    const b = await tote(r);
+    const e = await make(r, {
+      hours_per_day: 16,
+      serves: [
+        { type: "system", id: a.id },
+        { type: "system", id: b.id },
+      ],
+    });
+    expect(e).toMatchObject({ power: "fixed", status: "active", watts: 50, rack_id: null, rack_name: null });
+    expect(e.in_use_since).toMatch(/^\d{4}-\d\d-\d\d$/);
+    expect(e.serves.map((s: { id: string }) => s.id).sort()).toEqual([a.id, b.id].sort());
+    expect(e.serves[0].name).toBe("Tote");
+  });
+
+  it("refuses serve targets in another room, retired or dead", async () => {
+    const r = await room();
+    const other = await tote(await room());
+    const bad = await api("POST", "/api/equipment", {
+      location_id: r,
+      kind: "fan",
+      name: "Fan",
+      serves: [{ type: "system", id: other.id }],
+    });
+    expect(bad.statusCode).toBe(400);
+    expect(bad.json().error.message).toMatch(/own room/i);
+
+    const mine = await tote(r);
+    await ok("POST", `/api/systems/${mine.id}/retire`, {});
+    const retired = await api("POST", "/api/equipment", {
+      location_id: r,
+      kind: "fan",
+      name: "Fan",
+      serves: [{ type: "system", id: mine.id }],
+    });
+    expect(retired.statusCode).toBe(400);
+    expect(retired.json().error.message).toMatch(/retired/i);
+  });
+
+  it("serves a vessel and a placed plant; an unplaced plant is refused", async () => {
+    const r = await room();
+    const v = await vessel(r);
+    const p = await pot(r);
+    const pl = await plant({ type: "site", id: p.sites[0]!.id });
+    const e = await make(r, {
+      serves: [
+        { type: "vessel", id: v.id },
+        { type: "plant", id: pl.id },
+      ],
+    });
+    expect(e.serves).toHaveLength(2);
+    const free = await plant(null);
+    const bad = await api("POST", "/api/equipment", {
+      location_id: r,
+      kind: "fan",
+      name: "Fan",
+      serves: [{ type: "plant", id: free.id }],
+    });
+    expect(bad.statusCode).toBe(400);
+    const elsewhere = await plant({ type: "vessel", id: (await vessel(await room())).id });
+    const bad2 = await api("PATCH", `/api/equipment/${e.id}`, { serves: [{ type: "plant", id: elsewhere.id }] });
+    expect(bad2.statusCode).toBe(400);
+  });
+
+  it("refuses a rack from another room, accepts one from this room", async () => {
+    const r = await room();
+    const otherRack = await ok("POST", "/api/racks", { location_id: await room(), name: "R" }, 201);
+    const bad = await api("POST", "/api/equipment", {
+      location_id: r,
+      kind: "light",
+      name: "L",
+      rack_id: otherRack.id,
+    });
+    expect(bad.statusCode).toBe(400);
+    const mine = await ok("POST", "/api/racks", { location_id: r, name: "Shelf" }, 201);
+    const e = await make(r, { rack_id: mine.id });
+    expect(e).toMatchObject({ rack_id: mine.id, rack_name: "Shelf" });
+  });
+
+  it("filters by target and room; orders active, kind, name", async () => {
+    const r = await room();
+    const a = await tote(r);
+    const b = await tote(r);
+    const fan = await make(r, { kind: "fan", name: "Zed", serves: [{ type: "system", id: a.id }] });
+    const light = await make(r, { name: "Beta", serves: [{ type: "system", id: a.id }] });
+    const light2 = await make(r, { name: "Alpha" });
+    const bySys = await ok("GET", `/api/equipment?target_type=system&target_id=${a.id}`);
+    expect(bySys.map((e: { id: string }) => e.id).sort()).toEqual([fan.id, light.id].sort());
+    expect(await ok("GET", `/api/equipment?target_type=system&target_id=${b.id}`)).toEqual([]);
+    const all = await ok("GET", `/api/equipment?location_id=${r}`);
+    expect(all.map((e: { id: string }) => e.id)).toEqual([light2.id, light.id, fan.id]);
+  });
+
+  it("retire hides it, include_retired brings it back; restore and repeats are quiet", async () => {
+    const r = await room();
+    const e = await make(r);
+    const gone = await ok("POST", `/api/equipment/${e.id}/retire`);
+    expect(gone).toMatchObject({ status: "retired" });
+    expect(gone.retired_at).not.toBeNull();
+    await ok("POST", `/api/equipment/${e.id}/retire`);
+    expect(await ok("GET", `/api/equipment?location_id=${r}`)).toEqual([]);
+    expect(await ok("GET", `/api/equipment?location_id=${r}&include_retired=true`)).toHaveLength(1);
+    const back = await ok("POST", `/api/equipment/${e.id}/restore`);
+    expect(back).toMatchObject({ status: "active", retired_at: null });
+    const acts = await ok("GET", `/api/activity?place_id=${r}`);
+    const actions = acts.entries.map((a: { action: string }) => a.action);
+    expect(actions.filter((a: string) => a === "equipment.retire")).toHaveLength(1);
+  });
+
+  it("patch: power none clears watts and hours; serves replaces the set; omitted power stays", async () => {
+    const r = await room();
+    const a = await tote(r);
+    const b = await tote(r);
+    const e = await make(r, { hours_per_day: 8, serves: [{ type: "system", id: a.id }] });
+    const same = await ok("PATCH", `/api/equipment/${e.id}`, { name: "Renamed" });
+    expect(same).toMatchObject({ name: "Renamed", power: "fixed", watts: 50 });
+    const swapped = await ok("PATCH", `/api/equipment/${e.id}`, { serves: [{ type: "system", id: b.id }] });
+    expect(swapped.serves.map((s: { id: string }) => s.id)).toEqual([b.id]);
+    const none = await ok("PATCH", `/api/equipment/${e.id}`, { power: "none" });
+    expect(none).toMatchObject({ power: "none", watts: null, hours_per_day: null });
+    const fixed = await ok("PATCH", `/api/equipment/${e.id}`, { power: "fixed" });
+    expect(fixed).toMatchObject({ power: "fixed", watts: null });
+    expect((await api("PATCH", `/api/equipment/${e.id}`, { rack_id: null })).statusCode).toBe(200);
+  });
+
+  it("deletes, 404s on unknown ids", async () => {
+    const r = await room();
+    const e = await make(r);
+    expect(await ok("DELETE", `/api/equipment/${e.id}`)).toEqual({ deleted: true });
+    expect((await api("DELETE", `/api/equipment/${e.id}`)).statusCode).toBe(404);
+    expect((await api("POST", `/api/equipment/${e.id}/retire`)).statusCode).toBe(404);
+  });
+
+  it("a room with equipment can't be deleted; a rack delete keeps the equipment, rack cleared", async () => {
+    const r = await room();
+    const rk = await ok("POST", "/api/racks", { location_id: r, name: "Shelf" }, 201);
+    const e = await make(r, { rack_id: rk.id });
+    await ok("DELETE", `/api/racks/${rk.id}`, undefined, 204);
+    const list = await ok("GET", `/api/equipment?location_id=${r}`);
+    expect(list[0]).toMatchObject({ id: e.id, rack_id: null, rack_name: null });
+    const res = await api("DELETE", `/api/locations/${r}`);
+    expect(res.statusCode).toBe(409);
+    expect(res.json().error.code).toBe("conflict");
+    expect(res.json().error.message).toMatch(/equipment/);
+  });
+});

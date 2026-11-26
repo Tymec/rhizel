@@ -123,6 +123,26 @@ export type EquipmentInput = z.input<typeof EquipmentInputSchema>;
 export const EquipmentPatchSchema = EquipmentBase.omit({ location_id: true }).partial();
 export type EquipmentPatch = z.input<typeof EquipmentPatchSchema>;
 
+export const EquipmentQuerySchema = z.object({
+  location_id: z.uuid().optional(),
+  target_type: z.enum(SERVE_TARGETS).optional(),
+  target_id: z.uuid().optional(),
+  include_retired: z.enum(["true", "false"]).optional(),
+});
+export type EquipmentQuery = z.infer<typeof EquipmentQuerySchema>;
+
+export const EQUIPMENT_MESSAGES = {
+  noEquipment: "No such equipment",
+  unknownRoom: "Unknown room",
+  rackElsewhere: "That rack is in another room",
+  serveElsewhere: "Equipment can only serve things in its own room",
+  serveGone: "That system, vessel or plant doesn't exist",
+  serveRetired: "A retired system can't be served",
+  serveArchived: "An archived vessel can't be served",
+  serveDead: "Only a living plant can be served",
+  servePlantUnplaced: "That plant isn't placed anywhere, so it has no room",
+} as const;
+
 /** Replace the products used on one log. */
 export const UseSetSchema = z
   .object({ maintenance_id: z.uuid().optional(), treatment_id: z.uuid().optional(), uses: UsesSchema })
