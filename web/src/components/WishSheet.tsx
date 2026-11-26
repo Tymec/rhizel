@@ -9,7 +9,6 @@ import { strings } from "../strings";
 import { monthYear } from "../strings/packets";
 import { useWide } from "../useWide";
 import { DETOUR_STATE, startDetour } from "../wishDetour";
-import { Icon } from "./icons";
 import { PlantIcon } from "./PlantIcon";
 import { errorText } from "./SaveForm";
 import { Sheet } from "./Sheet";
@@ -140,7 +139,6 @@ export function WishSheet({
 
   const openLink = w.link && linkOk(w.link) && (
     <a className="button-outline wish-action" href={w.link} target="_blank" rel="noopener noreferrer">
-      <Icon name="external" size={18} />
       {S.openLink}
     </a>
   );
@@ -155,13 +153,11 @@ export function WishSheet({
     </button>
   ) : (
     <button type="button" className="button-main wish-action" onClick={() => onGotIt(w)}>
-      <Icon name="check" size={20} />
       {S.gotIt[w.form]}
     </button>
   );
   const edit = !w.got_at && (
     <button type="button" className="button-outline wish-action" onClick={onEdit}>
-      <Icon name="note" size={17} />
       {S.edit}
     </button>
   );

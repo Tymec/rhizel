@@ -155,9 +155,9 @@ function PlantPage({ p, species }: { p: PlantView; species?: SpeciesView }) {
               </div>
             </div>
           </header>
+          {issueCards}
           <div className="plant-cols">
             <div className="stack">
-              {issueCards}
               {alive && (
                 <section className="stack-tight" aria-label={strings.plantCare.title}>
                   <div className="section-h">

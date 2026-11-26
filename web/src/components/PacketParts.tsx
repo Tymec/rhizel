@@ -46,13 +46,9 @@ export function PacketRow({ p, common }: { p: PacketView; common: (id: string) =
     <Row
       to={`/packets/${p.id}`}
       lead={<PlantIcon icon={iconOf(p.species_id)} photoUrl={p.photo_thumb} label={name} />}
-      title={
-        <span className="row-title-inline">
-          <span className="ellipsis">{name}</span>
-          <HintBadge hint={p.hint} />
-        </span>
-      }
+      title={name}
       sub={sub.join(" · ")}
+      badges={p.hint ? <HintBadge hint={p.hint} /> : undefined}
       side={<span className="tabular">{packetCountText(p)}</span>}
       chevron
     />

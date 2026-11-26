@@ -50,18 +50,20 @@ type RowProps = {
   lead?: ReactNode;
   title: ReactNode;
   sub?: ReactNode;
+  badges?: ReactNode;
   side?: ReactNode;
   chevron?: boolean;
 };
 
 /** A list row inside a Card: a link, a button, or plain. Title and sub are ellipsized. */
-export function Row({ to, onClick, lead, title, sub, side, chevron }: RowProps) {
+export function Row({ to, onClick, lead, title, sub, badges, side, chevron }: RowProps) {
   const body = (
     <>
       {lead}
       <span className="kit-row-main">
         <span className="kit-row-title ellipsis">{title}</span>
         {sub && <span className="kit-row-sub ellipsis">{sub}</span>}
+        {badges && <span className="kit-row-badges">{badges}</span>}
       </span>
       {side && <span className="kit-row-side">{side}</span>}
       {chevron && <Icon name="forward" size={16} className="kit-row-chevron" />}

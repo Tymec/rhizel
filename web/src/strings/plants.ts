@@ -80,7 +80,6 @@ export const plants = {
     dividedInto: (n: number) => (n === 1 ? "Divided into 1 plant" : `Divided into ${n} plants`),
     cameFrom: (n: number) => (n === 1 ? "1 plant came from it" : `${n} plants came from it`),
     fromPlant: "From plant",
-    optional: "(optional)",
     none: "None",
     dividedHint: "Then add the new plants with origin Division and pick this one as the plant they came from.",
     settleSplit: "Settling in after the split",

@@ -64,6 +64,33 @@ export function System() {
     risk: s.water_risk_override === null ? strings.risk.treatHigher : strings.risk.clearOverride,
     retire: strings.retire.action,
   };
+  const activeSiteKeys = s.sites.filter((x) => x.status === "active").map((x) => x.site_key);
+  const occupants = occupantsBySite(plants.data, s.id, iconOf);
+  const usedSpots = activeSiteKeys.filter((k) => occupants[k]?.length).length;
+  const spotsSection = (
+    <section className="stack-tight" aria-label={strings.system.spots}>
+      <div className="section-h">
+        <h2>{strings.system.spots}</h2>
+        <span className="muted small tabular">{strings.lid.used(usedSpots, activeSiteKeys.length)}</span>
+      </div>
+      <LidMap
+        layout={s.layout}
+        keys={activeSiteKeys}
+        occupants={occupants}
+        size="full"
+        hideCaption
+        onEmpty={retired ? undefined : setSpot}
+      />
+    </section>
+  );
+  const careSection = !retired && (
+    <section className="stack-tight" aria-label={strings.care.title}>
+      <div className="section-h">
+        <h2>{strings.care.title}</h2>
+      </div>
+      <CareTiles scope={careScope} />
+    </section>
+  );
 
   return (
     <section className="page stack">
@@ -111,14 +138,8 @@ export function System() {
       {wide ? (
         <div className="system-cols">
           <div className="stack">
-            <LidMap
-              layout={s.layout}
-              keys={s.sites.filter((x) => x.status === "active").map((x) => x.site_key)}
-              occupants={occupantsBySite(plants.data, s.id, iconOf)}
-              size="full"
-              onEmpty={retired ? undefined : setSpot}
-            />
-            {!retired && <CareTiles scope={careScope} />}
+            {spotsSection}
+            {careSection}
             {!retired && <RemindersList scope={careScope} />}
           </div>
           <div className="stack">
@@ -130,14 +151,8 @@ export function System() {
         </div>
       ) : (
         <>
-          <LidMap
-            layout={s.layout}
-            keys={s.sites.filter((x) => x.status === "active").map((x) => x.site_key)}
-            occupants={occupantsBySite(plants.data, s.id, iconOf)}
-            size="full"
-            onEmpty={retired ? undefined : setSpot}
-          />
-          {!retired && <CareTiles scope={careScope} />}
+          {spotsSection}
+          {careSection}
           {s.type !== "soil_pot" && <SystemReadings id={s.id} name={s.name} />}
           <SystemNodes systemId={s.id} />
           {!retired && <RemindersList scope={careScope} />}

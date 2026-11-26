@@ -191,6 +191,13 @@
   .shell-wide .seed-groups .kit-row-sub {
     flex: 1 1 auto;
   }
+  .shell-wide .plant-groups .kit-row-badges,
+  .shell-wide .seed-groups .kit-row-badges {
+    flex: none;
+    flex-wrap: nowrap;
+    align-self: center;
+    margin-top: 0;
+  }
   .shell-wide .plant-groups .kit-row-side,
   .shell-wide .seed-groups .kit-row-side {
     flex-direction: row;

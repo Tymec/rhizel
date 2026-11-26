@@ -188,6 +188,7 @@ function GraduateWizard({
                 <TextField
                   key={i}
                   label={strings.graduate.nameOf(i + 1)}
+                  required
                   value={nameAt(i)}
                   onChange={(v) => setNames((n) => Object.assign([...n], { [i]: v }))}
                 />

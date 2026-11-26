@@ -15,11 +15,14 @@ export function SystemNodes({ systemId }: { systemId: string }) {
   const tz = useSettings().data?.timezone ?? "UTC";
   if (!nodes.data?.length) return null;
   return (
-    <>
+    <section className="stack-tight" aria-label={N.title}>
+      <div className="section-h">
+        <h2>{N.title}</h2>
+      </div>
       {nodes.data.map((n) => (
         <NodeCard key={n.id} n={n} tz={tz} />
       ))}
-    </>
+    </section>
   );
 }
 

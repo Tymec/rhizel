@@ -42,13 +42,24 @@ type Props = {
   keys?: string[];
   here?: string;
   size: "full" | "mini";
+  /** Omit the "N of M spots used" caption inside the card when a parent section header displays it. */
+  hideCaption?: boolean;
   linkTo?: (plantId: string) => string;
   /** Makes empty spots tappable (full size only). */
   onEmpty?: (siteKey: string) => void;
 };
 
 /** The lid seen from above: one hole per site (UI design §6.5). */
-export function LidMap({ layout, occupants, keys, here, size, linkTo = (id) => `/plants/${id}`, onEmpty }: Props) {
+export function LidMap({
+  layout,
+  occupants,
+  keys,
+  here,
+  size,
+  hideCaption = false,
+  linkTo = (id) => `/plants/${id}`,
+  onEmpty,
+}: Props) {
   const wide = useWide();
   const all = keys ?? siteKeys(layout);
   const cols = layout.type === "grid" ? layout.cols : 1;
@@ -106,7 +117,7 @@ export function LidMap({ layout, occupants, keys, here, size, linkTo = (id) => `
           );
         })}
       </div>
-      {!mini && <div className="lid-caption">{strings.lid.used(used, all.length)}</div>}
+      {!mini && !hideCaption && <div className="lid-caption">{strings.lid.used(used, all.length)}</div>}
     </div>
   );
 }

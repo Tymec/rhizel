@@ -169,6 +169,22 @@
     border-color: var(--warn);
   }
 }
+@media (max-width: 600px) {
+  .alert-actions {
+    gap: 8px;
+  }
+  .alert-actions .button-soft {
+    flex: 1 1 auto;
+    justify-content: center;
+    min-height: 40px;
+    padding: 0 10px;
+    white-space: nowrap;
+  }
+  .alert-actions .button-soft:first-child {
+    background: color-mix(in srgb, var(--warn) 18%, var(--surface));
+    border-color: color-mix(in srgb, var(--warn) 42%, transparent);
+  }
+}
 .stat-row {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

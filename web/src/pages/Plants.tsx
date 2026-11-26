@@ -138,40 +138,48 @@ export function Plants() {
           <div key={key} style={{ "--i": i } as CSSProperties}>
             <GroupHeader title={g.title} sub={g.sub} count={g.plants.length} />
             <Card>
-              {g.plants.map((p) => (
-                <Row
-                  key={p.id}
-                  to={`/plants/${p.id}`}
-                  lead={
-                    <PlantIcon
-                      icon={iconOf(p.species.id)}
-                      photoUrl={p.photo_thumb}
-                      label={p.name}
-                      dot={summary.data?.[`plant:${p.id}`]?.worst?.state === "overdue"}
-                    />
-                  }
-                  title={
-                    <span className="row-title-inline">
-                      <span className="ellipsis">{p.name}</span>
-                      <ModifierBadges p={p} />
-                      {p.open_issues > 0 && <Badge tone="warn">{strings.plants.issues(p.open_issues)}</Badge>}
-                    </span>
-                  }
-                  sub={(p.tracking === "display"
-                    ? [p.species.common]
-                    : [
-                        p.species.common,
-                        strings.stages[p.stage.stage] ?? p.stage.stage,
-                        strings.plants.day(daysSince(p.acquired_at)),
-                      ]
-                  ).join(" · ")}
-                  side={
-                    p.status === "alive"
-                      ? whereOf(p, sysMap).spot || undefined
-                      : strings.plants.endStatus[p.status as keyof typeof strings.plants.endStatus]
-                  }
-                />
-              ))}
+              {g.plants.map((p) => {
+                const hasBadges =
+                  p.open_issues > 0 ||
+                  (p.status === "alive" &&
+                    (Boolean(p.recovery) || p.modifiers.includes("resting") || p.modifiers.includes("display")));
+                return (
+                  <Row
+                    key={p.id}
+                    to={`/plants/${p.id}`}
+                    lead={
+                      <PlantIcon
+                        icon={iconOf(p.species.id)}
+                        photoUrl={p.photo_thumb}
+                        label={p.name}
+                        dot={summary.data?.[`plant:${p.id}`]?.worst?.state === "overdue"}
+                      />
+                    }
+                    title={p.name}
+                    sub={(p.tracking === "display"
+                      ? [p.species.common]
+                      : [
+                          p.species.common,
+                          strings.stages[p.stage.stage] ?? p.stage.stage,
+                          strings.plants.day(daysSince(p.acquired_at)),
+                        ]
+                    ).join(" · ")}
+                    badges={
+                      hasBadges ? (
+                        <>
+                          <ModifierBadges p={p} />
+                          {p.open_issues > 0 && <Badge tone="warn">{strings.plants.issues(p.open_issues)}</Badge>}
+                        </>
+                      ) : undefined
+                    }
+                    side={
+                      p.status === "alive"
+                        ? whereOf(p, sysMap).spot || undefined
+                        : strings.plants.endStatus[p.status as keyof typeof strings.plants.endStatus]
+                    }
+                  />
+                );
+              })}
             </Card>
           </div>
         ))}

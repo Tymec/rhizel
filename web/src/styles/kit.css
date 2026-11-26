@@ -159,23 +159,19 @@
 .kit-row-title {
   font-weight: 700;
 }
-.row-title-inline {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  max-width: 100%;
-  min-width: 0;
-  vertical-align: middle;
-}
-.row-title-inline > .ellipsis {
-  min-width: 0;
-}
-.row-title-inline > .badge {
-  flex: none;
-}
 .kit-row-sub {
   color: var(--muted);
   font-size: 13px;
+}
+.kit-row-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+}
+.kit-row-badges:empty {
+  display: none;
 }
 .kit-row-side {
   flex: none;
