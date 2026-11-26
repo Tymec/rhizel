@@ -127,6 +127,8 @@ export const gear = {
       noPower: "No power",
       serves: (names: string[]) => names.join(", "),
       onRack: (rack: string) => `on ${rack}`,
+      wholeRoom: "the whole room",
+      alsoOver: (names: string[]) => `also over ${names.join(", ")}`,
       total: (n: number, w: number) => `${count(n, "thing")} · ${w} W`,
       stopped: (n: number) => `Stopped using (${n})`,
       hideStopped: "Hide stopped",

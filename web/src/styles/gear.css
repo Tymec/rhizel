@@ -96,3 +96,55 @@
     gap: 20px;
   }
 }
+
+/* Equipment cards and sheet. */
+.gear-card-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+.gear-card-head h2 {
+  margin: 0;
+}
+.gear-two {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  align-items: start;
+}
+.gear-checks {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 2px;
+}
+.gear-check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: var(--tap);
+}
+.gear-check input {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+.gear-fold {
+  display: grid;
+  gap: 8px;
+}
+.gear-fold > summary {
+  color: var(--muted);
+}
+.gear-edit-actions {
+  margin-top: 12px;
+}
+@media (min-width: 900px) {
+  .gear-checks {
+    grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+    column-gap: 18px;
+  }
+}

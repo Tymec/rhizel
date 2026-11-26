@@ -1,9 +1,11 @@
 import type { SystemView } from "@rhizel/shared";
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
+import { useEquipment } from "../api/gearQueries";
 import { useCreateRack, useDeleteLocation, useLocation, useRacks, useSystems, useVessels } from "../api/queries";
 import { useSingleFlight } from "../api/singleFlight";
 import { TextField } from "../components/fields";
+import { EquipmentCard } from "../components/gear/EquipmentCard";
 import { errorText, SaveForm } from "../components/SaveForm";
 import { Skeleton } from "../components/Skeleton";
 import { strings } from "../strings";
@@ -35,6 +37,8 @@ export function Room() {
   const systems = useSystems({ location_id: locationId });
   const createRack = useCreateRack();
   const vessels = useVessels({ location_id: locationId });
+  // Same query as the card, so it is fetched once; retired equipment also keeps the room from being deleted.
+  const equipment = useEquipment({ location_id: locationId, include_retired: true });
 
   if (!room.data) return room.error ? <p className="page muted">{errorText(room.error)}</p> : <Skeleton kind="page" />;
   const all = systems.data ?? [];
@@ -72,6 +76,8 @@ export function Room() {
         </Link>
       </div>
 
+      <EquipmentCard variant="room" locationId={locationId} roomName={room.data.name} />
+
       {(vessels.data?.length ?? 0) > 0 && (
         <div className="card">
           <h2>{strings.places.vessels}</h2>
@@ -100,11 +106,11 @@ export function Room() {
         />
       </details>
 
-      {racks.data && systems.data && vessels.data && (
+      {racks.data && systems.data && vessels.data && equipment.data && (
         <DeleteRoom
           id={locationId}
           name={room.data.name}
-          empty={!racks.data.length && !systems.data.length && !vessels.data.length}
+          empty={!racks.data.length && !systems.data.length && !vessels.data.length && !equipment.data.length}
         />
       )}
     </section>

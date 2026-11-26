@@ -1,0 +1,92 @@
+import type { EquipmentView, ServeTarget } from "@rhizel/shared";
+import { useState } from "react";
+import { useEquipment } from "../../api/gearQueries";
+import { strings } from "../../strings";
+import { Row } from "../kit";
+import { EquipmentSheet } from "./EquipmentSheet";
+
+const S = strings.gear.equipment;
+
+type Props = { locationId: string; roomName?: string } & (
+  | { variant: "room" }
+  | { variant: "scope"; scope: { type: Exclude<ServeTarget, "plant">; id: string }; retired?: boolean }
+);
+
+const powerText = (e: EquipmentView) =>
+  e.power === "fixed" && e.watts !== null
+    ? [S.watts(e.watts), e.hours_per_day !== null && S.hours(e.hours_per_day)].filter(Boolean).join(" · ")
+    : S.noPower;
+
+function Line({
+  e,
+  scope,
+  onOpen,
+}: {
+  e: EquipmentView;
+  scope?: { type: ServeTarget; id: string };
+  onOpen?: () => void;
+}) {
+  const others = e.serves.filter((s) => !(scope && s.type === scope.type && s.id === scope.id)).map((s) => s.name);
+  const where = scope
+    ? others.length > 0
+      ? S.alsoOver(others)
+      : null
+    : e.serves.length > 0
+      ? S.serves(others)
+      : S.wholeRoom;
+  const sub = [strings.gear.kinds[e.kind], where, !scope && e.rack_name ? S.onRack(e.rack_name) : null]
+    .filter(Boolean)
+    .join(" · ");
+  return <Row onClick={onOpen} title={e.name} sub={sub} side={powerText(e)} />;
+}
+
+/** Equipment on a room (everything in it, with a total), or on a system or vessel (what serves it). */
+export function EquipmentCard(props: Props) {
+  const { locationId, roomName } = props;
+  const scope = props.variant === "scope" ? props.scope : undefined;
+  const readOnly = props.variant === "scope" && props.retired === true;
+  const list = useEquipment(
+    scope ? { target_type: scope.type, target_id: scope.id } : { location_id: locationId, include_retired: true },
+  );
+  const [sheet, setSheet] = useState<EquipmentView | "new" | null>(null);
+  if (!list.data) return null;
+  const active = list.data.filter((e) => e.status === "active");
+  const stopped = list.data.filter((e) => e.status === "retired");
+  if (readOnly && active.length === 0) return null;
+  const powered = active.filter((e) => e.power === "fixed");
+  const watts = powered.reduce((sum, e) => sum + (e.watts ?? 0), 0);
+  const open = (e: EquipmentView) => (readOnly ? undefined : () => setSheet(e));
+  return (
+    <div className="card stack-tight">
+      <div className="gear-card-head">
+        <h2>{S.card}</h2>
+        {!scope && powered.length > 0 && <span className="muted small">{S.total(powered.length, watts)}</span>}
+      </div>
+      {active.length === 0 && <p className="muted small">{S.none}</p>}
+      {active.map((e) => (
+        <Line key={e.id} e={e} scope={scope} onOpen={open(e)} />
+      ))}
+      {!readOnly && (
+        <button type="button" className="button-soft" onClick={() => setSheet("new")}>
+          {S.cardAdd}
+        </button>
+      )}
+      {!scope && stopped.length > 0 && (
+        <details className="gear-fold">
+          <summary>{S.stopped(stopped.length)}</summary>
+          {stopped.map((e) => (
+            <Line key={e.id} e={e} onOpen={() => setSheet(e)} />
+          ))}
+        </details>
+      )}
+      <EquipmentSheet
+        open={sheet !== null}
+        onClose={() => setSheet(null)}
+        locationId={locationId}
+        roomName={roomName}
+        equipment={sheet && sheet !== "new" ? sheet : undefined}
+        preServe={scope}
+      />
+    </div>
+  );
+}

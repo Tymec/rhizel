@@ -14,6 +14,7 @@ function api(extra: Record<string, unknown> = {}) {
     "GET /api/racks": [],
     "GET /api/systems": [],
     "GET /api/vessels": [],
+    "GET /api/equipment": [],
     ...extra,
   });
 }
@@ -47,6 +48,7 @@ describe("Room page", () => {
       "GET /api/racks": [],
       "GET /api/systems": [],
       "GET /api/vessels": [],
+      "GET /api/equipment": [],
     });
     const fetchMock = vi.mocked(fetch);
     const real = fetchMock.getMockImplementation()!;

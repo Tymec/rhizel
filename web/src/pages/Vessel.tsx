@@ -8,6 +8,7 @@ import { CareTiles } from "../components/care/CareTiles";
 import { RemindersList } from "../components/care/RemindersList";
 import { ScopeHistory } from "../components/care/ScopeHistory";
 import { SelectField, TextField } from "../components/fields";
+import { EquipmentCard } from "../components/gear/EquipmentCard";
 import { Card, GroupHeader, PageTitle, Row, TopBar } from "../components/kit";
 import { PhotoInput } from "../components/PhotoInput";
 import { PlantIcon } from "../components/PlantIcon";
@@ -79,6 +80,12 @@ export function Vessel() {
           </Card>
         </div>
       )}
+      <EquipmentCard
+        variant="scope"
+        scope={{ type: "vessel", id: v.id }}
+        locationId={v.location_id}
+        retired={!active}
+      />
       {patch.error && (
         <p className="form-error" role="alert">
           {errorText(patch.error)}

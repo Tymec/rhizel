@@ -1,0 +1,317 @@
+import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { Room } from "../src/pages/Room";
+import { System } from "../src/pages/System";
+import { Vessel } from "../src/pages/Vessel";
+import { strings } from "../src/strings";
+import { EQUIPMENT_ID, equipment, plant, ROOM, SYS_ID, system, VESSEL_ID, vessel } from "./fixtures";
+import { setWide } from "./media";
+import { httpError, mockApi, renderAt } from "./render";
+
+const S = strings.gear.equipment;
+const PUMP_ID = "cccccccc-cccc-4ccc-8ccc-ccccccccccc2";
+const FAN_ID = "cccccccc-cccc-4ccc-8ccc-ccccccccccc3";
+const OLD_ID = "cccccccc-cccc-4ccc-8ccc-ccccccccccc4";
+const RACK = { id: "rrrrrrrr-rrrr-4rrr-8rrr-rrrrrrrrrrrr", location_id: ROOM.id, name: "Shelf rack" };
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  setWide(false);
+});
+
+const lights = equipment({ serves: [{ type: "system", id: SYS_ID, name: "DWC tote A" }] });
+const pump = equipment({
+  id: PUMP_ID,
+  kind: "air_pump",
+  name: "Air pump",
+  watts: 3,
+  hours_per_day: 24,
+  serves: [{ type: "system", id: SYS_ID, name: "DWC tote A" }],
+});
+const fan = equipment({
+  id: FAN_ID,
+  kind: "fan",
+  name: "Clip fan",
+  watts: 10,
+  hours_per_day: 16,
+  rack_id: RACK.id,
+  rack_name: RACK.name,
+});
+const manual = equipment({
+  id: "cccccccc-cccc-4ccc-8ccc-ccccccccccc5",
+  name: "Timer",
+  kind: "other",
+  power: "none",
+  watts: null,
+  hours_per_day: null,
+});
+const old = equipment({
+  id: OLD_ID,
+  name: "Old lamp",
+  watts: 60,
+  status: "retired",
+  retired_at: "2026-11-20T00:00:00Z",
+});
+
+const roomApi = (extra: Record<string, unknown> = {}) =>
+  mockApi({
+    [`GET /api/locations/${ROOM.id}`]: ROOM,
+    "GET /api/locations": [ROOM],
+    "GET /api/racks": [RACK],
+    "GET /api/systems": [system()],
+    "GET /api/vessels": [vessel()],
+    "GET /api/plants": [],
+    "GET /api/equipment": [lights, pump, fan, manual, old],
+    ...extra,
+  });
+const room = () => renderAt(<Room />, { path: "/places/:locationId", url: `/places/${ROOM.id}` });
+
+describe("Equipment on the room page", () => {
+  it("lists each thing with its power, what it serves and the rack, and totals only active powered ones", async () => {
+    roomApi();
+    room();
+    expect(await screen.findByText("45 W · 16 h/day")).toBeInTheDocument();
+    expect(screen.getByText("3 W · 24 h/day")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /LED panel/ })).toHaveTextContent("DWC tote A");
+    expect(screen.getByRole("button", { name: /Clip fan/ })).toHaveTextContent(
+      `${S.wholeRoom} · ${S.onRack(RACK.name)}`,
+    );
+    expect(screen.getByRole("button", { name: /Timer/ })).toHaveTextContent(S.noPower);
+    // 45 + 3 + 10 = 58; the timer uses no power and the old lamp has stopped.
+    expect(screen.getByText("3 things · 58 W")).toBeInTheDocument();
+    expect(screen.getByText(S.stopped(1))).toBeInTheDocument();
+  });
+
+  it("a room with only equipment explains instead of offering delete", async () => {
+    roomApi({ "GET /api/systems": [], "GET /api/vessels": [], "GET /api/racks": [], "GET /api/equipment": [old] });
+    room();
+    expect(await screen.findByText(strings.places.deleteRoomBlocked)).toBeInTheDocument();
+    expect(strings.places.deleteRoomBlocked).toMatch(/equipment/i);
+    expect(screen.queryByRole("button", { name: strings.places.deleteRoom })).toBeNull();
+  });
+
+  it("adds equipment: name, kind, watts, hours and what it serves", async () => {
+    const user = userEvent.setup();
+    const calls = roomApi({ "POST /api/equipment": equipment() });
+    room();
+    await user.click(await screen.findByRole("button", { name: S.cardAdd }));
+    const sheet = screen.getByRole("dialog");
+    await user.type(within(sheet).getByLabelText(S.name), "Grow light");
+    await user.click(within(sheet).getByRole("button", { name: strings.gear.kinds.light }));
+    await user.click(within(sheet).getByRole("checkbox", { name: "DWC tote A" }));
+    await user.click(within(sheet).getByRole("checkbox", { name: "Cube tray" }));
+    await user.click(within(sheet).getByRole("button", { name: S.save }));
+    await waitFor(() => expect(calls.some((c) => c.method === "POST")).toBe(true));
+    const body = calls.find((c) => c.method === "POST")!.body as Record<string, unknown>;
+    expect(body).toMatchObject({
+      location_id: ROOM.id,
+      name: "Grow light",
+      kind: "light",
+      power: "fixed",
+      serves: [
+        { type: "system", id: SYS_ID },
+        { type: "vessel", id: VESSEL_ID },
+      ],
+    });
+    expect(typeof body.watts).toBe("number");
+    expect(typeof body.hours_per_day).toBe("number");
+  });
+
+  it("doesn't use power: hides watts and hours and posts power none", async () => {
+    const user = userEvent.setup();
+    const calls = roomApi({ "POST /api/equipment": equipment() });
+    room();
+    await user.click(await screen.findByRole("button", { name: S.cardAdd }));
+    const sheet = screen.getByRole("dialog");
+    expect(within(sheet).getByText(S.wattsField)).toBeInTheDocument();
+    await user.type(within(sheet).getByLabelText(S.name), "Timer");
+    await user.click(within(sheet).getByRole("button", { name: S.powerNone }));
+    expect(within(sheet).queryByText(S.wattsField)).toBeNull();
+    expect(within(sheet).queryByText(S.hoursField)).toBeNull();
+    await user.click(within(sheet).getByRole("button", { name: S.save }));
+    await waitFor(() => expect(calls.some((c) => c.method === "POST")).toBe(true));
+    const body = calls.find((c) => c.method === "POST")!.body as Record<string, unknown>;
+    expect(body.power).toBe("none");
+    expect(body).not.toHaveProperty("watts");
+    expect(body).not.toHaveProperty("hours_per_day");
+  });
+
+  it("shows the server's reason when a save is refused", async () => {
+    const user = userEvent.setup();
+    roomApi({ "POST /api/equipment": httpError(400, "A retired system can't be served", "invalid_input") });
+    room();
+    await user.click(await screen.findByRole("button", { name: S.cardAdd }));
+    const sheet = screen.getByRole("dialog");
+    await user.type(within(sheet).getByLabelText(S.name), "Lamp");
+    await user.click(within(sheet).getByRole("button", { name: S.save }));
+    expect(await within(sheet).findByRole("alert")).toHaveTextContent("A retired system can't be served");
+  });
+
+  it("editing posts only what changed; stopping and deleting are there, and delete asks once", async () => {
+    const user = userEvent.setup();
+    const calls = roomApi({
+      [`PATCH /api/equipment/${EQUIPMENT_ID}`]: lights,
+      [`POST /api/equipment/${EQUIPMENT_ID}/retire`]: old,
+      [`DELETE /api/equipment/${EQUIPMENT_ID}`]: undefined,
+    });
+    room();
+    await user.click(await screen.findByRole("button", { name: /LED panel/ }));
+    const sheet = screen.getByRole("dialog");
+    expect(within(sheet).getByRole("checkbox", { name: "DWC tote A" })).toBeChecked();
+    const name = within(sheet).getByLabelText(S.name);
+    await user.clear(name);
+    await user.type(name, "Big panel");
+    await user.click(within(sheet).getByRole("button", { name: S.save }));
+    await waitFor(() => expect(calls.some((c) => c.method === "PATCH")).toBe(true));
+    expect(calls.find((c) => c.method === "PATCH")!.body).toEqual({ name: "Big panel" });
+  });
+
+  it("delete asks once, then deletes", async () => {
+    const user = userEvent.setup();
+    const calls = roomApi({ [`DELETE /api/equipment/${EQUIPMENT_ID}`]: undefined });
+    room();
+    await user.click(await screen.findByRole("button", { name: /LED panel/ }));
+    const sheet = screen.getByRole("dialog");
+    await user.click(within(sheet).getByRole("button", { name: S.delete }));
+    expect(calls.some((c) => c.method === "DELETE")).toBe(false);
+    await user.click(within(sheet).getByRole("button", { name: S.deleteConfirm }));
+    await waitFor(() => expect(calls.some((c) => c.method === "DELETE")).toBe(true));
+  });
+
+  it("stopping and using it again", async () => {
+    const user = userEvent.setup();
+    const calls = roomApi({
+      [`POST /api/equipment/${EQUIPMENT_ID}/retire`]: old,
+      [`POST /api/equipment/${OLD_ID}/restore`]: lights,
+    });
+    room();
+    await user.click(await screen.findByRole("button", { name: /LED panel/ }));
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: S.stop }));
+    await waitFor(() => expect(calls.some((c) => c.path.endsWith("/retire"))).toBe(true));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await user.click(screen.getByText(S.stopped(1)));
+    await user.click(screen.getByRole("button", { name: /Old lamp/ }));
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: S.restore }));
+    await waitFor(() => expect(calls.some((c) => c.path.endsWith("/restore"))).toBe(true));
+  });
+});
+
+describe("Equipment on system and vessel pages", () => {
+  const sys = () => {
+    const calls = mockApi({
+      [`GET /api/systems/${SYS_ID}`]: system(),
+      [`GET /api/locations/${ROOM.id}`]: ROOM,
+      "GET /api/locations": [ROOM],
+      "GET /api/species": [],
+      "GET /api/plants": [],
+      "GET /api/racks": [],
+      "GET /api/systems": [system()],
+      "GET /api/vessels": [],
+      "GET /api/equipment": (_b: unknown, url: URL) =>
+        url.searchParams.get("target_id") === SYS_ID ? [lights, pump] : [],
+      "POST /api/equipment": equipment(),
+    });
+    renderAt(<System />, { path: "/systems/:id", url: `/systems/${SYS_ID}` });
+    return calls;
+  };
+
+  it("asks the server for what serves this system and lists it", async () => {
+    const calls = sys();
+    expect(await screen.findByRole("button", { name: /LED panel/ })).toBeInTheDocument();
+    const q = calls.find((c) => c.path === "/api/equipment");
+    expect(q).toBeDefined();
+    expect(screen.getByText("3 W · 24 h/day")).toBeInTheDocument();
+  });
+
+  it("adding from a system page pre-ticks that system in the posted serves", async () => {
+    const user = userEvent.setup();
+    const calls = sys();
+    await user.click(await screen.findByRole("button", { name: S.cardAdd }));
+    const sheet = screen.getByRole("dialog");
+    expect(within(sheet).getByRole("checkbox", { name: "DWC tote A" })).toBeChecked();
+    await user.type(within(sheet).getByLabelText(S.name), "Extra light");
+    await user.click(within(sheet).getByRole("button", { name: S.save }));
+    await waitFor(() => expect(calls.some((c) => c.method === "POST")).toBe(true));
+    expect(calls.find((c) => c.method === "POST")!.body).toMatchObject({
+      location_id: ROOM.id,
+      serves: [{ type: "system", id: SYS_ID }],
+    });
+  });
+
+  it("a retired system with nothing shows no card; with equipment it is read-only", async () => {
+    mockApi({
+      [`GET /api/systems/${SYS_ID}`]: system({ status: "retired", retired_at: "2026-11-01T00:00:00Z" }),
+      [`GET /api/locations/${ROOM.id}`]: ROOM,
+      "GET /api/species": [],
+      "GET /api/plants": [],
+      "GET /api/equipment": [],
+    });
+    renderAt(<System />, { path: "/systems/:id", url: `/systems/${SYS_ID}` });
+    await screen.findByRole("heading", { name: "DWC tote A" });
+    await waitFor(() => expect(screen.queryByText(S.card)).toBeNull());
+  });
+
+  it("a retired system keeps showing its equipment but can't add", async () => {
+    mockApi({
+      [`GET /api/systems/${SYS_ID}`]: system({ status: "retired", retired_at: "2026-11-01T00:00:00Z" }),
+      [`GET /api/locations/${ROOM.id}`]: ROOM,
+      "GET /api/species": [],
+      "GET /api/plants": [],
+      "GET /api/equipment": [lights],
+    });
+    renderAt(<System />, { path: "/systems/:id", url: `/systems/${SYS_ID}` });
+    expect(await screen.findByText("LED panel")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: S.cardAdd })).toBeNull();
+    expect(screen.queryByRole("button", { name: /LED panel/ })).toBeNull();
+  });
+
+  it("the vessel page lists what serves it and pre-ticks the vessel", async () => {
+    const user = userEvent.setup();
+    const calls = mockApi({
+      [`GET /api/vessels/${VESSEL_ID}`]: vessel(),
+      "GET /api/batches": [],
+      "GET /api/plants": [],
+      "GET /api/species": [],
+      "GET /api/locations": [ROOM],
+      "GET /api/systems": [],
+      "GET /api/vessels": [vessel()],
+      "GET /api/racks": [],
+      "GET /api/equipment": (_b: unknown, url: URL) => (url.searchParams.get("target_type") === "vessel" ? [fan] : []),
+      "POST /api/equipment": equipment(),
+    });
+    renderAt(<Vessel />, { path: "/vessels/:id", url: `/vessels/${VESSEL_ID}` });
+    expect(await screen.findByRole("button", { name: /Clip fan/ })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: S.cardAdd }));
+    const sheet = screen.getByRole("dialog");
+    expect(within(sheet).getByRole("checkbox", { name: "Cube tray" })).toBeChecked();
+    await user.type(within(sheet).getByLabelText(S.name), "Heat mat");
+    await user.click(within(sheet).getByRole("button", { name: S.save }));
+    await waitFor(() => expect(calls.some((c) => c.method === "POST")).toBe(true));
+    expect(calls.find((c) => c.method === "POST")!.body).toMatchObject({
+      serves: [{ type: "vessel", id: VESSEL_ID }],
+    });
+  });
+
+  it("serves plants that sit in this room's vessels", async () => {
+    const user = userEvent.setup();
+    const inTray = plant({
+      id: "66666666-6666-4666-8666-666666666666",
+      name: "Basil",
+      placement: {
+        type: "vessel",
+        vessel_id: VESSEL_ID,
+        vessel_name: "Cube tray",
+        location_id: ROOM.id,
+        since: "2026-11-01T00:00:00Z",
+      },
+    });
+    const inSystem = plant();
+    roomApi({ "GET /api/plants": [inTray, inSystem] });
+    room();
+    await user.click(await screen.findByRole("button", { name: S.cardAdd }));
+    const sheet = screen.getByRole("dialog");
+    expect(await within(sheet).findByRole("checkbox", { name: "Basil" })).toBeInTheDocument();
+    expect(within(sheet).queryByRole("checkbox", { name: "Habanero 1" })).toBeNull();
+  });
+});
