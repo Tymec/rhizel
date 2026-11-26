@@ -16,7 +16,7 @@ import { batchCount, photo, seedBatch, seedPacket, species } from "../db/schema.
 import { ConflictError, HttpError, NotFoundError } from "../errors.js";
 import { deleteOwnedPhotos, removePhotoFiles } from "../photos/store.js";
 import { loadSpecies } from "../plants/service.js";
-import { markGot } from "../wishes/service.js";
+import { markGot } from "../wishes/got.js";
 import { toBatchViews } from "./batches.js";
 
 export type PacketRow = typeof seedPacket.$inferSelect;
@@ -176,7 +176,7 @@ export async function createPacket(db: Db, input: PacketInput, today: string): P
       ...(await packetTarget(tx, row!)),
       data: { count_kind: row!.countKind, count: row!.count },
     });
-    if (input.wish_id) await markGot(tx, input.wish_id, { packetId: row!.id });
+    if (input.wish_id) await markGot(tx, input.wish_id, { packetId: row!.id, speciesId: row!.speciesId });
     return one(tx, row!, today);
   });
 }

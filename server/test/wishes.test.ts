@@ -85,10 +85,18 @@ describe("wishes", () => {
     const none = await api("PATCH", `/api/wishes/${w.id}`, { species_id: null });
     expect(none.statusCode).toBe(400);
     expect(message(none)).toBe(WISH_MESSAGES.needsName);
-    const both = await api("PATCH", `/api/wishes/${w.id}`, { species_text: "Other" });
+    const both = await api("PATCH", `/api/wishes/${w.id}`, { species_id: "capsicum-chinense", species_text: "Other" });
     expect(both.statusCode).toBe(400);
     expect(message(both)).toBe(WISH_MESSAGES.bothSpecies);
     expect(((await ok("GET", `/api/wishes/${w.id}`)) as Wish).species_text).toBeNull();
+  });
+
+  it("setting one species field and leaving the other out swaps them", async () => {
+    const w = await addWish({ species_id: undefined, species_text: "Dwarf fig" });
+    const linked = (await ok("PATCH", `/api/wishes/${w.id}`, { species_id: "capsicum-annuum" })) as Wish;
+    expect(linked).toMatchObject({ species_id: "capsicum-annuum", species_text: null });
+    const typed = (await ok("PATCH", `/api/wishes/${w.id}`, { species_text: "Fig" })) as Wish;
+    expect(typed).toMatchObject({ species_id: null, species_text: "Fig" });
   });
 
   it("orders Ready (newest first), then Waiting", async () => {
@@ -223,6 +231,34 @@ describe("got it", () => {
     const actions = rows.map((r) => r.action);
     expect(actions).toContain("packet.create");
     expect(actions).toContain("wish.got");
+  });
+
+  it("a written species is linked to the packet's species at Got it", async () => {
+    const w = await addWish({ species_id: undefined, species_text: "Habanero", form: "seeds" });
+    await ok("POST", "/api/packets", packetBody(w.id), 201);
+    expect(await find(w.id)).toMatchObject({ species_id: "capsicum-chinense", species_text: null });
+  });
+
+  it("a written species is linked to the plant's species at Got it, also through /got", async () => {
+    const w = await addWish({ species_id: undefined, species_text: "Dwarf fig", form: "plant" });
+    await ok(
+      "POST",
+      "/api/plants",
+      { name: "Fig", species_id: "capsicum-annuum", origin: "bought", wish_id: w.id },
+      201,
+    );
+    expect(await find(w.id)).toMatchObject({ species_id: "capsicum-annuum", species_text: null });
+
+    const w2 = await addWish({ species_id: undefined, species_text: "Hot one", form: "seeds" });
+    const p = await addPacket();
+    await ok("POST", `/api/wishes/${w2.id}/got`, { packet_id: p.id });
+    expect(await find(w2.id)).toMatchObject({ species_id: "capsicum-chinense", species_text: null });
+  });
+
+  it("a wish with a species keeps it at Got it", async () => {
+    const w = await addWish({ species_id: "capsicum-annuum", form: "seeds" });
+    await ok("POST", "/api/packets", packetBody(w.id), 201);
+    expect(await find(w.id)).toMatchObject({ species_id: "capsicum-annuum", species_text: null });
   });
 
   it("creating a cutting from a cutting wish marks it got", async () => {

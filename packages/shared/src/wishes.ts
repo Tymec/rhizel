@@ -16,7 +16,8 @@ export const WISH_MESSAGES = {
   gotNeedsOne: "Give a packet_id or a plant_id, not both",
 } as const;
 
-const fields = {
+/** One rule per wish field, shared by the REST schemas and the assistant tools. */
+export const WISH_FIELDS = {
   species_id: z.string().min(1),
   species_text: z.string().trim().min(1).max(80),
   cultivar: z.string().trim().max(80),
@@ -42,14 +43,14 @@ export function wishNameProblem(w: {
 
 export const WishInputSchema = z
   .object({
-    species_id: fields.species_id.optional(),
-    species_text: fields.species_text.optional(),
-    cultivar: fields.cultivar.optional(),
+    species_id: WISH_FIELDS.species_id.optional(),
+    species_text: WISH_FIELDS.species_text.optional(),
+    cultivar: WISH_FIELDS.cultivar.optional(),
     form: z.enum(WISH_FORMS).default("seeds"),
-    source: fields.source.optional(),
-    link: fields.link.optional(),
-    from_month: fields.from_month.optional(),
-    notes: fields.notes.optional(),
+    source: WISH_FIELDS.source.optional(),
+    link: WISH_FIELDS.link.optional(),
+    from_month: WISH_FIELDS.from_month.optional(),
+    notes: WISH_FIELDS.notes.optional(),
   })
   .superRefine((w, ctx) => {
     const message = wishNameProblem(w);
@@ -59,14 +60,14 @@ export type WishInput = z.infer<typeof WishInputSchema>;
 
 /** Corrections; the server checks the name rules on the merged row. */
 export const WishPatchSchema = z.object({
-  species_id: fields.species_id.nullable().optional(),
-  species_text: fields.species_text.nullable().optional(),
-  cultivar: fields.cultivar.nullable().optional(),
+  species_id: WISH_FIELDS.species_id.nullable().optional(),
+  species_text: WISH_FIELDS.species_text.nullable().optional(),
+  cultivar: WISH_FIELDS.cultivar.nullable().optional(),
   form: z.enum(WISH_FORMS).optional(),
-  source: fields.source.nullable().optional(),
-  link: fields.link.nullable().optional(),
-  from_month: fields.from_month.nullable().optional(),
-  notes: fields.notes.nullable().optional(),
+  source: WISH_FIELDS.source.nullable().optional(),
+  link: WISH_FIELDS.link.nullable().optional(),
+  from_month: WISH_FIELDS.from_month.nullable().optional(),
+  notes: WISH_FIELDS.notes.nullable().optional(),
 });
 export type WishPatch = z.infer<typeof WishPatchSchema>;
 

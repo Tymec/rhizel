@@ -36,7 +36,8 @@ import { deleteHarvest, deleteHealthScore, deleteJournal, deleteTreatment, resto
 import { endPlant } from "../../plants/service.js";
 import { deletePacket } from "../../propagation/packets.js";
 import { timezoneFor } from "../../settings/service.js";
-import { commonNames, deleteWish } from "../../wishes/service.js";
+import { commonNames } from "../../wishes/got.js";
+import { deleteWish } from "../../wishes/service.js";
 import type { McpDeps } from "../server.js";
 import { ELICIT_TIMEOUT_MS } from "./leakTest.js";
 import { refuse, resolveAt, run } from "./result.js";

@@ -36,7 +36,7 @@ import {
 } from "../db/schema.js";
 import { ConflictError, HttpError, NotFoundError } from "../errors.js";
 import { assertPlaceable } from "../places/occupancy.js";
-import { markGot } from "../wishes/service.js";
+import { markGot } from "../wishes/got.js";
 import { isActive, mediumOf, recoveriesOf, recoveryView, startRecovery } from "./recovery.js";
 
 type PlantRow = typeof plant.$inferSelect;
@@ -374,7 +374,7 @@ export async function createPlant(tx: Tx, input: PlantInput, ctx: CreateCtx): Pr
       at: start,
       reason: input.origin === "division" || input.origin === "cutting" ? input.origin : "manual",
     });
-  if (input.wish_id) await markGot(tx, input.wish_id, { plantId: id });
+  if (input.wish_id) await markGot(tx, input.wish_id, { plantId: id, speciesId: input.species_id });
   return id;
 }
 

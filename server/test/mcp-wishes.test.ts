@@ -61,6 +61,18 @@ describe("MCP wishlist", () => {
     expect((await call("add_wish", {})).isError).toBe(true);
   });
 
+  it("refuses a bad month with the shared rule's message", async () => {
+    const r = await call("add_wish", { species_text: "Fig", from_month: "2027-13" });
+    expect(r.isError).toBe(true);
+    expect(r.text).toContain("Use YYYY-MM");
+  });
+
+  it("update_wish with only species_id links a written species", async () => {
+    const w = await okCall("add_wish", { species_text: "Dwarf fig", form: "plant" });
+    const u = await okCall("update_wish", { wish_id: w.id, species_id: "capsicum-annuum" });
+    expect(u).toMatchObject({ species_id: "capsicum-annuum", species_text: null });
+  });
+
   it("got_wish links a packet, hides it from the list, and put_back_wish undoes it", async () => {
     const w = await addWish({ cultivar: "Lemon Drop" });
     const p = await okCall("add_packet", { species_id: "capsicum-chinense", count_kind: "unknown" });

@@ -1,5 +1,5 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import { todayIn, WISH_FORMS, WishGotSchema, WishInputSchema, WishPatchSchema } from "@rhizel/shared";
+import { todayIn, WISH_FIELDS, WISH_FORMS, WishGotSchema, WishInputSchema, WishPatchSchema } from "@rhizel/shared";
 import { z } from "zod";
 import { timezoneFor } from "../../settings/service.js";
 import { createWish, gotWish, listWishes, patchWish, putBack } from "../../wishes/service.js";
@@ -10,17 +10,14 @@ const READ = { readOnlyHint: true, openWorldHint: false } as const;
 const WRITE = { readOnlyHint: false, destructiveHint: false, openWorldHint: false } as const;
 
 const fields = {
-  species_id: z.string().min(1).describe("A species id from find"),
-  species_text: z.string().trim().min(1).max(80).describe("When the species isn't in find; a plain name"),
-  cultivar: z.string().trim().max(80),
+  species_id: WISH_FIELDS.species_id.describe("A species id from find"),
+  species_text: WISH_FIELDS.species_text.describe("When the species isn't in find; a plain name"),
+  cultivar: WISH_FIELDS.cultivar,
   form: z.enum(WISH_FORMS).describe("seeds (a packet), plant or cutting"),
-  source: z.string().trim().max(200).describe("Where to get it: a shop, a swap"),
-  link: z.string().max(500).describe("A web link (http or https)"),
-  from_month: z
-    .string()
-    .regex(/^\d{4}-(0[1-9]|1[0-2])$/, "Use YYYY-MM")
-    .describe("YYYY-MM: not before this month"),
-  notes: z.string().trim().max(2000),
+  source: WISH_FIELDS.source.describe("Where to get it: a shop, a swap"),
+  link: WISH_FIELDS.link.describe("A web link (http or https)"),
+  from_month: WISH_FIELDS.from_month.describe("YYYY-MM: not before this month"),
+  notes: WISH_FIELDS.notes,
 };
 
 /** The grower's wishlist: plants and seeds they want. Removing one is a confirmed tool (remove_wish). */
