@@ -16,7 +16,10 @@ const fields = {
   form: z.enum(WISH_FORMS).describe("seeds (a packet), plant or cutting"),
   source: z.string().trim().max(200).describe("Where to get it: a shop, a swap"),
   link: z.string().max(500).describe("A web link (http or https)"),
-  from_month: z.string().describe("YYYY-MM: not before this month"),
+  from_month: z
+    .string()
+    .regex(/^\d{4}-(0[1-9]|1[0-2])$/, "Use YYYY-MM")
+    .describe("YYYY-MM: not before this month"),
   notes: z.string().trim().max(2000),
 };
 
@@ -62,7 +65,7 @@ export function registerWishTools(server: McpServer, { db, config }: McpDeps): v
     {
       title: "Update wish",
       description:
-        "Correct a wish. Clear a field with null. A wish that was got can't change between seeds, plant and cutting.",
+        "Correct a wish. Clear a field with null. It must still have a species_id, a species_text or a cultivar after the change. The form can't change once the wish is got (put_back_wish first).",
       inputSchema: {
         wish_id: z.uuid(),
         species_id: fields.species_id.nullable().optional(),

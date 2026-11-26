@@ -207,7 +207,7 @@ export function registerWriteTools(server: McpServer, { db, config }: McpDeps): 
     {
       title: "Add plants",
       description:
-        "Add one or more plants at once (one activity group). species_id is a species id from find; a target is a free site or a vessel.",
+        "Add one or more plants at once (one activity group). species_id is a species id from find; a target is a free site or a vessel. Give a plant or cutting wish's wish_id to mark that wish got (one plant per wish).",
       inputSchema: { plants: z.array(PlantInputSchema).min(1).max(50) },
       annotations: WRITE,
     },
