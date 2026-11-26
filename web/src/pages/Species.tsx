@@ -9,13 +9,14 @@ import {
   type Species,
   SpeciesSchema,
 } from "@rhizel/shared";
-import { Link, useNavigate, useParams } from "react-router";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { type SpeciesView, useSaveSpecies, useSpecies, useSpeciesList } from "../api/queries";
 import { NumberField, num, SelectField, str, TextArea, TextField } from "../components/fields";
 import { PlantGlyph } from "../components/icons";
 import { PlantIcon } from "../components/PlantIcon";
 import { errorText, SaveForm } from "../components/SaveForm";
 import { Skeleton } from "../components/Skeleton";
+import { safeBack, withParam } from "../safeBack";
 import { strings } from "../strings";
 
 const RANGE_METRICS = ["ph", "ec", "water_c", "water_every_days", "humidity_pct"] as const;
@@ -129,13 +130,15 @@ export function SpeciesDetail() {
 }
 
 export function NewSpecies() {
+  // From Got it on a wish: ?common= fills the name, ?back= is where to go with the new species (same-app paths only).
+  const [params] = useSearchParams();
   return (
     <section className="page page-narrow stack">
       <p className="muted small">
         <Link to="/settings/species">{strings.species.title}</Link>
       </p>
       <h1>{strings.species.add}</h1>
-      <SpeciesForm />
+      <SpeciesForm common={params.get("common") ?? ""} back={safeBack(params.get("back"))} />
     </section>
   );
 }
@@ -172,10 +175,10 @@ function profileDraft(p: Profile | undefined): ProfileDraft {
   return { ...d, fertilize_every_days: str(p.fertilize_every_days), light: p.light ?? "", notes: p.notes ?? "" };
 }
 
-function toDraft(s?: Species): Draft {
+function toDraft(s?: Species, common = ""): Draft {
   const keys = ["default", ...SPECIES_STAGES];
   return {
-    common: s?.names.common ?? "",
+    common: s?.names.common ?? common,
     latin: s?.names.latin ?? "",
     kind: s?.kind ?? "hydro",
     icon: s?.icon ?? "seedling",
@@ -225,17 +228,20 @@ function toSpecies(d: Draft, id: string) {
   });
 }
 
-function SpeciesForm({ existing }: { existing?: SpeciesView }) {
+function SpeciesForm({ existing, common, back }: { existing?: SpeciesView; common?: string; back?: string | null }) {
   const save = useSaveSpecies(existing?.id);
   const navigate = useNavigate();
   const idFor = (d: Draft) => existing?.id ?? slugify(d.common);
 
   return (
     <SaveForm
-      initial={toDraft(existing)}
+      initial={toDraft(existing, common)}
       canSubmit={(d) => toSpecies(d, idFor(d)).success}
       onSave={(d) => save.mutateAsync(toSpecies(d, idFor(d)).data!)}
-      onSaved={(v) => navigate(`/settings/species/${(v as SpeciesView).id}`, { replace: true })}
+      onSaved={(v) => {
+        const id = (v as SpeciesView).id;
+        navigate(back ? withParam(back, "species", id) : `/settings/species/${id}`, { replace: true });
+      }}
       render={(d, set) => {
         const parsed = toSpecies(d, idFor(d));
         const firstIssue = parsed.success ? null : parsed.error.issues[0];

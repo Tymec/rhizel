@@ -156,6 +156,7 @@ export function WishForm({ wish, onDone }: { wish?: WishView; onDone: (w: WishVi
     return t ? species.data?.find((s) => s.names.common.toLowerCase() === t) : undefined;
   };
   // The species names fill the field and decide the link: wait for them.
+  if (species.error) return <p className="form-error">{errorText(species.error)}</p>;
   if (!species.data) return <Skeleton kind="cards" rows={1} />;
   return (
     <SaveForm
@@ -241,6 +242,22 @@ export function WishForm({ wish, onDone }: { wish?: WishView; onDone: (w: WishVi
         </>
       )}
     />
+  );
+}
+
+/**
+ * Got it with a species that isn't in the list yet (packets and plants need one): the text the grower wrote, and a
+ * link to the new-species form with the name filled in that comes back to `back` with the new species picked.
+ */
+export function WishSpeciesHint({ wish: w, back }: { wish: WishView; back: string }) {
+  if (w.species_id || !w.species_text) return null;
+  const name = wishName(w, () => "");
+  const to = `/settings/species/new?common=${encodeURIComponent(name)}&back=${encodeURIComponent(back)}`;
+  return (
+    <div className="wish-species-hint">
+      <small className="muted">{S.youWrote(w.species_text)}</small>
+      <Link to={to}>{S.addAsSpecies(name)}</Link>
+    </div>
   );
 }
 

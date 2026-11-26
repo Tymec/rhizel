@@ -6,7 +6,7 @@ import { Propagation } from "../src/pages/Propagation";
 import { strings } from "../src/strings";
 import { PACKET_ID, packet, ROOM, species, wish } from "./fixtures";
 import { setWide } from "./media";
-import { mockApi, renderAt } from "./render";
+import { httpError, mockApi, renderAt } from "./render";
 
 const S = strings.wishes;
 const W1 = "77777777-7777-4777-8777-000000000001";
@@ -286,6 +286,14 @@ describe("Editing a wish", () => {
 });
 
 describe("Adding a wish", () => {
+  it("says why the form can't open when the species don't load", async () => {
+    setup(undefined, { "GET /api/species": httpError(500, "Broken", "internal") });
+    tab();
+    await screen.findByText("Little Miss Figgy");
+    await userEvent.click(screen.getByRole("button", { name: S.add }));
+    expect(await within(screen.getByRole("dialog")).findByText(strings.errors.internal)).toBeInTheDocument();
+  });
+
   it("POSTs a free-text plant from the header", async () => {
     const calls = setup(undefined, { "POST /api/wishes": (b: object) => wish(b as Record<string, unknown>) });
     tab();

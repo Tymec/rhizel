@@ -1,4 +1,4 @@
-import type { PacketCountKind, PacketView } from "@rhizel/shared";
+import type { PacketCountKind, PacketView, WishView } from "@rhizel/shared";
 import { useCreatePacket, usePatchPacket } from "../api/packetQueries";
 import { useSpeciesIcons, useSpeciesList } from "../api/queries";
 import { strings } from "../strings";
@@ -8,6 +8,7 @@ import { NumberField, num, SelectField, str, TextArea, TextField } from "./field
 import { Badge, Row } from "./kit";
 import { PlantIcon } from "./PlantIcon";
 import { SaveForm } from "./SaveForm";
+import { WishSpeciesHint } from "./WishParts";
 
 const S = strings.packets;
 
@@ -97,15 +98,18 @@ type Values = {
 /**
  * Add or edit a packet. `compact` (adding one while sowing) asks only what sowing needs; dates, notes and a photo
  * can be added on the packet later. The species can't change once something was sown from the packet.
+ * `wish` (Got it on a seeds wish) fills in what the wish knows; saving moves the wish to Got.
  */
 export function PacketForm({
   packet,
   speciesId,
   compact = false,
+  wish,
   onDone,
 }: {
   packet?: PacketView;
   speciesId?: string;
+  wish?: WishView;
   compact?: boolean;
   onDone: (p: PacketView) => void;
 }) {
@@ -114,14 +118,14 @@ export function PacketForm({
   const species = useSpeciesList();
   const today = useToday();
   const initial: Values = {
-    species: packet?.species_id ?? speciesId ?? "",
-    cultivar: packet?.cultivar ?? "",
-    source: packet?.source ?? "",
+    species: packet?.species_id ?? speciesId ?? wish?.species_id ?? "",
+    cultivar: packet?.cultivar ?? wish?.cultivar ?? "",
+    source: packet?.source ?? wish?.source ?? "",
     packed: packet?.packed_on ?? "",
     bought: packet?.bought_on ?? "",
     kind: packet?.count_kind ?? (compact ? "unknown" : "exact"),
     count: str(packet?.count),
-    notes: packet?.notes ?? "",
+    notes: packet?.notes ?? wish?.notes ?? "",
   };
   // No species is picked for the grower: a wrong one can't be changed once something is sown from the packet.
   const speciesOf = (d: Values) => d.species;
@@ -145,6 +149,7 @@ export function PacketForm({
             ...(d.notes.trim() ? { notes: d.notes.trim() } : {}),
             ...(d.packed ? { packed_on: d.packed } : {}),
             ...(d.bought ? { bought_on: d.bought } : {}),
+            ...(wish ? { wish_id: wish.id } : {}),
           });
         return patch.mutateAsync({
           ...body,
@@ -177,6 +182,9 @@ export function PacketForm({
               </option>
             ))}
           </SelectField>
+          {wish && !d.species && (
+            <WishSpeciesHint wish={wish} back={`/propagation?tab=wishlist&wish=${wish.id}&got=1`} />
+          )}
           <TextField label={S.fields.cultivar} value={d.cultivar} onChange={(cultivar) => set({ ...d, cultivar })} />
           <TextField label={S.fields.source} value={d.source} onChange={(source) => set({ ...d, source })} />
           {!compact && (
@@ -223,6 +231,7 @@ export function PacketForm({
           )}
           <small className="muted">{S.kindHint}</small>
           {!compact && <TextArea label={S.fields.notes} value={d.notes} onChange={(notes) => set({ ...d, notes })} />}
+          {wish && <small className="muted">{strings.wishes.savingMoves}</small>}
         </>
       )}
     />

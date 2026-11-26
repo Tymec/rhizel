@@ -9,6 +9,13 @@ export const useWishes = (q: { include_got?: boolean } = {}, enabled = true) =>
     enabled,
   });
 
+export const useWish = (id: string | null) =>
+  useQuery({
+    queryKey: ["wishes", "one", id] as const,
+    queryFn: () => apiFetch<WishView>(`/api/wishes/${id}`),
+    enabled: !!id,
+  });
+
 /** Every wish change refetches the lists. */
 function useChange<I, O>(fn: (input: I) => Promise<O>) {
   const qc = useQueryClient();

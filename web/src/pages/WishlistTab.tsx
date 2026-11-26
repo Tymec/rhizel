@@ -1,8 +1,10 @@
 import { type WishView, wishName } from "@rhizel/shared";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useNavigate, useSearchParams } from "react-router";
 import { useSpeciesList } from "../api/queries";
 import { useWishes } from "../api/wishQueries";
 import { Card, GroupHeader } from "../components/kit";
+import { PacketForm } from "../components/PacketParts";
 import { errorText } from "../components/SaveForm";
 import { Sheet } from "../components/Sheet";
 import { Skeleton } from "../components/Skeleton";
@@ -23,7 +25,28 @@ export function WishlistTab() {
   const species = useSpeciesList();
   const wide = useWide();
   const [open, setOpen] = useState<{ id: string; editing: boolean } | null>(null);
+  // Got it on a seeds wish: the packet form, filled from the wish (and the species added on the way, if any).
+  const [packetFor, setPacketFor] = useState<{ id: string; speciesId?: string } | null>(null);
+  const navigate = useNavigate();
+  const [params, setParams] = useSearchParams();
   const common = (id: string) => species.data?.find((s) => s.id === id)?.names.common ?? id;
+
+  // Back from adding the wish's species (?wish=&got=1&species=): reopen its packet form, then tidy the URL.
+  const back = params.get("got") === "1" ? params.get("wish") : null;
+  const backSpecies = params.get("species") ?? undefined;
+  const backReady = !!back && !!wishes.data;
+  useEffect(() => {
+    if (!backReady || !back) return;
+    if (wishes.data?.some((w) => w.id === back && !w.got_at)) setPacketFor({ id: back, speciesId: backSpecies });
+    setParams(
+      (p) => {
+        const next = new URLSearchParams(p);
+        for (const k of ["wish", "got", "species"]) next.delete(k);
+        return next;
+      },
+      { replace: true },
+    );
+  }, [backReady, back, backSpecies, wishes.data, setParams]);
 
   if (wishes.error) return <p className="form-error">{errorText(wishes.error)}</p>;
   if (!wishes.data) return <Skeleton kind="cards" rows={2} />;
@@ -31,8 +54,13 @@ export function WishlistTab() {
   const waiting = wishes.data.filter((w) => !w.got_at && !w.ready);
   const got = wishes.data.filter((w) => w.got_at);
   const current = open ? wishes.data.find((w) => w.id === open.id) : undefined;
-  // Got it opens the packet form or Add plant prefilled from the wish; wired in with the Got it flow.
-  const onGotIt = (_w: WishView) => {};
+  const gotWish = packetFor ? wishes.data.find((w) => w.id === packetFor.id) : undefined;
+  // Seeds become a packet here; a plant or a cutting goes to Add plant.
+  const onGotIt = (w: WishView) => {
+    setOpen(null);
+    if (w.form === "seeds") setPacketFor({ id: w.id });
+    else navigate(`/plants/new?wish=${w.id}`);
+  };
 
   const group = (title: string, list: WishView[]) =>
     list.length > 0 && (
@@ -84,6 +112,21 @@ export function WishlistTab() {
       >
         {current && open?.editing && (
           <WishForm wish={current} onDone={() => setOpen({ id: current.id, editing: false })} />
+        )}
+      </Sheet>
+      <Sheet
+        open={!!gotWish}
+        title={strings.packets.addTitle}
+        sub={gotWish ? S.fromWish(wishName(gotWish, common)) : undefined}
+        onClose={() => setPacketFor(null)}
+      >
+        {gotWish && (
+          <PacketForm
+            key={`${gotWish.id}:${packetFor?.speciesId ?? ""}`}
+            wish={gotWish}
+            speciesId={packetFor?.speciesId}
+            onDone={() => setPacketFor(null)}
+          />
         )}
       </Sheet>
     </>

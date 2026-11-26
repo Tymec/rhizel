@@ -31,6 +31,10 @@ export const wishes = {
     removeConfirm: "Remove wish",
     openLink: "Open link",
     putBack: "Put back on the list",
+    fromWish: (name: string) => `From your wish: ${name}`,
+    youWrote: (text: string) => `You wrote ${text}, which isn't in your species yet.`,
+    addAsSpecies: (text: string) => `Add “${text}” as a new species`,
+    savingMoves: "Saving moves the wish to Got.",
     fields: {
       species: "Species",
       speciesHint: "Pick one from your species, or just type a name.",
