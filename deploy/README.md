@@ -28,8 +28,9 @@ If you'll use the optional parts, list them in `.env` once, e.g. `COMPOSE_PROFIL
 
 - **Published image (recommended).** CI publishes `ghcr.io/tymec/rhizel` for every release: `:X.Y.Z`, `:X.Y` (the
   newest patch of that minor), `:latest` (the newest build of `main`) and `:sha-<commit>`. Set `RHIZEL_TAG` in `.env`
-  to a minor version, e.g. `RHIZEL_TAG=0.1`, so upgrades are a `pull` and never jump a minor by surprise. Without it
-  the compose file uses `:latest`.
+  to a minor version, e.g. `RHIZEL_TAG=0.2`, so upgrades are a `pull` and never jump a minor by surprise. Without it
+  the compose file uses `:latest`. While the repository is private, pulling needs a login first:
+  `docker login ghcr.io` with a GitHub token that can read packages.
 - **Build from source.** `docker compose build` builds the image from this clone under the same name. Pass the
   version, or the app reports "dev" and the update notice can't compare versions:
 
@@ -110,7 +111,7 @@ Each device and service chooses what it **receives**: the daily digest, alerts (
 
 ## Backups
 
-Use the in-app backups: they hold everything, and a newer Rhizel can restore them. `backup.sh` (below) is an optional
+Use the in-app backups: they hold all your data and photos, and a newer Rhizel can restore them. `backup.sh` (below) is an optional
 byte-level copy that only restores into the same Postgres/TimescaleDB versions. Neither covers the broker's
 `mosquitto-data` volume (node logins; see Nodes).
 
@@ -173,8 +174,9 @@ The server image has no shell or `tar`, so the photo steps use a throwaway `busy
    errors).
 
 **Rolling back.** Migrations only go forward, so an older image may not run on a database a newer one migrated. Set
-`RHIZEL_TAG` back (or rebuild the older commit), then restore the backup from step 1 into an empty Rhizel (Settings ›
-Data), or restore the dump.
+`RHIZEL_TAG` back (or rebuild the older commit) and restore the backup from step 1. A restore needs an empty Rhizel:
+`docker compose down`, `docker volume rm rhizel_db-data`, `docker compose up -d`, log in and restore it from Settings ›
+Data. Or restore the dump instead (below).
 
 **Update notice.** Settings › About shows the running version and the changelog. Switch on **Check for new versions**
 there to see when a newer release is out: at most once a day, the server asks GitHub's public API for the latest
@@ -212,8 +214,9 @@ Changing it in `.env` later only changes what the server tries, so the server ca
 docker compose exec mosquitto mosquitto_ctrl -u rhizel-server -P '<old password>' dynsec setClientPassword rhizel-server '<new password>'
 ```
 
-If the old password is lost: `docker compose stop mosquitto`, delete the `rhizel_mosquitto-data` volume, start the
-broker again with the new password, and make a new login for every node.
+If the old password is lost: `docker compose rm -sf mosquitto` (stops and removes the container, which would otherwise
+keep the volume in use), `docker volume rm rhizel_mosquitto-data`, then `docker compose --profile nodes up -d` with the
+new password in `.env`, and make a new login for every node.
 
 ## What runs where
 
@@ -222,4 +225,4 @@ broker again with the new password, and make a new login for every node.
 | `db` | `timescale/timescaledb` (the tag is pinned in `docker-compose.yml`, `server/test/image.ts` and the root `package.json` `dev:db` script; a test checks they match), volume `db-data`, `shared_buffers=256MB`, 768 MB limit |
 | `server` | `ghcr.io/tymec/rhizel` (`RHIZEL_TAG`) or built from this repo; Node 22 in a distroless image, runs as uid 1000, volumes `photos` (`/data/photos`) and `backups` (`/data/backups`), 512 MB limit, health check on `/api/health` |
 | `apprise` | optional (`--profile apprise`), `caronc/apprise` (tag pinned in `docker-compose.yml`), internal only, 256 MB limit with one worker (`APPRISE_WORKER_COUNT`) and no reminder scheduler (`APPRISE_REMINDER_ENABLED=false`); stateless — the links live in the app's database |
-| `mosquitto` | optional (`--profile nodes`), `eclipse-mosquitto` (tag pinned in `docker-compose.yml` and `server/test/image.ts`; a test checks they match), dynamic security plugin for logins, volume `mosquitto-data`, port 1883 on `MQTT_BIND_ADDR` (host port `MQTT_HOST_PORT`), 64 MB limit |
+| `mosquitto` | optional (`--profile nodes`), `eclipse-mosquitto` (tag pinned in `docker-compose.yml`, `server/test/image.ts` and the root `package.json` `dev:mqtt` script; a test checks they match), dynamic security plugin for logins, volume `mosquitto-data`, port 1883 on `MQTT_BIND_ADDR` (host port `MQTT_HOST_PORT`), 64 MB limit |

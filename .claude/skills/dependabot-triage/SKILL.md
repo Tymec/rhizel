@@ -68,7 +68,7 @@ Run these checks for every semver-major update, and for any minor update CI didn
 - **Docker / compose images:** check the image's changelog for changed endpoints, auth defaults, env
   vars, ports, volumes or the user it runs as. Compare them with how `deploy/docker-compose.yml` and
   the server use it. A `db` or `mosquitto` bump fails `server/test/image-tags.test.ts` until
-  `server/test/image.ts` (and, for `db`, the root `package.json` `dev:db` script) use the same tag:
+  `server/test/image.ts` and the root `package.json` script (`dev:db` or `dev:mqtt`) use the same tag:
   that's the expected fix, part of the same PR.
 - **GitHub Actions:** look for changed inputs/outputs or a changed runner/Node requirement in our
   workflows.

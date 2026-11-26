@@ -53,7 +53,7 @@ Every milestone, its status and the open questions: [docs/spec/05-roadmap.md](do
 
 ### Docker Compose
 
-Two containers (`db` running TimescaleDB and `server` serving the API and web UI), plus optional `apprise` (notifications) and `mosquitto` (sensor nodes), targeting `linux/amd64`, behind your own TLS-terminating reverse proxy. Compose runs the published image `ghcr.io/tymec/rhizel` (pin a minor with `RHIZEL_TAG`, e.g. `0.2`) or builds this clone. Idle memory is well under 200 MB (budget ~1.5 GB).
+Two containers (`db` running TimescaleDB and `server` serving the API and web UI), plus optional `apprise` (notifications) and `mosquitto` (sensor nodes), targeting `linux/amd64`, behind your own TLS-terminating reverse proxy. Compose runs the published image `ghcr.io/tymec/rhizel` (pin a minor with `RHIZEL_TAG`, e.g. `0.2`; while the repository is private, `docker login ghcr.io` first) or builds this clone. Idle memory is well under 200 MB (budget ~1.5 GB).
 
 ```sh
 cd deploy

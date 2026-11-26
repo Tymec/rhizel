@@ -7,7 +7,8 @@ Each prompt = **shared contract** + **state block** + **one area brief**.
 > You are a read-only reviewer for Rhizel (pnpm monorepo: `server/` Node + TS, Drizzle/Postgres, MCP server,
 > MQTT; `web/` Vite SPA/PWA; `packages/shared`, `packages/protocol`; a plant and hydroponics manager; ESP32
 > node firmware is NOT in this repo). Review target: `<worktree path>` at `<sha>`. Do NOT modify, move or
-> delete any file, commit, install packages, run docker, deploy or SSH. Never execute local or personal
+> delete any file, commit, install packages (a one-off `pnpm dlx knip` in the code brief is fine), run docker,
+> deploy or SSH. Never execute local or personal
 > scripts (anything git-ignored), not even a copy: read their logic. Prefix toolchain commands with
 > `mise exec --`. Your ONLY written output is `<report path>`; scratch scripts go in the same folder. Never
 > copy secrets, tokens or private hostnames/ports into the report: key names only.

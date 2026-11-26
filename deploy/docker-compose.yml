@@ -72,7 +72,7 @@ services:
   # Optional: the MQTT broker Rhizel's nodes talk to. Start it with `docker compose --profile nodes up -d` and set
   # MQTT_URL=mqtt://mosquitto:1883, MQTT_ADMIN_PASSWORD and NODE_MQTT_HOST in .env (see README, "Nodes").
   mosquitto:
-    # Same tag in server/test/image.ts (a test checks).
+    # Same tag in server/test/image.ts and the root package.json dev:mqtt (a test checks).
     image: eclipse-mosquitto:2.1.4-alpine
     profiles: ["nodes"]
     restart: unless-stopped

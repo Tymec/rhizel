@@ -9,7 +9,7 @@ seed_life_years: 5
 stages: [germinating, rooting, seedling, vegetative, flowering, fruiting]
 profiles:
   default: { recovery_days: 10 }
-  seedling: { ph: [5.8, 6.2], ec: [0.4, 0.8], water_c: [21, 25] }
+  seedling: { ph: [5.8, 6.2], ec: [0.4, 0.8], water_c: [21, 24] }
   vegetative: { ph: [5.8, 6.3], ec: [1.5, 2.2], water_c: [20, 23] }
   flowering: &bloom { ph: [5.8, 6.3], ec: [2.0, 2.5], water_c: [20, 23] }
   fruiting: *bloom

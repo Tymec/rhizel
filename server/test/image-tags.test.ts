@@ -9,8 +9,11 @@ const REPO = fileURLToPath(new URL("../../", import.meta.url));
 const compose = parse(readFileSync(`${REPO}deploy/docker-compose.yml`, "utf8")) as {
   services: Record<string, { image?: string }>;
 };
-const rootScripts = (JSON.parse(readFileSync(`${REPO}package.json`, "utf8")) as { scripts: Record<string, string> })
-  .scripts;
+const rootPkg = JSON.parse(readFileSync(`${REPO}package.json`, "utf8")) as {
+  scripts: Record<string, string>;
+  packageManager: string;
+};
+const rootScripts = rootPkg.scripts;
 
 describe("pinned image tags", () => {
   it("tests use the same database and broker images as the compose stack", () => {
@@ -19,7 +22,12 @@ describe("pinned image tags", () => {
   });
 
   it("the dev database and dev broker use the same images", () => {
-    expect(rootScripts["dev:db"]).toContain(` ${POSTGRES_IMAGE}`);
-    expect(rootScripts["dev:mqtt"]).toContain(` ${MOSQUITTO_IMAGE}`);
+    expect(rootScripts["dev:db"]?.split(/\s+/)).toContain(POSTGRES_IMAGE);
+    expect(rootScripts["dev:mqtt"]?.split(/\s+/)).toContain(MOSQUITTO_IMAGE);
+  });
+
+  it("the Dockerfile installs the pnpm that packageManager pins", () => {
+    const dockerfile = readFileSync(`${REPO}Dockerfile`, "utf8");
+    expect(`pnpm@${/^ARG PNPM_VERSION=(\S+)$/m.exec(dockerfile)?.[1]}`).toBe(rootPkg.packageManager);
   });
 });
