@@ -160,7 +160,7 @@ describe("A wish's sheet", () => {
     tab();
     await userEvent.click(await screen.findByText("Little Miss Figgy"));
     const dialog = screen.getByRole("dialog");
-    expect(within(dialog).getByRole("button", { name: /^Add as / })).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: /^Add (packet|plant)$/ })).toBeInTheDocument();
     expect(within(dialog).getByRole("button", { name: S.edit })).toBeInTheDocument();
     expect(within(dialog).getByRole("button", { name: S.remove })).toBeInTheDocument();
     expect(within(dialog).getByText(S.notInSpecies).closest("dd")).toHaveTextContent(`Dwarf fig ${S.notInSpecies}`);
@@ -263,7 +263,7 @@ describe("A wish's sheet", () => {
     tab();
     await userEvent.click(await screen.findByText("Mara des Bois"));
     const dialog = screen.getByRole("dialog");
-    expect(within(dialog).getByRole("button", { name: /^Add as / })).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: /^Add (packet|plant)$/ })).toBeInTheDocument();
     expect(within(dialog).queryByRole("link", { name: S.openLink })).toBeNull();
   });
 

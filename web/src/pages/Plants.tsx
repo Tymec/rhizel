@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Link } from "react-router";
 import { useCareSummary } from "../api/careQueries";
 import { useLocations, usePlants, useSpeciesIcons, useSystems } from "../api/queries";
+import { PhoneSettingsLink } from "../components/BottomNav";
 import { useDaysSince } from "../components/care/careWords";
 import { Icon } from "../components/icons";
 import { Badge, Card, EmptyBox, GroupHeader, Row } from "../components/kit";
@@ -83,7 +84,7 @@ export function Plants() {
               </Link>
               <button type="button" className="button-primary" onClick={() => setAdding(true)}>
                 <Icon name="plus" size={18} />
-                {strings.plants.add}
+                {strings.actions.add}
               </button>
             </>
           ) : (
@@ -99,6 +100,7 @@ export function Plants() {
               >
                 <Icon name="plus" size={20} />
               </button>
+              <PhoneSettingsLink />
             </>
           )}
         </div>

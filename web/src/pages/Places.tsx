@@ -4,6 +4,7 @@ import { Link } from "react-router";
 import { type CareSummary, useCareSummary } from "../api/careQueries";
 import { useCreateLocation, useLocations, usePlants, useSpeciesIcons, useSystems, useVessels } from "../api/queries";
 import { useSingleFlight } from "../api/singleFlight";
+import { PhoneSettingsLink } from "../components/BottomNav";
 import { kindLabel, useToday } from "../components/care/careWords";
 import { TextField } from "../components/fields";
 import { Icon } from "../components/icons";
@@ -11,7 +12,7 @@ import { EmptyBox, Panel } from "../components/kit";
 import { LidMap, occupantsBySite } from "../components/LidMap";
 import { PlantIcon } from "../components/PlantIcon";
 import { errorText } from "../components/SaveForm";
-import { Sheet } from "../components/Sheet";
+import { Sheet, SheetFooter } from "../components/Sheet";
 import { Skeleton } from "../components/Skeleton";
 import { strings } from "../strings";
 import { useWide } from "../useWide";
@@ -165,9 +166,11 @@ function AddRoomForm({ initial, error, onSave }: { initial: string; error: unkno
           {errorText(error)}
         </p>
       )}
-      <button type="button" className="button-main" disabled={!name.trim()} onClick={() => onSave(name.trim())}>
-        {strings.places.saveRoom}
-      </button>
+      <SheetFooter>
+        <button type="button" className="button-main" disabled={!name.trim()} onClick={() => onSave(name.trim())}>
+          {strings.places.saveRoom}
+        </button>
+      </SheetFooter>
     </>
   );
 }
@@ -219,14 +222,17 @@ export function Places() {
             {strings.places.addRoom}
           </button>
         ) : (
-          <button
-            type="button"
-            className="square-button"
-            aria-label={strings.places.addRoom}
-            onClick={() => setAdding(true)}
-          >
-            <Icon name="plus" size={20} />
-          </button>
+          <div className="today-head-actions">
+            <button
+              type="button"
+              className="square-button"
+              aria-label={strings.places.addRoom}
+              onClick={() => setAdding(true)}
+            >
+              <Icon name="plus" size={20} />
+            </button>
+            <PhoneSettingsLink />
+          </div>
         )}
       </header>
       {locations.error && <p className="form-error">{errorText(locations.error)}</p>}

@@ -144,7 +144,7 @@ export const nodes = {
     testSystem: "Test system",
     testSystemHint: "For trying simulated nodes. Its tasks stay out of the daily digest.",
     add: {
-      button: "Add a node",
+      button: "Add",
       title: "Add a node",
       newPassword: "Make a new password",
       stepOf: (n: number) => `Step ${n} of 3`,

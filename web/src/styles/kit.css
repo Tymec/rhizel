@@ -101,6 +101,7 @@
   color: var(--accent);
   font: inherit;
   font-weight: 700;
+  text-decoration: none;
   min-height: 40px;
   padding: 0 4px;
   cursor: pointer;

@@ -247,7 +247,7 @@ export function BatchSheet({
 }) {
   if (!open) return null;
   return (
-    <Sheet open title={strings.propagation.newBatch} sub={sub} onClose={onClose}>
+    <Sheet open title={strings.propagation.newBatchTitle} sub={sub} onClose={onClose}>
       <BatchForm
         vessels={vessels}
         vesselId={vesselId}

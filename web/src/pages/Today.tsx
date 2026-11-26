@@ -2,9 +2,9 @@ import { daysBetween, dueText, type TaskView, todayIn } from "@rhizel/shared";
 import { type CSSProperties, useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { useSettings, useTaskAction, useTasks, useUndoCare } from "../api/careQueries";
+import { PhoneSettingsLink } from "../components/BottomNav";
 import { CareSheet } from "../components/care/CareSheet";
 import { CARE_ICON, isOneTap, kindLabel } from "../components/care/careWords";
-import { QuickLog } from "../components/care/QuickLog";
 import { Icon } from "../components/icons";
 import { Badge, Card, EmptyState, Segmented, useStoredChoice } from "../components/kit";
 import { RestoreHint } from "../components/RestoreHint";
@@ -29,7 +29,6 @@ export function Today() {
   const settings = useSettings();
   const wide = useWide();
   const [group, setGroup] = useStoredChoice<"time" | "task">("rz-today-group", "time");
-  const [quick, setQuick] = useState(false);
   // The logging sheet lives here, not in the row: the row leaves the list as soon as the save starts,
   // and a failed save must keep the sheet open with its values.
   const [logging, setLogging] = useState<TaskView | null>(null);
@@ -95,14 +94,7 @@ export function Today() {
               <Icon name="history" size={17} />
               {strings.activity.button}
             </Link>
-            <button
-              type="button"
-              className="square-button"
-              aria-label={strings.today.quickLog}
-              onClick={() => setQuick(true)}
-            >
-              <Icon name="plus" size={20} />
-            </button>
+            <PhoneSettingsLink />
           </div>
         )}
       </header>
@@ -167,7 +159,6 @@ export function Today() {
           }
         />
       )}
-      <QuickLog open={quick} onClose={() => setQuick(false)} />
     </section>
   );
 }

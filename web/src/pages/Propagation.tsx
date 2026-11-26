@@ -15,6 +15,7 @@ import { useLocations, usePlants, useSpeciesIcons, useSpeciesList, useVessels } 
 import { useSingleFlight } from "../api/singleFlight";
 import { useWishes } from "../api/wishQueries";
 import { BatchSheet } from "../components/BatchParts";
+import { PhoneSettingsLink } from "../components/BottomNav";
 import { kindLabel, useDaysSince, useToday } from "../components/care/careWords";
 import { SelectField, TextField } from "../components/fields";
 import { Icon, type IconName } from "../components/icons";
@@ -155,14 +156,17 @@ export function Propagation() {
             </button>
           </div>
         ) : (
-          <button
-            type="button"
-            className="square-button"
-            aria-label={addLabel}
-            onClick={() => setSheet({ kind: addKind })}
-          >
-            <Icon name="plus" size={20} />
-          </button>
+          <div className="today-head-actions">
+            <button
+              type="button"
+              className="square-button"
+              aria-label={addLabel}
+              onClick={() => setSheet({ kind: addKind })}
+            >
+              <Icon name="plus" size={20} />
+            </button>
+            <PhoneSettingsLink />
+          </div>
         )}
       </header>
       {!wide && tabControl}
@@ -257,7 +261,7 @@ export function Propagation() {
         </>
       )}
       <PacketSheet open={sheet?.kind === "packet"} title={strings.packets.addTitle} onClose={() => setSheet(null)} />
-      <Sheet open={sheet?.kind === "wish"} title={strings.wishes.add} onClose={() => setSheet(null)}>
+      <Sheet open={sheet?.kind === "wish"} title={strings.wishes.addTitle} onClose={() => setSheet(null)}>
         {sheet?.kind === "wish" && <WishForm onDone={() => setSheet(null)} />}
       </Sheet>
       <VesselSheet open={sheet?.kind === "vessel"} onClose={() => setSheet(null)} />
@@ -307,7 +311,7 @@ function VesselForm({ onDone }: { onDone: () => void }) {
     </button>
   );
   return (
-    <Sheet open title={strings.propagation.addVessel} onClose={onDone} footer={footer}>
+    <Sheet open title={strings.propagation.addVesselTitle} onClose={onDone} footer={footer}>
       <TextField label={strings.propagation.vesselName} value={name} onChange={setName} />
       <SelectField label={strings.propagation.room} value={locationId} onChange={setRoom}>
         {locations.data?.map((l) => (

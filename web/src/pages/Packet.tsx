@@ -159,7 +159,7 @@ export function Packet() {
               <dd>{sp?.seed_life_years ? S.years(sp.seed_life_years) : "—"}</dd>
             </div>
             {p.notes && (
-              <div className="packet-detail-row">
+              <div className="packet-detail-row packet-detail-block">
                 <dt>{S.fields.notes}</dt>
                 <dd>{p.notes}</dd>
               </div>

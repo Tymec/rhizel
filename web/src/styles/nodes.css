@@ -168,8 +168,10 @@
   position: sticky;
   top: 24px;
 }
-.node-split-list > .link-button {
+.node-split-list > .link-button,
+.nodes-removed-toggle {
   justify-self: start;
+  align-self: flex-start;
 }
 .nodes-intro-row {
   display: flex;

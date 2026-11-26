@@ -55,7 +55,12 @@ function SearchBody({ onClose }: { onClose: () => void }) {
       { id: "today", title: strings.pages.today, sub: strings.today.todo, to: "/" },
       { id: "plants", title: strings.pages.plants, sub: strings.plants.add, to: "/plants" },
       { id: "places", title: strings.pages.places, sub: strings.places.addRoom, to: "/places" },
-      { id: "propagation", title: strings.pages.propagation, sub: strings.propagation.addVessel, to: "/propagation" },
+      {
+        id: "propagation",
+        title: strings.pages.propagation,
+        sub: strings.propagation.addVesselTitle,
+        to: "/propagation",
+      },
       { id: "activity", title: strings.activity.title, sub: strings.activity.sub, to: "/activity" },
       { id: "settings", title: strings.pages.settings, sub: strings.settings.sections.general, to: "/settings" },
     ],

@@ -191,6 +191,14 @@
   flex: 1;
   font-size: 14px;
 }
+.move-foot-phone {
+  display: grid;
+  gap: 8px;
+}
+.move-foot-phone .move-foot-to {
+  text-align: center;
+  font-size: 13.5px;
+}
 @media (min-width: 900px) {
   .picker {
     gap: 14px;

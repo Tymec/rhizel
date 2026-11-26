@@ -167,7 +167,7 @@ export function Batch() {
           b={b}
           onDone={() => setSheet(null)}
           renderLayout={(body, footer) => (
-            <Sheet open title={strings.batch.edit} sub={common} onClose={() => setSheet(null)} footer={footer}>
+            <Sheet open title={strings.batch.editTitle} sub={common} onClose={() => setSheet(null)} footer={footer}>
               {body}
             </Sheet>
           )}
@@ -225,7 +225,7 @@ function CountSheet({
     </button>
   );
   return (
-    <Sheet open title={strings.batch.logCount} sub={sub} onClose={onClose} footer={footer}>
+    <Sheet open title={strings.batch.logCountTitle} sub={sub} onClose={onClose} footer={footer}>
       <div className="stepper-grid">
         <Stepper
           id="sprouted"

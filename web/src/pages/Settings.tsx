@@ -61,6 +61,7 @@ export function Settings({ section, page }: { section?: SettingsSection; page?: 
   if (!section)
     return (
       <section className="page page-narrow stack">
+        <TopBar backTo="/" backLabel={strings.pages.today} />
         <PageTitle title={strings.pages.settings} />
         <SectionList />
       </section>

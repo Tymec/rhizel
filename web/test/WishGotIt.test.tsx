@@ -58,7 +58,7 @@ const wishlist = (url = "/propagation?tab=wishlist") => renderAt(<Propagation />
 
 async function gotIt(name: string) {
   await userEvent.click(await screen.findByText(name));
-  await userEvent.click(screen.getByRole("button", { name: /^Add as / }));
+  await userEvent.click(screen.getByRole("button", { name: /^Add (packet|plant)$/ }));
 }
 
 describe("Add as seed packet", () => {

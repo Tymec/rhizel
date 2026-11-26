@@ -3,9 +3,10 @@ import { count } from "./count";
 export const wishes = {
   wishes: {
     tab: "Wishlist",
-    add: "Add wish",
+    add: "Add",
+    addTitle: "Add wish",
     editTitle: "Edit wish",
-    save: "Save wish",
+    save: "Save",
     summary: (wishes: number, ready: number) => `${count(wishes, "wish", "wishes")} · ${ready} ready`,
     ready: "Ready",
     waiting: "Waiting",
@@ -25,13 +26,13 @@ export const wishes = {
     gotPlant: (name: string) => `${name} plant`,
     notInSpecies: "· not in species yet",
     /** The main action on an open wish: what it becomes. */
-    gotIt: { seeds: "Add as seed packet", plant: "Add as plant", cutting: "Add as plant" },
+    gotIt: { seeds: "Add packet", plant: "Add plant", cutting: "Add plant" },
     edit: "Edit",
     remove: "Remove",
     removeAsk: (name: string) => `Remove “${name}” from the wishlist?`,
     removeConfirm: "Remove wish",
     openLink: "Open link",
-    putBack: "Put back on the list",
+    putBack: "Put back",
     fromWish: (name: string) => `From your wish: ${name}`,
     youWrote: (text: string) => `You wrote ${text}, which isn't in your species yet.`,
     addAsSpecies: (text: string) => `Add “${text}” as a new species`,

@@ -382,6 +382,16 @@
   font-weight: 600;
   overflow-wrap: anywhere;
 }
+.packet-detail-block {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+}
+.packet-detail-block dd {
+  text-align: left;
+  font-weight: 500;
+  line-height: 1.45;
+  white-space: pre-wrap;
+}
 .packet-dates-add {
   display: flex;
   flex-wrap: wrap;

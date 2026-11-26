@@ -32,6 +32,13 @@ export function SpeciesList() {
   const list = useSpeciesList();
   return (
     <>
+      <div className="settings-group">
+        <h2>{strings.species.title}</h2>
+        <Link className="link-button settings-add" to="/settings/species/new">
+          <Icon name="plus" size={16} />
+          {strings.actions.add}
+        </Link>
+      </div>
       {list.error && <p className="form-error">{errorText(list.error)}</p>}
       {list.data && (
         <Card>
@@ -51,9 +58,6 @@ export function SpeciesList() {
           ))}
         </Card>
       )}
-      <Link className="button-main as-link" to="/settings/species/new">
-        {strings.species.add}
-      </Link>
     </>
   );
 }

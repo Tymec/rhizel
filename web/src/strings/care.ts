@@ -83,7 +83,7 @@ export const care = {
     showAll: (n: number) => `Show all ${n}`,
     showLess: "Show less",
     photos: "Photos",
-    addPhoto: "Add photo",
+    addPhoto: "Photo",
   },
   plantCare: { title: "Care" },
   /** Care kinds in plain words (UI design §4). */

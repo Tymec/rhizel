@@ -66,7 +66,7 @@ export function Nodes({ current, children }: { current?: string; children?: Reac
             </p>
           ))}
           {showRemoved && group(N.removedN(removed.length), removed)}
-          <button type="button" className="link-button" onClick={() => setShowRemoved((v) => !v)}>
+          <button type="button" className="link-button nodes-removed-toggle" onClick={() => setShowRemoved((v) => !v)}>
             {showRemoved ? N.hideRemoved : N.showRemoved}
           </button>
         </>
