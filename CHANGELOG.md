@@ -2,6 +2,8 @@
 
 ## Coming next
 
+- The first time you open Rhizel after an update, it reloads itself once into the new version, so What's new shows right away.
+
 ## 0.2.0 — 2026-11-26
 
 - Nodes: add a sensor node from Settings › Nodes (over Bluetooth on Android and computers, or with a setup code), attach it to a system, and see its readings there next to the ones you log, with its battery and when it was last online. A battery node's wake interval is set in the app.
