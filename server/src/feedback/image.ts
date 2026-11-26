@@ -3,6 +3,7 @@ import { HttpError } from "../errors.js";
 
 export const FEEDBACK_IMAGE_MESSAGES = {
   notPng: "That isn't a PNG screenshot",
+  unreadable: "That screenshot couldn't be read",
   tooBig: "Screenshots can be at most 15 MB",
 } as const;
 
@@ -17,6 +18,7 @@ function serial<T>(fn: () => Promise<T>): Promise<T> {
   return run;
 }
 
+const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 const notPng = () => new HttpError(400, "invalid_input", FEEDBACK_IMAGE_MESSAGES.notPng);
 
 /** Accepts only a PNG; re-encodes it (no metadata kept) and makes a WebP thumbnail. */
@@ -24,16 +26,16 @@ export function processScreenshot(
   bytes: Buffer,
 ): Promise<{ png: Buffer; thumb: Buffer; width: number; height: number }> {
   return serial(async () => {
+    if (bytes.length < 8 || !bytes.subarray(0, 8).equals(PNG_SIGNATURE)) throw notPng();
     try {
-      if ((await sharp(bytes).metadata()).format !== "png") throw notPng();
       const { data: png, info } = await sharp(bytes).png().toBuffer({ resolveWithObject: true });
       const thumb = await sharp(png)
         .resize({ width: THUMB_PX, height: THUMB_PX, fit: "inside", withoutEnlargement: true })
         .webp({ quality: 75 })
         .toBuffer();
       return { png, thumb, width: info.width, height: info.height };
-    } catch (err) {
-      throw err instanceof HttpError ? err : notPng();
+    } catch {
+      throw new HttpError(400, "invalid_input", FEEDBACK_IMAGE_MESSAGES.unreadable);
     }
   });
 }

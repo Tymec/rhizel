@@ -1,5 +1,5 @@
 import { createReadStream } from "node:fs";
-import { mkdir, rename, rm, writeFile } from "node:fs/promises";
+import { mkdir, rename, rm, stat, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import multipart from "@fastify/multipart";
 import { FEEDBACK_LIMITS, FeedbackInputSchema, FeedbackPatchSchema, FeedbackQuerySchema } from "@rhizel/shared";
@@ -18,9 +18,16 @@ const invalid = (message: string, details?: unknown) => new HttpError(400, "inva
 async function writeAtomic(path: string, data: Buffer) {
   await mkdir(dirname(path), { recursive: true });
   const tmp = `${path}.${process.pid}.tmp`;
-  await writeFile(tmp, data);
-  await rename(tmp, path);
+  try {
+    await writeFile(tmp, data);
+    await rename(tmp, path);
+  } catch (err) {
+    await rm(tmp, { force: true });
+    throw err;
+  }
 }
+
+const LIMIT_CODES = new Set(["FST_FIELDS_LIMIT", "FST_FILES_LIMIT", "FST_PARTS_LIMIT"]);
 
 /** Developer feedback: notes about the app itself, with a screenshot. Writing needs developer mode; reading doesn't. */
 export const feedbackRoutes: FastifyPluginAsyncZod = async (app) => {
@@ -38,10 +45,16 @@ export const feedbackRoutes: FastifyPluginAsyncZod = async (app) => {
     try {
       for await (const part of req.parts()) {
         if (part.type === "file") bytes = await part.toBuffer();
-        else if (part.fieldname === "data") json = String(part.value);
+        else if (part.fieldname === "data") {
+          if (part.valueTruncated) throw invalid("The note and details are too long");
+          json = String(part.value);
+        }
       }
     } catch (err) {
-      if ((err as { code?: string }).code === "FST_REQ_FILE_TOO_LARGE") throw invalid(FEEDBACK_IMAGE_MESSAGES.tooBig);
+      const code = (err as { code?: string }).code ?? "";
+      if (code === "FST_REQ_FILE_TOO_LARGE") throw invalid(FEEDBACK_IMAGE_MESSAGES.tooBig);
+      if (code === "FST_REQ_FIELD_TOO_LARGE") throw invalid("The note and details are too long");
+      if (LIMIT_CODES.has(code)) throw invalid("Send one screenshot and the data field");
       throw err;
     }
     let raw: unknown;
@@ -92,10 +105,18 @@ export const feedbackRoutes: FastifyPluginAsyncZod = async (app) => {
     async (req, reply) => {
       const file = await feedbackFile(db, req.params.id, req.query.size);
       if (!file) throw new NotFoundError("That feedback has no image");
+      const path = join(root, file);
+      if (
+        !(await stat(path).then(
+          (st) => st.isFile(),
+          () => false,
+        ))
+      )
+        throw new NotFoundError("That feedback's image is missing");
       return reply
         .header("content-type", req.query.size === "full" ? "image/png" : "image/webp")
         .header("cache-control", "private, max-age=31536000, immutable")
-        .send(createReadStream(join(root, file)));
+        .send(createReadStream(path));
     },
   );
 

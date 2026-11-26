@@ -1,14 +1,17 @@
 import { existsSync } from "node:fs";
-import { readdir } from "node:fs/promises";
+import { readdir, rm } from "node:fs/promises";
 import { join } from "node:path";
 import sharp from "sharp";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { feedback } from "../src/db/schema.js";
 import { makeTestApp, type TestApp } from "./helpers.js";
 
 let t: TestApp;
 beforeAll(async () => {
   t = await makeTestApp();
+});
+beforeEach(async () => {
+  await devMode(true);
 });
 afterAll(async () => {
   await t?.close();
@@ -49,20 +52,27 @@ const png = (width = 390, height = 844) =>
     .png()
     .toBuffer();
 
-function post(data: unknown, file?: { data: Buffer; type?: string }) {
+function post(
+  data: unknown,
+  file?: { data: Buffer; type?: string },
+  opts: { fileFirst?: boolean; extraFile?: boolean; raw?: string } = {},
+) {
   const boundary = `----fb${Math.random().toString(16).slice(2)}`;
-  const parts: Buffer[] = [
-    Buffer.from(`--${boundary}\r\nContent-Disposition: form-data; name="data"\r\n\r\n${JSON.stringify(data)}\r\n`),
-  ];
-  if (file) {
-    parts.push(
-      Buffer.from(
-        `--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="s.png"\r\nContent-Type: ${file.type ?? "image/png"}\r\n\r\n`,
-      ),
-      file.data,
-      Buffer.from("\r\n"),
-    );
-  }
+  const dataPart = Buffer.from(
+    `--${boundary}\r\nContent-Disposition: form-data; name="data"\r\n\r\n${opts.raw ?? JSON.stringify(data)}\r\n`,
+  );
+  const filePart = (name: string) =>
+    file
+      ? [
+          Buffer.from(
+            `--${boundary}\r\nContent-Disposition: form-data; name="${name}"; filename="s.png"\r\nContent-Type: ${file.type ?? "image/png"}\r\n\r\n`,
+          ),
+          file.data,
+          Buffer.from("\r\n"),
+        ]
+      : [];
+  const parts: Buffer[] = opts.fileFirst ? [...filePart("file"), dataPart] : [dataPart, ...filePart("file")];
+  if (opts.extraFile) parts.push(...filePart("file2"));
   parts.push(Buffer.from(`--${boundary}--\r\n`));
   return t.app.inject({
     method: "POST",
@@ -121,6 +131,7 @@ describe("feedback", () => {
 
   it("refuses what isn't a PNG", async () => {
     const before = await files();
+    const rows = (await t.db.select().from(feedback)).length;
     const jpeg = await sharp({ create: { width: 50, height: 50, channels: 3, background: "#fff" } })
       .jpeg()
       .toBuffer();
@@ -130,6 +141,41 @@ describe("feedback", () => {
       expect(res.json().error.message).toBe("That isn't a PNG screenshot");
     }
     expect(await files()).toEqual(before);
+    expect(await t.db.select().from(feedback)).toHaveLength(rows);
+  });
+
+  it("says a PNG it can't decode couldn't be read", async () => {
+    const sig = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    const res = await post(input(), { data: Buffer.concat([sig, Buffer.from("garbage")]) });
+    expect(res.statusCode).toBe(400);
+    expect(res.json().error.message).toBe("That screenshot couldn't be read");
+  });
+
+  it("accepts the file before the data field", async () => {
+    const res = await post(input(), { data: await png(100, 100) }, { fileFirst: true });
+    expect(res.statusCode, res.body).toBe(201);
+  });
+
+  it("refuses a second file", async () => {
+    const before = await files();
+    const res = await post(input(), { data: await png(100, 100) }, { extraFile: true });
+    expect(res.statusCode).toBe(400);
+    expect(res.json().error.message).toBe("Send one screenshot and the data field");
+    expect(await files()).toEqual(before);
+  });
+
+  it("refuses an oversize data field", async () => {
+    const res = await post(null, undefined, { raw: JSON.stringify(input({ note: "x".repeat(1_100_000) })) });
+    expect(res.statusCode).toBe(400);
+    expect(res.json().error.message).toBe("The note and details are too long");
+  });
+
+  it("answers 404 when the image file is missing", async () => {
+    const fb = await create({}, await png(100, 100));
+    await rm(join(dir(), `${fb.id}.png`));
+    const res = await api("GET", fb.image_url);
+    expect(res.statusCode).toBe(404);
+    expect(res.json().error.message).toBe("That feedback's image is missing");
   });
 
   it("refuses a bad body", async () => {
@@ -138,9 +184,11 @@ describe("feedback", () => {
   });
 
   it("refuses an oversize file", async () => {
+    const before = await files();
     const res = await post(input(), { data: Buffer.alloc(15 * 1024 * 1024 + 1) });
     expect(res.statusCode).toBe(400);
     expect(res.json().error.message).toBe("Screenshots can be at most 15 MB");
+    expect(await files()).toEqual(before);
   });
 
   it("lists open first, newest first, and filters", async () => {
@@ -180,7 +228,6 @@ describe("feedback", () => {
     expect((await api("GET", `/api/feedback/${fb.id}`)).statusCode).toBe(404);
 
     const gone = await create({}, await png(100, 100));
-    const { rm } = await import("node:fs/promises");
     await rm(join(dir(), `${gone.id}.png`));
     expect((await api("DELETE", `/api/feedback/${gone.id}`)).statusCode).toBe(204);
   });
