@@ -1,5 +1,5 @@
 {
-  "id": "d42f65a8-3c4b-41ad-b34f-11d8ecceff96",
+  "id": "afa4eed1-d07e-4884-b429-3e8a7e913ea6",
   "prevId": "a7b44b4f-8aec-426d-a259-f865e7bdf763",
   "version": "7",
   "dialect": "postgresql",
@@ -937,6 +937,21 @@
           "columns": [
             {
               "expression": "location_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "equipment_rack_idx": {
+          "name": "equipment_rack_idx",
+          "columns": [
+            {
+              "expression": "rack_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"

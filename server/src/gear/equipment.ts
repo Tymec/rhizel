@@ -9,7 +9,7 @@ import {
   type EquipmentView,
   type ServeTarget,
 } from "@rhizel/shared";
-import { and, eq, inArray, isNull } from "drizzle-orm";
+import { and, eq, inArray, isNull, ne } from "drizzle-orm";
 import { changes, record } from "../activity/record.js";
 import type { Db, Executor } from "../db/client.js";
 import { equipment, equipmentServes, location, placement, plant, rack, site, system, vessel } from "../db/schema.js";
@@ -116,7 +116,8 @@ async function lockEquipment(tx: Executor, id: string): Promise<EquipmentRow> {
 async function assertRack(tx: Executor, rackId: string, roomId: string) {
   // Shared lock, so a concurrent rack delete can't turn this 400 into a foreign-key 500.
   const [row] = await tx.select({ locationId: rack.locationId }).from(rack).where(eq(rack.id, rackId)).for("share");
-  if (!row || row.locationId !== roomId) throw bad(EQUIPMENT_MESSAGES.rackElsewhere);
+  if (!row) throw bad(EQUIPMENT_MESSAGES.noRack);
+  if (row.locationId !== roomId) throw bad(EQUIPMENT_MESSAGES.rackElsewhere);
 }
 
 /** Every target must exist, be live and sit in the room (a plant's room is its open placement's). */
@@ -197,6 +198,59 @@ async function roomsOf(tx: Executor, serves: Serve[]): Promise<Map<string, strin
       if (room) out.set(`plant:${h.plantId}`, room);
     }
   return out;
+}
+
+/** A system or vessel moved rooms: equipment left in another room stops serving it. */
+export async function pruneServesOf(tx: Executor, type: "system" | "vessel", ids: string[], roomId: string) {
+  if (ids.length === 0) return;
+  const elsewhere = tx.select({ id: equipment.id }).from(equipment).where(ne(equipment.locationId, roomId));
+  await tx
+    .delete(equipmentServes)
+    .where(
+      and(
+        eq(equipmentServes.targetType, type),
+        inArray(equipmentServes.targetId, ids),
+        inArray(equipmentServes.equipmentId, elsewhere),
+      ),
+    );
+}
+
+/**
+ * A rack moved rooms: its equipment moves with it and stops serving what isn't in the new room. Call it after the
+ * rack's systems have moved, so serves of those stay.
+ */
+export async function moveRackEquipment(tx: Executor, rackId: string, roomId: string) {
+  const moved = await tx
+    .update(equipment)
+    .set({ locationId: roomId })
+    .where(eq(equipment.rackId, rackId))
+    .returning({ id: equipment.id });
+  if (moved.length === 0) return;
+  const serves = await tx
+    .select()
+    .from(equipmentServes)
+    .where(
+      inArray(
+        equipmentServes.equipmentId,
+        moved.map((m) => m.id),
+      ),
+    );
+  const rooms = await roomsOf(
+    tx,
+    serves.map((s) => ({ type: s.targetType as ServeTarget, id: s.targetId })),
+  );
+  for (const s of serves) {
+    if (rooms.get(`${s.targetType}:${s.targetId}`) === roomId) continue;
+    await tx
+      .delete(equipmentServes)
+      .where(
+        and(
+          eq(equipmentServes.equipmentId, s.equipmentId),
+          eq(equipmentServes.targetType, s.targetType),
+          eq(equipmentServes.targetId, s.targetId),
+        ),
+      );
+  }
 }
 
 const dedupe = (serves: Serve[]) => [...new Map(serves.map((s) => [`${s.type}:${s.id}`, s])).values()];

@@ -109,6 +109,7 @@ export const PRODUCT_MESSAGES = {
   hasUses: "This product has been used; archive it instead",
   noProduct: "No such product",
   noUsesOnReading: "A reading doesn't use products; log them on a care entry instead",
+  sizeNeeded: "Give the new one's size",
   finished: (name: string) => `${name} is marked finished; put it back on the shelf to use it`,
 } as const;
 
@@ -157,6 +158,7 @@ export const EQUIPMENT_MESSAGES = {
   noEquipment: "No such equipment",
   unknownRoom: "Unknown room",
   rackElsewhere: "That rack is in another room",
+  noRack: "No such rack",
   serveElsewhere: "Equipment can only serve things in its own room",
   serveGone: "That system, vessel or plant doesn't exist",
   serveRetired: "A retired system can't be served",
@@ -210,11 +212,12 @@ export type ProductView = {
   notes: string | null;
   archived_at: string | null;
   created_at: string;
-  container: ContainerView;
+  /** null only for damaged data (a product with no container): no amount left is shown. */
+  container: ContainerView | null;
   /** In the small unit, since the open container was opened. */
   used_small: number;
-  /** Rounded to the nearest 10. */
-  left_pct: number;
+  /** Rounded to the nearest 10; null with no container. */
+  left_pct: number | null;
   /** Pieces left, for `pcs` products only. */
   left_pcs: number | null;
 };

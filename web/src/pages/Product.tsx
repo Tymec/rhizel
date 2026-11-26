@@ -76,7 +76,7 @@ function Bottles({ p }: { p: ProductDetail }) {
       {p.containers.map((c) => (
         <li key={c.id}>
           <span>{P.opened(shortDay(c.opened_on), P.size(c.size, p.unit))}</span>
-          {c.id === p.container.id && !p.archived_at && <span className="badge badge-ok">{P.openOne}</span>}
+          {c.id === p.container?.id && !p.archived_at && <span className="badge badge-ok">{P.openOne}</span>}
         </li>
       ))}
     </ul>
@@ -153,15 +153,17 @@ export function Product() {
       <div className="product-grid">
         <div className="stack">
           <Card pad className="left-card">
-            {finished ? <b>{P.finishedNote}</b> : <b className="left-big">{S.left.text(p)}</b>}
-            {!finished && (
+            {finished ? <b>{P.finishedNote}</b> : p.container && <b className="left-big">{S.left.text(p)}</b>}
+            {!finished && p.left_pct !== null && (
               <span className="bar gear-bar-big" aria-hidden="true">
                 <span style={{ width: `${p.left_pct}%` }} />
               </span>
             )}
-            <span className="muted small">
-              {P.bottleLine(P.size(p.container.size, p.unit), shortDay(p.container.opened_on))}
-            </span>
+            {p.container && (
+              <span className="muted small">
+                {P.bottleLine(P.size(p.container.size, p.unit), shortDay(p.container.opened_on))}
+              </span>
+            )}
             {!finished && (
               <button type="button" className="button-soft" onClick={() => setPanel("open")}>
                 {P.openedNew}

@@ -11,13 +11,15 @@ const S = strings.gear;
 
 /** "5 l · about 70% left" with a thin bar. */
 function ProductRow({ p }: { p: ProductView }) {
-  const size = S.product.size(p.container.size, p.unit);
-  const line = p.archived_at ? `${size} · ${S.product.finishedNote.toLowerCase()}` : S.left.row(size, p);
+  const size = p.container ? S.product.size(p.container.size, p.unit) : null;
+  const line = p.archived_at
+    ? [size, S.product.finishedNote.toLowerCase()].filter(Boolean).join(" · ")
+    : S.left.row(size, p);
   return (
     <Link to={`/products/${p.id}`} className="shelf-row pressable">
       <b className="ellipsis">{p.name}</b>
       <span className="muted small ellipsis">{line}</span>
-      {!p.archived_at && (
+      {!p.archived_at && p.left_pct !== null && (
         <span className="bar gear-bar" aria-hidden="true">
           <span style={{ width: `${p.left_pct}%` }} />
         </span>

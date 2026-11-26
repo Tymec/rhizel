@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { productContainer, productUse } from "../src/db/schema.js";
+import { activity, productContainer, productUse } from "../src/db/schema.js";
 import { careApi } from "./careHelpers.js";
 import { makeTestApp, type TestApp } from "./helpers.js";
 
@@ -62,6 +62,68 @@ describe("products", () => {
     expect(q.container.id).toBe(p.container.id);
     const d = await ok("GET", `/api/products/${p.id}`);
     expect(d.containers).toHaveLength(2);
+  });
+
+  it("a back-dated container takes the uses logged on or after its day from an older container", async () => {
+    const p = await make();
+    await t.db.update(productContainer).set({ openedOn: "2026-01-01" }).where(eq(productContainer.id, p.container.id));
+    const at = async (iso: string) => {
+      const [row] = await t.db
+        .insert(productUse)
+        .values({
+          productId: p.id,
+          containerId: p.container.id,
+          amount: 100,
+          time: new Date(iso),
+          targetType: "system",
+          targetId: randomUUID(),
+          context: "care",
+        })
+        .returning();
+      return row!.id;
+    };
+    const early = await at("2026-01-15T12:00:00Z");
+    const later = await at("2026-03-01T12:00:00Z");
+    const now = await at(new Date().toISOString());
+    const q = await ok("POST", `/api/products/${p.id}/containers`, { opened_on: "2026-02-01" });
+    expect(q.container.id).not.toBe(p.container.id);
+    expect(q.used_small).toBe(200);
+    const rows = await t.db.select().from(productUse).where(eq(productUse.productId, p.id));
+    const on = (id: string) => rows.find((r) => r.id === id)!.containerId;
+    expect(on(early)).toBe(p.container.id);
+    expect(on(later)).toBe(q.container.id);
+    expect(on(now)).toBe(q.container.id);
+  });
+
+  it("a product whose containers are gone still lists, with no amount left", async () => {
+    const p = await make();
+    await t.db.delete(productContainer).where(eq(productContainer.productId, p.id));
+    const list = await ok("GET", "/api/products");
+    expect(list.find((x: { id: string }) => x.id === p.id)).toMatchObject({
+      container: null,
+      left_pct: null,
+      left_pcs: null,
+      used_small: 0,
+    });
+    expect(await ok("GET", `/api/products/${p.id}`)).toMatchObject({ container: null, containers: [] });
+    // Opening a new one needs its size then; an edit with a size opens one too.
+    expect((await api("POST", `/api/products/${p.id}/containers`, {})).statusCode).toBe(400);
+    expect(await ok("PATCH", `/api/products/${p.id}`, { name: uniq("Fixed") })).toMatchObject({ container: null });
+    expect(await ok("PATCH", `/api/products/${p.id}`, { size: 3 })).toMatchObject({
+      left_pct: 100,
+      container: { size: 3 },
+    });
+  });
+
+  it("an unused product's change from kg to ml records its size unchanged", async () => {
+    const p = await make({ unit: "kg", size: 2, product_role: "medium" });
+    await ok("PATCH", `/api/products/${p.id}`, { unit: "ml", name: uniq("Renamed") });
+    const [entry] = await t.db
+      .select()
+      .from(activity)
+      .where(and(eq(activity.action, "product.update"), eq(activity.targetId, p.id)));
+    expect((entry!.data as { changes: Record<string, unknown> }).changes.size).toBeUndefined();
+    expect((await ok("GET", `/api/products/${p.id}`)).container.size).toBe(2);
   });
 
   it("pcs products count pieces", async () => {

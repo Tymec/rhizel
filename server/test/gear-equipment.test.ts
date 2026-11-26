@@ -224,6 +224,71 @@ describe("equipment", () => {
     expect(res.json().error.message).toMatch(/living plant/);
   });
 
+  it("a rack moved to another room takes its equipment along; serves outside the new room are dropped", async () => {
+    const r = await room();
+    const there = await room();
+    const rk = await ok("POST", "/api/racks", { location_id: r, name: "Shelf" }, 201);
+    const onRack = await tote(r, { rack_id: rk.id });
+    const offRack = await tote(r);
+    const e = await make(r, {
+      rack_id: rk.id,
+      serves: [
+        { type: "system", id: onRack.id },
+        { type: "system", id: offRack.id },
+      ],
+    });
+    // Equipment left in the old room still serving the moved system loses that serve.
+    const stays = await make(r, { serves: [{ type: "system", id: onRack.id }] });
+    await ok("PATCH", `/api/racks/${rk.id}`, { location_id: there });
+    const moved = await ok("GET", `/api/equipment?location_id=${there}`);
+    expect(moved).toHaveLength(1);
+    expect(moved[0]).toMatchObject({ id: e.id, location_id: there, rack_id: rk.id, serves: [{ id: onRack.id }] });
+    const left = await ok("GET", `/api/equipment?location_id=${r}`);
+    expect(left.find((x: { id: string }) => x.id === stays.id)).toMatchObject({ serves: [] });
+    // Later edits work: the rack is in the equipment's room.
+    expect(await ok("PATCH", `/api/equipment/${e.id}`, { name: "Moved light", rack_id: rk.id })).toMatchObject({
+      name: "Moved light",
+    });
+  });
+
+  it("a system or vessel moved to another room loses serves from equipment left behind; a plant move keeps them", async () => {
+    const r = await room();
+    const there = await room();
+    const s = await tote(r);
+    const v = await vessel(r);
+    const p = await pot(r);
+    const pl = await plant({ type: "site", id: p.sites[0]!.id });
+    const e = await make(r, {
+      serves: [
+        { type: "system", id: s.id },
+        { type: "vessel", id: v.id },
+        { type: "plant", id: pl.id },
+      ],
+    });
+    await ok("PATCH", `/api/systems/${s.id}`, { location_id: there });
+    await ok("PATCH", `/api/vessels/${v.id}`, { location_id: there });
+    const p2 = await pot(there);
+    await ok("POST", `/api/plants/${pl.id}/move`, { target: { type: "site", id: p2.sites[0]!.id } });
+    const after = (await ok("GET", `/api/equipment?location_id=${r}`)).find((x: { id: string }) => x.id === e.id);
+    expect(after.serves).toEqual([expect.objectContaining({ type: "plant", id: pl.id })]);
+  });
+
+  it("an unknown rack is named as such", async () => {
+    const r = await room();
+    const res = await api("POST", "/api/equipment", {
+      location_id: r,
+      kind: "fan",
+      name: "Fan",
+      rack_id: randomUUID(),
+    });
+    expect(res.statusCode).toBe(400);
+    expect(res.json().error.message).toBe("No such rack");
+    const e = await make(r);
+    const patched = await api("PATCH", `/api/equipment/${e.id}`, { rack_id: randomUUID() });
+    expect(patched.statusCode).toBe(400);
+    expect(patched.json().error.message).toBe("No such rack");
+  });
+
   it("a room with equipment can't be deleted; a rack delete keeps the equipment, rack cleared", async () => {
     const r = await room();
     const rk = await ok("POST", "/api/racks", { location_id: r, name: "Shelf" }, 201);

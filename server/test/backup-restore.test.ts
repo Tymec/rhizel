@@ -239,6 +239,27 @@ describe("restore", () => {
     expect(await snapshot(dst)).toEqual(before);
   });
 
+  it("refuses a product without a container and a use on another product's container", async () => {
+    const before = await snapshot(dst);
+    const noContainer = await variant("bad-product.tar.gz", (d) => {
+      d.tables.product_containers = [];
+      d.tables.product_uses = [];
+    });
+    await expect(restore(dst, noContainer)).rejects.toThrow("This isn't a Rhizel backup.");
+    const crossed = await variant("bad-use.tar.gz", (d) => {
+      const other = { ...d.tables.products![0]!, id: "44444444-4444-4444-8444-444444444444", name: "Other" };
+      d.tables.products!.push(other);
+      d.tables.product_containers!.push({
+        ...d.tables.product_containers![0]!,
+        id: "55555555-5555-4555-8555-555555555555",
+        product_id: other.id,
+      });
+      d.tables.product_uses![0]!.container_id = "55555555-5555-4555-8555-555555555555";
+    });
+    await expect(restore(dst, crossed)).rejects.toThrow("This isn't a Rhizel backup.");
+    expect(await snapshot(dst)).toEqual(before);
+  });
+
   it("refuses data whose tables aren't lists", async () => {
     const file = await variant("not-a-list.tar.gz", (d) => {
       (d.tables as Record<string, unknown>).plants = "lots";

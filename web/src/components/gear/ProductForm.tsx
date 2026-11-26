@@ -32,7 +32,7 @@ const fromProduct = (p?: ProductView): Values => ({
   name: p?.name ?? "",
   role: p?.product_role ?? "nutrient",
   unit: p?.unit ?? "ml",
-  size: str(p?.container.size),
+  size: str(p?.container?.size),
   dose: str(p?.dose_per_l),
   byStage: Object.fromEntries(Object.entries(p?.dose_by_stage ?? {}).map(([k, v]) => [k, String(v)])),
   stagesOpen: Object.keys(p?.dose_by_stage ?? {}).length > 0,

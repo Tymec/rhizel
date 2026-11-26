@@ -33,15 +33,28 @@ const KINDS: Record<EquipmentKind, string> = {
 const UNITS: Record<ProductUnit, string> = { ml: "ml", l: "l", g: "g", kg: "kg", pcs: "pcs" };
 const small = (u: ProductUnit) => (u === "pcs" ? "pcs" : u === "l" || u === "ml" ? "ml" : "g");
 
-type Left = { left_pct: number; left_pcs: number | null };
+/** left_pct is null only for a product with no container (damaged data): nothing is said about what's left. */
+type Left = { left_pct: number | null; left_pcs: number | null };
 const leftPct = (n: number) => `About ${n}% left`;
 const leftPcs = (n: number) => `About ${n} left`;
 const leftEmpty = "About empty";
 const leftText = (p: Left) =>
-  p.left_pcs !== null ? leftPcs(p.left_pcs) : p.left_pct <= 0 ? leftEmpty : leftPct(p.left_pct);
+  p.left_pcs !== null
+    ? leftPcs(p.left_pcs)
+    : p.left_pct === null
+      ? ""
+      : p.left_pct <= 0
+        ? leftEmpty
+        : leftPct(p.left_pct);
 // Mid-sentence ("5 l · about 70% left") the same words start lower case.
 const leftInline = (p: Left) =>
-  p.left_pcs !== null ? `about ${p.left_pcs} left` : p.left_pct <= 0 ? "about empty" : `about ${p.left_pct}% left`;
+  p.left_pcs !== null
+    ? `about ${p.left_pcs} left`
+    : p.left_pct === null
+      ? ""
+      : p.left_pct <= 0
+        ? "about empty"
+        : `about ${p.left_pct}% left`;
 
 export const gear = {
   gear: {
@@ -66,7 +79,7 @@ export const gear = {
       /** "About 70% left", "About 32 left" or "About empty". */
       text: leftText,
       /** In a shelf row: "5 l · about 70% left". */
-      row: (size: string, p: Left) => `${size} · ${leftInline(p)}`,
+      row: (size: string | null, p: Left) => [size, leftInline(p)].filter(Boolean).join(" · "),
     },
     product: {
       opened: (day: string, size: string) => `Opened ${day} · ${size}`,

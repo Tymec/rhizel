@@ -4,6 +4,7 @@ import { changes, record } from "../activity/record.js";
 import type { Db, Executor } from "../db/client.js";
 import { location, rack, system } from "../db/schema.js";
 import { HttpError, NotFoundError } from "../errors.js";
+import { moveRackEquipment, pruneServesOf } from "../gear/equipment.js";
 
 export const rackRef = (r: { id: string; name: string }) => ({ type: "rack", id: r.id, label: r.name });
 export const rackView = (r: typeof rack.$inferSelect): Rack => ({
@@ -33,7 +34,11 @@ export async function createRack(db: Db, input: RackInput): Promise<Rack> {
 
 export type RackPatch = { location_id?: string; name?: string; dims_cm?: Rack["dims_cm"] };
 
-/** Moving a rack to another room moves every system on it (retired ones too). */
+/**
+ * Moving a rack to another room moves every system (retired ones too) and every piece of equipment on it. Serves that
+ * now cross rooms are dropped: equipment left behind stops serving the moved systems, and the moved equipment stops
+ * serving what stayed.
+ */
 export async function patchRack(db: Db, id: string, input: RackPatch): Promise<Rack> {
   return db.transaction(async (tx) => {
     const [old] = await tx.select().from(rack).where(eq(rack.id, id)).for("update");
@@ -41,7 +46,18 @@ export async function patchRack(db: Db, id: string, input: RackPatch): Promise<R
     const { location_id, name, dims_cm } = input;
     if (location_id && location_id !== old.locationId) {
       await assertRoom(tx, location_id);
-      await tx.update(system).set({ locationId: location_id }).where(eq(system.rackId, old.id));
+      const systems = await tx
+        .update(system)
+        .set({ locationId: location_id })
+        .where(eq(system.rackId, old.id))
+        .returning({ id: system.id });
+      await moveRackEquipment(tx, old.id, location_id);
+      await pruneServesOf(
+        tx,
+        "system",
+        systems.map((s) => s.id),
+        location_id,
+      );
     }
     const [row] = await tx
       .update(rack)

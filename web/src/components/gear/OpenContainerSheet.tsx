@@ -14,7 +14,7 @@ export function OpenContainerSheet({ product, onDone }: { product: ProductView; 
   const today = useToday();
   return (
     <SaveForm
-      initial={{ size: str(product.container.size), day: today }}
+      initial={{ size: str(product.container?.size), day: today }}
       submitLabel={S.save}
       canSubmit={(v) => (num(v.size) ?? 0) > 0 && Number.isFinite(num(v.size))}
       onSaved={onDone}

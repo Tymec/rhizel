@@ -79,6 +79,7 @@ ALTER TABLE "product_use" ADD CONSTRAINT "product_use_container_id_product_conta
 ALTER TABLE "product_use" ADD CONSTRAINT "product_use_maintenance_id_maintenance_id_fk" FOREIGN KEY ("maintenance_id") REFERENCES "public"."maintenance"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "product_use" ADD CONSTRAINT "product_use_treatment_id_treatment_id_fk" FOREIGN KEY ("treatment_id") REFERENCES "public"."treatment"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "equipment_location_idx" ON "equipment" USING btree ("location_id");--> statement-breakpoint
+CREATE INDEX "equipment_rack_idx" ON "equipment" USING btree ("rack_id");--> statement-breakpoint
 CREATE INDEX "equipment_serves_target_idx" ON "equipment_serves" USING btree ("target_type","target_id");--> statement-breakpoint
 CREATE INDEX "product_container_product_idx" ON "product_container" USING btree ("product_id","opened_on");--> statement-breakpoint
 CREATE INDEX "product_use_product_idx" ON "product_use" USING btree ("product_id","time");--> statement-breakpoint

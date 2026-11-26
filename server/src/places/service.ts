@@ -24,6 +24,7 @@ import { ensureTemplateRules } from "../care/rules.js";
 import type { Db, Executor, Tx } from "../db/client.js";
 import { commissioning, location, rack, reservoir, site, system, systemLog } from "../db/schema.js";
 import { ConflictError, invalid, NotFoundError } from "../errors.js";
+import { pruneServesOf } from "../gear/equipment.js";
 import { usesData, writeUses } from "../gear/uses.js";
 import { OCCUPANCY_MESSAGES, occupiedSites, systemPlantCount } from "./occupancy.js";
 
@@ -272,6 +273,7 @@ export async function patchSystem(db: Db, id: string, patch: PatchSystem): Promi
       .update(system)
       .set({ name, notes, locationId, rackId, container, waterRiskOverride: override, isTest })
       .where(eq(system.id, id));
+    if (locationId !== row.locationId) await pruneServesOf(tx, "system", [id], locationId);
 
     if (containerChanged) {
       // v1 systems have at most one container, so the reservoir follows it.

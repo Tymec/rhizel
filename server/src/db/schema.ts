@@ -931,6 +931,7 @@ export const equipment = pgTable(
     check("equipment_watts_check", sql`${t.watts} is null or ${t.watts} > 0`),
     check("equipment_hours_check", sql`${t.hoursPerDay} is null or (${t.hoursPerDay} > 0 and ${t.hoursPerDay} <= 24)`),
     index("equipment_location_idx").on(t.locationId),
+    index("equipment_rack_idx").on(t.rackId),
   ],
 );
 
