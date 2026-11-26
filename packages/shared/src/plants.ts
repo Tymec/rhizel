@@ -128,7 +128,11 @@ export const HarvestInputSchema = z
     path: ["count"],
   });
 export type HarvestInput = z.infer<typeof HarvestInputSchema>;
-export const HarvestPatchSchema = z.object(harvestFields);
+/** What the harvest was worth, in minor units; null clears it. */
+export const HarvestPatchSchema = z.object({
+  ...harvestFields,
+  value_minor: z.number().int().min(0).nullable().optional(),
+});
 export type HarvestPatch = z.infer<typeof HarvestPatchSchema>;
 
 export const HealthIssueInputSchema = z.object({

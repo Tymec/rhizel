@@ -46,9 +46,10 @@ const OWNER_TABLES = {
   journal: journalEntry,
   health_issue: healthIssue,
   packet: seedPacket,
-} as const satisfies Record<PhotoOwnerType, unknown>;
+} as const satisfies Record<Exclude<PhotoOwnerType, "purchase">, unknown>;
 
 async function ownerExists(db: Db, type: PhotoOwnerType, id: string): Promise<boolean> {
+  if (type === "purchase") return false; // the purchase table lands in the next task
   const table = OWNER_TABLES[type];
   const where = type === "journal" ? and(eq(journalEntry.id, id), isNull(journalEntry.deletedAt)) : eq(table.id, id);
   const [row] = await db.select({ id: table.id }).from(table).where(where);

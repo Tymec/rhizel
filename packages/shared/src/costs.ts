@@ -1,0 +1,373 @@
+import { z } from "zod";
+
+export const LINK_TYPES = ["packet", "product", "equipment", "plant"] as const;
+export type LinkType = (typeof LINK_TYPES)[number];
+export const SHARE_TARGETS = ["plant", "system", "vessel", "room", "batch"] as const;
+export type ShareTarget = (typeof SHARE_TARGETS)[number];
+export const SPLIT_MODES = ["even", "percent", "amount", "ratio"] as const;
+export type SplitMode = (typeof SPLIT_MODES)[number];
+/** "Where it went", by kind. */
+export const SPEND_KINDS = ["plants_seeds", "shelf", "equipment", "other", "electricity"] as const;
+export type SpendKind = (typeof SPEND_KINDS)[number];
+/** A plant's cost breakdown. */
+export const COST_PARTS = ["electricity", "shelf", "seeds", "bought"] as const;
+export type CostPart = (typeof COST_PARTS)[number];
+export const RANGE_PRESETS = [
+  "this_month",
+  "last_month",
+  "last_3_months",
+  "last_12_months",
+  "this_year",
+  "all",
+  "custom",
+] as const;
+export type RangePreset = (typeof RANGE_PRESETS)[number];
+export const BADGE_TIERS = ["freeloader", "behind", "almost", "pays", "landlord", "good_looks"] as const;
+export type BadgeTier = (typeof BADGE_TIERS)[number];
+
+// ---------- Schemas ----------
+
+const date = z.iso.date({ message: "Use YYYY-MM-DD" });
+
+export const PurchaseLineInputSchema = z
+  .object({
+    id: z.uuid().optional(),
+    what: z.string().trim().min(1).max(120),
+    amount_minor: z.number().int().min(0).max(100_000_000),
+    quantity: z.number().int().min(1).max(1000).default(1),
+    link: z
+      .object({ type: z.enum(LINK_TYPES), id: z.uuid() })
+      .nullable()
+      .optional(),
+    split: z
+      .object({
+        mode: z.enum(SPLIT_MODES),
+        targets: z
+          .array(z.object({ type: z.enum(SHARE_TARGETS), id: z.uuid(), typed: z.number().optional() }))
+          .min(1)
+          .max(50),
+      })
+      .nullable()
+      .optional(),
+  })
+  .refine((l) => !(l.link && l.split), { message: "A line is either linked or split, not both", path: ["split"] });
+export type PurchaseLineInput = z.infer<typeof PurchaseLineInputSchema>;
+
+export const PurchaseInputSchema = z.object({
+  bought_on: date,
+  shop: z.string().trim().max(120).optional(),
+  note: z.string().trim().max(2000).optional(),
+  lines: z.array(PurchaseLineInputSchema).min(1).max(100),
+});
+export type PurchaseInput = z.infer<typeof PurchaseInputSchema>;
+/** `lines` replaces them all (ids are kept when a line sends its `id`). */
+export const PurchasePatchSchema = PurchaseInputSchema.partial();
+export type PurchasePatch = z.infer<typeof PurchasePatchSchema>;
+
+/** Null removes the price. */
+export const PriceInputSchema = z.object({
+  amount_minor: z.number().int().min(0).nullable(),
+  bought_on: date.optional(),
+  shop: z.string().trim().max(120).optional(),
+});
+export type PriceInput = z.infer<typeof PriceInputSchema>;
+
+export const EnergyPriceInputSchema = z.object({
+  from_on: date,
+  per_kwh: z.number().positive().max(100),
+});
+export type EnergyPriceInput = z.infer<typeof EnergyPriceInputSchema>;
+
+const unitPrice = z.number().positive().max(100000).nullable().optional();
+export const MarketPriceInputSchema = z
+  .object({ from_on: date, per_kg: unitPrice, per_piece: unitPrice })
+  .refine((p) => p.per_kg != null || p.per_piece != null, {
+    message: "Set a price per kg or per piece",
+    path: ["per_kg"],
+  });
+export type MarketPriceInput = z.infer<typeof MarketPriceInputSchema>;
+
+export const CostRangeQuery = z.object({
+  preset: z.enum(RANGE_PRESETS).optional(),
+  from: date.optional(),
+  to: date.optional(),
+});
+export type CostRangeQuery = z.infer<typeof CostRangeQuery>;
+
+export const ScopeQuery = z.object({
+  type: z.enum(["plant", "system", "vessel", "room", "batch"]),
+  id: z.uuid(),
+});
+export type ScopeQuery = z.infer<typeof ScopeQuery>;
+
+// ---------- View types ----------
+
+export type LineView = {
+  id: string;
+  what: string;
+  amount_minor: number;
+  quantity: number;
+  link: { type: LinkType; id: string; name: string } | null;
+  split: {
+    mode: SplitMode;
+    targets: { type: ShareTarget; id: string; name: string; typed: number | null; share_minor: number }[];
+  } | null;
+  kind: SpendKind;
+};
+
+export type PurchaseView = {
+  id: string;
+  bought_on: string;
+  shop: string | null;
+  note: string | null;
+  total_minor: number;
+  receipts: { id: string }[];
+  lines: LineView[];
+};
+
+export type PurchaseListItem = {
+  id: string;
+  bought_on: string;
+  shop: string | null;
+  total_minor: number;
+  lines: number;
+  summary: string;
+  has_receipt: boolean;
+};
+
+export type CostSummary = {
+  from: string | null;
+  to: string;
+  currency: string;
+  spent_minor: number;
+  bought_minor: number;
+  electricity_minor: number;
+  kwh: number;
+  kwh_price: number | null;
+  grown_minor: number;
+  grown: { grams: number; pieces: number };
+  by_kind: { kind: SpendKind; minor: number }[];
+  by_room: { room_id: string | null; name: string; minor: number }[];
+  electricity: {
+    equipment_id: string;
+    name: string;
+    room: string | null;
+    watts: number;
+    hours_per_day: number;
+    kwh: number;
+    minor: number;
+  }[];
+  not_counted: { equipment_id: string; name: string; reason: "watts" | "hours" | "metered" }[];
+  purchases: PurchaseListItem[];
+};
+
+export type ScopeMoney = {
+  month_minor: number;
+  lifetime_minor: number;
+  /** Plants only. */
+  gave_back_minor: number;
+  passed_on: { month_minor: number; lifetime_minor: number; plants: number } | null;
+  parts: { part: CostPart; minor: number; detail: string }[];
+  since: string | null;
+  badge: { tier: BadgeTier; pct: number; line: string } | null;
+};
+
+// ---------- Helpers ----------
+
+const pad = (n: number) => String(n).padStart(2, "0");
+const ymd = (y: number, m: number, d: number) => `${y}-${pad(m)}-${pad(d)}`;
+
+/** First day of the month `back` months before the month of `today` (year-safe). */
+function monthStart(today: string, back: number): { y: number; m: number } {
+  const y = Number(today.slice(0, 4));
+  const m = Number(today.slice(5, 7)) - 1 - back;
+  return { y: y + Math.floor(m / 12), m: (((m % 12) + 12) % 12) + 1 };
+}
+
+/** The date range a preset stands for, ending on `today` (custom takes its own). */
+export function rangeFor(
+  preset: RangePreset,
+  today: string,
+  custom?: { from: string; to: string },
+): { from: string | null; to: string } {
+  switch (preset) {
+    case "this_month": {
+      const s = monthStart(today, 0);
+      return { from: ymd(s.y, s.m, 1), to: today };
+    }
+    case "last_month": {
+      const s = monthStart(today, 1);
+      return { from: ymd(s.y, s.m, 1), to: ymd(s.y, s.m, new Date(Date.UTC(s.y, s.m, 0)).getUTCDate()) };
+    }
+    case "last_3_months": {
+      const s = monthStart(today, 2);
+      return { from: ymd(s.y, s.m, 1), to: today };
+    }
+    case "last_12_months": {
+      const s = monthStart(today, 11);
+      return { from: ymd(s.y, s.m, 1), to: today };
+    }
+    case "this_year":
+      return { from: `${today.slice(0, 4)}-01-01`, to: today };
+    case "all":
+      return { from: null, to: today };
+    case "custom":
+      return custom ? { from: custom.from, to: custom.to } : { from: null, to: today };
+  }
+}
+
+export class SplitError extends Error {
+  constructor(public readonly kind: "amounts" | "percent" | "ratio") {
+    super(
+      kind === "amounts"
+        ? "The amounts must add up to the line total"
+        : kind === "percent"
+          ? "The percentages must add up to 100"
+          : "The ratio needs at least one share above zero",
+    );
+    this.name = "SplitError";
+  }
+}
+
+/** Split a total over targets; the shares always sum to `totalMinor` (largest remainder, ties by index). */
+export function splitShares(totalMinor: number, mode: SplitMode, typed: number[]): number[] {
+  if (mode === "amount") {
+    if (typed.reduce((a, b) => a + b, 0) !== totalMinor) throw new SplitError("amounts");
+    return [...typed];
+  }
+  if (mode === "percent" && Math.abs(typed.reduce((a, b) => a + b, 0) - 100) > 1e-9) throw new SplitError("percent");
+  const weights = mode === "even" ? typed.map(() => 1) : typed;
+  const sum = weights.reduce((a, b) => a + b, 0);
+  if (!(sum > 0)) throw new SplitError("ratio");
+  const exact = weights.map((w) => (totalMinor * w) / sum);
+  const out = exact.map(Math.floor);
+  let left = totalMinor - out.reduce((a, b) => a + b, 0);
+  const order = exact.map((x, i) => ({ i, frac: x - Math.floor(x) })).sort((a, b) => b.frac - a.frac || a.i - b.i);
+  for (const { i } of order) {
+    if (left <= 0) break;
+    out[i] = (out[i] ?? 0) + 1;
+    left--;
+  }
+  return out;
+}
+
+/** The joke tier for a plant; null when it has cost nothing. */
+export function badgeTier(costMinor: number, gaveBackMinor: number, canHarvest: boolean): BadgeTier | null {
+  if (costMinor <= 0) return null;
+  if (!canHarvest && gaveBackMinor <= 0) return "good_looks";
+  const ratio = gaveBackMinor / costMinor;
+  if (ratio <= 0) return "freeloader";
+  if (ratio < 0.5) return "behind";
+  if (ratio < 1) return "almost";
+  if (ratio < 3) return "pays";
+  return "landlord";
+}
+
+const EURO_AREA = [
+  "AT",
+  "BE",
+  "HR",
+  "CY",
+  "EE",
+  "FI",
+  "FR",
+  "DE",
+  "GR",
+  "IE",
+  "IT",
+  "LV",
+  "LT",
+  "LU",
+  "MT",
+  "NL",
+  "PT",
+  "SK",
+  "SI",
+  "ES",
+];
+const REGION_CURRENCY: Record<string, string> = {
+  PL: "PLN",
+  GB: "GBP",
+  US: "USD",
+  CZ: "CZK",
+  SE: "SEK",
+  NO: "NOK",
+  DK: "DKK",
+  CH: "CHF",
+  UA: "UAH",
+  CA: "CAD",
+  AU: "AUD",
+  JP: "JPY",
+};
+
+/** A sensible default currency for a browser locale; EUR when unsure. */
+export function currencyForLocale(locale: string): string {
+  let region: string | undefined;
+  try {
+    const l = new Intl.Locale(locale);
+    region = l.region ?? l.maximize().region;
+  } catch {
+    region = undefined;
+  }
+  if (!region) return "EUR";
+  if (EURO_AREA.includes(region)) return "EUR";
+  return REGION_CURRENCY[region] ?? "EUR";
+}
+
+/** Where a purchase line counts in "Where it went". */
+export function lineKind(link: LinkType | null): Exclude<SpendKind, "electricity"> {
+  switch (link) {
+    case "packet":
+    case "plant":
+      return "plants_seeds";
+    case "product":
+      return "shelf";
+    case "equipment":
+      return "equipment";
+    default:
+      return "other";
+  }
+}
+
+/** Joking lines per tier. Placeholders: {name} {owed} {times} {cost}. Kind, never mean. */
+export const BADGE_LINES: Record<BadgeTier, readonly string[]> = {
+  freeloader: [
+    "{name} lives here rent-free. So far.",
+    "{name} hasn't paid a grosz yet. Early days.",
+    "{name} is still on the house.",
+  ],
+  behind: [
+    "{name} owes you {owed}. It's working on it.",
+    "{name} is {owed} behind. Give it time.",
+    "{name} has started paying you back. {owed} to go.",
+  ],
+  almost: [
+    "{name} is nearly square.",
+    "{name} is almost even. One more good harvest.",
+    "{name} can see the finish line.",
+  ],
+  pays: [
+    "{name} has given back {times}× what it cost.",
+    "{name} is in the black: {times}× its cost.",
+    "{name} is paying its way, {times}× over.",
+  ],
+  landlord: [
+    "{name} paid for itself {times}×. Raise its rent?",
+    "{name} has earned {times}× its keep. Quite the landlord.",
+    "{name} is {times}× ahead. Treat it to something nice.",
+  ],
+  good_looks: [
+    "{name}: {cost}, and worth every grosz.",
+    "{name} pays in good looks. {cost} well spent.",
+    "{name} costs {cost} and asks only to be admired.",
+  ],
+};
+
+/** A stable pick for a plant: the same plant always gets the same line. */
+export function badgeLine(tier: BadgeTier, plantId: string, vars: Record<string, string>): string {
+  let h = 0;
+  for (let i = 0; i < plantId.length; i++) h = (h * 31 + plantId.charCodeAt(i)) >>> 0;
+  const lines = BADGE_LINES[tier];
+  const line = lines[h % lines.length] ?? "";
+  return line.replace(/\{(\w+)\}/g, (m, k: string) => vars[k] ?? m);
+}

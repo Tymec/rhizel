@@ -125,6 +125,14 @@ const WHAT: Record<ActivityAction, (d: D) => string> = {
   "use.set": () => "Changed what was used",
   "use.log": () => "Logged what was used",
   "use.delete": () => "Removed what was used",
+  "purchase.create": () => "Added purchase",
+  "purchase.update": () => "Changed purchase",
+  "purchase.delete": () => "Deleted purchase",
+  "price.set": () => "Set a price",
+  "energy_price.set": () => "Set the electricity price",
+  "energy_price.delete": () => "Removed an electricity price",
+  "market_price.set": () => "Set a market price",
+  "market_price.delete": () => "Removed a market price",
 };
 
 export const entryWhat = (e: ActivityEntry): string => (WHAT[e.action] ?? (() => e.action))(e.data);

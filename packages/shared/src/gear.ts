@@ -118,6 +118,8 @@ export const PRODUCT_MESSAGES = {
 export const ContainerInputSchema = z.object({
   size: z.number().positive().max(100000).optional(),
   opened_on: date.optional(),
+  purchase_line_id: z.uuid().nullable().optional(),
+  price_minor: z.number().int().min(0).optional(),
 });
 export type ProductContainerInput = z.infer<typeof ContainerInputSchema>;
 
