@@ -46,6 +46,7 @@ export type AtomRef = {
   equipment_id?: string;
   batch_id?: string;
   maintenance_id?: string;
+  treatment_id?: string;
 };
 export type Atom = {
   day: string;
@@ -229,6 +230,7 @@ export type UseRow = {
   targetType: string;
   targetId: string;
   maintenanceId: string | null;
+  treatmentId: string | null;
   productId: string;
   size: number;
   unit: string;
@@ -324,7 +326,12 @@ export function useCosts(occ: Occupancy, tz: string, uses: UseRow[]): Cost[] {
         kind: "shelf",
         first,
         room_id: occ.roomOf(first, day),
-        ref: { ...lineRef(l), use_id: u.id, ...(u.maintenanceId ? { maintenance_id: u.maintenanceId } : {}) },
+        ref: {
+          ...lineRef(l),
+          use_id: u.id,
+          ...(u.maintenanceId ? { maintenance_id: u.maintenanceId } : {}),
+          ...(u.treatmentId ? { treatment_id: u.treatmentId } : {}),
+        },
       },
     ];
   });
@@ -454,6 +461,7 @@ export async function costsIn(
           targetType: productUse.targetType,
           targetId: productUse.targetId,
           maintenanceId: productUse.maintenanceId,
+          treatmentId: productUse.treatmentId,
           productId: productUse.productId,
           size: productContainer.size,
           unit: product.unit,

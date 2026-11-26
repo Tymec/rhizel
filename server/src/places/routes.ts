@@ -17,6 +17,7 @@ import { record } from "../activity/record.js";
 import { scopeTimeline } from "../care/timeline.js";
 import { equipment, location, rack, system } from "../db/schema.js";
 import { ConflictError, NotFoundError } from "../errors.js";
+import { timezoneFor } from "../settings/service.js";
 import { createRack, patchRack, rackRef, rackView } from "./racks.js";
 import { createLocation, deleteLocation, locationView, patchLocation } from "./rooms.js";
 import {
@@ -121,7 +122,7 @@ export const placesRoutes: FastifyPluginAsyncZod = async (app) => {
   );
 
   app.get("/api/systems/:id/timeline", { schema: { params: IdParams } }, async (req) =>
-    scopeTimeline(db, "system", req.params.id),
+    scopeTimeline(db, "system", req.params.id, await timezoneFor(db, app.config)),
   );
   app.post("/api/systems/:id/leak-test", { schema: { params: IdParams, body: LeakTestInputSchema } }, async (req) =>
     recordLeakTest(db, req.params.id, req.body),

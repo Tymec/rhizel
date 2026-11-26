@@ -7,12 +7,14 @@ import {
   PurchaseInputSchema,
   PurchasePatchSchema,
   rangeFor,
+  ScopeQuery,
   todayIn,
 } from "@rhizel/shared";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { invalid } from "../errors.js";
 import { timezoneFor } from "../settings/service.js";
+import { localeFrom } from "./money.js";
 import {
   deleteEnergyPrice,
   deleteMarketPrice,
@@ -31,6 +33,8 @@ import {
   setPrice,
   unopenedLines,
 } from "./purchases.js";
+import { scopeMoney } from "./scope.js";
+import { costSummary } from "./summary.js";
 
 const IdParams = z.object({ id: z.uuid() });
 const SpeciesParams = z.object({ id: z.string() });
@@ -41,21 +45,30 @@ export const costsRoutes: FastifyPluginAsyncZod = async (app) => {
   const { db } = app;
   const today = async () => todayIn(await timezoneFor(db, app.config));
 
-  app.get("/api/purchases", { schema: { querystring: CostRangeQuery } }, async (req) => {
-    const t = await today();
-    const { preset, from, to } = req.query;
+  /** A range query: a preset, or from/to; neither gives `fallback`. */
+  const rangeOf = (q: CostRangeQuery, t: string, fallback: "all" | "this_month") => {
+    const { preset, from, to } = q;
     try {
-      const range = preset
+      return preset
         ? rangeFor(preset, t, from && to ? { from, to } : undefined)
         : from || to
           ? { from: from ?? null, to: to ?? t }
-          : rangeFor("all", t);
-      return listPurchases(db, range);
+          : rangeFor(fallback, t);
     } catch (err) {
       if (err instanceof CustomRangeError) throw invalid(err.message);
       throw err;
     }
-  });
+  };
+
+  app.get("/api/purchases", { schema: { querystring: CostRangeQuery } }, async (req) =>
+    listPurchases(db, rangeOf(req.query, await today(), "all")),
+  );
+  app.get("/api/costs/summary", { schema: { querystring: CostRangeQuery } }, async (req) =>
+    costSummary(db, app.config, rangeOf(req.query, await today(), "this_month")),
+  );
+  app.get("/api/costs/scope", { schema: { querystring: ScopeQuery } }, async (req) =>
+    scopeMoney(db, app.config, req.query, await today(), { locale: localeFrom(req.headers["accept-language"]) }),
+  );
   app.get("/api/purchases/:id", { schema: { params: IdParams } }, async (req) => getPurchase(db, req.params.id));
   app.post("/api/purchases", { schema: { body: PurchaseInputSchema } }, async (req, reply) =>
     reply.code(201).send(await createPurchase(db, req.body)),

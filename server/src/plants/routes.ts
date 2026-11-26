@@ -166,6 +166,6 @@ export const plantRoutes: FastifyPluginAsyncZod = async (app) => {
   );
 
   app.get("/api/plants/:id/timeline", { schema: { params: IdParams } }, async (req) =>
-    plantTimeline(db, req.params.id),
+    plantTimeline(db, req.params.id, await timezoneFor(db, app.config)),
   );
 };

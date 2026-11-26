@@ -17,6 +17,7 @@ import { patchLocation } from "../../places/rooms.js";
 import { changeLayout, patchSystem } from "../../places/service.js";
 import { addHealthScore, addTreatment } from "../../plants/logs.js";
 import { plantTimeline } from "../../plants/timeline.js";
+import { timezoneFor } from "../../settings/service.js";
 import { getSpecies, updateSpecies } from "../../species/service.js";
 import type { McpDeps } from "../server.js";
 import { usesField } from "./gear.js";
@@ -61,7 +62,9 @@ export function registerMoreTools(server: McpServer, { db, config }: McpDeps): v
     ({ scope_type, scope_id, limit }) =>
       run(async () => {
         const events =
-          scope_type === "plant" ? await plantTimeline(db, scope_id) : await scopeTimeline(db, scope_type, scope_id);
+          scope_type === "plant"
+            ? await plantTimeline(db, scope_id, await timezoneFor(db, config))
+            : await scopeTimeline(db, scope_type, scope_id, await timezoneFor(db, config));
         const sorted = [...events].sort((a, b) => b.time.localeCompare(a.time));
         return { events: sorted.slice(0, limit), more: sorted.length > limit };
       }),
