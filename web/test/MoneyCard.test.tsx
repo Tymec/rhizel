@@ -42,6 +42,7 @@ const BASIL_MONEY: ScopeMoney = {
   month_parts: [],
   since: "2026-09-02",
   badge: { tier: "behind", pct: 44, line: "Basil 2 owes you 9,13 zł. It's working on it." },
+  equipment: [],
 };
 const harvest = (id: string, time: string, g: number, value: number | null) => ({
   id,

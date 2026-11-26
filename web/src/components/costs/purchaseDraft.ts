@@ -226,11 +226,14 @@ export const totalOf = (d: Draft) => d.lines.reduce((n, l) => n + (lineState(l).
 
 function lineInput(l: DraftLine, fallbackWhat: string): PurchaseLineInput {
   const s = lineState(l);
+  // link and split always sent: a kept line keeps any field a PATCH leaves out.
   const base: PurchaseLineInput = {
     ...(l.id ? { id: l.id } : {}),
     what: l.what.trim() || fallbackWhat,
     amount_minor: s.amountMinor ?? 0,
     quantity: l.kind === "shelf" ? quantityOf(l.quantity) : 1,
+    link: null,
+    split: null,
   };
   if (l.kind === "targets")
     return {

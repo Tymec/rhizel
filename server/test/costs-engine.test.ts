@@ -1,6 +1,7 @@
 import { addDays, parseLocalTime } from "@rhizel/shared";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { USER, withActor } from "../src/activity/context.js";
 import { type Atom, attribute, costsIn, energyDays, notCounted } from "../src/costs/engine.js";
 import { noonIn, occupantsAt } from "../src/costs/occupancy.js";
 import {
@@ -19,6 +20,7 @@ import {
   seedBatch,
   seedPacket,
 } from "../src/db/schema.js";
+import { openContainer } from "../src/gear/products.js";
 import { careApi } from "./careHelpers.js";
 import { makeTestApp, type TestApp } from "./helpers.js";
 
@@ -489,13 +491,13 @@ describe("review fixes", () => {
     expect(sum(got)).toBeCloseTo(26 * 0.3 * 1.1 * 100, 6);
   });
 
-  it("a batch passes on only to graduates that hadn't ended; all ended, the batch keeps it", async () => {
+  it("a tray passes on only to seedlings still on it (graduated later); none left, the batch keeps it", async () => {
     const tray = await vessel(roomId);
     const [b] = await t.db
       .insert(seedBatch)
       .values({ vesselId: tray.id, speciesId: "capsicum-annuum", sownAt: day(1), sownCount: 4 })
       .returning();
-    const died = await addPlant("Died", {}, { originBatchId: b!.id, status: "dead", endedAt: at("2026-11-10T18:00") });
+    const early = await addPlant("Early", {}, { originBatchId: b!.id, acquiredAt: day(8) });
     const lives = await addPlant("Lives", {}, { originBatchId: b!.id, acquiredAt: day(24) });
     const mat = await addEquipment({ name: "Mat", kind: "heater", watts: 10, hoursPerDay: 24 }, [
       { type: "vessel", id: tray.id },
@@ -503,24 +505,25 @@ describe("review fixes", () => {
     const got = (await attribute(t.db, TZ, RANGE, NOW)).filter((x) => x.ref.equipment_id === mat);
     const on = (d: number) => got.filter((x) => x.day === day(d)).map((x) => [x.final.id, x.minor]);
     const full = 0.24 * 1.1 * 100;
-    expect(on(10)).toEqual([
-      [died, expect.closeTo(full / 2, 9)],
+    expect(on(7)).toEqual([
+      [early, expect.closeTo(full / 2, 9)],
       [lives, expect.closeTo(full / 2, 9)],
     ]);
-    expect(on(11)).toEqual([[lives, expect.closeTo(full, 9)]]);
+    // Acquired on the 8th: it has left the tray that day.
+    expect(on(8)).toEqual([[lives, expect.closeTo(full, 9)]]);
 
     const tray2 = await vessel(roomId);
     const [b2] = await t.db
       .insert(seedBatch)
       .values({ vesselId: tray2.id, speciesId: "capsicum-annuum", sownAt: day(1), sownCount: 2 })
       .returning();
-    const only = await addPlant("Only", {}, { originBatchId: b2!.id, status: "dead", endedAt: at("2026-11-05T18:00") });
+    const only = await addPlant("Only", {}, { originBatchId: b2!.id, acquiredAt: day(5) });
     const mat2 = await addEquipment({ name: "Mat 2", kind: "heater", watts: 10, hoursPerDay: 24 }, [
       { type: "vessel", id: tray2.id },
     ]);
     const got2 = (await attribute(t.db, TZ, RANGE, NOW)).filter((x) => x.ref.equipment_id === mat2);
-    expect(got2.filter((x) => x.day === day(5)).map((x) => x.final)).toEqual([{ type: "plant", id: only }]);
-    expect(got2.filter((x) => x.day === day(6)).map((x) => x.final)).toEqual([{ type: "batch", id: b2!.id }]);
+    expect(got2.filter((x) => x.day === day(4)).map((x) => x.final)).toEqual([{ type: "plant", id: only }]);
+    expect(got2.filter((x) => x.day === day(5)).map((x) => x.final)).toEqual([{ type: "batch", id: b2!.id }]);
   });
 
   it("a container's price comes from its own product line, whatever the range", async () => {
@@ -601,6 +604,66 @@ describe("review fixes", () => {
         new Set(["share", "plant_link", "equipment_link", "use", "seeds", "energy"]),
       );
     }
+  });
+});
+
+describe("back-dated changes and batches", () => {
+  it("a back-dated new bottle takes the uses from its day, and they cost its price", async () => {
+    const [p] = await t.db.insert(product).values({ name: "Grow A", productRole: "nutrient", unit: "l" }).returning();
+    const { lineId: oldLine } = await addLine(day(1), { amountMinor: 1000, linkType: "product", linkId: p!.id });
+    const [c] = await t.db
+      .insert(productContainer)
+      .values({ productId: p!.id, size: 1, openedOn: day(1), purchaseLineId: oldLine })
+      .returning();
+    const use = async (d: number) => {
+      const [u] = await t.db
+        .insert(productUse)
+        .values({
+          productId: p!.id,
+          containerId: c!.id,
+          amount: 100,
+          time: at(`${day(d)}T12:00`),
+          targetType: "plant",
+          targetId: basil[0]!,
+          context: "care",
+        })
+        .returning();
+      return u!.id;
+    };
+    const early = await use(5);
+    const late = await use(20);
+    const cost = async (id: string) => sum((await attribute(t.db, TZ, RANGE, NOW)).filter((x) => x.ref.use_id === id));
+    expect(await cost(late)).toBeCloseTo(100, 9);
+    // A new 1 l bottle at 30,00 zł, opened on the 15th: the use on the 20th moves to it.
+    await withActor(USER, () => openContainer(t.db, p!.id, { opened_on: day(15), price_minor: 3000 }, day(26)));
+    expect(await cost(early)).toBeCloseTo(100, 9);
+    expect(await cost(late)).toBeCloseTo(300, 9);
+  });
+
+  it("a tray's dated costs reach only the seedlings still on it that day; none left, they stay on the batch", async () => {
+    const tray = await vessel(roomId);
+    const [b] = await t.db
+      .insert(seedBatch)
+      .values({ vesselId: tray.id, speciesId: "capsicum-annuum", sownAt: day(1), sownCount: 4 })
+      .returning();
+    const early = await addPlant("Early graduate", {}, { origin: "seed", originBatchId: b!.id, acquiredAt: day(5) });
+    const late = await addPlant("Late graduate", {}, { origin: "seed", originBatchId: b!.id, acquiredAt: day(20) });
+    const share = async (d: number) => {
+      const { lineId } = await addLine(day(d), { amountMinor: 1000, splitMode: "even" });
+      await t.db.insert(purchaseShare).values({ lineId, targetType: "vessel", targetId: tray.id, shareMinor: 1000 });
+      return (await attribute(t.db, TZ, RANGE, NOW)).filter((x) => x.ref.line_id === lineId);
+    };
+    // The 3rd: both still on the tray.
+    const third = await share(3);
+    expect(third.map((x) => x.final.id).sort()).toEqual([early, late].sort());
+    expect(third.every((x) => x.via_batch === b!.id)).toBe(true);
+    // The 10th: only the late one is still a seedling.
+    const tenth = await share(10);
+    expect(tenth.map((x) => [x.final.id, x.minor])).toEqual([[late, 1000]]);
+    // The 22nd: both have left; it stays on the batch.
+    const later = await share(22);
+    expect(later.map((x) => x.final)).toEqual([{ type: "batch", id: b!.id }]);
+    expect(later[0]!.via_batch).toBe(b!.id);
   });
 });
 

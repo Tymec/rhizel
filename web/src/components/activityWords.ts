@@ -128,7 +128,6 @@ const WHAT: Record<ActivityAction, (d: D) => string> = {
   "purchase.create": () => "Added purchase",
   "purchase.update": () => "Changed purchase",
   "purchase.delete": () => "Deleted purchase",
-  "price.set": () => "Set a price",
   "energy_price.set": () => "Set the electricity price",
   "energy_price.delete": () => "Removed an electricity price",
   "market_price.set": () => "Set a market price",

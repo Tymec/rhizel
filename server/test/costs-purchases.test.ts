@@ -3,6 +3,7 @@ import { readdir } from "node:fs/promises";
 import { eq } from "drizzle-orm";
 import sharp from "sharp";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { listPurchases } from "../src/costs/purchases.js";
 import { activity, productContainer, purchase, purchaseLine, seedBatch } from "../src/db/schema.js";
 import { careApi } from "./careHelpers.js";
 import { makeTestApp, type TestApp } from "./helpers.js";
@@ -40,7 +41,7 @@ describe("purchases", () => {
       "/api/purchases",
       {
         bought_on: "2026-11-20",
-        shop: "Castorama",
+        shop: "Garden centre",
         lines: [
           { what: "Soil", amount_minor: 4000, split: { mode: "even", targets } },
           {
@@ -233,8 +234,8 @@ describe("purchases", () => {
     expect(swapped.lines.map((l: { link: { id: string } }) => l.link.id)).toEqual([k2, k1]);
     const moved = await ok("PATCH", `/api/purchases/${p.id}`, {
       lines: [
-        { id: l1.id, what: "One", amount_minor: 100 },
-        { id: l2.id, what: "Two", amount_minor: 200 },
+        { id: l1.id, what: "One", amount_minor: 100, link: null },
+        { id: l2.id, what: "Two", amount_minor: 200, link: null },
         { what: "New", amount_minor: 5, link: link(k2) },
       ],
     });
@@ -256,13 +257,15 @@ describe("purchases", () => {
     const id = p.lines[0].id;
     await ok("POST", `/api/products/${pr.id}/containers`, { purchase_line_id: id });
     await ok("POST", `/api/products/${pr.id}/containers`, { purchase_line_id: id });
-    const msg = "Bottles from this line are already open; remove their price first";
-    for (const line of [
-      { id, what: "A", amount_minor: 400, quantity: 2, link: { type: "product", id: other.id } },
-      { id, what: "A", amount_minor: 400, quantity: 2 },
-      { id, what: "A", amount_minor: 400, quantity: 1, link: { type: "product", id: pr.id } },
+    const msg = "Bottles from this line are already open; change their price on the product page first";
+    for (const lines of [
+      [{ id, what: "A", amount_minor: 400, quantity: 2, link: { type: "product", id: other.id } }],
+      [{ id, what: "A", amount_minor: 400, quantity: 2, link: null }],
+      [{ id, what: "A", amount_minor: 400, quantity: 1, link: { type: "product", id: pr.id } }],
+      // Dropping the line would strip the price from those bottles' uses.
+      [{ what: "B", amount_minor: 400 }],
     ]) {
-      const res = await api("PATCH", `/api/purchases/${p.id}`, { lines: [line] });
+      const res = await api("PATCH", `/api/purchases/${p.id}`, { lines });
       expect(res.statusCode, res.body).toBe(409);
       expect(res.json().error.message).toBe(msg);
     }
@@ -270,6 +273,172 @@ describe("purchases", () => {
       lines: [{ id, what: "A", amount_minor: 900, quantity: 3, link: { type: "product", id: pr.id } }],
     });
     expect(okRes.statusCode, okRes.body).toBe(200);
+  });
+
+  it("a medium's bags are called bags in the refusal", async () => {
+    const soil = await product({ product_role: "medium", unit: "l", size: 20 });
+    const p = await ok(
+      "POST",
+      "/api/purchases",
+      { bought_on: "2026-11-02", lines: [{ what: "Soil", amount_minor: 900, link: { type: "product", id: soil.id } }] },
+      201,
+    );
+    await ok("POST", `/api/products/${soil.id}/containers`, { purchase_line_id: p.lines[0].id });
+    const res = await api("PATCH", `/api/purchases/${p.id}`, { lines: [{ what: "Other", amount_minor: 1 }] });
+    expect(res.json().error.message).toBe(
+      "Bags from this line are already open; change their price on the product page first",
+    );
+  });
+
+  it("a kept line keeps the fields a patch leaves out", async () => {
+    const pr = await product();
+    const x = await plant({ type: "vessel", id: await vesselId() });
+    const p = await ok(
+      "POST",
+      "/api/purchases",
+      {
+        bought_on: "2026-11-02",
+        lines: [
+          { what: "Part A", amount_minor: 900, quantity: 3, link: { type: "product", id: pr.id } },
+          {
+            what: "Pots",
+            amount_minor: 600,
+            split: { mode: "ratio", targets: [{ type: "plant", id: x.id, typed: 2 }] },
+          },
+        ],
+      },
+      201,
+    );
+    const [a, b] = p.lines;
+    const got = await ok("PATCH", `/api/purchases/${p.id}`, {
+      lines: [
+        { id: a.id, amount_minor: 1200 },
+        { id: b.id, what: "Big pots" },
+      ],
+    });
+    expect(got.lines[0]).toMatchObject({ what: "Part A", amount_minor: 1200, quantity: 3, link: { id: pr.id } });
+    expect(got.lines[1]).toMatchObject({ what: "Big pots", amount_minor: 600, split: { mode: "ratio" } });
+    expect(got.lines[1].split.targets[0]).toMatchObject({ id: x.id, typed: 2, share_minor: 600 });
+    // null clears; a link on top of a kept split is refused.
+    const cleared = await ok("PATCH", `/api/purchases/${p.id}`, { lines: [{ id: a.id, link: null }, { id: b.id }] });
+    expect(cleared.lines[0]).toMatchObject({ link: null, kind: "other" });
+    const both = await api("PATCH", `/api/purchases/${p.id}`, {
+      lines: [{ id: b.id, link: { type: "product", id: pr.id } }],
+    });
+    expect(both.statusCode).toBe(400);
+  });
+
+  it("refuses a day after today", async () => {
+    const future = "2999-01-01";
+    const made = await api("POST", "/api/purchases", { bought_on: future, lines: [{ what: "x", amount_minor: 1 }] });
+    expect(made.statusCode).toBe(400);
+    expect(made.json().error.message).toBe("The day can't be after today");
+    const p = await ok(
+      "POST",
+      "/api/purchases",
+      { bought_on: "2026-11-02", lines: [{ what: "x", amount_minor: 1 }] },
+      201,
+    );
+    expect((await api("PATCH", `/api/purchases/${p.id}`, { bought_on: future })).statusCode).toBe(400);
+    expect(
+      (await api("PUT", `/api/prices/packet/${await packet()}`, { amount_minor: 1, bought_on: future })).statusCode,
+    ).toBe(400);
+  });
+
+  it("a deleted target shows as Deleted and doesn't block editing; a product on a purchase can't be deleted", async () => {
+    const gone = (await ok("POST", "/api/locations", { name: uniq("Shed") }, 201)).id as string;
+    const pr = await product();
+    const p = await ok(
+      "POST",
+      "/api/purchases",
+      {
+        bought_on: "2026-11-02",
+        lines: [
+          { what: "Film", amount_minor: 500, split: { mode: "even", targets: [{ type: "room", id: gone }] } },
+          { what: "Part A", amount_minor: 500, link: { type: "product", id: pr.id } },
+        ],
+      },
+      201,
+    );
+    await ok("DELETE", `/api/locations/${gone}`, undefined, 204);
+    const got = await ok("GET", `/api/purchases/${p.id}`);
+    expect(got.lines[0].split.targets[0].name).toBe("Deleted");
+    const res = await api("PATCH", `/api/purchases/${p.id}`, {
+      shop: "Shop",
+      lines: [{ id: got.lines[0].id, amount_minor: 700 }, { id: got.lines[1].id }],
+    });
+    expect(res.statusCode, res.body).toBe(200);
+    const del = await api("DELETE", `/api/products/${pr.id}`);
+    expect(del.statusCode).toBe(409);
+    expect(del.json().error.message).toBe("This product is on a purchase; archive it instead");
+  });
+
+  it("says each split target's room, and where the lines went", async () => {
+    const x = await plant({ type: "vessel", id: await vesselId() }, { name: "Monstera A" });
+    const y = await plant({ type: "vessel", id: await vesselId() }, { name: "Monstera B" });
+    const pk = await packet();
+    const pr = await product();
+    const p = await ok(
+      "POST",
+      "/api/purchases",
+      {
+        bought_on: "2026-11-03",
+        lines: [
+          {
+            what: "Pots",
+            amount_minor: 500,
+            split: { mode: "even", targets: [x, y].map((q) => ({ type: "plant", id: q.id })) },
+          },
+          { what: "Seeds", amount_minor: 100, link: { type: "packet", id: pk } },
+          { what: "Part A", amount_minor: 100, link: { type: "product", id: pr.id } },
+          { what: "Bag", amount_minor: 100 },
+        ],
+      },
+      201,
+    );
+    const rooms = await ok("GET", "/api/locations");
+    const name = rooms.find((l: { id: string }) => l.id === roomId).name;
+    expect(p.lines[0].split.targets.map((q: { room: string }) => q.room)).toEqual([name, name]);
+    const item = (await ok("GET", "/api/purchases?from=2026-11-03&to=2026-11-03")).find(
+      (q: { id: string }) => q.id === p.id,
+    );
+    expect(item.where).toEqual({ names: ["Monstera A", "Monstera B"], packets: 1, shelf: 1, equipment: 0, general: 1 });
+  });
+
+  it("lists in a fixed number of queries however many packets", async () => {
+    let n = 0;
+    const counting = new Proxy(t.db, {
+      get(target, prop, recv) {
+        const v = Reflect.get(target, prop, recv);
+        if (prop !== "select") return v;
+        return (...args: unknown[]) => {
+          n++;
+          return (v as (...a: unknown[]) => unknown).apply(target, args);
+        };
+      },
+    });
+    const range = { from: "2030-01-01", to: "2030-01-31" };
+    const run = async () => {
+      n = 0;
+      await listPurchases(counting, range);
+      return n;
+    };
+    const add = async () =>
+      t.db.transaction(async (tx) => {
+        const [pu] = await tx.insert(purchase).values({ boughtOn: "2030-01-05" }).returning();
+        await tx.insert(purchaseLine).values({
+          purchaseId: pu!.id,
+          position: 0,
+          what: "Seeds",
+          amountMinor: 1,
+          linkType: "packet",
+          linkId: await packet(),
+        });
+      });
+    await add();
+    const one = await run();
+    for (let i = 0; i < 4; i++) await add();
+    expect(await run()).toBe(one);
   });
 
   it("lists newest first within a range", async () => {
@@ -306,6 +475,22 @@ describe("price fields", () => {
     expect((await ok("PUT", `/api/prices/packet/${pk}`, { amount_minor: null })).line).toBeNull();
     expect((await ok("GET", `/api/prices/packet/${pk}`)).price).toBeNull();
     expect((await t.db.select().from(purchase)).length).toBe(before - 1);
+  });
+
+  it("records only what changed", async () => {
+    const pk = await packet();
+    await ok("PUT", `/api/prices/packet/${pk}`, { amount_minor: 500, bought_on: "2026-10-01" });
+    const pid = (await ok("GET", `/api/prices/packet/${pk}`)).price.purchase_id as string;
+    const updates = async () =>
+      (await t.db.select().from(activity)).filter((r) => r.action === "purchase.update" && r.targetId === pid);
+    await ok("PUT", `/api/prices/packet/${pk}`, { amount_minor: 500 });
+    expect(await updates()).toHaveLength(0);
+    await ok("PUT", `/api/prices/packet/${pk}`, { amount_minor: 500, bought_on: "2026-10-02", shop: "Seed shop" });
+    const [row] = await updates();
+    expect((row!.data as { changes: object }).changes).toEqual({
+      bought_on: ["2026-10-01", "2026-10-02"],
+      shop: [null, "Seed shop"],
+    });
   });
 
   it("defaults the day from the thing", async () => {
@@ -416,6 +601,92 @@ describe("unopened and containers", () => {
     const [after] = await t.db.select().from(productContainer).where(eq(productContainer.id, c!.id));
     expect(after!.purchaseLineId).toBeNull();
     expect(await t.db.select().from(purchase).where(eq(purchase.id, ln!.purchaseId))).toHaveLength(0);
+  });
+});
+
+describe("a container's price", () => {
+  it("a new product can come with a price, or take a general line from an earlier purchase", async () => {
+    const typed = await product({ price_minor: 4500 });
+    expect(typed.container.price).toMatchObject({ unit_minor: 4500, shop: null });
+    const p = await ok(
+      "POST",
+      "/api/purchases",
+      { bought_on: "2026-11-01", shop: "Hydro shop", lines: [{ what: "Part B 5 l", amount_minor: 8900, quantity: 2 }] },
+      201,
+    );
+    const fromLine = await product({ purchase_line_id: p.lines[0].id });
+    expect(fromLine.container.price).toMatchObject({
+      line_id: p.lines[0].id,
+      purchase_id: p.id,
+      bought_on: "2026-11-01",
+      shop: "Hydro shop",
+      unit_minor: 4450,
+    });
+    expect((await ok("GET", `/api/purchases/${p.id}`)).lines[0]).toMatchObject({
+      kind: "shelf",
+      link: { id: fromLine.id },
+    });
+    expect((await ok("GET", `/api/products/${fromLine.id}/unopened`))[0].left).toBe(1);
+    // A line already linked can't be taken.
+    expect(
+      (
+        await api("POST", "/api/products", {
+          name: "X",
+          product_role: "nutrient",
+          unit: "l",
+          size: 1,
+          purchase_line_id: p.lines[0].id,
+        })
+      ).statusCode,
+    ).toBe(400);
+    expect((await product()).container.price).toBeNull();
+  });
+
+  it("the bottle on the shelf gets, changes or loses its price", async () => {
+    const pr = await product();
+    const cid = pr.container.id as string;
+    const url = `/api/products/${pr.id}/containers/${cid}`;
+    const p = await ok(
+      "POST",
+      "/api/purchases",
+      {
+        bought_on: "2026-11-01",
+        shop: "Hydro shop",
+        lines: [{ what: "Part A", amount_minor: 8000, quantity: 1, link: { type: "product", id: pr.id } }],
+      },
+      201,
+    );
+    const line = p.lines[0].id as string;
+    const set = await ok("PATCH", url, { purchase_line_id: line });
+    expect(set.container.price).toMatchObject({ line_id: line, unit_minor: 8000, shop: "Hydro shop" });
+    // The next bottle no longer takes that line by default.
+    expect(await ok("GET", `/api/products/${pr.id}/unopened`)).toEqual([]);
+    // Same line again: nothing changes.
+    expect((await ok("PATCH", url, { purchase_line_id: line })).container.price.line_id).toBe(line);
+    const typed = await ok("PATCH", url, { price_minor: 7000 });
+    expect(typed.container.price).toMatchObject({ unit_minor: 7000, bought_on: pr.container.opened_on });
+    expect((await ok("GET", `/api/products/${pr.id}`)).containers[0].price.unit_minor).toBe(7000);
+    // The first line is free again.
+    expect((await ok("GET", `/api/products/${pr.id}/unopened`)).map((l: { line_id: string }) => l.line_id)).toContain(
+      line,
+    );
+    expect((await ok("PATCH", url, { purchase_line_id: null })).container.price).toBeNull();
+    // Another product's line, both or neither: refused.
+    const other = await product({ price_minor: 100 });
+    expect((await api("PATCH", url, { purchase_line_id: other.container.price.line_id })).statusCode).toBe(400);
+    expect((await api("PATCH", url, { purchase_line_id: line, price_minor: 1 })).statusCode).toBe(400);
+    expect((await api("PATCH", url, {})).statusCode).toBe(400);
+    expect(
+      (await api("PATCH", `/api/products/${pr.id}/containers/${randomUUID()}`, { price_minor: 1 })).statusCode,
+    ).toBe(404);
+    const acts = (await t.db.select().from(activity)).filter(
+      (r) => r.action === "product.update" && r.targetId === pr.id,
+    );
+    expect(acts.map((r) => (r.data as { changes: { price: unknown } }).changes.price)).toEqual([
+      [null, 8000],
+      [8000, 7000],
+      [7000, null],
+    ]);
   });
 });
 

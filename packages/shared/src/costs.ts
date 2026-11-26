@@ -29,29 +29,57 @@ export type BadgeTier = (typeof BADGE_TIERS)[number];
 
 const date = z.iso.date({ message: "Use YYYY-MM-DD" });
 
+const lineWhat = z.string().trim().min(1).max(120);
+const lineAmount = z.number().int().min(0).max(100_000_000);
+const lineQuantity = z.number().int().min(1).max(1000);
+const lineLink = z
+  .object({ type: z.enum(LINK_TYPES), id: z.uuid() })
+  .nullable()
+  .optional();
+/** `typed`: percent 0-100, an amount in minor units, or a ratio weight (by `mode`; even ignores it). */
+const lineSplit = z
+  .object({
+    mode: z.enum(SPLIT_MODES),
+    targets: z
+      .array(z.object({ type: z.enum(SHARE_TARGETS), id: z.uuid(), typed: z.number().min(0).max(1e9).optional() }))
+      .min(1)
+      .max(50),
+  })
+  .nullable()
+  .optional();
+const oneOrOther = { message: "A line is either linked or split, not both", path: ["split"] };
+
 export const PurchaseLineInputSchema = z
   .object({
     id: z.uuid().optional(),
-    what: z.string().trim().min(1).max(120),
-    amount_minor: z.number().int().min(0).max(100_000_000),
-    quantity: z.number().int().min(1).max(1000).default(1),
-    link: z
-      .object({ type: z.enum(LINK_TYPES), id: z.uuid() })
-      .nullable()
-      .optional(),
-    split: z
-      .object({
-        mode: z.enum(SPLIT_MODES),
-        targets: z
-          .array(z.object({ type: z.enum(SHARE_TARGETS), id: z.uuid(), typed: z.number().min(0).optional() }))
-          .min(1)
-          .max(50),
-      })
-      .nullable()
-      .optional(),
+    what: lineWhat,
+    amount_minor: lineAmount,
+    quantity: lineQuantity.default(1),
+    link: lineLink,
+    split: lineSplit,
   })
-  .refine((l) => !(l.link && l.split), { message: "A line is either linked or split, not both", path: ["split"] });
+  .refine((l) => !(l.link && l.split), oneOrOther);
 export type PurchaseLineInput = z.infer<typeof PurchaseLineInputSchema>;
+
+/**
+ * A line in a PATCH. A kept line (`id`) keeps every field it leaves out (null clears link or split); a new line
+ * needs `what` and `amount_minor`.
+ */
+export const PurchaseLinePatchSchema = z
+  .object({
+    id: z.uuid().optional(),
+    what: lineWhat.optional(),
+    amount_minor: lineAmount.optional(),
+    quantity: lineQuantity.optional(),
+    link: lineLink,
+    split: lineSplit,
+  })
+  .refine((l) => !(l.link && l.split), oneOrOther)
+  .refine((l) => l.id !== undefined || (l.what !== undefined && l.amount_minor !== undefined), {
+    message: "A new line needs what and amount_minor",
+    path: ["what"],
+  });
+export type PurchaseLinePatch = z.infer<typeof PurchaseLinePatchSchema>;
 
 export const PurchaseInputSchema = z.object({
   bought_on: date,
@@ -60,13 +88,20 @@ export const PurchaseInputSchema = z.object({
   lines: z.array(PurchaseLineInputSchema).min(1).max(100),
 });
 export type PurchaseInput = z.infer<typeof PurchaseInputSchema>;
-/** `lines` replaces them all (ids are kept when a line sends its `id`). */
-export const PurchasePatchSchema = PurchaseInputSchema.partial();
+/** `lines` replaces them all (a line that sends its `id` is kept, with the fields it leaves out). */
+export const PurchasePatchSchema = z
+  .object({
+    bought_on: date,
+    shop: z.string().trim().max(120),
+    note: z.string().trim().max(2000),
+    lines: z.array(PurchaseLinePatchSchema).min(1).max(100),
+  })
+  .partial();
 export type PurchasePatch = z.infer<typeof PurchasePatchSchema>;
 
 /** Null removes the price. */
 export const PriceInputSchema = z.object({
-  amount_minor: z.number().int().min(0).nullable(),
+  amount_minor: z.number().int().min(0).max(100_000_000).nullable(),
   bought_on: date.optional(),
   shop: z.string().trim().max(120).optional(),
 });
@@ -116,7 +151,15 @@ export type LineView = {
   link: { type: LinkType; id: string; name: string } | null;
   split: {
     mode: SplitMode;
-    targets: { type: ShareTarget; id: string; name: string; typed: number | null; share_minor: number }[];
+    /** `room`: the room the target is in now (null for a room itself, or one with none). */
+    targets: {
+      type: ShareTarget;
+      id: string;
+      name: string;
+      room: string | null;
+      typed: number | null;
+      share_minor: number;
+    }[];
   } | null;
   kind: SpendKind;
 };
@@ -137,8 +180,11 @@ export type PurchaseListItem = {
   shop: string | null;
   total_minor: number;
   lines: number;
+  /** The first lines' names: "Pots, Soil 20 l, Perlite 5 l +3 more". */
   summary: string;
   has_receipt: boolean;
+  /** Where its lines went, for the "Monstera A, B, C · Shelf · General" line: split targets and linked plants by name, the rest counted. */
+  where: { names: string[]; packets: number; shelf: number; equipment: number; general: number };
 };
 
 export type CostSummary = {
@@ -198,6 +244,8 @@ export type ScopeMoney = {
   month_parts: ScopePart[];
   since: string | null;
   badge: { tier: BadgeTier; pct: number; line: string } | null;
+  /** This month's electricity per equipment that reached this scope, biggest first. */
+  equipment: { equipment_id: string; minor: number }[];
 };
 
 // ---------- Helpers ----------
@@ -310,6 +358,25 @@ export function badgeTier(costMinor: number, gaveBackMinor: number, canHarvest: 
   if (ratio < 1) return "almost";
   if (ratio < 3) return "pays";
   return "landlord";
+}
+
+/** Settles float noise (0.29 * 100 = 28.999...) before flooring. */
+const floorTidy = (n: number) => Math.floor(Number(n.toFixed(6)));
+
+/** The badge's paid-back percent: 0 when nothing came back, else at least 1 (so it never reads "0 %" on a tier above). */
+export function badgePct(tier: BadgeTier, ratio: number): number {
+  if (tier === "freeloader" || tier === "good_looks") return 0;
+  return Math.max(1, floorTidy(ratio * 100));
+}
+
+/** "{times}×", floored to one decimal so it never rounds up past a tier's bound (2.96 → 2.9). */
+export const badgeTimes = (ratio: number): number => floorTidy(ratio * 10) / 10;
+
+const HARVEST_ICONS = ["pepper", "tomato", "berry", "herb", "leafy"];
+
+/** Whether a species gives something to harvest: it fruits, or its icon is a crop. */
+export function speciesHarvestable(s: { stages: readonly string[]; icon?: string }): boolean {
+  return s.stages.includes("fruiting") || HARVEST_ICONS.includes(s.icon ?? "");
 }
 
 const EURO_AREA = [

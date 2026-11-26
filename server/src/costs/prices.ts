@@ -5,6 +5,7 @@ import type { Db, Executor } from "../db/client.js";
 import { energyPrice, marketPrice, species } from "../db/schema.js";
 import { NotFoundError } from "../errors.js";
 import { loadSpecies } from "../plants/service.js";
+import { roundMinor } from "./money.js";
 
 export type EnergyPriceView = { id: string; from_on: string; per_kwh: number };
 export type MarketPriceView = { id: string; from_on: string; per_kg: number | null; per_piece: number | null };
@@ -16,13 +17,6 @@ export function priceOn<T extends { from_on: string }>(rows: T[], day: string): 
   for (const r of rows) if (r.from_on <= day && (!best || r.from_on > best.from_on)) best = r;
   return best;
 }
-
-/** Whole minor units, halves away from zero. */
-const roundMinor = (n: number) => {
-  // Products of decimals miss exact halves by float error (0.49999999...): settle at 6 places before rounding.
-  const x = Number(n.toFixed(6));
-  return Math.sign(x) * Math.round(Math.abs(x));
-};
 
 /** What a harvest is worth: the grower's own figure, else weight x per-kg price, else count x per-piece price. */
 export function harvestValueMinor(

@@ -739,6 +739,16 @@ CASES["POST /api/products/:id/containers"] = {
   body: {},
   expect: ["product.open_container"],
 };
+CASES["PATCH /api/products/:id/containers/:cid"] = {
+  setup: async () => {
+    const { id } = await product();
+    const p = await api("GET", `/api/products/${id}`);
+    return { id, cid: (p.container as { id: string }).id };
+  },
+  url: (i) => `/api/products/${i.id}/containers/${i.cid}`,
+  body: { price_minor: 4000 },
+  expect: ["purchase.create", "product.update"],
+};
 CASES["POST /api/products/:id/archive"] = {
   setup: product,
   url: (i) => `/api/products/${i.id}/archive`,

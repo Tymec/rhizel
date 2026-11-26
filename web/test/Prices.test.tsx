@@ -244,7 +244,7 @@ describe("Its price (opened a new one)", () => {
       line_id: LINE_NEW,
       purchase_id: "p2",
       bought_on: "2026-11-20",
-      shop: "Castorama",
+      shop: "Garden centre",
       unit_minor: 9500,
       left: 1,
     },
@@ -269,7 +269,7 @@ describe("Its price (opened a new one)", () => {
   it("a line the grower picks is posted", async () => {
     const user = userEvent.setup();
     const calls = open(lines);
-    await user.click(await screen.findByRole("radio", { name: /Castorama, 20 Nov/ }));
+    await user.click(await screen.findByRole("radio", { name: /Garden centre, 20 Nov/ }));
     expect(plain(screen.getByTestId("each-use").textContent)).toContain("= 0,76 zł.");
     await user.click(screen.getByRole("button", { name: strings.gear.product.save }));
     await waitFor(() => expect(posted(calls)).toBeDefined());

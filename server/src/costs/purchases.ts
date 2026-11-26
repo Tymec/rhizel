@@ -1,14 +1,19 @@
 import {
+  containerWord,
   type LineView,
   type LinkType,
   lineKind,
   type PriceInput,
+  type ProductRole,
+  type ProductUnit,
   type PurchaseInput,
   type PurchaseLineInput,
+  type PurchaseLinePatch,
   type PurchaseListItem,
   type PurchasePatch,
   type PurchaseView,
   type ShareTarget,
+  type Species,
   SplitError,
   type SplitMode,
   splitShares,
@@ -28,12 +33,13 @@ import {
   purchaseShare,
   seedBatch,
   seedPacket,
+  species,
   system,
   vessel,
 } from "../db/schema.js";
 import { ConflictError, invalid, isUniqueViolation, NotFoundError } from "../errors.js";
 import { deleteOwnedPhotos, removePhotoFiles } from "../photos/store.js";
-import { packetTarget, useTargetNames } from "./names.js";
+import { DELETED, packetLabel, packetTarget, targetRooms, useTargetNames } from "./names.js";
 
 type PurchaseRow = typeof purchase.$inferSelect;
 type LineRow = typeof purchaseLine.$inferSelect;
@@ -45,6 +51,17 @@ const ONE_PER_THING: Record<string, string> = {
   equipment: "That equipment already has a price",
   plant: "That plant already has a price",
 };
+
+/** Refused when a line's bottles (bags, packs) are open: their price lives on the product page. */
+const openedMessage = (p: { productRole: string; unit: string } | undefined) => {
+  const word = p ? containerWord(p.productRole as ProductRole, p.unit as ProductUnit) : "bottle";
+  return `${word[0]!.toUpperCase()}${word.slice(1)}s from this line are already open; change their price on the product page first`;
+};
+
+/** A purchase can't be bought in the future: the lists end today. */
+function notAfter(day: string | undefined, today: string) {
+  if (day !== undefined && day > today) throw invalid("The day can't be after today");
+}
 
 const splitMessage = (e: SplitError) =>
   e.kind === "percent"
@@ -85,14 +102,19 @@ async function linkNames(tx: Executor, lines: LineRow[]): Promise<(type: string,
     for (const r of await tx.select({ id: table.id, name: table.name }).from(table).where(inArray(table.id, list)))
       names.set(`${type}:${r.id}`, r.name);
   };
-  await plain("product", product);
-  await plain("equipment", equipment);
-  await plain("plant", plant);
-  const packets = ids("packet");
-  if (packets.length)
-    for (const r of await tx.select().from(seedPacket).where(inArray(seedPacket.id, packets)))
-      names.set(`packet:${r.id}`, (await packetTarget(tx, r)).target.label);
-  return (type, id) => names.get(`${type}:${id}`) ?? "";
+  const packets = async () => {
+    const list = ids("packet");
+    if (!list.length) return;
+    const rows = await tx.select().from(seedPacket).where(inArray(seedPacket.id, list));
+    const spIds = [...new Set(rows.map((r) => r.speciesId))];
+    const sp = spIds.length
+      ? await tx.select({ id: species.id, data: species.data }).from(species).where(inArray(species.id, spIds))
+      : [];
+    const common = new Map(sp.map((x) => [x.id, (x.data as Species).names.common]));
+    for (const r of rows) names.set(`packet:${r.id}`, packetLabel(r.cultivar, common.get(r.speciesId) ?? r.speciesId));
+  };
+  await Promise.all([plain("product", product), plain("equipment", equipment), plain("plant", plant), packets()]);
+  return (type, id) => names.get(`${type}:${id}`) ?? DELETED;
 }
 
 async function views(tx: Executor, rows: PurchaseRow[]): Promise<PurchaseView[]> {
@@ -132,10 +154,8 @@ async function views(tx: Executor, rows: PurchaseRow[]): Promise<PurchaseView[]>
     )
     .orderBy(asc(photo.takenAt), asc(photo.createdAt));
   const nameOfLink = await linkNames(tx, lines);
-  const nameOfTarget = await useTargetNames(
-    tx,
-    shares.map((s) => ({ targetType: s.targetType, targetId: s.targetId })),
-  );
+  const targets = shares.map((s) => ({ targetType: s.targetType, targetId: s.targetId }));
+  const [nameOfTarget, roomOfTarget] = await Promise.all([useTargetNames(tx, targets), targetRooms(tx, targets)]);
   const roomIds = [...new Set(shares.filter((s) => s.targetType === "room").map((s) => s.targetId))];
   const rooms = new Map(
     roomIds.length
@@ -144,6 +164,8 @@ async function views(tx: Executor, rows: PurchaseRow[]): Promise<PurchaseView[]>
         ).map((r) => [r.id, r.name] as const)
       : [],
   );
+  const targetName = (type: string, id: string) =>
+    (type === "room" ? rooms.get(id) : nameOfTarget(type, id)) || DELETED;
   const lineView = (l: LineRow): LineView => {
     const mine = shares.filter((s) => s.lineId === l.id);
     return {
@@ -161,7 +183,8 @@ async function views(tx: Executor, rows: PurchaseRow[]): Promise<PurchaseView[]>
               .map((s) => ({
                 type: s.targetType as ShareTarget,
                 id: s.targetId,
-                name: s.targetType === "room" ? (rooms.get(s.targetId) ?? "") : nameOfTarget(s.targetType, s.targetId),
+                name: targetName(s.targetType, s.targetId),
+                room: s.targetType === "room" ? null : roomOfTarget(s.targetType, s.targetId),
                 typed: s.typed,
                 share_minor: s.shareMinor,
               }))
@@ -198,15 +221,31 @@ export async function listPurchases(db: Db, q: { from: string | null; to: string
     .orderBy(desc(purchase.boughtOn), desc(purchase.createdAt));
   if (!rows.length) return [];
   const full = await views(db, rows);
-  return full.map((v) => ({
-    id: v.id,
-    bought_on: v.bought_on,
-    shop: v.shop,
-    total_minor: v.total_minor,
-    lines: v.lines.length,
-    summary: summaryOf(v.lines.map((l) => l.what)),
-    has_receipt: v.receipts.length > 0,
-  }));
+  return full.map((v) => {
+    const names: string[] = [];
+    const add = (n: string) => !names.includes(n) && names.push(n);
+    const count = (kind: LineView["kind"]) => v.lines.filter((l) => l.kind === kind && !l.split).length;
+    for (const l of v.lines) {
+      for (const t of l.split?.targets ?? []) add(t.name);
+      if (l.link?.type === "plant") add(l.link.name);
+    }
+    return {
+      id: v.id,
+      bought_on: v.bought_on,
+      shop: v.shop,
+      total_minor: v.total_minor,
+      lines: v.lines.length,
+      summary: summaryOf(v.lines.map((l) => l.what)),
+      has_receipt: v.receipts.length > 0,
+      where: {
+        names,
+        packets: v.lines.filter((l) => l.link?.type === "packet").length,
+        shelf: count("shelf"),
+        equipment: count("equipment"),
+        general: count("other"),
+      },
+    };
+  });
 }
 
 export async function getPurchase(db: Db | Executor, id: string): Promise<PurchaseView> {
@@ -252,13 +291,14 @@ async function checkTarget(tx: Executor, type: ShareTarget, id: string) {
   if (!r) throw invalid(`That ${type} doesn't exist`);
 }
 
-async function writeShares(tx: Executor, lineId: string, line: PurchaseLineInput) {
+/** `known`: targets the line already had; only new ones must exist (an old one may have been deleted since). */
+async function writeShares(tx: Executor, lineId: string, line: PurchaseLineInput, known = new Set<string>()) {
   await tx.delete(purchaseShare).where(eq(purchaseShare.lineId, lineId));
   if (!line.split) return;
   const { mode, targets } = line.split;
   const keys = new Set(targets.map((t) => `${t.type}:${t.id}`));
   if (keys.size !== targets.length) throw invalid("A split names each target once");
-  for (const t of targets) await checkTarget(tx, t.type, t.id);
+  for (const t of targets) if (!known.has(`${t.type}:${t.id}`)) await checkTarget(tx, t.type, t.id);
   let shares: number[];
   try {
     shares = splitShares(
@@ -341,7 +381,8 @@ async function insertPurchase(tx: Executor, input: PurchaseInput): Promise<Purch
   }
 }
 
-export async function createPurchase(db: Db, input: PurchaseInput): Promise<PurchaseView> {
+export async function createPurchase(db: Db, input: PurchaseInput, today: string): Promise<PurchaseView> {
+  notAfter(input.bought_on, today);
   return db.transaction(async (tx) => {
     const row = await insertPurchase(tx, input);
     const view = (await views(tx, [row]))[0]!;
@@ -373,7 +414,35 @@ export async function createLinePurchase(
   return { purchase: row, line: line! };
 }
 
-export async function patchPurchase(db: Db, id: string, input: PurchasePatch): Promise<PurchaseView> {
+/** A kept line's patch over what it has now (fields left out stay); a new line as given. */
+function mergeLine(l: PurchaseLinePatch, old: LineView | undefined): PurchaseLineInput {
+  if (!old) return { ...l, what: l.what!, amount_minor: l.amount_minor!, quantity: l.quantity ?? 1 };
+  const merged: PurchaseLineInput = {
+    id: old.id,
+    what: l.what ?? old.what,
+    amount_minor: l.amount_minor ?? old.amount_minor,
+    quantity: l.quantity ?? old.quantity,
+    link: l.link !== undefined ? l.link : old.link ? { type: old.link.type, id: old.link.id } : null,
+    split:
+      l.split !== undefined
+        ? l.split
+        : old.split
+          ? {
+              mode: old.split.mode,
+              targets: old.split.targets.map((t) => ({
+                type: t.type,
+                id: t.id,
+                ...(t.typed !== null && { typed: t.typed }),
+              })),
+            }
+          : null,
+  };
+  if (merged.link && merged.split) throw invalid("A line is either linked or split, not both");
+  return merged;
+}
+
+export async function patchPurchase(db: Db, id: string, input: PurchasePatch, today: string): Promise<PurchaseView> {
+  notAfter(input.bought_on, today);
   return db.transaction(async (tx) => {
     const [old] = await tx.select().from(purchase).where(eq(purchase.id, id)).for("update");
     if (!old) throw new NotFoundError("No such purchase");
@@ -396,40 +465,61 @@ export async function patchPurchase(db: Db, id: string, input: PurchasePatch): P
         if (keep.has(l.id)) throw invalid("A line is listed twice");
         keep.add(l.id);
       }
-      // Dropped lines first (containers pointing at them keep their uses, with no cost), then the rest in order.
-      const dropped = before.lines.filter((l) => !keep.has(l.id)).map((l) => l.id);
-      if (dropped.length) await tx.delete(purchaseLine).where(inArray(purchaseLine.id, dropped));
-      const sameLink = (l: PurchaseLineInput) => {
-        const old = l.id ? have.get(l.id) : undefined;
-        return !!old && old.link?.type === l.link?.type && old.link?.id === l.link?.id;
-      };
-      // Bottles opened from a line keep its price history: its product and quantity can't move under them.
-      const kept = input.lines.filter((l): l is PurchaseLineInput & { id: string } => !!l.id);
+      const lines = input.lines.map((l) => mergeLine(l, l.id ? have.get(l.id) : undefined));
+      // Bottles opened from a line keep its price history: the line can't go, nor its product or quantity move.
       const opened = new Map<string, number>();
-      if (kept.length) {
+      if (before.lines.length) {
         const counts = await tx
           .select({ lineId: productContainer.purchaseLineId, n: sql<number>`count(*)::int` })
           .from(productContainer)
           .where(
             inArray(
               productContainer.purchaseLineId,
-              kept.map((l) => l.id),
+              before.lines.map((l) => l.id),
             ),
           )
           .groupBy(productContainer.purchaseLineId);
         for (const c of counts) if (c.lineId) opened.set(c.lineId, c.n);
       }
-      for (const l of kept) {
-        const n = opened.get(l.id) ?? 0;
-        if (n > 0 && (!sameLink(l) || (l.quantity ?? 1) < n))
-          throw new ConflictError("Bottles from this line are already open; remove their price first");
+      const sameLink = (l: PurchaseLineInput) => {
+        const was = l.id ? have.get(l.id) : undefined;
+        return !!was && was.link?.type === l.link?.type && was.link?.id === l.link?.id;
+      };
+      const dropped = before.lines.filter((l) => !keep.has(l.id));
+      const kept = lines.filter((l): l is PurchaseLineInput & { id: string } => !!l.id);
+      const blocked = [
+        ...dropped.filter((l) => (opened.get(l.id) ?? 0) > 0),
+        ...kept
+          .filter((l) => {
+            const n = opened.get(l.id) ?? 0;
+            return n > 0 && (!sameLink(l) || (l.quantity ?? 1) < n);
+          })
+          .map((l) => have.get(l.id)!),
+      ];
+      if (blocked.length) {
+        const productId = blocked[0]!.link?.type === "product" ? blocked[0]!.link.id : undefined;
+        const [p] = productId
+          ? await tx
+              .select({ productRole: product.productRole, unit: product.unit })
+              .from(product)
+              .where(eq(product.id, productId))
+          : [];
+        throw new ConflictError(openedMessage(p));
       }
+      // Dropped lines first, then the rest in order.
+      if (dropped.length)
+        await tx.delete(purchaseLine).where(
+          inArray(
+            purchaseLine.id,
+            dropped.map((l) => l.id),
+          ),
+        );
       // Free the links of kept lines that change, so a link can move or swap between lines.
       const moving = kept.filter((l) => !sameLink(l)).map((l) => l.id);
       if (moving.length)
         await tx.update(purchaseLine).set({ linkType: null, linkId: null }).where(inArray(purchaseLine.id, moving));
       const seen = new Set<string>();
-      for (const l of input.lines) {
+      for (const l of lines) {
         if (!l.link || l.link.type === "product") continue;
         const key = `${l.link.type}:${l.link.id}`;
         if (seen.has(key)) throw new ConflictError(ONE_PER_THING[l.link.type]!);
@@ -438,7 +528,7 @@ export async function patchPurchase(db: Db, id: string, input: PurchasePatch): P
       }
       try {
         let position = 0;
-        for (const l of input.lines) {
+        for (const l of lines) {
           if (!l.id) {
             await insertLine(tx, id, position++, l);
             continue;
@@ -456,7 +546,8 @@ export async function patchPurchase(db: Db, id: string, input: PurchasePatch): P
               splitMode: l.split?.mode ?? null,
             })
             .where(eq(purchaseLine.id, l.id));
-          await writeShares(tx, l.id, l);
+          const known = new Set((have.get(l.id)?.split?.targets ?? []).map((t) => `${t.type}:${t.id}`));
+          await writeShares(tx, l.id, l, known);
         }
       } catch (err) {
         if (isUniqueViolation(err, UNIQUE_LINK))
@@ -551,6 +642,7 @@ export async function setPrice(
   today: string,
   photoDir: string,
 ): Promise<{ line: LineView | null }> {
+  notAfter(input.bought_on, today);
   const out = await db.transaction(async (tx) => {
     const thing = await checkLink(tx, link);
     const [old] = await tx
@@ -565,18 +657,23 @@ export async function setPrice(
     if (old) {
       const [p] = await tx.select().from(purchase).where(eq(purchase.id, old.purchaseId)).for("update");
       purchaseId = p!.id;
-      await tx.update(purchaseLine).set({ amountMinor: input.amount_minor }).where(eq(purchaseLine.id, old.id));
-      const set = {
-        ...(input.bought_on && { boughtOn: input.bought_on }),
-        ...(input.shop !== undefined && { shop: input.shop || null }),
-      };
-      if (Object.keys(set).length) await tx.update(purchase).set(set).where(eq(purchase.id, p!.id));
-      const [fresh] = await tx.select().from(purchase).where(eq(purchase.id, p!.id));
-      await record(tx, {
-        action: "purchase.update",
-        ...(await labelled(tx, fresh!)),
-        data: { changes: { [`${link.type}_price`]: [old.amountMinor, input.amount_minor] } },
-      });
+      const changes: Record<string, [unknown, unknown]> = {};
+      if (old.amountMinor !== input.amount_minor) {
+        await tx.update(purchaseLine).set({ amountMinor: input.amount_minor }).where(eq(purchaseLine.id, old.id));
+        changes[`${link.type}_price`] = [old.amountMinor, input.amount_minor];
+      }
+      const shop = input.shop !== undefined ? input.shop || null : p!.shop;
+      if (input.bought_on && input.bought_on !== p!.boughtOn) changes.bought_on = [p!.boughtOn, input.bought_on];
+      if (shop !== p!.shop) changes.shop = [p!.shop, shop];
+      if (changes.bought_on || changes.shop)
+        await tx
+          .update(purchase)
+          .set({ boughtOn: input.bought_on ?? p!.boughtOn, shop })
+          .where(eq(purchase.id, p!.id));
+      if (Object.keys(changes).length) {
+        const [fresh] = await tx.select().from(purchase).where(eq(purchase.id, p!.id));
+        await record(tx, { action: "purchase.update", ...(await labelled(tx, fresh!)), data: { changes } });
+      }
     } else {
       const row = await insertPurchase(tx, {
         bought_on: input.bought_on ?? thing.date ?? today,

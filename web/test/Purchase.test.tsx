@@ -54,7 +54,7 @@ const SUMMARY = {
 const VIEW = {
   id: "p1",
   bought_on: "2026-11-14",
-  shop: "Castorama",
+  shop: "Garden centre",
   note: null,
   total_minor: 8399,
   receipts: [],
@@ -148,16 +148,17 @@ describe("Purchase sheet", () => {
     );
     await user.click(within(sheet).getByRole("button", { name: P.done }));
     expect(screen.getByText(/For Monstera A, B, C · 2 : 1 : 1/)).toBeInTheDocument();
-    await user.type(screen.getByLabelText(P.shop), "Castorama");
+    await user.type(screen.getByLabelText(P.shop), "Garden centre");
     await user.click(screen.getByRole("button", { name: P.save }));
     await waitFor(() => expect(posted(calls)).toBeDefined());
     const body = posted(calls);
-    expect(body.shop).toBe("Castorama");
+    expect(body.shop).toBe("Garden centre");
     expect(body.lines).toEqual([
       {
         what: "Pots ×3",
         amount_minor: 5400,
         quantity: 1,
+        link: null,
         split: {
           mode: "ratio",
           targets: [
@@ -210,7 +211,7 @@ describe("Purchase sheet", () => {
     await user.click(screen.getByRole("button", { name: P.save }));
     await waitFor(() => expect(posted(calls)).toBeDefined());
     expect(posted(calls).lines).toEqual([
-      { what: "Soil 20 l", amount_minor: 5998, quantity: 2, link: { type: "product", id: ids.soil } },
+      { what: "Soil 20 l", amount_minor: 5998, quantity: 2, link: { type: "product", id: ids.soil }, split: null },
     ]);
   });
 
@@ -231,7 +232,7 @@ describe("Purchase sheet", () => {
     expect(plain(screen.getByTestId("purchase-total").textContent)).toContain("54,00 zł");
     await user.click(screen.getByRole("button", { name: P.save }));
     await waitFor(() => expect(posted(calls)).toBeDefined());
-    expect(posted(calls).lines).toEqual([{ what: "Pots", amount_minor: 5400, quantity: 1 }]);
+    expect(posted(calls).lines).toEqual([{ what: "Pots", amount_minor: 5400, quantity: 1, link: null, split: null }]);
   });
 
   it("editing a purchase PATCHes its lines with their ids", async () => {
@@ -256,6 +257,7 @@ describe("Purchase sheet", () => {
         what: "Pots ×3",
         amount_minor: 5400,
         quantity: 1,
+        link: null,
         split: {
           mode: "ratio",
           targets: [
@@ -264,21 +266,21 @@ describe("Purchase sheet", () => {
           ],
         },
       },
-      { id: ids.line2, what: "Soil 20 l", amount_minor: 3100, quantity: 1 },
+      { id: ids.line2, what: "Soil 20 l", amount_minor: 3100, quantity: 1, link: null, split: null },
     ]);
     expect(body.bought_on).toBe("2026-11-14");
-    expect(body.shop).toBe("Castorama");
+    expect(body.shop).toBe("Garden centre");
   });
 
   it("shows the server's 409 and keeps what was typed", async () => {
     const user = userEvent.setup();
     setup("/costs?purchase=p1", {
       "PATCH /api/purchases/p1": () =>
-        httpError(409, "Bottles from this line are already open; remove their price first"),
+        httpError(409, "Bottles from this line are already open; change their price on the product page first"),
     });
     await user.click(await screen.findByRole("button", { name: P.save }));
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Bottles from this line are already open; remove their price first",
+      "Bottles from this line are already open; change their price on the product page first",
     );
     expect(screen.getByRole("dialog", { name: P.one })).toBeInTheDocument();
   });

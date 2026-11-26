@@ -1,7 +1,7 @@
 import { badgeLine } from "@rhizel/shared";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { scopeMoney } from "../src/costs/scope.js";
-import { harvest, purchase, purchaseLine, purchaseShare, seedBatch } from "../src/db/schema.js";
+import { harvest, plant, purchase, purchaseLine, purchaseShare, seedBatch } from "../src/db/schema.js";
 import { careApi } from "./careHelpers.js";
 import { buildFixture, type Fixture, TODAY } from "./costsFixture.js";
 import { makeTestApp, type TestApp } from "./helpers.js";
@@ -79,6 +79,7 @@ describe("plant cards", () => {
       month_parts: [],
       since: "2026-11-01",
       badge: null,
+      equipment: [],
     });
   });
 });
@@ -143,9 +144,10 @@ describe("system, vessel, room and batch cards", () => {
 
   it("a vessel with a batch still growing: what passed on counts the batch", async () => {
     const tray = await careApi(() => t).vessel(f.grow, { name: "Sprouting tray" });
-    await t.db
+    const [b] = await t.db
       .insert(seedBatch)
-      .values({ vesselId: tray.id, speciesId: "capsicum-annuum", sownAt: "2026-11-02", sownCount: 4 });
+      .values({ vesselId: tray.id, speciesId: "capsicum-annuum", sownAt: "2026-11-02", sownCount: 4 })
+      .returning();
     const [p] = await t.db.insert(purchase).values({ boughtOn: "2026-11-10" }).returning();
     const [l] = await t.db
       .insert(purchaseLine)
@@ -159,6 +161,55 @@ describe("system, vessel, room and batch cards", () => {
       passed_on: { month_minor: 900, lifetime_minor: 900, plants: 0, batches: 1 },
       month_parts: [{ part: "bought", minor: 900, detail: d(["Domes"]) }],
     });
+    // The batch's own card shows what the tray passed to it.
+    expect(await money("batch", b!.id)).toMatchObject({
+      month_minor: 900,
+      lifetime_minor: 900,
+      passed_on: { month_minor: 0, lifetime_minor: 0, plants: 0, batches: 0 },
+      month_parts: [{ part: "bought", minor: 900 }],
+    });
+    // A seedling that graduates after the purchase day: the domes reach it, and still show on the batch.
+    const [grad] = await t.db
+      .insert(plant)
+      .values({
+        name: "Sprout 1",
+        speciesId: "capsicum-annuum",
+        origin: "seed",
+        originBatchId: b!.id,
+        acquiredAt: "2026-11-15",
+      })
+      .returning();
+    expect(await money("batch", b!.id)).toMatchObject({
+      month_minor: 900,
+      passed_on: { month_minor: 900, lifetime_minor: 900, plants: 1, batches: 0 },
+    });
+    expect(await money("plant", grad!.id)).toMatchObject({ month_minor: 900 });
+    expect(await money("vessel", tray.id)).toMatchObject({
+      passed_on: { month_minor: 900, plants: 1, batches: 0 },
+    });
+  });
+
+  it("this month's electricity per equipment on the card", async () => {
+    expect((await money("system", f.toteA.id)).equipment).toEqual([{ equipment_id: f.led, minor: 1030 }]);
+    const room = await money("room", f.grow);
+    expect(room.equipment.map((e) => e.equipment_id)).toEqual([f.bar, f.led]);
+    expect((await money("plant", f.monstera[0]!)).equipment).toEqual([]);
+  });
+
+  it("a fruiting species with no market price and no harvests is a freeloader; a display plant, good looks", async () => {
+    const chili = async (name: string, tracking: "full" | "display") => {
+      const [p] = await t.db
+        .insert(plant)
+        .values({ name, speciesId: "capsicum-chinense", origin: "bought", acquiredAt: "2026-11-01", tracking })
+        .returning();
+      const [pu] = await t.db.insert(purchase).values({ boughtOn: "2026-11-02" }).returning();
+      await t.db
+        .insert(purchaseLine)
+        .values({ purchaseId: pu!.id, position: 0, what: name, amountMinor: 1703, linkType: "plant", linkId: p!.id });
+      return p!.id;
+    };
+    expect((await money("plant", await chili("Chili 1", "full"))).badge).toMatchObject({ tier: "freeloader", pct: 0 });
+    expect((await money("plant", await chili("Chili 2", "display"))).badge).toMatchObject({ tier: "good_looks" });
   });
 
   it("GET /api/costs/scope: 200, unknown id 404, bad type 400", async () => {

@@ -3,16 +3,20 @@ import {
   BADGE_LINES,
   BADGE_TIERS,
   badgeLine,
+  badgePct,
   badgeTier,
+  badgeTimes,
   CostRangeQuery,
   CustomRangeError,
   currencyForLocale,
   lineKind,
   MarketPriceInputSchema,
+  PriceInputSchema,
   PurchaseLineInputSchema,
   PurchasePatchSchema,
   rangeFor,
   SplitError,
+  speciesHarvestable,
   splitShares,
 } from "../src/costs.js";
 
@@ -105,6 +109,27 @@ describe("badgeTier", () => {
   });
 });
 
+describe("badge numbers", () => {
+  it("never shows 0 % on a tier above freeloader, nor rounds up past a bound", () => {
+    expect(badgeTier(1000, 4, true)).toBe("behind");
+    expect(badgePct("behind", 0.004)).toBe(1);
+    expect(badgeTier(1000, 996, true)).toBe("almost");
+    expect(badgePct("almost", 0.996)).toBe(99);
+    expect(badgeTier(1000, 2960, true)).toBe("pays");
+    expect(badgePct("pays", 2.96)).toBe(296);
+    expect(badgeTimes(2.96)).toBe(2.9);
+    expect(badgePct("almost", 0.29)).toBe(29);
+    expect(badgePct("freeloader", 0)).toBe(0);
+    expect(badgePct("good_looks", 0)).toBe(0);
+  });
+
+  it("knows which species give a crop", () => {
+    expect(speciesHarvestable({ stages: ["seedling", "fruiting"], icon: "cactus" })).toBe(true);
+    expect(speciesHarvestable({ stages: ["growing"], icon: "herb" })).toBe(true);
+    expect(speciesHarvestable({ stages: ["growing"], icon: "foliage" })).toBe(false);
+  });
+});
+
 describe("badge lines", () => {
   it("has 2-4 lines per tier and picks stably", () => {
     for (const t of BADGE_TIERS) {
@@ -170,8 +195,26 @@ describe("MarketPriceInputSchema", () => {
 describe("PurchasePatchSchema", () => {
   it("is every field optional", () => {
     expect(PurchasePatchSchema.safeParse({}).success).toBe(true);
-    expect(PurchasePatchSchema.safeParse({ shop: "Obi" }).success).toBe(true);
+    expect(PurchasePatchSchema.safeParse({ shop: "Garden centre" }).success).toBe(true);
     expect(PurchasePatchSchema.safeParse({ lines: [] }).success).toBe(false);
+  });
+
+  it("a kept line may leave fields out (no quantity default); a new one needs what and amount", () => {
+    const kept = PurchasePatchSchema.parse({ lines: [{ id, amount_minor: 100 }] });
+    expect(kept.lines![0]).toEqual({ id, amount_minor: 100 });
+    expect(PurchasePatchSchema.safeParse({ lines: [{ what: "Pots" }] }).success).toBe(false);
+    expect(PurchasePatchSchema.safeParse({ lines: [{ what: "Pots", amount_minor: 100 }] }).success).toBe(true);
+  });
+
+  it("caps split weights and prices", () => {
+    const line = (typed: number) => ({
+      what: "Pots",
+      amount_minor: 100,
+      split: { mode: "ratio", targets: [{ type: "plant", id, typed }] },
+    });
+    expect(PurchaseLineInputSchema.safeParse(line(1e9)).success).toBe(true);
+    expect(PurchaseLineInputSchema.safeParse(line(1e9 + 1)).success).toBe(false);
+    expect(PriceInputSchema.safeParse({ amount_minor: 100_000_001 }).success).toBe(false);
   });
 });
 

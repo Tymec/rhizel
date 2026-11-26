@@ -131,7 +131,7 @@ async function seedEverything() {
   // Costs: a split line, a line linked to the product (and to a container), a receipt, prices, a harvest value, a done batch.
   const purchase = await post("/api/purchases", {
     bought_on: "2026-11-20",
-    shop: "Castorama",
+    shop: "Garden centre",
     lines: [
       {
         what: "Pots",

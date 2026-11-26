@@ -89,7 +89,7 @@ export type UseLine = z.infer<typeof UseLineSchema>;
 
 const doseByStage = z.partialRecord(z.enum(SPECIES_STAGES), z.number().min(0).max(1000));
 
-export const ProductInputSchema = z.object({
+const ProductBase = z.object({
   name,
   product_role: z.enum(PRODUCT_ROLES),
   unit: z.enum(PRODUCT_UNITS),
@@ -98,9 +98,21 @@ export const ProductInputSchema = z.object({
   dose_by_stage: doseByStage.optional(),
   notes: notes.optional(),
 });
+const priceMinor = z.number().int().min(0).max(100_000_000);
+/**
+ * The first container's price, optional: `purchase_line_id` (a general line, not linked or split yet: it becomes
+ * this product's) or `price_minor` (adds a one-line purchase for it), not both.
+ */
+export const ProductInputSchema = ProductBase.extend({
+  purchase_line_id: z.uuid().optional(),
+  price_minor: priceMinor.optional(),
+}).refine((p) => p.purchase_line_id === undefined || p.price_minor === undefined, {
+  message: "Give a purchase line or a price, not both",
+  path: ["price_minor"],
+});
 export type ProductInput = z.infer<typeof ProductInputSchema>;
 /** `size` edits the open container. `dose_by_stage` replaces the whole map. */
-export const ProductPatchSchema = ProductInputSchema.partial();
+export const ProductPatchSchema = ProductBase.partial();
 export type ProductPatch = z.infer<typeof ProductPatchSchema>;
 
 export const ProductQuerySchema = z.object({ include_archived: z.enum(["true", "false"]).optional() });
@@ -108,6 +120,7 @@ export const ProductQuerySchema = z.object({ include_archived: z.enum(["true", "
 export const PRODUCT_MESSAGES = {
   unitLocked: "This product has been used; its unit can't change between ml, g and pcs",
   hasUses: "This product has been used; archive it instead",
+  hasPurchases: "This product is on a purchase; archive it instead",
   noProduct: "No such product",
   noUsesOnReading: "A reading doesn't use products; log them on a care entry instead",
   sizeNeeded: "Give the new one's size",
@@ -119,9 +132,26 @@ export const ContainerInputSchema = z.object({
   size: z.number().positive().max(100000).optional(),
   opened_on: date.optional(),
   purchase_line_id: z.uuid().nullable().optional(),
-  price_minor: z.number().int().min(0).optional(),
+  price_minor: priceMinor.optional(),
 });
 export type ProductContainerInput = z.infer<typeof ContainerInputSchema>;
+
+/** A container's price: a line for this product with one still to open, a typed price (a new purchase), or null (none). */
+export const ContainerPriceSchema = z
+  .object({ purchase_line_id: z.uuid().nullable().optional(), price_minor: priceMinor.optional() })
+  .refine((p) => (p.purchase_line_id === undefined) !== (p.price_minor === undefined), {
+    message: "Give a purchase line or a price",
+    path: ["price_minor"],
+  });
+export type ContainerPriceInput = z.infer<typeof ContainerPriceSchema>;
+
+const BOTTLE_ROLES: readonly ProductRole[] = ["nutrient", "supplement", "ph_down", "ph_up", "sanitiser", "pest"];
+/** What one container of a product is called: by its role first (medium comes in bags), else by its unit. */
+export function containerWord(role: ProductRole, unit: ProductUnit): "bottle" | "bag" | "pack" {
+  if (role === "medium") return "bag";
+  if (BOTTLE_ROLES.includes(role)) return "bottle";
+  return unit === "pcs" ? "pack" : unit === "g" || unit === "kg" ? "bag" : "bottle";
+}
 
 const EquipmentBase = z.object({
   location_id: z.uuid(),
@@ -213,7 +243,15 @@ export const DoseQuerySchema = z.object({
   kind: z.enum(DOSE_KINDS).optional(),
 });
 
-export type ContainerView = { id: string; size: number; opened_on: string };
+/** Where a container's price came from: its purchase line (one container's share of it). */
+export type ContainerPrice = {
+  line_id: string;
+  purchase_id: string;
+  bought_on: string;
+  shop: string | null;
+  unit_minor: number;
+};
+export type ContainerView = { id: string; size: number; opened_on: string; price: ContainerPrice | null };
 export type ProductView = {
   id: string;
   name: string;

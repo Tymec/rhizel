@@ -34,19 +34,23 @@ export function apportion(xs: number[], total: number): number[] {
 }
 
 /**
- * The grower's zone and currency. With no currency set yet: the request's locale's (`locale`, from
- * Accept-Language), else the server process's.
+ * The grower's zone, currency and the locale to write money in: the request's (`locale`, from Accept-Language),
+ * else the server process's. With no currency set yet, that locale's currency.
  */
 export async function moneyContext(
   db: Executor,
   config: Config,
   locale?: string,
-): Promise<{ tz: string; currency: string }> {
+): Promise<{ tz: string; currency: string; locale: string }> {
   const s = await getSettings(db, config);
-  return {
-    tz: s.timezone,
-    currency: s.currency ?? currencyForLocale(locale ?? Intl.DateTimeFormat().resolvedOptions().locale),
-  };
+  const loc = locale ?? Intl.DateTimeFormat().resolvedOptions().locale;
+  return { tz: s.timezone, currency: s.currency ?? currencyForLocale(loc), locale: loc };
+}
+
+/** Formats minor amounts in the grower's currency and the locale moneyContext picks. */
+export async function moneyFormatter(db: Executor, config: Config, locale?: string) {
+  const { currency, locale: loc } = await moneyContext(db, config, locale);
+  return (minor: number) => formatMoney(minor, currency, loc);
 }
 
 /** "9,13 zł" in the given locale. */

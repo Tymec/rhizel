@@ -56,10 +56,10 @@ describe("MCP costs", () => {
   it("purchases: add, get, list, update, delete (asks first), each under the assistant's key", async () => {
     const p = await okCall("add_purchase", {
       bought_on: "2026-11-14",
-      shop: "Castorama",
+      shop: "Garden centre",
       lines: [{ what: "Perlite", amount_minor: 18640 }],
     });
-    expect(p).toMatchObject({ shop: "Castorama", total_minor: 18640 });
+    expect(p).toMatchObject({ shop: "Garden centre", total_minor: 18640 });
     expect(await okCall("get_purchase", { purchase_id: p.id })).toMatchObject({ id: p.id });
     const list = await okCall("list_purchases", { from: "2026-11-01", to: "2026-11-30" });
     expect(list.find((x: { id: string }) => x.id === p.id)).toMatchObject({ total_minor: 18640 });
@@ -81,7 +81,7 @@ describe("MCP costs", () => {
     } finally {
       await y.close();
     }
-    expect(prompts[0]).toMatch(/^Delete the purchase “Castorama, 14 Nov” \(.*\)\? This can't be undone\.$/);
+    expect(prompts[0]).toMatch(/^Delete the purchase “Garden centre, 14 Nov” \(.*\)\? This can't be undone\.$/);
     expect(prompts[0]).toMatch(/200/);
     expect((await call("get_purchase", { purchase_id: p.id })).isError).toBe(true);
     const rows = await actions("purchase.");
@@ -164,13 +164,75 @@ describe("MCP costs", () => {
   it("find returns a purchase by shop name", async () => {
     const p = await okCall("add_purchase", {
       bought_on: "2026-11-21",
-      shop: "Leroy Merlin",
+      shop: "DIY store",
       lines: [{ what: "Clay pebbles", amount_minor: 5000 }],
     });
-    const found = await okCall("find", { query: "leroy", kinds: ["purchase"] });
+    const found = await okCall("find", { query: "diy", kinds: ["purchase"] });
     expect(found.matches).toEqual([expect.objectContaining({ id: p.id, kind: "purchase" })]);
     const byLine = await okCall("find", { query: "pebbles", kinds: ["purchase"] });
     expect(byLine.matches[0].id).toBe(p.id);
+    // Not without asking for purchases, and never by a linked line (named after its thing).
+    expect((await okCall("find", { query: "diy" })).matches).toEqual([]);
+    const pl = await plant({ type: "site", id: (await tote(roomId)).sites[0]!.id }, { name: "Zebrina" });
+    await okCall("set_price", { type: "plant", id: pl.id, amount_minor: 900 });
+    expect((await okCall("find", { query: "zebrina" })).matches.map((m: { kind: string }) => m.kind)).toEqual([
+      "plant",
+    ]);
+    expect((await okCall("find", { query: "zebrina", kinds: ["purchase"] })).matches).toEqual([]);
+  });
+
+  it("delete_equipment and delete_packet say the price goes too", async () => {
+    const e = await ok("POST", "/api/equipment", { location_id: roomId, kind: "light", name: "Panel" }, 201);
+    await okCall("set_price", { type: "equipment", id: e.id, amount_minor: 8900 });
+    const prompts: string[] = [];
+    const y = await yesClient(prompts);
+    const pk = await ok("POST", "/api/packets", { species_id: "capsicum-annuum", count_kind: "unknown" }, 201);
+    await okCall("set_price", { type: "packet", id: pk.id, amount_minor: 1099 });
+    try {
+      await okCall("delete_equipment", { equipment_id: e.id }, y);
+      await okCall("delete_packet", { packet_id: pk.id }, y);
+    } finally {
+      await y.close();
+    }
+    expect(prompts[0]).toMatch(
+      /^Delete the equipment “Panel” and its price \(.*89[,.]00.*\)\? This can't be undone\.$/,
+    );
+    expect(prompts[1]).toMatch(/” and its price \(.*10[,.]99.*\)\? This can't be undone\.$/);
+  });
+
+  it("set_container_price and list_unopened price the bottle on the shelf", async () => {
+    const prod = await okCall("add_product", {
+      name: "Grow",
+      product_role: "nutrient",
+      unit: "l",
+      size: 1,
+      price_minor: 3000,
+    });
+    expect(prod.container.price).toMatchObject({ unit_minor: 3000 });
+    const p = await okCall("add_purchase", {
+      bought_on: "2026-11-01",
+      lines: [{ what: "Grow", amount_minor: 5000, quantity: 2, link: { type: "product", id: prod.id } }],
+    });
+    const open = await okCall("list_unopened", { product_id: prod.id });
+    expect(open).toEqual([expect.objectContaining({ line_id: p.lines[0].id, left: 2, unit_minor: 2500 })]);
+    const set = await okCall("set_container_price", {
+      product_id: prod.id,
+      container_id: prod.container.id,
+      purchase_line_id: p.lines[0].id,
+    });
+    expect(set.container.price).toMatchObject({ line_id: p.lines[0].id, unit_minor: 2500 });
+    expect(
+      (
+        await okCall("set_container_price", {
+          product_id: prod.id,
+          container_id: prod.container.id,
+          purchase_line_id: null,
+        })
+      ).container.price,
+    ).toBeNull();
+    expect(await call("set_container_price", { product_id: prod.id, container_id: prod.container.id })).toMatchObject({
+      isError: true,
+    });
   });
 
   it("open_new_container takes a price", async () => {

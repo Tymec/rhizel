@@ -73,10 +73,10 @@ export const costsRoutes: FastifyPluginAsyncZod = async (app) => {
   );
   app.get("/api/purchases/:id", { schema: { params: IdParams } }, async (req) => getPurchase(db, req.params.id));
   app.post("/api/purchases", { schema: { body: PurchaseInputSchema } }, async (req, reply) =>
-    reply.code(201).send(await createPurchase(db, req.body)),
+    reply.code(201).send(await createPurchase(db, req.body, await today())),
   );
   app.patch("/api/purchases/:id", { schema: { params: IdParams, body: PurchasePatchSchema } }, async (req) =>
-    patchPurchase(db, req.params.id, req.body),
+    patchPurchase(db, req.params.id, req.body, await today()),
   );
   app.delete("/api/purchases/:id", { schema: { params: IdParams } }, async (req) =>
     deletePurchase(db, app.config.photoDir, req.params.id),

@@ -13,9 +13,9 @@ import { z } from "zod";
 import { inGroup } from "../../activity/context.js";
 import { assertScope, deleteMaintenance, deleteReading } from "../../care/logs.js";
 import { recheckReadings, reopenTaskFor } from "../../care/tasks.js";
-import { formatMoney, moneyContext } from "../../costs/money.js";
+import { moneyFormatter } from "../../costs/money.js";
 import { deleteEnergyPrice, deleteMarketPrice } from "../../costs/prices.js";
-import { deletePurchase, getPurchase } from "../../costs/purchases.js";
+import { deletePurchase, getPurchase, priceOf } from "../../costs/purchases.js";
 import type { Executor } from "../../db/client.js";
 import {
   energyPrice,
@@ -86,6 +86,12 @@ async function confirmWithGrower(server: McpServer, extra: Extra, message: strin
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 export function registerConfirmedTools(server: McpServer, { db, config }: McpDeps): void {
+  /** " and its price (89,00 zł)" when the thing has a price that goes with it. */
+  const withPrice = async (type: "packet" | "equipment", id: string) => {
+    const price = await priceOf(db, { type, id });
+    return price ? ` and its price (${(await moneyFormatter(db, config))(price.amount_minor)})` : "";
+  };
+
   const day = async (d: Date) => {
     const tz = await timezoneFor(db, config);
     const [, m, dd] = new Intl.DateTimeFormat("en-CA", { timeZone: tz }).format(d).split("-");
@@ -307,7 +313,7 @@ export function registerConfirmedTools(server: McpServer, { db, config }: McpDep
         if (!p) throw new NotFoundError("No such packet");
         const [s] = await db.select({ data: species.data }).from(species).where(eq(species.id, p.speciesId));
         const name = p.cultivar ?? (s?.data as { names: { common: string } } | undefined)?.names.common ?? "";
-        return `Delete the seed packet “${name}”? This can't be undone.`;
+        return `Delete the seed packet “${name}”${await withPrice("packet", packet_id)}? This can't be undone.`;
       },
       ({ packet_id }) => deletePacket(db, config.photoDir, packet_id),
     ),
@@ -343,7 +349,7 @@ export function registerConfirmedTools(server: McpServer, { db, config }: McpDep
       async ({ equipment_id }: { equipment_id: string }) => {
         const [e] = await db.select({ name: equipment.name }).from(equipment).where(eq(equipment.id, equipment_id));
         if (!e) throw new NotFoundError("No such equipment");
-        return `Delete the equipment “${e.name}”? This can't be undone.`;
+        return `Delete the equipment “${e.name}”${await withPrice("equipment", equipment_id)}? This can't be undone.`;
       },
       ({ equipment_id }) => deleteEquipment(db, config.photoDir, equipment_id),
     ),
@@ -473,8 +479,7 @@ export function registerConfirmedTools(server: McpServer, { db, config }: McpDep
     guarded(
       async ({ purchase_id }: { purchase_id: string }) => {
         const p = await getPurchase(db, purchase_id);
-        const { currency } = await moneyContext(db, config);
-        const total = formatMoney(p.total_minor, currency, Intl.DateTimeFormat().resolvedOptions().locale);
+        const total = (await moneyFormatter(db, config))(p.total_minor);
         const label = [p.shop, await dateText(p.bought_on)].filter(Boolean).join(", ");
         return `Delete the purchase “${label}” (${total})? This can't be undone.`;
       },

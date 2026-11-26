@@ -150,6 +150,14 @@ export class Occupancy {
     return (this.plantsByBatch.get(batchId) ?? []).filter((id) => !this.endedBy(id, day));
   }
 
+  /**
+   * The seedlings of a batch still on its tray on `day`: graduates acquired after that day (one acquired on the day
+   * has left the tray). A vessel's dated costs reach only these.
+   */
+  seedlingsOf(batchId: string, day: string): string[] {
+    return (this.plantsByBatch.get(batchId) ?? []).filter((id) => (this.acquiredOn.get(id) ?? "") > day);
+  }
+
   occupants(target: { type: "system" | "vessel"; id: string }, day: string): { plants: string[]; batches: string[] } {
     return {
       plants: this.plantsIn(target, day),

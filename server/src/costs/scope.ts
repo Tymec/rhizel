@@ -1,6 +1,8 @@
 import {
   badgeLine,
+  badgePct,
   badgeTier,
+  badgeTimes,
   COST_PARTS,
   type CostPart,
   type PartDetail,
@@ -8,6 +10,8 @@ import {
   type ScopeMoney,
   type ScopePart,
   type ScopeQuery,
+  type Species,
+  speciesHarvestable,
   todayIn,
 } from "@rhizel/shared";
 import { eq, inArray } from "drizzle-orm";
@@ -23,6 +27,7 @@ import {
   productUse,
   purchaseLine,
   seedBatch,
+  species,
   system,
   vessel,
 } from "../db/schema.js";
@@ -137,12 +142,13 @@ async function plantSide(db: Executor, tz: string, id: string) {
     .select({ name: plant.name, speciesId: plant.speciesId, acquiredAt: plant.acquiredAt, tracking: plant.tracking })
     .from(plant)
     .where(eq(plant.id, id));
-  const [harvests, prices] = await Promise.all([
+  const [harvests, prices, [sp]] = await Promise.all([
     db.select().from(harvest).where(eq(harvest.plantId, id)),
     db
       .select({ from_on: marketPrice.fromOn, per_kg: marketPrice.perKg, per_piece: marketPrice.perPiece })
       .from(marketPrice)
       .where(eq(marketPrice.speciesId, p!.speciesId)),
+    db.select({ data: species.data }).from(species).where(eq(species.id, p!.speciesId)),
   ]);
   const gaveBack = sumOf(
     harvests.map(
@@ -153,14 +159,18 @@ async function plantSide(db: Executor, tz: string, id: string) {
         ).minor ?? 0,
     ),
   );
-  const canHarvest = (prices.length > 0 || harvests.length > 0) && p!.tracking !== "display";
+  // Paid in good looks only when there is nothing to harvest: a display plant, or a species that gives no crop.
+  const crop = sp ? speciesHarvestable(sp.data as Species) : false;
+  const canHarvest = p!.tracking !== "display" && (crop || prices.length > 0 || harvests.length > 0);
   return { plant: p!, gaveBack, canHarvest };
 }
 
 /**
- * A money card. Plant: what reached it (month and lifetime), its parts, what it gave back and the badge. System,
- * vessel and batch: everything that landed on it first, and how much of that passed on to plants. Room: everything
- * attributed inside it. `today` is the grower's today; `locale` formats the badge line's amounts.
+ * A money card. Plant: what reached it (month and lifetime), its parts, what it gave back and the badge. System and
+ * vessel: everything that landed on it first, and how much of that passed on to plants (and growing batches). Batch:
+ * what landed on it (its seeds, its shares) and what a vessel passed to it, and how much went on to its plants.
+ * Room: everything attributed inside it. `equipment` is this month's electricity per equipment in the card.
+ * `today` is the grower's today; `locale` formats the badge line's amounts (default: the server's).
  */
 export async function scopeMoney(
   db: Executor,
@@ -170,12 +180,18 @@ export async function scopeMoney(
   opts: { locale?: string } = {},
 ): Promise<ScopeMoney> {
   await assertExists(db, scope);
-  const { tz, currency } = await moneyContext(db, config, opts.locale);
+  const { tz, currency, locale } = await moneyContext(db, config, opts.locale);
   const monthFrom = rangeFor("this_month", today).from!;
   const { occ, atoms } = await lifetimeAtoms(db, tz, today);
   const same = (l: { type: string; id: string | null }) => l.type === scope.type && l.id === scope.id;
   const mine = atoms.filter((a) =>
-    scope.type === "plant" ? same(a.final) : scope.type === "room" ? a.room_id === scope.id : same(a.first),
+    scope.type === "plant"
+      ? same(a.final)
+      : scope.type === "room"
+        ? a.room_id === scope.id
+        : scope.type === "batch"
+          ? same(a.first) || same(a.final) || a.via_batch === scope.id
+          : same(a.first),
   );
   const inMonth = (a: Atom) => a.day >= monthFrom;
   const lifetime = roundMinor(sumOf(mine.map((a) => a.minor)));
@@ -199,7 +215,26 @@ export async function scopeMoney(
   const parts = partsOf(mine, lifetime);
   const monthParts = partsOf(mine.filter(inMonth), month);
 
+  // This month's electricity per equipment, biggest first.
+  const energy = new Map<string, number>();
+  for (const a of mine)
+    if (a.source === "energy" && inMonth(a) && a.ref.equipment_id)
+      energy.set(a.ref.equipment_id, (energy.get(a.ref.equipment_id) ?? 0) + a.minor);
+  const equipmentMonth = [...energy]
+    .map(([equipment_id, minor]) => ({ equipment_id, minor: roundMinor(minor) }))
+    .filter((e) => e.minor > 0)
+    .sort((a, b) => b.minor - a.minor || a.equipment_id.localeCompare(b.equipment_id));
+
   let passedOn: ScopeMoney["passed_on"] = null;
+  if (scope.type === "batch") {
+    const passed = mine.filter((a) => a.final.type === "plant");
+    passedOn = {
+      month_minor: roundMinor(sumOf(passed.filter(inMonth).map((a) => a.minor))),
+      lifetime_minor: roundMinor(sumOf(passed.map((a) => a.minor))),
+      plants: new Set(passed.filter(inMonth).map((a) => a.final.id)).size,
+      batches: 0,
+    };
+  }
   if (scope.type === "system" || scope.type === "vessel") {
     const passed = mine.filter(
       (a) => a.final.type === "plant" || (scope.type === "vessel" && a.final.type === "batch"),
@@ -223,17 +258,17 @@ export async function scopeMoney(
       month_parts: monthParts,
       since: earliest,
       badge: null,
+      equipment: equipmentMonth,
     };
 
   const { plant: p, gaveBack, canHarvest } = await plantSide(db, tz, scope.id);
   const tier = badgeTier(lifetime, gaveBack, canHarvest);
-  const locale = opts.locale ?? "en";
   const fmt = (minor: number) => formatMoney(minor, currency, locale);
   const ratio = lifetime > 0 ? gaveBack / lifetime : 0;
   const vars = {
     name: p.name,
     owed: fmt(Math.max(0, lifetime - gaveBack)),
-    times: new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(ratio),
+    times: new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(badgeTimes(ratio)),
     cost: fmt(lifetime),
   };
   return {
@@ -244,7 +279,8 @@ export async function scopeMoney(
     parts,
     month_parts: monthParts,
     since: p.acquiredAt,
-    badge: tier ? { tier, pct: Math.round(ratio * 100), line: badgeLine(tier, scope.id, vars) } : null,
+    badge: tier ? { tier, pct: badgePct(tier, ratio), line: badgeLine(tier, scope.id, vars) } : null,
+    equipment: equipmentMonth,
   };
 }
 

@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { costSummary } from "../src/costs/summary.js";
-import { purchase, purchaseLine, purchaseShare, setting } from "../src/db/schema.js";
+import { energyPrice, equipment, purchase, purchaseLine, purchaseShare, setting } from "../src/db/schema.js";
 import { buildFixture, type Fixture, NOW } from "./costsFixture.js";
 import { makeTestApp, type TestApp } from "./helpers.js";
 
@@ -94,6 +94,41 @@ describe("costSummary", () => {
     const s = await costSummary(t.db, t.app.config, { from: "2026-08-01", to: "2026-08-31" }, { now: NOW });
     expect(s.kwh_price).toBeNull();
     expect(Number.isFinite(s.spent_minor)).toBe(true);
+  });
+});
+
+describe("back-dated kWh price", () => {
+  it("a second price from last month changes last month's electricity, not the month before", async () => {
+    const oct = { from: "2026-10-01", to: "2026-10-31" };
+    const sep = { from: "2026-09-01", to: "2026-09-30" };
+    const elec = async (r: { from: string; to: string }) =>
+      (await costSummary(t.db, t.app.config, r, { now: NOW })).electricity_minor;
+    // A pump running since September: 100 W x 10 h = 1 kWh a day.
+    const [pump] = await t.db
+      .insert(equipment)
+      .values({
+        locationId: f.grow,
+        kind: "pump",
+        name: "Old pump",
+        inUseSince: "2026-09-01",
+        watts: 100,
+        hoursPerDay: 10,
+      })
+      .returning();
+    const [sepPrice] = await t.db.insert(energyPrice).values({ fromOn: "2026-09-01", perKwh: 1 }).returning();
+    let late: { id: string } | undefined;
+    try {
+      expect(await elec(sep)).toBe(3000);
+      expect(await elec(oct)).toBe(3410);
+      // Set later, back-dated to the middle of last month.
+      [late] = await t.db.insert(energyPrice).values({ fromOn: "2026-10-15", perKwh: 2 }).returning();
+      expect(await elec(sep)).toBe(3000);
+      expect(await elec(oct)).toBe(14 * 110 + 17 * 200);
+    } finally {
+      if (late) await t.db.delete(energyPrice).where(eq(energyPrice.id, late.id));
+      await t.db.delete(energyPrice).where(eq(energyPrice.id, sepPrice!.id));
+      await t.db.delete(equipment).where(eq(equipment.id, pump!.id));
+    }
   });
 });
 

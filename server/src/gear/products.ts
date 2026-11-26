@@ -1,6 +1,9 @@
 import {
   type CareKind,
+  type ContainerPrice,
+  type ContainerPriceInput,
   type ContainerView,
+  containerWord,
   PRODUCT_MESSAGES,
   PRODUCT_ROLES,
   type ProductContainerInput,
@@ -26,7 +29,7 @@ import { defaultTimezone } from "../config.js";
 import { useTargetNames } from "../costs/names.js";
 import { createLinePurchase, unopenedLines } from "../costs/purchases.js";
 import type { Db, Executor } from "../db/client.js";
-import { maintenance, product, productContainer, productUse } from "../db/schema.js";
+import { maintenance, product, productContainer, productUse, purchase, purchaseLine } from "../db/schema.js";
 import { ConflictError, HttpError, NotFoundError } from "../errors.js";
 import { timezoneFor } from "../settings/service.js";
 
@@ -50,7 +53,46 @@ export async function openContainerAt(tx: Executor, productId: string, day: stri
   return open;
 }
 
-const containerView = (c: ContainerRow): ContainerView => ({ id: c.id, size: c.size, opened_on: c.openedOn });
+/** Containers' prices: their line's share (amount / quantity), when the line is for that very product. */
+async function containerPrices(tx: Executor, rows: ContainerRow[]): Promise<Map<string, ContainerPrice>> {
+  const lineIds = [...new Set(rows.flatMap((c) => (c.purchaseLineId ? [c.purchaseLineId] : [])))];
+  if (lineIds.length === 0) return new Map();
+  const lines = await tx
+    .select({
+      id: purchaseLine.id,
+      amount: purchaseLine.amountMinor,
+      quantity: purchaseLine.quantity,
+      linkType: purchaseLine.linkType,
+      linkId: purchaseLine.linkId,
+      purchaseId: purchase.id,
+      boughtOn: purchase.boughtOn,
+      shop: purchase.shop,
+    })
+    .from(purchaseLine)
+    .innerJoin(purchase, eq(purchase.id, purchaseLine.purchaseId))
+    .where(inArray(purchaseLine.id, lineIds));
+  const byId = new Map(lines.map((l) => [l.id, l]));
+  const out = new Map<string, ContainerPrice>();
+  for (const c of rows) {
+    const l = c.purchaseLineId ? byId.get(c.purchaseLineId) : undefined;
+    if (l?.linkType !== "product" || l.linkId !== c.productId) continue;
+    out.set(c.id, {
+      line_id: l.id,
+      purchase_id: l.purchaseId,
+      bought_on: l.boughtOn,
+      shop: l.shop,
+      unit_minor: Math.round(l.amount / l.quantity),
+    });
+  }
+  return out;
+}
+
+const containerView = (c: ContainerRow, prices: Map<string, ContainerPrice>): ContainerView => ({
+  id: c.id,
+  size: c.size,
+  opened_on: c.openedOn,
+  price: prices.get(c.id) ?? null,
+});
 
 /**
  * Views for product rows in a fixed number of queries (containers, then use sums). A product with no container (only
@@ -86,6 +128,7 @@ async function productViews(tx: Executor, rows: ProductRow[], today: string): Pr
     )
     .groupBy(productUse.containerId);
   const usedBy = new Map(sums.map((s) => [s.containerId, s.used]));
+  const prices = await containerPrices(tx, [...open.values()]);
   return rows.map((r) => {
     const c = open.get(r.id);
     const unit = r.unit as ProductUnit;
@@ -100,7 +143,7 @@ async function productViews(tx: Executor, rows: ProductRow[], today: string): Pr
       notes: r.notes,
       archived_at: r.archivedAt?.toISOString() ?? null,
       created_at: r.createdAt.toISOString(),
-      container: c ? containerView(c) : null,
+      container: c ? containerView(c, prices) : null,
       used_small: used,
       left_pct: c ? roundLeft(percentLeft(c.size, unit, used)) : null,
       left_pcs: c && unit === "pcs" ? Math.max(0, Math.round(c.size - used)) : null,
@@ -180,9 +223,10 @@ export async function getProduct(db: Db, id: string, today: string): Promise<Pro
     .where(eq(productUse.productId, id))
     .orderBy(desc(productUse.time), desc(productUse.createdAt))
     .limit(20);
+  const prices = await containerPrices(db, containers);
   return {
     ...(await one(db, row, today)),
-    containers: containers.map(containerView),
+    containers: containers.map((c) => containerView(c, prices)),
     recent_uses: await useViews(db, uses),
   };
 }
@@ -210,11 +254,40 @@ export async function createProduct(db: Db, input: ProductInput, today: string):
         notes: input.notes || null,
       })
       .returning();
-    await tx.insert(productContainer).values({ productId: row!.id, size: input.size, openedOn: today });
+    let lineId: string | null = null;
+    if (input.purchase_line_id) {
+      // A general line from a purchase made before the product existed: it becomes this product's.
+      const [line] = await tx
+        .select()
+        .from(purchaseLine)
+        .where(eq(purchaseLine.id, input.purchase_line_id))
+        .for("update");
+      if (!line || line.linkType || line.splitMode)
+        throw new HttpError(400, "invalid_input", "That purchase line is already linked or split");
+      await tx.update(purchaseLine).set({ linkType: "product", linkId: row!.id }).where(eq(purchaseLine.id, line.id));
+      lineId = line.id;
+    } else if (input.price_minor !== undefined) {
+      lineId = (
+        await createLinePurchase(tx, {
+          boughtOn: today,
+          what: row!.name,
+          amountMinor: input.price_minor,
+          link: { type: "product", id: row!.id },
+        })
+      ).line.id;
+    }
+    await tx
+      .insert(productContainer)
+      .values({ productId: row!.id, size: input.size, openedOn: today, purchaseLineId: lineId });
     await record(tx, {
       action: "product.create",
       ...target(row!),
-      data: { product_role: row!.productRole, unit: row!.unit, size: input.size },
+      data: {
+        product_role: row!.productRole,
+        unit: row!.unit,
+        size: input.size,
+        ...(lineId && { purchase_line_id: lineId }),
+      },
     });
     return one(tx, row!, today);
   });
@@ -334,6 +407,60 @@ export async function openContainer(
   });
 }
 
+/**
+ * Sets or changes a container's price: a line for this product with one still to open (the checks a new container
+ * gets), a typed price (a one-line purchase on the day it was opened), or null for none.
+ */
+export async function setContainerPrice(
+  db: Db,
+  id: string,
+  containerId: string,
+  input: ContainerPriceInput,
+  today: string,
+): Promise<ProductView> {
+  return db.transaction(async (tx) => {
+    const row = await lockProduct(tx, id);
+    const [c] = await tx
+      .select()
+      .from(productContainer)
+      .where(and(eq(productContainer.id, containerId), eq(productContainer.productId, id)))
+      .for("update");
+    if (!c)
+      throw new NotFoundError(`No such ${containerWord(row.productRole as ProductRole, row.unit as ProductUnit)}`);
+    const before = (await containerPrices(tx, [c])).get(c.id)?.unit_minor ?? null;
+    let lineId: string | null;
+    if (input.price_minor !== undefined) {
+      lineId = (
+        await createLinePurchase(tx, {
+          boughtOn: c.openedOn,
+          what: row.name,
+          amountMinor: input.price_minor,
+          link: { type: "product", id },
+        })
+      ).line.id;
+    } else if (input.purchase_line_id) {
+      lineId = input.purchase_line_id;
+      if (lineId !== c.purchaseLineId && !(await unopenedLines(tx, id)).some((l) => l.line_id === lineId))
+        throw new HttpError(400, "invalid_input", "That purchase has nothing left to open for this product");
+    } else {
+      lineId = null;
+    }
+    if (lineId === c.purchaseLineId) return one(tx, row, today);
+    const [fresh] = await tx
+      .update(productContainer)
+      .set({ purchaseLineId: lineId })
+      .where(eq(productContainer.id, c.id))
+      .returning();
+    const after = (await containerPrices(tx, [fresh!])).get(c.id)?.unit_minor ?? null;
+    await record(tx, {
+      action: "product.update",
+      ...target(row),
+      data: { changes: { price: [before, after] }, opened_on: c.openedOn },
+    });
+    return one(tx, row, today);
+  });
+}
+
 /** Uses on or after a back-dated container's day move to it from the container open before it. */
 async function repointUses(tx: Executor, productId: string, fresh: ContainerRow) {
   const containers = await tx.select().from(productContainer).where(eq(productContainer.productId, productId));
@@ -383,6 +510,12 @@ export async function deleteProduct(db: Db, id: string): Promise<{ deleted: true
   return db.transaction(async (tx) => {
     const row = await lockProduct(tx, id);
     if (await hasUses(tx, id)) throw new ConflictError(PRODUCT_MESSAGES.hasUses);
+    const [bought] = await tx
+      .select({ id: purchaseLine.id })
+      .from(purchaseLine)
+      .where(and(eq(purchaseLine.linkType, "product"), eq(purchaseLine.linkId, id)))
+      .limit(1);
+    if (bought) throw new ConflictError(PRODUCT_MESSAGES.hasPurchases);
     await tx.delete(product).where(eq(product.id, id));
     await record(tx, { action: "product.delete", ...target(row) });
     return { deleted: true };

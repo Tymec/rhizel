@@ -31,6 +31,8 @@ export const FIND_KINDS = [
   "purchase",
 ] as const;
 export type FindKind = (typeof FIND_KINDS)[number];
+/** Searched when no kinds are given: purchases only on request (every priced thing would have a purchase twin). */
+export const DEFAULT_FIND_KINDS = FIND_KINDS.filter((k) => k !== "purchase");
 
 export type FindMatch = {
   id: string;
@@ -192,16 +194,24 @@ async function candidates(db: Executor, kinds: Set<FindKind>): Promise<Candidate
       });
   }
   if (kinds.has("purchase")) {
-    const lines = await db.select({ purchaseId: purchaseLine.purchaseId, what: purchaseLine.what }).from(purchaseLine);
+    const lines = await db
+      .select({ purchaseId: purchaseLine.purchaseId, what: purchaseLine.what, linkType: purchaseLine.linkType })
+      .from(purchaseLine)
+      .orderBy(purchaseLine.position);
     const whats = new Map<string, string[]>();
-    for (const l of lines) whats.set(l.purchaseId, [...(whats.get(l.purchaseId) ?? []), l.what]);
+    const unlinked = new Map<string, string[]>();
+    for (const l of lines) {
+      whats.set(l.purchaseId, [...(whats.get(l.purchaseId) ?? []), l.what]);
+      // A linked line is named after its thing: matching it would only find the thing again.
+      if (!l.linkType) unlinked.set(l.purchaseId, [...(unlinked.get(l.purchaseId) ?? []), l.what]);
+    }
     for (const p of await db.select().from(purchase))
       out.push({
         id: p.id,
         kind: "purchase",
         name: [p.shop, p.boughtOn].filter(Boolean).join(", "),
         where: (whats.get(p.id) ?? []).slice(0, 3).join(", "),
-        names: [p.shop ?? "", ...(whats.get(p.id) ?? [])],
+        names: [p.shop ?? "", ...(unlinked.get(p.id) ?? [])],
       });
   }
   if (kinds.has("species")) {
@@ -232,7 +242,7 @@ export async function findEntities(
   const q = normalize(query);
   if (!q) return [];
   const limit = opts.limit ?? 10;
-  const scored = (await candidates(db, new Set(opts.kinds?.length ? opts.kinds : FIND_KINDS)))
+  const scored = (await candidates(db, new Set(opts.kinds?.length ? opts.kinds : DEFAULT_FIND_KINDS)))
     .map((c) => ({ c, s: Math.max(...c.names.map((n) => score(q, n))) - (c.status ? 1 : 0) }))
     .filter((x) => x.s > 0)
     .sort((a, b) => b.s - a.s || a.c.name.localeCompare(b.c.name));

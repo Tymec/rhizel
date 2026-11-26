@@ -44,7 +44,7 @@ const SUMMARY = {
     {
       id: "p1",
       bought_on: "2026-11-14",
-      shop: "Castorama",
+      shop: "Garden centre",
       total_minor: 18640,
       lines: 6,
       summary: "Monstera A, B, C · Shelf",
@@ -73,7 +73,7 @@ describe("Costs", () => {
     expect(kinds[1]).toContain("Other");
     expect(kinds[3]).toContain("Plants & seeds");
     expect(screen.getByText(/Not counted: Tower pump \(watts missing\)/)).toBeInTheDocument();
-    expect(screen.getByText("Castorama")).toBeInTheDocument();
+    expect(screen.getByText("Garden centre")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Add watts" })).toHaveAttribute("href", "/places/r1");
   });
 
@@ -174,7 +174,7 @@ describe("Costs", () => {
     await screen.findByText("441,76 zł");
     await userEvent.click(screen.getByRole("button", { name: "Add purchase" }));
     expect(router.state.location.search).toContain("purchase=new");
-    await userEvent.click(screen.getByText("Castorama"));
+    await userEvent.click(screen.getByText("Garden centre"));
     expect(router.state.location.search).toContain("purchase=p1");
   });
 });

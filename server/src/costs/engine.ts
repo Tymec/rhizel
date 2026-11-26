@@ -60,29 +60,33 @@ export type Atom = {
   ref: AtomRef;
   /** Energy atoms only: this atom's share of the day's kWh (counted even when the day has no price). */
   kwh?: number;
+  /** The batch a vessel's cost passed through on its way (to the batch itself, or on to its seedlings). */
+  via_batch?: string;
 };
 /** A cost on its first landing, before it passes on. */
-export type Cost = Omit<Atom, "final">;
+export type Cost = Omit<Atom, "final" | "via_batch">;
 export type Range = { from: string | null; to: string };
 
 // ------------------------------------------------------------------------------- pass-on (pure)
 
 /**
  * Where a cost on `first` ends up on `day`, as fractions that sum to 1. Systems pass to the plants in them at
- * noon; vessels to their plants and growing batches (evenly per plant or batch), each batch on to its plants;
- * a batch to its plants. Nobody there: it stays.
+ * noon; vessels to their plants and growing batches (evenly per plant or batch), each batch on to the seedlings
+ * still on the tray that day (graduates acquired after it; none: it stays on the batch); a cost on a batch itself
+ * (its seeds) to every plant that came out of it. Nobody there: it stays. `via` names the batch a vessel's cost
+ * passed through.
  */
-export function passOn(occ: Occupancy, first: Landing, day: string): { to: Landing; share: number }[] {
+export function passOn(occ: Occupancy, first: Landing, day: string): { to: Landing; share: number; via?: string }[] {
   const stay = [{ to: first, share: 1 }];
   if (first.id === null) return stay;
-  const ofBatch = (batchId: string, share: number) => {
-    const plants = occ.plantsOf(batchId, day);
-    if (plants.length === 0) return [{ to: { type: "batch", id: batchId } as Landing, share }];
-    return plants.map((id) => ({ to: { type: "plant", id } as Landing, share: share / plants.length }));
+  const toPlants = (plants: string[], batchId: string, share: number, via: boolean) => {
+    const v = via ? { via: batchId } : {};
+    if (plants.length === 0) return [{ to: { type: "batch", id: batchId } as Landing, share, ...v }];
+    return plants.map((id) => ({ to: { type: "plant", id } as Landing, share: share / plants.length, ...v }));
   };
   switch (first.type) {
     case "batch":
-      return ofBatch(first.id, 1);
+      return toPlants(occ.plantsOf(first.id, day), first.id, 1, false);
     case "system":
     case "vessel": {
       const { plants, batches } = occ.occupants({ type: first.type, id: first.id }, day);
@@ -90,7 +94,7 @@ export function passOn(occ: Occupancy, first: Landing, day: string): { to: Landi
       if (n === 0) return stay;
       return [
         ...plants.map((id) => ({ to: { type: "plant", id } as Landing, share: 1 / n })),
-        ...batches.flatMap((id) => ofBatch(id, 1 / n)),
+        ...batches.flatMap((id) => toPlants(occ.seedlingsOf(id, day), id, 1 / n, true)),
       ];
     }
     default:
@@ -100,11 +104,12 @@ export function passOn(occ: Occupancy, first: Landing, day: string): { to: Landi
 
 /** A cost split into its atoms. */
 export function spread(occ: Occupancy, cost: Cost): Atom[] {
-  return passOn(occ, cost.first, cost.day).map(({ to, share }) => ({
+  return passOn(occ, cost.first, cost.day).map(({ to, share, via }) => ({
     ...cost,
     minor: cost.minor * share,
     ...(cost.kwh === undefined ? {} : { kwh: cost.kwh * share }),
     final: to,
+    ...(via ? { via_batch: via } : {}),
   }));
 }
 

@@ -1,5 +1,6 @@
 import {
   ContainerInputSchema,
+  ContainerPriceSchema,
   DoseQuerySchema,
   EquipmentInputSchema,
   EquipmentPatchSchema,
@@ -33,10 +34,12 @@ import {
   openContainer,
   patchProduct,
   restoreProduct,
+  setContainerPrice,
 } from "./products.js";
 import { deleteUse, listUses, logUse, setLogUses } from "./uses.js";
 
 const IdParams = z.object({ id: z.uuid() });
+const ContainerParams = z.object({ id: z.uuid(), cid: z.uuid() });
 
 export const gearRoutes: FastifyPluginAsyncZod = async (app) => {
   const { db } = app;
@@ -56,6 +59,11 @@ export const gearRoutes: FastifyPluginAsyncZod = async (app) => {
   );
   app.post("/api/products/:id/containers", { schema: { params: IdParams, body: ContainerInputSchema } }, async (req) =>
     openContainer(db, req.params.id, req.body, await today()),
+  );
+  app.patch(
+    "/api/products/:id/containers/:cid",
+    { schema: { params: ContainerParams, body: ContainerPriceSchema } },
+    async (req) => setContainerPrice(db, req.params.id, req.params.cid, req.body, await today()),
   );
   app.post("/api/products/:id/archive", { schema: { params: IdParams } }, async (req) =>
     archiveProduct(db, req.params.id, await today()),

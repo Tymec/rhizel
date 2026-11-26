@@ -114,7 +114,6 @@ export const ACTIVITY_ACTIONS = [
   "purchase.create",
   "purchase.update",
   "purchase.delete",
-  "price.set",
   "energy_price.set",
   "energy_price.delete",
   "market_price.set",

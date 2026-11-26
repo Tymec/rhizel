@@ -14,7 +14,7 @@ import {
   todayIn,
 } from "@rhizel/shared";
 import { z } from "zod";
-import { formatMoney, moneyContext } from "../../costs/money.js";
+import { moneyFormatter } from "../../costs/money.js";
 import { listEnergyPrices, listMarketPrices, setEnergyPrice, setMarketPrice } from "../../costs/prices.js";
 import { createPurchase, getPurchase, listPurchases, patchPurchase, setPrice } from "../../costs/purchases.js";
 import { scopeMoney } from "../../costs/scope.js";
@@ -34,18 +34,14 @@ const MONEY =
 /** Money in the app's currency, written the way the grower reads it. */
 export function registerCostsTools(server: McpServer, { db, config }: McpDeps): void {
   const today = async () => todayIn(await timezoneFor(db, config));
-  /** Formats minor amounts like the app; MCP has no Accept-Language, so the setting, else the process locale. */
-  const money = async () => {
-    const { currency } = await moneyContext(db, config);
-    const locale = Intl.DateTimeFormat().resolvedOptions().locale;
-    return (minor: number) => formatMoney(minor, currency, locale);
-  };
+  /** Formats minor amounts like the app; MCP has no Accept-Language, so the process locale. */
+  const money = () => moneyFormatter(db, config);
 
   server.registerTool(
     "get_costs",
     {
       title: "Get costs",
-      description: `What the grow cost: spent, bought, electricity, value grown, by kind and by room, in a date range (preset, default this_month; or from and to as YYYY-MM-DD). With scope_type and scope_id (plant, system, vessel, room or batch) it returns that thing's money card instead: this month, lifetime, parts, and for a plant what it gave back. Amounts come as numbers in minor units and as formatted text in the app's currency.`,
+      description: `What the grow cost: spent, bought, electricity, value grown, by kind and by room, in a date range (preset, default this_month; or from and to as YYYY-MM-DD). With scope_type and scope_id (plant, system, vessel, room or batch) it returns that thing's money card instead: this month, lifetime, parts (all time) and month_parts (this month), each part with its detail (names: the top equipment, products or purchase lines; via: the system or vessel it all came through; batches[].plants: the plants that came out of that batch), passed_on (what went on to plants), equipment (this month's electricity per equipment), and for a plant what it gave back and its badge. Amounts come as numbers in minor units and as formatted text in the app's currency.`,
       inputSchema: {
         preset: z.enum(RANGE_PRESETS).optional(),
         from: z.iso.date().optional(),
@@ -172,29 +168,30 @@ export function registerCostsTools(server: McpServer, { db, config }: McpDeps): 
     "add_purchase",
     {
       title: "Add purchase",
-      description: `A shop trip: bought_on (YYYY-MM-DD), optional shop and note, and lines [{what, amount_minor, quantity?, link?, split?}]. A line is general spending, or linked to a packet, equipment or plant ({type, id}), or split between targets ({mode, targets:[{type, id}]}); never both. ${MONEY}`,
+      description: `A shop trip: bought_on (YYYY-MM-DD, not after today), optional shop and note, and lines [{what, amount_minor, quantity?, link?, split?}]. A line is general spending; or linked ({type, id}) to a packet, equipment, a bought plant, or a product (a shelf line: quantity is how many bottles or bags, each opened later with open_new_container); or split between plants, systems, vessels, rooms or batches ({mode, targets:[{type, id, typed?}]}); never both. Split modes: even (typed ignored), percent (typed 0-100, adding up to 100), amount (typed in minor units, adding up to the line's amount_minor), ratio (typed weights, e.g. 2, 1, 1). ${MONEY}`,
       inputSchema: PurchaseInputSchema.shape,
       annotations: WRITE,
     },
-    (args) => run(() => createPurchase(db, PurchaseInputSchema.parse(args))),
+    (args) => run(async () => createPurchase(db, PurchaseInputSchema.parse(args), await today())),
   );
 
   server.registerTool(
     "update_purchase",
     {
       title: "Update purchase",
-      description: `Change a purchase. When lines is given it replaces all the lines (send a line's id to keep it). Fields left out stay as they are. ${MONEY}`,
+      description: `Change a purchase. When lines is given it replaces all the lines: a line sent with its id is kept, and any field it leaves out (what, amount_minor, quantity, link, split) stays as it was (null clears link or split); a line without an id is new and needs what and amount_minor; lines left out are removed. A line whose bottles are already open can't be removed or relinked, nor its quantity go below them. bought_on can't be after today. ${MONEY}`,
       inputSchema: { purchase_id: z.uuid(), ...PurchasePatchSchema.shape },
       annotations: WRITE,
     },
-    ({ purchase_id, ...patch }) => run(() => patchPurchase(db, purchase_id, PurchasePatchSchema.parse(patch))),
+    ({ purchase_id, ...patch }) =>
+      run(async () => patchPurchase(db, purchase_id, PurchasePatchSchema.parse(patch), await today())),
   );
 
   server.registerTool(
     "set_price",
     {
       title: "Set what a thing cost",
-      description: `What a packet, a piece of equipment or a plant cost. amount_minor null removes the price. bought_on defaults to today. ${MONEY}`,
+      description: `What a packet, a piece of equipment or a plant cost. amount_minor null removes the price. bought_on (not after today) defaults to the packet's bought day, the equipment's in-use day or the plant's acquired day, else today. ${MONEY}`,
       inputSchema: { type: z.enum(["packet", "equipment", "plant"]), id: z.uuid(), ...PriceInputSchema.shape },
       annotations: WRITE,
     },
