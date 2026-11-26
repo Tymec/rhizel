@@ -446,3 +446,9 @@
   justify-content: space-between;
   gap: 12px;
 }
+.purchase-flag {
+  display: block;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--warn, #6b4a12);
+}

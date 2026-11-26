@@ -114,7 +114,14 @@ export const costs = {
       removeTarget: (name: string) => `Remove ${name}`,
       needsTarget: "Add at least one plant, system, room or batch.",
       howMany: "How many",
-      packs: (n: number) => `${n} ${n === 1 ? "pack" : "packs"}`,
+      /** "1 bag", "2 bottles", "3 packs": the word follows the product's unit (unknown → packs). */
+      container: (n: number, unit?: string) => {
+        const word = unit === "ml" || unit === "l" ? "bottle" : unit === "g" || unit === "kg" ? "bag" : "pack";
+        return `${n} ${word}${n === 1 ? "" : "s"}`;
+      },
+      /** The wide table's tag, without "For": "Monstera A, B, C · 2 : 1 : 1". */
+      targetsTag: (names: string, how: string) => `${names} · ${how}`,
+      unfinished: "Not finished yet",
       change: "Change",
       pick: { packet: "Seed packet", equipment: "Equipment", plant: "Plant" },
       choose: "Choose…",

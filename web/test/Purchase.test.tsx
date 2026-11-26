@@ -23,6 +23,7 @@ const ids = {
   b: "00000000-0000-4000-8000-00000000000b",
   c: "00000000-0000-4000-8000-00000000000c",
   soil: "00000000-0000-4000-8000-0000000000f1",
+  feed: "00000000-0000-4000-8000-0000000000f2",
   line1: "00000000-0000-4000-8000-0000000000e1",
   line2: "00000000-0000-4000-8000-0000000000e2",
 };
@@ -89,7 +90,10 @@ function setup(url: string, extra: Record<string, unknown> = {}) {
     "GET /api/species": [],
     "GET /api/packets": [],
     "GET /api/equipment": [],
-    "GET /api/products": [{ id: ids.soil, name: "Soil", product_role: "other", archived_at: null }],
+    "GET /api/products": [
+      { id: ids.soil, name: "Soil", product_role: "other", unit: "kg", archived_at: null },
+      { id: ids.feed, name: "Grow feed", product_role: "other", unit: "ml", archived_at: null },
+    ],
     "POST /api/purchases": (body: { lines: unknown[] }) => ({ ...VIEW, id: "p-new", ...(body as object) }),
     "GET /api/purchases/p1": VIEW,
     "PATCH /api/purchases/p1": VIEW,
@@ -202,7 +206,7 @@ describe("Purchase sheet", () => {
     await user.clear(qty);
     await user.type(qty, "2");
     await user.click(within(sheet).getByRole("button", { name: P.done }));
-    expect(screen.getByText(P.shelfLine("Soil", P.packs(2)))).toBeInTheDocument();
+    expect(screen.getByText("Shelf: Soil · 2 bags")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: P.save }));
     await waitFor(() => expect(posted(calls)).toBeDefined());
     expect(posted(calls).lines).toEqual([
@@ -318,5 +322,76 @@ describe("Purchase sheet", () => {
     await user.click(screen.getByRole("button", { name: P.deleteConfirm }));
     await waitFor(() => expect(calls.some((c) => c.method === "DELETE" && c.path === "/api/purchases/p1")).toBe(true));
     await waitFor(() => expect(router.state.location.search).toBe(""));
+  });
+
+  it("a shelf line loaded from a purchase takes its word from the product's unit (ml → bottles)", async () => {
+    setup("/costs?purchase=p1", {
+      "GET /api/purchases/p1": {
+        ...VIEW,
+        lines: [
+          {
+            id: ids.line2,
+            what: "Feed",
+            amount_minor: 4000,
+            quantity: 2,
+            link: { type: "product", id: ids.feed, name: "Grow feed" },
+            split: null,
+            kind: "shelf",
+          },
+        ],
+      },
+    });
+    expect(await screen.findByText("Shelf: Grow feed · 2 bottles")).toBeInTheDocument();
+  });
+
+  it("wide: tags drop the 'For', and a line that can't be saved yet is marked", async () => {
+    setWide(true);
+    const user = userEvent.setup();
+    setup("/costs?purchase=p1");
+    // The loading dialog is replaced once the purchase is in: find the dialog after that.
+    expect(await screen.findByText("Monstera A, B · 2 : 1")).toBeInTheDocument();
+    const dlg = screen.getByRole("dialog", { name: P.one });
+    expect(within(dlg).queryByText(/^For Monstera/)).toBeNull();
+    expect(within(dlg).queryByText(P.unfinished)).toBeNull();
+    await user.click(within(dlg).getByRole("button", { name: P.addLine }));
+    expect(within(dlg).getByText(P.unfinished)).toBeInTheDocument();
+    expect(within(dlg).getByRole("button", { name: P.save })).toBeDisabled();
+    setWide(false);
+  });
+
+  it("shows that a receipt is uploading on an existing purchase", async () => {
+    const user = userEvent.setup();
+    let release: (v: unknown) => void = () => {};
+    setup("/costs?purchase=p1", { "POST /api/photos": () => new Promise((r) => (release = r)) });
+    await screen.findByText(/Soil 20 l/);
+    await user.upload(screen.getByLabelText(P.addReceipt), new File(["x"], "receipt.jpg", { type: "image/jpeg" }));
+    expect(await screen.findByText(P.receiptUploading)).toBeInTheDocument();
+    release({ id: "ph1" });
+    await waitFor(() => expect(screen.queryByText(P.receiptUploading)).toBeNull());
+  });
+
+  it("a receipt that fails after the create retries with a PATCH, never a second purchase", async () => {
+    const user = userEvent.setup();
+    let photoTries = 0;
+    const { calls, router } = setup("/costs?purchase=new", {
+      "POST /api/photos": () => (++photoTries === 1 ? httpError(500, "Disk full", "internal") : { id: "ph1" }),
+      "PATCH /api/purchases/p-new": VIEW,
+    });
+    await screen.findByRole("dialog", { name: P.add });
+    await user.upload(screen.getByLabelText(P.addReceipt), new File(["x"], "receipt.jpg", { type: "image/jpeg" }));
+    const sheet = await addLine(user, "Everything", "186,40");
+    await user.click(within(sheet).getByRole("button", { name: P.done }));
+    await user.click(screen.getByRole("button", { name: P.save }));
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    expect(screen.getByRole("dialog", { name: P.add })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: P.save }));
+    await waitFor(() => expect(router.state.location.search).toBe(""));
+    const writes = calls.filter((c) => c.method !== "GET").map((c) => `${c.method} ${c.path}`);
+    expect(writes).toEqual([
+      "POST /api/purchases",
+      "POST /api/photos",
+      "PATCH /api/purchases/p-new",
+      "POST /api/photos",
+    ]);
   });
 });

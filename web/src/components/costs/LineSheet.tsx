@@ -185,7 +185,7 @@ function ShelfEditor({ line, onChange }: { line: DraftLine; onChange: (l: DraftL
         <ProductPicker
           products={products.data ?? []}
           roles={[]}
-          onPick={(p) => onChange({ ...line, link: { id: p.id, name: p.name } })}
+          onPick={(p) => onChange({ ...line, link: { id: p.id, name: p.name, unit: p.unit } })}
         />
       )}
       <NumberField label={P.howMany} value={line.quantity} onChange={(quantity) => onChange({ ...line, quantity })} />

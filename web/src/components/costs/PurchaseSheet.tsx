@@ -2,6 +2,7 @@ import type { PurchaseView } from "@rhizel/shared";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { useCreatePurchase, useDeletePurchase, usePatchPurchase, usePurchase } from "../../api/costQueries";
+import { useProducts } from "../../api/gearQueries";
 import { useUploadPhoto } from "../../api/plantQueries";
 import { formatMoney, useCurrency } from "../../money";
 import { strings } from "../../strings";
@@ -102,6 +103,7 @@ function Receipts({
           {wide ? P.addPhoto : <Icon name="plus" size={22} />}
         </label>
       </div>
+      {busy && <small className="muted">{P.receiptUploading}</small>}
     </div>
   );
 }
@@ -131,6 +133,8 @@ function PurchaseForm({
   const patch = usePatchPurchase(savedId ?? "");
   const upload = useUploadPhoto();
   const money = (n: number) => formatMoney(n, currency);
+  const products = useProducts({ include_archived: true });
+  const unitOf = (pid: string) => products.data?.find((p) => p.id === pid)?.unit;
   const refetchReceipts = () => void qc.invalidateQueries({ queryKey: ["purchases"] });
 
   const uploadOne = (ownerId: string, file: File) =>
@@ -254,7 +258,7 @@ function PurchaseForm({
                   </thead>
                   <tbody>
                     {draft.lines.map((l) => {
-                      const tag = lineTag(l, currency);
+                      const tag = lineTag(l, currency, { wide: true, unitOf });
                       const minor = lineState(l).amountMinor;
                       return (
                         <tr key={l.key} className={l.key === selected ? "sel" : undefined}>
@@ -267,6 +271,7 @@ function PurchaseForm({
                             >
                               {l.what || P.line}
                             </button>
+                            {lineState(l).problem !== null && <span className="purchase-flag">{P.unfinished}</span>}
                           </td>
                           <td>
                             <span className={tag.general ? "purchase-tag gen" : "purchase-tag"}>{tag.text}</span>
@@ -318,7 +323,7 @@ function PurchaseForm({
         {receiptField}
         <h3 className="purchase-h">{P.whatYouBought}</h3>
         {draft.lines.map((l) => {
-          const tag = lineTag(l, currency);
+          const tag = lineTag(l, currency, { unitOf });
           const minor = lineState(l).amountMinor;
           return (
             <button key={l.key} type="button" className="purchase-line" onClick={() => setEditing(l)}>

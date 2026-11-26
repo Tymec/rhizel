@@ -1,6 +1,7 @@
 import {
   type LineView,
   type LinkType,
+  type ProductUnit,
   type PurchaseInput,
   type PurchaseLineInput,
   type PurchaseView,
@@ -42,7 +43,8 @@ export type DraftLine = {
   kind: LineKind;
   mode: SplitMode;
   targets: DraftTarget[];
-  link: { id: string; name: string } | null;
+  /** `unit` is the product's, for a shelf line (it picks the word: bags, bottles, packs). */
+  link: { id: string; name: string; unit?: ProductUnit } | null;
   quantity: string;
 };
 export type Draft = { bought_on: string; shop: string; note: string; lines: DraftLine[] };
@@ -186,8 +188,15 @@ export function namesText(names: string[]): string {
   return names.join(", ");
 }
 
-/** The tag under a line: "For Monstera A, B, C · 2 : 1 : 1", "Shelf: Soil · 1 pack", "General". */
-export function lineTag(l: DraftLine, currency: string): { text: string; general: boolean } {
+/**
+ * The tag under a line: "For Monstera A, B, C · 2 : 1 : 1" (wide: without "For"), "Shelf: Soil · 1 bag", "General".
+ * `unitOf` finds a shelf product's unit for lines loaded from the server.
+ */
+export function lineTag(
+  l: DraftLine,
+  currency: string,
+  { wide = false, unitOf }: { wide?: boolean; unitOf?: (productId: string) => ProductUnit | undefined } = {},
+): { text: string; general: boolean } {
   if (l.kind === "general") return { text: P.general, general: true };
   if (l.kind === "targets") {
     if (l.targets.length === 0) return { text: P.for.targets, general: false };
@@ -200,11 +209,15 @@ export function lineTag(l: DraftLine, currency: string): { text: string; general
           : l.mode === "percent"
             ? l.targets.map((t) => `${numberText(typedNumber("percent", t.typed))} %`).join(" : ")
             : ratioText(l, s.shares);
-    return { text: P.forTargets(namesText(l.targets.map((t) => t.name)), how), general: false };
+    const names = namesText(l.targets.map((t) => t.name));
+    return { text: wide ? P.targetsTag(names, how) : P.forTargets(names, how), general: false };
   }
   if (!l.link) return { text: P.for[l.kind], general: false };
   if (l.kind === "shelf")
-    return { text: P.shelfLine(l.link.name, P.packs(quantityOf(l.quantity) || 1)), general: false };
+    return {
+      text: P.shelfLine(l.link.name, P.container(quantityOf(l.quantity) || 1, l.link.unit ?? unitOf?.(l.link.id))),
+      general: false,
+    };
   return { text: `${P.for[l.kind]}: ${l.link.name}`, general: false };
 }
 
