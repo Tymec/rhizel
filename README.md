@@ -128,6 +128,7 @@ Run `pnpm lint`, `pnpm -r typecheck`, and `pnpm -r test` before committing (serv
 - [Offline queue](docs/design/2026-11-25-offline-queue-design.md)
 - [Seed stash](docs/design/2026-11-25-seed-stash-design.md)
 - [Wishlist](docs/design/2026-11-26-wishlist-design.md)
+- [Developer feedback](docs/design/2026-11-26-feedback-design.md)
 
 </details>
 
