@@ -55,12 +55,12 @@ describe("WishInputSchema", () => {
   });
 
   it("explains a link that is not a URL at all", () => {
-    const r = WishInputSchema.safeParse({ species_text: "A", link: "kaufland.pl/x" });
+    const r = WishInputSchema.safeParse({ species_text: "A", link: "shop.example/x" });
     expect(r.error?.issues[0]?.message).toBe(WISH_MESSAGES.badLink);
   });
 
   it("allows only http(s) links and real months", () => {
-    for (const link of ["javascript:alert(1)", "ftp://a", "kaufland.pl/x"])
+    for (const link of ["javascript:alert(1)", "ftp://a", "shop.example/x"])
       expect(WishInputSchema.safeParse({ species_text: "A", link }).success).toBe(false);
     expect(WishInputSchema.safeParse({ species_text: "A", from_month: "2027-13" }).success).toBe(false);
     expect(WishInputSchema.safeParse({ species_text: "A", from_month: "2027-3" }).success).toBe(false);
@@ -71,7 +71,7 @@ describe("WishInputSchema", () => {
       WishInputSchema.safeParse({
         species_text: "Passion fruit",
         form: "seeds",
-        link: "https://kaufland.pl/x",
+        link: "https://shop.example/x",
         from_month: "2027-03",
       }).success,
     ).toBe(true);

@@ -40,7 +40,7 @@ or ranking, grouping by shop or shopping routes, prices (Costs, roadmap MF, owns
 | species | Optional. A species from the list, **or** free text ("spider lily") when it isn't in the list. One of the two (or a cultivar) is needed, so a wish always has a name. |
 | cultivar | Optional ("Little Miss Figgy", "Mara des Bois"). |
 | form | `seeds`, `plant` or `cutting`. Required, default `seeds`. |
-| source | Optional free text: where to get it ("Kaufland.pl", "a friend"). |
+| source | Optional free text: where to get it ("a garden centre", "a friend"). |
 | link | Optional URL (http/https). Opens in a new tab. |
 | from | Optional month (stored as the first day of that month). "From March". |
 | notes | Optional free text. |
@@ -58,7 +58,7 @@ under a cultivar.
   one: "From March 2028").
 - **Got:** hidden behind "Show got (3)", like "Show used up" for packets. Most recently got first. A got row opens
   what it became.
-- Row: species icon (or a generic one), name, sub line `Plant · Kaufland.pl` (form, then source), "From March" on the
+- Row: species icon (or a generic one), name, sub line `Plant · a garden centre` (form, then source), "From March" on the
   right for waiting wishes.
 - Phone: one list with Ready / Waiting group headers. PC: Ready and Waiting side by side.
 - Empty: "Nothing on the wishlist. Add plants or seeds you'd like to get."
@@ -83,7 +83,7 @@ Adding and editing use the same sheet as a form. The month is a month-and-year p
   outside the app.
 - **Free-text species:** packets and plants need a real species. The form's species field starts empty, with the
   wish's text shown ("You wrote Passiflora edulis, which isn't in your species yet") and an **Add as new species** link that opens the new-species form
-  with the common name filled in and comes back. (Most of the grower's first wishes aren't built-in species.)
+  with the common name filled in and comes back. (Wishes often name a species that isn't in the list yet.)
 - **Saving marks it got in the same transaction:** the packet and plant create calls take an optional `wish_id`. The
   server refuses a wish that's already got or gone, sets `got_at` and the link, and logs it in Activity. Cancelling
   the form leaves the wish as it was.
@@ -102,8 +102,7 @@ Adding and editing use the same sheet as a form. The month is a month-and-year p
 
 `list_wishes`, `add_wish`, `update_wish`, `got_wish` (mark got, linking a packet or plant the assistant added, or
 already in the app: the bought monstera cutting), `remove_wish` (asks through elicitation, like other deletes).
-`add_packet` and `add_plants` also take `wish_id`. The first fill with the grower's real wishes happens through these
-tools, only after the grower's go.
+`add_packet` and `add_plants` also take `wish_id`.
 
 ## Left to the builder
 
