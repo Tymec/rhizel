@@ -513,7 +513,9 @@
 .fb-details summary {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   min-height: 44px;
+  list-style: none;
   cursor: pointer;
   font-weight: 700;
 }
@@ -559,4 +561,18 @@
   font: inherit;
   font-weight: 700;
   cursor: pointer;
+}
+.fb-details summary::-webkit-details-marker {
+  display: none;
+}
+.fb-chevron {
+  transition: transform 120ms;
+}
+.fb-details[open] .fb-chevron {
+  transform: rotate(180deg);
+}
+@media (prefers-reduced-motion: reduce) {
+  .fb-chevron {
+    transition: none;
+  }
 }

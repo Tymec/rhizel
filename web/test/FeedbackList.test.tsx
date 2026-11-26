@@ -68,7 +68,7 @@ describe("feedback list", () => {
     expect(await screen.findByRole("button", { name: `${F.open} · 2` })).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByRole("button", { name: `${F.fixed} · 1` })).toBeInTheDocument();
     const row = await screen.findByRole("link", { name: /Note a/ });
-    expect(row).toHaveAttribute("href", "/settings/developer/feedback/a");
+    expect(row).toHaveAttribute("href", "/settings/developer/feedback/a?tab=open");
     expect(row).toHaveTextContent("Broken");
     expect(row).toHaveTextContent("/plants/p1");
     expect(row).toHaveTextContent("3 d ago");
@@ -76,6 +76,10 @@ describe("feedback list", () => {
     expect(screen.queryByRole("link", { name: /Note c/ })).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: `${F.fixed} · 1` }));
     expect(await screen.findByRole("link", { name: /Note c/ })).toHaveTextContent("fixed 2 d ago");
+    expect(screen.getByRole("link", { name: /Note c/ })).toHaveAttribute(
+      "href",
+      "/settings/developer/feedback/c?tab=fixed",
+    );
   });
 
   it("says so when a tab is empty", async () => {
@@ -98,8 +102,74 @@ describe("feedback list", () => {
     const detail = await screen.findByRole("region", { name: F.title });
     expect(await within(detail).findByText(/Note a/)).toBeInTheDocument();
     await userEvent.click(await screen.findByRole("link", { name: /Note b/ }));
-    expect(router.state.location.search).toBe("?item=b");
+    expect(router.state.location.search).toBe("?tab=open&item=b");
     expect(await within(detail).findByText(/Note b/)).toBeInTheDocument();
+  });
+});
+
+describe("feedback delete and tabs", () => {
+  it("delete does not refetch the deleted item or flash an error (phone)", async () => {
+    const calls = mockApi({
+      ...base,
+      "GET /api/feedback/a": a,
+      "DELETE /api/feedback/a": undefined,
+      "GET /api/feedback": list([b]),
+    });
+    renderAt(<FeedbackDetailPage />, {
+      path: "/settings/developer/feedback/:id",
+      url: "/settings/developer/feedback/a?tab=open",
+    });
+    await userEvent.click(await screen.findByRole("button", { name: F.delete }));
+    await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: F.delete }));
+    expect(await screen.findByText("elsewhere")).toBeInTheDocument();
+    expect(calls.filter((x) => x.method === "GET" && x.path === "/api/feedback/a")).toHaveLength(1);
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("delete does not refetch the deleted item or flash an error (wide, first item)", async () => {
+    setWide(true);
+    let items = [a, b];
+    const calls = mockApi({
+      ...base,
+      "GET /api/feedback": () => items,
+      "GET /api/feedback/a": a,
+      "GET /api/feedback/b": b,
+      "DELETE /api/feedback/a": () => {
+        items = [b];
+      },
+    });
+    renderAt(<Settings section="developer" />, { path: "/settings/developer", url: "/settings/developer?item=a" });
+    const detail = await screen.findByRole("region", { name: F.title });
+    await userEvent.click(await within(detail).findByRole("button", { name: F.delete }));
+    await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: F.delete }));
+    expect(await within(await screen.findByRole("region", { name: F.title })).findByText(/Note b/)).toBeInTheDocument();
+    expect(calls.filter((x) => x.method === "GET" && x.path === "/api/feedback/a")).toHaveLength(1);
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("marking an item fixed on the wide Open tab keeps the Open tab", async () => {
+    setWide(true);
+    let items = [a, b];
+    mockApi({
+      ...base,
+      "GET /api/feedback": () => items,
+      "GET /api/feedback/a": () => items.find((i) => i.id === "a"),
+      "GET /api/feedback/b": b,
+      "PATCH /api/feedback/a": () => {
+        items = [{ ...a, status: "fixed", fixed_note: "Done" }, b];
+        return items[0];
+      },
+    });
+    renderAt(<Settings section="developer" />, {
+      path: "/settings/developer",
+      url: "/settings/developer?tab=open&item=a",
+    });
+    await userEvent.click(await screen.findByRole("button", { name: F.markFixed }));
+    await userEvent.type(screen.getByLabelText(F.fixNote), "Done");
+    await userEvent.click(screen.getByRole("button", { name: F.save }));
+    const detail = screen.getByRole("region", { name: F.title });
+    expect(await within(detail).findByText(/Note b/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: `${F.open} · 1` })).toHaveAttribute("aria-pressed", "true");
   });
 });
 

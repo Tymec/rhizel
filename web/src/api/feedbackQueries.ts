@@ -26,8 +26,8 @@ export const useFeedbackList = (status?: FeedbackStatus) =>
     queryFn: () => apiFetch<Feedback[]>(`/api/feedback${qs({ status })}`),
   });
 
-export const useFeedback = (id: string) =>
-  useQuery({ queryKey: [...KEY, "item", id], queryFn: () => apiFetch<Feedback>(`/api/feedback/${id}`) });
+export const useFeedback = (id: string, enabled = true) =>
+  useQuery({ enabled, queryKey: [...KEY, "item", id], queryFn: () => apiFetch<Feedback>(`/api/feedback/${id}`) });
 
 export type FeedbackPatch = { id: string } & ({ status: "fixed"; fixed_note: string } | { status: "open" });
 

@@ -1,6 +1,5 @@
-import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { Navigate, useNavigate, useParams } from "react-router";
+import { Navigate, useNavigate, useParams, useSearchParams } from "react-router";
 import { useDeleteFeedback, useFeedback, usePatchFeedback } from "../api/feedbackQueries";
 import { agoText } from "../components/nodes/nodeWords";
 import { errorText } from "../components/SaveForm";
@@ -21,26 +20,31 @@ const DEV = "/settings/developer";
 export function FeedbackDetailPage() {
   const { id = "" } = useParams();
   const wide = useWide();
-  if (wide) return <Navigate to={`${DEV}?item=${id}`} replace />;
+  const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const tab = params.get("tab") === "fixed" ? "fixed" : params.get("tab") === "open" ? "open" : null;
+  const list = tab ? `${DEV}?tab=${tab}` : DEV;
+  if (wide) return <Navigate to={`${DEV}?${tab ? `tab=${tab}&` : ""}item=${id}`} replace />;
   return (
-    <SectionPage title={F.title} backTo={DEV} backLabel={F.back}>
-      <FeedbackDetail id={id} />
+    <SectionPage title={F.title} backTo={list} backLabel={F.back}>
+      <FeedbackDetail id={id} onDeleted={() => navigate(list, { replace: true })} />
     </SectionPage>
   );
 }
 
 const clock = (iso: string) => new Date(iso).toLocaleTimeString([], { hour12: false });
 
-export function FeedbackDetail({ id }: { id: string }) {
+export function FeedbackDetail({ id, onDeleted }: { id: string; onDeleted: (id: string) => void }) {
   const wide = useWide();
-  const q = useFeedback(id);
+  const [gone, setGone] = useState(false);
+  // Once deleted, the item is never fetched again (it would 404 while its page is still on screen).
+  const q = useFeedback(id, !gone);
   const patch = usePatchFeedback();
   const del = useDeleteFeedback();
   const toast = useToast();
-  const navigate = useNavigate();
-  const qc = useQueryClient();
   const [fixing, setFixing] = useState(false);
   const [asking, setAsking] = useState(false);
+  if (gone) return null;
   if (q.isPending) return <Skeleton kind="rows" rows={3} />;
   if (q.isError) return <p role="alert">{errorText(q.error)}</p>;
   const f = q.data;
@@ -51,8 +55,8 @@ export function FeedbackDetail({ id }: { id: string }) {
   const remove = () =>
     del.mutate(id, {
       onSuccess: () => {
-        navigate(DEV, { replace: true });
-        qc.removeQueries({ queryKey: ["feedback", "item", id] });
+        setGone(true);
+        onDeleted(id);
       },
       onError: fail,
     });
@@ -80,7 +84,19 @@ export function FeedbackDetail({ id }: { id: string }) {
       </div>
       {fixed && f.fixed_note && <p className="fb-fixed-note">{f.fixed_note}</p>}
       <details className="kit-card kit-card-pad fb-details">
-        <summary>{F.details}</summary>
+        <summary>
+          {F.details}
+          <svg className="fb-chevron" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+            <path
+              d="m6 9 6 6 6-6"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
+        </summary>
         <dl>
           <dt>{F.screen}</dt>
           <dd>{c.route}</dd>
