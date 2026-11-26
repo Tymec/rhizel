@@ -74,6 +74,7 @@ export const costs = {
       total: "Total",
       totalIs: (total: string) => `Total ${total}`,
       note: "Note",
+      noteHint: "Optional",
       oneLineHint:
         "Only know the total? One line is enough. Each line can be for plants or places, go on the shelf, or stay general.",
       line: "Line",
@@ -101,6 +102,27 @@ export const costs = {
       /** "Ratio 2 : 1 : 1. Percent has to make 100 %, amounts have to make 54,00 zł." */
       splitHint: (ratio: string, total: string) =>
         `Ratio ${ratio}. Percent has to make 100 %, amounts have to make ${total}.`,
+      /** The "how" in "For Monstera A, B, C · even". */
+      evenShort: "even",
+      pickTarget: "Plant, system, room or batch",
+      find: "Find",
+      nothingToPick: "Nothing to pick here yet.",
+      groups: { plant: "Plants", system: "Systems", vessel: "Vessels", room: "Rooms", batch: "Seed batches" },
+      /** Batch names: "Basil · Genovese · sown 12 Aug". */
+      batchName: (name: string, sown: string) => `${name} · sown ${sown}`,
+      share: (name: string) => `${name} share`,
+      removeTarget: (name: string) => `Remove ${name}`,
+      needsTarget: "Add at least one plant, system, room or batch.",
+      howMany: "How many",
+      packs: (n: number) => `${n} ${n === 1 ? "pack" : "packs"}`,
+      change: "Change",
+      pick: { packet: "Seed packet", equipment: "Equipment", plant: "Plant" },
+      choose: "Choose…",
+      addReceipt: "Add a receipt photo",
+      receiptUploading: "Uploading the receipt…",
+      delete: "Delete purchase",
+      deleteAsk: "Delete this purchase? Its lines and receipts go too.",
+      deleteConfirm: "Delete",
     },
     money: {
       title: "Money",

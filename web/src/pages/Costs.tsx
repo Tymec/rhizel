@@ -2,6 +2,7 @@ import { RANGE_PRESETS, type RangePreset } from "@rhizel/shared";
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { type CostRange, useCostSummary } from "../api/costQueries";
+import { PurchaseSheet } from "../components/costs/PurchaseSheet";
 import { RangeSheet } from "../components/costs/RangeSheet";
 import { detailOf, shortDay } from "../components/costs/rangeWords";
 import { Icon } from "../components/icons";
@@ -60,6 +61,15 @@ export function Costs() {
       p.set("purchase", id);
       return p;
     });
+  const purchase = params.get("purchase");
+  const closePurchase = () =>
+    setParams(
+      (p) => {
+        p.delete("purchase");
+        return p;
+      },
+      { replace: true },
+    );
 
   const detail = s ? detailOf(preset, s.from, s.to) : "";
   const pill = detail ? c.rangeTitle(c.ranges[preset], detail) : c.ranges[preset];
@@ -120,6 +130,7 @@ export function Costs() {
         onPick={pick}
         onClose={() => setPicking(false)}
       />
+      {purchase && <PurchaseSheet key={purchase} id={purchase} onClose={closePurchase} />}
     </section>
   );
 }

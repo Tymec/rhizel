@@ -197,3 +197,252 @@
   align-items: center;
   gap: 12px;
 }
+/* The purchase sheet (phone: full height) and dialog (wide), and the line editor. */
+@media (max-width: 899px) {
+  .sheet:has(> .purchase-phone) {
+    top: 0;
+    max-height: none;
+    border-radius: 0;
+  }
+  .sheet:has(> .purchase-phone) > .sheet-foot {
+    position: sticky;
+    bottom: calc(-22px - env(safe-area-inset-bottom));
+    padding: 12px 0 calc(6px + env(safe-area-inset-bottom));
+    background: var(--surface);
+    border-top: 1px solid var(--border);
+  }
+}
+.purchase-body {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+.purchase-two {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.purchase-three {
+  display: grid;
+  grid-template-columns: 180px minmax(0, 1fr) 210px;
+  gap: 12px;
+  align-items: end;
+}
+.purchase-cols {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  gap: 18px;
+  align-items: start;
+}
+.purchase-h {
+  margin: 0;
+  font-size: 16px;
+}
+.receipt-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.receipt-thumb,
+.receipt-add {
+  width: 64px;
+  height: 84px;
+  border-radius: 10px;
+}
+.receipt-thumb {
+  object-fit: cover;
+  background: var(--surface-2);
+}
+.receipt-add {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1.5px dashed var(--line);
+  color: var(--accent);
+  font-weight: 700;
+  font-size: 13px;
+  cursor: pointer;
+}
+.receipt-add:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.dialog .receipt-thumb {
+  width: 44px;
+  height: 44px;
+}
+.dialog .receipt-add {
+  width: auto;
+  height: 44px;
+  padding: 0 12px;
+}
+.purchase-line {
+  display: grid;
+  gap: 6px;
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+}
+.purchase-line-t {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  font-weight: 700;
+}
+.purchase-tag {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  min-height: 28px;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: var(--accent-soft, #e3eee7);
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 700;
+}
+.purchase-tag.gen {
+  background: var(--surface-2);
+  color: var(--muted);
+}
+.purchase-add {
+  justify-self: start;
+  min-height: 40px;
+  font-weight: 700;
+}
+.purchase-sum {
+  display: flex;
+  justify-content: space-between;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+  font-size: 17px;
+  font-weight: 800;
+}
+.purchase-tot {
+  margin-right: auto;
+  font-size: 18px;
+  font-weight: 800;
+}
+.dialog .sheet-foot:has(> .purchase-tot) {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.dialog .sheet-foot:has(> .purchase-tot) > button {
+  width: auto;
+  min-height: 46px;
+  padding: 0 20px;
+}
+.purchase-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.purchase-table th {
+  padding: 0 0 6px;
+  text-align: left;
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+.purchase-table td {
+  padding: 8px 4px 8px 0;
+  border-top: 1px solid var(--border);
+  vertical-align: middle;
+}
+.purchase-table .r {
+  text-align: right;
+}
+.purchase-table tr.sel td {
+  background: var(--accent-soft, #f2f7f3);
+}
+.purchase-pick {
+  border: 0;
+  background: none;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.purchase-pick[aria-pressed="true"] {
+  font-weight: 700;
+}
+.purchase-box {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  min-width: 0;
+}
+.purchase-box h3 {
+  margin: 0;
+  font-size: 15px;
+}
+.purchase-box .purchase-two {
+  grid-template-columns: minmax(0, 1fr);
+}
+.purchase-picked {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+.purchase-line-acts {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: 10px;
+}
+.purchase-remove {
+  color: var(--danger, #b3261e);
+}
+.share-rows {
+  display: grid;
+}
+.share-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 72px 84px 32px;
+  gap: 8px;
+  align-items: center;
+  padding: 6px 0;
+  border-top: 1px solid var(--border);
+}
+.share-row:first-child {
+  border-top: 0;
+}
+.dialog .share-row {
+  grid-template-columns: minmax(0, 1fr) 52px 76px 28px;
+  font-size: 14px;
+}
+.share-name {
+  display: grid;
+  min-width: 0;
+}
+.share-in {
+  width: 100%;
+  box-sizing: border-box;
+  height: 40px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  text-align: center;
+  font: inherit;
+  font-weight: 700;
+}
+.share-amt {
+  text-align: right;
+}
+.share-x {
+  width: 32px;
+  height: 32px;
+}
+.target-option {
+  justify-content: space-between;
+  gap: 12px;
+}

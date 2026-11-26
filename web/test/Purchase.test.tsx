@@ -1,0 +1,322 @@
+import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { Costs } from "../src/pages/Costs";
+import { strings } from "../src/strings";
+import { setWide } from "./media";
+import { httpError, mockApi, renderAt } from "./render";
+
+const P = strings.costs.purchases;
+const plain = (s: string | null) => (s ?? "").replace(/\s/g, " ");
+
+beforeEach(() => {
+  vi.spyOn(navigator, "language", "get").mockReturnValue("pl-PL");
+  vi.stubGlobal("URL", Object.assign(URL, { createObjectURL: vi.fn(() => "blob:receipt"), revokeObjectURL: vi.fn() }));
+});
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+const ids = {
+  a: "00000000-0000-4000-8000-00000000000a",
+  b: "00000000-0000-4000-8000-00000000000b",
+  c: "00000000-0000-4000-8000-00000000000c",
+  soil: "00000000-0000-4000-8000-0000000000f1",
+  line1: "00000000-0000-4000-8000-0000000000e1",
+  line2: "00000000-0000-4000-8000-0000000000e2",
+};
+const plant = (id: string, name: string) => ({
+  id,
+  name,
+  species: { id: "s1", common: "Monstera", latin: null },
+  status: "alive",
+  placement: { type: "vessel", vessel_id: "v1", vessel_name: "Big pot", location_id: "r1", since: "2026-11-01" },
+});
+const SUMMARY = {
+  from: "2026-11-01",
+  to: "2026-11-26",
+  currency: "PLN",
+  spent_minor: 0,
+  bought_minor: 0,
+  electricity_minor: 0,
+  kwh: 0,
+  kwh_price: null,
+  grown_minor: 0,
+  grown: { grams: 0, pieces: 0 },
+  by_kind: [],
+  by_room: [],
+  electricity: [],
+  not_counted: [],
+  purchases: [],
+};
+const VIEW = {
+  id: "p1",
+  bought_on: "2026-11-14",
+  shop: "Castorama",
+  note: null,
+  total_minor: 8399,
+  receipts: [],
+  lines: [
+    {
+      id: ids.line1,
+      what: "Pots ×3",
+      amount_minor: 5400,
+      quantity: 1,
+      link: null,
+      split: {
+        mode: "ratio",
+        targets: [
+          { type: "plant", id: ids.a, name: "Monstera A", typed: 2, share_minor: 2700 },
+          { type: "plant", id: ids.b, name: "Monstera B", typed: 1, share_minor: 1350 },
+        ],
+      },
+      kind: "other",
+    },
+    { id: ids.line2, what: "Soil 20 l", amount_minor: 2999, quantity: 1, link: null, split: null, kind: "other" },
+  ],
+};
+
+function setup(url: string, extra: Record<string, unknown> = {}) {
+  const calls = mockApi({
+    "GET /api/costs/summary": SUMMARY,
+    "GET /api/settings": { timezone: "UTC", currency: "PLN" },
+    "GET /api/plants": [plant(ids.a, "Monstera A"), plant(ids.b, "Monstera B"), plant(ids.c, "Monstera C")],
+    "GET /api/systems": [],
+    "GET /api/vessels": [],
+    "GET /api/locations": [],
+    "GET /api/seed-batches": [],
+    "GET /api/species": [],
+    "GET /api/packets": [],
+    "GET /api/equipment": [],
+    "GET /api/products": [{ id: ids.soil, name: "Soil", product_role: "other", archived_at: null }],
+    "POST /api/purchases": (body: { lines: unknown[] }) => ({ ...VIEW, id: "p-new", ...(body as object) }),
+    "GET /api/purchases/p1": VIEW,
+    "PATCH /api/purchases/p1": VIEW,
+    "DELETE /api/purchases/p1": { deleted: true },
+    "POST /api/photos": { id: "ph1" },
+    ...extra,
+  });
+  const view = renderAt(<Costs />, { path: "/costs", url });
+  return { calls, router: view.router };
+}
+const posted = (calls: { method: string; path: string; body: unknown }[], method = "POST", path = "/api/purchases") =>
+  calls.find((c) => c.method === method && c.path === path)?.body as {
+    lines: Record<string, unknown>[];
+    [k: string]: unknown;
+  };
+
+/** Phone: "+ Add a line", type what and amount in the line sheet. */
+async function addLine(user: ReturnType<typeof userEvent.setup>, what: string, amount: string) {
+  await user.click(await screen.findByRole("button", { name: P.addLine }));
+  const sheet = await screen.findByRole("dialog", { name: P.line });
+  await user.type(within(sheet).getByLabelText(P.what), what);
+  await user.type(within(sheet).getByLabelText(P.amount), amount);
+  return sheet;
+}
+
+async function pickTargets(user: ReturnType<typeof userEvent.setup>, names: string[]) {
+  await user.click(screen.getByRole("button", { name: P.addTarget }));
+  const picker = await screen.findByRole("dialog", { name: P.pickTarget });
+  for (const n of names) await user.click(within(picker).getByRole("button", { name: new RegExp(n) }));
+  await user.click(within(picker).getByRole("button", { name: P.done }));
+}
+
+describe("Purchase sheet", () => {
+  it("splits a line 2 : 1 : 1 between three plants and posts the ratio", async () => {
+    const user = userEvent.setup();
+    const { calls, router } = setup("/costs?purchase=new");
+    expect(await screen.findByRole("dialog", { name: P.add })).toBeInTheDocument();
+    const sheet = await addLine(user, "Pots ×3", "54,00");
+    await user.click(within(sheet).getByRole("button", { name: P.for.targets }));
+    await user.click(within(sheet).getByRole("button", { name: P.splits.ratio }));
+    await pickTargets(user, ["Monstera A", "Monstera B", "Monstera C"]);
+    const a = within(sheet).getByLabelText("Monstera A share");
+    await user.clear(a);
+    await user.type(a, "2");
+    expect(
+      within(sheet)
+        .getAllByTestId("share-amount")
+        .map((e) => plain(e.textContent)),
+    ).toEqual(["27,00 zł", "13,50 zł", "13,50 zł"]);
+    expect(plain(within(sheet).getByTestId("split-hint").textContent)).toBe(
+      "Ratio 2 : 1 : 1. Percent has to make 100 %, amounts have to make 54,00 zł.",
+    );
+    await user.click(within(sheet).getByRole("button", { name: P.done }));
+    expect(screen.getByText(/For Monstera A, B, C · 2 : 1 : 1/)).toBeInTheDocument();
+    await user.type(screen.getByLabelText(P.shop), "Castorama");
+    await user.click(screen.getByRole("button", { name: P.save }));
+    await waitFor(() => expect(posted(calls)).toBeDefined());
+    const body = posted(calls);
+    expect(body.shop).toBe("Castorama");
+    expect(body.lines).toEqual([
+      {
+        what: "Pots ×3",
+        amount_minor: 5400,
+        quantity: 1,
+        split: {
+          mode: "ratio",
+          targets: [
+            { type: "plant", id: ids.a, typed: 2 },
+            { type: "plant", id: ids.b, typed: 1 },
+            { type: "plant", id: ids.c, typed: 1 },
+          ],
+        },
+      },
+    ]);
+    await waitFor(() => expect(router.state.location.search).toBe(""));
+  });
+
+  it("percent that doesn't make 100 turns the hint into the error and disables Save (wide)", async () => {
+    setWide(true);
+    const user = userEvent.setup();
+    setup("/costs?purchase=new");
+    const dlg = await screen.findByRole("dialog", { name: P.add });
+    await user.click(within(dlg).getByRole("button", { name: P.addLine }));
+    await user.type(within(dlg).getByLabelText(P.what), "Lamp share");
+    await user.type(within(dlg).getByLabelText(P.amount), "100");
+    await user.click(within(dlg).getByRole("button", { name: P.for.targets }));
+    await user.click(within(dlg).getByRole("button", { name: P.splitsShort.percent }));
+    await pickTargets(user, ["Monstera A", "Monstera B"]);
+    await user.type(within(dlg).getByLabelText("Monstera A share"), "50");
+    await user.type(within(dlg).getByLabelText("Monstera B share"), "30");
+    const hint = within(dlg).getByTestId("split-hint");
+    expect(hint).toHaveTextContent("The percentages must add up to 100");
+    expect(hint).toHaveAttribute("role", "alert");
+    expect(within(dlg).getByRole("button", { name: P.save })).toBeDisabled();
+    const b = within(dlg).getByLabelText("Monstera B share");
+    await user.clear(b);
+    await user.type(b, "50");
+    expect(plain(hint.textContent)).toBe("Ratio 1 : 1. Percent has to make 100 %, amounts have to make 100,00 zł.");
+    expect(within(dlg).getByRole("button", { name: P.save })).toBeEnabled();
+    setWide(false);
+  });
+
+  it("a shelf line posts the product link and how many", async () => {
+    const user = userEvent.setup();
+    const { calls } = setup("/costs?purchase=new");
+    const sheet = await addLine(user, "Soil 20 l", "59,98");
+    await user.click(within(sheet).getByRole("button", { name: P.for.shelf }));
+    await user.click(await within(sheet).findByRole("button", { name: "Soil" }));
+    const qty = within(sheet).getByLabelText(P.howMany);
+    await user.clear(qty);
+    await user.type(qty, "2");
+    await user.click(within(sheet).getByRole("button", { name: P.done }));
+    expect(screen.getByText(P.shelfLine("Soil", P.packs(2)))).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: P.save }));
+    await waitFor(() => expect(posted(calls)).toBeDefined());
+    expect(posted(calls).lines).toEqual([
+      { what: "Soil 20 l", amount_minor: 5998, quantity: 2, link: { type: "product", id: ids.soil } },
+    ]);
+  });
+
+  it("one total-only line is enough, and the total row sums the lines", async () => {
+    const user = userEvent.setup();
+    const { calls } = setup("/costs?purchase=new");
+    expect(await screen.findByRole("button", { name: P.save })).toBeDisabled();
+    let sheet = await addLine(user, "Pots", "54,00");
+    await user.click(within(sheet).getByRole("button", { name: P.done }));
+    sheet = await addLine(user, "Soil", "29,99");
+    await user.click(within(sheet).getByRole("button", { name: P.done }));
+    expect(plain(screen.getByTestId("purchase-total").textContent)).toContain("83,99 zł");
+    // Remove the second one again: the first is a general line on its own.
+    await user.click(screen.getByRole("button", { name: /Soil/ }));
+    await user.click(
+      within(await screen.findByRole("dialog", { name: P.line })).getByRole("button", { name: P.removeLine }),
+    );
+    expect(plain(screen.getByTestId("purchase-total").textContent)).toContain("54,00 zł");
+    await user.click(screen.getByRole("button", { name: P.save }));
+    await waitFor(() => expect(posted(calls)).toBeDefined());
+    expect(posted(calls).lines).toEqual([{ what: "Pots", amount_minor: 5400, quantity: 1 }]);
+  });
+
+  it("editing a purchase PATCHes its lines with their ids", async () => {
+    const user = userEvent.setup();
+    const { calls } = setup("/costs?purchase=p1");
+    expect(await screen.findByRole("dialog", { name: P.one })).toBeInTheDocument();
+    expect(await screen.findByText(/For Monstera A, B · 2 : 1/)).toBeInTheDocument();
+    expect(plain(screen.getByTestId("purchase-total").textContent)).toContain("83,99 zł");
+    await user.click(screen.getByRole("button", { name: /Soil 20 l/ }));
+    const sheet = await screen.findByRole("dialog", { name: P.line });
+    const amount = within(sheet).getByLabelText(P.amount);
+    expect(amount).toHaveValue("29,99");
+    await user.clear(amount);
+    await user.type(amount, "31,00");
+    await user.click(within(sheet).getByRole("button", { name: P.done }));
+    await user.click(screen.getByRole("button", { name: P.save }));
+    await waitFor(() => expect(posted(calls, "PATCH", "/api/purchases/p1")).toBeDefined());
+    const body = posted(calls, "PATCH", "/api/purchases/p1");
+    expect(body.lines).toEqual([
+      {
+        id: ids.line1,
+        what: "Pots ×3",
+        amount_minor: 5400,
+        quantity: 1,
+        split: {
+          mode: "ratio",
+          targets: [
+            { type: "plant", id: ids.a, typed: 2 },
+            { type: "plant", id: ids.b, typed: 1 },
+          ],
+        },
+      },
+      { id: ids.line2, what: "Soil 20 l", amount_minor: 3100, quantity: 1 },
+    ]);
+    expect(body.bought_on).toBe("2026-11-14");
+    expect(body.shop).toBe("Castorama");
+  });
+
+  it("shows the server's 409 and keeps what was typed", async () => {
+    const user = userEvent.setup();
+    setup("/costs?purchase=p1", {
+      "PATCH /api/purchases/p1": () =>
+        httpError(409, "Bottles from this line are already open; remove their price first"),
+    });
+    await user.click(await screen.findByRole("button", { name: P.save }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Bottles from this line are already open; remove their price first",
+    );
+    expect(screen.getByRole("dialog", { name: P.one })).toBeInTheDocument();
+  });
+
+  it("a receipt chosen for a new purchase uploads with owner_type purchase after it's saved", async () => {
+    const user = userEvent.setup();
+    const { calls } = setup("/costs?purchase=new");
+    await screen.findByRole("dialog", { name: P.add });
+    await user.upload(screen.getByLabelText(P.addReceipt), new File(["x"], "receipt.jpg", { type: "image/jpeg" }));
+    expect(screen.getByRole("img", { name: P.receipt })).toHaveAttribute("src", "blob:receipt");
+    expect(calls.some((c) => c.path === "/api/photos")).toBe(false);
+    const sheet = await addLine(user, "Everything", "186,40");
+    await user.click(within(sheet).getByRole("button", { name: P.done }));
+    await user.click(screen.getByRole("button", { name: P.save }));
+    await waitFor(() => expect(calls.some((c) => c.method === "POST" && c.path === "/api/photos")).toBe(true));
+    const order = calls.filter((c) => c.method === "POST").map((c) => c.path);
+    expect(order).toEqual(["/api/purchases", "/api/photos"]);
+    const form = vi.mocked(fetch).mock.calls.find(([u]) => String(u).endsWith("/api/photos"))?.[1]?.body as FormData;
+    expect(form.get("owner_type")).toBe("purchase");
+    expect(form.get("owner_id")).toBe("p-new");
+  });
+
+  it("a receipt on an existing purchase uploads straight away", async () => {
+    const user = userEvent.setup();
+    const { calls } = setup("/costs?purchase=p1");
+    await screen.findByText(/Soil 20 l/);
+    await user.upload(screen.getByLabelText(P.addReceipt), new File(["x"], "receipt.jpg", { type: "image/jpeg" }));
+    await waitFor(() => expect(calls.some((c) => c.method === "POST" && c.path === "/api/photos")).toBe(true));
+    const form = vi.mocked(fetch).mock.calls.find(([u]) => String(u).endsWith("/api/photos"))?.[1]?.body as FormData;
+    expect(form.get("owner_type")).toBe("purchase");
+    expect(form.get("owner_id")).toBe("p1");
+  });
+
+  it("deleting a purchase asks once", async () => {
+    const user = userEvent.setup();
+    const { calls, router } = setup("/costs?purchase=p1");
+    await screen.findByText(/Soil 20 l/);
+    await user.click(screen.getByRole("button", { name: P.delete }));
+    expect(calls.some((c) => c.method === "DELETE")).toBe(false);
+    expect(screen.getByText(P.deleteAsk)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: P.deleteConfirm }));
+    await waitFor(() => expect(calls.some((c) => c.method === "DELETE" && c.path === "/api/purchases/p1")).toBe(true));
+    await waitFor(() => expect(router.state.location.search).toBe(""));
+  });
+});
