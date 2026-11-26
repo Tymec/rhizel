@@ -1,6 +1,6 @@
 /* Settings sections: grouped card list on phone; centered horizontal tabs on wide screens (UI design §12.3). */
 .settings-shell {
-  max-width: 800px;
+  max-width: 860px;
   margin: 0 auto;
   padding: 30px 40px 48px;
   display: grid;
@@ -9,6 +9,7 @@
 .settings-tabs-head {
   display: grid;
   gap: 14px;
+  min-width: 0;
 }
 .settings-page-title {
   font-size: 36px;
@@ -19,22 +20,28 @@
 .settings-tabs {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 2px;
   border-bottom: 1px solid var(--edge);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.settings-tabs::-webkit-scrollbar {
+  display: none;
 }
 .settings-tab {
   position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 7px;
   min-height: 42px;
-  padding: 0 14px;
+  padding: 0 12px;
   border-radius: 10px 10px 0 0;
   color: var(--muted);
-  font-size: 14px;
+  font-size: 13.5px;
   font-weight: 600;
   text-decoration: none;
   white-space: nowrap;
+  flex: none;
   transition:
     color 140ms var(--ease),
     background-color 140ms var(--ease);
@@ -61,6 +68,22 @@
     color: var(--text);
     background: color-mix(in srgb, var(--hover) 70%, transparent);
   }
+}
+@media (min-width: 900px) and (max-width: 1140px) {
+  .settings-shell {
+    padding: 24px 24px 48px;
+  }
+  .settings-tab {
+    padding: 0 9px;
+    gap: 5px;
+    font-size: 13px;
+  }
+  .settings-tab svg {
+    display: none;
+  }
+}
+.settings-section > .link-button {
+  justify-self: start;
 }
 .settings-sub-head {
   display: grid;

@@ -279,9 +279,12 @@ function EditForm({ s, onDone }: { s: SystemView; onDone: () => void }) {
           </SelectField>
           <TextArea label={strings.system.notes} value={v.notes} onChange={(notes) => set({ ...v, notes })} />
           {(devMode || s.is_test) && (
-            <div className="stack-tight">
+            <div className="switch-row">
+              <span className="switch-row-text">
+                <b>{strings.nodes.testSystem}</b>
+                <small className="muted">{strings.nodes.testSystemHint}</small>
+              </span>
               <Switch label={strings.nodes.testSystem} on={v.test} onChange={(test) => set({ ...v, test })} />
-              <small className="muted">{strings.nodes.testSystemHint}</small>
             </div>
           )}
         </>

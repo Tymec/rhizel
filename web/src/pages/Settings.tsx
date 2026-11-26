@@ -26,7 +26,7 @@ const SECTIONS: { key: SettingsSection; icon: IconName }[] = [
   { key: "nodes", icon: "node" },
   { key: "data", icon: "download" },
   // Only while developer mode is on (General).
-  { key: "developer", icon: "settings" },
+  { key: "developer", icon: "code" },
 ];
 
 /**

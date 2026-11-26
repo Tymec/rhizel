@@ -71,6 +71,7 @@ export function WishRow({ w, common, onOpen }: { w: WishView; common: (id: strin
       title={name}
       sub={sub.join(" · ")}
       side={!w.ready && !w.got_at && w.from_month && <Badge tone="plain">{fromLabel(w.from_month, today)}</Badge>}
+      chevron
     />
   );
 }

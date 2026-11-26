@@ -615,6 +615,7 @@
   padding: 2px 16px;
   border-radius: var(--radius-tile);
   background: var(--panel);
+  border: 1px solid var(--edge);
 }
 .wish-kv {
   display: flex;
@@ -667,19 +668,38 @@
 .wish-actions-row {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
+  width: 100%;
 }
 .wish-actions-row .wish-action {
   width: auto;
+  white-space: nowrap;
+  flex: none;
+  min-height: 40px;
+  padding: 0 12px;
+  font-size: 13.5px;
+  border-radius: 11px;
 }
 .wish-actions-row .button-main {
-  min-height: 48px;
-  padding: 0 22px;
-  font-size: 15px;
-  border-radius: 12px;
+  min-height: 40px;
+  padding: 0 16px;
+  font-size: 14px;
+  border-radius: 11px;
 }
 .wish-actions-gap {
   flex: 1;
+}
+.wish-confirm-foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  width: 100%;
+}
+@media (max-width: 899px) {
+  .wish-confirm-foot {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
 }
 .sheet-head-main {
   display: flex;
@@ -706,6 +726,8 @@
 .month-add {
   justify-self: start;
   min-height: var(--tap);
+  width: 100%;
+  justify-content: center;
 }
 .month-field {
   position: relative;

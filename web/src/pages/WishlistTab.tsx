@@ -3,10 +3,10 @@ import { useEffect, useState } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router";
 import { useSpeciesList } from "../api/queries";
 import { useWishes } from "../api/wishQueries";
-import { Card, GroupHeader } from "../components/kit";
+import { Card, EmptyBox, GroupHeader } from "../components/kit";
 import { PacketForm } from "../components/PacketParts";
 import { errorText } from "../components/SaveForm";
-import { Sheet } from "../components/Sheet";
+import { Sheet, SheetFooter } from "../components/Sheet";
 import { Skeleton } from "../components/Skeleton";
 import { WishForm } from "../components/WishForm";
 import { commonOf, WishRow } from "../components/WishParts";
@@ -94,12 +94,12 @@ export function WishlistTab() {
 
   return (
     <>
-      {ready.length + waiting.length === 0 && <p className="muted">{S.none}</p>}
+      {ready.length + waiting.length === 0 && <EmptyBox icon="propagate" text={S.none} />}
       {wide ? (
         (ready.length > 0 || waiting.length > 0) && (
-          <div className="wish-columns">
-            {group(S.ready, ready) || <div />}
-            {group(S.waiting, waiting) || <div />}
+          <div className={ready.length > 0 && waiting.length > 0 ? "wish-columns" : "stack seed-groups"}>
+            {group(S.ready, ready)}
+            {group(S.waiting, waiting)}
           </div>
         )
       ) : (
@@ -108,7 +108,7 @@ export function WishlistTab() {
           {group(S.waiting, waiting)}
         </>
       )}
-      {showGot && group(S.got, got)}
+      {showGot && <div className="seed-groups">{group(S.got, got)}</div>}
       {got.length > 0 && (
         <button type="button" className="link-button" onClick={() => setShowGot((v) => !v)}>
           {showGot ? S.hideGot : S.showGot(got.length)}
@@ -148,6 +148,12 @@ export function WishlistTab() {
             wish={gotWish}
             speciesId={packetFor?.speciesId}
             onDone={closePacket}
+            renderLayout={(body, actions) => (
+              <>
+                {body}
+                <SheetFooter>{actions}</SheetFooter>
+              </>
+            )}
           />
         )}
       </Sheet>

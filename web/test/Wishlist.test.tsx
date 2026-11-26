@@ -418,7 +418,9 @@ describe("Editing a wish", () => {
     const confirm = within(dialog).getByRole("button", { name: S.removeConfirm });
     expect(confirm).toHaveFocus();
     await userEvent.click(
-      within(confirm.closest(".card") as HTMLElement).getByRole("button", { name: strings.actions.cancel }),
+      within(confirm.closest(".wish-confirm-foot") as HTMLElement).getByRole("button", {
+        name: strings.actions.cancel,
+      }),
     );
     expect(within(dialog).getByRole("button", { name: S.remove })).toHaveFocus();
     await userEvent.keyboard("{Escape}");

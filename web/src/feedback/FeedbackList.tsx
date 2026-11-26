@@ -2,6 +2,7 @@ import type { Feedback, FeedbackStatus } from "@rhizel/shared";
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { useFeedbackList } from "../api/feedbackQueries";
+import { EmptyBox } from "../components/kit";
 import { agoText } from "../components/nodes/nodeWords";
 import { errorText } from "../components/SaveForm";
 import { Skeleton } from "../components/Skeleton";
@@ -46,7 +47,7 @@ export function FeedbackSection() {
   ) : q.isError ? (
     <p role="alert">{errorText(q.error)}</p>
   ) : shown.length === 0 ? (
-    <p className="muted">{tab === "open" ? F.noneOpen : F.noneFixed}</p>
+    <EmptyBox icon="check" text={tab === "open" ? F.noneOpen : F.noneFixed} />
   ) : (
     <div className="kit-card">
       {shown.map((f) => (

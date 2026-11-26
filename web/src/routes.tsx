@@ -37,13 +37,23 @@ import { useWide } from "./useWide";
 
 /** Logged-in layout. A 401 anywhere redirects to /login (see App.tsx). */
 /** Tab roots don't slide; every page below them slides in from the right (UI design §5). */
-const TAB_ROOTS = new Set(["/", "/plants", "/places", "/propagation", "/settings"]);
+const TAB_ROOTS = new Set(["/", "/plants", "/places", "/propagation", "/settings", "/activity"]);
+const SETTINGS_TABS = new Set([
+  "/settings/general",
+  "/settings/notifications",
+  "/settings/species",
+  "/settings/assistants",
+  "/settings/nodes",
+  "/settings/data",
+  "/settings/developer",
+]);
 
 export function Shell() {
   const me = useMe();
   const { pathname } = useLocation();
-  const slide = !TAB_ROOTS.has(pathname);
   const wide = useWide();
+  // Switching top-level tabs (and Settings tabs on wide screens) renders instantly without remounting <main>.
+  const slide = !TAB_ROOTS.has(pathname) && !(wide && SETTINGS_TABS.has(pathname));
   const [searching, setSearching] = useState(false);
   const openSearch = useCallback(() => setSearching(true), []);
   // Search only exists on wide screens; narrowing the window closes it for good.

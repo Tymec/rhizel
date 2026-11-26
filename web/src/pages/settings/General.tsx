@@ -128,14 +128,19 @@ function DeveloperRow() {
   const toast = useToast();
   const on = settings.data?.developer_mode ?? false;
   return (
-    <div className="kit-card kit-card-pad stack-tight">
-      <Switch
-        label={strings.developer.mode}
-        on={on}
-        disabled={!settings.data || save.isPending}
-        onChange={(v) => save.mutate({ developer_mode: v }, { onError: (err) => toast.show(errorText(err)) })}
-      />
-      <small className="muted">{strings.developer.modeHint}</small>
+    <div className="kit-card">
+      <div className="kit-row">
+        <span className="kit-row-main">
+          <span className="kit-row-title">{strings.developer.mode}</span>
+          <span className="kit-row-sub">{strings.developer.modeHint}</span>
+        </span>
+        <Switch
+          label={strings.developer.mode}
+          on={on}
+          disabled={!settings.data || save.isPending}
+          onChange={(v) => save.mutate({ developer_mode: v }, { onError: (err) => toast.show(errorText(err)) })}
+        />
+      </div>
     </div>
   );
 }

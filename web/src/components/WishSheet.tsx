@@ -170,6 +170,40 @@ export function WishSheet({
     </button>
   );
 
+  const footer = asking ? (
+    <div className="wish-confirm-foot">
+      <button ref={cancelRef} type="button" className="button-soft" onClick={() => ask(false)}>
+        {strings.actions.cancel}
+      </button>
+      <button
+        ref={confirmRef}
+        type="button"
+        className="button-danger"
+        disabled={!online || del.isPending}
+        onClick={() => del.mutate(undefined, { onSuccess: onClose })}
+      >
+        {S.removeConfirm}
+      </button>
+    </div>
+  ) : wide ? (
+    <div className="wish-actions-row">
+      {remove}
+      <span className="wish-actions-gap" />
+      {openLink}
+      {edit}
+      {main}
+    </div>
+  ) : (
+    <div className="stack-tight">
+      {openLink}
+      {main}
+      <div className={edit ? "wish-actions-pair" : "stack-tight"}>
+        {edit}
+        {remove}
+      </div>
+    </div>
+  );
+
   return (
     <Sheet
       open
@@ -182,6 +216,7 @@ export function WishSheet({
         </span>
       }
       onClose={onClose}
+      footer={footer}
     >
       <div className="stack-tight">
         {w.got_at && (
@@ -210,39 +245,10 @@ export function WishSheet({
             {errorText(error)}
           </p>
         )}
-        {asking ? (
-          <div className="card stack-tight">
-            <p>{S.removeAsk(name)}</p>
-            <button
-              ref={confirmRef}
-              type="button"
-              className="button-danger"
-              disabled={!online || del.isPending}
-              onClick={() => del.mutate(undefined, { onSuccess: onClose })}
-            >
-              {S.removeConfirm}
-            </button>
-            <button ref={cancelRef} type="button" className="button-soft" onClick={() => ask(false)}>
-              {strings.actions.cancel}
-            </button>
-          </div>
-        ) : wide ? (
-          <div className="wish-actions-row">
-            {remove}
-            <span className="wish-actions-gap" />
-            {openLink}
-            {edit}
-            {main}
-          </div>
-        ) : (
-          <>
-            {openLink}
-            {main}
-            <div className={edit ? "wish-actions-pair" : "stack-tight"}>
-              {edit}
-              {remove}
-            </div>
-          </>
+        {asking && (
+          <p className="warning" role="status">
+            {S.removeAsk(name)}
+          </p>
         )}
       </div>
     </Sheet>

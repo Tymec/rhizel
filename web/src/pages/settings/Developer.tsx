@@ -4,6 +4,8 @@ import { Link } from "react-router";
 import { useSettings } from "../../api/careQueries";
 import { type SimView, useAddSim, useRemoveSim, useSims } from "../../api/devQueries";
 import { useNodes } from "../../api/nodeQueries";
+import { Icon } from "../../components/icons";
+import { EmptyBox } from "../../components/kit";
 import { LiveDot } from "../../components/nodes/NodeRow";
 import { liveLine, nodeName } from "../../components/nodes/nodeWords";
 import { errorText } from "../../components/SaveForm";
@@ -45,7 +47,7 @@ export function Developer() {
         ) : sims.isError ? (
           <p role="alert">{errorText(sims.error)}</p>
         ) : sims.data.length === 0 ? (
-          <p className="muted">{D.none}</p>
+          <EmptyBox icon="node" text={D.none} />
         ) : (
           <div className="kit-card">
             {sims.data.map((s) => (
@@ -65,11 +67,13 @@ export function Developer() {
       </section>
       <section aria-label={D.script} className="stack-tight">
         <h2 className="settings-group-title">{D.script}</h2>
-        <div className="kit-card kit-card-pad stack-tight">
-          <p className="small">{D.scriptIntro}</p>
+        <div className="kit-card kit-card-pad settings-row">
+          <p className="small settings-intro">{D.scriptIntro}</p>
           <code className="dev-code">{D.scriptExample}</code>
-          <Link to="/settings/assistants" className="link-button">
-            {D.makeKey}
+          <Link to="/settings/assistants" className="settings-inline-link">
+            <Icon name="key" size={16} />
+            <span>{D.makeKey}</span>
+            <Icon name="forward" size={15} />
           </Link>
         </div>
       </section>
@@ -94,7 +98,7 @@ function SimRow({ s, n, tz, onRemove }: { s: SimView; n?: NodeListItem; tz: stri
         </span>
       </Link>
       <button type="button" className="icon-button" aria-label={D.remove(s.id)} onClick={onRemove}>
-        ×
+        <Icon name="close" size={18} />
       </button>
     </div>
   );
@@ -104,9 +108,11 @@ function RemoveSim({ id, onClose }: { id: string; onClose: () => void }) {
   const remove = useRemoveSim();
   const toast = useToast();
   return (
-    <Sheet open title={D.remove(id)} onClose={onClose}>
-      <div className="stack">
-        <p className="muted">{D.removeHint}</p>
+    <Sheet
+      open
+      title={D.remove(id)}
+      onClose={onClose}
+      footer={
         <button
           type="button"
           className="button-danger"
@@ -123,7 +129,9 @@ function RemoveSim({ id, onClose }: { id: string; onClose: () => void }) {
         >
           {D.removeConfirm}
         </button>
-      </div>
+      }
+    >
+      <p className="muted">{D.removeHint}</p>
     </Sheet>
   );
 }

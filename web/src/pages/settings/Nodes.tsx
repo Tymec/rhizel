@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { useSettings } from "../../api/careQueries";
 import { useBroker, useNodes } from "../../api/nodeQueries";
+import { Icon } from "../../components/icons";
+import { EmptyBox } from "../../components/kit";
 import { AddNodeSheet } from "../../components/nodes/AddNodeSheet";
 import { NodeRow } from "../../components/nodes/NodeRow";
 import { nodeName } from "../../components/nodes/nodeWords";
@@ -17,7 +19,8 @@ export function Nodes({ current, children }: { current?: string; children?: Reac
   const [adding, setAdding] = useState(false);
   const nodes = useNodes(showRemoved);
   const tz = useSettings().data?.timezone ?? "UTC";
-  if (broker.data && !broker.data.configured && nodes.data?.length === 0) return <p className="muted">{N.noBroker}</p>;
+  if (broker.data && !broker.data.configured && nodes.data?.length === 0)
+    return <EmptyBox icon="node" text={N.noBroker} />;
   const list = nodes.data ?? [];
   const waiting = list.filter((n) => n.status === "waiting");
   const attached = list.filter((n) => n.status === "attached");
@@ -37,12 +40,16 @@ export function Nodes({ current, children }: { current?: string; children?: Reac
   return (
     <>
       {children}
-      {broker.data && !broker.data.configured && <p className="muted">{N.noBroker}</p>}
-      {broker.data?.configured && (
-        <button type="button" className="button-main node-add" onClick={() => setAdding(true)}>
-          {N.add.button}
-        </button>
-      )}
+      <div className="nodes-intro-row">
+        <p className="muted settings-intro">{N.intro}</p>
+        {broker.data?.configured && (
+          <button type="button" className="link-button settings-add" onClick={() => setAdding(true)}>
+            <Icon name="plus" size={16} />
+            {N.add.button}
+          </button>
+        )}
+      </div>
+      {broker.data && !broker.data.configured && <EmptyBox icon="node" text={N.noBroker} />}
       {adding && <AddNodeSheet onClose={() => setAdding(false)} />}
       {nodes.isPending ? (
         <Skeleton kind="rows" rows={2} />
@@ -50,7 +57,7 @@ export function Nodes({ current, children }: { current?: string; children?: Reac
         <p role="alert">{errorText(nodes.error)}</p>
       ) : (
         <>
-          {list.length === 0 && <p className="muted">{N.empty}</p>}
+          {list.length === 0 && <EmptyBox icon="node" text={N.empty} />}
           {group(N.waitingN(waiting.length), waiting)}
           {group(N.attachedN(attached.length), attached)}
           {noLogin.map((n) => (
@@ -62,7 +69,6 @@ export function Nodes({ current, children }: { current?: string; children?: Reac
           <button type="button" className="link-button" onClick={() => setShowRemoved((v) => !v)}>
             {showRemoved ? N.hideRemoved : N.showRemoved}
           </button>
-          <p className="muted small">{N.intro}</p>
         </>
       )}
     </>

@@ -61,6 +61,7 @@
   position: absolute;
   inset: 0;
   background: var(--scrim);
+  backdrop-filter: blur(6px);
 }
 
 /* Phone: full screen. */
@@ -261,7 +262,7 @@
 .fb-discard {
   min-height: var(--tap);
   padding: 0 18px;
-  border-radius: 999px;
+  border-radius: 12px;
   font: inherit;
   font-weight: 800;
   cursor: pointer;
@@ -302,7 +303,8 @@
   grid-template-columns: minmax(0, 1fr) 340px;
   width: min(1120px, calc(100vw - 48px));
   height: min(720px, calc(100dvh - 48px));
-  border-radius: var(--radius);
+  border-radius: 22px;
+  border: 1px solid var(--edge);
   background: var(--surface);
   box-shadow: var(--dialog-shadow);
   overflow: hidden;
@@ -388,25 +390,34 @@
   display: grid;
   grid-auto-flow: column;
   grid-auto-columns: 1fr;
-  background: var(--surface);
+  gap: 2px;
+  background: var(--surface-2);
+  border: 1px solid var(--edge);
   border-radius: 12px;
   padding: 3px;
 }
 .fb-switch button {
-  border: 0;
+  border: 1px solid transparent;
   background: none;
   border-radius: 9px;
-  min-height: 44px;
+  min-height: 36px;
   padding: 0 14px;
   font: inherit;
   font-weight: 700;
   font-size: 13.5px;
   color: var(--muted);
   cursor: pointer;
+  transition:
+    background-color 140ms var(--ease),
+    color 140ms var(--ease),
+    border-color 140ms var(--ease),
+    box-shadow 140ms var(--ease);
 }
 .fb-switch button[aria-pressed="true"] {
-  background: var(--surface-2);
-  color: var(--text);
+  background: var(--seg-active-bg, var(--surface));
+  border-color: var(--seg-active-border, var(--edge));
+  color: var(--seg-active-text, var(--text));
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.2);
 }
 .fb-pill {
   display: inline-block;
@@ -445,9 +456,16 @@
 }
 .fb-split {
   display: grid;
-  grid-template-columns: 340px minmax(0, 1fr);
+  grid-template-columns: minmax(250px, 310px) minmax(0, 1fr);
   gap: 16px;
   align-items: start;
+}
+.fb-split-detail {
+  background: var(--surface);
+  border: 1px solid var(--edge);
+  border-radius: var(--radius);
+  padding: 16px;
+  min-width: 0;
 }
 .fb-split .fb-thumb {
   width: 64px;
@@ -465,7 +483,8 @@
 .fb-shot {
   flex: none;
   width: 120px;
-  border-radius: 8px;
+  border-radius: 10px;
+  border: 1px solid var(--edge);
   overflow: hidden;
   background: var(--surface-2);
 }
@@ -482,11 +501,14 @@
 }
 .fb-detail-wide .fb-shot {
   width: auto;
-  height: 250px;
+  max-width: 100%;
+  max-height: 250px;
 }
 .fb-detail-wide .fb-shot img {
   width: auto;
-  height: 250px;
+  max-width: 100%;
+  max-height: 250px;
+  object-fit: contain;
 }
 .fb-detail-main {
   display: grid;
@@ -550,7 +572,10 @@
 .fb-detail-wide .fb-actions .button-main,
 .fb-detail-wide .fb-actions .button-soft {
   width: auto;
-  padding: 0 20px;
+  min-height: 42px;
+  padding: 0 18px;
+  font-size: 14px;
+  border-radius: 12px;
 }
 .fb-delete {
   min-height: 44px;
