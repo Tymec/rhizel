@@ -1,0 +1,148 @@
+import type {
+  CostRangeQuery,
+  CostSummary,
+  EnergyPriceInput,
+  LinkType,
+  MarketPriceInput,
+  PriceInput,
+  PurchaseInput,
+  PurchaseListItem,
+  PurchasePatch,
+  PurchaseView,
+  ScopeMoney,
+  ScopeQuery,
+} from "@rhizel/shared";
+import { type QueryClient, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { apiFetch, qs } from "./client";
+
+// The server's views for the price tables (not in shared).
+export type EnergyPrice = { id: string; from_on: string; per_kwh: number };
+export type MarketPrice = { id: string; from_on: string; per_kg: number | null; per_piece: number | null };
+export type PriceLine = { amount_minor: number; purchase_id: string; bought_on: string };
+export type UnopenedLine = {
+  line_id: string;
+  purchase_id: string;
+  bought_on: string;
+  shop: string | null;
+  unit_minor: number;
+  left: number;
+};
+export type CostRange = CostRangeQuery;
+export type PriceLink = { type: Exclude<LinkType, "product">; id: string };
+
+const ck = {
+  costs: (r: CostRange) => ["costs", "summary", r] as const,
+  scope: (s: ScopeQuery) => ["costs", "scope", s.type, s.id] as const,
+  purchases: (r: CostRange) => ["purchases", "list", r] as const,
+  purchase: (id: string) => ["purchases", "one", id] as const,
+  price: (l: PriceLink) => ["prices", l.type, l.id] as const,
+  unopened: (id: string) => ["prices", "unopened", id] as const,
+  energy: ["energy-prices"] as const,
+  market: (speciesId: string) => ["market-prices", speciesId] as const,
+};
+
+/** Any money change can move the totals, timelines and the value shown on harvests. */
+function invalidateMoney(qc: QueryClient) {
+  void qc.invalidateQueries({ queryKey: ["costs"] });
+  void qc.invalidateQueries({ queryKey: ["timeline"] });
+  void qc.invalidateQueries({ queryKey: ["harvests"] });
+}
+
+const rangeQs = (r: CostRange) => qs({ preset: r.preset, from: r.from, to: r.to });
+
+export const useCostSummary = (range: CostRange) =>
+  useQuery({ queryKey: ck.costs(range), queryFn: () => apiFetch<CostSummary>(`/api/costs/summary${rangeQs(range)}`) });
+export const useScopeMoney = (scope: ScopeQuery) =>
+  useQuery({
+    queryKey: ck.scope(scope),
+    queryFn: () => apiFetch<ScopeMoney>(`/api/costs/scope${qs({ type: scope.type, id: scope.id })}`),
+    enabled: scope.id !== "",
+  });
+
+export const usePurchases = (range: CostRange) =>
+  useQuery({
+    queryKey: ck.purchases(range),
+    queryFn: () => apiFetch<PurchaseListItem[]>(`/api/purchases${rangeQs(range)}`),
+  });
+export const usePurchase = (id: string) =>
+  useQuery({
+    queryKey: ck.purchase(id),
+    queryFn: () => apiFetch<PurchaseView>(`/api/purchases/${id}`),
+    enabled: id !== "",
+  });
+
+/** A purchase change touches lists, prices of the things it points at, and the packet/equipment/plant views. */
+function useChangePurchases<I, O>(fn: (input: I) => Promise<O>) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: fn,
+    onSettled: () => {
+      void qc.invalidateQueries({ queryKey: ["purchases"] });
+      void qc.invalidateQueries({ queryKey: ["prices"] });
+      invalidateMoney(qc);
+    },
+  });
+}
+
+export const useCreatePurchase = () =>
+  useChangePurchases((p: PurchaseInput) => apiFetch<PurchaseView>("/api/purchases", { method: "POST", json: p }));
+export const usePatchPurchase = (id: string) =>
+  useChangePurchases((p: PurchasePatch) =>
+    apiFetch<PurchaseView>(`/api/purchases/${id}`, { method: "PATCH", json: p }),
+  );
+export const useDeletePurchase = (id: string) =>
+  useChangePurchases(() => apiFetch<{ deleted: true }>(`/api/purchases/${id}`, { method: "DELETE" }));
+
+export const usePrice = (link: PriceLink) =>
+  useQuery({
+    queryKey: ck.price(link),
+    queryFn: async () => (await apiFetch<{ price: PriceLine | null }>(`/api/prices/${link.type}/${link.id}`)).price,
+    enabled: link.id !== "",
+  });
+/** `amount_minor: null` removes the price. */
+export const useSetPrice = (link: PriceLink) =>
+  useChangePurchases((p: PriceInput) =>
+    apiFetch<{ line: unknown }>(`/api/prices/${link.type}/${link.id}`, { method: "PUT", json: p }),
+  );
+export const useUnopened = (productId: string) =>
+  useQuery({
+    queryKey: ck.unopened(productId),
+    queryFn: () => apiFetch<UnopenedLine[]>(`/api/products/${productId}/unopened`),
+    enabled: productId !== "",
+  });
+
+export const useEnergyPrices = () =>
+  useQuery({ queryKey: ck.energy, queryFn: () => apiFetch<EnergyPrice[]>("/api/energy-prices") });
+
+function useChangePrices<I, O>(key: readonly unknown[], fn: (input: I) => Promise<O>) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: fn,
+    onSettled: () => {
+      void qc.invalidateQueries({ queryKey: key });
+      invalidateMoney(qc);
+    },
+  });
+}
+
+export const useSetEnergyPrice = () =>
+  useChangePrices(ck.energy, (p: EnergyPriceInput) =>
+    apiFetch<EnergyPrice>("/api/energy-prices", { method: "POST", json: p }),
+  );
+export const useDeleteEnergyPrice = () =>
+  useChangePrices(ck.energy, (id: string) => apiFetch<void>(`/api/energy-prices/${id}`, { method: "DELETE" }));
+
+export const useMarketPrices = (speciesId: string) =>
+  useQuery({
+    queryKey: ck.market(speciesId),
+    queryFn: () => apiFetch<MarketPrice[]>(`/api/species/${speciesId}/prices`),
+    enabled: speciesId !== "",
+  });
+export const useSetMarketPrice = (speciesId: string) =>
+  useChangePrices(ck.market(speciesId), (p: MarketPriceInput) =>
+    apiFetch<MarketPrice>(`/api/species/${speciesId}/prices`, { method: "POST", json: p }),
+  );
+export const useDeleteMarketPrice = (speciesId: string) =>
+  useChangePrices(ck.market(speciesId), (priceId: string) =>
+    apiFetch<void>(`/api/species/${speciesId}/prices/${priceId}`, { method: "DELETE" }),
+  );

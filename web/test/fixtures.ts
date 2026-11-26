@@ -210,3 +210,20 @@ export const equipment = (over: Record<string, unknown> = {}) => ({
   serves: [],
   ...over,
 });
+
+/** A harvest as the API returns it, with its money fields. */
+export const harvest = (over: Record<string, unknown> = {}) => ({
+  id: "hhhhhhhh-hhhh-4hhh-8hhh-hhhhhhhhhhh1",
+  plant_id: "pppppppp-pppp-4ppp-8ppp-ppppppppppp1",
+  harvested_on: "2026-11-20",
+  count: null,
+  weight_g: 120,
+  fruits_g: null,
+  quality: null,
+  note: null,
+  record: false,
+  value_minor: 480,
+  value_from: "per_kg",
+  override_minor: null,
+  ...over,
+});
