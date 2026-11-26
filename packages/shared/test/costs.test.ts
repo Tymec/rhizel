@@ -5,6 +5,7 @@ import {
   badgeLine,
   badgeTier,
   CostRangeQuery,
+  CustomRangeError,
   currencyForLocale,
   lineKind,
   MarketPriceInputSchema,
@@ -31,6 +32,10 @@ describe("splitShares", () => {
   it("refuses percent not totalling 100", () => {
     expect(() => splitShares(1000, "percent", [50, 30])).toThrow(SplitError);
     expect(() => splitShares(1000, "percent", [50, 30])).toThrow(expect.objectContaining({ kind: "percent" }));
+  });
+  it("refuses a negative or fractional total", () => {
+    expect(() => splitShares(-1, "even", [0, 0])).toThrow(SplitError);
+    expect(() => splitShares(10.5, "even", [0, 0])).toThrow(SplitError);
   });
   it("refuses all-zero weights", () => {
     expect(() => splitShares(1000, "ratio", [0, 0])).toThrow(expect.objectContaining({ kind: "ratio" }));
@@ -77,10 +82,13 @@ describe("rangeFor", () => {
       to: "2026-02-10",
     });
   });
+  it("throws a typed error for custom without a range", () => {
+    expect(() => rangeFor("custom", "2026-11-26")).toThrow(CustomRangeError);
+    expect(() => rangeFor("custom", "2026-11-26")).toThrow(expect.objectContaining({ code: "custom_range" }));
+  });
   it("crosses year boundaries", () => {
     expect(rangeFor("last_month", "2026-01-15")).toEqual({ from: "2025-12-01", to: "2025-12-31" });
     expect(rangeFor("last_3_months", "2026-02-10")).toEqual({ from: "2025-12-01", to: "2026-02-10" });
-    expect(() => rangeFor("custom", "2026-11-26")).toThrow();
     expect(rangeFor("last_month", "2026-03-05")).toEqual({ from: "2026-02-01", to: "2026-02-28" });
   });
 });

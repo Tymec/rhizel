@@ -190,6 +190,14 @@ function monthStart(today: string, back: number): { y: number; m: number } {
   return { y: y + Math.floor(m / 12), m: (((m % 12) + 12) % 12) + 1 };
 }
 
+export class CustomRangeError extends Error {
+  readonly code = "custom_range";
+  constructor() {
+    super("A custom range needs from and to");
+    this.name = "CustomRangeError";
+  }
+}
+
 /** The date range a preset stands for, ending on `today` (custom takes its own). */
 export function rangeFor(
   preset: RangePreset,
@@ -218,7 +226,7 @@ export function rangeFor(
     case "all":
       return { from: null, to: today };
     case "custom":
-      if (!custom) throw new Error("A custom range needs from and to");
+      if (!custom) throw new CustomRangeError();
       return { from: custom.from, to: custom.to };
   }
 }
@@ -238,6 +246,7 @@ export class SplitError extends Error {
 
 /** Split a total over targets; the shares always sum to `totalMinor` (largest remainder, ties by index). */
 export function splitShares(totalMinor: number, mode: SplitMode, typed: number[]): number[] {
+  if (!Number.isInteger(totalMinor) || totalMinor < 0) throw new SplitError("amounts");
   const bad = mode === "amount" ? "amounts" : mode === "percent" ? "percent" : "ratio";
   if (mode !== "even" && typed.some((w) => !Number.isFinite(w) || w < 0)) throw new SplitError(bad);
   if (mode === "amount") {
