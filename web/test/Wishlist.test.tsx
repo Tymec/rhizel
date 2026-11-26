@@ -59,7 +59,15 @@ function setup(list: unknown[] = [figgy, orange, lily, mara, monstera], extra: R
 const tab = () => renderAt(<Propagation />, { path: "/propagation", url: "/propagation?tab=wishlist" });
 const rowOf = (name: string) => screen.getByText(name).closest(".kit-row") as HTMLElement;
 
-afterEach(() => setWide(false));
+afterEach(() => {
+  setWide(false);
+  vi.useRealTimers();
+});
+/** Today is 15 November 2026 (only Date is faked, so timers and user events run as usual). */
+const fixToday = () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-11-15T12:00:00Z"));
+};
 
 describe("Wishlist tab", () => {
   it("switches to the wishlist with Ready and Waiting in server order", async () => {
@@ -147,7 +155,7 @@ describe("Wishlist tab", () => {
 });
 
 describe("A wish's sheet", () => {
-  it("opens with Got it, Edit, Remove and the link in a new tab", async () => {
+  it("opens with Add as plant, Edit, Remove and the link in a new tab", async () => {
     setup();
     tab();
     await userEvent.click(await screen.findByText("Little Miss Figgy"));
@@ -164,7 +172,7 @@ describe("A wish's sheet", () => {
     expect(link).toHaveAttribute("rel", "noopener noreferrer");
   });
 
-  it("puts Open link and Got it above Edit and Remove on a phone", async () => {
+  it("puts Open link and Add as plant above Edit and Remove on a phone", async () => {
     setup();
     tab();
     await userEvent.click(await screen.findByText("Little Miss Figgy"));
@@ -175,7 +183,7 @@ describe("A wish's sheet", () => {
     expect(dialog.querySelectorAll(".wish-kv").length).toBe(3);
   });
 
-  it("puts Remove on the left and Edit, Got it on the right on a wide screen", async () => {
+  it("puts Remove on the left and Edit, Add as plant on the right on a wide screen", async () => {
     setWide(true);
     setup();
     tab();
@@ -326,6 +334,91 @@ describe("Editing a wish", () => {
     );
   });
 
+  it("Cancel on Edit goes back to the wish's sheet", async () => {
+    setup();
+    tab();
+    await userEvent.click(await screen.findByText("Little Miss Figgy"));
+    await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: S.edit }));
+    expect(screen.getByRole("dialog", { name: S.editTitle })).toBeInTheDocument();
+    await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: strings.actions.cancel }));
+    expect(await screen.findByRole("dialog", { name: "Little Miss Figgy" })).toBeInTheDocument();
+    await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: S.edit }));
+    await userEvent.keyboard("{Escape}");
+    expect(await screen.findByRole("dialog", { name: "Little Miss Figgy" })).toBeInTheDocument();
+  });
+
+  it("shows the saved values at once, before the list refetches", async () => {
+    let list = [figgy];
+    setup(undefined, {
+      "GET /api/wishes": async () => {
+        await new Promise((r) => setTimeout(r, 400));
+        return list;
+      },
+      [`PATCH /api/wishes/${W1}`]: (b: object) => {
+        list = [{ ...figgy, ...b }];
+        return list[0];
+      },
+    });
+    tab();
+    await userEvent.click(await screen.findByText("Little Miss Figgy"));
+    await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: S.edit }));
+    const notes = within(screen.getByRole("dialog")).getByLabelText(S.fields.notes);
+    await userEvent.clear(notes);
+    await userEvent.type(notes, "Repot in spring");
+    await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: S.save }));
+    const sheet = await screen.findByRole("dialog", { name: "Little Miss Figgy" });
+    expect(within(sheet).getByText("Repot in spring")).toBeInTheDocument();
+    expect(within(sheet).queryByText("Compact, fine in a pot.")).toBeNull();
+  });
+
+  it("marks a bad link invalid, and the I want radios share a name of their own", async () => {
+    setup();
+    tab();
+    await screen.findByText("Little Miss Figgy");
+    await userEvent.click(screen.getByRole("button", { name: S.add }));
+    const dialog = screen.getByRole("dialog");
+    const link = within(dialog).getByLabelText(S.fields.link);
+    expect(link).not.toHaveAttribute("aria-invalid");
+    await userEvent.type(link, "shop.example");
+    expect(link).toHaveAttribute("aria-invalid", "true");
+    const names = within(dialog)
+      .getAllByRole("radio")
+      .map((r) => r.getAttribute("name"));
+    expect(new Set(names).size).toBe(1);
+    expect(names[0]).not.toBe("wish-form");
+  });
+
+  it("keeps focus in the dialog when the month or Remove swap their buttons", async () => {
+    setup();
+    tab();
+    await userEvent.click(await screen.findByText("Spider lily"));
+    let dialog = screen.getByRole("dialog");
+    await userEvent.click(within(dialog).getByRole("button", { name: S.remove }));
+    const confirm = within(dialog).getByRole("button", { name: S.removeConfirm });
+    expect(confirm).toHaveFocus();
+    await userEvent.click(
+      within(confirm.closest(".card") as HTMLElement).getByRole("button", { name: strings.actions.cancel }),
+    );
+    expect(within(dialog).getByRole("button", { name: S.remove })).toHaveFocus();
+    await userEvent.keyboard("{Escape}");
+
+    await userEvent.click(screen.getByRole("button", { name: S.add }));
+    dialog = screen.getByRole("dialog");
+    await userEvent.click(within(dialog).getByRole("button", { name: S.fields.addFrom }));
+    expect(within(dialog).getByLabelText(S.fields.from)).toHaveFocus();
+    await userEvent.click(within(dialog).getByRole("button", { name: S.fields.removeMonth }));
+    expect(within(dialog).getByRole("button", { name: S.fields.addFrom })).toHaveFocus();
+  });
+
+  it("names the wish once in the sheet's header (the icon is decoration)", async () => {
+    setup();
+    tab();
+    await userEvent.click(await screen.findByText("Little Miss Figgy"));
+    const dialog = screen.getByRole("dialog");
+    expect(within(dialog).queryByRole("img", { name: "Little Miss Figgy" })).toBeNull();
+    expect(within(dialog).getByRole("heading", { name: "Little Miss Figgy" })).toBeInTheDocument();
+  });
+
   it("ties the hints to their fields", async () => {
     setup();
     tab();
@@ -369,6 +462,7 @@ describe("Adding a wish", () => {
   });
 
   it("picks a month, from this month to three years ahead", async () => {
+    fixToday();
     const calls = setup(undefined, { "POST /api/wishes": (b: object) => wish(b as Record<string, unknown>) });
     tab();
     await screen.findByText("Little Miss Figgy");
@@ -380,24 +474,23 @@ describe("Adding a wish", () => {
     const values = within(month)
       .getAllByRole("option")
       .map((o) => (o as HTMLOptionElement).value);
-    const d = new Date();
-    const now = d.getFullYear();
-    expect(values[0]).toBe(`${now}-${String(d.getMonth() + 1).padStart(2, "0")}`);
-    expect(values.at(-1)).toBe(`${now + 3}-12`);
-    await userEvent.selectOptions(month, `${now + 1}-03`);
-    expect(within(month).getByRole("option", { selected: true })).toHaveTextContent(`March ${now + 1}`);
+    expect(values[0]).toBe("2026-11");
+    expect(values.at(-1)).toBe("2029-12");
+    await userEvent.selectOptions(month, "2027-03");
+    expect(within(month).getByRole("option", { selected: true })).toHaveTextContent("March 2027");
     await userEvent.click(within(dialog).getByRole("button", { name: S.add }));
     await vi.waitFor(() =>
       expect(calls.find((c) => c.method === "POST")?.body).toEqual({
         cultivar: "Albion",
         form: "seeds",
-        from_month: `${now + 1}-03`,
+        from_month: "2027-03",
       }),
     );
   });
 
   it("keeps a stored month later than the range at the end", async () => {
-    const far = `${new Date().getFullYear() + 5}-06`;
+    fixToday();
+    const far = "2031-06";
     const later = wish({
       id: W3,
       species_text: "Strawberry",
@@ -416,22 +509,19 @@ describe("Adding a wish", () => {
       .getAllByRole("option")
       .map((o) => (o as HTMLOptionElement).value);
     expect(values.at(-1)).toBe(far);
-    expect(values[0]! < far).toBe(true);
+    expect(values[0]).toBe("2026-11");
     expect(within(screen.getByRole("dialog")).getByRole("button", { name: "Remove month" })).toBeInTheDocument();
   });
 
   it("starts a new month at next month, so the wish waits", async () => {
+    fixToday();
     setup();
     tab();
     await screen.findByText("Little Miss Figgy");
     await userEvent.click(screen.getByRole("button", { name: S.add }));
     const dialog = screen.getByRole("dialog");
     await userEvent.click(within(dialog).getByRole("button", { name: S.fields.addFrom }));
-    const d = new Date();
-    const next = new Date(d.getFullYear(), d.getMonth() + 1, 1);
-    expect(within(dialog).getByLabelText(S.fields.from)).toHaveValue(
-      `${next.getFullYear()}-${String(next.getMonth() + 1).padStart(2, "0")}`,
-    );
+    expect(within(dialog).getByLabelText(S.fields.from)).toHaveValue("2026-12");
   });
 
   it("drops a removed month", async () => {

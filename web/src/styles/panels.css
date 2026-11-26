@@ -407,6 +407,7 @@
   border-top: 0;
 }
 .wish-kv dt {
+  flex: none;
   color: var(--muted);
 }
 .wish-kv dd {
@@ -418,6 +419,15 @@
 }
 .wish-kv dd .muted {
   font-weight: 500;
+}
+/* Notes: the label above, the text left-aligned under it. */
+.wish-kv-block {
+  flex-direction: column;
+  gap: 4px;
+}
+.wish-kv-block dd {
+  text-align: left;
+  white-space: pre-line;
 }
 .wish-action {
   display: flex;
@@ -461,7 +471,13 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 10px;
-  align-items: start;
+  /* A label that wraps ("(optional)") pushes its own input down: line the inputs up at the bottom. */
+  align-items: end;
+}
+@media (max-width: 419px) {
+  .wish-pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 .field > .month-label {
   font-size: inherit;
