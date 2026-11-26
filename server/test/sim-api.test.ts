@@ -73,6 +73,14 @@ describe("a simulated unit node", () => {
     expect(row).toMatchObject({ actorType: "assistant", actorLabel: "laptop", targetId: id });
   });
 
+  it("set twice in the same second: the later value still shows up (readings never share a timestamp)", async () => {
+    for (const value of [41, 42])
+      expect(
+        (await dev("POST", `/api/dev/sims/${id}/set`, { entity: "water_temp", value, for_s: 600 })).statusCode,
+      ).toBe(200);
+    expect(await until(async () => (await latest(id, "water_temp")) === 42)).toBe(true);
+  });
+
   it("raw: a broken message counts as a bad message on the node", async () => {
     await dev("POST", `/api/dev/sims/${id}/raw`, { suffix: "e/ph/state", payload: "{bad" });
     expect(await until(async () => (await h.ok("GET", `/api/nodes/${id}`)).bad.count === 1)).toBe(true);
