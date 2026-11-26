@@ -14,17 +14,79 @@ function cap(s: string): string {
   return s.slice(0, FEEDBACK_LIMITS.consoleMessage);
 }
 
+const STOP = Symbol("stop");
+
+/** A value that isn't walked into, as JSON: an object here is one already on the path (a cycle). */
+function scalar(x: unknown, max: number): string {
+  if (typeof x === "string") return JSON.stringify(x.slice(0, max));
+  if (typeof x === "number" || typeof x === "boolean") return JSON.stringify(x);
+  if (typeof x === "bigint") return String(x);
+  if (typeof x === "object" && x !== null) return '"[Circular]"';
+  return "null";
+}
+
+/**
+ * JSON for the log, cut at `max` characters: it stops walking there, so a huge object costs no more than a small
+ * one. A cycle shows as "[Circular]".
+ */
+function boundedJson(v: unknown, max: number): string {
+  let out = "";
+  const seen = new Set<object>();
+  const put = (s: string) => {
+    out += s;
+    if (out.length >= max) throw STOP;
+  };
+  const walk = (x: unknown): void => {
+    if (typeof x === "object" && x !== null && typeof (x as { toJSON?: unknown }).toJSON === "function")
+      x = (x as { toJSON: () => unknown }).toJSON();
+    if (typeof x !== "object" || x === null || seen.has(x)) {
+      put(scalar(x, max));
+      return;
+    }
+    seen.add(x);
+    if (Array.isArray(x)) {
+      put("[");
+      for (let i = 0; i < x.length; i++) {
+        if (i) put(",");
+        walk(x[i]);
+      }
+      put("]");
+    } else {
+      put("{");
+      let first = true;
+      for (const k in x) {
+        if (!Object.hasOwn(x, k)) continue;
+        const val = (x as Record<string, unknown>)[k];
+        if (val === undefined || typeof val === "function" || typeof val === "symbol") continue;
+        put(`${first ? "" : ","}${JSON.stringify(k)}:`);
+        first = false;
+        walk(val);
+      }
+      put("}");
+    }
+    seen.delete(x);
+  };
+  try {
+    walk(v);
+  } catch (err) {
+    if (err !== STOP) throw err;
+  }
+  return out.slice(0, max);
+}
+
 function showRaw(v: unknown): string {
   try {
     if (v instanceof Error) {
-      const lines = (v.stack ?? "").split("\n");
-      // V8 opens the stack with the "name: message" header; Firefox and Safari start straight on the frames.
-      const frames = lines[0]?.startsWith(`${v.name}: ${v.message}`) ? lines.slice(1, 4) : lines.slice(0, 3);
-      const stack = frames.join("\n");
-      return `${v.name}: ${v.message}${stack ? `\n${stack}` : ""}`;
+      // V8 opens the stack with the "name: message" header (the message may span lines); Firefox and Safari start
+      // straight on the frames.
+      const head = v.message ? `${v.name}: ${v.message}` : v.name;
+      const stack = v.stack ?? "";
+      const rest = stack.startsWith(head) ? stack.slice(head.length) : stack;
+      const frames = rest.split("\n").filter(Boolean).slice(0, 3).join("\n");
+      return `${head}${frames ? `\n${frames}` : ""}`;
     }
     if (typeof v === "string") return v;
-    if (typeof v === "object" && v !== null) return JSON.stringify(v) ?? String(v);
+    if (typeof v === "object" && v !== null) return boundedJson(v, FEEDBACK_LIMITS.consoleMessage);
     return String(v);
   } catch {
     try {

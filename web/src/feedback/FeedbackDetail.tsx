@@ -108,6 +108,12 @@ export function FeedbackDetail({ id, onDeleted }: { id: string; onDeleted: (id: 
           <dd>{`${c.theme.resolved} (${c.theme.appearance})`}</dd>
           <dt>{F.browser}</dt>
           <dd>{c.user_agent}</dd>
+          {c.capture_error && (
+            <>
+              <dt>{F.picture}</dt>
+              <dd>{c.capture_error}</dd>
+            </>
+          )}
           <dt>{F.errors}</dt>
           <dd>
             {c.console.length === 0 ? (

@@ -11,6 +11,13 @@ const F = strings.feedback;
 
 type Open = { shot: Blob | null; captureError?: string };
 
+/** Why the capture failed, in words: an Error's message, else a plain reason (with the event's type, if any). */
+function captureReason(err: unknown): string {
+  if (err instanceof Error && err.message) return err.message;
+  if (err instanceof Event && err.type) return `${F.couldntDraw} (${err.type})`;
+  return F.couldntDraw;
+}
+
 /** Developer mode only: the floating button, the console catcher, and the sheet the button opens. */
 export function FeedbackRoot() {
   const on = useSettings().data?.developer_mode === true;
@@ -37,7 +44,7 @@ export function FeedbackRoot() {
     try {
       setOpen({ shot: await capture() });
     } catch (err) {
-      setOpen({ shot: null, captureError: err instanceof Error && err.message ? err.message : String(err) });
+      setOpen({ shot: null, captureError: captureReason(err) });
     } finally {
       busy.current = false;
       setTaking(false);

@@ -215,6 +215,25 @@ describe("feedback detail", () => {
     expect(dl).toHaveTextContent("boom happened");
   });
 
+  it("shows why there's no picture", async () => {
+    const noPic = item("n", {
+      image_url: null,
+      thumb_url: null,
+      context: { ...ctx, capture_error: "tainted canvas" } as Feedback["context"],
+    });
+    detail("n", { "GET /api/feedback/n": noPic });
+    expect(await screen.findByText(/Note n/)).toBeInTheDocument();
+    const dl = screen.getByText(F.details).closest("details")!;
+    expect(within(dl).getByText(F.picture)).toBeInTheDocument();
+    expect(dl).toHaveTextContent("tainted canvas");
+  });
+
+  it("no Picture row when the capture worked", async () => {
+    detail("a", { "GET /api/feedback/a": a });
+    expect(await screen.findByText(/Note a/)).toBeInTheDocument();
+    expect(within(screen.getByText(F.details).closest("details")!).queryByText(F.picture)).toBeNull();
+  });
+
   it("Mark fixed needs a note, then PATCHes it", async () => {
     const calls = detail("a", {
       "GET /api/feedback/a": a,

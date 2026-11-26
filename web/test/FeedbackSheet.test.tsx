@@ -1,3 +1,4 @@
+import { QueryClient } from "@tanstack/react-query";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
@@ -60,7 +61,11 @@ beforeAll(() => {
   Object.defineProperty(HTMLImageElement.prototype, "naturalHeight", { configurable: true, get: () => 800 });
 });
 
+/** console.error as the test setup has it, before any catcher wraps it. */
+let origError: typeof console.error;
+
 beforeEach(() => {
+  origError = console.error;
   drawn.length = 0;
   vi.mocked(capture).mockResolvedValue(PNG);
   URL.createObjectURL = vi.fn(() => "blob:shot");
@@ -91,6 +96,20 @@ describe("feedback", () => {
     await waitFor(() => expect(calls.some((c) => c.path === "/api/settings")).toBe(true));
     await new Promise((r) => setTimeout(r, 0));
     expect(screen.queryByRole("button", { name: F.button })).toBeNull();
+    expect(console.error).toBe(origError);
+  });
+
+  it("switching developer mode off removes the button and restores the console", async () => {
+    const settings = { timezone: "UTC", developer_mode: true };
+    api(true, { "GET /api/settings": () => settings });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    renderAt(<FeedbackRoot />, { path: "/", url: "/", client });
+    expect(await screen.findByRole("button", { name: F.button })).toBeInTheDocument();
+    expect(console.error).not.toBe(origError);
+    settings.developer_mode = false;
+    await client.invalidateQueries({ queryKey: ["settings"] });
+    await waitFor(() => expect(screen.queryByRole("button", { name: F.button })).toBeNull());
+    expect(console.error).toBe(origError);
   });
 
   it("button opens the sheet", async () => {
@@ -151,6 +170,47 @@ describe("feedback", () => {
     const body = posted();
     expect(JSON.parse(body.get("data") as string).context.capture_error).toBe("tainted canvas");
     expect(body.get("image")).toBeNull();
+  });
+
+  it.each([
+    ["an Event", new Event("error"), `${F.couldntDraw} (error)`],
+    ["a bare value", { nothing: true }, F.couldntDraw],
+    ["an Error without a message", new Error(""), F.couldntDraw],
+  ])("a capture failure with %s gives a readable reason", async (_, err, why) => {
+    vi.mocked(capture).mockRejectedValue(err);
+    api(true);
+    renderAt(<FeedbackRoot />, { path: "/", url: "/" });
+    const dialog = await open();
+    await userEvent.click(within(dialog).getByRole("radio", { name: F.categories.broken.label }));
+    await userEvent.type(within(dialog).getByRole("textbox", { name: F.note }), "x");
+    await userEvent.click(within(dialog).getByRole("button", { name: F.save }));
+    expect(await screen.findByText(F.saved)).toBeInTheDocument();
+    expect(JSON.parse(posted().get("data") as string).context.capture_error).toBe(why);
+  });
+
+  it("a picture that doesn't load says so", async () => {
+    const desc = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, "src")!;
+    Object.defineProperty(HTMLImageElement.prototype, "src", {
+      configurable: true,
+      get: desc.get,
+      set(v: string) {
+        this.setAttribute("src", v);
+        setTimeout(() => this.dispatchEvent(new Event("error")));
+      },
+    });
+    try {
+      api(true);
+      renderAt(<FeedbackRoot />, { path: "/", url: "/" });
+      const dialog = await open();
+      expect(await within(dialog).findByText(F.noPicture)).toBeInTheDocument();
+      await userEvent.click(within(dialog).getByRole("radio", { name: F.categories.broken.label }));
+      await userEvent.type(within(dialog).getByRole("textbox", { name: F.note }), "x");
+      await userEvent.click(within(dialog).getByRole("button", { name: F.save }));
+      expect(await screen.findByText(F.saved)).toBeInTheDocument();
+      expect(JSON.parse(posted().get("data") as string).context.capture_error).toBe(F.pictureDidntLoad);
+    } finally {
+      Object.defineProperty(HTMLImageElement.prototype, "src", desc);
+    }
   });
 
   it("escape closes only the feedback layer", async () => {

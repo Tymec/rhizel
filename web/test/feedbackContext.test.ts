@@ -119,6 +119,37 @@ describe("console catcher", () => {
     expect(recentConsole().at(-1)?.message).toBe("Error: m\na@x:1\nb@x:2\nc@x:3");
   });
 
+  it("trims V8 stacks for multi-line and empty messages", () => {
+    stop = startConsoleLog();
+    const multi = new Error("a\nb");
+    multi.stack = "Error: a\nb\n  at f\n  at g\n  at h\n  at i";
+    console.error(multi);
+    expect(recentConsole().at(-1)?.message).toBe("Error: a\nb\n  at f\n  at g\n  at h");
+    const empty = new Error("");
+    empty.stack = "Error\n  at f\n  at g\n  at h\n  at i";
+    console.error(empty);
+    expect(recentConsole().at(-1)?.message).toBe("Error\n  at f\n  at g\n  at h");
+  });
+
+  it("doesn't walk the whole of a huge object", () => {
+    stop = startConsoleLog();
+    const huge: Record<string, unknown> = {};
+    for (let i = 0; i < 100_000; i++) huge[`k${i}`] = i;
+    let hit = false;
+    Object.defineProperty(huge, "k50000", {
+      enumerable: true,
+      get() {
+        hit = true;
+        return 1;
+      },
+    });
+    console.error(huge);
+    const msg = recentConsole().at(-1)?.message ?? "";
+    expect(msg.startsWith('{"k0":0,')).toBe(true);
+    expect(msg.length).toBeLessThanOrEqual(FEEDBACK_LIMITS.consoleMessage);
+    expect(hit).toBe(false);
+  });
+
   it("skips empty error events", () => {
     stop = startConsoleLog();
     window.dispatchEvent(new ErrorEvent("error"));

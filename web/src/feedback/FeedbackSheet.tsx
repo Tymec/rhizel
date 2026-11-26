@@ -27,7 +27,7 @@ function useShot(shot: Blob | null): { img: HTMLImageElement | null; error?: str
     const url = URL.createObjectURL(shot);
     const i = new Image();
     i.onload = () => setImg(i);
-    i.onerror = () => setError("The picture didn't load");
+    i.onerror = () => setError(F.pictureDidntLoad);
     i.src = url;
     return () => {
       i.onload = null;
