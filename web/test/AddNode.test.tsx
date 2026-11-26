@@ -39,8 +39,8 @@ vi.mock("../src/nodes/connect", () => ({
   },
 }));
 
-const broker = { configured: true, host: "192.168.20.5", port: 1883, tz: "UTC0" };
-const created = { node: waiting, password: "K7QM-4XHT", setup_code: "rz1:192.168.20.5:1883:K7QM-4XHT" };
+const broker = { configured: true, host: "192.0.2.10", port: 1883, tz: "UTC0" };
+const created = { node: waiting, password: "K7QM-4XHT", setup_code: "rz1:192.0.2.10:1883:K7QM-4XHT" };
 const systems = [
   {
     id: "33333333-3333-4333-8333-333333333333",
@@ -102,7 +102,7 @@ describe("Add a node", () => {
     expect(calls.find((c) => c.method === "POST" && c.path === "/api/nodes")?.body).toEqual({ id: ID });
     expect(connect.sent).toEqual([
       { cmd: 0x03, strings: [] },
-      { cmd: 0xe0, strings: ["192.168.20.5", "1883", ID, "K7QM-4XHT", "UTC0"] },
+      { cmd: 0xe0, strings: ["192.0.2.10", "1883", ID, "K7QM-4XHT", "UTC0"] },
       { cmd: 0x01, strings: ["Garden-IoT", "secret"] },
     ]);
     expect(localStorage.getItem("rhizel.wifi_ssid")).toBe("Garden-IoT");
@@ -159,7 +159,7 @@ describe("Add a node", () => {
     const sheet = await screen.findByRole("dialog");
     await userEvent.type(within(sheet).getByRole("textbox", { name: A.nodeId }), ID);
     await userEvent.click(within(sheet).getByRole("button", { name: A.makeCode }));
-    expect(await within(sheet).findByText("rz1:192.168.20.5:1883:K7QM-4XHT")).toBeInTheDocument();
+    expect(await within(sheet).findByText("rz1:192.0.2.10:1883:K7QM-4XHT")).toBeInTheDocument();
     expect(within(sheet).getByText("K7QM-4XHT")).toBeInTheDocument();
     expect(within(sheet).getByRole("img", { name: A.qr })).toBeInTheDocument();
     expect(within(sheet).getByText(A.onceOnly)).toBeInTheDocument();

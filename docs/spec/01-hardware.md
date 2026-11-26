@@ -1,6 +1,6 @@
 # Rhizel — Hardware Spec
 
-> Status: DRAFT v0.3 (v0.3 adds the core board + carriers, §1a, and the battery pot node, §2a). Part numbers are recommendations. Anything marked ⚠ needs bench verification. Water-safety hardware requirements live in [06](06-water-safety.md); this doc implements them.
+> Status: DRAFT v0.3 (v0.3 adds the core board + carriers, §1a, and the battery pot node, §2a). Part numbers are recommendations. The node firmware lives outside this repo; this spec, [02](02-firmware.md) and [03](03-mqtt-protocol.md) are its contract. Anything marked ⚠ needs bench verification. Water-safety hardware requirements live in [06](06-water-safety.md); this doc implements them.
 
 ## 1. Common to all nodes
 
@@ -32,9 +32,9 @@ One small **core board** is made in quantity and used by every role. Role-specif
 | Button | On an RTC GPIO, so it wakes the node. It is the node's user button **and** its external button (§1). The button line is on the carrier header, so a carrier build wires a panel button on the enclosure in parallel. |
 | Sensor ports | **2 × JST-PH 4-pin** and **1 × Qwiic/STEMMA QT** (JST-SH 4-pin, I²C), below. Every pot sensor plugs in here, so nodes are interchangeable and new sensors need no new board. |
 | Switched sensor rail | One high-side switch powers every port and the Qwiic port only during a reading. |
-| Carrier header | 3V3, 5 V in (VIN, diode-ORed with USB VBUS so neither back-feeds the other), GND, I²C, the button line, a carrier-ID analog pin, one spare analog pin and 7 direct GPIOs (pinout §6). |
+| Carrier header | 3V3, 5 V in, GND, I²C, the button line, a carrier-ID analog pin, one spare analog pin and 7 direct GPIOs. Pins and power paths: pinout §6. |
 
-**Sensor ports (JST-PH 4-pin):** `1` switched 3V3 · `2` GND · `3` A · `4` B. A and B are taken from **GPIO 1–10**, the S3 pins that are ADC-capable and RTC GPIOs at once, so any port takes any sensor: a capacitive moisture probe on A, a DS18B20 on B (4.7 kΩ pull-up on the board), a float switch on A or B. A level switch can also wake the node when it changes (FW-PWR-02), with a ≥ 1 MΩ pull-up so a closed switch draws ~3 µA. The Qwiic port follows the standard pinout (GND, 3V3, SDA, SCL) on the same I²C bus as any built-in sensors.
+**Sensor ports (JST-PH 4-pin):** switched 3.3 V, GND and two signal lines, A and B, on pins that are both ADC-capable and able to wake the node, so any port takes any sensor (pin order and GPIOs: pinout §6): a capacitive moisture probe on A, a DS18B20 on B (4.7 kΩ pull-up on the board), a float switch on A or B. A level switch can also wake the node when it changes (FW-PWR-02), with a ≥ 1 MΩ pull-up so a closed switch draws ~3 µA. The Qwiic port follows the standard pinout (GND, 3V3, SDA, SCL) on the same I²C bus as any built-in sensors.
 
 **Carriers.** The core is the same everywhere; the carrier makes the role:
 
@@ -146,7 +146,7 @@ The rack node talks to the plugs **directly over local HTTP** (Shelly: `Switch.S
 | `lg_floor` | Vertical LED bar on a floor tripod | A tall plant off the rack | Smart plug | — | Later |
 | `lg_tower` | Vertical LED bars around the tower (e.g. 4 × 30–45 W bars, 120–150 cm long, IP65, with a 0–10 V dimmable driver) | Tower | Smart plug | 0–10 V if the driver supports it | M7 |
 
-- **Tall-plant height budget:** bucket ~36 cm + plant up to 1.5–2 m + 40–60 cm to the light ≈ 2.5–3 m, more than a garment rack gives (~1.6–1.9 m). Plan to **top** indeterminate plants or "lower and lean" them once they reach the frame (grow/04), and put the tall plants' containers on the **lowest level** (floor tray or bottom shelf) with the strong light on the frame above them, not above a rack shelf.
+- **Tall plants:** container + plant + the gap to the light can be taller than a garment-rack frame, so the tall plants' containers go on the **lowest level** (floor tray or bottom shelf) with the strong light on the frame above them, not above a rack shelf. Training tall plants: [grow/04](../grow/04-crops.md).
 
 - Buy dimmable fixtures with **0–10 V or RJ11 dimming**, never "app-only" (Wi-Fi/Bluetooth) dimming, so they fit the same light-group model.
 - Vertical tower bars hang from a ring or cross-bar on the frame around the tower, or clamp to the rack posts. Placement is set in the UI and assumed to be ≈ 15–30 cm from the tower surface.

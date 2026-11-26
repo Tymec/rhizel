@@ -126,7 +126,7 @@ and restore like everything else.
    gets Wi-Fi without `0xE0` keeps asking for the broker in its captive portal.
 7. **Setup code** (the fallback, typed or scanned into the setup page's one "Setup code" field):
    `rz1:<host>:<port>:<password>` (the user is the node's own id, which the node knows), e.g.
-   `rz1:192.168.20.5:1883:K7QM-4XHT`; the QR holds the same text. The portal keeps its separate fields as an
+   `rz1:192.0.2.10:1883:K7QM-4XHT`; the QR holds the same text. The portal keeps its separate fields as an
    advanced option.
 
 Nothing else in 03 changes. Everything M2 doesn't use (jobs, cmd, safety, set) still gets schemas and fixtures,
