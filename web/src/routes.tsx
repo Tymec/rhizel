@@ -9,6 +9,7 @@ import { OpenSearch, SearchDialog } from "./components/SearchDialog";
 import { SideNav } from "./components/SideNav";
 import { Skeleton } from "./components/Skeleton";
 import { WhatsNew } from "./components/WhatsNew";
+import { FeedbackDetailPage } from "./feedback/FeedbackDetail";
 import { FeedbackRoot } from "./feedback/FeedbackRoot";
 import { reportReachable } from "./offline/online";
 import { Activity } from "./pages/Activity";
@@ -149,6 +150,7 @@ export const router = createBrowserRouter([
       { path: "/settings/changelog", element: <Settings section="general" page="changelog" /> },
       { path: "/settings/species/new", element: <NewSpecies /> },
       { path: "/settings/species/:id", element: <SpeciesDetail /> },
+      { path: "/settings/developer/feedback/:id", element: <FeedbackDetailPage /> },
       { path: "*", element: <NotFound /> },
     ],
   },
