@@ -2,6 +2,8 @@
 
 ## Coming next
 
+## 0.2.1 — 2026-11-26
+
 - The first time you open Rhizel after an update, it reloads itself once into the new version, so What's new shows right away.
 
 ## 0.2.0 — 2026-11-26
