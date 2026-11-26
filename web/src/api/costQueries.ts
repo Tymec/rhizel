@@ -71,7 +71,7 @@ export const usePurchase = (id: string) =>
     enabled: id !== "",
   });
 
-/** A purchase change touches lists, prices of the things it points at, and the packet/equipment/plant views. */
+/** A purchase change refetches the lists and ["prices"] (what the packet, equipment and plant Price fields read), then the money totals. */
 function useChangePurchases<I, O>(fn: (input: I) => Promise<O>) {
   const qc = useQueryClient();
   return useMutation({

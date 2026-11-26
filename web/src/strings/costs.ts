@@ -2,12 +2,17 @@ import { BADGE_LINES } from "@rhizel/shared";
 
 export { BADGE_LINES };
 
+/** Copy comes from the approved Costs mockups. Anything with example data there is a function here. */
 export const costs = {
   costs: {
     title: "Costs",
     spent: "Spent",
     grown: "Grown",
-    boughtElectricity: "Bought · Electricity",
+    spentThisMonth: "Spent this month",
+    /** "This month · November" */
+    rangeTitle: (range: string, detail: string) => `${range} · ${detail}`,
+    boughtElectricity: (bought: string, electricity: string) => `Bought ${bought} · Electricity ${electricity}`,
+    grownLine: (grown: string) => `Grown ${grown}`,
     whereItWent: "Where it went",
     byKind: "By kind",
     byRoom: "By room",
@@ -20,7 +25,11 @@ export const costs = {
       electricity: "Electricity",
     },
     electricity: "Electricity",
-    notCounted: (name: string, why: string) => `Not counted: ${name} (${why})`,
+    /** "40,4 kWh · 1,10 zł/kWh" */
+    kwhAt: (kwh: string, price: string) => `${kwh} kWh · ${price}/kWh`,
+    /** "Grow tent · 45 W × 16 h" */
+    equipmentLine: (room: string, watts: number, hours: number) => `${room} · ${watts} W × ${hours} h`,
+    notCounted: (name: string, why: string) => `Not counted: ${name} (${why}).`,
     why: { watts: "watts missing", hours: "hours missing", metered: "metered" },
     addWatts: "Add watts",
     ranges: {
@@ -30,24 +39,36 @@ export const costs = {
       last_12_months: "Last 12 months",
       this_year: "This year",
       all: "All time",
-      custom: "Custom",
+      custom: "Custom…",
     },
-    spentThisMonth: "Spent this month",
+    range: { show: "Show", from: "From", to: "To" },
     purchases: {
       title: "Purchases",
       add: "Add purchase",
+      one: "Purchase",
+      save: "Save purchase",
       day: "Day",
       shop: "Shop",
       receipt: "Receipt",
+      photo: "Photo",
+      addPhoto: "+ Photo",
       whatYouBought: "What you bought",
-      addLine: "+ Add a line",
-      total: "Total",
-      note: "Note",
-      oneLineHint: "Only know the total? One line is enough. Say what it was and the amount.",
-      line: "Line",
       what: "What",
       amount: "Amount",
       its: "It's",
+      addLine: "+ Add a line",
+      removeLine: "Remove line",
+      done: "Done",
+      total: "Total",
+      totalIs: (total: string) => `Total ${total}`,
+      note: "Note",
+      oneLineHint:
+        "Only know the total? One line is enough. Each line can be for plants or places, go on the shelf, or stay general.",
+      line: "Line",
+      /** "14 Nov · 6 lines · Monstera A, B, C · Shelf" */
+      listLine: (day: string, rest: string) => `${day} · ${rest}`,
+      lines: (n: number) => `${n} ${n === 1 ? "line" : "lines"}`,
+      withReceipt: "· receipt",
       for: {
         targets: "For plants or places",
         shelf: "For the shelf",
@@ -56,59 +77,86 @@ export const costs = {
         plant: "A plant",
         general: "General",
       },
+      /** "For Monstera A, B, C · 2 : 1 : 1" */
+      forTargets: (names: string, how: string) => `For ${names} · ${how}`,
+      general: "General",
+      shelfLine: (name: string, bag: string) => `Shelf: ${name} · ${bag}`,
+      whoFor: (what: string) => `${what} · who it was for`,
       split: "Split",
       splits: { even: "Even", percent: "Percent", amount: "Amount", ratio: "Ratio" },
+      splitsShort: { even: "Even", percent: "%", amount: "Amount", ratio: "Ratio" },
       addTarget: "+ Plant, system, room or batch",
-      splitHints: {
-        even: "Shared equally between them.",
-        percent: "Percentages add up to 100.",
-        amount: "Amounts add up to the line.",
-        ratio: "Shares in proportion, like 2 : 1.",
-      },
+      /** "Ratio 2 : 1 : 1. Percent has to make 100 %, amounts have to make 54,00 zł." */
+      splitHint: (ratio: string, total: string) =>
+        `Ratio ${ratio}. Percent has to make 100 %, amounts have to make ${total}.`,
     },
     money: {
       title: "Money",
       soFar: "So far",
+      since: (day: string) => `since ${day}`,
       cost: "Cost",
       gaveBack: "Gave back",
       whereItsCostCameFrom: "Where its cost came from",
       parts: { electricity: "Electricity", shelf: "Shelf", seeds: "Seeds", bought: "Bought" },
-      allOfIt: (n: number) => `All of it is on its ${n} plants`,
+      /** "LED panel, air pump · its share of tote A" */
+      itsShare: (what: string, of: string) => `${what} · its share of ${of}`,
+      /** "Batch 12 Aug · 1 of 2 plants that made it" */
+      batchShare: (batch: string, n: number, of: number) => `${batch} · ${n} of ${of} plants that made it`,
+      /** "Behind on rent · 44 %" */
+      tierPct: (tier: string, pct: number) => `${tier} · ${pct} %`,
+      thisMonth: "This month",
+      sinceItStarted: "Since it started",
+      allOfIt: (n: number) => `All of it is on its ${n} plants.`,
       seeInCosts: "See in Costs",
+      change: "Change",
+      serving: "serving it",
+      equipment: "Equipment",
+      thisMonthSuffix: (amount: string) => `${amount} this month`,
     },
     harvests: {
       title: "Harvests",
-      valuedAt: (price: string, species: string) => `Valued at ${price}/kg (${species}, average price)`,
+      /** "Valued at 40 zł/kg (basil, average price)." */
+      valuedAt: (price: string, species: string) => `Valued at ${price}/kg (${species}, average price).`,
     },
     price: {
       its: "Its price",
       none: "No price",
       type: "Type a price",
       unopened: "The next one you bought, not opened yet",
-      eachUse: "Each use of this bottle costs its share of what you paid.",
+      opened: "Opened a new one",
+      addsPurchase: "Adds a purchase for it",
+      freeUses: "Uses from it cost nothing",
+      /** "Each use of this bottle costs its share: 40 ml of 5 l = 0,71 zł." */
+      eachUse: (use: string, size: string, cost: string) =>
+        `Each use of this bottle costs its share: ${use} of ${size} = ${cost}.`,
     },
     settings: {
       currency: "Currency",
-      currencyHint: "Changes how amounts are shown. Nothing is converted.",
+      currencyHint: "From your language at first. Changing it only changes the sign; amounts aren't converted.",
       electricity: "Electricity",
       perKwh: "Price per kWh",
       from: "From",
+      before: (day: string) => `Before ${day}`,
       newPriceFrom: "New price from…",
       keepsOld: "Older months keep the price they had.",
+      onSpeciesPage: "On a species page",
     },
     market: {
       average: "Average price",
       perKg: "Per kg",
       perPiece: "Per piece",
-      hint: "Used to value what you harvest of this species. Leave it empty to skip the value.",
+      /** "Values harvests from 1 Sep. A new price counts from the day you set it; older harvests keep theirs." */
+      hint: (from: string) =>
+        `Values harvests from ${from}. A new price counts from the day you set it; older harvests keep theirs.`,
     },
     tiers: {
       freeloader: "Freeloader",
-      behind: "Behind",
-      almost: "Almost square",
-      pays: "Pays its way",
+      behind: "Behind on rent",
+      almost: "Almost paying rent",
+      pays: "Pays its rent",
       landlord: "Landlord",
-      good_looks: "Good looks",
+      good_looks: "Paid in good looks",
     },
+    nothingToHarvest: "nothing to harvest",
   },
 } as const;

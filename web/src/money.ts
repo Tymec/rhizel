@@ -5,7 +5,7 @@ import { usePatchSettings, useSettings } from "./api/careQueries";
 
 const browserLocale = () => (typeof navigator === "undefined" ? "en-US" : navigator.language) || "en-US";
 
-/** Query clients that already filled the currency this session (guards StrictMode and re-renders). */
+/** Query clients that already filled the currency this session (guards StrictMode and re-renders). A failed PATCH is not retried this session. */
 const filled = new WeakSet<object>();
 
 /** The money currency: the setting, else the one for the browser's locale (which is then saved once). */
@@ -41,10 +41,14 @@ const decimalOf = (locale: string): string => {
 /**
  * What the grower typed → minor units. Takes "186,40", "186.40", "186,40 zł", "1 234,50", "1,234.50".
  * With both separators the last one is the decimal point; a lone one followed by 1–2 digits is the decimal;
- * followed by 3 it is a thousands mark unless the locale writes its decimal that way. Empty, garbage or negative → null.
+ * followed by 3 it is a thousands mark unless the locale writes its decimal that way (so "1.234" in en is null:
+ * three decimals are ambiguous there). Letters other than a currency symbol or code, empty, garbage or negative → null.
  */
 export function parseMoney(text: string, locale?: string): number | null {
   if (/-|−/.test(text)) return null;
+  // A currency sign or a 3-letter code around the number is fine; other letters are not.
+  const bare = text.replace(/\p{Sc}/gu, "").replace(/(?<!\p{L})([A-Z]{3}|zł|zl)(?!\p{L})/gu, "");
+  if (/\p{L}/u.test(bare)) return null;
   const t = text.replace(/[^\d.,]/g, "");
   if (!/\d/.test(t)) return null;
   const lastDot = t.lastIndexOf(".");
@@ -60,7 +64,6 @@ export function parseMoney(text: string, locale?: string): number | null {
       else if (once && after === 3) dec = sep === decimalOf(locale ?? browserLocale()) ? sep : null;
       else if (once && after === 0) dec = sep;
       else dec = null;
-      if (!once && after !== 0 && after > 2) dec = null;
     }
   }
   let whole = t;
