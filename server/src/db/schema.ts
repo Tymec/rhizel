@@ -1011,6 +1011,7 @@ export const productUse = pgTable(
     check("product_use_one_log_check", sql`not (${t.maintenanceId} is not null and ${t.treatmentId} is not null)`),
     index("product_use_product_idx").on(t.productId, t.time),
     index("product_use_target_idx").on(t.targetType, t.targetId, t.time),
+    index("product_use_container_idx").on(t.containerId),
     index("product_use_maintenance_idx").on(t.maintenanceId),
     index("product_use_treatment_idx").on(t.treatmentId),
   ],

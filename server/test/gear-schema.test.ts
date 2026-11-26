@@ -3,11 +3,15 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   equipment,
   equipmentServes,
+  healthIssue,
   location,
   maintenance,
+  plant,
   product,
   productContainer,
   productUse,
+  species,
+  treatment,
 } from "../src/db/schema.js";
 import { makeTestApp, type TestApp } from "./helpers.js";
 
@@ -16,6 +20,9 @@ beforeAll(async () => {
   t = await makeTestApp();
 });
 afterAll(async () => t.close());
+
+const refusedBy = (name: string) => (e: Error) =>
+  String((e.cause as Error | undefined)?.message ?? e.message).includes(name);
 
 function def<T>(v: T | undefined): T {
   if (v === undefined) throw new Error("row missing");
@@ -81,9 +88,7 @@ describe("gear tables (0017)", () => {
         treatmentId: m.id,
         context: "care",
       }),
-    ).rejects.toSatisfy((e: Error) =>
-      String((e.cause as Error | undefined)?.message ?? e.message).includes("product_use_one_log_check"),
-    );
+    ).rejects.toSatisfy(refusedBy("product_use_one_log_check"));
   });
 
   it("deletes a use with its care log", async () => {
@@ -113,8 +118,12 @@ describe("gear tables (0017)", () => {
   it("refuses hours_per_day over 24, zero watts and a zero amount", async () => {
     const { loc, p, c } = await seed();
     const base = { locationId: loc.id, kind: "fan", name: "Fan" };
-    await expect(t.db.insert(equipment).values({ ...base, hoursPerDay: 25 })).rejects.toThrow();
-    await expect(t.db.insert(equipment).values({ ...base, watts: 0 })).rejects.toThrow();
+    await expect(t.db.insert(equipment).values({ ...base, hoursPerDay: 25 })).rejects.toSatisfy(
+      refusedBy("equipment_hours_check"),
+    );
+    await expect(t.db.insert(equipment).values({ ...base, watts: 0 })).rejects.toSatisfy(
+      refusedBy("equipment_watts_check"),
+    );
     await expect(
       t.db.insert(productUse).values({
         productId: p.id,
@@ -125,6 +134,51 @@ describe("gear tables (0017)", () => {
         targetId: loc.id,
         context: "other",
       }),
-    ).rejects.toThrow();
+    ).rejects.toSatisfy(refusedBy("product_use_amount_check"));
+  });
+
+  it("deletes a use with its treatment", async () => {
+    const { p, c } = await seed();
+    const [sp] = await t.db.insert(species).values({ id: "basil", source: "user", data: {} }).returning();
+    const [pl] = await t.db
+      .insert(plant)
+      .values({ name: "Basil 1", speciesId: def(sp).id, origin: "bought", acquiredAt: "2026-11-01" })
+      .returning();
+    const [hi] = await t.db
+      .insert(healthIssue)
+      .values({ plantId: def(pl).id, kind: "pest", name: "Aphids", severity: "low", startedAt: new Date() })
+      .returning();
+    const [tr] = await t.db
+      .insert(treatment)
+      .values({ healthIssueId: def(hi).id, time: new Date(), what: "Soap spray" })
+      .returning();
+    const [u] = await t.db
+      .insert(productUse)
+      .values({
+        productId: p.id,
+        containerId: c.id,
+        amount: 3,
+        time: new Date(),
+        targetType: "plant",
+        targetId: def(pl).id,
+        treatmentId: def(tr).id,
+        context: "treatment",
+      })
+      .returning();
+    await t.db.delete(treatment).where(eq(treatment.id, def(tr).id));
+    expect(
+      await t.db
+        .select()
+        .from(productUse)
+        .where(eq(productUse.id, def(u).id)),
+    ).toEqual([]);
+  });
+
+  it("deletes serves with their equipment and containers with their product", async () => {
+    const { eq1, p } = await seed();
+    await t.db.delete(equipment).where(eq(equipment.id, eq1.id));
+    expect(await t.db.select().from(equipmentServes).where(eq(equipmentServes.equipmentId, eq1.id))).toEqual([]);
+    await t.db.delete(product).where(eq(product.id, p.id));
+    expect(await t.db.select().from(productContainer).where(eq(productContainer.productId, p.id))).toEqual([]);
   });
 });
