@@ -3,7 +3,8 @@ import { strings } from "../strings";
 import { errorText } from "./SaveForm";
 
 type Undo = () => void | Promise<void>;
-type ToastApi = { show(text: string, undo?: Undo): void };
+export type ToastAction = { label: string; run: () => void };
+type ToastApi = { show(text: string, undo?: Undo, action?: ToastAction): void };
 
 const Ctx = createContext<ToastApi>({ show: () => {} });
 export const useToast = () => useContext(Ctx);
@@ -12,13 +13,13 @@ const SHOW_MS = 6000;
 
 /** One toast at a time, above the router so Undo survives navigation (UI design §5). */
 export function ToastProvider({ children }: { children: ReactNode }) {
-  const [toast, setToast] = useState<{ id: number; text: string; undo?: Undo } | null>(null);
+  const [toast, setToast] = useState<{ id: number; text: string; undo?: Undo; action?: ToastAction } | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const seq = useRef(0);
 
-  const show = useCallback((text: string, undo?: Undo) => {
+  const show = useCallback((text: string, undo?: Undo, action?: ToastAction) => {
     clearTimeout(timer.current);
-    setToast({ id: ++seq.current, text, undo });
+    setToast({ id: ++seq.current, text, undo, action });
     timer.current = setTimeout(() => setToast(null), SHOW_MS);
     try {
       navigator.vibrate?.(12);
@@ -37,6 +38,13 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     Promise.resolve(undo?.()).catch((err: unknown) => show(strings.toast.undoFailed(errorText(err))));
   };
 
+  const runAction = () => {
+    const action = toast?.action;
+    clearTimeout(timer.current);
+    setToast(null);
+    action?.run();
+  };
+
   return (
     <Ctx.Provider value={api}>
       {children}
@@ -47,6 +55,11 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             {toast.undo && (
               <button type="button" onClick={runUndo}>
                 {strings.actions.undo}
+              </button>
+            )}
+            {toast.action && (
+              <button type="button" onClick={runAction}>
+                {toast.action.label}
               </button>
             )}
           </>
