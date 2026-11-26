@@ -24,6 +24,7 @@ import {
   VESSEL_MEDIA,
   VESSEL_STATUSES,
   WATER_RISK_LEVELS,
+  WISH_FORMS,
 } from "@rhizel/shared";
 import { type SQL, sql } from "drizzle-orm";
 import {
@@ -825,3 +826,33 @@ export const nodeConfig = pgTable("node_config", {
   reportedAt: ts("reported_at"),
   rejected: jsonb("rejected").$type<string[]>(),
 });
+
+/** Something the grower would like to get; got when a packet or plant is added from it. */
+export const wish = pgTable(
+  "wish",
+  {
+    id: id(),
+    speciesId: text("species_id").references(() => species.id),
+    speciesText: text("species_text"),
+    cultivar: text("cultivar"),
+    form: text("form").notNull(),
+    source: text("source"),
+    link: text("link"),
+    /** First day of the month it becomes ready. */
+    fromMonth: date("from_month"),
+    notes: text("notes"),
+    gotAt: ts("got_at"),
+    gotPacketId: uuid("got_packet_id").references(() => seedPacket.id, { onDelete: "set null" }),
+    gotPlantId: uuid("got_plant_id").references(() => plant.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    check("wish_form_check", oneOf(t.form, WISH_FORMS)),
+    check(
+      "wish_name_check",
+      sql`${t.speciesId} IS NOT NULL OR ${t.speciesText} IS NOT NULL OR ${t.cultivar} IS NOT NULL`,
+    ),
+    check("wish_species_check", sql`${t.speciesId} IS NULL OR ${t.speciesText} IS NULL`),
+    check("wish_got_link_check", sql`${t.gotPacketId} IS NULL OR ${t.gotPlantId} IS NULL`),
+  ],
+);

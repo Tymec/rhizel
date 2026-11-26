@@ -114,6 +114,8 @@ const vesselIn = async () =>
       medium: "rockwool",
     })
   ).id as string;
+const wishIn = async () =>
+  (await api("POST", "/api/wishes", { species_id: SPECIES, cultivar: "Habanada" })).id as string;
 const packetIn = async () =>
   (await api("POST", "/api/packets", { species_id: SPECIES, count_kind: "exact", count: 10 })).id as string;
 const batchIn = async () =>
@@ -644,6 +646,37 @@ const CASES: Record<string, Case> = {
     setup: async () => ({ id: await addedNode() }),
     url: (i) => `/api/nodes/${i.id}`,
     expect: ["node.remove"],
+  },
+  "POST /api/wishes": {
+    url: "/api/wishes",
+    body: { species_text: "Moon flower", form: "plant" },
+    expect: ["wish.create"],
+  },
+  "PATCH /api/wishes/:id": {
+    setup: async () => ({ id: await wishIn() }),
+    url: (i) => `/api/wishes/${i.id}`,
+    body: { notes: "Sweet" },
+    expect: ["wish.update"],
+  },
+  "DELETE /api/wishes/:id": {
+    setup: async () => ({ id: await wishIn() }),
+    url: (i) => `/api/wishes/${i.id}`,
+    expect: ["wish.delete"],
+  },
+  "POST /api/wishes/:id/got": {
+    setup: async () => ({ id: await wishIn(), p: await packetIn() }),
+    url: (i) => `/api/wishes/${i.id}/got`,
+    body: (i) => ({ packet_id: i.p }),
+    expect: ["wish.got"],
+  },
+  "POST /api/wishes/:id/back": {
+    setup: async () => {
+      const id = await wishIn();
+      await api("POST", `/api/wishes/${id}/got`, { packet_id: await packetIn() });
+      return { id };
+    },
+    url: (i) => `/api/wishes/${i.id}/back`,
+    expect: ["wish.back"],
   },
 };
 

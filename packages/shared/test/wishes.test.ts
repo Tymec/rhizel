@@ -128,6 +128,7 @@ describe("WishQuerySchema", () => {
 describe("WishGotSchema message", () => {
   it("says what to give", () => {
     expect(WishGotSchema.safeParse({}).error?.issues[0]?.message).toBe(WISH_MESSAGES.gotNeedsOne);
+    expect(WISH_MESSAGES.gotNeedsOne).toBe("Give a packet_id or a plant_id, not both");
   });
 });
 

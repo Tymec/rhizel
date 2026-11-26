@@ -29,6 +29,7 @@ import { simRoutes } from "./sim/routes.js";
 import { SimRunner } from "./sim/runner.js";
 import { speciesRoutes } from "./species/routes.js";
 import { registerStatic } from "./static.js";
+import { wishRoutes } from "./wishes/routes.js";
 
 declare module "fastify" {
   interface FastifyInstance {
@@ -133,6 +134,7 @@ export async function buildApp(config: Config, deps: AppDeps): Promise<FastifyIn
   await app.register(nodeRoutes);
   await app.register(simRoutes);
   await app.register(mcpRoutes);
+  await app.register(wishRoutes);
   if (config.webDist) await registerStatic(app, config.webDist);
 
   await app.ready();
