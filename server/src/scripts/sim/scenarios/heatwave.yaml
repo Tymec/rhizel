@@ -1,0 +1,6 @@
+# Heat wave: the water warms over half an hour and stays hot, then the room cools down.
+# pnpm sim run src/scripts/sim/scenarios/heatwave.yaml rz-unit-xxxxxx
+- { at: "+0s", do: set, entity: water_temp, value: 24, for: 10m }
+- { at: "+10m", do: set, entity: water_temp, value: 27, for: 10m }
+- { at: "+20m", do: set, entity: water_temp, value: 30, for: 30m }
+- { at: "+50m", do: reset }

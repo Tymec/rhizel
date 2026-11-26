@@ -14,13 +14,27 @@ import type { Db, Executor } from "../db/client.js";
 import { applyMigrations, currentMigration, dropAppSchema } from "../db/migrate.js";
 import * as s from "../db/schema.js";
 import { ConflictError, HttpError } from "../errors.js";
+import { rollUp } from "../ingest/rollups.js";
 import { fillSeedLife } from "../species/sync.js";
 import { DATA_ENTRY, MANIFEST_ENTRY, PHOTOS_PREFIX } from "./archive.js";
 import { BACKUP_TABLES, type BackupData } from "./data.js";
 import type { BackupLock } from "./lock.js";
 
 /** Tables whose rows don't make a Rhizel "used": settings, activity, and species (built-in ones are checked apart). */
-const NOT_GROWER_DATA = new Set(["settings", "activity", "species"]);
+// Node rows appear on their own as soon as a node connects (a waiting node and its values); bindings mean the
+// grower attached one, so they count.
+const NOT_GROWER_DATA = new Set([
+  "settings",
+  "feedback",
+  "activity",
+  "species",
+  "nodes",
+  "entities",
+  "node_configs",
+  "node_events",
+  "samples",
+  "samples_hourly",
+]);
 
 /**
  * No grower data yet, so a backup may be restored here. Built-in species (synced at every start), settings,
@@ -87,6 +101,19 @@ function photoPath(name: string): string | null {
   return isSafeRelPath(rel) ? rel : null;
 }
 
+/** A feedback row's screenshot and thumbnail: in feedback/, named by the row's id (as the feedback routes write them). */
+const FEEDBACK_FILE = /^feedback\/([0-9a-f-]{36})(\.png|\.thumb\.webp)$/;
+/** The id of the feedback row a photos-folder path belongs to, or null when it isn't a feedback file. */
+const feedbackFileId = (rel: string): string | null => FEEDBACK_FILE.exec(rel)?.[1] ?? null;
+
+/** null/undefined, or exactly this row's own file of that kind (so it can't name a grower's photo). */
+function isOwnFeedbackFile(v: unknown, id: unknown, ext: ".png" | ".thumb.webp"): boolean {
+  if (v === null || v === undefined) return true;
+  if (typeof v !== "string" || typeof id !== "string") return false;
+  const m = FEEDBACK_FILE.exec(v);
+  return !!m && m[1] === id && m[2] === ext;
+}
+
 export type ReadBackup = { manifest: BackupManifest; data: BackupData; photos: string[] };
 
 /**
@@ -129,6 +156,13 @@ export async function readBackup(
         // A photo row's file and thumb are joined to the photos folder later (serving, deleting, backing up).
         const photoRows = (body.tables as BackupData).photos ?? [];
         if (!photoRows.every((r) => isSafeRelPath(r.file) && isSafeRelPath(r.thumb))) throw notBackup();
+        // Feedback rows name their own screenshot files (absent in an older backup): only feedback/<id>.png and
+        // feedback/<id>.thumb.webp, since deleting the feedback removes them. undefined: a backup from before the
+        // feedback columns existed has no such key.
+        const feedbackRows = (body.tables as BackupData).feedback ?? [];
+        const ownFiles = (r: Record<string, unknown>) =>
+          isOwnFeedbackFile(r.image, r.id, ".png") && isOwnFeedbackFile(r.thumb, r.id, ".thumb.webp");
+        if (!feedbackRows.every(ownFiles)) throw notBackup();
         data = body.tables as BackupData;
         return;
       }
@@ -293,10 +327,11 @@ async function insertAll(tx: Executor, data: BackupData): Promise<Record<string,
     let rows = data[name] ?? [];
     if (name === "plants") rows = parentsFirst(rows);
     const pk = PK[name];
-    // This Rhizel's add-only log may already hold some of the backup's entries (same Rhizel, data deleted since).
+    // This Rhizel's add-only log, and its feedback (which doesn't count as data), may already hold some of the
+    // backup's entries (same Rhizel, data deleted since): the one here is kept.
     const conflict = pk
       ? ({ pk, mode: "update" } as const)
-      : name === "activity"
+      : name === "activity" || name === "feedback"
         ? ({ pk: "id", mode: "nothing" } as const)
         : undefined;
     try {
@@ -313,7 +348,10 @@ async function insertAll(tx: Executor, data: BackupData): Promise<Record<string,
   return counts;
 }
 
-/** This Rhizel's own rows that a backup never carries, kept across a schema replay; re-added with the key named. */
+/**
+ * This Rhizel's own rows that a backup never carries (or, like feedback, which doesn't count as data, may not),
+ * kept across a schema replay; re-added with the key named.
+ */
 const LOCAL_TABLES: [PgTable, string][] = [
   [s.setting, "key"],
   [s.species, "id"],
@@ -322,6 +360,7 @@ const LOCAL_TABLES: [PgTable, string][] = [
   [s.accessKey, "id"],
   [s.notifyLog, "id"],
   [s.activity, "id"],
+  [s.feedback, "id"],
 ];
 
 async function readLocal(tx: Executor) {
@@ -346,14 +385,20 @@ async function setUpAgain(tx: Executor): Promise<SetUpAgain[]> {
   if (!(hb?.value as { url?: string } | undefined)?.url) out.push("heartbeat");
   const keys = await tx.select({ id: s.accessKey.id }).from(s.accessKey).where(isNull(s.accessKey.revokedAt)).limit(1);
   if (!keys.length) out.push("keys");
+  // Node logins live in the broker, not in a backup: on a new broker each node needs a new password.
+  const nodes = await tx.select({ id: s.node.id }).from(s.node).where(ne(s.node.status, "removed")).limit(1);
+  if (nodes.length) out.push("node_logins");
   return out;
 }
 
-async function moveTree(from: string, to: string) {
+/** Moves every file under `from` to the same place under `to`, but those `skip` names (relative to `from`). */
+async function moveTree(from: string, to: string, skip: (rel: string) => boolean = () => false) {
   for (const rel of await readdir(from, { recursive: true, withFileTypes: true })) {
     if (!rel.isFile()) continue;
     const src = join(rel.parentPath, rel.name);
-    const dest = join(to, src.slice(from.length + 1));
+    const sub = src.slice(from.length + 1);
+    if (skip(sub)) continue;
+    const dest = join(to, sub);
     await mkdir(dirname(dest), { recursive: true });
     await rename(src, dest);
   }
@@ -376,9 +421,15 @@ export async function restoreBackup(db: Db, config: Config, lock: BackupLock, fi
       const current = await currentMigration(db);
       if (manifest.migration > current) throw new ConflictError(RESTORE_MESSAGES.newer(manifest.version));
 
-      const { counts, missing } = await db.transaction(async (tx) => {
+      const { counts, missing, localFeedback } = await db.transaction(async (tx) => {
         if (!(await isEmpty(tx))) throw new ConflictError(RESTORE_MESSAGES.notEmpty);
+        // Feedback already here wins over the backup's copy of the same id, its row and its files together.
+        const localFeedback = new Set((await tx.select({ id: s.feedback.id }).from(s.feedback)).map((r) => r.id));
         let counts: Record<string, number>;
+        // Rows a node made on its own here (it connected before the restore) give way to the backup's.
+        await tx.execute(
+          sql`TRUNCATE binding, entity, node_config, node_event, sample, sample_5m, sample_1h, node CASCADE`,
+        );
         if (manifest.migration === current) counts = await insertAll(tx, data);
         else {
           // An older backup goes in at its own schema; the real migrations then bring it (and any data fix-ups
@@ -388,18 +439,25 @@ export async function restoreBackup(db: Db, config: Config, lock: BackupLock, fi
           await applyMigrations(tx, 0, manifest.migration);
           counts = await insertAll(tx, data);
           await applyMigrations(tx, manifest.migration + 1, current);
-          for (const l of local) await insertRows(tx, l.table, l.table, l.rows, { pk: l.pk, mode: "nothing" });
+          // Feedback here replaces the backup's copy of the same id, as a same-migration restore keeps it.
+          for (const l of local)
+            await insertRows(tx, l.table, l.table, l.rows, {
+              pk: l.pk,
+              mode: l.table === tableName(s.feedback) ? "update" : "nothing",
+            });
         }
         // A backup from before seed life (or with built-ins edited back then) gets it from the built-in files.
         await fillSeedLife(tx, config.speciesDir);
+        // 5-minute averages aren't in a backup: made again from the raw values it has (the last 30 days).
+        await rollUp(tx, new Date(), { lookback: "31 days" });
         const missing = await setUpAgain(tx);
         await record(tx, {
           action: "backup.restore",
           data: { file: basename(file), version: manifest.version, made: manifest.created_at, counts },
         });
-        return { counts, missing };
+        return { counts, missing, localFeedback };
       });
-      await moveTree(scratch, config.photoDir);
+      await moveTree(scratch, config.photoDir, (rel) => localFeedback.has(feedbackFileId(rel) ?? ""));
       return { from: manifest, counts, missing_photos: manifest.missing_photos, set_up_again: missing };
     } finally {
       await rm(scratch, { recursive: true, force: true });

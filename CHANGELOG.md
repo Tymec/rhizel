@@ -2,13 +2,22 @@
 
 ## Coming next
 
+- Polished the whole interface on phone and desktop: consistent controls and sage focus states, always-available Search in the sidebar, single-column desktop Plants and Seeds lists, two-column system pages, sharper empty states, a cleaner login screen, and 5 built-in dark & light color schemes.
+
+## 0.2.0 — 2026-11-26
+
+- Nodes: add a sensor node from Settings › Nodes (over Bluetooth on Android and computers, or with a setup code), attach it to a system, and see its readings there next to the ones you log, with its battery and when it was last online. A battery node's wake interval is set in the app.
+- Developer mode adds simulated nodes and test systems to try it all before the hardware exists, plus a fault script for throwing bad values at them.
+- The installed app's top and bottom phone bars match the app's background (and your light or dark choice) instead of showing green strips.
+- When a phone doesn't ask about notifications, Rhizel now says where to allow them: an installed Rhizel app has its own switch in the phone's settings.
 - Your seed packets live in Propagate › Seeds: what's left, how old they are, how well they came up, and sowing straight from a packet.
 - The app works without a connection: what you last opened stays readable, and logs, readings, tasks, notes and photos wait on the phone and sync when it's back, without doubles.
 - Turning on notifications for this device is a clear Turn on button, and it says what's wrong instead of saving forever when the browser hides its question.
 - Rhizel backs itself up every night, and a new Rhizel can be restored from a backup in Settings › Data.
 - Moving a plant you just added to its next stage no longer fails in the first hour or two after midnight.
 - On a computer, the Plants and Propagate pages fit groups of different sizes into two columns without big empty gaps.
-- Polished the whole interface on phone and desktop: consistent controls and sage focus states, always-available Search in the sidebar, single-column desktop Plants list, two-column system pages, sharper empty states, and a cleaner login screen.
+- A wishlist in Propagate for plants and seeds you'd like to get, with a "from" month for ones that have to wait, and one tap to add it as a seed packet or a plant once you have it.
+- Developer mode: a feedback button that captures the screen, lets you circle or arrow the problem and saves it with a note; assistants can read it over MCP.
 
 ## 0.1.0 — 2026-11-24
 

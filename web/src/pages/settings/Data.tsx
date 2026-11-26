@@ -333,9 +333,12 @@ const AGAIN_LINKS = {
   push: "/settings/notifications",
   heartbeat: "/settings/notifications",
   keys: "/settings/assistants",
+  node_logins: "/settings/nodes",
 } as const;
 
 function Restored({ report, tz }: { report: RestoreReport; tz: string }) {
+  // The backup lists missing feedback screenshots too; they aren't the grower's photos.
+  const missingPhotos = report.missing_photos.filter((p) => !p.startsWith("feedback/"));
   return (
     <section aria-labelledby="restored-title" className="stack">
       <h2 id="restored-title" className="restored-title">
@@ -345,10 +348,10 @@ function Restored({ report, tz }: { report: RestoreReport; tz: string }) {
       <div className="kit-card">
         <Counts counts={report.counts} />
       </div>
-      {report.missing_photos.length > 0 && (
+      {missingPhotos.length > 0 && (
         <div className="kit-card kit-row">
           <span className="backup-dot backup-dot-failed" aria-hidden="true" />
-          <span className="kit-row-main">{D.missingPhotos(report.missing_photos.length)}</span>
+          <span className="kit-row-main">{D.missingPhotos(missingPhotos.length)}</span>
         </div>
       )}
       {report.set_up_again.length > 0 && (

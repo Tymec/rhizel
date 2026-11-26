@@ -1,23 +1,30 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { Config } from "../config.js";
 import type { Db } from "../db/client.js";
+import type { NodesRuntime } from "../nodes/runtime.js";
 import { registerPrompts } from "./prompts.js";
 import { registerResources } from "./resources.js";
 import { registerConfirmedTools } from "./tools/confirmed.js";
+import { registerFeedbackTools } from "./tools/feedback.js";
 import { registerInventoryTools } from "./tools/inventory.js";
 import { registerLeakTestTool } from "./tools/leakTest.js";
 import { registerMoreTools } from "./tools/more.js";
+import { registerNodeTools } from "./tools/nodes.js";
 import { registerPacketTools } from "./tools/packets.js";
 import { registerReadTools } from "./tools/read.js";
+import { registerWishTools } from "./tools/wishes.js";
 import { registerWriteTools } from "./tools/write.js";
 
-export type McpDeps = { db: Db; config: Config };
+/** `nodes`: the broker connection, when there is one (node tools need it to change anything). */
+export type McpDeps = { db: Db; config: Config; nodes: () => NodesRuntime | null };
 
 const INSTRUCTIONS = `Rhizel is the grower's plant and hydroponics manager. Use find to turn names into ids, then the other tools.
 Write tools take ids only. Never guess an id: when find returns more than one match, ask the grower which one.
 Seed batches are sown from the grower's seed packets: find the packet (kind packet) or add it first, then sow_batch.
 Every change you make shows in the app's Activity under this key's name.
-Deleting, retiring and ending plants ask the grower in a form from Rhizel; never try to confirm for them.`;
+Deleting, retiring and ending plants ask the grower in a form from Rhizel; never try to confirm for them.
+The grower's wishlist holds plants and seeds they want. When they get one, add the packet or plants with wish_id, which marks it got.
+Feedback is the developer's notes on the app itself (list_feedback, get_feedback with its picture, mark_feedback_fixed); it isn't in Activity.`;
 
 /** One MCP server per session: the tools, resources and prompts (MB design §6.3–6.6). */
 export function createMcpServer(deps: McpDeps): McpServer {
@@ -27,8 +34,11 @@ export function createMcpServer(deps: McpDeps): McpServer {
   registerInventoryTools(server, deps);
   registerMoreTools(server, deps);
   registerPacketTools(server, deps);
+  registerNodeTools(server, deps);
   registerConfirmedTools(server, deps);
   registerLeakTestTool(server, deps);
+  registerWishTools(server, deps);
+  registerFeedbackTools(server, deps);
   registerResources(server, deps);
   registerPrompts(server);
   return server;

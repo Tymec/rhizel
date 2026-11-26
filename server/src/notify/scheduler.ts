@@ -4,12 +4,25 @@ import { createDailyBackup } from "../backup/daily.js";
 import type { BackupLock } from "../backup/lock.js";
 import type { Config } from "../config.js";
 import type { Db } from "../db/client.js";
+import { rollUp } from "../ingest/rollups.js";
+import { reconcile } from "../nodes/reconcile.js";
+import type { NodesRuntime } from "../nodes/runtime.js";
 import { cleanupIdempotencyKeys } from "../offline/idempotency.js";
 import { logSettled } from "../plants/recovery.js";
 import { pingHeartbeat, readHeartbeat } from "./channels.js";
 import { runDigest } from "./digest.js";
 
-type Deps = { db: Db; config: Config; log: FastifyBaseLogger; lock: BackupLock; fetchImpl?: typeof fetch };
+type Deps = {
+  db: Db;
+  config: Config;
+  log: FastifyBaseLogger;
+  lock: BackupLock;
+  fetchImpl?: typeof fetch;
+  /** The broker connection once it's up (M2); node values are rolled up either way. */
+  nodes?: () => NodesRuntime | null;
+  rollUpImpl?: typeof rollUp;
+  reconcileImpl?: typeof reconcile;
+};
 
 /** One scheduler tick at `now`: the heartbeat when `every_min` minutes have passed since its last ping, then the digest. */
 export function makeTick(deps: Deps): (now: Date) => Promise<void> {
@@ -20,6 +33,10 @@ export function makeTick(deps: Deps): (now: Date) => Promise<void> {
   const dailyBackup = createDailyBackup(deps);
   let backingUp = false;
   let lastKeyCleanup: number | null = null;
+  let lastRollUp: number | null = null;
+  let lastReconcile: number | null = null;
+  const roll = deps.rollUpImpl ?? rollUp;
+  const check = deps.reconcileImpl ?? reconcile;
   return async (now) => {
     // A restore rewrites every table: nothing else runs until it's done (design: backup & restore).
     if (deps.lock.busy() === "restore") return;
@@ -59,6 +76,17 @@ export function makeTick(deps: Deps): (now: Date) => Promise<void> {
       if (lastKeyCleanup === null || now.getTime() - lastKeyCleanup >= 3_600_000) {
         lastKeyCleanup = now.getTime();
         await cleanupIdempotencyKeys(deps.db, now);
+      }
+      if (lastRollUp === null || now.getTime() - lastRollUp >= 5 * 60_000 - 1_000) {
+        lastRollUp = now.getTime();
+        await roll(deps.db, now).catch((err: Error) => deps.log.warn({ err }, "node value rollup failed"));
+      }
+      const rt = deps.nodes?.();
+      if (rt && (lastReconcile === null || now.getTime() - lastReconcile >= 3_600_000 - 1_000)) {
+        lastReconcile = now.getTime();
+        await check(deps.db, rt)
+          .then((r) => r.missing.length && deps.log.warn({ missing: r.missing }, "nodes without a broker login"))
+          .catch((err: Error) => deps.log.warn({ err }, "node logins check failed"));
       }
       await logSettled(deps.db, now);
       const r = await runDigest(deps.db, deps.config, now);

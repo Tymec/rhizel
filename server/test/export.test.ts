@@ -61,6 +61,7 @@ describe("export", () => {
     ).toEqual([
       "backup_keep",
       "backup_time",
+      "developer_mode",
       "digest_time",
       "escalate_after_days",
       "quiet_hours",
@@ -88,6 +89,15 @@ describe("export", () => {
     const res = await api("GET", "/api/export/seed_packets.csv");
     expect(res.statusCode).toBe(200);
     expect(res.body.split("\n")[0]).toContain("count_kind");
+  });
+
+  it("exports wishes as a table", async () => {
+    await ok("POST", "/api/wishes", { species_text: "Passion fruit", form: "seeds" }, 201);
+    const res = await api("GET", "/api/export/wishes.csv");
+    expect(res.statusCode).toBe(200);
+    const [head, row] = res.body.replace("﻿", "").split("\r\n");
+    expect(head!.split(",")).toContain("species_text");
+    expect(row).toContain("Passion fruit");
   });
 
   it("csv per table", async () => {

@@ -1,0 +1,7 @@
+{
+  "topic": "rhizel/rz-rack-0a0b0c/safety",
+  "payload": {
+    "state": "PANIC"
+  },
+  "error": "state:"
+}

@@ -1,0 +1,4 @@
+# The EC sensor goes silent, comes back with a fault quality, then reads normally.
+- { at: "+0s", do: drop, entity: ec, for: 15m }
+- { at: "+15m", do: set, entity: ec, value: 0, quality: fault, for: 5m }
+- { at: "+20m", do: reset }

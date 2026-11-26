@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { getAppearance, getPalette, setAppearance, setPalette } from "../src/theme";
+import { getAppearance, getPalette, setAppearance, setPalette, THEME_COLORS } from "../src/theme";
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -16,6 +16,28 @@ describe("appearance", () => {
     setAppearance("system");
     expect(document.documentElement.dataset.theme).toBeUndefined();
     expect(getAppearance()).toBe("system");
+  });
+
+  it("paints the phone's bars in the page colour of the chosen appearance", () => {
+    document.head.innerHTML = `
+      <meta name="theme-color" content="${THEME_COLORS.light}" media="(prefers-color-scheme: light)" />
+      <meta name="theme-color" content="${THEME_COLORS.dark}" media="(prefers-color-scheme: dark)" />`;
+    const metas = () =>
+      [...document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')].map((m) => [
+        m.content,
+        m.getAttribute("media"),
+      ]);
+    setAppearance("light");
+    expect(metas()).toEqual([
+      [THEME_COLORS.light, null],
+      [THEME_COLORS.light, null],
+    ]);
+    setAppearance("system");
+    expect(metas()).toEqual([
+      [THEME_COLORS.light, "(prefers-color-scheme: light)"],
+      [THEME_COLORS.dark, "(prefers-color-scheme: dark)"],
+    ]);
+    document.head.innerHTML = "";
   });
 
   it("survives blocked storage", () => {

@@ -48,7 +48,6 @@ services:
     depends_on:
       db:
         condition: service_healthy
-    # No Mosquitto yet: it joins at M2.
   # Optional: Apprise sends notifications to Gotify, Discord, ntfy, Telegram and 100+ more.
   # Start it with `docker compose --profile apprise up -d` and set APPRISE_URL=http://apprise:8000 in .env.
   # Internal only: no published port.
@@ -64,7 +63,29 @@ services:
       # Apprise 2.2 adds a reminder scheduler process (~90 MB); Rhizel only uses /notify.
       APPRISE_REMINDER_ENABLED: "false"
 
+  # Optional: the MQTT broker Rhizel's nodes talk to. Start it with `docker compose --profile nodes up -d` and set
+  # MQTT_URL=mqtt://mosquitto:1883, MQTT_ADMIN_PASSWORD and NODE_MQTT_HOST in .env (see README, "Nodes").
+  mosquitto:
+    image: eclipse-mosquitto:2.1.4-alpine
+    profiles: ["nodes"]
+    restart: unless-stopped
+    entrypoint: ["/init.sh"]
+    environment:
+      # Only read on the very first start, to make the server's login (rhizel-server).
+      MQTT_ADMIN_PASSWORD: ${MQTT_ADMIN_PASSWORD:-}
+    volumes:
+      - ./mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+      - ./mosquitto/init.sh:/init.sh:ro
+      # Logins, access rules and retained messages.
+      - mosquitto-data:/mosquitto/data
+    # Nodes connect here. Publish it only where the nodes' network reaches it (MQTT_BIND_ADDR = this host's
+    # address on that network); never on the main LAN or the internet.
+    ports:
+      - "${MQTT_BIND_ADDR:-127.0.0.1}:1883:1883"
+    mem_limit: 64m
+
 volumes:
   db-data:
   photos:
   backups:
+  mosquitto-data:

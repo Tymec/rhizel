@@ -56,6 +56,7 @@ describe("confirmed MCP tools", () => {
         "delete_packet",
         "delete_reading",
         "delete_treatment",
+        "remove_wish",
         "end_plant",
         "retire_system",
       ].sort(),

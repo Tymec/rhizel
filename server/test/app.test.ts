@@ -13,7 +13,8 @@ describe("app skeleton", () => {
   test("health check", async () => {
     const res = await t.app.inject({ method: "GET", url: "/api/health" });
     expect(res.statusCode).toBe(200);
-    expect(res.json()).toEqual({ ok: true });
+    // No MQTT_URL: the broker is off, and that never fails the health check.
+    expect(res.json()).toEqual({ ok: true, mqtt: "off" });
   });
   test("the version needs no login", async () => {
     const res = await t.app.inject({ method: "GET", url: "/api/version" });

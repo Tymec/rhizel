@@ -44,6 +44,7 @@ export const data = {
       push: "Push on this phone",
       heartbeat: "Heartbeat link",
       keys: "Assistant keys",
+      node_logins: "Node passwords, if the broker is new",
     },
     today: "Go to Today",
     counts: {

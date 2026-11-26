@@ -1,0 +1,8 @@
+{
+  "topic": "rhizel/rz-pot-9f04e1/e/soil_moisture/state",
+  "payload": {
+    "val": 44,
+    "q": "uncalibrated",
+    "ts": 1794650000
+  }
+}

@@ -10,7 +10,7 @@
 
 | Service | Image | Notes |
 |---|---|---|
-| `mosquitto` | eclipse-mosquitto:2 | Password file + ACL, persistence on, 1883 published on the host's IP. (Reuse an existing broker if one exists; see Q9.) Added at M2; app v1 doesn't need it. |
+| `mosquitto` | eclipse-mosquitto:2.1 | Optional compose profile `nodes` (M2). Dynamic security plugin for logins and the per-node rules, persistence on, 1883 published on the host's address on the nodes' network (`MQTT_BIND_ADDR`). (Reuse an existing broker if one exists; see Q9.) |
 | `db` | timescale/timescaledb (pg16+) | Volume-backed. `shared_buffers` ≈ 256 MB. |
 | `server` | built from repo | Fastify API + MQTT ingest + automation + WebSocket + serves the built web UI |
 
@@ -27,14 +27,15 @@ Node 22 LTS, TypeScript, Fastify, MQTT.js, Drizzle on Postgres/Timescale. Domain
 
 | Module | Responsibility |
 |---|---|
-| `ingest` | Subscribe `rhizel/#`, validate (invalid → log + counter, never crash), write samples, live cache, WS fan-out |
-| `registry` | Nodes, entities, meta history, adoption. Retiring a node clears its retained `job/+` messages. |
+| `ingest` | (built, M2) Subscribes `rhizel/#` as `rhizel-server` (persistent session, QoS 1, LWT on `rhizel/server/status`); validates every message with `@rhizel/protocol` (invalid → the node's bad-message count and last error, logged at most once a minute, never a crash); per-node ordering; batched sample writes (1 s or 500 rows, bounded, re-sent readings kept once); node liveness (battery nodes by their wake schedule); 5-minute and hourly rollups every 5 minutes. Live push (WS fan-out) comes with M5's charts; until then node pages refresh every 5 s. |
+| `registry` | (built, M2) Nodes, entities (gone ones kept), meta history, **broker logins** through Mosquitto's dynamic security plugin (one shared `rhizel-node` role with `%u` rules; a reconcile at start and hourly), pairing, **attach only** (known sensors bind to a system or its reservoir; nodes with a leak sensor or water mover wait for M5's setup). Removing a node revokes its login and keeps its history. Retiring a node clears its retained `job/+` messages (M9+). |
 | `model` | Physical model: **locations (rooms)**, racks, systems (from templates), reservoirs, sites, tanks, **bindings** (07 §1) |
 | `plants` | Plants, placements, stage history, journal, health issues + treatments, health score, harvests + stats (07 §1b) |
 | `propagation` | Propagation vessels, seed batches, sprout counts, graduating seedlings into plants (07 §1b) |
 | `species` | Built-in species files + user species and edits, per-stage care profiles (D20) |
 | `photos` | Upload, thumbnails, attach to plants, systems, vessels, batches, journal entries, health issues |
-| `config` | Builds `config/desired` (including `interlock_peers` derived from bindings, `rack_peers` from the rack assignment, and `tz` from the Settings timezone), tracks the reported rev |
+| `sim` | (M2, developer mode) Simulated unit and pot nodes run inside the server with their own broker logins and publish like the firmware; logged care nudges them; the fault script (`pnpm sim`) drives them through `/api/dev/` with a `dev`-scope key. They attach only to test systems; their data stays out of exports, backups and the digest. |
+| `config` | (M2: name, `tz` as POSIX and battery wake intervals; `rev` = Unix seconds of the change) Builds `config/desired` (including `interlock_peers` derived from bindings, `rack_peers` from the rack assignment, and `tz` from the Settings timezone), tracks the reported rev |
 | `rules` | Targets, staleness, built-in alerts. Opens and closes alerts. |
 | `notify` | Destinations: **PWA web push** per device (built in) and any number of **Apprise services** (Gotify, Discord, ntfy, … through the optional apprise-api container), each choosing what it receives (digest, alerts or everything) and each with a **Send test**. At least one destination receiving alerts must have a good send before a node with a leak sensor or water mover can be adopted (WS-ALR-05, `push_ready`). Deep links into the app, once-a-day dedup, quiet hours, daily digest, critical re-notify (WS-ALR-01). Calls a **heartbeat** link every N minutes as the dead-man switch (WS-ALR-04). |
 | `keys` | Assistant keys (MB-2): made, listed and revoked in Settings › Assistants with a session only; `rz_` + 32 random bytes, stored as SHA-256 with an 8-character prefix to tell them apart, scope `mcp` (later `api`, `plugin`), last use noted at most once a minute. Never exported. |
@@ -57,7 +58,7 @@ rack(id, location_id, name, dims_cm)
 containment(id, rack_id, tier: t1|t2, capacity_l, serves jsonb)
 equipment(id, location_id, rack_id?, kind: light|fan|air_pump|heater|alarm|other, name, light_group_id?, plug_entity?, mount: overhead|vertical|side|null, power: metered|fixed|none, watts?, hours_per_day?, scene_pos?)   -- 07 §0; lights are fixtures; `power`, `watts`, `hours_per_day` feed costs (05 MF)
 light_group(id, rack_id, name, plug_entity, dim_entity?, schedule jsonb)
-system(id, location_id, rack_id?, type, template_version, name, status: commissioning|active|retired, container jsonb, layout jsonb, water_risk_override: none|static|active|null, notes?, retired_at?)   -- container + layout live here; sites hang off the system. rack_id set ⇒ location_id = the rack's. `template_version` is added at M6. App v1 accepts only `static` or null for `water_risk_override`; `active` comes with M7
+system(id, location_id, rack_id?, type, template_version, name, status: commissioning|active|retired, container jsonb, layout jsonb, water_risk_override: none|static|active|null, is_test, notes?, retired_at?)   -- container + layout live here; sites hang off the system. rack_id set ⇒ location_id = the rack's. `template_version` is added at M6. App v1 accepts only `static` or null for `water_risk_override`; `active` comes with M7
 reservoir(id, system_id, name (defaults to the system name), volume_l, volume_curve jsonb, targets_mode: intersect|manual)   -- `volume_curve` is added at M8 and `targets_mode` at M5. Single-container systems: volume_l follows system.container.volume_l (same transaction); multi-container (RDWC) revisited at M7
 site(id, system_id, reservoir_id?, site_key, pos jsonb, status: active|removed)   -- `pos` is added at M6. reservoir_id is null for soil_pot; "empty" = no open placement (derived, not a status)
 plant(id, name, species_id, cultivar, origin: seed|cutting|division|bought, origin_batch_id?, parent_plant_id?, acquired_at, status: alive|dead|given_away|composted|lost, ended_at?, end_reason?, care_overrides jsonb)
@@ -74,11 +75,13 @@ batch_count(batch_id, time, sprouted, alive)
 species(id, source: builtin|user, data jsonb, file_hash?, edited_at?)   -- data = the species document (names, kind: hydro|soil|both, stages, profiles); builtin rows sync from data/species/*.yaml (D20)
 photo(id, owner_type, owner_id, taken_at, file, thumb, caption)
 tank(id, rack_id, kind: clean|dirty|dose_bottle, liquid?, capacity_l)
-node(id, role, name, status, rack_id, scene_pos, scene_rot, last_meta jsonb, adopted_at, retired_at?)
-entity(node_id, entity_id, kind, class, unit, meta jsonb)
-binding(node_id, entity_id, target_type: reservoir|system|rack|tank, target_id, role, valid_from, valid_to?)
-sample(time, node_id, entity_id, value, quality)                    -- hypertable
-event(time, node_id, type, entity_id?, data jsonb)
+node(id, role, name, status: waiting|attached|removed, simulated, sim jsonb?, power: usb|battery, report_s?, last_meta jsonb, conn, conn_at, next_wake_at?, last_seen_at?, bad_count, bad_last jsonb?, credential: app|outside, rack_id?, scene_pos?, scene_rot?, removed_at?)   -- built at M2 (rack and scene fields come with M5/M6)
+entity(node_id, entity_id, kind, class, unit, meta jsonb, first_seen_at, gone_at?)
+binding(node_id, entity_id, target_type: reservoir|system|rack|tank, target_id, role, valid_from, valid_to?)   -- M2 uses reservoir|system
+node_config(node_id, rev, desired jsonb, desired_at, reported_rev?, reported jsonb?, reported_at?, rejected jsonb?)   -- M2
+sample_5m / sample_1h(bucket, node_id, entity_id, avg, min, max, n)   -- hypertables filled by the server every 5 min; 5-min kept a year, hourly forever
+sample(time, node_id, entity_id, value, quality, data jsonb?)       -- hypertable, kept 30 days, compressed after 7; booleans 1/0; volts in data
+node_event(time, node_id, type, entity_id?, data jsonb)             -- node events + came_online / went_offline / config_applied
 job(id, node_id, type, target_id, args jsonb, state, run_level, created_by: user|automation, reason?, started_at, ended_at)
 target(reservoir_id, metric, min, max, warn_band, min_duration_s, enabled)
 alert(id, scope_type, scope_id, kind, severity, opened_at, closed_at?, acked_at?, last_value)
@@ -218,7 +221,7 @@ React + Vite, TanStack Query, uPlot. Live updates over WebSocket. Mobile-first, 
 - **Activity log** (MB-1): every change says who made it (you, which key, which automation), so a misuse can be traced afterwards. Add-only.
 - Secrets (notification links, push keys, key hashes) are never returned by the API, never exported, never written to the activity log or the server log (a failed query is logged without its values).
 
-**3. MQTT (M2+).** One credential per node and a static ACL: a node writes only its own topics (03 §1). The broker is reachable only from the nodes' network segment and the server, never from the main LAN.
+**3. MQTT (M2+).** One login per node (`XXXX-XXXX`, made by the app or `deploy/add-node.sh`) and one fixed rule set for every node, kept by Mosquitto's dynamic security plugin: a node writes only its own topics (03 §1). The server's admin login (`rhizel-server`, `MQTT_ADMIN_PASSWORD`) manages logins; logins live in the broker's volume, never in the app's backups (a restore onto a new broker asks for new passwords). Simulated nodes' logins are marked with the instance that made them, so two Rhizels sharing a broker never clean up each other's. The broker is reachable only from the nodes' network segment and the server, never from the main LAN; it has no TLS.
 
 **4. The network (the owner's setup; recommended).**
 - Put nodes, smart plugs and the broker on their own IoT network (VLAN or separate Wi-Fi). The main network reaches only the app's HTTPS port. Other services sit where they can't reach the IoT segment.

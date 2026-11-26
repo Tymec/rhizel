@@ -5,6 +5,7 @@ import { useSettings } from "../../api/careQueries";
 import { useCreateKey, useKeys, useRevokeKey } from "../../api/keyQueries";
 import { TextField } from "../../components/fields";
 import { Icon } from "../../components/icons";
+import { Segmented } from "../../components/kit";
 import { errorText } from "../../components/SaveForm";
 import { Sheet } from "../../components/Sheet";
 import { Skeleton } from "../../components/Skeleton";
@@ -18,6 +19,10 @@ const UTC = "UTC";
 /** The line Claude Code needs, with this server's own address. */
 export const mcpCommand = (token: string, origin = window.location.origin) =>
   `claude mcp add --transport http rhizel ${origin}/mcp --header "Authorization: Bearer ${token}"`;
+
+/** The fault script (M2) with this server's address and a dev key. */
+export const simCommand = (token: string, origin = window.location.origin) =>
+  `RHIZEL_URL=${origin} RHIZEL_KEY=${token} pnpm sim list`;
 
 /** Settings › Assistants (MB design §6.2): keys for assistants, each shown once, revocable. */
 export function Assistants() {
@@ -129,10 +134,17 @@ function KeySheet({ k, tz, onClose }: { k: KeyView; tz: string; onClose: () => v
 function NewKeySheet({ onClose }: { onClose: () => void }) {
   const create = useCreateKey();
   const [name, setName] = useState("");
+  // The fault script's dev scope only shows in developer mode (M2).
+  const devMode = useSettings().data?.developer_mode ?? false;
+  const [scope, setScope] = useState<"mcp" | "dev">("mcp");
   const [made, setMade] = useState<KeyCreatedView | null>(null);
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    if (name.trim()) create.mutate(name.trim(), { onSuccess: setMade });
+    if (name.trim())
+      create.mutate(
+        { name: name.trim(), ...(scope === "dev" && { scopes: ["dev"] as ("mcp" | "dev")[] }) },
+        { onSuccess: setMade },
+      );
   };
   if (made) return <Reveal made={made} onClose={onClose} />;
   return (
@@ -148,6 +160,17 @@ function NewKeySheet({ onClose }: { onClose: () => void }) {
     >
       <form id="new-key" className="stack" onSubmit={submit}>
         <TextField label={A.name} hint={A.nameHint} value={name} onChange={setName} />
+        {devMode && (
+          <Segmented
+            label={strings.developer.scope}
+            value={scope}
+            onChange={setScope}
+            options={[
+              { value: "mcp", label: strings.developer.scopeMcp },
+              { value: "dev", label: strings.developer.scopeDev },
+            ]}
+          />
+        )}
         {create.isError && <p role="alert">{errorText(create.error)}</p>}
       </form>
     </Sheet>
@@ -173,7 +196,8 @@ function Reveal({ made, onClose }: { made: KeyCreatedView; onClose: () => void }
     return () => window.removeEventListener("beforeunload", ask);
   }, [copied]);
   const leave = () => (blocked ? blocker.proceed() : onClose());
-  const command = mcpCommand(made.token);
+  const dev = made.scopes.includes("dev");
+  const command = dev ? simCommand(made.token) : mcpCommand(made.token);
   const copy = async (text: string) => {
     try {
       await navigator.clipboard.writeText(text);
@@ -224,7 +248,7 @@ function Reveal({ made, onClose }: { made: KeyCreatedView; onClose: () => void }
               {A.copyCommand}
             </button>
           </div>
-          <small className="muted small">{A.commandHint}</small>
+          <small className="muted small">{dev ? strings.developer.simCommandHint : A.commandHint}</small>
         </div>
       </div>
     </Sheet>

@@ -1,0 +1,4 @@
+# Firmware bugs: a value that isn't a number, a message that isn't JSON, a status nobody knows.
+- { at: "+0s", do: raw, suffix: e/ph/state, payload: '{"val":"6.1"}' }
+- { at: "+5s", do: raw, suffix: e/ec/state, payload: "{val: 1.4" }
+- { at: "+10s", do: raw, suffix: status, payload: sleepy }

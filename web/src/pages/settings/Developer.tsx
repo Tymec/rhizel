@@ -1,0 +1,129 @@
+import type { NodeListItem } from "@rhizel/shared";
+import { useState } from "react";
+import { Link } from "react-router";
+import { useSettings } from "../../api/careQueries";
+import { type SimView, useAddSim, useRemoveSim, useSims } from "../../api/devQueries";
+import { useNodes } from "../../api/nodeQueries";
+import { LiveDot } from "../../components/nodes/NodeRow";
+import { liveLine, nodeName } from "../../components/nodes/nodeWords";
+import { errorText } from "../../components/SaveForm";
+import { Sheet } from "../../components/Sheet";
+import { Skeleton } from "../../components/Skeleton";
+import { useToast } from "../../components/Toast";
+import { FeedbackSection } from "../../feedback/FeedbackList";
+import { strings } from "../../strings";
+
+const D = strings.developer;
+
+/** The faults on a simulated node, in a few words: "water_temp = 50, ec silent". */
+function faults(s: SimView): string {
+  return [
+    ...Object.entries(s.overrides).map(([e, o]) => (o.drop ? `${e} silent` : `${e} = ${o.value ?? "…"}`)),
+    ...Object.entries(s.drift).map(([e, v]) => `${e} drifts ${v}/h`),
+    ...(s.offline_until ? ["offline"] : []),
+  ].join(", ");
+}
+
+/** Settings › Developer (M2): simulated nodes and the fault script. */
+export function Developer() {
+  const sims = useSims();
+  const nodes = useNodes();
+  const add = useAddSim();
+  const toast = useToast();
+  const tz = useSettings().data?.timezone ?? "UTC";
+  const [removing, setRemoving] = useState<string | null>(null);
+  const byId = new Map((nodes.data ?? []).map((n) => [n.id, n]));
+  const create = (kind: "unit" | "pot") =>
+    add.mutate(kind, { onSuccess: () => toast.show(D.added), onError: (err) => toast.show(errorText(err)) });
+  return (
+    <>
+      <FeedbackSection />
+      <section aria-label={D.sims} className="stack-tight">
+        <h2 className="settings-group-title">{D.sims}</h2>
+        {sims.isPending ? (
+          <Skeleton kind="rows" rows={2} />
+        ) : sims.isError ? (
+          <p role="alert">{errorText(sims.error)}</p>
+        ) : sims.data.length === 0 ? (
+          <p className="muted">{D.none}</p>
+        ) : (
+          <div className="kit-card">
+            {sims.data.map((s) => (
+              <SimRow key={s.id} s={s} n={byId.get(s.id)} tz={tz} onRemove={() => setRemoving(s.id)} />
+            ))}
+          </div>
+        )}
+        <div className="dev-add">
+          <button type="button" className="button-soft" disabled={add.isPending} onClick={() => create("unit")}>
+            {D.addUnit}
+          </button>
+          <button type="button" className="button-soft" disabled={add.isPending} onClick={() => create("pot")}>
+            {D.addPot}
+          </button>
+        </div>
+        <p className="muted small">{D.fence}</p>
+      </section>
+      <section aria-label={D.script} className="stack-tight">
+        <h2 className="settings-group-title">{D.script}</h2>
+        <div className="kit-card kit-card-pad stack-tight">
+          <p className="small">{D.scriptIntro}</p>
+          <code className="dev-code">{D.scriptExample}</code>
+          <Link to="/settings/assistants" className="link-button">
+            {D.makeKey}
+          </Link>
+        </div>
+      </section>
+      {removing && <RemoveSim id={removing} onClose={() => setRemoving(null)} />}
+    </>
+  );
+}
+
+function SimRow({ s, n, tz, onRemove }: { s: SimView; n?: NodeListItem; tz: string; onRemove: () => void }) {
+  const f = faults(s);
+  return (
+    <div className="kit-row dev-sim">
+      <Link to={`/nodes/${s.id}`} className="dev-sim-link">
+        <LiveDot liveness={n?.liveness ?? "unknown"} />
+        <span className="kit-row-main">
+          <span className="kit-row-title ellipsis">
+            {n ? nodeName(n) : s.id}
+            <span className="badge badge-plain node-sim">{strings.nodes.simulated}</span>
+          </span>
+          <span className="kit-row-sub ellipsis">{n ? liveLine(n, tz) : s.kind}</span>
+          {f && <span className="kit-row-sub ellipsis">{f}</span>}
+        </span>
+      </Link>
+      <button type="button" className="icon-button" aria-label={D.remove(s.id)} onClick={onRemove}>
+        ×
+      </button>
+    </div>
+  );
+}
+
+function RemoveSim({ id, onClose }: { id: string; onClose: () => void }) {
+  const remove = useRemoveSim();
+  const toast = useToast();
+  return (
+    <Sheet open title={D.remove(id)} onClose={onClose}>
+      <div className="stack">
+        <p className="muted">{D.removeHint}</p>
+        <button
+          type="button"
+          className="button-danger"
+          disabled={remove.isPending}
+          onClick={() =>
+            remove.mutate(id, {
+              onSuccess: () => {
+                toast.show(D.removed);
+                onClose();
+              },
+              onError: (err) => toast.show(errorText(err)),
+            })
+          }
+        >
+          {D.removeConfirm}
+        </button>
+      </div>
+    </Sheet>
+  );
+}

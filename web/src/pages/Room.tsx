@@ -18,7 +18,12 @@ function SystemRows({ systems }: { systems: SystemView[] }) {
         <Row
           key={s.id}
           to={`/systems/${s.id}`}
-          title={s.name}
+          title={
+            <>
+              {s.name}
+              {s.is_test && <span className="badge badge-plain node-sim">{strings.nodes.testBadge}</span>}
+            </>
+          }
           sub={`${strings.systemTypes[s.type]} · ${strings.statuses[s.status]}`}
           chevron
         />

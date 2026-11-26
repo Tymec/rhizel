@@ -1,11 +1,14 @@
-import { getTableColumns, isNull, type SQL } from "drizzle-orm";
-import type { PgTable } from "drizzle-orm/pg-core";
+import { eq, getTableColumns, isNull, type SQL, sql } from "drizzle-orm";
+import type { PgColumn, PgTable } from "drizzle-orm/pg-core";
 import type { Config } from "../config.js";
 import type { Executor } from "../db/client.js";
 import * as s from "../db/schema.js";
 import { getSettings } from "../settings/service.js";
 
 type Source = { table: PgTable; where?: SQL };
+
+/** Rows of nodes that aren't simulated. */
+const realNode = (col: PgColumn) => sql`${col} NOT IN (SELECT id FROM node WHERE simulated)`;
 
 /** Export name → table, in this order. Secrets (channel.*, vapid, push devices) and notify_log stay out. */
 export const EXPORT_TABLES = {
@@ -35,10 +38,27 @@ export const EXPORT_TABLES = {
   readings: { table: s.manualReading },
   care_rules: { table: s.careRule },
   tasks: { table: s.task },
-  /** Who changed what (MB-1). JSON only. */
-  activity: { table: s.activity },
+  /** Nodes (M2): real ones only. Simulated nodes and everything of theirs stay out (design §7). */
+  nodes: { table: s.node, where: eq(s.node.simulated, false) },
+  entities: { table: s.entity, where: realNode(s.entity.nodeId) },
+  bindings: { table: s.binding, where: realNode(s.binding.nodeId) },
+  node_configs: { table: s.nodeConfig, where: realNode(s.nodeConfig.nodeId) },
+  node_events: { table: s.nodeEvent, where: realNode(s.nodeEvent.nodeId) },
+  /** Raw node values (the last 30 days) and hourly averages. JSON only. */
+  samples: { table: s.sample, where: realNode(s.sample.nodeId) },
+  samples_hourly: { table: s.sample1h, where: realNode(s.sample1h.nodeId) },
+  /** Who changed what (MB-1). JSON only. Not what the simulator did. */
+  activity: {
+    table: s.activity,
+    // A real node's row is never deleted (removed ones stay); a node row that's gone was a simulated one.
+    where: sql`${s.activity.action} NOT LIKE 'sim.%' AND NOT coalesce(${s.activity.targetType} = 'node' AND (${s.activity.targetId} IN (SELECT id FROM node WHERE simulated) OR ${s.activity.targetId} NOT IN (SELECT id FROM node)), false)`,
+  },
   /** The effective Settings values (defaults included), never the stored channel secrets. */
   settings: { table: s.setting },
+  /** The wishlist: open and got wishes. */
+  wishes: { table: s.wish },
+  /** Developer-mode notes about the app itself (screenshots stay in the photos folder, not here). */
+  feedback: { table: s.feedback },
 } satisfies Record<string, Source>;
 export type ExportTable = keyof typeof EXPORT_TABLES;
 

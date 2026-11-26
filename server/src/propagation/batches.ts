@@ -17,14 +17,13 @@ import { inGroup } from "../activity/context.js";
 import { changes, placeOf, record } from "../activity/record.js";
 import type { Db, Executor } from "../db/client.js";
 import { batchCount, plant, plantStage, seedBatch, seedPacket, species } from "../db/schema.js";
-import { ConflictError, HttpError, NotFoundError } from "../errors.js";
+import { ConflictError, invalid, NotFoundError } from "../errors.js";
 import { assertPlaceable } from "../places/occupancy.js";
 import { type CreateCtx, createPlant, loadSpecies, toPlantViews } from "../plants/service.js";
 import { giveSeeds, isUsedUp, lockPacket, takeSeeds } from "./packets.js";
 
 type BatchRow = typeof seedBatch.$inferSelect;
 
-const invalid = (message: string) => new HttpError(400, "invalid_input", message);
 export const onlyLeft = (n: number) => `Only ${n} ${n === 1 ? "seedling is" : "seedlings are"} left in this batch`;
 
 /** Views for batch rows in a fixed number of queries. */

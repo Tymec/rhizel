@@ -17,7 +17,7 @@ export const usePackets = (q: { include_used_up?: boolean } = {}) =>
 export const usePacket = (id: string) =>
   useQuery({ queryKey: pk.one(id), queryFn: () => apiFetch<PacketDetail>(`/api/packets/${id}`), enabled: id !== "" });
 
-/** Packet changes can change batches (and the other way round): both refetch. */
+/** Packet changes can change batches (and the other way round): both refetch. A new packet can be a got wish. */
 function useChange<I, O>(fn: (input: I) => Promise<O>) {
   const qc = useQueryClient();
   return useMutation({
@@ -25,6 +25,7 @@ function useChange<I, O>(fn: (input: I) => Promise<O>) {
     onSettled: () => {
       void qc.invalidateQueries({ queryKey: ["packets"] });
       void qc.invalidateQueries({ queryKey: ["batches"] });
+      void qc.invalidateQueries({ queryKey: ["wishes"] });
     },
   });
 }

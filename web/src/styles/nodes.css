@@ -1,0 +1,322 @@
+/* Nodes (M2): Settings › Nodes, the node page, the node card on a system, adding a node. */
+
+.node-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex: none;
+  background: var(--muted);
+}
+.node-dot[data-live="online"] {
+  background: var(--accent);
+}
+.node-dot[data-live="late"],
+.node-dot[data-live="offline"] {
+  background: var(--warn);
+}
+.node-row .node-id {
+  font-family: ui-monospace, "SFMono-Regular", Menlo, monospace;
+  font-size: 14px;
+}
+.node-sim {
+  margin-left: 6px;
+  vertical-align: 2px;
+}
+.node-attach {
+  color: var(--accent);
+  font-weight: 600;
+  font-size: 14px;
+}
+.node-row[aria-current="page"] {
+  background: var(--soft);
+}
+
+.notice-warn {
+  background: var(--warn-bg);
+  color: var(--text);
+  border-radius: var(--radius-tile);
+  padding: 10px 12px;
+  margin: 0;
+}
+.notice-warn b {
+  color: var(--warn);
+}
+
+.chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.chip-row .chip-button {
+  min-height: 40px;
+  padding: 6px 14px;
+}
+
+.node-sub {
+  margin-top: -6px;
+  overflow-wrap: anywhere;
+}
+.node-status {
+  padding: 14px 16px;
+  display: grid;
+  gap: 12px;
+}
+.node-status-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.node-facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.node-facts dt {
+  font-size: 13px;
+  color: var(--muted);
+}
+.node-facts dd {
+  margin: 2px 0 0;
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  font-size: 20px;
+}
+.node-sensor b {
+  font-size: 16px;
+}
+.node-events {
+  padding: 4px 16px;
+}
+.node-event {
+  display: flex;
+  gap: 12px;
+  padding: 8px 0;
+  font-size: 14px;
+}
+.node-event > :first-child {
+  width: 48px;
+  flex: none;
+}
+.node-bad {
+  display: grid;
+  gap: 6px;
+}
+.node-bad-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+.node-bad-head .button-soft {
+  width: auto;
+  flex: none;
+  min-height: 36px;
+  padding: 0 14px;
+}
+.node-bad code {
+  overflow-wrap: anywhere;
+}
+.node-custom {
+  display: flex;
+  gap: 8px;
+  align-items: end;
+}
+.node-systems {
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+.node-systems legend {
+  padding: 10px 16px 0;
+}
+.node-system {
+  cursor: pointer;
+}
+.node-system input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--accent);
+}
+.node-system[data-disabled="true"] {
+  opacity: 0.55;
+  cursor: default;
+}
+
+/* Wide: the node list stays on the left of a node's page. */
+.node-split {
+  display: grid;
+  grid-template-columns: 340px minmax(0, 1fr);
+  gap: 28px;
+  align-items: start;
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 24px 0;
+}
+.node-split > .page {
+  padding: 0;
+  margin: 0;
+}
+.node-split-list {
+  position: sticky;
+  top: 12px;
+}
+.node-split-title {
+  margin: 0;
+  font-size: 22px;
+}
+
+.node-add {
+  justify-self: start;
+}
+.step-of {
+  font-size: 12px;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.add-node-title {
+  margin: 0;
+  font-size: 20px;
+}
+.add-node-progress {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+}
+.add-node-progress li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.add-node-progress li[data-state="done"] svg {
+  color: var(--accent);
+}
+.add-node-progress li[data-state="later"] {
+  color: var(--muted);
+}
+.add-node-spin {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2px solid var(--accent);
+  border-right-color: transparent;
+  box-sizing: border-box;
+  flex: none;
+  animation: add-node-spin 0.9s linear infinite;
+}
+.add-node-progress li[data-state="later"] .add-node-spin {
+  animation: none;
+  border-color: var(--line);
+}
+@keyframes add-node-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.setup-code {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  padding: 16px;
+}
+.setup-qr {
+  width: 120px;
+  height: 120px;
+  border-radius: 8px;
+  background: #fff;
+  flex: none;
+  image-rendering: pixelated;
+}
+.setup-code-text {
+  overflow-wrap: anywhere;
+  font-size: 14px;
+}
+.setup-password {
+  font-family: ui-monospace, "SFMono-Regular", Menlo, monospace;
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+}
+
+.readings-card .reading-row[data-stale="true"] {
+  opacity: 0.55;
+}
+.node-card {
+  display: grid;
+  gap: 10px;
+  padding: 14px 16px;
+  color: inherit;
+  text-decoration: none;
+}
+.node-card-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.node-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.node-chip {
+  background: var(--soft);
+  border-radius: 999px;
+  padding: 6px 12px;
+  font-size: 13px;
+}
+.node-chip[data-warn="true"] {
+  background: var(--warn-bg);
+  color: var(--warn);
+}
+.node-values {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: 8px;
+}
+.node-value {
+  display: grid;
+  gap: 2px;
+}
+.node-value[data-stale="true"] {
+  opacity: 0.55;
+}
+.chip-test {
+  background: var(--muted);
+  color: var(--bg);
+  font-weight: 700;
+}
+.dev-add {
+  display: flex;
+  gap: 8px;
+}
+.dev-add > * {
+  flex: 1;
+}
+.dev-code {
+  display: block;
+  white-space: pre;
+  overflow-x: auto;
+  background: var(--bg);
+  border-radius: 10px;
+  padding: 10px 12px;
+  font-size: 12px;
+  line-height: 1.6;
+}
+.dev-sim {
+  gap: 8px;
+}
+.dev-sim-link {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 1;
+  min-width: 0;
+  color: inherit;
+  text-decoration: none;
+}

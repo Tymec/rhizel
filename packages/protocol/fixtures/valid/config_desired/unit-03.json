@@ -1,0 +1,40 @@
+{
+  "topic": "rhizel/rz-unit-a1b2c3/config/desired",
+  "payload": {
+    "rev": 1794650000,
+    "name": "Pepper bucket",
+    "tz": "CET-1CEST,M3.5.0,M10.5.0/3",
+    "intervals": {
+      "chem_s": 60
+    },
+    "tds_factor": 0.5,
+    "schedules": {
+      "lg_main": {
+        "on": "06:00",
+        "hours": 16,
+        "dim_pct": 60,
+        "ramp_min": 15
+      }
+    },
+    "interlock_peers": [
+      {
+        "node": "rz-unit-a1b2c3",
+        "entities": ["level_critical", "ph"],
+        "max_age_s": 180
+      }
+    ],
+    "caps": {
+      "part_a": {
+        "max_ml_dose": 20,
+        "max_ml_24h": 60,
+        "min_interval_s": 900
+      }
+    },
+    "run_level": "simulate",
+    "quiet_hours": {
+      "from": "22:00",
+      "to": "07:00"
+    },
+    "attention_ack": 1794650000
+  }
+}

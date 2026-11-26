@@ -1,8 +1,10 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { INSTALLED_QUERY } from "../src/api/notifyQueries";
 import { Settings } from "../src/pages/Settings";
 import { strings } from "../src/strings";
+import { setMedia } from "./media";
 import { httpError, mockApi, renderAt } from "./render";
 
 const T_ID = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
@@ -377,6 +379,40 @@ describe("Notifications — this device", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it("a hidden prompt in the installed app points at the phone's app settings", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      setMedia({ [INSTALLED_QUERY]: true });
+      stubPush("granted");
+      vi.stubGlobal("Notification", { permission: "default", requestPermission: vi.fn(() => new Promise(() => {})) });
+      mockApi({
+        "GET /api/settings": settings(),
+        "GET /api/notify": view({ push: { public_key: "BAAA", devices: [] } }),
+      });
+      open();
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+      await user.click(await screen.findByRole("button", { name: strings.notify.turnOnLabel }));
+      await vi.advanceTimersByTimeAsync(31_000);
+      expect(await screen.findByText(strings.notify.promptHiddenApp)).toBeInTheDocument();
+    } finally {
+      setMedia({});
+      vi.useRealTimers();
+    }
+  });
+
+  it("a test on this device says where to look if nothing shows", async () => {
+    localStorage.setItem("rz-push-device", D_ID);
+    mockApi({
+      "GET /api/settings": settings(),
+      "GET /api/notify": view(),
+      [`POST /api/notify/push/devices/${D_ID}/test`]: null,
+    });
+    open();
+    await userEvent.click(await screen.findByRole("button", { name: /Firefox · Linux/ }));
+    await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: strings.notify.sendTest }));
+    expect(await screen.findByText(strings.notify.testSentHere)).toBeInTheDocument();
   });
 
   it("an app worker that never starts says to reload", async () => {

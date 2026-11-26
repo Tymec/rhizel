@@ -17,14 +17,13 @@ import { changes, placeOf, record } from "../activity/record.js";
 import { scopeTarget } from "../care/logs.js";
 import type { Db, Executor, Tx } from "../db/client.js";
 import { healthIssue, journalEntry, photo, plant, seedBatch, seedPacket, system, vessel } from "../db/schema.js";
-import { HttpError, NotFoundError } from "../errors.js";
+import { HttpError, invalid, NotFoundError } from "../errors.js";
 import { withIdempotency } from "../offline/idempotency.js";
 import { plantTarget } from "../plants/logs.js";
 import { PHOTO_MESSAGES, processImage } from "./process.js";
 import { removePhotoFiles } from "./store.js";
 
 const IdParams = z.object({ id: z.uuid() });
-const invalid = (message: string) => new HttpError(400, "invalid_input", message);
 
 type PhotoRow = typeof photo.$inferSelect;
 const photoView = (r: PhotoRow): Photo => ({

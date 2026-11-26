@@ -190,6 +190,8 @@ export function useCreatePlant() {
   return useMutation({
     mutationFn: (input: PlantInput) => apiFetch<PlantView>("/api/plants", { method: "POST", json: input }),
     onSuccess: () => invalidatePlaces(qc),
+    // A plant can be a got wish; a refused one (already got elsewhere) changed the wish too.
+    onSettled: () => void qc.invalidateQueries({ queryKey: ["wishes"] }),
   });
 }
 
@@ -224,6 +226,13 @@ export function useSaveSpecies(existingId?: string) {
         : apiFetch<SpeciesView>("/api/species", { method: "POST", json: body }),
     onSuccess: (view) => {
       qc.setQueryData(keys.species(view.id), view);
+      // In the cached list right away: a page the save navigates to (the new-species detour) checks it at once.
+      qc.setQueryData<SpeciesView[]>(
+        keys.speciesList,
+        (list) =>
+          list &&
+          (list.some((s) => s.id === view.id) ? list.map((s) => (s.id === view.id ? view : s)) : [...list, view]),
+      );
       void qc.invalidateQueries({ queryKey: keys.speciesList });
     },
   });

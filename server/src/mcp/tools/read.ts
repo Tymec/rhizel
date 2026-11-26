@@ -7,6 +7,7 @@ import { latestReadings, listMaintenance, scopeInfos } from "../../care/logs.js"
 import { careStatus } from "../../care/rules.js";
 import { listTasks, systemTargets } from "../../care/tasks.js";
 import { location, placement, plant, rack, site, species, system, vessel } from "../../db/schema.js";
+import { systemNodeCards, systemReadings } from "../../nodes/values.js";
 import { getSystemView } from "../../places/service.js";
 import { listHarvests, listHealthIssues } from "../../plants/logs.js";
 import { getPlantView } from "../../plants/service.js";
@@ -67,7 +68,7 @@ export function registerReadTools(server: McpServer, { db, config }: McpDeps): v
     {
       title: "Find",
       description:
-        "Turn a name into ids: plants, systems, rooms, racks, vessels, species and seed packets. Tolerates typos. Several matches with the same name are all returned; ask the grower which one they mean.",
+        "Turn a name into ids: plants, systems, rooms, racks, vessels, species, seed packets and nodes (by name or id). Tolerates typos. Several matches with the same name are all returned; ask the grower which one they mean.",
       inputSchema: {
         query: z.string().min(1).max(100),
         kinds: z.array(z.enum(FIND_KINDS)).optional().describe("Only these kinds"),
@@ -110,7 +111,7 @@ export function registerReadTools(server: McpServer, { db, config }: McpDeps): v
     {
       title: "Get system",
       description:
-        "A system: type, status (commissioning until its leak test passes), leak test, sites and the plants in them, latest readings, targets and its due tasks.",
+        "A system: type, status (commissioning until its leak test passes), leak test, sites and the plants in them, latest readings (hand-logged or from a node: source), its nodes with their other values, targets and its due tasks.",
       inputSchema: { id: z.uuid() },
       annotations: READ,
     },
@@ -124,7 +125,7 @@ export function registerReadTools(server: McpServer, { db, config }: McpDeps): v
             .innerJoin(site, eq(site.id, placement.siteId))
             .innerJoin(plant, eq(plant.id, placement.plantId))
             .where(and(eq(site.systemId, id), isNull(placement.validTo))),
-          latestReadings(db, "system", id),
+          latestReadings(db, "system", id).then((manual) => systemReadings(db, id, manual, new Date())),
           systemTargets(db, id),
           listTasks(db, config, { days: 7 }),
         ]);
@@ -132,6 +133,8 @@ export function registerReadTools(server: McpServer, { db, config }: McpDeps): v
           system: { ...view, sites: view.sites.filter((s) => s.status === "active") },
           plants: occupants,
           latest_readings: readings,
+          /** Nodes on it (M2): status, battery and their other values (water levels, climate, light, soil). */
+          nodes: await systemNodeCards(db, id, new Date()),
           targets,
           due_tasks: tasks.filter((t) => t.scope.type === "system" && t.scope.id === id).map(taskLine),
         };

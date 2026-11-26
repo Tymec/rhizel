@@ -82,7 +82,10 @@ function PlaceCard({
         )}
       </span>
       <span className="place-card-text">
-        <b className="ellipsis">{s.name}</b>
+        <b className="ellipsis">
+          {s.name}
+          {s.is_test && <span className="badge badge-plain node-sim">{strings.nodes.testBadge}</span>}
+        </b>
         <span className="ellipsis muted">
           {strings.systemTypes[s.type]}
           {volume ? ` · ${strings.places.litres(volume)}` : ""}

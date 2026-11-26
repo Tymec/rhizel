@@ -1,0 +1,21 @@
+{
+  "topic": "rhizel/rz-doser-0d0e0f/job/part_a",
+  "payload": {
+    "job": "j-8f2c",
+    "type": "dose",
+    "state": "running",
+    "run_level": "auto",
+    "args": {
+      "channel": "part_a",
+      "line": 1,
+      "ml": 12.0
+    },
+    "progress": {
+      "done": 4.8,
+      "total": 12.0,
+      "unit": "ml"
+    },
+    "reason": null,
+    "ts": 1794650000
+  }
+}

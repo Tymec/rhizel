@@ -1,0 +1,11 @@
+{
+  "topic": "rhizel/rz-unit-a1b2c3/cmd",
+  "payload": {
+    "req": "c0ffee01",
+    "cmd": "calibrate_ph",
+    "args": {
+      "step": "capture",
+      "buffer": 4.01
+    }
+  }
+}

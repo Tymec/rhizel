@@ -8,6 +8,7 @@ import {
   PushWorkerError,
   pushSupported,
   rememberThisDevice,
+  runsInstalled,
   subscribeThisDevice,
   thisDeviceId,
   useAddDevice,
@@ -84,7 +85,7 @@ export function ThisDeviceRow({ publicKey }: { publicKey: string }) {
     } catch (err) {
       if (err instanceof PushBlockedError) setBlocked(true);
       else if (err instanceof PushDismissedError) toast.show(T.notAllowed);
-      else if (err instanceof PushPromptPendingError) toast.show(T.promptHidden);
+      else if (err instanceof PushPromptPendingError) toast.show(runsInstalled() ? T.promptHiddenApp : T.promptHidden);
       else if (err instanceof PushWorkerError) toast.show(T.workerNotReady);
       // The browser's own words (a DOMException from subscribe); our API errors keep their wording.
       else if (!(err instanceof ApiRequestError) && typeof (err as { message?: unknown })?.message === "string")
@@ -161,7 +162,7 @@ export function DeviceSheet({
           disabled={test.isPending}
           onClick={() =>
             test.mutate(device.id, {
-              onSuccess: () => toast.show(T.testSent),
+              onSuccess: () => toast.show(isThis ? T.testSentHere : T.testSent),
               onError: (err) => toast.show(errorText(err)),
             })
           }

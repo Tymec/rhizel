@@ -13,7 +13,8 @@
     "build": "pnpm -r build",
     "lint": "biome check --error-on-warnings",
     "lint:fix": "biome check --write",
-    "format": "biome format --write"
+    "format": "biome format --write",
+    "sim": "pnpm -s -F @rhizel/server exec tsx --conditions=development src/scripts/sim/cli.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.9",

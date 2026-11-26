@@ -20,13 +20,17 @@ export const settings = {
       notifications: "Notifications",
       species: "Species",
       assistants: "Assistants",
+      nodes: "Nodes",
       data: "Data",
+      developer: "Developer",
     },
     hints: {
       general: "Appearance, timezone",
       notifications: "Digest, devices, services",
       species: "Built-in list and your edits",
       assistants: "Keys for Claude Code and other assistants",
+      nodes: "Sensor boards and their logins",
+      developer: "Simulated nodes and the fault script",
       data: "Backups, restore and export",
     },
     pushOn: (n: number) => (n === 1 ? "Push works on 1 device" : `Push works on ${n} devices`),
@@ -62,7 +66,9 @@ export const settings = {
     turnOnLabel: "Turn on notifications on this device",
     notHereYet: "Off on this device",
     promptHidden:
-      "The browser is still waiting for your answer. Look for a bell or lock icon in the address bar, allow notifications, then tap Turn on again.",
+      "The browser is still waiting for your answer. Look for a bell or lock icon in the address bar and allow notifications. If Rhizel is installed on this phone, allow them for it in the phone's Settings › Apps › Rhizel too. Then tap Turn on again.",
+    promptHiddenApp:
+      "The phone didn't ask. Open the phone's Settings › Apps › Rhizel › Notifications, allow them, then tap Turn on again.",
     workerNotReady: "The app hasn't finished loading. Reload the page, then tap Turn on again.",
     pushFailed: (why: string) => `The browser couldn't set up notifications: ${why}`,
     blocked: "Notifications are blocked for this site in the browser settings.",
@@ -82,6 +88,8 @@ export const settings = {
     topicWords: { digest: "Digest", alert: "Alerts", "*": "Everything" } as Record<string, string>,
     sendTest: "Send test",
     testSent: "Test sent",
+    testSentHere:
+      "Test sent. Nothing showed up? Allow notifications for Rhizel in the phone's Settings › Apps › Rhizel, or for this site in the browser.",
     remove: "Remove",
     removeService: "Remove service",
     removeDevice: "Remove device",

@@ -13,6 +13,7 @@ import {
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { inGroup } from "../activity/context.js";
+import { systemReadings } from "../nodes/values.js";
 import { withIdempotency } from "../offline/idempotency.js";
 import {
   addMaintenance,
@@ -63,9 +64,11 @@ export const careRoutes: FastifyPluginAsyncZod = async (app) => {
   app.post("/api/readings", { schema: { body: ReadingInputSchema } }, async (req, reply) => {
     return withIdempotency(db, req, reply, 201, (ex) => logReadingWithChecks(ex, app.config, req.body));
   });
-  app.get("/api/readings/latest", { schema: { querystring: ScopeQuery } }, async (req) =>
-    latestReadings(db, req.query.scope_type, req.query.scope_id),
-  );
+  app.get("/api/readings/latest", { schema: { querystring: ScopeQuery } }, async (req) => {
+    const manual = await latestReadings(db, req.query.scope_type, req.query.scope_id);
+    // A system shows its nodes' values too (M2, display only).
+    return req.query.scope_type === "system" ? systemReadings(db, req.query.scope_id, manual, new Date()) : manual;
+  });
   app.delete("/api/readings/:id", { schema: { params: IdParams } }, async (req, reply) => {
     await inGroup(randomUUID(), () =>
       db.transaction(async (tx) => {

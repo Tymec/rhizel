@@ -1,0 +1,59 @@
+{
+  "topic": "rhizel/rz-unit-a1b2c3/meta",
+  "payload": {
+    "v": 1,
+    "id": "rz-unit-a1b2c3",
+    "role": "unit",
+    "profile": "unit-v1",
+    "fw": "0.1.0",
+    "hw": "esp32-s3-mini-1",
+    "entities": [
+      {
+        "id": "ph",
+        "kind": "sensor",
+        "class": "ph"
+      },
+      {
+        "id": "ec",
+        "kind": "sensor",
+        "class": "ec",
+        "unit": "mS/cm"
+      },
+      {
+        "id": "tds",
+        "kind": "sensor",
+        "class": "tds",
+        "unit": "ppm"
+      },
+      {
+        "id": "water_temp",
+        "kind": "sensor",
+        "class": "temperature",
+        "unit": "°C"
+      },
+      {
+        "id": "level_low",
+        "kind": "binary_sensor",
+        "class": "water_level",
+        "binding_role": "level_low"
+      },
+      {
+        "id": "level_critical",
+        "kind": "binary_sensor",
+        "class": "water_level",
+        "binding_role": "level_critical"
+      }
+    ],
+    "hint": {
+      "container": {
+        "shape": "rect",
+        "volume_l": 14
+      },
+      "layout": {
+        "type": "grid",
+        "rows": 2,
+        "cols": 3
+      }
+    }
+  }
+}

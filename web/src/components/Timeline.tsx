@@ -29,6 +29,7 @@ const ICONS: Record<TimelineEvent["kind"], IconName> = {
   photo: "photo",
   ended: "end",
   system_log: "places",
+  node_event: "node",
   maintenance: "top_up",
   reading: "reading",
   recovery_start: "repot",
@@ -72,6 +73,8 @@ export function eventText(e: TimelineEvent): string {
         d.system_name as string,
         strings.timeline.systemKinds[d.kind as string] ?? (d.kind as string),
       );
+    case "node_event":
+      return strings.timeline.nodeEvent(String(d.node_name ?? d.node_id), String(d.type));
     case "maintenance":
       return strings.timeline.care(d as D);
     case "reading":

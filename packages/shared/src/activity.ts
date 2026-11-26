@@ -83,6 +83,20 @@ export const ACTIVITY_ACTIONS = [
   "key.revoke",
   "backup.create",
   "backup.restore",
+  "node.add",
+  "node.update",
+  "node.attach",
+  "node.detach",
+  "node.remove",
+  "node.password",
+  "sim.create",
+  "sim.remove",
+  "sim.inject",
+  "wish.create",
+  "wish.update",
+  "wish.got",
+  "wish.back",
+  "wish.delete",
 ] as const;
 export type ActivityAction = (typeof ACTIVITY_ACTIONS)[number];
 

@@ -21,8 +21,9 @@ export default defineConfig({
         display: "standalone",
         start_url: "/",
         scope: "/",
-        theme_color: "#2f7d4f",
-        background_color: "#f6f7f4",
+        // The dark page background (--bg): the installed app's bars and splash match the dark-first app.
+        theme_color: "#0f1210",
+        background_color: "#0f1210",
         icons: [
           { src: "/icons/icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
           { src: "/icons/icon-512.png", sizes: "512x512", type: "image/png", purpose: "any" },

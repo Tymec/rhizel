@@ -6,12 +6,15 @@ import { assistants } from "./assistants";
 import { care } from "./care";
 import { common } from "./common";
 import { data } from "./data";
+import { feedback } from "./feedback";
+import { nodes } from "./nodes";
 import { offline } from "./offline";
 import { packets } from "./packets";
 import { places } from "./places";
 import { plants } from "./plants";
 import { propagation } from "./propagation";
 import { settings } from "./settings";
+import { wishes } from "./wishes";
 
 export const strings = {
   ...common,
@@ -25,5 +28,8 @@ export const strings = {
   ...assistants,
   ...about,
   ...data,
+  ...nodes,
   ...offline,
+  ...wishes,
+  ...feedback,
 } as const;

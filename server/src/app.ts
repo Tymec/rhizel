@@ -14,17 +14,23 @@ import type { Config } from "./config.js";
 import type { Db } from "./db/client.js";
 import { HttpError, registerErrorHandling } from "./errors.js";
 import { exportRoutes } from "./export/routes.js";
+import { feedbackRoutes } from "./feedback/routes.js";
 import { keyRoutes } from "./keys/routes.js";
 import { mcpRoutes } from "./mcp/routes.js";
 import { createSessionStore, type SessionStore } from "./mcp/sessions.js";
+import { nodeRoutes } from "./nodes/routes.js";
+import type { NodesRuntime } from "./nodes/runtime.js";
 import { notifyRoutes } from "./notify/routes.js";
 import { photoRoutes } from "./photos/routes.js";
 import { placesRoutes } from "./places/routes.js";
 import { plantRoutes } from "./plants/routes.js";
 import { propagationRoutes } from "./propagation/routes.js";
 import { settingsRoutes } from "./settings/routes.js";
+import { simRoutes } from "./sim/routes.js";
+import { SimRunner } from "./sim/runner.js";
 import { speciesRoutes } from "./species/routes.js";
 import { registerStatic } from "./static.js";
+import { wishRoutes } from "./wishes/routes.js";
 
 declare module "fastify" {
   interface FastifyInstance {
@@ -36,6 +42,10 @@ declare module "fastify" {
     mcpSessions: SessionStore;
     /** One backup or restore at a time; the scheduler shares it. */
     backupLock: BackupLock;
+    /** The broker connection and node logins (M2); null without MQTT_URL. */
+    nodes: NodesRuntime | null;
+    /** Simulated nodes (developer mode, M2); they run only while there's a broker. */
+    sims: SimRunner;
   }
 }
 
@@ -44,7 +54,7 @@ const SESSION_MAX_AGE_S = 30 * 24 * 60 * 60;
 /** 32-byte libsodium key derived from SESSION_SECRET. */
 const sessionKey = (secret: string) => Buffer.from(hkdfSync("sha256", secret, "rhizel", "session-cookie", 32));
 
-export type AppDeps = { db: Db; logger?: boolean };
+export type AppDeps = { db: Db; logger?: boolean; nodes?: NodesRuntime | null };
 
 export async function buildApp(config: Config, deps: AppDeps): Promise<FastifyInstance> {
   const app = Fastify({
@@ -61,6 +71,9 @@ export async function buildApp(config: Config, deps: AppDeps): Promise<FastifyIn
   app.decorate("writeRoutes", writeRoutes);
   app.decorate("mcpSessions", createSessionStore());
   app.decorate("backupLock", createBackupLock());
+  app.decorate("nodes", deps.nodes ?? null);
+  app.decorate("sims", new SimRunner(deps.db, () => app.nodes, app.log));
+  app.addHook("onClose", async () => app.sims.close());
   app.addHook("onRoute", (r) => {
     for (const m of [r.method].flat())
       if (["POST", "PUT", "PATCH", "DELETE"].includes(m)) writeRoutes.push(`${m} ${r.url}`);
@@ -99,7 +112,11 @@ export async function buildApp(config: Config, deps: AppDeps): Promise<FastifyIn
   guardApiRoutes(app);
   registerActorHook(app);
 
-  app.get("/api/health", async () => ({ ok: true }));
+  // The broker is optional: its state is reported, never a failed check (deploys verify this route).
+  app.get("/api/health", async () => ({
+    ok: true,
+    mqtt: !app.nodes ? "off" : app.nodes.client.connected ? "connected" : "down",
+  }));
   app.get("/api/version", async () => config.build);
   await app.register(authRoutes);
   await app.register(speciesRoutes);
@@ -115,7 +132,11 @@ export async function buildApp(config: Config, deps: AppDeps): Promise<FastifyIn
   await app.register(careRoutes);
   await app.register(activityRoutes);
   await app.register(keyRoutes);
+  await app.register(nodeRoutes);
+  await app.register(simRoutes);
+  await app.register(feedbackRoutes);
   await app.register(mcpRoutes);
+  await app.register(wishRoutes);
   if (config.webDist) await registerStatic(app, config.webDist);
 
   await app.ready();

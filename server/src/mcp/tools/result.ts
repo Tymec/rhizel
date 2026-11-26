@@ -23,7 +23,10 @@ export async function run(fn: () => Promise<unknown>): Promise<CallToolResult> {
     return out && typeof out === "object" && "content" in out ? (out as CallToolResult) : ok(out);
   } catch (err) {
     if (err instanceof HttpError) return refuse(err.message);
-    if (err instanceof ZodError) return refuse(err.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; "));
+    if (err instanceof ZodError)
+      return refuse(
+        err.issues.map((i) => (i.path.length ? `${i.path.join(".")}: ${i.message}` : i.message)).join("; "),
+      );
     throw err;
   }
 }

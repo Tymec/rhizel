@@ -8,6 +8,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { activity, journalEntry } from "../src/db/schema.js";
 import { syncBuiltinSpecies } from "../src/species/sync.js";
 import { makeTestApp, SPECIES_DATA_DIR, type TestApp } from "./helpers.js";
+import { nodeId, seedMeta, unitMeta } from "./nodeHelpers.js";
 
 /**
  * Every route that changes data must leave the activity entries listed here (MB design §5.3, §7).
@@ -16,7 +17,7 @@ import { makeTestApp, SPECIES_DATA_DIR, type TestApp } from "./helpers.js";
 
 let t: TestApp;
 beforeAll(async () => {
-  t = await makeTestApp({ species: true });
+  t = await makeTestApp({ species: true, nodes: true });
   t.app.config.appriseUrl = "http://127.0.0.1:9/apprise"; // never called: creating a service needs it set
 });
 afterAll(async () => {
@@ -113,6 +114,8 @@ const vesselIn = async () =>
       medium: "rockwool",
     })
   ).id as string;
+const wishIn = async () =>
+  (await api("POST", "/api/wishes", { species_id: SPECIES, cultivar: "Habanada" })).id as string;
 const packetIn = async () =>
   (await api("POST", "/api/packets", { species_id: SPECIES, count_kind: "exact", count: 10 })).id as string;
 const batchIn = async () =>
@@ -608,6 +611,111 @@ const CASES: Record<string, Case> = {
     url: (i) => `/api/keys/${i.id}/revoke`,
     expect: ["key.revoke"],
   },
+  "POST /api/nodes": {
+    url: "/api/nodes",
+    body: () => ({ id: newNodeId() }),
+    expect: ["node.add"],
+  },
+  "POST /api/nodes/:id/password": {
+    setup: async () => ({ id: await addedNode() }),
+    url: (i) => `/api/nodes/${i.id}/password`,
+    expect: ["node.password"],
+  },
+  "PATCH /api/nodes/:id": {
+    setup: async () => ({ id: await addedNode() }),
+    url: (i) => `/api/nodes/${i.id}`,
+    body: { name: "Renamed node" },
+    expect: ["node.update"],
+  },
+  "POST /api/nodes/:id/attach": {
+    setup: async () => ({ id: await addedNode(), system: await bucket() }),
+    url: (i) => `/api/nodes/${i.id}/attach`,
+    body: (i) => ({ system_id: i.system }),
+    expect: ["node.attach"],
+  },
+  "POST /api/nodes/:id/detach": {
+    setup: async () => {
+      const id = await addedNode();
+      await api("POST", `/api/nodes/${id}/attach`, { system_id: await bucket() });
+      return { id };
+    },
+    url: (i) => `/api/nodes/${i.id}/detach`,
+    expect: ["node.detach"],
+  },
+  "DELETE /api/nodes/:id": {
+    setup: async () => ({ id: await addedNode() }),
+    url: (i) => `/api/nodes/${i.id}`,
+    expect: ["node.remove"],
+  },
+  "POST /api/wishes": {
+    url: "/api/wishes",
+    body: { species_text: "Moon flower", form: "plant" },
+    expect: ["wish.create"],
+  },
+  "PATCH /api/wishes/:id": {
+    setup: async () => ({ id: await wishIn() }),
+    url: (i) => `/api/wishes/${i.id}`,
+    body: { notes: "Sweet" },
+    expect: ["wish.update"],
+  },
+  "DELETE /api/wishes/:id": {
+    setup: async () => ({ id: await wishIn() }),
+    url: (i) => `/api/wishes/${i.id}`,
+    expect: ["wish.delete"],
+  },
+  "POST /api/wishes/:id/got": {
+    setup: async () => ({ id: await wishIn(), p: await packetIn() }),
+    url: (i) => `/api/wishes/${i.id}/got`,
+    body: (i) => ({ packet_id: i.p }),
+    expect: ["wish.got"],
+  },
+  "POST /api/wishes/:id/back": {
+    setup: async () => {
+      const id = await wishIn();
+      await api("POST", `/api/wishes/${id}/got`, { packet_id: await packetIn() });
+      return { id };
+    },
+    url: (i) => `/api/wishes/${i.id}/back`,
+    expect: ["wish.back"],
+  },
+};
+
+/** Developer mode on, and a simulated unit node to throw faults at. */
+const sim = async () => {
+  await api("PATCH", "/api/settings", { developer_mode: true });
+  return { id: (await api("POST", "/api/dev/sims", { kind: "unit" })).id as string };
+};
+const devOn = async () => {
+  await api("PATCH", "/api/settings", { developer_mode: true });
+  return {};
+};
+const fault = (name: string, body: Record<string, unknown>): Case => ({
+  setup: sim,
+  url: (i) => `/api/dev/sims/${i.id}/${name}`,
+  body,
+  expect: ["sim.inject"],
+});
+for (const [name, body] of [
+  ["set", { entity: "water_temp", value: 50, for_s: 60 }],
+  ["drift", { entity: "ph", per_hour: 0.1 }],
+  ["drop", { entity: "ec", for_s: 60 }],
+  ["offline", { for_s: 1 }],
+  ["online", {}],
+  ["wake", {}],
+  ["reset", {}],
+  ["raw", { suffix: "e/ph/state", payload: "{bad" }],
+] as const)
+  CASES[`POST /api/dev/sims/:id/${name}`] = fault(name, body);
+CASES["POST /api/dev/sims"] = { setup: devOn, url: "/api/dev/sims", body: { kind: "unit" }, expect: ["sim.create"] };
+CASES["DELETE /api/dev/sims/:id"] = { setup: sim, url: (i) => `/api/dev/sims/${i.id}`, expect: ["sim.remove"] };
+
+const newNodeId = () => nodeId("unit", 0xe00000);
+/** A node that has connected once (its meta is in). */
+const addedNode = async () => {
+  const id = newNodeId();
+  await api("POST", "/api/nodes", { id });
+  await seedMeta(t, unitMeta(id));
+  return id;
 };
 
 /** Changes nothing the log is about (MB design §5.3). */
@@ -624,8 +732,14 @@ const NOT_LOGGED = new Set([
   "POST /api/notify/push/resubscribe",
   // Reads a backup's manifest; the upload is kept 15 min for the restore. Changes nothing.
   "POST /api/restore/preview",
+  // Clears the node page's bad-message box: a view reset for firmware debugging, not the grower's data.
+  "POST /api/nodes/:id/bad/clear",
   // Needs an empty Rhizel, which this file's isn't; backup-routes.test.ts checks its backup.restore entry.
   "POST /api/restore",
+  // Developer feedback: dev bookkeeping, not grow history (design: feedback).
+  "POST /api/feedback",
+  "PATCH /api/feedback/:id",
+  "DELETE /api/feedback/:id",
   // The MCP transport itself; each write tool logs its own entries (mcp-write.test.ts).
   "POST /mcp",
   "DELETE /mcp",

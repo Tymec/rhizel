@@ -26,6 +26,7 @@ import {
 } from "../db/schema.js";
 import { NotFoundError } from "../errors.js";
 import { removeForMaintenance, startForRepot } from "../plants/recovery.js";
+import { emitCareLogged } from "./events.js";
 
 export type ScopeRef = CareScopeRef;
 export type ScopeInfo = ScopeRef & { name: string; room: string; live: boolean };
@@ -173,6 +174,7 @@ export async function addMaintenance(
     })
     .returning();
   await clearSnooze(tx, scope, input.kind);
+  emitCareLogged({ scope, kind: input.kind, data: { ...(input.data ?? {}) } });
   if (input.kind === "repot") await startForRepot(tx, scope, row!.time, row!.id);
   if (!opts.quiet) {
     await record(tx, {

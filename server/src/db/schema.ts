@@ -4,8 +4,13 @@ import {
   CARE_KINDS,
   CARE_SCOPES,
   COMMISSIONING_KINDS,
+  FEEDBACK_CATEGORIES,
+  FEEDBACK_STATUSES,
+  type FeedbackContext,
   HEALTH_KINDS,
   HEALTH_SEVERITIES,
+  NODE_CONN,
+  NODE_STATUSES,
   PACKET_COUNT_KINDS,
   PHOTO_OWNER_TYPES,
   PLANT_ORIGINS,
@@ -22,6 +27,7 @@ import {
   VESSEL_MEDIA,
   VESSEL_STATUSES,
   WATER_RISK_LEVELS,
+  WISH_FORMS,
 } from "@rhizel/shared";
 import { type SQL, sql } from "drizzle-orm";
 import {
@@ -29,10 +35,12 @@ import {
   boolean,
   check,
   date,
+  doublePrecision,
   index,
   integer,
   jsonb,
   pgTable,
+  primaryKey,
   real,
   text,
   timestamp,
@@ -82,6 +90,8 @@ export const system = pgTable(
     container: jsonb("container"),
     layout: jsonb("layout").notNull(),
     waterRiskOverride: text("water_risk_override"),
+    /** Takes simulated nodes (developer mode, M2). */
+    isTest: boolean("is_test").notNull().default(false),
     notes: text("notes"),
     retiredAt: ts("retired_at"),
     createdAt: createdAt(),
@@ -679,3 +689,208 @@ export const idempotencyKey = pgTable("idempotency_key", {
   body: jsonb("body"),
   createdAt: createdAt(),
 });
+
+// ---------------------------------------------------------------------------------- nodes (M2)
+
+/** A Rhizel ESP32 board (07 §0). The id is the node's own (`rz-<role>-<mac6>`); history is never deleted. */
+export const node = pgTable(
+  "node",
+  {
+    id: text("id").primaryKey(),
+    name: text("name"),
+    role: text("role").notNull(),
+    status: text("status").notNull().default("waiting"),
+    simulated: boolean("simulated").notNull().default(false),
+    /** Simulated nodes only: kind, login, drift state, overrides (design §7). */
+    sim: jsonb("sim").$type<Record<string, unknown>>(),
+    power: text("power").notNull().default("usb"),
+    reportS: integer("report_s"),
+    lastMeta: jsonb("last_meta").$type<Record<string, unknown>>(),
+    metaAt: ts("meta_at"),
+    conn: text("conn").notNull().default("unknown"),
+    connAt: ts("conn_at"),
+    nextWakeAt: ts("next_wake_at"),
+    lastSeenAt: ts("last_seen_at"),
+    badCount: integer("bad_count").notNull().default(0),
+    badLast: jsonb("bad_last").$type<{ at: string; topic: string; error: string }>(),
+    /** `app`: made by the app (pairing, setup code); `outside`: the script or by hand. */
+    credential: text("credential").notNull().default("outside"),
+    credentialAt: ts("credential_at"),
+    createdAt: createdAt(),
+    removedAt: ts("removed_at"),
+  },
+  (t) => [
+    check("node_status_check", oneOf(t.status, NODE_STATUSES)),
+    check("node_conn_check", oneOf(t.conn, NODE_CONN)),
+    check("node_power_check", oneOf(t.power, ["usb", "battery"])),
+    check("node_credential_check", oneOf(t.credential, ["app", "outside"])),
+  ],
+);
+
+/** One sensor or actuator a node exposes; `gone_at` when its meta stopped listing it. */
+export const entity = pgTable(
+  "entity",
+  {
+    nodeId: text("node_id")
+      .notNull()
+      .references(() => node.id),
+    entityId: text("entity_id").notNull(),
+    kind: text("kind").notNull(),
+    class: text("class"),
+    unit: text("unit"),
+    meta: jsonb("meta").$type<Record<string, unknown>>().notNull().default({}),
+    firstSeenAt: ts("first_seen_at").notNull().defaultNow(),
+    goneAt: ts("gone_at"),
+  },
+  (t) => [primaryKey({ columns: [t.nodeId, t.entityId] })],
+);
+
+/** "Entity rz-unit-a1b2c3/ph measures reservoir R-1" over a time range (07 §1). */
+export const binding = pgTable(
+  "binding",
+  {
+    id: id(),
+    nodeId: text("node_id")
+      .notNull()
+      .references(() => node.id),
+    entityId: text("entity_id").notNull(),
+    targetType: text("target_type").notNull(),
+    targetId: uuid("target_id").notNull(),
+    role: text("role").notNull(),
+    validFrom: ts("valid_from").notNull().defaultNow(),
+    validTo: ts("valid_to"),
+  },
+  (t) => [
+    check("binding_target_type_check", oneOf(t.targetType, ["reservoir", "system"])),
+    index("binding_target_idx").on(t.targetType, t.targetId),
+    uniqueIndex("binding_open_uq").on(t.nodeId, t.entityId).where(sql`${t.validTo} is null`),
+  ],
+);
+
+/** Raw node values, a Timescale hypertable kept 30 days. Booleans are 1 / 0; extras (volts, mode) in `data`. */
+export const sample = pgTable(
+  "sample",
+  {
+    time: ts("time").notNull(),
+    nodeId: text("node_id").notNull(),
+    entityId: text("entity_id").notNull(),
+    value: doublePrecision("value"),
+    quality: text("quality").notNull().default("ok"),
+    data: jsonb("data").$type<Record<string, unknown>>(),
+  },
+  (t) => [primaryKey({ columns: [t.nodeId, t.entityId, t.time] })],
+);
+
+const rollup = (name: string) =>
+  pgTable(
+    name,
+    {
+      bucket: ts("bucket").notNull(),
+      nodeId: text("node_id").notNull(),
+      entityId: text("entity_id").notNull(),
+      avg: doublePrecision("avg").notNull(),
+      min: doublePrecision("min").notNull(),
+      max: doublePrecision("max").notNull(),
+      n: integer("n").notNull(),
+    },
+    (t) => [primaryKey({ columns: [t.nodeId, t.entityId, t.bucket] })],
+  );
+/** 5-minute averages, kept a year (filled by the server every 5 minutes). */
+export const sample5m = rollup("sample_5m");
+/** Hourly averages, kept forever. */
+export const sample1h = rollup("sample_1h");
+
+/** What a node said happened (its `event` topic) and what the server saw (came online, config applied, …). */
+export const nodeEvent = pgTable(
+  "node_event",
+  {
+    id: id(),
+    time: ts("time").notNull(),
+    nodeId: text("node_id")
+      .notNull()
+      .references(() => node.id),
+    type: text("type").notNull(),
+    entityId: text("entity_id"),
+    data: jsonb("data").$type<Record<string, unknown>>().notNull().default({}),
+  },
+  (t) => [index("node_event_node_idx").on(t.nodeId, t.time)],
+);
+
+/** The config the server wants on a node and what it last reported (03 §3). `rev` = Unix seconds of the change. */
+export const nodeConfig = pgTable("node_config", {
+  nodeId: text("node_id")
+    .primaryKey()
+    .references(() => node.id),
+  rev: integer("rev").notNull(),
+  desired: jsonb("desired").$type<Record<string, unknown>>().notNull(),
+  desiredAt: ts("desired_at").notNull(),
+  reportedRev: integer("reported_rev"),
+  reported: jsonb("reported").$type<Record<string, unknown>>(),
+  reportedAt: ts("reported_at"),
+  rejected: jsonb("rejected").$type<string[]>(),
+});
+
+/** Something the grower would like to get; got when a packet or plant is added from it. */
+export const wish = pgTable(
+  "wish",
+  {
+    id: id(),
+    speciesId: text("species_id").references(() => species.id),
+    speciesText: text("species_text"),
+    cultivar: text("cultivar"),
+    form: text("form").notNull(),
+    source: text("source"),
+    link: text("link"),
+    /** First day of the month it becomes ready. */
+    fromMonth: date("from_month"),
+    notes: text("notes"),
+    gotAt: ts("got_at"),
+    gotPacketId: uuid("got_packet_id").references(() => seedPacket.id, { onDelete: "set null" }),
+    gotPlantId: uuid("got_plant_id").references(() => plant.id, { onDelete: "set null" }),
+    /** What the grower had written as the species when got linked a real one; put back restores it. */
+    gotSpeciesText: text("got_species_text"),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("wish_got_packet_idx").on(t.gotPacketId),
+    index("wish_got_plant_idx").on(t.gotPlantId),
+    check("wish_form_check", oneOf(t.form, WISH_FORMS)),
+    check(
+      "wish_name_check",
+      sql`${t.speciesId} IS NOT NULL OR ${t.speciesText} IS NOT NULL OR ${t.cultivar} IS NOT NULL`,
+    ),
+    check("wish_species_check", sql`${t.speciesId} IS NULL OR ${t.speciesText} IS NULL`),
+    check("wish_got_link_check", sql`${t.gotPacketId} IS NULL OR ${t.gotPlantId} IS NULL`),
+    check(
+      "wish_got_check",
+      sql`${t.gotAt} IS NOT NULL OR (${t.gotPacketId} IS NULL AND ${t.gotPlantId} IS NULL AND ${t.gotSpeciesText} IS NULL)`,
+    ),
+  ],
+);
+
+// ---------------------------------------------------------------------------------- feedback (developer mode)
+
+/** Notes the grower leaves about the app itself, with a screenshot and the context it was taken in. */
+export const feedback = pgTable(
+  "feedback",
+  {
+    id: id(),
+    category: text("category").notNull(),
+    note: text("note").notNull(),
+    status: text("status").notNull().default("open"),
+    fixedNote: text("fixed_note"),
+    fixedAt: ts("fixed_at"),
+    image: text("image"),
+    thumb: text("thumb"),
+    width: integer("width"),
+    height: integer("height"),
+    context: jsonb("context").$type<FeedbackContext>().notNull(),
+    createdAt: createdAt(),
+    updatedAt: ts("updated_at").notNull().defaultNow(),
+  },
+  (t) => [
+    check("feedback_category_check", oneOf(t.category, FEEDBACK_CATEGORIES)),
+    check("feedback_status_check", oneOf(t.status, FEEDBACK_STATUSES)),
+    index("feedback_status_idx").on(t.status, t.createdAt),
+  ],
+);

@@ -72,8 +72,8 @@ describe("manual readings", () => {
     expect(r.entry_id).toBeTruthy();
     let latest = await ok("GET", `/api/readings/latest?scope_type=system&scope_id=${sys.id}`);
     expect(latest).toEqual({
-      ph: { value: 6.1, time: "2026-11-02T08:00:00.000Z" },
-      ec: { value: 2.6, time: "2026-11-02T08:00:00.000Z" },
+      ph: { value: 6.1, time: "2026-11-02T08:00:00.000Z", source: "manual" },
+      ec: { value: 2.6, time: "2026-11-02T08:00:00.000Z", source: "manual" },
     });
     await ok("DELETE", `/api/readings/${r.entry_id}`, undefined, 204);
     latest = await ok("GET", `/api/readings/latest?scope_type=system&scope_id=${sys.id}`);

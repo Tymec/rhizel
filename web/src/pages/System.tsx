@@ -1,7 +1,7 @@
 import { type SystemView, siteKeys, siteLabel } from "@rhizel/shared";
 import { useState } from "react";
 import { useParams } from "react-router";
-import { useSystemTargets } from "../api/careQueries";
+import { useSettings, useSystemTargets } from "../api/careQueries";
 import { usePlacePlant } from "../api/plantQueries";
 import {
   useChangeLayout,
@@ -23,9 +23,11 @@ import { SelectField, TextArea, TextField } from "../components/fields";
 import { Icon } from "../components/icons";
 import { TopBar } from "../components/kit";
 import { LidMap, occupantsBySite } from "../components/LidMap";
+import { SystemNodes } from "../components/nodes/NodeCard";
 import { errorText, SaveForm } from "../components/SaveForm";
 import { Sheet } from "../components/Sheet";
 import { Skeleton } from "../components/Skeleton";
+import { Switch } from "../components/Switch";
 import { FitErrors, fitErrors, LayoutFields, layoutDraft, toLayout } from "../components/systemForm";
 import { strings } from "../strings";
 import { useWide } from "../useWide";
@@ -101,6 +103,7 @@ export function System() {
         <span className="chip-pill">
           {strings.waterRisk.label}: {strings.waterRisk.levels[s.water_risk]}
         </span>
+        {s.is_test && <span className="chip-pill chip-test">{strings.nodes.testBadge}</span>}
       </div>
 
       {!retired && <LeakTestCard s={s} />}
@@ -120,6 +123,7 @@ export function System() {
           </div>
           <div className="stack">
             {s.type !== "soil_pot" && <SystemReadings id={s.id} name={s.name} />}
+            <SystemNodes systemId={s.id} />
             <ScopeHistory scope={{ type: "system", id: s.id, name: s.name }} />
             <PhotoStrip scope={{ type: "system", id: s.id, name: s.name }} />
           </div>
@@ -135,6 +139,7 @@ export function System() {
           />
           {!retired && <CareTiles scope={careScope} />}
           {s.type !== "soil_pot" && <SystemReadings id={s.id} name={s.name} />}
+          <SystemNodes systemId={s.id} />
           {!retired && <RemindersList scope={careScope} />}
           <ScopeHistory scope={{ type: "system", id: s.id, name: s.name }} />
           <PhotoStrip scope={{ type: "system", id: s.id, name: s.name }} />
@@ -245,11 +250,13 @@ function LeakTestCard({ s }: { s: SystemView }) {
 function EditForm({ s, onDone }: { s: SystemView; onDone: () => void }) {
   const patch = usePatchSystem(s.id);
   const rooms = useLocations();
+  // A test system takes simulated nodes; only offered in developer mode (or to turn it off again).
+  const devMode = useSettings().data?.developer_mode ?? false;
   return (
     <SaveForm
       onSaved={onDone}
-      key={`${s.name}|${s.notes ?? ""}|${s.location_id}`}
-      initial={{ name: s.name, notes: s.notes ?? "", room: s.location_id }}
+      key={`${s.name}|${s.notes ?? ""}|${s.location_id}|${s.is_test}`}
+      initial={{ name: s.name, notes: s.notes ?? "", room: s.location_id, test: s.is_test }}
       canSubmit={(v) => v.name.trim() !== ""}
       onSave={(v) =>
         patch.mutateAsync({
@@ -257,6 +264,7 @@ function EditForm({ s, onDone }: { s: SystemView; onDone: () => void }) {
           notes: v.notes.trim() || null,
           // A rack belongs to one room, so moving rooms takes the system out of its rack.
           ...(v.room !== s.location_id ? { location_id: v.room, rack_id: null } : {}),
+          ...(v.test !== s.is_test ? { is_test: v.test } : {}),
         })
       }
       render={(v, set) => (
@@ -270,6 +278,12 @@ function EditForm({ s, onDone }: { s: SystemView; onDone: () => void }) {
             ))}
           </SelectField>
           <TextArea label={strings.system.notes} value={v.notes} onChange={(notes) => set({ ...v, notes })} />
+          {(devMode || s.is_test) && (
+            <div className="stack-tight">
+              <Switch label={strings.nodes.testSystem} on={v.test} onChange={(test) => set({ ...v, test })} />
+              <small className="muted">{strings.nodes.testSystemHint}</small>
+            </div>
+          )}
         </>
       )}
     />

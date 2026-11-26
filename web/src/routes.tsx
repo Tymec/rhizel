@@ -9,6 +9,8 @@ import { OpenSearch, SearchDialog } from "./components/SearchDialog";
 import { SideNav } from "./components/SideNav";
 import { Skeleton } from "./components/Skeleton";
 import { WhatsNew } from "./components/WhatsNew";
+import { FeedbackDetailPage } from "./feedback/FeedbackDetail";
+import { FeedbackRoot } from "./feedback/FeedbackRoot";
 import { reportReachable } from "./offline/online";
 import { Activity } from "./pages/Activity";
 import { AddPlant } from "./pages/AddPlant";
@@ -18,6 +20,7 @@ import { Graduate } from "./pages/Graduate";
 import { History } from "./pages/History";
 import { Login } from "./pages/Login";
 import { NewSystem } from "./pages/NewSystem";
+import { Node } from "./pages/Node";
 import { Packet } from "./pages/Packet";
 import { Places } from "./pages/Places";
 import { Plant } from "./pages/Plant";
@@ -99,6 +102,7 @@ export function Shell() {
             <Skeleton kind="page" />
           )}
         </main>
+        {me.data !== undefined && <FeedbackRoot />}
         {!wide && <BottomNav />}
       </div>
       {me.data !== undefined && <WhatsNew />}
@@ -170,11 +174,15 @@ export const router = createBrowserRouter([
       { path: "/settings/species", element: <Settings section="species" /> },
       { path: "/settings/assistants", element: <Settings section="assistants" /> },
       { path: "/settings/data", element: <Settings section="data" /> },
+      { path: "/settings/nodes", element: <Settings section="nodes" /> },
+      { path: "/settings/developer", element: <Settings section="developer" /> },
+      { path: "/nodes/:id", element: <Node /> },
       // The section was called Export before backups joined it (MI).
       { path: "/settings/export", element: <Navigate to="/settings/data" replace /> },
       { path: "/settings/changelog", element: <Settings section="general" page="changelog" /> },
       { path: "/settings/species/new", element: <NewSpecies /> },
       { path: "/settings/species/:id", element: <SpeciesDetail /> },
+      { path: "/settings/developer/feedback/:id", element: <FeedbackDetailPage /> },
       { path: "*", element: <NotFound /> },
     ],
   },

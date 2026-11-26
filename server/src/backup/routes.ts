@@ -10,6 +10,7 @@ import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { record } from "../activity/record.js";
 import { ConflictError, HttpError, NotFoundError } from "../errors.js";
+import { reconcile } from "../nodes/reconcile.js";
 import { getSettings } from "../settings/service.js";
 import { writeBackup } from "./archive.js";
 import { backupToFolder, listBackups, readLastBackup } from "./folder.js";
@@ -159,13 +160,26 @@ export const backupRoutes: FastifyPluginAsyncZod = async (app) => {
   /** Restores an upload from the preview, or one of the folder's backups, into this empty Rhizel. */
   app.post("/api/restore", { schema: { body: RestoreBody } }, async (req) => {
     const body = req.body;
-    if ("file" in body) return restoreBackup(db, config, lock, await folderFile(body.file));
-    const u = uploads.get(body.upload);
-    if (!u) throw new NotFoundError("That upload has expired. Choose the file again.");
+    const u = "file" in body ? null : uploads.get(body.upload);
+    if (!("file" in body) && !u) throw new NotFoundError("That upload has expired. Choose the file again.");
+    const file = "file" in body ? await folderFile(body.file) : u!.path;
+    // Simulated nodes stop while the tables are replaced (a backup has none of them); they start again after.
+    await app.sims.stopAll();
     try {
-      return await restoreBackup(db, config, lock, u.path);
+      return await restoreBackup(db, config, lock, file);
     } finally {
-      await forget(body.upload);
+      if (!("file" in body)) await forget(body.upload);
+      await afterRestore();
     }
   });
+
+  /** Node logins are checked at once (a new broker has none), and simulated nodes start again. */
+  async function afterRestore() {
+    try {
+      if (app.nodes) await reconcile(db, app.nodes);
+      if ((await getSettings(db, config)).developer_mode) await app.sims.startAll();
+    } catch (err) {
+      app.log.warn({ err: String(err) }, "after the restore");
+    }
+  }
 };
