@@ -1,6 +1,6 @@
 # Gear: equipment, the shelf and what you used
 
-Status: approved (2026-11-26), with the phone + PC mockups.
+Status: approved (2026-11-26), with the phone + PC mockups. Built; migration `0019_gear`.
 
 ## Why
 
@@ -78,7 +78,8 @@ wait for M3, no price fields. The table below is the owner's.
 
 ## Data model
 
-One migration (`0017_gear`), forward-only, nothing to backfill: all tables are new, no existing column changes.
+One migration (`0019_gear`), forward-only, nothing to backfill: all tables are new, no existing column changes.
+Indexes: equipment by room and by rack, serves by target, containers by product and day.
 
 ```
 equipment(id, location_id → location, rack_id? → rack, kind, name, power, watts?, hours_per_day?,
@@ -124,6 +125,11 @@ product_use(id, product_id → product, container_id → product_container, amou
   used it.
 - A room with equipment (active or retired) can't be deleted, like one with systems. Deleting a rack keeps its
   equipment in the room and clears the rack.
+- **Moving rooms.** Equipment moved to another room drops its rack (unless one there is given) and what it served
+  outside the new room. A rack moved to another room takes its systems and its equipment along; serves that now
+  cross rooms are dropped. A system or vessel moved to another room stops being served by equipment left in the
+  old one. A plant moving between placements keeps its serves as they are: plants are normally served through
+  their system, and a stale one stays until the grower takes it off (like a plant that died).
 - Light groups and plug entities aren't in the migration; M3 adds nullable columns.
 
 ## Screens
@@ -143,7 +149,9 @@ Mockups (phone + PC, same pass) go with this doc. Plain labels throughout; Focus
 - Name, role, "Opened 12 Nov · 5 l", **about 60 % left** with the bar.
 - **Dose:** "4 ml per litre", and per stage when set ("Vegetative 3 ml/L · Flowering 4 ml/L").
 - **Opened a new one**: a small sheet with the size (prefilled from the last container) and the date (today).
-- **Recent uses**: date, where, amount, which log ("Reservoir change · Tote A · 40 ml").
+- **Recent uses**: date, where, amount, which log ("Reservoir change · Tote A · 40 ml"). Each line has a remove
+  ×: it asks once, then deletes that use (one logged by mistake, or a setup or sowing use). There is no
+  "log a use" here: uses come with the logs.
 - **Bottles**: the containers, newest first, the open one marked (phone: folded under the % card).
 - Menu: Edit, Finished (archive) / Back on the shelf (restore), Delete (only when unused).
 - The add/edit form: name, role, container size + unit, dose per litre (optional), "Different dose per stage"
@@ -182,8 +190,10 @@ so ("Last time on this system: 20 ml"). The sheet of its own also has **Nothing 
    in the picker.
 2. Each amount = the product's dose for the stage × litres. **Stage** = the stage most of the scope's living
    plants are in (ties: the later stage); no stage dose → `dose_per_l`; no dose → the amount used last time.
-3. **Litres** = the log's litres (reservoir change, top up). For fertilize / change water on a jar, pot or vessel
-   the section shows a litres stepper (last time's value, else 1 L).
+3. **Litres** = the log's litres (reservoir change, top up). Fertilize (on any scope, a soil pot too) and change
+   water where there's no reservoir volume show a litres stepper: last time's litres on that scope, else 1 L,
+   never the pot's size. The one-tap sheet saves those litres on the log, so next time starts from them. Litres
+   changed after a row was edited rescale only the rows still at their prefilled amount.
 4. A line under the rows says where the numbers came from: "4 ml/L × 10 L, flowering". Every amount stays
    editable; one tap on Save confirms.
 
@@ -204,7 +214,11 @@ offers **What you used** to add or change them.
 - `POST /api/uses` (with `maintenance_id` or `treatment_id`) and `PUT` for the toast / history sheet; it replaces
   that log's uses. For a log still in the offline queue the action waits until it has synced (builder: disable
   it with a short note, or queue it after).
-- `GET /api/systems/:id/dose?litres=` (also vessel / plant): the prefill above, so the app and MCP agree.
+- `GET /api/dose?scope_type&scope_id[&kind][&litres]`: the prefill above at the scope's own litres, so the app and
+  MCP agree. `kind` (default reservoir change) resolves the scope like the log would: a fertilize or change water
+  on a plant stays on the plant. The app rescales it to other litres itself (`doseAtLitres`), offline too.
+- `PUT /api/uses` takes optional `litres`, saved on a care log's data (a treatment ignores it). A PUT that changes
+  nothing records nothing; a new or changed line of a finished product is refused.
 - Every write records activity (`equipment.*`, `product.*`, `use.*`); the activity coverage test grows with them.
 - Backup + export: `equipment`, `equipment_serves`, `products`, `product_containers`, `product_uses` in
   `EXPORT_TABLES` and `backup/data.ts`, with a restore test.
@@ -212,10 +226,11 @@ offers **What you used** to add or change them.
 ## MCP (same milestone)
 
 - Read: `list_equipment` (by room / system), `list_products` (incl. % left), `get_product` (containers, recent
-  uses), `suggest_dose` (scope + litres → amounts and how). `find` also finds products and equipment.
-- Write: `add_equipment`, `update_equipment` (incl. serves and moving rooms); `add_product`, `update_product`,
-  `open_new_container`, `archive_product`, `restore_product`; `log_usage` (product, amount, target, optional
-  log id).
+  uses), `list_uses` (by target), `suggest_dose` (scope, optional kind and litres → amounts and how). `find` also
+  finds products and equipment by name; finished products and retired equipment come with their status.
+- Write: `add_equipment`, `update_equipment` (incl. serves and moving rooms), `restore_equipment`; `add_product`,
+  `update_product`, `open_new_container`, `archive_product`, `restore_product`; `log_usage` (product, amount,
+  target, optional log id); `set_log_uses` (replaces a log's uses, optional litres, like the app's PUT).
 - `log_care`, `add_treatment`, `create_system` and `sow_batch` take `uses`.
 - Asked through elicitation: `retire_equipment`, `delete_equipment`, `delete_product` (unused only), `delete_usage`.
 
