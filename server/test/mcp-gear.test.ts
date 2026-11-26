@@ -68,13 +68,19 @@ describe("MCP gear", () => {
     const byTarget = await okCall("list_equipment", { target_type: "system", target_id: sysId });
     expect(byTarget.map((x: { id: string }) => x.id)).toContain(e.id);
     expect(await call("list_equipment", { target_type: "system" })).toMatchObject({ isError: true });
-    expect(await okCall("retire_equipment", { equipment_id: e.id })).toMatchObject({ status: "retired" });
-    const withRetired = await okCall("list_equipment", { location_id: roomId, include_retired: true });
-    expect(withRetired.map((x: { id: string }) => x.id)).toContain(e.id);
-    expect(await okCall("restore_equipment", { equipment_id: e.id })).toMatchObject({ status: "active" });
-
     const y = await yesClient();
     try {
+      // Retiring asks the grower first, like a delete.
+      expect(await call("retire_equipment", { equipment_id: e.id })).toMatchObject({ isError: true });
+      expect(await okCall("retire_equipment", { equipment_id: e.id }, y)).toMatchObject({ status: "retired" });
+      const withRetired = await okCall("list_equipment", { location_id: roomId, include_retired: true });
+      expect(withRetired.map((x: { id: string }) => x.id)).toContain(e.id);
+      expect(await okCall("restore_equipment", { equipment_id: e.id })).toMatchObject({ status: "active" });
+      const elsewhere = await room();
+      expect(await okCall("update_equipment", { equipment_id: e.id, location_id: elsewhere })).toMatchObject({
+        location_id: elsewhere,
+        serves: [],
+      });
       expect(await okCall("delete_equipment", { equipment_id: e.id }, y)).toMatchObject({ deleted: true });
     } finally {
       await y.close();
@@ -197,7 +203,12 @@ describe("MCP gear", () => {
       ]),
     );
     await okCall("archive_product", { product_id: p.id });
-    await okCall("retire_equipment", { equipment_id: e.id });
+    const y = await yesClient();
+    try {
+      await okCall("retire_equipment", { equipment_id: e.id }, y);
+    } finally {
+      await y.close();
+    }
     const after = await okCall("find", { query: "Zeta", kinds: ["product", "equipment"] });
     expect(after).toEqual({ matches: [] });
   });

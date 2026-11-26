@@ -16,7 +16,7 @@ import {
   type UseTarget,
   type UseView,
 } from "@rhizel/shared";
-import { and, asc, desc, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, inArray } from "drizzle-orm";
 import { placeOf, record } from "../activity/record.js";
 import { assertScope, scopeTarget, when } from "../care/logs.js";
 import { defaultTimezone } from "../config.js";
@@ -42,7 +42,8 @@ export const usesData = (views: UseView[]) => (views.length ? { uses: useLines(v
 
 /**
  * Writes the products used, in the caller's transaction. An unknown or finished (archived) product throws 400, so
- * the log they came with isn't saved either. Each use lands on the container open on its day.
+ * the log they came with isn't saved either; `finishedOk` lists finished products the log already had, which may
+ * stay. Each use lands on the container open on its day.
  */
 export async function writeUses(
   tx: Executor,
@@ -55,6 +56,7 @@ export async function writeUses(
     treatmentId?: string;
     note?: string;
   },
+  finishedOk: ReadonlySet<string> = new Set(),
 ): Promise<UseView[]> {
   if (lines.length === 0) return [];
   const ids = [...new Set(lines.map((l) => l.product_id))];
@@ -64,7 +66,8 @@ export async function writeUses(
   for (const id of ids) {
     const p = byId.get(id);
     if (!p) throw new HttpError(400, "invalid_input", PRODUCT_MESSAGES.noProduct);
-    if (p.archivedAt) throw new HttpError(400, "invalid_input", PRODUCT_MESSAGES.finished(p.name));
+    if (p.archivedAt && !finishedOk.has(id))
+      throw new HttpError(400, "invalid_input", PRODUCT_MESSAGES.finished(p.name));
   }
   const day = todayIn(await zoneOf(tx), at.time);
   // Rows written together get created_at one millisecond apart, so reads (created_at, id) give entry order.
@@ -116,7 +119,11 @@ export async function appendLogUse(
   return db.transaction((tx) => replaceLogUses(tx, set, true));
 }
 
-/** With `append`, `input.uses` is added after the log's current uses instead of replacing them. */
+/**
+ * With `append`, `input.uses` is added after the log's current uses instead of replacing them. Rows that stay (an
+ * append's, or a replace's with the same product and amount) are left as they are: same id, same container. Only the
+ * differences are written, so a product finished since the log was made doesn't block editing the rest.
+ */
 async function replaceLogUses(tx: Executor, input: UseSetInput, append: boolean): Promise<UseView[]> {
   let at: Parameters<typeof writeUses>[2];
   let entry: { type: "maintenance" | "treatment"; id: string };
@@ -138,32 +145,30 @@ async function replaceLogUses(tx: Executor, input: UseSetInput, append: boolean)
     entry = { type: "treatment", id: tr.id };
     extra = { what: tr.what };
   }
-  const kept = append
-    ? await tx
-        .select({ product_id: productUse.productId, amount: productUse.amount })
-        .from(productUse)
-        .where(
-          input.maintenance_id
-            ? eq(productUse.maintenanceId, input.maintenance_id)
-            : eq(productUse.treatmentId, input.treatment_id!),
-        )
-        .orderBy(asc(productUse.createdAt), asc(productUse.id))
-    : [];
-  const old = await tx
-    .delete(productUse)
-    .where(
-      input.maintenance_id
-        ? eq(productUse.maintenanceId, input.maintenance_id)
-        : eq(productUse.treatmentId, input.treatment_id!),
-    )
-    .returning({ id: productUse.id });
-  const views = await writeUses(tx, [...kept, ...input.uses], at);
+  const ofLog = input.maintenance_id
+    ? eq(productUse.maintenanceId, input.maintenance_id)
+    : eq(productUse.treatmentId, input.treatment_id!);
+  const current = (await tx.select().from(productUse).where(ofLog)).sort(byEntry);
+  // Each wanted line takes a current row with the same product and amount, if one is left; the rest is new.
+  const kept = new Set<string>();
+  const added: UseLine[] = [];
+  for (const l of input.uses) {
+    const match = append
+      ? undefined
+      : current.find((r) => !kept.has(r.id) && r.productId === l.product_id && r.amount === l.amount);
+    if (match) kept.add(match.id);
+    else added.push(l);
+  }
+  const gone = append ? [] : current.filter((r) => !kept.has(r.id)).map((r) => r.id);
+  if (gone.length) await tx.delete(productUse).where(inArray(productUse.id, gone));
+  await writeUses(tx, added, at, new Set(current.map((r) => r.productId)));
+  const views = await useViews(tx, (await tx.select().from(productUse).where(ofLog)).sort(byEntry));
   const target = at.target as { type: CareScope; id: string };
   await record(tx, {
     action: "use.set",
     // No entry: the log was made by whoever made it; an entry here would relabel it in withVia.
     ...(await scopeTarget(tx, target)),
-    data: { log: entry, ...extra, uses: useLines(views), replaced: old.length },
+    data: { log: entry, ...extra, uses: useLines(views), replaced: append ? 0 : current.length },
   });
   return views;
 }

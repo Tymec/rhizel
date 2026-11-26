@@ -15,13 +15,7 @@ import {
 } from "@rhizel/shared";
 import { z } from "zod";
 import { suggestDose } from "../../gear/dose.js";
-import {
-  createEquipment,
-  listEquipment,
-  patchEquipment,
-  restoreEquipment,
-  retireEquipment,
-} from "../../gear/equipment.js";
+import { createEquipment, listEquipment, patchEquipment, restoreEquipment } from "../../gear/equipment.js";
 import {
   archiveProduct,
   createProduct,
@@ -48,7 +42,7 @@ export const usesField = UsesSchema.optional().describe(
   "Products used, [{product_id, amount}]: amounts in ml, g or pcs (the small unit). Optional.",
 );
 
-/** The grower's equipment, the shelf of products they use, and what was used where. Deletes are in confirmed.ts. */
+/** The grower's equipment, the shelf of products they use, and what was used where. Deletes and retiring are in confirmed.ts. */
 export function registerGearTools(server: McpServer, { db, config }: McpDeps): void {
   const today = async () => todayIn(await timezoneFor(db, config));
 
@@ -93,23 +87,11 @@ export function registerGearTools(server: McpServer, { db, config }: McpDeps): v
     {
       title: "Update equipment",
       description:
-        "Change equipment: name, kind, rack, watts, hours_per_day, in_use_since, notes, or what it serves (serves replaces the whole list). Fields left out stay as they are.",
+        "Change equipment: name, kind, room (location_id), rack, watts, hours_per_day, in_use_since, notes, or what it serves (serves replaces the whole list). Moving it to another room clears its rack unless one in that room is given, and drops what it served outside that room. Fields left out stay as they are.",
       inputSchema: { equipment_id: z.uuid(), ...EquipmentPatchSchema.shape },
       annotations: WRITE,
     },
     ({ equipment_id, ...patch }) => run(() => patchEquipment(db, equipment_id, EquipmentPatchSchema.parse(patch))),
-  );
-
-  server.registerTool(
-    "retire_equipment",
-    {
-      title: "Retire equipment",
-      description:
-        "Equipment that's gone or replaced. It leaves the lists but keeps its history; restore_equipment undoes it.",
-      inputSchema: { equipment_id: z.uuid() },
-      annotations: WRITE,
-    },
-    ({ equipment_id }) => run(() => retireEquipment(db, equipment_id)),
   );
 
   server.registerTool(

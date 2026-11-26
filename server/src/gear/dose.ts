@@ -2,6 +2,7 @@ import {
   type CareScope,
   type Container,
   type DoseSuggestion,
+  doseAmount,
   doseFor,
   NUTRIENT_CARE_KINDS,
   SPECIES_STAGES,
@@ -24,7 +25,6 @@ import {
 import { shelfOrder } from "./uses.js";
 
 const FEEDS = ["nutrient", "supplement"];
-const round1 = (n: number) => Math.round(n * 10) / 10;
 const ofScope = (s: ScopeRef) => and(eq(maintenance.scopeType, s.type), eq(maintenance.scopeId, s.id));
 const nutrientKinds = inArray(maintenance.kind, [...NUTRIENT_CARE_KINDS]);
 
@@ -137,7 +137,7 @@ export async function suggestDose(
       { dose_per_l: p.dosePerL, dose_by_stage: p.doseByStage as Partial<Record<SpeciesStage, number>> },
       stage,
     );
-    const amount = round1(dose ? dose.per_l * L : lastAmount);
+    const amount = doseAmount(dose?.per_l ?? null, L, lastAmount);
     if (amount <= 0) continue;
     items.push({
       product_id: p.id,

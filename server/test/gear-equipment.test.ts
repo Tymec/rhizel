@@ -174,6 +174,56 @@ describe("equipment", () => {
     expect((await api("POST", `/api/equipment/${e.id}/retire`)).statusCode).toBe(404);
   });
 
+  it("moves to another room: the rack clears and what it served outside the new room is dropped", async () => {
+    const r = await room("Grow tent");
+    const there = await room("Attic");
+    const rk = await ok("POST", "/api/racks", { location_id: r, name: "Shelf" }, 201);
+    const mine = await tote(r);
+    const e = await make(r, { rack_id: rk.id, serves: [{ type: "system", id: mine.id }] });
+    const moved = await ok("PATCH", `/api/equipment/${e.id}`, { location_id: there });
+    expect(moved).toMatchObject({ location_id: there, rack_id: null, rack_name: null, serves: [] });
+    const acts = (await ok("GET", `/api/activity?place_id=${there}`)).entries as { action: string; data: any }[];
+    expect(acts.find((a) => a.action === "equipment.update")!.data.changes).toMatchObject({
+      location_id: [r, there],
+      rack_id: [rk.id, null],
+      serves: true,
+    });
+    expect(acts.find((a) => a.action === "equipment.update")!.data.moved).toEqual({ from: "Grow tent", to: "Attic" });
+
+    // A rack in the new room may come along; one from another room may not.
+    const back = await ok("POST", "/api/racks", { location_id: r, name: "Top" }, 201);
+    const withRack = await ok("PATCH", `/api/equipment/${e.id}`, { location_id: r, rack_id: back.id });
+    expect(withRack).toMatchObject({ location_id: r, rack_id: back.id });
+    const wrongRack = await api("PATCH", `/api/equipment/${e.id}`, { location_id: there, rack_id: back.id });
+    expect(wrongRack.statusCode).toBe(400);
+    expect((await api("PATCH", `/api/equipment/${e.id}`, { location_id: randomUUID() })).statusCode).toBe(400);
+  });
+
+  it("a stale serve stays on an unrelated edit; adding a dead plant is still refused", async () => {
+    const r = await room();
+    const p = await pot(r);
+    const pl = await plant({ type: "site", id: p.sites[0]!.id });
+    const e = await make(r, { serves: [{ type: "plant", id: pl.id }] });
+    await ok("POST", `/api/plants/${pl.id}/end`, { status: "composted" });
+    // The edit form sends what it serves along with every other field.
+    const renamed = await ok("PATCH", `/api/equipment/${e.id}`, {
+      name: "Renamed",
+      serves: [{ type: "plant", id: pl.id }],
+    });
+    expect(renamed).toMatchObject({ name: "Renamed", serves: [{ id: pl.id }] });
+    const p2 = await pot(r);
+    const dead = await plant({ type: "site", id: p2.sites[0]!.id });
+    await ok("POST", `/api/plants/${dead.id}/end`, { status: "composted" });
+    const res = await api("PATCH", `/api/equipment/${e.id}`, {
+      serves: [
+        { type: "plant", id: pl.id },
+        { type: "plant", id: dead.id },
+      ],
+    });
+    expect(res.statusCode).toBe(400);
+    expect(res.json().error.message).toMatch(/living plant/);
+  });
+
   it("a room with equipment can't be deleted; a rack delete keeps the equipment, rack cleared", async () => {
     const r = await room();
     const rk = await ok("POST", "/api/racks", { location_id: r, name: "Shelf" }, 201);

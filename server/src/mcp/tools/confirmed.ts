@@ -33,7 +33,7 @@ import {
   wish,
 } from "../../db/schema.js";
 import { NotFoundError } from "../../errors.js";
-import { deleteEquipment } from "../../gear/equipment.js";
+import { deleteEquipment, retireEquipment } from "../../gear/equipment.js";
 import { deleteProduct, useViews } from "../../gear/products.js";
 import { deleteUse } from "../../gear/uses.js";
 import { deleteLocation } from "../../places/rooms.js";
@@ -337,6 +337,24 @@ export function registerConfirmedTools(server: McpServer, { db, config }: McpDep
         return `Delete the equipment “${e.name}”? This can't be undone.`;
       },
       ({ equipment_id }) => deleteEquipment(db, equipment_id),
+    ),
+  );
+
+  server.registerTool(
+    "retire_equipment",
+    {
+      title: "Retire equipment",
+      description: `Equipment that's gone or replaced. It leaves the lists but keeps its history; restore_equipment undoes it.${NOTE}`,
+      inputSchema: { equipment_id: z.uuid() },
+      annotations: CONFIRMED,
+    },
+    guarded(
+      async ({ equipment_id }: { equipment_id: string }) => {
+        const [e] = await db.select({ name: equipment.name }).from(equipment).where(eq(equipment.id, equipment_id));
+        if (!e) throw new NotFoundError("No such equipment");
+        return `Stop using “${e.name}”? It stays in the history.`;
+      },
+      ({ equipment_id }) => retireEquipment(db, equipment_id),
     ),
   );
 

@@ -156,20 +156,47 @@ async function assertServes(tx: Executor, serves: Serve[], roomId: string) {
   if (plants.length) {
     const rows = await tx.select({ id: plant.id, status: plant.status }).from(plant).where(inArray(plant.id, plants));
     for (const r of found(rows, plants)) if (r.status !== "alive") throw bad(EQUIPMENT_MESSAGES.serveDead);
-    const homes = await tx
+    const rooms = await roomsOf(
+      tx,
+      plants.map((id) => ({ type: "plant", id })),
+    );
+    for (const id of plants) {
+      const room = rooms.get(`plant:${id}`);
+      if (!room) throw bad(EQUIPMENT_MESSAGES.servePlantUnplaced);
+      if (room !== roomId) throw bad(EQUIPMENT_MESSAGES.serveElsewhere);
+    }
+  }
+}
+
+/** The room each serve target is in now (a plant's is its open placement's); missing when it has none. */
+async function roomsOf(tx: Executor, serves: Serve[]): Promise<Map<string, string>> {
+  const out = new Map<string, string>();
+  const ids = (type: ServeTarget) => serves.filter((s) => s.type === type).map((s) => s.id);
+  const [systems, vessels, plants] = [ids("system"), ids("vessel"), ids("plant")];
+  if (systems.length)
+    for (const r of await tx
+      .select({ id: system.id, room: system.locationId })
+      .from(system)
+      .where(inArray(system.id, systems)))
+      out.set(`system:${r.id}`, r.room);
+  if (vessels.length)
+    for (const r of await tx
+      .select({ id: vessel.id, room: vessel.locationId })
+      .from(vessel)
+      .where(inArray(vessel.id, vessels)))
+      out.set(`vessel:${r.id}`, r.room);
+  if (plants.length)
+    for (const h of await tx
       .select({ plantId: placement.plantId, siteRoom: system.locationId, vesselRoom: vessel.locationId })
       .from(placement)
       .leftJoin(site, eq(site.id, placement.siteId))
       .leftJoin(system, eq(system.id, site.systemId))
       .leftJoin(vessel, eq(vessel.id, placement.vesselId))
-      .where(and(inArray(placement.plantId, plants), isNull(placement.validTo)));
-    const roomOf = new Map(homes.map((h) => [h.plantId, h.siteRoom ?? h.vesselRoom]));
-    for (const id of plants) {
-      const room = roomOf.get(id);
-      if (!room) throw bad(EQUIPMENT_MESSAGES.servePlantUnplaced);
-      if (room !== roomId) throw bad(EQUIPMENT_MESSAGES.serveElsewhere);
+      .where(and(inArray(placement.plantId, plants), isNull(placement.validTo)))) {
+      const room = h.siteRoom ?? h.vesselRoom;
+      if (room) out.set(`plant:${h.plantId}`, room);
     }
-  }
+  return out;
 }
 
 const dedupe = (serves: Serve[]) => [...new Map(serves.map((s) => [`${s.type}:${s.id}`, s])).values()];
@@ -218,16 +245,49 @@ export async function createEquipment(db: Db, input: EquipmentInput, today: stri
   });
 }
 
+async function roomName(tx: Executor, id: string, lock = false): Promise<string> {
+  const q = tx.select({ name: location.name }).from(location).where(eq(location.id, id));
+  const [row] = lock ? await q.for("share") : await q;
+  if (!row) throw bad(EQUIPMENT_MESSAGES.unknownRoom);
+  return row.name;
+}
+
+const key = (s: Serve) => `${s.type}:${s.id}`;
+
+/**
+ * Only serve targets new to this equipment are checked: ones it already has may have gone stale (a plant that died,
+ * a system retired) and stay until the grower takes them off. A new room moves it: the rack clears unless one in the
+ * new room is given, and what it served outside the new room is dropped.
+ */
 export async function patchEquipment(db: Db, id: string, input: EquipmentPatch): Promise<EquipmentView> {
   return db.transaction(async (tx) => {
     const old = await lockEquipment(tx, id);
-    const rackId = input.rack_id !== undefined ? input.rack_id : old.rackId;
-    if (input.rack_id) await assertRack(tx, input.rack_id, old.locationId);
-    if (input.serves) await assertServes(tx, dedupe(input.serves), old.locationId);
+    const roomId = input.location_id ?? old.locationId;
+    const moved = roomId !== old.locationId;
+    const moveNames = moved ? { from: await roomName(tx, old.locationId), to: await roomName(tx, roomId, true) } : null;
+    const rackId = input.rack_id !== undefined ? input.rack_id : moved ? null : old.rackId;
+    if (rackId && (input.rack_id || moved)) await assertRack(tx, rackId, roomId);
+
+    const prev = (await tx.select().from(equipmentServes).where(eq(equipmentServes.equipmentId, id))).map(
+      (s): Serve => ({ type: s.targetType as ServeTarget, id: s.targetId }),
+    );
+    const had = new Set(prev.map(key));
+    let next = input.serves ? dedupe(input.serves) : prev;
+    await assertServes(
+      tx,
+      next.filter((s) => !had.has(key(s))),
+      roomId,
+    );
+    if (moved) {
+      const rooms = await roomsOf(tx, next);
+      next = next.filter((s) => rooms.get(key(s)) === roomId);
+    }
+
     const power = input.power ?? old.power;
     // Watts and hours sent while power is none are dropped, not refused: the edit form sends every field.
     const none = power === "none";
     const before = {
+      location_id: old.locationId,
       rack_id: old.rackId,
       kind: old.kind,
       name: old.name,
@@ -238,6 +298,7 @@ export async function patchEquipment(db: Db, id: string, input: EquipmentPatch):
       notes: old.notes,
     };
     const after = {
+      location_id: roomId,
       rack_id: rackId,
       kind: input.kind ?? old.kind,
       name: input.name ?? old.name,
@@ -250,6 +311,7 @@ export async function patchEquipment(db: Db, id: string, input: EquipmentPatch):
     const [row] = await tx
       .update(equipment)
       .set({
+        locationId: after.location_id,
         rackId: after.rack_id,
         kind: after.kind,
         name: after.name,
@@ -262,22 +324,14 @@ export async function patchEquipment(db: Db, id: string, input: EquipmentPatch):
       .where(eq(equipment.id, id))
       .returning();
     const diff = changes(before, after, Object.keys(after) as (keyof typeof after)[]);
-    let servesChanged = false;
-    if (input.serves) {
-      const next = dedupe(input.serves);
-      const key = (s: Serve) => `${s.type}:${s.id}`;
-      const prev = await tx.select().from(equipmentServes).where(eq(equipmentServes.equipmentId, id));
-      const a = prev.map((s) => `${s.targetType}:${s.targetId}`).sort();
-      const b = next.map(key).sort();
-      servesChanged = a.join() !== b.join();
-      if (servesChanged) await writeServes(tx, id, next);
-    }
+    const servesChanged = [...had].sort().join() !== next.map(key).sort().join();
+    if (servesChanged) await writeServes(tx, id, next);
     if (diff || servesChanged) {
       await record(tx, {
         action: "equipment.update",
         ...target(row!),
         placeId: row!.locationId,
-        data: { changes: { ...diff, ...(servesChanged && { serves: true }) } },
+        data: { changes: { ...diff, ...(servesChanged && { serves: true }) }, ...(moveNames && { moved: moveNames }) },
       });
     }
     return one(tx, row!);

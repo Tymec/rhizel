@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { DoneSchema, MaintenanceInputSchema } from "../src/care.js";
 import {
+  doseAtLitres,
   doseFor,
   EquipmentInputSchema,
   EquipmentPatchSchema,
@@ -42,6 +43,23 @@ describe("gear helpers", () => {
     expect(doseFor(p, "flowering")).toEqual({ per_l: 4, from: "per_l" });
     expect(doseFor(p, null)).toEqual({ per_l: 4, from: "per_l" });
     expect(doseFor({ dose_per_l: null, dose_by_stage: {} }, "vegetative")).toBeNull();
+  });
+
+  it("works a dose out at other litres: per-litre and stage doses scale, last time's amount stays", () => {
+    const d = {
+      litres: 18,
+      stage: null,
+      items: [
+        { product_id: ID, name: "A", amount: 36, per_l: 2, from: "per_l" as const },
+        { product_id: ID2, name: "B", amount: 40, per_l: null, from: "last" as const },
+        { product_id: ID, name: "C", amount: 1.8, per_l: 0.1, from: "stage" as const },
+      ],
+    };
+    expect(doseAtLitres(d, 18.5)).toEqual({
+      litres: 18.5,
+      stage: null,
+      items: [{ ...d.items[0], amount: 37 }, d.items[1], { ...d.items[2], amount: 1.9 }],
+    });
   });
 });
 

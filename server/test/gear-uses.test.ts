@@ -216,6 +216,73 @@ describe("order of the uses on a log", () => {
   });
 });
 
+describe("a finished product already on a log", () => {
+  it("doesn't block saving the same set or appending a line; a new finished product is still refused", async () => {
+    const sys = await tote(await room());
+    const a = await product("Part A");
+    const b = await product("Part B");
+    const c = await product("Cal-Mag");
+    const old = await product("Old bloom");
+    const log = await change({ type: "system", id: sys.id }, [
+      { product_id: a.id, amount: 40 },
+      { product_id: b.id, amount: 30 },
+    ]);
+    const rows = async () =>
+      (await usesOf({ maintenanceId: log.id }).orderBy(asc(productUse.createdAt), asc(productUse.id))).map((u) => ({
+        id: u.id,
+        productId: u.productId,
+        containerId: u.containerId,
+        amount: u.amount,
+      }));
+    const before = await rows();
+    await ok("POST", `/api/products/${a.id}/archive`);
+
+    // The same set: nothing changes, and the rows keep their ids and containers.
+    const same = await ok("PUT", "/api/uses", {
+      maintenance_id: log.id,
+      uses: [
+        { product_id: a.id, amount: 40 },
+        { product_id: b.id, amount: 30 },
+      ],
+    });
+    expect(same.map((u: { id: string }) => u.id)).toEqual(before.map((r) => r.id));
+    expect(await rows()).toEqual(before);
+
+    // A changed amount on another product: only that row is rewritten; the finished one stays as it was.
+    await ok("PUT", "/api/uses", {
+      maintenance_id: log.id,
+      uses: [
+        { product_id: a.id, amount: 40 },
+        { product_id: b.id, amount: 35 },
+      ],
+    });
+    const changed = await rows();
+    expect(changed[0]).toEqual(before[0]);
+    expect(changed[1]).toMatchObject({ productId: b.id, amount: 35 });
+
+    // An append adds one line and leaves the rest untouched.
+    const asKey = <T>(fn: () => Promise<T>) => withActor({ type: "assistant", id: null, label: "Test key" }, fn);
+    const appended = await asKey(() => appendLogUse(t.db, { maintenance_id: log.id, product_id: c.id, amount: 5 }));
+    expect(appended.map((u) => u.product_id)).toEqual([a.id, b.id, c.id]);
+    expect((await rows()).slice(0, 2)).toEqual(changed);
+
+    await ok("POST", `/api/products/${old.id}/archive`);
+    const refused = await api("PUT", "/api/uses", {
+      maintenance_id: log.id,
+      uses: [
+        { product_id: a.id, amount: 40 },
+        { product_id: old.id, amount: 10 },
+      ],
+    });
+    expect(refused.statusCode).toBe(400);
+    expect(refused.json().error.message).toBe(PRODUCT_MESSAGES.finished(old.name));
+    await expect(
+      asKey(() => appendLogUse(t.db, { maintenance_id: log.id, product_id: old.id, amount: 1 })),
+    ).rejects.toThrow(PRODUCT_MESSAGES.finished(old.name));
+    expect(await rows()).toHaveLength(3);
+  });
+});
+
 describe("uses on treatments, setup and sowing", () => {
   it("a treatment's uses point at it and go when it's deleted", async () => {
     const sys = await tote(await room());

@@ -63,6 +63,21 @@ export function doseFor(
   return null;
 }
 
+/** A dose item's amount for `litres`, to one decimal: a per-litre dose scales, else last time's amount stays. */
+export const doseAmount = (perL: number | null, litres: number, lastAmount: number): number =>
+  Math.round((perL !== null ? perL * litres : lastAmount) * 10) / 10;
+
+/** A dose suggestion at other litres, worked out here (so it needs no refetch, and works offline). */
+export function doseAtLitres(d: DoseSuggestion, litres: number): DoseSuggestion {
+  return {
+    ...d,
+    litres,
+    items: d.items
+      .map((i) => (i.from === "last" ? i : { ...i, amount: doseAmount(i.per_l, litres, i.amount) }))
+      .filter((i) => i.amount > 0),
+  };
+}
+
 const name = z.string().trim().min(1).max(80);
 const notes = z.string().max(2000);
 const date = z.iso.date({ message: "Use YYYY-MM-DD" });
@@ -122,7 +137,8 @@ const EquipmentBase = z.object({
 /** `power` defaults to fixed on create only; a patch that leaves it out must not reset it. */
 export const EquipmentInputSchema = EquipmentBase.extend({ power: z.enum(EQUIPMENT_POWER).default("fixed") });
 export type EquipmentInput = z.input<typeof EquipmentInputSchema>;
-export const EquipmentPatchSchema = EquipmentBase.omit({ location_id: true }).partial();
+/** A new `location_id` moves it: the rack clears unless one in the new room is given, serves outside it drop. */
+export const EquipmentPatchSchema = EquipmentBase.partial();
 export type EquipmentPatch = z.input<typeof EquipmentPatchSchema>;
 
 export const EquipmentQuerySchema = z
