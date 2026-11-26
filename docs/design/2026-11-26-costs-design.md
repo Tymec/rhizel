@@ -1,7 +1,7 @@
 # Costs: what growing costs, and what it gives back
 
-Status: draft (2026-11-26); mockups at the owner, picks folded in (nav, badge, plant card); waiting for the go. Roadmap MF. Builds on Gear
-(`2026-11-26-gear-design.md`, migration `0019_gear`).
+Status: approved 2026-11-26; built. Roadmap MF. Builds on Gear
+(`2026-11-26-gear-design.md`, migration `0019_gear`); costs is migration `0020_costs`.
 
 ## Why
 
@@ -174,7 +174,7 @@ you 9,13 zł. It's working on it."), picked steadily per plant (not reshuffled o
   link_id?, split_mode?: even|percent|amount|ratio)`.
 - `purchase_share(line_id, target_type: plant|system|vessel|room|batch, target_id, share, typed?)` (typed = what
   the grower entered, for the form).
-- `product_container.purchase_line_id` (nullable), `harvest.value_minor_override` (nullable).
+- `product_container.purchase_line_id` (nullable), `harvest.value_minor` (nullable; the typed value that beats the market price).
 - `energy_price(id, from_on unique, per_kwh)`, `market_price(id, species_id, from_on, per_kg?, per_piece?)`.
 - Setting `currency`.
 - All new tables in `EXPORT_TABLES` and the backup, with a restore test. Forward-only migration, safe on the
@@ -214,3 +214,22 @@ through their existing update tools where it fits.
 Query shapes and caching for the derived costs; exact routes; how the purchase sheet's split editor is laid out
 within the approved mockups; activity wording; the locale → currency mapping; rounding of shares (largest
 remainder so shares add up to the line).
+
+## Settled during the build
+
+- **Where Costs lives:** the side-nav item sits after Propagate and before Settings (as the approved board shows),
+  not at the end. In Settings, **Money** sits before Developer. The phone bottom bar is unchanged.
+- **Currency** comes from the request's locale (the browser's language) until the grower sets one.
+- **Deleting purchases:** a purchase takes its lines, shares and receipts with it. A container that pointed at one of
+  its lines keeps its uses, now with no cost. Deleting a packet, equipment or a plant's price removes its linked
+  line (and the purchase, if that left it empty). Changing the link or lowering the quantity of a product line whose
+  containers already carry uses is refused with a 409; the grower clears the bottle price first.
+- **Shares** keep the order of their targets by name; rounding is largest remainder, stable by target order.
+- **Money cards:** the server sends `month_parts` so a place card shows this month's parts every month, and part
+  details are structured (names, "its share of tote A", batch sown date, plants that made it) for the web to word.
+- **Container words follow the unit:** ml and l say bottle, g and kg say bag, pcs says pack.
+- **Seed batches** have `done_at` (when the grower marked the batch done): its seed cost stops being spread after that.
+- **Harvest value** is one number everywhere: the typed value if there is one, else weight or count times the price
+  of that day; the view also says where it came from.
+- **Exports:** the new tables sit before products in the export order (restore needs the parents first), not at the
+  end.

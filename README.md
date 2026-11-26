@@ -26,6 +26,7 @@ The web app is built and in daily use, and the MQTT node protocol runs end to en
 - **Care & notifications** — Care schedules (including watering intervals learned from history) and manual pH, EC, and temperature readings that create follow-up tasks when values drift. Sends a daily digest via web push or [Apprise](https://github.com/caronc/apprise) with quiet hours, plus an optional external heartbeat check.
 - **Offline PWA & backups** — Installable PWA that stays readable offline and queues logs, tasks, and photos until you reconnect. Automatic nightly backups (database and photos) with in-app restore.
 - **Gear & wishlist** — Equipment per room (watts, hours a day, what it serves), a shelf of nutrients and other products with roughly how much is left and what went into each system, and a wishlist of plants and seeds to get.
+- **Costs** — Purchases with receipts and splits, prices on seeds, bottles, equipment and plants, electricity from watts and hours, and a Costs page with what each plant cost and gave back.
 - **Nodes (simulated for now)** — Pair a sensor node from Settings › Nodes, attach it to a system and see its readings next to the ones you log. Developer mode adds simulated nodes and test systems until the hardware exists.
 - **Assistants (`/mcp`) & activity log** — Built-in MCP server with scoped, revocable keys so an assistant (e.g. Claude Code) can check what's due, log care, or create records. Safety-critical and destructive actions (like leak tests or deleting records) require explicit confirmation, and every change is recorded in an append-only activity log.
 
@@ -43,8 +44,8 @@ Because the setup lives inside a home, [**06-water-safety.md**](docs/spec/06-wat
 
 ## Roadmap
 
-- **Done:** the plant app, assistants and the activity log, versioning, backups and the offline queue, the seed stash, the node protocol (with simulated nodes), the wishlist and gear.
-- **Next:** costs, then nodes in the app, pot nodes, the API with plugins and Home Assistant, and a 3D view: that's **v0.9.0**. **v1.0.0** comes once real ESP32 nodes and the wired safety bus work.
+- **Done:** the plant app, assistants and the activity log, versioning, backups and the offline queue, the seed stash, the node protocol (with simulated nodes), the wishlist, gear and costs.
+- **Next:** nodes in the app, pot nodes, the API with plugins and Home Assistant, and a 3D view: that's **v0.9.0**. **v1.0.0** comes once real ESP32 nodes and the wired safety bus work.
 - **Later:** water-moving addons (auto top-off, tower, NFT, RDWC, doser, drain/refill exchanger).
 
 Every milestone, its status and the open questions: [docs/spec/05-roadmap.md](docs/spec/05-roadmap.md).
@@ -126,6 +127,7 @@ Run `pnpm lint`, `pnpm -r typecheck`, and `pnpm -r test` before committing (serv
 - [Wishlist](docs/design/2026-11-26-wishlist-design.md)
 - [Developer feedback](docs/design/2026-11-26-feedback-design.md)
 - [Gear](docs/design/2026-11-26-gear-design.md)
+- [Costs](docs/design/2026-11-26-costs-design.md)
 
 </details>
 

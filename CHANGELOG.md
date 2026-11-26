@@ -4,6 +4,7 @@
 
 - Equipment per room (lamps, pumps, fans and more, with watts and what each serves), a Shelf tab in Places for your products with a rough how-much-is-left, and an optional "What you used" on your logs, with doses worked out for a reservoir change.
 - Self-hosting: the compose file runs the published image by default (pin a version with `RHIZEL_TAG`), and a build from source reports its real version instead of "dev".
+- Costs: log what you buy (shop, date, lines, receipt photos) and split it across plants or places, put a price on seed packets, bottles, equipment and bought plants, count electricity from watts and hours at your price per kWh, and note what a harvest is worth. A Costs page shows this month, last month or any range, each plant shows what it cost and gave back (with a "Paying rent?" badge), and systems, vessels and rooms get a small money card.
 
 ## 0.2.1 — 2026-11-26
 
