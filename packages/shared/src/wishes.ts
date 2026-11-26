@@ -11,6 +11,8 @@ export const WISH_MESSAGES = {
   notGot: "This wish isn't got",
   formMismatch: (f: WishForm) => `This wish is for ${FORM_WORDS[f]}`,
   badLink: "Links start with http:// or https://",
+  bothSpecies: "Pick a species or write a name, not both",
+  gotNeedsOne: "Give a packet_id or a plant_id",
 } as const;
 
 const fields = {
@@ -19,12 +21,23 @@ const fields = {
   cultivar: z.string().trim().max(80),
   source: z.string().trim().max(200),
   link: z
-    .url()
+    .url({ error: WISH_MESSAGES.badLink })
     .max(500)
     .refine((u) => /^https?:\/\//i.test(u), { message: WISH_MESSAGES.badLink }),
   from_month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, "Use YYYY-MM"),
   notes: z.string().trim().max(2000),
 };
+
+/** The name rules for a whole wish row (also applied by the server to a patched row). */
+export function wishNameProblem(w: {
+  species_id?: string | null;
+  species_text?: string | null;
+  cultivar?: string | null;
+}): string | null {
+  if (!w.species_id && !w.species_text && !w.cultivar) return WISH_MESSAGES.needsName;
+  if (w.species_id && w.species_text) return WISH_MESSAGES.bothSpecies;
+  return null;
+}
 
 export const WishInputSchema = z
   .object({
@@ -37,13 +50,9 @@ export const WishInputSchema = z
     from_month: fields.from_month.optional(),
     notes: fields.notes.optional(),
   })
-  .refine((w) => Boolean(w.species_id || w.species_text || w.cultivar), {
-    message: WISH_MESSAGES.needsName,
-    path: ["species_text"],
-  })
-  .refine((w) => !(w.species_id && w.species_text), {
-    message: "Pick a species or write a name, not both",
-    path: ["species_text"],
+  .superRefine((w, ctx) => {
+    const message = wishNameProblem(w);
+    if (message) ctx.addIssue({ code: "custom", message, path: ["species_text"] });
   });
 export type WishInput = z.infer<typeof WishInputSchema>;
 
@@ -61,7 +70,11 @@ export const WishPatchSchema = z.object({
 export type WishPatch = z.infer<typeof WishPatchSchema>;
 
 /** Got it: the packet or the plant it became, exactly one. */
-export const WishGotSchema = z.union([z.strictObject({ packet_id: z.uuid() }), z.strictObject({ plant_id: z.uuid() })]);
+export const WishGotSchema = z
+  .strictObject({ packet_id: z.uuid().optional(), plant_id: z.uuid().optional() })
+  .refine((g) => (g.packet_id === undefined) !== (g.plant_id === undefined), {
+    message: WISH_MESSAGES.gotNeedsOne,
+  });
 export type WishGot = z.infer<typeof WishGotSchema>;
 
 export const WishQuerySchema = z.object({ include_got: z.enum(["true"]).optional() });

@@ -1,5 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { fromLabel, WISH_MESSAGES, WishGotSchema, WishInputSchema, wishName, wishReady } from "../src/wishes.js";
+import { PacketInputSchema } from "../src/packets.js";
+import { PlantInputSchema } from "../src/plants.js";
+import {
+  fromLabel,
+  WISH_MESSAGES,
+  WishGotSchema,
+  WishInputSchema,
+  WishPatchSchema,
+  WishQuerySchema,
+  wishName,
+  wishNameProblem,
+  wishReady,
+} from "../src/wishes.js";
 
 const id1 = "0b3f6a52-6f7c-4a43-9a5e-3f1f5f6a7b8c";
 const id2 = "1c4a7b63-7a8d-4b54-8b6f-4a2a6a7b8c9d";
@@ -37,7 +49,14 @@ describe("WishInputSchema", () => {
     const r = WishInputSchema.safeParse({ form: "plant" });
     expect(r.success).toBe(false);
     expect(r.error?.issues[0]?.message).toBe(WISH_MESSAGES.needsName);
-    expect(WishInputSchema.safeParse({ species_id: "x", species_text: "y" }).success).toBe(false);
+    const both = WishInputSchema.safeParse({ species_id: "x", species_text: "y" });
+    expect(both.success).toBe(false);
+    expect(both.error?.issues[0]?.message).toBe(WISH_MESSAGES.bothSpecies);
+  });
+
+  it("explains a link that is not a URL at all", () => {
+    const r = WishInputSchema.safeParse({ species_text: "A", link: "kaufland.pl/x" });
+    expect(r.error?.issues[0]?.message).toBe(WISH_MESSAGES.badLink);
   });
 
   it("allows only http(s) links and real months", () => {
@@ -66,5 +85,59 @@ describe("WishGotSchema", () => {
     expect(WishGotSchema.safeParse({ packet_id: id1, plant_id: id2 }).success).toBe(false);
     expect(WishGotSchema.safeParse({ packet_id: id1 }).success).toBe(true);
     expect(WishGotSchema.safeParse({ plant_id: id2 }).success).toBe(true);
+  });
+});
+
+describe("wishNameProblem", () => {
+  it("names the problem or returns null", () => {
+    expect(wishNameProblem({})).toBe(WISH_MESSAGES.needsName);
+    expect(wishNameProblem({ species_id: null, species_text: "", cultivar: null })).toBe(WISH_MESSAGES.needsName);
+    expect(wishNameProblem({ species_id: "a", species_text: "b" })).toBe(WISH_MESSAGES.bothSpecies);
+    expect(wishNameProblem({ species_id: "a", cultivar: "c" })).toBeNull();
+    expect(wishNameProblem({ species_text: "b" })).toBeNull();
+  });
+});
+
+describe("WishPatchSchema", () => {
+  it("accepts nulls to clear fields but not a null form", () => {
+    expect(
+      WishPatchSchema.safeParse({
+        species_id: null,
+        species_text: null,
+        cultivar: null,
+        source: null,
+        link: null,
+        from_month: null,
+        notes: null,
+      }).success,
+    ).toBe(true);
+    expect(WishPatchSchema.safeParse({}).success).toBe(true);
+    expect(WishPatchSchema.safeParse({ form: null }).success).toBe(false);
+    expect(WishPatchSchema.safeParse({ link: "ftp://a" }).success).toBe(false);
+  });
+});
+
+describe("WishQuerySchema", () => {
+  it("takes include_got=true only", () => {
+    expect(WishQuerySchema.parse({ include_got: "true" })).toEqual({ include_got: "true" });
+    expect(WishQuerySchema.parse({})).toEqual({});
+    expect(WishQuerySchema.safeParse({ include_got: "false" }).success).toBe(false);
+  });
+});
+
+describe("WishGotSchema message", () => {
+  it("says what to give", () => {
+    expect(WishGotSchema.safeParse({}).error?.issues[0]?.message).toBe(WISH_MESSAGES.gotNeedsOne);
+  });
+});
+
+describe("wish_id on packets and plants", () => {
+  it("takes a uuid and refuses anything else", () => {
+    const packet = { species_id: "s", count_kind: "unknown" as const };
+    expect(PacketInputSchema.safeParse({ ...packet, wish_id: id1 }).success).toBe(true);
+    expect(PacketInputSchema.safeParse({ ...packet, wish_id: "nope" }).success).toBe(false);
+    const plant = { name: "P", species_id: "s", origin: "bought" as const };
+    expect(PlantInputSchema.safeParse({ ...plant, wish_id: id1 }).success).toBe(true);
+    expect(PlantInputSchema.safeParse({ ...plant, wish_id: "nope" }).success).toBe(false);
   });
 });
