@@ -171,6 +171,9 @@ export const wish = (over: Record<string, unknown> = {}) => ({
   got_packet_id: null,
   got_plant_id: null,
   created_at: "2026-11-20T10:00:00Z",
+  ...over,
+});
+
 export const PRODUCT_ID = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 export const product = (over: Record<string, unknown> = {}) => ({
   id: PRODUCT_ID,

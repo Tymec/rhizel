@@ -4,12 +4,12 @@ import {
   CARE_KINDS,
   CARE_SCOPES,
   COMMISSIONING_KINDS,
-  FEEDBACK_CATEGORIES,
-  FEEDBACK_STATUSES,
-  type FeedbackContext,
   EQUIPMENT_KINDS,
   EQUIPMENT_POWER,
   EQUIPMENT_STATUSES,
+  FEEDBACK_CATEGORIES,
+  FEEDBACK_STATUSES,
+  type FeedbackContext,
   HEALTH_KINDS,
   HEALTH_SEVERITIES,
   NODE_CONN,
@@ -900,6 +900,9 @@ export const feedback = pgTable(
     check("feedback_category_check", oneOf(t.category, FEEDBACK_CATEGORIES)),
     check("feedback_status_check", oneOf(t.status, FEEDBACK_STATUSES)),
     index("feedback_status_idx").on(t.status, t.createdAt),
+  ],
+);
+
 // ---- gear
 
 export const equipment = pgTable(

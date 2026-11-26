@@ -100,6 +100,7 @@ async function seedEverything() {
       user_agent: "test",
       console: [],
     },
+  });
   // Gear: a product with a container, used on a care log; equipment serving the system.
   const nutrient = await post("/api/products", {
     name: "Grow A",

@@ -59,7 +59,6 @@ export const EXPORT_TABLES = {
   wishes: { table: s.wish },
   /** Developer-mode notes about the app itself (screenshots stay in the photos folder, not here). */
   feedback: { table: s.feedback },
-  /** Gear: equipment and products. product_uses comes after maintenance and treatments (FK order). */
   /** Gear. Insert order: these must come after maintenance, treatments and the product tables they reference. */
   equipment: { table: s.equipment },
   equipment_serves: { table: s.equipmentServes },

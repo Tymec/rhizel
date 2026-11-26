@@ -24,24 +24,20 @@ export function TextField({
   unit?: string;
 }) {
   const id = useId();
-  const input = <input id={id} type={type} value={value} onChange={(e) => onChange(e.target.value)} {...rest} />;
+  const input = (
+    <input
+      id={id}
+      type={type}
+      value={value}
+      aria-describedby={hint ? `${id}-hint` : undefined}
+      aria-invalid={invalid || undefined}
+      onChange={(e) => onChange(e.target.value)}
+      {...rest}
+    />
+  );
   return (
     <div className="field">
       <label htmlFor={id}>{label}</label>
-      <input
-        id={id}
-        type={type}
-        value={value}
-        aria-describedby={hint ? `${id}-hint` : undefined}
-        aria-invalid={invalid || undefined}
-        onChange={(e) => onChange(e.target.value)}
-        {...rest}
-      />
-      {hint && (
-        <small id={`${id}-hint`} className="muted">
-          {hint}
-        </small>
-      )}
       {unit ? (
         <div className="field-unit">
           {input}
@@ -50,7 +46,11 @@ export function TextField({
       ) : (
         input
       )}
-      {hint && <small className="muted">{hint}</small>}
+      {hint && (
+        <small id={`${id}-hint`} className="muted">
+          {hint}
+        </small>
+      )}
     </div>
   );
 }

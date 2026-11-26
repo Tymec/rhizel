@@ -323,6 +323,10 @@ export function registerConfirmedTools(server: McpServer, { db, config }: McpDep
         return `Remove the wish “${await wishLabel(db, w)}”? This can't be undone.`;
       },
       ({ wish_id }) => deleteWish(db, wish_id),
+    ),
+  );
+
+  server.registerTool(
     "delete_equipment",
     {
       title: "Delete equipment",
