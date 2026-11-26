@@ -102,7 +102,7 @@ export function registerCostsTools(server: McpServer, { db, config }: McpDeps): 
     {
       title: "List purchases",
       description:
-        "Purchases (a shop trip with its lines), newest first, in a date range (preset or from/to; default everything). Each has its total as minor units and formatted.",
+        "Purchases (a shop trip with its lines), newest first, in a date range (preset or from/to; default everything up to today). Each has its total as minor units and formatted.",
       inputSchema: {
         preset: z.enum(RANGE_PRESETS).optional(),
         from: z.iso.date().optional(),
@@ -228,7 +228,7 @@ export function registerCostsTools(server: McpServer, { db, config }: McpDeps): 
     "set_harvest_value",
     {
       title: "Set harvest value",
-      description: `What one harvest was worth, overriding the market price. value_minor null clears it. ${MONEY}`,
+      description: `What one harvest was worth, overriding the market price. value_minor is in minor units (grosze/cents); null clears it. ${MONEY}`,
       inputSchema: {
         plant_id: z.uuid(),
         harvest_id: z.uuid(),

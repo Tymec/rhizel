@@ -120,6 +120,8 @@ const harvestFields = {
   fruits_g: z.array(z.number().positive().max(100_000)).min(1).max(500, "At most 500 fruits per harvest").optional(),
   quality: z.number().int().min(1).max(5).optional(),
   note: note.optional(),
+  /** What the harvest was worth, in minor units, overriding the market price; null clears it. */
+  value_minor: z.number().int().min(0).nullable().optional(),
 };
 export const HarvestInputSchema = z
   .object(harvestFields)
@@ -128,11 +130,7 @@ export const HarvestInputSchema = z
     path: ["count"],
   });
 export type HarvestInput = z.infer<typeof HarvestInputSchema>;
-/** What the harvest was worth, in minor units; null clears it. */
-export const HarvestPatchSchema = z.object({
-  ...harvestFields,
-  value_minor: z.number().int().min(0).nullable().optional(),
-});
+export const HarvestPatchSchema = z.object(harvestFields);
 export type HarvestPatch = z.infer<typeof HarvestPatchSchema>;
 
 export const HealthIssueInputSchema = z.object({

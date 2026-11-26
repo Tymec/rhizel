@@ -1,7 +1,8 @@
 import type { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { ElicitRequestSchema } from "@modelcontextprotocol/sdk/types.js";
+import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { activity } from "../src/db/schema.js";
+import { activity, productContainer, purchaseLine } from "../src/db/schema.js";
 import { careApi } from "./careHelpers.js";
 import { makeTestApp, type TestApp } from "./helpers.js";
 import { makeKey, mcpClient } from "./mcpClient.js";
@@ -10,7 +11,6 @@ let t: TestApp;
 let c: Client;
 let key: { id: string; token: string };
 let roomId: string;
-let sysId: string;
 const { ok, room, tote, plant } = careApi(() => t);
 
 beforeAll(async () => {
@@ -18,7 +18,6 @@ beforeAll(async () => {
   key = await makeKey(t, "Claude Code");
   c = await mcpClient(t, key.token);
   roomId = await room();
-  sysId = (await tote(roomId)).id;
 });
 afterAll(async () => {
   await c?.close();
@@ -93,17 +92,27 @@ describe("MCP costs", () => {
   it("set_price prices a plant and set_harvest_value / log_harvest value_minor", async () => {
     const pl = await plant({ type: "site", id: (await tote(roomId)).sites[0]!.id });
     const priced = await okCall("set_price", { type: "plant", id: pl.id, amount_minor: 1500, bought_on: "2026-11-10" });
-    expect(priced).toBeTruthy();
+    expect(priced.line).toMatchObject({ amount_minor: 1500, link: { type: "plant", id: pl.id } });
+    const [line] = await t.db.select().from(purchaseLine).where(eq(purchaseLine.linkId, pl.id));
+    expect(line).toMatchObject({ amountMinor: 1500, linkType: "plant" });
+    const before = (await actions("harvest.add")).length;
     const h = await okCall("log_harvest", { plant_id: pl.id, count: 3, value_minor: 900 });
-    expect(h).toMatchObject({ value_minor: 900 });
+    expect(h).toMatchObject({ value_minor: 900, override_minor: 900, value_from: "override" });
+    const added = (await actions("harvest.add")).slice(before);
+    expect(added).toHaveLength(1);
+    expect(added[0]!.data).toMatchObject({ value_minor: 900 });
+    expect((await actions("harvest.update")).length).toBe(0);
+    const posted = await ok("POST", `/api/plants/${pl.id}/harvests`, { count: 2, value_minor: 500 }, 201);
+    expect(posted).toMatchObject({ value_minor: 500, override_minor: 500 });
     expect(await okCall("set_harvest_value", { plant_id: pl.id, harvest_id: h.id, value_minor: 1200 })).toMatchObject({
       value_minor: 1200,
     });
     expect(await okCall("set_harvest_value", { plant_id: pl.id, harvest_id: h.id, value_minor: null })).toMatchObject({
       value_minor: null,
     });
-    expect((await actions("harvest.")).every((r) => r.actorType === "assistant")).toBe(true);
-    expect((await actions("price.")).length + (await actions("purchase.")).length).toBeGreaterThan(0);
+    expect((await actions("harvest.")).filter((r) => r.actorType === "assistant").length).toBe(3);
+    const priceRows = (await actions("purchase.")).filter((r) => r.actorType === "assistant");
+    expect(priceRows.some((r) => r.action === "purchase.create")).toBe(true);
   });
 
   it("energy and market prices: set, list, delete (asks first)", async () => {
@@ -119,6 +128,10 @@ describe("MCP costs", () => {
     const y = await yesClient(prompts);
     try {
       expect(await call("delete_energy_price", { price_id: e.id })).toMatchObject({ isError: true });
+      expect(await call("delete_market_price", { species_id: "capsicum-annuum", price_id: m.id })).toMatchObject({
+        isError: true,
+        text: expect.stringContaining("can only be done in the app"),
+      });
       expect(await okCall("delete_energy_price", { price_id: e.id }, y)).toMatchObject({ deleted: e.id });
       expect(await okCall("delete_market_price", { species_id: "capsicum-annuum", price_id: m.id }, y)).toMatchObject({
         deleted: m.id,
@@ -146,7 +159,6 @@ describe("MCP costs", () => {
     expect(card.formatted.lifetime).toEqual(expect.any(String));
     expect(await call("get_costs", { scope_type: "plant" })).toMatchObject({ isError: true });
     expect(await call("get_costs", { preset: "custom" })).toMatchObject({ isError: true });
-    expect(sysId).toBeTruthy();
   });
 
   it("find returns a purchase by shop name", async () => {
@@ -165,6 +177,10 @@ describe("MCP costs", () => {
     const prod = await okCall("add_product", { name: "Part B", product_role: "nutrient", unit: "l", size: 1 });
     const r = await okCall("open_new_container", { product_id: prod.id, price_minor: 4000 });
     expect(r).toBeTruthy();
-    void ok;
+    const containers = await t.db.select().from(productContainer).where(eq(productContainer.productId, prod.id));
+    const linked = containers.filter((x) => x.purchaseLineId);
+    expect(linked).toHaveLength(1);
+    const [pl] = await t.db.select().from(purchaseLine).where(eq(purchaseLine.id, linked[0]!.purchaseLineId!));
+    expect(pl).toMatchObject({ amountMinor: 4000 });
   });
 });

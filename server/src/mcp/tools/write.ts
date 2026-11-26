@@ -18,7 +18,7 @@ import { addMaintenance } from "../../care/logs.js";
 import { completeTask, createOneOffTask, logReadingWithChecks, snoozeTask } from "../../care/tasks.js";
 import { createLocation } from "../../places/rooms.js";
 import { createSystem } from "../../places/service.js";
-import { addHarvest, addJournal, patchHarvest } from "../../plants/logs.js";
+import { addHarvest, addJournal } from "../../plants/logs.js";
 import { createPlant, getPlantView, movePlant, setStage } from "../../plants/service.js";
 import { timezoneFor, todayFor } from "../../settings/service.js";
 import type { McpDeps } from "../server.js";
@@ -185,17 +185,15 @@ export function registerWriteTools(server: McpServer, { db, config }: McpDeps): 
       },
       annotations: WRITE,
     },
-    ({ plant_id, value_minor, ...rest }) =>
-      run(async () => {
-        const tz = await timezoneFor(db, config);
-        const added = await addHarvest(
+    ({ plant_id, ...rest }) =>
+      run(async () =>
+        addHarvest(
           db,
           plant_id,
           HarvestInputSchema.parse({ ...rest, at: await when(rest.at) }),
-          tz,
-        );
-        return value_minor === undefined ? added : patchHarvest(db, plant_id, added.id, { value_minor }, tz);
-      }),
+          await timezoneFor(db, config),
+        ),
+      ),
   );
 
   server.registerTool(

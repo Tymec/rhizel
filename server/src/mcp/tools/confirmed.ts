@@ -459,8 +459,8 @@ export function registerConfirmedTools(server: McpServer, { db, config }: McpDep
     ),
   );
 
-  /** "2026-11-14" → "14 Nov". */
-  const dateText = (d: string) => `${Number(d.slice(8))} ${MONTHS[Number(d.slice(5, 7)) - 1]}`;
+  /** A plain date "2026-11-14" → "14 Nov". */
+  const dateText = (d: string) => day(new Date(`${d}T12:00:00Z`));
 
   server.registerTool(
     "delete_purchase",
@@ -475,7 +475,7 @@ export function registerConfirmedTools(server: McpServer, { db, config }: McpDep
         const p = await getPurchase(db, purchase_id);
         const { currency } = await moneyContext(db, config);
         const total = formatMoney(p.total_minor, currency, Intl.DateTimeFormat().resolvedOptions().locale);
-        const label = [p.shop, dateText(p.bought_on)].filter(Boolean).join(", ");
+        const label = [p.shop, await dateText(p.bought_on)].filter(Boolean).join(", ");
         return `Delete the purchase “${label}” (${total})? This can't be undone.`;
       },
       ({ purchase_id }) => deletePurchase(db, config.photoDir, purchase_id),
@@ -494,7 +494,7 @@ export function registerConfirmedTools(server: McpServer, { db, config }: McpDep
       async ({ price_id }: { price_id: string }) => {
         const [row] = await db.select().from(energyPrice).where(eq(energyPrice.id, price_id));
         if (!row) throw new NotFoundError("No such price");
-        return `Delete the electricity price from ${dateText(row.fromOn)}? This can't be undone.`;
+        return `Delete the electricity price from ${await dateText(row.fromOn)}? This can't be undone.`;
       },
       async ({ price_id }) => {
         await deleteEnergyPrice(db, price_id);
@@ -520,7 +520,7 @@ export function registerConfirmedTools(server: McpServer, { db, config }: McpDep
         if (!row) throw new NotFoundError("No such price");
         const [s] = await db.select({ data: species.data }).from(species).where(eq(species.id, species_id));
         const name = (s?.data as { names: { common: string } } | undefined)?.names.common ?? species_id;
-        return `Delete the ${name} price from ${dateText(row.fromOn)}? This can't be undone.`;
+        return `Delete the ${name} price from ${await dateText(row.fromOn)}? This can't be undone.`;
       },
       async ({ species_id, price_id }) => {
         await deleteMarketPrice(db, species_id, price_id);

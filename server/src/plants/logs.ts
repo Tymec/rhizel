@@ -108,13 +108,18 @@ export async function addHarvest(db: Db, plantId: string, input: HarvestInput, t
       ...amounts(input),
       quality: input.quality ?? null,
       note: input.note?.trim() || null,
+      valueMinor: input.value_minor ?? null,
     };
     const [row] = await tx.insert(harvest).values(values).returning();
     await record(tx, {
       action: "harvest.add",
       ...at,
       entry: { type: "harvest", id: row!.id },
-      data: { count: values.count, weight_g: values.weightG },
+      data: {
+        count: values.count,
+        weight_g: values.weightG,
+        ...(values.valueMinor !== null && { value_minor: values.valueMinor }),
+      },
     });
     return {
       ...(await harvestWithValue(tx, row!, timeZone)),
