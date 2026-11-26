@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { productUse } from "../src/db/schema.js";
+import { productContainer, productUse } from "../src/db/schema.js";
 import { careApi } from "./careHelpers.js";
 import { makeTestApp, type TestApp } from "./helpers.js";
 
@@ -98,6 +98,7 @@ describe("products", () => {
     const free = await make();
     expect(await ok("DELETE", `/api/products/${free.id}`)).toEqual({ deleted: true });
     expect((await api("GET", `/api/products/${free.id}`)).statusCode).toBe(404);
+    expect(await t.db.select().from(productContainer).where(eq(productContainer.productId, free.id))).toHaveLength(0);
   });
 
   it("archive hides it from the default list; restore brings it back", async () => {
@@ -107,6 +108,7 @@ describe("products", () => {
     const ids = async (q = "") => (await ok("GET", `/api/products${q}`)).map((x: { id: string }) => x.id);
     expect(await ids()).not.toContain(p.id);
     expect(await ids("?include_archived=true")).toContain(p.id);
+    expect(await ids("?include_archived=false")).not.toContain(p.id);
     await ok("POST", `/api/products/${p.id}/restore`);
     expect(await ids()).toContain(p.id);
     // archived products can still be patched

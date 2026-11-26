@@ -76,7 +76,8 @@ export async function productViews(tx: Executor, rows: ProductRow[], today: stri
       containers.filter((x) => x.productId === r.id),
       today,
     );
-    if (c) open.set(r.id, c);
+    if (!c) throw new Error(`Product ${r.id} has no container`);
+    open.set(r.id, c);
   }
   const sums = await tx
     .select({ containerId: productUse.containerId, used: sql<number>`sum(${productUse.amount})::float8` })
@@ -90,7 +91,7 @@ export async function productViews(tx: Executor, rows: ProductRow[], today: stri
     .groupBy(productUse.containerId);
   const usedBy = new Map(sums.map((s) => [s.containerId, s.used]));
   return rows.map((r) => {
-    const c = open.get(r.id)!;
+    const c = open.get(r.id) as ContainerRow;
     const unit = r.unit as ProductUnit;
     const used = usedBy.get(c.id) ?? 0;
     const pct = percentLeft(c.size, unit, used);
@@ -127,50 +128,36 @@ export async function listProducts(db: Db, q: { include_archived?: boolean }, to
 /** "Hot pepper 'Habanada'", like a batch's activity label. */
 const batchName = (cultivar: string | null, common: string) => (cultivar ? `${common} '${cultivar}'` : common);
 
-/** Target names for use rows: one lookup per target type. */
+/** Target names for use rows: one lookup per target type present. */
 export async function useTargetNames(tx: Executor, uses: { targetType: string; targetId: string }[]) {
-  const ids = (type: string) => [...new Set(uses.filter((u) => u.targetType === type).map((u) => u.targetId))];
   const names = new Map<string, string>();
-  const named = async (type: string, rows: Promise<{ id: string; name: string }[]> | undefined) => {
-    for (const r of (await rows) ?? []) names.set(`${type}:${r.id}`, r.name);
-  };
-  const pick = <T extends { id: string; name: string }>(type: string, q: (ids: string[]) => Promise<T[]>) =>
-    ids(type).length ? q(ids(type)) : undefined;
-  await Promise.all([
-    named(
-      "system",
-      pick("system", (i) => tx.select({ id: system.id, name: system.name }).from(system).where(inArray(system.id, i))),
-    ),
-    named(
-      "vessel",
-      pick("vessel", (i) => tx.select({ id: vessel.id, name: vessel.name }).from(vessel).where(inArray(vessel.id, i))),
-    ),
-    named(
-      "plant",
-      pick("plant", (i) => tx.select({ id: plant.id, name: plant.name }).from(plant).where(inArray(plant.id, i))),
-    ),
-    (async () => {
-      if (!ids("batch").length) return;
+  const plain = (table: typeof system | typeof vessel | typeof plant) => (ids: string[]) =>
+    tx.select({ id: table.id, name: table.name }).from(table).where(inArray(table.id, ids));
+  const lookups: Record<string, (ids: string[]) => Promise<{ id: string; name: string }[]>> = {
+    system: plain(system),
+    vessel: plain(vessel),
+    plant: plain(plant),
+    batch: async (ids) => {
       const batches = await tx
         .select({ id: seedBatch.id, cultivar: seedBatch.cultivar, speciesId: seedBatch.speciesId })
         .from(seedBatch)
-        .where(inArray(seedBatch.id, ids("batch")));
-      const sp = batches.length
-        ? await tx
-            .select({ id: species.id, data: species.data })
-            .from(species)
-            .where(
-              inArray(
-                species.id,
-                batches.map((b) => b.speciesId),
-              ),
-            )
-        : [];
-      const common = new Map(sp.map((s) => [s.id, (s.data as Species).names.common]));
-      for (const b of batches)
-        names.set(`batch:${b.id}`, batchName(b.cultivar, common.get(b.speciesId) ?? b.speciesId));
-    })(),
-  ]);
+        .where(inArray(seedBatch.id, ids));
+      if (batches.length === 0) return [];
+      const sp = await tx
+        .select({ id: species.id, data: species.data })
+        .from(species)
+        .where(inArray(species.id, [...new Set(batches.map((b) => b.speciesId))]));
+      const common = new Map(sp.map((x) => [x.id, (x.data as Species).names.common]));
+      return batches.map((b) => ({ id: b.id, name: batchName(b.cultivar, common.get(b.speciesId) ?? b.speciesId) }));
+    },
+  };
+  await Promise.all(
+    Object.entries(lookups).map(async ([type, find]) => {
+      const ids = [...new Set(uses.filter((u) => u.targetType === type).map((u) => u.targetId))];
+      if (ids.length === 0) return;
+      for (const r of await find(ids)) names.set(`${type}:${r.id}`, r.name);
+    }),
+  );
   return (type: string, id: string) => names.get(`${type}:${id}`) ?? "";
 }
 
@@ -283,9 +270,9 @@ export async function patchProduct(db: Db, id: string, input: ProductPatch, toda
       throw new ConflictError(PRODUCT_MESSAGES.unitLocked);
     }
     const open = await openContainerAt(tx, id, today);
+    const factor = toSmall(1, oldUnit) / toSmall(1, unit);
     // l <-> ml keeps the same amount in the bottle: sizes follow the unit unless a new size is given.
     if (unit !== oldUnit && smallUnit(unit) === smallUnit(oldUnit)) {
-      const factor = toSmall(1, oldUnit) / toSmall(1, unit);
       await tx
         .update(productContainer)
         .set({ size: sql`${productContainer.size} * ${factor}` })
@@ -311,7 +298,7 @@ export async function patchProduct(db: Db, id: string, input: ProductPatch, toda
       dose_per_l: input.dose_per_l !== undefined ? input.dose_per_l : old.dosePerL,
       dose_by_stage: input.dose_by_stage ?? old.doseByStage,
       notes: text(input.notes, old.notes),
-      size: input.size ?? (unit !== oldUnit ? open.size * (toSmall(1, oldUnit) / toSmall(1, unit)) : open.size),
+      size: input.size ?? (unit !== oldUnit ? open.size * factor : open.size),
     };
     const [row] = await tx
       .update(product)
