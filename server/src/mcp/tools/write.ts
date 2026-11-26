@@ -22,6 +22,7 @@ import { addHarvest, addJournal } from "../../plants/logs.js";
 import { createPlant, getPlantView, movePlant, setStage } from "../../plants/service.js";
 import { todayFor } from "../../settings/service.js";
 import type { McpDeps } from "../server.js";
+import { usesField } from "./gear.js";
 import { resolveAt, run } from "./result.js";
 import { WISH_GOT_HELP } from "./wishes.js";
 
@@ -52,6 +53,7 @@ export function registerWriteTools(server: McpServer, { db, config }: McpDeps): 
         at,
         data: CareDataSchema.optional().describe("litres, product + ml, volume_l, pH/EC before and after"),
         note: z.string().max(2000).optional(),
+        uses: usesField,
       },
       annotations: WRITE,
     },
@@ -94,6 +96,7 @@ export function registerWriteTools(server: McpServer, { db, config }: McpDeps): 
         task_id: z.string().max(60),
         at,
         data: CareDataSchema.optional(),
+        uses: usesField,
         reading: z
           .object({ ph: z.number().optional(), ec: z.number().optional(), water_c: z.number().optional() })
           .optional(),

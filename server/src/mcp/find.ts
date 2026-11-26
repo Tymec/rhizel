@@ -1,10 +1,21 @@
 import type { Species } from "@rhizel/shared";
 import { scopeInfos } from "../care/logs.js";
 import type { Executor } from "../db/client.js";
-import { location, node, plant, rack, seedPacket, species, system, vessel } from "../db/schema.js";
+import { equipment, location, node, plant, product, rack, seedPacket, species, system, vessel } from "../db/schema.js";
 import { attachedSystems } from "../nodes/views.js";
 
-export const FIND_KINDS = ["plant", "system", "room", "rack", "vessel", "species", "packet", "node"] as const;
+export const FIND_KINDS = [
+  "plant",
+  "system",
+  "room",
+  "rack",
+  "vessel",
+  "species",
+  "packet",
+  "node",
+  "product",
+  "equipment",
+] as const;
 export type FindKind = (typeof FIND_KINDS)[number];
 
 export type FindMatch = {
@@ -143,6 +154,14 @@ async function candidates(db: Executor, kinds: Set<FindKind>): Promise<Candidate
         ...(p.usedUpAt || (p.countKind === "exact" && p.count === 0) ? { status: "used_up" } : {}),
       });
     }
+  }
+  if (kinds.has("product")) {
+    for (const p of (await db.select().from(product)).filter((p) => !p.archivedAt))
+      out.push({ id: p.id, kind: "product", name: p.name, where: p.productRole.replace(/_/g, " "), names: [p.name] });
+  }
+  if (kinds.has("equipment")) {
+    for (const e of (await db.select().from(equipment)).filter((e) => e.status === "active"))
+      out.push({ id: e.id, kind: "equipment", name: e.name, where: roomName.get(e.locationId) ?? "", names: [e.name] });
   }
   if (kinds.has("species")) {
     for (const s of allSpecies) {

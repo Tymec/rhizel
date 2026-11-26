@@ -26,6 +26,7 @@ import { createVessel, patchVessel } from "../../propagation/vessels.js";
 import { timezoneFor } from "../../settings/service.js";
 import { createSpecies } from "../../species/service.js";
 import type { McpDeps } from "../server.js";
+import { usesField } from "./gear.js";
 import { resolveAt, run } from "./result.js";
 
 const WRITE = { readOnlyHint: false, destructiveHint: false, openWorldHint: false } as const;
@@ -97,6 +98,7 @@ export function registerInventoryTools(server: McpServer, { db, config }: McpDep
             notes: z.string().max(2000).optional(),
           })
           .optional(),
+        uses: usesField,
       },
       annotations: WRITE,
     },

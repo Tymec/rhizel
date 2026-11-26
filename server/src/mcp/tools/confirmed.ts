@@ -15,6 +15,7 @@ import { assertScope, deleteMaintenance, deleteReading } from "../../care/logs.j
 import { recheckReadings, reopenTaskFor } from "../../care/tasks.js";
 import type { Executor } from "../../db/client.js";
 import {
+  equipment,
   harvest,
   healthIssue,
   healthScore,
@@ -23,6 +24,8 @@ import {
   maintenance,
   manualReading,
   plant,
+  product,
+  productUse,
   seedPacket,
   species,
   system,
@@ -30,6 +33,9 @@ import {
   wish,
 } from "../../db/schema.js";
 import { NotFoundError } from "../../errors.js";
+import { deleteEquipment } from "../../gear/equipment.js";
+import { deleteProduct, useViews } from "../../gear/products.js";
+import { deleteUse } from "../../gear/uses.js";
 import { deleteLocation } from "../../places/rooms.js";
 import { retireSystem } from "../../places/service.js";
 import { deleteHarvest, deleteHealthScore, deleteJournal, deleteTreatment, restoreJournal } from "../../plants/logs.js";
@@ -317,6 +323,57 @@ export function registerConfirmedTools(server: McpServer, { db, config }: McpDep
         return `Remove the wish “${await wishLabel(db, w)}”? This can't be undone.`;
       },
       ({ wish_id }) => deleteWish(db, wish_id),
+    "delete_equipment",
+    {
+      title: "Delete equipment",
+      description: `Delete equipment added by mistake. Equipment that's gone should be retired (retire_equipment) so its history stays.${NOTE}`,
+      inputSchema: { equipment_id: z.uuid() },
+      annotations: CONFIRMED,
+    },
+    guarded(
+      async ({ equipment_id }: { equipment_id: string }) => {
+        const [e] = await db.select({ name: equipment.name }).from(equipment).where(eq(equipment.id, equipment_id));
+        if (!e) throw new NotFoundError("No such equipment");
+        return `Delete the equipment “${e.name}”? This can't be undone.`;
+      },
+      ({ equipment_id }) => deleteEquipment(db, equipment_id),
+    ),
+  );
+
+  server.registerTool(
+    "delete_product",
+    {
+      title: "Delete product",
+      description: `Delete a product added by mistake. Only one that was never used; otherwise archive_product.${NOTE}`,
+      inputSchema: { product_id: z.uuid() },
+      annotations: CONFIRMED,
+    },
+    guarded(
+      async ({ product_id }: { product_id: string }) => {
+        const [p] = await db.select({ name: product.name }).from(product).where(eq(product.id, product_id));
+        if (!p) throw new NotFoundError("No such product");
+        return `Delete the product “${p.name}”? This can't be undone.`;
+      },
+      ({ product_id }) => deleteProduct(db, product_id),
+    ),
+  );
+
+  server.registerTool(
+    "delete_usage",
+    {
+      title: "Delete product use",
+      description: `Delete one logged use of a product (an id from get_product or list_uses). % left goes back up.${NOTE}`,
+      inputSchema: { use_id: z.uuid() },
+      annotations: CONFIRMED,
+    },
+    guarded(
+      async ({ use_id }: { use_id: string }) => {
+        const [row] = await db.select().from(productUse).where(eq(productUse.id, use_id));
+        if (!row) throw new NotFoundError("No such use");
+        const [u] = await useViews(db, [row]);
+        return `Delete the use of ${u!.amount} ${u!.unit} ${u!.product_name} on ${u!.target.name} from ${await day(row.time)}? This can't be undone.`;
+      },
+      ({ use_id }) => deleteUse(db, use_id),
     ),
   );
 

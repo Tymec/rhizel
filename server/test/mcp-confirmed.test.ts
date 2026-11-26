@@ -49,14 +49,17 @@ describe("confirmed MCP tools", () => {
     expect(destructive.sort()).toEqual(
       [
         "delete_care_log",
+        "delete_equipment",
         "delete_harvest",
         "delete_health_score",
         "delete_journal_entry",
         "delete_location",
         "delete_packet",
+        "delete_product",
         "delete_reading",
         "delete_treatment",
         "remove_wish",
+        "delete_usage",
         "end_plant",
         "retire_system",
       ].sort(),
