@@ -4,6 +4,8 @@
 
 ## 1. Platform & structure
 
+> The firmware lives outside this repo and this section describes its owner's implementation choices (toolchain, layout, libraries). The requirement tables from §2 on are the contract the server and the simulator follow.
+
 - PlatformIO, Arduino-ESP32 core 3.x, C++17. **One codebase**, with environments per hardware profile (`env:pot`, `env:unit`, `env:rack`, `env:doser`, `env:exchanger`, `env:circulator`, …).
 - A **profile** declares entities: id, driver, pins/bus, fail-safe state, interlocks.
 - Layered design, so new hardware means a new driver plus a profile:
@@ -24,7 +26,7 @@
 | ID | Requirement |
 |---|---|
 | FW-BOOT-01 | First boot (and setup mode): captive portal AP `rhizel-<id>` asking for Wi-Fi and a **setup code** (`rz1:<host>:<port>:<password>`; the MQTT user is the node's own id), with MQTT host, port, user, password and the POSIX TZ string as an advanced option. Also **Improv Wi-Fi over Bluetooth** (and over USB serial) with the Rhizel broker command `0xE0`, so the app can pair it without typing (03 §5). Stored in NVS. |
-| FW-BOOT-02 | Node ID = `rz-<role>-<last 3 MAC bytes hex>`. It never changes. |
+| FW-BOOT-02 | Node ID = `rz-<role code>-<last 3 MAC bytes hex>`, the role code being a short lowercase word (`unit`, `pot`, `rack`, `doser`, `exch`, …). It never changes. |
 | FW-BOOT-03 | On every MQTT connect: publish `meta` (retained) and `status=online`. The LWT is `offline`. |
 | FW-BOOT-04 | Report the boot reason as an event. |
 | FW-BOOT-05 | **Self-check before arming** (WS-STP-06). Every safety sensor reads valid and the bus is healthy, otherwise the node stays in `SAFE_HOLD`: water movers are inhibited and the node reports why. On the core board (01 §1a) the self-check also reads the **carrier ID**: an ID that doesn't match the build profile → `SAFE_HOLD` with a `fault` (`carrier_mismatch`). |

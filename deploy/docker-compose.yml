@@ -1,10 +1,10 @@
-# Rhizel: database + app. Run from this folder: `docker compose up -d --build`.
-# Settings come from .env next to this file (copy .env.example).
+# Rhizel: database + app. Run from this folder: `docker compose up -d` (published image) or build from source with
+# `docker compose build` first (see README). Settings come from .env next to this file (copy .env.example).
 name: rhizel
 
 services:
   db:
-    # Keep this tag in sync with server/test/image.ts (the test database).
+    # Same tag in server/test/image.ts (test database) and the root package.json dev:db (a test checks).
     image: timescale/timescaledb:2.32.1-pg16
     restart: unless-stopped
     command: ["postgres", "-c", "shared_buffers=256MB"]
@@ -22,8 +22,14 @@ services:
       retries: 10
 
   server:
-    build: ..
-    image: rhizel-server:local
+    # The published image; `docker compose build` builds this clone under the same name instead.
+    image: ghcr.io/tymec/rhizel:${RHIZEL_TAG:-latest}
+    build:
+      context: ..
+      args:
+        # The version the app reports; without them it says "dev". Set them in the shell when building (README).
+        RHIZEL_DESCRIBE: ${RHIZEL_DESCRIBE:-}
+        RHIZEL_COMMIT: ${RHIZEL_COMMIT:-}
     restart: unless-stopped
     # Time for a daily digest in flight to finish on stop (sends time out after 10 s).
     stop_grace_period: 30s
@@ -66,6 +72,7 @@ services:
   # Optional: the MQTT broker Rhizel's nodes talk to. Start it with `docker compose --profile nodes up -d` and set
   # MQTT_URL=mqtt://mosquitto:1883, MQTT_ADMIN_PASSWORD and NODE_MQTT_HOST in .env (see README, "Nodes").
   mosquitto:
+    # Same tag in server/test/image.ts and the root package.json dev:mqtt (a test checks).
     image: eclipse-mosquitto:2.1.4-alpine
     profiles: ["nodes"]
     restart: unless-stopped
@@ -79,9 +86,10 @@ services:
       # Logins, access rules and retained messages.
       - mosquitto-data:/mosquitto/data
     # Nodes connect here. Publish it only where the nodes' network reaches it (MQTT_BIND_ADDR = this host's
-    # address on that network); never on the main LAN or the internet.
+    # address on that network); never on the main LAN or the internet. If MQTT_HOST_PORT isn't 1883, set
+    # NODE_MQTT_PORT to the same value: it's the port paired nodes are told.
     ports:
-      - "${MQTT_BIND_ADDR:-127.0.0.1}:1883:1883"
+      - "${MQTT_BIND_ADDR:-127.0.0.1}:${MQTT_HOST_PORT:-1883}:1883"
     mem_limit: 64m
 
 volumes:

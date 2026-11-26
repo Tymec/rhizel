@@ -32,8 +32,10 @@ Node 22 LTS, TypeScript, Fastify, MQTT.js, Drizzle on Postgres/Timescale. Domain
 | `model` | Physical model: **locations (rooms)**, racks, systems (from templates), reservoirs, sites, tanks, **bindings** (07 §1) |
 | `plants` | Plants, placements, stage history, journal, health issues + treatments, health score, harvests + stats (07 §1b) |
 | `propagation` | Propagation vessels, seed batches, sprout counts, graduating seedlings into plants (07 §1b) |
+| `wishes` | (built, wishlist) Plants and seeds the grower wants: species or free text, cultivar, seeds/plant/cutting, where from, a "from" month; "got it" links a wish to the seed packet or plant it became, and "put back" undoes that ([design](../design/2026-11-26-wishlist-design.md)) |
 | `species` | Built-in species files + user species and edits, per-stage care profiles (D20) |
 | `photos` | Upload, thumbnails, attach to plants, systems, vessels, batches, journal entries, health issues |
+| `feedback` | (built, developer mode) Screenshots with marks, a category, a note and the page context; saving needs developer mode, reading and closing don't; PNG checked and capped, files under the photo folder's `feedback/`, in backups but not galleries; MCP list/get (with the image)/mark fixed ([design](../design/2026-11-26-feedback-design.md)) |
 | `sim` | (M2, developer mode) Simulated unit and pot nodes run inside the server with their own broker logins and publish like the firmware; logged care nudges them; the fault script (`pnpm sim`) drives them through `/api/dev/` with a `dev`-scope key. They attach only to test systems; their data stays out of exports, backups and the digest. |
 | `config` | (M2: name, `tz` as POSIX and battery wake intervals; `rev` = Unix seconds of the change) Builds `config/desired` (including `interlock_peers` derived from bindings, `rack_peers` from the rack assignment, and `tz` from the Settings timezone), tracks the reported rev |
 | `rules` | Targets, staleness, built-in alerts. Opens and closes alerts. |

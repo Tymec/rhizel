@@ -48,7 +48,10 @@ describe("MCP resources", () => {
     // .dockerignore leaves docs out of the build context except these exact paths.
     const ignore = readFileSync(`${REPO}.dockerignore`, "utf8").split("\n");
     for (const p of copied) expect(ignore, `.dockerignore re-includes docs/${p}`).toContain(`!docs/${p}`);
-    expect(ignore.some((l) => l.startsWith("!docs/local"))).toBe(false);
+    // Nothing else under docs/ (private notes, drafts) gets into the build context.
+    expect(ignore).toContain("docs");
+    const reincluded = ignore.filter((l) => l.startsWith("!docs/")).map((l) => l.slice("!docs/".length));
+    expect(reincluded.sort()).toEqual([...copied].sort());
     for (const r of RESOURCES) {
       expect(existsSync(`${REPO}docs/${r.file}`), r.file).toBe(true);
       expect(

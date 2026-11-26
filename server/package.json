@@ -14,7 +14,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "hash-password": "tsx --conditions=development src/scripts/hash-password.ts",
-    "db:generate": "pnpm -F @rhizel/shared build && drizzle-kit generate --name"
+    "db:generate": "pnpm -F \"@rhizel/shared...\" build && drizzle-kit generate --name"
   },
   "dependencies": {
     "@fastify/multipart": "^10.1.9",

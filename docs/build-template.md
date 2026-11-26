@@ -2,7 +2,7 @@
 
 The specs in [`spec/`](spec/) say **what** Rhizel needs. This template is for writing down **your** build of it: your space, containers, plants, lights and parts.
 
-**How to use it:** copy this file to `docs/local/reference-build.md` and fill it in. Keep your build docs (this one, shopping lists, plant notes) in `docs/local/`, and exclude that folder from git: add `docs/local/` to `.git/info/exclude` (local only) or to `.gitignore`. That keeps your crops, shops, prices and location out of the shared repo. Once the app runs, your plants and containers live in the app, and most of this file isn't needed any more.
+**How to use it:** copy this file into a folder git ignores, e.g. `notes/reference-build.md` (`.gitignore` already leaves `notes/` out; or add your own folder to `.git/info/exclude`), and fill it in. Keep your build docs (this one, shopping lists, plant notes) there. That keeps your crops, shops, prices and location out of the shared repo. Once the app runs, your plants and containers live in the app, and most of this file isn't needed any more.
 
 Delete the hints in *italics* as you fill things in.
 
@@ -12,7 +12,7 @@ Delete the hints in *italics* as you fill things in.
 
 > Last updated: *date*. Local only.
 >
-> Shopping lists: *links to your lists in `docs/local/`*. Plant inventory: *link to your inventory, or §5 below*.
+> Shopping lists: *links to your lists in your notes folder*. Plant inventory: *link to your inventory, or §5 below*.
 
 ## 1. Environment
 
@@ -33,8 +33,8 @@ One row per container. Water-risk level per 06 §2 (`none` ≤ 3 L free water an
 
 | Container | Type / layout | Volume | Water risk | Plants | Notes |
 |---|---|---|---|---|---|
-| *e.g. DWC bucket #1 (20 L kit)* | *`dwc`, `single`* | *20 L* | *static* | *e.g. tomato* | *net pot size, air stones, support* |
-| *e.g. rect box (40 × 30 × 22 cm)* | *`dwc`, `grid` 2×3* | *~14 L usable* | *static* | *e.g. 6 alpine strawberries* | *pot size, pitch (07 §1a)* |
+| *e.g. DWC bucket #1* | *`dwc`, `single`* | *litres* | *static* | *e.g. one fruiting plant* | *net pot size, air stones, support* |
+| *e.g. rect box (L × W × H cm)* | *`dwc`, `grid` rows×cols* | *usable litres* | *static* | *e.g. one short plant per spot* | *pot size, pitch (07 §1a)* |
 | *e.g. hydroculture pot* | *`hydroculture`* | *~2 L* | *none* | *e.g. a houseplant cutting* | |
 
 Until the rack node exists, every `static` container needs a tray, the 48 h leak test, a battery floor alarm and the tray-dry check every 2 days (WS-DET-09).
@@ -50,7 +50,7 @@ Until the rack node exists, every `static` container needs a tray, the 48 h leak
 
 | Group | Fixture | Serves | Dimming (`none` / `0_10v`) |
 |---|---|---|---|
-| `lg_main` | *strong light, ~200 W real power* | *tall plants* | *check the 0–10 V wires at M3* |
+| `lg_main` | *strong light sized for the tall plants' footprint* | *tall plants* | *check the 0–10 V wires at M3* |
 | `lg_short` | *small light, ~30–60 W* | *short crops* | |
 
 *Height check: container + plant height + 40–60 cm to the light. If that's more than your frame, plan to top tall plants (grow/04).*
@@ -61,7 +61,7 @@ Same columns as the app's plant form (the stages come from the shared vocabulary
 
 | Name | Species | Cultivar | Origin | Where | Stage | Since | Notes |
 |---|---|---|---|---|---|---|---|
-| *e.g. Tomato 1* | *Solanum lycopersicum* | *e.g. a pink beefsteak* | *seed / cutting / division / bought* | *container or propagation vessel* | *germinating / seedling / …* | *date* | |
+| *e.g. Tomato 1* | *Solanum lycopersicum* | *the cultivar* | *seed / cutting / division / bought* | *container or propagation vessel* | *germinating / seedling / …* | *date* | |
 
 **Planned / wishlist:** *plants you want later, and what they need (container, light, season)*
 

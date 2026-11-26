@@ -1,6 +1,6 @@
 # Versioning, changelog and "What's new" (MJ)
 
-Status: approved and built (2026-11-24). Roadmap row MJ (`docs/spec/05-roadmap.md`).
+> **Status:** Built · 2026-11-24 · milestone MJ · Historical record: code and docs/spec are the source of truth.
 
 ## Why
 
@@ -53,7 +53,7 @@ Root `CHANGELOG.md`, in this exact shape:
 
 - Leaving with a key you haven't copied now asks first.
 
-## 0.1.0 — 2026-11-25
+## 0.1.0 — 2026-11-24
 
 - Plants, rooms, systems and propagation, with care tasks, reminders and notifications.
 ```

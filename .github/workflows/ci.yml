@@ -26,6 +26,8 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
       - run: pnpm -r typecheck
+      # The production build (vite + PWA, tsconfig.build) isn't covered by typecheck or tests.
+      - run: pnpm -r build
       - run: pnpm audit --audit-level=high
       # Docker is available on ubuntu-latest for testcontainers (server tests).
       - run: pnpm -r test

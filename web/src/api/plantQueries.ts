@@ -113,8 +113,6 @@ export const useAddHealthIssue = (id: string) =>
     "/health-issues",
     "POST",
   );
-export const useAddHealthScore = (id: string) =>
-  useLog<{ score: number; at?: string }, { id: string }>(id, "/health-scores", "POST");
 export const useSetStage = (id: string) =>
   useLog<{ stage: SpeciesStage; at?: string }, PlantView>(id, "/stage", "POST");
 export const usePatchPlant = (id: string) => useLog<PlantPatch, PlantView>(id, "", "PATCH");

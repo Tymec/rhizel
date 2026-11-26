@@ -31,7 +31,7 @@ Routines and procedures for a running DWC. Once the nodes and server run, most "
 Doses: follow the nutrient label per litre, then fine-tune to the EC target in the plant's species profile (app). Write down **ml per 10 L** for each stage. After a few batches you'll know them by heart.
 
 ## pH adjustment
-- Target **5.8–6.2** for most crops. Some prefer slightly lower (e.g. strawberries ~5.6–6.0); check the species profile.
+- Target **5.8–6.2** for most crops. Some go slightly lower (e.g. strawberries 5.5–6.2); check the species profile.
 - pH-down is strong. Start with **~0.5 ml per 20 L**, stir, wait 10–15 min, measure, repeat.
 - A slow upward drift of 0.1–0.3 a day in DWC is normal; it's the plant eating. Correct when the pH leaves the range, not every day to the exact decimal.
 - **Fast swings** (> 0.5 a day) mean too little buffer: a reservoir too small for the plant, or root problems.
@@ -91,14 +91,14 @@ No bottom hole is needed. A **siphon** pulls the water up through the lid's 25 m
 - Typical maintenance targets are low single-digit ppm. HOCl breaks down quickly in a reservoir with organics, so it's re-dosed every few days and after every change.
 - **Never mix HOCl concentrate with pH-down.** Dose them at least 15 min apart, at different spots.
 - HOCl kills beneficial microbes too. Don't combine it with "beneficial bacteria" products.
-- Log every dose (later: the UI's "sterilize" entry and the "days since" chip).
+- Log every dose: a care entry on the system (e.g. **Clean**) with your HOCl from the Shelf under **What you used**, or the product and ml in the note (a dedicated entry comes with the doser, M9).
 
 ## Calibration (pens & probes)
 1. Rinse the probe with distilled or RO water and dab it (don't rub).
 2. **pH:** buffer 6.86 (or 7.00) first, then 4.01. Rinse between them.
 3. **EC:** 1.413 mS/cm standard at ~25 °C.
 4. Store pH probes **wet, in KCl storage solution**. Never in distilled water, never dry.
-5. Node probes: use the calibration wizard in the web UI. It records the date and the slope, and reminds you after 21 days.
+5. Node probes: the calibration wizard in the app (M5) records the date and the slope, and reminds you after 21 days. Until then, log a **Calibrate probes** care entry.
 
 ## Air system
 - Air stones clog with biofilm and minerals, so the bubbles get smaller and the boil weaker. Soak them in HOCl or diluted citric acid, or replace them (cheap).

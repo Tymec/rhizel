@@ -54,10 +54,10 @@ describe("backup config", () => {
       ...valid,
       MQTT_URL: "mqtt://mosquitto:1883",
       MQTT_ADMIN_PASSWORD: "pw",
-      NODE_MQTT_HOST: "192.168.20.5",
+      NODE_MQTT_HOST: "192.0.2.10",
       NODE_MQTT_PORT: "8883",
     });
-    expect(c.mqtt).toMatchObject({ nodeHost: "192.168.20.5", nodePort: 8883 });
+    expect(c.mqtt).toMatchObject({ nodeHost: "192.0.2.10", nodePort: 8883 });
     expect(() =>
       loadConfig({ ...valid, MQTT_URL: "mqtt://m:1883", MQTT_ADMIN_PASSWORD: "pw", NODE_MQTT_HOST: "a:b" }),
     ).toThrow(/NODE_MQTT_HOST/);

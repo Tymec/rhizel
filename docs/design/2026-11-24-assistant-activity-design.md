@@ -1,6 +1,7 @@
 # MB — Assistant (MCP) + activity log (design)
 
-> Status: **Approved** (2026-11-24) after a builder check. Mockups: Design canvas "Rhizel — Assistants & Activity". Milestone **MB** in [05-roadmap](../spec/05-roadmap.md).
+> **Status:** Built · 2026-11-24 · milestone MB · Historical record: code and docs/spec are the source of truth.
+> Approved 2026-11-24 after a builder check, with mockups (Design canvas "Rhizel — Assistants & Activity").
 > Built as two plans, in order: **MB-1 activity log**, then **MB-2 keys + Assistants + MCP**.
 
 ## 1. Intent
@@ -231,7 +232,7 @@ into a time.
 | `create_species` | A user species when none fits (Claude asks the grower about targets first) | `createSpecies` |
 | `update_plant` | Name, cultivar, species, acquired date, parent plant | `patchPlant` |
 | `open_health_issue` / `resolve_health_issue` | A health issue on a plant | `addHealthIssue` / `resolveIssue` |
-
+| `update_health_issue` | Correct an issue's name, kind, severity, note or start | `patchHealthIssue` |
 | `add_care_rule` / `update_care_rule` | Repeating reminders on a plant, system or vessel; change the interval or turn one off | `createRule` / `patchRule` |
 | `skip_task` | Skip a task this time | `skipTask` |
 | `add_treatment` / `log_health_score` | A treatment on an open issue; an overall 1–5 score | `addTreatment` / `addHealthScore` |
@@ -263,7 +264,7 @@ be changed"), so Claude can explain them.
 the water-safety spec (`docs/spec/06-water-safety.md`), the build template (`docs/build-template.md`) and the
 glossary (07 §0). The Dockerfile copies them; a test checks every listed resource exists in the built image layout.
 
-**Prompts** (Claude Code shows them as `/mcp__hydro__<name>`):
+**Prompts** (Claude Code shows them as `/mcp__rhizel__<name>`):
 - `new_system`: asks what the system is and where, checks the container against the build template and the
   safety rules (tray size, fill line, trays on the rack), creates it, then starts the leak test: explains the 48 h
   paper-towel test (WS-VER-01) and adds a reminder for when it's due.

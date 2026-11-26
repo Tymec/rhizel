@@ -11,11 +11,16 @@
 deploy/.env
 deploy/backups
 docs
-# Only the docs the MCP endpoint serves (server/src/mcp/resources.ts); never docs/local.
+# Only the docs the MCP endpoint serves (server/src/mcp/resources.ts), nothing else under docs/.
 !docs/grow
 !docs/build-template.md
 !docs/spec/06-water-safety.md
 !docs/spec/07-system-model.md
 hardware
-firmware
+notes
 *.log
+# Local tooling: other worktrees, assistant settings and private instruction files.
+.worktrees
+.claude
+*.local.md
+GEMINI.md

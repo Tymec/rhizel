@@ -1,6 +1,6 @@
 # Offline queue (MC)
 
-Status: draft (2026-11-25). Roadmap row MC (`docs/spec/05-roadmap.md`).
+> **Status:** Built · 2026-11-25 · milestone MC · Historical record: code and docs/spec are the source of truth.
 
 ## Why
 
