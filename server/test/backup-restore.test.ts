@@ -206,6 +206,21 @@ describe("restore", () => {
     await expect(restore(dst, file)).rejects.toThrow("This isn't a Rhizel backup.");
   });
 
+  it("a backup without a wishes key restores with no wishes", async () => {
+    const old = await makeTestApp({ species: true });
+    try {
+      const file = await variant("no-wishes.tar.gz", (d) => {
+        delete (d.tables as Record<string, unknown>).wishes;
+      });
+      await restore(old, file);
+      const data = await collectData(old.db);
+      expect(data.wishes).toEqual([]);
+      expect(data.plants!.length).toBeGreaterThan(0);
+    } finally {
+      await old.close();
+    }
+  });
+
   it("a data part too big to read at once is refused plainly", async () => {
     const scratch = await mkdtemp(join(tmpdir(), "rhizel-cap-"));
     await expect(readBackup(archive, scratch, { maxDataBytes: 100 })).rejects.toThrow(
