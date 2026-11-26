@@ -11,7 +11,7 @@
 
 **Rhizel** is a self-hosted web app for managing indoor plants: hydroponic systems, soil pots, water culture, and propagation. It is single-user and LAN-only, meant to run on a small `amd64` home server behind your own reverse proxy (with a VPN for remote access), with no cloud services or accounts.
 
-The web app is built and in daily use. Custom ESP32 sensor nodes come next, followed by MQTT telemetry and water-moving addons. If you are planning a physical grow setup, start with the [grow guides](docs/grow/README.md) or the [build template](docs/build-template.md).
+The web app is built and in daily use, and the MQTT node protocol runs end to end with simulated nodes. Custom ESP32 sensor nodes come next, then water-moving addons. If you are planning a physical grow setup, start with the [grow guides](docs/grow/README.md) or the [build template](docs/build-template.md).
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/preview-dark.svg" />
@@ -25,6 +25,8 @@ The web app is built and in daily use. Custom ESP32 sensor nodes come next, foll
 - **Plants & propagation** — Per-plant timelines from seed batch or cutting through stages, moves, health issues, photos, and harvests, with built-in and custom species profiles. A seed stash keeps your packets: what's left, how well each came up, and which to sow soon.
 - **Care & notifications** — Care schedules (including watering intervals learned from history) and manual pH, EC, and temperature readings that create follow-up tasks when values drift. Sends a daily digest via web push or [Apprise](https://github.com/caronc/apprise) with quiet hours, plus an optional external heartbeat check.
 - **Offline PWA & backups** — Installable PWA that stays readable offline and queues logs, tasks, and photos until you reconnect. Automatic nightly backups (database and photos) with in-app restore.
+- **Gear & wishlist** — Equipment per room (watts, hours a day, what it serves), a shelf of nutrients and other products with roughly how much is left and what went into each system, and a wishlist of plants and seeds to get.
+- **Nodes (simulated for now)** — Pair a sensor node from Settings › Nodes, attach it to a system and see its readings next to the ones you log. Developer mode adds simulated nodes and test systems until the hardware exists.
 - **Assistants (`/mcp`) & activity log** — Built-in MCP server with scoped, revocable keys so an assistant (e.g. Claude Code) can check what's due, log care, or create records. Safety-critical and destructive actions (like leak tests or deleting records) require explicit confirmation, and every change is recorded in an append-only activity log.
 
 ## Hardware & water safety
@@ -35,42 +37,33 @@ The web app is built and in daily use. Custom ESP32 sensor nodes come next, foll
   <img alt="Rhizel overview: home server app today, modular ESP32 hardware and wired safety bus next" src="docs/assets/architecture-dark.svg" width="100%" />
 </picture>
 
-Planned hardware is designed around modular ESP32 nodes over MQTT. Nodes will describe their own capabilities so the server discovers them without hard-coding node types.
+The hardware is designed around modular ESP32 nodes over MQTT. The protocol is built: nodes describe their own capabilities, so the server discovers them without hard-coding node types. The boards themselves are still planned.
 
 Because the setup lives inside a home, [**06-water-safety.md**](docs/spec/06-water-safety.md) overrides every other spec in this repo. Containment trays, local firmware caps, and a wired `< 100 ms` fail-safe safety bus stop pumps even when Wi-Fi, MQTT, or the server is down. The network can only make the system more conservative, never less.
 
 ## Roadmap
 
-Full milestone details and open questions are in [docs/spec/05-roadmap.md](docs/spec/05-roadmap.md).
+- **Done:** the plant app, assistants and the activity log, versioning, backups and the offline queue, the seed stash, the node protocol (with simulated nodes), the wishlist and gear.
+- **Next:** costs, then nodes in the app, pot nodes, the API with plugins and Home Assistant, and a 3D view: that's **v0.9.0**. **v1.0.0** comes once real ESP32 nodes and the wired safety bus work.
+- **Later:** water-moving addons (auto top-off, tower, NFT, RDWC, doser, drain/refill exchanger).
 
-| Area | Scope | Status |
-|---|---|---|
-| **Plant app** | Rooms, racks, systems, plants, propagation, species, care schedules, web push & Apprise | Done |
-| **Assistants & audit** | Append-only activity log, scoped assistant keys, built-in `/mcp` endpoint | Done |
-| **Versioning, backups & offline** | Release notes & changelog, nightly backup & restore, offline PWA queue | Done |
-| **Seed stash** | Seed packets linked to batches, remaining counts, germination rates, sow-soon hints | Done |
-| **Node protocol** | MQTT protocol v1, broker, pairing, readings on their system, simulated nodes | Done |
-| **ESP32 nodes** | Unit & rack nodes, wired safety bus, pot nodes, node setup & alerts in the app | Next |
-| **Costs & energy** | Per-plant and per-harvest spend, metered or estimated equipment power | Planned |
-| **API, plugins & 3D** | Keyed REST API, external plugins, Home Assistant MQTT bridge, 3D view plugin | Planned |
-| **Water-moving addons** | Auto top-off, circulating systems (tower, NFT, RDWC), volume sensing, 6-channel doser, drain/refill exchanger | Planned |
-| **Wishlist** | Plants and seeds you'd like to get, with a "from" month, and one tap to add it as a packet or plant | Done |
+Every milestone, its status and the open questions: [docs/spec/05-roadmap.md](docs/spec/05-roadmap.md).
 
 ## Running it
 
 ### Docker Compose
 
-Two containers (`db` running TimescaleDB and `server` serving the API and web UI) targeting `linux/amd64`, behind your own TLS-terminating reverse proxy. Idle memory is well under 200 MB (budget ~1.5 GB).
+Two containers (`db` running TimescaleDB and `server` serving the API and web UI), plus optional `apprise` (notifications) and `mosquitto` (sensor nodes), targeting `linux/amd64`, behind your own TLS-terminating reverse proxy. Compose runs the published image `ghcr.io/tymec/rhizel` (pin a minor with `RHIZEL_TAG`, e.g. `0.2`) or builds this clone. Idle memory is well under 200 MB (budget ~1.5 GB).
 
 ```sh
 cd deploy
 cp .env.example .env
 # Set POSTGRES_PASSWORD, SESSION_SECRET, APP_PASSWORD_HASH, PUBLIC_BASE_URL, and TZ
-docker compose up -d --build
-curl -fsS http://127.0.0.1:8080/api/health   # → {"ok":true}
+docker compose up -d
+curl -fsS http://127.0.0.1:8080/api/health   # → {"ok":true,"mqtt":"off"}
 ```
 
-See [**deploy/README.md**](deploy/README.md) for password hashing, reverse proxy headers (including `/mcp`), notifications, backups, and upgrades.
+See [**deploy/README.md**](deploy/README.md) for the published image and building from source, password hashing, reverse proxy headers (including `/mcp`), notifications, nodes and the MQTT broker, backups, and upgrades.
 
 ### Development
 
@@ -82,6 +75,8 @@ cp .env.example .env          # set APP_PASSWORD_HASH (see deploy/README.md)
 pnpm dev                      # Fastify API (:8080) + Vite web UI (http://localhost:5173)
 ```
 
+For nodes, `pnpm dev:mqtt` starts a local broker; uncomment the MQTT lines in `.env`, turn on developer mode and add simulated nodes. `pnpm sim --help` drives them (faults, offline nodes, scenarios) with an assistant key that has the dev scope.
+
 Run `pnpm lint`, `pnpm -r typecheck`, and `pnpm -r test` before committing (server tests use Testcontainers and require Docker).
 
 **Releases & changelog:** Releases are `vX.Y.Z` tags, and the app displays [`CHANGELOG.md`](CHANGELOG.md) directly (its format is checked by a test). Add one plain line under `Coming next` for each user-visible change; `mise exec -- scripts/release.sh X.Y.Z` cuts the version, tags, pushes, and creates the GitHub release.
@@ -91,10 +86,10 @@ Run `pnpm lint`, `pnpm -r typecheck`, and `pnpm -r test` before committing (serv
 | Layer | Tools |
 |---|---|
 | **Frontend** | React, TypeScript, Vite, TanStack Query |
-| **Backend** | Fastify, TypeScript, Drizzle ORM, Zod, `@modelcontextprotocol/sdk` |
-| **Data & deploy** | PostgreSQL 16 + TimescaleDB, distroless Node 22 Docker image, optional Apprise |
+| **Backend** | Fastify, TypeScript, Drizzle ORM, Zod, MQTT.js, `@modelcontextprotocol/sdk` |
+| **Data & deploy** | PostgreSQL 16 + TimescaleDB, distroless Node 22 Docker image, optional Apprise and Mosquitto (MQTT) |
 | **Tooling** | pnpm monorepo (`packages/shared`, `packages/protocol`, `server`, `web`), Biome, Vitest, Testcontainers, mise |
-| **Hardware (planned)** | ESP32 (PlatformIO), Mosquitto (MQTT) |
+| **Hardware (planned)** | ESP32-S3 nodes (firmware lives outside this repo) |
 
 ## Docs
 
@@ -126,9 +121,11 @@ Run `pnpm lint`, `pnpm -r typecheck`, and `pnpm -r test` before committing (serv
 - [Versioning & changelog](docs/design/2026-11-24-versioning-design.md)
 - [Backup & restore](docs/design/2026-11-25-backup-restore-design.md)
 - [Offline queue](docs/design/2026-11-25-offline-queue-design.md)
+- [Node protocol](docs/design/2026-11-25-protocol-design.md)
 - [Seed stash](docs/design/2026-11-25-seed-stash-design.md)
 - [Wishlist](docs/design/2026-11-26-wishlist-design.md)
 - [Developer feedback](docs/design/2026-11-26-feedback-design.md)
+- [Gear](docs/design/2026-11-26-gear-design.md)
 
 </details>
 
