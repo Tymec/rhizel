@@ -87,6 +87,14 @@ export type ProductInput = z.infer<typeof ProductInputSchema>;
 export const ProductPatchSchema = ProductInputSchema.partial();
 export type ProductPatch = z.infer<typeof ProductPatchSchema>;
 
+export const ProductQuerySchema = z.object({ include_archived: z.enum(["true"]).optional() });
+
+export const PRODUCT_MESSAGES = {
+  unitLocked: "This product has been used; its unit can't change between ml, g and pcs",
+  hasUses: "This product has been used; archive it instead",
+  noProduct: "No such product",
+} as const;
+
 /** Opening a new container: size defaults to the last one, the day to today. */
 export const ContainerInputSchema = z.object({
   size: z.number().positive().max(100000).optional(),
