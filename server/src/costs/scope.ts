@@ -151,7 +151,7 @@ export async function scopeMoney(
   opts: { locale?: string } = {},
 ): Promise<ScopeMoney> {
   await assertExists(db, scope);
-  const { tz, currency } = await moneyContext(db, config);
+  const { tz, currency } = await moneyContext(db, config, opts.locale);
   const monthFrom = rangeFor("this_month", today).from!;
   const { occ, atoms } = await lifetimeAtoms(db, tz, today);
   const same = (l: { type: string; id: string | null }) => l.type === scope.type && l.id === scope.id;
@@ -224,6 +224,8 @@ export async function scopeMoney(
 /**
  * What each care log's and treatment's priced uses cost at one scope: on a plant's timeline, what reached the
  * plant; on a system's or vessel's, what landed on it. A log with no priced uses has no entry.
+ *
+ * Caching point: every timeline load runs this full lifetime pass; cache `lifetimeAtoms` here if it gets slow.
  */
 export async function logCosts(
   db: Executor,

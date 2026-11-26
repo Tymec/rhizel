@@ -1,5 +1,7 @@
+import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { costSummary } from "../src/costs/summary.js";
+import { purchase, purchaseLine, purchaseShare, setting } from "../src/db/schema.js";
 import { buildFixture, type Fixture, NOW } from "./costsFixture.js";
 import { makeTestApp, type TestApp } from "./helpers.js";
 
@@ -15,7 +17,7 @@ afterAll(() => t?.close());
 
 describe("costSummary", () => {
   it("the mockup month: spent = bought + electricity, value grown", async () => {
-    const s = await costSummary(t.db, t.app.config, MONTH, NOW);
+    const s = await costSummary(t.db, t.app.config, MONTH, { now: NOW });
     expect(s).toMatchObject({
       from: "2026-11-01",
       to: "2026-11-26",
@@ -32,7 +34,7 @@ describe("costSummary", () => {
   });
 
   it("where it went, by kind, in amount order", async () => {
-    const s = await costSummary(t.db, t.app.config, MONTH, NOW);
+    const s = await costSummary(t.db, t.app.config, MONTH, { now: NOW });
     expect(s.by_kind).toEqual([
       { kind: "shelf", minor: 25139 },
       { kind: "other", minor: 11301 },
@@ -42,7 +44,7 @@ describe("costSummary", () => {
   });
 
   it("by room: shares on their targets' rooms, electricity on the equipment's, the rest on No room; sums to spent", async () => {
-    const s = await costSummary(t.db, t.app.config, MONTH, NOW);
+    const s = await costSummary(t.db, t.app.config, MONTH, { now: NOW });
     expect(s.by_room).toEqual([
       { room_id: null, name: "No room", minor: 25139 + 3297 },
       { room_id: f.grow, name: "Grow tent", minor: 4800 + 1101 + 4439 },
@@ -52,7 +54,7 @@ describe("costSummary", () => {
   });
 
   it("electricity per equipment, and what isn't counted", async () => {
-    const s = await costSummary(t.db, t.app.config, MONTH, NOW);
+    const s = await costSummary(t.db, t.app.config, MONTH, { now: NOW });
     expect(s.electricity).toEqual([
       {
         equipment_id: f.bar,
@@ -72,7 +74,7 @@ describe("costSummary", () => {
   });
 
   it("a month with nothing in it: zeros, empty lists, the kWh price in force", async () => {
-    const s = await costSummary(t.db, t.app.config, { from: "2026-10-01", to: "2026-10-31" }, NOW);
+    const s = await costSummary(t.db, t.app.config, { from: "2026-10-01", to: "2026-10-31" }, { now: NOW });
     expect(s).toMatchObject({
       spent_minor: 0,
       bought_minor: 0,
@@ -89,9 +91,28 @@ describe("costSummary", () => {
   });
 
   it("before any kWh price: null price, no NaN", async () => {
-    const s = await costSummary(t.db, t.app.config, { from: "2026-08-01", to: "2026-08-31" }, NOW);
+    const s = await costSummary(t.db, t.app.config, { from: "2026-08-01", to: "2026-08-31" }, { now: NOW });
     expect(s.kwh_price).toBeNull();
     expect(Number.isFinite(s.spent_minor)).toBe(true);
+  });
+});
+
+describe("No room", () => {
+  it("a share on a room id with no room behind it folds into the one No room entry", async () => {
+    const [p] = await t.db.insert(purchase).values({ boughtOn: "2026-07-01" }).returning();
+    const [a, b] = await t.db
+      .insert(purchaseLine)
+      .values([
+        { purchaseId: p!.id, position: 0, what: "Ghost room thing", amountMinor: 500, splitMode: "even" },
+        { purchaseId: p!.id, position: 1, what: "General", amountMinor: 250 },
+      ])
+      .returning();
+    await t.db
+      .insert(purchaseShare)
+      .values({ lineId: a!.id, targetType: "room", targetId: crypto.randomUUID(), shareMinor: 500 });
+    expect(b).toBeDefined();
+    const s = await costSummary(t.db, t.app.config, { from: "2026-07-01", to: "2026-07-31" }, { now: NOW });
+    expect(s.by_room).toEqual([{ room_id: null, name: "No room", minor: 750 }]);
   });
 });
 
@@ -110,6 +131,32 @@ describe("GET /api/costs/summary", () => {
     expect(res.statusCode, res.body).toBe(200);
     expect(res.json().to >= "2026-11-26").toBe(true);
     expect((await get("?preset=last_month")).statusCode).toBe(200);
+  });
+
+  it("no currency set: the request's locale picks it", async () => {
+    await t.db.delete(setting).where(eq(setting.key, "currency"));
+    try {
+      const res = await t.app.inject({
+        method: "GET",
+        url: "/api/costs/summary?from=2026-11-01&to=2026-11-26",
+        headers: { cookie: t.cookie, "accept-language": "pl-PL,pl;q=0.9,en;q=0.8" },
+      });
+      expect(res.json().currency).toBe("PLN");
+      const card = await t.app.inject({
+        method: "GET",
+        url: `/api/costs/scope?type=plant&id=${f.monstera[0]}`,
+        headers: { cookie: t.cookie, "accept-language": "pl-PL" },
+      });
+      expect(card.json().badge.line).toContain("zł");
+      const gb = await t.app.inject({
+        method: "GET",
+        url: "/api/costs/summary?from=2026-11-01&to=2026-11-26",
+        headers: { cookie: t.cookie, "accept-language": "en-GB" },
+      });
+      expect(gb.json().currency).toBe("GBP");
+    } finally {
+      await t.db.insert(setting).values({ key: "currency", value: "PLN" });
+    }
   });
 
   it("a custom range without dates is a 400", async () => {

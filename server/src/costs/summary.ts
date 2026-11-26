@@ -83,8 +83,14 @@ export async function grownIn(db: Executor, tz: string, range: Range) {
  * where it went by kind and by room (both adding up to the spent total), electricity per equipment, value grown.
  * `now` fixes "today" (tests).
  */
-export async function costSummary(db: Db, config: Config, range: Range, now = new Date()): Promise<CostSummary> {
-  const { tz, currency } = await moneyContext(db, config);
+export async function costSummary(
+  db: Db,
+  config: Config,
+  range: Range,
+  opts: { now?: Date; locale?: string } = {},
+): Promise<CostSummary> {
+  const now = opts.now ?? new Date();
+  const { tz, currency } = await moneyContext(db, config, opts.locale);
   const today = todayIn(tz, now);
   const bought = and(
     range.from === null ? undefined : gte(purchase.boughtOn, range.from),
@@ -136,21 +142,23 @@ export async function costSummary(db: Db, config: Config, range: Range, now = ne
   const equipmentRoom = new Map(equipments.map((e) => [e.id, e.locationId]));
   const sharesOf = new Map<string, typeof shares>();
   for (const s of shares) sharesOf.set(s.lineId, [...(sharesOf.get(s.lineId) ?? []), s]);
+  const roomName = new Map(rooms.map((r) => [r.id, r.name]));
   const byRoom = new Map<string | null, number>();
+  // A room id with no room behind it (gone, or never one) counts on No room.
+  const addRoom = (id: string | null, v: number) => add(byRoom, id !== null && roomName.has(id) ? id : null, v);
   for (const l of lines) {
     const own = sharesOf.get(l.id) ?? [];
     if (own.length > 0) {
       for (const s of own)
-        add(byRoom, occ.roomOf({ type: s.targetType, id: s.targetId } as Landing, l.boughtOn), s.shareMinor);
+        addRoom(occ.roomOf({ type: s.targetType, id: s.targetId } as Landing, l.boughtOn), s.shareMinor);
       // Shares always add up to the line; anything left over stays roomless.
-      add(byRoom, null, l.amountMinor - sumOf(own.map((s) => s.shareMinor)));
-    } else if (l.linkType === "equipment" && l.linkId) add(byRoom, equipmentRoom.get(l.linkId) ?? null, l.amountMinor);
+      addRoom(null, l.amountMinor - sumOf(own.map((s) => s.shareMinor)));
+    } else if (l.linkType === "equipment" && l.linkId) addRoom(equipmentRoom.get(l.linkId) ?? null, l.amountMinor);
     else if (l.linkType === "plant" && l.linkId)
-      add(byRoom, occ.roomOf({ type: "plant", id: l.linkId }, l.boughtOn), l.amountMinor);
-    else add(byRoom, null, l.amountMinor);
+      addRoom(occ.roomOf({ type: "plant", id: l.linkId }, l.boughtOn), l.amountMinor);
+    else addRoom(null, l.amountMinor);
   }
-  for (const e of energy) add(byRoom, e.room_id, e.minor ?? 0);
-  const roomName = new Map(rooms.map((r) => [r.id, r.name]));
+  for (const e of energy) addRoom(e.room_id, e.minor ?? 0);
 
   // Electricity per equipment.
   type Row = Omit<CostSummary["electricity"][number], "minor"> & { minor: number; room_id: string };
@@ -194,7 +202,7 @@ export async function costSummary(db: Db, config: Config, range: Range, now = ne
     by_kind: rounded([...byKind], spent).map(([kind, minor]) => ({ kind, minor })),
     by_room: rounded([...byRoom], spent).map(([room_id, minor]) => ({
       room_id,
-      name: room_id === null ? "No room" : (roomName.get(room_id) ?? "No room"),
+      name: (room_id !== null && roomName.get(room_id)) || "No room",
       minor,
     })),
     electricity,

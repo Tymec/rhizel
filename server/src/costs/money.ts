@@ -16,12 +16,14 @@ export const sumOf = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
 
 /**
  * Fractional amounts rounded to whole minor units that add up to `total` exactly (largest remainder, ties by
- * order). For the parts of a total that was rounded once: `total` is the rounded sum of non-negative `xs`, so it is
- * never below the sum of their floors.
+ * order). For the parts of a total that was rounded once. Entries must be ≥ 0 and `total` at least the sum of their
+ * floors (true when it is the rounded sum of the entries); anything else throws.
  */
 export function apportion(xs: number[], total: number): number[] {
   const exact = xs.map(settle);
+  if (exact.some((x) => !(x >= 0))) throw new Error("apportion: entries must be zero or more");
   const out = exact.map(Math.floor);
+  if (total < sumOf(out)) throw new Error("apportion: the total is below the sum of the whole parts");
   const order = exact.map((x, i) => ({ i, frac: x - Math.floor(x) })).sort((a, b) => b.frac - a.frac || a.i - b.i);
   let left = total - sumOf(out);
   for (let k = 0; left > 0 && order.length; k = (k + 1) % order.length, left--) {
@@ -31,12 +33,19 @@ export function apportion(xs: number[], total: number): number[] {
   return out;
 }
 
-/** The grower's zone and currency (the server locale's when none is set yet). */
-export async function moneyContext(db: Executor, config: Config): Promise<{ tz: string; currency: string }> {
+/**
+ * The grower's zone and currency. With no currency set yet: the request's locale's (`locale`, from
+ * Accept-Language), else the server process's.
+ */
+export async function moneyContext(
+  db: Executor,
+  config: Config,
+  locale?: string,
+): Promise<{ tz: string; currency: string }> {
   const s = await getSettings(db, config);
   return {
     tz: s.timezone,
-    currency: s.currency ?? currencyForLocale(Intl.DateTimeFormat().resolvedOptions().locale),
+    currency: s.currency ?? currencyForLocale(locale ?? Intl.DateTimeFormat().resolvedOptions().locale),
   };
 }
 
@@ -45,13 +54,13 @@ export function formatMoney(minor: number, currency: string, locale: string): st
   return new Intl.NumberFormat(locale, { style: "currency", currency }).format(minor / 100);
 }
 
-/** A first `Accept-Language` tag the runtime knows, else English. */
-export function localeFrom(header: string | undefined): string {
+/** A first `Accept-Language` tag the runtime knows; undefined when none. */
+export function localeFrom(header: string | undefined): string | undefined {
   const tag = header?.split(",")[0]?.split(";")[0]?.trim();
   try {
     if (tag && Intl.NumberFormat.supportedLocalesOf([tag]).length > 0) return tag;
   } catch {
     // A malformed tag.
   }
-  return "en";
+  return undefined;
 }

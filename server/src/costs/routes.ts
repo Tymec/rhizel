@@ -64,7 +64,9 @@ export const costsRoutes: FastifyPluginAsyncZod = async (app) => {
     listPurchases(db, rangeOf(req.query, await today(), "all")),
   );
   app.get("/api/costs/summary", { schema: { querystring: CostRangeQuery } }, async (req) =>
-    costSummary(db, app.config, rangeOf(req.query, await today(), "this_month")),
+    costSummary(db, app.config, rangeOf(req.query, await today(), "this_month"), {
+      locale: localeFrom(req.headers["accept-language"]),
+    }),
   );
   app.get("/api/costs/scope", { schema: { querystring: ScopeQuery } }, async (req) =>
     scopeMoney(db, app.config, req.query, await today(), { locale: localeFrom(req.headers["accept-language"]) }),
