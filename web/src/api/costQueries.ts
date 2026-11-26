@@ -72,10 +72,12 @@ export const usePurchase = (id: string) =>
   });
 
 /** A purchase change refetches the lists and ["prices"] (what the packet, equipment and plant Price fields read), then the money totals. */
-function useChangePurchases<I, O>(fn: (input: I) => Promise<O>) {
+function useChangePurchases<I, O>(fn: (input: I) => Promise<O>, onError?: (err: Error) => void) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: fn,
+    // On the mutation itself, so it fires even after the sheet that started it has closed.
+    onError,
     onSettled: () => {
       void qc.invalidateQueries({ queryKey: ["purchases"] });
       void qc.invalidateQueries({ queryKey: ["prices"] });
@@ -100,14 +102,17 @@ export const usePrice = (link: PriceLink) =>
     enabled: link.id !== "",
   });
 /** `amount_minor: null` removes the price. */
-export const useSetPrice = (link: PriceLink) =>
-  useChangePurchases((p: PriceInput) =>
-    apiFetch<{ line: unknown }>(`/api/prices/${link.type}/${link.id}`, { method: "PUT", json: p }),
+export const useSetPrice = (link: PriceLink, onError?: (err: Error) => void) =>
+  useChangePurchases(
+    (p: PriceInput) => apiFetch<{ line: unknown }>(`/api/prices/${link.type}/${link.id}`, { method: "PUT", json: p }),
+    onError,
   );
 /** The price of something just created (its id is known only after saving it). */
-export const useSetPriceOf = () =>
-  useChangePurchases(({ link, ...p }: PriceInput & { link: PriceLink }) =>
-    apiFetch<{ line: unknown }>(`/api/prices/${link.type}/${link.id}`, { method: "PUT", json: p }),
+export const useSetPriceOf = (onError?: (err: Error) => void) =>
+  useChangePurchases(
+    ({ link, ...p }: PriceInput & { link: PriceLink }) =>
+      apiFetch<{ line: unknown }>(`/api/prices/${link.type}/${link.id}`, { method: "PUT", json: p }),
+    onError,
   );
 export const useUnopened = (productId: string) =>
   useQuery({

@@ -17,7 +17,7 @@ import {
 import { useLocations, usePlants, useRacks, useSystems, useVessels } from "../../api/queries";
 import { strings } from "../../strings";
 import { useToday } from "../care/careWords";
-import { NewPriceField, PriceField, priceOk, useSaveNewPrice } from "../costs/PriceField";
+import { PriceBox, priceOk, useEditPrice, useSaveNewPrice } from "../costs/PriceField";
 import { DateField } from "../DateField";
 import { NumberField, num, SelectField, str, TextArea, TextField } from "../fields";
 import { errorText, SaveForm } from "../SaveForm";
@@ -39,7 +39,7 @@ type Values = {
   rack: string;
   since: string;
   notes: string;
-  /** A new one's price, put after it is saved (an existing one's field saves itself). */
+  /** A new one's price, put after it is saved (an existing one's is useEditPrice's). */
   price: string;
 };
 
@@ -139,13 +139,14 @@ function EquipmentForm({
   const create = useCreateEquipment();
   const patch = usePatchEquipment(equipment?.id ?? "");
   const savePrice = useSaveNewPrice();
+  const editPrice = useEditPrice({ type: "equipment", id: equipment?.id ?? "" });
   const today = useToday();
   const initial = fromEquipment(today, locationId, equipment, preServe);
   return (
     <SaveForm
       initial={initial}
       submitLabel={S.save}
-      canSubmit={valid}
+      canSubmit={(v) => valid(v) && (!equipment || editPrice.ok)}
       onSaved={onDone}
       onSave={async (v) => {
         const serves = v.serves.map(unkey);
@@ -186,9 +187,13 @@ function EquipmentForm({
           ...(v.since !== initial.since ? { in_use_since: v.since } : {}),
           ...(v.notes.trim() !== initial.notes.trim() ? { notes: v.notes.trim() } : {}),
         };
-        return patch.mutateAsync(body);
+        const saved = await patch.mutateAsync(body);
+        await editPrice.save();
+        return saved;
       }}
-      render={(v, set) => <Fields v={v} set={set} equipment={equipment} today={today} initial={initial} />}
+      render={(v, set) => (
+        <Fields v={v} set={set} equipment={equipment} today={today} initial={initial} editPrice={editPrice} />
+      )}
     />
   );
 }
@@ -200,12 +205,14 @@ function Fields({
   equipment,
   today,
   initial,
+  editPrice,
 }: {
   v: Values;
   set: (v: Values) => void;
   equipment?: EquipmentView;
   today: string;
   initial: Values;
+  editPrice: { text: string; setText: (v: string) => void };
 }) {
   const rooms = useLocations();
   const racks = useRacks(v.room);
@@ -290,9 +297,9 @@ function Fields({
       )}
       <DateField label={S.since} value={v.since} today={today} onChange={(since) => set({ ...v, since })} />
       {equipment ? (
-        <PriceField link={{ type: "equipment", id: equipment.id }} />
+        <PriceBox value={editPrice.text} onChange={editPrice.setText} />
       ) : (
-        <NewPriceField value={v.price} onChange={(price) => set({ ...v, price })} />
+        <PriceBox value={v.price} onChange={(price) => set({ ...v, price })} />
       )}
       <details className="gear-fold">
         <summary>{v.power === "fixed" ? S.powerFixed : S.powerNone}</summary>

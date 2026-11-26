@@ -9,7 +9,7 @@ import {
   type Species,
   SpeciesSchema,
 } from "@rhizel/shared";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 import { useDeleteMarketPrice, useMarketPrices, useSetMarketPrice } from "../api/costQueries";
 import { type SpeciesView, useSaveSpecies, useSpecies, useSpeciesList } from "../api/queries";
@@ -139,6 +139,8 @@ export function SpeciesDetail() {
 
 const K = strings.costs.market;
 const box = (v: number | null | undefined) => (v == null ? "" : unitPriceInput(v));
+const parse = (t: string) => (t.trim() === "" ? null : (parseUnitPrice(t) ?? undefined));
+const bad = (v: number | null | undefined) => v === undefined || (v !== null && v > 100000);
 
 /**
  * The species' average market price, which values its harvests. A change saves on blur as a new price from today;
@@ -153,39 +155,40 @@ function MarketPriceCard({ speciesId, name }: { speciesId: string; name: string 
   const currency = useCurrency();
   const rows = prices.data ?? [];
   const now = rows[0];
-  const [kg, setKg] = useState("");
-  const [piece, setPiece] = useState("");
-  const touched = useRef(false);
+  const savedKg = now?.per_kg ?? null;
+  const savedPiece = now?.per_piece ?? null;
+  // Each box: null while untouched (it shows the saved price), else what the grower typed.
+  const [kgTyped, setKgTyped] = useState<string | null>(null);
+  const [pieceTyped, setPieceTyped] = useState<string | null>(null);
+  // A box goes back to showing the saved price only once that price is what it holds, so a refetch after saving
+  // one box never wipes what is being typed in the other.
   useEffect(() => {
-    if (touched.current) return;
-    setKg(box(now?.per_kg));
-    setPiece(box(now?.per_piece));
-  }, [now?.per_kg, now?.per_piece]);
-  const parse = (t: string) => (t.trim() === "" ? null : (parseUnitPrice(t) ?? undefined));
+    setKgTyped((t) => (t !== null && parse(t) === savedKg ? null : t));
+  }, [savedKg]);
+  useEffect(() => {
+    setPieceTyped((t) => (t !== null && parse(t) === savedPiece ? null : t));
+  }, [savedPiece]);
+  const kg = kgTyped ?? box(savedKg);
+  const piece = pieceTyped ?? box(savedPiece);
   const kgValue = parse(kg);
   const pieceValue = parse(piece);
-  const bad = (v: number | null | undefined) => v === undefined || (v !== null && v > 100000);
-  const done = { onSuccess: () => (touched.current = false), onError: () => toast.show(strings.costs.price.notSaved) };
+  const done = { onError: () => toast.show(strings.costs.price.notSaved) };
   const save = () => {
-    if (!prices.data || bad(kgValue) || bad(pieceValue)) return;
-    const k = kgValue ?? null;
-    const p = pieceValue ?? null;
-    if (k === (now?.per_kg ?? null) && p === (now?.per_piece ?? null)) return;
+    if (!prices.data || set.isPending || del.isPending) return;
+    // A box that doesn't hold a price yet (half-typed) keeps the saved one.
+    const k = bad(kgValue) ? savedKg : (kgValue ?? null);
+    const p = bad(pieceValue) ? savedPiece : (pieceValue ?? null);
+    if (k === savedKg && p === savedPiece) return;
     if (k === null && p === null) {
       // There is no "no price from today": only a price set today can be taken back.
       if (now?.from_on === today) del.mutate(now.id, done);
       else {
-        touched.current = false;
-        setKg(box(now?.per_kg));
-        setPiece(box(now?.per_piece));
+        setKgTyped(null);
+        setPieceTyped(null);
       }
       return;
     }
     set.mutate({ from_on: today, ...(k !== null ? { per_kg: k } : {}), ...(p !== null ? { per_piece: p } : {}) }, done);
-  };
-  const edit = (setter: (v: string) => void) => (v: string) => {
-    touched.current = true;
-    setter(v);
   };
   const unit = (v: number | null, of: (s: string) => string) => (v == null ? null : of(formatUnitPrice(v, currency)));
   return (
@@ -204,7 +207,7 @@ function MarketPriceCard({ speciesId, name }: { speciesId: string; name: string 
           value={kg}
           invalid={bad(kgValue)}
           hint={bad(kgValue) ? strings.costs.price.bad : undefined}
-          onChange={edit(setKg)}
+          onChange={setKgTyped}
           onBlur={save}
         />
         <TextField
@@ -215,7 +218,7 @@ function MarketPriceCard({ speciesId, name }: { speciesId: string; name: string 
           value={piece}
           invalid={bad(pieceValue)}
           hint={bad(pieceValue) ? strings.costs.price.bad : undefined}
-          onChange={edit(setPiece)}
+          onChange={setPieceTyped}
           onBlur={save}
         />
       </div>

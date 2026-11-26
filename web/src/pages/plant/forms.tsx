@@ -29,7 +29,7 @@ import {
 import { type SpeciesView, useSpeciesList } from "../../api/queries";
 import { useSingleFlight } from "../../api/singleFlight";
 import { useToday } from "../../components/care/careWords";
-import { PriceField } from "../../components/costs/PriceField";
+import { PriceBox, useEditPrice } from "../../components/costs/PriceField";
 import { DateField } from "../../components/DateField";
 import { NumberField, num, SelectField, str, TextArea, TextField } from "../../components/fields";
 import { UsageSection, type UseRow, useUsePrefill } from "../../components/gear/UsageSection";
@@ -347,6 +347,9 @@ export function DetailsForm({ p, onDone }: { p: PlantView; onDone: () => void })
   const list = useSpeciesList();
   const toast = useToast();
   const species = (list.data ?? []).filter((s) => s.id === p.species.id || s.stages.includes(p.stage.stage));
+  // Only a bought plant has a price.
+  const bought = p.origin === "bought";
+  const price = useEditPrice({ type: "plant", id: bought ? p.id : "" });
   return (
     <SaveForm
       initial={{
@@ -356,16 +359,18 @@ export function DetailsForm({ p, onDone }: { p: PlantView; onDone: () => void })
         parentId: p.parent?.id ?? "",
         acquired: p.acquired_at,
       }}
-      canSubmit={(d) => !!d.name.trim()}
-      onSave={(d) =>
-        patch.mutateAsync({
+      canSubmit={(d) => !!d.name.trim() && price.ok}
+      onSave={async (d) => {
+        const saved = await patch.mutateAsync({
           ...(d.name.trim() !== p.name && { name: d.name.trim() }),
           ...(d.speciesId !== p.species.id && { species_id: d.speciesId }),
           ...(d.cultivar.trim() !== (p.cultivar ?? "") && { cultivar: d.cultivar.trim() || null }),
           ...(d.parentId !== (p.parent?.id ?? "") && { parent_plant_id: d.parentId || null }),
           ...(d.acquired !== p.acquired_at && { acquired_at: d.acquired }),
-        })
-      }
+        });
+        if (bought) await price.save();
+        return saved;
+      }}
       onSaved={() => {
         toast.show(strings.plant.toasts.details);
         onDone();
@@ -399,7 +404,7 @@ export function DetailsForm({ p, onDone }: { p: PlantView; onDone: () => void })
             onChange={(acquired) => set({ ...d, acquired })}
           />
           <ParentPicker value={d.parentId} exclude={p.id} onChange={(parentId) => set({ ...d, parentId })} />
-          {p.origin === "bought" && <PriceField link={{ type: "plant", id: p.id }} />}
+          {bought && <PriceBox value={price.text} onChange={price.setText} />}
         </>
       )}
     />

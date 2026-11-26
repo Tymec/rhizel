@@ -13,7 +13,7 @@ import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
 import { type SpeciesView, useCreatePlant, useSpeciesList } from "../api/queries";
 import { useWish, wishIdFrom } from "../api/wishQueries";
 import { useToday } from "../components/care/careWords";
-import { NewPriceField, priceOk, useSaveNewPrice } from "../components/costs/PriceField";
+import { PriceBox, priceOk, useSaveNewPrice } from "../components/costs/PriceField";
 import { DateField } from "../components/DateField";
 import { SelectField, TextArea, TextField } from "../components/fields";
 import { PageTitle, Segmented, TopBar } from "../components/kit";
@@ -189,7 +189,7 @@ function AddPlantForm({ species, wish }: { species: SpeciesView[]; wish?: WishVi
                 options={PLANT_ORIGINS.map((o) => ({ value: o, label: strings.plants.origins[o] }))}
               />
             </div>
-            {d.origin === "bought" && <NewPriceField value={d.price} onChange={(price) => set({ ...d, price })} />}
+            {d.origin === "bought" && <PriceBox value={d.price} onChange={(price) => set({ ...d, price })} />}
             {fromParent(d.origin) && (
               <ParentPicker value={d.parentId} onChange={(parentId) => set({ ...d, parentId })} />
             )}

@@ -11,7 +11,7 @@ import { Settings } from "../src/pages/Settings";
 import { SpeciesDetail } from "../src/pages/Species";
 import { strings } from "../src/strings";
 import { EQUIPMENT_ID, equipment, harvest, PACKET_ID, PRODUCT_ID, packet, product, ROOM, species } from "./fixtures";
-import { mockApi, renderAt } from "./render";
+import { httpError, mockApi, renderAt } from "./render";
 
 const C = strings.costs;
 const plain = (s: string | null | undefined) => (s ?? "").replace(/\s/g, " ");
@@ -64,52 +64,127 @@ describe("Price field", () => {
     expect(calls.some((c) => c.method === "PUT")).toBe(false);
   });
 
-  it("an edited packet shows its price and clearing it puts null on blur", async () => {
+  it("an edited packet saves a cleared price as null with the form, and an untouched one not at all", async () => {
     const user = userEvent.setup();
+    const done = vi.fn();
     const calls = mockApi({
       "GET /api/settings": SETTINGS,
       "GET /api/species": species,
       [`GET /api/prices/packet/${PACKET_ID}`]: {
         price: { amount_minor: 1099, purchase_id: "p1", bought_on: "2026-11-02" },
       },
+      [`PATCH /api/packets/${PACKET_ID}`]: packet(),
       [`PUT /api/prices/packet/${PACKET_ID}`]: { line: null },
     });
-    renderAt(<PacketForm packet={packet() as never} onDone={() => {}} />, { path: "/", url: "/" });
+    renderAt(<PacketForm packet={packet() as never} onDone={done} />, { path: "/", url: "/" });
     const field = await screen.findByLabelText(C.price.label);
     await waitFor(() => expect(field).toHaveValue("10,99"));
-    // Blurring without a change saves nothing.
+    // Leaving the box alone saves no price, and blurring never does.
     fireEvent.blur(field);
+    await user.click(screen.getByRole("button", { name: strings.packets.save }));
+    await waitFor(() => expect(done).toHaveBeenCalledTimes(1));
+    expect(calls.some((c) => c.method === "PUT")).toBe(false);
     await user.clear(field);
     fireEvent.blur(field);
-    await waitFor(() => expect(sent(calls, "PUT", `/api/prices/packet/${PACKET_ID}`)).toBeDefined());
+    expect(calls.some((c) => c.method === "PUT")).toBe(false);
+    await user.click(screen.getByRole("button", { name: strings.packets.save }));
+    await waitFor(() => expect(done).toHaveBeenCalledTimes(2));
     expect(calls.filter((c) => c.method === "PUT")).toHaveLength(1);
     expect(sent(calls, "PUT", `/api/prices/packet/${PACKET_ID}`)!.body).toEqual({ amount_minor: null });
+    // The price goes after the packet's own changes.
+    const patch = calls.findIndex((c) => c.method === "PATCH");
+    expect(calls.findIndex((c) => c.method === "PUT")).toBeGreaterThan(patch);
   });
 
-  it("equipment being edited saves a typed price on blur", async () => {
+  it("equipment being edited: Enter in the Price box saves the price with the form", async () => {
     const user = userEvent.setup();
+    const done = vi.fn();
     const calls = mockApi({
       "GET /api/settings": SETTINGS,
       "GET /api/locations": [ROOM],
-      [`GET /api/locations/${ROOM.id}/racks`]: [],
+      "GET /api/racks": [],
       "GET /api/systems": [],
       "GET /api/vessels": [],
       "GET /api/plants": [],
       [`GET /api/prices/equipment/${EQUIPMENT_ID}`]: { price: null },
+      [`PATCH /api/equipment/${EQUIPMENT_ID}`]: equipment(),
       [`PUT /api/prices/equipment/${EQUIPMENT_ID}`]: { line: {} },
     });
-    renderAt(<EquipmentSheet open onClose={() => {}} locationId={ROOM.id} equipment={equipment() as never} />, {
+    renderAt(<EquipmentSheet open onClose={done} locationId={ROOM.id} equipment={equipment() as never} />, {
       path: "/",
       url: "/",
     });
     const field = await screen.findByLabelText(C.price.label);
-    // No price and nothing typed: blurring puts nothing.
-    fireEvent.blur(field);
-    await user.type(field, "189,00");
-    fireEvent.blur(field);
-    await waitFor(() => expect(sent(calls, "PUT", `/api/prices/equipment/${EQUIPMENT_ID}`)).toBeDefined());
+    await user.type(field, "189,00{Enter}");
+    await waitFor(() => expect(done).toHaveBeenCalled());
     expect(calls.filter((c) => c.method === "PUT")).toHaveLength(1);
     expect(sent(calls, "PUT", `/api/prices/equipment/${EQUIPMENT_ID}`)!.body).toEqual({ amount_minor: 18900 });
+  });
+
+  it("a failed price put on an edit shows the toast and the form stays to try again", async () => {
+    const user = userEvent.setup();
+    const done = vi.fn();
+    mockApi({
+      "GET /api/settings": SETTINGS,
+      "GET /api/locations": [ROOM],
+      "GET /api/racks": [],
+      "GET /api/systems": [],
+      "GET /api/vessels": [],
+      "GET /api/plants": [],
+      [`GET /api/prices/equipment/${EQUIPMENT_ID}`]: { price: null },
+      [`PATCH /api/equipment/${EQUIPMENT_ID}`]: equipment(),
+      [`PUT /api/prices/equipment/${EQUIPMENT_ID}`]: httpError(500, "boom", "internal"),
+    });
+    renderAt(<EquipmentSheet open onClose={done} locationId={ROOM.id} equipment={equipment() as never} />, {
+      path: "/",
+      url: "/",
+    });
+    await user.type(await screen.findByLabelText(C.price.label), "189,00");
+    await user.click(screen.getByRole("button", { name: strings.gear.equipment.save }));
+    expect(await screen.findByText(C.price.notSaved)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: strings.actions.tryAgain })).toBeInTheDocument();
+    expect(done).not.toHaveBeenCalled();
+  });
+
+  it("new equipment with a price is created, then its price is put", async () => {
+    const user = userEvent.setup();
+    const done = vi.fn();
+    const calls = mockApi({
+      "GET /api/settings": SETTINGS,
+      "GET /api/locations": [ROOM],
+      "GET /api/racks": [],
+      "GET /api/systems": [],
+      "GET /api/vessels": [],
+      "GET /api/plants": [],
+      "POST /api/equipment": equipment(),
+      [`PUT /api/prices/equipment/${EQUIPMENT_ID}`]: { line: {} },
+    });
+    renderAt(<EquipmentSheet open onClose={done} locationId={ROOM.id} />, { path: "/", url: "/" });
+    await user.type(await screen.findByLabelText(strings.gear.equipment.name), "LED panel");
+    await user.type(screen.getByLabelText(C.price.label), "189");
+    await user.click(screen.getByRole("button", { name: strings.gear.equipment.save }));
+    await waitFor(() => expect(done).toHaveBeenCalled());
+    const post = calls.findIndex((c) => c.method === "POST" && c.path === "/api/equipment");
+    const put = calls.findIndex((c) => c.method === "PUT");
+    expect(put).toBeGreaterThan(post);
+    expect(calls[put]!.body).toEqual({ amount_minor: 18900 });
+  });
+
+  it("a failed price put on a new packet shows the toast and the form still finishes", async () => {
+    const user = userEvent.setup();
+    const done = vi.fn();
+    mockApi({
+      "GET /api/settings": SETTINGS,
+      "GET /api/species": species,
+      "POST /api/packets": packet(),
+      [`PUT /api/prices/packet/${PACKET_ID}`]: httpError(500, "boom", "internal"),
+    });
+    renderAt(<PacketForm speciesId="capsicum-chinense" onDone={done} />, { path: "/", url: "/" });
+    await user.type(await screen.findByLabelText(strings.packets.fields.countExact), "8");
+    await user.type(screen.getByLabelText(C.price.label), "10,99");
+    await user.click(screen.getByRole("button", { name: strings.packets.save }));
+    await waitFor(() => expect(done).toHaveBeenCalled());
+    expect(await screen.findByText(C.price.notSaved)).toBeInTheDocument();
   });
 
   it("a bought plant gets a price after it is added; other origins have no price field", async () => {
@@ -176,7 +251,7 @@ describe("Its price (opened a new one)", () => {
     { line_id: LINE_OLD, purchase_id: "p1", bought_on: "2026-11-09", shop: "Grow shop", unit_minor: 8900, left: 2 },
   ];
 
-  it("preselects the oldest unopened one and posts its line", async () => {
+  it("preselects the oldest unopened one; left as it is, the server picks it", async () => {
     const user = userEvent.setup();
     const calls = open(lines);
     const oldest = await screen.findByRole("radio", { name: /Grow shop, 9 Nov/ });
@@ -188,7 +263,35 @@ describe("Its price (opened a new one)", () => {
     );
     await user.click(screen.getByRole("button", { name: strings.gear.product.save }));
     await waitFor(() => expect(posted(calls)).toBeDefined());
-    expect(posted(calls)).toEqual({ size: 5, opened_on: today, purchase_line_id: LINE_OLD });
+    expect(posted(calls)).toEqual({ size: 5, opened_on: today });
+  });
+
+  it("a line the grower picks is posted", async () => {
+    const user = userEvent.setup();
+    const calls = open(lines);
+    await user.click(await screen.findByRole("radio", { name: /Castorama, 20 Nov/ }));
+    expect(plain(screen.getByTestId("each-use").textContent)).toContain("= 0,76 zł.");
+    await user.click(screen.getByRole("button", { name: strings.gear.product.save }));
+    await waitFor(() => expect(posted(calls)).toBeDefined());
+    expect(posted(calls)).toEqual({ size: 5, opened_on: today, purchase_line_id: LINE_NEW });
+  });
+
+  it("when the unopened lines can't load, there's no price choice and no line is sent", async () => {
+    const user = userEvent.setup();
+    const calls = mockApi({
+      "GET /api/settings": SETTINGS,
+      [`GET /api/products/${PRODUCT_ID}/unopened`]: httpError(500, "boom", "internal"),
+      [`POST /api/products/${PRODUCT_ID}/containers`]: product(),
+    });
+    renderAt(<OpenContainerSheet product={{ ...product(), recent_uses: [use] } as never} onDone={() => {}} />, {
+      path: "/",
+      url: "/",
+    });
+    await waitFor(() => expect(sent(calls, "GET", `/api/products/${PRODUCT_ID}/unopened`)).toBeDefined());
+    await user.click(screen.getByRole("button", { name: strings.gear.product.save }));
+    await waitFor(() => expect(posted(calls)).toBeDefined());
+    expect(screen.queryByRole("radio")).not.toBeInTheDocument();
+    expect(posted(calls)).toEqual({ size: 5, opened_on: today });
   });
 
   it("No price posts purchase_line_id null", async () => {
@@ -296,6 +399,73 @@ describe("Species average price", () => {
     fireEvent.blur(kg);
     await waitFor(() => expect(sent(calls, "POST", "/api/species/capsicum-chinense/prices")).toBeDefined());
     expect(sent(calls, "POST", "/api/species/capsicum-chinense/prices")!.body).toEqual({ from_on: today, per_kg: 40 });
+  });
+
+  it("saving per kg keeps a per piece price being typed when the refetch lands", async () => {
+    const user = userEvent.setup();
+    let saved: unknown[] = [];
+    let release = () => {};
+    const gate = new Promise<void>((r) => {
+      release = r;
+    });
+    const calls = mockApi({
+      "GET /api/settings": SETTINGS,
+      "GET /api/species/capsicum-chinense": species[0],
+      "GET /api/species/capsicum-chinense/prices": async () => {
+        if (saved.length) await gate;
+        return saved;
+      },
+      "POST /api/species/capsicum-chinense/prices": (b: object) => {
+        saved = [{ id: "m1", from_on: today, per_piece: null, ...b }];
+        return saved[0];
+      },
+    });
+    renderAt(<SpeciesDetail />, { path: "/settings/species/:id", url: "/settings/species/capsicum-chinense" });
+    const kg = await screen.findByLabelText(C.market.perKg);
+    await user.type(kg, "40");
+    fireEvent.blur(kg);
+    await waitFor(() => expect(sent(calls, "POST", "/api/species/capsicum-chinense/prices")).toBeDefined());
+    const piece = screen.getByLabelText(C.market.perPiece);
+    await user.type(piece, "1,");
+    release();
+    await waitFor(() =>
+      expect(calls.filter((c) => c.method === "GET" && c.path.endsWith("/prices")).length).toBeGreaterThanOrEqual(2),
+    );
+    await waitFor(() => expect(kg).toHaveValue("40,00"));
+    expect(piece).toHaveValue("1,");
+  });
+
+  it("clearing both boxes takes back a price set today", async () => {
+    const user = userEvent.setup();
+    const calls = mockApi({
+      "GET /api/settings": SETTINGS,
+      "GET /api/species/capsicum-chinense": species[0],
+      "GET /api/species/capsicum-chinense/prices": [{ id: "m1", from_on: today, per_kg: 40, per_piece: null }],
+      "DELETE /api/species/capsicum-chinense/prices/m1": undefined,
+    });
+    renderAt(<SpeciesDetail />, { path: "/settings/species/:id", url: "/settings/species/capsicum-chinense" });
+    const kg = await screen.findByLabelText(C.market.perKg);
+    await waitFor(() => expect(kg).toHaveValue("40,00"));
+    await user.clear(kg);
+    fireEvent.blur(kg);
+    await waitFor(() => expect(sent(calls, "DELETE", "/api/species/capsicum-chinense/prices/m1")).toBeDefined());
+    expect(calls.some((c) => c.method === "POST")).toBe(false);
+  });
+
+  it("clearing both boxes of an older price puts the saved one back", async () => {
+    const user = userEvent.setup();
+    const calls = mockApi({
+      "GET /api/settings": SETTINGS,
+      "GET /api/species/capsicum-chinense": species[0],
+      "GET /api/species/capsicum-chinense/prices": [{ id: "m1", from_on: "2026-10-01", per_kg: 40, per_piece: null }],
+    });
+    renderAt(<SpeciesDetail />, { path: "/settings/species/:id", url: "/settings/species/capsicum-chinense" });
+    const kg = await screen.findByLabelText(C.market.perKg);
+    await waitFor(() => expect(kg).toHaveValue("40,00"));
+    await user.clear(kg);
+    fireEvent.blur(kg);
+    await waitFor(() => expect(kg).toHaveValue("40,00"));
+    expect(calls.some((c) => c.method === "POST" || c.method === "DELETE")).toBe(false);
   });
 
   it("shows the price in force, its day in the hint, and older ones", async () => {

@@ -3,7 +3,7 @@ import { useCreatePacket, usePatchPacket } from "../api/packetQueries";
 import { useSpeciesIcons, useSpeciesList } from "../api/queries";
 import { strings } from "../strings";
 import { useToday } from "./care/careWords";
-import { NewPriceField, PriceField, priceOk, useSaveNewPrice } from "./costs/PriceField";
+import { PriceBox, priceOk, useEditPrice, useSaveNewPrice } from "./costs/PriceField";
 import { DateField } from "./DateField";
 import { NumberField, num, SelectField, str, TextArea, TextField } from "./fields";
 import { Badge, Row } from "./kit";
@@ -95,7 +95,7 @@ type Values = {
   kind: PacketCountKind;
   count: string;
   notes: string;
-  /** A new packet's price, put after it is saved (an existing one's field saves itself). */
+  /** A new packet's price, put after it is saved (an existing one's is useEditPrice's). */
   price: string;
 };
 
@@ -120,6 +120,7 @@ export function PacketForm({
   const create = useCreatePacket();
   const patch = usePatchPacket(packet?.id ?? "");
   const savePrice = useSaveNewPrice();
+  const editPrice = useEditPrice({ type: "packet", id: packet?.id ?? "" });
   const species = useSpeciesList();
   const today = useToday();
   const initial: Values = {
@@ -141,7 +142,7 @@ export function PacketForm({
     <SaveForm
       initial={initial}
       submitLabel={compact ? S.saveCompact : S.save}
-      canSubmit={(d) => speciesOf(d) !== "" && countOk(d) && priceOk(d.price)}
+      canSubmit={(d) => speciesOf(d) !== "" && countOk(d) && (packet ? editPrice.ok : priceOk(d.price))}
       onSave={async (d) => {
         const body = {
           species_id: speciesOf(d),
@@ -161,7 +162,7 @@ export function PacketForm({
           await savePrice({ type: "packet", id: made.id }, d.price, d.bought || null);
           return made;
         }
-        return patch.mutateAsync({
+        const saved = await patch.mutateAsync({
           ...body,
           ...(d.kind === "unknown" ? { count: null } : {}),
           ...(body.species_id === packet.species_id ? { species_id: undefined } : {}),
@@ -171,6 +172,8 @@ export function PacketForm({
           packed_on: d.packed || null,
           bought_on: d.bought || null,
         });
+        await editPrice.save();
+        return saved;
       }}
       onSaved={(p) => onDone(p as PacketView)}
       render={(d, set) => (
@@ -242,9 +245,9 @@ export function PacketForm({
           <small className="muted">{S.kindHint}</small>
           {!compact &&
             (packet ? (
-              <PriceField link={{ type: "packet", id: packet.id }} />
+              <PriceBox value={editPrice.text} onChange={editPrice.setText} />
             ) : (
-              <NewPriceField value={d.price} onChange={(price) => set({ ...d, price })} />
+              <PriceBox value={d.price} onChange={(price) => set({ ...d, price })} />
             ))}
           {!compact && <TextArea label={S.fields.notes} value={d.notes} onChange={(notes) => set({ ...d, notes })} />}
           {wish && <small className="muted wish-saving">{strings.wishes.savingMoves}</small>}

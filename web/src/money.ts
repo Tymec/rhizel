@@ -3,7 +3,8 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { usePatchSettings, useSettings } from "./api/careQueries";
 
-const browserLocale = () => (typeof navigator === "undefined" ? "en-US" : navigator.language) || "en-US";
+/** The browser's language, for number and money formats. */
+export const browserLocale = () => (typeof navigator === "undefined" ? "en-US" : navigator.language) || "en-US";
 
 /** Query clients that already filled the currency this session (guards StrictMode and re-renders). A failed PATCH is not retried this session. */
 const filled = new WeakSet<object>();

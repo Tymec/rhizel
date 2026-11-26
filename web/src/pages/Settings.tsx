@@ -38,9 +38,9 @@ const SECTIONS: { key: SettingsSection; icon: IconName }[] = [
   { key: "assistants", icon: "key" },
   { key: "nodes", icon: "node" },
   { key: "data", icon: "download" },
-  // Only while developer mode is on (General).
-  { key: "developer", icon: "settings" },
   { key: "money", icon: "costs" },
+  // Only while developer mode is on (General). Stays last.
+  { key: "developer", icon: "settings" },
 ];
 
 /**

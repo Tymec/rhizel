@@ -7,11 +7,10 @@ import { DateField } from "../../components/DateField";
 import { TextField } from "../../components/fields";
 import { errorText } from "../../components/SaveForm";
 import { useToast } from "../../components/Toast";
-import { currencySign, formatUnitPrice, parseUnitPrice, useCurrency } from "../../money";
+import { browserLocale, currencySign, formatUnitPrice, parseUnitPrice, useCurrency } from "../../money";
 import { strings } from "../../strings";
 
 const M = strings.costs.settings;
-const locale = () => (typeof navigator === "undefined" ? "en-US" : navigator.language) || "en-US";
 
 /** For browsers without Intl.supportedValuesOf. */
 const FALLBACK = [
@@ -49,7 +48,7 @@ function currencyCodes(): string[] {
 /** "Polish złoty (PLN)"; the bare code where the browser has no name for it. */
 function currencyName(code: string): string {
   try {
-    const name = new Intl.DisplayNames([locale()], { type: "currency" }).of(code);
+    const name = new Intl.DisplayNames([browserLocale()], { type: "currency" }).of(code);
     return name && name !== code ? `${name} (${code})` : code;
   } catch {
     return code;
