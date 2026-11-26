@@ -132,13 +132,15 @@ export function SpeciesDetail() {
 export function NewSpecies() {
   // From Got it on a wish: ?common= fills the name, ?back= is where to go with the new species (same-app paths only).
   const [params] = useSearchParams();
+  const back = safeBack(params.get("back"));
   return (
     <section className="page page-narrow stack">
       <p className="muted small">
-        <Link to="/settings/species">{strings.species.title}</Link>
+        {/* Leaving the detour goes back to where it started. */}
+        <Link to={back ?? "/settings/species"}>{strings.species.title}</Link>
       </p>
       <h1>{strings.species.add}</h1>
-      <SpeciesForm common={params.get("common") ?? ""} back={safeBack(params.get("back"))} />
+      <SpeciesForm common={params.get("common") ?? ""} back={back} />
     </section>
   );
 }
@@ -240,7 +242,7 @@ function SpeciesForm({ existing, common, back }: { existing?: SpeciesView; commo
       onSave={(d) => save.mutateAsync(toSpecies(d, idFor(d)).data!)}
       onSaved={(v) => {
         const id = (v as SpeciesView).id;
-        navigate(back ? withParam(back, "species", id) : `/settings/species/${id}`, { replace: true });
+        navigate((back && withParam(back, "species", id)) || `/settings/species/${id}`, { replace: true });
       }}
       render={(d, set) => {
         const parsed = toSpecies(d, idFor(d));

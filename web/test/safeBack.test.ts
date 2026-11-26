@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { safeBack } from "../src/safeBack";
+import { safeBack, withParam } from "../src/safeBack";
 
 describe("safeBack", () => {
   it("follows same-app paths only", () => {
@@ -12,5 +12,28 @@ describe("safeBack", () => {
     expect(safeBack("plants")).toBeNull();
     expect(safeBack("")).toBeNull();
     expect(safeBack(null)).toBeNull();
+  });
+
+  it("refuses paths that normalise to another host", () => {
+    expect(safeBack("/.//evil.com")).toBeNull();
+    expect(safeBack("/..//evil.com")).toBeNull();
+    expect(safeBack("/\t/evil.com")).toBeNull();
+    expect(safeBack("/\n/evil.com")).toBeNull();
+    expect(safeBack("/a/../plants")).toBe("/plants");
+  });
+});
+
+describe("withParam", () => {
+  it("adds the param and keeps the query and hash", () => {
+    expect(withParam("/propagation?tab=wishlist&wish=1#top", "species", "kiwi")).toBe(
+      "/propagation?tab=wishlist&wish=1&species=kiwi#top",
+    );
+    expect(withParam("/plants/new", "species", "a b")).toBe("/plants/new?species=a+b");
+  });
+
+  it("gives null for a path that isn't safe, before or after normalising", () => {
+    expect(withParam("/.//evil.com/x", "species", "kiwi")).toBeNull();
+    expect(withParam("/..//evil.com", "species", "kiwi")).toBeNull();
+    expect(withParam("//evil.com", "species", "kiwi")).toBeNull();
   });
 });

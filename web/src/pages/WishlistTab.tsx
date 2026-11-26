@@ -34,10 +34,12 @@ export function WishlistTab() {
   // Back from adding the wish's species (?wish=&got=1&species=): reopen its packet form, then tidy the URL.
   const back = params.get("got") === "1" ? params.get("wish") : null;
   const backSpecies = params.get("species") ?? undefined;
-  const backReady = !!back && !!wishes.data;
+  // Waits for the species too: an unknown ?species= is dropped, so the form falls back to the wish's own (or none).
+  const backReady = !!back && !!wishes.data && !!species.data;
   useEffect(() => {
     if (!backReady || !back) return;
-    if (wishes.data?.some((w) => w.id === back && !w.got_at)) setPacketFor({ id: back, speciesId: backSpecies });
+    const speciesId = species.data?.some((s) => s.id === backSpecies) ? backSpecies : undefined;
+    if (wishes.data?.some((w) => w.id === back && !w.got_at)) setPacketFor({ id: back, speciesId });
     setParams(
       (p) => {
         const next = new URLSearchParams(p);
@@ -46,7 +48,7 @@ export function WishlistTab() {
       },
       { replace: true },
     );
-  }, [backReady, back, backSpecies, wishes.data, setParams]);
+  }, [backReady, back, backSpecies, wishes.data, species.data, setParams]);
 
   if (wishes.error) return <p className="form-error">{errorText(wishes.error)}</p>;
   if (!wishes.data) return <Skeleton kind="cards" rows={2} />;

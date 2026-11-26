@@ -1,3 +1,4 @@
+import { WISH_MESSAGES } from "@rhizel/shared";
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -6,7 +7,7 @@ import { Propagation } from "../src/pages/Propagation";
 import { NewSpecies } from "../src/pages/Species";
 import { strings } from "../src/strings";
 import { packet, plant, ROOM, species, system, vessel, wish } from "./fixtures";
-import { mockApi, renderAt } from "./render";
+import { httpError, mockApi, renderAt } from "./render";
 
 const S = strings.wishes;
 const P = strings.packets;
@@ -98,6 +99,16 @@ describe("Got it on a seeds wish", () => {
     expect(router.state.location.pathname).toBe("/propagation");
   });
 
+  it("shows an already-got wish's 409 in the packet form, keeping the typing", async () => {
+    setup(orange, { "POST /api/packets": httpError(409, WISH_MESSAGES.alreadyGot) });
+    wishlist();
+    await gotIt("Orange");
+    await userEvent.type(await screen.findByLabelText(P.fields.countExact), "20");
+    await userEvent.click(screen.getByRole("button", { name: P.save }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(WISH_MESSAGES.alreadyGot);
+    expect(screen.getByLabelText(P.fields.countExact)).toHaveValue("20");
+  });
+
   it("offers an empty new species, with no hint, for a cultivar-only wish", async () => {
     setup(wish({ id: W, cultivar: "Mara des Bois", form: "seeds" }));
     wishlist();
@@ -119,6 +130,28 @@ describe("Got it on a seeds wish", () => {
     await waitFor(() => expect(screen.getByLabelText(P.fields.species)).toHaveValue("monstera-deliciosa"));
     expect(screen.getByLabelText(P.fields.cultivar)).toHaveValue("Passion fruit");
     await waitFor(() => expect(router.state.location.search).toBe("?tab=wishlist"));
+  });
+  it("falls back to the wish's species when ?species= isn't a known species", async () => {
+    setup(orange);
+    const { router } = wishlist(`/propagation?tab=wishlist&wish=${W}&got=1&species=nope`);
+    expect(await screen.findByText(S.fromWish("Orange"))).toBeInTheDocument();
+    expect(screen.getByLabelText(P.fields.species)).toHaveValue("capsicum-chinense");
+    await waitFor(() => expect(router.state.location.search).toBe("?tab=wishlist"));
+  });
+
+  it("falls back to an empty species for a free-text wish and an unknown ?species=", async () => {
+    setup(passion);
+    wishlist(`/propagation?tab=wishlist&wish=${W}&got=1&species=nope`);
+    expect(await screen.findByText(S.fromWish("Passion fruit"))).toBeInTheDocument();
+    expect(screen.getByLabelText(P.fields.species)).toHaveValue("");
+  });
+
+  it("doesn't reopen the packet form for a wish that's already got", async () => {
+    setup({ ...orange, got_at: "2026-11-25T10:00:00Z", got_packet_id: packet().id });
+    const { router } = wishlist(`/propagation?tab=wishlist&wish=${W}&got=1&species=capsicum-chinense`);
+    await waitFor(() => expect(router.state.location.search).toBe("?tab=wishlist"));
+    expect(screen.queryByText(S.fromWish("Orange"))).toBeNull();
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 });
 
@@ -181,6 +214,15 @@ describe("Got it on a plant or cutting wish", () => {
     );
   });
 
+  it("Add plant shows an already-got wish's 409", async () => {
+    setup(monstera, { "POST /api/plants": httpError(409, WISH_MESSAGES.alreadyGot) });
+    renderAt(<AddPlant />, { path: "/plants/new", url: `/plants/new?wish=${W}` });
+    await screen.findByText(S.fromWish("Monstera"));
+    await userEvent.click(screen.getByRole("button", { name: strings.plants.add }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(WISH_MESSAGES.alreadyGot);
+    expect(screen.getByLabelText(strings.plants.name)).toHaveValue("Monstera");
+  });
+
   it("Add plant preselects ?species= after the detour", async () => {
     setup(figgy);
     renderAt(<AddPlant />, { path: "/plants/new", url: `/plants/new?wish=${W}&species=monstera-deliciosa` });
@@ -205,6 +247,28 @@ describe("New species detour", () => {
     await waitFor(() => expect(router.state.location.pathname).toBe("/propagation"));
     const q = new URLSearchParams(router.state.location.search);
     expect(Object.fromEntries(q)).toEqual({ tab: "wishlist", wish: W, got: "1", species: "passiflora-edulis" });
+  });
+
+  it("goes back to the Got-it flow from the breadcrumb when there's a back", async () => {
+    mockApi({});
+    const back = `/plants/new?wish=${W}`;
+    renderAt(<NewSpecies />, {
+      path: "/settings/species/new",
+      url: `/settings/species/new?common=Kiwi&back=${encodeURIComponent(back)}`,
+    });
+    expect(await screen.findByRole("link", { name: strings.species.title })).toHaveAttribute("href", back);
+  });
+
+  it("keeps the breadcrumb on the species list without a safe back", async () => {
+    mockApi({});
+    renderAt(<NewSpecies />, {
+      path: "/settings/species/new",
+      url: `/settings/species/new?back=${encodeURIComponent("/.//evil.com")}`,
+    });
+    expect(await screen.findByRole("link", { name: strings.species.title })).toHaveAttribute(
+      "href",
+      "/settings/species",
+    );
   });
 
   it("lands on the species page when back isn't a same-app path", async () => {
