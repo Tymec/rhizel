@@ -1,6 +1,10 @@
 # Protocol end to end (M2)
 
-Status: approved (2026-11-25); built on `feat/m2-protocol`. Roadmap row M2 (`docs/spec/05-roadmap.md`).
+> **Status:** Built · 2026-11-26 · milestone M2 (with simulated nodes) · Historical record: code and docs/spec are the source of truth.
+
+The contract changes below were applied to [03](../spec/03-mqtt-protocol.md); 03 and `packages/protocol` are the
+source of truth. As built: the server's status is plain `online` / `offline` (no `ServerStatusSchema`), the
+compose file pins `eclipse-mosquitto:2.1.x`, and the registry lives in `server/src/nodes/`.
 
 ## Why
 

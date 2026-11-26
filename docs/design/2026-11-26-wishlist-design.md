@@ -1,6 +1,8 @@
 # Wishlist
 
-Status: approved with mockups (2026-11-26). Backlog item, sits next to the seed stash (MH).
+> **Status:** Built · 2026-11-26 · a backlog feature next to the seed stash (MH) · Historical record: code and docs/spec are the source of truth.
+
+Approved with mockups.
 
 ## Why
 

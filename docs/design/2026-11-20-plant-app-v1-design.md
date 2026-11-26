@@ -1,6 +1,7 @@
 # Rhizel app v1 — Plant manager (design)
 
-> Status: **Approved** (2026-11-20). Comes out of a full review of `docs/spec/*`, `hardware/*` and `docs/grow/*`.
+> **Status:** Built · 2026-11-23 · milestone MA (released in 0.1.0) · Historical record: code and docs/spec are the source of truth.
+> Approved 2026-11-20, out of a full review of `docs/spec/*`, `hardware/*` and `docs/grow/*`.
 > The spec changes in §9 have been applied to `docs/spec`, `docs/grow`, `hardware`, the backlog and the README. The specs are the source of truth; this doc records the decisions and why.
 
 ## 1. Intent
