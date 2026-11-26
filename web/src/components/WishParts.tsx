@@ -107,7 +107,11 @@ export function MonthField({ value, onChange }: { value: string; onChange: (v: s
     );
   const months: string[] = [];
   for (let y = ty; y <= ty + 3; y++) for (let m = y === ty ? tm : 1; m <= 12; m++) months.push(ym(y, m));
-  if (!months.includes(value)) months.unshift(value);
+  // A stored month outside the range goes at its own end: before this month, or after the last.
+  if (!months.includes(value)) {
+    if (value < months[0]!) months.unshift(value);
+    else months.push(value);
+  }
   const label = (v: string) => `${MONTHS[Number(v.slice(5, 7)) - 1]} ${v.slice(0, 4)}`;
   return (
     <div className="field">
@@ -120,7 +124,7 @@ export function MonthField({ value, onChange }: { value: string; onChange: (v: s
             </option>
           ))}
         </select>
-        <button type="button" className="month-clear" aria-label={S.fields.removeFrom} onClick={() => onChange("")}>
+        <button type="button" className="month-clear" aria-label={S.fields.removeMonth} onClick={() => onChange("")}>
           <Icon name="close" size={16} />
         </button>
       </div>

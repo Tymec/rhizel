@@ -369,6 +369,30 @@ describe("Adding a wish", () => {
     );
   });
 
+  it("keeps a stored month later than the range at the end", async () => {
+    const far = `${new Date().getFullYear() + 5}-06`;
+    const later = wish({
+      id: W3,
+      species_text: "Strawberry",
+      cultivar: "Far",
+      form: "plant",
+      from_month: far,
+      ready: false,
+    });
+    setup([later]);
+    tab();
+    await userEvent.click(await screen.findByText("Far"));
+    await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: S.edit }));
+    const month = within(screen.getByRole("dialog")).getByLabelText(S.fields.from);
+    expect(month).toHaveValue(far);
+    const values = within(month)
+      .getAllByRole("option")
+      .map((o) => (o as HTMLOptionElement).value);
+    expect(values.at(-1)).toBe(far);
+    expect(values[0]! < far).toBe(true);
+    expect(within(screen.getByRole("dialog")).getByRole("button", { name: "Remove month" })).toBeInTheDocument();
+  });
+
   it("starts a new month at next month, so the wish waits", async () => {
     setup();
     tab();
@@ -391,7 +415,7 @@ describe("Adding a wish", () => {
     const dialog = screen.getByRole("dialog");
     await userEvent.type(within(dialog).getByLabelText(S.fields.cultivar), "Albion");
     await userEvent.click(within(dialog).getByRole("button", { name: S.fields.addFrom }));
-    await userEvent.click(within(dialog).getByRole("button", { name: S.fields.removeFrom }));
+    await userEvent.click(within(dialog).getByRole("button", { name: S.fields.removeMonth }));
     expect(within(dialog).queryByRole("combobox", { name: S.fields.from })).toBeNull();
     await userEvent.click(within(dialog).getByRole("button", { name: S.add }));
     await vi.waitFor(() =>
