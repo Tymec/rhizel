@@ -12,6 +12,7 @@
 - Rhizel backs itself up every night, and a new Rhizel can be restored from a backup in Settings › Data.
 - Moving a plant you just added to its next stage no longer fails in the first hour or two after midnight.
 - On a computer, the Plants and Propagate pages fit groups of different sizes into two columns without big empty gaps.
+- A wishlist in Propagate for plants and seeds you'd like to get, with a "from" month for ones that have to wait, and Got it to turn one into a seed packet or a plant.
 
 ## 0.1.0 — 2026-11-24
 

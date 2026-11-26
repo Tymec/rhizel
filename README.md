@@ -54,6 +54,7 @@ Full milestone details and open questions are in [docs/spec/05-roadmap.md](docs/
 | **Costs & energy** | Per-plant and per-harvest spend, metered or estimated equipment power | Planned |
 | **API, plugins & 3D** | Keyed REST API, external plugins, Home Assistant MQTT bridge, 3D view plugin | Planned |
 | **Water-moving addons** | Auto top-off, circulating systems (tower, NFT, RDWC), volume sensing, 6-channel doser, drain/refill exchanger | Planned |
+| **Wishlist** | Plants and seeds you'd like to get, with a "from" month, and Got it to make a packet or plant | Done |
 
 ## Running it
 
@@ -126,6 +127,7 @@ Run `pnpm lint`, `pnpm -r typecheck`, and `pnpm -r test` before committing (serv
 - [Backup & restore](docs/design/2026-11-25-backup-restore-design.md)
 - [Offline queue](docs/design/2026-11-25-offline-queue-design.md)
 - [Seed stash](docs/design/2026-11-25-seed-stash-design.md)
+- [Wishlist](docs/design/2026-11-26-wishlist-design.md)
 
 </details>
 
