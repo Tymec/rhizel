@@ -1,0 +1,122 @@
+import { z } from "zod";
+
+export const WISH_FORMS = ["seeds", "plant", "cutting"] as const;
+export type WishForm = (typeof WISH_FORMS)[number];
+
+const FORM_WORDS: Record<WishForm, string> = { seeds: "seeds", plant: "a plant", cutting: "a cutting" };
+
+export const WISH_MESSAGES = {
+  needsName: "Give the wish a species or a name",
+  alreadyGot: "This wish is already got",
+  notGot: "This wish isn't got",
+  formMismatch: (f: WishForm) => `This wish is for ${FORM_WORDS[f]}`,
+  badLink: "Links start with http:// or https://",
+} as const;
+
+const fields = {
+  species_id: z.string().min(1),
+  species_text: z.string().trim().min(1).max(80),
+  cultivar: z.string().trim().max(80),
+  source: z.string().trim().max(200),
+  link: z
+    .url()
+    .max(500)
+    .refine((u) => /^https?:\/\//i.test(u), { message: WISH_MESSAGES.badLink }),
+  from_month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, "Use YYYY-MM"),
+  notes: z.string().trim().max(2000),
+};
+
+export const WishInputSchema = z
+  .object({
+    species_id: fields.species_id.optional(),
+    species_text: fields.species_text.optional(),
+    cultivar: fields.cultivar.optional(),
+    form: z.enum(WISH_FORMS).default("seeds"),
+    source: fields.source.optional(),
+    link: fields.link.optional(),
+    from_month: fields.from_month.optional(),
+    notes: fields.notes.optional(),
+  })
+  .refine((w) => Boolean(w.species_id || w.species_text || w.cultivar), {
+    message: WISH_MESSAGES.needsName,
+    path: ["species_text"],
+  })
+  .refine((w) => !(w.species_id && w.species_text), {
+    message: "Pick a species or write a name, not both",
+    path: ["species_text"],
+  });
+export type WishInput = z.infer<typeof WishInputSchema>;
+
+/** Corrections; the server checks the name rules on the merged row. */
+export const WishPatchSchema = z.object({
+  species_id: fields.species_id.nullable().optional(),
+  species_text: fields.species_text.nullable().optional(),
+  cultivar: fields.cultivar.nullable().optional(),
+  form: z.enum(WISH_FORMS).optional(),
+  source: fields.source.nullable().optional(),
+  link: fields.link.nullable().optional(),
+  from_month: fields.from_month.nullable().optional(),
+  notes: fields.notes.nullable().optional(),
+});
+export type WishPatch = z.infer<typeof WishPatchSchema>;
+
+/** Got it: the packet or the plant it became, exactly one. */
+export const WishGotSchema = z.union([z.strictObject({ packet_id: z.uuid() }), z.strictObject({ plant_id: z.uuid() })]);
+export type WishGot = z.infer<typeof WishGotSchema>;
+
+export const WishQuerySchema = z.object({ include_got: z.enum(["true"]).optional() });
+
+export type WishView = {
+  id: string;
+  species_id: string | null;
+  species_text: string | null;
+  cultivar: string | null;
+  form: WishForm;
+  source: string | null;
+  link: string | null;
+  /** "YYYY-MM" */
+  from_month: string | null;
+  notes: string | null;
+  ready: boolean;
+  got_at: string | null;
+  got_packet_id: string | null;
+  got_plant_id: string | null;
+  created_at: string;
+};
+
+/** The cultivar, else the species' common name, else the text the grower wrote. */
+export function wishName(
+  w: { cultivar: string | null; species_id: string | null; species_text: string | null },
+  common: (id: string) => string,
+): string {
+  return w.cultivar || (w.species_id ? common(w.species_id) : null) || w.species_text || "";
+}
+
+/** Ready from the first day of its month; `today` is a local YYYY-MM-DD. */
+export function wishReady(fromMonth: string | null, today: string): boolean {
+  return fromMonth === null || today.slice(0, 7) >= fromMonth;
+}
+
+const MONTHS = [
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
+];
+
+/** "From March" within the next 12 months of today, else "From March 2028". */
+export function fromLabel(fromMonth: string, today: string): string {
+  const [y, m] = fromMonth.split("-").map(Number) as [number, number];
+  const [ty, tm] = today.split("-").map(Number) as [number, number];
+  const ahead = (y - ty) * 12 + (m - tm);
+  const name = MONTHS[m - 1];
+  return ahead < 12 ? `From ${name}` : `From ${name} ${y}`;
+}

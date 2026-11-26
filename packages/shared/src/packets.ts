@@ -35,6 +35,8 @@ export const PacketInputSchema = z
     bought_on: DateSchema.optional(),
     count_kind: z.enum(PACKET_COUNT_KINDS),
     count: count.optional(),
+    /** The wishlist entry this packet fulfils; it moves to Got. */
+    wish_id: z.uuid().optional(),
   })
   .refine((p) => countFits(p.count_kind, p.count), { message: PACKET_MESSAGES.noCount, path: ["count"] });
 export type PacketInput = z.infer<typeof PacketInputSchema>;

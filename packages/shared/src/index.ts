@@ -19,3 +19,4 @@ export * from "./species.js";
 export * from "./systems.js";
 export * from "./time.js";
 export * from "./version.js";
+export * from "./wishes.js";

@@ -59,6 +59,8 @@ export const PlantInputSchema = z.object({
   tracking: z.enum(PLANT_TRACKING).optional(),
   /** Start a settling-in period on the acquired date. Default: on for a division (full tracking), else off. */
   settling_in: z.boolean().optional(),
+  /** The wishlist entry this plant fulfils; it moves to Got. */
+  wish_id: z.uuid().optional(),
 });
 export type PlantInput = z.infer<typeof PlantInputSchema>;
 

@@ -106,6 +106,11 @@ const WHAT: Record<ActivityAction, (d: D) => string> = {
   "sim.create": () => "Added simulated node",
   "sim.remove": () => "Removed simulated node",
   "sim.inject": (d) => `Simulated: ${String(d.what ?? "a change")}`,
+  "wish.create": () => "Added wish",
+  "wish.update": () => "Changed wish",
+  "wish.got": () => "Got it",
+  "wish.back": () => "Back on the wishlist",
+  "wish.delete": () => "Removed wish",
 };
 
 export const entryWhat = (e: ActivityEntry): string => (WHAT[e.action] ?? (() => e.action))(e.data);
