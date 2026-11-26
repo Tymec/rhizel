@@ -175,7 +175,7 @@ describe("uses on care logs", () => {
     await ok("POST", "/api/maintenance", { scope_type: "system", scope_id: sys.id, kind: "clean" }, 201);
     const events = (await ok("GET", `/api/systems/${sys.id}/timeline`)) as { id: string; kind: string; data: any }[];
     const item = events.find((e) => e.id === `maintenance:${m.id}`)!;
-    expect(item.data.uses).toEqual([{ product_name: a.name, amount: 40, unit: "ml" }]);
+    expect(item.data.uses).toEqual([{ product_id: a.id, product_name: a.name, amount: 40, unit: "ml" }]);
     const clean = events.find((e) => e.kind === "maintenance" && e.data.kind === "clean")!;
     expect(clean.data.uses).toEqual([]);
   });
@@ -206,7 +206,7 @@ describe("uses on treatments, setup and sowing", () => {
     expect((await lastActivity("treatment.add")).data).toMatchObject({ uses: [{ product: neem.name, amount: 5 }] });
     const events = (await ok("GET", `/api/plants/${p.id}/timeline`)) as { id: string; data: any }[];
     expect(events.find((e) => e.id === `treatment:${tr.id}`)!.data.uses).toEqual([
-      { product_name: neem.name, amount: 5, unit: "ml" },
+      { product_id: neem.id, product_name: neem.name, amount: 5, unit: "ml" },
     ]);
     await ok("DELETE", `/api/plants/${p.id}/health-issues/${issue.id}/treatments/${tr.id}`, undefined, 204);
     expect(await usesOf({ productId: neem.id })).toHaveLength(0);

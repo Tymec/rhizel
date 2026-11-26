@@ -125,8 +125,16 @@ export const usePatchHarvest = (id: string, harvestId: string) =>
 export function useAddTreatment(id: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ issueId, ...input }: { issueId: string; what: string; at?: string; note?: string }) =>
-      apiFetch<{ id: string }>(`${base(id)}/health-issues/${issueId}/treatments`, { method: "POST", json: input }),
+    mutationFn: ({
+      issueId,
+      ...input
+    }: {
+      issueId: string;
+      what: string;
+      at?: string;
+      note?: string;
+      uses?: { product_id: string; amount: number }[];
+    }) => apiFetch<{ id: string }>(`${base(id)}/health-issues/${issueId}/treatments`, { method: "POST", json: input }),
     onSettled: () => refresh(qc, id),
   });
 }

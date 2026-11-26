@@ -155,3 +155,118 @@
   gap: 18px;
   align-items: start;
 }
+
+/* What you used: the section in a log's sheet, its own sheet, and the picker. */
+.use-section {
+  display: grid;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.use-fold {
+  justify-self: start;
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
+.use-line {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto auto auto;
+  align-items: center;
+  gap: 6px;
+}
+.use-line-name {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.use-step {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  color: var(--text);
+  font: inherit;
+  font-size: 17px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.use-step:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.use-amount {
+  min-width: 62px;
+  text-align: center;
+  font-weight: 800;
+}
+.use-remove {
+  width: var(--tap);
+  height: var(--tap);
+  margin-right: -8px;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+.use-how {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: 13px;
+}
+.use-add {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.use-pick {
+  display: grid;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  overflow: hidden;
+}
+.use-pick-h {
+  padding: 10px 14px 2px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.use-pick-rest > summary {
+  padding-bottom: 10px;
+  cursor: pointer;
+}
+.use-pick-option {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 48px;
+  padding: 0 14px;
+  border: 0;
+  border-top: 1px solid var(--line);
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.use-pick-option:hover {
+  background: var(--hover);
+}
+.use-skip {
+  color: var(--muted);
+  min-height: var(--tap);
+}
+.timeline-uses {
+  flex-basis: 100%;
+  color: var(--muted);
+  font-size: 13px;
+}

@@ -215,7 +215,7 @@ export type UseView = {
   log: { type: "maintenance" | "treatment"; id: string; kind?: CareKind } | null;
 };
 /** A use as a line on a timeline's maintenance or treatment item. */
-export type TimelineUse = { product_name: string; amount: number; unit: "ml" | "g" | "pcs" };
+export type TimelineUse = { product_id: string; product_name: string; amount: number; unit: "ml" | "g" | "pcs" };
 export type ProductDetail = ProductView & { containers: ContainerView[]; recent_uses: UseView[] };
 export type EquipmentView = {
   id: string;

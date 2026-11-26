@@ -68,6 +68,24 @@ describe("care made offline", () => {
     stop();
   });
 
+  it("what was used waits in the outbox with its log", async () => {
+    onlineManager.setOnline(false);
+    vi.stubGlobal("fetch", vi.fn());
+    const { result } = renderHook(() => useLogCare(), { wrapper });
+    const uses = [{ product_id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", amount: 40 }];
+    await act(() =>
+      result.current.mutateAsync({
+        scope_type: "system",
+        scope_id: SYS,
+        kind: "reservoir_change",
+        data: { litres: 10 },
+        uses,
+      }),
+    );
+    const [e] = await list();
+    expect(e!.body).toMatchObject({ kind: "reservoir_change", uses });
+  });
+
   it("a connection that drops mid-send queues it with the key already used", async () => {
     let key: string | null = null;
     vi.stubGlobal(

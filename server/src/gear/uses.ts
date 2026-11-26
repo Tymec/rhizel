@@ -236,6 +236,7 @@ export async function timelineUses(
     const rows = await tx
       .select({
         log: col,
+        productId: productUse.productId,
         amount: productUse.amount,
         name: product.name,
         unit: product.unit,
@@ -246,7 +247,12 @@ export async function timelineUses(
       .where(inArray(col, ids));
     for (const r of rows.sort(shelfOrder)) {
       const list = out.get(r.log!) ?? [];
-      list.push({ product_name: r.name, amount: r.amount, unit: smallUnit(r.unit as ProductUnit) });
+      list.push({
+        product_id: r.productId,
+        product_name: r.name,
+        amount: r.amount,
+        unit: smallUnit(r.unit as ProductUnit),
+      });
       out.set(r.log!, list);
     }
   };

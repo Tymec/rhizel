@@ -1,7 +1,8 @@
-import { CREATABLE_TYPES, type CreatableType, initialStatus, siteKeys, waterRisk } from "@rhizel/shared";
+import { CREATABLE_TYPES, type CreatableType, initialStatus, ROLES_FOR, siteKeys, waterRisk } from "@rhizel/shared";
 import { useNavigate, useSearchParams } from "react-router";
 import { useCreateSystem, useLocations, useRacks } from "../api/queries";
 import { SelectField, TextArea, TextField } from "../components/fields";
+import { UsageSection, type UseRow } from "../components/gear/UsageSection";
 import { SaveForm } from "../components/SaveForm";
 import {
   type ContainerDraft,
@@ -26,6 +27,8 @@ type Draft = {
   notes: string;
   container: ContainerDraft;
   layout: LayoutDraft;
+  /** The medium it was set up with. */
+  uses: UseRow[];
 };
 
 /** Everything the form needs to know about the current draft, derived on every render. */
@@ -52,6 +55,7 @@ export function NewSystem() {
     notes: "",
     container: emptyContainer,
     layout: defaultLayout,
+    uses: [],
   };
 
   return (
@@ -70,6 +74,7 @@ export function NewSystem() {
             ...(container ? { container } : {}),
             layout: layout!,
             ...(d.notes.trim() ? { notes: d.notes.trim() } : {}),
+            ...(d.uses.length ? { uses: d.uses } : {}),
           });
         }}
         onSaved={(view) => navigate(`/systems/${(view as { id: string }).id}`, { replace: true })}
@@ -147,6 +152,7 @@ function NewSystemFields({
         {strings.waterRisk.label}: {strings.waterRisk.levels[risk]} ·{" "}
         {strings.waterRisk.startsAs(strings.statuses[initialStatus(risk)]!)}
       </p>
+      <UsageSection roles={ROLES_FOR.medium} value={d.uses} onChange={(uses) => set({ ...d, uses })} />
       <TextArea label={strings.system.notes} value={d.notes} onChange={(v) => set({ ...d, notes: v })} />
     </>
   );

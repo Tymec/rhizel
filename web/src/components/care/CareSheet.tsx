@@ -1,15 +1,22 @@
 import type { CareData, CareKind } from "@rhizel/shared";
 import { useState } from "react";
 import { type Scope, useCareLog, useLatestReadings } from "../../api/careQueries";
+import { useProducts } from "../../api/gearQueries";
 import { useSystem } from "../../api/queries";
 import { strings } from "../../strings";
-import { TextField } from "../fields";
+import { SelectField, TextField } from "../fields";
+import { lastTyped, rolesForKind, UsageSection, type UseRow, useUsePrefill } from "../gear/UsageSection";
 import { errorText } from "../SaveForm";
 import { Sheet } from "../Sheet";
 import { Stepper } from "../Stepper";
 import { kindLabel } from "./careWords";
 
-export type CareValues = { data?: CareData; reading?: { ph?: number; ec?: number; water_c?: number } };
+export type CareValues = {
+  data?: CareData;
+  reading?: { ph?: number; ec?: number; water_c?: number };
+  /** What was used; sent with the log, so a log queued offline carries them. */
+  uses?: UseRow[];
+};
 type Props = {
   open: boolean;
   scope: Scope;
@@ -94,7 +101,7 @@ function CareForm({
     water_c: false,
   });
   const [product, setProduct] = useState(lastProduct);
-  const [ml, setMl] = useState(1);
+  const [ml, setMl] = useState<number | null>(null);
   const [before, setBefore] = useState<number | null>(null);
   const [after, setAfter] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -103,6 +110,27 @@ function CareForm({
   const metricValue = (m: Metric) => values[m] ?? latest.data?.[m]?.value ?? METRIC[m].fallback;
   const litresValue = litres ?? prefill?.litres ?? (kind === "top_up" ? (prevLitres ?? 1) : (reservoirL ?? 10));
   const adjustMetric: Metric = kind === "ec_adjust" ? "ec" : "ph";
+
+  // What you used: a section on nutrient kinds and EC adjust; on pH adjust the product box becomes a picker.
+  const roles = rolesForKind(kind);
+  const withUses = kind === "top_up" || kind === "reservoir_change" || kind === "ec_adjust";
+  const nutrient = kind === "top_up" || kind === "reservoir_change";
+  const shelf = useProducts({ include_archived: true });
+  const onShelf = (shelf.data ?? []).filter((p) => p.archived_at === null);
+  const usage = useUsePrefill({
+    scope,
+    kind: nutrient ? kind : undefined,
+    roles,
+    litres: nutrient ? litresValue : undefined,
+    enabled: withUses || kind === "ph_adjust",
+  });
+  const [ownUses, setOwnUses] = useState<UseRow[] | null>(null);
+  const uses = ownUses ?? usage.prefill?.rows ?? [];
+  const phPicker = kind === "ph_adjust" && onShelf.length > 0;
+  const lastPh = lastTyped(usage.recent, onShelf, roles);
+  const [picked, setPicked] = useState<string | null>(null);
+  const phProduct = picked ?? lastPh?.product_id ?? onShelf.find((p) => roles.includes(p.product_role))?.id ?? "";
+  const mlValue = ml ?? (phPicker && lastPh && lastPh.product_id === phProduct ? lastPh.amount : 1);
 
   const save = async () => {
     if (saving) return;
@@ -125,20 +153,24 @@ function CareForm({
     else {
       const [b, a] =
         adjustMetric === "ph" ? (["ph_before", "ph_after"] as const) : (["ec_before", "ec_after"] as const);
+      // From the shelf, the product is a use; typed, it stays the entry's text as before.
+      const typed = !phPicker && product.trim();
       v = {
         data: {
-          ...(product.trim() && { product: product.trim() }),
-          ml,
+          ...(typed && { product: typed }),
+          ml: mlValue,
           [b]: before ?? metricValue(adjustMetric),
           ...(after !== null && { [a]: after }),
         },
+        ...(phPicker && phProduct && { uses: [{ product_id: phProduct, amount: mlValue }] }),
       };
       try {
-        if (product.trim()) localStorage.setItem(PRODUCT_KEY, product.trim());
+        if (typed) localStorage.setItem(PRODUCT_KEY, typed);
       } catch {
         // per-device convenience only
       }
     }
+    if (withUses && uses.length) v = { ...v, uses };
     try {
       await onSubmit(v);
       onClose();
@@ -204,11 +236,31 @@ function CareForm({
       )}
       {(kind === "ph_adjust" || kind === "ec_adjust") && (
         <>
-          <TextField label={strings.care.product} value={product} onChange={setProduct} />
+          {phPicker ? (
+            <SelectField label={strings.care.product} value={phProduct} onChange={setPicked}>
+              <option value="">{strings.gear.used.none}</option>
+              {[...roles, null].map((r) => {
+                const group = onShelf.filter((p) => (r ? p.product_role === r : !roles.includes(p.product_role)));
+                return (
+                  group.length > 0 && (
+                    <optgroup key={r ?? "rest"} label={r ? strings.gear.roles[r] : strings.gear.used.others}>
+                      {group.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.name}
+                        </option>
+                      ))}
+                    </optgroup>
+                  )
+                );
+              })}
+            </SelectField>
+          ) : (
+            <TextField label={strings.care.product} value={product} onChange={setProduct} />
+          )}
           <Stepper
             id="ml"
             label={strings.care.ml}
-            value={ml}
+            value={mlValue}
             onChange={setMl}
             step={0.1}
             min={0.1}
@@ -238,6 +290,9 @@ function CareForm({
             decimals={1}
           />
         </>
+      )}
+      {withUses && (
+        <UsageSection roles={roles} value={uses} onChange={setOwnUses} prefill={usage.prefill} recent={usage.recent} />
       )}
       {error && (
         <p className="form-error" role="alert">

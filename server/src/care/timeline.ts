@@ -51,6 +51,9 @@ export async function careEvents(db: Executor, windows: CareWindow[]): Promise<T
       kind: m.kind,
       ...m.data,
       note: m.note,
+      // Where it was logged, so the entry can open What you used on that scope.
+      scope_type: m.scopeType,
+      scope_id: m.scopeId,
       ...(nameOf(m.scopeType, m.scopeId) && { scope_name: nameOf(m.scopeType, m.scopeId) }),
       uses: uses.get(m.id) ?? [],
     },

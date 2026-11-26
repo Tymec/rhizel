@@ -9,6 +9,7 @@ import {
   type HealthSeverity,
   type PlantView,
   type Profile,
+  ROLES_FOR,
   type SpeciesStage,
   todayIn,
 } from "@rhizel/shared";
@@ -30,6 +31,7 @@ import { useSingleFlight } from "../../api/singleFlight";
 import { useToday } from "../../components/care/careWords";
 import { DateField } from "../../components/DateField";
 import { NumberField, num, SelectField, str, TextArea, TextField } from "../../components/fields";
+import { UsageSection, type UseRow, useUsePrefill } from "../../components/gear/UsageSection";
 import { Segmented } from "../../components/kit";
 import { errorText, SaveForm } from "../../components/SaveForm";
 import { useToast } from "../../components/Toast";
@@ -264,9 +266,19 @@ export function TreatmentForm({ plantId, issueId, onDone }: { plantId: string; i
   const add = useSingleFlight(useAddTreatment(plantId));
   const toast = useToast();
   const [what, setWhat] = useState("");
+  const usage = useUsePrefill({ scope: { type: "plant", id: plantId }, roles: ROLES_FOR.treat });
+  const [own, setOwn] = useState<UseRow[] | null>(null);
+  const uses = own ?? usage.prefill?.rows ?? [];
   return (
     <>
       <TextField label={strings.plant.treatmentWhat} value={what} onChange={setWhat} />
+      <UsageSection
+        roles={ROLES_FOR.treat}
+        value={uses}
+        onChange={setOwn}
+        prefill={usage.prefill}
+        recent={usage.recent}
+      />
       <Failed error={add.error} />
       <button
         type="button"
@@ -274,7 +286,7 @@ export function TreatmentForm({ plantId, issueId, onDone }: { plantId: string; i
         disabled={!what.trim() || add.isPending}
         onClick={() =>
           add.mutate(
-            { issueId, what: what.trim() },
+            { issueId, what: what.trim(), ...(uses.length ? { uses } : {}) },
             {
               onSuccess: () => {
                 onDone();

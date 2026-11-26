@@ -163,18 +163,17 @@ export const gear = {
       remove: "Remove",
       amount: (name: string) => `${name} amount`,
       product: "Product",
-      lastTime: (amount: string) => `Last time on this system: ${amount}`,
       lastTimeOn: (where: string, amount: string) => `Last time on this ${where}: ${amount}`,
       same: "Same as last time.",
       dose: (l: number, stage: string | null, per?: string) =>
         `Dose × ${l} L${stage ? `, ${(STAGES[stage] ?? stage).toLowerCase()}` : ""}${per ? `: ${per}` : ""}`,
-      doseFrom: (perL: number, unit: string, litres: number, stage: string | null) =>
-        `${perL} ${unit}/L × ${litres} L${stage ? `, ${(STAGES[stage] ?? stage).toLowerCase()}` : ""}`,
       litres: "Litres",
       save: "Save",
       saved: "Saved what you used",
-      amountIn: (u: string) => `Amount in ${u}`,
-      waitSync: "Available once this entry has synced",
+      justNow: "just now",
+      none: "None",
+      others: "Everything else",
+      where: { system: "system", vessel: "vessel", plant: "plant", batch: "batch" },
       usedLine: (items: { product_name: string; amount: number; unit: string }[]) =>
         items.map((i) => `${i.product_name} ${i.amount} ${i.unit}`).join(" · "),
     },

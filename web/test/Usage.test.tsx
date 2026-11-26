@@ -1,0 +1,346 @@
+import type { TimelineEvent, VesselView } from "@rhizel/shared";
+import { addDays } from "@rhizel/shared";
+import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { BatchForm } from "../src/components/BatchParts";
+import { CareTiles } from "../src/components/care/CareTiles";
+import { ScopeHistory } from "../src/components/care/ScopeHistory";
+import { TimelineList } from "../src/components/Timeline";
+import { clearOutbox } from "../src/offline/outbox";
+import { EntrySheet } from "../src/pages/History";
+import { NewSystem } from "../src/pages/NewSystem";
+import { TreatmentForm } from "../src/pages/plant/forms";
+import { strings } from "../src/strings";
+import { PACKET_ID, packet, product, ROOM, SYS_ID, species, system, vessel } from "./fixtures";
+import { mockApi, renderAt } from "./render";
+
+afterEach(async () => {
+  vi.unstubAllGlobals();
+  await clearOutbox();
+});
+
+const U = strings.gear.used;
+const A = "a0000000-0000-4000-8000-00000000000a";
+const B = "a0000000-0000-4000-8000-00000000000b";
+const H = "a0000000-0000-4000-8000-0000000000c1";
+const D = "a0000000-0000-4000-8000-0000000000d1";
+const N = "a0000000-0000-4000-8000-0000000000e1";
+const PLANT = "33333333-3333-4333-8333-333333333333";
+const ISSUE = "44444444-4444-4444-8444-444444444444";
+const shelf = [
+  product({ id: A, name: "Part A" }),
+  product({ id: B, name: "Part B" }),
+  product({ id: H, name: "HOCl", product_role: "sanitiser", unit: "ml" }),
+  product({ id: D, name: "pH Down", product_role: "ph_down", unit: "ml" }),
+  product({ id: N, name: "Neem", product_role: "pest", unit: "ml" }),
+];
+const use = (over: Record<string, unknown>) => ({
+  id: crypto.randomUUID(),
+  product_id: H,
+  product_name: "HOCl",
+  amount: 20,
+  unit: "ml",
+  time: "2026-11-20T10:00:00Z",
+  target: { type: "system", id: SYS_ID, name: "DWC tote A" },
+  context: "care",
+  log: { type: "maintenance", id: "m-old", kind: "clean" },
+  ...over,
+});
+
+const today = new Date().toLocaleDateString("sv");
+const kind = (k: string) => ({
+  kind: k,
+  rule_id: `r-${k}`,
+  every_days: 3,
+  learned: false,
+  text: null,
+  last_done: addDays(today, -1),
+  due: addDays(today, 2),
+  state: "soon",
+});
+function tiles(kinds: string[], extra: Record<string, unknown> = {}) {
+  const calls = mockApi({
+    "GET /api/care/status": [{ scope: { type: "system", id: SYS_ID, name: "DWC tote A" }, kinds: kinds.map(kind) }],
+    [`GET /api/systems/${SYS_ID}`]: system(),
+    "GET /api/readings/latest": { ph: { value: 6.4, time: "2026-11-01T10:00:00Z" } },
+    "GET /api/maintenance": [],
+    "GET /api/products": shelf,
+    "GET /api/uses": [],
+    "POST /api/maintenance": { id: "m1", time: new Date().toISOString(), scope: { type: "system", id: SYS_ID } },
+    "PUT /api/uses": [],
+    ...extra,
+  });
+  renderAt(<CareTiles scope={{ type: "system", id: SYS_ID }} />, { path: "/", url: "/" });
+  return calls;
+}
+const tile = (name: string) => screen.findByRole("button", { name: new RegExp(`^${name}`) });
+const posted = (calls: { method: string; path: string; body: unknown }[]) =>
+  calls.find((c) => c.method === "POST" && c.path === "/api/maintenance")?.body as Record<string, unknown> | undefined;
+
+describe("what you used on a reservoir change", () => {
+  const dose = {
+    litres: 18,
+    stage: "flowering",
+    items: [
+      { product_id: A, name: "Part A", amount: 40, per_l: null, from: "last" },
+      { product_id: B, name: "Part B", amount: 40, per_l: null, from: "last" },
+    ],
+  };
+
+  it("prefills the dose and sends it with the log", async () => {
+    const calls = tiles(["reservoir_change"], { "GET /api/dose": dose });
+    await userEvent.click(await tile(strings.careKinds.reservoir_change!));
+    const dialog = await screen.findByRole("dialog");
+    const a = await within(dialog).findByRole("group", { name: "Part A" });
+    expect(a).toHaveTextContent("40 ml");
+    expect(within(dialog).getByRole("group", { name: "Part B" })).toHaveTextContent("40 ml");
+    expect(within(dialog).getByText(/Same as last time/)).toBeInTheDocument();
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: strings.care.save(strings.careKinds.reservoir_change!) }),
+    );
+    await waitFor(() =>
+      expect(posted(calls)?.uses).toEqual([
+        { product_id: A, amount: 40 },
+        { product_id: B, amount: 40 },
+      ]),
+    );
+  });
+
+  it("a removed row is left out", async () => {
+    const calls = tiles(["reservoir_change"], { "GET /api/dose": dose });
+    await userEvent.click(await tile(strings.careKinds.reservoir_change!));
+    const dialog = await screen.findByRole("dialog");
+    await within(dialog).findByRole("group", { name: "Part B" });
+    await userEvent.click(within(dialog).getByRole("button", { name: `${U.remove} Part B` }));
+    expect(within(dialog).queryByRole("group", { name: "Part B" })).toBeNull();
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: strings.care.save(strings.careKinds.reservoir_change!) }),
+    );
+    await waitFor(() => expect(posted(calls)?.uses).toEqual([{ product_id: A, amount: 40 }]));
+  });
+});
+
+describe("pH adjust", () => {
+  it("with products on the shelf, the product box is a picker and the amount goes in uses", async () => {
+    const calls = tiles(["ph_adjust"]);
+    await userEvent.click(await tile(strings.careKinds.ph_adjust!));
+    const dialog = await screen.findByRole("dialog");
+    const pick = await within(dialog).findByRole("combobox", { name: strings.care.product });
+    expect(within(dialog).queryByRole("textbox", { name: strings.care.product })).toBeNull();
+    expect(pick).toHaveValue(D);
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: strings.care.save(strings.careKinds.ph_adjust!) }),
+    );
+    await waitFor(() => expect(posted(calls)?.uses).toEqual([{ product_id: D, amount: 1 }]));
+    expect((posted(calls)!.data as Record<string, unknown>).product).toBeUndefined();
+  });
+
+  it("with an empty shelf, it stays a text box", async () => {
+    const calls = tiles(["ph_adjust"], { "GET /api/products": [] });
+    await userEvent.click(await tile(strings.careKinds.ph_adjust!));
+    const dialog = await screen.findByRole("dialog");
+    const box = await within(dialog).findByRole("textbox", { name: strings.care.product });
+    expect(within(dialog).queryByRole("combobox", { name: strings.care.product })).toBeNull();
+    await userEvent.type(box, "Phosphoric acid");
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: strings.care.save(strings.careKinds.ph_adjust!) }),
+    );
+    await waitFor(() => expect(posted(calls)?.data).toMatchObject({ product: "Phosphoric acid", ml: 1 }));
+    expect(posted(calls)?.uses).toBeUndefined();
+  });
+});
+
+describe("one-tap kinds", () => {
+  it("the toast offers What you used, prefilled with last time's sanitiser", async () => {
+    const calls = tiles(["clean"], { "GET /api/uses": [use({})] });
+    await userEvent.click(await tile(strings.careKinds.clean!));
+    expect(posted(calls)?.uses).toBeUndefined();
+    await userEvent.click(await screen.findByRole("button", { name: U.title }));
+    const dialog = await screen.findByRole("dialog", { name: U.title });
+    expect(await within(dialog).findByRole("group", { name: "HOCl" })).toHaveTextContent("20 ml");
+    expect(within(dialog).getByText(U.lastTimeOn("system", "20 ml"))).toBeInTheDocument();
+    await userEvent.click(within(dialog).getByRole("button", { name: U.save }));
+    await waitFor(() =>
+      expect(calls.find((c) => c.method === "PUT")?.body).toEqual({
+        maintenance_id: "m1",
+        uses: [{ product_id: H, amount: 20 }],
+      }),
+    );
+  });
+
+  it("Nothing this time closes without saving", async () => {
+    const calls = tiles(["clean"], { "GET /api/uses": [use({})] });
+    await userEvent.click(await tile(strings.careKinds.clean!));
+    await userEvent.click(await screen.findByRole("button", { name: U.title }));
+    const dialog = await screen.findByRole("dialog", { name: U.title });
+    await userEvent.click(within(dialog).getByRole("button", { name: U.nothing }));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: U.title })).toBeNull());
+    expect(calls.some((c) => c.method === "PUT")).toBe(false);
+  });
+
+  it("a log still waiting to sync gets no What you used", async () => {
+    tiles(["clean"], {
+      "POST /api/maintenance": () => {
+        throw new TypeError("Failed to fetch");
+      },
+    });
+    await userEvent.click(await tile(strings.careKinds.clean!));
+    expect(await screen.findByRole("button", { name: strings.actions.undo })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: U.title })).toBeNull();
+  });
+
+  it("the picker puts this log's roles first and folds the rest", async () => {
+    tiles(["clean"]);
+    await userEvent.click(await tile(strings.careKinds.clean!));
+    await userEvent.click(await screen.findByRole("button", { name: U.title }));
+    const dialog = await screen.findByRole("dialog", { name: U.title });
+    await userEvent.click(await within(dialog).findByRole("button", { name: U.addProduct }));
+    const first = within(dialog).getByRole("group", { name: strings.gear.roles.sanitiser });
+    expect(within(first).getByRole("button", { name: "HOCl" })).toBeInTheDocument();
+    expect(within(dialog).getByText(U.everythingElse(4))).toBeInTheDocument();
+    await userEvent.click(within(first).getByRole("button", { name: "HOCl" }));
+    expect(within(dialog).getByRole("group", { name: "HOCl" })).toBeInTheDocument();
+  });
+});
+
+describe("treatment", () => {
+  it("posts what was used, last time's pest product preselected", async () => {
+    const calls = mockApi({
+      "GET /api/products": shelf,
+      "GET /api/uses": [
+        use({
+          product_id: N,
+          product_name: "Neem",
+          amount: 5,
+          target: { type: "plant", id: PLANT, name: "Basil" },
+          context: "treatment",
+          log: { type: "treatment", id: "t0" },
+        }),
+      ],
+      [`POST /api/plants/${PLANT}/health-issues/${ISSUE}/treatments`]: { id: "t1" },
+    });
+    renderAt(<TreatmentForm plantId={PLANT} issueId={ISSUE} onDone={() => {}} />, { path: "/", url: "/" });
+    expect(await screen.findByRole("group", { name: "Neem" })).toHaveTextContent("5 ml");
+    expect(screen.getByText(U.lastTimeOn("plant", "5 ml"))).toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText(strings.plant.treatmentWhat), "Sprayed neem");
+    await userEvent.click(screen.getByRole("button", { name: strings.plant.treatmentSave }));
+    await waitFor(() =>
+      expect(calls.find((c) => c.method === "POST")?.body).toEqual({
+        what: "Sprayed neem",
+        uses: [{ product_id: N, amount: 5 }],
+      }),
+    );
+  });
+});
+
+describe("history", () => {
+  const ev = (over: Partial<TimelineEvent> = {}): TimelineEvent => ({
+    id: "maintenance:m9",
+    time: "2026-11-24T10:00:00Z",
+    kind: "maintenance",
+    data: {
+      maintenance_id: "m9",
+      kind: "reservoir_change",
+      litres: 10,
+      note: null,
+      scope_type: "system",
+      scope_id: SYS_ID,
+      uses: [
+        { product_id: A, product_name: "Part A", amount: 40, unit: "ml" },
+        { product_id: B, product_name: "Part B", amount: 40, unit: "ml" },
+      ],
+    },
+    ...over,
+  });
+
+  it("care entries show what was used on a second line", () => {
+    mockApi({});
+    renderAt(<TimelineList events={[ev()]} />, { path: "/", url: "/" });
+    expect(screen.getByText("Part A 40 ml · Part B 40 ml")).toBeInTheDocument();
+  });
+
+  it("a care entry in a plant's history offers What you used on the scope it was logged on", async () => {
+    const calls = mockApi({
+      "GET /api/products": shelf,
+      // Last time's sanitiser on the system, not on the plant.
+      "GET /api/uses": (_: unknown, url: URL) => (url.searchParams.get("target_id") === SYS_ID ? [use({})] : []),
+      "PUT /api/uses": [],
+    });
+    const e = ev({ data: { ...ev().data, kind: "clean", uses: [], scope_name: "DWC tote A" } });
+    renderAt(<EntrySheet plantId={PLANT} event={e} onClose={() => {}} />, { path: "/", url: "/" });
+    await userEvent.click(await screen.findByRole("button", { name: U.title }));
+    const dialog = await screen.findByRole("dialog", { name: U.title });
+    expect(await within(dialog).findByRole("group", { name: "HOCl" })).toHaveTextContent("20 ml");
+    await userEvent.click(within(dialog).getByRole("button", { name: U.save }));
+    await waitFor(() =>
+      expect(calls.find((c) => c.method === "PUT")?.body).toEqual({
+        maintenance_id: "m9",
+        uses: [{ product_id: H, amount: 20 }],
+      }),
+    );
+  });
+
+  it("a care entry on a system opens What you used, with its uses", async () => {
+    const calls = mockApi({
+      [`GET /api/systems/${SYS_ID}/timeline`]: [
+        ev(),
+        { id: "reading:e1", time: "2026-11-23T10:00:00Z", kind: "reading", data: { ph: 6 } },
+      ],
+      "GET /api/products": shelf,
+      "GET /api/uses": [],
+      "GET /api/dose": {
+        litres: 10,
+        stage: null,
+        items: [{ product_id: A, name: "Part A", amount: 99, per_l: null, from: "last" }],
+      },
+      "PUT /api/uses": [],
+    });
+    renderAt(<ScopeHistory scope={{ type: "system", id: SYS_ID, name: "DWC tote A" }} />, { path: "/", url: "/" });
+    const reading = await screen.findByRole("button", { name: /pH 6/ });
+    expect(reading).toBeDisabled();
+    await userEvent.click(screen.getByRole("button", { name: /Part A 40 ml/ }));
+    const dialog = await screen.findByRole("dialog", { name: U.title });
+    await within(dialog).findByRole("group", { name: "Part B" });
+    await userEvent.click(within(dialog).getByRole("button", { name: `${U.remove} Part B` }));
+    await userEvent.click(within(dialog).getByRole("button", { name: U.save }));
+    await waitFor(() =>
+      expect(calls.find((c) => c.method === "PUT")?.body).toEqual({
+        maintenance_id: "m9",
+        uses: [{ product_id: A, amount: 40 }],
+      }),
+    );
+  });
+});
+
+describe("setup and sowing", () => {
+  const cubes = product({ id: N, name: "Rockwool cubes", product_role: "medium", unit: "pcs" });
+
+  it("sowing sends the medium it used", async () => {
+    const calls = mockApi({
+      "GET /api/packets": [packet()],
+      "GET /api/species": species,
+      "GET /api/products": [...shelf.slice(0, 2), cubes],
+      "POST /api/seed-batches": { id: "b1" },
+    });
+    renderAt(<BatchForm vessels={[vessel() as unknown as VesselView]} packetId={PACKET_ID} onDone={() => {}} />, {
+      path: "/",
+      url: "/",
+    });
+    await userEvent.click(await screen.findByRole("button", { name: U.addLine }));
+    const first = screen.getByRole("group", { name: strings.gear.roles.medium });
+    await userEvent.click(within(first).getByRole("button", { name: "Rockwool cubes" }));
+    await userEvent.click(screen.getByRole("button", { name: `More ${U.amount("Rockwool cubes")}` }));
+    expect(screen.getByRole("group", { name: "Rockwool cubes" })).toHaveTextContent("2 pcs");
+    await userEvent.click(screen.getByRole("button", { name: strings.batch.sowN(8) }));
+    await waitFor(() =>
+      expect(calls.find((c) => c.method === "POST")?.body).toMatchObject({ uses: [{ product_id: N, amount: 2 }] }),
+    );
+  });
+
+  it("a new system with an empty shelf offers the shelf in one line", async () => {
+    mockApi({ "GET /api/locations": [ROOM], "GET /api/racks": [], "GET /api/products": [] });
+    renderAt(<NewSystem />, { path: "/systems/new", url: `/systems/new?location_id=${ROOM.id}` });
+    expect(await screen.findByRole("link", { name: U.addLine })).toHaveAttribute("href", "/places?tab=shelf");
+  });
+});

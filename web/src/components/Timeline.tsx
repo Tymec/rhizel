@@ -1,4 +1,4 @@
-import { type CareKind, relTime, type TimelineEvent } from "@rhizel/shared";
+import { type CareKind, relTime, type TimelineEvent, type TimelineUse } from "@rhizel/shared";
 import type { CSSProperties } from "react";
 import { strings } from "../strings";
 import { CARE_ICON, useIsToday } from "./care/careWords";
@@ -89,8 +89,24 @@ export function eventText(e: TimelineEvent): string {
   }
 }
 
-/** Events as tappable rows: icon, words, when; harvests that set a record carry a badge. */
-export function TimelineList({ events, onOpen }: { events: TimelineEvent[]; onOpen?: (e: TimelineEvent) => void }) {
+/** "Part A 40 ml · Part B 40 ml" on care entries and treatments; a placeholder waiting to sync has no names yet. */
+export function usesText(e: TimelineEvent): string | null {
+  const uses = (e.data as D).uses;
+  if (!Array.isArray(uses)) return null;
+  const named = (uses as TimelineUse[]).filter((u) => typeof u?.product_name === "string");
+  return named.length ? strings.gear.used.usedLine(named) : null;
+}
+
+/** Events as tappable rows: icon, words, when; harvests that set a record carry a badge. `canOpen` limits which open. */
+export function TimelineList({
+  events,
+  onOpen,
+  canOpen = () => true,
+}: {
+  events: TimelineEvent[];
+  onOpen?: (e: TimelineEvent) => void;
+  canOpen?: (e: TimelineEvent) => boolean;
+}) {
   const isToday = useIsToday();
   const now = new Date();
   return (
@@ -107,7 +123,7 @@ export function TimelineList({ events, onOpen }: { events: TimelineEvent[]; onOp
             className="timeline-item"
             style={{ "--i": i } as CSSProperties}
             onClick={() => onOpen?.(e)}
-            disabled={pending || !onOpen}
+            disabled={pending || !onOpen || !canOpen(e)}
           >
             <span className="timeline-icon">
               <Icon
@@ -117,6 +133,7 @@ export function TimelineList({ events, onOpen }: { events: TimelineEvent[]; onOp
             </span>
             <span className="timeline-text">
               <span>{eventText(e)}</span>
+              {usesText(e) && <span className="timeline-uses">{usesText(e)}</span>}
               {typeof (d.via as { label?: unknown } | undefined)?.label === "string" && (
                 <span className="timeline-via">{strings.activity.via((d.via as { label: string }).label)}</span>
               )}

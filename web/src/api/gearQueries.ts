@@ -13,7 +13,7 @@ import type {
   UseTarget,
   UseView,
 } from "@rhizel/shared";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { invalidateCare } from "./careQueries";
 import { apiFetch } from "./client";
 
@@ -133,4 +133,6 @@ export const useDose = (scope: CareScope, litres: number | undefined, enabled = 
     queryKey: gk.dose(scope, litres),
     queryFn: () => apiFetch<DoseSuggestion>(`/api/dose${qs({ scope_type: scope.type, scope_id: scope.id, litres })}`),
     enabled,
+    // Stepping the litres refetches; the rows keep the last amounts meanwhile instead of blinking empty.
+    placeholderData: keepPreviousData,
   });
