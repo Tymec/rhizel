@@ -13,6 +13,7 @@
 - Moving a plant you just added to its next stage no longer fails in the first hour or two after midnight.
 - On a computer, the Plants and Propagate pages fit groups of different sizes into two columns without big empty gaps.
 - A wishlist in Propagate for plants and seeds you'd like to get, with a "from" month for ones that have to wait, and one tap to add it as a seed packet or a plant once you have it.
+- Developer mode: a feedback button that captures the screen, lets you circle or arrow the problem and saves it with a note; assistants can read it over MCP.
 
 ## 0.1.0 — 2026-11-24
 
