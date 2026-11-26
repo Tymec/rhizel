@@ -31,7 +31,7 @@ export default defineConfig({
         ],
       },
       workbox: {
-        // App shell only: no API caching, no offline queue (v1).
+        // App shell only, no API caching. The offline queue lives in the app (IndexedDB), not here.
         globPatterns: ["**/*.{js,css,html,svg,png,woff2}"],
         navigateFallback: "/index.html",
         navigateFallbackDenylist: [/^\/api\//],

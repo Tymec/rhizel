@@ -16,7 +16,7 @@ import { strings } from "../strings";
 import { useWide } from "../useWide";
 
 const T = strings.activity;
-const WHO: ("all" | ActorType)[] = ["all", "user", "assistant", "automation", "system"];
+const WHO: ("all" | ActorType)[] = ["all", ...ACTOR_TYPES];
 
 const safe = <R,>(fn: () => R, fallback: () => R): R => {
   try {

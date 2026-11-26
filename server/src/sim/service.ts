@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { topic } from "@rhizel/protocol";
 import type { SimKind } from "@rhizel/shared";
-import { eq, inArray, sql } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { record } from "../activity/record.js";
 import type { Db } from "../db/client.js";
 import { binding, entity, node, nodeConfig, nodeEvent, sample, sample1h, sample5m } from "../db/schema.js";
@@ -151,14 +151,4 @@ export async function injectFault(db: Db, runner: SimRunner, id: string, f: Faul
     record(tx, { action: "sim.inject", target: nodeRef(r), data: { what: describe(f), fault: f } }),
   );
   return view(id, next, runner.running(id));
-}
-
-/** The ids of simulated nodes, for callers that leave them out. */
-export async function simulatedIds(db: Db, ids: string[]): Promise<Set<string>> {
-  if (!ids.length) return new Set();
-  const rows = await db
-    .select({ id: node.id })
-    .from(node)
-    .where(sql`${inArray(node.id, ids)} AND ${node.simulated}`);
-  return new Set(rows.map((r) => r.id));
 }
