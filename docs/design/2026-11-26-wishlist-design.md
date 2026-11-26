@@ -6,7 +6,7 @@ Status: approved with mockups (2026-11-26). Backlog item, sits next to the seed 
 
 Plants and seeds the grower wants but doesn't have yet live in shopping notes elsewhere (Keep, Tasks), apart from
 the app that already knows their species and packets. The wishlist moves them in: a calm place to park ideas and
-plans, with dates for wishes that can't happen yet (strawberry plants in spring), and a **Got it** that turns a wish
+plans, with dates for wishes that can't happen yet (strawberry plants in spring), and an **Add as seed packet / Add as plant** action ("Got it" below) that turns a wish
 into a seed packet or a plant without typing it again.
 
 **Goals:**
@@ -66,13 +66,13 @@ under a cultivar.
 ## A wish's sheet
 
 Tapping a wish opens a sheet (dialog on PC), not a page: a wish holds too little for a page. It shows the fields,
-the link as a button, and three actions: **Got it** (main), **Edit**, **Remove** (asks first). A got wish shows
+the link as a button, and three actions: **Add as seed packet** / **Add as plant** (main, by the wish's form; "Got it" in this doc), **Edit**, **Remove** (asks first). A got wish shows
 "Got on 3 Dec · Mara des Bois packet" (linking it) and **Put back on the list** (clears got, for a mistake; the
 packet or plant stays).
 
 A waiting wish can be got early: the month only decides where it sorts.
 
-Adding and editing use the same sheet as a form. The month is a month-and-year picker with "Remove".
+Adding and editing use the same sheet as a form. Every optional field says "(optional)" in its label; species (or a cultivar) is the only thing a wish needs. The month is a month-and-year picker with "Remove".
 
 ## Got it
 

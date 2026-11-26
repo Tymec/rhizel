@@ -108,7 +108,7 @@ const WHAT: Record<ActivityAction, (d: D) => string> = {
   "sim.inject": (d) => `Simulated: ${String(d.what ?? "a change")}`,
   "wish.create": () => "Added wish",
   "wish.update": () => "Changed wish",
-  "wish.got": () => "Got it",
+  "wish.got": () => "Marked as got",
   "wish.back": () => "Back on the wishlist",
   "wish.delete": () => "Removed wish",
 };

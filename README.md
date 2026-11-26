@@ -54,7 +54,7 @@ Full milestone details and open questions are in [docs/spec/05-roadmap.md](docs/
 | **Costs & energy** | Per-plant and per-harvest spend, metered or estimated equipment power | Planned |
 | **API, plugins & 3D** | Keyed REST API, external plugins, Home Assistant MQTT bridge, 3D view plugin | Planned |
 | **Water-moving addons** | Auto top-off, circulating systems (tower, NFT, RDWC), volume sensing, 6-channel doser, drain/refill exchanger | Planned |
-| **Wishlist** | Plants and seeds you'd like to get, with a "from" month, and Got it to make a packet or plant | Done |
+| **Wishlist** | Plants and seeds you'd like to get, with a "from" month, and one tap to add it as a packet or plant | Done |
 
 ## Running it
 

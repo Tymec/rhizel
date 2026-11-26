@@ -343,7 +343,7 @@ export function WishSheet({
   ) : (
     <button type="button" className="button-main wish-action" onClick={() => onGotIt(w)}>
       <Icon name="check" size={20} />
-      {S.gotIt}
+      {S.gotIt[w.form]}
     </button>
   );
   const edit = !w.got_at && (

@@ -152,7 +152,7 @@ describe("A wish's sheet", () => {
     tab();
     await userEvent.click(await screen.findByText("Little Miss Figgy"));
     const dialog = screen.getByRole("dialog");
-    expect(within(dialog).getByRole("button", { name: S.gotIt })).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: /^Add as / })).toBeInTheDocument();
     expect(within(dialog).getByRole("button", { name: S.edit })).toBeInTheDocument();
     expect(within(dialog).getByRole("button", { name: S.remove })).toBeInTheDocument();
     expect(within(dialog).getByText(S.notInSpecies).closest("dd")).toHaveTextContent(`Dwarf fig ${S.notInSpecies}`);
@@ -170,7 +170,7 @@ describe("A wish's sheet", () => {
     await userEvent.click(await screen.findByText("Little Miss Figgy"));
     const dialog = screen.getByRole("dialog");
     const order = [...dialog.querySelectorAll(".wish-action")].map((e) => e.textContent);
-    expect(order).toEqual([S.openLink, S.gotIt, S.edit, S.remove]);
+    expect(order).toEqual([S.openLink, S.gotIt.plant, S.edit, S.remove]);
     expect(within(dialog).getByRole("button", { name: S.remove })).not.toHaveClass("button-danger");
     expect(dialog.querySelectorAll(".wish-kv").length).toBe(3);
   });
@@ -181,9 +181,36 @@ describe("A wish's sheet", () => {
     tab();
     await userEvent.click(await screen.findByText("Mara des Bois"));
     const row = screen.getByRole("dialog").querySelector(".wish-actions-row")!;
-    expect([...row.querySelectorAll(".wish-action")].map((e) => e.textContent)).toEqual([S.remove, S.edit, S.gotIt]);
+    expect([...row.querySelectorAll(".wish-action")].map((e) => e.textContent)).toEqual([
+      S.remove,
+      S.edit,
+      S.gotIt.plant,
+    ]);
     // A waiting wish shows its month first.
     expect(screen.getByRole("dialog").querySelector(".wish-kv dt")).toHaveTextContent(S.fields.from);
+  });
+
+  it("names the main action by what the wish becomes", async () => {
+    setup([
+      wish({ id: W2, species_text: "Basil", form: "seeds" }),
+      wish({ id: W5, species_text: "Fig", form: "cutting" }),
+    ]);
+    tab();
+    await userEvent.click(await screen.findByText("Basil"));
+    expect(within(screen.getByRole("dialog")).getByRole("button", { name: S.gotIt.seeds })).toBeInTheDocument();
+    await userEvent.keyboard("{Escape}");
+    await userEvent.click(await screen.findByText("Fig"));
+    expect(within(screen.getByRole("dialog")).getByRole("button", { name: S.gotIt.cutting })).toBeInTheDocument();
+  });
+
+  it("marks the optional fields", async () => {
+    setup();
+    tab();
+    await userEvent.click(screen.getByRole("button", { name: S.add }));
+    const dialog = await screen.findByRole("dialog");
+    for (const label of ["Cultivar (optional)", "Where to get it (optional)", "Link (optional)", "Notes (optional)"])
+      expect(within(dialog).getByText(label)).toBeInTheDocument();
+    expect(within(dialog).getByText("Species")).toBeInTheDocument();
   });
 
   it("treats a written name that matches a species as that species", async () => {
@@ -207,7 +234,7 @@ describe("A wish's sheet", () => {
     tab();
     await userEvent.click(await screen.findByText("Mara des Bois"));
     const dialog = screen.getByRole("dialog");
-    expect(within(dialog).getByRole("button", { name: S.gotIt })).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: /^Add as / })).toBeInTheDocument();
     expect(within(dialog).queryByRole("link", { name: S.openLink })).toBeNull();
   });
 
@@ -230,7 +257,7 @@ describe("A wish's sheet", () => {
     await userEvent.click(await screen.findByRole("button", { name: S.showGot(1) }));
     await userEvent.click(rowOf("Monstera"));
     const dialog = screen.getByRole("dialog");
-    expect(within(dialog).queryByRole("button", { name: S.gotIt })).toBeNull();
+    expect(within(dialog).queryByRole("button", { name: /^Add as / })).toBeNull();
     await userEvent.click(within(dialog).getByRole("button", { name: S.putBack }));
     await vi.waitFor(() => expect(calls.find((c) => c.method === "POST")?.path).toBe(`/api/wishes/${W4}/back`));
   });

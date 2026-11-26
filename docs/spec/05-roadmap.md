@@ -28,7 +28,7 @@ Numbered milestones (M0–M10) are the original plan. Milestones added later get
 | M9 | Doser addon | Hardware, channel calibration, caps, `simulate` → `confirm` → `auto`, automation policies. Every decision lands in the activity log with its inputs. Follow-up: an **ORP sensor** for measured (not only scheduled) HOCl dosing. |
 | M10 | Exchanger addon | Clean/Dirty tanks, fill/drain jobs, volume accounting, `change` hand-off to the doser. |
 | Later | — | Ideas not scheduled yet (camera timelapse, propagation-station node, capacitive level sensing through the container wall with the S3 touch pins and copper pads as a 3.3 V alternative to the XKC-Y25, …) |
-| **Wishlist ✓** | **Wishlist** (done 2026-11-26, [design](../design/2026-11-26-wishlist-design.md)) | A **Wishlist** tab in Propagate for plants and seeds you'd like to get, with an optional "from" month for ones that have to wait, and **Got it** to turn a wish into a seed packet or a plant. |
+| **Wishlist ✓** | **Wishlist** (done 2026-11-26, [design](../design/2026-11-26-wishlist-design.md)) | A **Wishlist** tab in Propagate for plants and seeds you'd like to get, with an optional "from" month for ones that have to wait, and **Add as seed packet / Add as plant** to turn a wish into one. |
 
 ## Repo layout (proposed)
 

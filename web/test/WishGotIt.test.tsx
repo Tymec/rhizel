@@ -54,7 +54,7 @@ const wishlist = (url = "/propagation?tab=wishlist") => renderAt(<Propagation />
 
 async function gotIt(name: string) {
   await userEvent.click(await screen.findByText(name));
-  await userEvent.click(screen.getByRole("button", { name: S.gotIt }));
+  await userEvent.click(screen.getByRole("button", { name: /^Add as / }));
 }
 
 describe("Got it on a seeds wish", () => {
