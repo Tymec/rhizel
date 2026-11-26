@@ -17,9 +17,11 @@ function ProductRow({ p }: { p: ProductView }) {
     <Link to={`/products/${p.id}`} className="shelf-row pressable">
       <b className="ellipsis">{p.name}</b>
       <span className="muted small ellipsis">{line}</span>
-      <span className="bar gear-bar" aria-hidden="true">
-        <span style={{ width: `${p.left_pct}%` }} />
-      </span>
+      {!p.archived_at && (
+        <span className="bar gear-bar" aria-hidden="true">
+          <span style={{ width: `${p.left_pct}%` }} />
+        </span>
+      )}
     </Link>
   );
 }

@@ -119,7 +119,7 @@ describe("Shelf tab", () => {
     await userEvent.click(screen.getByRole("button", { name: S.shelf.add }));
     const dialog = screen.getByRole("dialog");
     await userEvent.type(within(dialog).getByLabelText(S.form.name), "pH up");
-    await userEvent.click(within(dialog).getByRole("button", { name: S.roles.ph_up }));
+    await userEvent.click(within(dialog).getByRole("button", { name: S.role.ph_up }));
     await userEvent.click(within(dialog).getByRole("button", { name: S.units.l }));
     await userEvent.type(within(dialog).getByLabelText(S.form.size), "1");
     await userEvent.click(within(dialog).getByRole("button", { name: S.form.save }));

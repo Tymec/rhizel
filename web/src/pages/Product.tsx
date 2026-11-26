@@ -27,11 +27,6 @@ function logName(u: UseView): string {
   return P.logWords[u.context === "setup" || u.context === "sowing" ? u.context : "other"];
 }
 
-function leftText(p: ProductDetail): string {
-  if (p.left_pcs !== null) return S.left.pcs(p.left_pcs);
-  return p.left_pct <= 0 ? S.left.empty : S.left.pct(p.left_pct);
-}
-
 function DoseCard({ p }: { p: ProductDetail }) {
   const small = smallUnit(p.unit);
   const stages = Object.entries(p.dose_by_stage);
@@ -158,7 +153,7 @@ export function Product() {
       <div className="product-grid">
         <div className="stack">
           <Card pad className="left-card">
-            {finished ? <b>{P.finishedNote}</b> : <b className="left-big">{leftText(p)}</b>}
+            {finished ? <b>{P.finishedNote}</b> : <b className="left-big">{S.left.text(p)}</b>}
             {!finished && (
               <span className="bar gear-bar-big" aria-hidden="true">
                 <span style={{ width: `${p.left_pct}%` }} />

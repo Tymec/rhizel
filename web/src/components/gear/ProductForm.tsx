@@ -121,8 +121,16 @@ export function ProductForm({ product, onDone }: { product?: ProductView; onDone
           ...(v.role !== initial.role ? { product_role: v.role } : {}),
           ...(v.unit !== initial.unit ? { unit: v.unit } : {}),
           ...(num(v.size) !== num(initial.size) ? { size: num(v.size)! } : {}),
-          ...(v.dose.trim() !== initial.dose.trim() ? { dose_per_l: dose ?? null } : {}),
-          ...(JSON.stringify(stages) !== JSON.stringify(stageMap(initial)) ? { dose_by_stage: stages } : {}),
+          // Pieces have no dose: switching to them clears what the hidden fields held.
+          ...(small === "pcs"
+            ? {
+                ...(initial.dose !== "" ? { dose_per_l: null } : {}),
+                ...(Object.keys(stageMap(initial)).length ? { dose_by_stage: {} } : {}),
+              }
+            : {
+                ...(v.dose.trim() !== initial.dose.trim() ? { dose_per_l: dose ?? null } : {}),
+                ...(JSON.stringify(stages) !== JSON.stringify(stageMap(initial)) ? { dose_by_stage: stages } : {}),
+              }),
           ...(v.notes.trim() !== initial.notes.trim() ? { notes: v.notes.trim() } : {}),
         };
         return patch.mutateAsync(body);

@@ -34,6 +34,13 @@ const UNITS: Record<ProductUnit, string> = { ml: "ml", l: "l", g: "g", kg: "kg",
 const small = (u: ProductUnit) => (u === "pcs" ? "pcs" : u === "l" || u === "ml" ? "ml" : "g");
 const lineName = (u: ProductUnit) => (u === "pcs" ? "pieces" : UNITS[u]);
 
+type Left = { left_pct: number; left_pcs: number | null };
+const leftPct = (n: number) => `About ${n}% left`;
+const leftPcs = (n: number) => `About ${n} left`;
+const leftEmpty = "About empty";
+const leftText = (p: Left) =>
+  p.left_pcs !== null ? leftPcs(p.left_pcs) : p.left_pct <= 0 ? leftEmpty : leftPct(p.left_pct);
+
 export const gear = {
   gear: {
     shelf: {
@@ -53,12 +60,13 @@ export const gear = {
     unitName: lineName,
     kinds: KINDS,
     left: {
-      pct: (n: number) => `About ${n}% left`,
-      pcs: (n: number) => `About ${n} left`,
-      empty: "about empty",
+      pct: leftPct,
+      pcs: leftPcs,
+      empty: leftEmpty,
+      /** "About 70% left", "About 32 left" or "About empty". */
+      text: leftText,
       /** In a shelf row: "5 l · about 70% left". */
-      row: (size: string, p: { left_pct: number; left_pcs: number | null }) =>
-        `${size} · ${p.left_pcs !== null ? `about ${p.left_pcs} left` : p.left_pct <= 0 ? "about empty" : `about ${p.left_pct}% left`}`,
+      row: (size: string, p: Left) => `${size} · ${leftText(p).replace(/^A/, "a")}`,
     },
     product: {
       opened: (day: string, size: string) => `Opened ${day} · ${size}`,
@@ -77,11 +85,6 @@ export const gear = {
       openOne: "open",
       menu: "Product actions",
       logWords: { treatment: "Treatment", setup: "New system", sowing: "Sowing", other: "" },
-      whenWhere: "Where",
-      amountHead: "Amount",
-      logHead: "Log",
-      whenHead: "When",
-      perLitreHead: "Per litre",
       notes: "Notes",
       back: "Shelf",
       bottleLine: (size: string, day: string) => `${size} bottle, opened ${day}. A guess from what you logged.`,

@@ -120,6 +120,18 @@ describe("Product page", () => {
     expect(calls.find((c) => c.method === "PATCH")!.body).toEqual({ dose_by_stage: { flowering: 5 } });
   });
 
+  it("switching to pieces clears the doses", async () => {
+    const calls = page({ [`PATCH /api/products/${PRODUCT_ID}`]: product() });
+    await screen.findByText("About 60% left");
+    await userEvent.click(screen.getByRole("button", { name: S.product.menu }));
+    await userEvent.click(screen.getByRole("button", { name: S.product.menuEdit }));
+    const dialog = screen.getByRole("dialog");
+    await userEvent.click(within(dialog).getByRole("button", { name: S.units.pcs }));
+    await userEvent.click(within(dialog).getByRole("button", { name: S.form.save }));
+    await vi.waitFor(() => expect(calls.find((c) => c.method === "PATCH")).toBeDefined());
+    expect(calls.find((c) => c.method === "PATCH")!.body).toEqual({ unit: "pcs", dose_per_l: null, dose_by_stage: {} });
+  });
+
   it("delete is offered only when nothing was used", async () => {
     page();
     await screen.findByText("About 60% left");

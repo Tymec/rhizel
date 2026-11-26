@@ -57,6 +57,7 @@ describe("gear queries", () => {
     await vi.waitFor(() => expect(doses).toBe(2));
     await userEvent.click(screen.getByRole("button", { name: "Patch" }));
     await vi.waitFor(() => expect(doses).toBe(3));
+    expect(calls.some((c) => c.method === "PATCH" && c.path === `/api/products/${PRODUCT_ID}`)).toBe(true);
     expect(calls.some((c) => c.method === "PUT" && c.path === "/api/uses")).toBe(true);
   });
 });
