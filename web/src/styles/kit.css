@@ -493,9 +493,11 @@
   opacity: 1;
   pointer-events: auto;
 }
-/* The full toast width, like a one-line toast at its widest: text on line 1, both buttons on line 2. */
+/* Text on line 1, both buttons on line 2: the full width on a phone, a compact card on wide screens (centred
+   where the one-line toast sits). */
 .toast-two {
   width: calc(100% - 24px);
+  max-width: 420px;
   flex-wrap: wrap;
   border-radius: 18px;
   row-gap: 6px;
