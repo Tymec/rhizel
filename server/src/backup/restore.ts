@@ -139,6 +139,9 @@ export async function readBackup(
   const extract = tar.extract();
   extract.on("entry", (header, stream, next) => {
     const at = index++;
+    // A refused entry destroys the extractor with `failure` (reported by the catch below), and tar-stream passes that
+    // error on to the open entry stream too: without a listener it would be an uncaught exception.
+    stream.on("error", () => {});
     const handle = async () => {
       if (header.type !== "file") throw notBackup();
       if (at === 0) {
