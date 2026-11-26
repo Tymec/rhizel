@@ -1,6 +1,6 @@
 # Deploying Rhizel
 
-The app is two containers: `db` (Postgres with TimescaleDB) and `server` (the API plus the built web app). It serves plain HTTP and expects a **TLS-terminating reverse proxy** in front of it. Budget: about 1.5 GB RAM in total. An idle stack uses well under 200 MB.
+The app is two containers, `db` (Postgres with TimescaleDB) and `server` (the API plus the built web app), plus two optional ones: `apprise` for notifications and `mosquitto` for sensor nodes. It serves plain HTTP and expects a **TLS-terminating reverse proxy** in front of it. Budget: about 1.5 GB RAM in total. An idle stack uses well under 200 MB.
 
 ## First run
 
@@ -21,24 +21,48 @@ Fill in `.env`:
 | `TRUST_PROXY` | `true` when a reverse proxy is in front of the app (the normal setup). |
 | `TZ` | Your timezone, e.g. `Europe/Berlin`. It is only the default; Settings can change it. |
 
-To make the password hash, run one of these. The first works before anything is built; the second uses the image:
+If you'll use the optional parts, list them in `.env` once, e.g. `COMPOSE_PROFILES=apprise,nodes`, so every
+`docker compose` command (start, upgrade, `pull`) includes them.
+
+### Pick the image
+
+- **Published image (recommended).** CI publishes `ghcr.io/tymec/rhizel` for every release: `:X.Y.Z`, `:X.Y` (the
+  newest patch of that minor), `:latest` (the newest build of `main`) and `:sha-<commit>`. Set `RHIZEL_TAG` in `.env`
+  to a minor version, e.g. `RHIZEL_TAG=0.1`, so upgrades are a `pull` and never jump a minor by surprise. Without it
+  the compose file uses `:latest`.
+- **Build from source.** `docker compose build` builds the image from this clone under the same name. Pass the
+  version, or the app reports "dev" and the update notice can't compare versions:
+
+  ```sh
+  RHIZEL_DESCRIBE=$(git describe --tags --long --always --match 'v[0-9]*') RHIZEL_COMMIT=$(git rev-parse --short HEAD) \
+    docker compose build
+  ```
+
+  Set those two in the shell, not in `.env` (the server would read the stale values at runtime). Don't run
+  `docker compose pull` afterwards: it replaces your build with the published image.
+
+### Make the password hash
+
+Run one of these:
 
 ```sh
-# from the repo root, with Node 22 + pnpm (mise install)
+# from the repo root, with Node 22 + pnpm (`mise install && pnpm install` first)
 read -s PW && echo -n "$PW" | pnpm -F @rhizel/server hash-password
 
-# or with the image, once it is built
-read -s PW && echo -n "$PW" | docker compose run --rm -T server server/dist/scripts/hash-password.js
+# or with the image (after `docker compose pull` or `docker compose build`; POSTGRES_PASSWORD must be set)
+read -s PW && echo -n "$PW" | docker compose run --rm --no-deps -T server server/dist/scripts/hash-password.js
 ```
 
-Then start it:
+### Start it
 
 ```sh
-docker compose up -d --build
-curl -fsS localhost:8080/api/health    # → {"ok":true}
+docker compose up -d
+curl -fsS localhost:8080/api/health    # → {"ok":true,"mqtt":"off"}
 ```
 
-On start the server runs any new database migrations and syncs the built-in species. Then open `PUBLIC_BASE_URL` and log in.
+Use your `HOST_PORT` if you changed it. `mqtt` says whether the broker is `off` (not set up), `connected` or `down`;
+it's informational and never fails the health check. On start the server runs any new database migrations and syncs
+the built-in species. Then open `PUBLIC_BASE_URL` and log in.
 
 After changing `.env`, run `docker compose up -d` again (with the same `--profile` flags): it recreates the containers
 whose settings changed. `docker compose restart` keeps the old environment.
@@ -48,7 +72,6 @@ whose settings changed. `docker compose restart` keeps the old environment.
 Point the proxy at the app and make sure it:
 
 - forwards `X-Forwarded-Proto` (and `X-Forwarded-For`). With `TRUST_PROXY=true` the app uses it to mark the session cookie `Secure`;
-- allows WebSocket upgrades on the app's host (live updates arrive later, with sensor nodes);
 - passes `/mcp` through like the rest, **without buffering responses**: assistants (Claude Code) talk to the built-in MCP endpoint there, and its answers can stream as server-sent events. Pass the `Authorization` and `Mcp-Session-Id` headers through unchanged.
 
 To connect an assistant, make a key in **Settings › Assistants**; it shows the ready `claude mcp add` command with this server's address.
@@ -87,13 +110,20 @@ Each device and service chooses what it **receives**: the daily digest, alerts (
 
 ## Backups
 
+Use the in-app backups: they hold everything, and a newer Rhizel can restore them. `backup.sh` (below) is an optional
+byte-level copy that only restores into the same Postgres/TimescaleDB versions. Neither covers the broker's
+`mosquitto-data` volume (node logins; see Nodes).
+
 Rhizel backs itself up every night: one `rhizel-YYYYMMDD-HHMM.tar.gz` with all your data and photos, written to the
-`backups` volume (`/data/backups` in the container). Settings › Data shows the last result, sets the time and how
+`backups` volume (`/data/backups` in the container). Every archive holds all the photos again, so plan disk space for
+(photos + database) × the number kept. Settings › Data shows the last result, sets the time and how
 many to keep (14 by default), makes one now, and downloads any of them. A backup that fails sends an alert to your
 notification channels. Notification links, push keys and assistant keys are never in a backup.
 
 Put the folder on another disk with a bind mount instead of the volume, e.g. `- /mnt/backup/rhizel:/data/backups`
-(the folder must exist and belong to uid 1000; the app never creates it). Copy it off the host as well.
+(the folder must exist and belong to uid 1000; the app never creates it). Copy it off the host as well. The same goes
+for any bind mount instead of a named volume: `photos` and `backups` belong to uid 1000, `mosquitto-data` to uid
+1883 (the broker's user); the database image sets its own up on first start.
 
 ### Restoring in the app
 
@@ -104,7 +134,7 @@ version is brought up to date on the way in; one from a newer version is refused
 
 ### Database dumps (fallback)
 
-`backup.sh` writes a database dump (`pg_dump`, custom format) and a tar of the photos volume to `./backups`, and keeps the newest 14 of each. The stack must be running. Run it nightly from cron:
+`backup.sh` writes a database dump (`pg_dump`, custom format) and a tar of the photos volume to `./backups`, and keeps the newest 14 of each. The stack must be running. Run it by hand with `./backup.sh`, or nightly from cron:
 
 ```cron
 15 3 * * *  /path/to/rhizel/deploy/backup.sh >> /path/to/rhizel/deploy/backups/backup.log 2>&1
@@ -135,12 +165,21 @@ The server image has no shell or `tar`, so the photo steps use a throwaway `busy
 
 ## Upgrading
 
-```sh
-git pull
-docker compose build && docker compose up -d
-```
+1. **Back up:** Settings › Data › **Back up now**, and download it (or `./backup.sh`).
+2. **Get the new image:** `docker compose pull` for the published image (a new minor: change `RHIZEL_TAG` first), or
+   `git pull` and the `docker compose build` command above for a source build.
+3. **Start it:** `docker compose up -d`. Migrations run automatically on start.
+4. **Check it:** `curl -fsS localhost:8080/api/health` and `docker compose logs --tail 30 server` (migration output,
+   errors).
 
-Migrations run automatically on start. Take a backup first.
+**Rolling back.** Migrations only go forward, so an older image may not run on a database a newer one migrated. Set
+`RHIZEL_TAG` back (or rebuild the older commit), then restore the backup from step 1 into an empty Rhizel (Settings ›
+Data), or restore the dump.
+
+**Update notice.** Settings › About shows the running version and the changelog. Switch on **Check for new versions**
+there to see when a newer release is out: at most once a day, the server asks GitHub's public API for the latest
+release of `RELEASE_REPO` (this project by default; set it to `owner/repo` for a fork). Nothing else is sent, and it's
+off by default.
 
 ## Nodes
 
@@ -148,7 +187,9 @@ Rhizel's nodes (ESP32 boards with sensors) talk to the app through an MQTT broke
 part of this stack. Without it the app works as before, and Settings › Nodes says the broker isn't set up.
 
 1. In `.env`, set `MQTT_ADMIN_PASSWORD` (`openssl rand -base64 32 | tr -d '/+='`), `MQTT_URL=mqtt://mosquitto:1883`,
-   and `NODE_MQTT_HOST` / `MQTT_BIND_ADDR` to this host's address on the network your nodes use.
+   and `NODE_MQTT_HOST` / `MQTT_BIND_ADDR` to this host's address on the network your nodes use. To publish the
+   broker on another host port, set `MQTT_HOST_PORT` and the same value in `NODE_MQTT_PORT` (what paired nodes are
+   told).
 2. Start it: `docker compose --profile nodes up -d`. This also recreates `server` with the new `.env`.
 
 **Keep the broker off your main network.** Put the nodes on their own network (a VLAN or a separate Wi-Fi) and
@@ -163,11 +204,22 @@ it's down), make a login from this folder: `./add-node.sh rz-unit-a1b2c3` (and `
 Logins live in the broker's own volume (`mosquitto-data`), not in the app's backups: after moving to a new broker,
 make a new password for each node (the app marks them "No login on the broker").
 
+**Changing `MQTT_ADMIN_PASSWORD`.** The broker reads it only on its very first start, when it creates its logins.
+Changing it in `.env` later only changes what the server tries, so the server can't log in (health shows
+`"mqtt":"down"`). Change it on the broker first, then in `.env`, then `docker compose up -d`:
+
+```sh
+docker compose exec mosquitto mosquitto_ctrl -u rhizel-server -P '<old password>' dynsec setClientPassword rhizel-server '<new password>'
+```
+
+If the old password is lost: `docker compose stop mosquitto`, delete the `rhizel_mosquitto-data` volume, start the
+broker again with the new password, and make a new login for every node.
+
 ## What runs where
 
 | | |
 |---|---|
-| `db` | `timescale/timescaledb` (the tag is pinned in `docker-compose.yml` and in `server/test/image.ts`, keep them the same), volume `db-data`, `shared_buffers=256MB`, 768 MB limit |
-| `server` | Node 22, runs as the non-root `node` user, volume `photos` at `/data/photos`, 512 MB limit, health check on `/api/health` |
-| `apprise` | optional (`--profile apprise`), `caronc/apprise` (tag pinned in `docker-compose.yml`), internal only, 256 MB limit with one worker (`APPRISE_WORKER_COUNT`); stateless — the links live in the app's database |
-| `mosquitto` | optional (`--profile nodes`), `eclipse-mosquitto` (tag pinned in `docker-compose.yml` and `server/test/image.ts`, keep them the same), dynamic security plugin for logins, volume `mosquitto-data`, port 1883 on `MQTT_BIND_ADDR`, 64 MB limit |
+| `db` | `timescale/timescaledb` (the tag is pinned in `docker-compose.yml`, `server/test/image.ts` and the root `package.json` `dev:db` script; a test checks they match), volume `db-data`, `shared_buffers=256MB`, 768 MB limit |
+| `server` | `ghcr.io/tymec/rhizel` (`RHIZEL_TAG`) or built from this repo; Node 22 in a distroless image, runs as uid 1000, volumes `photos` (`/data/photos`) and `backups` (`/data/backups`), 512 MB limit, health check on `/api/health` |
+| `apprise` | optional (`--profile apprise`), `caronc/apprise` (tag pinned in `docker-compose.yml`), internal only, 256 MB limit with one worker (`APPRISE_WORKER_COUNT`) and no reminder scheduler (`APPRISE_REMINDER_ENABLED=false`); stateless — the links live in the app's database |
+| `mosquitto` | optional (`--profile nodes`), `eclipse-mosquitto` (tag pinned in `docker-compose.yml` and `server/test/image.ts`; a test checks they match), dynamic security plugin for logins, volume `mosquitto-data`, port 1883 on `MQTT_BIND_ADDR` (host port `MQTT_HOST_PORT`), 64 MB limit |

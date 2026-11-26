@@ -1,0 +1,24 @@
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { describe, expect, it } from "vitest";
+import { parse } from "yaml";
+import { MOSQUITTO_IMAGE, POSTGRES_IMAGE } from "./image.js";
+
+// Dependabot bumps the tags in deploy/docker-compose.yml only; the test images and the dev database must follow.
+const REPO = fileURLToPath(new URL("../../", import.meta.url));
+const compose = parse(readFileSync(`${REPO}deploy/docker-compose.yml`, "utf8")) as {
+  services: Record<string, { image?: string }>;
+};
+const rootScripts = (JSON.parse(readFileSync(`${REPO}package.json`, "utf8")) as { scripts: Record<string, string> })
+  .scripts;
+
+describe("pinned image tags", () => {
+  it("tests use the same database and broker images as the compose stack", () => {
+    expect(compose.services.db?.image).toBe(POSTGRES_IMAGE);
+    expect(compose.services.mosquitto?.image).toBe(MOSQUITTO_IMAGE);
+  });
+
+  it("the dev database uses the same image", () => {
+    expect(rootScripts["dev:db"]).toContain(` ${POSTGRES_IMAGE}`);
+  });
+});
