@@ -2,14 +2,19 @@ import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   energyPrice,
+  harvest,
+  location,
   marketPrice,
   photo,
+  plant,
   product,
   productContainer,
   purchase,
   purchaseLine,
   purchaseShare,
+  seedBatch,
   species,
+  vessel,
 } from "../src/db/schema.js";
 import { makeTestApp, type TestApp } from "./helpers.js";
 
@@ -97,6 +102,74 @@ describe("costs tables (0020)", () => {
     );
   });
 
+  it("refuses unknown link, split and target types and duplicate prices", async () => {
+    const p = await newPurchase();
+    const base = { purchaseId: p.id, position: 0, what: "x", amountMinor: 100 };
+    await expect(
+      t.db.insert(purchaseLine).values({ ...base, linkType: "bogus", linkId: crypto.randomUUID() }),
+    ).rejects.toSatisfy(refusedBy("purchase_line_link_type_check"));
+    await expect(t.db.insert(purchaseLine).values({ ...base, splitMode: "bogus" })).rejects.toSatisfy(
+      refusedBy("purchase_line_split_mode_check"),
+    );
+    const line = def((await t.db.insert(purchaseLine).values(base).returning())[0]);
+    await expect(
+      t.db
+        .insert(purchaseShare)
+        .values({ lineId: line.id, targetType: "bogus", targetId: crypto.randomUUID(), shareMinor: 1 }),
+    ).rejects.toSatisfy(refusedBy("purchase_share_target_type_check"));
+    await t.db.insert(energyPrice).values({ fromOn: "2030-01-01", perKwh: 1 });
+    await expect(t.db.insert(energyPrice).values({ fromOn: "2030-01-01", perKwh: 2 })).rejects.toSatisfy(
+      refusedBy("energy_price_from_on_unique"),
+    );
+    const sp = await newSpecies();
+    await t.db.insert(marketPrice).values({ speciesId: sp.id, fromOn: "2030-01-01", perPiece: 0.5 });
+    await expect(
+      t.db.insert(marketPrice).values({ speciesId: sp.id, fromOn: "2030-01-01", perKg: 1 }),
+    ).rejects.toSatisfy(refusedBy("market_price_species_from_unique"));
+    const [m] = await t.db.select().from(marketPrice).where(eq(marketPrice.speciesId, sp.id));
+    expect(m?.perPiece).toBe(0.5);
+    expect(m?.perKg).toBeNull();
+  });
+
+  it("stores harvest.value_minor and seed_batch.done_at", async () => {
+    const sp = await newSpecies();
+    const pl = def(
+      (
+        await t.db
+          .insert(plant)
+          .values({ name: "P", speciesId: sp.id, origin: "bought", acquiredAt: "2026-11-01" })
+          .returning()
+      )[0],
+    );
+    const h = def(
+      (
+        await t.db.insert(harvest).values({ plantId: pl.id, time: new Date(), count: 3, valueMinor: 450 }).returning()
+      )[0],
+    );
+    expect(h.valueMinor).toBe(450);
+    const loc = def((await t.db.insert(location).values({ name: "R" }).returning())[0]);
+    const v = def(
+      (
+        await t.db
+          .insert(vessel)
+          .values({ locationId: loc.id, name: "Tray", kind: "cube_tray", medium: "rockwool" })
+          .returning()
+      )[0],
+    );
+    const done = new Date("2026-11-20T10:00:00Z");
+    const b = def(
+      (
+        await t.db
+          .insert(seedBatch)
+          .values({ vesselId: v.id, speciesId: sp.id, sownAt: "2026-11-01", sownCount: 5, doneAt: done })
+          .returning()
+      )[0],
+    );
+    expect(b.doneAt?.toISOString()).toBe(done.toISOString());
+    const [fresh] = await t.db.select().from(seedBatch).where(eq(seedBatch.id, b.id));
+    expect(fresh?.doneAt).not.toBeNull();
+  });
+
   it("refuses a second line linking the same packet, allows two for one product", async () => {
     const p = await newPurchase();
     const id1 = crypto.randomUUID();
@@ -105,6 +178,11 @@ describe("costs tables (0020)", () => {
     await mk("packet", id1, 0);
     await expect(mk("packet", id1, 1)).rejects.toSatisfy(refusedBy("purchase_line_link_unique"));
     const prod = crypto.randomUUID();
+    for (const type of ["equipment", "plant"]) {
+      const lid = crypto.randomUUID();
+      await mk(type, lid, 10);
+      await expect(mk(type, lid, 11)).rejects.toSatisfy(refusedBy("purchase_line_link_unique"));
+    }
     await mk("product", prod, 2);
     await mk("product", prod, 3);
   });

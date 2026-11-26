@@ -1072,6 +1072,7 @@ export const purchaseLine = pgTable(
     check("purchase_line_split_mode_check", sql`${t.splitMode} is null or ${oneOf(t.splitMode, SPLIT_MODES)}`),
     check("purchase_line_link_pair_check", sql`(${t.linkType} is null) = (${t.linkId} is null)`),
     check("purchase_line_link_split_check", sql`not (${t.linkType} is not null and ${t.splitMode} is not null)`),
+    // One line per packet, equipment or plant; products (see LINK_TYPES) may have many lines, one per container.
     uniqueIndex("purchase_line_link_unique")
       .on(t.linkType, t.linkId)
       .where(sql`link_type in ('packet','equipment','plant')`),
