@@ -16,10 +16,11 @@ const A = strings.about;
  * An older cached app (the server is on a release it doesn't know) reloads into the new one first.
  */
 export function WhatsNew() {
-  const about = useAbout().data;
+  const aboutQuery = useAbout();
+  const about = aboutQuery.data;
   const seen = useMarkSeen();
   const [closed, setClosed] = useState(false);
-  useReloadWhenStale(changelog, about?.version);
+  useReloadWhenStale(changelog, aboutQuery.isFetchedAfterMount ? about?.version : undefined);
   const releases = about ? releasesToShow(changelog, about.version, about.seen_version) : [];
   if (!about || closed || releases.length === 0) return null;
   const close = () => {

@@ -1,6 +1,9 @@
 import { parseChangelog } from "@rhizel/shared";
-import { describe, expect, it, vi } from "vitest";
-import { isStaleApp, reloadIntoNewApp } from "../src/staleApp";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { renderHook } from "@testing-library/react";
+import type { ReactNode } from "react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { isStaleApp, page, reloadIntoNewApp, useReloadWhenStale } from "../src/staleApp";
 
 const log = parseChangelog(`# Changelog
 
@@ -14,6 +17,11 @@ const log = parseChangelog(`# Changelog
 
 - Plants.
 `);
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  sessionStorage.clear();
+});
 
 describe("isStaleApp", () => {
   it("only when the server runs a release newer than every one this app knows", () => {
@@ -29,11 +37,23 @@ const memory = () => {
   return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v) };
 };
 
+type Listener = () => void;
+const fakeWorker = () => {
+  const listeners: Listener[] = [];
+  const w = { state: "installing", addEventListener: (_: string, fn: Listener) => listeners.push(fn) };
+  return {
+    worker: w as unknown as ServiceWorker,
+    fail: () => {
+      w.state = "redundant";
+      for (const fn of listeners) fn();
+    },
+  };
+};
 const fakeSw = (reg: Partial<ServiceWorkerRegistration> | undefined) => {
-  const listeners: (() => void)[] = [];
+  const listeners: Listener[] = [];
   const sw = {
     getRegistration: vi.fn(async () => reg),
-    addEventListener: vi.fn((_: string, fn: () => void) => listeners.push(fn)),
+    addEventListener: vi.fn((_: string, fn: Listener) => listeners.push(fn)),
   } as unknown as ServiceWorkerContainer;
   return {
     sw,
@@ -42,44 +62,94 @@ const fakeSw = (reg: Partial<ServiceWorkerRegistration> | undefined) => {
     },
   };
 };
+const deps = (over: Partial<Parameters<typeof reloadIntoNewApp>[1]> = {}) => ({
+  sw: undefined,
+  storage: memory(),
+  reload: vi.fn(),
+  busy: () => false,
+  waitMs: 10_000,
+  ...over,
+});
 
 describe("reloadIntoNewApp", () => {
-  it("updates the worker and reloads at once when it's already in place", async () => {
+  it("updates the worker and reloads at once when the new one is already in place", async () => {
     const update = vi.fn(async () => undefined);
-    const { sw } = fakeSw({ update } as never);
-    const reload = vi.fn();
-    await reloadIntoNewApp("0.3.0", { sw, storage: memory(), reload, waitMs: 10_000 });
+    const d = deps({ sw: fakeSw({ update } as never).sw });
+    await reloadIntoNewApp("0.3.0", d);
     expect(update).toHaveBeenCalled();
-    expect(reload).toHaveBeenCalledTimes(1);
+    expect(d.reload).toHaveBeenCalledTimes(1);
   });
 
   it("waits for a new worker to take over before reloading", async () => {
-    const { sw, takeOver } = fakeSw({ update: async () => undefined, installing: {} } as never);
-    const reload = vi.fn();
-    const done = reloadIntoNewApp("0.3.0", { sw, storage: memory(), reload, waitMs: 10_000 });
+    const { sw, takeOver } = fakeSw({ update: async () => undefined, installing: fakeWorker().worker } as never);
+    const d = deps({ sw });
+    const done = reloadIntoNewApp("0.3.0", d);
     await vi.waitFor(() => expect(sw.addEventListener).toHaveBeenCalled());
-    expect(reload).not.toHaveBeenCalled();
+    expect(d.reload).not.toHaveBeenCalled();
     takeOver();
     await done;
-    expect(reload).toHaveBeenCalledTimes(1);
+    expect(d.reload).toHaveBeenCalledTimes(1);
   });
 
-  it("reloads after the wait when the worker never takes over, and without a service worker", async () => {
-    const reload = vi.fn();
-    const { sw } = fakeSw({ update: async () => undefined, waiting: {} } as never);
-    await reloadIntoNewApp("0.3.0", { sw, storage: memory(), reload, waitMs: 5 });
-    await reloadIntoNewApp("0.3.0", { sw: undefined, storage: memory(), reload, waitMs: 5 });
-    expect(reload).toHaveBeenCalledTimes(2);
+  it("doesn't reload into the same old app: the new worker failed, or didn't take over in time", async () => {
+    const { worker, fail } = fakeWorker();
+    const failed = deps({ sw: fakeSw({ update: async () => undefined, installing: worker } as never).sw });
+    const done = reloadIntoNewApp("0.3.0", failed);
+    await vi.waitFor(() => expect(failed.sw!.addEventListener).toHaveBeenCalled());
+    fail();
+    await done;
+    const slow = deps({
+      sw: fakeSw({ update: async () => undefined, waiting: fakeWorker().worker } as never).sw,
+      waitMs: 5,
+    });
+    await reloadIntoNewApp("0.3.0", slow);
+    expect(failed.reload).not.toHaveBeenCalled();
+    expect(slow.reload).not.toHaveBeenCalled();
+  });
+
+  it("reloads without a service worker; never while busy or without storage for its loop guard", async () => {
+    const plain = deps();
+    await reloadIntoNewApp("0.3.0", plain);
+    expect(plain.reload).toHaveBeenCalledTimes(1);
+    const busy = deps({ busy: () => true });
+    await reloadIntoNewApp("0.3.0", busy);
+    expect(busy.reload).not.toHaveBeenCalled();
+    const noStorage = deps({ storage: undefined });
+    await reloadIntoNewApp("0.3.0", noStorage);
+    expect(noStorage.reload).not.toHaveBeenCalled();
   });
 
   it("tries once per version in a tab, so a failed update can't loop", async () => {
-    const storage = memory();
-    const reload = vi.fn();
-    const { sw } = fakeSw({ update: async () => Promise.reject(new Error("offline")) } as never);
-    await reloadIntoNewApp("0.3.0", { sw, storage, reload, waitMs: 5 });
-    await reloadIntoNewApp("0.3.0", { sw, storage, reload, waitMs: 5 });
-    expect(reload).toHaveBeenCalledTimes(1);
-    await reloadIntoNewApp("0.4.0", { sw, storage, reload, waitMs: 5 });
-    expect(reload).toHaveBeenCalledTimes(2);
+    const d = deps({ sw: fakeSw({ update: async () => Promise.reject(new Error("offline")) } as never).sw });
+    await reloadIntoNewApp("0.3.0", d);
+    await reloadIntoNewApp("0.3.0", d);
+    expect(d.reload).toHaveBeenCalledTimes(1);
+    await reloadIntoNewApp("0.4.0", d);
+    expect(d.reload).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("useReloadWhenStale", () => {
+  const wrapper = ({ children }: { children: ReactNode }) => (
+    <QueryClientProvider client={new QueryClient()}>{children}</QueryClientProvider>
+  );
+
+  it("decides once, on the first fresh answer: not before it, and not on later ones", async () => {
+    const reload = vi.spyOn(page, "reload").mockImplementation(() => {});
+    const { rerender } = renderHook(({ v }: { v: string | undefined }) => useReloadWhenStale(log, v), {
+      wrapper,
+      initialProps: { v: undefined as string | undefined },
+    });
+    expect(reload).not.toHaveBeenCalled();
+    rerender({ v: "0.2.0" }); // the first fresh answer: up to date
+    rerender({ v: "0.3.0" }); // a later refetch (window focus) after a deploy
+    await new Promise((r) => setTimeout(r, 20));
+    expect(reload).not.toHaveBeenCalled();
+  });
+
+  it("reloads when the first fresh answer is a newer release", async () => {
+    const reload = vi.spyOn(page, "reload").mockImplementation(() => {});
+    renderHook(() => useReloadWhenStale(log, "0.3.0"), { wrapper });
+    await vi.waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
   });
 });

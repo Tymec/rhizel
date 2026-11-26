@@ -2,7 +2,7 @@
 
 ## Coming next
 
-- After an update, a Rhizel page that was still open on the old version reloads itself once, so What's new and the new version show right away.
+- The first time you open Rhizel after an update, it reloads itself once into the new version, so What's new shows right away.
 
 ## 0.2.0 — 2026-11-26
 
