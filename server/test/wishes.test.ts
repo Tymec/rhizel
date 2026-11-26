@@ -205,3 +205,65 @@ describe("wishes", () => {
     expect((await api("PATCH", `/api/wishes/${w.id}`, { form: "seeds", notes: "ok" })).statusCode).toBe(200);
   });
 });
+
+describe("got it", () => {
+  const packetBody = (wish_id: string) => ({ species_id: "capsicum-chinense", count_kind: "unknown", wish_id });
+  const packetCount = async () => ((await ok("GET", "/api/packets")) as unknown[]).length;
+  const find = async (id: string) => (await list("?include_got=true")).find((w) => w.id === id)!;
+
+  it("creating a packet from a seeds wish marks it got", async () => {
+    const w = await addWish({ form: "seeds" });
+    let packet: { id: string } | undefined;
+    const rows = await newRows(async () => {
+      packet = (await ok("POST", "/api/packets", packetBody(w.id), 201)) as { id: string };
+    });
+    const after = await find(w.id);
+    expect(after.got_packet_id).toBe(packet!.id);
+    expect(after.got_at).not.toBeNull();
+    const actions = rows.map((r) => r.action);
+    expect(actions).toContain("packet.create");
+    expect(actions).toContain("wish.got");
+  });
+
+  it("creating a cutting from a cutting wish marks it got", async () => {
+    const w = await addWish({ form: "cutting" });
+    const p = (await ok(
+      "POST",
+      "/api/plants",
+      { name: "Cut", species_id: "capsicum-chinense", origin: "cutting", wish_id: w.id },
+      201,
+    )) as { id: string };
+    expect((await find(w.id)).got_plant_id).toBe(p.id);
+  });
+
+  it("a packet from a plant wish is refused and creates nothing", async () => {
+    const w = await addWish({ form: "plant" });
+    const before = await packetCount();
+    const res = await api("POST", "/api/packets", packetBody(w.id));
+    expect(res.statusCode).toBe(400);
+    expect(message(res)).toBe(WISH_MESSAGES.formMismatch("plant"));
+    expect(await packetCount()).toBe(before);
+    expect((await find(w.id)).got_at).toBeNull();
+  });
+
+  it("a second create with the same wish is 409 and creates nothing", async () => {
+    const w = await addWish({ form: "seeds" });
+    await ok("POST", "/api/packets", packetBody(w.id), 201);
+    const before = await packetCount();
+    const res = await api("POST", "/api/packets", packetBody(w.id));
+    expect(res.statusCode).toBe(409);
+    expect(message(res)).toBe(WISH_MESSAGES.alreadyGot);
+    expect(await packetCount()).toBe(before);
+  });
+
+  it("two creates at once: exactly one wins", async () => {
+    const w = await addWish({ form: "seeds" });
+    const before = await packetCount();
+    const res = await Promise.all([
+      api("POST", "/api/packets", packetBody(w.id)),
+      api("POST", "/api/packets", packetBody(w.id)),
+    ]);
+    expect(res.map((r) => r.statusCode).sort()).toEqual([201, 409]);
+    expect(await packetCount()).toBe(before + 1);
+  });
+});
