@@ -72,6 +72,7 @@ export function registerPacketTools(server: McpServer, { db, config }: McpDeps):
         bought_on: fields.bought_on.optional(),
         count_kind: z.enum(PACKET_COUNT_KINDS),
         count: fields.count.optional(),
+        wish_id: z.uuid().optional().describe("The wishlist seeds wish this packet is: marks it got"),
       },
       annotations: WRITE,
     },

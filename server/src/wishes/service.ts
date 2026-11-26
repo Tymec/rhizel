@@ -20,7 +20,7 @@ export type WishRow = typeof wish.$inferSelect;
 
 const invalid = (message: string) => new HttpError(400, "invalid_input", message);
 
-async function commonNames(tx: Executor, rows: WishRow[]): Promise<(id: string) => string> {
+export async function commonNames(tx: Executor, rows: WishRow[]): Promise<(id: string) => string> {
   const ids = [...new Set(rows.flatMap((r) => (r.speciesId ? [r.speciesId] : [])))];
   const sp = ids.length
     ? await tx.select({ id: species.id, data: species.data }).from(species).where(inArray(species.id, ids))
