@@ -32,9 +32,8 @@ import {
   vessel,
 } from "../db/schema.js";
 import { ConflictError, invalid, isUniqueViolation, NotFoundError } from "../errors.js";
-import { useTargetNames } from "../gear/products.js";
 import { deleteOwnedPhotos, removePhotoFiles } from "../photos/store.js";
-import { packetTarget } from "../propagation/packets.js";
+import { packetTarget, useTargetNames } from "./names.js";
 
 type PurchaseRow = typeof purchase.$inferSelect;
 type LineRow = typeof purchaseLine.$inferSelect;
@@ -158,13 +157,15 @@ async function views(tx: Executor, rows: PurchaseRow[]): Promise<PurchaseView[]>
       split: l.splitMode
         ? {
             mode: l.splitMode as SplitMode,
-            targets: mine.map((s) => ({
-              type: s.targetType as ShareTarget,
-              id: s.targetId,
-              name: s.targetType === "room" ? (rooms.get(s.targetId) ?? "") : nameOfTarget(s.targetType, s.targetId),
-              typed: s.typed,
-              share_minor: s.shareMinor,
-            })),
+            targets: mine
+              .map((s) => ({
+                type: s.targetType as ShareTarget,
+                id: s.targetId,
+                name: s.targetType === "room" ? (rooms.get(s.targetId) ?? "") : nameOfTarget(s.targetType, s.targetId),
+                typed: s.typed,
+                share_minor: s.shareMinor,
+              }))
+              .sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id)),
           }
         : null,
       kind: lineKind((l.linkType as LinkType | null) ?? null),
@@ -398,6 +399,35 @@ export async function patchPurchase(db: Db, id: string, input: PurchasePatch): P
       // Dropped lines first (containers pointing at them keep their uses, with no cost), then the rest in order.
       const dropped = before.lines.filter((l) => !keep.has(l.id)).map((l) => l.id);
       if (dropped.length) await tx.delete(purchaseLine).where(inArray(purchaseLine.id, dropped));
+      const sameLink = (l: PurchaseLineInput) => {
+        const old = l.id ? have.get(l.id) : undefined;
+        return !!old && old.link?.type === l.link?.type && old.link?.id === l.link?.id;
+      };
+      // Bottles opened from a line keep its price history: its product and quantity can't move under them.
+      const kept = input.lines.filter((l): l is PurchaseLineInput & { id: string } => !!l.id);
+      const opened = new Map<string, number>();
+      if (kept.length) {
+        const counts = await tx
+          .select({ lineId: productContainer.purchaseLineId, n: sql<number>`count(*)::int` })
+          .from(productContainer)
+          .where(
+            inArray(
+              productContainer.purchaseLineId,
+              kept.map((l) => l.id),
+            ),
+          )
+          .groupBy(productContainer.purchaseLineId);
+        for (const c of counts) if (c.lineId) opened.set(c.lineId, c.n);
+      }
+      for (const l of kept) {
+        const n = opened.get(l.id) ?? 0;
+        if (n > 0 && (!sameLink(l) || (l.quantity ?? 1) < n))
+          throw new ConflictError("Bottles from this line are already open; remove their price first");
+      }
+      // Free the links of kept lines that change, so a link can move or swap between lines.
+      const moving = kept.filter((l) => !sameLink(l)).map((l) => l.id);
+      if (moving.length)
+        await tx.update(purchaseLine).set({ linkType: null, linkId: null }).where(inArray(purchaseLine.id, moving));
       const seen = new Set<string>();
       for (const l of input.lines) {
         if (!l.link || l.link.type === "product") continue;
@@ -413,7 +443,7 @@ export async function patchPurchase(db: Db, id: string, input: PurchasePatch): P
             await insertLine(tx, id, position++, l);
             continue;
           }
-          if (l.link) await checkLink(tx, l.link);
+          if (l.link && !sameLink(l)) await checkLink(tx, l.link);
           await tx
             .update(purchaseLine)
             .set({
@@ -487,16 +517,12 @@ async function dropLine(tx: Executor, line: LineRow): Promise<string[]> {
   const [p] = await tx.select().from(purchase).where(eq(purchase.id, line.purchaseId)).for("update");
   await tx.delete(purchaseLine).where(eq(purchaseLine.id, line.id));
   if (!p) return [];
-  const [left] = await tx
-    .select({ id: purchaseLine.id })
-    .from(purchaseLine)
-    .where(eq(purchaseLine.purchaseId, p.id))
-    .limit(1);
-  if (left) {
+  const left = await tx.select({ id: purchaseLine.id }).from(purchaseLine).where(eq(purchaseLine.purchaseId, p.id));
+  if (left.length) {
     await record(tx, {
       action: "purchase.update",
       ...(await labelled(tx, p)),
-      data: { changes: { lines: [null, null] }, removed: line.what },
+      data: { changes: { lines: [left.length + 1, left.length] }, removed: line.what },
     });
     return [];
   }
@@ -523,7 +549,7 @@ export async function setPrice(
   link: PriceLink,
   input: PriceInput,
   today: string,
-  photoDir?: string,
+  photoDir: string,
 ): Promise<{ line: LineView | null }> {
   const out = await db.transaction(async (tx) => {
     const thing = await checkLink(tx, link);
@@ -567,7 +593,7 @@ export async function setPrice(
     const view = await getPurchase(tx, purchaseId);
     return { files: [] as string[], line: view.lines.find((l) => l.link?.id === link.id) ?? null };
   });
-  if (photoDir && out.files.length) await removePhotoFiles(photoDir, out.files);
+  if (out.files.length) await removePhotoFiles(photoDir, out.files);
   return { line: out.line };
 }
 

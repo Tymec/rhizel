@@ -22,11 +22,12 @@ import { and, desc, eq, inArray } from "drizzle-orm";
 import { placeOf, record } from "../activity/record.js";
 import { assertScope, scopeTarget, when } from "../care/logs.js";
 import { defaultTimezone } from "../config.js";
+import { useTargetNames } from "../costs/names.js";
 import type { Db, Executor } from "../db/client.js";
 import { healthIssue, maintenance, product, productUse, seedBatch, treatment } from "../db/schema.js";
 import { HttpError, NotFoundError } from "../errors.js";
 import { timezoneFor } from "../settings/service.js";
-import { openContainerAt, useTargetNames, useViews } from "./products.js";
+import { openContainerAt, useViews } from "./products.js";
 
 /** Entry order: uses written together are stamped in the order given. */
 const byEntry = (a: { createdAt: Date; id: string }, b: { createdAt: Date; id: string }) =>

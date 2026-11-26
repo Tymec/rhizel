@@ -12,6 +12,7 @@ import {
 import { and, desc, eq, inArray, max } from "drizzle-orm";
 import { inGroupWhen } from "../activity/context.js";
 import { changes, record } from "../activity/record.js";
+import { packetTarget } from "../costs/names.js";
 import { dropLinkedLine } from "../costs/purchases.js";
 import type { Db, Executor } from "../db/client.js";
 import { batchCount, photo, seedBatch, seedPacket, species } from "../db/schema.js";
@@ -22,13 +23,6 @@ import { markGot } from "../wishes/got.js";
 import { toBatchViews } from "./batches.js";
 
 export type PacketRow = typeof seedPacket.$inferSelect;
-
-/** "Hot pepper 'Habanada'", like a batch's label. */
-export async function packetTarget(tx: Executor, row: PacketRow) {
-  const sp = await loadSpecies(tx, row.speciesId);
-  const label = row.cultivar ? `${sp.names.common} '${row.cultivar}'` : sp.names.common;
-  return { target: { type: "packet", id: row.id, label } };
-}
 
 /** Views for packet rows in a fixed number of queries. */
 export async function toPacketViews(tx: Executor, rows: PacketRow[], today: string): Promise<PacketView[]> {

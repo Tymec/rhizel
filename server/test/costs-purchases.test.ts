@@ -29,9 +29,9 @@ const equip = async () =>
 describe("purchases", () => {
   it("creates a many-line purchase with splits and links", async () => {
     const [a, b, c] = [
-      await plant({ type: "vessel", id: await vesselId() }),
-      await plant({ type: "vessel", id: await vesselId() }),
-      await plant({ type: "vessel", id: await vesselId() }),
+      await plant({ type: "vessel", id: await vesselId() }, { name: "Plant A" }),
+      await plant({ type: "vessel", id: await vesselId() }, { name: "Plant B" }),
+      await plant({ type: "vessel", id: await vesselId() }, { name: "Plant C" }),
     ];
     const [p1, p2, p3] = [await product(), await product(), await product()];
     const targets = [a, b, c].map((x) => ({ type: "plant", id: x.id }));
@@ -72,7 +72,7 @@ describe("purchases", () => {
     expect(p.lines[2]).toMatchObject({ kind: "shelf", link: { type: "product", name: p1.name } });
     expect(p.lines[5]).toMatchObject({ kind: "other", link: null, split: null });
     const got = await ok("GET", `/api/purchases/${p.id}`);
-    expect(got.lines[1].split.targets.map((x: { name: string }) => x.name)).toEqual(["Pepper", "Pepper", "Pepper"]);
+    expect(got.lines[1].split.targets.map((x: { name: string }) => x.name)).toEqual(["Plant A", "Plant B", "Plant C"]);
     const list = await ok("GET", "/api/purchases?preset=all");
     expect(list.find((x: { id: string }) => x.id === p.id)).toMatchObject({
       lines: 6,
@@ -168,6 +168,108 @@ describe("purchases", () => {
       lines: [{ id: randomUUID(), what: "Z", amount_minor: 1 }],
     });
     expect(foreign.statusCode).toBe(400);
+  });
+
+  it("lists split targets by name", async () => {
+    const mkPlant = async (name: string) => plant({ type: "vessel", id: await vesselId() }, { name });
+    const [z, a, m] = [await mkPlant("Zinnia"), await mkPlant("Aster"), await mkPlant("Mint")];
+    const p = await ok(
+      "POST",
+      "/api/purchases",
+      {
+        bought_on: "2026-11-02",
+        lines: [
+          {
+            what: "Soil",
+            amount_minor: 300,
+            split: { mode: "even", targets: [z, a, m].map((x) => ({ type: "plant", id: x.id })) },
+          },
+        ],
+      },
+      201,
+    );
+    expect(p.lines[0].split.targets.map((x: { name: string }) => x.name)).toEqual(["Aster", "Mint", "Zinnia"]);
+  });
+
+  it("editing a purchase whose product was archived later still works", async () => {
+    const pr = await product();
+    const p = await ok(
+      "POST",
+      "/api/purchases",
+      { bought_on: "2026-11-02", lines: [{ what: "A", amount_minor: 100, link: { type: "product", id: pr.id } }] },
+      201,
+    );
+    await ok("POST", `/api/products/${pr.id}/archive`);
+    const line = p.lines[0];
+    const res = await api("PATCH", `/api/purchases/${p.id}`, {
+      shop: "New shop",
+      lines: [{ id: line.id, what: "A", amount_minor: 100, link: { type: "product", id: pr.id } }],
+    });
+    expect(res.statusCode, res.body).toBe(200);
+  });
+
+  it("a packet link can move to a new line or swap between lines", async () => {
+    const [k1, k2] = [await packet(), await packet()];
+    const link = (id: string) => ({ type: "packet", id });
+    const p = await ok(
+      "POST",
+      "/api/purchases",
+      {
+        bought_on: "2026-11-02",
+        lines: [
+          { what: "One", amount_minor: 100, link: link(k1) },
+          { what: "Two", amount_minor: 200, link: link(k2) },
+        ],
+      },
+      201,
+    );
+    const [l1, l2] = p.lines;
+    const swapped = await ok("PATCH", `/api/purchases/${p.id}`, {
+      lines: [
+        { id: l1.id, what: "One", amount_minor: 100, link: link(k2) },
+        { id: l2.id, what: "Two", amount_minor: 200, link: link(k1) },
+      ],
+    });
+    expect(swapped.lines.map((l: { link: { id: string } }) => l.link.id)).toEqual([k2, k1]);
+    const moved = await ok("PATCH", `/api/purchases/${p.id}`, {
+      lines: [
+        { id: l1.id, what: "One", amount_minor: 100 },
+        { id: l2.id, what: "Two", amount_minor: 200 },
+        { what: "New", amount_minor: 5, link: link(k2) },
+      ],
+    });
+    expect(moved.lines[2].link.id).toBe(k2);
+  });
+
+  it("a line with open bottles keeps its product and enough quantity", async () => {
+    const pr = await product();
+    const other = await product();
+    const p = await ok(
+      "POST",
+      "/api/purchases",
+      {
+        bought_on: "2026-11-02",
+        lines: [{ what: "A", amount_minor: 400, quantity: 2, link: { type: "product", id: pr.id } }],
+      },
+      201,
+    );
+    const id = p.lines[0].id;
+    await ok("POST", `/api/products/${pr.id}/containers`, { purchase_line_id: id });
+    await ok("POST", `/api/products/${pr.id}/containers`, { purchase_line_id: id });
+    const msg = "Bottles from this line are already open; remove their price first";
+    for (const line of [
+      { id, what: "A", amount_minor: 400, quantity: 2, link: { type: "product", id: other.id } },
+      { id, what: "A", amount_minor: 400, quantity: 2 },
+      { id, what: "A", amount_minor: 400, quantity: 1, link: { type: "product", id: pr.id } },
+    ]) {
+      const res = await api("PATCH", `/api/purchases/${p.id}`, { lines: [line] });
+      expect(res.statusCode, res.body).toBe(409);
+      expect(res.json().error.message).toBe(msg);
+    }
+    const okRes = await api("PATCH", `/api/purchases/${p.id}`, {
+      lines: [{ id, what: "A", amount_minor: 900, quantity: 3, link: { type: "product", id: pr.id } }],
+    });
+    expect(okRes.statusCode, okRes.body).toBe(200);
   });
 
   it("lists newest first within a range", async () => {

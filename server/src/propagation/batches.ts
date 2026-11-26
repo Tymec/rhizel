@@ -375,7 +375,7 @@ export async function graduate(
           givenAway: row.givenAway + given,
           composted: row.composted + composted,
           status: input.done ? "done" : row.status,
-          ...(input.done && { doneAt: new Date() }),
+          ...(input.done && row.status !== "done" && { doneAt: new Date() }),
         })
         .where(eq(seedBatch.id, id));
 
