@@ -110,22 +110,38 @@ export async function createWish(db: Db, input: WishInput, today: string): Promi
   });
 }
 
+const WISH_KEYS = ["species_id", "species_text", "cultivar", "form", "source", "link", "from_month", "notes"] as const;
+type WishFields = Pick<WishView, (typeof WISH_KEYS)[number]>;
+
+const fieldsOf = (r: WishRow): WishFields => ({
+  species_id: r.speciesId,
+  species_text: r.speciesText,
+  cultivar: r.cultivar,
+  form: r.form as WishForm,
+  source: r.source,
+  link: r.link,
+  from_month: r.fromMonth?.slice(0, 7) ?? null,
+  notes: r.notes,
+});
+
 export async function patchWish(db: Db, id: string, input: WishPatch, today: string): Promise<WishView> {
   return db.transaction(async (tx) => {
     const old = await lockWish(tx, id);
+    const before = fieldsOf(old);
     const text = (v: string | null | undefined, prev: string | null) => (v !== undefined ? v || null : prev);
-    const after = {
-      species_id: input.species_id !== undefined ? input.species_id : old.speciesId,
-      species_text: text(input.species_text, old.speciesText),
-      cultivar: text(input.cultivar, old.cultivar),
-      form: input.form ?? (old.form as WishForm),
-      source: text(input.source, old.source),
-      link: text(input.link, old.link),
-      from_month: input.from_month !== undefined ? input.from_month : (old.fromMonth?.slice(0, 7) ?? null),
-      notes: text(input.notes, old.notes),
+    const after: WishFields = {
+      species_id: input.species_id !== undefined ? input.species_id : before.species_id,
+      species_text: text(input.species_text, before.species_text),
+      cultivar: text(input.cultivar, before.cultivar),
+      form: input.form ?? before.form,
+      source: text(input.source, before.source),
+      link: text(input.link, before.link),
+      from_month: input.from_month !== undefined ? input.from_month : before.from_month,
+      notes: text(input.notes, before.notes),
     };
     const problem = wishNameProblem(after);
     if (problem) throw invalid(problem);
+    if (old.gotAt && after.form !== before.form) throw new ConflictError(WISH_MESSAGES.formLocked);
     if (after.species_id && after.species_id !== old.speciesId) await loadSpecies(tx, after.species_id);
     const [row] = await tx
       .update(wish)
@@ -141,17 +157,7 @@ export async function patchWish(db: Db, id: string, input: WishPatch, today: str
       })
       .where(eq(wish.id, id))
       .returning();
-    const before = {
-      species_id: old.speciesId,
-      species_text: old.speciesText,
-      cultivar: old.cultivar,
-      form: old.form as WishForm,
-      source: old.source,
-      link: old.link,
-      from_month: old.fromMonth?.slice(0, 7) ?? null,
-      notes: old.notes,
-    };
-    const diff = changes(before, after, Object.keys(after) as (keyof typeof after)[]);
+    const diff = changes(before, after, WISH_KEYS);
     if (diff) await record(tx, { action: "wish.update", ...(await wishTarget(tx, row!)), data: { changes: diff } });
     return toWishView(row!, today);
   });
@@ -175,7 +181,6 @@ export async function markGot(
   tx: Executor,
   id: string,
   link: { packetId: string } | { plantId: string },
-  _today: string,
 ): Promise<void> {
   const row = await lockWish(tx, id);
   if (row.gotAt) throw new ConflictError(WISH_MESSAGES.alreadyGot);
@@ -197,7 +202,7 @@ export async function markGot(
   });
 }
 
-/** Got it, from the app or an assistant: the packet or plant must exist. */
+/** Got it, from the app or an assistant: the wish is locked first, then the packet or plant must exist. */
 export async function gotWish(
   db: Db,
   id: string,
@@ -205,14 +210,15 @@ export async function gotWish(
   today: string,
 ): Promise<WishView> {
   return db.transaction(async (tx) => {
+    await lockWish(tx, id);
     if (got.packet_id) {
       const [p] = await tx.select({ id: seedPacket.id }).from(seedPacket).where(eq(seedPacket.id, got.packet_id));
       if (!p) throw invalid("No such packet");
-      await markGot(tx, id, { packetId: got.packet_id }, today);
+      await markGot(tx, id, { packetId: got.packet_id });
     } else {
       const [p] = await tx.select({ id: plant.id }).from(plant).where(eq(plant.id, got.plant_id!));
       if (!p) throw invalid("No such plant");
-      await markGot(tx, id, { plantId: got.plant_id! }, today);
+      await markGot(tx, id, { plantId: got.plant_id! });
     }
     return getWish(tx, id, today);
   });

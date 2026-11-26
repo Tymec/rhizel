@@ -12,6 +12,7 @@ export const WISH_MESSAGES = {
   formMismatch: (f: WishForm) => `This wish is for ${FORM_WORDS[f]}`,
   badLink: "Links start with http:// or https://",
   bothSpecies: "Pick a species or write a name, not both",
+  formLocked: "A wish you got can't change between seeds, plant and cutting",
   gotNeedsOne: "Give a packet_id or a plant_id, not both",
 } as const;
 

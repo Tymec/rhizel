@@ -5,7 +5,7 @@ import { careApi } from "./careHelpers.js";
 import { makeTestApp, type TestApp } from "./helpers.js";
 
 let t: TestApp;
-const { api, ok } = careApi(() => t);
+const { api, ok, plant } = careApi(() => t);
 
 beforeAll(async () => {
   t = await makeTestApp({ species: true });
@@ -159,5 +159,49 @@ describe("wishes", () => {
     const after = (await ok("GET", `/api/wishes/${w.id}`)) as Wish;
     expect(after.got_at).not.toBeNull();
     expect(after.got_packet_id).toBeNull();
+  });
+
+  it("got with a plant_id works for a plant wish", async () => {
+    const w = await addWish({ form: "plant" });
+    const pl = (await plant(null)) as { id: string };
+    const got = (await ok("POST", `/api/wishes/${w.id}/got`, { plant_id: pl.id })) as Wish;
+    expect(got).toMatchObject({ got_plant_id: pl.id, got_packet_id: null });
+    expect(got.got_at).not.toBeNull();
+  });
+
+  it("a missing wish is 404 even with a bad packet", async () => {
+    const res = await api("POST", "/api/wishes/00000000-0000-4000-8000-000000000000/got", {
+      packet_id: "00000000-0000-4000-8000-000000000001",
+    });
+    expect(res.statusCode).toBe(404);
+  });
+
+  it("include_got lists Got last, latest first", async () => {
+    const a = await addWish({ cultivar: "GotA" });
+    const b = await addWish({ cultivar: "GotB" });
+    await ok("POST", `/api/wishes/${a.id}/got`, { packet_id: (await addPacket()).id });
+    await ok("POST", `/api/wishes/${b.id}/got`, { packet_id: (await addPacket()).id });
+    const all = await list("?include_got=true");
+    const got = all.filter((w) => w.got_at);
+    expect(got.map((w) => w.id).slice(0, 2)).toEqual([b.id, a.id]);
+    expect(all.findIndex((w) => w.got_at)).toBe(all.filter((w) => !w.got_at).length);
+  });
+
+  it("a patch that changes nothing records no activity", async () => {
+    const w = await addWish({ source: "Market" });
+    const rows = await newRows(async () => {
+      await ok("PATCH", `/api/wishes/${w.id}`, { source: "Market", form: "seeds" });
+      await ok("PATCH", `/api/wishes/${w.id}`, {});
+    });
+    expect(rows).toEqual([]);
+  });
+
+  it("refuses to change the form of a got wish", async () => {
+    const w = await addWish();
+    await ok("POST", `/api/wishes/${w.id}/got`, { packet_id: (await addPacket()).id });
+    const res = await api("PATCH", `/api/wishes/${w.id}`, { form: "plant" });
+    expect(res.statusCode).toBe(409);
+    expect(message(res)).toBe(WISH_MESSAGES.formLocked);
+    expect((await api("PATCH", `/api/wishes/${w.id}`, { form: "seeds", notes: "ok" })).statusCode).toBe(200);
   });
 });
