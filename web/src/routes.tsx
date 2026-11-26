@@ -9,6 +9,7 @@ import { OpenSearch, SearchDialog } from "./components/SearchDialog";
 import { SideNav } from "./components/SideNav";
 import { Skeleton } from "./components/Skeleton";
 import { WhatsNew } from "./components/WhatsNew";
+import { FeedbackRoot } from "./feedback/FeedbackRoot";
 import { reportReachable } from "./offline/online";
 import { Activity } from "./pages/Activity";
 import { AddPlant } from "./pages/AddPlant";
@@ -95,6 +96,7 @@ export function Shell() {
             <Skeleton kind="page" />
           )}
         </main>
+        {me.data !== undefined && <FeedbackRoot />}
         {!wide && <BottomNav />}
       </div>
       {me.data !== undefined && <WhatsNew />}

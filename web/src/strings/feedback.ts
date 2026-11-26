@@ -1,0 +1,26 @@
+export const feedback = {
+  feedback: {
+    button: "Send feedback",
+    title: "Feedback",
+    taking: "Taking the picture…",
+    noPicture: "Couldn't take the picture",
+    pen: "Pen",
+    arrow: "Arrow",
+    undo: "Undo",
+    redo: "Redo",
+    kind: "What kind?",
+    categories: {
+      broken: { label: "Broken", hint: "Doesn't work, errors, wrong data" },
+      looks: { label: "Looks off", hint: "Layout, spacing, colour, clipped text" },
+      awkward: { label: "Awkward", hint: "Works, but clunky or too many steps" },
+    },
+    note: "Note",
+    save: "Save",
+    cancel: "Cancel",
+    saved: "Feedback saved",
+    discard: "Discard this feedback?",
+    discardYes: "Discard",
+    keepEditing: "Keep editing",
+    keys: "Ctrl+Z undo · Ctrl+Y redo · Ctrl+Enter save · Esc close",
+  },
+} as const;

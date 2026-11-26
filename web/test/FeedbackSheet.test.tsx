@@ -1,0 +1,239 @@
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { useState } from "react";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { Sheet } from "../src/components/Sheet";
+import { capture } from "../src/feedback/capture";
+import { FeedbackRoot } from "../src/feedback/FeedbackRoot";
+import { strings } from "../src/strings";
+import { setWide } from "./media";
+import { httpError, mockApi, renderAt } from "./render";
+
+vi.mock("../src/feedback/capture", () => ({ capture: vi.fn() }));
+
+const F = strings.feedback;
+const PNG = new Blob([new Uint8Array([137, 80, 78, 71])], { type: "image/png" });
+
+function api(devMode: boolean, extra: Record<string, unknown> = {}) {
+  return mockApi({
+    "GET /api/settings": { timezone: "UTC", developer_mode: devMode },
+    "GET /api/about": { version: "1.2.3", commit: null, release_check: false, latest: null },
+    "POST /api/feedback": { id: "f1" },
+    ...extra,
+  });
+}
+
+/** The multipart body of the feedback POST. */
+function posted(): FormData {
+  const call = vi.mocked(fetch).mock.calls.find(([, init]) => init?.method === "POST");
+  expect(call).toBeDefined();
+  return call![1]!.body as FormData;
+}
+
+beforeAll(() => {
+  // jsdom has no canvas and loads no images.
+  const ctx = new Proxy({}, { get: () => () => {} });
+  HTMLCanvasElement.prototype.getContext = (() => ctx) as unknown as HTMLCanvasElement["getContext"];
+  HTMLCanvasElement.prototype.toBlob = (cb: BlobCallback) => cb(new Blob(["marked"], { type: "image/png" }));
+  Object.defineProperty(HTMLImageElement.prototype, "src", {
+    configurable: true,
+    get() {
+      return this.getAttribute("src") ?? "";
+    },
+    set(v: string) {
+      this.setAttribute("src", v);
+      setTimeout(() => this.dispatchEvent(new Event("load")));
+    },
+  });
+  Object.defineProperty(HTMLImageElement.prototype, "naturalWidth", { configurable: true, get: () => 400 });
+  Object.defineProperty(HTMLImageElement.prototype, "naturalHeight", { configurable: true, get: () => 800 });
+});
+
+beforeEach(() => {
+  vi.mocked(capture).mockResolvedValue(PNG);
+  URL.createObjectURL = vi.fn(() => "blob:shot");
+  URL.revokeObjectURL = vi.fn();
+});
+afterEach(() => vi.unstubAllGlobals());
+
+const open = async () => {
+  await userEvent.click(await screen.findByRole("button", { name: F.button }));
+  return screen.findByRole("dialog", { name: F.title });
+};
+
+const draw = async (dialog: HTMLElement) => {
+  const canvas = await waitFor(() => {
+    const c = dialog.querySelector("canvas");
+    expect(c).not.toBeNull();
+    return c as HTMLCanvasElement;
+  });
+  fireEvent.pointerDown(canvas, { pointerId: 1, clientX: 10, clientY: 10 });
+  fireEvent.pointerMove(canvas, { pointerId: 1, clientX: 40, clientY: 50 });
+  fireEvent.pointerUp(canvas, { pointerId: 1, clientX: 40, clientY: 50 });
+};
+
+describe("feedback", () => {
+  it("no button while developer mode is off", async () => {
+    const calls = api(false);
+    renderAt(<FeedbackRoot />, { path: "/", url: "/" });
+    await waitFor(() => expect(calls.some((c) => c.path === "/api/settings")).toBe(true));
+    await new Promise((r) => setTimeout(r, 0));
+    expect(screen.queryByRole("button", { name: F.button })).toBeNull();
+  });
+
+  it("button opens the sheet", async () => {
+    api(true);
+    renderAt(<FeedbackRoot />, { path: "/", url: "/" });
+    const dialog = await open();
+    expect(dialog).toHaveAttribute("aria-modal", "true");
+    expect(capture).toHaveBeenCalled();
+    expect(screen.queryByRole("button", { name: F.button })).toBeNull();
+    await waitFor(() => expect(within(dialog).getByRole("radio", { name: F.categories.broken.label })).toHaveFocus());
+  });
+
+  it("save needs a kind and a note", async () => {
+    api(true);
+    renderAt(<FeedbackRoot />, { path: "/", url: "/" });
+    const dialog = await open();
+    const save = within(dialog).getByRole("button", { name: F.save });
+    expect(save).toBeDisabled();
+    await userEvent.click(within(dialog).getByRole("radio", { name: F.categories.looks.label }));
+    expect(save).toBeDisabled();
+    await userEvent.type(within(dialog).getByRole("textbox", { name: F.note }), "Clipped title");
+    expect(save).toBeEnabled();
+    await userEvent.click(save);
+    expect(await screen.findByText(F.saved)).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: F.title })).toBeNull());
+    const body = posted();
+    const data = JSON.parse(body.get("data") as string);
+    expect(data.category).toBe("looks");
+    expect(data.note).toBe("Clipped title");
+    expect(data.context.route).toBe(location.pathname + location.search);
+    expect(data.context.app_version).toBe("1.2.3");
+    expect(data.context.capture_error).toBeUndefined();
+    expect(body.get("image")).toBeInstanceOf(Blob);
+  });
+
+  it("a failed save keeps the sheet", async () => {
+    api(true, { "POST /api/feedback": httpError(500, "Boom", "internal") });
+    renderAt(<FeedbackRoot />, { path: "/", url: "/" });
+    const dialog = await open();
+    await userEvent.click(within(dialog).getByRole("radio", { name: F.categories.broken.label }));
+    await userEvent.type(within(dialog).getByRole("textbox", { name: F.note }), "Save fails");
+    await userEvent.click(within(dialog).getByRole("button", { name: F.save }));
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent(strings.errors.internal);
+    expect(within(dialog).getByRole("textbox", { name: F.note })).toHaveValue("Save fails");
+    expect(screen.getByRole("dialog", { name: F.title })).toBeInTheDocument();
+  });
+
+  it("capture failure still opens the sheet", async () => {
+    vi.mocked(capture).mockRejectedValue(new Error("tainted canvas"));
+    api(true);
+    renderAt(<FeedbackRoot />, { path: "/", url: "/" });
+    const dialog = await open();
+    expect(within(dialog).getByText(F.noPicture)).toBeInTheDocument();
+    await userEvent.click(within(dialog).getByRole("radio", { name: F.categories.awkward.label }));
+    await userEvent.type(within(dialog).getByRole("textbox", { name: F.note }), "Too many taps");
+    await userEvent.click(within(dialog).getByRole("button", { name: F.save }));
+    expect(await screen.findByText(F.saved)).toBeInTheDocument();
+    const body = posted();
+    expect(JSON.parse(body.get("data") as string).context.capture_error).toBe("tainted canvas");
+    expect(body.get("image")).toBeNull();
+  });
+
+  it("escape closes only the feedback layer", async () => {
+    api(true);
+    function Page() {
+      const [on, setOn] = useState(true);
+      return (
+        <>
+          <Sheet open={on} title="Edit plant" onClose={() => setOn(false)}>
+            <input aria-label="Name" />
+          </Sheet>
+          <FeedbackRoot />
+        </>
+      );
+    }
+    renderAt(<Page />, { path: "/", url: "/" });
+    await userEvent.type(screen.getByRole("textbox", { name: "Name" }), "Basil");
+    const dialog = await open();
+    await userEvent.type(within(dialog).getByRole("textbox", { name: F.note }), "x");
+    await userEvent.keyboard("{Escape}");
+    const confirm = await screen.findByRole("alertdialog", { name: F.discard });
+    await userEvent.click(within(confirm).getByRole("button", { name: F.discardYes }));
+    expect(screen.queryByRole("dialog", { name: F.title })).toBeNull();
+    expect(screen.getByRole("dialog", { name: "Edit plant" })).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "Name" })).toHaveValue("Basil");
+    // With nothing to lose, Escape closes straight away, still without touching the sheet.
+    await open();
+    await userEvent.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog", { name: F.title })).toBeNull();
+    expect(screen.getByRole("dialog", { name: "Edit plant" })).toBeInTheDocument();
+  });
+
+  it("discard asks when there is something to lose", async () => {
+    api(true);
+    renderAt(<FeedbackRoot />, { path: "/", url: "/" });
+    let dialog = await open();
+    await userEvent.click(within(dialog).getByRole("button", { name: strings.actions.close }));
+    expect(screen.queryByRole("dialog", { name: F.title })).toBeNull();
+
+    dialog = await open();
+    await draw(dialog);
+    await userEvent.click(within(dialog).getByRole("button", { name: strings.actions.close }));
+    const confirm = await screen.findByRole("alertdialog", { name: F.discard });
+    await userEvent.click(within(confirm).getByRole("button", { name: F.keepEditing }));
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(within(dialog).getByRole("button", { name: F.undo })).toBeEnabled();
+    await userEvent.click(within(dialog).getByRole("button", { name: strings.actions.close }));
+    await userEvent.click(await screen.findByRole("button", { name: F.discardYes }));
+    expect(screen.queryByRole("dialog", { name: F.title })).toBeNull();
+    expect(await screen.findByRole("button", { name: F.button })).toBeInTheDocument();
+  });
+
+  it("undo and redo keys", async () => {
+    api(true);
+    renderAt(<FeedbackRoot />, { path: "/", url: "/" });
+    const dialog = await open();
+    const undo = within(dialog).getByRole("button", { name: F.undo });
+    const redo = within(dialog).getByRole("button", { name: F.redo });
+    expect(undo).toBeDisabled();
+    await draw(dialog);
+    expect(undo).toBeEnabled();
+    expect(redo).toBeDisabled();
+    await userEvent.keyboard("{Control>}z{/Control}");
+    expect(undo).toBeDisabled();
+    expect(redo).toBeEnabled();
+    await userEvent.keyboard("{Control>}y{/Control}");
+    expect(undo).toBeEnabled();
+    expect(redo).toBeDisabled();
+    await userEvent.keyboard("{Control>}z{/Control}");
+    await userEvent.keyboard("{Control>}{Shift>}Z{/Shift}{/Control}");
+    expect(undo).toBeEnabled();
+    // Typing in the note keeps the browser's own undo.
+    within(dialog).getByRole("textbox", { name: F.note }).focus();
+    await userEvent.keyboard("{Control>}z{/Control}");
+    expect(undo).toBeEnabled();
+    // The arrow tool makes a mark too.
+    await userEvent.click(within(dialog).getByRole("button", { name: F.arrow }));
+    expect(within(dialog).getByRole("button", { name: F.arrow })).toHaveAttribute("aria-pressed", "true");
+    await userEvent.click(undo);
+    expect(undo).toBeDisabled();
+    await draw(dialog);
+    expect(undo).toBeEnabled();
+  });
+
+  it("ctrl+enter saves; wide shows the hints and the keys line", async () => {
+    setWide(true);
+    api(true);
+    renderAt(<FeedbackRoot />, { path: "/", url: "/" });
+    const dialog = await open();
+    expect(within(dialog).getByText(F.categories.looks.hint)).toBeInTheDocument();
+    expect(within(dialog).getByText(F.keys)).toBeInTheDocument();
+    await userEvent.click(within(dialog).getByRole("radio", { name: F.categories.broken.label }));
+    await userEvent.type(within(dialog).getByRole("textbox", { name: F.note }), "Wrong total");
+    await userEvent.keyboard("{Control>}{Enter}{/Control}");
+    expect(await screen.findByText(F.saved)).toBeInTheDocument();
+    expect(JSON.parse(posted().get("data") as string).note).toBe("Wrong total");
+  });
+});
