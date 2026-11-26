@@ -1,0 +1,170 @@
+import type { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { ElicitRequestSchema } from "@modelcontextprotocol/sdk/types.js";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { activity } from "../src/db/schema.js";
+import { careApi } from "./careHelpers.js";
+import { makeTestApp, type TestApp } from "./helpers.js";
+import { makeKey, mcpClient } from "./mcpClient.js";
+
+let t: TestApp;
+let c: Client;
+let key: { id: string; token: string };
+let roomId: string;
+let sysId: string;
+const { ok, room, tote, plant } = careApi(() => t);
+
+beforeAll(async () => {
+  t = await makeTestApp({ species: true });
+  key = await makeKey(t, "Claude Code");
+  c = await mcpClient(t, key.token);
+  roomId = await room();
+  sysId = (await tote(roomId)).id;
+});
+afterAll(async () => {
+  await c?.close();
+  await t?.close();
+});
+
+const call = async (name: string, args: Record<string, unknown>, client = c) => {
+  const res = await client.callTool({ name, arguments: args });
+  const text = (res.content as { text: string }[])[0]!.text;
+  if (res.isError) return { isError: true as const, text };
+  return { isError: false as const, text, json: JSON.parse(text) };
+};
+const okCall = async (name: string, args: Record<string, unknown>, client = c) => {
+  const r = await call(name, args, client);
+  if (r.isError) throw new Error(`${name}: ${r.text}`);
+  return r.json;
+};
+const yesClient = async (prompts: string[] = []) => {
+  const y = await mcpClient(t, key.token, { capabilities: { capabilities: { elicitation: {} } } });
+  y.setRequestHandler(ElicitRequestSchema, async (req) => {
+    prompts.push(req.params.message);
+    return { action: "accept", content: { confirm: true } };
+  });
+  return y;
+};
+const actions = async (prefix: string) =>
+  (await t.db.select().from(activity)).filter((r) => r.action.startsWith(prefix));
+const get = async (url: string) => {
+  const res = await t.app.inject({ method: "GET", url, headers: { cookie: t.cookie } });
+  expect(res.statusCode, res.body).toBe(200);
+  return res.json();
+};
+const strip = ({ formatted: _f, ...rest }: Record<string, unknown>) => rest;
+
+describe("MCP costs", () => {
+  it("purchases: add, get, list, update, delete (asks first), each under the assistant's key", async () => {
+    const p = await okCall("add_purchase", {
+      bought_on: "2026-11-14",
+      shop: "Castorama",
+      lines: [{ what: "Perlite", amount_minor: 18640 }],
+    });
+    expect(p).toMatchObject({ shop: "Castorama", total_minor: 18640 });
+    expect(await okCall("get_purchase", { purchase_id: p.id })).toMatchObject({ id: p.id });
+    const list = await okCall("list_purchases", { from: "2026-11-01", to: "2026-11-30" });
+    expect(list.find((x: { id: string }) => x.id === p.id)).toMatchObject({ total_minor: 18640 });
+    expect(typeof list[0].total).toBe("string");
+    const upd = await okCall("update_purchase", {
+      purchase_id: p.id,
+      lines: [{ id: p.lines[0].id, what: "Perlite", amount_minor: 20000 }],
+    });
+    expect(upd.total_minor).toBe(20000);
+
+    const prompts: string[] = [];
+    const y = await yesClient(prompts);
+    try {
+      expect(await call("delete_purchase", { purchase_id: p.id })).toMatchObject({
+        isError: true,
+        text: expect.stringContaining("can only be done in the app"),
+      });
+      expect(await okCall("delete_purchase", { purchase_id: p.id }, y)).toMatchObject({ deleted: true });
+    } finally {
+      await y.close();
+    }
+    expect(prompts[0]).toMatch(/^Delete the purchase “Castorama, 14 Nov” \(.*\)\? This can't be undone\.$/);
+    expect(prompts[0]).toMatch(/200/);
+    expect((await call("get_purchase", { purchase_id: p.id })).isError).toBe(true);
+    const rows = await actions("purchase.");
+    expect(rows.length).toBeGreaterThanOrEqual(3);
+    expect(rows.every((r) => r.actorType === "assistant" && r.actorId === key.id)).toBe(true);
+  });
+
+  it("set_price prices a plant and set_harvest_value / log_harvest value_minor", async () => {
+    const pl = await plant({ type: "site", id: (await tote(roomId)).sites[0]!.id });
+    const priced = await okCall("set_price", { type: "plant", id: pl.id, amount_minor: 1500, bought_on: "2026-11-10" });
+    expect(priced).toBeTruthy();
+    const h = await okCall("log_harvest", { plant_id: pl.id, count: 3, value_minor: 900 });
+    expect(h).toMatchObject({ value_minor: 900 });
+    expect(await okCall("set_harvest_value", { plant_id: pl.id, harvest_id: h.id, value_minor: 1200 })).toMatchObject({
+      value_minor: 1200,
+    });
+    expect(await okCall("set_harvest_value", { plant_id: pl.id, harvest_id: h.id, value_minor: null })).toMatchObject({
+      value_minor: null,
+    });
+    expect((await actions("harvest.")).every((r) => r.actorType === "assistant")).toBe(true);
+    expect((await actions("price.")).length + (await actions("purchase.")).length).toBeGreaterThan(0);
+  });
+
+  it("energy and market prices: set, list, delete (asks first)", async () => {
+    const e = await okCall("set_energy_price", { from_on: "2026-01-01", per_kwh: 0.82 });
+    expect(e).toMatchObject({ from_on: "2026-01-01", per_kwh: 0.82 });
+    expect((await okCall("list_energy_prices", {})).map((x: { id: string }) => x.id)).toContain(e.id);
+    const m = await okCall("set_market_price", { species_id: "capsicum-annuum", from_on: "2026-01-01", per_kg: 20 });
+    expect((await okCall("list_market_prices", { species_id: "capsicum-annuum" })).length).toBe(1);
+    expect(await call("set_market_price", { species_id: "capsicum-annuum", from_on: "2026-02-01" })).toMatchObject({
+      isError: true,
+    });
+    const prompts: string[] = [];
+    const y = await yesClient(prompts);
+    try {
+      expect(await call("delete_energy_price", { price_id: e.id })).toMatchObject({ isError: true });
+      expect(await okCall("delete_energy_price", { price_id: e.id }, y)).toMatchObject({ deleted: e.id });
+      expect(await okCall("delete_market_price", { species_id: "capsicum-annuum", price_id: m.id }, y)).toMatchObject({
+        deleted: m.id,
+      });
+    } finally {
+      await y.close();
+    }
+    expect(prompts[0]).toBe("Delete the electricity price from 1 Jan? This can't be undone.");
+    expect(prompts[1]).toMatch(/^Delete the .+ price from 1 Jan\? This can't be undone\.$/);
+    const rows = [...(await actions("energy_price.")), ...(await actions("market_price."))];
+    expect(rows.length).toBe(4);
+    expect(rows.every((r) => r.actorType === "assistant" && r.actorId === key.id)).toBe(true);
+  });
+
+  it("get_costs equals the summary and the scope card, plus formatted text", async () => {
+    await okCall("add_purchase", { bought_on: "2026-11-20", lines: [{ what: "Seeds", amount_minor: 1234 }] });
+    const viaTool = await okCall("get_costs", { from: "2026-11-01", to: "2026-11-30" });
+    expect(strip(viaTool)).toEqual(await get("/api/costs/summary?from=2026-11-01&to=2026-11-30"));
+    expect(typeof viaTool.formatted.spent).toBe("string");
+    expect((await okCall("get_costs", {})).from).toBe((await get("/api/costs/summary")).from);
+
+    const pl = await plant({ type: "site", id: (await tote(roomId)).sites[1]!.id });
+    const card = await okCall("get_costs", { scope_type: "plant", scope_id: pl.id });
+    expect(strip(card)).toEqual(await get(`/api/costs/scope?type=plant&id=${pl.id}`));
+    expect(card.formatted.lifetime).toEqual(expect.any(String));
+    expect(await call("get_costs", { scope_type: "plant" })).toMatchObject({ isError: true });
+    expect(await call("get_costs", { preset: "custom" })).toMatchObject({ isError: true });
+    expect(sysId).toBeTruthy();
+  });
+
+  it("find returns a purchase by shop name", async () => {
+    const p = await okCall("add_purchase", {
+      bought_on: "2026-11-21",
+      shop: "Leroy Merlin",
+      lines: [{ what: "Clay pebbles", amount_minor: 5000 }],
+    });
+    const found = await okCall("find", { query: "leroy", kinds: ["purchase"] });
+    expect(found.matches).toEqual([expect.objectContaining({ id: p.id, kind: "purchase" })]);
+    const byLine = await okCall("find", { query: "pebbles", kinds: ["purchase"] });
+    expect(byLine.matches[0].id).toBe(p.id);
+  });
+
+  it("open_new_container takes a price", async () => {
+    const prod = await okCall("add_product", { name: "Part B", product_role: "nutrient", unit: "l", size: 1 });
+    const r = await okCall("open_new_container", { product_id: prod.id, price_minor: 4000 });
+    expect(r).toBeTruthy();
+    void ok;
+  });
+});

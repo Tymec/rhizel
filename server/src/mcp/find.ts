@@ -1,7 +1,20 @@
 import type { Species } from "@rhizel/shared";
 import { scopeInfos } from "../care/logs.js";
 import type { Executor } from "../db/client.js";
-import { equipment, location, node, plant, product, rack, seedPacket, species, system, vessel } from "../db/schema.js";
+import {
+  equipment,
+  location,
+  node,
+  plant,
+  product,
+  purchase,
+  purchaseLine,
+  rack,
+  seedPacket,
+  species,
+  system,
+  vessel,
+} from "../db/schema.js";
 import { attachedSystems } from "../nodes/views.js";
 
 export const FIND_KINDS = [
@@ -15,6 +28,7 @@ export const FIND_KINDS = [
   "node",
   "product",
   "equipment",
+  "purchase",
 ] as const;
 export type FindKind = (typeof FIND_KINDS)[number];
 
@@ -175,6 +189,19 @@ async function candidates(db: Executor, kinds: Set<FindKind>): Promise<Candidate
         where: roomName.get(e.locationId) ?? "",
         names: [e.name],
         ...(e.status !== "active" && { status: e.status }),
+      });
+  }
+  if (kinds.has("purchase")) {
+    const lines = await db.select({ purchaseId: purchaseLine.purchaseId, what: purchaseLine.what }).from(purchaseLine);
+    const whats = new Map<string, string[]>();
+    for (const l of lines) whats.set(l.purchaseId, [...(whats.get(l.purchaseId) ?? []), l.what]);
+    for (const p of await db.select().from(purchase))
+      out.push({
+        id: p.id,
+        kind: "purchase",
+        name: [p.shop, p.boughtOn].filter(Boolean).join(", "),
+        where: (whats.get(p.id) ?? []).slice(0, 3).join(", "),
+        names: [p.shop ?? "", ...(whats.get(p.id) ?? [])],
       });
   }
   if (kinds.has("species")) {

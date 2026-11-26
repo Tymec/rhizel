@@ -13,8 +13,12 @@ import { z } from "zod";
 import { inGroup } from "../../activity/context.js";
 import { assertScope, deleteMaintenance, deleteReading } from "../../care/logs.js";
 import { recheckReadings, reopenTaskFor } from "../../care/tasks.js";
+import { formatMoney, moneyContext } from "../../costs/money.js";
+import { deleteEnergyPrice, deleteMarketPrice } from "../../costs/prices.js";
+import { deletePurchase, getPurchase } from "../../costs/purchases.js";
 import type { Executor } from "../../db/client.js";
 import {
+  energyPrice,
   equipment,
   harvest,
   healthIssue,
@@ -23,6 +27,7 @@ import {
   location,
   maintenance,
   manualReading,
+  marketPrice,
   plant,
   product,
   productUse,
@@ -451,6 +456,76 @@ export function registerConfirmedTools(server: McpServer, { db, config }: McpDep
           at: await resolveAt(db, config, at),
           reason,
         }),
+    ),
+  );
+
+  /** "2026-11-14" → "14 Nov". */
+  const dateText = (d: string) => `${Number(d.slice(8))} ${MONTHS[Number(d.slice(5, 7)) - 1]}`;
+
+  server.registerTool(
+    "delete_purchase",
+    {
+      title: "Delete purchase",
+      description: `Delete a purchase with its lines and receipts. What was linked to its lines (packets, equipment, plants, containers) stays, with no price.${NOTE}`,
+      inputSchema: { purchase_id: z.uuid() },
+      annotations: CONFIRMED,
+    },
+    guarded(
+      async ({ purchase_id }: { purchase_id: string }) => {
+        const p = await getPurchase(db, purchase_id);
+        const { currency } = await moneyContext(db, config);
+        const total = formatMoney(p.total_minor, currency, Intl.DateTimeFormat().resolvedOptions().locale);
+        const label = [p.shop, dateText(p.bought_on)].filter(Boolean).join(", ");
+        return `Delete the purchase “${label}” (${total})? This can't be undone.`;
+      },
+      ({ purchase_id }) => deletePurchase(db, config.photoDir, purchase_id),
+    ),
+  );
+
+  server.registerTool(
+    "delete_energy_price",
+    {
+      title: "Delete electricity price",
+      description: `Delete one electricity price (ids from list_energy_prices). Days it covered fall back to the price before it, or to no money.${NOTE}`,
+      inputSchema: { price_id: z.uuid() },
+      annotations: CONFIRMED,
+    },
+    guarded(
+      async ({ price_id }: { price_id: string }) => {
+        const [row] = await db.select().from(energyPrice).where(eq(energyPrice.id, price_id));
+        if (!row) throw new NotFoundError("No such price");
+        return `Delete the electricity price from ${dateText(row.fromOn)}? This can't be undone.`;
+      },
+      async ({ price_id }) => {
+        await deleteEnergyPrice(db, price_id);
+        return { deleted: price_id };
+      },
+    ),
+  );
+
+  server.registerTool(
+    "delete_market_price",
+    {
+      title: "Delete market price",
+      description: `Delete one market price of a species (ids from list_market_prices). Harvests it valued fall back to the price before it, or to no value.${NOTE}`,
+      inputSchema: { species_id: z.string(), price_id: z.uuid() },
+      annotations: CONFIRMED,
+    },
+    guarded(
+      async ({ species_id, price_id }: { species_id: string; price_id: string }) => {
+        const [row] = await db
+          .select()
+          .from(marketPrice)
+          .where(and(eq(marketPrice.id, price_id), eq(marketPrice.speciesId, species_id)));
+        if (!row) throw new NotFoundError("No such price");
+        const [s] = await db.select({ data: species.data }).from(species).where(eq(species.id, species_id));
+        const name = (s?.data as { names: { common: string } } | undefined)?.names.common ?? species_id;
+        return `Delete the ${name} price from ${dateText(row.fromOn)}? This can't be undone.`;
+      },
+      async ({ species_id, price_id }) => {
+        await deleteMarketPrice(db, species_id, price_id);
+        return { deleted: price_id };
+      },
     ),
   );
 }

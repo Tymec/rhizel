@@ -18,7 +18,7 @@ import { addMaintenance } from "../../care/logs.js";
 import { completeTask, createOneOffTask, logReadingWithChecks, snoozeTask } from "../../care/tasks.js";
 import { createLocation } from "../../places/rooms.js";
 import { createSystem } from "../../places/service.js";
-import { addHarvest, addJournal } from "../../plants/logs.js";
+import { addHarvest, addJournal, patchHarvest } from "../../plants/logs.js";
 import { createPlant, getPlantView, movePlant, setStage } from "../../plants/service.js";
 import { timezoneFor, todayFor } from "../../settings/service.js";
 import type { McpDeps } from "../server.js";
@@ -175,19 +175,27 @@ export function registerWriteTools(server: McpServer, { db, config }: McpDeps): 
         fruits_g: z.array(z.number().positive().max(100_000)).min(1).max(500).optional(),
         quality: z.number().int().min(1).max(5).optional(),
         note: z.string().max(5000).optional(),
+        value_minor: z
+          .number()
+          .int()
+          .min(0)
+          .optional()
+          .describe("What the harvest was worth in minor units (grosze/cents), overriding the market price. Optional."),
         at,
       },
       annotations: WRITE,
     },
-    ({ plant_id, ...rest }) =>
-      run(async () =>
-        addHarvest(
+    ({ plant_id, value_minor, ...rest }) =>
+      run(async () => {
+        const tz = await timezoneFor(db, config);
+        const added = await addHarvest(
           db,
           plant_id,
           HarvestInputSchema.parse({ ...rest, at: await when(rest.at) }),
-          await timezoneFor(db, config),
-        ),
-      ),
+          tz,
+        );
+        return value_minor === undefined ? added : patchHarvest(db, plant_id, added.id, { value_minor }, tz);
+      }),
   );
 
   server.registerTool(
