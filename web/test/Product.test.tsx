@@ -132,6 +132,31 @@ describe("Product page", () => {
     expect(calls.find((c) => c.method === "PATCH")!.body).toEqual({ unit: "pcs", dose_per_l: null, dose_by_stage: {} });
   });
 
+  it("a recent use can be removed: it asks once, then deletes that use and refreshes the shelf", async () => {
+    let gone = false;
+    const calls = page({
+      [`GET /api/products/${PRODUCT_ID}`]: () => detail({ recent_uses: gone ? [] : [use()] }),
+      [`DELETE /api/uses/${use().id}`]: () => {
+        gone = true;
+        return { deleted: true };
+      },
+    });
+    await userEvent.click(await screen.findByRole("button", { name: S.product.removeUse("40 ml", "DWC tote A") }));
+    const dialog = screen.getByRole("dialog", { name: S.product.removeUseTitle });
+    expect(within(dialog).getByText(S.product.removeUseAsk("40 ml", "DWC tote A"))).toBeInTheDocument();
+    expect(calls.some((c) => c.method === "DELETE")).toBe(false);
+    await userEvent.click(within(dialog).getByRole("button", { name: S.product.removeUseConfirm }));
+    expect(await screen.findByText(S.product.noUses)).toBeInTheDocument();
+    expect(calls.filter((c) => c.method === "DELETE").map((c) => c.path)).toEqual([`/api/uses/${use().id}`]);
+  });
+
+  it("a product with no container shows no amount left and no bar", async () => {
+    page({ [`GET /api/products/${PRODUCT_ID}`]: detail({ container: null, containers: [], left_pct: null }) });
+    expect(await screen.findByText("DWC tote A")).toBeInTheDocument();
+    expect(screen.queryByText(/% left/)).toBeNull();
+    expect(document.querySelector(".gear-bar-big")).toBeNull();
+  });
+
   it("delete is offered only when nothing was used", async () => {
     page();
     await screen.findByText("About 60% left");

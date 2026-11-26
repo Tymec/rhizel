@@ -1,7 +1,7 @@
 import { type ProductDetail, smallUnit, type UseView } from "@rhizel/shared";
 import { useState } from "react";
 import { useNavigate, useParams } from "react-router";
-import { useArchiveProduct, useDeleteProduct, useProduct, useRestoreProduct } from "../api/gearQueries";
+import { useArchiveProduct, useDeleteProduct, useDeleteUse, useProduct, useRestoreProduct } from "../api/gearQueries";
 import { useSingleFlight } from "../api/singleFlight";
 import { kindLabel, shortDay } from "../components/care/careWords";
 import { OpenContainerSheet } from "../components/gear/OpenContainerSheet";
@@ -50,7 +50,17 @@ function DoseCard({ p }: { p: ProductDetail }) {
   );
 }
 
+const amountOf = (u: UseView) => `${u.amount} ${u.unit}`;
+
+/** The newest uses; each can be removed (asks once), e.g. one logged by mistake. */
 function RecentUses({ uses }: { uses: UseView[] }) {
+  const [ask, setAsk] = useState<UseView | null>(null);
+  const del = useSingleFlight(useDeleteUse());
+  const online = useOnline();
+  const close = () => {
+    del.reset();
+    setAsk(null);
+  };
   return (
     <section aria-label={P.recentUses}>
       <GroupHeader title={P.recentUses} />
@@ -62,10 +72,43 @@ function RecentUses({ uses }: { uses: UseView[] }) {
               <b className="ellipsis">{u.target.name}</b>
               <span className="muted small ellipsis">{[logName(u), shortDay(u.time)].filter(Boolean).join(" · ")}</span>
             </span>
-            <span className="tabular">{`${u.amount} ${u.unit}`}</span>
+            <span className="use-row-end">
+              <span className="tabular">{amountOf(u)}</span>
+              <button
+                type="button"
+                className="use-remove"
+                aria-label={P.removeUse(amountOf(u), u.target.name)}
+                onClick={() => setAsk(u)}
+              >
+                <Icon name="close" size={18} />
+              </button>
+            </span>
           </div>
         ))}
       </Card>
+      <Sheet open={ask !== null} title={P.removeUseTitle} sub={ask?.product_name} onClose={close}>
+        {ask && (
+          <div className="stack-tight">
+            <p>{P.removeUseAsk(amountOf(ask), ask.target.name)}</p>
+            {del.error && (
+              <p className="form-error" role="alert">
+                {errorText(del.error)}
+              </p>
+            )}
+            <button
+              type="button"
+              className="button-danger"
+              disabled={!online || del.isPending}
+              onClick={() => del.mutate(ask.id, { onSuccess: close })}
+            >
+              {P.removeUseConfirm}
+            </button>
+            <button type="button" className="button-soft" onClick={close}>
+              {strings.actions.cancel}
+            </button>
+          </div>
+        )}
+      </Sheet>
     </section>
   );
 }

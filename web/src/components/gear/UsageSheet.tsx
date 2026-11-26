@@ -2,13 +2,14 @@ import { type CareKind, type CareScope, ROLES_FOR, type TimelineEvent, type Time
 import { useState } from "react";
 import type { Scope } from "../../api/careQueries";
 import { useSetLogUses } from "../../api/gearQueries";
+import { useSystem } from "../../api/queries";
 import { useSingleFlight } from "../../api/singleFlight";
 import { strings } from "../../strings";
 import { kindLabel } from "../care/careWords";
 import { errorText } from "../SaveForm";
 import { Sheet } from "../Sheet";
 import { useToast } from "../Toast";
-import { rolesForKind, UsageSection, type UseRow, useUsePrefill } from "./UsageSection";
+import { rolesForKind, UsageSection, type UseRow, useUsePrefill, useUseRows } from "./UsageSection";
 
 const U = strings.gear.used;
 export type UsageLog = { type: "maintenance" | "treatment"; id: string; kind?: CareKind };
@@ -68,26 +69,30 @@ function UsageForm({
 }) {
   const roles = log.type === "treatment" ? ROLES_FOR.treat : log.kind ? rolesForKind(log.kind) : [];
   const fresh = current.length === 0;
-  // Jars, pots and vessels have no reservoir volume to dose by: the grower says how much water.
-  const askLitres = fresh && (log.kind === "fertilize" || log.kind === "change_water") && scope.type !== "system";
+  // A system's reservoir volume settles change water; a pot, jar or vessel has none to dose by.
+  const system = useSystem(scope.id, scope.type === "system" && log.kind === "change_water");
+  const noReservoir = scope.type !== "system" || (system.isSuccess && !system.data.reservoir?.volume_l);
+  // Feeding is by the water given, whatever the scope (a soil pot too): the grower says how much.
+  const askLitres = fresh && (log.kind === "fertilize" || (log.kind === "change_water" && noReservoir));
   const [litres, setLitres] = useState<number | undefined>(undefined);
   const { prefill, recent, doseLitres } = useUsePrefill({ scope, kind: log.kind, roles, litres });
-  const [own, setOwn] = useState<UseRow[] | null>(null);
+  const [rows, setRows] = useUseRows(fresh ? (prefill?.rows ?? []) : current);
   const save = useSingleFlight(useSetLogUses());
   const toast = useToast();
-  const rows = own ?? (fresh ? (prefill?.rows ?? []) : current);
+  const litresValue = litres ?? doseLitres ?? 1;
 
   return (
     <>
       <UsageSection
         roles={roles}
         value={rows}
-        onChange={setOwn}
+        onChange={setRows}
         prefill={fresh ? prefill : undefined}
         recent={recent}
         folded={false}
         heading={false}
-        litres={askLitres ? { value: litres ?? doseLitres ?? 1, onChange: setLitres } : undefined}
+        litres={askLitres ? { value: litresValue, onChange: setLitres } : undefined}
+        onLeave={onClose}
       />
       {save.error && (
         <p className="form-error" role="alert">
@@ -100,7 +105,12 @@ function UsageForm({
         disabled={save.isPending}
         onClick={() =>
           save.mutate(
-            { ...(log.type === "maintenance" ? { maintenance_id: log.id } : { treatment_id: log.id }), uses: rows },
+            {
+              ...(log.type === "maintenance" ? { maintenance_id: log.id } : { treatment_id: log.id }),
+              uses: rows,
+              // Saved on the log, so next time's dose starts from it.
+              ...(askLitres && { litres: litresValue }),
+            },
             {
               onSuccess: () => {
                 onClose();

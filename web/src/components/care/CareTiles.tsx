@@ -5,7 +5,7 @@ import { usePlants } from "../../api/queries";
 import { isQueued } from "../../offline/queue";
 import { strings } from "../../strings";
 import { useOpenUsage } from "../gear/UsageHost";
-import { offersUsage } from "../gear/UsageSection";
+import { useOffersUsage } from "../gear/UsageSection";
 import { errorText } from "../SaveForm";
 import { Tile } from "../Tile";
 import { useToast } from "../Toast";
@@ -25,6 +25,7 @@ export function useCareLogger(): { log: (t: Target) => void; sheet: ReactNode } 
   const toast = useToast();
   const [open, setOpen] = useState<Target | null>(null);
   const openUsage = useOpenUsage();
+  const offersUsage = useOffersUsage();
   // A second tap can land before React re-renders with isPending; the ref closes that gap.
   const busy = useRef(false);
 

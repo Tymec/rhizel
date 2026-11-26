@@ -5,7 +5,7 @@ import { useProducts } from "../../api/gearQueries";
 import { useSystem } from "../../api/queries";
 import { strings } from "../../strings";
 import { TextField } from "../fields";
-import { lastTyped, rolesForKind, UsageSection, type UseRow, useUsePrefill } from "../gear/UsageSection";
+import { lastTyped, rolesForKind, UsageSection, type UseRow, useUsePrefill, useUseRows } from "../gear/UsageSection";
 import { errorText } from "../SaveForm";
 import { Sheet } from "../Sheet";
 import { Stepper } from "../Stepper";
@@ -132,8 +132,7 @@ function CareForm({
     litres: nutrient ? litresValue : undefined,
     enabled: nutrient || kind === "ph_adjust" || kind === "ec_adjust",
   });
-  const [ownUses, setOwnUses] = useState<UseRow[] | null>(null);
-  const uses = ownUses ?? usage.prefill?.rows ?? [];
+  const [uses, setOwnUses] = useUseRows(usage.prefill?.rows ?? []);
   const lastPh = lastTyped(usage.recent, onShelf, roles);
   const [picked, setPicked] = useState<string | null>(null);
   // Last time's pH product on this scope, else None: nothing is used unless the grower picks it.
@@ -164,12 +163,13 @@ function CareForm({
         adjustMetric === "ph" ? (["ph_before", "ph_after"] as const) : (["ec_before", "ec_after"] as const);
       // From the shelf, the product is a use; typed, it stays the entry's text as before.
       const typed = !phPicker && !ecFromShelf && product.trim();
-      // A shelf product's amount is its use row; `ml` only says it again when that amount is in ml.
+      // A shelf product's amount is its use row; `ml` only says it again when that amount is in ml. EC from the
+      // shelf has no ml of its own: its rows carry the amounts.
       const usedFromShelf = phPicker && phProduct !== "";
       v = {
         data: {
           ...(typed && { product: typed }),
-          ...(!(usedFromShelf && phUnit !== "ml") && { ml: mlValue }),
+          ...(!(usedFromShelf && phUnit !== "ml") && !ecFromShelf && { ml: mlValue }),
           [b]: before ?? metricValue(adjustMetric),
           ...(after !== null && { [a]: after }),
         },
@@ -267,18 +267,20 @@ function CareForm({
               }}
             />
           )}
-          <Stepper
-            id="ml"
-            label={strings.care.ml}
-            value={mlValue}
-            onChange={setMl}
-            step={0.1}
-            min={0.1}
-            max={500}
-            decimals={1}
-            unit={phPicker ? phUnit : "ml"}
-            quick={[0.5, 1, 5]}
-          />
+          {!ecFromShelf && (
+            <Stepper
+              id="ml"
+              label={strings.care.ml}
+              value={mlValue}
+              onChange={setMl}
+              step={0.1}
+              min={0.1}
+              max={500}
+              decimals={1}
+              unit={phPicker ? phUnit : "ml"}
+              quick={[0.5, 1, 5]}
+            />
+          )}
           <Stepper
             id="before"
             label={adjustMetric === "ph" ? strings.care.phBefore : strings.care.ecBefore}

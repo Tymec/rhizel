@@ -12,7 +12,7 @@ import {
   usePlant,
   useTimeline,
 } from "../api/plantQueries";
-import { keys } from "../api/queries";
+import { invalidateUses, keys } from "../api/queries";
 import { useSingleFlight } from "../api/singleFlight";
 import { TextArea } from "../components/fields";
 import { UsageSheet, usageOf } from "../components/gear/UsageSheet";
@@ -108,6 +108,8 @@ export function EntrySheet({
   onClose: () => void;
 }) {
   const del = useSingleFlight(useDeleteEntry(plantId));
+  // Cached by the page: the plant's own logs say its name.
+  const plant = usePlant(plantId);
   const qc = useQueryClient();
   const toast = useToast();
   const [editing, setEditing] = useState<"harvest" | "journal" | "usage" | null>(null);
@@ -127,6 +129,7 @@ export function EntrySheet({
         toast.show(strings.plant.toasts.deleted, async () => {
           await recreateEntry(plantId, gone);
           void qc.invalidateQueries({ queryKey: keys.plant(plantId) });
+          if (gone.kind === "treatment") invalidateUses(qc);
           toast.show(strings.plant.toasts.restored);
         });
       },
@@ -139,7 +142,7 @@ export function EntrySheet({
     return (
       <UsageSheet
         {...usageOf(event, { type: "plant", id: plantId })}
-        place={(event.data as { scope_name?: string }).scope_name ?? ""}
+        place={(event.data as { scope_name?: string }).scope_name ?? plant.data?.name ?? ""}
         when={relTime(event.time)}
         onClose={close}
       />

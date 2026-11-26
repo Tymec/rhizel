@@ -219,6 +219,8 @@ function Fields({
             unit="W"
             decimal
             value={v.watts}
+            invalid={!okWatts(v.watts)}
+            hint={okWatts(v.watts) ? undefined : S.wattsBad}
             onChange={(watts) => set({ ...v, watts })}
           />
           <NumberField
@@ -226,6 +228,8 @@ function Fields({
             unit="h/day"
             decimal
             value={v.hours}
+            invalid={!okHours(v.hours)}
+            hint={okHours(v.hours) ? undefined : S.hoursBad}
             onChange={(hours) => set({ ...v, hours })}
           />
         </div>

@@ -1,4 +1,5 @@
 import type {
+  CareKind,
   DoseSuggestion,
   EquipmentInput,
   EquipmentPatch,
@@ -26,7 +27,7 @@ const gk = {
   product: (id: string) => ["products", "one", id] as const,
   equipment: (q: EquipmentFilter) => ["equipment", "list", q] as const,
   uses: (t: UseTargetRef) => ["uses", t.type, t.id] as const,
-  dose: (s: CareScope) => ["dose", s.type, s.id] as const,
+  dose: (s: CareScope, kind?: CareKind) => ["dose", s.type, s.id, kind ?? null] as const,
 };
 
 const qs = (q: Record<string, string | number | boolean | undefined>) => {
@@ -113,26 +114,39 @@ export const useUses = (target: UseTargetRef, enabled = true) =>
     enabled,
   });
 
+/** Remove one use (from the product page). Changes % left, the dose and the history lines. */
+export function useDeleteUse() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => apiFetch<{ deleted: true }>(`/api/uses/${id}`, { method: "DELETE" }),
+    onSettled: () => {
+      // The timelines (under plants, systems and vessels), products, uses and the dose; a sowing's batch too.
+      invalidateCare(qc, { tasks: false });
+      void qc.invalidateQueries({ queryKey: ["batches"] });
+    },
+  });
+}
+
 /** Replace the products used on one care or treatment log. Changes % left and the history lines. */
 export function useSetLogUses() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (input: UseSetInput) => apiFetch<UseView[]>("/api/uses", { method: "PUT", json: input }),
     onSettled: () => {
-      void qc.invalidateQueries({ queryKey: ["timeline"] });
-      // Products and uses too.
+      // The timelines (under plants, systems and vessels), products, uses and the dose.
       invalidateCare(qc, { tasks: false });
     },
   });
 }
 
 /**
- * The dose prefill for a care scope at its own litres (the reservoir's volume). Other litres are worked out in the
- * app with `doseAtLitres`, so stepping them needs no refetch and works offline.
+ * The dose prefill for a care scope at its own litres (the reservoir's volume, else last time's). Other litres are
+ * worked out in the app with `doseAtLitres`, so stepping them needs no refetch and works offline. `kind` picks the
+ * scope like the log would: a fertilize on a potted plant reads the plant's own last feed.
  */
-export const useDose = (scope: CareScope, enabled = true) =>
+export const useDose = (scope: CareScope, kind?: CareKind, enabled = true) =>
   useQuery({
-    queryKey: gk.dose(scope),
-    queryFn: () => apiFetch<DoseSuggestion>(`/api/dose${qs({ scope_type: scope.type, scope_id: scope.id })}`),
+    queryKey: gk.dose(scope, kind),
+    queryFn: () => apiFetch<DoseSuggestion>(`/api/dose${qs({ scope_type: scope.type, scope_id: scope.id, kind })}`),
     enabled,
   });

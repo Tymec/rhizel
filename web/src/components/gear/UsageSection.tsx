@@ -10,6 +10,7 @@ import {
   type UseTarget,
   type UseView,
 } from "@rhizel/shared";
+import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link } from "react-router";
 import { useDose, useProducts, useUses } from "../../api/gearQueries";
@@ -21,7 +22,7 @@ import { ProductPicker } from "./ProductPicker";
 const U = strings.gear.used;
 
 export type UseRow = { product_id: string; amount: number };
-export type Prefill = { rows: UseRow[]; how: string };
+type Prefill = { rows: UseRow[]; how: string };
 type UseScope = { type: UseTarget; id: string };
 
 /** Typed as you go: the last product and amount on this scope come pre-picked. */
@@ -41,11 +42,45 @@ export function rolesForKind(kind: CareKind): readonly ProductRole[] {
 /** One-tap kinds whose toast offers What you used: those with roles of their own (not check, rotate, mist…). */
 export const offersUsage = (kind: CareKind) => ONE_TAP_KINDS.includes(kind) && rolesForKind(kind).length > 0;
 
+/**
+ * `offersUsage`, and the shelf as cached has a product on it: with an empty shelf the toast doesn't offer it. A shelf
+ * not loaded yet still offers it (the sheet then points to the shelf).
+ */
+export function useOffersUsage(): (kind: CareKind) => boolean {
+  const qc = useQueryClient();
+  return (kind) => {
+    if (!offersUsage(kind)) return false;
+    const cached = qc
+      .getQueriesData<ProductView[]>({ queryKey: ["products", "list"] })
+      .flatMap(([, data]) => (data ? [data] : []));
+    return cached.length === 0 || cached.some((list) => list.some((p) => p.archived_at === null));
+  };
+}
+
 const round1 = (n: number) => Math.round(n * 10) / 10;
 const amountText = (n: number, unit: string) => `${round1(n)} ${unit}`;
 const unitOf = (p: ProductView | undefined) => (p ? smallUnit(p.unit) : "ml");
-const sameRows = (a: readonly UseRow[], b: readonly UseRow[]) =>
-  a.length === b.length && a.every((r, i) => r.product_id === b[i]!.product_id && r.amount === b[i]!.amount);
+/** The prefill's line still says something true: a row is still at its prefilled amount. */
+const describes = (value: readonly UseRow[], prefilled: readonly UseRow[]) =>
+  value.some((r) => prefilled.some((p) => p.product_id === r.product_id && p.amount === r.amount));
+
+/**
+ * The rows as shown: the prefill until the grower changes them. After that a row still at its prefilled amount keeps
+ * following the prefill (new litres rescale it); a row the grower set or added stays as they left it.
+ */
+export function useUseRows(prefill: readonly UseRow[]): [UseRow[], (rows: UseRow[]) => void] {
+  const [own, setOwn] = useState<UseRow[] | null>(null);
+  const [edited, setEdited] = useState<ReadonlySet<string>>(new Set());
+  const follow = (r: UseRow) =>
+    edited.has(r.product_id) ? r : (prefill.find((p) => p.product_id === r.product_id) ?? r);
+  const rows = own ? own.map(follow) : [...prefill];
+  const set = (next: UseRow[]) => {
+    const changed = next.filter((r) => rows.find((x) => x.product_id === r.product_id)?.amount !== r.amount);
+    if (changed.length) setEdited(new Set([...edited, ...changed.map((r) => r.product_id)]));
+    setOwn(next);
+  };
+  return [rows, set];
+}
 
 /** The last use on `recent` of a product with one of `roles` that is still on the shelf. */
 export function lastTyped(recent: readonly UseView[], products: readonly ProductView[], roles: readonly ProductRole[]) {
@@ -77,7 +112,7 @@ export function useUsePrefill({
   const uses = useUses(scope ?? { type: "system", id: "" }, on);
   const nutrient = !!kind && NUTRIENT_CARE_KINDS.includes(kind);
   const careScope = scope && scope.type !== "batch" ? { type: scope.type, id: scope.id } : undefined;
-  const dose = useDose(careScope ?? { type: "system", id: "" }, on && nutrient && !!careScope);
+  const dose = useDose(careScope ?? { type: "system", id: "" }, kind, on && nutrient && !!careScope);
   const recent = uses.data ?? [];
   const all = products.data ?? [];
   let prefill: Prefill | undefined;
@@ -108,6 +143,11 @@ export function useUsePrefill({
 
 /** − / + in steps that suit the amount: tenths for a few ml of pH down, fives for a big dose. */
 const stepFor = (v: number, unit: string) => (unit === "pcs" ? 1 : v < 2 ? 0.1 : v < 10 ? 0.5 : v < 50 ? 1 : 5);
+/** A typed amount: a number above 0 (a comma works as the decimal point), else null. */
+const parseAmount = (s: string) => {
+  const n = Number(s.trim().replace(",", "."));
+  return s.trim() !== "" && Number.isFinite(n) && n > 0 && n <= 100000 ? n : null;
+};
 
 function UseLine({
   row,
@@ -125,6 +165,13 @@ function UseLine({
   const min = unit === "pcs" ? 1 : 0.1;
   const down = stepFor(row.amount - 0.001, unit);
   const up = stepFor(row.amount, unit);
+  // What the grower is typing; null shows the amount itself. A bad entry keeps the last good amount.
+  const [text, setText] = useState<string | null>(null);
+  const bad = text !== null && parseAmount(text) === null;
+  const step = (n: number) => {
+    setText(null);
+    onChange(n);
+  };
   return (
     <div className="use-line" role="group" aria-label={name}>
       <span className="use-line-name">{name}</span>
@@ -133,16 +180,35 @@ function UseLine({
         className="use-step"
         aria-label={`Less ${U.amount(name)}`}
         disabled={row.amount <= min}
-        onClick={() => onChange(Math.max(min, round1(row.amount - down)))}
+        onClick={() => step(Math.max(min, round1(row.amount - down)))}
       >
         −
       </button>
-      <output className="use-amount tabular">{amountText(row.amount, unit)}</output>
+      <span className={`use-amount tabular${bad ? " use-amount-bad" : ""}`}>
+        <input
+          className="use-amount-input"
+          inputMode="decimal"
+          aria-label={U.amount(name)}
+          aria-invalid={bad || undefined}
+          title={bad ? U.amountBad : undefined}
+          value={text ?? String(round1(row.amount))}
+          onChange={(e) => {
+            setText(e.target.value);
+            const n = parseAmount(e.target.value);
+            if (n !== null) onChange(n);
+          }}
+          onBlur={() => setText(null)}
+        />
+        <small>{unit}</small>
+      </span>
+      <output className="visually-hidden" aria-live="polite">
+        {amountText(row.amount, unit)}
+      </output>
       <button
         type="button"
         className="use-step"
         aria-label={`More ${U.amount(name)}`}
-        onClick={() => onChange(round1(row.amount + up))}
+        onClick={() => step(round1(row.amount + up))}
       >
         +
       </button>
@@ -166,6 +232,7 @@ export function UsageSection({
   recent = [],
   folded = true,
   heading = true,
+  onLeave,
 }: {
   roles: readonly ProductRole[];
   value: UseRow[];
@@ -179,6 +246,8 @@ export function UsageSection({
   folded?: boolean;
   /** "What you used" above the rows; off where the sheet's title already says it. */
   heading?: boolean;
+  /** Called when the empty shelf's line goes to the shelf, so a sheet that outlives the page can close. */
+  onLeave?: () => void;
 }) {
   const products = useProducts({ include_archived: true });
   const [open, setOpen] = useState(false);
@@ -190,7 +259,7 @@ export function UsageSection({
 
   if (value.length === 0 && onShelf.length === 0)
     return (
-      <Link className="link-button use-fold" to="/places?tab=shelf">
+      <Link className="link-button use-fold" to="/places?tab=shelf" onClick={onLeave}>
         {U.addLine}
       </Link>
     );
@@ -241,7 +310,7 @@ export function UsageSection({
           onRemove={() => set(i, null)}
         />
       ))}
-      {prefill?.how && sameRows(value, prefill.rows) && <p className="use-how">{prefill.how}</p>}
+      {prefill?.how && describes(value, prefill.rows) && <p className="use-how">{prefill.how}</p>}
       {pickable.length > 0 && (
         <button
           type="button"

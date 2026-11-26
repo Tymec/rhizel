@@ -166,6 +166,14 @@ describe("Equipment on the room page", () => {
       if (h) await user.type(hours, h);
       if (okay) expect(save).toBeEnabled();
       else expect(save).toBeDisabled();
+      // The reason is said next to the field, not only a disabled Save.
+      const wattsBad = w !== "" && !(Number(w) > 0);
+      const hoursBad = h !== "" && !(Number(h) > 0 && Number(h) <= 24);
+      if (wattsBad) expect(watts).toHaveAttribute("aria-invalid", "true");
+      else expect(watts).not.toHaveAttribute("aria-invalid");
+      if (hoursBad) expect(within(sheet).getByText(S.hoursBad)).toBeInTheDocument();
+      else expect(within(sheet).queryByText(S.hoursBad)).toBeNull();
+      if (wattsBad) expect(within(sheet).getByText(S.wattsBad)).toBeInTheDocument();
     }
   });
 
@@ -289,8 +297,11 @@ describe("Equipment on system and vessel pages", () => {
   it("asks the server for what serves this system and lists it", async () => {
     const calls = sys();
     expect(await screen.findByRole("button", { name: /LED panel/ })).toBeInTheDocument();
-    const q = calls.find((c) => c.path === "/api/equipment");
-    expect(q).toBeDefined();
+    expect(calls.some((c) => c.path === "/api/equipment")).toBe(true);
+    const urls = vi.mocked(fetch).mock.calls.map(([u]) => new URL(String(u), "http://localhost"));
+    const q = urls.find((u) => u.pathname === "/api/equipment")!;
+    expect(q.searchParams.get("target_type")).toBe("system");
+    expect(q.searchParams.get("target_id")).toBe(SYS_ID);
     expect(screen.getByText("3 W · 24 h/day")).toBeInTheDocument();
   });
 

@@ -74,6 +74,12 @@
   display: grid;
   min-width: 0;
 }
+.use-row-end {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
 .gear-pad {
   padding: 12px 14px;
 }
@@ -198,8 +204,24 @@
 }
 .use-amount {
   min-width: 62px;
-  text-align: center;
+  display: inline-flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 3px;
   font-weight: 800;
+}
+.use-amount-input {
+  width: 4.5ch;
+  padding: 4px 2px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  text-align: center;
+}
+.use-amount-bad .use-amount-input {
+  border-color: var(--danger);
 }
 .use-remove {
   width: var(--tap);

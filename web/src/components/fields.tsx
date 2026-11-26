@@ -56,7 +56,14 @@ export function TextField({
 }
 
 export function NumberField(
-  props: Base & { value: string; onChange: (v: string) => void; decimal?: boolean; unit?: string },
+  props: Base & {
+    value: string;
+    onChange: (v: string) => void;
+    decimal?: boolean;
+    unit?: string;
+    /** The hint is an error: marks the input invalid. */
+    invalid?: boolean;
+  },
 ) {
   const { decimal, ...rest } = props;
   return <TextField {...rest} type="text" inputMode={decimal ? "decimal" : "numeric"} />;

@@ -6,7 +6,7 @@ import { CareSheet } from "../components/care/CareSheet";
 import { CARE_ICON, isOneTap, kindLabel } from "../components/care/careWords";
 import { QuickLog } from "../components/care/QuickLog";
 import { useOpenUsage } from "../components/gear/UsageHost";
-import { offersUsage } from "../components/gear/UsageSection";
+import { useOffersUsage } from "../components/gear/UsageSection";
 import { Icon } from "../components/icons";
 import { Badge, Card, EmptyState, Segmented, useStoredChoice } from "../components/kit";
 import { RestoreHint } from "../components/RestoreHint";
@@ -221,6 +221,7 @@ function TaskRow({
   const undo = useUndoCare();
   const toast = useToast();
   const openUsage = useOpenUsage();
+  const offersUsage = useOffersUsage();
   const reduced = useReducedMotion();
   const [leaving, setLeaving] = useState(false);
   const [menu, setMenu] = useState(false);

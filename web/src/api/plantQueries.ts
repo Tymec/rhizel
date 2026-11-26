@@ -15,6 +15,7 @@ import type {
   SpeciesStage,
   SystemView,
   TimelineEvent,
+  TimelineUse,
   VesselView,
 } from "@rhizel/shared";
 import { type QueryClient, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -309,7 +310,11 @@ export function useDeleteEntry(id: string) {
     onError: (_e, _r, ctx) => {
       if (ctx?.before) qc.setQueryData(pk.timeline(id), ctx.before);
     },
-    onSettled: () => refresh(qc, id),
+    onSettled: (_d, _e, ref) => {
+      refresh(qc, id);
+      // A treatment's uses go with it: % left goes back up.
+      if (ref.kind === "treatment") invalidateUses(qc);
+    },
   });
 }
 
@@ -319,10 +324,14 @@ export function useUndoEntry(id: string) {
   return async (ref: EntryRef) => {
     await apiFetch<void>(entryPath(id, ref), { method: "DELETE" });
     refresh(qc, id);
+    if (ref.kind === "treatment") invalidateUses(qc);
   };
 }
 
-/** Brings back a deleted entry from its timeline event (Undo after a delete): notes are restored, the rest re-created. */
+/**
+ * Brings back a deleted entry from its timeline event (Undo after a delete): notes are restored, the rest re-created,
+ * a treatment with what it used.
+ */
 export function recreateEntry(id: string, e: TimelineEvent): Promise<unknown> | null {
   const d = e.data as Record<string, unknown>;
   const post = (path: string, json: unknown) => apiFetch(`${base(id)}${path}`, { method: "POST", json });
@@ -346,6 +355,10 @@ export function recreateEntry(id: string, e: TimelineEvent): Promise<unknown> | 
         at: e.time,
         what: d.what,
         ...(d.note ? { note: d.note } : {}),
+        ...(Array.isArray(d.uses) &&
+          d.uses.length > 0 && {
+            uses: (d.uses as TimelineUse[]).map((u) => ({ product_id: u.product_id, amount: u.amount })),
+          }),
       });
     default:
       return null;
