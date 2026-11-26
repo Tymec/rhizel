@@ -1,0 +1,76 @@
+import { PRODUCT_ROLES, type ProductView } from "@rhizel/shared";
+import { type CSSProperties, useState } from "react";
+import { Link } from "react-router";
+import { useProducts } from "../api/gearQueries";
+import { Card, Panel } from "../components/kit";
+import { errorText } from "../components/SaveForm";
+import { Skeleton } from "../components/Skeleton";
+import { strings } from "../strings";
+
+const S = strings.gear;
+
+/** "5 l · about 70% left" with a thin bar. */
+function ProductRow({ p }: { p: ProductView }) {
+  const size = S.product.size(p.container.size, p.unit);
+  const line = p.archived_at ? `${size} · ${S.product.finishedNote.toLowerCase()}` : S.left.row(size, p);
+  return (
+    <Link to={`/products/${p.id}`} className="shelf-row pressable">
+      <b className="ellipsis">{p.name}</b>
+      <span className="muted small ellipsis">{line}</span>
+      <span className="bar gear-bar" aria-hidden="true">
+        <span style={{ width: `${p.left_pct}%` }} />
+      </span>
+    </Link>
+  );
+}
+
+/** The header line for the Shelf tab: "8 products on the shelf". */
+export function ShelfSummary() {
+  const products = useProducts({ include_archived: true });
+  const live = products.data?.filter((p) => !p.archived_at);
+  return live ? <p className="muted">{S.shelf.summary(live.length)}</p> : null;
+}
+
+/** Products by role, in the table's order, empty roles hidden; the finished ones folded at the bottom. */
+export function ShelfTab() {
+  const products = useProducts({ include_archived: true });
+  const [showFinished, setShowFinished] = useState(false);
+  if (products.error) return <p className="form-error">{errorText(products.error)}</p>;
+  if (!products.data) return <Skeleton kind="cards" rows={2} />;
+  const live = products.data.filter((p) => !p.archived_at);
+  const finished = products.data.filter((p) => p.archived_at);
+  if (products.data.length === 0) return <p className="muted">{S.shelf.empty}</p>;
+  const groups = PRODUCT_ROLES.map((r) => ({ role: r, items: live.filter((p) => p.product_role === r) })).filter(
+    (g) => g.items.length > 0,
+  );
+  return (
+    <>
+      {live.length === 0 && <p className="muted">{S.shelf.none}</p>}
+      <div className="shelf-groups stagger masonry">
+        {groups.map((g, i) => (
+          <div key={g.role} style={{ "--i": i } as CSSProperties}>
+            <Panel label={S.roles[g.role]} title={<span className="panel-name">{S.roles[g.role]}</span>}>
+              {g.items.map((p) => (
+                <ProductRow key={p.id} p={p} />
+              ))}
+            </Panel>
+          </div>
+        ))}
+      </div>
+      {finished.length > 0 && (
+        <>
+          <button type="button" className="link-button" onClick={() => setShowFinished((s) => !s)}>
+            {showFinished ? S.shelf.hideFinished : S.shelf.finished(finished.length)}
+          </button>
+          {showFinished && (
+            <Card>
+              {finished.map((p) => (
+                <ProductRow key={p.id} p={p} />
+              ))}
+            </Card>
+          )}
+        </>
+      )}
+    </>
+  );
+}

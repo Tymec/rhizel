@@ -25,6 +25,7 @@ import { Packet } from "./pages/Packet";
 import { Places } from "./pages/Places";
 import { Plant } from "./pages/Plant";
 import { Plants } from "./pages/Plants";
+import { Product } from "./pages/Product";
 import { Propagation } from "./pages/Propagation";
 import { Room } from "./pages/Room";
 import { Settings } from "./pages/Settings";
@@ -151,6 +152,7 @@ export const router = createBrowserRouter([
       { path: "/settings/species/new", element: <NewSpecies /> },
       { path: "/settings/species/:id", element: <SpeciesDetail /> },
       { path: "/settings/developer/feedback/:id", element: <FeedbackDetailPage /> },
+      { path: "/products/:id", element: <Product /> },
       { path: "*", element: <NotFound /> },
     ],
   },

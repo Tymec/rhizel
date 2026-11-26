@@ -1,0 +1,98 @@
+/* Gear: the shelf and the product page. */
+.gear-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.gear-stage-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: end;
+  gap: 8px;
+}
+.shelf-groups {
+  display: grid;
+  gap: 16px;
+}
+.shelf-groups .panel-body {
+  display: grid;
+  gap: 4px;
+}
+.shelf-row {
+  display: grid;
+  gap: 4px;
+  padding: 10px 2px;
+  color: var(--text);
+  text-decoration: none;
+  min-width: 0;
+}
+.gear-bar {
+  height: 4px;
+}
+.gear-bar-big {
+  display: block;
+  height: 10px;
+  border-radius: 5px;
+  background: var(--surface-2);
+  overflow: hidden;
+}
+.gear-bar-big > span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+.product-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.product-actions {
+  display: flex;
+  gap: 8px;
+}
+.product-grid {
+  display: grid;
+  gap: 16px;
+  align-items: start;
+}
+.left-card {
+  display: grid;
+  gap: 10px;
+}
+.left-big {
+  font-size: 22px;
+}
+.use-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+}
+.use-main {
+  display: grid;
+  min-width: 0;
+}
+.gear-pad {
+  padding: 12px 14px;
+}
+.bottle-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.bottle-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+@media (min-width: 900px) {
+  .product-grid {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+    gap: 20px;
+  }
+}
