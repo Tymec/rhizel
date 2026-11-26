@@ -42,9 +42,9 @@ export const careKeys = {
   tasks: (days: number) => ["tasks", days] as const,
 };
 
-/** Everything a care change can touch: statuses, tasks, summaries, the timelines of plants, systems and vessels. */
+/** Everything a care change can touch: statuses, tasks, summaries, the timelines of plants, systems and vessels, and the dose prefill (it follows the last log). */
 export function invalidateCare(qc: QueryClient, { tasks = true } = {}) {
-  for (const k of ["care", ...(tasks ? ["tasks"] : []), "plants", "systems", "vessels"])
+  for (const k of ["care", ...(tasks ? ["tasks"] : []), "plants", "systems", "vessels", "dose"])
     void qc.invalidateQueries({ queryKey: [k] });
 }
 

@@ -56,6 +56,8 @@ function useChangeProducts<I, O>(fn: (input: I) => Promise<O>) {
     onSettled: () => {
       void qc.invalidateQueries({ queryKey: ["products"] });
       void qc.invalidateQueries({ queryKey: ["uses"] });
+      // Doses and archive state feed the prefill.
+      void qc.invalidateQueries({ queryKey: ["dose"] });
     },
   });
 }
