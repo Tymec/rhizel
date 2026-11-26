@@ -49,7 +49,8 @@ Full milestone details and open questions are in [docs/spec/05-roadmap.md](docs/
 | **Assistants & audit** | Append-only activity log, scoped assistant keys, built-in `/mcp` endpoint | Done |
 | **Versioning, backups & offline** | Release notes & changelog, nightly backup & restore, offline PWA queue | Done |
 | **Seed stash** | Seed packets linked to batches, remaining counts, germination rates, sow-soon hints | Done |
-| **ESP32 nodes** | Unit & rack nodes, MQTT protocol v1, simulated nodes, wired safety bus, soil moisture nodes | Next |
+| **Node protocol** | MQTT protocol v1, broker, pairing, readings on their system, simulated nodes | Done |
+| **ESP32 nodes** | Unit & rack nodes, wired safety bus, pot nodes, node setup & alerts in the app | Next |
 | **Costs & energy** | Per-plant and per-harvest spend, metered or estimated equipment power | Planned |
 | **API, plugins & 3D** | Keyed REST API, external plugins, Home Assistant MQTT bridge, 3D view plugin | Planned |
 | **Water-moving addons** | Auto top-off, circulating systems (tower, NFT, RDWC), volume sensing, 6-channel doser, drain/refill exchanger | Planned |
