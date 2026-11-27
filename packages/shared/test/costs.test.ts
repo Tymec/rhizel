@@ -20,7 +20,9 @@ import {
   speciesHarvestable,
   splitShares,
 } from "../src/costs.js";
+import { CURRENCIES, currencyOptions, isCurrency, POPULAR_CURRENCIES } from "../src/currencies.js";
 import { containerWord } from "../src/gear.js";
+import { SettingsPatchSchema, SettingsSchema } from "../src/settings.js";
 
 const id = "7b0f3a52-4c1e-4b8e-9a52-0d8f1f6a2c11";
 
@@ -162,6 +164,74 @@ describe("formatMinor", () => {
     expect(formatMinor(18640, "PLN", "pl-PL")).toMatch(/^186,40\s?zł$/);
     expect(formatMinor(1050, "JPY", "en-US")).toBe("¥10.5");
     expect(formatMinor(100000, "JPY", "en-US")).toBe("¥1,000");
+  });
+});
+
+describe("CURRENCIES", () => {
+  it("is ISO-shaped, unique and sorted, with no metals, funds, test or withdrawn codes", () => {
+    expect(CURRENCIES.every((c) => /^[A-Z]{3}$/.test(c))).toBe(true);
+    expect(new Set(CURRENCIES).size).toBe(CURRENCIES.length);
+    expect([...CURRENCIES]).toEqual([...CURRENCIES].sort());
+    for (const gone of [
+      "XAU",
+      "XAG",
+      "XPT",
+      "XPD",
+      "XDR",
+      "XTS",
+      "XXX",
+      "XSU",
+      "XUA",
+      "CLF",
+      "MXV",
+      "USN",
+      "PLZ",
+      "HRK",
+      "BGN",
+      "ANG",
+      "SLL",
+      "ZWL",
+      "CUC",
+      "VEF",
+      "BTC",
+    ])
+      expect(isCurrency(gone), gone).toBe(false);
+  });
+
+  it("holds every currency a locale can default to", () => {
+    for (const l of [
+      "pl-PL",
+      "en-GB",
+      "en-US",
+      "cs",
+      "sv-SE",
+      "nb-NO",
+      "da-DK",
+      "de-CH",
+      "uk-UA",
+      "en-CA",
+      "en-AU",
+      "ja-JP",
+      "de-DE",
+      "xx",
+    ])
+      expect(isCurrency(currencyForLocale(l)), l).toBe(true);
+  });
+
+  it("currencyOptions: popular first, then A-Z; a saved code off the list stays first", () => {
+    const all = currencyOptions("PLN");
+    expect(all.slice(0, POPULAR_CURRENCIES.length)).toEqual([...POPULAR_CURRENCIES]);
+    expect(all).toHaveLength(CURRENCIES.length);
+    expect(currencyOptions("PLZ")[0]).toBe("PLZ");
+    expect(currencyOptions(null)).toEqual(all);
+  });
+
+  it("settings changes accept only listed currencies (null clears)", () => {
+    expect(SettingsPatchSchema.safeParse({ currency: "PLN" }).success).toBe(true);
+    expect(SettingsPatchSchema.safeParse({ currency: null }).success).toBe(true);
+    expect(SettingsPatchSchema.safeParse({}).success).toBe(true);
+    expect(SettingsPatchSchema.safeParse({ currency: "XPD" }).success).toBe(false);
+    expect(SettingsSchema.shape.currency.safeParse("PLZ").success).toBe(true);
   });
 });
 

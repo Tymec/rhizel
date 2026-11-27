@@ -429,7 +429,6 @@ const REGION_CURRENCY: Record<string, string> = {
   JP: "JPY",
 };
 
-/** A sensible default currency for a browser locale; EUR when unsure. */
 /**
  * Minor units ("186,40 zł" is 18640) → text. Amounts are always kept in hundredths, so a currency written with no
  * decimals (JPY) shows hundredths when it has them ("¥10.5") instead of rounding them away.
@@ -445,6 +444,7 @@ export function formatMinor(minor: number, currency: string, locale: string | un
   }).format(minor / 100);
 }
 
+/** A sensible default currency for a browser locale; EUR when unsure. */
 export function currencyForLocale(locale: string): string {
   let region: string | undefined;
   try {

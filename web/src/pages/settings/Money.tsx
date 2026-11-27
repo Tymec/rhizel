@@ -1,3 +1,4 @@
+import { currencyOptions } from "@rhizel/shared";
 import { useId, useMemo, useState } from "react";
 import { usePatchSettings } from "../../api/careQueries";
 import { useEnergyPrices, useSetEnergyPrice } from "../../api/costQueries";
@@ -11,39 +12,6 @@ import { browserLocale, currencySign, formatUnitPrice, parseUnitPrice, useCurren
 import { strings } from "../../strings";
 
 const M = strings.costs.settings;
-
-/** For browsers without Intl.supportedValuesOf. */
-const FALLBACK = [
-  "AUD",
-  "BRL",
-  "CAD",
-  "CHF",
-  "CNY",
-  "CZK",
-  "DKK",
-  "EUR",
-  "GBP",
-  "HUF",
-  "INR",
-  "JPY",
-  "MXN",
-  "NOK",
-  "NZD",
-  "PLN",
-  "SEK",
-  "UAH",
-  "USD",
-  "ZAR",
-];
-
-function currencyCodes(): string[] {
-  try {
-    const all = Intl.supportedValuesOf("currency");
-    return all.length ? all : FALLBACK;
-  } catch {
-    return FALLBACK;
-  }
-}
 
 /** "Polish złoty (PLN)"; the bare code where the browser has no name for it. */
 function currencyName(code: string): string {
@@ -70,10 +38,8 @@ function CurrencyCard() {
   const save = usePatchSettings();
   const toast = useToast();
   const id = useId();
-  const codes = useMemo(() => {
-    const all = currencyCodes();
-    return all.includes(currency) ? all : [currency, ...all];
-  }, [currency]);
+  // One list on every device (the browser's own varies, with metals and old currencies in it).
+  const codes = useMemo(() => currencyOptions(currency), [currency]);
   return (
     <div className="kit-card kit-card-pad stack-tight">
       <label className="field-label" htmlFor={id}>
