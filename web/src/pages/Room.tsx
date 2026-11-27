@@ -1,15 +1,19 @@
 import type { SystemView } from "@rhizel/shared";
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
+import { useEquipment } from "../api/gearQueries";
 import { useCreateRack, useDeleteLocation, useLocation, useRacks, useSystems, useVessels } from "../api/queries";
 import { useSingleFlight } from "../api/singleFlight";
+import { MoneyCard } from "../components/costs/MoneyCard";
 import { TextField } from "../components/fields";
+import { EquipmentCard } from "../components/gear/EquipmentCard";
 import { Icon } from "../components/icons";
 import { Card, EmptyBox, Panel, Row, TopBar } from "../components/kit";
 import { errorText, SaveForm } from "../components/SaveForm";
 import { Sheet } from "../components/Sheet";
 import { Skeleton } from "../components/Skeleton";
 import { strings } from "../strings";
+import { useWide } from "../useWide";
 
 function SystemRows({ systems }: { systems: SystemView[] }) {
   return (
@@ -47,11 +51,48 @@ export function Room() {
   const createRack = useCreateRack();
   const vessels = useVessels({ location_id: locationId });
   const [addingRack, setAddingRack] = useState(false);
+  const wide = useWide();
+  // Same query as the card, so it is fetched once; retired equipment also keeps the room from being deleted.
+  const equipment = useEquipment({ location_id: locationId, include_retired: true });
 
   if (!room.data) return room.error ? <p className="page muted">{errorText(room.error)}</p> : <Skeleton kind="page" />;
   const all = systems.data ?? [];
   const loose = all.filter((s) => !s.rack_id);
   const ves = vessels.data ?? [];
+
+  const rackPanels = racks.data?.map((r) => {
+    const inRack = all.filter((s) => s.rack_id === r.id);
+    return (
+      <Panel
+        key={r.id}
+        label={r.name}
+        title={<span className="panel-name">{r.name}</span>}
+        action={addSystem(`/systems/new?location_id=${locationId}&rack_id=${r.id}`)}
+      >
+        {inRack.length ? <SystemRows systems={inRack} /> : <EmptyBox text={strings.places.emptyRack} />}
+      </Panel>
+    );
+  });
+  const freeStanding = (
+    <Panel
+      label={strings.places.freeStanding}
+      title={<span className="panel-name">{strings.places.freeStanding}</span>}
+      action={addSystem(`/systems/new?location_id=${locationId}`)}
+    >
+      {loose.length ? <SystemRows systems={loose} /> : <EmptyBox text={strings.places.noSystems} />}
+    </Panel>
+  );
+  const vesselsPanel = ves.length > 0 && (
+    <Panel label={strings.places.vessels} title={<span className="panel-name">{strings.places.vessels}</span>}>
+      <Card>
+        {ves.map((v) => (
+          <Row key={v.id} to={`/vessels/${v.id}`} title={v.name} sub={strings.propagation.kinds[v.kind]} chevron />
+        ))}
+      </Card>
+    </Panel>
+  );
+  const moneyCard = <MoneyCard variant="place" scope={{ type: "room", id: locationId }} />;
+  const equipmentCard = <EquipmentCard variant="room" locationId={locationId} roomName={room.data.name} />;
 
   return (
     <section className="page stack">
@@ -69,36 +110,26 @@ export function Room() {
         </button>
       </header>
 
-      {racks.data?.map((r) => {
-        const inRack = all.filter((s) => s.rack_id === r.id);
-        return (
-          <Panel
-            key={r.id}
-            label={r.name}
-            title={<span className="panel-name">{r.name}</span>}
-            action={addSystem(`/systems/new?location_id=${locationId}&rack_id=${r.id}`)}
-          >
-            {inRack.length ? <SystemRows systems={inRack} /> : <EmptyBox text={strings.places.emptyRack} />}
-          </Panel>
-        );
-      })}
-
-      <Panel
-        label={strings.places.freeStanding}
-        title={<span className="panel-name">{strings.places.freeStanding}</span>}
-        action={addSystem(`/systems/new?location_id=${locationId}`)}
-      >
-        {loose.length ? <SystemRows systems={loose} /> : <EmptyBox text={strings.places.noSystems} />}
-      </Panel>
-
-      {ves.length > 0 && (
-        <Panel label={strings.places.vessels} title={<span className="panel-name">{strings.places.vessels}</span>}>
-          <Card>
-            {ves.map((v) => (
-              <Row key={v.id} to={`/vessels/${v.id}`} title={v.name} sub={strings.propagation.kinds[v.kind]} chevron />
-            ))}
-          </Card>
-        </Panel>
+      {wide ? (
+        <div className="room-cols">
+          <div className="stack">
+            {rackPanels}
+            {freeStanding}
+            {vesselsPanel}
+          </div>
+          <div className="stack">
+            {moneyCard}
+            {equipmentCard}
+          </div>
+        </div>
+      ) : (
+        <>
+          {rackPanels}
+          {freeStanding}
+          {moneyCard}
+          {equipmentCard}
+          {vesselsPanel}
+        </>
       )}
 
       {addingRack && (
@@ -124,12 +155,12 @@ export function Room() {
         />
       )}
 
-      {racks.data && systems.data && vessels.data && (
+      {racks.data && systems.data && vessels.data && equipment.data && (
         <div className="room-foot">
           <DeleteRoom
             id={locationId}
             name={room.data.name}
-            empty={!racks.data.length && !systems.data.length && !vessels.data.length}
+            empty={!racks.data.length && !systems.data.length && !vessels.data.length && !equipment.data.length}
           />
         </div>
       )}

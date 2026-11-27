@@ -36,7 +36,7 @@ export const propagationRoutes: FastifyPluginAsyncZod = async (app) => {
 
   app.get("/api/vessels", { schema: { querystring: VesselQuerySchema } }, async (req) => listVessels(db, req.query));
   app.get("/api/vessels/:id/timeline", { schema: { params: IdParams } }, async (req) =>
-    scopeTimeline(db, "vessel", req.params.id),
+    scopeTimeline(db, "vessel", req.params.id, await tz()),
   );
   app.get("/api/vessels/:id", { schema: { params: IdParams } }, async (req) => getVesselView(db, req.params.id));
   app.post("/api/vessels", { schema: { body: VesselInputSchema } }, async (req, reply) =>

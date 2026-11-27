@@ -7,7 +7,9 @@ import { BatchRow, BatchSheet } from "../components/BatchParts";
 import { CareTiles } from "../components/care/CareTiles";
 import { RemindersList } from "../components/care/RemindersList";
 import { ScopeHistory } from "../components/care/ScopeHistory";
+import { MoneyCard } from "../components/costs/MoneyCard";
 import { SelectField, TextField } from "../components/fields";
+import { EquipmentCard } from "../components/gear/EquipmentCard";
 import { Icon } from "../components/icons";
 import { Card, GroupHeader, Row, TopBar } from "../components/kit";
 import { PhotoSheet } from "../components/PhotoInput";
@@ -28,6 +30,8 @@ export function Vessel() {
   const plants = usePlants({ vessel_id: id });
   const species = useSpeciesList();
   const iconOf = useSpeciesIcons();
+  // The room's name is the equipment sheet's sub line.
+  const rooms = useLocations();
   const patch = useSingleFlight(usePatchVessel(id));
   const toast = useToast();
   const [sheet, setSheet] = useState<"batch" | "photo" | "edit" | null>(null);
@@ -131,6 +135,14 @@ export function Vessel() {
             {active && <RemindersList scope={{ type: "vessel", id: v.id }} />}
           </div>
           <div className="stack">
+            <MoneyCard variant="place" scope={{ type: "vessel", id: v.id }} />
+            <EquipmentCard
+              variant="scope"
+              scope={{ type: "vessel", id: v.id }}
+              locationId={v.location_id}
+              roomName={rooms.data?.find((r) => r.id === v.location_id)?.name}
+              retired={!active}
+            />
             <ScopeHistory scope={{ type: "vessel", id: v.id, name: v.name }} />
           </div>
         </div>
@@ -149,6 +161,14 @@ export function Vessel() {
           )}
           {plantsBlock}
           {batchesBlock}
+          <MoneyCard variant="place" scope={{ type: "vessel", id: v.id }} />
+          <EquipmentCard
+            variant="scope"
+            scope={{ type: "vessel", id: v.id }}
+            locationId={v.location_id}
+            roomName={rooms.data?.find((r) => r.id === v.location_id)?.name}
+            retired={!active}
+          />
           {active && <RemindersList scope={{ type: "vessel", id: v.id }} />}
           <ScopeHistory scope={{ type: "vessel", id: v.id, name: v.name }} />
           <div className="header-actions">

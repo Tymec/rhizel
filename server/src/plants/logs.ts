@@ -6,22 +6,19 @@ import {
   type HealthIssueView,
   harvestStats,
   recordHarvestIds,
+  todayIn,
+  type UseLine,
 } from "@rhizel/shared";
 import { and, asc, desc, eq, inArray, isNotNull, isNull, lt, sql } from "drizzle-orm";
 import { JOURNAL_PURGE, withActor } from "../activity/context.js";
 import { changes, placeOf, record } from "../activity/record.js";
+import { when } from "../care/logs.js";
+import { harvestValueMinor, marketPricesBySpecies, priceOn } from "../costs/prices.js";
 import type { Db, Executor, Tx } from "../db/client.js";
 import { harvest, healthIssue, healthScore, journalEntry, plant, treatment } from "../db/schema.js";
 import { ConflictError, HttpError, isUniqueViolation, NotFoundError } from "../errors.js";
+import { usesData, writeUses } from "../gear/uses.js";
 import { deleteOwnedPhotos, removePhotoFiles } from "../photos/store.js";
-
-/** When it happened: the given time (a queued write keeps when it was made), never later than now. */
-const when = (at?: string) => {
-  const now = new Date();
-  if (!at) return now;
-  const d = new Date(at);
-  return d > now ? now : d;
-};
 
 /** Logs go on any plant, ended ones included: a dead plant's last note is still history. */
 export async function assertPlant(tx: Executor, id: string): Promise<void> {
@@ -71,7 +68,27 @@ const harvestView = (r: typeof harvest.$inferSelect) => ({
   fruits_g: r.fruitsG ?? null,
   quality: r.quality,
   note: r.note,
+  value_minor: r.valueMinor,
 });
+
+/**
+ * Values harvests of one plant: `value_minor` is the effective value (the grower's own figure, else the market price in
+ * force on the harvest's local day), `value_from` says which, `override_minor` is the stored figure.
+ */
+async function harvestValuer(tx: Executor, plantId: string, timeZone: string) {
+  const [owner] = await tx.select({ speciesId: plant.speciesId }).from(plant).where(eq(plant.id, plantId));
+  if (!owner) throw new NotFoundError("No such plant");
+  const prices = await marketPricesBySpecies(tx, owner.speciesId);
+  return (r: typeof harvest.$inferSelect) => {
+    const { value_minor: override, ...view } = harvestView(r);
+    const value = harvestValueMinor({ ...view, value_minor: override }, priceOn(prices, todayIn(timeZone, r.time)));
+    return { ...view, value_minor: value.minor, value_from: value.from, override_minor: override };
+  };
+}
+
+export async function harvestWithValue(tx: Executor, row: typeof harvest.$inferSelect, timeZone: string) {
+  return (await harvestValuer(tx, row.plantId, timeZone))(row);
+}
 
 /** Record flags for all of a plant's harvests (a record beats every earlier fruit). */
 export async function harvestRecords(db: Executor, plantId: string): Promise<Set<string>> {
@@ -82,11 +99,7 @@ export async function harvestRecords(db: Executor, plantId: string): Promise<Set
   return recordHarvestIds(rows.map((r) => ({ id: r.id, time: r.time.toISOString(), fruits_g: r.fruitsG })));
 }
 
-export async function addHarvest(
-  db: Db,
-  plantId: string,
-  input: HarvestInput,
-): Promise<{ id: string; record: boolean }> {
+export async function addHarvest(db: Db, plantId: string, input: HarvestInput, timeZone: string) {
   return db.transaction(async (tx) => {
     const at = await plantTarget(tx, plantId);
     const values = {
@@ -95,19 +108,27 @@ export async function addHarvest(
       ...amounts(input),
       quality: input.quality ?? null,
       note: input.note?.trim() || null,
+      valueMinor: input.value_minor ?? null,
     };
-    const [row] = await tx.insert(harvest).values(values).returning({ id: harvest.id });
+    const [row] = await tx.insert(harvest).values(values).returning();
     await record(tx, {
       action: "harvest.add",
       ...at,
       entry: { type: "harvest", id: row!.id },
-      data: { count: values.count, weight_g: values.weightG },
+      data: {
+        count: values.count,
+        weight_g: values.weightG,
+        ...(values.valueMinor !== null && { value_minor: values.valueMinor }),
+      },
     });
-    return { id: row!.id, record: (await harvestRecords(tx, plantId)).has(row!.id) };
+    return {
+      ...(await harvestWithValue(tx, row!, timeZone)),
+      record: (await harvestRecords(tx, plantId)).has(row!.id),
+    };
   });
 }
 
-export async function patchHarvest(db: Db, plantId: string, harvestId: string, input: HarvestPatch) {
+export async function patchHarvest(db: Db, plantId: string, harvestId: string, input: HarvestPatch, timeZone: string) {
   return db.transaction(async (tx) => {
     const [old] = await tx
       .select()
@@ -130,6 +151,7 @@ export async function patchHarvest(db: Db, plantId: string, harvestId: string, i
         time: input.at ? new Date(input.at) : old.time,
         quality: input.quality ?? old.quality,
         note: input.note !== undefined ? input.note.trim() || null : old.note,
+        valueMinor: input.value_minor !== undefined ? input.value_minor : old.valueMinor,
       })
       .where(eq(harvest.id, old.id))
       .returning();
@@ -140,6 +162,7 @@ export async function patchHarvest(db: Db, plantId: string, harvestId: string, i
       "fruits_g",
       "quality",
       "note",
+      "value_minor",
     ]);
     if (diff)
       await record(tx, {
@@ -148,7 +171,7 @@ export async function patchHarvest(db: Db, plantId: string, harvestId: string, i
         entry: { type: "harvest", id: old.id },
         data: { changes: diff },
       });
-    return { ...harvestView(row!), record: (await harvestRecords(tx, plantId)).has(old.id) };
+    return { ...(await harvestWithValue(tx, row!, timeZone)), record: (await harvestRecords(tx, plantId)).has(old.id) };
   });
 }
 
@@ -169,12 +192,12 @@ export async function deleteHarvest(db: Db, plantId: string, harvestId: string):
   });
 }
 
-export async function listHarvests(db: Db, plantId: string): Promise<HarvestList> {
-  await assertPlant(db, plantId);
+export async function listHarvests(db: Db, plantId: string, timeZone: string): Promise<HarvestList> {
+  const value = await harvestValuer(db, plantId, timeZone);
   const rows = await db.select().from(harvest).where(eq(harvest.plantId, plantId)).orderBy(desc(harvest.time));
   const views = rows.map(harvestView);
   const records = recordHarvestIds(views);
-  const harvests = views.map((h) => ({ ...h, record: records.has(h.id) }));
+  const harvests = rows.map((r) => ({ ...value(r), record: records.has(r.id) }));
   return { harvests, stats: harvestStats([...views].reverse()) };
 }
 
@@ -251,21 +274,27 @@ export async function addTreatment(
   db: Db,
   plantId: string,
   issueId: string,
-  input: { at?: string; what: string; note?: string },
+  input: { at?: string; what: string; note?: string; uses?: UseLine[] },
 ): Promise<{ id: string }> {
   return db.transaction(async (tx) => {
     const issue = await findIssue(tx, plantId, issueId);
     const [row] = await tx
       .insert(treatment)
       .values({ healthIssueId: issueId, time: when(input.at), what: input.what, note: input.note?.trim() || null })
-      .returning({ id: treatment.id });
+      .returning({ id: treatment.id, time: treatment.time });
+    const uses = await writeUses(tx, input.uses ?? [], {
+      time: row!.time,
+      target: { type: "plant", id: plantId },
+      context: "treatment",
+      treatmentId: row!.id,
+    });
     await record(tx, {
       action: "treatment.add",
       ...(await plantTarget(tx, plantId)),
       entry: { type: "treatment", id: row!.id },
-      data: { issue: issue.name, what: input.what },
+      data: { issue: issue.name, what: input.what, ...usesData(uses) },
     });
-    return row!;
+    return { id: row!.id };
   });
 }
 

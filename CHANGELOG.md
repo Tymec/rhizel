@@ -4,6 +4,20 @@
 
 - Polished the whole interface on phone and desktop: consistent controls and sage focus states, always-available Search in the sidebar, single-column desktop Plants and Seeds lists, two-column system pages, sharper empty states, a cleaner login screen, and 5 built-in dark & light color schemes.
 
+## 0.3.1 — 2026-11-27
+
+- Settings › Money lists only the currencies in use today, the same on every device, with the common ones first (no more gold, palladium or long-gone currencies).
+
+## 0.3.0 — 2026-11-27
+
+- Equipment per room (lamps, pumps, fans and more, with watts and what each serves), a Shelf tab in Places for your products with a rough how-much-is-left, and an optional "What you used" on your logs, with doses worked out for a reservoir change.
+- Self-hosting: the compose file runs the published image by default (pin a version with `RHIZEL_TAG`), and a build from source reports its real version instead of "dev".
+- Costs: log what you buy (shop, date, lines, receipt photos) and split it across plants or places, put a price on seed packets, bottles, equipment and bought plants, count electricity from watts and hours at your price per kWh, and note what a harvest is worth. A Costs page shows this month, last month or any range, each plant shows what it cost and gave back (with a "Paying rent?" badge), and systems, vessels and rooms get a small money card.
+
+## 0.2.1 — 2026-11-26
+
+- The first time you open Rhizel after an update, it reloads itself once into the new version, so What's new shows right away.
+
 ## 0.2.0 — 2026-11-26
 
 - Nodes: add a sensor node from Settings › Nodes (over Bluetooth on Android and computers, or with a setup code), attach it to a system, and see its readings there next to the ones you log, with its battery and when it was last online. A battery node's wake interval is set in the app.

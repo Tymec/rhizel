@@ -20,6 +20,7 @@ Light groups are described in [01 §3.1](../spec/01-hardware.md): tall plants sh
 
 ## Tall plants
 - **Indeterminate** plants (e.g. vining tomatoes) never stop growing. Plan for 1.5–2 m+. Indoors, train them to a single stem on trellis string + clips, and at the height limit **top** them or "lower and lean" them (unclip, lower the stem and coil it along the bottom).
+- **Height budget** under a light frame: container ~36 cm + plant 1.5–2 m + 40–60 cm to the light ≈ 2.5–3 m, more than a garment-rack frame gives (~1.6–1.9 m). So put tall plants' containers on the lowest level, and top or lower-and-lean them once they reach the frame.
 - Remove the leaves below the first fruit cluster once fruit sets, for airflow.
 
 ## Pollination indoors

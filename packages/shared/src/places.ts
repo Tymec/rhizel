@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { UsesSchema } from "./gear.js";
 import { type Container, ContainerSchema, type Layout, LayoutSchema } from "./layout.js";
 import { SYSTEM_TYPES, type SystemStatus, type SystemType, WATER_RISK_LEVELS, type WaterRisk } from "./systems.js";
 
@@ -46,6 +47,7 @@ export const SystemInputSchema = z.object({
   container: ContainerSchema.optional(),
   layout: LayoutSchema,
   notes: z.string().optional(),
+  uses: UsesSchema.optional(),
 });
 export type SystemInput = z.input<typeof SystemInputSchema>;
 

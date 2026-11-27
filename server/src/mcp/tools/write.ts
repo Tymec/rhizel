@@ -20,8 +20,9 @@ import { createLocation } from "../../places/rooms.js";
 import { createSystem } from "../../places/service.js";
 import { addHarvest, addJournal } from "../../plants/logs.js";
 import { createPlant, getPlantView, movePlant, setStage } from "../../plants/service.js";
-import { todayFor } from "../../settings/service.js";
+import { timezoneFor, todayFor } from "../../settings/service.js";
 import type { McpDeps } from "../server.js";
+import { usesField } from "./gear.js";
 import { resolveAt, run } from "./result.js";
 import { WISH_GOT_HELP } from "./wishes.js";
 
@@ -52,6 +53,7 @@ export function registerWriteTools(server: McpServer, { db, config }: McpDeps): 
         at,
         data: CareDataSchema.optional().describe("litres, product + ml, volume_l, pH/EC before and after"),
         note: z.string().max(2000).optional(),
+        uses: usesField,
       },
       annotations: WRITE,
     },
@@ -94,6 +96,7 @@ export function registerWriteTools(server: McpServer, { db, config }: McpDeps): 
         task_id: z.string().max(60),
         at,
         data: CareDataSchema.optional(),
+        uses: usesField,
         reading: z
           .object({ ph: z.number().optional(), ec: z.number().optional(), water_c: z.number().optional() })
           .optional(),
@@ -172,12 +175,25 @@ export function registerWriteTools(server: McpServer, { db, config }: McpDeps): 
         fruits_g: z.array(z.number().positive().max(100_000)).min(1).max(500).optional(),
         quality: z.number().int().min(1).max(5).optional(),
         note: z.string().max(5000).optional(),
+        value_minor: z
+          .number()
+          .int()
+          .min(0)
+          .optional()
+          .describe("What the harvest was worth in minor units (grosze/cents), overriding the market price. Optional."),
         at,
       },
       annotations: WRITE,
     },
     ({ plant_id, ...rest }) =>
-      run(async () => addHarvest(db, plant_id, HarvestInputSchema.parse({ ...rest, at: await when(rest.at) }))),
+      run(async () =>
+        addHarvest(
+          db,
+          plant_id,
+          HarvestInputSchema.parse({ ...rest, at: await when(rest.at) }),
+          await timezoneFor(db, config),
+        ),
+      ),
   );
 
   server.registerTool(

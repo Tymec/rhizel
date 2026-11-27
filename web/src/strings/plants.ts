@@ -176,6 +176,7 @@ export const plants = {
       photo: "Photo added",
       deleted: "Entry deleted",
       restored: "Entry restored",
+      restoredWithoutUses: "Treatment restored, without the products used: some are finished",
     },
   },
   harvest: {

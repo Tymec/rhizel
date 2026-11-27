@@ -60,8 +60,11 @@ export function Sheet({
   useEffect(() => {
     if (!open) return;
     opener.current = document.activeElement as HTMLElement | null;
+    // A field marked data-autofocus wins; else the first field.
     const first =
-      panel.current?.querySelector<HTMLElement>("input, textarea, select, [data-autofocus]") ?? panel.current;
+      panel.current?.querySelector<HTMLElement>("[data-autofocus]") ??
+      panel.current?.querySelector<HTMLElement>("input, textarea, select") ??
+      panel.current;
     first?.focus();
     const me = Symbol("sheet");
     const prevOverflow = document.body.style.overflow;

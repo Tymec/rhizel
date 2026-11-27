@@ -12,6 +12,8 @@ import {
 import { and, desc, eq, inArray, max } from "drizzle-orm";
 import { inGroupWhen } from "../activity/context.js";
 import { changes, record } from "../activity/record.js";
+import { packetTarget } from "../costs/names.js";
+import { dropLinkedLine } from "../costs/purchases.js";
 import type { Db, Executor } from "../db/client.js";
 import { batchCount, photo, seedBatch, seedPacket, species } from "../db/schema.js";
 import { ConflictError, invalid, NotFoundError } from "../errors.js";
@@ -21,13 +23,6 @@ import { markGot } from "../wishes/got.js";
 import { toBatchViews } from "./batches.js";
 
 export type PacketRow = typeof seedPacket.$inferSelect;
-
-/** "Hot pepper 'Habanada'", like a batch's label. */
-async function packetTarget(tx: Executor, row: PacketRow) {
-  const sp = await loadSpecies(tx, row.speciesId);
-  const label = row.cultivar ? `${sp.names.common} '${row.cultivar}'` : sp.names.common;
-  return { target: { type: "packet", id: row.id, label } };
-}
 
 /** Views for packet rows in a fixed number of queries. */
 export async function toPacketViews(tx: Executor, rows: PacketRow[], today: string): Promise<PacketView[]> {
@@ -270,7 +265,10 @@ export async function deletePacket(db: Db, photoDir: string, id: string): Promis
     const row = await lockPacket(tx, id);
     if (await hasBatches(tx, id)) throw new ConflictError(PACKET_MESSAGES.hasBatches);
     const target = await packetTarget(tx, row);
-    const files = await deleteOwnedPhotos(tx, "packet", [id]);
+    const files = [
+      ...(await deleteOwnedPhotos(tx, "packet", [id])),
+      ...(await dropLinkedLine(tx, { type: "packet", id })),
+    ];
     await tx.delete(seedPacket).where(eq(seedPacket.id, id));
     await record(tx, { action: "packet.delete", ...target });
     return files;

@@ -94,10 +94,10 @@ describe("ImprovClient", () => {
   it("sends the broker login (0xE0) and then the Wi-Fi", async () => {
     const node = fakeNode();
     const c = new ImprovClient(node);
-    await c.sendBroker({ host: "192.168.20.5", port: 1883, user: "rz-unit-a1b2c3", password: "K7QM-4XHT", tz: "UTC0" });
+    await c.sendBroker({ host: "192.0.2.10", port: 1883, user: "rz-unit-a1b2c3", password: "K7QM-4XHT", tz: "UTC0" });
     await c.sendWifi("Garden-IoT", "secret");
     expect(node.sent).toEqual([
-      { cmd: 0xe0, strings: ["192.168.20.5", "1883", "rz-unit-a1b2c3", "K7QM-4XHT", "UTC0"] },
+      { cmd: 0xe0, strings: ["192.0.2.10", "1883", "rz-unit-a1b2c3", "K7QM-4XHT", "UTC0"] },
       { cmd: 0x01, strings: ["Garden-IoT", "secret"] },
     ]);
   });

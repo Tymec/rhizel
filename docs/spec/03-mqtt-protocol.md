@@ -1,14 +1,14 @@
 # Rhizel — MQTT Protocol (v1)
 
-> Status: DRAFT v0.4 (v0.3 adds battery nodes; v0.4, M2: logins, status time, battery volts, entity names, config rev, pairing). This is **the contract** between firmware and server. Schemas live in `packages/protocol` (Zod → JSON Schema). Firmware fixtures are checked against them in CI.
+> Status: DRAFT v0.4 (v0.3 adds battery nodes; v0.4, M2: logins, status time, battery volts, entity names, config rev, pairing). This is **the contract** between firmware and server. Schemas live in `packages/protocol` (Zod → JSON Schema, with fixtures); this repo's CI checks the fixtures against them, and firmware CI can check its own messages with `pnpm -F @rhizel/protocol validate`.
 
 ## 1. Conventions
 
-- Prefix `rhizel/`. Node ID `rz-<role>-<mac6>`.
+- Prefix `rhizel/`. Node ID `rz-<role code>-<mac6>` (FW-BOOT-02).
 - JSON payloads. `ts` = Unix seconds (omitted if the node has no valid time; the server stamps on receipt).
 - Units: °C, % RH, kPa, pH, mS/cm, ppm, W, Wh, L, ml, L/min.
 - `meta.v` = protocol version. **Rule:** the server must accept unknown fields, entity kinds and classes, and render them generically. That's what makes new hardware plug-and-play.
-- Mosquitto: a credential per node plus **one fixed rule set for every node**, kept by the broker's dynamic security plugin as a role whose topics use `%u` (the login, which is the node id). The rules never follow runtime bindings. A node **writes** only `rhizel/<its id>/#`. It **reads** its own `set`, `cmd` and `config` topics, plus **every** node's `rhizel/+/e/+/state`, `rhizel/+/safety`, `rhizel/+/status` and `rhizel/+/job/+` (for interlock checks, node-liveness checks and WS-BUS-06). Reading state is harmless on a single-user LAN, and a static file can't follow runtime bindings. No node can write to another node's topics. The **server** has its own credential: it writes every node's `e/+/set`, `cmd` and `config/desired`, and clears retained `job/+` messages when a device is retired. It reads `rhizel/#`.
+- Mosquitto: a credential per node plus **one fixed rule set for every node**, kept by the broker's dynamic security plugin as a role whose topics use `%u` (the login, which is the node id). The rules never follow runtime bindings. A node **writes** only its own `status`, `meta`, `e/+/state`, `safety`, `event`, `job/+`, `config/reported` and `cmd/result` under `rhizel/<its id>/`, so it can't write its own `set`, `cmd` or `config/desired` either. It **reads** its own `set`, `cmd` and `config` topics, plus **every** node's `rhizel/+/e/+/state`, `rhizel/+/safety`, `rhizel/+/status` and `rhizel/+/job/+` (for interlock checks, node-liveness checks and WS-BUS-06). Reading state is harmless on a single-user LAN, and a static file can't follow runtime bindings. No node can write to another node's topics. The **server** has its own credential: it writes every node's `e/+/set`, `cmd` and `config/desired`, and clears retained `job/+` messages when a device is retired. It reads `rhizel/#`.
 
 - **Logins.** The MQTT user name is the node id (`rz-unit-a1b2c3`). The password is 8 characters, `XXXX-XXXX`, from `23456789ABCDEFGHJKMNPQRSTUVWXYZ`, sent as typed. The app makes it (pairing, a setup code) or `deploy/add-node.sh` does.
 
@@ -27,7 +27,7 @@
 | `rhizel/<id>/config/reported` | node → | ✔ | 1 | Applied runtime config |
 | `rhizel/<id>/cmd` | server → | ✘ | 1 | RPC request |
 | `rhizel/<id>/cmd/result` | node → | ✘ | 1 | RPC response |
-| `rhizel/server/status` | server → | ✔ | 1 | Server presence (informational) |
+| `rhizel/server/status` | server → | ✔ | 1 | Server presence (informational): plain `online` / `offline`, LWT `offline` |
 
 ## 3. Payloads
 
@@ -56,11 +56,11 @@
 ```
 `kind` ∈ `sensor | binary_sensor | switch | dimmer | pump | dosing_channel | button`.
 Battery nodes add `"power": "battery"` (mains nodes: `"usb"`, the default when omitted) and their current `"report_s"`, so the server knows the node sleeps and how long it may be quiet.
+`class` drives icons, default targets and 3D bindings.
+`binding_role` suggests how the entity binds to the physical model (07 §1). `hint` (optional) suggests a container and site layout, e.g. `"hint": { "container": { "shape": "rect", "volume_l": 14 }, "layout": { "type": "grid", "rows": 2, "cols": 3 } }`. It is **only a default for the adoption wizard**; after adoption the server owns container and layout (07 §1a). An addon with tanks suggests them as `hint.tanks` instead, so `container` always means the growing container.
 
 ### `status`
 Plain `online` / `offline` (the LWT stays the plain `offline`), or the object form with a time: `{ "state": "online", "ts": 1794650000 }`. Before each sleep a battery node publishes, retained, `{ "state": "asleep", "ts": 1794650000, "next_wake": 1794660800 }`, where `ts` is when it went to sleep (its "last online"), and disconnects cleanly (no LWT). The server accepts both shapes.
-`class` drives icons, default targets and 3D bindings.
-`binding_role` suggests how the entity binds to the physical model (07 §1). `hint` (optional) suggests a container and site layout, e.g. `"hint": { "container": { "shape": "rect", "volume_l": 14 }, "layout": { "type": "grid", "rows": 2, "cols": 3 } }`. It is **only a default for the adoption wizard**; after adoption the server owns container and layout (07 §1a). An addon with tanks suggests them as `hint.tanks` instead, so `container` always means the growing container.
 
 ### `e/<entity>/state`
 `{ "val": 6.12, "q": "ok", "ts": 1794650000 }`. For a switch or pump: add `"mode"` and `"until"`. The server keeps a node's `ts` when it's believable: after 2024 (the node has a clock), at most 5 min ahead and within the 30 days raw values are kept; otherwise it uses the time the message arrived. A retained reading replayed by the broker keeps its own `ts`, and one without a usable `ts` is ignored. Messages are at most 64 KiB at the broker; the server refuses more than 16 KiB. The battery entity adds the cell voltage: `{ "val": 82, "volts": 3.91, "q": "ok", "ts": … }` (`class: battery`, `unit: %`; `volts` optional). A reading re-sent later (a battery node that couldn't connect) keeps its own `ts`; the server keeps one value per entity and time.
@@ -96,6 +96,11 @@ One retained topic per water mover, carrying that mover's latest job.
 Started with `cmd {"cmd":"job_start","args":{type,…}}`. Cancelled with `job_cancel`, approved (confirm level) with `job_approve`.
 
 ### `config/desired` → `config/reported`
+
+What M2 sends: `rev`, `name` (when set), `tz` and, for battery nodes, `intervals.report_s`. Every other field below
+comes with a later milestone (chemistry and the status light with M5, lights and the rack node with M3, water movers
+with the addons). The schema accepts unknown fields, so firmware must not require them yet.
+
 ```json
 {
   "rev": 12,
@@ -122,13 +127,16 @@ Commands: `calibrate_ph`, `calibrate_ec`, `calibrate_channel` (doser ml/s), `job
 
 ## 4. Discovery & adoption
 
+> The full adoption wizard is **M5**. Until then (M2) a node is paired (§5) and **attached**: its known sensors bind to
+> one system or its reservoir, and a node with a leak sensor or a water mover waits for M5 (04 `registry`).
+
 1. The server subscribes to `rhizel/+/meta` and `rhizel/+/status`.
 2. An unknown id → a **pending node** in the UI.
 3. Adoption wizard: name → rack → **bind entities** to a system, reservoir, rack or tank (preset defaults from `binding_role`) → position on the rack (used by the 3D plugin) → WS-VER-01b sensor-trigger checklist (WS-VER-01 must already be passed for a system at water-risk level `static` or `active`). Adoption of a node with a leak sensor or a water mover is blocked until a push channel has been test-sent (WS-ALR-05).
 4. The server writes `config/desired` (retained). The node applies it and keeps it across reconnects.
+5. When `meta` changes, the server diffs it. New entities show up as "unbound". History is never deleted.
 
 A **battery node** is adopted while awake: on USB power or in setup mode (FW-PWR-02), so the wizard's sensor-trigger checklist sees each trigger live.
-5. When `meta` changes, the server diffs it. New entities show up as "unbound". History is never deleted.
 
 ## 5. Pairing (setup mode)
 
@@ -139,4 +147,4 @@ In setup mode (first boot, FW-BOOT-01; a battery node's 3 s hold, FW-PWR-02) a n
    - Packets follow the standard: `[command, data length, data…, checksum]`, the checksum being the sum of every byte before it, low byte only. Errors use the standard codes (`0x03` = couldn't join the Wi-Fi).
    - A node that gets Wi-Fi without `0xE0` asks for the broker in its setup page.
 2. **USB serial, Improv over serial** ([improv-wifi.com/serial](https://www.improv-wifi.com/serial/)), 115 200 baud, for a node plugged into a computer: frames `"IMPROV"`, version `1`, type, length, data, checksum (the sum of every byte before it, low byte only); types `0x01` state, `0x02` error, `0x03` RPC command (`[command, length, data…]`, no inner checksum), `0x04` RPC result. The same commands as over Bluetooth (serial `0x02` asks for the current state).
-3. **Setup code**, typed or scanned into the setup page's one "Setup code" field: `rz1:<host>:<port>:<password>`, e.g. `rz1:192.168.20.5:1883:K7QM-4XHT` (the user is the node's own id). The QR holds the same text. The page keeps its separate fields as an advanced option.
+3. **Setup code**, typed or scanned into the setup page's one "Setup code" field: `rz1:<host>:<port>:<password>`, e.g. `rz1:192.0.2.10:1883:K7QM-4XHT` (the user is the node's own id). The QR holds the same text. The page keeps its separate fields as an advanced option.

@@ -1,4 +1,4 @@
-import { addDays } from "@rhizel/shared";
+import { addDays, todayIn } from "@rhizel/shared";
 import { useId, useState } from "react";
 import { strings } from "../strings";
 import { Icon } from "./icons";
@@ -6,9 +6,6 @@ import { Sheet } from "./Sheet";
 
 const T = strings.dates;
 
-/** "YYYY-MM-DD" for a local date. */
-export const isoDay = (d: Date): string =>
-  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 /** Noon, so date parts never trip over a DST change. */
 const parse = (v: string): Date => {
   const [y, m, d] = v.split("-").map(Number);
@@ -53,7 +50,7 @@ export function DateField({
   /** For tests; defaults to the phone's today. */
   today?: string;
 }) {
-  const today = todayProp ?? isoDay(new Date());
+  const today = todayProp ?? todayIn();
   const [open, setOpen] = useState(false);
   const labelId = useId();
   const shown = describeDay(value, today);
@@ -165,7 +162,7 @@ function DateSheet({
             <span key={`b${i}`} />
           ))}
           {Array.from({ length: days }, (_, i) => {
-            const v = isoDay(new Date(month.y, month.m, i + 1, 12));
+            const v = todayIn(undefined, new Date(month.y, month.m, i + 1, 12));
             const future = v > today;
             const cls = ["date-day", v === today && "date-today", v === value && "date-picked"]
               .filter(Boolean)

@@ -1,11 +1,38 @@
 import type { Species } from "@rhizel/shared";
 import { scopeInfos } from "../care/logs.js";
 import type { Executor } from "../db/client.js";
-import { location, node, plant, rack, seedPacket, species, system, vessel } from "../db/schema.js";
+import {
+  equipment,
+  location,
+  node,
+  plant,
+  product,
+  purchase,
+  purchaseLine,
+  rack,
+  seedPacket,
+  species,
+  system,
+  vessel,
+} from "../db/schema.js";
 import { attachedSystems } from "../nodes/views.js";
 
-export const FIND_KINDS = ["plant", "system", "room", "rack", "vessel", "species", "packet", "node"] as const;
+export const FIND_KINDS = [
+  "plant",
+  "system",
+  "room",
+  "rack",
+  "vessel",
+  "species",
+  "packet",
+  "node",
+  "product",
+  "equipment",
+  "purchase",
+] as const;
 export type FindKind = (typeof FIND_KINDS)[number];
+/** Searched when no kinds are given: purchases only on request (every priced thing would have a purchase twin). */
+export const DEFAULT_FIND_KINDS = FIND_KINDS.filter((k) => k !== "purchase");
 
 export type FindMatch = {
   id: string;
@@ -13,7 +40,7 @@ export type FindMatch = {
   name: string;
   /** Where it is ("Tote · Bedroom"), or a species' latin name. */
   where: string;
-  /** Set when it isn't in use any more: an ended plant, a retired system or vessel. */
+  /** Set when it isn't in use any more: an ended plant, a retired system, vessel or equipment, a finished product. */
   status?: string;
 };
 
@@ -144,6 +171,49 @@ async function candidates(db: Executor, kinds: Set<FindKind>): Promise<Candidate
       });
     }
   }
+  if (kinds.has("product")) {
+    for (const p of await db.select().from(product))
+      out.push({
+        id: p.id,
+        kind: "product",
+        name: p.name,
+        where: p.productRole.replace(/_/g, " "),
+        names: [p.name],
+        ...(p.archivedAt && { status: "archived" }),
+      });
+  }
+  if (kinds.has("equipment")) {
+    for (const e of await db.select().from(equipment))
+      out.push({
+        id: e.id,
+        kind: "equipment",
+        name: e.name,
+        where: roomName.get(e.locationId) ?? "",
+        names: [e.name],
+        ...(e.status !== "active" && { status: e.status }),
+      });
+  }
+  if (kinds.has("purchase")) {
+    const lines = await db
+      .select({ purchaseId: purchaseLine.purchaseId, what: purchaseLine.what, linkType: purchaseLine.linkType })
+      .from(purchaseLine)
+      .orderBy(purchaseLine.position);
+    const whats = new Map<string, string[]>();
+    const unlinked = new Map<string, string[]>();
+    for (const l of lines) {
+      whats.set(l.purchaseId, [...(whats.get(l.purchaseId) ?? []), l.what]);
+      // A linked line is named after its thing: matching it would only find the thing again.
+      if (!l.linkType) unlinked.set(l.purchaseId, [...(unlinked.get(l.purchaseId) ?? []), l.what]);
+    }
+    for (const p of await db.select().from(purchase))
+      out.push({
+        id: p.id,
+        kind: "purchase",
+        name: [p.shop, p.boughtOn].filter(Boolean).join(", "),
+        where: (whats.get(p.id) ?? []).slice(0, 3).join(", "),
+        names: [p.shop ?? "", ...(unlinked.get(p.id) ?? [])],
+      });
+  }
   if (kinds.has("species")) {
     for (const s of allSpecies) {
       const names = (s.data as Species).names;
@@ -160,7 +230,7 @@ async function candidates(db: Executor, kinds: Set<FindKind>): Promise<Candidate
 }
 
 /**
- * Typo-tolerant lookup across plants, places and species: exact, prefix, word prefix, substring, then one
+ * Typo-tolerant lookup across plants, places, species, packets, nodes, products and equipment: exact, prefix, word prefix, substring, then one
  * letter off. Best first; everything that ties with the last one kept is returned too (two rooms called
  * "Bedroom" both come back, so the assistant asks which).
  */
@@ -172,7 +242,7 @@ export async function findEntities(
   const q = normalize(query);
   if (!q) return [];
   const limit = opts.limit ?? 10;
-  const scored = (await candidates(db, new Set(opts.kinds?.length ? opts.kinds : FIND_KINDS)))
+  const scored = (await candidates(db, new Set(opts.kinds?.length ? opts.kinds : DEFAULT_FIND_KINDS)))
     .map((c) => ({ c, s: Math.max(...c.names.map((n) => score(q, n))) - (c.status ? 1 : 0) }))
     .filter((x) => x.s > 0)
     .sort((a, b) => b.s - a.s || a.c.name.localeCompare(b.c.name));

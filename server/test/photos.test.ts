@@ -74,7 +74,7 @@ const rotatedJpeg = () =>
     .withExif({
       IFD0: { Make: "TestPhone" },
       IFD2: { DateTimeOriginal: "2026:06:01 10:20:30", OffsetTimeOriginal: "+02:00" },
-      IFD3: { GPSLatitudeRef: "N", GPSLatitude: "52/1 13/1 0/1", GPSLongitudeRef: "E", GPSLongitude: "21/1 0/1 0/1" },
+      IFD3: { GPSLatitudeRef: "N", GPSLatitude: "51/1 28/1 40/1", GPSLongitudeRef: "W", GPSLongitude: "0/1 0/1 5/1" },
     })
     .withMetadata({ orientation: 6 })
     .toBuffer();

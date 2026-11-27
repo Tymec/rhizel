@@ -1,14 +1,15 @@
 import { daysBetween, type PlantView, relTime, type SystemView, type VesselView } from "@rhizel/shared";
 import { type CSSProperties, useState } from "react";
-import { Link } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import { type CareSummary, useCareSummary } from "../api/careQueries";
 import { useCreateLocation, useLocations, usePlants, useSpeciesIcons, useSystems, useVessels } from "../api/queries";
 import { useSingleFlight } from "../api/singleFlight";
 import { PhoneSettingsLink } from "../components/BottomNav";
 import { kindLabel, useToday } from "../components/care/careWords";
 import { TextField } from "../components/fields";
+import { ProductForm } from "../components/gear/ProductForm";
 import { Icon } from "../components/icons";
-import { EmptyBox, Panel } from "../components/kit";
+import { EmptyBox, Panel, Segmented } from "../components/kit";
 import { LidMap, occupantsBySite } from "../components/LidMap";
 import { PlantIcon } from "../components/PlantIcon";
 import { errorText } from "../components/SaveForm";
@@ -17,6 +18,7 @@ import { Skeleton } from "../components/Skeleton";
 import { strings } from "../strings";
 import { useWide } from "../useWide";
 import { VESSEL_ICON } from "./Propagation";
+import { ShelfSummary, ShelfTab } from "./ShelfTab";
 
 type Sum = CareSummary[string] | undefined;
 
@@ -185,6 +187,10 @@ export function Places() {
   const iconOf = useSpeciesIcons();
   const care = useCareSummary();
   const [adding, setAdding] = useState(false);
+  const [addingProduct, setAddingProduct] = useState(false);
+  // The tab lives in the URL so back, links and reloads keep it.
+  const [params, setParams] = useSearchParams();
+  const shelf = params.get("tab") === "shelf";
   const create = useSingleFlight(useCreateLocation());
   const [draft, setDraft] = useState<{ name: string; error: unknown }>({ name: "", error: null });
   // Instant save (UI design §11.4): the sheet closes and the room shows at once; a refusal reopens the sheet with the name and the reason.
@@ -205,6 +211,7 @@ export function Places() {
   const liveVessels = vessels.data?.filter((v) => v.status === "active") ?? [];
   const alive = plants.data?.filter((p) => p.status === "alive") ?? [];
   const rooms = locations.data ?? [];
+  const addLabel = shelf ? strings.gear.shelf.add : strings.places.addRoom;
   const summary = wide
     ? strings.places.summary(rooms.length, liveSystems.length, liveVessels.length, alive.length)
     : strings.places.summaryShort(rooms.length, alive.length);
@@ -214,20 +221,24 @@ export function Places() {
       <header className="page-head">
         <div className="page-head-main">
           <h1>{strings.pages.places}</h1>
-          {locations.data && <p className="muted">{summary}</p>}
+          {shelf ? <ShelfSummary /> : locations.data && <p className="muted">{summary}</p>}
         </div>
         {wide ? (
-          <button type="button" className="button-outline" onClick={() => setAdding(true)}>
+          <button
+            type="button"
+            className="button-outline"
+            onClick={() => (shelf ? setAddingProduct(true) : setAdding(true))}
+          >
             <Icon name="plus" size={18} />
-            {strings.places.addRoom}
+            {addLabel}
           </button>
         ) : (
           <div className="today-head-actions">
             <button
               type="button"
               className="square-button"
-              aria-label={strings.places.addRoom}
-              onClick={() => setAdding(true)}
+              aria-label={addLabel}
+              onClick={() => (shelf ? setAddingProduct(true) : setAdding(true))}
             >
               <Icon name="plus" size={20} />
             </button>
@@ -235,71 +246,88 @@ export function Places() {
           </div>
         )}
       </header>
-      {locations.error && <p className="form-error">{errorText(locations.error)}</p>}
-      {!locations.data && !locations.error && <Skeleton kind="cards" rows={3} />}
-      {locations.data?.length === 0 && <EmptyBox text={strings.places.noRooms} />}
-      <div className="stack stagger">
-        {rooms.map((l, i) => {
-          const sys = liveSystems.filter((s) => s.location_id === l.id);
-          const ves = liveVessels.filter((v) => v.location_id === l.id);
-          const inRoom = alive.filter((p) => p.placement?.location_id === l.id).length;
-          const pending = l.id.startsWith("pending:");
-          return (
-            <div key={l.id} style={{ "--i": i } as CSSProperties}>
-              <Panel
-                label={l.name}
-                title={
-                  pending ? (
-                    <span className="panel-name">{l.name}</span>
-                  ) : (
-                    <Link to={`/places/${l.id}`} className="panel-name">
-                      {l.name}
-                      <Icon name="forward" size={18} />
-                    </Link>
-                  )
-                }
-                meta={strings.places.roomMeta(sys.length, ves.length, inRoom)}
-                action={
-                  !pending && (
-                    <Link to={`/systems/new?location_id=${l.id}`} className="text-button">
-                      <Icon name="plus" size={16} />
-                      {strings.places.addSystem}
-                    </Link>
-                  )
-                }
-              >
-                {sys.length + ves.length === 0 ? (
-                  <div className="empty-box">
-                    <Icon name="places" size={26} />
-                    <span>{strings.places.emptyRoom}</span>
-                  </div>
-                ) : (
-                  <div className="place-cards">
-                    {sys.map((s) => (
-                      <PlaceCard
-                        key={s.id}
-                        s={s}
-                        plants={plants.data}
-                        iconOf={iconOf}
-                        sum={care.data?.[`system:${s.id}`]}
-                      />
-                    ))}
-                    {ves.map((v) => (
-                      <VesselCard
-                        key={v.id}
-                        v={v}
-                        plants={plants.data}
-                        iconOf={iconOf}
-                        sum={care.data?.[`vessel:${v.id}`]}
-                      />
-                    ))}
-                  </div>
-                )}
-              </Panel>
-            </div>
-          );
-        })}
-      </div>
+      <Segmented
+        label={strings.gear.shelf.tabsLabel}
+        value={shelf ? "shelf" : "rooms"}
+        options={[
+          { value: "rooms", label: strings.gear.shelf.tabs.rooms },
+          { value: "shelf", label: strings.gear.shelf.tabs.shelf },
+        ]}
+        onChange={(t) => setParams(t === "shelf" ? { tab: "shelf" } : {}, { replace: true })}
+      />
+      {shelf && <ShelfTab />}
+      {!shelf && (
+        <>
+          {locations.error && <p className="form-error">{errorText(locations.error)}</p>}
+          {!locations.data && !locations.error && <Skeleton kind="cards" rows={3} />}
+          {locations.data?.length === 0 && <EmptyBox text={strings.places.noRooms} />}
+          <div className="stack stagger">
+            {rooms.map((l, i) => {
+              const sys = liveSystems.filter((s) => s.location_id === l.id);
+              const ves = liveVessels.filter((v) => v.location_id === l.id);
+              const inRoom = alive.filter((p) => p.placement?.location_id === l.id).length;
+              const pending = l.id.startsWith("pending:");
+              return (
+                <div key={l.id} style={{ "--i": i } as CSSProperties}>
+                  <Panel
+                    label={l.name}
+                    title={
+                      pending ? (
+                        <span className="panel-name">{l.name}</span>
+                      ) : (
+                        <Link to={`/places/${l.id}`} className="panel-name">
+                          {l.name}
+                          <Icon name="forward" size={18} />
+                        </Link>
+                      )
+                    }
+                    meta={strings.places.roomMeta(sys.length, ves.length, inRoom)}
+                    action={
+                      !pending && (
+                        <Link to={`/systems/new?location_id=${l.id}`} className="text-button">
+                          <Icon name="plus" size={16} />
+                          {strings.places.addSystem}
+                        </Link>
+                      )
+                    }
+                  >
+                    {sys.length + ves.length === 0 ? (
+                      <div className="empty-box">
+                        <Icon name="places" size={26} />
+                        <span>{strings.places.emptyRoom}</span>
+                      </div>
+                    ) : (
+                      <div className="place-cards">
+                        {sys.map((s) => (
+                          <PlaceCard
+                            key={s.id}
+                            s={s}
+                            plants={plants.data}
+                            iconOf={iconOf}
+                            sum={care.data?.[`system:${s.id}`]}
+                          />
+                        ))}
+                        {ves.map((v) => (
+                          <VesselCard
+                            key={v.id}
+                            v={v}
+                            plants={plants.data}
+                            iconOf={iconOf}
+                            sum={care.data?.[`vessel:${v.id}`]}
+                          />
+                        ))}
+                      </div>
+                    )}
+                  </Panel>
+                </div>
+              );
+            })}
+          </div>
+        </>
+      )}
+      <Sheet open={addingProduct} title={strings.gear.form.addTitle} onClose={() => setAddingProduct(false)}>
+        {addingProduct && <ProductForm onDone={() => setAddingProduct(false)} />}
+      </Sheet>
       <Sheet
         open={adding}
         title={strings.places.addRoom}

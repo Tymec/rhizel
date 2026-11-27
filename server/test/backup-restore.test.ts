@@ -101,6 +101,59 @@ async function seedEverything() {
       console: [],
     },
   });
+  // Gear: a product with a container, used on a care log; equipment serving the system.
+  const nutrient = await post("/api/products", {
+    name: "Grow A",
+    product_role: "nutrient",
+    unit: "ml",
+    size: 1000,
+    dose_per_l: 2,
+  });
+  await post("/api/maintenance", {
+    scope_type: "system",
+    scope_id: sys.id,
+    kind: "reservoir_change",
+    data: { litres: 10 },
+    uses: [{ product_id: nutrient.id, amount: 20 }],
+  });
+  await post(`/api/plants/${mother.id}/health-issues/${issue.id}/treatments`, {
+    what: "Grow A foliar",
+    uses: [{ product_id: nutrient.id, amount: 5 }],
+  });
+  await post("/api/equipment", {
+    location_id: loc,
+    kind: "light",
+    name: "Grow light",
+    watts: 100,
+    hours_per_day: 16,
+    serves: [{ type: "system", id: sys.id }],
+  });
+  // Costs: a split line, a line linked to the product (and to a container), a receipt, prices, a harvest value, a done batch.
+  const purchase = await post("/api/purchases", {
+    bought_on: "2026-11-20",
+    shop: "Garden centre",
+    lines: [
+      {
+        what: "Pots",
+        amount_minor: 5400,
+        split: {
+          mode: "even",
+          targets: [
+            { type: "plant", id: mother.id },
+            { type: "plant", id: child.id },
+          ],
+        },
+      },
+      { what: "Grow A", amount_minor: 8900, link: { type: "product", id: nutrient.id } },
+    ],
+  });
+  await post(`/api/products/${nutrient.id}/containers`, { purchase_line_id: purchase.lines[1].id });
+  await addPhoto(src, purchase.id, "receipt", "purchase");
+  await post("/api/energy-prices", { from_on: "2026-10-01", per_kwh: 1.1 });
+  await post("/api/species/capsicum-annuum/prices", { from_on: "2026-10-01", per_kg: 40 });
+  const harvested = await post(`/api/plants/${mother.id}/harvests`, { weight_g: 20 });
+  await a.ok("PATCH", `/api/plants/${mother.id}/harvests/${harvested.id}`, { value_minor: 1200 });
+  await a.ok("PATCH", `/api/seed-batches/${batch.id}`, { status: "done" });
   await a.ok("PATCH", "/api/settings", { timezone: "Europe/Warsaw", digest_time: "09:15", backup_keep: 7 });
 }
 
@@ -212,6 +265,27 @@ describe("restore", () => {
     expect(await snapshot(dst)).toEqual(before);
   });
 
+  it("refuses a product without a container and a use on another product's container", async () => {
+    const before = await snapshot(dst);
+    const noContainer = await variant("bad-product.tar.gz", (d) => {
+      d.tables.product_containers = [];
+      d.tables.product_uses = [];
+    });
+    await expect(restore(dst, noContainer)).rejects.toThrow("This isn't a Rhizel backup.");
+    const crossed = await variant("bad-use.tar.gz", (d) => {
+      const other = { ...d.tables.products![0]!, id: "44444444-4444-4444-8444-444444444444", name: "Other" };
+      d.tables.products!.push(other);
+      d.tables.product_containers!.push({
+        ...d.tables.product_containers![0]!,
+        id: "55555555-5555-4555-8555-555555555555",
+        product_id: other.id,
+      });
+      d.tables.product_uses![0]!.container_id = "55555555-5555-4555-8555-555555555555";
+    });
+    await expect(restore(dst, crossed)).rejects.toThrow("This isn't a Rhizel backup.");
+    expect(await snapshot(dst)).toEqual(before);
+  });
+
   it("refuses data whose tables aren't lists", async () => {
     const file = await variant("not-a-list.tar.gz", (d) => {
       (d.tables as Record<string, unknown>).plants = "lots";
@@ -279,6 +353,18 @@ describe("restore", () => {
 
     const want = await snapshot(src);
     const got = await snapshot(dst);
+    // The costs columns on older tables: seeded in the source, and kept by the restore.
+    for (const [rows, col, value] of [
+      [want, "seed_batch.done_at", undefined],
+      [got, "seed_batch.done_at", undefined],
+      [want, "harvest.value_minor", 1200],
+      [got, "harvest.value_minor", 1200],
+    ] as const) {
+      const [table, column] = col.split(".") as [string, string];
+      const set = rows[table === "seed_batch" ? "seed_batches" : "harvests"]!.filter((r) => r[column] != null);
+      expect(set.length, col).toBeGreaterThan(0);
+      if (value !== undefined) expect(set.map((r) => r[column])).toContain(value);
+    }
     for (const name of Object.keys(BACKUP_TABLES)) {
       if (name === "activity") {
         const ids = new Set(got.activity!.map((r) => r.id));

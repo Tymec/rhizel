@@ -5,7 +5,9 @@ import type { NodesRuntime } from "../nodes/runtime.js";
 import { registerPrompts } from "./prompts.js";
 import { registerResources } from "./resources.js";
 import { registerConfirmedTools } from "./tools/confirmed.js";
+import { registerCostsTools } from "./tools/costs.js";
 import { registerFeedbackTools } from "./tools/feedback.js";
+import { registerGearTools } from "./tools/gear.js";
 import { registerInventoryTools } from "./tools/inventory.js";
 import { registerLeakTestTool } from "./tools/leakTest.js";
 import { registerMoreTools } from "./tools/more.js";
@@ -24,7 +26,9 @@ Seed batches are sown from the grower's seed packets: find the packet (kind pack
 Every change you make shows in the app's Activity under this key's name.
 Deleting, retiring and ending plants ask the grower in a form from Rhizel; never try to confirm for them.
 The grower's wishlist holds plants and seeds they want. When they get one, add the packet or plants with wish_id, which marks it got.
-Feedback is the developer's notes on the app itself (list_feedback, get_feedback with its picture, mark_feedback_fixed); it isn't in Activity.`;
+Feedback is the developer's notes on the app itself (list_feedback, get_feedback with its picture, mark_feedback_fixed); it isn't in Activity.
+Products on the shelf and equipment are found with find; amounts used are in ml, g or pieces.
+Money is in the app's currency; amounts you send are in minor units (grosze/cents).`;
 
 /** One MCP server per session: the tools, resources and prompts (MB design §6.3–6.6). */
 export function createMcpServer(deps: McpDeps): McpServer {
@@ -39,6 +43,8 @@ export function createMcpServer(deps: McpDeps): McpServer {
   registerLeakTestTool(server, deps);
   registerWishTools(server, deps);
   registerFeedbackTools(server, deps);
+  registerGearTools(server, deps);
+  registerCostsTools(server, deps);
   registerResources(server, deps);
   registerPrompts(server);
   return server;

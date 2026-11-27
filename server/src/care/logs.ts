@@ -8,6 +8,7 @@ import {
   READING_METRICS,
   RESERVOIR_KINDS,
   type ReadingInput,
+  type UseView,
 } from "@rhizel/shared";
 import { and, desc, eq, inArray, isNull } from "drizzle-orm";
 import { currentActor } from "../activity/context.js";
@@ -25,6 +26,7 @@ import {
   vessel,
 } from "../db/schema.js";
 import { NotFoundError } from "../errors.js";
+import { usesData, writeUses } from "../gear/uses.js";
 import { removeForMaintenance, startForRepot } from "../plants/recovery.js";
 import { emitCareLogged } from "./events.js";
 
@@ -129,7 +131,7 @@ export async function plantHome(tx: Executor, plantId: string): Promise<ScopeRef
 }
 
 /** Reservoir kinds logged on a plant act on the shared reservoir: they go to the plant's system (design §5.3). */
-async function resolveScope(tx: Executor, type: CareScope, id: string, kind: CareKind): Promise<ScopeRef> {
+export async function resolveScope(tx: Executor, type: CareScope, id: string, kind: CareKind): Promise<ScopeRef> {
   await assertScope(tx, type, id);
   if (type !== "plant" || !RESERVOIR_KINDS.includes(kind)) return { type, id };
   const home = await plantHome(tx, id);
@@ -137,7 +139,7 @@ async function resolveScope(tx: Executor, type: CareScope, id: string, kind: Car
 }
 
 /** When it happened: the given time (a queued write keeps when it was made), never later than now. */
-const when = (at?: string) => {
+export const when = (at?: string) => {
   const now = new Date();
   if (!at) return now;
   const d = new Date(at);
@@ -159,7 +161,7 @@ export async function addMaintenance(
   tx: Executor,
   input: MaintenanceInput,
   opts: { quiet?: boolean } = {},
-): Promise<{ id: string; time: string; scope: ScopeRef }> {
+): Promise<{ id: string; time: string; scope: ScopeRef; uses: UseView[] }> {
   const scope = await resolveScope(tx, input.scope_type, input.scope_id, input.kind);
   const [row] = await tx
     .insert(maintenance)
@@ -173,6 +175,12 @@ export async function addMaintenance(
       source: sourceOfActor(),
     })
     .returning();
+  const uses = await writeUses(tx, input.uses ?? [], {
+    time: row!.time,
+    target: scope,
+    context: "care",
+    maintenanceId: row!.id,
+  });
   await clearSnooze(tx, scope, input.kind);
   emitCareLogged({ scope, kind: input.kind, data: { ...(input.data ?? {}) } });
   if (input.kind === "repot") await startForRepot(tx, scope, row!.time, row!.id);
@@ -181,10 +189,16 @@ export async function addMaintenance(
       action: "care.log",
       ...(await scopeTarget(tx, scope)),
       entry: { type: "maintenance", id: row!.id },
-      data: { kind: input.kind, ...(input.data ?? {}), note: row!.note, at: row!.time.toISOString() },
+      data: {
+        kind: input.kind,
+        ...(input.data ?? {}),
+        note: row!.note,
+        at: row!.time.toISOString(),
+        ...usesData(uses),
+      },
     });
   }
-  return { id: row!.id, time: row!.time.toISOString(), scope };
+  return { id: row!.id, time: row!.time.toISOString(), scope, uses };
 }
 
 export async function deleteMaintenance(tx: Executor, id: string): Promise<void> {

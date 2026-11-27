@@ -1,0 +1,309 @@
+import { z } from "zod";
+import type { CareKind, CareScope } from "./care.js";
+import { SPECIES_STAGES, type SpeciesStage } from "./species.js";
+
+export const EQUIPMENT_KINDS = ["light", "pump", "air_pump", "fan", "heater", "other"] as const;
+export type EquipmentKind = (typeof EQUIPMENT_KINDS)[number];
+/** The app offers `fixed` and `none`; `metered` is reserved for smart plugs. */
+export const EQUIPMENT_POWER = ["fixed", "none", "metered"] as const;
+export type EquipmentPower = (typeof EQUIPMENT_POWER)[number];
+export const EQUIPMENT_STATUSES = ["active", "retired"] as const;
+export type EquipmentStatus = (typeof EQUIPMENT_STATUSES)[number];
+export const SERVE_TARGETS = ["system", "vessel", "plant"] as const;
+export type ServeTarget = (typeof SERVE_TARGETS)[number];
+
+export const PRODUCT_ROLES = [
+  "nutrient",
+  "supplement",
+  "ph_down",
+  "ph_up",
+  "sanitiser",
+  "pest",
+  "medium",
+  "other",
+] as const;
+export type ProductRole = (typeof PRODUCT_ROLES)[number];
+export const PRODUCT_UNITS = ["ml", "l", "g", "kg", "pcs"] as const;
+export type ProductUnit = (typeof PRODUCT_UNITS)[number];
+export const USE_TARGETS = ["system", "vessel", "plant", "batch"] as const;
+export type UseTarget = (typeof USE_TARGETS)[number];
+export const USE_CONTEXTS = ["care", "treatment", "setup", "sowing", "other"] as const;
+export type UseContext = (typeof USE_CONTEXTS)[number];
+
+/** Roles offered first per log, in the owner's table order. */
+export const ROLES_FOR: Record<"nutrient_care" | "ph" | "clean" | "treat" | "medium", readonly ProductRole[]> = {
+  nutrient_care: ["nutrient", "supplement"],
+  ph: ["ph_down", "ph_up"],
+  clean: ["sanitiser"],
+  treat: ["pest"],
+  medium: ["medium"],
+};
+const DOSE_KINDS = ["reservoir_change", "top_up", "fertilize", "change_water"] as const satisfies readonly CareKind[];
+export const NUTRIENT_CARE_KINDS: readonly CareKind[] = DOSE_KINDS;
+
+/** Amounts are kept in the small unit: ml for ml|l, g for g|kg, pcs for pcs. */
+export const smallUnit = (u: ProductUnit): "ml" | "g" | "pcs" =>
+  u === "ml" || u === "l" ? "ml" : u === "pcs" ? "pcs" : "g";
+export const toSmall = (size: number, u: ProductUnit): number => (u === "l" || u === "kg" ? size * 1000 : size);
+/** 0..100, clamped, unrounded. `size` is in the product's unit, `usedSmall` in the small unit. */
+export const percentLeft = (size: number, u: ProductUnit, usedSmall: number): number => {
+  const total = toSmall(size, u);
+  if (total <= 0) return 0;
+  return Math.min(100, Math.max(0, ((total - usedSmall) / total) * 100));
+};
+/** To the nearest 10, halves up. */
+export const roundLeft = (pct: number): number => Math.round(pct / 10) * 10;
+
+export function doseFor(
+  p: { dose_per_l: number | null; dose_by_stage: Partial<Record<SpeciesStage, number>> },
+  stage: SpeciesStage | null,
+): { per_l: number; from: "stage" | "per_l" } | null {
+  const byStage = stage ? p.dose_by_stage[stage] : undefined;
+  if (byStage !== undefined) return { per_l: byStage, from: "stage" };
+  if (p.dose_per_l !== null) return { per_l: p.dose_per_l, from: "per_l" };
+  return null;
+}
+
+/** A dose item's amount for `litres`, to one decimal: a per-litre dose scales, else last time's amount stays. */
+export const doseAmount = (perL: number | null, litres: number, lastAmount: number): number =>
+  Math.round((perL !== null ? perL * litres : lastAmount) * 10) / 10;
+
+/** A dose suggestion at other litres, worked out here (so it needs no refetch, and works offline). */
+export function doseAtLitres(d: DoseSuggestion, litres: number): DoseSuggestion {
+  return {
+    ...d,
+    litres,
+    items: d.items
+      .map((i) => (i.from === "last" ? i : { ...i, amount: doseAmount(i.per_l, litres, i.amount) }))
+      .filter((i) => i.amount > 0),
+  };
+}
+
+const name = z.string().trim().min(1).max(80);
+const notes = z.string().max(2000);
+const date = z.iso.date({ message: "Use YYYY-MM-DD" });
+
+export const UseLineSchema = z.object({ product_id: z.uuid(), amount: z.number().positive().max(100000) });
+export const UsesSchema = z.array(UseLineSchema).max(20);
+export type UseLine = z.infer<typeof UseLineSchema>;
+
+const doseByStage = z.partialRecord(z.enum(SPECIES_STAGES), z.number().min(0).max(1000));
+
+const ProductBase = z.object({
+  name,
+  product_role: z.enum(PRODUCT_ROLES),
+  unit: z.enum(PRODUCT_UNITS),
+  size: z.number().positive().max(100000),
+  dose_per_l: z.number().min(0).max(1000).nullable().optional(),
+  dose_by_stage: doseByStage.optional(),
+  notes: notes.optional(),
+});
+const priceMinor = z.number().int().min(0).max(100_000_000);
+/**
+ * The first container's price, optional: `purchase_line_id` (a general line, not linked or split yet: it becomes
+ * this product's) or `price_minor` (adds a one-line purchase for it), not both.
+ */
+export const ProductInputSchema = ProductBase.extend({
+  purchase_line_id: z.uuid().optional(),
+  price_minor: priceMinor.optional(),
+}).refine((p) => p.purchase_line_id === undefined || p.price_minor === undefined, {
+  message: "Give a purchase line or a price, not both",
+  path: ["price_minor"],
+});
+export type ProductInput = z.infer<typeof ProductInputSchema>;
+/** `size` edits the open container. `dose_by_stage` replaces the whole map. */
+export const ProductPatchSchema = ProductBase.partial();
+export type ProductPatch = z.infer<typeof ProductPatchSchema>;
+
+export const ProductQuerySchema = z.object({ include_archived: z.enum(["true", "false"]).optional() });
+
+export const PRODUCT_MESSAGES = {
+  unitLocked: "This product has been used; its unit can't change between ml, g and pcs",
+  hasUses: "This product has been used; archive it instead",
+  hasPurchases: "This product is on a purchase; archive it instead",
+  noProduct: "No such product",
+  noUsesOnReading: "A reading doesn't use products; log them on a care entry instead",
+  sizeNeeded: "Give the new one's size",
+  finished: (name: string) => `${name} is marked finished; put it back on the shelf to use it`,
+} as const;
+
+/** Opening a new container: size defaults to the last one, the day to today. */
+export const ContainerInputSchema = z.object({
+  size: z.number().positive().max(100000).optional(),
+  opened_on: date.optional(),
+  purchase_line_id: z.uuid().nullable().optional(),
+  price_minor: priceMinor.optional(),
+});
+export type ProductContainerInput = z.infer<typeof ContainerInputSchema>;
+
+/** A container's price: a line for this product with one still to open, a typed price (a new purchase), or null (none). */
+export const ContainerPriceSchema = z
+  .object({ purchase_line_id: z.uuid().nullable().optional(), price_minor: priceMinor.optional() })
+  .refine((p) => (p.purchase_line_id === undefined) !== (p.price_minor === undefined), {
+    message: "Give a purchase line or a price",
+    path: ["price_minor"],
+  });
+export type ContainerPriceInput = z.infer<typeof ContainerPriceSchema>;
+
+const BOTTLE_ROLES: readonly ProductRole[] = ["nutrient", "supplement", "ph_down", "ph_up", "sanitiser", "pest"];
+/** What one container of a product is called: by its role first (medium comes in bags), else by its unit. */
+export function containerWord(role: ProductRole, unit: ProductUnit): "bottle" | "bag" | "pack" {
+  if (role === "medium") return "bag";
+  if (BOTTLE_ROLES.includes(role)) return "bottle";
+  return unit === "pcs" ? "pack" : unit === "g" || unit === "kg" ? "bag" : "bottle";
+}
+
+const EquipmentBase = z.object({
+  location_id: z.uuid(),
+  rack_id: z.uuid().nullable().optional(),
+  kind: z.enum(EQUIPMENT_KINDS),
+  name,
+  power: z.enum(EQUIPMENT_POWER),
+  watts: z.number().positive().max(100000).nullable().optional(),
+  hours_per_day: z.number().positive().max(24).nullable().optional(),
+  in_use_since: date.optional(),
+  notes: notes.optional(),
+  serves: z
+    .array(z.object({ type: z.enum(SERVE_TARGETS), id: z.uuid() }))
+    .max(50)
+    .optional(),
+});
+/** `power` defaults to fixed on create only; a patch that leaves it out must not reset it. */
+export const EquipmentInputSchema = EquipmentBase.extend({ power: z.enum(EQUIPMENT_POWER).default("fixed") });
+export type EquipmentInput = z.input<typeof EquipmentInputSchema>;
+/** A new `location_id` moves it: the rack clears unless one in the new room is given, serves outside it drop. */
+export const EquipmentPatchSchema = EquipmentBase.partial();
+export type EquipmentPatch = z.input<typeof EquipmentPatchSchema>;
+
+export const EquipmentQuerySchema = z
+  .object({
+    location_id: z.uuid().optional(),
+    target_type: z.enum(SERVE_TARGETS).optional(),
+    target_id: z.uuid().optional(),
+    include_retired: z.enum(["true", "false"]).optional(),
+  })
+  .refine((q) => (q.target_type === undefined) === (q.target_id === undefined), {
+    message: "Give target_type and target_id together",
+  });
+export type EquipmentQuery = z.infer<typeof EquipmentQuerySchema>;
+
+export const EQUIPMENT_MESSAGES = {
+  noEquipment: "No such equipment",
+  unknownRoom: "Unknown room",
+  rackElsewhere: "That rack is in another room",
+  noRack: "No such rack",
+  serveElsewhere: "Equipment can only serve things in its own room",
+  serveGone: "That system, vessel or plant doesn't exist",
+  serveRetired: "A retired system can't be served",
+  serveArchived: "An archived vessel can't be served",
+  serveDead: "Only a living plant can be served",
+  servePlantUnplaced: "That plant isn't placed anywhere, so it has no room",
+} as const;
+
+/** Replace the products used on one log. `litres` goes on a care log's data (one-tap kinds have no sheet for it). */
+export const UseSetSchema = z
+  .object({
+    maintenance_id: z.uuid().optional(),
+    treatment_id: z.uuid().optional(),
+    uses: UsesSchema,
+    litres: z.number().positive().max(10000).optional(),
+  })
+  .refine((v) => (v.maintenance_id === undefined) !== (v.treatment_id === undefined), {
+    message: "Give exactly one of maintenance_id or treatment_id",
+  });
+export type UseSetInput = z.infer<typeof UseSetSchema>;
+
+/** A standalone use (not tied to a care or treatment log). */
+export const UseLogSchema = z.object({
+  product_id: z.uuid(),
+  amount: z.number().positive().max(100000),
+  target_type: z.enum(USE_TARGETS),
+  target_id: z.uuid(),
+  at: z.iso.datetime({ offset: true }).optional(),
+  note: z.string().trim().max(500).optional(),
+});
+export type UseLogInput = z.infer<typeof UseLogSchema>;
+
+export const UseQuerySchema = z.object({
+  target_type: z.enum(USE_TARGETS),
+  target_id: z.uuid(),
+  limit: z.coerce.number().int().min(1).max(100).optional(),
+});
+export type UseQuery = z.infer<typeof UseQuerySchema>;
+
+/**
+ * The dose prefill for a care scope; `litres` overrides the scope's own. `kind` (default reservoir_change) picks the
+ * scope like the log would: fertilize or change water on a plant stays on the plant.
+ */
+export const DoseQuerySchema = z.object({
+  // CARE_SCOPES, spelled out: care.ts imports this file, so a value import back would be circular.
+  scope_type: z.enum(["system", "vessel", "plant"] as const satisfies readonly CareScope[]),
+  scope_id: z.uuid(),
+  litres: z.coerce.number().positive().max(10000).optional(),
+  kind: z.enum(DOSE_KINDS).optional(),
+});
+
+/** Where a container's price came from: its purchase line (one container's share of it). */
+export type ContainerPrice = {
+  line_id: string;
+  purchase_id: string;
+  bought_on: string;
+  shop: string | null;
+  unit_minor: number;
+};
+export type ContainerView = { id: string; size: number; opened_on: string; price: ContainerPrice | null };
+export type ProductView = {
+  id: string;
+  name: string;
+  product_role: ProductRole;
+  unit: ProductUnit;
+  dose_per_l: number | null;
+  dose_by_stage: Partial<Record<SpeciesStage, number>>;
+  notes: string | null;
+  archived_at: string | null;
+  created_at: string;
+  /** null only for damaged data (a product with no container): no amount left is shown. */
+  container: ContainerView | null;
+  /** In the small unit, since the open container was opened. */
+  used_small: number;
+  /** Rounded to the nearest 10; null with no container. */
+  left_pct: number | null;
+  /** Pieces left, for `pcs` products only. */
+  left_pcs: number | null;
+};
+export type UseView = {
+  id: string;
+  product_id: string;
+  product_name: string;
+  amount: number;
+  /** The small unit. */
+  unit: "ml" | "g" | "pcs";
+  time: string;
+  target: { type: UseTarget; id: string; name: string };
+  context: UseContext;
+  log: { type: "maintenance" | "treatment"; id: string; kind?: CareKind } | null;
+};
+/** A use as a line on a timeline's maintenance or treatment item. */
+export type TimelineUse = { product_id: string; product_name: string; amount: number; unit: "ml" | "g" | "pcs" };
+export type ProductDetail = ProductView & { containers: ContainerView[]; recent_uses: UseView[] };
+export type EquipmentView = {
+  id: string;
+  location_id: string;
+  rack_id: string | null;
+  rack_name: string | null;
+  kind: EquipmentKind;
+  name: string;
+  power: EquipmentPower;
+  watts: number | null;
+  hours_per_day: number | null;
+  in_use_since: string | null;
+  notes: string | null;
+  status: EquipmentStatus;
+  retired_at: string | null;
+  serves: { type: ServeTarget; id: string; name: string }[];
+};
+export type DoseSuggestion = {
+  litres: number;
+  stage: SpeciesStage | null;
+  items: { product_id: string; name: string; amount: number; per_l: number | null; from: "stage" | "per_l" | "last" }[];
+};

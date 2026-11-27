@@ -1,6 +1,8 @@
 # Care modifiers: settling in, resting and display plants
 
-Status: approved and built (2026-11-24). Mockups: a Design canvas linked from the local handoff.
+> **Status:** Built · 2026-11-24 · the inventory-gaps work (released in 0.1.0) · Historical record: code and docs/spec are the source of truth.
+
+Approved with mockups (a Design canvas, not in the repo).
 
 Built as designed. Today shows the settling badge on the water task; on a system's spot map a settling plant's spot
 gets a sage ring (a badge there would be clutter). Display plants are counted apart ("2 plants · 1 display").

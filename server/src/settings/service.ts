@@ -7,7 +7,7 @@ import type { Executor } from "../db/client.js";
 import { setting } from "../db/schema.js";
 
 /** The Settings timezone wins over the server's TZ, which is only the default (design §7). */
-export async function timezoneFor(db: Executor, config: Config): Promise<string> {
+export async function timezoneFor(db: Executor, config: Pick<Config, "timezone">): Promise<string> {
   const [row] = await db.select().from(setting).where(eq(setting.key, "timezone"));
   const parsed = SettingsSchema.shape.timezone.safeParse(row?.value);
   return parsed.success ? parsed.data : config.timezone;
@@ -26,6 +26,7 @@ const PREFS = [
   "backup_time",
   "backup_keep",
   "developer_mode",
+  "currency",
 ] as const;
 
 /** The Settings values; a missing or invalid stored value falls back to its default. */

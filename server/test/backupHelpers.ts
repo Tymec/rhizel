@@ -46,7 +46,12 @@ export function sink(): { stream: PassThrough; bytes: () => Buffer } {
 }
 
 /** A photo row with real files on disk. */
-export async function addPhoto(t: TestApp, ownerId: string, name: string, ownerType: "plant" | "packet" = "plant") {
+export async function addPhoto(
+  t: TestApp,
+  ownerId: string,
+  name: string,
+  ownerType: "plant" | "packet" | "purchase" = "plant",
+) {
   const file = `2026/11/${name}.jpg`;
   const thumb = `2026/11/${name}.thumb.jpg`;
   for (const [f, body] of [

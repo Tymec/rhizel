@@ -10,6 +10,7 @@ export function TextField({
   onChange,
   type = "text",
   invalid,
+  unit,
   ...rest
 }: Base & {
   value: string;
@@ -20,23 +21,41 @@ export function TextField({
   inputMode?: "decimal" | "numeric";
   autoFocus?: boolean;
   placeholder?: string;
+  onBlur?: () => void;
+  disabled?: boolean;
+  /** The sheet it opens in focuses it first. */
+  focusFirst?: boolean;
+  /** Shown after the box ("W", "h/day"). */
+  unit?: string;
 }) {
   const id = useId();
+  const { focusFirst, ...attrs } = rest;
+  const input = (
+    <input
+      id={id}
+      type={type}
+      value={value}
+      data-autofocus={focusFirst || undefined}
+      aria-required={required || undefined}
+      aria-describedby={hint ? `${id}-hint` : undefined}
+      aria-invalid={invalid || undefined}
+      onChange={(e) => onChange(e.target.value)}
+      {...attrs}
+    />
+  );
   return (
     <div className="field">
       <label htmlFor={id} className={required ? "field-req" : undefined}>
         {label}
       </label>
-      <input
-        id={id}
-        type={type}
-        value={value}
-        aria-required={required || undefined}
-        aria-describedby={hint ? `${id}-hint` : undefined}
-        aria-invalid={invalid || undefined}
-        onChange={(e) => onChange(e.target.value)}
-        {...rest}
-      />
+      {unit ? (
+        <div className="field-unit">
+          {input}
+          <span className="muted">{unit}</span>
+        </div>
+      ) : (
+        input
+      )}
       {hint && (
         <small id={`${id}-hint`} className="muted">
           {hint}
@@ -46,7 +65,16 @@ export function TextField({
   );
 }
 
-export function NumberField(props: Base & { value: string; onChange: (v: string) => void; decimal?: boolean }) {
+export function NumberField(
+  props: Base & {
+    value: string;
+    onChange: (v: string) => void;
+    decimal?: boolean;
+    unit?: string;
+    /** The hint is an error: marks the input invalid. */
+    invalid?: boolean;
+  },
+) {
   const { decimal, ...rest } = props;
   return <TextField {...rest} type="text" inputMode={decimal ? "decimal" : "numeric"} />;
 }

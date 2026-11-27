@@ -381,6 +381,25 @@ Used everywhere a place is chosen: Move, Add plant, the empty-spot flow, and the
 - Arrow keys move, Enter opens, Escape closes. With no text it lists nothing but a hint.
 - The phone keeps the search box on Plants; no Ctrl+K.
 
+### 11.9 Gear: shelf, equipment and what you used
+
+Details in the [gear design](2026-11-26-gear-design.md).
+
+- **Places tabs:** **Rooms | Shelf**, as Propagate's tabs (`?tab=shelf`). On Shelf the header add button says **Add product**. Products are grouped by role; a row is the name, then "5 l · about 60 % left" with a thin bar. Finished ones fold under **Finished (N)**. Wide: the role groups sit in two columns.
+- **Equipment card:** on the room page after the racks and systems, and a small one on system and vessel pages. A line is "LED panel · Light · 45 W · 16 h/day", then what it serves and its rack; a total line ("4 things · 165 W") closes the room card. It opens the equipment sheet. Retired equipment folds under **Stopped using (N)**.
+- **What you used:** an optional section in the sheets that exist (reservoir change, top up, pH/EC adjust, treatment, new system, sow batch), folded to "+ Add what you used" when nothing is prefilled. One-tap kinds get it as a second action on the "Logged" toast and from the history entry, opening a sheet of its own. Rows are product + amount stepper in ml, g or pieces; on a nutrient change the amounts are prefilled from dose × litres, with a line saying where they came from, and stay editable.
+
+### 11.10 Costs: page, purchase sheet, money cards, badge, Money settings
+
+Details in the [costs design](2026-11-26-costs-design.md).
+
+- **Costs page** (`/costs`): a range picker on top (this month by default; last month, 3 months, 12 months, this year, custom), then **Spent** with "bought" and "electricity" and **value grown** beside it, **Where it went** (by room and by kind), **Electricity** (each counted piece of equipment with its kWh and money, plus a "not counted" line, or "set a price per kWh") and **Purchases**, newest first, with the add button. Phone: opened from a **Spent this month** card on Today (the bottom bar does not change). Wide: an item in the side nav after Propagate, before Settings.
+- **Purchase sheet:** date, shop, receipt photos, lines (what, amount, then a link to a packet, product, equipment or bought plant, or "for" plants, systems, vessels, rooms or batches with a split: even, percent, amount or ratio) and a note. A new purchase starts on one blank line. A split that does not add up says so and cannot be saved. On wide screens it is a dialog: the lines table, with the selected line's editor beside it.
+- **Price fields:** packet, product (when opening a new bottle, "from Shop, 14 Nov · 1 of 2 left" or "no price"; the open bottle's price with "Change" on the product page, and on a new product), equipment and add plant (bought) have an optional Price. Harvest sheets show "Value … · Change"; the species page shows the average price with "change from today".
+- **Money cards:** a card on the plant page (out, in and the net, lifetime) and a small one on system, vessel and room pages (this month and lifetime; See in Costs opens the Costs page). Equipment rows there say what each cost this month. Cards are views of what passed through, never added together. Harvest entries show their value; history entries with uses show their cost ("Reservoir change · 3,20 zł").
+- **The badge (style 2):** a little **house icon** plus a joking line, in a tier colour, drawn a bit differently per tier. Never a face, so it never reads as plant health, and never a task, notification or digest line. A plant with no costs shows nothing.
+- **Settings › Money:** currency (relabels, never converts) and the price per kWh with a "from" date; sits before Developer.
+
 ## 12. Round 7: UI consistency ground truth (2026-11-25)
 
 Every screen — core or secondary — follows the same rules so newer screens and older setup flows feel built by one hand. Where §12 and an earlier section disagree, §12 wins.
@@ -403,7 +422,7 @@ Direct URLs (`/plants/new`, `/batches/:id/graduate`) may remain as route fallbac
 
 ### 12.3 Navigation & Settings
 
-- **Wide sidebar:** brand mark + **Quick log** (`40 px`) + persistent **Search (`Ctrl K`)** trigger at top; the primary destinations (`Today`, `Plants`, `Spaces`, `Propagate`, `Settings`, `Activity`); a single compact footer row holding the version link/dot on the left and a quiet **Log out** button on the right.
+- **Wide sidebar:** brand mark + **Quick log** (`40 px`) + persistent **Search (`Ctrl K`)** trigger at top; the primary destinations (`Today`, `Plants`, `Spaces`, `Propagate`, `Costs`, `Settings`, `Activity`); a single compact footer row holding the version link/dot on the left and a quiet **Log out** button on the right.
 - **Phone bottom bar:** solid `--surface` with a `1 px --edge` top hairline (no translucency that lets dark-mode text ghost behind icons). Five balanced slots: **Today · Plants · `+` · Spaces · Propagate**, where the central `+` is a protruding `54 px` `--accent` circle (`border: 4px solid var(--bg)`) that opens Quick log + quick-add shortcuts. **Settings** moves to a calm header icon button (`44 px`) on the top-level phone tabs (with the release update dot when a newer version is available), keeping the bottom bar uncrowded.
 - **Developer feedback trigger:** desktop keeps the floating bottom-right feedback button in Developer mode; phone hides the floating button so it never covers content, triggering feedback via deliberate phone shake (`devicemotion`) with a **Send feedback** fallback in `Settings › Developer`.
 - **Instant tab switching:** switching top-level tabs (and wide Settings tabs) renders immediately in a single frame without remounting `<main>` or cascading per-item opacity delays (`.stagger`), keeping navigation crisp and free of perceived lag.

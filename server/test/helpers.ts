@@ -55,7 +55,7 @@ const TEST_MQTT = {
   get adminPassword() {
     return inject("mqttAdminPassword");
   },
-  nodeHost: "192.168.20.5",
+  nodeHost: "192.0.2.10",
   nodePort: 1883,
 };
 

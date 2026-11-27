@@ -4,6 +4,7 @@ import { useCreatePacket, usePatchPacket } from "../api/packetQueries";
 import { useSpeciesIcons, useSpeciesList } from "../api/queries";
 import { strings } from "../strings";
 import { useToday } from "./care/careWords";
+import { PriceBox, priceOk, useEditPrice, useSaveNewPrice } from "./costs/PriceField";
 import { DateField } from "./DateField";
 import { NumberField, num, SelectField, str, TextArea, TextField } from "./fields";
 import { Icon } from "./icons";
@@ -86,6 +87,8 @@ type Values = {
   kind: PacketCountKind;
   count: string;
   notes: string;
+  /** A new packet's price, put after it is saved (an existing one's is useEditPrice's). */
+  price: string;
 };
 
 /**
@@ -110,6 +113,8 @@ export function PacketForm({
 }) {
   const create = useCreatePacket();
   const patch = usePatchPacket(packet?.id ?? "");
+  const savePrice = useSaveNewPrice();
+  const editPrice = useEditPrice({ type: "packet", id: packet?.id ?? "" });
   const species = useSpeciesList();
   const today = useToday();
   const initial: Values = {
@@ -122,6 +127,7 @@ export function PacketForm({
     kind: packet?.count_kind ?? (compact ? "unknown" : "exact"),
     count: str(packet?.count),
     notes: packet?.notes ?? wish?.notes ?? "",
+    price: "",
   };
   // No species is picked for the grower: a wrong one can't be changed once something is sown from the packet.
   const speciesOf = (d: Values) => d.species;
@@ -131,15 +137,15 @@ export function PacketForm({
       initial={initial}
       submitLabel={compact ? S.saveCompact : S.save}
       renderLayout={renderLayout}
-      canSubmit={(d) => speciesOf(d) !== "" && countOk(d)}
-      onSave={(d) => {
+      canSubmit={(d) => speciesOf(d) !== "" && countOk(d) && (packet ? editPrice.ok : priceOk(d.price))}
+      onSave={async (d) => {
         const body = {
           species_id: speciesOf(d),
           count_kind: d.kind,
           ...(d.kind === "unknown" ? {} : { count: num(d.count)! }),
         };
-        if (!packet)
-          return create.mutateAsync({
+        if (!packet) {
+          const made = await create.mutateAsync({
             ...body,
             ...(d.cultivar.trim() ? { cultivar: d.cultivar.trim() } : {}),
             ...(d.source.trim() ? { source: d.source.trim() } : {}),
@@ -148,7 +154,10 @@ export function PacketForm({
             ...(d.bought ? { bought_on: d.bought } : {}),
             ...(wish ? { wish_id: wish.id } : {}),
           });
-        return patch.mutateAsync({
+          await savePrice({ type: "packet", id: made.id }, d.price, d.bought || null);
+          return made;
+        }
+        const saved = await patch.mutateAsync({
           ...body,
           ...(d.kind === "unknown" ? { count: null } : {}),
           ...(body.species_id === packet.species_id ? { species_id: undefined } : {}),
@@ -158,6 +167,8 @@ export function PacketForm({
           packed_on: d.packed || null,
           bought_on: d.bought || null,
         });
+        await editPrice.save();
+        return saved;
       }}
       onSaved={(p) => onDone(p as PacketView)}
       render={(d, set) => (
@@ -253,6 +264,12 @@ export function PacketForm({
               onChange={(count) => set({ ...d, count })}
             />
           )}
+          {!compact &&
+            (packet ? (
+              <PriceBox value={editPrice.text} onChange={editPrice.setText} disabled={!editPrice.ready} />
+            ) : (
+              <PriceBox value={d.price} onChange={(price) => set({ ...d, price })} />
+            ))}
           {!compact && <TextArea label={S.fields.notes} value={d.notes} onChange={(notes) => set({ ...d, notes })} />}
           {wish && <small className="muted wish-saving">{strings.wishes.savingMoves}</small>}
         </>

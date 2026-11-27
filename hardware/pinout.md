@@ -162,6 +162,8 @@ This circuit is generic for any driver with a 0–10 V input.
 
 ### 6.2 Map
 
+Sensor ports (JST-PH 4-pin): `1` switched 3V3 · `2` GND · `3` A · `4` B. A and B are on GPIO 1–10 (ADC1 and RTC at once).
+
 | GPIO | Function | Dir | Circuit |
 |---|---|---|---|
 | 1 | Port 1 A | io | ADC / digital. Moisture probe out, float switch (≥ 1 MΩ pull-up), … |

@@ -11,10 +11,12 @@ import { type BackupLock, BUSY_MESSAGE, createBackupLock } from "./backup/lock.j
 import { backupRoutes } from "./backup/routes.js";
 import { careRoutes } from "./care/routes.js";
 import type { Config } from "./config.js";
+import { costsRoutes } from "./costs/routes.js";
 import type { Db } from "./db/client.js";
 import { HttpError, registerErrorHandling } from "./errors.js";
 import { exportRoutes } from "./export/routes.js";
 import { feedbackRoutes } from "./feedback/routes.js";
+import { gearRoutes } from "./gear/routes.js";
 import { keyRoutes } from "./keys/routes.js";
 import { mcpRoutes } from "./mcp/routes.js";
 import { createSessionStore, type SessionStore } from "./mcp/sessions.js";
@@ -137,6 +139,8 @@ export async function buildApp(config: Config, deps: AppDeps): Promise<FastifyIn
   await app.register(feedbackRoutes);
   await app.register(mcpRoutes);
   await app.register(wishRoutes);
+  await app.register(gearRoutes);
+  await app.register(costsRoutes);
   if (config.webDist) await registerStatic(app, config.webDist);
 
   await app.ready();

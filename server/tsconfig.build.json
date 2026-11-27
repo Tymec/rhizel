@@ -5,5 +5,7 @@
     "outDir": "dist",
     "types": ["node"]
   },
-  "include": ["src"]
+  "include": ["src"],
+  // The fault CLI (`pnpm sim`) runs from source with tsx in development only; its scenarios aren't built.
+  "exclude": ["src/scripts/sim"]
 }

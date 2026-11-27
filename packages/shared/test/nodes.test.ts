@@ -18,9 +18,9 @@ import {
 
 describe("setup code", () => {
   it("is rz1:<host>:<port>:<password> and round-trips", () => {
-    const code = makeSetupCode("192.168.20.5", 1883, "K7QM-4XHT");
-    expect(code).toBe("rz1:192.168.20.5:1883:K7QM-4XHT");
-    expect(parseSetupCode(code)).toEqual({ host: "192.168.20.5", port: 1883, password: "K7QM-4XHT" });
+    const code = makeSetupCode("192.0.2.10", 1883, "K7QM-4XHT");
+    expect(code).toBe("rz1:192.0.2.10:1883:K7QM-4XHT");
+    expect(parseSetupCode(code)).toEqual({ host: "192.0.2.10", port: 1883, password: "K7QM-4XHT" });
     expect(parseSetupCode(" rz1:broker.lan:8883:ABCD-EFGH ")).toEqual({
       host: "broker.lan",
       port: 8883,

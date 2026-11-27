@@ -2,8 +2,10 @@ import type { CareScope, TimelineEvent } from "@rhizel/shared";
 import { and, desc, eq, or, sql } from "drizzle-orm";
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import { withVia } from "../activity/query.js";
+import { logCosts } from "../costs/scope.js";
 import type { Executor } from "../db/client.js";
 import { maintenance, manualReading, photo, system, systemLog } from "../db/schema.js";
+import { timelineUses } from "../gear/uses.js";
 import { nodeTimeline } from "../nodes/timeline.js";
 import { assertScope } from "./logs.js";
 
@@ -16,8 +18,15 @@ const inWindow = (time: AnyPgColumn, w: CareWindow) =>
     w.to ? sql`${time} <= ${w.to.toISOString()}` : undefined,
   );
 
-/** Care log entries and readings of the given scopes, as timeline events. */
-export async function careEvents(db: Executor, windows: CareWindow[]): Promise<TimelineEvent[]> {
+/**
+ * Care log entries and readings of the given scopes, as timeline events. `costs` gives each log's priced uses at the
+ * scope shown (`cost_minor`, null when none).
+ */
+export async function careEvents(
+  db: Executor,
+  windows: CareWindow[],
+  costs?: Map<string, number>,
+): Promise<TimelineEvent[]> {
   if (!windows.length) return [];
   const logs = await db
     .select()
@@ -40,6 +49,7 @@ export async function careEvents(db: Executor, windows: CareWindow[]): Promise<T
       ),
     );
   const nameOf = (type: string, id: string) => windows.find((w) => w.type === type && w.id === id)?.name;
+  const uses = await timelineUses(db, { maintenance: logs.map((m) => m.id) });
   const events: TimelineEvent[] = logs.map((m) => ({
     id: `maintenance:${m.id}`,
     time: m.time.toISOString(),
@@ -49,7 +59,12 @@ export async function careEvents(db: Executor, windows: CareWindow[]): Promise<T
       kind: m.kind,
       ...m.data,
       note: m.note,
+      // Where it was logged, so the entry can open What you used on that scope.
+      scope_type: m.scopeType,
+      scope_id: m.scopeId,
       ...(nameOf(m.scopeType, m.scopeId) && { scope_name: nameOf(m.scopeType, m.scopeId) }),
+      uses: uses.get(m.id) ?? [],
+      cost_minor: costs?.get(m.id) ?? null,
     },
   }));
   const entries = new Map<string, TimelineEvent>();
@@ -88,9 +103,14 @@ export const photoEvent = (ph: typeof photo.$inferSelect): TimelineEvent => ({
 });
 
 /** A system's or vessel's own history: system log, care, readings, photos (UI design §6.5). */
-export async function scopeTimeline(db: Executor, type: "system" | "vessel", id: string): Promise<TimelineEvent[]> {
+export async function scopeTimeline(
+  db: Executor,
+  type: "system" | "vessel",
+  id: string,
+  tz: string,
+): Promise<TimelineEvent[]> {
   await assertScope(db, type, id);
-  const events = await careEvents(db, [{ type, id }]);
+  const events = await careEvents(db, [{ type, id }], (await logCosts(db, tz, { type, id })).maintenance);
   if (type === "system") {
     const logs = await db
       .select({ id: systemLog.id, time: systemLog.time, kind: systemLog.kind, data: systemLog.data, name: system.name })

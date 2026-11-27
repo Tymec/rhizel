@@ -8,7 +8,7 @@ import { mockApi, renderAt } from "./render";
 
 const N = strings.nodes;
 const open = () => renderAt(<Settings section="nodes" />, { path: "/settings/nodes", url: "/settings/nodes" });
-const broker = { configured: true, host: "192.168.20.5", port: 1883 };
+const broker = { configured: true, host: "192.0.2.10", port: 1883 };
 
 afterEach(() => vi.unstubAllGlobals());
 

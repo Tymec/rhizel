@@ -1,12 +1,4 @@
-import type {
-  BrokerInfo,
-  NodeAttach,
-  NodeCreatedView,
-  NodeListItem,
-  NodeUpdate,
-  NodeView,
-  SystemNodeCard,
-} from "@rhizel/shared";
+import type { BrokerInfo, NodeAttach, NodeListItem, NodeUpdate, NodeView, SystemNodeCard } from "@rhizel/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiFetch } from "./client";
 import { useSingleFlight } from "./singleFlight";
@@ -44,10 +36,6 @@ function useNodeMutation<A>(fn: (a: A) => Promise<unknown>) {
   );
 }
 
-export const useAddNode = () =>
-  useNodeMutation((id: string) => apiFetch<NodeCreatedView>("/api/nodes", { method: "POST", json: { id } }));
-export const useNewPassword = (id: string) =>
-  useNodeMutation(() => apiFetch<NodeCreatedView>(`/api/nodes/${id}/password`, { method: "POST" }));
 export const useUpdateNode = (id: string) =>
   useNodeMutation((patch: NodeUpdate) => apiFetch<NodeView>(`/api/nodes/${id}`, { method: "PATCH", json: patch }));
 export const useAttachNode = (id: string) =>

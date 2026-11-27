@@ -1,0 +1,295 @@
+/* Gear: the shelf and the product page. */
+.gear-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.gear-stage-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: end;
+  gap: 8px;
+}
+.shelf-groups {
+  display: grid;
+  gap: 16px;
+}
+.shelf-groups .panel-body {
+  display: grid;
+  gap: 4px;
+}
+.shelf-row {
+  display: grid;
+  gap: 4px;
+  padding: 10px 2px;
+  color: var(--text);
+  text-decoration: none;
+  min-width: 0;
+}
+.gear-bar {
+  height: 4px;
+}
+.gear-bar-big {
+  display: block;
+  height: 10px;
+  border-radius: 5px;
+  background: var(--surface-2);
+  overflow: hidden;
+}
+.gear-bar-big > span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+.product-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.product-actions {
+  display: flex;
+  gap: 8px;
+}
+.product-grid {
+  display: grid;
+  gap: 16px;
+  align-items: start;
+}
+.left-card {
+  display: grid;
+  gap: 10px;
+}
+.left-big {
+  font-size: 22px;
+}
+.use-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+}
+.use-main {
+  display: grid;
+  min-width: 0;
+}
+.use-row-end {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+.gear-pad {
+  padding: 12px 14px;
+}
+.bottle-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.bottle-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+@media (min-width: 900px) {
+  .product-grid {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+    gap: 20px;
+  }
+}
+
+/* Equipment cards and sheet. */
+.gear-card-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+.gear-card-head h2 {
+  margin: 0;
+}
+.gear-two {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  align-items: start;
+}
+.gear-checks {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 2px;
+}
+.gear-check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: var(--tap);
+}
+.gear-check input {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+.gear-fold {
+  display: grid;
+  gap: 8px;
+}
+.gear-fold > summary {
+  color: var(--muted);
+}
+.gear-edit-actions {
+  margin-top: 12px;
+}
+@media (min-width: 900px) {
+  .gear-checks {
+    grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+    column-gap: 18px;
+  }
+}
+/* Wide room page: racks and systems left, equipment right. */
+.room-cols {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+  align-items: start;
+}
+
+/* What you used: the section in a log's sheet, its own sheet, and the picker. */
+.use-section {
+  display: grid;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.use-fold {
+  justify-self: start;
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
+.use-line {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto auto auto;
+  align-items: center;
+  gap: 6px;
+}
+.use-line-name {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.use-step {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  color: var(--text);
+  font: inherit;
+  font-size: 17px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.use-step:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.use-amount {
+  min-width: 62px;
+  display: inline-flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 3px;
+  font-weight: 800;
+}
+.use-amount-input {
+  min-width: 4.5ch;
+  width: 7ch;
+  padding: 4px 2px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  text-align: center;
+}
+.use-amount-bad .use-amount-input {
+  border-color: var(--danger);
+}
+.use-remove {
+  width: var(--tap);
+  height: var(--tap);
+  margin-right: -8px;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+.use-how {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: 13px;
+}
+.use-add {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.use-pick {
+  display: grid;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  overflow: hidden;
+}
+.use-pick-h {
+  padding: 10px 14px 2px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.use-pick-rest > summary {
+  padding-bottom: 10px;
+  cursor: pointer;
+}
+.use-pick-option {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 48px;
+  padding: 0 14px;
+  border: 0;
+  border-top: 1px solid var(--line);
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.use-pick-option:hover {
+  background: var(--hover);
+}
+.use-skip {
+  color: var(--muted);
+  min-height: var(--tap);
+}
+.timeline-uses {
+  flex-basis: 100%;
+  color: var(--muted);
+  font-size: 13px;
+}

@@ -34,11 +34,20 @@ const TASKS = [
   task("rule:c", "reservoir_change", addDays(today, 2), "soon"),
 ];
 
+const COSTS = {
+  currency: "PLN",
+  bought_minor: 1000,
+  kwh: 0,
+  grown_minor: 0,
+  spent_minor: 1000,
+};
+
 function setup(extra: Record<string, unknown> = {}, tasks: unknown[] = TASKS) {
   let list = [...tasks] as { id: string }[];
   const calls = mockApi({
     "GET /api/tasks": () => list,
     "GET /api/settings": { timezone: "UTC" },
+    "GET /api/costs/summary": () => COSTS,
     "GET /api/care/status": [],
     "GET /api/maintenance": [],
     "GET /api/readings/latest": {},
@@ -58,6 +67,11 @@ function setup(extra: Record<string, unknown> = {}, tasks: unknown[] = TASKS) {
 }
 
 describe("Today", () => {
+  it("shows the Spent this month card", async () => {
+    setup();
+    expect(await screen.findByRole("link", { name: /Spent this month/ })).toHaveAttribute("href", "/costs");
+  });
+
   it("on the phone the header opens Activity", async () => {
     setup();
     expect(await screen.findByRole("link", { name: strings.activity.button })).toHaveAttribute("href", "/activity");
@@ -86,6 +100,25 @@ describe("Today", () => {
     await waitFor(() => expect(screen.queryByRole("button", { name: "Done: Top up · DWC tote A" })).toBeNull());
     await user.click(await screen.findByRole("button", { name: strings.actions.undo }));
     expect(await screen.findByRole("button", { name: "Done: Top up · DWC tote A" })).toBeInTheDocument();
+  });
+
+  it("a one-tap task with roles of its own offers What you used; one without doesn't", async () => {
+    const user = userEvent.setup();
+    setup(
+      {
+        "POST /api/tasks/rule:k/done": { maintenance_id: "m2" },
+        "POST /api/tasks/rule:w/done": { maintenance_id: "m3" },
+        "GET /api/products": [],
+        "GET /api/uses": [],
+      },
+      [task("rule:k", "clean", today, "overdue"), task("rule:w", "check", today, "overdue")],
+    );
+    await user.click(await screen.findByRole("button", { name: "Done: Check · DWC tote A" }));
+    expect(await screen.findByRole("button", { name: strings.actions.undo })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: strings.gear.used.title })).toBeNull();
+    await user.click(await screen.findByRole("button", { name: "Done: Clean · DWC tote A" }));
+    await user.click(await screen.findByRole("button", { name: strings.gear.used.title }));
+    expect(await screen.findByRole("dialog", { name: strings.gear.used.title })).toBeInTheDocument();
   });
 
   it("tapping the text logs values with done", async () => {

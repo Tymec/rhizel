@@ -72,6 +72,7 @@ describe("care tiles", () => {
         at: expect.any(String),
       }),
     );
+    expect(await screen.findByRole("button", { name: strings.gear.used.title })).toBeInTheDocument();
     await userEvent.click(await screen.findByRole("button", { name: strings.actions.undo }));
     await waitFor(() =>
       expect(calls.some((c) => c.method === "DELETE" && c.path === "/api/maintenance/m1")).toBe(true),
@@ -87,6 +88,15 @@ describe("care tiles", () => {
     await waitFor(() =>
       expect(calls.find((c) => c.method === "POST")?.body).toMatchObject({ kind: "top_up", data: { litres: 3.5 } }),
     );
+  });
+
+  it("a sheet kind's toast has no What you used: the sheet had the section", async () => {
+    setup();
+    await userEvent.click(await tile(strings.careKinds.top_up!));
+    const dialog = await screen.findByRole("dialog");
+    await userEvent.click(within(dialog).getByRole("button", { name: strings.care.save(strings.careKinds.top_up!) }));
+    expect(await screen.findByRole("button", { name: strings.actions.undo })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: strings.gear.used.title })).toBeNull();
   });
 
   it("a reading saves only the metrics that were set", async () => {

@@ -1,4 +1,4 @@
-import { relTime, type TimelineEvent } from "@rhizel/shared";
+import { type ProductView, relTime, type TimelineEvent } from "@rhizel/shared";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useParams } from "react-router";
@@ -8,17 +8,20 @@ import {
   type Harvest,
   recreateEntry,
   useDeleteEntry,
+  useHarvests,
   usePatchJournal,
   usePlant,
   useTimeline,
 } from "../api/plantQueries";
-import { keys } from "../api/queries";
+import { invalidateUses, keys } from "../api/queries";
 import { useSingleFlight } from "../api/singleFlight";
 import { TextArea } from "../components/fields";
+import { UsageSheet, usageOf } from "../components/gear/UsageSheet";
 import { HarvestSheet } from "../components/HarvestSheet";
 import { Card, EmptyState, TopBar } from "../components/kit";
 import { errorText } from "../components/SaveForm";
 import { Sheet } from "../components/Sheet";
+import { Skeleton } from "../components/Skeleton";
 import { eventText, TIMELINE_FILTERS, type TimelineFilter, TimelineList } from "../components/Timeline";
 import { useToast } from "../components/Toast";
 import { strings } from "../strings";
@@ -82,7 +85,7 @@ export function History() {
         <div key={month} className="stack-tight">
           <div className="month-h">{month}</div>
           <Card pad>
-            <TimelineList events={events} onOpen={setOpen} />
+            <TimelineList events={events} onOpen={setOpen} plant />
           </Card>
         </div>
       ))}
@@ -102,6 +105,10 @@ const asHarvest = (e: TimelineEvent): Harvest => {
     quality: (d.quality as number | null) ?? null,
     note: (d.note as string | null) ?? null,
     record: d.record === true,
+    // The timeline carries the value but not where it came from: a stand-in until the harvest list loads.
+    value_minor: (d.value_minor as number | null) ?? null,
+    value_from: null,
+    override_minor: null,
   };
 };
 
@@ -116,9 +123,12 @@ export function EntrySheet({
   onClose: () => void;
 }) {
   const del = useSingleFlight(useDeleteEntry(plantId));
+  // Cached by the page: the plant's own logs say its name.
+  const plant = usePlant(plantId);
   const qc = useQueryClient();
   const toast = useToast();
-  const [editing, setEditing] = useState<"harvest" | "journal" | null>(null);
+  const [editing, setEditing] = useState<"harvest" | "journal" | "usage" | null>(null);
+  const harvests = useHarvests(plantId);
   const ref = event ? entryRef(event) : null;
   const fruits = event?.kind === "harvest" ? ((event.data as { fruits_g?: number[] | null }).fruits_g ?? null) : null;
   const close = () => {
@@ -133,16 +143,54 @@ export function EntrySheet({
       onSuccess: () => {
         close();
         toast.show(strings.plant.toasts.deleted, async () => {
-          await recreateEntry(plantId, gone);
+          const shelf = qc
+            .getQueriesData<ProductView[]>({ queryKey: ["products", "list"] })
+            .flatMap(([, data]) => data ?? []);
+          const onShelf = (pid: string) => {
+            const p = shelf.find((x) => x.id === pid);
+            return !p || p.archived_at === null;
+          };
+          const result = await recreateEntry(plantId, gone, onShelf);
           void qc.invalidateQueries({ queryKey: keys.plant(plantId) });
-          toast.show(strings.plant.toasts.restored);
+          if (gone.kind === "treatment") invalidateUses(qc);
+          const dropped = (result as { usesDropped?: boolean } | undefined)?.usesDropped;
+          toast.show(dropped ? strings.plant.toasts.restoredWithoutUses : strings.plant.toasts.restored);
         });
       },
     });
   };
 
-  if (event && editing === "harvest")
-    return <HarvestSheet open plantId={plantId} plantName={eventText(event)} edit={asHarvest(event)} onClose={close} />;
+  if (event && editing === "harvest") {
+    // The plant's own harvest (its value, and the grower's own figure). The form waits while it loads, so it starts
+    // from the real figures once and nothing typed is lost; if the list can't load (or waits for a connection), the
+    // timeline's copy stands in.
+    if (harvests.isLoading)
+      return (
+        <Sheet open title={eventText(event)} onClose={close}>
+          <Skeleton kind="rows" rows={3} />
+        </Sheet>
+      );
+    const hid = event.id.split(":")[1];
+    const full = harvests.data?.harvests.find((h) => h.id === hid);
+    return (
+      <HarvestSheet
+        open
+        plantId={plantId}
+        plantName={eventText(event)}
+        edit={full ?? asHarvest(event)}
+        onClose={close}
+      />
+    );
+  }
+  if (event && editing === "usage")
+    return (
+      <UsageSheet
+        {...usageOf(event, { type: "plant", id: plantId })}
+        place={(event.data as { scope_name?: string }).scope_name ?? plant.data?.name ?? ""}
+        when={relTime(event.time)}
+        onClose={close}
+      />
+    );
   return (
     <Sheet
       open={event !== null}
@@ -177,6 +225,11 @@ export function EntrySheet({
                 <p className="muted small">{strings.history.recordHint}</p>
               )}
             </div>
+          )}
+          {event.kind === "maintenance" && (
+            <button type="button" className="button-soft" onClick={() => setEditing("usage")}>
+              {strings.gear.used.title}
+            </button>
           )}
           {(event.kind === "harvest" || event.kind === "journal") && (
             <button

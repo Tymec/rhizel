@@ -34,7 +34,7 @@ describe("adding a node", () => {
     const nid = id();
     const res = await h.ok("POST", "/api/nodes", { id: nid }, 201);
     expect(res.password).toMatch(/^[2-9A-HJKMNP-Z]{4}-[2-9A-HJKMNP-Z]{4}$/);
-    expect(res.setup_code).toBe(`rz1:192.168.20.5:1883:${res.password}`);
+    expect(res.setup_code).toBe(`rz1:192.0.2.10:1883:${res.password}`);
     expect(res.node).toMatchObject({ id: nid, status: "waiting", liveness: "unknown", system: null });
     expect(await canLogIn(nid, res.password)).toBe(true);
     const [row] = await t.db.select().from(node).where(eq(node.id, nid));
@@ -64,7 +64,7 @@ describe("adding a node", () => {
   it("says where nodes reach the broker", async () => {
     expect(await h.ok("GET", "/api/nodes/broker")).toEqual({
       configured: true,
-      host: "192.168.20.5",
+      host: "192.0.2.10",
       port: 1883,
       tz: "UTC0",
     });

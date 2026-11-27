@@ -31,5 +31,6 @@ export const KNOWN_CLASSES = [
   "flow",
   "water_mover",
 ] as const;
+export type KnownClass = (typeof KNOWN_CLASSES)[number];
 export const QUALITIES = ["ok", "warming_up", "uncalibrated", "stale", "out_of_range", "fault", "test"] as const;
 export type Quality = (typeof QUALITIES)[number];

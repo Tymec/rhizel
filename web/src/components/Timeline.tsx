@@ -1,5 +1,6 @@
-import { type CareKind, relTime, type TimelineEvent } from "@rhizel/shared";
+import { type CareKind, relTime, type TimelineEvent, type TimelineUse } from "@rhizel/shared";
 import type { CSSProperties } from "react";
+import { formatMoney, useShownCurrency } from "../money";
 import { strings } from "../strings";
 import { CARE_ICON, useIsToday } from "./care/careWords";
 import { Icon, type IconName } from "./icons";
@@ -89,9 +90,31 @@ export function eventText(e: TimelineEvent): string {
   }
 }
 
-/** Events as tappable rows: icon, words, when; harvests that set a record carry a badge. */
-export function TimelineList({ events, onOpen }: { events: TimelineEvent[]; onOpen?: (e: TimelineEvent) => void }) {
+/** "Part A 40 ml · Part B 40 ml" on care entries and treatments; a placeholder waiting to sync has no names yet. */
+export function usesText(e: TimelineEvent): string | null {
+  const uses = (e.data as D).uses;
+  if (!Array.isArray(uses)) return null;
+  const named = (uses as TimelineUse[]).filter((u) => typeof u?.product_name === "string");
+  return named.length ? strings.gear.used.usedLine(named) : null;
+}
+
+/**
+ * Events as tappable rows: icon, words, when; harvests that set a record carry a badge. `canOpen` limits which open.
+ * `plant`: a plant's history, where care logged on its system or vessel costs "its share".
+ */
+export function TimelineList({
+  events,
+  onOpen,
+  canOpen = () => true,
+  plant = false,
+}: {
+  events: TimelineEvent[];
+  onOpen?: (e: TimelineEvent) => void;
+  canOpen?: (e: TimelineEvent) => boolean;
+  plant?: boolean;
+}) {
   const isToday = useIsToday();
+  const currency = useShownCurrency();
   const now = new Date();
   return (
     <div className="timeline stagger">
@@ -100,6 +123,12 @@ export function TimelineList({ events, onOpen }: { events: TimelineEvent[]; onOp
         // In flight (pending:) or waiting in the offline queue (queued:): not openable yet.
         const queued = e.id.startsWith("queued:");
         const pending = queued || e.id.startsWith("pending:");
+        const used = usesText(e);
+        // What priced uses cost here; what a harvest was worth (in the "in" colour). Nothing for nulls.
+        const cost = typeof d.cost_minor === "number" ? d.cost_minor : null;
+        const value = e.kind === "harvest" && typeof d.value_minor === "number" ? d.value_minor : null;
+        const share = plant && cost !== null && (d.scope_type === "system" || d.scope_type === "vessel");
+        const usedLine = share ? [used, strings.costs.money.itsShareTag].filter(Boolean).join(" · ") : used;
         return (
           <button
             key={e.id}
@@ -107,7 +136,7 @@ export function TimelineList({ events, onOpen }: { events: TimelineEvent[]; onOp
             className="timeline-item"
             style={{ "--i": i } as CSSProperties}
             onClick={() => onOpen?.(e)}
-            disabled={pending || !onOpen}
+            disabled={pending || !onOpen || !canOpen(e)}
           >
             <span className="timeline-icon">
               <Icon
@@ -117,6 +146,7 @@ export function TimelineList({ events, onOpen }: { events: TimelineEvent[]; onOp
             </span>
             <span className="timeline-text">
               <span>{eventText(e)}</span>
+              {usedLine && <span className="timeline-uses">{usedLine}</span>}
               {typeof (d.via as { label?: unknown } | undefined)?.label === "string" && (
                 <span className="timeline-via">{strings.activity.via((d.via as { label: string }).label)}</span>
               )}
@@ -126,6 +156,16 @@ export function TimelineList({ events, onOpen }: { events: TimelineEvent[]; onOp
             </span>
             {e.kind === "photo" && typeof d.thumb_url === "string" && (
               <img className="timeline-thumb" src={d.thumb_url} alt="" loading="lazy" />
+            )}
+            {cost !== null && (
+              <span className="timeline-money tabular" data-testid="timeline-money">
+                {formatMoney(cost, currency)}
+              </span>
+            )}
+            {value !== null && (
+              <span className="timeline-money tabular money-in" data-testid="timeline-money">
+                +{formatMoney(value, currency)}
+              </span>
             )}
             <span className="timeline-when">
               {relTime(e.time, now)}

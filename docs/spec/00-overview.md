@@ -1,6 +1,6 @@
 # Rhizel — System Overview
 
-> Status: **DRAFT v0.3** (2026-11-20, aligned with the [app v1 design](../design/2026-11-20-plant-app-v1-design.md)). This is the source of truth for the project. The specs describe requirements and capabilities; named parts are examples or tested references. A concrete build (containers, crops, lights, host) is the owner's own business and is kept outside the repo.
+> Status: **v0.4** (2026-11-26; the app half is built, nodes run as simulations until the hardware exists). This is the source of truth for the project. The specs describe requirements and capabilities; named parts are examples or tested references. A concrete build (containers, crops, lights, host) is the owner's own business and is kept outside the repo.
 
 ## 1. Goal
 
@@ -9,6 +9,8 @@ A modular, self-hosted monitoring and control platform for indoor hydroponics. G
 It is built for one person, but new system types and addons should need **a new preset and a new driver, not a redesign**. [07-system-model.md](07-system-model.md) defines how.
 
 **Beyond hydroponics (a bonus):** soil plants, plants living in water and propagation (seed batches, cuttings) are tracked in the same app, organised by room. Every plant is its own record with a full history. The **app is built first**, before any node; nodes and addons plug into it as they become ready (D19).
+
+The app half also has an assistant endpoint (MCP) with an activity log of every change, backup and restore, an offline queue for the phone, a seed stash, a wishlist and versioned releases with a changelog. Per-feature detail is in the [design docs](../design/); what's built is in [05](05-roadmap.md).
 
 ### Top priorities, in order
 1. **Never flood the home.** See [06-water-safety.md](06-water-safety.md). It overrides every other doc.
@@ -43,6 +45,8 @@ Phase 1 (M4) is a handful of static T1 systems with no water movers: typically D
 | Addons | **Doser** (Part A, Part B, pH-down/X, HOCl; dosing driven by sensor values, like a multi-material unit on a 3D printer), **Exchanger** (automatic drain/refill with Clean and Dirty tanks, like a robot mop's base station) |
 
 ## 4. Architecture
+
+The target architecture. Built so far: the broker, ingest, notifications and the web UI; rules (alerts) come with M5 and automation with the addons (M9+).
 
 ```
             ┌──────────────── Docker host (any small amd64 box) ────────────────┐
@@ -87,7 +91,7 @@ Phase 1 (M4) is a handful of static T1 systems with no water movers: typically D
 | D4 | TDS | Computed from EC | A "TDS meter" is an EC meter |
 | D5 | Config model | Pin mapping = build-time profile. Runtime config = desired/reported over MQTT, persisted in NVS. | Works without the server |
 | D6 | Time-series DB | TimescaleDB | Retention + continuous aggregates |
-| D7 | Notifications | **PWA web push** built in + any number of services through **Apprise** (Gotify, Discord, ntfy, Telegram, …), each choosing what it receives; a **heartbeat** link (healthchecks.io, Uptime Kuma, …) as the dead-man switch (changed 2026-11-20, ntfy dropped; Apprise and heartbeat 2026-11-23) | No Node library covers as many services as Apprise; its API container is optional and stateless. Every notification deep-links into the app. The heartbeat's watcher alerts from outside when the server stops calling. |
+| D7 | Notifications | **PWA web push** built in + any number of services through **Apprise** (Gotify, Discord, ntfy, Telegram, …), each choosing what it receives; a **heartbeat** link (healthchecks.io, Uptime Kuma, …) as the dead-man switch | No Node library covers as many services as Apprise; its API container is optional and stateless. Every notification deep-links into the app. The heartbeat's watcher alerts from outside when the server stops calling. |
 | D8 | 230 V loads (light, air pump) | **Off-the-shelf smart plugs with a local API and power metering**, proxied by the rack node. Model not fixed yet: e.g. Shelly Plug S Gen3 / Plus Plug S, or a Tasmota plug (Nous A1T). | No DIY mains in a rental, built-in power metering, a local "re-enable after 15 min" fail-safe for the air pump. A bare relay module would mean DIY 230 V wiring, which this rule exists to avoid; revisit only with an enclosed, certified relay. |
 | D9 | Installed water-moving pumps | **12 V DC only**, MOSFET-switched by a Rhizel node | Interlocks are local and in hardware. Never on a smart plug. |
 | D10 | Cross-node safety | **Wired fail-safe safety bus** (06 §4) | A leak anywhere stops every water mover within 100 ms of confirmed detection (debounce, ≤ 100 ms, comes on top; 02 §3) with no network |
@@ -104,4 +108,4 @@ Phase 1 (M4) is a handful of static T1 systems with no water movers: typically D
 | D21 | Node hardware | **One core board** (ESP32-S3, ports, status light, optional battery) used by every role, plus a **carrier board per role** (01 §1a). Pot nodes are a core on battery; level floats there, XKC-Y25 on unit nodes. | One board made in quantity; new sensors plug into standard ports instead of needing a new board. |
 
 ## 6. Spec index
-[01 Hardware](01-hardware.md) · [02 Firmware](02-firmware.md) · [03 MQTT protocol](03-mqtt-protocol.md) · [04 Server](04-server.md) · [05 Roadmap](05-roadmap.md) · [06 Water safety](06-water-safety.md) · [07 System model & addons](07-system-model.md)
+[01 Hardware](01-hardware.md) · [02 Firmware](02-firmware.md) · [03 MQTT protocol](03-mqtt-protocol.md) · [04 Server](04-server.md) · [05 Roadmap](05-roadmap.md) · [06 Water safety](06-water-safety.md) · [07 System model & addons](07-system-model.md) · Per-feature designs: [docs/design/](../design/)

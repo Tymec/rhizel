@@ -1,6 +1,7 @@
 import type { BatchView, PacketInput, PacketPatch, PacketView } from "@rhizel/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiFetch } from "./client";
+import { invalidateMoney } from "./costQueries";
 
 export type PacketDetail = PacketView & { batch_list: BatchView[] };
 
@@ -17,7 +18,10 @@ export const usePackets = (q: { include_used_up?: boolean } = {}) =>
 export const usePacket = (id: string) =>
   useQuery({ queryKey: pk.one(id), queryFn: () => apiFetch<PacketDetail>(`/api/packets/${id}`), enabled: id !== "" });
 
-/** Packet changes can change batches (and the other way round): both refetch. A new packet can be a got wish. */
+/**
+ * Packet changes can change batches (and the other way round): both refetch. A new packet can be a got wish. A
+ * packet's price and count price its seeds, and deleting one removes its price line: the money refetches too.
+ */
 function useChange<I, O>(fn: (input: I) => Promise<O>) {
   const qc = useQueryClient();
   return useMutation({
@@ -26,6 +30,9 @@ function useChange<I, O>(fn: (input: I) => Promise<O>) {
       void qc.invalidateQueries({ queryKey: ["packets"] });
       void qc.invalidateQueries({ queryKey: ["batches"] });
       void qc.invalidateQueries({ queryKey: ["wishes"] });
+      void qc.invalidateQueries({ queryKey: ["purchases"] });
+      void qc.invalidateQueries({ queryKey: ["prices"] });
+      invalidateMoney(qc);
     },
   });
 }

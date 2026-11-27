@@ -13,10 +13,19 @@ import { Assistants } from "./settings/Assistants";
 import { Data } from "./settings/Data";
 import { Developer } from "./settings/Developer";
 import { General } from "./settings/General";
+import { Money } from "./settings/Money";
 import { Nodes } from "./settings/Nodes";
 import { Notifications } from "./settings/Notifications";
 
-export type SettingsSection = "general" | "notifications" | "species" | "assistants" | "nodes" | "data" | "developer";
+export type SettingsSection =
+  | "general"
+  | "notifications"
+  | "species"
+  | "assistants"
+  | "nodes"
+  | "data"
+  | "developer"
+  | "money";
 
 const SECTIONS: { key: SettingsSection; icon: IconName }[] = [
   { key: "general", icon: "settings" },
@@ -25,7 +34,8 @@ const SECTIONS: { key: SettingsSection; icon: IconName }[] = [
   { key: "assistants", icon: "key" },
   { key: "nodes", icon: "node" },
   { key: "data", icon: "download" },
-  // Only while developer mode is on (General).
+  { key: "money", icon: "costs" },
+  // Only while developer mode is on (General). Stays last.
   { key: "developer", icon: "code" },
 ];
 
@@ -83,6 +93,8 @@ function Section({ name }: { name: SettingsSection }) {
       <Nodes />
     ) : name === "developer" ? (
       <Developer />
+    ) : name === "money" ? (
+      <Money />
     ) : (
       <Data />
     );

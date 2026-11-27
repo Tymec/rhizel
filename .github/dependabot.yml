@@ -41,7 +41,8 @@ updates:
         patterns:
           - "*"
     ignore:
-      # Node majors move together with engines, mise.toml and @types/node.
+      # Node majors move together with engines, mise.toml and @types/node. The distroless runtime image has the
+      # major in its name (nodejs22), so Dependabot only bumps its digest.
       - dependency-name: "node"
         update-types: ["version-update:semver-major"]
 

@@ -3,6 +3,7 @@ import { createBrowserRouter, Link, Navigate, Outlet, useLocation } from "react-
 import { ApiRequestError } from "./api/client";
 import { useMe } from "./api/queries";
 import { BottomNav } from "./components/BottomNav";
+import { UsageProvider } from "./components/gear/UsageHost";
 import { OfflineLine } from "./components/OfflineLine";
 import { errorText } from "./components/SaveForm";
 import { OpenSearch, SearchDialog } from "./components/SearchDialog";
@@ -16,6 +17,7 @@ import { Activity } from "./pages/Activity";
 import { AddPlant } from "./pages/AddPlant";
 import { Batch } from "./pages/Batch";
 import { BulkAdd } from "./pages/BulkAdd";
+import { Costs } from "./pages/Costs";
 import { Graduate } from "./pages/Graduate";
 import { History } from "./pages/History";
 import { Login } from "./pages/Login";
@@ -25,6 +27,7 @@ import { Packet } from "./pages/Packet";
 import { Places } from "./pages/Places";
 import { Plant } from "./pages/Plant";
 import { Plants } from "./pages/Plants";
+import { Product } from "./pages/Product";
 import { Propagation } from "./pages/Propagation";
 import { Room } from "./pages/Room";
 import { Settings } from "./pages/Settings";
@@ -37,7 +40,7 @@ import { useWide } from "./useWide";
 
 /** Logged-in layout. A 401 anywhere redirects to /login (see App.tsx). */
 /** Tab roots don't slide; every page below them slides in from the right (UI design §5). */
-const TAB_ROOTS = new Set(["/", "/plants", "/places", "/propagation", "/settings", "/activity"]);
+const TAB_ROOTS = new Set(["/", "/plants", "/places", "/propagation", "/costs", "/settings", "/activity"]);
 const SETTINGS_TABS = new Set([
   "/settings/general",
   "/settings/notifications",
@@ -45,6 +48,7 @@ const SETTINGS_TABS = new Set([
   "/settings/assistants",
   "/settings/nodes",
   "/settings/data",
+  "/settings/money",
   "/settings/developer",
 ]);
 
@@ -76,47 +80,49 @@ export function Shell() {
   const unreachable = me.isError && !(me.error instanceof ApiRequestError && me.error.status === 401);
   return (
     <OpenSearch.Provider value={wide ? openSearch : null}>
-      <div className={wide ? "shell shell-wide" : "shell"}>
-        {wide && <SideNav />}
-        <main
-          key={slide ? pathname : "tab"}
-          className={slide ? `content ${wide ? "page-fade" : "page-slide"}` : "content"}
-        >
-          {/* A cached answer counts: offline, the app shows what was last loaded (design: offline queue). */}
-          {me.data !== undefined ? (
-            <>
-              <OfflineLine />
-              <Outlet />
-            </>
-          ) : unreachable ? (
-            <section className="page page-narrow stack">
-              <div className="kit-card card-section">
-                <p role="alert" className="form-error">
-                  {errorText(me.error)}
-                </p>
-                <button
-                  type="button"
-                  className="button-main"
-                  onClick={() => {
-                    // Try now: a paused (offline) refetch would never go out.
-                    reportReachable();
-                    void me.refetch();
-                  }}
-                  disabled={me.isFetching}
-                >
-                  {strings.actions.tryAgain}
-                </button>
-              </div>
-            </section>
-          ) : (
-            <Skeleton kind="page" />
-          )}
-        </main>
-        {me.data !== undefined && <FeedbackRoot />}
-        {!wide && <BottomNav />}
-      </div>
-      {me.data !== undefined && <WhatsNew />}
-      {wide && me.data !== undefined && <SearchDialog open={searching} onClose={() => setSearching(false)} />}
+      <UsageProvider>
+        <div className={wide ? "shell shell-wide" : "shell"}>
+          {wide && <SideNav />}
+          <main
+            key={slide ? pathname : "tab"}
+            className={slide ? `content ${wide ? "page-fade" : "page-slide"}` : "content"}
+          >
+            {/* A cached answer counts: offline, the app shows what was last loaded (design: offline queue). */}
+            {me.data !== undefined ? (
+              <>
+                <OfflineLine />
+                <Outlet />
+              </>
+            ) : unreachable ? (
+              <section className="page page-narrow stack">
+                <div className="kit-card card-section">
+                  <p role="alert" className="form-error">
+                    {errorText(me.error)}
+                  </p>
+                  <button
+                    type="button"
+                    className="button-main"
+                    onClick={() => {
+                      // Try now: a paused (offline) refetch would never go out.
+                      reportReachable();
+                      void me.refetch();
+                    }}
+                    disabled={me.isFetching}
+                  >
+                    {strings.actions.tryAgain}
+                  </button>
+                </div>
+              </section>
+            ) : (
+              <Skeleton kind="page" />
+            )}
+          </main>
+          {me.data !== undefined && <FeedbackRoot />}
+          {!wide && <BottomNav />}
+        </div>
+        {me.data !== undefined && <WhatsNew />}
+        {wide && me.data !== undefined && <SearchDialog open={searching} onClose={() => setSearching(false)} />}
+      </UsageProvider>
     </OpenSearch.Provider>
   );
 }
@@ -193,6 +199,9 @@ export const router = createBrowserRouter([
       { path: "/settings/species/new", element: <NewSpecies /> },
       { path: "/settings/species/:id", element: <SpeciesDetail /> },
       { path: "/settings/developer/feedback/:id", element: <FeedbackDetailPage /> },
+      { path: "/products/:id", element: <Product /> },
+      { path: "/costs", element: <Costs /> },
+      { path: "/settings/money", element: <Settings section="money" /> },
       { path: "*", element: <NotFound /> },
     ],
   },

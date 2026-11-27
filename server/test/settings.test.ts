@@ -1,5 +1,7 @@
 import { todayIn } from "@rhizel/shared";
+import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { setting } from "../src/db/schema.js";
 import { makeTestApp, type TestApp } from "./helpers.js";
 
 let t: TestApp;
@@ -27,6 +29,20 @@ describe("settings", () => {
     const res = await api("PATCH", "/api/settings", { timezone: "Mars/Base" });
     expect(res.statusCode).toBe(400);
     expect(res.json().error.code).toBe("invalid_input");
+  });
+
+  it("currency: only codes from the app's list are saved; an older saved code still reads back", async () => {
+    expect((await api("PATCH", "/api/settings", { currency: "EUR" })).statusCode).toBe(200);
+    for (const bad of ["XPD", "XAU", "XTS", "PLZ", "HRK", "BTC"]) {
+      const res = await api("PATCH", "/api/settings", { currency: bad });
+      expect(res.statusCode, bad).toBe(400);
+      expect(res.json().error.code).toBe("invalid_input");
+    }
+    expect((await api("GET", "/api/settings")).json()).toMatchObject({ currency: "EUR" });
+    // Saved before the list existed: it keeps working.
+    await t.db.update(setting).set({ value: "PLZ" }).where(eq(setting.key, "currency"));
+    expect((await api("GET", "/api/settings")).json()).toMatchObject({ currency: "PLZ" });
+    expect((await api("PATCH", "/api/settings", { currency: "PLN" })).statusCode).toBe(200);
   });
 
   it("bulk add uses the settings timezone", async () => {

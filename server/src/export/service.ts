@@ -59,6 +59,20 @@ export const EXPORT_TABLES = {
   wishes: { table: s.wish },
   /** Developer-mode notes about the app itself (screenshots stay in the photos folder, not here). */
   feedback: { table: s.feedback },
+  /** Gear. Insert order: these must come after maintenance, treatments and the product tables they reference. */
+  equipment: { table: s.equipment },
+  equipment_serves: { table: s.equipmentServes },
+  /** Each equipment's electricity periods (after equipment). */
+  equipment_periods: { table: s.equipmentPeriod },
+  /** Costs. Before the product tables: a container points at the purchase line it was bought on (purchase, then lines, then shares). */
+  purchases: { table: s.purchase },
+  purchase_lines: { table: s.purchaseLine },
+  purchase_shares: { table: s.purchaseShare },
+  energy_prices: { table: s.energyPrice },
+  market_prices: { table: s.marketPrice },
+  products: { table: s.product },
+  product_containers: { table: s.productContainer },
+  product_uses: { table: s.productUse },
 } satisfies Record<string, Source>;
 export type ExportTable = keyof typeof EXPORT_TABLES;
 

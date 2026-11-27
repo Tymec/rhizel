@@ -628,6 +628,25 @@
   opacity: 1;
   pointer-events: auto;
 }
+/* Text on line 1, both buttons on line 2: the full width on a phone, a compact card on wide screens (centred
+   where the one-line toast sits). */
+.toast-two {
+  width: calc(100% - 24px);
+  max-width: 420px;
+  flex-wrap: wrap;
+  border-radius: 18px;
+  row-gap: 6px;
+  padding: 10px 8px 8px 16px;
+}
+.toast-two > span {
+  flex: 1 0 100%;
+  white-space: normal;
+}
+.toast-actions {
+  display: flex;
+  gap: 14px;
+  margin-left: auto;
+}
 .toast button {
   flex: none;
   border: 0;

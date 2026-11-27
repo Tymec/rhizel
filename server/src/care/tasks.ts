@@ -15,6 +15,7 @@ import {
   localClock,
   type OneOffInput,
   outOfRange,
+  PRODUCT_MESSAGES,
   type Range,
   type ReadingInput,
   type ReadingMetric,
@@ -43,6 +44,7 @@ import {
   vessel,
 } from "../db/schema.js";
 import { ConflictError, HttpError, NotFoundError } from "../errors.js";
+import { usesData } from "../gear/uses.js";
 import { settlingByScope } from "../plants/recovery.js";
 import { timezoneFor } from "../settings/service.js";
 import {
@@ -311,6 +313,7 @@ export async function completeTask(
     let done: { scope: ScopeRef; entry: { type: string; id: string }; data: Record<string, unknown> };
     if (src.kind === "reading") {
       if (!input.reading) throw new HttpError(400, "invalid_input", "Give the reading's values");
+      if (input.uses?.length) throw new HttpError(400, "invalid_input", PRODUCT_MESSAGES.noUsesOnReading);
       const r = await addReading(tx, { ...scope, ...input.reading, at: input.at }, { quiet: true });
       result = { reading_entry_id: r.entry_id };
       done = { scope: r.scope, entry: { type: "reading", id: r.entry_id }, data: { ...input.reading } };
@@ -323,11 +326,16 @@ export async function completeTask(
           at: input.at,
           data: input.data,
           note: src.kind === "custom" ? (src.text ?? undefined) : undefined,
+          uses: input.uses,
         },
         { quiet: true },
       );
       result = { maintenance_id: m.id };
-      done = { scope: m.scope, entry: { type: "maintenance", id: m.id }, data: { ...(input.data ?? {}) } };
+      done = {
+        scope: m.scope,
+        entry: { type: "maintenance", id: m.id },
+        data: { ...(input.data ?? {}), ...usesData(m.uses) },
+      };
     }
     if (found.rule) await tx.update(careRule).set({ snoozedUntil: null }).where(eq(careRule.id, found.rule.id));
     else

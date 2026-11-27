@@ -1,6 +1,6 @@
 # Versioning, changelog and "What's new" (MJ)
 
-Status: approved and built (2026-11-24). Roadmap row MJ (`docs/spec/05-roadmap.md`).
+> **Status:** Built · 2026-11-24 · milestone MJ · Historical record: code and docs/spec are the source of truth.
 
 ## Why
 
@@ -30,6 +30,10 @@ say `0.1.0`, there are no tags.
 - `scripts/release.sh X.Y.Z` (tracked, generic): checks a clean tree on `main`, moves "Coming next" under
   `## X.Y.Z — <today>`, commits `release: vX.Y.Z`, tags, pushes the commit and tag, and runs
   `gh release create vX.Y.Z` with that section as the notes. CI already publishes `:X.Y.Z` / `:X.Y` on `v*` tags.
+  *Changed later:* releases now go through a release PR. `release.sh check|prepare|tag X.Y.Z` refuses a version
+  that isn't newer, and a jump (a major, or skipped numbers) without `--allow-jump`; `prepare` commits the
+  changelog move on a release branch, and `tag` tags the merged commit on `main` and makes the GitHub release. The
+  `update-version` skill (`.claude/skills/update-version/`) runs the whole flow.
 - The tag is the only source of the version; the `package.json` versions are left alone (private packages).
 
 ## Version in the image
@@ -53,7 +57,7 @@ Root `CHANGELOG.md`, in this exact shape:
 
 - Leaving with a key you haven't copied now asks first.
 
-## 0.1.0 — 2026-11-25
+## 0.1.0 — 2026-11-24
 
 - Plants, rooms, systems and propagation, with care tasks, reminders and notifications.
 ```

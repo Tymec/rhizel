@@ -19,7 +19,7 @@ import {
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { withIdempotency } from "../offline/idempotency.js";
-import { todayFor } from "../settings/service.js";
+import { timezoneFor, todayFor } from "../settings/service.js";
 import { commitImport, previewImport } from "./import.js";
 import {
   addHarvest,
@@ -86,9 +86,11 @@ export const plantRoutes: FastifyPluginAsyncZod = async (app) => {
 
   // ---------------------------------------------------------------------------------- logs
   app.post("/api/plants/:id/harvests", { schema: { params: IdParams, body: HarvestInputSchema } }, async (req, reply) =>
-    reply.code(201).send(await addHarvest(db, req.params.id, req.body)),
+    reply.code(201).send(await addHarvest(db, req.params.id, req.body, await timezoneFor(db, app.config))),
   );
-  app.get("/api/plants/:id/harvests", { schema: { params: IdParams } }, async (req) => listHarvests(db, req.params.id));
+  app.get("/api/plants/:id/harvests", { schema: { params: IdParams } }, async (req) =>
+    listHarvests(db, req.params.id, await timezoneFor(db, app.config)),
+  );
 
   app.post(
     "/api/plants/:id/health-issues",
@@ -131,7 +133,7 @@ export const plantRoutes: FastifyPluginAsyncZod = async (app) => {
   app.patch(
     "/api/plants/:id/harvests/:entryId",
     { schema: { params: EntryParams, body: HarvestPatchSchema } },
-    async (req) => patchHarvest(db, req.params.id, req.params.entryId, req.body),
+    async (req) => patchHarvest(db, req.params.id, req.params.entryId, req.body, await timezoneFor(db, app.config)),
   );
   app.patch(
     "/api/plants/:id/journal/:entryId",
@@ -164,6 +166,6 @@ export const plantRoutes: FastifyPluginAsyncZod = async (app) => {
   );
 
   app.get("/api/plants/:id/timeline", { schema: { params: IdParams } }, async (req) =>
-    plantTimeline(db, req.params.id),
+    plantTimeline(db, req.params.id, await timezoneFor(db, app.config)),
   );
 };

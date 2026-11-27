@@ -1,4 +1,4 @@
-import type { BatchView, VesselView } from "@rhizel/shared";
+import { type BatchView, ROLES_FOR, type VesselView } from "@rhizel/shared";
 import { type ReactNode, useState } from "react";
 import { usePackets } from "../api/packetQueries";
 import { useCreateBatch } from "../api/propagationQueries";
@@ -9,6 +9,7 @@ import { strings } from "../strings";
 import { useDaysSince, useToday } from "./care/careWords";
 import { DateField } from "./DateField";
 import { NumberField, num, SelectField } from "./fields";
+import { UsageSection, type UseRow } from "./gear/UsageSection";
 import { Icon } from "./icons";
 import { Badge, Row } from "./kit";
 import { HintBadge, PacketForm, packetCountText, packetName } from "./PacketParts";
@@ -62,6 +63,7 @@ export function BatchForm({
   const [adding, setAdding] = useState(false);
   const [count, setCount] = useState("10");
   const [countTouched, setCountTouched] = useState(false);
+  const [uses, setUses] = useState<UseRow[]>([]);
   const today = useToday();
   // null until picked, so it follows Settings' today when Settings finishes loading.
   const [sownAt, setSownAt] = useState<string | null>(null);
@@ -179,7 +181,13 @@ export function BatchForm({
       disabled={!online || !vessel || !chosen || !n || n < 1 || tooMany || create.isPending}
       onClick={() =>
         create.mutate(
-          { vessel_id: vessel, packet_id: chosen, sown_count: n!, sown_at: sownAt ?? today },
+          {
+            vessel_id: vessel,
+            packet_id: chosen,
+            sown_count: n!,
+            sown_at: sownAt ?? today,
+            ...(uses.length ? { uses } : {}),
+          },
           {
             onSuccess: () => {
               onDone();
@@ -209,6 +217,7 @@ export function BatchForm({
         />
         <DateField label={strings.batch.sownAt} value={sownAt ?? today} today={today} onChange={setSownAt} />
       </div>
+      <UsageSection roles={ROLES_FOR.medium} value={uses} onChange={setUses} />
       {chosen && (
         <p className="muted small">
           {max !== undefined && n !== undefined && !tooMany

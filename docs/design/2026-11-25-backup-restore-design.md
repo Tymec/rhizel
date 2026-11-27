@@ -1,6 +1,10 @@
 # Backup and restore in the app (MI)
 
-Status: draft (2026-11-25). Roadmap row MI (`docs/spec/05-roadmap.md`).
+> **Status:** Built · 2026-11-25 · milestone MI · Historical record: code and docs/spec are the source of truth.
+
+As built, restoring takes two steps: `POST /api/restore/preview` takes the upload (or `{ file }`) and returns the
+manifest and an upload id, then `POST /api/restore` restores it; uploads expire, and `GET /api/backups/:file`
+downloads a stored backup.
 
 ## Why
 

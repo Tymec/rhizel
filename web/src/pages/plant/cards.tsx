@@ -2,6 +2,7 @@ import {
   type CareKind,
   effectiveProfile,
   type PlantView,
+  READING_METRICS,
   relTime,
   siteLabel,
   type TimelineEvent,
@@ -202,13 +203,13 @@ export function HistoryCard({
             </button>
           ))}
         </div>
-        <TimelineList events={shown.slice(0, 8)} onOpen={onOpen} />
+        <TimelineList events={shown.slice(0, 8)} onOpen={onOpen} plant />
       </div>
     </section>
   );
 }
 
-export const METRICS = ["ph", "ec", "water_c"] as const;
+export const METRICS = READING_METRICS;
 export const fmt = (r?: [number, number]) => (r ? `${r[0]}–${r[1]}` : "—");
 
 export function CareTargets({ p, species, open }: { p: PlantView; species: SpeciesView; open: () => void }) {
