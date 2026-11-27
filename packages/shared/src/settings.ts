@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isCurrency } from "./currencies.js";
 import { HHMM, QuietHoursSchema } from "./notify.js";
 
 /** True for any IANA zone this runtime knows (UTC included). */
@@ -33,7 +34,15 @@ export const SettingsSchema = z.object({
     .nullable(),
 });
 export type Settings = z.infer<typeof SettingsSchema>;
-export const SettingsPatchSchema = SettingsSchema.partial();
+/**
+ * A change: like the settings, but a new currency has to be one the app offers (CURRENCIES). Reading stays
+ * lenient so a code saved before the list existed keeps working.
+ */
+export const SettingsPatchSchema = SettingsSchema.partial().extend({
+  currency: SettingsSchema.shape.currency
+    .refine((c) => c === null || isCurrency(c), "Pick a currency from the list")
+    .optional(),
+});
 
 export const SETTINGS_DEFAULTS: Omit<Settings, "timezone"> = {
   digest_time: "08:00",

@@ -614,6 +614,18 @@ describe("Settings › Money", () => {
     await waitFor(() => expect(sent(calls, "PATCH", "/api/settings")).toBeDefined());
     expect(sent(calls, "PATCH", "/api/settings")!.body).toEqual({ currency: "EUR" });
   });
+
+  it("offers one fixed list: popular first, no metals, test codes or old currencies", async () => {
+    page();
+    const currency = await screen.findByLabelText(C.settings.currency);
+    await waitFor(() => expect(currency).toHaveValue("PLN"));
+    const values = within(currency)
+      .getAllByRole("option")
+      .map((o) => (o as HTMLOptionElement).value);
+    expect(values.slice(0, 4)).toEqual(["PLN", "EUR", "USD", "GBP"]);
+    for (const gone of ["XPD", "XAU", "XTS", "XDR", "PLZ", "HRK"]) expect(values).not.toContain(gone);
+    expect(values).toContain("JPY");
+  });
 });
 
 describe("Species average price", () => {

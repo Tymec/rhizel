@@ -2,6 +2,8 @@
 
 ## Coming next
 
+- Settings › Money lists only the currencies in use today, the same on every device, with the common ones first (no more gold, palladium or long-gone currencies).
+
 ## 0.3.0 — 2026-11-27
 
 - Equipment per room (lamps, pumps, fans and more, with watts and what each serves), a Shelf tab in Places for your products with a rough how-much-is-left, and an optional "What you used" on your logs, with doses worked out for a reservoir change.
