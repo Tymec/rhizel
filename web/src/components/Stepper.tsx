@@ -79,6 +79,7 @@ export function Stepper({ id, label, value, onChange, step, min, max, unit, hint
               tabIndex={0}
               aria-labelledby={`${id}-label`}
               aria-valuenow={value}
+              aria-valuetext={unit ? `${value.toFixed(decimals)} ${unit}` : undefined}
               aria-valuemin={min}
               aria-valuemax={max}
               aria-live="polite"

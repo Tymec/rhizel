@@ -110,12 +110,12 @@ export function EquipmentCard(props: Props) {
         ))}
       </Card>
       {!scope && stopped.length > 0 && (
-        <details className="gear-fold">
+        <details className="gear-stopped">
           <summary>
             <span>{S.stopped(stopped.length)}</span>
             <Icon name="down" size={16} />
           </summary>
-          <div className="gear-fold-body">
+          <div className="gear-stopped-body">
             {stopped.map((e) => (
               <Line key={e.id} e={e} onOpen={() => openSheet(e)} />
             ))}

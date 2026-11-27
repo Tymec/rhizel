@@ -287,12 +287,20 @@
   accent-color: var(--accent);
 }
 .gear-fold {
+  display: grid;
+  gap: 8px;
+}
+.gear-fold > summary {
+  color: var(--muted);
+  cursor: pointer;
+}
+.gear-stopped {
   background: var(--surface);
   border: 1px solid var(--edge);
   border-radius: var(--radius);
   overflow: hidden;
 }
-.gear-fold > summary {
+.gear-stopped > summary {
   list-style: none;
   display: flex;
   align-items: center;
@@ -305,16 +313,16 @@
   font-weight: 600;
   cursor: pointer;
 }
-.gear-fold > summary::-webkit-details-marker {
+.gear-stopped > summary::-webkit-details-marker {
   display: none;
 }
-.gear-fold > summary > svg {
+.gear-stopped > summary > svg {
   transition: transform 160ms var(--ease);
 }
-.gear-fold[open] > summary > svg {
+.gear-stopped[open] > summary > svg {
   transform: rotate(180deg);
 }
-.gear-fold-body {
+.gear-stopped-body {
   border-top: 1px solid var(--line);
 }
 .gear-edit-actions {

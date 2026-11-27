@@ -161,7 +161,7 @@ function PlantPage({ p, species }: { p: PlantView; species?: SpeciesView }) {
             </div>
           </header>
           {issueCards}
-          {hasMoney ? (
+          {hasMoney && (alive || pl?.type === "site") ? (
             <div className="stack">
               <div className="plant-cols plant-top">
                 <div className="stack">

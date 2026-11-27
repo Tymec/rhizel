@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useParams } from "react-router";
+import { useScopeMoney } from "../api/costQueries";
 import { useBatches, usePatchVessel, useVessel } from "../api/propagationQueries";
 import { useLocations, usePlants, useSpeciesIcons, useSpeciesList } from "../api/queries";
 import { useSingleFlight } from "../api/singleFlight";
@@ -30,6 +31,8 @@ export function Vessel() {
   const plants = usePlants({ vessel_id: id });
   const species = useSpeciesList();
   const iconOf = useSpeciesIcons();
+  const money = useScopeMoney({ type: "vessel", id });
+  const hasMoney = Boolean(money.data && (money.data.lifetime_minor > 0 || money.data.gave_back_minor > 0));
   // The room's name is the equipment sheet's sub line.
   const rooms = useLocations();
   const patch = useSingleFlight(usePatchVessel(id));
@@ -127,7 +130,7 @@ export function Vessel() {
       )}
       {wide ? (
         <div className="stack">
-          {batchesBlock && (
+          {batchesBlock && hasMoney && (
             <div className="system-cols system-row vessel-top">
               {batchesBlock}
               <MoneyCard variant="place" scope={{ type: "vessel", id: v.id }} />
@@ -135,6 +138,7 @@ export function Vessel() {
           )}
           <div className="system-cols">
             <div className="stack">
+              {(!hasMoney || !batchesBlock) && batchesBlock}
               {plantsBlock}
               {active && (
                 <div className="stack-tight">
@@ -147,7 +151,7 @@ export function Vessel() {
               {active && <RemindersList scope={{ type: "vessel", id: v.id }} />}
             </div>
             <div className="stack">
-              {!batchesBlock && <MoneyCard variant="place" scope={{ type: "vessel", id: v.id }} />}
+              {!(batchesBlock && hasMoney) && <MoneyCard variant="place" scope={{ type: "vessel", id: v.id }} />}
               <EquipmentCard
                 variant="scope"
                 scope={{ type: "vessel", id: v.id }}

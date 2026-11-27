@@ -91,7 +91,10 @@ export function Sheet({
         if (e.shiftKey && (document.activeElement === firstEl || !panel.current.contains(document.activeElement))) {
           e.preventDefault();
           lastEl.focus();
-        } else if (!e.shiftKey && document.activeElement === lastEl) {
+        } else if (
+          !e.shiftKey &&
+          (document.activeElement === lastEl || !panel.current.contains(document.activeElement))
+        ) {
           e.preventDefault();
           firstEl.focus();
         }
