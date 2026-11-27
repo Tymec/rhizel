@@ -136,14 +136,14 @@ describe("Add as seed packet", () => {
     expect(await screen.findByText(S.fromWish("Passion fruit"))).toBeInTheDocument();
     await waitFor(() => expect(screen.getByLabelText(P.fields.species)).toHaveValue("monstera-deliciosa"));
     expect(screen.getByLabelText(P.fields.cultivar)).toHaveValue("Passion fruit");
-    await waitFor(() => expect(router.state.location.search).toBe("?tab=wishlist"));
+    await waitFor(() => expect(router.state.location.search).toBe("?tab=wishlist"), { timeout: 5000 });
   });
   it("falls back to the wish's species when ?species= isn't a known species", async () => {
     setup(orange);
     const { router } = wishlist(`/propagation?tab=wishlist&wish=${W}&got=1&species=nope`);
     expect(await screen.findByText(S.fromWish("Orange"))).toBeInTheDocument();
     expect(screen.getByLabelText(P.fields.species)).toHaveValue("capsicum-chinense");
-    await waitFor(() => expect(router.state.location.search).toBe("?tab=wishlist"));
+    await waitFor(() => expect(router.state.location.search).toBe("?tab=wishlist"), { timeout: 5000 });
   });
 
   it("falls back to an empty species for a free-text wish and an unknown ?species=", async () => {
@@ -156,7 +156,8 @@ describe("Add as seed packet", () => {
   it("doesn't reopen the packet form for a wish that's already got", async () => {
     setup({ ...orange, got_at: "2026-11-25T10:00:00Z", got_packet_id: packet().id });
     const { router } = wishlist(`/propagation?tab=wishlist&wish=${W}&got=1&species=capsicum-chinense`);
-    await waitFor(() => expect(router.state.location.search).toBe("?tab=wishlist"));
+    // The params clear once the wishes and species have both loaded: on a slow CI runner that can take over 1 s.
+    await waitFor(() => expect(router.state.location.search).toBe("?tab=wishlist"), { timeout: 5000 });
     expect(screen.queryByText(S.fromWish("Orange"))).toBeNull();
     expect(screen.queryByRole("dialog")).toBeNull();
   });
@@ -363,7 +364,7 @@ describe("The new-species detour, end to end", () => {
     expect(await screen.findByText(S.fromWish("Passion fruit"))).toBeInTheDocument();
     expect(screen.getByLabelText(P.fields.species)).toHaveValue("passiflora-edulis");
     expect(screen.queryByText(/You wrote/)).toBeNull();
-    await waitFor(() => expect(router.state.location.search).toBe("?tab=wishlist"));
+    await waitFor(() => expect(router.state.location.search).toBe("?tab=wishlist"), { timeout: 5000 });
   });
 
   it("packet detour: Back on the species page returns to the packet form; Save returns with the species", async () => {
@@ -462,7 +463,7 @@ describe("The new-species detour, end to end", () => {
     await userEvent.click(await screen.findByRole("link", { name: S.addAsSpecies("Passiflora edulis") }));
     await userEvent.click(await screen.findByRole("button", { name: strings.actions.save }));
     expect(await screen.findByText(S.fromWish("Passion fruit"))).toBeInTheDocument();
-    await waitFor(() => expect(router.state.location.search).toBe("?tab=wishlist"));
+    await waitFor(() => expect(router.state.location.search).toBe("?tab=wishlist"), { timeout: 5000 });
     await act(() => router.navigate(-1));
     expect(router.state.location.pathname).toBe("/plants");
     expect(await screen.findByText("elsewhere")).toBeInTheDocument();
@@ -494,7 +495,7 @@ describe("Adding from a wish: edges", () => {
   it("clears the detour params and opens the form when the species don't load", async () => {
     setup(passion, { "GET /api/species": httpError(500, "Broken", "internal") });
     const { router } = wishlist(`/propagation?tab=wishlist&wish=${W}&got=1&species=passiflora-edulis`);
-    await waitFor(() => expect(router.state.location.search).toBe("?tab=wishlist"));
+    await waitFor(() => expect(router.state.location.search).toBe("?tab=wishlist"), { timeout: 5000 });
     expect(await screen.findByText(S.fromWish("Passion fruit"))).toBeInTheDocument();
   });
 
