@@ -80,7 +80,7 @@ For nodes, `pnpm dev:mqtt` starts a local broker; uncomment the MQTT lines in `.
 
 Run `pnpm lint`, `pnpm -r typecheck`, and `pnpm -r test` before committing (server tests use Testcontainers and require Docker).
 
-**Releases & changelog:** Releases are `vX.Y.Z` tags, and the app displays [`CHANGELOG.md`](CHANGELOG.md) directly (its format is checked by a test). Add one plain line under `Coming next` for each user-visible change; `mise exec -- scripts/release.sh X.Y.Z` cuts the version, tags, pushes, and creates the GitHub release.
+**Releases & changelog:** Releases are `vX.Y.Z` tags, and the app displays [`CHANGELOG.md`](CHANGELOG.md) directly (its format is checked by a test). Add one plain line under `Coming next` for each user-visible change; a release goes through a PR: `scripts/release.sh prepare X.Y.Z` moves those lines into the version's section on a release branch, and after the merge `scripts/release.sh tag X.Y.Z` tags `main` and creates the GitHub release (it refuses a version that isn't newer, and asks for `--allow-jump` on a major or skipped one). In Claude Code, `/update-version X.Y.Z` runs the whole flow.
 
 ## Stack
 

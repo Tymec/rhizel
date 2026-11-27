@@ -30,6 +30,10 @@ say `0.1.0`, there are no tags.
 - `scripts/release.sh X.Y.Z` (tracked, generic): checks a clean tree on `main`, moves "Coming next" under
   `## X.Y.Z — <today>`, commits `release: vX.Y.Z`, tags, pushes the commit and tag, and runs
   `gh release create vX.Y.Z` with that section as the notes. CI already publishes `:X.Y.Z` / `:X.Y` on `v*` tags.
+  *Changed later:* releases now go through a release PR. `release.sh check|prepare|tag X.Y.Z` refuses a version
+  that isn't newer, and a jump (a major, or skipped numbers) without `--allow-jump`; `prepare` commits the
+  changelog move on a release branch, and `tag` tags the merged commit on `main` and makes the GitHub release. The
+  `update-version` skill (`.claude/skills/update-version/`) runs the whole flow.
 - The tag is the only source of the version; the `package.json` versions are left alone (private packages).
 
 ## Version in the image
