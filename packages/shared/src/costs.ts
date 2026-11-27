@@ -444,6 +444,9 @@ export function formatMinor(minor: number, currency: string, locale: string | un
   }).format(minor / 100);
 }
 
+/** Every currency `currencyForLocale` can give (each must be on CURRENCIES, or the web's auto-fill is refused). */
+export const LOCALE_CURRENCIES: readonly string[] = ["EUR", ...new Set(Object.values(REGION_CURRENCY))];
+
 /** A sensible default currency for a browser locale; EUR when unsure. */
 export function currencyForLocale(locale: string): string {
   let region: string | undefined;

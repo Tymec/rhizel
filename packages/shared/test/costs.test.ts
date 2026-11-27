@@ -10,6 +10,7 @@ import {
   CustomRangeError,
   currencyForLocale,
   formatMinor,
+  LOCALE_CURRENCIES,
   lineKind,
   MarketPriceInputSchema,
   PriceInputSchema,
@@ -199,6 +200,7 @@ describe("CURRENCIES", () => {
   });
 
   it("holds every currency a locale can default to", () => {
+    for (const c of LOCALE_CURRENCIES) expect(isCurrency(c), c).toBe(true);
     for (const l of [
       "pl-PL",
       "en-GB",

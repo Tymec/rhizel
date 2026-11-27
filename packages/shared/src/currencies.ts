@@ -3,6 +3,7 @@
  * of account and funds (XDR, XBA-XBD, XSU, XUA, CLF, MXV, ...), the test code XTS or withdrawn currencies. One fixed
  * list for every device, the server and the assistant tools (a browser's own list varies and carries all of
  * those). Names come from the browser in the grower's language. Check it against ISO 4217 when a currency changes.
+ * Left out on purpose though still on ISO's list: VED (Venezuela's digital bolívar; prices there are in VES).
  */
 export const CURRENCIES = [
   "AED",
