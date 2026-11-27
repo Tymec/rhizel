@@ -10,7 +10,7 @@ It is built for one person, but new system types and addons should need **a new 
 
 **Beyond hydroponics (a bonus):** soil plants, plants living in water and propagation (seed batches, cuttings) are tracked in the same app, organised by room. Every plant is its own record with a full history. The **app is built first**, before any node; nodes and addons plug into it as they become ready (D19).
 
-The app half also has an assistant endpoint (MCP) with an activity log of every change, backup and restore, an offline queue for the phone, a seed stash, a wishlist and versioned releases with a changelog. Per-feature detail is in the [design docs](../design/); what's built is in [05](05-roadmap.md).
+The app half also has an assistant endpoint (MCP) with an activity log of every change, backup and restore, an offline queue for the phone, a seed stash, a wishlist and versioned releases with a changelog. Per-feature detail is in the [design docs](../design/), web UI implementation rules are in [08-ui-style-guide.md](08-ui-style-guide.md), and what's built is in [05](05-roadmap.md).
 
 ### Top priorities, in order
 1. **Never flood the home.** See [06-water-safety.md](06-water-safety.md). It overrides every other doc.
@@ -108,4 +108,4 @@ The target architecture. Built so far: the broker, ingest, notifications and the
 | D21 | Node hardware | **One core board** (ESP32-S3, ports, status light, optional battery) used by every role, plus a **carrier board per role** (01 §1a). Pot nodes are a core on battery; level floats there, XKC-Y25 on unit nodes. | One board made in quantity; new sensors plug into standard ports instead of needing a new board. |
 
 ## 6. Spec index
-[01 Hardware](01-hardware.md) · [02 Firmware](02-firmware.md) · [03 MQTT protocol](03-mqtt-protocol.md) · [04 Server](04-server.md) · [05 Roadmap](05-roadmap.md) · [06 Water safety](06-water-safety.md) · [07 System model & addons](07-system-model.md) · Per-feature designs: [docs/design/](../design/)
+[01 Hardware](01-hardware.md) · [02 Firmware](02-firmware.md) · [03 MQTT protocol](03-mqtt-protocol.md) · [04 Server](04-server.md) · [05 Roadmap](05-roadmap.md) · [06 Water safety](06-water-safety.md) · [07 System model & addons](07-system-model.md) · [08 UI style guide](08-ui-style-guide.md) · Per-feature designs: [docs/design/](../design/)

@@ -21,7 +21,7 @@ Audit, align, and polish web UI screens against the project's design specificati
 
 ## 0. Context & Baseline
 
-1. **Read the project's UI design specifications** (e.g., `docs/design/` or equivalent style/component specs) and any handoff or status notes specified by the user.
+1. **Read the project's UI design specifications** — always start with `docs/spec/08-ui-style-guide.md` (the canonical agent styling & pre-review checklist) and `docs/design/2026-11-21-app-ui-design.md`, plus any feature design docs or handoff notes specified by the user.
 2. **Inspect the branch state:**
    - Run `git status`, `git log --oneline -n 15`, and `git diff --stat <base>..HEAD` to understand what was already changed and what remains.
 3. **Sync with base branch (if requested or `--sync-main`):**

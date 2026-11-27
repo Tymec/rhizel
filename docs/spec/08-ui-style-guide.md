@@ -1,0 +1,206 @@
+# Rhizel — UI Styling & Component Guide (Agent Reference)
+
+> **Status:** Active ground truth for all web UI work (since `v0.4.0`).
+> **Scope:** Every contributor or agent adding, modifying, or reviewing screens, cards, dialogs, forms, or styles in `web/` **must** follow this guide before opening a PR or requesting human review.
+> **Relationship to other docs:** Extends and operationalises [App v1 — UI design](../design/2026-11-21-app-ui-design.md) (§11–§12). Where an older feature mockup or earlier section disagrees with a rule here, **this guide wins**.
+
+---
+
+## 1. Core Principles & Canonical Terminology
+
+1. **Built by one hand:** New features must reuse existing layout shells, card primitives, header patterns, dialog contracts, and tokens. Never invent one-off card styles, ad-hoc button variants, or bespoke breakpoints when a standard primitive exists.
+2. **Calm, scannable, aligned:** Visual alignment is a functional requirement, not a late polish pass. Headers, card edges, row baselines, and form labels must line up cleanly across desktop (`1440×900`, `920×900`) and phone (`390×844`).
+3. **One-handed phone, spacious desktop:** Phones prioritise `44 px` touch targets, single-column clarity, and bottom sheets; desktop (`≥ 900 px`) uses wide two-column detail layouts, centred dialogs, and compact one-line rows without wasting space or squeezing forms.
+4. **Zero regressions on edge states:** Every layout must look intentional when optional cards (e.g. `MoneyCard`, `EquipmentCard`, `Notes`) are absent, when a list is empty, when an entity is ended/archived, and across both dark and light modes in all 5 palettes.
+5. **Canonical UI terminology (all user-facing copy lives in `web/src/strings/`):**
+   - Use **`Spaces`** everywhere in UI labels, navigation, breadcrumbs, headings, and search — **never** `Places` (the URL route remains `/places`).
+   - Use **`Owned`** for acquired Wishlist items (`Show owned`) — **never** `Got`.
+   - Use plain-spoken everyday verbs (`Turn pot`, never `Rotate`; `Money so far`, never bare `So far`) and never leak internal keys or coordinates (`R1C2`, `change_water`) onto screen.
+
+---
+
+## 2. Design Tokens, Themes & CSS Hygiene
+
+- **Always use CSS custom properties** from `web/src/styles/base.css`: `--bg`, `--panel`, `--surface`, `--surface-2`, `--edge`, `--line`, `--border`, `--text`, `--muted`, `--accent`, `--accent-text`, `--soft`, `--hover`, `--warn`, `--warn-bg`, `--danger`, `--danger-bg`, `--required`, `--focus-ring`, `--radius`, `--radius-tile`, `--tap`, `--ease`.
+- **No hardcoded colors** in page or component stylesheets (only semantic tier tokens in dedicated palette blocks that define both dark and light modes).
+- **Five built-in palettes (`data-palette` on `<html>`, omitted for `default`), dark & light:** `default`, `terracotta`, `slate`, `moss`, `espresso`. Never write `[data-palette="default"]` selectors (the attribute is deleted for `default`). Every new control, badge, divider, and focus state must preserve readable contrast across all 10 combinations.
+- **No cascading fade-in delays on navigation:** Tab switches and route transitions render in a single frame (keep primary tabs and wide Settings on a stable `<main key="tab">`). Never reintroduce per-item `opacity: 0` stagger delays on primary views.
+- **Tabular numerals:** Add `.tabular` (`font-variant-numeric: tabular-nums`) to every currency amount, count, percentage, date column, wattage, and sensor value so columns align vertically.
+- **CSS class isolation (strict):** Before modifying or restyling an existing shared class (for example `.gear-fold`, `.kit-card-pad`, `.dialog .sheet-foot`), grep all callers across `web/src/`. If a new visual treatment applies to only one context (e.g. a card-framed disclosure row vs. a plain form `<details>`), create a dedicated class (e.g. `.gear-stopped`) instead of mutating the shared class.
+
+---
+
+## 3. Page Shell, Navigation & Headers
+
+### 3.1 Navigation chrome
+- **Desktop (`≥ 900 px`):** Persistent left sidebar (`240 px`) with brand mark, `+ Quick log` (`40 px`), `Search` (`Ctrl K`), primary nav (`Today`, `Plants`, `Spaces`, `Propagate`, `Costs`, `Settings`, `Activity`), and compact version + `Log out` footer.
+- **Wide Settings (`≥ 900 px`):** Because Settings has 8+ sections, entering `/settings/*` replaces the main sidebar with `SettingsSideNav` (`← Back to app`, `SETTINGS` label, vertical icon-labelled section list, version + `Log out` footer) beside a centred `820 px` content pane. Never place two vertical sidebars side by side or cram 8+ sections into a horizontal tab bar.
+- **Phone (`< 900 px`):** Solid `--surface` bottom bar (`1 px --edge` top border, never translucent) with 5 balanced slots: **Today · Plants · `+` · Spaces · Propagate**, where `+` is a protruding `54 px` `--accent` circle opening Quick log + quick-add shortcuts. `Settings` sits as a calm `44 px` icon button in the top-right header of primary tabs. Never add a 6th slot to the phone bottom bar.
+- **Developer feedback trigger:** Floating bottom-right button on desktop only; hidden on phone (`@media (max-width: 899px)`), where feedback is triggered by deliberate phone shake (`useFeedbackTriggers` in `web/src/feedback/useShake.ts`) or `Settings › Developer › Send feedback`.
+
+### 3.2 Page headers (`.page-head`)
+- **Structure:** Left side holds `.page-head-main` (`<h1>` + optional single-line muted subtitle); right side holds `.page-head-actions` (`display: flex; align-items: center; gap: 8px;`).
+- **Control alignment rule:** Place **all** page-level header actions and scope pickers (e.g. range selector pill, `Edit`, `Archive`, `+ Add purchase`, `+ New batch`) inside `.page-head-actions` on desktop with uniform height (`min-height: 44px`) and matching radius (`12px`).
+  - **Do not** float a range pill or filter button unaligned in the middle of the header next to `<h1>`.
+  - On phone, if a secondary scope pill (like `This month · November`) does not fit beside the title + square `+` button, place it cleanly as a full-width or left-aligned row directly beneath `.page-head`.
+- **Button hierarchy in headers:**
+  - At most **one** filled `.button-primary` per header for the primary creation CTA (`+ New batch`, `+ Add purchase`).
+  - Secondary or single non-dominant actions (`Edit`, `Photo`, `Archive`, `+ Add rack`, `+ Add product`) use `.button-outline`.
+  - On phone top-level tabs, the primary add button is the `44 px` `.square-button` with `<Icon name="plus" />`.
+
+### 3.3 Section headings (`.section-h`) — ALWAYS outside cards
+- **No nested cards on detail & grouped-list pages (strict):** Never wrap a `.kit-card` inside a `<Panel>` or another bordered container on detail pages (`Room`, `System`, `Vessel`, `Plant`, `Product`, `Costs`) or grouped lists (`Shelf`, `Plants`, `Seeds`). `<Panel>` is reserved exclusively for top-level overview grids that group multi-card tiles (`Spaces › Rooms`, `Propagate › Vessels`). Every detail or list section sits directly on `--bg` under an external `.section-h` header:
+  ```tsx
+  <section className="stack-tight" aria-label={title}>
+    <div className="section-h">
+      <h2>{title}</h2>
+      {/* optional right-aligned count, muted meta, or compact link-button */}
+    </div>
+    <Card>…</Card>
+  </section>
+  ```
+- **Uniform height (`28 px`):** `.section-h` has a fixed rhythm so left and right columns on two-column pages start on the exact same vertical baseline. Never mix `<GroupHeader>`, `<Panel>`, and `.section-h` on the same page.
+- **Consistent titles across PC and Phone:** Never shorten a section heading on phone if doing so makes it ambiguous out of context (use `Money so far` on both desktop and phone, never bare `So far`).
+- **Header-aligned secondary actions:** Put section-level creation/navigation actions (`+ Add system`, `+ Add equipment`, `Log reading`, `See in Costs`, `+ New price from…`) right-aligned inside `.section-h`, never sandwiched as standalone buttons between cards.
+
+---
+
+## 4. Cards, Padding & Row Anatomy
+
+### 4.1 List cards vs. Content cards (padding contract)
+There are **three distinct card modes** — never conflate their padding:
+
+| Card mode | Markup / Class | Padding | When to use |
+|---|---|---|---|
+| **List card** | `<Card>` (unpadded container) | `0` on container; rows carry uniform `padding: 11px 14px` or `12px 16px` with `1 px --line` hairline dividers between adjacent rows (`+` selector or `:not(:first-child)`). First row has **no** top border. | Interactive row lists (`Plants`, `Shelf`, `Room` systems/vessels, `Equipment`, `Recent uses`, `Purchases`, `Electricity` items). |
+| **Content card** | `<Card className="…">` with explicit **`padding: 16px`** (e.g. `.money-card`, `.costs-card`, `.prod-card`). Prefer omitting `pad` when the custom class owns `padding: 16px` (or ensure the stylesheet loads after `kit.css`). | **`16px` symmetric** on all 4 sides (`display: grid` or `flex` with `gap: 8–12px`; reset direct `<p> { margin: 0; }`). | Totals, `MoneyCard`, `Where it went`, `Shelf` status (`About 64% left`), `Dose`, `Notes`, `Bottles`, `Settings` form cards. |
+| **Timeline list card** | `<Card pad>` (`.kit-card-pad`, `4px 14px`) | `4px 14px` **only** because `.timeline-item` children already supply `11px` vertical padding. | `TimelineList` (`History`, `ScopeHistory`, `Harvests`, `Today` empty card). **Never** use bare `<Card pad>` (`4px 14px`) for prose, stat blocks, segmented controls, or `<p>` text without an explicit `16px` padding rule. |
+
+- **Matching horizontal text axis within a column:** Stacked list cards and content cards in the same column (for example `Where it went` and `Electricity` on `Costs`) must share the same horizontal padding (`16px`) so headings, row labels, and nested callout banners align cleanly on one vertical edge.
+- **Padded footers / callouts inside list cards:** When a list card ends with a warning banner (e.g. `Not counted: …` in `Electricity`), place it inside a dedicated footer wrapper (`padding: 4px 16px 14px`) rather than letting it collide with the card edge or first-row border.
+
+### 4.2 Standard list rows (`.kit-row` & peers)
+- **Geometry:** `min-height: 52px` (dense desktop grouped lists) to `62px` (standard touch rows), `padding: 11px 14px`, flex row with `align-items: center; gap: 12px;`.
+- **Left axis:** Optional icon/thumbnail → `.kit-row-main` (`title` bold + `sub` muted `13px`, both `.ellipsis` with `min-width: 0`).
+- **Non-indenting badges (`.kit-row-badges`):**
+  - Desktop: sit inline between metadata and the flush-right side column (never pushing titles or right-aligned counts out of column).
+  - Phone: wrap cleanly directly under the subtitle so titles never truncate and the right rail stays flush.
+- **Progress bars inside rows:** Place progress indicators compactly **inline on the right** beside the chevron (`68px` phone / `108px` desktop, `5px` tall, `border-radius: 999px`) rather than stacking a full-width bar underneath text that breaks standard row padding.
+- **Trailing affordance:** Every navigable or sheet-opening row ends with `<Icon name="forward" size={16} />` in `--muted` and applies `@media (hover: hover)` `--hover` background feedback. Never use raw `›` or `×` characters.
+
+### 4.3 Collapsible disclosures & inline card buttons
+- **Disclosures (`Bottles` on phone, `Stopped using (N)` on Room):** Frame secondary collapsible sections inside a bordered card (`background: var(--surface); border: 1px solid var(--edge); border-radius: var(--radius); overflow: hidden;`) with a full-width summary/button row (`min-height: 46–48px`, label left, count + rotating `<Icon name="down" size={16} />` right) and a `--line` top border on the expanded body. **Never** leave naked floating green text or bare `<summary>` text dangling underneath a card.
+- **Inline secondary buttons inside cards:** Actions such as `+ Opened a new one` use a compact `.button-outline` (`width: fit-content; min-height: 38px; padding: 0 14px; font-size: 13.5px;`), never a full-width dark `.button-soft` slab inside a content card.
+
+### 4.4 Tile grids on phone
+- Adjacent groups of quick-action tiles that form one visual grid (e.g. `<CareTiles>` + `<div className="tiles">` on phone `Plant` detail) must be wrapped together in `.stack-tight` (`gap: 8px`) so the gap between the two groups matches the `8px` gap inside `.tiles`. Never leave them as bare siblings inside `.page.stack` (`gap: 16px`).
+
+---
+
+## 5. Responsive Layout & Alignment Rules
+
+### 5.1 Single-column grouped lists (desktop)
+- Pages that list grouped records of varying group sizes (`Plants`, `Propagate › Seeds`, `Spaces › Shelf`) use a **single centred column** (`max-width: 920–960px` on desktop; `1120px` on Propagate).
+- **Do not** use CSS `columns` (`.masonry`) or 2-column grids for variable-size item groups — CSS columns produce jagged vertical alignment across columns, and 2-column grids leave empty dead voids under 1-item groups.
+- Narrow single-column detail/setup pages (`Batch`, `Packet`, `History`, `Species detail`, `Bulk add`) use `.page-narrow` (`800px`).
+
+### 5.2 Two-column detail & overview pages (desktop)
+- Standard detail ratios:
+  - `3fr / 2fr` (`.system-cols`, `.plant-cols`, `gap: 24px`; `.plant-cols` stacks below `1100px`)
+  - `1fr / 1fr` (`.room-cols`, `gap: 18px`, `align-items: start`)
+  - `1fr / 1.2–1.35fr` (`Product`, `Costs`, `gap: 18–20px`)
+- **Breakpoint discipline:** Only switch to 2 columns where both columns genuinely fit without text collision. Tables with 4 columns (e.g. `Costs` Purchases beside `Where it went`) stack until `1120px` instead of `900px` so `920px` narrow-desktop viewports never clip or collide.
+- **Row pairing & column balance:**
+  - `System`: `Spots ↔ Readings`, `Care ↔ Nodes`, `Reminders ↔ History`.
+  - `Plant`: `(Care + Where it sits) ↔ Money so far`, then `Readings ↔ History`.
+  - `Vessel`: `Seed batches ↔ Money`, then `Plants ↔ Equipment serving it`.
+  - `Product`: `Shelf ↔ Recent uses`, then `Dose ↔ Bottles`.
+  - `Room`: racks + `Free-standing` + `Propagation` (left) ↔ `Money` + `Equipment` + framed `.gear-stopped` disclosure (right), using uniform `.section-h` headers and `align-items: start` so top baselines align cleanly and the right column closes with a matching bordered card rather than dangling text.
+- **Stretch rule (critical):**
+  - **DO** stretch matched single-content cards in a paired row (`Dose ↔ Bottles`, `Spots ↔ Readings`, `Where it sits ↔ Money so far`, `Seed batches ↔ Money`) so their bottom borders meet cleanly.
+  - **DO NOT** stretch a variable-height list card (`Recent uses`, `Equipment`, `Plants`) to match a taller neighbor — stretching a list card creates an ugly blank void below its last row. Use `align-items: start` on rows containing a list card.
+- **Conditional empty-cell guard (critical):** Never render a paired 2-column top row unless **both** left and right slots actually render content. Always guard the split wrapper on both conditions (for example `hasMoney && (alive || pl?.type === "site")` on `Plant`; `batchesBlock && hasMoney` on `Vessel`; and omit pairing `Dose ↔ Bottles` when `DoseCard` returns `null` for piece-based products) so absent optional cards fall back cleanly with zero empty column gaps.
+
+---
+
+## 6. Dialogs, Sheets & Forms
+
+### 6.1 Dialog vs. Subpage policy
+- **Dialog / Sheet:** Focused create, log, edit, or state-change flows launched from a list or detail view (`Quick log`, `Move`, `Harvest`, `Reading`, `Care log`, `Add plant`, `Add product`, `Opened a new one`, `Equipment`, `Purchase`, `Range`, `Graduate`, `Wish`, `Add node`, confirmations).
+- **Subpage:** Navigable entities with their own URLs or multi-step/bulk geometry flows (`Bulk add`, `New system`, detail pages, `Settings`).
+
+### 6.2 Sheet & Dialog chrome contract
+- **Flex layout:** Pinned `.sheet-head` → scrollable `.sheet-body` → pinned full-bleed `.sheet-foot` (`1 px --edge` top hairline) via `Sheet`'s `footer` prop or `<SheetFooter>`.
+- **Empty footer rule:** Both `.sheet-foot:empty` and `.dialog .sheet-foot:empty` **must** be `display: none` (declared *after* `.dialog .sheet-foot` so specificity never overrides it). Instant-pick sheets with no footer buttons (e.g. `RangeSheet` presets) must never display a stray bottom divider.
+- **No vestigial sticky footer hacks:** Because `.dialog` is a flex column with `overflow: hidden` and a flex-pinned `.sheet-foot`, never apply `position: sticky` to `.dialog .sheet-foot`.
+- **Keyboard & focus trap:**
+  - `Escape` closes the topmost sheet; `Tab` and `Shift+Tab` trap focus inside the panel.
+  - **Both** forward `Tab` and `Shift+Tab` must re-enter the panel (`firstEl` / `lastEl`) whenever `!panel.current.contains(document.activeElement)` (e.g. after an inline input unmounts on Enter/Escape).
+  - When `SaveForm` portals its submit button into `<SheetFooter>` (`renderLayout`), keep the hidden `<button type="submit" hidden tabIndex={-1} aria-hidden="true" />` inside `<form>` so pressing Enter in any text/number input still submits.
+- **Avoid desktop scrollbars on creation forms:** At `1440×900`, pair short fields side by side on desktop (`Container size + Unit`, `Dose + Different dose per stage`, `Watts + Hours`, `What + Amount`, 2-column radio cards for 2-option choices) so standard forms fit in the dialog without scrolling.
+
+### 6.3 Wide master-detail dialogs (e.g. Purchase)
+- Give multi-column editors adequate width (`min(1040px, calc(100vw - 48px))`) and balanced columns (`minmax(0, 1.15fr) minmax(360px, 0.85fr)`).
+- Frame data tables in a rounded `--panel` container (`border: 1px solid var(--edge); border-radius: 14px; overflow: hidden;`) with symmetric cell padding (`10px 12px`), single-line truncated pills (`white-space: nowrap; overflow: hidden; text-overflow: ellipsis;` + `title`), flush-right `.tabular` amounts, and a subtle `3px` `--accent` left bar on the selected row.
+- Keep right-hand inspector panels framed (`--panel`, `padding: 16px`), pair `What *` + `Amount *` side by side, and ensure row labels/amounts never clip or wrap awkwardly.
+- Secondary destructive buttons inside dialogs (`Delete purchase`) are compact left-aligned buttons (`width: auto; min-height: 40px; padding: 0 16px;`), not full-column red banners.
+
+### 6.4 Form fields, alignment, required `*` & dates
+- **Controls:** Uniform `44 px` height, `12 px` radius, `--focus-ring` `:focus-visible` outline.
+- **Required `*` vs optional fields:**
+  - Mark required inputs via the `required` prop (`.field-req::after { content: " *"; color: var(--required); }` + `aria-required="true"` on the control).
+  - **Never** render `<span>*</span>` inside `<label>` (breaks Testing Library `getByLabelText("Name")`).
+  - **Never** add `(optional)` to field labels or `"Optional"` as a placeholder.
+- **Side-by-side input + chip rows:** Use `align-items: start` on the grid row so labels share the exact same top baseline, and set `min-height: 44px; align-items: center;` on the chip container so pills vertically centre beside the `44 px` input.
+- **Date fields in narrow / 2-column phone rows:** On `@media (max-width: 899px)`, hide `.date-button > .muted` (the weekday/secondary suffix) and set `.date-main { white-space: nowrap; }` inside 2-column form rows (`.purchase-phone`, `.money-two`) so `Today` or `18 Nov 2026` never wraps onto two lines. On desktop, allocate enough column width (`≥ 204px`) for `18 Nov 2026 Wed` on one line.
+- **Action labels & footer button pairs:** Keep dialog footer buttons text-only and concise (`Save`, `Add`, `Move`, `Done`) when the dialog title already names the object. Keep explicit nouns on multi-entity screen headers (`Add room`, `Add system`, `Add rack`) and final destructive confirmations (`End plant`, `Delete for good`). On phone footers, keep labels single-line (`white-space: nowrap`): use equal columns (`1fr 1fr` / `.sheet-buttons`) for confirm pairs and `auto minmax(0, 1fr)` (`.purchase-line-acts`) for asymmetric secondary + primary pairs (`Remove line` + `Done`).
+
+---
+
+## 7. Numeric Steppers & Usage Rows
+
+- **Framed `Stepper` (`Stepper.tsx`):**
+  - Sits inside a `.stepper-field` (`--panel`, `1 px --edge`, `16 px` radius) with the field label top-left.
+  - Display the unit **inline beside the centred value** (`18.0 L` inside `.stepper-val-wrap`, keeping `data-testid="stepper-<id>-value"` on the numeric span only and setting ``aria-valuetext={unit ? `${value.toFixed(decimals)} ${unit}` : undefined}`` on the `spinbutton`). **Never** orphan the unit far off in the top-right corner of the card.
+  - Clicking or pressing Enter/Space switches to a direct numeric input.
+- **Inline quantity rows (`UsageSection.tsx` — "What you used"):**
+  - Keep `−`, `[input]`, and `+` strictly adjacent and symmetrical: `[−] [45] [+]  ml  ×`.
+  - Place the fixed-width unit label (`min-width: 24px`, `--muted`) **after `+`** (before the remove `×` button) — **never** wedge the unit between the numeric input and `+`.
+
+---
+
+## 8. Patterns for Upcoming Milestones (M5, MG, MD, M6)
+
+Agents implementing upcoming hardware, safety, and plugin milestones must build on these existing primitives rather than inventing parallel chrome:
+
+- **Multi-step wizard sheets (M5 adoption & calibration, MG probe calibration):** Reuse `.wizard-steps` / `.wizard-dots` / `.step-of`, `.add-node-progress` checklists, and `.wizard-actions` (`Back` + `Next`/`Save` inside pinned `.sheet-foot`), keeping every step within the non-scrolling `1440×900` desktop dialog height budget.
+- **Sensor charts & sparklines (M5):** Use responsive SVGs (never fixed widths that overflow `390px`), tokenized series/grid/target-band colours (`--accent`, `--warn`, `--line`, `--muted`, `color-mix` bands — zero hardcoded hexes), `.tabular` axis/readout numbers, the standard range-switcher pattern, explicit **stale / offline / no-data** states, and `prefers-reduced-motion` compliance.
+- **Node liveness, staleness, battery & pending config (M5, MG):** Reuse `nodes.css` primitives — `.node-dot[data-live="online|late|offline"]`, `[data-stale="true"]` dimming, `.notice-warn` for pending wake config ("Applies at next wake") and low battery (`≤ 20%`), `.wake-grid` chip selector, and `.node-split` (`340px / 1fr`) for wide inspection views.
+- **Safety states, Maintenance Mode & Status Light controls (M5):** Maintain strict semantic separation between `--warn` (overdue / out-of-range / late node) and `--danger` (active leak, safety-bus trip, `SAFE_HOLD`). Render active safety alerts as prominent non-dismissible banners; distinguish muted trays from the never-muted floor sentinel during timed Maintenance Mode; reuse `.notify-when` / `.notify-line` (split-card at `≤ 560px`) for status-light quiet hours.
+- **Plugins & API keys (MD, M6):** Plugins live in the desktop sidebar / Settings or a dedicated Plugins list (never adding a 6th slot to the phone bottom bar). Reuse `.key-box` one-time secret reveal for `api`/`plugin` keys, and ensure any embedded 3D plugin view keeps main-app Safety alerts and navigation visible.
+
+---
+
+## 9. Pre-Review Verification Checklist (Required Before Human Review)
+
+Every agent shipping UI changes must verify **all** items below before opening a PR or asking the owner to inspect screenshots:
+
+1. **Automated checks:** `mise exec -- pnpm lint`, `mise exec -- pnpm -r typecheck`, and `mise exec -- pnpm -r test` (all workspace packages) pass with 0 warnings/errors.
+2. **Visual & DOM capture** across:
+   - Desktop `1440×900` and narrow desktop `920×900`
+   - Phone `390×844`
+   - Dark and Light mode across all 5 palettes (representative views)
+   - **0** horizontal overflows (`scrollWidth > innerWidth`), **0** console/page errors.
+3. **Layout & alignment inspection:**
+   - Zero nested cards on detail/list pages (every section uses external `.section-h` + single `<Card>`).
+   - Every content card has symmetric `16 px` padding (no cramped `4 px` `.kit-card-pad` on prose/stats/controls), and stacked cards in the same column share a matching horizontal text axis.
+   - No stretched list cards with dead empty space under their final row.
+   - All 2-column paired rows align horizontally AND degrade cleanly with zero empty columns when optional cards (`MoneyCard`, `EquipmentCard`, `Batches`, `WhereItSits`, `DoseCard`) are absent.
+   - No awkward gaps between adjacent phone tile grids (`8 px` uniform).
+   - Header controls aligned cleanly inside `.page-head-actions` (no floating mid-header pills).
+   - Standard creation dialogs fit `1440×900` without a vertical scrollbar; side-by-side field labels align on the same top baseline.
+   - Footerless dialogs show zero bottom divider; action dialogs have a pinned full-bleed footer with working Enter-to-submit and complete forward/backward Tab focus trap.
+   - No wrapped dates in 2-column phone rows; no wrapped footer button labels; no orphaned stepper units or asymmetrical `− value unit +` controls.
+   - No `(optional)` suffixes; required fields show red `*` via `.field-req::after`; canonical terminology (`Spaces`, `Owned`, `Money so far`) used everywhere.
+   - Every shared CSS class edited was grepped across `web/src/` to confirm zero unintended side effects on other screens/sheets.
+4. **Gallery & diff hygiene:** When presenting screenshots for iterative review, put only the items changed in the latest pass under the `Fixed` tab/section (and newly added release views under `New`). Verify zero personal/deployment details appear anywhere in tracked files or commit messages.
