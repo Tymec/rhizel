@@ -60,10 +60,14 @@ const NOTE =
 export const NO_FORMS = "This client can't show the grower a confirmation form, so this can only be done in the app.";
 export const NOT_CONFIRMED = "Not done: the grower didn't confirm.";
 
-type Extra = RequestHandlerExtra<ServerRequest, ServerNotification>;
+export type Extra = RequestHandlerExtra<ServerRequest, ServerNotification>;
 
 /** Asks the grower a yes/no question through the client. True only on an explicit yes. */
-async function confirmWithGrower(server: McpServer, extra: Extra, message: string): Promise<boolean | "no_forms"> {
+export async function confirmWithGrower(
+  server: McpServer,
+  extra: Extra,
+  message: string,
+): Promise<boolean | "no_forms"> {
   if (!server.server.getClientCapabilities()?.elicitation) return "no_forms";
   const answer = await extra.sendRequest(
     {

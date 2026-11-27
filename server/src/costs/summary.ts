@@ -174,6 +174,9 @@ export async function costSummary(
       kwh: 0,
       minor: 0,
     };
+    // Watts and hours as on the latest day in range (they may change over it).
+    row.watts = e.watts;
+    row.hours_per_day = e.hours_per_day;
     row.kwh += e.kwh;
     row.minor += e.minor ?? 0;
     perEquipment.set(e.equipment_id, row);

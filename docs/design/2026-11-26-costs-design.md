@@ -127,13 +127,16 @@ logs uses of it, month by month. A bottle never logged stays 89 zł of spending 
   there that day. Containers with no price give uses with no cost.
 
 ### Equipment
-- **Electricity**: for each day the equipment is in use (`in_use_since` .. `retired_at`), `power = fixed` and
+- **Electricity**: for each day the equipment is in use (from `in_use_since`, skipping days it was retired), `power = fixed` and
   watts and hours set: kWh = watts × hours ÷ 1000; cost = kWh × the kWh price **on that day**. Split evenly
   across `equipment_serves`; a system/vessel share goes on to the plants placed there that day. No serves:
   the room. `power = none`: nothing. `metered`: the hook (today: treated like `none`, with a note). Missing
   watts or hours: nothing, and the Costs page lists it as "not counted: watts missing".
 - **Equipment purchases**: a line linked to equipment is that equipment's price. It counts in spending and
   on the room's money card, **not** on plants (no depreciation; see non-goals). The equipment page shows it.
+- **Periods**: `equipment_period` keeps a copy of power, watts, hours, serves and retired/in use at every change,
+  and each past day uses the period it fell in. Changing a light, moving what it serves, or retiring and
+  restoring it never rewrites past days.
 - Equipment that moved rooms: all its energy counts on its **current** room (moves are rare; the old room's
   history isn't recomputed). Builder may do better if it's cheap.
 

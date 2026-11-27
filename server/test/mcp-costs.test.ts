@@ -89,6 +89,52 @@ describe("MCP costs", () => {
     expect(rows.every((r) => r.actorType === "assistant" && r.actorId === key.id)).toBe(true);
   });
 
+  it("removing lines or a price asks the grower first", async () => {
+    const pl = await plant({ type: "site", id: (await tote(roomId)).sites[0]!.id });
+    await okCall("set_price", { type: "plant", id: pl.id, amount_minor: 700 });
+    const p = await okCall("add_purchase", {
+      bought_on: "2026-11-14",
+      shop: "Shop",
+      lines: [
+        { what: "Perlite", amount_minor: 1000 },
+        { what: "Pots", amount_minor: 500 },
+      ],
+    });
+    const keepOne = { purchase_id: p.id, lines: [{ id: p.lines[0].id }] };
+    expect(await call("update_purchase", keepOne)).toMatchObject({
+      isError: true,
+      text: expect.stringContaining("can only be done in the app"),
+    });
+    expect(await call("set_price", { type: "plant", id: pl.id, amount_minor: null })).toMatchObject({
+      isError: true,
+      text: expect.stringContaining("can only be done in the app"),
+    });
+    expect((await okCall("get_purchase", { purchase_id: p.id })).lines).toHaveLength(2);
+    expect((await get(`/api/prices/plant/${pl.id}`)).price).not.toBeNull();
+    // Keeping every line or adding one never asks.
+    expect(
+      (
+        await okCall("update_purchase", {
+          purchase_id: p.id,
+          lines: [...p.lines.map((l: { id: string }) => ({ id: l.id })), { what: "Tags", amount_minor: 100 }],
+        })
+      ).lines,
+    ).toHaveLength(3);
+
+    const prompts: string[] = [];
+    const y = await yesClient(prompts);
+    try {
+      expect((await okCall("update_purchase", keepOne, y)).lines).toHaveLength(1);
+      expect(await okCall("set_price", { type: "plant", id: pl.id, amount_minor: null }, y)).toEqual({ line: null });
+    } finally {
+      await y.close();
+    }
+    expect(prompts[0]).toBe("Remove 2 lines “Pots”, “Tags” from the purchase “Shop”? This can't be undone.");
+    expect(prompts[1]).toMatch(
+      /^Remove the price of this plant \(.*7.*\)\? Its purchase goes too\. This can't be undone\.$/,
+    );
+  });
+
   it("set_price prices a plant and set_harvest_value / log_harvest value_minor", async () => {
     const pl = await plant({ type: "site", id: (await tote(roomId)).sites[0]!.id });
     const priced = await okCall("set_price", { type: "plant", id: pl.id, amount_minor: 1500, bought_on: "2026-11-10" });

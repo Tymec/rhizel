@@ -13,6 +13,7 @@ import type { Executor } from "../db/client.js";
 import {
   energyPrice,
   equipment,
+  equipmentPeriod,
   equipmentServes,
   product,
   productContainer,
@@ -127,23 +128,81 @@ export type EquipmentRow = {
   retiredAt: Date | null;
 };
 
+/** What an equipment ran on from `startsAt` until its next period (see `equipment_period`). */
+export type PeriodRow = {
+  equipmentId: string;
+  startsAt: Date;
+  active: boolean;
+  power: string;
+  watts: number | null;
+  hoursPerDay: number | null;
+  serves: Landing[];
+};
+
+/** A period with the local day it starts on. */
+type DayPeriod = Omit<PeriodRow, "startsAt"> & { from: string };
+
+/**
+ * An equipment's periods by local start day, oldest first; the latest change on a day wins that whole day. With no
+ * periods (rows made outside the app's services), its current settings make one, ending on its retired day.
+ */
+function dayPeriods(e: EquipmentRow, periods: PeriodRow[], serves: Landing[], tz: string): DayPeriod[] {
+  const own = periods.filter((p) => p.equipmentId === e.id).sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime());
+  const list: PeriodRow[] = own.length
+    ? own
+    : [
+        {
+          equipmentId: e.id,
+          startsAt: new Date(0),
+          active: true,
+          power: e.power,
+          watts: e.watts,
+          hoursPerDay: e.hoursPerDay,
+          serves,
+        },
+        ...(e.retiredAt
+          ? [
+              {
+                equipmentId: e.id,
+                startsAt: e.retiredAt,
+                active: false,
+                power: e.power,
+                watts: e.watts,
+                hoursPerDay: e.hoursPerDay,
+                serves,
+              },
+            ]
+          : []),
+      ];
+  const out: DayPeriod[] = [];
+  for (const { startsAt, ...p } of list) {
+    const from = dayIn(tz, startsAt);
+    if (out.length && out[out.length - 1]!.from === from) out.pop();
+    out.push({ ...p, from });
+  }
+  return out;
+}
+
+/** The period a day falls in; days before the first period use the first. */
+function periodOn(list: DayPeriod[], day: string): DayPeriod {
+  let best = list[0]!;
+  for (const p of list) if (p.from <= day) best = p;
+  return best;
+}
+
 /**
  * The kWh an equipment uses on a day it is in use; null when it can't be known. The one place `metered` will
  * plug in (smart plugs): today it gives the estimate for `fixed` only.
  */
-export function energyFor(e: EquipmentRow, _day: string): number | null {
-  if (e.power !== "fixed" || e.watts == null || e.hoursPerDay == null) return null;
-  return (e.watts * e.hoursPerDay) / 1000;
+export function energyFor(p: Pick<PeriodRow, "power" | "watts" | "hoursPerDay">, _day: string): number | null {
+  if (p.power !== "fixed" || p.watts == null || p.hoursPerDay == null) return null;
+  return (p.watts * p.hoursPerDay) / 1000;
 }
 
-/** The days in `range` an equipment is in use: from `in_use_since`, before its retired day, never after today. */
-export function inUseDays(e: EquipmentRow, range: Range, today: string, tz: string): string[] {
+/** The days in `range` an equipment may be in use: from `in_use_since`, never after today. */
+export function inUseDays(e: EquipmentRow, range: Range, today: string): string[] {
   const from = range.from && range.from > e.inUseSince ? range.from : e.inUseSince;
-  let to = range.to < today ? range.to : today;
-  if (e.retiredAt) {
-    const last = addDays(dayIn(tz, e.retiredAt), -1);
-    if (last < to) to = last;
-  }
+  const to = range.to < today ? range.to : today;
   const out: string[] = [];
   for (let d = from; d <= to; d = addDays(d, 1)) out.push(d);
   return out;
@@ -159,10 +218,19 @@ export type EnergyDay = {
   kwh: number;
   /** Null when no kWh price was in force that day. */
   minor: number | null;
+  /** What the equipment served that day. */
+  serves: Landing[];
 };
 
+/**
+ * Electricity per equipment per in-use day, each day worked out from the period it fell in (so changing watts,
+ * hours or serves, or retiring and restoring, never rewrites the past). `serves` is the current serves, used only
+ * for equipment with no periods.
+ */
 export function energyRows(
   equipments: EquipmentRow[],
+  periods: PeriodRow[],
+  serves: Map<string, Landing[]>,
   prices: { from_on: string; per_kwh: number }[],
   range: Range,
   today: string,
@@ -170,19 +238,23 @@ export function energyRows(
 ): EnergyDay[] {
   const out: EnergyDay[] = [];
   for (const e of equipments) {
-    for (const day of inUseDays(e, range, today, tz)) {
-      const kwh = energyFor(e, day);
+    const list = dayPeriods(e, periods, serves.get(e.id) ?? [], tz);
+    for (const day of inUseDays(e, range, today)) {
+      const p = periodOn(list, day);
+      if (!p.active) continue;
+      const kwh = energyFor(p, day);
       if (kwh === null) continue;
       const price = priceOn(prices, day);
       out.push({
         equipment_id: e.id,
         name: e.name,
         room_id: e.locationId,
-        watts: e.watts ?? 0,
-        hours_per_day: e.hoursPerDay ?? 0,
+        watts: p.watts ?? 0,
+        hours_per_day: p.hoursPerDay ?? 0,
         day,
         kwh,
         minor: price ? kwh * price.per_kwh * 100 : null,
+        serves: p.serves,
       });
     }
   }
@@ -190,17 +262,16 @@ export function energyRows(
 }
 
 /**
- * A day's energy split evenly over what the equipment serves now; serving nothing, on its room. A plant it
+ * A day's energy split evenly over what the equipment served that day; serving nothing, on its room. A plant it
  * serves directly that isn't alive at noon (not yet acquired, or ended) leaves its share on the room.
  */
-export function energyCosts(occ: Occupancy, rows: EnergyDay[], serves: Map<string, Landing[]>): Cost[] {
+export function energyCosts(occ: Occupancy, rows: EnergyDay[]): Cost[] {
   return rows.flatMap((r) => {
     const room: Landing = { type: "room", id: r.room_id };
-    const targets = serves.get(r.equipment_id) ?? [];
     const lands: Landing[] =
-      targets.length === 0
+      r.serves.length === 0
         ? [room]
-        : targets.map((x) => (x.type === "plant" && x.id && !occ.aliveAt(x.id, r.day) ? room : x));
+        : r.serves.map((x) => (x.type === "plant" && x.id && !occ.aliveAt(x.id, r.day) ? room : x));
     return lands.map((first) => ({
       day: r.day,
       minor: (r.minor ?? 0) / lands.length,
@@ -342,14 +413,22 @@ export function useCosts(occ: Occupancy, tz: string, uses: UseRow[]): Cost[] {
   });
 }
 
+/** Seeds a batch used from its packet: what it took, or what it sowed when that is more (linked later, approximate). */
+const seedsUsed = (b: BatchRow) => Math.max(b.packetTaken, b.sownCount);
+
 /**
- * Seeds a packet started with: exact, what's left plus what its batches took; approximate, what it came with;
- * unknown, nothing to price a seed by.
+ * Seeds to price a packet's seed by: exact, what's left plus what its batches took; approximate, what it came with;
+ * unknown, nothing. Never fewer than its batches used, so a packet never charges more than it cost (a batch linked
+ * later, or an approximate packet sown past its count).
  */
 export function packetStartedWith(p: PacketRow, allBatches: BatchRow[]): number | null {
   if (p.countKind === "unknown" || p.count === null) return null;
-  if (p.countKind !== "exact") return p.count;
-  return p.count + allBatches.reduce((a, b) => a + (b.packetId === p.id ? b.packetTaken : 0), 0);
+  const own = allBatches.filter((b) => b.packetId === p.id);
+  const started = p.countKind === "exact" ? p.count + own.reduce((a, b) => a + b.packetTaken, 0) : p.count;
+  return Math.max(
+    started,
+    own.reduce((a, b) => a + seedsUsed(b), 0),
+  );
 }
 
 /** Each batch sown in range from a priced packet: seeds sown x price per seed, on the batch, on its sowing day. */
@@ -370,7 +449,7 @@ export function seedCosts(
     return [
       {
         day: b.sownAt,
-        minor: (l.amountMinor / seeds) * (b.packetTaken > 0 ? b.packetTaken : b.sownCount),
+        minor: (l.amountMinor / seeds) * seedsUsed(b),
         source: "seeds",
         part: "seeds",
         kind: kindOf(l),
@@ -385,6 +464,37 @@ export function seedCosts(
 // ------------------------------------------------------------------------------- loaders
 
 const inRange = (r: Range, d: string) => (r.from === null || d >= r.from) && d <= r.to;
+
+/** Every equipment's current serves. */
+async function loadServes(db: Executor): Promise<Map<string, Landing[]>> {
+  const rows = await db
+    .select({
+      equipmentId: equipmentServes.equipmentId,
+      type: equipmentServes.targetType,
+      id: equipmentServes.targetId,
+    })
+    .from(equipmentServes);
+  const out = new Map<string, Landing[]>();
+  for (const s of rows) {
+    const list = out.get(s.equipmentId) ?? [];
+    list.push({ type: s.type, id: s.id } as Landing);
+    out.set(s.equipmentId, list);
+  }
+  return out;
+}
+
+async function loadPeriods(db: Executor): Promise<PeriodRow[]> {
+  const rows = await db.select().from(equipmentPeriod);
+  return rows.map((r) => ({
+    equipmentId: r.equipmentId,
+    startsAt: r.startsAt,
+    active: r.active,
+    power: r.power,
+    watts: r.watts,
+    hoursPerDay: r.hoursPerDay,
+    serves: r.serves as Landing[],
+  }));
+}
 
 async function loadEquipment(db: Executor): Promise<EquipmentRow[]> {
   return db
@@ -433,7 +543,7 @@ export async function costsIn(
   // Uses loaded with a day of slack either side (any zone); their local day is filtered exactly below.
   const usesFrom = range.from === null ? undefined : noonIn(tz, range.from).getTime() - 36 * 3_600_000;
   const usesTo = noonIn(tz, range.to).getTime() + 36 * 3_600_000;
-  const [occ, rangeLines, packetLineRows, shares, usesRaw, packets, batches, equipments, serves, prices] =
+  const [occ, rangeLines, packetLineRows, shares, usesRaw, packets, batches, equipments, servesOf, prices, periods] =
     await Promise.all([
       loadOccupancy(db, tz),
       db
@@ -495,26 +605,15 @@ export async function costsIn(
         })
         .from(seedBatch),
       loadEquipment(db),
-      db
-        .select({
-          equipmentId: equipmentServes.equipmentId,
-          type: equipmentServes.targetType,
-          id: equipmentServes.targetId,
-        })
-        .from(equipmentServes),
+      loadServes(db),
       db.select({ from_on: energyPrice.fromOn, per_kwh: energyPrice.perKwh }).from(energyPrice),
+      loadPeriods(db),
     ]);
 
   const lineById = new Map(rangeLines.map((l) => [l.id, l]));
   const packetLines = new Map(packetLineRows.map((l) => [l.linkId!, l]));
   // A left join gives a line of nulls for an untracked container.
   const uses: UseRow[] = usesRaw.map((u) => ({ ...u, line: u.line?.id ? (u.line as LineRow) : null }));
-  const servesOf = new Map<string, Landing[]>();
-  for (const s of serves) {
-    const list = servesOf.get(s.equipmentId) ?? [];
-    list.push({ type: s.type, id: s.id } as Landing);
-    servesOf.set(s.equipmentId, list);
-  }
   const costs: Cost[] = [
     ...shareCosts(occ, lineById, shares),
     ...linkCosts(occ, rangeLines, new Map(equipments.map((e) => [e.id, e.locationId]))),
@@ -526,18 +625,20 @@ export async function costsIn(
       new Map(packets.map((p) => [p.id, p])),
       packetLines,
     ),
-    ...energyCosts(occ, energyRows(equipments, prices, range, today, tz), servesOf),
+    ...energyCosts(occ, energyRows(equipments, periods, servesOf, prices, range, today, tz)),
   ];
   return { occ, costs: costs.filter((c) => inRange(range, c.day)) };
 }
 
 /** Electricity per equipment per day in the range (countable equipment only). */
 export async function energyDays(db: Executor, tz: string, range: Range, now = new Date()): Promise<EnergyDay[]> {
-  const [equipments, prices] = await Promise.all([
+  const [equipments, periods, serves, prices] = await Promise.all([
     loadEquipment(db),
+    loadPeriods(db),
+    loadServes(db),
     db.select({ from_on: energyPrice.fromOn, per_kwh: energyPrice.perKwh }).from(energyPrice),
   ]);
-  return energyRows(equipments, prices, range, todayIn(tz, now), tz);
+  return energyRows(equipments, periods, serves, prices, range, todayIn(tz, now), tz);
 }
 
 export type NotCounted = {

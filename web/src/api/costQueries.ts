@@ -43,7 +43,7 @@ const ck = {
  * Any money change can move the totals, the timelines' costs and the value shown on harvests (the timelines and
  * harvests live under ["plants"], ["systems"] and ["vessels"]).
  */
-function invalidateMoney(qc: QueryClient) {
+export function invalidateMoney(qc: QueryClient) {
   for (const k of ["costs", "plants", "systems", "vessels"]) void qc.invalidateQueries({ queryKey: [k] });
 }
 

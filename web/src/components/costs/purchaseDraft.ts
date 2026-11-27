@@ -109,12 +109,12 @@ export const draftFromView = (v: PurchaseView): Draft => ({
   lines: v.lines.map(lineFromView),
 });
 
-/** "", "2", "1,5" → a number; junk → NaN (the split then fails). An empty box counts as 0. */
+/** "", "2", "1,5" → a number (up to 4 decimal places, what the server keeps); junk → NaN (the split then fails). An empty box counts as 0. */
 const typedNumber = (mode: SplitMode, s: string): number => {
   if (s.trim() === "") return 0;
   if (mode === "amount") return parseMoney(s, browserLocale()) ?? Number.NaN;
   const t = s.trim().replace(",", ".");
-  return /^\d+(\.\d+)?$/.test(t) ? Number(t) : Number.NaN;
+  return /^\d+(\.\d{1,4})?$/.test(t) ? Number(t) : Number.NaN;
 };
 
 const quantityOf = (s: string) => (/^\d+$/.test(s.trim()) ? Number(s.trim()) : Number.NaN);

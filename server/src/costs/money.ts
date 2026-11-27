@@ -1,4 +1,4 @@
-import { currencyForLocale } from "@rhizel/shared";
+import { currencyForLocale, formatMinor } from "@rhizel/shared";
 import type { Config } from "../config.js";
 import type { Executor } from "../db/client.js";
 import { getSettings } from "../settings/service.js";
@@ -55,7 +55,7 @@ export async function moneyFormatter(db: Executor, config: Config, locale?: stri
 
 /** "9,13 zł" in the given locale. */
 export function formatMoney(minor: number, currency: string, locale: string): string {
-  return new Intl.NumberFormat(locale, { style: "currency", currency }).format(minor / 100);
+  return formatMinor(minor, currency, locale);
 }
 
 /** A first `Accept-Language` tag the runtime knows; undefined when none. */

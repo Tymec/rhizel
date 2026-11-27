@@ -9,6 +9,7 @@ import {
   CostRangeQuery,
   CustomRangeError,
   currencyForLocale,
+  formatMinor,
   lineKind,
   MarketPriceInputSchema,
   PriceInputSchema,
@@ -156,6 +157,14 @@ describe("badge lines", () => {
   });
 });
 
+describe("formatMinor", () => {
+  it("writes hundredths, and keeps them for a currency with no decimals", () => {
+    expect(formatMinor(18640, "PLN", "pl-PL")).toMatch(/^186,40\s?zł$/);
+    expect(formatMinor(1050, "JPY", "en-US")).toBe("¥10.5");
+    expect(formatMinor(100000, "JPY", "en-US")).toBe("¥1,000");
+  });
+});
+
 describe("currencyForLocale", () => {
   it("maps regions", () => {
     expect(currencyForLocale("pl-PL")).toBe("PLN");
@@ -227,6 +236,17 @@ describe("PurchasePatchSchema", () => {
     expect(PurchaseLineInputSchema.safeParse(line(1e9)).success).toBe(true);
     expect(PurchaseLineInputSchema.safeParse(line(1e9 + 1)).success).toBe(false);
     expect(PriceInputSchema.safeParse({ amount_minor: 100_000_001 }).success).toBe(false);
+  });
+
+  it("split weights take at most 4 decimal places (what the database keeps)", () => {
+    const line = (typed: number) => ({
+      what: "Pots",
+      amount_minor: 100,
+      split: { mode: "percent", targets: [{ type: "plant", id, typed }] },
+    });
+    expect(PurchaseLineInputSchema.safeParse(line(33.3333)).success).toBe(true);
+    expect(PurchaseLineInputSchema.safeParse(line(123456789.1234)).success).toBe(true);
+    expect(PurchaseLineInputSchema.safeParse(line(33.33333)).success).toBe(false);
   });
 });
 

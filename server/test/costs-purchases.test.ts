@@ -493,6 +493,36 @@ describe("price fields", () => {
     });
   });
 
+  it("a price sharing its purchase with other lines can't move that purchase's day or shop", async () => {
+    const pk = await packet();
+    const p = await ok(
+      "POST",
+      "/api/purchases",
+      {
+        bought_on: "2026-10-01",
+        shop: "Garden centre",
+        lines: [
+          { what: "Seeds", amount_minor: 500, link: { type: "packet", id: pk } },
+          { what: "Soil", amount_minor: 900 },
+        ],
+      },
+      201,
+    );
+    const moved = await api("PUT", `/api/prices/packet/${pk}`, { amount_minor: 500, bought_on: "2026-10-05" });
+    expect(moved.statusCode).toBe(409);
+    expect(moved.json().error.message).toMatch(/other lines/);
+    expect((await api("PUT", `/api/prices/packet/${pk}`, { amount_minor: 500, shop: "Other" })).statusCode).toBe(409);
+    // The amount alone, or the same day and shop, still saves.
+    expect(
+      (await ok("PUT", `/api/prices/packet/${pk}`, { amount_minor: 600, bought_on: "2026-10-01" })).line.amount_minor,
+    ).toBe(600);
+    expect(await ok("GET", `/api/purchases/${p.id}`)).toMatchObject({
+      bought_on: "2026-10-01",
+      shop: "Garden centre",
+      total_minor: 1500,
+    });
+  });
+
   it("defaults the day from the thing", async () => {
     const e = await equip();
     await ok("PATCH", `/api/equipment/${e}`, { in_use_since: "2026-03-03" });

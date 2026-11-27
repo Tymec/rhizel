@@ -1,4 +1,4 @@
-import { currencyForLocale } from "@rhizel/shared";
+import { currencyForLocale, formatMinor } from "@rhizel/shared";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { usePatchSettings, useSettings } from "./api/careQueries";
@@ -33,7 +33,7 @@ export function useShownCurrency(): string {
 
 /** 18640, "PLN" → "186,40 zł" in a Polish locale. Intl uses no-break spaces; they are fine on screen. */
 export function formatMoney(minor: number, currency: string, locale?: string): string {
-  return new Intl.NumberFormat(locale ?? browserLocale(), { style: "currency", currency }).format(minor / 100);
+  return formatMinor(minor, currency, locale ?? browserLocale());
 }
 
 const decimalOf = (locale: string): string => {

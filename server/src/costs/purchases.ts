@@ -709,7 +709,13 @@ export async function priceOf(
   return r ? { amount_minor: r.amount, purchase_id: r.purchaseId, bought_on: r.boughtOn } : null;
 }
 
-/** The one price of a packet, equipment or plant: sets it, edits it, or (null) removes it. */
+export const PRICE_ON_RECEIPT =
+  "This price is on a purchase with other lines: change its day or shop on the purchase, not here.";
+
+/**
+ * The one price of a packet, equipment or plant: sets it, edits it, or (null) removes it. A new day or shop for a
+ * price that shares its purchase with other lines is a 409 (it would move them too).
+ */
 export async function setPrice(
   db: Db,
   link: PriceLink,
@@ -740,11 +746,18 @@ export async function setPrice(
       const shop = input.shop !== undefined ? input.shop || null : p!.shop;
       if (input.bought_on && input.bought_on !== p!.boughtOn) changes.bought_on = [p!.boughtOn, input.bought_on];
       if (shop !== p!.shop) changes.shop = [p!.shop, shop];
-      if (changes.bought_on || changes.shop)
+      if (changes.bought_on || changes.shop) {
+        // The day and shop belong to the whole receipt: one price can't move its other lines.
+        const [{ n } = { n: 0 }] = await tx
+          .select({ n: sql<number>`count(*)::int` })
+          .from(purchaseLine)
+          .where(eq(purchaseLine.purchaseId, p!.id));
+        if (n > 1) throw new ConflictError(PRICE_ON_RECEIPT);
         await tx
           .update(purchase)
           .set({ boughtOn: input.bought_on ?? p!.boughtOn, shop })
           .where(eq(purchase.id, p!.id));
+      }
       if (Object.keys(changes).length) {
         const [fresh] = await tx.select().from(purchase).where(eq(purchase.id, p!.id));
         await record(tx, { action: "purchase.update", ...(await labelled(tx, fresh!)), data: { changes } });

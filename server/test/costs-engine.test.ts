@@ -8,6 +8,7 @@ import {
   batchCount,
   energyPrice,
   equipment,
+  equipmentPeriod,
   equipmentServes,
   placement,
   plant,
@@ -664,6 +665,102 @@ describe("back-dated changes and batches", () => {
     const later = await share(22);
     expect(later.map((x) => x.final)).toEqual([{ type: "batch", id: b!.id }]);
     expect(later[0]!.via_batch).toBe(b!.id);
+  });
+});
+
+describe("equipment periods", () => {
+  const period = (equipmentId: string, local: string, v: Partial<typeof equipmentPeriod.$inferInsert>) =>
+    t.db.insert(equipmentPeriod).values({
+      equipmentId,
+      startsAt: at(local),
+      active: true,
+      power: "fixed",
+      watts: 10,
+      hoursPerDay: 10,
+      serves: [],
+      ...v,
+    });
+
+  it("each day uses its period: retired days cost nothing, a restore starts again, old days keep old watts", async () => {
+    // Current settings say 50 W serving tote B; the periods say what it really ran on.
+    const lamp = await addEquipment({ name: "Period lamp", watts: 50, hoursPerDay: 10 }, [
+      { type: "system", id: toteB.id },
+    ]);
+    await period(lamp, "2026-10-01T09:00", { serves: [{ type: "system", id: toteA.id }] });
+    await period(lamp, "2026-11-05T10:00", { active: false });
+    await period(lamp, "2026-11-20T10:00", { watts: 50, serves: [{ type: "system", id: toteB.id }] });
+    const got = (await attribute(t.db, TZ, RANGE, NOW)).filter((x) => x.ref.equipment_id === lamp);
+    const days = [...new Set(got.map((x) => x.day))];
+    // Retired on the 5th: days 5-19 cost nothing.
+    expect(days).toEqual([1, 2, 3, 4, 20, 21, 22, 23, 24, 25, 26].map(day));
+    const early = got.filter((x) => x.day < day(5));
+    expect(early.every((x) => x.first.id === toteA.id)).toBe(true);
+    expect(sum(early)).toBeCloseTo(4 * 0.1 * 1.1 * 100, 6);
+    const late = got.filter((x) => x.day >= day(20));
+    expect(late.every((x) => x.first.id === toteB.id)).toBe(true);
+    expect(sum(late)).toBeCloseTo(7 * 0.5 * 1.1 * 100, 6);
+    const rows = (await energyDays(t.db, TZ, RANGE, NOW)).filter((r) => r.equipment_id === lamp);
+    expect(rows[0]).toMatchObject({ watts: 10, day: day(1) });
+    expect(rows.at(-1)).toMatchObject({ watts: 50, day: day(26) });
+  });
+
+  it("the latest change on a day wins that day; days before the first period use it", async () => {
+    const fan = await addEquipment({ name: "Period fan", watts: 99, hoursPerDay: 1 });
+    await period(fan, "2026-11-10T08:00", { watts: 20 });
+    await period(fan, "2026-11-12T08:00", { active: false });
+    await period(fan, "2026-11-12T20:00", { watts: 30 });
+    const rows = (await energyDays(t.db, TZ, RANGE, NOW)).filter((r) => r.equipment_id === fan);
+    expect(rows).toHaveLength(26);
+    expect(rows.find((r) => r.day === day(1))!.watts).toBe(20);
+    expect(rows.find((r) => r.day === day(11))!.watts).toBe(20);
+    expect(rows.find((r) => r.day === day(12))!.watts).toBe(30);
+  });
+});
+
+describe("packet overruns", () => {
+  const batch = async (packetId: string, sownCount: number, packetTaken: number) => {
+    const tray = await vessel(roomId);
+    const [b] = await t.db
+      .insert(seedBatch)
+      .values({ vesselId: tray.id, speciesId: "capsicum-annuum", sownAt: day(3), sownCount, packetId, packetTaken })
+      .returning();
+    return b!.id;
+  };
+  const seedsOf = async (ids: string[]) =>
+    (await attribute(t.db, TZ, RANGE, NOW)).filter((x) => x.source === "seeds" && ids.includes(x.ref.batch_id!));
+
+  it("a batch linked later never makes an exact packet charge more than it cost", async () => {
+    const [pk] = await t.db
+      .insert(seedPacket)
+      .values({ speciesId: "capsicum-annuum", countKind: "exact", count: 0 })
+      .returning();
+    await addLine(day(1), { amountMinor: 1000, linkType: "packet", linkId: pk!.id });
+    const a = await batch(pk!.id, 10, 10);
+    const b = await batch(pk!.id, 10, 0);
+    const got = await seedsOf([a, b]);
+    expect(sum(got)).toBeCloseTo(1000, 9);
+    expect(sum(got.filter((x) => x.ref.batch_id === b))).toBeCloseTo(500, 9);
+  });
+
+  it("a linked-later batch whose count rose is charged for every seed it sowed", async () => {
+    const [pk] = await t.db
+      .insert(seedPacket)
+      .values({ speciesId: "capsicum-annuum", countKind: "exact", count: 8 })
+      .returning();
+    await addLine(day(1), { amountMinor: 1000, linkType: "packet", linkId: pk!.id });
+    const b = await batch(pk!.id, 12, 2);
+    // Started with 8 + 2 = 10 seeds, but the batch sowed 12: priced per 12.
+    expect(sum(await seedsOf([b]))).toBeCloseTo(1000, 9);
+  });
+
+  it("an approximate packet sown past its count charges at most its price", async () => {
+    const [pk] = await t.db
+      .insert(seedPacket)
+      .values({ speciesId: "capsicum-annuum", countKind: "approx", count: 20 })
+      .returning();
+    await addLine(day(1), { amountMinor: 1000, linkType: "packet", linkId: pk!.id });
+    const got = await seedsOf([await batch(pk!.id, 15, 0), await batch(pk!.id, 15, 0)]);
+    expect(sum(got)).toBeCloseTo(1000, 9);
   });
 });
 

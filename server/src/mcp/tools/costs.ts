@@ -16,14 +16,15 @@ import {
 import { z } from "zod";
 import { moneyFormatter } from "../../costs/money.js";
 import { listEnergyPrices, listMarketPrices, setEnergyPrice, setMarketPrice } from "../../costs/prices.js";
-import { createPurchase, getPurchase, listPurchases, patchPurchase, setPrice } from "../../costs/purchases.js";
+import { createPurchase, getPurchase, listPurchases, patchPurchase, priceOf, setPrice } from "../../costs/purchases.js";
 import { scopeMoney } from "../../costs/scope.js";
 import { costSummary } from "../../costs/summary.js";
 import { invalid } from "../../errors.js";
 import { patchHarvest } from "../../plants/logs.js";
 import { timezoneFor } from "../../settings/service.js";
 import type { McpDeps } from "../server.js";
-import { run } from "./result.js";
+import { confirmWithGrower, type Extra, NO_FORMS, NOT_CONFIRMED } from "./confirmed.js";
+import { refuse, run } from "./result.js";
 
 const READ = { readOnlyHint: true, openWorldHint: false } as const;
 const WRITE = { readOnlyHint: false, destructiveHint: false, openWorldHint: false } as const;
@@ -36,6 +37,11 @@ export function registerCostsTools(server: McpServer, { db, config }: McpDeps): 
   const today = async () => todayIn(await timezoneFor(db, config));
   /** Formats minor amounts like the app; MCP has no Accept-Language, so the process locale. */
   const money = () => moneyFormatter(db, config);
+  /** Asks the grower before a write that removes something; null means go ahead. */
+  const askFirst = async (extra: Extra, message: string) => {
+    const yes = await confirmWithGrower(server, extra, message);
+    return yes === "no_forms" ? refuse(NO_FORMS) : yes ? null : refuse(NOT_CONFIRMED);
+  };
 
   server.registerTool(
     "get_costs",
@@ -179,24 +185,58 @@ export function registerCostsTools(server: McpServer, { db, config }: McpDeps): 
     "update_purchase",
     {
       title: "Update purchase",
-      description: `Change a purchase. When lines is given it replaces all the lines: a line sent with its id is kept, and any field it leaves out (what, amount_minor, quantity, link, split) stays as it was (null clears link or split); a line without an id is new and needs what and amount_minor; lines left out are removed. A line whose bottles are already open can't be removed or relinked, nor its quantity go below them. bought_on can't be after today. ${MONEY}`,
+      description: `Change a purchase. When lines is given it replaces all the lines: a line sent with its id is kept, and any field it leaves out (what, amount_minor, quantity, link, split) stays as it was (null clears link or split); a line without an id is new and needs what and amount_minor; lines left out are removed (the grower is asked first; you can't confirm for them). A line whose bottles are already open can't be removed or relinked, nor its quantity go below them. bought_on can't be after today. ${MONEY}`,
       inputSchema: { purchase_id: z.uuid(), ...PurchasePatchSchema.shape },
       annotations: WRITE,
     },
-    ({ purchase_id, ...patch }) =>
-      run(async () => patchPurchase(db, purchase_id, PurchasePatchSchema.parse(patch), await today())),
+    ({ purchase_id, ...args }, extra) =>
+      run(async () => {
+        const patch = PurchasePatchSchema.parse(args);
+        if (patch.lines) {
+          const kept = new Set(patch.lines.flatMap((l) => (l.id ? [l.id] : [])));
+          const p = await getPurchase(db, purchase_id);
+          const gone = p.lines.filter((l) => !kept.has(l.id)).map((l) => `“${l.what}”`);
+          if (gone.length) {
+            const label = p.shop ?? p.bought_on;
+            const no = await askFirst(
+              extra,
+              `Remove ${gone.length === 1 ? "the line" : `${gone.length} lines`} ${gone.join(", ")} from the purchase “${label}”? This can't be undone.`,
+            );
+            if (no) return no;
+          }
+        }
+        return patchPurchase(db, purchase_id, patch, await today());
+      }),
   );
 
   server.registerTool(
     "set_price",
     {
       title: "Set what a thing cost",
-      description: `What a packet, a piece of equipment or a plant cost. amount_minor null removes the price. bought_on (not after today) defaults to the packet's bought day, the equipment's in-use day or the plant's acquired day, else today. ${MONEY}`,
+      description: `What a packet, a piece of equipment or a plant cost. amount_minor null removes the price (the grower is asked first; you can't confirm for them; a purchase left with no lines goes too, with its receipts). bought_on (not after today) defaults to the packet's bought day, the equipment's in-use day or the plant's acquired day, else today; a price on a purchase with other lines keeps that purchase's day and shop (change them with update_purchase). ${MONEY}`,
       inputSchema: { type: z.enum(["packet", "equipment", "plant"]), id: z.uuid(), ...PriceInputSchema.shape },
       annotations: WRITE,
     },
-    ({ type, id, ...input }) =>
-      run(async () => setPrice(db, { type, id }, PriceInputSchema.parse(input), await today(), config.photoDir)),
+    ({ type, id, ...args }, extra) =>
+      run(async () => {
+        const input = PriceInputSchema.parse(args);
+        const price = input.amount_minor === null ? await priceOf(db, { type, id }) : null;
+        if (price) {
+          const p = await getPurchase(db, price.purchase_id);
+          const also =
+            p.lines.length > 1
+              ? ""
+              : p.receipts.length
+                ? " Its purchase and receipts go too."
+                : " Its purchase goes too.";
+          const no = await askFirst(
+            extra,
+            `Remove the price of this ${type} (${(await money())(price.amount_minor)})?${also} This can't be undone.`,
+          );
+          if (no) return no;
+        }
+        return setPrice(db, { type, id }, input, await today(), config.photoDir);
+      }),
   );
 
   server.registerTool(

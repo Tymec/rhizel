@@ -960,6 +960,27 @@ export const equipmentServes = pgTable(
   ],
 );
 
+/**
+ * What an equipment's electricity was worked out from, from `starts_at` until the next period: a copy of its power,
+ * watts, hours and serves (and whether it was in use) at each change, so a change never rewrites past days.
+ */
+export const equipmentPeriod = pgTable(
+  "equipment_period",
+  {
+    id: id(),
+    equipmentId: uuid("equipment_id")
+      .notNull()
+      .references(() => equipment.id, { onDelete: "cascade" }),
+    startsAt: ts("starts_at").notNull().defaultNow(),
+    active: boolean("active").notNull(),
+    power: text("power").notNull(),
+    watts: real("watts"),
+    hoursPerDay: real("hours_per_day"),
+    serves: jsonb("serves").$type<{ type: string; id: string }[]>().notNull().default([]),
+  },
+  (t) => [index("equipment_period_equipment_idx").on(t.equipmentId, t.startsAt)],
+);
+
 export const product = pgTable(
   "product",
   {

@@ -41,7 +41,19 @@ const lineSplit = z
   .object({
     mode: z.enum(SPLIT_MODES),
     targets: z
-      .array(z.object({ type: z.enum(SHARE_TARGETS), id: z.uuid(), typed: z.number().min(0).max(1e9).optional() }))
+      .array(
+        z.object({
+          type: z.enum(SHARE_TARGETS),
+          id: z.uuid(),
+          typed: z
+            .number()
+            .min(0)
+            .max(1e9)
+            // Stored as numeric(14,4): more places would round on save and stop adding up.
+            .refine((x) => Number(x.toFixed(4)) === x, "Use at most 4 decimal places")
+            .optional(),
+        }),
+      )
       .min(1)
       .max(50),
   })
@@ -418,6 +430,21 @@ const REGION_CURRENCY: Record<string, string> = {
 };
 
 /** A sensible default currency for a browser locale; EUR when unsure. */
+/**
+ * Minor units ("186,40 zł" is 18640) → text. Amounts are always kept in hundredths, so a currency written with no
+ * decimals (JPY) shows hundredths when it has them ("¥10.5") instead of rounding them away.
+ */
+export function formatMinor(minor: number, currency: string, locale: string | undefined): string {
+  const fmt = new Intl.NumberFormat(locale, { style: "currency", currency });
+  if ((fmt.resolvedOptions().maximumFractionDigits ?? 2) >= 2) return fmt.format(minor / 100);
+  return new Intl.NumberFormat(locale, {
+    style: "currency",
+    currency,
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 2,
+  }).format(minor / 100);
+}
+
 export function currencyForLocale(locale: string): string {
   let region: string | undefined;
   try {

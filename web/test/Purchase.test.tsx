@@ -201,6 +201,29 @@ describe("Purchase sheet", () => {
     setWide(false);
   });
 
+  it("a percent with more than 4 decimal places can't be saved (wide)", async () => {
+    setWide(true);
+    const user = userEvent.setup();
+    setup("/costs?purchase=new");
+    const dlg = await screen.findByRole("dialog", { name: P.add });
+    await user.type(within(dlg).getByLabelText(P.what), "Lamp share");
+    await user.type(within(dlg).getByLabelText(P.amount), "100");
+    await user.click(within(dlg).getByRole("button", { name: P.for.targets }));
+    await user.click(within(dlg).getByRole("button", { name: P.splitsShort.percent }));
+    await pickTargets(user, ["Monstera A", "Monstera B"]);
+    await user.type(within(dlg).getByLabelText("Monstera A share"), "50,00001");
+    await user.type(within(dlg).getByLabelText("Monstera B share"), "49,99999");
+    expect(within(dlg).getByRole("button", { name: P.save })).toBeDisabled();
+    const a = within(dlg).getByLabelText("Monstera A share");
+    const b = within(dlg).getByLabelText("Monstera B share");
+    await user.clear(a);
+    await user.type(a, "50,0001");
+    await user.clear(b);
+    await user.type(b, "49,9999");
+    expect(within(dlg).getByRole("button", { name: P.save })).toBeEnabled();
+    setWide(false);
+  });
+
   it("a shelf line posts the product link and how many", async () => {
     const user = userEvent.setup();
     const { calls } = setup("/costs?purchase=new");
