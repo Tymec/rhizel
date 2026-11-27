@@ -2,6 +2,8 @@
 
 ## Coming next
 
+## 0.4.0 — 2026-11-27
+
 - Polished the whole interface on phone and desktop: 5 built-in dark & light color schemes in Settings › General, always-available Search in the desktop sidebar, single-column desktop Plants, Seeds and Shelf lists, cleaner aligned two-column detail pages (Plant, Room, System, Vessel, Product and Costs), framed steppers, required field markers, sharper empty states, and a cleaner login screen.
 - Redesigned the phone bottom bar with a central + quick-log button (moving Settings to the top bar), renamed Places to Spaces and Wishlist Got to Owned, gave wide Settings a dedicated sidebar, and switched phone Developer feedback to shake-to-capture.
 
