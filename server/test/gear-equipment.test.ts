@@ -171,6 +171,23 @@ describe("equipment", () => {
     expect(rows[2]!.serves).toEqual([{ type: "system", id: a.id }]);
   });
 
+  it("a rename of equipment that serves things adds no period", async () => {
+    const r = await room();
+    const a = await tote(r);
+    const b = await tote(r);
+    const e = await make(r, {
+      hours_per_day: 12,
+      serves: [
+        { type: "system", id: b.id },
+        { type: "system", id: a.id },
+      ],
+    });
+    await ok("PATCH", `/api/equipment/${e.id}`, { name: "Renamed" });
+    await ok("PATCH", `/api/equipment/${e.id}`, { notes: "On the left" });
+    const rows = await t.db.select().from(equipmentPeriod).where(eq(equipmentPeriod.equipmentId, e.id));
+    expect(rows).toHaveLength(1);
+  });
+
   it("a system moving rooms drops the serve and starts a period", async () => {
     const r = await room();
     const other = await room();

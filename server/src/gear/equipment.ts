@@ -275,6 +275,11 @@ export async function moveRackEquipment(tx: Executor, rackId: string, roomId: st
   );
 }
 
+const serveKey = (s: { type: string; id: string }) => `${s.type}:${s.id}`;
+/** Same set of serves, whatever the order (jsonb also reorders an object's keys, so never compare JSON text). */
+const sameServes = (a: { type: string; id: string }[], b: { type: string; id: string }[]) =>
+  a.length === b.length && a.map(serveKey).sort().join() === b.map(serveKey).sort().join();
+
 /**
  * Starts a new electricity period for each equipment whose power, watts, hours, serves or in-use state now differ
  * from its latest period (costs read past days from the period they fell in). Call after every such change.
@@ -285,7 +290,7 @@ export async function syncPeriods(tx: Executor, ids: string[]) {
     if (!row) continue;
     const serves = (await tx.select().from(equipmentServes).where(eq(equipmentServes.equipmentId, id)))
       .map((s) => ({ type: s.targetType, id: s.targetId }))
-      .sort((a, b) => `${a.type}:${a.id}`.localeCompare(`${b.type}:${b.id}`));
+      .sort((a, b) => (serveKey(a) < serveKey(b) ? -1 : 1));
     const now = {
       active: row.status !== "retired",
       power: row.power,
@@ -305,7 +310,7 @@ export async function syncPeriods(tx: Executor, ids: string[]) {
       last.power === now.power &&
       last.watts === now.watts &&
       last.hoursPerDay === now.hoursPerDay &&
-      JSON.stringify(last.serves) === JSON.stringify(now.serves);
+      sameServes(last.serves, now.serves);
     if (!same) await tx.insert(equipmentPeriod).values({ equipmentId: id, ...now });
   }
 }
@@ -364,8 +369,6 @@ async function roomName(tx: Executor, id: string, lock = false): Promise<string>
   return row.name;
 }
 
-const key = (s: Serve) => `${s.type}:${s.id}`;
-
 /**
  * Only serve targets new to this equipment are checked: ones it already has may have gone stale (a plant that died,
  * a system retired) and stay until the grower takes them off. A new room moves it: the rack clears unless one in the
@@ -383,16 +386,16 @@ export async function patchEquipment(db: Db, id: string, input: EquipmentPatch):
     const prev = (await tx.select().from(equipmentServes).where(eq(equipmentServes.equipmentId, id))).map(
       (s): Serve => ({ type: s.targetType as ServeTarget, id: s.targetId }),
     );
-    const had = new Set(prev.map(key));
+    const had = new Set(prev.map(serveKey));
     let next = input.serves ? dedupe(input.serves) : prev;
     await assertServes(
       tx,
-      next.filter((s) => !had.has(key(s))),
+      next.filter((s) => !had.has(serveKey(s))),
       roomId,
     );
     if (moved) {
       const rooms = await roomsOf(tx, next);
-      next = next.filter((s) => rooms.get(key(s)) === roomId);
+      next = next.filter((s) => rooms.get(serveKey(s)) === roomId);
     }
 
     const power = input.power ?? old.power;
@@ -436,7 +439,7 @@ export async function patchEquipment(db: Db, id: string, input: EquipmentPatch):
       .where(eq(equipment.id, id))
       .returning();
     const diff = changes(before, after, Object.keys(after) as (keyof typeof after)[]);
-    const servesChanged = [...had].sort().join() !== next.map(key).sort().join();
+    const servesChanged = [...had].sort().join() !== next.map(serveKey).sort().join();
     if (servesChanged) await writeServes(tx, id, next);
     await syncPeriods(tx, [id]);
     if (diff || servesChanged) {

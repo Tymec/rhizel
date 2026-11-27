@@ -42,6 +42,12 @@ export function registerCostsTools(server: McpServer, { db, config }: McpDeps): 
     const yes = await confirmWithGrower(server, extra, message);
     return yes === "no_forms" ? refuse(NO_FORMS) : yes ? null : refuse(NOT_CONFIRMED);
   };
+  /** What the grower was asked about: a purchase's lines and receipts. Checked again after their yes. */
+  const shapeOf = async (id: string) => {
+    const p = await getPurchase(db, id);
+    return JSON.stringify([p.lines.map((l) => [l.id, l.amount_minor]), p.receipts.map((r) => r.id)]);
+  };
+  const CHANGED = "Not done: the purchase changed while the grower was asked. Look at it again and retry.";
 
   server.registerTool(
     "get_costs",
@@ -197,12 +203,14 @@ export function registerCostsTools(server: McpServer, { db, config }: McpDeps): 
           const p = await getPurchase(db, purchase_id);
           const gone = p.lines.filter((l) => !kept.has(l.id)).map((l) => `“${l.what}”`);
           if (gone.length) {
+            const before = await shapeOf(purchase_id);
             const label = p.shop ?? p.bought_on;
             const no = await askFirst(
               extra,
               `Remove ${gone.length === 1 ? "the line" : `${gone.length} lines`} ${gone.join(", ")} from the purchase “${label}”? This can't be undone.`,
             );
             if (no) return no;
+            if ((await shapeOf(purchase_id)) !== before) return refuse(CHANGED);
           }
         }
         return patchPurchase(db, purchase_id, patch, await today());
@@ -222,6 +230,7 @@ export function registerCostsTools(server: McpServer, { db, config }: McpDeps): 
         const input = PriceInputSchema.parse(args);
         const price = input.amount_minor === null ? await priceOf(db, { type, id }) : null;
         if (price) {
+          const before = await shapeOf(price.purchase_id);
           const p = await getPurchase(db, price.purchase_id);
           const also =
             p.lines.length > 1
@@ -234,6 +243,9 @@ export function registerCostsTools(server: McpServer, { db, config }: McpDeps): 
             `Remove the price of this ${type} (${(await money())(price.amount_minor)})?${also} This can't be undone.`,
           );
           if (no) return no;
+          const now = await priceOf(db, { type, id });
+          if (now?.purchase_id !== price.purchase_id || (await shapeOf(price.purchase_id)) !== before)
+            return refuse(CHANGED);
         }
         return setPrice(db, { type, id }, input, await today(), config.photoDir);
       }),

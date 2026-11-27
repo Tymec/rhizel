@@ -135,6 +135,33 @@ describe("MCP costs", () => {
     );
   });
 
+  it("a purchase that changes while the grower is asked is left alone", async () => {
+    const p = await okCall("add_purchase", {
+      bought_on: "2026-11-14",
+      lines: [
+        { what: "Perlite", amount_minor: 1000 },
+        { what: "Pots", amount_minor: 500 },
+      ],
+    });
+    const y = await mcpClient(t, key.token, { capabilities: { capabilities: { elicitation: {} } } });
+    y.setRequestHandler(ElicitRequestSchema, async () => {
+      // The app edits the purchase while the form is open.
+      await ok("PATCH", `/api/purchases/${p.id}`, {
+        lines: [...p.lines.map((l: { id: string }) => ({ id: l.id })), { what: "Tags", amount_minor: 100 }],
+      });
+      return { action: "accept", content: { confirm: true } };
+    });
+    try {
+      expect(await call("update_purchase", { purchase_id: p.id, lines: [{ id: p.lines[0].id }] }, y)).toMatchObject({
+        isError: true,
+        text: expect.stringContaining("changed while the grower was asked"),
+      });
+    } finally {
+      await y.close();
+    }
+    expect((await okCall("get_purchase", { purchase_id: p.id })).lines).toHaveLength(3);
+  });
+
   it("set_price prices a plant and set_harvest_value / log_harvest value_minor", async () => {
     const pl = await plant({ type: "site", id: (await tote(roomId)).sites[0]!.id });
     const priced = await okCall("set_price", { type: "plant", id: pl.id, amount_minor: 1500, bought_on: "2026-11-10" });
