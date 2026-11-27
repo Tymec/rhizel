@@ -2,6 +2,8 @@
 
 ## Coming next
 
+## 0.3.1 — 2026-11-27
+
 - Settings › Money lists only the currencies in use today, the same on every device, with the common ones first (no more gold, palladium or long-gone currencies).
 
 ## 0.3.0 — 2026-11-27
