@@ -257,29 +257,31 @@ function PlantPage({ p, species }: { p: PlantView; species?: SpeciesView }) {
 
           {issueCards}
 
-          {alive && <CareTiles scope={careScope} only={primaryCare} />}
-          <div className="tiles">
-            {canHarvest && (
-              <Tile
-                icon="harvest"
-                label={strings.plant.tiles.harvest}
-                sub={total ? strings.plant.soFar(Math.round(total)) : undefined}
-                onClick={() => setSheet("harvest")}
-              />
-            )}
-            <Tile icon="note" label={strings.plant.tiles.note} onClick={() => setSheet("note")} />
-            <Tile icon="photo" label={strings.plant.tiles.photo} onClick={() => setSheet("photo")} />
-            <Tile icon="health" label={strings.plant.tiles.health} onClick={() => setSheet("health")} />
-            {alive && !display && (
-              <Tile
-                icon="stage"
-                label={strings.plant.tiles.stage}
-                sub={strings.stages[stage] ?? stage}
-                onClick={() => setSheet("stage")}
-              />
-            )}
-            {alive && <Tile icon="move" label={strings.plant.tiles.move} onClick={() => setSheet("move")} />}
-            {alive && <Tile icon="more" label={strings.plant.tiles.more} onClick={() => setSheet("more")} />}
+          <div className="stack-tight">
+            {alive && <CareTiles scope={careScope} only={primaryCare} />}
+            <div className="tiles">
+              {canHarvest && (
+                <Tile
+                  icon="harvest"
+                  label={strings.plant.tiles.harvest}
+                  sub={total ? strings.plant.soFar(Math.round(total)) : undefined}
+                  onClick={() => setSheet("harvest")}
+                />
+              )}
+              <Tile icon="note" label={strings.plant.tiles.note} onClick={() => setSheet("note")} />
+              <Tile icon="photo" label={strings.plant.tiles.photo} onClick={() => setSheet("photo")} />
+              <Tile icon="health" label={strings.plant.tiles.health} onClick={() => setSheet("health")} />
+              {alive && !display && (
+                <Tile
+                  icon="stage"
+                  label={strings.plant.tiles.stage}
+                  sub={strings.stages[stage] ?? stage}
+                  onClick={() => setSheet("stage")}
+                />
+              )}
+              {alive && <Tile icon="move" label={strings.plant.tiles.move} onClick={() => setSheet("move")} />}
+              {alive && <Tile icon="more" label={strings.plant.tiles.more} onClick={() => setSheet("more")} />}
+            </div>
           </div>
 
           {moneyCard}
