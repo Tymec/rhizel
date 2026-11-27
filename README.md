@@ -7,6 +7,7 @@
 <p align="center">
   <a href="https://github.com/Tymec/rhizel/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/Tymec/rhizel/ci.yml?branch=main&style=flat-square&label=CI&color=2f7d4f&labelColor=191d1a" alt="CI" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0-2f7d4f?style=flat-square&labelColor=191d1a" alt="License: AGPL-3.0" /></a>
+  <a href="https://rhizel.app"><img src="https://img.shields.io/badge/website-rhizel.app-2f7d4f?style=flat-square&labelColor=191d1a" alt="Website: rhizel.app" /></a>
 </p>
 
 **Rhizel** is a self-hosted web app for managing indoor plants: hydroponic systems, soil pots, water culture, and propagation. It is single-user and LAN-only, meant to run on a small `amd64` home server behind your own reverse proxy (with a VPN for remote access), with no cloud services or accounts.
