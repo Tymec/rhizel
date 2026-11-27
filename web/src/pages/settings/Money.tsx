@@ -48,7 +48,7 @@ function CurrencyCard() {
           <label htmlFor={id}>{M.currency}</label>
         </h2>
       </div>
-      <div className="kit-card kit-card-pad stack-tight">
+      <div className="kit-card costs-card stack-tight">
         <div className="field">
           <select
             id={id}
@@ -90,7 +90,7 @@ function ElectricityCard() {
           </button>
         )}
       </div>
-      <div className="kit-card kit-card-pad stack-tight">
+      <div className="kit-card costs-card stack-tight">
         {prices.error && <p className="form-error">{errorText(prices.error)}</p>}
         {now && (
           <dl className="money-now" data-testid="kwh-now">
