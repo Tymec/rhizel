@@ -21,13 +21,15 @@ function ProductRow({ p }: { p: ProductView }) {
       <span className="shelf-row-main">
         <b className="ellipsis">{p.name}</b>
         <span className="muted small ellipsis">{line}</span>
+      </span>
+      <span className="shelf-row-end">
         {!p.archived_at && p.left_pct !== null && (
           <span className="bar gear-bar" aria-hidden="true">
             <span style={{ width: `${p.left_pct}%` }} />
           </span>
         )}
+        <Icon name="forward" size={16} />
       </span>
-      <Icon name="forward" size={16} />
     </Link>
   );
 }

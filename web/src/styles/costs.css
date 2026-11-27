@@ -68,16 +68,11 @@
   letter-spacing: -0.02em;
   line-height: 1.1;
 }
-.costs-head {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-}
 .range-pill {
   align-self: flex-start;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   min-height: 40px;
   padding: 0 14px;
   border-radius: 999px;
@@ -85,7 +80,26 @@
   background: var(--surface);
   color: var(--text);
   font: inherit;
+  font-size: 14px;
   font-weight: 700;
+  cursor: pointer;
+  transition:
+    background-color 140ms var(--ease),
+    border-color 140ms var(--ease);
+}
+@media (hover: hover) {
+  .range-pill:hover {
+    background: var(--hover);
+    border-color: var(--line);
+  }
+}
+@media (min-width: 900px) {
+  .page-head-actions .range-pill {
+    align-self: auto;
+    min-height: 44px;
+    border-radius: 12px;
+    border-color: var(--line);
+  }
 }
 .costs-add {
   margin-left: auto;

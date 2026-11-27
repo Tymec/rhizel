@@ -1,6 +1,7 @@
 import type { EndStatus, PlantView, TimelineEvent } from "@rhizel/shared";
 import { useMemo, useState } from "react";
 import { Link, useParams } from "react-router";
+import { useScopeMoney } from "../api/costQueries";
 import { useHarvests, useHealthIssues, usePlant, useTimeline } from "../api/plantQueries";
 import { type SpeciesView, useSpecies, useSpeciesIcons } from "../api/queries";
 import { CareTiles, useCareLogger } from "../components/care/CareTiles";
@@ -82,6 +83,8 @@ function PlantPage({ p, species }: { p: PlantView; species?: SpeciesView }) {
   const wide = useWide();
   const careScope = useMemo(() => ({ type: "plant" as const, id: p.id }), [p.id]);
   const careLog = useCareLogger();
+  const money = useScopeMoney({ type: "plant", id: p.id });
+  const hasMoney = Boolean(money.data && (money.data.lifetime_minor > 0 || money.data.gave_back_minor > 0));
   const moneyCard = <MoneyCard variant="plant" scope={{ type: "plant", id: p.id }} species={{ id: p.species.id }} />;
 
   const openIssues = issues.data?.filter((i) => !i.resolved_at) ?? [];
@@ -158,35 +161,73 @@ function PlantPage({ p, species }: { p: PlantView; species?: SpeciesView }) {
             </div>
           </header>
           {issueCards}
-          <div className="plant-cols">
+          {hasMoney ? (
             <div className="stack">
-              {alive && (
-                <section className="stack-tight" aria-label={strings.plantCare.title}>
-                  <div className="section-h">
-                    <h2>{strings.plantCare.title}</h2>
-                  </div>
-                  <CareTiles scope={careScope} />
-                </section>
-              )}
-              {pl?.type === "site" && <WhereItSits p={p} systemId={pl.system_id} />}
-              {pl?.type === "site" && species && <PlantReadings p={p} species={species} systemId={pl.system_id} />}
-              {hasHarvests && (
-                <HarvestCard
-                  data={harvests.data!}
-                  endedAt={p.ended_at}
-                  plantId={p.id}
-                  species={p.species}
-                  compact
-                  values={false}
-                />
-              )}
-              {species && <CareTargets p={p} species={species} open={() => setSheet("targets")} />}
+              <div className="plant-cols plant-top">
+                <div className="stack">
+                  {alive && (
+                    <section className="stack-tight" aria-label={strings.plantCare.title}>
+                      <div className="section-h">
+                        <h2>{strings.plantCare.title}</h2>
+                      </div>
+                      <CareTiles scope={careScope} />
+                    </section>
+                  )}
+                  {pl?.type === "site" && <WhereItSits p={p} systemId={pl.system_id} />}
+                </div>
+                {moneyCard}
+              </div>
+              <div className="plant-cols">
+                <div className="stack">
+                  {pl?.type === "site" && species && <PlantReadings p={p} species={species} systemId={pl.system_id} />}
+                  {hasHarvests && (
+                    <HarvestCard
+                      data={harvests.data!}
+                      endedAt={p.ended_at}
+                      plantId={p.id}
+                      species={p.species}
+                      compact
+                      values={false}
+                    />
+                  )}
+                  {species && <CareTargets p={p} species={species} open={() => setSheet("targets")} />}
+                </div>
+                <div className="stack">
+                  <HistoryCard plantId={p.id} events={events} onOpen={setEntry} />
+                </div>
+              </div>
             </div>
-            <div className="stack">
-              {moneyCard}
-              <HistoryCard plantId={p.id} events={events} onOpen={setEntry} />
+          ) : (
+            <div className="plant-cols">
+              <div className="stack">
+                {alive && (
+                  <section className="stack-tight" aria-label={strings.plantCare.title}>
+                    <div className="section-h">
+                      <h2>{strings.plantCare.title}</h2>
+                    </div>
+                    <CareTiles scope={careScope} />
+                  </section>
+                )}
+                {pl?.type === "site" && <WhereItSits p={p} systemId={pl.system_id} />}
+                {pl?.type === "site" && species && <PlantReadings p={p} species={species} systemId={pl.system_id} />}
+                {hasHarvests && (
+                  <HarvestCard
+                    data={harvests.data!}
+                    endedAt={p.ended_at}
+                    plantId={p.id}
+                    species={p.species}
+                    compact
+                    values={false}
+                  />
+                )}
+                {species && <CareTargets p={p} species={species} open={() => setSheet("targets")} />}
+              </div>
+              <div className="stack">
+                {moneyCard}
+                <HistoryCard plantId={p.id} events={events} onOpen={setEntry} />
+              </div>
             </div>
-          </div>
+          )}
         </>
       ) : (
         <>

@@ -97,11 +97,17 @@ export function Costs() {
     <section className="page stack costs-page">
       {!wide && <TopBar backTo="/" backLabel={c.back} title={c.title} />}
       <header className="page-head">
-        <div className="page-head-main costs-head">
+        <div className="page-head-main">
           <h1>{c.title}</h1>
-          {wide && rangeButton}
         </div>
-        {addButton}
+        {wide ? (
+          <div className="page-head-actions">
+            {rangeButton}
+            {addButton}
+          </div>
+        ) : (
+          addButton
+        )}
       </header>
       {!wide && rangeButton}
       {summary.error && <p className="form-error">{errorText(summary.error)}</p>}

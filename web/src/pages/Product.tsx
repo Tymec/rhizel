@@ -217,7 +217,7 @@ export function Product() {
       )}
       {wide ? (
         <div className="stack">
-          <div className="product-grid product-row">
+          <div className="product-grid">
             <section className="stack-tight" aria-label={P.back}>
               <div className="section-h">
                 <h2>{P.back}</h2>

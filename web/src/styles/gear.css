@@ -20,7 +20,11 @@
   .gear-size-unit {
     grid-template-columns: minmax(0, 1fr) auto;
     gap: 12px;
-    align-items: end;
+    align-items: start;
+  }
+  .gear-size-unit .gear-chips {
+    min-height: 44px;
+    align-items: center;
   }
   .gear-dose-row {
     grid-template-columns: minmax(0, 1fr) auto;
@@ -39,20 +43,15 @@
 }
 .shelf-groups {
   display: grid;
-  gap: 16px;
-  align-items: start;
-}
-@media (min-width: 900px) {
-  .shelf-groups {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 20px;
-  }
+  gap: 18px;
+  max-width: 920px;
 }
 .shelf-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 14px;
+  min-height: 62px;
   padding: 11px 14px;
   color: var(--text);
   text-decoration: none;
@@ -64,11 +63,17 @@
 }
 .shelf-row-main {
   display: grid;
-  gap: 4px;
+  gap: 2px;
   flex: 1;
   min-width: 0;
 }
-.shelf-row > svg {
+.shelf-row-end {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  flex: none;
+}
+.shelf-row-end > svg {
   color: var(--muted);
   flex: none;
 }
@@ -86,7 +91,14 @@
   gap: 12px;
 }
 .gear-bar {
-  height: 4px;
+  width: 68px;
+  height: 5px;
+  border-radius: 999px;
+}
+@media (min-width: 900px) {
+  .gear-bar {
+    width: 108px;
+  }
 }
 .gear-bar-big {
   display: block;
@@ -275,11 +287,35 @@
   accent-color: var(--accent);
 }
 .gear-fold {
-  display: grid;
-  gap: 8px;
+  background: var(--surface);
+  border: 1px solid var(--edge);
+  border-radius: var(--radius);
+  overflow: hidden;
 }
 .gear-fold > summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 46px;
+  padding: 10px 14px;
   color: var(--muted);
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.gear-fold > summary::-webkit-details-marker {
+  display: none;
+}
+.gear-fold > summary > svg {
+  transition: transform 160ms var(--ease);
+}
+.gear-fold[open] > summary > svg {
+  transform: rotate(180deg);
+}
+.gear-fold-body {
+  border-top: 1px solid var(--line);
 }
 .gear-edit-actions {
   margin-top: 12px;
