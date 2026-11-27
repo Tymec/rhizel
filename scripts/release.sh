@@ -17,6 +17,8 @@
 # Exit codes: 0 ok · 1 the version is refused (not newer, or the tag exists) · 2 bad arguments ·
 #             3 a jump that needs --allow-jump · 4 anything else stopped it (git, the changelog, the branch).
 set -euo pipefail
+# A command that fails unguarded (git, gh) is "anything else", never a refusal.
+trap 'exit 4' ERR
 
 usage() {
   echo "usage: $0 check X.Y.Z [--allow-jump] | prepare X.Y.Z [--allow-jump] [--dry-run] | tag X.Y.Z" >&2
@@ -108,7 +110,10 @@ case $cmd in
       echo "$out" | tail -20 >&2
       fail "the changelog test failed (output above; a fresh worktree needs 'pnpm install'); nothing changed"
     fi
-    git commit -q -m "release: v$version" -- CHANGELOG.md
+    if ! git commit -q -m "release: v$version" -- CHANGELOG.md; then
+      git checkout -- CHANGELOG.md
+      fail "the commit failed (is a git identity set?); CHANGELOG.md is back as it was"
+    fi
     echo "Prepared v$version on $branch. Push it, open the release PR, and run 'tag $version' on main once it's merged."
     ;;
 

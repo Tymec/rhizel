@@ -25,7 +25,6 @@ Run `mise exec -- scripts/release.sh check X.Y.Z` from the main worktree (or any
   back or repeats, and the next ones the script printed. Do nothing else. A rollback is a deploy of the older
   image, not a new version: point to the local deploy notes' rollback steps if they exist.
 - **Exit 2 (not a version, or a wrong flag):** say what was wrong (the message says) and ask for X.Y.Z.
-- **Exit 4 (git or the repo stopped it, e.g. offline):** report the message; fix it or ask, then check again.
 - **Exit 3 (a jump: a major bump, or skipping versions):** ask the owner with `AskUserQuestion` whether they're
   sure, and say what it costs:
   - the version is public and permanent: tags, the GitHub release, image tags and "What's new" in every install;
@@ -36,6 +35,7 @@ Run `mise exec -- scripts/release.sh check X.Y.Z` from the main worktree (or any
 
   Go on only if the owner confirms and gives a reason. Put the reason in the PR body, and use `--allow-jump` in
   step 2. Otherwise stop and offer the next patch or minor.
+- **Exit 4 (git or the repo stopped it, e.g. offline):** report the message; fix it or ask, then check again.
 
 ## 2. Prepare the release branch
 
@@ -72,7 +72,9 @@ in the main worktree:
    commit, pushes the tag and creates the GitHub release from the changelog section. It stops if "Coming next" on
    `main` isn't empty: something merged after the release PR would ship in this image unlisted. Tell the owner,
    move those lines into the `X.Y.Z` section with a small docs PR (on their word to merge it), then run `tag`
-   again.
+   again. If it exits 4 after "the GitHub release wasn't made", the tag is already pushed: run the
+   `gh release create … --notes-file …` command it printed, and don't run `tag` again (it would say the tag
+   exists, which here is not a refused version).
 2. Wait for the tag's CI run (it publishes the `X.Y.Z` image) to pass.
 
 ## 5. Deploy
