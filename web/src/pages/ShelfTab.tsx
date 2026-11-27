@@ -3,7 +3,7 @@ import { type CSSProperties, useState } from "react";
 import { Link } from "react-router";
 import { useProducts } from "../api/gearQueries";
 import { Icon } from "../components/icons";
-import { Card, EmptyBox, Panel } from "../components/kit";
+import { Card, EmptyBox } from "../components/kit";
 import { errorText } from "../components/SaveForm";
 import { Skeleton } from "../components/Skeleton";
 import { strings } from "../strings";
@@ -54,17 +54,24 @@ export function ShelfTab() {
   return (
     <>
       {live.length === 0 && <EmptyBox icon="places" text={S.shelf.none} />}
-      <div className="shelf-groups stagger masonry">
+      <div className="shelf-groups stagger">
         {groups.map((g, i) => (
-          <div key={g.role} style={{ "--i": i } as CSSProperties}>
-            <Panel label={S.roles[g.role]} title={<span className="panel-name">{S.roles[g.role]}</span>}>
-              <Card>
-                {g.items.map((p) => (
-                  <ProductRow key={p.id} p={p} />
-                ))}
-              </Card>
-            </Panel>
-          </div>
+          <section
+            key={g.role}
+            className="stack-tight shelf-group"
+            aria-label={S.roles[g.role]}
+            style={{ "--i": i } as CSSProperties}
+          >
+            <div className="section-h">
+              <h2>{S.roles[g.role]}</h2>
+              <span className="muted small tabular">{g.items.length}</span>
+            </div>
+            <Card>
+              {g.items.map((p) => (
+                <ProductRow key={p.id} p={p} />
+              ))}
+            </Card>
+          </section>
         ))}
       </div>
       {finished.length > 0 && (

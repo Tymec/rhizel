@@ -164,23 +164,41 @@ export function ProductForm({
               options={PRODUCT_ROLES.map((r) => ({ value: r, label: S.role[r] }))}
               onChange={(role) => set({ ...v, role })}
             />
-            <NumberField label={S.form.size} required decimal value={v.size} onChange={(size) => set({ ...v, size })} />
-            <Chips
-              label={S.form.unit}
-              value={v.unit}
-              options={PRODUCT_UNITS.map((u) => ({ value: u, label: S.units[u] }))}
-              onChange={(unit) => set({ ...v, unit })}
-            />
+            <div className="gear-size-unit">
+              <NumberField
+                label={S.form.size}
+                required
+                decimal
+                value={v.size}
+                onChange={(size) => set({ ...v, size })}
+              />
+              <Chips
+                label={S.form.unit}
+                value={v.unit}
+                options={PRODUCT_UNITS.map((u) => ({ value: u, label: S.units[u] }))}
+                onChange={(unit) => set({ ...v, unit })}
+              />
+            </div>
             {small !== "pcs" && (
               <>
-                <NumberField
-                  label={S.form.perLitre(small)}
-                  hint={S.form.doseOptional}
-                  decimal
-                  value={v.dose}
-                  onChange={(dose) => set({ ...v, dose })}
-                />
-                {v.stagesOpen ? (
+                <div className="gear-dose-row">
+                  <NumberField
+                    label={S.form.perLitre(small)}
+                    decimal
+                    value={v.dose}
+                    onChange={(dose) => set({ ...v, dose })}
+                  />
+                  {!v.stagesOpen && (
+                    <button
+                      type="button"
+                      className="link-button gear-stage-toggle"
+                      onClick={() => set({ ...v, stagesOpen: true })}
+                    >
+                      {S.form.stageDose}
+                    </button>
+                  )}
+                </div>
+                {v.stagesOpen && (
                   <div className="field">
                     <span className="field-label">{S.form.stageDose}</span>
                     {SPECIES_STAGES.filter((s) => v.byStage[s] !== undefined).map((s) => (
@@ -218,26 +236,20 @@ export function ProductForm({
                       </SelectField>
                     )}
                   </div>
-                ) : (
-                  <button
-                    type="button"
-                    className="link-button gear-stage-toggle"
-                    onClick={() => set({ ...v, stagesOpen: true })}
-                  >
-                    {S.form.stageDose}
-                  </button>
                 )}
               </>
             )}
             <TextArea label={S.form.notes} value={v.notes} onChange={(notes) => set({ ...v, notes })} />
             {!product && (
-              <ItsPrice
-                lines={[]}
-                pick={v.pick}
-                typed={v.typed}
-                onPick={(pick) => set({ ...v, pick })}
-                onTyped={(typed) => set({ ...v, typed })}
-              />
+              <div className="gear-new-price">
+                <ItsPrice
+                  lines={[]}
+                  pick={v.pick}
+                  typed={v.typed}
+                  onPick={(pick) => set({ ...v, pick })}
+                  onTyped={(typed) => set({ ...v, typed })}
+                />
+              </div>
             )}
           </>
         );

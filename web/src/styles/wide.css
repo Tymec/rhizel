@@ -278,7 +278,8 @@
   .system-cols.system-row > section > .lid-full,
   .system-cols.system-row > section > .readings-card,
   .system-cols.system-row > section > .care-group,
-  .system-cols.system-row > section > .node-card {
+  .system-cols.system-row > section > .node-card,
+  .system-cols.vessel-top > section > .kit-card {
     flex: 1;
   }
   .system-cols.system-row > section > .lid-full {
@@ -443,6 +444,9 @@
   margin: 0 -26px -22px;
   padding: 16px 26px;
   border-top: 1px solid var(--edge);
+}
+.dialog .sheet-foot:empty {
+  display: none;
 }
 .sheet-foot-split {
   width: 100%;

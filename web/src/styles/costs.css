@@ -34,8 +34,22 @@
   color: var(--muted);
   flex: none;
 }
+.costs-card {
+  padding: 16px;
+}
+.costs-tot-sub {
+  margin: 10px 0 0;
+}
+.costs-where {
+  display: grid;
+  gap: 14px;
+}
 .costs-seg-wrap {
-  margin-bottom: 6px;
+  margin: 0;
+}
+.costs-bars {
+  display: grid;
+  gap: 12px;
 }
 .cost-lab {
   font-size: 13px;
@@ -136,8 +150,7 @@
 }
 .cost-row {
   display: grid;
-  gap: 4px;
-  margin-top: 10px;
+  gap: 6px;
 }
 .cost-rl,
 .cost-li {
@@ -147,15 +160,21 @@
   gap: 12px;
 }
 .cost-li {
-  padding: 10px 0;
+  padding: 12px 16px;
   border-top: 1px solid var(--line);
 }
 .cost-li:first-child {
   border-top: 0;
-  padding-top: 0;
+}
+.costs-elec-pad {
+  padding: 14px 16px 6px;
+}
+.costs-elec-foot {
+  padding: 4px 16px 14px;
 }
 .cost-li > span {
   display: grid;
+  gap: 2px;
 }
 .cost-name {
   font-weight: 700;
@@ -176,7 +195,7 @@
   font-weight: 700;
 }
 .costs-warn {
-  margin: 8px 0 0;
+  margin: 0;
   padding: 10px 12px;
   border-radius: 12px;
   background: var(--warn-bg);
@@ -275,6 +294,9 @@
 .purchase-phone .date-main {
   white-space: nowrap;
 }
+.dialog-wide:has(.purchase-body) {
+  width: min(1040px, calc(100vw - 48px));
+}
 .purchase-three {
   display: grid;
   grid-template-columns: 204px minmax(0, 1fr) auto;
@@ -283,9 +305,25 @@
 }
 .purchase-cols {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 300px;
-  gap: 18px;
+  grid-template-columns: minmax(0, 1.15fr) minmax(360px, 0.85fr);
+  gap: 22px;
   align-items: start;
+}
+.purchase-left {
+  min-width: 0;
+}
+.purchase-hint {
+  margin: 0;
+}
+.purchase-delete-wrap {
+  padding-top: 4px;
+}
+.dialog .purchase-delete-wrap > .button-danger {
+  width: auto;
+  min-height: 40px;
+  padding: 0 16px;
+  font-size: 14px;
+  border-radius: 10px;
 }
 .purchase-h {
   margin: 0;
@@ -409,29 +447,62 @@
   min-height: 46px;
   padding: 0 20px;
 }
+.purchase-table-wrap {
+  border: 1px solid var(--edge);
+  border-radius: 14px;
+  overflow: hidden;
+  background: var(--panel);
+}
 .purchase-table {
   width: 100%;
   border-collapse: collapse;
 }
 .purchase-table th {
-  padding: 0 0 6px;
+  padding: 10px 12px;
   text-align: left;
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 800;
   color: var(--muted);
   text-transform: uppercase;
   letter-spacing: 0.05em;
+  background: var(--surface-2);
+  border-bottom: 1px solid var(--line);
 }
 .purchase-table td {
-  padding: 8px 4px 8px 0;
-  border-top: 1px solid var(--border);
+  padding: 10px 12px;
+  border-top: 1px solid var(--line);
   vertical-align: middle;
+}
+.purchase-table tbody tr:first-child td {
+  border-top: 0;
 }
 .purchase-table .r {
   text-align: right;
 }
+.purchase-col-what {
+  width: 42%;
+}
+.purchase-col-its {
+  max-width: 230px;
+}
+.purchase-col-its .purchase-tag {
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  line-height: 28px;
+  vertical-align: middle;
+}
+.purchase-col-amt {
+  white-space: nowrap;
+  font-weight: 700;
+}
 .purchase-table tr.sel td {
   background: var(--soft);
+}
+.purchase-table tr.sel td:first-child {
+  box-shadow: inset 3px 0 0 var(--accent);
 }
 .purchase-pick {
   border: 0;
@@ -447,10 +518,11 @@
 }
 .purchase-box {
   display: grid;
-  gap: 10px;
-  padding: 14px;
-  border: 1px solid var(--border);
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--edge);
   border-radius: 16px;
+  background: var(--panel);
   min-width: 0;
 }
 .purchase-box h3 {
@@ -458,7 +530,8 @@
   font-size: 15px;
 }
 .purchase-box .purchase-two {
-  grid-template-columns: minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1.5fr) minmax(110px, 1fr);
+  gap: 10px;
 }
 .purchase-picked {
   display: flex;
@@ -493,12 +566,17 @@
   border-top: 0;
 }
 .dialog .share-row {
-  grid-template-columns: minmax(0, 1fr) 52px 76px 28px;
+  grid-template-columns: minmax(0, 1fr) 56px 86px 28px;
   font-size: 14px;
 }
 .share-name {
   display: grid;
   min-width: 0;
+}
+.share-name b {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .share-in {
   width: 100%;
@@ -512,6 +590,8 @@
 }
 .share-amt {
   text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 .share-x {
   width: 32px;
@@ -589,6 +669,14 @@
   align-items: start;
   margin: 0;
 }
+@media (max-width: 899px) {
+  .money-two .date-button > .muted {
+    display: none;
+  }
+  .money-two .date-main {
+    white-space: nowrap;
+  }
+}
 .money-now dd {
   margin: 0;
   font-weight: 700;
@@ -630,7 +718,8 @@
 .money-card {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
+  padding: 16px;
 }
 .money-io {
   display: grid;

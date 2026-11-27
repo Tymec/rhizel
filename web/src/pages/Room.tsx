@@ -8,7 +8,7 @@ import { MoneyCard } from "../components/costs/MoneyCard";
 import { TextField } from "../components/fields";
 import { EquipmentCard } from "../components/gear/EquipmentCard";
 import { Icon } from "../components/icons";
-import { Card, EmptyBox, Panel, Row, TopBar } from "../components/kit";
+import { Card, EmptyBox, Row, TopBar } from "../components/kit";
 import { errorText, SaveForm } from "../components/SaveForm";
 import { Sheet } from "../components/Sheet";
 import { Skeleton } from "../components/Skeleton";
@@ -63,33 +63,35 @@ export function Room() {
   const rackPanels = racks.data?.map((r) => {
     const inRack = all.filter((s) => s.rack_id === r.id);
     return (
-      <Panel
-        key={r.id}
-        label={r.name}
-        title={<span className="panel-name">{r.name}</span>}
-        action={addSystem(`/systems/new?location_id=${locationId}&rack_id=${r.id}`)}
-      >
+      <section key={r.id} className="stack-tight" aria-label={r.name}>
+        <div className="section-h">
+          <h2>{r.name}</h2>
+          {addSystem(`/systems/new?location_id=${locationId}&rack_id=${r.id}`)}
+        </div>
         {inRack.length ? <SystemRows systems={inRack} /> : <EmptyBox text={strings.places.emptyRack} />}
-      </Panel>
+      </section>
     );
   });
   const freeStanding = (
-    <Panel
-      label={strings.places.freeStanding}
-      title={<span className="panel-name">{strings.places.freeStanding}</span>}
-      action={addSystem(`/systems/new?location_id=${locationId}`)}
-    >
+    <section className="stack-tight" aria-label={strings.places.freeStanding}>
+      <div className="section-h">
+        <h2>{strings.places.freeStanding}</h2>
+        {addSystem(`/systems/new?location_id=${locationId}`)}
+      </div>
       {loose.length ? <SystemRows systems={loose} /> : <EmptyBox text={strings.places.noSystems} />}
-    </Panel>
+    </section>
   );
   const vesselsPanel = ves.length > 0 && (
-    <Panel label={strings.places.vessels} title={<span className="panel-name">{strings.places.vessels}</span>}>
+    <section className="stack-tight" aria-label={strings.places.vessels}>
+      <div className="section-h">
+        <h2>{strings.places.vessels}</h2>
+      </div>
       <Card>
         {ves.map((v) => (
           <Row key={v.id} to={`/vessels/${v.id}`} title={v.name} sub={strings.propagation.kinds[v.kind]} chevron />
         ))}
       </Card>
-    </Panel>
+    </section>
   );
   const moneyCard = <MoneyCard variant="place" scope={{ type: "room", id: locationId }} />;
   const equipmentCard = <EquipmentCard variant="room" locationId={locationId} roomName={room.data.name} />;

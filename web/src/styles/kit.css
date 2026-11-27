@@ -506,8 +506,14 @@
   margin-bottom: 0;
   font-weight: 700;
 }
+.stepper-val-wrap {
+  display: inline-flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 5px;
+}
 .stepper-unit {
-  font-size: 12px;
+  font-size: 16px;
   font-weight: 700;
   color: var(--muted);
 }

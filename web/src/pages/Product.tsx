@@ -38,14 +38,14 @@ function DoseCard({ p }: { p: ProductDetail }) {
       <div className="section-h">
         <h2>{P.dose}</h2>
       </div>
-      <Card pad>
+      <Card pad className="prod-card">
         {p.dose_per_l === null && stages.length === 0 ? (
           <p className="muted">{P.noDose}</p>
         ) : (
           <>
             {p.dose_per_l !== null && <b>{P.perLitre(p.dose_per_l, p.unit)}</b>}
             {stages.length > 0 && (
-              <p className="muted">{stages.map(([s, n]) => P.stageDose(s, n, p.unit)).join(" · ")}</p>
+              <p className="muted small">{stages.map(([s, n]) => P.stageDose(s, n, p.unit)).join(" · ")}</p>
             )}
           </>
         )}
@@ -215,15 +215,81 @@ export function Product() {
           {errorText(error)}
         </p>
       )}
-      <div className="product-grid">
+      {wide ? (
         <div className="stack">
-          <section className="stack-tight" aria-label={P.back}>
-            {wide && (
+          <div className="product-grid product-row">
+            <section className="stack-tight" aria-label={P.back}>
               <div className="section-h">
                 <h2>{P.back}</h2>
               </div>
-            )}
-            <Card pad className="left-card">
+              <Card pad className="prod-card left-card">
+                {finished ? <b>{P.finishedNote}</b> : p.container && <b className="left-big">{S.left.text(p)}</b>}
+                {!finished && p.left_pct !== null && (
+                  <span className="bar gear-bar-big" aria-hidden="true">
+                    <span style={{ width: `${p.left_pct}%` }} />
+                  </span>
+                )}
+                {p.container && (
+                  <span className="muted small">
+                    {P.bottleLine(P.size(p.container.size, p.unit), shortDay(p.container.opened_on))}
+                  </span>
+                )}
+                {p.container && (
+                  <span className="small left-price" data-testid="shelf-price">
+                    <span className="muted">{C.its}</span>{" "}
+                    <b className="tabular">
+                      {p.container.price
+                        ? C.onShelf(
+                            formatMoney(p.container.price.unit_minor, currency),
+                            C.fromLine(p.container.price.shop, shortDay(p.container.price.bought_on)),
+                          )
+                        : C.none}
+                    </b>{" "}
+                    <button type="button" className="link-button" disabled={!online} onClick={() => setPanel("price")}>
+                      {strings.costs.purchases.change}
+                    </button>
+                  </span>
+                )}
+                {!finished && (
+                  <div className="left-open-wrap">
+                    <button type="button" className="button-outline left-open-btn" onClick={() => setPanel("open")}>
+                      <Icon name="plus" size={16} />
+                      {P.openedNew}
+                    </button>
+                  </div>
+                )}
+              </Card>
+            </section>
+            <RecentUses uses={p.recent_uses} />
+          </div>
+          <div className="product-grid product-row">
+            <DoseCard p={p} />
+            <section className="stack-tight" aria-label={P.bottles}>
+              <div className="section-h">
+                <h2>{P.bottles}</h2>
+              </div>
+              <Card pad className="prod-card">
+                <Bottles p={p} />
+              </Card>
+            </section>
+          </div>
+          {p.notes && (
+            <div className="product-grid">
+              <section className="stack-tight" aria-label={P.notes}>
+                <div className="section-h">
+                  <h2>{P.notes}</h2>
+                </div>
+                <Card pad className="prod-card">
+                  <p>{p.notes}</p>
+                </Card>
+              </section>
+            </div>
+          )}
+        </div>
+      ) : (
+        <div className="stack">
+          <section className="stack-tight" aria-label={P.back}>
+            <Card pad className="prod-card left-card">
               {finished ? <b>{P.finishedNote}</b> : p.container && <b className="left-big">{S.left.text(p)}</b>}
               {!finished && p.left_pct !== null && (
                 <span className="bar gear-bar-big" aria-hidden="true">
@@ -236,7 +302,7 @@ export function Product() {
                 </span>
               )}
               {p.container && (
-                <span className="small" data-testid="shelf-price">
+                <span className="small left-price" data-testid="shelf-price">
                   <span className="muted">{C.its}</span>{" "}
                   <b className="tabular">
                     {p.container.price
@@ -252,51 +318,49 @@ export function Product() {
                 </span>
               )}
               {!finished && (
-                <button type="button" className="button-soft" onClick={() => setPanel("open")}>
-                  {P.openedNew}
-                </button>
+                <div className="left-open-wrap">
+                  <button type="button" className="button-outline left-open-btn" onClick={() => setPanel("open")}>
+                    <Icon name="plus" size={16} />
+                    {P.openedNew}
+                  </button>
+                </div>
               )}
             </Card>
           </section>
-          {!wide && (
-            <div>
-              <button
-                type="button"
-                className="link-button"
-                aria-expanded={bottles}
-                onClick={() => setBottles((b) => !b)}
-              >
-                {P.bottles}
-              </button>
-              {bottles && <Bottles p={p} />}
-            </div>
-          )}
+          <Card className="bottle-disclosure">
+            <button
+              type="button"
+              className="bottle-disclosure-btn"
+              aria-label={P.bottles}
+              aria-expanded={bottles}
+              onClick={() => setBottles((b) => !b)}
+            >
+              <span>{P.bottles}</span>
+              <span className="bottle-disclosure-end" aria-hidden="true">
+                <span className="muted small tabular">{p.containers.length}</span>
+                <Icon name="down" size={16} />
+              </span>
+            </button>
+            {bottles && (
+              <div className="bottle-disclosure-body">
+                <Bottles p={p} />
+              </div>
+            )}
+          </Card>
           <DoseCard p={p} />
           {p.notes && (
             <section className="stack-tight" aria-label={P.notes}>
               <div className="section-h">
                 <h2>{P.notes}</h2>
               </div>
-              <Card pad>
+              <Card pad className="prod-card">
                 <p>{p.notes}</p>
               </Card>
             </section>
           )}
-        </div>
-        <div className="stack">
           <RecentUses uses={p.recent_uses} />
-          {wide && (
-            <section className="stack-tight" aria-label={P.bottles}>
-              <div className="section-h">
-                <h2>{P.bottles}</h2>
-              </div>
-              <Card pad>
-                <Bottles p={p} />
-              </Card>
-            </section>
-          )}
         </div>
-      </div>
+      )}
 
       <Sheet open={panel === "menu"} title={p.name} onClose={close}>
         <div className="menu-list">{actions}</div>

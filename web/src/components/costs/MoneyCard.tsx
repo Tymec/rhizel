@@ -106,7 +106,7 @@ function PlantMoney({ m, plantId, speciesId }: { m: ScopeMoney; plantId: string;
   return (
     <>
       <section className="stack-tight" aria-labelledby={`${id}h`} data-money>
-        {head(M.soFar)}
+        {head(M.moneySoFar)}
         <div className="kit-card kit-card-pad money-card">{totals}</div>
       </section>
       {m.parts.length > 0 && (

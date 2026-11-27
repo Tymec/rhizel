@@ -45,7 +45,6 @@ export function Stepper({ id, label, value, onChange, step, min, max, unit, hint
         <div className="field-label" id={`${id}-label`}>
           {label}
         </div>
-        {unit && <span className="stepper-unit">{unit}</span>}
       </div>
       <div className="stepper" role="group" aria-labelledby={`${id}-label`}>
         <button type="button" aria-label={`Less ${label}`} disabled={value <= min} onClick={() => set(value - step)}>
@@ -72,32 +71,35 @@ export function Stepper({ id, label, value, onChange, step, min, max, unit, hint
             }}
           />
         ) : (
-          <span
-            className="stepper-value tabular"
-            data-testid={`stepper-${id}-value`}
-            role="spinbutton"
-            tabIndex={0}
-            aria-labelledby={`${id}-label`}
-            aria-valuenow={value}
-            aria-valuemin={min}
-            aria-valuemax={max}
-            aria-live="polite"
-            title="Click to type"
-            onClick={startEdit}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" || e.key === " ") {
-                e.preventDefault();
-                startEdit();
-              } else if (e.key === "ArrowUp") {
-                e.preventDefault();
-                set(value + step);
-              } else if (e.key === "ArrowDown") {
-                e.preventDefault();
-                set(value - step);
-              }
-            }}
-          >
-            {value.toFixed(decimals)}
+          <span className="stepper-val-wrap">
+            <span
+              className="stepper-value tabular"
+              data-testid={`stepper-${id}-value`}
+              role="spinbutton"
+              tabIndex={0}
+              aria-labelledby={`${id}-label`}
+              aria-valuenow={value}
+              aria-valuemin={min}
+              aria-valuemax={max}
+              aria-live="polite"
+              title="Click to type"
+              onClick={startEdit}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  startEdit();
+                } else if (e.key === "ArrowUp") {
+                  e.preventDefault();
+                  set(value + step);
+                } else if (e.key === "ArrowDown") {
+                  e.preventDefault();
+                  set(value - step);
+                }
+              }}
+            >
+              {value.toFixed(decimals)}
+            </span>
+            {unit && <span className="stepper-unit">{unit}</span>}
           </span>
         )}
         <button type="button" aria-label={`More ${label}`} disabled={value >= max} onClick={() => set(value + step)}>

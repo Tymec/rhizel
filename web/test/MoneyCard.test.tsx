@@ -79,7 +79,7 @@ function plantCard(money: ScopeMoney = BASIL_MONEY, extra: Record<string, unknow
 describe("MoneyCard, plant", () => {
   it("shows cost, gave back, the meter, the badge and the parts in amount order", async () => {
     plantCard();
-    const card = await screen.findByRole("region", { name: M.soFar });
+    const card = await screen.findByRole("region", { name: M.moneySoFar });
     expect(plain(card.textContent)).toContain("16,33 zł");
     expect(plain(card.textContent)).toContain("7,20 zł");
     expect(within(card).getByText(M.since(shortDay("2026-09-02")))).toBeInTheDocument();
@@ -119,7 +119,7 @@ describe("MoneyCard, plant", () => {
     );
     await new Promise((r) => setTimeout(r, 30));
     expect(view.container.querySelector("[data-money]")).toBeNull();
-    expect(screen.queryByRole("region", { name: M.soFar })).toBeNull();
+    expect(screen.queryByRole("region", { name: M.moneySoFar })).toBeNull();
   });
 
   it("paid in good looks shows its own house and no meter", async () => {
@@ -128,7 +128,7 @@ describe("MoneyCard, plant", () => {
       gave_back_minor: 0,
       badge: { tier: "good_looks", pct: 0, line: "Monstera A pays in good looks. 16,33 zł well spent." },
     });
-    const card = await screen.findByRole("region", { name: M.soFar });
+    const card = await screen.findByRole("region", { name: M.moneySoFar });
     expect(within(card).getByText(strings.costs.tiers.good_looks)).toBeInTheDocument();
     expect(card.querySelector('[data-tier="good_looks"] svg')).not.toBeNull();
     expect(within(card).queryByRole("img")).toBeNull();

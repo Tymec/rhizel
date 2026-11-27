@@ -199,7 +199,6 @@ function UseLine({
           }}
           onBlur={() => setText(null)}
         />
-        <small>{unit}</small>
       </span>
       <output className="visually-hidden" aria-live="polite">
         {amountText(row.amount, unit)}
@@ -212,6 +211,7 @@ function UseLine({
       >
         +
       </button>
+      <small className="use-unit">{unit}</small>
       <button type="button" className="use-remove" aria-label={`${U.remove} ${name}`} onClick={onRemove}>
         <Icon name="close" size={18} />
       </button>

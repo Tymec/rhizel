@@ -140,7 +140,7 @@ function Totals({ s, wide, money }: { s: Sum; wide: boolean; money: Money }) {
   const bought = c.boughtElectricity(money(s.bought_minor), money(s.electricity_minor));
   if (!wide)
     return (
-      <Card pad>
+      <Card pad className="costs-card">
         <div className="costs-tot">
           <div>
             <span className="cost-lab">{c.spent}</span>
@@ -151,22 +151,22 @@ function Totals({ s, wide, money }: { s: Sum; wide: boolean; money: Money }) {
             <span className="cost-big">{money(s.grown_minor)}</span>
           </div>
         </div>
-        <p className="muted small">{bought}</p>
+        <p className="muted small costs-tot-sub">{bought}</p>
       </Card>
     );
   return (
     <div className="costs-tots3">
-      <Card pad>
+      <Card pad className="costs-card">
         <span className="cost-lab">{c.spent}</span>
         <span className="cost-big">{money(s.spent_minor)}</span>
         <span className="muted small">{bought}</span>
       </Card>
-      <Card pad>
+      <Card pad className="costs-card">
         <span className="cost-lab">{c.grown}</span>
         <span className="cost-big">{money(s.grown_minor)}</span>
         {grown && <span className="muted small">{grown}</span>}
       </Card>
-      <Card pad>
+      <Card pad className="costs-card">
         <span className="cost-lab">{c.electricity}</span>
         <span className="cost-big">{c.kwhOnly(kwhText(s.kwh))}</span>
         {s.kwh_price !== null && <span className="muted small">{c.atPrice(money(Math.round(s.kwh_price * 100)))}</span>}
@@ -201,7 +201,7 @@ function Where({
       <div className="section-h">
         <h2>{c.whereItWent}</h2>
       </div>
-      <Card pad>
+      <Card pad className="costs-card costs-where">
         <div className="costs-seg-wrap">
           <Segmented
             label={c.whereItWent}
@@ -213,17 +213,19 @@ function Where({
             ]}
           />
         </div>
-        {sorted.map((r) => (
-          <div key={r.key} className="cost-row" data-testid="kind-row">
-            <div className="cost-rl">
-              <span>{r.name}</span>
-              <strong className="tabular">{money(r.minor)}</strong>
+        <div className="costs-bars">
+          {sorted.map((r) => (
+            <div key={r.key} className="cost-row" data-testid="kind-row">
+              <div className="cost-rl">
+                <span>{r.name}</span>
+                <strong className="tabular">{money(r.minor)}</strong>
+              </div>
+              <div className="cost-bar">
+                <i style={{ width: `${total > 0 ? Math.round((r.minor / total) * 100) : 0}%` }} />
+              </div>
             </div>
-            <div className="cost-bar">
-              <i style={{ width: `${total > 0 ? Math.round((r.minor / total) * 100) : 0}%` }} />
-            </div>
-          </div>
-        ))}
+          ))}
+        </div>
       </Card>
     </section>
   );
@@ -240,11 +242,13 @@ function Electricity({ s, money, wide }: { s: Sum; money: Money; wide: boolean }
         <h2>{c.electricity}</h2>
         {!wide && <span className="muted small tabular">{head}</span>}
       </div>
-      <Card pad>
+      <Card className="costs-elec">
         {!priced && (
-          <Link to="/settings/money" className="costs-hint">
-            {c.setKwhPrice}
-          </Link>
+          <div className="costs-elec-pad">
+            <Link to="/settings/money" className="costs-hint">
+              {c.setKwhPrice}
+            </Link>
+          </div>
         )}
         {s.electricity.map((e) => (
           <div key={e.equipment_id} className="cost-li">
@@ -255,12 +259,16 @@ function Electricity({ s, money, wide }: { s: Sum; money: Money; wide: boolean }
             <strong className="tabular">{priced ? money(e.minor) : c.kwhOnly(kwhText(e.kwh))}</strong>
           </div>
         ))}
-        {s.not_counted.map((n) => (
-          <p key={n.equipment_id} className="costs-warn">
-            {c.notCounted(n.name, c.why[n.reason])}{" "}
-            <Link to={n.room_id ? `/places/${n.room_id}` : "/places"}>{c.addWatts}</Link>
-          </p>
-        ))}
+        {s.not_counted.length > 0 && (
+          <div className="costs-elec-foot">
+            {s.not_counted.map((n) => (
+              <p key={n.equipment_id} className="costs-warn">
+                {c.notCounted(n.name, c.why[n.reason])}{" "}
+                <Link to={n.room_id ? `/places/${n.room_id}` : "/places"}>{c.addWatts}</Link>
+              </p>
+            ))}
+          </div>
+        )}
       </Card>
     </section>
   );

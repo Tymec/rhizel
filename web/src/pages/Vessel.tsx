@@ -11,7 +11,7 @@ import { MoneyCard } from "../components/costs/MoneyCard";
 import { SelectField, TextField } from "../components/fields";
 import { EquipmentCard } from "../components/gear/EquipmentCard";
 import { Icon } from "../components/icons";
-import { Card, GroupHeader, Row, TopBar } from "../components/kit";
+import { Card, Row, TopBar } from "../components/kit";
 import { PhotoSheet } from "../components/PhotoInput";
 import { PlantIcon } from "../components/PlantIcon";
 import { errorText, SaveForm } from "../components/SaveForm";
@@ -42,8 +42,11 @@ export function Vessel() {
   const active = v.status === "active";
 
   const plantsBlock = (plants.data?.length ?? 0) > 0 && (
-    <div>
-      <GroupHeader title={strings.propagation.plants} count={plants.data!.length} />
+    <section className="stack-tight" aria-label={strings.propagation.plants}>
+      <div className="section-h">
+        <h2>{strings.propagation.plants}</h2>
+        <span className="muted small tabular">{plants.data!.length}</span>
+      </div>
       <Card>
         {plants.data!.map((p) => (
           <Row
@@ -57,18 +60,21 @@ export function Vessel() {
           />
         ))}
       </Card>
-    </div>
+    </section>
   );
 
   const batchesBlock = (batches.data?.length ?? 0) > 0 && (
-    <div>
-      <GroupHeader title={strings.propagation.batches} count={batches.data!.length} />
+    <section className="stack-tight" aria-label={strings.propagation.batches}>
+      <div className="section-h">
+        <h2>{strings.propagation.batches}</h2>
+        <span className="muted small tabular">{batches.data!.length}</span>
+      </div>
       <Card>
         {batches.data!.map((b) => (
           <BatchRow key={b.id} b={b} common={common(b.species_id)} />
         ))}
       </Card>
-    </div>
+    </section>
   );
 
   const archiveBtn = active && (
@@ -120,30 +126,37 @@ export function Vessel() {
         </p>
       )}
       {wide ? (
-        <div className="system-cols">
-          <div className="stack">
-            {batchesBlock}
-            {plantsBlock}
-            {active && (
-              <div className="stack-tight">
-                <div className="section-h">
-                  <h2>{strings.care.title}</h2>
+        <div className="stack">
+          {batchesBlock && (
+            <div className="system-cols system-row vessel-top">
+              {batchesBlock}
+              <MoneyCard variant="place" scope={{ type: "vessel", id: v.id }} />
+            </div>
+          )}
+          <div className="system-cols">
+            <div className="stack">
+              {plantsBlock}
+              {active && (
+                <div className="stack-tight">
+                  <div className="section-h">
+                    <h2>{strings.care.title}</h2>
+                  </div>
+                  <CareTiles scope={{ type: "vessel", id: v.id }} />
                 </div>
-                <CareTiles scope={{ type: "vessel", id: v.id }} />
-              </div>
-            )}
-            {active && <RemindersList scope={{ type: "vessel", id: v.id }} />}
-          </div>
-          <div className="stack">
-            <MoneyCard variant="place" scope={{ type: "vessel", id: v.id }} />
-            <EquipmentCard
-              variant="scope"
-              scope={{ type: "vessel", id: v.id }}
-              locationId={v.location_id}
-              roomName={rooms.data?.find((r) => r.id === v.location_id)?.name}
-              retired={!active}
-            />
-            <ScopeHistory scope={{ type: "vessel", id: v.id, name: v.name }} />
+              )}
+              {active && <RemindersList scope={{ type: "vessel", id: v.id }} />}
+            </div>
+            <div className="stack">
+              {!batchesBlock && <MoneyCard variant="place" scope={{ type: "vessel", id: v.id }} />}
+              <EquipmentCard
+                variant="scope"
+                scope={{ type: "vessel", id: v.id }}
+                locationId={v.location_id}
+                roomName={rooms.data?.find((r) => r.id === v.location_id)?.name}
+                retired={!active}
+              />
+              <ScopeHistory scope={{ type: "vessel", id: v.id, name: v.name }} />
+            </div>
           </div>
         </div>
       ) : (

@@ -465,7 +465,7 @@ describe("Plant money card", () => {
     setWide(wide);
     api({ "GET /api/costs/scope": money, "GET /api/settings": { timezone: "UTC", currency: "PLN" } });
     open();
-    const name = wide ? strings.costs.money.moneySoFar : strings.costs.money.soFar;
+    const name = strings.costs.money.moneySoFar;
     const card = await screen.findByRole("region", { name });
     expect(plainText(card.textContent)).toContain("16,33 zł");
     expect(within(card).getByText("Behind on rent · 44 %")).toBeInTheDocument();
@@ -497,7 +497,7 @@ describe("Plant money card", () => {
       },
     });
     open();
-    await screen.findByRole("region", { name: wide ? strings.costs.money.moneySoFar : strings.costs.money.soFar });
+    await screen.findByRole("region", { name: strings.costs.money.moneySoFar });
     const regions = await screen.findAllByRole("region", { name: strings.plant.harvests });
     expect(regions).toHaveLength(1);
     const card = regions[0]!;
