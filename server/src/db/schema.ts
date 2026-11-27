@@ -12,6 +12,7 @@ import {
   type FeedbackContext,
   HEALTH_KINDS,
   HEALTH_SEVERITIES,
+  LINK_TYPES,
   NODE_CONN,
   NODE_STATUSES,
   PACKET_COUNT_KINDS,
@@ -24,8 +25,10 @@ import {
   READING_METRICS,
   RECOVERY_REASONS,
   SERVE_TARGETS,
+  SHARE_TARGETS,
   SITE_STATUSES,
   SPECIES_STAGES,
+  SPLIT_MODES,
   SYSTEM_LOG_KINDS,
   SYSTEM_STATUSES,
   SYSTEM_TYPES,
@@ -40,6 +43,7 @@ import {
 import { type SQL, sql } from "drizzle-orm";
 import {
   type AnyPgColumn,
+  bigint,
   boolean,
   check,
   date,
@@ -47,6 +51,7 @@ import {
   index,
   integer,
   jsonb,
+  numeric,
   pgTable,
   primaryKey,
   real,
@@ -263,6 +268,8 @@ export const seedBatch = pgTable(
     packetTaken: integer("packet_taken").notNull().default(0),
     /** Linked to its packet after sowing (batches from before packets): only these can be unlinked. */
     packetLinkedLater: boolean("packet_linked_later").notNull().default(false),
+    /** When the grower marked the batch done (costs: its seed cost stops being spread). */
+    doneAt: ts("done_at"),
     createdAt: createdAt(),
   },
   (t) => [
@@ -394,6 +401,8 @@ export const harvest = pgTable(
     fruitsG: real("fruits_g").array(),
     quality: integer("quality"),
     note: text("note"),
+    /** The grower's own value for this harvest, in minor units; overrides the market price. */
+    valueMinor: bigint("value_minor", { mode: "number" }),
   },
   (t) => [
     check("harvest_amount_check", sql`${t.count} is not null or ${t.weightG} is not null`),
@@ -951,6 +960,27 @@ export const equipmentServes = pgTable(
   ],
 );
 
+/**
+ * What an equipment's electricity was worked out from, from `starts_at` until the next period: a copy of its power,
+ * watts, hours and serves (and whether it was in use) at each change, so a change never rewrites past days.
+ */
+export const equipmentPeriod = pgTable(
+  "equipment_period",
+  {
+    id: id(),
+    equipmentId: uuid("equipment_id")
+      .notNull()
+      .references(() => equipment.id, { onDelete: "cascade" }),
+    startsAt: ts("starts_at").notNull().defaultNow(),
+    active: boolean("active").notNull(),
+    power: text("power").notNull(),
+    watts: real("watts"),
+    hoursPerDay: real("hours_per_day"),
+    serves: jsonb("serves").$type<{ type: string; id: string }[]>().notNull().default([]),
+  },
+  (t) => [index("equipment_period_equipment_idx").on(t.equipmentId, t.startsAt)],
+);
+
 export const product = pgTable(
   "product",
   {
@@ -980,11 +1010,14 @@ export const productContainer = pgTable(
       .references(() => product.id, { onDelete: "cascade" }),
     size: real("size").notNull(),
     openedOn: date("opened_on").notNull(),
+    /** The purchase line this container was bought on; null when untracked or the purchase was deleted. */
+    purchaseLineId: uuid("purchase_line_id").references(() => purchaseLine.id, { onDelete: "set null" }),
     createdAt: createdAt(),
   },
   (t) => [
     check("product_container_size_check", sql`${t.size} > 0`),
     index("product_container_product_idx").on(t.productId, t.openedOn),
+    index("product_container_purchase_line_idx").on(t.purchaseLineId),
   ],
 );
 
@@ -1018,5 +1051,98 @@ export const productUse = pgTable(
     index("product_use_container_idx").on(t.containerId),
     index("product_use_maintenance_idx").on(t.maintenanceId),
     index("product_use_treatment_idx").on(t.treatmentId),
+  ],
+);
+
+// ---- costs
+
+/** Unit prices are numeric(12,4); `mode: "number"` hands them to the engine as JS numbers. */
+const price = (name: string) => numeric(name, { precision: 12, scale: 4, mode: "number" });
+
+export const purchase = pgTable(
+  "purchase",
+  {
+    id: id(),
+    boughtOn: date("bought_on").notNull(),
+    shop: text("shop"),
+    note: text("note"),
+    createdAt: createdAt(),
+  },
+  (t) => [index("purchase_bought_on_idx").on(t.boughtOn)],
+);
+
+export const purchaseLine = pgTable(
+  "purchase_line",
+  {
+    id: id(),
+    purchaseId: uuid("purchase_id")
+      .notNull()
+      .references(() => purchase.id, { onDelete: "cascade" }),
+    position: integer("position").notNull(),
+    what: text("what").notNull(),
+    amountMinor: bigint("amount_minor", { mode: "number" }).notNull(),
+    quantity: integer("quantity").notNull().default(1),
+    linkType: text("link_type"),
+    linkId: uuid("link_id"),
+    splitMode: text("split_mode"),
+  },
+  (t) => [
+    check("purchase_line_amount_check", sql`${t.amountMinor} >= 0`),
+    check("purchase_line_quantity_check", sql`${t.quantity} >= 1`),
+    check("purchase_line_link_type_check", sql`${t.linkType} is null or ${oneOf(t.linkType, LINK_TYPES)}`),
+    check("purchase_line_split_mode_check", sql`${t.splitMode} is null or ${oneOf(t.splitMode, SPLIT_MODES)}`),
+    check("purchase_line_link_pair_check", sql`(${t.linkType} is null) = (${t.linkId} is null)`),
+    check("purchase_line_link_split_check", sql`not (${t.linkType} is not null and ${t.splitMode} is not null)`),
+    // One line per packet, equipment or plant; products (see LINK_TYPES) may have many lines, one per container.
+    uniqueIndex("purchase_line_link_unique")
+      .on(t.linkType, t.linkId)
+      .where(sql`link_type in ('packet','equipment','plant')`),
+    index("purchase_line_link_idx").on(t.linkType, t.linkId),
+    index("purchase_line_purchase_idx").on(t.purchaseId, t.position),
+  ],
+);
+
+export const purchaseShare = pgTable(
+  "purchase_share",
+  {
+    lineId: uuid("line_id")
+      .notNull()
+      .references(() => purchaseLine.id, { onDelete: "cascade" }),
+    targetType: text("target_type").notNull(),
+    targetId: uuid("target_id").notNull(),
+    typed: numeric("typed", { precision: 14, scale: 4, mode: "number" }),
+    shareMinor: bigint("share_minor", { mode: "number" }).notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.lineId, t.targetType, t.targetId] }),
+    check("purchase_share_target_type_check", oneOf(t.targetType, SHARE_TARGETS)),
+    index("purchase_share_target_idx").on(t.targetType, t.targetId),
+  ],
+);
+
+export const energyPrice = pgTable(
+  "energy_price",
+  {
+    id: id(),
+    fromOn: date("from_on").notNull().unique(),
+    perKwh: price("per_kwh").notNull(),
+  },
+  (t) => [check("energy_price_per_kwh_check", sql`${t.perKwh} > 0`)],
+);
+
+export const marketPrice = pgTable(
+  "market_price",
+  {
+    id: id(),
+    speciesId: text("species_id")
+      .notNull()
+      .references(() => species.id),
+    fromOn: date("from_on").notNull(),
+    perKg: price("per_kg"),
+    perPiece: price("per_piece"),
+  },
+  (t) => [
+    check("market_price_one_check", sql`${t.perKg} is not null or ${t.perPiece} is not null`),
+    uniqueIndex("market_price_species_from_unique").on(t.speciesId, t.fromOn),
   ],
 );

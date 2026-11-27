@@ -24,6 +24,7 @@ import { isQueued, type Queued, sendOrQueue } from "../offline/queue";
 import { idle, syncedAnswer } from "../offline/sender";
 import { strings } from "../strings";
 import { apiFetch, serverNow, toServerTime } from "./client";
+import { invalidateMoney } from "./costQueries";
 import { invalidateUses, keys } from "./queries";
 
 export type { CareSummary, LatestReadings, Logged };
@@ -94,6 +95,8 @@ export const usePatchSettings = () => {
     onSettled: () => {
       void qc.invalidateQueries({ queryKey: ["settings"] });
       invalidateCare(qc);
+      // The currency and kWh price shape every money line (formatted on the server).
+      invalidateMoney(qc);
     },
   });
 };

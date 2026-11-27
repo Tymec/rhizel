@@ -1,34 +1,202 @@
-import type { ProductView } from "@rhizel/shared";
-import { useOpenContainer } from "../../api/gearQueries";
+import {
+  type ContainerView,
+  containerWord,
+  type ProductContainerInput,
+  type ProductView,
+  toSmall,
+  type UseView,
+} from "@rhizel/shared";
+import { type UnopenedLine, useUnopened } from "../../api/costQueries";
+import { useOpenContainer, useSetContainerPrice } from "../../api/gearQueries";
+import { browserLocale, formatMoney, useCurrency } from "../../money";
 import { strings } from "../../strings";
 import { useToday } from "../care/careWords";
+import { currentLine, ItsPrice, type PricePick, pickBody, pickedPrice, pickOk } from "../costs/ItsPrice";
 import { DateField } from "../DateField";
 import { NumberField, num, str } from "../fields";
-import { SaveForm } from "../SaveForm";
+import { errorText, SaveForm } from "../SaveForm";
+import { Skeleton } from "../Skeleton";
 
 const S = strings.gear.product;
+const P = strings.costs.price;
 
-/** "Opened a new one": the size (as last time) and the day (today). Starts % left again from full. */
-export function OpenContainerSheet({ product, onDone }: { product: ProductView; onDone: () => void }) {
+/** `pick` null: the grower hasn't chosen, so the default shows and nothing is sent (the server takes the oldest). */
+type Values = { size: string; day: string; pick: PricePick | null; typed: string };
+
+const sizeOk = (v: Values) => (num(v.size) ?? 0) > 0 && Number.isFinite(num(v.size));
+/** The oldest unopened line, else no price. */
+const defaultPick = (lines: UnopenedLine[]): PricePick => (lines[0] ? `line:${lines[0].line_id}` : "none");
+const oldestFirst = (lines: UnopenedLine[]) => [...lines].sort((a, b) => a.bought_on.localeCompare(b.bought_on));
+
+/** "Each use of this bottle costs its share: 40 ml of 5 l = 0,71 zł." from the last use, when there is one. */
+function EachUse({
+  product,
+  use,
+  size,
+  price,
+}: {
+  product: ProductView;
+  use: UseView | undefined;
+  size: number | undefined;
+  price: number | null;
+}) {
+  const currency = useCurrency();
+  if (!use || !size || !(size > 0) || price === null) return null;
+  const n = (x: number) => new Intl.NumberFormat(browserLocale(), { maximumFractionDigits: 2 }).format(x);
+  const cost = (use.amount / toSmall(size, product.unit)) * price;
+  return (
+    <p className="muted small" data-testid="each-use">
+      {P.eachUse(
+        containerWord(product.product_role, product.unit),
+        `${n(use.amount)} ${use.unit}`,
+        `${n(size)} ${product.unit}`,
+        formatMoney(Math.round(cost), currency),
+      )}
+    </p>
+  );
+}
+
+/**
+ * "Opened a new one": the size (as last time), the day (today) and its price: the oldest unopened line from a
+ * purchase (preselected), a typed price (adds a purchase), or no price. Starts % left again from full.
+ * The price choice joins the form once the unopened lines are in; if they can't load it stays out.
+ */
+export function OpenContainerSheet({
+  product,
+  onDone,
+}: {
+  product: ProductView & { recent_uses?: UseView[] };
+  onDone: () => void;
+}) {
+  const unopened = useUnopened(product.id);
   const open = useOpenContainer(product.id);
   const today = useToday();
+  const lines = unopened.data ? oldestFirst(unopened.data) : null;
   return (
-    <SaveForm
-      initial={{ size: str(product.container?.size), day: today }}
+    <SaveForm<Values>
+      initial={{ size: str(product.container?.size), day: today, pick: null, typed: "" }}
       submitLabel={S.save}
-      canSubmit={(v) => (num(v.size) ?? 0) > 0 && Number.isFinite(num(v.size))}
+      canSubmit={(v) => sizeOk(v) && (v.pick === null || pickOk(v.pick, v.typed))}
       onSaved={onDone}
-      onSave={(v) => open.mutateAsync({ size: num(v.size)!, opened_on: v.day })}
-      render={(v, set) => (
+      onSave={(v) => {
+        const body: ProductContainerInput = {
+          size: num(v.size)!,
+          opened_on: v.day,
+          ...(v.pick !== null && pickBody(v.pick, v.typed)),
+        };
+        return open.mutateAsync(body);
+      }}
+      render={(v, set) => {
+        if (!lines) return <SizeAndDay v={v} set={set} product={product} today={today} />;
+        const pick = v.pick ?? defaultPick(lines);
+        return (
+          <>
+            <SizeAndDay v={v} set={set} product={product} today={today} />
+            <ItsPrice
+              lines={lines}
+              pick={pick}
+              typed={v.typed}
+              onPick={(p) => set({ ...v, pick: p })}
+              onTyped={(typed) => set({ ...v, typed })}
+            />
+            <EachUse
+              product={product}
+              use={product.recent_uses?.[0]}
+              size={num(v.size)}
+              price={pickedPrice(pick, v.typed, lines)}
+            />
+          </>
+        );
+      }}
+    />
+  );
+}
+
+/** Size and Opened side by side (board PhoneOpenNew). */
+function SizeAndDay({
+  v,
+  set,
+  product,
+  today,
+}: {
+  v: Values;
+  set: (v: Values) => void;
+  product: ProductView;
+  today: string;
+}) {
+  return (
+    <div className="money-two">
+      <NumberField
+        label={S.containerSize}
+        unit={strings.gear.units[product.unit]}
+        decimal
+        value={v.size}
+        onChange={(size) => set({ ...v, size })}
+      />
+      <DateField label={S.openedOn} value={v.day} today={today} onChange={(day) => set({ ...v, day })} />
+    </div>
+  );
+}
+
+type PriceValues = { pick: PricePick; typed: string };
+
+/**
+ * The price of a container already open (the one on the shelf): its line now, the lines with one still to open, a
+ * typed price, or no price. "Change" on the product page opens it.
+ */
+export function ContainerPriceSheet({
+  product,
+  container,
+  onDone,
+}: {
+  product: ProductView & { recent_uses?: UseView[] };
+  container: ContainerView;
+  onDone: () => void;
+}) {
+  const unopened = useUnopened(product.id);
+  const set = useSetContainerPrice(product.id, container.id);
+  const now = container.price;
+  const lines = unopened.data
+    ? oldestFirst([...(now ? [currentLine(now)] : []), ...unopened.data.filter((l) => l.line_id !== now?.line_id)])
+    : null;
+  if (!lines) {
+    // Loading (Try again too: the query goes back to loading): a skeleton. Failed, or waiting for a connection: a
+    // plain line and Try again, never an endless skeleton.
+    if (unopened.isLoading) return <Skeleton kind="rows" rows={3} />;
+    return (
+      <div className="stack-tight">
+        <p className="form-error" role="alert">
+          {unopened.error ? errorText(unopened.error) : strings.errors.offline}
+        </p>
+        <button type="button" className="button-soft" onClick={() => void unopened.refetch()}>
+          {strings.actions.tryAgain}
+        </button>
+      </div>
+    );
+  }
+  return (
+    <SaveForm<PriceValues>
+      initial={{ pick: now ? `line:${now.line_id}` : "none", typed: "" }}
+      submitLabel={S.save}
+      canSubmit={(v) => pickOk(v.pick, v.typed)}
+      onSaved={onDone}
+      onSave={(v) => set.mutateAsync(pickBody(v.pick, v.typed))}
+      render={(v, setV) => (
         <>
-          <NumberField
-            label={S.containerSize}
-            hint={strings.gear.units[product.unit]}
-            decimal
-            value={v.size}
-            onChange={(size) => set({ ...v, size })}
+          <ItsPrice
+            lines={lines}
+            pick={v.pick}
+            typed={v.typed}
+            nextLabel={false}
+            onPick={(pick) => setV({ ...v, pick })}
+            onTyped={(typed) => setV({ ...v, typed })}
           />
-          <DateField label={S.openedOn} value={v.day} today={today} onChange={(day) => set({ ...v, day })} />
+          <EachUse
+            product={product}
+            use={product.recent_uses?.[0]}
+            size={container.size}
+            price={pickedPrice(v.pick, v.typed, lines)}
+          />
         </>
       )}
     />

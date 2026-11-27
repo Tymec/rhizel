@@ -26,6 +26,7 @@ const PREFS = [
   "backup_time",
   "backup_keep",
   "developer_mode",
+  "currency",
 ] as const;
 
 /** The Settings values; a missing or invalid stored value falls back to its default. */

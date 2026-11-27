@@ -8,6 +8,7 @@ import {
   type Harvest,
   recreateEntry,
   useDeleteEntry,
+  useHarvests,
   usePatchJournal,
   usePlant,
   useTimeline,
@@ -20,6 +21,7 @@ import { HarvestSheet } from "../components/HarvestSheet";
 import { Card, EmptyState, PageTitle, TopBar } from "../components/kit";
 import { errorText } from "../components/SaveForm";
 import { Sheet } from "../components/Sheet";
+import { Skeleton } from "../components/Skeleton";
 import { eventText, TIMELINE_FILTERS, type TimelineFilter, TimelineList } from "../components/Timeline";
 import { useToast } from "../components/Toast";
 import { strings } from "../strings";
@@ -74,7 +76,7 @@ export function History() {
         <div key={month} className="stack-tight">
           <div className="month-h">{month}</div>
           <Card pad>
-            <TimelineList events={events} onOpen={setOpen} />
+            <TimelineList events={events} onOpen={setOpen} plant />
           </Card>
         </div>
       ))}
@@ -94,6 +96,10 @@ const asHarvest = (e: TimelineEvent): Harvest => {
     quality: (d.quality as number | null) ?? null,
     note: (d.note as string | null) ?? null,
     record: d.record === true,
+    // The timeline carries the value but not where it came from: a stand-in until the harvest list loads.
+    value_minor: (d.value_minor as number | null) ?? null,
+    value_from: null,
+    override_minor: null,
   };
 };
 
@@ -113,6 +119,7 @@ export function EntrySheet({
   const qc = useQueryClient();
   const toast = useToast();
   const [editing, setEditing] = useState<"harvest" | "journal" | "usage" | null>(null);
+  const harvests = useHarvests(plantId);
   const ref = event ? entryRef(event) : null;
   const fruits = event?.kind === "harvest" ? ((event.data as { fruits_g?: number[] | null }).fruits_g ?? null) : null;
   const close = () => {
@@ -144,8 +151,28 @@ export function EntrySheet({
     });
   };
 
-  if (event && editing === "harvest")
-    return <HarvestSheet open plantId={plantId} plantName={eventText(event)} edit={asHarvest(event)} onClose={close} />;
+  if (event && editing === "harvest") {
+    // The plant's own harvest (its value, and the grower's own figure). The form waits while it loads, so it starts
+    // from the real figures once and nothing typed is lost; if the list can't load (or waits for a connection), the
+    // timeline's copy stands in.
+    if (harvests.isLoading)
+      return (
+        <Sheet open title={eventText(event)} onClose={close}>
+          <Skeleton kind="rows" rows={3} />
+        </Sheet>
+      );
+    const hid = event.id.split(":")[1];
+    const full = harvests.data?.harvests.find((h) => h.id === hid);
+    return (
+      <HarvestSheet
+        open
+        plantId={plantId}
+        plantName={eventText(event)}
+        edit={full ?? asHarvest(event)}
+        onClose={close}
+      />
+    );
+  }
   if (event && editing === "usage")
     return (
       <UsageSheet

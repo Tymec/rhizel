@@ -111,6 +111,13 @@ export const ACTIVITY_ACTIONS = [
   "use.set",
   "use.log",
   "use.delete",
+  "purchase.create",
+  "purchase.update",
+  "purchase.delete",
+  "energy_price.set",
+  "energy_price.delete",
+  "market_price.set",
+  "market_price.delete",
 ] as const;
 export type ActivityAction = (typeof ACTIVITY_ACTIONS)[number];
 

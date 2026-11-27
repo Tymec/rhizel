@@ -2,6 +2,9 @@ import { type PlantPlacement, recordHarvestIds, type TimelineEvent } from "@rhiz
 import { and, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { withVia } from "../activity/query.js";
 import { type CareWindow, careEvents, newestFirst, photoEvent } from "../care/timeline.js";
+import { dayIn } from "../costs/occupancy.js";
+import { harvestValueMinor, marketPricesBySpecies, priceOn } from "../costs/prices.js";
+import { logCosts } from "../costs/scope.js";
 import type { Db } from "../db/client.js";
 import {
   harvest,
@@ -26,11 +29,11 @@ import { recoveriesOf } from "./recovery.js";
  * Everything that happened to a plant, newest first, plus the events of every system it lived on
  * while it was there (07 §1a: disease is shared).
  */
-export async function plantTimeline(db: Db, plantId: string): Promise<TimelineEvent[]> {
+export async function plantTimeline(db: Db, plantId: string, tz: string): Promise<TimelineEvent[]> {
   const [p] = await db.select().from(plant).where(eq(plant.id, plantId));
   if (!p) throw new NotFoundError("No such plant");
 
-  const [stages, places, journal, issues, scores, harvests] = await Promise.all([
+  const [stages, places, journal, issues, scores, harvests, prices, costs] = await Promise.all([
     db.select().from(plantStage).where(eq(plantStage.plantId, plantId)),
     db
       .select({
@@ -58,6 +61,8 @@ export async function plantTimeline(db: Db, plantId: string): Promise<TimelineEv
     db.select().from(healthIssue).where(eq(healthIssue.plantId, plantId)),
     db.select().from(healthScore).where(eq(healthScore.plantId, plantId)),
     db.select().from(harvest).where(eq(harvest.plantId, plantId)),
+    marketPricesBySpecies(db, p.speciesId),
+    logCosts(db, tz, { type: "plant", id: plantId }),
   ]);
   const issueIds = issues.map((i) => i.id);
   const journalIds = journal.map((j) => j.id);
@@ -148,6 +153,7 @@ export async function plantTimeline(db: Db, plantId: string): Promise<TimelineEv
       what: tr.what,
       note: tr.note,
       uses: treatmentUses.get(tr.id) ?? [],
+      cost_minor: costs.treatment.get(tr.id) ?? null,
     });
   for (const s of scores) push(`health_score:${s.id}`, s.time, "health_score", { score: s.score });
   const records = recordHarvestIds(
@@ -162,6 +168,10 @@ export async function plantTimeline(db: Db, plantId: string): Promise<TimelineEv
       record: records.has(h.id),
       quality: h.quality,
       note: h.note,
+      value_minor: harvestValueMinor(
+        { weight_g: h.weightG, count: h.count, value_minor: h.valueMinor },
+        priceOn(prices, dayIn(tz, h.time)),
+      ).minor,
     });
   events.push(...photos.map(photoEvent));
   if (p.endedAt) push(`ended:${p.id}`, p.endedAt, "ended", { status: p.status, reason: p.endReason });
@@ -187,7 +197,7 @@ export async function plantTimeline(db: Db, plantId: string): Promise<TimelineEv
     else if (x.vesselId)
       careWindows.push({ type: "vessel", id: x.vesselId, from: x.from, to: x.to, name: x.vesselName! });
   }
-  events.push(...(await careEvents(db, careWindows)));
+  events.push(...(await careEvents(db, careWindows, costs.maintenance)));
 
   return withVia(db, events.sort(newestFirst));
 }

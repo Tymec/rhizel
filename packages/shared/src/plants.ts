@@ -120,6 +120,8 @@ const harvestFields = {
   fruits_g: z.array(z.number().positive().max(100_000)).min(1).max(500, "At most 500 fruits per harvest").optional(),
   quality: z.number().int().min(1).max(5).optional(),
   note: note.optional(),
+  /** What the harvest was worth, in minor units, overriding the market price; null clears it. */
+  value_minor: z.number().int().min(0).nullable().optional(),
 };
 export const HarvestInputSchema = z
   .object(harvestFields)
@@ -251,6 +253,11 @@ export type HarvestView = {
   quality: number | null;
   note: string | null;
   record: boolean;
+  /** What it was worth, in minor units: the grower's figure, else from the market price on its day. */
+  value_minor: number | null;
+  value_from: "override" | "per_kg" | "per_piece" | null;
+  /** The grower's own figure, when they set one. */
+  override_minor: number | null;
 };
 export type HarvestList = { harvests: HarvestView[]; stats: HarvestStats };
 /** GET /api/plants/:id/health-issues: open ones first, each with its treatments. */

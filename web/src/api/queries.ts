@@ -184,14 +184,14 @@ export function useVessels(q: { location_id?: string; include_archived?: string 
   return useQuery({ queryKey: keys.vessels(q), queryFn: () => apiFetch<VesselView[]>(`/api/vessels${qs(q)}`) });
 }
 
-/** A write that can carry uses (a care log, a treatment, a new system, a sowing): % left and the last-used lists. */
+/** A write that can carry uses (a care log, a treatment, a new system, a sowing): % left, the last-used lists and the money. */
 export function invalidateUses(qc: ReturnType<typeof useQueryClient>) {
-  for (const k of ["products", "uses"]) void qc.invalidateQueries({ queryKey: [k] });
+  for (const k of ["products", "uses", "costs"]) void qc.invalidateQueries({ queryKey: [k] });
 }
 
-/** After anything that moves plants: lists of plants, vessels (counts) and systems change. */
+/** After anything that moves plants: lists of plants, vessels (counts) and systems change, and where the money lands. */
 export function invalidatePlaces(qc: ReturnType<typeof useQueryClient>) {
-  for (const k of ["plants", "vessels", "systems"]) void qc.invalidateQueries({ queryKey: [k] });
+  for (const k of ["plants", "vessels", "systems", "costs"]) void qc.invalidateQueries({ queryKey: [k] });
 }
 
 export function useCreatePlant() {

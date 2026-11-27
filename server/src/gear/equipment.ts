@@ -9,11 +9,24 @@ import {
   type EquipmentView,
   type ServeTarget,
 } from "@rhizel/shared";
-import { and, eq, inArray, isNull, ne } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, ne } from "drizzle-orm";
 import { changes, record } from "../activity/record.js";
+import { dropLinkedLine } from "../costs/purchases.js";
 import type { Db, Executor } from "../db/client.js";
-import { equipment, equipmentServes, location, placement, plant, rack, site, system, vessel } from "../db/schema.js";
+import {
+  equipment,
+  equipmentPeriod,
+  equipmentServes,
+  location,
+  placement,
+  plant,
+  rack,
+  site,
+  system,
+  vessel,
+} from "../db/schema.js";
 import { HttpError, NotFoundError } from "../errors.js";
+import { removePhotoFiles } from "../photos/store.js";
 
 type EquipmentRow = typeof equipment.$inferSelect;
 type Serve = { type: ServeTarget; id: string };
@@ -204,7 +217,7 @@ async function roomsOf(tx: Executor, serves: Serve[]): Promise<Map<string, strin
 export async function pruneServesOf(tx: Executor, type: "system" | "vessel", ids: string[], roomId: string) {
   if (ids.length === 0) return;
   const elsewhere = tx.select({ id: equipment.id }).from(equipment).where(ne(equipment.locationId, roomId));
-  await tx
+  const dropped = await tx
     .delete(equipmentServes)
     .where(
       and(
@@ -212,7 +225,12 @@ export async function pruneServesOf(tx: Executor, type: "system" | "vessel", ids
         inArray(equipmentServes.targetId, ids),
         inArray(equipmentServes.equipmentId, elsewhere),
       ),
-    );
+    )
+    .returning({ id: equipmentServes.equipmentId });
+  await syncPeriods(
+    tx,
+    dropped.map((d) => d.id),
+  );
 }
 
 /**
@@ -250,6 +268,50 @@ export async function moveRackEquipment(tx: Executor, rackId: string, roomId: st
           eq(equipmentServes.targetId, s.targetId),
         ),
       );
+  }
+  await syncPeriods(
+    tx,
+    moved.map((m) => m.id),
+  );
+}
+
+const serveKey = (s: { type: string; id: string }) => `${s.type}:${s.id}`;
+/** Same set of serves, whatever the order (jsonb also reorders an object's keys, so never compare JSON text). */
+const sameServes = (a: { type: string; id: string }[], b: { type: string; id: string }[]) =>
+  a.length === b.length && a.map(serveKey).sort().join() === b.map(serveKey).sort().join();
+
+/**
+ * Starts a new electricity period for each equipment whose power, watts, hours, serves or in-use state now differ
+ * from its latest period (costs read past days from the period they fell in). Call after every such change.
+ */
+export async function syncPeriods(tx: Executor, ids: string[]) {
+  for (const id of new Set(ids)) {
+    const [row] = await tx.select().from(equipment).where(eq(equipment.id, id));
+    if (!row) continue;
+    const serves = (await tx.select().from(equipmentServes).where(eq(equipmentServes.equipmentId, id)))
+      .map((s) => ({ type: s.targetType, id: s.targetId }))
+      .sort((a, b) => (serveKey(a) < serveKey(b) ? -1 : 1));
+    const now = {
+      active: row.status !== "retired",
+      power: row.power,
+      watts: row.watts,
+      hoursPerDay: row.hoursPerDay,
+      serves,
+    };
+    const [last] = await tx
+      .select()
+      .from(equipmentPeriod)
+      .where(eq(equipmentPeriod.equipmentId, id))
+      .orderBy(desc(equipmentPeriod.startsAt), desc(equipmentPeriod.id))
+      .limit(1);
+    const same =
+      last &&
+      last.active === now.active &&
+      last.power === now.power &&
+      last.watts === now.watts &&
+      last.hoursPerDay === now.hoursPerDay &&
+      sameServes(last.serves, now.serves);
+    if (!same) await tx.insert(equipmentPeriod).values({ equipmentId: id, ...now });
   }
 }
 
@@ -289,6 +351,7 @@ export async function createEquipment(db: Db, input: EquipmentInput, today: stri
       })
       .returning();
     await writeServes(tx, row!.id, serves);
+    await syncPeriods(tx, [row!.id]);
     await record(tx, {
       action: "equipment.create",
       ...target(row!),
@@ -305,8 +368,6 @@ async function roomName(tx: Executor, id: string, lock = false): Promise<string>
   if (!row) throw bad(EQUIPMENT_MESSAGES.unknownRoom);
   return row.name;
 }
-
-const key = (s: Serve) => `${s.type}:${s.id}`;
 
 /**
  * Only serve targets new to this equipment are checked: ones it already has may have gone stale (a plant that died,
@@ -325,16 +386,16 @@ export async function patchEquipment(db: Db, id: string, input: EquipmentPatch):
     const prev = (await tx.select().from(equipmentServes).where(eq(equipmentServes.equipmentId, id))).map(
       (s): Serve => ({ type: s.targetType as ServeTarget, id: s.targetId }),
     );
-    const had = new Set(prev.map(key));
+    const had = new Set(prev.map(serveKey));
     let next = input.serves ? dedupe(input.serves) : prev;
     await assertServes(
       tx,
-      next.filter((s) => !had.has(key(s))),
+      next.filter((s) => !had.has(serveKey(s))),
       roomId,
     );
     if (moved) {
       const rooms = await roomsOf(tx, next);
-      next = next.filter((s) => rooms.get(key(s)) === roomId);
+      next = next.filter((s) => rooms.get(serveKey(s)) === roomId);
     }
 
     const power = input.power ?? old.power;
@@ -378,8 +439,9 @@ export async function patchEquipment(db: Db, id: string, input: EquipmentPatch):
       .where(eq(equipment.id, id))
       .returning();
     const diff = changes(before, after, Object.keys(after) as (keyof typeof after)[]);
-    const servesChanged = [...had].sort().join() !== next.map(key).sort().join();
+    const servesChanged = [...had].sort().join() !== next.map(serveKey).sort().join();
     if (servesChanged) await writeServes(tx, id, next);
+    await syncPeriods(tx, [id]);
     if (diff || servesChanged) {
       await record(tx, {
         action: "equipment.update",
@@ -401,6 +463,7 @@ async function setRetired(db: Db, id: string, retired: boolean): Promise<Equipme
       .set({ status: retired ? "retired" : "active", retiredAt: retired ? new Date() : null })
       .where(eq(equipment.id, id))
       .returning();
+    await syncPeriods(tx, [id]);
     await record(tx, {
       action: retired ? "equipment.retire" : "equipment.restore",
       ...target(row!),
@@ -413,11 +476,14 @@ async function setRetired(db: Db, id: string, retired: boolean): Promise<Equipme
 export const retireEquipment = (db: Db, id: string) => setRetired(db, id, true);
 export const restoreEquipment = (db: Db, id: string) => setRetired(db, id, false);
 
-export async function deleteEquipment(db: Db, id: string): Promise<{ deleted: true }> {
-  return db.transaction(async (tx) => {
+export async function deleteEquipment(db: Db, photoDir: string, id: string): Promise<{ deleted: true }> {
+  const files = await db.transaction(async (tx) => {
     const row = await lockEquipment(tx, id);
+    const files = await dropLinkedLine(tx, { type: "equipment", id });
     await tx.delete(equipment).where(eq(equipment.id, id));
     await record(tx, { action: "equipment.delete", ...target(row), placeId: row.locationId });
-    return { deleted: true };
+    return files;
   });
+  await removePhotoFiles(photoDir, files);
+  return { deleted: true };
 }

@@ -5,6 +5,7 @@ import { activity } from "./activity";
 import { assistants } from "./assistants";
 import { care } from "./care";
 import { common } from "./common";
+import { costs } from "./costs";
 import { data } from "./data";
 import { feedback } from "./feedback";
 import { gear } from "./gear";
@@ -34,4 +35,5 @@ export const strings = {
   ...wishes,
   ...feedback,
   ...gear,
+  ...costs,
 } as const;

@@ -13,6 +13,7 @@ import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
 import { type SpeciesView, useCreatePlant, useSpeciesList } from "../api/queries";
 import { useWish, wishIdFrom } from "../api/wishQueries";
 import { useToday } from "../components/care/careWords";
+import { PriceBox, priceOk, useSaveNewPrice } from "../components/costs/PriceField";
 import { DateField } from "../components/DateField";
 import { SelectField, TextArea, TextField } from "../components/fields";
 import { PageTitle, Segmented, TopBar } from "../components/kit";
@@ -39,6 +40,8 @@ type Draft = {
   /** null: the default for the origin (on for a division). */
   settling: boolean | null;
   tracking: PlantTracking;
+  /** A bought plant's price, put after it is added. */
+  price: string;
 };
 
 export function AddPlant() {
@@ -84,6 +87,7 @@ function NoSpecies({ wish }: { wish?: WishView }) {
 
 function AddPlantForm({ species, wish }: { species: SpeciesView[]; wish?: WishView }) {
   const create = useCreatePlant();
+  const savePrice = useSaveNewPrice();
   // Opened from an empty spot on a system: ?site=<site id>.
   const [params] = useSearchParams();
   const site = params.get("site");
@@ -113,6 +117,7 @@ function AddPlantForm({ species, wish }: { species: SpeciesView[]; wish?: WishVi
     parentId: "",
     settling: null,
     tracking: "full",
+    price: "",
   };
   const fromParent = (o: PlantOrigin) => o === "division" || o === "cutting";
   const settles = (d: Draft) =>
@@ -122,9 +127,9 @@ function AddPlantForm({ species, wish }: { species: SpeciesView[]; wish?: WishVi
     <SaveForm
       initial={initial}
       submitLabel={strings.plants.add}
-      canSubmit={(d) => d.name.trim() !== "" && d.speciesId !== ""}
-      onSave={(d) =>
-        create.mutateAsync({
+      canSubmit={(d) => d.name.trim() !== "" && d.speciesId !== "" && (d.origin !== "bought" || priceOk(d.price))}
+      onSave={async (d) => {
+        const made = await create.mutateAsync({
           name: d.name.trim(),
           species_id: d.speciesId,
           ...(d.cultivar.trim() ? { cultivar: d.cultivar.trim() } : {}),
@@ -137,8 +142,11 @@ function AddPlantForm({ species, wish }: { species: SpeciesView[]; wish?: WishVi
           ...(d.tracking === "display" ? { tracking: "display" as const } : {}),
           settling_in: settles(d),
           ...(wish ? { wish_id: wish.id } : {}),
-        })
-      }
+        });
+        // Only a bought plant has a price; a price typed before switching origin is dropped.
+        if (d.origin === "bought") await savePrice({ type: "plant", id: made.id }, d.price, d.acquired ?? today);
+        return made;
+      }}
       onSaved={(p) => {
         endDetour();
         navigate(`/plants/${(p as { id: string }).id}`, { replace: true });
@@ -181,6 +189,7 @@ function AddPlantForm({ species, wish }: { species: SpeciesView[]; wish?: WishVi
                 options={PLANT_ORIGINS.map((o) => ({ value: o, label: strings.plants.origins[o] }))}
               />
             </div>
+            {d.origin === "bought" && <PriceBox value={d.price} onChange={(price) => set({ ...d, price })} />}
             {fromParent(d.origin) && (
               <ParentPicker value={d.parentId} onChange={(parentId) => set({ ...d, parentId })} />
             )}

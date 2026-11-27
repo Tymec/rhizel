@@ -1,8 +1,9 @@
 import { harvestWeeks, lastWeeks } from "@rhizel/shared";
-import type { ReactNode } from "react";
+import { type ReactNode, useId } from "react";
 import type { useHarvests } from "../../api/plantQueries";
 import { CountUp } from "../../components/CountUp";
 import { useIsToday } from "../../components/care/careWords";
+import { HarvestValues } from "../../components/costs/HarvestValues";
 import { Badge, Card } from "../../components/kit";
 import { strings } from "../../strings";
 
@@ -76,20 +77,28 @@ export function HarvestBars({ data, endedAt }: { data: HarvestData; endedAt: str
 export function HarvestCard({
   data,
   endedAt,
+  plantId,
+  species,
   compact = false,
+  values = true,
 }: {
   data: HarvestData;
   endedAt: string | null;
+  plantId: string;
+  species: { id: string; common: string };
   compact?: boolean;
+  /** The valued harvests' rows; the wide page leaves them to the money panel's Harvests line. */
+  values?: boolean;
 }) {
+  const id = useId();
   const isToday = useIsToday();
   const s = data.stats;
   const n = harvestNumbers(data, endedAt);
   const newRecord = data.harvests.some((h) => h.record && isToday(h.time));
   return (
-    <section className={compact ? "kit-card card-section stack-tight" : "stack-tight"}>
+    <section className={compact ? "kit-card card-section stack-tight" : "stack-tight"} aria-labelledby={id}>
       <div className="section-h">
-        <h2>{strings.plant.harvests}</h2>
+        <h2 id={id}>{strings.plant.harvests}</h2>
         {compact && <span className="muted small">{strings.plant.lastWeeks}</span>}
       </div>
       <HarvestBars data={data} endedAt={endedAt} />
@@ -115,6 +124,7 @@ export function HarvestCard({
             />
           </div>
         )}
+        {values && <HarvestValues plantId={plantId} species={species} />}
       </Card>
     </section>
   );

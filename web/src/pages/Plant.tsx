@@ -5,6 +5,7 @@ import { useHarvests, useHealthIssues, usePlant, useTimeline } from "../api/plan
 import { type SpeciesView, useSpecies, useSpeciesIcons } from "../api/queries";
 import { CareTiles, useCareLogger } from "../components/care/CareTiles";
 import { useDaysSince } from "../components/care/careWords";
+import { MoneyCard } from "../components/costs/MoneyCard";
 import { HarvestSheet } from "../components/HarvestSheet";
 import { Icon, type IconName, PlantGlyph } from "../components/icons";
 import { Badge, Card, TopBar } from "../components/kit";
@@ -81,6 +82,7 @@ function PlantPage({ p, species }: { p: PlantView; species?: SpeciesView }) {
   const wide = useWide();
   const careScope = useMemo(() => ({ type: "plant" as const, id: p.id }), [p.id]);
   const careLog = useCareLogger();
+  const moneyCard = <MoneyCard variant="plant" scope={{ type: "plant", id: p.id }} species={{ id: p.species.id }} />;
 
   const openIssues = issues.data?.filter((i) => !i.resolved_at) ?? [];
   const hasHarvests = !!harvests.data && harvests.data.stats.harvests > 0;
@@ -169,10 +171,22 @@ function PlantPage({ p, species }: { p: PlantView; species?: SpeciesView }) {
               )}
               {pl?.type === "site" && <WhereItSits p={p} systemId={pl.system_id} />}
               {pl?.type === "site" && species && <PlantReadings p={p} species={species} systemId={pl.system_id} />}
-              {hasHarvests && <HarvestCard data={harvests.data!} endedAt={p.ended_at} compact />}
+              {hasHarvests && (
+                <HarvestCard
+                  data={harvests.data!}
+                  endedAt={p.ended_at}
+                  plantId={p.id}
+                  species={p.species}
+                  compact
+                  values={false}
+                />
+              )}
               {species && <CareTargets p={p} species={species} open={() => setSheet("targets")} />}
             </div>
-            <HistoryCard plantId={p.id} events={events} onOpen={setEntry} />
+            <div className="stack">
+              {moneyCard}
+              <HistoryCard plantId={p.id} events={events} onOpen={setEntry} />
+            </div>
           </div>
         </>
       ) : (
@@ -222,9 +236,10 @@ function PlantPage({ p, species }: { p: PlantView; species?: SpeciesView }) {
             {alive && <Tile icon="more" label={strings.plant.tiles.more} onClick={() => setSheet("more")} />}
           </div>
 
+          {moneyCard}
           {pl?.type === "site" && <WhereItSits p={p} systemId={pl.system_id} />}
           {pl?.type === "site" && species && <PlantReadings p={p} species={species} systemId={pl.system_id} />}
-          {hasHarvests && <HarvestCard data={harvests.data!} endedAt={p.ended_at} />}
+          {hasHarvests && <HarvestCard data={harvests.data!} endedAt={p.ended_at} plantId={p.id} species={p.species} />}
           {species && <CareTargets p={p} species={species} open={() => setSheet("targets")} />}
 
           <section className="stack-tight" aria-label={strings.plant.history}>
@@ -233,7 +248,7 @@ function PlantPage({ p, species }: { p: PlantView; species?: SpeciesView }) {
               {events.length > 5 && <Link to={`/plants/${p.id}/history`}>{strings.plant.seeAll(events.length)}</Link>}
             </div>
             <Card pad>
-              <TimelineList events={events.slice(0, 5)} onOpen={setEntry} />
+              <TimelineList events={events.slice(0, 5)} onOpen={setEntry} plant />
             </Card>
           </section>
         </>

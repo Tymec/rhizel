@@ -1,5 +1,7 @@
 import { randomUUID } from "node:crypto";
+import { asc, eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { equipmentPeriod } from "../src/db/schema.js";
 import { careApi } from "./careHelpers.js";
 import { makeTestApp, type TestApp } from "./helpers.js";
 
@@ -143,6 +145,57 @@ describe("equipment", () => {
     await ok("POST", `/api/equipment/${e.id}/restore`);
     const again = (await ok("GET", `/api/activity?place_id=${r}`)).entries.map((a: { action: string }) => a.action);
     expect(again.filter((a: string) => a === "equipment.restore")).toHaveLength(1);
+  });
+
+  it("writes an electricity period on create and on each change that matters, not on a rename", async () => {
+    const r = await room();
+    const a = await tote(r);
+    const e = await make(r, { hours_per_day: 12 });
+    await ok("PATCH", `/api/equipment/${e.id}`, { name: "Renamed" });
+    await ok("PATCH", `/api/equipment/${e.id}`, { watts: 80 });
+    await ok("PATCH", `/api/equipment/${e.id}`, { serves: [{ type: "system", id: a.id }] });
+    await ok("POST", `/api/equipment/${e.id}/retire`);
+    await ok("POST", `/api/equipment/${e.id}/restore`);
+    const rows = await t.db
+      .select()
+      .from(equipmentPeriod)
+      .where(eq(equipmentPeriod.equipmentId, e.id))
+      .orderBy(asc(equipmentPeriod.startsAt), asc(equipmentPeriod.id));
+    expect(rows.map((p) => [p.active, p.watts, p.hoursPerDay, p.serves.length])).toEqual([
+      [true, 50, 12, 0],
+      [true, 80, 12, 0],
+      [true, 80, 12, 1],
+      [false, 80, 12, 1],
+      [true, 80, 12, 1],
+    ]);
+    expect(rows[2]!.serves).toEqual([{ type: "system", id: a.id }]);
+  });
+
+  it("a rename of equipment that serves things adds no period", async () => {
+    const r = await room();
+    const a = await tote(r);
+    const b = await tote(r);
+    const e = await make(r, {
+      hours_per_day: 12,
+      serves: [
+        { type: "system", id: b.id },
+        { type: "system", id: a.id },
+      ],
+    });
+    await ok("PATCH", `/api/equipment/${e.id}`, { name: "Renamed" });
+    await ok("PATCH", `/api/equipment/${e.id}`, { notes: "On the left" });
+    const rows = await t.db.select().from(equipmentPeriod).where(eq(equipmentPeriod.equipmentId, e.id));
+    expect(rows).toHaveLength(1);
+  });
+
+  it("a system moving rooms drops the serve and starts a period", async () => {
+    const r = await room();
+    const other = await room();
+    const a = await tote(r);
+    const e = await make(r, { hours_per_day: 12, serves: [{ type: "system", id: a.id }] });
+    await ok("PATCH", `/api/systems/${a.id}`, { location_id: other });
+    const rows = await t.db.select().from(equipmentPeriod).where(eq(equipmentPeriod.equipmentId, e.id));
+    expect(rows.map((p) => p.serves.length).sort()).toEqual([0, 1]);
   });
 
   it("patch: power none clears watts and hours; serves replaces the set; omitted power stays", async () => {

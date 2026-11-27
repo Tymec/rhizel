@@ -80,3 +80,30 @@ describe("Vessel page care", () => {
     );
   });
 });
+
+describe("Vessel money card", () => {
+  it("shows the place card with what passed on to its batch", async () => {
+    mockApi({
+      [`GET /api/vessels/${VESSEL_ID}`]: vessel(),
+      "GET /api/seed-batches": [],
+      "GET /api/plants": [],
+      "GET /api/species": species,
+      "GET /api/costs/scope": (_b: unknown, url: URL) => {
+        expect(url.searchParams.get("type")).toBe("vessel");
+        return {
+          month_minor: 900,
+          lifetime_minor: 900,
+          gave_back_minor: 0,
+          passed_on: { month_minor: 900, lifetime_minor: 900, plants: 0, batches: 1 },
+          parts: [],
+          month_parts: [],
+          since: "2026-11-10",
+          badge: null,
+        };
+      },
+    });
+    renderAt(<Vessel />, { path: "/vessels/:id", url: `/vessels/${VESSEL_ID}` });
+    const card = await screen.findByRole("region", { name: strings.costs.money.title });
+    expect(card).toHaveTextContent("All of it is on its 1 batch.");
+  });
+});

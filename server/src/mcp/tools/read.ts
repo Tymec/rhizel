@@ -68,7 +68,7 @@ export function registerReadTools(server: McpServer, { db, config }: McpDeps): v
     {
       title: "Find",
       description:
-        "Turn a name into ids: plants, systems, rooms, racks, vessels, species, seed packets, products and equipment (by name), and nodes (by name or id). Tolerates typos. Several matches with the same name are all returned; ask the grower which one they mean. Things no longer in use (an ended plant, a retired system or equipment, a finished product: status archived) come with a status and rank just below live ones.",
+        "Turn a name into ids: plants, systems, rooms, racks, vessels, species, seed packets, products and equipment (by name), and nodes (by name or id). Purchases only when kinds includes purchase (by shop, or the name of a line not linked to anything). Tolerates typos. Several matches with the same name are all returned; ask the grower which one they mean. Things no longer in use (an ended plant, a retired system or equipment, a finished product: status archived) come with a status and rank just below live ones.",
       inputSchema: {
         query: z.string().min(1).max(100),
         kinds: z.array(z.enum(FIND_KINDS)).optional().describe("Only these kinds"),
@@ -94,7 +94,7 @@ export function registerReadTools(server: McpServer, { db, config }: McpDeps): v
           careStatus(db, config, "plant", id),
           listMaintenance(db, { scope_type: "plant", scope_id: id }),
           listHealthIssues(db, id),
-          listHarvests(db, id),
+          timezoneFor(db, config).then((tz) => listHarvests(db, id, tz)),
         ]);
         return {
           plant: view,

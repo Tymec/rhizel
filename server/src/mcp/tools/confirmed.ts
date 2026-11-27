@@ -13,8 +13,12 @@ import { z } from "zod";
 import { inGroup } from "../../activity/context.js";
 import { assertScope, deleteMaintenance, deleteReading } from "../../care/logs.js";
 import { recheckReadings, reopenTaskFor } from "../../care/tasks.js";
+import { moneyFormatter } from "../../costs/money.js";
+import { deleteEnergyPrice, deleteMarketPrice } from "../../costs/prices.js";
+import { deletePurchase, getPurchase, priceOf } from "../../costs/purchases.js";
 import type { Executor } from "../../db/client.js";
 import {
+  energyPrice,
   equipment,
   harvest,
   healthIssue,
@@ -23,6 +27,7 @@ import {
   location,
   maintenance,
   manualReading,
+  marketPrice,
   plant,
   product,
   productUse,
@@ -55,10 +60,14 @@ const NOTE =
 export const NO_FORMS = "This client can't show the grower a confirmation form, so this can only be done in the app.";
 export const NOT_CONFIRMED = "Not done: the grower didn't confirm.";
 
-type Extra = RequestHandlerExtra<ServerRequest, ServerNotification>;
+export type Extra = RequestHandlerExtra<ServerRequest, ServerNotification>;
 
 /** Asks the grower a yes/no question through the client. True only on an explicit yes. */
-async function confirmWithGrower(server: McpServer, extra: Extra, message: string): Promise<boolean | "no_forms"> {
+export async function confirmWithGrower(
+  server: McpServer,
+  extra: Extra,
+  message: string,
+): Promise<boolean | "no_forms"> {
   if (!server.server.getClientCapabilities()?.elicitation) return "no_forms";
   const answer = await extra.sendRequest(
     {
@@ -81,6 +90,12 @@ async function confirmWithGrower(server: McpServer, extra: Extra, message: strin
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 export function registerConfirmedTools(server: McpServer, { db, config }: McpDeps): void {
+  /** " and its price (89,00 zł)" when the thing has a price that goes with it. */
+  const withPrice = async (type: "packet" | "equipment", id: string) => {
+    const price = await priceOf(db, { type, id });
+    return price ? ` and its price (${(await moneyFormatter(db, config))(price.amount_minor)})` : "";
+  };
+
   const day = async (d: Date) => {
     const tz = await timezoneFor(db, config);
     const [, m, dd] = new Intl.DateTimeFormat("en-CA", { timeZone: tz }).format(d).split("-");
@@ -302,7 +317,7 @@ export function registerConfirmedTools(server: McpServer, { db, config }: McpDep
         if (!p) throw new NotFoundError("No such packet");
         const [s] = await db.select({ data: species.data }).from(species).where(eq(species.id, p.speciesId));
         const name = p.cultivar ?? (s?.data as { names: { common: string } } | undefined)?.names.common ?? "";
-        return `Delete the seed packet “${name}”? This can't be undone.`;
+        return `Delete the seed packet “${name}”${await withPrice("packet", packet_id)}? This can't be undone.`;
       },
       ({ packet_id }) => deletePacket(db, config.photoDir, packet_id),
     ),
@@ -338,9 +353,9 @@ export function registerConfirmedTools(server: McpServer, { db, config }: McpDep
       async ({ equipment_id }: { equipment_id: string }) => {
         const [e] = await db.select({ name: equipment.name }).from(equipment).where(eq(equipment.id, equipment_id));
         if (!e) throw new NotFoundError("No such equipment");
-        return `Delete the equipment “${e.name}”? This can't be undone.`;
+        return `Delete the equipment “${e.name}”${await withPrice("equipment", equipment_id)}? This can't be undone.`;
       },
-      ({ equipment_id }) => deleteEquipment(db, equipment_id),
+      ({ equipment_id }) => deleteEquipment(db, config.photoDir, equipment_id),
     ),
   );
 
@@ -451,6 +466,75 @@ export function registerConfirmedTools(server: McpServer, { db, config }: McpDep
           at: await resolveAt(db, config, at),
           reason,
         }),
+    ),
+  );
+
+  /** A plain date "2026-11-14" → "14 Nov". */
+  const dateText = (d: string) => day(new Date(`${d}T12:00:00Z`));
+
+  server.registerTool(
+    "delete_purchase",
+    {
+      title: "Delete purchase",
+      description: `Delete a purchase with its lines and receipts. What was linked to its lines (packets, equipment, plants, containers) stays, with no price.${NOTE}`,
+      inputSchema: { purchase_id: z.uuid() },
+      annotations: CONFIRMED,
+    },
+    guarded(
+      async ({ purchase_id }: { purchase_id: string }) => {
+        const p = await getPurchase(db, purchase_id);
+        const total = (await moneyFormatter(db, config))(p.total_minor);
+        const label = [p.shop, await dateText(p.bought_on)].filter(Boolean).join(", ");
+        return `Delete the purchase “${label}” (${total})? This can't be undone.`;
+      },
+      ({ purchase_id }) => deletePurchase(db, config.photoDir, purchase_id),
+    ),
+  );
+
+  server.registerTool(
+    "delete_energy_price",
+    {
+      title: "Delete electricity price",
+      description: `Delete one electricity price (ids from list_energy_prices). Days it covered fall back to the price before it, or to no money.${NOTE}`,
+      inputSchema: { price_id: z.uuid() },
+      annotations: CONFIRMED,
+    },
+    guarded(
+      async ({ price_id }: { price_id: string }) => {
+        const [row] = await db.select().from(energyPrice).where(eq(energyPrice.id, price_id));
+        if (!row) throw new NotFoundError("No such price");
+        return `Delete the electricity price from ${await dateText(row.fromOn)}? This can't be undone.`;
+      },
+      async ({ price_id }) => {
+        await deleteEnergyPrice(db, price_id);
+        return { deleted: price_id };
+      },
+    ),
+  );
+
+  server.registerTool(
+    "delete_market_price",
+    {
+      title: "Delete market price",
+      description: `Delete one market price of a species (ids from list_market_prices). Harvests it valued fall back to the price before it, or to no value.${NOTE}`,
+      inputSchema: { species_id: z.string(), price_id: z.uuid() },
+      annotations: CONFIRMED,
+    },
+    guarded(
+      async ({ species_id, price_id }: { species_id: string; price_id: string }) => {
+        const [row] = await db
+          .select()
+          .from(marketPrice)
+          .where(and(eq(marketPrice.id, price_id), eq(marketPrice.speciesId, species_id)));
+        if (!row) throw new NotFoundError("No such price");
+        const [s] = await db.select({ data: species.data }).from(species).where(eq(species.id, species_id));
+        const name = (s?.data as { names: { common: string } } | undefined)?.names.common ?? species_id;
+        return `Delete the ${name} price from ${await dateText(row.fromOn)}? This can't be undone.`;
+      },
+      async ({ species_id, price_id }) => {
+        await deleteMarketPrice(db, species_id, price_id);
+        return { deleted: price_id };
+      },
     ),
   );
 }

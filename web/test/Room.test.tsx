@@ -1,9 +1,10 @@
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Room } from "../src/pages/Room";
 import { strings } from "../src/strings";
 import { ROOM, system, VESSEL_ID, vessel } from "./fixtures";
+import { setWide } from "./media";
 import { mockApi, renderAt } from "./render";
 
 afterEach(() => vi.unstubAllGlobals());
@@ -74,5 +75,35 @@ describe("Room page", () => {
     open();
     expect(await screen.findByRole("link", { name: /Cube tray/ })).toHaveAttribute("href", `/vessels/${VESSEL_ID}`);
     expect(screen.getByText(strings.places.deleteRoomBlocked)).toBeInTheDocument();
+  });
+});
+
+describe("Room money card", () => {
+  afterEach(() => setWide(false));
+  const money = {
+    month_minor: 1413,
+    lifetime_minor: 5810,
+    gave_back_minor: 0,
+    passed_on: null,
+    parts: [],
+    month_parts: [{ part: "electricity", minor: 1413, detail: { names: ["LED"], more: 0, via: null, batches: [] } }],
+    since: "2026-09-02",
+    badge: null,
+  };
+
+  it("phone: the place card for the room", async () => {
+    const calls = api({ "GET /api/costs/scope": money });
+    open();
+    expect(await screen.findByRole("region", { name: strings.costs.money.title })).toBeInTheDocument();
+    expect(calls.find((c) => c.path === "/api/costs/scope")).toBeDefined();
+  });
+
+  it("wide: the card sits in the right column", async () => {
+    setWide(true);
+    api({ "GET /api/costs/scope": money });
+    const view = open();
+    const card = await screen.findByRole("region", { name: strings.costs.money.title });
+    const right = view.container.querySelector(".room-cols > .stack:last-child") as HTMLElement;
+    expect(within(right).getByRole("region", { name: strings.costs.money.title })).toBe(card);
   });
 });

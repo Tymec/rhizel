@@ -208,6 +208,7 @@ export async function patchBatch(db: Db, id: string, input: SeedBatchPatch, tz =
         seedSource: after.seed_source,
         cultivar: after.cultivar,
         firstSproutOn: after.first_sprout_on,
+        doneAt: after.status === "done" ? (old.status === "done" ? old.doneAt : new Date()) : null,
         packetId: seeds.packetId,
         packetTaken: seeds.taken,
         packetLinkedLater: seeds.linkedLater,
@@ -374,6 +375,7 @@ export async function graduate(
           givenAway: row.givenAway + given,
           composted: row.composted + composted,
           status: input.done ? "done" : row.status,
+          ...(input.done && row.status !== "done" && { doneAt: new Date() }),
         })
         .where(eq(seedBatch.id, id));
 

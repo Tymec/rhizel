@@ -7,7 +7,7 @@ export function BottomNav() {
   const due = useDueCount();
   return (
     <nav className="bottom-nav" aria-label="Main">
-      {NAV_ITEMS.map((item) => {
+      {NAV_ITEMS.filter((item) => item.phone !== false).map((item) => {
         const badge = item.to === "/" && due > 0;
         return (
           <NavLink

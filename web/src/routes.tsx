@@ -17,6 +17,7 @@ import { Activity } from "./pages/Activity";
 import { AddPlant } from "./pages/AddPlant";
 import { Batch } from "./pages/Batch";
 import { BulkAdd } from "./pages/BulkAdd";
+import { Costs } from "./pages/Costs";
 import { Graduate } from "./pages/Graduate";
 import { History } from "./pages/History";
 import { Login } from "./pages/Login";
@@ -156,6 +157,8 @@ export const router = createBrowserRouter([
       { path: "/settings/species/:id", element: <SpeciesDetail /> },
       { path: "/settings/developer/feedback/:id", element: <FeedbackDetailPage /> },
       { path: "/products/:id", element: <Product /> },
+      { path: "/costs", element: <Costs /> },
+      { path: "/settings/money", element: <Settings section="money" /> },
       { path: "*", element: <NotFound /> },
     ],
   },

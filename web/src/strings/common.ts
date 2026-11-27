@@ -6,6 +6,7 @@ export const common = {
     plants: "Plants",
     places: "Places",
     propagation: "Propagate",
+    costs: "Costs",
     settings: "Settings",
   },
   dates: {

@@ -2,6 +2,7 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import {
   CARE_SCOPES,
   ContainerInputSchema,
+  ContainerPriceSchema,
   DoseQuerySchema,
   EQUIPMENT_KINDS,
   EquipmentInputSchema,
@@ -16,6 +17,7 @@ import {
   UsesSchema,
 } from "@rhizel/shared";
 import { z } from "zod";
+import { unopenedLines } from "../../costs/purchases.js";
 import { suggestDose } from "../../gear/dose.js";
 import { createEquipment, listEquipment, patchEquipment, restoreEquipment } from "../../gear/equipment.js";
 import {
@@ -26,6 +28,7 @@ import {
   openContainer,
   patchProduct,
   restoreProduct,
+  setContainerPrice,
 } from "../../gear/products.js";
 import { appendLogUse, listUses, logUse, setLogUses } from "../../gear/uses.js";
 import { timezoneFor } from "../../settings/service.js";
@@ -135,7 +138,7 @@ export function registerGearTools(server: McpServer, { db, config }: McpDeps): v
     "add_product",
     {
       title: "Add product",
-      description: `Put a product on the shelf. size is the open container's size in the product's unit (ml, l, g, kg or pcs). dose_per_l (per litre of water: ml, g or pieces per litre) and dose_by_stage (per growth stage) are optional and only used to prefill amounts. ${AMOUNTS} Find it again with find (kind product).`,
+      description: `Put a product on the shelf. size is the open container's size in the product's unit (ml, l, g, kg or pcs). dose_per_l (per litre of water: ml, g or pieces per litre) and dose_by_stage (per growth stage) are optional and only used to prefill amounts. Its price, optional: price_minor (minor units: adds a one-line purchase for it, bought today) or purchase_line_id (a general line of an earlier purchase, not linked or split: it becomes this product's), not both; neither means no price. ${AMOUNTS} Find it again with find (kind product).`,
       inputSchema: ProductInputSchema.shape,
       annotations: WRITE,
     },
@@ -158,12 +161,37 @@ export function registerGearTools(server: McpServer, { db, config }: McpDeps): v
     "open_new_container",
     {
       title: "Open a new container",
-      description: `A new bottle or bag of a product has been opened: % left starts again at 100. Size defaults to the last container's, the day to today. Earlier uses stay with the old container. ${LEFT}`,
+      description: `A new bottle or bag of a product has been opened: % left starts again at 100. Size defaults to the last container's, the day to today. Earlier uses stay with the old container (a back-dated one takes the uses from its day on). Its price: purchase_line_id (a line from list_unopened), price_minor (minor units: adds a one-line purchase on the day it was opened), or purchase_line_id null for no price (its uses cost nothing); left out, it takes the oldest purchase with one still to open, else no price. ${LEFT}`,
       inputSchema: { product_id: z.uuid(), ...ContainerInputSchema.shape },
       annotations: WRITE,
     },
     ({ product_id, ...rest }) =>
       run(async () => openContainer(db, product_id, ContainerInputSchema.parse(rest), await today())),
+  );
+
+  server.registerTool(
+    "list_unopened",
+    {
+      title: "List unopened purchases of a product",
+      description:
+        "The purchase lines for a product with bottles or bags still to open, oldest first: line_id, the purchase and its day and shop, unit_minor (one container's price, minor units) and left (how many). Pass a line_id to open_new_container or set_container_price.",
+      inputSchema: { product_id: z.uuid() },
+      annotations: READ,
+    },
+    ({ product_id }) => run(() => unopenedLines(db, product_id)),
+  );
+
+  server.registerTool(
+    "set_container_price",
+    {
+      title: "Set a container's price",
+      description:
+        "Set or change the price of a product's container (container ids from get_product: container is the open one, containers all of them; each shows its price). Give exactly one: purchase_line_id (a line from list_unopened, or null for no price) or price_minor (minor units: adds a one-line purchase on the day it was opened). Its uses then cost their share of that price.",
+      inputSchema: { product_id: z.uuid(), container_id: z.uuid(), ...ContainerPriceSchema.shape },
+      annotations: WRITE,
+    },
+    ({ product_id, container_id, ...rest }) =>
+      run(async () => setContainerPrice(db, product_id, container_id, ContainerPriceSchema.parse(rest), await today())),
   );
 
   server.registerTool(

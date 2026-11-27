@@ -20,19 +20,25 @@ export function TextField({
   inputMode?: "decimal" | "numeric";
   autoFocus?: boolean;
   placeholder?: string;
+  onBlur?: () => void;
+  disabled?: boolean;
+  /** The sheet it opens in focuses it first. */
+  focusFirst?: boolean;
   /** Shown after the box ("W", "h/day"). */
   unit?: string;
 }) {
   const id = useId();
+  const { focusFirst, ...attrs } = rest;
   const input = (
     <input
       id={id}
       type={type}
       value={value}
+      data-autofocus={focusFirst || undefined}
       aria-describedby={hint ? `${id}-hint` : undefined}
       aria-invalid={invalid || undefined}
       onChange={(e) => onChange(e.target.value)}
-      {...rest}
+      {...attrs}
     />
   );
   return (

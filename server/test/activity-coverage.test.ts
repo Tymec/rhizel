@@ -739,6 +739,16 @@ CASES["POST /api/products/:id/containers"] = {
   body: {},
   expect: ["product.open_container"],
 };
+CASES["PATCH /api/products/:id/containers/:cid"] = {
+  setup: async () => {
+    const { id } = await product();
+    const p = await api("GET", `/api/products/${id}`);
+    return { id, cid: (p.container as { id: string }).id };
+  },
+  url: (i) => `/api/products/${i.id}/containers/${i.cid}`,
+  body: { price_minor: 4000 },
+  expect: ["purchase.create", "product.update"],
+};
 CASES["POST /api/products/:id/archive"] = {
   setup: product,
   url: (i) => `/api/products/${i.id}/archive`,
@@ -817,6 +827,63 @@ CASES["POST /api/uses"] = {
   expect: ["use.log"],
 };
 CASES["DELETE /api/uses/:id"] = { setup: used, url: (i) => `/api/uses/${i.id}`, expect: ["use.delete"] };
+
+const purchaseIn = async () => ({
+  id: (
+    await api("POST", "/api/purchases", {
+      bought_on: "2026-11-20",
+      shop: uniq("Shop"),
+      lines: [{ what: "Soil", amount_minor: 1000 }],
+    })
+  ).id as string,
+});
+CASES["POST /api/purchases"] = {
+  url: "/api/purchases",
+  body: { bought_on: "2026-11-20", lines: [{ what: "Soil", amount_minor: 1000 }] },
+  expect: ["purchase.create"],
+};
+CASES["PATCH /api/purchases/:id"] = {
+  setup: purchaseIn,
+  url: (i) => `/api/purchases/${i.id}`,
+  body: () => ({ shop: uniq("Other") }),
+  expect: ["purchase.update"],
+};
+CASES["DELETE /api/purchases/:id"] = {
+  setup: purchaseIn,
+  url: (i) => `/api/purchases/${i.id}`,
+  expect: ["purchase.delete"],
+};
+CASES["PUT /api/prices/:type/:id"] = {
+  setup: async () => ({ id: await packetIn() }),
+  url: (i) => `/api/prices/packet/${i.id}`,
+  body: { amount_minor: 1099 },
+  expect: ["purchase.create"],
+};
+
+CASES["POST /api/energy-prices"] = {
+  url: "/api/energy-prices",
+  body: () => ({ from_on: "2019-01-01", per_kwh: 1.2 }),
+  expect: ["energy_price.set"],
+};
+CASES["DELETE /api/energy-prices/:id"] = {
+  setup: async () => ({
+    id: (await api("POST", "/api/energy-prices", { from_on: "2018-01-01", per_kwh: 1 })).id as string,
+  }),
+  url: (i) => `/api/energy-prices/${i.id}`,
+  expect: ["energy_price.delete"],
+};
+CASES["POST /api/species/:id/prices"] = {
+  url: "/api/species/capsicum-annuum/prices",
+  body: { from_on: "2019-01-01", per_kg: 10 },
+  expect: ["market_price.set"],
+};
+CASES["DELETE /api/species/:id/prices/:priceId"] = {
+  setup: async () => ({
+    id: (await api("POST", "/api/species/capsicum-annuum/prices", { from_on: "2018-01-01", per_kg: 10 })).id as string,
+  }),
+  url: (i) => `/api/species/capsicum-annuum/prices/${i.id}`,
+  expect: ["market_price.delete"],
+};
 
 /** Changes nothing the log is about (MB design §5.3). */
 const NOT_LOGGED = new Set([

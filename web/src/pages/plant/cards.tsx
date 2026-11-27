@@ -200,7 +200,7 @@ export function HistoryCard({
           </button>
         ))}
       </div>
-      <TimelineList events={shown.slice(0, 8)} onOpen={onOpen} />
+      <TimelineList events={shown.slice(0, 8)} onOpen={onOpen} plant />
     </section>
   );
 }

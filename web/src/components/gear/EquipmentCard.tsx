@@ -1,6 +1,8 @@
 import type { EquipmentView, ServeTarget } from "@rhizel/shared";
 import { useState } from "react";
+import { useScopeMoney } from "../../api/costQueries";
 import { useEquipment } from "../../api/gearQueries";
+import { formatMoney, useShownCurrency } from "../../money";
 import { strings } from "../../strings";
 import { Row } from "../kit";
 import { EquipmentSheet } from "./EquipmentSheet";
@@ -17,26 +19,38 @@ const powerText = (e: EquipmentView) =>
     ? [S.watts(e.watts), e.hours_per_day !== null && S.hours(e.hours_per_day)].filter(Boolean).join(" · ")
     : S.noPower;
 
+const M = strings.costs.money;
+
+/**
+ * One piece of equipment. With this month's electricity for the card (board PcSystem): "45 W · 16 h/day · shared
+ * with DWC tote B" and "10,30 zł this month" on the side; without, its kind and where, and the power on the side.
+ */
 function Line({
   e,
   scope,
+  month,
   onOpen,
 }: {
   e: EquipmentView;
   scope?: { type: ServeTarget; id: string };
+  /** This month's electricity on this card, formatted. */
+  month?: string;
   onOpen?: () => void;
 }) {
   const others = e.serves.filter((s) => !(scope && s.type === scope.type && s.id === scope.id)).map((s) => s.name);
   const where = scope
     ? others.length > 0
-      ? S.alsoOver(others)
+      ? M.sharedWith(others)
       : null
     : e.serves.length > 0
       ? S.serves(others)
       : S.wholeRoom;
-  const sub = [strings.gear.kinds[e.kind], where, !scope && e.rack_name ? S.onRack(e.rack_name) : null]
-    .filter(Boolean)
-    .join(" · ");
+  const rack = !scope && e.rack_name ? S.onRack(e.rack_name) : null;
+  if (month) {
+    const sub = [scope ? null : strings.gear.kinds[e.kind], powerText(e), where, rack].filter(Boolean).join(" · ");
+    return <Row onClick={onOpen} title={e.name} sub={sub} side={M.thisMonthSuffix(month)} />;
+  }
+  const sub = [strings.gear.kinds[e.kind], where, rack].filter(Boolean).join(" · ");
   return <Row onClick={onOpen} title={e.name} sub={sub} side={powerText(e)} />;
 }
 
@@ -48,6 +62,13 @@ export function EquipmentCard(props: Props) {
   const list = useEquipment(
     scope ? { target_type: scope.type, target_id: scope.id } : { location_id: locationId, include_retired: true },
   );
+  // This month's electricity per equipment on this card (the money card's query, cached once).
+  const money = useScopeMoney(scope ?? { type: "room", id: locationId });
+  const currency = useShownCurrency();
+  const monthOf = (id: string) => {
+    const minor = money.data?.equipment.find((x) => x.equipment_id === id)?.minor;
+    return minor ? formatMoney(minor, currency) : undefined;
+  };
   // The thing being edited stays until the sheet has closed, so its title doesn't flip while it slides away.
   const [sheetOpen, setSheetOpen] = useState(false);
   const [editing, setEditing] = useState<EquipmentView | undefined>();
@@ -65,12 +86,15 @@ export function EquipmentCard(props: Props) {
   return (
     <div className="card stack-tight">
       <div className="gear-card-head">
-        <h2>{S.card}</h2>
+        <h2>
+          {S.card}
+          {scope && <span className="muted small"> {M.serving}</span>}
+        </h2>
         {!scope && powered.length > 0 && <span className="muted small">{S.total(powered.length, watts)}</span>}
       </div>
       {active.length === 0 && <p className="muted small">{S.none}</p>}
       {active.map((e) => (
-        <Line key={e.id} e={e} scope={scope} onOpen={open(e)} />
+        <Line key={e.id} e={e} scope={scope} month={monthOf(e.id)} onOpen={open(e)} />
       ))}
       {!readOnly && (
         <button type="button" className="button-soft" onClick={() => openSheet()}>

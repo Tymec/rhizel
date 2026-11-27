@@ -9,13 +9,19 @@ import {
   type Species,
   SpeciesSchema,
 } from "@rhizel/shared";
+import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
+import { useDeleteMarketPrice, useMarketPrices, useSetMarketPrice } from "../api/costQueries";
 import { type SpeciesView, useSaveSpecies, useSpecies, useSpeciesList } from "../api/queries";
+import { useToday } from "../components/care/careWords";
+import { longDay, shortDay } from "../components/costs/rangeWords";
 import { NumberField, num, SelectField, str, TextArea, TextField } from "../components/fields";
 import { PlantGlyph } from "../components/icons";
 import { PlantIcon } from "../components/PlantIcon";
 import { errorText, SaveForm } from "../components/SaveForm";
 import { Skeleton } from "../components/Skeleton";
+import { useToast } from "../components/Toast";
+import { currencySign, formatUnitPrice, parseUnitPrice, unitPriceInput, useCurrency } from "../money";
 import { safeBack, withParam } from "../safeBack";
 import { strings } from "../strings";
 import { handSpecies, isDetour } from "../wishDetour";
@@ -122,11 +128,128 @@ export function SpeciesDetail() {
         {s.stages.map((x) => strings.stages[x] ?? x).join(", ")}
       </p>
       <ProfileTable species={s} />
+      <MarketPriceCard speciesId={s.id} name={s.names.common} />
       <details className="card">
         <summary>{strings.actions.edit}</summary>
         <SpeciesForm existing={s} />
       </details>
     </section>
+  );
+}
+
+const K = strings.costs.market;
+const box = (v: number | null | undefined) => (v == null ? "" : unitPriceInput(v));
+const parse = (t: string) => (t.trim() === "" ? null : (parseUnitPrice(t) ?? undefined));
+const bad = (v: number | null | undefined) => v === undefined || (v !== null && v > 100000);
+
+/**
+ * The species' average market price, which values its harvests. A change saves on blur as a new price from today;
+ * older harvests keep the price of their day. Clearing both boxes takes back a price set today.
+ */
+function MarketPriceCard({ speciesId, name }: { speciesId: string; name: string }) {
+  const prices = useMarketPrices(speciesId);
+  const set = useSetMarketPrice(speciesId);
+  const del = useDeleteMarketPrice(speciesId);
+  const today = useToday();
+  const toast = useToast();
+  const currency = useCurrency();
+  const rows = prices.data ?? [];
+  const now = rows[0];
+  const savedKg = now?.per_kg ?? null;
+  const savedPiece = now?.per_piece ?? null;
+  // Each box: null while untouched (it shows the saved price), else what the grower typed.
+  const [kgTyped, setKgTyped] = useState<string | null>(null);
+  const [pieceTyped, setPieceTyped] = useState<string | null>(null);
+  // A box goes back to showing the saved price only once that price is what it holds, so a refetch after saving
+  // one box never wipes what is being typed in the other.
+  useEffect(() => {
+    setKgTyped((t) => (t !== null && parse(t) === savedKg ? null : t));
+  }, [savedKg]);
+  useEffect(() => {
+    setPieceTyped((t) => (t !== null && parse(t) === savedPiece ? null : t));
+  }, [savedPiece]);
+  const kg = kgTyped ?? box(savedKg);
+  const piece = pieceTyped ?? box(savedPiece);
+  const kgValue = parse(kg);
+  const pieceValue = parse(piece);
+  const done = { onError: () => toast.show(strings.costs.price.notSaved) };
+  // A blur while a save is on its way queues one more save, run with the boxes as they are once it settles.
+  const [queued, setQueued] = useState(false);
+  const busy = set.isPending || del.isPending;
+  const save = () => {
+    if (!prices.data) return;
+    if (busy) {
+      setQueued(true);
+      return;
+    }
+    // A box that doesn't hold a price yet (half-typed) keeps the saved one.
+    const k = bad(kgValue) ? savedKg : (kgValue ?? null);
+    const p = bad(pieceValue) ? savedPiece : (pieceValue ?? null);
+    if (k === savedKg && p === savedPiece) return;
+    if (k === null && p === null) {
+      // There is no "no price from today": only a price set today can be taken back.
+      if (now?.from_on === today) del.mutate(now.id, done);
+      else {
+        setKgTyped(null);
+        setPieceTyped(null);
+      }
+      return;
+    }
+    set.mutate({ from_on: today, ...(k !== null ? { per_kg: k } : {}), ...(p !== null ? { per_piece: p } : {}) }, done);
+  };
+  const saveNow = useRef(save);
+  saveNow.current = save;
+  useEffect(() => {
+    if (!queued || busy) return;
+    setQueued(false);
+    saveNow.current();
+  }, [queued, busy]);
+  const unit = (v: number | null, of: (s: string) => string) => (v == null ? null : of(formatUnitPrice(v, currency)));
+  return (
+    <div className="card stack-tight">
+      <div className="money-head">
+        <h2 className="money-h2">{K.average}</h2>
+        <span className="muted small">{name}</span>
+      </div>
+      {prices.error && <p className="form-error">{errorText(prices.error)}</p>}
+      <div className="money-two">
+        <TextField
+          label={K.perKg}
+          inputMode="decimal"
+          placeholder={strings.costs.price.optional}
+          unit={currencySign(currency)}
+          value={kg}
+          invalid={bad(kgValue)}
+          hint={bad(kgValue) ? strings.costs.price.bad : undefined}
+          onChange={setKgTyped}
+          onBlur={save}
+        />
+        <TextField
+          label={K.perPiece}
+          inputMode="decimal"
+          placeholder={strings.costs.price.optional}
+          unit={currencySign(currency)}
+          value={piece}
+          invalid={bad(pieceValue)}
+          hint={bad(pieceValue) ? strings.costs.price.bad : undefined}
+          onChange={setPieceTyped}
+          onBlur={save}
+        />
+      </div>
+      {rows.length > 1 && (
+        <ul className="money-history" data-testid="market-history">
+          {rows.slice(1).map((r, i) => (
+            <li key={r.id}>
+              <span className="muted">{strings.costs.settings.before(longDay(rows[i]!.from_on))}</span>
+              <span className="tabular">
+                {[unit(r.per_kg, K.perKgShort), unit(r.per_piece, K.perPieceShort)].filter(Boolean).join(" · ")}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+      <small className="muted">{now ? K.hint(shortDay(now.from_on)) : K.hintNew}</small>
+    </div>
   );
 }
 
