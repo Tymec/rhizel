@@ -6,15 +6,36 @@
   gap: 12px;
   padding: 14px 16px;
   background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 16px;
+  border: 1px solid var(--edge);
+  border-radius: var(--radius);
   color: inherit;
   text-decoration: none;
+  transition:
+    background-color 140ms var(--ease),
+    border-color 140ms var(--ease);
 }
-.spent-card > span,
+@media (hover: hover) {
+  .spent-card:hover {
+    background: var(--hover);
+    border-color: var(--line);
+  }
+}
+.spent-card-col,
 .costs-tot > div {
   display: grid;
   gap: 2px;
+}
+.spent-card-end {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.spent-card-end > svg {
+  color: var(--muted);
+  flex: none;
+}
+.costs-seg-wrap {
+  margin-bottom: 6px;
 }
 .cost-lab {
   font-size: 13px;
@@ -75,6 +96,9 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
 }
+.costs-tot .cost-big {
+  font-size: 24px;
+}
 .costs-tots3 {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -90,7 +114,7 @@
   display: grid;
   gap: 14px;
 }
-@media (min-width: 900px) {
+@media (min-width: 1120px) {
   .costs-cols {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr);
     gap: 18px;
@@ -124,7 +148,11 @@
 }
 .cost-li {
   padding: 10px 0;
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--line);
+}
+.cost-li:first-child {
+  border-top: 0;
+  padding-top: 0;
 }
 .cost-li > span {
   display: grid;
@@ -164,17 +192,28 @@
   width: 100%;
   padding: 12px 16px;
   border: 0;
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--line);
   background: none;
   font: inherit;
   color: inherit;
   text-align: left;
+  cursor: pointer;
+  transition: background-color 140ms var(--ease);
+}
+.cost-prow > span {
+  min-width: 0;
+}
+@media (hover: hover) {
+  button.cost-prow:hover {
+    background: var(--hover);
+  }
 }
 .cost-phead {
   border-top: 0;
   font-size: 13px;
   font-weight: 700;
   color: var(--muted);
+  cursor: default;
 }
 .range-opts {
   display: grid;
@@ -213,43 +252,11 @@
   gap: 12px;
 }
 /* The purchase sheet (phone: full height) and dialog (wide), and the line editor. */
-@media (min-width: 900px) {
-  /* The dialog keeps its head and footer; the body scrolls inside its max-height (900 px tall screens). */
-  .dialog:has(> .purchase-body) {
-    display: flex;
-    flex-direction: column;
-    overflow: hidden;
-  }
-  .dialog > .purchase-body {
-    flex: 1 1 auto;
-    min-height: 0;
-    overflow-y: auto;
-    margin: 0 -26px;
-    padding: 0 26px 4px;
-  }
-}
-/* The line sheet (phone): Remove line and Done always in view. */
 @media (max-width: 899px) {
-  .sheet:has(> .sheet-foot > .purchase-line-acts) > .sheet-foot {
-    position: sticky;
-    bottom: calc(-22px - env(safe-area-inset-bottom));
-    padding: 12px 0 calc(6px + env(safe-area-inset-bottom));
-    background: var(--surface);
-    border-top: 1px solid var(--border);
-  }
-}
-@media (max-width: 899px) {
-  .sheet:has(> .purchase-phone) {
+  .sheet:has(.purchase-phone) {
     top: 0;
-    max-height: none;
+    max-height: 100dvh;
     border-radius: 0;
-  }
-  .sheet:has(> .purchase-phone) > .sheet-foot {
-    position: sticky;
-    bottom: calc(-22px - env(safe-area-inset-bottom));
-    padding: 12px 0 calc(6px + env(safe-area-inset-bottom));
-    background: var(--surface);
-    border-top: 1px solid var(--border);
   }
 }
 .purchase-body {
@@ -262,9 +269,15 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
 }
+.purchase-phone .date-button > .muted {
+  display: none;
+}
+.purchase-phone .date-main {
+  white-space: nowrap;
+}
 .purchase-three {
   display: grid;
-  grid-template-columns: 180px minmax(0, 1fr) 210px;
+  grid-template-columns: 204px minmax(0, 1fr) auto;
   gap: 12px;
   align-items: end;
 }
@@ -455,8 +468,12 @@
 }
 .purchase-line-acts {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  grid-template-columns: auto minmax(0, 1fr);
   gap: 10px;
+}
+.purchase-line-acts > button {
+  white-space: nowrap;
+  padding: 0 18px;
 }
 .purchase-remove {
   color: var(--danger);

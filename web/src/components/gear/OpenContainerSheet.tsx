@@ -6,6 +6,7 @@ import {
   toSmall,
   type UseView,
 } from "@rhizel/shared";
+import type { ReactNode } from "react";
 import { type UnopenedLine, useUnopened } from "../../api/costQueries";
 import { useOpenContainer, useSetContainerPrice } from "../../api/gearQueries";
 import { browserLocale, formatMoney, useCurrency } from "../../money";
@@ -64,9 +65,11 @@ function EachUse({
 export function OpenContainerSheet({
   product,
   onDone,
+  renderLayout,
 }: {
   product: ProductView & { recent_uses?: UseView[] };
   onDone: () => void;
+  renderLayout?: (body: ReactNode, actions: ReactNode) => ReactNode;
 }) {
   const unopened = useUnopened(product.id);
   const open = useOpenContainer(product.id);
@@ -76,6 +79,7 @@ export function OpenContainerSheet({
     <SaveForm<Values>
       initial={{ size: str(product.container?.size), day: today, pick: null, typed: "" }}
       submitLabel={S.save}
+      renderLayout={renderLayout}
       canSubmit={(v) => sizeOk(v) && (v.pick === null || pickOk(v.pick, v.typed))}
       onSaved={onDone}
       onSave={(v) => {
@@ -128,6 +132,7 @@ function SizeAndDay({
     <div className="money-two">
       <NumberField
         label={S.containerSize}
+        required
         unit={strings.gear.units[product.unit]}
         decimal
         value={v.size}
@@ -148,10 +153,12 @@ export function ContainerPriceSheet({
   product,
   container,
   onDone,
+  renderLayout,
 }: {
   product: ProductView & { recent_uses?: UseView[] };
   container: ContainerView;
   onDone: () => void;
+  renderLayout?: (body: ReactNode, actions: ReactNode) => ReactNode;
 }) {
   const unopened = useUnopened(product.id);
   const set = useSetContainerPrice(product.id, container.id);
@@ -178,6 +185,7 @@ export function ContainerPriceSheet({
     <SaveForm<PriceValues>
       initial={{ pick: now ? `line:${now.line_id}` : "none", typed: "" }}
       submitLabel={S.save}
+      renderLayout={renderLayout}
       canSubmit={(v) => pickOk(v.pick, v.typed)}
       onSaved={onDone}
       onSave={(v) => set.mutateAsync(pickBody(v.pick, v.typed))}

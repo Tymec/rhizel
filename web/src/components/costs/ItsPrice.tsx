@@ -86,6 +86,7 @@ export function ItsPrice({
       {pick === "type" && (
         <TextField
           label={P.typed}
+          required
           inputMode="decimal"
           autoFocus
           unit={currencySign(currency)}

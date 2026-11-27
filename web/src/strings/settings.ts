@@ -15,6 +15,7 @@ export const settings = {
     speciesHint: "Built-in care profiles and your own species",
     timezone: "Timezone",
     timezoneSaved: "Timezone saved",
+    backToApp: "Back to app",
     sections: {
       general: "General",
       notifications: "Notifications",

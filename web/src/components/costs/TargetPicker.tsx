@@ -94,7 +94,19 @@ export function TargetPicker({
     (o) => !exclude.includes(`${o.type}:${o.id}`) && (!q || `${o.name} ${o.sub}`.toLowerCase().includes(q)),
   );
   return (
-    <Sheet open={open} title={P.pickTarget} onClose={onClose} closeLabel={P.done}>
+    <Sheet
+      open={open}
+      title={P.pickTarget}
+      onClose={onClose}
+      closeLabel={P.done}
+      footer={
+        wide ? (
+          <button type="button" className="button-main" onClick={onClose}>
+            {P.done}
+          </button>
+        ) : undefined
+      }
+    >
       <div className="field">
         <input aria-label={P.find} placeholder={P.find} value={find} onChange={(e) => setFind(e.target.value)} />
       </div>
@@ -119,12 +131,6 @@ export function TargetPicker({
           );
         })}
       </div>
-      {/* On wide screens the close button is an icon: Done stays a word. */}
-      {wide && (
-        <button type="button" className="button-main" onClick={onClose}>
-          {P.done}
-        </button>
-      )}
     </Sheet>
   );
 }

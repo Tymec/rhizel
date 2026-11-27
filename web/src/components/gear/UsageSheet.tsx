@@ -7,7 +7,7 @@ import { useSingleFlight } from "../../api/singleFlight";
 import { strings } from "../../strings";
 import { kindLabel } from "../care/careWords";
 import { errorText } from "../SaveForm";
-import { Sheet } from "../Sheet";
+import { Sheet, SheetFooter } from "../Sheet";
 import { useToast } from "../Toast";
 import { rolesForKind, UsageSection, type UseRow, useUsePrefill, useUseRows } from "./UsageSection";
 
@@ -100,32 +100,36 @@ function UsageForm({
           {errorText(save.error)}
         </p>
       )}
-      <button
-        type="button"
-        className="button-main"
-        disabled={save.isPending}
-        onClick={() =>
-          save.mutate(
-            {
-              ...(log.type === "maintenance" ? { maintenance_id: log.id } : { treatment_id: log.id }),
-              uses: rows,
-              // Saved on the log, so next time's dose starts from it.
-              ...(askLitres && { litres: litresValue }),
-            },
-            {
-              onSuccess: () => {
-                onClose();
-                toast.show(U.saved);
-              },
-            },
-          )
-        }
-      >
-        {U.save}
-      </button>
-      <button type="button" className="link-button use-skip" onClick={onClose}>
-        {U.nothing}
-      </button>
+      <SheetFooter>
+        <div className="sheet-foot-split">
+          <button type="button" className="link-button use-skip" onClick={onClose}>
+            {U.nothing}
+          </button>
+          <button
+            type="button"
+            className="button-main"
+            disabled={save.isPending}
+            onClick={() =>
+              save.mutate(
+                {
+                  ...(log.type === "maintenance" ? { maintenance_id: log.id } : { treatment_id: log.id }),
+                  uses: rows,
+                  // Saved on the log, so next time's dose starts from it.
+                  ...(askLitres && { litres: litresValue }),
+                },
+                {
+                  onSuccess: () => {
+                    onClose();
+                    toast.show(U.saved);
+                  },
+                },
+              )
+            }
+          >
+            {U.save}
+          </button>
+        </div>
+      </SheetFooter>
     </>
   );
 }

@@ -75,6 +75,15 @@ export function SaveForm<T>({
   const body = (
     <form id={renderLayout ? formId : undefined} className="form" onSubmit={submit} noValidate>
       {render(values, setValues)}
+      {renderLayout && (
+        <button
+          type="submit"
+          tabIndex={-1}
+          aria-hidden="true"
+          hidden
+          disabled={!online || saving || (canSubmit ? !canSubmit(values) : false)}
+        />
+      )}
       {error && (
         <p className="form-error" role="alert">
           {error}

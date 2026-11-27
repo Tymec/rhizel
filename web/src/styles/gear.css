@@ -19,12 +19,41 @@
   gap: 4px;
 }
 .shelf-row {
-  display: grid;
-  gap: 4px;
-  padding: 10px 2px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 14px;
   color: var(--text);
   text-decoration: none;
   min-width: 0;
+  transition: background-color 140ms var(--ease);
+}
+.shelf-row + .shelf-row {
+  box-shadow: inset 0 1px 0 var(--line);
+}
+.shelf-row-main {
+  display: grid;
+  gap: 4px;
+  flex: 1;
+  min-width: 0;
+}
+.shelf-row > svg {
+  color: var(--muted);
+  flex: none;
+}
+@media (hover: hover) {
+  .shelf-row:hover {
+    background: var(--hover);
+  }
+}
+.shelf-toggle {
+  justify-self: start;
+}
+.gear-head-end {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
 }
 .gear-bar {
   height: 4px;
@@ -63,12 +92,18 @@
 .left-big {
   font-size: 22px;
 }
+.gear-stage-toggle {
+  justify-self: start;
+}
 .use-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
   padding: 10px 14px;
+}
+.use-row + .use-row {
+  box-shadow: inset 0 1px 0 var(--line);
 }
 .use-main {
   display: grid;

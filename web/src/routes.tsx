@@ -30,7 +30,7 @@ import { Plants } from "./pages/Plants";
 import { Product } from "./pages/Product";
 import { Propagation } from "./pages/Propagation";
 import { Room } from "./pages/Room";
-import { Settings } from "./pages/Settings";
+import { Settings, SettingsNavInShell, SettingsSideNav, settingsSectionFor } from "./pages/Settings";
 import { NewSpecies, SpeciesDetail } from "./pages/Species";
 import { System } from "./pages/System";
 import { Today } from "./pages/Today";
@@ -78,50 +78,53 @@ export function Shell() {
     return () => document.removeEventListener("keydown", onKey);
   }, [wide]);
   const unreachable = me.isError && !(me.error instanceof ApiRequestError && me.error.status === 401);
+  const inSettings = pathname === "/settings" || pathname.startsWith("/settings/");
   return (
     <OpenSearch.Provider value={wide ? openSearch : null}>
       <UsageProvider>
-        <div className={wide ? "shell shell-wide" : "shell"}>
-          {wide && <SideNav />}
-          <main
-            key={slide ? pathname : "tab"}
-            className={slide ? `content ${wide ? "page-fade" : "page-slide"}` : "content"}
-          >
-            {/* A cached answer counts: offline, the app shows what was last loaded (design: offline queue). */}
-            {me.data !== undefined ? (
-              <>
-                <OfflineLine />
-                <Outlet />
-              </>
-            ) : unreachable ? (
-              <section className="page page-narrow stack">
-                <div className="kit-card card-section">
-                  <p role="alert" className="form-error">
-                    {errorText(me.error)}
-                  </p>
-                  <button
-                    type="button"
-                    className="button-main"
-                    onClick={() => {
-                      // Try now: a paused (offline) refetch would never go out.
-                      reportReachable();
-                      void me.refetch();
-                    }}
-                    disabled={me.isFetching}
-                  >
-                    {strings.actions.tryAgain}
-                  </button>
-                </div>
-              </section>
-            ) : (
-              <Skeleton kind="page" />
-            )}
-          </main>
-          {me.data !== undefined && <FeedbackRoot />}
-          {!wide && <BottomNav />}
-        </div>
-        {me.data !== undefined && <WhatsNew />}
-        {wide && me.data !== undefined && <SearchDialog open={searching} onClose={() => setSearching(false)} />}
+        <SettingsNavInShell.Provider value={wide && inSettings}>
+          <div className={wide ? "shell shell-wide" : "shell"}>
+            {wide && (inSettings ? <SettingsSideNav current={settingsSectionFor(pathname)} /> : <SideNav />)}
+            <main
+              key={slide ? pathname : "tab"}
+              className={slide ? `content ${wide ? "page-fade" : "page-slide"}` : "content"}
+            >
+              {/* A cached answer counts: offline, the app shows what was last loaded (design: offline queue). */}
+              {me.data !== undefined ? (
+                <>
+                  <OfflineLine />
+                  <Outlet />
+                </>
+              ) : unreachable ? (
+                <section className="page page-narrow stack">
+                  <div className="kit-card card-section">
+                    <p role="alert" className="form-error">
+                      {errorText(me.error)}
+                    </p>
+                    <button
+                      type="button"
+                      className="button-main"
+                      onClick={() => {
+                        // Try now: a paused (offline) refetch would never go out.
+                        reportReachable();
+                        void me.refetch();
+                      }}
+                      disabled={me.isFetching}
+                    >
+                      {strings.actions.tryAgain}
+                    </button>
+                  </div>
+                </section>
+              ) : (
+                <Skeleton kind="page" />
+              )}
+            </main>
+            {me.data !== undefined && <FeedbackRoot />}
+            {!wide && <BottomNav />}
+          </div>
+          {me.data !== undefined && <WhatsNew />}
+          {wide && me.data !== undefined && <SearchDialog open={searching} onClose={() => setSearching(false)} />}
+        </SettingsNavInShell.Provider>
       </UsageProvider>
     </OpenSearch.Provider>
   );

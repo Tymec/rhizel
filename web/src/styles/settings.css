@@ -1,85 +1,79 @@
-/* Settings sections: grouped card list on phone; centered horizontal tabs on wide screens (UI design §12.3). */
+/* Settings sections: grouped card list on phone; Linear-style Settings sidebar on wide screens (UI design §12.3). */
 .settings-shell {
-  max-width: 860px;
+  max-width: 820px;
   margin: 0 auto;
   padding: 30px 40px 48px;
   display: grid;
   gap: 22px;
 }
-.settings-tabs-head {
+.settings-standalone {
   display: grid;
-  gap: 14px;
-  min-width: 0;
+  grid-template-columns: 240px minmax(0, 1fr);
+  min-height: 100dvh;
 }
-.settings-page-title {
-  font-size: 36px;
-  font-weight: 800;
-  letter-spacing: -0.025em;
-  line-height: 1.1;
-}
-.settings-tabs {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  border-bottom: 1px solid var(--edge);
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-.settings-tabs::-webkit-scrollbar {
-  display: none;
-}
-.settings-tab {
-  position: relative;
+.settings-back-app {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  min-height: 42px;
-  padding: 0 12px;
-  border-radius: 10px 10px 0 0;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 10px;
+  margin-bottom: 10px;
+  border-radius: 10px;
   color: var(--muted);
   font-size: 13.5px;
-  font-weight: 600;
-  text-decoration: none;
-  white-space: nowrap;
-  flex: none;
-  transition:
-    color 140ms var(--ease),
-    background-color 140ms var(--ease);
-}
-.settings-tab[aria-current="page"] {
-  color: var(--text);
   font-weight: 700;
-}
-.settings-tab[aria-current="page"] svg {
-  color: var(--accent);
-}
-.settings-tab[aria-current="page"]::after {
-  content: "";
-  position: absolute;
-  left: 10px;
-  right: 10px;
-  bottom: -1px;
-  height: 2px;
-  border-radius: 999px;
-  background: var(--accent);
+  text-decoration: none;
+  transition:
+    background-color 140ms var(--ease),
+    color 140ms var(--ease);
 }
 @media (hover: hover) {
-  .settings-tab:not([aria-current="page"]):hover {
+  .settings-back-app:hover {
+    background: var(--hover);
     color: var(--text);
-    background: color-mix(in srgb, var(--hover) 70%, transparent);
   }
+}
+.settings-sidebar-heading {
+  padding: 2px 11px 8px;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.settings-sidebar-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.settings-sidebar .side-nav-item[aria-current="page"] {
+  background: var(--soft);
+  color: var(--accent);
+  font-weight: 700;
 }
 @media (min-width: 900px) and (max-width: 1140px) {
   .settings-shell {
-    padding: 24px 24px 48px;
+    padding: 24px 28px 48px;
   }
-  .settings-tab {
-    padding: 0 9px;
-    gap: 5px;
-    font-size: 13px;
+}
+.money-inline-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.money-inline-actions > button {
+  width: auto;
+  min-height: 40px;
+  padding: 0 18px;
+}
+@media (max-width: 560px) {
+  .money-inline-actions {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
   }
-  .settings-tab svg {
-    display: none;
+  .money-inline-actions > button {
+    width: 100%;
   }
 }
 .settings-section > .link-button {

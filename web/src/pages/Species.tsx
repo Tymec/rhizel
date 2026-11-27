@@ -239,50 +239,52 @@ function MarketPriceCard({ speciesId, name }: { speciesId: string; name: string 
   }, [queued, busy]);
   const unit = (v: number | null, of: (s: string) => string) => (v == null ? null : of(formatUnitPrice(v, currency)));
   return (
-    <div className="card stack-tight">
-      <div className="money-head">
-        <h2 className="money-h2">{K.average}</h2>
+    <section className="stack-tight" aria-label={K.average}>
+      <div className="section-h">
+        <h2>{K.average}</h2>
         <span className="muted small">{name}</span>
       </div>
-      {prices.error && <p className="form-error">{errorText(prices.error)}</p>}
-      <div className="money-two">
-        <TextField
-          label={K.perKg}
-          inputMode="decimal"
-          placeholder={strings.costs.price.optional}
-          unit={currencySign(currency)}
-          value={kg}
-          invalid={bad(kgValue)}
-          hint={bad(kgValue) ? strings.costs.price.bad : undefined}
-          onChange={setKgTyped}
-          onBlur={save}
-        />
-        <TextField
-          label={K.perPiece}
-          inputMode="decimal"
-          placeholder={strings.costs.price.optional}
-          unit={currencySign(currency)}
-          value={piece}
-          invalid={bad(pieceValue)}
-          hint={bad(pieceValue) ? strings.costs.price.bad : undefined}
-          onChange={setPieceTyped}
-          onBlur={save}
-        />
+      <div className="kit-card kit-card-pad stack-tight">
+        {prices.error && <p className="form-error">{errorText(prices.error)}</p>}
+        <div className="money-two">
+          <TextField
+            label={K.perKg}
+            inputMode="decimal"
+            placeholder={strings.costs.price.optional}
+            unit={currencySign(currency)}
+            value={kg}
+            invalid={bad(kgValue)}
+            hint={bad(kgValue) ? strings.costs.price.bad : undefined}
+            onChange={setKgTyped}
+            onBlur={save}
+          />
+          <TextField
+            label={K.perPiece}
+            inputMode="decimal"
+            placeholder={strings.costs.price.optional}
+            unit={currencySign(currency)}
+            value={piece}
+            invalid={bad(pieceValue)}
+            hint={bad(pieceValue) ? strings.costs.price.bad : undefined}
+            onChange={setPieceTyped}
+            onBlur={save}
+          />
+        </div>
+        {rows.length > 1 && (
+          <ul className="money-history" data-testid="market-history">
+            {rows.slice(1).map((r, i) => (
+              <li key={r.id}>
+                <span className="muted">{strings.costs.settings.before(longDay(rows[i]!.from_on))}</span>
+                <span className="tabular">
+                  {[unit(r.per_kg, K.perKgShort), unit(r.per_piece, K.perPieceShort)].filter(Boolean).join(" · ")}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+        <small className="muted">{now ? K.hint(shortDay(now.from_on)) : K.hintNew}</small>
       </div>
-      {rows.length > 1 && (
-        <ul className="money-history" data-testid="market-history">
-          {rows.slice(1).map((r, i) => (
-            <li key={r.id}>
-              <span className="muted">{strings.costs.settings.before(longDay(rows[i]!.from_on))}</span>
-              <span className="tabular">
-                {[unit(r.per_kg, K.perKgShort), unit(r.per_piece, K.perPieceShort)].filter(Boolean).join(" · ")}
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
-      <small className="muted">{now ? K.hint(shortDay(now.from_on)) : K.hintNew}</small>
-    </div>
+    </section>
   );
 }
 

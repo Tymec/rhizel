@@ -40,12 +40,14 @@ export function LineEditor({
       <div className="purchase-two">
         <TextField
           label={P.what}
+          required
           value={line.what}
           focusFirst={focusWhat}
           onChange={(what) => onChange({ ...line, what })}
         />
         <TextField
           label={P.amount}
+          required
           inputMode="decimal"
           value={line.amount}
           onChange={(amount) => onChange({ ...line, amount })}

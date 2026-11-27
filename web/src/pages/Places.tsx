@@ -326,7 +326,17 @@ export function Places() {
         </>
       )}
       <Sheet open={addingProduct} title={strings.gear.form.addTitle} onClose={() => setAddingProduct(false)}>
-        {addingProduct && <ProductForm onDone={() => setAddingProduct(false)} />}
+        {addingProduct && (
+          <ProductForm
+            onDone={() => setAddingProduct(false)}
+            renderLayout={(body, footer) => (
+              <>
+                {body}
+                <SheetFooter>{footer}</SheetFooter>
+              </>
+            )}
+          />
+        )}
       </Sheet>
       <Sheet
         open={adding}
