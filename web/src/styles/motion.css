@@ -1,5 +1,8 @@
 /* ---------------------------------------------------------------- depth, feedback, motion (UI design §11.3–11.4) */
 .kit-card,
+.card,
+.login-card,
+.table-scroll,
 .tile,
 .place-card,
 .number-tiles div,
@@ -14,6 +17,8 @@
 }
 .tile,
 .button-main,
+.button-primary,
+.button-outline,
 .button-soft,
 .place-card,
 .chip-button,
@@ -22,58 +27,67 @@
 .pressable {
   transition:
     transform 120ms var(--ease),
-    background-color 120ms,
-    border-color 120ms;
+    background-color 140ms var(--ease),
+    border-color 140ms var(--ease),
+    color 140ms var(--ease),
+    box-shadow 140ms var(--ease);
 }
 .tile:active,
 .button-main:active:not(:disabled),
-.button-soft:active,
+.button-primary:active:not(:disabled),
+.button-outline:active:not(:disabled),
+.button-soft:active:not(:disabled),
 .place-card:active,
 .chip-button:active,
 a.kit-row:active,
 button.kit-row:active,
-.button-danger:active,
+.button-danger:active:not(:disabled),
 .pressable:active {
-  transform: scale(0.97);
+  transform: scale(0.98);
 }
 @media (hover: hover) {
   a.kit-row:hover,
   button.kit-row:hover,
-  .place-card:hover,
-  .tile:hover,
   .timeline-item:not(:disabled):hover {
     background: var(--hover);
   }
-  .button-soft:hover,
-  .chip-button:hover {
-    filter: brightness(1.08);
+  .place-card:hover,
+  .tile:hover {
+    background: var(--hover);
+    border-color: var(--line);
   }
-  .button-main:hover:not(:disabled) {
-    filter: brightness(1.06);
+  .button-soft:hover:not(:disabled),
+  .chip-button:hover:not([aria-pressed="true"]) {
+    background: color-mix(in srgb, var(--surface-2) 82%, var(--text));
+  }
+  .button-main:hover:not(:disabled),
+  .button-primary:hover:not(:disabled),
+  .side-nav-quick:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--accent) 90%, var(--text));
+  }
+  .button-danger:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--danger-bg) 82%, var(--danger));
   }
   .button-outline:hover {
+    background: var(--hover);
     border-color: var(--muted);
   }
-  a:hover {
-    filter: brightness(1.15);
+  .text-button:hover,
+  .link-button:hover,
+  .icon-button:hover:not(:disabled) {
+    background: var(--soft);
+  }
+  .pill-link:hover {
+    background: var(--hover);
+    border-color: var(--muted);
+  }
+  .crumbs a:hover {
+    color: var(--text);
   }
 }
+/* Lists render immediately on tab switch — cascading opacity delays made navigation feel sluggish. */
 .stagger > * {
-  animation: rise-in 260ms var(--ease) both;
-  animation-delay: calc(var(--i, 0) * 30ms);
-}
-.stagger > :nth-child(n + 9) {
   animation: none;
-}
-@keyframes rise-in {
-  from {
-    opacity: 0;
-    transform: translateY(6px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
 }
 
 .skeleton {

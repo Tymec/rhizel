@@ -2,7 +2,7 @@ import type { PacketView } from "@rhizel/shared";
 import { type CSSProperties, useState } from "react";
 import { usePackets } from "../api/packetQueries";
 import { useSpeciesList } from "../api/queries";
-import { Card, GroupHeader } from "../components/kit";
+import { Card, EmptyBox, GroupHeader } from "../components/kit";
 import { PacketRow } from "../components/PacketParts";
 import { errorText } from "../components/SaveForm";
 import { Skeleton } from "../components/Skeleton";
@@ -33,10 +33,10 @@ export function SeedsTab() {
 
   return (
     <>
-      {inUse.length === 0 && gone.length === 0 && <p className="muted">{S.none}</p>}
+      {inUse.length === 0 && gone.length === 0 && <EmptyBox icon="propagate" text={S.none} />}
       {inUse.length > 0 &&
         (wide ? (
-          <div className="stagger masonry">
+          <div className="stack stagger seed-groups">
             {[...groups.entries()].map(([sid, list], i) => (
               <div key={sid} style={{ "--i": i } as CSSProperties}>
                 <GroupHeader title={common(sid)} count={list.length} />
@@ -56,7 +56,7 @@ export function SeedsTab() {
           </Card>
         ))}
       {usedUp && gone.length > 0 && (
-        <div>
+        <div className="seed-groups">
           <GroupHeader title={S.usedUpGroup} count={gone.length} />
           <Card>
             {gone.map((p) => (

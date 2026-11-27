@@ -6,7 +6,7 @@ import {
   type EquipmentView,
   type ServeTarget,
 } from "@rhizel/shared";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import {
   useCreateEquipment,
   useDeleteEquipment,
@@ -21,7 +21,7 @@ import { PriceBox, priceOk, useEditPrice, useSaveNewPrice } from "../costs/Price
 import { DateField } from "../DateField";
 import { NumberField, num, SelectField, str, TextArea, TextField } from "../fields";
 import { errorText, SaveForm } from "../SaveForm";
-import { Sheet } from "../Sheet";
+import { Sheet, SheetFooter } from "../Sheet";
 
 const S = strings.gear.equipment;
 
@@ -130,11 +130,13 @@ function EquipmentForm({
   equipment,
   preServe,
   onDone,
+  renderLayout,
 }: {
   locationId: string;
   equipment?: EquipmentView;
   preServe?: { type: ServeTarget; id: string };
   onDone: () => void;
+  renderLayout?: (body: ReactNode, actions: ReactNode) => ReactNode;
 }) {
   const create = useCreateEquipment();
   const patch = usePatchEquipment(equipment?.id ?? "");
@@ -146,6 +148,7 @@ function EquipmentForm({
     <SaveForm
       initial={initial}
       submitLabel={S.save}
+      renderLayout={renderLayout}
       canSubmit={(v) => valid(v) && (!equipment || editPrice.ok)}
       onSaved={onDone}
       onSave={async (v) => {
@@ -220,7 +223,7 @@ function Fields({
   const options = useServeOptions(v.room, v.room === equipment?.location_id ? equipment : undefined);
   return (
     <>
-      <TextField label={S.name} value={v.name} onChange={(name) => set({ ...v, name })} />
+      <TextField label={S.name} required value={v.name} onChange={(name) => set({ ...v, name })} />
       <Chips
         label={S.kind}
         value={v.kind}
@@ -390,7 +393,18 @@ export function EquipmentSheet({
     <Sheet open={open} title={equipment ? S.editTitle : S.add} sub={roomName} onClose={onClose}>
       {open && (
         <>
-          <EquipmentForm locationId={locationId} equipment={equipment} preServe={preServe} onDone={onClose} />
+          <EquipmentForm
+            locationId={locationId}
+            equipment={equipment}
+            preServe={preServe}
+            onDone={onClose}
+            renderLayout={(body, footer) => (
+              <>
+                {body}
+                <SheetFooter>{footer}</SheetFooter>
+              </>
+            )}
+          />
           {equipment && <EditActions equipment={equipment} onDone={onClose} />}
         </>
       )}

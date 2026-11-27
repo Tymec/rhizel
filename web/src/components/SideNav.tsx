@@ -1,22 +1,25 @@
-import { useState } from "react";
+import { useContext, useState } from "react";
 import { Link, NavLink } from "react-router";
 import { useAbout } from "../api/aboutQueries";
 import { newerRelease, VersionDot } from "../pages/settings/About";
 import { strings } from "../strings";
 import { QuickLog } from "./care/QuickLog";
 import { Icon } from "./icons";
+import { LogoutButton } from "./LogoutButton";
 import { NAV_ITEMS, useDueCount } from "./navItems";
+import { OpenSearch } from "./SearchDialog";
 
-/** Wide-screen navigation (UI design §11.1): the app mark, Quick log, the five destinations, the version. */
+/** Wide-screen navigation (UI design §11.1): the app mark, Quick log, Search, the five destinations, the version. */
 export function SideNav() {
   const due = useDueCount();
   const about = useAbout().data;
+  const openSearch = useContext(OpenSearch);
   const [quick, setQuick] = useState(false);
   return (
     <nav className="side-nav" aria-label="Main">
       <div className="side-nav-brand">
         <span className="side-nav-mark" aria-hidden="true">
-          <img src="/icons/favicon.svg" alt="" width={34} height={34} />
+          <img src="/icons/favicon.svg" alt="" width={32} height={32} />
         </span>
         <b>{strings.appName}</b>
       </div>
@@ -24,6 +27,13 @@ export function SideNav() {
         <Icon name="plus" size={18} />
         {strings.today.quickLog}
       </button>
+      {openSearch && (
+        <button type="button" className="side-nav-search" aria-label={strings.search.label} onClick={openSearch}>
+          <Icon name="search" size={15} />
+          <span className="side-nav-search-text">Search</span>
+          <kbd>{strings.search.shortcut}</kbd>
+        </button>
+      )}
       {NAV_ITEMS.map((item) => {
         const badge = item.to === "/" && due > 0;
         return (
@@ -44,16 +54,21 @@ export function SideNav() {
           </NavLink>
         );
       })}
-      <NavLink to="/activity" className="side-nav-item side-nav-bottom">
-        <Icon name="history" size={21} />
+      <NavLink to="/activity" className="side-nav-item">
+        <Icon name="history" size={20} />
         <span>{strings.activity.title}</span>
       </NavLink>
-      {about && (
-        <Link to="/settings/changelog" className="side-nav-version">
-          {about.version === "dev" ? strings.about.dev : `v${about.version}`}
-          {newerRelease(about) && <VersionDot />}
-        </Link>
-      )}
+      <div className="side-nav-footer">
+        {about ? (
+          <Link to="/settings/changelog" className="side-nav-version">
+            {about.version === "dev" ? strings.about.dev : `v${about.version}`}
+            {newerRelease(about) && <VersionDot />}
+          </Link>
+        ) : (
+          <span />
+        )}
+        <LogoutButton variant="footer" />
+      </div>
       <QuickLog open={quick} onClose={() => setQuick(false)} />
     </nav>
   );

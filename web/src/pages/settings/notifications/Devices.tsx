@@ -16,7 +16,6 @@ import {
   useRemoveDevice,
   useTestDevice,
 } from "../../../api/notifyQueries";
-import { Icon } from "../../../components/icons";
 import { errorText } from "../../../components/SaveForm";
 import { Sheet } from "../../../components/Sheet";
 import { useToast } from "../../../components/Toast";
@@ -96,17 +95,19 @@ export function ThisDeviceRow({ publicKey }: { publicKey: string }) {
       setBusy(false);
     }
   };
-  // An action, not a device: it doesn't look like the registered devices below it.
+  // An action aligned on the exact same text axis as the registered devices below it.
   return (
     <div className="kit-row this-device">
-      <Icon name="bell" size={20} />
       <span className="kit-row-main">
         <span className="kit-row-title">{T.thisDevice}</span>
-        <span className="kit-row-sub">{busy ? strings.actions.saving : T.notHereYet}</span>
+        <span className="kit-row-sub notify-sub">
+          <span className="dot" aria-hidden="true" />
+          <span className="ellipsis">{busy ? strings.actions.saving : T.notHereYet}</span>
+        </span>
       </span>
       <button
         type="button"
-        className="button-soft this-device-on"
+        className="this-device-on"
         aria-label={T.turnOnLabel}
         disabled={busy}
         onClick={() => void turnOn()}

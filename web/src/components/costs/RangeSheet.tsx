@@ -36,7 +36,24 @@ export function RangeSheet({
   const [f, setF] = useState(from ?? `${today.slice(0, 7)}-01`);
   const [t, setT] = useState(to);
   return (
-    <Sheet open={open} title={strings.costs.title} sub={strings.costs.range.show} onClose={onClose}>
+    <Sheet
+      open={open}
+      title={strings.costs.title}
+      sub={strings.costs.range.show}
+      onClose={onClose}
+      footer={
+        custom ? (
+          <button
+            type="button"
+            className="button-main"
+            disabled={f > t}
+            onClick={() => onPick({ preset: "custom", from: f, to: t })}
+          >
+            {strings.costs.range.show}
+          </button>
+        ) : undefined
+      }
+    >
       <div className="range-opts">
         {PRESETS.map((p) => (
           <button
@@ -60,14 +77,6 @@ export function RangeSheet({
             <DateField label={strings.costs.range.from} value={f} onChange={setF} />
             <DateField label={strings.costs.range.to} value={t} onChange={setT} />
           </div>
-          <button
-            type="button"
-            className="button-main"
-            disabled={f > t}
-            onClick={() => onPick({ preset: "custom", from: f, to: t })}
-          >
-            {strings.costs.range.show}
-          </button>
         </div>
       )}
     </Sheet>

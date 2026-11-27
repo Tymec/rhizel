@@ -1,4 +1,5 @@
 import type { BatchView } from "@rhizel/shared";
+import type { ReactNode } from "react";
 import { usePackets } from "../api/packetQueries";
 import { usePatchBatch } from "../api/propagationQueries";
 import { useSpeciesList } from "../api/queries";
@@ -24,7 +25,15 @@ type Draft = {
  * Correct what was entered at sowing: date, count, cultivar, source, and the day the first one came up. A batch sown
  * before packets can be linked to one (takes no seeds); a batch sown from a packet has the packet as its source.
  */
-export function BatchEditForm({ b, onDone }: { b: BatchView; onDone: () => void }) {
+export function BatchEditForm({
+  b,
+  onDone,
+  renderLayout,
+}: {
+  b: BatchView;
+  onDone: () => void;
+  renderLayout?: (body: ReactNode, actions: ReactNode) => ReactNode;
+}) {
   const patch = usePatchBatch(b.id);
   const today = useToday();
   const B = strings.batch;
@@ -45,6 +54,7 @@ export function BatchEditForm({ b, onDone }: { b: BatchView; onDone: () => void 
         firstSprout: b.first_sprout_on ?? today,
         packet: b.packet_id ?? "",
       }}
+      renderLayout={renderLayout}
       canSubmit={(d) => (num(d.sownCount) ?? 0) >= 1}
       onSave={(d) =>
         patch.mutateAsync({
@@ -61,8 +71,15 @@ export function BatchEditForm({ b, onDone }: { b: BatchView; onDone: () => void 
       onSaved={onDone}
       render={(d, set) => (
         <>
-          <DateField label={B.sownAt} value={d.sownAt} today={today} onChange={(sownAt) => set({ ...d, sownAt })} />
-          <NumberField label={B.sownCount} value={d.sownCount} onChange={(sownCount) => set({ ...d, sownCount })} />
+          <div className="form-grid-2">
+            <DateField label={B.sownAt} value={d.sownAt} today={today} onChange={(sownAt) => set({ ...d, sownAt })} />
+            <NumberField
+              label={B.sownCount}
+              required
+              value={d.sownCount}
+              onChange={(sownCount) => set({ ...d, sownCount })}
+            />
+          </div>
           <TextField label={B.cultivar} value={d.cultivar} onChange={(cultivar) => set({ ...d, cultivar })} />
           {!d.packet && (
             <TextField label={B.seedSource} value={d.seedSource} onChange={(seedSource) => set({ ...d, seedSource })} />

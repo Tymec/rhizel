@@ -145,10 +145,17 @@ export function FeedbackDetail({ id, onDeleted }: { id: string; onDeleted: (id: 
       </div>
       {fixing && <FixSheet id={id} onClose={() => setFixing(false)} />}
       {asking && (
-        <Sheet open title={F.deleteAsk} onClose={() => setAsking(false)}>
-          <button type="button" className="button-danger" disabled={del.isPending} onClick={remove}>
-            {F.delete}
-          </button>
+        <Sheet
+          open
+          title={F.deleteAsk}
+          onClose={() => setAsking(false)}
+          footer={
+            <button type="button" className="button-danger" disabled={del.isPending} onClick={remove}>
+              {F.delete}
+            </button>
+          }
+        >
+          <p className="muted">{f.note}</p>
         </Sheet>
       )}
     </div>

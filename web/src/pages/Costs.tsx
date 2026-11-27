@@ -7,7 +7,7 @@ import { namesText } from "../components/costs/purchaseDraft";
 import { RangeSheet } from "../components/costs/RangeSheet";
 import { detailOf, shortDay } from "../components/costs/rangeWords";
 import { Icon } from "../components/icons";
-import { Card, EmptyState, Segmented } from "../components/kit";
+import { Card, EmptyBox, Segmented, TopBar } from "../components/kit";
 import { errorText } from "../components/SaveForm";
 import { Skeleton } from "../components/Skeleton";
 import { formatMoney } from "../money";
@@ -83,8 +83,9 @@ export function Costs() {
     </button>
   );
   const addButton = wide ? (
-    <button type="button" className="button-main costs-add" onClick={() => openPurchase("new")}>
-      + {c.purchases.add}
+    <button type="button" className="button-primary" onClick={() => openPurchase("new")}>
+      <Icon name="plus" size={18} />
+      {c.purchases.add}
     </button>
   ) : (
     <button type="button" className="square-button" aria-label={c.purchases.add} onClick={() => openPurchase("new")}>
@@ -94,18 +95,19 @@ export function Costs() {
 
   return (
     <section className="page stack costs-page">
-      {!wide && (
-        <Link to="/" className="top-bar-back">
-          <Icon name="back" size={20} />
-          {c.back}
-        </Link>
-      )}
+      {!wide && <TopBar backTo="/" backLabel={c.back} title={c.title} />}
       <header className="page-head">
-        <div className="page-head-main costs-head">
+        <div className="page-head-main">
           <h1>{c.title}</h1>
-          {wide && rangeButton}
         </div>
-        {addButton}
+        {wide ? (
+          <div className="page-head-actions">
+            {rangeButton}
+            {addButton}
+          </div>
+        ) : (
+          addButton
+        )}
       </header>
       {!wide && rangeButton}
       {summary.error && <p className="form-error">{errorText(summary.error)}</p>}
@@ -144,7 +146,7 @@ function Totals({ s, wide, money }: { s: Sum; wide: boolean; money: Money }) {
   const bought = c.boughtElectricity(money(s.bought_minor), money(s.electricity_minor));
   if (!wide)
     return (
-      <Card pad>
+      <Card pad className="costs-card">
         <div className="costs-tot">
           <div>
             <span className="cost-lab">{c.spent}</span>
@@ -155,22 +157,22 @@ function Totals({ s, wide, money }: { s: Sum; wide: boolean; money: Money }) {
             <span className="cost-big">{money(s.grown_minor)}</span>
           </div>
         </div>
-        <p className="muted small">{bought}</p>
+        <p className="muted small costs-tot-sub">{bought}</p>
       </Card>
     );
   return (
     <div className="costs-tots3">
-      <Card pad>
+      <Card pad className="costs-card">
         <span className="cost-lab">{c.spent}</span>
         <span className="cost-big">{money(s.spent_minor)}</span>
         <span className="muted small">{bought}</span>
       </Card>
-      <Card pad>
+      <Card pad className="costs-card">
         <span className="cost-lab">{c.grown}</span>
         <span className="cost-big">{money(s.grown_minor)}</span>
         {grown && <span className="muted small">{grown}</span>}
       </Card>
-      <Card pad>
+      <Card pad className="costs-card">
         <span className="cost-lab">{c.electricity}</span>
         <span className="cost-big">{c.kwhOnly(kwhText(s.kwh))}</span>
         {s.kwh_price !== null && <span className="muted small">{c.atPrice(money(Math.round(s.kwh_price * 100)))}</span>}
@@ -201,31 +203,37 @@ function Where({
   const sorted = [...rows].sort((a, b) => b.minor - a.minor);
   const total = sorted.reduce((n, r) => n + r.minor, 0);
   return (
-    <Card pad>
-      <div className="costs-card-h">
+    <section className="stack-tight" aria-label={c.whereItWent}>
+      <div className="section-h">
         <h2>{c.whereItWent}</h2>
-        <Segmented
-          label={c.whereItWent}
-          value={by}
-          onChange={onBy}
-          options={[
-            { value: "kind", label: c.byKind },
-            { value: "room", label: c.byRoom },
-          ]}
-        />
       </div>
-      {sorted.map((r) => (
-        <div key={r.key} className="cost-row" data-testid="kind-row">
-          <div className="cost-rl">
-            <span>{r.name}</span>
-            <strong>{money(r.minor)}</strong>
-          </div>
-          <div className="cost-bar">
-            <i style={{ width: `${total > 0 ? Math.round((r.minor / total) * 100) : 0}%` }} />
-          </div>
+      <Card pad className="costs-card costs-where">
+        <div className="costs-seg-wrap">
+          <Segmented
+            label={c.whereItWent}
+            value={by}
+            onChange={onBy}
+            options={[
+              { value: "kind", label: c.byKind },
+              { value: "room", label: c.byRoom },
+            ]}
+          />
         </div>
-      ))}
-    </Card>
+        <div className="costs-bars">
+          {sorted.map((r) => (
+            <div key={r.key} className="cost-row" data-testid="kind-row">
+              <div className="cost-rl">
+                <span>{r.name}</span>
+                <strong className="tabular">{money(r.minor)}</strong>
+              </div>
+              <div className="cost-bar">
+                <i style={{ width: `${total > 0 ? Math.round((r.minor / total) * 100) : 0}%` }} />
+              </div>
+            </div>
+          ))}
+        </div>
+      </Card>
+    </section>
   );
 }
 
@@ -235,32 +243,40 @@ function Electricity({ s, money, wide }: { s: Sum; money: Money; wide: boolean }
     ? c.kwhAt(kwhText(s.kwh), money(Math.round((s.kwh_price ?? 0) * 100)))
     : c.kwhOnly(kwhText(s.kwh));
   return (
-    <Card pad>
-      <div className="costs-card-h">
+    <section className="stack-tight" aria-label={c.electricity}>
+      <div className="section-h">
         <h2>{c.electricity}</h2>
-        {!wide && <span className="muted small">{head}</span>}
+        {!wide && <span className="muted small tabular">{head}</span>}
       </div>
-      {!priced && (
-        <Link to="/settings/money" className="costs-hint">
-          {c.setKwhPrice}
-        </Link>
-      )}
-      {s.electricity.map((e) => (
-        <div key={e.equipment_id} className="cost-li">
-          <span>
-            <span className="cost-name">{e.name}</span>
-            <span className="muted small">{c.equipmentLine(e.room ?? c.noRoom, e.watts, e.hours_per_day)}</span>
-          </span>
-          <strong>{priced ? money(e.minor) : c.kwhOnly(kwhText(e.kwh))}</strong>
-        </div>
-      ))}
-      {s.not_counted.map((n) => (
-        <p key={n.equipment_id} className="costs-warn">
-          {c.notCounted(n.name, c.why[n.reason])}{" "}
-          <Link to={n.room_id ? `/places/${n.room_id}` : "/places"}>{c.addWatts}</Link>
-        </p>
-      ))}
-    </Card>
+      <Card className="costs-elec">
+        {!priced && (
+          <div className="costs-elec-pad">
+            <Link to="/settings/money" className="costs-hint">
+              {c.setKwhPrice}
+            </Link>
+          </div>
+        )}
+        {s.electricity.map((e) => (
+          <div key={e.equipment_id} className="cost-li">
+            <span>
+              <span className="cost-name">{e.name}</span>
+              <span className="muted small">{c.equipmentLine(e.room ?? c.noRoom, e.watts, e.hours_per_day)}</span>
+            </span>
+            <strong className="tabular">{priced ? money(e.minor) : c.kwhOnly(kwhText(e.kwh))}</strong>
+          </div>
+        ))}
+        {s.not_counted.length > 0 && (
+          <div className="costs-elec-foot">
+            {s.not_counted.map((n) => (
+              <p key={n.equipment_id} className="costs-warn">
+                {c.notCounted(n.name, c.why[n.reason])}{" "}
+                <Link to={n.room_id ? `/places/${n.room_id}` : "/places"}>{c.addWatts}</Link>
+              </p>
+            ))}
+          </div>
+        )}
+      </Card>
+    </section>
   );
 }
 
@@ -295,7 +311,7 @@ function Purchases({ s, wide, money, onOpen }: { s: Sum; wide: boolean; money: M
         <h2>{c.purchases.title}</h2>
       </div>
       {s.purchases.length === 0 ? (
-        <EmptyState title={c.nothingBought} />
+        <EmptyBox icon="costs" text={c.nothingBought} />
       ) : (
         <Card className="costs-purchases">
           {wide && (
@@ -309,7 +325,7 @@ function Purchases({ s, wide, money, onOpen }: { s: Sum; wide: boolean; money: M
           {s.purchases.map((p) =>
             wide ? (
               <button key={p.id} type="button" className="cost-prow" onClick={() => onOpen(p.id)}>
-                <span>{shortDay(p.bought_on)}</span>
+                <span className="tabular">{shortDay(p.bought_on)}</span>
                 <span>
                   {p.shop ?? ""}
                   {p.has_receipt && <span className="muted small"> {c.purchases.withReceipt}</span>}
@@ -318,7 +334,7 @@ function Purchases({ s, wide, money, onOpen }: { s: Sum; wide: boolean; money: M
                   <span>{p.summary}</span>
                   {whereText(p) && <span className="muted small">{whereText(p)}</span>}
                 </span>
-                <strong>{money(p.total_minor)}</strong>
+                <strong className="tabular">{money(p.total_minor)}</strong>
               </button>
             ) : (
               <button key={p.id} type="button" className="kit-row" onClick={() => onOpen(p.id)}>
@@ -333,7 +349,8 @@ function Purchases({ s, wide, money, onOpen }: { s: Sum; wide: boolean; money: M
                   </span>
                   <span className="kit-row-sub ellipsis">{phoneLine(p)}</span>
                 </span>
-                <span className="kit-row-side">{money(p.total_minor)}</span>
+                <span className="kit-row-side tabular">{money(p.total_minor)}</span>
+                <Icon name="forward" size={16} />
               </button>
             ),
           )}

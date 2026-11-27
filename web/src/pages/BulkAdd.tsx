@@ -3,7 +3,7 @@ import { useNavigate } from "react-router";
 import { useCommitImport, usePreviewImport } from "../api/plantQueries";
 import { useSingleFlight } from "../api/singleFlight";
 import { Icon } from "../components/icons";
-import { PageTitle, TopBar } from "../components/kit";
+import { TopBar } from "../components/kit";
 import { errorText } from "../components/SaveForm";
 import { useToast } from "../components/Toast";
 import { strings } from "../strings";
@@ -23,47 +23,55 @@ export function BulkAdd() {
   return (
     <section className="page page-narrow stack">
       <TopBar backTo="/plants" backLabel={strings.pages.plants} title={strings.plants.bulkAdd} />
-      <PageTitle title={strings.plants.bulkAdd} />
-      <p className="muted small">{strings.bulk.hint}</p>
-      <div className="field">
-        <label htmlFor={pasteId}>{strings.bulk.paste}</label>
-        <textarea
-          id={pasteId}
-          className="mono-area"
-          rows={8}
-          value={text}
-          onChange={(e) => {
-            setText(e.target.value);
-            preview.reset();
-          }}
-        />
-      </div>
-      {/* The browser's own file button would follow the OS language; this one says the app's words. */}
-      <label className="photo-pick">
-        <input
-          className="visually-hidden"
-          type="file"
-          accept=".csv,.yaml,.yml,.md,.txt,text/plain,text/csv"
-          onChange={async (e) => {
-            const f = e.target.files?.[0];
-            if (f) {
-              setFileName(f.name);
-              setText(await f.text());
+      <header className="page-head">
+        <div className="page-head-main">
+          <h1>{strings.plants.bulkAdd}</h1>
+          <p className="muted">{strings.bulk.hint}</p>
+        </div>
+      </header>
+      <div className="form-surface stack">
+        <div className="field">
+          <label htmlFor={pasteId}>{strings.bulk.paste}</label>
+          <textarea
+            id={pasteId}
+            className="mono-area"
+            rows={8}
+            value={text}
+            onChange={(e) => {
+              setText(e.target.value);
               preview.reset();
-            }
-          }}
-        />
-        <Icon name="plus" />
-        {fileName ? strings.bulk.fileChosen(fileName) : strings.bulk.chooseFile}
-      </label>
-      <button
-        type="button"
-        className="button-soft"
-        disabled={!text.trim() || preview.isPending}
-        onClick={() => preview.mutate(text)}
-      >
-        {strings.bulk.preview}
-      </button>
+            }}
+          />
+        </div>
+        <div className="bulk-actions">
+          {/* The browser's own file button would follow the OS language; this one says the app's words. */}
+          <label className="bulk-file-pick">
+            <input
+              className="visually-hidden"
+              type="file"
+              accept=".csv,.yaml,.yml,.md,.txt,text/plain,text/csv"
+              onChange={async (e) => {
+                const f = e.target.files?.[0];
+                if (f) {
+                  setFileName(f.name);
+                  setText(await f.text());
+                  preview.reset();
+                }
+              }}
+            />
+            <Icon name="plus" size={17} />
+            {fileName ? strings.bulk.fileChosen(fileName) : strings.bulk.chooseFile}
+          </label>
+          <button
+            type="button"
+            className="button-main"
+            disabled={!text.trim() || preview.isPending}
+            onClick={() => preview.mutate(text)}
+          >
+            {strings.bulk.preview}
+          </button>
+        </div>
+      </div>
       {preview.error && (
         <p className="form-error" role="alert">
           {errorText(preview.error)}

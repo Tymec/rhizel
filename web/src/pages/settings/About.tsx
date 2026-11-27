@@ -102,7 +102,7 @@ export function Changelog() {
   const ahead = a !== undefined && (a.version === "dev" || a.commits_since > 0) && changelog.upcoming.length > 0;
   return (
     <>
-      {a && <p className="muted">{A.youAreOn(a.commit ? `${on} (${a.commit})` : on)}</p>}
+      {a && <p className="muted settings-intro">{A.youAreOn(a.commit ? `${on} (${a.commit})` : on)}</p>}
       {ahead && (
         <section aria-label={A.inThisBuild} className="kit-card kit-card-pad release release-upcoming">
           <div className="release-head">

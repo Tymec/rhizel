@@ -84,18 +84,16 @@ describe("Equipment on the room page", () => {
     expect(screen.getByText(S.stopped(1))).toBeInTheDocument();
   });
 
-  it("on the phone the equipment card follows the free-standing card, before vessels and add rack", async () => {
+  it("on the phone the equipment card follows the free-standing panel, before vessels", async () => {
     setWide(false);
     roomApi();
     room();
-    const free = await screen.findByRole("heading", { name: strings.places.freeStanding });
+    const free = await screen.findByRole("region", { name: strings.places.freeStanding });
     const eq = await screen.findByRole("heading", { name: S.card });
-    const vessels = await screen.findByRole("heading", { name: strings.places.vessels });
-    const addRack = await screen.findByText(strings.places.addRack);
+    const vessels = await screen.findByRole("region", { name: strings.places.vessels });
     const comesBefore = (a: Node, b: Node) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
     expect(comesBefore(free, eq)).toBe(true);
     expect(comesBefore(eq, vessels)).toBe(true);
-    expect(comesBefore(eq, addRack)).toBe(true);
   });
 
   it("a room with only equipment explains instead of offering delete", async () => {

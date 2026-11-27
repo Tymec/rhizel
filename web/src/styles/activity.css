@@ -4,13 +4,13 @@
   align-items: center;
   gap: 6px;
   min-height: 40px;
-  padding: 0 12px;
-  border-radius: 999px;
-  border: 1px solid var(--border);
+  padding: 0 13px;
+  border-radius: 12px;
+  border: 1px solid var(--edge);
   background: var(--surface);
   color: var(--text);
   font-weight: 700;
-  font-size: 14px;
+  font-size: 13.5px;
   text-decoration: none;
 }
 .pill-link svg {
@@ -134,47 +134,34 @@
   flex: 1;
   min-width: 0;
 }
-.activity-panel {
+.activity-panel-col {
   width: 400px;
   flex: none;
   position: sticky;
   top: 16px;
+  display: grid;
+  gap: 6px;
+}
+.activity-panel {
   padding: 20px;
-  border-radius: 18px;
-  background: var(--panel);
+  border-radius: var(--radius);
+  background: var(--surface);
   border: 1px solid var(--edge);
   display: grid;
   gap: 10px;
 }
 .activity-panel .sheet-title {
   margin: 0;
+  font-size: 18px;
 }
 .activity-panel .sheet-sub {
-  margin: 0;
+  margin: -4px 0 2px;
   color: var(--muted);
+  font-size: 13px;
 }
 .activity-entry {
   display: grid;
   gap: 14px;
-}
-.activity-facts {
-  margin: 0;
-  border-top: 1px solid var(--border);
-  border-bottom: 1px solid var(--border);
-}
-.activity-facts div {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 10px 0;
-}
-.activity-facts dt {
-  color: var(--muted);
-}
-.activity-facts dd {
-  margin: 0;
-  font-weight: 700;
-  text-align: right;
 }
 .activity-block {
   display: grid;
@@ -182,14 +169,26 @@
 }
 .activity-block h3 {
   margin: 0;
+  font-size: 11.5px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
 }
 .activity-note {
   display: grid;
   gap: 4px;
   padding: 12px 14px;
   border-radius: 12px;
-  background: var(--surface-2);
-  font-weight: 600;
+  background: var(--panel);
+  border: 1px solid var(--edge);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.5;
+}
+.activity-note.activity-who-val {
+  display: flex;
+  align-items: center;
 }
 .activity-note p {
   margin: 0;

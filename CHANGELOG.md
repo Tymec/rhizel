@@ -2,6 +2,8 @@
 
 ## Coming next
 
+- Polished the whole interface on phone and desktop: consistent controls and sage focus states, always-available Search in the sidebar, single-column desktop Plants and Seeds lists, two-column system pages, sharper empty states, a cleaner login screen, and 5 built-in dark & light color schemes.
+
 ## 0.3.1 — 2026-11-27
 
 - Settings › Money lists only the currencies in use today, the same on every device, with the common ones first (no more gold, palladium or long-gone currencies).

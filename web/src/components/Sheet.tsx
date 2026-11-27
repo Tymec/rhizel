@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useId, useRef } from "react";
+import { createContext, type ReactNode, useContext, useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { strings } from "../strings";
 import { useWide } from "../useWide";
@@ -6,6 +6,14 @@ import { Icon } from "./icons";
 
 /** Open sheets, oldest first. */
 const stack: symbol[] = [];
+
+const SheetFooterCtx = createContext<HTMLDivElement | null>(null);
+
+/** Portals action buttons into the enclosing Sheet's pinned full-bleed footer without remounting the Sheet. */
+export function SheetFooter({ children }: { children: ReactNode }) {
+  const target = useContext(SheetFooterCtx);
+  return target ? createPortal(children, target) : null;
+}
 
 type Props = {
   open: boolean;
@@ -22,10 +30,13 @@ type Props = {
   lead?: ReactNode;
 };
 
+const FOCUSABLE =
+  'a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])';
+
 /**
  * Bottom sheet on the phone, centred dialog on wide screens (UI design §5, §11.1). Both are the same
  * element tree, so resizing across the breakpoint keeps whatever was typed.
- * Escape or a scrim tap closes it; focus returns to the opener.
+ * Escape or a scrim tap closes it; focus stays trapped while open and returns to the opener.
  */
 export function Sheet({
   open,
@@ -41,6 +52,7 @@ export function Sheet({
   const wide = useWide();
   const panel = useRef<HTMLDivElement>(null);
   const opener = useRef<HTMLElement | null>(null);
+  const [footEl, setFootEl] = useState<HTMLDivElement | null>(null);
   const titleId = useId();
   const close = useRef(onClose);
   close.current = onClose;
@@ -55,14 +67,43 @@ export function Sheet({
       panel.current;
     first?.focus();
     const me = Symbol("sheet");
+    const prevOverflow = document.body.style.overflow;
+    if (stack.length === 0) document.body.style.overflow = "hidden";
     stack.push(me);
-    // Only the top sheet answers Escape, so closing a dialog opened over another keeps the one below.
+    // Only the top sheet answers Escape and Tab trapping, so nested dialogs stay independent.
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && stack.at(-1) === me) close.current();
+      if (stack.at(-1) !== me) return;
+      if (e.key === "Escape") {
+        close.current();
+        return;
+      }
+      if (e.key === "Tab" && panel.current) {
+        const items = [...panel.current.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
+          (el) => el.offsetParent !== null || el.getClientRects().length > 0,
+        );
+        if (items.length === 0) {
+          e.preventDefault();
+          panel.current.focus();
+          return;
+        }
+        const firstEl = items[0]!;
+        const lastEl = items.at(-1)!;
+        if (e.shiftKey && (document.activeElement === firstEl || !panel.current.contains(document.activeElement))) {
+          e.preventDefault();
+          lastEl.focus();
+        } else if (
+          !e.shiftKey &&
+          (document.activeElement === lastEl || !panel.current.contains(document.activeElement))
+        ) {
+          e.preventDefault();
+          firstEl.focus();
+        }
+      }
     };
     document.addEventListener("keydown", onKey);
     return () => {
       stack.splice(stack.indexOf(me), 1);
+      if (stack.length === 0) document.body.style.overflow = prevOverflow;
       document.removeEventListener("keydown", onKey);
       const back = opener.current;
       if (back?.isConnected) back.focus();
@@ -112,8 +153,12 @@ export function Sheet({
             {wide ? <Icon name="close" size={18} /> : closeLabel}
           </button>
         </div>
-        {children}
-        {footer && <div className="sheet-foot">{footer}</div>}
+        <SheetFooterCtx.Provider value={footEl}>
+          <div className="sheet-body">{children}</div>
+          <div ref={setFootEl} className="sheet-foot">
+            {footer}
+          </div>
+        </SheetFooterCtx.Provider>
       </div>
     </div>,
     document.body,

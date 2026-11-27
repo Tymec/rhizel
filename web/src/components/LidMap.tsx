@@ -1,6 +1,7 @@
 import { type Layout, type PlantIconName, type PlantView, siteKeys, siteLabel } from "@rhizel/shared";
 import { Link } from "react-router";
 import { strings } from "../strings";
+import { useWide } from "../useWide";
 import { PlantGlyph } from "./icons";
 
 export type Occupant = {
@@ -41,29 +42,38 @@ type Props = {
   keys?: string[];
   here?: string;
   size: "full" | "mini";
+  /** Omit the "N of M spots used" caption inside the card when a parent section header displays it. */
+  hideCaption?: boolean;
   linkTo?: (plantId: string) => string;
   /** Makes empty spots tappable (full size only). */
   onEmpty?: (siteKey: string) => void;
 };
 
-const MINI_BOX = 96;
-const MINI_GAP = 5;
-
 /** The lid seen from above: one hole per site (UI design §6.5). */
-export function LidMap({ layout, occupants, keys, here, size, linkTo = (id) => `/plants/${id}`, onEmpty }: Props) {
+export function LidMap({
+  layout,
+  occupants,
+  keys,
+  here,
+  size,
+  hideCaption = false,
+  linkTo = (id) => `/plants/${id}`,
+  onEmpty,
+}: Props) {
+  const wide = useWide();
   const all = keys ?? siteKeys(layout);
   const cols = layout.type === "grid" ? layout.cols : 1;
   const rows = layout.type === "grid" ? layout.rows : 1;
   const mini = size === "mini";
-  const hole = mini ? Math.min(24, (MINI_BOX - MINI_GAP * (Math.max(rows, cols) - 1)) / Math.max(rows, cols)) : 52;
+  const miniBox = wide ? 84 : 50;
+  const miniGap = wide ? 5 : 3;
+  const maxDim = Math.max(rows, cols);
+  const hole = mini ? Math.min(wide ? 24 : 16, Math.floor((miniBox - miniGap * (maxDim - 1)) / maxDim)) : 52;
   const used = all.filter((k) => occupants[k]?.length).length;
 
   return (
     <div className={`lid lid-${size}`} aria-hidden={mini ? "true" : undefined}>
-      <div
-        className="lid-grid"
-        style={{ gridTemplateColumns: `repeat(${cols}, ${hole}px)`, gap: mini ? MINI_GAP : 12 }}
-      >
+      <div className="lid-grid" style={{ gridTemplateColumns: `repeat(${cols}, ${hole}px)`, gap: mini ? miniGap : 12 }}>
         {all.map((key) => {
           const first = occupants[key]?.[0];
           const label = siteLabel(layout, key);
@@ -107,7 +117,7 @@ export function LidMap({ layout, occupants, keys, here, size, linkTo = (id) => `
           );
         })}
       </div>
-      {!mini && <div className="lid-caption">{strings.lid.used(used, all.length)}</div>}
+      {!mini && !hideCaption && <div className="lid-caption">{strings.lid.used(used, all.length)}</div>}
     </div>
   );
 }

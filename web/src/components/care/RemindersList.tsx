@@ -128,7 +128,7 @@ function RuleForm({
               </option>
             ))}
           </SelectField>
-          {kind === "custom" && <TextField label={strings.reminders.text} value={text} onChange={setText} />}
+          {kind === "custom" && <TextField label={strings.reminders.text} required value={text} onChange={setText} />}
         </>
       )}
       <Segmented

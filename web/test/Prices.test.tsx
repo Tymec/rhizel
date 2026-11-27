@@ -257,7 +257,7 @@ describe("Price field", () => {
     await user.click(screen.getByRole("button", { name: strings.plants.origins.seed }));
     expect(screen.queryByLabelText(C.price.label)).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: strings.plants.origins.bought }));
-    await user.click(screen.getByRole("button", { name: strings.plants.add }));
+    await user.click(screen.getByRole("button", { name: strings.actions.add }));
     await waitFor(() => expect(sent(calls, "PUT", `/api/prices/plant/${NEW}`)).toBeDefined());
     expect(sent(calls, "PUT", `/api/prices/plant/${NEW}`)!.body).toEqual({ amount_minor: 5400, bought_on: today });
   });

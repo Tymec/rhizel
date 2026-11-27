@@ -50,7 +50,24 @@ function SearchBody({ onClose }: { onClose: () => void }) {
       speciesName: (sid) => names.get(sid) ?? sid,
     });
   }, [q, plants.data, locations.data, systems.data, vessels.data, species.data]);
-  const flat = [...results.plants, ...results.places, ...results.pages];
+  const quickPages: Hit[] = useMemo(
+    () => [
+      { id: "today", title: strings.pages.today, sub: strings.today.todo, to: "/" },
+      { id: "plants", title: strings.pages.plants, sub: strings.plants.add, to: "/plants" },
+      { id: "places", title: strings.pages.places, sub: strings.places.addRoom, to: "/places" },
+      {
+        id: "propagation",
+        title: strings.pages.propagation,
+        sub: strings.propagation.addVesselTitle,
+        to: "/propagation",
+      },
+      { id: "activity", title: strings.activity.title, sub: strings.activity.sub, to: "/activity" },
+      { id: "settings", title: strings.pages.settings, sub: strings.settings.sections.general, to: "/settings" },
+    ],
+    [],
+  );
+  const empty = !q.trim();
+  const flat = empty ? quickPages : [...results.plants, ...results.places, ...results.pages];
   const go = (h: Hit) => {
     onClose();
     void navigate(h.to);
@@ -83,8 +100,11 @@ function SearchBody({ onClose }: { onClose: () => void }) {
             onMouseEnter={() => setActive(offset + i)}
             onClick={() => go(h)}
           >
-            <b className="ellipsis">{h.title}</b>
-            <span className="muted small ellipsis">{h.sub}</span>
+            <span className="search-hit-main">
+              <b className="ellipsis">{h.title}</b>
+              <span className="muted small ellipsis">{h.sub}</span>
+            </span>
+            <Icon name="forward" size={15} />
           </div>
         ))}
       </div>
@@ -92,29 +112,49 @@ function SearchBody({ onClose }: { onClose: () => void }) {
 
   return (
     <>
-      <input
-        role="combobox"
-        aria-label={strings.search.label}
-        aria-expanded={flat.length > 0}
-        aria-controls={`${id}-list`}
-        aria-activedescendant={flat[active] ? optId(active) : undefined}
-        aria-autocomplete="list"
-        className="search-input"
-        placeholder={strings.search.label}
-        value={q}
-        onChange={(e) => {
-          setQ(e.target.value);
-          setActive(0);
-        }}
-        onKeyDown={onKey}
-      />
-      <div id={`${id}-list`} role="listbox" aria-label={strings.search.label} className="search-results">
-        {group(strings.search.plants, results.plants, 0)}
-        {group(strings.search.places, results.places, results.plants.length)}
-        {group(strings.search.pages, results.pages, results.plants.length + results.places.length)}
+      <div className="search-input-wrap">
+        <Icon name="search" size={18} />
+        <input
+          role="combobox"
+          aria-label={strings.search.label}
+          aria-expanded={flat.length > 0}
+          aria-controls={`${id}-list`}
+          aria-activedescendant={flat[active] ? optId(active) : undefined}
+          aria-autocomplete="list"
+          className="search-input"
+          placeholder={strings.search.hint}
+          value={q}
+          onChange={(e) => {
+            setQ(e.target.value);
+            setActive(0);
+          }}
+          onKeyDown={onKey}
+        />
       </div>
-      {!q.trim() && <p className="muted small">{strings.search.hint}</p>}
-      {q.trim() && flat.length === 0 && <p className="muted small">{strings.search.none(q.trim())}</p>}
+      <div id={`${id}-list`} role="listbox" aria-label={strings.search.label} className="search-results">
+        {empty ? (
+          group(strings.search.pages, quickPages, 0)
+        ) : (
+          <>
+            {group(strings.search.plants, results.plants, 0)}
+            {group(strings.search.places, results.places, results.plants.length)}
+            {group(strings.search.pages, results.pages, results.plants.length + results.places.length)}
+          </>
+        )}
+      </div>
+      {!empty && flat.length === 0 && <p className="muted small">{strings.search.none(q.trim())}</p>}
+      <div className="search-foot" aria-hidden="true">
+        <span>
+          <kbd>↑</kbd>
+          <kbd>↓</kbd> Navigate
+        </span>
+        <span>
+          <kbd>↵</kbd> Open
+        </span>
+        <span>
+          <kbd>Esc</kbd> Close
+        </span>
+      </div>
     </>
   );
 }

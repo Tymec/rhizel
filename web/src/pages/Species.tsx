@@ -9,16 +9,18 @@ import {
   type Species,
   SpeciesSchema,
 } from "@rhizel/shared";
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 import { useDeleteMarketPrice, useMarketPrices, useSetMarketPrice } from "../api/costQueries";
 import { type SpeciesView, useSaveSpecies, useSpecies, useSpeciesList } from "../api/queries";
 import { useToday } from "../components/care/careWords";
 import { longDay, shortDay } from "../components/costs/rangeWords";
 import { NumberField, num, SelectField, str, TextArea, TextField } from "../components/fields";
-import { PlantGlyph } from "../components/icons";
+import { Icon, PlantGlyph } from "../components/icons";
+import { Badge, Card, PageTitle, Row, TopBar } from "../components/kit";
 import { PlantIcon } from "../components/PlantIcon";
 import { errorText, SaveForm } from "../components/SaveForm";
+import { Sheet } from "../components/Sheet";
 import { Skeleton } from "../components/Skeleton";
 import { useToast } from "../components/Toast";
 import { currencySign, formatUnitPrice, parseUnitPrice, unitPriceInput, useCurrency } from "../money";
@@ -35,25 +37,32 @@ export function SpeciesList() {
   const list = useSpeciesList();
   return (
     <>
+      <div className="nodes-intro-row">
+        <p className="muted settings-intro">{strings.settings.hints.species}</p>
+        <Link className="link-button settings-add" to="/settings/species/new">
+          <Icon name="plus" size={16} />
+          {strings.actions.add}
+        </Link>
+      </div>
       {list.error && <p className="form-error">{errorText(list.error)}</p>}
-      <ul className="list">
-        {list.data?.map((s) => (
-          <li key={s.id}>
-            <Link to={`/settings/species/${s.id}`} className="list-item list-item-icon">
-              <PlantIcon icon={s.icon} label={s.names.common} />
-              <span className="kit-row-main">
-                <span className="ellipsis">
+      {list.data && (
+        <Card>
+          {list.data.map((s) => (
+            <Row
+              key={s.id}
+              to={`/settings/species/${s.id}`}
+              lead={<PlantIcon icon={s.icon} label={s.names.common} />}
+              title={
+                <>
                   {s.names.common} <Badges s={s} />
-                </span>
-                {s.names.latin && <em className="muted small ellipsis">{s.names.latin}</em>}
-              </span>
-            </Link>
-          </li>
-        ))}
-      </ul>
-      <Link className="button-main as-link" to="/settings/species/new">
-        {strings.species.add}
-      </Link>
+                </>
+              }
+              sub={s.names.latin ? <em>{s.names.latin}</em> : undefined}
+              chevron
+            />
+          ))}
+        </Card>
+      )}
     </>
   );
 }
@@ -61,8 +70,8 @@ export function SpeciesList() {
 function Badges({ s }: { s: SpeciesView }) {
   return (
     <>
-      {s.source === "builtin" && <span className="chip">{strings.species.builtin}</span>}
-      {s.edited && <span className="chip">{strings.species.edited}</span>}
+      {s.source === "builtin" && <Badge tone="plain">{strings.species.builtin}</Badge>}
+      {s.edited && <Badge tone="ok">{strings.species.edited}</Badge>}
     </>
   );
 }
@@ -111,28 +120,52 @@ function ProfileTable({ species }: { species: Species }) {
 export function SpeciesDetail() {
   const { id = "" } = useParams();
   const species = useSpecies(id);
+  const [editing, setEditing] = useState(false);
   if (!species.data)
     return species.error ? <p className="page muted">{errorText(species.error)}</p> : <Skeleton kind="page" />;
   const s = species.data;
   return (
     <section className="page page-narrow stack">
-      <p className="muted small">
-        <Link to="/settings/species">{strings.species.title}</Link>
-      </p>
-      <h1>
-        {s.names.common} <Badges s={s} />
-      </h1>
-      {s.names.latin && <p className="muted">{s.names.latin}</p>}
-      <p className="muted small">
-        {strings.species.kind}: {strings.species.kinds[s.kind]} · {strings.species.stages}:{" "}
-        {s.stages.map((x) => strings.stages[x] ?? x).join(", ")}
-      </p>
+      <TopBar backTo="/settings/species" backLabel={strings.species.title} title={s.names.common} />
+      <header className="page-head">
+        <div className="page-head-main">
+          <div className="species-head-title">
+            <h1>{s.names.common}</h1>
+            <Badges s={s} />
+          </div>
+          {s.names.latin && <p className="muted latin">{s.names.latin}</p>}
+          <p className="muted small">
+            {strings.species.kind}: {strings.species.kinds[s.kind]} · {strings.species.stages}:{" "}
+            {s.stages.map((x) => strings.stages[x] ?? x).join(", ")}
+            {s.seed_life_years ? ` · ${strings.packets.seedLife}: ${strings.packets.years(s.seed_life_years)}` : ""}
+          </p>
+        </div>
+        <div className="page-head-actions">
+          <button type="button" className="button-outline" onClick={() => setEditing(true)}>
+            {strings.actions.edit}
+          </button>
+        </div>
+      </header>
       <ProfileTable species={s} />
       <MarketPriceCard speciesId={s.id} name={s.names.common} />
-      <details className="card">
-        <summary>{strings.actions.edit}</summary>
-        <SpeciesForm existing={s} />
-      </details>
+      {editing && (
+        <SpeciesForm
+          existing={s}
+          onDone={() => setEditing(false)}
+          renderLayout={(body, footer) => (
+            <Sheet
+              open
+              size="wide"
+              title={strings.actions.edit}
+              sub={s.names.common}
+              onClose={() => setEditing(false)}
+              footer={footer}
+            >
+              {body}
+            </Sheet>
+          )}
+        />
+      )}
     </section>
   );
 }
@@ -206,50 +239,52 @@ function MarketPriceCard({ speciesId, name }: { speciesId: string; name: string 
   }, [queued, busy]);
   const unit = (v: number | null, of: (s: string) => string) => (v == null ? null : of(formatUnitPrice(v, currency)));
   return (
-    <div className="card stack-tight">
-      <div className="money-head">
-        <h2 className="money-h2">{K.average}</h2>
+    <section className="stack-tight" aria-label={K.average}>
+      <div className="section-h">
+        <h2>{K.average}</h2>
         <span className="muted small">{name}</span>
       </div>
-      {prices.error && <p className="form-error">{errorText(prices.error)}</p>}
-      <div className="money-two">
-        <TextField
-          label={K.perKg}
-          inputMode="decimal"
-          placeholder={strings.costs.price.optional}
-          unit={currencySign(currency)}
-          value={kg}
-          invalid={bad(kgValue)}
-          hint={bad(kgValue) ? strings.costs.price.bad : undefined}
-          onChange={setKgTyped}
-          onBlur={save}
-        />
-        <TextField
-          label={K.perPiece}
-          inputMode="decimal"
-          placeholder={strings.costs.price.optional}
-          unit={currencySign(currency)}
-          value={piece}
-          invalid={bad(pieceValue)}
-          hint={bad(pieceValue) ? strings.costs.price.bad : undefined}
-          onChange={setPieceTyped}
-          onBlur={save}
-        />
+      <div className="kit-card kit-card-pad stack-tight">
+        {prices.error && <p className="form-error">{errorText(prices.error)}</p>}
+        <div className="money-two">
+          <TextField
+            label={K.perKg}
+            inputMode="decimal"
+            placeholder={strings.costs.price.optional}
+            unit={currencySign(currency)}
+            value={kg}
+            invalid={bad(kgValue)}
+            hint={bad(kgValue) ? strings.costs.price.bad : undefined}
+            onChange={setKgTyped}
+            onBlur={save}
+          />
+          <TextField
+            label={K.perPiece}
+            inputMode="decimal"
+            placeholder={strings.costs.price.optional}
+            unit={currencySign(currency)}
+            value={piece}
+            invalid={bad(pieceValue)}
+            hint={bad(pieceValue) ? strings.costs.price.bad : undefined}
+            onChange={setPieceTyped}
+            onBlur={save}
+          />
+        </div>
+        {rows.length > 1 && (
+          <ul className="money-history" data-testid="market-history">
+            {rows.slice(1).map((r, i) => (
+              <li key={r.id}>
+                <span className="muted">{strings.costs.settings.before(longDay(rows[i]!.from_on))}</span>
+                <span className="tabular">
+                  {[unit(r.per_kg, K.perKgShort), unit(r.per_piece, K.perPieceShort)].filter(Boolean).join(" · ")}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+        <small className="muted">{now ? K.hint(shortDay(now.from_on)) : K.hintNew}</small>
       </div>
-      {rows.length > 1 && (
-        <ul className="money-history" data-testid="market-history">
-          {rows.slice(1).map((r, i) => (
-            <li key={r.id}>
-              <span className="muted">{strings.costs.settings.before(longDay(rows[i]!.from_on))}</span>
-              <span className="tabular">
-                {[unit(r.per_kg, K.perKgShort), unit(r.per_piece, K.perPieceShort)].filter(Boolean).join(" · ")}
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
-      <small className="muted">{now ? K.hint(shortDay(now.from_on)) : K.hintNew}</small>
-    </div>
+    </section>
   );
 }
 
@@ -263,26 +298,29 @@ export function NewSpecies() {
   const navigate = useNavigate();
   return (
     <section className="page page-narrow stack">
-      <p className="muted small">
-        {/* Leaving the detour goes back to where it started. */}
-        {back ? (
+      {back ? (
+        <div className="top-bar">
           <Link
             to={back}
             replace
+            className="back-link"
             onClick={(e) => {
               if (!detour) return;
               e.preventDefault();
               navigate(-1);
             }}
           >
+            <Icon name="back" size={20} />
             {strings.actions.back}
           </Link>
-        ) : (
-          <Link to="/settings/species">{strings.species.title}</Link>
-        )}
-      </p>
-      <h1>{strings.species.add}</h1>
-      <SpeciesForm common={params.get("common") ?? ""} back={back} detour={detour} />
+        </div>
+      ) : (
+        <TopBar backTo="/settings/species" backLabel={strings.species.title} title={strings.species.add} />
+      )}
+      <PageTitle title={strings.species.add} />
+      <div className="form-surface">
+        <SpeciesForm common={params.get("common") ?? ""} back={back} detour={detour} />
+      </div>
     </section>
   );
 }
@@ -377,12 +415,16 @@ function SpeciesForm({
   common,
   back,
   detour = false,
+  onDone,
+  renderLayout,
 }: {
   existing?: SpeciesView;
   common?: string;
   back?: string | null;
   /** Opened from a wish's form: done goes back to it with the species (wishDetour). */
   detour?: boolean;
+  onDone?: () => void;
+  renderLayout?: (body: ReactNode, actions: ReactNode) => ReactNode;
 }) {
   const save = useSaveSpecies(existing?.id);
   const list = useSpeciesList();
@@ -402,20 +444,28 @@ function SpeciesForm({
   return (
     <SaveForm
       initial={toDraft(existing, common)}
+      renderLayout={renderLayout}
       canSubmit={(d) => toSpecies(d, idFor(d)).success && !clash(d)}
       onSave={(d) => save.mutateAsync(toSpecies(d, idFor(d)).data!)}
-      onSaved={(v) => finish((v as SpeciesView).id)}
+      onSaved={(v) => {
+        if (onDone) onDone();
+        else finish((v as SpeciesView).id);
+      }}
       render={(d, set) => {
         const parsed = toSpecies(d, idFor(d));
         const firstIssue = parsed.success ? null : parsed.error.issues[0];
         const taken = clash(d);
         return (
           <>
-            <TextField
-              label={strings.species.commonName}
-              value={d.common}
-              onChange={(common) => set({ ...d, common })}
-            />
+            <div className="form-grid-2">
+              <TextField
+                label={strings.species.commonName}
+                required
+                value={d.common}
+                onChange={(common) => set({ ...d, common })}
+              />
+              <TextField label={strings.species.latinName} value={d.latin} onChange={(latin) => set({ ...d, latin })} />
+            </div>
             {taken && (
               <p className="form-error" role="status">
                 {strings.species.exists}{" "}
@@ -432,38 +482,46 @@ function SpeciesForm({
                 </Link>
               </p>
             )}
-            <TextField label={strings.species.latinName} value={d.latin} onChange={(latin) => set({ ...d, latin })} />
             <IconPicker value={d.icon} onChange={(icon) => set({ ...d, icon })} />
-            <NumberField
-              label={strings.species.seedLife}
-              hint={strings.species.seedLifeHint}
-              value={d.seedLife}
-              onChange={(seedLife) => set({ ...d, seedLife })}
-            />
-            <SelectField label={strings.species.kind} value={d.kind} onChange={(kind) => set({ ...d, kind })}>
-              {SPECIES_KINDS.map((k) => (
-                <option key={k} value={k}>
-                  {strings.species.kinds[k]}
-                </option>
-              ))}
-            </SelectField>
+            <div className="form-grid-2">
+              <SelectField label={strings.species.kind} value={d.kind} onChange={(kind) => set({ ...d, kind })}>
+                {SPECIES_KINDS.map((k) => (
+                  <option key={k} value={k}>
+                    {strings.species.kinds[k]}
+                  </option>
+                ))}
+              </SelectField>
+              <NumberField
+                label={strings.species.seedLife}
+                hint={strings.species.seedLifeHint}
+                value={d.seedLife}
+                onChange={(seedLife) => set({ ...d, seedLife })}
+              />
+            </div>
             <fieldset className="fieldset">
               <legend>{strings.species.stages}</legend>
-              {SPECIES_STAGES.map((stage) => (
-                <label key={stage} className="check">
-                  <input
-                    type="checkbox"
-                    checked={d.stages.includes(stage)}
-                    onChange={(e) =>
-                      set({
-                        ...d,
-                        stages: e.target.checked ? [...d.stages, stage] : d.stages.filter((x) => x !== stage),
-                      })
-                    }
-                  />
-                  <span>{strings.stages[stage]}</span>
-                </label>
-              ))}
+              <div className="stage-chips">
+                {SPECIES_STAGES.map((stage) => {
+                  const checked = d.stages.includes(stage);
+                  return (
+                    <label key={stage} className="stage-chip">
+                      <input
+                        type="checkbox"
+                        className="visually-hidden"
+                        checked={checked}
+                        onChange={(e) =>
+                          set({
+                            ...d,
+                            stages: e.target.checked ? [...d.stages, stage] : d.stages.filter((x) => x !== stage),
+                          })
+                        }
+                      />
+                      {checked && <Icon name="check" size={14} />}
+                      <span>{strings.stages[stage]}</span>
+                    </label>
+                  );
+                })}
+              </div>
             </fieldset>
             {["default", ...SPECIES_STAGES.filter((s) => d.stages.includes(s))].map((k) => (
               <ProfileFields

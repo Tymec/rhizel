@@ -72,9 +72,21 @@ export function MoveSheet({
           </button>
         </div>
       ) : (
-        <button type="button" className="button-main" disabled={disabled} onClick={submit}>
-          {target === null ? strings.picker.takeOut : strings.picker.moveTo(short)}
-        </button>
+        <div className="move-foot-phone">
+          <span className="move-foot-to ellipsis">
+            {target === null ? (
+              <b>{strings.picker.takeOut}</b>
+            ) : (
+              <>
+                <span className="muted">{strings.picker.to} </span>
+                <b>{short}</b>
+              </>
+            )}
+          </span>
+          <button type="button" className="button-main" disabled={disabled} onClick={submit}>
+            {target === null ? strings.picker.takeOutShort : strings.picker.moveHere}
+          </button>
+        </div>
       )}
     </>
   );

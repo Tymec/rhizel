@@ -210,6 +210,23 @@ describe("Today badge", () => {
 });
 
 describe("Quick log", () => {
+  it("a room with nothing in it says so and links to adding a system", async () => {
+    mockApi({
+      "GET /api/locations": [ROOM],
+      "GET /api/systems": [],
+      "GET /api/vessels": [],
+      "GET /api/plants": [],
+      "GET /api/species": species,
+    });
+    renderAt(<QuickLog open onClose={() => {}} />, { path: "/", url: "/" });
+    // The only room starts chosen.
+    expect(await screen.findByText(strings.picker.emptyRoom)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: strings.places.addSystem })).toHaveAttribute(
+      "href",
+      `/systems/new?location_id=${ROOM.id}`,
+    );
+  });
+
   it("quick log saves a watering for a chosen pot", async () => {
     const user = userEvent.setup();
     const pot = system({

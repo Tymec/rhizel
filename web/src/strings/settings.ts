@@ -2,11 +2,20 @@ export const settings = {
   settings: {
     appearance: "Appearance",
     appearanceOptions: { system: "System", dark: "Dark", light: "Light" },
+    colorScheme: "Color scheme",
+    colorSchemes: {
+      default: "Default",
+      terracotta: "Terracotta",
+      slate: "Slate",
+      moss: "Moss",
+      espresso: "Espresso",
+    },
     remindersNote: "Reminders show as dots in the app. The only push message is the daily digest.",
     species: "Species",
     speciesHint: "Built-in care profiles and your own species",
     timezone: "Timezone",
     timezoneSaved: "Timezone saved",
+    backToApp: "Back to app",
     sections: {
       general: "General",
       notifications: "Notifications",
@@ -58,7 +67,7 @@ export const settings = {
     thisOne: "this device",
     turnOn: "Turn on",
     turnOnLabel: "Turn on notifications on this device",
-    notHereYet: "Not getting notifications here yet",
+    notHereYet: "Off on this device",
     promptHidden:
       "The browser is still waiting for your answer. Look for a bell or lock icon in the address bar and allow notifications. If Rhizel is installed on this phone, allow them for it in the phone's Settings › Apps › Rhizel too. Then tap Turn on again.",
     promptHiddenApp:
@@ -99,7 +108,7 @@ export const settings = {
     noAppriseHint: "Turn on the apprise service in the server's compose file to add Gotify, Discord, ntfy and more.",
     noServices: "No services yet.",
     link: "Link",
-    failLink: "When the digest can't be sent (optional)",
+    failLink: "When the digest can't be sent",
     clearFailLink: "Clear",
     every: "Every",
     minutes: (n: number) => `${n} min`,

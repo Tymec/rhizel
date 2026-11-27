@@ -2,8 +2,7 @@ import { type ReactNode, useState } from "react";
 import { Link } from "react-router";
 import { strings } from "../strings";
 import { useWide } from "../useWide";
-import { Icon } from "./icons";
-import { SearchBox } from "./SearchDialog";
+import { Icon, type IconName } from "./icons";
 
 export function Card({
   children,
@@ -51,19 +50,23 @@ type RowProps = {
   lead?: ReactNode;
   title: ReactNode;
   sub?: ReactNode;
+  badges?: ReactNode;
   side?: ReactNode;
+  chevron?: boolean;
 };
 
 /** A list row inside a Card: a link, a button, or plain. Title and sub are ellipsized. */
-export function Row({ to, onClick, lead, title, sub, side }: RowProps) {
+export function Row({ to, onClick, lead, title, sub, badges, side, chevron }: RowProps) {
   const body = (
     <>
       {lead}
       <span className="kit-row-main">
         <span className="kit-row-title ellipsis">{title}</span>
         {sub && <span className="kit-row-sub ellipsis">{sub}</span>}
+        {badges && <span className="kit-row-badges">{badges}</span>}
       </span>
       {side && <span className="kit-row-side">{side}</span>}
+      {chevron && <Icon name="forward" size={16} className="kit-row-chevron" />}
     </>
   );
   if (to)
@@ -91,6 +94,34 @@ export function EmptyState({ title, children }: { title: string; children?: Reac
       <Icon name="check" size={36} />
       <b>{title}</b>
       {children}
+    </div>
+  );
+}
+
+/** A dashed "nothing here yet" box, with an optional link to fix it. */
+export function EmptyBox({
+  text,
+  icon = "places",
+  to,
+  link,
+  onGo,
+}: {
+  text: string;
+  icon?: IconName;
+  to?: string;
+  link?: string;
+  onGo?: () => void;
+}) {
+  return (
+    <div className="empty-box">
+      <Icon name={icon} size={24} />
+      <span className="empty-box-text">{text}</span>
+      {to && link && (
+        <Link to={to} className="text-button" onClick={onGo}>
+          <Icon name="plus" size={16} />
+          {link}
+        </Link>
+      )}
     </div>
   );
 }
@@ -135,7 +166,6 @@ export function TopBar({
           {backLabel}
         </Link>
       )}
-      {wide && <SearchBox />}
       {menu}
     </div>
   );

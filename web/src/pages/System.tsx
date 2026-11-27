@@ -1,7 +1,8 @@
 import { type SystemView, siteKeys, siteLabel } from "@rhizel/shared";
 import { useState } from "react";
-import { Link, useParams } from "react-router";
+import { useParams } from "react-router";
 import { useSettings, useSystemTargets } from "../api/careQueries";
+import { useSystemNodes } from "../api/nodeQueries";
 import { usePlacePlant } from "../api/plantQueries";
 import {
   useChangeLayout,
@@ -32,17 +33,22 @@ import { Skeleton } from "../components/Skeleton";
 import { Switch } from "../components/Switch";
 import { FitErrors, fitErrors, LayoutFields, layoutDraft, toLayout } from "../components/systemForm";
 import { strings } from "../strings";
+import { useWide } from "../useWide";
+import { AddPlantSheet } from "./AddPlant";
 
 type Panel = "edit" | "layout" | "risk" | "retire";
 
 export function System() {
   const { id = "" } = useParams();
+  const wide = useWide();
   const system = useSystem(id);
   const plants = usePlants({ system_id: id });
+  const nodes = useSystemNodes(wide && system.data ? id : "");
   const iconOf = useSpeciesIcons();
   const [menu, setMenu] = useState(false);
   const [panel, setPanel] = useState<Panel | null>(null);
   const [spot, setSpot] = useState<string | null>(null);
+  const [newAtSite, setNewAtSite] = useState<{ id: string; label: string } | null>(null);
   const room = useLocation(system.data?.location_id ?? "");
   if (!system.data)
     return system.error ? <p className="page muted">{errorText(system.error)}</p> : <Skeleton kind="page" />;
@@ -62,6 +68,35 @@ export function System() {
     risk: s.water_risk_override === null ? strings.risk.treatHigher : strings.risk.clearOverride,
     retire: strings.retire.action,
   };
+  const hasReadings = s.type !== "soil_pot";
+  const hasNodes = (nodes.data?.length ?? 0) > 0;
+  const activeSiteKeys = s.sites.filter((x) => x.status === "active").map((x) => x.site_key);
+  const occupants = occupantsBySite(plants.data, s.id, iconOf);
+  const usedSpots = activeSiteKeys.filter((k) => occupants[k]?.length).length;
+  const spotsSection = (
+    <section className="stack-tight" aria-label={strings.system.spots}>
+      <div className="section-h">
+        <h2>{strings.system.spots}</h2>
+        <span className="muted small tabular">{strings.lid.used(usedSpots, activeSiteKeys.length)}</span>
+      </div>
+      <LidMap
+        layout={s.layout}
+        keys={activeSiteKeys}
+        occupants={occupants}
+        size="full"
+        hideCaption
+        onEmpty={retired ? undefined : setSpot}
+      />
+    </section>
+  );
+  const careSection = !retired && (
+    <section className="stack-tight" aria-label={strings.care.title}>
+      <div className="section-h">
+        <h2>{strings.care.title}</h2>
+      </div>
+      <CareTiles scope={careScope} />
+    </section>
+  );
 
   return (
     <section className="page stack">
@@ -82,48 +117,104 @@ export function System() {
           )
         }
       />
-      <header className="hero">
-        <div>
-          <h1 className="hero-title">{s.name}</h1>
-          <div className="muted">
+      <header className="page-head">
+        <div className="page-head-main">
+          <h1>{s.name}</h1>
+          <p className="muted">
             {[strings.systemTypes[s.type], volume ? strings.places.litres(volume) : null, room.data?.name]
               .filter(Boolean)
               .join(" · ")}
-          </div>
+          </p>
         </div>
       </header>
-      <p className="chips">
-        <span className={`chip chip-${s.status}`}>{strings.statuses[s.status]}</span>
-        <span className="chip">
+      <div className="chips">
+        <span
+          className={`chip-pill ${s.status === "active" ? "chip-soft" : s.status === "commissioning" ? "chip-warn" : ""}`}
+        >
+          {strings.statuses[s.status]}
+        </span>
+        <span className="chip-pill">
           {strings.waterRisk.label}: {strings.waterRisk.levels[s.water_risk]}
         </span>
-        {s.is_test && <span className="chip chip-test">{strings.nodes.testBadge}</span>}
-      </p>
+        {s.is_test && <span className="chip-pill chip-test">{strings.nodes.testBadge}</span>}
+      </div>
 
       {!retired && <LeakTestCard s={s} />}
 
-      <LidMap
-        layout={s.layout}
-        keys={s.sites.filter((x) => x.status === "active").map((x) => x.site_key)}
-        occupants={occupantsBySite(plants.data, s.id, iconOf)}
-        size="full"
-        onEmpty={retired ? undefined : setSpot}
-      />
-
-      {!retired && <CareTiles scope={careScope} />}
-      {s.type !== "soil_pot" && <SystemReadings id={s.id} name={s.name} />}
-      <SystemNodes systemId={s.id} />
-      <MoneyCard variant="place" scope={{ type: "system", id: s.id }} />
-      <EquipmentCard
-        variant="scope"
-        scope={{ type: "system", id: s.id }}
-        locationId={s.location_id}
-        roomName={room.data?.name}
-        retired={retired}
-      />
-      {!retired && <RemindersList scope={careScope} />}
-      <ScopeHistory scope={{ type: "system", id: s.id, name: s.name }} />
-      <PhotoStrip scope={{ type: "system", id: s.id, name: s.name }} />
+      {wide ? (
+        hasReadings ? (
+          <div className="stack">
+            <div className="system-cols system-row">
+              {spotsSection}
+              <SystemReadings id={s.id} name={s.name} />
+            </div>
+            {!retired && hasNodes && (
+              <div className="system-cols system-row">
+                {careSection}
+                <SystemNodes systemId={s.id} />
+              </div>
+            )}
+            <div className="system-cols">
+              <div className="stack">
+                {!retired && !hasNodes && careSection}
+                {!retired && <RemindersList scope={careScope} />}
+              </div>
+              <div className="stack">
+                {retired && hasNodes && <SystemNodes systemId={s.id} />}
+                <MoneyCard variant="place" scope={{ type: "system", id: s.id }} />
+                <EquipmentCard
+                  variant="scope"
+                  scope={{ type: "system", id: s.id }}
+                  locationId={s.location_id}
+                  roomName={room.data?.name}
+                  retired={retired}
+                />
+                <ScopeHistory scope={{ type: "system", id: s.id, name: s.name }} />
+                <PhotoStrip scope={{ type: "system", id: s.id, name: s.name }} />
+              </div>
+            </div>
+          </div>
+        ) : (
+          <div className="system-cols">
+            <div className="stack">
+              {spotsSection}
+              {careSection}
+              {!retired && <RemindersList scope={careScope} />}
+            </div>
+            <div className="stack">
+              <SystemNodes systemId={s.id} />
+              <MoneyCard variant="place" scope={{ type: "system", id: s.id }} />
+              <EquipmentCard
+                variant="scope"
+                scope={{ type: "system", id: s.id }}
+                locationId={s.location_id}
+                roomName={room.data?.name}
+                retired={retired}
+              />
+              <ScopeHistory scope={{ type: "system", id: s.id, name: s.name }} />
+              <PhotoStrip scope={{ type: "system", id: s.id, name: s.name }} />
+            </div>
+          </div>
+        )
+      ) : (
+        <>
+          {spotsSection}
+          {careSection}
+          {hasReadings && <SystemReadings id={s.id} name={s.name} />}
+          <SystemNodes systemId={s.id} />
+          <MoneyCard variant="place" scope={{ type: "system", id: s.id }} />
+          <EquipmentCard
+            variant="scope"
+            scope={{ type: "system", id: s.id }}
+            locationId={s.location_id}
+            roomName={room.data?.name}
+            retired={retired}
+          />
+          {!retired && <RemindersList scope={careScope} />}
+          <ScopeHistory scope={{ type: "system", id: s.id, name: s.name }} />
+          <PhotoStrip scope={{ type: "system", id: s.id, name: s.name }} />
+        </>
+      )}
 
       <Sheet
         open={spot !== null}
@@ -131,8 +222,25 @@ export function System() {
         sub={spot ? siteLabel(s.layout, spot) || undefined : undefined}
         onClose={() => setSpot(null)}
       >
-        {spot && <PutHere s={s} siteKey={spot} onDone={() => setSpot(null)} />}
+        {spot && (
+          <PutHere
+            s={s}
+            siteKey={spot}
+            onDone={() => setSpot(null)}
+            onNewPlant={(siteId) => {
+              const label = siteLabel(s.layout, spot);
+              setSpot(null);
+              setNewAtSite({ id: siteId, label: label ? `${s.name} · ${label}` : s.name });
+            }}
+          />
+        )}
       </Sheet>
+      <AddPlantSheet
+        open={newAtSite !== null}
+        siteId={newAtSite?.id}
+        sub={newAtSite?.label}
+        onClose={() => setNewAtSite(null)}
+      />
 
       <Sheet open={menu} title={s.name} onClose={() => setMenu(false)}>
         <div className="menu-list">
@@ -231,8 +339,8 @@ function EditForm({ s, onDone }: { s: SystemView; onDone: () => void }) {
       }
       render={(v, set) => (
         <>
-          <TextField label={strings.system.name} value={v.name} onChange={(name) => set({ ...v, name })} />
-          <SelectField label={strings.system.room} value={v.room} onChange={(room) => set({ ...v, room })}>
+          <TextField label={strings.system.name} required value={v.name} onChange={(name) => set({ ...v, name })} />
+          <SelectField label={strings.system.room} required value={v.room} onChange={(room) => set({ ...v, room })}>
             {(rooms.data ?? []).map((r) => (
               <option key={r.id} value={r.id}>
                 {r.name}
@@ -241,9 +349,12 @@ function EditForm({ s, onDone }: { s: SystemView; onDone: () => void }) {
           </SelectField>
           <TextArea label={strings.system.notes} value={v.notes} onChange={(notes) => set({ ...v, notes })} />
           {(devMode || s.is_test) && (
-            <div className="stack-tight">
+            <div className="switch-row">
+              <span className="switch-row-text">
+                <b>{strings.nodes.testSystem}</b>
+                <small className="muted">{strings.nodes.testSystemHint}</small>
+              </span>
               <Switch label={strings.nodes.testSystem} on={v.test} onChange={(test) => set({ ...v, test })} />
-              <small className="muted">{strings.nodes.testSystemHint}</small>
             </div>
           )}
         </>
@@ -361,7 +472,17 @@ function RetireForm({ s, onDone }: { s: SystemView; onDone: () => void }) {
 }
 
 /** From an empty spot: place a plant that has no place yet, or start a new one here. */
-function PutHere({ s, siteKey, onDone }: { s: SystemView; siteKey: string; onDone: () => void }) {
+function PutHere({
+  s,
+  siteKey,
+  onDone,
+  onNewPlant,
+}: {
+  s: SystemView;
+  siteKey: string;
+  onDone: () => void;
+  onNewPlant: (siteId: string) => void;
+}) {
   const all = usePlants();
   const place = useSingleFlight(usePlacePlant());
   const site = s.sites.find((x) => x.status === "active" && x.site_key === siteKey);
@@ -388,9 +509,9 @@ function PutHere({ s, siteKey, onDone }: { s: SystemView; siteKey: string; onDon
           {errorText(place.error)}
         </p>
       )}
-      <Link className="button-main" to={`/plants/new?site=${site.id}`}>
+      <button type="button" className="button-main" onClick={() => onNewPlant(site.id)}>
         {strings.system.newPlantHere}
-      </Link>
+      </button>
     </div>
   );
 }

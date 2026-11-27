@@ -76,6 +76,18 @@ describe("Room page", () => {
     expect(await screen.findByRole("link", { name: /Cube tray/ })).toHaveAttribute("href", `/vessels/${VESSEL_ID}`);
     expect(screen.getByText(strings.places.deleteRoomBlocked)).toBeInTheDocument();
   });
+
+  it("adds a rack from the sheet", async () => {
+    const user = userEvent.setup();
+    const calls = api({ "POST /api/racks": { id: "r1", location_id: ROOM.id, name: "Shelf" } });
+    open();
+    await user.click(await screen.findByRole("button", { name: strings.places.addRack }));
+    await user.type(screen.getByLabelText(strings.places.rackName), "Shelf");
+    await user.click(screen.getByRole("button", { name: strings.actions.save }));
+    await waitFor(() =>
+      expect(calls.find((c) => c.method === "POST")?.body).toEqual({ location_id: ROOM.id, name: "Shelf" }),
+    );
+  });
 });
 
 describe("Room money card", () => {

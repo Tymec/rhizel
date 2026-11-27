@@ -2,13 +2,16 @@ import type { Feedback, FeedbackStatus } from "@rhizel/shared";
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { useFeedbackList } from "../api/feedbackQueries";
+import { EmptyBox } from "../components/kit";
 import { agoText } from "../components/nodes/nodeWords";
 import { errorText } from "../components/SaveForm";
 import { Skeleton } from "../components/Skeleton";
+import { useToast } from "../components/Toast";
 import { strings } from "../strings";
 import { useWide } from "../useWide";
 import { FeedbackDetail } from "./FeedbackDetail";
 import { CategoryPill, routeLabel } from "./FeedbackPieces";
+import { needsShakePermission, openFeedback, requestShakePermission } from "./useShake";
 import "./feedback.css";
 
 const F = strings.feedback;
@@ -16,8 +19,10 @@ const F = strings.feedback;
 /** Settings › Developer › Feedback: Open / Fixed switch, the list and (wide) the selected item beside it. */
 export function FeedbackSection() {
   const wide = useWide();
+  const toast = useToast();
   const q = useFeedbackList();
   const [params, setParams] = useSearchParams();
+  const [shakeReady, setShakeReady] = useState(false);
   const all = q.data ?? [];
   const wanted = params.get("item");
   // The tab lives in the URL; a bare ?item= opens on that item's own tab.
@@ -46,7 +51,7 @@ export function FeedbackSection() {
   ) : q.isError ? (
     <p role="alert">{errorText(q.error)}</p>
   ) : shown.length === 0 ? (
-    <p className="muted">{tab === "open" ? F.noneOpen : F.noneFixed}</p>
+    <EmptyBox icon="check" text={tab === "open" ? F.noneOpen : F.noneFixed} />
   ) : (
     <div className="kit-card">
       {shown.map((f) => (
@@ -58,8 +63,33 @@ export function FeedbackSection() {
     <section className="stack-tight">
       <div className="fb-section-head">
         <h2 className="settings-group-title">{F.section}</h2>
-        {wide && switcher}
+        {wide ? (
+          switcher
+        ) : (
+          <button type="button" className="link-button settings-add" onClick={() => openFeedback()}>
+            {F.button}
+          </button>
+        )}
       </div>
+      {!wide && (
+        <div className="fb-shake-row">
+          <p className="muted small">{F.shakeHint}</p>
+          {needsShakePermission() && !shakeReady && (
+            <button
+              type="button"
+              className="link-button"
+              onClick={async () => {
+                if (await requestShakePermission()) {
+                  setShakeReady(true);
+                  toast.show(F.shakeEnabled);
+                }
+              }}
+            >
+              {F.enableShake}
+            </button>
+          )}
+        </div>
+      )}
       {!wide && switcher}
       {wide ? (
         <div className="fb-split">

@@ -57,7 +57,7 @@ export const costs = {
       title: "Purchases",
       add: "Add purchase",
       one: "Purchase",
-      save: "Save purchase",
+      save: "Save",
       day: "Day",
       shop: "Shop",
       receipt: "Receipt",
@@ -72,7 +72,7 @@ export const costs = {
       total: "Total",
       totalIs: (total: string) => `Total ${total}`,
       note: "Note",
-      noteHint: "Optional",
+      noteHint: "",
       oneLineHint:
         "Only know the total? One line is enough. Each line can be for plants or places, go on the shelf, or stay general.",
       line: "Line",
@@ -215,7 +215,7 @@ export const costs = {
       /** The Price field on a packet, equipment and a bought plant. */
       label: "Price",
       typed: "Price",
-      optional: "Optional",
+      optional: "",
       bad: "That doesn't look like an amount.",
       notSaved: "Couldn't save the price",
       /** "Grow shop, 9 Nov" */
@@ -230,7 +230,7 @@ export const costs = {
       before: (day: string) => `Before ${day}`,
       newPriceFrom: "New price from…",
       keepsOld: "Older months keep the price they had.",
-      savePrice: "Save price",
+      savePrice: "Save",
     },
     market: {
       average: "Average price",

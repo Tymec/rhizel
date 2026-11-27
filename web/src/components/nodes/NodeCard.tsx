@@ -3,6 +3,7 @@ import { Link } from "react-router";
 import { useSettings } from "../../api/careQueries";
 import { useSystemNodes } from "../../api/nodeQueries";
 import { strings } from "../../strings";
+import { Icon } from "../icons";
 import { LiveDot } from "./NodeRow";
 import { clock, nodeName, roleWord, sensorName, withUnit } from "./nodeWords";
 
@@ -14,11 +15,14 @@ export function SystemNodes({ systemId }: { systemId: string }) {
   const tz = useSettings().data?.timezone ?? "UTC";
   if (!nodes.data?.length) return null;
   return (
-    <>
+    <section className="stack-tight" aria-label={N.title}>
+      <div className="section-h">
+        <h2>{N.title}</h2>
+      </div>
       {nodes.data.map((n) => (
         <NodeCard key={n.id} n={n} tz={tz} />
       ))}
-    </>
+    </section>
   );
 }
 
@@ -46,7 +50,7 @@ function NodeCard({ n, tz }: { n: SystemNodeCard; tz: string }) {
   const chips = n.values.map((v) => ({ v, text: chip(v) })).filter((c) => c.text);
   const numbers = n.values.filter((v) => typeof v.value === "number");
   return (
-    <Link to={`/nodes/${n.id}`} className="kit-card node-card">
+    <Link to={`/nodes/${n.id}`} className="kit-card node-card pressable">
       <span className="node-card-head">
         <LiveDot liveness={n.liveness} />
         <span className="kit-row-main">
@@ -57,9 +61,7 @@ function NodeCard({ n, tz }: { n: SystemNodeCard; tz: string }) {
           <span className="kit-row-sub">{`${roleWord(n.role)} · ${live}`}</span>
           {statusLine(n, tz) && <span className="kit-row-sub">{statusLine(n, tz)}</span>}
         </span>
-        <span className="muted" aria-hidden="true">
-          ›
-        </span>
+        <Icon name="forward" size={16} className="kit-row-chevron" />
       </span>
       {chips.length > 0 && (
         <span className="node-chips">
@@ -75,7 +77,7 @@ function NodeCard({ n, tz }: { n: SystemNodeCard; tz: string }) {
           {numbers.map((v) => (
             <span key={v.entity_id} className="node-value" data-stale={v.stale ? "true" : undefined}>
               <span className="muted small">{sensorName({ id: v.entity_id, class: v.class })}</span>
-              <b>{withUnit(v.value as number, v.unit)}</b>
+              <b className="tabular">{withUnit(v.value as number, v.unit)}</b>
             </span>
           ))}
         </span>

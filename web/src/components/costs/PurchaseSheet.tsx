@@ -312,54 +312,58 @@ function PurchaseForm({
             {receiptField}
           </div>
           <div className="purchase-cols">
-            <div className="stack-tight">
+            <div className="stack-tight purchase-left">
               {draft.lines.length > 0 && (
-                <table className="purchase-table">
-                  <thead>
-                    <tr>
-                      <th>{P.what}</th>
-                      <th>{P.its}</th>
-                      <th className="r">{P.amount}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {draft.lines.map((l) => {
-                      const tag = lineTag(l, currency, { wide: true, productOf });
-                      const minor = lineState(l).amountMinor;
-                      return (
-                        <tr key={l.key} className={l.key === selected ? "sel" : undefined}>
-                          <td>
-                            <button
-                              type="button"
-                              className="purchase-pick"
-                              aria-pressed={l.key === selected}
-                              onClick={() => setSelected(l.key)}
-                            >
-                              {l.what || P.line}
-                            </button>
-                            {lineState(l).problem !== null &&
-                              l.key !== selected &&
-                              (l.id !== undefined || left.has(l.key)) && (
-                                <span className="purchase-flag">{P.unfinished}</span>
-                              )}
-                          </td>
-                          <td>
-                            <span className={tag.general ? "purchase-tag gen" : "purchase-tag"}>{tag.text}</span>
-                          </td>
-                          <td className="r">{minor === null ? "" : money(minor)}</td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
+                <div className="purchase-table-wrap">
+                  <table className="purchase-table">
+                    <thead>
+                      <tr>
+                        <th>{P.what}</th>
+                        <th>{P.its}</th>
+                        <th className="r">{P.amount}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {draft.lines.map((l) => {
+                        const tag = lineTag(l, currency, { wide: true, productOf });
+                        const minor = lineState(l).amountMinor;
+                        return (
+                          <tr key={l.key} className={l.key === selected ? "sel" : undefined}>
+                            <td className="purchase-col-what">
+                              <button
+                                type="button"
+                                className="purchase-pick"
+                                aria-pressed={l.key === selected}
+                                onClick={() => setSelected(l.key)}
+                              >
+                                {l.what || P.line}
+                              </button>
+                              {lineState(l).problem !== null &&
+                                l.key !== selected &&
+                                (l.id !== undefined || left.has(l.key)) && (
+                                  <span className="purchase-flag">{P.unfinished}</span>
+                                )}
+                            </td>
+                            <td className="purchase-col-its">
+                              <span className={tag.general ? "purchase-tag gen" : "purchase-tag"} title={tag.text}>
+                                {tag.text}
+                              </span>
+                            </td>
+                            <td className="r purchase-col-amt tabular">{minor === null ? "" : money(minor)}</td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
               )}
               <button type="button" className="link-button purchase-add" onClick={addLine}>
                 {P.addLine}
               </button>
-              <p className="muted small">{P.oneLineHint}</p>
+              <p className="muted small purchase-hint">{P.oneLineHint}</p>
               {note}
               {errorLine}
-              {del}
+              {del && <div className="purchase-delete-wrap">{del}</div>}
             </div>
             {sel && (
               <div className="purchase-box">

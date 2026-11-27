@@ -7,9 +7,9 @@ import { kindLabel, shortDay } from "../components/care/careWords";
 import { ContainerPriceSheet, OpenContainerSheet } from "../components/gear/OpenContainerSheet";
 import { ProductForm } from "../components/gear/ProductForm";
 import { Icon } from "../components/icons";
-import { Card, GroupHeader, PageTitle, TopBar } from "../components/kit";
+import { Card, TopBar } from "../components/kit";
 import { errorText } from "../components/SaveForm";
-import { Sheet } from "../components/Sheet";
+import { Sheet, SheetFooter } from "../components/Sheet";
 import { Skeleton } from "../components/Skeleton";
 import { formatMoney, useShownCurrency } from "../money";
 import { useOnline } from "../offline/online";
@@ -34,16 +34,18 @@ function DoseCard({ p }: { p: ProductDetail }) {
   const stages = Object.entries(p.dose_by_stage);
   if (small === "pcs") return null;
   return (
-    <section aria-label={P.dose}>
-      <GroupHeader title={P.dose} />
-      <Card pad>
+    <section className="stack-tight" aria-label={P.dose}>
+      <div className="section-h">
+        <h2>{P.dose}</h2>
+      </div>
+      <Card pad className="prod-card">
         {p.dose_per_l === null && stages.length === 0 ? (
           <p className="muted">{P.noDose}</p>
         ) : (
           <>
             {p.dose_per_l !== null && <b>{P.perLitre(p.dose_per_l, p.unit)}</b>}
             {stages.length > 0 && (
-              <p className="muted">{stages.map(([s, n]) => P.stageDose(s, n, p.unit)).join(" · ")}</p>
+              <p className="muted small">{stages.map(([s, n]) => P.stageDose(s, n, p.unit)).join(" · ")}</p>
             )}
           </>
         )}
@@ -64,8 +66,10 @@ function RecentUses({ uses }: { uses: UseView[] }) {
     setAsk(null);
   };
   return (
-    <section aria-label={P.recentUses}>
-      <GroupHeader title={P.recentUses} />
+    <section className="stack-tight" aria-label={P.recentUses}>
+      <div className="section-h">
+        <h2>{P.recentUses}</h2>
+      </div>
       <Card>
         {uses.length === 0 && <p className="muted gear-pad">{P.noUses}</p>}
         {uses.map((u) => (
@@ -88,7 +92,29 @@ function RecentUses({ uses }: { uses: UseView[] }) {
           </div>
         ))}
       </Card>
-      <Sheet open={ask !== null} title={P.removeUseTitle} sub={ask?.product_name} onClose={close}>
+      <Sheet
+        open={ask !== null}
+        title={P.removeUseTitle}
+        sub={ask?.product_name}
+        onClose={close}
+        footer={
+          ask && (
+            <div className="sheet-buttons">
+              <button type="button" className="button-soft" onClick={close}>
+                {strings.actions.cancel}
+              </button>
+              <button
+                type="button"
+                className="button-danger"
+                disabled={!online || del.isPending}
+                onClick={() => del.mutate(ask.id, { onSuccess: close })}
+              >
+                {P.removeUseConfirm}
+              </button>
+            </div>
+          )
+        }
+      >
         {ask && (
           <div className="stack-tight">
             <p>{P.removeUseAsk(amountOf(ask), ask.target.name)}</p>
@@ -97,17 +123,6 @@ function RecentUses({ uses }: { uses: UseView[] }) {
                 {errorText(del.error)}
               </p>
             )}
-            <button
-              type="button"
-              className="button-danger"
-              disabled={!online || del.isPending}
-              onClick={() => del.mutate(ask.id, { onSuccess: close })}
-            >
-              {P.removeUseConfirm}
-            </button>
-            <button type="button" className="button-soft" onClick={close}>
-              {strings.actions.cancel}
-            </button>
           </div>
         )}
       </Sheet>
@@ -157,16 +172,17 @@ export function Product() {
       onSuccess: () => navigate("/places?tab=shelf", { replace: true }),
     });
 
+  const btnClass = wide ? "button-outline" : "button-soft";
   const actions = (
     <>
-      <button type="button" className="button-soft" onClick={() => setPanel("edit")}>
+      <button type="button" className={btnClass} onClick={() => setPanel("edit")}>
         {P.menuEdit}
       </button>
-      <button type="button" className="button-soft" disabled={!online} onClick={toggleFinished}>
+      <button type="button" className={btnClass} disabled={!online} onClick={toggleFinished}>
         {finished ? P.restore : P.finish}
       </button>
       {canDelete && (
-        <button type="button" className="button-soft" onClick={() => setPanel("delete")}>
+        <button type="button" className={btnClass} onClick={() => setPanel("delete")}>
           {P.delete}
         </button>
       )}
@@ -187,95 +203,195 @@ export function Product() {
           )
         }
       />
-      <div className="product-head">
-        <PageTitle title={p.name} aside={S.role[p.product_role]} />
-        {wide && <div className="product-actions">{actions}</div>}
-      </div>
+      <header className="page-head">
+        <div className="page-head-main">
+          <h1>{p.name}</h1>
+          <p className="muted">{S.role[p.product_role]}</p>
+        </div>
+        {wide && <div className="page-head-actions">{actions}</div>}
+      </header>
       {error && (
         <p className="form-error" role="alert">
           {errorText(error)}
         </p>
       )}
-      <div className="product-grid">
+      {wide ? (
         <div className="stack">
-          <Card pad className="left-card">
-            {finished ? <b>{P.finishedNote}</b> : p.container && <b className="left-big">{S.left.text(p)}</b>}
-            {!finished && p.left_pct !== null && (
-              <span className="bar gear-bar-big" aria-hidden="true">
-                <span style={{ width: `${p.left_pct}%` }} />
-              </span>
-            )}
-            {p.container && (
-              <span className="muted small">
-                {P.bottleLine(P.size(p.container.size, p.unit), shortDay(p.container.opened_on))}
-              </span>
-            )}
-            {p.container && (
-              <span className="small" data-testid="shelf-price">
-                <span className="muted">{C.its}</span>{" "}
-                <b className="tabular">
-                  {p.container.price
-                    ? C.onShelf(
-                        formatMoney(p.container.price.unit_minor, currency),
-                        C.fromLine(p.container.price.shop, shortDay(p.container.price.bought_on)),
-                      )
-                    : C.none}
-                </b>{" "}
-                <button type="button" className="link-button" disabled={!online} onClick={() => setPanel("price")}>
-                  {strings.costs.purchases.change}
-                </button>
-              </span>
-            )}
-            {!finished && (
-              <button type="button" className="button-soft" onClick={() => setPanel("open")}>
-                {P.openedNew}
-              </button>
-            )}
-          </Card>
-          {!wide && (
-            <div>
-              <button
-                type="button"
-                className="link-button"
-                aria-expanded={bottles}
-                onClick={() => setBottles((b) => !b)}
-              >
-                {P.bottles}
-              </button>
-              {bottles && <Bottles p={p} />}
+          <div className="product-grid">
+            <section className="stack-tight" aria-label={P.back}>
+              <div className="section-h">
+                <h2>{P.back}</h2>
+              </div>
+              <Card pad className="prod-card left-card">
+                {finished ? <b>{P.finishedNote}</b> : p.container && <b className="left-big">{S.left.text(p)}</b>}
+                {!finished && p.left_pct !== null && (
+                  <span className="bar gear-bar-big" aria-hidden="true">
+                    <span style={{ width: `${p.left_pct}%` }} />
+                  </span>
+                )}
+                {p.container && (
+                  <span className="muted small">
+                    {P.bottleLine(P.size(p.container.size, p.unit), shortDay(p.container.opened_on))}
+                  </span>
+                )}
+                {p.container && (
+                  <span className="small left-price" data-testid="shelf-price">
+                    <span className="muted">{C.its}</span>{" "}
+                    <b className="tabular">
+                      {p.container.price
+                        ? C.onShelf(
+                            formatMoney(p.container.price.unit_minor, currency),
+                            C.fromLine(p.container.price.shop, shortDay(p.container.price.bought_on)),
+                          )
+                        : C.none}
+                    </b>{" "}
+                    <button type="button" className="link-button" disabled={!online} onClick={() => setPanel("price")}>
+                      {strings.costs.purchases.change}
+                    </button>
+                  </span>
+                )}
+                {!finished && (
+                  <div className="left-open-wrap">
+                    <button type="button" className="button-outline left-open-btn" onClick={() => setPanel("open")}>
+                      <Icon name="plus" size={16} />
+                      {P.openedNew}
+                    </button>
+                  </div>
+                )}
+              </Card>
+            </section>
+            <RecentUses uses={p.recent_uses} />
+          </div>
+          <div className="product-grid product-row">
+            <DoseCard p={p} />
+            <section className="stack-tight" aria-label={P.bottles}>
+              <div className="section-h">
+                <h2>{P.bottles}</h2>
+              </div>
+              <Card pad className="prod-card">
+                <Bottles p={p} />
+              </Card>
+            </section>
+          </div>
+          {p.notes && (
+            <div className="product-grid">
+              <section className="stack-tight" aria-label={P.notes}>
+                <div className="section-h">
+                  <h2>{P.notes}</h2>
+                </div>
+                <Card pad className="prod-card">
+                  <p>{p.notes}</p>
+                </Card>
+              </section>
             </div>
           )}
+        </div>
+      ) : (
+        <div className="stack">
+          <section className="stack-tight" aria-label={P.back}>
+            <Card pad className="prod-card left-card">
+              {finished ? <b>{P.finishedNote}</b> : p.container && <b className="left-big">{S.left.text(p)}</b>}
+              {!finished && p.left_pct !== null && (
+                <span className="bar gear-bar-big" aria-hidden="true">
+                  <span style={{ width: `${p.left_pct}%` }} />
+                </span>
+              )}
+              {p.container && (
+                <span className="muted small">
+                  {P.bottleLine(P.size(p.container.size, p.unit), shortDay(p.container.opened_on))}
+                </span>
+              )}
+              {p.container && (
+                <span className="small left-price" data-testid="shelf-price">
+                  <span className="muted">{C.its}</span>{" "}
+                  <b className="tabular">
+                    {p.container.price
+                      ? C.onShelf(
+                          formatMoney(p.container.price.unit_minor, currency),
+                          C.fromLine(p.container.price.shop, shortDay(p.container.price.bought_on)),
+                        )
+                      : C.none}
+                  </b>{" "}
+                  <button type="button" className="link-button" disabled={!online} onClick={() => setPanel("price")}>
+                    {strings.costs.purchases.change}
+                  </button>
+                </span>
+              )}
+              {!finished && (
+                <div className="left-open-wrap">
+                  <button type="button" className="button-outline left-open-btn" onClick={() => setPanel("open")}>
+                    <Icon name="plus" size={16} />
+                    {P.openedNew}
+                  </button>
+                </div>
+              )}
+            </Card>
+          </section>
+          <Card className="bottle-disclosure">
+            <button
+              type="button"
+              className="bottle-disclosure-btn"
+              aria-label={P.bottles}
+              aria-expanded={bottles}
+              onClick={() => setBottles((b) => !b)}
+            >
+              <span>{P.bottles}</span>
+              <span className="bottle-disclosure-end" aria-hidden="true">
+                <span className="muted small tabular">{p.containers.length}</span>
+                <Icon name="down" size={16} />
+              </span>
+            </button>
+            {bottles && (
+              <div className="bottle-disclosure-body">
+                <Bottles p={p} />
+              </div>
+            )}
+          </Card>
           <DoseCard p={p} />
           {p.notes && (
-            <section aria-label={P.notes}>
-              <GroupHeader title={P.notes} />
-              <Card pad>
+            <section className="stack-tight" aria-label={P.notes}>
+              <div className="section-h">
+                <h2>{P.notes}</h2>
+              </div>
+              <Card pad className="prod-card">
                 <p>{p.notes}</p>
               </Card>
             </section>
           )}
-        </div>
-        <div className="stack">
           <RecentUses uses={p.recent_uses} />
-          {wide && (
-            <section aria-label={P.bottles}>
-              <GroupHeader title={P.bottles} />
-              <Card pad>
-                <Bottles p={p} />
-              </Card>
-            </section>
-          )}
         </div>
-      </div>
+      )}
 
       <Sheet open={panel === "menu"} title={p.name} onClose={close}>
         <div className="menu-list">{actions}</div>
       </Sheet>
       <Sheet open={panel === "edit"} title={S.form.editTitle} sub={p.name} onClose={close}>
-        {panel === "edit" && <ProductForm product={p} onDone={close} />}
+        {panel === "edit" && (
+          <ProductForm
+            product={p}
+            onDone={close}
+            renderLayout={(body, footer) => (
+              <>
+                {body}
+                <SheetFooter>{footer}</SheetFooter>
+              </>
+            )}
+          />
+        )}
       </Sheet>
       <Sheet open={panel === "open"} title={P.openedNew} sub={p.name} onClose={close}>
-        {panel === "open" && <OpenContainerSheet product={p} onDone={close} />}
+        {panel === "open" && (
+          <OpenContainerSheet
+            product={p}
+            onDone={close}
+            renderLayout={(body, footer) => (
+              <>
+                {body}
+                <SheetFooter>{footer}</SheetFooter>
+              </>
+            )}
+          />
+        )}
       </Sheet>
       <Sheet
         open={panel === "price"}
@@ -283,9 +399,36 @@ export function Product() {
         sub={p.name}
         onClose={close}
       >
-        {panel === "price" && p.container && <ContainerPriceSheet product={p} container={p.container} onDone={close} />}
+        {panel === "price" && p.container && (
+          <ContainerPriceSheet
+            product={p}
+            container={p.container}
+            onDone={close}
+            renderLayout={(body, footer) => (
+              <>
+                {body}
+                <SheetFooter>{footer}</SheetFooter>
+              </>
+            )}
+          />
+        )}
       </Sheet>
-      <Sheet open={panel === "delete"} title={P.delete} sub={p.name} onClose={close}>
+      <Sheet
+        open={panel === "delete"}
+        title={P.delete}
+        sub={p.name}
+        onClose={close}
+        footer={
+          <div className="sheet-buttons">
+            <button type="button" className="button-soft" onClick={close}>
+              {strings.actions.cancel}
+            </button>
+            <button type="button" className="button-danger" disabled={!online || del.isPending} onClick={goDelete}>
+              {P.deleteConfirm}
+            </button>
+          </div>
+        }
+      >
         <div className="stack-tight">
           <p>{P.deleteAsk(p.name)}</p>
           {del.error && (
@@ -293,12 +436,6 @@ export function Product() {
               {errorText(del.error)}
             </p>
           )}
-          <button type="button" className="button-danger" disabled={!online || del.isPending} onClick={goDelete}>
-            {P.deleteConfirm}
-          </button>
-          <button type="button" className="button-soft" onClick={close}>
-            {strings.actions.cancel}
-          </button>
         </div>
       </Sheet>
     </section>

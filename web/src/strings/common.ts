@@ -4,7 +4,7 @@ export const common = {
   nav: {
     today: "Today",
     plants: "Plants",
-    places: "Places",
+    places: "Spaces",
     propagation: "Propagate",
     costs: "Costs",
     settings: "Settings",
@@ -35,6 +35,7 @@ export const common = {
     weekdaysMin: ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"],
   },
   actions: {
+    add: "Add",
     save: "Save",
     saving: "Saving…",
     tryAgain: "Try again",
@@ -62,7 +63,7 @@ export const common = {
   pages: {
     today: "Today",
     plants: "Plants",
-    places: "Places",
+    places: "Spaces",
     propagation: "Propagate",
     settings: "Settings",
     species: "Species",
@@ -76,10 +77,10 @@ export const common = {
   },
   search: {
     pages: "Pages",
-    label: "Search plants and places",
+    label: "Search plants and spaces",
     shortcut: "Ctrl K",
     plants: "Plants",
-    places: "Places",
+    places: "Spaces",
     room: "Room",
     hint: "Type a plant, species, room or system.",
     none: (q: string) => `Nothing matches “${q}”.`,

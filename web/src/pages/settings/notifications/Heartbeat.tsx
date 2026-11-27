@@ -99,13 +99,14 @@ export function HeartbeatSheet({ hb, tz, onClose }: { hb: HeartbeatView; tz: str
           <b className="notify-line-label">{T.onShort}</b>
           <Switch label={T.on(T.heartbeat)} on={enabled} onChange={setEnabled} autoFocus={!!hb.host} />
         </div>
-        <Field label={T.link}>
+        <Field label={T.link} required={enabled && !hb.host}>
           {(id) => (
             <input
               id={id}
               type="url"
               value={url}
               autoComplete="off"
+              aria-required={enabled && !hb.host ? true : undefined}
               placeholder={hb.host ? T.savedReplace : "https://hc-ping.com/…"}
               onChange={(e) => setUrl(e.target.value)}
             />

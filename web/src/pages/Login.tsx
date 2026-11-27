@@ -9,7 +9,13 @@ export function Login() {
   return (
     <main className="login">
       <div className="login-card">
-        <h1 className="login-title">{strings.appName}</h1>
+        <div className="login-head">
+          <span className="login-mark" aria-hidden="true">
+            <img src="/icons/favicon.svg" alt="" width={52} height={52} />
+          </span>
+          <h1 className="login-title">{strings.appName}</h1>
+          <p className="login-sub">Your plants, care &amp; propagation</p>
+        </div>
         <SaveForm
           initial={{ password: "" }}
           submitLabel={strings.actions.logIn}

@@ -1,10 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { getAppearance, setAppearance, THEME_COLORS } from "../src/theme";
+import { getAppearance, getPalette, setAppearance, setPalette, THEME_COLORS } from "../src/theme";
 
 afterEach(() => {
   vi.restoreAllMocks();
   localStorage.clear();
   delete document.documentElement.dataset.theme;
+  delete document.documentElement.dataset.palette;
 });
 
 describe("appearance", () => {
@@ -49,5 +50,32 @@ describe("appearance", () => {
     expect(getAppearance()).toBe("system");
     expect(() => setAppearance("dark")).not.toThrow();
     expect(document.documentElement.dataset.theme).toBe("dark");
+  });
+});
+
+describe("color scheme palette", () => {
+  it("defaults to default and remembers chosen palettes", () => {
+    expect(getPalette()).toBe("default");
+    expect(document.documentElement.dataset.palette).toBeUndefined();
+    setPalette("terracotta");
+    expect(document.documentElement.dataset.palette).toBe("terracotta");
+    expect(getPalette()).toBe("terracotta");
+    setPalette("default");
+    expect(document.documentElement.dataset.palette).toBeUndefined();
+    expect(getPalette()).toBe("default");
+  });
+
+  it("ignores unknown stored values and survives blocked storage", () => {
+    localStorage.setItem("rz-palette", "neon-pink");
+    expect(getPalette()).toBe("default");
+    vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+      throw new Error("blocked");
+    });
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new Error("blocked");
+    });
+    expect(getPalette()).toBe("default");
+    expect(() => setPalette("slate")).not.toThrow();
+    expect(document.documentElement.dataset.palette).toBe("slate");
   });
 });

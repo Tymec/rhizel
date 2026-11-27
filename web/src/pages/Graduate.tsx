@@ -7,27 +7,91 @@ import { useSingleFlight } from "../api/singleFlight";
 import { TextField } from "../components/fields";
 import { PageTitle, TopBar } from "../components/kit";
 import { errorText } from "../components/SaveForm";
+import { Sheet } from "../components/Sheet";
 import { Skeleton } from "../components/Skeleton";
 import { SpotPicker } from "../components/SpotPicker";
 import { Stepper } from "../components/Stepper";
 import { useToast } from "../components/Toast";
 import { strings } from "../strings";
 
+/** Direct route fallback (/batches/:id/graduate): renders the same wizard as GraduateSheet. */
 export function Graduate() {
   const { id = "" } = useParams();
   const batch = useBatch(id);
   const species = useSpeciesList();
+  const navigate = useNavigate();
   const err = batch.error ?? species.error;
   if (!batch.data || !species.data)
     return err ? <p className="page muted">{errorText(err)}</p> : <Skeleton kind="page" />;
-  const common = species.data.find((s) => s.id === batch.data.species_id)?.names.common ?? strings.plants.species;
-  return <Wizard b={batch.data} common={common} />;
+  const b = batch.data;
+  const common = species.data.find((s) => s.id === b.species_id)?.names.common ?? strings.plants.species;
+  return (
+    <section className="page page-narrow stack">
+      <TopBar
+        backTo={`/batches/${b.id}`}
+        backLabel={[common, b.cultivar].filter(Boolean).join(" · ")}
+        title={strings.graduate.title}
+      />
+      <PageTitle title={strings.graduate.title} />
+      <div className="form-surface">
+        <GraduateWizard b={b} common={common} onDone={() => navigate(`/batches/${b.id}`, { replace: true })} />
+      </div>
+    </section>
+  );
+}
+
+/** Focused modal wizard for graduating seedlings directly over the Batch page (UI design §11.1). */
+export function GraduateSheet({
+  open,
+  batch,
+  common,
+  onClose,
+}: {
+  open: boolean;
+  batch: BatchView;
+  common: string;
+  onClose: () => void;
+}) {
+  if (!open) return null;
+  const sub = [batch.cultivar || common, batch.cultivar ? common : null].filter(Boolean).join(" · ");
+  return (
+    <GraduateWizard
+      b={batch}
+      common={common}
+      onDone={onClose}
+      renderShell={(body, footer, step) => (
+        <Sheet
+          open
+          size={step === 2 ? "wide" : "normal"}
+          title={strings.graduate.title}
+          sub={sub}
+          onClose={onClose}
+          footer={footer}
+        >
+          {body}
+        </Sheet>
+      )}
+    />
+  );
 }
 
 /** Three steps: how many + names, where each goes, the rest. */
-function Wizard({ b, common }: { b: BatchView; common: string }) {
+function GraduateWizard({
+  b,
+  common,
+  onDone,
+  renderShell,
+}: {
+  b: BatchView;
+  common: string;
+  onDone: () => void;
+  renderShell?: (
+    body: import("react").ReactNode,
+    footer: import("react").ReactNode,
+    step: number,
+  ) => import("react").ReactNode;
+}) {
   const graduate = useSingleFlight(useGraduate(b.id));
-  const navigate = useNavigate();
   const toast = useToast();
   const home: PlacementTarget = { type: "vessel", id: b.vessel_id };
   const [step, setStep] = useState(1);
@@ -62,16 +126,50 @@ function Wizard({ b, common }: { b: BatchView; common: string }) {
       {
         onSuccess: () => {
           toast.show(strings.graduate.graduated(count));
-          navigate(`/batches/${b.id}`, { replace: true });
+          onDone();
         },
       },
     );
 
-  return (
-    <section className="page page-narrow stack">
-      <TopBar backTo={`/batches/${b.id}`} backLabel={strings.batch.graduate} title={strings.graduate.title} />
-      <PageTitle title={strings.graduate.title} />
-      <h2 className="step-h">{strings.graduate.step(step)}</h2>
+  const actions = (
+    <div className="wizard-actions">
+      {step > 1 && (
+        <button type="button" className="button-soft" onClick={() => setStep(step - 1)}>
+          {strings.graduate.back}
+        </button>
+      )}
+      {step < 3 ? (
+        <button
+          type="button"
+          className="button-main"
+          disabled={names.slice(0, count).some((n) => n !== undefined && !n.trim())}
+          onClick={() => setStep(step + 1)}
+        >
+          {strings.graduate.next}
+        </button>
+      ) : (
+        <button
+          type="button"
+          className="button-main"
+          disabled={over || total === 0 || graduate.isPending}
+          onClick={submit}
+        >
+          {strings.graduate.submit}
+        </button>
+      )}
+    </div>
+  );
+
+  const body = (
+    <div className="stack">
+      <div className="wizard-steps">
+        <h2 className="step-h">{strings.graduate.step(step)}</h2>
+        <div className="wizard-dots" aria-hidden="true">
+          {[1, 2, 3].map((n) => (
+            <span key={n} className={n === step ? "wizard-dot active" : n < step ? "wizard-dot done" : "wizard-dot"} />
+          ))}
+        </div>
+      </div>
       {step === 1 && (
         <>
           <Stepper
@@ -82,15 +180,21 @@ function Wizard({ b, common }: { b: BatchView; common: string }) {
             step={1}
             min={0}
             max={Math.max(0, b.remaining)}
+            hint={`${b.remaining} remaining`}
           />
-          {Array.from({ length: count }, (_, i) => (
-            <TextField
-              key={i}
-              label={strings.graduate.nameOf(i + 1)}
-              value={nameAt(i)}
-              onChange={(v) => setNames((n) => Object.assign([...n], { [i]: v }))}
-            />
-          ))}
+          {count > 0 && (
+            <div className={count > 1 ? "form-grid-2" : "stack-tight"}>
+              {Array.from({ length: count }, (_, i) => (
+                <TextField
+                  key={i}
+                  label={strings.graduate.nameOf(i + 1)}
+                  required
+                  value={nameAt(i)}
+                  onChange={(v) => setNames((n) => Object.assign([...n], { [i]: v }))}
+                />
+              ))}
+            </div>
+          )}
         </>
       )}
       {step === 2 &&
@@ -106,25 +210,27 @@ function Wizard({ b, common }: { b: BatchView; common: string }) {
         ))}
       {step === 3 && (
         <>
-          <Stepper
-            id="given"
-            label={strings.graduate.givenAway}
-            value={given}
-            onChange={setGiven}
-            step={1}
-            min={0}
-            max={1000}
-          />
-          <Stepper
-            id="composted"
-            label={strings.graduate.composted}
-            value={composted}
-            onChange={setComposted}
-            step={1}
-            min={0}
-            max={1000}
-          />
-          <label className="check">
+          <div className="stepper-grid">
+            <Stepper
+              id="given"
+              label={strings.graduate.givenAway}
+              value={given}
+              onChange={setGiven}
+              step={1}
+              min={0}
+              max={1000}
+            />
+            <Stepper
+              id="composted"
+              label={strings.graduate.composted}
+              value={composted}
+              onChange={setComposted}
+              step={1}
+              min={0}
+              max={1000}
+            />
+          </div>
+          <label className="check check-card">
             <input type="checkbox" checked={done} onChange={(e) => setDone(e.target.checked)} />
             <span>{strings.graduate.done}</span>
           </label>
@@ -136,32 +242,9 @@ function Wizard({ b, common }: { b: BatchView; common: string }) {
           {errorText(graduate.error)}
         </p>
       )}
-      <div className="wizard-actions">
-        {step > 1 && (
-          <button type="button" className="button-soft" onClick={() => setStep(step - 1)}>
-            {strings.graduate.back}
-          </button>
-        )}
-        {step < 3 ? (
-          <button
-            type="button"
-            className="button-main"
-            disabled={names.slice(0, count).some((n) => n !== undefined && !n.trim())}
-            onClick={() => setStep(step + 1)}
-          >
-            {strings.graduate.next}
-          </button>
-        ) : (
-          <button
-            type="button"
-            className="button-main"
-            disabled={over || total === 0 || graduate.isPending}
-            onClick={submit}
-          >
-            {strings.graduate.submit}
-          </button>
-        )}
-      </div>
-    </section>
+      {!renderShell && actions}
+    </div>
   );
+
+  return renderShell ? renderShell(body, actions, step) : body;
 }

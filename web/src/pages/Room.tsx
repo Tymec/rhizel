@@ -7,30 +7,41 @@ import { useSingleFlight } from "../api/singleFlight";
 import { MoneyCard } from "../components/costs/MoneyCard";
 import { TextField } from "../components/fields";
 import { EquipmentCard } from "../components/gear/EquipmentCard";
+import { Icon } from "../components/icons";
+import { Card, EmptyBox, Row, TopBar } from "../components/kit";
 import { errorText, SaveForm } from "../components/SaveForm";
+import { Sheet } from "../components/Sheet";
 import { Skeleton } from "../components/Skeleton";
 import { strings } from "../strings";
 import { useWide } from "../useWide";
 
-function SystemList({ systems }: { systems: SystemView[] }) {
+function SystemRows({ systems }: { systems: SystemView[] }) {
   return (
-    <ul className="list">
+    <Card>
       {systems.map((s) => (
-        <li key={s.id}>
-          <Link to={`/systems/${s.id}`} className="list-item">
-            <span>
+        <Row
+          key={s.id}
+          to={`/systems/${s.id}`}
+          title={
+            <>
               {s.name}
               {s.is_test && <span className="badge badge-plain node-sim">{strings.nodes.testBadge}</span>}
-            </span>
-            <span className="muted small">
-              {strings.systemTypes[s.type]} · {strings.statuses[s.status]}
-            </span>
-          </Link>
-        </li>
+            </>
+          }
+          sub={`${strings.systemTypes[s.type]} · ${strings.statuses[s.status]}`}
+          chevron
+        />
       ))}
-    </ul>
+    </Card>
   );
 }
+
+const addSystem = (to: string) => (
+  <Link to={to} className="text-button">
+    <Icon name="plus" size={16} />
+    {strings.places.addSystem}
+  </Link>
+);
 
 export function Room() {
   const { locationId = "" } = useParams();
@@ -39,6 +50,7 @@ export function Room() {
   const systems = useSystems({ location_id: locationId });
   const createRack = useCreateRack();
   const vessels = useVessels({ location_id: locationId });
+  const [addingRack, setAddingRack] = useState(false);
   const wide = useWide();
   // Same query as the card, so it is fetched once; retired equipment also keeps the room from being deleted.
   const equipment = useEquipment({ location_id: locationId, include_retired: true });
@@ -46,73 +58,66 @@ export function Room() {
   if (!room.data) return room.error ? <p className="page muted">{errorText(room.error)}</p> : <Skeleton kind="page" />;
   const all = systems.data ?? [];
   const loose = all.filter((s) => !s.rack_id);
+  const ves = vessels.data ?? [];
 
-  const rackCards = racks.data?.map((r) => {
+  const rackPanels = racks.data?.map((r) => {
     const inRack = all.filter((s) => s.rack_id === r.id);
     return (
-      <div key={r.id} className="card">
-        <h2>{r.name}</h2>
-        {inRack.length ? <SystemList systems={inRack} /> : <p className="muted small">{strings.places.emptyRack}</p>}
-        <Link className="button-soft as-link" to={`/systems/new?location_id=${locationId}&rack_id=${r.id}`}>
-          {strings.places.addSystem}
-        </Link>
-      </div>
+      <section key={r.id} className="stack-tight" aria-label={r.name}>
+        <div className="section-h">
+          <h2>{r.name}</h2>
+          {addSystem(`/systems/new?location_id=${locationId}&rack_id=${r.id}`)}
+        </div>
+        {inRack.length ? <SystemRows systems={inRack} /> : <EmptyBox text={strings.places.emptyRack} />}
+      </section>
     );
   });
   const freeStanding = (
-    <div className="card">
-      <h2>{strings.places.freeStanding}</h2>
-      {loose.length ? <SystemList systems={loose} /> : <p className="muted small">{strings.places.noSystems}</p>}
-      <Link className="button-main as-link" to={`/systems/new?location_id=${locationId}`}>
-        {strings.places.addSystem}
-      </Link>
-    </div>
+    <section className="stack-tight" aria-label={strings.places.freeStanding}>
+      <div className="section-h">
+        <h2>{strings.places.freeStanding}</h2>
+        {addSystem(`/systems/new?location_id=${locationId}`)}
+      </div>
+      {loose.length ? <SystemRows systems={loose} /> : <EmptyBox text={strings.places.noSystems} />}
+    </section>
+  );
+  const vesselsPanel = ves.length > 0 && (
+    <section className="stack-tight" aria-label={strings.places.vessels}>
+      <div className="section-h">
+        <h2>{strings.places.vessels}</h2>
+      </div>
+      <Card>
+        {ves.map((v) => (
+          <Row key={v.id} to={`/vessels/${v.id}`} title={v.name} sub={strings.propagation.kinds[v.kind]} chevron />
+        ))}
+      </Card>
+    </section>
   );
   const moneyCard = <MoneyCard variant="place" scope={{ type: "room", id: locationId }} />;
   const equipmentCard = <EquipmentCard variant="room" locationId={locationId} roomName={room.data.name} />;
-  const vesselsCard = (vessels.data?.length ?? 0) > 0 && (
-    <div className="card">
-      <h2>{strings.places.vessels}</h2>
-      <ul className="list">
-        {vessels.data!.map((v) => (
-          <li key={v.id}>
-            <Link to={`/vessels/${v.id}`} className="list-item">
-              <span>{v.name}</span>
-              <span className="muted small">{strings.propagation.kinds[v.kind]}</span>
-            </Link>
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-  const addRack = (
-    <details className="card">
-      <summary>{strings.places.addRack}</summary>
-      <SaveForm
-        initial={{ name: "" }}
-        canSubmit={(v) => v.name.trim() !== ""}
-        onSave={(v) => createRack.mutateAsync({ location_id: locationId, name: v.name.trim() })}
-        render={(v, set) => (
-          <TextField label={strings.places.rackName} value={v.name} onChange={(name) => set({ name })} />
-        )}
-      />
-    </details>
-  );
 
   return (
     <section className="page stack">
-      <p className="muted small">
-        <Link to="/places">{strings.pages.places}</Link>
-      </p>
-      <h1>{room.data.name}</h1>
+      <TopBar backTo="/places" backLabel={strings.pages.places} title={room.data.name} />
+      <header className="page-head">
+        <div className="page-head-main">
+          <h1>{room.data.name}</h1>
+          {systems.data && vessels.data && (
+            <p className="muted">{strings.places.roomMeta(all.length, ves.length, 0)}</p>
+          )}
+        </div>
+        <button type="button" className="button-outline" onClick={() => setAddingRack(true)}>
+          <Icon name="plus" size={18} />
+          {strings.places.addRack}
+        </button>
+      </header>
 
       {wide ? (
         <div className="room-cols">
           <div className="stack">
-            {rackCards}
+            {rackPanels}
             {freeStanding}
-            {vesselsCard}
-            {addRack}
+            {vesselsPanel}
           </div>
           <div className="stack">
             {moneyCard}
@@ -121,21 +126,45 @@ export function Room() {
         </div>
       ) : (
         <>
-          {rackCards}
+          {rackPanels}
           {freeStanding}
           {moneyCard}
           {equipmentCard}
-          {vesselsCard}
-          {addRack}
+          {vesselsPanel}
         </>
       )}
 
-      {racks.data && systems.data && vessels.data && equipment.data && (
-        <DeleteRoom
-          id={locationId}
-          name={room.data.name}
-          empty={!racks.data.length && !systems.data.length && !vessels.data.length && !equipment.data.length}
+      {addingRack && (
+        <SaveForm
+          initial={{ name: "" }}
+          canSubmit={(v) => v.name.trim() !== ""}
+          onSave={(v) => createRack.mutateAsync({ location_id: locationId, name: v.name.trim() })}
+          onSaved={() => setAddingRack(false)}
+          renderLayout={(body, footer) => (
+            <Sheet
+              open
+              title={strings.places.addRack}
+              sub={room.data.name}
+              onClose={() => setAddingRack(false)}
+              footer={footer}
+            >
+              {body}
+            </Sheet>
+          )}
+          render={(v, set) => (
+            <TextField label={strings.places.rackName} required value={v.name} onChange={(name) => set({ name })} />
+          )}
         />
+      )}
+
+      {racks.data && systems.data && vessels.data && equipment.data && (
+        <div className="room-foot">
+          <DeleteRoom
+            id={locationId}
+            name={room.data.name}
+            empty={!racks.data.length && !systems.data.length && !vessels.data.length && !equipment.data.length}
+          />
+        </div>
       )}
     </section>
   );

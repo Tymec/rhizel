@@ -18,6 +18,7 @@ import { DateField } from "../components/DateField";
 import { SelectField, TextArea, TextField } from "../components/fields";
 import { PageTitle, Segmented, TopBar } from "../components/kit";
 import { errorText, SaveForm } from "../components/SaveForm";
+import { Sheet } from "../components/Sheet";
 import { Skeleton } from "../components/Skeleton";
 import { SpotPicker } from "../components/SpotPicker";
 import { commonOf, wishSpeciesId } from "../components/WishParts";
@@ -44,10 +45,12 @@ type Draft = {
   price: string;
 };
 
+/** Direct route fallback (/plants/new, /plants/new?site=…): same form as AddPlantSheet. */
 export function AddPlant() {
   const list = useSpeciesList();
   // Add as plant on a plant or cutting wish: ?wish=<id> (and ?species=<id> back from adding its species).
   const [params] = useSearchParams();
+  const navigate = useNavigate();
   const wishId = wishIdFrom(params.get("wish"));
   const wish = useWish(wishId);
   // A wish from the cached list shows the form even when its refetch fails (offline): the form says so on save.
@@ -70,8 +73,60 @@ export function AddPlant() {
       {!error && (!list.data || waiting) && <Skeleton kind="cards" rows={2} />}
       {wish.data && got && <WishAlreadyGot wish={wish.data} />}
       {list.data && !waiting && !got && list.data.length === 0 && <NoSpecies wish={wish.data} />}
-      {list.data && list.data.length > 0 && !waiting && !got && <AddPlantForm species={list.data} wish={wish.data} />}
+      {list.data && list.data.length > 0 && !waiting && !got && (
+        <div className="form-surface">
+          <AddPlantForm
+            species={list.data}
+            siteId={params.get("site")}
+            wish={wish.data}
+            onSaved={(id) => navigate(`/plants/${id}`, { replace: true })}
+          />
+        </div>
+      )}
     </section>
+  );
+}
+
+/** Focused dialog for adding a plant from Plants or an empty system spot (UI design §11.1). */
+export function AddPlantSheet({
+  open,
+  siteId = null,
+  sub,
+  onClose,
+}: {
+  open: boolean;
+  siteId?: string | null;
+  sub?: string;
+  onClose: () => void;
+}) {
+  if (!open) return null;
+  return <AddPlantDialog siteId={siteId} sub={sub} onClose={onClose} />;
+}
+
+function AddPlantDialog({ siteId, sub, onClose }: { siteId: string | null; sub?: string; onClose: () => void }) {
+  const list = useSpeciesList();
+  const navigate = useNavigate();
+  if (list.error || !list.data) {
+    return (
+      <Sheet open size="wide" title={strings.plants.add} sub={sub} onClose={onClose}>
+        {list.error ? <p className="form-error">{errorText(list.error)}</p> : <Skeleton kind="rows" rows={4} />}
+      </Sheet>
+    );
+  }
+  return (
+    <AddPlantForm
+      species={list.data}
+      siteId={siteId}
+      onSaved={(id) => {
+        onClose();
+        navigate(`/plants/${id}`);
+      }}
+      renderLayout={(body, footer) => (
+        <Sheet open size="wide" title={strings.plants.add} sub={sub} onClose={onClose} footer={footer}>
+          {body}
+        </Sheet>
+      )}
+    />
   );
 }
 
@@ -85,13 +140,22 @@ function NoSpecies({ wish }: { wish?: WishView }) {
   );
 }
 
-function AddPlantForm({ species, wish }: { species: SpeciesView[]; wish?: WishView }) {
+function AddPlantForm({
+  species,
+  siteId,
+  wish,
+  onSaved,
+  renderLayout,
+}: {
+  species: SpeciesView[];
+  siteId: string | null;
+  wish?: WishView;
+  onSaved: (id: string) => void;
+  renderLayout?: (body: import("react").ReactNode, footer: import("react").ReactNode) => import("react").ReactNode;
+}) {
   const create = useCreatePlant();
   const savePrice = useSaveNewPrice();
-  // Opened from an empty spot on a system: ?site=<site id>.
   const [params] = useSearchParams();
-  const site = params.get("site");
-  const navigate = useNavigate();
   // Back from the new-species detour: the species added there (else the fallback URL's ?species=).
   const handed = detourFor(useLocation().key);
   const fromDetour = wish && handed?.wishId === wish.id ? handed.species : undefined;
@@ -112,7 +176,7 @@ function AddPlantForm({ species, wish }: { species: SpeciesView[]; wish?: WishVi
     origin,
     stage: startingStage(find(speciesId), origin),
     acquired: null,
-    target: site ? { type: "site", id: site } : null,
+    target: siteId ? { type: "site", id: siteId } : null,
     notes: wish?.notes ?? "",
     parentId: "",
     settling: null,
@@ -126,7 +190,8 @@ function AddPlantForm({ species, wish }: { species: SpeciesView[]; wish?: WishVi
   return (
     <SaveForm
       initial={initial}
-      submitLabel={strings.plants.add}
+      submitLabel={strings.actions.add}
+      renderLayout={renderLayout}
       canSubmit={(d) => d.name.trim() !== "" && d.speciesId !== "" && (d.origin !== "bought" || priceOk(d.price))}
       onSave={async (d) => {
         const made = await create.mutateAsync({
@@ -149,7 +214,7 @@ function AddPlantForm({ species, wish }: { species: SpeciesView[]; wish?: WishVi
       }}
       onSaved={(p) => {
         endDetour();
-        navigate(`/plants/${(p as { id: string }).id}`, { replace: true });
+        onSaved((p as { id: string }).id);
       }}
       render={(d, set) => {
         const sp = find(d.speciesId);
@@ -157,61 +222,68 @@ function AddPlantForm({ species, wish }: { species: SpeciesView[]; wish?: WishVi
         const reStage = (next: Draft) => set({ ...next, stage: startingStage(find(next.speciesId), next.origin) });
         return (
           <>
-            <TextField label={strings.plants.name} value={d.name} onChange={(name) => set({ ...d, name })} />
-            <SelectField
-              label={strings.plants.species}
-              value={d.speciesId}
-              onChange={(speciesId) => reStage({ ...d, speciesId })}
-            >
-              {!d.speciesId && (
-                <option value="" disabled>
-                  {strings.packets.fields.chooseSpecies}
-                </option>
-              )}
-              {species.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.names.latin ? `${s.names.common} (${s.names.latin})` : s.names.common}
-                </option>
-              ))}
-            </SelectField>
+            <div className="form-grid-2">
+              <TextField label={strings.plants.name} required value={d.name} onChange={(name) => set({ ...d, name })} />
+              <SelectField
+                label={strings.plants.species}
+                required
+                value={d.speciesId}
+                onChange={(speciesId) => reStage({ ...d, speciesId })}
+              >
+                {!d.speciesId && (
+                  <option value="" disabled>
+                    {strings.packets.fields.chooseSpecies}
+                  </option>
+                )}
+                {species.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.names.latin ? `${s.names.common} (${s.names.latin})` : s.names.common}
+                  </option>
+                ))}
+              </SelectField>
+            </div>
             {wish && !d.speciesId && <WishSpeciesHint wish={wish} back={`/plants/new?wish=${wish.id}`} />}
-            <TextField
-              label={strings.plants.cultivar}
-              value={d.cultivar}
-              onChange={(cultivar) => set({ ...d, cultivar })}
-            />
-            <div className="field">
-              <span className="field-label">{strings.plants.origin}</span>
-              <Segmented
-                label={strings.plants.origin}
-                value={d.origin}
-                onChange={(origin) => reStage({ ...d, origin })}
-                options={PLANT_ORIGINS.map((o) => ({ value: o, label: strings.plants.origins[o] }))}
+            <div className="form-grid-2">
+              <TextField
+                label={strings.plants.cultivar}
+                value={d.cultivar}
+                onChange={(cultivar) => set({ ...d, cultivar })}
               />
+              <DateField
+                label={strings.plants.acquired}
+                value={d.acquired ?? today}
+                today={today}
+                onChange={(acquired) => set({ ...d, acquired })}
+              />
+            </div>
+            <div className="form-grid-2">
+              <div className="field">
+                <span className="field-label">{strings.plants.origin}</span>
+                <Segmented
+                  label={strings.plants.origin}
+                  value={d.origin}
+                  onChange={(origin) => reStage({ ...d, origin })}
+                  options={PLANT_ORIGINS.map((o) => ({ value: o, label: strings.plants.origins[o] }))}
+                />
+              </div>
+              {d.tracking === "full" && d.speciesId && (
+                <SelectField
+                  label={strings.plants.stage}
+                  value={d.stage}
+                  onChange={(stage) => set({ ...d, stage: stage as SpeciesStage })}
+                >
+                  {sp.stages.map((s) => (
+                    <option key={s} value={s}>
+                      {strings.stages[s] ?? s}
+                    </option>
+                  ))}
+                </SelectField>
+              )}
             </div>
             {d.origin === "bought" && <PriceBox value={d.price} onChange={(price) => set({ ...d, price })} />}
             {fromParent(d.origin) && (
               <ParentPicker value={d.parentId} onChange={(parentId) => set({ ...d, parentId })} />
             )}
-            {d.tracking === "full" && d.speciesId && (
-              <SelectField
-                label={strings.plants.stage}
-                value={d.stage}
-                onChange={(stage) => set({ ...d, stage: stage as SpeciesStage })}
-              >
-                {sp.stages.map((s) => (
-                  <option key={s} value={s}>
-                    {strings.stages[s] ?? s}
-                  </option>
-                ))}
-              </SelectField>
-            )}
-            <DateField
-              label={strings.plants.acquired}
-              value={d.acquired ?? today}
-              today={today}
-              onChange={(acquired) => set({ ...d, acquired })}
-            />
             {d.tracking === "full" && (d.origin === "division" || d.origin === "cutting") && (
               <SettleSwitch
                 origin={d.origin}
@@ -233,7 +305,9 @@ function AddPlantForm({ species, wish }: { species: SpeciesView[]; wish?: WishVi
               />
               <small className="muted">{strings.lineage.trackingHint}</small>
             </div>
-            <SpotPicker label={strings.plants.where} value={d.target} onChange={(target) => set({ ...d, target })} />
+            <div className="form-section-box">
+              <SpotPicker label={strings.plants.where} value={d.target} onChange={(target) => set({ ...d, target })} />
+            </div>
             <TextArea label={strings.plants.notes} value={d.notes} onChange={(notes) => set({ ...d, notes })} />
             {wish && <small className="muted">{strings.wishes.savingMoves}</small>}
           </>

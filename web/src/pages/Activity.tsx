@@ -189,17 +189,20 @@ export function Activity() {
       {wide ? (
         <div className="activity-split">
           <div className="activity-split-list">{list}</div>
-          <aside className="activity-panel" aria-label={picked ? entryWhat(picked) : T.title}>
-            {picked ? (
-              <>
-                <h2 className="sheet-title">{entryWhat(picked)}</h2>
-                <p className="sheet-sub">{sub}</p>
-                <ActivityEntryView entry={picked} onPick={setPicked} />
-              </>
-            ) : (
-              <p className="muted">{T.pick}</p>
-            )}
-          </aside>
+          <div className="activity-panel-col">
+            <h2 className="step-h">Details</h2>
+            <aside className="activity-panel" aria-label={picked ? entryWhat(picked) : T.title}>
+              {picked ? (
+                <>
+                  <h3 className="sheet-title">{entryWhat(picked)}</h3>
+                  <p className="sheet-sub">{sub}</p>
+                  <ActivityEntryView entry={picked} onPick={setPicked} />
+                </>
+              ) : (
+                <p className="muted">{T.pick}</p>
+              )}
+            </aside>
+          </div>
         </div>
       ) : (
         list

@@ -4,7 +4,8 @@ import { useScopeMoney } from "../../api/costQueries";
 import { useEquipment } from "../../api/gearQueries";
 import { formatMoney, useShownCurrency } from "../../money";
 import { strings } from "../../strings";
-import { Row } from "../kit";
+import { Icon } from "../icons";
+import { Card, Row } from "../kit";
 import { EquipmentSheet } from "./EquipmentSheet";
 
 const S = strings.gear.equipment;
@@ -48,10 +49,10 @@ function Line({
   const rack = !scope && e.rack_name ? S.onRack(e.rack_name) : null;
   if (month) {
     const sub = [scope ? null : strings.gear.kinds[e.kind], powerText(e), where, rack].filter(Boolean).join(" · ");
-    return <Row onClick={onOpen} title={e.name} sub={sub} side={M.thisMonthSuffix(month)} />;
+    return <Row onClick={onOpen} title={e.name} sub={sub} side={M.thisMonthSuffix(month)} chevron={Boolean(onOpen)} />;
   }
   const sub = [strings.gear.kinds[e.kind], where, rack].filter(Boolean).join(" · ");
-  return <Row onClick={onOpen} title={e.name} sub={sub} side={powerText(e)} />;
+  return <Row onClick={onOpen} title={e.name} sub={sub} side={powerText(e)} chevron={Boolean(onOpen)} />;
 }
 
 /** Equipment on a room (everything in it, with a total), or on a system or vessel (what serves it). */
@@ -84,29 +85,41 @@ export function EquipmentCard(props: Props) {
   const watts = powered.reduce((sum, e) => sum + (e.watts ?? 0), 0);
   const open = (e: EquipmentView) => (readOnly ? undefined : () => openSheet(e));
   return (
-    <div className="card stack-tight">
-      <div className="gear-card-head">
+    <section className="stack-tight" aria-label={S.card}>
+      <div className="section-h">
         <h2>
           {S.card}
           {scope && <span className="muted small"> {M.serving}</span>}
         </h2>
-        {!scope && powered.length > 0 && <span className="muted small">{S.total(powered.length, watts)}</span>}
+        <div className="gear-head-end">
+          {!scope && powered.length > 0 && (
+            <span className="muted small tabular">{S.total(powered.length, watts)}</span>
+          )}
+          {!readOnly && (
+            <button type="button" className="link-button settings-add" onClick={() => openSheet()}>
+              <Icon name="plus" size={16} />
+              {S.add}
+            </button>
+          )}
+        </div>
       </div>
-      {active.length === 0 && <p className="muted small">{S.none}</p>}
-      {active.map((e) => (
-        <Line key={e.id} e={e} scope={scope} month={monthOf(e.id)} onOpen={open(e)} />
-      ))}
-      {!readOnly && (
-        <button type="button" className="button-soft" onClick={() => openSheet()}>
-          {S.add}
-        </button>
-      )}
+      <Card>
+        {active.length === 0 && <p className="muted small gear-pad">{S.none}</p>}
+        {active.map((e) => (
+          <Line key={e.id} e={e} scope={scope} month={monthOf(e.id)} onOpen={open(e)} />
+        ))}
+      </Card>
       {!scope && stopped.length > 0 && (
-        <details className="gear-fold">
-          <summary>{S.stopped(stopped.length)}</summary>
-          {stopped.map((e) => (
-            <Line key={e.id} e={e} onOpen={() => openSheet(e)} />
-          ))}
+        <details className="gear-stopped">
+          <summary>
+            <span>{S.stopped(stopped.length)}</span>
+            <Icon name="down" size={16} />
+          </summary>
+          <div className="gear-stopped-body">
+            {stopped.map((e) => (
+              <Line key={e.id} e={e} onOpen={() => openSheet(e)} />
+            ))}
+          </div>
         </details>
       )}
       <EquipmentSheet
@@ -117,6 +130,6 @@ export function EquipmentCard(props: Props) {
         equipment={editing}
         preServe={scope}
       />
-    </div>
+    </section>
   );
 }

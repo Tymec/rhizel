@@ -1,6 +1,6 @@
 import { WISH_MESSAGES } from "@rhizel/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -58,7 +58,7 @@ const wishlist = (url = "/propagation?tab=wishlist") => renderAt(<Propagation />
 
 async function gotIt(name: string) {
   await userEvent.click(await screen.findByText(name));
-  await userEvent.click(screen.getByRole("button", { name: /^Add as / }));
+  await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: strings.actions.add }));
 }
 
 describe("Add as seed packet", () => {
@@ -182,7 +182,7 @@ describe("Add as plant", () => {
       "true",
     );
     expect(screen.getByText(S.savingMoves)).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: strings.plants.add }));
+    await userEvent.click(screen.getByRole("button", { name: strings.actions.add }));
     await waitFor(() =>
       expect(calls.find((c) => c.method === "POST" && c.path === "/api/plants")?.body).toMatchObject({
         name: "Monstera",
@@ -205,13 +205,13 @@ describe("Add as plant", () => {
     expect(screen.getByLabelText(strings.plants.notes)).toHaveValue("Compact, fine in a pot.");
     expect(screen.getByLabelText(strings.plants.species)).toHaveValue("");
     expect(screen.getByRole("button", { name: strings.plants.origins.bought })).toHaveAttribute("aria-pressed", "true");
-    expect(screen.getByRole("button", { name: strings.plants.add })).toBeDisabled();
+    expect(screen.getByRole("button", { name: strings.actions.add })).toBeDisabled();
     const link = screen.getByRole("link", { name: S.addAsSpecies("Dwarf fig") });
     const href = new URL(link.getAttribute("href")!, "http://localhost");
     expect(href.searchParams.get("common")).toBe("Dwarf fig");
     expect(href.searchParams.get("back")).toBe(`/plants/new?wish=${W}`);
     await userEvent.selectOptions(screen.getByLabelText(strings.plants.species), "capsicum-chinense");
-    await userEvent.click(screen.getByRole("button", { name: strings.plants.add }));
+    await userEvent.click(screen.getByRole("button", { name: strings.actions.add }));
     await waitFor(() =>
       expect(calls.find((c) => c.method === "POST" && c.path === "/api/plants")?.body).toMatchObject({
         species_id: "capsicum-chinense",
@@ -225,7 +225,7 @@ describe("Add as plant", () => {
     setup(monstera, { "POST /api/plants": httpError(409, WISH_MESSAGES.alreadyGot) });
     renderAt(<AddPlant />, { path: "/plants/new", url: `/plants/new?wish=${W}` });
     await screen.findByText(S.fromWish("Monstera"));
-    await userEvent.click(screen.getByRole("button", { name: strings.plants.add }));
+    await userEvent.click(screen.getByRole("button", { name: strings.actions.add }));
     expect(await screen.findByRole("alert")).toHaveTextContent(WISH_MESSAGES.alreadyGot);
     expect(screen.getByLabelText(strings.plants.name)).toHaveValue("Monstera");
   });
@@ -520,7 +520,7 @@ describe("Adding from a wish: edges", () => {
     await screen.findByText(S.fromWish("Monstera"));
     const reads = () => calls.filter((c) => c.method === "GET" && c.path === `/api/wishes/${W}`).length;
     const before = reads();
-    await userEvent.click(screen.getByRole("button", { name: strings.plants.add }));
+    await userEvent.click(screen.getByRole("button", { name: strings.actions.add }));
     await screen.findByRole("alert");
     await waitFor(() => expect(reads()).toBeGreaterThan(before));
   });
@@ -542,7 +542,7 @@ describe("Adding from a wish: edges", () => {
     await userEvent.click(screen.getByRole("button", { name: P.save }));
     const link = await screen.findByRole("link", { name: S.isNowPacket("Orange") });
     expect(link).toHaveAttribute("href", `/packets/${packet().id}`);
-    expect(link.closest("p")).toHaveTextContent(`Already got — ${S.isNowPacket("Orange")}.`);
+    expect(link.closest("p")).toHaveTextContent(`${S.alreadyGotLead}${S.isNowPacket("Orange")}.`);
     expect(screen.queryByRole("button", { name: P.save })).toBeNull();
   });
 
@@ -554,14 +554,14 @@ describe("Adding from a wish: edges", () => {
       "href",
       `/plants/${PL}`,
     );
-    expect(screen.queryByRole("button", { name: strings.plants.add })).toBeNull();
+    expect(screen.queryByRole("button", { name: strings.actions.add })).toBeNull();
   });
 
   it("Add plant for a got wish whose plant is gone just says it's got", async () => {
     setup({ ...monstera, got_at: "2026-11-25T10:00:00Z" });
     renderAt(<AddPlant />, { path: "/plants/new", url: `/plants/new?wish=${W}` });
     expect(await screen.findByText(S.alreadyGot)).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: strings.plants.add })).toBeNull();
+    expect(screen.queryByRole("button", { name: strings.actions.add })).toBeNull();
   });
 
   it("Add plant shows the form from the cached wishlist when the wish can't be fetched", async () => {

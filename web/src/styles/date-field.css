@@ -4,15 +4,28 @@
   align-items: center;
   gap: 10px;
   width: 100%;
-  min-height: 48px;
+  min-height: var(--tap);
   padding: 0 14px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-tile);
+  border: 1px solid var(--edge);
+  border-radius: 12px;
   background: var(--surface);
   color: var(--text);
   font: inherit;
   text-align: left;
   cursor: pointer;
+  transition:
+    border-color 140ms var(--ease),
+    background-color 140ms var(--ease);
+}
+.sheet .date-button,
+.kit-card .date-button {
+  background: var(--surface-2);
+  border-color: var(--line);
+}
+@media (hover: hover) {
+  .date-button:hover {
+    border-color: var(--muted);
+  }
 }
 .date-button svg {
   color: var(--accent);

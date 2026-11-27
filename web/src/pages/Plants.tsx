@@ -4,12 +4,16 @@ import { useState } from "react";
 import { Link } from "react-router";
 import { useCareSummary } from "../api/careQueries";
 import { useLocations, usePlants, useSpeciesIcons, useSystems } from "../api/queries";
+import { PhoneSettingsLink } from "../components/BottomNav";
 import { useDaysSince } from "../components/care/careWords";
-import { Badge, Card, GroupHeader, PageTitle, Row } from "../components/kit";
+import { Icon } from "../components/icons";
+import { Badge, Card, EmptyBox, GroupHeader, Row } from "../components/kit";
 import { PlantIcon } from "../components/PlantIcon";
 import { errorText } from "../components/SaveForm";
 import { normalize } from "../search";
 import { strings } from "../strings";
+import { useWide } from "../useWide";
+import { AddPlantSheet } from "./AddPlant";
 import { ModifierBadges } from "./plant/modifiers";
 
 /** Where a plant sits, as a group key and a plain-words spot. */
@@ -28,6 +32,7 @@ export function whereOf(p: PlantView, systems: Map<string, SystemView>) {
 }
 
 export function Plants() {
+  const wide = useWide();
   const daysSince = useDaysSince();
   const plants = usePlants({ status: "all" });
   const systems = useSystems();
@@ -36,6 +41,7 @@ export function Plants() {
   const summary = useCareSummary();
   const [query, setQuery] = useState("");
   const [showEnded, setShowEnded] = useState(false);
+  const [adding, setAdding] = useState(false);
 
   const sysMap = new Map(systems.data?.map((s) => [s.id, s]));
   const roomName = new Map(locations.data?.map((l) => [l.id, l.name]));
@@ -64,64 +70,116 @@ export function Plants() {
   }
 
   return (
-    <section className="page stack">
-      <PageTitle title={strings.pages.plants} aside={strings.plants.growing(alive.length)} />
-      <div className="header-actions">
-        <Link to="/plants/new" className="button-main as-link">
-          {strings.plants.add}
-        </Link>
-        <Link to="/plants/import" className="button-soft as-link">
-          {strings.plants.bulkAdd}
-        </Link>
+    <section className="page page-plants stack">
+      <header className="page-head">
+        <div className="page-head-main">
+          <h1>{strings.pages.plants}</h1>
+          {plants.data && <p className="muted">{strings.plants.growing(alive.length)}</p>}
+        </div>
+        <div className="page-head-actions">
+          {wide ? (
+            <>
+              <Link to="/plants/import" className="button-outline">
+                {strings.plants.bulkAdd}
+              </Link>
+              <button type="button" className="button-primary" onClick={() => setAdding(true)}>
+                <Icon name="plus" size={18} />
+                {strings.actions.add}
+              </button>
+            </>
+          ) : (
+            <>
+              <Link to="/plants/import" className="pill-link">
+                {strings.plants.bulkAdd}
+              </Link>
+              <button
+                type="button"
+                className="square-button"
+                aria-label={strings.plants.add}
+                onClick={() => setAdding(true)}
+              >
+                <Icon name="plus" size={20} />
+              </button>
+              <PhoneSettingsLink />
+            </>
+          )}
+        </div>
+      </header>
+      <div className="plants-toolbar">
+        <div className="search-field">
+          <Icon name="search" size={17} />
+          <input
+            type="search"
+            className="search-input"
+            placeholder={strings.plants.search}
+            aria-label={strings.plants.search}
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+          {query && (
+            <button
+              type="button"
+              className="icon-button search-clear"
+              aria-label={strings.actions.close}
+              onClick={() => setQuery("")}
+            >
+              <Icon name="close" size={15} />
+            </button>
+          )}
+        </div>
       </div>
-      <input
-        type="search"
-        className="search-input"
-        placeholder={strings.plants.search}
-        aria-label={strings.plants.search}
-        value={query}
-        onChange={(e) => setQuery(e.target.value)}
-      />
       {plants.error && <p className="form-error">{errorText(plants.error)}</p>}
-      {plants.data && all.length === 0 && <p className="muted">{strings.plants.none}</p>}
+      {plants.data && all.length === 0 && (
+        <EmptyBox icon="plants" text={strings.plants.none} to="/plants/new" link={strings.plants.add} />
+      )}
       {q && matches.length === 0 && <p className="muted">{strings.plants.noMatch(query.trim())}</p>}
-      <div className="stack stagger masonry">
+      <div className="stack stagger plant-groups">
         {[...groups.entries()].map(([key, g], i) => (
           <div key={key} style={{ "--i": i } as CSSProperties}>
             <GroupHeader title={g.title} sub={g.sub} count={g.plants.length} />
             <Card>
-              {g.plants.map((p) => (
-                <Row
-                  key={p.id}
-                  to={`/plants/${p.id}`}
-                  lead={
-                    <PlantIcon
-                      icon={iconOf(p.species.id)}
-                      photoUrl={p.photo_thumb}
-                      label={p.name}
-                      dot={summary.data?.[`plant:${p.id}`]?.worst?.state === "overdue"}
-                    />
-                  }
-                  title={p.name}
-                  sub={(p.tracking === "display"
-                    ? [p.species.common]
-                    : [
-                        p.species.common,
-                        strings.stages[p.stage.stage] ?? p.stage.stage,
-                        strings.plants.day(daysSince(p.acquired_at)),
-                      ]
-                  ).join(" · ")}
-                  side={
-                    <>
-                      {p.status === "alive"
-                        ? whereOf(p, sysMap).spot
-                        : strings.plants.endStatus[p.status as keyof typeof strings.plants.endStatus]}
-                      <ModifierBadges p={p} />
-                      {p.open_issues > 0 && <Badge tone="warn">{strings.plants.issues(p.open_issues)}</Badge>}
-                    </>
-                  }
-                />
-              ))}
+              {g.plants.map((p) => {
+                const hasBadges =
+                  p.open_issues > 0 ||
+                  (p.status === "alive" &&
+                    (Boolean(p.recovery) || p.modifiers.includes("resting") || p.modifiers.includes("display")));
+                return (
+                  <Row
+                    key={p.id}
+                    to={`/plants/${p.id}`}
+                    lead={
+                      <PlantIcon
+                        icon={iconOf(p.species.id)}
+                        photoUrl={p.photo_thumb}
+                        label={p.name}
+                        dot={summary.data?.[`plant:${p.id}`]?.worst?.state === "overdue"}
+                      />
+                    }
+                    title={p.name}
+                    sub={(p.tracking === "display"
+                      ? [p.species.common]
+                      : [
+                          p.species.common,
+                          strings.stages[p.stage.stage] ?? p.stage.stage,
+                          strings.plants.day(daysSince(p.acquired_at)),
+                        ]
+                    ).join(" · ")}
+                    badges={
+                      hasBadges ? (
+                        <>
+                          <ModifierBadges p={p} />
+                          {p.open_issues > 0 && <Badge tone="warn">{strings.plants.issues(p.open_issues)}</Badge>}
+                        </>
+                      ) : undefined
+                    }
+                    side={
+                      p.status === "alive"
+                        ? whereOf(p, sysMap).spot || undefined
+                        : strings.plants.endStatus[p.status as keyof typeof strings.plants.endStatus]
+                    }
+                  />
+                );
+              })}
             </Card>
           </div>
         ))}
@@ -131,6 +189,7 @@ export function Plants() {
           {showEnded ? strings.plants.hideEnded : strings.plants.showEnded(ended.length)}
         </button>
       )}
+      <AddPlantSheet open={adding} onClose={() => setAdding(false)} />
     </section>
   );
 }

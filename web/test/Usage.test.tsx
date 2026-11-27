@@ -227,7 +227,8 @@ describe("pH adjust", () => {
     const pick = await within(dialog).findByRole("combobox", { name: strings.care.product });
     expect(within(dialog).queryByRole("textbox", { name: strings.care.product })).toBeNull();
     await waitFor(() => expect(pick).toHaveValue(D));
-    expect(within(dialog).getByTestId("stepper-ml-value")).toHaveTextContent("2.0ml");
+    expect(within(dialog).getByTestId("stepper-ml-value")).toHaveTextContent("2.0");
+    expect(within(dialog).getByTestId("stepper-ml-value").closest(".stepper-field")).toHaveTextContent("ml");
     await save(dialog, "ph_adjust");
     await waitFor(() => expect(posted(calls)?.uses).toEqual([{ product_id: D, amount: 2 }]));
     expect((posted(calls)!.data as Record<string, unknown>).product).toBeUndefined();
@@ -250,7 +251,8 @@ describe("pH adjust", () => {
     await userEvent.click(await tile(strings.careKinds.ph_adjust!));
     const dialog = await screen.findByRole("dialog");
     await userEvent.selectOptions(await within(dialog).findByRole("combobox", { name: strings.care.product }), D);
-    expect(within(dialog).getByTestId("stepper-ml-value")).toHaveTextContent("1.0g");
+    expect(within(dialog).getByTestId("stepper-ml-value")).toHaveTextContent("1.0");
+    expect(within(dialog).getByTestId("stepper-ml-value").closest(".stepper-field")).toHaveTextContent("g");
     await save(dialog, "ph_adjust");
     await waitFor(() => expect(posted(calls)?.uses).toEqual([{ product_id: D, amount: 1 }]));
     expect(posted(calls)!.data).not.toHaveProperty("ml");

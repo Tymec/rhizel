@@ -30,7 +30,7 @@ import { Plants } from "./pages/Plants";
 import { Product } from "./pages/Product";
 import { Propagation } from "./pages/Propagation";
 import { Room } from "./pages/Room";
-import { Settings } from "./pages/Settings";
+import { Settings, SettingsNavInShell, SettingsSideNav, settingsSectionFor } from "./pages/Settings";
 import { NewSpecies, SpeciesDetail } from "./pages/Species";
 import { System } from "./pages/System";
 import { Today } from "./pages/Today";
@@ -40,13 +40,24 @@ import { useWide } from "./useWide";
 
 /** Logged-in layout. A 401 anywhere redirects to /login (see App.tsx). */
 /** Tab roots don't slide; every page below them slides in from the right (UI design §5). */
-const TAB_ROOTS = new Set(["/", "/plants", "/places", "/propagation", "/settings"]);
+const TAB_ROOTS = new Set(["/", "/plants", "/places", "/propagation", "/costs", "/settings", "/activity"]);
+const SETTINGS_TABS = new Set([
+  "/settings/general",
+  "/settings/notifications",
+  "/settings/species",
+  "/settings/assistants",
+  "/settings/nodes",
+  "/settings/data",
+  "/settings/money",
+  "/settings/developer",
+]);
 
 export function Shell() {
   const me = useMe();
   const { pathname } = useLocation();
-  const slide = !TAB_ROOTS.has(pathname);
   const wide = useWide();
+  // Switching top-level tabs (and Settings tabs on wide screens) renders instantly without remounting <main>.
+  const slide = !TAB_ROOTS.has(pathname) && !(wide && SETTINGS_TABS.has(pathname));
   const [searching, setSearching] = useState(false);
   const openSearch = useCallback(() => setSearching(true), []);
   // Search only exists on wide screens; narrowing the window closes it for good.
@@ -67,45 +78,53 @@ export function Shell() {
     return () => document.removeEventListener("keydown", onKey);
   }, [wide]);
   const unreachable = me.isError && !(me.error instanceof ApiRequestError && me.error.status === 401);
+  const inSettings = pathname === "/settings" || pathname.startsWith("/settings/");
   return (
     <OpenSearch.Provider value={wide ? openSearch : null}>
       <UsageProvider>
-        <div className={wide ? "shell shell-wide" : "shell"}>
-          {wide && <SideNav />}
-          <main
-            key={slide ? pathname : "tab"}
-            className={slide ? `content ${wide ? "page-fade" : "page-slide"}` : "content"}
-          >
-            {/* A cached answer counts: offline, the app shows what was last loaded (design: offline queue). */}
-            {me.data !== undefined ? (
-              <>
-                <OfflineLine />
-                <Outlet />
-              </>
-            ) : unreachable ? (
-              <section className="page">
-                <p role="alert">{errorText(me.error)}</p>
-                <button
-                  type="button"
-                  onClick={() => {
-                    // Try now: a paused (offline) refetch would never go out.
-                    reportReachable();
-                    void me.refetch();
-                  }}
-                  disabled={me.isFetching}
-                >
-                  {strings.actions.tryAgain}
-                </button>
-              </section>
-            ) : (
-              <Skeleton kind="page" />
-            )}
-          </main>
-          {me.data !== undefined && <FeedbackRoot />}
-          {!wide && <BottomNav />}
-        </div>
-        {me.data !== undefined && <WhatsNew />}
-        {wide && me.data !== undefined && <SearchDialog open={searching} onClose={() => setSearching(false)} />}
+        <SettingsNavInShell.Provider value={wide && inSettings}>
+          <div className={wide ? "shell shell-wide" : "shell"}>
+            {wide && (inSettings ? <SettingsSideNav current={settingsSectionFor(pathname)} /> : <SideNav />)}
+            <main
+              key={slide ? pathname : "tab"}
+              className={slide ? `content ${wide ? "page-fade" : "page-slide"}` : "content"}
+            >
+              {/* A cached answer counts: offline, the app shows what was last loaded (design: offline queue). */}
+              {me.data !== undefined ? (
+                <>
+                  <OfflineLine />
+                  <Outlet />
+                </>
+              ) : unreachable ? (
+                <section className="page page-narrow stack">
+                  <div className="kit-card card-section">
+                    <p role="alert" className="form-error">
+                      {errorText(me.error)}
+                    </p>
+                    <button
+                      type="button"
+                      className="button-main"
+                      onClick={() => {
+                        // Try now: a paused (offline) refetch would never go out.
+                        reportReachable();
+                        void me.refetch();
+                      }}
+                      disabled={me.isFetching}
+                    >
+                      {strings.actions.tryAgain}
+                    </button>
+                  </div>
+                </section>
+              ) : (
+                <Skeleton kind="page" />
+              )}
+            </main>
+            {me.data !== undefined && <FeedbackRoot />}
+            {!wide && <BottomNav />}
+          </div>
+          {me.data !== undefined && <WhatsNew />}
+          {wide && me.data !== undefined && <SearchDialog open={searching} onClose={() => setSearching(false)} />}
+        </SettingsNavInShell.Provider>
       </UsageProvider>
     </OpenSearch.Provider>
   );
@@ -113,17 +132,44 @@ export function Shell() {
 
 function NotFound() {
   return (
-    <section className="page">
-      <h1>{strings.pages.notFound}</h1>
-      <Link to="/">{strings.backHome}</Link>
+    <section className="page page-narrow stack">
+      <div className="kit-card card-section">
+        <h1>{strings.pages.notFound}</h1>
+        <Link to="/" className="button-main as-link">
+          {strings.backHome}
+        </Link>
+      </div>
     </section>
   );
 }
 
+function RouteError() {
+  return (
+    <main className="login">
+      <div className="login-card">
+        <div className="login-head">
+          <span className="login-mark" aria-hidden="true">
+            <img src="/icons/favicon.svg" alt="" width={52} height={52} />
+          </span>
+          <h1 className="login-title">Something went wrong</h1>
+          <p className="login-sub">This screen hit an unexpected error.</p>
+        </div>
+        <button type="button" className="button-main" onClick={() => window.location.reload()}>
+          {strings.actions.tryAgain}
+        </button>
+        <Link to="/" className="button-soft as-link">
+          {strings.backHome}
+        </Link>
+      </div>
+    </main>
+  );
+}
+
 export const router = createBrowserRouter([
-  { path: "/login", element: <Login /> },
+  { path: "/login", element: <Login />, errorElement: <RouteError /> },
   {
     element: <Shell />,
+    errorElement: <RouteError />,
     children: [
       { path: "/", element: <Today /> },
       { path: "/plants", element: <Plants /> },

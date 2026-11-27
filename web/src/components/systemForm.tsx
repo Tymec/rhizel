@@ -151,13 +151,13 @@ export function LayoutFields({ draft, set }: { draft: LayoutDraft; set: (d: Layo
       {draft.type === "grid" && (
         <>
           <div className="row-2">
-            <NumberField label={strings.layout.rows} value={draft.rows} onChange={f("rows")} />
-            <NumberField label={strings.layout.cols} value={draft.cols} onChange={f("cols")} />
+            <NumberField label={strings.layout.rows} required value={draft.rows} onChange={f("rows")} />
+            <NumberField label={strings.layout.cols} required value={draft.cols} onChange={f("cols")} />
           </div>
           <div className="row-3">
-            <NumberField label={strings.layout.pitch} value={draft.pitch_mm} onChange={f("pitch_mm")} />
-            <NumberField label={strings.layout.pot} value={draft.pot_mm} onChange={f("pot_mm")} />
-            <NumberField label={strings.layout.margin} value={draft.margin_mm} onChange={f("margin_mm")} />
+            <NumberField label={strings.layout.pitch} required value={draft.pitch_mm} onChange={f("pitch_mm")} />
+            <NumberField label={strings.layout.pot} required value={draft.pot_mm} onChange={f("pot_mm")} />
+            <NumberField label={strings.layout.margin} required value={draft.margin_mm} onChange={f("margin_mm")} />
           </div>
         </>
       )}

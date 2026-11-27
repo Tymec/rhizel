@@ -67,7 +67,7 @@ describe("nav", () => {
   it("keeps Costs off the phone bar and on the side nav", async () => {
     mockApi({ "GET /api/me": { id: "u" }, "GET /api/tasks": [] });
     const { unmount } = renderAt(<BottomNav />, { path: "/", url: "/" });
-    expect(await screen.findAllByRole("link")).toHaveLength(5);
+    expect(await screen.findAllByRole("link")).toHaveLength(4);
     expect(screen.queryByRole("link", { name: "Costs" })).toBeNull();
     unmount();
     renderAt(<SideNav />, { path: "/", url: "/" });

@@ -21,7 +21,7 @@ export function WakeEvery({ id, value }: { id: string; value: number | null }) {
   const valid = m !== undefined && m * 60 >= WAKE_MIN_S && m * 60 <= WAKE_MAX_S && Number.isInteger(m);
   return (
     <div className="stack-tight">
-      <div className="chip-row" role="group" aria-label={N.wakeEvery}>
+      <div className="chip-row wake-grid" role="group" aria-label={N.wakeEvery}>
         {WAKE_PRESETS_S.map((s) => (
           <button
             key={s}

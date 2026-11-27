@@ -29,7 +29,7 @@ export const places = {
     deleteRoomBlocked:
       "Only an empty room can be deleted. Move its systems and vessels to another room first (Edit on each one), and move its equipment to another room or delete it.",
     vessels: "Propagation",
-    saveRoom: "Save room",
+    saveRoom: "Save",
     summary: (rooms: number, systems: number, vessels: number, plants: number) =>
       [count(rooms, "room"), count(systems, "system"), count(vessels, "vessel"), count(plants, "plant")].join(" · "),
     summaryShort: (rooms: number, plants: number) => `${count(rooms, "room")} · ${count(plants, "plant")}`,
@@ -78,6 +78,7 @@ export const places = {
     noRack: "Not in a rack",
     notes: "Notes",
     sites: "Sites",
+    spots: "Spots",
     edit: "Edit",
     unknownRoom: "Pick a room first.",
     putHere: "Put a plant here",
@@ -151,8 +152,8 @@ export const places = {
     edited: "edited",
     commonName: "Common name",
     latinName: "Latin name",
-    seedLife: "Seed life (years, optional)",
-    seedLifeHint: "How long seeds usually keep. Packets say “Sow soon” in the last 6 months.",
+    seedLife: "Seed life (years)",
+    seedLifeHint: "How long seeds keep; flags “Sow soon” in the last 6 months.",
     kind: "Grown in",
     kinds: { hydro: "Hydro", soil: "Soil", both: "Hydro or soil" } as Record<string, string>,
     stages: "Stages",

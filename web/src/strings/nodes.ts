@@ -104,7 +104,7 @@ export const nodes = {
       `Its sensors go to ${system}. Their values show on the system; they don't make tasks or alerts yet.`,
     noWater: "no water to measure",
     testOnly: "simulated nodes go on test systems",
-    noSystems: "No systems yet. Add one in Places first.",
+    noSystems: "No systems yet. Add one in Spaces first.",
     events: {
       came_online: "Came online",
       went_offline: "Went offline",
@@ -144,7 +144,7 @@ export const nodes = {
     testSystem: "Test system",
     testSystemHint: "For trying simulated nodes. Its tasks stay out of the daily digest.",
     add: {
-      button: "Add a node",
+      button: "Add",
       title: "Add a node",
       newPassword: "Make a new password",
       stepOf: (n: number) => `Step ${n} of 3`,

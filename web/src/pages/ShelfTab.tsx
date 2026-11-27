@@ -2,7 +2,8 @@ import { PRODUCT_ROLES, type ProductView } from "@rhizel/shared";
 import { type CSSProperties, useState } from "react";
 import { Link } from "react-router";
 import { useProducts } from "../api/gearQueries";
-import { Card, Panel } from "../components/kit";
+import { Icon } from "../components/icons";
+import { Card, EmptyBox } from "../components/kit";
 import { errorText } from "../components/SaveForm";
 import { Skeleton } from "../components/Skeleton";
 import { strings } from "../strings";
@@ -17,13 +18,18 @@ function ProductRow({ p }: { p: ProductView }) {
     : S.left.row(size, p);
   return (
     <Link to={`/products/${p.id}`} className="shelf-row pressable">
-      <b className="ellipsis">{p.name}</b>
-      <span className="muted small ellipsis">{line}</span>
-      {!p.archived_at && p.left_pct !== null && (
-        <span className="bar gear-bar" aria-hidden="true">
-          <span style={{ width: `${p.left_pct}%` }} />
-        </span>
-      )}
+      <span className="shelf-row-main">
+        <b className="ellipsis">{p.name}</b>
+        <span className="muted small ellipsis">{line}</span>
+      </span>
+      <span className="shelf-row-end">
+        {!p.archived_at && p.left_pct !== null && (
+          <span className="bar gear-bar" aria-hidden="true">
+            <span style={{ width: `${p.left_pct}%` }} />
+          </span>
+        )}
+        <Icon name="forward" size={16} />
+      </span>
     </Link>
   );
 }
@@ -43,27 +49,36 @@ export function ShelfTab() {
   if (!products.data) return <Skeleton kind="cards" rows={2} />;
   const live = products.data.filter((p) => !p.archived_at);
   const finished = products.data.filter((p) => p.archived_at);
-  if (products.data.length === 0) return <p className="muted">{S.shelf.empty}</p>;
+  if (products.data.length === 0) return <EmptyBox icon="places" text={S.shelf.empty} />;
   const groups = PRODUCT_ROLES.map((r) => ({ role: r, items: live.filter((p) => p.product_role === r) })).filter(
     (g) => g.items.length > 0,
   );
   return (
     <>
-      {live.length === 0 && <p className="muted">{S.shelf.none}</p>}
-      <div className="shelf-groups stagger masonry">
+      {live.length === 0 && <EmptyBox icon="places" text={S.shelf.none} />}
+      <div className="shelf-groups stagger">
         {groups.map((g, i) => (
-          <div key={g.role} style={{ "--i": i } as CSSProperties}>
-            <Panel label={S.roles[g.role]} title={<span className="panel-name">{S.roles[g.role]}</span>}>
+          <section
+            key={g.role}
+            className="stack-tight shelf-group"
+            aria-label={S.roles[g.role]}
+            style={{ "--i": i } as CSSProperties}
+          >
+            <div className="section-h">
+              <h2>{S.roles[g.role]}</h2>
+              <span className="muted small tabular">{g.items.length}</span>
+            </div>
+            <Card>
               {g.items.map((p) => (
                 <ProductRow key={p.id} p={p} />
               ))}
-            </Panel>
-          </div>
+            </Card>
+          </section>
         ))}
       </div>
       {finished.length > 0 && (
         <>
-          <button type="button" className="link-button" onClick={() => setShowFinished((s) => !s)}>
+          <button type="button" className="link-button shelf-toggle" onClick={() => setShowFinished((s) => !s)}>
             {showFinished ? S.shelf.hideFinished : S.shelf.finished(finished.length)}
           </button>
           {showFinished && (

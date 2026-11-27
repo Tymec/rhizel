@@ -1,5 +1,5 @@
 import { type WishForm as Form, WISH_FORMS, WISH_MESSAGES, type WishView } from "@rhizel/shared";
-import { useEffect, useId, useRef } from "react";
+import { type ReactNode, useEffect, useId, useRef } from "react";
 import { useSpeciesList } from "../api/queries";
 import { useCreateWish, usePatchWish } from "../api/wishQueries";
 import { strings } from "../strings";
@@ -7,6 +7,7 @@ import { useToday } from "./care/careWords";
 import { TextArea, TextField } from "./fields";
 import { Icon } from "./icons";
 import { errorText, SaveForm } from "./SaveForm";
+import { SheetFooter } from "./Sheet";
 import { Skeleton } from "./Skeleton";
 import { commonOf, linkOk, speciesByName } from "./WishParts";
 
@@ -42,9 +43,10 @@ export function MonthField({ value, onChange }: { value: string; onChange: (v: s
         <button
           ref={add}
           type="button"
-          className="link-button month-add"
+          className="packet-date-btn month-add"
           onClick={() => change(tm === 12 ? ym(ty + 1, 1) : ym(ty, tm + 1))}
         >
+          <Icon name="plus" size={15} />
           {S.fields.addFrom}
         </button>
       </div>
@@ -87,7 +89,15 @@ type Values = {
 };
 
 /** Add or edit a wish. The species is typed: a name from the species list links it, anything else stays text. */
-export function WishForm({ wish, onDone }: { wish?: WishView; onDone: (w: WishView) => void }) {
+export function WishForm({
+  wish,
+  onDone,
+  renderLayout,
+}: {
+  wish?: WishView;
+  onDone: (w: WishView) => void;
+  renderLayout?: (body: ReactNode, actions: ReactNode) => ReactNode;
+}) {
   const create = useCreateWish();
   const patch = usePatchWish(wish?.id ?? "");
   const species = useSpeciesList();
@@ -112,10 +122,19 @@ export function WishForm({ wish, onDone }: { wish?: WishView; onDone: (w: WishVi
   // The species names fill the field and decide the link: wait for them.
   if (species.error) return <p className="form-error">{errorText(species.error)}</p>;
   if (!species.data) return <Skeleton kind="cards" rows={1} />;
+  const layout =
+    renderLayout ??
+    ((body: ReactNode, actions: ReactNode) => (
+      <>
+        {body}
+        <SheetFooter>{actions}</SheetFooter>
+      </>
+    ));
   return (
     <SaveForm
       initial={initial}
       submitLabel={wish ? S.save : S.add}
+      renderLayout={layout}
       canSubmit={(d) => (d.species.trim() !== "" || d.cultivar.trim() !== "") && linkOk(d.link)}
       onSave={(d) => {
         const sp = picked(d.species);
@@ -146,11 +165,14 @@ export function WishForm({ wish, onDone }: { wish?: WishView; onDone: (w: WishVi
       render={(d, set) => (
         <>
           <div className="field">
-            <label htmlFor={inputId}>{S.fields.species}</label>
+            <label htmlFor={inputId} className={!d.cultivar.trim() ? "field-req" : undefined}>
+              {S.fields.species}
+            </label>
             <input
               id={inputId}
               list={listId}
               autoComplete="off"
+              aria-required={!d.cultivar.trim() || undefined}
               aria-describedby={`${inputId}-hint`}
               value={d.species}
               onChange={(e) => set({ ...d, species: e.target.value })}

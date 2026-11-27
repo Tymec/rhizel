@@ -44,12 +44,14 @@ export function ActivityEntryView({ entry, onPick }: { entry: ActivityEntry; onP
   const path = targetPath(entry.target);
   return (
     <div className="activity-entry">
-      <dl className="activity-facts">
-        <div>
-          <dt>{T.whoLabel}</dt>
-          <dd>{T.actor(entry.actor.type, entry.actor.label)}</dd>
+      <section className="activity-block">
+        <h3 className="field-label">{T.whoLabel}</h3>
+        <div className="activity-note activity-who-val">
+          <span className={`activity-chip activity-chip-${entry.actor.type}`}>
+            {T.actor(entry.actor.type, entry.actor.label)}
+          </span>
         </div>
-      </dl>
+      </section>
       {why && (
         <section className="activity-block">
           <h3 className="field-label">{T.whyLabel}</h3>

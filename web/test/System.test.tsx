@@ -47,13 +47,12 @@ describe("System page", () => {
 
   it("offers a new plant for that spot", async () => {
     const user = userEvent.setup();
-    api();
+    api({ "GET /api/locations": [ROOM], "GET /api/systems": [S], "GET /api/vessels": [] });
     open();
     await user.click(await screen.findByRole("button", { name: emptySpot }));
-    expect(within(screen.getByRole("dialog")).getByRole("link", { name: strings.system.newPlantHere })).toHaveAttribute(
-      "href",
-      "/plants/new?site=s1",
-    );
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: strings.system.newPlantHere }));
+    const dialog = await screen.findByRole("dialog", { name: strings.plants.add });
+    expect(await within(dialog).findByRole("radio", { name: "Row 1 · spot 2, free" })).toBeChecked();
   });
 
   it("picks the active site when an older removed site had the same key", async () => {

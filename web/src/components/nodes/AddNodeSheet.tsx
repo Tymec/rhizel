@@ -1,6 +1,6 @@
 import { type NodeCreatedView, NodeIdSchema, type NodeListItem, type NodeView } from "@rhizel/shared";
 import { useQueryClient } from "@tanstack/react-query";
-import { type FormEvent, useEffect, useRef, useState } from "react";
+import { type FormEvent, useEffect, useId, useRef, useState } from "react";
 import { ApiRequestError, apiFetch } from "../../api/client";
 import { useBroker } from "../../api/nodeQueries";
 import { hasBluetooth, hasSerial, openBluetooth, openSerial } from "../../nodes/connect";
@@ -9,7 +9,7 @@ import { strings } from "../../strings";
 import { TextField } from "../fields";
 import { Icon } from "../icons";
 import { errorText } from "../SaveForm";
-import { Sheet } from "../Sheet";
+import { Sheet, SheetFooter } from "../Sheet";
 import { useToast } from "../Toast";
 import { AttachForm } from "./AttachForm";
 import { roleWord } from "./nodeWords";
@@ -133,19 +133,26 @@ export function AddNodeSheet({ node, onClose }: { node?: NodeListItem; onClose: 
           <>
             <span className="step-of">{A.stepOf(1)}</span>
             <p>{A.setupMode}</p>
-            {hasBluetooth() && (
-              <button type="button" className="button-main" disabled={busy} onClick={() => find(openBluetooth)}>
-                <Icon name="node" size={18} /> {A.find}
-              </button>
-            )}
-            {hasSerial() && (
-              <button type="button" className="button-soft" disabled={busy} onClick={() => find(openSerial)}>
-                {A.usb}
-              </button>
-            )}
-            <button type="button" className="link-button" onClick={() => setStep({ s: "codeId" })}>
+            <button type="button" className="link-button add-node-alt" onClick={() => setStep({ s: "codeId" })}>
               {A.useCode}
             </button>
+            <SheetFooter>
+              {hasSerial() && (
+                <button
+                  type="button"
+                  className={hasBluetooth() ? "button-soft" : "button-main"}
+                  disabled={busy}
+                  onClick={() => find(openSerial)}
+                >
+                  {A.usb}
+                </button>
+              )}
+              {hasBluetooth() && (
+                <button type="button" className="button-main" disabled={busy} onClick={() => find(openBluetooth)}>
+                  <Icon name="node" size={18} /> {A.find}
+                </button>
+              )}
+            </SheetFooter>
           </>
         )}
         {step.s === "wifi" && <WifiStep info={step.info} onConnect={(s, p) => connect(step.info, s, p)} />}
@@ -169,6 +176,7 @@ export function AddNodeSheet({ node, onClose }: { node?: NodeListItem; onClose: 
 }
 
 function WifiStep({ info, onConnect }: { info: DeviceInfo; onConnect: (ssid: string, password: string) => void }) {
+  const formId = useId();
   const [ssid, setSsid] = useState(() => localStorage.getItem(SSID_KEY) ?? "");
   const [password, setPassword] = useState("");
   const role = /^rz-([a-z]+)-/.exec(info.name)?.[1] ?? "";
@@ -177,7 +185,7 @@ function WifiStep({ info, onConnect }: { info: DeviceInfo; onConnect: (ssid: str
     if (ssid.trim()) onConnect(ssid.trim(), password);
   };
   return (
-    <form className="stack" onSubmit={submit}>
+    <form id={formId} className="stack" onSubmit={submit}>
       <span className="step-of">{A.stepOf(2)}</span>
       <h3 className="add-node-title">{A.wifiTitle}</h3>
       <div className="kit-card kit-row">
@@ -187,7 +195,7 @@ function WifiStep({ info, onConnect }: { info: DeviceInfo; onConnect: (ssid: str
           <code className="kit-row-sub">{info.name}</code>
         </span>
       </div>
-      <TextField label={A.ssid} value={ssid} onChange={setSsid} />
+      <TextField label={A.ssid} required value={ssid} onChange={setSsid} />
       <div className="field">
         <label htmlFor="wifi-pw">{A.wifiPassword}</label>
         <input
@@ -199,9 +207,11 @@ function WifiStep({ info, onConnect }: { info: DeviceInfo; onConnect: (ssid: str
         />
         <small className="muted">{A.wifiHint}</small>
       </div>
-      <button type="submit" className="button-main" disabled={!ssid.trim()}>
-        {A.connect}
-      </button>
+      <SheetFooter>
+        <button type="submit" form={formId} className="button-main" disabled={!ssid.trim()}>
+          {A.connect}
+        </button>
+      </SheetFooter>
     </form>
   );
 }
@@ -253,10 +263,12 @@ function AttachStep({ node, onDone }: { node: NodeView; onDone: () => void }) {
       <span className="step-of">{A.stepOf(3)}</span>
       <h3 className="add-node-title">{A.whereTitle}</h3>
       <AttachForm node={node} systemId={systemId} onSystem={setSystemId} name={name} onName={setName} />
-      <button type="button" className="button-main" disabled={busy} onClick={() => void finish()}>
-        {A.done}
-      </button>
       {!systemId && <p className="muted small">{A.notNow}</p>}
+      <SheetFooter>
+        <button type="button" className="button-main" disabled={busy} onClick={() => void finish()}>
+          {A.done}
+        </button>
+      </SheetFooter>
     </>
   );
 }
@@ -270,6 +282,7 @@ function CodeIdStep({
   onMade: (id: string, made: NodeCreatedView) => void;
   onBack?: () => void;
 }) {
+  const formId = useId();
   const [id, setId] = useState(known ?? "");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -287,17 +300,19 @@ function CodeIdStep({
     }
   };
   return (
-    <form className="stack" onSubmit={submit}>
-      {!known && <TextField label={A.nodeId} hint={A.nodeIdHint} value={id} onChange={setId} />}
-      <button type="submit" className="button-main" disabled={!valid || busy}>
-        {A.makeCode}
-      </button>
+    <form id={formId} className="stack" onSubmit={submit}>
+      {!known && <TextField label={A.nodeId} required hint={A.nodeIdHint} value={id} onChange={setId} />}
       {onBack && (
-        <button type="button" className="link-button" onClick={onBack}>
+        <button type="button" className="link-button add-node-alt" onClick={onBack}>
           {A.useBluetooth}
         </button>
       )}
       {error && <p role="alert">{error}</p>}
+      <SheetFooter>
+        <button type="submit" form={formId} className="button-main" disabled={!valid || busy}>
+          {A.makeCode}
+        </button>
+      </SheetFooter>
     </form>
   );
 }

@@ -2,9 +2,9 @@ import { daysBetween, dueText, type TaskView, todayIn } from "@rhizel/shared";
 import { type CSSProperties, useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { useSettings, useTaskAction, useTasks, useUndoCare } from "../api/careQueries";
+import { PhoneSettingsLink } from "../components/BottomNav";
 import { CareSheet } from "../components/care/CareSheet";
 import { CARE_ICON, isOneTap, kindLabel } from "../components/care/careWords";
-import { QuickLog } from "../components/care/QuickLog";
 import { SpentCard } from "../components/costs/SpentCard";
 import { useOpenUsage } from "../components/gear/UsageHost";
 import { useOffersUsage } from "../components/gear/UsageSection";
@@ -33,7 +33,6 @@ export function Today() {
   const settings = useSettings();
   const wide = useWide();
   const [group, setGroup] = useStoredChoice<"time" | "task">("rz-today-group", "time");
-  const [quick, setQuick] = useState(false);
   // The logging sheet lives here, not in the row: the row leaves the list as soon as the save starts,
   // and a failed save must keep the sheet open with its values.
   const [logging, setLogging] = useState<TaskView | null>(null);
@@ -72,46 +71,49 @@ export function Today() {
     byKind.set(k, [...(byKind.get(k) ?? []), t]);
   }
 
+  const groupControl = (
+    <Segmented
+      label={strings.today.groupBy}
+      value={group}
+      onChange={setGroup}
+      options={[
+        { value: "time", label: strings.today.byTime },
+        { value: "task", label: strings.today.byTask },
+      ]}
+    />
+  );
+
   return (
     <section className="page stack">
-      {!wide && (
-        <div className="today-top">
-          <Link to="/activity" className="pill-link">
-            <Icon name="history" size={17} />
-            {strings.activity.button}
-          </Link>
-        </div>
-      )}
       <header className="page-head">
         <div className="page-head-main">
           <h1>{strings.pages.today}</h1>
           <p className="muted">{date}</p>
         </div>
-        {!wide && (
-          <button
-            type="button"
-            className="square-button"
-            aria-label={strings.today.quickLog}
-            onClick={() => setQuick(true)}
-          >
-            <Icon name="plus" size={20} />
-          </button>
+        {wide ? (
+          groupControl
+        ) : (
+          <div className="today-head-actions">
+            <Link to="/activity" className="pill-link">
+              <Icon name="history" size={17} />
+              {strings.activity.button}
+            </Link>
+            <PhoneSettingsLink />
+          </div>
         )}
       </header>
       <RestoreHint />
-      <Segmented
-        label={strings.today.groupBy}
-        value={group}
-        onChange={setGroup}
-        options={[
-          { value: "time", label: strings.today.byTime },
-          { value: "task", label: strings.today.byTask },
-        ]}
-      />
+      {!wide && groupControl}
       {tasks.error && <p className="form-error">{errorText(tasks.error)}</p>}
       {!tasks.data && !tasks.error && <Skeleton kind="rows" rows={4} />}
       {tasks.data &&
-        (group === "time" ? (
+        (list.length === 0 ? (
+          <Card pad>
+            <EmptyState title={strings.today.allDone}>
+              <p className="muted small">{strings.today.nothingSoon}</p>
+            </EmptyState>
+          </Card>
+        ) : group === "time" ? (
           <div className="today-cols">
             <TaskCard
               title={strings.today.todo}
@@ -130,8 +132,6 @@ export function Today() {
               empty={<p className="muted small">{strings.today.nothingSoon}</p>}
             />
           </div>
-        ) : list.length === 0 ? (
-          <EmptyState title={strings.today.allDone} />
         ) : (
           <div className="today-cols">
             {[...byKind.entries()].map(([kind, ts]) => (
@@ -164,7 +164,6 @@ export function Today() {
           }
         />
       )}
-      <QuickLog open={quick} onClose={() => setQuick(false)} />
     </section>
   );
 }
@@ -190,9 +189,10 @@ function TaskCard({
     <section className="stack-tight" aria-label={title}>
       <div className="section-h">
         <h2>{title}</h2>
+        {tasks.length > 0 && <span className="section-count">{tasks.length}</span>}
       </div>
       {tasks.length === 0 ? (
-        empty
+        <Card pad>{empty}</Card>
       ) : (
         <Card className="stagger">
           {tasks.map((t, i) => (

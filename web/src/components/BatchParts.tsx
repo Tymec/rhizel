@@ -1,5 +1,5 @@
 import { type BatchView, ROLES_FOR, type VesselView } from "@rhizel/shared";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { usePackets } from "../api/packetQueries";
 import { useCreateBatch } from "../api/propagationQueries";
 import { useSpeciesIcons, useSpeciesList } from "../api/queries";
@@ -10,10 +10,12 @@ import { useDaysSince, useToday } from "./care/careWords";
 import { DateField } from "./DateField";
 import { NumberField, num, SelectField } from "./fields";
 import { UsageSection, type UseRow } from "./gear/UsageSection";
+import { Icon } from "./icons";
 import { Badge, Row } from "./kit";
 import { HintBadge, PacketForm, packetCountText, packetName } from "./PacketParts";
 import { PlantIcon } from "./PlantIcon";
 import { errorText } from "./SaveForm";
+import { Sheet, SheetFooter } from "./Sheet";
 import { useToast } from "./Toast";
 
 export function BatchRow({ b, common }: { b: BatchView; common: string }) {
@@ -29,6 +31,7 @@ export function BatchRow({ b, common }: { b: BatchView; common: string }) {
       side={
         b.germination_rate !== null ? <Badge tone="ok">{strings.propagation.percent(b.germination_rate)}</Badge> : null
       }
+      chevron
     />
   );
 }
@@ -42,11 +45,13 @@ export function BatchForm({
   vesselId,
   packetId,
   onDone,
+  renderLayout,
 }: {
   vessels: VesselView[];
   vesselId?: string;
   packetId?: string;
   onDone: () => void;
+  renderLayout?: (body: ReactNode, actions: ReactNode) => ReactNode;
 }) {
   const create = useSingleFlight(useCreateBatch());
   const packets = usePackets();
@@ -70,10 +75,11 @@ export function BatchForm({
   const shown = !countTouched && max !== undefined && (num(count) ?? 0) > max ? String(max) : count;
   const n = num(shown);
   const tooMany = max !== undefined && n !== undefined && n > max;
-  return (
+
+  const picker = (
     <>
       {!vesselId && (
-        <SelectField label={strings.propagation.vessel} value={vessel} onChange={setVessel}>
+        <SelectField label={strings.propagation.vessel} required value={vessel} onChange={setVessel}>
           {vessels.map((v) => (
             <option key={v.id} value={v.id}>
               {v.name}
@@ -85,97 +91,185 @@ export function BatchForm({
         <p className="muted small">
           {strings.batch.fromPacketShort}: <b>{packet ? packetName(packet, common) : ""}</b>
         </p>
-      ) : (
-        <fieldset className="fieldset packet-pick">
-          <legend>{strings.batch.fromPacket}</legend>
-          {inUse.map((p) => (
-            <label key={p.id} className="packet-pick-option">
-              <input
-                type="radio"
-                name="packet"
-                checked={!adding && chosen === p.id}
-                onChange={() => {
-                  setAdding(false);
-                  setChosen(p.id);
-                }}
-              />
-              <span className="packet-pick-text">
-                <b>{packetName(p, common)}</b>
-                <span className="muted small">
-                  {[p.cultivar ? common(p.species_id) : null, packetCountText(p)].filter(Boolean).join(" · ")}
-                </span>
-              </span>
-              <HintBadge hint={p.hint === "sow_soon" ? p.hint : null} />
-            </label>
-          ))}
-          <label className="packet-pick-option">
-            <input type="radio" name="packet" checked={adding} onChange={() => setAdding(true)} />
-            <span className="packet-pick-text">
-              <b>{strings.batch.newPacket}</b>
-            </span>
+      ) : adding ? (
+        <div className="packet-pick-bar">
+          <label className="packet-pick-bar-label">
+            <input type="radio" name="packet" checked readOnly />
+            <b>{strings.batch.newPacket}</b>
           </label>
+          {inUse.length > 0 && (
+            <button type="button" className="packet-pick-back" onClick={() => setAdding(false)}>
+              {strings.packets.chooseExisting}
+            </button>
+          )}
+        </div>
+      ) : (
+        <fieldset className="field segmented-field">
+          <legend className="field-label field-req">{strings.batch.fromPacket}</legend>
+          <div className="packet-pick-card">
+            {inUse.length > 0 && (
+              <div className="packet-pick-list">
+                {inUse.map((p) => (
+                  <label key={p.id} className="packet-pick-option">
+                    <input
+                      type="radio"
+                      name="packet"
+                      checked={chosen === p.id}
+                      onChange={() => {
+                        setAdding(false);
+                        setChosen(p.id);
+                      }}
+                    />
+                    <span className="packet-pick-text">
+                      <b className="ellipsis">{packetName(p, common)}</b>
+                      <span className="muted small tabular">
+                        {[p.cultivar ? common(p.species_id) : null, packetCountText(p)].filter(Boolean).join(" · ")}
+                      </span>
+                    </span>
+                    <HintBadge hint={p.hint} />
+                  </label>
+                ))}
+              </div>
+            )}
+            <label className="packet-pick-option packet-pick-new">
+              <input type="radio" name="packet" checked={false} onChange={() => setAdding(true)} />
+              <span className="packet-pick-text">
+                <b>{strings.batch.newPacket}</b>
+              </span>
+              <Icon name="plus" size={16} />
+            </label>
+          </div>
         </fieldset>
       )}
-      {adding ? (
-        <PacketForm
-          compact
-          onDone={(p) => {
-            setAdding(false);
-            setChosen(p.id);
-          }}
-        />
-      ) : (
-        <>
-          <NumberField
-            label={strings.batch.sownCount}
-            value={shown}
-            onChange={(v) => {
-              setCountTouched(true);
-              setCount(v);
-            }}
-            hint={max !== undefined ? strings.batch.upTo(max) : undefined}
-          />
-          <DateField label={strings.batch.sownAt} value={sownAt ?? today} today={today} onChange={setSownAt} />
-          <UsageSection roles={ROLES_FOR.medium} value={uses} onChange={setUses} />
-          {chosen && (
-            <p className="muted small">
-              {max !== undefined && n !== undefined && !tooMany
-                ? strings.batch.fromPacketNote(max - n)
-                : strings.batch.fromPacketLine}
-            </p>
-          )}
-          {!chosen && <p className="muted small">{strings.batch.morePackets}</p>}
-          {create.error && (
-            <p className="form-error" role="alert">
-              {errorText(create.error)}
-            </p>
-          )}
-          <button
-            type="button"
-            className="button-main"
-            disabled={!online || !vessel || !chosen || !n || n < 1 || tooMany || create.isPending}
-            onClick={() =>
-              create.mutate(
-                {
-                  vessel_id: vessel,
-                  packet_id: chosen,
-                  sown_count: n!,
-                  sown_at: sownAt ?? today,
-                  ...(uses.length ? { uses } : {}),
-                },
-                {
-                  onSuccess: () => {
-                    onDone();
-                    toast.show(strings.batch.sowN(n!));
-                  },
-                },
-              )
-            }
-          >
-            {strings.batch.sowN(n && n > 0 ? n : 0)}
-          </button>
-        </>
-      )}
     </>
+  );
+
+  if (adding) {
+    return (
+      <PacketForm
+        compact
+        onDone={(p) => {
+          setAdding(false);
+          setChosen(p.id);
+        }}
+        renderLayout={
+          renderLayout
+            ? (packetBody, packetFooter) =>
+                renderLayout(
+                  <>
+                    {picker}
+                    <div className="form-section-box">{packetBody}</div>
+                  </>,
+                  packetFooter,
+                )
+            : (packetBody, packetFooter) => (
+                <>
+                  {picker}
+                  <div className="form-section-box">{packetBody}</div>
+                  {packetFooter}
+                </>
+              )
+        }
+      />
+    );
+  }
+
+  const submitButton = (
+    <button
+      type="button"
+      className="button-main"
+      disabled={!online || !vessel || !chosen || !n || n < 1 || tooMany || create.isPending}
+      onClick={() =>
+        create.mutate(
+          {
+            vessel_id: vessel,
+            packet_id: chosen,
+            sown_count: n!,
+            sown_at: sownAt ?? today,
+            ...(uses.length ? { uses } : {}),
+          },
+          {
+            onSuccess: () => {
+              onDone();
+              toast.show(strings.batch.sowN(n!));
+            },
+          },
+        )
+      }
+    >
+      {strings.batch.sowN(n && n > 0 ? n : 0)}
+    </button>
+  );
+
+  const body = (
+    <>
+      {picker}
+      <div className="form-grid-2">
+        <NumberField
+          label={strings.batch.sownCount}
+          required
+          value={shown}
+          onChange={(v) => {
+            setCountTouched(true);
+            setCount(v);
+          }}
+          hint={max !== undefined ? strings.batch.upTo(max) : undefined}
+        />
+        <DateField label={strings.batch.sownAt} value={sownAt ?? today} today={today} onChange={setSownAt} />
+      </div>
+      <UsageSection roles={ROLES_FOR.medium} value={uses} onChange={setUses} />
+      {chosen && (
+        <p className="muted small">
+          {max !== undefined && n !== undefined && !tooMany
+            ? strings.batch.fromPacketNote(max - n)
+            : strings.batch.fromPacketLine}
+        </p>
+      )}
+      {!chosen && <p className="muted small">{strings.batch.morePackets}</p>}
+      {create.error && (
+        <p className="form-error" role="alert">
+          {errorText(create.error)}
+        </p>
+      )}
+      {!renderLayout && submitButton}
+    </>
+  );
+
+  if (renderLayout) return renderLayout(body, submitButton);
+  return body;
+}
+
+/** New seed batch dialog with a pinned full-bleed footer (UI design §12.2). */
+export function BatchSheet({
+  open,
+  sub,
+  vessels,
+  vesselId,
+  packetId,
+  onClose,
+}: {
+  open: boolean;
+  sub?: string;
+  vessels: VesselView[];
+  vesselId?: string;
+  packetId?: string;
+  onClose: () => void;
+}) {
+  if (!open) return null;
+  return (
+    <Sheet open title={strings.propagation.newBatchTitle} sub={sub} onClose={onClose}>
+      <BatchForm
+        vessels={vessels}
+        vesselId={vesselId}
+        packetId={packetId}
+        onDone={onClose}
+        renderLayout={(body, footer) => (
+          <>
+            {body}
+            <SheetFooter>{footer}</SheetFooter>
+          </>
+        )}
+      />
+    </Sheet>
   );
 }

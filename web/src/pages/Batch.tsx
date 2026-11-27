@@ -4,8 +4,8 @@ import { Link, useParams } from "react-router";
 import { useBatch, useLogCount, useSetBatchStatus, useVessel } from "../api/propagationQueries";
 import { useSpeciesIcons, useSpeciesList } from "../api/queries";
 import { useSingleFlight } from "../api/singleFlight";
-import { Card, PageTitle, Row, TopBar } from "../components/kit";
-import { PhotoInput } from "../components/PhotoInput";
+import { Card, Row, TopBar } from "../components/kit";
+import { PhotoSheet } from "../components/PhotoInput";
 import { PlantIcon } from "../components/PlantIcon";
 import { errorText } from "../components/SaveForm";
 import { Sheet } from "../components/Sheet";
@@ -13,7 +13,9 @@ import { Skeleton } from "../components/Skeleton";
 import { Stepper } from "../components/Stepper";
 import { useToast } from "../components/Toast";
 import { strings } from "../strings";
+import { useWide } from "../useWide";
 import { BatchEditForm } from "./BatchEdit";
+import { GraduateSheet } from "./Graduate";
 
 export function Batch() {
   const { id = "" } = useParams();
@@ -23,34 +25,51 @@ export function Batch() {
   const iconOf = useSpeciesIcons();
   const status = useSingleFlight(useSetBatchStatus(id));
   const toast = useToast();
-  const [sheet, setSheet] = useState<"count" | "photo" | "edit" | null>(null);
+  const wide = useWide();
+  const [sheet, setSheet] = useState<"count" | "graduate" | "photo" | "edit" | null>(null);
   if (!batch.data)
     return batch.error ? <p className="page muted">{errorText(batch.error)}</p> : <Skeleton kind="page" />;
   const b = batch.data;
   const common = species.data?.find((s) => s.id === b.species_id)?.names.common ?? b.species_id;
+  const heading = b.cultivar || common;
+  const subline = [b.cultivar ? common : null, relTime(`${b.sown_at}T12:00:00`)].filter(Boolean).join(" · ");
   const last = b.counts.at(-1);
   const pct = b.germination_rate !== null ? strings.propagation.percent(b.germination_rate) : "—";
 
   return (
-    <section className="page stack">
+    <section className="page page-narrow stack">
       <TopBar
         backTo={`/vessels/${b.vessel_id}`}
         backLabel={vessel.data?.name ?? strings.propagation.vessel}
-        title={[common, b.cultivar].filter(Boolean).join(" · ")}
+        title={heading}
       />
-      <header className="hero">
-        <PlantIcon icon={iconOf(b.species_id)} size={72} label={common} />
-        <div className="hero-main">
-          <PageTitle title={[common, b.cultivar].filter(Boolean).join(" · ")} />
-          <div className="muted">{relTime(`${b.sown_at}T12:00:00`)}</div>
-          {b.packet ? (
-            <Link to={`/packets/${b.packet.id}`} className="small">
-              {`${strings.batch.fromPacketShort}: ${b.packet.name} ›`}
-            </Link>
-          ) : (
-            b.seed_source && <div className="muted small">{b.seed_source}</div>
-          )}
+      <header className="page-head">
+        <div className="page-head-main hero">
+          <PlantIcon icon={iconOf(b.species_id)} size={72} label={common} />
+          <div className="hero-main">
+            <h1 className="hero-title">{heading}</h1>
+            <div className="muted">{subline}</div>
+            {b.packet ? (
+              <Link to={`/packets/${b.packet.id}`} className="small batch-packet-link">
+                {`${strings.batch.fromPacketShort}: ${b.packet.name} ›`}
+              </Link>
+            ) : (
+              b.seed_source && <div className="muted small">{b.seed_source}</div>
+            )}
+          </div>
         </div>
+        {wide && b.status === "active" && (
+          <div className="page-head-actions">
+            {b.remaining > 0 && (
+              <button type="button" className="button-outline" onClick={() => setSheet("graduate")}>
+                {strings.batch.graduate}
+              </button>
+            )}
+            <button type="button" className="button-primary" onClick={() => setSheet("count")}>
+              {strings.batch.logCount}
+            </button>
+          </div>
+        )}
       </header>
       <div className="number-tiles">
         <div>
@@ -66,25 +85,28 @@ export function Batch() {
           <span>{strings.batch.left}</span>
         </div>
       </div>
-      {b.status === "active" && (
-        <>
+      {!wide && b.status === "active" && (
+        <div className="header-actions">
           <button type="button" className="button-main" onClick={() => setSheet("count")}>
             {strings.batch.logCount}
           </button>
           {b.remaining > 0 && (
-            <Link to={`/batches/${b.id}/graduate`} className="button-soft as-link">
+            <button type="button" className="button-soft" onClick={() => setSheet("graduate")}>
               {strings.batch.graduate}
-            </Link>
+            </button>
           )}
-        </>
+        </div>
       )}
-      {b.days_to_first_sprout !== null && (
+      {!wide && b.days_to_first_sprout !== null && (
         <p className="muted small">{strings.batch.firstSprout(b.days_to_first_sprout)}</p>
       )}
       {b.counts.length > 0 && (
         <div className="stack-tight">
           <div className="section-h">
             <h2>{strings.batch.counts}</h2>
+            {wide && b.days_to_first_sprout !== null && (
+              <span className="muted small">{strings.batch.firstSprout(b.days_to_first_sprout)}</span>
+            )}
           </div>
           <Card>
             {[...b.counts].reverse().map((c) => (
@@ -93,99 +115,145 @@ export function Batch() {
           </Card>
         </div>
       )}
-      <button type="button" className="button-soft" onClick={() => setSheet("photo")}>
-        {strings.propagation.addPhoto}
-      </button>
-      <button type="button" className="button-soft" onClick={() => setSheet("edit")}>
-        {strings.batch.edit}
-      </button>
-      <button
-        type="button"
-        className="link-button"
-        disabled={status.isPending}
-        onClick={() =>
-          status.mutate(b.status === "active" ? "done" : "active", {
-            onSuccess: () => toast.show(b.status === "active" ? strings.batch.done : strings.batch.reopen),
-          })
-        }
-      >
-        {b.status === "active" ? strings.batch.markDone : strings.batch.reopen}
-      </button>
+      {wide ? (
+        <div className="batch-foot-actions">
+          <button type="button" className="button-outline" onClick={() => setSheet("photo")}>
+            {strings.propagation.addPhoto}
+          </button>
+          <button type="button" className="button-outline" onClick={() => setSheet("edit")}>
+            {strings.batch.edit}
+          </button>
+          <button
+            type="button"
+            className="link-button"
+            disabled={status.isPending}
+            onClick={() =>
+              status.mutate(b.status === "active" ? "done" : "active", {
+                onSuccess: () => toast.show(b.status === "active" ? strings.batch.done : strings.batch.reopen),
+              })
+            }
+          >
+            {b.status === "active" ? strings.batch.markDone : strings.batch.reopen}
+          </button>
+        </div>
+      ) : (
+        <>
+          <div className="header-actions">
+            <button type="button" className="button-soft" onClick={() => setSheet("photo")}>
+              {strings.propagation.addPhoto}
+            </button>
+            <button type="button" className="button-soft" onClick={() => setSheet("edit")}>
+              {strings.batch.edit}
+            </button>
+          </div>
+          <button
+            type="button"
+            className="link-button"
+            disabled={status.isPending}
+            onClick={() =>
+              status.mutate(b.status === "active" ? "done" : "active", {
+                onSuccess: () => toast.show(b.status === "active" ? strings.batch.done : strings.batch.reopen),
+              })
+            }
+          >
+            {b.status === "active" ? strings.batch.markDone : strings.batch.reopen}
+          </button>
+        </>
+      )}
 
-      <Sheet open={sheet === "edit"} title={strings.batch.edit} sub={common} onClose={() => setSheet(null)}>
-        {sheet === "edit" && <BatchEditForm b={b} onDone={() => setSheet(null)} />}
-      </Sheet>
-      <Sheet open={sheet === "count"} title={strings.batch.logCount} sub={common} onClose={() => setSheet(null)}>
-        {sheet === "count" && <CountForm id={b.id} sown={b.sown_count} last={last} onDone={() => setSheet(null)} />}
-      </Sheet>
-      <Sheet open={sheet === "photo"} title={strings.photo.title} sub={common} onClose={() => setSheet(null)}>
-        <PhotoInput ownerType="batch" ownerId={b.id} onDone={() => setSheet(null)} />
-      </Sheet>
+      <GraduateSheet open={sheet === "graduate"} batch={b} common={common} onClose={() => setSheet(null)} />
+      {sheet === "edit" && (
+        <BatchEditForm
+          b={b}
+          onDone={() => setSheet(null)}
+          renderLayout={(body, footer) => (
+            <Sheet open title={strings.batch.editTitle} sub={common} onClose={() => setSheet(null)} footer={footer}>
+              {body}
+            </Sheet>
+          )}
+        />
+      )}
+      {sheet === "count" && (
+        <CountSheet id={b.id} sub={common} sown={b.sown_count} last={last} onClose={() => setSheet(null)} />
+      )}
+      <PhotoSheet
+        open={sheet === "photo"}
+        sub={common}
+        ownerType="batch"
+        ownerId={b.id}
+        onClose={() => setSheet(null)}
+      />
     </section>
   );
 }
 
-function CountForm({
+function CountSheet({
   id,
+  sub,
   sown,
   last,
-  onDone,
+  onClose,
 }: {
   id: string;
+  sub: string;
   sown: number;
   last?: { sprouted: number; alive: number };
-  onDone: () => void;
+  onClose: () => void;
 }) {
   const log = useSingleFlight(useLogCount(id));
   const toast = useToast();
   const [sprouted, setSprouted] = useState(last?.sprouted ?? 0);
   const [alive, setAlive] = useState(last?.alive ?? 0);
+  const footer = (
+    <button
+      type="button"
+      className="button-main"
+      disabled={log.isPending}
+      onClick={() =>
+        log.mutate(
+          { sprouted, alive },
+          {
+            onSuccess: () => {
+              onClose();
+              toast.show(strings.batch.saveCount);
+            },
+          },
+        )
+      }
+    >
+      {strings.batch.saveCount}
+    </button>
+  );
   return (
-    <>
-      <Stepper
-        id="sprouted"
-        label={strings.batch.sprouted}
-        value={sprouted}
-        onChange={(v) => {
-          setSprouted(v);
-          setAlive(Math.min(alive, v));
-        }}
-        step={1}
-        min={0}
-        max={sown}
-      />
-      <Stepper
-        id="alive"
-        label={strings.batch.alive}
-        value={alive}
-        onChange={setAlive}
-        step={1}
-        min={0}
-        max={sprouted}
-      />
+    <Sheet open title={strings.batch.logCountTitle} sub={sub} onClose={onClose} footer={footer}>
+      <div className="stepper-grid">
+        <Stepper
+          id="sprouted"
+          label={strings.batch.sprouted}
+          value={sprouted}
+          onChange={(v) => {
+            setSprouted(v);
+            setAlive(Math.min(alive, v));
+          }}
+          step={1}
+          min={0}
+          max={sown}
+        />
+        <Stepper
+          id="alive"
+          label={strings.batch.alive}
+          value={alive}
+          onChange={setAlive}
+          step={1}
+          min={0}
+          max={sprouted}
+        />
+      </div>
       {log.error && (
         <p className="form-error" role="alert">
           {errorText(log.error)}
         </p>
       )}
-      <button
-        type="button"
-        className="button-main"
-        disabled={log.isPending}
-        onClick={() =>
-          log.mutate(
-            { sprouted, alive },
-            {
-              onSuccess: () => {
-                onDone();
-                toast.show(strings.batch.saveCount);
-              },
-            },
-          )
-        }
-      >
-        {strings.batch.saveCount}
-      </button>
-    </>
+    </Sheet>
   );
 }

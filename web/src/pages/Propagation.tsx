@@ -14,12 +14,13 @@ import { useBatches, useCreateVessel } from "../api/propagationQueries";
 import { useLocations, usePlants, useSpeciesIcons, useSpeciesList, useVessels } from "../api/queries";
 import { useSingleFlight } from "../api/singleFlight";
 import { useWishes } from "../api/wishQueries";
-import { BatchForm } from "../components/BatchParts";
+import { BatchSheet } from "../components/BatchParts";
+import { PhoneSettingsLink } from "../components/BottomNav";
 import { kindLabel, useDaysSince, useToday } from "../components/care/careWords";
 import { SelectField, TextField } from "../components/fields";
 import { Icon, type IconName } from "../components/icons";
-import { Badge, Panel, Segmented } from "../components/kit";
-import { PacketForm } from "../components/PacketParts";
+import { Badge, EmptyBox, Panel, Segmented } from "../components/kit";
+import { PacketSheet } from "../components/PacketParts";
 import { PlantIcon } from "../components/PlantIcon";
 import { errorText } from "../components/SaveForm";
 import { Sheet } from "../components/Sheet";
@@ -104,8 +105,21 @@ export function Propagation() {
   const addKind = wishlist ? "wish" : seeds ? "packet" : "vessel";
   const addLabel = wishlist ? strings.wishes.add : seeds ? strings.packets.addPacket : strings.propagation.addVessel;
 
+  const tabControl = (
+    <Segmented
+      label={strings.packets.tabsLabel}
+      value={wishlist ? "wishlist" : seeds ? "seeds" : "vessels"}
+      options={[
+        { value: "vessels", label: strings.packets.tabs.vessels },
+        { value: "seeds", label: strings.packets.tabs.seeds },
+        { value: "wishlist", label: strings.wishes.tab },
+      ]}
+      onChange={(t) => setParams(t === "vessels" ? {} : { tab: t }, { replace: true })}
+    />
+  );
+
   return (
-    <section className="page stack">
+    <section className="page page-propagate stack">
       <header className="page-head">
         <div className="page-head-main">
           <h1>{strings.pages.propagation}</h1>
@@ -134,31 +148,28 @@ export function Propagation() {
                 )}
         </div>
         {wide ? (
-          <button type="button" className="button-outline" onClick={() => setSheet({ kind: addKind })}>
-            <Icon name="plus" size={18} />
-            {addLabel}
-          </button>
+          <div className="page-head-actions">
+            {tabControl}
+            <button type="button" className="button-outline" onClick={() => setSheet({ kind: addKind })}>
+              <Icon name="plus" size={18} />
+              {addLabel}
+            </button>
+          </div>
         ) : (
-          <button
-            type="button"
-            className="square-button"
-            aria-label={addLabel}
-            onClick={() => setSheet({ kind: addKind })}
-          >
-            <Icon name="plus" size={20} />
-          </button>
+          <div className="today-head-actions">
+            <button
+              type="button"
+              className="square-button"
+              aria-label={addLabel}
+              onClick={() => setSheet({ kind: addKind })}
+            >
+              <Icon name="plus" size={20} />
+            </button>
+            <PhoneSettingsLink />
+          </div>
         )}
       </header>
-      <Segmented
-        label={strings.packets.tabsLabel}
-        value={wishlist ? "wishlist" : seeds ? "seeds" : "vessels"}
-        options={[
-          { value: "vessels", label: strings.packets.tabs.vessels },
-          { value: "seeds", label: strings.packets.tabs.seeds },
-          { value: "wishlist", label: strings.wishes.tab },
-        ]}
-        onChange={(t) => setParams(t === "vessels" ? {} : { tab: t }, { replace: true })}
-      />
+      {!wide && tabControl}
       {seeds && <SeedsTab />}
       {wishlist && <WishlistTab />}
       {!seeds && !wishlist && (
@@ -170,7 +181,7 @@ export function Propagation() {
             <Skeleton kind="cards" rows={2} />
           )}
           {vessels.data && locations.data && vessels.data.length === 0 && (
-            <p className="muted">{strings.propagation.none}</p>
+            <EmptyBox icon="propagate" text={strings.propagation.none} />
           )}
           <div className="vessel-panels stagger masonry">
             {ordered.map(({ v, room }, i) => {
@@ -249,27 +260,25 @@ export function Propagation() {
           </button>
         </>
       )}
-      <Sheet open={sheet?.kind === "packet"} title={strings.packets.addTitle} onClose={() => setSheet(null)}>
-        {sheet?.kind === "packet" && <PacketForm onDone={() => setSheet(null)} />}
-      </Sheet>
-      <Sheet open={sheet?.kind === "wish"} title={strings.wishes.add} onClose={() => setSheet(null)}>
+      <PacketSheet open={sheet?.kind === "packet"} title={strings.packets.addTitle} onClose={() => setSheet(null)} />
+      <Sheet open={sheet?.kind === "wish"} title={strings.wishes.addTitle} onClose={() => setSheet(null)}>
         {sheet?.kind === "wish" && <WishForm onDone={() => setSheet(null)} />}
       </Sheet>
-      <Sheet open={sheet?.kind === "vessel"} title={strings.propagation.addVessel} onClose={() => setSheet(null)}>
-        {sheet?.kind === "vessel" && <VesselForm onDone={() => setSheet(null)} />}
-      </Sheet>
-      <Sheet
+      <VesselSheet open={sheet?.kind === "vessel"} onClose={() => setSheet(null)} />
+      <BatchSheet
         open={sheet?.kind === "batch"}
-        title={strings.propagation.newBatch}
         sub={sheet?.kind === "batch" ? vessels.data?.find((v) => v.id === sheet.vesselId)?.name : undefined}
+        vessels={active}
+        vesselId={sheet?.kind === "batch" ? sheet.vesselId : undefined}
         onClose={() => setSheet(null)}
-      >
-        {sheet?.kind === "batch" && (
-          <BatchForm vessels={active} vesselId={sheet.vesselId} onDone={() => setSheet(null)} />
-        )}
-      </Sheet>
+      />
     </section>
   );
+}
+
+function VesselSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
+  if (!open) return null;
+  return <VesselForm onDone={onClose} />;
 }
 
 function VesselForm({ onDone }: { onDone: () => void }) {
@@ -281,57 +290,61 @@ function VesselForm({ onDone }: { onDone: () => void }) {
   const [medium, setMedium] = useState<VesselMedium>("rockwool");
   const [room, setRoom] = useState("");
   const locationId = room || locations.data?.[0]?.id || "";
+  const footer = (
+    <button
+      type="button"
+      className="button-main"
+      disabled={!name.trim() || !locationId || create.isPending}
+      onClick={() =>
+        create.mutate(
+          { name: name.trim(), kind, medium, location_id: locationId },
+          {
+            onSuccess: () => {
+              onDone();
+              toast.show(strings.propagation.saveVessel);
+            },
+          },
+        )
+      }
+    >
+      {strings.propagation.saveVessel}
+    </button>
+  );
   return (
-    <>
-      <TextField label={strings.propagation.vesselName} value={name} onChange={setName} />
-      <SelectField label={strings.propagation.room} value={locationId} onChange={setRoom}>
+    <Sheet open title={strings.propagation.addVesselTitle} onClose={onDone} footer={footer}>
+      <TextField label={strings.propagation.vesselName} required value={name} onChange={setName} />
+      <SelectField label={strings.propagation.room} required value={locationId} onChange={setRoom}>
         {locations.data?.map((l) => (
           <option key={l.id} value={l.id}>
             {l.name}
           </option>
         ))}
       </SelectField>
-      <SelectField label={strings.propagation.vesselKind} value={kind} onChange={(v) => setKind(v as VesselKind)}>
-        {VESSEL_KINDS.map((k) => (
-          <option key={k} value={k}>
-            {strings.propagation.kinds[k]}
-          </option>
-        ))}
-      </SelectField>
-      <SelectField
-        label={strings.propagation.vesselMedium}
-        value={medium}
-        onChange={(v) => setMedium(v as VesselMedium)}
-      >
-        {VESSEL_MEDIA.map((m) => (
-          <option key={m} value={m}>
-            {strings.propagation.media[m]}
-          </option>
-        ))}
-      </SelectField>
+      <div className="form-grid-2">
+        <SelectField label={strings.propagation.vesselKind} value={kind} onChange={(v) => setKind(v as VesselKind)}>
+          {VESSEL_KINDS.map((k) => (
+            <option key={k} value={k}>
+              {strings.propagation.kinds[k]}
+            </option>
+          ))}
+        </SelectField>
+        <SelectField
+          label={strings.propagation.vesselMedium}
+          value={medium}
+          onChange={(v) => setMedium(v as VesselMedium)}
+        >
+          {VESSEL_MEDIA.map((m) => (
+            <option key={m} value={m}>
+              {strings.propagation.media[m]}
+            </option>
+          ))}
+        </SelectField>
+      </div>
       {create.error && (
         <p className="form-error" role="alert">
           {errorText(create.error)}
         </p>
       )}
-      <button
-        type="button"
-        className="button-main"
-        disabled={!name.trim() || !locationId || create.isPending}
-        onClick={() =>
-          create.mutate(
-            { name: name.trim(), kind, medium, location_id: locationId },
-            {
-              onSuccess: () => {
-                onDone();
-                toast.show(strings.propagation.saveVessel);
-              },
-            },
-          )
-        }
-      >
-        {strings.propagation.saveVessel}
-      </button>
-    </>
+    </Sheet>
   );
 }

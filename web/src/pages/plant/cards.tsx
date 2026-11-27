@@ -36,12 +36,14 @@ export function OpenIssue({
   const toast = useToast();
   return (
     <div className="alert-card">
-      <b>{issue.name}</b>
-      <span className="muted small">
-        {[strings.plant.since(relTime(issue.started_at)), strings.plant.treatments(issue.treatments.length)].join(
-          " · ",
-        )}
-      </span>
+      <div className="alert-body">
+        <b>{issue.name}</b>
+        <span className="muted small">
+          {[strings.plant.since(relTime(issue.started_at)), strings.plant.treatments(issue.treatments.length)].join(
+            " · ",
+          )}
+        </span>
+      </div>
       <div className="alert-actions">
         <button type="button" className="button-soft" onClick={onTreat}>
           {strings.plant.treatment}
@@ -182,25 +184,27 @@ export function HistoryCard({
   const [filter, setFilter] = useState<TimelineFilter>("all");
   const shown = events.filter(TIMELINE_FILTERS[filter]);
   return (
-    <section className="kit-card card-section history-card" aria-label={strings.plant.history}>
+    <section className="stack-tight" aria-label={strings.plant.history}>
       <div className="section-h">
         <h2>{strings.plant.history}</h2>
         {events.length > 8 && <Link to={`/plants/${plantId}/history`}>{strings.plant.seeAll(events.length)}</Link>}
       </div>
-      <div className="filter-chips" role="group" aria-label={strings.history.title}>
-        {HISTORY_CHIPS.map((f) => (
-          <button
-            key={f}
-            type="button"
-            className="chip-button"
-            aria-pressed={f === filter}
-            onClick={() => setFilter(f)}
-          >
-            {strings.history.filters[f]}
-          </button>
-        ))}
+      <div className="kit-card card-section history-card">
+        <div className="filter-chips" role="group" aria-label={strings.history.title}>
+          {HISTORY_CHIPS.map((f) => (
+            <button
+              key={f}
+              type="button"
+              className="chip-button"
+              aria-pressed={f === filter}
+              onClick={() => setFilter(f)}
+            >
+              {strings.history.filters[f]}
+            </button>
+          ))}
+        </div>
+        <TimelineList events={shown.slice(0, 8)} onOpen={onOpen} plant />
       </div>
-      <TimelineList events={shown.slice(0, 8)} onOpen={onOpen} plant />
     </section>
   );
 }

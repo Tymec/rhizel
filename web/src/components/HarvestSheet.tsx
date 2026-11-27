@@ -13,14 +13,21 @@ type Props = { open: boolean; plantId: string; plantName: string; onClose: () =>
 
 /** Total weight + count, or each fruit weighed one by one (UI design §6.3). */
 export function HarvestSheet({ open, plantId, plantName, onClose, edit }: Props) {
-  return (
-    <Sheet open={open} title={strings.harvest.title} sub={plantName} onClose={onClose}>
-      {open && <HarvestForm plantId={plantId} onDone={onClose} edit={edit} />}
-    </Sheet>
-  );
+  if (!open) return null;
+  return <HarvestDialog plantId={plantId} plantName={plantName} onDone={onClose} edit={edit} />;
 }
 
-function HarvestForm({ plantId, onDone, edit }: { plantId: string; onDone: () => void; edit?: Harvest }) {
+function HarvestDialog({
+  plantId,
+  plantName,
+  onDone,
+  edit,
+}: {
+  plantId: string;
+  plantName: string;
+  onDone: () => void;
+  edit?: Harvest;
+}) {
   const add = useAddHarvest(plantId);
   const patch = usePatchHarvest(plantId, edit?.id ?? "");
   const toast = useToast();
@@ -73,8 +80,24 @@ function HarvestForm({ plantId, onDone, edit }: { plantId: string; onDone: () =>
     }
   };
 
+  const footer = (
+    <div className="sheet-foot-split">
+      <button type="button" className="link-button" onClick={() => setEach(!each)}>
+        {each ? strings.harvest.weighTotal : strings.harvest.weighEach}
+      </button>
+      <button
+        type="button"
+        className="button-main"
+        disabled={saving || valueBad || (each ? fruits.length === 0 : grams <= 0)}
+        onClick={save}
+      >
+        {each ? strings.harvest.saveFruits(fruits.length, total) : strings.harvest.save}
+      </button>
+    </div>
+  );
+
   return (
-    <>
+    <Sheet open title={strings.harvest.title} sub={plantName} onClose={onDone} footer={footer}>
       {each ? (
         <>
           <Stepper
@@ -108,12 +131,9 @@ function HarvestForm({ plantId, onDone, edit }: { plantId: string; onDone: () =>
               ))}
             </div>
           </div>
-          <button type="button" className="link-button" onClick={() => setEach(false)}>
-            {strings.harvest.weighTotal}
-          </button>
         </>
       ) : (
-        <>
+        <div className="stepper-grid">
           <Stepper
             id="grams"
             label={strings.harvest.weight}
@@ -134,10 +154,7 @@ function HarvestForm({ plantId, onDone, edit }: { plantId: string; onDone: () =>
             min={0}
             max={500}
           />
-          <button type="button" className="link-button" onClick={() => setEach(true)}>
-            {strings.harvest.weighEach}
-          </button>
-        </>
+        </div>
       )}
       {edit && (
         <HarvestValue
@@ -154,15 +171,7 @@ function HarvestForm({ plantId, onDone, edit }: { plantId: string; onDone: () =>
           {error}
         </p>
       )}
-      <button
-        type="button"
-        className="button-main"
-        disabled={saving || valueBad || (each ? fruits.length === 0 : grams <= 0)}
-        onClick={save}
-      >
-        {each ? strings.harvest.saveFruits(fruits.length, total) : strings.harvest.save}
-      </button>
-    </>
+    </Sheet>
   );
 }
 

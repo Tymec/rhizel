@@ -18,7 +18,7 @@ import { useSingleFlight } from "../api/singleFlight";
 import { TextArea } from "../components/fields";
 import { UsageSheet, usageOf } from "../components/gear/UsageSheet";
 import { HarvestSheet } from "../components/HarvestSheet";
-import { Card, EmptyState, PageTitle, TopBar } from "../components/kit";
+import { Card, EmptyState, TopBar } from "../components/kit";
 import { errorText } from "../components/SaveForm";
 import { Sheet } from "../components/Sheet";
 import { Skeleton } from "../components/Skeleton";
@@ -50,13 +50,22 @@ export function History() {
   }
 
   return (
-    <section className="page stack">
+    <section className="page page-narrow stack">
       <TopBar
         backTo={`/plants/${id}`}
         backLabel={plant.data?.name ?? strings.pages.plants}
         title={strings.history.title}
       />
-      <PageTitle title={strings.history.title} aside={String(shown.length)} />
+      <header className="page-head">
+        <div className="page-head-main">
+          <h1>{strings.history.title}</h1>
+          <p className="muted">
+            {[plant.data?.name, `${shown.length} ${shown.length === 1 ? "entry" : "entries"}`]
+              .filter(Boolean)
+              .join(" · ")}
+          </p>
+        </div>
+      </header>
       <div className="filter-chips" role="group" aria-label={strings.history.title}>
         {(Object.keys(TIMELINE_FILTERS) as TimelineFilter[]).map((f) => (
           <button
@@ -193,6 +202,9 @@ export function EntrySheet({
       {event && editing === "journal" && <JournalEdit plantId={plantId} event={event} onDone={close} />}
       {event && editing === null && (
         <>
+          {event.kind === "journal" && typeof (event.data as { text?: unknown }).text === "string" && (
+            <p className="entry-full-text">{(event.data as { text: string }).text}</p>
+          )}
           {fruits && fruits.length > 0 && (
             <div>
               <div className="field-label">

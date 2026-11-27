@@ -4,18 +4,20 @@ import { Link, useSearchParams } from "react-router";
 import { type CareSummary, useCareSummary } from "../api/careQueries";
 import { useCreateLocation, useLocations, usePlants, useSpeciesIcons, useSystems, useVessels } from "../api/queries";
 import { useSingleFlight } from "../api/singleFlight";
+import { PhoneSettingsLink } from "../components/BottomNav";
 import { kindLabel, useToday } from "../components/care/careWords";
 import { TextField } from "../components/fields";
 import { ProductForm } from "../components/gear/ProductForm";
 import { Icon } from "../components/icons";
-import { Panel, Segmented } from "../components/kit";
+import { EmptyBox, Panel, Segmented } from "../components/kit";
 import { LidMap, occupantsBySite } from "../components/LidMap";
 import { PlantIcon } from "../components/PlantIcon";
 import { errorText } from "../components/SaveForm";
-import { Sheet } from "../components/Sheet";
+import { Sheet, SheetFooter } from "../components/Sheet";
 import { Skeleton } from "../components/Skeleton";
 import { strings } from "../strings";
 import { useWide } from "../useWide";
+import { VESSEL_ICON } from "./Propagation";
 import { ShelfSummary, ShelfTab } from "./ShelfTab";
 
 type Sum = CareSummary[string] | undefined;
@@ -63,11 +65,21 @@ function PlaceCard({
     <Link to={`/systems/${s.id}`} className="place-card">
       <span className="place-card-pic">
         {soil ? (
-          <span className="place-card-icons">
-            {here.slice(0, 4).map((p) => (
-              <PlantIcon key={p.id} icon={iconOf(p.species.id)} photoUrl={p.photo_thumb} label={p.name} />
-            ))}
-          </span>
+          here.length === 0 ? (
+            <span className="place-card-pic-empty">
+              <Icon name="pot" size={28} />
+            </span>
+          ) : here.length === 1 ? (
+            <span className="place-card-icons-one">
+              <PlantIcon icon={iconOf(here[0]!.species.id)} photoUrl={here[0]!.photo_thumb} label={here[0]!.name} />
+            </span>
+          ) : (
+            <span className="place-card-icons">
+              {here.slice(0, 4).map((p) => (
+                <PlantIcon key={p.id} icon={iconOf(p.species.id)} photoUrl={p.photo_thumb} label={p.name} />
+              ))}
+            </span>
+          )
         ) : (
           <LidMap layout={s.layout} keys={active} occupants={occupants} size="mini" />
         )}
@@ -113,11 +125,21 @@ function VesselCard({
   return (
     <Link to={`/vessels/${v.id}`} className="place-card">
       <span className="place-card-pic">
-        <span className="place-card-icons">
-          {here.slice(0, 4).map((p) => (
-            <PlantIcon key={p.id} icon={iconOf(p.species.id)} photoUrl={p.photo_thumb} label={p.name} />
-          ))}
-        </span>
+        {here.length === 0 ? (
+          <span className="place-card-pic-empty">
+            <Icon name={VESSEL_ICON[v.kind]} size={28} />
+          </span>
+        ) : here.length === 1 ? (
+          <span className="place-card-icons-one">
+            <PlantIcon icon={iconOf(here[0]!.species.id)} photoUrl={here[0]!.photo_thumb} label={here[0]!.name} />
+          </span>
+        ) : (
+          <span className="place-card-icons">
+            {here.slice(0, 4).map((p) => (
+              <PlantIcon key={p.id} icon={iconOf(p.species.id)} photoUrl={p.photo_thumb} label={p.name} />
+            ))}
+          </span>
+        )}
       </span>
       <span className="place-card-text">
         <span className="place-card-name">
@@ -140,15 +162,17 @@ function AddRoomForm({ initial, error, onSave }: { initial: string; error: unkno
   const [name, setName] = useState(initial);
   return (
     <>
-      <TextField label={strings.places.roomName} value={name} onChange={setName} />
+      <TextField label={strings.places.roomName} required value={name} onChange={setName} />
       {error != null && (
         <p className="form-error" role="alert">
           {errorText(error)}
         </p>
       )}
-      <button type="button" className="button-main" disabled={!name.trim()} onClick={() => onSave(name.trim())}>
-        {strings.places.saveRoom}
-      </button>
+      <SheetFooter>
+        <button type="button" className="button-main" disabled={!name.trim()} onClick={() => onSave(name.trim())}>
+          {strings.places.saveRoom}
+        </button>
+      </SheetFooter>
     </>
   );
 }
@@ -209,14 +233,17 @@ export function Places() {
             {addLabel}
           </button>
         ) : (
-          <button
-            type="button"
-            className="square-button"
-            aria-label={addLabel}
-            onClick={() => (shelf ? setAddingProduct(true) : setAdding(true))}
-          >
-            <Icon name="plus" size={20} />
-          </button>
+          <div className="today-head-actions">
+            <button
+              type="button"
+              className="square-button"
+              aria-label={addLabel}
+              onClick={() => (shelf ? setAddingProduct(true) : setAdding(true))}
+            >
+              <Icon name="plus" size={20} />
+            </button>
+            <PhoneSettingsLink />
+          </div>
         )}
       </header>
       <Segmented
@@ -233,7 +260,7 @@ export function Places() {
         <>
           {locations.error && <p className="form-error">{errorText(locations.error)}</p>}
           {!locations.data && !locations.error && <Skeleton kind="cards" rows={3} />}
-          {locations.data?.length === 0 && <p className="muted">{strings.places.noRooms}</p>}
+          {locations.data?.length === 0 && <EmptyBox text={strings.places.noRooms} />}
           <div className="stack stagger">
             {rooms.map((l, i) => {
               const sys = liveSystems.filter((s) => s.location_id === l.id);
@@ -299,7 +326,17 @@ export function Places() {
         </>
       )}
       <Sheet open={addingProduct} title={strings.gear.form.addTitle} onClose={() => setAddingProduct(false)}>
-        {addingProduct && <ProductForm onDone={() => setAddingProduct(false)} />}
+        {addingProduct && (
+          <ProductForm
+            onDone={() => setAddingProduct(false)}
+            renderLayout={(body, footer) => (
+              <>
+                {body}
+                <SheetFooter>{footer}</SheetFooter>
+              </>
+            )}
+          />
+        )}
       </Sheet>
       <Sheet
         open={adding}

@@ -40,16 +40,40 @@
   max-height: 50dvh;
   overflow-y: auto;
 }
+.search-input-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.search-input-wrap > svg {
+  position: absolute;
+  left: 14px;
+  color: var(--muted);
+  pointer-events: none;
+}
+.search-input-wrap .search-input {
+  padding-left: 42px;
+  min-height: 46px;
+  font-size: 15px;
+}
 .search-group {
   display: grid;
   gap: 2px;
 }
 .search-hit {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 12px;
+  border-radius: 11px;
+  cursor: pointer;
+  transition: background-color 100ms var(--ease);
+}
+.search-hit-main {
   display: grid;
   gap: 1px;
-  padding: 8px 12px;
-  border-radius: 12px;
-  cursor: pointer;
+  min-width: 0;
 }
 .search-hit[aria-selected="true"] {
   background: var(--soft);
@@ -57,11 +81,22 @@
 .search-hit[aria-selected="true"] b {
   color: var(--accent);
 }
-
-/* The Move dialog's actions stay in view however tall the lid map is. */
-.dialog .sheet-foot {
-  position: sticky;
-  bottom: -22px;
-  z-index: 1;
-  background: var(--surface);
+.search-foot {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding-top: 10px;
+  border-top: 1px solid var(--edge);
+  color: var(--muted);
+  font-size: 12px;
+}
+.search-foot kbd {
+  font: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: var(--surface-2);
+  border: 1px solid var(--edge);
+  margin-right: 4px;
 }

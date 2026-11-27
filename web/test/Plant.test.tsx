@@ -109,7 +109,7 @@ describe("Plant page", () => {
       reply: { plant: P, emptied_vessel: null },
       fill: async (u: ReturnType<typeof userEvent.setup>) =>
         u.click(await screen.findByRole("radio", { name: "Row 2 · spot 3, free" })),
-      save: strings.picker.moveTo("Row 2 · spot 3"),
+      save: strings.picker.moveHere,
     },
   ])("double tap saves the $name once", async ({ tile, post, reply, fill, save }) => {
     const user = userEvent.setup();
@@ -117,7 +117,7 @@ describe("Plant page", () => {
     open();
     await user.click(await screen.findByRole("button", { name: tile }));
     await fill(user);
-    const button = screen.getByRole("button", { name: save });
+    const button = within(screen.getByRole("dialog")).getByRole("button", { name: save });
     fireEvent.click(button);
     fireEvent.click(button);
     await waitFor(() => expect(calls.filter((c) => c.method === "POST")).toHaveLength(1));
@@ -181,7 +181,7 @@ describe("Plant page", () => {
     open();
     await user.click(await screen.findByRole("button", { name: /Move/ }));
     await user.click(await screen.findByRole("radio", { name: "Row 2 · spot 3, free" }));
-    await user.click(screen.getByRole("button", { name: strings.picker.moveTo("Row 2 · spot 3") }));
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: strings.picker.moveHere }));
     await user.click(await screen.findByRole("button", { name: strings.plant.archive }));
     await waitFor(() => expect(calls.find((c) => c.method === "PATCH")?.body).toEqual({ status: "archived" }));
   });
@@ -191,10 +191,13 @@ describe("Plant page", () => {
     api();
     open();
     await user.click(await screen.findByRole("button", { name: /Move/ }));
-    expect(await screen.findByRole("button", { name: strings.picker.moveTo("Row 1 · spot 1") })).toBeDisabled();
     const dialog = await screen.findByRole("dialog");
+    const foot = dialog.querySelector(".sheet-foot") as HTMLElement;
+    expect(within(foot).getByRole("button", { name: strings.picker.moveHere })).toBeDisabled();
+    expect(within(foot).getByText("Row 1 · spot 1")).toBeInTheDocument();
     await user.click(await within(dialog).findByRole("radio", { name: "Row 2 · spot 3, free" }));
-    expect(within(dialog).getByRole("button", { name: strings.picker.moveTo("Row 2 · spot 3") })).toBeEnabled();
+    expect(within(foot).getByRole("button", { name: strings.picker.moveHere })).toBeEnabled();
+    expect(within(foot).getByText("Row 2 · spot 3")).toBeInTheDocument();
   });
 
   it("a refused move rolls back and keeps the picker open", async () => {
@@ -211,7 +214,7 @@ describe("Plant page", () => {
     await user.click(await screen.findByRole("button", { name: /Move/ }));
     const dialog = await screen.findByRole("dialog");
     await user.click(await within(dialog).findByRole("radio", { name: /Cube tray/ }));
-    await user.click(within(dialog).getByRole("button", { name: strings.picker.moveTo("Cube tray") }));
+    await user.click(within(dialog).getByRole("button", { name: strings.picker.moveHere }));
     // Optimistic: the place chip changes before the server answers…
     expect(await screen.findByText("Cube tray", { selector: ".chip-pill" })).toBeInTheDocument();
     release();
@@ -462,7 +465,7 @@ describe("Plant money card", () => {
     setWide(wide);
     api({ "GET /api/costs/scope": money, "GET /api/settings": { timezone: "UTC", currency: "PLN" } });
     open();
-    const name = wide ? strings.costs.money.moneySoFar : strings.costs.money.soFar;
+    const name = strings.costs.money.moneySoFar;
     const card = await screen.findByRole("region", { name });
     expect(plainText(card.textContent)).toContain("16,33 zł");
     expect(within(card).getByText("Behind on rent · 44 %")).toBeInTheDocument();
@@ -494,7 +497,7 @@ describe("Plant money card", () => {
       },
     });
     open();
-    await screen.findByRole("region", { name: wide ? strings.costs.money.moneySoFar : strings.costs.money.soFar });
+    await screen.findByRole("region", { name: strings.costs.money.moneySoFar });
     const regions = await screen.findAllByRole("region", { name: strings.plant.harvests });
     expect(regions).toHaveLength(1);
     const card = regions[0]!;

@@ -30,7 +30,7 @@ export function AttachForm({
         <p className="muted">{N.noSystems}</p>
       ) : (
         <fieldset className="kit-card node-systems">
-          <legend className="field-label">{N.system}</legend>
+          <legend className="field-label field-req">{N.system}</legend>
           {active.map((s) => {
             const why = cannotTake(node, s);
             return (

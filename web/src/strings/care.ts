@@ -2,11 +2,12 @@ import { CARE_KIND_WORDS } from "@rhizel/shared";
 
 export const care = {
   care: {
+    title: "Care",
     noReminder: "no reminder",
     every: (n: number) => `every ${n} d`,
     everyLearned: (n: number) => `every ~${n} d (learned)`,
     never: "not done yet",
-    save: (kind: string) => `Save ${kind.toLowerCase()}`,
+    save: (_kind: string) => "Save",
     toast: (kind: string, place: string) => `${kind} · ${place}`,
     litres: "Litres",
     ph: "pH",
@@ -82,7 +83,7 @@ export const care = {
     showAll: (n: number) => `Show all ${n}`,
     showLess: "Show less",
     photos: "Photos",
-    addPhoto: "Add photo",
+    addPhoto: "Photo",
   },
   plantCare: { title: "Care" },
   /** Care kinds in plain words (UI design §4). */

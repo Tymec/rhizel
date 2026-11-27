@@ -10,6 +10,7 @@ import {
   type SpeciesStage,
   smallUnit,
 } from "@rhizel/shared";
+import type { ReactNode } from "react";
 import { useCreateProduct, usePatchProduct } from "../../api/gearQueries";
 import { strings } from "../../strings";
 import { ItsPrice, type PricePick, pickOk, typedMinor } from "../costs/ItsPrice";
@@ -96,7 +97,15 @@ function Chips<T extends string>({
 }
 
 /** Add or edit a product: what it is, how big the container is, and (optionally) how much to use per litre. */
-export function ProductForm({ product, onDone }: { product?: ProductView; onDone: (p: ProductView) => void }) {
+export function ProductForm({
+  product,
+  onDone,
+  renderLayout,
+}: {
+  product?: ProductView;
+  onDone: (p: ProductView) => void;
+  renderLayout?: (body: ReactNode, actions: ReactNode) => ReactNode;
+}) {
   const create = useCreateProduct();
   const patch = usePatchProduct(product?.id ?? "");
   const initial = fromProduct(product);
@@ -104,6 +113,7 @@ export function ProductForm({ product, onDone }: { product?: ProductView; onDone
     <SaveForm
       initial={initial}
       submitLabel={S.form.save}
+      renderLayout={renderLayout}
       canSubmit={(v) => valid(v) && pickOk(v.pick, v.typed)}
       onSaved={(p) => onDone(p as ProductView)}
       onSave={(v) => {
@@ -147,30 +157,48 @@ export function ProductForm({ product, onDone }: { product?: ProductView; onDone
         const free = SPECIES_STAGES.filter((s) => v.byStage[s] === undefined);
         return (
           <>
-            <TextField label={S.form.name} value={v.name} onChange={(name) => set({ ...v, name })} />
+            <TextField label={S.form.name} required value={v.name} onChange={(name) => set({ ...v, name })} />
             <Chips
               label={S.form.role}
               value={v.role}
               options={PRODUCT_ROLES.map((r) => ({ value: r, label: S.role[r] }))}
               onChange={(role) => set({ ...v, role })}
             />
-            <NumberField label={S.form.size} decimal value={v.size} onChange={(size) => set({ ...v, size })} />
-            <Chips
-              label={S.form.unit}
-              value={v.unit}
-              options={PRODUCT_UNITS.map((u) => ({ value: u, label: S.units[u] }))}
-              onChange={(unit) => set({ ...v, unit })}
-            />
+            <div className="gear-size-unit">
+              <NumberField
+                label={S.form.size}
+                required
+                decimal
+                value={v.size}
+                onChange={(size) => set({ ...v, size })}
+              />
+              <Chips
+                label={S.form.unit}
+                value={v.unit}
+                options={PRODUCT_UNITS.map((u) => ({ value: u, label: S.units[u] }))}
+                onChange={(unit) => set({ ...v, unit })}
+              />
+            </div>
             {small !== "pcs" && (
               <>
-                <NumberField
-                  label={S.form.perLitre(small)}
-                  hint={S.form.doseOptional}
-                  decimal
-                  value={v.dose}
-                  onChange={(dose) => set({ ...v, dose })}
-                />
-                {v.stagesOpen ? (
+                <div className="gear-dose-row">
+                  <NumberField
+                    label={S.form.perLitre(small)}
+                    decimal
+                    value={v.dose}
+                    onChange={(dose) => set({ ...v, dose })}
+                  />
+                  {!v.stagesOpen && (
+                    <button
+                      type="button"
+                      className="link-button gear-stage-toggle"
+                      onClick={() => set({ ...v, stagesOpen: true })}
+                    >
+                      {S.form.stageDose}
+                    </button>
+                  )}
+                </div>
+                {v.stagesOpen && (
                   <div className="field">
                     <span className="field-label">{S.form.stageDose}</span>
                     {SPECIES_STAGES.filter((s) => v.byStage[s] !== undefined).map((s) => (
@@ -208,22 +236,20 @@ export function ProductForm({ product, onDone }: { product?: ProductView; onDone
                       </SelectField>
                     )}
                   </div>
-                ) : (
-                  <button type="button" className="link-button" onClick={() => set({ ...v, stagesOpen: true })}>
-                    {S.form.stageDose}
-                  </button>
                 )}
               </>
             )}
             <TextArea label={S.form.notes} value={v.notes} onChange={(notes) => set({ ...v, notes })} />
             {!product && (
-              <ItsPrice
-                lines={[]}
-                pick={v.pick}
-                typed={v.typed}
-                onPick={(pick) => set({ ...v, pick })}
-                onTyped={(typed) => set({ ...v, typed })}
-              />
+              <div className="gear-new-price">
+                <ItsPrice
+                  lines={[]}
+                  pick={v.pick}
+                  typed={v.typed}
+                  onPick={(pick) => set({ ...v, pick })}
+                  onTyped={(typed) => set({ ...v, typed })}
+                />
+              </div>
             )}
           </>
         );

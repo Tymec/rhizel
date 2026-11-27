@@ -96,36 +96,57 @@ export function HarvestCard({
   const n = harvestNumbers(data, endedAt);
   const newRecord = data.harvests.some((h) => h.record && isToday(h.time));
   return (
-    <section className={compact ? "kit-card card-section stack-tight" : "stack-tight"} aria-labelledby={id}>
+    <section className="stack-tight" aria-labelledby={id}>
       <div className="section-h">
         <h2 id={id}>{strings.plant.harvests}</h2>
         {compact && <span className="muted small">{strings.plant.lastWeeks}</span>}
       </div>
-      <HarvestBars data={data} endedAt={endedAt} />
-      <Card pad className={compact ? "card-flat" : ""}>
-        {!compact && (
-          <div className="stat-row">
-            <Stat value={g(n.total)} label={strings.plant.total} />
-            <Stat value={g(n.perWeek)} label={strings.plant.perWeek} />
-            <Stat value={g(n.best)} label={strings.plant.bestWeek} />
-          </div>
-        )}
-        {s.biggest_fruit_g !== null && (
-          <div className={compact ? "stat-row" : "stat-row records"}>
-            <Stat
-              value={g(s.biggest_fruit_g)}
-              label={strings.plant.biggest}
-              extra={newRecord ? <Badge tone="ok">{strings.plant.newBadge}</Badge> : null}
-            />
-            <Stat value={g(s.smallest_fruit_g ?? 0)} label={strings.plant.smallest} />
-            <Stat
-              value={g(s.average_fruit_g ?? 0)}
-              label={strings.plant.averageOf(data.harvests.reduce((a, h) => a + (h.fruits_g?.length ?? 0), 0))}
-            />
-          </div>
-        )}
-        {values && <HarvestValues plantId={plantId} species={species} />}
-      </Card>
+      {compact ? (
+        <div className="kit-card card-section stack-tight">
+          <HarvestBars data={data} endedAt={endedAt} />
+          {s.biggest_fruit_g !== null && (
+            <div className="stat-row">
+              <Stat
+                value={g(s.biggest_fruit_g)}
+                label={strings.plant.biggest}
+                extra={newRecord ? <Badge tone="ok">{strings.plant.newBadge}</Badge> : null}
+              />
+              <Stat value={g(s.smallest_fruit_g ?? 0)} label={strings.plant.smallest} />
+              <Stat
+                value={g(s.average_fruit_g ?? 0)}
+                label={strings.plant.averageOf(data.harvests.reduce((a, h) => a + (h.fruits_g?.length ?? 0), 0))}
+              />
+            </div>
+          )}
+          {values && <HarvestValues plantId={plantId} species={species} />}
+        </div>
+      ) : (
+        <>
+          <HarvestBars data={data} endedAt={endedAt} />
+          <Card pad>
+            <div className="stat-row">
+              <Stat value={g(n.total)} label={strings.plant.total} />
+              <Stat value={g(n.perWeek)} label={strings.plant.perWeek} />
+              <Stat value={g(n.best)} label={strings.plant.bestWeek} />
+            </div>
+            {s.biggest_fruit_g !== null && (
+              <div className="stat-row records">
+                <Stat
+                  value={g(s.biggest_fruit_g)}
+                  label={strings.plant.biggest}
+                  extra={newRecord ? <Badge tone="ok">{strings.plant.newBadge}</Badge> : null}
+                />
+                <Stat value={g(s.smallest_fruit_g ?? 0)} label={strings.plant.smallest} />
+                <Stat
+                  value={g(s.average_fruit_g ?? 0)}
+                  label={strings.plant.averageOf(data.harvests.reduce((a, h) => a + (h.fruits_g?.length ?? 0), 0))}
+                />
+              </div>
+            )}
+            {values && <HarvestValues plantId={plantId} species={species} />}
+          </Card>
+        </>
+      )}
     </section>
   );
 }

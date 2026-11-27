@@ -1,9 +1,10 @@
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useId, useState } from "react";
 import { useUploadPhoto } from "../api/plantQueries";
 import { useSingleFlight } from "../api/singleFlight";
 import { strings } from "../strings";
 import { Icon } from "./icons";
 import { errorText } from "./SaveForm";
+import { Sheet } from "./Sheet";
 
 /**
  * Take a photo with the camera or pick one from the gallery, see it, add a caption, upload.
@@ -13,11 +14,14 @@ export function PhotoInput({
   ownerType,
   ownerId,
   onDone,
+  renderLayout,
 }: {
   ownerType: string;
   ownerId: string;
   onDone?: () => void;
+  renderLayout?: (body: ReactNode, actions: ReactNode) => ReactNode;
 }) {
+  const formId = useId();
   const upload = useSingleFlight(useUploadPhoto());
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
@@ -36,8 +40,20 @@ export function PhotoInput({
     e.target.value = ""; // the same photo can be picked again
   };
 
-  return (
+  const submitButton = (
+    <button
+      type="submit"
+      form={renderLayout ? formId : undefined}
+      className="button-main"
+      disabled={!file || upload.isPending}
+    >
+      {upload.isPending ? strings.photo.uploading : strings.photo.upload}
+    </button>
+  );
+
+  const body = (
     <form
+      id={renderLayout ? formId : undefined}
       className="form"
       onSubmit={(e) => {
         e.preventDefault();
@@ -66,9 +82,41 @@ export function PhotoInput({
           {errorText(upload.error)}
         </p>
       )}
-      <button type="submit" className="button-main" disabled={!file || upload.isPending}>
-        {upload.isPending ? strings.photo.uploading : strings.photo.upload}
-      </button>
+      {!renderLayout && submitButton}
     </form>
+  );
+
+  if (renderLayout) return renderLayout(body, submitButton);
+  return body;
+}
+
+/** Standard photo upload dialog with a pinned full-bleed footer (UI design §12.2). */
+export function PhotoSheet({
+  open,
+  sub,
+  ownerType,
+  ownerId,
+  onClose,
+  onDone,
+}: {
+  open: boolean;
+  sub?: string;
+  ownerType: string;
+  ownerId: string;
+  onClose: () => void;
+  onDone?: () => void;
+}) {
+  if (!open) return null;
+  return (
+    <PhotoInput
+      ownerType={ownerType}
+      ownerId={ownerId}
+      onDone={onDone ?? onClose}
+      renderLayout={(body, footer) => (
+        <Sheet open title={strings.photo.title} sub={sub} onClose={onClose} footer={footer}>
+          {body}
+        </Sheet>
+      )}
+    />
   );
 }

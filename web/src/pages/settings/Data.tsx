@@ -70,8 +70,12 @@ export function Data() {
       {b.empty && <RestoreCard status={b} tz={tz} onRestored={setReport} />}
       <h2 className="settings-group-title">{D.backups}</h2>
       <BackupsCard status={b} tz={tz} />
-      <BackupActions />
-      {!b.empty && b.files.length > 0 && <FileList files={b.files} tz={tz} />}
+      {!b.empty && b.files.length > 0 && (
+        <>
+          <h2 className="settings-group-title">{D.savedBackups}</h2>
+          <FileList files={b.files} tz={tz} />
+        </>
+      )}
       {!b.empty && <small className="muted small">{D.onlyEmpty}</small>}
       <h2 className="settings-group-title">{D.export}</h2>
       <Export />
@@ -93,6 +97,7 @@ function StatusRow({ status, tz }: { status: BackupStatus; tz: string }) {
         <span className="kit-row-title">{title}</span>
         {sub && <span className="kit-row-sub">{sub}</span>}
       </span>
+      <BackupActions />
     </div>
   );
 }
@@ -109,27 +114,37 @@ function BackupsCard({ status, tz }: { status: BackupStatus; tz: string }) {
   return (
     <section aria-label={D.backups} className="kit-card">
       <StatusRow status={status} tz={tz} />
-      <div className="notify-line">
-        <b className="notify-line-label">{D.dailyAt}</b>
-        {time !== null && <TimeField label={D.dailyAt} value={time} onSave={(v) => patch({ backup_time: v })} />}
-        <Switch
-          label={D.daily}
-          on={time !== null}
-          disabled={!s}
-          onChange={(on) => patch({ backup_time: on ? SETTINGS_DEFAULTS.backup_time : null })}
-        />
+      <div className="notify-line notify-line-compact">
+        <div className="notify-line-head">
+          <b className="notify-line-label">{D.dailyAt}</b>
+          <Switch
+            label={D.daily}
+            on={time !== null}
+            disabled={!s}
+            onChange={(on) => patch({ backup_time: on ? SETTINGS_DEFAULTS.backup_time : null })}
+          />
+        </div>
+        {time !== null && (
+          <div className="notify-line-ctrl">
+            <TimeField label={D.dailyAt} value={time} onSave={(v) => patch({ backup_time: v })} />
+          </div>
+        )}
       </div>
-      <div className="notify-line">
-        <b className="notify-line-label">{D.keep}</b>
-        <MiniStepper
-          label={D.keep}
-          value={keep}
-          min={1}
-          max={90}
-          format={D.keepN}
-          disabled={!s}
-          onChange={(v) => patch({ backup_keep: v })}
-        />
+      <div className="notify-line notify-line-compact">
+        <div className="notify-line-head">
+          <b className="notify-line-label">{D.keep}</b>
+        </div>
+        <div className="notify-line-ctrl">
+          <MiniStepper
+            label={D.keep}
+            value={keep}
+            min={1}
+            max={90}
+            format={D.keepN}
+            disabled={!s}
+            onChange={(v) => patch({ backup_keep: v })}
+          />
+        </div>
       </div>
       <div className="kit-row">
         <span className="kit-row-main">

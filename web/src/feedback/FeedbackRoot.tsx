@@ -5,6 +5,7 @@ import { capture } from "./capture";
 import { startConsoleLog } from "./consoleLog";
 import { FeedbackSheet } from "./FeedbackSheet";
 import { FeedbackIcon } from "./icons";
+import { useFeedbackTriggers } from "./useShake";
 import "./feedback.css";
 
 const F = strings.feedback;
@@ -35,8 +36,6 @@ export function FeedbackRoot() {
     button.current?.focus();
   }, [open]);
 
-  if (!on) return null;
-
   async function take() {
     if (busy.current) return;
     busy.current = true;
@@ -50,6 +49,10 @@ export function FeedbackRoot() {
       setTaking(false);
     }
   }
+
+  useFeedbackTriggers(on && !open, () => void take());
+
+  if (!on) return null;
 
   if (open)
     return (

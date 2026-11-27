@@ -1,6 +1,6 @@
 import { type CareData, type CareKind, smallUnit } from "@rhizel/shared";
 import { useState } from "react";
-import { type Scope, useCareLog, useLatestReadings } from "../../api/careQueries";
+import { type Scope, useCareLog, useLatestReadings, useSystemTargets } from "../../api/careQueries";
 import { useProducts } from "../../api/gearQueries";
 import { useSystem } from "../../api/queries";
 import { strings } from "../../strings";
@@ -34,19 +34,17 @@ type Props = {
 
 /** Logging sheet for kinds with values (UI design §5): big steppers, pre-filled, one primary button. */
 export function CareSheet({ open, scope, kind, place, text, prefill, onClose, onSubmit }: Props) {
+  if (!open) return null;
   return (
-    <Sheet open={open} title={kindLabel(kind, text)} sub={place} onClose={onClose}>
-      {open && (
-        <CareForm
-          scope={scope}
-          kind={kind}
-          label={kindLabel(kind, text)}
-          prefill={prefill}
-          onClose={onClose}
-          onSubmit={onSubmit}
-        />
-      )}
-    </Sheet>
+    <CareDialog
+      scope={scope}
+      kind={kind}
+      place={place}
+      label={kindLabel(kind, text)}
+      prefill={prefill}
+      onClose={onClose}
+      onSubmit={onSubmit}
+    />
   );
 }
 
@@ -69,9 +67,10 @@ const METRIC: Record<
   water_c: { step: 0.5, min: 5, max: 35, fallback: 20, decimals: 1, unit: "°C" },
 };
 
-function CareForm({
+function CareDialog({
   scope,
   kind,
+  place,
   label,
   prefill,
   onClose,
@@ -79,6 +78,7 @@ function CareForm({
 }: {
   scope: Scope;
   kind: CareKind;
+  place: string;
   label: string;
   prefill?: Props["prefill"];
   onClose: () => void;
@@ -93,6 +93,15 @@ function CareForm({
   // A nutrient change refills the whole reservoir.
   const sys = useSystem(scope.id, kind === "reservoir_change" && scope.type === "system");
   const reservoirL = sys.data?.reservoir?.volume_l ?? sys.data?.container?.volume_l ?? undefined;
+  const targets = useSystemTargets(
+    scope.type === "system" && (kind === "reading" || kind === "reservoir_change") ? scope.id : "",
+  );
+  const targetHint = (m: Metric) => {
+    const r = targets.data?.[m];
+    if (!r) return undefined;
+    const unit = METRIC[m].unit ? ` ${METRIC[m].unit}` : "";
+    return `Target ${r[0]}–${r[1]}${unit}`;
+  };
 
   const [litres, setLitres] = useState<number | null>(null);
   const [values, setValues] = useState<Partial<Record<Metric, number>>>({});
@@ -216,11 +225,30 @@ function CareForm({
         max={METRIC[m].max}
         decimals={METRIC[m].decimals}
         unit={METRIC[m].unit}
+        hint={targetHint(m)}
       />
     );
+  const activeReadingMetrics = (
+    kind === "reading" ? (["ph", "ec", "water_c"] as const) : (["ph", "ec"] as const)
+  ).filter((m) => on[m]);
 
   return (
-    <>
+    <Sheet
+      open
+      title={label}
+      sub={place}
+      onClose={onClose}
+      footer={
+        <button
+          type="button"
+          className="button-main"
+          disabled={saving || (kind === "reading" && !on.ph && !on.ec && !on.water_c)}
+          onClick={save}
+        >
+          {strings.care.save(label)}
+        </button>
+      }
+    >
       {(kind === "top_up" || kind === "reservoir_change") && (
         <Stepper
           id="litres"
@@ -240,9 +268,11 @@ function CareForm({
           <div className="chips" role="group" aria-label={strings.care.alsoMeasured}>
             {(kind === "reading" ? (["ph", "ec", "water_c"] as const) : (["ph", "ec"] as const)).map(metricToggle)}
           </div>
-          {metricStepper("ph")}
-          {metricStepper("ec")}
-          {kind === "reading" && metricStepper("water_c")}
+          {activeReadingMetrics.length > 0 && (
+            <div className={activeReadingMetrics.length > 1 ? "stepper-grid" : undefined}>
+              {activeReadingMetrics.map((m) => metricStepper(m))}
+            </div>
+          )}
         </>
       )}
       {(kind === "ph_adjust" || kind === "ec_adjust") && (
@@ -281,26 +311,28 @@ function CareForm({
               quick={[0.5, 1, 5]}
             />
           )}
-          <Stepper
-            id="before"
-            label={adjustMetric === "ph" ? strings.care.phBefore : strings.care.ecBefore}
-            value={before ?? metricValue(adjustMetric)}
-            onChange={setBefore}
-            step={0.1}
-            min={METRIC[adjustMetric].min}
-            max={METRIC[adjustMetric].max}
-            decimals={1}
-          />
-          <Stepper
-            id="after"
-            label={adjustMetric === "ph" ? strings.care.phAfter : strings.care.ecAfter}
-            value={after ?? metricValue(adjustMetric)}
-            onChange={setAfter}
-            step={0.1}
-            min={METRIC[adjustMetric].min}
-            max={METRIC[adjustMetric].max}
-            decimals={1}
-          />
+          <div className="stepper-grid">
+            <Stepper
+              id="before"
+              label={adjustMetric === "ph" ? strings.care.phBefore : strings.care.ecBefore}
+              value={before ?? metricValue(adjustMetric)}
+              onChange={setBefore}
+              step={0.1}
+              min={METRIC[adjustMetric].min}
+              max={METRIC[adjustMetric].max}
+              decimals={1}
+            />
+            <Stepper
+              id="after"
+              label={adjustMetric === "ph" ? strings.care.phAfter : strings.care.ecAfter}
+              value={after ?? metricValue(adjustMetric)}
+              onChange={setAfter}
+              step={0.1}
+              min={METRIC[adjustMetric].min}
+              max={METRIC[adjustMetric].max}
+              decimals={1}
+            />
+          </div>
         </>
       )}
       {nutrient && (
@@ -311,14 +343,6 @@ function CareForm({
           {error}
         </p>
       )}
-      <button
-        type="button"
-        className="button-main"
-        disabled={saving || (kind === "reading" && !on.ph && !on.ec && !on.water_c)}
-        onClick={save}
-      >
-        {strings.care.save(label)}
-      </button>
-    </>
+    </Sheet>
   );
 }

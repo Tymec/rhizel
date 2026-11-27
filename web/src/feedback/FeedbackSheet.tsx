@@ -171,8 +171,8 @@ export function FeedbackSheet({ shot, captureError, onClose }: Props) {
   );
   const noteField = (
     <label className="fb-note">
-      <span className="fb-label">{F.note}</span>
-      <textarea rows={3} value={note} onChange={(e) => setNote(e.target.value)} />
+      <span className="fb-label field-req">{F.note}</span>
+      <textarea rows={3} value={note} aria-required="true" onChange={(e) => setNote(e.target.value)} />
     </label>
   );
   const alert = error && (

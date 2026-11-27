@@ -1,10 +1,11 @@
 import { type ReactNode, useId } from "react";
 
-type Base = { label: string; hint?: string };
+type Base = { label: string; hint?: string; required?: boolean };
 
 export function TextField({
   label,
   hint,
+  required,
   value,
   onChange,
   type = "text",
@@ -35,6 +36,7 @@ export function TextField({
       type={type}
       value={value}
       data-autofocus={focusFirst || undefined}
+      aria-required={required || undefined}
       aria-describedby={hint ? `${id}-hint` : undefined}
       aria-invalid={invalid || undefined}
       onChange={(e) => onChange(e.target.value)}
@@ -43,7 +45,9 @@ export function TextField({
   );
   return (
     <div className="field">
-      <label htmlFor={id}>{label}</label>
+      <label htmlFor={id} className={required ? "field-req" : undefined}>
+        {label}
+      </label>
       {unit ? (
         <div className="field-unit">
           {input}
@@ -78,6 +82,7 @@ export function NumberField(
 export function SelectField({
   label,
   hint,
+  required,
   value,
   onChange,
   children,
@@ -91,8 +96,16 @@ export function SelectField({
   const id = useId();
   return (
     <div className="field">
-      <label htmlFor={id}>{label}</label>
-      <select id={id} value={value} disabled={disabled} onChange={(e) => onChange(e.target.value)}>
+      <label htmlFor={id} className={required ? "field-req" : undefined}>
+        {label}
+      </label>
+      <select
+        id={id}
+        value={value}
+        disabled={disabled}
+        aria-required={required || undefined}
+        onChange={(e) => onChange(e.target.value)}
+      >
         {children}
       </select>
       {hint && <small className="muted">{hint}</small>}
@@ -100,12 +113,25 @@ export function SelectField({
   );
 }
 
-export function TextArea({ label, value, onChange }: Base & { value: string; onChange: (v: string) => void }) {
+export function TextArea({
+  label,
+  required,
+  value,
+  onChange,
+}: Base & { value: string; onChange: (v: string) => void }) {
   const id = useId();
   return (
     <div className="field">
-      <label htmlFor={id}>{label}</label>
-      <textarea id={id} rows={3} value={value} onChange={(e) => onChange(e.target.value)} />
+      <label htmlFor={id} className={required ? "field-req" : undefined}>
+        {label}
+      </label>
+      <textarea
+        id={id}
+        rows={3}
+        value={value}
+        aria-required={required || undefined}
+        onChange={(e) => onChange(e.target.value)}
+      />
     </div>
   );
 }

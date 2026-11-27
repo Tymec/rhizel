@@ -4,7 +4,8 @@ import { useNavigate, useParams } from "react-router";
 import { useSettings } from "../api/careQueries";
 import { useClearBad, useDetachNode, useNode, useRemoveNode, useUpdateNode } from "../api/nodeQueries";
 import { TextField } from "../components/fields";
-import { PageTitle, TopBar } from "../components/kit";
+import { Icon } from "../components/icons";
+import { Badge, TopBar } from "../components/kit";
 import { AddNodeSheet } from "../components/nodes/AddNodeSheet";
 import { AttachSheet } from "../components/nodes/AttachSheet";
 import { LiveDot } from "../components/nodes/NodeRow";
@@ -52,19 +53,19 @@ function NodeBody({ id }: { id: string }) {
   const wide = useWide();
   return (
     <section className="page page-narrow stack node-page">
-      {!wide && <TopBar backTo="/settings/nodes" backLabel={N.title} />}
+      <TopBar backTo="/settings/nodes" backLabel={N.title} title={node.data ? nodeName(node.data) : undefined} />
       {node.isPending ? (
         <Skeleton kind="rows" rows={4} />
       ) : node.isError ? (
         <p role="alert">{errorText(node.error)}</p>
       ) : (
-        <NodeDetail n={node.data} tz={tz} />
+        <NodeDetail n={node.data} tz={tz} wide={wide} />
       )}
     </section>
   );
 }
 
-function NodeDetail({ n, tz }: { n: NodeView; tz: string }) {
+function NodeDetail({ n, tz }: { n: NodeView; tz: string; wide?: boolean }) {
   const status = statusText(n, tz);
   const [sheet, setSheet] = useState<"attach" | "rename" | "remove" | "password" | null>(null);
   const detach = useDetachNode(n.id);
@@ -73,8 +74,15 @@ function NodeDetail({ n, tz }: { n: NodeView; tz: string }) {
   const next = clock(n.next_wake_at, tz);
   return (
     <>
-      <PageTitle title={nodeName(n)} />
-      <p className="muted small node-sub">{sub}</p>
+      <header className="page-head">
+        <div className="page-head-main">
+          <div className="species-head-title">
+            <h1>{nodeName(n)}</h1>
+            {n.simulated && <Badge tone="plain">{N.simulated}</Badge>}
+          </div>
+          <p className="muted small node-sub">{sub}</p>
+        </div>
+      </header>
 
       <div className="kit-card node-status">
         <div className="node-status-head">
@@ -155,10 +163,12 @@ function NodeDetail({ n, tz }: { n: NodeView; tz: string }) {
         <div className="kit-card">
           <button type="button" className="kit-row" onClick={() => setSheet("rename")}>
             <span className="kit-row-main kit-row-title">{N.rename}</span>
+            <Icon name="forward" size={16} className="kit-row-chevron" />
           </button>
           {!n.risky && (
             <button type="button" className="kit-row" onClick={() => setSheet("attach")}>
               <span className="kit-row-main kit-row-title">{n.system ? N.move : N.attach}</span>
+              <Icon name="forward" size={16} className="kit-row-chevron" />
             </button>
           )}
           {n.system && (
@@ -178,6 +188,7 @@ function NodeDetail({ n, tz }: { n: NodeView; tz: string }) {
           )}
           <button type="button" className="kit-row" onClick={() => setSheet("password")}>
             <span className="kit-row-main kit-row-title">{N.add.newPassword}</span>
+            <Icon name="forward" size={16} className="kit-row-chevron" />
           </button>
           <button type="button" className="kit-row danger-text" onClick={() => setSheet("remove")}>
             <span className="kit-row-main kit-row-title">{N.remove}</span>
@@ -245,7 +256,7 @@ function RenameSheet({ n, onClose }: { n: NodeView; onClose: () => void }) {
         </button>
       }
     >
-      <TextField label={N.name} value={name} onChange={setName} />
+      <TextField label={N.name} required value={name} onChange={setName} />
     </Sheet>
   );
 }
@@ -255,9 +266,12 @@ function RemoveSheet({ n, onClose }: { n: NodeView; onClose: () => void }) {
   const toast = useToast();
   const navigate = useNavigate();
   return (
-    <Sheet open title={N.remove} sub={nodeName(n)} onClose={onClose}>
-      <div className="stack">
-        <p className="muted">{N.removeHint}</p>
+    <Sheet
+      open
+      title={N.remove}
+      sub={nodeName(n)}
+      onClose={onClose}
+      footer={
         <button
           type="button"
           className="button-danger"
@@ -274,7 +288,9 @@ function RemoveSheet({ n, onClose }: { n: NodeView; onClose: () => void }) {
         >
           {N.removeConfirm}
         </button>
-      </div>
+      }
+    >
+      <p className="muted">{N.removeHint}</p>
     </Sheet>
   );
 }

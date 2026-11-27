@@ -126,7 +126,7 @@ describe("Wishlist tab", () => {
     await userEvent.click(screen.getByRole("button", { name: S.showGot(1) }));
     expect(await screen.findByText("Monstera")).toBeInTheDocument();
     expect(screen.getByText(S.got)).toBeInTheDocument();
-    expect(within(rowOf("Monstera")).getByText("Cutting · got 24 Nov · now a plant")).toBeInTheDocument();
+    expect(within(rowOf("Monstera")).getByText("Cutting · owned 24 Nov · now a plant")).toBeInTheDocument();
     await userEvent.click(rowOf("Monstera"));
     const dialog = screen.getByRole("dialog");
     expect(within(dialog).getByRole("link", { name: "Monstera plant" })).toHaveAttribute("href", `/plants/${PLANT_ID}`);
@@ -160,7 +160,7 @@ describe("A wish's sheet", () => {
     tab();
     await userEvent.click(await screen.findByText("Little Miss Figgy"));
     const dialog = screen.getByRole("dialog");
-    expect(within(dialog).getByRole("button", { name: /^Add as / })).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: strings.actions.add })).toBeInTheDocument();
     expect(within(dialog).getByRole("button", { name: S.edit })).toBeInTheDocument();
     expect(within(dialog).getByRole("button", { name: S.remove })).toBeInTheDocument();
     expect(within(dialog).getByText(S.notInSpecies).closest("dd")).toHaveTextContent(`Dwarf fig ${S.notInSpecies}`);
@@ -211,14 +211,16 @@ describe("A wish's sheet", () => {
     expect(within(screen.getByRole("dialog")).getByRole("button", { name: S.gotIt.cutting })).toBeInTheDocument();
   });
 
-  it("marks the optional fields", async () => {
+  it("marks required fields and keeps optional labels clean", async () => {
     setup();
     tab();
     await userEvent.click(screen.getByRole("button", { name: S.add }));
     const dialog = await screen.findByRole("dialog");
-    for (const label of ["Cultivar (optional)", "Where to get it (optional)", "Link (optional)", "Notes (optional)"])
+    for (const label of ["Cultivar", "Where to get it", "Link", "Notes"])
       expect(within(dialog).getByText(label)).toBeInTheDocument();
-    expect(within(dialog).getByText("Species")).toBeInTheDocument();
+    const speciesLabel = within(dialog).getByText("Species");
+    expect(speciesLabel).toHaveClass("field-req");
+    expect(within(dialog).getByLabelText("Species")).toHaveAttribute("aria-required", "true");
   });
 
   it("labels the details without (optional), and puts long text under its label", async () => {
@@ -263,7 +265,7 @@ describe("A wish's sheet", () => {
     tab();
     await userEvent.click(await screen.findByText("Mara des Bois"));
     const dialog = screen.getByRole("dialog");
-    expect(within(dialog).getByRole("button", { name: /^Add as / })).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: strings.actions.add })).toBeInTheDocument();
     expect(within(dialog).queryByRole("link", { name: S.openLink })).toBeNull();
   });
 
@@ -418,7 +420,9 @@ describe("Editing a wish", () => {
     const confirm = within(dialog).getByRole("button", { name: S.removeConfirm });
     expect(confirm).toHaveFocus();
     await userEvent.click(
-      within(confirm.closest(".card") as HTMLElement).getByRole("button", { name: strings.actions.cancel }),
+      within(confirm.closest(".wish-confirm-foot") as HTMLElement).getByRole("button", {
+        name: strings.actions.cancel,
+      }),
     );
     expect(within(dialog).getByRole("button", { name: S.remove })).toHaveFocus();
     await userEvent.keyboard("{Escape}");
