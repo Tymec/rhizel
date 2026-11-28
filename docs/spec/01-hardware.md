@@ -1,6 +1,6 @@
 # Rhizel — Hardware Spec
 
-> Status: DRAFT v0.3 (v0.3 adds the core board + carriers, §1a, and the battery pot node, §2a). Part numbers are recommendations. The node firmware lives outside this repo; this spec, [02](02-firmware.md) and [03](03-mqtt-protocol.md) are its contract. Anything marked ⚠ needs bench verification. Water-safety hardware requirements live in [06](06-water-safety.md); this doc implements them.
+> Status: DRAFT v0.4 (v0.3 adds the core board + carriers, §1a, and the battery pot node, §2a; v0.4, M2: entity names match 03 §3). Part numbers are recommendations. The node firmware lives outside this repo; this spec, [02](02-firmware.md) and [03](03-mqtt-protocol.md) are its contract. Anything marked ⚠ needs bench verification. Water-safety hardware requirements live in [06](06-water-safety.md); this doc implements them.
 
 ## 1. Common to all nodes
 
@@ -60,7 +60,7 @@ Each carrier has an **ID resistor** on the carrier-ID pin. The firmware profile 
 | `level_low` | XKC-Y25-NPN, non-contact | GPIO, 10 kΩ pull-up to 3.3 V | **Mounted on the outside of the container wall** (D13). No hole needed. Works through ≲ 20 mm non-metallic walls ⚠ (verify on each container type, e.g. a black HDPE bucket and a PP box; check that roots touching the inner wall don't false-trigger). |
 | `level_critical` | XKC-Y25-NPN | GPIO | At the "roots/stones exposed" line |
 | `level_high` *(required only if filled automatically)* | XKC-Y25-NPN | **Wired to the filling addon's node** (WS-STP-03), not to the unit | Below the max-fill mark |
-| `climate` *(optional)* | SHT31/SHT40 | I²C | Only if this unit sits away from the rack |
+| `air_temp`, `air_rh` *(optional)* | SHT31/SHT40 | I²C | Only if this unit sits away from the rack |
 
 **Level sensor placement:** `level_low` and `level_critical` are fixed on the wall at the **established-plant** marks (LOW = top-up line below NORMAL, CRITICAL = roots/stones exposed). They are not moved per growth stage. The SEEDLING stage, when the water must still touch the net pot, is covered by a stage-based care task (04 §4a) instead of a third sensor. With continuous level (M8), per-stage thresholds become server config and this gap closes.
 
@@ -78,7 +78,7 @@ A core board (§1a) on its own, with a LiPo cell, in a small printed case. It se
 
 | Entity | Part | Notes |
 |---|---|---|
-| `climate` | SHT40, I²C | In its **own vented pocket**, separated from the electronics (mill slots around it in the PCB), vent facing down. Inside a closed case it would read the case's heat and trapped moisture. |
+| `air_temp`, `air_rh` | SHT40, I²C | In its **own vented pocket**, separated from the electronics (mill slots around it in the PCB), vent facing down. Inside a closed case it would read the case's heat and trapped moisture. |
 | `light` | VEML7700, I²C (lux) | Behind a clear window facing up, at a fixed angle that's the same on every node. Lux is a rough stand-in for plant light, good for "too dark" and "too much sun"; a rim-mounted node sits below the leaves and reads low. |
 | `battery` | Cell divider (§1a) | %, V. `battery_low` alert at 20 % (04 §4). |
 

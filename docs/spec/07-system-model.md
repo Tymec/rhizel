@@ -1,6 +1,6 @@
 # Rhizel — System Model & Addons
 
-> Status: DRAFT v0.3 (2026-11-20). Defines how DWC, RDWC, NFT, towers, addons, soil and water plants and propagation fit one model, so the future ones don't need a redesign.
+> Status: v0.4 (2026-11-28; built in the app: the types `dwc`, `kratky`, `hydroculture`, `soil_pot`, `water_culture`, the `round`, `round_tapered` and `rect` containers and the `single` and `grid` layouts; the rest is planned). Defines how DWC, RDWC, NFT, towers, addons, soil and water plants and propagation fit one model, so the future ones don't need a redesign.
 
 ## 0. Words
 
@@ -42,7 +42,7 @@ Nodes ── expose ──► Entities ── bound to ──► Reservoir / Sys
 - **Site** = one plant position (a net pot, a pot). Sites are generated from the container's **site layout** (§1a). A site can hold **several plants** (two cuttings in one vase). `site.reservoir_id` is null for types without a reservoir (`soil_pot`).
 - **Plant** = a first-class record: species, cultivar, origin, stage history, photos, journal, health and harvests (§1b). It is **placed in** a site or a propagation vessel, and its placement history is kept.
 - **Tank** = a non-growing vessel (doser bottle, Clean tank, Dirty tank).
-- **Equipment** = anything that does a job but isn't a node (§0): lamps, pumps, fans, the air pump, heaters, a battery floor alarm. In the app (gear) its kinds are `light`, `pump`, `air_pump`, `fan`, `heater` and `other`, and it lists the systems, vessels and plants it serves. It may sit on a smart plug; `power` says how its energy is counted for costs (05 MF): `metered` (the plug measures it), `fixed` (watts × hours on, hours from its light group's schedule or `hours_per_day`) or `none`.
+- **Equipment** = anything that does a job but isn't a node (§0): lamps, pumps, fans, the air pump, heaters, a battery floor alarm. In the app (gear) its kinds are `light`, `pump`, `air_pump`, `fan`, `heater` and `other`, and it lists the systems, vessels and plants it serves. It may sit on a smart plug; `power` says how its energy is counted for costs (05 MF): `metered` (the plug measures it; M3, stored but not counted until then), `fixed` (watts × `hours_per_day`; from a light group's schedule at M3) or `none`.
 - **Fixture** = equipment that gives light. It serves one or more systems but isn't part of their water. A fixture has a **mount** (`overhead` on a frame, `vertical` bars around a tower, `side`) and a position. Several fixtures can serve one system (a tower lit by 4 vertical bars), and one fixture can serve several systems (one panel over two buckets).
 - **Light group** = the unit of control. It's a set of fixtures switched by one plug and dimmed by at most one dimming channel, with **one schedule**. Photoperiod is set per light group, so plants with different needs can sit under different groups (Q5).
 - **Binding** = "entity `rz-unit-a1b2c3/ph` measures reservoir `R-1`", or "entity `rz-exch-…/fill_pump` fills reservoir `R-1`". Bindings are made in the UI (adoption wizard). Sensible defaults come from the node's preset.
@@ -55,7 +55,7 @@ A Eurobox is **not a different system** from a bucket. Both are `dwc`: one reser
 
 ### Container
 ```jsonc
-{ "shape": "round_tapered",            // round | round_tapered | rect | tube (tower) | channel (NFT)
+{ "shape": "round_tapered",            // round | round_tapered | rect; tube (tower) and channel (NFT) come with M7
   "dims_mm": { "top_d": 300, "bottom_d": 260, "h": 360 },   // or { "l": 400, "w": 300, "h": 220 } for rect
   "volume_l": 20,                     // free-water volume for water-holding types (pot size for soil_pot, which never counts)
   "fill_mark_mm": 280,                 // max-fill line (WS-PRV-08)
@@ -72,9 +72,9 @@ Why shape matters beyond the 3D model:
 |---|---|---|---|
 | `single` | DWC bucket | — | `S1` |
 | `grid` | Eurobox, any rect DWC lid, ebb & flow | `rows`, `cols`, `pitch_mm`, `pot_mm`, `margin_mm` | `R1C1` … `R{r}C{c}` |
-| `channels` | NFT | `channels`, `sites_per_channel`, `pitch_mm` | `CH1-03` |
-| `tower` | Grow tower | `faces` (or columns), `levels`, `pot_mm`, `stagger` | `A1` … (face letter + level from the bottom) |
-| `custom` | Anything odd | explicit list of `{id, x, y, z}` | free |
+| `channels` (M7) | NFT | `channels`, `sites_per_channel`, `pitch_mm` | `CH1-03` |
+| `tower` (M7) | Grow tower | `faces` (or columns), `levels`, `pot_mm`, `stagger` | `A1` … (face letter + level from the bottom) |
+| `custom` (later) | Anything odd | explicit list of `{id, x, y, z}` | free |
 
 - Choosing a layout generates the sites, positions them on the 3D model, and validates the geometry. Pots must fit the lid with `margin_mm` to the wall, and the UI warns when spacing is below the crop's minimum.
 - A site can be **empty** (hole plugged, or no plant placed yet), so a 2×3 lid with 5 plants is fine. "Empty" means the site has no open placement. It is derived from placements, not a status. (`site.status` is only `active | removed`.)
@@ -82,7 +82,7 @@ Why shape matters beyond the 3D model:
 
 ### Mixed plants in one reservoir
 All sites in a reservoir share **one water**, so they share **one set of targets**.
-- Each plant has its own species + cultivar + stage (strawberry 'Alexandria' next to 'Mignonette' is fine, and so is a tower with lettuce next to basil).
+- Each plant has its own species + cultivar + stage (two strawberry cultivars side by side are fine, and so is a tower with lettuce next to basil).
 - **The reservoir's targets default to the intersection of its plants' care-profile ranges.** If the intersection is empty or narrower than a set minimum (e.g. pH band < 0.3), the UI warns: "these plants don't belong in the same water".
 - Stage is per plant, but the nutrient strength is per reservoir. When stages differ, the UI uses the **majority stage** and shows which plants are off-profile.
 - Disease is shared too. Root rot affects every site in the reservoir, so plant-level health notes link back to the reservoir timeline.
@@ -103,7 +103,9 @@ The node is electronics, and it can be moved to another box tomorrow. So:
 
 - **Origin:** `seed` (graduated from a seed batch), `cutting` or `division` (optionally linked to its **mother plant**), or `bought`. The starting stage defaults from it (seed → `germinating`, cutting → `rooting`, bought → chosen in the form). If the species doesn't have that stage, the species' first stage is used.
 - **Placement** is a history. Normally a plant moves once, from a propagation vessel into a system, and stays. Moving between systems is possible but rare; a new crop normally gets a new container.
-- **End of life** (`dead`, `given_away`, `composted`, `lost`) keeps all history.
+- **End of life** (`dead`, `given_away`, `composted`, `lost`, `divided` into new plants) keeps all history.
+- **Tracking:** a plant is `full` (care tasks, profile) or `display` (kept on the list, no care reminders). Settling in after a move and resting change its care for a while ([care modifiers](../design/2026-11-24-care-modifiers-design.md)).
+- **Seed packets** hold the seeds a batch is sown from (count left, germination rate; [seed stash](../design/2026-11-25-seed-stash-design.md)); the **wishlist** holds plants and seeds still to get ([wishlist](../design/2026-11-26-wishlist-design.md)).
 - **Propagation vessels** are temporary (a rockwool tray, a LECA jar, a glass of water). When the last plant leaves, the UI offers to archive the vessel.
 - **Seed batches** record the sown count, pretreatment (stratification, soaking) and a time series of sprouted/alive counts. **Graduating** turns chosen seedlings into plants and records the rest as given away or composted, so germination and survival rates stay.
 - **Species** come from built-in files in the repo plus user-made species and edits (D20). A plant's effective care profile = its species' stage profile + its own overrides.
@@ -120,7 +122,7 @@ Full detail: [app v1 design §5](../design/2026-11-20-plant-app-v1-design.md).
 | `nft` | 1 sump | `unit` + `circulator` | supply pump | Flow verification is mandatory: a stopped pump dries roots in minutes (warning → critical). Channel overflow sensor at the outlet end. Sump draw-down check (WS-DET-07). One shallow tray under the full footprint (06 §2.1). |
 | `tower` | 1 sump | `unit` + `circulator` (+ `satellite` at the top) | lift pump | Sump with no below-waterline penetrations (WS-CON-03b), one tray under tower + sump, sump draw-down check (WS-DET-07). Top overflow sensor. Splash-free return (WS-NOI-03). Pump on/off schedule with night-off option. **Lighting:** vertical LED bars around the tower (its own light group). Overhead panels can't light the sides of a 1–1.5 m column. |
 | `kratky` | 1 per container | **none** (passive); optional `pot` (roots-dry float + water temp, 01 §2a), or `unit` if pH/EC are wanted | none | No air, no pump. The water level drops on purpose to form the root air zone. Monitoring is by manual readings and care tasks (04 §4a); a pot node makes the refill task due from its float. |
-| `hydroculture` | 1 per pot | **none** (passive); optional `pot` (reads the float indicator at MIN, 01 §2a) | none | A decorative pot with an inner culture pot, clay pebbles and a float indicator (MIN/OPT/MAX), e.g. LENI. Typically a houseplant. Care tasks (04 §4a); with a pot node the refill is due a set number of days after MIN is reached. |
+| `hydroculture` | 1 per pot | **none** (passive); optional `pot` (reads the float indicator at MIN, 01 §2a) | none | A decorative pot with an inner culture pot, clay pebbles and a float indicator (MIN/OPT/MAX). Typically a houseplant. Care tasks (04 §4a); with a pot node the refill is due a set number of days after MIN is reached. |
 | `soil_pot` | none (1 pot) | **none**, optional `pot` node (capacitive moisture, light, temp/RH, 01 §2a) | none | Not hydroponics. Care tasks: water, fertilize, repot, pests. **No automatic watering** unless it meets 06 (a watering pump is a water mover). |
 | `water_culture` | 1 per vessel | **none**; optional `pot` (top-up float + water temp) | none | A plant living long-term in water (not propagation). Care tasks: change and top up the water. |
 | `dutch_bucket`, `ebb_flow`, … | — | — | — | Added later by writing a preset + a 3D model, with no protocol changes |
@@ -141,7 +143,7 @@ Addons are nodes that **serve** reservoirs. Like a multi-material unit on a 3D p
   | 3 | `ph_down` | **This is the "X".** In DWC with fruiting plants, pH almost always drifts **up**, so pH-down is the corrective you'll actually use. |
   | 4 | `hocl` | Sterilization, dosed on a schedule and by volume |
   | 5 | *spare* → `cal_mag` | Fit it if fruiting crops show calcium problems (blossom end rot) or you use soft or RO water |
-  | 6 | *spare* → `ph_up` / 3rd nutrient part | `ph_up` is rarely needed. If you switch to a 3-part line (e.g. Terra Aquatica TriPart: Grow/Micro/Bloom), this becomes the third part. |
+  | 6 | *spare* → `ph_up` / 3rd nutrient part | `ph_up` is rarely needed. If you switch to a 3-part line (Grow/Micro/Bloom), this becomes the third part. |
 
   The liquid on each channel is **config, not code**. Adding a channel means plugging in a pump and naming it in the UI. Each bottle has a `low` level sensor. Every channel has its own outlet line (WS-PRV-10).
 - **One doser can serve several reservoirs:** either one line per (channel × reservoir), or a later valve-manifold design. The routing is a binding: `channel part_a → reservoir R-1 via line 1`.
