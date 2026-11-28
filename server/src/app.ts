@@ -14,6 +14,7 @@ import type { Config } from "./config.js";
 import { costsRoutes } from "./costs/routes.js";
 import type { Db } from "./db/client.js";
 import { HttpError, registerErrorHandling } from "./errors.js";
+import { EventBus } from "./events/bus.js";
 import { exportRoutes } from "./export/routes.js";
 import { feedbackRoutes } from "./feedback/routes.js";
 import { gearRoutes } from "./gear/routes.js";
@@ -52,6 +53,8 @@ declare module "fastify" {
     nodes: NodesRuntime | null;
     /** Simulated nodes (developer mode, M2); they run only while there's a broker. */
     sims: SimRunner;
+    /** Node values, connections and live app events (M5a). */
+    bus: EventBus;
   }
 }
 
@@ -77,7 +80,7 @@ export const logRequest = (req: {
 /** 32-byte libsodium key derived from SESSION_SECRET. */
 const sessionKey = (secret: string) => Buffer.from(hkdfSync("sha256", secret, "rhizel", "session-cookie", 32));
 
-export type AppDeps = { db: Db; logger?: boolean; nodes?: NodesRuntime | null };
+export type AppDeps = { db: Db; logger?: boolean; nodes?: NodesRuntime | null; bus?: EventBus };
 
 export async function buildApp(config: Config, deps: AppDeps): Promise<FastifyInstance> {
   const app = Fastify({
@@ -97,6 +100,7 @@ export async function buildApp(config: Config, deps: AppDeps): Promise<FastifyIn
   app.decorate("photoTickets", createPhotoTickets());
   app.decorate("backupLock", createBackupLock());
   app.decorate("nodes", deps.nodes ?? null);
+  app.decorate("bus", deps.bus ?? new EventBus((err) => app.log.warn({ err: String(err) }, "event listener failed")));
   app.decorate("sims", new SimRunner(deps.db, () => app.nodes, app.log));
   app.addHook("onClose", async () => app.sims.close());
   app.addHook("onRoute", (r) => {

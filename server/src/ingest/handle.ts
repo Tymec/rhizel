@@ -2,6 +2,7 @@ import { type EntityState, type Meta, type NodeTopic, parsePayload, parseTopic, 
 import { eq } from "drizzle-orm";
 import type { Db } from "../db/client.js";
 import { node, nodeConfig, nodeEvent } from "../db/schema.js";
+import type { EventBus } from "../events/bus.js";
 import { applyMeta } from "../nodes/meta.js";
 import { type IngestLog, recordBad } from "./bad.js";
 import type { SampleWriter } from "./writer.js";
@@ -11,6 +12,8 @@ export type IngestContext = {
   writer: SampleWriter;
   now: () => Date;
   log: IngestLog;
+  /** Node connection changes go here (M5a). */
+  bus?: EventBus;
   /** When each node's last_seen_at was last written (throttle). */
   seen?: Map<string, number>;
 };
@@ -118,6 +121,7 @@ async function onStatus(ctx: IngestContext, n: NodeRow, s: Status, retained: boo
       nextWakeAt: s.state === "asleep" && s.next_wake ? new Date(s.next_wake * 1000) : null,
     })
     .where(eq(node.id, n.id));
+  if (prev !== s.state) ctx.bus?.emit({ type: "node", nodeId: n.id, conn: s.state, at: now });
   if (retained) return;
   if (s.state === "online" && (prev === "offline" || prev === "unknown")) await event(ctx, n.id, "came_online", now);
   if (s.state === "offline" && (prev === "online" || prev === "asleep")) await event(ctx, n.id, "went_offline", now);

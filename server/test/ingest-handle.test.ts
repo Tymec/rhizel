@@ -1,6 +1,7 @@
 import { and, eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { entity, node, nodeConfig, nodeEvent } from "../src/db/schema.js";
+import { type BusEvent, EventBus } from "../src/events/bus.js";
 import { handleMessage, type IngestContext } from "../src/ingest/handle.js";
 import { SampleWriter } from "../src/ingest/writer.js";
 import { makeTestApp, type TestApp } from "./helpers.js";
@@ -9,9 +10,13 @@ import { nodeId, potMeta, unitMeta } from "./nodeHelpers.js";
 let t: TestApp;
 let ctx: IngestContext;
 let now = new Date("2026-11-25T12:00:00Z");
+const busEvents: BusEvent[] = [];
 beforeAll(async () => {
   t = await makeTestApp();
+  const bus = new EventBus();
+  bus.on((e) => busEvents.push(e));
   ctx = {
+    bus,
     db: t.db,
     writer: new SampleWriter(t.db, { flushMs: 60_000 }),
     now: () => now,
@@ -195,6 +200,18 @@ describe("bad messages", () => {
 });
 
 describe("status", () => {
+  it("a change of connection goes on the event bus", async () => {
+    const nid = id();
+    await send(`rhizel/${nid}/meta`, unitMeta(nid));
+    await send(`rhizel/${nid}/status`, "online");
+    busEvents.length = 0;
+    await send(`rhizel/${nid}/status`, "offline");
+    await send(`rhizel/${nid}/status`, "offline");
+    expect(busEvents.filter((e) => e.type === "node")).toEqual([
+      { type: "node", nodeId: nid, conn: "offline", at: now },
+    ]);
+  });
+
   it("sleeping battery nodes: asleep with their next wake; came online / went offline only on a change", async () => {
     const nid = id("pot");
     await send(`rhizel/${nid}/meta`, potMeta(nid));

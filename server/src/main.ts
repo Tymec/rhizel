@@ -42,7 +42,7 @@ stopScheduler = startScheduler({ db, config, log: app.log, lock: app.backupLock,
 async function connectNodes(): Promise<void> {
   if (!config.mqtt || stopping) return;
   try {
-    nodes = await startNodes({ db, config, log: app.log });
+    nodes = await startNodes({ db, config, log: app.log, bus: app.bus });
   } catch (err) {
     app.log.warn({ err: String(err) }, "MQTT broker not reachable; retrying in 30 s");
     retry = setTimeout(() => void connectNodes(), 30_000);

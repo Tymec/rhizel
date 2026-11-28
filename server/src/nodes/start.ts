@@ -1,5 +1,6 @@
 import type { Config } from "../config.js";
 import type { Db } from "../db/client.js";
+import type { EventBus } from "../events/bus.js";
 import type { IngestLog } from "../ingest/bad.js";
 import { type Ingest, startIngest } from "../ingest/client.js";
 import { instanceId, timezoneFor } from "../settings/service.js";
@@ -19,13 +20,15 @@ export async function startNodes(deps: {
   db: Db;
   config: Config;
   log: IngestLog & { info?(obj: object, msg: string): void };
+  bus?: EventBus;
 }): Promise<NodesUp> {
-  const { db, config, log } = deps;
+  const { db, config, log, bus } = deps;
   const rt = await startNodesRuntime(config.mqtt!, serverClientId(await instanceId(db)), (err) =>
     log.warn({ err: String(err) }, "MQTT connection"),
   );
   try {
-    const ingest = await startIngest(db, rt, log);
+    const ingest = await startIngest(db, rt, log, bus);
+    bus?.emit({ type: "broker", up: true, at: new Date() });
     const sync = () =>
       timezoneFor(db, config)
         .then((tz) => syncConfigs(db, rt, tz))
