@@ -23,9 +23,16 @@ export async function startNodes(deps: {
   bus?: EventBus;
 }): Promise<NodesUp> {
   const { db, config, log, bus } = deps;
-  const rt = await startNodesRuntime(config.mqtt!, serverClientId(await instanceId(db)), (err) =>
-    log.warn({ err: String(err) }, "MQTT connection"),
-  );
+  let rt: NodesRuntime;
+  try {
+    rt = await startNodesRuntime(config.mqtt!, serverClientId(await instanceId(db)), (err) =>
+      log.warn({ err: String(err) }, "MQTT connection"),
+    );
+  } catch (err) {
+    // Never connected: there's no client to say so, and broker_down must still open after 5 minutes.
+    bus?.emit({ type: "broker", up: false, at: new Date() });
+    throw err;
+  }
   try {
     const ingest = await startIngest(db, rt, log, bus);
     bus?.emit({ type: "broker", up: true, at: new Date() });

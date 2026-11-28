@@ -81,21 +81,10 @@ async function check(db: Executor, state: HealthState, now: Date): Promise<Chang
     FROM node n WHERE n.status = 'attached' AND n.removed_at IS NULL`)) as unknown as NodeRow[];
   const ids = nodes.map((n) => n.id);
 
-  // Broker down (or never up yet): per-node connection checks can't know anything. Close what's open, open nothing.
+  // Broker down, never up yet, or in the grace after it came back: per-node connection checks can't know anything.
+  // What's open stays as it is (no close, no re-announce after a blip or a deploy) and nothing new opens.
   const since = state.brokerUpSince ? Math.max(state.startedAt.getTime(), state.brokerUpSince.getTime()) : null;
   const ready = !state.brokerDownSince && since !== null && t - since >= GRACE_MS;
-  if (!ready) {
-    if (state.brokerDownSince || since === null) {
-      const open = await db
-        .select()
-        .from(alert)
-        .where(and(isNull(alert.closedAt), inArray(alert.kind, ["node_offline", "stale_entity"])));
-      for (const a of open)
-        await sync({ scopeType: "node", scopeId: a.scopeId, kind: a.kind as "node_offline", metric: a.metric }, null, {
-          broker_down: true,
-        });
-    }
-  }
 
   const entities = ids.length
     ? ((await db.execute(sql`

@@ -120,12 +120,17 @@ describe("broker", () => {
     expect(await open(b.nid, "node_offline")).toHaveLength(1);
   });
 
-  it("an open node_offline closes when the broker goes down", async () => {
+  it("while the broker is down, open node alerts stay as they are: a blip neither closes nor re-announces them", async () => {
     const { nid } = await mkNode("unit", { conn: "offline", heardMin: 0 });
     await run(up(-600), 6);
-    expect(await open(nid)).toHaveLength(1);
-    await run({ startedAt: at(-600), brokerUpSince: null, brokerDownSince: at(7) }, 8);
-    expect(await open(nid)).toHaveLength(0);
+    const [before] = await open(nid, "node_offline");
+    expect(before).toBeDefined();
+    const blip = await run({ startedAt: at(-600), brokerUpSince: null, brokerDownSince: at(7) }, 8);
+    expect(blip.filter((c) => c.alert.scopeId === nid)).toEqual([]);
+    const back = { startedAt: at(-600), brokerUpSince: at(9), brokerDownSince: null };
+    expect((await run(back, 10)).filter((c) => c.alert.scopeId === nid)).toEqual([]);
+    expect((await run(back, 15)).filter((c) => c.alert.scopeId === nid)).toEqual([]);
+    expect((await open(nid, "node_offline"))[0]!.id).toBe(before!.id);
   });
 
   it("without a broker yet, no node checks", async () => {
@@ -165,6 +170,29 @@ describe("stale sensor", () => {
 });
 
 describe("engine", () => {
+  it("a broker that never came up is still a broker_down after 5 minutes", async () => {
+    let clock = at(1000);
+    const bus = new EventBus();
+    const engine = new RulesEngine({
+      db: t.db,
+      config: t.app.config,
+      bus,
+      log: { warn() {}, debug() {} },
+      notify: async () => {},
+      now: () => clock,
+    });
+    engine.start();
+    await t.db.execute(sql`UPDATE alert SET closed_at = now() WHERE scope_id = 'broker'`);
+    bus.emit({ type: "broker", up: false, at: at(1000) });
+    clock = at(1004);
+    await engine.sweep(clock);
+    expect(await open("broker")).toHaveLength(0);
+    clock = at(1006);
+    await engine.sweep(clock);
+    expect(await open("broker", "broker_down")).toHaveLength(1);
+    engine.stop();
+  });
+
   it("follows the broker on the bus and sweeps health", async () => {
     const { nid } = await mkNode("unit", { conn: "offline", heardMin: 0 });
     let clock = at(0);
