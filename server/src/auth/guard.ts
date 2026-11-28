@@ -34,7 +34,11 @@ export function guardApiRoutes(app: FastifyInstance): void {
   app.addHook("onRoute", (route: RouteOptions) => {
     if (!route.url.startsWith("/api/") || PUBLIC_ROUTES.has(route.url)) return;
     const existing = route.preHandler ? [route.preHandler].flat() : [];
-    const guard = route.url.startsWith("/api/dev/") ? sessionOrDevKey(app) : requireSession;
+    const guard = route.url.startsWith("/api/dev/")
+      ? sessionOrDevKey(app)
+      : route.url === "/api/events"
+        ? sessionOrApiKey(app)
+        : requireSession;
     route.preHandler = [guard, ...existing];
   });
 }
@@ -50,5 +54,15 @@ function sessionOrDevKey(app: FastifyInstance) {
     const key = m ? await authenticateKey(app.db, m[1]!, "dev") : null;
     if (!key) throw new HttpError(401, "unauthorized", "Log in or use an assistant key with the dev scope");
     req.devActor = { type: "assistant", id: key.id, label: key.name };
+  };
+}
+
+/** The live events stream (M5a) also takes a key with the `api` scope, for apps that aren't the browser (MD). */
+function sessionOrApiKey(app: FastifyInstance) {
+  return async (req: FastifyRequest, _reply: FastifyReply): Promise<void> => {
+    if (req.session.get("authenticated") === true) return;
+    const m = /^Bearer\s+(\S+)$/i.exec(req.headers.authorization ?? "");
+    const key = m ? await authenticateKey(app.db, m[1]!, "api") : null;
+    if (!key) throw new HttpError(401, "unauthorized", "Log in first");
   };
 }

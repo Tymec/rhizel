@@ -16,6 +16,7 @@ import { costsRoutes } from "./costs/routes.js";
 import type { Db } from "./db/client.js";
 import { HttpError, registerErrorHandling } from "./errors.js";
 import { EventBus } from "./events/bus.js";
+import { eventsRoutes } from "./events/routes.js";
 import { exportRoutes } from "./export/routes.js";
 import { feedbackRoutes } from "./feedback/routes.js";
 import { gearRoutes } from "./gear/routes.js";
@@ -194,6 +195,7 @@ export async function buildApp(config: Config, deps: AppDeps): Promise<FastifyIn
   await app.register(costsRoutes);
   await app.register(photoUploadRoutes);
   await app.register(rulesRoutes);
+  await app.register(eventsRoutes);
   if (config.webDist) await registerStatic(app, config.webDist);
 
   await app.ready();
