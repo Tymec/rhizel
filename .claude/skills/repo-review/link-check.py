@@ -20,6 +20,16 @@ link_re = re.compile(
 FENCE = re.compile(r"^\s*(```|~~~)")
 
 
+def fence_step(line, open_marker):
+    """The fence marker that is open after this line (None outside code); a fence closes only on its own marker."""
+    m = FENCE.match(line)
+    if not m:
+        return open_marker
+    if open_marker is None:
+        return m.group(1)
+    return None if m.group(1) == open_marker else open_marker
+
+
 def slug(h):
     h = h.strip().lower()
     h = re.sub(r"[`*_~]", "", h)
@@ -33,12 +43,10 @@ anchor_cache = {}
 def anchors(path):
     if path in anchor_cache:
         return anchor_cache[path]
-    found, counts, infence = set(), {}, False
+    found, counts, infence = set(), {}, None
     for line in open(path, encoding="utf-8"):
-        if FENCE.match(line):
-            infence = not infence
-            continue
-        if infence:
+        infence = fence_step(line, infence)
+        if infence or FENCE.match(line):
             continue
         m = re.match(r"^(#{1,6})\s+(.*?)\s*#*\s*$", line)
         if m:
@@ -54,12 +62,10 @@ def anchors(path):
 bad = []
 for f in files:
     p = os.path.join(root, f)
-    infence = False
+    infence = None
     for i, line in enumerate(open(p, encoding="utf-8"), 1):
-        if FENCE.match(line):
-            infence = not infence
-            continue
-        if infence:
+        infence = fence_step(line, infence)
+        if infence or FENCE.match(line):
             continue
         for m in link_re.finditer(re.sub(r"`[^`]*`", "", line)):
             t = next(g for g in m.groups() if g).split(" ")[0]

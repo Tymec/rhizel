@@ -2,11 +2,12 @@
 
 > **Status:** Built · 2026-11-26 · a backlog feature next to the seed stash (MH) · Historical record: code and docs/spec are the source of truth.
 
-Approved with mockups.
+Approved with mockups. Since 0.4.0, Got shows as Owned (`got_at` and the API keep the old name), and required
+fields are marked `*` instead of optional ones saying "(optional)" (08 §6.4).
 
 ## Why
 
-Plants and seeds the grower wants but doesn't have yet live in shopping notes elsewhere (Keep, Tasks), apart from
+Plants and seeds the grower wants but doesn't have yet live in shopping notes in other apps, apart from
 the app that already knows their species and packets. The wishlist moves them in: a calm place to park ideas and
 plans, with dates for wishes that can't happen yet (strawberry plants in spring), and an **Add as seed packet / Add
 as plant** action that turns a wish into a seed packet or a plant without typing it again. "Got" is the state a wish
@@ -116,7 +117,7 @@ Adding and editing use the same sheet as a form. Every optional field says "(opt
 ## MCP
 
 `list_wishes`, `add_wish`, `update_wish`, `got_wish` (mark got, linking a packet or plant the assistant added, or
-already in the app: the bought monstera cutting), `put_back_wish` (undo a got), `remove_wish` (asks through
+already in the app, e.g. a cutting the grower already added), `put_back_wish` (undo a got), `remove_wish` (asks through
 elicitation, like other deletes). `add_packet` and `add_plants` also take `wish_id`. Every wish the tools return
 carries its display `name`. The descriptions tell the assistant to confirm the wish the grower means and, for a wish
 with only free text, to find or create the species first.

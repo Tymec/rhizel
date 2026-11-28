@@ -2,7 +2,7 @@
 
 > **Status:** Built · 2026-11-26 · gear, before costs (MF); migration `0019_gear` · Historical record: code and docs/spec are the source of truth.
 
-Approved with the phone + PC mockups.
+Approved with the phone + PC mockups. Places was renamed Spaces in 0.4.0 (the route stays `/places`).
 
 ## Why
 

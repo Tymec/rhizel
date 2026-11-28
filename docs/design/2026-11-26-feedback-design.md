@@ -4,6 +4,8 @@
 
 A check on a real Android phone and iPhone is still pending.
 
+Since 0.4.0 the phone has no floating button: shake to capture, or Settings › Developer › Send feedback (08 §3.1).
+
 ## Why
 
 While using the app, the developer keeps spotting things that are broken, look off or feel awkward, and they get
