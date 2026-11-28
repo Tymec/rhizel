@@ -1,4 +1,4 @@
-import type { TargetView, Topics } from "@rhizel/shared";
+import { DEFAULT_TOPICS, type TargetView, type Topics } from "@rhizel/shared";
 import { useState } from "react";
 import { useAddTarget, usePatchTarget, useRemoveTarget, useTestTarget } from "../../../api/notifyQueries";
 import { Icon } from "../../../components/icons";
@@ -9,7 +9,7 @@ import { useToast } from "../../../components/Toast";
 import { strings } from "../../../strings";
 import { lastResult, receivesText } from "../notifyWords";
 
-import { ChannelRow, Field, GroupLabel, statusSub, TopicChips } from "./parts";
+import { ChannelRow, Field, GroupLabel, statusSub, TestButton, TopicSwitches } from "./parts";
 
 const T = strings.notify;
 
@@ -75,7 +75,7 @@ function ServiceSheet({ target, tz, onClose }: { target: TargetView | null; tz: 
   const toast = useToast();
   const [name, setName] = useState(target?.name ?? "");
   const [url, setUrl] = useState("");
-  const [topics, setTopics] = useState<Topics>(target?.topics ?? ["*"]);
+  const [topics, setTopics] = useState<Topics>(target?.topics ?? DEFAULT_TOPICS);
   const [enabled, setEnabled] = useState(target?.enabled ?? true);
   const busy = add.isPending || patch.isPending;
   const fail = (err: unknown) => toast.show(errorText(err));
@@ -106,14 +106,15 @@ function ServiceSheet({ target, tz, onClose }: { target: TargetView | null; tz: 
       footer={
         <div className="sheet-buttons">
           {target && (
-            <button
-              type="button"
-              className="button-soft"
-              disabled={test.isPending}
-              onClick={() => test.mutate(target.id, { onSuccess: () => toast.show(T.testSent), onError: fail })}
-            >
-              {T.sendTest}
-            </button>
+            <TestButton
+              busy={test.isPending}
+              onSend={(topic) =>
+                test.mutate(
+                  { id: target.id, ...(topic && { topic }) },
+                  { onSuccess: () => toast.show(T.testSent), onError: fail },
+                )
+              }
+            />
           )}
           <button
             type="button"
@@ -161,7 +162,7 @@ function ServiceSheet({ target, tz, onClose }: { target: TargetView | null; tz: 
             />
           )}
         </Field>
-        <TopicChips topics={topics} onChange={setTopics} />
+        <TopicSwitches topics={topics} onChange={setTopics} />
         {target && (
           <button
             type="button"

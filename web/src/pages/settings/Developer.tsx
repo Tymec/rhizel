@@ -1,7 +1,7 @@
 import type { NodeListItem } from "@rhizel/shared";
 import { useState } from "react";
 import { Link } from "react-router";
-import { useSettings } from "../../api/careQueries";
+import { usePatchSettings, useSettings } from "../../api/careQueries";
 import { type SimView, useAddSim, useRemoveSim, useSims } from "../../api/devQueries";
 import { useNodes } from "../../api/nodeQueries";
 import { Icon } from "../../components/icons";
@@ -11,6 +11,7 @@ import { liveLine, nodeName } from "../../components/nodes/nodeWords";
 import { errorText } from "../../components/SaveForm";
 import { Sheet } from "../../components/Sheet";
 import { Skeleton } from "../../components/Skeleton";
+import { Switch } from "../../components/Switch";
 import { useToast } from "../../components/Toast";
 import { FeedbackSection } from "../../feedback/FeedbackList";
 import { strings } from "../../strings";
@@ -65,6 +66,7 @@ export function Developer() {
         </div>
         <p className="muted small">{D.fence}</p>
       </section>
+      <NotifyTestSystems />
       <section aria-label={D.script} className="stack-tight">
         <h2 className="settings-group-title">{D.script}</h2>
         <div className="kit-card kit-card-pad settings-row">
@@ -133,5 +135,27 @@ function RemoveSim({ id, onClose }: { id: string; onClose: () => void }) {
     >
       <p className="muted">{D.removeHint}</p>
     </Sheet>
+  );
+}
+
+/** Alerts of test systems notify too (M5a): off by default, so simulated data never wakes anyone. */
+function NotifyTestSystems() {
+  const s = useSettings().data;
+  const save = usePatchSettings();
+  const toast = useToast();
+  if (!s) return null;
+  return (
+    <div className="kit-card kit-card-pad switch-row">
+      <span className="switch-row-text">
+        <b>{D.notifyTest}</b>
+        <small className="muted">{D.notifyTestHint}</small>
+      </span>
+      <Switch
+        label={D.notifyTest}
+        on={s.notify_test_systems}
+        disabled={save.isPending}
+        onChange={(on) => save.mutate({ notify_test_systems: on }, { onError: (err) => toast.show(errorText(err)) })}
+      />
+    </div>
   );
 }

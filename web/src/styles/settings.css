@@ -976,3 +976,72 @@ button.offline-line {
     margin: 24px 40px 0;
   }
 }
+
+/* Notification categories (M5a design §3) */
+.topic-switches {
+  display: flex;
+  flex-direction: column;
+}
+.topic-switches .switch-row {
+  padding: 10px 14px;
+  border-top: 1px solid var(--line);
+}
+.topic-switches .switch-row:first-child {
+  border-top: 0;
+}
+.test-pick {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+}
+.test-select {
+  min-height: 44px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  padding: 0 10px;
+}
+.topic-what {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 14px;
+}
+.topic-what span {
+  display: flex;
+  flex-direction: column;
+}
+.who-table {
+  border-collapse: collapse;
+  width: 100%;
+}
+.who-table caption {
+  text-align: left;
+  padding-bottom: 10px;
+}
+.who-table th {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--muted);
+  text-align: center;
+  padding: 0 6px 10px;
+  white-space: nowrap;
+}
+.who-table th:first-child,
+.who-table tbody th {
+  text-align: left;
+  color: var(--text);
+}
+.who-table td,
+.who-table tbody th {
+  border-top: 1px solid var(--line);
+  padding: 12px 6px;
+  text-align: center;
+  font-weight: 500;
+}
+.who-table input[type="checkbox"] {
+  width: 22px;
+  height: 22px;
+  accent-color: var(--accent);
+}

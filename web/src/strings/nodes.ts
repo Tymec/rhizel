@@ -1,6 +1,8 @@
 /** Nodes (M2): Settings › Nodes, the node page, adding and attaching a node. */
 export const nodes = {
   developer: {
+    notifyTest: "Notify for test systems",
+    notifyTestHint: "Alerts and sensor tasks of test systems send notifications too. Off: they only show in the app.",
     title: "Developer",
     mode: "Developer mode",
     modeHint: "Simulated nodes, test systems and keys for the fault script.",

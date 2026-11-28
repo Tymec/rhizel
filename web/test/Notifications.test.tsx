@@ -226,13 +226,14 @@ describe("Notifications — devices and services", () => {
     const sheet = screen.getByRole("dialog");
     await userEvent.type(within(sheet).getByLabelText(strings.notify.name), "Gotify");
     await userEvent.type(within(sheet).getByLabelText(strings.notify.appriseLink), "gotifys://host/token");
-    await userEvent.click(within(sheet).getByRole("button", { name: TOPIC_WORDS.urgent.label }));
+    // A new service gets everything but sensor tasks; turning Urgent off leaves the rest.
+    await userEvent.click(within(sheet).getByRole("switch", { name: TOPIC_WORDS.urgent.label }));
     await userEvent.click(within(sheet).getByRole("button", { name: strings.actions.save }));
     await waitFor(() =>
       expect(calls.find((c) => c.method === "POST")?.body).toEqual({
         name: "Gotify",
         url: "gotifys://host/token",
-        topics: ["urgent"],
+        topics: ["digest", "warnings", "node_health"],
         enabled: true,
       }),
     );
@@ -243,7 +244,7 @@ describe("Notifications — devices and services", () => {
     expect(link).toHaveAttribute("placeholder", strings.notify.savedReplace);
   });
 
-  it("receives chips are multi-select and Everything stands alone", async () => {
+  it('everything stands for every category; turning it on saves ["*"]', async () => {
     const calls = mockApi({
       "GET /api/settings": settings(),
       "GET /api/notify": view(),
@@ -252,12 +253,13 @@ describe("Notifications — devices and services", () => {
     open();
     await userEvent.click(await screen.findByRole("button", { name: /Discord · #garden/ }));
     const sheet = screen.getByRole("dialog");
-    const chip = (name: string) => within(sheet).getByRole("button", { name });
-    expect(chip(TOPIC_WORDS.digest.label)).toHaveAttribute("aria-pressed", "true");
-    expect(chip(TOPIC_WORDS.urgent.label)).toHaveAttribute("aria-pressed", "true");
-    await userEvent.click(chip(strings.notify.everything));
-    expect(chip(strings.notify.everything)).toHaveAttribute("aria-pressed", "true");
-    expect(chip(TOPIC_WORDS.digest.label)).toHaveAttribute("aria-pressed", "false");
+    const sw = (name: string) => within(sheet).getByRole("switch", { name });
+    expect(sw(TOPIC_WORDS.digest.label)).toHaveAttribute("aria-checked", "true");
+    expect(sw(TOPIC_WORDS.urgent.label)).toHaveAttribute("aria-checked", "true");
+    expect(sw(TOPIC_WORDS.warnings.label)).toHaveAttribute("aria-checked", "false");
+    await userEvent.click(sw(strings.notify.everything));
+    expect(sw(strings.notify.everything)).toHaveAttribute("aria-checked", "true");
+    expect(sw(TOPIC_WORDS.warnings.label)).toBeDisabled();
     await userEvent.click(within(sheet).getByRole("button", { name: strings.actions.save }));
     await waitFor(() => expect(calls.find((c) => c.method === "PATCH")?.body).toEqual({ topics: ["*"] }));
   });
@@ -266,7 +268,9 @@ describe("Notifications — devices and services", () => {
     mockApi({ "GET /api/settings": settings(), "GET /api/notify": view() });
     open();
     await userEvent.click(await screen.findByRole("button", { name: /Discord · #garden/ }));
-    expect(document.activeElement).toBe(within(screen.getByRole("dialog")).getByRole("switch"));
+    expect(document.activeElement).toBe(
+      within(screen.getByRole("dialog")).getByRole("switch", { name: strings.notify.on("Discord · #garden") }),
+    );
   });
 
   it("a device's chips save at once", async () => {
@@ -277,8 +281,14 @@ describe("Notifications — devices and services", () => {
     });
     open();
     await userEvent.click(await screen.findByRole("button", { name: /Firefox · Linux/ }));
-    await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: TOPIC_WORDS.urgent.label }));
-    await waitFor(() => expect(calls.find((c) => c.method === "PATCH")?.body).toEqual({ topics: ["urgent"] }));
+    // From everything, turning Urgent off keeps every other category.
+    await userEvent.click(within(screen.getByRole("dialog")).getByRole("switch", { name: strings.notify.everything }));
+    await userEvent.click(within(screen.getByRole("dialog")).getByRole("switch", { name: TOPIC_WORDS.urgent.label }));
+    await waitFor(() =>
+      expect(calls.filter((c) => c.method === "PATCH").at(-1)?.body).toEqual({
+        topics: ["digest", "warnings", "node_health", "sensor_tasks"],
+      }),
+    );
   });
 
   it("send test shows the error text", async () => {

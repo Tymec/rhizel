@@ -22,7 +22,7 @@ import { useToast } from "../../../components/Toast";
 import { strings } from "../../../strings";
 import { dayText, lastResult, receivesText } from "../notifyWords";
 
-import { ChannelRow, GroupLabel, statusSub, TopicChips } from "./parts";
+import { ChannelRow, GroupLabel, statusSub, TestButton, TopicSwitches } from "./parts";
 
 const T = strings.notify;
 
@@ -60,7 +60,7 @@ export function Devices({ devices, publicKey, tz }: { devices: DeviceView[]; pub
 }
 
 /** The label, plus "this device", or the day it was added when another device has the same label. */
-function deviceName(d: DeviceView, all: DeviceView[], mine: string | null, tz: string): string {
+export function deviceName(d: DeviceView, all: DeviceView[], mine: string | null, tz: string): string {
   if (d.id === mine) return `${d.label} · ${T.thisOne}`;
   if (all.some((o) => o.id !== d.id && o.label === d.label))
     return `${d.label} · ${T.added(dayText(d.created_at, tz))}`;
@@ -156,23 +156,22 @@ function DeviceSheet({
       sub={statusSub(lastResult(device.status, true, tz))}
       onClose={onClose}
       footer={
-        <button
-          type="button"
-          className="button-soft"
-          disabled={test.isPending}
-          onClick={() =>
-            test.mutate(device.id, {
-              onSuccess: () => toast.show(isThis ? T.testSentHere : T.testSent),
-              onError: (err) => toast.show(errorText(err)),
-            })
+        <TestButton
+          busy={test.isPending}
+          onSend={(topic) =>
+            test.mutate(
+              { id: device.id, ...(topic && { topic }) },
+              {
+                onSuccess: () => toast.show(isThis ? T.testSentHere : T.testSent),
+                onError: (err) => toast.show(errorText(err)),
+              },
+            )
           }
-        >
-          {T.sendTest}
-        </button>
+        />
       }
     >
       <div className="stack">
-        <TopicChips topics={topics} onChange={choose} />
+        <TopicSwitches topics={topics} onChange={choose} />
         <button
           type="button"
           className="link-button danger-text sheet-remove"

@@ -88,6 +88,14 @@ export const settings = {
     savedReplace: "Saved · type to replace",
     receives: "Receives",
     everything: "Everything",
+    everythingLine: "Every category, new ones too.",
+    needOne: "Keep at least one: turn this off by removing the device or service.",
+    testWhich: "Test which",
+    testPlain: "A plain test",
+    whoGetsWhat: "Who gets what",
+    whatEach: "What each one is",
+    deviceOrService: "Device or service",
+    serviceTag: "service",
     topicWords: { ...Object.fromEntries(TOPICS.map((t) => [t, TOPIC_WORDS[t].label])), "*": "Everything" } as Record<
       string,
       string
