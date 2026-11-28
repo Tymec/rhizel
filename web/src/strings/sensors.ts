@@ -57,10 +57,12 @@ export const sensors = {
   alerts: {
     title: "Alerts",
     nav: "Alerts",
+    needsLookHeading: "Needs a look",
     needsLook: (n: number) => `Needs a look · ${n}`,
     gotIt: "Got it",
     seen: "Seen",
     urgent: "Urgent",
+    openHeading: "Open",
     open: (n: number) => `Open · ${n}`,
     recent: "Last 30 days",
     filter: "System",

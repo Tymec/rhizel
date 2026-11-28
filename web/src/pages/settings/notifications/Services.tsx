@@ -104,7 +104,7 @@ function ServiceSheet({ target, tz, onClose }: { target: TargetView | null; tz: 
       sub={target && statusSub(lastResult(target.status, target.enabled, tz))}
       onClose={onClose}
       footer={
-        <div className="sheet-buttons">
+        <div className={target ? "service-sheet-foot" : "sheet-buttons"}>
           {target && (
             <TestButton
               busy={test.isPending}
@@ -129,8 +129,8 @@ function ServiceSheet({ target, tz, onClose }: { target: TargetView | null; tz: 
     >
       <div className="stack">
         {target && (
-          <div className="notify-line notify-line-flat">
-            <b className="notify-line-label">{T.onShort}</b>
+          <div className="switch-row">
+            <b className="switch-row-text">{T.onShort}</b>
             <Switch label={T.on(target.name)} on={enabled} onChange={setEnabled} autoFocus />
           </div>
         )}

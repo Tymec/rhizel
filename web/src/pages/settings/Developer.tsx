@@ -145,7 +145,7 @@ function NotifyTestSystems() {
   const toast = useToast();
   if (!s) return null;
   return (
-    <div className="kit-card kit-card-pad switch-row">
+    <div className="kit-card dev-switch-card switch-row">
       <span className="switch-row-text">
         <b>{D.notifyTest}</b>
         <small className="muted">{D.notifyTestHint}</small>

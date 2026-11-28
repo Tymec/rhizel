@@ -5,6 +5,7 @@ import { useTargetList } from "../../api/careQueries";
 import { usePutTargets } from "../../api/sensorQueries";
 import { strings } from "../../strings";
 import { NumberField } from "../fields";
+import { Icon } from "../icons";
 import { errorText } from "../SaveForm";
 import { Sheet } from "../Sheet";
 
@@ -34,12 +35,12 @@ export function TargetsCard({ systemId }: { systemId: string }) {
           {T.edit}
         </button>
       </div>
-      <div className="kit-card card-section targets-card">
+      <div className="kit-card targets-card">
         {list.map((t) => {
           const unit = W.unit[t.metric];
           return (
-            <div key={t.metric} className="target-row">
-              <span>{W.metric[t.metric]}</span>
+            <div key={t.metric} className="sys-target-row">
+              <span className="sys-target-name">{W.metric[t.metric]}</span>
               <span className="target-value">
                 <b className="tabular">{range(t.limits, unit)}</b>{" "}
                 {t.set_on ? (
@@ -161,9 +162,12 @@ function TargetsSheet({
                       onChange={(max) => set(t.metric, { max })}
                     />
                   </div>
-                  <details>
-                    <summary className="small">{T.alertLimits}</summary>
-                    <p className="muted small">{T.alertLimitsHint}</p>
+                  <details className="target-urgent-fold">
+                    <summary className="small">
+                      <span>{T.alertLimits}</span>
+                      <Icon name="down" size={14} className="target-fold-chevron" />
+                    </summary>
+                    <p className="muted small target-urgent-hint">{T.alertLimitsHint}</p>
                     <div className="field-pair">
                       <NumberField
                         decimal
@@ -186,7 +190,7 @@ function TargetsSheet({
               {t.from === "yours" && !d.reset && (
                 <button
                   type="button"
-                  className="link-button"
+                  className="link-button target-reset"
                   onClick={() => set(t.metric, { reset: true })}
                   aria-label={T.backToPlants(name)}
                 >

@@ -4,6 +4,7 @@ import { errorText } from "../../../components/SaveForm";
 import { useToast } from "../../../components/Toast";
 import { strings } from "../../../strings";
 import { toggleTopic } from "../notifyWords";
+import { GroupLabel } from "./parts";
 
 const T = strings.notify;
 const COLS = ["*", ...TOPICS] as const;
@@ -40,59 +41,63 @@ export function WhoGetsWhat({
   ];
   if (!rows.length) return null;
   return (
-    <section className="kit-card kit-card-pad stack-tight" aria-label={T.whatEach}>
-      <h2 className="section-title">{T.whatEach}</h2>
-      <div className="topic-what">
-        {TOPICS.map((t) => (
-          <span key={t}>
-            <b>{TOPIC_WORDS[t].label}</b>
-            <span className="muted small">{TOPIC_WORDS[t].line}</span>
-          </span>
-        ))}
-      </div>
-      <table className="who-table" aria-label={T.whoGetsWhat}>
-        <caption className="section-title">{T.whoGetsWhat}</caption>
-        <thead>
-          <tr>
-            <th scope="col">{T.deviceOrService}</th>
-            {COLS.map((c) => (
-              <th key={c} scope="col">
-                {c === "*" ? T.everything : TOPIC_WORDS[c].label}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((r) => {
-            const all = r.topics.includes("*");
-            return (
-              <tr key={r.key}>
-                <th scope="row">
-                  <b>{r.title}</b> {r.service && <span className="muted small">{T.serviceTag}</span>}
-                </th>
-                {COLS.map((c) => {
-                  const label = `${r.title}: ${c === "*" ? T.everything : TOPIC_WORDS[c].label}`;
-                  return (
-                    <td key={c}>
-                      <input
-                        type="checkbox"
-                        aria-label={label}
-                        checked={c === "*" ? all : all || r.topics.includes(c)}
-                        disabled={c !== "*" && all}
-                        onChange={() => {
-                          const next = toggleTopic(r.topics, c);
-                          if (next !== r.topics) r.save(next);
-                          else toast.show(T.needOne);
-                        }}
-                      />
-                    </td>
-                  );
-                })}
+    <>
+      <GroupLabel>{T.whoGetsWhat}</GroupLabel>
+      <section className="kit-card who-card" aria-label={T.whatEach}>
+        <div className="topic-what">
+          {TOPICS.map((t) => (
+            <span key={t}>
+              <b>{TOPIC_WORDS[t].label}</b>
+              <span className="muted small">{TOPIC_WORDS[t].line}</span>
+            </span>
+          ))}
+        </div>
+        <div className="who-table-wrap">
+          <table className="who-table" aria-label={T.whoGetsWhat}>
+            <caption className="visually-hidden">{T.whoGetsWhat}</caption>
+            <thead>
+              <tr>
+                <th scope="col">{T.deviceOrService}</th>
+                {COLS.map((c) => (
+                  <th key={c} scope="col">
+                    {c === "*" ? T.everything : TOPIC_WORDS[c].label}
+                  </th>
+                ))}
               </tr>
-            );
-          })}
-        </tbody>
-      </table>
-    </section>
+            </thead>
+            <tbody>
+              {rows.map((r) => {
+                const all = r.topics.includes("*");
+                return (
+                  <tr key={r.key}>
+                    <th scope="row">
+                      <b>{r.title}</b> {r.service && <span className="muted small">{T.serviceTag}</span>}
+                    </th>
+                    {COLS.map((c) => {
+                      const label = `${r.title}: ${c === "*" ? T.everything : TOPIC_WORDS[c].label}`;
+                      return (
+                        <td key={c}>
+                          <input
+                            type="checkbox"
+                            aria-label={label}
+                            checked={c === "*" ? all : all || r.topics.includes(c)}
+                            disabled={c !== "*" && all}
+                            onChange={() => {
+                              const next = toggleTopic(r.topics, c);
+                              if (next !== r.topics) r.save(next);
+                              else toast.show(T.needOne);
+                            }}
+                          />
+                        </td>
+                      );
+                    })}
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </>
   );
 }

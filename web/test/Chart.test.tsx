@@ -75,7 +75,7 @@ describe("chart", () => {
   });
 
   it("says so when there's nothing in the range", async () => {
-    mockApi({ [`GET /api/nodes/rz-pot-1/entities/air_rh/series`]: series({ points: [], manual: [], stats: null }) });
+    mockApi({ "GET /api/nodes/rz-pot-1/entities/air_rh/series": series({ points: [], manual: [], stats: null }) });
     renderAt(<ChartView source={{ node_id: "rz-pot-1", entity_id: "air_rh", label: "Humidity", unit: "%" }} />, {
       path: "/",
       url: "/",

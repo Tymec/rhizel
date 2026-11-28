@@ -156,15 +156,15 @@ function draw(
           }
           const ctx = u.ctx;
           ctx.fillStyle = c.muted;
-          const y = u.bbox.top + u.bbox.height + 4 * devicePixelRatio;
-          const r = 5 * devicePixelRatio;
+          const base = u.bbox.top + u.bbox.height - 1 * devicePixelRatio;
+          const r = 4.5 * devicePixelRatio;
           for (const m of s.care) {
             const x = u.valToPos(m.t / 1000, "x", true);
             if (x < u.bbox.left || x > u.bbox.left + u.bbox.width) continue;
             ctx.beginPath();
-            ctx.moveTo(x, y);
-            ctx.lineTo(x + r, y + 1.6 * r);
-            ctx.lineTo(x - r, y + 1.6 * r);
+            ctx.moveTo(x, base - 1.5 * r);
+            ctx.lineTo(x + r, base);
+            ctx.lineTo(x - r, base);
             ctx.closePath();
             ctx.fill();
           }
@@ -184,7 +184,10 @@ function draw(
   const ro =
     typeof ResizeObserver === "undefined"
       ? null
-      : new ResizeObserver(() => u.setSize({ width: el.clientWidth, height }));
+      : new ResizeObserver(() => {
+          const w = Math.floor(el.clientWidth);
+          if (w > 0 && w !== u.width) u.setSize({ width: w, height });
+        });
   ro?.observe(el);
   return () => {
     ro?.disconnect();
@@ -206,11 +209,23 @@ export function Chart({ series, height, label, unit, onHover }: Props) {
     if (!el) return;
     let gone = false;
     let cleanup = () => {};
+    let mo: MutationObserver | null = null;
     void loadPlot().then((Plot) => {
-      if (!gone) cleanup = draw(el, Plot, series, height, label, hover);
+      if (gone) return;
+      const mount = () => {
+        cleanup();
+        cleanup = draw(el, Plot, series, height, label, hover);
+      };
+      mount();
+      // Redraw when the user switches dark/light mode or palette so canvas colours stay in sync with theme tokens.
+      if (typeof MutationObserver !== "undefined") {
+        mo = new MutationObserver(mount);
+        mo.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme", "data-palette"] });
+      }
     });
     return () => {
       gone = true;
+      mo?.disconnect();
       cleanup();
     };
   }, [series, height, label]);

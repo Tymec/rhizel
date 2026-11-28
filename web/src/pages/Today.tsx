@@ -87,7 +87,7 @@ export function Today() {
 
   return (
     <section className="page stack">
-      <header className="page-head">
+      <header className="page-head today-head">
         <div className="page-head-main">
           <h1>{strings.pages.today}</h1>
           <p className="muted">{date}</p>
@@ -98,7 +98,7 @@ export function Today() {
           <div className="today-head-actions">
             <BellLink />
             <Link to="/activity" className="pill-link">
-              <Icon name="history" size={17} />
+              <Icon name="history" size={16} />
               {strings.activity.button}
             </Link>
             <PhoneSettingsLink />
@@ -326,13 +326,18 @@ function NeedsALook() {
   if (!list.length) return null;
   const label = strings.alerts.needsLook(list.length);
   return (
-    <section className="kit-card kit-card-pad alerts-card stack-tight" aria-label={label}>
-      <h2 className="section-title">{label}</h2>
-      <ul className="alert-list">
-        {list.map((a) => (
-          <AlertRow key={a.id} a={a} />
-        ))}
-      </ul>
+    <section className="stack-tight" aria-label={label}>
+      <div className="section-h">
+        <h2>{strings.alerts.needsLookHeading}</h2>
+        <span className="section-count">{list.length}</span>
+      </div>
+      <div className="kit-card alerts-card">
+        <ul className="alert-list">
+          {list.map((a) => (
+            <AlertRow key={a.id} a={a} />
+          ))}
+        </ul>
+      </div>
     </section>
   );
 }

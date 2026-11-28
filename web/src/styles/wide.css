@@ -287,7 +287,10 @@
     place-items: center;
   }
   .system-cols.system-row > section > .readings-card {
-    align-content: center;
+    justify-content: center;
+  }
+  .system-cols.system-row > section > .readings-card > .reading-row {
+    flex: 1;
   }
   .system-cols.system-row .care-tiles {
     flex: 1;

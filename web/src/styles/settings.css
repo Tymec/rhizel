@@ -978,6 +978,9 @@ button.offline-line {
 }
 
 /* Notification categories (M5a design §3) */
+.dev-switch-card {
+  padding: 12px 16px;
+}
 .topic-switches {
   display: flex;
   flex-direction: column;
@@ -996,32 +999,81 @@ button.offline-line {
 }
 .test-pick .button-soft {
   width: auto;
+  white-space: nowrap;
+  flex: none;
 }
 .test-select {
   min-height: 44px;
   border-radius: 10px;
   border: 1px solid var(--line);
-  background: var(--surface);
+  background-color: var(--surface);
   color: var(--text);
   font: inherit;
-  padding: 0 10px;
+  padding: 0 2.25rem 0 12px;
+}
+.service-sheet-foot {
+  display: grid;
+  gap: 10px;
+  width: 100%;
+}
+.service-sheet-foot .test-pick {
+  display: flex;
+  width: 100%;
+}
+.service-sheet-foot .test-select {
+  flex: 1;
+  min-width: 0;
+}
+.service-sheet-foot .button-primary {
+  width: 100%;
+  justify-content: center;
+  min-height: 48px;
+  border-radius: var(--radius-tile);
+}
+.service-sheet-foot .button-primary:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.dialog .sheet-foot .service-sheet-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.dialog .sheet-foot .service-sheet-foot .test-pick {
+  width: auto;
+}
+.dialog .sheet-foot .service-sheet-foot .test-select {
+  flex: none;
+}
+.dialog .sheet-foot .service-sheet-foot .button-primary {
+  width: auto;
+  min-height: 44px;
+  padding: 0 20px;
+}
+.who-card {
+  padding: 16px;
+  display: grid;
+  gap: 14px;
 }
 .topic-what {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 14px;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 10px 14px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--line);
 }
 .topic-what span {
   display: flex;
   flex-direction: column;
+  gap: 2px;
+}
+.who-table-wrap {
+  overflow-x: auto;
 }
 .who-table {
   border-collapse: collapse;
   width: 100%;
-}
-.who-table caption {
-  text-align: left;
-  padding-bottom: 10px;
 }
 .who-table th {
   font-size: 13px;

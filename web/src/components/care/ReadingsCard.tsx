@@ -1,6 +1,7 @@
 import { outOfRange, type Range, relTime } from "@rhizel/shared";
 import { type Scope, useLatestReadings } from "../../api/careQueries";
 import { strings } from "../../strings";
+import { Icon } from "../icons";
 import { agoText } from "../nodes/nodeWords";
 import { useCareLogger } from "./CareTiles";
 
@@ -42,7 +43,7 @@ export function ReadingsCard({
           {strings.readings.log}
         </button>
       </div>
-      <div className="kit-card card-section readings-card">
+      <div className="kit-card readings-card">
         {ROWS.map(({ m, unit }) => {
           const r = data[m];
           const v = r?.value;
@@ -56,10 +57,12 @@ export function ReadingsCard({
               : r?.source === "manual" && hasNode
                 ? strings.nodes.card.fromYou(agoText(r.time))
                 : null;
-          const row = (
-            <div key={m} className="reading-row" data-out={String(out)} data-stale={r?.stale ? "true" : undefined}>
-              <span className="reading-label">{strings.readings.metric[m]}</span>
-              <span className="muted tabular">{from ? `${from} · ${target}` : target}</span>
+          const inner = (
+            <>
+              <span className="reading-main">
+                <span className="reading-label">{strings.readings.metric[m]}</span>
+                <span className="reading-sub muted small tabular">{from ? `${from} · ${target}` : target}</span>
+              </span>
               <span className="reading-value tabular">
                 {v !== undefined &&
                   (out ? (
@@ -68,26 +71,33 @@ export function ReadingsCard({
                     <span className="reading-dot" aria-hidden="true" />
                   ))}
                 {v !== undefined ? <b>{v}</b> : <span className="muted">—</span>}
+                {onPick && <Icon name="forward" size={16} className="kit-row-chevron" />}
               </span>
-            </div>
+            </>
           );
           return onPick ? (
             <button
               key={m}
               type="button"
-              className="reading-row-button"
+              className="reading-row reading-row-button"
+              data-out={String(out)}
+              data-stale={r?.stale ? "true" : undefined}
               aria-pressed={picked === m}
               aria-label={strings.chart.open(strings.chart.metric[m])}
               onClick={() => onPick(m)}
             >
-              {row}
+              {inner}
             </button>
           ) : (
-            row
+            <div key={m} className="reading-row" data-out={String(out)} data-stale={r?.stale ? "true" : undefined}>
+              {inner}
+            </div>
           );
         })}
         {!hasNode && (
-          <p className="muted small">{newest ? strings.readings.measured(relTime(newest)) : strings.readings.none}</p>
+          <p className="readings-foot muted small">
+            {newest ? strings.readings.measured(relTime(newest)) : strings.readings.none}
+          </p>
         )}
       </div>
       {sheet}

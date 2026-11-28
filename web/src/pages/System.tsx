@@ -157,7 +157,7 @@ export function System() {
             </div>
             {chart && <ChartPanel id={s.id} metric={chart} onClose={() => setChart(null)} />}
             {!retired && hasNodes && (
-              <div className="system-cols system-row">
+              <div className="system-cols">
                 {careSection}
                 <SystemNodes systemId={s.id} />
               </div>
@@ -312,17 +312,16 @@ function SystemReadings({
 /** Wide screens: the picked value's chart as a panel under the readings (M5a design §4). */
 function ChartPanel({ id, metric, onClose }: { id: string; metric: TargetMetric; onClose: () => void }) {
   return (
-    <section
-      className="kit-card kit-card-pad chart-panel"
-      aria-label={strings.chart.open(strings.chart.metric[metric])}
-    >
+    <section className="stack-tight" aria-label={strings.chart.open(strings.chart.metric[metric])}>
       <div className="section-h">
         <h2>{strings.chart.metric[metric]}</h2>
         <button type="button" className="link-button" onClick={onClose}>
           {strings.chart.close}
         </button>
       </div>
-      <ChartView source={{ system_id: id, metric }} height={300} />
+      <div className="kit-card chart-panel">
+        <ChartView source={{ system_id: id, metric }} height={300} />
+      </div>
     </section>
   );
 }

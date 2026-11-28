@@ -150,6 +150,7 @@ function NodeDetail({ n, tz }: { n: NodeView; tz: string; wide?: boolean }) {
                     <span className="kit-row-sub">{e.bound ? dayRange(e) : N.notBound}</span>
                   </span>
                   <b className="tabular">{sensorValue(e)}</b>
+                  <Icon name="forward" size={16} className="kit-row-chevron" />
                 </button>
               ) : (
                 <div key={e.id} className="kit-row node-sensor">

@@ -27,10 +27,10 @@ export function AlertRow({ a }: { a: AlertView }) {
     >
       <span className="alert-dot" aria-hidden="true" />
       <Link to={alertHref(a)} className="alert-row-main">
-        <span>
-          {urgent && !closed && <span className="alert-tag">{T.urgent}</span>}
+        <span className="alert-row-title">
+          {urgent && !closed && <span className="badge badge-warn alert-tag">{T.urgent}</span>}
           <b>{alertLine(a)}</b>
-          {a.test && <span className="chip-pill chip-test alert-test">{strings.nodes.testBadge}</span>}
+          {a.test && <span className="badge chip-test">{strings.nodes.testBadge}</span>}
         </span>
         <span className="muted small">
           {a.scope.id === "broker" ? T.allNodes : a.scope.name} ·{" "}

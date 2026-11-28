@@ -46,10 +46,10 @@ export function ChartView({ source, height = 260 }: { source: ChartSource; heigh
   const s: SeriesView | undefined = q.data;
   const value = (v: number) => (s?.binary ? (v >= 0.5 ? "On" : "Off") : `${fmt(v)}${unit ? ` ${unit}` : ""}`);
   return (
-    <div className="stack-tight chart-view">
+    <div className="chart-view">
       <div className="chart-head">
-        <span className="muted small tabular" aria-live="polite">
-          {at ? T.at(when(at.t), value(at.v)) : " "}
+        <span className="chart-readout muted small tabular" aria-live="polite">
+          {at ? T.at(when(at.t), value(at.v)) : ""}
         </span>
         <Segmented
           label={T.rangeLabel}
@@ -61,7 +61,7 @@ export function ChartView({ source, height = 260 }: { source: ChartSource; heigh
       {!s ? (
         <Skeleton kind="rows" rows={4} />
       ) : !s.points.length && !s.manual.length ? (
-        <p className="muted">{T.empty}</p>
+        <p className="muted chart-empty">{T.empty}</p>
       ) : (
         <Chart
           series={s}
