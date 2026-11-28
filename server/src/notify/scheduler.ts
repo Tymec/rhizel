@@ -9,6 +9,7 @@ import { reconcile } from "../nodes/reconcile.js";
 import type { NodesRuntime } from "../nodes/runtime.js";
 import { cleanupIdempotencyKeys } from "../offline/idempotency.js";
 import { logSettled } from "../plants/recovery.js";
+import { sweepNotifications } from "./alerts.js";
 import { pingHeartbeat, readHeartbeat } from "./channels.js";
 import { runDigest } from "./digest.js";
 
@@ -92,6 +93,9 @@ export function makeTick(deps: Deps): (now: Date) => Promise<void> {
       }
       const rules = deps.rules?.();
       if (rules) await rules.sweep(now).catch((err: Error) => deps.log.warn({ err }, "sensor check sweep failed"));
+      await sweepNotifications(deps.db, deps.config, now).catch((err: Error) =>
+        deps.log.warn({ err }, "alert notifications failed"),
+      );
       await logSettled(deps.db, now);
       const r = await runDigest(deps.db, deps.config, now);
       if (r === "sent" || r === "failed") deps.log.info({ digest: r }, "daily digest");

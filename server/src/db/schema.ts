@@ -650,7 +650,7 @@ export const notifyLog = pgTable(
     updatedAt: ts("updated_at").notNull().defaultNow(),
     detail: jsonb("detail").notNull().default({}),
   },
-  (t) => [check("notify_log_state_check", oneOf(t.state, ["sent", "empty", "failed"]))],
+  (t) => [check("notify_log_state_check", oneOf(t.state, ["sent", "empty", "failed", "held"]))],
 );
 
 // ---------------------------------------------------------------------------------- activity log (MB-1)

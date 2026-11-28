@@ -1,5 +1,5 @@
 {
-  "id": "a93ab313-136d-46b5-b471-158a21db9832",
+  "id": "e64132ce-089b-468e-bc3e-349e4a14c2eb",
   "prevId": "1b7d777a-4129-4aae-b194-c1ca267b41d0",
   "version": "7",
   "dialect": "postgresql",
@@ -2691,7 +2691,7 @@
       "checkConstraints": {
         "notify_log_state_check": {
           "name": "notify_log_state_check",
-          "value": "\"notify_log\".\"state\" in ('sent', 'empty', 'failed')"
+          "value": "\"notify_log\".\"state\" in ('sent', 'empty', 'failed', 'held')"
         }
       },
       "isRLSEnabled": false

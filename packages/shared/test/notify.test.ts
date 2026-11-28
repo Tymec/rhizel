@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { TaskView } from "../src/care.js";
 import { digestMessage, digestTimeFor, inQuietHours, localClock } from "../src/notify.js";
+import type { AlertView } from "../src/sensors.js";
 import { SettingsPatchSchema } from "../src/settings.js";
 
 const Q = { from: "22:00", to: "07:00" };
@@ -150,5 +151,42 @@ describe("notify", () => {
     expect(
       SettingsPatchSchema.safeParse({ digest_time: "07:30", quiet_hours: Q, escalate_after_days: 5 }).success,
     ).toBe(true);
+  });
+});
+
+describe("digest with open alerts", () => {
+  const alert = (o: Partial<AlertView> = {}): AlertView => ({
+    id: "a1",
+    scope: { type: "system", id: "s1", name: "Pepper bucket", system_ids: ["s1"] },
+    kind: "out_of_range",
+    metric: "water_c",
+    severity: "critical",
+    opened_at: "2026-11-23T05:00:00Z",
+    closed_at: null,
+    acked_at: null,
+    value: 26.4,
+    limit: 26,
+    test: false,
+    ...o,
+  });
+  it("alerts go first, urgent ones marked", () => {
+    const m = digestMessage([task("t1", "top_up", 1)], {
+      ...opts(3),
+      alerts: [alert({ severity: "warning", value: 24.6, limit: 24, id: "a2" }), alert()],
+    })!;
+    expect(m.body.split("\n").slice(0, 2)).toEqual([
+      "Urgent · water is 26.4 °C (limit 26) · Pepper bucket",
+      "water is 24.6 °C (limit 24) · Pepper bucket",
+    ]);
+    expect(m.title).toBe("1 to do today · 2 alerts");
+    expect(m.level).toBe("warning");
+  });
+  it("is sent for alerts alone", () => {
+    const m = digestMessage([], { ...opts(3), alerts: [alert({ severity: "warning" })] })!;
+    expect(m.title).toBe("1 alert open");
+    expect(m.url).toBe("https://h.test/alerts");
+  });
+  it("nothing at all is no digest", () => {
+    expect(digestMessage([], { ...opts(3), alerts: [] })).toBeNull();
   });
 });

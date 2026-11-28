@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { type CareKind, ONE_TAP_KINDS, type TaskView } from "./care.js";
+import { type AlertView, alertWords } from "./sensors.js";
 
 /** "HH:MM", 24 h, local to the Settings timezone. */
 export const HHMM = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, { message: "Use HH:MM" });
@@ -179,17 +180,25 @@ const GROUP_ABOVE = 5;
 const MAX_LINE = 120;
 const cut = (line: string) => (line.length > MAX_LINE ? `${line.slice(0, MAX_LINE - 1).trimEnd()}…` : line);
 
-/** The daily digest (04 §4a): overdue first, then due today; null when nothing is due. */
+/** The daily digest (04 §4a): open alerts first (M5a), then overdue, then due today; null when there's nothing. */
 export function digestMessage(
   tasks: TaskView[],
-  o: { baseUrl: string; escalateAfter: number | null; today: string },
+  o: { baseUrl: string; escalateAfter: number | null; today: string; alerts?: AlertView[] },
 ): Message | null {
-  if (!tasks.length) return null;
+  const alerts = [...(o.alerts ?? [])].sort(
+    (a, b) =>
+      Number(b.severity === "critical") - Number(a.severity === "critical") || a.opened_at.localeCompare(b.opened_at),
+  );
+  if (!tasks.length && !alerts.length) return null;
+  const alertLines = alerts.map(
+    (a) => `${a.severity === "critical" ? "Urgent · " : ""}${alertWords(a)} · ${a.scope.name}`,
+  );
   const words = (t: TaskView) => (t.kind === "custom" && t.text ? t.text : CARE_KIND_WORDS[t.kind]);
   const when = (t: TaskView) => (t.late_days > 0 ? `${t.late_days} d late` : "due today");
   // Up to 5 tasks: one line each. More: one line per place, in the order of each place's first task.
   let lines: string[];
-  if (tasks.length <= GROUP_ABOVE) lines = tasks.map((t) => `${words(t)} · ${t.scope.name} · ${when(t)}`);
+  if (!tasks.length) lines = [];
+  else if (tasks.length <= GROUP_ABOVE) lines = tasks.map((t) => `${words(t)} · ${t.scope.name} · ${when(t)}`);
   else {
     const places = new Map<string, { name: string; items: string[] }>();
     for (const t of tasks) {
@@ -199,17 +208,22 @@ export function digestMessage(
     }
     lines = [...places.values()].map((p) => `${p.name}: ${p.items.join(", ")}`);
   }
+  lines = [...alertLines, ...lines];
   const extra = lines.length - MAX_LINES;
   if (extra > 0) lines = [...lines.slice(0, MAX_LINES), `+${extra} more`];
   lines = lines.map(cut);
   const late = o.escalateAfter === null ? 0 : tasks.filter((t) => t.late_days >= o.escalateAfter!).length;
   const base = o.baseUrl.replace(/\/+$/, "");
-  const one = tasks.length === 1 ? tasks[0]! : null;
+  const one = tasks.length === 1 && !alerts.length ? tasks[0]! : null;
+  const n = alerts.length;
+  const alertsWord = `${n} alert${n === 1 ? "" : "s"}`;
   const m: Message = {
-    title: `${tasks.length} to do today${late ? ` · ${late} late` : ""}`,
+    title: tasks.length
+      ? `${tasks.length} to do today${late ? ` · ${late} late` : ""}${n ? ` · ${alertsWord}` : ""}`
+      : `${alertsWord} open`,
     body: lines.join("\n"),
-    url: one ? `${base}/?task=${encodeURIComponent(one.id)}` : `${base}/`,
-    level: late ? "warning" : "normal",
+    url: one ? `${base}/?task=${encodeURIComponent(one.id)}` : tasks.length ? `${base}/` : `${base}/alerts`,
+    level: late || alerts.some((a) => a.severity === "critical") ? "warning" : "normal",
     tag: `digest-${o.today}`,
     topic: "digest",
   };

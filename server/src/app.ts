@@ -26,6 +26,7 @@ import { mcpRoutes } from "./mcp/routes.js";
 import { createSessionStore, type SessionStore } from "./mcp/sessions.js";
 import { nodeRoutes } from "./nodes/routes.js";
 import type { NodesRuntime } from "./nodes/runtime.js";
+import { notifyAlert, notifySensorTask } from "./notify/alerts.js";
 import { notifyRoutes } from "./notify/routes.js";
 import { photoRoutes } from "./photos/routes.js";
 import { placesRoutes } from "./places/routes.js";
@@ -114,8 +115,14 @@ export async function buildApp(config: Config, deps: AppDeps): Promise<FastifyIn
       config,
       bus: app.bus,
       log: app.log,
-      notify: async () => {},
-      ...sensorHooks(deps.db, config, (event) => app.bus.emit({ type: "live", event })),
+      notify: (a, change) => notifyAlert(deps.db, config, a, change, new Date()),
+      ...sensorHooks(deps.db, config, (event) => {
+        app.bus.emit({ type: "live", event });
+        if (event.type === "task" && event.change === "opened")
+          void notifySensorTask(deps.db, config, event.id, new Date()).catch((err) =>
+            app.log.warn({ err: String(err) }, "sensor task notification failed"),
+          );
+      }),
     }),
   );
   app.addHook("onClose", async () => app.rules.stop());

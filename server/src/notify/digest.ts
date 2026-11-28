@@ -1,9 +1,18 @@
-import { covers, digestMessage, digestTimeFor, inQuietHours, localClock, type TaskView } from "@rhizel/shared";
-import { eq, sql } from "drizzle-orm";
+import {
+  type AlertView,
+  covers,
+  digestMessage,
+  digestTimeFor,
+  inQuietHours,
+  localClock,
+  type TaskView,
+} from "@rhizel/shared";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import { listTasks } from "../care/tasks.js";
 import type { Config } from "../config.js";
 import type { Db, Executor } from "../db/client.js";
-import { notifyLog, pushDevice } from "../db/schema.js";
+import { alert, notifyLog, pushDevice } from "../db/schema.js";
+import { alertView } from "../rules/alerts.js";
 import { getSettings } from "../settings/service.js";
 import { listTargets, pingHeartbeat, readHeartbeat } from "./channels.js";
 import { dispatch } from "./dispatch.js";
@@ -47,6 +56,7 @@ export async function runDigest(db: Db, config: Config, now: Date): Promise<Dige
       baseUrl: config.publicBaseUrl,
       escalateAfter: s.escalate_after_days,
       today: date,
+      alerts: await openAlerts(tx),
     });
     const write = (state: "sent" | "empty" | "failed", detail: object) =>
       tx
@@ -73,6 +83,15 @@ export async function runDigest(db: Db, config: Config, now: Date): Promise<Dige
     if (hb.enabled && hb.fail_url) void pingHeartbeat(db, { fail: true }).catch(() => {});
   }
   return result;
+}
+
+/** Alerts still open that nobody has said "Got it" to, test ones left out (M5a design §3). */
+async function openAlerts(db: Executor): Promise<AlertView[]> {
+  const rows = await db
+    .select()
+    .from(alert)
+    .where(and(isNull(alert.closedAt), isNull(alert.ackedAt), eq(alert.test, false)));
+  return Promise.all(rows.map((a) => alertView(db, a)));
 }
 
 /** Test systems (developer mode), and the plants in them, stay out of the digest (design §7). */

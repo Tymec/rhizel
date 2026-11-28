@@ -108,7 +108,13 @@ export async function syncAlert(
     row = inserted[0];
     change = "opened";
   } else if (!want) {
-    [row] = (await db.update(alert).set({ closedAt: now }).where(eq(alert.id, open.id)).returning()) as [AlertRow];
+    // The value it came back to, for "back to 24.8 °C".
+    const back = typeof reason.value === "number" ? { value: reason.value } : {};
+    [row] = (await db
+      .update(alert)
+      .set({ closedAt: now, ...back })
+      .where(eq(alert.id, open.id))
+      .returning()) as [AlertRow];
     change = "closed";
   } else if (want.severity !== open.severity) {
     const raised = RANK[want.severity] > RANK[open.severity as AlertSeverity];

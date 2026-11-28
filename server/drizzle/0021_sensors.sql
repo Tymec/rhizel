@@ -31,12 +31,14 @@ CREATE TABLE "target" (
 	CONSTRAINT "target_metric_check" CHECK ("target"."metric" in ('ph', 'ec', 'water_c', 'air_c', 'humidity_pct'))
 );
 --> statement-breakpoint
+ALTER TABLE "notify_log" DROP CONSTRAINT "notify_log_state_check";--> statement-breakpoint
 ALTER TABLE "notify_target" ALTER COLUMN "topics" SET DEFAULT '["digest","urgent","warnings","node_health"]'::jsonb;--> statement-breakpoint
 ALTER TABLE "push_device" ALTER COLUMN "topics" SET DEFAULT '["digest","urgent","warnings","node_health"]'::jsonb;--> statement-breakpoint
 ALTER TABLE "task" ADD COLUMN "closed_by" text;--> statement-breakpoint
 ALTER TABLE "target" ADD CONSTRAINT "target_system_id_system_id_fk" FOREIGN KEY ("system_id") REFERENCES "public"."system"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 CREATE UNIQUE INDEX "alert_open_uq" ON "alert" USING btree ("scope_type","scope_id","kind",coalesce("metric", '')) WHERE "alert"."closed_at" is null;--> statement-breakpoint
 CREATE INDEX "alert_recent_idx" ON "alert" USING btree ("closed_at","opened_at");--> statement-breakpoint
+ALTER TABLE "notify_log" ADD CONSTRAINT "notify_log_state_check" CHECK ("notify_log"."state" in ('sent', 'empty', 'failed', 'held'));--> statement-breakpoint
 ALTER TABLE "task" ADD CONSTRAINT "task_closed_by_check" CHECK ("task"."closed_by" in ('grower', 'reading', 'sensor'));--> statement-breakpoint
 -- Notification categories (M5a): a phone or service that had "alert" gets Urgent, Warnings and Node health.
 UPDATE "push_device" SET "topics" = (
