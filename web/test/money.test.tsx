@@ -1,5 +1,5 @@
 import { screen, waitFor } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { BottomNav } from "../src/components/BottomNav";
 import { detailOf } from "../src/components/costs/rangeWords";
 import { SideNav } from "../src/components/SideNav";
@@ -7,8 +7,6 @@ import { formatMoney, formatUnitPrice, parseMoney, useCurrency } from "../src/mo
 import { mockApi, renderAt } from "./render";
 
 const plain = (s: string) => s.replace(/[\s\u00a0\u202f]/g, " ");
-
-afterEach(() => vi.unstubAllGlobals());
 
 describe("formatMoney", () => {
   it("formats minor units for the locale (spaces normalised: Intl uses a no-break space)", () => {

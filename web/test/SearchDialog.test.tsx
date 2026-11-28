@@ -2,15 +2,13 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createMemoryRouter, RouterProvider } from "react-router";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { Sheet } from "../src/components/Sheet";
 import { Shell } from "../src/routes";
 import { strings } from "../src/strings";
 import { plant, ROOM, species, system, vessel } from "./fixtures";
 import { setWide } from "./media";
 import { mockApi } from "./render";
-
-afterEach(() => vi.unstubAllGlobals());
 
 function renderShell(home = <p>home</p>) {
   mockApi({

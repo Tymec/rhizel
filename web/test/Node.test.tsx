@@ -32,7 +32,6 @@ const systems = [
 beforeEach(() => vi.useFakeTimers({ shouldAdvanceTime: true, now: new Date("2026-11-25T15:00:00Z") }));
 afterEach(() => {
   vi.useRealTimers();
-  vi.unstubAllGlobals();
 });
 
 describe("node page", () => {

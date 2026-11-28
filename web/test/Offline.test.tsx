@@ -8,7 +8,6 @@ import { mockApi, renderAt } from "./render";
 
 afterEach(() => {
   onlineManager.setOnline(true);
-  vi.unstubAllGlobals();
 });
 
 const client = () => new QueryClient({ defaultOptions: { queries: { retry: false } } });

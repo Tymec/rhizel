@@ -32,7 +32,6 @@ beforeEach(async () => {
 });
 afterEach(() => {
   onlineManager.setOnline(true);
-  vi.unstubAllGlobals();
 });
 const line = () => renderAt(<OfflineLine />, { path: "/", url: "/", client: client() });
 

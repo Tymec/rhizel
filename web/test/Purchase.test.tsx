@@ -15,7 +15,6 @@ beforeEach(() => {
 });
 afterEach(() => {
   vi.restoreAllMocks();
-  vi.unstubAllGlobals();
 });
 
 const ids = {
@@ -425,10 +424,12 @@ describe("Purchase sheet", () => {
   it("shows that a receipt is uploading on an existing purchase", async () => {
     const user = userEvent.setup();
     let release: (v: unknown) => void = () => {};
-    setup("/costs?purchase=p1", { "POST /api/photos": () => new Promise((r) => (release = r)) });
+    const { calls } = setup("/costs?purchase=p1", { "POST /api/photos": () => new Promise((r) => (release = r)) });
     await screen.findByText(/Soil 20 l/);
     await user.upload(screen.getByLabelText(P.addReceipt), new File(["x"], "receipt.jpg", { type: "image/jpeg" }));
     expect(await screen.findByText(P.receiptUploading)).toBeInTheDocument();
+    // The upload checks the outbox before it sends: release only once the POST has reached the mock.
+    await waitFor(() => expect(calls.some((c) => c.method === "POST" && c.path === "/api/photos")).toBe(true));
     release({ id: "ph1" });
     await waitFor(() => expect(screen.queryByText(P.receiptUploading)).toBeNull());
   });

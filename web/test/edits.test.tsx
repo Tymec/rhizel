@@ -1,6 +1,6 @@
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { Batch } from "../src/pages/Batch";
 import { Plant } from "../src/pages/Plant";
 import { strings } from "../src/strings";
@@ -8,7 +8,6 @@ import { BATCH_ID, batch, plant, ROOM, SYS_ID, species, system, VESSEL_ID, vesse
 import { mockApi, renderAt } from "./render";
 
 // Correcting what was entered: a health issue, a seed batch.
-afterEach(() => vi.unstubAllGlobals());
 
 describe("edit a health issue", () => {
   it("changes the severity from the issue card", async () => {

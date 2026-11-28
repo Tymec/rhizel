@@ -34,7 +34,6 @@ const open = () =>
   renderAt(<Settings section="assistants" />, { path: "/settings/assistants", url: "/settings/assistants" });
 
 afterEach(() => {
-  vi.unstubAllGlobals();
   setWide(false);
 });
 

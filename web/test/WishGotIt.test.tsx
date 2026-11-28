@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createMemoryRouter, RouterProvider } from "react-router";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { ToastProvider } from "../src/components/Toast";
 import { AddPlant } from "../src/pages/AddPlant";
 import { Propagation } from "../src/pages/Propagation";
@@ -18,7 +18,6 @@ const P = strings.packets;
 const W = "77777777-7777-4777-8777-000000000001";
 
 afterEach(() => {
-  vi.unstubAllGlobals();
   endDetour();
 });
 

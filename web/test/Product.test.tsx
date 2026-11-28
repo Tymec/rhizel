@@ -9,7 +9,6 @@ import { httpError, mockApi, renderAt } from "./render";
 
 const S = strings.gear;
 afterEach(() => {
-  vi.unstubAllGlobals();
   setWide(false);
 });
 

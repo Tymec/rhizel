@@ -28,6 +28,10 @@ export function qs(q: Record<string, string | number | undefined>): string {
 
 /** Server clock minus phone clock, learned from the Date header of each answer (whole seconds). */
 let clockOffset = 0;
+/** Resets the learned clock offset (used by test teardown). */
+export function resetClockOffset(): void {
+  clockOffset = 0;
+}
 /** Now by the server's clock: times the phone sends (when something was done or last seen) must match the server's. */
 export const serverNow = (): Date => new Date(Date.now() + clockOffset);
 /** A phone time (like when a list was loaded) on the server's clock. */

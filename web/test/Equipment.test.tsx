@@ -17,7 +17,6 @@ const OLD_ID = "cccccccc-cccc-4ccc-8ccc-ccccccccccc4";
 const RACK = { id: "rrrrrrrr-rrrr-4rrr-8rrr-rrrrrrrrrrrr", location_id: ROOM.id, name: "Shelf rack" };
 
 afterEach(() => {
-  vi.unstubAllGlobals();
   setWide(false);
 });
 

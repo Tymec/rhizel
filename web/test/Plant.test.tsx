@@ -9,8 +9,6 @@ import { plant, ROOM, SYS_ID, species, system, VESSEL_ID, vessel } from "./fixtu
 import { setMedia, setWide } from "./media";
 import { httpError, mockApi, renderAt } from "./render";
 
-afterEach(() => vi.unstubAllGlobals());
-
 const P = plant();
 const pid = P.id;
 const journal = (i: number) => ({

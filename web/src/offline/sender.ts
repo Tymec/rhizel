@@ -104,9 +104,11 @@ let client: QueryClient | null = null;
 
 /** Sends waiting entries one at a time, oldest first. Safe to call any time; one run at a time. */
 export function flush(qc: QueryClient): Promise<void> {
-  running ??= (async () => {
+  if (running) return running;
+  if (paused || !onlineManager.isOnline()) return Promise.resolve();
+  let done = false;
+  const run = (async () => {
     try {
-      if (paused || !onlineManager.isOnline()) return;
       let sentAny = false;
       for (const e of await list()) {
         if (e.state === "failed") continue;
@@ -124,14 +126,24 @@ export function flush(qc: QueryClient): Promise<void> {
       }
       if (sentAny) await qc.invalidateQueries();
     } finally {
+      done = true;
       running = null;
     }
   })();
-  return running;
+  if (!done) running = run;
+  return run;
 }
 
 /** Resolves once a sync in progress is over (an Undo waits for it to know whether its entry went out). */
 export const idle = (): Promise<void> => running ?? Promise.resolve();
+
+/** Waits for any in-flight flush to finish and clears module state (used by test teardown). */
+export async function resetSender(): Promise<void> {
+  if (running) await running.catch(() => {});
+  paused = false;
+  synced.clear();
+  client = null;
+}
 
 /** A change made online while others wait: queue it behind them and send now. */
 export function kick(): void {

@@ -38,7 +38,6 @@ beforeEach(async () => {
 });
 afterEach(() => {
   onlineManager.setOnline(true);
-  vi.unstubAllGlobals();
 });
 
 describe("care made offline", () => {

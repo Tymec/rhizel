@@ -58,7 +58,6 @@ beforeEach(async () => {
 });
 afterEach(() => {
   onlineManager.setOnline(true);
-  vi.unstubAllGlobals();
   vi.useRealTimers();
 });
 
@@ -123,6 +122,18 @@ describe("the sender, after review", () => {
     );
     await flush(qc);
     expect((await list())[0]!.conflict).toBeUndefined();
+  });
+
+  it("calling flush while offline does not block a later online flush", async () => {
+    await enqueue(entry());
+    onlineManager.setOnline(false);
+    await flush(qc);
+    onlineManager.setOnline(true);
+    const sendMock = vi.fn(async () => json(201, {}));
+    vi.stubGlobal("fetch", sendMock);
+    await flush(qc);
+    expect(sendMock).toHaveBeenCalledTimes(1);
+    expect(await list()).toEqual([]);
   });
 
   it("an entry taken out while a sync runs isn't sent", async () => {

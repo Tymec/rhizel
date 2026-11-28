@@ -1,12 +1,10 @@
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { Shell } from "../src/routes";
 import { strings } from "../src/strings";
 import { setWide } from "./media";
 import { mockApi, renderAt } from "./render";
-
-afterEach(() => vi.unstubAllGlobals());
 
 describe("Shell", () => {
   it("shows a retryable error when the server can't be reached", async () => {

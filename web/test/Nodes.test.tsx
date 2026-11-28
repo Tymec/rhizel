@@ -1,6 +1,6 @@
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { Settings } from "../src/pages/Settings";
 import { strings } from "../src/strings";
 import { basil, pot, unit, waiting } from "./nodeFixtures";
@@ -9,8 +9,6 @@ import { mockApi, renderAt } from "./render";
 const N = strings.nodes;
 const open = () => renderAt(<Settings section="nodes" />, { path: "/settings/nodes", url: "/settings/nodes" });
 const broker = { configured: true, host: "192.0.2.10", port: 1883 };
-
-afterEach(() => vi.unstubAllGlobals());
 
 describe("Settings › Nodes", () => {
   it("is a section of Settings", () => {

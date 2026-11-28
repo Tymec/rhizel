@@ -1,7 +1,7 @@
 import type { CareStatus } from "@rhizel/shared";
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { careSub } from "../src/components/care/careWords";
 import { LidMap } from "../src/components/LidMap";
 import { AddPlant } from "../src/pages/AddPlant";
@@ -13,7 +13,6 @@ import { plant, ROOM, SYS_ID, species, system, vessel } from "./fixtures";
 import { mockApi, renderAt } from "./render";
 
 // Settling in, resting, display plants and lineage (care modifiers design).
-afterEach(() => vi.unstubAllGlobals());
 
 const harvests = {
   harvests: [],

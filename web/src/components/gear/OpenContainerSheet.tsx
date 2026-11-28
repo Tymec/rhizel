@@ -21,8 +21,8 @@ import { Skeleton } from "../Skeleton";
 const S = strings.gear.product;
 const P = strings.costs.price;
 
-/** `pick` null: the grower hasn't chosen, so the default shows and nothing is sent (the server takes the oldest). */
-type Values = { size: string; day: string; pick: PricePick | null; typed: string };
+/** `day` null until picked so it follows Settings' today; `pick` null lets the server take the oldest unopened line. */
+type Values = { size: string; day: string | null; pick: PricePick | null; typed: string };
 
 const sizeOk = (v: Values) => (num(v.size) ?? 0) > 0 && Number.isFinite(num(v.size));
 /** The oldest unopened line, else no price. */
@@ -77,7 +77,7 @@ export function OpenContainerSheet({
   const lines = unopened.data ? oldestFirst(unopened.data) : null;
   return (
     <SaveForm<Values>
-      initial={{ size: str(product.container?.size), day: today, pick: null, typed: "" }}
+      initial={{ size: str(product.container?.size), day: null, pick: null, typed: "" }}
       submitLabel={S.save}
       renderLayout={renderLayout}
       canSubmit={(v) => sizeOk(v) && (v.pick === null || pickOk(v.pick, v.typed))}
@@ -85,7 +85,7 @@ export function OpenContainerSheet({
       onSave={(v) => {
         const body: ProductContainerInput = {
           size: num(v.size)!,
-          opened_on: v.day,
+          opened_on: v.day ?? today,
           ...(v.pick !== null && pickBody(v.pick, v.typed)),
         };
         return open.mutateAsync(body);
@@ -138,7 +138,7 @@ function SizeAndDay({
         value={v.size}
         onChange={(size) => set({ ...v, size })}
       />
-      <DateField label={S.openedOn} value={v.day} today={today} onChange={(day) => set({ ...v, day })} />
+      <DateField label={S.openedOn} value={v.day ?? today} today={today} onChange={(day) => set({ ...v, day })} />
     </div>
   );
 }

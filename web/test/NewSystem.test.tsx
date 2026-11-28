@@ -1,12 +1,10 @@
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { NewSystem } from "../src/pages/NewSystem";
 import { System } from "../src/pages/System";
 import { strings } from "../src/strings";
 import { mockApi, renderAt } from "./render";
-
-afterEach(() => vi.unstubAllGlobals());
 
 const ROOM = {
   id: "11111111-1111-4111-8111-111111111111",
