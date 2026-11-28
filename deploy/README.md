@@ -179,8 +179,9 @@ If your photos are on a bind mount instead, tar that folder (in `backup.sh` too)
 4. **Check it:** `curl -fsS localhost:8080/api/health` and `docker compose logs --tail 30 server` (migration output,
    errors).
 5. **After a `db` image change**, update the TimescaleDB extension in the database:
-   `docker compose exec db psql -X -U rhizel -d rhizel -c "ALTER EXTENSION timescaledb UPDATE"`. The `-pg16` part of
-   the tag never changes in place: a new Postgres major needs a backup and a restore into a fresh database.
+   `docker compose exec db psql -X -U rhizel -d rhizel -c "ALTER EXTENSION timescaledb UPDATE"`, then
+   `docker compose restart server` so it reconnects to the updated extension. The `-pg16` part of the tag never
+   changes in place: a new Postgres major needs a backup and a restore into a fresh database.
 
 **Rolling back.** Migrations only go forward, so an older image may not run on a database a newer one migrated. Set
 `RHIZEL_TAG` back (on `:latest`, pin the previous `:sha-<commit>`; or rebuild the older commit) and restore the backup

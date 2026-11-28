@@ -27,7 +27,7 @@ export const NodeAttachSchema = z.object({ system_id: z.uuid(), name: z.string()
 export type NodeAttach = z.infer<typeof NodeAttachSchema>;
 
 /** Classes the node needs a reservoir for: a unit node on a soil pot measures nothing. */
-export const CHEMISTRY_CLASSES: ReadonlySet<string> = new Set<KnownClass>(["ph", "ec", "tds"]);
+const CHEMISTRY_CLASSES: ReadonlySet<string> = new Set<KnownClass>(["ph", "ec", "tds"]);
 export type AttachRefusal = "test_only" | "no_water";
 /**
  * Why a system can't take a node, or null; the app and the server use the same rules (design §6). `classes` are the

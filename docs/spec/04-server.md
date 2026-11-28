@@ -84,9 +84,9 @@ calibration(id, node_id, entity_id, time, points jsonb, slope_pct?)      -- M5
 safety_test(id, node_id, entity_id, time, result)                        -- M5, WS-VER-02
 ```
 
-Planned columns: `equipment` gets `alarm`, `light_group_id`, `plug_entity`, `mount`, `scene_pos` (M3); `reservoir.volume_curve` (M8) and `targets_mode` (M5); `site.pos` and `system.template_version` (M6); `commissioning.device_id` is renamed to `node_id` (text, like `node.id`) at M5.
+Planned columns: `equipment` gets `alarm`, `light_group_id`, `plug_entity`, `mount`, `scene_pos` (M3); `reservoir.volume_curve` (M8) and `targets_mode` (M5); `node.rack_id` (M5), `node.scene_pos` and `scene_rot` (M6); `site.pos` and `system.template_version` (M6); `commissioning.device_id` is renamed to `node_id` (text, like `node.id`) at M5.
 
--- water risk (06 §2): effective level = computed level (type + container volume_l as free-water volume + bound addons; `soil_pot` is always `none`), raised by water_risk_override if that is stricter. The hand override can't go below the computed level; clearing it returns to the computed level (allowed, logged as `override_changed`). A container change can lower the computed level. A system at effective level `active` reaches status `active` only with both a `leak_test` and a `t2_worksheet` item; any rise to `active` returns it to `commissioning` (06 §2, WS-VER-01).
+**Water risk** (06 §2): effective level = computed level (type + container volume_l as free-water volume + bound addons; `soil_pot` is always `none`), raised by water_risk_override if that is stricter. The hand override can't go below the computed level; clearing it returns to the computed level (allowed, logged as `override_changed`). A container change can lower the computed level. A system at effective level `active` reaches status `active` only with both a `leak_test` and a `t2_worksheet` item; any rise to `active` returns it to `commissioning` (06 §2, WS-VER-01).
 
 **Targets attach to reservoirs, not nodes**, so swapping a node keeps them. Readings are shown per reservoir by resolving the bindings at that point in time. Reservoir targets default to the intersection of its plants' effective care profiles (species stage profile + plant overrides). Retention: raw samples 30 days, 5-min aggregates 1 year, hourly forever.
 
@@ -131,7 +131,7 @@ Tells the user **what to do and when** for every reservoir, plant and node. It a
 
 Care modifiers (settling in, resting, display plants) change a plant's rules while they apply ([design](../design/2026-11-24-care-modifiers-design.md)).
 
-**Generic rule (WS-DET-09):** every system at water-risk level `static` gets the task **"check that every tray is dry"** every 2 d while no rack-node leak probe covers it (06 §3).
+**Generic rule (WS-DET-09):** every system with water risk other than `none` (today only `static`) gets the task **"check that every tray is dry"** every 2 d while no rack-node leak probe covers it (06 §3).
 
 **Template defaults** (`templateRules` in `packages/shared/src/care.ts` is the source of truth; "—" = logged when done, no reminder)
 | System | Default rules |
