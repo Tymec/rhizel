@@ -1,6 +1,8 @@
-import { NodeIdSchema, TargetsPutSchema } from "@rhizel/shared";
+import { NodeIdSchema, SERIES_RANGES, TARGET_METRICS, TargetsPutSchema } from "@rhizel/shared";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
+import { assertScope } from "../care/logs.js";
+import { entitySeries, systemSeries } from "../nodes/series.js";
 import { ackAlert, listAlerts } from "./alerts.js";
 import { listTargets, putTargets } from "./targets.js";
 
@@ -15,6 +17,29 @@ const AlertQuery = z.object({
 /** Targets and alerts (M5a design §1, §6). */
 export const rulesRoutes: FastifyPluginAsyncZod = async (app) => {
   const { db } = app;
+  app.get(
+    "/api/systems/:id/series",
+    {
+      schema: {
+        params: IdParams,
+        querystring: z.object({ metric: z.enum(TARGET_METRICS), range: z.enum(SERIES_RANGES) }),
+      },
+    },
+    async (req) => {
+      await assertScope(db, "system", req.params.id);
+      return systemSeries(db, req.params.id, req.query.metric, req.query.range);
+    },
+  );
+  app.get(
+    "/api/nodes/:id/entities/:entity/series",
+    {
+      schema: {
+        params: z.object({ id: NodeIdSchema, entity: z.string().min(1).max(64) }),
+        querystring: z.object({ range: z.enum(SERIES_RANGES) }),
+      },
+    },
+    async (req) => entitySeries(db, req.params.id, req.params.entity, req.query.range),
+  );
   app.get("/api/alerts", { schema: { querystring: AlertQuery } }, async (req) =>
     listAlerts(db, { ...req.query, open: req.query.open === "true" }),
   );
