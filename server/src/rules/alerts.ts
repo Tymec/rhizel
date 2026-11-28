@@ -1,8 +1,17 @@
-import { type AlertKind, type AlertScope, type AlertSeverity, type AlertView, alertWords } from "@rhizel/shared";
-import { and, eq, isNull, sql } from "drizzle-orm";
+import {
+  type AlertKind,
+  type AlertScope,
+  type AlertSeverity,
+  type AlertView,
+  alertWords,
+  type TimelineEvent,
+} from "@rhizel/shared";
+import { and, eq, inArray, isNull, sql } from "drizzle-orm";
+import { currentActor } from "../activity/context.js";
 import { placeOf, record } from "../activity/record.js";
-import type { Executor } from "../db/client.js";
+import { type Executor, isUuid } from "../db/client.js";
 import { alert, node, reservoir, system } from "../db/schema.js";
+import { ConflictError, NotFoundError } from "../errors.js";
 
 export type AlertRow = typeof alert.$inferSelect;
 export type AlertChange = "opened" | "raised" | "lowered" | "closed";
@@ -155,4 +164,87 @@ export async function syncAlert(
     reason,
   });
   return { alert: row, change };
+}
+
+export type AlertQuery = { system_id?: string; node_id?: string; open?: boolean; days?: number };
+
+/**
+ * Open alerts first (urgent, then newest), then those closed in the last `days` (30). A system's alerts: its
+ * own, its reservoir's (shared ones too), and those of the nodes bound to it.
+ */
+export async function listAlerts(db: Executor, q: AlertQuery, now = new Date()): Promise<AlertView[]> {
+  const since = new Date(now.getTime() - (q.days ?? 30) * 86_400_000);
+  const scope = q.system_id
+    ? sql`AND (
+        (a.scope_type = 'system' AND a.scope_id = ${q.system_id})
+        OR (a.scope_type = 'reservoir' AND a.scope_id IN (
+          SELECT id::text FROM reservoir WHERE system_id = ${q.system_id}
+          UNION SELECT reservoir_id::text FROM site WHERE system_id = ${q.system_id} AND reservoir_id IS NOT NULL))
+        OR (a.scope_type = 'node' AND a.scope_id IN (
+          SELECT b.node_id FROM binding b WHERE b.valid_to IS NULL AND (
+            (b.target_type = 'system' AND b.target_id = ${q.system_id})
+            OR (b.target_type = 'reservoir' AND b.target_id IN (
+              SELECT id FROM reservoir WHERE system_id = ${q.system_id}
+              UNION SELECT reservoir_id FROM site WHERE system_id = ${q.system_id} AND reservoir_id IS NOT NULL))))))`
+    : sql``;
+  const byNode = q.node_id ? sql`AND a.scope_type = 'node' AND a.scope_id = ${q.node_id}` : sql``;
+  const when = q.open
+    ? sql`a.closed_at IS NULL`
+    : sql`(a.closed_at IS NULL OR a.closed_at >= ${since.toISOString()}::timestamptz)`;
+  const ids = (await db.execute(sql`
+    SELECT a.id FROM alert a WHERE ${when} ${scope} ${byNode}
+    ORDER BY (a.closed_at IS NULL) DESC, (a.closed_at IS NULL AND a.severity = 'critical') DESC,
+      coalesce(a.closed_at, a.opened_at) DESC
+    LIMIT 500`)) as unknown as { id: string }[];
+  if (!ids.length) return [];
+  const rows = await db
+    .select()
+    .from(alert)
+    .where(
+      inArray(
+        alert.id,
+        ids.map((r) => r.id),
+      ),
+    );
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  return Promise.all(ids.map((r) => alertView(db, byId.get(r.id)!)));
+}
+
+/** "Got it": stops the repeats and drops it off Today; it stays open until the condition clears. */
+export async function ackAlert(db: Executor, id: string, now = new Date()): Promise<AlertView> {
+  const [row] = isUuid(id) ? await db.select().from(alert).where(eq(alert.id, id)) : [];
+  if (!row) throw new NotFoundError("No such alert");
+  if (row.closedAt) throw new ConflictError("This alert has cleared already.");
+  if (row.ackedAt) return alertView(db, row);
+  const [acked] = await db
+    .update(alert)
+    .set({ ackedAt: now, ackedBy: currentActor()?.label ?? null })
+    .where(eq(alert.id, id))
+    .returning();
+  const info = await scopeInfo(db, row.scopeType as AlertScope, row.scopeId);
+  await record(db, {
+    action: "alert.ack",
+    ...(await alertTarget(db, row.scopeType as AlertScope, row.scopeId, info)),
+    entry: { type: "alert", id },
+    data: { kind: row.kind, metric: row.metric, text: alertWords(row as Parameters<typeof alertWords>[0]) },
+  });
+  return alertView(db, acked!);
+}
+
+/** A system's alerts opening and clearing, for its History. */
+export async function alertTimeline(db: Executor, systemId: string): Promise<TimelineEvent[]> {
+  const rows = (await db.execute(sql`
+    SELECT id, time, action, data FROM activity
+    WHERE action IN ('alert.open', 'alert.close') AND target_type = 'system' AND target_id = ${systemId}`)) as unknown as {
+    id: string;
+    time: string;
+    action: string;
+    data: Record<string, unknown>;
+  }[];
+  return rows.map((r) => ({
+    id: `alert:${r.id}`,
+    time: new Date(r.time).toISOString(),
+    kind: "alert" as const,
+    data: { ...r.data, change: r.action === "alert.open" ? "opened" : "closed" },
+  }));
 }

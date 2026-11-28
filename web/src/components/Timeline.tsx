@@ -31,6 +31,7 @@ const ICONS: Record<TimelineEvent["kind"], IconName> = {
   ended: "end",
   system_log: "places",
   node_event: "node",
+  alert: "health",
   maintenance: "top_up",
   reading: "reading",
   recovery_start: "repot",
@@ -76,6 +77,8 @@ export function eventText(e: TimelineEvent): string {
       );
     case "node_event":
       return strings.timeline.nodeEvent(String(d.node_name ?? d.node_id), String(d.type));
+    case "alert":
+      return d.change === "opened" ? `Alert: ${String(d.text ?? "")}` : `All clear: ${String(d.text ?? "")}`;
     case "maintenance":
       return strings.timeline.care(d as D);
     case "reading":

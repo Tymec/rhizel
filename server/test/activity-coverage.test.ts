@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { eq } from "drizzle-orm";
 import sharp from "sharp";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { activity, journalEntry } from "../src/db/schema.js";
+import { activity, alert, journalEntry } from "../src/db/schema.js";
 import { syncBuiltinSpecies } from "../src/species/sync.js";
 import { makeTestApp, SPECIES_DATA_DIR, type TestApp } from "./helpers.js";
 import { nodeId, seedMeta, unitMeta } from "./nodeHelpers.js";
@@ -254,6 +254,25 @@ const CASES: Record<string, Case> = {
     url: (i) => `/api/systems/${i.id}`,
     body: () => ({ name: uniq("Bucket") }),
     expect: ["system.update"],
+  },
+  "POST /api/alerts/:id/ack": {
+    setup: async () => {
+      const s = await bucket();
+      const [a] = await t.db
+        .insert(alert)
+        .values({
+          scopeType: "system",
+          scopeId: s,
+          kind: "out_of_range",
+          metric: "air_c",
+          severity: "warning",
+          openedAt: new Date(),
+        })
+        .returning();
+      return { id: a!.id };
+    },
+    url: (i) => `/api/alerts/${i.id}/ack`,
+    expect: ["alert.ack"],
   },
   "PUT /api/systems/:id/targets": {
     setup: async () => ({ id: await bucket() }),
