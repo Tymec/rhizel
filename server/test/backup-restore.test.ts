@@ -8,7 +8,7 @@ import { writeBackup } from "../src/backup/archive.js";
 import { BACKUP_TABLES, collectData } from "../src/backup/data.js";
 import { readBackup, restoreBackup } from "../src/backup/restore.js";
 import { migrationJournal } from "../src/db/migrate.js";
-import { activity, feedback, setting } from "../src/db/schema.js";
+import { activity, alert, feedback, setting } from "../src/db/schema.js";
 import { addPhoto, readTarGz, seedSecrets, sink, writeTarGz } from "./backupHelpers.js";
 import { careApi } from "./careHelpers.js";
 import { makeTestApp, type TestApp } from "./helpers.js";
@@ -33,6 +33,17 @@ async function seedEverything() {
   const loc = await a.room();
   await post("/api/racks", { location_id: loc, name: "Rack 1" });
   const sys = await a.tote(loc);
+  // Sensors (M5a): a target of the grower's and an alert that cleared.
+  await a.ok("PUT", `/api/systems/${sys.id}/targets`, { ph: { min: 5.6, max: 6.1 } });
+  await src.db.insert(alert).values({
+    scopeType: "system",
+    scopeId: sys.id,
+    kind: "out_of_range",
+    metric: "air_c",
+    severity: "warning",
+    openedAt: new Date(Date.now() - 3600_000),
+    closedAt: new Date(),
+  });
   await post(`/api/systems/${sys.id}/leak-test`, { own_alarm: true });
   const vessel = await a.vessel(loc);
   const annuum = await post("/api/packets", { species_id: "capsicum-annuum", count_kind: "unknown" });
