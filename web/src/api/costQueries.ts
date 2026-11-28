@@ -143,8 +143,6 @@ export const useSetEnergyPrice = () =>
   useChangePrices(ck.energy, (p: EnergyPriceInput) =>
     apiFetch<EnergyPrice>("/api/energy-prices", { method: "POST", json: p }),
   );
-export const useDeleteEnergyPrice = () =>
-  useChangePrices(ck.energy, (id: string) => apiFetch<void>(`/api/energy-prices/${id}`, { method: "DELETE" }));
 
 export const useMarketPrices = (speciesId: string) =>
   useQuery({

@@ -184,6 +184,41 @@ describe("Product page", () => {
     expect(screen.queryByRole("button", { name: S.product.menu })).toBeNull();
     expect(screen.getByText(S.product.bottles)).toBeInTheDocument();
     expect(screen.getByText(S.product.openOne)).toBeInTheDocument();
+    const row = document.querySelector(".product-row");
+    expect(row).not.toBeNull();
+    expect(row?.children).toHaveLength(2);
+  });
+
+  it("wide pcs product without notes does not wrap Bottles alone in a 2-column row", async () => {
+    setWide(true);
+    page({
+      [`GET /api/products/${PRODUCT_ID}`]: detail({
+        unit: "pcs",
+        dose_per_l: null,
+        dose_by_stage: {},
+        notes: null,
+      }),
+    });
+    await screen.findByText(S.product.bottles);
+    expect(screen.queryByText(S.product.dose)).toBeNull();
+    expect(document.querySelector(".product-row")).toBeNull();
+  });
+
+  it("wide pcs product with notes pairs Bottles and Notes in the 2-column row", async () => {
+    setWide(true);
+    page({
+      [`GET /api/products/${PRODUCT_ID}`]: detail({
+        unit: "pcs",
+        dose_per_l: null,
+        dose_by_stage: {},
+        notes: "Store dry.",
+      }),
+    });
+    await screen.findByText("Store dry.");
+    expect(screen.queryByText(S.product.dose)).toBeNull();
+    const row = document.querySelector(".product-row");
+    expect(row).not.toBeNull();
+    expect(row?.children).toHaveLength(2);
   });
 
   it("phone: bottles are folded under the card", async () => {

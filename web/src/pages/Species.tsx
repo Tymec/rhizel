@@ -244,7 +244,7 @@ function MarketPriceCard({ speciesId, name }: { speciesId: string; name: string 
         <h2>{K.average}</h2>
         <span className="muted small">{name}</span>
       </div>
-      <div className="kit-card kit-card-pad stack-tight">
+      <div className="kit-card costs-card stack-tight">
         {prices.error && <p className="form-error">{errorText(prices.error)}</p>}
         <div className="money-two">
           <TextField

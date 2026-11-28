@@ -38,7 +38,7 @@ function DoseCard({ p }: { p: ProductDetail }) {
       <div className="section-h">
         <h2>{P.dose}</h2>
       </div>
-      <Card pad className="prod-card">
+      <Card className="prod-card">
         {p.dose_per_l === null && stages.length === 0 ? (
           <p className="muted">{P.noDose}</p>
         ) : (
@@ -160,6 +160,7 @@ export function Product() {
     return product.error ? <p className="page muted">{errorText(product.error)}</p> : <Skeleton kind="page" />;
   const p = product.data;
   const finished = p.archived_at !== null;
+  const hasDose = smallUnit(p.unit) !== "pcs";
   const canDelete = p.recent_uses.length === 0;
   const error = archive.error ?? restore.error;
   const close = () => setPanel(null);
@@ -188,6 +189,27 @@ export function Product() {
       )}
     </>
   );
+
+  const bottlesSection = (
+    <section className="stack-tight" aria-label={P.bottles}>
+      <div className="section-h">
+        <h2>{P.bottles}</h2>
+      </div>
+      <Card className="prod-card">
+        <Bottles p={p} />
+      </Card>
+    </section>
+  );
+  const notesSection = p.notes ? (
+    <section className="stack-tight" aria-label={P.notes}>
+      <div className="section-h">
+        <h2>{P.notes}</h2>
+      </div>
+      <Card className="prod-card">
+        <p>{p.notes}</p>
+      </Card>
+    </section>
+  ) : null;
 
   return (
     <section className="page stack">
@@ -222,7 +244,7 @@ export function Product() {
               <div className="section-h">
                 <h2>{P.back}</h2>
               </div>
-              <Card pad className="prod-card left-card">
+              <Card className="prod-card left-card">
                 {finished ? <b>{P.finishedNote}</b> : p.container && <b className="left-big">{S.left.text(p)}</b>}
                 {!finished && p.left_pct !== null && (
                   <span className="bar gear-bar-big" aria-hidden="true">
@@ -262,34 +284,27 @@ export function Product() {
             </section>
             <RecentUses uses={p.recent_uses} />
           </div>
-          <div className="product-grid product-row">
-            <DoseCard p={p} />
-            <section className="stack-tight" aria-label={P.bottles}>
-              <div className="section-h">
-                <h2>{P.bottles}</h2>
+          {hasDose ? (
+            <>
+              <div className="product-grid product-row">
+                <DoseCard p={p} />
+                {bottlesSection}
               </div>
-              <Card pad className="prod-card">
-                <Bottles p={p} />
-              </Card>
-            </section>
-          </div>
-          {p.notes && (
-            <div className="product-grid">
-              <section className="stack-tight" aria-label={P.notes}>
-                <div className="section-h">
-                  <h2>{P.notes}</h2>
-                </div>
-                <Card pad className="prod-card">
-                  <p>{p.notes}</p>
-                </Card>
-              </section>
+              {notesSection && <div className="product-grid">{notesSection}</div>}
+            </>
+          ) : notesSection ? (
+            <div className="product-grid product-row">
+              {bottlesSection}
+              {notesSection}
             </div>
+          ) : (
+            bottlesSection
           )}
         </div>
       ) : (
         <div className="stack">
           <section className="stack-tight" aria-label={P.back}>
-            <Card pad className="prod-card left-card">
+            <Card className="prod-card left-card">
               {finished ? <b>{P.finishedNote}</b> : p.container && <b className="left-big">{S.left.text(p)}</b>}
               {!finished && p.left_pct !== null && (
                 <span className="bar gear-bar-big" aria-hidden="true">
@@ -348,16 +363,7 @@ export function Product() {
             )}
           </Card>
           <DoseCard p={p} />
-          {p.notes && (
-            <section className="stack-tight" aria-label={P.notes}>
-              <div className="section-h">
-                <h2>{P.notes}</h2>
-              </div>
-              <Card pad className="prod-card">
-                <p>{p.notes}</p>
-              </Card>
-            </section>
-          )}
+          {notesSection}
           <RecentUses uses={p.recent_uses} />
         </div>
       )}
