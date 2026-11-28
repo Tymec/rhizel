@@ -1,10 +1,11 @@
 import type { BrokerInfo, NodeAttach, NodeListItem, NodeUpdate, NodeView, SystemNodeCard } from "@rhizel/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiFetch } from "./client";
+import { liveFallback } from "./liveEvents";
 import { useSingleFlight } from "./singleFlight";
 
-/** Node pages refresh while open (M2 has no live push; design §6). */
-const LIVE = { refetchInterval: 5000, refetchOnWindowFocus: true } as const;
+/** Node pages: live events keep them fresh; while the stream is down they poll every 5 s (M5a design §5). */
+const LIVE = { refetchInterval: liveFallback, refetchOnWindowFocus: true } as const;
 
 export const useBroker = () =>
   useQuery({ queryKey: ["nodes", "broker"], queryFn: () => apiFetch<BrokerInfo>("/api/nodes/broker") });

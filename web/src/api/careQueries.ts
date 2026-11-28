@@ -26,6 +26,7 @@ import { idle, syncedAnswer } from "../offline/sender";
 import { strings } from "../strings";
 import { apiFetch, serverNow, toServerTime } from "./client";
 import { invalidateMoney } from "./costQueries";
+import { liveFallback } from "./liveEvents";
 import { invalidateUses, keys } from "./queries";
 
 export type { CareSummary, LatestReadings, Logged };
@@ -62,7 +63,7 @@ export const useLatestReadings = (s: Scope, enabled = true) =>
     queryFn: () => apiFetch<LatestReadings>(`/api/readings/latest?${q(s)}`),
     enabled,
     // A system's card shows its nodes' values too (M2): kept fresh while it's open.
-    ...(s.type === "system" && { refetchInterval: 5000, refetchOnWindowFocus: true }),
+    ...(s.type === "system" && { refetchInterval: liveFallback, refetchOnWindowFocus: true }),
   });
 export const useCareLog = (s: Scope, kind?: CareKind, enabled = true) =>
   useQuery({

@@ -1,0 +1,132 @@
+import type { LiveEvent } from "@rhizel/shared";
+import type { QueryClient } from "@tanstack/react-query";
+import { useEffect, useSyncExternalStore } from "react";
+
+/** Waits between reconnects (design §5, builder's numbers); a good connection starts the list again. */
+export const RETRY_MS = [1000, 2000, 5000, 10_000, 30_000] as const;
+/** Refreshes are batched: a burst of values refetches each thing once. */
+const BATCH_MS = 1000;
+const POLL_MS = 5000;
+
+let live = false;
+const listeners = new Set<() => void>();
+const setLive = (v: boolean) => {
+  if (live === v) return;
+  live = v;
+  for (const l of listeners) l();
+};
+/** The stream is up: pages don't need to poll. */
+export const isLive = () => live;
+/** For `refetchInterval`: poll every 5 s only while the stream is down (design §5). */
+export const liveFallback = (): number | false => (live ? false : POLL_MS);
+export const useLiveConnected = () =>
+  useSyncExternalStore(
+    (l) => {
+      listeners.add(l);
+      return () => listeners.delete(l);
+    },
+    isLive,
+    isLive,
+  );
+
+/**
+ * One EventSource on GET /api/events for the whole app. Each event invalidates the queries that show it, batched
+ * to once a second; while it's down, pages poll as before.
+ */
+export class LiveConnection {
+  private source: EventSource | null = null;
+  private retry = 0;
+  private timer: ReturnType<typeof setTimeout> | undefined;
+  private flushTimer: ReturnType<typeof setTimeout> | undefined;
+  private pending = new Map<string, readonly unknown[]>();
+  private stopped = true;
+
+  constructor(
+    private readonly qc: QueryClient,
+    private readonly Source: typeof EventSource = globalThis.EventSource,
+  ) {}
+
+  start(): void {
+    if (!this.stopped || !this.Source) return;
+    this.stopped = false;
+    this.connect();
+  }
+
+  stop(): void {
+    this.stopped = true;
+    clearTimeout(this.timer);
+    clearTimeout(this.flushTimer);
+    this.source?.close();
+    this.source = null;
+    setLive(false);
+  }
+
+  private connect(): void {
+    const s = new this.Source("/api/events", { withCredentials: true });
+    this.source = s;
+    s.onopen = () => {
+      this.retry = 0;
+      setLive(true);
+    };
+    s.onmessage = (e) => {
+      try {
+        this.handle(JSON.parse(e.data) as LiveEvent);
+      } catch {
+        /* a line we don't know: ignore */
+      }
+    };
+    s.onerror = () => {
+      s.close();
+      if (this.source === s) this.source = null;
+      setLive(false);
+      if (this.stopped) return;
+      const wait = RETRY_MS[Math.min(this.retry, RETRY_MS.length - 1)]!;
+      this.retry++;
+      this.timer = setTimeout(() => this.connect(), wait);
+    };
+  }
+
+  private refresh(key: readonly unknown[]): void {
+    this.pending.set(JSON.stringify(key), key);
+    this.flushTimer ??= setTimeout(() => {
+      this.flushTimer = undefined;
+      const keys = [...this.pending.values()];
+      this.pending.clear();
+      for (const queryKey of keys) void this.qc.invalidateQueries({ queryKey });
+    }, BATCH_MS);
+  }
+
+  private handle(e: LiveEvent): void {
+    switch (e.type) {
+      case "sample":
+        for (const id of e.system_ids) {
+          this.refresh(["care", "latest", "system", id]);
+          this.refresh(["series", "system", id]);
+        }
+        this.refresh(["nodes"]);
+        this.refresh(["series", "node", e.node_id]);
+        return;
+      case "alert":
+        this.refresh(["alerts"]);
+        for (const id of e.system_ids) this.refresh(["systems", "one", id, "timeline"]);
+        return;
+      case "task":
+        this.refresh(["tasks"]);
+        this.refresh(["care"]);
+        return;
+      case "node":
+        this.refresh(["nodes"]);
+        return;
+    }
+  }
+}
+
+/** Mounted once, when logged in. */
+export function useLiveEvents(qc: QueryClient, enabled: boolean): void {
+  useEffect(() => {
+    if (!enabled) return;
+    const c = new LiveConnection(qc);
+    c.start();
+    return () => c.stop();
+  }, [qc, enabled]);
+}
