@@ -152,7 +152,7 @@ export async function scopeTarget(tx: Executor, scope: ScopeRef) {
   return { target: { type: scope.type, id: scope.id, label: info.name }, placeId: await placeOf(tx, scope) };
 }
 
-/** maintenance.source follows who logged it (04 §2: user | automation | node; assistant from MB-2). */
+/** maintenance.source follows who logged it: user, automation, node, or assistant (MB-2). */
 const sourceOfActor = () =>
   currentActor()?.type === "automation" ? "automation" : currentActor()?.type === "assistant" ? "assistant" : "user";
 
