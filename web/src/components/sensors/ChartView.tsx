@@ -1,0 +1,130 @@
+import type { SeriesRange, SeriesView, TargetMetric } from "@rhizel/shared";
+import { SERIES_RANGES } from "@rhizel/shared";
+import { useState } from "react";
+import { useEntitySeries, useSystemSeries } from "../../api/sensorQueries";
+import { strings } from "../../strings";
+import { Segmented, useStoredChoice } from "../kit";
+import { Skeleton } from "../Skeleton";
+import { Chart } from "./Chart";
+
+const T = strings.chart;
+
+export type ChartSource =
+  | { system_id: string; metric: TargetMetric }
+  | { node_id: string; entity_id: string; label: string; unit: string | null };
+
+export const sourceLabel = (s: ChartSource) => ("metric" in s ? T.metric[s.metric] : s.label);
+const sourceUnit = (s: ChartSource) => ("metric" in s ? T.unit[s.metric] : (s.unit ?? ""));
+
+const fmt = (v: number) => String(Math.round(v * 100) / 100);
+const when = (t: number) =>
+  new Intl.DateTimeFormat("en-GB", { weekday: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(t));
+
+function useSeries(source: ChartSource, range: SeriesRange) {
+  const sys = useSystemSeries(
+    "metric" in source ? source.system_id : "",
+    "metric" in source ? source.metric : "ph",
+    range,
+    "metric" in source,
+  );
+  const node = useEntitySeries(
+    "node_id" in source ? source.node_id : "",
+    "node_id" in source ? source.entity_id : "",
+    range,
+    "node_id" in source,
+  );
+  return "metric" in source ? sys : node;
+}
+
+/** One value's chart (M5a design §4): range chips, the chart, a legend and lowest / average / highest. */
+export function ChartView({ source, height = 260 }: { source: ChartSource; height?: number }) {
+  const [range, setRange] = useStoredChoice<SeriesRange>("rz-chart-range", "7d");
+  const [at, setAt] = useState<{ t: number; v: number } | null>(null);
+  const q = useSeries(source, range);
+  const what = sourceLabel(source);
+  const unit = sourceUnit(source);
+  const s: SeriesView | undefined = q.data;
+  const value = (v: number) => (s?.binary ? (v >= 0.5 ? "On" : "Off") : `${fmt(v)}${unit ? ` ${unit}` : ""}`);
+  return (
+    <div className="stack-tight chart-view">
+      <div className="chart-head">
+        <span className="muted small tabular" aria-live="polite">
+          {at ? T.at(when(at.t), value(at.v)) : " "}
+        </span>
+        <Segmented
+          label={T.rangeLabel}
+          value={range}
+          onChange={setRange}
+          options={SERIES_RANGES.map((r) => ({ value: r, label: T.ranges[r] }))}
+        />
+      </div>
+      {!s ? (
+        <Skeleton kind="rows" rows={4} />
+      ) : !s.points.length && !s.manual.length ? (
+        <p className="muted">{T.empty}</p>
+      ) : (
+        <Chart
+          series={s}
+          height={height}
+          unit={unit}
+          onHover={setAt}
+          label={
+            s.stats
+              ? T.summary(what, T.ranges[range], s.stats.min, s.stats.max, unit)
+              : `${what} over ${T.ranges[range]}`
+          }
+        />
+      )}
+      {s && (
+        <div className="chart-legend small muted">
+          {s.band && !s.binary && (
+            <span>
+              <i className="chart-key chart-key-band" aria-hidden="true" />
+              {T.plantsLike(s.band[0], s.band[1], unit)}
+            </span>
+          )}
+          {(s.limits.min !== undefined || s.limits.max !== undefined) && !s.binary && (
+            <span>
+              <i className="chart-key chart-key-limit" aria-hidden="true" />
+              {T.limits}
+            </span>
+          )}
+          {s.manual.length > 0 && (
+            <span>
+              <i className="chart-key chart-key-dot" aria-hidden="true" />
+              {T.logged}
+            </span>
+          )}
+          {s.care.length > 0 && (
+            <span>
+              <i className="chart-key chart-key-care" aria-hidden="true" />
+              {T.care}
+            </span>
+          )}
+          {s.gaps.length > 0 && (
+            <span>
+              <i className="chart-key chart-key-gap" aria-hidden="true" />
+              {T.offline}
+            </span>
+          )}
+        </div>
+      )}
+      {s?.stats && !s.binary && (
+        <div className="chart-stats">
+          {(
+            [
+              [T.lowest, s.stats.min],
+              [T.average, s.stats.avg],
+              [T.highest, s.stats.max],
+            ] as const
+          ).map(([k, v]) => (
+            <div key={k} className="chart-stat">
+              <span className="muted small">{k}</span>
+              <b className="tabular">{value(v)}</b>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}

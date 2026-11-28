@@ -7,6 +7,15 @@ import { strings } from "../src/strings";
 import { equipment, plant, ROOM, SYS_ID, species, system } from "./fixtures";
 import { mockApi, renderAt } from "./render";
 
+vi.mock("uplot", () => ({
+  default: class {
+    static paths = { stepped: () => () => null };
+    setSize() {}
+    destroy() {}
+  },
+}));
+vi.mock("uplot/dist/uPlot.min.css", () => ({}));
+
 const placed = plant();
 const loose = plant({ id: "44444444-4444-4444-8444-444444444444", name: "Basil", placement: null });
 const S = system();
@@ -180,6 +189,27 @@ describe("System page care", () => {
     expect(await screen.findByRole("region", { name: strings.readings.title })).toHaveTextContent("5.8–6.3");
     const reminders = await screen.findByRole("region", { name: strings.reminders.title });
     expect(within(reminders).getByText(strings.care.every(21))).toBeInTheDocument();
+  });
+
+  it("tapping a reading opens its chart", async () => {
+    const series = {
+      points: [[Date.now() - 60_000, 6.1]],
+      binary: false,
+      unit: null,
+      stats: { min: 6.1, avg: 6.1, max: 6.1 },
+      manual: [],
+      care: [],
+      gaps: [],
+      limits: { min: 5.8, max: 6.3 },
+      band: [5.8, 6.3],
+    };
+    const calls = careApi({ [`GET /api/systems/${SYS_ID}/series`]: series });
+    open();
+    await userEvent.click(await screen.findByRole("button", { name: strings.chart.open("pH") }));
+    const sheet = await screen.findByRole("dialog");
+    expect(within(sheet).getByRole("group", { name: strings.chart.rangeLabel })).toBeInTheDocument();
+    await waitFor(() => expect(calls.some((c) => c.path === `/api/systems/${SYS_ID}/series`)).toBe(true));
+    expect(await within(sheet).findByText(strings.chart.lowest)).toBeInTheDocument();
   });
 
   it("a reminder can be turned into no reminder", async () => {

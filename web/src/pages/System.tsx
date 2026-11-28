@@ -1,4 +1,4 @@
-import { type SystemView, siteKeys, siteLabel } from "@rhizel/shared";
+import { type SystemView, siteKeys, siteLabel, type TargetMetric } from "@rhizel/shared";
 import { useState } from "react";
 import { useParams } from "react-router";
 import { useSettings, useSystemTargets } from "../api/careQueries";
@@ -31,6 +31,8 @@ import { errorText, SaveForm } from "../components/SaveForm";
 import { Sheet } from "../components/Sheet";
 import { Skeleton } from "../components/Skeleton";
 import { Switch } from "../components/Switch";
+import { ChartSheet } from "../components/sensors/ChartSheet";
+import { ChartView } from "../components/sensors/ChartView";
 import { FitErrors, fitErrors, LayoutFields, layoutDraft, toLayout } from "../components/systemForm";
 import { strings } from "../strings";
 import { useWide } from "../useWide";
@@ -49,6 +51,8 @@ export function System() {
   const [panel, setPanel] = useState<Panel | null>(null);
   const [spot, setSpot] = useState<string | null>(null);
   const [newAtSite, setNewAtSite] = useState<{ id: string; label: string } | null>(null);
+  const [chart, setChart] = useState<TargetMetric | null>(null);
+  const pick = (m: TargetMetric) => setChart((c) => (wide && c === m ? null : m));
   const room = useLocation(system.data?.location_id ?? "");
   if (!system.data)
     return system.error ? <p className="page muted">{errorText(system.error)}</p> : <Skeleton kind="page" />;
@@ -146,8 +150,9 @@ export function System() {
           <div className="stack">
             <div className="system-cols system-row">
               {spotsSection}
-              <SystemReadings id={s.id} name={s.name} />
+              <SystemReadings id={s.id} name={s.name} onPick={pick} picked={chart} />
             </div>
+            {chart && <ChartPanel id={s.id} metric={chart} onClose={() => setChart(null)} />}
             {!retired && hasNodes && (
               <div className="system-cols system-row">
                 {careSection}
@@ -200,7 +205,12 @@ export function System() {
         <>
           {spotsSection}
           {careSection}
-          {hasReadings && <SystemReadings id={s.id} name={s.name} />}
+          {hasReadings && <SystemReadings id={s.id} name={s.name} onPick={pick} picked={null} />}
+          <ChartSheet
+            source={!wide && chart ? { system_id: s.id, metric: chart } : null}
+            sub={s.name}
+            onClose={() => setChart(null)}
+          />
           <SystemNodes systemId={s.id} />
           <MoneyCard variant="place" scope={{ type: "system", id: s.id }} />
           <EquipmentCard
@@ -270,10 +280,46 @@ export function System() {
   );
 }
 
-/** The system's readings against its plants' shared targets (07 §1a). */
-function SystemReadings({ id, name }: { id: string; name: string }) {
+/** The system's readings against its targets (07 §1a, M5a); a row opens its chart. */
+function SystemReadings({
+  id,
+  name,
+  onPick,
+  picked,
+}: {
+  id: string;
+  name: string;
+  onPick: (m: TargetMetric) => void;
+  picked: TargetMetric | null;
+}) {
   const targets = useSystemTargets(id);
-  return <ReadingsCard scope={{ type: "system", id }} place={name} targets={targets.data ?? {}} />;
+  return (
+    <ReadingsCard
+      scope={{ type: "system", id }}
+      place={name}
+      targets={targets.data ?? {}}
+      onPick={onPick}
+      picked={picked}
+    />
+  );
+}
+
+/** Wide screens: the picked value's chart as a panel under the readings (M5a design §4). */
+function ChartPanel({ id, metric, onClose }: { id: string; metric: TargetMetric; onClose: () => void }) {
+  return (
+    <section
+      className="kit-card kit-card-pad chart-panel"
+      aria-label={strings.chart.open(strings.chart.metric[metric])}
+    >
+      <div className="section-h">
+        <h2>{strings.chart.metric[metric]}</h2>
+        <button type="button" className="link-button" onClick={onClose}>
+          {strings.chart.close}
+        </button>
+      </div>
+      <ChartView source={{ system_id: id, metric }} height={300} />
+    </section>
+  );
 }
 
 function LeakTestCard({ s }: { s: SystemView }) {

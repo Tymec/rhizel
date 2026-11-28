@@ -11,8 +11,23 @@ const ROWS = [
   { m: "water_c", unit: "°C" },
 ] as const;
 
-/** pH, EC and water temperature against the targets, amber when out of range; "Manual · measured 3 d ago" (UI design §6.3). */
-export function ReadingsCard({ scope, place, targets }: { scope: Scope; place: string; targets: Targets }) {
+/**
+ * pH, EC and water temperature against the targets, amber when out of range; "Manual · measured 3 d ago" (UI design
+ * §6.3). With `onPick`, each row opens its chart (M5a); `picked` marks the one open.
+ */
+export function ReadingsCard({
+  scope,
+  place,
+  targets,
+  onPick,
+  picked,
+}: {
+  scope: Scope;
+  place: string;
+  targets: Targets;
+  onPick?: (metric: "ph" | "ec" | "water_c") => void;
+  picked?: string | null;
+}) {
   const latest = useLatestReadings(scope);
   const { log, sheet } = useCareLogger();
   const data = latest.data ?? {};
@@ -41,7 +56,7 @@ export function ReadingsCard({ scope, place, targets }: { scope: Scope; place: s
               : r?.source === "manual" && hasNode
                 ? strings.nodes.card.fromYou(agoText(r.time))
                 : null;
-          return (
+          const row = (
             <div key={m} className="reading-row" data-out={String(out)} data-stale={r?.stale ? "true" : undefined}>
               <span className="reading-label">{strings.readings.metric[m]}</span>
               <span className="muted tabular">{from ? `${from} · ${target}` : target}</span>
@@ -55,6 +70,20 @@ export function ReadingsCard({ scope, place, targets }: { scope: Scope; place: s
                 {v !== undefined ? <b>{v}</b> : <span className="muted">—</span>}
               </span>
             </div>
+          );
+          return onPick ? (
+            <button
+              key={m}
+              type="button"
+              className="reading-row-button"
+              aria-pressed={picked === m}
+              aria-label={strings.chart.open(strings.chart.metric[m])}
+              onClick={() => onPick(m)}
+            >
+              {row}
+            </button>
+          ) : (
+            row
           );
         })}
         {!hasNode && (
