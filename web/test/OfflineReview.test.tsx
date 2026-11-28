@@ -3,7 +3,7 @@ import { onlineManager, QueryClient, QueryClientProvider } from "@tanstack/react
 import { act, render, renderHook, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useLogCare, useTaskAction, useUndoCare } from "../src/api/careQueries";
 import { apiFetch } from "../src/api/client";
 import { OfflineLine } from "../src/components/OfflineLine";
@@ -55,10 +55,6 @@ beforeEach(async () => {
     defaultOptions: { queries: { retry: false }, mutations: { retry: false, networkMode: "always" } },
   });
   await resumeAfterLogin(qc);
-});
-afterEach(() => {
-  onlineManager.setOnline(true);
-  vi.useRealTimers();
 });
 
 describe("the sender, after review", () => {

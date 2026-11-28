@@ -11,7 +11,7 @@ import { NewSpecies } from "../src/pages/Species";
 import { strings } from "../src/strings";
 import { endDetour, handSpecies, startDetour } from "../src/wishDetour";
 import { packet, plant, ROOM, species, system, vessel, wish } from "./fixtures";
-import { httpError, mockApi, renderAt } from "./render";
+import { httpError, mockApi, renderAt, trackClient } from "./render";
 
 const S = strings.wishes;
 const P = strings.packets;
@@ -329,7 +329,9 @@ describe("The new-species detour, end to end", () => {
         return made;
       },
     });
-    const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+    const client = trackClient(
+      new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } }),
+    );
     /** Opens the last of `urls`; the ones before it are the history behind it. */
     const start = (...urls: string[]) => {
       const router = createMemoryRouter(

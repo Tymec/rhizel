@@ -2,13 +2,13 @@ import type { TaskView, TimelineEvent } from "@rhizel/shared";
 import { onlineManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, render, renderHook, screen, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useLogCare, useTaskAction, useUndoCare } from "../src/api/careQueries";
 import { useAddJournal, useUploadPhoto } from "../src/api/plantQueries";
 import { TimelineList } from "../src/components/Timeline";
 import { clearOutbox, list } from "../src/offline/outbox";
 import { startReapply } from "../src/offline/reapply";
-import { mockApi } from "./render";
+import { mockApi, trackClient } from "./render";
 
 const SYS = "11111111-1111-4111-8111-111111111111";
 const PLANT = "22222222-2222-4222-8222-222222222222";
@@ -32,12 +32,11 @@ const wrapper = ({ children }: { children: ReactNode }) => (
 );
 beforeEach(async () => {
   await clearOutbox();
-  qc = new QueryClient({
-    defaultOptions: { queries: { retry: false }, mutations: { retry: false, networkMode: "always" } },
-  });
-});
-afterEach(() => {
-  onlineManager.setOnline(true);
+  qc = trackClient(
+    new QueryClient({
+      defaultOptions: { queries: { retry: false }, mutations: { retry: false, networkMode: "always" } },
+    }),
+  );
 });
 
 describe("care made offline", () => {

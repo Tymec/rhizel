@@ -137,9 +137,23 @@ export function flush(qc: QueryClient): Promise<void> {
 /** Resolves once a sync in progress is over (an Undo waits for it to know whether its entry went out). */
 export const idle = (): Promise<void> => running ?? Promise.resolve();
 
-/** Waits for any in-flight flush to finish and clears module state (used by test teardown). */
+/** Waits (up to 2 s) for a sync in progress, then clears the module state (used by test teardown). */
 export async function resetSender(): Promise<void> {
-  if (running) await running.catch(() => {});
+  if (running) {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const stuck = new Promise<"stuck">((r) => {
+      timer = setTimeout(() => r("stuck"), 2000);
+    });
+    const end = await Promise.race([
+      running.then(
+        () => "done",
+        () => "done",
+      ),
+      stuck,
+    ]);
+    clearTimeout(timer);
+    if (end === "stuck") throw new Error("A sync was still running 2 s after the test ended (a fetch left hanging?)");
+  }
   paused = false;
   synced.clear();
   client = null;

@@ -4,6 +4,7 @@ import { renderHook } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { isStaleApp, page, reloadIntoNewApp, useReloadWhenStale } from "../src/staleApp";
+import { trackClient } from "./render";
 
 const log = parseChangelog(`# Changelog
 
@@ -131,7 +132,7 @@ describe("reloadIntoNewApp", () => {
 
 describe("useReloadWhenStale", () => {
   const wrapper = ({ children }: { children: ReactNode }) => (
-    <QueryClientProvider client={new QueryClient()}>{children}</QueryClientProvider>
+    <QueryClientProvider client={trackClient(new QueryClient())}>{children}</QueryClientProvider>
   );
 
   it("decides once, on the first fresh answer: not before it, and not on later ones", async () => {

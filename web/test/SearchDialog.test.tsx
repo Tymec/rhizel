@@ -8,7 +8,7 @@ import { Shell } from "../src/routes";
 import { strings } from "../src/strings";
 import { plant, ROOM, species, system, vessel } from "./fixtures";
 import { setWide } from "./media";
-import { mockApi } from "./render";
+import { mockApi, trackClient } from "./render";
 
 function renderShell(home = <p>home</p>) {
   mockApi({
@@ -19,7 +19,7 @@ function renderShell(home = <p>home</p>) {
     "GET /api/vessels": [vessel()],
     "GET /api/species": species,
   });
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const client = trackClient(new QueryClient({ defaultOptions: { queries: { retry: false } } }));
   const router = createMemoryRouter(
     [
       {

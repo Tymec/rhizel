@@ -10,11 +10,7 @@ import { clearRenderedClients } from "./render";
 
 const unmockedFetches: string[] = [];
 
-/**
- * Replaces Node's real `fetch` at module load so no test or stray teardown query can ever reach the network or
- * reject on a relative `/api/...` URL and poison `onlineManager` for the next test. Because this is installed
- * before any `vi.stubGlobal("fetch", ...)`, `unstubGlobals` always restores back to this fence.
- */
+/** No test may reach the network: an unmocked fetch gets a 404 and fails the test (unstubbing restores this). */
 const fencedFetch: typeof fetch = async (input, init) => {
   const method = (init?.method ?? "GET").toUpperCase();
   const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
@@ -27,7 +23,10 @@ const fencedFetch: typeof fetch = async (input, init) => {
 globalThis.fetch = fencedFetch;
 
 beforeEach(() => {
-  unmockedFetches.length = 0;
+  if (unmockedFetches.length > 0) {
+    const leaked = unmockedFetches.splice(0);
+    throw new Error(`Unmocked fetch call(s) leaked from a previous test:\n  ${leaked.join("\n  ")}`);
+  }
   setMedia({});
   reportReachable();
 });
