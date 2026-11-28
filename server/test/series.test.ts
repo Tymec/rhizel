@@ -132,6 +132,17 @@ describe("system series", () => {
     expect(onB.manual).toEqual([]);
   });
 
+  it("a node attached minutes ago already shows on the 7 d and 30 d charts", async () => {
+    const s = await h.tote(await h.room());
+    const nid = await unitOn(s.id, ago(3));
+    await t.db.execute(sql`INSERT INTO sample (time, node_id, entity_id, value) VALUES
+      (${ago(2).toISOString()}::timestamptz, ${nid}, 'ph', 6.1), (${ago(1).toISOString()}::timestamptz, ${nid}, 'ph', 6.3)`);
+    for (const range of ["7d", "30d", "1y"]) {
+      const v: SeriesView = await h.ok("GET", `/api/systems/${s.id}/series?metric=ph&range=${range}`);
+      expect([range, v.points.length > 0]).toEqual([range, true]);
+    }
+  });
+
   it("refuses an unknown metric", async () => {
     const s = await h.tote(await h.room());
     expect((await h.api("GET", `/api/systems/${s.id}/series?metric=level&range=24h`)).statusCode).toBe(400);

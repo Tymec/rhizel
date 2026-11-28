@@ -169,7 +169,8 @@ export async function systemSeries(
       from: Math.max(w.from, new Date(b.valid_from).getTime()),
       to: Math.min(w.to, b.valid_to ? new Date(b.valid_to).getTime() : w.to),
     };
-    all.push(...(await points(db, b.node_id, b.entity_id, range, part)).filter((p) => p[0] >= part.from - 1));
+    // The query keeps to the binding's time; a bucket can start a little before it (alignment): it's drawn at the start.
+    for (const [t, v] of await points(db, b.node_id, b.entity_id, range, part)) all.push([Math.max(t, part.from), v]);
   }
   all.sort((a, b) => a[0] - b[0]);
   const from = new Date(w.from).toISOString();

@@ -2,6 +2,7 @@ import type { AlertView } from "@rhizel/shared";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it } from "vitest";
+import { BottomNav } from "../src/components/BottomNav";
 import { SideNav } from "../src/components/SideNav";
 import { AlertBanners } from "../src/components/sensors/AlertBanner";
 import { Alerts } from "../src/pages/Alerts";
@@ -118,5 +119,17 @@ describe("nav", () => {
     });
     renderAt(<SideNav />, { path: "/", url: "/" });
     expect(await screen.findByRole("link", { name: strings.alerts.badge(2) })).toBeInTheDocument();
+  });
+
+  it("stays off the phone's bottom bar (the bell on Today leads there)", async () => {
+    mockApi({
+      "GET /api/auth/me": { authenticated: true },
+      "GET /api/tasks": [],
+      "GET /api/about": { version: "dev" },
+    });
+    renderAt(<BottomNav />, { path: "/", url: "/" });
+    const nav = await screen.findByRole("navigation");
+    expect(within(nav).queryByRole("link", { name: /Alerts/ })).toBeNull();
+    expect(within(nav).getByRole("link", { name: strings.nav.propagation })).toBeInTheDocument();
   });
 });

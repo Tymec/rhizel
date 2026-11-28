@@ -31,7 +31,7 @@ const ICONS: Record<TimelineEvent["kind"], IconName> = {
   ended: "end",
   system_log: "places",
   node_event: "node",
-  alert: "health",
+  alert: "warn",
   maintenance: "top_up",
   reading: "reading",
   recovery_start: "repot",
