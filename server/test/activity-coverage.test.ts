@@ -605,7 +605,7 @@ const CASES: Record<string, Case> = {
   "PATCH /api/notify/push/devices/:id": {
     setup: async () => ({ id: await device() }),
     url: (i) => `/api/notify/push/devices/${i.id}`,
-    body: { topics: ["alert"] },
+    body: { topics: ["urgent"] },
     expect: ["push_device.update"],
   },
   "DELETE /api/notify/push/devices/:id": {

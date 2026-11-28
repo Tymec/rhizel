@@ -1,10 +1,10 @@
-import { addDays, type ChannelStatus, localClock, type Topics } from "@rhizel/shared";
+import { addDays, type ChannelStatus, localClock, TOPICS, type Topics } from "@rhizel/shared";
 import { strings } from "../../strings";
 
 const T = strings.notify;
 export type Tone = "ok" | "bad" | "off";
 
-/** "Everything", "Digest", "Alerts" or "Digest, Alerts". */
+/** "Everything", "Digest" or "Digest, Urgent, Warnings". */
 export const receivesText = (topics: Topics) =>
   topics.includes("*") ? T.everything : topics.map((t) => T.topicWords[t] ?? t).join(", ");
 
@@ -13,7 +13,7 @@ export function toggleTopic(topics: Topics, t: Topics[number]): Topics {
   if (t === "*") return ["*"];
   const rest = topics.filter((x) => x !== "*");
   const next = rest.includes(t) ? rest.filter((x) => x !== t) : [...rest, t];
-  return next.length ? (["digest", "alert"] as const).filter((x) => next.includes(x)) : topics;
+  return next.length ? TOPICS.filter((x) => next.includes(x)) : topics;
 }
 
 /** "21 Nov" in the home timezone. */

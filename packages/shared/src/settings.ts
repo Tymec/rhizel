@@ -27,6 +27,8 @@ export const SettingsSchema = z.object({
   backup_keep: z.number().int().min(1).max(90),
   /** Simulated nodes, test systems and the `dev` key scope (M2). */
   developer_mode: z.boolean(),
+  /** Alerts and sensor tasks of test systems send notifications too (developer setting, off by default). */
+  notify_test_systems: z.boolean(),
   /** ISO 4217 code for money display; null until the web fills it from the browser locale. */
   currency: z
     .string()
@@ -52,5 +54,6 @@ export const SETTINGS_DEFAULTS: Omit<Settings, "timezone"> = {
   backup_time: "03:30",
   backup_keep: 14,
   developer_mode: false,
+  notify_test_systems: false,
   currency: null,
 };

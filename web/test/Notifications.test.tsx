@@ -1,3 +1,4 @@
+import { TOPIC_WORDS } from "@rhizel/shared";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -33,7 +34,7 @@ const target = (over: Record<string, unknown> = {}) => ({
   id: T_ID,
   name: "Discord · #garden",
   scheme: "discord",
-  topics: ["digest", "alert"],
+  topics: ["digest", "urgent"],
   enabled: true,
   status: { ok_at: null, error: "Apprise answered 424", error_at: "2026-11-22T08:00:00Z" },
   ...over,
@@ -204,7 +205,7 @@ describe("Notifications — devices and services", () => {
     open();
     const services = await screen.findByRole("region", { name: strings.notify.services });
     const row = within(services).getByRole("button", { name: /Discord · #garden/ });
-    expect(row).toHaveTextContent("Digest, Alerts");
+    expect(row).toHaveTextContent("Digest, Urgent");
     expect(row).toHaveTextContent(strings.notify.lastFailed);
     const devices = screen.getByRole("region", { name: strings.notify.devices });
     expect(within(devices).getByRole("button", { name: /Firefox · Linux/ })).toHaveTextContent("Everything");
@@ -225,13 +226,13 @@ describe("Notifications — devices and services", () => {
     const sheet = screen.getByRole("dialog");
     await userEvent.type(within(sheet).getByLabelText(strings.notify.name), "Gotify");
     await userEvent.type(within(sheet).getByLabelText(strings.notify.appriseLink), "gotifys://host/token");
-    await userEvent.click(within(sheet).getByRole("button", { name: strings.notify.alerts }));
+    await userEvent.click(within(sheet).getByRole("button", { name: TOPIC_WORDS.urgent.label }));
     await userEvent.click(within(sheet).getByRole("button", { name: strings.actions.save }));
     await waitFor(() =>
       expect(calls.find((c) => c.method === "POST")?.body).toEqual({
         name: "Gotify",
         url: "gotifys://host/token",
-        topics: ["alert"],
+        topics: ["urgent"],
         enabled: true,
       }),
     );
@@ -252,11 +253,11 @@ describe("Notifications — devices and services", () => {
     await userEvent.click(await screen.findByRole("button", { name: /Discord · #garden/ }));
     const sheet = screen.getByRole("dialog");
     const chip = (name: string) => within(sheet).getByRole("button", { name });
-    expect(chip(strings.notify.digestChip)).toHaveAttribute("aria-pressed", "true");
-    expect(chip(strings.notify.alerts)).toHaveAttribute("aria-pressed", "true");
+    expect(chip(TOPIC_WORDS.digest.label)).toHaveAttribute("aria-pressed", "true");
+    expect(chip(TOPIC_WORDS.urgent.label)).toHaveAttribute("aria-pressed", "true");
     await userEvent.click(chip(strings.notify.everything));
     expect(chip(strings.notify.everything)).toHaveAttribute("aria-pressed", "true");
-    expect(chip(strings.notify.digestChip)).toHaveAttribute("aria-pressed", "false");
+    expect(chip(TOPIC_WORDS.digest.label)).toHaveAttribute("aria-pressed", "false");
     await userEvent.click(within(sheet).getByRole("button", { name: strings.actions.save }));
     await waitFor(() => expect(calls.find((c) => c.method === "PATCH")?.body).toEqual({ topics: ["*"] }));
   });
@@ -272,12 +273,12 @@ describe("Notifications — devices and services", () => {
     const calls = mockApi({
       "GET /api/settings": settings(),
       "GET /api/notify": view(),
-      [`PATCH /api/notify/push/devices/${D_ID}`]: device({ topics: ["alert"] }),
+      [`PATCH /api/notify/push/devices/${D_ID}`]: device({ topics: ["urgent"] }),
     });
     open();
     await userEvent.click(await screen.findByRole("button", { name: /Firefox · Linux/ }));
-    await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: strings.notify.alerts }));
-    await waitFor(() => expect(calls.find((c) => c.method === "PATCH")?.body).toEqual({ topics: ["alert"] }));
+    await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: TOPIC_WORDS.urgent.label }));
+    await waitFor(() => expect(calls.find((c) => c.method === "PATCH")?.body).toEqual({ topics: ["urgent"] }));
   });
 
   it("send test shows the error text", async () => {

@@ -58,7 +58,7 @@ export function createDailyBackup(deps: DailyDeps): (now: Date) => Promise<"skip
       url: "/settings/data",
       level: "warning",
       tag: "backup",
-      topic: "alert",
+      topic: "warnings",
     };
     await flush(s, now);
     return "failed";

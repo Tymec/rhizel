@@ -1,3 +1,5 @@
+import { TOPIC_WORDS, TOPICS } from "@rhizel/shared";
+
 export const settings = {
   settings: {
     appearance: "Appearance",
@@ -85,10 +87,11 @@ export const settings = {
     allServices: "All services",
     savedReplace: "Saved · type to replace",
     receives: "Receives",
-    digestChip: "Daily digest",
-    alerts: "Alerts",
     everything: "Everything",
-    topicWords: { digest: "Digest", alert: "Alerts", "*": "Everything" } as Record<string, string>,
+    topicWords: { ...Object.fromEntries(TOPICS.map((t) => [t, TOPIC_WORDS[t].label])), "*": "Everything" } as Record<
+      string,
+      string
+    >,
     sendTest: "Send test",
     testSent: "Test sent",
     testSentHere:

@@ -8,13 +8,26 @@ export const QuietHoursSchema = z
   .refine((q) => q.from !== q.to, { message: "Start and end must differ" });
 export type QuietHours = z.infer<typeof QuietHoursSchema>;
 
-/** What a destination can receive; "*" = everything, future topics included. "alert" arrives with nodes (M5). */
-export const TOPICS = ["digest", "alert"] as const;
+/** What a destination can receive (notification categories, M5a design §3); "*" = everything, future ones too. */
+export const TOPICS = ["digest", "urgent", "warnings", "node_health", "sensor_tasks"] as const;
 export type Topic = (typeof TOPICS)[number];
 export const TopicsSchema = z
   .array(z.enum([...TOPICS, "*"]))
   .min(1)
-  .max(3);
+  .max(TOPICS.length + 1);
+/** A new phone or service: everything but sensor tasks (they're in Today and the digest anyway). */
+export const DEFAULT_TOPICS: Topic[] = ["digest", "urgent", "warnings", "node_health"];
+/** Each category in plain words, with one line saying what it covers. */
+export const TOPIC_WORDS: Record<Topic, { label: string; line: string }> = {
+  digest: { label: "Digest", line: "The morning summary: what's due, open alerts." },
+  urgent: {
+    label: "Urgent",
+    line: 'Water too hot, level critical. Ignores quiet hours; repeats every 30 min until "Got it".',
+  },
+  warnings: { label: "Warnings", line: "Water warm or cold, air or humidity off. Waits for quiet hours." },
+  node_health: { label: "Node health", line: "Offline, battery low, a sensor gone quiet." },
+  sensor_tasks: { label: "Sensor tasks", line: "A node made a task due. They're in Today and the digest anyway." },
+};
 export type Topics = z.infer<typeof TopicsSchema>;
 export const covers = (topics: readonly string[], topic: string): boolean =>
   topics.includes("*") || topics.includes(topic);
@@ -93,7 +106,7 @@ export type NotifyView = {
   targets: TargetView[];
   push: { public_key: string; devices: DeviceView[] };
   heartbeat: HeartbeatView;
-  /** A working destination for alerts exists (WS-ALR-05, used from M5). */
+  /** A working destination for urgent alerts exists (WS-ALR-05). */
   push_ready: boolean;
 };
 

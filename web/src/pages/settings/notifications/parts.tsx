@@ -1,4 +1,4 @@
-import { HHMM, type Topics } from "@rhizel/shared";
+import { HHMM, TOPIC_WORDS, TOPICS, type Topics } from "@rhizel/shared";
 import { type ReactNode, useEffect, useId, useState } from "react";
 import { Icon } from "../../../components/icons";
 import { strings } from "../../../strings";
@@ -87,11 +87,7 @@ export function ChannelRow({
 }
 
 export function TopicChips({ topics, onChange }: { topics: Topics; onChange: (t: Topics) => void }) {
-  const chips = [
-    ["digest", T.digestChip],
-    ["alert", T.alerts],
-    ["*", T.everything],
-  ] as const;
+  const chips = [...TOPICS.map((t) => [t, TOPIC_WORDS[t].label] as const), ["*", T.everything] as const];
   return (
     <div className="stack-tight">
       <span className="field-label">{T.receives}</span>

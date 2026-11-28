@@ -46,7 +46,7 @@ async function notifyView(db: Executor, config: Config): Promise<NotifyView> {
   const devices = await listDevices(db);
   // Apprise services only count while the server can reach Apprise.
   const services = config.appriseUrl ? targets.filter((t) => t.enabled) : [];
-  const alertsWork = [...services, ...devices].some((d) => !!d.status.ok_at && covers(d.topics, "alert"));
+  const alertsWork = [...services, ...devices].some((d) => !!d.status.ok_at && covers(d.topics, "urgent"));
   return {
     apprise: { available: !!config.appriseUrl },
     targets,

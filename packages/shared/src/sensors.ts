@@ -1,0 +1,226 @@
+import { z } from "zod";
+import type { CareKind } from "./care.js";
+import type { Message } from "./notify.js";
+import type { Range } from "./species.js";
+
+/** What a system has targets for (M5a design §1). Water metrics belong to the reservoir, air ones to the system. */
+export const TARGET_METRICS = ["ph", "ec", "water_c", "air_c", "humidity_pct"] as const;
+export type TargetMetric = (typeof TARGET_METRICS)[number];
+export const WATER_METRICS: readonly TargetMetric[] = ["ph", "ec", "water_c"];
+
+/** A bound entity's role (= its entity id) → the metric it measures. */
+export const ROLE_METRIC: Record<string, TargetMetric> = {
+  ph: "ph",
+  ec: "ec",
+  water_temp: "water_c",
+  air_temp: "air_c",
+  air_rh: "humidity_pct",
+};
+
+const MIN = 60_000;
+/** How long a value has to stay out before anything opens. */
+export const OUT_FOR_MS: Record<TargetMetric, number> = {
+  ph: 10 * MIN,
+  ec: 10 * MIN,
+  water_c: 10 * MIN,
+  air_c: 10 * MIN,
+  humidity_pct: 30 * MIN,
+};
+
+export type Limits = { min?: number; max?: number; crit_min?: number; crit_max?: number };
+
+/** Water temperature without the grower's own values: warn below 15 or above 24, urgent above 26 (04 §4). */
+export const WATER_DEFAULT: Limits = { min: 15, max: 24, crit_max: 26 };
+
+/** How far back inside a limit a value has to come before it counts as back (5 % of the range's width). */
+const HYSTERESIS = 0.05;
+
+const num = z.number().finite().min(-1000).max(100_000);
+export const TargetInputSchema = z
+  .object({
+    min: num.nullable().optional(),
+    max: num.nullable().optional(),
+    crit_min: num.nullable().optional(),
+    crit_max: num.nullable().optional(),
+  })
+  .refine((t) => t.min == null || t.max == null || t.min < t.max, {
+    message: "The lowest value has to be below the highest",
+  })
+  .refine((t) => t.crit_min == null || t.min == null || t.crit_min < t.min, {
+    message: "The urgent low limit has to be below the range",
+  })
+  .refine((t) => t.crit_max == null || t.max == null || t.crit_max > t.max, {
+    message: "The urgent high limit has to be above the range",
+  });
+export type TargetInput = z.infer<typeof TargetInputSchema>;
+/** Per metric: the grower's values, or null to go back to the plants' range (or the built-in one). */
+export const TargetsPutSchema = z.partialRecord(z.enum(TARGET_METRICS), TargetInputSchema.nullable());
+export type TargetsPut = z.infer<typeof TargetsPutSchema>;
+
+export type SystemTargetView = {
+  metric: TargetMetric;
+  limits: Limits;
+  /** plants: the overlap of the plants' ranges; yours: the grower's; built_in: water °C defaults; none: nothing. */
+  from: "plants" | "yours" | "built_in" | "none";
+  /** The plants' range for this metric (the chart band), whatever the limits are. */
+  plants: Range | null;
+  /** Water targets of a shared reservoir are set on the reservoir's own system. */
+  set_on: { system_id: string; name: string } | null;
+};
+
+export type Level = "ok" | "warn" | "crit";
+
+function margin(l: Limits, limit: number): number {
+  return l.min !== undefined && l.max !== undefined ? HYSTERESIS * (l.max - l.min) : HYSTERESIS * Math.abs(limit);
+}
+
+/** Is the value outside [lo, hi]? With `inside`, it has to come back `inside` past each limit to count as in. */
+function outside(v: number, lo: number | undefined, hi: number | undefined, l: Limits, sticky: boolean): boolean {
+  const lowBy = sticky && lo !== undefined ? margin(l, lo) : 0;
+  const highBy = sticky && hi !== undefined ? margin(l, hi) : 0;
+  return (lo !== undefined && v < lo + lowBy) || (hi !== undefined && v > hi - highBy);
+}
+
+/**
+ * Where a value sits against the limits, given where it sat before: going out is immediate, coming back needs the
+ * value 5 % of the range's width inside the limit (design §1), so a value hovering at a limit doesn't flap.
+ */
+export function classify(value: number, l: Limits, current: Level): Level {
+  if (outside(value, l.crit_min, l.crit_max, l, current === "crit")) return "crit";
+  if (outside(value, l.min, l.max, l, current !== "ok")) return "warn";
+  return "ok";
+}
+
+export const ALERT_KINDS = [
+  "out_of_range",
+  "level_critical",
+  "node_offline",
+  "battery_low",
+  "stale_entity",
+  "broker_down",
+] as const;
+export type AlertKind = (typeof ALERT_KINDS)[number];
+export const ALERT_SCOPES = ["system", "reservoir", "node"] as const;
+export type AlertScope = (typeof ALERT_SCOPES)[number];
+export type AlertSeverity = "warning" | "critical";
+
+export type AlertView = {
+  id: string;
+  /** system_ids: the systems it shows on (a reservoir's systems, a node's system). */
+  scope: { type: AlertScope; id: string; name: string; system_ids: string[] };
+  kind: AlertKind;
+  metric: string | null;
+  severity: AlertSeverity;
+  opened_at: string;
+  closed_at: string | null;
+  acked_at: string | null;
+  value: number | null;
+  limit: number | null;
+  test: boolean;
+};
+
+const NODE_HEALTH: readonly AlertKind[] = ["node_offline", "battery_low", "stale_entity", "broker_down"];
+
+/** The notification category an alert goes to (design §3). */
+export function alertTopic(a: Pick<AlertView, "kind" | "severity">): "urgent" | "warnings" | "node_health" {
+  if (a.severity === "critical") return "urgent";
+  return NODE_HEALTH.includes(a.kind) ? "node_health" : "warnings";
+}
+
+const METRIC_WORDS: Record<string, { word: string; unit: string }> = {
+  ph: { word: "pH", unit: "" },
+  ec: { word: "EC", unit: " mS/cm" },
+  water_c: { word: "water", unit: " °C" },
+  air_c: { word: "air", unit: " °C" },
+  humidity_pct: { word: "humidity", unit: " %" },
+};
+
+const fmt = (v: number) => String(Math.round(v * 100) / 100);
+
+/** What an alert says, in a few words: "water is 26.4 °C (limit 26)", "node offline". */
+export function alertWords(a: Pick<AlertView, "kind" | "metric" | "value" | "limit">): string {
+  switch (a.kind) {
+    case "out_of_range": {
+      const m = METRIC_WORDS[a.metric ?? ""] ?? { word: a.metric ?? "value", unit: "" };
+      const v = a.value === null ? "" : ` is ${fmt(a.value)}${m.unit}`;
+      return `${m.word}${v}${a.limit === null ? "" : ` (limit ${fmt(a.limit)})`}`;
+    }
+    case "level_critical":
+      return "water level is critical";
+    case "node_offline":
+      return "node offline";
+    case "battery_low":
+      return `battery low${a.value === null ? "" : ` (${fmt(a.value)} %)`}`;
+    case "stale_entity":
+      return `${a.metric ?? "a sensor"} has gone quiet`;
+    case "broker_down":
+      return "can't reach the node broker";
+  }
+}
+
+/** One alert as a notification; `closed` is the "back to normal" message an Urgent alert gets when it clears. */
+export function alertMessage(a: AlertView, o: { baseUrl: string; closed?: boolean }): Message {
+  const base = o.baseUrl.replace(/\/+$/, "");
+  const url =
+    a.scope.type === "node" && a.scope.id !== "broker"
+      ? `${base}/nodes/${encodeURIComponent(a.scope.id)}`
+      : a.scope.system_ids[0]
+        ? `${base}/systems/${a.scope.system_ids[0]}`
+        : `${base}/alerts`;
+  let line: string;
+  if (o.closed) {
+    const m = METRIC_WORDS[a.metric ?? ""];
+    line =
+      a.kind === "out_of_range" && m && a.value !== null
+        ? `${a.scope.name}: ${m.word} back to ${fmt(a.value)}${m.unit}`
+        : `${a.scope.name}: ${alertWords(a).replace(/ is critical$/, "")} back to normal`;
+  } else line = `${a.scope.name}: ${alertWords(a)}`;
+  const urgent = a.severity === "critical";
+  return {
+    title: o.closed ? "Back to normal" : urgent ? "Urgent" : "Needs a look",
+    body: line,
+    url,
+    level: urgent && !o.closed ? "warning" : "normal",
+    tag: `alert-${a.id}`,
+    topic: alertTopic(a),
+  };
+}
+
+export const SERIES_RANGES = ["24h", "7d", "30d", "1y"] as const;
+export type SeriesRange = (typeof SERIES_RANGES)[number];
+/** [time in ms, value]; null = no usable value (a gap in the line). */
+export type SeriesPoint = [t: number, v: number | null];
+export type SeriesView = {
+  points: SeriesPoint[];
+  /** A water level: drawn as an on/off band. */
+  binary: boolean;
+  unit: string | null;
+  stats: { min: number; avg: number; max: number } | null;
+  /** Hand-logged readings of the metric (system series only). */
+  manual: SeriesPoint[];
+  care: { t: number; kind: CareKind }[];
+  /** [from, to] in ms while the node was offline. */
+  gaps: [number, number][];
+  limits: Limits;
+  band: Range | null;
+};
+
+/** What GET /api/events sends (design §5): ids plus the value, never whole objects. */
+export type LiveEvent =
+  | {
+      type: "sample";
+      node_id: string;
+      entity_id: string;
+      system_ids: string[];
+      value: number | null;
+      quality: string;
+      t: number;
+    }
+  | {
+      type: "alert";
+      id: string;
+      change: "opened" | "raised" | "lowered" | "closed" | "acked";
+      system_ids: string[];
+    }
+  | { type: "task"; id: string; change: "opened" | "closed"; system_id: string }
+  | { type: "node"; node_id: string; conn: string };

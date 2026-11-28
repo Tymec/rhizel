@@ -111,7 +111,7 @@ describe("web push", () => {
         201,
       )
     ).id;
-    await ok("PATCH", `/api/notify/push/devices/${id}`, { topics: ["alert"] });
+    await ok("PATCH", `/api/notify/push/devices/${id}`, { topics: ["urgent"] });
     await ok(
       "POST",
       "/api/notify/push/resubscribe",
@@ -120,7 +120,7 @@ describe("web push", () => {
     );
     const rows = await t.db.select().from(pushDevice);
     expect(rows).toEqual([
-      expect.objectContaining({ id, endpoint: "https://push.example.test/new", label: "Pixel", topics: ["alert"] }),
+      expect.objectContaining({ id, endpoint: "https://push.example.test/new", label: "Pixel", topics: ["urgent"] }),
     ]);
     expect(
       (
