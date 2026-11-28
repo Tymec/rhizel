@@ -209,12 +209,11 @@ export function HistoryCard({
   );
 }
 
-export const METRICS = READING_METRICS;
 export const fmt = (r?: [number, number]) => (r ? `${r[0]}–${r[1]}` : "—");
 
 export function CareTargets({ p, species, open }: { p: PlantView; species: SpeciesView; open: () => void }) {
   const profile = effectiveProfile(species, p.stage.stage, p.care_overrides);
-  const shown = METRICS.filter((m) => profile[m]);
+  const shown = READING_METRICS.filter((m) => profile[m]);
   return (
     <details className="kit-card kit-card-pad disclosure">
       <summary>{strings.plant.careTargets}</summary>

@@ -330,9 +330,6 @@
 .bulk-file-errors {
   padding-left: 2rem;
 }
-.list-flush {
-  margin: 0;
-}
 .stack > .page-title {
   margin-bottom: 0;
 }
@@ -350,18 +347,6 @@ a.button-main {
 .hole-add:hover,
 .hole-add:focus-visible {
   border-color: var(--accent);
-}
-.group-h a.group-h-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  color: var(--text);
-}
-.group-h-link svg {
-  color: var(--accent);
-}
-.group-h-link:hover {
-  color: var(--accent);
 }
 .photo-picks {
   display: grid;

@@ -78,6 +78,7 @@ export const common = {
   search: {
     pages: "Pages",
     label: "Search plants and spaces",
+    nav: "Search",
     shortcut: "Ctrl K",
     plants: "Plants",
     places: "Spaces",

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   ACTIVITY_ACTIONS,
+  attachRefusal,
   KeyCreateSchema,
   makeSetupCode,
   NodeAttachSchema,
@@ -83,5 +84,19 @@ describe("developer mode, dev keys, test systems", () => {
       "sim.inject",
     ])
       expect(ACTIVITY_ACTIONS).toContain(a);
+  });
+});
+
+describe("attachRefusal", () => {
+  const sys = { isTest: false, hasReservoir: true };
+  it("keeps simulated nodes on test systems", () => {
+    expect(attachRefusal({ simulated: true, classes: [] }, sys)).toBe("test_only");
+    expect(attachRefusal({ simulated: true, classes: [] }, { ...sys, isTest: true })).toBeNull();
+  });
+  it("needs water for chemistry, and only for chemistry", () => {
+    const dry = { isTest: false, hasReservoir: false };
+    expect(attachRefusal({ simulated: false, classes: ["ph", null] }, dry)).toBe("no_water");
+    expect(attachRefusal({ simulated: false, classes: ["humidity", "moisture", null] }, dry)).toBeNull();
+    expect(attachRefusal({ simulated: false, classes: ["ec"] }, sys)).toBeNull();
   });
 });

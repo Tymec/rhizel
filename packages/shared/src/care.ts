@@ -147,7 +147,6 @@ export type DoneInput = z.infer<typeof DoneSchema>;
 /** `at`: when the grower tapped (queued offline); the days count from that day. */
 export const SnoozeSchema = z.object({ days: z.number().int().min(1).max(30), at, seen_at });
 export const SkipSchema = z.object({ at, seen_at });
-export type SkipInput = z.infer<typeof SkipSchema>;
 
 export type CareState = "overdue" | "soon" | "ok" | "none";
 export type CareStatus = {

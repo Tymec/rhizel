@@ -1,12 +1,19 @@
 import { isRiskyEntity, topic } from "@rhizel/protocol";
-import { makeSetupCode, type NodeAttach, type NodeCreatedView, type NodeUpdate } from "@rhizel/shared";
+import {
+  type AttachRefusal,
+  attachRefusal,
+  makeSetupCode,
+  type NodeAttach,
+  type NodeCreatedView,
+  type NodeUpdate,
+} from "@rhizel/shared";
 import { and, eq, isNull } from "drizzle-orm";
 import { record } from "../activity/record.js";
 import type { Executor } from "../db/client.js";
 import { binding, entity, node, nodeConfig, reservoir, system } from "../db/schema.js";
 import { ConflictError, HttpError, NotFoundError } from "../errors.js";
 import { makeNodePassword } from "../ingest/password.js";
-import { bindableTarget, CHEMISTRY } from "./attach.js";
+import { bindableTarget } from "./attach.js";
 import { publishConfig, resendConfig, wantedReportS } from "./config.js";
 import type { NodesRuntime } from "./runtime.js";
 import { attachedSystems, listNodes } from "./views.js";
@@ -109,6 +116,11 @@ export async function updateNode(tx: Executor, rt: NodesRuntime, id: string, pat
   await publishConfig(tx, rt, id, tz, { reportS: patch.report_s });
 }
 
+const ATTACH_REFUSED: Record<AttachRefusal, string> = {
+  test_only: "Simulated nodes attach only to test systems",
+  no_water: "This system has no water to measure",
+};
+
 /**
  * Attach only (design §6): the node's known sensors bind to the system (its reservoir for water things). A node
  * with a leak sensor or a water mover needs the full M5 setup; simulated nodes attach only to test systems.
@@ -122,10 +134,12 @@ export async function attachNode(tx: Executor, rt: NodesRuntime, id: string, inp
     throw new ConflictError("This node needs the full setup, coming with M5");
   const [sys] = await tx.select().from(system).where(eq(system.id, input.system_id));
   if (!sys || sys.status === "retired") throw new NotFoundError("No such system");
-  if (r.simulated && !sys.isTest) throw new ConflictError("Simulated nodes attach only to test systems");
   const [res] = await tx.select({ id: reservoir.id }).from(reservoir).where(eq(reservoir.systemId, sys.id));
-  if (!res && live.some((e) => e.class && CHEMISTRY.has(e.class)))
-    throw new ConflictError("This system has no water to measure");
+  const refusal = attachRefusal(
+    { simulated: r.simulated, classes: live.map((e) => e.class) },
+    { isTest: sys.isTest, hasReservoir: Boolean(res) },
+  );
+  if (refusal) throw new ConflictError(ATTACH_REFUSED[refusal]);
 
   const now = new Date();
   await closeBindings(tx, id, now);

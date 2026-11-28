@@ -101,14 +101,6 @@
     border-color: var(--line);
   }
 }
-.costs-add {
-  margin-left: auto;
-  width: auto;
-  min-height: 42px;
-  padding: 0 18px;
-  border-radius: 12px;
-  font-size: 15px;
-}
 .cost-pwhat {
   display: grid;
   min-width: 0;
@@ -151,16 +143,6 @@
   .costs-col {
     gap: 18px;
   }
-}
-.costs-card-h {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-.costs-card-h h2 {
-  margin: 0;
-  font-size: 16px;
 }
 .cost-row {
   display: grid;
@@ -664,17 +646,6 @@
 }
 
 /* Settings › Money and the species' Average price. */
-.money-h2 {
-  margin: 0;
-  font-size: 16px;
-  font-weight: 700;
-}
-.money-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 12px;
-}
 .money-two,
 .money-now {
   display: grid;

@@ -31,7 +31,6 @@ export const ContainerSchema = z.discriminatedUnion("shape", [
   }),
 ]);
 export type Container = z.output<typeof ContainerSchema>;
-export type ContainerInput = z.input<typeof ContainerSchema>;
 
 export const LayoutSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("single") }),

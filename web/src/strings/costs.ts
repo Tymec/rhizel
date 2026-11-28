@@ -1,7 +1,3 @@
-import { BADGE_LINES } from "@rhizel/shared";
-
-export { BADGE_LINES };
-
 /** Copy comes from the approved Costs mockups. Anything with example data there is a function here. */
 export const costs = {
   costs: {
@@ -136,7 +132,6 @@ export const costs = {
     },
     money: {
       title: "Money",
-      soFar: "So far",
       since: (day: string) => `since ${day}`,
       cost: "Cost",
       gaveBack: "Gave back",

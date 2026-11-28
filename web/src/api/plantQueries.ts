@@ -24,8 +24,6 @@ import { ApiRequestError, apiFetch, serverNow } from "./client";
 import { invalidatePlaces, invalidateUses, keys } from "./queries";
 
 export type Harvest = HarvestView;
-export type HealthIssue = HealthIssueView;
-export type Moved = MoveResult;
 
 const pk = {
   timeline: (id: string) => [...keys.plant(id), "timeline"] as const,

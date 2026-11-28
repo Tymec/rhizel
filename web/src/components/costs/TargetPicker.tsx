@@ -1,4 +1,4 @@
-import type { ShareTarget } from "@rhizel/shared";
+import { SHARE_TARGETS, type ShareTarget } from "@rhizel/shared";
 import { useState } from "react";
 import { useBatches } from "../../api/propagationQueries";
 import { useLocations, usePlants, useSpeciesList, useSystems, useVessels } from "../../api/queries";
@@ -69,8 +69,6 @@ export function useTargetOptions(): TargetOption[] {
   ];
 }
 
-const GROUPS: ShareTarget[] = ["plant", "system", "vessel", "room", "batch"];
-
 /**
  * Pick plants, systems, vessels, rooms or batches for a split. Each tap adds one (it leaves the list); Done closes.
  */
@@ -112,7 +110,7 @@ export function TargetPicker({
       </div>
       {left.length === 0 && <p className="muted small">{P.nothingToPick}</p>}
       <div className="use-pick">
-        {GROUPS.map((g) => {
+        {SHARE_TARGETS.map((g) => {
           const mine = left.filter((o) => o.type === g);
           if (mine.length === 0) return null;
           const id = `target-pick-${g}`;

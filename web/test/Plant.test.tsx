@@ -522,6 +522,6 @@ describe("Plant money card", () => {
     open();
     await waitFor(() => expect(calls.some((c) => c.path === "/api/costs/scope")).toBe(true));
     await new Promise((r) => setTimeout(r, 30));
-    expect(screen.queryByRole("region", { name: strings.costs.money.soFar })).toBeNull();
+    expect(document.querySelector("[data-money]")).toBeNull();
   });
 });

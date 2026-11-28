@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useId, useMemo, useState } from "react";
+import { createContext, useEffect, useId, useMemo, useState } from "react";
 import { useNavigate } from "react-router";
 import { useLocations, usePlants, useSpeciesList, useSystems, useVessels } from "../api/queries";
 import { type Hit, searchAll } from "../search";
@@ -8,19 +8,6 @@ import { Sheet } from "./Sheet";
 
 /** Opens the search dialog; provided by the Shell on wide screens. */
 export const OpenSearch = createContext<(() => void) | null>(null);
-
-/** The search field on the top line of wide pages; it opens the dialog (UI design §11.8). */
-export function SearchBox() {
-  const open = useContext(OpenSearch);
-  if (!open) return null;
-  return (
-    <button type="button" className="search-box" onClick={open}>
-      <Icon name="search" size={17} />
-      <span className="search-box-text">{strings.search.label}</span>
-      <kbd>{strings.search.shortcut}</kbd>
-    </button>
-  );
-}
 
 export function SearchDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   return (

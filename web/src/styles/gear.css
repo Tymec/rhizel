@@ -112,16 +112,6 @@
   height: 100%;
   background: var(--accent);
 }
-.product-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-.product-actions {
-  display: flex;
-  gap: 8px;
-}
 .product-grid {
   display: grid;
   gap: 16px;
@@ -252,15 +242,6 @@
 }
 
 /* Equipment cards and sheet. */
-.gear-card-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
-}
-.gear-card-head h2 {
-  margin: 0;
-}
 .gear-two {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

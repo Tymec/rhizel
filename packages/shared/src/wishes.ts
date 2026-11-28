@@ -78,7 +78,6 @@ export const WishGotSchema = z
   .refine((g) => (g.packet_id === undefined) !== (g.plant_id === undefined), {
     message: WISH_MESSAGES.gotNeedsOne,
   });
-export type WishGot = z.infer<typeof WishGotSchema>;
 
 export const WishQuerySchema = z.object({ include_got: z.enum(["true"]).optional() });
 
