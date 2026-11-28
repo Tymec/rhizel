@@ -172,8 +172,9 @@ export class RulesEngine {
   }
 
   private async rawLevel(c: Condition, current: Level): Promise<Level> {
-    if (c.metric === "level_critical") return c.value ? "crit" : "ok";
-    if (c.metric === "level_low") return c.value ? "warn" : "ok";
+    // Water level floats: true = water above the mark (03 §2), so false is the alarm.
+    if (c.metric === "level_critical") return c.value ? "ok" : "crit";
+    if (c.metric === "level_low") return c.value ? "ok" : "warn";
     return classify(c.value, await this.limitsFor(c.systemId, c.metric), current);
   }
 

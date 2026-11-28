@@ -153,9 +153,10 @@ describe("levels", () => {
   it("a critical level opens an urgent alert at once and closes when it's gone", async () => {
     const { nid, sys } = await attach("unit");
     const res = await reservoirOf(sys.id);
-    await feed(nid, "level_critical", 1, 0);
+    // true = water above the mark (03 §2): false is the alarm.
+    await feed(nid, "level_critical", 0, 0);
     expect(await openAlerts(res)).toEqual([expect.objectContaining({ kind: "level_critical", severity: "critical" })]);
-    await feed(nid, "level_critical", 0, 3);
+    await feed(nid, "level_critical", 1, 3);
     expect(await openAlerts(res)).toHaveLength(0);
   });
 });

@@ -168,13 +168,13 @@ describe("water level", () => {
         (x) => x.scope.id === sys.id && x.kind === "top_up",
       );
     expect((await listed()).map((x) => x.source)).toEqual([]);
-    await feed(nid, "level_low", 1, 0);
-    await feed(nid, "level_low", 1, 10);
+    await feed(nid, "level_low", 0, 0);
+    await feed(nid, "level_low", 0, 10);
     const [open] = await openOf(sys.id, "top_up");
     expect(open).toMatchObject({ source: "reading", metric: "level" });
     expect(open!.text).toMatch(/^Level is low · about [\d.]+ L$/);
     expect((await listed()).map((x) => x.source)).toEqual(["reading"]);
-    await feed(nid, "level_low", 0, 11);
+    await feed(nid, "level_low", 1, 11);
     expect(await openOf(sys.id, "top_up")).toHaveLength(0);
     expect((await listed()).map((x) => x.source)).toEqual([]);
     await t.db.update(node).set({ conn: "offline" }).where(eq(node.id, nid));
