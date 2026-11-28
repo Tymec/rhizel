@@ -74,4 +74,22 @@ describe("backup and restore", () => {
     )) as unknown as object[];
     expect(al).toEqual([{ scope_id: real, closed: true }]);
   });
+
+  it("a fresh Rhizel with only an alert of its own (e.g. the broker down) can still take a backup", async () => {
+    const fresh = await makeTestApp();
+    try {
+      await fresh.db.insert(alert).values({
+        scopeType: "node",
+        scopeId: "broker",
+        kind: "broker_down",
+        severity: "warning",
+        openedAt: new Date(),
+      });
+      await withActor(USER, () => restoreBackup(fresh.db, fresh.app.config, fresh.app.backupLock, archive));
+      const al = (await fresh.db.execute(sql`SELECT scope_id FROM alert`)) as unknown as { scope_id: string }[];
+      expect(al.map((x) => x.scope_id)).toEqual([real]);
+    } finally {
+      await fresh.close();
+    }
+  });
 });
