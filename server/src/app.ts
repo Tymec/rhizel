@@ -10,6 +10,7 @@ import { authRoutes } from "./auth/routes.js";
 import { type BackupLock, BUSY_MESSAGE, createBackupLock } from "./backup/lock.js";
 import { backupRoutes } from "./backup/routes.js";
 import { careRoutes } from "./care/routes.js";
+import { sensorHooks } from "./care/sensorTasks.js";
 import type { Config } from "./config.js";
 import { costsRoutes } from "./costs/routes.js";
 import type { Db } from "./db/client.js";
@@ -106,7 +107,17 @@ export async function buildApp(config: Config, deps: AppDeps): Promise<FastifyIn
   app.decorate("nodes", deps.nodes ?? null);
   app.decorate("bus", deps.bus ?? new EventBus((err) => app.log.warn({ err: String(err) }, "event listener failed")));
   app.decorate("sims", new SimRunner(deps.db, () => app.nodes, app.log));
-  app.decorate("rules", new RulesEngine({ db: deps.db, config, bus: app.bus, log: app.log, notify: async () => {} }));
+  app.decorate(
+    "rules",
+    new RulesEngine({
+      db: deps.db,
+      config,
+      bus: app.bus,
+      log: app.log,
+      notify: async () => {},
+      ...sensorHooks(deps.db, config, (event) => app.bus.emit({ type: "live", event })),
+    }),
+  );
   app.addHook("onClose", async () => app.rules.stop());
   app.addHook("onClose", async () => app.sims.close());
   app.addHook("onRoute", (r) => {

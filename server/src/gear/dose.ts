@@ -39,7 +39,7 @@ async function reservoirLitres(tx: Executor, id: string): Promise<number | null>
 }
 
 /** A system's reservoir volume, else its container's. */
-async function systemLitres(tx: Executor, id: string): Promise<number | null> {
+export async function systemLitres(tx: Executor, id: string): Promise<number | null> {
   const res = await reservoirLitres(tx, id);
   if (res) return res;
   const [row] = await tx.select({ container: system.container }).from(system).where(eq(system.id, id));
