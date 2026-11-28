@@ -22,6 +22,7 @@ const fencedFetch: typeof fetch = async (input, init) => {
 };
 globalThis.fetch = fencedFetch;
 
+// A call that lands between tests is reported here. One that lands during a later test is reported for that test.
 beforeEach(() => {
   if (unmockedFetches.length > 0) {
     const leaked = unmockedFetches.splice(0);
@@ -31,15 +32,17 @@ beforeEach(() => {
   reportReachable();
 });
 
+// Every reset runs before anything throws: a throw here would skip the per-file afterEach hooks too.
 afterEach(async () => {
+  const leaked = unmockedFetches.splice(0);
   vi.useRealTimers();
   cleanup();
   await clearRenderedClients();
-  await resetSender();
+  const stuck = await resetSender().catch((e: unknown) => e);
   reportReachable();
   resetClockOffset();
-  if (unmockedFetches.length > 0) {
-    const leaked = unmockedFetches.splice(0);
+  if (stuck) throw stuck;
+  if (leaked.length > 0) {
     throw new Error(`Unexpected unmocked fetch call(s) reached fallback fetch:\n  ${leaked.join("\n  ")}`);
   }
 });
