@@ -35,16 +35,14 @@ async function mkNode(kind: "unit" | "pot", o: { conn?: string; heardMin?: numbe
     })
     .where(eq(node.id, nid));
   const entity = kind === "unit" ? "ph" : "air_temp";
-  await t.db
-    .insert(binding)
-    .values({
-      nodeId: nid,
-      entityId: entity,
-      targetType: "system",
-      targetId: sys.id,
-      role: entity,
-      validFrom: at(-600),
-    });
+  await t.db.insert(binding).values({
+    nodeId: nid,
+    entityId: entity,
+    targetType: "system",
+    targetId: sys.id,
+    role: entity,
+    validFrom: at(-600),
+  });
   return { nid, sys, entity };
 }
 const sample = (nid: string, entity: string, value: number, min: number) =>

@@ -159,7 +159,9 @@ describe("System page care", () => {
       "GET /api/care/status": care,
       "GET /api/care/rules": rules,
       "GET /api/readings/latest": { ph: { value: 6.1, time: new Date().toISOString() } },
-      [`GET /api/systems/${SYS_ID}/targets`]: [{ metric: "ph", limits: { min: 5.8, max: 6.3 }, from: "plants", plants: [5.8, 6.3], set_on: null }],
+      [`GET /api/systems/${SYS_ID}/targets`]: [
+        { metric: "ph", limits: { min: 5.8, max: 6.3 }, from: "plants", plants: [5.8, 6.3], set_on: null },
+      ],
       [`GET /api/systems/${SYS_ID}/timeline`]: [
         {
           id: "maintenance:m1",
