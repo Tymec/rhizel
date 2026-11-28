@@ -6,7 +6,16 @@ type D = Record<string, unknown>;
 const T = strings.activity;
 const num = (v: unknown) => (typeof v === "number" ? v : Number(v));
 const kind = (d: D) => kindLabel(d.kind as CareKind, (d.text as string | null) ?? null);
-const metricName: Record<string, string> = { ph: "pH", ec: "EC", water_c: "Water °C" };
+const metricName: Record<string, string> = {
+  ph: "pH",
+  ec: "EC",
+  water_c: "Water °C",
+  air_c: "Air °C",
+  humidity_pct: "Humidity",
+};
+const metric = (d: D) => metricName[String(d.metric)] ?? String(d.metric ?? "");
+/** The alert's words as the server stored them ("water is 26.4 °C (limit 26)"). */
+const alertText = (d: D) => String(d.text ?? d.kind ?? "");
 const readings = (d: D) =>
   ["ph", "ec", "water_c"]
     .filter((m) => d[m] !== undefined && d[m] !== null)
@@ -85,6 +94,13 @@ const WHAT: Record<ActivityAction, (d: D) => string> = {
   "task.update": (d) => `Updated task ${kind(d)}`,
   "task.close": (d) => `Closed task ${kind(d)}`,
   "task.reopen": (d) => `Reopened task ${kind(d)}`,
+  "target.set": (d) => `Set ${metric(d)} target`,
+  "target.reset": (d) => `${metric(d)} target back to the plants' range`,
+  "alert.open": (d) => `Alert: ${alertText(d)}`,
+  "alert.raise": (d) => `Urgent now: ${alertText(d)}`,
+  "alert.lower": (d) => `No longer urgent: ${alertText(d)}`,
+  "alert.close": (d) => `All clear: ${alertText(d)}`,
+  "alert.ack": (d) => `Seen: ${alertText(d)}`,
   "settings.update": () => "Changed settings",
   "notify_target.create": () => "Added notification service",
   "notify_target.update": () => "Changed notification service",

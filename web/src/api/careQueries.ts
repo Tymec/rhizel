@@ -14,6 +14,7 @@ import type {
   RuleView,
   ScopeCareView,
   Settings,
+  SystemTargetView,
   TaskView,
   TimelineEvent,
 } from "@rhizel/shared";
@@ -76,10 +77,26 @@ export const useScopeTimeline = (s: { type: "system" | "vessel"; id: string }) =
     queryKey: [s.type === "system" ? "systems" : "vessels", "one", s.id, "timeline"],
     queryFn: () => apiFetch<TimelineEvent[]>(`/api/${s.type}s/${s.id}/timeline`),
   });
+export const targetsKey = (id: string) => ["systems", "one", id, "targets"] as const;
+/** The system's targets per metric (M5a); `ranges` gives pH, EC and water as [min, max] for the readings card. */
+export const useTargetList = (id: string, enabled = true) =>
+  useQuery({
+    queryKey: targetsKey(id),
+    queryFn: () => apiFetch<SystemTargetView[]>(`/api/systems/${id}/targets`),
+    enabled,
+  });
+export const targetRanges = (list: SystemTargetView[]): { ph?: Range; ec?: Range; water_c?: Range } =>
+  Object.fromEntries(
+    list
+      .filter((x) => ["ph", "ec", "water_c"].includes(x.metric))
+      .filter((x) => x.limits.min !== undefined && x.limits.max !== undefined)
+      .map((x) => [x.metric, [x.limits.min, x.limits.max] as Range]),
+  );
 export const useSystemTargets = (id: string, enabled = true) =>
   useQuery({
-    queryKey: ["systems", "one", id, "targets"],
-    queryFn: () => apiFetch<{ ph?: Range; ec?: Range; water_c?: Range }>(`/api/systems/${id}/targets`),
+    queryKey: targetsKey(id),
+    queryFn: () => apiFetch<SystemTargetView[]>(`/api/systems/${id}/targets`),
+    select: targetRanges,
     enabled,
   });
 export const useCareSummary = () =>

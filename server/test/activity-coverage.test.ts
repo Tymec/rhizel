@@ -255,6 +255,12 @@ const CASES: Record<string, Case> = {
     body: () => ({ name: uniq("Bucket") }),
     expect: ["system.update"],
   },
+  "PUT /api/systems/:id/targets": {
+    setup: async () => ({ id: await bucket() }),
+    url: (i) => `/api/systems/${i.id}/targets`,
+    body: { ph: { min: 5.8, max: 6.2 } },
+    expect: ["target.set"],
+  },
   "PUT /api/systems/:id/layout": {
     setup: async () => ({ id: await eurobox() }),
     url: (i) => `/api/systems/${i.id}/layout`,

@@ -10,8 +10,6 @@ import {
   careState,
   type DoneInput,
   daysBetween,
-  effectiveProfile,
-  intersectRanges,
   localClock,
   type OneOffInput,
   outOfRange,
@@ -19,33 +17,19 @@ import {
   type Range,
   type ReadingInput,
   type ReadingMetric,
-  type Species,
-  type SpeciesStage,
   type TaskView,
   todayIn,
 } from "@rhizel/shared";
-import { and, desc, eq, gt, inArray, isNull, ne, or, sql } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, ne, or, sql } from "drizzle-orm";
 import { currentActor, inGroup, READING_CHECK, withActor } from "../activity/context.js";
 import { record } from "../activity/record.js";
 import type { Config } from "../config.js";
 import { type Db, type Executor, isUuid, type Tx } from "../db/client.js";
-import {
-  activity,
-  careRule,
-  maintenance,
-  placement,
-  plant,
-  plantStage,
-  reservoir,
-  site,
-  species,
-  system,
-  task,
-  vessel,
-} from "../db/schema.js";
+import { activity, careRule, maintenance, plant, reservoir, system, task, vessel } from "../db/schema.js";
 import { ConflictError, HttpError, NotFoundError } from "../errors.js";
 import { usesData } from "../gear/uses.js";
 import { settlingByScope } from "../plants/recovery.js";
+import { plantRanges } from "../rules/targets.js";
 import { timezoneFor } from "../settings/service.js";
 import {
   addMaintenance,
@@ -456,37 +440,8 @@ export async function systemTargets(
   db: Executor,
   systemId: string,
 ): Promise<{ ph?: Range; ec?: Range; water_c?: Range }> {
-  const plants = await db
-    .select({ id: plant.id, speciesId: plant.speciesId, overrides: plant.careOverrides })
-    .from(placement)
-    .innerJoin(site, eq(site.id, placement.siteId))
-    .innerJoin(plant, eq(plant.id, placement.plantId))
-    .where(and(eq(site.systemId, systemId), isNull(placement.validTo), eq(plant.status, "alive")));
-  if (!plants.length) return {};
-  const sp = await db
-    .select()
-    .from(species)
-    .where(inArray(species.id, [...new Set(plants.map((p) => p.speciesId))]));
-  const stages = await db
-    .selectDistinctOn([plantStage.plantId], { plantId: plantStage.plantId, stage: plantStage.stage })
-    .from(plantStage)
-    .where(
-      inArray(
-        plantStage.plantId,
-        plants.map((p) => p.id),
-      ),
-    )
-    .orderBy(plantStage.plantId, desc(plantStage.time));
-  const profiles = plants.map((p) => {
-    const data = sp.find((s) => s.id === p.speciesId)?.data as Species | undefined;
-    const stage = stages.find((s) => s.plantId === p.id)?.stage as SpeciesStage | undefined;
-    return data && stage ? effectiveProfile(data, stage, (p.overrides ?? {}) as Record<string, never>) : {};
-  });
-  return {
-    ph: intersectRanges(profiles.map((p) => p.ph)),
-    ec: intersectRanges(profiles.map((p) => p.ec)),
-    water_c: intersectRanges(profiles.map((p) => p.water_c)),
-  };
+  const { ph, ec, water_c } = await plantRanges(db, [systemId]);
+  return { ...(ph && { ph }), ...(ec && { ec }), ...(water_c && { water_c }) };
 }
 
 const ADJUST: Partial<Record<ReadingMetric, { kind: CareKind; label: string }>> = {

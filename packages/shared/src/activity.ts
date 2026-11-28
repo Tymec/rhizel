@@ -118,6 +118,13 @@ export const ACTIVITY_ACTIONS = [
   "energy_price.delete",
   "market_price.set",
   "market_price.delete",
+  "target.set",
+  "target.reset",
+  "alert.open",
+  "alert.raise",
+  "alert.lower",
+  "alert.close",
+  "alert.ack",
 ] as const;
 export type ActivityAction = (typeof ACTIVITY_ACTIONS)[number];
 

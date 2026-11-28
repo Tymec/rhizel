@@ -30,6 +30,7 @@ import { photoRoutes } from "./photos/routes.js";
 import { placesRoutes } from "./places/routes.js";
 import { plantRoutes } from "./plants/routes.js";
 import { propagationRoutes } from "./propagation/routes.js";
+import { rulesRoutes } from "./rules/routes.js";
 import { settingsRoutes } from "./settings/routes.js";
 import { simRoutes } from "./sim/routes.js";
 import { SimRunner } from "./sim/runner.js";
@@ -169,6 +170,7 @@ export async function buildApp(config: Config, deps: AppDeps): Promise<FastifyIn
   await app.register(gearRoutes);
   await app.register(costsRoutes);
   await app.register(photoUploadRoutes);
+  await app.register(rulesRoutes);
   if (config.webDist) await registerStatic(app, config.webDist);
 
   await app.ready();

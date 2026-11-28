@@ -188,10 +188,13 @@ describe("tasks", () => {
   it("system targets are the overlap of its plants", async () => {
     const sys = await tote(roomId);
     await plant({ type: "site", id: sys.sites[0]!.id }); // pepper fruiting
-    expect(await ok("GET", `/api/systems/${sys.id}/targets`)).toEqual({
+    const list: { metric: string; plants: unknown }[] = await ok("GET", `/api/systems/${sys.id}/targets`);
+    expect(Object.fromEntries(list.map((x) => [x.metric, x.plants]))).toEqual({
       ph: [5.8, 6.3],
       ec: [1.8, 2.5],
       water_c: [18, 23],
+      air_c: null,
+      humidity_pct: null,
     });
   });
 
