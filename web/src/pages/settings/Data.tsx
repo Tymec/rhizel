@@ -33,7 +33,7 @@ const DAY = (tz: string) =>
   new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: tz });
 
 /** "today 03:30", "yesterday 03:30", "Mon 23 Nov 03:30", in the Settings timezone. */
-export function whenText(iso: string, tz: string, now = new Date()): string {
+function whenText(iso: string, tz: string, now = new Date()): string {
   const at = new Date(iso);
   const { date, time } = localClock(at, tz);
   const today = localClock(now, tz).date;
@@ -45,7 +45,7 @@ export function whenText(iso: string, tz: string, now = new Date()): string {
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /** "48 MB", "312 KB". */
-export function sizeText(bytes: number): string {
+function sizeText(bytes: number): string {
   if (bytes >= 1024 * 1024) return `${Math.round(bytes / (1024 * 1024))} MB`;
   return `${Math.max(1, Math.round(bytes / 1024))} KB`;
 }

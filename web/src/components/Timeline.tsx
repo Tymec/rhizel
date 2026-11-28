@@ -91,7 +91,7 @@ export function eventText(e: TimelineEvent): string {
 }
 
 /** "Part A 40 ml · Part B 40 ml" on care entries and treatments; a placeholder waiting to sync has no names yet. */
-export function usesText(e: TimelineEvent): string | null {
+function usesText(e: TimelineEvent): string | null {
   const uses = (e.data as D).uses;
   if (!Array.isArray(uses)) return null;
   const named = (uses as TimelineUse[]).filter((u) => typeof u?.product_name === "string");

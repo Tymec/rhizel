@@ -60,14 +60,14 @@ export function Devices({ devices, publicKey, tz }: { devices: DeviceView[]; pub
 }
 
 /** The label, plus "this device", or the day it was added when another device has the same label. */
-export function deviceName(d: DeviceView, all: DeviceView[], mine: string | null, tz: string): string {
+function deviceName(d: DeviceView, all: DeviceView[], mine: string | null, tz: string): string {
   if (d.id === mine) return `${d.label} · ${T.thisOne}`;
   if (all.some((o) => o.id !== d.id && o.label === d.label))
     return `${d.label} · ${T.added(dayText(d.created_at, tz))}`;
   return d.label;
 }
 
-export function ThisDeviceRow({ publicKey }: { publicKey: string }) {
+function ThisDeviceRow({ publicKey }: { publicKey: string }) {
   const add = useAddDevice();
   const toast = useToast();
   const supported = pushSupported();
@@ -118,7 +118,7 @@ export function ThisDeviceRow({ publicKey }: { publicKey: string }) {
   );
 }
 
-export function DeviceSheet({
+function DeviceSheet({
   device,
   title,
   isThis,

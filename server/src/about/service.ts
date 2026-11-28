@@ -6,7 +6,7 @@ import { activity, setting } from "../db/schema.js";
 import { getSettings } from "../settings/service.js";
 
 /** Internal settings, not on the Settings page: the last version whose notes the grower closed, the last check. */
-export const SEEN_KEY = "seen_version";
+const SEEN_KEY = "seen_version";
 export const LATEST_KEY = "latest_release";
 
 async function read<T>(db: Executor, key: string): Promise<T | null> {

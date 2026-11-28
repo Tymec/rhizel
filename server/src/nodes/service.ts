@@ -20,7 +20,7 @@ import { attachedSystems, listNodes } from "./views.js";
 
 type NodeRow = typeof node.$inferSelect;
 
-export const NO_BROKER = "The broker isn't set up";
+const NO_BROKER = "The broker isn't set up";
 export function requireRuntime(rt: NodesRuntime | null): NodesRuntime {
   if (!rt) throw new HttpError(503, "unavailable", NO_BROKER);
   return rt;

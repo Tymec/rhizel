@@ -155,7 +155,7 @@ export const packet = (over: Record<string, unknown> = {}) => ({
   ...over,
 });
 
-export const WISH_ID = "77777777-7777-4777-8777-777777777777";
+const WISH_ID = "77777777-7777-4777-8777-777777777777";
 export const wish = (over: Record<string, unknown> = {}) => ({
   id: WISH_ID,
   species_id: null,

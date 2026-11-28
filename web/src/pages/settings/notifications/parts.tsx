@@ -36,7 +36,7 @@ export function TimeField({ label, value, onSave }: { label: string; value: stri
 }
 
 /** "8:00", "800", "0800", "08.00" → "08:00"; null when it isn't a time. */
-export function toHHMM(text: string): string | null {
+function toHHMM(text: string): string | null {
   const m = /^(\d{1,2})[:.]?(\d{2})$/.exec(text.trim());
   if (!m) return null;
   const t = `${m[1]!.padStart(2, "0")}:${m[2]}`;

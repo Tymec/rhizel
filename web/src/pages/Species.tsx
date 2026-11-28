@@ -371,7 +371,7 @@ function toDraft(s?: Species, common = ""): Draft {
 }
 
 /** "Basil (Genovese)" → "basil-genovese" */
-export const slugify = (name: string) =>
+const slugify = (name: string) =>
   name
     .normalize("NFD")
     .replace(/\p{M}/gu, "")

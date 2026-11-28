@@ -102,7 +102,7 @@ export function TargetsForm({ p, species, onDone }: { p: PlantView; species: Spe
   );
 }
 
-export function Failed({ error }: { error: unknown }) {
+function Failed({ error }: { error: unknown }) {
   return error ? (
     <p className="form-error" role="alert">
       {errorText(error)}

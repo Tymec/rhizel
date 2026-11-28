@@ -4,7 +4,7 @@ import type { Executor } from "../db/client.js";
 import { liveness } from "./liveness.js";
 
 /** Bound entities the readings card shows, by binding role (= the entity id, 03 contract change 3). */
-export const READING_ROLES: Record<string, ReadingMetric> = { ph: "ph", ec: "ec", water_temp: "water_c" };
+const READING_ROLES: Record<string, ReadingMetric> = { ph: "ph", ec: "ec", water_temp: "water_c" };
 /** Mains nodes publish chemistry and temperature at least every 60 s (02 §3). */
 const MAINS_INTERVAL_S = 60;
 

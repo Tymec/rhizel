@@ -37,10 +37,10 @@ import type { TestApp } from "./helpers.js";
  *   top-up on the 20th; a Cal-Mag treatment of 10 ml on Basil 4.
  * - Harvests at 120 zł/kg: Basil 2 60 g (7,20), Basil 1 105 g (12,60).
  */
-export const TZ = "Europe/Warsaw";
+const TZ = "Europe/Warsaw";
 export const TODAY = "2026-11-26";
 export const NOW = new Date("2026-11-26T19:00:00Z");
-export const at = (local: string) => parseLocalTime(local, TZ)!;
+const at = (local: string) => parseLocalTime(local, TZ)!;
 
 export type Fixture = Awaited<ReturnType<typeof buildFixture>>;
 

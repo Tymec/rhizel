@@ -28,7 +28,7 @@ export function partText(d: PartDetail, wide: boolean): string {
 }
 
 /** The latest per-kg average price on or before `day`. */
-export function perKgOn(prices: MarketPrice[] | undefined, day: string): number | null {
+function perKgOn(prices: MarketPrice[] | undefined, day: string): number | null {
   const on = (prices ?? []).filter((p) => p.from_on <= day && p.per_kg !== null);
   on.sort((a, b) => (a.from_on < b.from_on ? 1 : -1));
   return on[0]?.per_kg ?? null;

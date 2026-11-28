@@ -7,7 +7,7 @@ import { HttpError } from "../../errors.js";
 import { timezoneFor } from "../../settings/service.js";
 
 /** A tool's answer: the data as JSON text (what every client can read). */
-export const ok = (data: unknown): CallToolResult => ({
+const ok = (data: unknown): CallToolResult => ({
   content: [{ type: "text", text: JSON.stringify(data, null, 2) }],
 });
 /** A refusal the assistant can read and pass on (the app's own message). */

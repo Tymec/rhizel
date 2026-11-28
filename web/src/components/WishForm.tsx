@@ -20,7 +20,7 @@ const ym = (y: number, m: number) => `${y}-${String(m).padStart(2, "0")}`;
  * "YYYY-MM" or "": one month from this month to the end of three years ahead, or a button to add one (next month
  * first: a wish for this month is simply ready). Adding or removing the month moves focus to what takes its place.
  */
-export function MonthField({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+function MonthField({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   const today = useToday();
   const id = useId();
   const select = useRef<HTMLSelectElement>(null);

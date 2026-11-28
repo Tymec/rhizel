@@ -34,7 +34,7 @@ export function inGroupWhen<T>(when: boolean, fn: () => Promise<T>): Promise<T> 
 }
 
 /** The actor a request starts with: the user for an /api/ request with a valid session, else none. */
-export const actorForRequest = (req: FastifyRequest): Actor | undefined =>
+const actorForRequest = (req: FastifyRequest): Actor | undefined =>
   req.url.startsWith("/api/") && req.session.get("authenticated") === true ? USER : undefined;
 
 /**

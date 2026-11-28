@@ -14,7 +14,7 @@ const HOUSES: Record<BadgeTier, string[]> = {
   good_looks: [ROOF, DOOR, "M18 3v3M16.5 4.5h3"],
 };
 
-export function HouseIcon({ tier }: { tier: BadgeTier }) {
+function HouseIcon({ tier }: { tier: BadgeTier }) {
   return (
     <span className={`rent-house rent-${tier}`} data-tier={tier} aria-hidden="true">
       <svg

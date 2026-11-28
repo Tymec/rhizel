@@ -36,7 +36,7 @@ function rounded<T>(entries: [T, number][], total: number): [T, number][] {
 }
 
 /** Harvests in a range, valued by the market price on their local day (or the grower's own figure). */
-export async function grownIn(db: Executor, tz: string, range: Range) {
+async function grownIn(db: Executor, tz: string, range: Range) {
   // A day of slack either side (any zone); the local day is filtered exactly below.
   const from = range.from === null ? undefined : new Date(noonIn(tz, range.from).getTime() - 36 * 3_600_000);
   const to = new Date(noonIn(tz, range.to).getTime() + 36 * 3_600_000);

@@ -3,8 +3,8 @@ import type { MqttClient } from "mqtt";
 import { connectMqtt } from "./mqtt.js";
 
 const CONTROL = "$CONTROL/dynamic-security/v1";
-export const NODE_ROLE = "rhizel-node";
-export const SERVER_ROLE = "rhizel-server-role";
+const NODE_ROLE = "rhizel-node";
+const SERVER_ROLE = "rhizel-server-role";
 export const SERVER_USER = "rhizel-server";
 
 type Acl = { acltype: "publishClientSend" | "subscribePattern"; topic: string; allow: true };
@@ -15,7 +15,7 @@ const allow = (acltype: Acl["acltype"], topic: string): Acl => ({ acltype, topic
  * topics and never the server's (set, cmd, config/desired); it reads its own set/cmd/config and everyone's
  * state, safety, status and jobs (interlocks, liveness).
  */
-export const NODE_ACLS: Acl[] = [
+const NODE_ACLS: Acl[] = [
   ...["status", "meta", "e/+/state", "safety", "event", "job/+", "config/reported", "cmd/result"].map((t) =>
     allow("publishClientSend", `rhizel/%u/${t}`),
   ),
@@ -23,7 +23,7 @@ export const NODE_ACLS: Acl[] = [
   ...["e/+/state", "safety", "status", "job/+"].map((t) => allow("subscribePattern", `rhizel/+/${t}`)),
 ];
 /** The server reads everything and writes what only it may write. */
-export const SERVER_ACLS: Acl[] = [
+const SERVER_ACLS: Acl[] = [
   allow("subscribePattern", "rhizel/#"),
   ...["config/desired", "e/+/set", "cmd", "job/+"].map((t) => allow("publishClientSend", `rhizel/+/${t}`)),
   allow("publishClientSend", "rhizel/server/status"),

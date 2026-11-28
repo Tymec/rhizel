@@ -88,7 +88,7 @@ async function readAll(
 }
 
 /** A relative path that stays inside the folder it's joined to: no "..", ".", empty segments, "\\" or NUL. */
-export function isSafeRelPath(rel: unknown): rel is string {
+function isSafeRelPath(rel: unknown): rel is string {
   if (typeof rel !== "string" || !rel || rel.includes("\\") || rel.includes("\0") || posix.isAbsolute(rel))
     return false;
   return !rel.split("/").some((seg) => seg === "" || seg === "." || seg === "..");
@@ -129,7 +129,7 @@ export type ReadBackup = { manifest: BackupManifest; data: BackupData; photos: s
  * else (another entry, a link, a path leaving photos/) refuses the whole file before a row is written.
  */
 /** data.json is parsed whole; V8 can't hold a much bigger string anyway. */
-export const MAX_DATA_BYTES = 512 * 1024 * 1024;
+const MAX_DATA_BYTES = 512 * 1024 * 1024;
 
 export async function readBackup(
   file: string,

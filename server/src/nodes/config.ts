@@ -13,7 +13,7 @@ export const wantedReportS = (n: NodeRow, last?: Record<string, unknown> | null)
   ((last?.intervals as { report_s?: number } | undefined)?.report_s ?? n.reportS ?? WAKE_DEFAULT_S) as number;
 
 /** What a node should run with (03 §3 config/desired): its name, the Settings timezone, a battery node's wake. */
-export function desiredFor(n: NodeRow, tz: string, rev: number, reportS?: number): ConfigDesired {
+function desiredFor(n: NodeRow, tz: string, rev: number, reportS?: number): ConfigDesired {
   return {
     rev,
     ...(n.name && { name: n.name }),

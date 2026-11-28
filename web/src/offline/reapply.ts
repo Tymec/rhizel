@@ -10,7 +10,7 @@ const isEvent = (x: unknown): x is TimelineEvent =>
  * server or the outbox changes, tasks with an action waiting stay off the task lists, waiting entries keep their
  * "waiting to sync" place on their timeline, and the marks of entries that synced, failed or were discarded go.
  */
-export function reapply(qc: QueryClient): void {
+function reapply(qc: QueryClient): void {
   const open = current().filter((e) => e.state !== "failed");
   const hidden = new Set(open.map((e) => e.hides).filter(Boolean));
   const wanted = new Map(open.filter((e) => e.placeholder).map((e) => [`queued:${e.id}`, e.placeholder!]));

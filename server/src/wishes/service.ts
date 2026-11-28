@@ -18,7 +18,7 @@ import { applyGot, assertGettable, lockWish, type WishRow, wishTarget } from "./
 /** The stored first-of-month date as "YYYY-MM". */
 const monthOf = (r: WishRow) => r.fromMonth?.slice(0, 7) ?? null;
 
-export function toWishView(r: WishRow, today: string): WishView {
+function toWishView(r: WishRow, today: string): WishView {
   const fromMonth = monthOf(r);
   return {
     id: r.id,

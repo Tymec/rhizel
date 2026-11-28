@@ -3,7 +3,7 @@ import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/
 import type { TestApp } from "./helpers.js";
 
 /** Starts the test app on a port (once) and returns its /mcp URL. */
-export async function mcpUrl(t: TestApp): Promise<URL> {
+async function mcpUrl(t: TestApp): Promise<URL> {
   if (!t.app.server.listening) await t.app.listen({ port: 0, host: "127.0.0.1" });
   const addr = t.app.server.address();
   if (!addr || typeof addr === "string") throw new Error("not listening");

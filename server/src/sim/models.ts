@@ -2,7 +2,7 @@ import type { Meta } from "@rhizel/protocol";
 import { type SimKind, WAKE_DEFAULT_S } from "@rhizel/shared";
 
 /** A value the fault script holds, a sensor it silences, or a quality it forces, until `until` (ms). */
-export type Override = { value?: number | boolean; quality?: string; drop?: true; until: number };
+type Override = { value?: number | boolean; quality?: string; drop?: true; until: number };
 type Ramp = { from: number; to: number; start: number; end: number };
 
 /** Everything a simulated node remembers (kept in node.sim, so a restart picks up where it left off). */

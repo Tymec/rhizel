@@ -30,7 +30,7 @@ export class SendError extends HttpError {
 const TIMEOUT_MS = 10_000;
 
 /** fetch with the 10 s timeout; any non-2xx answer, timeout or network error becomes a SendError. */
-export async function send(name: string, url: string, init: RequestInit = {}, timeoutMs = TIMEOUT_MS): Promise<void> {
+async function send(name: string, url: string, init: RequestInit = {}, timeoutMs = TIMEOUT_MS): Promise<void> {
   let res: Response;
   try {
     res = await fetch(url, { ...init, signal: AbortSignal.timeout(timeoutMs) });
@@ -45,12 +45,12 @@ export async function send(name: string, url: string, init: RequestInit = {}, ti
 }
 
 const trim = (u: string) => u.replace(/\/+$/, "");
-export const NO_STATUS: ChannelStatus = { ok_at: null, error: null, error_at: null };
+const NO_STATUS: ChannelStatus = { ok_at: null, error: null, error_at: null };
 
 // ------------------------------------------------------------------------------------- Apprise
 
 /** One message to one Apprise link through apprise-api's stateless endpoint. */
-export async function sendApprise(appriseUrl: string, url: string, m: Message): Promise<void> {
+async function sendApprise(appriseUrl: string, url: string, m: Message): Promise<void> {
   await send("Apprise", `${trim(appriseUrl)}/notify/`, {
     method: "POST",
     headers: { "content-type": "application/json" },

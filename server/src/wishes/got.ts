@@ -20,7 +20,7 @@ export async function commonNames(tx: Executor, speciesIds: (string | null)[]): 
   return (id) => byId.get(id) ?? id;
 }
 
-export const toNames = (r: WishRow) => ({ cultivar: r.cultivar, species_id: r.speciesId, species_text: r.speciesText });
+const toNames = (r: WishRow) => ({ cultivar: r.cultivar, species_id: r.speciesId, species_text: r.speciesText });
 
 /** The wish's display name: its cultivar, else the species' common name, else what the grower wrote. */
 export async function wishLabel(tx: Executor, row: WishRow): Promise<string> {

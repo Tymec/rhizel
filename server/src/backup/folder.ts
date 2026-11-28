@@ -11,7 +11,7 @@ import { getSettings } from "../settings/service.js";
 import { writeBackup } from "./archive.js";
 import type { BackupLock } from "./lock.js";
 
-export const LAST_BACKUP_KEY = "last_backup";
+const LAST_BACKUP_KEY = "last_backup";
 const STALE_UPLOAD_MS = 60 * 60_000;
 /** Who asked: the grower (Back up now), the browser (Download a backup) or the daily run. */
 export type BackupHow = "now" | "download" | "daily";

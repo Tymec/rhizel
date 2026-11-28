@@ -8,7 +8,7 @@ export function parseDuration(text: string): number {
   return Math.round(Number(m[1]) * { s: 1, m: 60, h: 3600, d: 86_400 }[m[2] as "s"]);
 }
 
-export const ACTIONS = ["set", "drift", "drop", "offline", "online", "wake", "raw", "reset"] as const;
+const ACTIONS = ["set", "drift", "drop", "offline", "online", "wake", "raw", "reset"] as const;
 export type Action = (typeof ACTIONS)[number];
 export type Step = { at: number; node: string; action: Action; body: Record<string, unknown> };
 

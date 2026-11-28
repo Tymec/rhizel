@@ -10,7 +10,7 @@ import { strings } from "../../strings";
 export type HarvestData = NonNullable<ReturnType<typeof useHarvests>["data"]>;
 
 /** Totals shown on the harvest card and, on wide screens, as the hero's stat tiles. */
-export function harvestNumbers(data: HarvestData, endedAt: string | null) {
+function harvestNumbers(data: HarvestData, endedAt: string | null) {
   const s = data.stats;
   const first = data.harvests.reduce<string | null>((a, h) => (a === null || h.time < a ? h.time : a), null);
   const weeks = harvestWeeks(first, endedAt ?? new Date().toISOString());
@@ -22,7 +22,7 @@ export function harvestNumbers(data: HarvestData, endedAt: string | null) {
   };
 }
 
-export const g = (v: number) => `${Math.round(v)} g`;
+const g = (v: number) => `${Math.round(v)} g`;
 
 export function HeroStats({ data, endedAt }: { data: HarvestData; endedAt: string | null }) {
   const n = harvestNumbers(data, endedAt);
@@ -49,7 +49,7 @@ export function HeroStats({ data, endedAt }: { data: HarvestData; endedAt: strin
 }
 
 /** Grams per week for the last 8 weeks, empty weeks included (UI design §11.1). */
-export function HarvestBars({ data, endedAt }: { data: HarvestData; endedAt: string | null }) {
+function HarvestBars({ data, endedAt }: { data: HarvestData; endedAt: string | null }) {
   const weeks = lastWeeks(data.stats.per_week, endedAt ? new Date(endedAt) : new Date(), 8);
   const max = Math.max(...weeks.map((w) => w.weight_g));
   return (
@@ -151,7 +151,7 @@ export function HarvestCard({
   );
 }
 
-export function Stat({ value, label, extra }: { value: string; label: string; extra?: ReactNode }) {
+function Stat({ value, label, extra }: { value: string; label: string; extra?: ReactNode }) {
   return (
     <div className="stat">
       <b className="tabular">{value}</b>

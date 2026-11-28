@@ -16,7 +16,7 @@ export type NodesRuntime = {
   close(): Promise<void>;
 };
 
-export const BROKER_DOWN = "The broker isn't reachable right now. Try again in a moment.";
+const BROKER_DOWN = "The broker isn't reachable right now. Try again in a moment.";
 /** How long a publish may wait for the broker's acknowledgement. */
 const PUBLISH_TIMEOUT_MS = 5000;
 

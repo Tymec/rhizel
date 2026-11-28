@@ -127,7 +127,7 @@ export async function backfillTemplateRules(db: Db): Promise<void> {
 
 type Pause = { reason: CareModifierKind; until: string | null };
 /** How settling in, resting and display plants change one scope's care (care modifiers design §1). */
-export type ScopeMods = {
+type ScopeMods = {
   pause: Map<string, Pause>;
   waterHint: string | null;
   waterNeverLate: boolean;
@@ -136,7 +136,7 @@ export type ScopeMods = {
   /** The local day the last settling-in period ended: feeding counts from there. */
   resumed: string | null;
 };
-export const WATER_WHEN_DRY = "Only when the top few cm are dry";
+const WATER_WHEN_DRY = "Only when the top few cm are dry";
 const RESTING_WATER_FACTOR = 1.5;
 
 type PlantMods = {
@@ -148,7 +148,7 @@ type PlantMods = {
 };
 
 /** Modifiers of every scope that has any: living plants, and the systems and vessels they live in. */
-export async function careModifiers(tx: Executor, tz: string, now = new Date()): Promise<Map<string, ScopeMods>> {
+async function careModifiers(tx: Executor, tz: string, now = new Date()): Promise<Map<string, ScopeMods>> {
   const plants = await tx
     .select({ id: plant.id, tracking: plant.tracking, speciesId: plant.speciesId, overrides: plant.careOverrides })
     .from(plant)
@@ -348,7 +348,7 @@ function careOf(
   return { scope, kinds, rules };
 }
 
-export async function scopeCare(
+async function scopeCare(
   tx: Executor,
   scope: ScopeRef,
   tz: string,
@@ -396,7 +396,7 @@ export async function scopeCareAll(
 }
 
 /** The scopes whose care shows for a scope: a plant's own, then its system's or vessel's. */
-export async function careScopes(tx: Executor, type: CareScope, id: string): Promise<ScopeRef[]> {
+async function careScopes(tx: Executor, type: CareScope, id: string): Promise<ScopeRef[]> {
   await assertScope(tx, type, id);
   if (type !== "plant") return [{ type, id }];
   const home = await plantHome(tx, id);

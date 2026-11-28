@@ -27,7 +27,7 @@ async function vesselDisplayCounts(tx: Executor, ids: string[]): Promise<Map<str
 }
 
 /** Open placements per vessel. */
-export async function vesselPlantCounts(tx: Executor, ids: string[]): Promise<Map<string, number>> {
+async function vesselPlantCounts(tx: Executor, ids: string[]): Promise<Map<string, number>> {
   if (ids.length === 0) return new Map();
   const rows = await tx
     .select({ id: placement.vesselId, n: count() })
@@ -38,7 +38,7 @@ export async function vesselPlantCounts(tx: Executor, ids: string[]): Promise<Ma
 }
 
 /** Views for vessel rows in a fixed number of queries. */
-export async function toVesselViews(tx: Executor, rows: VesselRow[]): Promise<VesselView[]> {
+async function toVesselViews(tx: Executor, rows: VesselRow[]): Promise<VesselView[]> {
   const ids = rows.map((r) => r.id);
   const plants = await vesselPlantCounts(tx, ids);
   const display = await vesselDisplayCounts(tx, ids);

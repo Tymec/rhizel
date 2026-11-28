@@ -35,7 +35,7 @@ const KIND_OF: Record<LinkType, Linked> = {
 };
 
 /** `room`: the room it is in, shown under its name in the split. */
-export type DraftTarget = { type: ShareTarget; id: string; name: string; room?: string; typed: string };
+type DraftTarget = { type: ShareTarget; id: string; name: string; room?: string; typed: string };
 export type DraftLine = {
   /** Stable React key; `id` is the server's, for lines that exist. */
   key: string;
@@ -69,7 +69,7 @@ export const blankLine = (): DraftLine => ({
 export const blankDraft = (today: string): Draft => ({ bought_on: today, shop: "", note: "", lines: [blankLine()] });
 
 /** 5400 → "54,00" (no sign, no grouping), for a box to edit. */
-export const moneyText = (minor: number) => moneyInput(minor, browserLocale());
+const moneyText = (minor: number) => moneyInput(minor, browserLocale());
 const numberText = (n: number) =>
   new Intl.NumberFormat(browserLocale(), { useGrouping: false, maximumFractionDigits: 4 }).format(n);
 

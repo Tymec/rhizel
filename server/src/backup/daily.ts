@@ -8,7 +8,7 @@ import { getSettings } from "../settings/service.js";
 import { backupToFolder, readLastBackup } from "./folder.js";
 import type { BackupLock } from "./lock.js";
 
-export const DAILY_BACKUP: Actor = { type: "system", id: null, label: "Daily backup" };
+const DAILY_BACKUP: Actor = { type: "system", id: null, label: "Daily backup" };
 
 /**
  * Time for the daily backup: on or after `backup_time` (local), and the last try, if today, was before that time.

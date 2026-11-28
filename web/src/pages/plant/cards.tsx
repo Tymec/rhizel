@@ -90,7 +90,7 @@ export function WhereItSits({ p, systemId }: { p: PlantView; systemId: string })
 }
 
 /** Phone tiles show the main care of the plant's home (UI design §6.3); the rest is under More. */
-export const PRIMARY_CARE: readonly CareKind[] = [
+const PRIMARY_CARE: readonly CareKind[] = [
   "top_up",
   "reservoir_change",
   "reading",
@@ -102,7 +102,7 @@ export const PRIMARY_CARE: readonly CareKind[] = [
 ];
 export const primaryCare = (kind: CareKind, scope: Scope) => scope.type === "plant" || PRIMARY_CARE.includes(kind);
 /** Kinds More… always offers, ruled or not (doses are logged here, design §5.7). */
-export const MORE_EXTRAS: Record<Scope["type"], readonly CareKind[]> = {
+const MORE_EXTRAS: Record<Scope["type"], readonly CareKind[]> = {
   system: ["ph_adjust", "ec_adjust", "flush", "clean", "check"],
   vessel: ["change_water", "mist", "check"],
   plant: ["prune", "wipe_leaves", "treat", "repot"],
@@ -169,7 +169,7 @@ export function PlantReadings({ p, species, systemId }: { p: PlantView; species:
   );
 }
 
-export const HISTORY_CHIPS: TimelineFilter[] = ["all", "care", "harvest", "health", "notes"];
+const HISTORY_CHIPS: TimelineFilter[] = ["all", "care", "harvest", "health", "notes"];
 
 /** Wide screens: the history beside the page, with filter chips and the last 8 entries. */
 export function HistoryCard({
@@ -209,7 +209,7 @@ export function HistoryCard({
   );
 }
 
-export const fmt = (r?: [number, number]) => (r ? `${r[0]}–${r[1]}` : "—");
+const fmt = (r?: [number, number]) => (r ? `${r[0]}–${r[1]}` : "—");
 
 export function CareTargets({ p, species, open }: { p: PlantView; species: SpeciesView; open: () => void }) {
   const profile = effectiveProfile(species, p.stage.stage, p.care_overrides);

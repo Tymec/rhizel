@@ -5,7 +5,7 @@
  */
 
 export const CMD = { wifi: 0x01, deviceInfo: 0x03, broker: 0xe0 } as const;
-export const STATE = { authRequired: 0x01, authorized: 0x02, provisioning: 0x03, provisioned: 0x04 } as const;
+const STATE = { authRequired: 0x01, authorized: 0x02, provisioning: 0x03, provisioned: 0x04 } as const;
 
 export type ImprovEvent =
   | { type: "state"; state: number }
@@ -99,7 +99,7 @@ export class SerialParser {
 }
 
 /** Plain words for the node's error codes. */
-export function improvError(code: number): string {
+function improvError(code: number): string {
   switch (code) {
     case 0x01:
     case 0x02:

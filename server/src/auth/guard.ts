@@ -19,7 +19,7 @@ declare module "@fastify/secure-session" {
 /** Routes reachable without a session. Everything else under /api/ needs one. */
 const PUBLIC_ROUTES = new Set(["/api/health", "/api/version", "/api/auth/login"]);
 
-export async function requireSession(req: FastifyRequest, _reply: FastifyReply): Promise<void> {
+async function requireSession(req: FastifyRequest, _reply: FastifyReply): Promise<void> {
   // Identity comes only from our own signed session cookie, never from proxy headers.
   if (req.session.get("authenticated") !== true) {
     throw new HttpError(401, "unauthorized", "Log in first");

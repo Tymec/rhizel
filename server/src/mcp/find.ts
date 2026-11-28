@@ -32,7 +32,7 @@ export const FIND_KINDS = [
 ] as const;
 export type FindKind = (typeof FIND_KINDS)[number];
 /** Searched when no kinds are given: purchases only on request (every priced thing would have a purchase twin). */
-export const DEFAULT_FIND_KINDS = FIND_KINDS.filter((k) => k !== "purchase");
+const DEFAULT_FIND_KINDS = FIND_KINDS.filter((k) => k !== "purchase");
 
 export type FindMatch = {
   id: string;
@@ -45,8 +45,7 @@ export type FindMatch = {
 };
 
 /** Lower case without accents or extra spaces: " Jalapeño " → "jalapeno". */
-export const normalize = (s: string) =>
-  s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/\s+/g, " ").trim();
+const normalize = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/\s+/g, " ").trim();
 
 /** True when a and b differ by at most one inserted, deleted or changed letter. */
 function withinOne(a: string, b: string): boolean {

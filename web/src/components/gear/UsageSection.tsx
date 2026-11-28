@@ -40,7 +40,7 @@ export function rolesForKind(kind: CareKind): readonly ProductRole[] {
 }
 
 /** One-tap kinds whose toast offers What you used: those with roles of their own (not check, rotate, mist…). */
-export const offersUsage = (kind: CareKind) => ONE_TAP_KINDS.includes(kind) && rolesForKind(kind).length > 0;
+const offersUsage = (kind: CareKind) => ONE_TAP_KINDS.includes(kind) && rolesForKind(kind).length > 0;
 
 /**
  * `offersUsage`, and the shelf as cached has a product on it: with an empty shelf the toast doesn't offer it. A shelf

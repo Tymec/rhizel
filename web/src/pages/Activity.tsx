@@ -47,7 +47,7 @@ type Line = { entry: ActivityEntry; text: string };
  * behind the batch's row (both open the group in the details). Uses the server's whole-group counts, so it
  * doesn't matter which pages are loaded.
  */
-export function lines(entries: ActivityEntry[], groups: ActivityPage["groups"]): Line[] {
+function lines(entries: ActivityEntry[], groups: ActivityPage["groups"]): Line[] {
   const shown = new Set<string>();
   const out: Line[] = [];
   for (const e of entries) {

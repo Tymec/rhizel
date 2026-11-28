@@ -279,7 +279,7 @@ export type EntryRef = {
   issueId?: string;
 };
 
-export function entryPath(id: string, ref: EntryRef): string {
+function entryPath(id: string, ref: EntryRef): string {
   switch (ref.kind) {
     case "harvest":
       return `${base(id)}/harvests/${ref.entryId}`;

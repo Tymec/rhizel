@@ -495,7 +495,7 @@ const ADJUST: Partial<Record<ReadingMetric, { kind: CareKind; label: string }>> 
 };
 
 /** Out-of-range pH/EC opens one adjust task per scope and metric (04 §4a manual-reading trigger); back in range closes it. */
-export async function checkReadingTargets(
+async function checkReadingTargets(
   db: Executor,
   config: Config,
   scope: ScopeRef,

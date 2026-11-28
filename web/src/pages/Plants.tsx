@@ -17,7 +17,7 @@ import { AddPlantSheet } from "./AddPlant";
 import { ModifierBadges } from "./plant/modifiers";
 
 /** Where a plant sits, as a group key and a plain-words spot. */
-export function whereOf(p: PlantView, systems: Map<string, SystemView>) {
+function whereOf(p: PlantView, systems: Map<string, SystemView>) {
   const pl = p.placement;
   if (!pl) return { key: "none", title: strings.plants.notPlaced, location: null, spot: "" };
   if (pl.type === "vessel")
