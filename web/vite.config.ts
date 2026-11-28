@@ -36,7 +36,7 @@ export default defineConfig({
         navigateFallback: "/index.html",
         navigateFallbackDenylist: [/^\/api\//],
         runtimeCaching: [],
-        // Push and notification-click handlers (plan 4).
+        // Push and notification-click handlers.
         importScripts: ["push-sw.js"],
       },
     }),

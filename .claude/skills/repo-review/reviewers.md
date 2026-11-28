@@ -37,7 +37,7 @@ Each prompt = **shared contract** + **state block** + **one area brief**.
 - `mise.toml`, the Dockerfile and CI Node/pnpm versions; `biome.json`, `tsconfig.base.json`,
   `pnpm-workspace.yaml`, `.gitignore`, `.dockerignore` (does the build context leak local tooling or private
   files?).
-- `.github/` workflows, Dependabot config (can every pinned image actually be bumped?), PR template; tracked
+- `.github/` workflows, Dependabot config (can every pinned image actually be bumped? watch for interpolated tags, our own image, and a `FROM` without a digest), PR template; tracked
   `.claude/skills`.
 - Clean-repo scan: if the local instructions list private strings, `git grep -n -i` for each of them in
   tracked files and in the last 200 commit messages (`git log -200 --format=%B`). Report hits by file:line

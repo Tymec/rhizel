@@ -4,10 +4,10 @@
 .git
 .github
 .superpowers
-.data
-.env
-.env.*
-!.env.example
+**/.data
+**/.env
+**/.env.*
+!**/.env.example
 deploy/.env
 deploy/backups
 docs

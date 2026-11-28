@@ -164,7 +164,7 @@ development, `dist/` built).
 
 ### 2. Broker
 
-- `deploy/docker-compose.yml` gets `mosquitto` (`eclipse-mosquitto:2.0.x`, pinned like the other images),
+- `deploy/docker-compose.yml` gets `mosquitto` (`eclipse-mosquitto:2.1.x`, pinned like the other images),
   persistence on, a `mosquitto-data` volume for persistence and the dynamic security file, a `mem_limit`.
   1883 is published on `${MQTT_BIND_ADDR:-127.0.0.1}`, so it's off the LAN until the grower points it at the
   nodes' network; `deploy/README.md` explains the choices the same way it does for the app's port.

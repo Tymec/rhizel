@@ -45,7 +45,7 @@ Because the setup lives inside a home, [**06-water-safety.md**](docs/spec/06-wat
 
 ## Roadmap
 
-- **Done:** the plant app, assistants and the activity log, versioning, backups and the offline queue, the seed stash, the node protocol (with simulated nodes), the wishlist, gear and costs.
+- **Done:** the plant app, assistants and the activity log, versioning, backups and the offline queue, the seed stash, the node protocol (with simulated nodes), the wishlist, gear and costs, and the UI polish (0.4.0).
 - **Next:** nodes in the app, pot nodes, the API with plugins and Home Assistant, and a 3D view: that's **v0.9.0**. **v1.0.0** comes once real ESP32 nodes and the wired safety bus work.
 - **Later:** water-moving addons (auto top-off, tower, NFT, RDWC, doser, drain/refill exchanger).
 
@@ -55,14 +55,14 @@ Every milestone, its status and the open questions: [docs/spec/05-roadmap.md](do
 
 ### Docker Compose
 
-Two containers (`db` running TimescaleDB and `server` serving the API and web UI), plus optional `apprise` (notifications) and `mosquitto` (sensor nodes), targeting `linux/amd64`, behind your own TLS-terminating reverse proxy. Compose runs the published image `ghcr.io/tymec/rhizel` (pin a minor with `RHIZEL_TAG`, e.g. `0.2`; while the repository is private, `docker login ghcr.io` first) or builds this clone. Idle memory is well under 200 MB (budget ~1.5 GB).
+Two containers (`db` running TimescaleDB and `server` serving the API and web UI), plus optional `apprise` (notifications) and `mosquitto` (sensor nodes), targeting `linux/amd64`, behind your own TLS-terminating reverse proxy. Compose runs the published image `ghcr.io/tymec/rhizel` or builds this clone (see deploy/README.md). Idle memory is well under 200 MB (budget about 1.6 GB with every option).
 
 ```sh
 cd deploy
 cp .env.example .env
 # Set POSTGRES_PASSWORD, SESSION_SECRET, APP_PASSWORD_HASH, PUBLIC_BASE_URL, and TZ
 docker compose up -d
-curl -fsS http://127.0.0.1:8080/api/health   # → {"ok":true,"mqtt":"off"}
+curl -fsS http://127.0.0.1:8080/api/health   # your HOST_PORT if you changed it → {"ok":true,"mqtt":"off"}
 ```
 
 See [**deploy/README.md**](deploy/README.md) for the published image and building from source, password hashing, reverse proxy headers (including `/mcp`), notifications, nodes and the MQTT broker, backups, and upgrades.
@@ -105,10 +105,11 @@ Run `pnpm lint`, `pnpm -r typecheck`, and `pnpm -r test` before committing (serv
 5. [Roadmap & open questions](docs/spec/05-roadmap.md)
 6. [**Water safety**](docs/spec/06-water-safety.md) — overrides everything else
 7. [System model & addons](docs/spec/07-system-model.md)
+8. [UI style guide](docs/spec/08-ui-style-guide.md) — the rules for every screen
 
 ### Guides & hardware
 
-- [Deploying](deploy/README.md) — Docker Compose, reverse proxy, notifications, backups, upgrades
+- [Deploying](deploy/README.md) — Docker Compose, the published image, reverse proxy, notifications, nodes (MQTT), backups, upgrades
 - [Grow guides](docs/grow/README.md) — germination, DWC setup, maintenance, light & crop basics
 - [Build template](docs/build-template.md) — worksheet for planning your space, containers, plants, and lights
 - [Pinout & circuit blocks](hardware/pinout.md) — node pinouts and safety-bus wiring

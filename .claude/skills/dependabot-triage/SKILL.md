@@ -94,8 +94,10 @@ Compare `.github/dependabot.yml` against the repo:
 
 - Every ecosystem we use has an entry with the right `directory`: npm (pnpm workspace root), every
   `Dockerfile`, every compose file, and `.github/workflows`.
-- **Can each image actually be updated?** A `FROM ${ARG}` (image set by a build argument) is not
-  updated by Dependabot. Flag every such line.
+- **Can each image actually be updated?** Dependabot doesn't update a `FROM ${ARG}` (image set by a
+  build argument), a tag it can't parse (an interpolated `${VAR:-latest}` tag, our own image) or a
+  floating tag without a digest whose next tag is an ignored major. Flag every such line; a distro in
+  the image name (`-debian12`) needs a manual move.
 - **Grouping:** one `"*"` group that mixes major updates with patches lets one breaking major block
   every safe update. Suggest a minor/patch group, with major updates arriving as separate PRs.
 - **Ignores** that should exist: `@types/node` semver-major (keep it on our Node major), and the
