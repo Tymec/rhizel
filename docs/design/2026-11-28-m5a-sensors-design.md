@@ -1,6 +1,6 @@
 # Nodes in the app, part 1: charts, alerts and sensor tasks (M5a)
 
-> **Status:** Approved · 2026-11-28 · milestone M5, first part (M5a) · built and tested on simulated nodes ·
+> **Status:** Built · 2026-11-28 · milestone M5, first part (M5a) · built and tested on simulated nodes ·
 > mockups: phone + PC boards for Today, the system page, the chart, targets, alerts and notification categories.
 
 M5 ([roadmap](../spec/05-roadmap.md)) is split in three, built in this order:

@@ -53,7 +53,7 @@ Node 22 LTS, TypeScript, Fastify, MQTT.js, Drizzle on Postgres/Timescale. Domain
 | `feedback` | built, feedback | Screenshots with marks, a category, a note and the page context; saving needs developer mode, reading and closing don't; PNG checked and capped, files under the photo folder's `feedback/`, in backups but not galleries; MCP list/get (with the image)/mark fixed ([design](../design/2026-11-26-feedback-design.md)) |
 | `gear` | built, Gear | Equipment per room (lights, pumps, air pumps, fans, heaters; watts, hours per day, what each serves), the product shelf (role, container size, dose per litre and per stage, a container row per opened bottle, rough % left) and "what you used": product uses on care logs, treatments, new systems and sowing, written in the same transaction as the log, plus the dose calculator behind the prefill. |
 | `costs` | built, MF | Purchases with lines, splits and receipts; prices into seed packets, shelf containers, equipment and bought plants; energy by fixed estimate with kWh price history (metered plugs: a hook only); harvest value from a market price per kg or piece with history; costs derived on read for the Costs page, the money cards and the MCP tools, never stored as totals; the currency setting ([design](../design/2026-11-26-costs-design.md)) |
-| `rules` | planned, M5 | Targets, staleness, built-in alerts. Opens and closes alerts. |
+| `rules` | built, M5a | Targets per system (§4), the sensor check: node values against them through "out for" clocks, node health (offline, battery, quiet sensors, the broker), alerts opened, raised, lowered and closed; feeds sensor tasks (§4a). Fed by an in-process event bus as values are stored, swept every minute. `GET /api/events` streams values, alerts, tasks and node changes to open apps (server-sent events, heartbeat 25 s, values at most once a second per sensor). |
 | `automation` | planned, M9 | **Addon orchestration** (§5). Disabled entirely until an addon is adopted. |
 | `jobs` | planned, M9 | Job queue per water mover. Tracks node `job/<mover>` messages. Raises a `warning` for any retained `running` job from a node that has been offline for more than 5 min. Enforces one job per reservoir at a time and quiet hours (WS-NOI-04). |
 | `rpc` | planned, M5 | `cmd` ↔ `cmd/result` by `req`, 30 s timeout |
@@ -78,8 +78,9 @@ containment(id, rack_id, tier: t1|t2, capacity_l, serves jsonb)          -- M3/M
 light_group(id, rack_id, name, plug_entity, dim_entity?, schedule jsonb)  -- M3
 tank(id, rack_id, kind: clean|dirty|dose_bottle, liquid?, capacity_l)     -- M10
 job(id, node_id, type, target_id, args jsonb, state, run_level, created_by: user|automation, reason?, started_at, ended_at)   -- M9
-target(reservoir_id, metric, min, max, warn_band, min_duration_s, enabled)   -- M5
-alert(id, scope_type, scope_id, kind, severity, opened_at, closed_at?, acked_at?, last_value)   -- M5
+target(system_id, metric: ph|ec|water_c|air_c|humidity_pct, min?, max?, crit_min?, crit_max?, updated_at)   -- built, M5a
+alert(id, scope_type: system|reservoir|node, scope_id, kind, metric?, severity: warning|critical, opened_at, closed_at?,
+      acked_at?, acked_by?, value?, limit?, test, notified_at?, held_at?)   -- built, M5a
 calibration(id, node_id, entity_id, time, points jsonb, slope_pct?)      -- M5
 safety_test(id, node_id, entity_id, time, result)                        -- M5, WS-VER-02
 ```
@@ -88,11 +89,15 @@ Planned columns: `equipment` gets `alarm`, `light_group_id`, `plug_entity`, `mou
 
 **Water risk** (06 §2): effective level = computed level (type + container volume_l as free-water volume + bound addons; `soil_pot` is always `none`), raised by water_risk_override if that is stricter. The hand override can't go below the computed level; clearing it returns to the computed level (allowed, logged as `override_changed`). A container change can lower the computed level. A system at effective level `active` reaches status `active` only with both a `leak_test` and a `t2_worksheet` item; any rise to `active` returns it to `commissioning` (06 §2, WS-VER-01).
 
-**Targets attach to reservoirs, not nodes**, so swapping a node keeps them. Readings are shown per reservoir by resolving the bindings at that point in time. Reservoir targets default to the intersection of its plants' effective care profiles (species stage profile + plant overrides). Retention: raw samples 30 days, 5-min aggregates 1 year, hourly forever.
+**Targets attach to systems, not nodes**, so swapping a node keeps them. A row exists only where the grower set something; otherwise a metric's range is the intersection of the plants' effective care profiles (species stage profile + plant overrides). Water metrics (pH, EC, water °C) belong to the reservoir: a reservoir several systems share has one set, edited on the reservoir's own system, checked once (one alert, one task). Readings are shown per system by resolving the bindings at that point in time. Retention: raw samples 30 days, 5-min aggregates 1 year, hourly forever.
 
 ## 4. Targets & alerting
 
-- Per-reservoir `min`/`max`, optional warn band, `min_duration_s` (default 10 min for chemistry, 0 for safety), and 5% hysteresis.
+- **As built (M5a):** per metric `min`/`max` and optional `crit_min`/`crit_max`. A value has to stay out 10 min (humidity 30 min) before anything opens; it counts as back only 5 % of the range's width inside the limit. Water °C without the grower's values: warning outside 15–24 °C, urgent above 26 °C (the plants' `water_c` range is the chart band only). Values with a quality other than `ok` never open, raise or close anything.
+- **Which condition opens what** (one thing each): pH/EC off target → an adjust task (§4a); outside a critical band the grower set → `out_of_range` critical. Water, air °C, humidity off → `out_of_range` warning, raised in place to critical. `level_critical` false (water below the mark) → critical alert at once; `level_low` false for 10 min → a top-up task. `node_offline` (mains 5 min, battery 2 × `report_s` + 5 min), `battery_low` (≤ 20 %, clears ≥ 25 %), `stale_entity` (a bound numeric sensor silent 3 × its interval while its node is online), `broker_down` (5 min; one alert, and no per-node ones meanwhile). After a server start or a broker reconnect, node checks wait 5 min. "Got it" acknowledges; an alert closes only when its condition does. Test systems and simulated nodes mark their alerts `test`.
+- **Notification categories** (per phone and Apprise service, `*` = everything, new ones too): Digest, Urgent (critical alerts; ignores quiet hours, repeats every 30 min until acknowledged; "back to 24.8 °C" when it clears), Warnings and Node health (held by quiet hours, sent once after if still open), Sensor tasks (off by default). A closed warning sends nothing. Test systems send nothing unless Settings › Developer › Notify for test systems is on. Destinations that had `alert` got Urgent, Warnings and Node health.
+- Planned (M5b, M5c): `uncalibrated`, `calibration_due`, `probe_slope_low`, `pen_mismatch`, leaks and the safety bus, `config_out_of_sync`.
+- Original plan, kept for the alerts still to come: per-reservoir `min`/`max`, optional warn band, `min_duration_s` (default 10 min for chemistry, 0 for safety), and 5% hysteresis.
 - Built-in alerts: everything from WS-ALR-*, plus `node_offline` (M5; the liveness behind it is built: a sleeping battery node is `asleep` until its announced wake + max(2 min, 10 %), then `late`, and `offline` after two missed wakes), `battery_low` (20 %), `stale_entity` (staleness also scales with `report_s` on battery nodes), `uncalibrated`, `calibration_due` (pH > 21 days), `probe_slope_low`, `pen_mismatch`, `air_pump_not_running`, `flow_fault`, `level_low`, `level_critical`, `suspected_leak` (WS-DET-05), `sensor_test_due` (WS-VER-02), `config_out_of_sync` (for a battery node only once a wake has passed without the matching `reported` rev; until then the app shows "applies at the next wake, about HH:MM"), `cap_reached`, `job_failed`, `tank_empty/full`, `maintenance_expiring` (5 min before, with an "Extend 30 min" action; WS-MNT-03).
 - Severities: `info`, `warning`, `critical`. Critical alerts ignore quiet hours and re-notify until acked.
 
@@ -125,7 +130,7 @@ Tells the user **what to do and when** for every reservoir, plant and node. It a
 | Interval since the last matching care log (`every_days`, optionally learned) | Change every 14 d. Calibrate pH every 21 d. Water a soil pot every N days, learned from logged waterings. | built |
 | Manual reading | The user logs pH 6.7 while mixing → an immediate `ph_adjust` task | built |
 | Custom one-off / recurring | "Wipe the houseplant's leaves every 3 weeks" | built |
-| Sensor / alert | `level_low` → refill. pH 6.6 > 6.3 → "add ~1.2 ml pH-down to 18 L". | M5 |
+| Sensor / alert | `level_low` → top up (the timed top-up steps aside while a node watches the level). pH 6.6 > 6.3 for 10 min → "pH 6.6 · target 5.8–6.3 · about 1.2 ml pH Down for 18 L". The same task a hand reading makes; a hand reading in range closes it; after the grower closes one it waits 30 min (mixing); "calibrate the probe" when the pen and the node disagree twice in a day. | built, M5a |
 | Estimate | Kratky: litres per day, learned from logged refills → "the Kratky bucket reaches MIN around Thursday" | later |
 | Stage / date | 10 d after transplant: "check the roots, lower to NORMAL once they reach the water" | later |
 

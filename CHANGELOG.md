@@ -2,6 +2,13 @@
 
 ## Coming next
 
+- Node values on charts: tap a reading on a system or a sensor on a node page for 24 h, 7 d, 30 d or a year, with your plants' range, the alert limits, what you logged and your care on it.
+- Targets per system: from your plants by default, or your own (and "Use the plants' range" to go back). Water temperature warns outside 15–24 °C and is urgent above 26 °C until you set your own.
+- Alerts: water too warm or cold, air or humidity off, a node offline, a battery low, a sensor gone quiet. They show on Today ("Needs a look"), on the system and node pages and in a new Alerts list; "Got it" says you've seen one.
+- Notification categories per phone and service: Digest, Urgent (ignores quiet hours and repeats until you tap Got it), Warnings, Node health and Sensor tasks, each with a test. Phones and services that had Alerts get Urgent, Warnings and Node health.
+- Node values now make the same pH, EC and top-up tasks a hand reading does, with the dose when the product is on your shelf.
+- The app updates as values, alerts and tasks happen, without refreshing.
+
 ## 0.4.1 — 2026-11-29
 
 - Changes saved while offline sync again once you're back online, even if you tapped Try again while still offline.
