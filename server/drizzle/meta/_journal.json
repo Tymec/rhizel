@@ -148,6 +148,13 @@
       "when": 1795775226192,
       "tag": "0020_costs",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1795897239179,
+      "tag": "0021_sensors",
+      "breakpoints": true
     }
   ]
 }
