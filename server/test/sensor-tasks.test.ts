@@ -248,3 +248,20 @@ describe("restarts and moves (review)", () => {
     expect(await openOf(a2.sys.id, "ph_adjust")).toHaveLength(0);
   });
 });
+
+describe("calibrate hint (review)", () => {
+  it("counts only pen readings that closed what the node opened", async () => {
+    const { nid, sys } = await setup();
+    // Two hand-on-hand closes: pen opens, pen closes. Not a disagreement with the node.
+    for (const ph of [7.2, 6.0, 7.2, 6.0])
+      await h.ok("POST", "/api/readings", { scope_type: "system", scope_id: sys.id, ph }, 201);
+    await t.db
+      .update(task)
+      .set({ doneAt: at(-60) })
+      .where(eq(task.scopeId, sys.id));
+    await feed(nid, "ph", 6.6, 0);
+    await feed(nid, "ph", 6.6, 10);
+    const [open] = await openOf(sys.id, "ph_adjust");
+    expect(open!.text).not.toContain("calibrate");
+  });
+});

@@ -89,7 +89,9 @@ async function check(db: Executor, state: HealthState, now: Date): Promise<Chang
   const entities = ids.length
     ? ((await db.execute(sql`
         SELECT b.node_id, b.entity_id, b.valid_from,
-          (SELECT max(s.time) FROM sample s WHERE s.node_id = b.node_id AND s.entity_id = b.entity_id) AS last
+          (SELECT max(s.time) FROM sample s WHERE s.node_id = b.node_id AND s.entity_id = b.entity_id
+             -- Bounded: the longest staleness is 3 × 24 h; older than that is stale whatever it was.
+             AND s.time > ${new Date(t - 4 * 86_400_000).toISOString()}::timestamptz) AS last
         FROM binding b JOIN entity e ON e.node_id = b.node_id AND e.entity_id = b.entity_id
         WHERE b.valid_to IS NULL AND e.kind = 'sensor' AND e.gone_at IS NULL
           AND b.node_id IN (${sql.join(

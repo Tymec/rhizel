@@ -55,8 +55,19 @@ export async function scopeInfo(db: Executor, type: AlertScope, id: string): Pro
   return { name: n?.name ?? id, systemIds: ids, ownerSystemId: ids[0] ?? null, test: !!n?.simulated };
 }
 
-export async function alertView(db: Executor, a: AlertRow): Promise<AlertView> {
-  const info = await scopeInfo(db, a.scopeType as AlertScope, a.scopeId);
+/** `cache`: scope lookups shared across one list (many alerts share a few scopes). */
+export async function alertView(
+  db: Executor,
+  a: AlertRow,
+  cache?: Map<string, Promise<ScopeInfo>>,
+): Promise<AlertView> {
+  const key = `${a.scopeType}:${a.scopeId}`;
+  let pending = cache?.get(key);
+  if (!pending) {
+    pending = scopeInfo(db, a.scopeType as AlertScope, a.scopeId);
+    cache?.set(key, pending);
+  }
+  const info = await pending;
   return {
     id: a.id,
     scope: { type: a.scopeType as AlertScope, id: a.scopeId, name: info.name, system_ids: info.systemIds },
@@ -207,7 +218,8 @@ export async function listAlerts(db: Executor, q: AlertQuery, now = new Date()):
       ),
     );
   const byId = new Map(rows.map((r) => [r.id, r]));
-  return Promise.all(ids.map((r) => alertView(db, byId.get(r.id)!)));
+  const cache = new Map<string, Promise<ScopeInfo>>();
+  return Promise.all(ids.map((r) => alertView(db, byId.get(r.id)!, cache)));
 }
 
 /** "Got it": stops the repeats and drops it off Today; it stays open until the condition clears. */

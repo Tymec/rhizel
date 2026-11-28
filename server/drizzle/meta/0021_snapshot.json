@@ -1,5 +1,5 @@
 {
-  "id": "e64132ce-089b-468e-bc3e-349e4a14c2eb",
+  "id": "3e5fcddf-bcc7-4d03-9372-85a932e429a3",
   "prevId": "1b7d777a-4129-4aae-b194-c1ca267b41d0",
   "version": "7",
   "dialect": "postgresql",
@@ -425,6 +425,13 @@
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
+        },
+        "urgent_sent": {
+          "name": "urgent_sent",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
         }
       },
       "indexes": {

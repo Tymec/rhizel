@@ -90,4 +90,27 @@ describe("live events", () => {
     live.stop();
     expect(isLive()).toBe(false);
   });
+
+  it("values refresh only the 24 h charts, and the node list at most every 10 s", () => {
+    const { qc, src, live } = setup();
+    const keysSeen: string[] = [];
+    qc.getQueryCache().subscribe(() => {});
+    qc.setQueryData(["series", "system", "s1", "ph", "24h"], { points: [] });
+    qc.setQueryData(["series", "system", "s1", "ph", "7d"], { points: [] });
+    src().onopen?.();
+    const inv = vi.spyOn(qc, "invalidateQueries").mockImplementation(async (f) => {
+      for (const q of qc.getQueryCache().findAll(f)) keysSeen.push(JSON.stringify(q.queryKey));
+    });
+    for (let i = 0; i < 5; i++) {
+      src().send({ type: "sample", node_id: "n", entity_id: "ph", system_ids: ["s1"], value: 6, quality: "ok", t: i });
+      vi.advanceTimersByTime(1100);
+    }
+    expect(keysSeen).toContain(JSON.stringify(["series", "system", "s1", "ph", "24h"]));
+    expect(keysSeen).not.toContain(JSON.stringify(["series", "system", "s1", "ph", "7d"]));
+    const nodeCalls = inv.mock.calls.filter(
+      (c) => JSON.stringify((c[0] as { queryKey: unknown }).queryKey) === '["nodes"]',
+    );
+    expect(nodeCalls).toHaveLength(1);
+    live.stop();
+  });
 });

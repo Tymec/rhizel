@@ -4,6 +4,7 @@ import {
   type AlertView,
   alertMessage,
   alertTopic,
+  alertWords,
   classify,
   OUT_FOR_MS,
   ROLE_METRIC,
@@ -117,6 +118,10 @@ describe("alert categories and messages", () => {
     const m = alertMessage(alert({ value: 24.8 }), { baseUrl: "https://x.test", closed: true });
     expect(`${m.title} ${m.body}`).toContain("Pepper bucket: water back to 24.8 °C");
     expect(m.level).toBe("normal");
+    // It follows the Urgent it ends, even if it came down to a warning first.
+    expect(alertMessage(alert({ severity: "warning" }), { baseUrl: "https://x.test", closed: true }).topic).toBe(
+      "urgent",
+    );
   });
   it("links node alerts to the node", () => {
     const m = alertMessage(
@@ -143,5 +148,16 @@ describe("notification categories", () => {
   });
   it("test systems stay quiet by default", () => {
     expect(SETTINGS_DEFAULTS.notify_test_systems).toBe(false);
+  });
+});
+
+describe("plain words (review)", () => {
+  it("a quiet sensor is named in words, not by its id", () => {
+    expect(alertWords({ kind: "stale_entity", metric: "water_temp", value: null, limit: null })).toBe(
+      "water temperature has gone quiet",
+    );
+    expect(alertWords({ kind: "stale_entity", metric: "soil_moisture", value: null, limit: null })).toBe(
+      "soil moisture has gone quiet",
+    );
   });
 });

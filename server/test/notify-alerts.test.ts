@@ -230,3 +230,28 @@ describe("digest", () => {
     expect(await runDigest(t.db, t.app.config, local("08:00"))).toBe("empty");
   });
 });
+
+describe("review follow-ups", () => {
+  it("a held alert someone said Got it to in the night isn't sent in the morning", async () => {
+    await target("phone", ["warnings"]);
+    const a = await mkAlert({ severity: "warning", value: 24.6, limit: 24 });
+    await notifyAlert(t.db, t.app.config, a, "opened", local("23:00"));
+    await t.db
+      .update(alert)
+      .set({ ackedAt: local("23:30") })
+      .where(eq(alert.id, a.id));
+    await sweepNotifications(t.db, t.app.config, local("07:00", "2026-11-29"));
+    expect(calls()).toHaveLength(0);
+  });
+
+  it("an Urgent that came down to a warning still says when it's back to normal", async () => {
+    await target("phone", ["urgent"]);
+    const a = await mkAlert();
+    await notifyAlert(t.db, t.app.config, a, "opened", local("12:00"));
+    await t.db.update(alert).set({ severity: "warning", value: 25 }).where(eq(alert.id, a.id));
+    await notifyAlert(t.db, t.app.config, await reload(a.id), "lowered", local("12:10"));
+    const closed = { ...(await reload(a.id)), closedAt: local("12:30"), value: 23.2 };
+    await notifyAlert(t.db, t.app.config, closed, "closed", local("12:30"));
+    expect(calls().at(-1)!.body).toContain("water back to 23.2 °C");
+  });
+});

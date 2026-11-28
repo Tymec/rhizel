@@ -32,7 +32,7 @@ export type DailyDeps = {
 };
 
 /**
- * The scheduler's daily backup, called every tick. A failure sends one "Backup failed" notice (topic alert),
+ * The scheduler's daily backup, called every tick. A failure sends one "Backup failed" notice (Warnings),
  * held back during quiet hours and sent on the first tick after them. Skips while a backup or restore runs.
  */
 export function createDailyBackup(deps: DailyDeps): (now: Date) => Promise<"skipped" | "ok" | "failed"> {

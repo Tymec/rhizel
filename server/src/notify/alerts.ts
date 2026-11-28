@@ -47,7 +47,8 @@ export async function notifyAlert(
   const s = await getSettings(db, config);
   if (!mayNotify(s, a.test)) return;
   if (change === "closed") {
-    if (a.severity === "critical" && a.notifiedAt) await send(db, config, a, true);
+    // Whoever heard it was urgent hears it's over, even if it came down to a warning first.
+    if (a.urgentSent) await send(db, config, a, true);
     return;
   }
   if (change === "lowered") return;
@@ -57,7 +58,10 @@ export async function notifyAlert(
     return;
   }
   await send(db, config, a);
-  await db.update(alert).set({ notifiedAt: now, heldAt: null }).where(eq(alert.id, a.id));
+  await db
+    .update(alert)
+    .set({ notifiedAt: now, heldAt: null, ...(urgent && { urgentSent: true }) })
+    .where(eq(alert.id, a.id));
 }
 
 async function taskMessage(db: Executor, config: Config, t: typeof task.$inferSelect): Promise<Message | null> {
@@ -124,10 +128,15 @@ export async function sweepNotifications(db: Executor, config: Config, now: Date
   }
   if (quietNow(s, now)) return;
 
+  // Seen in the night ("Got it"): nothing to send in the morning.
+  await db
+    .update(alert)
+    .set({ heldAt: null })
+    .where(and(isNotNull(alert.heldAt), isNotNull(alert.ackedAt)));
   const held = await db
     .select()
     .from(alert)
-    .where(and(isNotNull(alert.heldAt), isNull(alert.closedAt)));
+    .where(and(isNotNull(alert.heldAt), isNull(alert.closedAt), isNull(alert.ackedAt)));
   for (const a of held) {
     if (mayNotify(s, a.test)) await send(db, config, a);
     await db.update(alert).set({ notifiedAt: now, heldAt: null }).where(eq(alert.id, a.id));

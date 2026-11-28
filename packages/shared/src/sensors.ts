@@ -137,6 +137,22 @@ const METRIC_WORDS: Record<string, { word: string; unit: string }> = {
 
 const fmt = (v: number) => String(Math.round(v * 100) / 100);
 
+/** Node sensors in words, for alerts about them (03 §2 entity ids). */
+const ENTITY_WORDS: Record<string, string> = {
+  ph: "pH",
+  ec: "EC",
+  tds: "TDS",
+  water_temp: "water temperature",
+  air_temp: "air temperature",
+  air_rh: "humidity",
+  light: "light",
+  soil_moisture: "soil moisture",
+  soil_temp: "soil temperature",
+  battery: "battery",
+  leaf_wetness: "leaf wetness",
+};
+export const entityWords = (id: string) => ENTITY_WORDS[id] ?? id.replaceAll("_", " ");
+
 /** What an alert says, in a few words: "water is 26.4 °C (limit 26)", "node offline". */
 export function alertWords(a: Pick<AlertView, "kind" | "metric" | "value" | "limit">): string {
   switch (a.kind) {
@@ -152,7 +168,7 @@ export function alertWords(a: Pick<AlertView, "kind" | "metric" | "value" | "lim
     case "battery_low":
       return `battery low${a.value === null ? "" : ` (${fmt(a.value)} %)`}`;
     case "stale_entity":
-      return `${a.metric ?? "a sensor"} has gone quiet`;
+      return `${a.metric ? entityWords(a.metric) : "a sensor"} has gone quiet`;
     case "broker_down":
       return "can't reach the node broker";
   }
@@ -182,7 +198,8 @@ export function alertMessage(a: AlertView, o: { baseUrl: string; closed?: boolea
     url,
     level: urgent && !o.closed ? "warning" : "normal",
     tag: `alert-${a.id}`,
-    topic: alertTopic(a),
+    // "Back to normal" ends an Urgent: it goes where the Urgent went.
+    topic: o.closed ? "urgent" : alertTopic(a),
   };
 }
 

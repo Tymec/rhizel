@@ -133,3 +133,12 @@ describe("nav", () => {
     expect(within(nav).getByRole("link", { name: strings.nav.propagation })).toBeInTheDocument();
   });
 });
+
+describe("sinceText", () => {
+  it("leaves the time it's given alone", async () => {
+    const { sinceText } = await import("../src/components/sensors/alertWords");
+    const now = new Date("2026-11-28T15:00:00Z");
+    sinceText("2026-11-28T14:20:00Z", now);
+    expect(now.toISOString()).toBe("2026-11-28T15:00:00.000Z");
+  });
+});

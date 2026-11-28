@@ -1,5 +1,6 @@
 import { type CareKind, type Level, type LiveEvent, todayIn } from "@rhizel/shared";
-import { and, desc, eq, gt, inArray, isNull, or } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, isNull, or, sql } from "drizzle-orm";
+import { SENSOR_CHECK } from "../activity/context.js";
 import { record } from "../activity/record.js";
 import type { Config } from "../config.js";
 import type { Db, Executor } from "../db/client.js";
@@ -51,20 +52,17 @@ async function paused(db: Executor, systemId: string, kind: CareKind, now: Date)
   return !!last;
 }
 
-/** Hand readings that closed what the node opened, in the last day. */
+/** Hand readings that closed what the node opened (the pen and the node disagreeing), in the last day. */
 async function penCloses(db: Executor, systemId: string, kind: CareKind, now: Date): Promise<number> {
-  const rows = await db
-    .select({ id: task.id })
-    .from(task)
-    .where(
-      and(
-        eq(task.scopeId, systemId),
-        eq(task.kind, kind),
-        eq(task.closedBy, "reading"),
-        gt(task.doneAt, new Date(now.getTime() - DAY_MS)),
-      ),
-    );
-  return rows.length;
+  const rows = (await db.execute(sql`
+    SELECT count(*)::int AS n FROM task t
+    WHERE t.scope_type = 'system' AND t.scope_id = ${systemId} AND t.kind = ${kind} AND t.source = 'reading'
+      AND t.closed_by = 'reading' AND t.done_at > ${new Date(now.getTime() - DAY_MS).toISOString()}::timestamptz
+      AND EXISTS (SELECT 1 FROM activity a WHERE a.action = 'task.open' AND a.entry_type = 'task'
+                  AND a.entry_id = t.id::text AND a.actor_label = ${SENSOR_CHECK.label})`)) as unknown as {
+    n: number;
+  }[];
+  return rows[0]?.n ?? 0;
 }
 
 /**

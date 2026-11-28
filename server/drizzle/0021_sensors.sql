@@ -14,6 +14,7 @@ CREATE TABLE "alert" (
 	"test" boolean DEFAULT false NOT NULL,
 	"notified_at" timestamp with time zone,
 	"held_at" timestamp with time zone,
+	"urgent_sent" boolean DEFAULT false NOT NULL,
 	CONSTRAINT "alert_scope_type_check" CHECK ("alert"."scope_type" in ('system', 'reservoir', 'node')),
 	CONSTRAINT "alert_kind_check" CHECK ("alert"."kind" in ('out_of_range', 'level_critical', 'node_offline', 'battery_low', 'stale_entity', 'broker_down')),
 	CONSTRAINT "alert_severity_check" CHECK ("alert"."severity" in ('warning', 'critical'))

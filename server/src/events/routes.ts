@@ -7,6 +7,8 @@ import type { BusEvent } from "./bus.js";
 /** Heartbeat so proxies keep the stream open; samples at most once per sensor per interval (design §5). */
 export const eventsTiming = { heartbeatMs: 25_000, coalesceMs: 1_000 };
 const SYSTEMS_TTL_MS = 60_000;
+/** A client that stops reading (a sleeping laptop) is let go past this much unsent data; it reconnects later. */
+const MAX_BUFFERED = 1_000_000;
 
 /** The systems a sensor's values show on now (cached a minute: attaching moves it at most that late). */
 function systemsResolver(db: Executor) {
@@ -53,7 +55,9 @@ export const eventsRoutes: FastifyPluginAsync = async (app) => {
     });
     res.write("retry: 3000\n\n");
     const send = (e: LiveEvent) => {
-      if (!res.writableEnded) res.write(`data: ${JSON.stringify(e)}\n\n`);
+      if (res.writableEnded) return;
+      if (res.writableLength > MAX_BUFFERED) return done();
+      res.write(`data: ${JSON.stringify(e)}\n\n`);
     };
     const pending = new Map<string, BusEvent & { type: "sample" }>();
     const flush = async () => {

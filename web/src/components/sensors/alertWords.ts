@@ -12,8 +12,8 @@ const day = (iso: string) => new Intl.DateTimeFormat("en-GB", { day: "numeric", 
 
 /** "14:20" today, "yesterday", else "24 Nov". */
 export function sinceText(iso: string, now = new Date()): string {
-  const d = new Date(iso);
-  const days = Math.floor((now.setHours(0, 0, 0, 0) - new Date(d).setHours(0, 0, 0, 0)) / 86_400_000);
+  const day0 = (d: Date) => new Date(d).setHours(0, 0, 0, 0);
+  const days = Math.floor((day0(now) - day0(new Date(iso))) / 86_400_000);
   return days <= 0 ? clock(iso) : days === 1 ? "yesterday" : day(iso);
 }
 

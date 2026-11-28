@@ -1200,6 +1200,8 @@ export const alert = pgTable(
     notifiedAt: ts("notified_at"),
     /** Held by quiet hours: sent once they end, if still open. */
     heldAt: ts("held_at"),
+    /** It went out as Urgent: its clearing gets a "back to normal". */
+    urgentSent: boolean("urgent_sent").notNull().default(false),
   },
   (t) => [
     check("alert_scope_type_check", oneOf(t.scopeType, ALERT_SCOPES)),

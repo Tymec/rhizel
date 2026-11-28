@@ -7,6 +7,8 @@ export const RETRY_MS = [1000, 2000, 5000, 10_000, 30_000] as const;
 /** Refreshes are batched: a burst of values refetches each thing once. */
 const BATCH_MS = 1000;
 const POLL_MS = 5000;
+/** The node list (battery, last seen) needn't follow every value. */
+const NODES_EVERY_MS = 10_000;
 
 let live = false;
 const listeners = new Set<() => void>();
@@ -40,6 +42,7 @@ export class LiveConnection {
   private flushTimer: ReturnType<typeof setTimeout> | undefined;
   private pending = new Map<string, readonly unknown[]>();
   private stopped = true;
+  private nodesAt = 0;
 
   constructor(
     private readonly qc: QueryClient,
@@ -92,7 +95,11 @@ export class LiveConnection {
       this.flushTimer = undefined;
       const keys = [...this.pending.values()];
       this.pending.clear();
-      for (const queryKey of keys) void this.qc.invalidateQueries({ queryKey });
+      // Values only move the 24 h charts; longer ranges are averages that change slowly.
+      for (const queryKey of keys)
+        void this.qc.invalidateQueries(
+          queryKey[0] === "series" ? { queryKey, predicate: (q) => q.queryKey.at(-1) === "24h" } : { queryKey },
+        );
     }, BATCH_MS);
   }
 
@@ -103,7 +110,10 @@ export class LiveConnection {
           this.refresh(["care", "latest", "system", id]);
           this.refresh(["series", "system", id]);
         }
-        this.refresh(["nodes"]);
+        if (Date.now() - this.nodesAt >= NODES_EVERY_MS) {
+          this.nodesAt = Date.now();
+          this.refresh(["nodes"]);
+        }
         this.refresh(["series", "node", e.node_id]);
         return;
       case "alert":
