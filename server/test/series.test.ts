@@ -31,17 +31,15 @@ async function unitOn(systemId: string, from: Date, to: Date | null = null) {
   await t.db.update(node).set({ status: "attached" }).where(eq(node.id, nid));
   const [res] = await t.db.select().from(reservoir).where(eq(reservoir.systemId, systemId));
   for (const e of ["ph", "water_temp", "level_low"])
-    await t.db
-      .insert(binding)
-      .values({
-        nodeId: nid,
-        entityId: e,
-        targetType: "reservoir",
-        targetId: res!.id,
-        role: e,
-        validFrom: from,
-        validTo: to,
-      });
+    await t.db.insert(binding).values({
+      nodeId: nid,
+      entityId: e,
+      targetType: "reservoir",
+      targetId: res!.id,
+      role: e,
+      validFrom: from,
+      validTo: to,
+    });
   return nid;
 }
 
