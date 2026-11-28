@@ -22,7 +22,7 @@ export function registerNodeTools(server: McpServer, { db, config, nodes }: McpD
     {
       title: "List nodes",
       description:
-        "The grower's nodes (ESP32 sensor boards): id, name, role (unit = water chemistry on a reservoir, pot = battery node on a pot), simulated, status (waiting = not attached yet, attached), liveness (online, asleep, late, offline), last seen, next wake, battery % and the system it's on. Node values only show in the app for now: they don't make tasks or alerts.",
+        "The grower's nodes (ESP32 sensor boards): id, name, role (unit = water chemistry on a reservoir, pot = battery node on a pot), simulated, status (waiting = not attached yet, attached), liveness (online, asleep, late, offline), last seen, next wake, battery % and the system it's on. Node values make sensor alerts (list_alerts) and the same pH, EC and top-up tasks a hand reading does; get_series has their history.",
       inputSchema: {},
       annotations: READ,
     },

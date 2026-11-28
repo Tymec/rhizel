@@ -5,13 +5,15 @@ import { z } from "zod";
 import { listActivity } from "../../activity/query.js";
 import { latestReadings, listMaintenance, scopeInfos } from "../../care/logs.js";
 import { careStatus } from "../../care/rules.js";
-import { listTasks, systemTargets } from "../../care/tasks.js";
+import { listTasks } from "../../care/tasks.js";
 import { location, placement, plant, rack, site, species, system, vessel } from "../../db/schema.js";
 import { systemNodeCards, systemReadings } from "../../nodes/values.js";
 import { getSystemView } from "../../places/service.js";
 import { listHarvests, listHealthIssues } from "../../plants/logs.js";
 import { getPlantView } from "../../plants/service.js";
 import { listBatches } from "../../propagation/batches.js";
+import { listAlerts } from "../../rules/alerts.js";
+import { listTargets } from "../../rules/targets.js";
 import { timezoneFor } from "../../settings/service.js";
 import { FIND_KINDS, findEntities } from "../find.js";
 import type { McpDeps } from "../server.js";
@@ -111,7 +113,7 @@ export function registerReadTools(server: McpServer, { db, config }: McpDeps): v
     {
       title: "Get system",
       description:
-        "A system: type, status (commissioning until its leak test passes), leak test, sites and the plants in them, latest readings (hand-logged or from a node: source), its nodes with their other values, targets and its due tasks.",
+        "A system: type, status (commissioning until its leak test passes), leak test, sites and the plants in them, latest readings (hand-logged or from a node: source), its nodes with their other values, targets (limits and where they come from), open sensor alerts and its due tasks.",
       inputSchema: { id: z.uuid() },
       annotations: READ,
     },
@@ -126,7 +128,7 @@ export function registerReadTools(server: McpServer, { db, config }: McpDeps): v
             .innerJoin(plant, eq(plant.id, placement.plantId))
             .where(and(eq(site.systemId, id), isNull(placement.validTo))),
           latestReadings(db, "system", id).then((manual) => systemReadings(db, id, manual, new Date())),
-          systemTargets(db, id),
+          listTargets(db, id),
           listTasks(db, config, { days: 7 }),
         ]);
         return {
@@ -135,7 +137,10 @@ export function registerReadTools(server: McpServer, { db, config }: McpDeps): v
           latest_readings: readings,
           /** Nodes on it (M2): status, battery and their other values (water levels, climate, light, soil). */
           nodes: await systemNodeCards(db, id, new Date()),
+          /** Per metric: limits, where they come from (plants, yours, built_in) and the plants' range. */
           targets,
+          /** Open sensor alerts (list_alerts has the closed ones too). */
+          alerts: await listAlerts(db, { system_id: id, open: true }),
           due_tasks: tasks.filter((t) => t.scope.type === "system" && t.scope.id === id).map(taskLine),
         };
       }),
