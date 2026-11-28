@@ -1,0 +1,9 @@
+# pH drifts out of range, stays there, then gets fixed: a pH adjust task opens after 10 minutes out, the fix
+# closes it (with the 0.025 margin), and nothing reopens while the water mixes.
+# pnpm sim run src/scripts/sim/scenarios/ph-drift.yaml rz-unit-xxxxxx
+- { at: "+0s", do: set, entity: ph, value: 6.0, for: 5m }
+- { at: "+5m", do: set, entity: ph, value: 6.4, for: 5m }
+- { at: "+10m", do: set, entity: ph, value: 6.6, for: 20m }
+- { at: "+30m", do: set, entity: ph, value: 6.8, for: 30m }
+- { at: "+60m", do: set, entity: ph, value: 6.0, for: 20m }
+- { at: "+80m", do: reset }

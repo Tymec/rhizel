@@ -1,0 +1,8 @@
+# The water level drops (the floats read false = water below the mark): level_low makes a top-up task after
+# 10 minutes, level_critical an Urgent alert at once; both clear when the reservoir is topped up.
+# pnpm sim run src/scripts/sim/scenarios/level-trip.yaml rz-unit-xxxxxx
+- { at: "+0s", do: set, entity: level_low, value: false, for: 20m }
+- { at: "+5m", do: set, entity: level_critical, value: false, for: 15m }
+- { at: "+20m", do: set, entity: level_low, value: true, for: 5m }
+- { at: "+20m", do: set, entity: level_critical, value: true, for: 5m }
+- { at: "+25m", do: reset }
