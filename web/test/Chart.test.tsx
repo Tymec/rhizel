@@ -5,11 +5,12 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { ChartView } from "../src/components/sensors/ChartView";
 import { mockApi, renderAt } from "./render";
 
-const made: { data: unknown[][]; opts: { height: number } }[] = [];
+type Axis = { values?: (u: unknown, splits: number[]) => string[] };
+const made: { data: unknown[][]; opts: { height: number; axes: Axis[] } }[] = [];
 vi.mock("uplot", () => {
   class FakePlot {
     static paths = { stepped: () => () => null };
-    constructor(opts: { height: number }, data: unknown[][]) {
+    constructor(opts: { height: number; axes: Axis[] }, data: unknown[][]) {
       made.push({ opts, data });
     }
     setSize() {}
@@ -56,6 +57,9 @@ describe("chart", () => {
     expect(made[0]!.data[0]).toEqual([T0 / 1000, T0 / 1000 + 30, T0 / 1000 + 60, T0 / 1000 + 120]);
     expect(made[0]!.data[1]).toEqual([22.1, null, null, 26.4]);
     expect(made[0]!.data[2]).toEqual([null, 23, null, null]);
+    // Times on the axis in 24 h, the app's way (not uPlot's "11:00pm 11/28/26").
+    const labels = made[0]!.opts.axes[0]!.values!(null, [T0 / 1000, T0 / 1000 + 3600]);
+    expect(labels.join(" ")).not.toMatch(/am|pm|\//i);
   });
 
   it("the range chips change what's asked for, and are remembered", async () => {
