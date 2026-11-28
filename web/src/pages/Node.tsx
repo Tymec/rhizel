@@ -22,6 +22,7 @@ import { WakeEvery } from "../components/nodes/WakeEvery";
 import { errorText } from "../components/SaveForm";
 import { Sheet } from "../components/Sheet";
 import { Skeleton } from "../components/Skeleton";
+import { AlertBanners } from "../components/sensors/AlertBanner";
 import { ChartSheet } from "../components/sensors/ChartSheet";
 import type { ChartSource } from "../components/sensors/ChartView";
 import { useToast } from "../components/Toast";
@@ -128,6 +129,7 @@ function NodeDetail({ n, tz }: { n: NodeView; tz: string; wide?: boolean }) {
       )}
 
       {n.risky && <p className="notice-warn">{N.risky}</p>}
+      {n.status !== "removed" && <AlertBanners nodeId={n.id} />}
 
       <section aria-label={N.sensors} className="stack-tight">
         <h2 className="settings-group-title">{N.sensors}</h2>

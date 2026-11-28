@@ -17,6 +17,7 @@ import { FeedbackRoot } from "./feedback/FeedbackRoot";
 import { reportReachable } from "./offline/online";
 import { Activity } from "./pages/Activity";
 import { AddPlant } from "./pages/AddPlant";
+import { Alerts } from "./pages/Alerts";
 import { Batch } from "./pages/Batch";
 import { BulkAdd } from "./pages/BulkAdd";
 import { Costs } from "./pages/Costs";
@@ -191,6 +192,7 @@ export const router = createBrowserRouter([
       { path: "/batches/:id", element: <Batch /> },
       { path: "/batches/:id/graduate", element: <Graduate /> },
       { path: "/activity", element: <Activity /> },
+      { path: "/alerts", element: <Alerts /> },
       { path: "/settings", element: <Settings /> },
       { path: "/settings/general", element: <Settings section="general" /> },
       { path: "/settings/notifications", element: <Settings section="notifications" /> },

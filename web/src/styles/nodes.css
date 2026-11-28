@@ -461,3 +461,112 @@
 .reading-row-button[aria-pressed="true"] {
   background: var(--soft);
 }
+
+/* Alerts (M5a design §6): --warn throughout; urgent ones filled. --danger stays for leaks and safety. */
+.alerts-card {
+  background: var(--warn-bg);
+  border-color: color-mix(in srgb, var(--warn) 22%, transparent);
+}
+.alert-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+.alert-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+  border-top: 1px solid color-mix(in srgb, var(--warn) 14%, var(--line));
+}
+.alert-row:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+.alert-row-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  text-decoration: none;
+  color: inherit;
+}
+.alert-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex: none;
+  border: 2px solid var(--warn);
+  box-sizing: border-box;
+}
+.alert-row[data-urgent="true"] .alert-dot {
+  background: var(--warn);
+}
+.alert-row[data-closed="true"] .alert-dot {
+  border-color: var(--line);
+  background: var(--line);
+}
+.alert-tag {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--warn);
+  margin-right: 6px;
+}
+.alert-test {
+  margin-left: 6px;
+}
+.alert-got {
+  min-height: 40px;
+  padding: 0 14px;
+  flex: none;
+}
+.alert-banner {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  border-radius: 14px;
+  padding: 12px 16px;
+  background: var(--warn-bg);
+  color: var(--text);
+}
+.alert-banner[data-urgent="true"] {
+  background: var(--warn);
+  color: var(--accent-text);
+}
+.alert-banner-text {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+.alert-banner-text small {
+  opacity: 0.85;
+}
+.alert-banner-button {
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: 10px;
+  border: 0;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-weight: 700;
+}
+.alerts-head {
+  align-items: end;
+  gap: 16px;
+}
+.bell-link {
+  position: relative;
+}
+.bell-link .nav-badge {
+  position: absolute;
+  top: -2px;
+  right: -2px;
+}
+.nav-badge[data-tone="warn"] {
+  background: var(--warn);
+}

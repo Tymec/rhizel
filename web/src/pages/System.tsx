@@ -31,6 +31,7 @@ import { errorText, SaveForm } from "../components/SaveForm";
 import { Sheet } from "../components/Sheet";
 import { Skeleton } from "../components/Skeleton";
 import { Switch } from "../components/Switch";
+import { AlertBanners } from "../components/sensors/AlertBanner";
 import { ChartSheet } from "../components/sensors/ChartSheet";
 import { ChartView } from "../components/sensors/ChartView";
 import { FitErrors, fitErrors, LayoutFields, layoutDraft, toLayout } from "../components/systemForm";
@@ -144,6 +145,7 @@ export function System() {
       </div>
 
       {!retired && <LeakTestCard s={s} />}
+      {!retired && <AlertBanners systemId={s.id} />}
 
       {wide ? (
         hasReadings ? (
