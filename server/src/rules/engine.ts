@@ -17,6 +17,7 @@ import type { EventBus } from "../events/bus.js";
 import type { SampleRow } from "../ingest/writer.js";
 import { type AlertChange, type AlertRow, alertView, scopeInfo, syncAlert } from "./alerts.js";
 import { Clocks } from "./clock.js";
+import { checkHealth, type HealthState } from "./health.js";
 import { effectiveLimits } from "./targets.js";
 
 export type EngineLog = { warn(obj: object, msg: string): void; debug(obj: object, msg: string): void };
@@ -74,8 +75,12 @@ export class RulesEngine {
   private chains = new Map<string, Promise<void>>();
   private limits = new Map<string, { at: number; limits: Limits }>();
   private off: (() => void) | null = null;
+  /** The server's own view of the broker, for the node health checks. */
+  readonly health: HealthState;
 
-  constructor(private readonly deps: EngineDeps) {}
+  constructor(private readonly deps: EngineDeps) {
+    this.health = { startedAt: this.now(), brokerUpSince: null, brokerDownSince: null };
+  }
 
   private now(): Date {
     return this.deps.now?.() ?? new Date();
@@ -84,6 +89,15 @@ export class RulesEngine {
   start(): void {
     this.off = this.deps.bus.on((e) => {
       if (e.type === "sample") this.queue(`sample:${e.row.nodeId}:${e.row.entityId}`, () => this.onSample(e.row));
+      if (e.type === "broker") {
+        if (e.up) {
+          this.health.brokerUpSince ??= e.at;
+          this.health.brokerDownSince = null;
+        } else {
+          this.health.brokerDownSince ??= e.at;
+          this.health.brokerUpSince = null;
+        }
+      }
     });
   }
 
@@ -241,6 +255,9 @@ export class RulesEngine {
       });
     }
     await this.queue("sweep:unbound", () => this.closeUnbound(now));
+    await this.queue("sweep:health", async () => {
+      for (const r of await checkHealth(this.deps.db, this.health, now)) await this.changed(r.alert, r.change);
+    });
     this.clocks.prune(now);
     for (const [k, c] of this.conditions) if (now.getTime() - c.at.getTime() > 86_400_000) this.conditions.delete(k);
   }
