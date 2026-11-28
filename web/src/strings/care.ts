@@ -84,6 +84,7 @@ export const care = {
     showLess: "Show less",
     photos: "Photos",
     addPhoto: "Photo",
+    noPhotos: "No photos yet",
   },
   plantCare: { title: "Care" },
   /** Care kinds in plain words (UI design §4). */

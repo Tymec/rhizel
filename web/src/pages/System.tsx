@@ -162,26 +162,51 @@ export function System() {
                 <SystemNodes systemId={s.id} />
               </div>
             )}
-            <div className="system-cols">
-              <div className="stack">
-                {!retired && !hasNodes && careSection}
-                {!retired && <TargetsCard systemId={s.id} />}
-                {!retired && <RemindersList scope={careScope} />}
+            {!retired ? (
+              <>
+                <div className="system-cols">
+                  <div className="stack">
+                    {!hasNodes && careSection}
+                    <TargetsCard systemId={s.id} />
+                  </div>
+                  <div className="stack">
+                    <MoneyCard variant="place" scope={{ type: "system", id: s.id }} />
+                    <EquipmentCard
+                      variant="scope"
+                      scope={{ type: "system", id: s.id }}
+                      locationId={s.location_id}
+                      roomName={room.data?.name}
+                      retired={retired}
+                    />
+                  </div>
+                </div>
+                <div className="system-cols">
+                  <RemindersList scope={careScope} />
+                  <div className="stack">
+                    <ScopeHistory scope={{ type: "system", id: s.id, name: s.name }} />
+                    <PhotoStrip scope={{ type: "system", id: s.id, name: s.name }} />
+                  </div>
+                </div>
+              </>
+            ) : (
+              <div className="system-cols">
+                <div className="stack">
+                  {hasNodes && <SystemNodes systemId={s.id} />}
+                  <MoneyCard variant="place" scope={{ type: "system", id: s.id }} />
+                  <EquipmentCard
+                    variant="scope"
+                    scope={{ type: "system", id: s.id }}
+                    locationId={s.location_id}
+                    roomName={room.data?.name}
+                    retired={retired}
+                  />
+                </div>
+                <div className="stack">
+                  <ScopeHistory scope={{ type: "system", id: s.id, name: s.name }} />
+                  <PhotoStrip scope={{ type: "system", id: s.id, name: s.name }} />
+                </div>
               </div>
-              <div className="stack">
-                {retired && hasNodes && <SystemNodes systemId={s.id} />}
-                <MoneyCard variant="place" scope={{ type: "system", id: s.id }} />
-                <EquipmentCard
-                  variant="scope"
-                  scope={{ type: "system", id: s.id }}
-                  locationId={s.location_id}
-                  roomName={room.data?.name}
-                  retired={retired}
-                />
-                <ScopeHistory scope={{ type: "system", id: s.id, name: s.name }} />
-                <PhotoStrip scope={{ type: "system", id: s.id, name: s.name }} />
-              </div>
-            </div>
+            )}
           </div>
         ) : (
           <div className="system-cols">

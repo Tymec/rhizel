@@ -19,18 +19,18 @@ export function Heartbeat({ hb, tz }: { hb: HeartbeatView; tz: string }) {
   const last =
     r.tone === "bad" ? T.lastPingFailed : hb.status.ok_at ? T.lastPing(whenText(hb.status.ok_at, tz)) : T.nothingYet;
   return (
-    <>
+    <section className="stack-tight" aria-label={T.heartbeat}>
       <GroupLabel>{T.heartbeat}</GroupLabel>
-      <section aria-label={T.heartbeat} className="kit-card">
+      <div className="kit-card">
         <ChannelRow
           title={hb.host ?? T.notSetUp}
           tone={hb.enabled ? r.tone : "off"}
           line={hb.enabled ? `${T.everyLine(hb.every_min)} · ${last}` : T.heartbeatOff}
           onClick={() => setOpen(true)}
         />
-      </section>
+      </div>
       {open && <HeartbeatSheet hb={hb} tz={tz} onClose={() => setOpen(false)} />}
-    </>
+    </section>
   );
 }
 
@@ -95,8 +95,8 @@ function HeartbeatSheet({ hb, tz, onClose }: { hb: HeartbeatView; tz: string; on
       }
     >
       <div className="stack">
-        <div className="notify-line notify-line-flat">
-          <b className="notify-line-label">{T.onShort}</b>
+        <div className="switch-row">
+          <b className="switch-row-text">{T.onShort}</b>
           <Switch label={T.on(T.heartbeat)} on={enabled} onChange={setEnabled} autoFocus={!!hb.host} />
         </div>
         <Field label={T.link} required={enabled && !hb.host}>

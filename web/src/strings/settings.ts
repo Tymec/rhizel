@@ -140,6 +140,6 @@ export const settings = {
     lastPing: (when: string) => `last ping ${when}`,
     lastPingFailed: "last ping failed",
     lastPingSub: (when: string) => `Last ping ${when}`,
-    onShort: "On",
+    onShort: "Enabled",
   },
 } as const;

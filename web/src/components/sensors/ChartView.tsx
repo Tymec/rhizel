@@ -78,32 +78,42 @@ export function ChartView({ source, height = 260 }: { source: ChartSource; heigh
       {s && (
         <div className="chart-legend small muted">
           {s.band && !s.binary && (
-            <span>
-              <i className="chart-key chart-key-band" aria-hidden="true" />
+            <span className="chart-legend-item chart-legend-wide">
+              <span className="chart-key-slot" aria-hidden="true">
+                <i className="chart-key chart-key-band" />
+              </span>
               {T.plantsLike(s.band[0], s.band[1], unit)}
             </span>
           )}
           {(s.limits.min !== undefined || s.limits.max !== undefined) && !s.binary && (
-            <span>
-              <i className="chart-key chart-key-limit" aria-hidden="true" />
+            <span className="chart-legend-item">
+              <span className="chart-key-slot" aria-hidden="true">
+                <i className="chart-key chart-key-limit" />
+              </span>
               {T.limits}
             </span>
           )}
           {s.manual.length > 0 && (
-            <span>
-              <i className="chart-key chart-key-dot" aria-hidden="true" />
+            <span className="chart-legend-item">
+              <span className="chart-key-slot" aria-hidden="true">
+                <i className="chart-key chart-key-dot" />
+              </span>
               {T.logged}
             </span>
           )}
           {s.care.length > 0 && (
-            <span>
-              <i className="chart-key chart-key-care" aria-hidden="true" />
+            <span className="chart-legend-item">
+              <span className="chart-key-slot" aria-hidden="true">
+                <i className="chart-key chart-key-care" />
+              </span>
               {T.care}
             </span>
           )}
           {s.gaps.length > 0 && (
-            <span>
-              <i className="chart-key chart-key-gap" aria-hidden="true" />
+            <span className="chart-legend-item">
+              <span className="chart-key-slot" aria-hidden="true">
+                <i className="chart-key chart-key-gap" />
+              </span>
               {T.offline}
             </span>
           )}

@@ -4,7 +4,10 @@
   margin: 0 auto;
   padding: 30px 40px 48px;
   display: grid;
-  gap: 22px;
+  gap: 20px;
+}
+.settings-shell .kit-row {
+  padding-inline: 16px;
 }
 .settings-standalone {
   display: grid;
@@ -211,6 +214,10 @@
   min-height: 36px;
   margin: 10px 4px -6px;
 }
+.stack-tight > .settings-group {
+  min-height: 24px;
+  margin: 0 2px;
+}
 .settings-group h2 {
   flex: 1;
   margin: 0;
@@ -234,7 +241,7 @@
   align-items: center;
   gap: 10px;
   min-height: 60px;
-  padding: 10px 14px;
+  padding: 10px 16px;
 }
 .notify-line-head {
   display: contents;
@@ -984,13 +991,17 @@ button.offline-line {
 .topic-switches {
   display: flex;
   flex-direction: column;
+  border: 1px solid var(--edge);
+  background: var(--panel);
 }
 .topic-switches .switch-row {
-  padding: 10px 14px;
-  border-top: 1px solid var(--line);
+  padding: 11px 14px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
 }
-.topic-switches .switch-row:first-child {
-  border-top: 0;
+.topic-switches .switch-row + .switch-row {
+  border-top: 1px solid var(--line);
 }
 .test-pick {
   display: inline-flex;
@@ -1052,21 +1063,7 @@ button.offline-line {
   padding: 0 20px;
 }
 .who-card {
-  padding: 16px;
-  display: grid;
-  gap: 14px;
-}
-.topic-what {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
-  gap: 10px 14px;
-  padding-bottom: 14px;
-  border-bottom: 1px solid var(--line);
-}
-.topic-what span {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
+  padding: 0;
 }
 .who-table-wrap {
   overflow-x: auto;
@@ -1076,27 +1073,121 @@ button.offline-line {
   width: 100%;
 }
 .who-table th {
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 700;
   color: var(--muted);
   text-align: center;
-  padding: 0 6px 10px;
+  padding: 12px 8px 10px;
   white-space: nowrap;
 }
 .who-table th:first-child,
 .who-table tbody th {
   text-align: left;
   color: var(--text);
+  padding-left: 16px;
+}
+.who-table th:last-child,
+.who-table td:last-child {
+  padding-right: 16px;
 }
 .who-table td,
 .who-table tbody th {
   border-top: 1px solid var(--line);
-  padding: 12px 6px;
+  padding: 12px 8px;
   text-align: center;
   font-weight: 500;
+  vertical-align: middle;
 }
-.who-table input[type="checkbox"] {
-  width: 22px;
+/* Compact Rhizel pill toggle styled on native checkbox for full a11y + role="checkbox" parity. */
+.who-toggle {
+  appearance: none;
+  position: relative;
+  display: inline-block;
+  vertical-align: middle;
+  width: 38px;
   height: 22px;
-  accent-color: var(--accent);
+  min-height: 0;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  border-radius: 999px;
+  background: var(--surface-2);
+  cursor: pointer;
+  transition: background-color 160ms var(--ease);
+}
+.who-toggle::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--muted);
+  transition:
+    transform 160ms var(--ease),
+    background-color 160ms var(--ease);
+}
+.who-toggle:checked {
+  background: var(--accent);
+}
+.who-toggle:checked::after {
+  transform: translateX(16px);
+  background: var(--accent-text);
+}
+.who-toggle:disabled {
+  opacity: 0.42;
+  cursor: default;
+}
+.who-toggle:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+.who-legend-fold {
+  border-top: 1px solid var(--line);
+}
+.who-legend-fold summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 16px;
+  color: var(--muted);
+  font-weight: 700;
+  cursor: pointer;
+  list-style: none;
+}
+.who-legend-fold summary::-webkit-details-marker {
+  display: none;
+}
+@media (hover: hover) {
+  .who-legend-fold summary:hover {
+    background: var(--hover);
+    color: var(--text);
+  }
+}
+.who-legend-chevron {
+  transition: transform 140ms var(--ease);
+}
+.who-legend-fold[open] .who-legend-chevron {
+  transform: rotate(180deg);
+}
+.topic-what {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 20px;
+  margin: 0;
+  padding: 12px 16px 14px;
+  border-top: 1px solid var(--line);
+  background: var(--panel);
+}
+.topic-what dt {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text);
+}
+.topic-what dd {
+  margin: 2px 0 0;
+  line-height: 1.4;
 }

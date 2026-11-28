@@ -409,13 +409,33 @@
 .chart-legend {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px 18px;
+  align-items: center;
+  gap: 8px 20px;
   font-weight: 600;
 }
-.chart-legend span {
+.chart-legend-item {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 7px;
+  min-width: 0;
+}
+.chart-key-slot {
+  width: 16px;
+  height: 12px;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+@media (max-width: 899px) {
+  .chart-legend {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px 12px;
+  }
+  .chart-legend-wide {
+    grid-column: 1 / -1;
+  }
 }
 .chart-key {
   display: inline-block;
@@ -588,40 +608,74 @@
   background: var(--surface);
   border: 1px solid color-mix(in srgb, var(--warn) 24%, var(--edge));
 }
+.alert-banners {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid color-mix(in srgb, var(--warn) 30%, var(--edge));
+}
 .alert-banner {
   display: flex;
   gap: 12px;
   align-items: center;
-  border-radius: 14px;
-  padding: 12px 16px;
-  background: var(--warn-bg);
-  border: 1px solid color-mix(in srgb, var(--warn) 24%, transparent);
+  padding: 11px 16px;
+  background: var(--surface);
   color: var(--text);
+  box-shadow: inset 3px 0 0 color-mix(in srgb, var(--warn) 55%, transparent);
+}
+.alert-banner + .alert-banner {
+  border-top: 1px solid color-mix(in srgb, var(--warn) 18%, var(--line));
 }
 .alert-banner[data-urgent="true"] {
-  background: var(--warn);
-  border-color: transparent;
-  color: var(--accent-text);
+  background: var(--warn-bg);
+  box-shadow: inset 4px 0 0 var(--warn);
+}
+.alert-banner-icon {
+  flex: none;
+  color: var(--warn);
 }
 .alert-banner-text {
   flex: 1;
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 1px;
+  gap: 2px;
+}
+.alert-banner-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+}
+.alert-banner-badge {
+  background: var(--warn);
+  color: var(--accent-text);
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
 }
 .alert-banner-text small {
-  opacity: 0.88;
+  font-size: 13px;
+}
+@media (min-width: 900px) {
+  .alert-banner {
+    min-height: 52px;
+    padding: 9px 16px;
+  }
+  .alert-banner-text {
+    flex-direction: row;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 4px 10px;
+  }
 }
 .alert-banner-button {
-  min-height: 40px;
+  min-height: 36px;
   padding: 0 14px;
   border-radius: 10px;
-  border: 0;
+  border: 1px solid color-mix(in srgb, var(--warn) 28%, var(--edge));
   background: var(--surface);
   color: var(--text);
   font: inherit;
-  font-size: 14px;
+  font-size: 13.5px;
   font-weight: 700;
   white-space: nowrap;
   flex: none;

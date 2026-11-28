@@ -1,5 +1,6 @@
 import { type DeviceView, type TargetView, TOPIC_WORDS, TOPICS, type Topics } from "@rhizel/shared";
 import { useDeviceTopics, usePatchTarget } from "../../../api/notifyQueries";
+import { Icon } from "../../../components/icons";
 import { errorText } from "../../../components/SaveForm";
 import { useToast } from "../../../components/Toast";
 import { strings } from "../../../strings";
@@ -41,17 +42,9 @@ export function WhoGetsWhat({
   ];
   if (!rows.length) return null;
   return (
-    <>
+    <section className="stack-tight" aria-label={T.whatEach}>
       <GroupLabel>{T.whoGetsWhat}</GroupLabel>
-      <section className="kit-card who-card" aria-label={T.whatEach}>
-        <div className="topic-what">
-          {TOPICS.map((t) => (
-            <span key={t}>
-              <b>{TOPIC_WORDS[t].label}</b>
-              <span className="muted small">{TOPIC_WORDS[t].line}</span>
-            </span>
-          ))}
-        </div>
+      <div className="kit-card who-card">
         <div className="who-table-wrap">
           <table className="who-table" aria-label={T.whoGetsWhat}>
             <caption className="visually-hidden">{T.whoGetsWhat}</caption>
@@ -79,6 +72,7 @@ export function WhoGetsWhat({
                         <td key={c}>
                           <input
                             type="checkbox"
+                            className="who-toggle"
                             aria-label={label}
                             checked={c === "*" ? all : all || r.topics.includes(c)}
                             disabled={c !== "*" && all}
@@ -97,7 +91,21 @@ export function WhoGetsWhat({
             </tbody>
           </table>
         </div>
-      </section>
-    </>
+        <details className="who-legend-fold">
+          <summary className="small">
+            <span>{T.whatEach}</span>
+            <Icon name="down" size={15} className="who-legend-chevron" />
+          </summary>
+          <dl className="topic-what">
+            {TOPICS.map((t) => (
+              <div key={t}>
+                <dt>{TOPIC_WORDS[t].label}</dt>
+                <dd className="muted small">{TOPIC_WORDS[t].line}</dd>
+              </div>
+            ))}
+          </dl>
+        </details>
+      </div>
+    </section>
   );
 }

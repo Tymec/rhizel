@@ -19,7 +19,7 @@ export function Services({ targets, available, tz }: { targets: TargetView[]; av
   const [open, setOpen] = useState<string | "new" | null>(null);
   const opened = open === "new" ? null : targets.find((t) => t.id === open);
   return (
-    <>
+    <section className="stack-tight" aria-label={T.services}>
       <GroupLabel
         action={
           available && (
@@ -37,7 +37,7 @@ export function Services({ targets, available, tz }: { targets: TargetView[]; av
       >
         {T.services}
       </GroupLabel>
-      <section aria-label={T.services} className="kit-card">
+      <div className="kit-card">
         {!available && (
           <div className="kit-row notify-empty">
             <span className="kit-row-main">
@@ -59,11 +59,11 @@ export function Services({ targets, available, tz }: { targets: TargetView[]; av
             />
           );
         })}
-      </section>
+      </div>
       {(open === "new" || opened) && (
         <ServiceSheet key={open} target={opened ?? null} tz={tz} onClose={() => setOpen(null)} />
       )}
-    </>
+    </section>
   );
 }
 

@@ -15,31 +15,32 @@ export function AlertBanners(p: { systemId: string } | { nodeId: string }) {
   );
   if (!list.length) return null;
   return (
-    <section className="stack-tight" aria-label={strings.alerts.title}>
-      {list.map((a) => (
-        <div
-          key={a.id}
-          className="alert-banner"
-          role="status"
-          data-urgent={a.severity === "critical" ? "true" : "false"}
-        >
-          <Icon name="warn" size={20} />
-          <span className="alert-banner-text">
-            <b>{alertLine(a)}</b>
-            <small>{strings.alerts.since(sinceText(a.opened_at))}</small>
-          </span>
-          {!a.acked_at && (
-            <button
-              type="button"
-              className="alert-banner-button"
-              disabled={ack.isPending}
-              onClick={() => ack.mutate(a.id)}
-            >
-              {strings.alerts.gotIt}
-            </button>
-          )}
-        </div>
-      ))}
+    <section className="kit-card alert-banners" aria-label={strings.alerts.title}>
+      {list.map((a) => {
+        const urgent = a.severity === "critical";
+        return (
+          <div key={a.id} className="alert-banner" role="status" data-urgent={urgent ? "true" : "false"}>
+            <Icon name="warn" size={18} className="alert-banner-icon" />
+            <span className="alert-banner-text">
+              <span className="alert-banner-title">
+                {urgent && <span className="badge alert-banner-badge">{strings.alerts.urgent}</span>}
+                <b>{alertLine(a)}</b>
+              </span>
+              <small className="muted">{strings.alerts.since(sinceText(a.opened_at))}</small>
+            </span>
+            {!a.acked_at && (
+              <button
+                type="button"
+                className="alert-banner-button"
+                disabled={ack.isPending}
+                onClick={() => ack.mutate(a.id)}
+              >
+                {strings.alerts.gotIt}
+              </button>
+            )}
+          </div>
+        );
+      })}
     </section>
   );
 }

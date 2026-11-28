@@ -32,9 +32,9 @@ export function Devices({ devices, publicKey, tz }: { devices: DeviceView[]; pub
   const opened = devices.find((d) => d.id === openId);
   const name = (d: DeviceView) => deviceName(d, devices, mine, tz);
   return (
-    <>
+    <section className="stack-tight" aria-label={T.devices}>
       <GroupLabel>{T.devices}</GroupLabel>
-      <section aria-label={T.devices} className="kit-card">
+      <div className="kit-card">
         {!devices.some((d) => d.id === mine) && <ThisDeviceRow publicKey={publicKey} />}
         {devices.map((d) => (
           <ChannelRow
@@ -45,7 +45,7 @@ export function Devices({ devices, publicKey, tz }: { devices: DeviceView[]; pub
             onClick={() => setOpenId(d.id)}
           />
         ))}
-      </section>
+      </div>
       {opened && (
         <DeviceSheet
           device={opened}
@@ -55,7 +55,7 @@ export function Devices({ devices, publicKey, tz }: { devices: DeviceView[]; pub
           onClose={() => setOpenId(null)}
         />
       )}
-    </>
+    </section>
   );
 }
 
