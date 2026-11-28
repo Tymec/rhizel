@@ -20,6 +20,8 @@ type Deps = {
   fetchImpl?: typeof fetch;
   /** The broker connection once it's up (M2); node values are rolled up either way. */
   nodes?: () => NodesRuntime | null;
+  /** The sensor check (M5a): swept every tick. */
+  rules?: () => { sweep(now: Date): Promise<void> } | null;
   rollUpImpl?: typeof rollUp;
   reconcileImpl?: typeof reconcile;
 };
@@ -88,6 +90,8 @@ export function makeTick(deps: Deps): (now: Date) => Promise<void> {
           .then((r) => r.missing.length && deps.log.warn({ missing: r.missing }, "nodes without a broker login"))
           .catch((err: Error) => deps.log.warn({ err }, "node logins check failed"));
       }
+      const rules = deps.rules?.();
+      if (rules) await rules.sweep(now).catch((err: Error) => deps.log.warn({ err }, "sensor check sweep failed"));
       await logSettled(deps.db, now);
       const r = await runDigest(deps.db, deps.config, now);
       if (r === "sent" || r === "failed") deps.log.info({ digest: r }, "daily digest");

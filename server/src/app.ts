@@ -30,6 +30,7 @@ import { photoRoutes } from "./photos/routes.js";
 import { placesRoutes } from "./places/routes.js";
 import { plantRoutes } from "./plants/routes.js";
 import { propagationRoutes } from "./propagation/routes.js";
+import { RulesEngine } from "./rules/engine.js";
 import { rulesRoutes } from "./rules/routes.js";
 import { settingsRoutes } from "./settings/routes.js";
 import { simRoutes } from "./sim/routes.js";
@@ -56,6 +57,8 @@ declare module "fastify" {
     sims: SimRunner;
     /** Node values, connections and live app events (M5a). */
     bus: EventBus;
+    /** The sensor check: alerts and sensor tasks from node values (M5a); main.ts starts it. */
+    rules: RulesEngine;
   }
 }
 
@@ -103,6 +106,8 @@ export async function buildApp(config: Config, deps: AppDeps): Promise<FastifyIn
   app.decorate("nodes", deps.nodes ?? null);
   app.decorate("bus", deps.bus ?? new EventBus((err) => app.log.warn({ err: String(err) }, "event listener failed")));
   app.decorate("sims", new SimRunner(deps.db, () => app.nodes, app.log));
+  app.decorate("rules", new RulesEngine({ db: deps.db, config, bus: app.bus, log: app.log, notify: async () => {} }));
+  app.addHook("onClose", async () => app.rules.stop());
   app.addHook("onClose", async () => app.sims.close());
   app.addHook("onRoute", (r) => {
     for (const m of [r.method].flat())

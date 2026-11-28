@@ -1,0 +1,228 @@
+import { and, eq, isNull, sql } from "drizzle-orm";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { activity, alert, node, reservoir, site } from "../src/db/schema.js";
+import { EventBus } from "../src/events/bus.js";
+import type { AlertChange, AlertRow } from "../src/rules/alerts.js";
+import { alertView } from "../src/rules/alerts.js";
+import { RulesEngine } from "../src/rules/engine.js";
+import { careApi } from "./careHelpers.js";
+import { makeTestApp, type TestApp } from "./helpers.js";
+import { nodeId, potMeta, seedMeta, unitMeta } from "./nodeHelpers.js";
+
+let t: TestApp;
+const h = careApi(() => t);
+let bus: EventBus;
+let engine: RulesEngine;
+let clock = new Date();
+const sent: { alert: AlertRow; change: AlertChange }[] = [];
+let failNotify = false;
+
+beforeAll(async () => {
+  t = await makeTestApp({ nodes: true, species: true });
+  bus = new EventBus();
+  engine = new RulesEngine({
+    db: t.db,
+    config: t.app.config,
+    bus,
+    log: { warn() {}, debug() {} },
+    notify: async (a, change) => {
+      sent.push({ alert: a, change });
+      if (failNotify) throw new Error("push down");
+    },
+    now: () => clock,
+  });
+  engine.start();
+});
+afterAll(async () => {
+  engine?.stop();
+  await t?.close();
+});
+beforeEach(() => {
+  sent.length = 0;
+  failNotify = false;
+});
+
+const T0 = Date.now() - 6 * 3600_000;
+const at = (min: number) => new Date(T0 + min * 60_000);
+
+async function attach(kind: "unit" | "pot", systemId?: string) {
+  const nid = nodeId(kind, kind === "unit" ? 0xe10000 : 0xe20000);
+  await seedMeta(t, kind === "unit" ? unitMeta(nid) : potMeta(nid));
+  const sys = systemId ? { id: systemId } : await h.tote(await h.room(), { name: `Tote ${nid.slice(-4)}` });
+  await h.ok("POST", `/api/nodes/${nid}/attach`, { system_id: sys.id });
+  await t.db.update(node).set({ conn: "online" }).where(eq(node.id, nid));
+  return { nid, sys: sys as { id: string; sites?: { id: string }[] } };
+}
+
+/** A stored value at minute `min`, handled as ingest hands it over. */
+async function feed(nid: string, entityId: string, value: number, min: number, quality = "ok") {
+  clock = at(min);
+  const row = { time: at(min), nodeId: nid, entityId, value, quality, data: null };
+  await t.db.execute(sql`INSERT INTO sample (time, node_id, entity_id, value, quality)
+    VALUES (${row.time.toISOString()}::timestamptz, ${nid}, ${entityId}, ${value}, ${quality}) ON CONFLICT DO NOTHING`);
+  bus.emit({ type: "sample", row });
+  await engine.idle();
+}
+const sweep = async (min: number) => {
+  clock = at(min);
+  await engine.sweep(clock);
+};
+const openAlerts = (scopeId: string) =>
+  t.db
+    .select()
+    .from(alert)
+    .where(and(eq(alert.scopeId, scopeId), isNull(alert.closedAt)));
+const reservoirOf = async (systemId: string) =>
+  (await t.db.select().from(reservoir).where(eq(reservoir.systemId, systemId)))[0]!.id;
+
+describe("water temperature", () => {
+  it("opens a warning only after 10 minutes out, raises, lowers and closes with hysteresis", async () => {
+    const { nid, sys } = await attach("unit");
+    const res = await reservoirOf(sys.id);
+    for (const m of [0, 3, 6, 9]) await feed(nid, "water_temp", 24.5, m);
+    expect(await openAlerts(res)).toHaveLength(0);
+    await feed(nid, "water_temp", 24.5, 10);
+    let [a] = await openAlerts(res);
+    expect(a).toMatchObject({
+      scopeType: "reservoir",
+      kind: "out_of_range",
+      metric: "water_c",
+      severity: "warning",
+      limit: 24,
+    });
+    expect(sent.map((s) => s.change)).toEqual(["opened"]);
+
+    for (const m of [11, 15, 20]) await feed(nid, "water_temp", 26.5, m);
+    expect((await openAlerts(res))[0]!.severity).toBe("warning");
+    await feed(nid, "water_temp", 26.5, 21);
+    [a] = await openAlerts(res);
+    expect(a).toMatchObject({ severity: "critical", limit: 26 });
+    await feed(nid, "water_temp", 25.0, 22);
+    expect((await openAlerts(res))[0]!.severity).toBe("warning");
+    // width 15–24 → margin 0.45: back only below 23.55
+    await feed(nid, "water_temp", 23.6, 23);
+    expect(await openAlerts(res)).toHaveLength(1);
+    await feed(nid, "water_temp", 23.5, 24);
+    expect(await openAlerts(res)).toHaveLength(0);
+    expect(sent.map((s) => s.change)).toEqual(["opened", "raised", "lowered", "closed"]);
+
+    const acts = await t.db
+      .select()
+      .from(activity)
+      .where(sql`${activity.action} LIKE 'alert.%' AND ${activity.targetId} = ${sys.id}`)
+      .orderBy(activity.time);
+    expect(acts.map((x) => x.action)).toEqual(["alert.open", "alert.raise", "alert.lower", "alert.close"]);
+    expect(new Set(acts.map((x) => x.actorLabel))).toEqual(new Set(["Sensor check"]));
+    expect(acts[0]!.reason).toMatchObject({ value: 24.5, limit: 24, out_for_min: 10 });
+  });
+
+  it("ignores values that aren't ok", async () => {
+    const { nid, sys } = await attach("unit");
+    for (const m of [0, 5, 11]) await feed(nid, "water_temp", 30, m, "uncalibrated");
+    expect(await openAlerts(await reservoirOf(sys.id))).toHaveLength(0);
+  });
+
+  it("a notification that fails doesn't stop the alert", async () => {
+    const { nid, sys } = await attach("unit");
+    failNotify = true;
+    await feed(nid, "water_temp", 27, 0);
+    await feed(nid, "water_temp", 27, 10);
+    expect(await openAlerts(await reservoirOf(sys.id))).toHaveLength(1);
+  });
+});
+
+describe("pH and EC", () => {
+  it("off target is a task's job; only a critical band the grower set opens an alert", async () => {
+    const { nid, sys } = await attach("unit");
+    await h.plant({ type: "site", id: sys.sites![0]!.id });
+    const res = await reservoirOf(sys.id);
+    await feed(nid, "ph", 7.0, 0);
+    await feed(nid, "ph", 7.0, 10);
+    expect(await openAlerts(res)).toHaveLength(0);
+    await h.ok("PUT", `/api/systems/${sys.id}/targets`, { ph: { min: 5.8, max: 6.3, crit_max: 6.8 } });
+    await sweep(10);
+    await feed(nid, "ph", 7.0, 11);
+    await feed(nid, "ph", 7.0, 21);
+    expect(await openAlerts(res)).toEqual([
+      expect.objectContaining({ metric: "ph", severity: "critical", limit: 6.8 }),
+    ]);
+  });
+});
+
+describe("levels", () => {
+  it("a critical level opens an urgent alert at once and closes when it's gone", async () => {
+    const { nid, sys } = await attach("unit");
+    const res = await reservoirOf(sys.id);
+    await feed(nid, "level_critical", 1, 0);
+    expect(await openAlerts(res)).toEqual([expect.objectContaining({ kind: "level_critical", severity: "critical" })]);
+    await feed(nid, "level_critical", 0, 3);
+    expect(await openAlerts(res)).toHaveLength(0);
+  });
+});
+
+describe("air", () => {
+  it("humidity waits 30 minutes; the alert is on the system", async () => {
+    const { nid, sys } = await attach("pot");
+    await h.ok("PUT", `/api/systems/${sys.id}/targets`, { humidity_pct: { min: 50, max: 70 } });
+    await sweep(0);
+    await feed(nid, "air_rh", 38, 0);
+    await feed(nid, "air_rh", 38, 20);
+    expect(await openAlerts(sys.id)).toHaveLength(0);
+    await feed(nid, "air_rh", 38, 30);
+    expect(await openAlerts(sys.id)).toEqual([
+      expect.objectContaining({ scopeType: "system", metric: "humidity_pct", severity: "warning", limit: 50 }),
+    ]);
+  });
+});
+
+describe("scope changes", () => {
+  it("a reservoir shared by two systems has one alert that shows on both", async () => {
+    const r = await h.room();
+    const a = await h.tote(r, { name: "Rack tote" });
+    const b = await h.tote(r, { name: "Second tote" });
+    const res = await reservoirOf(a.id);
+    await t.db.update(site).set({ reservoirId: res }).where(eq(site.systemId, b.id));
+    const { nid } = await attach("unit", a.id);
+    await feed(nid, "water_temp", 25, 0);
+    await feed(nid, "water_temp", 25, 10);
+    const open = await openAlerts(res);
+    expect(open).toHaveLength(1);
+    const view = await alertView(t.db, open[0]!);
+    expect(view.scope).toMatchObject({ type: "reservoir", name: "Rack tote" });
+    expect(new Set(view.scope.system_ids)).toEqual(new Set([a.id, b.id]));
+  });
+
+  it("moving the node closes the old system's alert at the next sweep", async () => {
+    const { nid, sys } = await attach("unit");
+    const res = await reservoirOf(sys.id);
+    await feed(nid, "water_temp", 25, 0);
+    await feed(nid, "water_temp", 25, 10);
+    expect(await openAlerts(res)).toHaveLength(1);
+    const other = await h.tote(await h.room());
+    await h.ok("POST", `/api/nodes/${nid}/attach`, { system_id: other.id });
+    await sweep(11);
+    expect(await openAlerts(res)).toHaveLength(0);
+    expect(sent.at(-1)?.change).toBe("closed");
+  });
+
+  it("a target edit that puts the value in range closes the alert at the next sweep", async () => {
+    const { nid, sys } = await attach("unit");
+    const res = await reservoirOf(sys.id);
+    await feed(nid, "water_temp", 24.5, 0);
+    await feed(nid, "water_temp", 24.5, 10);
+    expect(await openAlerts(res)).toHaveLength(1);
+    await h.ok("PUT", `/api/systems/${sys.id}/targets`, { water_c: { min: 15, max: 26 } });
+    await sweep(11);
+    expect(await openAlerts(res)).toHaveLength(0);
+  });
+
+  it("marks alerts of test systems", async () => {
+    const r = await h.room();
+    const sys = await h.tote(r);
+    await t.db.execute(sql`UPDATE system SET is_test = true WHERE id = ${sys.id}`);
+    const { nid } = await attach("unit", sys.id);
+    await feed(nid, "water_temp", 25, 0);
+    await feed(nid, "water_temp", 25, 10);
+    expect((await openAlerts(await reservoirOf(sys.id)))[0]!.test).toBe(true);
+  });
+});

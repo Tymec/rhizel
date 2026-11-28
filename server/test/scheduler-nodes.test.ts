@@ -38,4 +38,22 @@ describe("scheduler: node jobs", () => {
     for (let m = 12; m <= 75; m++) await tick(at(m));
     expect(checks).toHaveLength(2); // at 10:12 and 11:12
   });
+
+  it("runs the sensor check sweep every tick, and a failing one doesn't stop the digest", async () => {
+    const sweeps: string[] = [];
+    const tick = makeTick({
+      db: t.db,
+      config: t.app.config,
+      log,
+      lock: t.app.backupLock,
+      rules: () => ({
+        sweep: async (now: Date) => {
+          sweeps.push(now.toISOString().slice(11, 16));
+          if (sweeps.length === 2) throw new Error("db down");
+        },
+      }),
+    });
+    for (let m = 0; m < 3; m++) await tick(at(m));
+    expect(sweeps).toEqual(["10:00", "10:01", "10:02"]);
+  });
 });
