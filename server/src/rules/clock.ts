@@ -1,6 +1,6 @@
 import type { Level } from "@rhizel/shared";
 
-type Entry = { warnSince: number | null; critSince: number | null; raw: Level; at: number };
+type Entry = { warnSince: number | null; critSince: number | null; okSince: number | null; raw: Level; at: number };
 const DAY_MS = 86_400_000;
 
 /**
@@ -14,9 +14,10 @@ export class Clocks {
 
   feed(key: string, raw: Level, at: Date): void {
     const t = at.getTime();
-    const e = this.entries.get(key) ?? { warnSince: null, critSince: null, raw: "ok", at: t };
+    const e = this.entries.get(key) ?? { warnSince: null, critSince: null, okSince: null, raw: "ok", at: t };
     e.warnSince = raw === "ok" ? null : (e.warnSince ?? t);
     e.critSince = raw === "crit" ? (e.critSince ?? t) : null;
+    e.okSince = raw === "ok" ? (e.okSince ?? t) : null;
     e.raw = raw;
     e.at = t;
     this.entries.set(key, e);
@@ -29,6 +30,12 @@ export class Clocks {
     const held = (since: number | null) => since !== null && now.getTime() - since >= outForMs;
     if (held(e.critSince)) return "crit";
     return held(e.warnSince) ? "warn" : "ok";
+  }
+
+  /** How long it has been back in range without a break (0 while out, or never fed). */
+  okFor(key: string, now: Date): number {
+    const since = this.entries.get(key)?.okSince;
+    return since == null ? 0 : now.getTime() - since;
   }
 
   /** What it was last fed: the raw level, since when it has been out (or the feed time when ok) and when. */

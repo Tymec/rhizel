@@ -166,6 +166,7 @@ export function sensorHooks(db: Db, config: Config, emit?: Emit): { onAdjust: Ad
     const { limits } = await effectiveLimits(db, systemId, metric);
     const range = limits.min !== undefined && limits.max !== undefined ? { min: limits.min, max: limits.max } : null;
     const reason = { metric, value, range, via: "node" };
+    if (level === "pending") return;
     if (level === ("ok" satisfies Level) || !range) return close(db, systemId, kind, at, reason, emit);
     const [existing] = await db.select({ id: task.id, text: task.text }).from(task).where(openWhere(systemId, kind));
     const parts = [`${LABEL[metric]} ${fmt(value)} · target ${fmt(range.min)}–${fmt(range.max)}`];
@@ -185,8 +186,10 @@ export function sensorHooks(db: Db, config: Config, emit?: Emit): { onAdjust: Ad
     await open(db, config, systemId, kind, metric, parts.join(" · "), reason, emit);
   };
 
-  const onLevel: LevelHook = async ({ systemId, low, at }) => {
-    if (!low) return close(db, systemId, "top_up", at, { metric: "level_low", value: false, via: "node" }, emit);
+  const onLevel: LevelHook = async ({ systemId, state, at }) => {
+    if (state === "pending") return;
+    if (state === "ok")
+      return close(db, systemId, "top_up", at, { metric: "level_low", value: false, via: "node" }, emit);
     const [existing] = await db.select({ id: task.id }).from(task).where(openWhere(systemId, "top_up"));
     if (existing || (await paused(db, systemId, "top_up", at))) return;
     const l = (await topUpLitres(db))({ type: "system", id: systemId });

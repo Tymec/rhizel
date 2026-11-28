@@ -150,13 +150,16 @@ describe("pH and EC", () => {
 });
 
 describe("levels", () => {
-  it("a critical level opens an urgent alert at once and closes when it's gone", async () => {
+  it("a critical level opens an urgent alert at once and closes 2 minutes after it's gone", async () => {
     const { nid, sys } = await attach("unit");
     const res = await reservoirOf(sys.id);
     // true = water above the mark (03 §2): false is the alarm.
     await feed(nid, "level_critical", 0, 0);
     expect(await openAlerts(res)).toEqual([expect.objectContaining({ kind: "level_critical", severity: "critical" })]);
     await feed(nid, "level_critical", 1, 3);
+    // Water back above the mark has to stay there 2 minutes (a float bounces).
+    expect(await openAlerts(res)).toHaveLength(1);
+    await sweep(5.1);
     expect(await openAlerts(res)).toHaveLength(0);
   });
 });
@@ -225,5 +228,60 @@ describe("scope changes", () => {
     await feed(nid, "water_temp", 25, 0);
     await feed(nid, "water_temp", 25, 10);
     expect((await openAlerts(await reservoirOf(sys.id)))[0]!.test).toBe(true);
+  });
+});
+
+describe("restarts and flapping (review)", () => {
+  it("a restart keeps an open alert open and quiet until the value comes back", async () => {
+    const { nid, sys } = await attach("unit");
+    const res = await reservoirOf(sys.id);
+    await feed(nid, "water_temp", 27, 0);
+    await feed(nid, "water_temp", 27, 10);
+    expect((await openAlerts(res))[0]).toMatchObject({ severity: "critical" });
+    // A new server: its clocks start empty.
+    const bus2 = new EventBus();
+    const sent2: AlertChange[] = [];
+    const engine2 = new RulesEngine({
+      db: t.db,
+      config: t.app.config,
+      bus: bus2,
+      log: { warn() {}, debug() {} },
+      notify: async (_a, c) => {
+        sent2.push(c);
+      },
+      now: () => clock,
+    });
+    engine2.start();
+    const feed2 = async (value: number, min: number) => {
+      clock = at(min);
+      bus2.emit({
+        type: "sample",
+        row: { time: at(min), nodeId: nid, entityId: "water_temp", value, quality: "ok", data: null },
+      });
+      await engine2.idle();
+    };
+    await feed2(27, 11);
+    await engine2.sweep(at(12));
+    expect((await openAlerts(res))[0]).toMatchObject({ severity: "critical" });
+    expect(sent2).toEqual([]);
+    await feed2(22, 13);
+    expect(await openAlerts(res)).toHaveLength(0);
+    expect(sent2).toEqual(["closed"]);
+    engine2.stop();
+  });
+
+  it("a float bouncing at the mark is one alert; it clears after 2 minutes above it", async () => {
+    const { nid, sys } = await attach("unit");
+    const res = await reservoirOf(sys.id);
+    await feed(nid, "level_critical", 0, 0);
+    await feed(nid, "level_critical", 1, 0.5);
+    await feed(nid, "level_critical", 0, 1);
+    await feed(nid, "level_critical", 1, 1.5);
+    expect(await openAlerts(res)).toHaveLength(1);
+    expect(sent.map((x) => x.change)).toEqual(["opened"]);
+    await sweep(3);
+    expect(await openAlerts(res)).toHaveLength(1);
+    await sweep(3.6);
+    expect(await openAlerts(res)).toHaveLength(0);
   });
 });

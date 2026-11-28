@@ -23,15 +23,19 @@ import { effectiveLimits } from "./targets.js";
 export type EngineLog = { warn(obj: object, msg: string): void; debug(obj: object, msg: string): void };
 
 /** pH and EC off target are a task's job (Task 8); the engine tells this hook what the clock confirmed. */
+/**
+ * `level`: confirmed out (warn/crit), back in range (ok), or "pending": out, but not yet for the whole time — leave
+ * what's there alone (a restart starts the clocks again; it must not close anything).
+ */
 export type AdjustHook = (input: {
   systemId: string;
   metric: "ph" | "ec";
-  level: Level;
+  level: Level | "pending";
   value: number;
   at: Date;
 }) => Promise<void>;
-/** `level_low` held (or cleared): the top-up task follows it. */
-export type LevelHook = (input: { systemId: string; low: boolean; at: Date }) => Promise<void>;
+/** `level_low` held ("low"), cleared ("ok") or not yet held long enough ("pending"): the top-up task follows it. */
+export type LevelHook = (input: { systemId: string; state: "low" | "ok" | "pending"; at: Date }) => Promise<void>;
 
 export type EngineDeps = {
   db: Db;
@@ -59,6 +63,9 @@ type Condition = {
 
 const LIMITS_TTL_MS = 60_000;
 const LEVEL_LOW_OUT_FOR_MS = 10 * 60_000;
+/** A float at the mark bounces: the critical level clears only after the water stays above it this long. */
+const LEVEL_CRITICAL_CLEAR_MS = 2 * 60_000;
+const RANK: Record<Level, number> = { ok: 0, warn: 1, crit: 2 };
 /** Kinds the value checks own; node health has its own sweep. */
 const VALUE_KINDS = ["out_of_range", "level_critical"] as const;
 
@@ -190,28 +197,65 @@ export class RulesEngine {
     return OUT_FOR_MS[c.metric];
   }
 
+  /**
+   * Going up needs the level held for the metric's whole time; coming down follows the raw level at once (it already
+   * has the hysteresis). Out but not yet long enough is "pending": nothing opens and nothing open closes, so a
+   * restart (empty clocks) or a node that has only just agreed changes nothing.
+   */
   private async evaluate(key: string, c: Condition, now: Date): Promise<void> {
     const outFor = this.outFor(c);
-    const level = this.clocks.confirmed(key, now, outFor);
+    const raw = this.clocks.last(key)?.raw ?? "ok";
+    const confirmed = this.clocks.confirmed(key, now, outFor);
+    const step: Level | "pending" = raw === "ok" ? "ok" : confirmed !== "ok" ? confirmed : "pending";
     if (c.metric === "level_low") {
-      await this.deps.onLevel?.({ systemId: c.systemId, low: level !== "ok", at: now });
+      await this.deps.onLevel?.({
+        systemId: c.systemId,
+        state: step === "ok" ? "ok" : step === "pending" ? "pending" : "low",
+        at: now,
+      });
       return;
     }
     if (c.metric === "level_critical") {
-      await this.apply({ ...c, kind: "level_critical", metric: null }, level === "crit" ? "critical" : null, null, 0);
+      if (raw === "ok" && this.clocks.okFor(key, now) < LEVEL_CRITICAL_CLEAR_MS) return;
+      await this.apply({ ...c, kind: "level_critical", metric: null }, raw === "crit" ? "critical" : null, null, 0);
       return;
     }
     const limits = await this.limitsFor(c.systemId, c.metric);
     if (c.metric === "ph" || c.metric === "ec") {
-      await this.deps.onAdjust?.({ systemId: c.systemId, metric: c.metric, level, value: c.value, at: now });
+      await this.deps.onAdjust?.({ systemId: c.systemId, metric: c.metric, level: step, value: c.value, at: now });
       // Off target opens the task; only a critical band the grower set opens an alert (design §2).
-      const crit = level === "crit" ? limitOf(c.value, limits, "crit") : null;
+      if (step === "pending") return;
+      const crit = step === "crit" ? limitOf(c.value, limits, "crit") : null;
       await this.apply({ ...c, kind: "out_of_range" }, crit === null ? null : "critical", crit, outFor);
       return;
+    }
+    let level: Level;
+    if (step !== "pending") level = step;
+    else {
+      // Not yet long enough: an open alert above the raw level comes down to it; otherwise leave it.
+      const open = await this.openSeverity(c);
+      if (!open || RANK[open] <= RANK[raw]) return;
+      level = raw;
     }
     const severity: AlertSeverity | null = level === "crit" ? "critical" : level === "warn" ? "warning" : null;
     const limit = level === "ok" ? null : limitOf(c.value, limits, level);
     await this.apply({ ...c, kind: "out_of_range" }, severity, limit, outFor);
+  }
+
+  private async openSeverity(c: Condition): Promise<Level | null> {
+    const [a] = await this.deps.db
+      .select({ severity: alert.severity })
+      .from(alert)
+      .where(
+        and(
+          eq(alert.scopeType, c.scopeType),
+          eq(alert.scopeId, c.scopeId),
+          eq(alert.kind, "out_of_range"),
+          eq(alert.metric, c.metric),
+          isNull(alert.closedAt),
+        ),
+      );
+    return a ? (a.severity === "critical" ? "crit" : "warn") : null;
   }
 
   private async apply(
@@ -250,6 +294,21 @@ export class RulesEngine {
     this.limits.clear();
     for (const [key, c] of [...this.conditions]) {
       await this.queue(key, async () => {
+        if (!(await boundHere(this.deps.db, c.scopeType as "system" | "reservoir", c.scopeId, rolesOf(c.metric)))) {
+          // The node moved or was detached: nothing more happens here, and what it had opened closes.
+          this.conditions.delete(key);
+          this.clocks.forget(key);
+          if (c.metric === "ph" || c.metric === "ec")
+            await this.deps.onAdjust?.({
+              systemId: c.systemId,
+              metric: c.metric,
+              level: "ok",
+              value: c.value,
+              at: now,
+            });
+          if (c.metric === "level_low") await this.deps.onLevel?.({ systemId: c.systemId, state: "ok", at: now });
+          return;
+        }
         const raw = await this.rawLevel(c, this.clocks.last(key)?.raw ?? "ok");
         if (raw !== this.clocks.last(key)?.raw) this.clocks.feed(key, raw, now);
         await this.evaluate(key, c, now);
@@ -291,6 +350,14 @@ export class RulesEngine {
       if (r) await this.changed(r.alert, r.change);
     }
   }
+}
+
+/** The binding roles that measure a condition's metric. */
+function rolesOf(metric: Condition["metric"]): string[] {
+  if (metric === "level_low" || metric === "level_critical") return [metric];
+  return Object.entries(ROLE_METRIC)
+    .filter(([, m]) => m === metric)
+    .map(([r]) => r);
 }
 
 async function boundHere(db: Executor, type: "system" | "reservoir", id: string, roles: string[]): Promise<boolean> {

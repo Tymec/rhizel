@@ -181,3 +181,70 @@ describe("water level", () => {
     expect((await listed()).map((x) => x.source)).toEqual(["rule"]);
   });
 });
+
+describe("restarts and moves (review)", () => {
+  const freshEngine = () => {
+    const bus2 = new EventBus();
+    const e = new RulesEngine({
+      db: t.db,
+      config: t.app.config,
+      bus: bus2,
+      log: { warn() {}, debug() {} },
+      notify: async () => {},
+      now: () => clock,
+      ...sensorHooks(t.db, t.app.config),
+    });
+    e.start();
+    return {
+      e,
+      feed: async (nid: string, entityId: string, value: number, min: number) => {
+        clock = at(min);
+        bus2.emit({ type: "sample", row: { time: at(min), nodeId: nid, entityId, value, quality: "ok", data: null } });
+        await e.idle();
+      },
+    };
+  };
+
+  it("a restart doesn't close what the node opened", async () => {
+    const { nid, sys } = await setup();
+    await feed(nid, "ph", 6.6, 0);
+    await feed(nid, "ph", 6.6, 10);
+    expect(await openOf(sys.id, "ph_adjust")).toHaveLength(1);
+    const two = freshEngine();
+    await two.feed(nid, "ph", 6.6, 11);
+    await two.e.sweep(at(12));
+    expect(await openOf(sys.id, "ph_adjust")).toHaveLength(1);
+    two.e.stop();
+  });
+
+  it("a node that agrees but hasn't waited its 10 minutes leaves the grower's task alone", async () => {
+    const { nid, sys } = await setup();
+    await h.ok("POST", "/api/readings", { scope_type: "system", scope_id: sys.id, ph: 7.2 }, 201);
+    expect(await openOf(sys.id, "ph_adjust")).toHaveLength(1);
+    const two = freshEngine();
+    await two.feed(nid, "ph", 6.9, 0);
+    await two.e.sweep(at(1));
+    expect(await openOf(sys.id, "ph_adjust")).toHaveLength(1);
+    two.e.stop();
+  });
+
+  it("a node moved away while pH was off opens nothing on the old system and closes what it had opened", async () => {
+    const a1 = await setup();
+    await feed(a1.nid, "ph", 6.6, 0);
+    await feed(a1.nid, "ph", 6.6, 5);
+    const elsewhere = await h.tote(await h.room());
+    await h.ok("POST", `/api/nodes/${a1.nid}/attach`, { system_id: elsewhere.id });
+    clock = at(12);
+    await engine.sweep(at(12));
+    expect(await tasksOf(a1.sys.id, "ph_adjust")).toHaveLength(0);
+
+    const a2 = await setup();
+    await feed(a2.nid, "ph", 6.6, 20);
+    await feed(a2.nid, "ph", 6.6, 30);
+    expect(await openOf(a2.sys.id, "ph_adjust")).toHaveLength(1);
+    await h.ok("POST", `/api/nodes/${a2.nid}/attach`, { system_id: elsewhere.id });
+    clock = at(31);
+    await engine.sweep(at(31));
+    expect(await openOf(a2.sys.id, "ph_adjust")).toHaveLength(0);
+  });
+});
