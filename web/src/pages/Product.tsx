@@ -290,7 +290,7 @@ export function Product() {
                 <DoseCard p={p} />
                 {bottlesSection}
               </div>
-              {notesSection}
+              {notesSection && <div className="product-grid">{notesSection}</div>}
             </>
           ) : notesSection ? (
             <div className="product-grid product-row">
