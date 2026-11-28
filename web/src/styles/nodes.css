@@ -570,3 +570,29 @@
 .nav-badge[data-tone="warn"] {
   background: var(--warn);
 }
+
+/* Targets (M5a design §1) */
+.target-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+}
+.target-row:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+.target-value {
+  text-align: right;
+}
+.target-edit {
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.field-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}

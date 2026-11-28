@@ -34,6 +34,7 @@ import { Switch } from "../components/Switch";
 import { AlertBanners } from "../components/sensors/AlertBanner";
 import { ChartSheet } from "../components/sensors/ChartSheet";
 import { ChartView } from "../components/sensors/ChartView";
+import { TargetsCard } from "../components/sensors/TargetsCard";
 import { FitErrors, fitErrors, LayoutFields, layoutDraft, toLayout } from "../components/systemForm";
 import { strings } from "../strings";
 import { useWide } from "../useWide";
@@ -164,6 +165,7 @@ export function System() {
             <div className="system-cols">
               <div className="stack">
                 {!retired && !hasNodes && careSection}
+                {!retired && <TargetsCard systemId={s.id} />}
                 {!retired && <RemindersList scope={careScope} />}
               </div>
               <div className="stack">
@@ -208,6 +210,7 @@ export function System() {
           {spotsSection}
           {careSection}
           {hasReadings && <SystemReadings id={s.id} name={s.name} onPick={pick} picked={null} />}
+          {!retired && <TargetsCard systemId={s.id} />}
           <ChartSheet
             source={!wide && chart ? { system_id: s.id, metric: chart } : null}
             sub={s.name}
