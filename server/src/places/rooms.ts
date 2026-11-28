@@ -5,7 +5,7 @@ import type { Db, Executor } from "../db/client.js";
 import { equipment, location, rack, system, vessel } from "../db/schema.js";
 import { ConflictError, NotFoundError } from "../errors.js";
 
-export const roomRef = (r: { id: string; name: string }) => ({ type: "location", id: r.id, label: r.name });
+const roomRef = (r: { id: string; name: string }) => ({ type: "location", id: r.id, label: r.name });
 
 export const locationView = (r: typeof location.$inferSelect): Location => ({
   id: r.id,
@@ -16,7 +16,7 @@ export const locationView = (r: typeof location.$inferSelect): Location => ({
 });
 
 /** Room names are unique ignoring case (names arrive trimmed). */
-export async function roomNameFree(db: Executor, name: string, exceptId?: string): Promise<void> {
+async function roomNameFree(db: Executor, name: string, exceptId?: string): Promise<void> {
   const same = sql`lower(${location.name}) = lower(${name})`;
   const [row] = await db
     .select({ id: location.id })
@@ -53,7 +53,7 @@ export async function patchLocation(db: Db, id: string, input: Partial<LocationI
   });
 }
 
-export const ROOM_NOT_EMPTY =
+const ROOM_NOT_EMPTY =
   "This room still has racks, systems, vessels or equipment (retired and archived ones count too), so it can't be deleted";
 
 /** Only an empty room can go; archived vessels and retired systems count, they keep their history. */

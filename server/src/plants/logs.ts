@@ -21,7 +21,7 @@ import { usesData, writeUses } from "../gear/uses.js";
 import { deleteOwnedPhotos, removePhotoFiles } from "../photos/store.js";
 
 /** Logs go on any plant, ended ones included: a dead plant's last note is still history. */
-export async function assertPlant(tx: Executor, id: string): Promise<void> {
+async function assertPlant(tx: Executor, id: string): Promise<void> {
   const [row] = await tx.select({ id: plant.id }).from(plant).where(eq(plant.id, id));
   if (!row) throw new NotFoundError("No such plant");
 }
@@ -86,12 +86,12 @@ async function harvestValuer(tx: Executor, plantId: string, timeZone: string) {
   };
 }
 
-export async function harvestWithValue(tx: Executor, row: typeof harvest.$inferSelect, timeZone: string) {
+async function harvestWithValue(tx: Executor, row: typeof harvest.$inferSelect, timeZone: string) {
   return (await harvestValuer(tx, row.plantId, timeZone))(row);
 }
 
 /** Record flags for all of a plant's harvests (a record beats every earlier fruit). */
-export async function harvestRecords(db: Executor, plantId: string): Promise<Set<string>> {
+async function harvestRecords(db: Executor, plantId: string): Promise<Set<string>> {
   const rows = await db
     .select({ id: harvest.id, time: harvest.time, fruitsG: harvest.fruitsG })
     .from(harvest)
@@ -470,7 +470,7 @@ export async function patchJournal(db: Db, plantId: string, entryId: string, inp
 }
 
 /** How long a deleted journal entry (and its photos) can still be restored. */
-export const JOURNAL_UNDO_MS = 86_400_000;
+const JOURNAL_UNDO_MS = 86_400_000;
 
 /** Hides the entry so Undo can restore it with its photos; entries deleted over a day ago are purged. */
 export async function deleteJournal(db: Db, photoDir: string, plantId: string, entryId: string): Promise<void> {
@@ -509,7 +509,7 @@ export async function restoreJournal(db: Db, plantId: string, entryId: string): 
 }
 
 /** Removes entries deleted before `before`, their photo rows, then their files (after the commit). */
-export async function purgeDeletedJournal(db: Db, photoDir: string, before: Date): Promise<void> {
+async function purgeDeletedJournal(db: Db, photoDir: string, before: Date): Promise<void> {
   const files = await db.transaction(async (tx) => {
     const rows = await tx
       .delete(journalEntry)

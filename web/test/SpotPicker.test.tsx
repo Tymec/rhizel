@@ -3,13 +3,11 @@ import { focusManager } from "@tanstack/react-query";
 import { act, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { SpotPicker } from "../src/components/SpotPicker";
 import { strings } from "../src/strings";
 import { plant, ROOM, SYS_ID, species, system, vessel } from "./fixtures";
 import { mockApi, renderAt } from "./render";
-
-afterEach(() => vi.unstubAllGlobals());
 
 const reaper = plant({
   id: "r",

@@ -1,13 +1,11 @@
 import { addDays, todayIn } from "@rhizel/shared";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { CareTiles } from "../src/components/care/CareTiles";
 import { strings } from "../src/strings";
 import { SYS_ID, system } from "./fixtures";
 import { httpError, mockApi, renderAt } from "./render";
-
-afterEach(() => vi.unstubAllGlobals());
 
 const today = new Date().toLocaleDateString("sv");
 const k = (kind: string, over: object = {}) => ({

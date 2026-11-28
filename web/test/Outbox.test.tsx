@@ -1,5 +1,5 @@
 import { onlineManager, QueryClient } from "@tanstack/react-query";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { clearOutbox, enqueue, list, type NewEntry, update } from "../src/offline/outbox";
 import { flush, needsLogin, resumeAfterLogin } from "../src/offline/sender";
 
@@ -42,7 +42,6 @@ beforeEach(async () => {
   await clearOutbox();
   onlineManager.setOnline(true);
 });
-afterEach(() => vi.unstubAllGlobals());
 
 describe("outbox", () => {
   it("sends in the order things were done, each with its key, then forgets them", async () => {

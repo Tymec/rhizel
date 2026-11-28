@@ -55,7 +55,7 @@ export const shortDay = (day: string) =>
   new Date(day.length === 10 ? noon(day) : day).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 
 /** Why a reminder is paused (care modifiers). */
-export function pausedText(p: NonNullable<CareStatus["paused"]>): string {
+function pausedText(p: NonNullable<CareStatus["paused"]>): string {
   if (p.reason === "settling") return strings.settling.pausedSettling(p.until ? shortDay(p.until) : null);
   if (p.reason === "resting") return strings.settling.pausedResting;
   return strings.settling.pausedDisplay;

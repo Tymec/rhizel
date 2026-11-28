@@ -25,7 +25,7 @@ import { toBatchViews } from "./batches.js";
 export type PacketRow = typeof seedPacket.$inferSelect;
 
 /** Views for packet rows in a fixed number of queries. */
-export async function toPacketViews(tx: Executor, rows: PacketRow[], today: string): Promise<PacketView[]> {
+async function toPacketViews(tx: Executor, rows: PacketRow[], today: string): Promise<PacketView[]> {
   if (rows.length === 0) return [];
   const ids = rows.map((r) => r.id);
   const speciesIds = [...new Set(rows.map((r) => r.speciesId))];

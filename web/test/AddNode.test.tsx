@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ImprovEvent, ImprovTransport } from "../src/nodes/improv";
 import { Settings } from "../src/pages/Settings";
 import { strings } from "../src/strings";
@@ -59,7 +59,6 @@ beforeEach(() => {
   connect.sent = [];
   localStorage.clear();
 });
-afterEach(() => vi.unstubAllGlobals());
 
 describe("Add a node", () => {
   it("over Bluetooth: finds the node, sends the broker login and Wi-Fi, waits for it, then attaches it", async () => {

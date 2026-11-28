@@ -4,7 +4,7 @@
 
 ## 1. Conventions
 
-- Prefix `rhizel/`. Node ID `rz-<role code>-<mac6>` (FW-BOOT-02).
+- Prefix `rhizel/`. Node ID `rz-<role code>-<mac6>` (FW-BOOT-02), lowercase hex: `rz-[a-z]+-[0-9a-f]{6}`. Entity ids are `[a-z0-9_]{1,32}`, at most 64 per node.
 - JSON payloads. `ts` = Unix seconds (omitted if the node has no valid time; the server stamps on receipt).
 - Units: °C, % RH, kPa, pH, mS/cm, ppm, W, Wh, L, ml, L/min.
 - `meta.v` = protocol version. **Rule:** the server must accept unknown fields, entity kinds and classes, and render them generically. That's what makes new hardware plug-and-play.
@@ -63,7 +63,7 @@ Battery nodes add `"power": "battery"` (mains nodes: `"usb"`, the default when o
 Plain `online` / `offline` (the LWT stays the plain `offline`), or the object form with a time: `{ "state": "online", "ts": 1794650000 }`. Before each sleep a battery node publishes, retained, `{ "state": "asleep", "ts": 1794650000, "next_wake": 1794660800 }`, where `ts` is when it went to sleep (its "last online"), and disconnects cleanly (no LWT). The server accepts both shapes.
 
 ### `e/<entity>/state`
-`{ "val": 6.12, "q": "ok", "ts": 1794650000 }`. For a switch or pump: add `"mode"` and `"until"`. The server keeps a node's `ts` when it's believable: after 2024 (the node has a clock), at most 5 min ahead and within the 30 days raw values are kept; otherwise it uses the time the message arrived. A retained reading replayed by the broker keeps its own `ts`, and one without a usable `ts` is ignored. Messages are at most 64 KiB at the broker; the server refuses more than 16 KiB. The battery entity adds the cell voltage: `{ "val": 82, "volts": 3.91, "q": "ok", "ts": … }` (`class: battery`, `unit: %`; `volts` optional). A reading re-sent later (a battery node that couldn't connect) keeps its own `ts`; the server keeps one value per entity and time.
+`{ "val": 6.12, "q": "ok", "ts": 1794650000 }`. `q` is one of the quality flags in 02 §3. For a switch or pump: add `"mode"` and `"until"`. The server keeps a node's `ts` when it's believable: after 2024 (the node has a clock), at most 5 min ahead and within the 30 days raw values are kept; otherwise it uses the time the message arrived. A retained reading replayed by the broker keeps its own `ts`, and one without a usable `ts` is ignored. Messages are at most 64 KiB at the broker; the server refuses more than 16 KiB. The battery entity adds the cell voltage: `{ "val": 82, "volts": 3.91, "q": "ok", "ts": … }` (`class: battery`, `unit: %`; `volts` optional). A reading re-sent later (a battery node that couldn't connect) keeps its own `ts`; the server keeps one value per entity and time.
 
 **Entity names** (the server binds these to a system when a node is attached; anything else is accepted and shown generically):
 

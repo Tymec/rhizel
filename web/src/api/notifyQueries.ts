@@ -101,7 +101,7 @@ function keyBytes(base64url: string): Uint8Array<ArrayBuffer> {
 }
 
 /** A short name for this browser: "Android · Chrome", "iPhone", "Firefox · Linux"… */
-export function deviceLabel(ua = navigator.userAgent): string {
+function deviceLabel(ua = navigator.userAgent): string {
   const os = /iPhone/.test(ua)
     ? "iPhone"
     : /iPad/.test(ua)
@@ -152,7 +152,7 @@ export class PushWorkerError extends Error {
 }
 
 /** How long to wait for the permission answer and the service worker before saying why nothing happens. */
-export const PUSH_WAIT = { permissionMs: 30_000, workerMs: 15_000 };
+const PUSH_WAIT = { permissionMs: 30_000, workerMs: 15_000 };
 
 function within<T>(p: Promise<T>, ms: number, timeout: () => Error): Promise<T> {
   return new Promise<T>((resolve, reject) => {

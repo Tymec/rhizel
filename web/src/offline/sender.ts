@@ -104,9 +104,11 @@ let client: QueryClient | null = null;
 
 /** Sends waiting entries one at a time, oldest first. Safe to call any time; one run at a time. */
 export function flush(qc: QueryClient): Promise<void> {
-  running ??= (async () => {
+  if (running) return running;
+  if (paused || !onlineManager.isOnline()) return Promise.resolve();
+  let done = false;
+  const run = (async () => {
     try {
-      if (paused || !onlineManager.isOnline()) return;
       let sentAny = false;
       for (const e of await list()) {
         if (e.state === "failed") continue;
@@ -124,14 +126,41 @@ export function flush(qc: QueryClient): Promise<void> {
       }
       if (sentAny) await qc.invalidateQueries();
     } finally {
+      done = true;
       running = null;
     }
   })();
-  return running;
+  if (!done) running = run;
+  return run;
 }
 
 /** Resolves once a sync in progress is over (an Undo waits for it to know whether its entry went out). */
 export const idle = (): Promise<void> => running ?? Promise.resolve();
+
+/** Waits (up to 2 s) for a sync in progress, then clears the module state (used by test teardown). */
+export async function resetSender(): Promise<void> {
+  let end = "done";
+  if (running) {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const stuck = new Promise<"stuck">((r) => {
+      timer = setTimeout(() => r("stuck"), 2000);
+    });
+    end = await Promise.race([
+      running.then(
+        () => "done",
+        () => "done",
+      ),
+      stuck,
+    ]);
+    clearTimeout(timer);
+  }
+  // Cleared even when stuck, so the next test doesn't wait on the hung sync.
+  running = null;
+  paused = false;
+  synced.clear();
+  client = null;
+  if (end === "stuck") throw new Error("A sync was still running 2 s after the test ended (a fetch left hanging?)");
+}
 
 /** A change made online while others wait: queue it behind them and send now. */
 export function kick(): void {

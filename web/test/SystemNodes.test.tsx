@@ -77,7 +77,6 @@ const open = () => renderAt(<System />, { path: "/systems/:id", url: `/systems/$
 beforeEach(() => vi.useFakeTimers({ shouldAdvanceTime: true, now }));
 afterEach(() => {
   vi.useRealTimers();
-  vi.unstubAllGlobals();
 });
 
 describe("node values on a system", () => {

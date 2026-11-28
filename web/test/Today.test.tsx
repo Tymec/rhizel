@@ -10,7 +10,6 @@ import { ROOM, SYS_ID, species, system } from "./fixtures";
 import { httpError, mockApi, renderAt } from "./render";
 
 afterEach(() => {
-  vi.unstubAllGlobals();
   localStorage.clear();
 });
 

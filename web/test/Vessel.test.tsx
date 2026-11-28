@@ -1,12 +1,10 @@
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { Vessel } from "../src/pages/Vessel";
 import { strings } from "../src/strings";
 import { ROOM, species, VESSEL_ID, vessel } from "./fixtures";
 import { mockApi, renderAt } from "./render";
-
-afterEach(() => vi.unstubAllGlobals());
 
 describe("Vessel page", () => {
   it("edits the name and moves it to another room", async () => {

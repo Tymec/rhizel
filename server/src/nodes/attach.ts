@@ -9,8 +9,6 @@ const classes = (...c: KnownClass[]): ReadonlySet<string> => new Set(c);
 const WATER = classes("ph", "ec", "tds", "water_level");
 /** Classes about the place or the pot: they belong to the system. */
 const PLACE = classes("humidity", "illuminance", "moisture", "battery");
-/** The node needs a reservoir for these (a unit node on a soil pot measures nothing). */
-export const CHEMISTRY = classes("ph", "ec", "tds");
 
 /**
  * Where a known sensor binds when a node is attached (design §6): water things to the reservoir (to the system when

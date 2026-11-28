@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createMemoryRouter, RouterProvider } from "react-router";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { ToastProvider } from "../src/components/Toast";
 import { AddPlant } from "../src/pages/AddPlant";
 import { Propagation } from "../src/pages/Propagation";
@@ -11,14 +11,13 @@ import { NewSpecies } from "../src/pages/Species";
 import { strings } from "../src/strings";
 import { endDetour, handSpecies, startDetour } from "../src/wishDetour";
 import { packet, plant, ROOM, species, system, vessel, wish } from "./fixtures";
-import { httpError, mockApi, renderAt } from "./render";
+import { httpError, mockApi, renderAt, trackClient } from "./render";
 
 const S = strings.wishes;
 const P = strings.packets;
 const W = "77777777-7777-4777-8777-000000000001";
 
 afterEach(() => {
-  vi.unstubAllGlobals();
   endDetour();
 });
 
@@ -330,7 +329,9 @@ describe("The new-species detour, end to end", () => {
         return made;
       },
     });
-    const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+    const client = trackClient(
+      new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } }),
+    );
     /** Opens the last of `urls`; the ones before it are the history behind it. */
     const start = (...urls: string[]) => {
       const router = createMemoryRouter(

@@ -34,7 +34,7 @@ export function Heartbeat({ hb, tz }: { hb: HeartbeatView; tz: string }) {
   );
 }
 
-export function HeartbeatSheet({ hb, tz, onClose }: { hb: HeartbeatView; tz: string; onClose: () => void }) {
+function HeartbeatSheet({ hb, tz, onClose }: { hb: HeartbeatView; tz: string; onClose: () => void }) {
   const save = useSaveHeartbeat();
   const ping = usePingHeartbeat();
   const toast = useToast();
@@ -191,7 +191,7 @@ export function HeartbeatSheet({ hb, tz, onClose }: { hb: HeartbeatView; tz: str
   );
 }
 
-export function HeartbeatStatus({ hb, tz }: { hb: HeartbeatView; tz: string }) {
+function HeartbeatStatus({ hb, tz }: { hb: HeartbeatView; tz: string }) {
   const r = lastResult(hb.status, true, tz);
   if (r.tone === "bad") return <span className="danger-text">{r.detail}</span>;
   return <>{hb.status.ok_at ? T.lastPingSub(whenText(hb.status.ok_at, tz)) : T.nothingYet}</>;

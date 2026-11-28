@@ -66,7 +66,7 @@ export function OfflineLine() {
 }
 
 /** Waiting and refused changes; a refused one is discarded, tried again or (a task done since) logged plainly. */
-export function OutboxSheet({ entries, onClose }: { entries: OutboxEntry[]; onClose: () => void }) {
+function OutboxSheet({ entries, onClose }: { entries: OutboxEntry[]; onClose: () => void }) {
   const qc = useQueryClient();
   const failed = entries.filter((e) => e.state === "failed");
   const waiting = entries.filter((e) => e.state !== "failed");

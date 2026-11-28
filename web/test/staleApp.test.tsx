@@ -2,8 +2,9 @@ import { parseChangelog } from "@rhizel/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderHook } from "@testing-library/react";
 import type { ReactNode } from "react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { isStaleApp, page, reloadIntoNewApp, useReloadWhenStale } from "../src/staleApp";
+import { trackClient } from "./render";
 
 const log = parseChangelog(`# Changelog
 
@@ -130,8 +131,12 @@ describe("reloadIntoNewApp", () => {
 });
 
 describe("useReloadWhenStale", () => {
+  let qc: QueryClient;
+  beforeEach(() => {
+    qc = trackClient(new QueryClient());
+  });
   const wrapper = ({ children }: { children: ReactNode }) => (
-    <QueryClientProvider client={new QueryClient()}>{children}</QueryClientProvider>
+    <QueryClientProvider client={qc}>{children}</QueryClientProvider>
   );
 
   it("decides once, on the first fresh answer: not before it, and not on later ones", async () => {

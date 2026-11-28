@@ -17,11 +17,11 @@ const A = strings.assistants;
 const UTC = "UTC";
 
 /** The line Claude Code needs, with this server's own address. */
-export const mcpCommand = (token: string, origin = window.location.origin) =>
+const mcpCommand = (token: string, origin = window.location.origin) =>
   `claude mcp add --transport http rhizel ${origin}/mcp --header "Authorization: Bearer ${token}"`;
 
 /** The fault script (M2) with this server's address and a dev key. */
-export const simCommand = (token: string, origin = window.location.origin) =>
+const simCommand = (token: string, origin = window.location.origin) =>
   `RHIZEL_URL=${origin} RHIZEL_KEY=${token} pnpm sim list`;
 
 /** Settings › Assistants (MB design §6.2): keys for assistants, each shown once, revocable. */

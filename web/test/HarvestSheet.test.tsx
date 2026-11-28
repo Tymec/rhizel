@@ -1,11 +1,9 @@
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { HarvestSheet } from "../src/components/HarvestSheet";
 import { strings } from "../src/strings";
 import { mockApi, renderAt } from "./render";
-
-afterEach(() => vi.unstubAllGlobals());
 
 const pid = "33333333-3333-4333-8333-333333333333";
 const openSheet = () =>

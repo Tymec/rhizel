@@ -9,6 +9,7 @@ import {
   type HealthSeverity,
   type PlantView,
   type Profile,
+  READING_METRICS,
   ROLES_FOR,
   type SpeciesStage,
   todayIn,
@@ -38,7 +39,6 @@ import { errorText, SaveForm } from "../../components/SaveForm";
 import { useToast } from "../../components/Toast";
 import { strings } from "../../strings";
 
-import { METRICS } from "./cards";
 import { ParentPicker } from "./modifiers";
 
 export function TargetsForm({ p, species, onDone }: { p: PlantView; species: SpeciesView; onDone: () => void }) {
@@ -48,14 +48,14 @@ export function TargetsForm({ p, species, onDone }: { p: PlantView; species: Spe
   const current = effectiveProfile(species, stage, p.care_overrides);
   const [d, setD] = useState(
     () =>
-      Object.fromEntries(METRICS.map((m) => [m, [str(current[m]?.[0]), str(current[m]?.[1])]])) as Record<
-        (typeof METRICS)[number],
+      Object.fromEntries(READING_METRICS.map((m) => [m, [str(current[m]?.[0]), str(current[m]?.[1])]])) as Record<
+        (typeof READING_METRICS)[number],
         [string, string]
       >,
   );
   const save = () => {
     const prof: Profile = { ...(p.care_overrides[stage] ?? {}) };
-    for (const m of METRICS) {
+    for (const m of READING_METRICS) {
       const [lo, hi] = d[m];
       const a = num(lo),
         b = num(hi);
@@ -74,7 +74,7 @@ export function TargetsForm({ p, species, onDone }: { p: PlantView; species: Spe
   };
   return (
     <>
-      {METRICS.map((m) => (
+      {READING_METRICS.map((m) => (
         <div key={m} className="row-2">
           <NumberField
             decimal
@@ -102,7 +102,7 @@ export function TargetsForm({ p, species, onDone }: { p: PlantView; species: Spe
   );
 }
 
-export function Failed({ error }: { error: unknown }) {
+function Failed({ error }: { error: unknown }) {
   return error ? (
     <p className="form-error" role="alert">
       {errorText(error)}

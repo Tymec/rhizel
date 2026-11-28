@@ -284,7 +284,7 @@ const sameServes = (a: { type: string; id: string }[], b: { type: string; id: st
  * Starts a new electricity period for each equipment whose power, watts, hours, serves or in-use state now differ
  * from its latest period (costs read past days from the period they fell in). Call after every such change.
  */
-export async function syncPeriods(tx: Executor, ids: string[]) {
+async function syncPeriods(tx: Executor, ids: string[]) {
   for (const id of new Set(ids)) {
     const [row] = await tx.select().from(equipment).where(eq(equipment.id, id));
     if (!row) continue;

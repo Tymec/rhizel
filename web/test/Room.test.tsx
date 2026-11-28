@@ -7,8 +7,6 @@ import { ROOM, system, VESSEL_ID, vessel } from "./fixtures";
 import { setWide } from "./media";
 import { mockApi, renderAt } from "./render";
 
-afterEach(() => vi.unstubAllGlobals());
-
 function api(extra: Record<string, unknown> = {}) {
   return mockApi({
     [`GET /api/locations/${ROOM.id}`]: ROOM,

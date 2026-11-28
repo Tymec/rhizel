@@ -24,8 +24,6 @@ import { ApiRequestError, apiFetch, serverNow } from "./client";
 import { invalidatePlaces, invalidateUses, keys } from "./queries";
 
 export type Harvest = HarvestView;
-export type HealthIssue = HealthIssueView;
-export type Moved = MoveResult;
 
 const pk = {
   timeline: (id: string) => [...keys.plant(id), "timeline"] as const,
@@ -281,7 +279,7 @@ export type EntryRef = {
   issueId?: string;
 };
 
-export function entryPath(id: string, ref: EntryRef): string {
+function entryPath(id: string, ref: EntryRef): string {
   switch (ref.kind) {
     case "harvest":
       return `${base(id)}/harvests/${ref.entryId}`;

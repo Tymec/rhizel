@@ -13,7 +13,6 @@ const ID3 = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa3";
 const ID4 = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa4";
 
 afterEach(() => {
-  vi.unstubAllGlobals();
   setWide(false);
 });
 

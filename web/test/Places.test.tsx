@@ -1,14 +1,12 @@
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { Places } from "../src/pages/Places";
 import { System } from "../src/pages/System";
 import { strings } from "../src/strings";
 import { plant, ROOM, SYS_ID, species, system, vessel } from "./fixtures";
 import { setWide } from "./media";
 import { httpError, mockApi, renderAt } from "./render";
-
-afterEach(() => vi.unstubAllGlobals());
 
 describe("Places", () => {
   it("the header button follows the tab", async () => {

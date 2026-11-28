@@ -67,7 +67,7 @@ export const RESOURCES: readonly Resource[] = [
 ];
 
 /** Section 0 of the system model: from "## 0." up to the next "## 1". */
-export function glossaryOf(markdown: string): string {
+function glossaryOf(markdown: string): string {
   const start = markdown.search(/^## 0\./m);
   if (start < 0) return markdown;
   const rest = markdown.slice(start);

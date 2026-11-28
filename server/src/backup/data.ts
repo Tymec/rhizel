@@ -19,11 +19,11 @@ export const BACKUP_TABLES = {
   journal: { table: s.journalEntry },
   settings: { table: s.setting, where: inArray(s.setting.key, [...BACKUP_SETTING_KEYS]) },
 } satisfies Record<string, Source>;
-export type BackupTable = keyof typeof BACKUP_TABLES;
+type BackupTable = keyof typeof BACKUP_TABLES;
 export type BackupData = Record<string, Record<string, unknown>[]>;
 
 /** A table's columns: the Drizzle key, the database name and the column itself. */
-export const columnsOf = (table: PgTable) =>
+const columnsOf = (table: PgTable) =>
   Object.entries(getTableColumns(table)).map(([key, column]) => ({ key, name: column.name, column }));
 
 /** Every backed-up row, keyed by database column name, read in one consistent snapshot. */

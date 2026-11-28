@@ -34,7 +34,6 @@ export const SYSTEM_STATUSES = ["commissioning", "active", "retired"] as const;
 export type SystemStatus = (typeof SYSTEM_STATUSES)[number];
 
 export const COMMISSIONING_KINDS = ["leak_test", "t2_worksheet", "sensor_checklist"] as const;
-export type CommissioningKind = (typeof COMMISSIONING_KINDS)[number];
 
 export const SYSTEM_LOG_KINDS = [
   "override_changed",

@@ -1,6 +1,6 @@
 # Rhizel — Firmware Spec
 
-> Status: DRAFT v0.3 (v0.3 adds battery nodes, §2a). Requirement IDs (`FW-xxx-nn`) are referenced from issues, tests and commits. Safety requirements `WS-*` from [06](06-water-safety.md) are binding on firmware.
+> Status: DRAFT v0.4 (v0.3 adds battery nodes, §2a; v0.4, M2: pairing and entity names as in 03). Requirement IDs (`FW-xxx-nn`) are referenced from issues, tests and commits. Safety requirements `WS-*` from [06](06-water-safety.md) are binding on firmware.
 
 ## 1. Platform & structure
 
@@ -58,7 +58,7 @@ A battery node spends almost all its time in deep sleep. It is never connected b
 | `room_climate` | 30 s | — | 60 s + VPD |
 | `flow_*` | pulse counter | 1 s window | 5 s while running |
 | proxied smart plug | 10 s poll | — | on change + 60 s |
-| battery-node entities (`soil_moisture`, `climate`, `light`, `water_temp`, `level_*`, `battery`) | once per wake (FW-PWR-01) | moisture: median of 5 reads | every wake; a level switch set up as a wake source also publishes on change |
+| battery-node entities (`soil_moisture`, `air_temp`, `air_rh`, `light`, `water_temp`, `level_*`, `battery`) | once per wake (FW-PWR-01) | moisture: median of 5 reads | every wake; a level switch set up as a wake source also publishes on change |
 
 Every value carries a quality flag: `ok`, `warming_up`, `uncalibrated`, `stale`, `out_of_range`, `fault`, `test`.
 

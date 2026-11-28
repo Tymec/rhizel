@@ -36,7 +36,7 @@ export default defineConfig({
         navigateFallback: "/index.html",
         navigateFallbackDenylist: [/^\/api\//],
         runtimeCaching: [],
-        // Push and notification-click handlers (plan 4).
+        // Push and notification-click handlers.
         importScripts: ["push-sw.js"],
       },
     }),
@@ -48,5 +48,9 @@ export default defineConfig({
   test: {
     environment: "jsdom",
     setupFiles: ["./test/setup.ts"],
+    // Run setup.ts afterEach (cleanup, cancel queries, reset online) before any per-file afterEach,
+    // and unstub globals only after all afterEach hooks complete.
+    sequence: { hooks: "list" },
+    unstubGlobals: true,
   },
 });

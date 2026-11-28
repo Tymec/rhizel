@@ -1,11 +1,9 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { BulkAdd } from "../src/pages/BulkAdd";
 import { strings } from "../src/strings";
 import { mockApi, renderAt } from "./render";
-
-afterEach(() => vi.unstubAllGlobals());
 
 const row = (line: number, name: string, errors: string[] = [], warnings: string[] = []) => ({
   line,

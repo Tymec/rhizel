@@ -34,7 +34,7 @@ export type Rule = RuleView;
 export type Scope = CareScopeRef;
 
 const q = (s: Scope) => `scope_type=${s.type}&scope_id=${s.id}`;
-export const careKeys = {
+const careKeys = {
   status: (s: Scope) => ["care", "status", s.type, s.id] as const,
   latest: (s: Scope) => ["care", "latest", s.type, s.id] as const,
   log: (s: Scope, kind?: CareKind) => ["care", "log", s.type, s.id, kind ?? "all"] as const,

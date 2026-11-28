@@ -9,8 +9,6 @@ import { plant, ROOM, SYS_ID, species, system, VESSEL_ID, vessel } from "./fixtu
 import { setMedia, setWide } from "./media";
 import { httpError, mockApi, renderAt } from "./render";
 
-afterEach(() => vi.unstubAllGlobals());
-
 const P = plant();
 const pid = P.id;
 const journal = (i: number) => ({
@@ -524,6 +522,6 @@ describe("Plant money card", () => {
     open();
     await waitFor(() => expect(calls.some((c) => c.path === "/api/costs/scope")).toBe(true));
     await new Promise((r) => setTimeout(r, 30));
-    expect(screen.queryByRole("region", { name: strings.costs.money.soFar })).toBeNull();
+    expect(document.querySelector("[data-money]")).toBeNull();
   });
 });

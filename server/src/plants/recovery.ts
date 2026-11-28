@@ -19,7 +19,7 @@ import { ConflictError, HttpError } from "../errors.js";
 type Row = typeof plantRecovery.$inferSelect;
 const DAY = 86_400_000;
 
-export const RECOVERY_MESSAGES = {
+const RECOVERY_MESSAGES = {
   notSettling: "This plant isn't settling in",
   endBeforeStart: "That's before it started settling in",
   endInPast: "The new end has to be after today",
@@ -57,7 +57,7 @@ async function target(tx: Executor, plantId: string) {
 }
 
 /** The species' (stage, then the plant's overrides) `recovery_days`, else the default. */
-export async function recoveryDays(tx: Executor, plantId: string): Promise<number> {
+async function recoveryDays(tx: Executor, plantId: string): Promise<number> {
   const [p] = await tx
     .select({ data: species.data, overrides: plant.careOverrides })
     .from(plant)

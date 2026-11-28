@@ -13,7 +13,7 @@ import { ChannelRow, Field, GroupLabel, statusSub, TopicChips } from "./parts";
 
 const T = strings.notify;
 
-export const APPRISE_WIKI = "https://github.com/caronc/apprise/wiki";
+const APPRISE_WIKI = "https://github.com/caronc/apprise/wiki";
 
 export function Services({ targets, available, tz }: { targets: TargetView[]; available: boolean; tz: string }) {
   const [open, setOpen] = useState<string | "new" | null>(null);
@@ -67,7 +67,7 @@ export function Services({ targets, available, tz }: { targets: TargetView[]; av
   );
 }
 
-export function ServiceSheet({ target, tz, onClose }: { target: TargetView | null; tz: string; onClose: () => void }) {
+function ServiceSheet({ target, tz, onClose }: { target: TargetView | null; tz: string; onClose: () => void }) {
   const add = useAddTarget();
   const patch = usePatchTarget();
   const test = useTestTarget();

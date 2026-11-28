@@ -41,7 +41,7 @@ import { markGot } from "../wishes/got.js";
 import { isActive, mediumOf, recoveriesOf, recoveryView, startRecovery } from "./recovery.js";
 
 type PlantRow = typeof plant.$inferSelect;
-export type EmptiedVessel = { id: string; name: string } | null;
+type EmptiedVessel = { id: string; name: string } | null;
 
 export const PLANT_MESSAGES = {
   unknownSpecies: "Unknown species",

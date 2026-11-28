@@ -2,7 +2,7 @@ import { QueryClient } from "@tanstack/react-query";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { Sheet } from "../src/components/Sheet";
 import { capture } from "../src/feedback/capture";
 import { FeedbackRoot } from "../src/feedback/FeedbackRoot";
@@ -72,7 +72,6 @@ beforeEach(() => {
   URL.createObjectURL = vi.fn(() => "blob:shot");
   URL.revokeObjectURL = vi.fn();
 });
-afterEach(() => vi.unstubAllGlobals());
 
 const open = async () => {
   await userEvent.click(await screen.findByRole("button", { name: F.button }));

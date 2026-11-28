@@ -16,13 +16,13 @@ import { syncBuiltinSpecies } from "../src/species/sync.js";
 
 export type TestApp = { app: FastifyInstance; db: Db; cookie: string; photoDir: string; close(): Promise<void> };
 
-export const TEST_SECRET = "test-session-secret-0123456789abcdef";
+const TEST_SECRET = "test-session-secret-0123456789abcdef";
 export const TEST_PASSWORD = "test-password";
 
 let passwordHash: Promise<string> | undefined;
 const testPasswordHash = () => (passwordHash ??= hashPassword(TEST_PASSWORD));
 
-export function testConfig(
+function testConfig(
   databaseUrl: string,
   passwordHash: string,
   opts: { trustProxy?: boolean; webDist?: string } = {},

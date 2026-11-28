@@ -3,7 +3,7 @@ import { addDays } from "@rhizel/shared";
 import { onlineManager, QueryClient } from "@tanstack/react-query";
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { BatchForm } from "../src/components/BatchParts";
 import { CareTiles } from "../src/components/care/CareTiles";
 import { ScopeHistory } from "../src/components/care/ScopeHistory";
@@ -17,7 +17,6 @@ import { PACKET_ID, packet, product, ROOM, SYS_ID, species, system, vessel } fro
 import { httpError, mockApi, renderAt } from "./render";
 
 afterEach(async () => {
-  vi.unstubAllGlobals();
   // The typed pH product is remembered per device.
   localStorage.clear();
   await clearOutbox();

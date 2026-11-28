@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { Settings } from "../src/pages/Settings";
 import { strings } from "../src/strings";
 import { mockApi, renderAt } from "./render";
@@ -28,8 +28,6 @@ const item = {
   system: { id: "s1", name: "Test bucket" },
   login_missing: false,
 };
-
-afterEach(() => vi.unstubAllGlobals());
 
 describe("developer mode", () => {
   it("General has the switch; Settings lists Developer only while it's on", async () => {

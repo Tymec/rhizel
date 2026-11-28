@@ -3,7 +3,7 @@ import { onlineManager, QueryClient, QueryClientProvider } from "@tanstack/react
 import { act, render, renderHook, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useLogCare, useTaskAction, useUndoCare } from "../src/api/careQueries";
 import { apiFetch } from "../src/api/client";
 import { OfflineLine } from "../src/components/OfflineLine";
@@ -55,11 +55,6 @@ beforeEach(async () => {
     defaultOptions: { queries: { retry: false }, mutations: { retry: false, networkMode: "always" } },
   });
   await resumeAfterLogin(qc);
-});
-afterEach(() => {
-  onlineManager.setOnline(true);
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 
 describe("the sender, after review", () => {
@@ -123,6 +118,18 @@ describe("the sender, after review", () => {
     );
     await flush(qc);
     expect((await list())[0]!.conflict).toBeUndefined();
+  });
+
+  it("calling flush while offline does not block a later online flush", async () => {
+    await enqueue(entry());
+    onlineManager.setOnline(false);
+    await flush(qc);
+    onlineManager.setOnline(true);
+    const sendMock = vi.fn(async () => json(201, {}));
+    vi.stubGlobal("fetch", sendMock);
+    await flush(qc);
+    expect(sendMock).toHaveBeenCalledTimes(1);
+    expect(await list()).toEqual([]);
   });
 
   it("an entry taken out while a sync runs isn't sent", async () => {

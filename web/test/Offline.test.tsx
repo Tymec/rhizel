@@ -1,15 +1,10 @@
 import { onlineManager, QueryClient } from "@tanstack/react-query";
 import { screen } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { ApiRequestError, apiFetch } from "../src/api/client";
 import { OfflineLine } from "../src/components/OfflineLine";
 import { clearPersistedCache, persister } from "../src/offline/persist";
 import { mockApi, renderAt } from "./render";
-
-afterEach(() => {
-  onlineManager.setOnline(true);
-  vi.unstubAllGlobals();
-});
 
 const client = () => new QueryClient({ defaultOptions: { queries: { retry: false } } });
 

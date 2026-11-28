@@ -1,6 +1,6 @@
 # Deploying Rhizel
 
-The app is two containers, `db` (Postgres with TimescaleDB) and `server` (the API plus the built web app), plus two optional ones: `apprise` for notifications and `mosquitto` for sensor nodes. It serves plain HTTP and expects a **TLS-terminating reverse proxy** in front of it. Budget: about 1.5 GB RAM in total. An idle stack uses well under 200 MB.
+The app is two containers, `db` (Postgres with TimescaleDB) and `server` (the API plus the built web app), plus two optional ones: `apprise` for notifications and `mosquitto` for sensor nodes. It serves plain HTTP and expects a **TLS-terminating reverse proxy** in front of it. Budget: about 1.6 GB RAM in total with every option. An idle stack uses well under 200 MB.
 
 ## First run
 
@@ -26,9 +26,9 @@ If you'll use the optional parts, list them in `.env` once, e.g. `COMPOSE_PROFIL
 
 ### Pick the image
 
-- **Published image (recommended).** CI publishes `ghcr.io/tymec/rhizel` for every release: `:X.Y.Z`, `:X.Y` (the
-  newest patch of that minor), `:latest` (the newest build of `main`) and `:sha-<commit>`. Set `RHIZEL_TAG` in `.env`
-  to a minor version, e.g. `RHIZEL_TAG=0.2`, so upgrades are a `pull` and never jump a minor by surprise. Without it
+- **Published image (recommended).** CI publishes `ghcr.io/tymec/rhizel`: every release tag gives `:X.Y.Z` and `:X.Y`
+  (the newest patch of that minor); every push to `main` gives `:latest` and `:sha-<commit>`. Set `RHIZEL_TAG` in `.env`
+  to a minor version, e.g. `RHIZEL_TAG=0.4`, so upgrades are a `pull` and never jump a minor by surprise. Without it
   the compose file uses `:latest`. While the repository is private, pulling needs a login first:
   `docker login ghcr.io` with a GitHub token that can read packages.
 - **Build from source.** `docker compose build` builds the image from this clone under the same name. Pass the
@@ -54,6 +54,9 @@ read -s PW && echo -n "$PW" | pnpm -F @rhizel/server hash-password
 read -s PW && echo -n "$PW" | docker compose run --rm --no-deps -T server server/dist/scripts/hash-password.js
 ```
 
+To change the password later, make a new hash the same way, replace `APP_PASSWORD_HASH` in `.env` and run
+`docker compose up -d`. Change `SESSION_SECRET` too to sign out every device.
+
 ### Start it
 
 ```sh
@@ -61,7 +64,8 @@ docker compose up -d
 curl -fsS localhost:8080/api/health    # → {"ok":true,"mqtt":"off"}
 ```
 
-Use your `HOST_PORT` if you changed it. `mqtt` says whether the broker is `off` (not set up), `connected` or `down`;
+Use your `HOST_PORT` if you changed it; with no published port (behind the proxy's network), `docker compose ps`
+shows `server` as healthy. `mqtt` says whether the broker is `off` (not set up), `connected` or `down`;
 it's informational and never fails the health check. On start the server runs any new database migrations and syncs
 the built-in species. Then open `PUBLIC_BASE_URL` and log in.
 
@@ -105,7 +109,7 @@ Everything is set up in the app under **Settings › Notifications**. Each desti
 
    The [Apprise wiki](https://github.com/caronc/apprise/wiki) lists every service. Links are stored in the database, never shown again and left out of exports.
 
-Each device and service chooses what it **receives**: the daily digest, alerts (with sensor nodes, later), or everything.
+Each device and service chooses what it **receives**: the daily digest, alerts (a failed backup now; sensor alerts later), or everything.
 
 **Heartbeat.** Under Heartbeat, paste a link the server should call every few minutes, such as a healthchecks.io check (`https://hc-ping.com/<uuid>`) or an Uptime Kuma push monitor. If the calls stop (server, host or network down), that service alerts you through its own channels. An optional fail link (e.g. `https://hc-ping.com/<uuid>/fail`) is called once when a digest couldn't be sent anywhere. More options set the timeout, retries and the wait between retries.
 
@@ -163,25 +167,31 @@ docker run --rm -i -v rhizel_photos:/data/photos busybox sh -c 'rm -rf /data/pho
 ```
 
 The server image has no shell or `tar`, so the photo steps use a throwaway `busybox` container on the `photos` volume.
+If your photos are on a bind mount instead, tar that folder (in `backup.sh` too).
 
 ## Upgrading
 
 1. **Back up:** Settings › Data › **Back up now**, and download it (or `./backup.sh`).
-2. **Get the new image:** `docker compose pull` for the published image (a new minor: change `RHIZEL_TAG` first), or
-   `git pull` and the `docker compose build` command above for a source build.
+2. **Get the new image:** `git pull` in the clone first (it brings new image pins for `db`, `apprise` and `mosquitto`
+   and broker config changes). Then `docker compose pull` for the published image (a new minor: change `RHIZEL_TAG`
+   first), or the `docker compose build` command above for a source build.
 3. **Start it:** `docker compose up -d`. Migrations run automatically on start.
 4. **Check it:** `curl -fsS localhost:8080/api/health` and `docker compose logs --tail 30 server` (migration output,
    errors).
+5. **After a `db` image change**, update the TimescaleDB extension in the database:
+   `docker compose exec db psql -X -U rhizel -d rhizel -c "ALTER EXTENSION timescaledb UPDATE"`, then
+   `docker compose restart server` so it reconnects to the updated extension. The `-pg16` part of the tag never
+   changes in place: a new Postgres major needs a backup and a restore into a fresh database.
 
 **Rolling back.** Migrations only go forward, so an older image may not run on a database a newer one migrated. Set
-`RHIZEL_TAG` back (or rebuild the older commit) and restore the backup from step 1. A restore needs an empty Rhizel:
-`docker compose down`, `docker volume rm rhizel_db-data`, `docker compose up -d`, log in and restore it from Settings ›
-Data. Or restore the dump instead (below).
+`RHIZEL_TAG` back (on `:latest`, pin the previous `:sha-<commit>`; or rebuild the older commit) and restore the backup
+from step 1. A restore needs an empty Rhizel: `docker compose down`, `docker volume rm rhizel_db-data rhizel_photos`,
+`docker compose up -d`, log in and restore it from Settings › Data. Or restore the dump instead (above).
 
 **Update notice.** Settings › About shows the running version and the changelog. Switch on **Check for new versions**
 there to see when a newer release is out: at most once a day, the server asks GitHub's public API for the latest
 release of `RELEASE_REPO` (this project by default; set it to `owner/repo` for a fork). Nothing else is sent, and it's
-off by default.
+off by default. While the repository is private it finds nothing.
 
 ## Nodes
 

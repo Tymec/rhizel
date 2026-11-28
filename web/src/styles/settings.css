@@ -593,20 +593,6 @@
 .key-revoked .key-prefix {
   text-decoration: line-through;
 }
-.key-new {
-  align-self: flex-start;
-  justify-self: start;
-  width: auto;
-  min-height: 44px;
-  padding: 0 18px;
-  border-radius: 12px;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-}
-.key-activity {
-  justify-content: space-between;
-}
 .key-field {
   display: grid;
   gap: 6px;

@@ -204,9 +204,6 @@
   justify-self: start;
 }
 
-.node-add {
-  justify-self: start;
-}
 .step-of {
   font-size: 12px;
   color: var(--muted);

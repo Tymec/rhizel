@@ -18,10 +18,10 @@ export function newerRelease(a: AboutView): string | null {
 }
 
 /** "Version 0.1.0", or "Development build". */
-export const versionTitle = (a: AboutView) => (a.version === "dev" ? A.dev : A.version(a.version));
+const versionTitle = (a: AboutView) => (a.version === "dev" ? A.dev : A.version(a.version));
 
 /** "0.2.0 is out · + 3 changes · a8337cd": only the parts that apply. */
-export function versionSub(a: AboutView): string {
+function versionSub(a: AboutView): string {
   const newer = newerRelease(a);
   return [newer && A.isOut(newer), a.commits_since > 0 && A.ahead(a.commits_since), a.commit]
     .filter(Boolean)
@@ -73,7 +73,7 @@ export function AboutGroup() {
 
 const DATE = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 /** "2026-12-09" → "9 Dec 2026" (a calendar day, no timezone to apply). */
-export const releaseDate = (date: string) => DATE.format(new Date(`${date}T12:00:00Z`));
+const releaseDate = (date: string) => DATE.format(new Date(`${date}T12:00:00Z`));
 
 /** One release: its version, date and lines. `level` keeps the headings right where it sits. */
 export function ReleaseNotes({ r, level }: { r: ChangelogRelease; level: 2 | 3 }) {

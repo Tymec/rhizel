@@ -1,4 +1,4 @@
-export type LimitCheck = { allowed: true } | { allowed: false; retryAfterSec: number };
+type LimitCheck = { allowed: true } | { allowed: false; retryAfterSec: number };
 
 export type LoginLimiter = {
   /** An allowed try holds a slot until recordFailure, recordSuccess or release settles it. */

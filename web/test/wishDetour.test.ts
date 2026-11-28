@@ -3,7 +3,6 @@ import { detourFor, endDetour, handSpecies, startDetour } from "../src/wishDetou
 
 afterEach(() => {
   vi.restoreAllMocks();
-  vi.unstubAllGlobals();
   endDetour();
 });
 

@@ -1,6 +1,6 @@
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { PhotoInput } from "../src/components/PhotoInput";
 import { strings } from "../src/strings";
 import { mockApi, renderAt } from "./render";
@@ -8,7 +8,6 @@ import { mockApi, renderAt } from "./render";
 beforeEach(() => {
   vi.stubGlobal("URL", Object.assign(URL, { createObjectURL: vi.fn(() => "blob:preview"), revokeObjectURL: vi.fn() }));
 });
-afterEach(() => vi.unstubAllGlobals());
 
 const open = () => renderAt(<PhotoInput ownerType="plant" ownerId="p1" />, { path: "/", url: "/" });
 

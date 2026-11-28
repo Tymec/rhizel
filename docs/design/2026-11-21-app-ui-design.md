@@ -1,6 +1,8 @@
 # App v1 — UI design (look, feel, layout)
 
-**Status:** approved by the owner on 2026-11-21, after five rounds of clickable mockups. Round 6 (approved 2026-11-22) added §11: wide screens, depth, motion, and new Places, Propagate and Move designs. Round 7 (2026-11-25, released in 0.4.0) added §12: UI consistency ground truth, Dialog vs. Subpage policy, Settings & secondary screen standards, and desktop Plants/logging refinements. For the actionable, agent-ready component, spacing, alignment, and pre-review rules distilled from §11–§12 and subsequent reviews, see **[docs/spec/08-ui-style-guide.md](../spec/08-ui-style-guide.md)**. Where a later section or `08-ui-style-guide.md` disagrees with an earlier section, the newer rule wins.
+> **Status:** Built · rounds 1–7, 2026-11-21 → 2026-11-25 (released in 0.4.0) · Historical record: the live UI rules are [docs/spec/08-ui-style-guide.md](../spec/08-ui-style-guide.md); this doc isn't updated any more. Since 0.4.0 search lives in the desktop sidebar, not in a box on each wide page (§11.8).
+
+Approved by the owner on 2026-11-21, after five rounds of clickable mockups. Round 6 (approved 2026-11-22) added §11: wide screens, depth, motion, and new Places, Propagate and Move designs. Round 7 (2026-11-25, released in 0.4.0) added §12: UI consistency ground truth, Dialog vs. Subpage policy, Settings & secondary screen standards, and desktop Plants/logging refinements. For the actionable, agent-ready component, spacing, alignment, and pre-review rules distilled from §11–§12 and subsequent reviews, see **[docs/spec/08-ui-style-guide.md](../spec/08-ui-style-guide.md)**. Where a later section or `08-ui-style-guide.md` disagrees with an earlier section, the newer rule wins.
 **Extends:** [plant app v1 design](2026-11-20-plant-app-v1-design.md) §7 (screens). Where the two disagree on how something looks or behaves on screen, this document wins.
 
 ## 1. Intent

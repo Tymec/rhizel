@@ -4,13 +4,6 @@
   display: grid;
   gap: 12px;
 }
-.card-flat {
-  border: 0;
-  background: none;
-}
-.card-flat.kit-card-pad {
-  padding: 0;
-}
 .bars {
   display: grid;
   gap: 6px;

@@ -40,7 +40,7 @@ import { maintenance, product, productContainer, productUse, purchase, purchaseL
 import { ConflictError, HttpError, NotFoundError } from "../errors.js";
 import { timezoneFor } from "../settings/service.js";
 
-export type ProductRow = typeof product.$inferSelect;
+type ProductRow = typeof product.$inferSelect;
 type ContainerRow = typeof productContainer.$inferSelect;
 
 const target = (row: { id: string; name: string }) => ({ target: { type: "product", id: row.id, label: row.name } });

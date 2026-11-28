@@ -26,7 +26,7 @@ function serial<T>(fn: () => Promise<T>): Promise<T> {
 }
 
 /** EXIF DateTimeOriginal, shifted by OffsetTimeOriginal when the camera wrote one (else read as UTC). */
-export function exifTakenAt(exif: Buffer | undefined): Date | null {
+function exifTakenAt(exif: Buffer | undefined): Date | null {
   if (!exif) return null;
   try {
     const photo = exifReader(exif).Photo;

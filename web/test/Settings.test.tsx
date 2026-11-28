@@ -1,13 +1,12 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { Settings } from "../src/pages/Settings";
 import { strings } from "../src/strings";
 import { setWide } from "./media";
 import { mockApi, renderAt } from "./render";
 
 afterEach(() => {
-  vi.unstubAllGlobals();
   setWide(false);
   localStorage.clear();
   delete document.documentElement.dataset.theme;

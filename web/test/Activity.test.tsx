@@ -2,15 +2,13 @@ import type { ActivityEntry } from "@rhizel/shared";
 import { todayIn } from "@rhizel/shared";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { SideNav } from "../src/components/SideNav";
 import { TimelineList } from "../src/components/Timeline";
 import { Activity, dayHeading, localDay } from "../src/pages/Activity";
 import { strings } from "../src/strings";
 import { ROOM, SYS_ID } from "./fixtures";
 import { mockApi, renderAt } from "./render";
-
-afterEach(() => vi.unstubAllGlobals());
 
 const T = strings.activity;
 const GROUP = "99999999-9999-4999-8999-999999999999";
@@ -158,6 +156,7 @@ describe("Activity", () => {
 
 describe("via labels", () => {
   it("a timeline row made by an assistant says so", () => {
+    mockApi({});
     renderAt(
       <TimelineList
         events={[

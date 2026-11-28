@@ -30,7 +30,7 @@ import { OCCUPANCY_MESSAGES, occupiedSites, systemPlantCount } from "./occupancy
 
 type SystemRow = typeof system.$inferSelect;
 
-export const MESSAGES = {
+const MESSAGES = {
   notCreatable: "This system type becomes available with circulating systems (M7)",
   activeOverride: "Systems with pumps or automatic filling come with circulating systems (M7)",
   onlyRaise: "The water-risk level can only be raised",

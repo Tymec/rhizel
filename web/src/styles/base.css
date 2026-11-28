@@ -483,10 +483,6 @@ h1 {
   top: 8px;
   right: 8px;
 }
-.bottom-nav-icon {
-  font-size: 1.25rem;
-  line-height: 1;
-}
 
 .list {
   list-style: none;
@@ -494,18 +490,6 @@ h1 {
   padding: 0;
   display: grid;
   gap: 0.5rem;
-}
-.list-item {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  min-height: var(--tap);
-  padding: 0.75rem 1rem;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  color: var(--text);
-  text-decoration: none;
 }
 
 .form {
@@ -866,14 +850,6 @@ input[type="radio"] {
   border: 1px solid var(--border);
   color: var(--muted);
   vertical-align: middle;
-}
-.chip-active {
-  border-color: var(--accent);
-  color: var(--accent);
-}
-.chip-commissioning {
-  border-color: var(--warn);
-  color: var(--warn);
 }
 .site-map {
   display: grid;

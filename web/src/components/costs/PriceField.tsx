@@ -8,7 +8,7 @@ import { useToast } from "../Toast";
 const P = strings.costs.price;
 
 /** What the box holds → minor units; "" is no price (null); garbage is undefined. */
-export const typedPrice = (text: string): number | null | undefined =>
+const typedPrice = (text: string): number | null | undefined =>
   text.trim() === "" ? null : (parseMoney(text, browserLocale()) ?? undefined);
 /** Empty or an amount: the form can save. */
 export const priceOk = (text: string) => typedPrice(text) !== undefined;

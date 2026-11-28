@@ -10,7 +10,7 @@ import { useToast } from "../../components/Toast";
 import { strings } from "../../strings";
 import { useWide } from "../../useWide";
 
-export const currentTarget = (p: PlantView): PlacementTarget | null =>
+const currentTarget = (p: PlantView): PlacementTarget | null =>
   !p.placement
     ? null
     : p.placement.type === "site"

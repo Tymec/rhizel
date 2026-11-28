@@ -403,24 +403,6 @@
 .dialog .stepper-grid {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
-.dialog .sheet-inline-foot {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding-top: 12px;
-  border-top: 1px solid var(--edge);
-}
-.dialog .sheet-inline-foot-end {
-  justify-content: flex-end;
-}
-.dialog .sheet-inline-foot .button-main {
-  width: auto;
-  min-height: 44px;
-  padding: 0 22px;
-  font-size: 15px;
-  border-radius: 12px;
-}
 .dialog .sheet-body > .button-main,
 .dialog .sheet-body > .button-danger,
 .dialog .form > .button-main,

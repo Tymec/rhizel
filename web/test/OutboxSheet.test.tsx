@@ -1,7 +1,7 @@
 import { onlineManager, QueryClient } from "@tanstack/react-query";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { OfflineLine } from "../src/components/OfflineLine";
 import { SaveForm } from "../src/components/SaveForm";
 import { clearOutbox, enqueue, list, type NewEntry, update } from "../src/offline/outbox";
@@ -29,10 +29,6 @@ const client = () =>
 beforeEach(async () => {
   await clearOutbox();
   await resumeAfterLogin(client());
-});
-afterEach(() => {
-  onlineManager.setOnline(true);
-  vi.unstubAllGlobals();
 });
 const line = () => renderAt(<OfflineLine />, { path: "/", url: "/", client: client() });
 

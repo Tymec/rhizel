@@ -52,6 +52,22 @@ export function mockApi(routes: Record<string, unknown>) {
   return calls;
 }
 
+const activeClients = new Set<QueryClient>();
+
+/** Lets teardown cancel and clear a QueryClient a test mounts itself (renderAt tracks its own). */
+export function trackClient(client: QueryClient): QueryClient {
+  activeClients.add(client);
+  return client;
+}
+
+/** Cancels in-flight queries and clears caches of every QueryClient rendered during a test. */
+export async function clearRenderedClients(): Promise<void> {
+  const clients = [...activeClients];
+  activeClients.clear();
+  await Promise.all(clients.map((c) => c.cancelQueries()));
+  for (const c of clients) c.clear();
+}
+
 /** Renders `element` at `path` (pattern) for `url` inside a fresh QueryClient and memory router. */
 export function renderAt(
   element: ReactNode,
@@ -59,6 +75,7 @@ export function renderAt(
 ) {
   const client =
     given ?? new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+  trackClient(client);
   // A layout like the app's Shell: what it hosts (What you used) outlives the page.
   const router = createMemoryRouter(
     [

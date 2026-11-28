@@ -53,7 +53,7 @@ export function isUnstorableText(err: unknown): boolean {
  * A Drizzle query error carries the query's parameters (in `params`, its message and its stack): new key hashes,
  * notes, anything the grower typed. Log the query and the database's own error, never the values.
  */
-export function loggable(err: unknown): unknown {
+function loggable(err: unknown): unknown {
   if (!(err instanceof DrizzleQueryError)) return err;
   const pg = err.cause as { message?: string; code?: string; constraint_name?: string } | undefined;
   const safe = Object.assign(new Error(`Failed query: ${err.query}`), {

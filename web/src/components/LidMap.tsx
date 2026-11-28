@@ -4,7 +4,7 @@ import { strings } from "../strings";
 import { useWide } from "../useWide";
 import { PlantGlyph } from "./icons";
 
-export type Occupant = {
+type Occupant = {
   id: string;
   name: string;
   icon: PlantIconName;

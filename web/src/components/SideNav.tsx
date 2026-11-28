@@ -30,7 +30,7 @@ export function SideNav() {
       {openSearch && (
         <button type="button" className="side-nav-search" aria-label={strings.search.label} onClick={openSearch}>
           <Icon name="search" size={15} />
-          <span className="side-nav-search-text">Search</span>
+          <span className="side-nav-search-text">{strings.search.nav}</span>
           <kbd>{strings.search.shortcut}</kbd>
         </button>
       )}

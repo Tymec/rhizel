@@ -1,7 +1,7 @@
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 
-export type FakeRequest = { method: string; path: string; headers: Record<string, string>; body: string };
+type FakeRequest = { method: string; path: string; headers: Record<string, string>; body: string };
 export type Fake = {
   url: string;
   requests: FakeRequest[];

@@ -32,7 +32,7 @@ import {
 } from "./channels.js";
 import { addDevice, listDevices, noDevices, resubscribeDevice, sendPush, setDeviceTopics, vapidKeys } from "./push.js";
 
-export const testMessage = (config: Config): Message => ({
+const testMessage = (config: Config): Message => ({
   title: "Test from Rhizel",
   body: "If you can read this, notifications work.",
   url: `${config.publicBaseUrl.replace(/\/+$/, "")}/settings/notifications`,
@@ -41,7 +41,7 @@ export const testMessage = (config: Config): Message => ({
   topic: "test",
 });
 
-export async function notifyView(db: Executor, config: Config): Promise<NotifyView> {
+async function notifyView(db: Executor, config: Config): Promise<NotifyView> {
   const targets = (await listTargets(db)).map(targetView);
   const devices = await listDevices(db);
   // Apprise services only count while the server can reach Apprise.

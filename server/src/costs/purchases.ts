@@ -709,7 +709,7 @@ export async function priceOf(
   return r ? { amount_minor: r.amount, purchase_id: r.purchaseId, bought_on: r.boughtOn } : null;
 }
 
-export const PRICE_ON_RECEIPT =
+const PRICE_ON_RECEIPT =
   "This price is on a purchase with other lines: change its day or shop on the purchase, not here.";
 
 /**

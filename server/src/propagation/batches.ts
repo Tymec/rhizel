@@ -26,7 +26,7 @@ import { giveSeeds, isUsedUp, lockPacket, takeSeeds } from "./packets.js";
 
 type BatchRow = typeof seedBatch.$inferSelect;
 
-export const onlyLeft = (n: number) => `Only ${n} ${n === 1 ? "seedling is" : "seedlings are"} left in this batch`;
+const onlyLeft = (n: number) => `Only ${n} ${n === 1 ? "seedling is" : "seedlings are"} left in this batch`;
 
 /** Views for batch rows in a fixed number of queries. */
 export async function toBatchViews(tx: Executor, rows: BatchRow[], tz = "UTC"): Promise<BatchView[]> {

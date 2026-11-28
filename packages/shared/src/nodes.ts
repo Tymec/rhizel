@@ -1,4 +1,4 @@
-import { NODE_ID_RE } from "@rhizel/protocol";
+import { type KnownClass, NODE_ID_RE } from "@rhizel/protocol";
 import { z } from "zod";
 
 /** Battery nodes' wake interval (FW-PWR-01): 1 minute – 24 hours, 3 hours by default. */
@@ -11,7 +11,6 @@ export const NODE_STATUSES = ["waiting", "attached", "removed"] as const;
 export type NodeStatus = (typeof NODE_STATUSES)[number];
 /** What the node last said about itself. */
 export const NODE_CONN = ["online", "offline", "asleep", "unknown"] as const;
-export type NodeConn = (typeof NODE_CONN)[number];
 /** What the app shows: battery nodes are judged by their wake schedule (design §4). */
 export type Liveness = "online" | "asleep" | "late" | "offline" | "unknown";
 export const SIM_KINDS = ["unit", "pot"] as const;
@@ -26,6 +25,22 @@ export const NodeUpdateSchema = z.object({
 export type NodeUpdate = z.infer<typeof NodeUpdateSchema>;
 export const NodeAttachSchema = z.object({ system_id: z.uuid(), name: z.string().trim().min(1).max(60).optional() });
 export type NodeAttach = z.infer<typeof NodeAttachSchema>;
+
+/** Classes the node needs a reservoir for: a unit node on a soil pot measures nothing. */
+const CHEMISTRY_CLASSES: ReadonlySet<string> = new Set<KnownClass>(["ph", "ec", "tds"]);
+export type AttachRefusal = "test_only" | "no_water";
+/**
+ * Why a system can't take a node, or null; the app and the server use the same rules (design §6). `classes` are the
+ * node's live entities' classes (gone ones left out).
+ */
+export function attachRefusal(
+  node: { simulated: boolean; classes: readonly (string | null)[] },
+  system: { isTest: boolean; hasReservoir: boolean },
+): AttachRefusal | null {
+  if (node.simulated && !system.isTest) return "test_only";
+  if (!system.hasReservoir && node.classes.some((c) => c !== null && CHEMISTRY_CLASSES.has(c))) return "no_water";
+  return null;
+}
 export const SimCreateSchema = z.object({ kind: z.enum(SIM_KINDS) });
 
 export type NodeListItem = {

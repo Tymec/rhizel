@@ -10,7 +10,7 @@ It is built for one person, but new system types and addons should need **a new 
 
 **Beyond hydroponics (a bonus):** soil plants, plants living in water and propagation (seed batches, cuttings) are tracked in the same app, organised by room. Every plant is its own record with a full history. The **app is built first**, before any node; nodes and addons plug into it as they become ready (D19).
 
-The app half also has an assistant endpoint (MCP) with an activity log of every change, backup and restore, an offline queue for the phone, a seed stash, a wishlist and versioned releases with a changelog. Per-feature detail is in the [design docs](../design/), web UI implementation rules are in [08-ui-style-guide.md](08-ui-style-guide.md), and what's built is in [05](05-roadmap.md).
+The app half also has an assistant endpoint (MCP) with an activity log of every change, backup and restore, an offline queue for the phone, a seed stash, a wishlist, gear and costs, sensor nodes (simulated until the hardware exists) and versioned releases with a changelog. Per-feature detail is in the [design docs](../design/), web UI implementation rules are in [08-ui-style-guide.md](08-ui-style-guide.md), and what's built is in [05](05-roadmap.md).
 
 ### Top priorities, in order
 1. **Never flood the home.** See [06-water-safety.md](06-water-safety.md). It overrides every other doc.

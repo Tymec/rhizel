@@ -1,7 +1,10 @@
 # Costs: what growing costs, and what it gives back
 
-Status: approved 2026-11-26; built. Roadmap MF. Builds on Gear
-(`2026-11-26-gear-design.md`, migration `0019_gear`); costs is migration `0020_costs`.
+> **Status:** Built · 2026-11-26 · milestone MF (released in 0.3.0); migration `0020_costs` · Historical record: code and docs/spec are the source of truth.
+
+Builds on Gear (`2026-11-26-gear-design.md`, migration `0019_gear`). As built, prices go through dedicated MCP
+tools (`set_price` for packets, equipment and plants, `set_container_price`, `list_unopened`), and energy and market
+prices have `list_energy_prices`, `list_market_prices`, `delete_energy_price` and `delete_market_price`.
 
 ## Why
 
@@ -133,7 +136,7 @@ logs uses of it, month by month. A bottle never logged stays 89 zł of spending 
   the room. `power = none`: nothing. `metered`: the hook (today: treated like `none`, with a note). Missing
   watts or hours: nothing, and the Costs page lists it as "not counted: watts missing".
 - **Equipment purchases**: a line linked to equipment is that equipment's price. It counts in spending and
-  on the room's money card, **not** on plants (no depreciation; see non-goals). The equipment page shows it.
+  on the room's money card, **not** on plants (no depreciation; see non-goals). The equipment sheet shows it.
 - **Periods**: `equipment_period` keeps a copy of power, watts, hours, serves and retired/in use at every change,
   and each past day uses the period it fell in. Changing a light, moving what it serves, or retiring and
   restoring it never rewrites past days.
@@ -246,7 +249,8 @@ remainder so shares add up to the line).
 - **Shares** keep the order of their targets by name; rounding is largest remainder, stable by target order.
 - **Money cards:** the server sends `month_parts` so a place card shows this month's parts every month, and part
   details are structured (names, "its share of tote A", batch sown date, plants that made it) for the web to word.
-- **Container words follow the unit:** ml and l say bottle, g and kg say bag, pcs says pack.
+- **Container words:** by role first (medium: bag; nutrient, supplement, pH, sanitiser, pest: bottle), else by the
+  unit (pcs: pack, g and kg: bag, ml and l: bottle).
 - **Seed batches** have `done_at` (when the grower marked the batch done): its seed cost stops being spread after that.
 - **Harvest value** is one number everywhere: the typed value if there is one, else weight or count times the price
   of that day; the view also says where it came from.

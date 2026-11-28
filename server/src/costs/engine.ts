@@ -27,8 +27,6 @@ import {
 import { dayIn, type Landing, loadOccupancy, noonIn, type Occupancy } from "./occupancy.js";
 import { priceOn } from "./prices.js";
 
-export type { Landing } from "./occupancy.js";
-
 /**
  * The attribution engine. Every cost starts as a **cost** on its first landing (the share's target, the use's
  * target, the batch a seed went into, what a light serves...), then **passes on** one level: a system to the
@@ -39,8 +37,8 @@ export type { Landing } from "./occupancy.js";
  * the loaders read everything a range needs in a fixed number of queries and hand it over.
  */
 
-export type AtomSource = "share" | "plant_link" | "equipment_link" | "use" | "seeds" | "energy";
-export type AtomRef = {
+type AtomSource = "share" | "plant_link" | "equipment_link" | "use" | "seeds" | "energy";
+type AtomRef = {
   purchase_id?: string;
   line_id?: string;
   use_id?: string;
@@ -77,7 +75,7 @@ export type Range = { from: string | null; to: string };
  * (its seeds) to every plant that came out of it. Nobody there: it stays. `via` names the batch a vessel's cost
  * passed through.
  */
-export function passOn(occ: Occupancy, first: Landing, day: string): { to: Landing; share: number; via?: string }[] {
+function passOn(occ: Occupancy, first: Landing, day: string): { to: Landing; share: number; via?: string }[] {
   const stay = [{ to: first, share: 1 }];
   if (first.id === null) return stay;
   const toPlants = (plants: string[], batchId: string, share: number, via: boolean) => {
@@ -116,7 +114,7 @@ export function spread(occ: Occupancy, cost: Cost): Atom[] {
 
 // ------------------------------------------------------------------------------- energy (pure)
 
-export type EquipmentRow = {
+type EquipmentRow = {
   id: string;
   name: string;
   locationId: string;
@@ -129,7 +127,7 @@ export type EquipmentRow = {
 };
 
 /** What an equipment ran on from `startsAt` until its next period (see `equipment_period`). */
-export type PeriodRow = {
+type PeriodRow = {
   equipmentId: string;
   startsAt: Date;
   active: boolean;
@@ -194,13 +192,13 @@ function periodOn(list: DayPeriod[], day: string): DayPeriod {
  * The kWh an equipment uses on a day it is in use; null when it can't be known. The one place `metered` will
  * plug in (smart plugs): today it gives the estimate for `fixed` only.
  */
-export function energyFor(p: Pick<PeriodRow, "power" | "watts" | "hoursPerDay">, _day: string): number | null {
+function energyFor(p: Pick<PeriodRow, "power" | "watts" | "hoursPerDay">, _day: string): number | null {
   if (p.power !== "fixed" || p.watts == null || p.hoursPerDay == null) return null;
   return (p.watts * p.hoursPerDay) / 1000;
 }
 
 /** The days in `range` an equipment may be in use: from `in_use_since`, never after today. */
-export function inUseDays(e: EquipmentRow, range: Range, today: string): string[] {
+function inUseDays(e: EquipmentRow, range: Range, today: string): string[] {
   const from = range.from && range.from > e.inUseSince ? range.from : e.inUseSince;
   const to = range.to < today ? range.to : today;
   const out: string[] = [];
@@ -227,7 +225,7 @@ export type EnergyDay = {
  * hours or serves, or retiring and restoring, never rewrites the past). `serves` is the current serves, used only
  * for equipment with no periods.
  */
-export function energyRows(
+function energyRows(
   equipments: EquipmentRow[],
   periods: PeriodRow[],
   serves: Map<string, Landing[]>,
@@ -265,7 +263,7 @@ export function energyRows(
  * A day's energy split evenly over what the equipment served that day; serving nothing, on its room. A plant it
  * serves directly that isn't alive at noon (not yet acquired, or ended) leaves its share on the room.
  */
-export function energyCosts(occ: Occupancy, rows: EnergyDay[]): Cost[] {
+function energyCosts(occ: Occupancy, rows: EnergyDay[]): Cost[] {
   return rows.flatMap((r) => {
     const room: Landing = { type: "room", id: r.room_id };
     const lands: Landing[] =
@@ -289,7 +287,7 @@ export function energyCosts(occ: Occupancy, rows: EnergyDay[]): Cost[] {
 
 // ------------------------------------------------------------------------------- purchases, uses, seeds (pure)
 
-export type LineRow = {
+type LineRow = {
   id: string;
   purchaseId: string;
   boughtOn: string;
@@ -298,8 +296,8 @@ export type LineRow = {
   linkType: string | null;
   linkId: string | null;
 };
-export type ShareRow = { lineId: string; targetType: string; targetId: string; shareMinor: number };
-export type UseRow = {
+type ShareRow = { lineId: string; targetType: string; targetId: string; shareMinor: number };
+type UseRow = {
   id: string;
   time: Date;
   amount: number;
@@ -313,8 +311,8 @@ export type UseRow = {
   /** The line its container was bought on (whatever the range), null when untracked. */
   line: LineRow | null;
 };
-export type PacketRow = { id: string; countKind: string; count: number | null };
-export type BatchRow = {
+type PacketRow = { id: string; countKind: string; count: number | null };
+type BatchRow = {
   id: string;
   sownAt: string;
   sownCount: number;
@@ -326,7 +324,7 @@ const kindOf = (l: LineRow) => lineKind((l.linkType as LinkType | null) ?? null)
 const lineRef = (l: LineRow) => ({ purchase_id: l.purchaseId, line_id: l.id });
 
 /** Shares on lines bought in the range: each on its target, on the purchase day. */
-export function shareCosts(occ: Occupancy, lines: Map<string, LineRow>, shares: ShareRow[]): Cost[] {
+function shareCosts(occ: Occupancy, lines: Map<string, LineRow>, shares: ShareRow[]): Cost[] {
   return shares.flatMap((s) => {
     const l = lines.get(s.lineId);
     if (!l) return [];
@@ -347,7 +345,7 @@ export function shareCosts(occ: Occupancy, lines: Map<string, LineRow>, shares: 
 }
 
 /** Lines linked to a bought plant (on the plant) or to equipment (on its room, never a plant). */
-export function linkCosts(occ: Occupancy, lines: LineRow[], equipmentRoom: Map<string, string>): Cost[] {
+function linkCosts(occ: Occupancy, lines: LineRow[], equipmentRoom: Map<string, string>): Cost[] {
   return lines.flatMap((l): Cost[] => {
     if (l.linkType === "plant" && l.linkId) {
       const first: Landing = { type: "plant", id: l.linkId };
@@ -385,7 +383,7 @@ export function linkCosts(occ: Occupancy, lines: LineRow[], equipmentRoom: Map<s
 }
 
 /** A use of a priced container: amount / container size x the container's price (line amount / quantity). */
-export function useCosts(occ: Occupancy, tz: string, uses: UseRow[]): Cost[] {
+function useCosts(occ: Occupancy, tz: string, uses: UseRow[]): Cost[] {
   return uses.flatMap((u): Cost[] => {
     const l = u.line;
     const size = toSmall(u.size, u.unit as ProductUnit);
@@ -421,7 +419,7 @@ const seedsUsed = (b: BatchRow) => Math.max(b.packetTaken, b.sownCount);
  * unknown, nothing. Never fewer than its batches used, so a packet never charges more than it cost (a batch linked
  * later, or an approximate packet sown past its count).
  */
-export function packetStartedWith(p: PacketRow, allBatches: BatchRow[]): number | null {
+function packetStartedWith(p: PacketRow, allBatches: BatchRow[]): number | null {
   if (p.countKind === "unknown" || p.count === null) return null;
   const own = allBatches.filter((b) => b.packetId === p.id);
   const started = p.countKind === "exact" ? p.count + own.reduce((a, b) => a + b.packetTaken, 0) : p.count;
@@ -432,7 +430,7 @@ export function packetStartedWith(p: PacketRow, allBatches: BatchRow[]): number 
 }
 
 /** Each batch sown in range from a priced packet: seeds sown x price per seed, on the batch, on its sowing day. */
-export function seedCosts(
+function seedCosts(
   occ: Occupancy,
   sown: BatchRow[],
   allBatches: BatchRow[],
@@ -649,7 +647,7 @@ export type NotCounted = {
 };
 
 /** Active equipment whose electricity can't be worked out, and why. */
-export function notCountedOf(equipments: EquipmentRow[]): NotCounted[] {
+function notCountedOf(equipments: EquipmentRow[]): NotCounted[] {
   return equipments.flatMap((e): NotCounted[] => {
     if (e.status !== "active") return [];
     const reason =

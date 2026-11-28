@@ -46,7 +46,6 @@ const about = (over: Record<string, unknown> = {}) => ({
 const settings = (release_check = false) => ({ timezone: "UTC", release_check });
 
 afterEach(() => {
-  vi.unstubAllGlobals();
   vi.restoreAllMocks();
   sessionStorage.clear();
   setWide(false);

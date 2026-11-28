@@ -1,7 +1,7 @@
 import type { Feedback } from "@rhizel/shared";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { FeedbackDetailPage } from "../src/feedback/FeedbackDetail";
 import { Settings } from "../src/pages/Settings";
 import { strings } from "../src/strings";
@@ -53,7 +53,6 @@ const list = (items: Feedback[]) => (_: unknown, url: URL) => {
 };
 
 afterEach(() => {
-  vi.unstubAllGlobals();
   setWide(false);
 });
 

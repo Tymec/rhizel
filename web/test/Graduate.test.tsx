@@ -1,13 +1,11 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { Batch } from "../src/pages/Batch";
 import { Graduate } from "../src/pages/Graduate";
 import { strings } from "../src/strings";
 import { BATCH_ID, batch, ROOM, species, system, VESSEL_ID, vessel } from "./fixtures";
 import { mockApi, renderAt } from "./render";
-
-afterEach(() => vi.unstubAllGlobals());
 
 const base = {
   [`GET /api/seed-batches/${BATCH_ID}`]: batch(),

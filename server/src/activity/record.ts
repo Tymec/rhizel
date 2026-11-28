@@ -6,7 +6,7 @@ import { activity, location, rack, seedBatch, system, vessel } from "../db/schem
 import { currentQueuedAt } from "../offline/idempotency.js";
 import { currentActor } from "./context.js";
 
-export type Ref = { type: string; id: string; label: string };
+type Ref = { type: string; id: string; label: string };
 
 export type ActivityInput = {
   action: ActivityAction;

@@ -59,7 +59,6 @@ const open = () =>
   renderAt(<Settings section="notifications" />, { path: "/settings/notifications", url: "/settings/notifications" });
 
 afterEach(() => {
-  vi.unstubAllGlobals();
   localStorage.clear();
   Reflect.deleteProperty(navigator, "serviceWorker");
 });

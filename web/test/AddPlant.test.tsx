@@ -1,13 +1,11 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { AddPlant } from "../src/pages/AddPlant";
 import { Plants } from "../src/pages/Plants";
 import { strings } from "../src/strings";
 import { plant, ROOM, species, system, vessel } from "./fixtures";
 import { mockApi, renderAt } from "./render";
-
-afterEach(() => vi.unstubAllGlobals());
 
 const base = {
   "GET /api/species": species,
