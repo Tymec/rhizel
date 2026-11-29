@@ -101,6 +101,7 @@ const WHAT: Record<ActivityAction, (d: D) => string> = {
   "alert.lower": (d) => `No longer urgent: ${alertText(d)}`,
   "alert.close": (d) => `All clear: ${alertText(d)}`,
   "alert.ack": (d) => `Seen: ${alertText(d)}`,
+  "batch.ungraduate": (d) => T.putBack(String((d.plant as { name?: string } | undefined)?.name ?? "")),
   "settings.update": () => "Changed settings",
   "notify_target.create": () => "Added notification service",
   "notify_target.update": () => "Changed notification service",

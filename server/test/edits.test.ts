@@ -150,7 +150,7 @@ describe("graduated seedlings keep their sowing date", () => {
       201,
     );
     await ok("POST", `/api/seed-batches/${b.id}/counts`, { sprouted: 1, alive: 1 });
-    const g = await ok("POST", `/api/seed-batches/${b.id}/graduate`, { plants: [{ name: "Aji 1" }] });
+    const g = await ok("POST", `/api/seed-batches/${b.id}/graduate`, { plants: [{ name: "Aji 1", target: null }] });
     const p = g.plants[0];
     expect(p).toMatchObject({ acquired_at: "2026-08-05", stage: { stage: "seedling" } });
     const events = await ok("GET", `/api/plants/${p.id}/timeline`);

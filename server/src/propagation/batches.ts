@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import {
+  BATCH_MESSAGES,
   type BatchCount,
   type BatchStatus,
   type BatchView,
@@ -13,13 +14,37 @@ import {
   type SeedBatchPatch,
   todayIn,
 } from "@rhizel/shared";
-import { and, asc, count, desc, eq, inArray, type SQL } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, type SQL, sql } from "drizzle-orm";
 import { inGroup } from "../activity/context.js";
 import { changes, placeOf, record } from "../activity/record.js";
 import type { Db, Executor } from "../db/client.js";
-import { batchCount, plant, plantStage, seedBatch, seedPacket, species } from "../db/schema.js";
+import {
+  batchCount,
+  careRule,
+  equipmentServes,
+  harvest,
+  healthIssue,
+  healthScore,
+  journalEntry,
+  maintenance,
+  manualReading,
+  photo,
+  placement,
+  plant,
+  plantRecovery,
+  plantStage,
+  productUse,
+  purchaseLine,
+  purchaseShare,
+  seedBatch,
+  seedPacket,
+  species,
+  task,
+  vessel,
+} from "../db/schema.js";
 import { ConflictError, invalid, NotFoundError } from "../errors.js";
 import { retimeUses, usesData, writeUses } from "../gear/uses.js";
+import { deleteOwnedPhotos, removePhotoFiles } from "../photos/store.js";
 import { assertPlaceable } from "../places/occupancy.js";
 import { type CreateCtx, createPlant, loadSpecies, toPlantViews } from "../plants/service.js";
 import { giveSeeds, isUsedUp, lockPacket, takeSeeds } from "./packets.js";
@@ -345,6 +370,16 @@ export async function graduate(
       const composted = input.composted ?? 0;
       if (input.plants.length + given + composted > remaining) throw invalid(onlyLeft(remaining));
 
+      // A sprout still in the batch's own vessel is a batch member, not a plant (counts track it); moving out is
+      // what makes it one. No target used to mean "stay in the batch's vessel", so it's refused the same way.
+      const home = input.plants.find(
+        (p) => p.target === undefined || (p.target?.type === "vessel" && p.target.id === row.vesselId),
+      );
+      if (home) {
+        const [v] = await tx.select({ name: vessel.name }).from(vessel).where(eq(vessel.id, row.vesselId));
+        throw invalid(BATCH_MESSAGES.stillInBatch(home.name, v?.name ?? "its vessel"));
+      }
+
       const sp = await loadSpecies(tx, row.speciesId);
       const ids: string[] = [];
       // A seedling's life starts at sowing: acquired on the sowing day, germinating from then, seedling from now.
@@ -362,7 +397,7 @@ export async function graduate(
             origin_batch_id: row.id,
             acquired_at: row.sownAt,
             stage: germinates ? "germinating" : seedling ? "seedling" : undefined,
-            target: p.target === undefined ? { type: "vessel", id: row.vesselId } : p.target,
+            target: p.target ?? null,
           },
           ctx,
         );
@@ -396,4 +431,124 @@ export async function graduate(
       return { batch: await getBatchView(tx, id, tz), plants: views };
     }),
   );
+}
+
+/**
+ * Undo a graduation that came too early: the plant goes back into its origin batch as a seedling (graduated − 1,
+ * so one more is left in the batch), its photos and its journal entries' photos move to the batch, its notes are
+ * kept in the activity entry, and the plant record is removed (not ended). A done batch opens again. Refused for a
+ * plant with history that can't move to a batch (harvests, health, care logs, readings, uses, costs, cuttings).
+ */
+export async function ungraduate(
+  db: Db,
+  photoDir: string,
+  plantId: string,
+  tz = "UTC",
+): Promise<{ batch: BatchView; plant_id: string }> {
+  const { view, files } = await db.transaction(async (tx) => {
+    const { plant: p, batch: row } = await canUngraduate(tx, plantId, true);
+
+    const batchRef = { type: "batch", id: row.id } as const;
+    // Its own photos and the photos of its notes go to the batch; a note's text becomes its photo's caption.
+    const moved = await tx
+      .update(photo)
+      .set({ ownerType: batchRef.type, ownerId: batchRef.id })
+      .where(and(eq(photo.ownerType, "plant"), eq(photo.ownerId, plantId)))
+      .returning({ id: photo.id });
+    const notes = await tx
+      .select()
+      .from(journalEntry)
+      .where(eq(journalEntry.plantId, plantId))
+      .orderBy(asc(journalEntry.time));
+    const live = notes.filter((n) => !n.deletedAt);
+    let photos = moved.length;
+    for (const n of live) {
+      const caption = n.text.trim().slice(0, 500) || null;
+      const owned = and(eq(photo.ownerType, "journal"), eq(photo.ownerId, n.id));
+      photos += (
+        await tx
+          .update(photo)
+          .set({ ownerType: batchRef.type, ownerId: batchRef.id, caption: sql`coalesce(${photo.caption}, ${caption})` })
+          .where(owned)
+          .returning({ id: photo.id })
+      ).length;
+    }
+    // Notes already deleted (waiting to be purged) go with their photos, as the purge would have done.
+    const gone = await deleteOwnedPhotos(
+      tx,
+      "journal",
+      notes.filter((n) => n.deletedAt).map((n) => n.id),
+    );
+    await tx.delete(journalEntry).where(eq(journalEntry.plantId, plantId));
+    const scope = (t: typeof careRule | typeof task) => and(eq(t.scopeType, "plant"), eq(t.scopeId, plantId));
+    await tx.delete(task).where(scope(task));
+    await tx.delete(careRule).where(scope(careRule));
+    await tx.delete(plantRecovery).where(eq(plantRecovery.plantId, plantId));
+    await tx.delete(placement).where(eq(placement.plantId, plantId));
+    await tx.delete(plantStage).where(eq(plantStage.plantId, plantId));
+    // A wish it was got from keeps its got state (got_plant_id clears on delete).
+    await tx.delete(plant).where(eq(plant.id, plantId));
+    const reopen = row.status === "done";
+    if (reopen) await tx.update(seedBatch).set({ status: "active", doneAt: null }).where(eq(seedBatch.id, row.id));
+
+    await record(tx, {
+      action: "batch.ungraduate",
+      ...(await batchTarget(tx, row)),
+      data: {
+        plant: { id: p.id, name: p.name },
+        photos,
+        notes: live.map((n) => ({ time: n.time.toISOString(), text: n.text })),
+        ...(reopen && { changes: { status: ["done", "active"] } }),
+      },
+    });
+    return { view: await getBatchView(tx, row.id, tz), files: gone };
+  });
+  await removePhotoFiles(photoDir, files);
+  return { batch: view, plant_id: plantId };
+}
+
+/** The plant and its batch when the plant can go back (locked for the undo), else the refusal the grower sees. */
+export async function canUngraduate(tx: Executor, plantId: string, lock = false) {
+  const pq = tx.select().from(plant).where(eq(plant.id, plantId));
+  const [p] = lock ? await pq.for("update") : await pq;
+  if (!p) throw new NotFoundError("No such plant");
+  if (!p.originBatchId) throw invalid(BATCH_MESSAGES.notFromBatch(p.name));
+  if (p.status !== "alive") throw new ConflictError(BATCH_MESSAGES.ended(p.name));
+  const bq = tx.select().from(seedBatch).where(eq(seedBatch.id, p.originBatchId));
+  const [batch] = lock ? await bq.for("update") : await bq;
+  if (!batch) throw new NotFoundError("No such seed batch");
+  const blocking = await historyOf(tx, plantId);
+  if (blocking.length) throw new ConflictError(BATCH_MESSAGES.hasHistory(p.name, blocking));
+  return { plant: p, batch, label: (await batchTarget(tx, batch)).target.label };
+}
+
+/** What a plant has that a batch can't hold, in the grower's words; empty when it can go back. */
+async function historyOf(tx: Executor, plantId: string): Promise<string[]> {
+  const has = async (q: Promise<{ n: number }[]>) => ((await q)[0]?.n ?? 0) > 0;
+  const n = { n: count() };
+  const scoped = <T extends typeof maintenance | typeof manualReading>(t: T) =>
+    and(eq(t.scopeType, "plant"), eq(t.scopeId, plantId));
+  const target = <T extends typeof productUse | typeof purchaseShare | typeof equipmentServes>(t: T) =>
+    and(eq(t.targetType, "plant"), eq(t.targetId, plantId));
+  const checks: [string, Promise<{ n: number }[]>][] = [
+    ["harvests", tx.select(n).from(harvest).where(eq(harvest.plantId, plantId))],
+    ["health issues", tx.select(n).from(healthIssue).where(eq(healthIssue.plantId, plantId))],
+    ["health scores", tx.select(n).from(healthScore).where(eq(healthScore.plantId, plantId))],
+    ["care logs", tx.select(n).from(maintenance).where(scoped(maintenance))],
+    ["readings", tx.select(n).from(manualReading).where(scoped(manualReading))],
+    ["products used on it", tx.select(n).from(productUse).where(target(productUse))],
+    ["costs shared to it", tx.select(n).from(purchaseShare).where(target(purchaseShare))],
+    [
+      "a purchase",
+      tx
+        .select(n)
+        .from(purchaseLine)
+        .where(and(eq(purchaseLine.linkType, "plant"), eq(purchaseLine.linkId, plantId))),
+    ],
+    ["equipment serving it", tx.select(n).from(equipmentServes).where(target(equipmentServes))],
+    ["plants grown from it", tx.select(n).from(plant).where(eq(plant.parentPlantId, plantId))],
+  ];
+  const out: string[] = [];
+  for (const [label, q] of checks) if (await has(q)) out.push(label);
+  return out;
 }

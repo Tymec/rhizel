@@ -492,8 +492,23 @@ const CASES: Record<string, Case> = {
   "POST /api/seed-batches/:id/graduate": {
     setup: async () => ({ id: await batchIn() }),
     url: (i) => `/api/seed-batches/${i.id}/graduate`,
-    body: () => ({ plants: [{ name: uniq("Seedling") }, { name: uniq("Seedling") }] }),
+    body: () => ({
+      plants: [
+        { name: uniq("Seedling"), target: null },
+        { name: uniq("Seedling"), target: null },
+      ],
+    }),
     expect: ["batch.graduate", "plant.create", "plant.create"],
+  },
+  "POST /api/plants/:id/ungraduate": {
+    setup: async () => {
+      const b = await batchIn();
+      await api("POST", `/api/seed-batches/${b}/counts`, { sprouted: 1, alive: 1 });
+      const g = await api("POST", `/api/seed-batches/${b}/graduate`, { plants: [{ name: uniq("S"), target: null }] });
+      return { id: g.plants[0].id };
+    },
+    url: (i) => `/api/plants/${i.id}/ungraduate`,
+    expect: ["batch.ungraduate"],
   },
   "POST /api/maintenance": {
     setup: async () => ({ sys: await bucket() }),
@@ -1084,7 +1099,12 @@ describe("propagation", () => {
   it("graduating is one group: the batch and each new plant", async () => {
     const id = await batchIn();
     const rows = await added(() =>
-      api("POST", `/api/seed-batches/${id}/graduate`, { plants: [{ name: uniq("S") }, { name: uniq("S") }] }),
+      api("POST", `/api/seed-batches/${id}/graduate`, {
+        plants: [
+          { name: uniq("S"), target: null },
+          { name: uniq("S"), target: null },
+        ],
+      }),
     );
     expect(new Set(rows.map((r) => r.groupId)).size).toBe(1);
     expect(rows[0]!.groupId).not.toBeNull();

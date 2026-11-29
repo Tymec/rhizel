@@ -120,7 +120,10 @@ describe("MCP parity tools", () => {
     const rows = await added(async () => {
       const g = await okCall("graduate_seedlings", {
         batch_id: batch.id,
-        plants: [{ name: "Dragon fruit 1" }, { name: "Dragon fruit 2" }],
+        plants: [
+          { name: "Dragon fruit 1", target: null },
+          { name: "Dragon fruit 2", target: null },
+        ],
       });
       expect(g.plants.map((p: { name: string }) => p.name)).toEqual(["Dragon fruit 1", "Dragon fruit 2"]);
       expect(g.batch.remaining).toBe(1);

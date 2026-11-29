@@ -28,6 +28,7 @@ export const activity = {
         : `${({ assistant: "Assistant", automation: "Automation", system: "System" } as Record<string, string>)[type] ?? type} · ${label}`,
     plants: (n: number) => `Added ${count(n, "plant")}`,
     movedOn: (n: number) => `Moved on ${count(n, "plant")}`,
+    putBack: (name: string) => (name ? `Put ${name} back in the batch` : "Put a plant back in the batch"),
     hidden: "(hidden)",
     notPlaced: "Not placed",
     above: (metric: string, value: number, min: number, max: number) =>

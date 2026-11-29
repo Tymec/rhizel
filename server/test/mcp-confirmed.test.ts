@@ -66,6 +66,7 @@ describe("confirmed MCP tools", () => {
         "end_plant",
         "retire_equipment",
         "retire_system",
+        "undo_graduation",
       ].sort(),
     );
     expect(tools.map((x) => x.name)).toContain("restore_journal_entry");

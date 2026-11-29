@@ -125,6 +125,7 @@ export const ACTIVITY_ACTIONS = [
   "alert.lower",
   "alert.close",
   "alert.ack",
+  "batch.ungraduate",
 ] as const;
 export type ActivityAction = (typeof ACTIVITY_ACTIONS)[number];
 

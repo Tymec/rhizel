@@ -1,4 +1,5 @@
 import type {
+  BatchView,
   EndStatus,
   HarvestInput,
   HarvestList,
@@ -258,6 +259,20 @@ export function useEndPlant(id: string) {
       apiFetch<MoveResult>(`${base(id)}/end`, { method: "POST", json: input }),
     onSettled: () => {
       refresh(qc, id);
+      invalidatePlaces(qc);
+    },
+  });
+}
+
+/** Undo a graduation: the plant goes back into its seed batch and is removed (the page then leaves for the batch). */
+export function useUngraduate(id: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => apiFetch<{ batch: BatchView; plant_id: string }>(`${base(id)}/ungraduate`, { method: "POST" }),
+    onSettled: () => {
+      void qc.invalidateQueries({ queryKey: ["plants", "list"] });
+      void qc.invalidateQueries({ queryKey: ["batches"] });
+      void qc.invalidateQueries({ queryKey: ["costs"] });
       invalidatePlaces(qc);
     },
   });

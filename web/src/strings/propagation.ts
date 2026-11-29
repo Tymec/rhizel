@@ -92,6 +92,10 @@ export const propagation = {
     back: "Back",
     submit: "Graduate",
     onlyLeft: (n: number) => `Only ${n} seedlings are left in this batch`,
+    /** Shown under a seedling whose spot is still the batch's own vessel (the server refuses it too). */
+    stillInBatch: (vessel: string) =>
+      `Still in ${vessel}. A sprout stays in its batch until it moves to its own pot or system: pick where it goes.`,
+    batchVessel: "the batch's vessel",
     graduated: (n: number) => (n === 1 ? "1 plant added" : `${n} plants added`),
   },
   bulk: {

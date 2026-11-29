@@ -16,7 +16,7 @@ import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { scopeTimeline } from "../care/timeline.js";
 import { timezoneFor } from "../settings/service.js";
-import { addCount, createBatch, getBatchView, graduate, listBatches, patchBatch } from "./batches.js";
+import { addCount, createBatch, getBatchView, graduate, listBatches, patchBatch, ungraduate } from "./batches.js";
 import {
   createPacket,
   deletePacket,
@@ -90,4 +90,8 @@ export const propagationRoutes: FastifyPluginAsyncZod = async (app) => {
     const zone = await tz();
     return graduate(db, req.params.id, req.body, { today: todayIn(zone) }, zone);
   });
+  // Undo a graduation: the plant goes back into its origin batch as a seedling.
+  app.post("/api/plants/:id/ungraduate", { schema: { params: IdParams } }, async (req) =>
+    ungraduate(db, app.config.photoDir, req.params.id, await tz()),
+  );
 };

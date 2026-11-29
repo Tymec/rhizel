@@ -67,6 +67,17 @@ export const BatchCountSchema = z
   .refine((c) => c.alive <= c.sprouted, { message: "Alive can't be more than sprouted", path: ["alive"] });
 export type BatchCount = z.infer<typeof BatchCountSchema>;
 
+/** What graduating and putting a plant back say when they refuse (shared so the app shows the same words). */
+export const BATCH_MESSAGES = {
+  /** A sprout is a plant only once it moves to its own pot or system. */
+  stillInBatch: (plant: string, vessel: string) =>
+    `${plant} would stay in ${vessel}, the batch's own vessel. A sprout stays part of its batch (record it in the counts) until it moves to its own pot or system.`,
+  notFromBatch: (plant: string) => `${plant} didn't come from a seed batch`,
+  ended: (plant: string) => `${plant} has ended; only a living plant can go back to its batch`,
+  hasHistory: (plant: string, what: string[]) =>
+    `${plant} has ${what.join(", ")}. Only a plant with nothing but photos and notes can go back to its batch.`,
+} as const;
+
 export const GraduateSchema = z.object({
   plants: z.array(z.object({ name, target: PlacementTargetSchema.nullable().optional() })).max(200),
   given_away: z.number().int().min(0).optional(),

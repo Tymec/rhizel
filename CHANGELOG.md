@@ -9,6 +9,7 @@
 - Node values now make the same pH, EC and top-up tasks a hand reading does, with the dose when the product is on your shelf.
 - The app updates as values, alerts and tasks happen, without refreshing.
 - Assistants can list and acknowledge alerts, read a sensor's chart and set a system's targets.
+- Graduating seedlings asks where each one moves: a sprout still in its batch's own tray stays in the batch (keep counting it there). A plant graduated too early can be put back into its batch from the plant's More menu, with its photos; assistants can do it too after you confirm.
 
 ## 0.4.1 — 2026-11-29
 
