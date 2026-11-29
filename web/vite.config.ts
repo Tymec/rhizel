@@ -42,8 +42,12 @@ export default defineConfig({
     }),
   ],
   server: {
-    // API_URL overrides the target when 8080 is taken locally (must match the server's PORT).
-    proxy: { "/api": process.env.API_URL ?? "http://localhost:8080" },
+    // API_URL overrides the target when 8080 is taken locally (must match the server's PORT). /mcp too, so an
+    // assistant pointed at the dev address (and add_photo's upload links) reach the server.
+    proxy: {
+      "/api": process.env.API_URL ?? "http://localhost:8080",
+      "/mcp": process.env.API_URL ?? "http://localhost:8080",
+    },
   },
   test: {
     environment: "jsdom",
