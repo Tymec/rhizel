@@ -46,7 +46,7 @@ Phase 1 (M4) is a handful of static T1 systems with no water movers: typically D
 
 ## 4. Architecture
 
-The target architecture. Built so far: the broker, ingest, notifications and the web UI; rules (alerts) come with M5 and automation with the addons (M9+).
+The target architecture. Built so far: the broker, ingest, notifications and the web UI; rules (targets, alerts and sensor tasks, M5a); automation comes with the addons (M9+).
 
 ```
             ┌──────────────── Docker host (any small amd64 box) ────────────────┐

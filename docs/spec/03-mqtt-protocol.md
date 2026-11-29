@@ -98,7 +98,7 @@ Started with `cmd {"cmd":"job_start","args":{type,…}}`. Cancelled with `job_ca
 ### `config/desired` → `config/reported`
 
 What M2 sends: `rev`, `name` (when set), `tz` and, for battery nodes, `intervals.report_s`. Every other field below
-comes with a later milestone (chemistry and the status light with M5, lights and the rack node with M3, water movers
+comes with a later milestone (chemistry and the status light with M5b, lights and the rack node with M3, water movers
 with the addons). The schema accepts unknown fields, so firmware must not require them yet.
 
 ```json
@@ -127,8 +127,8 @@ Commands: `calibrate_ph`, `calibrate_ec`, `calibrate_channel` (doser ml/s), `job
 
 ## 4. Discovery & adoption
 
-> The full adoption wizard is **M5**. Until then (M2) a node is paired (§5) and **attached**: its known sensors bind to
-> one system or its reservoir, and a node with a leak sensor or a water mover waits for M5 (04 `registry`).
+> The full adoption wizard is **M5b**. Until then (M2) a node is paired (§5) and **attached**: its known sensors bind to
+> one system or its reservoir, and a node with a leak sensor or a water mover waits for M5b (04 `registry`).
 
 1. The server subscribes to `rhizel/+/meta` and `rhizel/+/status`.
 2. An unknown id → a **pending node** in the UI.
