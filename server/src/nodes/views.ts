@@ -53,6 +53,7 @@ function item(
       conn: r.conn as "online",
       connAt: r.connAt,
       nextWakeAt: r.nextWakeAt,
+      lastSeenAt: r.lastSeenAt,
       reportS: r.reportS,
     },
     now,

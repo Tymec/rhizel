@@ -2,6 +2,7 @@ import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { SENSOR_CHECK, withActor } from "../activity/context.js";
 import type { Executor } from "../db/client.js";
 import { alert } from "../db/schema.js";
+import { isOffline, nodeIntervalMs } from "../nodes/offline.js";
 import { type AlertChange, type AlertKey, type AlertRow, type AlertWant, syncAlert } from "./alerts.js";
 
 /** What the health check knows about the server's own connection (M5a design §2). */
@@ -17,9 +18,6 @@ const MIN = 60_000;
 /** After a server start or a broker reconnect, nodes get this long to report before anything opens. */
 const GRACE_MS = 5 * MIN;
 const BROKER_DOWN_MS = 5 * MIN;
-const MAINS_OFFLINE_MS = 5 * MIN;
-const MAINS_INTERVAL_S = 60;
-const BATTERY_REPORT_S = 10_800;
 const BATTERY_LOW = 20;
 const BATTERY_OK = 25;
 
@@ -38,18 +36,13 @@ type NodeRow = {
 type EntityRow = { node_id: string; entity_id: string; last: string | null; valid_from: string };
 
 const ms = (s: string | null) => (s ? new Date(s).getTime() : null);
-const intervalMs = (n: Pick<NodeRow, "power" | "report_s">) =>
-  1000 * (n.power === "battery" ? (n.report_s ?? BATTERY_REPORT_S) : MAINS_INTERVAL_S);
-
-function offline(n: NodeRow, now: number): boolean {
-  if (n.power === "battery") {
-    const seen = ms(n.last_seen_at);
-    return seen === null || now - seen > 2 * intervalMs(n) + 5 * MIN;
-  }
-  if (n.conn === "online" || n.conn === "asleep") return false;
-  const since = ms(n.conn_at) ?? ms(n.last_seen_at);
-  return since === null || now - since > MAINS_OFFLINE_MS;
-}
+const intervalMs = (n: NodeRow) => nodeIntervalMs({ power: n.power, reportS: n.report_s });
+const date = (s: string | null) => (s ? new Date(s) : null);
+const offline = (n: NodeRow, now: Date) =>
+  isOffline(
+    { power: n.power, conn: n.conn, connAt: date(n.conn_at), lastSeenAt: date(n.last_seen_at), reportS: n.report_s },
+    now,
+  );
 
 /**
  * Node health, swept every minute: the broker, nodes offline, batteries low, bound sensors gone quiet. While the
@@ -123,7 +116,7 @@ async function check(db: Executor, state: HealthState, now: Date): Promise<Chang
       }
     }
     if (!ready) continue;
-    const isOff = offline(n, t);
+    const isOff = offline(n, now);
     const heard = ms(n.last_seen_at);
     await sync(
       node("node_offline"),

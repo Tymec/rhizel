@@ -2,6 +2,7 @@ import { and, eq, isNull, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { alert, binding, node } from "../src/db/schema.js";
 import { EventBus } from "../src/events/bus.js";
+import { levelWatched } from "../src/nodes/watch.js";
 import { RulesEngine } from "../src/rules/engine.js";
 import { checkHealth, type HealthState } from "../src/rules/health.js";
 import { careApi } from "./careHelpers.js";
@@ -96,6 +97,27 @@ describe("node offline", () => {
     expect(await open(nid, "node_offline")).toHaveLength(0);
     await run(up(-600), 26);
     expect(await open(nid, "node_offline")).toHaveLength(1);
+  });
+
+  it("once a battery node is offline it no longer watches the level, so the timed top-up is back (review C6)", async () => {
+    // A 3 h node, last heard at 0 and due to wake at 180: its alert opens at 6 h 05.
+    const { nid, sys } = await mkNode("pot", { conn: "asleep", heardMin: 0, reportS: 10_800 });
+    await t.db
+      .update(node)
+      .set({ nextWakeAt: at(180) })
+      .where(eq(node.id, nid));
+    await t.db.insert(binding).values({
+      nodeId: nid,
+      entityId: "level_low",
+      targetType: "system",
+      targetId: sys.id,
+      role: "level_low",
+      validFrom: at(-600),
+    });
+    expect(await levelWatched(t.db, at(360))).toContain(sys.id);
+    await run(up(-600), 420);
+    expect(await open(nid, "node_offline")).toHaveLength(1);
+    expect(await levelWatched(t.db, at(420))).not.toContain(sys.id);
   });
 });
 

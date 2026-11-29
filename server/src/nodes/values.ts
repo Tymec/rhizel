@@ -2,11 +2,10 @@ import type { LatestReading, LatestReadings, Liveness, ReadingMetric, SystemNode
 import { sql } from "drizzle-orm";
 import type { Executor } from "../db/client.js";
 import { liveness } from "./liveness.js";
+import { nodeIntervalMs } from "./offline.js";
 
 /** Bound entities the readings card shows, by binding role (= the entity id, 03 contract change 3). */
 const READING_ROLES: Record<string, ReadingMetric> = { ph: "ph", ec: "ec", water_temp: "water_c" };
-/** Mains nodes publish chemistry and temperature at least every 60 s (02 §3). */
-const MAINS_INTERVAL_S = 60;
 
 type Row = {
   node_id: string;
@@ -49,7 +48,7 @@ async function boundLatest(db: Executor, systemId: string): Promise<Row[]> {
 }
 
 const staleAt = (r: Pick<Row, "power" | "report_s">, time: Date, now: Date) =>
-  now.getTime() - time.getTime() > 3 * 1000 * (r.power === "battery" ? (r.report_s ?? 10_800) : MAINS_INTERVAL_S);
+  now.getTime() - time.getTime() > 3 * nodeIntervalMs({ power: r.power, reportS: r.report_s });
 
 /**
  * The readings card of a system (display only, M2): per metric the newer of the hand-logged and the node value,
@@ -111,6 +110,7 @@ export async function systemNodeCards(db: Executor, systemId: string, now: Date)
         conn: n.conn as "online",
         connAt: date(n.conn_at),
         nextWakeAt: date(n.next_wake_at),
+        lastSeenAt: date(n.last_seen_at),
         reportS: n.report_s,
       },
       now,
