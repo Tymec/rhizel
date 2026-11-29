@@ -22,6 +22,9 @@ import { dispatch } from "./dispatch.js";
 const URGENT_REPEAT_MS = 30 * 60_000;
 /** A sensor task held by quiet hours is still worth sending the next morning only if it's this fresh. */
 const TASK_FRESH_MS = 24 * 3600_000;
+/** A send that reached no destination is tried again this often; Warnings and Node health give up after an hour. */
+const RETRY_MS = 5 * 60_000;
+const GIVE_UP_MS = 3600_000;
 
 const quietNow = (s: Settings, now: Date) => inQuietHours(localClock(now, s.timezone).time, s.quiet_hours);
 const mayNotify = (s: Settings, test: boolean) => !test || s.notify_test_systems;
@@ -57,11 +60,18 @@ export async function notifyAlert(
     await db.update(alert).set({ heldAt: now }).where(eq(alert.id, a.id));
     return;
   }
-  await send(db, config, a);
-  await db
-    .update(alert)
-    .set({ notifiedAt: now, heldAt: null, ...(urgent && { urgentSent: true }) })
-    .where(eq(alert.id, a.id));
+  if (await send(db, config, a))
+    await db
+      .update(alert)
+      .set({ notifiedAt: now, heldAt: null, ...(urgent && { urgentSent: true }) })
+      .where(eq(alert.id, a.id));
+  // Reached nobody: Urgent comes back through its repeat in 5 min; the others through the held queue.
+  else if (urgent)
+    await db
+      .update(alert)
+      .set({ notifiedAt: new Date(now.getTime() - URGENT_REPEAT_MS + RETRY_MS) })
+      .where(eq(alert.id, a.id));
+  else await db.update(alert).set({ heldAt: now }).where(eq(alert.id, a.id));
 }
 
 async function taskMessage(db: Executor, config: Config, t: typeof task.$inferSelect): Promise<Message | null> {
@@ -123,8 +133,15 @@ export async function sweepNotifications(db: Executor, config: Config, now: Date
     );
   for (const a of due) {
     if (!mayNotify(s, a.test)) continue;
-    await send(db, config, a);
-    await db.update(alert).set({ notifiedAt: now }).where(eq(alert.id, a.id));
+    const ok = await send(db, config, a);
+    await db
+      .update(alert)
+      .set(
+        ok
+          ? { notifiedAt: now, urgentSent: true }
+          : { notifiedAt: new Date(now.getTime() - URGENT_REPEAT_MS + RETRY_MS) },
+      )
+      .where(eq(alert.id, a.id));
   }
   if (quietNow(s, now)) return;
 
@@ -136,10 +153,21 @@ export async function sweepNotifications(db: Executor, config: Config, now: Date
   const held = await db
     .select()
     .from(alert)
-    .where(and(isNotNull(alert.heldAt), isNull(alert.closedAt), isNull(alert.ackedAt)));
+    .where(
+      and(
+        isNotNull(alert.heldAt),
+        lte(alert.heldAt, new Date(now.getTime() - RETRY_MS)),
+        isNull(alert.closedAt),
+        isNull(alert.ackedAt),
+      ),
+    );
   for (const a of held) {
-    if (mayNotify(s, a.test)) await send(db, config, a);
-    await db.update(alert).set({ notifiedAt: now, heldAt: null }).where(eq(alert.id, a.id));
+    const ok = !mayNotify(s, a.test) || (await send(db, config, a));
+    const retry = !ok && now.getTime() - a.openedAt.getTime() < GIVE_UP_MS;
+    await db
+      .update(alert)
+      .set(retry ? { heldAt: now } : { notifiedAt: now, heldAt: null })
+      .where(eq(alert.id, a.id));
   }
 
   const tasks = await db

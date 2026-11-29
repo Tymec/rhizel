@@ -73,6 +73,21 @@ describe("live events", () => {
     ctrl.abort();
   });
 
+  it("a key's stream ends once the key is revoked", async () => {
+    const k = await makeKey(t);
+    await t.db.execute(sql`UPDATE access_key SET scopes = ARRAY['api'] WHERE id = ${k.id}`);
+    const res = await fetch(`${base}/api/events`, { headers: { authorization: `Bearer ${k.token}` } });
+    expect(res.status).toBe(200);
+    const reader = res.body!.getReader();
+    await reader.read(); // the retry hint
+    await t.db.execute(sql`UPDATE access_key SET revoked_at = now() WHERE id = ${k.id}`);
+    const ended = (async () => {
+      for (;;) if ((await reader.read()).done) return true;
+    })();
+    const timeout = new Promise((r) => setTimeout(() => r(false), 2000));
+    expect(await Promise.race([ended, timeout])).toBe(true);
+  });
+
   it("streams with a retry hint and a heartbeat", async () => {
     const s = await open();
     expect(s.res.status).toBe(200);

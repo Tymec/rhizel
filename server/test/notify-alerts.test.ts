@@ -106,6 +106,40 @@ describe("urgent", () => {
   });
 });
 
+describe("a send that failed", () => {
+  it("is tried again in 5 minutes, Urgent ones through their repeat", async () => {
+    await target("phone", ["urgent", "warnings"]);
+    fake.reply(500);
+    const u = await mkAlert();
+    const w = await mkAlert({ severity: "warning", metric: "air_c", value: 31, limit: 30 });
+    await notifyAlert(t.db, t.app.config, u, "opened", local("12:00"));
+    await notifyAlert(t.db, t.app.config, w, "opened", local("12:00"));
+    expect((await reload(u.id)).urgentSent).toBe(false);
+    const tried = calls().length;
+    await sweepNotifications(t.db, t.app.config, local("12:03"));
+    expect(calls()).toHaveLength(tried);
+    fake.reply(200);
+    await sweepNotifications(t.db, t.app.config, local("12:05"));
+    expect(calls().map((c) => c.title).length).toBe(tried + 2);
+    expect((await reload(u.id)).urgentSent).toBe(true);
+    expect((await reload(w.id)).heldAt).toBeNull();
+    await sweepNotifications(t.db, t.app.config, local("12:10"));
+    expect(calls()).toHaveLength(tried + 2);
+  });
+
+  it("a warning stops being tried after an hour", async () => {
+    await target("phone", ["warnings"]);
+    fake.reply(500);
+    const w = await mkAlert({ severity: "warning", metric: "air_c", value: 31, limit: 30, openedAt: local("12:00") });
+    await notifyAlert(t.db, t.app.config, w, "opened", local("12:00"));
+    for (const m of ["12:05", "12:30", "13:01"]) await sweepNotifications(t.db, t.app.config, local(m));
+    expect((await reload(w.id)).heldAt).toBeNull();
+    const n = calls().length;
+    await sweepNotifications(t.db, t.app.config, local("13:10"));
+    expect(calls()).toHaveLength(n);
+  });
+});
+
 describe("warnings and node health", () => {
   it("wait for quiet hours to end, then go once", async () => {
     await target("phone", ["warnings"]);

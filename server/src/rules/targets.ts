@@ -110,7 +110,7 @@ function effective(metric: TargetMetric, row: TargetRow | undefined, plants: Pla
   if (row) return { limits: rowLimits(row), from: "yours", band, ownerSystemId: owner };
   if (metric === "water_c") return { limits: { ...WATER_DEFAULT }, from: "built_in", band, ownerSystemId: owner };
   // Humidity from the plants only draws the chart band: a heated room is outside most houseplants' range for months,
-  // so only the grower's own humidity target raises alerts (owner, M5a review G33). Water chemistry stays as built.
+  // so only the grower's own humidity target raises alerts. Water chemistry stays as built.
   if (band && metric !== "humidity_pct")
     return { limits: { min: band[0], max: band[1] }, from: "plants", band, ownerSystemId: owner };
   return { limits: {}, from: "none", band, ownerSystemId: owner };
@@ -177,12 +177,15 @@ export async function putTargets(db: Executor, systemId: string, body: TargetsPu
       target: { type: "system" as const, id: systemId, label },
       placeId: await placeOf(db, { type: "system", id: systemId }),
     };
-    if (input === null) {
+    // No limits at all is the same as going back (an empty water °C target would switch its alerts off).
+    const empty = input !== null && [input.min, input.max, input.crit_min, input.crit_max].every((v) => v == null);
+    if (input === null || empty) {
       if (!old) continue;
       await db.delete(target).where(where);
       await record(db, { action: "target.reset", ...at, data: { metric, was: rowLimits(old) } });
       continue;
     }
+    if (!input) continue;
     const next = {
       min: input.min ?? null,
       max: input.max ?? null,

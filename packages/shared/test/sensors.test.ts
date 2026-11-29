@@ -144,7 +144,11 @@ describe("alert categories and messages", () => {
 describe("notification categories", () => {
   it("knows the new categories and drops the old one", () => {
     expect(TopicsSchema.safeParse(["urgent", "sensor_tasks"]).success).toBe(true);
-    expect(TopicsSchema.safeParse(["alert"]).success).toBe(false);
+    expect(TopicsSchema.safeParse(["bogus"]).success).toBe(false);
+  });
+  it("an app from before the categories still saves: its old alert topic becomes the three that replaced it", () => {
+    expect(TopicsSchema.parse(["digest", "alert"])).toEqual(["digest", "urgent", "warnings", "node_health"]);
+    expect(TopicsSchema.parse(["alert", "urgent"])).toEqual(["urgent", "warnings", "node_health"]);
   });
   it("test systems stay quiet by default", () => {
     expect(SETTINGS_DEFAULTS.notify_test_systems).toBe(false);

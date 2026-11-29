@@ -12,10 +12,16 @@ export type QuietHours = z.infer<typeof QuietHoursSchema>;
 /** What a destination can receive (notification categories, M5a design §3); "*" = everything, future ones too. */
 export const TOPICS = ["digest", "urgent", "warnings", "node_health", "sensor_tasks"] as const;
 export type Topic = (typeof TOPICS)[number];
-export const TopicsSchema = z
-  .array(z.enum([...TOPICS, "*"]))
-  .min(1)
-  .max(TOPICS.length + 1);
+/** The one category before M5a; an app still cached from then sends it, so it maps to what replaced it. */
+const OLD_ALERT = ["urgent", "warnings", "node_health"];
+export const TopicsSchema = z.preprocess(
+  (v) =>
+    Array.isArray(v) && v.includes("alert") ? [...new Set(v.flatMap((t) => (t === "alert" ? OLD_ALERT : [t])))] : v,
+  z
+    .array(z.enum([...TOPICS, "*"]))
+    .min(1)
+    .max(TOPICS.length + 1),
+);
 /** A new phone or service: everything but sensor tasks (they're in Today and the digest anyway). */
 export const DEFAULT_TOPICS: Topic[] = ["digest", "urgent", "warnings", "node_health"];
 /** Each category in plain words, with one line saying what it covers. */
@@ -25,7 +31,10 @@ export const TOPIC_WORDS: Record<Topic, { label: string; line: string }> = {
     label: "Urgent",
     line: 'Water too hot, level critical. Ignores quiet hours; repeats every 30 min until "Got it".',
   },
-  warnings: { label: "Warnings", line: "Water warm or cold, air or humidity off. Waits for quiet hours." },
+  warnings: {
+    label: "Warnings",
+    line: "Water warm or cold, air or humidity off, a backup failed. Waits for quiet hours.",
+  },
   node_health: { label: "Node health", line: "Offline, battery low, a sensor gone quiet." },
   sensor_tasks: { label: "Sensor tasks", line: "A node made a task due. They're in Today and the digest anyway." },
 };

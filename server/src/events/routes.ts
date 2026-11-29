@@ -2,6 +2,7 @@ import type { LiveEvent } from "@rhizel/shared";
 import { sql } from "drizzle-orm";
 import type { FastifyPluginAsync } from "fastify";
 import type { Executor } from "../db/client.js";
+import { authenticateKey } from "../keys/service.js";
 import type { BusEvent } from "./bus.js";
 
 /** Heartbeat so proxies keep the stream open; samples at most once per sensor per interval (design §5). */
@@ -76,8 +77,17 @@ export const eventsRoutes: FastifyPluginAsync = async (app) => {
       }
     };
     const tick = setInterval(() => void flush(), eventsTiming.coalesceMs);
+    // A key-opened stream ends once its key is revoked (checked with every heartbeat). The app's own stream runs
+    // on the session cookie, and stops when the app logs out.
+    const token =
+      req.session.get("authenticated") === true ? null : /^Bearer\s+(\S+)$/i.exec(req.headers.authorization ?? "")?.[1];
     const beat = setInterval(() => {
-      if (!res.writableEnded) res.write(": ping\n\n");
+      if (res.writableEnded) return;
+      if (token)
+        void authenticateKey(app.db, token, "api")
+          .then((k) => (k ? res.write(": ping\n\n") : done()))
+          .catch(() => done());
+      else res.write(": ping\n\n");
     }, eventsTiming.heartbeatMs);
     const off = app.bus.on((e) => {
       if (e.type === "sample") pending.set(`${e.row.nodeId}:${e.row.entityId}`, e);

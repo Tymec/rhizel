@@ -99,7 +99,7 @@ describe("node offline", () => {
     expect(await open(nid, "node_offline")).toHaveLength(1);
   });
 
-  it("once a battery node is offline it no longer watches the level, so the timed top-up is back (review C6)", async () => {
+  it("once a battery node is offline it no longer watches the level, so the timed top-up is back", async () => {
     // A 3 h node, last heard at 0 and due to wake at 180: its alert opens at 6 h 05.
     const { nid, sys } = await mkNode("pot", { conn: "asleep", heardMin: 0, reportS: 10_800 });
     await t.db

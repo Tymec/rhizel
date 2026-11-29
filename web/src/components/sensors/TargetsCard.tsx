@@ -70,7 +70,7 @@ export function TargetsCard({ systemId }: { systemId: string }) {
   );
 }
 
-/** Metrics whose alerts come only from the grower's own limits (owner, M5a review G33). */
+/** Metrics whose alerts come only from the grower's own limits. */
 const AIR: readonly TargetMetric[] = ["air_c", "humidity_pct"];
 type Draft = { min: string; max: string; crit_min: string; crit_max: string; reset: boolean };
 const KEYS = ["min", "max", "crit_min", "crit_max"] as const;

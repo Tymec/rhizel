@@ -270,6 +270,61 @@ describe("restarts and flapping (review)", () => {
     engine2.stop();
   });
 
+  it("after a restart a value inside the hysteresis margin keeps the open alert as it is", async () => {
+    const { nid, sys } = await attach("unit");
+    const res = await reservoirOf(sys.id);
+    // Built-in 15–24 °C: back in range only below 24 − 0.45.
+    await feed(nid, "water_temp", 24.6, 0);
+    await feed(nid, "water_temp", 24.6, 10);
+    expect((await openAlerts(res))[0]).toMatchObject({ severity: "warning" });
+    const bus2 = new EventBus();
+    const sent2: AlertChange[] = [];
+    const engine2 = new RulesEngine({
+      db: t.db,
+      config: t.app.config,
+      bus: bus2,
+      log: { warn() {}, debug() {} },
+      notify: async (_a, c) => {
+        sent2.push(c);
+      },
+      now: () => clock,
+    });
+    engine2.start();
+    const feed2 = async (value: number, min: number) => {
+      clock = at(min);
+      bus2.emit({
+        type: "sample",
+        row: { time: at(min), nodeId: nid, entityId: "water_temp", value, quality: "ok", data: null },
+      });
+      await engine2.idle();
+    };
+    await feed2(23.8, 11);
+    await engine2.sweep(at(12));
+    expect((await openAlerts(res))[0]).toMatchObject({ severity: "warning" });
+    expect(sent2).toEqual([]);
+    await feed2(23.4, 13);
+    expect(await openAlerts(res)).toHaveLength(0);
+    engine2.stop();
+  });
+
+  it("readings a battery node buffered for hours count from their own times, not from now", async () => {
+    const { nid, sys } = await attach("unit");
+    const res = await reservoirOf(sys.id);
+    // Delivered at once at minute 180: out at 0, back at 1.
+    clock = at(180);
+    for (const [value, min] of [
+      [27, 0],
+      [22, 1],
+    ] as const)
+      bus.emit({
+        type: "sample",
+        row: { time: at(min), nodeId: nid, entityId: "water_temp", value, quality: "ok", data: null },
+      });
+    await engine.idle();
+    expect(await openAlerts(res)).toHaveLength(0);
+    expect(sent).toEqual([]);
+  });
+
   it("a float bouncing at the mark is one alert; it clears after 2 minutes above it", async () => {
     const { nid, sys } = await attach("unit");
     const res = await reservoirOf(sys.id);

@@ -217,6 +217,21 @@ describe("restarts and moves (review)", () => {
     two.e.stop();
   });
 
+  it("after a restart a pH inside the margin doesn't close what the node opened", async () => {
+    const { nid, sys } = await setup();
+    await feed(nid, "ph", 6.6, 0);
+    await feed(nid, "ph", 6.6, 10);
+    expect(await openOf(sys.id, "ph_adjust")).toHaveLength(1);
+    const two = freshEngine();
+    // 5.8–6.3: back in range only below 6.275.
+    await two.feed(nid, "ph", 6.29, 11);
+    await two.e.sweep(at(12));
+    expect(await openOf(sys.id, "ph_adjust")).toHaveLength(1);
+    await two.feed(nid, "ph", 6.1, 13);
+    expect(await openOf(sys.id, "ph_adjust")).toHaveLength(0);
+    two.e.stop();
+  });
+
   it("a node that agrees but hasn't waited its 10 minutes leaves the grower's task alone", async () => {
     const { nid, sys } = await setup();
     await h.ok("POST", "/api/readings", { scope_type: "system", scope_id: sys.id, ph: 7.2 }, 201);

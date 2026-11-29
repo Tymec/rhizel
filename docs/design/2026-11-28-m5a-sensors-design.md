@@ -245,8 +245,9 @@ Later rulings and details, checked against the code at merge (code and docs/spec
 - **Air °C and humidity** (owner, at review): the plants' range only draws the chart band; only the grower's own
   limits raise alerts. A narrow houseplant range (50–60 %) would keep a warning open for months in a heated room.
   Water and chemistry stay as above.
-- **Offline is one rule** (`server/src/nodes/offline.ts`): the Node offline alert, the node's status dot and
-  whether a node still watches the water level all use it, so the timed top-up comes back when the alert opens.
+- **Offline is one rule** (`server/src/nodes/offline.ts`): the Node offline alert uses it, and a sleeping battery
+  node's status and level watch go offline by it too, so the timed top-up is back whenever the alert is open. A node
+  whose broker LWT says offline shows offline and stops watching at once, before the alert's wait.
 - **`stale_entity`:** 3 × the node's interval (60 s on mains, `report_s` on battery), not a per-sensor rate; only
   numeric sensors, so floats never go stale. Configurable sensor rates (M5b) will need a per-entity interval.
 - **The 30-minute pause** after a sensor task starts on Done, a hand reading, and Skip; Snooze doesn't start it.

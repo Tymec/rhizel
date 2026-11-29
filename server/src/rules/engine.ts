@@ -12,7 +12,7 @@ import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { SENSOR_CHECK, withActor } from "../activity/context.js";
 import type { Config } from "../config.js";
 import type { Db, Executor } from "../db/client.js";
-import { alert, reservoir } from "../db/schema.js";
+import { alert, reservoir, task } from "../db/schema.js";
 import type { EventBus } from "../events/bus.js";
 import type { SampleRow } from "../ingest/writer.js";
 import { type AlertChange, type AlertRow, alertView, scopeInfo, syncAlert } from "./alerts.js";
@@ -185,10 +185,41 @@ export class RulesEngine {
     return classify(c.value, await this.limitsFor(c.systemId, c.metric), current);
   }
 
+  /**
+   * The level the hysteresis starts from: what the clock was last fed, or after a restart (empty clocks) the open
+   * alert's severity, so a value inside the margin doesn't close or re-open what's already open.
+   */
+  private async current(key: string, c: Condition): Promise<Level> {
+    const last = this.clocks.last(key)?.raw;
+    if (last) return last;
+    if (c.metric === "level_low" || c.metric === "level_critical") return "ok";
+    const open = await this.openSeverity(c);
+    if (open) return open;
+    if (c.metric !== "ph" && c.metric !== "ec") return "ok";
+    // pH / EC off target is a task, not an alert: an open adjust task means it was out.
+    const [t] = await this.deps.db
+      .select({ id: task.id })
+      .from(task)
+      .where(
+        and(
+          eq(task.scopeType, "system"),
+          eq(task.scopeId, c.systemId),
+          eq(task.kind, c.metric === "ph" ? "ph_adjust" : "ec_adjust"),
+          eq(task.source, "reading"),
+          inArray(task.state, ["open", "snoozed"]),
+        ),
+      )
+      .limit(1);
+    return t ? "warn" : "ok";
+  }
+
   private async feedAndCheck(key: string, c: Condition, at: Date): Promise<void> {
-    const raw = await this.rawLevel(c, this.clocks.last(key)?.raw ?? "ok");
+    const raw = await this.rawLevel(c, await this.current(key, c));
     this.clocks.feed(key, raw, at);
-    await this.evaluate(key, c, this.now());
+    // How long it has been out counts up to the value's own time: a reading a battery node buffered for hours
+    // isn't "out for" those hours. The minute sweep checks against now.
+    const now = this.now();
+    await this.evaluate(key, c, now, at < now ? at : now);
   }
 
   private outFor(c: Condition): number {
@@ -202,10 +233,10 @@ export class RulesEngine {
    * has the hysteresis). Out but not yet long enough is "pending": nothing opens and nothing open closes, so a
    * restart (empty clocks) or a node that has only just agreed changes nothing.
    */
-  private async evaluate(key: string, c: Condition, now: Date): Promise<void> {
+  private async evaluate(key: string, c: Condition, now: Date, asOf: Date = now): Promise<void> {
     const outFor = this.outFor(c);
     const raw = this.clocks.last(key)?.raw ?? "ok";
-    const confirmed = this.clocks.confirmed(key, now, outFor);
+    const confirmed = this.clocks.confirmed(key, asOf, outFor);
     const step: Level | "pending" = raw === "ok" ? "ok" : confirmed !== "ok" ? confirmed : "pending";
     if (c.metric === "level_low") {
       await this.deps.onLevel?.({
@@ -216,7 +247,7 @@ export class RulesEngine {
       return;
     }
     if (c.metric === "level_critical") {
-      if (raw === "ok" && this.clocks.okFor(key, now) < LEVEL_CRITICAL_CLEAR_MS) return;
+      if (raw === "ok" && this.clocks.okFor(key, asOf) < LEVEL_CRITICAL_CLEAR_MS) return;
       await this.apply({ ...c, kind: "level_critical", metric: null }, raw === "crit" ? "critical" : null, null, 0);
       return;
     }
@@ -309,7 +340,7 @@ export class RulesEngine {
           if (c.metric === "level_low") await this.deps.onLevel?.({ systemId: c.systemId, state: "ok", at: now });
           return;
         }
-        const raw = await this.rawLevel(c, this.clocks.last(key)?.raw ?? "ok");
+        const raw = await this.rawLevel(c, await this.current(key, c));
         if (raw !== this.clocks.last(key)?.raw) this.clocks.feed(key, raw, now);
         await this.evaluate(key, c, now);
       });
