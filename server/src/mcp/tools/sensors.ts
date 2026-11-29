@@ -119,7 +119,7 @@ export function registerSensorTools(server: McpServer, { db, bus }: McpDeps): vo
     {
       title: "Set targets",
       description:
-        "A system's own targets per metric (ph, ec, water_c, air_c, humidity_pct): min / max, and optional crit_min / crit_max (outside them is an Urgent alert). null puts a metric back to the plants' range (water_c: the built-in 15–24, urgent above 26). Water metrics of a reservoir several systems share are set on the reservoir's own system.",
+        "A system's own targets per metric (ph, ec, water_c, air_c, humidity_pct): min / max, and optional crit_min / crit_max (outside them is an Urgent alert). null puts a metric back to the plants' range (water_c: the built-in 15–24, urgent above 26; air_c and humidity_pct: no limits, so no alerts, as the plants' range only draws the chart band). Water metrics of a reservoir several systems share are set on the reservoir's own system.",
       inputSchema: {
         system_id: z.uuid(),
         targets: z.partialRecord(z.enum(TARGET_METRICS), TargetInputSchema.nullable()),

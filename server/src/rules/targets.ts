@@ -109,11 +109,17 @@ function effective(metric: TargetMetric, row: TargetRow | undefined, plants: Pla
   const band = metric === "air_c" ? null : (plants[metric] ?? null);
   if (row) return { limits: rowLimits(row), from: "yours", band, ownerSystemId: owner };
   if (metric === "water_c") return { limits: { ...WATER_DEFAULT }, from: "built_in", band, ownerSystemId: owner };
-  if (band) return { limits: { min: band[0], max: band[1] }, from: "plants", band, ownerSystemId: owner };
-  return { limits: {}, from: "none", band: null, ownerSystemId: owner };
+  // Humidity from the plants only draws the chart band: a heated room is outside most houseplants' range for months,
+  // so only the grower's own humidity target raises alerts (owner, M5a review G33). Water chemistry stays as built.
+  if (band && metric !== "humidity_pct")
+    return { limits: { min: band[0], max: band[1] }, from: "plants", band, ownerSystemId: owner };
+  return { limits: {}, from: "none", band, ownerSystemId: owner };
 }
 
-/** One metric's limits for a system: the grower's, else the plants' overlap, else the built-in water ones. */
+/**
+ * One metric's limits for a system: the grower's, else the plants' overlap (not for humidity), else the built-in
+ * water ones.
+ */
 export async function effectiveLimits(db: Executor, systemId: string, metric: TargetMetric): Promise<Effective> {
   const scope = isWater(metric) ? await waterScope(db, systemId) : null;
   const owner = scope?.ownerSystemId ?? systemId;

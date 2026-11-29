@@ -48,6 +48,9 @@ export const sensors = {
     alertLimits: "Urgent limits",
     alertLimitsHint: "Past these, it's an Urgent alert that ignores quiet hours.",
     backToPlants: (what: string) => `Use the plants' range for ${what}`,
+    /** Air temperature and humidity: the plants' range is only the chart band, so there is nothing to go back to. */
+    clearOwn: (what: string) => `Remove your ${what} limits`,
+    airOwnOnly: "Air alerts only come from limits you set here. Your plants' range shows on the chart.",
     builtIn: "Water: warning outside 15–24 °C, urgent above 26 °C, until you set your own.",
     willReset: "Back to the plants' range when you save.",
     minAboveMax: "The lowest value has to be below the highest.",

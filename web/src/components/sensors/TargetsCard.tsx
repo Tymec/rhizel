@@ -70,6 +70,8 @@ export function TargetsCard({ systemId }: { systemId: string }) {
   );
 }
 
+/** Metrics whose alerts come only from the grower's own limits (owner, M5a review G33). */
+const AIR: readonly TargetMetric[] = ["air_c", "humidity_pct"];
 type Draft = { min: string; max: string; crit_min: string; crit_max: string; reset: boolean };
 const KEYS = ["min", "max", "crit_min", "crit_max"] as const;
 const toDraft = (l: Limits): Draft => ({
@@ -194,11 +196,11 @@ function TargetsSheet({
                   type="button"
                   className="link-button target-reset"
                   onClick={() => set(t.metric, { reset: true })}
-                  aria-label={T.backToPlants(name)}
                 >
-                  {T.backToPlants(name)}
+                  {AIR.includes(t.metric) ? T.clearOwn(name) : T.backToPlants(name)}
                 </button>
               )}
+              {AIR.includes(t.metric) && t.from !== "yours" && <p className="muted small">{T.airOwnOnly}</p>}
               {t.metric === "water_c" && t.from === "built_in" && <p className="muted small">{T.builtIn}</p>}
             </fieldset>
           );

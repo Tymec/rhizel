@@ -65,6 +65,17 @@ describe("targets card", () => {
     );
   });
 
+  it("air limits are only the grower's own: no plants' range to go back to", async () => {
+    mockApi({ [`GET /api/systems/${SYS_ID}/targets`]: view() });
+    renderAt(<TargetsCard systemId={SYS_ID} />, { path: "/", url: "/" });
+    await userEvent.click(await screen.findByRole("button", { name: T.edit }));
+    const sheet = await screen.findByRole("dialog");
+    expect(within(sheet).getByRole("button", { name: T.clearOwn(strings.chart.metric.humidity_pct) })).toBeVisible();
+    expect(within(sheet).queryByRole("button", { name: T.backToPlants(strings.chart.metric.humidity_pct) })).toBeNull();
+    // air_c has no limits of the grower's: the sheet says where its alerts come from.
+    expect(within(sheet).getByText(T.airOwnOnly)).toBeInTheDocument();
+  });
+
   it("water targets of a shared reservoir are set on its own system", async () => {
     const other = "77777777-7777-4777-8777-777777777777";
     const on = { system_id: other, name: "Rack tote" };

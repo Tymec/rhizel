@@ -60,7 +60,10 @@ export type TargetsPut = z.infer<typeof TargetsPutSchema>;
 export type SystemTargetView = {
   metric: TargetMetric;
   limits: Limits;
-  /** plants: the overlap of the plants' ranges; yours: the grower's; built_in: water °C defaults; none: nothing. */
+  /**
+   * plants: the overlap of the plants' ranges (not for air °C and humidity, whose alerts come only from the grower's
+   * own limits); yours: the grower's; built_in: water °C defaults; none: nothing.
+   */
   from: "plants" | "yours" | "built_in" | "none";
   /** The plants' range for this metric (the chart band), whatever the limits are. */
   plants: Range | null;

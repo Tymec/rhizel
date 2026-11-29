@@ -64,6 +64,20 @@ describe("targets", () => {
     expect(byMetric(list, "water_c")).toMatchObject({ limits: { min: 16, max: 25, crit_max: 27 }, from: "yours" });
   });
 
+  it("humidity from the plants is only the chart band: only the grower's own raises alerts (review G33)", async () => {
+    const s = await tote(await room());
+    await plant(
+      { type: "site", id: s.sites[0]!.id },
+      { name: "Monstera", species_id: "monstera-deliciosa", stage: "vegetative" },
+    );
+    let list: SystemTargetView[] = await ok("GET", `/api/systems/${s.id}/targets`);
+    expect(byMetric(list, "humidity_pct").plants).not.toBeNull();
+    expect(byMetric(list, "humidity_pct")).toMatchObject({ limits: {}, from: "none" });
+    expect((await effectiveLimits(t.db, s.id, "humidity_pct")).limits).toEqual({});
+    list = await ok("PUT", `/api/systems/${s.id}/targets`, { humidity_pct: { min: 40, max: 70 } });
+    expect(byMetric(list, "humidity_pct")).toMatchObject({ limits: { min: 40, max: 70 }, from: "yours" });
+  });
+
   it("a reservoir shared by two systems has one set of water targets", async () => {
     const r = await room();
     const a = await tote(r, { name: "Rack tote" });
