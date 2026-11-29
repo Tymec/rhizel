@@ -54,13 +54,22 @@ afterEach(() => {
 describe("Settings › General › About", () => {
   const open = () => renderAt(<Settings section="general" />, { path: "/settings/general", url: "/settings/general" });
 
-  it("shows the version, how far past it this build is, and the commit", async () => {
+  it("past a release, shows the version with the commit and how far past it this build is", async () => {
     mockApi({ "GET /api/about": about(), "GET /api/settings": settings() });
     open();
-    const row = await screen.findByRole("link", { name: /Version 0\.1\.0/ });
-    expect(row).toHaveTextContent("+ 3 changes · a8337cd");
+    const row = await screen.findByRole("link", { name: /Version 0\.1\.0\+a8337cd/ });
+    expect(row).toHaveTextContent("3 changes since 0.1.0");
     expect(row).toHaveAttribute("href", "/settings/changelog");
     expect(screen.queryByRole("img", { name: A.newer })).toBeNull();
+  });
+
+  it("at a release, the plain version with its commit underneath", async () => {
+    mockApi({ "GET /api/about": about({ commits_since: 0 }), "GET /api/settings": settings() });
+    open();
+    const row = await screen.findByRole("link", { name: /Version 0\.1\.0/ });
+    expect(row).not.toHaveTextContent("+a8337cd");
+    expect(row).toHaveTextContent("a8337cd");
+    expect(row).not.toHaveTextContent("since");
   });
 
   it("a newer release gets a dot and a line; an older or equal one doesn't", async () => {
@@ -125,11 +134,12 @@ describe("Changelog page", () => {
     mockApi({ "GET /api/about": about({ version: "0.3.0" }), "GET /api/settings": settings() });
     open();
     expect(await screen.findByRole("heading", { name: A.changelog })).toBeInTheDocument();
-    expect(await screen.findByText(/You.re on 0\.3\.0 \+ 3 changes \(a8337cd\)/)).toBeInTheDocument();
-    const inBuild = screen.getByRole("region", { name: A.inThisBuild });
+    expect(await screen.findByText("You're on 0.3.0+a8337cd.")).toBeInTheDocument();
+    const inBuild = screen.getByRole("region", { name: "0.3.0+a8337cd" });
+    expect(inBuild).toHaveTextContent(A.notReleased);
     expect(inBuild).toHaveTextContent("Leaving with a key you haven't copied now asks first.");
     const versions = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
-    expect(versions).toEqual([A.inThisBuild, "0.3.0", "0.2.0", "0.1.0"]);
+    expect(versions).toEqual(["0.3.0+a8337cd", "0.3.0", "0.2.0", "0.1.0"]);
     expect(screen.getByText("9 Dec 2026")).toBeInTheDocument();
   });
 
@@ -137,7 +147,8 @@ describe("Changelog page", () => {
     mockApi({ "GET /api/about": about({ version: "0.3.0", commits_since: 0 }), "GET /api/settings": settings() });
     open();
     await screen.findByRole("heading", { name: "0.3.0" });
-    expect(screen.queryByRole("region", { name: A.inThisBuild })).toBeNull();
+    expect(await screen.findByText("You're on 0.3.0 (a8337cd).")).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: /\+a8337cd/ })).toBeNull();
   });
 });
 

@@ -1,7 +1,7 @@
 import { useContext, useState } from "react";
 import { Link, NavLink } from "react-router";
 import { useAbout } from "../api/aboutQueries";
-import { newerRelease, VersionDot } from "../pages/settings/About";
+import { buildVersion, newerRelease, VersionDot } from "../pages/settings/About";
 import { strings } from "../strings";
 import { QuickLog } from "./care/QuickLog";
 import { Icon } from "./icons";
@@ -63,7 +63,7 @@ export function SideNav() {
       <div className="side-nav-footer">
         {about ? (
           <Link to="/settings/changelog" className="side-nav-version">
-            {about.version === "dev" ? strings.about.dev : `v${about.version}`}
+            {buildVersion(about) ? `v${buildVersion(about)}` : strings.about.dev}
             {newerRelease(about) && <VersionDot />}
           </Link>
         ) : (

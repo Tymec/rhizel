@@ -17,15 +17,26 @@ export function newerRelease(a: AboutView): string | null {
   return isNewer(a.latest.version, a.version) ? a.latest.version : null;
 }
 
-/** "Version 0.1.0", or "Development build". */
-const versionTitle = (a: AboutView) => (a.version === "dev" ? A.dev : A.version(a.version));
+/**
+ * The running build: "0.4.1" at a release, "0.4.1+4ca85c3" when it's commits past it (semver build metadata),
+ * or null for a development build.
+ */
+export function buildVersion(a: AboutView): string | null {
+  if (a.version === "dev") return null;
+  return a.commits_since > 0 && a.commit ? `${a.version}+${a.commit}` : a.version;
+}
 
-/** "0.2.0 is out · + 3 changes · a8337cd": only the parts that apply. */
+/** "Version 0.4.1+4ca85c3", or "Development build". */
+const versionTitle = (a: AboutView) => {
+  const v = buildVersion(a);
+  return v ? A.version(v) : A.dev;
+};
+
+/** "0.5.0 is out · 3 changes since 0.4.1", or the commit at a release: only the parts that apply. */
 function versionSub(a: AboutView): string {
   const newer = newerRelease(a);
-  return [newer && A.isOut(newer), a.commits_since > 0 && A.ahead(a.commits_since), a.commit]
-    .filter(Boolean)
-    .join(" · ");
+  const ahead = a.version !== "dev" && a.commits_since > 0;
+  return [newer && A.isOut(newer), ahead ? A.ahead(a.commits_since, a.version) : a.commit].filter(Boolean).join(" · ");
 }
 
 /** The sage dot: a newer version is out. Nothing else nags. */
@@ -97,16 +108,20 @@ export function ReleaseNotes({ r, level }: { r: ChangelogRelease; level: 2 | 3 }
 export function Changelog() {
   const about = useAbout();
   const a = about.data;
-  const on =
-    a && a.version !== "dev" ? `${a.version}${a.commits_since > 0 ? ` ${A.ahead(a.commits_since)}` : ""}` : A.dev;
+  const v = a && buildVersion(a);
+  // Past a release the commit is in the version already; at a release or in a development build it follows.
+  const name = v ?? A.dev;
+  const on = a?.commit && !v?.includes("+") ? `${name} (${a.commit})` : name;
   const ahead = a !== undefined && (a.version === "dev" || a.commits_since > 0) && changelog.upcoming.length > 0;
+  // The unreleased card is headed by this build's version; a development build has none.
+  const head = v ?? A.inThisBuild;
   return (
     <>
-      {a && <p className="muted settings-intro">{A.youAreOn(a.commit ? `${on} (${a.commit})` : on)}</p>}
+      {a && <p className="muted settings-intro">{A.youAreOn(on)}</p>}
       {ahead && (
-        <section aria-label={A.inThisBuild} className="kit-card kit-card-pad release release-upcoming">
+        <section aria-label={head} className="kit-card kit-card-pad release release-upcoming">
           <div className="release-head">
-            <h2 className="release-version">{A.inThisBuild}</h2>
+            <h2 className="release-version">{head}</h2>
             <span className="muted small">{A.notReleased}</span>
           </div>
           <ul className="release-items">

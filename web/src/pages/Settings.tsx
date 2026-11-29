@@ -9,7 +9,7 @@ import { LogoutButton } from "../components/LogoutButton";
 import { strings } from "../strings";
 import { useWide } from "../useWide";
 import { SpeciesList } from "./Species";
-import { Changelog, newerRelease, VersionDot } from "./settings/About";
+import { buildVersion, Changelog, newerRelease, VersionDot } from "./settings/About";
 import { Assistants } from "./settings/Assistants";
 import { Data } from "./settings/Data";
 import { Developer } from "./settings/Developer";
@@ -81,7 +81,7 @@ export function SettingsSideNav({ current }: { current: SettingsSection }) {
       <div className="side-nav-footer">
         {about ? (
           <Link to="/settings/changelog" className="side-nav-version">
-            {about.version === "dev" ? strings.about.dev : `v${about.version}`}
+            {buildVersion(about) ? `v${buildVersion(about)}` : strings.about.dev}
             {newerRelease(about) && <VersionDot />}
           </Link>
         ) : (
