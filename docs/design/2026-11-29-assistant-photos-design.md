@@ -1,6 +1,6 @@
 # Photos through the assistant — design
 
-> **Status:** Built · 2026-11-29 · a backlog feature next to MB (assistants) · Historical record: code and docs/spec are the source of truth.
+> **Status:** Built · 2026-11-29 · a backlog feature next to MB (assistants) (released in 0.4.1) · Historical record: code and docs/spec are the source of truth.
 
 ## What it does
 
