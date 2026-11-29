@@ -131,16 +131,31 @@ type Pause = { reason: CareModifierKind | "empty"; until: string | null };
 const EMPTY: Pause = { reason: "empty", until: null };
 const pausedWhenEmpty = (kind: string) => kind !== "check_trays" && kind !== "custom";
 
-/** Systems and vessels something grows in ("type:id"): a living plant placed there, or an active batch in the vessel. */
-async function occupiedScopes(tx: Executor): Promise<Set<string>> {
+/**
+ * Systems and vessels something grows in ("type:id"): a living plant placed there, or an active batch in the vessel.
+ * `only`: just that system or vessel (one scope's care).
+ */
+async function occupiedScopes(tx: Executor, only?: ScopeRef): Promise<Set<string>> {
+  const home =
+    only?.type === "system"
+      ? eq(site.systemId, only.id)
+      : only?.type === "vessel"
+        ? eq(placement.vesselId, only.id)
+        : undefined;
   const [homes, batches] = await Promise.all([
     tx
       .select({ systemId: site.systemId, vesselId: placement.vesselId })
       .from(placement)
       .innerJoin(plant, eq(plant.id, placement.plantId))
       .leftJoin(site, eq(site.id, placement.siteId))
-      .where(and(isNull(placement.validTo), eq(plant.status, "alive"))),
-    tx.select({ vesselId: seedBatch.vesselId }).from(seedBatch).where(eq(seedBatch.status, "active")),
+      .where(and(isNull(placement.validTo), eq(plant.status, "alive"), home)),
+    // Batches are sown in vessels only.
+    only?.type === "system"
+      ? []
+      : tx
+          .select({ vesselId: seedBatch.vesselId })
+          .from(seedBatch)
+          .where(and(eq(seedBatch.status, "active"), only && eq(seedBatch.vesselId, only.id))),
   ]);
   const out = new Set<string>();
   for (const h of homes) {
@@ -388,7 +403,8 @@ async function scopeCare(
     .where(and(eq(careRule.scopeType, scope.type), eq(careRule.scopeId, scope.id)));
   const done = (await doneByScope(tx, tz, scope)).get(scopeKey(scope.type, scope.id)) ?? new Map();
   const mods = (await careModifiers(tx, tz, now)).get(scopeKey(scope.type, scope.id));
-  return careOf(scope, rules, done, tz, today, mods, isEmpty(scope, await occupiedScopes(tx)));
+  const empty = scope.type !== "plant" && isEmpty(scope, await occupiedScopes(tx, scope));
+  return careOf(scope, rules, done, tz, today, mods, empty);
 }
 
 /** scopeCare for many scopes in three queries (Today, summaries). Keyed "type:id". */

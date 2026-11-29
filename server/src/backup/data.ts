@@ -7,12 +7,13 @@ import { EXPORT_TABLES } from "../export/service.js";
 
 type Source = { table: PgTable; where?: SQL };
 
-const { settings: _effective, journal: _visible, ...rest } = EXPORT_TABLES;
+const { settings: _effective, ...rest } = EXPORT_TABLES;
 
 /**
  * What a backup holds, in insert order (design: backup & restore). The export's tables, but every journal entry
  * (soft-deleted ones can still be restored in the app) and the stored grower settings instead of effective values.
  * Never: access keys, notification targets, push devices, the notify log, instance-only settings.
+ * `journal` keeps its export place, before photos: a note's photo needs its note there (the plant reference guard).
  */
 export const BACKUP_TABLES = {
   ...rest,

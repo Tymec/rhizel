@@ -3,6 +3,7 @@ import { DrizzleQueryError } from "drizzle-orm";
 import Fastify from "fastify";
 import { describe, expect, it } from "vitest";
 import { registerErrorHandling } from "../src/errors.js";
+import { run } from "../src/mcp/tools/result.js";
 
 describe("500 handler", () => {
   it("logs the failed query but never its parameters", async () => {
@@ -44,6 +45,17 @@ describe("foreign key violations", () => {
     expect(res.statusCode).toBe(409);
     expect(res.json()).toEqual({
       error: { code: "conflict", message: "What this was for has just been removed. Reload and try again." },
+    });
+  });
+
+  it("are a readable refusal for an assistant", async () => {
+    const cause = Object.assign(new Error("task points at a plant that is gone"), { code: "23503" });
+    const out = await run(async () => {
+      throw new DrizzleQueryError('insert into "task" ("scope_id") values ($1)', ["x"], cause);
+    });
+    expect(out).toEqual({
+      isError: true,
+      content: [{ type: "text", text: "What this was for has just been removed. Reload and try again." }],
     });
   });
 });

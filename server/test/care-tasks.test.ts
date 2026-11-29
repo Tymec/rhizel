@@ -171,6 +171,10 @@ describe("tasks", () => {
     );
     await ok("POST", "/api/seed-batches", { vessel_id: v.id, packet_id: packet.id, sown_count: 4 }, 201);
     expect((await forScope(v.id, 0)).map((x) => x.kind)).toEqual(["mist"]);
+    const sown = (await ok("GET", `/api/care/status?scope_type=vessel&scope_id=${v.id}`)) as {
+      kinds: { kind: string; paused: unknown }[];
+    }[];
+    expect(sown[0]!.kinds.find((k) => k.kind === "mist")!.paused).toBeNull();
   });
 
   it("retired and archived scopes have no tasks", async () => {
