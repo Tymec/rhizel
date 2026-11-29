@@ -46,6 +46,17 @@ const newSpecies = async () =>
     )[0],
   );
 
+/** A real plant: rows pointing at a plant by type + id are guarded like a foreign key (0022). */
+const newPlant = async () =>
+  def(
+    (
+      await t.db
+        .insert(plant)
+        .values({ name: "P", speciesId: (await newSpecies()).id, origin: "bought", acquiredAt: "2026-11-01" })
+        .returning()
+    )[0],
+  ).id;
+
 describe("costs tables (0020)", () => {
   it("stores a row in each table with defaults", async () => {
     const p = await newPurchase();
@@ -63,7 +74,7 @@ describe("costs tables (0020)", () => {
       (
         await t.db
           .insert(purchaseShare)
-          .values({ lineId: line.id, targetType: "plant", targetId: crypto.randomUUID(), typed: 50, shareMinor: 930 })
+          .values({ lineId: line.id, targetType: "plant", targetId: await newPlant(), typed: 50, shareMinor: 930 })
           .returning()
       )[0],
     );
@@ -179,7 +190,7 @@ describe("costs tables (0020)", () => {
     await expect(mk("packet", id1, 1)).rejects.toSatisfy(refusedBy("purchase_line_link_unique"));
     const prod = crypto.randomUUID();
     for (const type of ["equipment", "plant"]) {
-      const lid = crypto.randomUUID();
+      const lid = type === "plant" ? await newPlant() : crypto.randomUUID();
       await mk(type, lid, 10);
       await expect(mk(type, lid, 11)).rejects.toSatisfy(refusedBy("purchase_line_link_unique"));
     }

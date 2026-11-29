@@ -10,6 +10,7 @@
 - The app updates as values, alerts and tasks happen, without refreshing.
 - Assistants can list and acknowledge alerts, read a sensor's chart and set a system's targets.
 - Graduating seedlings asks where each one moves: a sprout still in its batch's own tray stays in the batch (keep counting it there). A plant graduated too early can be put back into its batch from the plant's More menu, with its photos; assistants can do it too after you confirm.
+- Putting a plant back in its batch keeps its own reminders and finished tasks in Activity with its notes, and they show in the entry's details. Old Activity about the plant opens its batch; Activity about anything else that was removed no longer opens a missing page.
 
 ## 0.4.1 — 2026-11-29
 

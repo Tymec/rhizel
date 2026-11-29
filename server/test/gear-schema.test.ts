@@ -130,7 +130,7 @@ describe("gear tables (0017)", () => {
         containerId: c.id,
         amount: 0,
         time: new Date(),
-        targetType: "plant",
+        targetType: "system",
         targetId: loc.id,
         context: "other",
       }),

@@ -93,6 +93,10 @@ export function registerErrorHandling(app: FastifyInstance): void {
     if (err instanceof ZodError) {
       return reply.code(400).send(body("invalid_input", "Invalid input", err.issues));
     }
+    if (isForeignKeyViolation(err)) {
+      // What it points at was removed by a request racing this one (e.g. a plant put back in its batch).
+      return reply.code(409).send(body("conflict", "What this was for has just been removed. Reload and try again."));
+    }
     const status = err.statusCode ?? 500;
     if (status >= 400 && status < 500) {
       // Fastify's own client errors: malformed JSON, wrong content type, body too large, …

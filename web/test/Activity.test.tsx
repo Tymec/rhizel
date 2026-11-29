@@ -88,6 +88,59 @@ describe("Activity", () => {
     );
   });
 
+  it("a plant put back in its batch: its kept notes, reminders and tasks show, and Open goes to the batch", async () => {
+    const user = userEvent.setup();
+    const PLANT = "11111111-1111-4111-8111-111111111111";
+    const BATCH = "22222222-2222-4222-8222-222222222222";
+    const back = entry({
+      action: "batch.ungraduate",
+      target: { type: "batch", id: BATCH, label: "Pepper batch" },
+      data: {
+        plant: { id: PLANT, name: "Pepper 1" },
+        notes: [{ time: "2026-11-20T10:00:00Z", text: "First leaves" }],
+        care_rules: [{ kind: "custom", every_days: 7, text: "Mist", enabled: true }],
+        tasks: [{ kind: "custom", due: "2026-11-21", state: "skipped", text: "Label it", done_at: null }],
+      },
+    });
+    const old = entry({
+      action: "journal.add",
+      time: "2026-11-20T10:00:00Z",
+      target: {
+        type: "plant",
+        id: PLANT,
+        label: "Pepper 1",
+        gone: true,
+        moved_to: { type: "batch", id: BATCH, label: "Pepper batch" },
+      },
+      data: { text: "First leaves" },
+    });
+    const shed = entry({
+      action: "location.create",
+      time: "2026-11-19T10:00:00Z",
+      target: { type: "location", id: ROOM.id, label: "Shed", gone: true },
+    });
+    mockApi(routes([back, old, shed]));
+    show();
+    await user.click(await screen.findByRole("button", { name: /Put Pepper 1 back in the batch/ }));
+    let sheet = await screen.findByRole("dialog");
+    expect(within(sheet).getByText(/Note, .*: “First leaves”/)).toBeInTheDocument();
+    expect(within(sheet).getByText("Reminder: Mist every 7 days")).toBeInTheDocument();
+    expect(within(sheet).getByText("Skipped: Label it, due 2026-11-21")).toBeInTheDocument();
+    await user.keyboard("{Escape}");
+
+    await user.click(await screen.findByRole("button", { name: /· Pepper 1/ }));
+    sheet = await screen.findByRole("dialog");
+    expect(within(sheet).getByRole("link", { name: T.open("Pepper batch") })).toHaveAttribute(
+      "href",
+      `/batches/${BATCH}`,
+    );
+    await user.keyboard("{Escape}");
+
+    await user.click(await screen.findByRole("button", { name: /· Shed/ }));
+    sheet = await screen.findByRole("dialog");
+    expect(within(sheet).queryByRole("link")).toBeNull();
+  });
+
   it("the who chips filter on the server", async () => {
     const user = userEvent.setup();
     const calls = mockApi(routes([opened, reading]));

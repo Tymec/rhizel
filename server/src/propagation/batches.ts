@@ -455,11 +455,13 @@ export async function ungraduate(
       .set({ ownerType: batchRef.type, ownerId: batchRef.id })
       .where(and(eq(photo.ownerType, "plant"), eq(photo.ownerId, plantId)))
       .returning({ id: photo.id });
+    // Locked: a photo added to one of its notes meanwhile waits for this and then finds the note gone.
     const notes = await tx
       .select()
       .from(journalEntry)
       .where(eq(journalEntry.plantId, plantId))
-      .orderBy(asc(journalEntry.time));
+      .orderBy(asc(journalEntry.time))
+      .for("update");
     const live = notes.filter((n) => !n.deletedAt);
     let photos = moved.length;
     for (const n of live) {
@@ -481,6 +483,16 @@ export async function ungraduate(
     );
     await tx.delete(journalEntry).where(eq(journalEntry.plantId, plantId));
     const scope = (t: typeof careRule | typeof task) => and(eq(t.scopeType, "plant"), eq(t.scopeId, plantId));
+    // A batch can't hold reminders: the grower's own rules and the finished tasks are kept in the activity entry.
+    const rules = await tx
+      .select({ kind: careRule.kind, every_days: careRule.everyDays, text: careRule.text, enabled: careRule.enabled })
+      .from(careRule)
+      .where(and(scope(careRule), eq(careRule.source, "user")));
+    const finished = await tx
+      .select({ kind: task.kind, due: task.due, state: task.state, text: task.text, done_at: task.doneAt })
+      .from(task)
+      .where(and(scope(task), inArray(task.state, ["done", "skipped"])))
+      .orderBy(asc(task.due));
     await tx.delete(task).where(scope(task));
     await tx.delete(careRule).where(scope(careRule));
     await tx.delete(plantRecovery).where(eq(plantRecovery.plantId, plantId));
@@ -498,6 +510,10 @@ export async function ungraduate(
         plant: { id: p.id, name: p.name },
         photos,
         notes: live.map((n) => ({ time: n.time.toISOString(), text: n.text })),
+        ...(rules.length && { care_rules: rules }),
+        ...(finished.length && {
+          tasks: finished.map((t) => ({ ...t, done_at: t.done_at?.toISOString() ?? null })),
+        }),
         ...(reopen && { changes: { status: ["done", "active"] } }),
       },
     });
