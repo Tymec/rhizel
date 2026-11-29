@@ -399,7 +399,8 @@ export async function graduate(
             stage: germinates ? "germinating" : seedling ? "seedling" : undefined,
             target: p.target ?? null,
           },
-          ctx,
+          // It moves into its pot or system now, so that place's care restarts from today, not from sowing.
+          { ...ctx, placedAt: now },
         );
         if (germinates && seedling) await tx.insert(plantStage).values({ plantId, stage: "seedling", time: now });
         ids.push(plantId);

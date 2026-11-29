@@ -171,7 +171,11 @@ async function occupancy(tx: Executor, only?: ScopeRef): Promise<Map<string, Dat
           .where(only && eq(seedBatch.vesselId, only.id)),
   ]);
   const spans = new Map<string, Span[]>();
-  const add = (k: string, span: Span) => spans.set(k, [...(spans.get(k) ?? []), span]);
+  const add = (k: string, span: Span) => {
+    const list = spans.get(k);
+    if (list) list.push(span);
+    else spans.set(k, [span]);
+  };
   for (const p of places) {
     // An open placement of a plant that isn't alive doesn't count (ending a plant closes its placement).
     if (!p.to && p.alive !== "alive") continue;
@@ -181,6 +185,8 @@ async function occupancy(tx: Executor, only?: ScopeRef): Promise<Map<string, Dat
   for (const b of batches) {
     if (b.status === "active")
       add(scopeKey("vessel", b.vesselId), { from: new Date(`${b.sownAt}T00:00:00Z`), to: null });
+    // Batches finished before done dates were kept have no end: left out, so at worst a stretch starts later and a
+    // reminder comes later, never early.
     else if (b.doneAt) add(scopeKey("vessel", b.vesselId), { from: new Date(`${b.sownAt}T00:00:00Z`), to: b.doneAt });
   }
   const out = new Map<string, Date>();
@@ -188,25 +194,28 @@ async function occupancy(tx: Executor, only?: ScopeRef): Promise<Map<string, Dat
     const open = list.filter((x) => !x.to);
     if (!open.length) continue;
     let since = Math.min(...open.map((x) => x.from.getTime()));
-    // Walk back over every earlier stretch that reaches the current one.
-    for (let moved = true; moved; ) {
-      moved = false;
-      for (const x of list)
-        if (x.to && x.from.getTime() < since && x.to.getTime() >= since) {
-          since = x.from.getTime();
-          moved = true;
-        }
+    // Walk back over every earlier stretch that reaches the current one: latest end first, so once one ends before
+    // the stretch starts, every one after it does too.
+    const closed = list.filter((x) => x.to).sort((a, b) => b.to!.getTime() - a.to!.getTime());
+    for (const x of closed) {
+      if (x.to!.getTime() < since) break;
+      since = Math.min(since, x.from.getTime());
     }
     out.set(k, new Date(since));
   }
   return out;
 }
+/**
+ * The grower's day a stretch began. Sowing days and acquisition days are stored as UTC midnight and already are that
+ * day; read in a timezone west of UTC they'd land a day early. Real moments (a move, a graduation) use the timezone.
+ */
+const dayOf = (tz: string, d: Date) => (d.getTime() % 86_400_000 === 0 ? d.toISOString().slice(0, 10) : todayIn(tz, d));
 /** What a system or vessel's care needs to know about what grows in it; plants have none. */
 type Occupancy = { empty: boolean; since: string | null };
 const occupancyOf = (scope: ScopeRef, occupied: Map<string, Date>, tz: string): Occupancy | undefined => {
   if (scope.type === "plant") return undefined;
   const since = occupied.get(scopeKey(scope.type, scope.id));
-  return { empty: !since, since: since ? todayIn(tz, since) : null };
+  return { empty: !since, since: since ? dayOf(tz, since) : null };
 };
 /** How settling in, resting and display plants change one scope's care (care modifiers design §1). */
 type ScopeMods = {
