@@ -61,6 +61,7 @@ export const plants = {
       date ? `Paused while it settles in · resumes ${date}` : "Paused while it settles in",
     pausedResting: "Paused while it rests",
     pausedDisplay: "Not needed for a display plant",
+    pausedEmpty: "Paused while nothing grows here",
     dormantNote: "Less water, no feeding until it leaves this stage.",
     taskBadge: (plant: string, day: number, days: number) => `${plant} settling in · ${day}/${days}`,
   },

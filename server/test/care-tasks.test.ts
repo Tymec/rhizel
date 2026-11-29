@@ -7,7 +7,14 @@ import { careApi } from "./careHelpers.js";
 import { makeTestApp, type TestApp } from "./helpers.js";
 
 let t: TestApp;
-const { api, ok, room, tote, plant, vessel } = careApi(() => t);
+const {
+  api,
+  ok,
+  room,
+  plant,
+  growing: { tote, vessel },
+  ...bare
+} = careApi(() => t);
 let roomId: string;
 beforeAll(async () => {
   t = await makeTestApp({ species: true });
@@ -140,14 +147,42 @@ describe("tasks", () => {
     expect(adjust).toEqual([]);
   });
 
+  it("an empty system or vessel waits until something grows there; the tray check stays", async () => {
+    const sys = await bare.tote(roomId);
+    await makeDue(sys.id, "top_up", 1);
+    expect((await forScope(sys.id, 2)).map((x) => x.kind)).toEqual(["check_trays"]);
+    const status = (await ok("GET", `/api/care/status?scope_type=system&scope_id=${sys.id}`)) as {
+      kinds: { kind: string; paused: unknown }[];
+    }[];
+    expect(status[0]!.kinds.find((k) => k.kind === "top_up")!.paused).toEqual({ reason: "empty", until: null });
+    const pl = await plant({ type: "site", id: sys.sites[0]!.id });
+    expect((await forScope(sys.id, 0)).map((x) => x.kind)).toEqual(["top_up"]);
+    await ok("POST", `/api/plants/${pl.id}/end`, { status: "lost" });
+    expect((await forScope(sys.id, 0)).map((x) => x.kind)).toEqual([]);
+
+    const v = await bare.vessel(roomId);
+    await makeDue(v.id, "mist", 1, 1);
+    expect(await forScope(v.id, 0)).toEqual([]);
+    const packet = await ok(
+      "POST",
+      "/api/packets",
+      { species_id: "capsicum-annuum", count_kind: "exact", count: 10 },
+      201,
+    );
+    await ok("POST", "/api/seed-batches", { vessel_id: v.id, packet_id: packet.id, sown_count: 4 }, 201);
+    expect((await forScope(v.id, 0)).map((x) => x.kind)).toEqual(["mist"]);
+  });
+
   it("retired and archived scopes have no tasks", async () => {
-    const sys = await tote(roomId);
+    const sys = await bare.tote(roomId);
     await makeDue(sys.id, "top_up", 1);
     await ok("POST", `/api/systems/${sys.id}/retire`);
     expect(await forScope(sys.id, 0)).toEqual([]);
     const v = await vessel(roomId);
     await makeDue(v.id, "mist", 1, 1);
     expect((await forScope(v.id, 0)).length).toBe(1);
+    // Archiving needs it empty: its only plant goes first.
+    await ok("POST", `/api/plants/${v.filler}/end`, { status: "lost" });
     await ok("PATCH", `/api/vessels/${v.id}`, { status: "archived" });
     expect(await forScope(v.id, 0)).toEqual([]);
   });

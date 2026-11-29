@@ -35,6 +35,7 @@ import {
   placement,
   plant,
   plantStage,
+  seedBatch,
   site,
   species,
   system,
@@ -125,7 +126,32 @@ export async function backfillTemplateRules(db: Db): Promise<void> {
 
 // ------------------------------------------------------------------------------------------ modifiers
 
-type Pause = { reason: CareModifierKind; until: string | null };
+type Pause = { reason: CareModifierKind | "empty"; until: string | null };
+/** A system or vessel with nothing growing in it: its reminders wait, except the water-safety tray check (WS-DET-09). */
+const EMPTY: Pause = { reason: "empty", until: null };
+const pausedWhenEmpty = (kind: string) => kind !== "check_trays" && kind !== "custom";
+
+/** Systems and vessels something grows in ("type:id"): a living plant placed there, or an active batch in the vessel. */
+async function occupiedScopes(tx: Executor): Promise<Set<string>> {
+  const [homes, batches] = await Promise.all([
+    tx
+      .select({ systemId: site.systemId, vesselId: placement.vesselId })
+      .from(placement)
+      .innerJoin(plant, eq(plant.id, placement.plantId))
+      .leftJoin(site, eq(site.id, placement.siteId))
+      .where(and(isNull(placement.validTo), eq(plant.status, "alive"))),
+    tx.select({ vesselId: seedBatch.vesselId }).from(seedBatch).where(eq(seedBatch.status, "active")),
+  ]);
+  const out = new Set<string>();
+  for (const h of homes) {
+    if (h.systemId) out.add(scopeKey("system", h.systemId));
+    if (h.vesselId) out.add(scopeKey("vessel", h.vesselId));
+  }
+  for (const b of batches) out.add(scopeKey("vessel", b.vesselId));
+  return out;
+}
+const isEmpty = (scope: ScopeRef, occupied: Set<string>) =>
+  scope.type !== "plant" && !occupied.has(scopeKey(scope.type, scope.id));
 /** How settling in, resting and display plants change one scope's care (care modifiers design §1). */
 type ScopeMods = {
   pause: Map<string, Pause>;
@@ -297,6 +323,7 @@ function careOf(
   tz: string,
   today: string,
   mods?: ScopeMods,
+  empty = false,
 ): ScopeCare {
   const kinds: CareStatus[] = rules.map((r) => {
     const days = done.get(keyOf(r.kind, r.text));
@@ -310,7 +337,7 @@ function careOf(
     let anchor = todayIn(tz, r.anchorAt);
     // Feeding counts again from the day a settling-in period ended, so it isn't overdue at once.
     if (r.kind === "fertilize" && mods?.resumed && mods.resumed > anchor) anchor = mods.resumed;
-    const paused = mods?.pause.get(r.kind) ?? null;
+    const paused = mods?.pause.get(r.kind) ?? (empty && pausedWhenEmpty(r.kind) ? EMPTY : null);
     let due =
       every && !paused ? dueDate({ lastDone: last, anchor, everyDays: every, snoozedUntil: r.snoozedUntil }) : null;
     // Settling in: water when the soil is dry, so watering is never shown late.
@@ -361,7 +388,7 @@ async function scopeCare(
     .where(and(eq(careRule.scopeType, scope.type), eq(careRule.scopeId, scope.id)));
   const done = (await doneByScope(tx, tz, scope)).get(scopeKey(scope.type, scope.id)) ?? new Map();
   const mods = (await careModifiers(tx, tz, now)).get(scopeKey(scope.type, scope.id));
-  return careOf(scope, rules, done, tz, today, mods);
+  return careOf(scope, rules, done, tz, today, mods, isEmpty(scope, await occupiedScopes(tx)));
 }
 
 /** scopeCare for many scopes in three queries (Today, summaries). Keyed "type:id". */
@@ -375,6 +402,7 @@ export async function scopeCareAll(
   const rules = await tx.select().from(careRule);
   const mods = await careModifiers(tx, tz, now);
   const done = await doneByScope(tx, tz);
+  const occupied = await occupiedScopes(tx);
   const bySc = new Map<string, RuleRow[]>();
   for (const r of rules) {
     const k = scopeKey(r.scopeType, r.scopeId);
@@ -390,6 +418,7 @@ export async function scopeCareAll(
         tz,
         today,
         mods.get(scopeKey(s.type, s.id)),
+        isEmpty(s, occupied),
       ),
     ]),
   );

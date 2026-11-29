@@ -9,7 +9,11 @@ import { makeTestApp, type TestApp } from "./helpers.js";
 
 let t: TestApp;
 let fake: Fake;
-const { ok, room, tote } = careApi(() => t);
+const {
+  ok,
+  room,
+  growing: { tote },
+} = careApi(() => t);
 beforeAll(async () => {
   fake = await startFake();
 });
@@ -20,7 +24,7 @@ afterAll(async () => {
 // Two Apprise services ("gotify" and "discord") and a heartbeat with a fail link, all on the local fake.
 beforeEach(async () => {
   await t?.close();
-  t = await makeTestApp();
+  t = await makeTestApp({ species: true });
   t.app.config.appriseUrl = `${fake.url}/apprise`;
   fake.requests.length = 0;
   fake.reply(200);

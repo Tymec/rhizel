@@ -58,6 +58,7 @@ export const shortDay = (day: string) =>
 function pausedText(p: NonNullable<CareStatus["paused"]>): string {
   if (p.reason === "settling") return strings.settling.pausedSettling(p.until ? shortDay(p.until) : null);
   if (p.reason === "resting") return strings.settling.pausedResting;
+  if (p.reason === "empty") return strings.settling.pausedEmpty;
   return strings.settling.pausedDisplay;
 }
 

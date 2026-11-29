@@ -77,5 +77,23 @@ export function careApi(t: () => TestApp) {
       { location_id, name: "Tray", kind: "cube_tray", medium: "rockwool", ...extra },
       201,
     )) as { id: string };
-  return { api, ok, room, tote, pot, plant, vessel };
+  /** Care waits while nothing grows in a system or vessel: these put a plant in (a system's last site). */
+  const growing = {
+    tote: async (location_id: string, extra: object = {}) => {
+      const s = await tote(location_id, extra);
+      await plant({ type: "site", id: s.sites.at(-1)!.id }, { name: "Filler" });
+      return s;
+    },
+    pot: async (location_id: string, extra: object = {}) => {
+      const s = await pot(location_id, extra);
+      await plant({ type: "site", id: s.sites.at(-1)!.id }, { name: "Filler" });
+      return s;
+    },
+    vessel: async (location_id: string, extra: object = {}) => {
+      const v = await vessel(location_id, extra);
+      const filler = await plant({ type: "vessel", id: v.id }, { name: "Filler", stage: "seedling" });
+      return { ...v, filler: filler.id };
+    },
+  };
+  return { api, ok, room, tote, pot, plant, vessel, growing };
 }

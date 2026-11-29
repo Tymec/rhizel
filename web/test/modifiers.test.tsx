@@ -170,6 +170,9 @@ describe("care tile words", () => {
       "Paused while it settles in · resumes 23 Dec",
     );
     expect(careSub(k({ paused: { reason: "resting", until: null } }), "2026-11-24")).toBe("Paused while it rests");
+    expect(careSub(k({ paused: { reason: "empty", until: null } }), "2026-11-24")).toBe(
+      "Paused while nothing grows here",
+    );
     expect(
       careSub(
         k({ kind: "water", hint: "Only when the top few cm are dry", state: "soon", due: "2026-11-25" }),
