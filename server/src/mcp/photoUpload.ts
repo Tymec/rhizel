@@ -5,7 +5,7 @@ import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { withActor } from "../activity/context.js";
 import { accessKey } from "../db/schema.js";
-import { HttpError, invalid, NotFoundError } from "../errors.js";
+import { ConflictError, invalid, NotFoundError } from "../errors.js";
 import { PHOTO_MESSAGES, processImage } from "../photos/process.js";
 import { storePhoto } from "../photos/service.js";
 import { removePhotoFiles } from "../photos/store.js";
@@ -50,7 +50,7 @@ export async function photoUploadRoutes(app: FastifyInstance): Promise<void> {
     const take = app.photoTickets.take(token);
     if (take.state === "gone") throw new NotFoundError(GONE);
     if (take.state === "busy")
-      throw new HttpError(409, "conflict", "That photo is still uploading. Wait for it, then check the plant.");
+      throw new ConflictError("That photo is still uploading. Wait for it, then check its photos.");
     if (take.state === "done") return reply.code(200).send(take.photo);
     const { ticket } = take;
     let stored = false;

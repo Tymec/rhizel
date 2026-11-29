@@ -23,7 +23,7 @@ export function registerPhotoTools(server: McpServer, { db, config, photoTickets
     {
       title: "Add photo",
       description:
-        "Attach a photo file from the grower's computer to a plant, a seed batch or a system (exactly one id). The file isn't sent through this tool: the answer has a one-time upload link (10 minutes, one photo) and a ready curl command for that path. Run the command in sh, bash or zsh on the computer where the file is (Linux or macOS); it prints the stored photo, and running it again prints the same photo. Only works for an assistant that can run commands there. The server keeps the full photo as the app does and stores no location or other metadata. Changing and deleting photos stay in the app.",
+        "Attach a photo file from the grower's computer to a plant, a seed batch or a system (exactly one id). The file isn't sent through this tool: the answer has a one-time upload link (10 minutes, one photo) and a ready curl command for that path. Run the command in sh, bash or zsh on the computer where the file is (Linux or macOS); it prints the stored photo, and running it again prints the same photo. Only works for an assistant that can run commands there, with curl 7.76 or later. The server keeps the full photo as the app does and stores no location or other metadata. Changing and deleting photos stay in the app.",
       inputSchema: {
         path: z
           .string()

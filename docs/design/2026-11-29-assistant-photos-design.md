@@ -33,8 +33,9 @@ straight to the server, over a one-time link:
    multipart `file`. The server runs the same `processImage` and save as `POST /api/photos` and answers with the
    photo, as `GET /api/photos` lists it.
 
-This needs an assistant that can run a command where the file is (a local client like Claude Code). A chat-only
-client can't use it; the tool description says so.
+This needs an assistant that can run a command where the file is (a local client like Claude Code), with curl
+7.76 or later (`--fail-with-body`, so a refusal prints the app's message). A chat-only client can't use it; the tool
+description says so.
 
 ## The upload route
 

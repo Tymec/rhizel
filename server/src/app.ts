@@ -59,11 +59,19 @@ const SESSION_MAX_AGE_S = 30 * 24 * 60 * 60;
 
 /** The URL as logged: an add_photo upload link's token is a credential, so it's cut. */
 export const logUrl = (url: string) => url.replace(/^\/mcp\/photos\/[^/?#]+/, "/mcp/photos/…");
-const logRequest = (req: { method: string; url: string; host?: string; ip?: string }) => ({
+/** Fastify's own request fields, with the URL through logUrl. */
+export const logRequest = (req: {
+  method: string;
+  url: string;
+  host?: string;
+  ip?: string;
+  socket?: { remotePort?: number };
+}) => ({
   method: req.method,
   url: logUrl(req.url),
   host: req.host,
   remoteAddress: req.ip,
+  remotePort: req.socket?.remotePort,
 });
 
 /** 32-byte libsodium key derived from SESSION_SECRET. */

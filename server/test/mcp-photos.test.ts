@@ -9,7 +9,7 @@ import type { Photo } from "@rhizel/shared";
 import exifReader from "exif-reader";
 import sharp from "sharp";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { logUrl } from "../src/app.js";
+import { logRequest, logUrl } from "../src/app.js";
 import { activity, photo } from "../src/db/schema.js";
 import { createPhotoTickets } from "../src/mcp/photoTickets.js";
 import { shellQuote } from "../src/mcp/tools/photos.js";
@@ -255,11 +255,13 @@ describe("add_photo", () => {
     const body = new PassThrough();
     const running = t.app.inject({ method: "POST", url, headers, payload: body });
     body.write(payload.subarray(0, 200));
-    // Once the first upload holds the link, a second one gets 409.
-    let second = await t.app.inject({ method: "POST", url, ...form([filePart(await gpsJpeg())]) });
+    // Once the first upload holds the link, a second one gets 409. The probe can never store a photo (not
+    // multipart: a 400 that gives the link back), so it can't take the link from the first one.
+    const probe = () => t.app.inject({ method: "POST", url, payload: { a: 1 } });
+    let second = await probe();
     for (let i = 0; i < 50 && second.statusCode !== 409; i++) {
       await new Promise((r) => setTimeout(r, 20));
-      second = await t.app.inject({ method: "POST", url, ...form([filePart(await gpsJpeg())]) });
+      second = await probe();
     }
     expect(second.statusCode, second.body).toBe(409);
     expect(second.json().error.message).toMatch(/still uploading/);
@@ -339,7 +341,15 @@ describe("photo tickets", () => {
     expect(s.take(other).state).toBe("ok");
   });
 
-  it("the request log never holds an upload token", () => {
+  it("the request log never holds an upload token, and keeps Fastify's usual fields", () => {
+    const req = { method: "POST", url: "/mcp/photos/secret", host: "h", ip: "1.2.3.4", socket: { remotePort: 5 } };
+    expect(logRequest(req)).toEqual({
+      method: "POST",
+      url: "/mcp/photos/…",
+      host: "h",
+      remoteAddress: "1.2.3.4",
+      remotePort: 5,
+    });
     expect(logUrl("/mcp/photos/abc_DEF-123")).toBe("/mcp/photos/…");
     expect(logUrl("/mcp/photos/abc?x=1")).toBe("/mcp/photos/…?x=1");
     expect(logUrl("/api/photos")).toBe("/api/photos");
