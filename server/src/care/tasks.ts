@@ -10,8 +10,6 @@ import {
   careState,
   type DoneInput,
   daysBetween,
-  effectiveProfile,
-  intersectRanges,
   localClock,
   type OneOffInput,
   outOfRange,
@@ -19,33 +17,20 @@ import {
   type Range,
   type ReadingInput,
   type ReadingMetric,
-  type Species,
-  type SpeciesStage,
   type TaskView,
   todayIn,
 } from "@rhizel/shared";
-import { and, desc, eq, gt, inArray, isNull, ne, or, sql } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, ne, or, sql } from "drizzle-orm";
 import { currentActor, inGroup, READING_CHECK, withActor } from "../activity/context.js";
 import { record } from "../activity/record.js";
 import type { Config } from "../config.js";
 import { type Db, type Executor, isUuid, type Tx } from "../db/client.js";
-import {
-  activity,
-  careRule,
-  maintenance,
-  placement,
-  plant,
-  plantStage,
-  reservoir,
-  site,
-  species,
-  system,
-  task,
-  vessel,
-} from "../db/schema.js";
+import { activity, careRule, maintenance, plant, reservoir, system, task, vessel } from "../db/schema.js";
 import { ConflictError, HttpError, NotFoundError } from "../errors.js";
 import { usesData } from "../gear/uses.js";
+import { levelWatched } from "../nodes/watch.js";
 import { settlingByScope } from "../plants/recovery.js";
+import { effectiveLimits } from "../rules/targets.js";
 import { timezoneFor } from "../settings/service.js";
 import {
   addMaintenance,
@@ -82,7 +67,7 @@ const key = (s: ScopeRef) => `${s.type}:${s.id}`;
 const withLitres = (l: number | null) => ({ hint: l === null ? null : litres(l), litres: l });
 
 /** Suggested top-up litres: the last top-up's, else 10 % of the reservoir (04 §4a amounts). Two queries for every scope. */
-async function topUpLitres(db: Executor): Promise<(s: ScopeRef) => number | null> {
+export async function topUpLitres(db: Executor): Promise<(s: ScopeRef) => number | null> {
   const last = await db
     .selectDistinctOn([maintenance.scopeType, maintenance.scopeId], {
       scopeType: maintenance.scopeType,
@@ -115,7 +100,7 @@ async function collectTasks(db: Executor, config: Config, { days, now = new Date
   const today = todayIn(tz, now);
   const until = addDays(today, days);
   const scopes = await liveScopes(db);
-  const [cares, { info, homes }, topUp, rows] = await Promise.all([
+  const [cares, { info, homes }, topUp, rows, watched] = await Promise.all([
     scopeCareAll(db, scopes, tz, today, now),
     scopeInfos(db, scopes),
     topUpLitres(db),
@@ -123,6 +108,7 @@ async function collectTasks(db: Executor, config: Config, { days, now = new Date
       .select()
       .from(task)
       .where(or(eq(task.state, "open"), eq(task.state, "snoozed"))),
+    levelWatched(db, now),
   ]);
   const out: TaskView[] = [];
   const settling = await settlingByScope(db, now);
@@ -140,6 +126,8 @@ async function collectTasks(db: Executor, config: Config, { days, now = new Date
   for (const s of scopes) {
     for (const k of cares.get(key(s))!.kinds) {
       if (!k.rule_id || !k.due || k.due > until) continue;
+      // A node watching the water level decides when to top up; the timed one is back while it's offline.
+      if (k.kind === "top_up" && s.type === "system" && watched.has(s.id)) continue;
       out.push(
         view(s, {
           id: `rule:${k.rule_id}`,
@@ -341,7 +329,12 @@ export async function completeTask(
     else
       await tx
         .update(task)
-        .set({ state: "done", doneAt: new Date(), maintenanceId: result.maintenance_id ?? null })
+        .set({
+          state: "done",
+          doneAt: new Date(),
+          maintenanceId: result.maintenance_id ?? null,
+          ...(found.row.source === "reading" && { closedBy: "grower" }),
+        })
         .where(eq(task.id, found.row.id));
     await record(tx, {
       action: "task.done",
@@ -395,7 +388,14 @@ export async function skipTask(
   const tapped = at && new Date(at) < new Date() ? new Date(at) : new Date();
   if (found.rule)
     await db.update(careRule).set({ anchorAt: tapped, snoozedUntil: null }).where(eq(careRule.id, found.rule.id));
-  else await db.update(task).set({ state: "skipped" }).where(eq(task.id, found.row.id));
+  else
+    await db
+      .update(task)
+      .set({
+        state: "skipped",
+        ...(found.row.source === "reading" && { closedBy: "grower" as const, doneAt: new Date() }),
+      })
+      .where(eq(task.id, found.row.id));
   const src = found.rule ?? found.row;
   await record(db, {
     action: "task.skip",
@@ -451,44 +451,6 @@ export async function reopenTaskFor(db: Executor, maintenanceId: string): Promis
 
 // ---------------------------------------------------------------------------------- reading targets
 
-/** A system's targets: the overlap of its living plants' effective profiles (07 §1a). */
-export async function systemTargets(
-  db: Executor,
-  systemId: string,
-): Promise<{ ph?: Range; ec?: Range; water_c?: Range }> {
-  const plants = await db
-    .select({ id: plant.id, speciesId: plant.speciesId, overrides: plant.careOverrides })
-    .from(placement)
-    .innerJoin(site, eq(site.id, placement.siteId))
-    .innerJoin(plant, eq(plant.id, placement.plantId))
-    .where(and(eq(site.systemId, systemId), isNull(placement.validTo), eq(plant.status, "alive")));
-  if (!plants.length) return {};
-  const sp = await db
-    .select()
-    .from(species)
-    .where(inArray(species.id, [...new Set(plants.map((p) => p.speciesId))]));
-  const stages = await db
-    .selectDistinctOn([plantStage.plantId], { plantId: plantStage.plantId, stage: plantStage.stage })
-    .from(plantStage)
-    .where(
-      inArray(
-        plantStage.plantId,
-        plants.map((p) => p.id),
-      ),
-    )
-    .orderBy(plantStage.plantId, desc(plantStage.time));
-  const profiles = plants.map((p) => {
-    const data = sp.find((s) => s.id === p.speciesId)?.data as Species | undefined;
-    const stage = stages.find((s) => s.plantId === p.id)?.stage as SpeciesStage | undefined;
-    return data && stage ? effectiveProfile(data, stage, (p.overrides ?? {}) as Record<string, never>) : {};
-  });
-  return {
-    ph: intersectRanges(profiles.map((p) => p.ph)),
-    ec: intersectRanges(profiles.map((p) => p.ec)),
-    water_c: intersectRanges(profiles.map((p) => p.water_c)),
-  };
-}
-
 const ADJUST: Partial<Record<ReadingMetric, { kind: CareKind; label: string }>> = {
   ph: { kind: "ph_adjust", label: "pH" },
   ec: { kind: "ec_adjust", label: "EC" },
@@ -508,7 +470,14 @@ async function checkReadingTargets(
   await withActor(
     { type: "automation", id: null, label: READING_CHECK, groupId: currentActor()?.groupId },
     async () => {
-      const targets = await systemTargets(db, scope.id);
+      // The grower's own targets when set, else the plants' overlap (M5a).
+      const targets: Partial<Record<"ph" | "ec", Range>> = {};
+      const yours = new Set<string>();
+      for (const m of ["ph", "ec"] as const) {
+        const { limits, from } = await effectiveLimits(db, scope.id, m);
+        if (limits.min !== undefined && limits.max !== undefined) targets[m] = [limits.min, limits.max];
+        if (from === "yours") yours.add(m);
+      }
       const today = todayIn(await timezoneFor(db, config));
       let at: Awaited<ReturnType<typeof scopeTarget>> | undefined;
       const log = async (
@@ -534,7 +503,7 @@ async function checkReadingTargets(
       ) => {
         const closed = await db
           .update(task)
-          .set({ state: "done", doneAt: new Date() })
+          .set({ state: "done", doneAt: new Date(), closedBy: "reading" })
           .where(where)
           .returning({ id: task.id });
         for (const c of closed) await log("task.close", c.id, { kind }, { metric, ...reason });
@@ -558,7 +527,7 @@ async function checkReadingTargets(
           metric,
           value,
           range: range ? { min: range[0], max: range[1] } : null,
-          from: "the plants in this system",
+          from: yours.has(metric) ? "your targets" : "the plants in this system",
         };
         if (outOfRange(value, range)) {
           const text = `${adjust.label} ${value} · target ${range![0]}–${range![1]}`;

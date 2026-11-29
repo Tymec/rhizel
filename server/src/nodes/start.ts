@@ -1,5 +1,6 @@
 import type { Config } from "../config.js";
 import type { Db } from "../db/client.js";
+import type { EventBus } from "../events/bus.js";
 import type { IngestLog } from "../ingest/bad.js";
 import { type Ingest, startIngest } from "../ingest/client.js";
 import { instanceId, timezoneFor } from "../settings/service.js";
@@ -19,13 +20,22 @@ export async function startNodes(deps: {
   db: Db;
   config: Config;
   log: IngestLog & { info?(obj: object, msg: string): void };
+  bus?: EventBus;
 }): Promise<NodesUp> {
-  const { db, config, log } = deps;
-  const rt = await startNodesRuntime(config.mqtt!, serverClientId(await instanceId(db)), (err) =>
-    log.warn({ err: String(err) }, "MQTT connection"),
-  );
+  const { db, config, log, bus } = deps;
+  let rt: NodesRuntime;
   try {
-    const ingest = await startIngest(db, rt, log);
+    rt = await startNodesRuntime(config.mqtt!, serverClientId(await instanceId(db)), (err) =>
+      log.warn({ err: String(err) }, "MQTT connection"),
+    );
+  } catch (err) {
+    // Never connected: there's no client to say so, and broker_down must still open after 5 minutes.
+    bus?.emit({ type: "broker", up: false, at: new Date() });
+    throw err;
+  }
+  try {
+    const ingest = await startIngest(db, rt, log, bus);
+    bus?.emit({ type: "broker", up: true, at: new Date() });
     const sync = () =>
       timezoneFor(db, config)
         .then((tz) => syncConfigs(db, rt, tz))

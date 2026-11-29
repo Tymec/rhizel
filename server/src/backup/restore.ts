@@ -34,6 +34,8 @@ const NOT_GROWER_DATA = new Set([
   "node_events",
   "samples",
   "samples_hourly",
+  // Alerts appear on their own too (the broker unreachable on a new install, a simulated node).
+  "alerts",
 ]);
 
 /**
@@ -441,7 +443,7 @@ export async function restoreBackup(db: Db, config: Config, lock: BackupLock, fi
         let counts: Record<string, number>;
         // Rows a node made on its own here (it connected before the restore) give way to the backup's.
         await tx.execute(
-          sql`TRUNCATE binding, entity, node_config, node_event, sample, sample_5m, sample_1h, node CASCADE`,
+          sql`TRUNCATE binding, entity, node_config, node_event, sample, sample_5m, sample_1h, node, alert CASCADE`,
         );
         if (manifest.migration === current) counts = await insertAll(tx, data);
         else {

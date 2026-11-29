@@ -1,0 +1,291 @@
+import { DEFAULT_TOPICS } from "@rhizel/shared";
+import { eq, sql } from "drizzle-orm";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { alert, task } from "../src/db/schema.js";
+import { notifyAlert, notifySensorTask, sweepNotifications } from "../src/notify/alerts.js";
+import { runDigest } from "../src/notify/digest.js";
+import type { AlertRow } from "../src/rules/alerts.js";
+import { careApi } from "./careHelpers.js";
+import { type Fake, startFake } from "./fakeHttp.js";
+import { makeTestApp, type TestApp } from "./helpers.js";
+
+let t: TestApp;
+let fake: Fake;
+const h = careApi(() => t);
+beforeAll(async () => {
+  fake = await startFake();
+});
+afterAll(async () => {
+  await fake?.close();
+  await t?.close();
+});
+let sysId: string;
+beforeEach(async () => {
+  await t?.close();
+  t = await makeTestApp();
+  t.app.config.appriseUrl = `${fake.url}/apprise`;
+  fake.requests.length = 0;
+  fake.reply(200);
+  fake.answer(null);
+  await h.ok("PATCH", "/api/settings", {
+    timezone: "Europe/Warsaw",
+    quiet_hours: { from: "22:00", to: "07:00" },
+    digest_time: "08:00",
+  });
+  sysId = (await h.tote(await h.room(), { name: "Pepper bucket" })).id;
+});
+
+/** Warsaw is UTC+1 in winter. */
+const local = (hhmm: string, day = "2026-11-28") => {
+  const [hh, mm] = hhmm.split(":").map(Number);
+  return new Date(Date.UTC(2026, 10, Number(day.slice(8)), hh! - 1, mm!));
+};
+const target = (name: string, topics: string[]) =>
+  h.ok("POST", "/api/notify/targets", { name, url: `ntfy://${name}`, topics, enabled: true }, 201);
+const calls = () =>
+  fake.requests
+    .filter((r) => r.path === "/apprise/notify/")
+    .map((r) => JSON.parse(r.body) as { urls: string; title: string; body: string });
+
+async function mkAlert(o: Partial<typeof alert.$inferInsert> = {}): Promise<AlertRow> {
+  const [row] = await t.db
+    .insert(alert)
+    .values({
+      scopeType: "system",
+      scopeId: sysId,
+      kind: "out_of_range",
+      metric: "water_c",
+      severity: "critical",
+      value: 26.4,
+      limit: 26,
+      openedAt: local("23:00"),
+      ...o,
+    })
+    .returning();
+  return row!;
+}
+const reload = async (id: string) => (await t.db.select().from(alert).where(eq(alert.id, id)))[0]!;
+
+describe("urgent", () => {
+  it("ignores quiet hours and repeats every 30 minutes until acknowledged", async () => {
+    await target("phone", ["urgent"]);
+    const a = await mkAlert();
+    await notifyAlert(t.db, t.app.config, a, "opened", local("23:00"));
+    expect(calls()).toHaveLength(1);
+    expect(calls()[0]!.body).toContain("Pepper bucket: water is 26.4 °C (limit 26)");
+    await sweepNotifications(t.db, t.app.config, local("23:20"));
+    expect(calls()).toHaveLength(1);
+    await sweepNotifications(t.db, t.app.config, local("23:30"));
+    expect(calls()).toHaveLength(2);
+    await t.db
+      .update(alert)
+      .set({ ackedAt: local("23:35") })
+      .where(eq(alert.id, a.id));
+    await sweepNotifications(t.db, t.app.config, local("23:00", "2026-11-29"));
+    expect(calls()).toHaveLength(2);
+  });
+
+  it("says when it's back to normal; a warning doesn't", async () => {
+    await target("phone", ["urgent", "warnings"]);
+    const u = await mkAlert();
+    await notifyAlert(t.db, t.app.config, u, "opened", local("12:00"));
+    const closed = { ...(await reload(u.id)), closedAt: local("12:30"), value: 24.8 };
+    await notifyAlert(t.db, t.app.config, closed, "closed", local("12:30"));
+    expect(calls().at(-1)!.body).toContain("Pepper bucket: water back to 24.8 °C");
+    const w = await mkAlert({ severity: "warning", metric: "air_c", value: 31, limit: 30 });
+    await notifyAlert(t.db, t.app.config, w, "opened", local("12:00"));
+    const before = calls().length;
+    await notifyAlert(
+      t.db,
+      t.app.config,
+      { ...(await reload(w.id)), closedAt: local("12:40") },
+      "closed",
+      local("12:40"),
+    );
+    expect(calls()).toHaveLength(before);
+  });
+});
+
+describe("a send that failed", () => {
+  it("is tried again in 5 minutes, Urgent ones through their repeat", async () => {
+    await target("phone", ["urgent", "warnings"]);
+    fake.reply(500);
+    const u = await mkAlert();
+    const w = await mkAlert({ severity: "warning", metric: "air_c", value: 31, limit: 30 });
+    await notifyAlert(t.db, t.app.config, u, "opened", local("12:00"));
+    await notifyAlert(t.db, t.app.config, w, "opened", local("12:00"));
+    expect((await reload(u.id)).urgentSent).toBe(false);
+    const tried = calls().length;
+    await sweepNotifications(t.db, t.app.config, local("12:03"));
+    expect(calls()).toHaveLength(tried);
+    fake.reply(200);
+    await sweepNotifications(t.db, t.app.config, local("12:05"));
+    expect(calls().map((c) => c.title).length).toBe(tried + 2);
+    expect((await reload(u.id)).urgentSent).toBe(true);
+    expect((await reload(w.id)).heldAt).toBeNull();
+    await sweepNotifications(t.db, t.app.config, local("12:10"));
+    expect(calls()).toHaveLength(tried + 2);
+  });
+
+  it("a warning stops being tried after an hour", async () => {
+    await target("phone", ["warnings"]);
+    fake.reply(500);
+    const w = await mkAlert({ severity: "warning", metric: "air_c", value: 31, limit: 30, openedAt: local("12:00") });
+    await notifyAlert(t.db, t.app.config, w, "opened", local("12:00"));
+    for (const m of ["12:05", "12:30", "13:01"]) await sweepNotifications(t.db, t.app.config, local(m));
+    expect((await reload(w.id)).heldAt).toBeNull();
+    const n = calls().length;
+    await sweepNotifications(t.db, t.app.config, local("13:10"));
+    expect(calls()).toHaveLength(n);
+  });
+});
+
+describe("warnings and node health", () => {
+  it("wait for quiet hours to end, then go once", async () => {
+    await target("phone", ["warnings"]);
+    const a = await mkAlert({ severity: "warning", value: 24.6, limit: 24 });
+    await notifyAlert(t.db, t.app.config, a, "opened", local("23:00"));
+    expect(calls()).toHaveLength(0);
+    expect((await reload(a.id)).heldAt).not.toBeNull();
+    await sweepNotifications(t.db, t.app.config, local("06:59", "2026-11-29"));
+    expect(calls()).toHaveLength(0);
+    await sweepNotifications(t.db, t.app.config, local("07:00", "2026-11-29"));
+    expect(calls()).toHaveLength(1);
+    await sweepNotifications(t.db, t.app.config, local("07:01", "2026-11-29"));
+    expect(calls()).toHaveLength(1);
+  });
+
+  it("a held one that closed in the night sends nothing", async () => {
+    await target("phone", ["warnings", "node_health"]);
+    const a = await mkAlert({ severity: "warning", metric: "water_c" });
+    const b = await mkAlert({ severity: "warning", metric: "air_c" });
+    const c = await mkAlert({
+      scopeType: "node",
+      scopeId: "rz-unit-1",
+      kind: "node_offline",
+      metric: null,
+      severity: "warning",
+    });
+    for (const x of [a, b, c]) await notifyAlert(t.db, t.app.config, x, "opened", local("23:00"));
+    await t.db
+      .update(alert)
+      .set({ closedAt: local("03:00", "2026-11-29") })
+      .where(eq(alert.id, b.id));
+    await sweepNotifications(t.db, t.app.config, local("07:00", "2026-11-29"));
+    expect(calls()).toHaveLength(2);
+  });
+});
+
+describe("who gets what", () => {
+  it("by category; everything includes sensor tasks, the defaults don't", async () => {
+    await target("digest-only", ["digest"]);
+    await target("everything", ["*"]);
+    await target("defaults", DEFAULT_TOPICS);
+    const a = await mkAlert();
+    await notifyAlert(t.db, t.app.config, a, "opened", local("12:00"));
+    expect(
+      calls()
+        .map((c) => c.urls)
+        .sort(),
+    ).toEqual(["ntfy://defaults", "ntfy://everything"]);
+    fake.requests.length = 0;
+    const [row] = await t.db
+      .insert(task)
+      .values({
+        scopeType: "system",
+        scopeId: sysId,
+        kind: "ph_adjust",
+        due: "2026-11-28",
+        source: "reading",
+        metric: "ph",
+        text: "pH 6.6 · target 5.8–6.3",
+      })
+      .returning();
+    await notifySensorTask(t.db, t.app.config, row!.id, local("12:00"));
+    expect(calls().map((c) => c.urls)).toEqual(["ntfy://everything"]);
+    expect(calls()[0]!.body).toContain("Pepper bucket: Adjust pH · pH 6.6 · target 5.8–6.3");
+  });
+
+  it("a sensor task made in quiet hours waits for the morning", async () => {
+    await target("all", ["*"]);
+    const [row] = await t.db
+      .insert(task)
+      .values({
+        scopeType: "system",
+        scopeId: sysId,
+        kind: "top_up",
+        due: "2026-11-28",
+        source: "reading",
+        metric: "level",
+        text: "Level is low · about 2 L",
+      })
+      .returning();
+    await notifySensorTask(t.db, t.app.config, row!.id, local("23:00"));
+    expect(calls()).toHaveLength(0);
+    await sweepNotifications(t.db, t.app.config, local("07:00", "2026-11-29"));
+    expect(calls()).toHaveLength(1);
+    await sweepNotifications(t.db, t.app.config, local("07:05", "2026-11-29"));
+    expect(calls()).toHaveLength(1);
+  });
+
+  it("test systems stay quiet unless the developer setting says otherwise", async () => {
+    await target("phone", ["*"]);
+    const a = await mkAlert({ test: true });
+    await notifyAlert(t.db, t.app.config, a, "opened", local("12:00"));
+    expect(calls()).toHaveLength(0);
+    await h.ok("PATCH", "/api/settings", { notify_test_systems: true });
+    await notifyAlert(t.db, t.app.config, a, "raised", local("12:05"));
+    expect(calls()).toHaveLength(1);
+  });
+
+  it("a test per category goes whatever the service receives", async () => {
+    const svc = await target("phone", ["digest"]);
+    await h.ok("POST", `/api/notify/targets/${svc.id}/test`, { topic: "urgent" }, 204);
+    expect(calls()[0]!.title).toBe("Test: Urgent");
+    await h.ok("POST", `/api/notify/targets/${svc.id}/test`, undefined, 204);
+    expect(calls()[1]!.title).toBe("Test from Rhizel");
+  });
+});
+
+describe("digest", () => {
+  it("is sent for open alerts alone, and lists them first", async () => {
+    await target("phone", ["digest"]);
+    await mkAlert({ openedAt: local("06:00") });
+    expect(await runDigest(t.db, t.app.config, local("08:00"))).toBe("sent");
+    const body = calls()[0]!.body;
+    expect(body.split("\n")[0]).toBe("Urgent · water is 26.4 °C (limit 26) · Pepper bucket");
+  });
+
+  it("leaves acknowledged and test alerts out", async () => {
+    await target("phone", ["digest"]);
+    await mkAlert({ ackedAt: local("06:30") });
+    await mkAlert({ metric: "air_c", test: true });
+    await t.db.execute(sql`UPDATE care_rule SET anchor_at = now() + interval '30 days'`);
+    expect(await runDigest(t.db, t.app.config, local("08:00"))).toBe("empty");
+  });
+});
+
+describe("review follow-ups", () => {
+  it("a held alert someone said Got it to in the night isn't sent in the morning", async () => {
+    await target("phone", ["warnings"]);
+    const a = await mkAlert({ severity: "warning", value: 24.6, limit: 24 });
+    await notifyAlert(t.db, t.app.config, a, "opened", local("23:00"));
+    await t.db
+      .update(alert)
+      .set({ ackedAt: local("23:30") })
+      .where(eq(alert.id, a.id));
+    await sweepNotifications(t.db, t.app.config, local("07:00", "2026-11-29"));
+    expect(calls()).toHaveLength(0);
+  });
+
+  it("an Urgent that came down to a warning still says when it's back to normal", async () => {
+    await target("phone", ["urgent"]);
+    const a = await mkAlert();
+    await notifyAlert(t.db, t.app.config, a, "opened", local("12:00"));
+    await t.db.update(alert).set({ severity: "warning", value: 25 }).where(eq(alert.id, a.id));
+    await notifyAlert(t.db, t.app.config, await reload(a.id), "lowered", local("12:10"));
+    const closed = { ...(await reload(a.id)), closedAt: local("12:30"), value: 23.2 };
+    await notifyAlert(t.db, t.app.config, closed, "closed", local("12:30"));
+    expect(calls().at(-1)!.body).toContain("water back to 23.2 °C");
+  });
+});

@@ -4,7 +4,8 @@
 
 The contract changes below were applied to [03](../spec/03-mqtt-protocol.md); 03 and `packages/protocol` are the
 source of truth. As built: the server's status is plain `online` / `offline` (no `ServerStatusSchema`), the
-compose file pins `eclipse-mosquitto:2.1.x`, and the registry lives in `server/src/nodes/`.
+compose file pins `eclipse-mosquitto:2.1.x`, and the registry lives in `server/src/nodes/`. Charts, alerts and
+live push (listed below as later) came with M5a: see the [M5a design](2026-11-28-m5a-sensors-design.md).
 
 ## Why
 
@@ -348,7 +349,7 @@ pnpm sim online <node>
 pnpm sim wake <node>                                # pot: wake now
 pnpm sim raw <node> <topic-suffix> '<payload>'     # send anything, e.g. a broken message
 pnpm sim reset <node>                               # clear overrides
-pnpm sim run scenarios/heatwave.yaml                # timed steps of the commands above
+pnpm sim run server/src/scripts/sim/scenarios/heatwave.yaml <node>  # timed steps of the commands above
 ```
 
 `--for` expires on the server, so a fault ends even if the script is stopped. A scenario file is a list of

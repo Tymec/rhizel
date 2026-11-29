@@ -2,6 +2,7 @@ import { daysBetween, dueText, type TaskView, todayIn } from "@rhizel/shared";
 import { type CSSProperties, useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { useSettings, useTaskAction, useTasks, useUndoCare } from "../api/careQueries";
+import { useUnseenAlerts } from "../api/sensorQueries";
 import { PhoneSettingsLink } from "../components/BottomNav";
 import { CareSheet } from "../components/care/CareSheet";
 import { CARE_ICON, isOneTap, kindLabel } from "../components/care/careWords";
@@ -14,6 +15,7 @@ import { RestoreHint } from "../components/RestoreHint";
 import { errorText } from "../components/SaveForm";
 import { Sheet } from "../components/Sheet";
 import { Skeleton } from "../components/Skeleton";
+import { AlertRow } from "../components/sensors/AlertRow";
 import { useToast } from "../components/Toast";
 import { isQueued } from "../offline/queue";
 import { strings } from "../strings";
@@ -85,7 +87,7 @@ export function Today() {
 
   return (
     <section className="page stack">
-      <header className="page-head">
+      <header className="page-head today-head">
         <div className="page-head-main">
           <h1>{strings.pages.today}</h1>
           <p className="muted">{date}</p>
@@ -94,8 +96,9 @@ export function Today() {
           groupControl
         ) : (
           <div className="today-head-actions">
+            <BellLink />
             <Link to="/activity" className="pill-link">
-              <Icon name="history" size={17} />
+              <Icon name="history" size={16} />
               {strings.activity.button}
             </Link>
             <PhoneSettingsLink />
@@ -103,6 +106,7 @@ export function Today() {
         )}
       </header>
       <RestoreHint />
+      <NeedsALook />
       {!wide && groupControl}
       {tasks.error && <p className="form-error">{errorText(tasks.error)}</p>}
       {!tasks.data && !tasks.error && <Skeleton kind="rows" rows={4} />}
@@ -310,5 +314,45 @@ function TaskRow({
         </div>
       </Sheet>
     </div>
+  );
+}
+
+/** What's wrong now and nobody has seen (M5a design §6): on top, only when there is something. Urgent first. */
+function NeedsALook() {
+  const list = [...(useUnseenAlerts().data ?? [])].sort(
+    (a, b) =>
+      Number(b.severity === "critical") - Number(a.severity === "critical") || b.opened_at.localeCompare(a.opened_at),
+  );
+  if (!list.length) return null;
+  const label = strings.alerts.needsLook(list.length);
+  return (
+    <section className="stack-tight" aria-label={label}>
+      <div className="section-h">
+        <h2>{strings.alerts.needsLookHeading}</h2>
+        <span className="section-count">{list.length}</span>
+      </div>
+      <div className="kit-card alerts-card">
+        <ul className="alert-list">
+          {list.map((a) => (
+            <AlertRow key={a.id} a={a} />
+          ))}
+        </ul>
+      </div>
+    </section>
+  );
+}
+
+/** Phones: the way to every alert, with how many need a look. */
+function BellLink() {
+  const n = useUnseenAlerts().data?.length ?? 0;
+  return (
+    <Link to="/alerts" className="icon-button bell-link" aria-label={strings.alerts.bell(n)}>
+      <Icon name="bell" size={20} />
+      {n > 0 && (
+        <span className="nav-badge" aria-hidden="true">
+          {n}
+        </span>
+      )}
+    </Link>
   );
 }

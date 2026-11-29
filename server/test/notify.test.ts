@@ -34,7 +34,7 @@ const keys = () => ({
   p256dh: createECDH("prime256v1").generateKeys().toString("base64url"),
   auth: randomBytes(16).toString("base64url"),
 });
-const msg = (topic: "digest" | "alert") => ({
+const msg = (topic: "digest" | "urgent") => ({
   title: "T",
   body: "B",
   url: "https://hydro.example.test/",
@@ -58,7 +58,7 @@ describe("apprise services", () => {
   });
 
   it("a target test goes through Apprise", async () => {
-    const a = await target("Gotify", ["alert"], "gotifys://gotify.example.test/tok");
+    const a = await target("Gotify", ["urgent"], "gotifys://gotify.example.test/tok");
     await ok("POST", `/api/notify/targets/${a.id}/test`, undefined, 204);
     const [call] = appriseCalls();
     expect(call).toMatchObject({
@@ -76,7 +76,7 @@ describe("apprise services", () => {
       id: a.id,
       name: "Gotify",
       scheme: "gotifys",
-      topics: ["alert"],
+      topics: ["urgent"],
       enabled: true,
       status: { ok_at: expect.any(String), error: null },
     });
@@ -107,7 +107,7 @@ describe("apprise services", () => {
   });
 
   it("each target gets only its topics", async () => {
-    await target("A", ["alert"]);
+    await target("A", ["urgent"]);
     await target("B", ["digest"]);
     await target("C", ["*"]);
     const off = await target("D", ["*"]);
@@ -126,12 +126,12 @@ describe("apprise services", () => {
       .insert(pushDevice)
       .values({ endpoint: `${fake.url}/push/1`, ...keys() })
       .returning();
-    await ok("PATCH", `/api/notify/push/devices/${d!.id}`, { topics: ["alert"] });
-    expect((await ok("GET", "/api/notify")).push.devices[0].topics).toEqual(["alert"]);
+    await ok("PATCH", `/api/notify/push/devices/${d!.id}`, { topics: ["urgent"] });
+    expect((await ok("GET", "/api/notify")).push.devices[0].topics).toEqual(["urgent"]);
     fake.reply(201);
     await dispatch(t.db, t.app.config, msg("digest"));
     expect(fake.requests.filter((x) => x.path === "/push/1")).toEqual([]);
-    await dispatch(t.db, t.app.config, msg("alert"));
+    await dispatch(t.db, t.app.config, msg("urgent"));
     expect(fake.requests.filter((x) => x.path === "/push/1")).toHaveLength(1);
   });
 
@@ -151,13 +151,13 @@ describe("apprise services", () => {
     const a = await target("Digest only", ["digest"]);
     await ok("POST", `/api/notify/targets/${a.id}/test`, undefined, 204);
     expect((await ok("GET", "/api/notify")).push_ready).toBe(false);
-    const b = await target("Alerts", ["alert"]);
+    const b = await target("Alerts", ["urgent"]);
     await ok("POST", `/api/notify/targets/${b.id}/test`, undefined, 204);
     expect((await ok("GET", "/api/notify")).push_ready).toBe(true);
   });
 
   it("push_ready ignores services while Apprise isn't set up", async () => {
-    const a = await target("Alerts", ["alert"]);
+    const a = await target("Alerts", ["urgent"]);
     await ok("POST", `/api/notify/targets/${a.id}/test`, undefined, 204);
     t.app.config.appriseUrl = undefined;
     expect((await ok("GET", "/api/notify")).push_ready).toBe(false);

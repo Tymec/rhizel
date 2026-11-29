@@ -103,7 +103,7 @@ describe("daily backup", () => {
         url: "/settings/data",
         level: "warning",
         tag: "backup",
-        topic: "alert",
+        topic: "warnings",
       },
     ]);
   });

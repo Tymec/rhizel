@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { type CareKind, ONE_TAP_KINDS, type TaskView } from "./care.js";
+import { type AlertView, alertWords } from "./sensors.js";
 
 /** "HH:MM", 24 h, local to the Settings timezone. */
 export const HHMM = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, { message: "Use HH:MM" });
@@ -8,13 +9,35 @@ export const QuietHoursSchema = z
   .refine((q) => q.from !== q.to, { message: "Start and end must differ" });
 export type QuietHours = z.infer<typeof QuietHoursSchema>;
 
-/** What a destination can receive; "*" = everything, future topics included. "alert" arrives with nodes (M5). */
-export const TOPICS = ["digest", "alert"] as const;
+/** What a destination can receive (notification categories, M5a design §3); "*" = everything, future ones too. */
+export const TOPICS = ["digest", "urgent", "warnings", "node_health", "sensor_tasks"] as const;
 export type Topic = (typeof TOPICS)[number];
-export const TopicsSchema = z
-  .array(z.enum([...TOPICS, "*"]))
-  .min(1)
-  .max(3);
+/** The one category before M5a; an app still cached from then sends it, so it maps to what replaced it. */
+const OLD_ALERT = ["urgent", "warnings", "node_health"];
+export const TopicsSchema = z.preprocess(
+  (v) =>
+    Array.isArray(v) && v.includes("alert") ? [...new Set(v.flatMap((t) => (t === "alert" ? OLD_ALERT : [t])))] : v,
+  z
+    .array(z.enum([...TOPICS, "*"]))
+    .min(1)
+    .max(TOPICS.length + 1),
+);
+/** A new phone or service: everything but sensor tasks (they're in Today and the digest anyway). */
+export const DEFAULT_TOPICS: Topic[] = ["digest", "urgent", "warnings", "node_health"];
+/** Each category in plain words, with one line saying what it covers. */
+export const TOPIC_WORDS: Record<Topic, { label: string; line: string }> = {
+  digest: { label: "Digest", line: "The morning summary: what's due, open alerts." },
+  urgent: {
+    label: "Urgent",
+    line: 'Water too hot, level critical. Ignores quiet hours; repeats every 30 min until "Got it".',
+  },
+  warnings: {
+    label: "Warnings",
+    line: "Water warm or cold, air or humidity off, a backup failed. Waits for quiet hours.",
+  },
+  node_health: { label: "Node health", line: "Offline, battery low, a sensor gone quiet." },
+  sensor_tasks: { label: "Sensor tasks", line: "A node made a task due. They're in Today and the digest anyway." },
+};
 export type Topics = z.infer<typeof TopicsSchema>;
 export const covers = (topics: readonly string[], topic: string): boolean =>
   topics.includes("*") || topics.includes(topic);
@@ -93,7 +116,7 @@ export type NotifyView = {
   targets: TargetView[];
   push: { public_key: string; devices: DeviceView[] };
   heartbeat: HeartbeatView;
-  /** A working destination for alerts exists (WS-ALR-05, used from M5). */
+  /** A working destination for urgent alerts exists (WS-ALR-05). */
   push_ready: boolean;
 };
 
@@ -166,17 +189,25 @@ const GROUP_ABOVE = 5;
 const MAX_LINE = 120;
 const cut = (line: string) => (line.length > MAX_LINE ? `${line.slice(0, MAX_LINE - 1).trimEnd()}…` : line);
 
-/** The daily digest (04 §4a): overdue first, then due today; null when nothing is due. */
+/** The daily digest (04 §4a): open alerts first (M5a), then overdue, then due today; null when there's nothing. */
 export function digestMessage(
   tasks: TaskView[],
-  o: { baseUrl: string; escalateAfter: number | null; today: string },
+  o: { baseUrl: string; escalateAfter: number | null; today: string; alerts?: AlertView[] },
 ): Message | null {
-  if (!tasks.length) return null;
+  const alerts = [...(o.alerts ?? [])].sort(
+    (a, b) =>
+      Number(b.severity === "critical") - Number(a.severity === "critical") || a.opened_at.localeCompare(b.opened_at),
+  );
+  if (!tasks.length && !alerts.length) return null;
+  const alertLines = alerts.map(
+    (a) => `${a.severity === "critical" ? "Urgent · " : ""}${alertWords(a)} · ${a.scope.name}`,
+  );
   const words = (t: TaskView) => (t.kind === "custom" && t.text ? t.text : CARE_KIND_WORDS[t.kind]);
   const when = (t: TaskView) => (t.late_days > 0 ? `${t.late_days} d late` : "due today");
   // Up to 5 tasks: one line each. More: one line per place, in the order of each place's first task.
   let lines: string[];
-  if (tasks.length <= GROUP_ABOVE) lines = tasks.map((t) => `${words(t)} · ${t.scope.name} · ${when(t)}`);
+  if (!tasks.length) lines = [];
+  else if (tasks.length <= GROUP_ABOVE) lines = tasks.map((t) => `${words(t)} · ${t.scope.name} · ${when(t)}`);
   else {
     const places = new Map<string, { name: string; items: string[] }>();
     for (const t of tasks) {
@@ -186,17 +217,22 @@ export function digestMessage(
     }
     lines = [...places.values()].map((p) => `${p.name}: ${p.items.join(", ")}`);
   }
+  lines = [...alertLines, ...lines];
   const extra = lines.length - MAX_LINES;
   if (extra > 0) lines = [...lines.slice(0, MAX_LINES), `+${extra} more`];
   lines = lines.map(cut);
   const late = o.escalateAfter === null ? 0 : tasks.filter((t) => t.late_days >= o.escalateAfter!).length;
   const base = o.baseUrl.replace(/\/+$/, "");
-  const one = tasks.length === 1 ? tasks[0]! : null;
+  const one = tasks.length === 1 && !alerts.length ? tasks[0]! : null;
+  const n = alerts.length;
+  const alertsWord = `${n} alert${n === 1 ? "" : "s"}`;
   const m: Message = {
-    title: `${tasks.length} to do today${late ? ` · ${late} late` : ""}`,
+    title: tasks.length
+      ? `${tasks.length} to do today${late ? ` · ${late} late` : ""}${n ? ` · ${alertsWord}` : ""}`
+      : `${alertsWord} open`,
     body: lines.join("\n"),
-    url: one ? `${base}/?task=${encodeURIComponent(one.id)}` : `${base}/`,
-    level: late ? "warning" : "normal",
+    url: one ? `${base}/?task=${encodeURIComponent(one.id)}` : tasks.length ? `${base}/` : `${base}/alerts`,
+    level: late || alerts.some((a) => a.severity === "critical") ? "warning" : "normal",
     tag: `digest-${o.today}`,
     topic: "digest",
   };

@@ -15,14 +15,7 @@ import { z } from "zod";
 import { inGroup } from "../activity/context.js";
 import { systemReadings } from "../nodes/values.js";
 import { withIdempotency } from "../offline/idempotency.js";
-import {
-  addMaintenance,
-  assertScope,
-  deleteMaintenance,
-  deleteReading,
-  latestReadings,
-  listMaintenance,
-} from "./logs.js";
+import { addMaintenance, deleteMaintenance, deleteReading, latestReadings, listMaintenance } from "./logs.js";
 import { careStatus, createRule, deleteRule, listRules, patchRule } from "./rules.js";
 import {
   careSummary,
@@ -33,7 +26,6 @@ import {
   reopenTaskFor,
   skipTask,
   snoozeTask,
-  systemTargets,
 } from "./tasks.js";
 
 const IdParams = z.object({ id: z.uuid() });
@@ -121,8 +113,4 @@ export const careRoutes: FastifyPluginAsyncZod = async (app) => {
     }),
   );
   app.get("/api/care/summary", async () => careSummary(db, app.config));
-  app.get("/api/systems/:id/targets", { schema: { params: IdParams } }, async (req) => {
-    await assertScope(db, "system", req.params.id);
-    return systemTargets(db, req.params.id);
-  });
 };

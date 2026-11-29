@@ -1,6 +1,8 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useState } from "react";
 import { createBrowserRouter, Link, Navigate, Outlet, useLocation } from "react-router";
 import { ApiRequestError } from "./api/client";
+import { useLiveEvents } from "./api/liveEvents";
 import { useMe } from "./api/queries";
 import { BottomNav } from "./components/BottomNav";
 import { UsageProvider } from "./components/gear/UsageHost";
@@ -15,6 +17,7 @@ import { FeedbackRoot } from "./feedback/FeedbackRoot";
 import { reportReachable } from "./offline/online";
 import { Activity } from "./pages/Activity";
 import { AddPlant } from "./pages/AddPlant";
+import { Alerts } from "./pages/Alerts";
 import { Batch } from "./pages/Batch";
 import { BulkAdd } from "./pages/BulkAdd";
 import { Costs } from "./pages/Costs";
@@ -54,6 +57,8 @@ const SETTINGS_TABS = new Set([
 
 export function Shell() {
   const me = useMe();
+  // Values, alerts and tasks arrive as they happen while logged in (M5a design §5).
+  useLiveEvents(useQueryClient(), me.isSuccess);
   const { pathname } = useLocation();
   const wide = useWide();
   // Switching top-level tabs (and Settings tabs on wide screens) renders instantly without remounting <main>.
@@ -187,6 +192,7 @@ export const router = createBrowserRouter([
       { path: "/batches/:id", element: <Batch /> },
       { path: "/batches/:id/graduate", element: <Graduate /> },
       { path: "/activity", element: <Activity /> },
+      { path: "/alerts", element: <Alerts /> },
       { path: "/settings", element: <Settings /> },
       { path: "/settings/general", element: <Settings section="general" /> },
       { path: "/settings/notifications", element: <Settings section="notifications" /> },

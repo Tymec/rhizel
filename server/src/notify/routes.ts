@@ -8,6 +8,9 @@ import {
   PushDeviceInputSchema,
   PushDevicePatchSchema,
   PushResubscribeSchema,
+  TOPIC_WORDS,
+  TOPICS,
+  type Topic,
 } from "@rhizel/shared";
 import { eq } from "drizzle-orm";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
@@ -32,9 +35,12 @@ import {
 } from "./channels.js";
 import { addDevice, listDevices, noDevices, resubscribeDevice, sendPush, setDeviceTopics, vapidKeys } from "./push.js";
 
-const testMessage = (config: Config): Message => ({
-  title: "Test from Rhizel",
-  body: "If you can read this, notifications work.",
+/** A test, or one per category ("Test: Urgent"), sent whatever the destination receives. */
+const testMessage = (config: Config, topic?: Topic): Message => ({
+  title: topic ? `Test: ${TOPIC_WORDS[topic].label}` : "Test from Rhizel",
+  body: topic
+    ? `This is how ${TOPIC_WORDS[topic].label} notifications arrive.`
+    : "If you can read this, notifications work.",
   url: `${config.publicBaseUrl.replace(/\/+$/, "")}/settings/notifications`,
   level: "normal",
   tag: "test",
@@ -46,7 +52,7 @@ async function notifyView(db: Executor, config: Config): Promise<NotifyView> {
   const devices = await listDevices(db);
   // Apprise services only count while the server can reach Apprise.
   const services = config.appriseUrl ? targets.filter((t) => t.enabled) : [];
-  const alertsWork = [...services, ...devices].some((d) => !!d.status.ok_at && covers(d.topics, "alert"));
+  const alertsWork = [...services, ...devices].some((d) => !!d.status.ok_at && covers(d.topics, "urgent"));
   return {
     apprise: { available: !!config.appriseUrl },
     targets,
@@ -57,6 +63,7 @@ async function notifyView(db: Executor, config: Config): Promise<NotifyView> {
 }
 
 const Id = z.object({ id: z.uuid() });
+const TestBody = z.object({ topic: z.enum(TOPICS).optional() }).nullish();
 
 export const notifyRoutes: FastifyPluginAsyncZod = async (app) => {
   const { db, config } = app;
@@ -73,8 +80,8 @@ export const notifyRoutes: FastifyPluginAsyncZod = async (app) => {
     await db.transaction((tx) => deleteTarget(tx, req.params.id));
     return reply.code(204).send();
   });
-  app.post("/api/notify/targets/:id/test", { schema: { params: Id } }, async (req, reply) => {
-    await testTarget(db, config, req.params.id, testMessage(config));
+  app.post("/api/notify/targets/:id/test", { schema: { params: Id, body: TestBody } }, async (req, reply) => {
+    await testTarget(db, config, req.params.id, testMessage(config, req.body?.topic));
     return reply.code(204).send();
   });
 
@@ -87,8 +94,8 @@ export const notifyRoutes: FastifyPluginAsyncZod = async (app) => {
     return reply.code(204).send();
   });
 
-  const pushTest = async (deviceId?: string) => {
-    const r = await sendPush(db, config, testMessage(config), deviceId);
+  const pushTest = async (deviceId?: string, topic?: Topic) => {
+    const r = await sendPush(db, config, testMessage(config, topic), deviceId);
     if (r === null) throw deviceId ? new NotFoundError("No such device") : noDevices();
     if (r !== "ok") throw new SendError(r);
   };
@@ -114,8 +121,8 @@ export const notifyRoutes: FastifyPluginAsyncZod = async (app) => {
     });
     return reply.code(204).send();
   });
-  app.post("/api/notify/push/devices/:id/test", { schema: { params: Id } }, async (req, reply) => {
-    await pushTest(req.params.id);
+  app.post("/api/notify/push/devices/:id/test", { schema: { params: Id, body: TestBody } }, async (req, reply) => {
+    await pushTest(req.params.id, req.body?.topic);
     return reply.code(204).send();
   });
   app.post("/api/notify/push/test", async (_req, reply) => {

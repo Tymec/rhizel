@@ -1,19 +1,24 @@
-import { addDays, type ChannelStatus, localClock, type Topics } from "@rhizel/shared";
+import { addDays, type ChannelStatus, localClock, TOPICS, type Topics } from "@rhizel/shared";
 import { strings } from "../../strings";
 
 const T = strings.notify;
 export type Tone = "ok" | "bad" | "off";
 
-/** "Everything", "Digest", "Alerts" or "Digest, Alerts". */
+/** "Everything", "Digest" or "Digest, Urgent, Warnings". */
 export const receivesText = (topics: Topics) =>
   topics.includes("*") ? T.everything : topics.map((t) => T.topicWords[t] ?? t).join(", ");
 
-/** Multi-select with Everything on its own: picking it clears the rest, picking another clears it; never empty. */
+/**
+ * Categories with Everything on its own (M5a): turning Everything on stands for all of them, future ones too;
+ * turning it off keeps every category on, to pick from. One category off from Everything keeps the others. Never
+ * empty: turning off the last one gives the same topics back.
+ */
 export function toggleTopic(topics: Topics, t: Topics[number]): Topics {
-  if (t === "*") return ["*"];
-  const rest = topics.filter((x) => x !== "*");
+  const all = topics.includes("*");
+  if (t === "*") return all ? [...TOPICS] : ["*"];
+  const rest: string[] = all ? [...TOPICS] : topics;
   const next = rest.includes(t) ? rest.filter((x) => x !== t) : [...rest, t];
-  return next.length ? (["digest", "alert"] as const).filter((x) => next.includes(x)) : topics;
+  return next.length ? TOPICS.filter((x) => next.includes(x)) : topics;
 }
 
 /** "21 Nov" in the home timezone. */

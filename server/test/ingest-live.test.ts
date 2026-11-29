@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
+import { type BusEvent, EventBus } from "../src/events/bus.js";
 import { type Ingest, startIngest } from "../src/ingest/client.js";
 import { connectMqtt } from "../src/ingest/mqtt.js";
 import { careApi } from "./careHelpers.js";
@@ -8,10 +9,13 @@ import { unitMeta } from "./nodeHelpers.js";
 
 let t: TestApp;
 let ingest: Ingest;
+const seen: BusEvent[] = [];
 const h = careApi(() => t);
 beforeAll(async () => {
   t = await makeTestApp({ nodes: true });
-  ingest = await startIngest(t.db, t.app.nodes!, { warn() {}, debug() {} });
+  const bus = new EventBus();
+  bus.on((e) => seen.push(e));
+  ingest = await startIngest(t.db, t.app.nodes!, { warn() {}, debug() {} }, bus);
 });
 afterAll(async () => {
   await ingest?.stop();
@@ -39,6 +43,11 @@ describe("ingest through the broker", () => {
       return (r?.n ?? 0) > 0;
     });
     expect(stored).toBe(true);
+    expect(await until(async () => seen.some((e) => e.type === "sample" && e.row.nodeId === NID))).toBe(true);
+    expect(seen.find((e) => e.type === "sample" && e.row.nodeId === NID)).toMatchObject({
+      row: { entityId: "ph", value: 6.05, quality: "ok" },
+    });
+    expect(seen.some((e) => e.type === "node" && e.nodeId === NID && e.conn === "online")).toBe(true);
     const view = await h.ok("GET", `/api/nodes/${NID}`);
     expect(view.liveness).toBe("online");
     expect(view.entities.find((e: { id: string }) => e.id === "ph")).toMatchObject({ value: 6.05 });
@@ -50,6 +59,7 @@ describe("ingest through the broker", () => {
     expect((await t.app.inject({ method: "GET", url: "/api/health" })).json()).toEqual({ ok: true, mqtt: "connected" });
     t.app.nodes!.client.end(true);
     expect(await until(async () => ingest.status() === "down")).toBe(true);
+    expect(await until(async () => seen.some((e) => e.type === "broker" && !e.up))).toBe(true);
     const health = await t.app.inject({ method: "GET", url: "/api/health" });
     expect(health.statusCode).toBe(200);
     expect(health.json()).toEqual({ ok: true, mqtt: "down" });

@@ -36,13 +36,21 @@ process.once("SIGTERM", shutdown);
 process.once("SIGINT", shutdown);
 
 await app.listen({ host: "0.0.0.0", port: config.port });
-stopScheduler = startScheduler({ db, config, log: app.log, lock: app.backupLock, nodes: () => app.nodes });
+app.rules.start();
+stopScheduler = startScheduler({
+  db,
+  config,
+  log: app.log,
+  lock: app.backupLock,
+  nodes: () => app.nodes,
+  rules: () => app.rules,
+});
 
 /** The broker (M2) is optional and may be down: the app runs without it and keeps trying every 30 s. */
 async function connectNodes(): Promise<void> {
   if (!config.mqtt || stopping) return;
   try {
-    nodes = await startNodes({ db, config, log: app.log });
+    nodes = await startNodes({ db, config, log: app.log, bus: app.bus });
   } catch (err) {
     app.log.warn({ err: String(err) }, "MQTT broker not reachable; retrying in 30 s");
     retry = setTimeout(() => void connectNodes(), 30_000);

@@ -22,6 +22,9 @@ import { WakeEvery } from "../components/nodes/WakeEvery";
 import { errorText } from "../components/SaveForm";
 import { Sheet } from "../components/Sheet";
 import { Skeleton } from "../components/Skeleton";
+import { AlertBanners } from "../components/sensors/AlertBanner";
+import { ChartSheet } from "../components/sensors/ChartSheet";
+import type { ChartSource } from "../components/sensors/ChartView";
 import { useToast } from "../components/Toast";
 import { strings } from "../strings";
 import { useWide } from "../useWide";
@@ -68,6 +71,7 @@ function NodeBody({ id }: { id: string }) {
 function NodeDetail({ n, tz }: { n: NodeView; tz: string; wide?: boolean }) {
   const status = statusText(n, tz);
   const [sheet, setSheet] = useState<"attach" | "rename" | "remove" | "password" | null>(null);
+  const [chart, setChart] = useState<ChartSource | null>(null);
   const detach = useDetachNode(n.id);
   const toast = useToast();
   const sub = [n.id, roleWord(n.role), n.system && `${N.onSystem} ${n.system.name}`].filter(Boolean).join(" · ");
@@ -125,23 +129,42 @@ function NodeDetail({ n, tz }: { n: NodeView; tz: string; wide?: boolean }) {
       )}
 
       {n.risky && <p className="notice-warn">{N.risky}</p>}
+      {n.status !== "removed" && <AlertBanners nodeId={n.id} />}
 
       <section aria-label={N.sensors} className="stack-tight">
         <h2 className="settings-group-title">{N.sensors}</h2>
         <div className="kit-card">
           {n.entities
             .filter((e) => !e.gone)
-            .map((e) => (
-              <div key={e.id} className="kit-row node-sensor">
-                <span className="kit-row-main">
-                  <span className="kit-row-title">{sensorName(e)}</span>
-                  <span className="kit-row-sub">{e.bound ? dayRange(e) : N.notBound}</span>
-                </span>
-                <b className="tabular">{sensorValue(e)}</b>
-              </div>
-            ))}
+            .map((e) =>
+              e.kind === "sensor" || e.kind === "binary_sensor" ? (
+                <button
+                  key={e.id}
+                  type="button"
+                  className="kit-row node-sensor"
+                  aria-label={strings.chart.open(sensorName(e))}
+                  onClick={() => setChart({ node_id: n.id, entity_id: e.id, label: sensorName(e), unit: e.unit })}
+                >
+                  <span className="kit-row-main">
+                    <span className="kit-row-title">{sensorName(e)}</span>
+                    <span className="kit-row-sub">{e.bound ? dayRange(e) : N.notBound}</span>
+                  </span>
+                  <b className="tabular">{sensorValue(e)}</b>
+                  <Icon name="forward" size={16} className="kit-row-chevron" />
+                </button>
+              ) : (
+                <div key={e.id} className="kit-row node-sensor">
+                  <span className="kit-row-main">
+                    <span className="kit-row-title">{sensorName(e)}</span>
+                    <span className="kit-row-sub">{e.bound ? dayRange(e) : N.notBound}</span>
+                  </span>
+                  <b className="tabular">{sensorValue(e)}</b>
+                </div>
+              ),
+            )}
         </div>
       </section>
+      <ChartSheet source={chart} sub={n.name ?? n.id} onClose={() => setChart(null)} />
 
       {n.events.length > 0 && (
         <section aria-label={N.recent} className="stack-tight">

@@ -38,6 +38,10 @@ export const EXPORT_TABLES = {
   readings: { table: s.manualReading },
   care_rules: { table: s.careRule },
   tasks: { table: s.task },
+  /** The grower's targets (M5a), not those of test systems. */
+  targets: { table: s.target, where: sql`${s.target.systemId} NOT IN (SELECT id FROM system WHERE is_test)` },
+  /** Sensor alerts, open and closed (M5a); test ones stay out. JSON only. */
+  alerts: { table: s.alert, where: eq(s.alert.test, false) },
   /** Nodes (M2): real ones only. Simulated nodes and everything of theirs stay out (design §7). */
   nodes: { table: s.node, where: eq(s.node.simulated, false) },
   entities: { table: s.entity, where: realNode(s.entity.nodeId) },

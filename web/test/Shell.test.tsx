@@ -39,8 +39,8 @@ describe("Shell layout", () => {
     renderAt(<Shell />, { path: "/", url: "/" });
     const nav = await screen.findByRole("navigation", { name: "Main" });
     expect(nav).toHaveTextContent(strings.appName);
-    // The six destinations (Costs is wide-only) plus Activity at the bottom.
-    expect(within(nav).getAllByRole("link")).toHaveLength(7);
+    // The seven destinations (Costs and Alerts are wide-only) plus Activity at the bottom.
+    expect(within(nav).getAllByRole("link")).toHaveLength(8);
   });
 
   it("phone keeps the bottom tab bar", async () => {

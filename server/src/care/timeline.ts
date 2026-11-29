@@ -7,6 +7,7 @@ import type { Executor } from "../db/client.js";
 import { maintenance, manualReading, photo, system, systemLog } from "../db/schema.js";
 import { timelineUses } from "../gear/uses.js";
 import { nodeTimeline } from "../nodes/timeline.js";
+import { alertTimeline } from "../rules/alerts.js";
 import { assertScope } from "./logs.js";
 
 /** A scope, optionally limited to a time window (a plant's stay in a system or vessel); `name` is shown on events of shared scopes. */
@@ -125,6 +126,7 @@ export async function scopeTimeline(
         data: { system_id: id, system_name: l.name, kind: l.kind, data: l.data },
       });
     events.push(...(await nodeTimeline(db, id)));
+    events.push(...(await alertTimeline(db, id)));
   }
   const photos = await db
     .select()

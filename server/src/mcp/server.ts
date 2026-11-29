@@ -1,6 +1,7 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { Config } from "../config.js";
 import type { Db } from "../db/client.js";
+import type { EventBus } from "../events/bus.js";
 import type { NodesRuntime } from "../nodes/runtime.js";
 import type { PhotoTickets } from "./photoTickets.js";
 import { registerPrompts } from "./prompts.js";
@@ -16,6 +17,7 @@ import { registerNodeTools } from "./tools/nodes.js";
 import { registerPacketTools } from "./tools/packets.js";
 import { registerPhotoTools } from "./tools/photos.js";
 import { registerReadTools } from "./tools/read.js";
+import { registerSensorTools } from "./tools/sensors.js";
 import { registerWishTools } from "./tools/wishes.js";
 import { registerWriteTools } from "./tools/write.js";
 
@@ -23,7 +25,13 @@ import { registerWriteTools } from "./tools/write.js";
  * `nodes`: the broker connection, when there is one (node tools need it to change anything). `photoTickets`: the
  * one-time upload links add_photo hands out.
  */
-export type McpDeps = { db: Db; config: Config; nodes: () => NodesRuntime | null; photoTickets: PhotoTickets };
+export type McpDeps = {
+  db: Db;
+  config: Config;
+  nodes: () => NodesRuntime | null;
+  photoTickets: PhotoTickets;
+  bus?: EventBus;
+};
 
 const INSTRUCTIONS = `Rhizel is the grower's plant and hydroponics manager. Use find to turn names into ids, then the other tools.
 Write tools take ids only. Never guess an id: when find returns more than one match, ask the grower which one.
@@ -52,6 +60,7 @@ export function createMcpServer(deps: McpDeps): McpServer {
   registerGearTools(server, deps);
   registerCostsTools(server, deps);
   registerPhotoTools(server, deps);
+  registerSensorTools(server, deps);
   registerResources(server, deps);
   registerPrompts(server);
   return server;

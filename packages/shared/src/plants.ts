@@ -395,6 +395,8 @@ export const TIMELINE_KINDS = [
   "system_log",
   /** A node attached to the system came online, went offline, applied its config … (M2). */
   "node_event",
+  /** A sensor alert on the system opened or cleared (M5a). */
+  "alert",
   "maintenance",
   "reading",
   "recovery_start",

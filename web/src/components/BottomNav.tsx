@@ -7,8 +7,9 @@ import { QuickLog } from "./care/QuickLog";
 import { Icon } from "./icons";
 import { NAV_ITEMS, useDueCount } from "./navItems";
 
-const PHONE_LEFT = NAV_ITEMS.slice(0, 2); // Today, Plants
-const PHONE_RIGHT = NAV_ITEMS.slice(2, 4); // Places, Propagate
+const PHONE_ITEMS = NAV_ITEMS.filter((i) => i.phone !== false);
+const PHONE_LEFT = PHONE_ITEMS.slice(0, 2); // Today, Plants
+const PHONE_RIGHT = PHONE_ITEMS.slice(2, 4); // Places, Propagate
 
 /** Compact settings button for phone tab headers (Settings moved out of the bottom bar to fit the central + button). */
 export function PhoneSettingsLink() {

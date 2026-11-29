@@ -6,6 +6,7 @@ import type {
   NotifyView,
   PushDeviceInput,
   TargetView,
+  Topic,
   Topics,
 } from "@rhizel/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -30,8 +31,11 @@ export const usePatchTarget = () =>
   );
 export const useRemoveTarget = () =>
   useNotifyChange((id: string) => apiFetch<void>(`/api/notify/targets/${id}`, { method: "DELETE" }));
+/** A test, or one category's (M5a); sent whatever the destination receives. */
 export const useTestTarget = () =>
-  useNotifyChange((id: string) => apiFetch<void>(`/api/notify/targets/${id}/test`, { method: "POST" }));
+  useNotifyChange(({ id, topic }: { id: string; topic?: Topic }) =>
+    apiFetch<void>(`/api/notify/targets/${id}/test`, { method: "POST", ...(topic && { json: { topic } }) }),
+  );
 
 export const useAddDevice = () =>
   useNotifyChange((input: PushDeviceInput) =>
@@ -44,7 +48,9 @@ export const useDeviceTopics = () =>
 export const useRemoveDevice = () =>
   useNotifyChange((id: string) => apiFetch<void>(`/api/notify/push/devices/${id}`, { method: "DELETE" }));
 export const useTestDevice = () =>
-  useNotifyChange((id: string) => apiFetch<void>(`/api/notify/push/devices/${id}/test`, { method: "POST" }));
+  useNotifyChange(({ id, topic }: { id: string; topic?: Topic }) =>
+    apiFetch<void>(`/api/notify/push/devices/${id}/test`, { method: "POST", ...(topic && { json: { topic } }) }),
+  );
 
 export const useSaveHeartbeat = () =>
   useNotifyChange((input: HeartbeatInput) =>

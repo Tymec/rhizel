@@ -13,7 +13,7 @@ mkdir -p backups
 docker compose exec -T db pg_dump -U rhizel -d rhizel -Fc > "backups/.rhizel-$STAMP.dump.tmp"
 mv "backups/.rhizel-$STAMP.dump.tmp" "backups/rhizel-$STAMP.dump"
 
-docker run --rm -v rhizel_photos:/data/photos:ro busybox tar czf - -C /data/photos . > "backups/.photos-$STAMP.tar.gz.tmp"
+docker run --rm -v rhizel_photos:/data/photos:ro busybox:1.37 tar czf - -C /data/photos . > "backups/.photos-$STAMP.tar.gz.tmp"
 mv "backups/.photos-$STAMP.tar.gz.tmp" "backups/photos-$STAMP.tar.gz"
 
 (cd backups && ls -1t rhizel-*.dump 2>/dev/null | tail -n +$((KEEP + 1)) | xargs -r rm -f --)

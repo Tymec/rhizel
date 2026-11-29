@@ -1,9 +1,12 @@
 import {
   ACTOR_TYPES,
+  ALERT_KINDS,
+  ALERT_SCOPES,
   BATCH_STATUSES,
   CARE_KINDS,
   CARE_SCOPES,
   COMMISSIONING_KINDS,
+  DEFAULT_TOPICS,
   EQUIPMENT_KINDS,
   EQUIPMENT_POWER,
   EQUIPMENT_STATUSES,
@@ -32,6 +35,7 @@ import {
   SYSTEM_LOG_KINDS,
   SYSTEM_STATUSES,
   SYSTEM_TYPES,
+  TARGET_METRICS,
   USE_CONTEXTS,
   USE_TARGETS,
   VESSEL_KINDS,
@@ -585,11 +589,14 @@ export const task = pgTable(
     source: text("source").notNull(),
     metric: text("metric"),
     doneAt: ts("done_at"),
+    /** Reading tasks: who closed it. grower: done or skipped; reading: a hand reading in range; sensor: the node. */
+    closedBy: text("closed_by"),
     maintenanceId: uuid("maintenance_id"),
     createdAt: createdAt(),
   },
   (t) => [
     check("task_scope_type_check", oneOf(t.scopeType, CARE_SCOPES)),
+    check("task_closed_by_check", oneOf(t.closedBy, ["grower", "reading", "sensor"])),
     check("task_kind_check", oneOf(t.kind, CARE_KINDS)),
     check("task_state_check", oneOf(t.state, ["open", "done", "snoozed", "skipped"])),
     check("task_source_check", oneOf(t.source, ["reading", "one_off"])),
@@ -613,7 +620,7 @@ export const pushDevice = pgTable("push_device", {
   auth: text("auth").notNull(),
   label: text("label").notNull().default(""),
   /** Topics it receives (TOPICS or "*"). */
-  topics: jsonb("topics").notNull().default(["*"]),
+  topics: jsonb("topics").notNull().default(DEFAULT_TOPICS),
   okAt: ts("ok_at"),
   error: text("error"),
   errorAt: ts("error_at"),
@@ -625,7 +632,7 @@ export const notifyTarget = pgTable("notify_target", {
   id: id(),
   name: text("name").notNull(),
   url: text("url").notNull(),
-  topics: jsonb("topics").notNull().default(["*"]),
+  topics: jsonb("topics").notNull().default(DEFAULT_TOPICS),
   enabled: boolean("enabled").notNull().default(true),
   okAt: ts("ok_at"),
   error: text("error"),
@@ -643,7 +650,7 @@ export const notifyLog = pgTable(
     updatedAt: ts("updated_at").notNull().defaultNow(),
     detail: jsonb("detail").notNull().default({}),
   },
-  (t) => [check("notify_log_state_check", oneOf(t.state, ["sent", "empty", "failed"]))],
+  (t) => [check("notify_log_state_check", oneOf(t.state, ["sent", "empty", "failed", "held"]))],
 );
 
 // ---------------------------------------------------------------------------------- activity log (MB-1)
@@ -1144,5 +1151,65 @@ export const marketPrice = pgTable(
   (t) => [
     check("market_price_one_check", sql`${t.perKg} is not null or ${t.perPiece} is not null`),
     uniqueIndex("market_price_species_from_unique").on(t.speciesId, t.fromOn),
+  ],
+);
+
+/** The grower's own targets for a system (M5a design §1); no row = the plants' range (or the built-in one). */
+export const target = pgTable(
+  "target",
+  {
+    systemId: uuid("system_id")
+      .notNull()
+      .references(() => system.id),
+    metric: text("metric").notNull(),
+    min: real("min"),
+    max: real("max"),
+    critMin: real("crit_min"),
+    critMax: real("crit_max"),
+    updatedAt: ts("updated_at").notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.systemId, t.metric] }),
+    check("target_metric_check", oneOf(t.metric, TARGET_METRICS)),
+  ],
+);
+
+/**
+ * Something wrong now (M5a design §2). One open per scope, kind and metric; it closes when the condition does.
+ * scope_id: a system or reservoir uuid, a node id, or "broker".
+ */
+export const alert = pgTable(
+  "alert",
+  {
+    id: id(),
+    scopeType: text("scope_type").notNull(),
+    scopeId: text("scope_id").notNull(),
+    kind: text("kind").notNull(),
+    metric: text("metric"),
+    severity: text("severity").notNull(),
+    openedAt: ts("opened_at").notNull(),
+    closedAt: ts("closed_at"),
+    ackedAt: ts("acked_at"),
+    /** Who said "Got it" (an actor label). */
+    ackedBy: text("acked_by"),
+    value: real("value"),
+    limit: real("limit"),
+    /** On a test system or a simulated node: sends nothing unless Settings › Developer says so. */
+    test: boolean("test").notNull().default(false),
+    /** The last time it was sent (Urgent repeats every 30 min until acknowledged). */
+    notifiedAt: ts("notified_at"),
+    /** Held by quiet hours: sent once they end, if still open. */
+    heldAt: ts("held_at"),
+    /** It went out as Urgent: its clearing gets a "back to normal". */
+    urgentSent: boolean("urgent_sent").notNull().default(false),
+  },
+  (t) => [
+    check("alert_scope_type_check", oneOf(t.scopeType, ALERT_SCOPES)),
+    check("alert_kind_check", oneOf(t.kind, ALERT_KINDS)),
+    check("alert_severity_check", oneOf(t.severity, ["warning", "critical"])),
+    uniqueIndex("alert_open_uq")
+      .on(t.scopeType, t.scopeId, t.kind, sql`coalesce(${t.metric}, '')`)
+      .where(sql`${t.closedAt} is null`),
+    index("alert_recent_idx").on(t.closedAt, t.openedAt),
   ],
 );

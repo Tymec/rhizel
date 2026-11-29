@@ -1,6 +1,8 @@
 /** Nodes (M2): Settings › Nodes, the node page, adding and attaching a node. */
 export const nodes = {
   developer: {
+    notifyTest: "Notify for test systems",
+    notifyTestHint: "Alerts and sensor tasks of test systems send notifications too. Off: they only show in the app.",
     title: "Developer",
     mode: "Developer mode",
     modeHint: "Simulated nodes, test systems and keys for the fault script.",
@@ -67,8 +69,6 @@ export const nodes = {
     onSystem: "on",
     wakeEvery: "Wake every",
     wakeLabel: (s: number) => (s % 3600 === 0 ? `${s / 3600} h` : s % 60 === 0 ? `${s / 60} min` : `${s} s`),
-    wakeLong: (s: number) =>
-      s % 3600 === 0 ? (s === 3600 ? "1 hour" : `${s / 3600} hours`) : `${Math.round(s / 60)} minutes`,
     custom: "Custom",
     customHint: "1 minute to 24 hours",
     minutes: "Minutes",

@@ -37,7 +37,7 @@ Nodes ── expose ──► Entities ── bound to ──► Reservoir / Sys
                                 (role in binding: "ph", "level_high", "fill_pump", ...)
 ```
 
-- **Reservoir** = one connected body of water. pH, EC, temperature and targets belong here, not to a node. An RDWC is one reservoir that spans N buckets.
+- **Reservoir** = one connected body of water. pH, EC and temperature belong here, not to a node. Their targets are set on the reservoir's own system (a row per system in `target`), so water metrics are checked once per reservoir. An RDWC is one reservoir that spans N buckets.
 - **Location** = a room. Racks, free-standing systems (a soil pot on a windowsill) and propagation vessels belong to one.
 - **Site** = one plant position (a net pot, a pot). Sites are generated from the container's **site layout** (§1a). A site can hold **several plants** (two cuttings in one vase). `site.reservoir_id` is null for types without a reservoir (`soil_pot`).
 - **Plant** = a first-class record: species, cultivar, origin, stage history, photos, journal, health and harvests (§1b). It is **placed in** a site or a propagation vessel, and its placement history is kept.
@@ -65,7 +65,7 @@ A Eurobox is **not a different system** from a bucket. Both are `dwc`: one reser
 
 Why shape matters beyond the 3D model:
 - **Litres per cm of height.** A tapered bucket loses fewer litres per cm near the bottom; a rectangular box is linear. This feeds level → volume (M8), and volume feeds dosing math and the HOCl dose.
-- **Buffer.** A shallow box holds less water per plant, so EC, pH and temperature move faster and the level drops faster. Default alert durations and top-up reminders scale with **litres per plant** (see the guideline below).
+- **Buffer.** A shallow box holds less water per plant, so EC, pH and temperature move faster and the level drops faster. Top-up reminders scale with **litres per plant** (see the guideline below); alert durations scaling with it too is planned (M5b or later; M5a uses fixed out-for times).
 
 ### Site layout (templates)
 | Layout | Used by | Parameters | Site IDs |
@@ -83,8 +83,8 @@ Why shape matters beyond the 3D model:
 ### Mixed plants in one reservoir
 All sites in a reservoir share **one water**, so they share **one set of targets**.
 - Each plant has its own species + cultivar + stage (two strawberry cultivars side by side are fine, and so is a tower with lettuce next to basil).
-- **The reservoir's targets default to the intersection of its plants' care-profile ranges.** If the intersection is empty or narrower than a set minimum (e.g. pH band < 0.3), the UI warns: "these plants don't belong in the same water".
-- Stage is per plant, but the nutrient strength is per reservoir. When stages differ, the UI uses the **majority stage** and shows which plants are off-profile.
+- **The reservoir's targets default to the intersection of its plants' care-profile ranges.** Planned (M5b or later): if the intersection is empty or narrower than a set minimum (e.g. pH band < 0.3), the UI warns "these plants don't belong in the same water"; today an empty overlap simply has no target.
+- Stage is per plant, but the nutrient strength is per reservoir. When stages differ, the UI will use the **majority stage** and show which plants are off-profile (planned; M5a uses the overlap of every living plant's profile).
 - Disease is shared too. Root rot affects every site in the reservoir, so plant-level health notes link back to the reservoir timeline.
 
 ### What the node reports vs. what the server owns
@@ -127,7 +127,7 @@ Full detail: [app v1 design §5](../design/2026-11-20-plant-app-v1-design.md).
 | `water_culture` | 1 per vessel | **none**; optional `pot` (top-up float + water temp) | none | A plant living long-term in water (not propagation). Care tasks: change and top up the water. |
 | `dutch_bucket`, `ebb_flow`, … | — | — | — | Added later by writing a preset + a 3D model, with no protocol changes |
 
-The server treats system types as **templates**: required bindings (once a node is attached), default targets, default care rules, a 3D model generator, and a list of applicable safety requirements. **No system needs a node to go `active`.** Status follows the **water-risk level** (06 §2), which the server computes from the type, the container volume and the bound addons: level `none` (e.g. `soil_pot`, `hydroculture`, a small `water_culture`) goes `active` as soon as it's created; level `static` (e.g. `dwc`, `kratky`) stays `commissioning` until its WS-VER-01 leak test is done, and level `active` until it has both a `leak_test` and a `t2_worksheet` item. **A node never changes a system's status, except that adopting a water-moving addon raises the level to `active`, which returns the system to `commissioning` until its T2 items are done.** Otherwise attaching a node only adds bindings. Each node or binding needs its own sensor-trigger checklist (WS-VER-01b) before it counts for alerts or interlocks. The pumped types (`rdwc`, `nft`, `tower`) are **not creatable in app v1**. They are enabled at M7 and are level `active`, so they need the T2 containment + §8 max-release worksheet checklist item before `active` (WS-CON-03). They can't run their pumps until their circulator node is adopted and commissioned. Systems without a node are tracked through manual readings and care tasks.
+The server treats system types as **templates**: required bindings (once a node is attached), default targets, default care rules, a 3D model generator, and a list of applicable safety requirements. **No system needs a node to go `active`.** Status follows the **water-risk level** (06 §2), which the server computes from the type, the container volume and the bound addons: level `none` (e.g. `soil_pot`, `hydroculture`, a small `water_culture`) goes `active` as soon as it's created; level `static` (e.g. `dwc`, `kratky`) stays `commissioning` until its WS-VER-01 leak test is done, and level `active` until it has both a `leak_test` and a `t2_worksheet` item. **A node never changes a system's status, except that adopting a water-moving addon raises the level to `active`, which returns the system to `commissioning` until its T2 items are done.** Otherwise attaching a node only adds bindings. Each node or binding needs its own sensor-trigger checklist (WS-VER-01b) before it counts for interlocks or safety claims (M5c; M5a's level alerts are notifications only). The pumped types (`rdwc`, `nft`, `tower`) are **not creatable in app v1**. They are enabled at M7 and are level `active`, so they need the T2 containment + §8 max-release worksheet checklist item before `active` (WS-CON-03). They can't run their pumps until their circulator node is adopted and commissioned. Systems without a node are tracked through manual readings and care tasks.
 
 ## 3. Addons
 

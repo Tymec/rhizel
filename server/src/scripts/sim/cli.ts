@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { makeApi, type SimApi, type SimView } from "./api.js";
 import { type Action, bodyFor, parseScenario, parseValue, runScenario } from "./scenario.js";
@@ -84,7 +85,8 @@ export async function runCommand(argv: string[], api: SimApi, say: (s: string) =
     case "run": {
       const [file, ...nodes] = rest;
       if (!file) throw new Error("usage: pnpm sim run <scenario.yaml> <node>…");
-      const steps = parseScenario(readFileSync(file, "utf8"), nodes);
+      // pnpm runs the script in server/: resolve the path from where `pnpm sim` was typed (the repo root, usually).
+      const steps = parseScenario(readFileSync(resolve(process.env.INIT_CWD ?? process.cwd(), file), "utf8"), nodes);
       let touched = new Set<string>(steps.map((s) => s.node));
       const stop = async () => {
         for (const n of touched) await api.call(n, "reset", {}).catch(() => {});

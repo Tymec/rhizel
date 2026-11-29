@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
+import { type BusEvent, EventBus } from "../src/events/bus.js";
 import { serverClientId, startNodes } from "../src/nodes/start.js";
 import { careApi } from "./careHelpers.js";
 import { makeTestApp, type TestApp } from "./helpers.js";
@@ -15,6 +16,15 @@ afterAll(async () => t?.close());
 describe("starting the broker connection", () => {
   it("uses a client id of this Rhizel's own, so two Rhizels sharing a broker don't push each other off", () => {
     expect(serverClientId("1234abcd-ffff-4fff-8fff-ffffffffffff")).toBe("rhizel-server-1234abcd");
+  });
+
+  it("a broker it can't reach is reported down, so the sensor check can raise broker_down", async () => {
+    const bus = new EventBus();
+    const seen: BusEvent[] = [];
+    bus.on((e) => seen.push(e));
+    const mqtt = { url: "mqtt://127.0.0.1:9", adminPassword: "x", nodeHost: null, nodePort: 1883 };
+    await expect(startNodes({ db: t.db, config: { ...t.app.config, mqtt }, log, bus })).rejects.toThrow();
+    expect(seen).toContainEqual(expect.objectContaining({ type: "broker", up: false }));
   });
 
   it("connects, takes in messages, resends configs, and again after a reconnect", async () => {

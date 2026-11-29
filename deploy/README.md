@@ -1,6 +1,6 @@
 # Deploying Rhizel
 
-The app is two containers, `db` (Postgres with TimescaleDB) and `server` (the API plus the built web app), plus two optional ones: `apprise` for notifications and `mosquitto` for sensor nodes. It serves plain HTTP and expects a **TLS-terminating reverse proxy** in front of it. Budget: about 1.6 GB RAM in total with every option. An idle stack uses well under 200 MB.
+The app is two containers, `db` (Postgres with TimescaleDB) and `server` (the API plus the built web app), plus two optional ones: `apprise` for notifications and `mosquitto` for sensor nodes. It serves plain HTTP and expects a **TLS-terminating reverse proxy** in front of it. The image is `linux/amd64` only (published and source builds). Budget: about 1.6 GB RAM in total with every option. An idle stack uses well under 200 MB.
 
 ## First run
 
@@ -27,7 +27,7 @@ If you'll use the optional parts, list them in `.env` once, e.g. `COMPOSE_PROFIL
 ### Pick the image
 
 - **Published image (recommended).** CI publishes `ghcr.io/tymec/rhizel`: every release tag gives `:X.Y.Z` and `:X.Y`
-  (the newest patch of that minor); every push to `main` gives `:latest` and `:sha-<commit>`. Set `RHIZEL_TAG` in `.env`
+  (the newest patch of that minor); every push to `main` gives `:latest`, and every build also gets `:sha-<commit>`. Set `RHIZEL_TAG` in `.env`
   to a minor version, e.g. `RHIZEL_TAG=0.4`, so upgrades are a `pull` and never jump a minor by surprise. Without it
   the compose file uses `:latest`. While the repository is private, pulling needs a login first:
   `docker login ghcr.io` with a GitHub token that can read packages.
@@ -78,6 +78,7 @@ Point the proxy at the app and make sure it:
 
 - forwards `X-Forwarded-Proto` (and `X-Forwarded-For`). With `TRUST_PROXY=true` the app uses it to mark the session cookie `Secure`;
 - passes `/mcp` through like the rest, **without buffering responses**: assistants (Claude Code) talk to the built-in MCP endpoint there, and its answers can stream as server-sent events. Pass the `Authorization` and `Mcp-Session-Id` headers through unchanged;
+- passes `/api/events` **without buffering** and with a read (idle) timeout above 30 s: it's the app's live-update stream (server-sent events, a keep-alive every 25 s). Nginx honours the `X-Accel-Buffering: no` the app sends. Serve the app over HTTP/2 if you can: over HTTP/1.1 every open tab holds one of the browser's few connections. If the stream can't get through, the app still works and refreshes every 5 s;
 - allows large request bodies (nginx's default is 1 MB): a little over 25 MB (e.g. 30 MB) for photos on `/api/` and on `/mcp/photos/…` (an assistant's photo uploads), and up to `RESTORE_MAX_BYTES` (10 GiB by default) for `/api/restore`, with a long read timeout there so a big restore isn't cut off.
 
 To connect an assistant, make a key in **Settings › Assistants**; it shows the ready `claude mcp add` command with this server's address.
@@ -94,9 +95,9 @@ If port 8080 is already taken on the host, set `HOST_PORT` in `.env`. The app in
 
 ## Notifications
 
-Everything is set up in the app under **Settings › Notifications**. Each destination has **Send test** and shows its last result.
+Everything is set up in the app under **Settings › Notifications**. Each destination has a test per category and shows its last result.
 
-**Web push** is built in. Open the app on each phone or computer that should get notifications and tap **This device**. It needs HTTPS (`PUBLIC_BASE_URL` must be `https://…`); on an iPhone, add the app to the home screen first. Android shows **Done** and **Snooze** buttons on the digest.
+**Web push** is built in. Open the app on each phone or computer that should get notifications and tap **This device**. It needs HTTPS (`PUBLIC_BASE_URL` must be `https://…`); on an iPhone, add the app to the home screen first. Android shows **Done** and **Snooze** buttons on a digest about one task.
 
 **Other services go through Apprise** (Gotify, Discord, ntfy, Telegram, email and 100+ more). It is an optional container with no published port:
 
@@ -110,7 +111,16 @@ Everything is set up in the app under **Settings › Notifications**. Each desti
 
    The [Apprise wiki](https://github.com/caronc/apprise/wiki) lists every service. Links are stored in the database, never shown again and left out of exports.
 
-Each device and service chooses what it **receives**: the daily digest, alerts (a failed backup now; sensor alerts later), or everything.
+Each device and service chooses what it **receives**, by category:
+
+- **Digest:** the daily list of what's due.
+- **Urgent:** critical sensor alerts. Ignores quiet hours and repeats every 30 min until you tap **Got it**.
+- **Warnings:** sensor values off target, and a failed backup. Held during quiet hours, sent once after if still open.
+- **Node health:** a node offline, a battery low, a sensor gone quiet, the broker unreachable for 5 min. Held like Warnings.
+- **Sensor tasks:** pH, EC and top-up tasks a node's values make. Off by default.
+- **Everything**, which includes categories added later.
+
+Test systems and simulated nodes stay silent unless Settings › Developer › **Notify for test systems** is on.
 
 **Heartbeat.** Under Heartbeat, paste a link the server should call every few minutes, such as a healthchecks.io check (`https://hc-ping.com/<uuid>`) or an Uptime Kuma push monitor. If the calls stop (server, host or network down), that service alerts you through its own channels. An optional fail link (e.g. `https://hc-ping.com/<uuid>/fail`) is called once when a digest couldn't be sent anywhere. More options set the timeout, retries and the wait between retries.
 
@@ -123,13 +133,14 @@ byte-level copy that only restores into the same Postgres/TimescaleDB versions. 
 Rhizel backs itself up every night: one `rhizel-YYYYMMDD-HHMM.tar.gz` with all your data and photos, written to the
 `backups` volume (`/data/backups` in the container). Every archive holds all the photos again, so plan disk space for
 (photos + database) × the number kept. Settings › Data shows the last result, sets the time and how
-many to keep (14 by default), makes one now, and downloads any of them. A backup that fails sends an alert to your
+many to keep (14 by default), makes one now, and downloads any of them. A backup that fails sends a Warnings notice to your
 notification channels. Notification links, push keys and assistant keys are never in a backup.
 
 Put the folder on another disk with a bind mount instead of the volume, e.g. `- /mnt/backup/rhizel:/data/backups`
 (the folder must exist and belong to uid 1000; the app never creates it). Copy it off the host as well. The same goes
 for any bind mount instead of a named volume: `photos` and `backups` belong to uid 1000, `mosquitto-data` to uid
-1883 (the broker's user); the database image sets its own up on first start.
+1883 (the broker's user); the database image sets its own up on first start. Keep the app's backup folder apart from
+`backup.sh`'s `./backups`: each cleans up the other's temporary files.
 
 ### Restoring in the app
 
@@ -164,7 +175,7 @@ docker compose start server
 The photos:
 
 ```sh
-docker run --rm -i -v rhizel_photos:/data/photos busybox sh -c 'rm -rf /data/photos/* && tar xzf - -C /data/photos && chown -R 1000:1000 /data/photos' < backups/photos-YYYYMMDD-HHMM.tar.gz
+docker run --rm -i -v rhizel_photos:/data/photos busybox:1.37 sh -c 'rm -rf /data/photos/* && tar xzf - -C /data/photos && chown -R 1000:1000 /data/photos' < backups/photos-YYYYMMDD-HHMM.tar.gz
 ```
 
 The server image has no shell or `tar`, so the photo steps use a throwaway `busybox` container on the `photos` volume.
@@ -172,7 +183,8 @@ If your photos are on a bind mount instead, tar that folder (in `backup.sh` too)
 
 ## Upgrading
 
-1. **Back up:** Settings › Data › **Back up now**, and download it (or `./backup.sh`).
+1. **Read the release's changelog** (Settings › About or the GitHub release) for behaviour changes, then **back up:**
+   Settings › Data › **Back up now**, and download it (or `./backup.sh`).
 2. **Get the new image:** `git pull` in the clone first (it brings new image pins for `db`, `apprise` and `mosquitto`
    and broker config changes). Then `docker compose pull` for the published image (a new minor: change `RHIZEL_TAG`
    first), or the `docker compose build` command above for a source build.
@@ -215,11 +227,11 @@ other phones it shows a **setup code** to paste into the node's setup page. With
 it's down), make a login from this folder: `./add-node.sh rz-unit-a1b2c3` (and `./remove-node.sh` to delete one).
 
 Logins live in the broker's own volume (`mosquitto-data`), not in the app's backups: after moving to a new broker,
-make a new password for each node (the app marks them "No login on the broker").
+make a new password for each node (the app says they have no login on the broker).
 
 **Changing `MQTT_ADMIN_PASSWORD`.** The broker reads it only on its very first start, when it creates its logins.
 Changing it in `.env` later only changes what the server tries, so the server can't log in (health shows
-`"mqtt":"down"`). Change it on the broker first, then in `.env`, then `docker compose up -d`:
+`"mqtt":"down"`, and after 5 min a Node health alert says the broker is unreachable). Change it on the broker first, then in `.env`, then `docker compose up -d`:
 
 ```sh
 docker compose exec mosquitto mosquitto_ctrl -u rhizel-server -P '<old password>' dynsec setClientPassword rhizel-server '<new password>'

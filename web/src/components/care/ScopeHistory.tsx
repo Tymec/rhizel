@@ -58,7 +58,7 @@ export function PhotoStrip({ scope }: { scope: ScopeRef }) {
           {strings.scopeHistory.addPhoto}
         </button>
       </div>
-      {photos.length > 0 && (
+      {photos.length > 0 ? (
         <div className="photo-strip">
           {photos.map((p) => (
             <a key={p.id} href={String(p.data.full_url)} target="_blank" rel="noreferrer">
@@ -66,6 +66,10 @@ export function PhotoStrip({ scope }: { scope: ScopeRef }) {
             </a>
           ))}
         </div>
+      ) : (
+        <Card>
+          <p className="muted small photo-empty">{strings.scopeHistory.noPhotos}</p>
+        </Card>
       )}
       <PhotoSheet
         open={adding}

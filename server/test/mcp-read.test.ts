@@ -61,7 +61,7 @@ describe("MCP read tools", () => {
     expect(s.system).toMatchObject({ id: ids.sys, status: "commissioning" });
     expect(s.plants).toEqual([expect.objectContaining({ plant_id: ids.p, plant: "Habanero" })]);
     expect(s.latest_readings.ph.value).toBe(6);
-    expect(s.targets).toHaveProperty("ph");
+    expect(s.targets.map((x: { metric: string }) => x.metric)).toContain("ph");
   });
 
   it("list_places nests systems under rooms with plant counts", async () => {

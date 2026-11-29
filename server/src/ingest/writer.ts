@@ -16,7 +16,14 @@ export class SampleWriter {
 
   constructor(
     private readonly db: Db,
-    private readonly opts: { flushMs?: number; batch?: number; max?: number; onError?: (err: unknown) => void } = {},
+    private readonly opts: {
+      flushMs?: number;
+      batch?: number;
+      max?: number;
+      onError?: (err: unknown) => void;
+      /** Called with each batch once it is in the database (the event bus, M5a). */
+      onWritten?: (rows: SampleRow[]) => void;
+    } = {},
   ) {}
 
   add(row: SampleRow): void {
@@ -45,6 +52,12 @@ export class SampleWriter {
         this.rows.unshift(...batch);
         this.opts.onError?.(err);
         this.timer ??= setTimeout(() => void this.flush(), 5000);
+        return;
+      }
+      try {
+        this.opts.onWritten?.(batch);
+      } catch (err) {
+        this.opts.onError?.(err);
       }
     });
     return this.writing;

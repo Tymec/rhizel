@@ -6,12 +6,13 @@ import { strings } from "../strings";
 import { QuickLog } from "./care/QuickLog";
 import { Icon } from "./icons";
 import { LogoutButton } from "./LogoutButton";
-import { NAV_ITEMS, useDueCount } from "./navItems";
+import { NAV_ITEMS, useAlertCount, useDueCount } from "./navItems";
 import { OpenSearch } from "./SearchDialog";
 
 /** Wide-screen navigation (UI design §11.1): the app mark, Quick log, Search, the five destinations, the version. */
 export function SideNav() {
   const due = useDueCount();
+  const alerts = useAlertCount();
   const about = useAbout().data;
   const openSearch = useContext(OpenSearch);
   const [quick, setQuick] = useState(false);
@@ -35,20 +36,21 @@ export function SideNav() {
         </button>
       )}
       {NAV_ITEMS.map((item) => {
-        const badge = item.to === "/" && due > 0;
+        const count = item.to === "/" ? due : item.to === "/alerts" ? alerts : 0;
+        const badge = count > 0;
         return (
           <NavLink
             key={item.to}
             to={item.to}
             end={item.end}
             className="side-nav-item"
-            aria-label={badge ? strings.today.badge(due) : undefined}
+            aria-label={badge ? (item.to === "/" ? strings.today.badge(due) : strings.alerts.badge(alerts)) : undefined}
           >
             <Icon name={item.icon} size={21} />
             <span>{item.label}</span>
             {badge && (
-              <span className="nav-badge" aria-hidden="true">
-                {due}
+              <span className="nav-badge" data-tone={item.to === "/alerts" ? "warn" : undefined} aria-hidden="true">
+                {count}
               </span>
             )}
           </NavLink>

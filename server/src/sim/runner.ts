@@ -1,4 +1,5 @@
 import { topic } from "@rhizel/protocol";
+import { WAKE_DEFAULT_S } from "@rhizel/shared";
 import { and, eq, sql } from "drizzle-orm";
 import type { MqttClient } from "mqtt";
 import { type CareLogged, careListeners } from "../care/events.js";
@@ -296,7 +297,7 @@ export class SimRunner {
     const rt = this.runtime();
     if (!rt || !this.sims.has(sim.id)) return;
     this.advance(sim);
-    const interval = () => (sim.state.report_s ?? 10_800) * 1000;
+    const interval = () => (sim.state.report_s ?? WAKE_DEFAULT_S) * 1000;
     if (sim.state.offline_until && sim.state.offline_until > Date.now()) {
       // A missed wake: nothing is published; the server sees it late, then offline.
       this.schedule(sim, interval(), () => this.potWake(sim));
@@ -324,7 +325,7 @@ export class SimRunner {
         await client.publishAsync(topic.configReported(sim.id), JSON.stringify(desired), { qos: 1, retain: true });
       }
       const now = Math.floor(Date.now() / 1000);
-      const status = { state: "asleep", ts: now, next_wake: now + (sim.state.report_s ?? 10_800) };
+      const status = { state: "asleep", ts: now, next_wake: now + (sim.state.report_s ?? WAKE_DEFAULT_S) };
       await client.publishAsync(topic.status(sim.id), JSON.stringify(status), { qos: 1, retain: true });
       await this.save(sim);
     } finally {

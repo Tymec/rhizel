@@ -1,16 +1,18 @@
 import { inQuietHours, SETTINGS_DEFAULTS } from "@rhizel/shared";
 import { usePatchSettings, useSettings } from "../../api/careQueries";
-import { useNotify } from "../../api/notifyQueries";
+import { thisDeviceId, useNotify } from "../../api/notifyQueries";
 import { MiniStepper } from "../../components/MiniStepper";
 import { errorText } from "../../components/SaveForm";
 import { Skeleton } from "../../components/Skeleton";
 import { Switch } from "../../components/Switch";
 import { useToast } from "../../components/Toast";
 import { strings } from "../../strings";
-import { Devices } from "./notifications/Devices";
+import { useWide } from "../../useWide";
+import { Devices, deviceName } from "./notifications/Devices";
 import { Heartbeat } from "./notifications/Heartbeat";
 import { TimeField } from "./notifications/parts";
 import { Services } from "./notifications/Services";
+import { WhoGetsWhat } from "./notifications/WhoGetsWhat";
 
 const T = strings.notify;
 
@@ -18,11 +20,19 @@ const T = strings.notify;
 export function Notifications() {
   const notify = useNotify();
   const tz = useSettings().data?.timezone ?? "UTC";
+  const wide = useWide();
   return (
     <>
       <WhenCard />
       {notify.data ? (
         <>
+          {wide && (
+            <WhoGetsWhat
+              devices={notify.data.push.devices}
+              targets={notify.data.targets}
+              name={(d) => deviceName(d, notify.data!.push.devices, thisDeviceId(), tz)}
+            />
+          )}
           <Devices devices={notify.data.push.devices} publicKey={notify.data.push.public_key} tz={tz} />
           <Services targets={notify.data.targets} available={notify.data.apprise.available} tz={tz} />
           <Heartbeat hb={notify.data.heartbeat} tz={tz} />

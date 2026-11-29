@@ -26,6 +26,7 @@ const PREFS = [
   "backup_time",
   "backup_keep",
   "developer_mode",
+  "notify_test_systems",
   "currency",
 ] as const;
 

@@ -6,6 +6,15 @@ import { strings } from "../src/strings";
 import { potView, waiting } from "./nodeFixtures";
 import { mockApi, renderAt } from "./render";
 
+vi.mock("uplot", () => ({
+  default: class {
+    static paths = { stepped: () => () => null };
+    setSize() {}
+    destroy() {}
+  },
+}));
+vi.mock("uplot/dist/uPlot.min.css", () => ({}));
+
 const N = strings.nodes;
 const open = (id = potView.id) => renderAt(<Node />, { path: "/nodes/:id", url: `/nodes/${id}` });
 const systems = [
@@ -51,6 +60,29 @@ describe("node page", () => {
     expect(within(sensors).getByText(/leaf_wetness/)).toBeInTheDocument();
     expect(screen.getByText(N.events.config_applied!)).toBeInTheDocument();
     expect(screen.getByText("Firmware 0.3.1 · esp32-s3-mini-1")).toBeInTheDocument();
+  });
+
+  it("a sensor opens its chart", async () => {
+    const calls = mockApi({
+      [`GET /api/nodes/${potView.id}`]: potView,
+      "GET /api/settings": { timezone: "UTC" },
+      [`GET /api/nodes/${potView.id}/entities/soil_moisture/series`]: {
+        points: [],
+        binary: false,
+        unit: "%",
+        stats: null,
+        manual: [],
+        care: [],
+        gaps: [],
+        limits: {},
+        band: null,
+      },
+    });
+    open();
+    const row = await screen.findByRole("button", { name: strings.chart.open("Soil moisture") });
+    await userEvent.click(row);
+    expect(await screen.findByText(strings.chart.empty)).toBeInTheDocument();
+    expect(calls.some((c) => c.path.endsWith("/series"))).toBe(true);
   });
 
   it("wake every: a preset sends report_s", async () => {

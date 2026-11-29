@@ -10,10 +10,13 @@ import { authRoutes } from "./auth/routes.js";
 import { type BackupLock, BUSY_MESSAGE, createBackupLock } from "./backup/lock.js";
 import { backupRoutes } from "./backup/routes.js";
 import { careRoutes } from "./care/routes.js";
+import { sensorHooks } from "./care/sensorTasks.js";
 import type { Config } from "./config.js";
 import { costsRoutes } from "./costs/routes.js";
 import type { Db } from "./db/client.js";
 import { HttpError, registerErrorHandling } from "./errors.js";
+import { EventBus } from "./events/bus.js";
+import { eventsRoutes } from "./events/routes.js";
 import { exportRoutes } from "./export/routes.js";
 import { feedbackRoutes } from "./feedback/routes.js";
 import { gearRoutes } from "./gear/routes.js";
@@ -24,11 +27,14 @@ import { mcpRoutes } from "./mcp/routes.js";
 import { createSessionStore, type SessionStore } from "./mcp/sessions.js";
 import { nodeRoutes } from "./nodes/routes.js";
 import type { NodesRuntime } from "./nodes/runtime.js";
+import { notifyAlert, notifySensorTask } from "./notify/alerts.js";
 import { notifyRoutes } from "./notify/routes.js";
 import { photoRoutes } from "./photos/routes.js";
 import { placesRoutes } from "./places/routes.js";
 import { plantRoutes } from "./plants/routes.js";
 import { propagationRoutes } from "./propagation/routes.js";
+import { RulesEngine } from "./rules/engine.js";
+import { rulesRoutes } from "./rules/routes.js";
 import { settingsRoutes } from "./settings/routes.js";
 import { simRoutes } from "./sim/routes.js";
 import { SimRunner } from "./sim/runner.js";
@@ -52,6 +58,10 @@ declare module "fastify" {
     nodes: NodesRuntime | null;
     /** Simulated nodes (developer mode, M2); they run only while there's a broker. */
     sims: SimRunner;
+    /** Node values, connections and live app events (M5a). */
+    bus: EventBus;
+    /** The sensor check: alerts and sensor tasks from node values (M5a); main.ts starts it. */
+    rules: RulesEngine;
   }
 }
 
@@ -77,7 +87,7 @@ export const logRequest = (req: {
 /** 32-byte libsodium key derived from SESSION_SECRET. */
 const sessionKey = (secret: string) => Buffer.from(hkdfSync("sha256", secret, "rhizel", "session-cookie", 32));
 
-export type AppDeps = { db: Db; logger?: boolean; nodes?: NodesRuntime | null };
+export type AppDeps = { db: Db; logger?: boolean; nodes?: NodesRuntime | null; bus?: EventBus };
 
 export async function buildApp(config: Config, deps: AppDeps): Promise<FastifyInstance> {
   const app = Fastify({
@@ -97,7 +107,26 @@ export async function buildApp(config: Config, deps: AppDeps): Promise<FastifyIn
   app.decorate("photoTickets", createPhotoTickets());
   app.decorate("backupLock", createBackupLock());
   app.decorate("nodes", deps.nodes ?? null);
+  app.decorate("bus", deps.bus ?? new EventBus((err) => app.log.warn({ err: String(err) }, "event listener failed")));
   app.decorate("sims", new SimRunner(deps.db, () => app.nodes, app.log));
+  app.decorate(
+    "rules",
+    new RulesEngine({
+      db: deps.db,
+      config,
+      bus: app.bus,
+      log: app.log,
+      notify: (a, change) => notifyAlert(deps.db, config, a, change, new Date()),
+      ...sensorHooks(deps.db, config, (event) => {
+        app.bus.emit({ type: "live", event });
+        if (event.type === "task" && event.change === "opened")
+          void notifySensorTask(deps.db, config, event.id, new Date()).catch((err) =>
+            app.log.warn({ err: String(err) }, "sensor task notification failed"),
+          );
+      }),
+    }),
+  );
+  app.addHook("onClose", async () => app.rules.stop());
   app.addHook("onClose", async () => app.sims.close());
   app.addHook("onRoute", (r) => {
     for (const m of [r.method].flat())
@@ -165,6 +194,8 @@ export async function buildApp(config: Config, deps: AppDeps): Promise<FastifyIn
   await app.register(gearRoutes);
   await app.register(costsRoutes);
   await app.register(photoUploadRoutes);
+  await app.register(rulesRoutes);
+  await app.register(eventsRoutes);
   if (config.webDist) await registerStatic(app, config.webDist);
 
   await app.ready();

@@ -20,7 +20,15 @@ describe("durations", () => {
 
 describe("scenario files", () => {
   it("the shipped ones parse, in order, with their times in seconds", () => {
-    for (const f of ["heatwave", "ph-crash", "sensor-dropout", "node-offline", "broken-payload"])
+    for (const f of [
+      "heatwave",
+      "ph-crash",
+      "sensor-dropout",
+      "node-offline",
+      "broken-payload",
+      "ph-drift",
+      "level-trip",
+    ])
       expect(() => parseScenario(readFileSync(`${SCENARIOS}${f}.yaml`, "utf8"), ["rz-unit-000000"])).not.toThrow();
     const steps = parseScenario(readFileSync(`${SCENARIOS}heatwave.yaml`, "utf8"), ["rz-unit-0a0b0c"]);
     expect(steps.map((s) => s.at)).toEqual([0, 600, 1200, 3000]);

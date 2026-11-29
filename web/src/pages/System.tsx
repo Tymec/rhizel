@@ -1,4 +1,4 @@
-import { type SystemView, siteKeys, siteLabel } from "@rhizel/shared";
+import { type SystemView, siteKeys, siteLabel, type TargetMetric } from "@rhizel/shared";
 import { useState } from "react";
 import { useParams } from "react-router";
 import { useSettings, useSystemTargets } from "../api/careQueries";
@@ -31,6 +31,10 @@ import { errorText, SaveForm } from "../components/SaveForm";
 import { Sheet } from "../components/Sheet";
 import { Skeleton } from "../components/Skeleton";
 import { Switch } from "../components/Switch";
+import { AlertBanners } from "../components/sensors/AlertBanner";
+import { ChartSheet } from "../components/sensors/ChartSheet";
+import { ChartView } from "../components/sensors/ChartView";
+import { TargetsCard } from "../components/sensors/TargetsCard";
 import { FitErrors, fitErrors, LayoutFields, layoutDraft, toLayout } from "../components/systemForm";
 import { strings } from "../strings";
 import { useWide } from "../useWide";
@@ -49,6 +53,8 @@ export function System() {
   const [panel, setPanel] = useState<Panel | null>(null);
   const [spot, setSpot] = useState<string | null>(null);
   const [newAtSite, setNewAtSite] = useState<{ id: string; label: string } | null>(null);
+  const [chart, setChart] = useState<TargetMetric | null>(null);
+  const pick = (m: TargetMetric) => setChart((c) => (wide && c === m ? null : m));
   const room = useLocation(system.data?.location_id ?? "");
   if (!system.data)
     return system.error ? <p className="page muted">{errorText(system.error)}</p> : <Skeleton kind="page" />;
@@ -140,39 +146,67 @@ export function System() {
       </div>
 
       {!retired && <LeakTestCard s={s} />}
+      {!retired && <AlertBanners systemId={s.id} />}
 
       {wide ? (
         hasReadings ? (
           <div className="stack">
             <div className="system-cols system-row">
               {spotsSection}
-              <SystemReadings id={s.id} name={s.name} />
+              <SystemReadings id={s.id} name={s.name} onPick={pick} picked={chart} />
             </div>
+            {chart && <ChartPanel id={s.id} metric={chart} onClose={() => setChart(null)} />}
             {!retired && hasNodes && (
-              <div className="system-cols system-row">
+              <div className="system-cols">
                 {careSection}
                 <SystemNodes systemId={s.id} />
               </div>
             )}
-            <div className="system-cols">
-              <div className="stack">
-                {!retired && !hasNodes && careSection}
-                {!retired && <RemindersList scope={careScope} />}
+            {!retired ? (
+              <>
+                <div className="system-cols">
+                  <div className="stack">
+                    {!hasNodes && careSection}
+                    <TargetsCard systemId={s.id} />
+                  </div>
+                  <div className="stack">
+                    <MoneyCard variant="place" scope={{ type: "system", id: s.id }} />
+                    <EquipmentCard
+                      variant="scope"
+                      scope={{ type: "system", id: s.id }}
+                      locationId={s.location_id}
+                      roomName={room.data?.name}
+                      retired={retired}
+                    />
+                  </div>
+                </div>
+                <div className="system-cols">
+                  <RemindersList scope={careScope} />
+                  <div className="stack">
+                    <ScopeHistory scope={{ type: "system", id: s.id, name: s.name }} />
+                    <PhotoStrip scope={{ type: "system", id: s.id, name: s.name }} />
+                  </div>
+                </div>
+              </>
+            ) : (
+              <div className="system-cols">
+                <div className="stack">
+                  {hasNodes && <SystemNodes systemId={s.id} />}
+                  <MoneyCard variant="place" scope={{ type: "system", id: s.id }} />
+                  <EquipmentCard
+                    variant="scope"
+                    scope={{ type: "system", id: s.id }}
+                    locationId={s.location_id}
+                    roomName={room.data?.name}
+                    retired={retired}
+                  />
+                </div>
+                <div className="stack">
+                  <ScopeHistory scope={{ type: "system", id: s.id, name: s.name }} />
+                  <PhotoStrip scope={{ type: "system", id: s.id, name: s.name }} />
+                </div>
               </div>
-              <div className="stack">
-                {retired && hasNodes && <SystemNodes systemId={s.id} />}
-                <MoneyCard variant="place" scope={{ type: "system", id: s.id }} />
-                <EquipmentCard
-                  variant="scope"
-                  scope={{ type: "system", id: s.id }}
-                  locationId={s.location_id}
-                  roomName={room.data?.name}
-                  retired={retired}
-                />
-                <ScopeHistory scope={{ type: "system", id: s.id, name: s.name }} />
-                <PhotoStrip scope={{ type: "system", id: s.id, name: s.name }} />
-              </div>
-            </div>
+            )}
           </div>
         ) : (
           <div className="system-cols">
@@ -200,7 +234,13 @@ export function System() {
         <>
           {spotsSection}
           {careSection}
-          {hasReadings && <SystemReadings id={s.id} name={s.name} />}
+          {hasReadings && <SystemReadings id={s.id} name={s.name} onPick={pick} picked={null} />}
+          {!retired && <TargetsCard systemId={s.id} />}
+          <ChartSheet
+            source={!wide && chart ? { system_id: s.id, metric: chart } : null}
+            sub={s.name}
+            onClose={() => setChart(null)}
+          />
           <SystemNodes systemId={s.id} />
           <MoneyCard variant="place" scope={{ type: "system", id: s.id }} />
           <EquipmentCard
@@ -270,10 +310,45 @@ export function System() {
   );
 }
 
-/** The system's readings against its plants' shared targets (07 §1a). */
-function SystemReadings({ id, name }: { id: string; name: string }) {
+/** The system's readings against its targets (07 §1a, M5a); a row opens its chart. */
+function SystemReadings({
+  id,
+  name,
+  onPick,
+  picked,
+}: {
+  id: string;
+  name: string;
+  onPick: (m: TargetMetric) => void;
+  picked: TargetMetric | null;
+}) {
   const targets = useSystemTargets(id);
-  return <ReadingsCard scope={{ type: "system", id }} place={name} targets={targets.data ?? {}} />;
+  return (
+    <ReadingsCard
+      scope={{ type: "system", id }}
+      place={name}
+      targets={targets.data ?? {}}
+      onPick={onPick}
+      picked={picked}
+    />
+  );
+}
+
+/** Wide screens: the picked value's chart as a panel under the readings (M5a design §4). */
+function ChartPanel({ id, metric, onClose }: { id: string; metric: TargetMetric; onClose: () => void }) {
+  return (
+    <section className="stack-tight" aria-label={strings.chart.open(strings.chart.metric[metric])}>
+      <div className="section-h">
+        <h2>{strings.chart.metric[metric]}</h2>
+        <button type="button" className="link-button" onClick={onClose}>
+          {strings.chart.close}
+        </button>
+      </div>
+      <div className="kit-card chart-panel">
+        <ChartView source={{ system_id: id, metric }} height={300} />
+      </div>
+    </section>
+  );
 }
 
 function LeakTestCard({ s }: { s: SystemView }) {

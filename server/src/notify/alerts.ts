@@ -1,0 +1,188 @@
+import {
+  type AlertKind,
+  type AlertSeverity,
+  alertMessage,
+  alertTopic,
+  CARE_KIND_WORDS,
+  type CareKind,
+  inQuietHours,
+  localClock,
+  type Message,
+  type Settings,
+} from "@rhizel/shared";
+import { and, eq, isNotNull, isNull, like, lte } from "drizzle-orm";
+import type { Config } from "../config.js";
+import type { Executor } from "../db/client.js";
+import { alert, notifyLog, system, task } from "../db/schema.js";
+import { type AlertChange, type AlertRow, alertView } from "../rules/alerts.js";
+import { getSettings } from "../settings/service.js";
+import { dispatch } from "./dispatch.js";
+
+/** Urgent alerts come back every 30 min until someone says "Got it" (design §3). */
+const URGENT_REPEAT_MS = 30 * 60_000;
+/** A sensor task held by quiet hours is still worth sending the next morning only if it's this fresh. */
+const TASK_FRESH_MS = 24 * 3600_000;
+/** A send that reached no destination is tried again this often; Warnings and Node health give up after an hour. */
+const RETRY_MS = 5 * 60_000;
+const GIVE_UP_MS = 3600_000;
+
+const quietNow = (s: Settings, now: Date) => inQuietHours(localClock(now, s.timezone).time, s.quiet_hours);
+const mayNotify = (s: Settings, test: boolean) => !test || s.notify_test_systems;
+const sentOk = (r: Record<string, string>) => Object.values(r).includes("ok");
+
+async function send(db: Executor, config: Config, a: AlertRow, closed = false): Promise<boolean> {
+  const m = alertMessage(await alertView(db, a), { baseUrl: config.publicBaseUrl, closed });
+  return sentOk(await dispatch(db, config, m));
+}
+
+/**
+ * What an alert change sends (design §3): Urgent at once, quiet hours or not; Warnings and Node health at once
+ * outside quiet hours, else held for the morning. A lowered alert sends nothing; a closed one only when it was an
+ * Urgent the grower heard about ("back to 24.8 °C"). Test systems stay quiet unless Settings › Developer says so.
+ */
+export async function notifyAlert(
+  db: Executor,
+  config: Config,
+  a: AlertRow,
+  change: AlertChange,
+  now: Date,
+): Promise<void> {
+  const s = await getSettings(db, config);
+  if (!mayNotify(s, a.test)) return;
+  if (change === "closed") {
+    // Whoever heard it was urgent hears it's over, even if it came down to a warning first.
+    if (a.urgentSent) await send(db, config, a, true);
+    return;
+  }
+  if (change === "lowered") return;
+  const urgent = alertTopic({ kind: a.kind as AlertKind, severity: a.severity as AlertSeverity }) === "urgent";
+  if (!urgent && quietNow(s, now)) {
+    await db.update(alert).set({ heldAt: now }).where(eq(alert.id, a.id));
+    return;
+  }
+  if (await send(db, config, a))
+    await db
+      .update(alert)
+      .set({ notifiedAt: now, heldAt: null, ...(urgent && { urgentSent: true }) })
+      .where(eq(alert.id, a.id));
+  // Reached nobody: Urgent comes back through its repeat in 5 min; the others through the held queue.
+  else if (urgent)
+    await db
+      .update(alert)
+      .set({ notifiedAt: new Date(now.getTime() - URGENT_REPEAT_MS + RETRY_MS) })
+      .where(eq(alert.id, a.id));
+  else await db.update(alert).set({ heldAt: now }).where(eq(alert.id, a.id));
+}
+
+async function taskMessage(db: Executor, config: Config, t: typeof task.$inferSelect): Promise<Message | null> {
+  const [s] = await db.select({ name: system.name }).from(system).where(eq(system.id, t.scopeId));
+  if (!s) return null;
+  const base = config.publicBaseUrl.replace(/\/+$/, "");
+  return {
+    title: "To do",
+    body: `${s.name}: ${CARE_KIND_WORDS[t.kind as CareKind]}${t.text ? ` · ${t.text}` : ""}`,
+    url: `${base}/?task=${encodeURIComponent(t.id)}`,
+    level: "normal",
+    tag: `task-${t.id}`,
+    topic: "sensor_tasks",
+  };
+}
+
+const taskKey = (id: string) => `sensor-task:${id}`;
+
+/** A node made a task due: "Sensor tasks" hear about it once, after quiet hours if need be. */
+export async function notifySensorTask(db: Executor, config: Config, taskId: string, now: Date): Promise<void> {
+  const [t] = await db.select().from(task).where(eq(task.id, taskId));
+  if (t?.scopeType !== "system") return;
+  const [sys] = await db.select({ isTest: system.isTest }).from(system).where(eq(system.id, t.scopeId));
+  const s = await getSettings(db, config);
+  if (!mayNotify(s, !!sys?.isTest)) return;
+  const key = taskKey(taskId);
+  const [log] = await db.select().from(notifyLog).where(eq(notifyLog.key, key));
+  if (log) return;
+  if (quietNow(s, now)) {
+    await db.insert(notifyLog).values({ key, state: "held", updatedAt: now }).onConflictDoNothing();
+    return;
+  }
+  const m = await taskMessage(db, config, t);
+  if (!m) return;
+  const r = await dispatch(db, config, m);
+  await db
+    .insert(notifyLog)
+    .values({ key, state: sentOk(r) ? "sent" : "failed", attempts: 1, updatedAt: now, detail: r })
+    .onConflictDoNothing();
+}
+
+/**
+ * Every minute: Urgent repeats, and once quiet hours are over, what they held (alerts still open, sensor tasks
+ * still open and fresh). Whatever closed in the night sends nothing.
+ */
+export async function sweepNotifications(db: Executor, config: Config, now: Date): Promise<void> {
+  const s = await getSettings(db, config);
+  const due = await db
+    .select()
+    .from(alert)
+    .where(
+      and(
+        isNull(alert.closedAt),
+        isNull(alert.ackedAt),
+        eq(alert.severity, "critical"),
+        isNotNull(alert.notifiedAt),
+        lte(alert.notifiedAt, new Date(now.getTime() - URGENT_REPEAT_MS)),
+      ),
+    );
+  for (const a of due) {
+    if (!mayNotify(s, a.test)) continue;
+    const ok = await send(db, config, a);
+    await db
+      .update(alert)
+      .set(
+        ok
+          ? { notifiedAt: now, urgentSent: true }
+          : { notifiedAt: new Date(now.getTime() - URGENT_REPEAT_MS + RETRY_MS) },
+      )
+      .where(eq(alert.id, a.id));
+  }
+  if (quietNow(s, now)) return;
+
+  // Seen in the night ("Got it"): nothing to send in the morning.
+  await db
+    .update(alert)
+    .set({ heldAt: null })
+    .where(and(isNotNull(alert.heldAt), isNotNull(alert.ackedAt)));
+  const held = await db
+    .select()
+    .from(alert)
+    .where(
+      and(
+        isNotNull(alert.heldAt),
+        lte(alert.heldAt, new Date(now.getTime() - RETRY_MS)),
+        isNull(alert.closedAt),
+        isNull(alert.ackedAt),
+      ),
+    );
+  for (const a of held) {
+    const ok = !mayNotify(s, a.test) || (await send(db, config, a));
+    const retry = !ok && now.getTime() - a.openedAt.getTime() < GIVE_UP_MS;
+    await db
+      .update(alert)
+      .set(retry ? { heldAt: now } : { notifiedAt: now, heldAt: null })
+      .where(eq(alert.id, a.id));
+  }
+
+  const tasks = await db
+    .select()
+    .from(notifyLog)
+    .where(and(like(notifyLog.key, "sensor-task:%"), eq(notifyLog.state, "held")));
+  for (const log of tasks) {
+    const id = log.key.slice("sensor-task:".length);
+    const [t] = await db.select().from(task).where(eq(task.id, id));
+    const fresh = t && t.state === "open" && now.getTime() - t.createdAt.getTime() < TASK_FRESH_MS;
+    const m = fresh ? await taskMessage(db, config, t) : null;
+    const r = m ? await dispatch(db, config, m) : null;
+    await db
+      .update(notifyLog)
+      .set({ state: r ? (sentOk(r) ? "sent" : "failed") : "empty", attempts: 1, updatedAt: now, detail: r ?? {} })
+      .where(eq(notifyLog.key, log.key));
+  }
+}

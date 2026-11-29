@@ -1,4 +1,4 @@
-import type { TargetView, Topics } from "@rhizel/shared";
+import { DEFAULT_TOPICS, type TargetView, type Topics } from "@rhizel/shared";
 import { useState } from "react";
 import { useAddTarget, usePatchTarget, useRemoveTarget, useTestTarget } from "../../../api/notifyQueries";
 import { Icon } from "../../../components/icons";
@@ -9,7 +9,7 @@ import { useToast } from "../../../components/Toast";
 import { strings } from "../../../strings";
 import { lastResult, receivesText } from "../notifyWords";
 
-import { ChannelRow, Field, GroupLabel, statusSub, TopicChips } from "./parts";
+import { ChannelRow, Field, GroupLabel, statusSub, TestButton, TopicSwitches } from "./parts";
 
 const T = strings.notify;
 
@@ -19,7 +19,7 @@ export function Services({ targets, available, tz }: { targets: TargetView[]; av
   const [open, setOpen] = useState<string | "new" | null>(null);
   const opened = open === "new" ? null : targets.find((t) => t.id === open);
   return (
-    <>
+    <section className="stack-tight" aria-label={T.services}>
       <GroupLabel
         action={
           available && (
@@ -37,7 +37,7 @@ export function Services({ targets, available, tz }: { targets: TargetView[]; av
       >
         {T.services}
       </GroupLabel>
-      <section aria-label={T.services} className="kit-card">
+      <div className="kit-card">
         {!available && (
           <div className="kit-row notify-empty">
             <span className="kit-row-main">
@@ -59,11 +59,11 @@ export function Services({ targets, available, tz }: { targets: TargetView[]; av
             />
           );
         })}
-      </section>
+      </div>
       {(open === "new" || opened) && (
         <ServiceSheet key={open} target={opened ?? null} tz={tz} onClose={() => setOpen(null)} />
       )}
-    </>
+    </section>
   );
 }
 
@@ -75,7 +75,7 @@ function ServiceSheet({ target, tz, onClose }: { target: TargetView | null; tz: 
   const toast = useToast();
   const [name, setName] = useState(target?.name ?? "");
   const [url, setUrl] = useState("");
-  const [topics, setTopics] = useState<Topics>(target?.topics ?? ["*"]);
+  const [topics, setTopics] = useState<Topics>(target?.topics ?? DEFAULT_TOPICS);
   const [enabled, setEnabled] = useState(target?.enabled ?? true);
   const busy = add.isPending || patch.isPending;
   const fail = (err: unknown) => toast.show(errorText(err));
@@ -104,16 +104,17 @@ function ServiceSheet({ target, tz, onClose }: { target: TargetView | null; tz: 
       sub={target && statusSub(lastResult(target.status, target.enabled, tz))}
       onClose={onClose}
       footer={
-        <div className="sheet-buttons">
+        <div className={target ? "service-sheet-foot" : "sheet-buttons"}>
           {target && (
-            <button
-              type="button"
-              className="button-soft"
-              disabled={test.isPending}
-              onClick={() => test.mutate(target.id, { onSuccess: () => toast.show(T.testSent), onError: fail })}
-            >
-              {T.sendTest}
-            </button>
+            <TestButton
+              busy={test.isPending}
+              onSend={(topic) =>
+                test.mutate(
+                  { id: target.id, ...(topic && { topic }) },
+                  { onSuccess: () => toast.show(T.testSent), onError: fail },
+                )
+              }
+            />
           )}
           <button
             type="button"
@@ -128,8 +129,8 @@ function ServiceSheet({ target, tz, onClose }: { target: TargetView | null; tz: 
     >
       <div className="stack">
         {target && (
-          <div className="notify-line notify-line-flat">
-            <b className="notify-line-label">{T.onShort}</b>
+          <div className="switch-row">
+            <b className="switch-row-text">{T.onShort}</b>
             <Switch label={T.on(target.name)} on={enabled} onChange={setEnabled} autoFocus />
           </div>
         )}
@@ -161,7 +162,7 @@ function ServiceSheet({ target, tz, onClose }: { target: TargetView | null; tz: 
             />
           )}
         </Field>
-        <TopicChips topics={topics} onChange={setTopics} />
+        <TopicSwitches topics={topics} onChange={setTopics} />
         {target && (
           <button
             type="button"

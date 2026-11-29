@@ -1,0 +1,167 @@
+import { describe, expect, it } from "vitest";
+import { TopicsSchema } from "../src/notify.js";
+import {
+  type AlertView,
+  alertMessage,
+  alertTopic,
+  alertWords,
+  classify,
+  OUT_FOR_MS,
+  ROLE_METRIC,
+  TargetInputSchema,
+  TargetsPutSchema,
+  WATER_DEFAULT,
+} from "../src/sensors.js";
+import { SETTINGS_DEFAULTS } from "../src/settings.js";
+
+const PH = { min: 5.8, max: 6.3 };
+
+describe("classify (hysteresis)", () => {
+  it("goes out of range at once", () => {
+    expect(classify(6.4, PH, "ok")).toBe("warn");
+    expect(classify(5.7, PH, "ok")).toBe("warn");
+    expect(classify(6.0, PH, "ok")).toBe("ok");
+  });
+  it("comes back only 5 % of the width inside", () => {
+    // width 0.5 → margin 0.025: back below 6.275
+    expect(classify(6.28, PH, "warn")).toBe("warn");
+    expect(classify(6.27, PH, "warn")).toBe("ok");
+    expect(classify(5.82, PH, "warn")).toBe("warn");
+    expect(classify(5.83, PH, "warn")).toBe("ok");
+  });
+  it("uses the built-in water limits", () => {
+    expect(classify(26.5, WATER_DEFAULT, "ok")).toBe("crit");
+    expect(classify(24.5, WATER_DEFAULT, "ok")).toBe("warn");
+    expect(classify(14, WATER_DEFAULT, "ok")).toBe("warn");
+    // width 9 → margin 0.45
+    expect(classify(25.9, WATER_DEFAULT, "crit")).toBe("crit");
+    expect(classify(25.5, WATER_DEFAULT, "crit")).toBe("warn");
+    expect(classify(23.6, WATER_DEFAULT, "warn")).toBe("warn");
+    expect(classify(23.5, WATER_DEFAULT, "warn")).toBe("ok");
+  });
+  it("drops from critical straight to ok when the value is well inside", () => {
+    expect(classify(20, WATER_DEFAULT, "crit")).toBe("ok");
+  });
+  it("one-sided limits use 5 % of the limit", () => {
+    expect(classify(31, { max: 30 }, "ok")).toBe("warn");
+    expect(classify(29, { max: 30 }, "warn")).toBe("warn");
+    expect(classify(28.4, { max: 30 }, "warn")).toBe("ok");
+  });
+  it("no limits is always ok", () => {
+    expect(classify(99, {}, "warn")).toBe("ok");
+  });
+});
+
+describe("targets input", () => {
+  it("rejects a minimum above the maximum", () => {
+    expect(TargetInputSchema.safeParse({ min: 6.3, max: 5.8 }).success).toBe(false);
+  });
+  it("rejects an urgent limit inside the range", () => {
+    expect(TargetInputSchema.safeParse({ min: 5.8, max: 6.3, crit_max: 6 }).success).toBe(false);
+    expect(TargetInputSchema.safeParse({ min: 5.8, max: 6.3, crit_min: 6 }).success).toBe(false);
+  });
+  it("accepts a full set and null (back to the plants)", () => {
+    expect(TargetInputSchema.safeParse({ min: 5.8, max: 6.3, crit_min: 5, crit_max: 7 }).success).toBe(true);
+    expect(TargetsPutSchema.safeParse({ ph: null, water_c: { max: 25 } }).success).toBe(true);
+    expect(TargetsPutSchema.safeParse({ level: null }).success).toBe(false);
+  });
+});
+
+describe("metrics", () => {
+  it("maps entity roles to metrics", () => {
+    expect(ROLE_METRIC).toEqual({
+      ph: "ph",
+      ec: "ec",
+      water_temp: "water_c",
+      air_temp: "air_c",
+      air_rh: "humidity_pct",
+    });
+  });
+  it("humidity waits 30 min, the rest 10", () => {
+    expect(OUT_FOR_MS.humidity_pct).toBe(30 * 60_000);
+    expect(OUT_FOR_MS.ph).toBe(10 * 60_000);
+  });
+});
+
+const alert = (over: Partial<AlertView> = {}): AlertView => ({
+  id: "a1",
+  scope: { type: "reservoir", id: "r1", name: "Pepper bucket", system_ids: ["s1", "s2"] },
+  kind: "out_of_range",
+  metric: "water_c",
+  severity: "critical",
+  opened_at: "2026-11-28T14:20:00Z",
+  closed_at: null,
+  acked_at: null,
+  value: 26.4,
+  limit: 26,
+  test: false,
+  ...over,
+});
+
+describe("alert categories and messages", () => {
+  it("picks the category", () => {
+    expect(alertTopic({ kind: "out_of_range", severity: "critical" })).toBe("urgent");
+    expect(alertTopic({ kind: "level_critical", severity: "critical" })).toBe("urgent");
+    expect(alertTopic({ kind: "out_of_range", severity: "warning" })).toBe("warnings");
+    expect(alertTopic({ kind: "node_offline", severity: "warning" })).toBe("node_health");
+    expect(alertTopic({ kind: "broker_down", severity: "warning" })).toBe("node_health");
+  });
+  it("says what's wrong plainly", () => {
+    const m = alertMessage(alert(), { baseUrl: "https://x.test/" });
+    expect(`${m.title} ${m.body}`).toContain("Pepper bucket: water is 26.4 °C (limit 26)");
+    expect(m.tag).toBe("alert-a1");
+    expect(m.topic).toBe("urgent");
+    expect(m.url).toBe("https://x.test/systems/s1");
+    expect(m.level).toBe("warning");
+  });
+  it("says when an urgent one is back", () => {
+    const m = alertMessage(alert({ value: 24.8 }), { baseUrl: "https://x.test", closed: true });
+    expect(`${m.title} ${m.body}`).toContain("Pepper bucket: water back to 24.8 °C");
+    expect(m.level).toBe("normal");
+    // It follows the Urgent it ends, even if it came down to a warning first.
+    expect(alertMessage(alert({ severity: "warning" }), { baseUrl: "https://x.test", closed: true }).topic).toBe(
+      "urgent",
+    );
+  });
+  it("links node alerts to the node", () => {
+    const m = alertMessage(
+      alert({
+        kind: "node_offline",
+        metric: null,
+        severity: "warning",
+        value: null,
+        limit: null,
+        scope: { type: "node", id: "rz-pot-1", name: "Basil pot node", system_ids: [] },
+      }),
+      { baseUrl: "https://x.test" },
+    );
+    expect(m.url).toBe("https://x.test/nodes/rz-pot-1");
+    expect(`${m.title} ${m.body}`).toContain("Basil pot node");
+    expect(m.topic).toBe("node_health");
+  });
+});
+
+describe("notification categories", () => {
+  it("knows the new categories and drops the old one", () => {
+    expect(TopicsSchema.safeParse(["urgent", "sensor_tasks"]).success).toBe(true);
+    expect(TopicsSchema.safeParse(["bogus"]).success).toBe(false);
+  });
+  it("an app from before the categories still saves: its old alert topic becomes the three that replaced it", () => {
+    expect(TopicsSchema.parse(["digest", "alert"])).toEqual(["digest", "urgent", "warnings", "node_health"]);
+    expect(TopicsSchema.parse(["alert", "urgent"])).toEqual(["urgent", "warnings", "node_health"]);
+  });
+  it("test systems stay quiet by default", () => {
+    expect(SETTINGS_DEFAULTS.notify_test_systems).toBe(false);
+  });
+});
+
+describe("plain words (review)", () => {
+  it("a quiet sensor is named in words, not by its id", () => {
+    expect(alertWords({ kind: "stale_entity", metric: "water_temp", value: null, limit: null })).toBe(
+      "water temperature has gone quiet",
+    );
+    expect(alertWords({ kind: "stale_entity", metric: "soil_moisture", value: null, limit: null })).toBe(
+      "soil moisture has gone quiet",
+    );
+  });
+});

@@ -1,0 +1,82 @@
+import { sql } from "drizzle-orm";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import type { Db } from "../src/db/client.js";
+import { type BusEvent, EventBus } from "../src/events/bus.js";
+import { type SampleRow, SampleWriter } from "../src/ingest/writer.js";
+import { makeTestApp, type TestApp } from "./helpers.js";
+
+let t: TestApp;
+beforeAll(async () => {
+  t = await makeTestApp();
+});
+afterAll(() => t?.close());
+
+const ev = (n: string): BusEvent => ({ type: "node", nodeId: n, conn: "online", at: new Date() });
+
+describe("event bus", () => {
+  it("a throwing listener doesn't stop the next one, and is reported", () => {
+    const errors: unknown[] = [];
+    const bus = new EventBus((err) => errors.push(err));
+    const got: string[] = [];
+    bus.on(() => {
+      throw new Error("boom");
+    });
+    bus.on((e) => got.push(e.type));
+    expect(() => bus.emit(ev("a"))).not.toThrow();
+    expect(got).toEqual(["node"]);
+    expect(errors).toHaveLength(1);
+  });
+
+  it("unsubscribes", () => {
+    const bus = new EventBus();
+    let n = 0;
+    const off = bus.on(() => n++);
+    bus.emit(ev("a"));
+    off();
+    bus.emit(ev("a"));
+    expect(n).toBe(1);
+    expect(bus.size()).toBe(0);
+  });
+});
+
+describe("sample writer", () => {
+  it("reports rows once they are in the database", async () => {
+    const seen: { rows: SampleRow[]; stored: number }[] = [];
+    let check: Promise<void> = Promise.resolve();
+    const w = new SampleWriter(t.db, {
+      flushMs: 60_000,
+      onWritten: (rows) => {
+        check = (async () => {
+          const r = (await t.db.execute(
+            sql`SELECT count(*)::int AS n FROM sample WHERE node_id = 'rz-bus-1'`,
+          )) as unknown as { n: number }[];
+          seen.push({ rows, stored: r[0]!.n });
+        })();
+      },
+    });
+    w.add({ time: new Date(), nodeId: "rz-bus-1", entityId: "ph", value: 6.1, quality: "ok" });
+    await w.flush();
+    await check;
+    expect(seen).toHaveLength(1);
+    expect(seen[0]!.rows[0]).toMatchObject({ nodeId: "rz-bus-1", value: 6.1 });
+    expect(seen[0]!.stored).toBe(1);
+    await w.close();
+  });
+
+  it("reports nothing when the write fails", async () => {
+    const failing = {
+      insert: () => ({ values: () => ({ onConflictDoNothing: () => Promise.reject(new Error("down")) }) }),
+    };
+    let called = false;
+    const w = new SampleWriter(failing as unknown as Db, {
+      flushMs: 60_000,
+      onWritten: () => (called = true),
+      onError: () => {},
+    });
+    w.add({ time: new Date(), nodeId: "rz-bus-2", entityId: "ph", value: 6.1, quality: "ok" });
+    await w.flush();
+    expect(called).toBe(false);
+    w.add = () => {};
+    await w.close().catch(() => {});
+  });
+});

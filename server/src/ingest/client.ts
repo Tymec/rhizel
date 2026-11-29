@@ -1,4 +1,5 @@
 import type { Db } from "../db/client.js";
+import type { EventBus } from "../events/bus.js";
 import type { NodesRuntime } from "../nodes/runtime.js";
 import type { IngestLog } from "./bad.js";
 import { handleMessage } from "./handle.js";
@@ -47,9 +48,13 @@ export class NodeQueues {
 
 const QUEUE_MAX = 1000;
 
-export async function startIngest(db: Db, rt: NodesRuntime, log: IngestLog): Promise<Ingest> {
+/** Stored values, connection changes and the broker going up or down go on `bus` (M5a). */
+export async function startIngest(db: Db, rt: NodesRuntime, log: IngestLog, bus?: EventBus): Promise<Ingest> {
   const writer = new SampleWriter(db, {
     onError: (err) => log.warn({ err: String(err) }, "writing node values failed"),
+    onWritten: (rows) => {
+      for (const row of rows) bus?.emit({ type: "sample", row });
+    },
   });
   const droppedAt = new Map<string, number>();
   const queues = new NodeQueues(QUEUE_MAX, (key) => {
@@ -62,17 +67,23 @@ export async function startIngest(db: Db, rt: NodesRuntime, log: IngestLog): Pro
   const onMessage = (topic: string, payload: Buffer, packet: { retain?: boolean }) => {
     if (!topic.startsWith("rhizel/")) return;
     queues.push(topic.split("/")[1] ?? "", () =>
-      handleMessage({ db, writer, now: () => new Date(), log }, topic, payload, Boolean(packet.retain)).catch((err) =>
-        log.warn({ err: String(err), topic }, "handling an MQTT message failed"),
+      handleMessage({ db, writer, bus, now: () => new Date(), log }, topic, payload, Boolean(packet.retain)).catch(
+        (err) => log.warn({ err: String(err), topic }, "handling an MQTT message failed"),
       ),
     );
   };
   rt.client.on("message", onMessage);
+  const onConnect = () => bus?.emit({ type: "broker", up: true, at: new Date() });
+  const onClose = () => bus?.emit({ type: "broker", up: false, at: new Date() });
+  rt.client.on("connect", onConnect);
+  rt.client.on("close", onClose);
   await rt.client.subscribeAsync("rhizel/#", { qos: 1 });
   return {
     status: () => (rt.client.connected ? "connected" : "down"),
     async stop() {
       rt.client.off("message", onMessage);
+      rt.client.off("connect", onConnect);
+      rt.client.off("close", onClose);
       if (rt.client.connected) await rt.client.unsubscribeAsync("rhizel/#").catch(() => {});
       await queues.idle();
       await writer.close();

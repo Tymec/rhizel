@@ -1,6 +1,7 @@
 # Rhizel app v1 — Plant manager (design)
 
 > **Status:** Built · 2026-11-23 · milestone MA (released in 0.1.0) · Historical record: code and docs/spec are the source of truth.
+> Notifications: the "Daily digest, Alerts, or Everything" choice became five categories in M5a ([design](2026-11-28-m5a-sensors-design.md)).
 > Approved 2026-11-20, out of a full review of `docs/spec/*`, `hardware/*` and `docs/grow/*`.
 > The spec changes in §9 have been applied to `docs/spec`, `docs/grow`, `hardware`, the backlog and the README. The specs are the source of truth; this doc records the decisions and why.
 

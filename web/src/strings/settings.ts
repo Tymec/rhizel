@@ -1,3 +1,5 @@
+import { TOPIC_WORDS, TOPICS } from "@rhizel/shared";
+
 export const settings = {
   settings: {
     appearance: "Appearance",
@@ -10,7 +12,6 @@ export const settings = {
       moss: "Moss",
       espresso: "Espresso",
     },
-    remindersNote: "Reminders show as dots in the app. The only push message is the daily digest.",
     species: "Species",
     speciesHint: "Built-in care profiles and your own species",
     timezone: "Timezone",
@@ -28,7 +29,7 @@ export const settings = {
     },
     hints: {
       general: "Appearance, timezone",
-      notifications: "Digest, devices, services",
+      notifications: "Categories, devices, services",
       species: "Built-in list and your edits",
       assistants: "Keys for Claude Code and other assistants",
       nodes: "Sensor boards and their logins",
@@ -85,10 +86,19 @@ export const settings = {
     allServices: "All services",
     savedReplace: "Saved · type to replace",
     receives: "Receives",
-    digestChip: "Daily digest",
-    alerts: "Alerts",
     everything: "Everything",
-    topicWords: { digest: "Digest", alert: "Alerts", "*": "Everything" } as Record<string, string>,
+    everythingLine: "Every category, new ones too.",
+    needOne: "Keep at least one: turn this off by removing the device or service.",
+    testWhich: "Test which",
+    testPlain: "A plain test",
+    whoGetsWhat: "Who gets what",
+    whatEach: "What each one is",
+    deviceOrService: "Device or service",
+    serviceTag: "service",
+    topicWords: { ...Object.fromEntries(TOPICS.map((t) => [t, TOPIC_WORDS[t].label])), "*": "Everything" } as Record<
+      string,
+      string
+    >,
     sendTest: "Send test",
     testSent: "Test sent",
     testSentHere:
@@ -129,6 +139,6 @@ export const settings = {
     lastPing: (when: string) => `last ping ${when}`,
     lastPingFailed: "last ping failed",
     lastPingSub: (when: string) => `Last ping ${when}`,
-    onShort: "On",
+    onShort: "Enabled",
   },
 } as const;
