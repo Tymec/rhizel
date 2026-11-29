@@ -33,9 +33,9 @@
 ## 3. Page Shell, Navigation & Headers
 
 ### 3.1 Navigation chrome
-- **Desktop (`≥ 900 px`):** Persistent left sidebar (`240 px`) with brand mark, `+ Quick log` (`40 px`), `Search` (`Ctrl K`), primary nav (`Today`, `Plants`, `Spaces`, `Propagate`, `Costs`, `Settings`, `Activity`), and compact version + `Log out` footer.
+- **Desktop (`≥ 900 px`):** Persistent left sidebar (`240 px`) with brand mark, `+ Quick log` (`40 px`), `Search` (`Ctrl K`), primary nav (`Today`, `Alerts` with an unseen-count badge, `Plants`, `Spaces`, `Propagate`, `Costs`, `Settings`, `Activity`), and compact version + `Log out` footer.
 - **Wide Settings (`≥ 900 px`):** Because Settings has 8+ sections, entering `/settings/*` replaces the main sidebar with `SettingsSideNav` (`← Back to app`, `SETTINGS` label, vertical icon-labelled section list, version + `Log out` footer) beside a centred `820 px` content pane. Never place two vertical sidebars side by side or cram 8+ sections into a horizontal tab bar.
-- **Phone (`< 900 px`):** Solid `--surface` bottom bar (`1 px --edge` top border, never translucent) with 5 balanced slots: **Today · Plants · `+` · Spaces · Propagate**, where `+` is a protruding `54 px` `--accent` circle opening Quick log + quick-add shortcuts. `Settings` sits as a calm `44 px` icon button in the top-right header of primary tabs. Never add a 6th slot to the phone bottom bar.
+- **Phone (`< 900 px`):** Solid `--surface` bottom bar (`1 px --edge` top border, never translucent) with 5 balanced slots: **Today · Plants · `+` · Spaces · Propagate**, where `+` is a protruding `54 px` `--accent` circle opening Quick log + quick-add shortcuts. `Settings` sits as a calm `44 px` icon button in the top-right header of primary tabs; on Today a `bell` icon button (`.bell-link`, with the unseen count) sits beside it and opens Alerts. Never add a 6th slot to the phone bottom bar.
 - **Developer feedback trigger:** Floating bottom-right button on desktop only; hidden on phone (`@media (max-width: 899px)`), where feedback is triggered by deliberate phone shake (`useFeedbackTriggers` in `web/src/feedback/useShake.ts`) or `Settings › Developer › Send feedback`.
 
 ### 3.2 Page headers (`.page-head`)
@@ -87,6 +87,7 @@ There are **three distinct card modes** — never conflate their padding:
   - Phone: wrap cleanly directly under the subtitle so titles never truncate and the right rail stays flush.
 - **Progress bars inside rows:** Place progress indicators compactly **inline on the right** beside the chevron (`68px` phone / `108px` desktop, `5px` tall, `border-radius: 999px`) rather than stacking a full-width bar underneath text that breaks standard row padding.
 - **Trailing affordance:** Every navigable or sheet-opening row ends with `<Icon name="forward" size={16} />` in `--muted` and applies `@media (hover: hover)` `--hover` background feedback. Never use raw `›` or `×` characters.
+- **Row + inline action** (`AlertRow`): a `60 px` navigable row whose one quick action (`Got it`, a compact `38 px` `.button-soft`) sits at the trailing end instead of the forward icon. The action is a real `<button>` outside the row's link; once done it becomes a muted `Seen`.
 
 ### 4.3 Collapsible disclosures & inline card buttons
 - **Disclosures (`Bottles` on phone, `Stopped using (N)` on Room):** Frame secondary collapsible sections inside a bordered card (`background: var(--surface); border: 1px solid var(--edge); border-radius: var(--radius); overflow: hidden;`) with a full-width summary/button row (`min-height: 46–48px`, label left, count + rotating `<Icon name="down" size={16} />` right) and a `--line` top border on the expanded body. **Never** leave naked floating green text or bare `<summary>` text dangling underneath a card.
@@ -111,7 +112,7 @@ There are **three distinct card modes** — never conflate their padding:
   - `1fr / 1.2–1.35fr` (`Product`, `Costs`, `gap: 18–20px`)
 - **Breakpoint discipline:** Only switch to 2 columns where both columns genuinely fit without text collision. Tables with 4 columns (e.g. `Costs` Purchases beside `Where it went`) stack until `1120px` instead of `900px` so `920px` narrow-desktop viewports never clip or collide.
 - **Row pairing & column balance:**
-  - `System`: `Spots ↔ Readings`, `Care ↔ Nodes`, `Reminders ↔ History`.
+  - `System`: `Spots ↔ Readings`, then the full-width chart panel when a reading is picked, `Care ↔ Nodes`, `(Care when there are no nodes +) Targets ↔ Money + Equipment`, `Reminders ↔ History + Photos`. Alert banners sit above all of them.
   - `Plant`: `(Care + Where it sits) ↔ Money so far`, then `Readings ↔ History`.
   - `Vessel`: `Seed batches ↔ Money`, then `Plants ↔ Equipment serving it`.
   - `Product`: `Shelf ↔ Recent uses`, then `Dose ↔ Bottles`.
@@ -126,7 +127,7 @@ There are **three distinct card modes** — never conflate their padding:
 ## 6. Dialogs, Sheets & Forms
 
 ### 6.1 Dialog vs. Subpage policy
-- **Dialog / Sheet:** Focused create, log, edit, or state-change flows launched from a list or detail view (`Quick log`, `Move`, `Harvest`, `Reading`, `Care log`, `Add plant`, `Add product`, `Opened a new one`, `Equipment`, `Purchase`, `Range`, `Graduate`, `Wish`, `Add node`, confirmations).
+- **Dialog / Sheet:** Focused create, log, edit, or state-change flows launched from a list or detail view (`Quick log`, `Move`, `Harvest`, `Reading`, `Care log`, `Add plant`, `Add product`, `Opened a new one`, `Equipment`, `Purchase`, `Range`, `Graduate`, `Wish`, `Add node`, `Targets`, the phone `Chart` sheet, confirmations).
 - **Subpage:** Navigable entities with their own URLs or multi-step/bulk geometry flows (`Bulk add`, `New system`, detail pages, `Settings`).
 
 ### 6.2 Sheet & Dialog chrome contract
@@ -169,14 +170,21 @@ There are **three distinct card modes** — never conflate their padding:
 
 ---
 
-## 8. Patterns for Upcoming Milestones (M5, MG, MD, M6)
+## 8. Sensors (built, M5a) and patterns for upcoming milestones
+
+### 8.1 Built in M5a
+- **Charts:** uPlot on **canvas** (lazy-loaded with its CSS), coloured from the theme tokens read at draw time through `getComputedStyle` (`--accent` line, `--soft` band, `--warn` limits, `--line` grid, `--muted` text) and redrawn when `data-theme` or `data-palette` changes. The hex values in `Chart.tsx` are only fallbacks for a token that can't be read; never use them as colours. Width follows the container (`ResizeObserver`), `.tabular` readouts, the range chips `24 h · 7 d · 30 d · 1 y`, and explicit no-data and offline states. PC: a full-width panel under the readings; phone: a sheet.
+- **Alert banners** (system and node pages): one `kit-card` `.alert-banners` above the page content, with **no `.section-h`** (a notice, not a section). Warnings are muted in `--warn`; Urgent is filled in `--warn` with an `Urgent` badge. `Got it` sits inline as a button; a seen alert stays until its condition clears, without the button. `--danger` stays reserved for M5c's leaks and the safety bus.
+- **Who gets what** (Settings › Notifications): a `.who-table` of destinations × categories that scrolls sideways inside its card on phone. Its `.who-toggle` is the **one place a compact switch is allowed** (`38 × 22 px` look, `44 px` hit area through `::before`); everywhere else use the shared `<Switch>`.
+
+### 8.2 Upcoming (M5b, M5c, MG, MD, M6)
 
 Agents implementing upcoming hardware, safety, and plugin milestones must build on these existing primitives rather than inventing parallel chrome:
 
-- **Multi-step wizard sheets (M5 adoption & calibration, MG probe calibration):** Reuse `.wizard-steps` / `.wizard-dots` / `.step-of`, `.add-node-progress` checklists, and `.wizard-actions` (`Back` + `Next`/`Save` inside pinned `.sheet-foot`), keeping every step within the non-scrolling `1440×900` desktop dialog height budget.
-- **Sensor charts & sparklines (M5):** Use responsive SVGs (never fixed widths that overflow `390px`), tokenized series/grid/target-band colours (`--accent`, `--warn`, `--line`, `--muted`, `color-mix` bands — zero hardcoded hexes), `.tabular` axis/readout numbers, the standard range-switcher pattern, explicit **stale / offline / no-data** states, and `prefers-reduced-motion` compliance.
-- **Node liveness, staleness, battery & pending config (M5, MG):** Reuse `nodes.css` primitives — `.node-dot[data-live="online|asleep|late|offline|unknown"]`, `[data-stale="true"]` dimming, `.notice-warn` for pending wake config ("Applies at next wake") and low battery (`≤ 20%`), `.wake-grid` chip selector, and `.node-split` (`340px / 1fr`) for wide inspection views.
-- **Safety states, Maintenance Mode & Status Light controls (M5):** Maintain strict semantic separation between `--warn` (overdue / out-of-range / late node) and `--danger` (active leak, safety-bus trip, `SAFE_HOLD`). Render active safety alerts as prominent non-dismissible banners; distinguish muted trays from the never-muted floor sentinel during timed Maintenance Mode; reuse `.notify-when` / `.notify-line` (split-card at `≤ 560px`) for status-light quiet hours.
+- **Multi-step wizard sheets (M5b adoption & calibration, MG probe calibration):** Reuse `.wizard-steps` / `.wizard-dots` / `.step-of`, `.add-node-progress` checklists, and `.wizard-actions` (`Back` + `Next`/`Save` inside pinned `.sheet-foot`), keeping every step within the non-scrolling `1440×900` desktop dialog height budget.
+- **Sparklines (M6 side panel):** follow the chart rules in §8.1 (tokens, no fixed widths that overflow `390px`, `prefers-reduced-motion`).
+- **Node liveness, staleness, battery & pending config (M5b, MG):** Reuse `nodes.css` primitives — `.node-dot[data-live="online|asleep|late|offline|unknown"]`, `[data-stale="true"]` dimming, `.notice-warn` for pending wake config ("Applies at next wake") and low battery (`≤ 20%`), `.wake-grid` chip selector, and `.node-split` (`340px / 1fr`) for wide inspection views.
+- **Safety states, Maintenance Mode & Status Light controls (M5b, M5c):** Maintain strict semantic separation between `--warn` (overdue / out-of-range / late node) and `--danger` (active leak, safety-bus trip, `SAFE_HOLD`). Render active safety alerts as prominent non-dismissible banners; distinguish muted trays from the never-muted floor sentinel during timed Maintenance Mode; reuse `.notify-when` / `.notify-line` (split-card at `≤ 560px`) for status-light quiet hours.
 - **Plugins & API keys (MD, M6):** Plugins live in the desktop sidebar / Settings or a dedicated Plugins list (never adding a 6th slot to the phone bottom bar). Reuse `.key-box` one-time secret reveal for `api`/`plugin` keys, and ensure any embedded 3D plugin view keeps main-app Safety alerts and navigation visible.
 
 ---

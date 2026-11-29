@@ -1103,6 +1103,12 @@ button.offline-line {
     transform 160ms var(--ease),
     background-color 160ms var(--ease);
 }
+/* The look stays compact (38 × 22); the hit area is the 44 px touch target (08 §8). */
+.who-toggle::before {
+  content: "";
+  position: absolute;
+  inset: -11px -3px;
+}
 .who-toggle:checked {
   background: var(--accent);
 }
