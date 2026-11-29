@@ -244,7 +244,7 @@ describe("batches sown before packets", () => {
     const e = await ok("PATCH", `/api/seed-batches/${b.id}`, { cultivar: "Older", seed_source: "Swap", sown_count: 6 });
     expect(e).toMatchObject({ cultivar: "Older", seed_source: "Swap", sown_count: 6 });
     await ok("POST", `/api/seed-batches/${b.id}/counts`, { sprouted: 2, alive: 2 });
-    await ok("POST", `/api/seed-batches/${b.id}/graduate`, { plants: [{ name: "Old 1" }] });
+    await ok("POST", `/api/seed-batches/${b.id}/graduate`, { plants: [{ name: "Old 1", target: null }] });
   });
 
   it("links to a same-species packet without taking seeds, and unlinks", async () => {

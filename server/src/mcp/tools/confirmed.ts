@@ -45,6 +45,7 @@ import { deleteLocation } from "../../places/rooms.js";
 import { retireSystem } from "../../places/service.js";
 import { deleteHarvest, deleteHealthScore, deleteJournal, deleteTreatment, restoreJournal } from "../../plants/logs.js";
 import { endPlant } from "../../plants/service.js";
+import { canUngraduate, ungraduate } from "../../propagation/batches.js";
 import { deletePacket } from "../../propagation/packets.js";
 import { timezoneFor } from "../../settings/service.js";
 import { wishLabel } from "../../wishes/got.js";
@@ -471,6 +472,24 @@ export function registerConfirmedTools(server: McpServer, { db, config }: McpDep
 
   /** A plain date "2026-11-14" → "14 Nov". */
   const dateText = (d: string) => day(new Date(`${d}T12:00:00Z`));
+
+  server.registerTool(
+    "undo_graduation",
+    {
+      title: "Undo graduation",
+      description: `Put a plant graduated too early back into its seed batch as a seedling: one more is left in the batch, its photos (and its notes' photos) move to the batch, its notes are kept in Activity, and the plant is removed (not ended). Only for a living plant from a batch with nothing but photos and notes.${NOTE}`,
+      inputSchema: { plant_id: z.uuid() },
+      annotations: CONFIRMED,
+    },
+    guarded(
+      async ({ plant_id }: { plant_id: string }) => {
+        // Refusals (not from a batch, ended, has history) come before the form, so the grower is only asked when it can work.
+        const { plant: p, batch, label } = await canUngraduate(db, plant_id);
+        return `Put ${p.name} back into its ${label} batch sown ${await dateText(batch.sownAt)}? The plant is removed; its photos move to the batch and its notes stay in Activity.`;
+      },
+      async ({ plant_id }) => ungraduate(db, config.photoDir, plant_id, await timezoneFor(db, config)),
+    ),
+  );
 
   server.registerTool(
     "delete_purchase",

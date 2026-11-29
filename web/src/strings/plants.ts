@@ -130,6 +130,9 @@ export const plants = {
     endStatus: "What happened",
     endReason: "Reason",
     endSave: "End plant",
+    putBack: "Put back in batch",
+    putBackHint: (name: string, species: string) =>
+      `${name} goes back into its ${species} batch as a seedling, so one more is left there. Its photos move to the batch and its notes stay in Activity. The plant is removed, not ended.`,
     moveTitle: "Move",
     moveTitleOf: (name: string) => `Move ${name}`,
     nowIn: (place: string) => `Now in ${place}`,
@@ -171,6 +174,7 @@ export const plants = {
       stage: "Stage changed",
       moved: "Plant moved",
       ended: "Plant ended",
+      putBack: "Back in the batch",
       archived: "Vessel archived",
       targets: "Targets saved",
       photo: "Photo added",

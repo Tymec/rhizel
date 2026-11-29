@@ -137,6 +137,39 @@ describe("Plant page", () => {
     expect(calls.filter((c) => c.method === "POST")).toHaveLength(1);
   });
 
+  it("puts a plant from a batch back and opens the batch", async () => {
+    const user = userEvent.setup();
+    const B = "88888888-8888-4888-8888-888888888888";
+    const fromBatch = plant({ origin_batch_id: B });
+    const calls = api({ [`POST /api/plants/${pid}/ungraduate`]: { batch: { id: B }, plant_id: pid } }, fromBatch);
+    const { router } = open();
+    await user.click(await screen.findByRole("button", { name: /More/ }));
+    await user.click(screen.getByRole("button", { name: strings.plant.putBack }));
+    const dialog = screen.getByRole("dialog", { name: strings.plant.putBack });
+    expect(within(dialog).getByText(strings.plant.putBackHint("Habanero 1", "Habanero"))).toBeInTheDocument();
+    await user.click(within(dialog).getByRole("button", { name: strings.plant.putBack }));
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/batches/${B}`));
+    expect(calls.filter((c) => c.method === "POST").map((c) => c.path)).toEqual([`/api/plants/${pid}/ungraduate`]);
+  });
+
+  it("shows a refused put-back inline; no button for a plant not from a batch", async () => {
+    const user = userEvent.setup();
+    const message = "Habanero 1 has harvests. Only a plant with nothing but photos and notes can go back to its batch.";
+    api({ [`POST /api/plants/${pid}/ungraduate`]: httpError(409, message) }, plant({ origin_batch_id: "b1" }));
+    const { unmount } = open();
+    await user.click(await screen.findByRole("button", { name: /More/ }));
+    await user.click(screen.getByRole("button", { name: strings.plant.putBack }));
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: strings.plant.putBack }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(message);
+    unmount();
+
+    api();
+    open();
+    await user.click(await screen.findByRole("button", { name: /More/ }));
+    expect(screen.getByRole("button", { name: strings.plant.end })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: strings.plant.putBack })).not.toBeInTheDocument();
+  });
+
   it("edit details saves only what changed", async () => {
     const user = userEvent.setup();
     const calls = api({ [`PATCH /api/plants/${pid}`]: plant({ name: "Big pepper" }) });

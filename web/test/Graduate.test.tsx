@@ -5,7 +5,7 @@ import { Batch } from "../src/pages/Batch";
 import { Graduate } from "../src/pages/Graduate";
 import { strings } from "../src/strings";
 import { BATCH_ID, batch, ROOM, species, system, VESSEL_ID, vessel } from "./fixtures";
-import { mockApi, renderAt } from "./render";
+import { httpError, mockApi, renderAt } from "./render";
 
 const base = {
   [`GET /api/seed-batches/${BATCH_ID}`]: batch(),
@@ -22,6 +22,13 @@ const openWizard = (extra: Record<string, unknown> = {}) => {
   return calls;
 };
 const more = (label: string) => screen.getByRole("button", { name: `More ${label}` });
+/** Choose "Not placed" for each named seedling on step 2. */
+const notPlaced = async (user: ReturnType<typeof userEvent.setup>, names: string[]) => {
+  for (const n of names) {
+    const group = screen.getByRole("group", { name: strings.graduate.whereOf(n) });
+    await user.click(await within(group).findByRole("radio", { name: strings.plants.notPlaced }));
+  }
+};
 
 describe("Graduate", () => {
   it("caps the wizard at the remaining seedlings", async () => {
@@ -31,6 +38,7 @@ describe("Graduate", () => {
     await user.click(more(strings.graduate.howMany)); // 1 → 2
     await user.click(more(strings.graduate.howMany)); // 3
     await user.click(screen.getByRole("button", { name: strings.graduate.next }));
+    await notPlaced(user, ["Habanero 1", "Habanero 2", "Habanero 3"]);
     await user.click(screen.getByRole("button", { name: strings.graduate.next }));
     await user.click(more(strings.graduate.givenAway));
     await user.click(more(strings.graduate.givenAway));
@@ -47,6 +55,10 @@ describe("Graduate", () => {
     await user.clear(second);
     await user.type(second, "Hab 9");
     await user.click(screen.getByRole("button", { name: strings.graduate.next }));
+    await notPlaced(user, ["Habanero 1"]);
+    const group = screen.getByRole("group", { name: strings.graduate.whereOf("Hab 9") });
+    await user.click(await within(group).findByRole("radio", { name: /DWC tote A/ }));
+    await user.click(within(group).getByRole("radio", { name: "Row 1 · spot 1, free" }));
     await user.click(screen.getByRole("button", { name: strings.graduate.next }));
     await user.click(more(strings.graduate.composted));
     await user.click(screen.getByLabelText(strings.graduate.done));
@@ -54,13 +66,43 @@ describe("Graduate", () => {
     await waitFor(() => expect(calls.find((c) => c.method === "POST")).toBeDefined());
     expect(calls.find((c) => c.method === "POST")!.body).toEqual({
       plants: [
-        { name: "Habanero 1", target: { type: "vessel", id: VESSEL_ID } },
-        { name: "Hab 9", target: { type: "vessel", id: VESSEL_ID } },
+        { name: "Habanero 1", target: null },
+        { name: "Hab 9", target: { type: "site", id: "s0" } },
       ],
       given_away: 0,
       composted: 1,
       done: true,
     });
+  });
+});
+
+describe("Graduate: sprouts stay in the batch", () => {
+  it("warns and holds Next while a seedling is still in the batch's own vessel", async () => {
+    const user = userEvent.setup();
+    openWizard();
+    await screen.findByRole("heading", { name: strings.graduate.step(1) });
+    await user.click(screen.getByRole("button", { name: strings.graduate.next }));
+    expect(await screen.findByText(strings.graduate.stillInBatch("Cube tray"))).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: strings.graduate.next })).toBeDisabled();
+    await notPlaced(user, ["Habanero 1"]);
+    expect(screen.queryByText(strings.graduate.stillInBatch("Cube tray"))).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: strings.graduate.next })).toBeEnabled();
+  });
+
+  it("shows the server's refusal inline", async () => {
+    const user = userEvent.setup();
+    const message = "Habanero 1 would stay in Cube tray, the batch's own vessel.";
+    mockApi({
+      ...base,
+      [`POST /api/seed-batches/${BATCH_ID}/graduate`]: httpError(400, message, "invalid_input"),
+    });
+    renderAt(<Graduate />, { path: "/batches/:id/graduate", url: `/batches/${BATCH_ID}/graduate` });
+    await screen.findByRole("heading", { name: strings.graduate.step(1) });
+    await user.click(screen.getByRole("button", { name: strings.graduate.next }));
+    await notPlaced(user, ["Habanero 1"]);
+    await user.click(screen.getByRole("button", { name: strings.graduate.next }));
+    await user.click(screen.getByRole("button", { name: strings.graduate.submit }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(message);
   });
 });
 

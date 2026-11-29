@@ -15,6 +15,7 @@ import {
   todayIn,
 } from "@rhizel/shared";
 import { useState } from "react";
+import { useNavigate } from "react-router";
 import { useUndoCare } from "../../api/careQueries";
 import {
   useAddHealthIssue,
@@ -26,6 +27,7 @@ import {
   usePatchPlant,
   useSetStage,
   useUndoEntry,
+  useUngraduate,
 } from "../../api/plantQueries";
 import { type SpeciesView, useSpeciesList } from "../../api/queries";
 import { useSingleFlight } from "../../api/singleFlight";
@@ -458,6 +460,34 @@ export function EndForm({
         }
       >
         {strings.plant.endSave}
+      </button>
+    </>
+  );
+}
+
+/** Confirm putting a plant graduated too early back into its seed batch (UI like End). */
+export function PutBackForm({ p }: { p: { id: string; name: string; species: { common: string } } }) {
+  const back = useSingleFlight(useUngraduate(p.id));
+  const toast = useToast();
+  const navigate = useNavigate();
+  return (
+    <>
+      <p className="muted small">{strings.plant.putBackHint(p.name, p.species.common)}</p>
+      <Failed error={back.error} />
+      <button
+        type="button"
+        className="button-danger"
+        disabled={back.isPending}
+        onClick={() =>
+          back.mutate(undefined, {
+            onSuccess: (r) => {
+              toast.show(strings.plant.toasts.putBack);
+              navigate(`/batches/${r.batch.id}`, { replace: true });
+            },
+          })
+        }
+      >
+        {strings.plant.putBack}
       </button>
     </>
   );

@@ -1,7 +1,7 @@
 import type { BatchView, PlacementTarget } from "@rhizel/shared";
 import { useState } from "react";
 import { useNavigate, useParams } from "react-router";
-import { useBatch, useGraduate } from "../api/propagationQueries";
+import { useBatch, useGraduate, useVessel } from "../api/propagationQueries";
 import { useSpeciesList } from "../api/queries";
 import { useSingleFlight } from "../api/singleFlight";
 import { TextField } from "../components/fields";
@@ -93,7 +93,9 @@ function GraduateWizard({
 }) {
   const graduate = useSingleFlight(useGraduate(b.id));
   const toast = useToast();
+  // Each seedling starts in the batch's own vessel; it has to be moved out to become a plant.
   const home: PlacementTarget = { type: "vessel", id: b.vessel_id };
+  const tray = useVessel(b.vessel_id).data?.name ?? strings.graduate.batchVessel;
   const [step, setStep] = useState(1);
   const [count, setCount] = useState(Math.min(1, b.remaining));
   const [names, setNames] = useState<string[]>([]);
@@ -114,6 +116,11 @@ function GraduateWizard({
     return out;
   };
   const over = total > b.remaining;
+  const stays = (i: number) => {
+    const t = targetAt(i);
+    return t?.type === "vessel" && t.id === b.vessel_id;
+  };
+  const anyStays = Array.from({ length: count }, (_, i) => stays(i)).some(Boolean);
 
   const submit = () =>
     graduate.mutate(
@@ -142,7 +149,7 @@ function GraduateWizard({
         <button
           type="button"
           className="button-main"
-          disabled={names.slice(0, count).some((n) => n !== undefined && !n.trim())}
+          disabled={names.slice(0, count).some((n) => n !== undefined && !n.trim()) || (step === 2 && anyStays)}
           onClick={() => setStep(step + 1)}
         >
           {strings.graduate.next}
@@ -151,7 +158,7 @@ function GraduateWizard({
         <button
           type="button"
           className="button-main"
-          disabled={over || total === 0 || graduate.isPending}
+          disabled={over || total === 0 || anyStays || graduate.isPending}
           onClick={submit}
         >
           {strings.graduate.submit}
@@ -206,6 +213,7 @@ function GraduateWizard({
               reserved={reservedFor(i)}
               onChange={(t) => setTargets((ts) => Object.assign([...ts], { [i]: t }))}
             />
+            {stays(i) && <p className="warning">{strings.graduate.stillInBatch(tray)}</p>}
           </div>
         ))}
       {step === 3 && (

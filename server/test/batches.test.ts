@@ -124,8 +124,14 @@ describe("seed batches", () => {
   it("graduates seedlings into plants", async () => {
     const b = await sow();
     await count(b.id, "2026-03-07T12:00:00Z", 7);
+    const pot = await ok("POST", "/api/vessels", { location_id: room, name: "Pot", kind: "pot", medium: "soil" }, 201);
+    const target = { type: "vessel", id: pot.id };
     const res = await ok("POST", `/api/seed-batches/${b.id}/graduate`, {
-      plants: [{ name: "Pepper 1" }, { name: "Pepper 2" }, { name: "Pepper 3", target: null }],
+      plants: [
+        { name: "Pepper 1", target },
+        { name: "Pepper 2", target },
+        { name: "Pepper 3", target: null },
+      ],
     });
     expect(res.batch).toMatchObject({ graduated: 3, remaining: 4 });
     expect(res.plants).toHaveLength(3);
@@ -136,9 +142,35 @@ describe("seed batches", () => {
       species: { id: "capsicum-annuum" },
       cultivar: "Kalocsai",
       stage: { stage: "seedling" },
-      placement: { type: "vessel", vessel_id: tray },
+      placement: { type: "vessel", vessel_id: pot.id },
     });
     expect(res.plants[2].placement).toBeNull();
+  });
+
+  it("refuses a seedling that would stay in the batch's own vessel, or has no target", async () => {
+    const b = await sow();
+    await count(b.id, "2026-03-07T12:00:00Z", 4);
+    const stays =
+      "would stay in Cube tray, the batch's own vessel. A sprout stays part of its batch (record it in the counts) until it moves to its own pot or system.";
+    for (const plants of [
+      [{ name: "Sprout", target: { type: "vessel", id: tray } }],
+      [{ name: "Sprout" }],
+      [
+        { name: "Fine", target: null },
+        { name: "Sprout", target: { type: "vessel", id: tray } },
+      ],
+    ]) {
+      const res = await api("POST", `/api/seed-batches/${b.id}/graduate`, { plants });
+      expect(res.statusCode).toBe(400);
+      expect(res.json().error.message).toBe(`Sprout ${stays}`);
+    }
+    // Nothing was made: all or nothing.
+    expect(await plantsOf(b.id)).toHaveLength(0);
+    expect((await ok("GET", `/api/seed-batches/${b.id}`)).remaining).toBe(4);
+    // Giving away or composting without plants still works.
+    expect((await ok("POST", `/api/seed-batches/${b.id}/graduate`, { plants: [], composted: 1 })).batch.remaining).toBe(
+      3,
+    );
   });
 
   it("places graduates where asked", async () => {
@@ -164,9 +196,19 @@ describe("seed batches", () => {
   it("refuses to graduate more than remain", async () => {
     const b = await sow();
     await count(b.id, "2026-03-07T12:00:00Z", 7);
-    await ok("POST", `/api/seed-batches/${b.id}/graduate`, { plants: [{ name: "A" }, { name: "B" }, { name: "C" }] });
+    await ok("POST", `/api/seed-batches/${b.id}/graduate`, {
+      plants: [
+        { name: "A", target: null },
+        { name: "B", target: null },
+        { name: "C", target: null },
+      ],
+    });
     const res = await api("POST", `/api/seed-batches/${b.id}/graduate`, {
-      plants: [{ name: "D" }, { name: "E" }, { name: "F" }],
+      plants: [
+        { name: "D", target: null },
+        { name: "E", target: null },
+        { name: "F", target: null },
+      ],
       given_away: 2,
     });
     expect(res.statusCode).toBe(400);
@@ -178,9 +220,24 @@ describe("seed batches", () => {
   it("a second graduate counts the first", async () => {
     const b = await sow();
     await count(b.id, "2026-03-07T12:00:00Z", 7);
-    await ok("POST", `/api/seed-batches/${b.id}/graduate`, { plants: [{ name: "A" }, { name: "B" }, { name: "C" }] });
-    await ok("POST", `/api/seed-batches/${b.id}/graduate`, { plants: [{ name: "D" }], given_away: 1, composted: 1 });
-    const res = await api("POST", `/api/seed-batches/${b.id}/graduate`, { plants: [{ name: "E" }, { name: "F" }] });
+    await ok("POST", `/api/seed-batches/${b.id}/graduate`, {
+      plants: [
+        { name: "A", target: null },
+        { name: "B", target: null },
+        { name: "C", target: null },
+      ],
+    });
+    await ok("POST", `/api/seed-batches/${b.id}/graduate`, {
+      plants: [{ name: "D", target: null }],
+      given_away: 1,
+      composted: 1,
+    });
+    const res = await api("POST", `/api/seed-batches/${b.id}/graduate`, {
+      plants: [
+        { name: "E", target: null },
+        { name: "F", target: null },
+      ],
+    });
     expect(res.statusCode).toBe(400);
     expect(res.json().error.message).toBe("Only 1 seedling is left in this batch");
     expect(await ok("GET", `/api/seed-batches/${b.id}`)).toMatchObject({

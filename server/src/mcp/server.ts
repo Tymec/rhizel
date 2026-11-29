@@ -42,7 +42,8 @@ The grower's wishlist holds plants and seeds they want. When they get one, add t
 Feedback is the developer's notes on the app itself (list_feedback, get_feedback with its picture, mark_feedback_fixed); it isn't in Activity.
 Products on the shelf and equipment are found with find; amounts used are in ml, g or pieces.
 Money is in the app's currency; amounts you send are in minor units (grosze/cents).
-add_photo attaches a photo file from the grower's computer: run the curl command it gives in your shell; the image never goes through you.`;
+add_photo attaches a photo file from the grower's computer: run the curl command it gives in your shell; the image never goes through you.
+A sprout stays part of its seed batch (record_batch_counts) until it moves to its own pot or system: never graduate_seedlings one that is still in the batch's tray. If one was graduated too early, undo_graduation puts it back.`;
 
 /** One MCP server per session: the tools, resources and prompts (MB design §6.3–6.6). */
 export function createMcpServer(deps: McpDeps): McpServer {

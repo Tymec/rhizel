@@ -132,7 +132,7 @@ export function registerInventoryTools(server: McpServer, { db, config }: McpDep
     {
       title: "Graduate seedlings",
       description:
-        "Turn sprouts of a batch into plants (one name each; they stay in the batch's vessel unless a target is given). Optionally count some as given away or composted, and mark the batch done.",
+        "Turn seedlings of a batch into plants when they move to their own pot or system: one name and a target each (a vessel or site that isn't the batch's own vessel; null when the grower doesn't track where). A sprout still in the batch's tray isn't a plant yet: record it with record_batch_counts instead. Optionally count some as given away or composted, and mark the batch done.",
       inputSchema: GraduateSchema.extend({ batch_id: z.uuid() }).shape,
       annotations: WRITE,
     },

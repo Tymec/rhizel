@@ -29,6 +29,7 @@ import {
   HealthForm,
   IssueEditForm,
   NoteForm,
+  PutBackForm,
   StageForm,
   TargetsForm,
   TreatmentForm,
@@ -49,6 +50,7 @@ type SheetName =
   | "more"
   | "details"
   | "end"
+  | "putBack"
   | "targets"
   | "settling";
 
@@ -345,9 +347,17 @@ function PlantPage({ p, species }: { p: PlantView; species?: SpeciesView }) {
         <button type="button" className="button-soft" onClick={() => setSheet("details")}>
           {strings.plant.editDetails}
         </button>
+        {alive && p.origin_batch_id && (
+          <button type="button" className="button-soft" onClick={() => setSheet("putBack")}>
+            {strings.plant.putBack}
+          </button>
+        )}
         <button type="button" className="button-soft" onClick={() => setSheet("end")}>
           {strings.plant.end}
         </button>
+      </Sheet>
+      <Sheet open={sheet === "putBack"} title={strings.plant.putBack} sub={p.name} onClose={close}>
+        {sheet === "putBack" && <PutBackForm p={p} />}
       </Sheet>
       {careLog.sheet}
       <Sheet open={sheet === "details"} title={strings.plant.detailsTitle} sub={p.name} onClose={close}>
