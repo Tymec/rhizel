@@ -147,7 +147,7 @@ describe("tasks", () => {
     expect(adjust).toEqual([]);
   });
 
-  it("an empty system or vessel waits until something grows there; the tray check stays", async () => {
+  it("an empty system or vessel waits until something grows there, then counts from that day; the tray check stays", async () => {
     const sys = await bare.tote(roomId);
     await makeDue(sys.id, "top_up", 1);
     expect((await forScope(sys.id, 2)).map((x) => x.kind)).toEqual(["check_trays"]);
@@ -157,8 +157,12 @@ describe("tasks", () => {
     expect(status[0]!.kinds.find((k) => k.kind === "top_up")!.paused).toEqual({ reason: "empty", until: null });
     const pl = await plant({ type: "site", id: sys.sites[0]!.id });
     expect((await forScope(sys.id, 0)).map((x) => x.kind)).toEqual(["top_up"]);
-    await ok("POST", `/api/plants/${pl.id}/end`, { status: "lost" });
+    await ok("POST", `/api/plants/${pl.id}/end`, { status: "lost", at: daysAgo(1).toISOString() });
     expect((await forScope(sys.id, 0)).map((x) => x.kind)).toEqual([]);
+    // A plant placed today in the emptied tote: its care counts from today, not from the last top-up.
+    await plant({ type: "site", id: sys.sites[1]!.id }, { name: "New", acquired_at: today() });
+    expect((await forScope(sys.id, 0)).map((x) => x.kind)).toEqual([]);
+    expect((await forScope(sys.id, 3)).find((x) => x.kind === "top_up")?.due).toBe(addDays(today(), 3));
 
     const v = await bare.vessel(roomId);
     await makeDue(v.id, "mist", 1, 1);
@@ -170,11 +174,21 @@ describe("tasks", () => {
       201,
     );
     await ok("POST", "/api/seed-batches", { vessel_id: v.id, packet_id: packet.id, sown_count: 4 }, 201);
-    expect((await forScope(v.id, 0)).map((x) => x.kind)).toEqual(["mist"]);
+    // Sown today: misting counts from today, so it isn't late at once.
+    expect(await forScope(v.id, 0)).toEqual([]);
+    expect((await forScope(v.id, 1)).map((x) => [x.kind, x.due])).toEqual([["mist", addDays(today(), 1)]]);
     const sown = (await ok("GET", `/api/care/status?scope_type=vessel&scope_id=${v.id}`)) as {
       kinds: { kind: string; paused: unknown }[];
     }[];
     expect(sown[0]!.kinds.find((k) => k.kind === "mist")!.paused).toBeNull();
+  });
+
+  it("a move inside the same system doesn't restart its care", async () => {
+    const sys = await bare.tote(roomId);
+    const pl = await plant({ type: "site", id: sys.sites[0]!.id });
+    await makeDue(sys.id, "top_up", 1);
+    await ok("POST", `/api/plants/${pl.id}/move`, { target: { type: "site", id: sys.sites[2]!.id } });
+    expect((await forScope(sys.id, 0)).map((x) => [x.kind, x.late_days])).toEqual([["top_up", 1]]);
   });
 
   it("retired and archived scopes have no tasks", async () => {

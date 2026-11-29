@@ -135,7 +135,7 @@ Tells the user **what to do and when** for every reservoir, plant and node. It a
 
 Care modifiers (settling in, resting, display plants) change a plant's rules while they apply ([design](../design/2026-11-24-care-modifiers-design.md)).
 
-**Nothing growing:** a system with no living plant, or a vessel with no living plant and no active batch, keeps its rules but they don't remind (paused, reason `empty`) until something grows there again. Two exceptions: `check_trays` (water safety, WS-DET-09) and custom reminders. One-off and reading tasks still show.
+**Nothing growing:** a system with no living plant, or a vessel with no living plant and no active batch, keeps its rules but they don't remind (paused, reason `empty`) until something grows there again. Two exceptions: `check_trays` (water safety, WS-DET-09) and custom reminders. One-off and reading tasks still show. When something goes in, every rule counts from that day (the start of the current unbroken stretch of plants or batches there; a move inside it doesn't restart it), not from the last time it was done, so nothing is late at once.
 
 **Generic rule (WS-DET-09):** every system with water risk other than `none` (today only `static`) gets the task **"check that every tray is dry"** every 2 d while no rack-node leak probe covers it (06 §3).
 
