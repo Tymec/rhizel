@@ -2,7 +2,7 @@ import type { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { ElicitRequestSchema, type ElicitResult } from "@modelcontextprotocol/sdk/types.js";
 import { and, eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { activity, journalEntry, photo, placement, plant, plantStage } from "../src/db/schema.js";
+import { activity, careRule, journalEntry, photo, placement, plant, plantStage, task, wish } from "../src/db/schema.js";
 import { careApi } from "./careHelpers.js";
 import { makeTestApp, type TestApp } from "./helpers.js";
 import { makeKey, mcpClient } from "./mcpClient.js";
@@ -107,6 +107,37 @@ describe("undo graduation (app)", () => {
       notes: [{ text: "First true leaves" }],
     });
     expect(await api("GET", `/api/plants/${id}`).then((r) => r.statusCode)).toBe(404);
+  });
+
+  it("removes its care rules and tasks, and a wish it was got from keeps its got state without the link", async () => {
+    const { batch, plants } = await graduated();
+    const id = plants[0]!;
+    await ok(
+      "POST",
+      "/api/care/rules",
+      { scope_type: "plant", scope_id: id, kind: "custom", every_days: 7, text: "Mist" },
+      201,
+    );
+    await t.db.insert(task).values({
+      scopeType: "plant",
+      scopeId: id,
+      kind: "custom",
+      due: "2026-12-01",
+      source: "one_off",
+      text: "Pot up",
+    });
+    const [w] = await t.db
+      .insert(wish)
+      .values({ speciesId: "capsicum-annuum", form: "seeds", gotAt: new Date(), gotPlantId: id })
+      .returning();
+
+    expect((await ok("POST", `/api/plants/${id}/ungraduate`)).batch).toMatchObject({ id: batch, graduated: 0 });
+    const mine = (tb: typeof careRule | typeof task) => and(eq(tb.scopeType, "plant"), eq(tb.scopeId, id));
+    expect(await t.db.select().from(careRule).where(mine(careRule))).toEqual([]);
+    expect(await t.db.select().from(task).where(mine(task))).toEqual([]);
+    const [after] = await t.db.select().from(wish).where(eq(wish.id, w!.id));
+    expect(after).toMatchObject({ gotPlantId: null });
+    expect(after!.gotAt).not.toBeNull();
   });
 
   it("opens a done batch again", async () => {

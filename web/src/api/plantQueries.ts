@@ -21,6 +21,7 @@ import type {
 } from "@rhizel/shared";
 import { type QueryClient, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { isQueued, type Queued, queuedNoteFor, sendOrQueue } from "../offline/queue";
+import { invalidateCare } from "./careQueries";
 import { ApiRequestError, apiFetch, serverNow } from "./client";
 import { invalidatePlaces, invalidateUses, keys } from "./queries";
 
@@ -270,9 +271,10 @@ export function useUngraduate(id: string) {
   return useMutation({
     mutationFn: () => apiFetch<{ batch: BatchView; plant_id: string }>(`${base(id)}/ungraduate`, { method: "POST" }),
     onSettled: () => {
-      void qc.invalidateQueries({ queryKey: ["plants", "list"] });
       void qc.invalidateQueries({ queryKey: ["batches"] });
-      void qc.invalidateQueries({ queryKey: ["costs"] });
+      // Its care rules and tasks go with it, and a wish it was got from loses its link.
+      invalidateCare(qc);
+      void qc.invalidateQueries({ queryKey: ["wishes"] });
       invalidatePlaces(qc);
     },
   });
