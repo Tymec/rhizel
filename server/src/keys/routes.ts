@@ -14,6 +14,7 @@ export const keyRoutes: FastifyPluginAsyncZod = async (app) => {
   app.post("/api/keys/:id/revoke", { schema: { params: IdParams } }, async (req) => {
     const view = await app.db.transaction((tx) => revokeKey(tx, req.params.id));
     app.mcpSessions.closeForKey(view.id); // after the commit: new requests are refused, open ones end
+    app.photoTickets.dropForKey(view.id);
     return view;
   });
 };

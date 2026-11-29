@@ -1,0 +1,72 @@
+import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import type { PhotoOwnerType } from "@rhizel/shared";
+import { z } from "zod";
+import { currentActor } from "../../activity/context.js";
+import { invalid } from "../../errors.js";
+import { ownerExists } from "../../photos/service.js";
+import type { McpDeps } from "../server.js";
+import { run } from "./result.js";
+
+/** Single-quoted for a POSIX shell: a `'` inside becomes `'\''`. */
+export const shellQuote = (s: string) => `'${s.replaceAll("'", `'\\''`)}'`;
+
+/** curl's `-F file=@"…"` value: inside the double quotes, `\` and `"` are escaped (so `;` and `,` are just text). */
+const curlFile = (path: string) => `file=@"${path.replace(/[\\"]/g, "\\$&")}"`;
+
+/** An absolute POSIX path (the command is for sh, bash or zsh); `~` isn't expanded inside quotes. */
+const ABSOLUTE = /^\//;
+
+/** Adding photos (design: assistant photos). Changing and deleting them stays in the app. */
+export function registerPhotoTools(server: McpServer, { db, config, photoTickets }: McpDeps): void {
+  server.registerTool(
+    "add_photo",
+    {
+      title: "Add photo",
+      description:
+        "Attach a photo file from the grower's computer to a plant, a seed batch or a system (exactly one id). The file isn't sent through this tool: the answer has a one-time upload link (10 minutes, one photo) and a ready curl command for that path. Run the command in sh, bash or zsh on the computer where the file is (Linux or macOS); it prints the stored photo, and running it again prints the same photo. Only works for an assistant that can run commands there, with curl 7.76 or later. The server keeps the full photo as the app does and stores no location or other metadata. Changing and deleting photos stay in the app.",
+      inputSchema: {
+        path: z
+          .string()
+          .min(1)
+          .max(4096)
+          .describe("Absolute path of the original photo file (JPEG, PNG, WebP, HEIC), as the grower gave it"),
+        plant_id: z.uuid().optional(),
+        batch_id: z.uuid().optional(),
+        system_id: z.uuid().optional(),
+        caption: z.string().trim().max(500).optional(),
+      },
+      annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
+    },
+    ({ path, plant_id, batch_id, system_id, caption }) =>
+      run(async () => {
+        const owners = (
+          [
+            ["plant", plant_id],
+            ["batch", batch_id],
+            ["system", system_id],
+          ] as [PhotoOwnerType, string | undefined][]
+        ).filter(([, id]) => id);
+        if (owners.length !== 1) throw invalid("Give exactly one of plant_id, batch_id or system_id");
+        const [owner_type, owner_id] = owners[0] as [PhotoOwnerType, string];
+        if (!ABSOLUTE.test(path))
+          throw invalid("Give the file's full path, starting with / (Linux or macOS), not a relative one");
+        if (!(await ownerExists(db, owner_type, owner_id))) throw invalid(`No such ${owner_type}`);
+        const actor = currentActor();
+        if (actor?.type !== "assistant" || !actor.id) throw new Error("add_photo: no assistant key");
+        const { token, expiresAt } = photoTickets.issue({
+          keyId: actor.id,
+          keyName: actor.label,
+          owner_type,
+          owner_id,
+          ...(caption ? { caption } : {}),
+        });
+        const url = `${config.publicBaseUrl.replace(/\/+$/, "")}/mcp/photos/${token}`;
+        return {
+          upload_url: url,
+          command: `curl -sS --fail-with-body -F ${shellQuote(curlFile(path))} ${shellQuote(url)}`,
+          expires_at: expiresAt.toISOString(),
+          owner: { type: owner_type, id: owner_id },
+        };
+      }),
+  );
+}

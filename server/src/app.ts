@@ -18,6 +18,8 @@ import { exportRoutes } from "./export/routes.js";
 import { feedbackRoutes } from "./feedback/routes.js";
 import { gearRoutes } from "./gear/routes.js";
 import { keyRoutes } from "./keys/routes.js";
+import { createPhotoTickets, type PhotoTickets } from "./mcp/photoTickets.js";
+import { photoUploadRoutes } from "./mcp/photoUpload.js";
 import { mcpRoutes } from "./mcp/routes.js";
 import { createSessionStore, type SessionStore } from "./mcp/sessions.js";
 import { nodeRoutes } from "./nodes/routes.js";
@@ -42,6 +44,8 @@ declare module "fastify" {
     writeRoutes: string[];
     /** Open MCP sessions; revoking a key closes its own. */
     mcpSessions: SessionStore;
+    /** add_photo's one-time upload links; revoking a key drops its own. */
+    photoTickets: PhotoTickets;
     /** One backup or restore at a time; the scheduler shares it. */
     backupLock: BackupLock;
     /** The broker connection and node logins (M2); null without MQTT_URL. */
@@ -53,6 +57,23 @@ declare module "fastify" {
 
 const SESSION_MAX_AGE_S = 30 * 24 * 60 * 60;
 
+/** The URL as logged: an add_photo upload link's token is a credential, so it's cut. */
+export const logUrl = (url: string) => url.replace(/^\/mcp\/photos\/[^/?#]+/, "/mcp/photos/…");
+/** Fastify's own request fields, with the URL through logUrl. */
+export const logRequest = (req: {
+  method: string;
+  url: string;
+  host?: string;
+  ip?: string;
+  socket?: { remotePort?: number };
+}) => ({
+  method: req.method,
+  url: logUrl(req.url),
+  host: req.host,
+  remoteAddress: req.ip,
+  remotePort: req.socket?.remotePort,
+});
+
 /** 32-byte libsodium key derived from SESSION_SECRET. */
 const sessionKey = (secret: string) => Buffer.from(hkdfSync("sha256", secret, "rhizel", "session-cookie", 32));
 
@@ -63,7 +84,8 @@ export async function buildApp(config: Config, deps: AppDeps): Promise<FastifyIn
     // Trust exactly one hop, the proxy itself (deploy/README: it is the only way in). req.ip is then the
     // address the proxy appended to X-Forwarded-For, never one the client made up (the login limit keys on it).
     trustProxy: config.trustProxy ? (_addr: string, hop: number) => hop === 0 : false,
-    logger: deps.logger ?? false,
+    // The request log keeps the method and path, never a one-time photo upload token.
+    logger: deps.logger ? { serializers: { req: logRequest } } : false,
   }).withTypeProvider<ZodTypeProvider>();
   app.setValidatorCompiler(validatorCompiler);
   app.setSerializerCompiler(serializerCompiler);
@@ -72,6 +94,7 @@ export async function buildApp(config: Config, deps: AppDeps): Promise<FastifyIn
   const writeRoutes: string[] = [];
   app.decorate("writeRoutes", writeRoutes);
   app.decorate("mcpSessions", createSessionStore());
+  app.decorate("photoTickets", createPhotoTickets());
   app.decorate("backupLock", createBackupLock());
   app.decorate("nodes", deps.nodes ?? null);
   app.decorate("sims", new SimRunner(deps.db, () => app.nodes, app.log));
@@ -141,6 +164,7 @@ export async function buildApp(config: Config, deps: AppDeps): Promise<FastifyIn
   await app.register(wishRoutes);
   await app.register(gearRoutes);
   await app.register(costsRoutes);
+  await app.register(photoUploadRoutes);
   if (config.webDist) await registerStatic(app, config.webDist);
 
   await app.ready();

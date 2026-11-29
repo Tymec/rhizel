@@ -32,6 +32,8 @@ type Case = {
   /** For requests api() can't make (multipart). */
   call?: (ids: Ids) => Promise<unknown>;
   expect: string[];
+  /** Who the entries are by, when not the grower ("You"): the label of the key the case made. */
+  by?: string;
 };
 
 const api = async (method: string, url: string, payload?: unknown) => {
@@ -175,7 +177,8 @@ const targetIn = async () =>
       enabled: true,
     })
   ).id as string;
-async function uploadPhoto(ownerId: string) {
+/** The photo's upload in the app, or through add_photo's one-time link when `ticket` is given. */
+async function uploadPhoto(ownerId: string, ticket?: string) {
   const data = await sharp({ create: { width: 8, height: 8, channels: 3, background: "#4a7" } })
     .jpeg()
     .toBuffer();
@@ -183,8 +186,7 @@ async function uploadPhoto(ownerId: string) {
   const part = (name: string, v: string) =>
     Buffer.from(`--${boundary}\r\nContent-Disposition: form-data; name="${name}"\r\n\r\n${v}\r\n`);
   const payload = Buffer.concat([
-    part("owner_type", "plant"),
-    part("owner_id", ownerId),
+    ...(ticket ? [] : [part("owner_type", "plant"), part("owner_id", ownerId)]),
     Buffer.from(
       `--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="p.jpg"\r\nContent-Type: image/jpeg\r\n\r\n`,
     ),
@@ -193,8 +195,9 @@ async function uploadPhoto(ownerId: string) {
   ]);
   const res = await t.app.inject({
     method: "POST",
-    url: "/api/photos",
-    headers: { cookie: t.cookie, "content-type": `multipart/form-data; boundary=${boundary}` },
+    url: ticket ? `/mcp/photos/${ticket}` : "/api/photos",
+    // The upload link needs no session: its token is the credential.
+    headers: { ...(ticket ? {} : { cookie: t.cookie }), "content-type": `multipart/form-data; boundary=${boundary}` },
     payload,
   });
   if (res.statusCode !== 201) throw new Error(`upload → ${res.statusCode} ${res.body}`);
@@ -541,6 +544,23 @@ const CASES: Record<string, Case> = {
     setup: async () => ({ plant: await plantIn() }),
     call: (i) => uploadPhoto(i.plant!),
     expect: ["photo.add"],
+  },
+  "POST /mcp/photos/:token": {
+    setup: async () => {
+      const plant = await plantIn();
+      const key = await api("POST", "/api/keys", { name: uniq("Photo key") });
+      // The label is the ticket's, so the case can name it.
+      const { token } = t.app.photoTickets.issue({
+        keyId: key.id,
+        keyName: "Photo key",
+        owner_type: "plant",
+        owner_id: plant,
+      });
+      return { plant, id: token };
+    },
+    call: (i) => uploadPhoto(i.plant!, i.id),
+    expect: ["photo.add"],
+    by: "Photo key",
   },
   "PATCH /api/photos/:id": {
     setup: photoIn,
@@ -939,7 +959,8 @@ describe("activity coverage", () => {
       const body = typeof c.body === "function" ? c.body(i) : c.body;
       const rows = await added(() => (c.call ? c.call(i) : api(method!, url, body)));
       expect(rows.map((r) => r.action).sort()).toEqual([...c.expect].sort());
-      expect(rows.every((r) => r.actorType === "user" && r.actorLabel === "You")).toBe(true);
+      const [type, label] = c.by ? ["assistant", c.by] : ["user", "You"];
+      expect(rows.every((r) => r.actorType === type && r.actorLabel === label)).toBe(true);
     });
   }
 });

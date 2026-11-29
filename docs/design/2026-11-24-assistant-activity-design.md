@@ -1,6 +1,7 @@
 # MB — Assistant (MCP) + activity log (design)
 
 > **Status:** Built · 2026-11-24 · milestone MB · Historical record: code and docs/spec are the source of truth.
+> Since 2026-11-29 assistants can add photos ([Photos through the assistant](2026-11-29-assistant-photos-design.md)); changing and deleting them stay app-only.
 > Approved 2026-11-24 after a builder check, with mockups (Design canvas "Rhizel — Assistants & Activity").
 > Built as two plans, in order: **MB-1 activity log**, then **MB-2 keys + Assistants + MCP**.
 
