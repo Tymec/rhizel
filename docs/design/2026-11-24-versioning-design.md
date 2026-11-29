@@ -71,11 +71,11 @@ Root `CHANGELOG.md`, in this exact shape:
 
 ## What the grower sees
 
-- **Settings › General, an "About" group at the bottom:** a row "Version 0.1.0" (sub: "+ 12 changes · abc1234"
-  when ahead of the tag) that opens the **Changelog** page, and the switch "Check for new versions".
-- **Desktop sidebar:** a small muted "v0.1.0" under Activity, linking to the Changelog.
+- **Settings › General, an "About" group at the bottom:** a row "Version 0.1.0" (past the tag: "Version 0.1.0+abc1234",
+  sub "12 changes since 0.1.0"; at the tag the sub is the commit) that opens the **Changelog** page, and the switch "Check for new versions".
+- **Desktop sidebar:** a small muted "v0.1.0" (or "v0.1.0+abc1234" past the tag) under Activity, linking to the Changelog.
 - **Changelog page** (`/settings/changelog`): versions newest first, each with its date and lines. When the build is
-  ahead of its tag, the "Coming next" lines show first under "In this build, not yet released".
+  ahead of its tag, the "Coming next" lines show first, headed by the build version ("0.1.0+abc1234", or "In this build" on a dev build) with "not yet released".
 - **"What's new" sheet:** once, on the first load after the version number goes up. It lists every release newer
   than the last one seen and up to the running one, newest first; "Got it" closes it for good on every device.
   Never on a `dev` build, never for commits between releases.

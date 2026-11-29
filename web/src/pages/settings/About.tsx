@@ -114,7 +114,7 @@ export function Changelog() {
   const on = a?.commit && !v?.includes("+") ? `${name} (${a.commit})` : name;
   const ahead = a !== undefined && (a.version === "dev" || a.commits_since > 0) && changelog.upcoming.length > 0;
   // The unreleased card is headed by this build's version; a development build has none.
-  const head = (a && a.version !== "dev" && v) || A.inThisBuild;
+  const head = v ?? A.inThisBuild;
   return (
     <>
       {a && <p className="muted settings-intro">{A.youAreOn(on)}</p>}
