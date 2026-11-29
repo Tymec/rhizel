@@ -46,7 +46,7 @@ Because the setup lives inside a home, [**06-water-safety.md**](docs/spec/06-wat
 ## Roadmap
 
 - **Done:** the plant app, assistants and the activity log, versioning, backups and the offline queue, the seed stash, the node protocol (with simulated nodes), the wishlist, gear and costs, the UI polish (0.4.0), photos through the assistant (0.4.1), and sensor charts, targets and alerts.
-- **Next:** the rest of nodes in the app (adoption, calibration, status lights, the safety page), pot nodes, the API with plugins and Home Assistant, and a 3D view: that's **v0.9.0**. **v1.0.0** comes once real ESP32 nodes and the wired safety bus work.
+- **Next:** the rest of nodes in the app (adoption, calibration, status lights, the safety page), pot nodes, the API with plugins and Home Assistant, a 3D view and a polish pass: that's **v0.9.0**. **v1.0.0** comes once real ESP32 nodes and the wired safety bus work.
 - **Later:** water-moving addons (auto top-off, tower, NFT, RDWC, doser, drain/refill exchanger).
 
 Every milestone, its status and the open questions: [docs/spec/05-roadmap.md](docs/spec/05-roadmap.md).
