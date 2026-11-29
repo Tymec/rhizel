@@ -29,7 +29,7 @@ The web app is built and in daily use, and the MQTT node protocol runs end to en
 - **Gear & wishlist** — Equipment per room (watts, hours a day, what it serves), a shelf of nutrients and other products with roughly how much is left and what went into each system, and a wishlist of plants and seeds to get.
 - **Costs** — Purchases with receipts and splits, prices on seeds, bottles, equipment and plants, electricity from watts and hours, and a Costs page with what each plant cost and gave back.
 - **Nodes (simulated for now)** — Pair a sensor node from Settings › Nodes, attach it to a system and see its readings next to the ones you log. Developer mode adds simulated nodes and test systems until the hardware exists.
-- **Assistants (`/mcp`) & activity log** — Built-in MCP server with scoped, revocable keys so an assistant (e.g. Claude Code) can check what's due, log care, or create records. Safety-critical and destructive actions (like leak tests or deleting records) require explicit confirmation, and every change is recorded in an append-only activity log.
+- **Assistants (`/mcp`) & activity log** — Built-in MCP server with scoped, revocable keys so an assistant (e.g. Claude Code) can check what's due, log care, create records, or attach photo files from your computer. Safety-critical and destructive actions (like leak tests or deleting records) require explicit confirmation, and every change is recorded in an append-only activity log.
 
 ## Hardware & water safety
 
@@ -130,6 +130,7 @@ Run `pnpm lint`, `pnpm -r typecheck`, and `pnpm -r test` before committing (serv
 - [Developer feedback](docs/design/2026-11-26-feedback-design.md)
 - [Gear](docs/design/2026-11-26-gear-design.md)
 - [Costs](docs/design/2026-11-26-costs-design.md)
+- [Photos through the assistant](docs/design/2026-11-29-assistant-photos-design.md)
 
 </details>
 

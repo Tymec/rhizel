@@ -18,7 +18,12 @@ export async function mcpRoutes(app: FastifyInstance): Promise<void> {
   app.addHook("preClose", async () => sessions.closeAll());
 
   const open = async (keyId: string): Promise<McpSession> => {
-    const server = createMcpServer({ db: app.db, config: app.config, nodes: () => app.nodes });
+    const server = createMcpServer({
+      db: app.db,
+      config: app.config,
+      nodes: () => app.nodes,
+      photoTickets: app.photoTickets,
+    });
     const transport: StreamableHTTPServerTransport = new StreamableHTTPServerTransport({
       sessionIdGenerator: () => randomUUID(),
       onsessioninitialized: (id) => sessions.add(id, { transport, server, keyId }),

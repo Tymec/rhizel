@@ -69,7 +69,7 @@ describe("confirmed MCP tools", () => {
       ].sort(),
     );
     expect(tools.map((x) => x.name)).toContain("restore_journal_entry");
-    expect(tools.map((x) => x.name).filter((n) => /photo|settings|notify|key/.test(n))).toEqual([]);
+    expect(tools.map((x) => x.name).filter((n) => /photo|settings|notify|key/.test(n))).toEqual(["add_photo"]);
   });
 
   it("a yes deletes a care log and the form names it", async () => {

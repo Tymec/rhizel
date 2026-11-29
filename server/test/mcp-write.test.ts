@@ -44,7 +44,7 @@ const byAssistant = (rows: (typeof activity.$inferSelect)[]) =>
   rows.every((r) => r.actorType === "assistant" && r.actorId === key.id && r.actorLabel === "Claude Code");
 
 describe("MCP write tools", () => {
-  it("lists the write tools and none for photos, settings, notifications or keys", async () => {
+  it("lists the write tools; for photos only add_photo, and none for settings, notifications or keys", async () => {
     const names = (await c.listTools()).tools.map((x) => x.name);
     for (const n of [
       "log_care",
@@ -62,7 +62,7 @@ describe("MCP write tools", () => {
       "record_leak_test",
     ])
       expect(names).toContain(n);
-    expect(names.filter((n) => /photo|settings|notify|key/.test(n))).toEqual([]);
+    expect(names.filter((n) => /photo|settings|notify|key/.test(n))).toEqual(["add_photo"]);
   });
 
   it("log_care is logged as the assistant and shows via its key", async () => {

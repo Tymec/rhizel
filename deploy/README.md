@@ -77,7 +77,7 @@ whose settings changed. `docker compose restart` keeps the old environment.
 Point the proxy at the app and make sure it:
 
 - forwards `X-Forwarded-Proto` (and `X-Forwarded-For`). With `TRUST_PROXY=true` the app uses it to mark the session cookie `Secure`;
-- passes `/mcp` through like the rest, **without buffering responses**: assistants (Claude Code) talk to the built-in MCP endpoint there, and its answers can stream as server-sent events. Pass the `Authorization` and `Mcp-Session-Id` headers through unchanged.
+- passes `/mcp` through like the rest, **without buffering responses**: assistants (Claude Code) talk to the built-in MCP endpoint there, and its answers can stream as server-sent events. Pass the `Authorization` and `Mcp-Session-Id` headers through unchanged. Photos an assistant attaches are uploaded to `/mcp/photos/…`, so allow request bodies up to 25 MB (the photo limit) there, as on `/api/`.
 
 To connect an assistant, make a key in **Settings › Assistants**; it shows the ready `claude mcp add` command with this server's address.
 

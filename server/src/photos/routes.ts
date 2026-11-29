@@ -1,91 +1,25 @@
 import { createReadStream } from "node:fs";
-import { mkdir, rename, writeFile } from "node:fs/promises";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import multipart from "@fastify/multipart";
 import {
   PHOTO_LIMITS,
   PHOTO_OWNER_TYPES,
-  type Photo,
   type PhotoOwnerType,
   PhotoPatchSchema,
   PhotoQuerySchema,
 } from "@rhizel/shared";
-import { and, desc, eq, isNull } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
-import { changes, placeOf, record } from "../activity/record.js";
-import { scopeTarget } from "../care/logs.js";
-import { purchaseTarget } from "../costs/purchases.js";
-import type { Db, Executor, Tx } from "../db/client.js";
-import {
-  healthIssue,
-  journalEntry,
-  photo,
-  plant,
-  purchase,
-  seedBatch,
-  seedPacket,
-  system,
-  vessel,
-} from "../db/schema.js";
+import { changes, record } from "../activity/record.js";
+import { photo } from "../db/schema.js";
 import { HttpError, invalid, NotFoundError } from "../errors.js";
 import { withIdempotency } from "../offline/idempotency.js";
-import { plantTarget } from "../plants/logs.js";
 import { PHOTO_MESSAGES, processImage } from "./process.js";
+import { ownerTarget, photoView, storePhoto } from "./service.js";
 import { removePhotoFiles } from "./store.js";
 
 const IdParams = z.object({ id: z.uuid() });
-
-type PhotoRow = typeof photo.$inferSelect;
-const photoView = (r: PhotoRow): Photo => ({
-  id: r.id,
-  owner_type: r.ownerType as PhotoOwnerType,
-  owner_id: r.ownerId,
-  taken_at: r.takenAt.toISOString(),
-  caption: r.caption,
-  width: r.width ?? 0,
-  height: r.height ?? 0,
-  full_url: `/api/photos/${r.id}/full`,
-  thumb_url: `/api/photos/${r.id}/thumb`,
-});
-
-const OWNER_TABLES = {
-  plant: plant,
-  system: system,
-  vessel: vessel,
-  batch: seedBatch,
-  journal: journalEntry,
-  health_issue: healthIssue,
-  packet: seedPacket,
-  purchase: purchase,
-} as const satisfies Record<PhotoOwnerType, unknown>;
-
-async function ownerExists(db: Db, type: PhotoOwnerType, id: string): Promise<boolean> {
-  const table = OWNER_TABLES[type];
-  const where = type === "journal" ? and(eq(journalEntry.id, id), isNull(journalEntry.deletedAt)) : eq(table.id, id);
-  const [row] = await db.select({ id: table.id }).from(table).where(where);
-  return !!row;
-}
-
-async function writeAtomic(path: string, data: Buffer) {
-  await mkdir(dirname(path), { recursive: true });
-  const tmp = `${path}.${process.pid}.tmp`;
-  await writeFile(tmp, data);
-  await rename(tmp, path);
-}
-
-/** What a photo belongs to, as an activity target: journal and health photos count for their plant. */
-async function ownerTarget(tx: Executor, type: PhotoOwnerType, id: string) {
-  if (type === "plant") return plantTarget(tx, id);
-  if (type === "journal" || type === "health_issue") {
-    const t = type === "journal" ? journalEntry : healthIssue;
-    const [r] = await tx.select({ plantId: t.plantId }).from(t).where(eq(t.id, id));
-    return r ? plantTarget(tx, r.plantId) : { target: undefined, placeId: null };
-  }
-  if (type === "purchase") return { ...(await purchaseTarget(tx, id)), placeId: null };
-  if (type === "system" || type === "vessel") return scopeTarget(tx, { type, id });
-  return { target: { type: "batch", id, label: "Seed batch" }, placeId: await placeOf(tx, { type: "batch", id }) };
-}
 
 export const photoRoutes: FastifyPluginAsyncZod = async (app) => {
   const { db } = app;
@@ -129,51 +63,17 @@ export const photoRoutes: FastifyPluginAsyncZod = async (app) => {
     // outer transaction fails after they're written (storing the key), they go too.
     const written: string[] = [];
     try {
-      return await withIdempotency(db, req, reply, 201, (ex) => addPhoto(ex, written), { at: taken_at });
+      return await withIdempotency(
+        db,
+        req,
+        reply,
+        201,
+        (ex) => storePhoto(ex, root, img, { owner_type, owner_id, caption, taken_at }, written),
+        { at: taken_at },
+      );
     } catch (err) {
       await removePhotoFiles(root, written);
       throw err;
-    }
-    async function addPhoto(ex: Db | Tx, written: string[]) {
-      // Inside: a resend whose owner is gone by now still gets the stored answer.
-      if (!(await ownerExists(ex, owner_type, owner_id))) throw invalid("That photo's owner doesn't exist");
-      const id = crypto.randomUUID();
-      const now = new Date();
-      const dir = `${now.getUTCFullYear()}/${String(now.getUTCMonth() + 1).padStart(2, "0")}`;
-      const file = `${dir}/${id}.jpg`;
-      const thumb = `${dir}/${id}.thumb.jpg`;
-      written.push(file, thumb);
-      await writeAtomic(join(root, file), img.full);
-      await writeAtomic(join(root, thumb), img.thumb);
-      try {
-        const row = await ex.transaction(async (tx) => {
-          const [row] = await tx
-            .insert(photo)
-            .values({
-              id,
-              ownerType: owner_type,
-              ownerId: owner_id,
-              takenAt: img.taken_at ?? (taken_at && new Date(taken_at) < now ? new Date(taken_at) : now),
-              file,
-              thumb,
-              width: img.width,
-              height: img.height,
-              caption: caption || null,
-            })
-            .returning();
-          await record(tx, {
-            action: "photo.add",
-            ...(await ownerTarget(tx, owner_type, owner_id)),
-            entry: { type: "photo", id },
-            data: { owner_type, caption: caption || null },
-          });
-          return row!;
-        });
-        return photoView(row);
-      } catch (err) {
-        await removePhotoFiles(root, [file, thumb]);
-        throw err;
-      }
     }
   });
 

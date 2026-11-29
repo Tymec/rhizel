@@ -5,6 +5,7 @@
 - Changes saved while offline sync again once you're back online, even if you tapped Try again while still offline.
 - Opening a new container defaults to today in your Settings timezone, not the device's, around midnight.
 - Settings › Money, Species and Product pages have even card padding again, and a product counted in pieces no longer leaves an empty cell on its page.
+- Assistants can attach a photo file from your computer to a plant, seed batch or system: the full photo is uploaded straight from the file (not through the chat), without its location. Deleting photos stays in the app.
 
 ## 0.4.0 — 2026-11-27
 

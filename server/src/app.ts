@@ -18,6 +18,8 @@ import { exportRoutes } from "./export/routes.js";
 import { feedbackRoutes } from "./feedback/routes.js";
 import { gearRoutes } from "./gear/routes.js";
 import { keyRoutes } from "./keys/routes.js";
+import { createPhotoTickets, type PhotoTickets } from "./mcp/photoTickets.js";
+import { photoUploadRoutes } from "./mcp/photoUpload.js";
 import { mcpRoutes } from "./mcp/routes.js";
 import { createSessionStore, type SessionStore } from "./mcp/sessions.js";
 import { nodeRoutes } from "./nodes/routes.js";
@@ -42,6 +44,8 @@ declare module "fastify" {
     writeRoutes: string[];
     /** Open MCP sessions; revoking a key closes its own. */
     mcpSessions: SessionStore;
+    /** add_photo's one-time upload links; revoking a key drops its own. */
+    photoTickets: PhotoTickets;
     /** One backup or restore at a time; the scheduler shares it. */
     backupLock: BackupLock;
     /** The broker connection and node logins (M2); null without MQTT_URL. */
@@ -72,6 +76,7 @@ export async function buildApp(config: Config, deps: AppDeps): Promise<FastifyIn
   const writeRoutes: string[] = [];
   app.decorate("writeRoutes", writeRoutes);
   app.decorate("mcpSessions", createSessionStore());
+  app.decorate("photoTickets", createPhotoTickets());
   app.decorate("backupLock", createBackupLock());
   app.decorate("nodes", deps.nodes ?? null);
   app.decorate("sims", new SimRunner(deps.db, () => app.nodes, app.log));
@@ -141,6 +146,7 @@ export async function buildApp(config: Config, deps: AppDeps): Promise<FastifyIn
   await app.register(wishRoutes);
   await app.register(gearRoutes);
   await app.register(costsRoutes);
+  await app.register(photoUploadRoutes);
   if (config.webDist) await registerStatic(app, config.webDist);
 
   await app.ready();
