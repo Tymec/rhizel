@@ -770,17 +770,6 @@
   color: var(--accent);
   cursor: pointer;
 }
-.packet-dates {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 16px;
-}
-.packet-dates > .link-button {
-  padding: 0;
-}
-.packet-dates > .stack-tight {
-  flex-basis: 100%;
-}
 .wish-saving {
   text-align: center;
 }

@@ -84,7 +84,7 @@ export async function alertView(
 }
 
 /** The activity entry's target: the system it's on (a reservoir's own system), or the node. */
-export async function alertTarget(db: Executor, type: AlertScope, id: string, info: ScopeInfo) {
+async function alertTarget(db: Executor, type: AlertScope, id: string, info: ScopeInfo) {
   if (type === "node") return { target: { type: "node", id, label: info.name }, placeId: null };
   if (!info.ownerSystemId) return {};
   return {

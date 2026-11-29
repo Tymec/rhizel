@@ -18,10 +18,10 @@ import type { Executor } from "../db/client.js";
 import { placement, plant, plantStage, reservoir, site, species, system, target } from "../db/schema.js";
 import { ConflictError, NotFoundError } from "../errors.js";
 
-export type PlantRanges = Partial<Record<"ph" | "ec" | "water_c" | "humidity_pct", Range>>;
+type PlantRanges = Partial<Record<"ph" | "ec" | "water_c" | "humidity_pct", Range>>;
 
 /** The overlap of the effective profiles of the living plants in these systems (07 §1a). */
-export async function plantRanges(db: Executor, systemIds: string[]): Promise<PlantRanges> {
+async function plantRanges(db: Executor, systemIds: string[]): Promise<PlantRanges> {
   if (!systemIds.length) return {};
   const plants = await db
     .select({ id: plant.id, speciesId: plant.speciesId, overrides: plant.careOverrides })
@@ -57,13 +57,13 @@ export async function plantRanges(db: Executor, systemIds: string[]): Promise<Pl
   return out;
 }
 
-export type WaterScope = { reservoirId: string | null; ownerSystemId: string; systemIds: string[] };
+type WaterScope = { reservoirId: string | null; ownerSystemId: string; systemIds: string[] };
 
 /**
  * Where a system's water metrics live: the reservoir its spots drink from (possibly another system's, a rack on
  * one tank), the system that owns it, and every live system sharing it. No reservoir: the system alone.
  */
-export async function waterScope(db: Executor, systemId: string): Promise<WaterScope> {
+async function waterScope(db: Executor, systemId: string): Promise<WaterScope> {
   const [viaSite] = await db
     .select({ id: reservoir.id, systemId: reservoir.systemId })
     .from(site)

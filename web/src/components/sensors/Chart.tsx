@@ -18,7 +18,7 @@ type Props = {
 const hm = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit" });
 const dm = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" });
 /** Axis times the app's way: "14:00" within two days, "24 Nov" beyond. */
-export const timeLabels = (splits: number[]): string[] => {
+const timeLabels = (splits: number[]): string[] => {
   const span = splits.length > 1 ? splits.at(-1)! - splits[0]! : 0;
   return splits.map((s) => (span <= 2 * 86_400 ? hm : dm).format(new Date(s * 1000)));
 };

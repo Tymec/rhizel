@@ -38,6 +38,15 @@ describe("targets card", () => {
     expect(within(card).queryByText(strings.chart.metric.air_c)).toBeNull();
   });
 
+  it("a built-in target with only an urgent lower limit says so", async () => {
+    mockApi({
+      [`GET /api/systems/${SYS_ID}/targets`]: view({ water_c: { limits: { min: 15, max: 24, crit_min: 12 } } }),
+    });
+    renderAt(<TargetsCard systemId={SYS_ID} />, { path: "/", url: "/" });
+    const card = await screen.findByRole("region", { name: T.title });
+    expect(within(card).getByText(T.urgentBelow(12, "°C"))).toBeInTheDocument();
+  });
+
   it("the sheet saves only what changed, and puts a metric back to the plants' range", async () => {
     const calls = mockApi({
       [`GET /api/systems/${SYS_ID}/targets`]: view(),

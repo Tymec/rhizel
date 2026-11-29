@@ -71,6 +71,10 @@ export const sensors = {
     noneRecent: "No alerts in the last 30 days.",
     since: (when: string) => `since ${when}`,
     lasted: (day: string, how: string) => `${day} · ${how}`,
+    /** How long a closed alert lasted. */
+    lastedMin: (n: number) => `${n} min`,
+    lastedHours: (n: number) => `${n} h`,
+    lastedDays: (n: number) => `${n} days`,
     badge: (n: number) => `Alerts, ${n} to look at`,
     bell: (n: number) => (n ? `Alerts, ${n} to look at` : "Alerts"),
     allNodes: "All nodes",

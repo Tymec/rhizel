@@ -457,31 +457,6 @@
   min-width: 52px;
   text-align: center;
 }
-.topic-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.topic-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 40px;
-  padding: 0 14px;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  background: none;
-  color: var(--muted);
-  font: inherit;
-  font-size: 14px;
-  font-weight: 700;
-  cursor: pointer;
-}
-.topic-chip[aria-pressed="true"] {
-  border-color: var(--accent);
-  background: var(--soft);
-  color: var(--accent);
-}
 .sheet-buttons {
   display: grid;
   grid-auto-flow: column;

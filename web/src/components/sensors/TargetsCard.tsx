@@ -55,7 +55,9 @@ export function TargetsCard({ systemId }: { systemId: string }) {
                         ? T.yours
                         : t.limits.crit_max !== undefined
                           ? T.urgentAbove(t.limits.crit_max, unit)
-                          : null}
+                          : t.limits.crit_min !== undefined
+                            ? T.urgentBelow(t.limits.crit_min, unit)
+                            : null}
                   </span>
                 )}
               </span>

@@ -6,7 +6,6 @@ export const care = {
     noReminder: "no reminder",
     every: (n: number) => `every ${n} d`,
     everyLearned: (n: number) => `every ~${n} d (learned)`,
-    never: "not done yet",
     save: (_kind: string) => "Save",
     toast: (kind: string, place: string) => `${kind} · ${place}`,
     litres: "Litres",
@@ -21,7 +20,6 @@ export const care = {
     ecAfter: "EC after",
     alsoMeasured: "Measured too",
     reservoirShared: (n: number) => (n === 1 ? "Reservoir care · 1 plant" : `Reservoir care · shared by ${n} plants`),
-    ownCare: "This plant",
     /** Places card status (UI design §6.4): "Reading 1 d late", "Top up due today", "Water due in 2 d". */
     statusWords: (kind: string, daysLeft: number) =>
       daysLeft < 0
@@ -60,7 +58,6 @@ export const care = {
     skip: "Skip this time",
     badge: (n: number) => `Today, ${n} due`,
     quickLog: "Quick log",
-    pickPlace: "Where",
     dueToday: "due today",
   },
   reminders: {

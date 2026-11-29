@@ -348,7 +348,7 @@ pnpm sim online <node>
 pnpm sim wake <node>                                # pot: wake now
 pnpm sim raw <node> <topic-suffix> '<payload>'     # send anything, e.g. a broken message
 pnpm sim reset <node>                               # clear overrides
-pnpm sim run scenarios/heatwave.yaml                # timed steps of the commands above
+pnpm sim run server/src/scripts/sim/scenarios/heatwave.yaml <node>  # timed steps of the commands above
 ```
 
 `--for` expires on the server, so a fault ends even if the script is stopped. A scenario file is a list of

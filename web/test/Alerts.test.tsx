@@ -141,4 +141,12 @@ describe("sinceText", () => {
     sinceText("2026-11-28T14:20:00Z", now);
     expect(now.toISOString()).toBe("2026-11-28T15:00:00.000Z");
   });
+  it("is the clock time today, then the shared wording with the year when it isn't this one", async () => {
+    const { sinceText } = await import("../src/components/sensors/alertWords");
+    const now = new Date(2026, 10, 28, 15, 0);
+    expect(sinceText(new Date(2026, 10, 28, 9, 5).toISOString(), now)).toBe("09:05");
+    expect(sinceText(new Date(2026, 10, 27, 12, 0).toISOString(), now)).toBe("yesterday");
+    expect(sinceText(new Date(2026, 10, 25, 12, 0).toISOString(), now)).toBe("3 d ago");
+    expect(sinceText(new Date(2025, 10, 24, 12, 0).toISOString(), now)).toBe("24 Nov 2025");
+  });
 });

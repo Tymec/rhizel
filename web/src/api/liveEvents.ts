@@ -1,6 +1,6 @@
 import type { LiveEvent } from "@rhizel/shared";
 import type { QueryClient } from "@tanstack/react-query";
-import { useEffect, useSyncExternalStore } from "react";
+import { useEffect } from "react";
 
 /** Waits between reconnects (design §5, builder's numbers); a good connection starts the list again. */
 export const RETRY_MS = [1000, 2000, 5000, 10_000, 30_000] as const;
@@ -10,26 +10,13 @@ const POLL_MS = 5000;
 /** The node list (battery, last seen) needn't follow every value. */
 const NODES_EVERY_MS = 10_000;
 
-let live = false;
-const listeners = new Set<() => void>();
-const setLive = (v: boolean) => {
-  if (live === v) return;
-  live = v;
-  for (const l of listeners) l();
-};
 /** The stream is up: pages don't need to poll. */
-export const isLive = () => live;
+let live = false;
+const setLive = (v: boolean) => {
+  live = v;
+};
 /** For `refetchInterval`: poll every 5 s only while the stream is down (design §5). */
 export const liveFallback = (): number | false => (live ? false : POLL_MS);
-export const useLiveConnected = () =>
-  useSyncExternalStore(
-    (l) => {
-      listeners.add(l);
-      return () => listeners.delete(l);
-    },
-    isLive,
-    isLive,
-  );
 
 /**
  * One EventSource on GET /api/events for the whole app. Each event invalidates the queries that show it, batched

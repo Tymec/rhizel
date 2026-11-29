@@ -1,11 +1,20 @@
-import type { LatestReading, LatestReadings, Liveness, ReadingMetric, SystemNodeCard } from "@rhizel/shared";
+import {
+  type LatestReading,
+  type LatestReadings,
+  type Liveness,
+  type ReadingMetric,
+  ROLE_METRIC,
+  type SystemNodeCard,
+} from "@rhizel/shared";
 import { sql } from "drizzle-orm";
 import type { Executor } from "../db/client.js";
 import { liveness } from "./liveness.js";
 import { nodeIntervalMs } from "./offline.js";
 
 /** Bound entities the readings card shows, by binding role (= the entity id, 03 contract change 3). */
-const READING_ROLES: Record<string, ReadingMetric> = { ph: "ph", ec: "ec", water_temp: "water_c" };
+const READING_ROLES: Record<string, ReadingMetric> = Object.fromEntries(
+  (["ph", "ec", "water_temp"] as const).map((r) => [r, ROLE_METRIC[r] as ReadingMetric]),
+);
 
 type Row = {
   node_id: string;

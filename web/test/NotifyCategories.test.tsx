@@ -18,7 +18,7 @@ const view = (deviceTopics: string[] = [...DEFAULT_TOPICS], targetTopics: string
   push: {
     public_key: "BAAA",
     devices: [
-      { id: D_ID, label: "Galaxy phone", created_at: "2026-11-20T10:00:00Z", topics: deviceTopics, status: NONE },
+      { id: D_ID, label: "Test phone", created_at: "2026-11-20T10:00:00Z", topics: deviceTopics, status: NONE },
     ],
   },
   heartbeat: {
@@ -63,7 +63,7 @@ describe("device categories", () => {
       }),
     });
     open();
-    await userEvent.click(await screen.findByRole("button", { name: /Galaxy phone/ }));
+    await userEvent.click(await screen.findByRole("button", { name: /Test phone/ }));
     const sheet = screen.getByRole("dialog");
     for (const t of TOPICS) expect(within(sheet).getByText(TOPIC_WORDS[t].line)).toBeInTheDocument();
     expect(within(sheet).getByRole("switch", { name: TOPIC_WORDS.sensor_tasks.label })).toHaveAttribute(
@@ -79,7 +79,7 @@ describe("device categories", () => {
   it("everything on leaves the rest on and fixed; the last one can't go", async () => {
     mockApi({ "GET /api/settings": settings, "GET /api/notify": view(["*"]) });
     open();
-    await userEvent.click(await screen.findByRole("button", { name: /Galaxy phone/ }));
+    await userEvent.click(await screen.findByRole("button", { name: /Test phone/ }));
     const sheet = screen.getByRole("dialog");
     expect(within(sheet).getByRole("switch", { name: T.everything })).toHaveAttribute("aria-checked", "true");
     expect(within(sheet).getByRole("switch", { name: TOPIC_WORDS.urgent.label })).toBeDisabled();
@@ -88,7 +88,7 @@ describe("device categories", () => {
   it("refuses to turn off the last category", async () => {
     mockApi({ "GET /api/settings": settings, "GET /api/notify": view(["digest"]) });
     open();
-    await userEvent.click(await screen.findByRole("button", { name: /Galaxy phone/ }));
+    await userEvent.click(await screen.findByRole("button", { name: /Test phone/ }));
     const sheet = screen.getByRole("dialog");
     await userEvent.click(within(sheet).getByRole("switch", { name: TOPIC_WORDS.digest.label }));
     expect(within(sheet).getByText(T.needOne)).toBeInTheDocument();
@@ -101,7 +101,7 @@ describe("device categories", () => {
       [`POST /api/notify/push/devices/${D_ID}/test`]: undefined,
     });
     open();
-    await userEvent.click(await screen.findByRole("button", { name: /Galaxy phone/ }));
+    await userEvent.click(await screen.findByRole("button", { name: /Test phone/ }));
     const sheet = screen.getByRole("dialog");
     await userEvent.selectOptions(within(sheet).getByLabelText(T.testWhich), "urgent");
     await userEvent.click(within(sheet).getByRole("button", { name: T.sendTest }));
@@ -119,7 +119,7 @@ describe("wide: who gets what", () => {
     });
     open();
     const table = await screen.findByRole("table", { name: T.whoGetsWhat });
-    expect(within(table).getByRole("checkbox", { name: `Galaxy phone: ${TOPIC_WORDS.urgent.label}` })).toBeChecked();
+    expect(within(table).getByRole("checkbox", { name: `Test phone: ${TOPIC_WORDS.urgent.label}` })).toBeChecked();
     expect(within(table).getByRole("checkbox", { name: `Ntfy: ${TOPIC_WORDS.urgent.label}` })).toBeDisabled();
     await userEvent.click(within(table).getByRole("checkbox", { name: `Ntfy: ${T.everything}` }));
     await waitFor(() => expect(calls.find((c) => c.method === "PATCH")?.body).toEqual({ topics: [...TOPICS] }));

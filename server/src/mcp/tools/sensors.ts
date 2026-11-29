@@ -21,7 +21,7 @@ const WRITE = { readOnlyHint: false, destructiveHint: false, openWorldHint: fals
 const MAX = 200;
 
 /** Down to at most 200 points: equal time buckets, each its average (gaps stay gaps). */
-export function thin(points: SeriesPoint[], max = MAX): SeriesPoint[] {
+function thin(points: SeriesPoint[], max = MAX): SeriesPoint[] {
   if (points.length <= max) return points;
   const t0 = points[0]![0];
   const span = points.at(-1)![0] - t0 || 1;

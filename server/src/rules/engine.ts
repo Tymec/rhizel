@@ -20,7 +20,7 @@ import { Clocks } from "./clock.js";
 import { checkHealth, type HealthState } from "./health.js";
 import { effectiveLimits } from "./targets.js";
 
-export type EngineLog = { warn(obj: object, msg: string): void; debug(obj: object, msg: string): void };
+type EngineLog = { warn(obj: object, msg: string): void; debug(obj: object, msg: string): void };
 
 /** pH and EC off target are a task's job (Task 8); the engine tells this hook what the clock confirmed. */
 /**
@@ -179,7 +179,7 @@ export class RulesEngine {
   }
 
   private async rawLevel(c: Condition, current: Level): Promise<Level> {
-    // Water level floats: true = water above the mark (03 §2), so false is the alarm.
+    // Water level floats: true = water above the mark (03 §3), so false is the alarm.
     if (c.metric === "level_critical") return c.value ? "ok" : "crit";
     if (c.metric === "level_low") return c.value ? "ok" : "warn";
     return classify(c.value, await this.limitsFor(c.systemId, c.metric), current);

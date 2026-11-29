@@ -7,7 +7,7 @@ import { alertLine, closedDay, lastedText, sinceText } from "./alertWords";
 const T = strings.alerts;
 
 /** Where an alert goes: its system, or its node. */
-export const alertHref = (a: AlertView) =>
+const alertHref = (a: AlertView) =>
   a.scope.type === "node" && a.scope.id !== "broker"
     ? `/nodes/${a.scope.id}`
     : a.scope.system_ids[0]

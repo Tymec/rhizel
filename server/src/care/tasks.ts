@@ -30,7 +30,7 @@ import { ConflictError, HttpError, NotFoundError } from "../errors.js";
 import { usesData } from "../gear/uses.js";
 import { levelWatched } from "../nodes/watch.js";
 import { settlingByScope } from "../plants/recovery.js";
-import { effectiveLimits, plantRanges } from "../rules/targets.js";
+import { effectiveLimits } from "../rules/targets.js";
 import { timezoneFor } from "../settings/service.js";
 import {
   addMaintenance,
@@ -450,15 +450,6 @@ export async function reopenTaskFor(db: Executor, maintenanceId: string): Promis
 }
 
 // ---------------------------------------------------------------------------------- reading targets
-
-/** A system's targets: the overlap of its living plants' effective profiles (07 §1a). */
-export async function systemTargets(
-  db: Executor,
-  systemId: string,
-): Promise<{ ph?: Range; ec?: Range; water_c?: Range }> {
-  const { ph, ec, water_c } = await plantRanges(db, [systemId]);
-  return { ...(ph && { ph }), ...(ec && { ec }), ...(water_c && { water_c }) };
-}
 
 const ADJUST: Partial<Record<ReadingMetric, { kind: CareKind; label: string }>> = {
   ph: { kind: "ph_adjust", label: "pH" },

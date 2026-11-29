@@ -13,7 +13,7 @@ import { scopeTarget } from "./logs.js";
 import { topUpLitres } from "./tasks.js";
 
 /** After the grower closes a sensor task (done, skip, or a hand reading), the same one waits this long (mixing). */
-export const PAUSE_MS = 30 * 60_000;
+const PAUSE_MS = 30 * 60_000;
 const DAY_MS = 86_400_000;
 const LABEL = { ph: "pH", ec: "EC" } as const;
 const KIND = { ph: "ph_adjust", ec: "ec_adjust" } as const;
@@ -69,7 +69,7 @@ async function penCloses(db: Executor, systemId: string, kind: CareKind, now: Da
  * "about 1.2 ml pH Down for 18 L": the first pH product of the right way on the shelf, at its dose per litre,
  * else the amount used last time it went into this system. Null when there's nothing to go on.
  */
-export async function phDoseText(db: Executor, systemId: string, value: number, max: number): Promise<string | null> {
+async function phDoseText(db: Executor, systemId: string, value: number, max: number): Promise<string | null> {
   const role = value > max ? "ph_down" : "ph_up";
   const [p] = await db
     .select()
@@ -187,12 +187,12 @@ export function sensorHooks(db: Db, config: Config, emit?: Emit): { onAdjust: Ad
   const onLevel: LevelHook = async ({ systemId, state, at }) => {
     if (state === "pending") return;
     if (state === "ok")
-      return close(db, systemId, "top_up", at, { metric: "level_low", value: false, via: "node" }, emit);
+      return close(db, systemId, "top_up", at, { metric: "level_low", state: "ok", via: "node" }, emit);
     const [existing] = await db.select({ id: task.id }).from(task).where(openWhere(systemId, "top_up"));
     if (existing || (await paused(db, systemId, "top_up", at))) return;
     const l = (await topUpLitres(db))({ type: "system", id: systemId });
     const text = l === null ? "Level is low" : `Level is low · about ${one(l)} L`;
-    await open(db, config, systemId, "top_up", "level", text, { metric: "level_low", value: true, via: "node" }, emit);
+    await open(db, config, systemId, "top_up", "level", text, { metric: "level_low", state: "low", via: "node" }, emit);
   };
   return { onAdjust, onLevel };
 }

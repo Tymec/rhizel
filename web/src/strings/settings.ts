@@ -12,7 +12,6 @@ export const settings = {
       moss: "Moss",
       espresso: "Espresso",
     },
-    remindersNote: "Reminders show as dots in the app. The only push message is the daily digest.",
     species: "Species",
     speciesHint: "Built-in care profiles and your own species",
     timezone: "Timezone",
@@ -30,7 +29,7 @@ export const settings = {
     },
     hints: {
       general: "Appearance, timezone",
-      notifications: "Digest, devices, services",
+      notifications: "Categories, devices, services",
       species: "Built-in list and your edits",
       assistants: "Keys for Claude Code and other assistants",
       nodes: "Sensor boards and their logins",

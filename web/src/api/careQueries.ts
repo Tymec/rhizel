@@ -86,7 +86,7 @@ export const useTargetList = (id: string, enabled = true) =>
     queryFn: () => apiFetch<SystemTargetView[]>(`/api/systems/${id}/targets`),
     enabled,
   });
-export const targetRanges = (list: SystemTargetView[]): { ph?: Range; ec?: Range; water_c?: Range } =>
+const targetRanges = (list: SystemTargetView[]): { ph?: Range; ec?: Range; water_c?: Range } =>
   Object.fromEntries(
     list
       .filter((x) => ["ph", "ec", "water_c"].includes(x.metric))

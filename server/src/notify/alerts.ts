@@ -19,7 +19,7 @@ import { getSettings } from "../settings/service.js";
 import { dispatch } from "./dispatch.js";
 
 /** Urgent alerts come back every 30 min until someone says "Got it" (design §3). */
-export const URGENT_REPEAT_MS = 30 * 60_000;
+const URGENT_REPEAT_MS = 30 * 60_000;
 /** A sensor task held by quiet hours is still worth sending the next morning only if it's this fresh. */
 const TASK_FRESH_MS = 24 * 3600_000;
 

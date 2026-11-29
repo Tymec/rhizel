@@ -13,7 +13,7 @@ import { NotFoundError } from "../errors.js";
 import { effectiveLimits } from "../rules/targets.js";
 
 const DAY = 86_400_000;
-export const RANGE_MS: Record<SeriesRange, number> = { "24h": DAY, "7d": 7 * DAY, "30d": 30 * DAY, "1y": 365 * DAY };
+const RANGE_MS: Record<SeriesRange, number> = { "24h": DAY, "7d": 7 * DAY, "30d": 30 * DAY, "1y": 365 * DAY };
 /** Points per line (design §4). */
 const MAX_POINTS = 2000;
 /** Care that changes a value, shown as marks under the axis. */

@@ -1,6 +1,6 @@
 import { QueryClient } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { isLive, LiveConnection, liveFallback, RETRY_MS } from "../src/api/liveEvents";
+import { LiveConnection, liveFallback, RETRY_MS } from "../src/api/liveEvents";
 
 /** A stand-in for the browser's EventSource that the test drives. */
 class FakeSource {
@@ -67,14 +67,12 @@ describe("live events", () => {
 
   it("falls back to polling while down and reconnects with backoff", () => {
     const { src, live } = setup();
-    expect(isLive()).toBe(false);
     expect(liveFallback()).toBe(5000);
     src().onopen?.();
-    expect(isLive()).toBe(true);
     expect(liveFallback()).toBe(false);
     src().onerror?.();
     expect(src().closed).toBe(true);
-    expect(isLive()).toBe(false);
+    expect(liveFallback()).toBe(5000);
     expect(FakeSource.made).toBe(1);
     vi.advanceTimersByTime(RETRY_MS[0]!);
     expect(FakeSource.made).toBe(2);
@@ -88,7 +86,7 @@ describe("live events", () => {
     vi.advanceTimersByTime(RETRY_MS[0]!);
     expect(FakeSource.made).toBe(4); // a good connection resets the backoff
     live.stop();
-    expect(isLive()).toBe(false);
+    expect(liveFallback()).toBe(5000);
   });
 
   it("values refresh only the 24 h charts, and the node list at most every 10 s", () => {
