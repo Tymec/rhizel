@@ -4,7 +4,7 @@ import { useActivityGroup } from "../api/activityQueries";
 import { useSettings } from "../api/careQueries";
 import { strings } from "../strings";
 import { changeLines, entryLine, reasonText, targetPath } from "./activityWords";
-import { kindLabel } from "./care/careWords";
+import { kindLabel, shortDay } from "./care/careWords";
 
 const T = strings.activity;
 
@@ -47,7 +47,7 @@ function putBackFacts(d: Record<string, unknown>, tz?: string): string[] {
       T.keptRule(kindLabel(r.kind, r.text), r.every_days),
     ),
     ...list<Kept & { due: string; state: string }>("tasks").map((t) =>
-      T.keptTask(kindLabel(t.kind, t.text), t.due, t.state === "skipped"),
+      T.keptTask(kindLabel(t.kind, t.text), shortDay(t.due), t.state === "skipped"),
     ),
   ];
 }

@@ -125,7 +125,7 @@ describe("Activity", () => {
     let sheet = await screen.findByRole("dialog");
     expect(within(sheet).getByText(/Note, .*: “First leaves”/)).toBeInTheDocument();
     expect(within(sheet).getByText("Reminder: Mist every 7 days")).toBeInTheDocument();
-    expect(within(sheet).getByText("Skipped: Label it, due 2026-11-21")).toBeInTheDocument();
+    expect(within(sheet).getByText("Skipped: Label it, due 21 Nov")).toBeInTheDocument();
     await user.keyboard("{Escape}");
 
     await user.click(await screen.findByRole("button", { name: /· Pepper 1/ }));
