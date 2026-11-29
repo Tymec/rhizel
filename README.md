@@ -24,11 +24,11 @@ The web app is built and in daily use, and the MQTT node protocol runs end to en
 
 - **Rooms, racks & systems** — Plants organized by room and rack across DWC, Kratky, hydroculture, soil pots, and water culture, with water-risk levels and leak-test tracking.
 - **Plants & propagation** — Per-plant timelines from seed batch or cutting through stages, moves, health issues, photos, and harvests, with built-in and custom species profiles. A seed stash keeps your packets: what's left, how well each came up, and which to sow soon.
-- **Care & notifications** — Care schedules (including watering intervals learned from history) and manual pH, EC, and temperature readings that create follow-up tasks when values drift. Sends a daily digest via web push or [Apprise](https://github.com/caronc/apprise) with quiet hours, plus an optional external heartbeat check.
+- **Care & notifications** — Care schedules (including watering intervals learned from history) and manual pH, EC, and temperature readings that create follow-up tasks when values drift (node values make the same pH, EC and top-up tasks). Notifications via web push or [Apprise](https://github.com/caronc/apprise) in categories each phone and service picks: a daily digest, Urgent (ignores quiet hours), Warnings, Node health and Sensor tasks; plus an optional external heartbeat check.
 - **Offline PWA & backups** — Installable PWA that stays readable offline and queues logs, tasks, and photos until you reconnect. Automatic nightly backups (database and photos) with in-app restore.
 - **Gear & wishlist** — Equipment per room (watts, hours a day, what it serves), a shelf of nutrients and other products with roughly how much is left and what went into each system, and a wishlist of plants and seeds to get.
 - **Costs** — Purchases with receipts and splits, prices on seeds, bottles, equipment and plants, electricity from watts and hours, and a Costs page with what each plant cost and gave back.
-- **Nodes (simulated for now)** — Pair a sensor node from Settings › Nodes, attach it to a system and see its readings next to the ones you log. Developer mode adds simulated nodes and test systems until the hardware exists.
+- **Nodes (simulated for now)** — Pair a sensor node from Settings › Nodes, attach it to a system and see its readings next to the ones you log: charts from 24 h to a year, targets per system, alerts (on Today, the system and an Alerts list) and live updates without refreshing. Developer mode adds simulated nodes and test systems until the hardware exists.
 - **Assistants (`/mcp`) & activity log** — Built-in MCP server with scoped, revocable keys so an assistant (e.g. Claude Code) can check what's due, log care, create records, or attach photo files from your computer. Safety-critical and destructive actions (like leak tests or deleting records) require explicit confirmation, and every change is recorded in an append-only activity log.
 
 ## Hardware & water safety
@@ -45,8 +45,8 @@ Because the setup lives inside a home, [**06-water-safety.md**](docs/spec/06-wat
 
 ## Roadmap
 
-- **Done:** the plant app, assistants and the activity log, versioning, backups and the offline queue, the seed stash, the node protocol (with simulated nodes), the wishlist, gear and costs, the UI polish (0.4.0), and photos through the assistant (0.4.1).
-- **Next:** nodes in the app, pot nodes, the API with plugins and Home Assistant, and a 3D view: that's **v0.9.0**. **v1.0.0** comes once real ESP32 nodes and the wired safety bus work.
+- **Done:** the plant app, assistants and the activity log, versioning, backups and the offline queue, the seed stash, the node protocol (with simulated nodes), the wishlist, gear and costs, the UI polish (0.4.0), photos through the assistant (0.4.1), and sensor charts, targets and alerts.
+- **Next:** the rest of nodes in the app (adoption, calibration, status lights, the safety page), pot nodes, the API with plugins and Home Assistant, and a 3D view: that's **v0.9.0**. **v1.0.0** comes once real ESP32 nodes and the wired safety bus work.
 - **Later:** water-moving addons (auto top-off, tower, NFT, RDWC, doser, drain/refill exchanger).
 
 Every milestone, its status and the open questions: [docs/spec/05-roadmap.md](docs/spec/05-roadmap.md).
@@ -87,7 +87,7 @@ Run `pnpm lint`, `pnpm -r typecheck`, and `pnpm -r test` before committing (serv
 
 | Layer | Tools |
 |---|---|
-| **Frontend** | React, TypeScript, Vite, TanStack Query |
+| **Frontend** | React, TypeScript, Vite, TanStack Query, uPlot |
 | **Backend** | Fastify, TypeScript, Drizzle ORM, Zod, MQTT.js, `@modelcontextprotocol/sdk` |
 | **Data & deploy** | PostgreSQL 16 + TimescaleDB, distroless Node 22 Docker image, optional Apprise and Mosquitto (MQTT) |
 | **Tooling** | pnpm monorepo (`packages/shared`, `packages/protocol`, `server`, `web`), Biome, Vitest, Testcontainers, mise |
@@ -131,6 +131,7 @@ Run `pnpm lint`, `pnpm -r typecheck`, and `pnpm -r test` before committing (serv
 - [Gear](docs/design/2026-11-26-gear-design.md)
 - [Costs](docs/design/2026-11-26-costs-design.md)
 - [Photos through the assistant](docs/design/2026-11-29-assistant-photos-design.md)
+- [Sensors: charts, alerts and sensor tasks (M5a)](docs/design/2026-11-28-m5a-sensors-design.md)
 
 </details>
 

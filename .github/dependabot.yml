@@ -42,10 +42,12 @@ updates:
           - "*"
     ignore:
       # Node majors move together with engines, mise.toml and @types/node. The distroless runtime image has the
-      # major in its name (nodejs22), so Dependabot only bumps its digest.
+      # major in its name (nodejs22), so Dependabot only bumps its digest; the distro (-debian12) moves by hand too.
       - dependency-name: "node"
         update-types: ["version-update:semver-major"]
 
+  # A db or mosquitto bump here also needs server/test/image.ts and the root dev:db / dev:mqtt scripts:
+  # image-tags.test.ts fails until they match.
   - package-ecosystem: "docker-compose"
     directory: "/deploy"
     schedule:
@@ -57,6 +59,9 @@ updates:
         update-types: ["minor", "patch"]
         patterns:
           - "*"
+    ignore:
+      # Our own image, pinned by RHIZEL_TAG.
+      - dependency-name: "ghcr.io/tymec/rhizel"
 
   - package-ecosystem: "github-actions"
     directory: "/"

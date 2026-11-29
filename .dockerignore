@@ -24,3 +24,8 @@ notes
 .claude
 *.local.md
 GEMINI.md
+# Editor folders and local tool config (mise.local.toml can hold env values).
+.vscode
+.idea
+**/*.local.toml
+**/.mise.local.toml
