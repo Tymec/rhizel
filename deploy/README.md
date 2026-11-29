@@ -17,7 +17,7 @@ Fill in `.env`:
 | `POSTGRES_PASSWORD` | `openssl rand -base64 32 \| tr -d '/+='` |
 | `SESSION_SECRET` | `openssl rand -base64 48` |
 | `APP_PASSWORD_HASH` | See below. Keep the single quotes: the hash contains `$` signs. |
-| `PUBLIC_BASE_URL` | The HTTPS address you open the app at, through the proxy. |
+| `PUBLIC_BASE_URL` | The HTTPS address you open the app at, through the proxy, with no path (the app is served at `/`). Links in notifications and an assistant's photo upload links use it, so it must also be reachable from the computer the assistant runs on. |
 | `TRUST_PROXY` | `true` when a reverse proxy is in front of the app (the normal setup). |
 | `TZ` | Your timezone, e.g. `Europe/Berlin`. It is only the default; Settings can change it. |
 
@@ -77,7 +77,8 @@ whose settings changed. `docker compose restart` keeps the old environment.
 Point the proxy at the app and make sure it:
 
 - forwards `X-Forwarded-Proto` (and `X-Forwarded-For`). With `TRUST_PROXY=true` the app uses it to mark the session cookie `Secure`;
-- passes `/mcp` through like the rest, **without buffering responses**: assistants (Claude Code) talk to the built-in MCP endpoint there, and its answers can stream as server-sent events. Pass the `Authorization` and `Mcp-Session-Id` headers through unchanged. Photos an assistant attaches are uploaded to `/mcp/photos/…`, so allow request bodies up to 25 MB (the photo limit) there, as on `/api/`.
+- passes `/mcp` through like the rest, **without buffering responses**: assistants (Claude Code) talk to the built-in MCP endpoint there, and its answers can stream as server-sent events. Pass the `Authorization` and `Mcp-Session-Id` headers through unchanged;
+- allows large request bodies (nginx's default is 1 MB): a little over 25 MB (e.g. 30 MB) for photos on `/api/` and on `/mcp/photos/…` (an assistant's photo uploads), and up to `RESTORE_MAX_BYTES` (10 GiB by default) for `/api/restore`, with a long read timeout there so a big restore isn't cut off.
 
 To connect an assistant, make a key in **Settings › Assistants**; it shows the ready `claude mcp add` command with this server's address.
 

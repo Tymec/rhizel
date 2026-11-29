@@ -1,6 +1,7 @@
 # Seed stash (MH)
 
 > **Status:** Built · 2026-11-25 · milestone MH · Historical record: code and docs/spec are the source of truth.
+> Since 2026-11-29 assistants can add photos to plants, batches and systems ([Photos through the assistant](2026-11-29-assistant-photos-design.md)); packet photos stay app-only.
 
 ## Why
 
