@@ -7,7 +7,13 @@ import { careApi } from "./careHelpers.js";
 import { makeTestApp, type TestApp } from "./helpers.js";
 
 let t: TestApp;
-const { api, ok, room, tote, pot, plant, vessel } = careApi(() => t);
+const {
+  api,
+  ok,
+  room,
+  plant,
+  growing: { tote, pot, vessel },
+} = careApi(() => t);
 let roomId: string;
 beforeAll(async () => {
   t = await makeTestApp({ species: true });

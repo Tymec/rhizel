@@ -29,6 +29,10 @@ export const activity = {
     plants: (n: number) => `Added ${count(n, "plant")}`,
     movedOn: (n: number) => `Moved on ${count(n, "plant")}`,
     putBack: (name: string) => (name ? `Put ${name} back in the batch` : "Put a plant back in the batch"),
+    keptNote: (when: string, text: string) => `Note, ${when}: “${text}”`,
+    keptRule: (what: string, every: number | null) =>
+      every ? `Reminder: ${what} every ${every === 1 ? "day" : `${every} days`}` : `Reminder: ${what}`,
+    keptTask: (what: string, due: string, skipped: boolean) => `${skipped ? "Skipped" : "Done"}: ${what}, due ${due}`,
     hidden: "(hidden)",
     notPlaced: "Not placed",
     above: (metric: string, value: number, min: number, max: number) =>

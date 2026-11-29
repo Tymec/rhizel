@@ -134,8 +134,17 @@ export type ActivityEntry = {
   time: string;
   actor: { type: ActorType; id: string | null; label: string };
   action: ActivityAction;
-  /** The plant / system / room it's about; the label is the name at the time. */
-  target: { type: string; id: string; label: string } | null;
+  /**
+   * The plant / system / room it's about; the label is the name at the time. `gone`: it has been removed since,
+   * so there's nothing to open; `moved_to`: where it went instead (a plant put back in its batch: the batch).
+   */
+  target: {
+    type: string;
+    id: string;
+    label: string;
+    gone?: true;
+    moved_to?: { type: string; id: string; label: string };
+  } | null;
   /** The record made or changed (a maintenance row, journal entry, …); type = the timeline id prefix. */
   entry: { type: string; id: string } | null;
   place_id: string | null;

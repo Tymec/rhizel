@@ -477,7 +477,7 @@ export function registerConfirmedTools(server: McpServer, { db, config }: McpDep
     "undo_graduation",
     {
       title: "Undo graduation",
-      description: `Put a plant graduated too early back into its seed batch as a seedling: one more is left in the batch, its photos (and its notes' photos) move to the batch, its notes are kept in Activity, and the plant is removed (not ended). Only for a living plant from a batch with nothing but photos and notes.${NOTE}`,
+      description: `Put a plant graduated too early back into its seed batch as a seedling: one more is left in the batch, its photos (and its notes' photos) move to the batch, its notes, its own care reminders and its finished tasks are kept in Activity, and the plant is removed (not ended). Only for a living plant from a batch with nothing but photos and notes.${NOTE}`,
       inputSchema: { plant_id: z.uuid() },
       annotations: CONFIRMED,
     },
@@ -485,7 +485,7 @@ export function registerConfirmedTools(server: McpServer, { db, config }: McpDep
       async ({ plant_id }: { plant_id: string }) => {
         // Refusals (not from a batch, ended, has history) come before the form, so the grower is only asked when it can work.
         const { plant: p, batch, label } = await canUngraduate(db, plant_id);
-        return `Put ${p.name} back into its ${label} batch sown ${await dateText(batch.sownAt)}? The plant is removed; its photos move to the batch and its notes stay in Activity.`;
+        return `Put ${p.name} back into its ${label} batch sown ${await dateText(batch.sownAt)}? The plant is removed; its photos move to the batch; its notes and its own reminders stay in Activity.`;
       },
       async ({ plant_id }) => ungraduate(db, config.photoDir, plant_id, await timezoneFor(db, config)),
     ),

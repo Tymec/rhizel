@@ -3,7 +3,7 @@ import { parseLocalTime } from "@rhizel/shared";
 import { ZodError } from "zod";
 import type { Config } from "../../config.js";
 import type { Executor } from "../../db/client.js";
-import { HttpError } from "../../errors.js";
+import { GONE_MESSAGE, HttpError, isForeignKeyViolation } from "../../errors.js";
 import { timezoneFor } from "../../settings/service.js";
 
 /** A tool's answer: the data as JSON text (what every client can read). */
@@ -23,6 +23,7 @@ export async function run(fn: () => Promise<unknown>): Promise<CallToolResult> {
     return out && typeof out === "object" && "content" in out ? (out as CallToolResult) : ok(out);
   } catch (err) {
     if (err instanceof HttpError) return refuse(err.message);
+    if (isForeignKeyViolation(err)) return refuse(GONE_MESSAGE);
     if (err instanceof ZodError)
       return refuse(
         err.issues.map((i) => (i.path.length ? `${i.path.join(".")}: ${i.message}` : i.message)).join("; "),

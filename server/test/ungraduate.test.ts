@@ -2,7 +2,18 @@ import type { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { ElicitRequestSchema, type ElicitResult } from "@modelcontextprotocol/sdk/types.js";
 import { and, eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { activity, careRule, journalEntry, photo, placement, plant, plantStage, task, wish } from "../src/db/schema.js";
+import {
+  activity,
+  careRule,
+  journalEntry,
+  maintenance,
+  photo,
+  placement,
+  plant,
+  plantStage,
+  task,
+  wish,
+} from "../src/db/schema.js";
 import { careApi } from "./careHelpers.js";
 import { makeTestApp, type TestApp } from "./helpers.js";
 import { makeKey, mcpClient } from "./mcpClient.js";
@@ -207,7 +218,7 @@ describe("undo_graduation (MCP)", () => {
     const r = await callOn(await client({ action: "accept", content: { confirm: true } }), { plant_id: plants[0] });
     expect(r.isError, r.text).toBe(false);
     expect(asked.at(-1)).toBe(
-      "Put Pepper 1 back into its Pepper batch sown 1 Nov? The plant is removed; its photos move to the batch and its notes stay in Activity.",
+      "Put Pepper 1 back into its Pepper batch sown 1 Nov? The plant is removed; its photos move to the batch; its notes and its own reminders stay in Activity.",
     );
     expect(JSON.parse(r.text).batch).toMatchObject({ id: batch, graduated: 0, remaining: 5 });
     expect(await t.db.select().from(plant).where(eq(plant.id, plants[0]!))).toEqual([]);
@@ -265,5 +276,88 @@ describe("undo_graduation (MCP)", () => {
     });
     expect(res.isError).toBe(true);
     expect((res.content as { text: string }[])[0]!.text).toMatch(/^Tiny would stay in Tray, the batch's own vessel/);
+  });
+});
+
+describe("undo graduation: what it leaves behind", () => {
+  it("keeps the grower's own reminders and the finished tasks in the activity entry", async () => {
+    const { batch, plants } = await graduated();
+    const id = plants[0]!;
+    await ok(
+      "POST",
+      "/api/care/rules",
+      { scope_type: "plant", scope_id: id, kind: "custom", every_days: 7, text: "Mist" },
+      201,
+    );
+    const one = { scopeType: "plant", scopeId: id, kind: "custom", source: "one_off" } as const;
+    await t.db.insert(task).values([
+      { ...one, due: "2026-11-20", text: "Label it", state: "skipped" },
+      { ...one, due: "2026-12-01", text: "Pot up" },
+    ]);
+
+    await ok("POST", `/api/plants/${id}/ungraduate`);
+    const [entry] = await t.db
+      .select()
+      .from(activity)
+      .where(and(eq(activity.action, "batch.ungraduate"), eq(activity.targetId, batch)));
+    expect(entry!.data).toMatchObject({
+      care_rules: [{ kind: "custom", every_days: 7, text: "Mist", enabled: true }],
+      tasks: [{ kind: "custom", due: "2026-11-20", state: "skipped", text: "Label it", done_at: null }],
+    });
+  });
+
+  it("old activity about the plant opens its batch instead; about something else removed, nothing", async () => {
+    const { batch, plants } = await graduated();
+    const id = plants[0]!;
+    await ok("POST", `/api/plants/${id}/journal`, { text: "Leaves" }, 201);
+    await ok("POST", `/api/plants/${id}/ungraduate`);
+    const about = await ok("GET", `/api/activity?target_type=plant&target_id=${id}`);
+    expect(about.entries.length).toBeGreaterThan(0);
+    for (const e of about.entries) {
+      expect(e.target).toMatchObject({ id, gone: true, moved_to: { type: "batch", id: batch } });
+      expect(e.target.label).toMatch(/^Pepper/);
+    }
+
+    const loc = await ok("POST", "/api/locations", { name: "Shed" }, 201);
+    await ok("DELETE", `/api/locations/${loc.id}`, undefined, 204);
+    const shed = await ok("GET", `/api/activity?target_type=location&target_id=${loc.id}`);
+    expect(shed.entries.length).toBeGreaterThan(0);
+    for (const e of shed.entries) expect(e.target).toEqual({ type: "location", id: loc.id, label: "Shed", gone: true });
+
+    const live = await ok("GET", `/api/activity?target_type=batch&target_id=${batch}`);
+    for (const e of live.entries) expect(e.target.gone).toBeUndefined();
+  });
+
+  it("a care log saved for the plant while it's being put back is seen, so the undo is refused", async () => {
+    const { plants } = await graduated();
+    const id = plants[0]!;
+    let undo: Promise<{ statusCode: number }> | undefined;
+    await t.db.transaction(async (tx) => {
+      await tx.insert(maintenance).values({ scopeType: "plant", scopeId: id, kind: "water", time: new Date() });
+      undo = api("POST", `/api/plants/${id}/ungraduate`);
+      await new Promise((r) => setTimeout(r, 300)); // the undo waits on this write's lock
+    });
+    expect((await undo!).statusCode).toBe(409);
+    expect((await t.db.select().from(plant).where(eq(plant.id, id))).length).toBe(1);
+  });
+
+  it("a write for a plant or note that's gone fails as a foreign key violation, and the API says reload", async () => {
+    const { plants } = await graduated();
+    const id = plants[0]!;
+    const note = await ok("POST", `/api/plants/${id}/journal`, { text: "Leaves" }, 201);
+    await ok("POST", `/api/plants/${id}/ungraduate`);
+    const fk = { cause: { code: "23503" } };
+    await expect(
+      t.db.insert(maintenance).values({ scopeType: "plant", scopeId: id, kind: "water", time: new Date() }),
+    ).rejects.toMatchObject(fk);
+    await expect(addPhoto("journal", note.id)).rejects.toMatchObject(fk);
+    await expect(
+      t.db
+        .insert(task)
+        .values({ scopeType: "plant", scopeId: id, kind: "water", due: "2026-12-01", source: "one_off" }),
+    ).rejects.toMatchObject(fk);
+    // Rows for things that exist, and for other kinds of owner, are untouched by the guard.
+    const { batch } = await graduated();
+    expect(await addPhoto("batch", batch)).toBeTruthy();
   });
 });

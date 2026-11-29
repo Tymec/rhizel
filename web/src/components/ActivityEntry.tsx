@@ -1,9 +1,10 @@
-import type { ActivityEntry } from "@rhizel/shared";
+import type { ActivityEntry, CareKind } from "@rhizel/shared";
 import { Link } from "react-router";
 import { useActivityGroup } from "../api/activityQueries";
 import { useSettings } from "../api/careQueries";
 import { strings } from "../strings";
 import { changeLines, entryLine, reasonText, targetPath } from "./activityWords";
+import { kindLabel, shortDay } from "./care/careWords";
 
 const T = strings.activity;
 
@@ -29,9 +30,26 @@ function facts(e: ActivityEntry, tz?: string): string[] {
     const from = (d.from as { label?: string } | null)?.label;
     if (from) out.push(`From ${from}`);
   }
+  if (e.action === "batch.ungraduate") out.push(...putBackFacts(d, tz));
   if (typeof d.reason === "string" && d.reason) out.push(d.reason);
   if (typeof d.note === "string" && d.note) out.push(d.note);
   return out;
+}
+
+type Kept = { kind: CareKind; text?: string | null };
+
+/** What a plant put back in its batch had besides photos: its notes, its own reminders and its finished tasks. */
+function putBackFacts(d: Record<string, unknown>, tz?: string): string[] {
+  const list = <T,>(k: string) => (Array.isArray(d[k]) ? (d[k] as T[]) : []);
+  return [
+    ...list<{ time: string; text: string }>("notes").map((n) => T.keptNote(formatDateTime(n.time, tz), n.text)),
+    ...list<Kept & { every_days: number | null }>("care_rules").map((r) =>
+      T.keptRule(kindLabel(r.kind, r.text), r.every_days),
+    ),
+    ...list<Kept & { due: string; state: string }>("tasks").map((t) =>
+      T.keptTask(kindLabel(t.kind, t.text), shortDay(t.due), t.state === "skipped"),
+    ),
+  ];
 }
 
 /** One entry's details: who, why (automations), the change, what else happened with it, and a link to the thing. */
@@ -85,7 +103,7 @@ export function ActivityEntryView({ entry, onPick }: { entry: ActivityEntry; onP
       )}
       {path && entry.target && (
         <Link className="button-soft activity-open" to={path}>
-          {T.open(entry.target.label)}
+          {T.open((entry.target.gone && entry.target.moved_to?.label) || entry.target.label)}
         </Link>
       )}
     </div>

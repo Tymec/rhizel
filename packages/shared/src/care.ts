@@ -159,7 +159,7 @@ export type CareStatus = {
   due: string | null;
   state: CareState;
   /** Not reminded for now: why, and the day it resumes when that is known. */
-  paused: { reason: "settling" | "resting" | "display"; until: string | null } | null;
+  paused: { reason: "settling" | "resting" | "display" | "empty"; until: string | null } | null;
   /** A line about how to do it now ("Only when the top few cm are dry"). */
   hint: string | null;
 };

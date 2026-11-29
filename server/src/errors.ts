@@ -38,6 +38,9 @@ export function isUniqueViolation(err: unknown, constraint: string): boolean {
 }
 
 /** True when a query failed because a row it points at is gone (Postgres 23503), e.g. deleted by a racing request. */
+/** What a 23503 tells the grower: what it points at was removed by a request racing this one (a plant put back in its batch). */
+export const GONE_MESSAGE = "What this was for has just been removed. Reload and try again.";
+
 export function isForeignKeyViolation(err: unknown): boolean {
   const pg = (err instanceof DrizzleQueryError ? err.cause : err) as { code?: string };
   return pg?.code === "23503";
@@ -92,6 +95,9 @@ export function registerErrorHandling(app: FastifyInstance): void {
     }
     if (err instanceof ZodError) {
       return reply.code(400).send(body("invalid_input", "Invalid input", err.issues));
+    }
+    if (isForeignKeyViolation(err)) {
+      return reply.code(409).send(body("conflict", GONE_MESSAGE));
     }
     const status = err.statusCode ?? 500;
     if (status >= 400 && status < 500) {

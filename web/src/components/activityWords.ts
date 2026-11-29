@@ -188,7 +188,8 @@ export function changeLines(d: D): string[] {
 }
 
 /** Where a target opens in the app; null when it has no page. */
-export function targetPath(t: ActivityEntry["target"]): string | null {
+export function targetPath(target: ActivityEntry["target"]): string | null {
+  const t = target?.gone ? target.moved_to : target;
   if (!t) return null;
   const to: Record<string, string> = {
     plant: "/plants/",

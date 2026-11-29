@@ -35,6 +35,7 @@ import {
   placement,
   plant,
   plantStage,
+  seedBatch,
   site,
   species,
   system,
@@ -125,7 +126,97 @@ export async function backfillTemplateRules(db: Db): Promise<void> {
 
 // ------------------------------------------------------------------------------------------ modifiers
 
-type Pause = { reason: CareModifierKind; until: string | null };
+type Pause = { reason: CareModifierKind | "empty"; until: string | null };
+/** A system or vessel with nothing growing in it: its reminders wait, except the water-safety tray check (WS-DET-09). */
+const EMPTY: Pause = { reason: "empty", until: null };
+const pausedWhenEmpty = (kind: string) => kind !== "check_trays" && kind !== "custom";
+
+type Span = { from: Date; to: Date | null };
+/**
+ * Since when something has grown in each occupied system and vessel ("type:id"): the start of its current unbroken
+ * stretch of living plants placed there or batches sown in the vessel (a move inside it doesn't break the stretch).
+ * A scope that isn't in the map is empty. `only`: just that system or vessel (one scope's care).
+ */
+async function occupancy(tx: Executor, only?: ScopeRef): Promise<Map<string, Date>> {
+  const home =
+    only?.type === "system"
+      ? eq(site.systemId, only.id)
+      : only?.type === "vessel"
+        ? eq(placement.vesselId, only.id)
+        : undefined;
+  const [places, batches] = await Promise.all([
+    tx
+      .select({
+        systemId: site.systemId,
+        vesselId: placement.vesselId,
+        from: placement.validFrom,
+        to: placement.validTo,
+        alive: plant.status,
+      })
+      .from(placement)
+      .innerJoin(plant, eq(plant.id, placement.plantId))
+      .leftJoin(site, eq(site.id, placement.siteId))
+      .where(home),
+    // Batches are sown in vessels only.
+    only?.type === "system"
+      ? []
+      : tx
+          .select({
+            vesselId: seedBatch.vesselId,
+            sownAt: seedBatch.sownAt,
+            status: seedBatch.status,
+            doneAt: seedBatch.doneAt,
+          })
+          .from(seedBatch)
+          .where(only && eq(seedBatch.vesselId, only.id)),
+  ]);
+  const spans = new Map<string, Span[]>();
+  const add = (k: string, span: Span) => {
+    const list = spans.get(k);
+    if (list) list.push(span);
+    else spans.set(k, [span]);
+  };
+  for (const p of places) {
+    // An open placement of a plant that isn't alive doesn't count (ending a plant closes its placement).
+    if (!p.to && p.alive !== "alive") continue;
+    const k = p.systemId ? scopeKey("system", p.systemId) : p.vesselId ? scopeKey("vessel", p.vesselId) : null;
+    if (k) add(k, { from: p.from, to: p.to });
+  }
+  for (const b of batches) {
+    if (b.status === "active")
+      add(scopeKey("vessel", b.vesselId), { from: new Date(`${b.sownAt}T00:00:00Z`), to: null });
+    // Batches finished before done dates were kept have no end: left out, so at worst a stretch starts later and a
+    // reminder comes later, never early.
+    else if (b.doneAt) add(scopeKey("vessel", b.vesselId), { from: new Date(`${b.sownAt}T00:00:00Z`), to: b.doneAt });
+  }
+  const out = new Map<string, Date>();
+  for (const [k, list] of spans) {
+    const open = list.filter((x) => !x.to);
+    if (!open.length) continue;
+    let since = Math.min(...open.map((x) => x.from.getTime()));
+    // Walk back over every earlier stretch that reaches the current one: latest end first, so once one ends before
+    // the stretch starts, every one after it does too.
+    const closed = list.filter((x) => x.to).sort((a, b) => b.to!.getTime() - a.to!.getTime());
+    for (const x of closed) {
+      if (x.to!.getTime() < since) break;
+      since = Math.min(since, x.from.getTime());
+    }
+    out.set(k, new Date(since));
+  }
+  return out;
+}
+/**
+ * The grower's day a stretch began. Sowing days and acquisition days are stored as UTC midnight and already are that
+ * day; read in a timezone west of UTC they'd land a day early. Real moments (a move, a graduation) use the timezone.
+ */
+const dayOf = (tz: string, d: Date) => (d.getTime() % 86_400_000 === 0 ? d.toISOString().slice(0, 10) : todayIn(tz, d));
+/** What a system or vessel's care needs to know about what grows in it; plants have none. */
+type Occupancy = { empty: boolean; since: string | null };
+const occupancyOf = (scope: ScopeRef, occupied: Map<string, Date>, tz: string): Occupancy | undefined => {
+  if (scope.type === "plant") return undefined;
+  const since = occupied.get(scopeKey(scope.type, scope.id));
+  return { empty: !since, since: since ? dayOf(tz, since) : null };
+};
 /** How settling in, resting and display plants change one scope's care (care modifiers design §1). */
 type ScopeMods = {
   pause: Map<string, Pause>;
@@ -297,6 +388,7 @@ function careOf(
   tz: string,
   today: string,
   mods?: ScopeMods,
+  home?: Occupancy,
 ): ScopeCare {
   const kinds: CareStatus[] = rules.map((r) => {
     const days = done.get(keyOf(r.kind, r.text));
@@ -310,7 +402,9 @@ function careOf(
     let anchor = todayIn(tz, r.anchorAt);
     // Feeding counts again from the day a settling-in period ended, so it isn't overdue at once.
     if (r.kind === "fertilize" && mods?.resumed && mods.resumed > anchor) anchor = mods.resumed;
-    const paused = mods?.pause.get(r.kind) ?? null;
+    // Something new went into an empty system or vessel: its care counts from that day, not from the last time done.
+    if (home?.since && home.since > anchor) anchor = home.since;
+    const paused = mods?.pause.get(r.kind) ?? (home?.empty && pausedWhenEmpty(r.kind) ? EMPTY : null);
     let due =
       every && !paused ? dueDate({ lastDone: last, anchor, everyDays: every, snoozedUntil: r.snoozedUntil }) : null;
     // Settling in: water when the soil is dry, so watering is never shown late.
@@ -361,7 +455,8 @@ async function scopeCare(
     .where(and(eq(careRule.scopeType, scope.type), eq(careRule.scopeId, scope.id)));
   const done = (await doneByScope(tx, tz, scope)).get(scopeKey(scope.type, scope.id)) ?? new Map();
   const mods = (await careModifiers(tx, tz, now)).get(scopeKey(scope.type, scope.id));
-  return careOf(scope, rules, done, tz, today, mods);
+  const home = scope.type === "plant" ? undefined : occupancyOf(scope, await occupancy(tx, scope), tz);
+  return careOf(scope, rules, done, tz, today, mods, home);
 }
 
 /** scopeCare for many scopes in three queries (Today, summaries). Keyed "type:id". */
@@ -375,6 +470,7 @@ export async function scopeCareAll(
   const rules = await tx.select().from(careRule);
   const mods = await careModifiers(tx, tz, now);
   const done = await doneByScope(tx, tz);
+  const occupied = await occupancy(tx);
   const bySc = new Map<string, RuleRow[]>();
   for (const r of rules) {
     const k = scopeKey(r.scopeType, r.scopeId);
@@ -390,6 +486,7 @@ export async function scopeCareAll(
         tz,
         today,
         mods.get(scopeKey(s.type, s.id)),
+        occupancyOf(s, occupied, tz),
       ),
     ]),
   );

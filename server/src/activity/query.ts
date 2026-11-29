@@ -9,7 +9,7 @@ import type {
 import { and, count, desc, eq, inArray, type SQL, sql } from "drizzle-orm";
 import type { Config } from "../config.js";
 import { type Executor, isUuid } from "../db/client.js";
-import { activity } from "../db/schema.js";
+import { activity, location, plant, seedBatch, species, system, vessel } from "../db/schema.js";
 import { HttpError } from "../errors.js";
 import { timezoneFor } from "../settings/service.js";
 
@@ -83,10 +83,59 @@ export async function listActivity(db: Executor, config: Config, q: ActivityQuer
     groups[key][c.action as ActivityAction] = c.n;
   }
   return {
-    entries: page.map((r) => toEntry(r.row)),
+    entries: await withLiveTargets(
+      db,
+      page.map((r) => toEntry(r.row)),
+    ),
     next: rows.length > q.limit && last ? encode(last.cursor, last.row.id) : null,
     groups,
   };
+}
+
+/** The tables behind the targets the app can open (`targetPath` on the web). */
+const OPENABLE = { plant, system, location, vessel, batch: seedBatch, species } as const;
+
+/**
+ * Targets removed since get `gone`, so the app doesn't open a missing page. A plant put back in its batch
+ * (`batch.ungraduate`) points at that batch instead, when the batch is still there.
+ */
+export async function withLiveTargets(db: Executor, entries: ActivityEntry[]): Promise<ActivityEntry[]> {
+  const live = new Set<string>();
+  for (const [type, table] of Object.entries(OPENABLE)) {
+    const ids = [
+      ...new Set(
+        entries
+          .filter((e) => e.target?.type === type && (type === "species" || isUuid(e.target.id)))
+          .map((e) => e.target!.id),
+      ),
+    ];
+    if (!ids.length) continue;
+    const found = await db.select({ id: table.id }).from(table).where(inArray(table.id, ids));
+    for (const f of found) live.add(`${type}:${f.id}`);
+  }
+  const isGone = (t: NonNullable<ActivityEntry["target"]>) => t.type in OPENABLE && !live.has(`${t.type}:${t.id}`);
+  const gonePlants = [
+    ...new Set(entries.flatMap((e) => (e.target?.type === "plant" && isGone(e.target) ? [e.target.id] : []))),
+  ];
+  const backIn = new Map<string, { id: string; label: string }>();
+  if (gonePlants.length) {
+    const rows = await db
+      .select({
+        plantId: sql<string>`${activity.data}->'plant'->>'id'`,
+        id: activity.targetId,
+        label: activity.targetLabel,
+      })
+      .from(activity)
+      .innerJoin(seedBatch, sql`${seedBatch.id}::text = ${activity.targetId}`)
+      .where(and(eq(activity.action, "batch.ungraduate"), inArray(sql`${activity.data}->'plant'->>'id'`, gonePlants)));
+    for (const r of rows) if (r.id) backIn.set(r.plantId, { id: r.id, label: r.label ?? "" });
+  }
+  return entries.map((e) => {
+    if (!e.target || !isGone(e.target)) return e;
+    const batch = e.target.type === "plant" ? backIn.get(e.target.id) : undefined;
+    const moved = batch && { moved_to: { type: "batch", id: batch.id, label: batch.label } };
+    return { ...e, target: { ...e.target, gone: true, ...moved } };
+  });
 }
 
 /**

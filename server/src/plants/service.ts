@@ -313,7 +313,8 @@ async function place(tx: Tx, plantId: string, target: PlacementTarget, at: Date)
 
 // ------------------------------------------------------------------------------------ commands
 
-export type CreateCtx = { today: string };
+/** `placedAt`: when the plant went into its target, if not on the day it was acquired (a graduating seedling moves today). */
+export type CreateCtx = { today: string; placedAt?: Date };
 
 const homeOf = (p: PlantPlacement | null) =>
   !p ? null : p.type === "site" ? { system_id: p.system_id } : { vessel_id: p.vessel_id };
@@ -355,7 +356,7 @@ export async function createPlant(tx: Tx, input: PlantInput, ctx: CreateCtx): Pr
     .returning({ id: plant.id });
   const id = row!.id;
   await tx.insert(plantStage).values({ plantId: id, stage: startingStage(sp, input.origin, input.stage), time: start });
-  if (input.target) await place(tx, id, input.target, start);
+  if (input.target) await place(tx, id, input.target, ctx.placedAt ?? start);
   if (input.notes?.trim()) await tx.insert(journalEntry).values({ plantId: id, time: start, text: input.notes.trim() });
   await record(tx, {
     action: "plant.create",

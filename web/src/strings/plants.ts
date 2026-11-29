@@ -61,6 +61,7 @@ export const plants = {
       date ? `Paused while it settles in · resumes ${date}` : "Paused while it settles in",
     pausedResting: "Paused while it rests",
     pausedDisplay: "Not needed for a display plant",
+    pausedEmpty: "Paused while nothing grows here",
     dormantNote: "Less water, no feeding until it leaves this stage.",
     taskBadge: (plant: string, day: number, days: number) => `${plant} settling in · ${day}/${days}`,
   },
@@ -132,7 +133,7 @@ export const plants = {
     endSave: "End plant",
     putBack: "Put back in batch",
     putBackHint: (name: string, species: string) =>
-      `${name} goes back into its ${species} batch as a seedling, so one more is left there. Its photos move to the batch and its notes stay in Activity. The plant is removed, not ended.`,
+      `${name} goes back into its ${species} batch as a seedling, so one more is left there. Its photos move to the batch; its notes and its own reminders stay in Activity. The plant is removed, not ended.`,
     moveTitle: "Move",
     moveTitleOf: (name: string) => `Move ${name}`,
     nowIn: (place: string) => `Now in ${place}`,

@@ -66,7 +66,9 @@ async function seedEverything() {
   const issue = await post(`/api/plants/${mother.id}/health-issues`, { kind: "pest", name: "Aphids", severity: "low" });
   await post(`/api/plants/${mother.id}/health-issues/${issue.id}/treatments`, { what: "Neem oil" });
   await post(`/api/plants/${mother.id}/health-scores`, { score: 4 });
-  await post(`/api/plants/${child.id}/journal`, { text: "Rooting" });
+  const note = await post(`/api/plants/${child.id}/journal`, { text: "Rooting" });
+  // A note's photo: restored after its note (the plant reference guard checks the note is there).
+  await addPhoto(src, note.id, "rooting", "journal");
   const gone = await post(`/api/plants/${child.id}/journal`, { text: "Oops" });
   await a.ok("DELETE", `/api/plants/${child.id}/journal/${gone.id}`, undefined, 204);
   await post("/api/maintenance", { scope_type: "system", scope_id: sys.id, kind: "top_up", data: { litres: 1.5 } });

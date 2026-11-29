@@ -3,6 +3,7 @@ import { DrizzleQueryError } from "drizzle-orm";
 import Fastify from "fastify";
 import { describe, expect, it } from "vitest";
 import { registerErrorHandling } from "../src/errors.js";
+import { run } from "../src/mcp/tools/result.js";
 
 describe("500 handler", () => {
   it("logs the failed query but never its parameters", async () => {
@@ -28,5 +29,33 @@ describe("500 handler", () => {
     expect(log).toContain('insert into \\"access_key\\"');
     expect(log).toContain("23505");
     expect(log).not.toContain("s3cret-hash-value");
+  });
+});
+
+describe("foreign key violations", () => {
+  it("are a 409 asking to reload, not a 500", async () => {
+    const app = Fastify();
+    registerErrorHandling(app);
+    const cause = Object.assign(new Error("photo points at a plant that is gone"), { code: "23503" });
+    app.get("/gone", async () => {
+      throw new DrizzleQueryError('insert into "photo" ("owner_id") values ($1)', ["x"], cause);
+    });
+    const res = await app.inject({ method: "GET", url: "/gone" });
+    await app.close();
+    expect(res.statusCode).toBe(409);
+    expect(res.json()).toEqual({
+      error: { code: "conflict", message: "What this was for has just been removed. Reload and try again." },
+    });
+  });
+
+  it("are a readable refusal for an assistant", async () => {
+    const cause = Object.assign(new Error("task points at a plant that is gone"), { code: "23503" });
+    const out = await run(async () => {
+      throw new DrizzleQueryError('insert into "task" ("scope_id") values ($1)', ["x"], cause);
+    });
+    expect(out).toEqual({
+      isError: true,
+      content: [{ type: "text", text: "What this was for has just been removed. Reload and try again." }],
+    });
   });
 });
