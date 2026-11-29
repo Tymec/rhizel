@@ -4,7 +4,8 @@
 
 The contract changes below were applied to [03](../spec/03-mqtt-protocol.md); 03 and `packages/protocol` are the
 source of truth. As built: the server's status is plain `online` / `offline` (no `ServerStatusSchema`), the
-compose file pins `eclipse-mosquitto:2.1.x`, and the registry lives in `server/src/nodes/`.
+compose file pins `eclipse-mosquitto:2.1.x`, and the registry lives in `server/src/nodes/`. Charts, alerts and
+live push (listed below as later) came with M5a: see the [M5a design](2026-11-28-m5a-sensors-design.md).
 
 ## Why
 

@@ -98,7 +98,7 @@ No bottom hole is needed. A **siphon** pulls the water up through the lid's 25 m
 2. **pH:** buffer 6.86 (or 7.00) first, then 4.01. Rinse between them.
 3. **EC:** 1.413 mS/cm standard at ~25 °C.
 4. Store pH probes **wet, in KCl storage solution**. Never in distilled water, never dry.
-5. Node probes: the calibration wizard in the app (M5) records the date and the slope, and reminds you after 21 days. Until then, log a **Calibrate probes** care entry.
+5. Node probes: the calibration wizard in the app (M5b) records the date and the slope, and reminds you after 21 days. Until then, log a **Calibrate probes** care entry.
 
 ## Air system
 - Air stones clog with biofilm and minerals, so the bubbles get smaller and the boil weaker. Soak them in HOCl or diluted citric acid, or replace them (cheap).
@@ -108,7 +108,7 @@ No bottom hole is needed. A **siphon** pulls the water up through the lid's 25 m
 ## Troubleshooting
 | Symptom | Likely cause | Fix |
 |---|---|---|
-| **Brown, slimy, smelly roots** | Root rot (*Pythium*): warm water (> 22–24 °C), low oxygen, light leaks | Full change, HOCl, more air, cool the water (frozen PET bottles in the reservoir), find the light leaks. Trim dead roots with clean scissors. |
+| **Brown, slimy, smelly roots** | Root rot (*Pythium*): warm water (> 22–24 °C; the app warns above 24 °C and below 15 °C, Urgent above 26 °C), low oxygen, light leaks | Full change, HOCl, more air, cool the water (frozen PET bottles in the reservoir), find the light leaks. Trim dead roots with clean scissors. |
 | Roots tea-coloured but firm, no smell | Staining from nutrients or tannins | Harmless |
 | Green film in the water or on the walls | Light reaching the water | Light-proof the container and lid, and cover the net-pot tops with pebbles |
 | pH climbs fast | Small reservoir vs. a big plant, or root rot starting | Check the roots. Top up more often. Think about a bigger reservoir. |

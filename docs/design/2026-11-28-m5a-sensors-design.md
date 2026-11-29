@@ -1,7 +1,9 @@
 # Nodes in the app, part 1: charts, alerts and sensor tasks (M5a)
 
 > **Status:** Built · 2026-11-28 · milestone M5, first part (M5a) · built and tested on simulated nodes ·
-> mockups: phone + PC boards for Today, the system page, the chart, targets, alerts and notification categories.
+> mockups: phone + PC boards for Today, the system page, the chart, targets, alerts and notification categories ·
+> Historical record: code and docs/spec are the source of truth. As built: see [As built](#as-built) at the end
+> (later rulings and details the sections below don't have).
 
 M5 ([roadmap](../spec/05-roadmap.md)) is split in three, built in this order:
 
@@ -32,7 +34,7 @@ hand-logged readings already make it (sensor tasks).
 
 **Non-goals (M5b, M5c, MG or later)**
 - Calibration and the `uncalibrated` / `calibration_due` / `probe_slope_low` / `pen_mismatch` alerts. A value
-  with `q=uncalibrated` is shown as such on charts and never opens an alert or a task.
+  with `q=uncalibrated` (or any quality other than `ok`) is a gap on the chart and never opens an alert or a task.
 - Status lights, node-side quiet hours, `attention_ack`, the adoption wizard, `config_out_of_sync`.
 - Leaks, the safety bus, `SAFE_HOLD`, the safety page, the monthly test (WS-ALR-01/03/04, WS-VER-02).
 - Pot-node care (water when dry, the float presets, "just watered"): MG.
@@ -102,9 +104,10 @@ condition opens one or the other, never both, so the grower sees one thing:
 | pH / EC outside a critical band the grower set | alert `out_of_range` | critical | Urgent | back inside the band |
 | Water warmer than 24 °C (or the grower's max) | alert `out_of_range` | warning | Warnings | back under, with hysteresis |
 | Water warmer than 26 °C (or the grower's critical) | the same alert, raised | critical | Urgent | back under |
-| Air °C / humidity outside the target | alert `out_of_range` | warning | Warnings | back in range |
-| `level_low` true | task `top_up` (litres suggested as today) | — | Sensor tasks | `level_low` false |
-| `level_critical` true | alert `level_critical` | critical | Urgent | false again |
+| Water colder than 15 °C (or the grower's min) | alert `out_of_range` | warning | Warnings | back over, with hysteresis |
+| Air °C / humidity outside the grower's own target | alert `out_of_range` | warning | Warnings | back in range |
+| `level_low` false (water below the mark) for 10 min | task `top_up` (litres suggested as today) | — | Sensor tasks | `level_low` true again |
+| `level_critical` false (water below the mark) | alert `level_critical` | critical | Urgent | true again for 2 min |
 | Node offline: mains > 5 min, battery 2 × `report_s` + 5 min | alert `node_offline` | warning | Node health | the node is heard from |
 | Battery ≤ 20 % | alert `battery_low` | warning | Node health | ≥ 25 % |
 | A bound sensor silent for 3 × its interval (node still online) | alert `stale_entity` | warning | Node health | a value arrives |
@@ -113,8 +116,8 @@ condition opens one or the other, never both, so the grower sees one thing:
 - **One alert per scope, kind and metric** at a time; a warning that turns critical is raised in place (and
   notified again), and it lowers in place too. While `broker_down` is open, `node_offline` and `stale_entity`
   don't open, and nodes get a fresh 5-minute grace after the broker comes back and after a server start.
-- **Sensor tasks** reuse `task` with `source = 'reading'` and the existing open/update/close code
-  (`checkReadingTargets`), fed by the newest of the node and hand-logged values. The task text gains the dose
+- **Sensor tasks** reuse `task` with `source = 'reading'` and the limits of hand readings (`effectiveLimits`);
+  node values open, update and close them in `care/sensorTasks.ts`, hand readings still in `checkReadingTargets`. The task text gains the dose
   when the system has the product on its shelf (`gear/dose.ts`): "pH 6.6 · target 5.8–6.3 · about 1.2 ml pH-down
   for 18 L". **After a sensor task is done**, the same metric doesn't open a new task for 30 minutes (mixing time),
   then opens one if it's still out. Done, snooze and skip work as on any task.
@@ -165,7 +168,7 @@ The existing per-destination topics grow from `digest` and `alert` to:
 
 ### 4. Charts
 
-- **Where:** tapping a value on a system's readings card, node card or node page opens its chart: a sheet on the
+- **Where:** tapping pH, EC or water °C on a system's readings card, or any value on a node page, opens its chart: a sheet on the
   phone, a panel next to the readings on a PC. Range chips **24 h · 7 d · 30 d · 1 y**, the target range shaded
   behind the line, the alert limits as thin lines, hand-logged readings as dots, care that changes the value
   (pH adjust, nutrients, top-up, reservoir change) as small marks under the axis, and gaps where the node was
@@ -210,8 +213,9 @@ to the plants' range). Notification categories stay app-only (settings).
 
 ### 9. Simulator and tests
 
-- New scenarios in `server/src/scripts/sim/scenarios/`: a pH that drifts out and is fixed, water warming to
-  27 °C, a node that goes offline and comes back, a level sensor that trips, a broker outage.
+- New scenarios in `server/src/scripts/sim/scenarios/`: a pH that drifts out and is fixed (`ph-drift`) and a level
+  sensor that trips (`level-trip`). Water warming to 27 °C and a node that goes offline and comes back reuse M2's
+  `heatwave` and `node-offline`. A broker outage can't be simulated; tests cover it.
 - Tests cover hysteresis and the "out for" clocks on a fake clock, warn → critical → warn → closed, the 30-minute
   pause after a sensor task, quiet-hours holding, `broker_down` suppressing `node_offline`, test-system fencing,
   the SSE stream (auth, heartbeat, coalescing) and the topic migration on a copy of a populated database.
@@ -227,3 +231,38 @@ to the plants' range). Notification categories stay app-only (settings).
 - How the in-memory "out since" clocks are keyed and pruned.
 - SSE reconnect backoff numbers.
 - The exact message wording, within the plain style above.
+
+## As built
+
+Later rulings and details, checked against the code at merge (code and docs/spec stay the source of truth).
+
+- **Tables:** besides the columns above, `target.updated_at`, `alert.held_at` and `alert.urgent_sent`. The
+  migration also adds `task.closed_by` (`grower` / `reading` / `sensor`), a `held` state on `notify_log`, the
+  partial unique index `alert_open_uq` (one open alert per scope, kind and metric) and the new `topics` defaults.
+- **Floats:** `level_low` has to read false for 10 min before the top-up opens; `level_critical` opens at once and
+  clears after 2 min back above the mark.
+- **Hysteresis with one limit** (an air °C max alone, say): 5 % of the limit's own value.
+- **Air °C and humidity** (owner, at review): the plants' range only draws the chart band; only the grower's own
+  limits raise alerts. A narrow houseplant range (50–60 %) would keep a warning open for months in a heated room.
+  Water and chemistry stay as above.
+- **Offline is one rule** (`server/src/nodes/offline.ts`): the Node offline alert, the node's status dot and
+  whether a node still watches the water level all use it, so the timed top-up comes back when the alert opens.
+- **`stale_entity`:** 3 × the node's interval (60 s on mains, `report_s` on battery), not a per-sensor rate; only
+  numeric sensors, so floats never go stale. Configurable sensor rates (M5b) will need a per-entity interval.
+- **The 30-minute pause** after a sensor task starts on Done, a hand reading, and Skip; Snooze doesn't start it.
+- **The dose:** the first non-archived `ph_down` / `ph_up` product on the shelf by name; its `dose_per_l` × the
+  litres, else the last amount used on this system. Only pH gets a dose.
+- **Digest:** lists open, unacknowledged, non-test alerts. A held Sensor tasks notice goes out after quiet hours
+  only if the task is still open and under 24 h old.
+- **Back to normal** is sent when an alert closes if Urgent was ever sent for it, even after it came down to a
+  warning. Titles: "Urgent", "Needs a look", "Back to normal".
+- **Tests per category:** one test button with a category picker; a **Who gets what** grid on the Notifications
+  page shows every phone and service against every category.
+- **Urgent** repeats every 30 min until Got it. Leak-class alerts repeating every 5 min (WS-ALR-01) come with M5c.
+- **Level sensors and WS-VER-01b:** M5a's level alerts and tasks are notifications only; the sensor-trigger
+  checklist gates interlocks and safety claims, which come with M5c.
+- **SSE:** alert events are `opened` / `raised` / `lowered` / `closed` / `acked`; the stream sends `retry: 3000`
+  and drops a client more than 1 MB behind. The app backs off 1 – 2 – 5 – 10 – 30 s and polls every 5 s meanwhile.
+- **Today:** the alerts section is headed "Needs a look".
+- **Chart marks** include `change_water`. Binary sensors draw as a step band only on node-entity charts.
+- **Backup failed** moved from the old `alert` topic to Warnings, so quiet hours hold it.
