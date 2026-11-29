@@ -57,6 +57,15 @@ declare module "fastify" {
 
 const SESSION_MAX_AGE_S = 30 * 24 * 60 * 60;
 
+/** The URL as logged: an add_photo upload link's token is a credential, so it's cut. */
+export const logUrl = (url: string) => url.replace(/^\/mcp\/photos\/[^/?#]+/, "/mcp/photos/…");
+const logRequest = (req: { method: string; url: string; host?: string; ip?: string }) => ({
+  method: req.method,
+  url: logUrl(req.url),
+  host: req.host,
+  remoteAddress: req.ip,
+});
+
 /** 32-byte libsodium key derived from SESSION_SECRET. */
 const sessionKey = (secret: string) => Buffer.from(hkdfSync("sha256", secret, "rhizel", "session-cookie", 32));
 
@@ -67,7 +76,8 @@ export async function buildApp(config: Config, deps: AppDeps): Promise<FastifyIn
     // Trust exactly one hop, the proxy itself (deploy/README: it is the only way in). req.ip is then the
     // address the proxy appended to X-Forwarded-For, never one the client made up (the login limit keys on it).
     trustProxy: config.trustProxy ? (_addr: string, hop: number) => hop === 0 : false,
-    logger: deps.logger ?? false,
+    // The request log keeps the method and path, never a one-time photo upload token.
+    logger: deps.logger ? { serializers: { req: logRequest } } : false,
   }).withTypeProvider<ZodTypeProvider>();
   app.setValidatorCompiler(validatorCompiler);
   app.setSerializerCompiler(serializerCompiler);

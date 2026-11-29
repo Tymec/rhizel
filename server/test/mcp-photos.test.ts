@@ -2,11 +2,14 @@ import { execFile } from "node:child_process";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { PassThrough } from "node:stream";
 import { promisify } from "node:util";
 import type { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import type { Photo } from "@rhizel/shared";
 import exifReader from "exif-reader";
 import sharp from "sharp";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { logUrl } from "../src/app.js";
 import { activity, photo } from "../src/db/schema.js";
 import { createPhotoTickets } from "../src/mcp/photoTickets.js";
 import { shellQuote } from "../src/mcp/tools/photos.js";
@@ -48,7 +51,7 @@ const link = async (args: Record<string, unknown>, client = c) => {
   if (r.isError) throw new Error(r.text);
   return r.json as { upload_url: string; command: string; expires_at: string; owner: { type: string; id: string } };
 };
-/** The tool's command, pointed at the test server instead of PUBLIC_BASE_URL. */
+/** The tool's command, pointed at the test server instead of PUBLIC_BASE_URL. Runs real curl (7.76+ for --fail-with-body). */
 const local = (s: string) => s.replace("https://hydro.example.test", origin);
 async function runCommand(command: string) {
   try {
@@ -114,10 +117,20 @@ describe("add_photo", () => {
       ["photo.add", "assistant", key.id, "Claude Code"],
     ]);
 
-    // One photo per link.
+    // One photo per link: running it again (say the answer got lost) gives back the same photo, not a second one.
     const again = await runCommand(l.command);
-    expect(again.code).not.toBe(0);
-    expect(again.out).toContain("isn't valid any more");
+    expect(again.code, again.out).toBe(0);
+    expect(JSON.parse(again.out).id).toBe(p.id);
+    expect((await t.db.select().from(photo)).filter((x) => x.ownerId === plantId)).toHaveLength(1);
+  });
+
+  it("quotes any file name: double quotes, backslashes, non-ASCII, spaces at the ends", async () => {
+    const plantId = await newPlant();
+    for (const name of [' "quoted" \\ back.jpg', "Bazylia źdźbło 🌿.jpg", "-dash.jpg", "a,b;type=text.jpg"]) {
+      const path = await photoFile(name);
+      const r = await runCommand((await link({ path, plant_id: plantId })).command);
+      expect(r.code, `${name}: ${r.out}`).toBe(0);
+    }
   });
 
   it("attaches to a seed batch and a system", async () => {
@@ -170,6 +183,8 @@ describe("add_photo", () => {
     expect((await call(c, { path: "/tmp/a.jpg" })).text).toBe("Give exactly one of plant_id, batch_id or system_id");
     expect((await call(c, { path: "/tmp/a.jpg", plant_id: plantId, system_id: system.id })).isError).toBe(true);
     expect((await call(c, { path: "~/a.jpg", plant_id: plantId })).text).toMatch(/full path/);
+    expect((await call(c, { path: "photos/a.jpg", plant_id: plantId })).text).toMatch(/full path/);
+    expect((await call(c, { path: "C:\\Users\\a.jpg", plant_id: plantId })).text).toMatch(/full path/);
     expect((await call(c, { path: "/tmp/a.jpg", plant_id: crypto.randomUUID() })).text).toBe("No such plant");
   });
 
@@ -187,6 +202,76 @@ describe("add_photo", () => {
     await c2.close().catch(() => {});
   });
 
+  it("refuses an upload that isn't one photo file, and keeps the link", async () => {
+    const l = await link({ path: "/tmp/x.jpg", plant_id: await newPlant() });
+    const url = new URL(l.upload_url).pathname;
+    const notMultipart = await t.app.inject({ method: "POST", url, payload: { a: 1 } });
+    expect(notMultipart.statusCode).toBe(400);
+    const noFile = await t.app.inject({ method: "POST", url, ...form([]) });
+    expect(noFile.statusCode).toBe(400);
+    expect(noFile.json().error.message).toBe("Choose a photo");
+    const extra = await t.app.inject({
+      method: "POST",
+      url,
+      ...form([field("caption", "x"), filePart(await gpsJpeg())]),
+    });
+    expect(extra.statusCode).toBe(400);
+    expect(extra.json().error.message).toMatch(/Only the file/);
+    const big = await t.app.inject({
+      method: "POST",
+      url,
+      ...form([filePart(Buffer.alloc(25 * 1024 * 1024 + 10, 1))]),
+    });
+    expect(big.statusCode).toBe(400);
+    expect(big.json().error.message).toBe("Photos can be at most 25 MB");
+    const okRes = await t.app.inject({ method: "POST", url, ...form([filePart(await gpsJpeg())]) });
+    expect(okRes.statusCode, okRes.body).toBe(201);
+  });
+
+  it("refuses when the owner is gone by the time the file comes", async () => {
+    // Plants, batches and systems are ended or retired, not deleted, so this is a ticket for a missing owner.
+    const { token } = t.app.photoTickets.issue({
+      keyId: key.id,
+      keyName: key.name,
+      owner_type: "plant",
+      owner_id: crypto.randomUUID(),
+    });
+    const res = await t.app.inject({
+      method: "POST",
+      url: `/mcp/photos/${token}`,
+      ...form([filePart(await gpsJpeg())]),
+    });
+    expect(res.statusCode).toBe(400);
+    expect(res.json().error.message).toBe("That photo's owner doesn't exist");
+  });
+
+  it("while an upload is running, another on the same link is told to wait; revoking stops the running one", async () => {
+    const k2 = await makeKey(t, "Revoked mid-upload");
+    const c2 = await mcpClient(t, k2.token);
+    const plantId = await newPlant();
+    const l = await link({ path: "/tmp/x.jpg", plant_id: plantId }, c2);
+    const url = new URL(l.upload_url).pathname;
+    const { payload, headers } = form([filePart(await gpsJpeg())]);
+    const body = new PassThrough();
+    const running = t.app.inject({ method: "POST", url, headers, payload: body });
+    body.write(payload.subarray(0, 200));
+    // Once the first upload holds the link, a second one gets 409.
+    let second = await t.app.inject({ method: "POST", url, ...form([filePart(await gpsJpeg())]) });
+    for (let i = 0; i < 50 && second.statusCode !== 409; i++) {
+      await new Promise((r) => setTimeout(r, 20));
+      second = await t.app.inject({ method: "POST", url, ...form([filePart(await gpsJpeg())]) });
+    }
+    expect(second.statusCode, second.body).toBe(409);
+    expect(second.json().error.message).toMatch(/still uploading/);
+
+    await ok("POST", `/api/keys/${k2.id}/revoke`);
+    body.end(payload.subarray(200));
+    const res = await running;
+    expect(res.statusCode, res.body).toBe(404);
+    expect((await t.db.select().from(photo)).filter((x) => x.ownerId === plantId)).toEqual([]);
+    await c2.close().catch(() => {});
+  });
+
   it("refuses a foreign Origin", async () => {
     const l = await link({ path: "/tmp/x.jpg", plant_id: await newPlant() });
     const res = await t.app.inject({
@@ -198,37 +283,66 @@ describe("add_photo", () => {
   });
 });
 
+const boundary = "----mcpphotos";
+const field = (name: string, v: string) =>
+  Buffer.from(`--${boundary}\r\nContent-Disposition: form-data; name="${name}"\r\n\r\n${v}\r\n`);
+const filePart = (data: Buffer) =>
+  Buffer.concat([
+    Buffer.from(
+      `--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="p.jpg"\r\nContent-Type: image/jpeg\r\n\r\n`,
+    ),
+    data,
+    Buffer.from("\r\n"),
+  ]);
+/** A multipart body by hand, as curl -F sends it. */
+const form = (parts: Buffer[]) => ({
+  payload: Buffer.concat([...parts, Buffer.from(`--${boundary}--\r\n`)]),
+  headers: { "content-type": `multipart/form-data; boundary=${boundary}` },
+});
+
 describe("photo tickets", () => {
   const ticket = { keyId: "k", keyName: "K", owner_type: "plant" as const, owner_id: "p" };
 
-  it("expire, are taken by one upload at a time and cap the count", () => {
+  const stored = { id: "photo-1" } as Photo;
+
+  it("expire, are taken by one upload at a time, keep their photo once used and cap the count", () => {
     let now = 0;
     const s = createPhotoTickets({ ttlMs: 1000, max: 2, now: () => now });
     const a = s.issue(ticket).token;
-    expect(s.take(a)).toMatchObject(ticket);
-    expect(s.take(a)).toBeUndefined(); // busy
+    expect(s.take(a)).toEqual({ state: "ok", ticket });
+    expect(s.take(a)).toEqual({ state: "busy" });
     s.giveBack(a);
-    expect(s.take(a)).toBeDefined();
-    s.finish(a);
-    expect(s.take(a)).toBeUndefined();
+    expect(s.take(a).state).toBe("ok");
+    expect(s.live(a)).toBe(true);
+    s.finish(a, stored);
+    expect(s.take(a)).toEqual({ state: "done", photo: stored });
 
     const b = s.issue(ticket).token;
     now = 1000;
-    expect(s.take(b)).toBeUndefined();
+    expect(s.take(b)).toEqual({ state: "gone" });
+    expect(s.live(b)).toBe(false);
 
     const x = s.issue(ticket).token;
     s.issue(ticket);
     s.issue(ticket);
-    expect(s.take(x)).toBeUndefined(); // the oldest went
+    expect(s.take(x)).toEqual({ state: "gone" }); // the oldest went
   });
 
-  it("revoking a key drops only its tickets", () => {
+  it("revoking a key drops only its tickets, also one in use", () => {
     const s = createPhotoTickets();
     const mine = s.issue(ticket).token;
     const other = s.issue({ ...ticket, keyId: "o" }).token;
+    expect(s.take(mine).state).toBe("ok");
     s.dropForKey("k");
-    expect(s.take(mine)).toBeUndefined();
-    expect(s.take(other)).toBeDefined();
+    expect(s.live(mine)).toBe(false);
+    expect(s.take(mine)).toEqual({ state: "gone" });
+    expect(s.take(other).state).toBe("ok");
+  });
+
+  it("the request log never holds an upload token", () => {
+    expect(logUrl("/mcp/photos/abc_DEF-123")).toBe("/mcp/photos/…");
+    expect(logUrl("/mcp/photos/abc?x=1")).toBe("/mcp/photos/…?x=1");
+    expect(logUrl("/api/photos")).toBe("/api/photos");
   });
 
   it("quotes for the shell", () => {

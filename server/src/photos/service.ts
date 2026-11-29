@@ -86,7 +86,7 @@ export async function storePhoto(
   { owner_type, owner_id, caption, taken_at }: PhotoInput,
   written: string[] = [],
 ): Promise<Photo> {
-  // Inside: a resend whose owner is gone by now still gets the stored answer.
+  // Checked here, inside the caller's transaction (the app's idempotent part, or the upload link's key check).
   if (!(await ownerExists(ex, owner_type, owner_id))) throw invalid("That photo's owner doesn't exist");
   const id = crypto.randomUUID();
   const now = new Date();
@@ -94,9 +94,9 @@ export async function storePhoto(
   const file = `${dir}/${id}.jpg`;
   const thumb = `${dir}/${id}.thumb.jpg`;
   written.push(file, thumb);
-  await writeAtomic(join(root, file), img.full);
-  await writeAtomic(join(root, thumb), img.thumb);
   try {
+    await writeAtomic(join(root, file), img.full);
+    await writeAtomic(join(root, thumb), img.thumb);
     const row = await ex.transaction(async (tx) => {
       const [row] = await tx
         .insert(photo)

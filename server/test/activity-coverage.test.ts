@@ -196,7 +196,8 @@ async function uploadPhoto(ownerId: string, ticket?: string) {
   const res = await t.app.inject({
     method: "POST",
     url: ticket ? `/mcp/photos/${ticket}` : "/api/photos",
-    headers: { cookie: t.cookie, "content-type": `multipart/form-data; boundary=${boundary}` },
+    // The upload link needs no session: its token is the credential.
+    headers: { ...(ticket ? {} : { cookie: t.cookie }), "content-type": `multipart/form-data; boundary=${boundary}` },
     payload,
   });
   if (res.statusCode !== 201) throw new Error(`upload → ${res.statusCode} ${res.body}`);
