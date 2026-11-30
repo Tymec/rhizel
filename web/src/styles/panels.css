@@ -224,6 +224,7 @@
 
 .vessel-panels {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 16px;
 }
 .vessel-panels .group-panel {
@@ -772,4 +773,7 @@
 }
 .wish-saving {
   text-align: center;
+}
+.vessel-archived {
+  opacity: 0.6;
 }

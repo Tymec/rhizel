@@ -418,7 +418,8 @@
   display: grid;
   border: 1px solid var(--line);
   border-radius: 14px;
-  overflow: hidden;
+  /* clip, not hidden: hidden lets the sheet's grid squeeze this to the body height, so it never scrolls */
+  overflow: clip;
 }
 .use-pick-h {
   padding: 10px 14px 2px;

@@ -718,10 +718,25 @@
   }
 }
 .backup-folder {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
   font-family: ui-monospace, "SFMono-Regular", Menlo, monospace;
   font-size: 13px;
   color: var(--muted);
+  text-align: left;
+  cursor: pointer;
   overflow-wrap: anywhere;
+}
+.backup-folder svg {
+  flex: none;
+}
+.backup-folder:hover {
+  color: var(--text);
 }
 .backup-status {
   flex-wrap: wrap;

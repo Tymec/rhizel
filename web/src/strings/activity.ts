@@ -69,7 +69,7 @@ export const activity = {
       text: "Text",
       caption: "Caption",
       every_days: "Every",
-      enabled: "On",
+      enabled: "Enabled",
       topics: "Receives",
       url: "Link",
       fail_url: "Fail link",

@@ -295,7 +295,7 @@
 }
 .purchase-three {
   display: grid;
-  grid-template-columns: 204px minmax(0, 1fr) auto;
+  grid-template-columns: 240px minmax(0, 1fr) auto;
   gap: 12px;
   align-items: end;
 }

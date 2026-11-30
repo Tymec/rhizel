@@ -68,7 +68,7 @@ export const settings = {
     thisOne: "this device",
     turnOn: "Turn on",
     turnOnLabel: "Turn on notifications on this device",
-    notHereYet: "Off on this device",
+    notHereYet: "Not enabled on this device",
     promptHidden:
       "The browser is still waiting for your answer. Look for a bell or lock icon in the address bar and allow notifications. If Rhizel is installed on this phone, allow them for it in the phone's Settings › Apps › Rhizel too. Then tap Turn on again.",
     promptHiddenApp:
@@ -108,8 +108,8 @@ export const settings = {
     removeDevice: "Remove device",
     removed: "Removed",
     saved: "Saved",
-    on: (name: string) => `${name} on`,
-    off: "off",
+    on: (name: string) => `${name} enabled`,
+    off: "disabled",
     lastFailed: "last send failed",
     nothingYet: "nothing sent yet",
     sent: (when: string) => `sent ${when}`,
@@ -134,7 +134,7 @@ export const settings = {
     pinged: "Ping sent",
     heartbeatNote: "If the calls stop, the service watching this link (healthchecks.io, Uptime Kuma…) tells you.",
     notSetUp: "Not set up",
-    heartbeatOff: "Off",
+    heartbeatOff: "Disabled",
     everyLine: (n: number) => `Every ${n} min`,
     lastPing: (when: string) => `last ping ${when}`,
     lastPingFailed: "last ping failed",

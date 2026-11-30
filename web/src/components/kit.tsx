@@ -84,8 +84,20 @@ export function Row({ to, onClick, lead, title, sub, badges, side, chevron }: Ro
   return <div className="kit-row">{body}</div>;
 }
 
-export function Badge({ tone, children }: { tone: "warn" | "ok" | "plain"; children: ReactNode }) {
-  return <span className={`badge badge-${tone}`}>{children}</span>;
+export function Badge({
+  tone,
+  children,
+  title,
+}: {
+  tone: "warn" | "ok" | "plain";
+  children: ReactNode;
+  title?: string;
+}) {
+  return (
+    <span className={`badge badge-${tone}`} title={title}>
+      {children}
+    </span>
+  );
 }
 
 export function EmptyState({ title, children }: { title: string; children?: ReactNode }) {

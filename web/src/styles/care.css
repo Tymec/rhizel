@@ -297,7 +297,11 @@
   flex: 1;
 }
 .vessel-head .badge {
-  flex: none;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 45%;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .vessel-panels .panel-title {
   flex: 1;

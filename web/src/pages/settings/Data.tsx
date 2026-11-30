@@ -149,7 +149,20 @@ function BackupsCard({ status, tz }: { status: BackupStatus; tz: string }) {
       <div className="kit-row">
         <span className="kit-row-main">
           <span className="kit-row-title">{D.folder}</span>
-          <code className="backup-folder">{status.dir}</code>
+          <button
+            type="button"
+            className="backup-folder"
+            title={D.copyFolder}
+            onClick={() =>
+              void navigator.clipboard
+                ?.writeText(status.dir)
+                .then(() => toast.show(D.folderCopied))
+                .catch(() => toast.show(D.copyFailed))
+            }
+          >
+            <code>{status.dir}</code>
+            <Icon name="copy" size={14} />
+          </button>
           <span className="kit-row-sub">{D.folderHint}</span>
         </span>
       </div>
