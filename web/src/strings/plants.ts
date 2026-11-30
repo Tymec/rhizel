@@ -127,6 +127,8 @@ export const plants = {
       more: "More…",
     },
     thisPlant: "This plant",
+    scopeHead: (name: string, type: "system" | "vessel" | "plant") =>
+      `${name} · ${type === "system" ? "system" : type === "vessel" ? "pot" : "plant"}`,
     editDetails: "Edit details",
     detailsTitle: "Details",
     end: "End",

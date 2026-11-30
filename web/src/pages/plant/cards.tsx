@@ -133,7 +133,7 @@ export function MoreCare({
         if (!items.length) return null;
         return (
           <div key={`${g.scope.type}:${g.scope.id}`} className="care-more">
-            <div className="care-more-h muted small">{g.scope.name}</div>
+            <div className="care-more-h muted small">{strings.plant.scopeHead(g.scope.name, g.scope.type)}</div>
             <div className="kit-card">
               {items.map((it) => (
                 <button
