@@ -648,6 +648,36 @@ details > summary {
   align-items: center;
   font-weight: 600;
 }
+/* Expand affordance: every plain collapsible gets a trailing chevron that turns when open. */
+:where(.fieldset, .notify-more, .disclosure, .gear-fold, .use-pick-rest, .fb-details) > summary {
+  list-style: none;
+  gap: 8px;
+  justify-content: space-between;
+}
+:where(.fieldset, .notify-more, .disclosure, .gear-fold, .use-pick-rest, .fb-details)
+  > summary::-webkit-details-marker {
+  display: none;
+}
+:where(.fieldset, .notify-more, .disclosure, .gear-fold, .use-pick-rest, .fb-details) > summary::after {
+  content: "";
+  flex: none;
+  width: 16px;
+  height: 16px;
+  background: var(--muted);
+  opacity: 0.8;
+  mask:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+  transition: transform 160ms var(--ease);
+}
+:where(.fieldset, .notify-more, .disclosure, .gear-fold, .use-pick-rest, .fb-details)[open] > summary::after {
+  transform: rotate(180deg);
+}
+@media (hover: hover) {
+  :where(.fieldset, .notify-more, .disclosure, .gear-fold, .use-pick-rest, .fb-details) > summary:hover::after {
+    opacity: 1;
+  }
+}
 .fieldset {
   background: var(--surface);
   border: 1px solid var(--edge);
