@@ -9,6 +9,7 @@ export function SpentCard() {
   const life = useCostSummary({ preset: "all" });
   const month = useCostSummary({ preset: "this_month" });
   const l = life.data;
+  if (life.isPending || month.isPending) return <span className="skel skel-spent" aria-hidden="true" />;
   if (!l || !month.data) return null;
   if (!(l.bought_minor > 0 || l.kwh > 0 || l.grown_minor > 0)) return null;
   const m = month.data;

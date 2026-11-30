@@ -122,6 +122,18 @@ button.kit-row:active,
   height: 124px;
   border-radius: var(--radius);
 }
+.skel-spent {
+  height: 68px;
+  border-radius: var(--radius);
+}
+.skel-gear {
+  height: 96px;
+  border-radius: var(--radius);
+}
+.costs-page.is-stale > :not(header, .range-pill) {
+  opacity: 0.55;
+  transition: opacity 160ms var(--ease);
+}
 @keyframes shimmer {
   from {
     background-position: 200% 0;

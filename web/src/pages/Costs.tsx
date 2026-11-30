@@ -94,7 +94,7 @@ export function Costs() {
   );
 
   return (
-    <section className="page stack costs-page">
+    <section className={`page stack costs-page${summary.isPlaceholderData ? " is-stale" : ""}`}>
       {!wide && <TopBar backTo="/" backLabel={c.back} title={c.title} />}
       <header className="page-head">
         <div className="page-head-main">
