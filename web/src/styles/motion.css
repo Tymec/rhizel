@@ -131,7 +131,20 @@ button.kit-row:active,
   }
 }
 
+/* The sidebar swaps between the app's and Settings' (a different component each): the new one slides in. */
+.side-nav {
+  animation: side-in 200ms var(--ease);
+}
+@keyframes side-in {
+  from {
+    opacity: 0;
+    transform: translateX(-10px);
+  }
+}
 @media (prefers-reduced-motion: reduce) {
+  .side-nav {
+    animation: none;
+  }
   .stagger > *,
   .skel {
     animation: none;
