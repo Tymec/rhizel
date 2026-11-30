@@ -49,6 +49,8 @@ export const plants = {
     extend: "+7 days",
     endNow: "End now",
     start: "Settling in…",
+    startTitle: "Settling in",
+    startButton: "Start",
     startHint: "After a repot, a split or a move to a new medium: no feeding for a few weeks.",
     resting: "Resting",
     display: "Display",
@@ -57,6 +59,7 @@ export const plants = {
     trackGrowthHint: "If it grows a node or roots: brings stages, feeding and harvests back.",
     displayOnly: "Display only",
     displayOnlyHint: "Kept for looks (a leaf in a jar, a sealed terrarium): no stages, feeding or harvests.",
+    trackHint: "Off keeps it for looks: no stages, feeding or harvests.",
     pausedSettling: (date: string | null) =>
       date ? `Paused while it settles in · resumes ${date}` : "Paused while it settles in",
     pausedResting: "Paused while it rests",

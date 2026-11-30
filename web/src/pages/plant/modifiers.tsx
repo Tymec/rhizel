@@ -146,7 +146,7 @@ export function MoreModifiers({ p, onDone }: { p: PlantView; onDone: () => void 
       <div className="kit-row">
         <span className="kit-row-main">
           <span className="kit-row-title">{S.trackGrowth}</span>
-          <span className="kit-row-sub">{display ? S.displayOnlyHint : S.trackGrowthHint}</span>
+          <span className="kit-row-sub">{S.trackHint}</span>
         </span>
         <Switch
           label={S.trackGrowth}
@@ -156,17 +156,20 @@ export function MoreModifiers({ p, onDone }: { p: PlantView; onDone: () => void 
         />
       </div>
       {!display && !p.recovery && (
-        <button
-          type="button"
-          className="kit-row kit-row-go"
-          disabled={recovery.isPending}
-          onClick={() => recovery.mutate({ action: "start" }, { onSuccess: onDone })}
-        >
+        <div className="kit-row">
           <span className="kit-row-main">
-            <span className="kit-row-title">{S.start}</span>
+            <span className="kit-row-title">{S.startTitle}</span>
             <span className="kit-row-sub">{S.startHint}</span>
           </span>
-        </button>
+          <button
+            type="button"
+            className="button-soft"
+            disabled={recovery.isPending}
+            onClick={() => recovery.mutate({ action: "start" }, { onSuccess: onDone })}
+          >
+            {S.startButton}
+          </button>
+        </div>
       )}
       {error && <p className="form-error">{errorText(error)}</p>}
     </>
