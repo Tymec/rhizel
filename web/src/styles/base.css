@@ -881,3 +881,16 @@ input[type="radio"] {
 textarea {
   min-height: 5rem;
 }
+
+/* Switching light/dark or the palette: colours cross-fade (theme.ts adds the class for 350 ms). */
+html.theme-fade,
+html.theme-fade *,
+html.theme-fade *::before,
+html.theme-fade *::after {
+  transition:
+    background-color 300ms ease,
+    border-color 300ms ease,
+    color 300ms ease,
+    fill 300ms ease,
+    stroke 300ms ease;
+}
