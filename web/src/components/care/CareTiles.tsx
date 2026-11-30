@@ -1,4 +1,4 @@
-import type { CareKind } from "@rhizel/shared";
+import type { CareKind, CareStatus } from "@rhizel/shared";
 import { type ReactNode, useRef, useState } from "react";
 import { type Scope, useCareStatus, useLogCare, useLogReading, useUndoCare } from "../../api/careQueries";
 import { usePlants } from "../../api/queries";
@@ -112,20 +112,35 @@ export function CareTiles({
     .map((g) => ({ ...g, kinds: g.kinds.filter((k) => (only ? only(k.kind, g.scope) : true)) }))
     .filter((g) => g.kinds.length > 0);
 
+  // The shared reservoir keeps its own headed block; every other scope (plant, pot) flows into one grid so an odd
+  // tile doesn't leave a hole before the next group starts.
+  const headed = (g: (typeof groups)[number]) => scope.type === "plant" && g.scope.type === "system";
+  const sections: {
+    key: string;
+    head: (typeof groups)[number] | null;
+    items: { g: (typeof groups)[number]; k: CareStatus }[];
+  }[] = [];
+  for (const g of groups) {
+    const items = g.kinds.map((k) => ({ g, k }));
+    const last = sections[sections.length - 1];
+    if (!headed(g) && last && last.head === null) last.items.push(...items);
+    else sections.push({ key: `${g.scope.type}:${g.scope.id}`, head: headed(g) ? g : null, items });
+  }
+
   return (
     <>
-      {groups.map((g) => (
-        <section key={`${g.scope.type}:${g.scope.id}`} className="care-group" aria-label={g.scope.name}>
-          {scope.type === "plant" && g.scope.type === "system" && (
+      {sections.map((sec) => (
+        <section key={sec.key} className="care-group" aria-label={sec.head?.scope.name ?? strings.care.title}>
+          {sec.head && (
             <div className="care-group-h muted small">
               {strings.care.reservoirShared((sharing.data ?? []).filter((p) => p.status === "alive").length || 1)} ·{" "}
-              {g.scope.name}
+              {sec.head.scope.name}
             </div>
           )}
           <div className="tiles care-tiles">
-            {g.kinds.map((k) => (
+            {sec.items.map(({ g, k }) => (
               <Tile
-                key={k.rule_id ?? k.kind}
+                key={`${g.scope.id}:${k.rule_id ?? k.kind}`}
                 icon={CARE_ICON[k.kind]}
                 label={kindLabel(k.kind, k.text)}
                 sub={careSub(k, today)}
