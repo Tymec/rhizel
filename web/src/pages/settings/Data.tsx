@@ -177,7 +177,7 @@ function BackupActions() {
     <div className="backup-actions">
       <button
         type="button"
-        className="button-main"
+        className="button-soft"
         disabled={now.isPending}
         onClick={() =>
           now.mutate(undefined, {
@@ -188,9 +188,6 @@ function BackupActions() {
       >
         {now.isPending ? D.running : D.now}
       </button>
-      <a className="button-soft" href="/api/backup" download>
-        {D.download}
-      </a>
     </div>
   );
 }

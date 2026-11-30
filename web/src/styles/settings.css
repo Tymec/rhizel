@@ -822,17 +822,6 @@
   border-radius: 10px;
   font-size: 13.5px;
 }
-@media (max-width: 560px) {
-  .backup-actions {
-    width: 100%;
-    padding-top: 6px;
-  }
-  .backup-actions > * {
-    flex: 1 1 130px;
-    min-height: 42px;
-    font-size: 14px;
-  }
-}
 /* Links and labels dressed as buttons: centred like the real ones, no underline. */
 .backup-actions > *,
 .restore-choose,

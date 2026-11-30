@@ -17,7 +17,6 @@ export const data = {
     copyFailed: "Couldn't copy. Select the path and copy it by hand.",
     folderHint: "Set on the server. Copy it off this machine too.",
     now: "Back up now",
-    download: "Download a backup",
     savedBackups: "Saved backups",
     filesLabel: "Backups in the folder",
     all: (n: number) => `All ${n} backups`,
