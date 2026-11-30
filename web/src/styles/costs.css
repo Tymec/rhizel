@@ -34,7 +34,7 @@
   color: var(--muted);
   flex: none;
 }
-.costs-card {
+.kit-card.costs-card {
   padding: 16px;
 }
 .costs-tot-sub {
@@ -611,6 +611,10 @@
   border: 0;
   padding: 0;
   margin: 0;
+}
+.price-typed,
+.price-options > legend {
+  grid-column: 1 / -1;
 }
 .price-option {
   display: flex;

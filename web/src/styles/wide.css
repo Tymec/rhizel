@@ -271,6 +271,9 @@
   .system-cols.system-row {
     align-items: stretch;
   }
+  .system-cols.vessel-top {
+    align-items: start;
+  }
   .system-cols.system-row > section {
     display: flex;
     flex-direction: column;
@@ -278,8 +281,7 @@
   .system-cols.system-row > section > .lid-full,
   .system-cols.system-row > section > .readings-card,
   .system-cols.system-row > section > .care-group,
-  .system-cols.system-row > section > .node-card,
-  .system-cols.vessel-top > section > .kit-card {
+  .system-cols.system-row > section > .node-card {
     flex: 1;
   }
   .system-cols.system-row > section > .lid-full {

@@ -473,7 +473,18 @@
   display: grid;
   grid-template-columns: minmax(250px, 310px) minmax(0, 1fr);
   gap: 16px;
-  align-items: start;
+  align-items: stretch;
+}
+.fb-split-list {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  max-height: min(72vh, 680px);
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.fb-split-list > .kit-card {
+  flex: 1;
 }
 .fb-split-detail {
   background: var(--surface);

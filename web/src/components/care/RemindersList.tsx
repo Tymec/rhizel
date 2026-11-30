@@ -158,34 +158,36 @@ function RuleForm({
           {error}
         </p>
       )}
-      <button
-        type="button"
-        className="button-main"
-        disabled={busy || (!rule && kind === "custom" && !text.trim())}
-        onClick={save}
-      >
-        {strings.actions.save}
-      </button>
-      {rule?.source === "template" && (
+      <div className="rule-actions">
+        {rule?.source === "template" && (
+          <button
+            type="button"
+            className="button-soft"
+            disabled={busy}
+            onClick={() => run(() => patch.mutateAsync({ id: rule.id, patch: { enabled: !rule.enabled } }))}
+          >
+            {rule.enabled ? strings.reminders.turnOff : strings.reminders.turnOn}
+          </button>
+        )}
+        {rule?.source === "user" && (
+          <button
+            type="button"
+            className="button-danger"
+            disabled={busy}
+            onClick={() => run(() => remove.mutateAsync(rule.id))}
+          >
+            {strings.reminders.delete}
+          </button>
+        )}
         <button
           type="button"
-          className="button-soft"
-          disabled={busy}
-          onClick={() => run(() => patch.mutateAsync({ id: rule.id, patch: { enabled: !rule.enabled } }))}
+          className="button-main"
+          disabled={busy || (!rule && kind === "custom" && !text.trim())}
+          onClick={save}
         >
-          {rule.enabled ? strings.reminders.turnOff : strings.reminders.turnOn}
+          {strings.actions.save}
         </button>
-      )}
-      {rule?.source === "user" && (
-        <button
-          type="button"
-          className="button-danger"
-          disabled={busy}
-          onClick={() => run(() => remove.mutateAsync(rule.id))}
-        >
-          {strings.reminders.delete}
-        </button>
-      )}
+      </div>
     </>
   );
 }

@@ -195,7 +195,15 @@ export function EntrySheet({
   return (
     <Sheet
       open={event !== null}
-      title={event ? (event.kind === "photo" ? strings.photo.viewerTitle : eventText(event)) : ""}
+      title={
+        event
+          ? event.kind === "photo"
+            ? strings.photo.viewerTitle
+            : event.kind === "journal"
+              ? strings.plant.noteTitle
+              : eventText(event)
+          : ""
+      }
       sub={event ? relTime(event.time) : undefined}
       onClose={close}
       closeLabel={strings.actions.close}
@@ -250,6 +258,9 @@ export function EntrySheet({
               {strings.history.edit}
             </button>
           )}
+          {!ref && event.kind !== "photo" && event.kind !== "maintenance" && (
+            <p className="muted">{strings.history.noEntryActions}</p>
+          )}
           {ref && (
             <>
               {del.error && (
@@ -257,10 +268,12 @@ export function EntrySheet({
                   {errorText(del.error)}
                 </p>
               )}
-              <button type="button" className="button-danger" disabled={del.isPending} onClick={remove}>
-                {strings.history.delete}
-              </button>
-              <p className="muted small">{strings.history.deleteHint}</p>
+              <div className="entry-foot">
+                <p className="muted small">{strings.history.deleteHint}</p>
+                <button type="button" className="button-danger" disabled={del.isPending} onClick={remove}>
+                  {strings.history.delete}
+                </button>
+              </div>
             </>
           )}
         </>

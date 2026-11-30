@@ -306,3 +306,20 @@
 .vessel-panels .panel-title {
   flex: 1;
 }
+
+.rule-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+}
+.rule-actions > :not(.button-main) {
+  margin-right: auto;
+}
+.rule-actions > button {
+  width: auto;
+  min-height: 46px;
+  padding: 0 22px;
+  font-size: 15px;
+  border-radius: 12px;
+}

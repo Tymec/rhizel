@@ -578,16 +578,21 @@ select {
 }
 /* A box with its unit after it ("45 W"); the box takes what's left, so two fit side by side on a phone. */
 .field-unit {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: 0.5rem;
 }
 .field-unit input {
   flex: 1;
   min-width: 0;
+  padding-right: 3.6rem;
 }
 .field-unit > span {
+  position: absolute;
+  right: 0.9rem;
   white-space: nowrap;
+  pointer-events: none;
+  font-size: 0.9em;
 }
 .form-actions {
   display: flex;
@@ -799,6 +804,13 @@ details > summary {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.5rem;
+}
+details.fieldset[open] {
+  display: grid;
+  gap: 14px;
+}
+details.fieldset[open] > summary {
+  margin-bottom: 2px;
 }
 .row-3 {
   display: grid;

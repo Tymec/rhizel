@@ -252,6 +252,9 @@
   min-width: 0;
   display: grid;
 }
+.notify-line-flat > .notify-line-label {
+  order: 0;
+}
 .notify-line-ctrl {
   order: 2;
   display: flex;

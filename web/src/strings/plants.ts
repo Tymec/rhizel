@@ -214,6 +214,7 @@ export const plants = {
     delete: "Delete entry",
     edit: "Edit",
     deleteHint: "For mistakes. This removes one log entry, nothing else.",
+    noEntryActions: "Nothing more to show here. Edit or resolve it from the issue card on the plant's page.",
     fruitsLine: (n: number, total: number, avg: number) => `${n} fruits · ${total} g · average ${avg} g`,
     recordHint: "The biggest fruit in this harvest set the plant's record.",
     record: "Record",
