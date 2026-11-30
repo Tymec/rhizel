@@ -226,6 +226,12 @@ export const plants = {
     caption: "Caption",
     upload: "Add",
     uploading: "Uploading…",
+    viewerTitle: "Photo",
+    saveCaption: "Save caption",
+    delete: "Delete photo",
+    confirmDelete: "Delete for good?",
+    deleteHint: "A deleted photo can't be brought back.",
+    deleted: "Photo deleted",
   },
   timeline: {
     /** "Top up · 3.5 L", "Adjust pH · pH down 1.2 ml", "Water"; "· DWC tote A" when it was the shared system's. */

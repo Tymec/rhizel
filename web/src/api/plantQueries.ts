@@ -427,6 +427,29 @@ export function useUploadPhoto() {
   });
 }
 
+/** Changes a photo's caption (null clears it). */
+export function usePatchPhoto() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, caption }: { id: string; caption: string | null }) =>
+      apiFetch<void>(`/api/photos/${id}`, { method: "PATCH", json: { caption } }),
+    onSettled: () => {
+      for (const k of ["plants", "systems", "vessels"]) void qc.invalidateQueries({ queryKey: [k] });
+    },
+  });
+}
+
+/** Deletes a photo and its files: there is no Undo, so the viewer asks first. */
+export function useDeletePhoto() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => apiFetch<void>(`/api/photos/${id}`, { method: "DELETE" }),
+    onSettled: () => {
+      for (const k of ["plants", "systems", "vessels"]) void qc.invalidateQueries({ queryKey: [k] });
+    },
+  });
+}
+
 export function usePreviewImport() {
   return useMutation({
     mutationFn: (text: string) =>

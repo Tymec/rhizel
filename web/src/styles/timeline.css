@@ -403,3 +403,19 @@ a.button-main {
   font-weight: 700;
   white-space: nowrap;
 }
+
+.photo-viewer-img {
+  width: 100%;
+  max-height: 60vh;
+  object-fit: contain;
+  border-radius: var(--radius-tile);
+  background: var(--surface-2);
+}
+.photo-open {
+  display: block;
+  border: 0;
+  background: none;
+  padding: 0;
+  color: inherit;
+  cursor: zoom-in;
+}

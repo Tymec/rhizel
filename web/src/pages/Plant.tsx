@@ -82,6 +82,20 @@ function PlantPage({ p, species }: { p: PlantView; species?: SpeciesView }) {
   const where = !pl ? strings.plants.notPlaced : pl.type === "vessel" ? pl.vessel_name : pl.system_name;
   const total = harvests.data?.stats.total_weight_g ?? 0;
   const events = timeline.data ?? [];
+  const latestPhoto = events.find((e) => e.kind === "photo") ?? null;
+  const openPhoto = (img: React.ReactNode) =>
+    latestPhoto ? (
+      <button
+        type="button"
+        className="photo-open"
+        aria-label={strings.photo.viewerTitle}
+        onClick={() => setEntry(latestPhoto)}
+      >
+        {img}
+      </button>
+    ) : (
+      img
+    );
   const wide = useWide();
   const careScope = useMemo(() => ({ type: "plant" as const, id: p.id }), [p.id]);
   const careLog = useCareLogger();
@@ -106,7 +120,7 @@ function PlantPage({ p, species }: { p: PlantView; species?: SpeciesView }) {
           <header className="plant-hero">
             <div className="plant-pic">
               {p.photo_thumb ? (
-                <img src={p.photo_thumb} alt={p.name} />
+                openPhoto(<img src={p.photo_thumb} alt={p.name} />)
               ) : (
                 <PlantGlyph name={iconOf(p.species.id)} size={120} />
               )}
@@ -234,7 +248,7 @@ function PlantPage({ p, species }: { p: PlantView; species?: SpeciesView }) {
       ) : (
         <>
           <header className="hero">
-            <PlantIcon icon={iconOf(p.species.id)} photoUrl={p.photo_thumb} size={72} label={p.name} />
+            {openPhoto(<PlantIcon icon={iconOf(p.species.id)} photoUrl={p.photo_thumb} size={72} label={p.name} />)}
             <div className="hero-main">
               <h1 className="hero-title">{p.name}</h1>
               <div className="muted latin">

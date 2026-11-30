@@ -19,6 +19,7 @@ import { TextArea } from "../components/fields";
 import { UsageSheet, usageOf } from "../components/gear/UsageSheet";
 import { HarvestSheet } from "../components/HarvestSheet";
 import { Card, EmptyState, TopBar } from "../components/kit";
+import { PhotoViewer } from "../components/PhotoViewer";
 import { errorText } from "../components/SaveForm";
 import { Sheet } from "../components/Sheet";
 import { Skeleton } from "../components/Skeleton";
@@ -194,11 +195,20 @@ export function EntrySheet({
   return (
     <Sheet
       open={event !== null}
-      title={event ? eventText(event) : ""}
+      title={event ? (event.kind === "photo" ? strings.photo.viewerTitle : eventText(event)) : ""}
       sub={event ? relTime(event.time) : undefined}
       onClose={close}
       closeLabel={strings.actions.close}
     >
+      {event?.kind === "photo" && (
+        <PhotoViewer
+          key={event.id}
+          id={(event.data as { photo_id: string }).photo_id}
+          src={(event.data as { full_url: string }).full_url}
+          caption={(event.data as { caption: string | null }).caption}
+          onDone={close}
+        />
+      )}
       {event && editing === "journal" && <JournalEdit plantId={plantId} event={event} onDone={close} />}
       {event && editing === null && (
         <>
