@@ -5,7 +5,7 @@ import { Link } from "react-router";
 import { useCareSummary } from "../api/careQueries";
 import { useLocations, usePlants, useSpeciesIcons, useSystems } from "../api/queries";
 import { PhoneSettingsLink } from "../components/BottomNav";
-import { useDaysSince } from "../components/care/careWords";
+import { shortDay, useDaysSince } from "../components/care/careWords";
 import { Icon } from "../components/icons";
 import { Badge, Card, EmptyBox, GroupHeader, Row } from "../components/kit";
 import { PlantIcon } from "../components/PlantIcon";
@@ -156,14 +156,25 @@ export function Plants() {
                       />
                     }
                     title={p.name}
-                    sub={(p.tracking === "display"
-                      ? [p.species.common]
-                      : [
-                          p.species.common,
-                          strings.stages[p.stage.stage] ?? p.stage.stage,
-                          strings.plants.day(daysSince(p.acquired_at)),
-                        ]
-                    ).join(" · ")}
+                    dim={p.status !== "alive"}
+                    sub={
+                      p.status !== "alive"
+                        ? [
+                            p.species.common,
+                            strings.plants.endStatus[p.status as keyof typeof strings.plants.endStatus],
+                            p.ended_at && shortDay(p.ended_at.slice(0, 10)),
+                          ]
+                            .filter(Boolean)
+                            .join(" · ")
+                        : (p.tracking === "display"
+                            ? [p.species.common]
+                            : [
+                                p.species.common,
+                                strings.stages[p.stage.stage] ?? p.stage.stage,
+                                strings.plants.day(daysSince(p.acquired_at)),
+                              ]
+                          ).join(" · ")
+                    }
                     badges={
                       hasBadges ? (
                         <>
@@ -172,11 +183,7 @@ export function Plants() {
                         </>
                       ) : undefined
                     }
-                    side={
-                      p.status === "alive"
-                        ? whereOf(p, sysMap).spot || undefined
-                        : strings.plants.endStatus[p.status as keyof typeof strings.plants.endStatus]
-                    }
+                    side={p.status === "alive" ? whereOf(p, sysMap).spot || undefined : undefined}
                   />
                 );
               })}

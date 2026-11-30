@@ -149,6 +149,9 @@
   text-decoration: none;
   cursor: pointer;
 }
+.kit-row-dim {
+  opacity: 0.6;
+}
 .kit-row + .kit-row {
   box-shadow: inset 0 1px 0 var(--line);
 }
