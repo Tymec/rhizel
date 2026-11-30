@@ -59,7 +59,7 @@ describe("Settings › Data", () => {
     expect(await screen.findByText("Last backup today 03:30")).toBeInTheDocument();
     expect(within(screen.getByRole("region", { name: "Backups" })).getByText("48 MB")).toBeInTheDocument();
     expect(screen.getByText("/data/backups")).toBeInTheDocument();
-    expect(screen.getByRole("textbox", { name: "Every day at" })).toHaveValue("03:30");
+    expect(screen.getByRole("button", { name: "Every day at" })).toHaveTextContent("03:30");
     const list = screen.getByRole("list", { name: "Backups in the folder" });
     expect(within(list).getAllByRole("link")).toHaveLength(3);
     expect(within(list).getByRole("link", { name: "Download backup from yesterday 03:30" })).toHaveAttribute(

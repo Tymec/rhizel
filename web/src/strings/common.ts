@@ -42,6 +42,7 @@ export const common = {
     undo: "Undo",
     close: "Close",
     cancel: "Cancel",
+    done: "Done",
     back: "Back",
     logIn: "Log in",
     logOut: "Log out",

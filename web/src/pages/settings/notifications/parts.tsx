@@ -1,5 +1,5 @@
-import { HHMM, TOPIC_WORDS, TOPICS, type Topic, type Topics } from "@rhizel/shared";
-import { type ReactNode, useEffect, useId, useState } from "react";
+import { TOPIC_WORDS, TOPICS, type Topic, type Topics } from "@rhizel/shared";
+import { type ReactNode, useId, useState } from "react";
 import { Icon } from "../../../components/icons";
 import { Switch } from "../../../components/Switch";
 import { strings } from "../../../strings";
@@ -7,42 +7,7 @@ import { type lastResult, type Tone, toggleTopic } from "../notifyWords";
 
 const T = strings.notify;
 
-/**
- * "08:00" as plain text (the browser's time input follows the OS language). Takes "8:00", "800" or "0800" too.
- * Saves when it loses focus or on Enter; anything else goes back to the saved value.
- */
-export function TimeField({ label, value, onSave }: { label: string; value: string; onSave: (v: string) => void }) {
-  const [text, setText] = useState(value);
-  useEffect(() => setText(value), [value]);
-  const commit = () => {
-    const t = toHHMM(text);
-    if (t && t !== value) onSave(t);
-    setText(t ?? value);
-  };
-  return (
-    <input
-      type="text"
-      inputMode="numeric"
-      autoComplete="off"
-      maxLength={5}
-      placeholder="00:00"
-      className="time-input"
-      aria-label={label}
-      value={text}
-      onChange={(e) => setText(e.target.value)}
-      onBlur={commit}
-      onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
-    />
-  );
-}
-
-/** "8:00", "800", "0800", "08.00" → "08:00"; null when it isn't a time. */
-function toHHMM(text: string): string | null {
-  const m = /^(\d{1,2})[:.]?(\d{2})$/.exec(text.trim());
-  if (!m) return null;
-  const t = `${m[1]!.padStart(2, "0")}:${m[2]}`;
-  return HHMM.safeParse(t).success ? t : null;
-}
+export { TimeField } from "../../../components/TimeField";
 
 // ── Rows and pieces ─────────────────────────────────────────────────────
 

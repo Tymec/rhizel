@@ -1,5 +1,5 @@
 import { TOPIC_WORDS } from "@rhizel/shared";
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { INSTALLED_QUERY } from "../src/api/notifyQueries";
@@ -79,37 +79,34 @@ function stubPush(permission: NotificationPermission) {
 }
 
 describe("Notifications — when", () => {
-  it("digest time saves", async () => {
+  it("digest time saves from the wheels on Done", async () => {
     const calls = mockApi({
       "GET /api/settings": settings(),
       "PATCH /api/settings": settings({ digest_time: "07:30" }),
       "GET /api/notify": view(),
     });
     open();
-    const time = await screen.findByLabelText(strings.notify.digestTime);
-    await waitFor(() => expect(time).toHaveValue("08:00"));
-    fireEvent.change(time, { target: { value: "07:30" } });
-    fireEvent.blur(time);
+    const time = await screen.findByRole("button", { name: strings.notify.digestTime });
+    expect(time).toHaveTextContent("08:00");
+    await userEvent.click(time);
+    await userEvent.click(within(screen.getByRole("listbox", { name: "Hour" })).getByRole("option", { name: "07" }));
+    await userEvent.click(within(screen.getByRole("listbox", { name: "Minute" })).getByRole("option", { name: "30" }));
+    expect(calls.some((c) => c.method === "PATCH")).toBe(false);
+    await userEvent.click(screen.getByRole("button", { name: "Done" }));
     await waitFor(() => expect(calls.find((c) => c.method === "PATCH")?.body).toEqual({ digest_time: "07:30" }));
   });
 
-  it("times take short forms and refuse the rest", async () => {
+  it("cancelling the time sheet saves nothing", async () => {
     const calls = mockApi({
       "GET /api/settings": settings(),
       "PATCH /api/settings": settings({ digest_time: "07:30" }),
       "GET /api/notify": view(),
     });
     open();
-    const time = await screen.findByLabelText(strings.notify.digestTime);
-    await waitFor(() => expect(time).toHaveValue("08:00"));
-    fireEvent.change(time, { target: { value: "25:00" } });
-    fireEvent.blur(time);
-    expect(time).toHaveValue("08:00");
-    fireEvent.change(time, { target: { value: "730" } });
-    fireEvent.blur(time);
-    await waitFor(() =>
-      expect(calls.filter((c) => c.method === "PATCH").map((c) => c.body)).toEqual([{ digest_time: "07:30" }]),
-    );
+    await userEvent.click(await screen.findByRole("button", { name: strings.notify.digestTime }));
+    await userEvent.click(within(screen.getByRole("listbox", { name: "Hour" })).getByRole("option", { name: "07" }));
+    await userEvent.keyboard("{Escape}");
+    expect(calls.some((c) => c.method === "PATCH")).toBe(false);
   });
 
   it("digest off", async () => {

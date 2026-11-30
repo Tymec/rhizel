@@ -28,6 +28,11 @@ type Props = {
   footer?: ReactNode;
   /** An icon beside the title. */
   lead?: ReactNode;
+  /**
+   * For a sheet that picks something: Done applies it (top right on the phone, in the footer on wide screens)
+   * and closing any other way cancels.
+   */
+  onDone?: () => void;
 };
 
 const FOCUSABLE =
@@ -48,6 +53,7 @@ export function Sheet({
   size = "normal",
   footer,
   lead,
+  onDone,
 }: Props) {
   const wide = useWide();
   const panel = useRef<HTMLDivElement>(null);
@@ -144,19 +150,30 @@ export function Sheet({
           ) : (
             heading
           )}
-          <button
-            type="button"
-            className={wide ? "icon-button sheet-close" : "link-button"}
-            onClick={onClose}
-            aria-label={wide ? strings.actions.close : undefined}
-          >
-            {wide ? <Icon name="close" size={18} /> : closeLabel}
-          </button>
+          {onDone && !wide ? (
+            <button type="button" className="link-button" onClick={onDone}>
+              {strings.actions.done}
+            </button>
+          ) : (
+            <button
+              type="button"
+              className={wide ? "icon-button sheet-close" : "link-button"}
+              onClick={onClose}
+              aria-label={wide ? strings.actions.close : undefined}
+            >
+              {wide ? <Icon name="close" size={18} /> : closeLabel}
+            </button>
+          )}
         </div>
         <SheetFooterCtx.Provider value={footEl}>
           <div className="sheet-body">{children}</div>
           <div ref={setFootEl} className="sheet-foot">
-            {footer}
+            {footer ??
+              (onDone && wide && (
+                <button type="button" className="button-primary" onClick={onDone}>
+                  {strings.actions.done}
+                </button>
+              ))}
           </div>
         </SheetFooterCtx.Provider>
       </div>
