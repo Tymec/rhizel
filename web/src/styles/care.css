@@ -334,3 +334,12 @@
   font-size: 15px;
   border-radius: 12px;
 }
+/* A lone last tile in a two-column grid spans the row instead of leaving a hole. */
+.care-tiles > :last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+@media (min-width: 900px) {
+  .care-tiles:not(.plant-cols .care-tiles, .system-cols .care-tiles) > :last-child:nth-child(odd) {
+    grid-column: auto;
+  }
+}
