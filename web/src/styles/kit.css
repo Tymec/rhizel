@@ -159,6 +159,7 @@
 }
 .kit-row-title {
   font-weight: 700;
+  overflow-wrap: anywhere;
 }
 .kit-row-sub {
   color: var(--muted);
@@ -325,6 +326,13 @@
   font-size: 14px;
   font-weight: 700;
   line-height: 1.2;
+  /* A custom reminder can be long: two lines, then an ellipsis. */
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
 }
 .tile-text small {
   font-size: 12px;
