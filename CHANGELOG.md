@@ -13,6 +13,10 @@
 - Putting a plant back in its batch keeps its own reminders and finished tasks in Activity with its notes, and they show in the entry's details. Old Activity about the plant opens its batch; Activity about anything else that was removed no longer opens a missing page.
 - A system or tray with nothing growing in it stops reminding you to water, top up or check it ("Paused while nothing grows here") until a plant or batch goes in, and then its reminders count from that day instead of showing as late at once. The tray-dry check and your own custom reminders keep going.
 - Between releases the version reads like 0.4.1+4ca85c3 (the release it builds on and its commit), in Settings and in the side menu, and the Changelog heads this build's unreleased lines with it.
+- Photos open large from a plant's picture or its history entry, with caption and delete (tap twice to confirm). Settings › General has a Photos setting: fill or fit non-square pictures.
+- Time fields use wheels on phones and typed fields on a computer; the day picker marks your choice, then Done. Switching theme fades instead of flashing, and the side menu slides in.
+- Plant More menu is a plain list with a real Track growth switch, Settling in as a Start button, and care grouped by system, pot or plant. A rule task done today shows "Done today".
+- Many small fixes from your feedback: no more jumping when toggling archived, costs keep showing while they reload, long reminder text no longer breaks layouts, the cost picker scrolls, the backup folder path copies with a tap, "On" reads "Enabled", and the developer list scrolls.
 
 ## 0.4.1 — 2026-11-29
 
