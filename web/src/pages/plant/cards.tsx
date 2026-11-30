@@ -134,20 +134,22 @@ export function MoreCare({
         return (
           <div key={`${g.scope.type}:${g.scope.id}`} className="care-more">
             <div className="care-more-h muted small">{g.scope.name}</div>
-            {items.map((it) => (
-              <button
-                key={`${it.kind}:${it.text ?? ""}`}
-                type="button"
-                className="kit-row"
-                onClick={() => onPick({ scope: g.scope, place: g.scope.name, kind: it.kind, text: it.text })}
-              >
-                <Icon name={CARE_ICON[it.kind]} size={20} />
-                <span className="kit-row-main">
-                  <span className="kit-row-title">{kindLabel(it.kind, it.text)}</span>
-                  {it.sub && <span className="kit-row-sub">{it.sub}</span>}
-                </span>
-              </button>
-            ))}
+            <div className="kit-card">
+              {items.map((it) => (
+                <button
+                  key={`${it.kind}:${it.text ?? ""}`}
+                  type="button"
+                  className="kit-row kit-row-go"
+                  onClick={() => onPick({ scope: g.scope, place: g.scope.name, kind: it.kind, text: it.text })}
+                >
+                  <Icon name={CARE_ICON[it.kind]} size={20} />
+                  <span className="kit-row-main">
+                    <span className="kit-row-title">{kindLabel(it.kind, it.text)}</span>
+                    {it.sub && <span className="kit-row-sub">{it.sub}</span>}
+                  </span>
+                </button>
+              ))}
+            </div>
           </div>
         );
       })}

@@ -4,6 +4,9 @@ export type Appearance = (typeof APPEARANCES)[number];
 export const PALETTES = ["default", "terracotta", "slate", "moss", "espresso"] as const;
 export type Palette = (typeof PALETTES)[number];
 
+export const PHOTO_FITS = ["fill", "fit"] as const;
+export type PhotoFit = (typeof PHOTO_FITS)[number];
+const FIT_KEY = "rz-photo-fit";
 const KEY = "rz-appearance";
 const PALETTE_KEY = "rz-palette";
 
@@ -90,4 +93,29 @@ export function setPalette(p: Palette): void {
   }
   fadeColours();
   applyPalette(p);
+}
+
+/** How a wide or tall photo sits in its frame (this device): "fill" crops, "fit" shows the whole picture. */
+export function getPhotoFit(): PhotoFit {
+  try {
+    const v = localStorage.getItem(FIT_KEY);
+    return v === "fit" ? "fit" : "fill";
+  } catch {
+    return "fill";
+  }
+}
+
+export function applyPhotoFit(f: PhotoFit): void {
+  const root = document.documentElement;
+  if (f === "fit") root.dataset.photoFit = "fit";
+  else delete root.dataset.photoFit;
+}
+
+export function setPhotoFit(f: PhotoFit): void {
+  try {
+    localStorage.setItem(FIT_KEY, f);
+  } catch {
+    // Blocked storage: the choice still applies for this visit.
+  }
+  applyPhotoFit(f);
 }

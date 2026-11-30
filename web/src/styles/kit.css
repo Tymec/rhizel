@@ -1016,3 +1016,18 @@ h1 {
     max-width: 380px;
   }
 }
+/* A row that opens something: a trailing chevron. A danger row is plain red text. */
+.kit-row-go::after {
+  content: "";
+  flex: none;
+  width: 16px;
+  height: 16px;
+  background: var(--muted);
+  opacity: 0.8;
+  mask:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m9 6 6 6-6 6'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+}
+.kit-row-danger .kit-row-title {
+  color: var(--danger, #e07a6e);
+}

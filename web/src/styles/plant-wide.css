@@ -208,3 +208,8 @@
     min-height: 180px;
   }
 }
+
+/* Settings › General › Photos = Fit: a wide or tall picture shows whole inside its frame. */
+html[data-photo-fit="fit"] :is(.plant-pic img, .plant-icon img, .packet-photo, .photo-strip img, .timeline-thumb) {
+  object-fit: contain;
+}

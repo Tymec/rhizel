@@ -357,18 +357,29 @@ function PlantPage({ p, species }: { p: PlantView; species?: SpeciesView }) {
             careLog.log(t);
           }}
         />
-        {alive && <MoreModifiers p={p} onDone={close} />}
-        <button type="button" className="button-soft" onClick={() => setSheet("details")}>
-          {strings.plant.editDetails}
-        </button>
-        {alive && p.origin_batch_id && (
-          <button type="button" className="button-soft" onClick={() => setSheet("putBack")}>
-            {strings.plant.putBack}
+        <div className="care-more-h muted small">{strings.plant.thisPlant}</div>
+        <div className="kit-card">
+          {alive && <MoreModifiers p={p} onDone={close} />}
+          <button type="button" className="kit-row kit-row-go" onClick={() => setSheet("details")}>
+            <span className="kit-row-main">
+              <span className="kit-row-title">{strings.plant.editDetails}</span>
+            </span>
           </button>
-        )}
-        <button type="button" className="button-soft" onClick={() => setSheet("end")}>
-          {strings.plant.end}
-        </button>
+          {alive && p.origin_batch_id && (
+            <button type="button" className="kit-row kit-row-go" onClick={() => setSheet("putBack")}>
+              <span className="kit-row-main">
+                <span className="kit-row-title">{strings.plant.putBack}</span>
+              </span>
+            </button>
+          )}
+        </div>
+        <div className="kit-card">
+          <button type="button" className="kit-row kit-row-danger" onClick={() => setSheet("end")}>
+            <span className="kit-row-main">
+              <span className="kit-row-title">{strings.plant.end}</span>
+            </span>
+          </button>
+        </div>
       </Sheet>
       <Sheet open={sheet === "putBack"} title={strings.plant.putBack} sub={p.name} onClose={close}>
         {sheet === "putBack" && <PutBackForm p={p} />}

@@ -1313,3 +1313,7 @@ button.offline-line {
   width: 100%;
   justify-content: center;
 }
+.photo-fit-hint {
+  display: block;
+  font-weight: 500;
+}

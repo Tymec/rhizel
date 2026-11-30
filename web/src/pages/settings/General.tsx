@@ -11,10 +11,14 @@ import {
   type Appearance,
   getAppearance,
   getPalette,
+  getPhotoFit,
   PALETTES,
   type Palette,
+  PHOTO_FITS,
+  type PhotoFit,
   setAppearance,
   setPalette,
+  setPhotoFit,
 } from "../../theme";
 import { AboutGroup } from "./About";
 
@@ -33,6 +37,11 @@ export function General() {
   const choose = (a: Appearance) => {
     setAppearance(a);
     setChoice(a);
+  };
+  const [fit, setFitChoice] = useState<PhotoFit>(getPhotoFit);
+  const chooseFit = (f: PhotoFit) => {
+    setPhotoFit(f);
+    setFitChoice(f);
   };
   const choosePalette = (p: Palette) => {
     setPalette(p);
@@ -73,6 +82,18 @@ export function General() {
               );
             })}
           </div>
+        </div>
+        <div className="settings-row settings-row-sep">
+          <span className="field-label">
+            {strings.settings.photos}
+            <small className="muted photo-fit-hint">{strings.settings.photosHint}</small>
+          </span>
+          <Segmented
+            label={strings.settings.photos}
+            value={fit}
+            onChange={chooseFit}
+            options={PHOTO_FITS.map((f) => ({ value: f, label: strings.settings.photoFitOptions[f] }))}
+          />
         </div>
       </div>
       <TimezoneRow />

@@ -123,6 +123,7 @@ export const plants = {
       move: "Move",
       more: "More…",
     },
+    thisPlant: "This plant",
     editDetails: "Edit details",
     detailsTitle: "Details",
     end: "End",

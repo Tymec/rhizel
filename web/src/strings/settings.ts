@@ -2,6 +2,9 @@ import { TOPIC_WORDS, TOPICS } from "@rhizel/shared";
 
 export const settings = {
   settings: {
+    photos: "Photos",
+    photosHint: "How a wide or tall photo sits in its frame. Opened in full, it always shows whole.",
+    photoFitOptions: { fill: "Fill", fit: "Fit" },
     appearance: "Appearance",
     appearanceOptions: { system: "System", dark: "Dark", light: "Light" },
     colorScheme: "Color scheme",

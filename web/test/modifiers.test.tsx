@@ -96,7 +96,7 @@ describe("plant page", () => {
     expect(screen.queryByRole("button", { name: new RegExp(strings.plant.tiles.stage) })).toBeNull();
     expect(screen.queryByRole("button", { name: new RegExp(strings.plant.tiles.harvest) })).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: new RegExp(strings.plant.tiles.more) }));
-    await userEvent.click(await screen.findByRole("button", { name: new RegExp(strings.settling.trackGrowth) }));
+    await userEvent.click(await screen.findByRole("switch", { name: new RegExp(strings.settling.trackGrowth) }));
     await waitFor(() => expect(calls.find((c) => c.method === "PATCH")?.body).toEqual({ tracking: "full" }));
   });
 });

@@ -143,26 +143,31 @@ export function MoreModifiers({ p, onDone }: { p: PlantView; onDone: () => void 
   const error = recovery.error ?? patch.error;
   return (
     <>
+      <div className="kit-row">
+        <span className="kit-row-main">
+          <span className="kit-row-title">{S.trackGrowth}</span>
+          <span className="kit-row-sub">{display ? S.displayOnlyHint : S.trackGrowthHint}</span>
+        </span>
+        <Switch
+          label={S.trackGrowth}
+          on={!display}
+          disabled={patch.isPending}
+          onChange={(on) => patch.mutate({ tracking: on ? "full" : "display" })}
+        />
+      </div>
       {!display && !p.recovery && (
         <button
           type="button"
-          className="button-soft more-option"
+          className="kit-row kit-row-go"
           disabled={recovery.isPending}
           onClick={() => recovery.mutate({ action: "start" }, { onSuccess: onDone })}
         >
-          <span>{S.start}</span>
-          <small className="muted">{S.startHint}</small>
+          <span className="kit-row-main">
+            <span className="kit-row-title">{S.start}</span>
+            <span className="kit-row-sub">{S.startHint}</span>
+          </span>
         </button>
       )}
-      <button
-        type="button"
-        className="button-soft more-option"
-        disabled={patch.isPending}
-        onClick={() => patch.mutate({ tracking: display ? "full" : "display" }, { onSuccess: onDone })}
-      >
-        <span>{display ? S.trackGrowth : S.displayOnly}</span>
-        <small className="muted">{display ? S.trackGrowthHint : S.displayOnlyHint}</small>
-      </button>
       {error && <p className="form-error">{errorText(error)}</p>}
     </>
   );
