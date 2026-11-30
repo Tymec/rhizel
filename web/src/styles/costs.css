@@ -843,3 +843,33 @@
   --rent-bg: #e8eef6;
   --rent-fg: #22476e;
 }
+
+/* Wide screens: the receipt sits left of the form, which moves right, so it can be read while typing lines. */
+.receipt-pane {
+  position: fixed;
+  z-index: 60;
+  top: min(10vh, 84px);
+  left: 24px;
+  width: 420px;
+  max-height: calc(100dvh - min(16vh, 132px));
+  overflow-y: auto;
+  display: grid;
+  gap: 12px;
+  padding: 22px 18px 18px;
+  border: 1px solid var(--edge);
+  border-radius: 22px;
+  background: var(--surface);
+  box-shadow: var(--dialog-shadow);
+}
+.receipt-pane-close {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+}
+body.receipt-side .dialog-wide {
+  left: auto;
+  right: 24px;
+  transform: none;
+  width: calc(100vw - 48px - 420px - 16px);
+  max-width: 860px;
+}

@@ -1,6 +1,7 @@
 import type { PurchaseView } from "@rhizel/shared";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   useCreatePurchase,
   useDeletePurchase,
@@ -124,12 +125,34 @@ function Receipts({
   );
 }
 
-/** One receipt, full size, with Remove (asks once). */
+const SIDE_QUERY = "(min-width: 1200px)";
+const useSideBySide = () => {
+  const [side, setSide] = useState(() => typeof matchMedia === "function" && matchMedia(SIDE_QUERY).matches);
+  useEffect(() => {
+    if (typeof matchMedia !== "function") return;
+    const m = matchMedia(SIDE_QUERY);
+    const on = () => setSide(m.matches);
+    m.addEventListener("change", on);
+    return () => m.removeEventListener("change", on);
+  }, []);
+  return side;
+};
+
+/**
+ * One receipt, full size, with Remove (asks once). On a big screen it sits beside the form (the form moves
+ * right) so the receipt can be read while the lines are typed; elsewhere it is a sheet over the form.
+ */
 function ReceiptSheet({ id, onClose }: { id: string; onClose: () => void }) {
+  const side = useSideBySide();
   const del = useDeleteReceipt();
   const [asking, setAsking] = useState(false);
-  return (
-    <Sheet open title={P.receipt} onClose={onClose} size="wide">
+  useEffect(() => {
+    if (!side) return;
+    document.body.classList.add("receipt-side");
+    return () => document.body.classList.remove("receipt-side");
+  }, [side]);
+  const body = (
+    <>
       <img className="receipt-full" src={`/api/photos/${id}/full`} alt={P.receipt} />
       {del.error && (
         <p className="form-error" role="alert">
@@ -156,6 +179,26 @@ function ReceiptSheet({ id, onClose }: { id: string; onClose: () => void }) {
           {P.removeReceipt}
         </button>
       )}
+    </>
+  );
+  return side ? (
+    createPortal(
+      <aside className="receipt-pane" aria-label={P.receipt}>
+        <button
+          type="button"
+          className="icon-button receipt-pane-close"
+          aria-label={strings.actions.close}
+          onClick={onClose}
+        >
+          <Icon name="close" size={18} />
+        </button>
+        {body}
+      </aside>,
+      document.body,
+    )
+  ) : (
+    <Sheet open title={P.receipt} onClose={onClose} size="wide">
+      {body}
     </Sheet>
   );
 }
