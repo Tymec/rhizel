@@ -840,12 +840,18 @@ details > summary {
   gap: 0.5rem;
 }
 /* A <details> does not lay its content out as a grid (a gap is ignored), so space the children by margin. */
+details.fieldset {
+  padding: 0;
+}
 details.fieldset[open] > :not(summary) {
-  margin-top: 14px;
+  margin: 14px 18px 0;
+}
+details.fieldset[open] > :last-child:not(summary) {
+  margin-bottom: 16px;
 }
 /* The whole header is the target: it highlights edge to edge and shows it is a button. */
 details.fieldset > summary {
-  margin: -16px -18px;
+  margin: 0;
   padding: 0 18px;
   min-height: 56px;
   border-radius: var(--radius);

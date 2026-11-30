@@ -70,8 +70,9 @@
 }
 .money-inline-actions > button {
   width: auto;
-  min-height: 40px;
-  padding: 0 18px;
+  min-height: var(--tap);
+  padding: 0 22px;
+  border-radius: 12px;
 }
 @media (max-width: 560px) {
   .money-inline-actions {
@@ -527,6 +528,7 @@
   cursor: default;
 }
 .mini-stepper b {
+  white-space: nowrap;
   min-width: 52px;
   text-align: center;
 }
@@ -558,9 +560,11 @@
 .notify-when {
   --notify-ctrl-w: 172px;
 }
-.notify-when .notify-times {
-  width: var(--notify-ctrl-w);
-  justify-content: space-between;
+@media (max-width: 560px) {
+  .notify-when .notify-times {
+    width: var(--notify-ctrl-w);
+    justify-content: space-between;
+  }
 }
 .notify-when .mini-stepper {
   width: var(--notify-ctrl-w);
@@ -1296,7 +1300,7 @@ button.offline-line {
 /* Backups: every control sits in one 150 px column; the switch column to its right stays empty on rows without one. */
 .backups-card .notify-line-ctrl,
 .backups-card .backup-actions {
-  width: 150px;
+  width: 176px;
   margin-left: auto;
   padding-right: 0;
 }
