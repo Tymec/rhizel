@@ -253,6 +253,7 @@ function Electricity({ s, money, wide }: { s: Sum; money: Money; wide: boolean }
           <div className="costs-elec-pad">
             <Link to="/settings/money" className="costs-hint">
               {c.setKwhPrice}
+              <Icon name="forward" size={18} />
             </Link>
           </div>
         )}

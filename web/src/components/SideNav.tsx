@@ -63,7 +63,7 @@ export function SideNav() {
       <div className="side-nav-footer">
         {about ? (
           <Link to="/settings/changelog" className="side-nav-version">
-            {buildVersion(about) ? `v${buildVersion(about)}` : strings.about.dev}
+            {buildVersion(about) ? `v${buildVersion(about)}` : strings.about.devShort}
             {newerRelease(about) && <VersionDot />}
           </Link>
         ) : (

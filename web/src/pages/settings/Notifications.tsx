@@ -1,7 +1,7 @@
 import { inQuietHours, SETTINGS_DEFAULTS } from "@rhizel/shared";
 import { usePatchSettings, useSettings } from "../../api/careQueries";
 import { thisDeviceId, useNotify } from "../../api/notifyQueries";
-import { MiniStepper } from "../../components/MiniStepper";
+import { DaysField } from "../../components/MiniStepper";
 import { errorText } from "../../components/SaveForm";
 import { Skeleton } from "../../components/Skeleton";
 import { Switch } from "../../components/Switch";
@@ -130,7 +130,7 @@ function WhenCard() {
             <span className="notify-ctrl-label" aria-hidden="true">
               After
             </span>
-            <MiniStepper
+            <DaysField
               label={T.lateAfter}
               value={late}
               min={1}

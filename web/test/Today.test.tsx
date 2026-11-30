@@ -89,6 +89,13 @@ describe("Today", () => {
     expect(within(soon).getByText(/Nutrient change/)).toBeInTheDocument();
   });
 
+  it("a task done today that is back for its next turn shows as done and can't be checked again", async () => {
+    setup({}, [task("rule:d", "reservoir_change", addDays(today, 2), "soon", { last_done: today })]);
+    const row = await screen.findByRole("button", { name: "Done: Nutrient change · DWC tote A" });
+    expect(row).toBeDisabled();
+    expect(screen.getByText(/Done today/)).toBeInTheDocument();
+  });
+
   it("checking a task completes it with Undo", async () => {
     const user = userEvent.setup();
     const calls = setup();

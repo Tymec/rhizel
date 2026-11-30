@@ -362,7 +362,16 @@
   justify-content: space-between;
   gap: 6px;
 }
+.side-nav-footer > a,
+.side-nav-footer > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .side-nav-logout {
+  flex: none;
+  white-space: nowrap;
   display: inline-flex;
   align-items: center;
   gap: 6px;

@@ -188,7 +188,19 @@
   border-radius: 3px;
 }
 .costs-hint {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
   font-weight: 700;
+  text-decoration: none;
+}
+.costs-elec-pad:only-child {
+  padding: 0;
+}
+.costs-elec-pad:only-child > .costs-hint {
+  min-height: 52px;
+  padding: 0 16px;
 }
 .costs-warn {
   margin: 0;

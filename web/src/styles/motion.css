@@ -39,11 +39,14 @@
 .button-soft:active:not(:disabled),
 .place-card:active,
 .chip-button:active,
-a.kit-row:active,
-button.kit-row:active,
 .button-danger:active:not(:disabled),
 .pressable:active {
   transform: scale(0.98);
+}
+/* A row inside a card presses with a darker fill, not a shrink (which pulled it away from the card's edges). */
+a.kit-row:active,
+button.kit-row:active {
+  background: var(--hover);
 }
 @media (hover: hover) {
   a.kit-row:hover,

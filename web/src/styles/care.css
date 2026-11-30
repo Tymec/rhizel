@@ -178,6 +178,17 @@
 .task-leaving {
   animation: task-out 200ms var(--ease) forwards;
 }
+.task-done .task-check {
+  background: var(--accent);
+  color: var(--accent-text);
+  border-color: var(--accent);
+  cursor: default;
+  opacity: 0.55;
+}
+.task-done .task-main {
+  opacity: 0.6;
+  cursor: default;
+}
 .task-leaving .task-check {
   background: var(--accent);
   color: var(--accent-text);

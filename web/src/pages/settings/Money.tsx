@@ -117,7 +117,7 @@ function ElectricityCard() {
         {prices.data && (adding || rows.length === 0) && (
           <NewKwhPrice currency={currency} onDone={() => setAdding(false)} canCancel={rows.length > 0} />
         )}
-        <small className="muted">{M.keepsOld}</small>
+        {!(adding || rows.length === 0) && <small className="muted">{M.keepsOld}</small>}
       </div>
     </section>
   );
@@ -147,6 +147,7 @@ function NewKwhPrice({ currency, onDone, canCancel }: { currency: string; onDone
         <DateField label={M.from} value={day ?? today} today={today} onChange={setDay} />
       </div>
       <div className="money-inline-actions">
+        <small className="muted money-note">{M.keepsOld}</small>
         {canCancel && (
           <button type="button" className="button-soft" onClick={onDone}>
             {strings.actions.cancel}

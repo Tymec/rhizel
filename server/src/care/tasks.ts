@@ -136,6 +136,7 @@ async function collectTasks(db: Executor, config: Config, { days, now = new Date
           due: k.due,
           ...(k.kind === "top_up" ? withLitres(topUp(s)) : { hint: k.hint, litres: null }),
           source: "rule",
+          last_done: k.last_done,
         }),
       );
     }

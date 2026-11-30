@@ -508,6 +508,8 @@
 }
 .fb-shot {
   flex: none;
+  padding: 0;
+  cursor: zoom-in;
   width: 120px;
   border-radius: 10px;
   border: 1px solid var(--edge);
@@ -528,12 +530,12 @@
 .fb-detail-wide .fb-shot {
   width: auto;
   max-width: 100%;
-  max-height: 250px;
+  max-height: 380px;
 }
 .fb-detail-wide .fb-shot img {
   width: auto;
   max-width: 100%;
-  max-height: 250px;
+  max-height: 380px;
   object-fit: contain;
 }
 .fb-detail-main {
@@ -616,14 +618,16 @@
 .fb-details summary::-webkit-details-marker {
   display: none;
 }
-.fb-chevron {
-  transition: transform 120ms;
+.fb-zoom {
+  display: block;
+  max-width: 100%;
+  max-height: 75dvh;
+  margin: 0 auto;
+  object-fit: contain;
 }
-.fb-details[open] .fb-chevron {
-  transform: rotate(180deg);
+.settings-shell:has(.fb-split) {
+  max-width: 1100px;
 }
-@media (prefers-reduced-motion: reduce) {
-  .fb-chevron {
-    transition: none;
-  }
+.fb-split {
+  grid-template-columns: minmax(280px, 340px) minmax(0, 1fr);
 }

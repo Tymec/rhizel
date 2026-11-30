@@ -112,7 +112,7 @@ function BackupsCard({ status, tz }: { status: BackupStatus; tz: string }) {
   const time = s ? s.backup_time : status.time;
   const keep = s?.backup_keep ?? status.keep;
   return (
-    <section aria-label={D.backups} className="kit-card">
+    <section aria-label={D.backups} className="kit-card backups-card">
       <StatusRow status={status} tz={tz} />
       <div className="notify-line notify-line-compact">
         <div className="notify-line-head">

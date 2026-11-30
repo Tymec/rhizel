@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useWide } from "../useWide";
 import { Icon } from "./icons";
 import { Sheet } from "./Sheet";
 
@@ -63,7 +64,58 @@ function Wheel({
  * "08:00" picked with two wheels (hours, minutes) in a sheet; the browser's time input follows the OS language.
  * Tapping a row or scrolling only moves the wheels: Done saves, anything else cancels.
  */
-export function TimeField({ label, value, onSave }: { label: string; value: string; onSave: (v: string) => void }) {
+export function TimeField(props: { label: string; value: string; onSave: (v: string) => void }) {
+  return useWide() ? <TimeTyped {...props} /> : <TimeWheels {...props} />;
+}
+
+/** On a computer: hours and minutes typed (or stepped with the arrow keys), saved when the field is left. */
+function TimeTyped({ label, value, onSave }: { label: string; value: string; onSave: (v: string) => void }) {
+  const [h, m] = value.split(":").map(Number) as [number, number];
+  const [hour, setHour] = useState(two(h));
+  const [minute, setMinute] = useState(two(m));
+  useEffect(() => {
+    setHour(two(h));
+    setMinute(two(m));
+  }, [h, m]);
+  const commit = () => {
+    const nh = Math.min(23, Math.max(0, Number.parseInt(hour, 10) || 0));
+    const nm = Math.min(59, Math.max(0, Number.parseInt(minute, 10) || 0));
+    setHour(two(nh));
+    setMinute(two(nm));
+    if (nh !== h || nm !== m) onSave(`${two(nh)}:${two(nm)}`);
+  };
+  const field = (name: string, v: string, set: (s: string) => void, max: number) => (
+    <input
+      type="text"
+      inputMode="numeric"
+      className="time-part"
+      aria-label={`${label}, ${name}`}
+      value={v}
+      maxLength={2}
+      onChange={(e) => set(e.target.value.replace(/\D/g, ""))}
+      onFocus={(e) => e.currentTarget.select()}
+      onBlur={commit}
+      onKeyDown={(e) => {
+        if (e.key === "Enter") e.currentTarget.blur();
+        if (e.key === "ArrowUp" || e.key === "ArrowDown") {
+          e.preventDefault();
+          const n = ((Number.parseInt(v, 10) || 0) + (e.key === "ArrowUp" ? 1 : -1) + max + 1) % (max + 1);
+          set(two(n));
+        }
+      }}
+    />
+  );
+  return (
+    <span className="time-typed" role="group" aria-label={label}>
+      <Icon name="clock" size={16} />
+      {field("hour", hour, setHour, 23)}
+      <b aria-hidden="true">:</b>
+      {field("minute", minute, setMinute, 59)}
+    </span>
+  );
+}
+
+function TimeWheels({ label, value, onSave }: { label: string; value: string; onSave: (v: string) => void }) {
   const [open, setOpen] = useState(false);
   const [h, m] = value.split(":").map(Number) as [number, number];
   const [hour, setHour] = useState(h);

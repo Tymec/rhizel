@@ -1,3 +1,6 @@
+import { useEffect, useState } from "react";
+import { useWide } from "../useWide";
+
 type Props = {
   label: string;
   value: number;
@@ -33,6 +36,48 @@ export function MiniStepper({ label, value, min, max, step = 1, format, onChange
       >
         +
       </button>
+    </span>
+  );
+}
+
+/** A number of days: the − value + pill on a phone, a typed number with its unit on a computer. */
+export function DaysField(props: Props & { unit?: string }) {
+  const wide = useWide();
+  const { value, min, max, onChange, label, disabled } = props;
+  const [text, setText] = useState(String(value));
+  useEffect(() => setText(String(value)), [value]);
+  if (!wide) return <MiniStepper {...props} />;
+  const commit = () => {
+    const n = Math.min(max, Math.max(min, Number.parseInt(text, 10) || value));
+    setText(String(n));
+    if (n !== value) onChange(n);
+  };
+  return (
+    <span className="number-typed">
+      <input
+        type="text"
+        inputMode="numeric"
+        aria-label={label}
+        disabled={disabled}
+        value={text}
+        maxLength={3}
+        onChange={(e) => setText(e.target.value.replace(/\D/g, ""))}
+        onFocus={(e) => e.currentTarget.select()}
+        onBlur={commit}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") e.currentTarget.blur();
+          if (e.key === "ArrowUp" || e.key === "ArrowDown") {
+            e.preventDefault();
+            const n = Math.min(
+              max,
+              Math.max(min, (Number.parseInt(text, 10) || value) + (e.key === "ArrowUp" ? 1 : -1)),
+            );
+            setText(String(n));
+            if (n !== value) onChange(n);
+          }
+        }}
+      />
+      <span className="muted">{props.unit ?? "days"}</span>
     </span>
   );
 }

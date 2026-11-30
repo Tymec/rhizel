@@ -204,7 +204,10 @@ describe("feedback detail", () => {
     detail("a", { "GET /api/feedback/a": a });
     expect(await screen.findByText(/Note a/)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Developer/ })).toHaveAttribute("href", "/settings/developer");
-    expect(screen.getByRole("link", { name: "Open the full screenshot" })).toHaveAttribute("href", a.image_url);
+    // The screenshot opens enlarged, with a link to the full picture in a new tab.
+    await userEvent.click(screen.getByRole("button", { name: "Enlarge the screenshot" }));
+    expect(screen.getByRole("link", { name: "Open the screenshot in a new tab" })).toHaveAttribute("href", a.image_url);
+    await userEvent.click(screen.getByRole("button", { name: "Close" }));
     const dl = screen.getByText(F.details).closest("details")!;
     expect(dl).toHaveTextContent("/plants/p1?tab=care");
     expect(dl).toHaveTextContent("0.9.0");

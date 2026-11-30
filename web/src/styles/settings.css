@@ -61,8 +61,12 @@
 }
 .money-inline-actions {
   display: flex;
+  align-items: center;
   justify-content: flex-end;
   gap: 8px;
+}
+.money-note {
+  margin-right: auto;
 }
 .money-inline-actions > button {
   width: auto;
@@ -71,12 +75,14 @@
 }
 @media (max-width: 560px) {
   .money-inline-actions {
-    display: grid;
-    grid-auto-flow: column;
-    grid-auto-columns: minmax(0, 1fr);
+    flex-wrap: wrap;
+  }
+  .money-note {
+    flex: 1 0 100%;
+    margin: 0 0 2px;
   }
   .money-inline-actions > button {
-    width: 100%;
+    flex: 1 1 0;
   }
 }
 .settings-section > .link-button {
@@ -1242,4 +1248,64 @@ button.offline-line {
 .topic-what dd {
   margin: 2px 0 0;
   line-height: 1.4;
+}
+
+.time-typed,
+.number-typed {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 40px;
+  padding: 0 12px;
+  border-radius: 12px;
+  background: var(--surface-2);
+  color: var(--accent);
+  font-weight: 700;
+}
+.time-typed:focus-within,
+.number-typed:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.time-typed input,
+.number-typed input {
+  width: 2.2ch;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  box-shadow: none;
+}
+.number-typed input {
+  width: 3ch;
+  color: var(--text);
+}
+.time-typed .icon {
+  margin-right: 4px;
+}
+/* The control never runs under the switch: the label gives way, the control keeps its size and a gap. */
+.notify-line-ctrl {
+  margin-left: auto;
+  padding-right: 6px;
+}
+
+/* Backups: every control sits in one 150 px column; the switch column to its right stays empty on rows without one. */
+.backups-card .notify-line-ctrl,
+.backups-card .backup-actions {
+  width: 150px;
+  margin-left: auto;
+  padding-right: 0;
+}
+.backups-card .backup-actions,
+.backups-card .notify-line:not(:has(.switch)) .notify-line-ctrl {
+  margin-right: 62px;
+}
+.backups-card .notify-line-ctrl > *,
+.backups-card .backup-actions > * {
+  width: 100%;
+  justify-content: center;
 }
