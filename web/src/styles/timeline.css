@@ -57,9 +57,26 @@
 }
 .entry-foot > p {
   margin: 0;
+  min-width: 0;
 }
 .entry-foot > .button-danger {
   flex: none;
+  width: auto;
+  min-height: 44px;
+  padding: 0 18px;
+}
+@media (max-width: 520px) {
+  .entry-foot {
+    flex-direction: column-reverse;
+    align-items: stretch;
+    gap: 8px;
+  }
+  .entry-foot > .button-danger {
+    width: 100%;
+  }
+}
+.entry-hint {
+  margin: 0;
 }
 .entry-full-text {
   margin: 0;
@@ -226,7 +243,7 @@
   .alert-actions .button-soft {
     flex: 1 1 auto;
     justify-content: center;
-    min-height: 40px;
+    min-height: var(--tap);
     padding: 0 10px;
     white-space: nowrap;
   }
@@ -262,9 +279,14 @@
 }
 .filter-chips {
   display: flex;
+  align-items: center;
   gap: 6px;
   overflow-x: auto;
   scrollbar-width: none;
+}
+.filter-chips .chip-button {
+  flex: none;
+  white-space: nowrap;
 }
 .month-h {
   font-size: 13px;

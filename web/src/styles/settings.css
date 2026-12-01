@@ -2,7 +2,7 @@
 .settings-shell {
   max-width: 820px;
   margin: 0 auto;
-  padding: 30px 40px 48px;
+  padding: 30px 40px 84px;
   display: grid;
   gap: 20px;
 }
@@ -56,7 +56,7 @@
 }
 @media (min-width: 900px) and (max-width: 1140px) {
   .settings-shell {
-    padding: 24px 28px 48px;
+    padding: 24px 28px 84px;
   }
 }
 .money-inline-actions {
@@ -426,11 +426,14 @@
   justify-content: center;
   align-items: center;
   gap: 8px;
+  width: 100%;
   height: 200px;
   margin: 8px auto;
   max-width: 260px;
 }
 .wheels-colon {
+  position: relative;
+  z-index: 1;
   font-size: 22px;
   font-weight: 800;
 }
@@ -476,6 +479,7 @@
   font-weight: 800;
 }
 .switch {
+  position: relative;
   width: 52px;
   height: 32px;
   flex: none;
@@ -486,6 +490,11 @@
   background: var(--surface-2);
   cursor: pointer;
   transition: background 160ms;
+}
+.switch::before {
+  content: "";
+  position: absolute;
+  inset: -6px 0;
 }
 .switch-knob {
   width: 26px;
@@ -512,6 +521,7 @@
   background: var(--surface-2);
 }
 .mini-stepper button {
+  position: relative;
   width: 36px;
   height: 36px;
   border: 0;
@@ -522,6 +532,11 @@
   font-size: 19px;
   font-weight: 700;
   cursor: pointer;
+}
+.mini-stepper button::before {
+  content: "";
+  position: absolute;
+  inset: -4px;
 }
 .mini-stepper button:disabled {
   opacity: 0.4;
@@ -559,12 +574,6 @@
 }
 .notify-when {
   --notify-ctrl-w: 172px;
-}
-@media (max-width: 560px) {
-  .notify-when .notify-times {
-    width: var(--notify-ctrl-w);
-    justify-content: space-between;
-  }
 }
 .notify-when .mini-stepper {
   width: var(--notify-ctrl-w);
@@ -798,8 +807,10 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 0;
+  padding: 8px 6px;
+  margin: -8px -6px;
   border: 0;
+  border-radius: 8px;
   background: none;
   font: inherit;
   font-family: ui-monospace, "SFMono-Regular", Menlo, monospace;
@@ -1291,29 +1302,45 @@ button.offline-line {
 .time-typed .icon {
   margin-right: 4px;
 }
-/* The control never runs under the switch: the label gives way, the control keeps its size and a gap. */
-.notify-line-ctrl {
-  margin-left: auto;
-  padding-right: 6px;
+.backups-card .kit-row {
+  padding-inline: 16px;
 }
+@media (min-width: 561px) {
+  /* The control never runs under the switch: the label gives way, the control keeps its size and a gap. */
+  .notify-line-ctrl {
+    margin-left: auto;
+    padding-right: 6px;
+  }
 
-/* Backups: every control sits in one 150 px column; the switch column to its right stays empty on rows without one. */
-.backups-card .notify-line-ctrl,
-.backups-card .backup-actions {
-  width: 176px;
-  margin-left: auto;
-  padding-right: 0;
+  /* Backups: every control sits in one 150 px column; the switch column to its right stays empty on rows without one. */
+  .backups-card .notify-line-ctrl,
+  .backups-card .backup-actions {
+    width: 176px;
+    margin-left: auto;
+    padding-right: 0;
+  }
+  .backups-card .backup-actions,
+  .backups-card .notify-line:not(:has(.switch)) .notify-line-ctrl {
+    margin-right: 62px;
+  }
+  .backups-card .notify-line-ctrl > *,
+  .backups-card .backup-actions > * {
+    width: 100%;
+    justify-content: center;
+  }
 }
-.backups-card .backup-actions,
-.backups-card .notify-line:not(:has(.switch)) .notify-line-ctrl {
-  margin-right: 62px;
-}
-.backups-card .notify-line-ctrl > *,
-.backups-card .backup-actions > * {
-  width: 100%;
-  justify-content: center;
+@media (max-width: 560px) {
+  .backups-card .backup-status {
+    flex-wrap: wrap;
+  }
+  .backups-card .backup-actions {
+    flex: 1 0 100%;
+    width: 100%;
+    margin: 4px 0 0;
+  }
 }
 .photo-fit-hint {
   display: block;
+  font-size: 12.5px;
   font-weight: 500;
 }

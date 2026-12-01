@@ -349,7 +349,7 @@ function PlantPage({ p, species }: { p: PlantView; species?: SpeciesView }) {
           }}
         />
       )}
-      <Sheet open={sheet === "more"} title={p.name} onClose={close}>
+      <Sheet open={sheet === "more"} title={p.name} closeLabel={strings.actions.close} onClose={close}>
         <MoreCare
           scope={careScope}
           onPick={(t) => {

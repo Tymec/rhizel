@@ -230,6 +230,9 @@
 .cost-prow > span {
   min-width: 0;
 }
+.cost-prow > :last-child {
+  text-align: right;
+}
 @media (hover: hover) {
   button.cost-prow:hover {
     background: var(--hover);
@@ -304,6 +307,8 @@
 }
 .dialog-wide:has(.purchase-body) {
   width: min(1040px, calc(100vw - 48px));
+  top: min(6vh, 48px);
+  max-height: calc(100dvh - min(12vh, 96px));
 }
 .purchase-three {
   display: grid;
@@ -370,6 +375,9 @@
   border-radius: 12px;
   background: var(--surface-2);
 }
+.dialog .receipt-full {
+  max-height: min(56dvh, 520px);
+}
 .receipt-add {
   display: flex;
   align-items: center;
@@ -416,7 +424,8 @@
   align-items: center;
   justify-self: start;
   min-height: 28px;
-  padding: 0 10px;
+  padding: 4px 10px;
+  line-height: 1.3;
   border-radius: 999px;
   background: var(--soft);
   color: var(--accent);
@@ -526,8 +535,8 @@
 }
 .purchase-box {
   display: grid;
-  gap: 12px;
-  padding: 16px;
+  gap: 10px;
+  padding: 14px;
   border: 1px solid var(--edge);
   border-radius: 16px;
   background: var(--panel);
@@ -540,6 +549,19 @@
 .purchase-box .purchase-two {
   grid-template-columns: minmax(0, 1.5fr) minmax(110px, 1fr);
   gap: 10px;
+}
+.purchase-box .use-pick {
+  max-height: 156px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.purchase-box .use-pick-option {
+  min-height: 40px;
+}
+@media (pointer: coarse) {
+  .purchase-box .use-pick-option {
+    min-height: var(--tap);
+  }
 }
 .purchase-picked {
   display: flex;
@@ -866,17 +888,44 @@
   max-height: calc(100dvh - min(16vh, 132px));
   overflow-y: auto;
   display: grid;
+  align-content: start;
   gap: 12px;
-  padding: 22px 18px 18px;
+  padding: 18px;
   border: 1px solid var(--edge);
   border-radius: 22px;
   background: var(--surface);
   box-shadow: var(--dialog-shadow);
 }
-.receipt-pane-close {
-  position: absolute;
-  top: 8px;
-  right: 8px;
+.receipt-confirm {
+  display: grid;
+  gap: 10px;
+  width: 100%;
+}
+.receipt-confirm-ask {
+  margin: 0;
+}
+.receipt-confirm-acts {
+  display: grid;
+  gap: 10px;
+}
+.dialog .sheet-foot .receipt-confirm {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.dialog .sheet-foot .receipt-confirm-acts {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: none;
+}
+.dialog .sheet-foot .receipt-confirm-acts .button-danger {
+  width: auto;
+  min-height: 44px;
+  padding: 0 20px;
+  font-size: 15px;
+  border-radius: 12px;
 }
 body.receipt-side .dialog-wide {
   left: auto;

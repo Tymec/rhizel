@@ -21,6 +21,7 @@ export const useSystemNodes = (systemId: string) =>
   useQuery({
     queryKey: ["nodes", "system", systemId],
     queryFn: () => apiFetch<SystemNodeCard[]>(`/api/systems/${systemId}/nodes`),
+    enabled: Boolean(systemId),
     ...LIVE,
   });
 

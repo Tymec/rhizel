@@ -66,6 +66,7 @@
 }
 .group-panel {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 12px;
   padding: 14px 10px 4px;
 }
@@ -150,6 +151,7 @@
 /* A room is one surface: its systems sit on it as flat rows, the photo straight on the surface (no card, no tile). */
 .group-panel .place-card {
   background: none;
+  border: 0;
   padding: 8px;
   min-height: 0;
 }
@@ -168,6 +170,7 @@
 @media (hover: hover) {
   .group-panel .place-card:hover {
     background: var(--hover);
+    border-color: transparent;
   }
 }
 @media (max-width: 899px) {
@@ -245,6 +248,7 @@
 }
 .vessel-panels .panel-body {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 10px;
 }
 .vessel-head {
@@ -267,6 +271,7 @@
 }
 .vessel-head-text {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   min-width: 0;
 }
 .vessel-head-text b {
@@ -323,6 +328,12 @@
   gap: 8px;
   flex-wrap: wrap;
   padding: 2px;
+}
+.young-tile {
+  display: inline-grid;
+  place-items: center;
+  min-width: 44px;
+  min-height: 44px;
 }
 .young-tile .plant-icon {
   width: 34px;

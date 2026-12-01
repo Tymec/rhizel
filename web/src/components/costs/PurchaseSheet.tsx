@@ -159,45 +159,69 @@ function ReceiptSheet({ id, onClose }: { id: string; onClose: () => void }) {
           {errorText(del.error)}
         </p>
       )}
-      {asking ? (
-        <div className="card stack-tight">
-          <p>{P.removeReceiptAsk}</p>
-          <button
-            type="button"
-            className="button-danger"
-            disabled={del.isPending}
-            onClick={() => del.mutate(id, { onSuccess: onClose })}
-          >
-            {P.removeReceipt}
-          </button>
-          <button type="button" className="button-soft" onClick={() => setAsking(false)}>
-            {strings.actions.cancel}
-          </button>
-        </div>
-      ) : (
-        <button type="button" className="button-soft purchase-remove" onClick={() => setAsking(true)}>
-          {P.removeReceipt}
-        </button>
-      )}
     </>
   );
-  return side ? (
-    createPortal(
+  const removeButton = (
+    <button type="button" className="button-soft purchase-remove" onClick={() => setAsking(true)}>
+      {P.removeReceipt}
+    </button>
+  );
+  const confirmButton = (
+    <button
+      type="button"
+      className="button-danger"
+      disabled={del.isPending}
+      onClick={() => del.mutate(id, { onSuccess: onClose })}
+    >
+      {P.removeReceipt}
+    </button>
+  );
+  const cancelButton = (
+    <button type="button" className="button-soft" onClick={() => setAsking(false)}>
+      {strings.actions.cancel}
+    </button>
+  );
+  if (side) {
+    return createPortal(
       <aside className="receipt-pane" aria-label={P.receipt}>
-        <button
-          type="button"
-          className="icon-button receipt-pane-close"
-          aria-label={strings.actions.close}
-          onClick={onClose}
-        >
-          <Icon name="close" size={18} />
-        </button>
+        <div className="sheet-head">
+          <h3 className="sheet-title">{P.receipt}</h3>
+          <button
+            type="button"
+            className="icon-button sheet-close"
+            aria-label={strings.actions.close}
+            onClick={onClose}
+          >
+            <Icon name="close" size={18} />
+          </button>
+        </div>
         {body}
+        {asking ? (
+          <div className="card stack-tight">
+            <p>{P.removeReceiptAsk}</p>
+            {confirmButton}
+            {cancelButton}
+          </div>
+        ) : (
+          removeButton
+        )}
       </aside>,
       document.body,
-    )
+    );
+  }
+  const footer = asking ? (
+    <div className="receipt-confirm">
+      <p className="receipt-confirm-ask">{P.removeReceiptAsk}</p>
+      <div className="receipt-confirm-acts">
+        {cancelButton}
+        {confirmButton}
+      </div>
+    </div>
   ) : (
-    <Sheet open title={P.receipt} onClose={onClose} size="wide">
+    removeButton
+  );
+  return (
+    <Sheet open title={P.receipt} onClose={onClose} size="wide" footer={footer}>
       {body}
     </Sheet>
   );

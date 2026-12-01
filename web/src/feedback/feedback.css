@@ -466,6 +466,16 @@
 .fb-row {
   align-items: center;
 }
+.fb-row-sub {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  min-width: 0;
+}
+.fb-row-age {
+  flex: none;
+  white-space: nowrap;
+}
 .fb-row-selected {
   background: var(--surface-2);
 }
@@ -481,11 +491,12 @@
   /* Zero own height: the list never stretches the row, it fills the detail's height and scrolls. */
   height: 0;
   min-height: 100%;
+  border-radius: var(--radius);
   overflow-y: auto;
   scrollbar-width: thin;
 }
 .fb-split-list > .kit-card {
-  flex: 1;
+  flex: 0 0 auto;
 }
 .fb-split-detail {
   background: var(--surface);

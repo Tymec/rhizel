@@ -52,7 +52,7 @@
     --accent: #2f6b4f;
     --accent-text: #ffffff;
     --soft: #e3eee7;
-    --warn: #a85a14;
+    --warn: #944e10;
     --warn-bg: #f6e8da;
     --pending: #8f6b1e;
     --danger: #b3261e;
@@ -79,7 +79,7 @@
   --accent: #2f6b4f;
   --accent-text: #ffffff;
   --soft: #e3eee7;
-  --warn: #a85a14;
+  --warn: #944e10;
   --warn-bg: #f6e8da;
   --pending: #8f6b1e;
   --danger: #b3261e;
@@ -199,7 +199,7 @@
     --accent: #2f6b4f;
     --accent-text: #ffffff;
     --soft: #e3eee7;
-    --warn: #b45d22;
+    --warn: #944812;
     --warn-bg: #f8e6d8;
     --required: #b83724;
     --seg-active-bg: #f8e6d8;
@@ -217,11 +217,11 @@
     --line: #cbd7e3;
     --hover: #eaf0f6;
     --text: #101824;
-    --muted: #5a6c80;
+    --muted: #57697d;
     --accent: #0f7a53;
     --accent-text: #ffffff;
     --soft: #ddf3ea;
-    --warn: #b05c10;
+    --warn: #944c0c;
     --warn-bg: #faebd7;
     --required: #c42b38;
     --seg-active-bg: #ddf3ea;
@@ -240,10 +240,10 @@
     --hover: #e7f2ea;
     --text: #102016;
     --muted: #526e5c;
-    --accent: #1f7a44;
+    --accent: #1b6f3d;
     --accent-text: #ffffff;
     --soft: #daf0e2;
-    --warn: #a65c12;
+    --warn: #924f0c;
     --warn-bg: #f8ebda;
     --required: #b8322f;
     --seg-active-bg: #daf0e2;
@@ -265,7 +265,7 @@
     --accent: #2c6e46;
     --accent-text: #ffffff;
     --soft: #e0efe4;
-    --warn: #ad5814;
+    --warn: #964a0e;
     --warn-bg: #f8e9d8;
     --required: #b53226;
     --seg-active-bg: #e0efe4;
@@ -288,7 +288,7 @@
   --accent: #2f6b4f;
   --accent-text: #ffffff;
   --soft: #e3eee7;
-  --warn: #b45d22;
+  --warn: #944812;
   --warn-bg: #f8e6d8;
   --required: #b83724;
   --seg-active-bg: #f8e6d8;
@@ -306,11 +306,11 @@
   --line: #cbd7e3;
   --hover: #eaf0f6;
   --text: #101824;
-  --muted: #5a6c80;
+  --muted: #57697d;
   --accent: #0f7a53;
   --accent-text: #ffffff;
   --soft: #ddf3ea;
-  --warn: #b05c10;
+  --warn: #944c0c;
   --warn-bg: #faebd7;
   --required: #c42b38;
   --seg-active-bg: #ddf3ea;
@@ -329,10 +329,10 @@
   --hover: #e7f2ea;
   --text: #102016;
   --muted: #526e5c;
-  --accent: #1f7a44;
+  --accent: #1b6f3d;
   --accent-text: #ffffff;
   --soft: #daf0e2;
-  --warn: #a65c12;
+  --warn: #924f0c;
   --warn-bg: #f8ebda;
   --required: #b8322f;
   --seg-active-bg: #daf0e2;
@@ -354,7 +354,7 @@
   --accent: #2c6e46;
   --accent-text: #ffffff;
   --soft: #e0efe4;
-  --warn: #ad5814;
+  --warn: #964a0e;
   --warn-bg: #f8e9d8;
   --required: #b53226;
   --seg-active-bg: #e0efe4;
@@ -379,9 +379,11 @@
 :root {
   scrollbar-color: var(--line) transparent;
 }
-html {
-  /* A page that gains or loses its scrollbar (switching tabs) would shift sideways. */
-  scrollbar-gutter: stable;
+@media (min-width: 900px) {
+  html {
+    /* A page that gains or loses its scrollbar (switching tabs) would shift sideways. */
+    scrollbar-gutter: stable;
+  }
 }
 body {
   margin: 0;
@@ -842,6 +844,7 @@ details > summary {
 /* A <details> does not lay its content out as a grid (a gap is ignored), so space the children by margin. */
 details.fieldset {
   padding: 0;
+  overflow: hidden;
 }
 details.fieldset[open] > :not(summary) {
   margin: 14px 18px 0;
@@ -859,6 +862,7 @@ details.fieldset > summary {
 details.fieldset[open] > summary {
   margin-bottom: 0;
   border-radius: var(--radius) var(--radius) 0 0;
+  border-bottom: 1px solid var(--line);
 }
 @media (hover: hover) {
   details.fieldset > summary:hover {

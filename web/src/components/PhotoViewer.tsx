@@ -47,23 +47,25 @@ export function PhotoViewer({
           {strings.photo.saveCaption}
         </button>
       )}
-      <button
-        type="button"
-        className="button-danger"
-        disabled={del.isPending}
-        onClick={() => {
-          if (!sure) return setSure(true);
-          del.mutate(id, {
-            onSuccess: () => {
-              onDone();
-              toast.show(strings.photo.deleted);
-            },
-          });
-        }}
-      >
-        {sure ? strings.photo.confirmDelete : strings.photo.delete}
-      </button>
-      <p className="muted small">{strings.photo.deleteHint}</p>
+      <div className="entry-foot">
+        <p className="muted small">{strings.photo.deleteHint}</p>
+        <button
+          type="button"
+          className="button-danger"
+          disabled={del.isPending}
+          onClick={() => {
+            if (!sure) return setSure(true);
+            del.mutate(id, {
+              onSuccess: () => {
+                onDone();
+                toast.show(strings.photo.deleted);
+              },
+            });
+          }}
+        >
+          {sure ? strings.photo.confirmDelete : strings.photo.delete}
+        </button>
+      </div>
     </>
   );
 }

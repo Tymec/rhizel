@@ -68,6 +68,11 @@ export function Plants() {
     g.plants.push(p);
     groups.set(key, g);
   }
+  const endedGroup = groups.get("ended");
+  if (endedGroup) {
+    groups.delete("ended");
+    groups.set("ended", endedGroup);
+  }
 
   return (
     <section className="page page-plants stack">

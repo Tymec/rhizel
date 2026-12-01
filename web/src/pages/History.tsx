@@ -259,7 +259,7 @@ export function EntrySheet({
             </button>
           )}
           {!ref && event.kind !== "photo" && event.kind !== "maintenance" && (
-            <p className="muted">{strings.history.noEntryActions}</p>
+            <p className="muted entry-hint">{strings.history.noEntryActions}</p>
           )}
           {ref && (
             <>

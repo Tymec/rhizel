@@ -130,7 +130,10 @@ function Row({ f, wide, tab, selected }: { f: Feedback; wide: boolean; tab: Feed
           <CategoryPill category={f.category} />
         </span>
         <span className="kit-row-title ellipsis">{first}</span>
-        <span className="kit-row-sub ellipsis">{`${routeLabel(f)} · ${age}`}</span>
+        <span className="kit-row-sub fb-row-sub">
+          <span className="ellipsis">{routeLabel(f)}</span>
+          <span className="fb-row-age">{`· ${age}`}</span>
+        </span>
       </span>
     </Link>
   );
