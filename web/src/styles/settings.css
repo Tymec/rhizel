@@ -1351,9 +1351,11 @@ button.offline-line {
 }
 .number-typed {
   cursor: text;
+  gap: 6px;
 }
 .number-typed input {
-  width: 3ch;
+  width: 2ch;
+  text-align: center;
   color: var(--text);
 }
 .time-typed .icon {
@@ -1403,7 +1405,7 @@ button.offline-line {
 }
 .photo-fit-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
 }
 .photo-fit-card {
@@ -1462,6 +1464,10 @@ button.offline-line {
   width: 100%;
   height: auto;
 }
+.photo-fit-frame[data-fit="stretch"] svg {
+  width: 100%;
+  height: 100%;
+}
 .photo-fit-name {
   font-size: 13.5px;
   font-weight: 700;
@@ -1472,6 +1478,15 @@ button.offline-line {
   font-weight: 500;
   line-height: 1.3;
   color: var(--muted);
+}
+@media (max-width: 440px) {
+  .photo-fit-card {
+    padding: 10px 6px;
+  }
+  .photo-fit-frame {
+    width: 58px;
+    height: 58px;
+  }
 }
 .dev-send-feedback {
   justify-self: start;

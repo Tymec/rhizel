@@ -4,7 +4,7 @@ export type Appearance = (typeof APPEARANCES)[number];
 export const PALETTES = ["default", "terracotta", "slate", "moss", "espresso"] as const;
 export type Palette = (typeof PALETTES)[number];
 
-export const PHOTO_FITS = ["fill", "fit"] as const;
+export const PHOTO_FITS = ["fill", "fit", "stretch"] as const;
 export type PhotoFit = (typeof PHOTO_FITS)[number];
 const FIT_KEY = "rz-photo-fit";
 const KEY = "rz-appearance";
@@ -95,11 +95,11 @@ export function setPalette(p: Palette): void {
   applyPalette(p);
 }
 
-/** How a wide or tall photo sits in its frame (this device): "fill" crops, "fit" shows the whole picture. */
+/** How a wide or tall photo sits in its frame (this device): "fill" crops, "fit" shows the whole picture, "stretch" fills without cropping. */
 export function getPhotoFit(): PhotoFit {
   try {
     const v = localStorage.getItem(FIT_KEY);
-    return v === "fit" ? "fit" : "fill";
+    return (PHOTO_FITS as readonly string[]).includes(v ?? "") ? (v as PhotoFit) : "fill";
   } catch {
     return "fill";
   }
@@ -107,8 +107,8 @@ export function getPhotoFit(): PhotoFit {
 
 export function applyPhotoFit(f: PhotoFit): void {
   const root = document.documentElement;
-  if (f === "fit") root.dataset.photoFit = "fit";
-  else delete root.dataset.photoFit;
+  if (f === "fill") delete root.dataset.photoFit;
+  else root.dataset.photoFit = f;
 }
 
 export function setPhotoFit(f: PhotoFit): void {

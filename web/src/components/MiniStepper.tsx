@@ -52,6 +52,7 @@ export function DaysField(props: Props & { unit?: string }) {
     setText(String(n));
     if (n !== value) onChange(n);
   };
+  const current = Number.parseInt(text, 10) || value;
   return (
     <label className="number-typed">
       <input
@@ -77,7 +78,7 @@ export function DaysField(props: Props & { unit?: string }) {
           }
         }}
       />
-      <span className="muted">{props.unit ?? "days"}</span>
+      <span className="muted">{props.unit ?? (current === 1 ? "day" : "days")}</span>
     </label>
   );
 }

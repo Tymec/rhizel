@@ -480,17 +480,72 @@
   align-items: stretch;
 }
 .fb-split-list {
+  position: relative;
   display: flex;
   flex-direction: column;
   /* Zero own height: the list never stretches the row, it fills the detail's height and scrolls. */
   height: 0;
   min-height: 100%;
-  border-radius: var(--radius);
+  overflow: hidden;
+}
+.fb-split-list::before,
+.fb-split-list::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 32px;
+  pointer-events: none;
+  z-index: 1;
+  opacity: 0;
+  transition: opacity 150ms var(--ease);
+}
+.fb-split-list::before {
+  top: 0;
+  background: linear-gradient(to bottom, var(--surface) 15%, transparent);
+}
+.fb-split-list::after {
+  bottom: 0;
+  height: 56px;
+  background: linear-gradient(to top, var(--surface) 38%, transparent);
+}
+.fb-split-list[data-scroll-up="true"]::before,
+.fb-split-list[data-scroll-down="true"]::after {
+  opacity: 1;
+}
+.fb-split-scroll {
+  flex: 1;
+  min-height: 0;
   overflow-y: auto;
   scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--muted) 42%, transparent) transparent;
 }
-.fb-split-list > .kit-card {
-  flex: 0 0 auto;
+.fb-split-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+.fb-split-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.fb-split-scroll::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--muted) 42%, transparent);
+  border-radius: 999px;
+}
+.fb-scroll-cue {
+  position: absolute;
+  left: 50%;
+  bottom: 6px;
+  transform: translateX(-50%);
+  z-index: 2;
+  pointer-events: none;
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  border: 1px solid var(--edge);
+  color: var(--muted);
+  box-shadow: var(--lift);
 }
 .fb-split-detail {
   background: var(--surface);

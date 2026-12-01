@@ -1,5 +1,5 @@
 import type { Feedback, FeedbackStatus } from "@rhizel/shared";
-import { useState } from "react";
+import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { useFeedbackList } from "../api/feedbackQueries";
 import { Icon } from "../components/icons";
@@ -72,6 +72,37 @@ export function FeedbackPage() {
       {F.button}
     </button>
   );
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const prevTab = useRef(tab);
+  const [scroll, setScroll] = useState({ up: false, down: false });
+  const syncScroll = useCallback(() => {
+    const el = scrollRef.current;
+    if (!el) {
+      setScroll((prev) => (prev.up || prev.down ? { up: false, down: false } : prev));
+      return;
+    }
+    const up = el.scrollTop > 1;
+    const down = el.scrollTop + el.clientHeight < el.scrollHeight - 1;
+    setScroll((prev) => (prev.up === up && prev.down === down ? prev : { up, down }));
+  }, []);
+  useLayoutEffect(() => {
+    const el = scrollRef.current;
+    if (!wide || q.isPending || q.isError || shown.length === 0 || !el) {
+      prevTab.current = tab;
+      setScroll((prev) => (prev.up || prev.down ? { up: false, down: false } : prev));
+      return;
+    }
+    if (prevTab.current !== tab) {
+      prevTab.current = tab;
+      el.scrollTop = 0;
+    }
+    syncScroll();
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(syncScroll);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [syncScroll, shown.length, tab, wide, q.isPending, q.isError]);
+  const rows = shown.map((f) => <Row key={f.id} f={f} wide={wide} tab={tab} selected={selected?.id === f.id} />);
   const body = q.isPending ? (
     <Skeleton kind="rows" rows={2} />
   ) : q.isError ? (
@@ -79,11 +110,7 @@ export function FeedbackPage() {
   ) : shown.length === 0 ? (
     <EmptyBox icon="check" text={tab === "open" ? F.noneOpen : F.noneFixed} />
   ) : (
-    <div className="kit-card">
-      {shown.map((f) => (
-        <Row key={f.id} f={f} wide={wide} tab={tab} selected={selected?.id === f.id} />
-      ))}
-    </div>
+    <div className="kit-card">{rows}</div>
   );
   return (
     <SectionPage
@@ -117,7 +144,20 @@ export function FeedbackPage() {
       )}
       {wide && !q.isPending && !q.isError && shown.length > 0 ? (
         <div className="fb-split">
-          <div className="fb-split-list">{body}</div>
+          <div
+            className="fb-split-list kit-card"
+            data-scroll-up={scroll.up ? "true" : undefined}
+            data-scroll-down={scroll.down ? "true" : undefined}
+          >
+            <div className="fb-split-scroll" ref={scrollRef} onScroll={syncScroll}>
+              {rows}
+            </div>
+            {scroll.down && (
+              <span className="fb-scroll-cue" aria-hidden="true">
+                <Icon name="down" size={14} />
+              </span>
+            )}
+          </div>
           {selected && (
             <section aria-label={F.title} className="fb-split-detail">
               <FeedbackDetail

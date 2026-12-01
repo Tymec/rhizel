@@ -4,8 +4,12 @@ export const settings = {
   settings: {
     photos: "Photos",
     photosHint: "How a wide or tall photo sits in its frame. Opened in full, it always shows whole.",
-    photoFitOptions: { fill: "Fill", fit: "Fit" },
-    photoFitSubs: { fill: "Crops to fill the square", fit: "Shows the whole photo" },
+    photoFitOptions: { fill: "Fill", fit: "Fit", stretch: "Stretch" },
+    photoFitSubs: {
+      fill: "Crops to fill the square",
+      fit: "Shows the whole photo",
+      stretch: "Stretches to fill the square",
+    },
     appearance: "Appearance",
     appearanceOptions: { system: "System", dark: "Dark", light: "Light" },
     colorScheme: "Color scheme",
@@ -61,7 +65,7 @@ export const settings = {
     quietUntil: "Quiet until",
     lateAfter: "Late after",
     lateHint: "Then the digest is louder",
-    days: (n: number) => `${n} d`,
+    days: (n: number) => (n === 1 ? "1 day" : `${n} days`),
     devices: "Devices",
     services: "Services",
     heartbeat: "Heartbeat",

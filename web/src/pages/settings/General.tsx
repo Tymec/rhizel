@@ -99,7 +99,7 @@ export function General() {
                 onClick={() => chooseFit(f)}
               >
                 <span className="photo-fit-frame" data-fit={f} aria-hidden="true">
-                  <PhotoFitPreview />
+                  <PhotoFitPreview stretch={f === "stretch"} />
                 </span>
                 <span className="photo-fit-name">{strings.settings.photoFitOptions[f]}</span>{" "}
                 <span className="photo-fit-sub">{strings.settings.photoFitSubs[f]}</span>
@@ -115,10 +115,10 @@ export function General() {
   );
 }
 
-/** Wide 16:10 botanical scene with edge markers so Fill visibly crops edges and Fit letterboxes in --bg. */
-function PhotoFitPreview() {
+/** Wide 16:10 botanical scene with edge markers so Fill crops edges, Fit letterboxes in --bg, and Stretch fills the square. */
+function PhotoFitPreview({ stretch }: { stretch?: boolean }) {
   return (
-    <svg viewBox="0 0 80 50" aria-hidden="true" focusable="false">
+    <svg viewBox="0 0 80 50" preserveAspectRatio={stretch ? "none" : undefined} aria-hidden="true" focusable="false">
       <rect width="80" height="50" fill="var(--soft)" />
       <rect y="36" width="80" height="14" fill="var(--surface-2)" opacity="0.55" />
       <path

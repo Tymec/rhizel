@@ -1,5 +1,5 @@
 import type { Feedback } from "@rhizel/shared";
-import { screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it } from "vitest";
 import { FeedbackDetailPage } from "../src/feedback/FeedbackDetail";
@@ -116,6 +116,50 @@ describe("feedback list", () => {
     await userEvent.click(await screen.findByRole("link", { name: /Note b/ }));
     expect(router.state.location.search).toBe("?tab=open&item=b");
     expect(await within(detail).findByText(/Note b/)).toBeInTheDocument();
+  });
+
+  it("wide: renders .fb-split-scroll inside .fb-split-list.kit-card and toggles scroll cue/fades", async () => {
+    setWide(true);
+    mockApi({
+      ...base,
+      "GET /api/feedback": list([a, b, c]),
+      "GET /api/feedback/a": a,
+    });
+    const { container } = section();
+    await screen.findByRole("region", { name: F.title });
+
+    const listEl = container.querySelector(".fb-split-list.kit-card") as HTMLElement;
+    const scroller = listEl.querySelector(".fb-split-scroll") as HTMLElement;
+    expect(listEl).toBeInTheDocument();
+    expect(scroller).toBeInTheDocument();
+    expect(within(scroller).getByRole("link", { name: /Note a/ })).toBeInTheDocument();
+    expect(listEl).not.toHaveAttribute("data-scroll-up");
+    expect(listEl).not.toHaveAttribute("data-scroll-down");
+    expect(listEl.querySelector(".fb-scroll-cue")).toBeNull();
+
+    let scrollTop = 0;
+    Object.defineProperties(scroller, {
+      scrollHeight: { configurable: true, get: () => 500 },
+      clientHeight: { configurable: true, get: () => 200 },
+      scrollTop: { configurable: true, get: () => scrollTop },
+    });
+
+    fireEvent.scroll(scroller);
+    expect(listEl).not.toHaveAttribute("data-scroll-up");
+    expect(listEl).toHaveAttribute("data-scroll-down", "true");
+    expect(listEl.querySelector(".fb-scroll-cue")).toBeInTheDocument();
+
+    scrollTop = 100;
+    fireEvent.scroll(scroller);
+    expect(listEl).toHaveAttribute("data-scroll-up", "true");
+    expect(listEl).toHaveAttribute("data-scroll-down", "true");
+    expect(listEl.querySelector(".fb-scroll-cue")).toBeInTheDocument();
+
+    scrollTop = 300;
+    fireEvent.scroll(scroller);
+    expect(listEl).toHaveAttribute("data-scroll-up", "true");
+    expect(listEl).not.toHaveAttribute("data-scroll-down");
+    expect(listEl.querySelector(".fb-scroll-cue")).toBeNull();
   });
 });
 

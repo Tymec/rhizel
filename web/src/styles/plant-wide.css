@@ -175,6 +175,9 @@
 .plant-cols.plant-top {
   align-items: stretch;
 }
+.plant-cols.plant-top:has(.money-parts-fold[open]) {
+  align-items: start;
+}
 .plant-cols.plant-top > .stack {
   display: flex;
   flex-direction: column;
@@ -188,6 +191,14 @@
   flex: 1;
   display: grid;
   place-items: center;
+}
+.plant-cols.plant-top > .stack > section:last-child > .care-group:last-of-type {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+.plant-cols.plant-top > .stack > section:last-child > .care-group:last-of-type > .care-tiles {
+  flex: 1;
 }
 .plant-cols.plant-top > section[data-money] {
   display: flex;
@@ -215,7 +226,10 @@
   }
 }
 
-/* Settings › General › Photos = Fit: a wide or tall picture shows whole inside its frame. */
+/* Settings › General › Photos: Fit shows whole inside its frame; Stretch fills the frame without cropping. */
 html[data-photo-fit="fit"] :is(.plant-pic img, .plant-icon img, .packet-photo, .photo-strip img, .timeline-thumb) {
   object-fit: contain;
+}
+html[data-photo-fit="stretch"] :is(.plant-pic img, .plant-icon img, .packet-photo, .photo-strip img, .timeline-thumb) {
+  object-fit: fill;
 }
