@@ -1,6 +1,6 @@
 # Rhizel — Server & Web UI Spec
 
-> Status: v0.4 (2026-11-29). Built through 0.4.1: the plant app (MA), assistants and activity (MB), versioning (MJ), backups (MI), the offline queue (MC), the seed stash (MH), nodes with simulated units (M2), wishlist, feedback, gear and costs (MF), photos through the assistant. Built after it: M5a (charts, targets, alerts with notification categories, sensor tasks, live updates). Rows and fields marked with a later milestone are planned. Designs: [docs/design/](../design/).
+> Status: v0.4 (2026-12-01). Built through 0.4.2: the plant app (MA), assistants and activity (MB), versioning (MJ), backups (MI), the offline queue (MC), the seed stash (MH), nodes with simulated units (M2), wishlist, feedback, gear and costs (MF), photos through the assistant, and M5a (charts, targets, alerts with notification categories, sensor tasks, live updates). Rows and fields marked with a later milestone are planned. Designs: [docs/design/](../design/).
 
 ## 1. Deployment
 

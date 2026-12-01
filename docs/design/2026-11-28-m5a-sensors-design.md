@@ -1,6 +1,6 @@
 # Nodes in the app, part 1: charts, alerts and sensor tasks (M5a)
 
-> **Status:** Built · 2026-11-28 · milestone M5, first part (M5a) · built and tested on simulated nodes ·
+> **Status:** Built · 2026-11-28 · milestone M5, first part (M5a) (released in 0.4.2) · built and tested on simulated nodes ·
 > mockups: phone + PC boards for Today, the system page, the chart, targets, alerts and notification categories ·
 > Historical record: code and docs/spec are the source of truth. As built: see [As built](#as-built) at the end
 > (later rulings and details the sections below don't have).
