@@ -9,7 +9,7 @@ import { useDaysSince } from "../components/care/careWords";
 import { MoneyCard } from "../components/costs/MoneyCard";
 import { HarvestSheet } from "../components/HarvestSheet";
 import { Icon, type IconName, PlantGlyph } from "../components/icons";
-import { Badge, Card, TopBar } from "../components/kit";
+import { Badge, Card, Row, TopBar } from "../components/kit";
 import { PhotoSheet } from "../components/PhotoInput";
 import { PlantIcon } from "../components/PlantIcon";
 import { errorText } from "../components/SaveForm";
@@ -360,23 +360,11 @@ function PlantPage({ p, species }: { p: PlantView; species?: SpeciesView }) {
         <div className="care-more-h muted small">{strings.plant.thisPlant}</div>
         <div className="kit-card">
           {alive && <MoreModifiers p={p} onDone={close} />}
-          <button type="button" className="kit-row kit-row-go" onClick={() => setSheet("details")}>
-            <span className="kit-row-main">
-              <span className="kit-row-title">{strings.plant.editDetails}</span>
-            </span>
-          </button>
+          <Row title={strings.plant.editDetails} chevron onClick={() => setSheet("details")} />
           {alive && p.origin_batch_id && (
-            <button type="button" className="kit-row kit-row-go" onClick={() => setSheet("putBack")}>
-              <span className="kit-row-main">
-                <span className="kit-row-title">{strings.plant.putBack}</span>
-              </span>
-            </button>
+            <Row title={strings.plant.putBack} chevron onClick={() => setSheet("putBack")} />
           )}
-          <button type="button" className="kit-row kit-row-go kit-row-danger" onClick={() => setSheet("end")}>
-            <span className="kit-row-main">
-              <span className="kit-row-title">{strings.plant.end}</span>
-            </span>
-          </button>
+          <Row title={strings.plant.end} chevron danger onClick={() => setSheet("end")} />
         </div>
       </Sheet>
       <Sheet open={sheet === "putBack"} title={strings.plant.putBack} sub={p.name} onClose={close}>

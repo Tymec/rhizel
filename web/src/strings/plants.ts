@@ -56,9 +56,7 @@ export const plants = {
     display: "Display",
     repotted: (days: number) => (days === 0 ? "Repotted today" : `Repotted ${days} d ago`),
     trackGrowth: "Track growth",
-    trackGrowthHint: "If it grows a node or roots: brings stages, feeding and harvests back.",
     displayOnly: "Display only",
-    displayOnlyHint: "Kept for looks (a leaf in a jar, a sealed terrarium): no stages, feeding or harvests.",
     trackHint: "Off keeps it for looks: no stages, feeding or harvests.",
     pausedSettling: (date: string | null) =>
       date ? `Paused while it settles in · resumes ${date}` : "Paused while it settles in",

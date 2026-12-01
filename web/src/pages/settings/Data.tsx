@@ -18,10 +18,10 @@ import { errorText } from "../../components/SaveForm";
 import { Sheet } from "../../components/Sheet";
 import { Skeleton } from "../../components/Skeleton";
 import { Switch } from "../../components/Switch";
+import { TimeField } from "../../components/TimeField";
 import { useToast } from "../../components/Toast";
 import { strings } from "../../strings";
 import { Export } from "./Export";
-import { TimeField } from "./notifications/parts";
 
 const D = strings.data;
 /** Newest files shown before "All N backups". */

@@ -1,7 +1,9 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
+import { strings } from "../strings";
 import { useWide } from "../useWide";
 import { Icon } from "./icons";
 import { Sheet } from "./Sheet";
+import { clampInt, typedNumberHandlers } from "./typedNumber";
 
 const ROW = 40;
 const two = (n: number) => String(n).padStart(2, "0");
@@ -21,6 +23,7 @@ function Wheel({
   const box = useRef<HTMLDivElement>(null);
   const timer = useRef<number>(0);
   const first = useRef(true);
+  const listId = useId();
   // Put the value in the middle: at once on open, smoothly when a tap on a row changes it.
   useEffect(() => {
     const el = box.current;
@@ -29,12 +32,34 @@ function Wheel({
     first.current = false;
   }, [value]);
   useEffect(() => () => window.clearTimeout(timer.current), []);
+  const onKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    const next =
+      e.key === "ArrowDown"
+        ? Math.min(count - 1, value + 1)
+        : e.key === "ArrowUp"
+          ? Math.max(0, value - 1)
+          : e.key === "PageDown"
+            ? Math.min(count - 1, value + 5)
+            : e.key === "PageUp"
+              ? Math.max(0, value - 5)
+              : e.key === "Home"
+                ? 0
+                : e.key === "End"
+                  ? count - 1
+                  : null;
+    if (next === null) return;
+    e.preventDefault();
+    if (next !== value) onChange(next);
+  };
   return (
     <div
       ref={box}
       className="wheel-col"
       role="listbox"
+      tabIndex={0}
       aria-label={label}
+      aria-activedescendant={`${listId}-${value}`}
+      onKeyDown={onKeyDown}
       onScroll={(e) => {
         const top = e.currentTarget.scrollTop;
         window.clearTimeout(timer.current);
@@ -47,11 +72,16 @@ function Wheel({
       {Array.from({ length: count }, (_, n) => (
         <button
           key={n}
+          id={`${listId}-${n}`}
           type="button"
           role="option"
+          tabIndex={-1}
           aria-selected={n === value}
           className={n === value ? "wheel-row on" : "wheel-row"}
-          onClick={() => onChange(n)}
+          onClick={() => {
+            onChange(n);
+            box.current?.focus();
+          }}
         >
           {two(n)}
         </button>
@@ -78,39 +108,38 @@ function TimeTyped({ label, value, onSave }: { label: string; value: string; onS
     setMinute(two(m));
   }, [h, m]);
   const commit = () => {
-    const nh = Math.min(23, Math.max(0, Number.parseInt(hour, 10) || 0));
-    const nm = Math.min(59, Math.max(0, Number.parseInt(minute, 10) || 0));
+    const nh = clampInt(hour, 0, 0, 23);
+    const nm = clampInt(minute, 0, 0, 59);
     setHour(two(nh));
     setMinute(two(nm));
     if (nh !== h || nm !== m) onSave(`${two(nh)}:${two(nm)}`);
   };
-  const field = (name: string, v: string, set: (s: string) => void, max: number) => (
+  const field = (ariaLabel: string, v: string, set: (s: string) => void, max: number) => (
     <input
       type="text"
       inputMode="numeric"
       className="time-part"
-      aria-label={`${label}, ${name}`}
+      aria-label={ariaLabel}
       value={v}
       maxLength={2}
-      onChange={(e) => set(e.target.value.replace(/\D/g, ""))}
-      onFocus={(e) => e.currentTarget.select()}
-      onBlur={commit}
-      onKeyDown={(e) => {
-        if (e.key === "Enter") e.currentTarget.blur();
-        if (e.key === "ArrowUp" || e.key === "ArrowDown") {
-          e.preventDefault();
-          const n = ((Number.parseInt(v, 10) || 0) + (e.key === "ArrowUp" ? 1 : -1) + max + 1) % (max + 1);
-          set(two(n));
-        }
-      }}
+      {...typedNumberHandlers({
+        value: v,
+        fallback: 0,
+        min: 0,
+        max,
+        wrap: true,
+        format: two,
+        onText: set,
+        onCommit: commit,
+      })}
     />
   );
   return (
     <span className="time-typed" role="group" aria-label={label}>
       <Icon name="clock" size={16} />
-      {field("hour", hour, setHour, 23)}
+      {field(strings.fields.hourPart(label), hour, setHour, 23)}
       <b aria-hidden="true">:</b>
-      {field("minute", minute, setMinute, 59)}
+      {field(strings.fields.minutePart(label), minute, setMinute, 59)}
     </span>
   );
 }
@@ -144,11 +173,11 @@ function TimeWheels({ label, value, onSave }: { label: string; value: string; on
           }}
         >
           <div className="wheels">
-            <Wheel label="Hour" count={24} value={hour} onChange={setHour} />
+            <Wheel label={strings.fields.hour} count={24} value={hour} onChange={setHour} />
             <span className="wheels-colon" aria-hidden="true">
               :
             </span>
-            <Wheel label="Minute" count={60} value={minute} onChange={setMinute} />
+            <Wheel label={strings.fields.minute} count={60} value={minute} onChange={setMinute} />
             <div className="wheels-band" aria-hidden="true" />
           </div>
         </Sheet>

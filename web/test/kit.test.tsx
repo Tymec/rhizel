@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { createMemoryRouter, RouterProvider, useNavigate } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { Segmented, TopBar, useStoredChoice } from "../src/components/kit";
+import { Row, Segmented, TopBar, useStoredChoice } from "../src/components/kit";
 import { Sheet } from "../src/components/Sheet";
 import { Stepper } from "../src/components/Stepper";
 import { Tile } from "../src/components/Tile";
@@ -272,6 +272,53 @@ describe("Sheet on wide screens", () => {
       </Sheet>,
     );
     expect(screen.getByRole("button", { name: "Move here" }).closest(".sheet-foot")).not.toBeNull();
+  });
+
+  it("onDone puts Done in header on phone, in footer on wide, and Escape cancels", async () => {
+    setWide(false);
+    const onDone = vi.fn();
+    const onClose = vi.fn();
+    const { rerender } = render(
+      <Sheet open title="Pick time" onClose={onClose} onDone={onDone}>
+        <p>Wheels</p>
+      </Sheet>,
+    );
+    const phoneDone = screen.getByRole("button", { name: strings.actions.done });
+    expect(phoneDone.closest(".sheet-head")).not.toBeNull();
+    await userEvent.click(phoneDone);
+    expect(onDone).toHaveBeenCalledTimes(1);
+
+    setWide(true);
+    rerender(
+      <Sheet open title="Pick time" onClose={onClose} onDone={onDone}>
+        <p>Wheels</p>
+      </Sheet>,
+    );
+    const wideDone = screen.getByRole("button", { name: strings.actions.done });
+    expect(wideDone.closest(".sheet-foot")).not.toBeNull();
+    await userEvent.keyboard("{Escape}");
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(onDone).toHaveBeenCalledTimes(1);
+
+    rerender(
+      <Sheet open title="Pick time" onClose={onClose} onDone={onDone} footer={<button type="button">Custom</button>}>
+        <p>Wheels</p>
+      </Sheet>,
+    );
+    expect(screen.getByRole("button", { name: "Custom" }).closest(".sheet-foot")).not.toBeNull();
+    expect(screen.queryByRole("button", { name: strings.actions.done })).toBeNull();
+  });
+});
+
+describe("Row", () => {
+  it("supports chevron and danger styling", async () => {
+    const onClick = vi.fn();
+    render(<Row title="End plant" chevron danger onClick={onClick} />);
+    const btn = screen.getByRole("button", { name: "End plant" });
+    expect(btn).toHaveClass("kit-row", "kit-row-danger");
+    expect(btn.querySelector(".kit-row-chevron")).not.toBeNull();
+    await userEvent.click(btn);
+    expect(onClick).toHaveBeenCalledTimes(1);
   });
 });
 

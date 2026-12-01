@@ -52,6 +52,16 @@ export const common = {
     logOut: "Log out",
     edit: "Edit",
   },
+  fields: {
+    hour: "Hour",
+    minute: "Minute",
+    hourPart: (label: string) => `${label}, hour`,
+    minutePart: (label: string) => `${label}, minute`,
+    less: (label: string) => `Less ${label}`,
+    more: (label: string) => `More ${label}`,
+    day: "day",
+    days: "days",
+  },
   errors: {
     network: "Couldn't reach the server. Your changes are still here — try again.",
     unauthorized: "Wrong password, or you've been logged out.",

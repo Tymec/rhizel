@@ -497,6 +497,11 @@
 .wheel-col::-webkit-scrollbar {
   display: none;
 }
+.wheel-col:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+  border-radius: 12px;
+}
 .wheel-row {
   display: block;
   width: 100%;
@@ -1355,7 +1360,6 @@ button.offline-line {
 }
 .number-typed input {
   width: 2ch;
-  text-align: center;
   color: var(--text);
 }
 .time-typed .icon {

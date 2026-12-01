@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
+import { strings } from "../strings";
 import { useWide } from "../useWide";
+import { clampInt, typedNumberHandlers } from "./typedNumber";
 
 type Props = {
   label: string;
@@ -19,7 +21,7 @@ export function MiniStepper({ label, value, min, max, step = 1, format, onChange
     <span className="mini-stepper" role="group" aria-label={label}>
       <button
         type="button"
-        aria-label={`Less ${label}`}
+        aria-label={strings.fields.less(label)}
         disabled={disabled || value <= min}
         onClick={() => set(value - step)}
       >
@@ -30,7 +32,7 @@ export function MiniStepper({ label, value, min, max, step = 1, format, onChange
       </b>
       <button
         type="button"
-        aria-label={`More ${label}`}
+        aria-label={strings.fields.more(label)}
         disabled={disabled || value >= max}
         onClick={() => set(value + step)}
       >
@@ -48,11 +50,11 @@ export function DaysField(props: Props & { unit?: string }) {
   useEffect(() => setText(String(value)), [value]);
   if (!wide) return <MiniStepper {...props} />;
   const commit = () => {
-    const n = Math.min(max, Math.max(min, Number.parseInt(text, 10) || value));
+    const n = clampInt(text, value, min, max);
     setText(String(n));
     if (n !== value) onChange(n);
   };
-  const current = Number.parseInt(text, 10) || value;
+  const current = clampInt(text, value, min, max);
   return (
     <label className="number-typed">
       <input
@@ -62,23 +64,19 @@ export function DaysField(props: Props & { unit?: string }) {
         disabled={disabled}
         value={text}
         maxLength={3}
-        onChange={(e) => setText(e.target.value.replace(/\D/g, ""))}
-        onFocus={(e) => e.currentTarget.select()}
-        onBlur={commit}
-        onKeyDown={(e) => {
-          if (e.key === "Enter") e.currentTarget.blur();
-          if (e.key === "ArrowUp" || e.key === "ArrowDown") {
-            e.preventDefault();
-            const n = Math.min(
-              max,
-              Math.max(min, (Number.parseInt(text, 10) || value) + (e.key === "ArrowUp" ? 1 : -1)),
-            );
-            setText(String(n));
+        {...typedNumberHandlers({
+          value: text,
+          fallback: value,
+          min,
+          max,
+          onText: setText,
+          onStep: (n) => {
             if (n !== value) onChange(n);
-          }
-        }}
+          },
+          onCommit: commit,
+        })}
       />
-      <span className="muted">{props.unit ?? (current === 1 ? "day" : "days")}</span>
+      <span className="muted">{props.unit ?? (current === 1 ? strings.fields.day : strings.fields.days)}</span>
     </label>
   );
 }

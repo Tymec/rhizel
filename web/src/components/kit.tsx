@@ -55,11 +55,13 @@ type RowProps = {
   chevron?: boolean;
   /** "dim" greys the row (something that has ended). */
   dim?: boolean;
+  /** "danger" styles the row title in `--danger` (destructive actions). */
+  danger?: boolean;
 };
 
 /** A list row inside a Card: a link, a button, or plain. Title and sub are ellipsized. */
-export function Row({ to, onClick, lead, title, sub, badges, side, chevron, dim }: RowProps) {
-  const cls = dim ? "kit-row kit-row-dim" : "kit-row";
+export function Row({ to, onClick, lead, title, sub, badges, side, chevron, dim, danger }: RowProps) {
+  const cls = ["kit-row", dim && "kit-row-dim", danger && "kit-row-danger"].filter(Boolean).join(" ");
   const body = (
     <>
       {lead}
