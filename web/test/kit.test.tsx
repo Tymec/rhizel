@@ -1,10 +1,10 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { createMemoryRouter, RouterProvider, useNavigate } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Row, Segmented, TopBar, useStoredChoice } from "../src/components/kit";
-import { Sheet } from "../src/components/Sheet";
+import { Sheet, useSheetCompanion } from "../src/components/Sheet";
 import { Stepper } from "../src/components/Stepper";
 import { Tile } from "../src/components/Tile";
 import { ToastProvider, useToast } from "../src/components/Toast";
@@ -339,6 +339,43 @@ describe("Stacked sheets", () => {
     await userEvent.keyboard("{Escape}");
     expect(upper).toHaveBeenCalledTimes(1);
     expect(lower).not.toHaveBeenCalled();
+  });
+
+  it("escape closes a companion pane before its owner sheet", async () => {
+    const closeSheet = vi.fn();
+    const closeCompanion = vi.fn();
+    function WithCompanion() {
+      const [showPeer, setShowPeer] = useState(true);
+      const ref = useRef<HTMLElement>(null);
+      useSheetCompanion(
+        ref,
+        () => {
+          closeCompanion();
+          setShowPeer(false);
+        },
+        showPeer,
+      );
+      return (
+        <>
+          <p>Form</p>
+          {showPeer && (
+            <aside ref={ref} aria-label="Receipt">
+              <button type="button">Remove</button>
+            </aside>
+          )}
+        </>
+      );
+    }
+    render(
+      <Sheet open title="Purchase" onClose={closeSheet}>
+        <WithCompanion />
+      </Sheet>,
+    );
+    await userEvent.keyboard("{Escape}");
+    expect(closeCompanion).toHaveBeenCalledTimes(1);
+    expect(closeSheet).not.toHaveBeenCalled();
+    await userEvent.keyboard("{Escape}");
+    expect(closeSheet).toHaveBeenCalledTimes(1);
   });
 });
 

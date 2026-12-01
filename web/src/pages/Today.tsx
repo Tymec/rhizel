@@ -236,6 +236,9 @@ function TaskRow({
   const doneToday = t.source === "rule" && t.last_done === today && t.due > today;
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
+    if (doneToday) setLeaving(false);
+  }, [doneToday]);
+  useEffect(() => {
     if (focused) ref.current?.scrollIntoView({ block: "center", behavior: reduced ? "auto" : "smooth" });
   }, [focused, reduced]);
 
@@ -280,7 +283,12 @@ function TaskRow({
   return (
     <div
       ref={ref}
-      className={["task-row", leaving && "task-leaving", focused && "task-focus", doneToday && "task-done"]
+      className={[
+        "task-row",
+        leaving && !doneToday && "task-leaving",
+        focused && "task-focus",
+        doneToday && "task-done",
+      ]
         .filter(Boolean)
         .join(" ")}
       style={{ "--i": i } as CSSProperties}

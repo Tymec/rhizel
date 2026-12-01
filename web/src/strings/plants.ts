@@ -48,7 +48,6 @@ export const plants = {
     normal: "Some droop or a yellow leaf is normal.",
     extend: "+7 days",
     endNow: "End now",
-    start: "Settling in…",
     startTitle: "Settling in",
     startButton: "Start",
     startHint: "After a repot, a split or a move to a new medium: no feeding for a few weeks.",
@@ -56,7 +55,6 @@ export const plants = {
     display: "Display",
     repotted: (days: number) => (days === 0 ? "Repotted today" : `Repotted ${days} d ago`),
     trackGrowth: "Track growth",
-    displayOnly: "Display only",
     trackHint: "Off keeps it for looks: no stages, feeding or harvests.",
     pausedSettling: (date: string | null) =>
       date ? `Paused while it settles in · resumes ${date}` : "Paused while it settles in",

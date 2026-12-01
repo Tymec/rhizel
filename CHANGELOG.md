@@ -17,7 +17,7 @@
 - Desktop sidebar collapses to an icon-only rail (default on narrow desktop windows), switching themes cross-fades cleanly, and the sidebar slides in between the app and Settings.
 - Time fields use wheels on phones and typed fields on a computer, the day picker applies on Done, and a rule task done today stays on Today marked "Done today".
 - Plant More menu is a clean row list with a Track growth switch, a Settling in Start button, and care grouped by system, pot, or plant; Money so far starts with its breakdown collapsed.
-- Feedback polish: flat room panels, skeletons and dimmed reloads for Costs and Today, side-by-side receipts on wide screens, scrollable cost picker and dedicated Developer › Feedback page, one-tap backup path copy, and "Enabled/Disabled" wording.
+- Feedback polish: flat room panels, skeletons on Today and equipment cards, dimmed reloads on Costs, no jump when toggling archived vessels, side-by-side receipts on wide screens, scrollable cost picker and dedicated Developer › Feedback page, one-tap backup path copy, and "Enabled/Disabled" wording.
 
 ## 0.4.1 — 2026-11-29
 

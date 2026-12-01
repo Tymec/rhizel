@@ -19,7 +19,7 @@ import { DateField } from "../DateField";
 import { TextField } from "../fields";
 import { Icon } from "../icons";
 import { errorText } from "../SaveForm";
-import { Sheet } from "../Sheet";
+import { Sheet, useSheetCompanion } from "../Sheet";
 import { Skeleton } from "../Skeleton";
 import { LineEditor, LineSheet } from "./LineSheet";
 import {
@@ -144,8 +144,10 @@ const useSideBySide = () => {
  */
 function ReceiptSheet({ id, onClose }: { id: string; onClose: () => void }) {
   const side = useSideBySide();
+  const paneRef = useRef<HTMLElement>(null);
   const del = useDeleteReceipt();
   const [asking, setAsking] = useState(false);
+  useSheetCompanion(paneRef, onClose, side);
   useEffect(() => {
     if (!side) return;
     document.body.classList.add("receipt-side");
@@ -194,7 +196,7 @@ function ReceiptSheet({ id, onClose }: { id: string; onClose: () => void }) {
   );
   if (side) {
     return createPortal(
-      <aside className="receipt-pane" aria-label={P.receipt}>
+      <aside ref={paneRef} className="receipt-pane" aria-label={P.receipt}>
         <div className="sheet-head">
           <h3 className="sheet-title">{P.receipt}</h3>
           <button

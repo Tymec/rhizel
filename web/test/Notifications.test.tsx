@@ -159,7 +159,7 @@ describe("Notifications — when", () => {
     expect(input.parentElement).not.toHaveTextContent("days");
 
     await userEvent.click(input);
-    await userEvent.keyboard("{ArrowUp}");
+    await userEvent.keyboard("{ArrowUp}{Enter}");
     await waitFor(() => expect(calls.find((c) => c.method === "PATCH")?.body).toEqual({ escalate_after_days: 2 }));
     await waitFor(() => expect(input.parentElement).toHaveTextContent("days"));
 

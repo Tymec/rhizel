@@ -458,3 +458,6 @@ a.button-main {
   color: inherit;
   cursor: zoom-in;
 }
+.hero > .photo-open {
+  border-radius: 18px;
+}

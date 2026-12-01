@@ -74,6 +74,27 @@ describe("TimeField (desktop typed)", () => {
     expect(minuteInput).toHaveValue("59");
     expect(onSave).toHaveBeenCalledWith("00:59");
   });
+
+  it("does not fire onSave mid-entry when tabbing from hour to minute, and restores previous part if emptied", async () => {
+    setWide(true);
+    const onSave = vi.fn();
+    render(<TimeField label="Digest" value="08:30" onSave={onSave} />);
+
+    const hourInput = screen.getByRole("textbox", { name: "Digest, hour" });
+    const minuteInput = screen.getByRole("textbox", { name: "Digest, minute" });
+
+    await userEvent.clear(hourInput);
+    await userEvent.type(hourInput, "09");
+    await userEvent.tab();
+    expect(minuteInput).toHaveFocus();
+    expect(onSave).not.toHaveBeenCalled();
+
+    await userEvent.clear(minuteInput);
+    await userEvent.keyboard("{Enter}");
+    expect(minuteInput).toHaveValue("30");
+    expect(onSave).toHaveBeenCalledTimes(1);
+    expect(onSave).toHaveBeenCalledWith("09:30");
+  });
 });
 
 describe("MiniStepper and DaysField", () => {
@@ -91,7 +112,7 @@ describe("MiniStepper and DaysField", () => {
     expect(onChange).toHaveBeenCalledWith(2);
   });
 
-  it("types, clamps, steps with arrows, and updates singular/plural unit on desktop", async () => {
+  it("types, clamps, steps with arrows, and commits once on blur/Enter on desktop", async () => {
     setWide(true);
     render(<DaysHarness initial={3} />);
 
@@ -105,7 +126,7 @@ describe("MiniStepper and DaysField", () => {
     expect(screen.getByText("day")).toBeInTheDocument();
 
     input.focus();
-    await userEvent.keyboard("{ArrowUp}");
+    await userEvent.keyboard("{ArrowUp}{Enter}");
     expect(input).toHaveValue("2");
     expect(screen.getByText("days")).toBeInTheDocument();
 

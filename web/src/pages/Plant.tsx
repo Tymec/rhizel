@@ -248,7 +248,11 @@ function PlantPage({ p, species }: { p: PlantView; species?: SpeciesView }) {
       ) : (
         <>
           <header className="hero">
-            {openPhoto(<PlantIcon icon={iconOf(p.species.id)} photoUrl={p.photo_thumb} size={72} label={p.name} />)}
+            {p.photo_thumb ? (
+              openPhoto(<PlantIcon icon={iconOf(p.species.id)} photoUrl={p.photo_thumb} size={72} label={p.name} />)
+            ) : (
+              <PlantIcon icon={iconOf(p.species.id)} photoUrl={null} size={72} label={p.name} />
+            )}
             <div className="hero-main">
               <h1 className="hero-title">{p.name}</h1>
               <div className="muted latin">

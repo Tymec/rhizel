@@ -1359,7 +1359,7 @@ button.offline-line {
   gap: 6px;
 }
 .number-typed input {
-  width: 2ch;
+  width: 3ch;
   color: var(--text);
 }
 .time-typed .icon {
@@ -1375,7 +1375,7 @@ button.offline-line {
     padding-right: 6px;
   }
 
-  /* Backups: every control sits in one 150 px column; the switch column to its right stays empty on rows without one. */
+  /* Backups: every control sits in one 176 px column; the switch column to its right stays empty on rows without one. */
   .backups-card .notify-line-ctrl,
   .backups-card .backup-actions {
     width: 176px;
@@ -1400,6 +1400,9 @@ button.offline-line {
     flex: 1 0 100%;
     width: 100%;
     margin: 4px 0 0;
+  }
+  .backups-card .backup-actions > * {
+    min-height: var(--tap);
   }
 }
 .photo-fit-hint {

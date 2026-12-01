@@ -928,7 +928,7 @@
 /* Wide screens: the receipt sits left of the form, which moves right, so it can be read while typing lines. */
 .receipt-pane {
   position: fixed;
-  z-index: 60;
+  z-index: 50;
   top: min(6vh, 48px);
   left: 24px;
   width: 400px;

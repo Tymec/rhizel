@@ -154,8 +154,7 @@ function BackupsCard({ status, tz }: { status: BackupStatus; tz: string }) {
             className="backup-folder"
             title={D.copyFolder}
             onClick={() =>
-              void navigator.clipboard
-                ?.writeText(status.dir)
+              void (navigator.clipboard ? navigator.clipboard.writeText(status.dir) : Promise.reject())
                 .then(() => toast.show(D.folderCopied))
                 .catch(() => toast.show(D.copyFailed))
             }

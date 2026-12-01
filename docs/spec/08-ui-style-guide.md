@@ -122,7 +122,7 @@ There are **three distinct card modes** — never conflate their padding:
   - `Product`: `Shelf ↔ Recent uses`, then `Dose ↔ Bottles`.
   - `Room`: racks + `Free-standing` + `Propagation` (left) ↔ `Money` + `Equipment` + framed `.gear-stopped` disclosure (right), using uniform `.section-h` headers and `align-items: start` so top baselines align cleanly and the right column closes with a matching bordered card rather than dangling text.
 - **Stretch rule (critical):**
-  - **DO** stretch matched single-content cards in a paired row (`Dose ↔ Bottles`, `Spots ↔ Readings`, `Where it sits ↔ Money so far`, `Seed batches ↔ Money`) so their bottom borders meet cleanly.
+  - **DO** stretch matched single-content cards in a paired row (`Dose ↔ Bottles`, `Spots ↔ Readings`, `Where it sits ↔ Money so far`) so their bottom borders meet cleanly.
   - **DO NOT** stretch a variable-height list card (`Recent uses`, `Equipment`, `Plants`) to match a taller neighbor — stretching a list card creates an ugly blank void below its last row. Use `align-items: start` on rows containing a list card.
 - **Conditional empty-cell guard (critical):** Never render a paired 2-column top row unless **both** left and right slots actually render content. Always guard the split wrapper on both conditions (for example `hasMoney && (alive || pl?.type === "site")` on `Plant`; `batchesBlock && hasMoney` on `Vessel`; and omit pairing `Dose ↔ Bottles` when `DoseCard` returns `null` for piece-based products) so absent optional cards fall back cleanly with zero empty column gaps.
 

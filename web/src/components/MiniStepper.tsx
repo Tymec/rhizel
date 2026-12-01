@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { strings } from "../strings";
 import { useWide } from "../useWide";
 import { clampInt, typedNumberHandlers } from "./typedNumber";
@@ -47,7 +47,10 @@ export function DaysField(props: Props & { unit?: string }) {
   const wide = useWide();
   const { value, min, max, onChange, label, disabled } = props;
   const [text, setText] = useState(String(value));
-  useEffect(() => setText(String(value)), [value]);
+  const inputRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (document.activeElement !== inputRef.current) setText(String(value));
+  }, [value]);
   if (!wide) return <MiniStepper {...props} />;
   const commit = () => {
     const n = clampInt(text, value, min, max);
@@ -58,6 +61,7 @@ export function DaysField(props: Props & { unit?: string }) {
   return (
     <label className="number-typed">
       <input
+        ref={inputRef}
         type="text"
         inputMode="numeric"
         aria-label={label}
@@ -70,9 +74,6 @@ export function DaysField(props: Props & { unit?: string }) {
           min,
           max,
           onText: setText,
-          onStep: (n) => {
-            if (n !== value) onChange(n);
-          },
           onCommit: commit,
         })}
       />

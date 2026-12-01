@@ -1,4 +1,4 @@
-import type { InputHTMLAttributes } from "react";
+import type { FocusEvent, InputHTMLAttributes } from "react";
 
 export function stepInt(current: number, delta: number, min: number, max: number, wrap = false): number {
   if (wrap) {
@@ -22,8 +22,7 @@ export function typedNumberHandlers(opts: {
   wrap?: boolean;
   format?: (n: number) => string;
   onText: (s: string) => void;
-  onStep?: (n: number) => void;
-  onCommit: () => void;
+  onCommit: (e: FocusEvent<HTMLInputElement>) => void;
 }): Pick<InputHTMLAttributes<HTMLInputElement>, "onChange" | "onFocus" | "onBlur" | "onKeyDown"> {
   const fmt = opts.format ?? String;
   return {
@@ -38,7 +37,6 @@ export function typedNumberHandlers(opts: {
         const base = Number.isNaN(parsed) ? opts.fallback : parsed;
         const next = stepInt(base, e.key === "ArrowUp" ? 1 : -1, opts.min, opts.max, opts.wrap);
         opts.onText(fmt(next));
-        opts.onStep?.(next);
       }
     },
   };

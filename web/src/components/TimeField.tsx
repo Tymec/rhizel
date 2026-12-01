@@ -98,24 +98,40 @@ export function TimeField(props: { label: string; value: string; onSave: (v: str
   return useWide() ? <TimeTyped {...props} /> : <TimeWheels {...props} />;
 }
 
-/** On a computer: hours and minutes typed (or stepped with the arrow keys), saved when the field is left. */
+/** On a computer: hours and minutes typed (or stepped with the arrow keys), saved when the field group is left. */
 function TimeTyped({ label, value, onSave }: { label: string; value: string; onSave: (v: string) => void }) {
   const [h, m] = value.split(":").map(Number) as [number, number];
   const [hour, setHour] = useState(two(h));
   const [minute, setMinute] = useState(two(m));
+  const groupRef = useRef<HTMLSpanElement>(null);
+  const hourRef = useRef<HTMLInputElement>(null);
+  const minuteRef = useRef<HTMLInputElement>(null);
   useEffect(() => {
-    setHour(two(h));
-    setMinute(two(m));
-  }, [h, m]);
-  const commit = () => {
-    const nh = clampInt(hour, 0, 0, 23);
-    const nm = clampInt(minute, 0, 0, 59);
+    if (document.activeElement !== hourRef.current) setHour(two(h));
+  }, [h]);
+  useEffect(() => {
+    if (document.activeElement !== minuteRef.current) setMinute(two(m));
+  }, [m]);
+  const commit = (e: React.FocusEvent<HTMLInputElement>) => {
+    const nh = clampInt(hour, h, 0, 23);
+    const nm = clampInt(minute, m, 0, 59);
+    if (e.currentTarget === hourRef.current) setHour(two(nh));
+    else setMinute(two(nm));
+    if (groupRef.current?.contains(e.relatedTarget as Node | null)) return;
     setHour(two(nh));
     setMinute(two(nm));
     if (nh !== h || nm !== m) onSave(`${two(nh)}:${two(nm)}`);
   };
-  const field = (ariaLabel: string, v: string, set: (s: string) => void, max: number) => (
+  const field = (
+    ref: React.RefObject<HTMLInputElement>,
+    ariaLabel: string,
+    v: string,
+    fallback: number,
+    set: (s: string) => void,
+    max: number,
+  ) => (
     <input
+      ref={ref}
       type="text"
       inputMode="numeric"
       className="time-part"
@@ -124,7 +140,7 @@ function TimeTyped({ label, value, onSave }: { label: string; value: string; onS
       maxLength={2}
       {...typedNumberHandlers({
         value: v,
-        fallback: 0,
+        fallback,
         min: 0,
         max,
         wrap: true,
@@ -135,11 +151,11 @@ function TimeTyped({ label, value, onSave }: { label: string; value: string; onS
     />
   );
   return (
-    <span className="time-typed" role="group" aria-label={label}>
+    <span ref={groupRef} className="time-typed" role="group" aria-label={label}>
       <Icon name="clock" size={16} />
-      {field(strings.fields.hourPart(label), hour, setHour, 23)}
+      {field(hourRef, strings.fields.hourPart(label), hour, h, setHour, 23)}
       <b aria-hidden="true">:</b>
-      {field(strings.fields.minutePart(label), minute, setMinute, 59)}
+      {field(minuteRef, strings.fields.minutePart(label), minute, m, setMinute, 59)}
     </span>
   );
 }
