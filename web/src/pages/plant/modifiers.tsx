@@ -18,14 +18,14 @@ export function ModifierChips({ p, onSettling }: { p: PlantView; onSettling: () 
   return (
     <>
       {p.recovery && (
-        <button type="button" className="chip-pill chip-soft chip-button" onClick={onSettling}>
+        <button type="button" className="chip-pill chip-soft chip-pill-btn" onClick={onSettling}>
           {S.chip(p.recovery.day, p.recovery.days)}
         </button>
       )}
       {p.modifiers.includes("resting") && <span className="chip-pill chip-soft">{S.resting}</span>}
       {p.modifiers.includes("display") && <span className="chip-pill">{S.display}</span>}
       {p.last_repot && daysSince(p.last_repot) <= 365 && (
-        <span className="chip-quiet">{S.repotted(daysSince(p.last_repot))}</span>
+        <span className="chip-pill chip-quiet">{S.repotted(daysSince(p.last_repot))}</span>
       )}
     </>
   );

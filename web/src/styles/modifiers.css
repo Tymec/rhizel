@@ -1,8 +1,16 @@
 /* Care modifiers (settling in, resting, display) and lineage on the plant page. */
-.chip-quiet {
+.chip-pill-btn {
+  border: 0;
+  font: inherit;
   font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.chip-pill.chip-quiet {
+  background: var(--panel);
+  border: 1px solid var(--edge);
   color: var(--muted);
-  padding: 5px 4px;
+  font-weight: 600;
 }
 .lineage {
   display: flex;

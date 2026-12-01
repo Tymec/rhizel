@@ -15,7 +15,7 @@ import { FixSheet } from "./FixSheet";
 import "./feedback.css";
 
 const F = strings.feedback;
-const DEV = "/settings/developer";
+const LIST = "/settings/developer/feedback";
 
 /** /settings/developer/feedback/:id on the phone; wide screens show the item beside the list instead. */
 export function FeedbackDetailPage() {
@@ -24,10 +24,10 @@ export function FeedbackDetailPage() {
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const tab = params.get("tab") === "fixed" ? "fixed" : params.get("tab") === "open" ? "open" : null;
-  const list = tab ? `${DEV}?tab=${tab}` : DEV;
-  if (wide) return <Navigate to={`${DEV}?${tab ? `tab=${tab}&` : ""}item=${id}`} replace />;
+  const list = tab ? `${LIST}?tab=${tab}` : LIST;
+  if (wide) return <Navigate to={`${LIST}?${tab ? `tab=${tab}&` : ""}item=${id}`} replace />;
   return (
-    <SectionPage title={F.title} backTo={list} backLabel={F.back}>
+    <SectionPage title={F.title} backTo={list} backLabel={F.title}>
       <FeedbackDetail id={id} onDeleted={() => navigate(list, { replace: true })} />
     </SectionPage>
   );

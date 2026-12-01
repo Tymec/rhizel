@@ -53,7 +53,7 @@ export function DaysField(props: Props & { unit?: string }) {
     if (n !== value) onChange(n);
   };
   return (
-    <span className="number-typed">
+    <label className="number-typed">
       <input
         type="text"
         inputMode="numeric"
@@ -78,6 +78,6 @@ export function DaysField(props: Props & { unit?: string }) {
         }}
       />
       <span className="muted">{props.unit ?? "days"}</span>
-    </span>
+    </label>
   );
 }

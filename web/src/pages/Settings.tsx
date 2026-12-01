@@ -6,6 +6,8 @@ import { useNotify } from "../api/notifyQueries";
 import { Icon, type IconName } from "../components/icons";
 import { PageTitle, TopBar } from "../components/kit";
 import { LogoutButton } from "../components/LogoutButton";
+import { toggleNavCollapsed, useNavCollapsed } from "../components/sideNavState";
+import { FeedbackPage } from "../feedback/FeedbackList";
 import { strings } from "../strings";
 import { useWide } from "../useWide";
 import { SpeciesList } from "./Species";
@@ -57,13 +59,28 @@ export function settingsSectionFor(pathname: string): SettingsSection {
 export function SettingsSideNav({ current }: { current: SettingsSection }) {
   const devMode = useSettings().data?.developer_mode ?? false;
   const about = useAbout().data;
+  const collapsed = useNavCollapsed();
+  const toggleLabel = collapsed ? strings.navActions.expand : strings.navActions.collapse;
+  const versionText = about ? (buildVersion(about) ? `v${buildVersion(about)}` : strings.about.devShort) : "";
   const visible = SECTIONS.filter((x) => x.key !== "developer" || devMode || current === "developer");
   return (
-    <aside className="side-nav settings-sidebar">
-      <Link to="/" className="settings-back-app">
-        <Icon name="back" size={16} />
-        <span>{strings.settings.backToApp}</span>
-      </Link>
+    <aside className={collapsed ? "side-nav settings-sidebar side-nav-collapsed" : "side-nav settings-sidebar"}>
+      <div className="settings-side-head">
+        <Link to="/" className="settings-back-app" title={collapsed ? strings.settings.backToApp : undefined}>
+          <Icon name="back" size={16} />
+          <span className="side-nav-label">{strings.settings.backToApp}</span>
+        </Link>
+        <button
+          type="button"
+          className="side-nav-toggle"
+          aria-label={toggleLabel}
+          aria-expanded={!collapsed}
+          title={toggleLabel}
+          onClick={() => toggleNavCollapsed(collapsed)}
+        >
+          <Icon name="sidebar" size={18} />
+        </button>
+      </div>
       <div className="settings-sidebar-heading">{strings.pages.settings}</div>
       <nav aria-label={strings.pages.settings} className="settings-sidebar-nav">
         {visible.map(({ key, icon }) => (
@@ -72,22 +89,24 @@ export function SettingsSideNav({ current }: { current: SettingsSection }) {
             to={`/settings/${key}`}
             className="side-nav-item"
             aria-current={current === key ? "page" : undefined}
+            title={collapsed ? strings.settings.sections[key] : undefined}
           >
             <Icon name={icon} size={19} />
-            <span>{strings.settings.sections[key]}</span>
+            <span className="side-nav-label">{strings.settings.sections[key]}</span>
           </Link>
         ))}
       </nav>
       <div className="side-nav-footer">
         {about ? (
-          <Link to="/settings/changelog" className="side-nav-version">
-            {buildVersion(about) ? `v${buildVersion(about)}` : strings.about.devShort}
+          <Link to="/settings/changelog" className="side-nav-version" title={collapsed ? versionText : undefined}>
+            {collapsed && <Icon name="info" size={16} className="side-nav-version-icon" />}
+            <span className="side-nav-label">{versionText}</span>
             {newerRelease(about) && <VersionDot />}
           </Link>
         ) : (
           <span />
         )}
-        <LogoutButton variant="footer" />
+        <LogoutButton variant="footer" collapsed={collapsed} />
       </div>
     </aside>
   );
@@ -97,11 +116,12 @@ export function SettingsSideNav({ current }: { current: SettingsSection }) {
  * Settings is a list of sections. Phone: the grouped list, and each section its own page with a back link.
  * Wide: the Linear-style SettingsSideNav in the sidebar slot, and the active section centred beside it.
  */
-export function Settings({ section, page }: { section?: SettingsSection; page?: "changelog" }) {
+export function Settings({ section, page }: { section?: SettingsSection; page?: "changelog" | "feedback" }) {
   const wide = useWide();
+  const collapsed = useNavCollapsed();
   const inShell = useContext(SettingsNavInShell);
   const current = section ?? "general";
-  // A page inside a section (General › Changelog): the section stays current in the list.
+  // A page inside a section (General › Changelog, Developer › Feedback): the section stays current in the list.
   const body =
     page === "changelog" ? (
       <SectionPage
@@ -112,12 +132,14 @@ export function Settings({ section, page }: { section?: SettingsSection; page?: 
       >
         <Changelog />
       </SectionPage>
+    ) : page === "feedback" ? (
+      <FeedbackPage />
     ) : null;
   if (wide) {
     const content = <div className="settings-shell">{body ?? <Section name={current} />}</div>;
     if (inShell) return content;
     return (
-      <div className="settings-standalone">
+      <div className={collapsed ? "settings-standalone nav-collapsed" : "settings-standalone"}>
         <SettingsSideNav current={current} />
         {content}
       </div>
@@ -164,12 +186,14 @@ export function SectionPage({
   backTo = "/settings",
   backLabel = strings.pages.settings,
   showHeadingOnWide = false,
+  actions,
 }: {
   title: string;
   children: ReactNode;
   backTo?: string;
   backLabel?: string;
   showHeadingOnWide?: boolean;
+  actions?: ReactNode;
 }) {
   const wide = useWide();
   return (
@@ -181,10 +205,13 @@ export function SectionPage({
             <Icon name="back" size={16} />
             {backLabel}
           </Link>
-          <h1 className="settings-sub-title">{title}</h1>
+          <div className="settings-sub-head-row">
+            <h1 className="settings-sub-title">{title}</h1>
+            {actions}
+          </div>
         </div>
       ) : (
-        <PageTitle title={title} />
+        <PageTitle title={title} aside={actions} />
       )}
       {children}
     </section>

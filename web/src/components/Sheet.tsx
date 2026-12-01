@@ -59,11 +59,13 @@ export function Sheet({
   const panel = useRef<HTMLDivElement>(null);
   const opener = useRef<HTMLElement | null>(null);
   const [footEl, setFootEl] = useState<HTMLDivElement | null>(null);
+  const [scrolled, setScrolled] = useState(false);
   const titleId = useId();
   const close = useRef(onClose);
   close.current = onClose;
 
   useEffect(() => {
+    setScrolled(false);
     if (!open) return;
     opener.current = document.activeElement as HTMLElement | null;
     // A field marked data-autofocus wins; else the first field.
@@ -166,7 +168,13 @@ export function Sheet({
           )}
         </div>
         <SheetFooterCtx.Provider value={footEl}>
-          <div className="sheet-body">{children}</div>
+          <div
+            className="sheet-body"
+            data-scrolled={scrolled || undefined}
+            onScroll={(e) => setScrolled(e.currentTarget.scrollTop > 0)}
+          >
+            {children}
+          </div>
           <div ref={setFootEl} className="sheet-foot">
             {footer ??
               (onDone && wide && (

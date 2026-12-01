@@ -9,6 +9,10 @@ export const common = {
     costs: "Costs",
     settings: "Settings",
   },
+  navActions: {
+    collapse: "Collapse sidebar",
+    expand: "Expand sidebar",
+  },
   dates: {
     today: "Today",
     yesterday: "Yesterday",

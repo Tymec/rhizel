@@ -159,6 +159,14 @@
   background: none;
   overflow: visible;
 }
+.group-panel .place-card-pic-empty {
+  width: 100%;
+  height: 100%;
+  border-radius: var(--radius-tile);
+  background: var(--soft);
+  color: var(--accent);
+  opacity: 1;
+}
 .group-panel .place-card-icons-one {
   width: 100%;
   height: 100%;
@@ -182,6 +190,14 @@
   .group-panel .place-card-pic {
     width: 64px;
     height: 64px;
+  }
+  .group-panel .place-card-pic-empty {
+    border-radius: 12px;
+  }
+  .group-panel .place-card-pic-empty svg,
+  .group-panel .place-card-icons-one .plant-icon svg {
+    width: 30px;
+    height: 30px;
   }
   .group-panel .place-card-text b {
     font-size: 15px;
@@ -232,6 +248,11 @@
   .group-panel .place-card-pic {
     width: 104px;
     height: 104px;
+  }
+  .group-panel .place-card-pic-empty svg,
+  .group-panel .place-card-icons-one .plant-icon svg {
+    width: 44px;
+    height: 44px;
   }
 }
 .place-card-pic .hole-empty {

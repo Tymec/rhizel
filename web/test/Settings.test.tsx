@@ -11,6 +11,7 @@ afterEach(() => {
   localStorage.clear();
   delete document.documentElement.dataset.theme;
   delete document.documentElement.dataset.palette;
+  delete document.documentElement.dataset.photoFit;
 });
 
 const notify = {
@@ -97,6 +98,24 @@ describe("Settings", () => {
     expect(document.documentElement.dataset.palette).toBe("terracotta");
     await userEvent.click(within(group).getByRole("radio", { name: "Default" }));
     expect(document.documentElement.dataset.palette).toBeUndefined();
+  });
+
+  it("photo fit is chosen in General", async () => {
+    mockApi({ "GET /api/settings": { timezone: "UTC" } });
+    renderAt(<Settings section="general" />, { path: "/settings/general", url: "/settings/general" });
+    const group = screen.getByRole("radiogroup", { name: strings.settings.photos });
+    const fill = within(group).getByRole("radio", { name: /^Fill\b/ });
+    const fit = within(group).getByRole("radio", { name: /^Fit\b/ });
+    expect(fill).toHaveAttribute("aria-checked", "true");
+    expect(fit).toHaveAttribute("aria-checked", "false");
+    expect(document.documentElement.dataset.photoFit).toBeUndefined();
+    await userEvent.click(fit);
+    expect(fit).toHaveAttribute("aria-checked", "true");
+    expect(fill).toHaveAttribute("aria-checked", "false");
+    expect(document.documentElement.dataset.photoFit).toBe("fit");
+    await userEvent.click(fill);
+    expect(fill).toHaveAttribute("aria-checked", "true");
+    expect(document.documentElement.dataset.photoFit).toBeUndefined();
   });
 
   it("export links", async () => {

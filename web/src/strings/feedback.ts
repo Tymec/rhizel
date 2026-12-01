@@ -26,6 +26,7 @@ export const feedback = {
     section: "Feedback",
     open: "Open",
     fixed: "Fixed",
+    summary: (open: number, fixed: number) => `${open} open, ${fixed} fixed`,
     noneOpen: "Nothing open.",
     noneFixed: "Nothing fixed yet.",
     details: "Details",

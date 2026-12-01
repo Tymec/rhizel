@@ -5,6 +5,7 @@ export const settings = {
     photos: "Photos",
     photosHint: "How a wide or tall photo sits in its frame. Opened in full, it always shows whole.",
     photoFitOptions: { fill: "Fill", fit: "Fit" },
+    photoFitSubs: { fill: "Crops to fill the square", fit: "Shows the whole photo" },
     appearance: "Appearance",
     appearanceOptions: { system: "System", dark: "Dark", light: "Light" },
     colorScheme: "Color scheme",

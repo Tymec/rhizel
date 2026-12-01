@@ -446,6 +446,11 @@
   justify-content: space-between;
   gap: 8px;
 }
+.sheet:not(.dialog):has(> .sheet-body[data-scrolled="true"]) > .sheet-head {
+  margin: 0 calc(var(--gutter) * -1) -14px;
+  padding: 0 var(--gutter) 14px;
+  border-bottom: 1px solid var(--edge);
+}
 .sheet-title {
   margin: 0;
   font-size: 19px;
@@ -960,6 +965,16 @@
     color: var(--text);
   }
 }
+@media (max-width: 639px) {
+  .stage-chips {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .stage-chip {
+    justify-content: center;
+    padding: 0 10px;
+  }
+}
 .field-hint {
   font-size: 12.5px;
   line-height: 1.4;
@@ -1042,5 +1057,5 @@ h1 {
     center / contain no-repeat;
 }
 .kit-row-danger .kit-row-title {
-  color: var(--danger, #e07a6e);
+  color: var(--danger);
 }

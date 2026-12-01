@@ -56,8 +56,11 @@ afterEach(() => {
   setWide(false);
 });
 
-function section() {
-  return renderAt(<Settings section="developer" />, { path: "/settings/developer", url: "/settings/developer" });
+function section(url = "/settings/developer/feedback") {
+  return renderAt(<Settings section="developer" page="feedback" />, {
+    path: "/settings/developer/feedback",
+    url,
+  });
 }
 
 describe("feedback list", () => {
@@ -89,6 +92,16 @@ describe("feedback list", () => {
     expect(screen.getByText(F.noneFixed)).toBeInTheDocument();
   });
 
+  it("wide: empty tab renders full-width outside .fb-split", async () => {
+    setWide(true);
+    mockApi({ ...base, "GET /api/feedback": list([]) });
+    const { container } = section();
+    expect(await screen.findByText(F.noneOpen)).toBeInTheDocument();
+    expect(container.querySelector(".fb-split")).toBeNull();
+    const page = container.querySelector(".settings-section") as HTMLElement;
+    expect(within(page).getByRole("link", { name: F.back })).toHaveAttribute("href", "/settings/developer");
+  });
+
   it("wide: list and the selected item side by side, selection in ?item=", async () => {
     setWide(true);
     mockApi({
@@ -114,13 +127,14 @@ describe("feedback delete and tabs", () => {
       "DELETE /api/feedback/a": undefined,
       "GET /api/feedback": list([b]),
     });
-    renderAt(<FeedbackDetailPage />, {
+    const { router } = renderAt(<FeedbackDetailPage />, {
       path: "/settings/developer/feedback/:id",
       url: "/settings/developer/feedback/a?tab=open",
     });
     await userEvent.click(await screen.findByRole("button", { name: F.delete }));
     await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: F.delete }));
     expect(await screen.findByText("elsewhere")).toBeInTheDocument();
+    expect(router.state.location.pathname + router.state.location.search).toBe("/settings/developer/feedback?tab=open");
     expect(calls.filter((x) => x.method === "GET" && x.path === "/api/feedback/a")).toHaveLength(1);
     expect(screen.queryByRole("alert")).toBeNull();
   });
@@ -137,7 +151,7 @@ describe("feedback delete and tabs", () => {
         items = [b];
       },
     });
-    renderAt(<Settings section="developer" />, { path: "/settings/developer", url: "/settings/developer?item=a" });
+    section("/settings/developer/feedback?item=a");
     const detail = await screen.findByRole("region", { name: F.title });
     await userEvent.click(await within(detail).findByRole("button", { name: F.delete }));
     await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: F.delete }));
@@ -159,10 +173,7 @@ describe("feedback delete and tabs", () => {
         return items[0];
       },
     });
-    renderAt(<Settings section="developer" />, {
-      path: "/settings/developer",
-      url: "/settings/developer?tab=open&item=a",
-    });
+    section("/settings/developer/feedback?tab=open&item=a");
     await userEvent.click(await screen.findByRole("button", { name: F.markFixed }));
     await userEvent.type(screen.getByLabelText(F.fixNote), "Done");
     await userEvent.click(screen.getByRole("button", { name: F.save }));
@@ -176,7 +187,7 @@ describe("feedback tabs in the URL", () => {
   it("wide with ?item=<fixed id> opens the Fixed tab on that item", async () => {
     setWide(true);
     mockApi({ ...base, "GET /api/feedback": list([a, b, c]), "GET /api/feedback/c": c });
-    renderAt(<Settings section="developer" />, { path: "/settings/developer", url: "/settings/developer?item=c" });
+    section("/settings/developer/feedback?item=c");
     const detail = await screen.findByRole("region", { name: F.title });
     expect(await within(detail).findByText("Padding fixed")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: `${F.fixed} · 1` })).toHaveAttribute("aria-pressed", "true");
@@ -187,6 +198,16 @@ describe("feedback tabs in the URL", () => {
     const { router } = section();
     await userEvent.click(await screen.findByRole("button", { name: `${F.fixed} · 1` }));
     expect(router.state.location.search).toBe("?tab=fixed");
+  });
+});
+
+describe("developer feedback summary", () => {
+  it("Developer page shows open and fixed counts linking to the Feedback page", async () => {
+    mockApi({ ...base, "GET /api/feedback": list([a, b, c]) });
+    renderAt(<Settings section="developer" />, { path: "/settings/developer", url: "/settings/developer" });
+    expect(await screen.findByText(F.summary(2, 1))).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Feedback/ })).toHaveAttribute("href", "/settings/developer/feedback");
+    expect(screen.queryByRole("button", { name: `${F.open} · 2` })).toBeNull();
   });
 });
 
@@ -203,7 +224,7 @@ describe("feedback detail", () => {
   it("lists the details and the console errors", async () => {
     detail("a", { "GET /api/feedback/a": a });
     expect(await screen.findByText(/Note a/)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /Developer/ })).toHaveAttribute("href", "/settings/developer");
+    expect(screen.getByRole("link", { name: /Feedback/ })).toHaveAttribute("href", "/settings/developer/feedback");
     // The screenshot opens enlarged, with a link to the full picture in a new tab.
     await userEvent.click(screen.getByRole("button", { name: "Enlarge the screenshot" }));
     expect(screen.getByRole("link", { name: "Open the screenshot in a new tab" })).toHaveAttribute("href", a.image_url);

@@ -181,6 +181,17 @@ function ReceiptSheet({ id, onClose }: { id: string; onClose: () => void }) {
       {strings.actions.cancel}
     </button>
   );
+  const footer = asking ? (
+    <div className="receipt-confirm">
+      <p className="receipt-confirm-ask">{P.removeReceiptAsk}</p>
+      <div className="receipt-confirm-acts">
+        {cancelButton}
+        {confirmButton}
+      </div>
+    </div>
+  ) : (
+    removeButton
+  );
   if (side) {
     return createPortal(
       <aside className="receipt-pane" aria-label={P.receipt}>
@@ -195,33 +206,14 @@ function ReceiptSheet({ id, onClose }: { id: string; onClose: () => void }) {
             <Icon name="close" size={18} />
           </button>
         </div>
-        {body}
-        {asking ? (
-          <div className="card stack-tight">
-            <p>{P.removeReceiptAsk}</p>
-            {confirmButton}
-            {cancelButton}
-          </div>
-        ) : (
-          removeButton
-        )}
+        <div className="sheet-body receipt-pane-body">{body}</div>
+        <div className="sheet-foot">{footer}</div>
       </aside>,
       document.body,
     );
   }
-  const footer = asking ? (
-    <div className="receipt-confirm">
-      <p className="receipt-confirm-ask">{P.removeReceiptAsk}</p>
-      <div className="receipt-confirm-acts">
-        {cancelButton}
-        {confirmButton}
-      </div>
-    </div>
-  ) : (
-    removeButton
-  );
   return (
-    <Sheet open title={P.receipt} onClose={onClose} size="wide" footer={footer}>
+    <Sheet open title={P.receipt} onClose={onClose} footer={footer}>
       {body}
     </Sheet>
   );

@@ -385,12 +385,6 @@
 }
 
 /* Settings › Developer › Feedback: list, detail, Open/Fixed switch. */
-.fb-section-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
 .fb-shake-row {
   display: flex;
   align-items: center;

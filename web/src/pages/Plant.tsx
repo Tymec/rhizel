@@ -372,9 +372,7 @@ function PlantPage({ p, species }: { p: PlantView; species?: SpeciesView }) {
               </span>
             </button>
           )}
-        </div>
-        <div className="kit-card">
-          <button type="button" className="kit-row kit-row-danger" onClick={() => setSheet("end")}>
+          <button type="button" className="kit-row kit-row-go kit-row-danger" onClick={() => setSheet("end")}>
             <span className="kit-row-main">
               <span className="kit-row-title">{strings.plant.end}</span>
             </span>

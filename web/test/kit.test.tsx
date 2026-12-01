@@ -80,6 +80,24 @@ describe("Sheet", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(opener).toHaveFocus();
   });
+
+  it("marks sheet-body data-scrolled when scrolled and resets on reopen", async () => {
+    const onClose = vi.fn();
+    render(<Harness onClose={onClose} />);
+    await userEvent.click(screen.getByRole("button", { name: "Open" }));
+    const body = screen.getByRole("dialog", { name: "Harvest" }).querySelector(".sheet-body") as HTMLElement;
+    expect(body).not.toHaveAttribute("data-scrolled");
+    fireEvent.scroll(body, { target: { scrollTop: 24 } });
+    expect(body).toHaveAttribute("data-scrolled", "true");
+    fireEvent.scroll(body, { target: { scrollTop: 0 } });
+    expect(body).not.toHaveAttribute("data-scrolled");
+    fireEvent.scroll(body, { target: { scrollTop: 24 } });
+    expect(body).toHaveAttribute("data-scrolled", "true");
+    await userEvent.keyboard("{Escape}");
+    await userEvent.click(screen.getByRole("button", { name: "Open" }));
+    const reopenedBody = screen.getByRole("dialog", { name: "Harvest" }).querySelector(".sheet-body") as HTMLElement;
+    expect(reopenedBody).not.toHaveAttribute("data-scrolled");
+  });
 });
 
 function ShowButton({ undo }: { undo?: () => void }) {
