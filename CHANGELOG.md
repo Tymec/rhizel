@@ -2,6 +2,8 @@
 
 ## Coming next
 
+## 0.4.2 — 2026-12-01
+
 - Node values on charts: tap a reading on a system or a sensor on a node page for 24 h, 7 d, 30 d or a year, with your plants' range, the alert limits, what you logged and your care on it.
 - Targets per system: from your plants by default, or your own (and "Use the plants' range" to go back). Water temperature warns outside 15–24 °C and is urgent above 26 °C until you set your own. Air temperature and humidity alert only on limits you set; your plants' range shows on the chart.
 - Alerts: water too warm or cold, air or humidity outside your own limits, a node offline, a battery low, a sensor gone quiet. They show on Today ("Needs a look"), on the system and node pages and in a new Alerts list; "Got it" says you've seen one.
