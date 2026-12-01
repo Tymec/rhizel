@@ -18,14 +18,14 @@ export function ModifierChips({ p, onSettling }: { p: PlantView; onSettling: () 
   return (
     <>
       {p.recovery && (
-        <button type="button" className="chip-pill chip-soft chip-button" onClick={onSettling}>
+        <button type="button" className="chip-pill chip-soft chip-pill-btn" onClick={onSettling}>
           {S.chip(p.recovery.day, p.recovery.days)}
         </button>
       )}
       {p.modifiers.includes("resting") && <span className="chip-pill chip-soft">{S.resting}</span>}
       {p.modifiers.includes("display") && <span className="chip-pill">{S.display}</span>}
       {p.last_repot && daysSince(p.last_repot) <= 365 && (
-        <span className="chip-quiet">{S.repotted(daysSince(p.last_repot))}</span>
+        <span className="chip-pill chip-quiet">{S.repotted(daysSince(p.last_repot))}</span>
       )}
     </>
   );
@@ -143,26 +143,34 @@ export function MoreModifiers({ p, onDone }: { p: PlantView; onDone: () => void 
   const error = recovery.error ?? patch.error;
   return (
     <>
+      <div className="kit-row">
+        <span className="kit-row-main">
+          <span className="kit-row-title">{S.trackGrowth}</span>
+          <span className="kit-row-sub">{S.trackHint}</span>
+        </span>
+        <Switch
+          label={S.trackGrowth}
+          on={!display}
+          disabled={patch.isPending}
+          onChange={(on) => patch.mutate({ tracking: on ? "full" : "display" })}
+        />
+      </div>
       {!display && !p.recovery && (
-        <button
-          type="button"
-          className="button-soft more-option"
-          disabled={recovery.isPending}
-          onClick={() => recovery.mutate({ action: "start" }, { onSuccess: onDone })}
-        >
-          <span>{S.start}</span>
-          <small className="muted">{S.startHint}</small>
-        </button>
+        <div className="kit-row">
+          <span className="kit-row-main">
+            <span className="kit-row-title">{S.startTitle}</span>
+            <span className="kit-row-sub">{S.startHint}</span>
+          </span>
+          <button
+            type="button"
+            className="button-soft"
+            disabled={recovery.isPending}
+            onClick={() => recovery.mutate({ action: "start" }, { onSuccess: onDone })}
+          >
+            {S.startButton}
+          </button>
+        </div>
       )}
-      <button
-        type="button"
-        className="button-soft more-option"
-        disabled={patch.isPending}
-        onClick={() => patch.mutate({ tracking: display ? "full" : "display" }, { onSuccess: onDone })}
-      >
-        <span>{display ? S.trackGrowth : S.displayOnly}</span>
-        <small className="muted">{display ? S.trackGrowthHint : S.displayOnlyHint}</small>
-      </button>
       {error && <p className="form-error">{errorText(error)}</p>}
     </>
   );

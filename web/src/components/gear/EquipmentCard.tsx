@@ -77,6 +77,7 @@ export function EquipmentCard(props: Props) {
     setEditing(e);
     setSheetOpen(true);
   };
+  if (list.isPending) return <span className="skel skel-gear" aria-hidden="true" />;
   if (!list.data) return null;
   const active = list.data.filter((e) => e.status === "active");
   const stopped = list.data.filter((e) => e.status === "retired");

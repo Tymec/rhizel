@@ -55,7 +55,7 @@ Every milestone, its status and the open questions: [docs/spec/05-roadmap.md](do
 
 ### Docker Compose
 
-Two containers (`db` running TimescaleDB and `server` serving the API and web UI), plus optional `apprise` (notifications) and `mosquitto` (sensor nodes), targeting `linux/amd64`, behind your own TLS-terminating reverse proxy. Compose runs the published image `ghcr.io/tymec/rhizel` or builds this clone (see deploy/README.md). Idle memory is well under 200 MB (budget about 1.6 GB with every option).
+Runs the published `ghcr.io/tymec/rhizel` image (`linux/amd64`) with TimescaleDB and optional Apprise/Mosquitto behind your reverse proxy — see [**deploy/README.md**](deploy/README.md) for full setup, resource limits, proxy headers, backups, and upgrades.
 
 ```sh
 cd deploy
@@ -64,8 +64,6 @@ cp .env.example .env
 docker compose up -d
 curl -fsS http://127.0.0.1:8080/api/health   # your HOST_PORT if you changed it → {"ok":true,"mqtt":"off"}
 ```
-
-See [**deploy/README.md**](deploy/README.md) for the published image and building from source, password hashing, reverse proxy headers (including `/mcp`), notifications, nodes and the MQTT broker, backups, and upgrades.
 
 ### Development
 

@@ -11,7 +11,7 @@ import type {
   ScopeMoney,
   ScopeQuery,
 } from "@rhizel/shared";
-import { type QueryClient, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, type QueryClient, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiFetch, qs } from "./client";
 
 // The server's views for the price tables (not in shared).
@@ -50,7 +50,12 @@ export function invalidateMoney(qc: QueryClient) {
 const rangeQs = (r: CostRange) => qs({ preset: r.preset, from: r.from, to: r.to });
 
 export const useCostSummary = (range: CostRange) =>
-  useQuery({ queryKey: ck.costs(range), queryFn: () => apiFetch<CostSummary>(`/api/costs/summary${rangeQs(range)}`) });
+  useQuery({
+    queryKey: ck.costs(range),
+    queryFn: () => apiFetch<CostSummary>(`/api/costs/summary${rangeQs(range)}`),
+    // Switching the period keeps the cards in place until the new numbers arrive.
+    placeholderData: keepPreviousData,
+  });
 export const useScopeMoney = (scope: ScopeQuery) =>
   useQuery({
     queryKey: ck.scope(scope),

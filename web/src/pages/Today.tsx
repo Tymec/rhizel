@@ -232,7 +232,12 @@ function TaskRow({
   const [leaving, setLeaving] = useState(false);
   const [menu, setMenu] = useState(false);
   const label = what(t);
+  // Done today and back for its next turn: shown as done, not tappable again.
+  const doneToday = t.source === "rule" && t.last_done === today && t.due > today;
   const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (doneToday) setLeaving(false);
+  }, [doneToday]);
   useEffect(() => {
     if (focused) ref.current?.scrollIntoView({ block: "center", behavior: reduced ? "auto" : "smooth" });
   }, [focused, reduced]);
@@ -257,7 +262,7 @@ function TaskRow({
       toast.show(label, () => undo(r), usage);
     });
   const check = () => {
-    if (leaving || action.isPending) return;
+    if (leaving || action.isPending || doneToday) return;
     if (t.kind === "reading") return onLog(t); // a reading needs its values
     setLeaving(true);
     // The row slides out, then the task is completed (UI design §6.1).
@@ -278,19 +283,37 @@ function TaskRow({
   return (
     <div
       ref={ref}
-      className={["task-row", leaving && "task-leaving", focused && "task-focus"].filter(Boolean).join(" ")}
+      className={[
+        "task-row",
+        leaving && !doneToday && "task-leaving",
+        focused && "task-focus",
+        doneToday && "task-done",
+      ]
+        .filter(Boolean)
+        .join(" ")}
       style={{ "--i": i } as CSSProperties}
     >
-      <button type="button" className="task-check" aria-label={strings.today.done(label)} onClick={check}>
+      <button
+        type="button"
+        className="task-check"
+        aria-label={strings.today.done(label)}
+        disabled={doneToday}
+        onClick={check}
+      >
         <Icon name="check" size={18} />
       </button>
-      <button type="button" className="task-main" onClick={() => (isOneTap(t.kind) ? check() : onLog(t))}>
+      <button
+        type="button"
+        className="task-main"
+        disabled={doneToday}
+        onClick={() => (isOneTap(t.kind) ? check() : onLog(t))}
+      >
         <span className="kit-row-title ellipsis">
           {byTask ? t.scope.name : kindLabel(t.kind, t.text)}
           {!byTask && <span className="muted"> · {t.scope.name}</span>}
         </span>
         <span className={t.state === "overdue" ? "kit-row-sub task-late" : "kit-row-sub"}>
-          {[when(t, today), t.hint].filter(Boolean).join(" · ")}
+          {[doneToday ? strings.today.doneToday : null, when(t, today), t.hint].filter(Boolean).join(" · ")}
         </span>
         {t.settling && t.kind === "water" && (
           <Badge tone="ok">{strings.settling.taskBadge(t.settling.plant, t.settling.day, t.settling.days)}</Badge>

@@ -28,8 +28,8 @@ If you'll use the optional parts, list them in `.env` once, e.g. `COMPOSE_PROFIL
 
 - **Published image (recommended).** CI publishes `ghcr.io/tymec/rhizel`: every release tag gives `:X.Y.Z` and `:X.Y`
   (the newest patch of that minor); every push to `main` gives `:latest`, and every build also gets `:sha-<commit>`. Set `RHIZEL_TAG` in `.env`
-  to a minor version, e.g. `RHIZEL_TAG=0.4`, so upgrades are a `pull` and never jump a minor by surprise. Without it
-  the compose file uses `:latest`. While the repository is private, pulling needs a login first:
+  to a minor version, e.g. `RHIZEL_TAG=0.4`, to pin released builds so upgrades are a `pull` and never jump a minor by surprise. Without it
+  the compose file uses `:latest`, which tracks unreleased `main`. While the repository is private, pulling needs a login first:
   `docker login ghcr.io` with a GitHub token that can read packages.
 - **Build from source.** `docker compose build` builds the image from this clone under the same name. Pass the
   version, or the app reports "dev" and the update notice can't compare versions:
@@ -215,7 +215,7 @@ part of this stack. Without it the app works as before, and Settings › Nodes s
    and `NODE_MQTT_HOST` / `MQTT_BIND_ADDR` to this host's address on the network your nodes use. To publish the
    broker on another host port, set `MQTT_HOST_PORT` and the same value in `NODE_MQTT_PORT` (what paired nodes are
    told).
-2. Start it: `docker compose --profile nodes up -d`. This also recreates `server` with the new `.env`.
+2. Start it: `docker compose --profile nodes up -d`. This also recreates `server` with the new `.env`. Right after start, `/api/health` can briefly report `"mqtt":"down"` while Mosquitto comes up; the server reconnects automatically.
 
 **Keep the broker off your main network.** Put the nodes on their own network (a VLAN or a separate Wi-Fi) and
 publish port 1883 only there (`MQTT_BIND_ADDR`). The broker has no TLS; every node has its own login and can write

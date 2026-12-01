@@ -118,8 +118,10 @@ describe("Costs", () => {
     await userEvent.click(screen.getByRole("button", { name: "Custom…" }));
     await userEvent.click(screen.getByRole("button", { name: /^From/ }));
     await userEvent.click(screen.getByRole("button", { name: "Today" }));
+    await userEvent.click(screen.getByRole("button", { name: "Done" }));
     await userEvent.click(screen.getByRole("button", { name: /^To/ }));
     await userEvent.click(screen.getByRole("button", { name: "A week ago" }));
+    await userEvent.click(screen.getByRole("button", { name: "Done" }));
     expect(screen.getByRole("button", { name: "Show" })).toBeDisabled();
   });
 

@@ -14,7 +14,7 @@ import type {
   SystemView,
   VesselView,
 } from "@rhizel/shared";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { clearPersistedCache } from "../offline/persist";
 import { resumeAfterLogin } from "../offline/sender";
@@ -181,7 +181,12 @@ export function usePlants(q: PlantQuery = {}, enabled = true) {
 }
 
 export function useVessels(q: { location_id?: string; include_archived?: string } = {}) {
-  return useQuery({ queryKey: keys.vessels(q), queryFn: () => apiFetch<VesselView[]>(`/api/vessels${qs(q)}`) });
+  return useQuery({
+    queryKey: keys.vessels(q),
+    queryFn: () => apiFetch<VesselView[]>(`/api/vessels${qs(q)}`),
+    // Toggling "Show archived" swaps the key: keep the list on screen so the page doesn't collapse and jump.
+    placeholderData: keepPreviousData,
+  });
 }
 
 /** A write that can carry uses (a care log, a treatment, a new system, a sowing): % left, the last-used lists and the money. */

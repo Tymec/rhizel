@@ -597,6 +597,7 @@ describe("Settings › Money", () => {
     await user.click(await screen.findByRole("button", { name: C.settings.newPriceFrom }));
     await user.click(screen.getByLabelText(C.settings.from));
     await user.click(screen.getByRole("button", { name: strings.dates.yesterday }));
+    await user.click(screen.getByRole("button", { name: "Done" }));
     await user.type(screen.getByLabelText(C.settings.perKwh), "1,25");
     await user.click(screen.getByRole("button", { name: C.settings.savePrice }));
     await waitFor(() => expect(sent(calls, "POST", "/api/energy-prices")).toBeDefined());

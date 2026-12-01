@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Navigate, useNavigate, useParams, useSearchParams } from "react-router";
 import { useDeleteFeedback, useFeedback, usePatchFeedback } from "../api/feedbackQueries";
+import { Icon } from "../components/icons";
 import { agoText } from "../components/nodes/nodeWords";
 import { errorText } from "../components/SaveForm";
 import { Sheet } from "../components/Sheet";
@@ -14,7 +15,7 @@ import { FixSheet } from "./FixSheet";
 import "./feedback.css";
 
 const F = strings.feedback;
-const DEV = "/settings/developer";
+const LIST = "/settings/developer/feedback";
 
 /** /settings/developer/feedback/:id on the phone; wide screens show the item beside the list instead. */
 export function FeedbackDetailPage() {
@@ -23,10 +24,10 @@ export function FeedbackDetailPage() {
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const tab = params.get("tab") === "fixed" ? "fixed" : params.get("tab") === "open" ? "open" : null;
-  const list = tab ? `${DEV}?tab=${tab}` : DEV;
-  if (wide) return <Navigate to={`${DEV}?${tab ? `tab=${tab}&` : ""}item=${id}`} replace />;
+  const list = tab ? `${LIST}?tab=${tab}` : LIST;
+  if (wide) return <Navigate to={`${LIST}?${tab ? `tab=${tab}&` : ""}item=${id}`} replace />;
   return (
-    <SectionPage title={F.title} backTo={list} backLabel={F.back}>
+    <SectionPage title={F.title} backTo={list} backLabel={F.title}>
       <FeedbackDetail id={id} onDeleted={() => navigate(list, { replace: true })} />
     </SectionPage>
   );
@@ -44,6 +45,7 @@ export function FeedbackDetail({ id, onDeleted }: { id: string; onDeleted: (id: 
   const toast = useToast();
   const [fixing, setFixing] = useState(false);
   const [asking, setAsking] = useState(false);
+  const [zoom, setZoom] = useState(false);
   if (gone) return null;
   if (q.isPending) return <Skeleton kind="rows" rows={3} />;
   if (q.isError) return <p role="alert">{errorText(q.error)}</p>;
@@ -64,9 +66,9 @@ export function FeedbackDetail({ id, onDeleted }: { id: string; onDeleted: (id: 
     <div className={wide ? "fb-detail fb-detail-wide" : "fb-detail"}>
       <div className="fb-detail-top">
         {f.image_url ? (
-          <a href={f.image_url} target="_blank" rel="noreferrer" aria-label={F.openImage} className="fb-shot">
+          <button type="button" aria-label={F.zoomImage} className="fb-shot" onClick={() => setZoom(true)}>
             <img src={wide ? f.image_url : (f.thumb_url ?? f.image_url)} alt="" />
-          </a>
+          </button>
         ) : (
           <div className="fb-shot fb-shot-blank" />
         )}
@@ -84,19 +86,7 @@ export function FeedbackDetail({ id, onDeleted }: { id: string; onDeleted: (id: 
       </div>
       {fixed && f.fixed_note && <p className="fb-fixed-note">{f.fixed_note}</p>}
       <details className="kit-card kit-card-pad fb-details">
-        <summary>
-          {F.details}
-          <svg className="fb-chevron" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
-            <path
-              d="m6 9 6 6 6-6"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </svg>
-        </summary>
+        <summary>{F.details}</summary>
         <dl>
           <dt>{F.screen}</dt>
           <dd>{c.route}</dd>
@@ -143,6 +133,29 @@ export function FeedbackDetail({ id, onDeleted }: { id: string; onDeleted: (id: 
           {F.delete}
         </button>
       </div>
+      {zoom && f.image_url && (
+        <Sheet
+          open
+          size="wide"
+          title={F.title}
+          onClose={() => setZoom(false)}
+          closeLabel={strings.actions.close}
+          lead={
+            <a
+              href={f.image_url}
+              target="_blank"
+              rel="noreferrer"
+              className="icon-button"
+              aria-label={F.openImage}
+              title={F.openImage}
+            >
+              <Icon name="external" size={18} />
+            </a>
+          }
+        >
+          <img className="fb-zoom" src={f.image_url} alt="" />
+        </Sheet>
+      )}
       {fixing && <FixSheet id={id} onClose={() => setFixing(false)} />}
       {asking && (
         <Sheet

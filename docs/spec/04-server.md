@@ -163,7 +163,7 @@ Every system with water risk other than `none` also gets `check_trays` every 2 d
 
 **Learning:** estimate triggers use the maintenance and manual-reading history (litres added vs days between refills), smoothed with an exponential moving average so they follow the seasons. The more you log, the better the "due" dates get.
 
-**UI:** Today (due and overdue, with upcoming), task chips on system and plant cards, one-tap complete, and a care editor per system, vessel or plant.
+**UI:** Today (due and overdue, with upcoming; a rule task done today stays on the list marked "Done today" via `last_done`), task chips on system and plant cards, one-tap complete, and a care editor per system, vessel or plant.
 
 ## 5. Automation (addons, M9+)
 

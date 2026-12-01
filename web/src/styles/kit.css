@@ -18,8 +18,10 @@
   border-radius: 18px;
 }
 .plant-icon img {
+  display: block;
   width: 100%;
   height: 100%;
+  aspect-ratio: 1;
   object-fit: cover;
   border-radius: inherit;
 }
@@ -149,6 +151,9 @@
   text-decoration: none;
   cursor: pointer;
 }
+.kit-row-dim {
+  opacity: 0.6;
+}
 .kit-row + .kit-row {
   box-shadow: inset 0 1px 0 var(--line);
 }
@@ -159,6 +164,7 @@
 }
 .kit-row-title {
   font-weight: 700;
+  overflow-wrap: anywhere;
 }
 .kit-row-sub {
   color: var(--muted);
@@ -182,6 +188,19 @@
   gap: 4px;
   color: var(--muted);
   font-size: 12.5px;
+}
+.kit-row > .button-soft {
+  width: auto;
+  flex: none;
+  min-height: 38px;
+  padding: 0 14px;
+  font-size: 13.5px;
+  border-radius: 10px;
+}
+@media (pointer: coarse) {
+  .kit-row > .button-soft {
+    min-height: var(--tap);
+  }
 }
 .badge {
   font-size: 11.5px;
@@ -325,6 +344,13 @@
   font-size: 14px;
   font-weight: 700;
   line-height: 1.2;
+  /* A custom reminder can be long: two lines, then an ellipsis. */
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
 }
 .tile-text small {
   font-size: 12px;
@@ -419,6 +445,11 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+}
+.sheet:not(.dialog):has(> .sheet-body[data-scrolled="true"]) > .sheet-head {
+  margin: 0 calc(var(--gutter) * -1) -14px;
+  padding: 0 var(--gutter) 14px;
+  border-bottom: 1px solid var(--edge);
 }
 .sheet-title {
   margin: 0;
@@ -934,6 +965,16 @@
     color: var(--text);
   }
 }
+@media (max-width: 639px) {
+  .stage-chips {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .stage-chip {
+    justify-content: center;
+    padding: 0 10px;
+  }
+}
 .field-hint {
   font-size: 12.5px;
   line-height: 1.4;
@@ -1002,4 +1043,13 @@ h1 {
   .plants-toolbar .search-field {
     max-width: 380px;
   }
+}
+/* A danger row is plain red text. */
+.kit-row-danger .kit-row-title {
+  color: var(--danger);
+}
+.kit-card > .form-error {
+  margin: 0;
+  padding: 8px 14px 12px;
+  border-top: 1px solid var(--line);
 }

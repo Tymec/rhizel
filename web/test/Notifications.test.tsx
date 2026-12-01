@@ -1,11 +1,11 @@
 import { TOPIC_WORDS } from "@rhizel/shared";
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { INSTALLED_QUERY } from "../src/api/notifyQueries";
 import { Settings } from "../src/pages/Settings";
 import { strings } from "../src/strings";
-import { setMedia } from "./media";
+import { setMedia, setWide } from "./media";
 import { httpError, mockApi, renderAt } from "./render";
 
 const T_ID = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
@@ -60,6 +60,7 @@ const open = () =>
   renderAt(<Settings section="notifications" />, { path: "/settings/notifications", url: "/settings/notifications" });
 
 afterEach(() => {
+  setWide(false);
   localStorage.clear();
   Reflect.deleteProperty(navigator, "serviceWorker");
 });
@@ -79,37 +80,34 @@ function stubPush(permission: NotificationPermission) {
 }
 
 describe("Notifications — when", () => {
-  it("digest time saves", async () => {
+  it("digest time saves from the wheels on Done", async () => {
     const calls = mockApi({
       "GET /api/settings": settings(),
       "PATCH /api/settings": settings({ digest_time: "07:30" }),
       "GET /api/notify": view(),
     });
     open();
-    const time = await screen.findByLabelText(strings.notify.digestTime);
-    await waitFor(() => expect(time).toHaveValue("08:00"));
-    fireEvent.change(time, { target: { value: "07:30" } });
-    fireEvent.blur(time);
+    const time = await screen.findByRole("button", { name: strings.notify.digestTime });
+    expect(time).toHaveTextContent("08:00");
+    await userEvent.click(time);
+    await userEvent.click(within(screen.getByRole("listbox", { name: "Hour" })).getByRole("option", { name: "07" }));
+    await userEvent.click(within(screen.getByRole("listbox", { name: "Minute" })).getByRole("option", { name: "30" }));
+    expect(calls.some((c) => c.method === "PATCH")).toBe(false);
+    await userEvent.click(screen.getByRole("button", { name: "Done" }));
     await waitFor(() => expect(calls.find((c) => c.method === "PATCH")?.body).toEqual({ digest_time: "07:30" }));
   });
 
-  it("times take short forms and refuse the rest", async () => {
+  it("cancelling the time sheet saves nothing", async () => {
     const calls = mockApi({
       "GET /api/settings": settings(),
       "PATCH /api/settings": settings({ digest_time: "07:30" }),
       "GET /api/notify": view(),
     });
     open();
-    const time = await screen.findByLabelText(strings.notify.digestTime);
-    await waitFor(() => expect(time).toHaveValue("08:00"));
-    fireEvent.change(time, { target: { value: "25:00" } });
-    fireEvent.blur(time);
-    expect(time).toHaveValue("08:00");
-    fireEvent.change(time, { target: { value: "730" } });
-    fireEvent.blur(time);
-    await waitFor(() =>
-      expect(calls.filter((c) => c.method === "PATCH").map((c) => c.body)).toEqual([{ digest_time: "07:30" }]),
-    );
+    await userEvent.click(await screen.findByRole("button", { name: strings.notify.digestTime }));
+    await userEvent.click(within(screen.getByRole("listbox", { name: "Hour" })).getByRole("option", { name: "07" }));
+    await userEvent.keyboard("{Escape}");
+    expect(calls.some((c) => c.method === "PATCH")).toBe(false);
   });
 
   it("digest off", async () => {
@@ -138,9 +136,51 @@ describe("Notifications — when", () => {
       "GET /api/notify": view(),
     });
     open();
-    await screen.findByText("3 d");
+    await screen.findByText("3 days");
     await userEvent.click(screen.getByRole("button", { name: `More ${strings.notify.lateAfter}` }));
     await waitFor(() => expect(calls.find((c) => c.method === "PATCH")?.body).toEqual({ escalate_after_days: 4 }));
+  });
+
+  it("PC: late after field displays singular/plural days and updates via input and arrow keys", async () => {
+    setWide(true);
+    let currentDays = 1;
+    const calls = mockApi({
+      "GET /api/settings": () => settings({ escalate_after_days: currentDays }),
+      "PATCH /api/settings": (body: Record<string, unknown>) => {
+        currentDays = body.escalate_after_days as number;
+        return settings({ escalate_after_days: currentDays });
+      },
+      "GET /api/notify": view(),
+    });
+    open();
+    const input = await screen.findByRole("textbox", { name: strings.notify.lateAfter });
+    expect(input).toHaveValue("1");
+    expect(input.parentElement).toHaveTextContent("day");
+    expect(input.parentElement).not.toHaveTextContent("days");
+
+    await userEvent.click(input);
+    await userEvent.keyboard("{ArrowUp}{Enter}");
+    await waitFor(() => expect(calls.find((c) => c.method === "PATCH")?.body).toEqual({ escalate_after_days: 2 }));
+    await waitFor(() => expect(input.parentElement).toHaveTextContent("days"));
+
+    await userEvent.clear(input);
+    await userEvent.type(input, "3");
+    await userEvent.keyboard("{Enter}");
+    await waitFor(() =>
+      expect(calls.filter((c) => c.method === "PATCH").at(-1)?.body).toEqual({ escalate_after_days: 3 }),
+    );
+    expect(input).toHaveValue("3");
+    expect(input.parentElement).toHaveTextContent("days");
+
+    await userEvent.clear(input);
+    await userEvent.type(input, "1");
+    await userEvent.keyboard("{Enter}");
+    await waitFor(() =>
+      expect(calls.filter((c) => c.method === "PATCH").at(-1)?.body).toEqual({ escalate_after_days: 1 }),
+    );
+    expect(input).toHaveValue("1");
+    expect(input.parentElement).not.toHaveTextContent("days");
+    expect(input.parentElement).toHaveTextContent("day");
   });
 });
 
@@ -181,7 +221,7 @@ describe("Notifications — off switches", () => {
     });
     open();
     await screen.findByRole("switch", { name: strings.notify.lateAfter });
-    expect(screen.queryByText("3 d")).toBeNull();
+    expect(screen.queryByText("3 days")).toBeNull();
     expect(screen.queryByText(strings.notify.digestWaits("07:00"))).toBeNull();
   });
 });

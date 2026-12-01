@@ -6,6 +6,7 @@ import { formatMoney, formatUnitPrice, useCurrency } from "../../money";
 import { strings } from "../../strings";
 import { useWide } from "../../useWide";
 import { shortDay } from "../care/careWords";
+import { Icon } from "../icons";
 import { partText, useHarvestValue } from "./moneyWords";
 import { RentBadge } from "./RentBadge";
 
@@ -45,12 +46,6 @@ function PlantMoney({ m, plantId, speciesId }: { m: ScopeMoney; plantId: string;
     </div>
   );
   const since = m.since && <span className="muted small">{M.since(shortDay(m.since))}</span>;
-  const head = (title: string) => (
-    <div className="section-h">
-      <h2 id={`${id}h`}>{title}</h2>
-      {since}
-    </div>
-  );
   const totals = (
     <>
       <div className="money-io">
@@ -67,72 +62,63 @@ function PlantMoney({ m, plantId, speciesId }: { m: ScopeMoney; plantId: string;
       <RentBadge badge={m.badge} />
     </>
   );
-
-  if (wide)
-    return (
-      <section className="stack-tight" aria-labelledby={`${id}h`} data-money>
-        {head(M.moneySoFar)}
-        <div className="kit-card kit-card-pad money-card">
-          {totals}
-          <ul className="money-parts">
-            {m.parts.map((p) => {
-              const detail = partText(p.detail, true);
-              return (
-                <li key={p.part} data-testid="money-part">
-                  <span>
-                    {M.parts[p.part]}
-                    {detail && <span className="muted small"> · {detail}</span>}
-                  </span>
-                  <b className="tabular">{money(p.minor)}</b>
-                </li>
-              );
-            })}
-            {value.valued.length > 0 && (
-              <li data-testid="money-harvests">
-                <span>
-                  {strings.plant.harvests}{" "}
-                  <span className="muted small">
-                    · {M.harvestsAt(value.grams, value.oneKg !== null ? formatUnitPrice(value.oneKg, currency) : null)}
-                  </span>
-                </span>
-                <b className="tabular money-in">{money(m.gave_back_minor)}</b>
-              </li>
-            )}
-          </ul>
-        </div>
-      </section>
-    );
+  const hasBreakdown = m.parts.length > 0 || (wide && value.valued.length > 0);
+  const count = m.parts.length + (wide && value.valued.length > 0 ? 1 : 0);
 
   return (
-    <>
-      <section className="stack-tight" aria-labelledby={`${id}h`} data-money>
-        {head(M.moneySoFar)}
-        <div className="kit-card kit-card-pad money-card">{totals}</div>
-      </section>
-      {m.parts.length > 0 && (
-        <section className="stack-tight" aria-labelledby={`${id}p`}>
-          <div className="section-h">
-            <h2 id={`${id}p`}>{M.whereItsCostCameFrom}</h2>
-          </div>
-          <div className="kit-card kit-card-pad money-card">
+    <section className="stack-tight" aria-labelledby={`${id}h`} data-money>
+      <div className="section-h">
+        <h2 id={`${id}h`}>{M.moneySoFar}</h2>
+        {since}
+      </div>
+      <div className="kit-card money-card">
+        {totals}
+        {hasBreakdown && (
+          <details className="money-parts-fold">
+            <summary>
+              <span>{M.whereItsCostCameFrom}</span>
+              <span className="money-parts-fold-end" aria-hidden="true">
+                <span className="muted small tabular">{count}</span>
+                <Icon name="down" size={16} />
+              </span>
+            </summary>
             <ul className="money-parts">
               {m.parts.map((p) => {
-                const detail = partText(p.detail, false);
+                const detail = partText(p.detail, wide);
                 return (
                   <li key={p.part} data-testid="money-part">
-                    <span className="money-part-name">
-                      {M.parts[p.part]}
-                      {detail && <span className="muted small">{detail}</span>}
-                    </span>
+                    {wide ? (
+                      <span>
+                        {M.parts[p.part]}
+                        {detail && <span className="muted small"> · {detail}</span>}
+                      </span>
+                    ) : (
+                      <span className="money-part-name">
+                        {M.parts[p.part]}
+                        {detail && <span className="muted small">{detail}</span>}
+                      </span>
+                    )}
                     <b className="tabular">{money(p.minor)}</b>
                   </li>
                 );
               })}
+              {wide && value.valued.length > 0 && (
+                <li data-testid="money-harvests">
+                  <span>
+                    {strings.plant.harvests}{" "}
+                    <span className="muted small">
+                      ·{" "}
+                      {M.harvestsAt(value.grams, value.oneKg !== null ? formatUnitPrice(value.oneKg, currency) : null)}
+                    </span>
+                  </span>
+                  <b className="tabular money-in">{money(m.gave_back_minor)}</b>
+                </li>
+              )}
             </ul>
-          </div>
-        </section>
-      )}
-    </>
+          </details>
+        )}
+      </div>
+    </section>
   );
 }
 
@@ -159,7 +145,7 @@ function PlaceMoney({ m }: { m: ScopeMoney }) {
         <h2 id={`${id}h`}>{M.title}</h2>
         <Link to="/costs">{M.seeInCosts}</Link>
       </div>
-      <div className="kit-card kit-card-pad money-card">
+      <div className="kit-card money-card">
         <div className="money-io">
           <div>
             <div className="cost-lab">{M.thisMonth}</div>

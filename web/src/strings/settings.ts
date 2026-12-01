@@ -2,6 +2,14 @@ import { TOPIC_WORDS, TOPICS } from "@rhizel/shared";
 
 export const settings = {
   settings: {
+    photos: "Photos",
+    photosHint: "How a wide or tall photo sits in its frame. Opened in full, it always shows whole.",
+    photoFitOptions: { fill: "Fill", fit: "Fit", stretch: "Stretch" },
+    photoFitSubs: {
+      fill: "Crops to fill the square",
+      fit: "Shows the whole photo",
+      stretch: "Stretches to fill the square",
+    },
     appearance: "Appearance",
     appearanceOptions: { system: "System", dark: "Dark", light: "Light" },
     colorScheme: "Color scheme",
@@ -57,7 +65,7 @@ export const settings = {
     quietUntil: "Quiet until",
     lateAfter: "Late after",
     lateHint: "Then the digest is louder",
-    days: (n: number) => `${n} d`,
+    days: (n: number) => (n === 1 ? "1 day" : `${n} days`),
     devices: "Devices",
     services: "Services",
     heartbeat: "Heartbeat",
@@ -68,7 +76,7 @@ export const settings = {
     thisOne: "this device",
     turnOn: "Turn on",
     turnOnLabel: "Turn on notifications on this device",
-    notHereYet: "Off on this device",
+    notHereYet: "Not enabled on this device",
     promptHidden:
       "The browser is still waiting for your answer. Look for a bell or lock icon in the address bar and allow notifications. If Rhizel is installed on this phone, allow them for it in the phone's Settings › Apps › Rhizel too. Then tap Turn on again.",
     promptHiddenApp:
@@ -108,8 +116,8 @@ export const settings = {
     removeDevice: "Remove device",
     removed: "Removed",
     saved: "Saved",
-    on: (name: string) => `${name} on`,
-    off: "off",
+    on: (name: string) => `${name} enabled`,
+    off: "disabled",
     lastFailed: "last send failed",
     nothingYet: "nothing sent yet",
     sent: (when: string) => `sent ${when}`,
@@ -134,7 +142,7 @@ export const settings = {
     pinged: "Ping sent",
     heartbeatNote: "If the calls stop, the service watching this link (healthchecks.io, Uptime Kuma…) tells you.",
     notSetUp: "Not set up",
-    heartbeatOff: "Off",
+    heartbeatOff: "Disabled",
     everyLine: (n: number) => `Every ${n} min`,
     lastPing: (when: string) => `last ping ${when}`,
     lastPingFailed: "last ping failed",

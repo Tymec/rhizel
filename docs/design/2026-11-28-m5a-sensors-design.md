@@ -30,7 +30,7 @@ hand-logged readings already make it (sensor tasks).
 - **Notification categories** picked per destination.
 - **Sensor tasks:** node values open and close the same adjust and refill tasks a hand-logged reading does.
 - **Live updates:** values, alerts and tasks reach an open app within ~2 s (04 §7), with no 5 s polling.
-- Assistants can read alerts, charts and targets, acknowledge alerts and set targets (memory: MCP parity).
+- Assistants can read alerts, charts and targets, acknowledge alerts and set targets.
 
 **Non-goals (M5b, M5c, MG or later)**
 - Calibration and the `uncalibrated` / `calibration_due` / `probe_slope_low` / `pen_mismatch` alerts. A value

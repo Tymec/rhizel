@@ -18,10 +18,10 @@ import { errorText } from "../../components/SaveForm";
 import { Sheet } from "../../components/Sheet";
 import { Skeleton } from "../../components/Skeleton";
 import { Switch } from "../../components/Switch";
+import { TimeField } from "../../components/TimeField";
 import { useToast } from "../../components/Toast";
 import { strings } from "../../strings";
 import { Export } from "./Export";
-import { TimeField } from "./notifications/parts";
 
 const D = strings.data;
 /** Newest files shown before "All N backups". */
@@ -112,7 +112,7 @@ function BackupsCard({ status, tz }: { status: BackupStatus; tz: string }) {
   const time = s ? s.backup_time : status.time;
   const keep = s?.backup_keep ?? status.keep;
   return (
-    <section aria-label={D.backups} className="kit-card">
+    <section aria-label={D.backups} className="kit-card backups-card">
       <StatusRow status={status} tz={tz} />
       <div className="notify-line notify-line-compact">
         <div className="notify-line-head">
@@ -149,7 +149,19 @@ function BackupsCard({ status, tz }: { status: BackupStatus; tz: string }) {
       <div className="kit-row">
         <span className="kit-row-main">
           <span className="kit-row-title">{D.folder}</span>
-          <code className="backup-folder">{status.dir}</code>
+          <button
+            type="button"
+            className="backup-folder"
+            title={D.copyFolder}
+            onClick={() =>
+              void (navigator.clipboard ? navigator.clipboard.writeText(status.dir) : Promise.reject())
+                .then(() => toast.show(D.folderCopied))
+                .catch(() => toast.show(D.copyFailed))
+            }
+          >
+            <code>{status.dir}</code>
+            <Icon name="copy" size={14} />
+          </button>
           <span className="kit-row-sub">{D.folderHint}</span>
         </span>
       </div>
@@ -164,7 +176,7 @@ function BackupActions() {
     <div className="backup-actions">
       <button
         type="button"
-        className="button-main"
+        className="button-soft"
         disabled={now.isPending}
         onClick={() =>
           now.mutate(undefined, {
@@ -175,9 +187,6 @@ function BackupActions() {
       >
         {now.isPending ? D.running : D.now}
       </button>
-      <a className="button-soft" href="/api/backup" download>
-        {D.download}
-      </a>
     </div>
   );
 }

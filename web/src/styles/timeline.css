@@ -48,6 +48,36 @@
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
+.entry-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin-top: 6px;
+}
+.entry-foot > p {
+  margin: 0;
+  min-width: 0;
+}
+.entry-foot > .button-danger {
+  flex: none;
+  width: auto;
+  min-height: 44px;
+  padding: 0 18px;
+}
+@media (max-width: 520px) {
+  .entry-foot {
+    flex-direction: column-reverse;
+    align-items: stretch;
+    gap: 8px;
+  }
+  .entry-foot > .button-danger {
+    width: 100%;
+  }
+}
+.entry-hint {
+  margin: 0;
+}
 .entry-full-text {
   margin: 0;
   padding: 14px 16px;
@@ -143,9 +173,13 @@
   font-size: 13.5px;
 }
 .chip-pill {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
   font-size: 12.5px;
   font-weight: 600;
-  padding: 5px 10px;
+  line-height: 1.25;
+  padding: 4px 10px;
   border-radius: 999px;
   background: var(--surface-2);
 }
@@ -213,7 +247,7 @@
   .alert-actions .button-soft {
     flex: 1 1 auto;
     justify-content: center;
-    min-height: 40px;
+    min-height: var(--tap);
     padding: 0 10px;
     white-space: nowrap;
   }
@@ -249,9 +283,14 @@
 }
 .filter-chips {
   display: flex;
+  align-items: center;
   gap: 6px;
   overflow-x: auto;
   scrollbar-width: none;
+}
+.filter-chips .chip-button {
+  flex: none;
+  white-space: nowrap;
 }
 .month-h {
   font-size: 13px;
@@ -402,4 +441,23 @@ a.button-main {
 .timeline-money {
   font-weight: 700;
   white-space: nowrap;
+}
+
+.photo-viewer-img {
+  width: 100%;
+  max-height: 60vh;
+  object-fit: contain;
+  border-radius: var(--radius-tile);
+  background: var(--surface-2);
+}
+.photo-open {
+  display: block;
+  border: 0;
+  background: none;
+  padding: 0;
+  color: inherit;
+  cursor: zoom-in;
+}
+.hero > .photo-open {
+  border-radius: 18px;
 }

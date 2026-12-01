@@ -47,11 +47,14 @@ describe("developer mode", () => {
     const calls = mockApi({
       "GET /api/settings": { timezone: "UTC", developer_mode: true },
       "GET /api/notify": { push: { devices: [] } },
+      "GET /api/feedback": [],
       "GET /api/dev/sims": [sim],
       "GET /api/nodes": [item],
       "POST /api/dev/sims": { ...sim, id: "rz-pot-c03b7e", kind: "pot" },
     });
     renderAt(<Settings section="developer" />, { path: "/settings/developer", url: "/settings/developer" });
+    expect(await screen.findByText(strings.feedback.summary(0, 0))).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Feedback/ })).toHaveAttribute("href", "/settings/developer/feedback");
     const row = await screen.findByRole("link", { name: /Sim unit/ });
     expect(row).toHaveTextContent(strings.nodes.simulated);
     expect(row).toHaveTextContent("water_temp = 50");
@@ -65,6 +68,7 @@ describe("developer mode", () => {
     const calls = mockApi({
       "GET /api/settings": { timezone: "UTC", developer_mode: true },
       "GET /api/notify": { push: { devices: [] } },
+      "GET /api/feedback": [],
       "GET /api/dev/sims": [sim],
       "GET /api/nodes": [item],
       [`DELETE /api/dev/sims/${sim.id}`]: undefined,

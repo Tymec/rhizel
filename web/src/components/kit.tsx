@@ -53,10 +53,15 @@ type RowProps = {
   badges?: ReactNode;
   side?: ReactNode;
   chevron?: boolean;
+  /** "dim" greys the row (something that has ended). */
+  dim?: boolean;
+  /** "danger" styles the row title in `--danger` (destructive actions). */
+  danger?: boolean;
 };
 
 /** A list row inside a Card: a link, a button, or plain. Title and sub are ellipsized. */
-export function Row({ to, onClick, lead, title, sub, badges, side, chevron }: RowProps) {
+export function Row({ to, onClick, lead, title, sub, badges, side, chevron, dim, danger }: RowProps) {
+  const cls = ["kit-row", dim && "kit-row-dim", danger && "kit-row-danger"].filter(Boolean).join(" ");
   const body = (
     <>
       {lead}
@@ -71,21 +76,33 @@ export function Row({ to, onClick, lead, title, sub, badges, side, chevron }: Ro
   );
   if (to)
     return (
-      <Link to={to} className="kit-row">
+      <Link to={to} className={cls}>
         {body}
       </Link>
     );
   if (onClick)
     return (
-      <button type="button" className="kit-row" onClick={onClick}>
+      <button type="button" className={cls} onClick={onClick}>
         {body}
       </button>
     );
-  return <div className="kit-row">{body}</div>;
+  return <div className={cls}>{body}</div>;
 }
 
-export function Badge({ tone, children }: { tone: "warn" | "ok" | "plain"; children: ReactNode }) {
-  return <span className={`badge badge-${tone}`}>{children}</span>;
+export function Badge({
+  tone,
+  children,
+  title,
+}: {
+  tone: "warn" | "ok" | "plain";
+  children: ReactNode;
+  title?: string;
+}) {
+  return (
+    <span className={`badge badge-${tone}`} title={title}>
+      {children}
+    </span>
+  );
 }
 
 export function EmptyState({ title, children }: { title: string; children?: ReactNode }) {

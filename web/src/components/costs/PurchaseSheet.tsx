@@ -1,6 +1,7 @@
 import type { PurchaseView } from "@rhizel/shared";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   useCreatePurchase,
   useDeletePurchase,
@@ -18,7 +19,7 @@ import { DateField } from "../DateField";
 import { TextField } from "../fields";
 import { Icon } from "../icons";
 import { errorText } from "../SaveForm";
-import { Sheet } from "../Sheet";
+import { Sheet, useSheetCompanion } from "../Sheet";
 import { Skeleton } from "../Skeleton";
 import { LineEditor, LineSheet } from "./LineSheet";
 import {
@@ -124,38 +125,98 @@ function Receipts({
   );
 }
 
-/** One receipt, full size, with Remove (asks once). */
+const SIDE_QUERY = "(min-width: 1200px)";
+const useSideBySide = () => {
+  const [side, setSide] = useState(() => typeof matchMedia === "function" && matchMedia(SIDE_QUERY).matches);
+  useEffect(() => {
+    if (typeof matchMedia !== "function") return;
+    const m = matchMedia(SIDE_QUERY);
+    const on = () => setSide(m.matches);
+    m.addEventListener("change", on);
+    return () => m.removeEventListener("change", on);
+  }, []);
+  return side;
+};
+
+/**
+ * One receipt, full size, with Remove (asks once). On a big screen it sits beside the form (the form moves
+ * right) so the receipt can be read while the lines are typed; elsewhere it is a sheet over the form.
+ */
 function ReceiptSheet({ id, onClose }: { id: string; onClose: () => void }) {
+  const side = useSideBySide();
+  const paneRef = useRef<HTMLElement>(null);
   const del = useDeleteReceipt();
   const [asking, setAsking] = useState(false);
-  return (
-    <Sheet open title={P.receipt} onClose={onClose} size="wide">
+  useSheetCompanion(paneRef, onClose, side);
+  useEffect(() => {
+    if (!side) return;
+    document.body.classList.add("receipt-side");
+    return () => document.body.classList.remove("receipt-side");
+  }, [side]);
+  const body = (
+    <>
       <img className="receipt-full" src={`/api/photos/${id}/full`} alt={P.receipt} />
       {del.error && (
         <p className="form-error" role="alert">
           {errorText(del.error)}
         </p>
       )}
-      {asking ? (
-        <div className="card stack-tight">
-          <p>{P.removeReceiptAsk}</p>
+    </>
+  );
+  const removeButton = (
+    <button type="button" className="button-soft purchase-remove" onClick={() => setAsking(true)}>
+      {P.removeReceipt}
+    </button>
+  );
+  const confirmButton = (
+    <button
+      type="button"
+      className="button-danger"
+      disabled={del.isPending}
+      onClick={() => del.mutate(id, { onSuccess: onClose })}
+    >
+      {P.removeReceipt}
+    </button>
+  );
+  const cancelButton = (
+    <button type="button" className="button-soft" onClick={() => setAsking(false)}>
+      {strings.actions.cancel}
+    </button>
+  );
+  const footer = asking ? (
+    <div className="receipt-confirm">
+      <p className="receipt-confirm-ask">{P.removeReceiptAsk}</p>
+      <div className="receipt-confirm-acts">
+        {cancelButton}
+        {confirmButton}
+      </div>
+    </div>
+  ) : (
+    removeButton
+  );
+  if (side) {
+    return createPortal(
+      <aside ref={paneRef} className="receipt-pane" aria-label={P.receipt}>
+        <div className="sheet-head">
+          <h3 className="sheet-title">{P.receipt}</h3>
           <button
             type="button"
-            className="button-danger"
-            disabled={del.isPending}
-            onClick={() => del.mutate(id, { onSuccess: onClose })}
+            className="icon-button sheet-close"
+            aria-label={strings.actions.close}
+            onClick={onClose}
           >
-            {P.removeReceipt}
-          </button>
-          <button type="button" className="button-soft" onClick={() => setAsking(false)}>
-            {strings.actions.cancel}
+            <Icon name="close" size={18} />
           </button>
         </div>
-      ) : (
-        <button type="button" className="button-soft purchase-remove" onClick={() => setAsking(true)}>
-          {P.removeReceipt}
-        </button>
-      )}
+        <div className="sheet-body receipt-pane-body">{body}</div>
+        <div className="sheet-foot">{footer}</div>
+      </aside>,
+      document.body,
+    );
+  }
+  return (
+    <Sheet open title={P.receipt} onClose={onClose} footer={footer}>
+      {body}
     </Sheet>
   );
 }

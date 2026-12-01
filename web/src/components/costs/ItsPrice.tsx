@@ -83,20 +83,22 @@ export function ItsPrice({
         />
       ))}
       <Option checked={pick === "type"} onPick={() => onPick("type")} title={P.type} sub={P.addsPurchase} />
-      {pick === "type" && (
-        <TextField
-          label={P.typed}
-          required
-          inputMode="decimal"
-          autoFocus
-          unit={currencySign(currency)}
-          value={typed}
-          invalid={bad}
-          hint={bad ? P.bad : undefined}
-          onChange={onTyped}
-        />
-      )}
       <Option checked={pick === "none"} onPick={() => onPick("none")} title={P.none} sub={P.freeUses} />
+      {pick === "type" && (
+        <div className="price-typed">
+          <TextField
+            label={P.typed}
+            required
+            inputMode="decimal"
+            autoFocus
+            unit={currencySign(currency)}
+            value={typed}
+            invalid={bad}
+            hint={bad ? P.bad : undefined}
+            onChange={onTyped}
+          />
+        </div>
+      )}
     </fieldset>
   );
 }

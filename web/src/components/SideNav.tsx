@@ -8,6 +8,7 @@ import { Icon } from "./icons";
 import { LogoutButton } from "./LogoutButton";
 import { NAV_ITEMS, useAlertCount, useDueCount } from "./navItems";
 import { OpenSearch } from "./SearchDialog";
+import { toggleNavCollapsed, useNavCollapsed } from "./sideNavState";
 
 /** Wide-screen navigation (UI design §11.1): the app mark, Quick log, Search, the five destinations, the version. */
 export function SideNav() {
@@ -16,23 +17,47 @@ export function SideNav() {
   const about = useAbout().data;
   const openSearch = useContext(OpenSearch);
   const [quick, setQuick] = useState(false);
+  const collapsed = useNavCollapsed();
+  const toggleLabel = collapsed ? strings.navActions.expand : strings.navActions.collapse;
+  const versionText = about ? (buildVersion(about) ? `v${buildVersion(about)}` : strings.about.devShort) : "";
   return (
-    <nav className="side-nav" aria-label="Main">
+    <nav className={collapsed ? "side-nav side-nav-collapsed" : "side-nav"} aria-label="Main">
       <div className="side-nav-brand">
         <span className="side-nav-mark" aria-hidden="true">
           <img src="/icons/favicon.svg" alt="" width={32} height={32} />
         </span>
-        <b>{strings.appName}</b>
+        <b className="side-nav-label">{strings.appName}</b>
+        <button
+          type="button"
+          className="side-nav-toggle"
+          aria-label={toggleLabel}
+          aria-expanded={!collapsed}
+          title={toggleLabel}
+          onClick={() => toggleNavCollapsed(collapsed)}
+        >
+          <Icon name="sidebar" size={18} />
+        </button>
       </div>
-      <button type="button" className="side-nav-quick pressable" onClick={() => setQuick(true)}>
+      <button
+        type="button"
+        className="side-nav-quick pressable"
+        title={collapsed ? strings.today.quickLog : undefined}
+        onClick={() => setQuick(true)}
+      >
         <Icon name="plus" size={18} />
-        {strings.today.quickLog}
+        <span className="side-nav-label">{strings.today.quickLog}</span>
       </button>
       {openSearch && (
-        <button type="button" className="side-nav-search" aria-label={strings.search.label} onClick={openSearch}>
+        <button
+          type="button"
+          className="side-nav-search"
+          aria-label={strings.search.label}
+          title={collapsed ? `${strings.search.nav} (${strings.search.shortcut})` : undefined}
+          onClick={openSearch}
+        >
           <Icon name="search" size={15} />
-          <span className="side-nav-search-text">{strings.search.nav}</span>
-          <kbd>{strings.search.shortcut}</kbd>
+          <span className="side-nav-search-text side-nav-label">{strings.search.nav}</span>
+          <kbd className="side-nav-label">{strings.search.shortcut}</kbd>
         </button>
       )}
       {NAV_ITEMS.map((item) => {
@@ -45,9 +70,10 @@ export function SideNav() {
             end={item.end}
             className="side-nav-item"
             aria-label={badge ? (item.to === "/" ? strings.today.badge(due) : strings.alerts.badge(alerts)) : undefined}
+            title={collapsed ? item.label : undefined}
           >
             <Icon name={item.icon} size={21} />
-            <span>{item.label}</span>
+            <span className="side-nav-label">{item.label}</span>
             {badge && (
               <span className="nav-badge" data-tone={item.to === "/alerts" ? "warn" : undefined} aria-hidden="true">
                 {count}
@@ -56,20 +82,21 @@ export function SideNav() {
           </NavLink>
         );
       })}
-      <NavLink to="/activity" className="side-nav-item">
+      <NavLink to="/activity" className="side-nav-item" title={collapsed ? strings.activity.title : undefined}>
         <Icon name="history" size={20} />
-        <span>{strings.activity.title}</span>
+        <span className="side-nav-label">{strings.activity.title}</span>
       </NavLink>
       <div className="side-nav-footer">
         {about ? (
-          <Link to="/settings/changelog" className="side-nav-version">
-            {buildVersion(about) ? `v${buildVersion(about)}` : strings.about.dev}
+          <Link to="/settings/changelog" className="side-nav-version" title={collapsed ? versionText : undefined}>
+            {collapsed && <Icon name="info" size={16} className="side-nav-version-icon" />}
+            <span className="side-nav-label">{versionText}</span>
             {newerRelease(about) && <VersionDot />}
           </Link>
         ) : (
           <span />
         )}
-        <LogoutButton variant="footer" />
+        <LogoutButton variant="footer" collapsed={collapsed} />
       </div>
       <QuickLog open={quick} onClose={() => setQuick(false)} />
     </nav>

@@ -16,6 +16,7 @@ import { useSingleFlight } from "../../api/singleFlight";
 import { CARE_ICON, careSub, kindLabel, useToday } from "../../components/care/careWords";
 import { ReadingsCard } from "../../components/care/ReadingsCard";
 import { Icon } from "../../components/icons";
+import { Row } from "../../components/kit";
 import { LidMap, occupantsBySite } from "../../components/LidMap";
 import { TIMELINE_FILTERS, type TimelineFilter, TimelineList } from "../../components/Timeline";
 import { useToast } from "../../components/Toast";
@@ -133,21 +134,19 @@ export function MoreCare({
         if (!items.length) return null;
         return (
           <div key={`${g.scope.type}:${g.scope.id}`} className="care-more">
-            <div className="care-more-h muted small">{g.scope.name}</div>
-            {items.map((it) => (
-              <button
-                key={`${it.kind}:${it.text ?? ""}`}
-                type="button"
-                className="kit-row"
-                onClick={() => onPick({ scope: g.scope, place: g.scope.name, kind: it.kind, text: it.text })}
-              >
-                <Icon name={CARE_ICON[it.kind]} size={20} />
-                <span className="kit-row-main">
-                  <span className="kit-row-title">{kindLabel(it.kind, it.text)}</span>
-                  {it.sub && <span className="kit-row-sub">{it.sub}</span>}
-                </span>
-              </button>
-            ))}
+            <div className="care-more-h muted small">{strings.plant.scopeHead(g.scope.name, g.scope.type)}</div>
+            <div className="kit-card">
+              {items.map((it) => (
+                <Row
+                  key={`${it.kind}:${it.text ?? ""}`}
+                  lead={<Icon name={CARE_ICON[it.kind]} size={20} />}
+                  title={kindLabel(it.kind, it.text)}
+                  sub={it.sub || undefined}
+                  chevron
+                  onClick={() => onPick({ scope: g.scope, place: g.scope.name, kind: it.kind, text: it.text })}
+                />
+              ))}
+            </div>
           </div>
         );
       })}
