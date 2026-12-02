@@ -34,6 +34,7 @@ export async function computeNodeAttention(
   now = new Date(),
   tz = "UTC",
 ): Promise<{ state: LightState; since: number | null }> {
+  const [self] = await db.select({ rackId: node.rackId, safety: node.safety }).from(node).where(eq(node.id, nodeId));
   const openBindings = await db
     .select({ targetType: binding.targetType, targetId: binding.targetId })
     .from(binding)
@@ -59,7 +60,30 @@ export async function computeNodeAttention(
     for (const s of shared) systemIds.add(s.systemId);
   }
 
+  // M5c §3.2 #9: rack-wide safety states (TRIPPED/SAFE_HOLD -> critical, MAINT/TEST -> warn).
+  let safetyCritSince: number | null = null;
+  let safetyWarnSince: number | null = null;
+  const checkSafety = (s: typeof node.$inferSelect.safety) => {
+    if (!s) return;
+    if (s.state === "TRIPPED" || s.state === "SAFE_HOLD") {
+      const ts = s.since ?? Math.floor(now.getTime() / 1000);
+      safetyCritSince = safetyCritSince === null ? ts : Math.min(safetyCritSince, ts);
+    } else if (s.state === "MAINT" || s.state === "TEST") {
+      const ts = s.since ?? Math.floor(now.getTime() / 1000);
+      safetyWarnSince = safetyWarnSince === null ? ts : Math.min(safetyWarnSince, ts);
+    }
+  };
+  checkSafety(self?.safety ?? null);
+  if (self?.rackId) {
+    const peers = await db
+      .select({ safety: node.safety })
+      .from(node)
+      .where(and(eq(node.rackId, self.rackId), ne(node.status, "removed")));
+    for (const p of peers) checkSafety(p.safety);
+  }
+
   const scopeConds = [and(eq(alert.scopeType, "node"), eq(alert.scopeId, nodeId))];
+  if (self?.rackId) scopeConds.push(and(eq(alert.scopeType, "rack"), eq(alert.scopeId, self.rackId)));
   if (systemIds.size > 0) scopeConds.push(and(eq(alert.scopeType, "system"), inArray(alert.scopeId, [...systemIds])));
   if (reservoirIds.size > 0)
     scopeConds.push(and(eq(alert.scopeType, "reservoir"), inArray(alert.scopeId, [...reservoirIds])));
@@ -70,14 +94,22 @@ export async function computeNodeAttention(
     .where(and(isNull(alert.closedAt), or(...scopeConds)));
 
   const crits = openAlerts.filter((a) => a.severity === "critical");
-  if (crits.length > 0) {
-    const minMs = Math.min(...crits.map((a) => a.openedAt.getTime()));
-    return { state: "critical", since: Math.floor(minMs / 1000) };
+  if (crits.length > 0 || safetyCritSince !== null) {
+    const alertMin = crits.length > 0 ? Math.floor(Math.min(...crits.map((a) => a.openedAt.getTime())) / 1000) : null;
+    const since =
+      alertMin !== null && safetyCritSince !== null
+        ? Math.min(alertMin, safetyCritSince)
+        : (alertMin ?? safetyCritSince);
+    return { state: "critical", since };
   }
   const warns = openAlerts.filter((a) => a.severity === "warning");
-  if (warns.length > 0) {
-    const minMs = Math.min(...warns.map((a) => a.openedAt.getTime()));
-    return { state: "warn", since: Math.floor(minMs / 1000) };
+  if (warns.length > 0 || safetyWarnSince !== null) {
+    const alertMin = warns.length > 0 ? Math.floor(Math.min(...warns.map((a) => a.openedAt.getTime())) / 1000) : null;
+    const since =
+      alertMin !== null && safetyWarnSince !== null
+        ? Math.min(alertMin, safetyWarnSince)
+        : (alertMin ?? safetyWarnSince);
+    return { state: "warn", since };
   }
 
   if (systemIds.size > 0) {
@@ -192,7 +224,16 @@ export class LightSync {
     for (const id of nodeIds) await this.syncNode(db, config, rt, id);
   }
 
-  /** Syncs LEDs for all online mains nodes (used when a node-scoped alert has no bound system). */
+  async syncRack(db: Db, config: Config, rt: NodesRuntime | null, rackId: string): Promise<void> {
+    if (!rt?.client.connected) return;
+    const rows = await db
+      .select({ id: node.id })
+      .from(node)
+      .where(and(eq(node.rackId, rackId), ne(node.status, "removed")));
+    for (const r of rows) await this.syncNode(db, config, rt, r.id);
+  }
+
+  /** Syncs LEDs for all online mains nodes affected by an alert. */
   async syncAlertScope(
     db: Db,
     config: Config,
@@ -201,15 +242,16 @@ export class LightSync {
     systemIds: string[],
   ): Promise<void> {
     if (!rt?.client.connected) return;
-    if (systemIds.length > 0) {
-      await this.syncSystems(db, config, rt, systemIds);
-      return;
-    }
     const [a] = await db
       .select({ scopeType: alert.scopeType, scopeId: alert.scopeId })
       .from(alert)
       .where(eq(alert.id, alertId));
-    if (a?.scopeType === "node" && a.scopeId !== "broker") {
+    if (a?.scopeType === "rack") {
+      await this.syncRack(db, config, rt, a.scopeId);
+    }
+    if (systemIds.length > 0) {
+      await this.syncSystems(db, config, rt, systemIds);
+    } else if (a?.scopeType === "node" && a.scopeId !== "broker") {
       await this.syncNode(db, config, rt, a.scopeId);
     }
   }
@@ -240,6 +282,9 @@ export class LightSync {
       if (!rt) return;
       if (e.type === "node" && e.conn === "online") {
         void this.syncNode(deps.db, deps.config, rt, e.nodeId, { force: true }).catch(() => {});
+      } else if (e.type === "safety") {
+        if (e.rackId) void this.syncRack(deps.db, deps.config, rt, e.rackId).catch(() => {});
+        else void this.syncNode(deps.db, deps.config, rt, e.nodeId).catch(() => {});
       } else if (e.type === "live" && e.event.type === "alert") {
         void this.syncAlertScope(deps.db, deps.config, rt, e.event.id, e.event.system_ids).catch(() => {});
       } else if (e.type === "live" && e.event.type === "task") {

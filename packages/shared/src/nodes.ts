@@ -5,6 +5,7 @@ import {
   type LightState,
   LightStateSchema,
   NODE_ID_RE,
+  type SafetyPayload,
   type StatusLightColors,
 } from "@rhizel/protocol";
 import { z } from "zod";
@@ -50,7 +51,7 @@ export type NodeStatus = (typeof NODE_STATUSES)[number];
 export const NODE_CONN = ["online", "offline", "asleep", "unknown"] as const;
 /** What the app shows: battery nodes are judged by their wake schedule (design §4). */
 export type Liveness = "online" | "asleep" | "late" | "offline" | "unknown";
-export const SIM_KINDS = ["unit", "pot"] as const;
+export const SIM_KINDS = ["unit", "pot", "rack", "bus_member"] as const;
 export type SimKind = (typeof SIM_KINDS)[number];
 
 export const NodeIdSchema = z.string().regex(NODE_ID_RE, { message: "Looks like rz-unit-a1b2c3" });
@@ -250,6 +251,9 @@ export type NodeView = NodeListItem & {
   bad: { count: number; last: { at: string; topic: string; error: string } | null };
   /** Has a leak sensor or a water mover: needs the full setup (M5). */
   risky: boolean;
+  /** Latest validated safety state payload from `rhizel/<id>/safety` (M5c). */
+  safety?: SafetyPayload | null;
+  safety_at?: string | null;
 };
 
 /** POST /api/nodes, POST /api/nodes/:id/password: the only time the password is ever sent. */

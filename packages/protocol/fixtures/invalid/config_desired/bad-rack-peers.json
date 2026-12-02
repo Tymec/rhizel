@@ -1,0 +1,8 @@
+{
+  "topic": "rhizel/rz-rack-a1b2c3/config/desired",
+  "payload": {
+    "rev": 1794650100,
+    "rack_peers": ["not-a-node-id"]
+  },
+  "error": "rack_peers"
+}

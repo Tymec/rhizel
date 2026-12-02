@@ -7,7 +7,7 @@ import { USER, withActor } from "../src/activity/context.js";
 import { record } from "../src/activity/record.js";
 import { writeBackup } from "../src/backup/archive.js";
 import { restoreBackup } from "../src/backup/restore.js";
-import { binding, calibration, commissioning, node } from "../src/db/schema.js";
+import { binding, calibration, commissioning, node, safetyTest } from "../src/db/schema.js";
 import { sink } from "./backupHelpers.js";
 import { careApi } from "./careHelpers.js";
 import { makeTestApp, type TestApp } from "./helpers.js";
@@ -32,7 +32,13 @@ beforeAll(async () => {
   await a.ok("POST", `/api/nodes/${REAL}/attach`, { system_id: tote.id });
   await src.db
     .update(node)
-    .set({ chemS: 120, tdsFactor: 0.7, lightConfig: { enabled: true, quiet_mode: "off" } })
+    .set({
+      chemS: 120,
+      tdsFactor: 0.7,
+      lightConfig: { enabled: true, quiet_mode: "off" },
+      safety: { state: "ARMED", bus: "ok", bus_role: "master", sources: [] },
+      safetyAt: new Date("2026-12-02T10:10:00Z"),
+    })
     .where(sql`id = ${REAL}`);
   await src.db
     .update(binding)
@@ -55,6 +61,13 @@ beforeAll(async () => {
       kind: "sensor_checklist",
       passedAt: new Date("2026-12-02T10:05:00Z"),
       data: { entities: ["level_low"] },
+    });
+    await src.db.insert(safetyTest).values({
+      nodeId: id,
+      entityId: "leak_tray_1",
+      time: new Date("2026-12-02T10:15:00Z"),
+      result: "passed",
+      note: "monthly dip",
     });
   }
   for (const id of [REAL, SIM])
@@ -90,6 +103,7 @@ describe("export", () => {
     expect(ids(tables.entities)).toEqual(new Set([REAL]));
     expect(ids(tables.bindings)).toEqual(new Set([REAL]));
     expect(ids(tables.calibrations)).toEqual(new Set([REAL]));
+    expect(ids(tables.safety_tests)).toEqual(new Set([REAL]));
     expect(ids(tables.commissioning.filter((r: { node_id: string | null }) => r.node_id))).toEqual(new Set([REAL]));
     expect(ids(tables.node_events)).toEqual(new Set([REAL]));
     expect(ids(tables.samples)).toEqual(new Set([REAL]));
@@ -147,12 +161,25 @@ describe("backup and restore", () => {
       sql`SELECT node_id, kind FROM commissioning WHERE node_id IS NOT NULL`,
     )) as unknown as { node_id: string; kind: string }[];
     expect(comm).toEqual({ node_id: REAL, kind: "sensor_checklist" });
+    const [st] = (await dst.db.execute(sql`SELECT node_id, entity_id, result, note FROM safety_test`)) as unknown as {
+      node_id: string;
+      entity_id: string;
+      result: string;
+      note: string | null;
+    }[];
+    expect(st).toEqual({ node_id: REAL, entity_id: "leak_tray_1", result: "passed", note: "monthly dip" });
     const [nRow] = (await dst.db.execute(
-      sql`SELECT chem_s, tds_factor, light_config FROM node WHERE id = ${REAL}`,
-    )) as unknown as { chem_s: number; tds_factor: number; light_config: Record<string, unknown> }[];
+      sql`SELECT chem_s, tds_factor, light_config, safety FROM node WHERE id = ${REAL}`,
+    )) as unknown as {
+      chem_s: number;
+      tds_factor: number;
+      light_config: Record<string, unknown>;
+      safety: Record<string, unknown> | null;
+    }[];
     expect(nRow?.chem_s).toBe(120);
     expect(nRow?.tds_factor).toBeCloseTo(0.7, 2);
     expect(nRow?.light_config).toEqual({ enabled: true, quiet_mode: "off" });
+    expect(nRow?.safety).toEqual({ state: "ARMED", bus: "ok", bus_role: "master", sources: [] });
     const [vb] = (await dst.db.execute(
       sql`SELECT verified_at FROM binding WHERE node_id = ${REAL} AND entity_id = 'level_low'`,
     )) as unknown as { verified_at: string | null }[];
@@ -160,5 +187,6 @@ describe("backup and restore", () => {
     expect(report.set_up_again).toContain("node_logins");
     expect(report.counts.nodes).toBe(1);
     expect(report.counts.calibrations).toBe(1);
+    expect(report.counts.safety_tests).toBe(1);
   });
 });

@@ -6,7 +6,7 @@ import { strings } from "../strings";
 import { QuickLog } from "./care/QuickLog";
 import { Icon } from "./icons";
 import { LogoutButton } from "./LogoutButton";
-import { NAV_ITEMS, useAlertCount, useDueCount } from "./navItems";
+import { NAV_ITEMS, useAlertCount, useDueCount, useSafetyBadge } from "./navItems";
 import { OpenSearch } from "./SearchDialog";
 import { toggleNavCollapsed, useNavCollapsed } from "./sideNavState";
 
@@ -14,6 +14,7 @@ import { toggleNavCollapsed, useNavCollapsed } from "./sideNavState";
 export function SideNav() {
   const due = useDueCount();
   const alerts = useAlertCount();
+  const safetyBadge = useSafetyBadge();
   const about = useAbout().data;
   const openSearch = useContext(OpenSearch);
   const [quick, setQuick] = useState(false);
@@ -63,13 +64,22 @@ export function SideNav() {
       {NAV_ITEMS.map((item) => {
         const count = item.to === "/" ? due : item.to === "/alerts" ? alerts : 0;
         const badge = count > 0;
+        const safetyDot = item.to === "/safety" && safetyBadge !== "ok" ? safetyBadge : null;
         return (
           <NavLink
             key={item.to}
             to={item.to}
             end={item.end}
             className="side-nav-item"
-            aria-label={badge ? (item.to === "/" ? strings.today.badge(due) : strings.alerts.badge(alerts)) : undefined}
+            aria-label={
+              badge
+                ? item.to === "/"
+                  ? strings.today.badge(due)
+                  : strings.alerts.badge(alerts)
+                : safetyDot
+                  ? `${item.label} (${safetyDot === "danger" ? "emergency" : "attention needed"})`
+                  : undefined
+            }
             title={collapsed ? item.label : undefined}
           >
             <Icon name={item.icon} size={21} />
@@ -79,6 +89,7 @@ export function SideNav() {
                 {count}
               </span>
             )}
+            {safetyDot && <span className="safety-dot safety-nav-dot" data-tone={safetyDot} aria-hidden="true" />}
           </NavLink>
         );
       })}

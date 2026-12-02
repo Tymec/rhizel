@@ -83,18 +83,24 @@ export const EntitySetSchema = z.looseObject({
   minutes: z.number().int().positive().optional(),
 });
 
+export const SAFETY_STATES = ["ARMED", "TRIPPED", "SAFE_HOLD", "TEST", "MAINT", "BUS_LOST"] as const;
+export type SafetyState = (typeof SAFETY_STATES)[number];
+
 export const SafetySchema = z.looseObject({
-  state: z.enum(["ARMED", "TRIPPED", "SAFE_HOLD", "TEST", "MAINT", "BUS_LOST"]),
+  state: z.enum(SAFETY_STATES),
   since: ts.nullable().optional(),
   sources: z.array(z.string().max(32)).max(MAX_ENTITIES).optional(),
   bus: z.string().max(32).optional(),
   bus_role: z.string().max(32).optional(),
   silenced_until: ts.nullable().optional(),
+  test_entity: entityId.nullable().optional(),
+  test_until: ts.nullable().optional(),
   maintenance: z
     .array(z.looseObject({ scope: z.string().max(32), until: ts, by: z.string().max(32).optional() }))
     .max(MAX_ENTITIES)
     .optional(),
 });
+export type SafetyPayload = z.infer<typeof SafetySchema>;
 
 export const EventSchema = z.looseObject({
   type: z.string().min(1).max(32),
@@ -132,6 +138,7 @@ const configBody = {
   quiet_hours: QuietHoursWindowSchema.nullable().optional(),
   status_light: StatusLightConfigSchema.optional(),
   attention_ack: ts.optional(),
+  rack_peers: z.array(z.string().regex(NODE_ID_RE)).max(64).optional(),
 };
 export const ConfigDesiredSchema = z.looseObject(configBody);
 export type ConfigDesired = z.infer<typeof ConfigDesiredSchema>;
@@ -228,6 +235,55 @@ export const ConfigRejectedDataSchema = z.looseObject({
   reasons: z.array(z.string()).optional(),
 });
 export type ConfigRejectedData = z.infer<typeof ConfigRejectedDataSchema>;
+
+// Protocol v0.6 safety command args & event data schemas (M5c)
+export const SafetyAckArgsSchema = z.looseObject({
+  scope: z.enum(["latch", "cap"]).optional(),
+  entity: entityId.optional(),
+});
+export type SafetyAckArgs = z.infer<typeof SafetyAckArgsSchema>;
+
+export const SafetySilenceArgsSchema = z.looseObject({
+  minutes: z.number().int().min(1).max(15).optional(),
+});
+export type SafetySilenceArgs = z.infer<typeof SafetySilenceArgsSchema>;
+
+export const MaintenanceArgsSchema = z.looseObject({
+  scope: z.string().min(1).max(32),
+  minutes: z.number().int().min(0).max(240),
+});
+export type MaintenanceArgs = z.infer<typeof MaintenanceArgsSchema>;
+
+export const TestModeArgsSchema = z.discriminatedUnion("action", [
+  z.looseObject({
+    action: z.literal("start"),
+    entity: entityId,
+    timeout_s: z.number().int().min(30).max(600).optional(),
+  }),
+  z.looseObject({
+    action: z.literal("stop"),
+  }),
+]);
+export type TestModeArgs = z.infer<typeof TestModeArgsSchema>;
+
+export const SensorTestedDataSchema = z.looseObject({
+  result: z.enum(["ok", "fault"]),
+});
+export type SensorTestedData = z.infer<typeof SensorTestedDataSchema>;
+
+export const MaintenanceOnDataSchema = z.looseObject({
+  scope: z.string().min(1).max(32),
+  until: ts,
+  by: z.enum(["ui", "button"]).optional(),
+});
+export type MaintenanceOnData = z.infer<typeof MaintenanceOnDataSchema>;
+
+export const MaintenanceOffDataSchema = z.looseObject({
+  scope: z.string().min(1).max(32),
+  by: z.enum(["ui", "timer"]).optional(),
+  reason: z.enum(["ended", "expired", "wet_on_exit"]).optional(),
+});
+export type MaintenanceOffData = z.infer<typeof MaintenanceOffDataSchema>;
 
 /** One schema per topic kind (status is handled by parseStatus: it may be plain text). */
 export const PAYLOAD_SCHEMAS = {

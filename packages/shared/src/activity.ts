@@ -132,6 +132,11 @@ export const ACTIVITY_ACTIONS = [
   "node.calibrate",
   "node.identify",
   "node.test_light",
+  "safety.ack",
+  "safety.silence",
+  "safety.maintenance",
+  "safety.test_mode",
+  "safety.test_record",
 ] as const;
 export type ActivityAction = (typeof ACTIVITY_ACTIONS)[number];
 

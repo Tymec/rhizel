@@ -94,6 +94,14 @@
       "type": "integer",
       "minimum": 0,
       "maximum": 9007199254740991
+    },
+    "rack_peers": {
+      "maxItems": 64,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^rz-[a-z]+-[0-9a-f]{6}$"
+      }
     }
   },
   "required": ["rev"],

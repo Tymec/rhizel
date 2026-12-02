@@ -12,6 +12,7 @@ import {
   node,
   nodeConfig,
   nodeEvent,
+  safetyTest,
   sample,
   sample1h,
   sample5m,
@@ -23,7 +24,7 @@ import type { NodesRuntime } from "../nodes/runtime.js";
 import { nodeRef } from "../nodes/service.js";
 import { instanceId } from "../settings/service.js";
 import { initialState, type SimState, simMeta } from "./models.js";
-import type { SimRunner } from "./runner.js";
+import type { SimRunner, SimSafetyTrigger } from "./runner.js";
 
 export type SimView = {
   id: string;
@@ -56,16 +57,18 @@ async function simRow(db: Db, id: string) {
   return r;
 }
 
-/** A simulated unit or pot node with a real broker login, started at once (design §7). */
+/** A simulated unit, pot, rack, or bus_member node with a real broker login, started at once (design §7). */
 export async function createSim(db: Db, rt: NodesRuntime, runner: SimRunner, kind: SimKind, tz: string) {
-  const id = `rz-${kind}-${randomBytes(3).toString("hex")}`;
+  const prefix = kind === "bus_member" ? "circ" : kind;
+  const role = kind === "bus_member" ? "circulator" : kind;
+  const id = `rz-${prefix}-${randomBytes(3).toString("hex")}`;
   const password = makeNodePassword();
   const state = initialState(kind, password, new Date());
   await rt.broker.createNode(id, password, { simulatedBy: await instanceId(db) });
   await db.transaction(async (tx) => {
     await tx.insert(node).values({
       id,
-      role: kind,
+      role,
       simulated: true,
       sim: state,
       power: kind === "pot" ? "battery" : "usb",
@@ -91,6 +94,7 @@ export async function removeSim(db: Db, rt: NodesRuntime, runner: SimRunner, id:
     await tx.delete(nodeEvent).where(eq(nodeEvent.nodeId, id));
     await tx.delete(nodeConfig).where(eq(nodeConfig.nodeId, id));
     await tx.delete(calibration).where(eq(calibration.nodeId, id));
+    await tx.delete(safetyTest).where(eq(safetyTest.nodeId, id));
     await tx.delete(commissioning).where(eq(commissioning.nodeId, id));
     await tx.delete(binding).where(eq(binding.nodeId, id));
     await tx.delete(entity).where(eq(entity.nodeId, id));
@@ -162,6 +166,31 @@ export async function injectFault(db: Db, runner: SimRunner, id: string, f: Faul
     });
   await db.transaction((tx) =>
     record(tx, { action: "sim.inject", target: nodeRef(r), data: { what: describe(f), fault: f } }),
+  );
+  return view(id, next, runner.running(id));
+}
+
+export async function injectSafetyFault(
+  db: Db,
+  runner: SimRunner,
+  id: string,
+  trig: SimSafetyTrigger,
+): Promise<SimView> {
+  const r = await simRow(db, id);
+  const state = r.sim as SimState;
+  if (state.kind !== "rack" && state.kind !== "bus_member") {
+    throw new HttpError(400, "invalid_input", "Safety fault triggers are only for simulated rack or bus_member nodes");
+  }
+  if ("entity" in trig && !simMeta(id, state).entities.some((e) => e.id === trig.entity && e.class === "leak")) {
+    throw new HttpError(400, "invalid_input", `This node has no leak probe ${trig.entity}`);
+  }
+  const next = await runner.triggerSafety(id, trig);
+  await db.transaction((tx) =>
+    record(tx, {
+      action: "sim.inject",
+      target: nodeRef(r),
+      data: { what: `safety ${trig.action}${"entity" in trig ? ` ${trig.entity}` : ""}`, fault: trig },
+    }),
   );
   return view(id, next, runner.running(id));
 }

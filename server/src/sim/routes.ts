@@ -5,7 +5,7 @@ import { USER, withActor } from "../activity/context.js";
 import { NotFoundError } from "../errors.js";
 import { requireRuntime } from "../nodes/service.js";
 import { getSettings, timezoneFor } from "../settings/service.js";
-import { createSim, injectFault, listSims, removeSim } from "./service.js";
+import { createSim, injectFault, injectSafetyFault, listSims, removeSim } from "./service.js";
 
 const Params = z.object({ id: NodeIdSchema });
 const seconds = z
@@ -87,4 +87,18 @@ export const simRoutes: FastifyPluginAsyncZod = async (app) => {
     }),
     (b) => ({ action: "raw", ...b }),
   );
+
+  const safetyTriggerBody = z.discriminatedUnion("action", [
+    z.object({ action: z.literal("wet"), entity }),
+    z.object({ action: z.literal("dry"), entity }),
+    z.object({ action: z.literal("fault"), entity }),
+    z.object({ action: z.literal("safe_hold"), enabled: z.boolean() }),
+    z.object({ action: z.literal("bus_disagree"), enabled: z.boolean() }),
+    z.object({ action: z.literal("button_maint") }),
+    z.object({ action: z.literal("expire_maint") }),
+  ]);
+  app.post("/api/dev/sims/:id/safety", { schema: { params: Params, body: safetyTriggerBody } }, async (req) => {
+    requireRuntime(app.nodes);
+    return as(req, () => injectSafetyFault(app.db, app.sims, req.params.id, req.body));
+  });
 };

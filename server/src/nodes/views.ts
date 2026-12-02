@@ -264,5 +264,7 @@ export async function getNode(db: Executor, missing: Set<string>, id: string, no
     events: events.map((e) => ({ time: e.time.toISOString(), type: e.type, data: e.data })),
     bad: { count: r.badCount, last: r.badLast ?? null },
     risky: ents.some((e) => !e.goneAt && isRiskyEntity({ kind: e.kind, class: e.class ?? undefined })),
+    safety: r.safety ?? null,
+    safety_at: iso(r.safetyAt),
   };
 }

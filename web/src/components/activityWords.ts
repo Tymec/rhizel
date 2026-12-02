@@ -156,6 +156,16 @@ const WHAT: Record<ActivityAction, (d: D) => string> = {
   "node.calibrate": (d) => T.calibrated(d.entity_id ? entityWords(String(d.entity_id)) : T.probe),
   "node.identify": () => "Blinked node light",
   "node.test_light": () => "Tested node status light",
+  "safety.ack": () => "Acknowledged safety latch",
+  "safety.silence": (d) => `Silenced safety buzzer (${num(d.minutes) || 15} min)`,
+  "safety.maintenance": (d) =>
+    num(d.minutes) === 0
+      ? `Ended safety maintenance (${String(d.scope ?? "tray")})`
+      : `Started safety maintenance on ${String(d.scope ?? "tray")} (${num(d.minutes)} min)`,
+  "safety.test_mode": (d) =>
+    d.action === "stop" ? "Stopped probe test mode" : `Started probe test mode (${String(d.entity ?? "probe")})`,
+  "safety.test_record": (d) =>
+    `Recorded ${String(d.result ?? "passed")} monthly test for ${String(d.entity_id ?? "probe")}`,
 };
 
 export const entryWhat = (e: ActivityEntry): string => (WHAT[e.action] ?? (() => e.action))(e.data);

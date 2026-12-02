@@ -8,10 +8,17 @@ import {
   isRiskyEntity,
   MAX_ENTITIES,
   MAX_PAYLOAD_BYTES,
+  MaintenanceArgsSchema,
+  MaintenanceOffDataSchema,
+  MaintenanceOnDataSchema,
   parsePayload,
   parseStatus,
+  SafetyAckArgsSchema,
+  SafetySilenceArgsSchema,
+  SensorTestedDataSchema,
   SetAttentionArgsSchema,
   TestLightArgsSchema,
+  TestModeArgsSchema,
 } from "../src/index.js";
 
 const buf = (v: unknown) => Buffer.from(typeof v === "string" ? v : JSON.stringify(v));
@@ -95,6 +102,60 @@ describe("parsePayload", () => {
     expect(parsePayload("config_desired", buf({ rev: 1, intervals: { chem_s: 10 } })).ok).toBe(false);
     expect(parsePayload("config_desired", buf({ rev: 1, tds_factor: 1.5 })).ok).toBe(false);
     expect(parsePayload("config_desired", buf({ rev: 1, quiet_hours: { from: "25:00", to: "07:00" } })).ok).toBe(false);
+  });
+  it("accepts v0.6 rack_peers and safety test_entity/test_until fields", () => {
+    expect(
+      parsePayload("config_desired", buf({ rev: 1794650000, rack_peers: ["rz-unit-a1b2c3", "rz-circ-d4e5f6"] })).ok,
+    ).toBe(true);
+    expect(parsePayload("config_desired", buf({ rev: 1, rack_peers: ["bad-node"] })).ok).toBe(false);
+    expect(
+      parsePayload(
+        "safety",
+        buf({
+          state: "TEST",
+          since: 1794650000,
+          sources: [],
+          bus: "ok",
+          bus_role: "master",
+          silenced_until: null,
+          test_entity: "leak_tray_1",
+          test_until: 1794650600,
+          maintenance: [],
+        }),
+      ).ok,
+    ).toBe(true);
+    expect(parsePayload("safety", buf({ state: "TEST", test_entity: "Bad Entity" })).ok).toBe(false);
+  });
+});
+
+describe("v0.6 safety command & event schemas", () => {
+  it("validates safety_ack, safety_silence, maintenance and test_mode args", () => {
+    expect(SafetyAckArgsSchema.safeParse({}).success).toBe(true);
+    expect(SafetyAckArgsSchema.safeParse({ scope: "latch" }).success).toBe(true);
+    expect(SafetyAckArgsSchema.safeParse({ scope: "cap", entity: "part_a" }).success).toBe(true);
+    expect(SafetyAckArgsSchema.safeParse({ scope: "force" }).success).toBe(false);
+
+    expect(SafetySilenceArgsSchema.safeParse({ minutes: 15 }).success).toBe(true);
+    expect(SafetySilenceArgsSchema.safeParse({ minutes: 0 }).success).toBe(false);
+    expect(SafetySilenceArgsSchema.safeParse({ minutes: 16 }).success).toBe(false);
+
+    expect(MaintenanceArgsSchema.safeParse({ scope: "leak_tray_1", minutes: 30 }).success).toBe(true);
+    expect(MaintenanceArgsSchema.safeParse({ scope: "all_t1", minutes: 0 }).success).toBe(true);
+    expect(MaintenanceArgsSchema.safeParse({ scope: "leak_tray_1", minutes: 241 }).success).toBe(false);
+
+    expect(TestModeArgsSchema.safeParse({ action: "start", entity: "leak_tray_1", timeout_s: 600 }).success).toBe(true);
+    expect(TestModeArgsSchema.safeParse({ action: "start", entity: "leak_tray_1", timeout_s: 10 }).success).toBe(false);
+    expect(TestModeArgsSchema.safeParse({ action: "stop" }).success).toBe(true);
+    expect(TestModeArgsSchema.safeParse({ action: "pause" }).success).toBe(false);
+  });
+  it("validates sensor_tested, maintenance_on and maintenance_off event data", () => {
+    expect(SensorTestedDataSchema.safeParse({ result: "ok" }).success).toBe(true);
+    expect(SensorTestedDataSchema.safeParse({ result: "fault" }).success).toBe(true);
+    expect(SensorTestedDataSchema.safeParse({ result: "unknown" }).success).toBe(false);
+    expect(MaintenanceOnDataSchema.safeParse({ scope: "leak_tray_1", until: 1794651800, by: "ui" }).success).toBe(true);
+    expect(
+      MaintenanceOffDataSchema.safeParse({ scope: "leak_tray_1", by: "timer", reason: "wet_on_exit" }).success,
+    ).toBe(true);
   });
 });
 

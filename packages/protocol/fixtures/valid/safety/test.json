@@ -1,0 +1,14 @@
+{
+  "topic": "rhizel/rz-rack-a1b2c3/safety",
+  "payload": {
+    "state": "TEST",
+    "since": 1794650000,
+    "sources": [],
+    "bus": "ok",
+    "bus_role": "master",
+    "silenced_until": null,
+    "test_entity": "leak_tray_1",
+    "test_until": 1794650600,
+    "maintenance": []
+  }
+}

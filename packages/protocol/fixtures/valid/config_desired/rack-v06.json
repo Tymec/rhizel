@@ -1,0 +1,9 @@
+{
+  "topic": "rhizel/rz-rack-a1b2c3/config/desired",
+  "payload": {
+    "rev": 1794650100,
+    "name": "Main rack",
+    "tz": "CET-1CEST,M3.5.0,M10.5.0/3",
+    "rack_peers": ["rz-circ-d4e5f6", "rz-unit-112233"]
+  }
+}

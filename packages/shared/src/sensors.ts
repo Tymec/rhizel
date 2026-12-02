@@ -1,3 +1,4 @@
+import type { SafetyState } from "@rhizel/protocol";
 import { z } from "zod";
 import type { CareKind } from "./care.js";
 import type { Message } from "./notify.js";
@@ -106,11 +107,37 @@ export const ALERT_KINDS = [
   "probe_slope_low",
   "pen_mismatch",
   "config_out_of_sync",
+  "leak",
+  "floor_leak",
+  "bus_tripped",
+  "bus_disagreement",
+  "safe_hold",
+  "probe_fault",
+  "maintenance_expiring",
+  "sensor_test_due",
+  "rack_node_silent",
 ] as const;
 export type AlertKind = (typeof ALERT_KINDS)[number];
-export const ALERT_SCOPES = ["system", "reservoir", "node"] as const;
+export const ALERT_SCOPES = ["system", "reservoir", "node", "rack"] as const;
 export type AlertScope = (typeof ALERT_SCOPES)[number];
 export type AlertSeverity = "warning" | "critical";
+
+/** Safety alerts that open immediately, ignore quiet hours, and repeat Urgent notifications every 5 min (WS-ALR-01). */
+export const LEAK_CLASS_ALERT_KINDS: readonly AlertKind[] = [
+  "leak",
+  "floor_leak",
+  "bus_tripped",
+  "bus_disagreement",
+  "safe_hold",
+  "probe_fault",
+  "rack_node_silent",
+];
+
+/** Whether an alert uses the 5-minute leak-class repeat interval (WS-ALR-01 / WS-ALR-03). */
+export function isLeakClassAlert(a: Pick<AlertView, "kind" | "severity">): boolean {
+  if (a.severity !== "critical") return false;
+  return LEAK_CLASS_ALERT_KINDS.includes(a.kind) || a.kind === "node_offline";
+}
 
 export type AlertView = {
   id: string;
@@ -167,6 +194,9 @@ const ENTITY_WORDS: Record<string, string> = {
   soil_temp: "soil temperature",
   battery: "battery",
   leaf_wetness: "leaf wetness",
+  leak_floor: "floor sentinel",
+  leak_base: "base leak probe",
+  level_high: "high water level",
 };
 export const entityWords = (id: string) => ENTITY_WORDS[id] ?? id.replace(/[_-]/g, " ");
 
@@ -198,18 +228,52 @@ export function alertWords(a: Pick<AlertView, "kind" | "metric" | "value" | "lim
       return `pen and node disagree on ${a.metric ? entityWords(a.metric) : "reading"}${a.value !== null && a.limit !== null ? ` (${fmt(a.limit)} vs ${fmt(a.value)})` : ""}`;
     case "config_out_of_sync":
       return "settings not applied on node";
+    case "leak":
+      return `${a.metric ? entityWords(a.metric) : "tray probe"} is wet`;
+    case "floor_leak":
+      return "floor sentinel detected water";
+    case "bus_tripped":
+      return "safety bus tripped";
+    case "bus_disagreement":
+      return "safety bus disagreement between nodes";
+    case "safe_hold":
+      return "node in safe hold";
+    case "probe_fault":
+      return `${a.metric ? entityWords(a.metric) : "leak probe"} fault`;
+    case "maintenance_expiring":
+      return `${a.metric ? entityWords(a.metric) : "tray"} maintenance ends in under 5 min`;
+    case "sensor_test_due":
+      return `${a.metric ? entityWords(a.metric) : "leak probe"} monthly test overdue`;
+    case "rack_node_silent":
+      return "rack safety node stopped reporting";
   }
 }
+
+const SAFETY_ALERT_KINDS: ReadonlySet<AlertKind> = new Set([
+  "leak",
+  "floor_leak",
+  "bus_tripped",
+  "bus_disagreement",
+  "safe_hold",
+  "probe_fault",
+  "maintenance_expiring",
+  "sensor_test_due",
+  "rack_node_silent",
+]);
 
 /** One alert as a notification; `closed` is the "back to normal" message an Urgent alert gets when it clears. */
 export function alertMessage(a: AlertView, o: { baseUrl: string; closed?: boolean }): Message {
   const base = o.baseUrl.replace(/\/+$/, "");
   const url =
-    a.scope.type === "node" && a.scope.id !== "broker"
-      ? `${base}/nodes/${encodeURIComponent(a.scope.id)}`
-      : a.scope.system_ids[0]
-        ? `${base}/systems/${a.scope.system_ids[0]}`
-        : `${base}/alerts`;
+    a.kind === "maintenance_expiring" && a.scope.type === "node" && a.metric
+      ? `${base}/safety?extend=${encodeURIComponent(`${a.scope.id}:${a.metric}`)}`
+      : a.scope.type === "rack" || SAFETY_ALERT_KINDS.has(a.kind)
+        ? `${base}/safety`
+        : a.scope.type === "node" && a.scope.id !== "broker"
+          ? `${base}/nodes/${encodeURIComponent(a.scope.id)}`
+          : a.scope.system_ids[0]
+            ? `${base}/systems/${a.scope.system_ids[0]}`
+            : `${base}/alerts`;
   let line: string;
   if (o.closed) {
     const m = METRIC_WORDS[a.metric ?? ""];
@@ -278,5 +342,18 @@ export type LiveEvent =
       stable: boolean;
       stable_s: number | null;
       temp_c: number | null;
+      t: number;
+    }
+  | {
+      type: "safety";
+      node_id: string;
+      rack_id: string | null;
+      state: SafetyState;
+    }
+  | {
+      type: "sensor_test_trigger";
+      node_id: string;
+      entity_id: string;
+      result: "ok" | "fault";
       t: number;
     };

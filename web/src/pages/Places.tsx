@@ -3,8 +3,9 @@ import { type CSSProperties, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { type CareSummary, useCareSummary } from "../api/careQueries";
 import { useCreateLocation, useLocations, usePlants, useSpeciesIcons, useSystems, useVessels } from "../api/queries";
+import { useSafety } from "../api/safetyQueries";
 import { useSingleFlight } from "../api/singleFlight";
-import { PhoneSettingsLink } from "../components/BottomNav";
+import { PhoneSafetyLink, PhoneSettingsLink } from "../components/BottomNav";
 import { kindLabel, useToday } from "../components/care/careWords";
 import { TextField } from "../components/fields";
 import { ProductForm } from "../components/gear/ProductForm";
@@ -48,11 +49,13 @@ function PlaceCard({
   plants,
   iconOf,
   sum,
+  maintActive,
 }: {
   s: SystemView;
   plants: PlantView[] | undefined;
   iconOf: ReturnType<typeof useSpeciesIcons>;
   sum: Sum;
+  maintActive?: boolean;
 }) {
   const occupants = occupantsBySite(plants, s.id, iconOf);
   const active = s.sites.filter((x) => x.status === "active").map((x) => x.site_key);
@@ -88,6 +91,7 @@ function PlaceCard({
         <span className="place-card-name">
           <b>{s.name}</b>
           {s.is_test && <span className="badge badge-plain node-sim">{strings.nodes.testBadge}</span>}
+          {maintActive && <span className="badge badge-warn node-sim">Maint</span>}
         </span>
         <span className="muted">
           {strings.systemTypes[s.type]}
@@ -187,6 +191,12 @@ export function Places() {
   const plants = usePlants();
   const iconOf = useSpeciesIcons();
   const care = useCareSummary();
+  const safety = useSafety();
+  const maintSystemIds = new Set(
+    (safety.data?.probes ?? [])
+      .filter((p) => p.maintenance_until && p.target?.type === "system")
+      .map((p) => p.target!.id),
+  );
   const [adding, setAdding] = useState(false);
   const [addingProduct, setAddingProduct] = useState(false);
   // The tab lives in the URL so back, links and reloads keep it.
@@ -243,6 +253,7 @@ export function Places() {
             >
               <Icon name="plus" size={20} />
             </button>
+            <PhoneSafetyLink />
             <PhoneSettingsLink />
           </div>
         )}
@@ -306,6 +317,7 @@ export function Places() {
                             plants={plants.data}
                             iconOf={iconOf}
                             sum={care.data?.[`system:${s.id}`]}
+                            maintActive={maintSystemIds.has(s.id)}
                           />
                         ))}
                         {ves.map((v) => (

@@ -768,6 +768,32 @@ for (const [name, body] of [
   CASES[`POST /api/dev/sims/:id/${name}`] = fault(name, body);
 CASES["POST /api/dev/sims"] = { setup: devOn, url: "/api/dev/sims", body: { kind: "unit" }, expect: ["sim.create"] };
 CASES["DELETE /api/dev/sims/:id"] = { setup: sim, url: (i) => `/api/dev/sims/${i.id}`, expect: ["sim.remove"] };
+CASES["POST /api/dev/sims/:id/safety"] = {
+  setup: async () => {
+    await devOn();
+    const s = await api("POST", "/api/dev/sims", { kind: "rack" });
+    return { id: s.id as string };
+  },
+  url: (i) => `/api/dev/sims/${i.id}/safety`,
+  body: { action: "button_maint" },
+  expect: ["sim.inject"],
+};
+CASES["POST /api/safety/tests"] = {
+  setup: async () => {
+    await devOn();
+    const s = await api("POST", "/api/dev/sims", { kind: "rack" });
+    await seedMeta(t, {
+      v: 1,
+      id: s.id,
+      role: "rack",
+      entities: [{ id: "leak_tray_1", kind: "binary_sensor", class: "leak" }],
+    });
+    return { id: s.id as string };
+  },
+  url: "/api/safety/tests",
+  body: (i) => ({ node_id: i.id, entity_id: "leak_tray_1", result: "passed" }),
+  expect: ["safety.test_record"],
+};
 
 const newNodeId = () => nodeId("unit", 0xe00000);
 /** A node that has connected once (its meta is in). */
@@ -1000,10 +1026,14 @@ const NOT_LOGGED = new Set([
   "POST /api/restore/preview",
   // Clears the node page's bad-message box: a view reset for firmware debugging, not the grower's data.
   "POST /api/nodes/:id/bad/clear",
-  // Live MQTT RPC commands (need an online node responder; nodes-m5b.test.ts checks their activity entries).
+  // Live MQTT RPC commands (need an online node responder; nodes-m5b.test.ts / safety-sim-mcp.test.ts check their activity entries).
   "POST /api/nodes/:id/identify",
   "POST /api/nodes/:id/test-light",
   "POST /api/nodes/:id/calibrate",
+  "POST /api/safety/nodes/:id/ack",
+  "POST /api/safety/nodes/:id/silence",
+  "POST /api/safety/nodes/:id/maintenance",
+  "POST /api/safety/nodes/:id/test-mode",
   // Interactive WS-VER-01b simulator trigger helper; not grower data.
   "POST /api/nodes/:id/sim-trigger",
   // Needs an empty Rhizel, which this file's isn't; backup-routes.test.ts checks its backup.restore entry.

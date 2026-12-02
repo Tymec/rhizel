@@ -15,6 +15,7 @@ import {
   useSpeciesIcons,
   useSystem,
 } from "../api/queries";
+import { useSafety } from "../api/safetyQueries";
 import { useSingleFlight } from "../api/singleFlight";
 import { CareTiles } from "../components/care/CareTiles";
 import { ReadingsCard } from "../components/care/ReadingsCard";
@@ -31,6 +32,8 @@ import { errorText, SaveForm } from "../components/SaveForm";
 import { Sheet } from "../components/Sheet";
 import { Skeleton } from "../components/Skeleton";
 import { Switch } from "../components/Switch";
+import { MaintenanceSheet, type MaintenanceTarget } from "../components/safety/MaintenanceSheet";
+import { formatCountdown, useNowMs } from "../components/safety/timeFormat";
 import { AlertBanners } from "../components/sensors/AlertBanner";
 import { ChartSheet } from "../components/sensors/ChartSheet";
 import { ChartView } from "../components/sensors/ChartView";
@@ -48,6 +51,8 @@ export function System() {
   const system = useSystem(id);
   const plants = usePlants({ system_id: id });
   const nodes = useSystemNodes(wide && system.data ? id : "");
+  const safety = useSafety();
+  const [maintTarget, setMaintTarget] = useState<MaintenanceTarget | null>(null);
   const iconOf = useSpeciesIcons();
   const [menu, setMenu] = useState(false);
   const [panel, setPanel] = useState<Panel | null>(null);
@@ -56,6 +61,14 @@ export function System() {
   const [chart, setChart] = useState<TargetMetric | null>(null);
   const pick = (m: TargetMetric) => setChart((c) => (wide && c === m ? null : m));
   const room = useLocation(system.data?.location_id ?? "");
+  const coveringProbe =
+    safety.data?.probes.find((p) => p.target?.type === "system" && p.target.id === id && p.can_mute) ?? null;
+  const coveringNode = coveringProbe
+    ? ([...(safety.data?.racks.flatMap((r) => r.nodes) ?? []), ...(safety.data?.unassigned_nodes ?? [])].find(
+        (n) => n.id === coveringProbe.node_id,
+      ) ?? null)
+    : null;
+  const nowMs = useNowMs(Boolean(coveringProbe?.maintenance_until));
   if (!system.data)
     return system.error ? <p className="page muted">{errorText(system.error)}</p> : <Skeleton kind="page" />;
   const s = system.data;
@@ -132,7 +145,28 @@ export function System() {
               .join(" · ")}
           </p>
         </div>
+        {!retired && coveringProbe && coveringNode && coveringNode.liveness === "online" && (
+          <div className="page-head-actions">
+            <button
+              type="button"
+              className={`button-outline safety-btn-sm safety-sys-maint tabular ${coveringProbe.maintenance_until ? "safety-btn-warn" : ""}`}
+              onClick={() =>
+                setMaintTarget({
+                  node: coveringNode,
+                  probes: (safety.data?.probes ?? []).filter((p) => p.node_id === coveringNode.id),
+                  initialScope: coveringProbe.entity_id,
+                })
+              }
+            >
+              <Icon name="shield" size={15} />
+              {coveringProbe.maintenance_until
+                ? `Maint ${formatCountdown(coveringProbe.maintenance_until, nowMs)}`
+                : strings.safety.maintenanceAction}
+            </button>
+          </div>
+        )}
       </header>
+      <MaintenanceSheet target={maintTarget} onClose={() => setMaintTarget(null)} />
       <div className="chips">
         <span
           className={`chip-pill ${s.status === "active" ? "chip-soft" : s.status === "commissioning" ? "chip-warn" : ""}`}

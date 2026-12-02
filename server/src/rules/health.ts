@@ -1,4 +1,4 @@
-import { PROBE_SLOPE_MIN } from "@rhizel/shared";
+import { PROBE_SLOPE_MIN, type SafetyPayload } from "@rhizel/shared";
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { SENSOR_CHECK, withActor } from "../activity/context.js";
 import type { Executor } from "../db/client.js";
@@ -20,6 +20,7 @@ const DAY = 86_400_000;
 /** After a server start or a broker reconnect, nodes get this long to report before anything opens. */
 const GRACE_MS = 5 * MIN;
 const BROKER_DOWN_MS = 5 * MIN;
+const RACK_SILENT_MS = 10 * MIN;
 const CONFIG_SYNC_GRACE_MS = 2 * MIN;
 const CALIBRATION_DUE_MS = 21 * DAY;
 const BATTERY_LOW = 20;
@@ -29,6 +30,8 @@ type Change = { alert: AlertRow; change: AlertChange };
 
 type NodeRow = {
   id: string;
+  role: string;
+  safety: SafetyPayload | null;
   power: "usb" | "battery";
   conn: string;
   conn_at: string | null;
@@ -77,7 +80,7 @@ async function check(db: Executor, state: HealthState, now: Date): Promise<Chang
   );
 
   const nodes = (await db.execute(sql`
-    SELECT n.id, n.power, n.conn, n.conn_at, n.last_seen_at, n.report_s, n.chem_s, n.simulated,
+    SELECT n.id, n.role, n.safety, n.power, n.conn, n.conn_at, n.last_seen_at, n.report_s, n.chem_s, n.simulated,
       (SELECT s.value FROM entity e JOIN sample s ON s.node_id = e.node_id AND s.entity_id = e.entity_id
        WHERE e.node_id = n.id AND e.class = 'battery' AND s.value IS NOT NULL ORDER BY s.time DESC LIMIT 1) AS battery,
       c.rev AS cfg_rev, c.desired_at AS cfg_desired_at, c.reported_rev AS cfg_reported_rev, c.rejected AS cfg_rejected
@@ -138,6 +141,7 @@ async function check(db: Executor, state: HealthState, now: Date): Promise<Chang
     const nodeKey = (
       kind:
         | "node_offline"
+        | "rack_node_silent"
         | "battery_low"
         | "stale_entity"
         | "config_out_of_sync"
@@ -213,11 +217,19 @@ async function check(db: Executor, state: HealthState, now: Date): Promise<Chang
     }
 
     if (!ready) continue;
+    const isBusMaster = n.role === "rack" || n.safety?.bus_role === "master";
     const isOff = offline(n, now);
     await sync(
       nodeKey("node_offline"),
-      isOff ? { severity: "warning", value: null, limit: null, test } : null,
+      isOff ? { severity: isBusMaster ? "critical" : "warning", value: null, limit: null, test } : null,
       isOff ? { last_heard: n.last_seen_at } : {},
+    );
+    // WS-ALR-04: dead-man check for a bus master still marked online without an LWT for > 10 min.
+    const masterSilent = isBusMaster && !isOff && n.conn === "online" && heard !== null && t - heard > RACK_SILENT_MS;
+    await sync(
+      nodeKey("rack_node_silent"),
+      masterSilent ? { severity: "critical", value: Math.round((t - heard!) / MIN), limit: 10, test } : null,
+      masterSilent ? { last_heard: n.last_seen_at } : {},
     );
     for (const e of nodeEntities) {
       const last = Math.max(ms(e.last) ?? 0, ms(e.valid_from) ?? 0, since ?? 0);
@@ -253,6 +265,7 @@ async function check(db: Executor, state: HealthState, now: Date): Promise<Chang
 
 const NODE_KINDS = [
   "node_offline",
+  "rack_node_silent",
   "battery_low",
   "stale_entity",
   "uncalibrated",

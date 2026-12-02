@@ -87,7 +87,7 @@ describe("0021 sensors", () => {
 
   it("checks alert kinds, scopes and severities", async () => {
     const ok = { scopeType: "system", scopeId: "s-2", kind: "out_of_range", severity: "warning", openedAt: new Date() };
-    await expect(t.db.insert(alert).values({ ...ok, kind: "leak" })).rejects.toThrow();
+    await expect(t.db.insert(alert).values({ ...ok, kind: "bogus_kind" })).rejects.toThrow();
     await expect(t.db.insert(alert).values({ ...ok, scopeType: "plant" })).rejects.toThrow();
     await expect(t.db.insert(alert).values({ ...ok, severity: "info" })).rejects.toThrow();
   });
