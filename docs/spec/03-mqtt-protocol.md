@@ -1,6 +1,6 @@
 # Rhizel — MQTT Protocol (v1)
 
-> Status: DRAFT v0.4 (v0.3 adds battery nodes; v0.4, M2: logins, status time, battery volts, entity names, config rev, pairing). This is **the contract** between firmware and server. Schemas live in `packages/protocol` (Zod → JSON Schema, with fixtures); this repo's CI checks the fixtures against them, and firmware CI can check its own messages with `pnpm -F @rhizel/protocol validate`.
+> Status: DRAFT v0.5 (v0.3 adds battery nodes; v0.4, M2: logins, status time, battery volts, entity names, config rev, pairing; v0.5, M5b: `intervals.chem_s`, `tds_factor`, `status_light` hex colours, `quiet_hours`, `set_attention` / `test_light` / `calibrate_moisture`, `calibration_sample` events). This is **the contract** between firmware and server. Schemas live in `packages/protocol` (Zod → JSON Schema, with fixtures); this repo's CI checks the fixtures against them, and firmware CI can check its own messages with `pnpm -F @rhizel/protocol validate`.
 
 ## 1. Conventions
 
@@ -83,7 +83,8 @@ Plain `online` / `offline` (the LWT stays the plain `offline`), or the object fo
 
 ### `event`
 `{ "type": "leak_detected", "entity": "leak_base", "ts": …, "data": {} }`
-Types: `boot`, `leak_detected`, `leak_cleared`, `bus_tripped`, `bus_cleared`, `safety_ack`, `fault`, `fault_cleared`, `cap_reached`, `calibration_done`, `config_applied`, `config_rejected`, `caps_pending`, `sensor_tested`, `maintenance_on`, `maintenance_off`, `ota_start`, `ota_result`.
+Types: `boot`, `leak_detected`, `leak_cleared`, `bus_tripped`, `bus_cleared`, `safety_ack`, `fault`, `fault_cleared`, `cap_reached`, `calibration_sample`, `calibration_done`, `config_applied`, `config_rejected`, `caps_pending`, `sensor_tested`, `maintenance_on`, `maintenance_off`, `ota_start`, `ota_result`.
+`calibration_sample` is emitted ~1 Hz while in calibration mode (`{ raw, val?, sigma, stable, stable_s?, temp_c? }`); the server streams it live over SSE without persisting it in `node_event`.
 
 ### `job/<mover>`
 One retained topic per water mover, carrying that mover's latest job.
@@ -97,9 +98,7 @@ Started with `cmd {"cmd":"job_start","args":{type,…}}`. Cancelled with `job_ca
 
 ### `config/desired` → `config/reported`
 
-What M2 sends: `rev`, `name` (when set), `tz` and, for battery nodes, `intervals.report_s`. Every other field below
-comes with a later milestone (chemistry and the status light with M5b, lights and the rack node with M3, water movers
-with the addons). The schema accepts unknown fields, so firmware must not require them yet.
+What M2 sends: `rev`, `name` (when set), `tz` and, for battery nodes, `intervals.report_s`. M5b adds `intervals.chem_s` (`30`–`3600`, default `60`), `tds_factor` (`0.4`–`1.0`, default `0.5`), `quiet_hours` (`{ from, to }` or `null`), `status_light` (`{ enabled, colors: { ok, attention, warn, critical } }` with `#rrggbb` hex strings, `#000000` = off), and `attention_ack`. Every other field below comes with a later milestone (lights and the rack node with M3, water movers with the addons). The schema accepts unknown fields, so firmware must not require them yet.
 
 ```json
 {
@@ -113,6 +112,10 @@ with the addons). The schema accepts unknown fields, so firmware must not requir
   "caps": { "part_a": { "max_ml_dose": 20, "max_ml_24h": 60, "min_interval_s": 900 } },
   "run_level": "simulate",
   "quiet_hours": { "from": "22:00", "to": "07:00" },
+  "status_light": {
+    "enabled": true,
+    "colors": { "ok": "#000000", "attention": "#3b82f6", "warn": "#f59e0b", "critical": "#ef4444" }
+  },
   "attention_ack": 1794650000
 }
 ```
@@ -123,7 +126,7 @@ The rack node's config also carries `rack_peers: ["rz-unit-…", …]`. `schedul
 ### `cmd` / `cmd/result`
 `{ "req": "c0ffee01", "cmd": "calibrate_ph", "args": { "step": "capture", "buffer": 4.01 } }`
 → `{ "req": "c0ffee01", "ok": true, "data": { … } }`
-Commands: `calibrate_ph`, `calibrate_ec`, `calibrate_channel` (doser ml/s), `job_start`, `job_cancel`, `job_approve`, `safety_ack` (`{ "scope": "latch" }` by default, or `{ "scope": "cap", "entity": "part_a" }` to clear a hit hard cap, WS-STP-02), `safety_silence`, `test_mode`, `maintenance` (`{ "scope": "leak_tray_2" | "all_t1", "minutes": 30 }`, `minutes: 0` = end now), `identify`, `reboot`, `ota` (v2).
+Commands: `identify` (`{ seconds?: 1..60 }`), `test_light` (`{ state?, color: "#rrggbb", seconds?: 1..30 }`), `set_attention` (`{ state: "ok"|"attention"|"warn"|"critical", color: "#rrggbb", since? }` — live mains LED state without bumping `config.rev`), `calibrate_ph` / `calibrate_ec` / `calibrate_moisture` (`step: "start" | "capture" | "commit" | "cancel"`), `calibrate_channel` (doser ml/s), `job_start`, `job_cancel`, `job_approve`, `safety_ack` (`{ "scope": "latch" }` by default, or `{ "scope": "cap", "entity": "part_a" }` to clear a hit hard cap, WS-STP-02), `safety_silence`, `test_mode`, `maintenance` (`{ "scope": "leak_tray_2" | "all_t1", "minutes": 30 }`, `minutes: 0` = end now), `reboot`, `ota` (v2).
 
 ## 4. Discovery & adoption
 

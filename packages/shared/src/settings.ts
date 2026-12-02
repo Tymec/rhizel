@@ -1,6 +1,15 @@
+import { StatusLightColorsSchema } from "@rhizel/protocol";
 import { z } from "zod";
 import { isCurrency } from "./currencies.js";
+import { TDS_FACTOR_DEFAULT, TDS_FACTOR_MAX, TDS_FACTOR_MIN } from "./nodes.js";
 import { HHMM, QuietHoursSchema } from "./notify.js";
+
+export const StatusLightQuietSchema = z.object({
+  enabled: z.boolean(),
+  from: HHMM,
+  to: HHMM,
+});
+export type StatusLightQuiet = z.infer<typeof StatusLightQuietSchema>;
 
 /** True for any IANA zone this runtime knows (UTC included). */
 export function isValidTimeZone(tz: string): boolean {
@@ -34,6 +43,12 @@ export const SettingsSchema = z.object({
     .string()
     .regex(/^[A-Z]{3}$/)
     .nullable(),
+  /** Global status-light quiet hours sent to nodes (M5b). */
+  status_light_quiet: StatusLightQuietSchema,
+  /** Global status-light colour map sent as #rrggbb hex strings to nodes (M5b). */
+  status_light_colors: StatusLightColorsSchema,
+  /** Default TDS factor (EC mS/cm -> ppm) sent to unit nodes (M5b). */
+  tds_factor: z.number().min(TDS_FACTOR_MIN).max(TDS_FACTOR_MAX),
 });
 export type Settings = z.infer<typeof SettingsSchema>;
 /**
@@ -56,4 +71,12 @@ export const SETTINGS_DEFAULTS: Omit<Settings, "timezone"> = {
   developer_mode: false,
   notify_test_systems: false,
   currency: null,
+  status_light_quiet: { enabled: true, from: "22:00", to: "07:00" },
+  status_light_colors: {
+    ok: "#000000",
+    attention: "#3b82f6",
+    warn: "#f59e0b",
+    critical: "#ef4444",
+  },
+  tds_factor: TDS_FACTOR_DEFAULT,
 };

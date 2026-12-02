@@ -149,6 +149,12 @@ const WHAT: Record<ActivityAction, (d: D) => string> = {
   "energy_price.delete": () => "Removed an electricity price",
   "market_price.set": () => "Set a market price",
   "market_price.delete": () => "Removed a market price",
+  "node.adopt": () => "Adopted node",
+  "node.bindings": () => "Updated node sensor bindings",
+  "node.verify": () => "Verified node sensors",
+  "node.calibrate": (d) => `Calibrated ${String(d.entity_id ?? "probe")}`,
+  "node.identify": () => "Blinked node light",
+  "node.test_light": () => "Tested node status light",
 };
 
 export const entryWhat = (e: ActivityEntry): string => (WHAT[e.action] ?? (() => e.action))(e.data);
