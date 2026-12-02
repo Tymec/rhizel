@@ -1,7 +1,25 @@
-import { type BrokerInfo, NodeAttachSchema, NodeCreateSchema, NodeIdSchema, NodeUpdateSchema } from "@rhizel/shared";
+import {
+  type BrokerInfo,
+  CalibrateRequestSchema,
+  IdentifyNodeSchema,
+  NodeAdoptSchema,
+  NodeAttachSchema,
+  NodeBindingsSchema,
+  NodeCreateSchema,
+  NodeIdSchema,
+  NodeUpdateSchema,
+  TestLightNodeSchema,
+  VerifyBindingsSchema,
+} from "@rhizel/shared";
+import { eq } from "drizzle-orm";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
+import { node } from "../db/schema.js";
+import { ConflictError, NotFoundError } from "../errors.js";
 import { timezoneFor } from "../settings/service.js";
+import { adoptNode, updateNodeBindings, verifyBindings } from "./adopt.js";
+import { listCalibrations, runCalibrationStep } from "./calibration.js";
+import { identifyNode, testNodeLight } from "./light.js";
 import { posixTz } from "./posixTz.js";
 import {
   addNode,
@@ -60,6 +78,60 @@ export const nodeRoutes: FastifyPluginAsyncZod = async (app) => {
     await app.db.transaction((tx) => attachNode(tx, rt, req.params.id, req.body, tz));
     return view(req.params.id);
   });
+  app.post("/api/nodes/:id/adopt", { schema: { params: Params, body: NodeAdoptSchema } }, async (req) => {
+    const rt = requireRuntime(app.nodes);
+    const tz = await timezoneFor(app.db, app.config);
+    await app.db.transaction((tx) => adoptNode(tx, rt, app.config, req.params.id, req.body, tz));
+    return view(req.params.id);
+  });
+  app.put("/api/nodes/:id/bindings", { schema: { params: Params, body: NodeBindingsSchema } }, async (req) => {
+    const rt = requireRuntime(app.nodes);
+    const tz = await timezoneFor(app.db, app.config);
+    await app.db.transaction((tx) => updateNodeBindings(tx, rt, app.config, req.params.id, req.body, tz));
+    return view(req.params.id);
+  });
+  app.post(
+    "/api/nodes/:id/verify-bindings",
+    { schema: { params: Params, body: VerifyBindingsSchema } },
+    async (req) => {
+      const res = await app.db.transaction((tx) => verifyBindings(tx, req.params.id, req.body.entities));
+      return { ...res, node: await view(req.params.id) };
+    },
+  );
+  app.post(
+    "/api/nodes/:id/identify",
+    { schema: { params: Params, body: IdentifyNodeSchema.optional() } },
+    async (req) => {
+      const rt = requireRuntime(app.nodes);
+      return identifyNode(app.db, rt, req.params.id, req.body?.seconds);
+    },
+  );
+  app.post("/api/nodes/:id/test-light", { schema: { params: Params, body: TestLightNodeSchema } }, async (req) => {
+    const rt = requireRuntime(app.nodes);
+    return testNodeLight(app.db, app.config, rt, req.params.id, req.body.state, req.body.seconds);
+  });
+  app.post("/api/nodes/:id/calibrate", { schema: { params: Params, body: CalibrateRequestSchema } }, async (req) => {
+    const rt = requireRuntime(app.nodes);
+    return runCalibrationStep(app.db, rt, req.params.id, req.body);
+  });
+  app.get("/api/nodes/:id/calibrations", { schema: { params: Params } }, (req) =>
+    listCalibrations(app.db, req.params.id),
+  );
+  app.post(
+    "/api/nodes/:id/sim-trigger",
+    { schema: { params: Params, body: z.object({ entity_id: z.string().min(1).max(32) }) } },
+    async (req) => {
+      requireRuntime(app.nodes);
+      const [n] = await app.db
+        .select({ id: node.id, simulated: node.simulated })
+        .from(node)
+        .where(eq(node.id, req.params.id));
+      if (!n) throw new NotFoundError("No such node");
+      if (!n.simulated) throw new ConflictError("Trigger simulation is only available on simulated nodes");
+      const value = await app.sims.triggerBinary(req.params.id, req.body.entity_id);
+      return { ok: true, entity_id: req.body.entity_id, value };
+    },
+  );
   app.post("/api/nodes/:id/detach", { schema: { params: Params } }, async (req) => {
     requireRuntime(app.nodes);
     await app.db.transaction((tx) => detachNode(tx, req.params.id));

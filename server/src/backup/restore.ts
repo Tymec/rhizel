@@ -34,6 +34,7 @@ const NOT_GROWER_DATA = new Set([
   "node_events",
   "samples",
   "samples_hourly",
+  "calibrations",
   // Alerts appear on their own too (the broker unreachable on a new install, a simulated node).
   "alerts",
 ]);

@@ -1,18 +1,35 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import { NodeIdSchema, WAKE_MAX_S, WAKE_MIN_S } from "@rhizel/shared";
+import { LightStateSchema } from "@rhizel/protocol";
+import {
+  BindingInputSchema,
+  CHEM_MAX_S,
+  CHEM_MIN_S,
+  NodeIdSchema,
+  QUIET_MODES,
+  TDS_FACTOR_MAX,
+  TDS_FACTOR_MIN,
+  WAKE_MAX_S,
+  WAKE_MIN_S,
+} from "@rhizel/shared";
+import { and, eq, isNull } from "drizzle-orm";
 import { z } from "zod";
+import { binding } from "../../db/schema.js";
+import { updateNodeBindings } from "../../nodes/adopt.js";
+import { listCalibrations } from "../../nodes/calibration.js";
+import { identifyNode, testNodeLight } from "../../nodes/light.js";
 import { attachNode, detachNode, requireRuntime, updateNode } from "../../nodes/service.js";
 import { getNode, listNodes } from "../../nodes/views.js";
 import { timezoneFor } from "../../settings/service.js";
 import type { McpDeps } from "../server.js";
+import { confirmWithGrower } from "./confirmed.js";
 import { run } from "./result.js";
 
 const READ = { readOnlyHint: true, openWorldHint: false } as const;
 const WRITE = { readOnlyHint: false, destructiveHint: false, openWorldHint: false } as const;
 
 /**
- * Nodes (M2): reading them, attaching to a system, renaming and the wake interval. Adding a node and making a new
- * password show a secret, removing one revokes its login, and the simulator is for developers: those stay in the app.
+ * Nodes (M2 + M5b): reading them, bindings, config, calibrations, identify & light test.
+ * Pairing secrets, global Settings and interactive probe calibration stay in the app.
  */
 export function registerNodeTools(server: McpServer, { db, config, nodes }: McpDeps): void {
   const view = (id: string) => getNode(db, nodes()?.missingLogins ?? new Set(), id, new Date());
@@ -22,7 +39,7 @@ export function registerNodeTools(server: McpServer, { db, config, nodes }: McpD
     {
       title: "List nodes",
       description:
-        "The grower's nodes (ESP32 sensor boards): id, name, role (unit = water chemistry on a reservoir, pot = battery node on a pot), simulated, status (waiting = not attached yet, attached), liveness (online, asleep, late, offline), last seen, next wake, battery % and the system it's on. Node values make sensor alerts (list_alerts) and the same pH, EC and top-up tasks a hand reading does; get_series has their history.",
+        "The grower's nodes (ESP32 sensor boards): id, name, role (unit = water chemistry on a reservoir, pot = battery node on a pot), simulated, status (waiting = not attached yet, attached), liveness (online, asleep, late, offline), last seen, next wake, battery %, rack_id, has_unbound (new sensors after firmware update), and the system it's on.",
       inputSchema: {},
       annotations: READ,
     },
@@ -34,7 +51,7 @@ export function registerNodeTools(server: McpServer, { db, config, nodes }: McpD
     {
       title: "Get node",
       description:
-        "One node: liveness, battery (% and volts), firmware, wake interval (report_s, battery nodes; config.pending until the node has applied it), every sensor with its latest value, quality and last 24 h min/avg/max, recent events and bad messages (firmware errors).",
+        "One node: liveness, battery (% and volts), firmware, rack, wake/chemistry intervals, TDS factor, status-light config & live state, config sync status, every sensor with its latest value, binding (including WS-VER-01b verified_at), latest calibration summary (time, slope_pct, k_factor), recent calibrations, events and bad messages.",
       inputSchema: { node_id: NodeIdSchema },
       annotations: READ,
     },
@@ -42,11 +59,62 @@ export function registerNodeTools(server: McpServer, { db, config, nodes }: McpD
   );
 
   server.registerTool(
+    "list_calibrations",
+    {
+      title: "List node calibrations",
+      description:
+        "Calibration history (pH, EC, soil moisture) for a node, newest first: points, slope %, offset mV and K factor.",
+      inputSchema: { node_id: NodeIdSchema },
+      annotations: READ,
+    },
+    ({ node_id }) => run(async () => ({ calibrations: await listCalibrations(db, node_id) })),
+  );
+
+  server.registerTool(
+    "identify_node",
+    {
+      title: "Identify node (blink light)",
+      description:
+        "Blink a node's status light for a few seconds (ignoring quiet hours) so the grower can locate the physical box.",
+      inputSchema: {
+        node_id: NodeIdSchema,
+        seconds: z.number().int().min(1).max(60).optional(),
+      },
+      annotations: WRITE,
+    },
+    ({ node_id, seconds }) =>
+      run(async () => {
+        const rt = requireRuntime(nodes());
+        return identifyNode(db, rt, node_id, seconds);
+      }),
+  );
+
+  server.registerTool(
+    "test_node_light",
+    {
+      title: "Test node status light",
+      description:
+        "Display a status-light state (ok, attention, warn, critical) on the node for a few seconds using the server's configured colour palette.",
+      inputSchema: {
+        node_id: NodeIdSchema,
+        state: LightStateSchema,
+        seconds: z.number().int().min(1).max(30).optional(),
+      },
+      annotations: WRITE,
+    },
+    ({ node_id, state, seconds }) =>
+      run(async () => {
+        const rt = requireRuntime(nodes());
+        return testNodeLight(db, config, rt, node_id, state, seconds);
+      }),
+  );
+
+  server.registerTool(
     "attach_node",
     {
       title: "Attach node",
       description:
-        "Attach a node to a system: its known sensors bind to the system (water sensors to its reservoir). Moving it to another system detaches it from the first. Refused for a unit node on a system without water, for a node with a leak sensor or pump (needs the full setup), and for a simulated node on a system that isn't a test system.",
+        "Quick-attach a node to one system: its known sensors bind automatically (water sensors to its reservoir). Use update_node_bindings for per-entity targeting or rack sensors.",
       inputSchema: { node_id: NodeIdSchema, system_id: z.uuid(), name: z.string().trim().min(1).max(60).optional() },
       annotations: WRITE,
     },
@@ -55,6 +123,67 @@ export function registerNodeTools(server: McpServer, { db, config, nodes }: McpD
         const rt = requireRuntime(nodes());
         const tz = await timezoneFor(db, config);
         await db.transaction((tx) => attachNode(tx, rt, node_id, { system_id, ...(name && { name }) }, tz));
+        return view(node_id);
+      }),
+  );
+
+  server.registerTool(
+    "update_node_bindings",
+    {
+      title: "Update node bindings",
+      description:
+        "Set explicit per-entity bindings for a node (system, reservoir, or rack targets) and optionally its name and rack. Asks the grower to confirm if replacing or removing existing bindings.",
+      inputSchema: {
+        node_id: NodeIdSchema,
+        name: z.string().trim().min(1).max(60).optional(),
+        rack_id: z.uuid().nullable().optional(),
+        bindings: z.array(BindingInputSchema),
+      },
+      annotations: WRITE,
+    },
+    ({ node_id, name, rack_id, bindings }, extra) =>
+      run(async () => {
+        const rt = requireRuntime(nodes());
+        const existing = await db
+          .select({
+            entityId: binding.entityId,
+            targetType: binding.targetType,
+            targetId: binding.targetId,
+            role: binding.role,
+          })
+          .from(binding)
+          .where(and(eq(binding.nodeId, node_id), isNull(binding.validTo)));
+        const wouldOverwrite = existing.some(
+          (old) =>
+            !bindings.some(
+              (n) =>
+                n.entity_id === old.entityId &&
+                n.target_type === old.targetType &&
+                n.target_id === old.targetId &&
+                n.role === old.role,
+            ),
+        );
+        if (wouldOverwrite) {
+          const ok = await confirmWithGrower(
+            server,
+            extra,
+            `Replace or remove existing sensor bindings on ${node_id}?`,
+          );
+          if (ok !== true) {
+            return { cancelled: true, reason: ok === "no_forms" ? "no_forms" : "declined" };
+          }
+        }
+        const tz = await timezoneFor(db, config);
+        await db.transaction((tx) =>
+          updateNodeBindings(
+            tx,
+            rt,
+            config,
+            node_id,
+            { bindings, ...(name && { name }), ...(rack_id !== undefined && { rack_id }) },
+            tz,
+          ),
+        );
         return view(node_id);
       }),
   );
@@ -79,7 +208,7 @@ export function registerNodeTools(server: McpServer, { db, config, nodes }: McpD
     "update_node",
     {
       title: "Update node",
-      description: `Rename a node, or set a battery node's wake interval (report_s, ${WAKE_MIN_S}–${WAKE_MAX_S} seconds; it applies at the node's next wake). Both are sent to the node.`,
+      description: `Rename a node, or set a battery node's wake interval (report_s, ${WAKE_MIN_S}–${WAKE_MAX_S} seconds; it applies at the node's next wake).`,
       inputSchema: {
         node_id: NodeIdSchema,
         name: z.string().trim().min(1).max(60).optional(),
@@ -92,6 +221,50 @@ export function registerNodeTools(server: McpServer, { db, config, nodes }: McpD
         const rt = requireRuntime(nodes());
         const tz = await timezoneFor(db, config);
         await db.transaction((tx) => updateNode(tx, rt, node_id, { name, report_s }, tz));
+        return view(node_id);
+      }),
+  );
+
+  server.registerTool(
+    "update_node_config",
+    {
+      title: "Update node config",
+      description: `Configure per-node settings: chemistry cycle interval (chem_s, ${CHEM_MIN_S}–${CHEM_MAX_S}s), TDS factor (${TDS_FACTOR_MIN}–${TDS_FACTOR_MAX}), rack placement, and status-light enable / quiet-hours override (inherit, off, custom).`,
+      inputSchema: {
+        node_id: NodeIdSchema,
+        rack_id: z.uuid().nullable().optional(),
+        chem_s: z.number().int().min(CHEM_MIN_S).max(CHEM_MAX_S).nullable().optional(),
+        tds_factor: z.number().min(TDS_FACTOR_MIN).max(TDS_FACTOR_MAX).nullable().optional(),
+        light_enabled: z.boolean().optional(),
+        quiet_mode: z.enum(QUIET_MODES).optional(),
+        quiet_from: z
+          .string()
+          .regex(/^([01]\d|2[0-3]):[0-5]\d$/)
+          .optional(),
+        quiet_to: z
+          .string()
+          .regex(/^([01]\d|2[0-3]):[0-5]\d$/)
+          .optional(),
+      },
+      annotations: WRITE,
+    },
+    ({ node_id, rack_id, chem_s, tds_factor, light_enabled, quiet_mode, quiet_from, quiet_to }) =>
+      run(async () => {
+        const rt = requireRuntime(nodes());
+        const tz = await timezoneFor(db, config);
+        const cur = await view(node_id);
+        const hasLightPatch =
+          light_enabled !== undefined || quiet_mode !== undefined || quiet_from !== undefined || quiet_to !== undefined;
+        const light_config = hasLightPatch
+          ? {
+              ...(cur.light_config ?? {}),
+              ...(light_enabled !== undefined && { enabled: light_enabled }),
+              ...(quiet_mode !== undefined && { quiet_mode }),
+              ...(quiet_from !== undefined && { quiet_from }),
+              ...(quiet_to !== undefined && { quiet_to }),
+            }
+          : undefined;
+        await db.transaction((tx) => updateNode(tx, rt, node_id, { rack_id, chem_s, tds_factor, light_config }, tz));
         return view(node_id);
       }),
   );

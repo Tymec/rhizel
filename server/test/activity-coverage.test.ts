@@ -777,6 +777,45 @@ const addedNode = async () => {
   await seedMeta(t, unitMeta(id));
   return id;
 };
+CASES["POST /api/nodes/:id/adopt"] = {
+  setup: async () => ({ id: await addedNode(), sys: await bucket() }),
+  url: (i) => `/api/nodes/${i.id}/adopt`,
+  body: (i) => ({
+    name: "Adopted unit",
+    bindings: [{ entity_id: "level_low", target_type: "system", target_id: i.sys, role: "level_low" }],
+  }),
+  expect: ["node.adopt"],
+};
+CASES["PUT /api/nodes/:id/bindings"] = {
+  setup: async () => {
+    const id = await addedNode();
+    const sys = await bucket();
+    await api("POST", `/api/nodes/${id}/adopt`, {
+      name: "Adopted unit",
+      bindings: [{ entity_id: "level_low", target_type: "system", target_id: sys, role: "level_low" }],
+    });
+    return { id, sys };
+  },
+  url: (i) => `/api/nodes/${i.id}/bindings`,
+  body: (i) => ({
+    bindings: [{ entity_id: "level_critical", target_type: "system", target_id: i.sys, role: "level_critical" }],
+  }),
+  expect: ["node.bindings"],
+};
+CASES["POST /api/nodes/:id/verify-bindings"] = {
+  setup: async () => {
+    const id = await addedNode();
+    const sys = await bucket();
+    await api("POST", `/api/nodes/${id}/adopt`, {
+      name: "Adopted unit",
+      bindings: [{ entity_id: "level_low", target_type: "system", target_id: sys, role: "level_low" }],
+    });
+    return { id };
+  },
+  url: (i) => `/api/nodes/${i.id}/verify-bindings`,
+  body: { entities: ["level_low"] },
+  expect: ["node.verify"],
+};
 
 const product = async () => ({
   id: (await api("POST", "/api/products", { name: uniq("Part A"), product_role: "nutrient", unit: "l", size: 5 }))
@@ -961,6 +1000,12 @@ const NOT_LOGGED = new Set([
   "POST /api/restore/preview",
   // Clears the node page's bad-message box: a view reset for firmware debugging, not the grower's data.
   "POST /api/nodes/:id/bad/clear",
+  // Live MQTT RPC commands (need an online node responder; nodes-m5b.test.ts checks their activity entries).
+  "POST /api/nodes/:id/identify",
+  "POST /api/nodes/:id/test-light",
+  "POST /api/nodes/:id/calibrate",
+  // Interactive WS-VER-01b simulator trigger helper; not grower data.
+  "POST /api/nodes/:id/sim-trigger",
   // Needs an empty Rhizel, which this file's isn't; backup-routes.test.ts checks its backup.restore entry.
   "POST /api/restore",
   // Developer feedback: dev bookkeeping, not grow history (design: feedback).

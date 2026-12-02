@@ -10,7 +10,7 @@ import {
 import { and, eq, isNull } from "drizzle-orm";
 import { record } from "../activity/record.js";
 import type { Executor } from "../db/client.js";
-import { binding, entity, node, nodeConfig, reservoir, system } from "../db/schema.js";
+import { binding, entity, node, nodeConfig, rack, reservoir, system } from "../db/schema.js";
 import { ConflictError, HttpError, NotFoundError } from "../errors.js";
 import { makeNodePassword } from "../ingest/password.js";
 import { bindableTarget } from "./attach.js";
@@ -98,22 +98,48 @@ export async function removeNode(tx: Executor, rt: NodesRuntime, id: string): Pr
   await record(tx, { action: "node.remove", target: nodeRef(r) });
 }
 
-/** Rename and, for battery nodes, the wake interval: both are sent to the node in its config. */
+/** Rename, rack placement, wake/chemistry intervals, TDS factor and status-light settings. */
 export async function updateNode(tx: Executor, rt: NodesRuntime, id: string, patch: NodeUpdate, tz: string) {
   const r = await liveNode(tx, id);
   if (patch.report_s !== undefined && r.power !== "battery") throw new ConflictError("Only battery nodes sleep");
+  if (patch.rack_id !== undefined && patch.rack_id !== null) {
+    const [rk] = await tx.select({ id: rack.id }).from(rack).where(eq(rack.id, patch.rack_id));
+    if (!rk) throw new NotFoundError("No such rack");
+  }
   const [cfg] = await tx.select().from(nodeConfig).where(eq(nodeConfig.nodeId, id));
   const wanted = wantedReportS(r, cfg?.desired);
   const rename = patch.name !== undefined && patch.name !== r.name;
   const rewake = patch.report_s !== undefined && patch.report_s !== wanted;
-  if (!rename && !rewake) return;
-  if (rename) await tx.update(node).set({ name: patch.name }).where(eq(node.id, id));
+  const rackChanged = patch.rack_id !== undefined && patch.rack_id !== r.rackId;
+  const chemChanged = patch.chem_s !== undefined && patch.chem_s !== r.chemS;
+  const tdsChanged = patch.tds_factor !== undefined && patch.tds_factor !== r.tdsFactor;
+  const lightChanged =
+    patch.light_config !== undefined && JSON.stringify(patch.light_config) !== JSON.stringify(r.lightConfig);
+  if (!rename && !rewake && !rackChanged && !chemChanged && !tdsChanged && !lightChanged) return;
+
+  const set: Partial<typeof node.$inferInsert> = {};
+  if (rename) set.name = patch.name;
+  if (rackChanged) set.rackId = patch.rack_id;
+  if (chemChanged) set.chemS = patch.chem_s;
+  if (tdsChanged) set.tdsFactor = patch.tds_factor;
+  if (lightChanged) set.lightConfig = patch.light_config;
+  if (Object.keys(set).length > 0) await tx.update(node).set(set).where(eq(node.id, id));
+
   await record(tx, {
     action: "node.update",
     target: nodeRef({ id, name: rename ? patch.name! : r.name }),
-    data: { ...(rename && { name: [r.name, patch.name] }), ...(rewake && { report_s: patch.report_s, was: wanted }) },
+    data: {
+      ...(rename && { name: [r.name, patch.name] }),
+      ...(rewake && { report_s: patch.report_s, was: wanted }),
+      ...(rackChanged && { rack_id: patch.rack_id }),
+      ...(chemChanged && { chem_s: patch.chem_s }),
+      ...(tdsChanged && { tds_factor: patch.tds_factor }),
+      ...(lightChanged && { light_config: patch.light_config }),
+    },
   });
-  await publishConfig(tx, rt, id, tz, { reportS: patch.report_s });
+  if (rename || rewake || chemChanged || tdsChanged || lightChanged) {
+    await publishConfig(tx, rt, id, tz, { reportS: patch.report_s });
+  }
 }
 
 const ATTACH_REFUSED: Record<AttachRefusal, string> = {

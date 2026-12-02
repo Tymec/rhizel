@@ -28,6 +28,7 @@ import { type Db, type Executor, isUuid, type Tx } from "../db/client.js";
 import { activity, careRule, maintenance, plant, reservoir, system, task, vessel } from "../db/schema.js";
 import { ConflictError, HttpError, NotFoundError } from "../errors.js";
 import { usesData } from "../gear/uses.js";
+import { checkPenMismatch } from "../nodes/calibration.js";
 import { levelWatched } from "../nodes/watch.js";
 import { settlingByScope } from "../plants/recovery.js";
 import { effectiveLimits } from "../rules/targets.js";
@@ -205,7 +206,8 @@ export function logReadingWithChecks(db: Db | Tx, config: Config, input: Reading
     db.transaction(async (tx) => {
       const r = await addReading(tx, input);
       await checkReadingTargets(tx, config, r.scope, input);
-      return r;
+      const penMismatch = await checkPenMismatch(tx, r.scope, input);
+      return { ...r, ...(penMismatch.length > 0 && { pen_mismatch: penMismatch }) };
     }),
   );
 }

@@ -3,8 +3,10 @@ import {
   ALERT_KINDS,
   ALERT_SCOPES,
   BATCH_STATUSES,
+  BINDING_TARGET_TYPES,
   CARE_KINDS,
   CARE_SCOPES,
+  type CalibrationPointView,
   COMMISSIONING_KINDS,
   DEFAULT_TOPICS,
   EQUIPMENT_KINDS,
@@ -18,6 +20,7 @@ import {
   LINK_TYPES,
   NODE_CONN,
   NODE_STATUSES,
+  type NodeLightConfig,
   PACKET_COUNT_KINDS,
   PHOTO_OWNER_TYPES,
   PLANT_ORIGINS,
@@ -167,8 +170,7 @@ export const commissioning = pgTable(
   {
     id: id(),
     systemId: uuid("system_id").references(() => system.id),
-    /** No foreign key: devices arrive at M5. */
-    deviceId: uuid("device_id"),
+    nodeId: text("node_id").references((): AnyPgColumn => node.id),
     kind: text("kind").notNull(),
     passedAt: ts("passed_at").notNull(),
     note: text("note"),
@@ -177,7 +179,7 @@ export const commissioning = pgTable(
   },
   (t) => [
     check("commissioning_kind_check", oneOf(t.kind, COMMISSIONING_KINDS)),
-    check("commissioning_one_owner_check", sql`(${t.systemId} is null) <> (${t.deviceId} is null)`),
+    check("commissioning_one_owner_check", sql`(${t.systemId} is null) <> (${t.nodeId} is null)`),
   ],
 );
 
@@ -729,6 +731,10 @@ export const node = pgTable(
     sim: jsonb("sim").$type<Record<string, unknown>>(),
     power: text("power").notNull().default("usb"),
     reportS: integer("report_s"),
+    rackId: uuid("rack_id").references(() => rack.id, { onDelete: "set null" }),
+    chemS: integer("chem_s"),
+    tdsFactor: real("tds_factor"),
+    lightConfig: jsonb("light_config").$type<NodeLightConfig>(),
     lastMeta: jsonb("last_meta").$type<Record<string, unknown>>(),
     metaAt: ts("meta_at"),
     conn: text("conn").notNull().default("unknown"),
@@ -748,6 +754,8 @@ export const node = pgTable(
     check("node_conn_check", oneOf(t.conn, NODE_CONN)),
     check("node_power_check", oneOf(t.power, ["usb", "battery"])),
     check("node_credential_check", oneOf(t.credential, ["app", "outside"])),
+    check("node_chem_s_check", sql`${t.chemS} is null or (${t.chemS} >= 30 and ${t.chemS} <= 3600)`),
+    check("node_tds_factor_check", sql`${t.tdsFactor} is null or (${t.tdsFactor} >= 0.4 and ${t.tdsFactor} <= 1.0)`),
   ],
 );
 
@@ -783,12 +791,32 @@ export const binding = pgTable(
     role: text("role").notNull(),
     validFrom: ts("valid_from").notNull().defaultNow(),
     validTo: ts("valid_to"),
+    verifiedAt: ts("verified_at"),
   },
   (t) => [
-    check("binding_target_type_check", oneOf(t.targetType, ["reservoir", "system"])),
+    check("binding_target_type_check", oneOf(t.targetType, BINDING_TARGET_TYPES)),
     index("binding_target_idx").on(t.targetType, t.targetId),
     uniqueIndex("binding_open_uq").on(t.nodeId, t.entityId).where(sql`${t.validTo} is null`),
   ],
+);
+
+/** Probe calibration records (pH, EC, soil moisture) persisted on commit (M5b). */
+export const calibration = pgTable(
+  "calibration",
+  {
+    id: id(),
+    nodeId: text("node_id")
+      .notNull()
+      .references(() => node.id),
+    entityId: text("entity_id").notNull(),
+    time: ts("time").notNull(),
+    points: jsonb("points").$type<CalibrationPointView[]>().notNull(),
+    slopePct: real("slope_pct"),
+    offsetMv: real("offset_mv"),
+    kFactor: real("k_factor"),
+    createdAt: createdAt(),
+  },
+  (t) => [index("calibration_node_entity_time_idx").on(t.nodeId, t.entityId, t.time)],
 );
 
 /** Raw node values, a Timescale hypertable kept 30 days. Booleans are 1 / 0; extras (volts, mode) in `data`. */

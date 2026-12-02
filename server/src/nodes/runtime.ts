@@ -4,12 +4,14 @@ import type { MqttConfig } from "../config.js";
 import { HttpError } from "../errors.js";
 import { type BrokerAdmin, createBrokerAdmin, ensureBrokerRoles, SERVER_USER } from "../ingest/broker.js";
 import { connectMqtt } from "../ingest/mqtt.js";
+import { RpcRunner } from "./rpc.js";
 
 /** The server's broker connection and node logins; null on app.nodes when MQTT_URL isn't set. */
 export type NodesRuntime = {
   config: MqttConfig;
   client: MqttClient;
   broker: BrokerAdmin;
+  rpc: RpcRunner;
   /** Real nodes the broker has no login for (reconcile); cleared when a new password is made. */
   missingLogins: Set<string>;
   publish(topic: string, payload: string, opts?: { retain?: boolean }): Promise<void>;
@@ -36,6 +38,8 @@ export async function startNodesRuntime(
     onError,
   });
   const broker = await createBrokerAdmin(client);
+  const rpc = new RpcRunner();
+  client.on("close", () => rpc.cancelAll());
   // While disconnected mqtt.js would queue a QoS 1 publish until the broker is back, holding the caller (and its
   // database transaction) open: fail at once instead, and give up after a few seconds without an acknowledgement.
   const publish: NodesRuntime["publish"] = async (topic, payload, opts) => {
@@ -57,9 +61,11 @@ export async function startNodesRuntime(
     config,
     client,
     broker,
+    rpc,
     missingLogins: new Set(),
     publish,
     async close() {
+      rpc.cancelAll("Server shutting down.");
       await publish(SERVER_STATUS_TOPIC, "offline", { retain: true }).catch(() => {});
       await client.endAsync();
     },

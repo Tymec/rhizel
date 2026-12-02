@@ -7,7 +7,7 @@ import { USER, withActor } from "../src/activity/context.js";
 import { record } from "../src/activity/record.js";
 import { writeBackup } from "../src/backup/archive.js";
 import { restoreBackup } from "../src/backup/restore.js";
-import { node } from "../src/db/schema.js";
+import { binding, calibration, commissioning, node } from "../src/db/schema.js";
 import { sink } from "./backupHelpers.js";
 import { careApi } from "./careHelpers.js";
 import { makeTestApp, type TestApp } from "./helpers.js";
@@ -30,6 +30,33 @@ beforeAll(async () => {
     .where(sql`id = ${SIM}`);
   const tote = await a.tote(await a.room());
   await a.ok("POST", `/api/nodes/${REAL}/attach`, { system_id: tote.id });
+  await src.db
+    .update(node)
+    .set({ chemS: 120, tdsFactor: 0.7, lightConfig: { enabled: true, quiet_mode: "off" } })
+    .where(sql`id = ${REAL}`);
+  await src.db
+    .update(binding)
+    .set({ verifiedAt: new Date("2026-12-02T10:00:00Z") })
+    .where(sql`node_id = ${REAL} AND entity_id = 'level_low'`);
+  for (const id of [REAL, SIM]) {
+    await src.db.insert(calibration).values({
+      nodeId: id,
+      entityId: "ph",
+      time: new Date("2026-12-02T10:00:00Z"),
+      points: [
+        { ref: 4.01, raw: 175.2, temp_c: 22.1 },
+        { ref: 7.0, raw: -1.8, temp_c: 22.1 },
+      ],
+      slopePct: 97.4,
+      offsetMv: -2.1,
+    });
+    await src.db.insert(commissioning).values({
+      nodeId: id,
+      kind: "sensor_checklist",
+      passedAt: new Date("2026-12-02T10:05:00Z"),
+      data: { entities: ["level_low"] },
+    });
+  }
   for (const id of [REAL, SIM])
     await src.db.execute(sql`INSERT INTO sample (time, node_id, entity_id, value)
       VALUES (now() - interval '2 hours', ${id}, 'ph', 6.1), (now() - interval '90 minutes', ${id}, 'ph', 6.3)`);
@@ -62,6 +89,8 @@ describe("export", () => {
     expect(ids(tables.nodes)).toEqual(new Set([REAL]));
     expect(ids(tables.entities)).toEqual(new Set([REAL]));
     expect(ids(tables.bindings)).toEqual(new Set([REAL]));
+    expect(ids(tables.calibrations)).toEqual(new Set([REAL]));
+    expect(ids(tables.commissioning.filter((r: { node_id: string | null }) => r.node_id))).toEqual(new Set([REAL]));
     expect(ids(tables.node_events)).toEqual(new Set([REAL]));
     expect(ids(tables.samples)).toEqual(new Set([REAL]));
     expect(tables.activity.some((r: { action: string }) => r.action.startsWith("sim."))).toBe(false);
@@ -108,7 +137,28 @@ describe("backup and restore", () => {
       sql`SELECT count(*)::int AS n FROM sample_1h WHERE bucket < now() - interval '30 days'`,
     )) as unknown as { n: number }[];
     expect(h1?.n).toBe(1);
+    const [cal] = (await dst.db.execute(sql`SELECT node_id, entity_id, slope_pct FROM calibration`)) as unknown as {
+      node_id: string;
+      entity_id: string;
+      slope_pct: number;
+    }[];
+    expect(cal).toEqual({ node_id: REAL, entity_id: "ph", slope_pct: expect.closeTo(97.4, 1) });
+    const [comm] = (await dst.db.execute(
+      sql`SELECT node_id, kind FROM commissioning WHERE node_id IS NOT NULL`,
+    )) as unknown as { node_id: string; kind: string }[];
+    expect(comm).toEqual({ node_id: REAL, kind: "sensor_checklist" });
+    const [nRow] = (await dst.db.execute(
+      sql`SELECT chem_s, tds_factor, light_config FROM node WHERE id = ${REAL}`,
+    )) as unknown as { chem_s: number; tds_factor: number; light_config: Record<string, unknown> }[];
+    expect(nRow?.chem_s).toBe(120);
+    expect(nRow?.tds_factor).toBeCloseTo(0.7, 2);
+    expect(nRow?.light_config).toEqual({ enabled: true, quiet_mode: "off" });
+    const [vb] = (await dst.db.execute(
+      sql`SELECT verified_at FROM binding WHERE node_id = ${REAL} AND entity_id = 'level_low'`,
+    )) as unknown as { verified_at: string | null }[];
+    expect(vb?.verified_at).toBeTruthy();
     expect(report.set_up_again).toContain("node_logins");
     expect(report.counts.nodes).toBe(1);
+    expect(report.counts.calibrations).toBe(1);
   });
 });
