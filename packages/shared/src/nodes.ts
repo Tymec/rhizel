@@ -157,6 +157,29 @@ export type PenMismatchHint = {
   node_value: number;
 };
 
+/** Minimum healthy pH probe slope % (FW-CHEM-03 / M5b §3.5). */
+export const PROBE_SLOPE_MIN = 85;
+
+const WATER_CLASSES: ReadonlySet<string> = new Set<KnownClass>(["ph", "ec", "tds", "water_level"]);
+
+/** Whether a sensor entity measures reservoir water (belongs to a reservoir when the system has one). */
+export function isWaterEntity(e: { id: string; class: string | null }): boolean {
+  return (
+    (e.class !== null && WATER_CLASSES.has(e.class)) ||
+    (e.class === "temperature" && (e.id === "water_temp" || e.id.startsWith("water")))
+  );
+}
+
+export type CalibrationKind = "ph" | "ec" | "moisture";
+
+/** Returns the calibration kind for a calibratable sensor entity, or null otherwise. */
+export function calibrationKind(e: { id: string; class?: string | null }): CalibrationKind | null {
+  if (e.id === "ph" || e.class === "ph") return "ph";
+  if (e.id === "ec" || e.class === "ec") return "ec";
+  if (e.id === "soil_moisture" || e.id === "moisture" || e.class === "moisture") return "moisture";
+  return null;
+}
+
 /** Classes the node needs a reservoir for: a unit node on a soil pot measures nothing. */
 const CHEMISTRY_CLASSES: ReadonlySet<string> = new Set<KnownClass>(["ph", "ec", "tds"]);
 export type AttachRefusal = "test_only" | "no_water";

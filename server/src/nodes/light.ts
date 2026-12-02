@@ -239,13 +239,13 @@ export class LightSync {
       const rt = deps.getRuntime();
       if (!rt) return;
       if (e.type === "node" && e.conn === "online") {
-        void this.syncNode(deps.db, deps.config, rt, e.nodeId, { force: true });
+        void this.syncNode(deps.db, deps.config, rt, e.nodeId, { force: true }).catch(() => {});
       } else if (e.type === "live" && e.event.type === "alert") {
-        void this.syncAlertScope(deps.db, deps.config, rt, e.event.id, e.event.system_ids);
+        void this.syncAlertScope(deps.db, deps.config, rt, e.event.id, e.event.system_ids).catch(() => {});
       } else if (e.type === "live" && e.event.type === "task") {
-        void this.syncSystems(deps.db, deps.config, rt, [e.event.system_id]);
+        void this.syncSystems(deps.db, deps.config, rt, [e.event.system_id]).catch(() => {});
         if (e.event.change === "closed") {
-          void this.ackBatteryForSystem(deps.db, deps.config, rt, e.event.system_id);
+          void this.ackBatteryForSystem(deps.db, deps.config, rt, e.event.system_id).catch(() => {});
         }
       }
     });

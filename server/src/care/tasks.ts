@@ -293,6 +293,7 @@ export async function completeTask(
   config: Config,
   id: string,
   input: DoneInput,
+  onDone?: (scope: ScopeRef) => void,
 ): Promise<{ maintenance_id?: string; reading_entry_id?: string }> {
   return db.transaction(async (tx) => {
     const found = await findTask(tx, id);
@@ -350,6 +351,7 @@ export async function completeTask(
       await checkReadingTargets(tx, config, done.scope, input.reading!);
       await checkPenMismatch(tx, done.scope, input.reading!);
     }
+    onDone?.(done.scope);
     return result;
   });
 }

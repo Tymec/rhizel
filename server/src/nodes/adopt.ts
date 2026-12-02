@@ -65,10 +65,10 @@ async function applyAdoptOrBindings(
   const resIds = [...new Set(input.bindings.filter((b) => b.target_type === "reservoir").map((b) => b.target_id))];
   const rackIds = [...new Set(input.bindings.filter((b) => b.target_type === "rack").map((b) => b.target_id))];
 
-  const sysMap = new Map<string, { id: string; isTest: boolean; locationId: string | null }>();
+  const sysMap = new Map<string, { id: string; isTest: boolean }>();
   if (sysIds.length) {
     const rows = await tx
-      .select({ id: system.id, isTest: system.isTest, status: system.status, locationId: system.locationId })
+      .select({ id: system.id, isTest: system.isTest, status: system.status })
       .from(system)
       .where(inArray(system.id, sysIds));
     for (const s of rows) if (s.status !== "retired") sysMap.set(s.id, s);

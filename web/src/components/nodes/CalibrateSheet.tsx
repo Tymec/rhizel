@@ -1,4 +1,11 @@
-import type { CalibrationView, EntityView, LiveEvent, NodeView } from "@rhizel/shared";
+import {
+  type CalibrationView,
+  calibrationKind,
+  type EntityView,
+  type LiveEvent,
+  type NodeView,
+  PROBE_SLOPE_MIN,
+} from "@rhizel/shared";
 import { useEffect, useRef, useState } from "react";
 import { subscribeLive } from "../../api/liveEvents";
 import { useCalibrateNode } from "../../api/nodeQueries";
@@ -14,19 +21,8 @@ const PH_PRESETS = [4.01, 6.86, 7.0, 9.18, 10.01] as const;
 const EC_PRESETS = [1.413, 2.764, 12.88] as const;
 const MOISTURE_PRESETS = ["dry", "wet"] as const;
 
-type CalKind = "ph" | "ec" | "moisture";
-function calKindFor(e: EntityView): CalKind {
-  if (e.id === "ph" || e.class === "ph") return "ph";
-  if (e.id === "ec" || e.class === "ec") return "ec";
-  return "moisture";
-}
-
-/**
- * Guided live-stability calibration wizard for pH (2–3 pts), EC (1–2 pts) and soil moisture (dry/wet) (M5b §4.4).
- * Subscribes to live `calibration_sample` SSE events and cancels cleanly if closed before commit.
- */
 export function CalibrateSheet({ node, entity, onClose }: { node: NodeView; entity: EntityView; onClose: () => void }) {
-  const kind = calKindFor(entity);
+  const kind = calibrationKind(entity) ?? "moisture";
   const cal = useCalibrateNode(node.id);
   const toast = useToast();
 
@@ -244,8 +240,10 @@ export function CalibrateSheet({ node, entity, onClose }: { node: NodeView; enti
                 K factor: <b>{result.k_factor.toFixed(3)}</b>
               </p>
             )}
-            {result?.slope_pct !== null && result?.slope_pct !== undefined && result.slope_pct < 85 && (
-              <p className="notice-warn small">Probe slope is below 85 %. Clean or replace the pH probe soon.</p>
+            {result?.slope_pct !== null && result?.slope_pct !== undefined && result.slope_pct < PROBE_SLOPE_MIN && (
+              <p className="notice-warn small">
+                Probe slope is below {PROBE_SLOPE_MIN} %. Clean or replace the pH probe soon.
+              </p>
             )}
           </div>
         </div>

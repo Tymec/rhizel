@@ -668,6 +668,9 @@
   }
 }
 .alert-banner-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   min-height: 36px;
   padding: 0 14px;
   border-radius: 10px;
@@ -677,6 +680,7 @@
   font: inherit;
   font-size: 13.5px;
   font-weight: 700;
+  text-decoration: none;
   white-space: nowrap;
   flex: none;
   cursor: pointer;
@@ -846,12 +850,6 @@
 }
 button.node-sensor-btn {
   cursor: pointer;
-}
-.alert-banner-button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  text-decoration: none;
 }
 .node-sensor-chip {
   flex: none;

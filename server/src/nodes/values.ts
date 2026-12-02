@@ -9,7 +9,7 @@ import {
 import { sql } from "drizzle-orm";
 import type { Executor } from "../db/client.js";
 import { liveness } from "./liveness.js";
-import { nodeIntervalMs } from "./offline.js";
+import { CHEM_ENTITIES, chemFreshWindowMs, nodeIntervalMs } from "./offline.js";
 
 /** Bound entities the readings card shows, by binding role (= the entity id, 03 contract change 3). */
 const READING_ROLES: Record<string, ReadingMetric> = Object.fromEntries(
@@ -57,11 +57,10 @@ async function boundLatest(db: Executor, systemId: string): Promise<Row[]> {
     )`)) as unknown as Row[];
 }
 
-const CHEM_ENTITIES = new Set(["ph", "ec", "tds"]);
 const staleAt = (r: Pick<Row, "power" | "report_s" | "chem_s" | "entity_id">, time: Date, now: Date) => {
   const limitMs =
     r.power === "usb" && CHEM_ENTITIES.has(r.entity_id)
-      ? Math.max(180_000, 3 * (r.chem_s ?? 60) * 1000)
+      ? chemFreshWindowMs(r.chem_s)
       : 3 * nodeIntervalMs({ power: r.power, reportS: r.report_s });
   return now.getTime() - time.getTime() > limitMs;
 };

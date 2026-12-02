@@ -1,4 +1,4 @@
-import { WAKE_DEFAULT_S } from "@rhizel/shared";
+import { CHEM_DEFAULT_S, WAKE_DEFAULT_S } from "@rhizel/shared";
 
 const MIN = 60_000;
 /** Mains nodes publish chemistry and temperature at least every 60 s (02 §3). */
@@ -15,6 +15,13 @@ export type OfflineInput = {
   lastSeenAt: Date | null;
   reportS: number | null;
 };
+
+/** Entities whose publish cadence on mains nodes follows `chem_s` (M5b §3.5). */
+export const CHEM_ENTITIES: ReadonlySet<string> = new Set(["ph", "ec", "tds"]);
+
+/** Freshness/stale window for a mains chemistry sensor (at least 3 min, else 3 × chem_s). */
+export const chemFreshWindowMs = (chemS: number | null | undefined) =>
+  Math.max(3 * MIN, 3 * (chemS ?? CHEM_DEFAULT_S) * 1000);
 
 /** How often a node reports: its own interval on battery (3 h by default), 60 s on mains. */
 export const nodeIntervalMs = (n: Pick<OfflineInput, "power" | "reportS">) =>

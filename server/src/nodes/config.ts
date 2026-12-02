@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from "node:util";
 import { type ConfigDesired, type StatusLightColors, topic } from "@rhizel/protocol";
 import {
   CHEM_DEFAULT_S,
@@ -149,6 +150,6 @@ export async function resendConfig(db: Executor, rt: NodesRuntime, nodeId: strin
     reportS: wantedReportS(n, cfg.desired),
     attentionAck: prevAck,
   });
-  if (JSON.stringify(cfg.desired) !== JSON.stringify(expected)) return publishConfig(db, rt, nodeId, tz);
+  if (!isDeepStrictEqual(cfg.desired, JSON.parse(JSON.stringify(expected)))) return publishConfig(db, rt, nodeId, tz);
   await rt.publish(topic.configDesired(nodeId), JSON.stringify(cfg.desired), { retain: true });
 }

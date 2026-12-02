@@ -1,27 +1,36 @@
 import { CalibrationDoneDataSchema } from "@rhizel/protocol";
-import type { CalibrateRequest, CalibrationView, PenMismatchHint, ReadingInput } from "@rhizel/shared";
+import {
+  type CalibrateRequest,
+  type CalibrationKind,
+  type CalibrationView,
+  calibrationKind,
+  type PenMismatchHint,
+  PROBE_SLOPE_MIN,
+  type ReadingInput,
+} from "@rhizel/shared";
 import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import { record } from "../activity/record.js";
 import type { Db, Executor } from "../db/client.js";
 import { binding, calibration, careRule, entity, maintenance, node, reservoir, sample } from "../db/schema.js";
 import { ConflictError, NotFoundError } from "../errors.js";
 import { type AlertChange, type AlertRow, syncAlert } from "../rules/alerts.js";
+import { chemFreshWindowMs } from "./offline.js";
 import { sendCommand } from "./rpc.js";
 import type { NodesRuntime } from "./runtime.js";
 import { nodeRef } from "./service.js";
 
-const CALIBRATABLE_CMD: Record<string, "calibrate_ph" | "calibrate_ec" | "calibrate_moisture"> = {
+const CALIBRATION_CMD: Record<CalibrationKind, "calibrate_ph" | "calibrate_ec" | "calibrate_moisture"> = {
   ph: "calibrate_ph",
   ec: "calibrate_ec",
-  soil_moisture: "calibrate_moisture",
   moisture: "calibrate_moisture",
 };
 
 const CLOCK_FLOOR_MS = Date.UTC(2024, 0, 1);
 const CLOCK_FUTURE_MS = 5 * 60_000;
 
-export function calibrationCmdFor(e: { entityId: string; class: string | null }) {
-  return CALIBRATABLE_CMD[e.entityId] ?? (e.class ? CALIBRATABLE_CMD[e.class] : undefined) ?? null;
+function calibrationCmdFor(e: { entityId: string; class: string | null }) {
+  const kind = calibrationKind({ id: e.entityId, class: e.class });
+  return kind ? CALIBRATION_CMD[kind] : null;
 }
 
 const toView = (c: typeof calibration.$inferSelect): CalibrationView => ({
@@ -122,7 +131,9 @@ export async function runCalibrationStep(db: Db, rt: NodesRuntime, nodeId: strin
       const ch = await syncAlert(
         tx,
         { scopeType: "node", scopeId: nodeId, kind: "probe_slope_low", metric: input.entity_id },
-        slopePct < 85 ? { severity: "warning", value: slopePct, limit: 85, test: n.simulated } : null,
+        slopePct < PROBE_SLOPE_MIN
+          ? { severity: "warning", value: slopePct, limit: PROBE_SLOPE_MIN, test: n.simulated }
+          : null,
         now,
         { slope_pct: slopePct },
       );
@@ -221,8 +232,7 @@ export async function checkPenMismatch(
         .orderBy(desc(sample.time))
         .limit(1);
       if (latest?.quality !== "ok" || latest.value === null) continue;
-      const freshWindowMs = Math.max(180_000, 3 * (bn.chem_s ?? 60) * 1000);
-      if (now.getTime() - latest.time.getTime() > freshWindowMs) continue;
+      if (now.getTime() - latest.time.getTime() > chemFreshWindowMs(bn.chem_s)) continue;
 
       const nodeVal = latest.value;
       const diff = Math.abs(hand - nodeVal);

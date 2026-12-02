@@ -1,6 +1,7 @@
 import {
   CHEM_DEFAULT_S,
   CHEM_PRESETS_S,
+  calibrationKind,
   type EntityView,
   type LightState,
   type NodeLightConfig,
@@ -61,16 +62,7 @@ const LIGHT_LABELS: Record<LightState, string> = {
   critical: "Critical",
 };
 
-function isCalibratable(e: EntityView): boolean {
-  return (
-    e.id === "ph" ||
-    e.id === "ec" ||
-    e.id === "soil_moisture" ||
-    e.class === "ph" ||
-    e.class === "ec" ||
-    e.class === "moisture"
-  );
-}
+const isCalibratable = (e: EntityView): boolean => calibrationKind(e) !== null;
 
 function calAgeText(e: EntityView): string | null {
   if (!isCalibratable(e)) return null;

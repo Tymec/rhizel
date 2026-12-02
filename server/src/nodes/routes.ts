@@ -84,14 +84,14 @@ export const nodeRoutes: FastifyPluginAsyncZod = async (app) => {
     const rt = requireRuntime(app.nodes);
     const tz = await timezoneFor(app.db, app.config);
     await app.db.transaction((tx) => adoptNode(tx, rt, app.config, req.params.id, req.body, tz));
-    void app.lights.syncNode(app.db, app.config, rt, req.params.id, { force: true });
+    void app.lights.syncNode(app.db, app.config, rt, req.params.id, { force: true }).catch(() => {});
     return view(req.params.id);
   });
   app.put("/api/nodes/:id/bindings", { schema: { params: Params, body: NodeBindingsSchema } }, async (req) => {
     const rt = requireRuntime(app.nodes);
     const tz = await timezoneFor(app.db, app.config);
     await app.db.transaction((tx) => updateNodeBindings(tx, rt, app.config, req.params.id, req.body, tz));
-    void app.lights.syncNode(app.db, app.config, rt, req.params.id, { force: true });
+    void app.lights.syncNode(app.db, app.config, rt, req.params.id, { force: true }).catch(() => {});
     return view(req.params.id);
   });
   app.post(
@@ -124,7 +124,7 @@ export const nodeRoutes: FastifyPluginAsyncZod = async (app) => {
         const info = await scopeInfo(app.db, a.scopeType as "node", a.scopeId);
         app.bus.emit({ type: "live", event: { type: "alert", id: a.id, change, system_ids: info.systemIds } });
       }
-      void app.lights.syncNode(app.db, app.config, rt, req.params.id);
+      void app.lights.syncNode(app.db, app.config, rt, req.params.id).catch(() => {});
     }
     return res;
   });
@@ -149,7 +149,7 @@ export const nodeRoutes: FastifyPluginAsyncZod = async (app) => {
   app.post("/api/nodes/:id/detach", { schema: { params: Params } }, async (req) => {
     const rt = requireRuntime(app.nodes);
     await app.db.transaction((tx) => detachNode(tx, req.params.id));
-    void app.lights.syncNode(app.db, app.config, rt, req.params.id, { force: true });
+    void app.lights.syncNode(app.db, app.config, rt, req.params.id, { force: true }).catch(() => {});
     return view(req.params.id);
   });
   app.post("/api/nodes/:id/bad/clear", { schema: { params: Params } }, async (req) => {

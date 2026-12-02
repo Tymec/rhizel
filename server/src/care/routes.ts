@@ -56,7 +56,7 @@ export const careRoutes: FastifyPluginAsyncZod = async (app) => {
   app.post("/api/readings", { schema: { body: ReadingInputSchema } }, async (req, reply) => {
     const res = await withIdempotency(db, req, reply, 201, (ex) => logReadingWithChecks(ex, app.config, req.body));
     if (req.body.scope_type === "system") {
-      void app.lights.syncSystems(app.db, app.config, app.nodes, [req.body.scope_id]);
+      void app.lights.syncSystems(app.db, app.config, app.nodes, [req.body.scope_id]).catch(() => {});
     }
     return res;
   });
@@ -97,11 +97,21 @@ export const careRoutes: FastifyPluginAsyncZod = async (app) => {
     { schema: { querystring: z.object({ days: z.coerce.number().int().min(0).max(365).default(2) }) } },
     async (req) => listTasks(db, app.config, { days: req.query.days }),
   );
-  app.post("/api/tasks/:id/done", { schema: { params: TaskParams, body: DoneSchema } }, async (req, reply) =>
-    withIdempotency(db, req, reply, 201, (ex) =>
-      inGroup(randomUUID(), () => completeTask(ex, app.config, req.params.id, req.body)),
-    ),
-  );
+  app.post("/api/tasks/:id/done", { schema: { params: TaskParams, body: DoneSchema } }, async (req, reply) => {
+    let completedSystemId: string | null = null;
+    const res = await withIdempotency(db, req, reply, 201, (ex) =>
+      inGroup(randomUUID(), () =>
+        completeTask(ex, app.config, req.params.id, req.body, (scope) => {
+          if (scope.type === "system") completedSystemId = scope.id;
+        }),
+      ),
+    );
+    if (completedSystemId) {
+      void app.lights.syncSystems(app.db, app.config, app.nodes, [completedSystemId]).catch(() => {});
+      void app.lights.ackBatteryForSystem(app.db, app.config, app.nodes, completedSystemId).catch(() => {});
+    }
+    return res;
+  });
   app.post("/api/tasks/:id/snooze", { schema: { params: TaskParams, body: SnoozeSchema } }, async (req, reply) =>
     withIdempotency(db, req, reply, 204, async (ex) => {
       await ex.transaction((tx) =>

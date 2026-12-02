@@ -3,6 +3,7 @@ import {
   type BindingTargetType,
   type EntityView,
   isRiskyEntity,
+  isWaterEntity,
   type NodeView,
   type SystemView,
 } from "@rhizel/shared";
@@ -16,13 +17,9 @@ import { sensorName } from "./nodeWords";
 
 type RackRow = { id: string; name: string };
 
-const WATER_CLASSES = new Set(["ph", "ec", "tds", "water_level"]);
-
 /** Default binding target for one entity given a quick-picked system. */
-export function defaultBindingFor(e: EntityView, sys: SystemView): BindingInput {
-  const isWater =
-    (e.class !== null && WATER_CLASSES.has(e.class)) || (e.class === "temperature" && e.id.startsWith("water"));
-  if (isWater && sys.reservoir?.id) {
+function defaultBindingFor(e: EntityView, sys: SystemView): BindingInput {
+  if (isWaterEntity(e) && sys.reservoir?.id) {
     return { entity_id: e.id, target_type: "reservoir", target_id: sys.reservoir.id, role: e.id };
   }
   return { entity_id: e.id, target_type: "system", target_id: sys.id, role: e.id };
@@ -127,9 +124,7 @@ export function BindingsEditor({
                 {systems.length > 0 && (
                   <optgroup label="Systems & reservoirs">
                     {systems.map((s) => {
-                      const isWater =
-                        (e.class !== null && WATER_CLASSES.has(e.class)) ||
-                        (e.class === "temperature" && e.id.startsWith("water"));
+                      const isWater = isWaterEntity(e);
                       const targetKey = isWater && s.reservoir?.id ? `reservoir:${s.reservoir.id}` : `system:${s.id}`;
                       return (
                         <option key={s.id} value={targetKey}>

@@ -1,6 +1,7 @@
 import {
   type AlertScope,
   type AlertSeverity,
+  calibrationKind,
   classify,
   type Level,
   type Limits,
@@ -156,7 +157,7 @@ export class RulesEngine {
     const b = await this.binding(row.nodeId, row.entityId);
     if (!b) return;
     // Track uncalibrated probe alerts on bound calibratable sensors (M5b §3.5).
-    if (row.entityId === "ph" || row.entityId === "ec" || row.entityId === "soil_moisture") {
+    if (calibrationKind({ id: row.entityId })) {
       if (row.quality === "uncalibrated" || row.quality === "ok") {
         const info = await scopeInfo(this.deps.db, "node", row.nodeId);
         const r = await syncAlert(

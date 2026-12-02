@@ -1,6 +1,7 @@
 import {
   CalibrationSampleDataSchema,
   type CmdResult,
+  ConfigRejectedDataSchema,
   type EntityState,
   type Meta,
   type NodeTopic,
@@ -197,10 +198,10 @@ async function onEvent(
   }
   await event(ctx, nodeId, e.type, nodeTime(e.ts, now), e.data, e.entity);
   if (e.type === "config_rejected") {
-    const reasons = (e.data as { reasons?: unknown } | undefined)?.reasons;
+    const parsed = ConfigRejectedDataSchema.safeParse(e.data);
     await ctx.db
       .update(nodeConfig)
-      .set({ rejected: Array.isArray(reasons) ? reasons.map(String) : ["rejected"] })
+      .set({ rejected: parsed.success ? parsed.data.reasons : ["rejected"] })
       .where(eq(nodeConfig.nodeId, nodeId));
   }
 }

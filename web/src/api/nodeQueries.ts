@@ -4,7 +4,6 @@ import type {
   CalibrationView,
   LightState,
   NodeAdopt,
-  NodeAttach,
   NodeBindings,
   NodeListItem,
   NodeUpdate,
@@ -37,12 +36,6 @@ export const useSystemNodes = (systemId: string) =>
     enabled: Boolean(systemId),
     ...LIVE,
   });
-export const useCalibrations = (id: string, enabled = true) =>
-  useQuery({
-    queryKey: ["nodes", id, "calibrations"],
-    queryFn: () => apiFetch<CalibrationView[]>(`/api/nodes/${id}/calibrations`),
-    enabled: Boolean(id) && enabled,
-  });
 
 function useNodeMutation<A, R = unknown>(fn: (a: A) => Promise<R>) {
   const qc = useQueryClient();
@@ -60,8 +53,6 @@ function useNodeMutation<A, R = unknown>(fn: (a: A) => Promise<R>) {
 
 export const useUpdateNode = (id: string) =>
   useNodeMutation((patch: NodeUpdate) => apiFetch<NodeView>(`/api/nodes/${id}`, { method: "PATCH", json: patch }));
-export const useAttachNode = (id: string) =>
-  useNodeMutation((body: NodeAttach) => apiFetch<NodeView>(`/api/nodes/${id}/attach`, { method: "POST", json: body }));
 export const useAdoptNode = (id: string) =>
   useNodeMutation((body: NodeAdopt) => apiFetch<NodeView>(`/api/nodes/${id}/adopt`, { method: "POST", json: body }));
 export const useUpdateBindings = (id: string) =>

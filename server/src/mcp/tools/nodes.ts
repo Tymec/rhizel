@@ -4,6 +4,8 @@ import {
   BindingInputSchema,
   CHEM_MAX_S,
   CHEM_MIN_S,
+  HHMM,
+  isRiskyEntity,
   NodeIdSchema,
   QUIET_MODES,
   TDS_FACTOR_MAX,
@@ -151,7 +153,7 @@ export function registerNodeTools(server: McpServer, { db, config, nodes }: McpD
         const cur = await view(node_id);
         const bindsRisky = bindings.some((b) => {
           const e = cur.entities.find((x) => x.id === b.entity_id);
-          return e && !e.gone && (e.kind === "pump" || e.class === "leak" || e.class === "water_mover");
+          return e && !e.gone && isRiskyEntity({ kind: e.kind, class: e.class ?? undefined });
         });
         if (bindsRisky && !(await isPushReady(db, config))) {
           throw new ConflictError(
@@ -254,14 +256,8 @@ export function registerNodeTools(server: McpServer, { db, config, nodes }: McpD
         tds_factor: z.number().min(TDS_FACTOR_MIN).max(TDS_FACTOR_MAX).nullable().optional(),
         light_enabled: z.boolean().optional(),
         quiet_mode: z.enum(QUIET_MODES).optional(),
-        quiet_from: z
-          .string()
-          .regex(/^([01]\d|2[0-3]):[0-5]\d$/)
-          .optional(),
-        quiet_to: z
-          .string()
-          .regex(/^([01]\d|2[0-3]):[0-5]\d$/)
-          .optional(),
+        quiet_from: HHMM.optional(),
+        quiet_to: HHMM.optional(),
       },
       annotations: WRITE,
     },

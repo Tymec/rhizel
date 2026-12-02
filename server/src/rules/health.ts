@@ -1,8 +1,9 @@
+import { PROBE_SLOPE_MIN } from "@rhizel/shared";
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { SENSOR_CHECK, withActor } from "../activity/context.js";
 import type { Executor } from "../db/client.js";
 import { alert } from "../db/schema.js";
-import { isOffline, nodeIntervalMs } from "../nodes/offline.js";
+import { CHEM_ENTITIES, chemFreshWindowMs, isOffline, nodeIntervalMs } from "../nodes/offline.js";
 import { type AlertChange, type AlertKey, type AlertRow, type AlertWant, syncAlert } from "./alerts.js";
 
 /** What the health check knows about the server's own connection (M5a design §2). */
@@ -21,10 +22,8 @@ const GRACE_MS = 5 * MIN;
 const BROKER_DOWN_MS = 5 * MIN;
 const CONFIG_SYNC_GRACE_MS = 2 * MIN;
 const CALIBRATION_DUE_MS = 21 * DAY;
-const PROBE_SLOPE_MIN = 85;
 const BATTERY_LOW = 20;
 const BATTERY_OK = 25;
-const CHEM_ENTITIES = new Set(["ph", "ec", "tds"]);
 
 type Change = { alert: AlertRow; change: AlertChange };
 
@@ -226,9 +225,7 @@ async function check(db: Executor, state: HealthState, now: Date): Promise<Chang
       const there = !isOff && (n.conn === "online" || n.conn === "asleep");
       // M5b §3.5: chemistry entities on mains nodes scale stale timeout with `chem_s`.
       const staleLimitMs =
-        n.power === "usb" && CHEM_ENTITIES.has(e.entity_id)
-          ? Math.max(180_000, 3 * (n.chem_s ?? 60) * 1000)
-          : 3 * intervalMs(n);
+        n.power === "usb" && CHEM_ENTITIES.has(e.entity_id) ? chemFreshWindowMs(n.chem_s) : 3 * intervalMs(n);
       const stale = there && heard !== null && t - last > staleLimitMs;
       await sync(
         nodeKey("stale_entity", e.entity_id),
