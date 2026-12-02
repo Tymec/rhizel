@@ -119,12 +119,17 @@ async function check(db: Executor, state: HealthState, now: Date): Promise<Chang
     ? new Set(
         (
           (await db.execute(sql`
-            SELECT DISTINCT node_id FROM sample
-            WHERE entity_id = 'ph' AND quality = 'ok' AND value IS NOT NULL
-              AND node_id IN (${sql.join(
-                ids.map((i) => sql`${i}`),
-                sql`, `,
-              )})`)) as unknown as { node_id: string }[]
+            SELECT n.id AS node_id FROM node n
+            WHERE n.id IN (${sql.join(
+              ids.map((i) => sql`${i}`),
+              sql`, `,
+            )})
+              AND EXISTS (
+                SELECT 1 FROM sample s
+                WHERE s.node_id = n.id AND s.entity_id = 'ph' AND s.quality = 'ok' AND s.value IS NOT NULL
+                  AND s.time > ${new Date(t - 30 * DAY).toISOString()}::timestamptz
+                LIMIT 1
+              )`)) as unknown as { node_id: string }[]
         ).map((r) => r.node_id),
       )
     : new Set<string>();
@@ -197,7 +202,7 @@ async function check(db: Executor, state: HealthState, now: Date): Promise<Chang
       n.cfg_reported_rev !== n.cfg_rev &&
       desiredMs !== null &&
       ((n.power === "usb" && n.conn === "online" && t - desiredMs > CONFIG_SYNC_GRACE_MS) ||
-        (n.power === "battery" && heard !== null && heard > desiredMs + 10_000));
+        (n.power === "battery" && n.conn === "asleep" && heard !== null && heard > desiredMs + 10_000));
     if (rejected || pendingStuck) {
       await sync(
         nodeKey("config_out_of_sync"),

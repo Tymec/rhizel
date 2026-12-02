@@ -3,9 +3,9 @@ import type { CalibrateRequest, CalibrationView, PenMismatchHint, ReadingInput }
 import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import { record } from "../activity/record.js";
 import type { Db, Executor } from "../db/client.js";
-import { binding, calibration, entity, maintenance, node, reservoir, sample } from "../db/schema.js";
+import { binding, calibration, careRule, entity, maintenance, node, reservoir, sample } from "../db/schema.js";
 import { ConflictError, NotFoundError } from "../errors.js";
-import { syncAlert } from "../rules/alerts.js";
+import { type AlertChange, type AlertRow, syncAlert } from "../rules/alerts.js";
 import { sendCommand } from "./rpc.js";
 import type { NodesRuntime } from "./runtime.js";
 import { nodeRef } from "./service.js";
@@ -16,6 +16,9 @@ const CALIBRATABLE_CMD: Record<string, "calibrate_ph" | "calibrate_ec" | "calibr
   soil_moisture: "calibrate_moisture",
   moisture: "calibrate_moisture",
 };
+
+const CLOCK_FLOOR_MS = Date.UTC(2024, 0, 1);
+const CLOCK_FUTURE_MS = 5 * 60_000;
 
 export function calibrationCmdFor(e: { entityId: string; class: string | null }) {
   return CALIBRATABLE_CMD[e.entityId] ?? (e.class ? CALIBRATABLE_CMD[e.class] : undefined) ?? null;
@@ -47,7 +50,7 @@ export async function listCalibrations(db: Executor, nodeId: string): Promise<Ca
 /**
  * Proxies one calibration wizard step (`start` | `capture` | `commit` | `cancel`) to the node over RPC.
  * On `commit`, persists the calibration record, closes probe alerts, evaluates `probe_slope_low`,
- * and logs a `calibrate` maintenance entry on the bound system to reset the 21-day care rule.
+ * and logs a `calibrate` maintenance entry on the bound system (and clears any calibrate snooze).
  */
 export async function runCalibrationStep(db: Db, rt: NodesRuntime, nodeId: string, input: CalibrateRequest) {
   const [n] = await db.select().from(node).where(eq(node.id, nodeId));
@@ -79,18 +82,21 @@ export async function runCalibrationStep(db: Db, rt: NodesRuntime, nodeId: strin
 
   const data = await sendCommand(rt, db, nodeId, cmd, args);
   if (input.step !== "commit") {
-    return { step: input.step, data };
+    return { step: input.step, data, alertChanges: [] as { alert: AlertRow; change: AlertChange }[] };
   }
 
   const parsed = CalibrationDoneDataSchema.safeParse(data);
   const done = parsed.success ? parsed.data : {};
   const now = new Date();
-  const calTime = done.ts ? new Date(done.ts * 1000) : now;
+  const rawMs = done.ts ? done.ts * 1000 : null;
+  const believableTs = rawMs !== null && rawMs >= CLOCK_FLOOR_MS && rawMs <= now.getTime() + CLOCK_FUTURE_MS;
+  const calTime = believableTs ? new Date(rawMs) : now;
   const points = done.points ?? [];
   const slopePct = done.slope_pct ?? null;
   const offsetMv = done.offset_mv ?? null;
   const kFactor = done.k_factor ?? null;
 
+  const alertChanges: { alert: AlertRow; change: AlertChange }[] = [];
   const saved = await db.transaction(async (tx) => {
     const [row] = await tx
       .insert(calibration)
@@ -105,22 +111,22 @@ export async function runCalibrationStep(db: Db, rt: NodesRuntime, nodeId: strin
       })
       .returning();
 
-    // Close probe alerts that a fresh calibration resolves.
     for (const kind of ["uncalibrated", "calibration_due", "pen_mismatch"] as const) {
-      await syncAlert(tx, { scopeType: "node", scopeId: nodeId, kind, metric: input.entity_id }, null, now, {
+      const ch = await syncAlert(tx, { scopeType: "node", scopeId: nodeId, kind, metric: input.entity_id }, null, now, {
         calibrated: true,
       });
+      if (ch) alertChanges.push(ch);
     }
 
-    // Evaluate pH probe slope health (< 85 % warns).
     if (cmd === "calibrate_ph" && slopePct !== null) {
-      await syncAlert(
+      const ch = await syncAlert(
         tx,
         { scopeType: "node", scopeId: nodeId, kind: "probe_slope_low", metric: input.entity_id },
         slopePct < 85 ? { severity: "warning", value: slopePct, limit: 85, test: n.simulated } : null,
         now,
         { slope_pct: slopePct },
       );
+      if (ch) alertChanges.push(ch);
     }
 
     await record(tx, {
@@ -134,7 +140,6 @@ export async function runCalibrationStep(db: Db, rt: NodesRuntime, nodeId: strin
       },
     });
 
-    // Reset 21-day `calibrate` care rule on the bound system (if any).
     const [b] = await tx
       .select({ targetType: binding.targetType, targetId: binding.targetId })
       .from(binding)
@@ -157,12 +162,18 @@ export async function runCalibrationStep(db: Db, rt: NodesRuntime, nodeId: strin
         note: `Calibrated ${input.entity_id} on ${n.name ?? nodeId}`,
         data: { node_id: nodeId, entity_id: input.entity_id, slope_pct: slopePct, k_factor: kFactor },
       });
+      await tx
+        .update(careRule)
+        .set({ snoozedUntil: null })
+        .where(
+          and(eq(careRule.scopeType, "system"), eq(careRule.scopeId, boundSystemId), eq(careRule.kind, "calibrate")),
+        );
     }
 
     return toView(row!);
   });
 
-  return { step: "commit" as const, data, calibration: saved };
+  return { step: "commit" as const, data, calibration: saved, alertChanges };
 }
 
 /**
@@ -173,16 +184,17 @@ export async function runCalibrationStep(db: Db, rt: NodesRuntime, nodeId: strin
 export async function checkPenMismatch(
   tx: Executor,
   scope: { type: string; id: string },
-  input: ReadingInput,
+  input: Pick<ReadingInput, "ph" | "ec">,
   now = new Date(),
-): Promise<PenMismatchHint[]> {
-  if (scope.type !== "system") return [];
+): Promise<{ hints: PenMismatchHint[]; alertChanges: { alert: AlertRow; change: AlertChange }[] }> {
+  if (scope.type !== "system") return { hints: [], alertChanges: [] };
   const checks: { metric: "ph" | "ec"; hand: number }[] = [];
   if (input.ph !== undefined) checks.push({ metric: "ph", hand: input.ph });
   if (input.ec !== undefined) checks.push({ metric: "ec", hand: input.ec });
-  if (checks.length === 0) return [];
+  if (checks.length === 0) return { hints: [], alertChanges: [] };
 
   const hints: PenMismatchHint[] = [];
+  const alertChanges: { alert: AlertRow; change: AlertChange }[] = [];
   for (const { metric, hand } of checks) {
     const boundNodes = (await tx.execute(sql`
       SELECT DISTINCT n.id, n.name, n.chem_s, n.simulated, b.entity_id
@@ -216,13 +228,14 @@ export async function checkPenMismatch(
       const diff = Math.abs(hand - nodeVal);
       const tolerance = metric === "ph" ? 0.3 : Math.max(0.2, 0.15 * hand);
       if (diff > tolerance) {
-        await syncAlert(
+        const ch = await syncAlert(
           tx,
           { scopeType: "node", scopeId: bn.id, kind: "pen_mismatch", metric },
           { severity: "warning", value: nodeVal, limit: hand, test: bn.simulated },
           now,
           { hand, node: nodeVal },
         );
+        if (ch) alertChanges.push(ch);
         hints.push({
           node_id: bn.id,
           node_name: bn.name,
@@ -232,13 +245,14 @@ export async function checkPenMismatch(
           node_value: Math.round(nodeVal * 100) / 100,
         });
       } else {
-        await syncAlert(tx, { scopeType: "node", scopeId: bn.id, kind: "pen_mismatch", metric }, null, now, {
+        const ch = await syncAlert(tx, { scopeType: "node", scopeId: bn.id, kind: "pen_mismatch", metric }, null, now, {
           hand,
           node: nodeVal,
           agreed: true,
         });
+        if (ch) alertChanges.push(ch);
       }
     }
   }
-  return hints;
+  return { hints, alertChanges };
 }

@@ -10,6 +10,7 @@ import { nodeName } from "../../components/nodes/nodeWords";
 import { errorText } from "../../components/SaveForm";
 import { Skeleton } from "../../components/Skeleton";
 import { Switch } from "../../components/Switch";
+import { TimeField } from "../../components/TimeField";
 import { useToast } from "../../components/Toast";
 import { strings } from "../../strings";
 
@@ -127,32 +128,16 @@ function StatusLightDefaults() {
 
         {quiet.enabled && (
           <div className="node-custom">
-            <label className="field">
-              <span className="field-label">From</span>
-              <input
-                type="time"
-                className="field-input"
-                value={quiet.from}
-                onChange={(e) => {
-                  if (/^\d\d:\d\d$/.test(e.target.value)) {
-                    save({ status_light_quiet: { ...quiet, from: e.target.value } });
-                  }
-                }}
-              />
-            </label>
-            <label className="field">
-              <span className="field-label">To</span>
-              <input
-                type="time"
-                className="field-input"
-                value={quiet.to}
-                onChange={(e) => {
-                  if (/^\d\d:\d\d$/.test(e.target.value)) {
-                    save({ status_light_quiet: { ...quiet, to: e.target.value } });
-                  }
-                }}
-              />
-            </label>
+            <TimeField
+              label="Quiet hours from"
+              value={quiet.from}
+              onSave={(from) => save({ status_light_quiet: { ...quiet, from } })}
+            />
+            <TimeField
+              label="Quiet hours to"
+              value={quiet.to}
+              onSave={(to) => save({ status_light_quiet: { ...quiet, to } })}
+            />
           </div>
         )}
 
@@ -172,18 +157,28 @@ function StatusLightDefaults() {
                     <span>{label}</span>
                   </span>
                   <div className="node-swatch-row">
-                    {SWATCHES.map((sw) => (
-                      <button
-                        key={sw.hex}
-                        type="button"
-                        aria-label={`${label}: ${sw.label}`}
-                        className="node-swatch"
-                        data-selected={cur.toLowerCase() === sw.hex ? "true" : "false"}
-                        data-off={sw.hex === "#000000" ? "true" : "false"}
-                        style={{ backgroundColor: sw.hex === "#000000" ? "transparent" : sw.hex }}
-                        onClick={() => save({ status_light_colors: { ...colors, [state]: sw.hex } })}
-                      />
-                    ))}
+                    {SWATCHES.map((sw) => {
+                      const selected = cur.toLowerCase() === sw.hex;
+                      return (
+                        <button
+                          key={sw.hex}
+                          type="button"
+                          aria-label={`${label}: ${sw.label}`}
+                          aria-pressed={selected}
+                          disabled={patch.isPending}
+                          className="node-swatch"
+                          data-selected={selected ? "true" : "false"}
+                          data-off={sw.hex === "#000000" ? "true" : "false"}
+                          onClick={() => save({ status_light_colors: { ...colors, [state]: sw.hex } })}
+                        >
+                          <span
+                            className="node-swatch-dot"
+                            style={{ backgroundColor: sw.hex === "#000000" ? "transparent" : sw.hex }}
+                            data-off={sw.hex === "#000000" ? "true" : "false"}
+                          />
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
               );
@@ -198,7 +193,8 @@ function StatusLightDefaults() {
               <button
                 key={f}
                 type="button"
-                className={`chip ${tds === f ? "chip-on" : ""}`}
+                className="chip-button"
+                aria-pressed={tds === f}
                 disabled={patch.isPending}
                 onClick={() => save({ tds_factor: f })}
               >

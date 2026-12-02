@@ -28,6 +28,7 @@ type Row = {
   time: string;
   power: "usb" | "battery";
   report_s: number | null;
+  chem_s: number | null;
 };
 
 /**
@@ -36,7 +37,7 @@ type Row = {
  */
 async function boundLatest(db: Executor, systemId: string): Promise<Row[]> {
   return (await db.execute(sql`
-    SELECT b.node_id, b.entity_id, b.role, e.kind, e.class, e.unit, s.value, s.quality, s.time, n.power, n.report_s
+    SELECT b.node_id, b.entity_id, b.role, e.kind, e.class, e.unit, s.value, s.quality, s.time, n.power, n.report_s, n.chem_s
     FROM binding b
     JOIN node n ON n.id = b.node_id
     LEFT JOIN entity e ON e.node_id = b.node_id AND e.entity_id = b.entity_id
@@ -56,8 +57,14 @@ async function boundLatest(db: Executor, systemId: string): Promise<Row[]> {
     )`)) as unknown as Row[];
 }
 
-const staleAt = (r: Pick<Row, "power" | "report_s">, time: Date, now: Date) =>
-  now.getTime() - time.getTime() > 3 * nodeIntervalMs({ power: r.power, reportS: r.report_s });
+const CHEM_ENTITIES = new Set(["ph", "ec", "tds"]);
+const staleAt = (r: Pick<Row, "power" | "report_s" | "chem_s" | "entity_id">, time: Date, now: Date) => {
+  const limitMs =
+    r.power === "usb" && CHEM_ENTITIES.has(r.entity_id)
+      ? Math.max(180_000, 3 * (r.chem_s ?? 60) * 1000)
+      : 3 * nodeIntervalMs({ power: r.power, reportS: r.report_s });
+  return now.getTime() - time.getTime() > limitMs;
+};
 
 /**
  * The readings card of a system (display only, M2): per metric the newer of the hand-logged and the node value,

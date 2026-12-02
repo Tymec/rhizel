@@ -1,8 +1,7 @@
 import type { LightState, QuietHoursWindow } from "@rhizel/protocol";
-import { type NodeLightConfig, SETTINGS_DEFAULTS, type StatusLightQuiet } from "@rhizel/shared";
+import { type NodeLightConfig, SETTINGS_DEFAULTS, type StatusLightQuiet, todayIn } from "@rhizel/shared";
 import { and, eq, inArray, isNull, lte, ne, or, sql } from "drizzle-orm";
 import { record } from "../activity/record.js";
-import { type CareLogged, careListeners } from "../care/events.js";
 import type { Config } from "../config.js";
 import type { Db, Executor } from "../db/client.js";
 import { alert, binding, node, reservoir, site, task } from "../db/schema.js";
@@ -33,6 +32,7 @@ export async function computeNodeAttention(
   db: Executor,
   nodeId: string,
   now = new Date(),
+  tz = "UTC",
 ): Promise<{ state: LightState; since: number | null }> {
   const openBindings = await db
     .select({ targetType: binding.targetType, targetId: binding.targetId })
@@ -81,7 +81,7 @@ export async function computeNodeAttention(
   }
 
   if (systemIds.size > 0) {
-    const today = now.toISOString().slice(0, 10);
+    const today = todayIn(tz, now);
     const dueTasks = await db
       .select({ createdAt: task.createdAt })
       .from(task)
@@ -135,6 +135,16 @@ async function nodesForSystems(db: Executor, systemIds: string[]): Promise<strin
  */
 export class LightSync {
   private lastSent = new Map<string, LightState>();
+  private chains = new Map<string, Promise<void>>();
+
+  private enqueue(nodeId: string, fn: () => Promise<void>): Promise<void> {
+    const prev = this.chains.get(nodeId) ?? Promise.resolve();
+    const next = prev.then(fn, fn).finally(() => {
+      if (this.chains.get(nodeId) === next) this.chains.delete(nodeId);
+    });
+    this.chains.set(nodeId, next);
+    return next;
+  }
 
   async syncNode(
     db: Db,
@@ -144,38 +154,64 @@ export class LightSync {
     opts: { force?: boolean } = {},
   ): Promise<LightState | null> {
     if (!rt?.client.connected) return null;
-    const [n] = await db
-      .select({ id: node.id, status: node.status, power: node.power, conn: node.conn })
-      .from(node)
-      .where(eq(node.id, nodeId));
-    if (!n || n.status === "removed" || n.power !== "usb" || n.conn !== "online") return null;
+    let out: LightState | null = null;
+    await this.enqueue(nodeId, async () => {
+      const [n] = await db
+        .select({ id: node.id, status: node.status, power: node.power, conn: node.conn })
+        .from(node)
+        .where(eq(node.id, nodeId));
+      if (!n || n.status === "removed" || n.power !== "usb" || n.conn !== "online") return;
 
-    const { state, since } = await computeNodeAttention(db, nodeId);
-    if (!opts.force && this.lastSent.get(nodeId) === state) return state;
+      const settings = await getSettings(db, config);
+      const { state, since } = await computeNodeAttention(db, nodeId, new Date(), settings.timezone);
+      out = state;
+      if (!opts.force && this.lastSent.get(nodeId) === state) return;
 
-    const settings = await getSettings(db, config);
-    const colors = settings.status_light_colors ?? SETTINGS_DEFAULTS.status_light_colors;
-    const color = colors[state];
-    await rt.rpc
-      .send(
-        rt,
-        db,
-        nodeId,
-        "set_attention",
-        { state, color, ...(since !== null && { since }) },
-        { skipConnCheck: true, timeoutMs: 5_000 },
-      )
-      .then(() => {
-        this.lastSent.set(nodeId, state);
-      })
-      .catch(() => {});
-    return state;
+      const colors = settings.status_light_colors ?? SETTINGS_DEFAULTS.status_light_colors;
+      const color = colors[state];
+      await rt.rpc
+        .send(
+          rt,
+          db,
+          nodeId,
+          "set_attention",
+          { state, color, ...(since !== null && { since }) },
+          { skipConnCheck: true, timeoutMs: 5_000 },
+        )
+        .then(() => {
+          this.lastSent.set(nodeId, state);
+        })
+        .catch(() => {});
+    });
+    return out;
   }
 
   async syncSystems(db: Db, config: Config, rt: NodesRuntime | null, systemIds: string[]): Promise<void> {
     if (!rt?.client.connected || systemIds.length === 0) return;
     const nodeIds = await nodesForSystems(db, systemIds);
     for (const id of nodeIds) await this.syncNode(db, config, rt, id);
+  }
+
+  /** Syncs LEDs for all online mains nodes (used when a node-scoped alert has no bound system). */
+  async syncAlertScope(
+    db: Db,
+    config: Config,
+    rt: NodesRuntime | null,
+    alertId: string,
+    systemIds: string[],
+  ): Promise<void> {
+    if (!rt?.client.connected) return;
+    if (systemIds.length > 0) {
+      await this.syncSystems(db, config, rt, systemIds);
+      return;
+    }
+    const [a] = await db
+      .select({ scopeType: alert.scopeType, scopeId: alert.scopeId })
+      .from(alert)
+      .where(eq(alert.id, alertId));
+    if (a?.scopeType === "node" && a.scopeId !== "broker") {
+      await this.syncNode(db, config, rt, a.scopeId);
+    }
   }
 
   /** Battery nodes (`FW-PWR-03`): bump `attention_ack` in retained `config/desired` when a care task closes. */
@@ -191,20 +227,21 @@ export class LightSync {
     const settings = await getSettings(db, config);
     const ackTs = Math.floor(Date.now() / 1000);
     for (const b of batteryNodes) {
-      await publishConfig(db, rt, b.id, settings.timezone, { attentionAck: ackTs }).catch(() => {});
+      await db
+        .transaction((tx) => publishConfig(tx, rt, b.id, settings.timezone, { attentionAck: ackTs }))
+        .catch(() => {});
     }
   }
 
-  /** Subscribes to the in-process event bus and care logs so LEDs & battery attention_ack stay in sync. */
+  /** Subscribes to the in-process event bus so LEDs & battery attention_ack stay in sync after commits. */
   attach(bus: EventBus, deps: { db: Db; config: Config; getRuntime: () => NodesRuntime | null }): () => void {
-    const offBus = bus.on((e) => {
+    return bus.on((e) => {
       const rt = deps.getRuntime();
       if (!rt) return;
       if (e.type === "node" && e.conn === "online") {
         void this.syncNode(deps.db, deps.config, rt, e.nodeId, { force: true });
       } else if (e.type === "live" && e.event.type === "alert") {
-        const { system_ids } = e.event;
-        if (system_ids.length > 0) void this.syncSystems(deps.db, deps.config, rt, system_ids);
+        void this.syncAlertScope(deps.db, deps.config, rt, e.event.id, e.event.system_ids);
       } else if (e.type === "live" && e.event.type === "task") {
         void this.syncSystems(deps.db, deps.config, rt, [e.event.system_id]);
         if (e.event.change === "closed") {
@@ -212,20 +249,6 @@ export class LightSync {
         }
       }
     });
-    const onCare = (e: CareLogged) => {
-      if (e.scope.type !== "system") return;
-      queueMicrotask(() => {
-        const rt = deps.getRuntime();
-        if (!rt) return;
-        void this.syncSystems(deps.db, deps.config, rt, [e.scope.id]);
-        void this.ackBatteryForSystem(deps.db, deps.config, rt, e.scope.id);
-      });
-    };
-    careListeners.add(onCare);
-    return () => {
-      offBus();
-      careListeners.delete(onCare);
-    };
   }
 }
 

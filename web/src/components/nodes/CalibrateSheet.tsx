@@ -38,6 +38,8 @@ export function CalibrateSheet({ node, entity, onClose }: { node: NodeView; enti
   const [sample, setSample] = useState<CalSample | null>(null);
   const [result, setResult] = useState<CalibrationView | null>(null);
   const activeRef = useRef(false);
+  const mutateRef = useRef(cal.mutate);
+  mutateRef.current = cal.mutate;
 
   useEffect(() => {
     if (phase !== "capture") return;
@@ -47,6 +49,15 @@ export function CalibrateSheet({ node, entity, onClose }: { node: NodeView; enti
       }
     });
   }, [phase, node.id, entity.id]);
+
+  useEffect(() => {
+    return () => {
+      if (activeRef.current) {
+        activeRef.current = false;
+        mutateRef.current({ entity_id: entity.id, step: "cancel" });
+      }
+    };
+  }, [entity.id]);
 
   // Ensure node exits calibration mode if the sheet is dismissed mid-session.
   const handleClose = () => {
@@ -97,7 +108,7 @@ export function CalibrateSheet({ node, entity, onClose }: { node: NodeView; enti
       <button
         type="button"
         className="button-main"
-        disabled={cal.isPending}
+        disabled={cal.isPending || node.liveness !== "online"}
         onClick={() => void start().catch((err) => toast.show(errorText(err)))}
       >
         Start calibration
@@ -183,7 +194,8 @@ export function CalibrateSheet({ node, entity, onClose }: { node: NodeView; enti
                   <button
                     key={String(p)}
                     type="button"
-                    className={`chip ${selectedRef === p ? "chip-on" : ""}`}
+                    className="chip-button"
+                    aria-pressed={selectedRef === p}
                     onClick={() => setSelectedRef(p)}
                   >
                     {done ? "✓ " : ""}

@@ -46,6 +46,7 @@ import { Switch } from "../components/Switch";
 import { AlertBanners } from "../components/sensors/AlertBanner";
 import { ChartSheet } from "../components/sensors/ChartSheet";
 import type { ChartSource } from "../components/sensors/ChartView";
+import { TimeField } from "../components/TimeField";
 import { useToast } from "../components/Toast";
 import { strings } from "../strings";
 import { useWide } from "../useWide";
@@ -427,6 +428,11 @@ function NodeSettingsCard({ n, hasChem, hasTds }: { n: NodeView; hasChem: boolea
   const [customFrom, setCustomFrom] = useState(cfg.quiet_from ?? "22:00");
   const [customTo, setCustomTo] = useState(cfg.quiet_to ?? "07:00");
 
+  useEffect(() => {
+    setCustomFrom(n.light_config?.quiet_from ?? "22:00");
+    setCustomTo(n.light_config?.quiet_to ?? "07:00");
+  }, [n.light_config?.quiet_from, n.light_config?.quiet_to]);
+
   const saveLight = (patch: Partial<NodeLightConfig>) => {
     update.mutate({ light_config: { ...cfg, ...patch } }, { onError: (err) => toast.show(errorText(err)) });
   };
@@ -439,17 +445,21 @@ function NodeSettingsCard({ n, hasChem, hasTds }: { n: NodeView; hasChem: boolea
           <div className="node-setting-block">
             <span className="kit-row-title">Chemistry interval</span>
             <div className="chip-row">
-              {CHEM_PRESETS_S.map((s) => (
-                <button
-                  key={s}
-                  type="button"
-                  className={`chip ${(n.chem_s ?? CHEM_DEFAULT_S) === s ? "chip-on" : ""}`}
-                  disabled={update.isPending}
-                  onClick={() => update.mutate({ chem_s: s }, { onError: (err) => toast.show(errorText(err)) })}
-                >
-                  {s < 60 ? `${s} s` : `${s / 60} min`}
-                </button>
-              ))}
+              {CHEM_PRESETS_S.map((s) => {
+                const active = (n.chem_s ?? CHEM_DEFAULT_S) === s;
+                return (
+                  <button
+                    key={s}
+                    type="button"
+                    className="chip-button"
+                    aria-pressed={active}
+                    disabled={update.isPending}
+                    onClick={() => update.mutate({ chem_s: s }, { onError: (err) => toast.show(errorText(err)) })}
+                  >
+                    {s < 60 ? `${s} s` : `${s / 60} min`}
+                  </button>
+                );
+              })}
             </div>
           </div>
         )}
@@ -460,7 +470,8 @@ function NodeSettingsCard({ n, hasChem, hasTds }: { n: NodeView; hasChem: boolea
             <div className="chip-row">
               <button
                 type="button"
-                className={`chip ${n.tds_factor === null || n.tds_factor === undefined ? "chip-on" : ""}`}
+                className="chip-button"
+                aria-pressed={n.tds_factor === null || n.tds_factor === undefined}
                 disabled={update.isPending}
                 onClick={() => update.mutate({ tds_factor: null }, { onError: (err) => toast.show(errorText(err)) })}
               >
@@ -470,7 +481,8 @@ function NodeSettingsCard({ n, hasChem, hasTds }: { n: NodeView; hasChem: boolea
                 <button
                   key={f}
                   type="button"
-                  className={`chip ${n.tds_factor === f ? "chip-on" : ""}`}
+                  className="chip-button"
+                  aria-pressed={n.tds_factor === f}
                   disabled={update.isPending}
                   onClick={() => update.mutate({ tds_factor: f }, { onError: (err) => toast.show(errorText(err)) })}
                 >
@@ -486,7 +498,12 @@ function NodeSettingsCard({ n, hasChem, hasTds }: { n: NodeView; hasChem: boolea
             <span className="kit-row-title">Status light</span>
             <span className="kit-row-sub">Critical safety alerts always override</span>
           </span>
-          <Switch on={lightEnabled} onChange={(enabled) => saveLight({ enabled })} label="Status light" />
+          <Switch
+            on={lightEnabled}
+            disabled={update.isPending}
+            onChange={(enabled) => saveLight({ enabled })}
+            label="Status light"
+          />
         </div>
 
         <div className="node-setting-block">
@@ -496,7 +513,8 @@ function NodeSettingsCard({ n, hasChem, hasTds }: { n: NodeView; hasChem: boolea
               <button
                 key={m}
                 type="button"
-                className={`chip ${quietMode === m ? "chip-on" : ""}`}
+                className="chip-button"
+                aria-pressed={quietMode === m}
                 disabled={update.isPending}
                 onClick={() =>
                   saveLight({
@@ -511,34 +529,22 @@ function NodeSettingsCard({ n, hasChem, hasTds }: { n: NodeView; hasChem: boolea
           </div>
           {quietMode === "custom" && (
             <div className="node-custom">
-              <label className="field">
-                <span className="field-label">From</span>
-                <input
-                  type="time"
-                  className="field-input"
-                  value={customFrom}
-                  onChange={(e) => {
-                    setCustomFrom(e.target.value);
-                    if (/^\d\d:\d\d$/.test(e.target.value)) {
-                      saveLight({ quiet_mode: "custom", quiet_from: e.target.value, quiet_to: customTo });
-                    }
-                  }}
-                />
-              </label>
-              <label className="field">
-                <span className="field-label">To</span>
-                <input
-                  type="time"
-                  className="field-input"
-                  value={customTo}
-                  onChange={(e) => {
-                    setCustomTo(e.target.value);
-                    if (/^\d\d:\d\d$/.test(e.target.value)) {
-                      saveLight({ quiet_mode: "custom", quiet_from: customFrom, quiet_to: e.target.value });
-                    }
-                  }}
-                />
-              </label>
+              <TimeField
+                label="Quiet hours from"
+                value={customFrom}
+                onSave={(v) => {
+                  setCustomFrom(v);
+                  saveLight({ quiet_mode: "custom", quiet_from: v, quiet_to: customTo });
+                }}
+              />
+              <TimeField
+                label="Quiet hours to"
+                value={customTo}
+                onSave={(v) => {
+                  setCustomTo(v);
+                  saveLight({ quiet_mode: "custom", quiet_from: customFrom, quiet_to: v });
+                }}
+              />
             </div>
           )}
         </div>

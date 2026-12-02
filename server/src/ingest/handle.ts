@@ -136,7 +136,9 @@ async function onStatus(ctx: IngestContext, n: NodeRow, s: Status, retained: boo
       nextWakeAt: s.state === "asleep" && s.next_wake ? new Date(s.next_wake * 1000) : null,
     })
     .where(eq(node.id, n.id));
-  if (prev !== s.state) ctx.bus?.emit({ type: "node", nodeId: n.id, conn: s.state, at: now });
+  if (prev !== s.state || (!retained && s.state === "online")) {
+    ctx.bus?.emit({ type: "node", nodeId: n.id, conn: s.state, at: now });
+  }
   if (retained) return;
   if (s.state === "online" && (prev === "offline" || prev === "unknown")) await event(ctx, n.id, "came_online", now);
   if (s.state === "offline" && (prev === "online" || prev === "asleep")) await event(ctx, n.id, "went_offline", now);

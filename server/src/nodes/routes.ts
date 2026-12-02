@@ -16,6 +16,8 @@ import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { node } from "../db/schema.js";
 import { ConflictError, NotFoundError } from "../errors.js";
+import { notifyAlert } from "../notify/alerts.js";
+import { scopeInfo } from "../rules/alerts.js";
 import { timezoneFor } from "../settings/service.js";
 import { adoptNode, updateNodeBindings, verifyBindings } from "./adopt.js";
 import { listCalibrations, runCalibrationStep } from "./calibration.js";
@@ -82,12 +84,14 @@ export const nodeRoutes: FastifyPluginAsyncZod = async (app) => {
     const rt = requireRuntime(app.nodes);
     const tz = await timezoneFor(app.db, app.config);
     await app.db.transaction((tx) => adoptNode(tx, rt, app.config, req.params.id, req.body, tz));
+    void app.lights.syncNode(app.db, app.config, rt, req.params.id, { force: true });
     return view(req.params.id);
   });
   app.put("/api/nodes/:id/bindings", { schema: { params: Params, body: NodeBindingsSchema } }, async (req) => {
     const rt = requireRuntime(app.nodes);
     const tz = await timezoneFor(app.db, app.config);
     await app.db.transaction((tx) => updateNodeBindings(tx, rt, app.config, req.params.id, req.body, tz));
+    void app.lights.syncNode(app.db, app.config, rt, req.params.id, { force: true });
     return view(req.params.id);
   });
   app.post(
@@ -112,7 +116,17 @@ export const nodeRoutes: FastifyPluginAsyncZod = async (app) => {
   });
   app.post("/api/nodes/:id/calibrate", { schema: { params: Params, body: CalibrateRequestSchema } }, async (req) => {
     const rt = requireRuntime(app.nodes);
-    return runCalibrationStep(app.db, rt, req.params.id, req.body);
+    const { alertChanges, ...res } = await runCalibrationStep(app.db, rt, req.params.id, req.body);
+    if (alertChanges.length > 0) {
+      const now = new Date();
+      for (const { alert: a, change } of alertChanges) {
+        void notifyAlert(app.db, app.config, a, change, now).catch(() => {});
+        const info = await scopeInfo(app.db, a.scopeType as "node", a.scopeId);
+        app.bus.emit({ type: "live", event: { type: "alert", id: a.id, change, system_ids: info.systemIds } });
+      }
+      void app.lights.syncNode(app.db, app.config, rt, req.params.id);
+    }
+    return res;
   });
   app.get("/api/nodes/:id/calibrations", { schema: { params: Params } }, (req) =>
     listCalibrations(app.db, req.params.id),
@@ -133,8 +147,9 @@ export const nodeRoutes: FastifyPluginAsyncZod = async (app) => {
     },
   );
   app.post("/api/nodes/:id/detach", { schema: { params: Params } }, async (req) => {
-    requireRuntime(app.nodes);
+    const rt = requireRuntime(app.nodes);
     await app.db.transaction((tx) => detachNode(tx, req.params.id));
+    void app.lights.syncNode(app.db, app.config, rt, req.params.id, { force: true });
     return view(req.params.id);
   });
   app.post("/api/nodes/:id/bad/clear", { schema: { params: Params } }, async (req) => {

@@ -192,7 +192,7 @@ export function AdoptSheet({ node, onClose }: { node: NodeView; onClose: () => v
 
           {racks.length > 0 && (
             <label className="field">
-              <span className="field-label">Rack (optional)</span>
+              <span className="field-label">Rack</span>
               <select className="field-input" value={rackId} onChange={(e) => setRackId(e.target.value)}>
                 <option value="">Not on a rack</option>
                 {racks.map((r) => (

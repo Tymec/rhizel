@@ -206,8 +206,8 @@ export function logReadingWithChecks(db: Db | Tx, config: Config, input: Reading
     db.transaction(async (tx) => {
       const r = await addReading(tx, input);
       await checkReadingTargets(tx, config, r.scope, input);
-      const penMismatch = await checkPenMismatch(tx, r.scope, input);
-      return { ...r, ...(penMismatch.length > 0 && { pen_mismatch: penMismatch }) };
+      const { hints } = await checkPenMismatch(tx, r.scope, input);
+      return { ...r, ...(hints.length > 0 && { pen_mismatch: hints }) };
     }),
   );
 }
@@ -346,7 +346,10 @@ export async function completeTask(
       data: { kind: src.kind, task_id: id, ...done.data },
     });
     // After the task.done entry, so the reading check's entries follow it in the group.
-    if (src.kind === "reading") await checkReadingTargets(tx, config, done.scope, input.reading!);
+    if (src.kind === "reading") {
+      await checkReadingTargets(tx, config, done.scope, input.reading!);
+      await checkPenMismatch(tx, done.scope, input.reading!);
+    }
     return result;
   });
 }

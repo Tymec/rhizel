@@ -54,7 +54,11 @@ export const careRoutes: FastifyPluginAsyncZod = async (app) => {
   });
 
   app.post("/api/readings", { schema: { body: ReadingInputSchema } }, async (req, reply) => {
-    return withIdempotency(db, req, reply, 201, (ex) => logReadingWithChecks(ex, app.config, req.body));
+    const res = await withIdempotency(db, req, reply, 201, (ex) => logReadingWithChecks(ex, app.config, req.body));
+    if (req.body.scope_type === "system") {
+      void app.lights.syncSystems(app.db, app.config, app.nodes, [req.body.scope_id]);
+    }
+    return res;
   });
   app.get("/api/readings/latest", { schema: { querystring: ScopeQuery } }, async (req) => {
     const manual = await latestReadings(db, req.query.scope_type, req.query.scope_id);

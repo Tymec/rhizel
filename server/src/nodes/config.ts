@@ -117,22 +117,38 @@ export async function publishConfig(
 /** After a timezone or global node settings change in Settings: every active node gets its new config. */
 export async function republishAll(db: Executor, rt: NodesRuntime, tz: string): Promise<void> {
   const rows = await db.select({ id: node.id }).from(node).where(ne(node.status, "removed"));
-  for (const r of rows) await publishConfig(db, rt, r.id, tz);
+  for (const r of rows) {
+    try {
+      await publishConfig(db, rt, r.id, tz);
+    } catch {
+      /* continue updating remaining nodes; syncConfigs catches up on reconnect */
+    }
+  }
 }
 
 /**
- * When the broker connects (at start, or back after an outage): every node gets its config again. One that
- * changed while the broker was away (a new timezone) gets a new rev; the rest go out unchanged, at the same rev,
- * which a node that has them ignores (a broker that lost its retained messages has none to give).
+ * When the broker connects (at start, or back after an outage): every node gets its config again. One whose
+ * desired config changed while the broker was away (timezone, TDS factor, status light) gets a new rev; the rest
+ * go out unchanged, at the same rev.
  */
 export async function syncConfigs(db: Executor, rt: NodesRuntime, tz: string): Promise<void> {
   const rows = await db.select({ id: node.id }).from(node).where(ne(node.status, "removed"));
   for (const r of rows) await resendConfig(db, rt, r.id, tz);
 }
 
-/** The stored config again, or a new one when it has none yet or its timezone is out of date. */
+/** The stored config again, or a new one when it has none yet or its desired fields are out of date. */
 export async function resendConfig(db: Executor, rt: NodesRuntime, nodeId: string, tz: string): Promise<void> {
+  const [n] = await db.select().from(node).where(eq(node.id, nodeId));
+  if (!n || n.status === "removed") return;
   const [cfg] = await db.select().from(nodeConfig).where(eq(nodeConfig.nodeId, nodeId));
-  if (!cfg || cfg.desired.tz !== posixTz(tz)) return publishConfig(db, rt, nodeId, tz);
+  if (!cfg) return publishConfig(db, rt, nodeId, tz);
+  const globalSettings = await readGlobalNodeSettings(db);
+  const classes = await liveEntityClasses(db, nodeId);
+  const prevAck = typeof cfg.desired.attention_ack === "number" ? cfg.desired.attention_ack : undefined;
+  const expected = desiredFor(n, tz, cfg.rev, globalSettings, classes, {
+    reportS: wantedReportS(n, cfg.desired),
+    attentionAck: prevAck,
+  });
+  if (JSON.stringify(cfg.desired) !== JSON.stringify(expected)) return publishConfig(db, rt, nodeId, tz);
   await rt.publish(topic.configDesired(nodeId), JSON.stringify(cfg.desired), { retain: true });
 }

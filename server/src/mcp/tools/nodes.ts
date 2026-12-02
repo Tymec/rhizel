@@ -13,8 +13,9 @@ import {
 } from "@rhizel/shared";
 import { and, eq, isNull } from "drizzle-orm";
 import { z } from "zod";
-import { binding } from "../../db/schema.js";
-import { updateNodeBindings } from "../../nodes/adopt.js";
+import { binding, node } from "../../db/schema.js";
+import { ConflictError, HttpError, NotFoundError } from "../../errors.js";
+import { isPushReady, updateNodeBindings } from "../../nodes/adopt.js";
 import { listCalibrations } from "../../nodes/calibration.js";
 import { identifyNode, testNodeLight } from "../../nodes/light.js";
 import { attachNode, detachNode, requireRuntime, updateNode } from "../../nodes/service.js";
@@ -22,7 +23,7 @@ import { getNode, listNodes } from "../../nodes/views.js";
 import { timezoneFor } from "../../settings/service.js";
 import type { McpDeps } from "../server.js";
 import { confirmWithGrower } from "./confirmed.js";
-import { run } from "./result.js";
+import { refuse, run } from "./result.js";
 
 const READ = { readOnlyHint: true, openWorldHint: false } as const;
 const WRITE = { readOnlyHint: false, destructiveHint: false, openWorldHint: false } as const;
@@ -144,6 +145,19 @@ export function registerNodeTools(server: McpServer, { db, config, nodes }: McpD
     ({ node_id, name, rack_id, bindings }, extra) =>
       run(async () => {
         const rt = requireRuntime(nodes());
+        // Validate node existence & WS-ALR-05 before prompting the grower.
+        const [n] = await db.select().from(node).where(eq(node.id, node_id));
+        if (!n || n.status === "removed") throw new NotFoundError("No such node");
+        const cur = await view(node_id);
+        const bindsRisky = bindings.some((b) => {
+          const e = cur.entities.find((x) => x.id === b.entity_id);
+          return e && !e.gone && (e.kind === "pump" || e.class === "leak" || e.class === "water_mover");
+        });
+        if (bindsRisky && !(await isPushReady(db, config))) {
+          throw new ConflictError(
+            "Set up and test an Urgent notification channel first before binding leak or pump sensors",
+          );
+        }
         const existing = await db
           .select({
             entityId: binding.entityId,
@@ -156,11 +170,11 @@ export function registerNodeTools(server: McpServer, { db, config, nodes }: McpD
         const wouldOverwrite = existing.some(
           (old) =>
             !bindings.some(
-              (n) =>
-                n.entity_id === old.entityId &&
-                n.target_type === old.targetType &&
-                n.target_id === old.targetId &&
-                n.role === old.role,
+              (b) =>
+                b.entity_id === old.entityId &&
+                b.target_type === old.targetType &&
+                b.target_id === old.targetId &&
+                b.role === old.role,
             ),
         );
         if (wouldOverwrite) {
@@ -169,8 +183,11 @@ export function registerNodeTools(server: McpServer, { db, config, nodes }: McpD
             extra,
             `Replace or remove existing sensor bindings on ${node_id}?`,
           );
+          if (ok === "no_forms") {
+            return refuse("This client does not support confirmation prompts; update bindings in the app instead.");
+          }
           if (ok !== true) {
-            return { cancelled: true, reason: ok === "no_forms" ? "no_forms" : "declined" };
+            return refuse("Cancelled — existing bindings were not changed.");
           }
         }
         const tz = await timezoneFor(db, config);
@@ -264,6 +281,9 @@ export function registerNodeTools(server: McpServer, { db, config, nodes }: McpD
               ...(quiet_to !== undefined && { quiet_to }),
             }
           : undefined;
+        if (light_config?.quiet_mode === "custom" && (!light_config.quiet_from || !light_config.quiet_to)) {
+          throw new HttpError(400, "invalid_input", "Custom quiet hours require both quiet_from and quiet_to (HH:MM).");
+        }
         await db.transaction((tx) => updateNode(tx, rt, node_id, { rack_id, chem_s, tds_factor, light_config }, tz));
         return view(node_id);
       }),
