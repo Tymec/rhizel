@@ -4,7 +4,18 @@ import type { SimKind } from "@rhizel/shared";
 import { eq } from "drizzle-orm";
 import { record } from "../activity/record.js";
 import type { Db } from "../db/client.js";
-import { binding, entity, node, nodeConfig, nodeEvent, sample, sample1h, sample5m } from "../db/schema.js";
+import {
+  binding,
+  calibration,
+  commissioning,
+  entity,
+  node,
+  nodeConfig,
+  nodeEvent,
+  sample,
+  sample1h,
+  sample5m,
+} from "../db/schema.js";
 import { HttpError, NotFoundError } from "../errors.js";
 import { makeNodePassword } from "../ingest/password.js";
 import { publishConfig } from "../nodes/config.js";
@@ -79,6 +90,8 @@ export async function removeSim(db: Db, rt: NodesRuntime, runner: SimRunner, id:
     for (const t of [sample, sample5m, sample1h]) await tx.delete(t).where(eq(t.nodeId, id));
     await tx.delete(nodeEvent).where(eq(nodeEvent.nodeId, id));
     await tx.delete(nodeConfig).where(eq(nodeConfig.nodeId, id));
+    await tx.delete(calibration).where(eq(calibration.nodeId, id));
+    await tx.delete(commissioning).where(eq(commissioning.nodeId, id));
     await tx.delete(binding).where(eq(binding.nodeId, id));
     await tx.delete(entity).where(eq(entity.nodeId, id));
     await tx.delete(node).where(eq(node.id, id));

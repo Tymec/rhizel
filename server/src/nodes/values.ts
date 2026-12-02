@@ -9,7 +9,7 @@ import {
 import { sql } from "drizzle-orm";
 import type { Executor } from "../db/client.js";
 import { liveness } from "./liveness.js";
-import { nodeIntervalMs } from "./offline.js";
+import { CHEM_ENTITIES, chemFreshWindowMs, nodeIntervalMs } from "./offline.js";
 
 /** Bound entities the readings card shows, by binding role (= the entity id, 03 contract change 3). */
 const READING_ROLES: Record<string, ReadingMetric> = Object.fromEntries(
@@ -28,6 +28,7 @@ type Row = {
   time: string;
   power: "usb" | "battery";
   report_s: number | null;
+  chem_s: number | null;
 };
 
 /**
@@ -36,7 +37,7 @@ type Row = {
  */
 async function boundLatest(db: Executor, systemId: string): Promise<Row[]> {
   return (await db.execute(sql`
-    SELECT b.node_id, b.entity_id, b.role, e.kind, e.class, e.unit, s.value, s.quality, s.time, n.power, n.report_s
+    SELECT b.node_id, b.entity_id, b.role, e.kind, e.class, e.unit, s.value, s.quality, s.time, n.power, n.report_s, n.chem_s
     FROM binding b
     JOIN node n ON n.id = b.node_id
     LEFT JOIN entity e ON e.node_id = b.node_id AND e.entity_id = b.entity_id
@@ -56,8 +57,13 @@ async function boundLatest(db: Executor, systemId: string): Promise<Row[]> {
     )`)) as unknown as Row[];
 }
 
-const staleAt = (r: Pick<Row, "power" | "report_s">, time: Date, now: Date) =>
-  now.getTime() - time.getTime() > 3 * nodeIntervalMs({ power: r.power, reportS: r.report_s });
+const staleAt = (r: Pick<Row, "power" | "report_s" | "chem_s" | "entity_id">, time: Date, now: Date) => {
+  const limitMs =
+    r.power === "usb" && CHEM_ENTITIES.has(r.entity_id)
+      ? chemFreshWindowMs(r.chem_s)
+      : 3 * nodeIntervalMs({ power: r.power, reportS: r.report_s });
+  return now.getTime() - time.getTime() > limitMs;
+};
 
 /**
  * The readings card of a system (display only, M2): per metric the newer of the hand-logged and the node value,

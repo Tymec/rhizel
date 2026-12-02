@@ -1,0 +1,10 @@
+{
+  "topic": "rhizel/rz-unit-a1b2c3/cmd",
+  "payload": {
+    "req": "a1b2c3d4",
+    "cmd": "identify",
+    "args": {
+      "seconds": 10
+    }
+  }
+}

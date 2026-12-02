@@ -1,9 +1,20 @@
-import { type EntityState, type Meta, type NodeTopic, parsePayload, parseTopic, type Status } from "@rhizel/protocol";
+import {
+  CalibrationSampleDataSchema,
+  type CmdResult,
+  ConfigRejectedDataSchema,
+  type EntityState,
+  type Meta,
+  type NodeTopic,
+  parsePayload,
+  parseTopic,
+  type Status,
+} from "@rhizel/protocol";
 import { eq } from "drizzle-orm";
 import type { Db } from "../db/client.js";
 import { node, nodeConfig, nodeEvent } from "../db/schema.js";
 import type { EventBus } from "../events/bus.js";
 import { applyMeta } from "../nodes/meta.js";
+import type { RpcRunner } from "../nodes/rpc.js";
 import { type IngestLog, recordBad } from "./bad.js";
 import type { SampleWriter } from "./writer.js";
 
@@ -14,6 +25,8 @@ export type IngestContext = {
   log: IngestLog;
   /** Node connection changes go here (M5a). */
   bus?: EventBus;
+  /** RPC command correlation (M5b). */
+  rpc?: RpcRunner;
   /** When each node's last_seen_at was last written (throttle). */
   seen?: Map<string, number>;
 };
@@ -57,8 +70,11 @@ export async function handleMessage(ctx: IngestContext, topic: string, payload: 
       return onEvent(ctx, n.id, parsed.value as { type: string; entity?: string; ts?: number; data?: object }, now);
     case "config_reported":
       return onReported(ctx, n.id, parsed.value as { rev: number }, now);
+    case "cmd_result":
+      ctx.rpc?.onResult(n.id, parsed.value as CmdResult);
+      return;
     default:
-      // safety, job, cmd/result: validated; M2 has nothing to do with them yet.
+      // safety, job: validated; handled in M5c+.
       return;
   }
 }
@@ -121,7 +137,9 @@ async function onStatus(ctx: IngestContext, n: NodeRow, s: Status, retained: boo
       nextWakeAt: s.state === "asleep" && s.next_wake ? new Date(s.next_wake * 1000) : null,
     })
     .where(eq(node.id, n.id));
-  if (prev !== s.state) ctx.bus?.emit({ type: "node", nodeId: n.id, conn: s.state, at: now });
+  if (prev !== s.state || (!retained && s.state === "online")) {
+    ctx.bus?.emit({ type: "node", nodeId: n.id, conn: s.state, at: now });
+  }
   if (retained) return;
   if (s.state === "online" && (prev === "offline" || prev === "unknown")) await event(ctx, n.id, "came_online", now);
   if (s.state === "offline" && (prev === "online" || prev === "asleep")) await event(ctx, n.id, "went_offline", now);
@@ -153,12 +171,37 @@ async function onEvent(
   e: { type: string; entity?: string; ts?: number; data?: object },
   now: Date,
 ) {
+  // ~1 Hz calibration_sample events stream live over SSE and are never persisted to Postgres (M5b).
+  if (e.type === "calibration_sample") {
+    if (e.entity) {
+      const parsed = CalibrationSampleDataSchema.safeParse(e.data);
+      if (parsed.success) {
+        const d = parsed.data;
+        ctx.bus?.emit({
+          type: "live",
+          event: {
+            type: "calibration_sample",
+            node_id: nodeId,
+            entity_id: e.entity,
+            raw: d.raw,
+            val: d.val ?? null,
+            sigma: d.sigma,
+            stable: d.stable,
+            stable_s: d.stable_s ?? null,
+            temp_c: d.temp_c ?? null,
+            t: nodeTime(e.ts, now).getTime(),
+          },
+        });
+      }
+    }
+    return;
+  }
   await event(ctx, nodeId, e.type, nodeTime(e.ts, now), e.data, e.entity);
   if (e.type === "config_rejected") {
-    const reasons = (e.data as { reasons?: unknown } | undefined)?.reasons;
+    const parsed = ConfigRejectedDataSchema.safeParse(e.data);
     await ctx.db
       .update(nodeConfig)
-      .set({ rejected: Array.isArray(reasons) ? reasons.map(String) : ["rejected"] })
+      .set({ rejected: parsed.success ? parsed.data.reasons : ["rejected"] })
       .where(eq(nodeConfig.nodeId, nodeId));
   }
 }

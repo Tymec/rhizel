@@ -19,6 +19,7 @@ const app = await buildApp(config, { db, logger: true });
 app.log.info({ species: synced }, "builtin species synced");
 
 let stopScheduler = async () => {};
+let stopLights = () => {};
 let stopping = false;
 let retry: NodeJS.Timeout | undefined;
 let nodes: NodesUp | undefined;
@@ -26,6 +27,7 @@ const shutdown = async () => {
   stopping = true;
   clearTimeout(retry);
   // Lets a digest in flight finish and be recorded, so it isn't sent again after the restart.
+  stopLights();
   await stopScheduler();
   await app.close();
   await nodes?.stop();
@@ -37,6 +39,7 @@ process.once("SIGINT", shutdown);
 
 await app.listen({ host: "0.0.0.0", port: config.port });
 app.rules.start();
+stopLights = app.lights.attach(app.bus, { db, config, getRuntime: () => app.nodes });
 stopScheduler = startScheduler({
   db,
   config,

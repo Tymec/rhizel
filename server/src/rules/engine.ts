@@ -1,6 +1,7 @@
 import {
   type AlertScope,
   type AlertSeverity,
+  calibrationKind,
   classify,
   type Level,
   type Limits,
@@ -153,9 +154,24 @@ export class RulesEngine {
   }
 
   private async onSample(row: SampleRow): Promise<void> {
-    if (row.quality !== "ok" || row.value === null || row.value === undefined) return;
     const b = await this.binding(row.nodeId, row.entityId);
     if (!b) return;
+    // Track uncalibrated probe alerts on bound calibratable sensors (M5b §3.5).
+    if (calibrationKind({ id: row.entityId })) {
+      if (row.quality === "uncalibrated" || row.quality === "ok") {
+        const info = await scopeInfo(this.deps.db, "node", row.nodeId);
+        const r = await syncAlert(
+          this.deps.db,
+          { scopeType: "node", scopeId: row.nodeId, kind: "uncalibrated", metric: row.entityId },
+          row.quality === "uncalibrated" ? { severity: "warning", value: null, limit: null, test: info.test } : null,
+          this.now(),
+          { quality: row.quality },
+        );
+        if (r) await this.changed(r.alert, r.change);
+      }
+    }
+    if (row.quality !== "ok" || row.value === null || row.value === undefined) return;
+    if ((b.targetType as string) === "rack") return;
     const metric = ROLE_METRIC[b.role] ?? (b.role === "level_low" || b.role === "level_critical" ? b.role : null);
     if (!metric) return;
     let systemId = b.targetId;

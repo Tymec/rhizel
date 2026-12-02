@@ -28,6 +28,7 @@ import { type Db, type Executor, isUuid, type Tx } from "../db/client.js";
 import { activity, careRule, maintenance, plant, reservoir, system, task, vessel } from "../db/schema.js";
 import { ConflictError, HttpError, NotFoundError } from "../errors.js";
 import { usesData } from "../gear/uses.js";
+import { checkPenMismatch } from "../nodes/calibration.js";
 import { levelWatched } from "../nodes/watch.js";
 import { settlingByScope } from "../plants/recovery.js";
 import { effectiveLimits } from "../rules/targets.js";
@@ -205,7 +206,8 @@ export function logReadingWithChecks(db: Db | Tx, config: Config, input: Reading
     db.transaction(async (tx) => {
       const r = await addReading(tx, input);
       await checkReadingTargets(tx, config, r.scope, input);
-      return r;
+      const { hints } = await checkPenMismatch(tx, r.scope, input);
+      return { ...r, ...(hints.length > 0 && { pen_mismatch: hints }) };
     }),
   );
 }
@@ -291,6 +293,7 @@ export async function completeTask(
   config: Config,
   id: string,
   input: DoneInput,
+  onDone?: (scope: ScopeRef) => void,
 ): Promise<{ maintenance_id?: string; reading_entry_id?: string }> {
   return db.transaction(async (tx) => {
     const found = await findTask(tx, id);
@@ -344,7 +347,11 @@ export async function completeTask(
       data: { kind: src.kind, task_id: id, ...done.data },
     });
     // After the task.done entry, so the reading check's entries follow it in the group.
-    if (src.kind === "reading") await checkReadingTargets(tx, config, done.scope, input.reading!);
+    if (src.kind === "reading") {
+      await checkReadingTargets(tx, config, done.scope, input.reading!);
+      await checkPenMismatch(tx, done.scope, input.reading!);
+    }
+    onDone?.(done.scope);
     return result;
   });
 }

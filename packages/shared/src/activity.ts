@@ -126,6 +126,12 @@ export const ACTIVITY_ACTIONS = [
   "alert.close",
   "alert.ack",
   "batch.ungraduate",
+  "node.adopt",
+  "node.bindings",
+  "node.verify",
+  "node.calibrate",
+  "node.identify",
+  "node.test_light",
 ] as const;
 export type ActivityAction = (typeof ACTIVITY_ACTIONS)[number];
 

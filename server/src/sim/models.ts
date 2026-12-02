@@ -12,6 +12,12 @@ export type SimState = {
   password: string;
   /** Battery nodes: the wake interval it runs with (from its config). */
   report_s?: number;
+  /** Unit nodes: chemistry cycle interval (from config/desired). */
+  chem_s?: number;
+  /** Unit nodes: TDS conversion factor (from config/desired). */
+  tds_factor?: number;
+  /** Simulated status light state (from set_attention cmd). */
+  light_state?: { state: string; color: string; since?: number };
   /** Slow-moving values: pH, EC, level (0–1 of the container), soil moisture, battery. */
   base: Record<string, number>;
   /** Day-cycle values get an offset the drift moves instead. */

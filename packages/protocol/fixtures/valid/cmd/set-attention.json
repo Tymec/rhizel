@@ -1,0 +1,12 @@
+{
+  "topic": "rhizel/rz-unit-a1b2c3/cmd",
+  "payload": {
+    "req": "a1b2c3d6",
+    "cmd": "set_attention",
+    "args": {
+      "state": "attention",
+      "color": "#3b82f6",
+      "since": 1794650000
+    }
+  }
+}

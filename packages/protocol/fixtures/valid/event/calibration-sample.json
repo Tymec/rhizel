@@ -1,0 +1,16 @@
+{
+  "topic": "rhizel/rz-unit-a1b2c3/event",
+  "payload": {
+    "type": "calibration_sample",
+    "entity": "ph",
+    "ts": 1794650105,
+    "data": {
+      "raw": 175.4,
+      "val": 4.03,
+      "sigma": 0.6,
+      "stable": true,
+      "stable_s": 10,
+      "temp_c": 22.1
+    }
+  }
+}

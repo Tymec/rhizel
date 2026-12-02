@@ -1,12 +1,11 @@
 import { isRiskyEntity, type KnownClass } from "@rhizel/protocol";
+import { isWaterEntity } from "@rhizel/shared";
 
 export type EntityRow = { entityId: string; kind: string; class: string | null; goneAt: Date | null };
 export type BindTarget = { type: "reservoir" | "system"; role: string };
 
 /** A set of protocol classes (03 §3), checked against the ones the protocol knows; looked up by any class string. */
 const classes = (...c: KnownClass[]): ReadonlySet<string> => new Set(c);
-/** Classes measured in the water: they belong to the reservoir (07 §1). */
-const WATER = classes("ph", "ec", "tds", "water_level");
 /** Classes about the place or the pot: they belong to the system. */
 const PLACE = classes("humidity", "illuminance", "moisture", "battery");
 
@@ -17,10 +16,9 @@ const PLACE = classes("humidity", "illuminance", "moisture", "battery");
  */
 export function bindableTarget(e: EntityRow, hasReservoir: boolean): BindTarget | null {
   if (e.goneAt || !e.class || isRiskyEntity({ kind: e.kind, class: e.class })) return null;
-  const water =
-    WATER.has(e.class) ||
-    (e.class === "temperature" && (e.entityId === "water_temp" || e.entityId.startsWith("water")));
-  if (water) return { type: hasReservoir ? "reservoir" : "system", role: e.entityId };
+  if (isWaterEntity({ id: e.entityId, class: e.class })) {
+    return { type: hasReservoir ? "reservoir" : "system", role: e.entityId };
+  }
   if (PLACE.has(e.class) || e.class === "temperature") return { type: "system", role: e.entityId };
   return null;
 }

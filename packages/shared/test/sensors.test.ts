@@ -105,6 +105,26 @@ describe("alert categories and messages", () => {
     expect(alertTopic({ kind: "out_of_range", severity: "warning" })).toBe("warnings");
     expect(alertTopic({ kind: "node_offline", severity: "warning" })).toBe("node_health");
     expect(alertTopic({ kind: "broker_down", severity: "warning" })).toBe("node_health");
+    expect(alertTopic({ kind: "uncalibrated", severity: "warning" })).toBe("node_health");
+    expect(alertTopic({ kind: "calibration_due", severity: "warning" })).toBe("node_health");
+    expect(alertTopic({ kind: "probe_slope_low", severity: "warning" })).toBe("node_health");
+    expect(alertTopic({ kind: "config_out_of_sync", severity: "warning" })).toBe("node_health");
+    expect(alertTopic({ kind: "pen_mismatch", severity: "warning" })).toBe("warnings");
+  });
+  it("formats M5b alert kinds plainly", () => {
+    expect(alertWords({ kind: "uncalibrated", metric: "ph", value: null, limit: null })).toBe("pH is uncalibrated");
+    expect(alertWords({ kind: "calibration_due", metric: "ph", value: null, limit: null })).toBe(
+      "pH calibration is due",
+    );
+    expect(alertWords({ kind: "probe_slope_low", metric: "ph", value: 81.2, limit: 85 })).toBe(
+      "pH probe slope is low (81.2%)",
+    );
+    expect(alertWords({ kind: "pen_mismatch", metric: "ph", value: 6.6, limit: 6.1 })).toBe(
+      "pen and node disagree on pH (6.1 vs 6.6)",
+    );
+    expect(alertWords({ kind: "config_out_of_sync", metric: null, value: null, limit: null })).toBe(
+      "settings not applied on node",
+    );
   });
   it("says what's wrong plainly", () => {
     const m = alertMessage(alert(), { baseUrl: "https://x.test/" });

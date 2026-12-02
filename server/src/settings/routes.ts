@@ -12,7 +12,12 @@ export const settingsRoutes: FastifyPluginAsyncZod = async (app) => {
     // The settings are saved: what follows never turns that into an error. A node that misses its new timezone
     // gets it when the broker is back (nodes/config.ts syncConfigs).
     try {
-      if (app.nodes && after.timezone !== before.timezone) await republishAll(app.db, app.nodes, after.timezone);
+      const nodeSettingChanged =
+        after.timezone !== before.timezone ||
+        after.tds_factor !== before.tds_factor ||
+        JSON.stringify(after.status_light_quiet) !== JSON.stringify(before.status_light_quiet) ||
+        JSON.stringify(after.status_light_colors) !== JSON.stringify(before.status_light_colors);
+      if (app.nodes && nodeSettingChanged) await republishAll(app.db, app.nodes, after.timezone);
       // Developer mode runs the simulated nodes; off stops them (they stay until removed).
       if (after.developer_mode !== before.developer_mode)
         await (after.developer_mode ? app.sims.startAll() : app.sims.stopAll());

@@ -18,7 +18,6 @@ export const EXPORT_TABLES = {
   reservoirs: { table: s.reservoir },
   sites: { table: s.site },
   species: { table: s.species },
-  commissioning: { table: s.commissioning },
   system_log: { table: s.systemLog },
   vessels: { table: s.vessel },
   seed_packets: { table: s.seedPacket },
@@ -44,8 +43,13 @@ export const EXPORT_TABLES = {
   alerts: { table: s.alert, where: eq(s.alert.test, false) },
   /** Nodes (M2): real ones only. Simulated nodes and everything of theirs stay out (design §7). */
   nodes: { table: s.node, where: eq(s.node.simulated, false) },
+  commissioning: {
+    table: s.commissioning,
+    where: sql`${s.commissioning.nodeId} IS NULL OR ${realNode(s.commissioning.nodeId)}`,
+  },
   entities: { table: s.entity, where: realNode(s.entity.nodeId) },
   bindings: { table: s.binding, where: realNode(s.binding.nodeId) },
+  calibrations: { table: s.calibration, where: realNode(s.calibration.nodeId) },
   node_configs: { table: s.nodeConfig, where: realNode(s.nodeConfig.nodeId) },
   node_events: { table: s.nodeEvent, where: realNode(s.nodeEvent.nodeId) },
   /** Raw node values (the last 30 days) and hourly averages. JSON only. */

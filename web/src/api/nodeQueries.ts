@@ -1,4 +1,16 @@
-import type { BrokerInfo, NodeAttach, NodeListItem, NodeUpdate, NodeView, SystemNodeCard } from "@rhizel/shared";
+import type {
+  BrokerInfo,
+  CalibrateRequest,
+  CalibrationView,
+  LightState,
+  NodeAdopt,
+  NodeBindings,
+  NodeListItem,
+  NodeUpdate,
+  NodeView,
+  SystemNodeCard,
+  VerifyBindings,
+} from "@rhizel/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiFetch } from "./client";
 import { liveFallback } from "./liveEvents";
@@ -25,7 +37,7 @@ export const useSystemNodes = (systemId: string) =>
     ...LIVE,
   });
 
-function useNodeMutation<A>(fn: (a: A) => Promise<unknown>) {
+function useNodeMutation<A, R = unknown>(fn: (a: A) => Promise<R>) {
   const qc = useQueryClient();
   return useSingleFlight(
     useMutation({
@@ -33,6 +45,7 @@ function useNodeMutation<A>(fn: (a: A) => Promise<unknown>) {
       onSettled: () => {
         void qc.invalidateQueries({ queryKey: ["nodes"] });
         void qc.invalidateQueries({ queryKey: ["readings"] });
+        void qc.invalidateQueries({ queryKey: ["alerts"] });
       },
     }),
   );
@@ -40,8 +53,44 @@ function useNodeMutation<A>(fn: (a: A) => Promise<unknown>) {
 
 export const useUpdateNode = (id: string) =>
   useNodeMutation((patch: NodeUpdate) => apiFetch<NodeView>(`/api/nodes/${id}`, { method: "PATCH", json: patch }));
-export const useAttachNode = (id: string) =>
-  useNodeMutation((body: NodeAttach) => apiFetch<NodeView>(`/api/nodes/${id}/attach`, { method: "POST", json: body }));
+export const useAdoptNode = (id: string) =>
+  useNodeMutation((body: NodeAdopt) => apiFetch<NodeView>(`/api/nodes/${id}/adopt`, { method: "POST", json: body }));
+export const useUpdateBindings = (id: string) =>
+  useNodeMutation((body: NodeBindings) =>
+    apiFetch<NodeView>(`/api/nodes/${id}/bindings`, { method: "PUT", json: body }),
+  );
+export const useVerifyBindings = (id: string) =>
+  useNodeMutation((body: VerifyBindings) =>
+    apiFetch<{ verified: string[]; node: NodeView }>(`/api/nodes/${id}/verify-bindings`, {
+      method: "POST",
+      json: body,
+    }),
+  );
+export const useIdentifyNode = (id: string) =>
+  useNodeMutation((seconds = 10) =>
+    apiFetch<{ ok: boolean }>(`/api/nodes/${id}/identify`, { method: "POST", json: { seconds } }),
+  );
+export const useTestLight = (id: string) =>
+  useNodeMutation((body: { state: LightState; seconds?: number }) =>
+    apiFetch<{ ok: boolean; state: LightState; color: string }>(`/api/nodes/${id}/test-light`, {
+      method: "POST",
+      json: body,
+    }),
+  );
+export const useCalibrateNode = (id: string) =>
+  useNodeMutation((body: CalibrateRequest) =>
+    apiFetch<{ step: string; data: Record<string, unknown>; calibration?: CalibrationView }>(
+      `/api/nodes/${id}/calibrate`,
+      { method: "POST", json: body },
+    ),
+  );
+export const useSimTrigger = (id: string) =>
+  useNodeMutation((entity_id: string) =>
+    apiFetch<{ ok: boolean; entity_id: string; value: boolean }>(`/api/nodes/${id}/sim-trigger`, {
+      method: "POST",
+      json: { entity_id },
+    }),
+  );
 export const useDetachNode = (id: string) =>
   useNodeMutation(() => apiFetch<NodeView>(`/api/nodes/${id}/detach`, { method: "POST" }));
 export const useClearBad = (id: string) =>
