@@ -116,6 +116,7 @@ function NodeDetail({ n, tz }: { n: NodeView; tz: string; wide?: boolean }) {
   const [sheet, setSheet] = useState<"adopt" | "bindings" | "verify" | "rename" | "remove" | "password" | null>(null);
   const [calEntity, setCalEntity] = useState<EntityView | null>(null);
   const [chart, setChart] = useState<ChartSource | null>(null);
+  const [showAllCal, setShowAllCal] = useState(false);
   const detach = useDetachNode(n.id);
   const identify = useIdentifyNode(n.id);
   const settings = useSettings().data;
@@ -272,6 +273,7 @@ function NodeDetail({ n, tz }: { n: NodeView; tz: string; wide?: boolean }) {
             ].filter(Boolean);
             const chartable = e.kind === "sensor" || e.kind === "binary_sensor";
             const showCal = isCalibratable(e) && n.status !== "removed";
+            const openChart = () => setChart({ node_id: n.id, entity_id: e.id, label: sensorName(e), unit: e.unit });
             return (
               <div key={e.id} className="kit-row node-sensor-wrap">
                 {chartable ? (
@@ -279,13 +281,12 @@ function NodeDetail({ n, tz }: { n: NodeView; tz: string; wide?: boolean }) {
                     type="button"
                     className="node-sensor-btn"
                     aria-label={strings.chart.open(sensorName(e))}
-                    onClick={() => setChart({ node_id: n.id, entity_id: e.id, label: sensorName(e), unit: e.unit })}
+                    onClick={openChart}
                   >
                     <span className="kit-row-main">
                       <span className="kit-row-title">{sensorName(e)}</span>
                       <span className="kit-row-sub">{subParts.join(" · ")}</span>
                     </span>
-                    <b className="tabular node-sensor-val">{sensorValue(e)}</b>
                   </button>
                 ) : (
                   <div className="node-sensor-btn">
@@ -293,7 +294,6 @@ function NodeDetail({ n, tz }: { n: NodeView; tz: string; wide?: boolean }) {
                       <span className="kit-row-title">{sensorName(e)}</span>
                       <span className="kit-row-sub">{subParts.join(" · ")}</span>
                     </span>
-                    <b className="tabular node-sensor-val">{sensorValue(e)}</b>
                   </div>
                 )}
                 {(unverifiedBinary || showCal) && (
@@ -315,6 +315,19 @@ function NodeDetail({ n, tz }: { n: NodeView; tz: string; wide?: boolean }) {
                     )}
                   </span>
                 )}
+                {chartable ? (
+                  <button
+                    type="button"
+                    className="node-sensor-val-btn tabular node-sensor-val"
+                    aria-hidden="true"
+                    tabIndex={-1}
+                    onClick={openChart}
+                  >
+                    {sensorValue(e)}
+                  </button>
+                ) : (
+                  <b className="tabular node-sensor-val">{sensorValue(e)}</b>
+                )}
               </div>
             );
           })}
@@ -334,13 +347,21 @@ function NodeDetail({ n, tz }: { n: NodeView; tz: string; wide?: boolean }) {
       {n.status !== "removed" && <NodeSettingsCard n={n} hasChem={hasChem} hasTds={hasTds} />}
 
       {n.calibrations && n.calibrations.length > 0 && (
-        <details className="kit-card node-cal-details">
-          <summary className="kit-row">
-            <span className="kit-row-main kit-row-title">Calibrations ({n.calibrations.length})</span>
-            <Icon name="down" size={16} className="kit-row-chevron node-cal-chevron" />
-          </summary>
-          <div className="node-cal-list">
-            {n.calibrations.map((c) => (
+        <section aria-label="Calibrations" className="stack-tight">
+          <div className="node-section-head">
+            <h2 className="settings-group-title">Calibrations</h2>
+            {n.calibrations.length > 5 && (
+              <button
+                type="button"
+                className="link-button node-section-action"
+                onClick={() => setShowAllCal((v) => !v)}
+              >
+                {showAllCal ? "Show less" : `Show all (${n.calibrations.length})`}
+              </button>
+            )}
+          </div>
+          <div className="kit-card node-cal-list">
+            {(showAllCal ? n.calibrations : n.calibrations.slice(0, 5)).map((c) => (
               <div key={c.id} className="node-cal-row">
                 <span className="muted tabular node-cal-date">
                   {new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" }).format(
@@ -356,7 +377,7 @@ function NodeDetail({ n, tz }: { n: NodeView; tz: string; wide?: boolean }) {
               </div>
             ))}
           </div>
-        </details>
+        </section>
       )}
 
       {n.events.length > 0 && (
@@ -519,48 +540,50 @@ function NodeSettingsCard({ n, hasChem, hasTds }: { n: NodeView; hasChem: boolea
 
         <div className="node-setting-block">
           <span className="kit-row-title">Quiet hours</span>
-          <div className="chip-row">
-            {(["inherit", "off", "custom"] as const).map((m) => (
-              <button
-                key={m}
-                type="button"
-                className="chip-button"
-                aria-pressed={quietMode === m}
-                disabled={update.isPending}
-                onClick={() =>
-                  saveLight({
-                    quiet_mode: m,
-                    ...(m === "custom" && { quiet_from: customFrom, quiet_to: customTo }),
-                  })
-                }
-              >
-                {m === "inherit" ? "Global" : m === "off" ? "Off" : "Custom"}
-              </button>
-            ))}
-          </div>
-          {quietMode === "custom" && (
-            <div className="node-time-range">
-              <TimeField
-                label="Quiet hours from"
-                value={customFrom}
-                onSave={(v) => {
-                  setCustomFrom(v);
-                  saveLight({ quiet_mode: "custom", quiet_from: v, quiet_to: customTo });
-                }}
-              />
-              <span className="muted" aria-hidden="true">
-                –
-              </span>
-              <TimeField
-                label="Quiet hours to"
-                value={customTo}
-                onSave={(v) => {
-                  setCustomTo(v);
-                  saveLight({ quiet_mode: "custom", quiet_from: customFrom, quiet_to: v });
-                }}
-              />
+          <div className="node-quiet-controls">
+            <div className="chip-row">
+              {(["inherit", "off", "custom"] as const).map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  className="chip-button"
+                  aria-pressed={quietMode === m}
+                  disabled={update.isPending}
+                  onClick={() =>
+                    saveLight({
+                      quiet_mode: m,
+                      ...(m === "custom" && { quiet_from: customFrom, quiet_to: customTo }),
+                    })
+                  }
+                >
+                  {m === "inherit" ? "Global" : m === "off" ? "Off" : "Custom"}
+                </button>
+              ))}
             </div>
-          )}
+            {quietMode === "custom" && (
+              <div className="node-time-range">
+                <TimeField
+                  label="Quiet hours from"
+                  value={customFrom}
+                  onSave={(v) => {
+                    setCustomFrom(v);
+                    saveLight({ quiet_mode: "custom", quiet_from: v, quiet_to: customTo });
+                  }}
+                />
+                <span className="muted" aria-hidden="true">
+                  –
+                </span>
+                <TimeField
+                  label="Quiet hours to"
+                  value={customTo}
+                  onSave={(v) => {
+                    setCustomTo(v);
+                    saveLight({ quiet_mode: "custom", quiet_from: customFrom, quiet_to: v });
+                  }}
+                />
+              </div>
+            )}
+          </div>
         </div>
 
         {n.liveness === "online" && (

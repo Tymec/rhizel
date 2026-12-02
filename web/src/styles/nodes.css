@@ -871,13 +871,14 @@
   font-size: 13.5px;
 }
 .node-sensor-wrap {
-  gap: 8px 12px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(100px, auto);
+  align-items: center;
+  gap: 6px 12px;
 }
 .node-sensor-btn {
   display: flex;
   align-items: center;
-  gap: 12px;
-  flex: 1;
   min-width: 0;
   background: none;
   border: 0;
@@ -890,14 +891,27 @@ button.node-sensor-btn {
   cursor: pointer;
 }
 .node-sensor-val {
+  grid-column: 3;
+  justify-self: end;
+  text-align: right;
   white-space: nowrap;
-  flex: none;
+  font-weight: 700;
+}
+.node-sensor-val-btn {
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  font-weight: 700;
+  color: inherit;
+  cursor: pointer;
 }
 .node-sensor-actions {
+  grid-column: 2;
+  justify-self: end;
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  flex: none;
 }
 .node-sensor-chip {
   display: inline-flex;
@@ -941,6 +955,13 @@ button.node-sensor-btn {
   justify-content: space-between;
   gap: 12px;
 }
+.node-quiet-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
+}
 .node-time-range {
   display: flex;
   align-items: center;
@@ -972,21 +993,7 @@ button.node-sensor-btn {
   min-width: 170px;
   flex: 0 1 260px;
 }
-.node-cal-details summary {
-  list-style: none;
-  cursor: pointer;
-}
-.node-cal-details summary::-webkit-details-marker {
-  display: none;
-}
-.node-cal-chevron {
-  transition: transform 160ms var(--ease);
-}
-.node-cal-details[open] .node-cal-chevron {
-  transform: rotate(180deg);
-}
 .node-cal-list {
-  border-top: 1px solid var(--line);
   padding: 4px 16px;
 }
 .node-cal-row {
@@ -1095,13 +1102,13 @@ button.node-sensor-btn {
 @media (max-width: 899px) {
   .node-row-action,
   .node-unbound-bar .button-soft,
-  .node-cal-btn,
   .node-test-light-btn {
     min-height: 44px;
   }
+  .node-cal-btn,
   .node-sensor-chip {
     min-height: 40px;
-    padding: 6px 12px;
+    padding: 0 12px;
   }
   .node-swatch {
     width: 44px;
@@ -1129,14 +1136,19 @@ button.node-sensor-btn {
 
 @media (max-width: 560px) {
   .node-sensor-wrap {
-    flex-wrap: wrap;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+    gap: 8px 12px;
   }
-  .node-sensor-btn {
-    flex: 1 1 200px;
+  .node-sensor-val {
+    grid-column: 2;
+    grid-row: 1;
+    padding-top: 1px;
   }
   .node-sensor-actions {
-    width: 100%;
-    justify-content: flex-end;
+    grid-column: 1 / -1;
+    grid-row: 2;
+    justify-self: start;
   }
   .node-binding-select {
     width: 100%;
