@@ -83,7 +83,8 @@ export function AdoptSheet({ node, onClose }: { node: NodeView; onClose: () => v
     return e ? isRiskyEntity({ kind: e.kind, class: e.class ?? undefined }) : false;
   });
   const pushBlocked = bindsRisky && notify.data !== undefined && !notify.data.push_ready;
-  const totalSteps = binaryToVerify.length > 0 ? 3 : 2;
+  const hasAnyBinary = useMemo(() => node.entities.some((e) => !e.gone && e.kind === "binary_sensor"), [node.entities]);
+  const totalSteps = (step === 1 ? hasAnyBinary : binaryToVerify.length > 0) ? 3 : 2;
   const triggeredIds = Object.entries(triggered)
     .filter(([, ok]) => ok)
     .map(([id]) => id);
@@ -118,7 +119,7 @@ export function AdoptSheet({ node, onClose }: { node: NodeView; onClose: () => v
         Next: Bind sensors
       </button>
     ) : step === 2 ? (
-      <>
+      <div className="sheet-buttons">
         <button type="button" className="button-soft" onClick={() => setStep(1)}>
           Back
         </button>
@@ -128,11 +129,11 @@ export function AdoptSheet({ node, onClose }: { node: NodeView; onClose: () => v
           disabled={adopt.isPending || pushBlocked}
           onClick={() => void commitAdopt().catch((err) => toast.show(errorText(err)))}
         >
-          {binaryToVerify.length > 0 ? "Save & test sensors" : "Finish setup"}
+          {binaryToVerify.length > 0 ? "Save & check" : "Finish setup"}
         </button>
-      </>
+      </div>
     ) : (
-      <>
+      <div className="sheet-buttons">
         <button
           type="button"
           className="button-soft"
@@ -151,7 +152,7 @@ export function AdoptSheet({ node, onClose }: { node: NodeView; onClose: () => v
         >
           Finish
         </button>
-      </>
+      </div>
     );
 
   return (
@@ -162,97 +163,106 @@ export function AdoptSheet({ node, onClose }: { node: NodeView; onClose: () => v
       onClose={onClose}
       footer={footer}
     >
-      {step === 1 && (
-        <div className="stack">
-          <div className="kit-card">
-            <div className="kit-row">
-              <span className="kit-row-main">
-                <span className="kit-row-title">{node.id}</span>
-                <span className="kit-row-sub">
-                  {roleWord(node.role)} · {node.liveness}
+      <div className="stack">
+        <div className="wizard-dots node-wizard-dots" aria-hidden="true">
+          {Array.from({ length: totalSteps }, (_, idx) => {
+            const n = idx + 1;
+            const cls = n < step ? "wizard-dot done" : n === step ? "wizard-dot active" : "wizard-dot";
+            return <span key={n} className={cls} />;
+          })}
+        </div>
+        {step === 1 && (
+          <div className="stack">
+            <div className="kit-card">
+              <div className="kit-row">
+                <span className="kit-row-main">
+                  <span className="kit-row-title">{node.id}</span>
+                  <span className="kit-row-sub">
+                    {roleWord(node.role)} · {node.liveness}
+                  </span>
                 </span>
-              </span>
-              <button
-                type="button"
-                className="button-outline"
-                disabled={identify.isPending || node.liveness !== "online"}
-                onClick={() =>
-                  identify.mutate(10, {
-                    onSuccess: () => toast.show("Blinking status light for 10 s"),
-                    onError: (err) => toast.show(errorText(err)),
-                  })
-                }
-              >
-                Blink light
-              </button>
+                <button
+                  type="button"
+                  className="button-outline node-row-action"
+                  disabled={identify.isPending || node.liveness !== "online"}
+                  onClick={() =>
+                    identify.mutate(10, {
+                      onSuccess: () => toast.show("Blinking status light for 10 s"),
+                      onError: (err) => toast.show(errorText(err)),
+                    })
+                  }
+                >
+                  Blink light
+                </button>
+              </div>
+            </div>
+
+            <TextField label="Node name" required value={name} onChange={setName} placeholder="e.g. Pepper bucket" />
+
+            {racks.length > 0 && (
+              <label className="field">
+                <span className="field-label">Rack</span>
+                <select className="field-input" value={rackId} onChange={(e) => setRackId(e.target.value)}>
+                  <option value="">Not on a rack</option>
+                  {racks.map((r) => (
+                    <option key={r.id} value={r.id}>
+                      {r.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+          </div>
+        )}
+
+        {step === 2 && <BindingsEditor node={node} bindings={bindings} onChange={setBindings} />}
+
+        {step === 3 && (
+          <div className="stack">
+            <p className="muted small node-sheet-intro">
+              Trigger each binary sensor physically (e.g. move the float or touch the level probe) to verify it reads
+              through the container wall.
+            </p>
+            <div className="kit-card">
+              {binaryToVerify.map((e) => {
+                const ok = Boolean(triggered[e.id]);
+                return (
+                  <div key={e.id} className="kit-row">
+                    <span className="kit-row-main">
+                      <span className="kit-row-title">{sensorName(e)}</span>
+                      <span className="kit-row-sub">
+                        {ok
+                          ? "Triggered ✓"
+                          : initialVals[e.id] === null
+                            ? "Waiting for signal…"
+                            : "Waiting for state change…"}
+                      </span>
+                    </span>
+                    {ok ? (
+                      <Badge tone="ok">Verified</Badge>
+                    ) : node.simulated ? (
+                      <button
+                        type="button"
+                        className="button-outline node-row-action"
+                        disabled={simTrigger.isPending}
+                        onClick={() =>
+                          simTrigger.mutate(e.id, {
+                            onError: (err) => toast.show(errorText(err)),
+                          })
+                        }
+                      >
+                        Simulate trigger
+                      </button>
+                    ) : (
+                      <Badge tone="plain">Waiting</Badge>
+                    )}
+                  </div>
+                );
+              })}
             </div>
           </div>
-
-          <TextField label="Node name" required value={name} onChange={setName} placeholder="e.g. Pepper bucket" />
-
-          {racks.length > 0 && (
-            <label className="field">
-              <span className="field-label">Rack</span>
-              <select className="field-input" value={rackId} onChange={(e) => setRackId(e.target.value)}>
-                <option value="">Not on a rack</option>
-                {racks.map((r) => (
-                  <option key={r.id} value={r.id}>
-                    {r.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
-        </div>
-      )}
-
-      {step === 2 && <BindingsEditor node={node} bindings={bindings} onChange={setBindings} />}
-
-      {step === 3 && (
-        <div className="stack">
-          <p className="muted small">
-            Trigger each binary sensor physically (e.g. move the float or touch the level probe) to verify it reads
-            through the container wall.
-          </p>
-          <div className="kit-card">
-            {binaryToVerify.map((e) => {
-              const ok = Boolean(triggered[e.id]);
-              return (
-                <div key={e.id} className="kit-row">
-                  <span className="kit-row-main">
-                    <span className="kit-row-title">{sensorName(e)}</span>
-                    <span className="kit-row-sub">
-                      {ok
-                        ? "Triggered ✓"
-                        : initialVals[e.id] === null
-                          ? "Waiting for signal…"
-                          : "Waiting for state change…"}
-                    </span>
-                  </span>
-                  {ok ? (
-                    <Badge tone="ok">Verified</Badge>
-                  ) : node.simulated ? (
-                    <button
-                      type="button"
-                      className="button-outline"
-                      disabled={simTrigger.isPending}
-                      onClick={() =>
-                        simTrigger.mutate(e.id, {
-                          onError: (err) => toast.show(errorText(err)),
-                        })
-                      }
-                    >
-                      Simulate trigger
-                    </button>
-                  ) : (
-                    <Badge tone="plain">Waiting</Badge>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      )}
+        )}
+      </div>
     </Sheet>
   );
 }
@@ -310,12 +320,14 @@ export function VerifySheet({ node, onClose }: { node: NodeView; onClose: () => 
             )
           }
         >
-          Save verification
+          Save
         </button>
       }
     >
       <div className="stack">
-        <p className="muted small">Trigger each binary sensor physically to confirm it reads cleanly.</p>
+        <p className="muted small node-sheet-intro">
+          Trigger each binary sensor physically to confirm it reads cleanly.
+        </p>
         <div className="kit-card">
           {binaryBound.map((e) => {
             const ok = Boolean(triggered[e.id]) || Boolean(e.binding?.verified_at);
@@ -332,7 +344,7 @@ export function VerifySheet({ node, onClose }: { node: NodeView; onClose: () => 
                 ) : node.simulated ? (
                   <button
                     type="button"
-                    className="button-outline"
+                    className="button-outline node-row-action"
                     disabled={simTrigger.isPending}
                     onClick={() => simTrigger.mutate(e.id, { onError: (err) => toast.show(errorText(err)) })}
                   >

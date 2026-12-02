@@ -114,32 +114,37 @@ function StatusLightDefaults() {
     <section aria-label="Status lights & defaults" className="stack-tight">
       <h2 className="settings-group-title">Status lights &amp; defaults</h2>
       <div className="kit-card node-settings-card">
-        <div className="node-setting-row">
-          <span className="kit-row-main">
-            <span className="kit-row-title">Quiet hours</span>
-            <span className="kit-row-sub">Dims non-critical node lights at night; safety alerts always override</span>
-          </span>
-          <Switch
-            on={quiet.enabled}
-            onChange={(enabled) => save({ status_light_quiet: { ...quiet, enabled } })}
-            label="Status light quiet hours"
-          />
-        </div>
-
-        {quiet.enabled && (
-          <div className="node-custom">
-            <TimeField
-              label="Quiet hours from"
-              value={quiet.from}
-              onSave={(from) => save({ status_light_quiet: { ...quiet, from } })}
-            />
-            <TimeField
-              label="Quiet hours to"
-              value={quiet.to}
-              onSave={(to) => save({ status_light_quiet: { ...quiet, to } })}
+        <div className="node-setting-block">
+          <div className="node-setting-row">
+            <span className="kit-row-main">
+              <span className="kit-row-title">Quiet hours</span>
+              <span className="kit-row-sub">Dims non-critical node lights at night; safety alerts always override</span>
+            </span>
+            <Switch
+              on={quiet.enabled}
+              onChange={(enabled) => save({ status_light_quiet: { ...quiet, enabled } })}
+              label="Status light quiet hours"
             />
           </div>
-        )}
+
+          {quiet.enabled && (
+            <div className="node-time-range">
+              <TimeField
+                label="Quiet hours from"
+                value={quiet.from}
+                onSave={(from) => save({ status_light_quiet: { ...quiet, from } })}
+              />
+              <span className="muted" aria-hidden="true">
+                –
+              </span>
+              <TimeField
+                label="Quiet hours to"
+                value={quiet.to}
+                onSave={(to) => save({ status_light_quiet: { ...quiet, to } })}
+              />
+            </div>
+          )}
+        </div>
 
         <div className="node-setting-block">
           <span className="kit-row-title">State colours</span>

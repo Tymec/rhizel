@@ -173,7 +173,8 @@ export function isWaterEntity(e: { id: string; class: string | null }): boolean 
 export type CalibrationKind = "ph" | "ec" | "moisture";
 
 /** Returns the calibration kind for a calibratable sensor entity, or null otherwise. */
-export function calibrationKind(e: { id: string; class?: string | null }): CalibrationKind | null {
+export function calibrationKind(e: { id: string; kind?: string; class?: string | null }): CalibrationKind | null {
+  if (e.kind === "binary_sensor") return null;
   if (e.id === "ph" || e.class === "ph") return "ph";
   if (e.id === "ec" || e.class === "ec") return "ec";
   if (e.id === "soil_moisture" || e.id === "moisture" || e.class === "moisture") return "moisture";

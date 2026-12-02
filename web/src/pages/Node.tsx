@@ -166,19 +166,21 @@ function NodeDetail({ n, tz }: { n: NodeView; tz: string; wide?: boolean }) {
           <p className="muted small node-sub">{sub}</p>
         </div>
         {n.status !== "removed" && n.liveness === "online" && (
-          <button
-            type="button"
-            className="button-outline node-blink-btn"
-            disabled={identify.isPending}
-            onClick={() =>
-              identify.mutate(10, {
-                onSuccess: () => toast.show("Blinking status light for 10 s"),
-                onError: (err) => toast.show(errorText(err)),
-              })
-            }
-          >
-            Blink
-          </button>
+          <div className="page-head-actions">
+            <button
+              type="button"
+              className="button-outline node-blink-btn"
+              disabled={identify.isPending}
+              onClick={() =>
+                identify.mutate(10, {
+                  onSuccess: () => toast.show("Blinking status light for 10 s"),
+                  onError: (err) => toast.show(errorText(err)),
+                })
+              }
+            >
+              Blink
+            </button>
+          </div>
         )}
       </header>
 
@@ -251,7 +253,14 @@ function NodeDetail({ n, tz }: { n: NodeView; tz: string; wide?: boolean }) {
       {n.status !== "removed" && <AlertBanners nodeId={n.id} />}
 
       <section aria-label={N.sensors} className="stack-tight">
-        <h2 className="settings-group-title">{N.sensors}</h2>
+        <div className="node-section-head">
+          <h2 className="settings-group-title">{N.sensors}</h2>
+          {n.status === "attached" && (
+            <button type="button" className="link-button node-section-action" onClick={() => setSheet("bindings")}>
+              Edit bindings
+            </button>
+          )}
+        </div>
         <div className="kit-card">
           {liveEntities.map((e) => {
             const calAge = calAgeText(e);
@@ -262,6 +271,7 @@ function NodeDetail({ n, tz }: { n: NodeView; tz: string; wide?: boolean }) {
               calAge,
             ].filter(Boolean);
             const chartable = e.kind === "sensor" || e.kind === "binary_sensor";
+            const showCal = isCalibratable(e) && n.status !== "removed";
             return (
               <div key={e.id} className="kit-row node-sensor-wrap">
                 {chartable ? (
@@ -275,7 +285,7 @@ function NodeDetail({ n, tz }: { n: NodeView; tz: string; wide?: boolean }) {
                       <span className="kit-row-title">{sensorName(e)}</span>
                       <span className="kit-row-sub">{subParts.join(" · ")}</span>
                     </span>
-                    <b className="tabular">{sensorValue(e)}</b>
+                    <b className="tabular node-sensor-val">{sensorValue(e)}</b>
                   </button>
                 ) : (
                   <div className="node-sensor-btn">
@@ -283,23 +293,27 @@ function NodeDetail({ n, tz }: { n: NodeView; tz: string; wide?: boolean }) {
                       <span className="kit-row-title">{sensorName(e)}</span>
                       <span className="kit-row-sub">{subParts.join(" · ")}</span>
                     </span>
-                    <b className="tabular">{sensorValue(e)}</b>
+                    <b className="tabular node-sensor-val">{sensorValue(e)}</b>
                   </div>
                 )}
-                {unverifiedBinary && (
-                  <button
-                    type="button"
-                    className="node-sensor-chip"
-                    onClick={() => setSheet("verify")}
-                    title="Run WS-VER-01b trigger check"
-                  >
-                    Unverified
-                  </button>
-                )}
-                {isCalibratable(e) && n.status !== "removed" && (
-                  <button type="button" className="button-outline node-cal-btn" onClick={() => setCalEntity(e)}>
-                    Calibrate
-                  </button>
+                {(unverifiedBinary || showCal) && (
+                  <span className="node-sensor-actions">
+                    {unverifiedBinary && (
+                      <button
+                        type="button"
+                        className="node-sensor-chip"
+                        onClick={() => setSheet("verify")}
+                        title="Run trigger check to verify this sensor"
+                      >
+                        Unverified
+                      </button>
+                    )}
+                    {showCal && (
+                      <button type="button" className="button-outline node-cal-btn" onClick={() => setCalEntity(e)}>
+                        Calibrate
+                      </button>
+                    )}
+                  </span>
                 )}
               </div>
             );
@@ -323,14 +337,19 @@ function NodeDetail({ n, tz }: { n: NodeView; tz: string; wide?: boolean }) {
         <details className="kit-card node-cal-details">
           <summary className="kit-row">
             <span className="kit-row-main kit-row-title">Calibrations ({n.calibrations.length})</span>
-            <Icon name="forward" size={16} className="kit-row-chevron" />
+            <Icon name="down" size={16} className="kit-row-chevron node-cal-chevron" />
           </summary>
-          <div className="node-events">
+          <div className="node-cal-list">
             {n.calibrations.map((c) => (
-              <div key={c.id} className="node-event">
-                <span className="muted tabular">{new Date(c.time).toLocaleDateString()}</span>
-                <span>
-                  <b>{c.entity_id}</b> · {c.points.length} pts
+              <div key={c.id} className="node-cal-row">
+                <span className="muted tabular node-cal-date">
+                  {new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" }).format(
+                    new Date(c.time),
+                  )}
+                </span>
+                <span className="node-cal-meta tabular">
+                  <b>{sensorName({ id: c.entity_id, class: null })}</b> · {c.points.length}{" "}
+                  {c.points.length === 1 ? "pt" : "pts"}
                   {c.slope_pct !== null && ` · ${c.slope_pct.toFixed(1)}%`}
                   {c.k_factor !== null && ` · K ${c.k_factor.toFixed(2)}`}
                 </span>
@@ -520,7 +539,7 @@ function NodeSettingsCard({ n, hasChem, hasTds }: { n: NodeView; hasChem: boolea
             ))}
           </div>
           {quietMode === "custom" && (
-            <div className="node-custom">
+            <div className="node-time-range">
               <TimeField
                 label="Quiet hours from"
                 value={customFrom}
@@ -529,6 +548,9 @@ function NodeSettingsCard({ n, hasChem, hasTds }: { n: NodeView; hasChem: boolea
                   saveLight({ quiet_mode: "custom", quiet_from: v, quiet_to: customTo });
                 }}
               />
+              <span className="muted" aria-hidden="true">
+                –
+              </span>
               <TimeField
                 label="Quiet hours to"
                 value={customTo}

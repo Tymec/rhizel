@@ -62,26 +62,30 @@ export function BindingsSheet({ node, onClose }: { node: NodeView; onClose: () =
             )
           }
         >
-          Save bindings
+          Save
         </button>
       }
     >
-      <div className="stack">
-        {racks.length > 0 && (
-          <label className="field">
-            <span className="field-label">Rack</span>
-            <select className="field-input" value={rackId} onChange={(e) => setRackId(e.target.value)}>
-              <option value="">Not on a rack</option>
-              {racks.map((r) => (
-                <option key={r.id} value={r.id}>
-                  {r.name}
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
-        <BindingsEditor node={node} bindings={bindings} onChange={setBindings} />
-      </div>
+      <BindingsEditor
+        node={node}
+        bindings={bindings}
+        onChange={setBindings}
+        leadingField={
+          racks.length > 0 ? (
+            <label className="field">
+              <span className="field-label">Rack</span>
+              <select className="field-input" value={rackId} onChange={(e) => setRackId(e.target.value)}>
+                <option value="">Not on a rack</option>
+                {racks.map((r) => (
+                  <option key={r.id} value={r.id}>
+                    {r.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : undefined
+        }
+      />
     </Sheet>
   );
 }

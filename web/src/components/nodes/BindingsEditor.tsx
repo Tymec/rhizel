@@ -34,10 +34,12 @@ export function BindingsEditor({
   node,
   bindings,
   onChange,
+  leadingField,
 }: {
   node: NodeView;
   bindings: Record<string, BindingInput | null>;
   onChange: (next: Record<string, BindingInput | null>) => void;
+  leadingField?: React.ReactNode;
 }) {
   const systems = (useSystems().data ?? []).filter((s) => s.status !== "retired" && (!node.simulated || s.is_test));
   const racks = useAllRacks().data ?? [];
@@ -71,33 +73,47 @@ export function BindingsEditor({
     });
   };
 
+  const quickFillField = systems.length > 0 && (
+    <label className="field">
+      <span className="field-label">Quick-fill all sensors from system</span>
+      <select
+        className="field-input"
+        defaultValue=""
+        onChange={(ev) => {
+          if (ev.target.value) quickPick(ev.target.value);
+        }}
+      >
+        <option value="">Pick a system to auto-fill…</option>
+        {systems.map((s) => (
+          <option key={s.id} value={s.id}>
+            {s.name}
+            {s.is_test ? " (Test)" : ""}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+
   return (
     <div className="stack">
-      {systems.length > 0 && (
-        <label className="field">
-          <span className="field-label">Quick-fill all sensors from system</span>
-          <select
-            className="field-input"
-            defaultValue=""
-            onChange={(ev) => {
-              if (ev.target.value) quickPick(ev.target.value);
-            }}
-          >
-            <option value="">Pick a system to auto-fill…</option>
-            {systems.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.name}
-                {s.is_test ? " (Test)" : ""}
-              </option>
-            ))}
-          </select>
-        </label>
+      {leadingField && quickFillField ? (
+        <div className="node-bindings-top">
+          {leadingField}
+          {quickFillField}
+        </div>
+      ) : (
+        <>
+          {leadingField}
+          {quickFillField}
+        </>
       )}
 
       {pushMissing && (
         <p role="alert" className="notice-warn small">
-          Leak sensors and water movers require a tested Urgent notification channel (WS-ALR-05).{" "}
-          <Link to="/settings/notifications">Set up notifications</Link>
+          Leak sensors and water movers require a tested Urgent notification channel.{" "}
+          <Link to="/settings/notifications" className="notice-warn-link">
+            Set up notifications
+          </Link>
         </p>
       )}
 

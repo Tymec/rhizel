@@ -170,8 +170,8 @@ describe("node page", () => {
     await userEvent.type(within(sheet).getByRole("textbox", { name: /Node name/ }), "Rack leak");
     await userEvent.click(within(sheet).getByRole("button", { name: "Next: Bind sensors" }));
     await userEvent.selectOptions(within(sheet).getByLabelText("Quick-fill all sensors from system"), systems[0]!.id);
-    expect(await within(sheet).findByText(/WS-ALR-05/)).toBeInTheDocument();
-    expect(within(sheet).getByRole("button", { name: /Save & test sensors/ })).toBeDisabled();
+    expect(await within(sheet).findByText(/tested Urgent notification channel/i)).toBeInTheDocument();
+    expect(within(sheet).getByRole("button", { name: /Save & check/ })).toBeDisabled();
   });
 
   it("calibrates a pH probe through start, 2-point capture and commit", async () => {
@@ -203,7 +203,7 @@ describe("node page", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Calibrate" }));
     const sheet = await screen.findByRole("dialog");
     await userEvent.click(within(sheet).getByRole("button", { name: "Start calibration" }));
-    await userEvent.click(await within(sheet).findByRole("button", { name: "Capture 7" }));
+    await userEvent.click(await within(sheet).findByRole("button", { name: "Capture 7.00" }));
     await userEvent.click(await within(sheet).findByRole("button", { name: "Capture 4.01" }));
     await userEvent.click(within(sheet).getByRole("button", { name: "Save to node" }));
     expect(await within(sheet).findByText(/97\.4 %/)).toBeInTheDocument();
