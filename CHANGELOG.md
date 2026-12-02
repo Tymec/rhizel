@@ -2,6 +2,11 @@
 
 ## Coming next
 
+- Node adoption wizard: blink a node's light to locate it, assign it to a rack, bind each sensor individually to a system, reservoir or rack, and run an optional live sensor-trigger check (WS-VER-01b). Edit bindings anytime from the node page.
+- Live calibration wizard for pH, EC and pot moisture probes with live stability feedback, calibration history, pen-check mismatch hints when a hand reading disagrees with a node, and probe/config-sync alerts.
+- Status lights and quiet hours: pick colours per alert state in Settings › Nodes, set global or per-node quiet hours (critical alerts always show), blink or test a node's light, and tune chemistry intervals and TDS factors.
+- Assistants can list node calibrations, blink or test a node's status light, update per-entity bindings (with confirmation), and change per-node intervals and status-light settings.
+
 ## 0.4.2 — 2026-12-01
 
 - Node values on charts: tap a reading on a system or a sensor on a node page for 24 h, 7 d, 30 d or a year, with your plants' range, the alert limits, what you logged and your care on it.

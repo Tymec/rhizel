@@ -1,9 +1,7 @@
 # Nodes in the app, part 2: adoption, calibration and status lights (M5b)
 
-> **Status:** Approved · 2026-12-02 · milestone M5, second part (M5b) (ships in 0.5.0 with M5a and M5c) ·
-> built and tested on simulated unit & pot nodes ·
-> mockups: phone + PC boards for Adoption wizard, Node detail, Calibration wizard,
-> Settings › Nodes status lights & defaults, and Pen-check mismatch.
+> **Status:** Built (for 0.5.0) · 2026-12-02 · Historical record: code and `docs/spec/` are the source of truth.
+> Built and tested on simulated unit & pot nodes.
 
 M5 ([roadmap](../spec/05-roadmap.md)) is split in three:
 
@@ -225,7 +223,7 @@ All changes live in a single forward-only Drizzle migration, safe on populated p
   - `PATCH /api/nodes/:id` → extended to accept `name`, `rack_id`, `chem_s`, `tds_factor`, `light_config` (republishes `config/desired`).
   - `PATCH /api/settings` → extended to accept `status_light_quiet`, `status_light_colors`, `tds_factor` (triggers `republishAll`).
 
-### 3.5 M5b Alerts (`server/src/rules/check.ts` & `sweep.ts`)
+### 3.5 M5b Alerts (`server/src/rules/engine.ts` & `health.ts`)
 
 | Alert kind | Scope | Metric | Severity | Category | Opens when | Closes when |
 |---|---|---|---|---|---|---|
@@ -243,7 +241,7 @@ All changes live in a single forward-only Drizzle migration, safe on populated p
   - `set_attention`: update simulated LED state (visible in `NodeView` or simulator state) and reply `ok: true`.
   - `calibrate_ph`, `calibrate_ec`, `calibrate_moisture`: run a realistic 1 Hz `calibration_sample` stream that converges from noisy (`σ > threshold`) to stable over ~4 s (fast enough for interactive testing and automated tests), accept `capture` once stable, compute slope/offset/K on `commit`, emit `calibration_done`, and flip `q` from `uncalibrated` → `ok` (with a dev fault trigger to simulate an unstable or low-slope probe).
   - `config/desired`: validate `chem_s` (30–3600) and `tds_factor` (0.4–1.0), echo `config/reported` + `config_applied` (or `config_rejected` on out-of-range), and apply the new `chem_s` cadence.
-  - Dev-only helper route `POST /api/dev/sim/:id/trigger` (or session route for simulated nodes) toggles a simulated binary level entity for 3 s so the WS-VER-01b trigger check can be tested interactively in the wizard.
+  - Session helper route `POST /api/nodes/:id/sim-trigger` toggles a simulated binary level entity for 3 s so the WS-VER-01b trigger check can be tested interactively in the wizard.
 
 ### 3.7 MCP Parity (`server/src/mcp/tools/`)
 Per standing rule (`04 §2`):
@@ -278,7 +276,7 @@ All new UI reuses existing kit primitives (`.wizard-steps`, `.wizard-dots`, `.st
    - **Review & save:** shows computed slope % (with `--warn` notice if < 85 %), offset / K factor, and **Save to node** (`commit`) / **Cancel** (`cancel` on close/Escape).
 5. **Settings › Nodes (`settings/Nodes.tsx`)** — adds a **Status lights & defaults** section (under external `.section-h` + `<Card>`) below the node list:
    - **Quiet hours** switch + `From` / `To` `TimeField` (reusing `.notify-when` / `.notify-line` split-card layout on phone), plus a one-line note that critical safety alerts ignore quiet hours.
-   - **State colours:** 4 clean rows (`OK`, `Attention`, `Warning`, `Critical`), each showing the current colour dot + preset swatch picker (`Off`, `Green`, `Blue`, `Amber`, `Red`, `Cyan`, `Purple`, `White` + custom hex input) stored and sent as `#rrggbb`.
+   - **State colours:** 4 clean rows (`OK`, `Attention`, `Warning`, `Critical`), each showing the current colour dot + 8-swatch preset picker (`Off`, `Green`, `Blue`, `Amber`, `Red`, `Cyan`, `Purple`, `White`) stored and sent as `#rrggbb`.
    - **Default TDS factor:** `0.5` / `0.7` segmented control.
 6. **Pen-check mismatch feedback:** when `Log reading` records a hand pH/EC value that triggers `pen_mismatch`, the toast/banner notes the disagreement with a direct link to the node's calibration wizard.
 

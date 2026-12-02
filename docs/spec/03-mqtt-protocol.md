@@ -130,9 +130,6 @@ Commands: `identify` (`{ seconds?: 1..60 }`), `test_light` (`{ state?, color: "#
 
 ## 4. Discovery & adoption
 
-> The full adoption wizard is **M5b**. Until then (M2) a node is paired (§5) and **attached**: its known sensors bind to
-> one system or its reservoir, and a node with a leak sensor or a water mover waits for M5b (04 `registry`).
-
 1. The server subscribes to `rhizel/+/meta` and `rhizel/+/status`.
 2. An unknown id → a **pending node** in the UI.
 3. Adoption wizard: name → rack → **bind entities** to a system, reservoir, rack or tank (preset defaults from `binding_role`) → position on the rack (used by the 3D plugin) → WS-VER-01b sensor-trigger checklist (WS-VER-01 must already be passed for a system at water-risk level `static` or `active`). Adoption of a node with a leak sensor or a water mover is blocked until a push channel has been test-sent (WS-ALR-05).

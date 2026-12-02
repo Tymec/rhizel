@@ -179,21 +179,22 @@ There are **three distinct card modes** — never conflate their padding:
 
 ---
 
-## 8. Sensors (built, M5a) and patterns for upcoming milestones
+## 8. Sensors & nodes (built, M5a + M5b) and patterns for upcoming milestones
 
-### 8.1 Built in M5a
+### 8.1 Built in M5a & M5b
 - **Charts:** uPlot on **canvas** (lazy-loaded with its CSS), coloured from the theme tokens read at draw time through `getComputedStyle` (`--accent` line, `--soft` band, `--warn` limits, `--line` grid, `--muted` text) and redrawn when `data-theme` or `data-palette` changes. The hex values in `Chart.tsx` are only fallbacks for a token that can't be read; never use them as colours. Width follows the container (`ResizeObserver`), `.tabular` readouts, the range chips `24 h · 7 d · 30 d · 1 y`, and explicit no-data and offline states. PC: a full-width panel under the readings; phone: a sheet.
 - **Alert banners** (system and node pages): one `kit-card` `.alert-banners` above the page content, with **no `.section-h`** (a notice, not a section). Warnings are muted in `--warn`; Urgent is filled in `--warn` with an `Urgent` badge. `Got it` sits inline as a button; a seen alert stays until its condition clears, without the button. `--danger` stays reserved for M5c's leaks and the safety bus.
 - **Who gets what** (Settings › Notifications): a `.who-table` of destinations × categories that scrolls sideways inside its card on phone. Its `.who-toggle` is the **one place a compact switch is allowed** (`38 × 22 px` look, `44 px` hit area through `::before`); everywhere else use the shared `<Switch>`.
+- **Adoption & calibration wizards, status lights & config sync (M5b):** Multi-step sheets (`AdoptSheet`, `CalibrateSheet`) reuse `.wizard-steps` / `.wizard-dots` / `.step-of`, `.add-node-progress`, and pinned `.sheet-foot` actions. Node detail and Settings › Nodes reuse `.node-dot`, `[data-stale="true"]`, `.notice-warn`, `.wake-grid`, `.node-split`, and `.notify-when` / `.notify-line` (split-card at `≤ 560px`) for status-light quiet hours.
 
-### 8.2 Upcoming (M5b, M5c, MG, MD, M6)
+### 8.2 Upcoming (M5c, MG, MD, M6)
 
 Agents implementing upcoming hardware, safety, and plugin milestones must build on these existing primitives rather than inventing parallel chrome:
 
-- **Multi-step wizard sheets (M5b adoption & calibration, MG probe calibration):** Reuse `.wizard-steps` / `.wizard-dots` / `.step-of`, `.add-node-progress` checklists, and `.wizard-actions` (`Back` + `Next`/`Save` inside pinned `.sheet-foot`), keeping every step within the non-scrolling `1440×900` desktop dialog height budget.
+- **Multi-step wizard sheets (MG probe calibration):** Reuse the M5b wizard primitives above, keeping every step within the non-scrolling `1440×900` desktop dialog height budget.
 - **Sparklines (M6 side panel):** follow the chart rules in §8.1 (tokens, no fixed widths that overflow `390px`, `prefers-reduced-motion`).
-- **Node liveness, staleness, battery & pending config (M5b, MG):** Reuse `nodes.css` primitives — `.node-dot[data-live="online|asleep|late|offline|unknown"]`, `[data-stale="true"]` dimming, `.notice-warn` for pending wake config ("Applies at next wake") and low battery (`≤ 20%`), `.wake-grid` chip selector, and `.node-split` (`340px / 1fr`) for wide inspection views.
-- **Safety states, Maintenance Mode & Status Light controls (M5b, M5c):** Maintain strict semantic separation between `--warn` (overdue / out-of-range / late node) and `--danger` (active leak, safety-bus trip, `SAFE_HOLD`). Render active safety alerts as prominent non-dismissible banners; distinguish muted trays from the never-muted floor sentinel during timed Maintenance Mode; reuse `.notify-when` / `.notify-line` (split-card at `≤ 560px`) for status-light quiet hours.
+- **Node liveness, staleness, battery & pending config (MG):** Reuse the `nodes.css` primitives listed in §8.1.
+- **Safety states & Maintenance Mode (M5c):** Maintain strict semantic separation between `--warn` (overdue / out-of-range / late node) and `--danger` (active leak, safety-bus trip, `SAFE_HOLD`). Render active safety alerts as prominent non-dismissible banners and distinguish muted trays from the never-muted floor sentinel during timed Maintenance Mode.
 - **Plugins & API keys (MD, M6):** Plugins live in the desktop sidebar / Settings or a dedicated Plugins list (never adding a 6th slot to the phone bottom bar). Reuse `.key-box` one-time secret reveal for `api`/`plugin` keys, and ensure any embedded 3D plugin view keeps main-app Safety alerts and navigation visible.
 
 ---
