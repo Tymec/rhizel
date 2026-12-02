@@ -1,6 +1,16 @@
-import { type KnownClass, type LightState, LightStateSchema, NODE_ID_RE } from "@rhizel/protocol";
+import {
+  isRiskyEntity,
+  type KnownClass,
+  LIGHT_STATES,
+  type LightState,
+  LightStateSchema,
+  NODE_ID_RE,
+  type StatusLightColors,
+} from "@rhizel/protocol";
 import { z } from "zod";
 import { HHMM } from "./notify.js";
+
+export { isRiskyEntity, LIGHT_STATES, type LightState, LightStateSchema, type StatusLightColors };
 
 /** Battery nodes' wake interval (FW-PWR-01): 1 minute – 24 hours, 3 hours by default. */
 export const WAKE_MIN_S = 60;

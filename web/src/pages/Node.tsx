@@ -1,13 +1,33 @@
-import type { NodeView } from "@rhizel/shared";
-import { useState } from "react";
-import { useNavigate, useParams } from "react-router";
+import {
+  CHEM_DEFAULT_S,
+  CHEM_PRESETS_S,
+  type EntityView,
+  type LightState,
+  type NodeLightConfig,
+  type NodeView,
+  type QuietMode,
+  SETTINGS_DEFAULTS,
+  TDS_FACTOR_PRESETS,
+} from "@rhizel/shared";
+import { useEffect, useState } from "react";
+import { useNavigate, useParams, useSearchParams } from "react-router";
 import { useSettings } from "../api/careQueries";
-import { useClearBad, useDetachNode, useNode, useRemoveNode, useUpdateNode } from "../api/nodeQueries";
+import {
+  useClearBad,
+  useDetachNode,
+  useIdentifyNode,
+  useNode,
+  useRemoveNode,
+  useTestLight,
+  useUpdateNode,
+} from "../api/nodeQueries";
 import { TextField } from "../components/fields";
 import { Icon } from "../components/icons";
 import { Badge, TopBar } from "../components/kit";
 import { AddNodeSheet } from "../components/nodes/AddNodeSheet";
-import { AttachSheet } from "../components/nodes/AttachSheet";
+import { AdoptSheet, VerifySheet } from "../components/nodes/AdoptSheet";
+import { BindingsSheet } from "../components/nodes/BindingsSheet";
+import { CalibrateSheet } from "../components/nodes/CalibrateSheet";
 import { LiveDot } from "../components/nodes/NodeRow";
 import {
   clock,
@@ -22,6 +42,7 @@ import { WakeEvery } from "../components/nodes/WakeEvery";
 import { errorText } from "../components/SaveForm";
 import { Sheet } from "../components/Sheet";
 import { Skeleton } from "../components/Skeleton";
+import { Switch } from "../components/Switch";
 import { AlertBanners } from "../components/sensors/AlertBanner";
 import { ChartSheet } from "../components/sensors/ChartSheet";
 import type { ChartSource } from "../components/sensors/ChartView";
@@ -32,13 +53,40 @@ import { Nodes } from "./settings/Nodes";
 
 const N = strings.nodes;
 
-/** A node's page (M2 design §6): status, battery, wake interval, sensors, events, bad messages, actions. */
+const LIGHT_LABELS: Record<LightState, string> = {
+  ok: "OK",
+  attention: "Attention",
+  warn: "Warning",
+  critical: "Critical",
+};
+
+function isCalibratable(e: EntityView): boolean {
+  return (
+    e.id === "ph" ||
+    e.id === "ec" ||
+    e.id === "soil_moisture" ||
+    e.class === "ph" ||
+    e.class === "ec" ||
+    e.class === "moisture"
+  );
+}
+
+function calAgeText(e: EntityView): string | null {
+  if (!isCalibratable(e)) return null;
+  if (!e.calibration) return e.quality === "uncalibrated" ? "Uncalibrated" : null;
+  const days = Math.max(0, Math.floor((Date.now() - new Date(e.calibration.time).getTime()) / 86_400_000));
+  const age = days === 0 ? "Calibrated today" : `Calibrated ${days} d ago`;
+  if (e.calibration.slope_pct !== null) return `${age} · ${Math.round(e.calibration.slope_pct)}%`;
+  if (e.calibration.k_factor !== null) return `${age} · K ${e.calibration.k_factor.toFixed(2)}`;
+  return age;
+}
+
+/** A node's page (M2 + M5b): status, light pill, sensors + calibration, node settings, calibrations history, actions. */
 export function Node() {
   const { id = "" } = useParams();
   const wide = useWide();
   const body = <NodeBody id={id} />;
   if (!wide) return body;
-  // Wide: the list stays on the left, the node on the right (mockup "Desktop — Settings › Nodes").
   return (
     <div className="node-split">
       <div className="node-split-list stack">
@@ -52,7 +100,8 @@ export function Node() {
 
 function NodeBody({ id }: { id: string }) {
   const node = useNode(id);
-  const tz = useSettings().data?.timezone ?? "UTC";
+  const settings = useSettings().data;
+  const tz = settings?.timezone ?? "UTC";
   const wide = useWide();
   return (
     <section className="page page-narrow stack node-page">
@@ -70,12 +119,49 @@ function NodeBody({ id }: { id: string }) {
 
 function NodeDetail({ n, tz }: { n: NodeView; tz: string; wide?: boolean }) {
   const status = statusText(n, tz);
-  const [sheet, setSheet] = useState<"attach" | "rename" | "remove" | "password" | null>(null);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [sheet, setSheet] = useState<"adopt" | "bindings" | "verify" | "rename" | "remove" | "password" | null>(null);
+  const [calEntity, setCalEntity] = useState<EntityView | null>(null);
   const [chart, setChart] = useState<ChartSource | null>(null);
   const detach = useDetachNode(n.id);
+  const identify = useIdentifyNode(n.id);
+  const settings = useSettings().data;
   const toast = useToast();
-  const sub = [n.id, roleWord(n.role), n.system && `${N.onSystem} ${n.system.name}`].filter(Boolean).join(" · ");
+
+  // Open calibration sheet automatically when linked via ?calibrate=<entity_id> (from pen_mismatch toast or alert banner)
+  useEffect(() => {
+    const target = searchParams.get("calibrate");
+    if (!target) return;
+    const found = n.entities.find((e) => !e.gone && e.id === target && isCalibratable(e));
+    if (found) {
+      setCalEntity(found);
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          next.delete("calibrate");
+          return next;
+        },
+        { replace: true },
+      );
+    }
+  }, [searchParams, n.entities, setSearchParams]);
+
+  const sub = [
+    n.id,
+    roleWord(n.role),
+    n.rack_name && `Rack: ${n.rack_name}`,
+    n.system && `${N.onSystem} ${n.system.name}`,
+  ]
+    .filter(Boolean)
+    .join(" · ");
   const next = clock(n.next_wake_at, tz);
+  const colors = settings?.status_light_colors ?? SETTINGS_DEFAULTS.status_light_colors;
+  const lightState: LightState = n.light_state ?? "ok";
+  const lightHex = colors[lightState];
+  const liveEntities = n.entities.filter((e) => !e.gone);
+  const hasChem = liveEntities.some((e) => e.id === "ph" || e.id === "ec" || e.class === "ph" || e.class === "ec");
+  const hasTds = liveEntities.some((e) => e.id === "ec" || e.id === "tds" || e.class === "ec" || e.class === "tds");
+
   return (
     <>
       <header className="page-head">
@@ -86,6 +172,21 @@ function NodeDetail({ n, tz }: { n: NodeView; tz: string; wide?: boolean }) {
           </div>
           <p className="muted small node-sub">{sub}</p>
         </div>
+        {n.status !== "removed" && n.liveness === "online" && (
+          <button
+            type="button"
+            className="button-outline node-blink-btn"
+            disabled={identify.isPending}
+            onClick={() =>
+              identify.mutate(10, {
+                onSuccess: () => toast.show("Blinking status light for 10 s"),
+                onError: (err) => toast.show(errorText(err)),
+              })
+            }
+          >
+            Blink
+          </button>
+        )}
       </header>
 
       <div className="kit-card node-status">
@@ -96,6 +197,32 @@ function NodeDetail({ n, tz }: { n: NodeView; tz: string; wide?: boolean }) {
             {status.sub && <span className="kit-row-sub">{status.sub}</span>}
           </span>
         </div>
+
+        {n.status !== "removed" && (
+          <div className="node-status-pills">
+            <span className="node-light-pill small">
+              <span
+                className="node-color-dot"
+                style={{ backgroundColor: lightHex === "#000000" ? "transparent" : lightHex }}
+                data-off={lightHex === "#000000" ? "true" : "false"}
+              />
+              <span>
+                Light: {LIGHT_LABELS[lightState]}
+                {n.light_config?.enabled === false
+                  ? " · Disabled"
+                  : n.effective_quiet_hours
+                    ? ` · Quiet ${n.effective_quiet_hours.from}–${n.effective_quiet_hours.to}`
+                    : ""}
+              </span>
+            </span>
+            {n.config && (
+              <Badge tone={n.config.rejected ? "warn" : n.config.pending ? "plain" : "ok"}>
+                {n.config.rejected ? "Config rejected" : n.config.pending ? "Sync pending" : "Synced"}
+              </Badge>
+            )}
+          </div>
+        )}
+
         {(n.battery_pct !== null || n.last_seen_at) && (
           <dl className="node-facts">
             {n.battery_pct !== null && (
@@ -119,6 +246,75 @@ function NodeDetail({ n, tz }: { n: NodeView; tz: string; wide?: boolean }) {
         )}
       </div>
 
+      {n.has_unbound && n.status === "attached" && (
+        <div className="notice-warn node-unbound-bar">
+          <span className="small">New unbound sensor detected on this node.</span>
+          <button type="button" className="button-soft" onClick={() => setSheet("bindings")}>
+            Edit bindings
+          </button>
+        </div>
+      )}
+
+      {n.status !== "removed" && <AlertBanners nodeId={n.id} />}
+
+      <section aria-label={N.sensors} className="stack-tight">
+        <h2 className="settings-group-title">{N.sensors}</h2>
+        <div className="kit-card">
+          {liveEntities.map((e) => {
+            const calAge = calAgeText(e);
+            const unverifiedBinary = e.kind === "binary_sensor" && e.bound && !e.binding?.verified_at;
+            const subParts = [
+              e.bound ? (e.binding?.target_name ?? dayRange(e)) : N.notBound,
+              e.bound && e.binding?.target_name && dayRange(e),
+              calAge,
+            ].filter(Boolean);
+            const chartable = e.kind === "sensor" || e.kind === "binary_sensor";
+            return (
+              <div key={e.id} className="kit-row node-sensor-wrap">
+                {chartable ? (
+                  <button
+                    type="button"
+                    className="node-sensor-btn"
+                    aria-label={strings.chart.open(sensorName(e))}
+                    onClick={() => setChart({ node_id: n.id, entity_id: e.id, label: sensorName(e), unit: e.unit })}
+                  >
+                    <span className="kit-row-main">
+                      <span className="kit-row-title">{sensorName(e)}</span>
+                      <span className="kit-row-sub">{subParts.join(" · ")}</span>
+                    </span>
+                    <b className="tabular">{sensorValue(e)}</b>
+                  </button>
+                ) : (
+                  <div className="node-sensor-btn">
+                    <span className="kit-row-main">
+                      <span className="kit-row-title">{sensorName(e)}</span>
+                      <span className="kit-row-sub">{subParts.join(" · ")}</span>
+                    </span>
+                    <b className="tabular">{sensorValue(e)}</b>
+                  </div>
+                )}
+                {unverifiedBinary && (
+                  <button
+                    type="button"
+                    className="node-sensor-chip"
+                    onClick={() => setSheet("verify")}
+                    title="Run WS-VER-01b trigger check"
+                  >
+                    Unverified
+                  </button>
+                )}
+                {isCalibratable(e) && n.status !== "removed" && (
+                  <button type="button" className="button-outline node-cal-btn" onClick={() => setCalEntity(e)}>
+                    Calibrate
+                  </button>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </section>
+      <ChartSheet source={chart} sub={n.name ?? n.id} onClose={() => setChart(null)} />
+
       {n.power === "battery" && n.status !== "removed" && (
         <section aria-label={N.wakeEvery} className="stack-tight">
           <h2 className="settings-group-title">{N.wakeEvery}</h2>
@@ -128,43 +324,28 @@ function NodeDetail({ n, tz }: { n: NodeView; tz: string; wide?: boolean }) {
         </section>
       )}
 
-      {n.risky && <p className="notice-warn">{N.risky}</p>}
-      {n.status !== "removed" && <AlertBanners nodeId={n.id} />}
+      {n.status !== "removed" && <NodeSettingsCard n={n} hasChem={hasChem} hasTds={hasTds} />}
 
-      <section aria-label={N.sensors} className="stack-tight">
-        <h2 className="settings-group-title">{N.sensors}</h2>
-        <div className="kit-card">
-          {n.entities
-            .filter((e) => !e.gone)
-            .map((e) =>
-              e.kind === "sensor" || e.kind === "binary_sensor" ? (
-                <button
-                  key={e.id}
-                  type="button"
-                  className="kit-row node-sensor"
-                  aria-label={strings.chart.open(sensorName(e))}
-                  onClick={() => setChart({ node_id: n.id, entity_id: e.id, label: sensorName(e), unit: e.unit })}
-                >
-                  <span className="kit-row-main">
-                    <span className="kit-row-title">{sensorName(e)}</span>
-                    <span className="kit-row-sub">{e.bound ? dayRange(e) : N.notBound}</span>
-                  </span>
-                  <b className="tabular">{sensorValue(e)}</b>
-                  <Icon name="forward" size={16} className="kit-row-chevron" />
-                </button>
-              ) : (
-                <div key={e.id} className="kit-row node-sensor">
-                  <span className="kit-row-main">
-                    <span className="kit-row-title">{sensorName(e)}</span>
-                    <span className="kit-row-sub">{e.bound ? dayRange(e) : N.notBound}</span>
-                  </span>
-                  <b className="tabular">{sensorValue(e)}</b>
-                </div>
-              ),
-            )}
-        </div>
-      </section>
-      <ChartSheet source={chart} sub={n.name ?? n.id} onClose={() => setChart(null)} />
+      {n.calibrations && n.calibrations.length > 0 && (
+        <details className="kit-card node-cal-details">
+          <summary className="kit-row">
+            <span className="kit-row-main kit-row-title">Calibrations ({n.calibrations.length})</span>
+            <Icon name="forward" size={16} className="kit-row-chevron" />
+          </summary>
+          <div className="node-events">
+            {n.calibrations.map((c) => (
+              <div key={c.id} className="node-event">
+                <span className="muted tabular">{new Date(c.time).toLocaleDateString()}</span>
+                <span>
+                  <b>{c.entity_id}</b> · {c.points.length} pts
+                  {c.slope_pct !== null && ` · ${c.slope_pct.toFixed(1)}%`}
+                  {c.k_factor !== null && ` · K ${c.k_factor.toFixed(2)}`}
+                </span>
+              </div>
+            ))}
+          </div>
+        </details>
+      )}
 
       {n.events.length > 0 && (
         <section aria-label={N.recent} className="stack-tight">
@@ -184,17 +365,22 @@ function NodeDetail({ n, tz }: { n: NodeView; tz: string; wide?: boolean }) {
 
       {n.status !== "removed" && (
         <div className="kit-card">
+          {n.status === "waiting" ? (
+            <button type="button" className="kit-row" onClick={() => setSheet("adopt")}>
+              <span className="kit-row-main kit-row-title">Set up node</span>
+              <Icon name="forward" size={16} className="kit-row-chevron" />
+            </button>
+          ) : (
+            <button type="button" className="kit-row" onClick={() => setSheet("bindings")}>
+              <span className="kit-row-main kit-row-title">Edit bindings</span>
+              <Icon name="forward" size={16} className="kit-row-chevron" />
+            </button>
+          )}
           <button type="button" className="kit-row" onClick={() => setSheet("rename")}>
             <span className="kit-row-main kit-row-title">{N.rename}</span>
             <Icon name="forward" size={16} className="kit-row-chevron" />
           </button>
-          {!n.risky && (
-            <button type="button" className="kit-row" onClick={() => setSheet("attach")}>
-              <span className="kit-row-main kit-row-title">{n.system ? N.move : N.attach}</span>
-              <Icon name="forward" size={16} className="kit-row-chevron" />
-            </button>
-          )}
-          {n.system && (
+          {n.status === "attached" && (
             <button
               type="button"
               className="kit-row"
@@ -220,11 +406,171 @@ function NodeDetail({ n, tz }: { n: NodeView; tz: string; wide?: boolean }) {
       )}
       {(n.fw || n.hw) && <p className="muted small">{N.firmware(n.fw, n.hw)}</p>}
 
-      {sheet === "attach" && <AttachSheet node={n} onClose={() => setSheet(null)} />}
+      {sheet === "adopt" && <AdoptSheet node={n} onClose={() => setSheet(null)} />}
+      {sheet === "bindings" && <BindingsSheet node={n} onClose={() => setSheet(null)} />}
+      {sheet === "verify" && <VerifySheet node={n} onClose={() => setSheet(null)} />}
+      {calEntity && <CalibrateSheet node={n} entity={calEntity} onClose={() => setCalEntity(null)} />}
       {sheet === "rename" && <RenameSheet n={n} onClose={() => setSheet(null)} />}
       {sheet === "remove" && <RemoveSheet n={n} onClose={() => setSheet(null)} />}
       {sheet === "password" && <AddNodeSheet node={n} onClose={() => setSheet(null)} />}
     </>
+  );
+}
+
+function NodeSettingsCard({ n, hasChem, hasTds }: { n: NodeView; hasChem: boolean; hasTds: boolean }) {
+  const update = useUpdateNode(n.id);
+  const testLight = useTestLight(n.id);
+  const toast = useToast();
+  const cfg: NodeLightConfig = n.light_config ?? {};
+  const lightEnabled = cfg.enabled ?? true;
+  const quietMode: QuietMode = cfg.quiet_mode ?? "inherit";
+  const [customFrom, setCustomFrom] = useState(cfg.quiet_from ?? "22:00");
+  const [customTo, setCustomTo] = useState(cfg.quiet_to ?? "07:00");
+
+  const saveLight = (patch: Partial<NodeLightConfig>) => {
+    update.mutate({ light_config: { ...cfg, ...patch } }, { onError: (err) => toast.show(errorText(err)) });
+  };
+
+  return (
+    <section aria-label="Node settings" className="stack-tight">
+      <h2 className="settings-group-title">Node settings</h2>
+      <div className="kit-card node-settings-card">
+        {hasChem && (
+          <div className="node-setting-block">
+            <span className="kit-row-title">Chemistry interval</span>
+            <div className="chip-row">
+              {CHEM_PRESETS_S.map((s) => (
+                <button
+                  key={s}
+                  type="button"
+                  className={`chip ${(n.chem_s ?? CHEM_DEFAULT_S) === s ? "chip-on" : ""}`}
+                  disabled={update.isPending}
+                  onClick={() => update.mutate({ chem_s: s }, { onError: (err) => toast.show(errorText(err)) })}
+                >
+                  {s < 60 ? `${s} s` : `${s / 60} min`}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {hasTds && (
+          <div className="node-setting-block">
+            <span className="kit-row-title">TDS factor</span>
+            <div className="chip-row">
+              <button
+                type="button"
+                className={`chip ${n.tds_factor === null || n.tds_factor === undefined ? "chip-on" : ""}`}
+                disabled={update.isPending}
+                onClick={() => update.mutate({ tds_factor: null }, { onError: (err) => toast.show(errorText(err)) })}
+              >
+                Global
+              </button>
+              {TDS_FACTOR_PRESETS.map((f) => (
+                <button
+                  key={f}
+                  type="button"
+                  className={`chip ${n.tds_factor === f ? "chip-on" : ""}`}
+                  disabled={update.isPending}
+                  onClick={() => update.mutate({ tds_factor: f }, { onError: (err) => toast.show(errorText(err)) })}
+                >
+                  {f}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        <div className="node-setting-row">
+          <span className="kit-row-main">
+            <span className="kit-row-title">Status light</span>
+            <span className="kit-row-sub">Critical safety alerts always override</span>
+          </span>
+          <Switch on={lightEnabled} onChange={(enabled) => saveLight({ enabled })} label="Status light" />
+        </div>
+
+        <div className="node-setting-block">
+          <span className="kit-row-title">Quiet hours</span>
+          <div className="chip-row">
+            {(["inherit", "off", "custom"] as const).map((m) => (
+              <button
+                key={m}
+                type="button"
+                className={`chip ${quietMode === m ? "chip-on" : ""}`}
+                disabled={update.isPending}
+                onClick={() =>
+                  saveLight({
+                    quiet_mode: m,
+                    ...(m === "custom" && { quiet_from: customFrom, quiet_to: customTo }),
+                  })
+                }
+              >
+                {m === "inherit" ? "Global" : m === "off" ? "Off" : "Custom"}
+              </button>
+            ))}
+          </div>
+          {quietMode === "custom" && (
+            <div className="node-custom">
+              <label className="field">
+                <span className="field-label">From</span>
+                <input
+                  type="time"
+                  className="field-input"
+                  value={customFrom}
+                  onChange={(e) => {
+                    setCustomFrom(e.target.value);
+                    if (/^\d\d:\d\d$/.test(e.target.value)) {
+                      saveLight({ quiet_mode: "custom", quiet_from: e.target.value, quiet_to: customTo });
+                    }
+                  }}
+                />
+              </label>
+              <label className="field">
+                <span className="field-label">To</span>
+                <input
+                  type="time"
+                  className="field-input"
+                  value={customTo}
+                  onChange={(e) => {
+                    setCustomTo(e.target.value);
+                    if (/^\d\d:\d\d$/.test(e.target.value)) {
+                      saveLight({ quiet_mode: "custom", quiet_from: customFrom, quiet_to: e.target.value });
+                    }
+                  }}
+                />
+              </label>
+            </div>
+          )}
+        </div>
+
+        {n.liveness === "online" && (
+          <div className="node-setting-block">
+            <span className="kit-row-title">Test light</span>
+            <div className="chip-row">
+              {(["ok", "attention", "warn", "critical"] as const).map((st) => (
+                <button
+                  key={st}
+                  type="button"
+                  className="button-outline node-test-light-btn"
+                  disabled={testLight.isPending}
+                  onClick={() =>
+                    testLight.mutate(
+                      { state: st, seconds: 5 },
+                      {
+                        onSuccess: () => toast.show(`Showing ${LIGHT_LABELS[st]} light for 5 s`),
+                        onError: (err) => toast.show(errorText(err)),
+                      },
+                    )
+                  }
+                >
+                  {LIGHT_LABELS[st]}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+    </section>
   );
 }
 

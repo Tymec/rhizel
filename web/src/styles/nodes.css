@@ -786,3 +786,173 @@
   grid-template-columns: 1fr 1fr;
   gap: 12px;
 }
+
+/* ---- M5b: adoption, bindings, calibration, status lights ---- */
+.node-blink-btn {
+  width: auto;
+  flex: none;
+  min-height: 36px;
+  padding: 0 14px;
+}
+.node-status-pills {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.node-light-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+}
+.node-color-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  flex: none;
+}
+.node-color-dot[data-off="true"] {
+  border-style: dashed;
+}
+.node-unbound-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.node-unbound-bar .button-soft {
+  width: auto;
+  flex: none;
+  min-height: 34px;
+  padding: 0 12px;
+}
+.node-sensor-wrap {
+  gap: 8px;
+}
+.node-sensor-btn {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 1;
+  min-width: 0;
+  background: none;
+  border: 0;
+  padding: 0;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.node-sensor-chip {
+  flex: none;
+  padding: 3px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--warn);
+  background: var(--warn-bg);
+  color: var(--warn);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.node-cal-btn {
+  width: auto;
+  flex: none;
+  min-height: 32px;
+  padding: 0 10px;
+  font-size: 13px;
+}
+.node-settings-card {
+  padding: 14px 16px;
+  display: grid;
+  gap: 16px;
+}
+.node-setting-block {
+  display: grid;
+  gap: 8px;
+}
+.node-setting-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.node-test-light-btn {
+  width: auto;
+  min-height: 34px;
+  padding: 0 12px;
+  font-size: 13px;
+}
+.node-binding-row {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.node-binding-select {
+  width: auto;
+  min-width: 170px;
+  flex: 0 1 220px;
+}
+.node-cal-details summary {
+  list-style: none;
+  cursor: pointer;
+}
+.node-cal-details summary::-webkit-details-marker {
+  display: none;
+}
+.cal-live-card {
+  padding: 16px;
+  display: grid;
+  gap: 8px;
+}
+.cal-live-val {
+  font-size: 24px;
+  font-weight: 700;
+}
+.cal-bar {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--line);
+  overflow: hidden;
+}
+.cal-bar-fill {
+  height: 100%;
+  background: var(--warn);
+  transition: width 0.25s ease;
+}
+.cal-bar-fill[data-stable="true"] {
+  background: var(--accent);
+}
+.node-color-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 4px 0;
+}
+.node-color-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+}
+.node-swatch-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.node-swatch {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 2px solid var(--line);
+  cursor: pointer;
+  padding: 0;
+}
+.node-swatch[data-off="true"] {
+  border-style: dashed;
+}
+.node-swatch[data-selected="true"] {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}

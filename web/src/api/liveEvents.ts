@@ -18,6 +18,16 @@ const setLive = (v: boolean) => {
 /** For `refetchInterval`: poll every 5 s only while the stream is down (design §5). */
 export const liveFallback = (): number | false => (live ? false : POLL_MS);
 
+type LiveListener = (e: LiveEvent) => void;
+const liveListeners = new Set<LiveListener>();
+/** Subscribe directly to live SSE events (e.g. calibration_sample stream, WS-VER-01b trigger watch). */
+export function subscribeLive(fn: LiveListener): () => void {
+  liveListeners.add(fn);
+  return () => {
+    liveListeners.delete(fn);
+  };
+}
+
 /**
  * One EventSource on GET /api/events for the whole app. Each event invalidates the queries that show it, batched
  * to once a second; while it's down, pages poll as before.
@@ -91,6 +101,7 @@ export class LiveConnection {
   }
 
   private handle(e: LiveEvent): void {
+    for (const fn of liveListeners) fn(e);
     switch (e.type) {
       case "sample":
         for (const id of e.system_ids) {

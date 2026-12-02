@@ -1,5 +1,6 @@
 import type { CareKind, CareStatus } from "@rhizel/shared";
 import { type ReactNode, useRef, useState } from "react";
+import { useNavigate } from "react-router";
 import { type Scope, useCareStatus, useLogCare, useLogReading, useUndoCare } from "../../api/careQueries";
 import { usePlants } from "../../api/queries";
 import { isQueued } from "../../offline/queue";
@@ -23,6 +24,7 @@ export function useCareLogger(): { log: (t: Target) => void; sheet: ReactNode } 
   const logReading = useLogReading();
   const undo = useUndoCare();
   const toast = useToast();
+  const navigate = useNavigate();
   const [open, setOpen] = useState<Target | null>(null);
   const openUsage = useOpenUsage();
   const offersUsage = useOffersUsage();
@@ -34,7 +36,20 @@ export function useCareLogger(): { log: (t: Target) => void; sheet: ReactNode } 
     const base = { scope_type: t.scope.type, scope_id: t.scope.id };
     if (t.kind === "reading") {
       const r = await logReading.mutateAsync({ ...base, ...v.reading });
-      toast.show(label, () => undo(isQueued(r) ? r : { reading_entry_id: r.entry_id }));
+      if (!isQueued(r) && r.pen_mismatch?.length) {
+        const h = r.pen_mismatch[0]!;
+        const metricLabel = h.metric === "ph" ? "pH" : "EC";
+        toast.show(
+          `Pen and node disagree on ${metricLabel} (${h.hand_value} vs ${h.node_value}) — consider calibrating`,
+          () => undo({ reading_entry_id: r.entry_id }),
+          {
+            label: "Calibrate",
+            run: () => navigate(`/nodes/${encodeURIComponent(h.node_id)}?calibrate=${encodeURIComponent(h.entity_id)}`),
+          },
+        );
+      } else {
+        toast.show(label, () => undo(isQueued(r) ? r : { reading_entry_id: r.entry_id }));
+      }
     } else {
       const m = await logCare.mutateAsync({
         ...base,

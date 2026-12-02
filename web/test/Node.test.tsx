@@ -110,13 +110,13 @@ describe("node page", () => {
     await waitFor(() => expect(calls.some((c) => c.path.endsWith("/bad/clear"))).toBe(true));
   });
 
-  it("attach: systems without water are greyed for a unit node; attaching sends the system and name", async () => {
+  it("adopt wizard: names node, quick-fills bindings from system and posts /adopt", async () => {
     const view = {
       ...potView,
       ...waiting,
       power: "usb" as const,
       report_s: null,
-      entities: [{ ...potView.entities[0]!, id: "ph", class: "ph", unit: null }],
+      entities: [{ ...potView.entities[0]!, id: "ph", class: "ph", unit: null, bound: false }],
       config: null,
       bad: { count: 0, last: null },
       events: [],
@@ -124,32 +124,123 @@ describe("node page", () => {
     const calls = mockApi({
       [`GET /api/nodes/${waiting.id}`]: view,
       "GET /api/systems": systems,
-      [`POST /api/nodes/${waiting.id}/attach`]: { ...view, status: "attached" },
+      "GET /api/racks": [],
+      "GET /api/notify": { push_ready: true, targets: [], push: { public_key: "", devices: [] } },
+      [`POST /api/nodes/${waiting.id}/adopt`]: { ...view, status: "attached" },
       "GET /api/settings": { timezone: "UTC" },
     });
     open(waiting.id);
-    await userEvent.click(await screen.findByRole("button", { name: N.attach }));
+    await userEvent.click(await screen.findByRole("button", { name: "Set up node" }));
     const sheet = await screen.findByRole("dialog");
-    expect(within(sheet).getByRole("radio", { name: /Monstera/ })).toBeDisabled();
-    await userEvent.click(within(sheet).getByRole("radio", { name: /Pepper bucket/ }));
-    await userEvent.type(within(sheet).getByRole("textbox", { name: N.name }), "Bucket node");
-    await userEvent.click(within(sheet).getByRole("button", { name: N.attachConfirm }));
+    await userEvent.type(within(sheet).getByRole("textbox", { name: /Node name/ }), "Bucket node");
+    await userEvent.click(within(sheet).getByRole("button", { name: "Next: Bind sensors" }));
+    await userEvent.selectOptions(within(sheet).getByLabelText("Quick-fill all sensors from system"), systems[0]!.id);
+    await userEvent.click(within(sheet).getByRole("button", { name: "Finish setup" }));
     await waitFor(() =>
-      expect(calls.find((c) => c.path.endsWith("/attach"))?.body).toEqual({
-        system_id: systems[0]!.id,
+      expect(calls.find((c) => c.path.endsWith("/adopt"))?.body).toEqual({
         name: "Bucket node",
+        rack_id: null,
+        bindings: [{ entity_id: "ph", target_type: "reservoir", target_id: "r1", role: "ph" }],
       }),
     );
   });
 
-  it("a node with a leak sensor can't be attached here", async () => {
+  it("adopt wizard blocks binding a leak sensor until Urgent notifications are tested (WS-ALR-05)", async () => {
+    const view = {
+      ...potView,
+      ...waiting,
+      risky: true,
+      power: "usb" as const,
+      report_s: null,
+      entities: [{ ...potView.entities[0]!, id: "leak_base", kind: "binary_sensor", class: "leak", bound: false }],
+      config: null,
+      bad: { count: 0, last: null },
+      events: [],
+    };
     mockApi({
-      [`GET /api/nodes/${potView.id}`]: { ...potView, risky: true, status: "waiting", system: null },
+      [`GET /api/nodes/${waiting.id}`]: view,
+      "GET /api/systems": systems,
+      "GET /api/racks": [],
+      "GET /api/notify": { push_ready: false, targets: [], push: { public_key: "", devices: [] } },
+      "GET /api/settings": { timezone: "UTC" },
+    });
+    open(waiting.id);
+    await userEvent.click(await screen.findByRole("button", { name: "Set up node" }));
+    const sheet = await screen.findByRole("dialog");
+    await userEvent.type(within(sheet).getByRole("textbox", { name: /Node name/ }), "Rack leak");
+    await userEvent.click(within(sheet).getByRole("button", { name: "Next: Bind sensors" }));
+    await userEvent.selectOptions(within(sheet).getByLabelText("Quick-fill all sensors from system"), systems[0]!.id);
+    expect(await within(sheet).findByText(/WS-ALR-05/)).toBeInTheDocument();
+    expect(within(sheet).getByRole("button", { name: /Save & test sensors/ })).toBeDisabled();
+  });
+
+  it("calibrates a pH probe through start, 2-point capture and commit", async () => {
+    const view = {
+      ...potView,
+      power: "usb" as const,
+      liveness: "online" as const,
+      entities: [{ ...potView.entities[0]!, id: "ph", class: "ph", unit: null, bound: true }],
+    };
+    const calls = mockApi({
+      [`GET /api/nodes/${potView.id}`]: view,
+      "GET /api/settings": { timezone: "UTC" },
+      [`POST /api/nodes/${potView.id}/calibrate`]: {
+        step: "commit",
+        data: {},
+        calibration: {
+          id: "c1",
+          node_id: potView.id,
+          entity_id: "ph",
+          time: "2026-12-02T12:00:00Z",
+          points: [],
+          slope_pct: 97.4,
+          offset_mv: -1.8,
+          k_factor: null,
+        },
+      },
+    });
+    open();
+    await userEvent.click(await screen.findByRole("button", { name: "Calibrate" }));
+    const sheet = await screen.findByRole("dialog");
+    await userEvent.click(within(sheet).getByRole("button", { name: "Start calibration" }));
+    await userEvent.click(await within(sheet).findByRole("button", { name: "Capture 7" }));
+    await userEvent.click(await within(sheet).findByRole("button", { name: "Capture 4.01" }));
+    await userEvent.click(within(sheet).getByRole("button", { name: "Save to node" }));
+    expect(await within(sheet).findByText(/97\.4 %/)).toBeInTheDocument();
+    const steps = calls.filter((c) => c.path.endsWith("/calibrate")).map((c) => (c.body as { step: string }).step);
+    expect(steps).toEqual(["start", "capture", "capture", "commit"]);
+  });
+
+  it("updates chemistry interval, TDS factor, status light and triggers Blink", async () => {
+    const view = {
+      ...potView,
+      power: "usb" as const,
+      liveness: "online" as const,
+      entities: [
+        { ...potView.entities[0]!, id: "ph", class: "ph", unit: null, bound: true },
+        { ...potView.entities[0]!, id: "ec", class: "ec", unit: "mS/cm", bound: true },
+      ],
+    };
+    const calls = mockApi({
+      [`GET /api/nodes/${potView.id}`]: view,
+      [`PATCH /api/nodes/${potView.id}`]: view,
+      [`POST /api/nodes/${potView.id}/identify`]: { ok: true },
+      [`POST /api/nodes/${potView.id}/test-light`]: { ok: true, state: "warn", color: "#f59e0b" },
       "GET /api/settings": { timezone: "UTC" },
     });
     open();
-    expect(await screen.findByText(N.risky)).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: N.attach })).toBeNull();
+    await userEvent.click(await screen.findByRole("button", { name: "Blink" }));
+    await userEvent.click(await screen.findByRole("button", { name: "5 min" }));
+    await userEvent.click(await screen.findByRole("button", { name: "0.7" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Warning" }));
+    await waitFor(() => {
+      expect(calls.some((c) => c.path.endsWith("/identify"))).toBe(true);
+      expect(calls.some((c) => c.path.endsWith("/test-light"))).toBe(true);
+      expect(calls.some((c) => c.method === "PATCH" && (c.body as { chem_s?: number }).chem_s === 300)).toBe(true);
+      expect(calls.some((c) => c.method === "PATCH" && (c.body as { tds_factor?: number }).tds_factor === 0.7)).toBe(
+        true,
+      );
+    });
   });
 
   it("remove asks first, then goes back to the list", async () => {
