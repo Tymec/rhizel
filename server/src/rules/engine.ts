@@ -16,7 +16,12 @@ import type { Db, Executor } from "../db/client.js";
 import { alert, entity, node, reservoir, task } from "../db/schema.js";
 import type { EventBus } from "../events/bus.js";
 import type { SampleRow } from "../ingest/writer.js";
-import { createSafetyEvalState, evaluateSafety, type SafetyEvalState } from "../safety/rules.js";
+import {
+  BUS_DISAGREEMENT_GRACE_MS,
+  createSafetyEvalState,
+  evaluateSafety,
+  type SafetyEvalState,
+} from "../safety/rules.js";
 import { type AlertChange, type AlertRow, alertView, scopeInfo, syncAlert } from "./alerts.js";
 import { Clocks } from "./clock.js";
 import { checkHealth, type HealthState } from "./health.js";
@@ -88,6 +93,11 @@ export class RulesEngine {
   readonly health: HealthState;
   /** Propagation grace timers for WS-BUS-03 bus disagreement. */
   readonly safety: SafetyEvalState;
+  /**
+   * Checks the bus again when a disagreement's grace runs out: nodes publish `safety` only on a change, so without it
+   * a disagreement that simply stays would wait for the next minute sweep to open its alert.
+   */
+  private disagreeTimer: NodeJS.Timeout | null = null;
 
   constructor(private readonly deps: EngineDeps) {
     this.health = { startedAt: this.now(), brokerUpSince: null, brokerDownSince: null };
@@ -101,11 +111,7 @@ export class RulesEngine {
   start(): void {
     this.off = this.deps.bus.on((e) => {
       if (e.type === "sample") this.queue(`sample:${e.row.nodeId}:${e.row.entityId}`, () => this.onSample(e.row));
-      if (e.type === "safety") {
-        this.queue(`safety:${e.nodeId}`, async () => {
-          for (const r of await evaluateSafety(this.deps.db, this.safety, e.at)) await this.changed(r.alert, r.change);
-        });
-      }
+      if (e.type === "safety") this.queue(`safety:${e.nodeId}`, () => this.checkSafety(e.at));
       if (e.type === "broker") {
         if (e.up) {
           this.health.brokerUpSince ??= e.at;
@@ -121,6 +127,29 @@ export class RulesEngine {
   stop(): void {
     this.off?.();
     this.off = null;
+    if (this.disagreeTimer) clearTimeout(this.disagreeTimer);
+    this.disagreeTimer = null;
+  }
+
+  private async checkSafety(at: Date, opts: { includeSweepChecks?: boolean } = {}): Promise<void> {
+    for (const r of await evaluateSafety(this.deps.db, this.safety, at, opts)) await this.changed(r.alert, r.change);
+    this.armDisagreeTimer(at);
+  }
+
+  private armDisagreeTimer(at: Date): void {
+    if (this.disagreeTimer || !this.off) return;
+    const due = [...this.safety.disagreeSince.values()]
+      .map((first) => first + BUS_DISAGREEMENT_GRACE_MS - at.getTime())
+      .filter((ms) => ms > 0);
+    if (due.length === 0) return;
+    this.disagreeTimer = setTimeout(
+      () => {
+        this.disagreeTimer = null;
+        void this.queue("safety:grace", () => this.checkSafety(this.now()));
+      },
+      Math.min(...due) + 50,
+    );
+    this.disagreeTimer.unref?.();
   }
 
   /** Resolves once everything queued so far has been handled (tests, shutdown). */
@@ -393,10 +422,7 @@ export class RulesEngine {
     await this.queue("sweep:health", async () => {
       for (const r of await checkHealth(this.deps.db, this.health, now)) await this.changed(r.alert, r.change);
     });
-    await this.queue("sweep:safety", async () => {
-      for (const r of await evaluateSafety(this.deps.db, this.safety, now, { includeSweepChecks: true }))
-        await this.changed(r.alert, r.change);
-    });
+    await this.queue("sweep:safety", () => this.checkSafety(now, { includeSweepChecks: true }));
     this.clocks.prune(now);
     for (const [k, c] of this.conditions) if (now.getTime() - c.at.getTime() > 86_400_000) this.conditions.delete(k);
   }

@@ -130,6 +130,26 @@ async function evalAll(
     return isFloorSentinel({ id: entityId, role: ent?.binding_role, meta: ent?.meta });
   };
 
+  // A leak that's already critical stays critical: putting its tray in maintenance afterwards (a latched trip, or a
+  // wet-on-exit one, WS-MNT-04) never turns an alarm into a warning. Only a drip that starts during maintenance is one.
+  const criticalLeaks = new Set(
+    (
+      await db
+        .select({ scopeId: alert.scopeId, metric: alert.metric })
+        .from(alert)
+        .where(
+          and(
+            isNull(alert.closedAt),
+            eq(alert.scopeType, "node"),
+            eq(alert.kind, "leak"),
+            eq(alert.severity, "critical"),
+          ),
+        )
+    ).map((r) => `${r.scopeId}:${r.metric}`),
+  );
+  const mutedInMaint = (nodeId: string, src: string, scopes: ReadonlySet<string>) =>
+    scopes.has(src) && !isFloor(nodeId, src) && !criticalLeaks.has(`${nodeId}:${src}`);
+
   // Pre-compute per-rack maintenance-only trip status (WS-MNT-02 / WS-ALR-01).
   // When a rack's bus master has active sources and ALL non-bus sources are muted in maintenance (none is floor),
   // and no member on that rack has an unmuted local leak source, member BUS_LOST does not open critical bus_tripped.
@@ -150,7 +170,7 @@ async function evalAll(
     );
     const nonBusMasterSources = (master.safety.sources ?? []).filter((s) => s !== "bus" && s !== "self_check");
     if (nonBusMasterSources.length === 0) continue;
-    const allMasterInMaint = nonBusMasterSources.every((s) => !isFloor(master.id, s) && activeMaint.has(s));
+    const allMasterInMaint = nonBusMasterSources.every((s) => mutedInMaint(master.id, s, activeMaint));
     const anyMemberLocalLeak = rNodes.some((n) => {
       if (n.id === master.id || !n.safety) return false;
       const memberSources = (n.safety.sources ?? []).filter((s) => s !== "bus" && s !== "self_check");
@@ -186,7 +206,7 @@ async function evalAll(
             { state: s.state, source: src },
           );
         } else {
-          const inMaint = maintScopes.has(src);
+          const inMaint = mutedInMaint(n.id, src, maintScopes);
           const severity: AlertSeverity = inMaint ? "warning" : "critical";
           setWant(
             { scopeType: "node", scopeId: n.id, kind: "leak", metric: src },

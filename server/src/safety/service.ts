@@ -33,6 +33,7 @@ import { record } from "../activity/record.js";
 import type { Config } from "../config.js";
 import type { Db, Executor } from "../db/client.js";
 import {
+  alert,
   binding,
   commissioning,
   entity,
@@ -54,6 +55,7 @@ import { nodeRef } from "../nodes/service.js";
 import { notifyAlert } from "../notify/alerts.js";
 import { alertView, syncAlert } from "../rules/alerts.js";
 import { logSafetyMaintenanceCare } from "./careLog.js";
+import { BUS_DISAGREEMENT_GRACE_MS } from "./rules.js";
 
 const DAY_MS = 86_400_000;
 const SAFETY_EVENT_TYPES = [
@@ -119,14 +121,19 @@ function worstOverallState(
 /** Aggregated rack-wide safety overview (`GET /api/safety`, M5c §3.3). */
 export async function getSafetyOverview(db: Executor, config: Config, now = new Date()): Promise<SafetyOverview> {
   const nowMs = now.getTime();
-  const [pushReady, rackRows, locRows, nodeRows, sysRows, commRows] = await Promise.all([
+  const [pushReady, rackRows, locRows, nodeRows, sysRows, commRows, disagreeAlerts] = await Promise.all([
     isPushReady(db, config),
     db.select().from(rack).orderBy(rack.name),
     db.select().from(location),
     db.select().from(node).where(ne(node.status, "removed")).orderBy(node.createdAt),
     db.select().from(system).where(ne(system.status, "retired")).orderBy(system.name),
     db.select().from(commissioning),
+    db
+      .select({ scopeId: alert.scopeId })
+      .from(alert)
+      .where(and(isNull(alert.closedAt), eq(alert.scopeType, "rack"), eq(alert.kind, "bus_disagreement"))),
   ]);
+  const disagreeAlertRacks = new Set(disagreeAlerts.map((a) => a.scopeId));
 
   const locName = new Map(locRows.map((l) => [l.id, l.name]));
   const rackMap = new Map(rackRows.map((r) => [r.id, r]));
@@ -341,7 +348,13 @@ export async function getSafetyOverview(db: Executor, config: Config, now = new 
         (n.bus_role === "master" || n.bus_role === "member") &&
         (n.bus === "ok" || n.bus === "tripped"),
     );
-    const busDisagreement = busNodes.some((n) => n.bus === "ok") && busNodes.some((n) => n.bus === "tripped");
+    // Nodes on one bus publish one after the other, so a trip shows as a disagreement for a moment. Like its alert
+    // (WS-BUS-03), it counts once it has lasted the grace with nothing new from them, or its alert is open.
+    const lastSafetyMs = Math.max(0, ...busNodes.map((n) => (n.safety_at ? Date.parse(n.safety_at) : 0)));
+    const busDisagreement =
+      busNodes.some((n) => n.bus === "ok") &&
+      busNodes.some((n) => n.bus === "tripped") &&
+      (disagreeAlertRacks.has(rk.id) || nowMs - lastSafetyMs >= BUS_DISAGREEMENT_GRACE_MS);
     const bus: SafetyRackView["bus"] = busDisagreement
       ? "disagreement"
       : busNodes.some((n) => n.bus === "tripped")

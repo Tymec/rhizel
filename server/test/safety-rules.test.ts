@@ -193,6 +193,63 @@ describe("M5c safety rules, ingest, rack_peers, care handoff & lights", () => {
     expect(open3.filter((x) => x.kind === "leak" || x.kind === "floor_leak")).toHaveLength(0);
   });
 
+  it("keeps a critical tray leak critical when its tray goes into maintenance afterwards (WS-MNT-02)", async () => {
+    const now = new Date("2026-12-02T12:30:00Z");
+    const sec = Math.floor(now.getTime() / 1000);
+    const evalState = createSafetyEvalState();
+    const leakOpen = async () =>
+      (await t.db.select().from(alert).where(isNull(alert.closedAt))).find(
+        (x) => x.kind === "leak" && x.metric === "leak_tray_1",
+      );
+
+    // A real trip: tray 1 wet with no maintenance -> critical, member lost the bus.
+    await sendIngest(
+      `rhizel/${RACK_NODE}/safety`,
+      { state: "TRIPPED", since: sec, sources: ["leak_tray_1"], bus: "tripped", bus_role: "master", maintenance: [] },
+      now,
+    );
+    await sendIngest(
+      `rhizel/${CIRC_NODE}/safety`,
+      { state: "BUS_LOST", since: sec, sources: [], bus: "tripped", bus_role: "member" },
+      now,
+    );
+    await evaluateSafety(t.db, evalState, now);
+    expect((await leakOpen())?.severity).toBe("critical");
+
+    // Maintenance started on that tray while it's still latched: the alarm must not drop to a warning, and the
+    // member's lost bus is still a critical bus trip.
+    await sendIngest(
+      `rhizel/${RACK_NODE}/safety`,
+      {
+        state: "TRIPPED",
+        since: sec,
+        sources: ["leak_tray_1"],
+        bus: "tripped",
+        bus_role: "master",
+        maintenance: [{ scope: "leak_tray_1", until: sec + 1800, by: "ui" }],
+      },
+      now,
+    );
+    await evaluateSafety(t.db, evalState, new Date(now.getTime() + 1000));
+    expect((await leakOpen())?.severity).toBe("critical");
+    const open = await t.db.select().from(alert).where(isNull(alert.closedAt));
+    expect(open.some((x) => x.kind === "bus_tripped" && x.scopeId === CIRC_NODE)).toBe(true);
+
+    // Acked and dry: everything closes.
+    await sendIngest(
+      `rhizel/${RACK_NODE}/safety`,
+      { state: "ARMED", since: sec, sources: [], bus: "ok", bus_role: "master", maintenance: [] },
+      now,
+    );
+    await sendIngest(
+      `rhizel/${CIRC_NODE}/safety`,
+      { state: "ARMED", since: sec, sources: [], bus: "ok", bus_role: "member" },
+      now,
+    );
+    await evaluateSafety(t.db, evalState, new Date(now.getTime() + 2000));
+    expect(await leakOpen()).toBeUndefined();
+  });
+
   it("opens bus_disagreement after 10 s grace and closes when aligned (WS-BUS-03)", async () => {
     const t0 = new Date("2026-12-02T13:00:00Z");
     const evalState = createSafetyEvalState();
@@ -232,6 +289,49 @@ describe("M5c safety rules, ingest, rack_peers, care handoff & lights", () => {
         .from(alert)
         .where(and(eq(alert.kind, "bus_disagreement"), isNull(alert.closedAt))),
     ).toHaveLength(0);
+  });
+
+  it("opens bus_disagreement when its grace runs out, without waiting for another message or the sweep", async () => {
+    t.app.rules.start();
+    try {
+      const t0 = new Date();
+      await sendIngest(
+        `rhizel/${RACK_NODE}/safety`,
+        { state: "TRIPPED", sources: ["leak_tray_1"], bus: "tripped", bus_role: "master" },
+        t0,
+      );
+      await sendIngest(
+        `rhizel/${CIRC_NODE}/safety`,
+        { state: "ARMED", sources: [], bus: "ok", bus_role: "member" },
+        t0,
+      );
+      await t.app.rules.idle();
+      const openDisagreement = async () =>
+        t.db
+          .select()
+          .from(alert)
+          .where(and(eq(alert.kind, "bus_disagreement"), isNull(alert.closedAt)));
+      const rackView = async () =>
+        (await a.ok("GET", "/api/safety")).racks.find((r: { id: string }) => r.id === rackId) as {
+          bus: string;
+          bus_disagreement: boolean;
+        };
+      expect(await openDisagreement()).toHaveLength(0);
+      // The Safety page doesn't call it a disagreement while the nodes may still be catching up either.
+      expect(await rackView()).toMatchObject({ bus: "tripped", bus_disagreement: false });
+      // Nothing else arrives: the alert still opens once the 10 s grace is over.
+      await new Promise((r) => setTimeout(r, 10_500));
+      await t.app.rules.idle();
+      expect(await openDisagreement()).toHaveLength(1);
+      expect(await rackView()).toMatchObject({ bus: "disagreement", bus_disagreement: true });
+
+      await sendIngest(`rhizel/${RACK_NODE}/safety`, { state: "ARMED", sources: [], bus: "ok", bus_role: "master" });
+      await t.app.rules.idle();
+      expect(await openDisagreement()).toHaveLength(0);
+    } finally {
+      t.app.rules.stop();
+      await t.app.rules.idle();
+    }
   });
 
   it("opens maintenance_expiring within 5 min (WS-MNT-03) and sensor_test_due after 35 d (WS-VER-02)", async () => {
