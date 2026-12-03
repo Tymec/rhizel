@@ -1,6 +1,6 @@
 # Nodes in the app, part 3: safety page, rack bus and monthly sensor test (M5c)
 
-> **Status:** Approved (for 0.5.0) · 2026-12-02 · Historical record: code and `docs/spec/` are the source of truth.
+> **Status:** Built (released in 0.5.0) · 2026-12-02 · Historical record: code and `docs/spec/` are the source of truth.
 > Built and tested on simulated rack and bus-member nodes.
 
 M5 ([roadmap](../spec/05-roadmap.md)) is split in three, all shipping together in **v0.5.0**:

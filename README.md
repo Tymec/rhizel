@@ -49,8 +49,8 @@ Because the setup lives inside a home, [**06-water-safety.md**](docs/spec/06-wat
 
 ## Roadmap
 
-- **Done:** the plant app, assistants and the activity log, versioning, backups and the offline queue, the seed stash, the node protocol (with simulated nodes), the wishlist, gear and costs, the UI polish (0.4.0), photos through the assistant (0.4.1), sensor charts, targets and alerts (0.4.2), node adoption, live calibration and status lights (M5b), and the safety page with maintenance mode and the monthly sensor test (M5c); M5b and M5c are unreleased.
-- **Next:** a last UI polish (→ **0.5.0**), pot nodes, the API with plugins and Home Assistant, a 3D view and a polish pass: that's **v0.9.0**. **v1.0.0** comes once real ESP32 nodes and the wired safety bus work.
+- **Done:** the plant app, assistants and the activity log, versioning, backups and the offline queue, the seed stash, the node protocol (with simulated nodes), the wishlist, gear and costs, the UI polish (0.4.0), photos through the assistant (0.4.1), sensor charts, targets and alerts (0.4.2), and node adoption, live calibration, status lights, the safety page, maintenance mode and the monthly sensor test (0.5.0).
+- **Next:** pot nodes, the API with plugins and Home Assistant, a 3D view and a polish pass: that's **v0.9.0**. **v1.0.0** comes once real ESP32 nodes and the wired safety bus work.
 - **Later:** water-moving addons (auto top-off, tower, NFT, RDWC, doser, drain/refill exchanger).
 
 Every milestone, its status and the open questions: [docs/spec/05-roadmap.md](docs/spec/05-roadmap.md).
@@ -135,6 +135,7 @@ Run `pnpm lint`, `pnpm -r typecheck`, and `pnpm -r test` before committing (serv
 - [Photos through the assistant](docs/design/2026-11-29-assistant-photos-design.md)
 - [Sensors: charts, alerts and sensor tasks (M5a)](docs/design/2026-11-28-m5a-sensors-design.md)
 - [Nodes: adoption, calibration and status lights (M5b)](docs/design/2026-12-02-m5b-nodes-design.md)
+- [Safety page, maintenance mode and the monthly sensor test (M5c)](docs/design/2026-12-02-m5c-safety-design.md)
 - [Landing page](docs/design/2026-12-03-landing-page-design.md)
 
 </details>

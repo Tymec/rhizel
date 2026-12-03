@@ -2,6 +2,14 @@
 
 ## Coming next
 
+- Node adoption wizard: blink a node's light to locate it, assign it to a rack, assign each sensor to a system, reservoir or rack, and run an optional live sensor-trigger check. Use "Assign sensors" on the node page to change this anytime.
+- Live calibration wizard for pH, EC and pot moisture probes with live stability feedback, calibration history, pen-check mismatch hints when a hand reading disagrees with a node, and probe/config-sync alerts.
+- Status lights and quiet hours: pick colours per alert state in Settings › Nodes, set global or per-node quiet hours (critical alerts always show), blink or test a node's light, and tune chemistry intervals and TDS factors.
+- Assistants can list node calibrations, blink or test a node's status light, assign a node's sensors (with confirmation), and change per-node intervals and status-light settings.
+- A Safety page: each rack's safety state and bus, leak alarms that repeat every 5 minutes until acknowledged, a 15-minute buzzer silence, and banners you can't dismiss during an emergency.
+- Timed maintenance mode for one tray or all of a rack's trays (up to 4 hours, with a warning before it ends), logged as care. Tray-check reminders pause while a tested leak probe covers the system.
+- A guided monthly sensor test that checks one probe at a time, keeps its history in exports and backups, and reminds you when a probe goes over 35 days untested.
+- Simulated rack nodes in Developer mode, and assistants can read the safety state and test history.
 - The Docker image now runs on `arm64` as well as `amd64`.
 - Changing the timezone or a node's settings no longer stalls the app for about half a second per node.
 - Tidier wording: sensors show names instead of internal ids, sentences no longer use long dashes, and alert titles say pH.
@@ -14,14 +22,6 @@
 - A sixth colour scheme, Heather, a muted dusty mauve with dark and light looks.
 - Layout tweaks: on a computer the plant page puts History right under Money so far, Add equipment and the photo viewer fit without scrolling, and a node page no longer repeats "Assign sensors" at the bottom; the colour scheme picker on a phone is three across (3 + 3), Today's tasks are one line each on screens 1280 px wide and up, and an empty tab no longer shows a "0 wishes · 0 ready" line.
 - A plant with harvests in fewer than 3 weeks no longer shows per week and best week, and its stage and day share one chip, and the Repotted chip is gone (History lists it).
-- Node adoption wizard: blink a node's light to locate it, assign it to a rack, assign each sensor to a system, reservoir or rack, and run an optional live sensor-trigger check (WS-VER-01b). Use "Assign sensors" on the node page to change this anytime.
-- Live calibration wizard for pH, EC and pot moisture probes with live stability feedback, calibration history, pen-check mismatch hints when a hand reading disagrees with a node, and probe/config-sync alerts.
-- Status lights and quiet hours: pick colours per alert state in Settings › Nodes, set global or per-node quiet hours (critical alerts always show), blink or test a node's light, and tune chemistry intervals and TDS factors.
-- Assistants can list node calibrations, blink or test a node's status light, assign a node's sensors (with confirmation), and change per-node intervals and status-light settings.
-- A Safety page: each rack's safety state and bus, leak alarms that repeat every 5 minutes until acknowledged, a 15-minute buzzer silence, and banners you can't dismiss during an emergency.
-- Timed maintenance mode for one tray or all of a rack's trays (up to 4 hours, with a warning before it ends), logged as care. Tray-check reminders pause while a tested leak probe covers the system.
-- A guided monthly sensor test that checks one probe at a time, keeps its history in exports and backups, and reminds you when a probe goes over 35 days untested.
-- Simulated rack nodes in Developer mode, and assistants can read the safety state and test history.
 
 ## 0.4.2 — 2026-12-01
 
