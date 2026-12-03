@@ -180,7 +180,7 @@ All changes live in a single forward-only Drizzle migration, safe on populated p
 ### 3.1 RPC Runner (`server/src/nodes/rpc.ts`)
 - `sendCommand(rt, nodeId, cmd, args, { timeoutMs = 30_000 })`: generates a short unique `req` (8 hex chars), registers an in-memory pending entry, publishes `{ req, cmd, args }` on `rhizel/<id>/cmd` (QoS 1, non-retained), and resolves when `rhizel/<id>/cmd/result` arrives with matching `req`.
 - Fails cleanly with typed errors (`node_offline`, `broker_disconnected`, `timeout`, or the node's `error` code).
-- Battery nodes: if `conn === "asleep"` (not currently `online`), `sendCommand` fails immediately with a clear `node_asleep` message ("Wake the node — hold its button 3 s or plug in USB").
+- Battery nodes: if `conn === "asleep"` (not currently `online`), `sendCommand` fails immediately with a clear `node_asleep` message ("Wake the node (hold its button 3 s or plug in USB), then try again.").
 
 ### 3.2 Adoption & Per-Entity Bindings (`server/src/nodes/adopt.ts`)
 - Replaces M2's simple `attach` (the old `/attach` endpoint stays as a thin alias or delegates to the new binding service so existing tests/clients don't break).

@@ -117,7 +117,7 @@ export function registerNodeTools(server: McpServer, { db, config, nodes }: McpD
     {
       title: "Attach node",
       description:
-        "Quick-attach a node to one system: its known sensors are assigned automatically (water sensors to its reservoir). Use update_node_bindings for assigning sensors one by one or rack sensors.",
+        "Quick-attach a node to one system: its known sensors are assigned automatically (water sensors to its reservoir). Use update_node_bindings to assign sensors one by one, or to a rack.",
       inputSchema: { node_id: NodeIdSchema, system_id: z.uuid(), name: z.string().trim().min(1).max(60).optional() },
       annotations: WRITE,
     },

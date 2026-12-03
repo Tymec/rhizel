@@ -493,6 +493,15 @@ describe("Plant page on wide screens", () => {
     expect(screen.getByText(strings.plant.perWeekCap)).toBeInTheDocument();
   });
 
+  it("the phone header has one stage and day chip, and no per week yet", async () => {
+    setWide(false);
+    api({ [`GET /api/plants/${pid}/harvests`]: withHarvests });
+    open();
+    expect(await screen.findByText(/ · day \d+$/i, { selector: ".chip-pill" })).toBeInTheDocument();
+    expect(screen.queryByText(strings.plant.perWeekCap)).not.toBeInTheDocument();
+    expect(screen.queryByText(strings.plant.bestWeekCap)).not.toBeInTheDocument();
+  });
+
   it("harvest bars cover 8 weeks", async () => {
     setWide(true);
     api({ [`GET /api/plants/${pid}/harvests`]: withHarvests });
