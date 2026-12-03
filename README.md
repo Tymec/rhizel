@@ -19,8 +19,10 @@ The web app is built and in daily use, and the MQTT node protocol runs end to en
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/preview-dark.svg" />
   <source media="(prefers-color-scheme: light)" srcset="docs/assets/preview-light.svg" />
-  <img alt="Drawing of Rhizel on a desktop and a phone: today's tasks, a lid map of a water culture system and a plant timeline" src="docs/assets/preview-dark.svg" width="100%" />
+  <img alt="Mock-up of Rhizel on a desktop and a phone: today's tasks, a lid map of a water culture system and a plant timeline" src="docs/assets/preview-dark.svg" width="100%" />
 </picture>
+
+<p align="center"><sub>Mock-up of the app, not a screenshot.</sub></p>
 
 ## What it does today
 

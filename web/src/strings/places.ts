@@ -109,6 +109,7 @@ export const places = {
     pot: "Net pot (mm)",
     margin: "Margin (mm)",
     preview: "Site preview",
+    fixToPreview: "Fix layout fit errors to preview spots.",
     change: "Change layout",
     confirmRemoval: (keys: string[]) => `These sites will be removed (kept in history): ${keys.join(", ")}`,
     confirm: "Confirm layout change",

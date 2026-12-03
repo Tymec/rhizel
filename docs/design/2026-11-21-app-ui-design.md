@@ -156,7 +156,7 @@ There is one accent. Semantic colour (warn, danger) is never used for decoration
 ### 6.3 Plant page
 
 From top to bottom:
-1. **Header:** a 72 px icon or photo, the name, latin name · cultivar, and chips for stage, "Day N" and where it lives.
+1. **Header:** a 72 px icon or photo, the name, latin name · cultivar, and one "stage · day N" chip and one for where it lives.
 2. **Open health issue** (if any): an amber card with the issue, its treatments, and Add treatment / Resolved.
 3. **Care actions** (2-column tiles). Each tile shows when the action was last done.
    - The tiles depend on where the plant lives:
@@ -330,7 +330,6 @@ All motion uses `cubic-bezier(.2, .8, .2, 1)`. With `prefers-reduced-motion`, al
 | Dialog (wide) | fades in and scales from 0.97, 200 ms; the scrim fades |
 | Lists and card grids | items fade in and rise 6 px, staggered 30 ms, the first 8 items only |
 | Buttons, tiles, cards | press: scale 0.97 for 120 ms |
-| Stat numbers | count up from 0 over 400 ms on first show |
 | A completed task, a new history entry | as §5 (slide out; short highlight) |
 | Loading | **skeletons**: grey shapes in `--surface-2` with a slow shimmer, shaped like the page's content, instead of "Loading…" |
 

@@ -47,7 +47,7 @@ export function BottomNav() {
   };
   return (
     <>
-      <nav className="bottom-nav" aria-label="Main">
+      <nav className="bottom-nav" aria-label={strings.navLabel}>
         {PHONE_LEFT.map(renderItem)}
         <div className="bottom-nav-plus-wrap">
           <button

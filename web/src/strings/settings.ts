@@ -59,6 +59,7 @@ export const settings = {
     when: "When",
     digest: "Daily digest",
     digestTime: "Digest time",
+    sendAt: "Send at",
     digestWaits: (t: string) => `The digest waits until ${t}.`,
     quietHours: "Quiet hours",
     quietFrom: "Quiet from",

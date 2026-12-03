@@ -18,7 +18,7 @@ const B = strings.nodes.bindings;
 /**
  * 3-step Adoption Wizard (M5b design §4.1):
  * 1. Identify & place (Blink light, Name, optional Rack)
- * 2. Bind sensors (Quick-pick System + per-entity targeting + WS-ALR-05 gate)
+ * 2. Assign sensors (Quick-pick System + per-entity targeting + WS-ALR-05 gate)
  * 3. Optional WS-VER-01b live trigger check (auto-skipped if no bound binary sensors)
  */
 export function AdoptSheet({ node, onClose }: { node: NodeView; onClose: () => void }) {

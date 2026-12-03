@@ -54,7 +54,7 @@ export function registerNodeTools(server: McpServer, { db, config, nodes }: McpD
     {
       title: "Get node",
       description:
-        "One node: liveness, battery (% and volts), firmware, rack, wake/chemistry intervals, TDS factor, status-light config & live state, config sync status, every sensor with its latest value, binding (including WS-VER-01b verified_at), latest calibration summary (time, slope_pct, k_factor), recent calibrations, events and bad messages.",
+        "One node: liveness, battery (% and volts), firmware, rack, wake/chemistry intervals, TDS factor, status-light config & live state, config sync status, every sensor with its latest value, what it is assigned to (including WS-VER-01b verified_at), latest calibration summary (time, slope_pct, k_factor), recent calibrations, events and bad messages.",
       inputSchema: { node_id: NodeIdSchema },
       annotations: READ,
     },
@@ -117,7 +117,7 @@ export function registerNodeTools(server: McpServer, { db, config, nodes }: McpD
     {
       title: "Attach node",
       description:
-        "Quick-attach a node to one system: its known sensors bind automatically (water sensors to its reservoir). Use update_node_bindings for per-entity targeting or rack sensors.",
+        "Quick-attach a node to one system: its known sensors are assigned automatically (water sensors to its reservoir). Use update_node_bindings for assigning sensors one by one or rack sensors.",
       inputSchema: { node_id: NodeIdSchema, system_id: z.uuid(), name: z.string().trim().min(1).max(60).optional() },
       annotations: WRITE,
     },
@@ -133,9 +133,9 @@ export function registerNodeTools(server: McpServer, { db, config, nodes }: McpD
   server.registerTool(
     "update_node_bindings",
     {
-      title: "Update node bindings",
+      title: "Assign node sensors",
       description:
-        "Set explicit per-entity bindings for a node (system, reservoir, or rack targets) and optionally its name and rack. Asks the grower to confirm if replacing or removing existing bindings.",
+        "Assign each of a node's sensors to a system, reservoir, or rack, and optionally its name and rack. Asks the grower to confirm if replacing or removing existing assignments.",
       inputSchema: {
         node_id: NodeIdSchema,
         name: z.string().trim().min(1).max(60).optional(),
@@ -157,7 +157,7 @@ export function registerNodeTools(server: McpServer, { db, config, nodes }: McpD
         });
         if (bindsRisky && !(await isPushReady(db, config))) {
           throw new ConflictError(
-            "Set up and test an Urgent notification channel first before binding leak or pump sensors",
+            "Set up and test an Urgent notification channel first before assigning leak or pump sensors",
           );
         }
         const existing = await db
@@ -183,13 +183,13 @@ export function registerNodeTools(server: McpServer, { db, config, nodes }: McpD
           const ok = await confirmWithGrower(
             server,
             extra,
-            `Replace or remove existing sensor bindings on ${node_id}?`,
+            `Replace or remove existing sensor assignments on ${node_id}?`,
           );
           if (ok === "no_forms") {
-            return refuse("This client does not support confirmation prompts; update bindings in the app instead.");
+            return refuse("This client does not support confirmation prompts; assign sensors in the app instead.");
           }
           if (ok !== true) {
-            return refuse("Cancelled — existing bindings were not changed.");
+            return refuse("Cancelled. Existing sensor assignments were not changed.");
           }
         }
         const tz = await timezoneFor(db, config);

@@ -113,7 +113,7 @@ describe("attaching", () => {
     await seedMeta(t, meta);
     const res = await h.api("POST", `/api/nodes/${nid}/attach`, { system_id: (await h.tote(await h.room())).id });
     expect(res.statusCode).toBe(409);
-    expect(res.json().error.message).toBe("This node has a leak sensor or water mover — use the full setup wizard");
+    expect(res.json().error.message).toBe("This node has a leak sensor or water mover. Use the full setup wizard");
     expect((await h.ok("GET", `/api/nodes/${nid}`)).risky).toBe(true);
   });
 

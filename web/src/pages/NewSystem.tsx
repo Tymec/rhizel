@@ -171,7 +171,7 @@ function NewSystemFields({
             <SiteMap layout={layout} keys={siteKeys(layout)} testId="site-preview" />
           </div>
         ) : (
-          <p className="muted small">Fix layout fit errors to preview spots.</p>
+          <p className="muted small">{strings.layout.fixToPreview}</p>
         )}
         <div className="preview-meta">
           <span>

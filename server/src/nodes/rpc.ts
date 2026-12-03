@@ -61,7 +61,7 @@ export class RpcRunner {
         .where(eq(node.id, nodeId));
       if (!n || n.status === "removed") throw new NotFoundError("Node");
       if (n.conn === "asleep") {
-        throw new HttpError(409, "conflict", "Wake the node — hold its button 3 s or plug in USB — then try again.", {
+        throw new HttpError(409, "conflict", "Wake the node (hold its button 3 s or plug in USB), then try again.", {
           reason: "node_asleep",
         });
       }

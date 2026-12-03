@@ -9,6 +9,11 @@ export const common = {
     costs: "Costs",
     settings: "Settings",
   },
+  navLabel: "Main",
+  routeError: {
+    title: "Something went wrong",
+    sub: "This screen hit an unexpected error.",
+  },
   navActions: {
     collapse: "Collapse sidebar",
     expand: "Expand sidebar",
@@ -61,6 +66,7 @@ export const common = {
     more: (label: string) => `More ${label}`,
     day: "day",
     days: "days",
+    clickToType: "Click to type",
   },
   errors: {
     network: "Couldn't reach the server. Your changes are still here. Try again.",
