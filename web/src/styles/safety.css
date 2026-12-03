@@ -117,7 +117,7 @@
   align-items: center;
   gap: 8px;
   font-weight: 700;
-  font-size: 14.5px;
+  font-size: var(--fs-base);
 }
 .safety-banner[data-tone="danger"] .safety-banner-title {
   color: var(--danger);
@@ -148,7 +148,7 @@
 }
 .safety-rack-bar b {
   display: block;
-  font-size: 15px;
+  font-size: var(--fs-base);
 }
 .safety-rack-bar .safety-row-acts {
   gap: 10px;
@@ -156,7 +156,7 @@
 .safety-rack-bar .safety-rack-all-t1 {
   padding: 0 2px;
   min-height: 36px;
-  font-size: 13.5px;
+  font-size: var(--fs-md);
   white-space: nowrap;
 }
 .safety-rack-notice {
@@ -169,7 +169,7 @@
 }
 .safety-sub-label {
   padding: 8px 16px 6px;
-  font-size: 11px;
+  font-size: var(--fs-xs);
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.06em;
@@ -214,14 +214,14 @@
 }
 .safety-row-title {
   font-weight: 600;
-  font-size: 14px;
+  font-size: var(--fs-md);
 }
 .safety-row-sub {
-  font-size: 12.5px;
+  font-size: var(--fs-sm);
   color: var(--muted);
 }
 .safety-row-hint {
-  font-size: 12px;
+  font-size: var(--fs-xs);
   color: var(--danger);
   font-weight: 600;
 }
@@ -239,8 +239,8 @@
   align-items: center;
   gap: 5px;
   padding: 3px 10px;
-  border-radius: 999px;
-  font-size: 12px;
+  border-radius: var(--r-pill);
+  font-size: var(--fs-xs);
   font-weight: 650;
   background: var(--soft);
   color: var(--accent);
@@ -263,8 +263,8 @@
   width: auto;
   min-height: 36px;
   padding: 0 12px;
-  font-size: 13px;
-  border-radius: 10px;
+  font-size: var(--fs-sm);
+  border-radius: var(--r-md);
   white-space: nowrap;
 }
 @media (max-width: 899px) {
@@ -322,8 +322,8 @@
   width: auto;
   min-height: 44px;
   padding: 0 20px;
-  font-size: 15px;
-  border-radius: 12px;
+  font-size: var(--fs-base);
+  border-radius: var(--r-md);
   white-space: nowrap;
 }
 .sheet-buttons button {
@@ -377,7 +377,7 @@
   color: var(--accent);
 }
 .safety-test-big {
-  font-size: 17px;
+  font-size: var(--fs-lg);
   font-weight: 700;
 }
 .safety-test-fail {
@@ -391,17 +391,17 @@
   color: var(--danger);
   min-height: 36px;
   padding: 0 6px;
-  font-size: 13.5px;
+  font-size: var(--fs-md);
   white-space: nowrap;
 }
 
 .safety-notice {
   padding: 10px 12px;
-  border-radius: 12px;
+  border-radius: var(--r-md);
   background: var(--panel);
   border: 1px solid var(--edge);
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--fs-sm);
 }
 .safety-notice[data-tone="warn"] {
   background: var(--warn-bg);
@@ -434,7 +434,7 @@
   border-top: 1px solid var(--line);
 }
 .safety-dev-strip-label {
-  font-size: 11px;
+  font-size: var(--fs-xs);
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.06em;
@@ -453,11 +453,11 @@
   min-height: 30px;
   padding: 0 10px;
   border: 1px solid var(--edge);
-  border-radius: 8px;
+  border-radius: var(--r-sm);
   background: var(--surface);
   color: var(--text);
   font: inherit;
-  font-size: 12px;
+  font-size: var(--fs-xs);
   font-weight: 600;
   white-space: nowrap;
   cursor: pointer;
@@ -483,7 +483,7 @@
   .safety-dev-btn {
     min-height: 36px;
     padding: 0 11px;
-    font-size: 12.5px;
+    font-size: var(--fs-sm);
   }
 }
 
@@ -501,7 +501,7 @@
   display: flex;
   justify-content: space-between;
   gap: 8px;
-  font-size: 13.5px;
+  font-size: var(--fs-md);
 }
 
 /* System quick maintenance button in header */
@@ -513,19 +513,4 @@
 }
 .safety-sys-maint.safety-btn-warn svg {
   color: currentColor;
-}
-
-/* Spaces card title row so TEST + Maint badges never truncate */
-.place-card-title {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  min-width: 0;
-}
-.place-card-title > .ellipsis {
-  min-width: 0;
-}
-.place-card-title .badge {
-  flex: none;
-  margin-left: 0;
 }

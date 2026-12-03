@@ -91,7 +91,7 @@ function PlaceCard({
         <span className="place-card-name">
           <b>{s.name}</b>
           {s.is_test && <span className="badge badge-plain node-sim">{strings.nodes.testBadge}</span>}
-          {maintActive && <span className="badge badge-warn node-sim">Maint</span>}
+          {maintActive && <span className="badge badge-warn node-sim">{strings.safety.maintBadge}</span>}
         </span>
         <span className="muted">
           {strings.systemTypes[s.type]}

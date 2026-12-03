@@ -1,6 +1,7 @@
 export const safety = {
   safety: {
     nav: "Safety",
+    maintBadge: "Maint",
     title: "Safety",
     startMonthlyTest: "Start monthly test",
     allT1Action: "All T1 trays (30 m)",
