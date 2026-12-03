@@ -4,7 +4,7 @@
 
 ## 1. Deployment
 
-**Host:** any small amd64 Linux box running Docker. amd64-only images are fine.
+**Host:** any small amd64 or arm64 Linux box running Docker. The image is published for both.
 
 `deploy/docker-compose.yml`:
 
