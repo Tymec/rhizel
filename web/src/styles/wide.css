@@ -560,6 +560,10 @@
   justify-content: space-between;
   gap: 12px;
 }
+.sheet-foot-split > .link-button {
+  flex: none;
+  white-space: nowrap;
+}
 .dialog .sheet-foot .wizard-actions {
   width: 100%;
   display: flex;

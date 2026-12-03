@@ -89,9 +89,10 @@ function PlaceCard({
           <b>{s.name}</b>
           {s.is_test && <span className="badge badge-plain node-sim">{strings.nodes.testBadge}</span>}
         </span>
-        <span className="ellipsis muted">
+        <span className="muted">
           {strings.systemTypes[s.type]}
-          {volume ? ` · ${strings.places.litres(volume)}` : ""}
+          {/* Non-breaking, so a wrapped line never leaves the unit alone. */}
+          {volume ? `\u00a0· ${strings.places.litres(volume).replace(" ", "\u00a0")}` : ""}
         </span>
         <span className="ellipsis muted tabular">
           {soil

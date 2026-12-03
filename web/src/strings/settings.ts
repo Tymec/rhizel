@@ -12,7 +12,7 @@ export const settings = {
     },
     appearance: "Appearance",
     appearanceOptions: { system: "System", dark: "Dark", light: "Light" },
-    colorScheme: "Color scheme",
+    colorScheme: "Colour scheme",
     colorSchemes: {
       default: "Default",
       terracotta: "Terracotta",
