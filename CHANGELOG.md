@@ -5,6 +5,9 @@
 - The Docker image now runs on `arm64` as well as `amd64`.
 - Changing the timezone or a node's settings no longer stalls the app for about half a second per node.
 - Tidier wording: sensors show names instead of internal ids, sentences no longer use long dashes, and alert titles say pH.
+- On a phone nothing is cut off any more: Today's tasks show the task, then where and when on a second line, and list rows wrap instead of ending in "…". The plant page's harvest chart sits in its card and "More…" spans the row.
+- A page that can't load says so in plain words; the Alerts list no longer stays on its placeholder when the server fails, and the Plants list shows a placeholder while it loads.
+- Plainer wording: Activity and a node's Recent list say what happened instead of showing internal names, a vessel's pill names its task ("Mist in 3 d"), litres are written L, and a soil pot's care is headed "Pot care".
 - Tidier screens: Latin names are upright, background glows and the harvest count-up are gone, names wrap on Spaces and Propagate, and seed batches sit as flat rows under matching group headings.
 - A plant with harvests in fewer than 3 weeks no longer shows per week and best week, and its stage and day share one chip, and the Repotted chip is gone (History lists it).
 - Node adoption wizard: blink a node's light to locate it, assign it to a rack, assign each sensor to a system, reservoir or rack, and run an optional live sensor-trigger check (WS-VER-01b). Use "Assign sensors" on the node page to change this anytime.
