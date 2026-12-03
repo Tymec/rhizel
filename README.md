@@ -14,6 +14,8 @@
 
 The web app is built and in daily use, and the MQTT node protocol runs end to end with simulated nodes. Custom ESP32 sensor nodes come next, then water-moving addons. If you are planning a physical grow setup, start with the [grow guides](docs/grow/README.md) or the [build template](docs/build-template.md).
 
+> **Status:** Rhizel is in active development and pre-1.0. Expect breaking changes between versions: data migrations are forward-only and run automatically, but APIs, MCP tools and the node protocol may change. Back up before upgrading. Contributions are welcome; see [CONTRIBUTING](CONTRIBUTING.md).
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/preview-dark.svg" />
   <source media="(prefers-color-scheme: light)" srcset="docs/assets/preview-light.svg" />
@@ -28,7 +30,7 @@ The web app is built and in daily use, and the MQTT node protocol runs end to en
 - **Offline PWA & backups** — Installable PWA that stays readable offline and queues logs, tasks, and photos until you reconnect. Automatic nightly backups (database and photos) with in-app restore.
 - **Gear & wishlist** — Equipment per room (watts, hours a day, what it serves), a shelf of nutrients and other products with roughly how much is left and what went into each system, and a wishlist of plants and seeds to get.
 - **Costs** — Purchases with receipts and splits, prices on seeds, bottles, equipment and plants, electricity from watts and hours, and a Costs page with what each plant cost and gave back.
-- **Nodes (simulated for now)** — Pair a sensor node from Settings › Nodes, attach it to a system and see its readings next to the ones you log: charts from 24 h to a year, targets per system, alerts (on Today, the system and an Alerts list) and live updates without refreshing. Developer mode adds simulated nodes and test systems until the hardware exists.
+- **Nodes (simulated for now)** — Pair a sensor node from Settings › Nodes, walk through the adoption wizard (blink to identify, per-entity bindings, optional live trigger check), calibrate pH/EC/moisture probes with live stability feedback, configure status lights and quiet hours, and see readings next to the ones you log: charts from 24 h to a year, targets per system, alerts (on Today, the system and an Alerts list) and live updates without refreshing. Developer mode adds simulated nodes and test systems until the hardware exists.
 - **Assistants (`/mcp`) & activity log** — Built-in MCP server with scoped, revocable keys so an assistant (e.g. Claude Code) can check what's due, log care, create records, or attach photo files from your computer. Safety-critical and destructive actions (like leak tests or deleting records) require explicit confirmation, and every change is recorded in an append-only activity log.
 
 ## Hardware & water safety
@@ -45,8 +47,8 @@ Because the setup lives inside a home, [**06-water-safety.md**](docs/spec/06-wat
 
 ## Roadmap
 
-- **Done:** the plant app, assistants and the activity log, versioning, backups and the offline queue, the seed stash, the node protocol (with simulated nodes), the wishlist, gear and costs, the UI polish (0.4.0), photos through the assistant (0.4.1), and sensor charts, targets and alerts.
-- **Next:** the rest of nodes in the app (adoption, calibration, status lights, the safety page), pot nodes, the API with plugins and Home Assistant, a 3D view and a polish pass: that's **v0.9.0**. **v1.0.0** comes once real ESP32 nodes and the wired safety bus work.
+- **Done:** the plant app, assistants and the activity log, versioning, backups and the offline queue, the seed stash, the node protocol (with simulated nodes), the wishlist, gear and costs, the UI polish (0.4.0), photos through the assistant (0.4.1), sensor charts, targets and alerts (0.4.2), and node adoption, live calibration and status lights (M5b, unreleased).
+- **Next:** the safety page and monthly sensor test (M5c → **0.5.0**), pot nodes, the API with plugins and Home Assistant, a 3D view and a polish pass: that's **v0.9.0**. **v1.0.0** comes once real ESP32 nodes and the wired safety bus work.
 - **Later:** water-moving addons (auto top-off, tower, NFT, RDWC, doser, drain/refill exchanger).
 
 Every milestone, its status and the open questions: [docs/spec/05-roadmap.md](docs/spec/05-roadmap.md).
@@ -55,7 +57,7 @@ Every milestone, its status and the open questions: [docs/spec/05-roadmap.md](do
 
 ### Docker Compose
 
-Two containers (`db` running TimescaleDB and `server` serving the API and web UI), plus optional `apprise` (notifications) and `mosquitto` (sensor nodes), targeting `linux/amd64`, behind your own TLS-terminating reverse proxy. Compose runs the published image `ghcr.io/tymec/rhizel` or builds this clone (see deploy/README.md). Idle memory is well under 200 MB (budget about 1.6 GB with every option).
+Runs the published `ghcr.io/tymec/rhizel` image (`linux/amd64`) with TimescaleDB and optional Apprise/Mosquitto behind your reverse proxy — see [**deploy/README.md**](deploy/README.md) for full setup, resource limits, proxy headers, backups, and upgrades.
 
 ```sh
 cd deploy
@@ -64,8 +66,6 @@ cp .env.example .env
 docker compose up -d
 curl -fsS http://127.0.0.1:8080/api/health   # your HOST_PORT if you changed it → {"ok":true,"mqtt":"off"}
 ```
-
-See [**deploy/README.md**](deploy/README.md) for the published image and building from source, password hashing, reverse proxy headers (including `/mcp`), notifications, nodes and the MQTT broker, backups, and upgrades.
 
 ### Development
 
@@ -132,10 +132,12 @@ Run `pnpm lint`, `pnpm -r typecheck`, and `pnpm -r test` before committing (serv
 - [Costs](docs/design/2026-11-26-costs-design.md)
 - [Photos through the assistant](docs/design/2026-11-29-assistant-photos-design.md)
 - [Sensors: charts, alerts and sensor tasks (M5a)](docs/design/2026-11-28-m5a-sensors-design.md)
+- [Nodes: adoption, calibration and status lights (M5b)](docs/design/2026-12-02-m5b-nodes-design.md)
 
 </details>
 
-## Security & license
+## Contributing, security & license
 
+- Contributing: [CONTRIBUTING.md](CONTRIBUTING.md) and the [Code of Conduct](CODE_OF_CONDUCT.md)
 - Security notes and reporting: [SECURITY.md](SECURITY.md)
 - License: [AGPL-3.0](LICENSE)

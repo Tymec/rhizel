@@ -11,6 +11,7 @@ import { errorText } from "./components/SaveForm";
 import { OpenSearch, SearchDialog } from "./components/SearchDialog";
 import { SideNav } from "./components/SideNav";
 import { Skeleton } from "./components/Skeleton";
+import { useNavCollapsed } from "./components/sideNavState";
 import { WhatsNew } from "./components/WhatsNew";
 import { FeedbackDetailPage } from "./feedback/FeedbackDetail";
 import { FeedbackRoot } from "./feedback/FeedbackRoot";
@@ -61,6 +62,7 @@ export function Shell() {
   useLiveEvents(useQueryClient(), me.isSuccess);
   const { pathname } = useLocation();
   const wide = useWide();
+  const collapsed = useNavCollapsed();
   // Switching top-level tabs (and Settings tabs on wide screens) renders instantly without remounting <main>.
   const slide = !TAB_ROOTS.has(pathname) && !(wide && SETTINGS_TABS.has(pathname));
   const [searching, setSearching] = useState(false);
@@ -88,7 +90,7 @@ export function Shell() {
     <OpenSearch.Provider value={wide ? openSearch : null}>
       <UsageProvider>
         <SettingsNavInShell.Provider value={wide && inSettings}>
-          <div className={wide ? "shell shell-wide" : "shell"}>
+          <div className={wide ? (collapsed ? "shell shell-wide nav-collapsed" : "shell shell-wide") : "shell"}>
             {wide && (inSettings ? <SettingsSideNav current={settingsSectionFor(pathname)} /> : <SideNav />)}
             <main
               key={slide ? pathname : "tab"}
@@ -207,6 +209,7 @@ export const router = createBrowserRouter([
       { path: "/settings/changelog", element: <Settings section="general" page="changelog" /> },
       { path: "/settings/species/new", element: <NewSpecies /> },
       { path: "/settings/species/:id", element: <SpeciesDetail /> },
+      { path: "/settings/developer/feedback", element: <Settings section="developer" page="feedback" /> },
       { path: "/settings/developer/feedback/:id", element: <FeedbackDetailPage /> },
       { path: "/products/:id", element: <Product /> },
       { path: "/costs", element: <Costs /> },

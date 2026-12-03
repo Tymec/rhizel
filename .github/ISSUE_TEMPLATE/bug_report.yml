@@ -1,0 +1,67 @@
+name: Bug report
+description: Something in Rhizel doesn't work as expected
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. For security problems, do not use this form; see the [security policy](https://github.com/Tymec/rhizel/security/policy).
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Go to ...
+        2. Tap ...
+    validations:
+      required: false
+  - type: input
+    id: version
+    attributes:
+      label: Rhizel version
+      description: Shown in the app (Settings), for example 0.4.2.
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Where
+      options:
+        - Web app
+        - Server or API
+        - Assistants (MCP)
+        - Nodes or MQTT
+        - Docker or deploy
+        - Docs
+        - Other
+    validations:
+      required: false
+  - type: textarea
+    id: env
+    attributes:
+      label: Environment
+      description: Browser and device, how you run Rhizel (Docker Compose or dev), anything unusual in your setup.
+    validations:
+      required: false
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: Server or browser log lines. Remove passwords, keys and personal details first.
+      render: shell
+    validations:
+      required: false
+  - type: textarea
+    id: screenshots
+    attributes:
+      label: Screenshots
+      description: Drag images here. Check them for personal details first.
+    validations:
+      required: false

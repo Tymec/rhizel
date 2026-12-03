@@ -1,10 +1,10 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { createMemoryRouter, RouterProvider, useNavigate } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { Segmented, TopBar, useStoredChoice } from "../src/components/kit";
-import { Sheet } from "../src/components/Sheet";
+import { Row, Segmented, TopBar, useStoredChoice } from "../src/components/kit";
+import { Sheet, useSheetCompanion } from "../src/components/Sheet";
 import { Stepper } from "../src/components/Stepper";
 import { Tile } from "../src/components/Tile";
 import { ToastProvider, useToast } from "../src/components/Toast";
@@ -79,6 +79,24 @@ describe("Sheet", () => {
     expect(onClose).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(opener).toHaveFocus();
+  });
+
+  it("marks sheet-body data-scrolled when scrolled and resets on reopen", async () => {
+    const onClose = vi.fn();
+    render(<Harness onClose={onClose} />);
+    await userEvent.click(screen.getByRole("button", { name: "Open" }));
+    const body = screen.getByRole("dialog", { name: "Harvest" }).querySelector(".sheet-body") as HTMLElement;
+    expect(body).not.toHaveAttribute("data-scrolled");
+    fireEvent.scroll(body, { target: { scrollTop: 24 } });
+    expect(body).toHaveAttribute("data-scrolled", "true");
+    fireEvent.scroll(body, { target: { scrollTop: 0 } });
+    expect(body).not.toHaveAttribute("data-scrolled");
+    fireEvent.scroll(body, { target: { scrollTop: 24 } });
+    expect(body).toHaveAttribute("data-scrolled", "true");
+    await userEvent.keyboard("{Escape}");
+    await userEvent.click(screen.getByRole("button", { name: "Open" }));
+    const reopenedBody = screen.getByRole("dialog", { name: "Harvest" }).querySelector(".sheet-body") as HTMLElement;
+    expect(reopenedBody).not.toHaveAttribute("data-scrolled");
   });
 });
 
@@ -255,6 +273,53 @@ describe("Sheet on wide screens", () => {
     );
     expect(screen.getByRole("button", { name: "Move here" }).closest(".sheet-foot")).not.toBeNull();
   });
+
+  it("onDone puts Done in header on phone, in footer on wide, and Escape cancels", async () => {
+    setWide(false);
+    const onDone = vi.fn();
+    const onClose = vi.fn();
+    const { rerender } = render(
+      <Sheet open title="Pick time" onClose={onClose} onDone={onDone}>
+        <p>Wheels</p>
+      </Sheet>,
+    );
+    const phoneDone = screen.getByRole("button", { name: strings.actions.done });
+    expect(phoneDone.closest(".sheet-head")).not.toBeNull();
+    await userEvent.click(phoneDone);
+    expect(onDone).toHaveBeenCalledTimes(1);
+
+    setWide(true);
+    rerender(
+      <Sheet open title="Pick time" onClose={onClose} onDone={onDone}>
+        <p>Wheels</p>
+      </Sheet>,
+    );
+    const wideDone = screen.getByRole("button", { name: strings.actions.done });
+    expect(wideDone.closest(".sheet-foot")).not.toBeNull();
+    await userEvent.keyboard("{Escape}");
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(onDone).toHaveBeenCalledTimes(1);
+
+    rerender(
+      <Sheet open title="Pick time" onClose={onClose} onDone={onDone} footer={<button type="button">Custom</button>}>
+        <p>Wheels</p>
+      </Sheet>,
+    );
+    expect(screen.getByRole("button", { name: "Custom" }).closest(".sheet-foot")).not.toBeNull();
+    expect(screen.queryByRole("button", { name: strings.actions.done })).toBeNull();
+  });
+});
+
+describe("Row", () => {
+  it("supports chevron and danger styling", async () => {
+    const onClick = vi.fn();
+    render(<Row title="End plant" chevron danger onClick={onClick} />);
+    const btn = screen.getByRole("button", { name: "End plant" });
+    expect(btn).toHaveClass("kit-row", "kit-row-danger");
+    expect(btn.querySelector(".kit-row-chevron")).not.toBeNull();
+    await userEvent.click(btn);
+    expect(onClick).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe("Stacked sheets", () => {
@@ -274,6 +339,43 @@ describe("Stacked sheets", () => {
     await userEvent.keyboard("{Escape}");
     expect(upper).toHaveBeenCalledTimes(1);
     expect(lower).not.toHaveBeenCalled();
+  });
+
+  it("escape closes a companion pane before its owner sheet", async () => {
+    const closeSheet = vi.fn();
+    const closeCompanion = vi.fn();
+    function WithCompanion() {
+      const [showPeer, setShowPeer] = useState(true);
+      const ref = useRef<HTMLElement>(null);
+      useSheetCompanion(
+        ref,
+        () => {
+          closeCompanion();
+          setShowPeer(false);
+        },
+        showPeer,
+      );
+      return (
+        <>
+          <p>Form</p>
+          {showPeer && (
+            <aside ref={ref} aria-label="Receipt">
+              <button type="button">Remove</button>
+            </aside>
+          )}
+        </>
+      );
+    }
+    render(
+      <Sheet open title="Purchase" onClose={closeSheet}>
+        <WithCompanion />
+      </Sheet>,
+    );
+    await userEvent.keyboard("{Escape}");
+    expect(closeCompanion).toHaveBeenCalledTimes(1);
+    expect(closeSheet).not.toHaveBeenCalled();
+    await userEvent.keyboard("{Escape}");
+    expect(closeSheet).toHaveBeenCalledTimes(1);
   });
 });
 

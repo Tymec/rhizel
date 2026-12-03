@@ -9,6 +9,10 @@ export const common = {
     costs: "Costs",
     settings: "Settings",
   },
+  navActions: {
+    collapse: "Collapse sidebar",
+    expand: "Expand sidebar",
+  },
   dates: {
     today: "Today",
     yesterday: "Yesterday",
@@ -42,10 +46,21 @@ export const common = {
     undo: "Undo",
     close: "Close",
     cancel: "Cancel",
+    done: "Done",
     back: "Back",
     logIn: "Log in",
     logOut: "Log out",
     edit: "Edit",
+  },
+  fields: {
+    hour: "Hour",
+    minute: "Minute",
+    hourPart: (label: string) => `${label}, hour`,
+    minutePart: (label: string) => `${label}, minute`,
+    less: (label: string) => `Less ${label}`,
+    more: (label: string) => `More ${label}`,
+    day: "day",
+    days: "days",
   },
   errors: {
     network: "Couldn't reach the server. Your changes are still here — try again.",

@@ -145,6 +145,7 @@
   color: var(--muted);
 }
 .task-check {
+  position: relative;
   width: 36px;
   height: 36px;
   border-radius: 50%;
@@ -154,6 +155,11 @@
   display: grid;
   place-items: center;
   cursor: pointer;
+}
+.task-check::before {
+  content: "";
+  position: absolute;
+  inset: -4px;
 }
 @media (hover: hover) {
   .task-check:hover {
@@ -177,6 +183,17 @@
 }
 .task-leaving {
   animation: task-out 200ms var(--ease) forwards;
+}
+.task-done .task-check {
+  background: var(--accent);
+  color: var(--accent-text);
+  border-color: var(--accent);
+  cursor: default;
+  opacity: 0.55;
+}
+.task-done .task-main {
+  opacity: 0.6;
+  cursor: default;
 }
 .task-leaving .task-check {
   background: var(--accent);
@@ -226,6 +243,25 @@
   font-size: 14px;
   font-weight: 800;
   cursor: pointer;
+}
+.side-nav-collapsed .side-nav-quick {
+  width: 42px;
+  height: 40px;
+  padding: 0;
+}
+.side-nav-collapsed .side-nav-item .nav-badge {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  margin-left: 0;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  font-size: 10px;
+  box-shadow: 0 0 0 2px var(--panel);
+}
+.side-nav-collapsed .side-nav-item.active .nav-badge {
+  box-shadow: 0 0 0 2px var(--soft);
 }
 .today-head-actions {
   display: flex;
@@ -297,8 +333,41 @@
   flex: 1;
 }
 .vessel-head .badge {
-  flex: none;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 45%;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .vessel-panels .panel-title {
   flex: 1;
+}
+
+.sheet-foot .rule-actions {
+  width: 100%;
+}
+.rule-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+}
+.rule-actions > :not(.button-main) {
+  margin-right: auto;
+}
+.rule-actions > button {
+  width: auto;
+  min-height: 46px;
+  padding: 0 22px;
+  font-size: 15px;
+  border-radius: 12px;
+}
+/* A lone last tile in a two-column grid spans the row instead of leaving a hole. */
+.care-tiles > :last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+@media (min-width: 900px) {
+  .care-tiles:not(.plant-cols .care-tiles, .system-cols .care-tiles) > :last-child:nth-child(odd) {
+    grid-column: auto;
+  }
 }

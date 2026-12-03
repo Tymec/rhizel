@@ -3,6 +3,7 @@ export const about = {
     title: "About",
     version: (v: string) => `Version ${v}`,
     dev: "Development build",
+    devShort: "Dev build",
     isOut: (v: string) => `${v} is out`,
     ahead: (n: number, since: string) => `${n === 1 ? "1 change" : `${n} changes`} since ${since}`,
     newer: "Newer version available",

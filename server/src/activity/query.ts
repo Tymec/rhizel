@@ -99,7 +99,7 @@ const OPENABLE = { plant, system, location, vessel, batch: seedBatch, species } 
  * Targets removed since get `gone`, so the app doesn't open a missing page. A plant put back in its batch
  * (`batch.ungraduate`) points at that batch instead, when the batch is still there.
  */
-export async function withLiveTargets(db: Executor, entries: ActivityEntry[]): Promise<ActivityEntry[]> {
+async function withLiveTargets(db: Executor, entries: ActivityEntry[]): Promise<ActivityEntry[]> {
   const live = new Set<string>();
   for (const [type, table] of Object.entries(OPENABLE)) {
     const ids = [

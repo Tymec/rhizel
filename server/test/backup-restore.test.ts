@@ -76,6 +76,8 @@ async function seedEverything() {
   await seedMeta(src, unitMeta("rz-unit-5eed01"));
   await src.db.execute(sql`INSERT INTO binding (node_id, entity_id, target_type, target_id, role)
     VALUES ('rz-unit-5eed01', 'ph', 'system', ${sys.id}, 'ph')`);
+  await src.db.execute(sql`INSERT INTO calibration (node_id, entity_id, time, points, slope_pct, offset_mv)
+    VALUES ('rz-unit-5eed01', 'ph', now() - interval '1 day', '[{"ref":4.01,"raw":175.2},{"ref":7,"raw":-1.8}]'::jsonb, 97.4, -1.8)`);
   await src.db.execute(sql`INSERT INTO node_config (node_id, rev, desired, desired_at)
     VALUES ('rz-unit-5eed01', 1794650000, '{"rev":1794650000}', now())`);
   await src.db.execute(sql`INSERT INTO node_event (time, node_id, type) VALUES (now(), 'rz-unit-5eed01', 'boot')`);

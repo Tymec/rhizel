@@ -9,7 +9,13 @@ import { Sheet } from "./Sheet";
 import { useToast } from "./Toast";
 
 /** Log out action with offline-queue guard (shared between SideNav on desktop and Settings on phone). */
-export function LogoutButton({ variant = "button" }: { variant?: "button" | "footer" }) {
+export function LogoutButton({
+  variant = "button",
+  collapsed = false,
+}: {
+  variant?: "button" | "footer";
+  collapsed?: boolean;
+}) {
   const logout = useLogout();
   const navigate = useNavigate();
   const outbox = useOutbox();
@@ -33,11 +39,12 @@ export function LogoutButton({ variant = "button" }: { variant?: "button" | "foo
       <button
         type="button"
         className={variant === "footer" ? "side-nav-logout" : "button-soft"}
+        title={variant === "footer" && collapsed ? strings.actions.logOut : undefined}
         disabled={logout.isPending}
         onClick={() => (outbox.length ? setAsking(true) : leave())}
       >
         {variant === "footer" && <Icon name="logout" size={15} />}
-        <span>{strings.actions.logOut}</span>
+        <span className={variant === "footer" ? "side-nav-label" : undefined}>{strings.actions.logOut}</span>
       </button>
       {/* Changes made offline live only on this phone: logging out would lose them, so ask first. */}
       <Sheet

@@ -7,6 +7,7 @@ import type {
   Logged,
   MaintenanceEntry,
   MaintenanceInput,
+  PenMismatchHint,
   Range,
   ReadingInput,
   RuleInput,
@@ -169,7 +170,7 @@ export const useLogCare = () =>
 export const useLogReading = () =>
   useCareChange(async (input: ReadingInput) => {
     const body = { ...input, at: input.at ?? nowIso() };
-    return sendOrQueue<{ entry_id: string; time: string; scope: Scope }>({
+    return sendOrQueue<{ entry_id: string; time: string; scope: Scope; pen_mismatch?: PenMismatchHint[] }>({
       path: "/api/readings",
       body,
       label: readingLabel(input),

@@ -1,6 +1,6 @@
 # Nodes in the app, part 1: charts, alerts and sensor tasks (M5a)
 
-> **Status:** Built · 2026-11-28 · milestone M5, first part (M5a) · built and tested on simulated nodes ·
+> **Status:** Built · 2026-11-28 · milestone M5, first part (M5a) (released in 0.4.2) · built and tested on simulated nodes ·
 > mockups: phone + PC boards for Today, the system page, the chart, targets, alerts and notification categories ·
 > Historical record: code and docs/spec are the source of truth. As built: see [As built](#as-built) at the end
 > (later rulings and details the sections below don't have).
@@ -30,7 +30,7 @@ hand-logged readings already make it (sensor tasks).
 - **Notification categories** picked per destination.
 - **Sensor tasks:** node values open and close the same adjust and refill tasks a hand-logged reading does.
 - **Live updates:** values, alerts and tasks reach an open app within ~2 s (04 §7), with no 5 s polling.
-- Assistants can read alerts, charts and targets, acknowledge alerts and set targets (memory: MCP parity).
+- Assistants can read alerts, charts and targets, acknowledge alerts and set targets.
 
 **Non-goals (M5b, M5c, MG or later)**
 - Calibration and the `uncalibrated` / `calibration_due` / `probe_slope_low` / `pen_mismatch` alerts. A value

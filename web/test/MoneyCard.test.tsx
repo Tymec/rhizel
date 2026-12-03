@@ -1,5 +1,6 @@
 import type { ScopeMoney, TimelineEvent } from "@rhizel/shared";
 import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { shortDay } from "../src/components/care/careWords";
 import { MoneyCard } from "../src/components/costs/MoneyCard";
@@ -79,6 +80,11 @@ describe("MoneyCard, plant", () => {
   it("shows cost, gave back, the meter, the badge and the parts in amount order", async () => {
     plantCard();
     const card = await screen.findByRole("region", { name: M.moneySoFar });
+    const fold = card.querySelector("details.money-parts-fold");
+    expect(fold).not.toBeNull();
+    expect(fold).not.toHaveAttribute("open");
+    expect(within(card).getByText(M.whereItsCostCameFrom)).toBeInTheDocument();
+    expect(within(card).getByText("3")).toBeInTheDocument();
     expect(plain(card.textContent)).toContain("16,33 zł");
     expect(plain(card.textContent)).toContain("7,20 zł");
     expect(within(card).getByText(M.since(shortDay("2026-09-02")))).toBeInTheDocument();
@@ -167,6 +173,34 @@ describe("MoneyCard, plant", () => {
     const row = await screen.findByTestId("money-harvests");
     await waitFor(() => expect(plain(row.textContent)).toContain("· 95 g"));
     expect(plain(row.textContent)).not.toContain("/kg");
+  });
+
+  it("breakdown is collapsed by default on wide too, includes harvests in count, and opens on click", async () => {
+    const user = userEvent.setup();
+    setWide(true);
+    plantCard();
+    const card = await screen.findByRole("region", { name: M.moneySoFar });
+    await waitFor(() => expect(within(card).getByTestId("money-harvests")).toBeInTheDocument());
+    const fold = card.querySelector("details.money-parts-fold");
+    expect(fold).not.toBeNull();
+    expect(fold).not.toHaveAttribute("open");
+    expect(within(fold!.querySelector("summary")!).getByText("4")).toBeInTheDocument();
+    await user.click(fold!.querySelector("summary")!);
+    expect(fold).toHaveAttribute("open");
+  });
+
+  it("omits breakdown fold when there are no parts or valued harvests", async () => {
+    plantCard(
+      { ...BASIL_MONEY, gave_back_minor: 0, parts: [] },
+      {
+        [`GET /api/plants/${PID}/harvests`]: {
+          harvests: [],
+          stats: { harvests: 0, total_count: 0, total_weight_g: 0, per_week: [] },
+        },
+      },
+    );
+    const card = await screen.findByRole("region", { name: M.moneySoFar });
+    expect(card.querySelector("details.money-parts-fold")).toBeNull();
   });
 });
 

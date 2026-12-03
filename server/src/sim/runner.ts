@@ -1,5 +1,5 @@
 import { topic } from "@rhizel/protocol";
-import { WAKE_DEFAULT_S } from "@rhizel/shared";
+import { type CalibrationPointView, CHEM_DEFAULT_S, WAKE_DEFAULT_S } from "@rhizel/shared";
 import { and, eq, sql } from "drizzle-orm";
 import type { MqttClient } from "mqtt";
 import { type CareLogged, careListeners } from "../care/events.js";
@@ -10,11 +10,20 @@ import { connectMqtt } from "../ingest/mqtt.js";
 import type { NodesRuntime } from "../nodes/runtime.js";
 import { onCare, readings, type SimReading, type SimState, simMeta, step } from "./models.js";
 
+type CalSession = {
+  cmd: "calibrate_ph" | "calibrate_ec" | "calibrate_moisture";
+  entity: string;
+  points: CalibrationPointView[];
+  tick: number;
+  timer: NodeJS.Timeout;
+};
+
 type Running = {
   id: string;
   state: SimState;
   client: MqttClient | null;
   timer: NodeJS.Timeout | null;
+  cal: CalSession | null;
   lastStep: number;
   /** `ts`: the reading's own timestamp (whole seconds); the next one for that entity must be later. */
   lastSent: Record<string, { at: number; val: number | boolean; ts: number }>;
@@ -73,6 +82,7 @@ export class SimRunner {
       state: r.sim as SimState,
       client: null,
       timer: null,
+      cal: null,
       lastStep: Date.now(),
       lastSent: {},
       lastSaved: Date.now(),
@@ -88,6 +98,10 @@ export class SimRunner {
     if (!sim) return;
     this.sims.delete(id);
     if (sim.timer) clearTimeout(sim.timer);
+    if (sim.cal) {
+      clearInterval(sim.cal.timer);
+      sim.cal = null;
+    }
     await sim.busy.catch(() => {});
     await this.save(sim);
     // A unit node stopping looks like a clean shutdown: it says offline itself.
@@ -152,6 +166,25 @@ export class SimRunner {
     const sim = this.sims.get(id);
     if (!sim) return;
     await this.serial(sim, () => (sim.state.kind === "pot" ? this.potWake(sim) : this.kick(sim)));
+  }
+
+  /** Flips a simulated binary sensor for 3 s to test WS-VER-01b live trigger detection (M5b). */
+  async triggerBinary(id: string, entityId: string): Promise<boolean> {
+    const now = Date.now();
+    let flipped = false;
+    await this.mutate(id, (s) => {
+      const cur = readings(s, new Date(now)).find((r) => r.entity === entityId);
+      const nextVal = typeof cur?.val === "boolean" ? !cur.val : false;
+      flipped = nextVal;
+      return {
+        ...s,
+        overrides: {
+          ...s.overrides,
+          [entityId]: { value: nextVal, quality: "ok", until: now + 3_000 },
+        },
+      };
+    });
+    return flipped;
   }
 
   // ------------------------------------------------------------------------------------------------ internals
@@ -254,13 +287,234 @@ export class SimRunner {
       retain: true,
     });
     await sim.client.publishAsync(topic.status(sim.id), "online", { qos: 1, retain: true });
+    const c = sim.client;
+    c.on("message", (tp, payload) => {
+      if (!payload.length) return;
+      if (tp === topic.cmd(sim.id)) void this.handleCmd(sim, c, payload);
+      else if (tp === topic.configDesired(sim.id)) void this.handleUnitConfig(sim, c, payload);
+    });
+    await c.subscribeAsync([topic.cmd(sim.id), topic.configDesired(sim.id)], { qos: 1 });
     this.advance(sim);
     await this.publishReadings(sim, readings(sim.state, new Date()), sim.client);
     this.schedule(sim, this.opts.tickMs ?? 10_000, () => this.unitTick(sim));
   }
 
+  private async handleUnitConfig(sim: Running, client: MqttClient, payload: Buffer) {
+    let desired: { rev?: number; intervals?: { chem_s?: number }; tds_factor?: number };
+    try {
+      desired = JSON.parse(payload.toString());
+    } catch {
+      return;
+    }
+    if (typeof desired.rev !== "number" || desired.rev === sim.state.rev) return;
+    const reasons: string[] = [];
+    const chemS = desired.intervals?.chem_s;
+    if (chemS !== undefined && (chemS < 30 || chemS > 3600)) reasons.push("intervals.chem_s: out_of_range");
+    const tds = desired.tds_factor;
+    if (tds !== undefined && (tds < 0.4 || tds > 1.0)) reasons.push("tds_factor: out_of_range");
+    if (reasons.length > 0) {
+      await client
+        .publishAsync(
+          topic.event(sim.id),
+          JSON.stringify({
+            type: "config_rejected",
+            ts: Math.floor(Date.now() / 1000),
+            data: { rev: desired.rev, reasons },
+          }),
+          { qos: 1 },
+        )
+        .catch(() => {});
+      return;
+    }
+    sim.state = {
+      ...sim.state,
+      rev: desired.rev,
+      ...(chemS !== undefined && { chem_s: chemS }),
+      ...(tds !== undefined && { tds_factor: tds }),
+    };
+    await client
+      .publishAsync(topic.configReported(sim.id), JSON.stringify(desired), { qos: 1, retain: true })
+      .catch(() => {});
+  }
+
+  private async handleCmd(sim: Running, client: MqttClient, payload: Buffer) {
+    let msg: { req?: string; cmd?: string; args?: Record<string, unknown> };
+    try {
+      msg = JSON.parse(payload.toString());
+    } catch {
+      return;
+    }
+    if (!msg.req || !msg.cmd) return;
+    const reply = (ok: boolean, dataOrErr: Record<string, unknown> | string = {}) =>
+      client
+        .publishAsync(
+          topic.cmdResult(sim.id),
+          JSON.stringify(
+            ok ? { req: msg.req, ok: true, data: dataOrErr } : { req: msg.req, ok: false, error: dataOrErr },
+          ),
+          { qos: 1 },
+        )
+        .catch(() => {});
+
+    if (msg.cmd === "identify" || msg.cmd === "test_light") {
+      await reply(true, {});
+      return;
+    }
+    if (msg.cmd === "set_attention") {
+      const a = msg.args ?? {};
+      sim.state = {
+        ...sim.state,
+        light_state: {
+          state: String(a.state ?? "ok"),
+          color: String(a.color ?? "#000000"),
+          ...(typeof a.since === "number" && { since: a.since }),
+        },
+      };
+      await reply(true, {});
+      return;
+    }
+    if (msg.cmd === "calibrate_ph" || msg.cmd === "calibrate_ec" || msg.cmd === "calibrate_moisture") {
+      const entityId = msg.cmd === "calibrate_ph" ? "ph" : msg.cmd === "calibrate_ec" ? "ec" : "soil_moisture";
+      const stepName = String(msg.args?.step ?? "");
+      if (stepName === "start") {
+        if (sim.cal) clearInterval(sim.cal.timer);
+        const session: CalSession = {
+          cmd: msg.cmd,
+          entity: entityId,
+          points: [],
+          tick: 0,
+          timer: setInterval(() => {
+            session.tick++;
+            const stable = session.tick >= 2;
+            const sigma = stable ? 0.35 : Number((2.5 / session.tick).toFixed(2));
+            const val = entityId === "ph" ? 4.01 : entityId === "ec" ? 1.413 : 42;
+            const raw = entityId === "ph" ? 175.2 : entityId === "ec" ? 842.5 : 2200;
+            void client
+              .publishAsync(
+                topic.event(sim.id),
+                JSON.stringify({
+                  type: "calibration_sample",
+                  entity: entityId,
+                  ts: Math.floor(Date.now() / 1000),
+                  data: {
+                    raw,
+                    val,
+                    sigma,
+                    stable,
+                    stable_s: stable ? 10 : Math.min(9, session.tick * 3),
+                    temp_c: 22.1,
+                  },
+                }),
+                { qos: 1 },
+              )
+              .catch(() => {});
+          }, 500),
+        };
+        sim.cal = session;
+        await reply(true, { timeout_s: 600 });
+        return;
+      }
+      if (stepName === "cancel") {
+        if (sim.cal) {
+          clearInterval(sim.cal.timer);
+          sim.cal = null;
+        }
+        await reply(true, {});
+        return;
+      }
+      if (!sim.cal || sim.cal.cmd !== msg.cmd) {
+        await reply(false, "not_in_calibration");
+        return;
+      }
+      if (stepName === "capture") {
+        if (msg.cmd === "calibrate_ph") {
+          const buffer = Number(msg.args?.buffer);
+          const rawMv = Number(((7.0 - buffer) * 58.2).toFixed(1));
+          sim.cal.points = [
+            ...sim.cal.points.filter((p) => p.ref !== buffer),
+            { ref: buffer, raw: rawMv, temp_c: 22.1 },
+          ];
+          await reply(true, {
+            buffer,
+            raw_mv: rawMv,
+            sigma_mv: 0.35,
+            temp_c: 22.1,
+            points_captured: sim.cal.points.map((p) => p.ref),
+          });
+        } else if (msg.cmd === "calibrate_ec") {
+          const std = Number(msg.args?.standard_ms);
+          const raw = Number((std * 600).toFixed(1));
+          sim.cal.points = [...sim.cal.points.filter((p) => p.ref !== std), { ref: std, raw, temp_c: 22.1 }];
+          await reply(true, {
+            standard_ms: std,
+            raw,
+            sigma: 0.4,
+            temp_c: 22.1,
+            points_captured: sim.cal.points.map((p) => p.ref),
+          });
+        } else {
+          const pt = String(msg.args?.point) as "dry" | "wet";
+          const raw = pt === "dry" ? 2840 : 1190;
+          sim.cal.points = [...sim.cal.points.filter((p) => p.ref !== pt), { ref: pt, raw }];
+          await reply(true, {
+            point: pt,
+            raw,
+            sigma: 2.1,
+            points_captured: sim.cal.points.map((p) => p.ref),
+          });
+        }
+        return;
+      }
+      if (stepName === "commit") {
+        const pts = sim.cal.points;
+        if (msg.cmd === "calibrate_ph" && pts.length < 2) {
+          await reply(false, "need_two_points");
+          return;
+        }
+        if (msg.cmd === "calibrate_ec" && pts.length < 1) {
+          await reply(false, "need_one_point");
+          return;
+        }
+        if (
+          msg.cmd === "calibrate_moisture" &&
+          (!pts.some((p) => p.ref === "dry") || !pts.some((p) => p.ref === "wet"))
+        ) {
+          await reply(false, "need_dry_and_wet");
+          return;
+        }
+        clearInterval(sim.cal.timer);
+        sim.cal = null;
+        const ts = Math.floor(Date.now() / 1000);
+        const doneData =
+          msg.cmd === "calibrate_ph"
+            ? { slope_pct: 97.4, offset_mv: -1.8, points: pts, ts }
+            : msg.cmd === "calibrate_ec"
+              ? { k_factor: 1.02, points: pts, ts }
+              : { dry_raw: 2840, wet_raw: 1190, points: pts, ts };
+        // Clear any uncalibrated override on this entity.
+        if (sim.state.overrides[entityId]?.quality === "uncalibrated") {
+          delete sim.state.overrides[entityId];
+        }
+        await client
+          .publishAsync(
+            topic.event(sim.id),
+            JSON.stringify({ type: "calibration_done", entity: entityId, ts, data: doneData }),
+            { qos: 1 },
+          )
+          .catch(() => {});
+        await reply(true, doneData);
+        return;
+      }
+    }
+    await reply(false, "unknown_cmd");
+  }
+
   /** Off the network without saying goodbye: the broker publishes its LWT. */
   private async unitDrop(sim: Running) {
+    if (sim.cal) {
+      clearInterval(sim.cal.timer);
+      sim.cal = null;
+    }
     const c = sim.client;
     sim.client = null;
     if (c) {
@@ -278,12 +532,14 @@ export class SimRunner {
     if (sim.state.offline_until && sim.state.offline_until > Date.now()) return this.unitDrop(sim);
     if (!sim.client?.connected) return this.unitConnect(sim);
     const now = Date.now();
+    const chemMs = (sim.state.chem_s ?? CHEM_DEFAULT_S) * 1000;
     const due = readings(sim.state, new Date(now)).filter((r) => {
       const last = sim.lastSent[r.entity];
       if (!last) return true;
       const age = now - last.at;
       if (r.entity === "water_temp") return age >= 60_000 || Math.abs(Number(r.val) - Number(last.val)) >= 0.1;
       if (typeof r.val === "boolean") return age >= 300_000 || r.val !== last.val;
+      if (r.entity === "ph" || r.entity === "ec" || r.entity === "tds") return age >= chemMs;
       return age >= 60_000;
     });
     await this.publishReadings(sim, due, sim.client);

@@ -101,6 +101,11 @@ export const ALERT_KINDS = [
   "battery_low",
   "stale_entity",
   "broker_down",
+  "uncalibrated",
+  "calibration_due",
+  "probe_slope_low",
+  "pen_mismatch",
+  "config_out_of_sync",
 ] as const;
 export type AlertKind = (typeof ALERT_KINDS)[number];
 export const ALERT_SCOPES = ["system", "reservoir", "node"] as const;
@@ -122,7 +127,16 @@ export type AlertView = {
   test: boolean;
 };
 
-const NODE_HEALTH: readonly AlertKind[] = ["node_offline", "battery_low", "stale_entity", "broker_down"];
+const NODE_HEALTH: readonly AlertKind[] = [
+  "node_offline",
+  "battery_low",
+  "stale_entity",
+  "broker_down",
+  "uncalibrated",
+  "calibration_due",
+  "probe_slope_low",
+  "config_out_of_sync",
+];
 
 /** The notification category an alert goes to (design §3). */
 export function alertTopic(a: Pick<AlertView, "kind" | "severity">): "urgent" | "warnings" | "node_health" {
@@ -174,6 +188,16 @@ export function alertWords(a: Pick<AlertView, "kind" | "metric" | "value" | "lim
       return `${a.metric ? entityWords(a.metric) : "a sensor"} has gone quiet`;
     case "broker_down":
       return "can't reach the node broker";
+    case "uncalibrated":
+      return `${a.metric ? entityWords(a.metric) : "probe"} is uncalibrated`;
+    case "calibration_due":
+      return `${a.metric ? entityWords(a.metric) : "pH"} calibration is due`;
+    case "probe_slope_low":
+      return `${a.metric ? entityWords(a.metric) : "pH"} probe slope is low${a.value === null ? "" : ` (${fmt(a.value)}%)`}`;
+    case "pen_mismatch":
+      return `pen and node disagree on ${a.metric ? entityWords(a.metric) : "reading"}${a.value !== null && a.limit !== null ? ` (${fmt(a.limit)} vs ${fmt(a.value)})` : ""}`;
+    case "config_out_of_sync":
+      return "settings not applied on node";
   }
 }
 
@@ -243,4 +267,16 @@ export type LiveEvent =
       system_ids: string[];
     }
   | { type: "task"; id: string; change: "opened" | "closed"; system_id: string }
-  | { type: "node"; node_id: string; conn: string };
+  | { type: "node"; node_id: string; conn: string }
+  | {
+      type: "calibration_sample";
+      node_id: string;
+      entity_id: string;
+      raw: number;
+      val: number | null;
+      sigma: number;
+      stable: boolean;
+      stable_s: number | null;
+      temp_c: number | null;
+      t: number;
+    };

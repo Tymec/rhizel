@@ -100,6 +100,8 @@ function DateSheet({
   onPick: (v: string) => void;
   onClose: () => void;
 }) {
+  // Tapping a day only marks it; Done applies it.
+  const [picked, setPicked] = useState(value);
   const start = parse(value > today ? today : value);
   const [month, setMonth] = useState({ y: start.getFullYear(), m: start.getMonth() });
   const now = parse(today);
@@ -120,7 +122,13 @@ function DateSheet({
   ];
 
   return (
-    <Sheet open title={title} sub={dayLabel(value, today).replace(", ", " · ")} onClose={onClose}>
+    <Sheet
+      open
+      title={title}
+      sub={dayLabel(picked, today).replace(", ", " · ")}
+      onClose={onClose}
+      onDone={() => onPick(picked)}
+    >
       <div className="date-sheet">
         <div className="date-chips">
           {chips.map(([text, v]) => (
@@ -128,8 +136,8 @@ function DateSheet({
               key={text}
               type="button"
               className="chip-button"
-              aria-pressed={value === v}
-              onClick={() => onPick(v)}
+              aria-pressed={picked === v}
+              onClick={() => setPicked(v)}
             >
               {text}
             </button>
@@ -164,7 +172,7 @@ function DateSheet({
           {Array.from({ length: days }, (_, i) => {
             const v = todayIn(undefined, new Date(month.y, month.m, i + 1, 12));
             const future = v > today;
-            const cls = ["date-day", v === today && "date-today", v === value && "date-picked"]
+            const cls = ["date-day", v === today && "date-today", v === picked && "date-picked"]
               .filter(Boolean)
               .join(" ");
             return (
@@ -173,9 +181,9 @@ function DateSheet({
                 type="button"
                 className={cls}
                 disabled={future}
-                aria-pressed={v === value}
+                aria-pressed={v === picked}
                 aria-label={dayLabel(v, today)}
-                onClick={() => onPick(v)}
+                onClick={() => setPicked(v)}
               >
                 {i + 1}
               </button>

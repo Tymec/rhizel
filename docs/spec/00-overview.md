@@ -1,6 +1,6 @@
 # Rhizel — System Overview
 
-> Status: **v0.4** (2026-11-26; the app half is built, nodes run as simulations until the hardware exists). This is the source of truth for the project. The specs describe requirements and capabilities; named parts are examples or tested references. A concrete build (containers, crops, lights, host) is the owner's own business and is kept outside the repo.
+> Status: **v0.4** (2026-12-01; the app half is built, nodes run as simulations until the hardware exists). This is the source of truth for the project. The specs describe requirements and capabilities; named parts are examples or tested references. A concrete build (containers, crops, lights, host) is the owner's own business and is kept outside the repo.
 
 ## 1. Goal
 

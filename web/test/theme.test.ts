@@ -1,11 +1,20 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { getAppearance, getPalette, setAppearance, setPalette, THEME_COLORS } from "../src/theme";
+import {
+  getAppearance,
+  getPalette,
+  getPhotoFit,
+  setAppearance,
+  setPalette,
+  setPhotoFit,
+  THEME_COLORS,
+} from "../src/theme";
 
 afterEach(() => {
   vi.restoreAllMocks();
   localStorage.clear();
   delete document.documentElement.dataset.theme;
   delete document.documentElement.dataset.palette;
+  delete document.documentElement.dataset.photoFit;
 });
 
 describe("appearance", () => {
@@ -77,5 +86,35 @@ describe("color scheme palette", () => {
     expect(getPalette()).toBe("default");
     expect(() => setPalette("slate")).not.toThrow();
     expect(document.documentElement.dataset.palette).toBe("slate");
+  });
+});
+
+describe("photo fit", () => {
+  it("defaults to fill and remembers fit and stretch", () => {
+    expect(getPhotoFit()).toBe("fill");
+    expect(document.documentElement.dataset.photoFit).toBeUndefined();
+    setPhotoFit("fit");
+    expect(document.documentElement.dataset.photoFit).toBe("fit");
+    expect(getPhotoFit()).toBe("fit");
+    setPhotoFit("stretch");
+    expect(document.documentElement.dataset.photoFit).toBe("stretch");
+    expect(getPhotoFit()).toBe("stretch");
+    setPhotoFit("fill");
+    expect(document.documentElement.dataset.photoFit).toBeUndefined();
+    expect(getPhotoFit()).toBe("fill");
+  });
+
+  it("ignores unknown stored values and survives blocked storage", () => {
+    localStorage.setItem("rz-photo-fit", "zoom");
+    expect(getPhotoFit()).toBe("fill");
+    vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+      throw new Error("blocked");
+    });
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new Error("blocked");
+    });
+    expect(getPhotoFit()).toBe("fill");
+    expect(() => setPhotoFit("stretch")).not.toThrow();
+    expect(document.documentElement.dataset.photoFit).toBe("stretch");
   });
 });

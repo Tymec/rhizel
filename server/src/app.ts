@@ -25,6 +25,7 @@ import { createPhotoTickets, type PhotoTickets } from "./mcp/photoTickets.js";
 import { photoUploadRoutes } from "./mcp/photoUpload.js";
 import { mcpRoutes } from "./mcp/routes.js";
 import { createSessionStore, type SessionStore } from "./mcp/sessions.js";
+import { LightSync } from "./nodes/light.js";
 import { nodeRoutes } from "./nodes/routes.js";
 import type { NodesRuntime } from "./nodes/runtime.js";
 import { notifyAlert, notifySensorTask } from "./notify/alerts.js";
@@ -62,6 +63,8 @@ declare module "fastify" {
     bus: EventBus;
     /** The sensor check: alerts and sensor tasks from node values (M5a); main.ts starts it. */
     rules: RulesEngine;
+    /** Status light attention sync (M5b). */
+    lights: LightSync;
   }
 }
 
@@ -127,6 +130,7 @@ export async function buildApp(config: Config, deps: AppDeps): Promise<FastifyIn
     }),
   );
   app.addHook("onClose", async () => app.rules.stop());
+  app.decorate("lights", new LightSync());
   app.addHook("onClose", async () => app.sims.close());
   app.addHook("onRoute", (r) => {
     for (const m of [r.method].flat())

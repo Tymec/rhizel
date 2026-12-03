@@ -11,10 +11,11 @@
 1. **Built by one hand:** New features must reuse existing layout shells, card primitives, header patterns, dialog contracts, and tokens. Never invent one-off card styles, ad-hoc button variants, or bespoke breakpoints when a standard primitive exists.
 2. **Calm, scannable, aligned:** Visual alignment is a functional requirement, not a late polish pass. Headers, card edges, row baselines, and form labels must line up cleanly across desktop (`1440×900`, `920×900`) and phone (`390×844`).
 3. **One-handed phone, spacious desktop:** Phones prioritise `44 px` touch targets, single-column clarity, and bottom sheets; desktop (`≥ 900 px`) uses wide two-column detail layouts, centred dialogs, and compact one-line rows without wasting space or squeezing forms.
-4. **Zero regressions on edge states:** Every layout must look intentional when optional cards (e.g. `MoneyCard`, `EquipmentCard`, `Notes`) are absent, when a list is empty, when an entity is ended/archived, and across both dark and light modes in all 5 palettes.
+4. **Zero regressions on edge states:** Every layout must look intentional when optional cards (e.g. `MoneyCard`, `EquipmentCard`, `Notes`) are absent, when a list is empty, when an entity is ended/archived (dimmed to `0.6` opacity via `Row dim` / `.vessel-archived`), while loading (pending views show height-matched `Skeleton` / `.skel` placeholders, never blank holes; refetches keep prior data dimmed via `placeholderData` / `.is-stale`), and across both dark and light modes in all 5 palettes.
 5. **Canonical UI terminology (all user-facing copy lives in `web/src/strings/`):**
    - Use **`Spaces`** everywhere in UI labels, navigation, breadcrumbs, headings, and search — **never** `Places` (the URL route remains `/places`).
    - Use **`Owned`** for acquired Wishlist items (`Show owned`) — **never** `Got`.
+   - Use **`Enabled` / `Disabled`** for switch and feature states — **never** `On` / `Off` (binary sensor chart axes keep `On`/`Off`).
    - Use plain-spoken everyday verbs (`Turn pot`, never `Rotate`; `Money so far`, never bare `So far`) and never leak internal keys or coordinates (`R1C2`, `change_water`) onto screen.
 
 ---
@@ -24,7 +25,8 @@
 - **Always use CSS custom properties** from `web/src/styles/base.css`: `--bg`, `--panel`, `--surface`, `--surface-2`, `--edge`, `--line`, `--border`, `--text`, `--muted`, `--accent`, `--accent-text`, `--soft`, `--hover`, `--warn`, `--warn-bg`, `--danger`, `--danger-bg`, `--required`, `--focus-ring`, `--radius`, `--radius-tile`, `--tap`, `--ease`.
 - **No hardcoded colors** in page or component stylesheets (only semantic tier tokens in dedicated palette blocks that define both dark and light modes).
 - **Five built-in palettes (`data-palette` on `<html>`, omitted for `default`), dark & light:** `default`, `terracotta`, `slate`, `moss`, `espresso`. Never write `[data-palette="default"]` selectors (the attribute is deleted for `default`). Every new control, badge, divider, and focus state must preserve readable contrast across all 10 combinations.
-- **No cascading fade-in delays on navigation:** Tab switches and route transitions render in a single frame (keep primary tabs and wide Settings on a stable `<main key="tab">`). Never reintroduce per-item `opacity: 0` stagger delays on primary views.
+- **No cascading fade-in delays on navigation:** Tab switches and route transitions render in a single frame (keep primary tabs and wide Settings on a stable `<main key="tab">`). Never reintroduce per-item `opacity: 0` stagger delays on primary views. **Allowed transitions** (both skipped under `prefers-reduced-motion`): swapping between the main sidebar and Settings sidebar slides in (`200 ms`, `side-in` in `motion.css`), and switching appearance or palette cross-fades (`300 ms` via `html.theme-fade`).
+- **Photo fit setting (`data-photo-fit` on `<html>`):** Per-device preference in Settings › General (`fill` default with attribute omitted, `fit` letterboxed, `stretch` `object-fit: fill`). New hero/plant photo frames must honour `[data-photo-fit="fit"]` and `[data-photo-fit="stretch"]`.
 - **Tabular numerals:** Add `.tabular` (`font-variant-numeric: tabular-nums`) to every currency amount, count, percentage, date column, wattage, and sensor value so columns align vertically.
 - **CSS class isolation (strict):** Before modifying or restyling an existing shared class (for example `.gear-fold`, `.kit-card-pad`, `.dialog .sheet-foot`), grep all callers across `web/src/`. If a new visual treatment applies to only one context (e.g. a card-framed disclosure row vs. a plain form `<details>`), create a dedicated class (e.g. `.gear-stopped`) instead of mutating the shared class.
 
@@ -33,8 +35,8 @@
 ## 3. Page Shell, Navigation & Headers
 
 ### 3.1 Navigation chrome
-- **Desktop (`≥ 900 px`):** Persistent left sidebar (`240 px`) with brand mark, `+ Quick log` (`40 px`), `Search` (`Ctrl K`), primary nav (`Today`, `Alerts` with an unseen-count badge, `Plants`, `Spaces`, `Propagate`, `Costs`, `Settings`, `Activity`), and compact version + `Log out` footer.
-- **Wide Settings (`≥ 900 px`):** Because Settings has 8+ sections, entering `/settings/*` replaces the main sidebar with `SettingsSideNav` (`← Back to app`, `SETTINGS` label, vertical icon-labelled section list, version + `Log out` footer) beside a centred `820 px` content pane. Never place two vertical sidebars side by side or cram 8+ sections into a horizontal tab bar.
+- **Desktop (`≥ 900 px`):** Persistent left sidebar (`240 px`, collapsible to a `64 px` icon-only rail via `.side-nav-toggle`; defaults to collapsed at `≤ 1100 px` narrow desktop unless toggled, shared across `SideNav` and `SettingsSideNav`) with brand mark, `+ Quick log` (`40 px`), `Search` (`Ctrl K`), primary nav (`Today`, `Alerts` with an unseen-count badge, `Plants`, `Spaces`, `Propagate`, `Costs`, `Settings`, `Activity`), and compact version + `Log out` footer.
+- **Wide Settings (`≥ 900 px`):** Because Settings has 8+ sections, entering `/settings/*` replaces the main sidebar with `SettingsSideNav` (`← Back to app`, `SETTINGS` label, vertical icon-labelled section list, version + `Log out` footer; shares the `240 px ↔ 64 px` rail toggle) beside a centred `820 px` content pane. Never place two vertical sidebars side by side or cram 8+ sections into a horizontal tab bar.
 - **Phone (`< 900 px`):** Solid `--surface` bottom bar (`1 px --edge` top border, never translucent) with 5 balanced slots: **Today · Plants · `+` · Spaces · Propagate**, where `+` is a protruding `54 px` `--accent` circle opening Quick log + quick-add shortcuts. `Settings` sits as a calm `44 px` icon button in the top-right header of primary tabs; on Today a `bell` icon button (`.bell-link`, with the unseen count) sits beside it and opens Alerts. Never add a 6th slot to the phone bottom bar.
 - **Developer feedback trigger:** Floating bottom-right button on desktop only; hidden on phone (`@media (max-width: 899px)`), where feedback is triggered by deliberate phone shake (`useFeedbackTriggers` in `web/src/feedback/useShake.ts`) or `Settings › Developer › Send feedback`.
 
@@ -49,7 +51,7 @@
   - On phone top-level tabs, the primary add button is the `44 px` `.square-button` with `<Icon name="plus" />`.
 
 ### 3.3 Section headings (`.section-h`) — ALWAYS outside cards
-- **No nested cards on detail & grouped-list pages (strict):** Never wrap a `.kit-card` inside a `<Panel>` or another bordered container on detail pages (`Room`, `System`, `Vessel`, `Plant`, `Product`, `Costs`) or grouped lists (`Shelf`, `Plants`, `Seeds`). `<Panel>` is reserved exclusively for top-level overview grids that group multi-card tiles (`Spaces › Rooms`, `Propagate › Vessels`). Every detail or list section sits directly on `--bg` under an external `.section-h` header:
+- **No nested cards on detail & grouped-list pages (strict):** Never wrap a `.kit-card` inside a `<Panel>` or another bordered container on detail pages (`Room`, `System`, `Vessel`, `Plant`, `Product`, `Costs`) or grouped lists (`Shelf`, `Plants`, `Seeds`). `<Panel>` is reserved exclusively for top-level overview grids (`Spaces › Rooms`, `Propagate › Vessels`), where items sit as flat rows directly on the panel surface (no inner nested card borders). Every detail or list section sits directly on `--bg` under an external `.section-h` header:
   ```tsx
   <section className="stack-tight" aria-label={title}>
     <div className="section-h">
@@ -86,15 +88,17 @@ There are **three distinct card modes** — never conflate their padding:
   - Desktop: sit inline between metadata and the flush-right side column (never pushing titles or right-aligned counts out of column).
   - Phone: wrap cleanly directly under the subtitle so titles never truncate and the right rail stays flush.
 - **Progress bars inside rows:** Place progress indicators compactly **inline on the right** beside the chevron (`68px` phone / `108px` desktop, `5px` tall, `border-radius: 999px`) rather than stacking a full-width bar underneath text that breaks standard row padding.
-- **Trailing affordance:** Every navigable or sheet-opening row ends with `<Icon name="forward" size={16} />` in `--muted` and applies `@media (hover: hover)` `--hover` background feedback. Never use raw `›` or `×` characters.
+- **Trailing affordance:** Every navigable or sheet-opening row uses `<Row chevron>` (which renders `<Icon name="forward" size={16} className="kit-row-chevron" />` in `--muted`) and applies `@media (hover: hover)` `--hover` background feedback. Destructive action rows in action lists (such as `End plant` inside Plant `More…`) pass `danger` (`kit-row-danger`, plain `--danger` title text). Never use raw `›` or `×` characters.
 - **Row + inline action** (`AlertRow`): a `60 px` navigable row whose one quick action (`Got it`, a compact `38 px` `.button-soft`) sits at the trailing end instead of the forward icon. The action is a real `<button>` outside the row's link; once done it becomes a muted `Seen`.
 
 ### 4.3 Collapsible disclosures & inline card buttons
-- **Disclosures (`Bottles` on phone, `Stopped using (N)` on Room):** Frame secondary collapsible sections inside a bordered card (`background: var(--surface); border: 1px solid var(--edge); border-radius: var(--radius); overflow: hidden;`) with a full-width summary/button row (`min-height: 46–48px`, label left, count + rotating `<Icon name="down" size={16} />` right) and a `--line` top border on the expanded body. **Never** leave naked floating green text or bare `<summary>` text dangling underneath a card.
+- **Plain `<details>` disclosures:** Standard collapsible sections (`.fieldset`, `.notify-more`, `.disclosure`, `.gear-fold`, `.use-pick-rest`, `.fb-details`) automatically get a trailing CSS-mask chevron that rotates `180°` when open (declared in `web/src/styles/base.css`). Any new plain `<details>` class must be added to that `:where(...)` list instead of hand-drawing another marker.
+- **Card-framed & custom disclosures (`Bottles` on phone, `Stopped using (N)` on Room, `Money so far` breakdown):** Frame standalone secondary disclosures inside a bordered card (`background: var(--surface); border: 1px solid var(--edge); border-radius: var(--radius); overflow: hidden;`) with a full-width summary/button row (`min-height: 46–48px`, label left, count + rotating `<Icon name="down" size={16} />` right) and a `--line` top border on the expanded body. **Never** leave naked floating green text or bare `<summary>` text dangling underneath a card.
 - **Inline secondary buttons inside cards:** Actions such as `+ Opened a new one` use a compact `.button-outline` (`width: fit-content; min-height: 38px; padding: 0 14px; font-size: 13.5px;`), never a full-width dark `.button-soft` slab inside a content card.
 
 ### 4.4 Tile grids on phone
 - Adjacent groups of quick-action tiles that form one visual grid (e.g. `<CareTiles>` + `<div className="tiles">` on phone `Plant` detail) must be wrapped together in `.stack-tight` (`gap: 8px`) so the gap between the two groups matches the `8px` gap inside `.tiles`. Never leave them as bare siblings inside `.page.stack` (`gap: 16px`).
+- `CareTiles` flows plant and pot care scopes into one grid (keeping a separate headed group only for a shared system/reservoir), and on phone a lone last odd tile spans both columns (`.care-tiles > :last-child:nth-child(odd)`).
 
 ---
 
@@ -118,7 +122,7 @@ There are **three distinct card modes** — never conflate their padding:
   - `Product`: `Shelf ↔ Recent uses`, then `Dose ↔ Bottles`.
   - `Room`: racks + `Free-standing` + `Propagation` (left) ↔ `Money` + `Equipment` + framed `.gear-stopped` disclosure (right), using uniform `.section-h` headers and `align-items: start` so top baselines align cleanly and the right column closes with a matching bordered card rather than dangling text.
 - **Stretch rule (critical):**
-  - **DO** stretch matched single-content cards in a paired row (`Dose ↔ Bottles`, `Spots ↔ Readings`, `Where it sits ↔ Money so far`, `Seed batches ↔ Money`) so their bottom borders meet cleanly.
+  - **DO** stretch matched single-content cards in a paired row (`Dose ↔ Bottles`, `Spots ↔ Readings`, `Where it sits ↔ Money so far`) so their bottom borders meet cleanly.
   - **DO NOT** stretch a variable-height list card (`Recent uses`, `Equipment`, `Plants`) to match a taller neighbor — stretching a list card creates an ugly blank void below its last row. Use `align-items: start` on rows containing a list card.
 - **Conditional empty-cell guard (critical):** Never render a paired 2-column top row unless **both** left and right slots actually render content. Always guard the split wrapper on both conditions (for example `hasMoney && (alive || pl?.type === "site")` on `Plant`; `batchesBlock && hasMoney` on `Vessel`; and omit pairing `Dose ↔ Bottles` when `DoseCard` returns `null` for piece-based products) so absent optional cards fall back cleanly with zero empty column gaps.
 
@@ -131,7 +135,8 @@ There are **three distinct card modes** — never conflate their padding:
 - **Subpage:** Navigable entities with their own URLs or multi-step/bulk geometry flows (`Bulk add`, `New system`, detail pages, `Settings`).
 
 ### 6.2 Sheet & Dialog chrome contract
-- **Flex layout:** Pinned `.sheet-head` → scrollable `.sheet-body` → pinned full-bleed `.sheet-foot` (`1 px --edge` top hairline) via `Sheet`'s `footer` prop or `<SheetFooter>`.
+- **Flex layout:** Pinned `.sheet-head` → scrollable `.sheet-body` (sets `data-scrolled="true"` while scrolled to reveal a subtle header hairline on phone) → pinned full-bleed `.sheet-foot` (`1 px --edge` top hairline) via `Sheet`'s `footer` prop or `<SheetFooter>`.
+- **Pick sheets (`onDone`):** Sheets that pick a value (`TimeField` wheels, `DateField` calendar) pass `onDone`: `Done` sits top-right in `.sheet-head` on phone and as the primary `.sheet-foot` button on wide screens; closing via Escape, scrim, or `×` cancels without applying. An explicit `footer` prop wins over `onDone`'s default footer.
 - **Empty footer rule:** Both `.sheet-foot:empty` and `.dialog .sheet-foot:empty` **must** be `display: none` (declared *after* `.dialog .sheet-foot` so specificity never overrides it). Instant-pick sheets with no footer buttons (e.g. `RangeSheet` presets) must never display a stray bottom divider.
 - **No vestigial sticky footer hacks:** Because `.dialog` is a flex column with `overflow: hidden` and a flex-pinned `.sheet-foot`, never apply `position: sticky` to `.dialog .sheet-foot`.
 - **Keyboard & focus trap:**
@@ -153,7 +158,10 @@ There are **three distinct card modes** — never conflate their padding:
   - **Never** render `<span>*</span>` inside `<label>` (breaks Testing Library `getByLabelText("Name")`).
   - **Never** add `(optional)` to field labels or `"Optional"` as a placeholder.
 - **Side-by-side input + chip rows:** Use `align-items: start` on the grid row so labels share the exact same top baseline, and set `min-height: 44px; align-items: center;` on the chip container so pills vertically centre beside the `44 px` input.
-- **Date fields in narrow / 2-column phone rows:** On `@media (max-width: 899px)`, hide `.date-button > .muted` (the weekday/secondary suffix) and set `.date-main { white-space: nowrap; }` inside 2-column form rows (`.purchase-phone`, `.money-two`) so `Today` or `18 Nov 2026` never wraps onto two lines. On desktop, allocate enough column width (`≥ 204px`) for `18 Nov 2026 Wed` on one line.
+- **Date & time fields:**
+  - Time inputs always use `TimeField` (two scrolling wheels in an `onDone` sheet on phone; typed `HH:MM` numeric fields on desktop) — **never** native `<input type="time">`.
+  - `DateField` marks the chosen day in an `onDone` sheet and applies on `Done`.
+  - On `@media (max-width: 899px)`, hide `.date-button > .muted` (the weekday/secondary suffix) and set `.date-main { white-space: nowrap; }` inside 2-column form rows (`.purchase-phone`, `.money-two`) so `Today` or `18 Nov 2026` never wraps onto two lines. On desktop, allocate enough column width (`≥ 204px`) for `18 Nov 2026 Wed` on one line.
 - **Action labels & footer button pairs:** Keep dialog footer buttons text-only and concise (`Save`, `Add`, `Move`, `Done`) when the dialog title already names the object. Keep explicit nouns on multi-entity screen headers (`Add room`, `Add system`, `Add rack`) and final destructive confirmations (`End plant`, `Delete for good`). On phone footers, keep labels single-line (`white-space: nowrap`): use equal columns (`1fr 1fr` / `.sheet-buttons`) for confirm pairs and `auto minmax(0, 1fr)` (`.purchase-line-acts`) for asymmetric secondary + primary pairs (`Remove line` + `Done`).
 
 ---
@@ -164,27 +172,29 @@ There are **three distinct card modes** — never conflate their padding:
   - Sits inside a `.stepper-field` (`--panel`, `1 px --edge`, `16 px` radius) with the field label top-left.
   - Display the unit **inline beside the centred value** (`18.0 L` inside `.stepper-val-wrap`, keeping `data-testid="stepper-<id>-value"` on the numeric span only and setting ``aria-valuetext={unit ? `${value.toFixed(decimals)} ${unit}` : undefined}`` on the `spinbutton`). **Never** orphan the unit far off in the top-right corner of the card.
   - Clicking or pressing Enter/Space switches to a direct numeric input.
+- **Compact Settings steppers (`MiniStepper` / `DaysField` in `MiniStepper.tsx`):** Use `MiniStepper` (compact `− value +` pill) for inline Settings rows (`Data`, `Heartbeat`) and `DaysField` when desktop rows should show a typed number + unit (`Late after`) while keeping the compact stepper on phones. Reserve the framed `Stepper` above for logging forms.
 - **Inline quantity rows (`UsageSection.tsx` — "What you used"):**
   - Keep `−`, `[input]`, and `+` strictly adjacent and symmetrical: `[−] [45] [+]  ml  ×`.
   - Place the fixed-width unit label (`min-width: 24px`, `--muted`) **after `+`** (before the remove `×` button) — **never** wedge the unit between the numeric input and `+`.
 
 ---
 
-## 8. Sensors (built, M5a) and patterns for upcoming milestones
+## 8. Sensors & nodes (built, M5a + M5b) and patterns for upcoming milestones
 
-### 8.1 Built in M5a
+### 8.1 Built in M5a & M5b
 - **Charts:** uPlot on **canvas** (lazy-loaded with its CSS), coloured from the theme tokens read at draw time through `getComputedStyle` (`--accent` line, `--soft` band, `--warn` limits, `--line` grid, `--muted` text) and redrawn when `data-theme` or `data-palette` changes. The hex values in `Chart.tsx` are only fallbacks for a token that can't be read; never use them as colours. Width follows the container (`ResizeObserver`), `.tabular` readouts, the range chips `24 h · 7 d · 30 d · 1 y`, and explicit no-data and offline states. PC: a full-width panel under the readings; phone: a sheet.
 - **Alert banners** (system and node pages): one `kit-card` `.alert-banners` above the page content, with **no `.section-h`** (a notice, not a section). Warnings are muted in `--warn`; Urgent is filled in `--warn` with an `Urgent` badge. `Got it` sits inline as a button; a seen alert stays until its condition clears, without the button. `--danger` stays reserved for M5c's leaks and the safety bus.
 - **Who gets what** (Settings › Notifications): a `.who-table` of destinations × categories that scrolls sideways inside its card on phone. Its `.who-toggle` is the **one place a compact switch is allowed** (`38 × 22 px` look, `44 px` hit area through `::before`); everywhere else use the shared `<Switch>`.
+- **Adoption & calibration wizards, status lights & config sync (M5b):** Multi-step sheets (`AdoptSheet`, `CalibrateSheet`) reuse `.wizard-steps` / `.wizard-dots` / `.step-of`, `.add-node-progress`, and pinned `.sheet-foot` actions. Node detail and Settings › Nodes reuse `.node-dot`, `[data-stale="true"]`, `.notice-warn`, `.wake-grid`, `.node-split`, and `.notify-when` / `.notify-line` (split-card at `≤ 560px`) for status-light quiet hours.
 
-### 8.2 Upcoming (M5b, M5c, MG, MD, M6)
+### 8.2 Upcoming (M5c, MG, MD, M6)
 
 Agents implementing upcoming hardware, safety, and plugin milestones must build on these existing primitives rather than inventing parallel chrome:
 
-- **Multi-step wizard sheets (M5b adoption & calibration, MG probe calibration):** Reuse `.wizard-steps` / `.wizard-dots` / `.step-of`, `.add-node-progress` checklists, and `.wizard-actions` (`Back` + `Next`/`Save` inside pinned `.sheet-foot`), keeping every step within the non-scrolling `1440×900` desktop dialog height budget.
+- **Multi-step wizard sheets (MG probe calibration):** Reuse the M5b wizard primitives above, keeping every step within the non-scrolling `1440×900` desktop dialog height budget.
 - **Sparklines (M6 side panel):** follow the chart rules in §8.1 (tokens, no fixed widths that overflow `390px`, `prefers-reduced-motion`).
-- **Node liveness, staleness, battery & pending config (M5b, MG):** Reuse `nodes.css` primitives — `.node-dot[data-live="online|asleep|late|offline|unknown"]`, `[data-stale="true"]` dimming, `.notice-warn` for pending wake config ("Applies at next wake") and low battery (`≤ 20%`), `.wake-grid` chip selector, and `.node-split` (`340px / 1fr`) for wide inspection views.
-- **Safety states, Maintenance Mode & Status Light controls (M5b, M5c):** Maintain strict semantic separation between `--warn` (overdue / out-of-range / late node) and `--danger` (active leak, safety-bus trip, `SAFE_HOLD`). Render active safety alerts as prominent non-dismissible banners; distinguish muted trays from the never-muted floor sentinel during timed Maintenance Mode; reuse `.notify-when` / `.notify-line` (split-card at `≤ 560px`) for status-light quiet hours.
+- **Node liveness, staleness, battery & pending config (MG):** Reuse the `nodes.css` primitives listed in §8.1.
+- **Safety states & Maintenance Mode (M5c):** Maintain strict semantic separation between `--warn` (overdue / out-of-range / late node) and `--danger` (active leak, safety-bus trip, `SAFE_HOLD`). Render active safety alerts as prominent non-dismissible banners and distinguish muted trays from the never-muted floor sentinel during timed Maintenance Mode.
 - **Plugins & API keys (MD, M6):** Plugins live in the desktop sidebar / Settings or a dedicated Plugins list (never adding a 6th slot to the phone bottom bar). Reuse `.key-box` one-time secret reveal for `api`/`plugin` keys, and ensure any embedded 3D plugin view keeps main-app Safety alerts and navigation visible.
 
 ---

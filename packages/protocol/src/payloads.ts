@@ -9,6 +9,30 @@ declare const TextDecoder: new () => { decode(input: Uint8Array): string };
 const num = z.number().refine(Number.isFinite, { message: "must be a finite number" });
 const ts = z.number().int().nonnegative();
 const entityId = z.string().regex(ENTITY_ID_RE, { message: "must be lowercase letters, digits or _ (1–32)" });
+const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}$/;
+const HHMM_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+export const LIGHT_STATES = ["ok", "attention", "warn", "critical"] as const;
+export type LightState = (typeof LIGHT_STATES)[number];
+export const LightStateSchema = z.enum(LIGHT_STATES);
+export const HexColorSchema = z.string().regex(HEX_COLOR_RE, { message: "must be #rrggbb" });
+export const QuietHoursWindowSchema = z.looseObject({
+  from: z.string().regex(HHMM_RE, { message: "must be HH:MM" }),
+  to: z.string().regex(HHMM_RE, { message: "must be HH:MM" }),
+});
+export type QuietHoursWindow = z.infer<typeof QuietHoursWindowSchema>;
+export const StatusLightColorsSchema = z.looseObject({
+  ok: HexColorSchema,
+  attention: HexColorSchema,
+  warn: HexColorSchema,
+  critical: HexColorSchema,
+});
+export type StatusLightColors = z.infer<typeof StatusLightColorsSchema>;
+export const StatusLightConfigSchema = z.looseObject({
+  enabled: z.boolean().optional(),
+  colors: StatusLightColorsSchema.optional(),
+});
+export type StatusLightConfig = z.infer<typeof StatusLightConfigSchema>;
 
 export const EntitySchema = z.looseObject({
   id: entityId,
@@ -98,7 +122,16 @@ const configBody = {
   rev: z.number().int().nonnegative(),
   name: z.string().max(60).optional(),
   tz: z.string().max(64).optional(),
-  intervals: z.looseObject({ report_s: z.number().int().positive().optional() }).optional(),
+  intervals: z
+    .looseObject({
+      report_s: z.number().int().positive().optional(),
+      chem_s: z.number().int().min(30).max(3600).optional(),
+    })
+    .optional(),
+  tds_factor: num.min(0.4).max(1.0).optional(),
+  quiet_hours: QuietHoursWindowSchema.nullable().optional(),
+  status_light: StatusLightConfigSchema.optional(),
+  attention_ack: ts.optional(),
 };
 export const ConfigDesiredSchema = z.looseObject(configBody);
 export type ConfigDesired = z.infer<typeof ConfigDesiredSchema>;
@@ -109,12 +142,92 @@ export const CmdSchema = z.looseObject({
   cmd: z.string().min(1).max(32),
   args: z.looseObject({}).optional(),
 });
+export type Cmd = z.infer<typeof CmdSchema>;
 export const CmdResultSchema = z.looseObject({
   req: z.string().min(1).max(32),
   ok: z.boolean(),
   data: z.looseObject({}).optional(),
   error: z.string().max(200).optional(),
 });
+export type CmdResult = z.infer<typeof CmdResultSchema>;
+
+// Protocol v0.5 typed command args & event data schemas (envelope remains looseObject for unknown commands/events)
+export const IdentifyArgsSchema = z.looseObject({
+  seconds: z.number().int().min(1).max(60).optional(),
+});
+export type IdentifyArgs = z.infer<typeof IdentifyArgsSchema>;
+
+export const TestLightArgsSchema = z.looseObject({
+  state: LightStateSchema.optional(),
+  color: HexColorSchema,
+  seconds: z.number().int().min(1).max(30).optional(),
+});
+export type TestLightArgs = z.infer<typeof TestLightArgsSchema>;
+
+export const SetAttentionArgsSchema = z.looseObject({
+  state: LightStateSchema,
+  color: HexColorSchema,
+  since: ts.optional(),
+});
+export type SetAttentionArgs = z.infer<typeof SetAttentionArgsSchema>;
+
+export const CalibratePhArgsSchema = z.discriminatedUnion("step", [
+  z.looseObject({ step: z.literal("start") }),
+  z.looseObject({ step: z.literal("capture"), buffer: num.min(1).max(14) }),
+  z.looseObject({ step: z.literal("commit") }),
+  z.looseObject({ step: z.literal("cancel") }),
+]);
+export type CalibratePhArgs = z.infer<typeof CalibratePhArgsSchema>;
+
+export const CalibrateEcArgsSchema = z.discriminatedUnion("step", [
+  z.looseObject({ step: z.literal("start") }),
+  z.looseObject({ step: z.literal("capture"), standard_ms: num.min(0.05).max(50) }),
+  z.looseObject({ step: z.literal("commit") }),
+  z.looseObject({ step: z.literal("cancel") }),
+]);
+export type CalibrateEcArgs = z.infer<typeof CalibrateEcArgsSchema>;
+
+export const CalibrateMoistureArgsSchema = z.discriminatedUnion("step", [
+  z.looseObject({ step: z.literal("start") }),
+  z.looseObject({ step: z.literal("capture"), point: z.enum(["dry", "wet"]) }),
+  z.looseObject({ step: z.literal("commit") }),
+  z.looseObject({ step: z.literal("cancel") }),
+]);
+export type CalibrateMoistureArgs = z.infer<typeof CalibrateMoistureArgsSchema>;
+
+export const CalibrationSampleDataSchema = z.looseObject({
+  raw: num,
+  val: num.optional(),
+  sigma: num.nonnegative(),
+  stable: z.boolean(),
+  stable_s: z.number().int().nonnegative().optional(),
+  temp_c: num.optional(),
+});
+export type CalibrationSampleData = z.infer<typeof CalibrationSampleDataSchema>;
+
+export const CalibrationPointSchema = z.looseObject({
+  ref: z.union([num, z.enum(["dry", "wet"])]),
+  raw: num,
+  temp_c: num.optional(),
+});
+export type CalibrationPoint = z.infer<typeof CalibrationPointSchema>;
+
+export const CalibrationDoneDataSchema = z.looseObject({
+  slope_pct: num.optional(),
+  offset_mv: num.optional(),
+  k_factor: num.optional(),
+  dry_raw: num.optional(),
+  wet_raw: num.optional(),
+  points: z.array(CalibrationPointSchema).optional(),
+  ts: ts.optional(),
+});
+export type CalibrationDoneData = z.infer<typeof CalibrationDoneDataSchema>;
+
+export const ConfigRejectedDataSchema = z.looseObject({
+  rev: z.number().int().nonnegative().optional(),
+  reasons: z.array(z.string()).optional(),
+});
+export type ConfigRejectedData = z.infer<typeof ConfigRejectedDataSchema>;
 
 /** One schema per topic kind (status is handled by parseStatus: it may be plain text). */
 export const PAYLOAD_SCHEMAS = {

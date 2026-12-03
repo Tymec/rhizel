@@ -39,11 +39,14 @@
 .button-soft:active:not(:disabled),
 .place-card:active,
 .chip-button:active,
-a.kit-row:active,
-button.kit-row:active,
 .button-danger:active:not(:disabled),
 .pressable:active {
   transform: scale(0.98);
+}
+/* A row inside a card presses with a darker fill, not a shrink (which pulled it away from the card's edges). */
+a.kit-row:active,
+button.kit-row:active {
+  background: var(--hover);
 }
 @media (hover: hover) {
   a.kit-row:hover,
@@ -122,6 +125,18 @@ button.kit-row:active,
   height: 124px;
   border-radius: var(--radius);
 }
+.skel-spent {
+  height: 68px;
+  border-radius: var(--radius);
+}
+.skel-gear {
+  height: 96px;
+  border-radius: var(--radius);
+}
+.costs-page.is-stale > :not(header, .range-pill) {
+  opacity: 0.55;
+  transition: opacity 160ms var(--ease);
+}
 @keyframes shimmer {
   from {
     background-position: 200% 0;
@@ -131,7 +146,20 @@ button.kit-row:active,
   }
 }
 
+/* The sidebar swaps between the app's and Settings' (a different component each): the new one slides in. */
+.side-nav {
+  animation: side-in 200ms var(--ease);
+}
+@keyframes side-in {
+  from {
+    opacity: 0;
+    transform: translateX(-10px);
+  }
+}
 @media (prefers-reduced-motion: reduce) {
+  .side-nav {
+    animation: none;
+  }
   .stagger > *,
   .skel {
     animation: none;

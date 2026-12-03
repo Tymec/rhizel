@@ -1,25 +1,87 @@
-import { type ConfigDesired, topic } from "@rhizel/protocol";
-import { WAKE_DEFAULT_S } from "@rhizel/shared";
-import { eq, ne } from "drizzle-orm";
+import { isDeepStrictEqual } from "node:util";
+import { type ConfigDesired, type StatusLightColors, topic } from "@rhizel/protocol";
+import {
+  CHEM_DEFAULT_S,
+  SETTINGS_DEFAULTS,
+  type StatusLightQuiet,
+  TDS_FACTOR_DEFAULT,
+  WAKE_DEFAULT_S,
+} from "@rhizel/shared";
+import { and, eq, inArray, isNull, ne } from "drizzle-orm";
 import type { Executor } from "../db/client.js";
-import { node, nodeConfig } from "../db/schema.js";
+import { entity, node, nodeConfig, setting } from "../db/schema.js";
+import { resolveQuietHours } from "./light.js";
 import { posixTz } from "./posixTz.js";
 import type { NodesRuntime } from "./runtime.js";
 
 type NodeRow = typeof node.$inferSelect;
 
+type GlobalNodeSettings = {
+  quiet: StatusLightQuiet;
+  colors: StatusLightColors;
+  tdsFactor: number;
+};
+
+async function readGlobalNodeSettings(tx: Executor): Promise<GlobalNodeSettings> {
+  const rows = await tx
+    .select()
+    .from(setting)
+    .where(inArray(setting.key, ["status_light_quiet", "status_light_colors", "tds_factor"]));
+  const map = new Map(rows.map((r) => [r.key, r.value]));
+  return {
+    quiet: (map.get("status_light_quiet") as StatusLightQuiet | undefined) ?? SETTINGS_DEFAULTS.status_light_quiet,
+    colors: (map.get("status_light_colors") as StatusLightColors | undefined) ?? SETTINGS_DEFAULTS.status_light_colors,
+    tdsFactor: (map.get("tds_factor") as number | undefined) ?? TDS_FACTOR_DEFAULT,
+  };
+}
+
 /** The wake interval the server wants (the last one it sent, else the node's own, else 3 h). */
 export const wantedReportS = (n: NodeRow, last?: Record<string, unknown> | null) =>
   ((last?.intervals as { report_s?: number } | undefined)?.report_s ?? n.reportS ?? WAKE_DEFAULT_S) as number;
 
-/** What a node should run with (03 §3 config/desired): its name, the Settings timezone, a battery node's wake. */
-function desiredFor(n: NodeRow, tz: string, rev: number, reportS?: number): ConfigDesired {
+/** What a node should run with (Protocol v0.5 config/desired). */
+function desiredFor(
+  n: NodeRow,
+  tz: string,
+  rev: number,
+  globalSettings: GlobalNodeSettings,
+  entityClasses: ReadonlySet<string>,
+  opts: { reportS?: number; attentionAck?: number } = {},
+): ConfigDesired {
+  const hasChem = entityClasses.has("ph") || entityClasses.has("ec");
+  const hasTds = entityClasses.has("ec") || entityClasses.has("tds");
+  const intervals: { report_s?: number; chem_s?: number } = {};
+  if (n.power === "battery") intervals.report_s = opts.reportS ?? wantedReportS(n);
+  if (hasChem) intervals.chem_s = n.chemS ?? CHEM_DEFAULT_S;
+
+  const quietHours = resolveQuietHours(globalSettings.quiet, n.lightConfig);
+
   return {
     rev,
     ...(n.name && { name: n.name }),
     tz: posixTz(tz),
-    ...(n.power === "battery" && { intervals: { report_s: reportS ?? wantedReportS(n) } }),
+    ...(Object.keys(intervals).length > 0 && { intervals }),
+    ...(hasTds && { tds_factor: n.tdsFactor ?? globalSettings.tdsFactor }),
+    quiet_hours: quietHours,
+    status_light: {
+      enabled: n.lightConfig?.enabled ?? true,
+      colors: globalSettings.colors,
+    },
+    ...(n.power === "battery" && opts.attentionAck !== undefined && { attention_ack: opts.attentionAck }),
   };
+}
+
+async function liveEntityClasses(tx: Executor, nodeId: string): Promise<Set<string>> {
+  const rows = await tx
+    .select({ class: entity.class, entityId: entity.entityId })
+    .from(entity)
+    .where(and(eq(entity.nodeId, nodeId), isNull(entity.goneAt)));
+  const set = new Set<string>();
+  for (const r of rows) {
+    if (r.class) set.add(r.class);
+    set.add(r.entityId);
+  }
+  return set;
 }
 
 /**
@@ -31,14 +93,20 @@ export async function publishConfig(
   rt: NodesRuntime,
   nodeId: string,
   tz: string,
-  opts: { reportS?: number } = {},
+  opts: { reportS?: number; attentionAck?: number } = {},
 ): Promise<void> {
   const [n] = await tx.select().from(node).where(eq(node.id, nodeId));
   if (!n || n.status === "removed") return;
   const [last] = await tx.select().from(nodeConfig).where(eq(nodeConfig.nodeId, nodeId)).for("update");
+  const globalSettings = await readGlobalNodeSettings(tx);
+  const classes = await liveEntityClasses(tx, nodeId);
   const now = new Date();
   const rev = Math.max(Math.floor(now.getTime() / 1000), (last?.rev ?? 0) + 1);
-  const desired = desiredFor(n, tz, rev, opts.reportS ?? wantedReportS(n, last?.desired));
+  const prevAck = typeof last?.desired?.attention_ack === "number" ? last.desired.attention_ack : undefined;
+  const desired = desiredFor(n, tz, rev, globalSettings, classes, {
+    reportS: opts.reportS ?? wantedReportS(n, last?.desired),
+    attentionAck: opts.attentionAck ?? prevAck,
+  });
   const row = { rev, desired: desired as Record<string, unknown>, desiredAt: now, rejected: null };
   await tx
     .insert(nodeConfig)
@@ -47,25 +115,41 @@ export async function publishConfig(
   await rt.publish(topic.configDesired(nodeId), JSON.stringify(desired), { retain: true });
 }
 
-/** After a timezone change in Settings: every node gets its new config. */
+/** After a timezone or global node settings change in Settings: every active node gets its new config. */
 export async function republishAll(db: Executor, rt: NodesRuntime, tz: string): Promise<void> {
   const rows = await db.select({ id: node.id }).from(node).where(ne(node.status, "removed"));
-  for (const r of rows) await publishConfig(db, rt, r.id, tz);
+  for (const r of rows) {
+    try {
+      await publishConfig(db, rt, r.id, tz);
+    } catch {
+      /* continue updating remaining nodes; syncConfigs catches up on reconnect */
+    }
+  }
 }
 
 /**
- * When the broker connects (at start, or back after an outage): every node gets its config again. One that
- * changed while the broker was away (a new timezone) gets a new rev; the rest go out unchanged, at the same rev,
- * which a node that has them ignores (a broker that lost its retained messages has none to give).
+ * When the broker connects (at start, or back after an outage): every node gets its config again. One whose
+ * desired config changed while the broker was away (timezone, TDS factor, status light) gets a new rev; the rest
+ * go out unchanged, at the same rev.
  */
 export async function syncConfigs(db: Executor, rt: NodesRuntime, tz: string): Promise<void> {
   const rows = await db.select({ id: node.id }).from(node).where(ne(node.status, "removed"));
   for (const r of rows) await resendConfig(db, rt, r.id, tz);
 }
 
-/** The stored config again, or a new one when it has none yet or its timezone is out of date. */
+/** The stored config again, or a new one when it has none yet or its desired fields are out of date. */
 export async function resendConfig(db: Executor, rt: NodesRuntime, nodeId: string, tz: string): Promise<void> {
+  const [n] = await db.select().from(node).where(eq(node.id, nodeId));
+  if (!n || n.status === "removed") return;
   const [cfg] = await db.select().from(nodeConfig).where(eq(nodeConfig.nodeId, nodeId));
-  if (!cfg || cfg.desired.tz !== posixTz(tz)) return publishConfig(db, rt, nodeId, tz);
+  if (!cfg) return publishConfig(db, rt, nodeId, tz);
+  const globalSettings = await readGlobalNodeSettings(db);
+  const classes = await liveEntityClasses(db, nodeId);
+  const prevAck = typeof cfg.desired.attention_ack === "number" ? cfg.desired.attention_ack : undefined;
+  const expected = desiredFor(n, tz, cfg.rev, globalSettings, classes, {
+    reportS: wantedReportS(n, cfg.desired),
+    attentionAck: prevAck,
+  });
+  if (!isDeepStrictEqual(cfg.desired, JSON.parse(JSON.stringify(expected)))) return publishConfig(db, rt, nodeId, tz);
   await rt.publish(topic.configDesired(nodeId), JSON.stringify(cfg.desired), { retain: true });
 }

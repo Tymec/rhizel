@@ -1,0 +1,12 @@
+{
+  "topic": "rhizel/rz-unit-a1b2c3/cmd",
+  "payload": {
+    "req": "a1b2c3d5",
+    "cmd": "test_light",
+    "args": {
+      "state": "warn",
+      "color": "#f59e0b",
+      "seconds": 5
+    }
+  }
+}

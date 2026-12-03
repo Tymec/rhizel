@@ -2,6 +2,13 @@
 
 ## Coming next
 
+- Node adoption wizard: blink a node's light to locate it, assign it to a rack, bind each sensor individually to a system, reservoir or rack, and run an optional live sensor-trigger check (WS-VER-01b). Edit bindings anytime from the node page.
+- Live calibration wizard for pH, EC and pot moisture probes with live stability feedback, calibration history, pen-check mismatch hints when a hand reading disagrees with a node, and probe/config-sync alerts.
+- Status lights and quiet hours: pick colours per alert state in Settings › Nodes, set global or per-node quiet hours (critical alerts always show), blink or test a node's light, and tune chemistry intervals and TDS factors.
+- Assistants can list node calibrations, blink or test a node's status light, update per-entity bindings (with confirmation), and change per-node intervals and status-light settings.
+
+## 0.4.2 — 2026-12-01
+
 - Node values on charts: tap a reading on a system or a sensor on a node page for 24 h, 7 d, 30 d or a year, with your plants' range, the alert limits, what you logged and your care on it.
 - Targets per system: from your plants by default, or your own (and "Use the plants' range" to go back). Water temperature warns outside 15–24 °C and is urgent above 26 °C until you set your own. Air temperature and humidity alert only on limits you set; your plants' range shows on the chart.
 - Alerts: water too warm or cold, air or humidity outside your own limits, a node offline, a battery low, a sensor gone quiet. They show on Today ("Needs a look"), on the system and node pages and in a new Alerts list; "Got it" says you've seen one.
@@ -13,6 +20,11 @@
 - Putting a plant back in its batch keeps its own reminders and finished tasks in Activity with its notes, and they show in the entry's details. Old Activity about the plant opens its batch; Activity about anything else that was removed no longer opens a missing page.
 - A system or tray with nothing growing in it stops reminding you to water, top up or check it ("Paused while nothing grows here") until a plant or batch goes in, and then its reminders count from that day instead of showing as late at once. The tray-dry check and your own custom reminders keep going.
 - Between releases the version reads like 0.4.1+4ca85c3 (the release it builds on and its commit), in Settings and in the side menu, and the Changelog heads this build's unreleased lines with it.
+- Photos open large from a plant's picture or its history entry, with caption editing and two-tap delete; Settings › General adds a visual Photos fit setting (Fill, Fit, or Stretch).
+- Desktop sidebar collapses to an icon-only rail (default on narrow desktop windows), switching themes cross-fades cleanly, and the sidebar slides in between the app and Settings.
+- Time fields use wheels on phones and typed fields on a computer, the day picker applies on Done, and a rule task done today stays on Today marked "Done today".
+- Plant More menu is a clean row list with a Track growth switch, a Settling in Start button, and care grouped by system, pot, or plant; Money so far starts with its breakdown collapsed.
+- Feedback polish: flat room panels, skeletons on Today and equipment cards, dimmed reloads on Costs, no jump when toggling archived vessels, side-by-side receipts on wide screens, scrollable cost picker and dedicated Developer › Feedback page, one-tap backup path copy, and "Enabled/Disabled" wording.
 
 ## 0.4.1 — 2026-11-29
 

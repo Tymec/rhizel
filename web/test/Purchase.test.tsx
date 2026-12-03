@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Costs } from "../src/pages/Costs";
 import { strings } from "../src/strings";
-import { setWide } from "./media";
+import { setMedia, setWide } from "./media";
 import { httpError, mockApi, renderAt } from "./render";
 
 const P = strings.costs.purchases;
@@ -362,6 +362,7 @@ describe("Purchase sheet", () => {
     });
     await user.click(await screen.findByRole("button", { name: P.openReceipt }));
     const sheet = await screen.findByRole("dialog", { name: P.receipt });
+    expect(sheet).not.toHaveClass("dialog-wide");
     expect(within(sheet).getByRole("img", { name: P.receipt })).toHaveAttribute("src", "/api/photos/ph1/full");
     await user.click(within(sheet).getByRole("button", { name: P.removeReceipt }));
     expect(calls.some((c) => c.method === "DELETE")).toBe(false);
@@ -369,6 +370,32 @@ describe("Purchase sheet", () => {
     await user.click(within(sheet).getByRole("button", { name: P.removeReceipt }));
     await waitFor(() => expect(calls.some((c) => c.method === "DELETE" && c.path === "/api/photos/ph1")).toBe(true));
     await waitFor(() => expect(screen.queryByRole("dialog", { name: P.receipt })).toBeNull());
+  });
+
+  it("at >= 1200 px, opens the receipt in the side pane with sheet-foot confirm and toggles receipt-side", async () => {
+    const user = userEvent.setup();
+    setMedia({ "(min-width: 900px)": true, "(min-width: 1200px)": true });
+    try {
+      const { calls } = setup("/costs?purchase=p1", {
+        "GET /api/purchases/p1": { ...VIEW, receipts: [{ id: "ph1" }] },
+        "DELETE /api/photos/ph1": undefined,
+      });
+      await user.click(await screen.findByRole("button", { name: P.openReceipt }));
+      const pane = await screen.findByRole("complementary", { name: P.receipt });
+      expect(document.body).toHaveClass("receipt-side");
+      expect(pane.querySelector(".receipt-pane-body img.receipt-full")).toHaveAttribute("src", "/api/photos/ph1/full");
+      const foot = pane.querySelector(".sheet-foot") as HTMLElement;
+      expect(foot).not.toBeNull();
+      await user.click(within(foot).getByRole("button", { name: P.removeReceipt }));
+      expect(calls.some((c) => c.method === "DELETE")).toBe(false);
+      expect(within(foot).getByText(P.removeReceiptAsk)).toBeInTheDocument();
+      await user.click(within(foot).getByRole("button", { name: P.removeReceipt }));
+      await waitFor(() => expect(calls.some((c) => c.method === "DELETE" && c.path === "/api/photos/ph1")).toBe(true));
+      await waitFor(() => expect(screen.queryByRole("complementary", { name: P.receipt })).toBeNull());
+      expect(document.body).not.toHaveClass("receipt-side");
+    } finally {
+      setMedia({ "(min-width: 900px)": false, "(min-width: 1200px)": false });
+    }
   });
 
   it("deleting a purchase asks once", async () => {

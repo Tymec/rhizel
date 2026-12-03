@@ -13,8 +13,10 @@ import { Sheet } from "../../components/Sheet";
 import { Skeleton } from "../../components/Skeleton";
 import { Switch } from "../../components/Switch";
 import { useToast } from "../../components/Toast";
-import { FeedbackSection } from "../../feedback/FeedbackList";
+import { FeedbackSummaryCard } from "../../feedback/FeedbackList";
+import { openFeedback } from "../../feedback/useShake";
 import { strings } from "../../strings";
+import { useWide } from "../../useWide";
 
 const D = strings.developer;
 
@@ -29,6 +31,7 @@ function faults(s: SimView): string {
 
 /** Settings › Developer (M2): simulated nodes and the fault script. */
 export function Developer() {
+  const wide = useWide();
   const sims = useSims();
   const nodes = useNodes();
   const add = useAddSim();
@@ -40,7 +43,14 @@ export function Developer() {
     add.mutate(kind, { onSuccess: () => toast.show(D.added), onError: (err) => toast.show(errorText(err)) });
   return (
     <>
-      <FeedbackSection />
+      <div className="stack-tight">
+        <FeedbackSummaryCard />
+        {!wide && (
+          <button type="button" className="link-button settings-add dev-send-feedback" onClick={() => openFeedback()}>
+            {strings.feedback.button}
+          </button>
+        )}
+      </div>
       <section aria-label={D.sims} className="stack-tight">
         <h2 className="settings-group-title">{D.sims}</h2>
         {sims.isPending ? (

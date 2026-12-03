@@ -34,11 +34,13 @@ describe("DateField", () => {
     expect(field).toHaveTextContent("TodayMon 23 Nov");
   });
 
-  it("chips pick and close the sheet", async () => {
+  it("chips mark a day; Done applies it and closes the sheet", async () => {
     const user = userEvent.setup();
     render(<Harness />);
     await user.click(screen.getByRole("button", { name: "Since" }));
     await user.click(screen.getByRole("button", { name: T.weekAgo }));
+    expect(value()).toBe("2026-11-23"); // only marked until Done
+    await user.click(screen.getByRole("button", { name: "Done" }));
     expect(value()).toBe("2026-11-16");
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Since" })).toHaveTextContent("16 Nov 2026");
@@ -56,6 +58,7 @@ describe("DateField", () => {
     await user.click(screen.getByRole("button", { name: T.prevMonth }));
     expect(screen.getByText("October 2026")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Thu 1 Oct 2026" }));
+    await user.click(screen.getByRole("button", { name: "Done" }));
     expect(value()).toBe("2026-10-01");
   });
 

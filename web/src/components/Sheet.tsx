@@ -1,4 +1,4 @@
-import { createContext, type ReactNode, useContext, useEffect, useId, useRef, useState } from "react";
+import { createContext, type ReactNode, type RefObject, useContext, useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { strings } from "../strings";
 import { useWide } from "../useWide";
@@ -8,6 +8,30 @@ import { Icon } from "./icons";
 const stack: symbol[] = [];
 
 const SheetFooterCtx = createContext<HTMLDivElement | null>(null);
+const SheetOwnerCtx = createContext<symbol | null>(null);
+
+type Companion = { owner: symbol; ref: RefObject<HTMLElement | null>; onClose: () => void };
+let companion: Companion | null = null;
+
+/**
+ * Registers a side-by-side companion pane (e.g. a receipt next to the purchase dialog) with the enclosing
+ * sheet so Tab trapping includes it and Escape closes the companion before the sheet itself.
+ */
+export function useSheetCompanion(ref: RefObject<HTMLElement | null>, onClose: () => void, active: boolean) {
+  const ownerCtx = useContext(SheetOwnerCtx);
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
+  useEffect(() => {
+    if (!active) return;
+    const owner = ownerCtx ?? stack.at(-1);
+    if (!owner) return;
+    const entry: Companion = { owner, ref, onClose: () => closeRef.current() };
+    companion = entry;
+    return () => {
+      if (companion === entry) companion = null;
+    };
+  }, [active, ownerCtx, ref]);
+}
 
 /** Portals action buttons into the enclosing Sheet's pinned full-bleed footer without remounting the Sheet. */
 export function SheetFooter({ children }: { children: ReactNode }) {
@@ -28,6 +52,11 @@ type Props = {
   footer?: ReactNode;
   /** An icon beside the title. */
   lead?: ReactNode;
+  /**
+   * For a sheet that picks something: Done applies it (top right on the phone, in the footer on wide screens)
+   * and closing any other way cancels.
+   */
+  onDone?: () => void;
 };
 
 const FOCUSABLE =
@@ -48,16 +77,20 @@ export function Sheet({
   size = "normal",
   footer,
   lead,
+  onDone,
 }: Props) {
   const wide = useWide();
   const panel = useRef<HTMLDivElement>(null);
   const opener = useRef<HTMLElement | null>(null);
+  const me = useRef(Symbol("sheet")).current;
   const [footEl, setFootEl] = useState<HTMLDivElement | null>(null);
+  const [scrolled, setScrolled] = useState(false);
   const titleId = useId();
   const close = useRef(onClose);
   close.current = onClose;
 
   useEffect(() => {
+    setScrolled(false);
     if (!open) return;
     opener.current = document.activeElement as HTMLElement | null;
     // A field marked data-autofocus wins; else the first field.
@@ -66,21 +99,23 @@ export function Sheet({
       panel.current?.querySelector<HTMLElement>("input, textarea, select") ??
       panel.current;
     first?.focus();
-    const me = Symbol("sheet");
     const prevOverflow = document.body.style.overflow;
     if (stack.length === 0) document.body.style.overflow = "hidden";
     stack.push(me);
     // Only the top sheet answers Escape and Tab trapping, so nested dialogs stay independent.
     const onKey = (e: KeyboardEvent) => {
       if (stack.at(-1) !== me) return;
+      const peer = companion?.owner === me ? companion : null;
       if (e.key === "Escape") {
-        close.current();
+        if (peer) peer.onClose();
+        else close.current();
         return;
       }
       if (e.key === "Tab" && panel.current) {
-        const items = [...panel.current.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
-          (el) => el.offsetParent !== null || el.getClientRects().length > 0,
-        );
+        const roots = [panel.current, peer?.ref.current].filter((r): r is HTMLElement => Boolean(r));
+        const items = roots
+          .flatMap((root) => [...root.querySelectorAll<HTMLElement>(FOCUSABLE)])
+          .filter((el) => el.offsetParent !== null || el.getClientRects().length > 0);
         if (items.length === 0) {
           e.preventDefault();
           panel.current.focus();
@@ -88,13 +123,12 @@ export function Sheet({
         }
         const firstEl = items[0]!;
         const lastEl = items.at(-1)!;
-        if (e.shiftKey && (document.activeElement === firstEl || !panel.current.contains(document.activeElement))) {
+        const active = document.activeElement;
+        const inside = roots.some((root) => root.contains(active));
+        if (e.shiftKey && (active === firstEl || !inside)) {
           e.preventDefault();
           lastEl.focus();
-        } else if (
-          !e.shiftKey &&
-          (document.activeElement === lastEl || !panel.current.contains(document.activeElement))
-        ) {
+        } else if (!e.shiftKey && (active === lastEl || !inside)) {
           e.preventDefault();
           firstEl.focus();
         }
@@ -116,7 +150,7 @@ export function Sheet({
         }
       }
     };
-  }, [open]);
+  }, [open, me]);
 
   if (!open) return null;
   const heading = (
@@ -144,21 +178,40 @@ export function Sheet({
           ) : (
             heading
           )}
-          <button
-            type="button"
-            className={wide ? "icon-button sheet-close" : "link-button"}
-            onClick={onClose}
-            aria-label={wide ? strings.actions.close : undefined}
-          >
-            {wide ? <Icon name="close" size={18} /> : closeLabel}
-          </button>
+          {onDone && !wide ? (
+            <button type="button" className="link-button" onClick={onDone}>
+              {strings.actions.done}
+            </button>
+          ) : (
+            <button
+              type="button"
+              className={wide ? "icon-button sheet-close" : "link-button"}
+              onClick={onClose}
+              aria-label={wide ? strings.actions.close : undefined}
+            >
+              {wide ? <Icon name="close" size={18} /> : closeLabel}
+            </button>
+          )}
         </div>
-        <SheetFooterCtx.Provider value={footEl}>
-          <div className="sheet-body">{children}</div>
-          <div ref={setFootEl} className="sheet-foot">
-            {footer}
-          </div>
-        </SheetFooterCtx.Provider>
+        <SheetOwnerCtx.Provider value={me}>
+          <SheetFooterCtx.Provider value={footEl}>
+            <div
+              className="sheet-body"
+              data-scrolled={scrolled || undefined}
+              onScroll={(e) => setScrolled(e.currentTarget.scrollTop > 0)}
+            >
+              {children}
+            </div>
+            <div ref={setFootEl} className="sheet-foot">
+              {footer ??
+                (onDone && wide && (
+                  <button type="button" className="button-primary" onClick={onDone}>
+                    {strings.actions.done}
+                  </button>
+                ))}
+            </div>
+          </SheetFooterCtx.Provider>
+        </SheetOwnerCtx.Provider>
       </div>
     </div>,
     document.body,

@@ -4,6 +4,9 @@ export type Appearance = (typeof APPEARANCES)[number];
 export const PALETTES = ["default", "terracotta", "slate", "moss", "espresso"] as const;
 export type Palette = (typeof PALETTES)[number];
 
+export const PHOTO_FITS = ["fill", "fit", "stretch"] as const;
+export type PhotoFit = (typeof PHOTO_FITS)[number];
+const FIT_KEY = "rz-photo-fit";
 const KEY = "rz-appearance";
 const PALETTE_KEY = "rz-palette";
 
@@ -45,12 +48,24 @@ export function applyAppearance(a: Appearance): void {
   applyThemeColor(a);
 }
 
+let fadeTimer: ReturnType<typeof setTimeout> | undefined;
+
+/** A chosen switch (not the first paint) cross-fades colours for a moment instead of blinking. */
+function fadeColours(): void {
+  const root = document.documentElement;
+  if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+  root.classList.add("theme-fade");
+  clearTimeout(fadeTimer);
+  fadeTimer = setTimeout(() => root.classList.remove("theme-fade"), 350);
+}
+
 export function setAppearance(a: Appearance): void {
   try {
     localStorage.setItem(KEY, a);
   } catch {
     // Blocked storage: the choice still applies for this visit.
   }
+  fadeColours();
   applyAppearance(a);
 }
 
@@ -76,5 +91,31 @@ export function setPalette(p: Palette): void {
   } catch {
     // Blocked storage: the choice still applies for this visit.
   }
+  fadeColours();
   applyPalette(p);
+}
+
+/** How a wide or tall photo sits in its frame (this device): "fill" crops, "fit" shows the whole picture, "stretch" fills without cropping. */
+export function getPhotoFit(): PhotoFit {
+  try {
+    const v = localStorage.getItem(FIT_KEY);
+    return (PHOTO_FITS as readonly string[]).includes(v ?? "") ? (v as PhotoFit) : "fill";
+  } catch {
+    return "fill";
+  }
+}
+
+export function applyPhotoFit(f: PhotoFit): void {
+  const root = document.documentElement;
+  if (f === "fill") delete root.dataset.photoFit;
+  else root.dataset.photoFit = f;
+}
+
+export function setPhotoFit(f: PhotoFit): void {
+  try {
+    localStorage.setItem(FIT_KEY, f);
+  } catch {
+    // Blocked storage: the choice still applies for this visit.
+  }
+  applyPhotoFit(f);
 }

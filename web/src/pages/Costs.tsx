@@ -94,7 +94,7 @@ export function Costs() {
   );
 
   return (
-    <section className="page stack costs-page">
+    <section className={`page stack costs-page${summary.isPlaceholderData ? " is-stale" : ""}`}>
       {!wide && <TopBar backTo="/" backLabel={c.back} title={c.title} />}
       <header className="page-head">
         <div className="page-head-main">
@@ -253,6 +253,7 @@ function Electricity({ s, money, wide }: { s: Sum; money: Money; wide: boolean }
           <div className="costs-elec-pad">
             <Link to="/settings/money" className="costs-hint">
               {c.setKwhPrice}
+              <Icon name="forward" size={18} />
             </Link>
           </div>
         )}

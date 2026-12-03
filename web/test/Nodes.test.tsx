@@ -27,7 +27,7 @@ describe("Settings › Nodes", () => {
     open();
     const waitingList = await screen.findByRole("region", { name: N.waitingN(1) });
     expect(within(waitingList).getByText("rz-unit-a1b2c3")).toBeInTheDocument();
-    expect(within(waitingList).getByRole("link", { name: /Attach/ })).toHaveAttribute("href", "/nodes/rz-unit-a1b2c3");
+    expect(within(waitingList).getByRole("link", { name: /Set up/ })).toHaveAttribute("href", "/nodes/rz-unit-a1b2c3");
     const attached = screen.getByRole("region", { name: N.attachedN(3) });
     expect(within(attached).getByRole("link", { name: /Monstera pot/ })).toHaveTextContent("82 %");
     expect(within(attached).getByRole("link", { name: /Monstera pot/ })).toHaveTextContent(/asleep · next wake 17:20/i);

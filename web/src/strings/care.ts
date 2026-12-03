@@ -54,6 +54,7 @@ export const care = {
     nothingSoon: "Nothing in the next two days.",
     done: (what: string) => `Done: ${what}`,
     more: "More options",
+    doneToday: "Done today",
     snooze: (d: number) => (d === 1 ? "Snooze 1 day" : `Snooze ${d} days`),
     skip: "Skip this time",
     badge: (n: number) => `Today, ${n} due`,

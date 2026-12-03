@@ -11,10 +11,14 @@ import {
   type Appearance,
   getAppearance,
   getPalette,
+  getPhotoFit,
   PALETTES,
   type Palette,
+  PHOTO_FITS,
+  type PhotoFit,
   setAppearance,
   setPalette,
+  setPhotoFit,
 } from "../../theme";
 import { AboutGroup } from "./About";
 
@@ -33,6 +37,11 @@ export function General() {
   const choose = (a: Appearance) => {
     setAppearance(a);
     setChoice(a);
+  };
+  const [fit, setFitChoice] = useState<PhotoFit>(getPhotoFit);
+  const chooseFit = (f: PhotoFit) => {
+    setPhotoFit(f);
+    setFitChoice(f);
   };
   const choosePalette = (p: Palette) => {
     setPalette(p);
@@ -74,11 +83,60 @@ export function General() {
             })}
           </div>
         </div>
+        <div className="settings-row settings-row-sep">
+          <span className="field-label">
+            {strings.settings.photos}
+            <small className="muted photo-fit-hint">{strings.settings.photosHint}</small>
+          </span>
+          <div className="photo-fit-grid" role="radiogroup" aria-label={strings.settings.photos}>
+            {PHOTO_FITS.map((f) => (
+              <button
+                key={f}
+                type="button"
+                role="radio"
+                aria-checked={fit === f}
+                className="photo-fit-card"
+                onClick={() => chooseFit(f)}
+              >
+                <span className="photo-fit-frame" data-fit={f} aria-hidden="true">
+                  <PhotoFitPreview stretch={f === "stretch"} />
+                </span>
+                <span className="photo-fit-name">{strings.settings.photoFitOptions[f]}</span>{" "}
+                <span className="photo-fit-sub">{strings.settings.photoFitSubs[f]}</span>
+              </button>
+            ))}
+          </div>
+        </div>
       </div>
       <TimezoneRow />
       <DeveloperRow />
       <AboutGroup />
     </>
+  );
+}
+
+/** Wide 16:10 botanical scene with edge markers so Fill crops edges, Fit letterboxes in --bg, and Stretch fills the square. */
+function PhotoFitPreview({ stretch }: { stretch?: boolean }) {
+  return (
+    <svg viewBox="0 0 80 50" preserveAspectRatio={stretch ? "none" : undefined} aria-hidden="true" focusable="false">
+      <rect width="80" height="50" fill="var(--soft)" />
+      <rect y="36" width="80" height="14" fill="var(--surface-2)" opacity="0.55" />
+      <path
+        d="M5 10V5h5M70 5h5v5M5 40v5h5M70 45h5v-5"
+        fill="none"
+        stroke="var(--accent)"
+        strokeOpacity="0.45"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path d="M11 33c-3 0-5-2.2-5-5.2 3.2 0 5 2 5 5.2z" fill="var(--accent)" opacity="0.4" />
+      <path d="M69 31c3 0 5-2.2 5-5.2-3.2 0-5 2-5 5.2z" fill="var(--accent)" opacity="0.4" />
+      <path d="M40 41V16" fill="none" stroke="var(--accent)" strokeWidth="2.4" strokeLinecap="round" />
+      <path d="M40 31c-7.5 0-12.5-4.5-12.5-11 5.5 0 12.5 3.8 12.5 11z" fill="var(--accent)" />
+      <path d="M40 25c7.5 0 12.5-4.5 12.5-11-5.5 0-12.5 3.8-12.5 11z" fill="var(--accent)" />
+      <path d="M32.5 41h15" fill="none" stroke="var(--accent)" strokeWidth="2" strokeLinecap="round" />
+    </svg>
   );
 }
 

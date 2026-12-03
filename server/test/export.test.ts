@@ -68,6 +68,9 @@ describe("export", () => {
       "notify_test_systems",
       "quiet_hours",
       "release_check",
+      "status_light_colors",
+      "status_light_quiet",
+      "tds_factor",
       "timezone",
     ]);
   });

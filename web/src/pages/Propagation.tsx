@@ -69,7 +69,11 @@ function CarePill({ sum }: { sum: CareSummary[string] | undefined }) {
   const w = sum?.worst;
   if (!w || w.state === "none") return null;
   const text = strings.care.pill(kindLabel(w.kind, w.text), daysBetween(today, w.due));
-  return <Badge tone={w.state === "overdue" ? "warn" : "ok"}>{text}</Badge>;
+  return (
+    <Badge tone={w.state === "overdue" ? "warn" : "ok"} title={text}>
+      {text}
+    </Badge>
+  );
 }
 
 /** One panel per vessel, in room order (UI design §11.6). */
@@ -189,7 +193,11 @@ export function Propagation() {
               const vp = young.filter((p) => p.placement?.type === "vessel" && p.placement.vessel_id === v.id);
               const isActive = v.status === "active";
               return (
-                <div key={v.id} style={{ "--i": i } as CSSProperties}>
+                <div
+                  key={v.id}
+                  className={isActive ? undefined : "vessel-archived"}
+                  style={{ "--i": i } as CSSProperties}
+                >
                   <Panel
                     label={v.name}
                     title={

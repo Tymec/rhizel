@@ -1,5 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { isRiskyEntity, MAX_ENTITIES, MAX_PAYLOAD_BYTES, parsePayload, parseStatus } from "../src/index.js";
+import {
+  CalibrateEcArgsSchema,
+  CalibrateMoistureArgsSchema,
+  CalibratePhArgsSchema,
+  CalibrationSampleDataSchema,
+  IdentifyArgsSchema,
+  isRiskyEntity,
+  MAX_ENTITIES,
+  MAX_PAYLOAD_BYTES,
+  parsePayload,
+  parseStatus,
+  SetAttentionArgsSchema,
+  TestLightArgsSchema,
+} from "../src/index.js";
 
 const buf = (v: unknown) => Buffer.from(typeof v === "string" ? v : JSON.stringify(v));
 const meta = (entities: unknown[]) => ({ v: 1, id: "rz-unit-a1b2c3", role: "unit", entities });
@@ -61,6 +74,56 @@ describe("parsePayload", () => {
   it("accepts config with rev as Unix seconds", () => {
     const r = parsePayload("config_desired", buf({ rev: 1794650000, name: "Pot", intervals: { report_s: 3600 } }));
     expect(r.ok).toBe(true);
+  });
+  it("accepts v0.5 config_desired fields and rejects out-of-range values", () => {
+    const ok = parsePayload(
+      "config_desired",
+      buf({
+        rev: 1794650000,
+        intervals: { chem_s: 120 },
+        tds_factor: 0.7,
+        quiet_hours: { from: "22:00", to: "07:00" },
+        status_light: {
+          enabled: true,
+          colors: { ok: "#000000", attention: "#3b82f6", warn: "#f59e0b", critical: "#ef4444" },
+        },
+        attention_ack: 1794650500,
+      }),
+    );
+    expect(ok.ok).toBe(true);
+    expect(parsePayload("config_desired", buf({ rev: 1, quiet_hours: null })).ok).toBe(true);
+    expect(parsePayload("config_desired", buf({ rev: 1, intervals: { chem_s: 10 } })).ok).toBe(false);
+    expect(parsePayload("config_desired", buf({ rev: 1, tds_factor: 1.5 })).ok).toBe(false);
+    expect(parsePayload("config_desired", buf({ rev: 1, quiet_hours: { from: "25:00", to: "07:00" } })).ok).toBe(false);
+  });
+});
+
+describe("v0.5 command & event schemas", () => {
+  it("validates identify, test_light and set_attention args", () => {
+    expect(IdentifyArgsSchema.safeParse({ seconds: 10 }).success).toBe(true);
+    expect(IdentifyArgsSchema.safeParse({ seconds: 0 }).success).toBe(false);
+    expect(TestLightArgsSchema.safeParse({ state: "warn", color: "#f59e0b", seconds: 5 }).success).toBe(true);
+    expect(TestLightArgsSchema.safeParse({ color: "red" }).success).toBe(false);
+    expect(SetAttentionArgsSchema.safeParse({ state: "critical", color: "#ef4444", since: 1794650000 }).success).toBe(
+      true,
+    );
+  });
+  it("validates calibration command args and sample data", () => {
+    expect(CalibratePhArgsSchema.safeParse({ step: "capture", buffer: 4.01 }).success).toBe(true);
+    expect(CalibratePhArgsSchema.safeParse({ step: "capture", buffer: 15 }).success).toBe(false);
+    expect(CalibrateEcArgsSchema.safeParse({ step: "capture", standard_ms: 1.413 }).success).toBe(true);
+    expect(CalibrateMoistureArgsSchema.safeParse({ step: "capture", point: "dry" }).success).toBe(true);
+    expect(CalibrateMoistureArgsSchema.safeParse({ step: "capture", point: "damp" }).success).toBe(false);
+    expect(
+      CalibrationSampleDataSchema.safeParse({
+        raw: 175.4,
+        val: 4.03,
+        sigma: 0.6,
+        stable: true,
+        stable_s: 10,
+        temp_c: 22.1,
+      }).success,
+    ).toBe(true);
   });
 });
 

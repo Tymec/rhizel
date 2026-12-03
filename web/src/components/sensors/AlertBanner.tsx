@@ -1,3 +1,4 @@
+import { Link } from "react-router";
 import { useAckAlert, useAlerts } from "../../api/sensorQueries";
 import { strings } from "../../strings";
 import { Icon } from "../icons";
@@ -28,6 +29,19 @@ export function AlertBanners(p: { systemId: string } | { nodeId: string }) {
               </span>
               <small className="muted">{strings.alerts.since(sinceText(a.opened_at))}</small>
             </span>
+            {a.scope.type === "node" &&
+              a.metric &&
+              (a.kind === "pen_mismatch" ||
+                a.kind === "calibration_due" ||
+                a.kind === "uncalibrated" ||
+                a.kind === "probe_slope_low") && (
+                <Link
+                  to={`/nodes/${encodeURIComponent(a.scope.id)}?calibrate=${encodeURIComponent(a.metric)}`}
+                  className="alert-banner-button"
+                >
+                  Calibrate
+                </Link>
+              )}
             {!a.acked_at && (
               <button
                 type="button"

@@ -67,9 +67,12 @@ export async function startIngest(db: Db, rt: NodesRuntime, log: IngestLog, bus?
   const onMessage = (topic: string, payload: Buffer, packet: { retain?: boolean }) => {
     if (!topic.startsWith("rhizel/")) return;
     queues.push(topic.split("/")[1] ?? "", () =>
-      handleMessage({ db, writer, bus, now: () => new Date(), log }, topic, payload, Boolean(packet.retain)).catch(
-        (err) => log.warn({ err: String(err), topic }, "handling an MQTT message failed"),
-      ),
+      handleMessage(
+        { db, writer, bus, rpc: rt.rpc, now: () => new Date(), log },
+        topic,
+        payload,
+        Boolean(packet.retain),
+      ).catch((err) => log.warn({ err: String(err), topic }, "handling an MQTT message failed")),
     );
   };
   rt.client.on("message", onMessage);

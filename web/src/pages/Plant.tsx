@@ -9,7 +9,7 @@ import { useDaysSince } from "../components/care/careWords";
 import { MoneyCard } from "../components/costs/MoneyCard";
 import { HarvestSheet } from "../components/HarvestSheet";
 import { Icon, type IconName, PlantGlyph } from "../components/icons";
-import { Badge, Card, TopBar } from "../components/kit";
+import { Badge, Card, Row, TopBar } from "../components/kit";
 import { PhotoSheet } from "../components/PhotoInput";
 import { PlantIcon } from "../components/PlantIcon";
 import { errorText } from "../components/SaveForm";
@@ -82,6 +82,20 @@ function PlantPage({ p, species }: { p: PlantView; species?: SpeciesView }) {
   const where = !pl ? strings.plants.notPlaced : pl.type === "vessel" ? pl.vessel_name : pl.system_name;
   const total = harvests.data?.stats.total_weight_g ?? 0;
   const events = timeline.data ?? [];
+  const latestPhoto = events.find((e) => e.kind === "photo") ?? null;
+  const openPhoto = (img: React.ReactNode) =>
+    latestPhoto ? (
+      <button
+        type="button"
+        className="photo-open"
+        aria-label={strings.photo.viewerTitle}
+        onClick={() => setEntry(latestPhoto)}
+      >
+        {img}
+      </button>
+    ) : (
+      img
+    );
   const wide = useWide();
   const careScope = useMemo(() => ({ type: "plant" as const, id: p.id }), [p.id]);
   const careLog = useCareLogger();
@@ -106,7 +120,7 @@ function PlantPage({ p, species }: { p: PlantView; species?: SpeciesView }) {
           <header className="plant-hero">
             <div className="plant-pic">
               {p.photo_thumb ? (
-                <img src={p.photo_thumb} alt={p.name} />
+                openPhoto(<img src={p.photo_thumb} alt={p.name} />)
               ) : (
                 <PlantGlyph name={iconOf(p.species.id)} size={120} />
               )}
@@ -234,7 +248,11 @@ function PlantPage({ p, species }: { p: PlantView; species?: SpeciesView }) {
       ) : (
         <>
           <header className="hero">
-            <PlantIcon icon={iconOf(p.species.id)} photoUrl={p.photo_thumb} size={72} label={p.name} />
+            {p.photo_thumb ? (
+              openPhoto(<PlantIcon icon={iconOf(p.species.id)} photoUrl={p.photo_thumb} size={72} label={p.name} />)
+            ) : (
+              <PlantIcon icon={iconOf(p.species.id)} photoUrl={null} size={72} label={p.name} />
+            )}
             <div className="hero-main">
               <h1 className="hero-title">{p.name}</h1>
               <div className="muted latin">
@@ -335,7 +353,7 @@ function PlantPage({ p, species }: { p: PlantView; species?: SpeciesView }) {
           }}
         />
       )}
-      <Sheet open={sheet === "more"} title={p.name} onClose={close}>
+      <Sheet open={sheet === "more"} title={p.name} closeLabel={strings.actions.close} onClose={close}>
         <MoreCare
           scope={careScope}
           onPick={(t) => {
@@ -343,18 +361,15 @@ function PlantPage({ p, species }: { p: PlantView; species?: SpeciesView }) {
             careLog.log(t);
           }}
         />
-        {alive && <MoreModifiers p={p} onDone={close} />}
-        <button type="button" className="button-soft" onClick={() => setSheet("details")}>
-          {strings.plant.editDetails}
-        </button>
-        {alive && p.origin_batch_id && (
-          <button type="button" className="button-soft" onClick={() => setSheet("putBack")}>
-            {strings.plant.putBack}
-          </button>
-        )}
-        <button type="button" className="button-soft" onClick={() => setSheet("end")}>
-          {strings.plant.end}
-        </button>
+        <div className="care-more-h muted small">{strings.plant.thisPlant}</div>
+        <div className="kit-card">
+          {alive && <MoreModifiers p={p} onDone={close} />}
+          <Row title={strings.plant.editDetails} chevron onClick={() => setSheet("details")} />
+          {alive && p.origin_batch_id && (
+            <Row title={strings.plant.putBack} chevron onClick={() => setSheet("putBack")} />
+          )}
+          <Row title={strings.plant.end} chevron danger onClick={() => setSheet("end")} />
+        </div>
       </Sheet>
       <Sheet open={sheet === "putBack"} title={strings.plant.putBack} sub={p.name} onClose={close}>
         {sheet === "putBack" && <PutBackForm p={p} />}

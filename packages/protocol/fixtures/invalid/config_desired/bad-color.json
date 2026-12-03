@@ -1,0 +1,16 @@
+{
+  "topic": "rhizel/rz-unit-a1b2c3/config/desired",
+  "payload": {
+    "rev": 1794650000,
+    "status_light": {
+      "enabled": true,
+      "colors": {
+        "ok": "off",
+        "attention": "#3b82f6",
+        "warn": "#f59e0b",
+        "critical": "#ef4444"
+      }
+    }
+  },
+  "error": "status_light.colors.ok:"
+}

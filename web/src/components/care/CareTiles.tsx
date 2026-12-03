@@ -1,5 +1,6 @@
-import type { CareKind } from "@rhizel/shared";
+import type { CareKind, CareStatus } from "@rhizel/shared";
 import { type ReactNode, useRef, useState } from "react";
+import { useNavigate } from "react-router";
 import { type Scope, useCareStatus, useLogCare, useLogReading, useUndoCare } from "../../api/careQueries";
 import { usePlants } from "../../api/queries";
 import { isQueued } from "../../offline/queue";
@@ -23,6 +24,7 @@ export function useCareLogger(): { log: (t: Target) => void; sheet: ReactNode } 
   const logReading = useLogReading();
   const undo = useUndoCare();
   const toast = useToast();
+  const navigate = useNavigate();
   const [open, setOpen] = useState<Target | null>(null);
   const openUsage = useOpenUsage();
   const offersUsage = useOffersUsage();
@@ -34,7 +36,20 @@ export function useCareLogger(): { log: (t: Target) => void; sheet: ReactNode } 
     const base = { scope_type: t.scope.type, scope_id: t.scope.id };
     if (t.kind === "reading") {
       const r = await logReading.mutateAsync({ ...base, ...v.reading });
-      toast.show(label, () => undo(isQueued(r) ? r : { reading_entry_id: r.entry_id }));
+      if (!isQueued(r) && r.pen_mismatch?.length) {
+        const h = r.pen_mismatch[0]!;
+        const metricLabel = h.metric === "ph" ? "pH" : "EC";
+        toast.show(
+          `Pen and node disagree on ${metricLabel} (${h.hand_value} vs ${h.node_value}) — consider calibrating`,
+          () => undo({ reading_entry_id: r.entry_id }),
+          {
+            label: "Calibrate",
+            run: () => navigate(`/nodes/${encodeURIComponent(h.node_id)}?calibrate=${encodeURIComponent(h.entity_id)}`),
+          },
+        );
+      } else {
+        toast.show(label, () => undo(isQueued(r) ? r : { reading_entry_id: r.entry_id }));
+      }
     } else {
       const m = await logCare.mutateAsync({
         ...base,
@@ -112,20 +127,35 @@ export function CareTiles({
     .map((g) => ({ ...g, kinds: g.kinds.filter((k) => (only ? only(k.kind, g.scope) : true)) }))
     .filter((g) => g.kinds.length > 0);
 
+  // The shared reservoir keeps its own headed block; every other scope (plant, pot) flows into one grid so an odd
+  // tile doesn't leave a hole before the next group starts.
+  const headed = (g: (typeof groups)[number]) => scope.type === "plant" && g.scope.type === "system";
+  const sections: {
+    key: string;
+    head: (typeof groups)[number] | null;
+    items: { g: (typeof groups)[number]; k: CareStatus }[];
+  }[] = [];
+  for (const g of groups) {
+    const items = g.kinds.map((k) => ({ g, k }));
+    const last = sections[sections.length - 1];
+    if (!headed(g) && last && last.head === null) last.items.push(...items);
+    else sections.push({ key: `${g.scope.type}:${g.scope.id}`, head: headed(g) ? g : null, items });
+  }
+
   return (
     <>
-      {groups.map((g) => (
-        <section key={`${g.scope.type}:${g.scope.id}`} className="care-group" aria-label={g.scope.name}>
-          {scope.type === "plant" && g.scope.type === "system" && (
+      {sections.map((sec) => (
+        <section key={sec.key} className="care-group" aria-label={sec.head?.scope.name ?? strings.care.title}>
+          {sec.head && (
             <div className="care-group-h muted small">
               {strings.care.reservoirShared((sharing.data ?? []).filter((p) => p.status === "alive").length || 1)} ·{" "}
-              {g.scope.name}
+              {sec.head.scope.name}
             </div>
           )}
           <div className="tiles care-tiles">
-            {g.kinds.map((k) => (
+            {sec.items.map(({ g, k }) => (
               <Tile
-                key={k.rule_id ?? k.kind}
+                key={`${g.scope.id}:${k.rule_id ?? k.kind}`}
                 icon={CARE_ICON[k.kind]}
                 label={kindLabel(k.kind, k.text)}
                 sub={careSub(k, today)}

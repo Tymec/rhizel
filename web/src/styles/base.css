@@ -52,7 +52,7 @@
     --accent: #2f6b4f;
     --accent-text: #ffffff;
     --soft: #e3eee7;
-    --warn: #a85a14;
+    --warn: #944e10;
     --warn-bg: #f6e8da;
     --pending: #8f6b1e;
     --danger: #b3261e;
@@ -79,7 +79,7 @@
   --accent: #2f6b4f;
   --accent-text: #ffffff;
   --soft: #e3eee7;
-  --warn: #a85a14;
+  --warn: #944e10;
   --warn-bg: #f6e8da;
   --pending: #8f6b1e;
   --danger: #b3261e;
@@ -199,7 +199,7 @@
     --accent: #2f6b4f;
     --accent-text: #ffffff;
     --soft: #e3eee7;
-    --warn: #b45d22;
+    --warn: #944812;
     --warn-bg: #f8e6d8;
     --required: #b83724;
     --seg-active-bg: #f8e6d8;
@@ -217,11 +217,11 @@
     --line: #cbd7e3;
     --hover: #eaf0f6;
     --text: #101824;
-    --muted: #5a6c80;
+    --muted: #57697d;
     --accent: #0f7a53;
     --accent-text: #ffffff;
     --soft: #ddf3ea;
-    --warn: #b05c10;
+    --warn: #944c0c;
     --warn-bg: #faebd7;
     --required: #c42b38;
     --seg-active-bg: #ddf3ea;
@@ -240,10 +240,10 @@
     --hover: #e7f2ea;
     --text: #102016;
     --muted: #526e5c;
-    --accent: #1f7a44;
+    --accent: #1b6f3d;
     --accent-text: #ffffff;
     --soft: #daf0e2;
-    --warn: #a65c12;
+    --warn: #924f0c;
     --warn-bg: #f8ebda;
     --required: #b8322f;
     --seg-active-bg: #daf0e2;
@@ -265,7 +265,7 @@
     --accent: #2c6e46;
     --accent-text: #ffffff;
     --soft: #e0efe4;
-    --warn: #ad5814;
+    --warn: #964a0e;
     --warn-bg: #f8e9d8;
     --required: #b53226;
     --seg-active-bg: #e0efe4;
@@ -288,7 +288,7 @@
   --accent: #2f6b4f;
   --accent-text: #ffffff;
   --soft: #e3eee7;
-  --warn: #b45d22;
+  --warn: #944812;
   --warn-bg: #f8e6d8;
   --required: #b83724;
   --seg-active-bg: #f8e6d8;
@@ -306,11 +306,11 @@
   --line: #cbd7e3;
   --hover: #eaf0f6;
   --text: #101824;
-  --muted: #5a6c80;
+  --muted: #57697d;
   --accent: #0f7a53;
   --accent-text: #ffffff;
   --soft: #ddf3ea;
-  --warn: #b05c10;
+  --warn: #944c0c;
   --warn-bg: #faebd7;
   --required: #c42b38;
   --seg-active-bg: #ddf3ea;
@@ -329,10 +329,10 @@
   --hover: #e7f2ea;
   --text: #102016;
   --muted: #526e5c;
-  --accent: #1f7a44;
+  --accent: #1b6f3d;
   --accent-text: #ffffff;
   --soft: #daf0e2;
-  --warn: #a65c12;
+  --warn: #924f0c;
   --warn-bg: #f8ebda;
   --required: #b8322f;
   --seg-active-bg: #daf0e2;
@@ -354,7 +354,7 @@
   --accent: #2c6e46;
   --accent-text: #ffffff;
   --soft: #e0efe4;
-  --warn: #ad5814;
+  --warn: #964a0e;
   --warn-bg: #f8e9d8;
   --required: #b53226;
   --seg-active-bg: #e0efe4;
@@ -378,6 +378,12 @@
 }
 :root {
   scrollbar-color: var(--line) transparent;
+}
+@media (min-width: 900px) {
+  html {
+    /* A page that gains or loses its scrollbar (switching tabs) would shift sideways. */
+    scrollbar-gutter: stable;
+  }
 }
 body {
   margin: 0;
@@ -578,16 +584,21 @@ select {
 }
 /* A box with its unit after it ("45 W"); the box takes what's left, so two fit side by side on a phone. */
 .field-unit {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: 0.5rem;
 }
 .field-unit input {
   flex: 1;
   min-width: 0;
+  padding-right: 3.6rem;
 }
 .field-unit > span {
+  position: absolute;
+  right: 0.9rem;
   white-space: nowrap;
+  pointer-events: none;
+  font-size: 0.9em;
 }
 .form-actions {
   display: flex;
@@ -642,6 +653,36 @@ details > summary {
   display: flex;
   align-items: center;
   font-weight: 600;
+}
+/* Expand affordance: every plain collapsible gets a trailing chevron that turns when open. */
+:where(.fieldset, .notify-more, .disclosure, .gear-fold, .use-pick-rest, .fb-details) > summary {
+  list-style: none;
+  gap: 8px;
+  justify-content: space-between;
+}
+:where(.fieldset, .notify-more, .disclosure, .gear-fold, .use-pick-rest, .fb-details)
+  > summary::-webkit-details-marker {
+  display: none;
+}
+:where(.fieldset, .notify-more, .disclosure, .gear-fold, .use-pick-rest, .fb-details) > summary::after {
+  content: "";
+  flex: none;
+  width: 16px;
+  height: 16px;
+  background: var(--muted);
+  opacity: 0.8;
+  mask:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+  transition: transform 160ms var(--ease);
+}
+:where(.fieldset, .notify-more, .disclosure, .gear-fold, .use-pick-rest, .fb-details)[open] > summary::after {
+  transform: rotate(180deg);
+}
+@media (hover: hover) {
+  :where(.fieldset, .notify-more, .disclosure, .gear-fold, .use-pick-rest, .fb-details) > summary:hover::after {
+    opacity: 1;
+  }
 }
 .fieldset {
   background: var(--surface);
@@ -800,6 +841,34 @@ details > summary {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.5rem;
 }
+/* A <details> does not lay its content out as a grid (a gap is ignored), so space the children by margin. */
+details.fieldset {
+  padding: 0;
+  overflow: hidden;
+}
+details.fieldset[open] > :not(summary) {
+  margin: 14px 18px 0;
+}
+details.fieldset[open] > :last-child:not(summary) {
+  margin-bottom: 16px;
+}
+/* The whole header is the target: it highlights edge to edge and shows it is a button. */
+details.fieldset > summary {
+  margin: 0;
+  padding: 0 18px;
+  min-height: 56px;
+  border-radius: var(--radius);
+}
+details.fieldset[open] > summary {
+  margin-bottom: 0;
+  border-radius: var(--radius) var(--radius) 0 0;
+  border-bottom: 1px solid var(--line);
+}
+@media (hover: hover) {
+  details.fieldset > summary:hover {
+    background: var(--hover);
+  }
+}
 .row-3 {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -839,6 +908,7 @@ input[type="radio"] {
 .chips {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 0.375rem;
   margin: 0;
 }
@@ -880,4 +950,17 @@ input[type="radio"] {
 }
 textarea {
   min-height: 5rem;
+}
+
+/* Switching light/dark or the palette: colours cross-fade (theme.ts adds the class for 350 ms). */
+html.theme-fade,
+html.theme-fade *,
+html.theme-fade *::before,
+html.theme-fade *::after {
+  transition:
+    background-color 300ms ease,
+    border-color 300ms ease,
+    color 300ms ease,
+    fill 300ms ease,
+    stroke 300ms ease;
 }

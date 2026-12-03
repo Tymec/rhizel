@@ -89,6 +89,34 @@ describe("Today", () => {
     expect(within(soon).getByText(/Nutrient change/)).toBeInTheDocument();
   });
 
+  it("a task done today that is back for its next turn shows as done and can't be checked again", async () => {
+    setup({}, [task("rule:d", "reservoir_change", addDays(today, 2), "soon", { last_done: today })]);
+    const row = await screen.findByRole("button", { name: "Done: Nutrient change · DWC tote A" });
+    expect(row).toBeDisabled();
+    expect(screen.getByText(/Done today/)).toBeInTheDocument();
+  });
+
+  it("completing a recurring rule task in place clears task-leaving once doneToday becomes true", async () => {
+    const user = userEvent.setup();
+    let current = task("rule:r", "top_up", today, "due");
+    setup(
+      {
+        "GET /api/tasks": () => [current],
+        "POST /api/tasks/rule:r/done": () => {
+          current = task("rule:r", "top_up", addDays(today, 2), "soon", { last_done: today });
+          return { maintenance_id: "m-r" };
+        },
+      },
+      [current],
+    );
+    await user.click(await screen.findByRole("button", { name: strings.today.byTask }));
+    await user.click(await screen.findByRole("button", { name: "Done: Top up · DWC tote A" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Done: Top up · DWC tote A" })).toBeDisabled());
+    const doneRow = screen.getByRole("button", { name: "Done: Top up · DWC tote A" }).closest(".task-row");
+    expect(doneRow).toHaveClass("task-done");
+    expect(doneRow).not.toHaveClass("task-leaving");
+  });
+
   it("checking a task completes it with Undo", async () => {
     const user = userEvent.setup();
     const calls = setup();

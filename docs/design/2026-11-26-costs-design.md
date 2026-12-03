@@ -33,7 +33,7 @@ go? What has this plant cost so far, and has it given anything back?*
 - **Money in / money out** on each plant, harvest and history entry; small money cards on system, vessel and
   room pages; a fun **"Paying rent?"** badge on plants.
 - A **currency** setting (default from the locale, e.g. PLN for a Polish one) and the **price per kWh** in Settings.
-- Assistants (MCP) can do all of it (memory `mcp-parity`).
+- Assistants (MCP) can do all of it (following the server spec's MCP parity rule).
 
 **Non-goals:**
 - Metered smart-plug energy (needs real plugs, D8, and real nodes). `power = metered` stays a stored value; the
@@ -47,7 +47,7 @@ go? What has this plant cost so far, and has it given anything back?*
 - **Rewriting the past.** Changing the kWh price or a species' market price must not change earlier months or
   earlier harvests (owner, 2026-11-26). Prices have a "from" date.
 - **Logging that gets slower.** Every price field is optional. A plant without any price just shows nothing.
-- **A finance app.** No ledgers, no accounts, no double entry. Plain labels, minimal screens (memory `ui-taste`).
+- **A finance app.** No ledgers, no accounts, no double entry. Plain labels, minimal screens.
 - **Seriousness about the badge.** It's a joke, never a verdict, never a nag.
 
 ## Decided with the owner (2026-11-26, not reopened here)

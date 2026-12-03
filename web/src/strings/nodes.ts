@@ -39,7 +39,7 @@ export const nodes = {
     hideRemoved: "Hide removed",
     noLogin: (name: string) =>
       `${name} has no login on the broker. Make a new password on its page and enter it on the node.`,
-    attachLink: "Attach",
+    attachLink: "Set up",
     simulated: "Simulated",
     role: { unit: "Unit node", pot: "Pot node" } as Record<string, string>,
     live: {
@@ -110,6 +110,7 @@ export const nodes = {
       went_offline: "Went offline",
       config_applied: "Took its new settings",
       config_rejected: "Refused its new settings",
+      calibration_done: "Calibrated",
       boot: "Started",
       attached: "Attached",
       detached: "Detached",
