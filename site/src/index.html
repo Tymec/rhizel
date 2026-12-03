@@ -5,10 +5,15 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Rhizel: a self-hosted plant manager for indoor growing</title>
   <meta name="description" content="Rhizel keeps track of hydroponic systems, soil pots and seedlings on your own server. Free and open source.">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Rhizel">
   <meta property="og:title" content="Rhizel">
   <meta property="og:description" content="A self-hosted plant manager for indoor growing.">
   <meta property="og:url" content="https://rhizel.app/">
   <meta property="og:image" content="https://rhizel.app/social-preview.png">
+  <meta property="og:image:width" content="1280">
+  <meta property="og:image:height" content="640">
+  <meta property="og:image:alt" content="Rhizel: a calm plant manager for indoor growing">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="theme-color" content="#f3f5f1" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#0f1210" media="(prefers-color-scheme: dark)">
@@ -16,6 +21,19 @@
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="preload" href="manrope.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="style.css">
+  <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "SoftwareApplication",
+      "name": "Rhizel",
+      "url": "https://rhizel.app/",
+      "description": "A self-hosted plant manager for indoor growing.",
+      "applicationCategory": "LifestyleApplication",
+      "operatingSystem": "Linux (Docker)",
+      "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+      "sameAs": ["https://github.com/Tymec/rhizel"]
+    }
+  </script>
 </head>
 <body>
   <header class="wrap top">
