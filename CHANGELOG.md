@@ -11,10 +11,10 @@
 - Live calibration wizard for pH, EC and pot moisture probes with live stability feedback, calibration history, pen-check mismatch hints when a hand reading disagrees with a node, and probe/config-sync alerts.
 - Status lights and quiet hours: pick colours per alert state in Settings › Nodes, set global or per-node quiet hours (critical alerts always show), blink or test a node's light, and tune chemistry intervals and TDS factors.
 - Assistants can list node calibrations, blink or test a node's status light, assign a node's sensors (with confirmation), and change per-node intervals and status-light settings.
-- Dedicated Safety page (desktop sidebar and pulsing phone shield icon) with rack safety-bus monitoring, per-node latch acknowledgement, 15-minute buzzer silence, bus-disagreement detection, and non-dismissible emergency banners.
-- Timed Maintenance Mode for single trays, all T1 trays, or T2 containment (up to 4 h, 5-minute expiry warning with quick extend, automatic care logging, and floor sentinels permanently locked against muting), plus quick maintenance controls on covered systems and automatic pause of manual tray-check reminders once a verified leak probe covers a system.
-- Guided Monthly Sensor Test wizard that tests one probe at a time in 10-minute test mode (keeping all other probes armed), confirms wet dips live, logs test history (included in exports and backups), and warns when any probe goes over 35 days untested.
-- Simulated rack and bus-member nodes in Developer mode with end-to-end bus and fault triggers, plus read-only assistant safety tools (`get_safety_status`, `list_safety_tests`).
+- A Safety page: each rack's safety state and bus, leak alarms that repeat every 5 minutes until acknowledged, a 15-minute buzzer silence, and banners you can't dismiss during an emergency.
+- Timed maintenance mode for one tray or all of a rack's trays (up to 4 hours, with a warning before it ends), logged as care. Tray-check reminders pause while a tested leak probe covers the system.
+- A guided monthly sensor test that checks one probe at a time, keeps its history in exports and backups, and reminds you when a probe goes over 35 days untested.
+- Simulated rack nodes in Developer mode, and assistants can read the safety state and test history.
 
 ## 0.4.2 — 2026-12-01
 
