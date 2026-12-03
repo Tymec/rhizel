@@ -148,10 +148,16 @@ describe("M5c simulated rack + bus_member end-to-end & read-only MCP tools", () 
       const m = await a.ok("GET", `/api/nodes/${memberNodeId}`);
       return n.safety?.state === "MAINT" && n.safety.sources.includes("leak_tray_1") && m.safety?.state === "BUS_LOST";
     });
+    // Only this file's rack and nodes: the summary also counts nodes that other test files' simulators announce on
+    // the shared broker (waiting here, then offline or tripped), so it isn't this test's to assert on.
     const duringMaintDrip = await a.ok("GET", "/api/safety");
-    expect(duringMaintDrip.summary.emergency).toBe(false);
-    expect(duringMaintDrip.summary.badge).toBe("warn");
-    expect(duringMaintDrip.racks.find((r: { id: string }) => r.id === rackId)?.state).toBe("MAINT");
+    const ours = new Set([rackNodeId, memberNodeId]);
+    const rk = duringMaintDrip.racks.find((r: { id: string }) => r.id === rackId);
+    expect(rk).toMatchObject({ state: "MAINT", bus: "tripped", bus_disagreement: false });
+    expect(duringMaintDrip.summary.emergency_nodes.filter((n: { id: string }) => ours.has(n.id))).toEqual([]);
+    expect(rk.probes.filter((p: { status: string }) => p.status === "fault")).toEqual([]);
+    expect(rk.nodes.map((n: { liveness: string }) => n.liveness)).toEqual(["online", "online"]);
+    expect(duringMaintDrip.summary.active_maintenance).toBeGreaterThanOrEqual(1);
 
     // End maintenance while STILL wet -> enters latched TRIPPED (WS-MNT-04)!
     await a.ok("POST", `/api/safety/nodes/${rackNodeId}/maintenance`, { scope: "leak_tray_1", minutes: 0 });
