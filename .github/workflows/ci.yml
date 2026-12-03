@@ -65,10 +65,17 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
+      # Same tags as `publish`, so the version label on each platform image matches the published tag.
       - id: meta
         uses: docker/metadata-action@v6
         with:
           images: ${{ steps.version.outputs.image }}
+          flavor: latest=false # only main moves :latest, not a version tag
+          tags: |
+            type=raw,value=latest,enable={{is_default_branch}}
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=sha,prefix=sha-
       - id: build
         uses: docker/build-push-action@v7
         with:
@@ -80,13 +87,14 @@ jobs:
             RHIZEL_DESCRIBE=${{ steps.version.outputs.describe }}
             RHIZEL_COMMIT=${{ steps.version.outputs.commit }}
           cache-from: type=gha,scope=${{ matrix.arch }}
-          cache-to: type=gha,mode=max,scope=${{ matrix.arch }}
+          # Only main writes the cache, so pull requests don't evict it.
+          cache-to: ${{ github.event_name != 'pull_request' && format('type=gha,mode=max,scope={0}', matrix.arch) || '' }}
       - if: github.event_name != 'pull_request'
         run: mkdir digests && touch "digests/${DIGEST#sha256:}"
         env:
           DIGEST: ${{ steps.build.outputs.digest }}
       - if: github.event_name != 'pull_request'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: digest-${{ matrix.arch }}
           path: digests/*
@@ -101,7 +109,7 @@ jobs:
       contents: read
       packages: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           pattern: digest-*
           path: digests
@@ -114,6 +122,8 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
       - id: meta
         uses: docker/metadata-action@v6
+        env:
+          DOCKER_METADATA_ANNOTATIONS_LEVELS: index
         with:
           images: ghcr.io/${{ github.repository }}
           flavor: latest=false # only main moves :latest, not a version tag
@@ -126,8 +136,10 @@ jobs:
         working-directory: digests
         run: |
           image="ghcr.io/${GITHUB_REPOSITORY,,}"
-          tags=()
-          while read -r tag; do tags+=(-t "$tag"); done <<< "$TAGS"
-          docker buildx imagetools create "${tags[@]}" $(printf "$image@sha256:%s " *)
+          args=()
+          while read -r tag; do [[ -n $tag ]] && args+=(-t "$tag"); done <<< "$TAGS"
+          while read -r note; do [[ -n $note ]] && args+=(--annotation "$note"); done <<< "$ANNOTATIONS"
+          docker buildx imagetools create "${args[@]}" $(printf "$image@sha256:%s " *)
         env:
           TAGS: ${{ steps.meta.outputs.tags }}
+          ANNOTATIONS: ${{ steps.meta.outputs.annotations }}

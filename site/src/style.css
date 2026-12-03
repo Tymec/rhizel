@@ -6,9 +6,13 @@
   font-display: swap;
 }
 
-/* --space: the one gap above and below every divider. */
+/* --space: the one gap above and below every divider. --space-s / --space-l: the smaller and larger gaps.
+   --gutter: the page's side margin on narrow screens. */
 :root {
   --space: 32px;
+  --space-s: 24px;
+  --space-l: 48px;
+  --gutter: 40px;
   color-scheme: light dark;
   --bg: light-dark(#f3f5f1, #0f1210);
   --surface: light-dark(#ffffff, #191d1a);
@@ -46,8 +50,13 @@ a {
   text-underline-offset: 3px;
 }
 
-a:hover {
+a:hover,
+p a:not(.button) {
   text-decoration: underline;
+}
+
+.brand:hover {
+  text-decoration: none;
 }
 
 a:focus-visible,
@@ -101,7 +110,7 @@ footer {
 
 h1 {
   max-width: 17ch;
-  margin: 48px 0 16px;
+  margin: var(--space-l) 0 16px;
   font-size: clamp(2rem, 6vw, 3.25rem);
   line-height: 1.1;
   letter-spacing: -0.02em;
@@ -124,7 +133,7 @@ p {
   flex-wrap: wrap;
   align-items: center;
   gap: 12px;
-  margin-top: 24px;
+  margin-top: var(--space-s);
 }
 
 .button {
@@ -174,7 +183,7 @@ p {
 .features {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
-  gap: var(--space) 40px;
+  gap: var(--space) var(--gutter);
 }
 
 .features p {
@@ -211,10 +220,10 @@ pre {
 
 /* `footer.wrap`, or `.wrap`'s own margin and padding win. Width matches the sections' lines. */
 footer.wrap {
-  width: calc(100% - 40px);
+  width: calc(100% - var(--gutter));
   max-width: 960px;
   margin: var(--space) auto 0;
-  padding: var(--space) 0 48px;
+  padding: var(--space) 0 var(--space-l);
   border-top: 1px solid var(--line);
   color: var(--muted);
   font-size: 14px;
@@ -226,7 +235,7 @@ footer p {
 
 @media (max-width: 640px) {
   h1 {
-    margin-top: 24px;
+    margin-top: var(--space-s);
   }
 
   .shot img {
