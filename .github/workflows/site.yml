@@ -1,0 +1,37 @@
+name: Site
+
+# Redeploys rhizel.app when the landing page or something site/build.sh copies into it changes.
+on:
+  push:
+    branches: [main]
+    paths:
+      - site/**
+      - docs/assets/**
+      - web/public/icons/favicon.svg
+      - .github/workflows/site.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: site
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    # Forks have no Cloudflare account to deploy to.
+    if: github.repository == 'Tymec/rhizel' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: jdx/mise-action@v5
+      # For the font site/build.sh copies out of web's dependencies.
+      - run: pnpm install --frozen-lockfile
+      - run: ./site/build.sh
+      - run: pnpm dlx wrangler@4 deploy
+        working-directory: site
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
