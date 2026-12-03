@@ -5,6 +5,7 @@ names:
   latin: Monstera deliciosa
 kind: both
 icon: foliage
+harvest: false
 stages: [rooting, growing, dormant]
 profiles:
   default:

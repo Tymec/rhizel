@@ -1,7 +1,8 @@
 import { addDays, todayIn } from "@rhizel/shared";
 import { and, eq, ne } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { listTasks } from "../src/care/tasks.js";
+import { USER, withActor } from "../src/activity/context.js";
+import { createOneOffTask, listTasks } from "../src/care/tasks.js";
 import { careRule } from "../src/db/schema.js";
 import { careApi } from "./careHelpers.js";
 import { makeTestApp, type TestApp } from "./helpers.js";
@@ -389,5 +390,33 @@ describe("tasks", () => {
       .where(and(eq(careRule.scopeId, v.id), ne(careRule.kind, "custom")));
     const sum = await ok("GET", "/api/care/summary");
     expect(sum[`vessel:${v.id}`].worst).toMatchObject({ kind: "custom", text: "Open the vents", state: "overdue" });
+  });
+
+  it("keeps a custom reminder's own words with its done, snoozed and skipped entries", async () => {
+    const v = await vessel(roomId);
+    const open = async (text: string) => {
+      const r = await withActor(USER, () =>
+        createOneOffTask(t.db, {
+          scope_type: "vessel",
+          scope_id: v.id,
+          kind: "custom",
+          due: today(),
+          text,
+        }),
+      );
+      return r.id;
+    };
+    const done = await open("Wipe the lid");
+    const snoozed = await open("Check for algae");
+    const skipped = await open("Rinse the jar");
+    await ok("POST", `/api/tasks/${done}/done`, {}, 201);
+    await ok("POST", `/api/tasks/${snoozed}/snooze`, { days: 2 }, 204);
+    await ok("POST", `/api/tasks/${skipped}/skip`, {}, 204);
+    const page = await ok("GET", `/api/activity?target_type=vessel&target_id=${v.id}&limit=50`);
+    const text = (action: string) =>
+      page.entries.find((e: { action: string }) => e.action === action)?.data.text as string | undefined;
+    expect(text("task.done")).toBe("Wipe the lid");
+    expect(text("task.snooze")).toBe("Check for algae");
+    expect(text("task.skip")).toBe("Rinse the jar");
   });
 });

@@ -99,6 +99,8 @@ async function seedEverything() {
   await src.db.execute(sql`
     INSERT INTO species SELECT (jsonb_populate_record(NULL::species,
       to_jsonb(s) || '{"id":"my-pepper","source":"user"}'::jsonb)).* FROM species s WHERE id = 'capsicum-annuum'`);
+  // Not grown for food: the flag lives in the species document and must come back with it.
+  await src.db.execute(sql`UPDATE species SET data = data || '{"harvest":false}' WHERE id = 'my-pepper'`);
   await src.db.execute(
     sql`UPDATE species SET edited_at = now(), data = data || '{"notes":"mine"}' WHERE id = 'lactuca-sativa'`,
   );
@@ -391,6 +393,10 @@ describe("restore", () => {
         for (const row of want.samples_hourly!) expect(got.samples_hourly).toContainEqual(row);
       } else expect([name, got[name]]).toEqual([name, want[name]]);
     }
+    const [pepper] = (await dst.db.execute(
+      sql`SELECT data->'harvest' AS harvest FROM species WHERE id = 'my-pepper'`,
+    )) as unknown as { harvest: unknown }[];
+    expect(pepper?.harvest).toBe(false);
     expect(await photoFiles(dst.photoDir)).toEqual(await photoFiles(src.photoDir));
     for (const f of await photoFiles(src.photoDir))
       expect(await readFile(join(dst.photoDir, f))).toEqual(await readFile(join(src.photoDir, f)));

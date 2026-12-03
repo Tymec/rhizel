@@ -5,6 +5,7 @@ names:
   latin: Ficus microcarpa
 kind: soil
 icon: foliage
+harvest: false
 stages: [growing, dormant]
 profiles:
   default:

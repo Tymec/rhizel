@@ -4,5 +4,6 @@ names:
   common: Terrarium / mixed planting
 kind: soil
 icon: leafy
+harvest: false
 stages: [growing]
 profiles: {}

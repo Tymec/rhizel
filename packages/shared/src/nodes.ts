@@ -247,7 +247,7 @@ export type NodeView = NodeListItem & {
   entities: EntityView[];
   calibrations?: CalibrationView[];
   config: { rev: number; reported_rev: number | null; pending: boolean; rejected: string[] | null } | null;
-  events: { time: string; type: string; data: Record<string, unknown> }[];
+  events: { time: string; type: string; entity_id?: string | null; data: Record<string, unknown> }[];
   bad: { count: number; last: { at: string; topic: string; error: string } | null };
   /** Has a leak sensor or a water mover: needs the full setup (M5). */
   risky: boolean;

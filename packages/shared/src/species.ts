@@ -69,6 +69,8 @@ export const SpeciesSchema = z
     icon: z.enum(PLANT_ICONS).default("seedling"),
     /** Typical years seeds keep; null = cleared by the grower, absent = never set (design: seed stash). */
     seed_life_years: z.number().int().min(1).max(20).nullable().optional(),
+    /** Grown for food: absent means yes. False hides the plant page's Harvest tile (a ficus, a monstera). */
+    harvest: z.boolean().optional(),
   })
   .superRefine((species, ctx) => {
     const allowed = new Set<string>([...species.stages, "default"]);
