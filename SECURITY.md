@@ -20,5 +20,5 @@ Direct internet exposure and multi-user accounts are out of scope for now.
 
 Please don't open a public issue for security bugs.
 
-- Use GitHub's private vulnerability reporting (**Security › Advisories › Report a vulnerability**) if enabled on this repo, or email contact@rhizel.app.
+- Use GitHub's private vulnerability reporting (**Security › Advisories › Report a vulnerability**), or email contact@rhizel.app.
 - Include what's affected (server, web app, `/mcp`, MQTT broker or node protocol, Docker setup, or hardware/safety design) and steps to reproduce.
