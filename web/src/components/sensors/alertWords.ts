@@ -3,10 +3,10 @@ import { strings } from "../../strings";
 
 const T = strings.alerts;
 
-/** "Water is 26.4 °C (limit 26)". */
+/** "Water is 26.4 °C (limit 26)". "pH" keeps its lower-case p. */
 export const alertLine = (a: AlertView) => {
   const w = alertWords(a);
-  return w.charAt(0).toUpperCase() + w.slice(1);
+  return w.startsWith("pH") ? w : w.charAt(0).toUpperCase() + w.slice(1);
 };
 
 const clock = (iso: string) =>

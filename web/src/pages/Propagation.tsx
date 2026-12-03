@@ -49,7 +49,7 @@ function BatchCard({ b, common }: { b: BatchView; common: string }) {
   return (
     <Link to={`/batches/${b.id}`} className="batch-card pressable">
       <span className="batch-card-top">
-        <b className="ellipsis">{[common, b.cultivar].filter(Boolean).join(" · ")}</b>
+        <b>{[common, b.cultivar].filter(Boolean).join(" · ")}</b>
         <span className="muted">{strings.propagation.batchDay(daysSince(b.sown_at))}</span>
       </span>
       <span className="bar" role="img" aria-label={strings.propagation.sproutedAria(alive, b.sown_count)}>
@@ -206,7 +206,7 @@ export function Propagation() {
                           <Icon name={VESSEL_ICON[v.kind]} size={24} />
                         </span>
                         <span className="vessel-head-text">
-                          <b className="ellipsis">{v.name}</b>
+                          <b>{v.name}</b>
                           <small className="muted">
                             {strings.propagation.vesselMeta(
                               room,
@@ -214,8 +214,8 @@ export function Propagation() {
                               strings.propagation.media[v.medium],
                             )}
                           </small>
+                          <CarePill sum={summary.data?.[`vessel:${v.id}`]} />
                         </span>
-                        <CarePill sum={summary.data?.[`vessel:${v.id}`]} />
                       </Link>
                     }
                     action={

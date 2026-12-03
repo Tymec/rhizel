@@ -332,12 +332,9 @@
 .vessel-head-text {
   flex: 1;
 }
-.vessel-head .badge {
-  flex: 0 1 auto;
-  min-width: 0;
-  max-width: 45%;
-  overflow: hidden;
-  text-overflow: ellipsis;
+.vessel-head-text .badge {
+  justify-self: start;
+  margin-top: 4px;
 }
 .vessel-panels .panel-title {
   flex: 1;

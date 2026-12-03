@@ -125,11 +125,18 @@
   color: var(--accent);
   flex: none;
 }
+/* Names wrap instead of truncating; a badge follows the name and drops to the next line when it doesn't fit. */
 .place-card-name {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 2px 8px;
   min-width: 0;
+}
+.place-card-name b,
+.vessel-head-text b,
+.batch-card-top b {
+  overflow-wrap: anywhere;
 }
 .place-card-name .badge {
   flex: none;
@@ -302,13 +309,12 @@
 .vessel-head-text small {
   font-size: 12.5px;
 }
+/* A batch is a flat row on its vessel's panel (no card in a card), like a system on a room's panel. */
 .batch-card {
   display: grid;
   gap: 8px;
-  padding: 12px;
-  border-radius: 14px;
-  background: var(--surface);
-  border: 1px solid var(--edge);
+  padding: 8px;
+  border-radius: 12px;
   color: var(--text);
   text-decoration: none;
 }

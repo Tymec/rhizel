@@ -51,7 +51,7 @@
   - On phone top-level tabs, the primary add button is the `44 px` `.square-button` with `<Icon name="plus" />`.
 
 ### 3.3 Section headings (`.section-h`) — ALWAYS outside cards
-- **No nested cards on detail & grouped-list pages (strict):** Never wrap a `.kit-card` inside a `<Panel>` or another bordered container on detail pages (`Room`, `System`, `Vessel`, `Plant`, `Product`, `Costs`) or grouped lists (`Shelf`, `Plants`, `Seeds`). `<Panel>` is reserved exclusively for top-level overview grids (`Spaces › Rooms`, `Propagate › Vessels`), where items sit as flat rows directly on the panel surface (no inner nested card borders). Every detail or list section sits directly on `--bg` under an external `.section-h` header:
+- **No nested cards on detail & grouped-list pages (strict):** Never wrap a `.kit-card` inside a `<Panel>` or another bordered container on detail pages (`Room`, `System`, `Vessel`, `Plant`, `Product`, `Costs`) or grouped lists (`Shelf`, `Plants`, `Seeds`). `<Panel>` is reserved exclusively for top-level overview grids (`Spaces › Rooms`, `Propagate › Vessels`), where items sit as flat rows directly on the panel surface (no inner nested card borders, seed batches included). Names on these panels wrap instead of truncating; a badge or care pill follows the name or sits under the subtitle, never beside the title taking its width. Every detail or list section sits directly on `--bg` under an external `.section-h` header:
   ```tsx
   <section className="stack-tight" aria-label={title}>
     <div className="section-h">

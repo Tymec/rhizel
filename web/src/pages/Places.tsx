@@ -85,10 +85,10 @@ function PlaceCard({
         )}
       </span>
       <span className="place-card-text">
-        <b className="ellipsis">
-          {s.name}
+        <span className="place-card-name">
+          <b>{s.name}</b>
           {s.is_test && <span className="badge badge-plain node-sim">{strings.nodes.testBadge}</span>}
-        </b>
+        </span>
         <span className="ellipsis muted">
           {strings.systemTypes[s.type]}
           {volume ? ` · ${strings.places.litres(volume)}` : ""}
@@ -101,7 +101,7 @@ function PlaceCard({
               )
             : readingLine(sum)}
         </span>
-        <span className={`ellipsis place-card-status tone-${st.tone}`}>{st.text}</span>
+        <span className={`place-card-status tone-${st.tone}`}>{st.text}</span>
       </span>
     </Link>
   );
@@ -143,7 +143,7 @@ function VesselCard({
       </span>
       <span className="place-card-text">
         <span className="place-card-name">
-          <b className="ellipsis">{v.name}</b>
+          <b>{v.name}</b>
           <span className="badge badge-plain">{strings.places.vesselTag}</span>
         </span>
         <span className="ellipsis muted">
@@ -152,7 +152,7 @@ function VesselCard({
         <span className="ellipsis muted tabular">
           {strings.places.vesselCount(v.plant_count - v.display_count, v.active_batches, v.display_count)}
         </span>
-        <span className={`ellipsis place-card-status tone-${st.tone}`}>{st.text}</span>
+        <span className={`place-card-status tone-${st.tone}`}>{st.text}</span>
       </span>
     </Link>
   );
