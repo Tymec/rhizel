@@ -22,7 +22,7 @@
 .search-input-wrap .search-input {
   padding-left: 42px;
   min-height: 46px;
-  font-size: 15px;
+  font-size: var(--fs-base);
 }
 .search-group {
   display: grid;
@@ -34,7 +34,7 @@
   justify-content: space-between;
   gap: 12px;
   padding: 9px 12px;
-  border-radius: 11px;
+  border-radius: var(--r-md);
   cursor: pointer;
   transition: background-color 100ms var(--ease);
 }
@@ -56,14 +56,14 @@
   padding-top: 10px;
   border-top: 1px solid var(--edge);
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--fs-xs);
 }
 .search-foot kbd {
   font: inherit;
-  font-size: 11px;
+  font-size: var(--fs-xs);
   font-weight: 700;
   padding: 1px 5px;
-  border-radius: 5px;
+  border-radius: var(--r-xs);
   background: var(--surface-2);
   border: 1px solid var(--edge);
   margin-right: 4px;

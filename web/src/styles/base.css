@@ -27,15 +27,30 @@
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
   /* aliases used by the older screen styles */
   --border: var(--line);
-  --radius: 16px;
+  /* Type scale and radii (style guide §2): every font-size and border-radius uses one of these. */
+  --fs-xs: 12px;
+  --fs-sm: 13px;
+  --fs-md: 14px;
+  --fs-base: 15px;
+  --fs-lg: 17px;
+  --fs-xl: 20px;
+  --fs-2xl: 24px;
+  --fs-3xl: 30px;
+  --fs-4xl: 36px;
+  --r-xs: 4px;
+  --r-sm: 8px;
+  --r-md: 12px;
   --radius-tile: 14px;
+  --radius: 16px;
+  --r-sheet: 22px;
+  --r-pill: 999px;
   --tap: 44px;
   --tap-main: 56px;
   --gutter: 18px;
   --nav-h: 64px;
   --font: "Manrope Variable", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   font-family: var(--font);
-  font-size: 15px;
+  font-size: var(--fs-base);
   line-height: 1.45;
   font-weight: 500;
 }
@@ -392,7 +407,7 @@ a {
   color: var(--accent);
 }
 h1 {
-  font-size: 1.5rem;
+  font-size: var(--fs-2xl);
   margin: 0 0 1rem;
 }
 
@@ -411,7 +426,7 @@ h1 {
   color: var(--muted);
 }
 .small {
-  font-size: 0.875rem;
+  font-size: var(--fs-md);
 }
 
 .bottom-nav {
@@ -433,7 +448,7 @@ h1 {
   justify-content: center;
   gap: 3px;
   min-height: var(--tap);
-  font-size: 11.5px;
+  font-size: var(--fs-xs);
   font-weight: 600;
   color: var(--muted);
   text-decoration: none;
@@ -500,7 +515,7 @@ h1 {
 .field > span,
 .field > label {
   font-weight: 700;
-  font-size: 13px;
+  font-size: var(--fs-sm);
   color: var(--muted);
   margin-bottom: 0;
 }
@@ -518,7 +533,7 @@ textarea {
   min-height: var(--tap);
   padding: 0.55rem 0.85rem;
   border: 1px solid var(--edge);
-  border-radius: 12px;
+  border-radius: var(--r-md);
   width: 100%;
   transition:
     border-color 140ms var(--ease),
@@ -599,7 +614,7 @@ select {
 .form-error {
   margin: 0;
   padding: 0.75rem 1rem;
-  border-radius: 8px;
+  border-radius: var(--r-sm);
   background: var(--danger-bg);
   color: var(--danger);
 }
@@ -612,11 +627,11 @@ select {
 }
 
 h2 {
-  font-size: 1.125rem;
+  font-size: var(--fs-lg);
   margin: 0 0 0.75rem;
 }
 h3 {
-  font-size: 1rem;
+  font-size: var(--fs-base);
   margin: 0 0 0.5rem;
 }
 .stack {
@@ -684,9 +699,9 @@ details > summary {
   width: 100%;
   margin-bottom: 4px;
   padding: 0;
-  font-size: 13px;
+  font-size: var(--fs-xs);
   font-weight: 800;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--muted);
 }
@@ -714,7 +729,7 @@ details > summary {
 }
 .check-card {
   padding: 10px 14px;
-  border-radius: 12px;
+  border-radius: var(--r-md);
   background: var(--panel);
   border: 1px solid var(--edge);
 }
@@ -731,7 +746,7 @@ details > summary {
 .wizard-dot {
   width: 24px;
   height: 4px;
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   background: var(--line);
 }
 .wizard-dot.done {
@@ -753,11 +768,11 @@ details > summary {
   gap: 8px;
   min-height: 42px;
   padding: 0 14px;
-  border-radius: 12px;
+  border-radius: var(--r-md);
   border: 1px dashed var(--line);
   background: var(--panel);
   color: var(--text);
-  font-size: 14px;
+  font-size: var(--fs-md);
   font-weight: 700;
   cursor: pointer;
   transition:
@@ -777,8 +792,8 @@ details > summary {
   width: auto;
   min-height: 42px;
   padding: 0 20px;
-  font-size: 14.5px;
-  border-radius: 12px;
+  font-size: var(--fs-base);
+  border-radius: var(--r-md);
 }
 .new-system-cols {
   display: grid;
@@ -801,9 +816,9 @@ details > summary {
   border: 1px solid var(--edge);
 }
 .form-card-title {
-  font-size: 12.5px;
+  font-size: var(--fs-xs);
   font-weight: 800;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--muted);
 }
@@ -811,7 +826,7 @@ details > summary {
   display: grid;
   place-items: center;
   padding: 18px;
-  border-radius: 14px;
+  border-radius: var(--radius-tile);
   background: var(--panel);
   border: 1px solid var(--edge);
 }
@@ -820,7 +835,7 @@ details > summary {
   gap: 2px;
   padding-top: 10px;
   border-top: 1px solid var(--line);
-  font-size: 13.5px;
+  font-size: var(--fs-md);
 }
 .row-2 {
   display: grid;
@@ -880,14 +895,14 @@ input[type="radio"] {
 .warning {
   background: var(--warn-bg);
   color: var(--warn);
-  border-radius: 8px;
+  border-radius: var(--r-sm);
   padding: 0.75rem 1rem;
   margin: 0;
 }
 .fit-errors {
   margin: 0;
   padding: 0.75rem 1rem 0.75rem 2rem;
-  border-radius: 8px;
+  border-radius: var(--r-sm);
   background: var(--danger-bg);
   color: var(--danger);
 }
@@ -900,9 +915,9 @@ input[type="radio"] {
 }
 .chip {
   display: inline-block;
-  font-size: 0.75rem;
+  font-size: var(--fs-xs);
   padding: 0.125rem 0.5rem;
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   border: 1px solid var(--border);
   color: var(--muted);
   vertical-align: middle;
@@ -917,7 +932,7 @@ input[type="radio"] {
   place-items: center;
   border-radius: 50%;
   border: 2px solid var(--accent);
-  font-size: 0.7rem;
+  font-size: var(--fs-xs);
   color: var(--muted);
 }
 .dl {
@@ -927,7 +942,7 @@ input[type="radio"] {
   margin: 0;
 }
 .dl dt {
-  font-size: 0.8rem;
+  font-size: var(--fs-sm);
   color: var(--muted);
 }
 .dl dd {

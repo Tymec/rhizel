@@ -168,7 +168,7 @@ From top to bottom:
 4. **Where it sits:** the system's lid map with this plant's spot ringed (§6.5). Tapping another plant opens it.
 5. **Readings** (hydro): pH, EC and water temperature against the stage targets, with an amber dot when out of range. The footer reads "Manual · measured 3 d ago" or, with a node, "Live · updated 2 min ago" plus a sparkline per metric (§7).
 6. **Harvests:**
-   - total, per week and best week;
+   - total, plus per week and best week once harvests fall in 3 or more weeks (one harvest would read the same number three times);
    - **records:** biggest fruit, smallest, average of N;
    - a **New** badge on a record set today.
 7. **History:** the last 5 entries plus "See all N".
@@ -298,7 +298,7 @@ The app stays phone-first. Everything in §1–§10 still describes the phone. T
 - **Dialogs:** every sheet opens as a **centred dialog**: 90 px from the top, radius 24 on all corners, 560 px wide (860 px for the Move picker), a header with the title, the sub line and a close (×) button, and the primary button at the bottom right at its natural width (the Move picker has a footer: Cancel, then the primary button). The phone keeps its bottom sheets.
 - **Toast:** bottom centre, 24 px from the edge (there is no tab bar to clear).
 - **Plant page (wide):**
-  - Hero row: a 260 px photo/icon square with an "Add photo" button on it; beside it the name (42/800), latin · cultivar, chips (stage · day N, where it lives as a link, an open issue in amber), a row of four stat tiles (harvested, per week, best week, biggest fruit; shown once there is a harvest), and the actions as a button row: **Harvest** (primary) then Note, Photo, Health, Stage, Move, More (outlined).
+  - Hero row: a 260 px photo/icon square with an "Add photo" button on it; beside it the name (42/800), latin · cultivar, chips (stage · day N, where it lives as a link, an open issue in amber), a row of stat tiles (harvested, per week, best week, biggest fruit; shown once there is a harvest, per week and best week only from 3 harvest weeks), and the actions as a button row: **Harvest** (primary) then Note, Photo, Health, Stage, Move, More (outlined).
   - Below: two columns. Left (3 fr): open issue, care (plan 3), where it sits, harvests (a bar chart of grams per week for the last 8 weeks, empty weeks included (on the phone too); the best week in `--accent`, others in a darker green), targets. Right (2 fr): History with its filter chips and the last 8 entries.
 - **Plants (wide):** the group cards sit in a grid (`auto-fill, minmax(420px, 1fr)`).
 

@@ -32,7 +32,7 @@
   align-items: center;
   gap: 10px;
   padding: 2px 4px 14px 8px;
-  font-size: 17px;
+  font-size: var(--fs-lg);
   font-weight: 800;
   letter-spacing: -0.015em;
 }
@@ -47,7 +47,7 @@
   height: 32px;
   padding: 0;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--r-sm);
   background: none;
   color: var(--muted);
   cursor: pointer;
@@ -64,7 +64,7 @@
 .side-nav-mark {
   width: 32px;
   height: 32px;
-  border-radius: 9px;
+  border-radius: var(--r-sm);
   overflow: hidden;
   display: grid;
   place-items: center;
@@ -82,12 +82,12 @@
   height: 38px;
   margin-bottom: 12px;
   padding: 0 10px;
-  border-radius: 10px;
+  border-radius: var(--r-md);
   background: var(--surface);
   border: 1px solid var(--edge);
   color: var(--muted);
   font: inherit;
-  font-size: 13.5px;
+  font-size: var(--fs-md);
   font-weight: 600;
   cursor: pointer;
   transition:
@@ -104,10 +104,10 @@
 }
 .side-nav-search kbd {
   font: inherit;
-  font-size: 11px;
+  font-size: var(--fs-xs);
   font-weight: 700;
   padding: 2px 6px;
-  border-radius: 6px;
+  border-radius: var(--r-sm);
   background: var(--surface-2);
   color: var(--muted);
 }
@@ -124,9 +124,9 @@
   gap: 11px;
   min-height: 40px;
   padding: 0 11px;
-  border-radius: 10px;
+  border-radius: var(--r-md);
   color: var(--muted);
-  font-size: 14.5px;
+  font-size: var(--fs-base);
   font-weight: 600;
   text-decoration: none;
   transition:
@@ -152,7 +152,7 @@
   min-width: 0;
   min-height: var(--tap);
   color: var(--muted);
-  font-size: 14px;
+  font-size: var(--fs-md);
 }
 .crumbs a {
   color: var(--muted);
@@ -202,7 +202,7 @@
   .shell-wide .seed-groups .plant-icon-46 {
     width: 34px;
     height: 34px;
-    border-radius: 9px;
+    border-radius: var(--r-sm);
   }
   .shell-wide .plant-groups .plant-icon-46 svg,
   .shell-wide .seed-groups .plant-icon-46 svg {
@@ -240,7 +240,7 @@
     padding-top: 0;
   }
   .shell-wide .page-title h1 {
-    font-size: 36px;
+    font-size: var(--fs-4xl);
     letter-spacing: -0.025em;
   }
   /* Groups of different heights pack into up to two columns (a grid row would leave holes under short groups). */
@@ -269,8 +269,8 @@
     justify-self: start;
     min-height: 46px;
     padding: 0 22px;
-    font-size: 15px;
-    border-radius: 12px;
+    font-size: var(--fs-base);
+    border-radius: var(--r-md);
   }
   .shell-wide .header-actions {
     display: flex;
@@ -288,8 +288,8 @@
     width: fit-content;
     min-height: 44px;
     padding: 0 22px;
-    font-size: 15px;
-    border-radius: 12px;
+    font-size: var(--fs-base);
+    border-radius: var(--r-md);
   }
   .room-foot .card {
     max-width: 480px;
@@ -364,7 +364,7 @@
   max-width: none;
   max-height: calc(100dvh - min(16vh, 132px));
   padding: 22px 26px;
-  border-radius: 22px;
+  border-radius: var(--r-sheet);
   border: 1px solid var(--edge);
   box-shadow: var(--dialog-shadow);
   animation: dialog-in 180ms var(--ease);
@@ -376,7 +376,7 @@
   display: none;
 }
 .dialog .sheet-title {
-  font-size: 22px;
+  font-size: var(--fs-xl);
   letter-spacing: -0.01em;
 }
 .sheet-close {
@@ -410,11 +410,11 @@
   min-height: 32px;
   padding: 0 8px;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--r-sm);
   background: none;
   color: var(--muted);
   font: inherit;
-  font-size: 12.5px;
+  font-size: var(--fs-sm);
   font-weight: 600;
   cursor: pointer;
   transition:
@@ -457,7 +457,7 @@
   margin-left: 0;
   width: 42px;
   height: 36px;
-  border-radius: 10px;
+  border-radius: var(--r-md);
 }
 .side-nav-collapsed .side-nav-search {
   width: 42px;
@@ -490,7 +490,7 @@
   width: 42px;
   height: 36px;
   padding: 0;
-  border-radius: 10px;
+  border-radius: var(--r-md);
 }
 .side-nav-collapsed .side-nav-version .version-dot {
   position: absolute;
@@ -502,7 +502,7 @@
   height: 36px;
   padding: 0;
   justify-content: center;
-  border-radius: 10px;
+  border-radius: var(--r-md);
 }
 .dialog .sheet-body {
   margin: 0 -26px;
@@ -534,8 +534,8 @@
   justify-self: end;
   min-height: 46px;
   padding: 0 22px;
-  font-size: 15px;
-  border-radius: 12px;
+  font-size: var(--fs-base);
+  border-radius: var(--r-md);
 }
 .dialog .form .form-actions {
   justify-content: flex-end;
@@ -571,8 +571,8 @@
   width: auto;
   min-height: 44px;
   padding: 0 20px;
-  font-size: 15px;
-  border-radius: 12px;
+  font-size: var(--fs-base);
+  border-radius: var(--r-md);
 }
 @keyframes dialog-in {
   from {

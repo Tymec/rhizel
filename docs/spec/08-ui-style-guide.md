@@ -23,6 +23,7 @@
 ## 2. Design Tokens, Themes & CSS Hygiene
 
 - **Always use CSS custom properties** from `web/src/styles/base.css`: `--bg`, `--panel`, `--surface`, `--surface-2`, `--edge`, `--line`, `--border`, `--text`, `--muted`, `--accent`, `--accent-text`, `--soft`, `--hover`, `--warn`, `--warn-bg`, `--danger`, `--danger-bg`, `--required`, `--focus-ring`, `--radius`, `--radius-tile`, `--tap`, `--ease`.
+- **Type scale and radii:** every `font-size` uses `--fs-xs` (12), `--fs-sm` (13), `--fs-md` (14), `--fs-base` (15, body), `--fs-lg` (17), `--fs-xl` (20), `--fs-2xl` (24), `--fs-3xl` (30) or `--fs-4xl` (36); every `border-radius` uses `--r-xs` (4), `--r-sm` (8), `--r-md` (12), `--radius-tile` (14), `--radius` (16, cards), `--r-sheet` (22), `--r-pill`, `50%` or `0`. No raw px sizes or radii in stylesheets; relative `em` sizes for inline code are fine.
 - **No hardcoded colors** in page or component stylesheets (only semantic tier tokens in dedicated palette blocks that define both dark and light modes).
 - **Five built-in palettes (`data-palette` on `<html>`, omitted for `default`), dark & light:** `default`, `terracotta`, `slate`, `moss`, `espresso`. Never write `[data-palette="default"]` selectors (the attribute is deleted for `default`). Every new control, badge, divider, and focus state must preserve readable contrast across all 10 combinations.
 - **No cascading fade-in delays on navigation:** Tab switches and route transitions render in a single frame (keep primary tabs and wide Settings on a stable `<main key="tab">`). Never reintroduce per-item `opacity: 0` stagger delays on primary views. **Allowed transitions** (both skipped under `prefers-reduced-motion`): swapping between the main sidebar and Settings sidebar slides in (`200 ms`, `side-in` in `motion.css`), and switching appearance or palette cross-fades (`300 ms` via `html.theme-fade`).
@@ -61,6 +62,7 @@
     <Card>…</Card>
   </section>
   ```
+- **Two heading tiers, nothing else:** page sections use `.section-h h2` (17 px, 800, sentence case, `--text`). Group labels inside a page (Settings groups, Activity days, timeline months, form-card titles, fieldset legends, the Settings sidebar groups, table headers, step counters) and urgent tags use one label style: `--fs-xs`, 800, `letter-spacing: 0.06em`, uppercase, `--muted` (tags keep their badge colour). Never invent a third size, weight or spacing for these.
 - **Uniform height (`28 px`):** `.section-h` has a fixed rhythm so left and right columns on two-column pages start on the exact same vertical baseline. Never mix `<GroupHeader>`, `<Panel>`, and `.section-h` on the same page.
 - **Consistent titles across PC and Phone:** Never shorten a section heading on phone if doing so makes it ambiguous out of context (use `Money so far` on both desktop and phone, never bare `So far`).
 - **Header-aligned secondary actions:** Put section-level creation/navigation actions (`+ Add system`, `+ Add equipment`, `Log reading`, `See in Costs`, `+ New price from…`) right-aligned inside `.section-h`, never sandwiched as standalone buttons between cards.

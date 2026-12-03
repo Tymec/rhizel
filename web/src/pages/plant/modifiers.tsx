@@ -2,7 +2,7 @@ import type { PlantView } from "@rhizel/shared";
 import { Link } from "react-router";
 import { usePatchPlant, useRecovery } from "../../api/plantQueries";
 import { usePlants } from "../../api/queries";
-import { shortDay, useDaysSince } from "../../components/care/careWords";
+import { shortDay } from "../../components/care/careWords";
 import { SelectField } from "../../components/fields";
 import { Badge } from "../../components/kit";
 import { errorText } from "../../components/SaveForm";
@@ -14,7 +14,6 @@ const S = strings.settling;
 
 /** Settling in (opens its sheet), Resting, Display: calm pills for the plant page header. */
 export function ModifierChips({ p, onSettling }: { p: PlantView; onSettling: () => void }) {
-  const daysSince = useDaysSince();
   return (
     <>
       {p.recovery && (
@@ -24,9 +23,6 @@ export function ModifierChips({ p, onSettling }: { p: PlantView; onSettling: () 
       )}
       {p.modifiers.includes("resting") && <span className="chip-pill chip-soft">{S.resting}</span>}
       {p.modifiers.includes("display") && <span className="chip-pill">{S.display}</span>}
-      {p.last_repot && daysSince(p.last_repot) <= 365 && (
-        <span className="chip-pill chip-quiet">{S.repotted(daysSince(p.last_repot))}</span>
-      )}
     </>
   );
 }

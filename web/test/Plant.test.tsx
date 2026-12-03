@@ -466,6 +466,33 @@ describe("Plant page on wide screens", () => {
     expect(within(history).getByRole("link", { name: strings.plant.seeAll(10) })).toBeInTheDocument();
   });
 
+  it("per week and best week wait for 3 harvest weeks", async () => {
+    setWide(true);
+    api({ [`GET /api/plants/${pid}/harvests`]: withHarvests });
+    open();
+    expect(await screen.findByText(strings.plant.harvested)).toBeInTheDocument();
+    expect(screen.queryByText(strings.plant.perWeekCap)).not.toBeInTheDocument();
+    expect(screen.queryByText(strings.plant.bestWeekCap)).not.toBeInTheDocument();
+  });
+
+  it("shows per week and best week from 3 harvest weeks", async () => {
+    setWide(true);
+    const per_week = [
+      { week: "2026-W40", count: 2, weight_g: 100 },
+      { week: "2026-W41", count: 2, weight_g: 300 },
+      { week: week(new Date()), count: 4, weight_g: 245 },
+    ];
+    api({
+      [`GET /api/plants/${pid}/harvests`]: {
+        ...withHarvests,
+        stats: { ...withHarvests.stats, total_weight_g: 645, per_week },
+      },
+    });
+    open();
+    expect((await screen.findByText(strings.plant.bestWeekCap)).closest(".stat-tile")).toHaveTextContent("300 g");
+    expect(screen.getByText(strings.plant.perWeekCap)).toBeInTheDocument();
+  });
+
   it("harvest bars cover 8 weeks", async () => {
     setWide(true);
     api({ [`GET /api/plants/${pid}/harvests`]: withHarvests });

@@ -91,8 +91,8 @@ If a period is already active, a new start **extends** it (the later end wins) a
   group as the `care.delete`).
 
 ### Also: "Repotted 7 d ago"
-The plant page header shows the last `repot` (on the plant or its soil pot) as a muted chip, outside the period
-too, up to a year back.
+Dropped (2026-12): the header chip repeated History, which already lists the repot. `last_repot` stays in the
+plant API.
 
 ## 3. Resting (stage `dormant`)
 

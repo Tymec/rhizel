@@ -93,7 +93,7 @@
 .gear-bar {
   width: 68px;
   height: 5px;
-  border-radius: 999px;
+  border-radius: var(--r-pill);
 }
 @media (min-width: 900px) {
   .gear-bar {
@@ -103,7 +103,7 @@
 .gear-bar-big {
   display: block;
   height: 10px;
-  border-radius: 5px;
+  border-radius: var(--r-xs);
   background: var(--surface-2);
   overflow: hidden;
 }
@@ -130,7 +130,7 @@
   gap: 12px;
 }
 .left-big {
-  font-size: 22px;
+  font-size: var(--fs-xl);
   line-height: 1.2;
 }
 .left-price {
@@ -149,7 +149,7 @@
 .left-open-btn {
   min-height: 38px;
   padding: 0 14px;
-  font-size: 13.5px;
+  font-size: var(--fs-md);
   width: fit-content;
 }
 .bottle-disclosure-btn {
@@ -290,7 +290,7 @@
   min-height: 46px;
   padding: 10px 14px;
   color: var(--muted);
-  font-size: 13.5px;
+  font-size: var(--fs-md);
   font-weight: 600;
   cursor: pointer;
 }
@@ -350,12 +350,12 @@
 .use-step {
   width: 36px;
   height: 36px;
-  border-radius: 10px;
+  border-radius: var(--r-md);
   border: 1px solid var(--line);
   background: var(--surface-2);
   color: var(--text);
   font: inherit;
-  font-size: 17px;
+  font-size: var(--fs-lg);
   font-weight: 700;
   cursor: pointer;
 }
@@ -374,7 +374,7 @@
   width: 5.5ch;
   padding: 5px 4px;
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--r-sm);
   background: var(--surface);
   color: var(--text);
   font: inherit;
@@ -383,7 +383,7 @@
 .use-unit {
   min-width: 24px;
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--fs-sm);
   font-weight: 600;
 }
 .use-amount-bad .use-amount-input {
@@ -403,10 +403,10 @@
 .use-how {
   margin: 0;
   padding: 8px 10px;
-  border-radius: 10px;
+  border-radius: var(--r-md);
   background: var(--surface-2);
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--fs-sm);
 }
 .use-add {
   justify-self: start;
@@ -417,14 +417,14 @@
 .use-pick {
   display: grid;
   border: 1px solid var(--line);
-  border-radius: 14px;
+  border-radius: var(--radius-tile);
   /* clip, not hidden: hidden lets the sheet's grid squeeze this to the body height, so it never scrolls */
   overflow: clip;
 }
 .use-pick-h {
   padding: 10px 14px 2px;
-  font-size: 12px;
-  font-weight: 700;
+  font-size: var(--fs-xs);
+  font-weight: 800;
   color: var(--muted);
   text-transform: uppercase;
   letter-spacing: 0.06em;
@@ -457,5 +457,5 @@
 .timeline-uses {
   flex-basis: 100%;
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--fs-sm);
 }
