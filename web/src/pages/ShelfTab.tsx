@@ -38,7 +38,7 @@ function ProductRow({ p }: { p: ProductView }) {
 export function ShelfSummary() {
   const products = useProducts({ include_archived: true });
   const live = products.data?.filter((p) => !p.archived_at);
-  return live ? <p className="muted">{S.shelf.summary(live.length)}</p> : null;
+  return live ? <p className={live.length ? "muted" : "muted zero-line"}>{S.shelf.summary(live.length)}</p> : null;
 }
 
 /** Products by role, in the table's order, empty roles hidden; the finished ones folded at the bottom. */

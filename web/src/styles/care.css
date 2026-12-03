@@ -414,3 +414,33 @@
     grid-column: auto;
   }
 }
+/* A header count line while every count is zero: invisible, but it keeps its height so nothing jumps. */
+.zero-line {
+  visibility: hidden;
+}
+/* From 1280 px Today's task is one line: the task, then where and when to its right. */
+@media (min-width: 1280px) {
+  .task-main {
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: baseline;
+    column-gap: 12px;
+  }
+  .task-sub {
+    flex-wrap: nowrap;
+    justify-content: flex-end;
+    margin-left: 0;
+    clip-path: none;
+    min-width: 0;
+  }
+  .task-sub > span:first-child {
+    padding-left: 0;
+  }
+  .task-sub > span:first-child::before {
+    display: none;
+  }
+  .task-sub .task-where {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}

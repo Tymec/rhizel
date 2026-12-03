@@ -129,7 +129,7 @@ export function Propagation() {
           <h1>{strings.pages.propagation}</h1>
           {wishlist
             ? wishes.data && (
-                <p className="muted">
+                <p className={wishes.data.some((w) => !w.got_at) ? "muted" : "muted zero-line"}>
                   {strings.wishes.summary(
                     wishes.data.filter((w) => !w.got_at).length,
                     wishes.data.filter((w) => !w.got_at && w.ready).length,
@@ -138,7 +138,7 @@ export function Propagation() {
               )
             : seeds
               ? packets.data && (
-                  <p className="muted">
+                  <p className={packets.data.length ? "muted" : "muted zero-line"}>
                     {strings.packets.summary(
                       packets.data.length,
                       packets.data.filter((p) => p.hint === "sow_soon").length,
@@ -146,7 +146,9 @@ export function Propagation() {
                   </p>
                 )
               : vessels.data && (
-                  <p className="muted">
+                  <p
+                    className={active.length + (batches.data?.length ?? 0) + young.length ? "muted" : "muted zero-line"}
+                  >
                     {strings.propagation.summary(active.length, batches.data?.length ?? 0, young.length)}
                   </p>
                 )}

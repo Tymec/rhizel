@@ -232,7 +232,19 @@ export function Places() {
       <header className="page-head tab-head">
         <div className="page-head-main">
           <h1>{strings.pages.places}</h1>
-          {shelf ? <ShelfSummary /> : locations.data && <p className="muted">{summary}</p>}
+          {shelf ? (
+            <ShelfSummary />
+          ) : (
+            locations.data && (
+              <p
+                className={
+                  rooms.length + liveSystems.length + liveVessels.length + alive.length ? "muted" : "muted zero-line"
+                }
+              >
+                {summary}
+              </p>
+            )
+          )}
         </div>
         {wide ? (
           <button

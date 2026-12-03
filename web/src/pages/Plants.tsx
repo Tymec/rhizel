@@ -80,7 +80,9 @@ export function Plants() {
       <header className="page-head tab-head">
         <div className="page-head-main">
           <h1>{strings.pages.plants}</h1>
-          {plants.data && <p className="muted">{strings.plants.growing(alive.length)}</p>}
+          {plants.data && (
+            <p className={alive.length ? "muted" : "muted zero-line"}>{strings.plants.growing(alive.length)}</p>
+          )}
         </div>
         <div className="page-head-actions">
           {wide ? (
