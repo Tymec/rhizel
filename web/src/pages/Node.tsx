@@ -369,8 +369,7 @@ function NodeDetail({ n, tz }: { n: NodeView; tz: string; wide?: boolean }) {
                   )}
                 </span>
                 <span className="node-cal-meta tabular">
-                  <b>{sensorName({ id: c.entity_id, class: null })}</b> · {c.points.length}{" "}
-                  {c.points.length === 1 ? "pt" : "pts"}
+                  <b>{sensorName({ id: c.entity_id })}</b> · {c.points.length} {c.points.length === 1 ? "pt" : "pts"}
                   {c.slope_pct !== null && ` · ${c.slope_pct.toFixed(1)}%`}
                   {c.k_factor !== null && ` · K ${c.k_factor.toFixed(2)}`}
                 </span>

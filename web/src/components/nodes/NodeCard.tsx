@@ -42,7 +42,7 @@ function chip(v: SystemNodeCard["values"][number]): string | null {
   if (typeof v.value !== "boolean") return null;
   if (v.entity_id === "level_low") return N.card.levelLow(v.value);
   if (v.entity_id === "level_critical") return N.card.levelCritical(v.value);
-  return N.card.onOff(sensorName({ id: v.entity_id, class: v.class }), v.value);
+  return N.card.onOff(sensorName({ id: v.entity_id }), v.value);
 }
 
 function NodeCard({ n, tz }: { n: SystemNodeCard; tz: string }) {
@@ -76,7 +76,7 @@ function NodeCard({ n, tz }: { n: SystemNodeCard; tz: string }) {
         <span className="node-values">
           {numbers.map((v) => (
             <span key={v.entity_id} className="node-value" data-stale={v.stale ? "true" : undefined}>
-              <span className="muted small">{sensorName({ id: v.entity_id, class: v.class })}</span>
+              <span className="muted small">{sensorName({ id: v.entity_id })}</span>
               <b className="tabular">{withUnit(v.value as number, v.unit)}</b>
             </span>
           ))}

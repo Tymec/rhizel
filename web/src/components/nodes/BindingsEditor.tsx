@@ -128,7 +128,6 @@ export function BindingsEditor({
                 <span className="kit-row-title">
                   {sensorName(e)} {risky && <Badge tone="warn">Safety</Badge>}
                 </span>
-                <span className="kit-row-sub muted small">{e.id}</span>
               </span>
               <select
                 aria-label={`Target for ${sensorName(e)}`}

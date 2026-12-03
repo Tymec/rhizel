@@ -364,15 +364,6 @@
   --focus-ring: 0 0 0 3px rgb(44 110 70 / 0.22);
 }
 
-:root[data-palette="moss"]:not([data-theme="light"]) body {
-  background: radial-gradient(ellipse 900px 460px at 55% 0%, rgb(124 232 158 / 0.09), transparent 72%), var(--bg);
-}
-@media (prefers-color-scheme: light) {
-  :root[data-palette="moss"]:not([data-theme="dark"]) body {
-    background: var(--bg);
-  }
-}
-
 * {
   box-sizing: border-box;
 }
@@ -618,11 +609,6 @@ select {
   display: grid;
   place-items: center;
   padding: 24px var(--gutter);
-  background: radial-gradient(
-    ellipse 680px 420px at 50% 24%,
-    color-mix(in srgb, var(--accent) 12%, transparent),
-    transparent 70%
-  );
 }
 
 h2 {

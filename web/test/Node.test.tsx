@@ -57,7 +57,7 @@ describe("node page", () => {
     expect(within(sensors).getByText("Soil moisture")).toBeInTheDocument();
     expect(within(sensors).getByText("44 %")).toBeInTheDocument();
     expect(within(sensors).getByText(/41–58 %/)).toBeInTheDocument();
-    expect(within(sensors).getByText(/leaf_wetness/)).toBeInTheDocument();
+    expect(within(sensors).getByText(/^Leaf wetness/)).toBeInTheDocument();
     expect(screen.getByText(N.events.config_applied!)).toBeInTheDocument();
     expect(screen.getByText("Firmware 0.3.1 · esp32-s3-mini-1")).toBeInTheDocument();
   });

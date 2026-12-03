@@ -77,7 +77,11 @@ export const nodes = {
     rejected: (why: string) => `The node refused its new settings: ${why}`,
     sensors: "Sensors",
     notBound: "not bound",
-    unknownSensor: (id: string, cls: string | null) => `${id}${cls ? ` (${cls})` : ""}`,
+    /** A sensor the app has no name for, from the node's own id: "leak_tray" → "Leak tray". */
+    unknownSensor: (id: string) => {
+      const words = id.replace(/[_-]+/g, " ").trim();
+      return words ? words.charAt(0).toUpperCase() + words.slice(1) : id;
+    },
     day: (range: string) => `24 h: ${range}`,
     recent: "Recent",
     badTitle: (n: number) => `Bad messages: ${n}`,

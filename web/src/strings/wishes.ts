@@ -38,7 +38,7 @@ export const wishes = {
     addAsSpecies: (text: string) => `Add “${text}” as a new species`,
     savingMoves: "Saving moves the wish to Owned.",
     /** A packet or plant form opened from a wish that's already owned. */
-    alreadyGotLead: "Already owned — ",
+    alreadyGotLead: "Already owned: ",
     isNowPacket: (name: string) => `${name} is now a packet`,
     isNowPlant: (name: string) => `${name} is now a plant`,
     alreadyGot: "This wish is already owned.",

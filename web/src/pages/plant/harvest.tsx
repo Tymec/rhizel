@@ -1,7 +1,6 @@
 import { harvestWeeks, lastWeeks } from "@rhizel/shared";
 import { type ReactNode, useId } from "react";
 import type { useHarvests } from "../../api/plantQueries";
-import { CountUp } from "../../components/CountUp";
 import { useIsToday } from "../../components/care/careWords";
 import { HarvestValues } from "../../components/costs/HarvestValues";
 import { Badge, Card } from "../../components/kit";
@@ -38,9 +37,7 @@ export function HeroStats({ data, endedAt }: { data: HarvestData; endedAt: strin
         .filter(([v]) => v !== null)
         .map(([v, label]) => (
           <div key={label} className="stat-tile">
-            <b>
-              <CountUp value={Math.round(v!)} format={g} />
-            </b>
+            <b className="tabular">{g(v!)}</b>
             <span>{label}</span>
           </div>
         ))}

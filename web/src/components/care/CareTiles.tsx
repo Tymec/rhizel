@@ -40,7 +40,7 @@ export function useCareLogger(): { log: (t: Target) => void; sheet: ReactNode } 
         const h = r.pen_mismatch[0]!;
         const metricLabel = h.metric === "ph" ? "pH" : "EC";
         toast.show(
-          `Pen and node disagree on ${metricLabel} (${h.hand_value} vs ${h.node_value}) — consider calibrating`,
+          `Pen and node disagree on ${metricLabel} (${h.hand_value} vs ${h.node_value}). Consider calibrating`,
           () => undo({ reading_entry_id: r.entry_id }),
           {
             label: "Calibrate",

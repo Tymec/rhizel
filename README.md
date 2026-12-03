@@ -1,7 +1,7 @@
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/hero-dark.svg" />
   <source media="(prefers-color-scheme: light)" srcset="docs/assets/hero-light.svg" />
-  <img alt="Rhizel — A calm, self-hosted plant manager for indoor growing" src="docs/assets/hero-dark.svg" width="100%" />
+  <img alt="Rhizel: a self-hosted plant manager for indoor growing" src="docs/assets/hero-dark.svg" width="100%" />
 </picture>
 
 <p align="center">
@@ -24,14 +24,14 @@ The web app is built and in daily use, and the MQTT node protocol runs end to en
 
 ## What it does today
 
-- **Rooms, racks & systems** — Plants organized by room and rack across DWC, Kratky, hydroculture, soil pots, and water culture, with water-risk levels and leak-test tracking.
-- **Plants & propagation** — Per-plant timelines from seed batch or cutting through stages, moves, health issues, photos, and harvests, with built-in and custom species profiles. A seed stash keeps your packets: what's left, how well each came up, and which to sow soon.
-- **Care & notifications** — Care schedules (including watering intervals learned from history) and manual pH, EC, and temperature readings that create follow-up tasks when values drift (node values make the same pH, EC and top-up tasks). Notifications via web push or [Apprise](https://github.com/caronc/apprise) in categories each phone and service picks: a daily digest, Urgent (ignores quiet hours), Warnings, Node health and Sensor tasks; plus an optional external heartbeat check.
-- **Offline PWA & backups** — Installable PWA that stays readable offline and queues logs, tasks, and photos until you reconnect. Automatic nightly backups (database and photos) with in-app restore.
-- **Gear & wishlist** — Equipment per room (watts, hours a day, what it serves), a shelf of nutrients and other products with roughly how much is left and what went into each system, and a wishlist of plants and seeds to get.
-- **Costs** — Purchases with receipts and splits, prices on seeds, bottles, equipment and plants, electricity from watts and hours, and a Costs page with what each plant cost and gave back.
-- **Nodes (simulated for now)** — Pair a sensor node from Settings › Nodes, walk through the adoption wizard (blink to identify, per-entity bindings, optional live trigger check), calibrate pH/EC/moisture probes with live stability feedback, configure status lights and quiet hours, and see readings next to the ones you log: charts from 24 h to a year, targets per system, alerts (on Today, the system and an Alerts list) and live updates without refreshing. Developer mode adds simulated nodes and test systems until the hardware exists.
-- **Assistants (`/mcp`) & activity log** — Built-in MCP server with scoped, revocable keys so an assistant (e.g. Claude Code) can check what's due, log care, create records, or attach photo files from your computer. Safety-critical and destructive actions (like leak tests or deleting records) require explicit confirmation, and every change is recorded in an append-only activity log.
+- **Rooms, racks & systems**: Plants organized by room and rack across DWC, Kratky, hydroculture, soil pots, and water culture, with water-risk levels and leak-test tracking.
+- **Plants & propagation**: Per-plant timelines from seed batch or cutting through stages, moves, health issues, photos, and harvests, with built-in and custom species profiles. A seed stash keeps your packets: what's left, how well each came up, and which to sow soon.
+- **Care & notifications**: Care schedules (including watering intervals learned from history) and manual pH, EC, and temperature readings that create follow-up tasks when values drift (node values make the same pH, EC and top-up tasks). Notifications via web push or [Apprise](https://github.com/caronc/apprise) in categories each phone and service picks: a daily digest, Urgent (ignores quiet hours), Warnings, Node health and Sensor tasks; plus an optional external heartbeat check.
+- **Offline PWA & backups**: Installable PWA that stays readable offline and queues logs, tasks, and photos until you reconnect. Automatic nightly backups (database and photos) with in-app restore.
+- **Gear & wishlist**: Equipment per room (watts, hours a day, what it serves), a shelf of nutrients and other products with roughly how much is left and what went into each system, and a wishlist of plants and seeds to get.
+- **Costs**: Purchases with receipts and splits, prices on seeds, bottles, equipment and plants, electricity from watts and hours, and a Costs page with what each plant cost and gave back.
+- **Nodes (simulated for now)**: Pair a sensor node from Settings › Nodes, walk through the adoption wizard (blink to identify, per-entity bindings, optional live trigger check), calibrate pH/EC/moisture probes with live stability feedback, configure status lights and quiet hours, and see readings next to the ones you log: charts from 24 h to a year, targets per system, alerts (on Today, the system and an Alerts list) and live updates without refreshing. Developer mode adds simulated nodes and test systems until the hardware exists.
+- **Assistants (`/mcp`) & activity log**: Built-in MCP server with scoped, revocable keys so an assistant (e.g. Claude Code) can check what's due, log care, create records, or attach photo files from your computer. Safety-critical and destructive actions (like leak tests or deleting records) require explicit confirmation, and every change is recorded in an append-only activity log.
 
 ## Hardware & water safety
 
@@ -57,7 +57,7 @@ Every milestone, its status and the open questions: [docs/spec/05-roadmap.md](do
 
 ### Docker Compose
 
-Runs the published `ghcr.io/tymec/rhizel` image (`linux/amd64`, `linux/arm64`) with TimescaleDB and optional Apprise/Mosquitto behind your reverse proxy — see [**deploy/README.md**](deploy/README.md) for full setup, resource limits, proxy headers, backups, and upgrades.
+Runs the published `ghcr.io/tymec/rhizel` image (`linux/amd64`, `linux/arm64`) with TimescaleDB and optional Apprise/Mosquitto behind your reverse proxy. See [**deploy/README.md**](deploy/README.md) for full setup, resource limits, proxy headers, backups, and upgrades.
 
 ```sh
 cd deploy
@@ -103,21 +103,21 @@ Run `pnpm lint`, `pnpm -r typecheck`, and `pnpm -r test` before committing (serv
 3. [MQTT protocol v1](docs/spec/03-mqtt-protocol.md)
 4. [Server & web UI](docs/spec/04-server.md)
 5. [Roadmap & open questions](docs/spec/05-roadmap.md)
-6. [**Water safety**](docs/spec/06-water-safety.md) — overrides everything else
+6. [**Water safety**](docs/spec/06-water-safety.md): overrides everything else
 7. [System model & addons](docs/spec/07-system-model.md)
-8. [UI style guide](docs/spec/08-ui-style-guide.md) — the rules for every screen
+8. [UI style guide](docs/spec/08-ui-style-guide.md): the rules for every screen
 
 ### Guides & hardware
 
-- [Deploying](deploy/README.md) — Docker Compose, the published image, reverse proxy, notifications, nodes (MQTT), backups, upgrades
-- [Grow guides](docs/grow/README.md) — germination, DWC setup, maintenance, light & crop basics
-- [Build template](docs/build-template.md) — worksheet for planning your space, containers, plants, and lights
-- [Pinout & circuit blocks](hardware/pinout.md) — node pinouts and safety-bus wiring
+- [Deploying](deploy/README.md): Docker Compose, the published image, reverse proxy, notifications, nodes (MQTT), backups, upgrades
+- [Grow guides](docs/grow/README.md): germination, DWC setup, maintenance, light & crop basics
+- [Build template](docs/build-template.md): worksheet for planning your space, containers, plants, and lights
+- [Pinout & circuit blocks](hardware/pinout.md): node pinouts and safety-bus wiring
 
 <details>
 <summary><strong>Design docs</strong></summary>
 
-- [App v1 — plant manager](docs/design/2026-11-20-plant-app-v1-design.md)
+- [App v1: plant manager](docs/design/2026-11-20-plant-app-v1-design.md)
 - [App UI](docs/design/2026-11-21-app-ui-design.md)
 - [Assistant & activity log](docs/design/2026-11-24-assistant-activity-design.md)
 - [Care modifiers](docs/design/2026-11-24-care-modifiers-design.md)

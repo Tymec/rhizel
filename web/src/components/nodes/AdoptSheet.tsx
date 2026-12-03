@@ -138,7 +138,7 @@ export function AdoptSheet({ node, onClose }: { node: NodeView; onClose: () => v
           type="button"
           className="button-soft"
           onClick={() => {
-            toast.show("Node set up — you can verify sensors later");
+            toast.show("Node set up. You can verify sensors later");
             onClose();
           }}
         >
