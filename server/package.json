@@ -19,7 +19,7 @@
   "dependencies": {
     "@fastify/multipart": "^10.1.9",
     "@fastify/secure-session": "^8.4.2",
-    "@fastify/static": "^10.1.12",
+    "@fastify/static": "^11.0.0",
     "@modelcontextprotocol/sdk": "^1.32.2",
     "@node-rs/argon2": "^2.2.2",
     "@rhizel/protocol": "workspace:*",
