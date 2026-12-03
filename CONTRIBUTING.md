@@ -26,6 +26,8 @@ pnpm -r test
 
 ## Things to follow
 
+The full list of repository rules is in [AGENTS.md](AGENTS.md); coding assistants load it automatically.
+
 - **Migrations** are forward-only and must be safe on a database that already has data (defaults or backfills for existing rows; never assume a fresh DB). Generate one with `pnpm -F @rhizel/server db:generate <name>`.
 - **UI work** follows the [UI style guide](docs/spec/08-ui-style-guide.md). For anything new, a quick sketch or screenshot in the issue helps.
 - **MCP tools:** a new grower feature ships its assistant (MCP) tools in the same change. Settings, notifications and keys stay app-only, and destructive actions need confirmation.
