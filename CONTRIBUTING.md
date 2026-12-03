@@ -1,0 +1,37 @@
+# Contributing
+
+Thanks for looking. Rhizel is early (pre-1.0) and has one maintainer, so the bar is "does it fit the roadmap". I may decline a PR that doesn't, however good it is. To avoid wasted work, **open an issue before any large change** and wait for a reply. Small fixes (typos, clear bugs) can go straight to a PR.
+
+By taking part you agree to the [Code of Conduct](CODE_OF_CONDUCT.md). Security problems go through [SECURITY.md](SECURITY.md), not a public issue.
+
+## Setup
+
+See the [Development section of the README](README.md#development). Server tests use Testcontainers, so Docker must be running.
+
+## Before you commit
+
+Run all three; CI runs the same:
+
+```sh
+pnpm lint
+pnpm -r typecheck
+pnpm -r test
+```
+
+## Pull requests
+
+- Branch from `main` and open a PR against it. Fill in the [PR template](.github/pull_request_template.md); a CI check fails if the sections are empty.
+- Keep a PR to one change. PRs are squash-merged, so the PR title and description become the commit.
+- User-visible changes get one plain line under `Coming next` in [`CHANGELOG.md`](CHANGELOG.md). Version bumps and releases are done by the maintainer.
+
+## Things to follow
+
+- **Migrations** are forward-only and must be safe on a database that already has data (defaults or backfills for existing rows; never assume a fresh DB). Generate one with `pnpm -F @rhizel/server db:generate <name>`.
+- **UI work** follows the [UI style guide](docs/spec/08-ui-style-guide.md). For anything new, a quick sketch or screenshot in the issue helps.
+- **MCP tools:** a new grower feature ships its assistant (MCP) tools in the same change. Settings, notifications and keys stay app-only, and destructive actions need confirmation.
+- **Water safety** ([spec 06](docs/spec/06-water-safety.md)) overrides every other spec. The network may only make the system more conservative, never less.
+- **Specs** describe intent. If a change contradicts one, update it in the same PR.
+
+## Firmware
+
+The ESP32 firmware is written and maintained by the maintainer and lives outside this repo. If you want to contribute firmware or hardware changes, discuss it in an issue first.

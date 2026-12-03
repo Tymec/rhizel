@@ -14,6 +14,8 @@
 
 The web app is built and in daily use, and the MQTT node protocol runs end to end with simulated nodes. Custom ESP32 sensor nodes come next, then water-moving addons. If you are planning a physical grow setup, start with the [grow guides](docs/grow/README.md) or the [build template](docs/build-template.md).
 
+> **Status:** Rhizel is in active development and pre-1.0. Expect breaking changes between versions: data migrations are forward-only and run automatically, but APIs, MCP tools and the node protocol may change. Back up before upgrading. Contributions are welcome; see [CONTRIBUTING](CONTRIBUTING.md).
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/preview-dark.svg" />
   <source media="(prefers-color-scheme: light)" srcset="docs/assets/preview-light.svg" />
@@ -136,5 +138,6 @@ Run `pnpm lint`, `pnpm -r typecheck`, and `pnpm -r test` before committing (serv
 
 ## Security & license
 
+- Contributing: [CONTRIBUTING.md](CONTRIBUTING.md) and the [Code of Conduct](CODE_OF_CONDUCT.md)
 - Security notes and reporting: [SECURITY.md](SECURITY.md)
 - License: [AGPL-3.0](LICENSE)
