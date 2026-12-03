@@ -540,10 +540,14 @@ export class SimRunner {
     }
   }
 
+  /**
+   * Whether this node holds the loop low. A master's own `bus` latch counts: it doesn't re-power the loop until it's
+   * acked (WS-BUS-04/07), so its members stay in `BUS_LOST` meanwhile. Members never latch `bus` themselves.
+   */
   private isLocalBusActive(s: Running): boolean {
     const sf = s.state.safety;
     if (!sf) return false;
-    return sf.latched_sources.some((x) => x !== "bus") || sf.maint_sources.length > 0 || sf.safe_hold;
+    return sf.latched_sources.length > 0 || sf.maint_sources.length > 0 || sf.safe_hold;
   }
 
   /** Computes whether any OTHER running simulated safety node on the same rack is pulling the bus low. */
@@ -867,6 +871,11 @@ export class SimRunner {
     const curReadings = new Map(readings(sim.state, new Date(nowMs)).map((r) => [r.entity, r]));
 
     if (cmd === "safety_ack") {
+      // A simulated node has no hard caps (WS-STP-02); a cap ack must never clear a leak latch.
+      if (args.scope === "cap") {
+        await reply(false, "no_cap_latched");
+        return;
+      }
       if (sf.latched_sources.length === 0 && !sf.safe_hold) {
         await reply(false, "not_latched");
         return;

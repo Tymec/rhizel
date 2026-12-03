@@ -268,12 +268,28 @@ describe("M5c simulated rack + bus_member end-to-end & read-only MCP tools", () 
       const m = await a.ok("GET", `/api/nodes/${memberNodeId}`);
       return m.safety?.state === "TRIPPED" && r.safety?.state === "TRIPPED";
     });
-    // Both queues still answer commands.
+    // Both queues still answer commands. The member acked first: the master's latch still holds the loop low, so
+    // the member has lost the bus (WS-BUS-07b), and the two agree that it's tripped.
     await a.ok("POST", `/api/dev/sims/${memberNodeId}/safety`, { action: "dry", entity: "leak_base" });
-    for (const id of [memberNodeId, rackNodeId]) {
-      const res = await within(a.api("POST", `/api/safety/nodes/${id}/ack`, { scope: "latch" }), 5_000, `ack ${id}`);
-      expect(res.statusCode, res.body).toBe(200);
-    }
+    const capAck = await a.api("POST", `/api/safety/nodes/${memberNodeId}/ack`, { scope: "cap", entity: "pump" });
+    expect(capAck.statusCode).toBeGreaterThanOrEqual(400);
+    const memberAck = await within(
+      a.api("POST", `/api/safety/nodes/${memberNodeId}/ack`, { scope: "latch" }),
+      5_000,
+      "member ack",
+    );
+    expect(memberAck.statusCode, memberAck.body).toBe(200);
+    await waitFor(async () => {
+      const r = await a.ok("GET", `/api/nodes/${rackNodeId}`);
+      const m = await a.ok("GET", `/api/nodes/${memberNodeId}`);
+      return r.safety?.state === "TRIPPED" && m.safety?.state === "BUS_LOST" && m.safety.bus === "tripped";
+    });
+    const rackAck = await within(
+      a.api("POST", `/api/safety/nodes/${rackNodeId}/ack`, { scope: "latch" }),
+      5_000,
+      "ack",
+    );
+    expect(rackAck.statusCode, rackAck.body).toBe(200);
     await waitFor(async () => {
       const r = await a.ok("GET", `/api/nodes/${rackNodeId}`);
       const m = await a.ok("GET", `/api/nodes/${memberNodeId}`);
