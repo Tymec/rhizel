@@ -89,9 +89,14 @@
   display: inline-flex;
   align-items: center;
   gap: 12px;
-  flex: none;
-  /* In a narrow column the heading wraps before its action does. */
-  white-space: nowrap;
+}
+/* In a narrow desktop column the heading wraps before its action does. (A phone keeps the old wrapping, so a long
+   total can never push the row wider than the screen.) */
+@media (min-width: 900px) {
+  .gear-head-end {
+    flex: none;
+    white-space: nowrap;
+  }
 }
 .gear-bar {
   width: 68px;
