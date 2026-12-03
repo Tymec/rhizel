@@ -84,6 +84,23 @@
       </div>
     </section>
 
+    <section class="screens">
+      <h2>In the app</h2>
+      <p>Real screens with demo data; sensor readings come from simulated nodes.</p>
+      <picture>
+        <source media="(prefers-color-scheme: light)" srcset="system-light.webp">
+        <img class="wide" src="system-dark.webp" width="1600" height="1222" loading="lazy" alt="A hydroponic system: lid map, live readings and a 7-day pH chart">
+      </picture>
+      <img class="wide" src="plant-dark.webp" width="1600" height="1000" loading="lazy" alt="A plant page: photo, harvest totals, care, costs and history">
+      <div class="phones">
+        <picture>
+          <source media="(prefers-color-scheme: light)" srcset="today-light.webp">
+          <img src="today-dark.webp" width="585" height="1266" loading="lazy" alt="Today's tasks on a phone">
+        </picture>
+        <img src="flow.gif" width="390" height="844" loading="lazy" alt="On a phone: ticking off a task, then opening a plant">
+      </div>
+    </section>
+
     <section id="run">
       <h2>Run it</h2>
       <p>Docker Compose on a small <code>amd64</code> or <code>arm64</code> home server, behind your own reverse proxy.</p>
