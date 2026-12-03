@@ -283,6 +283,38 @@ describe("MonthlyTestSheet", () => {
   });
 });
 
+describe("MonthlyTestSheet ordering", () => {
+  it("sends the stop only after a start still on its way has answered, so the probe never stays in test mode", async () => {
+    let answerStart: (v: unknown) => void = () => {};
+    const calls = mockApi({
+      "GET /api/settings": { timezone: "UTC", developer_mode: true },
+      "POST /api/safety/nodes/rz-rack-a1b2c3/test-mode": (body: { action: string }) =>
+        body.action === "start"
+          ? new Promise((resolve) => {
+              answerStart = resolve;
+            })
+          : { ok: true, data: {} },
+    });
+    const testModeCalls = () =>
+      calls
+        .filter((c) => c.path === "/api/safety/nodes/rz-rack-a1b2c3/test-mode")
+        .map((c) => (c.body as { action: string }).action);
+    const view = renderAt(<MonthlyTestSheet probes={[trayProbe()]} onClose={() => {}} />, {
+      path: "/safety",
+      url: "/safety",
+    });
+    await waitFor(() => expect(testModeCalls()).toEqual(["start"]));
+
+    // Closed before the node answered the start.
+    view.unmount();
+    await new Promise((r) => setTimeout(r, 50));
+    expect(testModeCalls()).toEqual(["start"]);
+
+    answerStart({ ok: true, data: { until: Math.floor(Date.now() / 1000) + 600 } });
+    await waitFor(() => expect(testModeCalls()).toEqual(["start", "stop"]));
+  });
+});
+
 describe("Navigation shield badge & System quick maintenance", () => {
   it("shows emergency badge on SideNav and PhoneSafetyLink", async () => {
     const ov = makeOverview({ summary: { ...makeOverview().summary, badge: "danger", emergency: true } });

@@ -72,15 +72,35 @@ export const useSafetyMaintenance = () =>
     }),
   );
 
-/** Not single-flight wrapped so back-to-back stop + start across nodes or quick close/unmount are never dropped. */
+/** Each node's test-mode requests, one after the other (see `useSafetyTestMode`). */
+const testModeQueues = new Map<string, Promise<unknown>>();
+
+function inNodeOrder<T>(nodeId: string, fn: () => Promise<T>): Promise<T> {
+  const next = (testModeQueues.get(nodeId) ?? Promise.resolve()).catch(() => {}).then(fn);
+  testModeQueues.set(nodeId, next);
+  void next
+    .catch(() => {})
+    .finally(() => {
+      if (testModeQueues.get(nodeId) === next) testModeQueues.delete(nodeId);
+    });
+  return next;
+}
+
+/**
+ * Not single-flight wrapped so back-to-back stop + start across nodes or quick close/unmount are never dropped.
+ * A node's requests go out in order, each after the one before has answered: a stop sent while its start is still
+ * on the way could otherwise reach the node first and leave that probe in test mode, not latching, for 10 min.
+ */
 export const useSafetyTestMode = () => {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ nodeId, body }: { nodeId: string; body: SafetyTestModeRequest }) =>
-      apiFetch(`/api/safety/nodes/${encodeURIComponent(nodeId)}/test-mode`, {
-        method: "POST",
-        json: body,
-      }),
+      inNodeOrder(nodeId, () =>
+        apiFetch(`/api/safety/nodes/${encodeURIComponent(nodeId)}/test-mode`, {
+          method: "POST",
+          json: body,
+        }),
+      ),
     onSettled: () => {
       void qc.invalidateQueries({ queryKey: ["safety"] });
       void qc.invalidateQueries({ queryKey: ["nodes"] });
