@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { strings } from "../strings";
 
 type Props = {
   id: string;
@@ -83,7 +84,7 @@ export function Stepper({ id, label, value, onChange, step, min, max, unit, hint
               aria-valuemin={min}
               aria-valuemax={max}
               aria-live="polite"
-              title="Click to type"
+              title={strings.fields.clickToType}
               onClick={startEdit}
               onKeyDown={(e) => {
                 if (e.key === "Enter" || e.key === " ") {

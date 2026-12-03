@@ -1,7 +1,6 @@
 import { harvestWeeks, lastWeeks } from "@rhizel/shared";
 import { type ReactNode, useId } from "react";
 import type { useHarvests } from "../../api/plantQueries";
-import { CountUp } from "../../components/CountUp";
 import { useIsToday } from "../../components/care/careWords";
 import { HarvestValues } from "../../components/costs/HarvestValues";
 import { Badge, Card } from "../../components/kit";
@@ -9,15 +8,19 @@ import { strings } from "../../strings";
 
 export type HarvestData = NonNullable<ReturnType<typeof useHarvests>["data"]>;
 
+/** Weeks with a harvest before "per week" and "best week" mean anything (one harvest reads 85/85/85). */
+const WEEKLY_FROM = 3;
+
 /** Totals shown on the harvest card and, on wide screens, as the hero's stat tiles. */
 function harvestNumbers(data: HarvestData, endedAt: string | null) {
   const s = data.stats;
   const first = data.harvests.reduce<string | null>((a, h) => (a === null || h.time < a ? h.time : a), null);
   const weeks = harvestWeeks(first, endedAt ?? new Date().toISOString());
+  const weekly = s.per_week.length >= WEEKLY_FROM;
   return {
     total: s.total_weight_g,
-    perWeek: s.total_weight_g / weeks,
-    best: Math.max(0, ...s.per_week.map((w) => w.weight_g)),
+    perWeek: weekly ? s.total_weight_g / weeks : null,
+    best: weekly ? Math.max(0, ...s.per_week.map((w) => w.weight_g)) : null,
     biggest: s.biggest_fruit_g,
   };
 }
@@ -38,9 +41,7 @@ export function HeroStats({ data, endedAt }: { data: HarvestData; endedAt: strin
         .filter(([v]) => v !== null)
         .map(([v, label]) => (
           <div key={label} className="stat-tile">
-            <b>
-              <CountUp value={Math.round(v!)} format={g} />
-            </b>
+            <b className="tabular">{g(v!)}</b>
             <span>{label}</span>
           </div>
         ))}
@@ -126,8 +127,8 @@ export function HarvestCard({
           <Card pad>
             <div className="stat-row">
               <Stat value={g(n.total)} label={strings.plant.total} />
-              <Stat value={g(n.perWeek)} label={strings.plant.perWeek} />
-              <Stat value={g(n.best)} label={strings.plant.bestWeek} />
+              {n.perWeek !== null && <Stat value={g(n.perWeek)} label={strings.plant.perWeek} />}
+              {n.best !== null && <Stat value={g(n.best)} label={strings.plant.bestWeek} />}
             </div>
             {s.biggest_fruit_g !== null && (
               <div className="stat-row records">

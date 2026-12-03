@@ -23,6 +23,7 @@
 ## 2. Design Tokens, Themes & CSS Hygiene
 
 - **Always use CSS custom properties** from `web/src/styles/base.css`: `--bg`, `--panel`, `--surface`, `--surface-2`, `--edge`, `--line`, `--border`, `--text`, `--muted`, `--accent`, `--accent-text`, `--soft`, `--hover`, `--warn`, `--warn-bg`, `--danger`, `--danger-bg`, `--required`, `--focus-ring`, `--radius`, `--radius-tile`, `--tap`, `--ease`.
+- **Type scale and radii:** every `font-size` uses `--fs-xs` (12), `--fs-sm` (13), `--fs-md` (14), `--fs-base` (15, body), `--fs-lg` (17), `--fs-xl` (20), `--fs-2xl` (24), `--fs-3xl` (30) or `--fs-4xl` (36); every `border-radius` uses `--r-xs` (4), `--r-sm` (8), `--r-md` (12), `--radius-tile` (14), `--radius` (16, cards), `--r-sheet` (22), `--r-pill`, `50%` or `0`. No raw px sizes or radii in stylesheets; relative `em` sizes for inline code are fine.
 - **No hardcoded colors** in page or component stylesheets (only semantic tier tokens in dedicated palette blocks that define both dark and light modes).
 - **Five built-in palettes (`data-palette` on `<html>`, omitted for `default`), dark & light:** `default`, `terracotta`, `slate`, `moss`, `espresso`. Never write `[data-palette="default"]` selectors (the attribute is deleted for `default`). Every new control, badge, divider, and focus state must preserve readable contrast across all 10 combinations.
 - **No cascading fade-in delays on navigation:** Tab switches and route transitions render in a single frame (keep primary tabs and wide Settings on a stable `<main key="tab">`). Never reintroduce per-item `opacity: 0` stagger delays on primary views. **Allowed transitions** (both skipped under `prefers-reduced-motion`): swapping between the main sidebar and Settings sidebar slides in (`200 ms`, `side-in` in `motion.css`), and switching appearance or palette cross-fades (`300 ms` via `html.theme-fade`).
@@ -42,7 +43,7 @@
 
 ### 3.2 Page headers (`.page-head`)
 - **Structure:** Left side holds `.page-head-main` (`<h1>` + optional single-line muted subtitle); right side holds `.page-head-actions` (`display: flex; align-items: center; gap: 8px;`).
-- **Control alignment rule:** Place **all** page-level header actions and scope pickers (e.g. range selector pill, `Edit`, `Archive`, `+ Add purchase`, `+ New batch`) inside `.page-head-actions` on desktop with uniform height (`min-height: 44px`) and matching radius (`12px`).
+- **Control alignment rule:** Place **all** page-level header actions and scope pickers (e.g. range selector pill, `Edit`, `Archive`, `+ Add purchase`, `+ New batch`) inside `.page-head-actions` on desktop with uniform height (`min-height: 44px`) and matching radius (`--r-md`).
   - **Do not** float a range pill or filter button unaligned in the middle of the header next to `<h1>`.
   - On phone, if a secondary scope pill (like `This month · November`) does not fit beside the title + square `+` button, place it cleanly as a full-width or left-aligned row directly beneath `.page-head`.
 - **Button hierarchy in headers:**
@@ -51,7 +52,7 @@
   - On phone top-level tabs, the primary add button is the `44 px` `.square-button` with `<Icon name="plus" />`.
 
 ### 3.3 Section headings (`.section-h`) — ALWAYS outside cards
-- **No nested cards on detail & grouped-list pages (strict):** Never wrap a `.kit-card` inside a `<Panel>` or another bordered container on detail pages (`Room`, `System`, `Vessel`, `Plant`, `Product`, `Costs`) or grouped lists (`Shelf`, `Plants`, `Seeds`). `<Panel>` is reserved exclusively for top-level overview grids (`Spaces › Rooms`, `Propagate › Vessels`), where items sit as flat rows directly on the panel surface (no inner nested card borders). Every detail or list section sits directly on `--bg` under an external `.section-h` header:
+- **No nested cards on detail & grouped-list pages (strict):** Never wrap a `.kit-card` inside a `<Panel>` or another bordered container on detail pages (`Room`, `System`, `Vessel`, `Plant`, `Product`, `Costs`) or grouped lists (`Shelf`, `Plants`, `Seeds`). `<Panel>` is reserved exclusively for top-level overview grids (`Spaces › Rooms`, `Propagate › Vessels`), where items sit as flat rows directly on the panel surface (no inner nested card borders, seed batches included). Names on these panels wrap instead of truncating; a badge or care pill follows the name or sits under the subtitle, never beside the title taking its width. Every detail or list section sits directly on `--bg` under an external `.section-h` header:
   ```tsx
   <section className="stack-tight" aria-label={title}>
     <div className="section-h">
@@ -61,6 +62,7 @@
     <Card>…</Card>
   </section>
   ```
+- **Two heading tiers, nothing else:** page sections use `.section-h h2` (17 px, 800, sentence case, `--text`). Group labels inside a page (Settings groups, Activity days, timeline months, form-card titles, fieldset legends, the Settings sidebar groups, table headers, step counters) and urgent tags use one label style: `--fs-xs`, 800, `letter-spacing: 0.06em`, uppercase, `--muted` (tags keep their badge colour). Never invent a third size, weight or spacing for these.
 - **Uniform height (`28 px`):** `.section-h` has a fixed rhythm so left and right columns on two-column pages start on the exact same vertical baseline. Never mix `<GroupHeader>`, `<Panel>`, and `.section-h` on the same page.
 - **Consistent titles across PC and Phone:** Never shorten a section heading on phone if doing so makes it ambiguous out of context (use `Money so far` on both desktop and phone, never bare `So far`).
 - **Header-aligned secondary actions:** Put section-level creation/navigation actions (`+ Add system`, `+ Add equipment`, `Log reading`, `See in Costs`, `+ New price from…`) right-aligned inside `.section-h`, never sandwiched as standalone buttons between cards.
@@ -87,14 +89,14 @@ There are **three distinct card modes** — never conflate their padding:
 - **Non-indenting badges (`.kit-row-badges`):**
   - Desktop: sit inline between metadata and the flush-right side column (never pushing titles or right-aligned counts out of column).
   - Phone: wrap cleanly directly under the subtitle so titles never truncate and the right rail stays flush.
-- **Progress bars inside rows:** Place progress indicators compactly **inline on the right** beside the chevron (`68px` phone / `108px` desktop, `5px` tall, `border-radius: 999px`) rather than stacking a full-width bar underneath text that breaks standard row padding.
+- **Progress bars inside rows:** Place progress indicators compactly **inline on the right** beside the chevron (`68px` phone / `108px` desktop, `5px` tall, `border-radius: var(--r-pill)`) rather than stacking a full-width bar underneath text that breaks standard row padding.
 - **Trailing affordance:** Every navigable or sheet-opening row uses `<Row chevron>` (which renders `<Icon name="forward" size={16} className="kit-row-chevron" />` in `--muted`) and applies `@media (hover: hover)` `--hover` background feedback. Destructive action rows in action lists (such as `End plant` inside Plant `More…`) pass `danger` (`kit-row-danger`, plain `--danger` title text). Never use raw `›` or `×` characters.
 - **Row + inline action** (`AlertRow`): a `60 px` navigable row whose one quick action (`Got it`, a compact `38 px` `.button-soft`) sits at the trailing end instead of the forward icon. The action is a real `<button>` outside the row's link; once done it becomes a muted `Seen`.
 
 ### 4.3 Collapsible disclosures & inline card buttons
 - **Plain `<details>` disclosures:** Standard collapsible sections (`.fieldset`, `.notify-more`, `.disclosure`, `.gear-fold`, `.use-pick-rest`, `.fb-details`) automatically get a trailing CSS-mask chevron that rotates `180°` when open (declared in `web/src/styles/base.css`). Any new plain `<details>` class must be added to that `:where(...)` list instead of hand-drawing another marker.
 - **Card-framed & custom disclosures (`Bottles` on phone, `Stopped using (N)` on Room, `Money so far` breakdown):** Frame standalone secondary disclosures inside a bordered card (`background: var(--surface); border: 1px solid var(--edge); border-radius: var(--radius); overflow: hidden;`) with a full-width summary/button row (`min-height: 46–48px`, label left, count + rotating `<Icon name="down" size={16} />` right) and a `--line` top border on the expanded body. **Never** leave naked floating green text or bare `<summary>` text dangling underneath a card.
-- **Inline secondary buttons inside cards:** Actions such as `+ Opened a new one` use a compact `.button-outline` (`width: fit-content; min-height: 38px; padding: 0 14px; font-size: 13.5px;`), never a full-width dark `.button-soft` slab inside a content card.
+- **Inline secondary buttons inside cards:** Actions such as `+ Opened a new one` use a compact `.button-outline` (`width: fit-content; min-height: 38px; padding: 0 14px; font-size: var(--fs-md);`), never a full-width dark `.button-soft` slab inside a content card.
 
 ### 4.4 Tile grids on phone
 - Adjacent groups of quick-action tiles that form one visual grid (e.g. `<CareTiles>` + `<div className="tiles">` on phone `Plant` detail) must be wrapped together in `.stack-tight` (`gap: 8px`) so the gap between the two groups matches the `8px` gap inside `.tiles`. Never leave them as bare siblings inside `.page.stack` (`gap: 16px`).
@@ -147,12 +149,12 @@ There are **three distinct card modes** — never conflate their padding:
 
 ### 6.3 Wide master-detail dialogs (e.g. Purchase)
 - Give multi-column editors adequate width (`min(1040px, calc(100vw - 48px))`) and balanced columns (`minmax(0, 1.15fr) minmax(360px, 0.85fr)`).
-- Frame data tables in a rounded `--panel` container (`border: 1px solid var(--edge); border-radius: 14px; overflow: hidden;`) with symmetric cell padding (`10px 12px`), single-line truncated pills (`white-space: nowrap; overflow: hidden; text-overflow: ellipsis;` + `title`), flush-right `.tabular` amounts, and a subtle `3px` `--accent` left bar on the selected row.
+- Frame data tables in a rounded `--panel` container (`border: 1px solid var(--edge); border-radius: var(--radius-tile); overflow: hidden;`) with symmetric cell padding (`10px 12px`), single-line truncated pills (`white-space: nowrap; overflow: hidden; text-overflow: ellipsis;` + `title`), flush-right `.tabular` amounts, and a subtle `3px` `--accent` left bar on the selected row.
 - Keep right-hand inspector panels framed (`--panel`, `padding: 16px`), pair `What *` + `Amount *` side by side, and ensure row labels/amounts never clip or wrap awkwardly.
 - Secondary destructive buttons inside dialogs (`Delete purchase`) are compact left-aligned buttons (`width: auto; min-height: 40px; padding: 0 16px;`), not full-column red banners.
 
 ### 6.4 Form fields, alignment, required `*` & dates
-- **Controls:** Uniform `44 px` height, `12 px` radius, `--focus-ring` `:focus-visible` outline.
+- **Controls:** Uniform `44 px` height, `--r-md` radius, `--focus-ring` `:focus-visible` outline.
 - **Required `*` vs optional fields:**
   - Mark required inputs via the `required` prop (`.field-req::after { content: " *"; color: var(--required); }` + `aria-required="true"` on the control).
   - **Never** render `<span>*</span>` inside `<label>` (breaks Testing Library `getByLabelText("Name")`).
@@ -169,7 +171,7 @@ There are **three distinct card modes** — never conflate their padding:
 ## 7. Numeric Steppers & Usage Rows
 
 - **Framed `Stepper` (`Stepper.tsx`):**
-  - Sits inside a `.stepper-field` (`--panel`, `1 px --edge`, `16 px` radius) with the field label top-left.
+  - Sits inside a `.stepper-field` (`--panel`, `1 px --edge`, `--radius` corners) with the field label top-left.
   - Display the unit **inline beside the centred value** (`18.0 L` inside `.stepper-val-wrap`, keeping `data-testid="stepper-<id>-value"` on the numeric span only and setting ``aria-valuetext={unit ? `${value.toFixed(decimals)} ${unit}` : undefined}`` on the `spinbutton`). **Never** orphan the unit far off in the top-right corner of the card.
   - Clicking or pressing Enter/Space switches to a direct numeric input.
 - **Compact Settings steppers (`MiniStepper` / `DaysField` in `MiniStepper.tsx`):** Use `MiniStepper` (compact `− value +` pill) for inline Settings rows (`Data`, `Heartbeat`) and `DaysField` when desktop rows should show a typed number + unit (`Late after`) while keeping the compact stepper on phones. Reserve the framed `Stepper` above for logging forms.

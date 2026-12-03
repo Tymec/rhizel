@@ -158,8 +158,8 @@ function RouteError() {
           <span className="login-mark" aria-hidden="true">
             <img src="/icons/favicon.svg" alt="" width={52} height={52} />
           </span>
-          <h1 className="login-title">Something went wrong</h1>
-          <p className="login-sub">This screen hit an unexpected error.</p>
+          <h1 className="login-title">{strings.routeError.title}</h1>
+          <p className="login-sub">{strings.routeError.sub}</p>
         </div>
         <button type="button" className="button-main" onClick={() => window.location.reload()}>
           {strings.actions.tryAgain}

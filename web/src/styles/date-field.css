@@ -7,7 +7,7 @@
   min-height: var(--tap);
   padding: 0 14px;
   border: 1px solid var(--edge);
-  border-radius: 12px;
+  border-radius: var(--r-md);
   background: var(--surface);
   color: var(--text);
   font: inherit;
@@ -50,7 +50,7 @@
 .date-chips .chip-button {
   min-height: 40px;
   padding: 0 14px;
-  font-size: 14px;
+  font-size: var(--fs-md);
   font-weight: 700;
 }
 .date-nav {
@@ -59,7 +59,7 @@
   justify-content: space-between;
 }
 .date-nav b {
-  font-size: 16px;
+  font-size: var(--fs-base);
   font-weight: 800;
 }
 .date-nav .icon-button {
@@ -78,7 +78,7 @@
   text-align: center;
 }
 .date-weekday {
-  font-size: 12px;
+  font-size: var(--fs-xs);
   font-weight: 700;
   color: var(--muted);
   padding-bottom: 4px;
@@ -86,7 +86,7 @@
 .date-day {
   height: 44px;
   border: 1px solid transparent;
-  border-radius: 12px;
+  border-radius: var(--r-md);
   background: none;
   color: var(--text);
   font: inherit;

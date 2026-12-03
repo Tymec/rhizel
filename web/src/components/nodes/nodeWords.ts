@@ -58,8 +58,9 @@ const fmt = (v: number, cls?: string | null) =>
 export const withUnit = (v: number, unit: string | null, cls?: string | null) =>
   unit ? `${fmt(v, cls)}${unit === "%" ? " %" : ` ${unit}`}` : fmt(v, cls);
 
-export function sensorName(e: Pick<EntityView, "id" | "class">): string {
-  return N.sensorNames[e.id] ?? N.unknownSensor(e.id, e.class);
+/** A sensor's name in words; never its raw id. */
+export function sensorName(e: Pick<EntityView, "id">): string {
+  return N.sensorNames[e.id] ?? N.unknownSensor(e.id);
 }
 
 /** A sensor's value in words: levels as above/below, numbers with their unit. */

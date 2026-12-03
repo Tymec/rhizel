@@ -57,7 +57,7 @@ describe("node page", () => {
     expect(within(sensors).getByText("Soil moisture")).toBeInTheDocument();
     expect(within(sensors).getByText("44 %")).toBeInTheDocument();
     expect(within(sensors).getByText(/41–58 %/)).toBeInTheDocument();
-    expect(within(sensors).getByText(/leaf_wetness/)).toBeInTheDocument();
+    expect(within(sensors).getByText(/^Leaf wetness/)).toBeInTheDocument();
     expect(screen.getByText(N.events.config_applied!)).toBeInTheDocument();
     expect(screen.getByText("Firmware 0.3.1 · esp32-s3-mini-1")).toBeInTheDocument();
   });
@@ -133,8 +133,8 @@ describe("node page", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Set up node" }));
     const sheet = await screen.findByRole("dialog");
     await userEvent.type(within(sheet).getByRole("textbox", { name: /Node name/ }), "Bucket node");
-    await userEvent.click(within(sheet).getByRole("button", { name: "Next: Bind sensors" }));
-    await userEvent.selectOptions(within(sheet).getByLabelText("Quick-fill all sensors from system"), systems[0]!.id);
+    await userEvent.click(within(sheet).getByRole("button", { name: "Next: Assign sensors" }));
+    await userEvent.selectOptions(within(sheet).getByLabelText("Assign all sensors from one system"), systems[0]!.id);
     await userEvent.click(within(sheet).getByRole("button", { name: "Finish setup" }));
     await waitFor(() =>
       expect(calls.find((c) => c.path.endsWith("/adopt"))?.body).toEqual({
@@ -168,8 +168,8 @@ describe("node page", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Set up node" }));
     const sheet = await screen.findByRole("dialog");
     await userEvent.type(within(sheet).getByRole("textbox", { name: /Node name/ }), "Rack leak");
-    await userEvent.click(within(sheet).getByRole("button", { name: "Next: Bind sensors" }));
-    await userEvent.selectOptions(within(sheet).getByLabelText("Quick-fill all sensors from system"), systems[0]!.id);
+    await userEvent.click(within(sheet).getByRole("button", { name: "Next: Assign sensors" }));
+    await userEvent.selectOptions(within(sheet).getByLabelText("Assign all sensors from one system"), systems[0]!.id);
     expect(await within(sheet).findByText(/tested Urgent notification channel/i)).toBeInTheDocument();
     expect(within(sheet).getByRole("button", { name: /Save & check/ })).toBeDisabled();
   });

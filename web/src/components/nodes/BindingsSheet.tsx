@@ -2,11 +2,14 @@ import { type BindingInput, isRiskyEntity, type NodeView } from "@rhizel/shared"
 import { useState } from "react";
 import { useUpdateBindings } from "../../api/nodeQueries";
 import { useNotify } from "../../api/notifyQueries";
+import { strings } from "../../strings";
 import { errorText } from "../SaveForm";
 import { Sheet } from "../Sheet";
 import { useToast } from "../Toast";
 import { BindingsEditor, useAllRacks } from "./BindingsEditor";
 import { nodeName } from "./nodeWords";
+
+const B = strings.nodes.bindings;
 
 /** Edit per-entity bindings and rack placement for an already-adopted node (M5b §4.2). */
 export function BindingsSheet({ node, onClose }: { node: NodeView; onClose: () => void }) {
@@ -41,7 +44,7 @@ export function BindingsSheet({ node, onClose }: { node: NodeView; onClose: () =
   return (
     <Sheet
       open
-      title="Edit sensor bindings"
+      title={B.title}
       sub={nodeName(node)}
       onClose={onClose}
       footer={
@@ -54,7 +57,7 @@ export function BindingsSheet({ node, onClose }: { node: NodeView; onClose: () =
               { rack_id: rackId || null, bindings: boundList },
               {
                 onSuccess: () => {
-                  toast.show("Bindings saved");
+                  toast.show(B.saved);
                   onClose();
                 },
                 onError: (err) => toast.show(errorText(err)),
@@ -62,7 +65,7 @@ export function BindingsSheet({ node, onClose }: { node: NodeView; onClose: () =
             )
           }
         >
-          Save
+          {strings.nodes.save}
         </button>
       }
     >
@@ -73,9 +76,9 @@ export function BindingsSheet({ node, onClose }: { node: NodeView; onClose: () =
         leadingField={
           racks.length > 0 ? (
             <label className="field">
-              <span className="field-label">Rack</span>
+              <span className="field-label">{B.rack}</span>
               <select className="field-input" value={rackId} onChange={(e) => setRackId(e.target.value)}>
-                <option value="">Not on a rack</option>
+                <option value="">{B.noRack}</option>
                 {racks.map((r) => (
                   <option key={r.id} value={r.id}>
                     {r.name}

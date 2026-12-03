@@ -44,7 +44,7 @@ describe("Places", () => {
     expect(within(tote).queryByText(/R1C1/)).toBeNull();
   });
 
-  it("places cards keep one height with long names", async () => {
+  it("long names wrap instead of truncating", async () => {
     const long = "A very long system name that goes on and on";
     mockApi({
       "GET /api/locations": [ROOM],
@@ -55,7 +55,7 @@ describe("Places", () => {
     renderAt(<Places />, { path: "/places", url: "/places" });
     const card = await screen.findByRole("link", { name: new RegExp(long) });
     expect(card).toHaveClass("place-card");
-    expect(within(card).getByText(long)).toHaveClass("ellipsis");
+    expect(within(card).getByText(long)).not.toHaveClass("ellipsis");
   });
 
   it("test systems (developer mode) are marked TEST", async () => {

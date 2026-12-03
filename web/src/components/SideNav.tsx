@@ -21,7 +21,7 @@ export function SideNav() {
   const toggleLabel = collapsed ? strings.navActions.expand : strings.navActions.collapse;
   const versionText = about ? (buildVersion(about) ? `v${buildVersion(about)}` : strings.about.devShort) : "";
   return (
-    <nav className={collapsed ? "side-nav side-nav-collapsed" : "side-nav"} aria-label="Main">
+    <nav className={collapsed ? "side-nav side-nav-collapsed" : "side-nav"} aria-label={strings.navLabel}>
       <div className="side-nav-brand">
         <span className="side-nav-mark" aria-hidden="true">
           <img src="/icons/favicon.svg" alt="" width={32} height={32} />

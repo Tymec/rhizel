@@ -1,4 +1,5 @@
 import type { ActivityAction, ActivityEntry, CareKind } from "@rhizel/shared";
+import { entityWords } from "@rhizel/shared";
 import { strings } from "../strings";
 import { kindLabel } from "./care/careWords";
 
@@ -150,9 +151,9 @@ const WHAT: Record<ActivityAction, (d: D) => string> = {
   "market_price.set": () => "Set a market price",
   "market_price.delete": () => "Removed a market price",
   "node.adopt": () => "Adopted node",
-  "node.bindings": () => "Updated node sensor bindings",
+  "node.bindings": () => "Changed sensor assignments",
   "node.verify": () => "Verified node sensors",
-  "node.calibrate": (d) => `Calibrated ${String(d.entity_id ?? "probe")}`,
+  "node.calibrate": (d) => T.calibrated(d.entity_id ? entityWords(String(d.entity_id)) : T.probe),
   "node.identify": () => "Blinked node light",
   "node.test_light": () => "Tested node status light",
 };

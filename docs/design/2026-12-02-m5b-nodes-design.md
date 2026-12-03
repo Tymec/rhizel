@@ -36,7 +36,7 @@ tasks. Three real-world gaps remain before everyday hardware use:
 - **Server RPC runner (`server/src/nodes/rpc.ts`):** correlates `cmd` ↔ `cmd/result` by `req`, 30 s timeout, cleans up
   pending promises on shutdown or broker drop.
 - **Adoption wizard & per-entity bindings:** replaces M2's one-click attach with a 3-step guided sheet (Identify & place →
-  Per-entity bindings → optional WS-VER-01b trigger check), plus an **Edit bindings** sheet anytime later and a badge
+  Per-entity bindings → optional WS-VER-01b trigger check), plus an **Assign sensors** sheet anytime later and a badge
   for newly discovered entities after a `meta` change.
 - **Calibration wizard & history:** guided live-stability flow for pH (2–3 point), EC (1–2 point) and pot soil moisture
   (dry/wet), persisted in a new `calibration` table (in backups & export), streaming live `calibration_sample` updates
@@ -180,7 +180,7 @@ All changes live in a single forward-only Drizzle migration, safe on populated p
 ### 3.1 RPC Runner (`server/src/nodes/rpc.ts`)
 - `sendCommand(rt, nodeId, cmd, args, { timeoutMs = 30_000 })`: generates a short unique `req` (8 hex chars), registers an in-memory pending entry, publishes `{ req, cmd, args }` on `rhizel/<id>/cmd` (QoS 1, non-retained), and resolves when `rhizel/<id>/cmd/result` arrives with matching `req`.
 - Fails cleanly with typed errors (`node_offline`, `broker_disconnected`, `timeout`, or the node's `error` code).
-- Battery nodes: if `conn === "asleep"` (not currently `online`), `sendCommand` fails immediately with a clear `node_asleep` message ("Wake the node — hold its button 3 s or plug in USB").
+- Battery nodes: if `conn === "asleep"` (not currently `online`), `sendCommand` fails immediately with a clear `node_asleep` message ("Wake the node (hold its button 3 s or plug in USB), then try again.").
 
 ### 3.2 Adoption & Per-Entity Bindings (`server/src/nodes/adopt.ts`)
 - Replaces M2's simple `attach` (the old `/attach` endpoint stays as a thin alias or delegates to the new binding service so existing tests/clients don't break).
@@ -192,7 +192,7 @@ All changes live in a single forward-only Drizzle migration, safe on populated p
     - Every `target_id` exists; no duplicate open binding for `(target_type, target_id, role)` from another entity (or replaces the previous binding cleanly by closing its `valid_to = now`, preserving history).
   - Closes removed bindings (`valid_to = now`), inserts new bindings (`valid_from = now`), sets `node.status = "attached"` (or keeps `"waiting"` if 0 bindings? No: adopting with explicit bindings marks `"attached"`, even if some entities are intentionally unbound; detaching closes all bindings and returns to `"waiting"`).
   - Publishes updated `config/desired` (name, tz, intervals, quiet_hours, status_light) and writes an activity entry.
-- **Meta diff awareness:** when a node's `meta` gains a new entity after adoption, `entity.first_seen_at > node.adopted_at` (or simply any non-gone entity with no open binding while `node.status === "attached"`) flags `has_unbound: true` in `NodeView` so the UI highlights "1 new sensor — bind it".
+- **Meta diff awareness:** when a node's `meta` gains a new entity after adoption, `entity.first_seen_at > node.adopted_at` (or simply any non-gone entity with no open binding while `node.status === "attached"`) flags `has_unbound: true` in `NodeView` so the UI highlights "New sensor not assigned yet".
 - **WS-VER-01b Trigger Check:**
   - `POST /api/nodes/:id/verify-bindings`: takes `{ entities: string[] }` (the binary entities whose state flipped during the check), sets `binding.verified_at = now` for those open bindings, and writes a `commissioning` row (`node_id`, `kind: "sensor_checklist"`, `passed_at: now`, `data: { entities }`) + activity log entry.
   - Live detection: the wizard subscribes to the existing SSE stream (`GET /api/events`) and watches `sample` events for the node's binary entities. As soon as an entity emits a different boolean state (e.g. `true → false` or `false → true`), the UI marks it triggered and enables Save (or auto-saves on Finish). For simulated nodes, a helper button **"Simulate trigger"** (visible only when `node.simulated` is true) lets the grower test the flow without hardware!
@@ -261,9 +261,9 @@ All new UI reuses existing kit primitives (`.wizard-steps`, `.wizard-dots`, `.st
 
 1. **Adoption Wizard (`AdoptSheet.tsx`)** — launched from a waiting node's **Set up** button (replacing `AttachSheet`):
    - **Step 1 — Identify & place:** Node summary + **Blink light** (`identify`) button to locate the physical box, Name input (`required`), optional Rack selector (for rack-mounted units).
-   - **Step 2 — Bind sensors:** Quick-pick **System** dropdown that auto-fills every known entity's binding (using `binding_role` / `bindableTarget`), followed by per-entity rows where any entity can be re-targeted (System / Reservoir / Rack) or set to **Leave unbound**. Risky entities show the WS-ALR-05 push-channel check inline if needed.
+   - **Step 2 — Assign sensors:** Quick-pick **System** dropdown that auto-fills every known entity's binding (using `binding_role` / `bindableTarget`), followed by per-entity rows where any entity can be re-targeted (System / Reservoir / Rack) or set to **Not assigned**. Risky entities show the WS-ALR-05 push-channel check inline if needed.
    - **Step 3 — Trigger check (optional, skipped automatically if node has no bound binary level/leak sensors):** Lists each bound binary sensor with live status (`Waiting…` → green `Triggered ✓` as soon as SSE sees a state flip). Simulated nodes include a **Simulate trigger** button. Footer has **Skip for now** (secondary) and **Finish** (primary).
-2. **Edit Bindings Sheet (`BindingsSheet.tsx`)** — accessible from Node detail anytime (and highlighted with a notice when a `meta` diff discovers unbound entities).
+2. **Assign sensors sheet (`BindingsSheet.tsx`)** — accessible from Node detail anytime (and highlighted with a notice when a `meta` diff discovers unbound entities).
 3. **Node Detail (`Node.tsx`)** — upgraded cleanly inside the existing `.node-split` / `.page-narrow` shell:
    - Header gets compact **Blink** (`identify`) button (`.button-outline`) on desktop (and in the actions card on phone).
    - **Status card** gains a live status-light indicator pill (colour dot + state label, e.g. `Light: Ready (off)` or `Light: Warning · Quiet until 07:00`) and config-sync status (`Synced` / `Applies at next wake` / `Out of sync`).

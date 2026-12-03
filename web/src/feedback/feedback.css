@@ -90,7 +90,7 @@
 }
 .fb-title {
   margin: 0;
-  font-size: 17px;
+  font-size: var(--fs-lg);
   font-weight: 800;
 }
 .fb-close {
@@ -100,7 +100,7 @@
   height: var(--tap);
   padding: 0;
   border: 0;
-  border-radius: 12px;
+  border-radius: var(--r-md);
   background: none;
   color: var(--text);
   cursor: pointer;
@@ -158,7 +158,7 @@
   height: var(--tap);
   padding: 0 10px;
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: var(--r-md);
   background: var(--surface);
   color: var(--text);
   font: inherit;
@@ -196,7 +196,7 @@
   margin-bottom: 8px;
   padding: 0;
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--fs-sm);
   font-weight: 700;
 }
 .fb-kind {
@@ -206,7 +206,7 @@
   min-height: var(--tap);
   padding: 0 8px;
   border: 1px solid var(--line);
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   background: var(--surface);
   text-align: center;
   cursor: pointer;
@@ -243,12 +243,12 @@
   place-items: start;
   gap: 2px;
   padding: 10px 14px;
-  border-radius: 12px;
+  border-radius: var(--r-md);
   text-align: left;
 }
 .fb-kind-hint {
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--fs-sm);
 }
 
 /* Note */
@@ -258,7 +258,7 @@
 }
 .fb-note textarea {
   min-height: 0;
-  border-radius: 12px;
+  border-radius: var(--r-md);
   resize: vertical;
 }
 
@@ -267,7 +267,7 @@
 .fb-discard {
   min-height: var(--tap);
   padding: 0 18px;
-  border-radius: 12px;
+  border-radius: var(--r-md);
   font: inherit;
   font-weight: 800;
   cursor: pointer;
@@ -308,7 +308,7 @@
   grid-template-columns: minmax(0, 1fr) 340px;
   width: min(1120px, calc(100vw - 48px));
   height: min(720px, calc(100dvh - 48px));
-  border-radius: 22px;
+  border-radius: var(--r-sheet);
   border: 1px solid var(--edge);
   background: var(--surface);
   box-shadow: var(--dialog-shadow);
@@ -357,7 +357,7 @@
 .fb-keys {
   margin: -6px 0 0;
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--fs-xs);
   text-align: center;
 }
 
@@ -402,18 +402,18 @@
   gap: 2px;
   background: var(--surface-2);
   border: 1px solid var(--edge);
-  border-radius: 12px;
+  border-radius: var(--r-md);
   padding: 3px;
 }
 .fb-switch button {
   border: 1px solid transparent;
   background: none;
-  border-radius: 9px;
+  border-radius: var(--r-sm);
   min-height: 36px;
   padding: 0 14px;
   font: inherit;
   font-weight: 700;
-  font-size: 13.5px;
+  font-size: var(--fs-md);
   color: var(--muted);
   cursor: pointer;
   transition:
@@ -430,10 +430,10 @@
 }
 .fb-pill {
   display: inline-block;
-  font-size: 11.5px;
+  font-size: var(--fs-xs);
   font-weight: 700;
   padding: 2px 8px;
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   white-space: nowrap;
 }
 .fb-pill-broken {
@@ -452,7 +452,7 @@
   flex: none;
   width: 44px;
   height: 64px;
-  border-radius: 6px;
+  border-radius: var(--r-sm);
   background: var(--surface-2);
   object-fit: cover;
   object-position: top;
@@ -528,7 +528,7 @@
 }
 .fb-split-scroll::-webkit-scrollbar-thumb {
   background: color-mix(in srgb, var(--muted) 42%, transparent);
-  border-radius: 999px;
+  border-radius: var(--r-pill);
 }
 .fb-scroll-cue {
   position: absolute;
@@ -541,7 +541,7 @@
   place-items: center;
   width: 24px;
   height: 24px;
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   background: var(--surface-2);
   border: 1px solid var(--edge);
   color: var(--muted);
@@ -573,7 +573,7 @@
   padding: 0;
   cursor: zoom-in;
   width: 120px;
-  border-radius: 10px;
+  border-radius: var(--r-md);
   border: 1px solid var(--edge);
   overflow: hidden;
   background: var(--surface-2);
@@ -636,7 +636,7 @@
   grid-template-columns: max-content minmax(0, 1fr);
   gap: 6px 14px;
   margin: 10px 0 0;
-  font-size: 13px;
+  font-size: var(--fs-sm);
 }
 .fb-details dt {
   color: var(--muted);
@@ -649,7 +649,7 @@
   margin: 4px 0 0;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  font-size: 12px;
+  font-size: var(--fs-xs);
 }
 .fb-actions {
   display: grid;
@@ -664,8 +664,8 @@
   width: auto;
   min-height: 42px;
   padding: 0 18px;
-  font-size: 14px;
-  border-radius: 12px;
+  font-size: var(--fs-md);
+  border-radius: var(--r-md);
 }
 .fb-delete {
   min-height: 44px;

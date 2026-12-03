@@ -180,6 +180,13 @@ p {
   height: auto;
 }
 
+.shot figcaption {
+  margin-top: 10px;
+  color: var(--muted);
+  font-size: 13px;
+  text-align: center;
+}
+
 .features {
   display: grid;
   grid-template-columns: repeat(2, 1fr);

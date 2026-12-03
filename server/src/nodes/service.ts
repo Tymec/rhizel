@@ -157,7 +157,7 @@ export async function attachNode(tx: Executor, rt: NodesRuntime, id: string, inp
   const ents = await tx.select().from(entity).where(eq(entity.nodeId, id));
   const live = ents.filter((e) => !e.goneAt);
   if (live.some((e) => isRiskyEntity({ kind: e.kind, class: e.class ?? undefined })))
-    throw new ConflictError("This node has a leak sensor or water mover — use the full setup wizard");
+    throw new ConflictError("This node has a leak sensor or water mover. Use the full setup wizard");
   const [sys] = await tx.select().from(system).where(eq(system.id, input.system_id));
   if (!sys || sys.status === "retired") throw new NotFoundError("No such system");
   const [res] = await tx.select({ id: reservoir.id }).from(reservoir).where(eq(reservoir.systemId, sys.id));

@@ -7,12 +7,12 @@
 }
 .picker-label {
   margin: 0;
-  font-size: 15px;
+  font-size: var(--fs-base);
   font-weight: 800;
 }
 .picker .step-h {
   margin: 0 0 8px;
-  font-size: 12px;
+  font-size: var(--fs-xs);
   letter-spacing: 0.07em;
 }
 .picker-chips {
@@ -30,11 +30,11 @@
   min-height: 40px;
   padding: 0 14px;
   border: 1px solid var(--line);
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   background: var(--surface-2);
   color: var(--text);
   font: inherit;
-  font-size: 14px;
+  font-size: var(--fs-md);
   font-weight: 700;
   cursor: pointer;
 }
@@ -58,7 +58,7 @@
   min-height: 60px;
   padding: 10px 12px;
   border: 1px solid var(--line);
-  border-radius: 14px;
+  border-radius: var(--radius-tile);
   background: var(--surface-2);
   color: var(--text);
   font: inherit;
@@ -75,7 +75,7 @@
   min-width: 0;
 }
 .picker-card-text small {
-  font-size: 12.5px;
+  font-size: var(--fs-sm);
 }
 .picker-mini {
   display: grid;
@@ -105,7 +105,7 @@
   justify-items: center;
   gap: 10px;
   padding: 14px 10px;
-  border-radius: 18px;
+  border-radius: var(--radius);
   background: var(--panel);
   border: 1px solid var(--edge);
   overflow-x: auto;
@@ -123,7 +123,7 @@
   min-width: 0;
   padding: 6px 2px;
   border: 0;
-  border-radius: 14px;
+  border-radius: var(--radius-tile);
   background: none;
   color: var(--text);
   font: inherit;
@@ -162,11 +162,11 @@
 }
 .picker-hole-name {
   max-width: 100%;
-  font-size: 11.5px;
+  font-size: var(--fs-xs);
   font-weight: 700;
 }
 .picker-hole-spot {
-  font-size: 11px;
+  font-size: var(--fs-xs);
   color: var(--muted);
 }
 @media (hover: hover) {
@@ -189,7 +189,7 @@
 }
 .move-foot-to {
   flex: 1;
-  font-size: 14px;
+  font-size: var(--fs-md);
 }
 .move-foot-phone {
   display: grid;
@@ -197,7 +197,7 @@
 }
 .move-foot-phone .move-foot-to {
   text-align: center;
-  font-size: 13.5px;
+  font-size: var(--fs-md);
 }
 @media (min-width: 900px) {
   .picker {
@@ -212,7 +212,7 @@
   .picker-card {
     min-height: 66px;
     padding: 10px 14px;
-    border-radius: 14px;
+    border-radius: var(--radius-tile);
   }
   .picker-card[aria-checked="true"] {
     padding: 9px 13px;
@@ -223,13 +223,13 @@
   }
   .picker-lid {
     padding: 16px 18px;
-    border-radius: 18px;
+    border-radius: var(--radius);
   }
   .picker-holes {
     gap: 10px 14px;
   }
   .picker-hole-name {
-    font-size: 12.5px;
+    font-size: var(--fs-sm);
   }
 }
 @media (prefers-reduced-motion: reduce) {

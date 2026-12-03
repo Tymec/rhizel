@@ -12,7 +12,7 @@
 .panel {
   background: var(--panel);
   border: 1px solid var(--edge);
-  border-radius: 22px;
+  border-radius: var(--r-sheet);
   box-shadow: var(--lift);
 }
 .tile,
@@ -99,7 +99,7 @@ button.kit-row:active {
 }
 .skel {
   display: block;
-  border-radius: 12px;
+  border-radius: var(--r-md);
   background: linear-gradient(
     90deg,
     var(--surface-2) 0%,

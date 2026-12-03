@@ -262,8 +262,11 @@ function PlantPage({ p, species }: { p: PlantView; species?: SpeciesView }) {
             </div>
           </header>
           <div className="chips">
-            {!display && <span className="chip-pill chip-soft">{strings.stages[stage] ?? stage}</span>}
-            {!display && <span className="chip-pill">{strings.plant.dayN(daysSince(p.acquired_at))}</span>}
+            {!display && (
+              <span className="chip-pill chip-soft">
+                {strings.plant.stageDay(strings.stages[stage] ?? stage, daysSince(p.acquired_at))}
+              </span>
+            )}
             {placeLink ? (
               <Link to={placeLink} className="chip-pill chip-link">
                 {where}

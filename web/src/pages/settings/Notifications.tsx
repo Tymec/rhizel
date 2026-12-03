@@ -74,7 +74,7 @@ function WhenCard() {
         {digest !== null && (
           <div className="notify-line-ctrl">
             <span className="notify-ctrl-label" aria-hidden="true">
-              Send at
+              {T.sendAt}
             </span>
             <TimeField label={T.digestTime} value={digest} onSave={(v) => patch({ digest_time: v })} />
           </div>

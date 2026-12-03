@@ -4,6 +4,7 @@ import {
   type CalibrationKind,
   type CalibrationView,
   calibrationKind,
+  entityWords,
   type PenMismatchHint,
   PROBE_SLOPE_MIN,
   type ReadingInput,
@@ -170,7 +171,7 @@ export async function runCalibrationStep(db: Db, rt: NodesRuntime, nodeId: strin
         scopeId: boundSystemId,
         kind: "calibrate",
         time: now,
-        note: `Calibrated ${input.entity_id} on ${n.name ?? nodeId}`,
+        note: `Calibrated ${entityWords(input.entity_id)} on ${n.name ?? nodeId}`,
         data: { node_id: nodeId, entity_id: input.entity_id, slope_pct: slopePct, k_factor: kFactor },
       });
       await tx

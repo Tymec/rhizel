@@ -34,6 +34,8 @@ export const activity = {
       every ? `Reminder: ${what} every ${every === 1 ? "day" : `${every} days`}` : `Reminder: ${what}`,
     keptTask: (what: string, due: string, skipped: boolean) => `${skipped ? "Skipped" : "Done"}: ${what}, due ${due}`,
     hidden: "(hidden)",
+    probe: "probe",
+    calibrated: (sensor: string) => `Calibrated ${sensor}`,
     notPlaced: "Not placed",
     above: (metric: string, value: number, min: number, max: number) =>
       `${metric} ${value} is above the target ${min} – ${max}`,

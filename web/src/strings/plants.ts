@@ -53,7 +53,6 @@ export const plants = {
     startHint: "After a repot, a split or a move to a new medium: no feeding for a few weeks.",
     resting: "Resting",
     display: "Display",
-    repotted: (days: number) => (days === 0 ? "Repotted today" : `Repotted ${days} d ago`),
     trackGrowth: "Track growth",
     trackHint: "Off keeps it for looks: no stages, feeding or harvests.",
     pausedSettling: (date: string | null) =>
@@ -91,7 +90,6 @@ export const plants = {
     trackingHint: "Display: a leaf in a jar, a sealed terrarium. No stages, feeding or harvests.",
   },
   plant: {
-    dayN: (n: number) => `Day ${n}`,
     stageDay: (stage: string, n: number) => `${stage} · day ${n}`,
     issueChip: (name: string, treating: boolean) => (treating ? `${name} · treating` : name),
     harvested: "Harvested",

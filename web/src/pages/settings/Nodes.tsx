@@ -15,24 +15,21 @@ import { useToast } from "../../components/Toast";
 import { strings } from "../../strings";
 
 const N = strings.nodes;
+const P = N.page;
+const D = N.defaults;
 
 const SWATCHES = [
-  { label: "Off", hex: "#000000" },
-  { label: "Green", hex: "#22c55e" },
-  { label: "Blue", hex: "#3b82f6" },
-  { label: "Amber", hex: "#f59e0b" },
-  { label: "Red", hex: "#ef4444" },
-  { label: "Cyan", hex: "#06b6d4" },
-  { label: "Purple", hex: "#a855f7" },
-  { label: "White", hex: "#ffffff" },
+  { label: D.swatches.off, hex: "#000000" },
+  { label: D.swatches.green, hex: "#22c55e" },
+  { label: D.swatches.blue, hex: "#3b82f6" },
+  { label: D.swatches.amber, hex: "#f59e0b" },
+  { label: D.swatches.red, hex: "#ef4444" },
+  { label: D.swatches.cyan, hex: "#06b6d4" },
+  { label: D.swatches.purple, hex: "#a855f7" },
+  { label: D.swatches.white, hex: "#ffffff" },
 ] as const;
 
-const STATE_ROWS: { state: LightState; label: string }[] = [
-  { state: "ok", label: "OK" },
-  { state: "attention", label: "Attention" },
-  { state: "warn", label: "Warning" },
-  { state: "critical", label: "Critical" },
-];
+const STATES: LightState[] = ["ok", "attention", "warn", "critical"];
 
 /** Settings › Nodes (M2 + M5b): nodes list + global status-light quiet hours, colour palette & TDS default. */
 export function Nodes({ current, children }: { current?: string; children?: React.ReactNode }) {
@@ -111,26 +108,26 @@ function StatusLightDefaults() {
     patch.mutate(body, { onError: (err) => toast.show(errorText(err)) });
 
   return (
-    <section aria-label="Status lights & defaults" className="stack-tight">
-      <h2 className="settings-group-title">Status lights &amp; defaults</h2>
+    <section aria-label={D.title} className="stack-tight">
+      <h2 className="settings-group-title">{D.title}</h2>
       <div className="kit-card node-settings-card">
         <div className="node-setting-block">
           <div className="node-setting-row">
             <span className="kit-row-main">
-              <span className="kit-row-title">Quiet hours</span>
-              <span className="kit-row-sub">Dims non-critical node lights at night; safety alerts always override</span>
+              <span className="kit-row-title">{P.quietHours}</span>
+              <span className="kit-row-sub">{D.quietSub}</span>
             </span>
             <Switch
               on={quiet.enabled}
               onChange={(enabled) => save({ status_light_quiet: { ...quiet, enabled } })}
-              label="Status light quiet hours"
+              label={D.quietSwitch}
             />
           </div>
 
           {quiet.enabled && (
             <div className="node-time-range">
               <TimeField
-                label="Quiet hours from"
+                label={P.quietFrom}
                 value={quiet.from}
                 onSave={(from) => save({ status_light_quiet: { ...quiet, from } })}
               />
@@ -138,7 +135,7 @@ function StatusLightDefaults() {
                 –
               </span>
               <TimeField
-                label="Quiet hours to"
+                label={P.quietTo}
                 value={quiet.to}
                 onSave={(to) => save({ status_light_quiet: { ...quiet, to } })}
               />
@@ -147,9 +144,10 @@ function StatusLightDefaults() {
         </div>
 
         <div className="node-setting-block">
-          <span className="kit-row-title">State colours</span>
+          <span className="kit-row-title">{D.stateColours}</span>
           <div className="stack-tight">
-            {STATE_ROWS.map(({ state, label }) => {
+            {STATES.map((state) => {
+              const label = P.lightStates[state];
               const cur = colors[state];
               return (
                 <div key={state} className="node-color-row">
@@ -192,7 +190,7 @@ function StatusLightDefaults() {
         </div>
 
         <div className="node-setting-block">
-          <span className="kit-row-title">Default TDS factor</span>
+          <span className="kit-row-title">{D.tdsFactor}</span>
           <div className="chip-row">
             {TDS_FACTOR_PRESETS.map((f) => (
               <button

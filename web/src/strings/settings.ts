@@ -12,7 +12,7 @@ export const settings = {
     },
     appearance: "Appearance",
     appearanceOptions: { system: "System", dark: "Dark", light: "Light" },
-    colorScheme: "Color scheme",
+    colorScheme: "Colour scheme",
     colorSchemes: {
       default: "Default",
       terracotta: "Terracotta",
@@ -59,6 +59,7 @@ export const settings = {
     when: "When",
     digest: "Daily digest",
     digestTime: "Digest time",
+    sendAt: "Send at",
     digestWaits: (t: string) => `The digest waits until ${t}.`,
     quietHours: "Quiet hours",
     quietFrom: "Quiet from",

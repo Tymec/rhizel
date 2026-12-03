@@ -9,6 +9,11 @@ export const common = {
     costs: "Costs",
     settings: "Settings",
   },
+  navLabel: "Main",
+  routeError: {
+    title: "Something went wrong",
+    sub: "This screen hit an unexpected error.",
+  },
   navActions: {
     collapse: "Collapse sidebar",
     expand: "Expand sidebar",
@@ -61,11 +66,12 @@ export const common = {
     more: (label: string) => `More ${label}`,
     day: "day",
     days: "days",
+    clickToType: "Click to type",
   },
   errors: {
-    network: "Couldn't reach the server. Your changes are still here — try again.",
+    network: "Couldn't reach the server. Your changes are still here. Try again.",
     unauthorized: "Wrong password, or you've been logged out.",
-    internal: "Something went wrong on the server. Your changes are still here — try again.",
+    internal: "Something went wrong on the server. Your changes are still here. Try again.",
     not_found: "This no longer exists.",
     rate_limited: "Too many wrong tries. Wait a moment and try again.",
     forbidden: "This isn't allowed from here.",

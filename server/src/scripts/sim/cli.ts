@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { makeApi, type SimApi, type SimView } from "./api.js";
 import { type Action, bodyFor, parseScenario, parseValue, runScenario } from "./scenario.js";
 
-const HELP = `pnpm sim — throw faults at Rhizel's simulated nodes (developer mode).
+const HELP = `pnpm sim: throw faults at Rhizel's simulated nodes (developer mode).
 
 Set RHIZEL_URL (e.g. https://rhizel.example.internal) and RHIZEL_KEY (an assistant key with the dev scope,
 made in Settings › Assistants with developer mode on).

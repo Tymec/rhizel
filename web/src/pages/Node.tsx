@@ -55,20 +55,16 @@ import { Nodes } from "./settings/Nodes";
 
 const N = strings.nodes;
 
-const LIGHT_LABELS: Record<LightState, string> = {
-  ok: "OK",
-  attention: "Attention",
-  warn: "Warning",
-  critical: "Critical",
-};
+const P = N.page;
+const LIGHT_LABELS: Record<LightState, string> = P.lightStates;
 
 const isCalibratable = (e: EntityView): boolean => calibrationKind(e) !== null;
 
 function calAgeText(e: EntityView): string | null {
   if (!isCalibratable(e)) return null;
-  if (!e.calibration) return e.quality === "uncalibrated" ? "Uncalibrated" : null;
+  if (!e.calibration) return e.quality === "uncalibrated" ? P.uncalibrated : null;
   const days = Math.max(0, Math.floor((Date.now() - new Date(e.calibration.time).getTime()) / 86_400_000));
-  const age = days === 0 ? "Calibrated today" : `Calibrated ${days} d ago`;
+  const age = P.calibratedAgo(days);
   if (e.calibration.slope_pct !== null) return `${age} · ${Math.round(e.calibration.slope_pct)}%`;
   if (e.calibration.k_factor !== null) return `${age} · K ${e.calibration.k_factor.toFixed(2)}`;
   return age;
@@ -140,12 +136,7 @@ function NodeDetail({ n, tz }: { n: NodeView; tz: string; wide?: boolean }) {
     }
   }, [searchParams, n.entities, setSearchParams]);
 
-  const sub = [
-    n.id,
-    roleWord(n.role),
-    n.rack_name && `Rack: ${n.rack_name}`,
-    n.system && `${N.onSystem} ${n.system.name}`,
-  ]
+  const sub = [n.id, roleWord(n.role), n.rack_name && P.rack(n.rack_name), n.system && `${N.onSystem} ${n.system.name}`]
     .filter(Boolean)
     .join(" · ");
   const next = clock(n.next_wake_at, tz);
@@ -174,12 +165,12 @@ function NodeDetail({ n, tz }: { n: NodeView; tz: string; wide?: boolean }) {
               disabled={identify.isPending}
               onClick={() =>
                 identify.mutate(10, {
-                  onSuccess: () => toast.show("Blinking status light for 10 s"),
+                  onSuccess: () => toast.show(P.blinking),
                   onError: (err) => toast.show(errorText(err)),
                 })
               }
             >
-              Blink
+              {P.blink}
             </button>
           </div>
         )}
@@ -203,17 +194,17 @@ function NodeDetail({ n, tz }: { n: NodeView; tz: string; wide?: boolean }) {
                 data-off={lightHex === "#000000" ? "true" : "false"}
               />
               <span>
-                Light: {LIGHT_LABELS[lightState]}
+                {P.light(LIGHT_LABELS[lightState])}
                 {n.light_config?.enabled === false
-                  ? " · Disabled"
+                  ? ` · ${P.lightDisabled}`
                   : n.effective_quiet_hours
-                    ? ` · Quiet ${n.effective_quiet_hours.from}–${n.effective_quiet_hours.to}`
+                    ? ` · ${P.lightQuiet(n.effective_quiet_hours.from, n.effective_quiet_hours.to)}`
                     : ""}
               </span>
             </span>
             {n.config && (
               <Badge tone={n.config.rejected ? "warn" : n.config.pending ? "plain" : "ok"}>
-                {n.config.rejected ? "Config rejected" : n.config.pending ? "Sync pending" : "Synced"}
+                {n.config.rejected ? P.configRejected : n.config.pending ? P.syncPending : P.synced}
               </Badge>
             )}
           </div>
@@ -244,9 +235,9 @@ function NodeDetail({ n, tz }: { n: NodeView; tz: string; wide?: boolean }) {
 
       {n.has_unbound && n.status === "attached" && (
         <div className="notice-warn node-unbound-bar">
-          <span className="small">New unbound sensor detected on this node.</span>
+          <span className="small">{P.newUnbound}</span>
           <button type="button" className="button-soft" onClick={() => setSheet("bindings")}>
-            Edit bindings
+            {P.editBindings}
           </button>
         </div>
       )}
@@ -258,7 +249,7 @@ function NodeDetail({ n, tz }: { n: NodeView; tz: string; wide?: boolean }) {
           <h2 className="settings-group-title">{N.sensors}</h2>
           {n.status === "attached" && (
             <button type="button" className="link-button node-section-action" onClick={() => setSheet("bindings")}>
-              Edit bindings
+              {P.editBindings}
             </button>
           )}
         </div>
@@ -303,14 +294,14 @@ function NodeDetail({ n, tz }: { n: NodeView; tz: string; wide?: boolean }) {
                         type="button"
                         className="node-sensor-chip"
                         onClick={() => setSheet("verify")}
-                        title="Run trigger check to verify this sensor"
+                        title={P.unverifiedHint}
                       >
-                        Unverified
+                        {P.unverified}
                       </button>
                     )}
                     {showCal && (
                       <button type="button" className="button-outline node-cal-btn" onClick={() => setCalEntity(e)}>
-                        Calibrate
+                        {P.calibrate}
                       </button>
                     )}
                   </span>
@@ -347,16 +338,16 @@ function NodeDetail({ n, tz }: { n: NodeView; tz: string; wide?: boolean }) {
       {n.status !== "removed" && <NodeSettingsCard n={n} hasChem={hasChem} hasTds={hasTds} />}
 
       {n.calibrations && n.calibrations.length > 0 && (
-        <section aria-label="Calibrations" className="stack-tight">
+        <section aria-label={P.calibrations} className="stack-tight">
           <div className="node-section-head">
-            <h2 className="settings-group-title">Calibrations</h2>
+            <h2 className="settings-group-title">{P.calibrations}</h2>
             {n.calibrations.length > 5 && (
               <button
                 type="button"
                 className="link-button node-section-action"
                 onClick={() => setShowAllCal((v) => !v)}
               >
-                {showAllCal ? "Show less" : `Show all (${n.calibrations.length})`}
+                {showAllCal ? P.showLess : P.showAll(n.calibrations.length)}
               </button>
             )}
           </div>
@@ -369,8 +360,7 @@ function NodeDetail({ n, tz }: { n: NodeView; tz: string; wide?: boolean }) {
                   )}
                 </span>
                 <span className="node-cal-meta tabular">
-                  <b>{sensorName({ id: c.entity_id, class: null })}</b> · {c.points.length}{" "}
-                  {c.points.length === 1 ? "pt" : "pts"}
+                  <b>{sensorName({ id: c.entity_id })}</b> · {P.points(c.points.length)}
                   {c.slope_pct !== null && ` · ${c.slope_pct.toFixed(1)}%`}
                   {c.k_factor !== null && ` · K ${c.k_factor.toFixed(2)}`}
                 </span>
@@ -400,12 +390,12 @@ function NodeDetail({ n, tz }: { n: NodeView; tz: string; wide?: boolean }) {
         <div className="kit-card">
           {n.status === "waiting" ? (
             <button type="button" className="kit-row" onClick={() => setSheet("adopt")}>
-              <span className="kit-row-main kit-row-title">Set up node</span>
+              <span className="kit-row-main kit-row-title">{P.setUp}</span>
               <Icon name="forward" size={16} className="kit-row-chevron" />
             </button>
           ) : (
             <button type="button" className="kit-row" onClick={() => setSheet("bindings")}>
-              <span className="kit-row-main kit-row-title">Edit bindings</span>
+              <span className="kit-row-main kit-row-title">{P.editBindings}</span>
               <Icon name="forward" size={16} className="kit-row-chevron" />
             </button>
           )}
@@ -470,12 +460,12 @@ function NodeSettingsCard({ n, hasChem, hasTds }: { n: NodeView; hasChem: boolea
   };
 
   return (
-    <section aria-label="Node settings" className="stack-tight">
-      <h2 className="settings-group-title">Node settings</h2>
+    <section aria-label={P.settings} className="stack-tight">
+      <h2 className="settings-group-title">{P.settings}</h2>
       <div className="kit-card node-settings-card">
         {hasChem && (
           <div className="node-setting-block">
-            <span className="kit-row-title">Chemistry interval</span>
+            <span className="kit-row-title">{P.chemInterval}</span>
             <div className="chip-row">
               {CHEM_PRESETS_S.map((s) => {
                 const active = (n.chem_s ?? CHEM_DEFAULT_S) === s;
@@ -498,7 +488,7 @@ function NodeSettingsCard({ n, hasChem, hasTds }: { n: NodeView; hasChem: boolea
 
         {hasTds && (
           <div className="node-setting-block">
-            <span className="kit-row-title">TDS factor</span>
+            <span className="kit-row-title">{P.tdsFactor}</span>
             <div className="chip-row">
               <button
                 type="button"
@@ -507,7 +497,7 @@ function NodeSettingsCard({ n, hasChem, hasTds }: { n: NodeView; hasChem: boolea
                 disabled={update.isPending}
                 onClick={() => update.mutate({ tds_factor: null }, { onError: (err) => toast.show(errorText(err)) })}
               >
-                Global
+                {P.global}
               </button>
               {TDS_FACTOR_PRESETS.map((f) => (
                 <button
@@ -527,19 +517,19 @@ function NodeSettingsCard({ n, hasChem, hasTds }: { n: NodeView; hasChem: boolea
 
         <div className="node-setting-row">
           <span className="kit-row-main">
-            <span className="kit-row-title">Status light</span>
-            <span className="kit-row-sub">Critical safety alerts always override</span>
+            <span className="kit-row-title">{P.statusLight}</span>
+            <span className="kit-row-sub">{P.statusLightHint}</span>
           </span>
           <Switch
             on={lightEnabled}
             disabled={update.isPending}
             onChange={(enabled) => saveLight({ enabled })}
-            label="Status light"
+            label={P.statusLight}
           />
         </div>
 
         <div className="node-setting-block">
-          <span className="kit-row-title">Quiet hours</span>
+          <span className="kit-row-title">{P.quietHours}</span>
           <div className="node-quiet-controls">
             <div className="chip-row">
               {(["inherit", "off", "custom"] as const).map((m) => (
@@ -556,14 +546,14 @@ function NodeSettingsCard({ n, hasChem, hasTds }: { n: NodeView; hasChem: boolea
                     })
                   }
                 >
-                  {m === "inherit" ? "Global" : m === "off" ? "Off" : "Custom"}
+                  {m === "inherit" ? P.global : m === "off" ? P.quietOff : P.quietCustom}
                 </button>
               ))}
             </div>
             {quietMode === "custom" && (
               <div className="node-time-range">
                 <TimeField
-                  label="Quiet hours from"
+                  label={P.quietFrom}
                   value={customFrom}
                   onSave={(v) => {
                     setCustomFrom(v);
@@ -574,7 +564,7 @@ function NodeSettingsCard({ n, hasChem, hasTds }: { n: NodeView; hasChem: boolea
                   –
                 </span>
                 <TimeField
-                  label="Quiet hours to"
+                  label={P.quietTo}
                   value={customTo}
                   onSave={(v) => {
                     setCustomTo(v);
@@ -588,7 +578,7 @@ function NodeSettingsCard({ n, hasChem, hasTds }: { n: NodeView; hasChem: boolea
 
         {n.liveness === "online" && (
           <div className="node-setting-block">
-            <span className="kit-row-title">Test light</span>
+            <span className="kit-row-title">{P.testLight}</span>
             <div className="chip-row">
               {(["ok", "attention", "warn", "critical"] as const).map((st) => (
                 <button
@@ -600,7 +590,7 @@ function NodeSettingsCard({ n, hasChem, hasTds }: { n: NodeView; hasChem: boolea
                     testLight.mutate(
                       { state: st, seconds: 5 },
                       {
-                        onSuccess: () => toast.show(`Showing ${LIGHT_LABELS[st]} light for 5 s`),
+                        onSuccess: () => toast.show(P.showingLight(LIGHT_LABELS[st])),
                         onError: (err) => toast.show(errorText(err)),
                       },
                     )

@@ -1,5 +1,5 @@
 import { isRiskyEntity } from "@rhizel/protocol";
-import { covers, type NodeAdopt, type NodeBindings } from "@rhizel/shared";
+import { covers, entityWords, type NodeAdopt, type NodeBindings } from "@rhizel/shared";
 import { and, eq, inArray, isNull } from "drizzle-orm";
 import { record } from "../activity/record.js";
 import type { Config } from "../config.js";
@@ -41,8 +41,9 @@ async function applyAdoptOrBindings(
 
   const seenEntities = new Set<string>();
   for (const b of input.bindings) {
-    if (!entMap.has(b.entity_id)) throw new ConflictError(`Unknown sensor ${b.entity_id} on this node`);
-    if (seenEntities.has(b.entity_id)) throw new ConflictError(`Duplicate binding for ${b.entity_id}`);
+    if (!entMap.has(b.entity_id)) throw new ConflictError(`Unknown sensor ${entityWords(b.entity_id)} on this node`);
+    if (seenEntities.has(b.entity_id))
+      throw new ConflictError(`The ${entityWords(b.entity_id)} sensor is assigned twice`);
     seenEntities.add(b.entity_id);
   }
 
@@ -52,7 +53,9 @@ async function applyAdoptOrBindings(
     return isRiskyEntity({ kind: e.kind, class: e.class ?? undefined });
   });
   if (bindsRisky && !(await isPushReady(tx, config))) {
-    throw new ConflictError("Set up and test an Urgent notification channel first before binding leak or pump sensors");
+    throw new ConflictError(
+      "Set up and test an Urgent notification channel first before assigning leak or pump sensors",
+    );
   }
 
   if (input.rack_id !== undefined && input.rack_id !== null) {
@@ -197,7 +200,7 @@ export async function verifyBindings(tx: Executor, id: string, entities: string[
     .select()
     .from(binding)
     .where(and(eq(binding.nodeId, id), inArray(binding.entityId, entities), isNull(binding.validTo)));
-  if (open.length === 0) throw new ConflictError("No matching open bindings to verify");
+  if (open.length === 0) throw new ConflictError("No matching assigned sensors to check");
 
   const now = new Date();
   const verifiedIds = open.map((b) => b.entityId);

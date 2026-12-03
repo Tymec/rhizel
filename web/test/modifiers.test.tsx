@@ -64,6 +64,7 @@ describe("plant page", () => {
     const calls = api(p, { [`POST /api/plants/${p.id}/recovery`]: p });
     openPlant(p.id);
     await userEvent.click(await screen.findByRole("button", { name: "Settling in · day 7/35" }));
+    expect(screen.queryByText(/Repotted/)).not.toBeInTheDocument();
     expect(await screen.findByText("Day 7 of 35")).toBeInTheDocument();
     expect(screen.getByText(/Fertilize reminders resume on 23 Dec/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: strings.settling.extend }));

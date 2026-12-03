@@ -8,6 +8,9 @@ export const care = {
     everyLearned: (n: number) => `every ~${n} d (learned)`,
     save: (_kind: string) => "Save",
     toast: (kind: string, place: string) => `${kind} · ${place}`,
+    penMismatch: (metric: string, hand: number, node: number) =>
+      `Pen and node disagree on ${metric} (${hand} vs ${node}). Consider calibrating`,
+    calibrate: "Calibrate",
     litres: "Litres",
     ph: "pH",
     ec: "EC",

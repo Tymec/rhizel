@@ -168,7 +168,7 @@ const ENTITY_WORDS: Record<string, string> = {
   battery: "battery",
   leaf_wetness: "leaf wetness",
 };
-export const entityWords = (id: string) => ENTITY_WORDS[id] ?? id.replaceAll("_", " ");
+export const entityWords = (id: string) => ENTITY_WORDS[id] ?? id.replace(/[_-]/g, " ");
 
 /** What an alert says, in a few words: "water is 26.4 °C (limit 26)", "node offline". */
 export function alertWords(a: Pick<AlertView, "kind" | "metric" | "value" | "limit">): string {

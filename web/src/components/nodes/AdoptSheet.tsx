@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { subscribeLive } from "../../api/liveEvents";
 import { useAdoptNode, useIdentifyNode, useSimTrigger, useVerifyBindings } from "../../api/nodeQueries";
 import { useNotify } from "../../api/notifyQueries";
+import { strings } from "../../strings";
 import { TextField } from "../fields";
 import { Badge } from "../kit";
 import { errorText } from "../SaveForm";
@@ -11,10 +12,13 @@ import { useToast } from "../Toast";
 import { BindingsEditor, useAllRacks } from "./BindingsEditor";
 import { nodeName, roleWord, sensorName } from "./nodeWords";
 
+const A = strings.nodes.adopt;
+const B = strings.nodes.bindings;
+
 /**
  * 3-step Adoption Wizard (M5b design §4.1):
  * 1. Identify & place (Blink light, Name, optional Rack)
- * 2. Bind sensors (Quick-pick System + per-entity targeting + WS-ALR-05 gate)
+ * 2. Assign sensors (Quick-pick System + per-entity targeting + WS-ALR-05 gate)
  * 3. Optional WS-VER-01b live trigger check (auto-skipped if no bound binary sensors)
  */
 export function AdoptSheet({ node, onClose }: { node: NodeView; onClose: () => void }) {
@@ -98,7 +102,7 @@ export function AdoptSheet({ node, onClose }: { node: NodeView; onClose: () => v
     if (binaryToVerify.length > 0) {
       setStep(3);
     } else {
-      toast.show("Node set up");
+      toast.show(A.done);
       onClose();
     }
   };
@@ -106,9 +110,9 @@ export function AdoptSheet({ node, onClose }: { node: NodeView; onClose: () => v
   const finishVerify = async () => {
     if (triggeredIds.length > 0) {
       await verify.mutateAsync({ entities: triggeredIds });
-      toast.show(`Verified ${triggeredIds.length} sensor${triggeredIds.length === 1 ? "" : "s"}`);
+      toast.show(A.verified(triggeredIds.length));
     } else {
-      toast.show("Node set up");
+      toast.show(A.done);
     }
     onClose();
   };
@@ -116,12 +120,12 @@ export function AdoptSheet({ node, onClose }: { node: NodeView; onClose: () => v
   const footer =
     step === 1 ? (
       <button type="button" className="button-main" disabled={!name.trim()} onClick={() => setStep(2)}>
-        Next: Bind sensors
+        {A.next}
       </button>
     ) : step === 2 ? (
       <div className="sheet-buttons">
         <button type="button" className="button-soft" onClick={() => setStep(1)}>
-          Back
+          {A.back}
         </button>
         <button
           type="button"
@@ -129,7 +133,7 @@ export function AdoptSheet({ node, onClose }: { node: NodeView; onClose: () => v
           disabled={adopt.isPending || pushBlocked}
           onClick={() => void commitAdopt().catch((err) => toast.show(errorText(err)))}
         >
-          {binaryToVerify.length > 0 ? "Save & check" : "Finish setup"}
+          {binaryToVerify.length > 0 ? A.saveAndCheck : A.finishSetup}
         </button>
       </div>
     ) : (
@@ -138,11 +142,11 @@ export function AdoptSheet({ node, onClose }: { node: NodeView; onClose: () => v
           type="button"
           className="button-soft"
           onClick={() => {
-            toast.show("Node set up — you can verify sensors later");
+            toast.show(A.skipped);
             onClose();
           }}
         >
-          Skip for now
+          {A.skip}
         </button>
         <button
           type="button"
@@ -150,7 +154,7 @@ export function AdoptSheet({ node, onClose }: { node: NodeView; onClose: () => v
           disabled={verify.isPending || triggeredIds.length === 0}
           onClick={() => void finishVerify().catch((err) => toast.show(errorText(err)))}
         >
-          Finish
+          {A.finish}
         </button>
       </div>
     );
@@ -158,8 +162,8 @@ export function AdoptSheet({ node, onClose }: { node: NodeView; onClose: () => v
   return (
     <Sheet
       open
-      title="Set up node"
-      sub={`${nodeName(node)} · Step ${step} of ${totalSteps}`}
+      title={A.title}
+      sub={`${nodeName(node)} · ${A.stepOf(step, totalSteps)}`}
       onClose={onClose}
       footer={footer}
     >
@@ -187,23 +191,29 @@ export function AdoptSheet({ node, onClose }: { node: NodeView; onClose: () => v
                   disabled={identify.isPending || node.liveness !== "online"}
                   onClick={() =>
                     identify.mutate(10, {
-                      onSuccess: () => toast.show("Blinking status light for 10 s"),
+                      onSuccess: () => toast.show(strings.nodes.page.blinking),
                       onError: (err) => toast.show(errorText(err)),
                     })
                   }
                 >
-                  Blink light
+                  {A.blinkLight}
                 </button>
               </div>
             </div>
 
-            <TextField label="Node name" required value={name} onChange={setName} placeholder="e.g. Pepper bucket" />
+            <TextField
+              label={A.nodeName}
+              required
+              value={name}
+              onChange={setName}
+              placeholder={A.nodeNamePlaceholder}
+            />
 
             {racks.length > 0 && (
               <label className="field">
-                <span className="field-label">Rack</span>
+                <span className="field-label">{B.rack}</span>
                 <select className="field-input" value={rackId} onChange={(e) => setRackId(e.target.value)}>
-                  <option value="">Not on a rack</option>
+                  <option value="">{B.noRack}</option>
                   {racks.map((r) => (
                     <option key={r.id} value={r.id}>
                       {r.name}
@@ -219,10 +229,7 @@ export function AdoptSheet({ node, onClose }: { node: NodeView; onClose: () => v
 
         {step === 3 && (
           <div className="stack">
-            <p className="muted small node-sheet-intro">
-              Trigger each binary sensor physically (e.g. move the float or touch the level probe) to verify it reads
-              through the container wall.
-            </p>
+            <p className="muted small node-sheet-intro">{A.triggerHint}</p>
             <div className="kit-card">
               {binaryToVerify.map((e) => {
                 const ok = Boolean(triggered[e.id]);
@@ -231,15 +238,11 @@ export function AdoptSheet({ node, onClose }: { node: NodeView; onClose: () => v
                     <span className="kit-row-main">
                       <span className="kit-row-title">{sensorName(e)}</span>
                       <span className="kit-row-sub">
-                        {ok
-                          ? "Triggered ✓"
-                          : initialVals[e.id] === null
-                            ? "Waiting for signal…"
-                            : "Waiting for state change…"}
+                        {ok ? A.triggered : initialVals[e.id] === null ? A.waitingSignal : A.waitingChange}
                       </span>
                     </span>
                     {ok ? (
-                      <Badge tone="ok">Verified</Badge>
+                      <Badge tone="ok">{A.verifiedBadge}</Badge>
                     ) : node.simulated ? (
                       <button
                         type="button"
@@ -251,10 +254,10 @@ export function AdoptSheet({ node, onClose }: { node: NodeView; onClose: () => v
                           })
                         }
                       >
-                        Simulate trigger
+                        {A.simulate}
                       </button>
                     ) : (
-                      <Badge tone="plain">Waiting</Badge>
+                      <Badge tone="plain">{A.waitingBadge}</Badge>
                     )}
                   </div>
                 );
@@ -299,7 +302,7 @@ export function VerifySheet({ node, onClose }: { node: NodeView; onClose: () => 
   return (
     <Sheet
       open
-      title="Verify binary sensors"
+      title={A.verifyTitle}
       sub={nodeName(node)}
       onClose={onClose}
       footer={
@@ -312,7 +315,7 @@ export function VerifySheet({ node, onClose }: { node: NodeView; onClose: () => 
               { entities: triggeredIds },
               {
                 onSuccess: () => {
-                  toast.show(`Verified ${triggeredIds.length} sensor${triggeredIds.length === 1 ? "" : "s"}`);
+                  toast.show(A.verified(triggeredIds.length));
                   onClose();
                 },
                 onError: (err) => toast.show(errorText(err)),
@@ -320,14 +323,12 @@ export function VerifySheet({ node, onClose }: { node: NodeView; onClose: () => 
             )
           }
         >
-          Save
+          {strings.nodes.save}
         </button>
       }
     >
       <div className="stack">
-        <p className="muted small node-sheet-intro">
-          Trigger each binary sensor physically to confirm it reads cleanly.
-        </p>
+        <p className="muted small node-sheet-intro">{A.verifyHint}</p>
         <div className="kit-card">
           {binaryBound.map((e) => {
             const ok = Boolean(triggered[e.id]) || Boolean(e.binding?.verified_at);
@@ -336,11 +337,11 @@ export function VerifySheet({ node, onClose }: { node: NodeView; onClose: () => 
                 <span className="kit-row-main">
                   <span className="kit-row-title">{sensorName(e)}</span>
                   <span className="kit-row-sub">
-                    {triggered[e.id] ? "Triggered ✓" : e.binding?.verified_at ? "Already verified" : "Waiting…"}
+                    {triggered[e.id] ? A.triggered : e.binding?.verified_at ? A.alreadyVerified : A.waitingMore}
                   </span>
                 </span>
                 {ok ? (
-                  <Badge tone="ok">Verified</Badge>
+                  <Badge tone="ok">{A.verifiedBadge}</Badge>
                 ) : node.simulated ? (
                   <button
                     type="button"
@@ -348,10 +349,10 @@ export function VerifySheet({ node, onClose }: { node: NodeView; onClose: () => 
                     disabled={simTrigger.isPending}
                     onClick={() => simTrigger.mutate(e.id, { onError: (err) => toast.show(errorText(err)) })}
                   >
-                    Simulate trigger
+                    {A.simulate}
                   </button>
                 ) : (
-                  <Badge tone="plain">Waiting</Badge>
+                  <Badge tone="plain">{A.waitingBadge}</Badge>
                 )}
               </div>
             );

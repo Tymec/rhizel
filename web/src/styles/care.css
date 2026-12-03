@@ -10,11 +10,11 @@
   gap: 6px;
   min-height: 36px;
   padding: 0 12px;
-  border-radius: 10px;
+  border-radius: var(--r-md);
   border: 1px solid var(--edge);
   background: var(--panel);
   color: var(--text);
-  font-size: 13.5px;
+  font-size: var(--fs-md);
   font-weight: 700;
   text-decoration: none;
 }
@@ -114,7 +114,7 @@
   width: 84px;
   height: 84px;
   object-fit: cover;
-  border-radius: 12px;
+  border-radius: var(--r-md);
   display: block;
 }
 .photo-empty {
@@ -209,10 +209,10 @@
   min-width: 18px;
   height: 18px;
   padding: 0 5px;
-  border-radius: 9px;
+  border-radius: var(--r-sm);
   background: var(--warn);
   color: var(--bg);
-  font-size: 11px;
+  font-size: var(--fs-xs);
   font-weight: 800;
   display: inline-grid;
   place-items: center;
@@ -236,11 +236,11 @@
   min-height: 40px;
   margin-bottom: 8px;
   border: 0;
-  border-radius: 10px;
+  border-radius: var(--r-md);
   background: var(--accent);
   color: var(--accent-text);
   font: inherit;
-  font-size: 14px;
+  font-size: var(--fs-md);
   font-weight: 800;
   cursor: pointer;
 }
@@ -257,7 +257,8 @@
   min-width: 16px;
   height: 16px;
   padding: 0 4px;
-  font-size: 10px;
+  font-size: var(--fs-xs);
+  line-height: 1;
   box-shadow: 0 0 0 2px var(--panel);
 }
 .side-nav-collapsed .side-nav-item.active .nav-badge {
@@ -283,7 +284,7 @@
   }
   .today-head-actions .pill-link {
     padding: 0 10px;
-    font-size: 13px;
+    font-size: var(--fs-sm);
     min-height: 38px;
   }
 }
@@ -294,14 +295,14 @@
   flex-wrap: wrap;
 }
 .section-count {
-  font-size: 13px;
+  font-size: var(--fs-sm);
   font-weight: 700;
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
 /* A notification's task link: the row lights up, then fades back over 2 s. */
 .task-focus {
-  border-radius: 12px;
+  border-radius: var(--r-md);
   background: var(--hover);
   animation: task-focus 2s 600ms var(--ease) forwards;
 }
@@ -332,12 +333,9 @@
 .vessel-head-text {
   flex: 1;
 }
-.vessel-head .badge {
-  flex: 0 1 auto;
-  min-width: 0;
-  max-width: 45%;
-  overflow: hidden;
-  text-overflow: ellipsis;
+.vessel-head-text .badge {
+  justify-self: start;
+  margin-top: 4px;
 }
 .vessel-panels .panel-title {
   flex: 1;
@@ -359,8 +357,8 @@
   width: auto;
   min-height: 46px;
   padding: 0 22px;
-  font-size: 15px;
-  border-radius: 12px;
+  font-size: var(--fs-base);
+  border-radius: var(--r-md);
 }
 /* A lone last tile in a two-column grid spans the row instead of leaving a hole. */
 .care-tiles > :last-child:nth-child(odd) {

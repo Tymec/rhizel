@@ -156,7 +156,7 @@ There is one accent. Semantic colour (warn, danger) is never used for decoration
 ### 6.3 Plant page
 
 From top to bottom:
-1. **Header:** a 72 px icon or photo, the name, latin name · cultivar, and chips for stage, "Day N" and where it lives.
+1. **Header:** a 72 px icon or photo, the name, latin name · cultivar, and one "stage · day N" chip and one for where it lives.
 2. **Open health issue** (if any): an amber card with the issue, its treatments, and Add treatment / Resolved.
 3. **Care actions** (2-column tiles). Each tile shows when the action was last done.
    - The tiles depend on where the plant lives:
@@ -168,7 +168,7 @@ From top to bottom:
 4. **Where it sits:** the system's lid map with this plant's spot ringed (§6.5). Tapping another plant opens it.
 5. **Readings** (hydro): pH, EC and water temperature against the stage targets, with an amber dot when out of range. The footer reads "Manual · measured 3 d ago" or, with a node, "Live · updated 2 min ago" plus a sparkline per metric (§7).
 6. **Harvests:**
-   - total, per week and best week;
+   - total, plus per week and best week once harvests fall in 3 or more weeks (one harvest would read the same number three times);
    - **records:** biggest fruit, smallest, average of N;
    - a **New** badge on a record set today.
 7. **History:** the last 5 entries plus "See all N".
@@ -298,7 +298,7 @@ The app stays phone-first. Everything in §1–§10 still describes the phone. T
 - **Dialogs:** every sheet opens as a **centred dialog**: 90 px from the top, radius 24 on all corners, 560 px wide (860 px for the Move picker), a header with the title, the sub line and a close (×) button, and the primary button at the bottom right at its natural width (the Move picker has a footer: Cancel, then the primary button). The phone keeps its bottom sheets.
 - **Toast:** bottom centre, 24 px from the edge (there is no tab bar to clear).
 - **Plant page (wide):**
-  - Hero row: a 260 px photo/icon square with an "Add photo" button on it; beside it the name (42/800), latin · cultivar, chips (stage · day N, where it lives as a link, an open issue in amber), a row of four stat tiles (harvested, per week, best week, biggest fruit; shown once there is a harvest), and the actions as a button row: **Harvest** (primary) then Note, Photo, Health, Stage, Move, More (outlined).
+  - Hero row: a 260 px photo/icon square with an "Add photo" button on it; beside it the name (36/800), latin · cultivar, chips (stage · day N, where it lives as a link, an open issue in amber), a row of stat tiles (harvested, per week, best week, biggest fruit; shown once there is a harvest, per week and best week only from 3 harvest weeks), and the actions as a button row: **Harvest** (primary) then Note, Photo, Health, Stage, Move, More (outlined).
   - Below: two columns. Left (3 fr): open issue, care (plan 3), where it sits, harvests (a bar chart of grams per week for the last 8 weeks, empty weeks included (on the phone too); the best week in `--accent`, others in a darker green), targets. Right (2 fr): History with its filter chips and the last 8 entries.
 - **Plants (wide):** the group cards sit in a grid (`auto-fill, minmax(420px, 1fr)`).
 
@@ -330,7 +330,6 @@ All motion uses `cubic-bezier(.2, .8, .2, 1)`. With `prefers-reduced-motion`, al
 | Dialog (wide) | fades in and scales from 0.97, 200 ms; the scrim fades |
 | Lists and card grids | items fade in and rise 6 px, staggered 30 ms, the first 8 items only |
 | Buttons, tiles, cards | press: scale 0.97 for 120 ms |
-| Stat numbers | count up from 0 over 400 ms on first show |
 | A completed task, a new history entry | as §5 (slide out; short highlight) |
 | Loading | **skeletons**: grey shapes in `--surface-2` with a slow shimmer, shaped like the page's content, instead of "Loading…" |
 
@@ -445,4 +444,4 @@ Direct URLs (`/plants/new`, `/batches/:id/graduate`) may remain as route fallbac
 - **Forms & required markers:** wrap form groups in `--surface` cards (styled `<fieldset>` / `.form-surface`, never raw notched browser borders), pair short inputs into 2-column `.form-grid-2` rows on `≥ 640 px`, and give `New system` a 2-column wide layout with a sticky live spot-preview card on the right. Required fields display a theme-aware red `*` via CSS `.field-req::after { content: " *"; color: var(--required); }` (never a child `<span>*</span>` inside `<label>`, preserving `getByLabelText`) paired with `aria-required="true"` on the control, instead of suffixing optional fields with `(optional)`.
 - **History:** timeline text clamps to 3 lines in the list; tapping any note opens the full untruncated text inside the entry sheet.
 - **Unified controls:** every focusable element uses `--accent` `:focus-visible` rings; every input/select/date field uses `44 px` height, `12 px` radius, and `--focus-ring`; paired mobile `.header-actions` buttons use `minmax(0, 1.35fr) minmax(0, 1fr)` with centred text and horizontal padding.
-- **Color schemes (Settings › General):** per-device `rz-palette` (`data-palette` on `<html>`, omitted for `default`) offering five palettes with dark and light tokens: **Default** (charcoal + sage), **Terracotta** (warm charcoal + terracotta highlights), **Slate** (cool blue-slate + mint), **Moss** (deep forest green + luminous leaf), and **Espresso** (warm dark soil + fresh sage).
+- **Colour schemes (Settings › General):** per-device `rz-palette` (`data-palette` on `<html>`, omitted for `default`) offering five palettes with dark and light tokens: **Default** (charcoal + sage), **Terracotta** (warm charcoal + terracotta highlights), **Slate** (cool blue-slate + mint), **Moss** (deep forest green + luminous leaf), and **Espresso** (warm dark soil + fresh sage).

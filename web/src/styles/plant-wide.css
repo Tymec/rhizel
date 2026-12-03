@@ -27,13 +27,13 @@
 }
 .bars-g,
 .bars-labels span {
-  font-size: 11.5px;
+  font-size: var(--fs-xs);
   color: var(--muted);
 }
 .bars-bar {
   width: 100%;
   max-width: 44px;
-  border-radius: 8px 8px 3px 3px;
+  border-radius: var(--r-sm) var(--r-sm) var(--r-xs) var(--r-xs);
   background: color-mix(in srgb, var(--accent) 45%, var(--surface));
 }
 .bars-best {
@@ -66,7 +66,7 @@
   min-height: 44px;
   padding: 0 18px;
   border: 0;
-  border-radius: 12px;
+  border-radius: var(--r-md);
   background: var(--accent);
   color: var(--accent-text);
   font: inherit;
@@ -84,7 +84,7 @@
   width: 260px;
   min-height: 260px;
   align-self: stretch;
-  border-radius: 22px;
+  border-radius: var(--r-sheet);
   background: var(--soft);
   color: var(--accent);
   display: grid;
@@ -113,11 +113,11 @@
   min-height: 36px;
   padding: 0 12px;
   border: 0;
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   background: color-mix(in srgb, var(--bg) 85%, transparent);
   color: var(--text);
   font: inherit;
-  font-size: 13px;
+  font-size: var(--fs-sm);
   font-weight: 700;
   cursor: pointer;
 }
@@ -130,14 +130,14 @@
 }
 .plant-name {
   margin: 0;
-  font-size: 42px;
+  font-size: var(--fs-4xl);
   line-height: 1.1;
   font-weight: 800;
   letter-spacing: -0.025em;
 }
 .plant-wide .latin {
   margin-top: 6px;
-  font-size: 15px;
+  font-size: var(--fs-base);
 }
 .stat-tiles {
   display: grid;
@@ -146,18 +146,18 @@
 }
 .stat-tile {
   padding: 12px 14px;
-  border-radius: 16px;
+  border-radius: var(--radius);
   background: var(--surface);
   border: 1px solid var(--edge);
   display: grid;
 }
 .stat-tile b {
-  font-size: 26px;
+  font-size: var(--fs-2xl);
   font-weight: 800;
   letter-spacing: -0.015em;
 }
 .stat-tile > span {
-  font-size: 12.5px;
+  font-size: var(--fs-sm);
   color: var(--muted);
 }
 .plant-actions {
