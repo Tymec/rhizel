@@ -617,7 +617,7 @@
 .alert-banners {
   display: flex;
   flex-direction: column;
-  border: 1px solid color-mix(in srgb, var(--warn) 30%, var(--edge));
+  border: 1px solid color-mix(in srgb, var(--warn) 34%, var(--edge));
 }
 .alert-banner {
   display: flex;
@@ -626,14 +626,12 @@
   padding: 11px 16px;
   background: var(--surface);
   color: var(--text);
-  box-shadow: inset 3px 0 0 color-mix(in srgb, var(--warn) 55%, transparent);
 }
 .alert-banner + .alert-banner {
   border-top: 1px solid color-mix(in srgb, var(--warn) 18%, var(--line));
 }
 .alert-banner[data-urgent="true"] {
   background: var(--warn-bg);
-  box-shadow: inset 4px 0 0 var(--warn);
 }
 .alert-banner-icon {
   flex: none;

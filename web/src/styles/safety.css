@@ -100,7 +100,7 @@
 }
 .safety-banner[data-tone="danger"] {
   background: var(--danger-bg);
-  border-color: color-mix(in srgb, var(--danger) 50%, var(--edge));
+  border-color: color-mix(in srgb, var(--danger) 32%, var(--edge));
 }
 .safety-banner[data-tone="warn"] {
   background: var(--warn-bg);
@@ -134,7 +134,7 @@
 
 /* Rack safety card */
 .safety-rack-card[data-emergency="true"] {
-  border-color: color-mix(in srgb, var(--danger) 55%, var(--edge));
+  border-color: color-mix(in srgb, var(--danger) 36%, var(--edge));
 }
 .safety-rack-bar {
   padding: 14px 16px;
@@ -149,6 +149,9 @@
 .safety-rack-bar b {
   display: block;
   font-size: 15px;
+}
+.safety-rack-bar .safety-row-acts {
+  gap: 10px;
 }
 .safety-rack-bar .safety-rack-all-t1 {
   padding: 0 2px;
@@ -250,7 +253,6 @@
 .safety-pill[data-tone="danger"] {
   background: var(--danger-bg);
   color: var(--danger);
-  border: 1px solid color-mix(in srgb, var(--danger) 40%, transparent);
 }
 .safety-pill[data-tone="muted"] {
   background: var(--surface-2);
@@ -277,25 +279,42 @@
   color: var(--warn);
 }
 .safety-btn-danger-out {
-  background: var(--danger-bg);
-  border: 1px solid color-mix(in srgb, var(--danger) 45%, transparent);
+  background: transparent;
+  border: 1px solid color-mix(in srgb, var(--danger) 38%, var(--edge));
   color: var(--danger);
+}
+@media (hover: hover) {
+  .safety-btn-danger-out:hover:not(:disabled) {
+    background: var(--danger-bg);
+    border-color: color-mix(in srgb, var(--danger) 55%, var(--edge));
+  }
 }
 .safety-btn-danger-solid {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
-  background: var(--danger);
+  background: var(--danger-solid);
   border: 1px solid transparent;
-  color: var(--accent-text);
+  color: var(--danger-solid-text);
   font: inherit;
-  font-weight: 750;
+  font-weight: 700;
   cursor: pointer;
+  transition:
+    transform 120ms var(--ease),
+    background-color 140ms var(--ease);
+}
+.safety-btn-danger-solid:active:not(:disabled) {
+  transform: scale(0.98);
+}
+@media (hover: hover) {
+  .safety-btn-danger-solid:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--danger-solid) 88%, var(--danger-solid-text));
+  }
 }
 .safety-btn-danger-solid:disabled {
-  opacity: 0.55;
-  cursor: default;
+  opacity: 0.42;
+  cursor: not-allowed;
 }
 
 /* Sheet footer button sizing for desktop dialogs */
@@ -391,27 +410,81 @@
 }
 .safety-notice[data-tone="danger"] {
   background: var(--danger-bg);
-  border-color: color-mix(in srgb, var(--danger) 45%, transparent);
+  border-color: color-mix(in srgb, var(--danger) 32%, var(--edge));
+  color: var(--text);
+}
+.safety-notice[data-tone="danger"] strong {
   color: var(--danger);
 }
 
 /* Dev trigger strip on simulated rack/member nodes */
 .safety-dev-strip {
-  padding: 10px 16px;
+  padding: 12px 16px;
   border-top: 1px solid var(--line);
   background: var(--panel);
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  align-items: center;
+  display: grid;
+  gap: 10px;
+}
+.safety-dev-group {
+  display: grid;
+  gap: 7px;
+}
+.safety-dev-group + .safety-dev-group {
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
 }
 .safety-dev-strip-label {
   font-size: 11px;
   font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.06em;
   color: var(--muted);
-  margin-right: 4px;
+}
+.safety-dev-btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.safety-dev-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    transform 120ms var(--ease),
+    background-color 140ms var(--ease),
+    border-color 140ms var(--ease);
+}
+.safety-dev-btn:active:not(:disabled) {
+  transform: scale(0.98);
+}
+.safety-dev-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+@media (hover: hover) {
+  .safety-dev-btn:hover:not(:disabled) {
+    background: var(--hover);
+    border-color: var(--line);
+  }
+}
+@media (max-width: 899px) {
+  .safety-dev-btn {
+    min-height: 36px;
+    padding: 0 11px;
+    font-size: 12.5px;
+  }
 }
 
 /* Recent log rows */

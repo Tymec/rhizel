@@ -71,7 +71,7 @@ button.kit-row:active {
   .button-danger:hover:not(:disabled) {
     background: color-mix(in srgb, var(--danger-bg) 82%, var(--danger));
   }
-  .button-outline:hover {
+  .button-outline:hover:not(:disabled) {
     background: var(--hover);
     border-color: var(--muted);
   }

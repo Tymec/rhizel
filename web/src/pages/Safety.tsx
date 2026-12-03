@@ -429,69 +429,78 @@ export function Safety() {
                             </>
                           )}
 
-                          {settings?.developer_mode &&
-                            r.nodes
-                              .filter((n) => n.simulated)
-                              .map((n) => {
-                                const nodeProbes = r.probes.concat(r.floor_sentinels).filter((p) => p.node_id === n.id);
-                                return (
-                                  <div key={`dev-${n.id}`} className="safety-dev-strip">
-                                    <span className="safety-dev-strip-label">Sim ({n.role}):</span>
-                                    {nodeProbes.map((p) => (
-                                      <button
-                                        key={p.entity_id}
-                                        type="button"
-                                        className="button-soft safety-btn-sm"
-                                        disabled={simTrig.isPending}
-                                        onClick={() =>
-                                          simTrig.mutate(
-                                            {
-                                              nodeId: n.id,
-                                              body: { action: p.wet ? "dry" : "wet", entity: p.entity_id },
-                                            },
-                                            { onError: (err) => toast.show(errorText(err)) },
-                                          )
-                                        }
-                                      >
-                                        {p.wet ? `Dry ${entityWords(p.entity_id)}` : `Wet ${entityWords(p.entity_id)}`}
-                                      </button>
-                                    ))}
-                                    {n.bus_role === "member" && (
-                                      <button
-                                        type="button"
-                                        className="button-soft safety-btn-sm"
-                                        disabled={simTrig.isPending}
-                                        onClick={() =>
-                                          simTrig.mutate(
-                                            {
-                                              nodeId: n.id,
-                                              body: { action: "bus_disagree", enabled: !r.bus_disagreement },
-                                            },
-                                            { onError: (err) => toast.show(errorText(err)) },
-                                          )
-                                        }
-                                      >
-                                        {r.bus_disagreement ? "Fix bus disagree" : "Bus disagree"}
-                                      </button>
-                                    )}
-                                    {n.bus_role === "master" && (
-                                      <button
-                                        type="button"
-                                        className="button-soft safety-btn-sm"
-                                        disabled={simTrig.isPending}
-                                        onClick={() =>
-                                          simTrig.mutate(
-                                            { nodeId: n.id, body: { action: "button_maint" } },
-                                            { onError: (err) => toast.show(errorText(err)) },
-                                          )
-                                        }
-                                      >
-                                        Button 2× (all T1)
-                                      </button>
-                                    )}
-                                  </div>
-                                );
-                              })}
+                          {settings?.developer_mode && r.nodes.some((n) => n.simulated) && (
+                            <div className="safety-dev-strip">
+                              {r.nodes
+                                .filter((n) => n.simulated)
+                                .map((n) => {
+                                  const nodeProbes = r.probes
+                                    .concat(r.floor_sentinels)
+                                    .filter((p) => p.node_id === n.id);
+                                  return (
+                                    <div key={`dev-${n.id}`} className="safety-dev-group">
+                                      <span className="safety-dev-strip-label">Sim · {n.role}</span>
+                                      <div className="safety-dev-btns">
+                                        {nodeProbes.map((p) => (
+                                          <button
+                                            key={p.entity_id}
+                                            type="button"
+                                            className="safety-dev-btn"
+                                            disabled={simTrig.isPending}
+                                            onClick={() =>
+                                              simTrig.mutate(
+                                                {
+                                                  nodeId: n.id,
+                                                  body: { action: p.wet ? "dry" : "wet", entity: p.entity_id },
+                                                },
+                                                { onError: (err) => toast.show(errorText(err)) },
+                                              )
+                                            }
+                                          >
+                                            {p.wet
+                                              ? `Dry ${entityWords(p.entity_id)}`
+                                              : `Wet ${entityWords(p.entity_id)}`}
+                                          </button>
+                                        ))}
+                                        {n.bus_role === "member" && (
+                                          <button
+                                            type="button"
+                                            className="safety-dev-btn"
+                                            disabled={simTrig.isPending}
+                                            onClick={() =>
+                                              simTrig.mutate(
+                                                {
+                                                  nodeId: n.id,
+                                                  body: { action: "bus_disagree", enabled: !r.bus_disagreement },
+                                                },
+                                                { onError: (err) => toast.show(errorText(err)) },
+                                              )
+                                            }
+                                          >
+                                            {r.bus_disagreement ? "Fix bus disagree" : "Bus disagree"}
+                                          </button>
+                                        )}
+                                        {n.bus_role === "master" && (
+                                          <button
+                                            type="button"
+                                            className="safety-dev-btn"
+                                            disabled={simTrig.isPending}
+                                            onClick={() =>
+                                              simTrig.mutate(
+                                                { nodeId: n.id, body: { action: "button_maint" } },
+                                                { onError: (err) => toast.show(errorText(err)) },
+                                              )
+                                            }
+                                          >
+                                            Button 2× (all T1)
+                                          </button>
+                                        )}
+                                      </div>
+                                    </div>
+                                  );
+                                })}
+                            </div>
+                          )}
                         </div>
                       );
                     })}
