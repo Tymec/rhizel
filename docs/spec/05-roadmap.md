@@ -2,7 +2,7 @@
 
 ## Milestones
 
-Numbered milestones (M0–M10) are the original plan. Milestones added later get letters (MB, MC, …) so the numbers other docs cite stay valid. Rows are in release order. **Release plan:** M5 (all three parts in 0.5.0) → MG → MD → M6 → MK (the polish pass) is **v0.9.0**; ML, MN and MP follow, around going public; **v1.0.0** comes once the real hardware works (M1, M3). M4 is a physical grow and runs alongside the software whenever the grower is ready.
+Numbered milestones (M0–M10) are the original plan. Milestones added later get letters (MB, MC, …) so the numbers other docs cite stay valid. Rows are in release order. **Release plan:** M5 (all three parts in 0.5.0) → MG → MD → M6 → MK (the polish pass) is **v0.9.0**; ML and MN follow; **v1.0.0** comes once the real hardware works (M1, M3). M4 is a physical grow and runs alongside the software whenever the grower is ready.
 
 | M | Goal | Done when |
 |---|---|---|
@@ -31,7 +31,6 @@ Numbered milestones (M0–M10) are the original plan. Milestones added later get
 | | **v1.0.0** | Real ESP32 nodes (M1) and the wired safety bus (M3) work. |
 | **ML** | **Look & language** | Its own identity (a mark, plant photos up front, fewer identical cards), Appearance & region settings (accent, text size, density, date and number formats, units), a second UI language, and the React 19 upgrade. After v0.9.0. |
 | **MN** | **Photos & grows** | A gallery of every plant photo, comparing two grows side by side, and short care guides attached to a species, plant or device that assistants can read and give tips from. After v0.9.0. |
-| **MP** | **Going public** | Protect `main`, contributing files and issue templates, badges, a social preview and real screenshots, a multi-arch image (`linux/arm64`), the release check on by default, "report to the project" from developer feedback, an importer for people moving from another plant app, the website and a public demo. Around going public. |
 | M4 | Phase-1 grow goes live (**manual**) | **Not blocked by M1–M3**, under the interim rule **WS-DET-09** (06 §3): floor alarm only, plus a tray-dry check every 2 days. Phase 1 has no water movers, so the bus protects nothing yet. Needed: T1 trays, the WS-DET-08 battery floor alarm, light frame up with safety cords, WS-VER-01 48 h paper-towel tests passed for every phase-1 container. Plants go in, care is by hand (grow guides). Leak probes and the rack node are retrofitted as soon as M3 is done, and WS-DET-01/02 and WS-ALR-01 apply from then on. |
 | **ME** | **Auto top-off** | A fill-only mini exchanger: one clean tank → one reservoir, through the safety bus and interlocks. The smallest thing that moves water, so the safety bus is proven with real water before any circulating system. Needs M3 and M5. |
 | M7 | Circulating systems | Grow tower (then NFT, RDWC): **T2 containment built first** (WS-CON-03); the pumped system types become creatable in the app, circulator profile, flow verification, night-off schedules, `lg_tower` vertical light bars, templates + 3D models. **UPS** (or a battery backup) for circulators and the air pump: a power cut kills NFT roots in minutes. |

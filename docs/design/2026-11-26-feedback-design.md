@@ -27,7 +27,7 @@ read it straight from the running instance over MCP ("look at the feedback"), fi
 - Included in backup and export, with a restore test.
 
 **Non-goals (for now):**
-- Blurring inputs (a toggle in the sheet) and a blur box tool. Both are "before going public" items: today the
+- Blurring inputs (a toggle in the sheet) and a blur box tool. Both are left for later: today the
   screenshots stay on the developer's own server.
 - Sending feedback anywhere else (a GitHub issue, a reporting service). See "Later".
 - Replacing names in the screenshot with generic ones (hard to do reliably, leaks when a spot is missed, hides
@@ -35,7 +35,7 @@ read it straight from the running instance over MCP ("look at the feedback"), fi
 - Text boxes, shapes other than the arrow, colour choice, moving or resizing marks.
 - Several images per item, full-page (scrolled) capture.
 - An offline queue. Saving needs the server; offline the sheet says so.
-- A gallery of every image in the app (owner backlog item, separate).
+- A gallery of every image in the app (a separate feature).
 
 **Anti-goals:**
 - Feedback images appearing among plant, system or packet photos, in galleries, recent photos or search.
@@ -167,7 +167,7 @@ Saved with every item, without asking:
 - Real browsers: capture checked in Chrome and Firefox on desktop and on an Android phone, and in Playwright's
   WebKit as an approximation of iOS Safari (no real iOS device to hand).
 
-## Later (before going public)
+## Later
 
 - **Report to the project:** a "send to the Rhizel project" option that opens a pre-filled GitHub "new issue"
   page (title, category, context) and downloads the marked-up image for the user to attach. Never a token in the
