@@ -2,7 +2,7 @@ import type { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import type { LiveEvent } from "@rhizel/shared";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { activity, notifyTarget, system } from "../src/db/schema.js";
+import { activity, nodeConfig, notifyTarget, system } from "../src/db/schema.js";
 import { type Ingest, startIngest } from "../src/ingest/client.js";
 import { careApi } from "./careHelpers.js";
 import { makeTestApp, type TestApp } from "./helpers.js";
@@ -316,5 +316,13 @@ describe("M5c simulated rack + bus_member end-to-end & read-only MCP tools", () 
       tests: { entity_id: string; result: string }[];
     };
     expect(tests.tests.some((x) => x.entity_id === "leak_tray_1" && x.result === "passed")).toBe(true);
+  });
+
+  it("removing a simulated member refreshes the master's rack_peers", async () => {
+    const peers = async () =>
+      (await t.db.select().from(nodeConfig).where(eq(nodeConfig.nodeId, rackNodeId)))[0]?.desired.rack_peers;
+    expect(await peers()).toContain(memberNodeId);
+    await a.ok("DELETE", `/api/dev/sims/${memberNodeId}`, undefined, 204);
+    expect(await peers()).not.toContain(memberNodeId);
   });
 });

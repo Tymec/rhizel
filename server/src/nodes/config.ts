@@ -175,7 +175,8 @@ export async function republishRackMasters(
     if (r.id === excludeNodeId) continue;
     if (!isRackMaster(r)) continue;
     try {
-      await publishConfig(tx, rt, r.id, tz);
+      // A savepoint: a failure here rolls back only this master's work, not the caller's transaction.
+      await tx.transaction(async (sp) => publishConfig(sp, rt, r.id, tz));
     } catch {
       /* continue updating remaining rack masters */
     }

@@ -71,14 +71,14 @@ export async function logSafetyMaintenanceCare(db: Executor, input: MaintenanceC
         ),
       );
     // Dedupe exact scope OR `all_t1` vs per-tray event echoes within ±15 s.
-    if (
-      existing.some(
-        (e) =>
-          e.note?.startsWith(`${dedupeActionPrefix}${label}`) ||
-          e.note?.startsWith(`${dedupeActionPrefix}all T1 trays`),
-      )
-    )
+    const exact = existing.find((e) => e.note?.startsWith(`${dedupeActionPrefix}${label}`));
+    if (exact) {
+      // The node's own event can carry a reason (e.g. wet on exit) that the app's plain "ended" write lacked.
+      if (reason && reason !== "ended" && !exact.note?.includes(reason.replaceAll("_", " ")))
+        await db.update(maintenance).set({ note }).where(eq(maintenance.id, exact.id));
       continue;
+    }
+    if (existing.some((e) => e.note?.startsWith(`${dedupeActionPrefix}all T1 trays`))) continue;
     await db.insert(maintenance).values({
       scopeType: "system",
       scopeId: systemId,

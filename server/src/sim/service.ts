@@ -19,7 +19,7 @@ import {
 } from "../db/schema.js";
 import { HttpError, NotFoundError } from "../errors.js";
 import { makeNodePassword } from "../ingest/password.js";
-import { publishConfig } from "../nodes/config.js";
+import { publishConfig, republishRackMasters } from "../nodes/config.js";
 import type { NodesRuntime } from "../nodes/runtime.js";
 import { nodeRef } from "../nodes/service.js";
 import { instanceId } from "../settings/service.js";
@@ -83,7 +83,7 @@ export async function createSim(db: Db, rt: NodesRuntime, runner: SimRunner, kin
 }
 
 /** Stops it, clears what it left on the broker, and deletes its login and every row (design §7). */
-export async function removeSim(db: Db, rt: NodesRuntime, runner: SimRunner, id: string) {
+export async function removeSim(db: Db, rt: NodesRuntime, runner: SimRunner, id: string, tz: string) {
   const r = await simRow(db, id);
   await runner.stop(id);
   await runner.clearRetained(id).catch(() => {});
@@ -99,6 +99,8 @@ export async function removeSim(db: Db, rt: NodesRuntime, runner: SimRunner, id:
     await tx.delete(binding).where(eq(binding.nodeId, id));
     await tx.delete(entity).where(eq(entity.nodeId, id));
     await tx.delete(node).where(eq(node.id, id));
+    // The rack's masters stop listing it in `rack_peers`.
+    if (r.rackId) await republishRackMasters(tx, rt, [r.rackId], tz, id);
     await record(tx, { action: "sim.remove", target: nodeRef(r) });
   });
 }

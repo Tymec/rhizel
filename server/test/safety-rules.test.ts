@@ -8,6 +8,7 @@ import { SampleWriter } from "../src/ingest/writer.js";
 import { computeNodeAttention } from "../src/nodes/light.js";
 import { notifyAlert, sweepNotifications } from "../src/notify/alerts.js";
 import { checkHealth, type HealthState } from "../src/rules/health.js";
+import { logSafetyMaintenanceCare } from "../src/safety/careLog.js";
 import { createSafetyEvalState, evaluateSafety } from "../src/safety/rules.js";
 import { careApi } from "./careHelpers.js";
 import { makeTestApp, type TestApp } from "./helpers.js";
@@ -526,5 +527,21 @@ describe("M5c safety rules, ingest, rack_peers, care handoff & lights", () => {
     await t.db.update(alert).set({ closedAt: t1 }).where(eq(alert.id, tempRow!.id));
     expect(notifyAlert).toBeTypeOf("function");
     expect(safetyTest).toBeDefined();
+  });
+
+  it("care log: a node's reason improves the app's plain 'ended' entry; identical writes stay one", async () => {
+    const at = new Date("2030-01-01T10:00:00Z");
+    const entries = async () =>
+      (await t.db.select().from(maintenance).where(eq(maintenance.scopeId, sysId))).filter(
+        (m) => m.time.getTime() === at.getTime() && m.note?.startsWith("Safety maintenance ended"),
+      );
+    const base = { nodeId: RACK_NODE, scope: "leak_tray_1", action: "off" as const, at };
+    await logSafetyMaintenanceCare(t.db, { ...base, reason: "ended", by: "ui" });
+    await logSafetyMaintenanceCare(t.db, { ...base, reason: "ended", by: "ui" });
+    expect(await entries()).toHaveLength(1);
+    await logSafetyMaintenanceCare(t.db, { ...base, at: new Date(at.getTime() + 2000), reason: "wet_on_exit" });
+    const rows = await entries();
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.note).toContain("wet on exit");
   });
 });

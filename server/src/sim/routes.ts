@@ -43,7 +43,8 @@ export const simRoutes: FastifyPluginAsyncZod = async (app) => {
   });
   app.delete("/api/dev/sims/:id", { schema: { params: Params } }, async (req, reply) => {
     const rt = requireRuntime(app.nodes);
-    await as(req, () => removeSim(app.db, rt, app.sims, req.params.id));
+    const tz = await timezoneFor(app.db, app.config);
+    await as(req, () => removeSim(app.db, rt, app.sims, req.params.id, tz));
     return reply.code(204).send();
   });
 
