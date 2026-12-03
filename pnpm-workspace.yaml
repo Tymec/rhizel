@@ -5,3 +5,7 @@ packages:
 
 overrides:
   cross-spawn: ">=7.1.0"
+  # Security fixes for copies that other packages pin to old majors.
+  "esbuild@<=0.24.2": "^0.25.0"
+  "glob@>=9.0.0 <14.0.6": "^14.0.6"
+  "minimatch@>=7.0.0 <11.0.8": "^11.0.8"

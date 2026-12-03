@@ -50,11 +50,23 @@ function rule(instant: number, offBefore: number): string {
   return `M${local.getUTCMonth() + 1}.${week}.${local.getUTCDay()}${time}`;
 }
 
+/** Working a zone out walks the whole year, and every node's config asks for it: once per zone and year. */
+const known = new Map<string, string>();
+
 /**
  * The POSIX TZ string a node needs (03 config `tz`, FW-TIME-01) for an IANA zone, from the year's transitions:
  * `Europe/Warsaw` → `<+01>-1<+02>,M3.5.0,M10.5.0/3`. Zones whose rules change between years get this year's.
  */
 export function posixTz(iana: string, year = new Date().getUTCFullYear()): string {
+  const key = `${iana} ${year}`;
+  const cached = known.get(key);
+  if (cached !== undefined) return cached;
+  const posix = workOut(iana, year);
+  known.set(key, posix);
+  return posix;
+}
+
+function workOut(iana: string, year: number): string {
   const start = Date.UTC(year, 0, 1);
   const end = Date.UTC(year + 1, 0, 1);
   const changes: number[] = [];
