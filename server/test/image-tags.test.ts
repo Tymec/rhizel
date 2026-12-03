@@ -26,8 +26,10 @@ describe("pinned image tags", () => {
     expect(rootScripts["dev:mqtt"]?.split(/\s+/)).toContain(MOSQUITTO_IMAGE);
   });
 
-  it("the Dockerfile installs the pnpm that packageManager pins", () => {
+  it("the Dockerfile reads pnpm's version from packageManager instead of pinning its own", () => {
     const dockerfile = readFileSync(`${REPO}Dockerfile`, "utf8");
-    expect(`pnpm@${/^ARG PNPM_VERSION=(\S+)$/m.exec(dockerfile)?.[1]}`).toBe(rootPkg.packageManager);
+    expect(rootPkg.packageManager).toMatch(/^pnpm@\d+\.\d+\.\d+/);
+    expect(dockerfile).toContain("require('./package.json').packageManager");
+    expect(dockerfile).not.toMatch(/pnpm@[\d$]/);
   });
 });
