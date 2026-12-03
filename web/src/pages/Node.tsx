@@ -40,10 +40,11 @@ import {
   statusText,
 } from "../components/nodes/nodeWords";
 import { WakeEvery } from "../components/nodes/WakeEvery";
-import { errorText } from "../components/SaveForm";
+import { errorText, loadErrorText } from "../components/SaveForm";
 import { Sheet } from "../components/Sheet";
 import { Skeleton } from "../components/Skeleton";
 import { Switch } from "../components/Switch";
+import { safetyEventWords } from "../components/safety/eventWords";
 import { AlertBanners } from "../components/sensors/AlertBanner";
 import { ChartSheet } from "../components/sensors/ChartSheet";
 import type { ChartSource } from "../components/sensors/ChartView";
@@ -98,7 +99,9 @@ function NodeBody({ id }: { id: string }) {
       {node.isPending ? (
         <Skeleton kind="rows" rows={4} />
       ) : node.isError ? (
-        <p role="alert">{errorText(node.error)}</p>
+        <p className="form-error" role="alert">
+          {loadErrorText(node.error)}
+        </p>
       ) : (
         <NodeDetail n={node.data} tz={tz} wide={wide} />
       )}
@@ -136,9 +139,12 @@ function NodeDetail({ n, tz }: { n: NodeView; tz: string; wide?: boolean }) {
     }
   }, [searchParams, n.entities, setSearchParams]);
 
-  const sub = [n.id, roleWord(n.role), n.rack_name && P.rack(n.rack_name), n.system && `${N.onSystem} ${n.system.name}`]
-    .filter(Boolean)
-    .join(" · ");
+  const sub = [
+    n.id,
+    roleWord(n.role),
+    n.rack_name && P.rack(n.rack_name),
+    n.system && `${N.onSystem} ${n.system.name}`,
+  ].filter((x): x is string => Boolean(x));
   const next = clock(n.next_wake_at, tz);
   const colors = settings?.status_light_colors ?? SETTINGS_DEFAULTS.status_light_colors;
   const lightState: LightState = n.light_state ?? "ok";
@@ -155,7 +161,12 @@ function NodeDetail({ n, tz }: { n: NodeView; tz: string; wide?: boolean }) {
             <h1>{nodeName(n)}</h1>
             {n.simulated && <Badge tone="plain">{N.simulated}</Badge>}
           </div>
-          <p className="muted small node-sub">{sub}</p>
+          {/* Each piece wraps whole with its dot, so a phone never starts a line with a dot or splits a name. */}
+          <p className="muted small node-sub">
+            {sub.map((part, i) => (
+              <span key={part}>{i < sub.length - 1 ? `${part} · ` : part}</span>
+            ))}
+          </p>
         </div>
         {n.status !== "removed" && n.liveness === "online" && (
           <div className="page-head-actions">
@@ -375,9 +386,9 @@ function NodeDetail({ n, tz }: { n: NodeView; tz: string; wide?: boolean }) {
           <h2 className="settings-group-title">{N.recent}</h2>
           <div className="kit-card node-events">
             {n.events.slice(0, 8).map((e) => (
-              <div key={`${e.time}${e.type}`} className="node-event">
+              <div key={`${e.time}${e.type}${e.entity_id ?? ""}`} className="node-event">
                 <span className="muted tabular">{clock(e.time, tz)}</span>
-                <span>{N.events[e.type] ?? e.type}</span>
+                <span>{N.events[e.type] ?? safetyEventWords(e) ?? N.unknownSensor(e.type)}</span>
               </div>
             ))}
           </div>
@@ -388,14 +399,9 @@ function NodeDetail({ n, tz }: { n: NodeView; tz: string; wide?: boolean }) {
 
       {n.status !== "removed" && (
         <div className="kit-card">
-          {n.status === "waiting" ? (
+          {n.status === "waiting" && (
             <button type="button" className="kit-row" onClick={() => setSheet("adopt")}>
               <span className="kit-row-main kit-row-title">{P.setUp}</span>
-              <Icon name="forward" size={16} className="kit-row-chevron" />
-            </button>
-          ) : (
-            <button type="button" className="kit-row" onClick={() => setSheet("bindings")}>
-              <span className="kit-row-main kit-row-title">{P.editBindings}</span>
               <Icon name="forward" size={16} className="kit-row-chevron" />
             </button>
           )}

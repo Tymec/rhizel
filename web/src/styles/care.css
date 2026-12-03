@@ -177,6 +177,30 @@
   text-align: left;
   cursor: pointer;
 }
+/* The task's second line: where, then when. It wraps as whole pieces, so a long system name is never cut off and
+   two rows for two systems never read the same. Each piece carries its dot in its left padding; the row is pulled
+   left by that padding and clipped there, so a line never starts with a dot. */
+.task-sub {
+  display: flex;
+  flex-wrap: wrap;
+  margin-left: -0.8em;
+  clip-path: inset(0 0 0 0.8em);
+}
+.task-sub > span {
+  position: relative;
+  min-width: 0;
+  padding-left: 0.8em;
+  overflow-wrap: anywhere;
+}
+.task-sub > span::before {
+  content: "·";
+  position: absolute;
+  left: 0;
+  width: 0.8em;
+  text-align: center;
+  color: var(--muted);
+  font-weight: 500;
+}
 .task-late {
   color: var(--warn);
   font-weight: 600;
@@ -384,12 +408,39 @@
   font-size: var(--fs-base);
   border-radius: var(--r-md);
 }
-/* A lone last tile in a two-column grid spans the row instead of leaving a hole. */
-.care-tiles > :last-child:nth-child(odd) {
-  grid-column: 1 / -1;
-}
+/* A lone last tile spans the row (`.tiles` in kit.css), except in the wide auto-fill care grid. */
 @media (min-width: 900px) {
   .care-tiles:not(.plant-cols .care-tiles, .system-cols .care-tiles) > :last-child:nth-child(odd) {
     grid-column: auto;
+  }
+}
+/* A header count line while every count is zero: invisible, but it keeps its height so nothing jumps. */
+.zero-line {
+  visibility: hidden;
+}
+/* From 1280 px Today's task is one line: the task, then where and when to its right. */
+@media (min-width: 1280px) {
+  .task-main {
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: baseline;
+    column-gap: 12px;
+  }
+  .task-sub {
+    flex-wrap: nowrap;
+    justify-content: flex-end;
+    margin-left: 0;
+    clip-path: none;
+    min-width: 0;
+  }
+  .task-sub > span:first-child {
+    padding-left: 0;
+  }
+  .task-sub > span:first-child::before {
+    display: none;
+  }
+  .task-sub .task-where {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 }

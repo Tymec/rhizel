@@ -20,12 +20,27 @@ describe("safety in Activity", () => {
     expect(what("safety.maintenance", { scope: "leak_tray_1", minutes: 30 })).toBe(
       "Started safety maintenance on leak tray 1 (30 min)",
     );
-    expect(what("safety.maintenance", { scope: "all_t1", minutes: 0 })).toBe("Ended safety maintenance (all T1 trays)");
+    expect(what("safety.maintenance", { scope: "all_t1", minutes: 0 })).toBe(
+      "Ended safety maintenance (all grow trays)",
+    );
     expect(what("safety.test_mode", { action: "start", entity: "leak_t2_1" })).toBe(
-      "Started probe test mode (T2 containment 1)",
+      "Started probe test mode (Containment tray 1)",
     );
     expect(what("safety.test_record", { result: "failed", entity_id: "leak_floor" })).toBe(
       "Recorded failed monthly test for floor sentinel",
     );
+  });
+});
+
+describe("plain words in Activity", () => {
+  it("a custom reminder reads by its own words, or as Reminder, never as Custom", () => {
+    expect(what("task.done", { kind: "custom", text: "Wipe the lid" })).toBe("Done: Wipe the lid");
+    expect(what("task.done", { kind: "custom" })).toBe("Done: Reminder");
+    expect(what("task.snooze", { kind: "custom", days: 1 })).toBe("Snoozed Reminder for 1 d");
+  });
+
+  it("a simulator's line names sensors in words", () => {
+    expect(what("sim.inject", { what: "safety dry leak_tray_2" })).toBe("Simulated: safety dry leak tray 2");
+    expect(what("sim.inject", { what: "water_temp 27" })).toBe("Simulated: water temperature 27");
   });
 });

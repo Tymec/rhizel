@@ -8,7 +8,7 @@ import { ContainerPriceSheet, OpenContainerSheet } from "../components/gear/Open
 import { ProductForm } from "../components/gear/ProductForm";
 import { Icon } from "../components/icons";
 import { Card, TopBar } from "../components/kit";
-import { errorText } from "../components/SaveForm";
+import { errorText, loadErrorText } from "../components/SaveForm";
 import { Sheet, SheetFooter } from "../components/Sheet";
 import { Skeleton } from "../components/Skeleton";
 import { formatMoney, useShownCurrency } from "../money";
@@ -157,7 +157,7 @@ export function Product() {
   const [bottles, setBottles] = useState(false);
   const currency = useShownCurrency();
   if (!product.data)
-    return product.error ? <p className="page muted">{errorText(product.error)}</p> : <Skeleton kind="page" />;
+    return product.error ? <p className="page muted">{loadErrorText(product.error)}</p> : <Skeleton kind="page" />;
   const p = product.data;
   const finished = p.archived_at !== null;
   const hasDose = smallUnit(p.unit) !== "pcs";

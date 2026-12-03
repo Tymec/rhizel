@@ -21,6 +21,13 @@ export function errorText(err: unknown): string {
   return strings.errors.internal;
 }
 
+/** A failed load, not a failed save: nothing was changed, so it says nothing about "your changes". */
+export function loadErrorText(err: unknown): string {
+  if (err instanceof ApiRequestError && err.code === "network") return strings.errors.loadNetwork;
+  if (!(err instanceof ApiRequestError) || err.code === "internal") return strings.errors.loadInternal;
+  return errorText(err);
+}
+
 /**
  * A form that never loses input: on any error the values stay on screen with the error and a
  * "Try again" button. Edits need a connection: offline the button waits (the offline queue is for logs only).

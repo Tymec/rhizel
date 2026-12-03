@@ -1,4 +1,12 @@
-import { type Container, ContainerSchema, type Layout, LayoutSchema, layoutFitErrors, siteKeys } from "@rhizel/shared";
+import {
+  type Container,
+  ContainerSchema,
+  type Layout,
+  LayoutSchema,
+  layoutFitErrors,
+  siteKeys,
+  siteLabel,
+} from "@rhizel/shared";
 import { strings } from "../strings";
 import { NumberField, num, SelectField, str } from "./fields";
 
@@ -195,10 +203,9 @@ export function SiteMap({
       style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 3rem))` }}
       aria-label={strings.layout.preview}
     >
+      {/* The spots only: their internal keys (R1C2) never go on screen (style guide §1.5). */}
       {keys.map((k) => (
-        <span key={k} className="site" data-testid={testId}>
-          {k}
-        </span>
+        <span key={k} className="site" data-testid={testId} title={siteLabel(layout, k) || undefined} />
       ))}
     </div>
   );

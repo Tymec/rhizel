@@ -9,7 +9,7 @@ import { Alerts } from "../src/pages/Alerts";
 import { Today } from "../src/pages/Today";
 import { strings } from "../src/strings";
 import { SYS_ID } from "./fixtures";
-import { mockApi, renderAt } from "./render";
+import { httpError, mockApi, renderAt } from "./render";
 
 afterEach(() => localStorage.clear());
 
@@ -106,6 +106,19 @@ describe("alerts list", () => {
     expect(within(recent).getAllByRole("listitem")).toHaveLength(1);
     await userEvent.selectOptions(screen.getByLabelText(strings.alerts.filter), SYS_ID);
     await waitFor(() => expect(calls.some((c) => c.path === "/api/alerts" && c.method === "GET")).toBe(true));
+  });
+});
+
+describe("alerts list when it can't load", () => {
+  it("says so instead of staying a skeleton, without talking about changes", async () => {
+    mockApi({
+      "GET /api/alerts": httpError(500, "Broken", "internal"),
+      "GET /api/systems": [],
+      "GET /api/settings": { timezone: "UTC" },
+    });
+    renderAt(<Alerts />, { path: "/alerts", url: "/alerts" });
+    expect(await screen.findByRole("alert")).toHaveTextContent(strings.errors.loadInternal);
+    expect(screen.queryByText(/Your changes/)).toBeNull();
   });
 });
 

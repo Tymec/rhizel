@@ -6,7 +6,7 @@ import { strings } from "../strings";
 import { useToday } from "./care/careWords";
 import { TextArea, TextField } from "./fields";
 import { Icon } from "./icons";
-import { errorText, SaveForm } from "./SaveForm";
+import { loadErrorText, SaveForm } from "./SaveForm";
 import { SheetFooter } from "./Sheet";
 import { Skeleton } from "./Skeleton";
 import { commonOf, linkOk, speciesByName } from "./WishParts";
@@ -120,7 +120,7 @@ export function WishForm({
     return speciesByName(species.data, text);
   };
   // The species names fill the field and decide the link: wait for them.
-  if (species.error) return <p className="form-error">{errorText(species.error)}</p>;
+  if (species.error) return <p className="form-error">{loadErrorText(species.error)}</p>;
   if (!species.data) return <Skeleton kind="cards" rows={1} />;
   const layout =
     renderLayout ??

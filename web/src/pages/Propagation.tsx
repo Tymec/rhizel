@@ -22,7 +22,7 @@ import { Icon, type IconName } from "../components/icons";
 import { Badge, EmptyBox, Panel, Segmented } from "../components/kit";
 import { PacketSheet } from "../components/PacketParts";
 import { PlantIcon } from "../components/PlantIcon";
-import { errorText } from "../components/SaveForm";
+import { errorText, loadErrorText } from "../components/SaveForm";
 import { Sheet } from "../components/Sheet";
 import { Skeleton } from "../components/Skeleton";
 import { useToast } from "../components/Toast";
@@ -63,7 +63,7 @@ function BatchCard({ b, common }: { b: BatchView; common: string }) {
   );
 }
 
-/** The vessel's next care as a pill (UI design §11.6): "Mist today" amber, "In 3 d" green. */
+/** The vessel's next care as a pill (UI design §11.6): "Mist today" amber, "Mist in 3 d" green. */
 function CarePill({ sum }: { sum: CareSummary[string] | undefined }) {
   const today = useToday();
   const w = sum?.worst;
@@ -129,7 +129,7 @@ export function Propagation() {
           <h1>{strings.pages.propagation}</h1>
           {wishlist
             ? wishes.data && (
-                <p className="muted">
+                <p className={wishes.data.some((w) => !w.got_at) ? "muted" : "muted zero-line"}>
                   {strings.wishes.summary(
                     wishes.data.filter((w) => !w.got_at).length,
                     wishes.data.filter((w) => !w.got_at && w.ready).length,
@@ -138,7 +138,7 @@ export function Propagation() {
               )
             : seeds
               ? packets.data && (
-                  <p className="muted">
+                  <p className={packets.data.length ? "muted" : "muted zero-line"}>
                     {strings.packets.summary(
                       packets.data.length,
                       packets.data.filter((p) => p.hint === "sow_soon").length,
@@ -146,7 +146,9 @@ export function Propagation() {
                   </p>
                 )
               : vessels.data && (
-                  <p className="muted">
+                  <p
+                    className={active.length + (batches.data?.length ?? 0) + young.length ? "muted" : "muted zero-line"}
+                  >
                     {strings.propagation.summary(active.length, batches.data?.length ?? 0, young.length)}
                   </p>
                 )}
@@ -180,7 +182,7 @@ export function Propagation() {
       {!seeds && !wishlist && (
         <>
           {(vessels.error ?? locations.error) && (
-            <p className="form-error">{errorText(vessels.error ?? locations.error)}</p>
+            <p className="form-error">{loadErrorText(vessels.error ?? locations.error)}</p>
           )}
           {(!vessels.data || !locations.data) && !vessels.error && !locations.error && (
             <Skeleton kind="cards" rows={2} />

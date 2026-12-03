@@ -19,7 +19,7 @@ import { NumberField, num, SelectField, str, TextArea, TextField } from "../comp
 import { Icon, PlantGlyph } from "../components/icons";
 import { Badge, Card, PageTitle, Row, TopBar } from "../components/kit";
 import { PlantIcon } from "../components/PlantIcon";
-import { errorText, SaveForm } from "../components/SaveForm";
+import { loadErrorText, SaveForm } from "../components/SaveForm";
 import { Sheet } from "../components/Sheet";
 import { Skeleton } from "../components/Skeleton";
 import { useToast } from "../components/Toast";
@@ -44,7 +44,7 @@ export function SpeciesList() {
           {strings.actions.add}
         </Link>
       </div>
-      {list.error && <p className="form-error">{errorText(list.error)}</p>}
+      {list.error && <p className="form-error">{loadErrorText(list.error)}</p>}
       {list.data && (
         <Card>
           {list.data.map((s) => (
@@ -122,7 +122,7 @@ export function SpeciesDetail() {
   const species = useSpecies(id);
   const [editing, setEditing] = useState(false);
   if (!species.data)
-    return species.error ? <p className="page muted">{errorText(species.error)}</p> : <Skeleton kind="page" />;
+    return species.error ? <p className="page muted">{loadErrorText(species.error)}</p> : <Skeleton kind="page" />;
   const s = species.data;
   return (
     <section className="page page-narrow stack">
@@ -245,7 +245,7 @@ function MarketPriceCard({ speciesId, name }: { speciesId: string; name: string 
         <span className="muted small">{name}</span>
       </div>
       <div className="kit-card costs-card stack-tight">
-        {prices.error && <p className="form-error">{errorText(prices.error)}</p>}
+        {prices.error && <p className="form-error">{loadErrorText(prices.error)}</p>}
         <div className="money-two">
           <TextField
             label={K.perKg}
@@ -341,6 +341,7 @@ type Draft = {
   stages: string[];
   profiles: Record<string, ProfileDraft>;
   seedLife: string;
+  harvest: boolean;
 };
 
 const emptyProfile = (): ProfileDraft => ({
@@ -367,6 +368,7 @@ function toDraft(s?: Species, common = ""): Draft {
     stages: s?.stages ?? ["seedling", "vegetative"],
     profiles: Object.fromEntries(keys.map((k) => [k, profileDraft(s?.profiles[k])])),
     seedLife: str(s?.seed_life_years),
+    harvest: s?.harvest !== false,
   };
 }
 
@@ -407,6 +409,8 @@ function toSpecies(d: Draft, id: string) {
     icon: d.icon,
     // Cleared on purpose is null, so the built-in value isn't filled back in.
     seed_life_years: d.seedLife.trim() ? num(d.seedLife) : null,
+    // Always sent: a missing key keeps the stored value, so a yes could never switch it back on.
+    harvest: d.harvest,
   });
 }
 
@@ -498,6 +502,13 @@ function SpeciesForm({
                 onChange={(seedLife) => set({ ...d, seedLife })}
               />
             </div>
+            <label className="gear-check">
+              <input type="checkbox" checked={d.harvest} onChange={(e) => set({ ...d, harvest: e.target.checked })} />
+              <span>
+                {strings.species.harvest}
+                <span className="muted small"> · {strings.species.harvestHint}</span>
+              </span>
+            </label>
             <fieldset className="fieldset">
               <legend>{strings.species.stages}</legend>
               <div className="stage-chips">

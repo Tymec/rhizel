@@ -26,7 +26,8 @@ export const costs = {
     equipmentLine: (room: string, watts: number, hours: number) => `${room} · ${watts} W × ${hours} h`,
     notCounted: (name: string, why: string) => `Not counted: ${name} (${why}).`,
     why: { watts: "watts missing", hours: "hours missing", metered: "metered" },
-    addWatts: "Add watts",
+    /** The link beside "Not counted", by what is missing. */
+    fix: { watts: "Add watts", hours: "Add hours", metered: "Open the room" },
     /** Wide totals: "at 1,10 zł/kWh" under the kWh figure. */
     atPrice: (price: string) => `at ${price}/kWh`,
     kwhOnly: (kwh: string) => `${kwh} kWh`,
@@ -200,7 +201,7 @@ export const costs = {
       unopened: "The next one you bought, not opened yet",
       addsPurchase: "Adds a purchase for it",
       freeUses: "Uses from it cost nothing",
-      /** "Each use of this bottle costs its share: 40 ml of 5 l = 0,71 zł." (bag, pack by the product) */
+      /** "Each use of this bottle costs its share: 40 ml of 5 L = 0,71 zł." (bag, pack by the product) */
       eachUse: (word: string, use: string, size: string, cost: string) =>
         `Each use of this ${word} costs its share: ${use} of ${size} = ${cost}.`,
       /** The product page: "Its price 89,00 zł · Grow shop, 9 Nov", or "No price". */

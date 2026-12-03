@@ -14,7 +14,7 @@ import { type RestoreSource, useBackupNow, useBackups, usePreviewRestore, useRes
 import { usePatchSettings, useSettings } from "../../api/careQueries";
 import { Icon } from "../../components/icons";
 import { MiniStepper } from "../../components/MiniStepper";
-import { errorText } from "../../components/SaveForm";
+import { errorText, loadErrorText } from "../../components/SaveForm";
 import { Sheet } from "../../components/Sheet";
 import { Skeleton } from "../../components/Skeleton";
 import { Switch } from "../../components/Switch";
@@ -63,7 +63,13 @@ export function Data() {
   const [report, setReport] = useState<RestoreReport | null>(null);
   if (report) return <Restored report={report} tz={tz} />;
   if (!backups.data)
-    return backups.isError ? <p role="alert">{errorText(backups.error)}</p> : <Skeleton kind="rows" rows={4} />;
+    return backups.isError ? (
+      <p className="form-error" role="alert">
+        {loadErrorText(backups.error)}
+      </p>
+    ) : (
+      <Skeleton kind="rows" rows={4} />
+    );
   const b = backups.data;
   return (
     <>

@@ -106,6 +106,8 @@ describe("Wishlist tab", () => {
     tab();
     expect(await screen.findByText(S.none)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: S.showGot(0) })).toBeNull();
+    // The zero-count line keeps its height but is hidden until the first wish arrives.
+    expect(screen.getByText("0 wishes · 0 ready")).toHaveClass("zero-line");
   });
 
   it("puts Ready and Waiting side by side on wide screens", async () => {
@@ -467,7 +469,7 @@ describe("Adding a wish", () => {
     tab();
     await screen.findByText("Little Miss Figgy");
     await userEvent.click(screen.getByRole("button", { name: S.add }));
-    expect(await within(screen.getByRole("dialog")).findByText(strings.errors.internal)).toBeInTheDocument();
+    expect(await within(screen.getByRole("dialog")).findByText(strings.errors.loadInternal)).toBeInTheDocument();
   });
 
   it("POSTs a free-text plant from the header", async () => {

@@ -205,6 +205,28 @@
   --focus-accent: #8ad49e;
   --focus-ring: 0 0 0 3px rgb(138 212 158 / 0.22);
 }
+:root[data-palette="heather"] {
+  --bg: #151015;
+  --panel: #1d171c;
+  --surface: #271f26;
+  --surface-2: #342a33;
+  --edge: #46394a;
+  --line: #52445a;
+  --hover: #2f252f;
+  --text: #f6eff5;
+  --muted: #b9a6b6;
+  --accent: #d2a9cb;
+  --accent-text: #24121f;
+  --soft: #3a2a39;
+  --warn: #f0b062;
+  --warn-bg: #402c16;
+  --required: #f4837d;
+  --seg-active-bg: #432f41;
+  --seg-active-border: #b98ab1;
+  --seg-active-text: #e8c9e2;
+  --focus-accent: #d2a9cb;
+  --focus-ring: 0 0 0 3px rgb(210 169 203 / 0.24);
+}
 
 @media (prefers-color-scheme: light) {
   :root:not([data-theme="dark"])[data-palette="terracotta"] {
@@ -295,6 +317,28 @@
     --focus-accent: #2c6e46;
     --focus-ring: 0 0 0 3px rgb(44 110 70 / 0.22);
   }
+  :root:not([data-theme="dark"])[data-palette="heather"] {
+    --bg: #f6f1f5;
+    --panel: #faf6f9;
+    --surface: #ffffff;
+    --surface-2: #eadfe8;
+    --edge: #ddd0db;
+    --line: #d1c2cf;
+    --hover: #f0e8ee;
+    --text: #261a24;
+    --muted: #6b5668;
+    --accent: #7a4a72;
+    --accent-text: #ffffff;
+    --soft: #f0e1ed;
+    --warn: #924f0c;
+    --warn-bg: #f8ebda;
+    --required: #b8322f;
+    --seg-active-bg: #f0e1ed;
+    --seg-active-border: #a0699a;
+    --seg-active-text: #653a5e;
+    --focus-accent: #7a4a72;
+    --focus-ring: 0 0 0 3px rgb(122 74 114 / 0.22);
+  }
 }
 :root[data-theme="light"][data-palette="terracotta"] {
   --bg: #f6f2ed;
@@ -384,6 +428,28 @@
   --focus-accent: #2c6e46;
   --focus-ring: 0 0 0 3px rgb(44 110 70 / 0.22);
 }
+:root[data-theme="light"][data-palette="heather"] {
+  --bg: #f6f1f5;
+  --panel: #faf6f9;
+  --surface: #ffffff;
+  --surface-2: #eadfe8;
+  --edge: #ddd0db;
+  --line: #d1c2cf;
+  --hover: #f0e8ee;
+  --text: #261a24;
+  --muted: #6b5668;
+  --accent: #7a4a72;
+  --accent-text: #ffffff;
+  --soft: #f0e1ed;
+  --warn: #924f0c;
+  --warn-bg: #f8ebda;
+  --required: #b8322f;
+  --seg-active-bg: #f0e1ed;
+  --seg-active-border: #a0699a;
+  --seg-active-text: #653a5e;
+  --focus-accent: #7a4a72;
+  --focus-ring: 0 0 0 3px rgb(122 74 114 / 0.22);
+}
 
 * {
   box-sizing: border-box;
@@ -463,9 +529,6 @@ h1 {
 .bottom-nav-item.active {
   color: var(--accent);
   font-weight: 700;
-}
-.bottom-nav-item.active svg {
-  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--accent) 28%, transparent));
 }
 .bottom-nav-plus-wrap {
   display: grid;
@@ -880,6 +943,11 @@ details.fieldset[open] > summary {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 0.5rem;
+}
+/* Fields side by side: the labels start on one line and the inputs line up, even when one label wraps. */
+.row-2 > .field,
+.row-3 > .field {
+  grid-template-rows: 1fr auto;
 }
 .check {
   display: flex;

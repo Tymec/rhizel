@@ -75,7 +75,7 @@ export function registerMoreTools(server: McpServer, { db, config }: McpDeps): v
     {
       title: "Get species",
       description:
-        "A species' whole document: names, kind, stages, care profiles per stage, icon, seed_life_years (how long its seeds keep), and whether it is built in.",
+        "A species' whole document: names, kind, stages, care profiles per stage, icon, seed_life_years (how long its seeds keep), harvest (false: not grown for food), and whether it is built in.",
       inputSchema: { id: z.string().min(1).max(80) },
       annotations: READ,
     },
@@ -236,7 +236,7 @@ export function registerMoreTools(server: McpServer, { db, config }: McpDeps): v
     {
       title: "Update species",
       description:
-        "Replace a species' document (names, kind, stages, profiles, icon, seed_life_years), e.g. to change targets. Leaving seed_life_years out keeps it; null clears it. Send the whole document: read it with get_species first and change only what the grower asked. Built-in species become “edited” and stop following updates.",
+        "Replace a species' document (names, kind, stages, profiles, icon, seed_life_years, harvest), e.g. to change targets. Leaving seed_life_years or harvest out keeps it; null clears seed_life_years; harvest false hides the Harvest button on its plants. Send the whole document: read it with get_species first and change only what the grower asked. Built-in species become “edited” and stop following updates.",
       inputSchema: {
         id: z.string().min(1).max(80),
         names: z.object({ common: z.string().min(1).max(80), latin: z.string().max(120).optional() }),
@@ -245,6 +245,7 @@ export function registerMoreTools(server: McpServer, { db, config }: McpDeps): v
         profiles: z.record(z.string(), z.record(z.string(), z.unknown())).default({}),
         icon: z.string().optional(),
         seed_life_years: z.number().int().min(1).max(20).nullable().optional(),
+        harvest: z.boolean().optional(),
       },
       annotations: WRITE,
     },

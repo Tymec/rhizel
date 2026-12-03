@@ -4,7 +4,7 @@ import { usePackets } from "../api/packetQueries";
 import { useSpeciesList } from "../api/queries";
 import { Card, EmptyBox, GroupHeader } from "../components/kit";
 import { PacketRow } from "../components/PacketParts";
-import { errorText } from "../components/SaveForm";
+import { loadErrorText } from "../components/SaveForm";
 import { Skeleton } from "../components/Skeleton";
 import { strings } from "../strings";
 import { useWide } from "../useWide";
@@ -23,7 +23,7 @@ export function SeedsTab() {
   const wide = useWide();
   const common = (id: string) => species.data?.find((s) => s.id === id)?.names.common ?? id;
 
-  if (packets.error) return <p className="form-error">{errorText(packets.error)}</p>;
+  if (packets.error) return <p className="form-error">{loadErrorText(packets.error)}</p>;
   if (!packets.data) return <Skeleton kind="cards" rows={2} />;
   const inUse = packets.data.filter((p) => !p.used_up);
   const gone = packets.data.filter((p) => p.used_up);

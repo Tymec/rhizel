@@ -15,7 +15,7 @@ import { useToday } from "../care/careWords";
 import { currentLine, ItsPrice, type PricePick, pickBody, pickedPrice, pickOk } from "../costs/ItsPrice";
 import { DateField } from "../DateField";
 import { NumberField, num, str } from "../fields";
-import { errorText, SaveForm } from "../SaveForm";
+import { loadErrorText, SaveForm } from "../SaveForm";
 import { Skeleton } from "../Skeleton";
 
 const S = strings.gear.product;
@@ -29,7 +29,7 @@ const sizeOk = (v: Values) => (num(v.size) ?? 0) > 0 && Number.isFinite(num(v.si
 const defaultPick = (lines: UnopenedLine[]): PricePick => (lines[0] ? `line:${lines[0].line_id}` : "none");
 const oldestFirst = (lines: UnopenedLine[]) => [...lines].sort((a, b) => a.bought_on.localeCompare(b.bought_on));
 
-/** "Each use of this bottle costs its share: 40 ml of 5 l = 0,71 zł." from the last use, when there is one. */
+/** "Each use of this bottle costs its share: 40 ml of 5 L = 0,71 zł." from the last use, when there is one. */
 function EachUse({
   product,
   use,
@@ -50,7 +50,7 @@ function EachUse({
       {P.eachUse(
         containerWord(product.product_role, product.unit),
         `${n(use.amount)} ${use.unit}`,
-        `${n(size)} ${product.unit}`,
+        `${n(size)} ${strings.gear.units[product.unit]}`,
         formatMoney(Math.round(cost), currency),
       )}
     </p>
@@ -173,7 +173,7 @@ export function ContainerPriceSheet({
     return (
       <div className="stack-tight">
         <p className="form-error" role="alert">
-          {unopened.error ? errorText(unopened.error) : strings.errors.offline}
+          {unopened.error ? loadErrorText(unopened.error) : strings.errors.offline}
         </p>
         <button type="button" className="button-soft" onClick={() => void unopened.refetch()}>
           {strings.actions.tryAgain}

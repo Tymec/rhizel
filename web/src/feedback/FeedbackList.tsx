@@ -5,7 +5,7 @@ import { useFeedbackList } from "../api/feedbackQueries";
 import { Icon } from "../components/icons";
 import { EmptyBox } from "../components/kit";
 import { agoText } from "../components/nodes/nodeWords";
-import { errorText } from "../components/SaveForm";
+import { loadErrorText } from "../components/SaveForm";
 import { Skeleton } from "../components/Skeleton";
 import { useToast } from "../components/Toast";
 import { SectionPage } from "../pages/Settings";
@@ -106,7 +106,9 @@ export function FeedbackPage() {
   const body = q.isPending ? (
     <Skeleton kind="rows" rows={2} />
   ) : q.isError ? (
-    <p role="alert">{errorText(q.error)}</p>
+    <p className="form-error" role="alert">
+      {loadErrorText(q.error)}
+    </p>
   ) : shown.length === 0 ? (
     <EmptyBox icon="check" text={tab === "open" ? F.noneOpen : F.noneFixed} />
   ) : (

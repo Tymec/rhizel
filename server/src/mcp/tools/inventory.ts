@@ -197,6 +197,10 @@ export function registerInventoryTools(server: McpServer, { db, config }: McpDep
           .nullable()
           .optional()
           .describe("How many years its seeds usually keep (packets say sow soon in the last 6 months)"),
+        harvest: z
+          .boolean()
+          .optional()
+          .describe("false when it is not grown for food (a foliage plant): hides its Harvest button. Default true"),
       },
       annotations: WRITE,
     },

@@ -1,7 +1,7 @@
 import { topic } from "@rhizel/protocol";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { nodeConfig } from "../src/db/schema.js";
+import { nodeConfig, nodeEvent } from "../src/db/schema.js";
 import { handleMessage } from "../src/ingest/handle.js";
 import { SampleWriter } from "../src/ingest/writer.js";
 import { syncConfigs } from "../src/nodes/config.js";
@@ -61,6 +61,17 @@ describe("config to nodes", () => {
     const after = await h.ok("GET", `/api/nodes/${nid}`);
     expect(after.config).toMatchObject({ pending: false, reported_rev: rev });
     expect(after.events.map((e: { type: string }) => e.type)).toContain("config_applied");
+  });
+
+  it("a node's events name the sensor they came from", async () => {
+    const nid = await potNode();
+    await t.db
+      .insert(nodeEvent)
+      .values({ time: new Date(), nodeId: nid, type: "leak_detected", entityId: "leak_tray_2" });
+    const view = await h.ok("GET", `/api/nodes/${nid}`);
+    expect(view.events.find((e: { type: string }) => e.type === "leak_detected")).toMatchObject({
+      entity_id: "leak_tray_2",
+    });
   });
 
   it("two changes in one second still get a newer rev", async () => {

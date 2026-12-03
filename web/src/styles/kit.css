@@ -170,6 +170,23 @@
   color: var(--muted);
   font-size: var(--fs-sm);
 }
+/* Phones and narrow desktops: a row's name and the line under it wrap instead of being cut off (style guide §4.2).
+   Wide screens keep compact one-line rows. An Activity line wraps at every width: it is a sentence, not a name. */
+@media (max-width: 1099px) {
+  .kit-row-title.ellipsis,
+  .kit-row-sub.ellipsis,
+  .kit-row-sub > .ellipsis,
+  .shelf-row-main > .ellipsis {
+    white-space: normal;
+    overflow: visible;
+    overflow-wrap: anywhere;
+  }
+}
+.activity-row-what.ellipsis {
+  white-space: normal;
+  overflow: visible;
+  overflow-wrap: anywhere;
+}
 .kit-row-badges {
   display: flex;
   flex-wrap: wrap;
@@ -198,7 +215,8 @@
   border-radius: var(--r-md);
 }
 @media (pointer: coarse) {
-  .kit-row > .button-soft {
+  .kit-row > .button-soft,
+  .link-button {
     min-height: var(--tap);
   }
 }
@@ -349,11 +367,11 @@
   font-size: var(--fs-md);
   font-weight: 700;
   line-height: 1.2;
-  /* A custom reminder can be long: two lines, then an ellipsis. */
+  /* A custom reminder can be long: three lines, then an ellipsis. */
   display: -webkit-box;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
   overflow: hidden;
   overflow-wrap: anywhere;
 }
@@ -365,12 +383,13 @@
   color: var(--warn);
   font-weight: 600;
 }
+/* Tucked into the corner, above the label's first line, so a long label never runs under it. */
 .tile-mark {
   position: absolute;
-  top: 9px;
-  right: 9px;
-  width: 9px;
-  height: 9px;
+  top: 5px;
+  right: 6px;
+  width: 8px;
+  height: 8px;
   border-radius: 50%;
   background: var(--warn);
 }
@@ -382,6 +401,10 @@
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
+}
+/* A lone last tile spans the row instead of sitting as half a row with a hole beside it (style guide §4.4). */
+.tiles > :last-child:nth-child(odd) {
+  grid-column: 1 / -1;
 }
 
 .sheet-layer {

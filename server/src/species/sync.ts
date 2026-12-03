@@ -60,11 +60,11 @@ export async function syncBuiltinSpecies(
           counts.updated++;
         }
       }
-      const seedLife = await fillFrom(tx, files);
-      if (counts.inserted || counts.updated || seedLife)
+      const filled = await fillFrom(tx, files);
+      if (counts.inserted || counts.updated || filled)
         await record(tx, {
           action: "species.sync",
-          data: { added: counts.inserted, updated: counts.updated, ...(seedLife ? { seed_life: seedLife } : {}) },
+          data: { added: counts.inserted, updated: counts.updated, ...(filled ? { filled } : {}) },
         });
     }),
   );
@@ -72,20 +72,25 @@ export async function syncBuiltinSpecies(
 }
 
 /**
- * Add-only: gives built-in species the files' seed life when their stored document has no such key (edited before
- * seed life existed, or restored from an older backup). A cleared value (null) stays cleared. Returns rows filled.
+ * Add-only: gives built-in species the files' seed life, and "not grown for harvest", when their stored document has
+ * no such key (edited before the key existed, or restored from an older backup). A cleared value (null) stays
+ * cleared. Returns rows filled.
  */
 async function fillFrom(tx: Executor, files: BuiltinFile[]): Promise<number> {
   let filled = 0;
   for (const { data } of files) {
-    if (data.seed_life_years == null) continue;
+    const wanted: Record<string, unknown> = {};
+    if (data.seed_life_years != null) wanted.seed_life_years = data.seed_life_years;
+    if (data.harvest === false) wanted.harvest = false;
+    if (Object.keys(wanted).length === 0) continue;
     const [row] = await tx.select().from(species).where(eq(species.id, data.id));
     if (row?.source !== "builtin") continue;
     const stored = row.data as Record<string, unknown>;
-    if ("seed_life_years" in stored) continue;
+    const missing = Object.fromEntries(Object.entries(wanted).filter(([key]) => !(key in stored)));
+    if (Object.keys(missing).length === 0) continue;
     await tx
       .update(species)
-      .set({ data: { ...stored, seed_life_years: data.seed_life_years } })
+      .set({ data: { ...stored, ...missing } })
       .where(eq(species.id, data.id));
     filled++;
   }
@@ -93,6 +98,6 @@ async function fillFrom(tx: Executor, files: BuiltinFile[]): Promise<number> {
 }
 
 /** fillFrom for callers outside the sync (restore runs it after putting species back). */
-export async function fillSeedLife(tx: Executor, dir: string): Promise<number> {
+export async function fillMissingKeys(tx: Executor, dir: string): Promise<number> {
   return fillFrom(tx, await readBuiltinFiles(dir));
 }

@@ -39,10 +39,9 @@ export async function updateSpecies(db: Db, input: SpeciesInput): Promise<Specie
     if (!old) throw new NotFoundError(`No species "${input.id}"`);
     const prev = old.data as Record<string, unknown>;
     // Left out = keep (an older client or assistant that doesn't know the field); null = cleared on purpose.
-    const data =
-      !("seed_life_years" in input) && "seed_life_years" in prev
-        ? { ...input, seed_life_years: prev.seed_life_years as number | null }
-        : input;
+    const data = { ...input };
+    for (const key of ["seed_life_years", "harvest"] as const)
+      if (!(key in input) && key in prev) Object.assign(data, { [key]: prev[key] });
     const [row] = await tx
       .update(species)
       .set({ data, editedAt: new Date() })

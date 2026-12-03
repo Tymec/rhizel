@@ -122,9 +122,10 @@ export function HarvestCard({
           {values && <HarvestValues plantId={plantId} species={species} />}
         </div>
       ) : (
-        <>
+        // Phone: the chart sits in the card with its numbers, as on wide screens (never bare on the page).
+        <Card className="harvest-card">
           <HarvestBars data={data} endedAt={endedAt} />
-          <Card pad>
+          <div className="harvest-stats">
             <div className="stat-row">
               <Stat value={g(n.total)} label={strings.plant.total} />
               {n.perWeek !== null && <Stat value={g(n.perWeek)} label={strings.plant.perWeek} />}
@@ -145,8 +146,8 @@ export function HarvestCard({
               </div>
             )}
             {values && <HarvestValues plantId={plantId} species={species} />}
-          </Card>
-        </>
+          </div>
+        </Card>
       )}
     </section>
   );

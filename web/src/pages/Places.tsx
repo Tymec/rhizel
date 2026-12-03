@@ -13,7 +13,7 @@ import { Icon } from "../components/icons";
 import { EmptyBox, Panel, Segmented } from "../components/kit";
 import { LidMap, occupantsBySite } from "../components/LidMap";
 import { PlantIcon } from "../components/PlantIcon";
-import { errorText } from "../components/SaveForm";
+import { errorText, loadErrorText } from "../components/SaveForm";
 import { Sheet, SheetFooter } from "../components/Sheet";
 import { Skeleton } from "../components/Skeleton";
 import { strings } from "../strings";
@@ -232,7 +232,19 @@ export function Places() {
       <header className="page-head tab-head">
         <div className="page-head-main">
           <h1>{strings.pages.places}</h1>
-          {shelf ? <ShelfSummary /> : locations.data && <p className="muted">{summary}</p>}
+          {shelf ? (
+            <ShelfSummary />
+          ) : (
+            locations.data && (
+              <p
+                className={
+                  rooms.length + liveSystems.length + liveVessels.length + alive.length ? "muted" : "muted zero-line"
+                }
+              >
+                {summary}
+              </p>
+            )
+          )}
         </div>
         {wide ? (
           <button
@@ -270,7 +282,7 @@ export function Places() {
       {shelf && <ShelfTab />}
       {!shelf && (
         <>
-          {locations.error && <p className="form-error">{errorText(locations.error)}</p>}
+          {locations.error && <p className="form-error">{loadErrorText(locations.error)}</p>}
           {!locations.data && !locations.error && <Skeleton kind="cards" rows={3} />}
           {locations.data?.length === 0 && <EmptyBox text={strings.places.noRooms} />}
           <div className="stack stagger">

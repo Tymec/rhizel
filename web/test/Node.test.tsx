@@ -62,6 +62,22 @@ describe("node page", () => {
     expect(screen.getByText("Firmware 0.3.1 · esp32-s3-mini-1")).toBeInTheDocument();
   });
 
+  it("recent events name the sensor, and Assign sensors is not repeated at the bottom", async () => {
+    const view = {
+      ...potView,
+      has_unbound: true,
+      events: [
+        { time: "2026-11-25T14:00:00Z", type: "leak_detected", entity_id: "leak_tray_2", data: {} },
+        ...potView.events,
+      ],
+    };
+    mockApi({ [`GET /api/nodes/${potView.id}`]: view, "GET /api/settings": { timezone: "UTC" } });
+    open();
+    expect(await screen.findByText("Leak detected (leak tray 2)")).toBeInTheDocument();
+    // The notice's button and the link by "Sensors" stay; the old row in the list at the bottom is gone.
+    expect(screen.getAllByRole("button", { name: N.page.editBindings })).toHaveLength(2);
+  });
+
   it("a sensor opens its chart", async () => {
     const calls = mockApi({
       [`GET /api/nodes/${potView.id}`]: potView,

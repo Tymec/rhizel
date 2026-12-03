@@ -2,15 +2,18 @@ import type { ActivityAction, ActivityEntry, CareKind } from "@rhizel/shared";
 import { entityWords } from "@rhizel/shared";
 import { strings } from "../strings";
 import { kindLabel } from "./care/careWords";
+import { scopeWords } from "./safety/eventWords";
 
 type D = Record<string, unknown>;
 const T = strings.activity;
 const num = (v: unknown) => (typeof v === "number" ? v : Number(v));
 const SA = strings.safety.activity;
-/** A maintenance scope in words: one probe, or every T1 tray. */
-const safetyScope = (scope: unknown) =>
-  scope === "all_t1" ? SA.allT1 : scope ? entityWords(String(scope)) : strings.safety.eventTray;
-const kind = (d: D) => kindLabel(d.kind as CareKind, (d.text as string | null) ?? null);
+const safetyScope = (scope: unknown) => (scope ? scopeWords(String(scope)) : strings.safety.eventTray);
+/** The care kind in words. A reminder of the grower's own whose text wasn't kept reads "Reminder", never "Custom". */
+const kind = (d: D) =>
+  d.kind === "custom" && !d.text ? T.reminder : kindLabel(d.kind as CareKind, (d.text as string | null) ?? null);
+/** A simulator's own line names sensors by id ("safety dry leak_tray_2"): say them in words. */
+const simWords = (what: string) => what.replace(/\b[a-z]+[a-z0-9]*(?:_[a-z0-9]+)+\b/g, (id) => entityWords(id));
 const metricName: Record<string, string> = {
   ph: "pH",
   ec: "EC",
@@ -127,10 +130,10 @@ const WHAT: Record<ActivityAction, (d: D) => string> = {
   "node.password": () => "Made a new node password",
   "sim.create": () => "Added simulated node",
   "sim.remove": () => "Removed simulated node",
-  "sim.inject": (d) => `Simulated: ${String(d.what ?? "a change")}`,
+  "sim.inject": (d) => `Simulated: ${simWords(String(d.what ?? "a change"))}`,
   "wish.create": () => "Added wish",
   "wish.update": () => "Changed wish",
-  "wish.got": () => "Marked as got",
+  "wish.got": () => "Marked as owned",
   "wish.back": () => "Back on the wishlist",
   "wish.delete": () => "Removed wish",
   "equipment.create": () => "Added equipment",

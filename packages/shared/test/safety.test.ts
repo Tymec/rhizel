@@ -57,7 +57,9 @@ describe("safety helpers & schemas", () => {
       "floor sentinel detected water",
     );
     // A numbered T2 probe reads as its tier, not the node's shorthand.
-    expect(alertWords({ kind: "leak", metric: "leak_t2_1", value: null, limit: null })).toBe("T2 containment 1 is wet");
+    expect(alertWords({ kind: "leak", metric: "leak_t2_1", value: null, limit: null })).toBe(
+      "Containment tray 1 is wet",
+    );
     expect(alertWords({ kind: "maintenance_expiring", metric: "leak_tray_1", value: null, limit: null })).toContain(
       "under 5 min",
     );

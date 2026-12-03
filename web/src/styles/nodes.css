@@ -71,6 +71,11 @@
   margin-top: -6px;
   overflow-wrap: anywhere;
 }
+.node-sub > span {
+  display: inline-block;
+  max-width: 100%;
+  white-space: pre-wrap;
+}
 .node-status {
   padding: 14px 16px;
   display: grid;
@@ -718,6 +723,21 @@
   flex: none;
   cursor: pointer;
 }
+/* Phone: the notice keeps a readable line and its buttons drop under it when they don't fit beside it; they are
+   full 44 px touch targets. */
+@media (max-width: 899px) {
+  .alert-banner {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    row-gap: 8px;
+  }
+  .alert-banner-text {
+    flex: 1 1 190px;
+  }
+  .alert-banner-button {
+    min-height: var(--tap);
+  }
+}
 .alert-banner-button:focus-visible {
   outline: none;
   box-shadow: var(--focus-ring);
@@ -866,6 +886,14 @@
   min-height: 28px;
   padding: 0 4px;
   font-size: var(--fs-sm);
+}
+/* Touch: a full 44 px target that doesn't push the group label's row apart. */
+@media (pointer: coarse) {
+  .node-section-action {
+    min-height: var(--tap);
+    margin-top: -8px;
+    margin-bottom: -8px;
+  }
 }
 .node-status-pills {
   display: flex;

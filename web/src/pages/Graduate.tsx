@@ -6,7 +6,7 @@ import { useSpeciesList } from "../api/queries";
 import { useSingleFlight } from "../api/singleFlight";
 import { TextField } from "../components/fields";
 import { PageTitle, TopBar } from "../components/kit";
-import { errorText } from "../components/SaveForm";
+import { errorText, loadErrorText } from "../components/SaveForm";
 import { Sheet } from "../components/Sheet";
 import { Skeleton } from "../components/Skeleton";
 import { SpotPicker } from "../components/SpotPicker";
@@ -22,7 +22,7 @@ export function Graduate() {
   const navigate = useNavigate();
   const err = batch.error ?? species.error;
   if (!batch.data || !species.data)
-    return err ? <p className="page muted">{errorText(err)}</p> : <Skeleton kind="page" />;
+    return err ? <p className="page muted">{loadErrorText(err)}</p> : <Skeleton kind="page" />;
   const b = batch.data;
   const common = species.data.find((s) => s.id === b.species_id)?.names.common ?? strings.plants.species;
   return (

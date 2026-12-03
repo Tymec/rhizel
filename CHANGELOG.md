@@ -5,7 +5,14 @@
 - The Docker image now runs on `arm64` as well as `amd64`.
 - Changing the timezone or a node's settings no longer stalls the app for about half a second per node.
 - Tidier wording: sensors show names instead of internal ids, sentences no longer use long dashes, and alert titles say pH.
+- On a phone nothing is cut off any more: Today's tasks show the task, then where and when on a second line, and list rows wrap instead of ending in "…". The plant page's harvest chart sits in its card and "More…" spans the row.
+- A page that can't load says so in plain words; the Alerts list no longer stays on its placeholder when the server fails, and the Plants list shows a placeholder while it loads.
+- Plainer wording: Activity and a node's Recent list say what happened instead of showing internal names, a vessel's pill names its task ("Mist in 3 d"), litres are written L, and a soil pot's care is headed "Pot care".
 - Tidier screens: Latin names are upright, background glows and the harvest count-up are gone, names wrap on Spaces and Propagate, and seed batches sit as flat rows under matching group headings.
+- Activity shows a custom reminder's own words ("Done: Wipe the lid"); entries from before keep "Reminder". A node's Recent list names the sensor ("Leak detected (leak tray 2)"), and the Safety page says "Leads the safety bus", "All grow trays" and "Containment tray 1".
+- Species have a "Grown for harvest" setting (assistants can set it too). Unticked, which it is for the built-in ficus, monstera and terrarium, the plant page doesn't offer Harvest.
+- A sixth colour scheme, Heather, a muted dusty mauve with dark and light looks.
+- Layout tweaks: on a computer the plant page puts History right under Money so far, Add equipment and the photo viewer fit without scrolling, and a node page no longer repeats "Assign sensors" at the bottom; the colour scheme picker on a phone is three across (3 + 3), Today's tasks are one line each on screens 1280 px wide and up, and an empty tab no longer shows a "0 wishes · 0 ready" line.
 - A plant with harvests in fewer than 3 weeks no longer shows per week and best week, and its stage and day share one chip, and the Repotted chip is gone (History lists it).
 - Node adoption wizard: blink a node's light to locate it, assign it to a rack, assign each sensor to a system, reservoir or rack, and run an optional live sensor-trigger check (WS-VER-01b). Use "Assign sensors" on the node page to change this anytime.
 - Live calibration wizard for pH, EC and pot moisture probes with live stability feedback, calibration history, pen-check mismatch hints when a hand reading disagrees with a node, and probe/config-sync alerts.

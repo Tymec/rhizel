@@ -2,6 +2,7 @@ import { useId, useState } from "react";
 import { useSystems } from "../api/queries";
 import { useAlerts } from "../api/sensorQueries";
 import { TopBar } from "../components/kit";
+import { loadErrorText } from "../components/SaveForm";
 import { Skeleton } from "../components/Skeleton";
 import { AlertRow } from "../components/sensors/AlertRow";
 import { strings } from "../strings";
@@ -39,7 +40,14 @@ export function Alerts() {
         </div>
       </header>
       {!q.data ? (
-        <Skeleton kind="rows" rows={4} />
+        // A failed load says so; it never stays a skeleton.
+        q.error ? (
+          <p className="form-error" role="alert">
+            {loadErrorText(q.error)}
+          </p>
+        ) : (
+          <Skeleton kind="rows" rows={4} />
+        )
       ) : (
         <>
           <section className="stack-tight" aria-label={T.open(open.length)}>

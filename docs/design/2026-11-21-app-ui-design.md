@@ -135,7 +135,7 @@ There is one accent. Semantic colour (warn, danger) is never used for decoration
   - **By task:** one card per action kind (all top-ups, all nutrient changes…), each place a row.
 - **Each task row:**
   - a round check button: one tap marks it done, the row slides out, and the toast offers Undo;
-  - the text "Top up · DWC tote A", with "2 d late · about 3.5 L" underneath;
+  - the task "Top up", with "DWC tote A · 2 d late · about 3.5 L" underneath (two lines on every screen, so a long system name is never cut off);
   - tapping the text opens the logging sheet to record values with it.
 - **Empty state:** "All done for today".
 - **Tab badge:** the Today tab shows how many tasks are overdue or due today.
@@ -161,13 +161,13 @@ From top to bottom:
 3. **Care actions** (2-column tiles). Each tile shows when the action was last done.
    - The tiles depend on where the plant lives:
      - **hydro:** its system's reservoir actions (Top up, Nutrient change, Reading), labelled "Reservoir care · shared by N plants";
-     - **soil:** Water, Feed, Turn pot;
+     - **soil:** Water, Feed, Turn pot, labelled "Pot care";
      - **vessel:** the vessel's care, e.g. Mist.
-   - Plus **Harvest** once the plant is past the seedling stage (germinating, rooting and seedling hide it), and **More…**.
+   - Plus **Harvest** once the plant is past the seedling stage (germinating, rooting and seedling hide it), and **More…** (a lone last tile spans the row).
    - More opens a sheet with the rest of the care kinds (including the no-reminder ones), then the plant's own actions: Note, Photo, Health, Stage, Move, End.
 4. **Where it sits:** the system's lid map with this plant's spot ringed (§6.5). Tapping another plant opens it.
 5. **Readings** (hydro): pH, EC and water temperature against the stage targets, with an amber dot when out of range. The footer reads "Manual · measured 3 d ago" or, with a node, "Live · updated 2 min ago" plus a sparkline per metric (§7).
-6. **Harvests:**
+6. **Harvests** (the weekly bars and the numbers in one card):
    - total, plus per week and best week once harvests fall in 3 or more weeks (one harvest would read the same number three times);
    - **records:** biggest fruit, smallest, average of N;
    - a **New** badge on a record set today.
@@ -351,7 +351,7 @@ Feedback:
 
 - **Header:** "Propagate", "2 vessels · 2 seed batches · 5 young plants", and an **Add vessel** button (phone: the + square).
 - **One panel per vessel**, in room order:
-  - Header (a link to the vessel): a 44 px `--soft` tile with the vessel kind's icon (tray, jar, glass, pot, other), the name (17/800), "Living room · rockwool cubes". Plan 3 adds the vessel's care pill on the right ("Mist today" amber, "In 3 d" green).
+  - Header (a link to the vessel): a 44 px `--soft` tile with the vessel kind's icon (tray, jar, glass, pot, other), the name (17/800), "Living room · Cube tray · Rockwool". Plan 3 adds the vessel's care pill ("Mist today" amber, "Mist in 3 d" green).
   - **Each active seed batch** as an inner `--surface` card: name ("Dragon fruit seeds" = species common name, plus cultivar) and "day 34" on the right; a progress bar of sprouted ÷ sown in `--accent` on `--surface-2`; under it "7 of 12 sprouted" and "5 left to graduate".
   - **Its plants** as a row of small icon tiles (34 px) with a line of text: "3 young plants", or for a single plant "Monstera cutting · day 15". Tapping a tile opens that plant.
   - **New seed batch** as a text button at the bottom of the panel (as Add system on Places).
@@ -444,4 +444,4 @@ Direct URLs (`/plants/new`, `/batches/:id/graduate`) may remain as route fallbac
 - **Forms & required markers:** wrap form groups in `--surface` cards (styled `<fieldset>` / `.form-surface`, never raw notched browser borders), pair short inputs into 2-column `.form-grid-2` rows on `≥ 640 px`, and give `New system` a 2-column wide layout with a sticky live spot-preview card on the right. Required fields display a theme-aware red `*` via CSS `.field-req::after { content: " *"; color: var(--required); }` (never a child `<span>*</span>` inside `<label>`, preserving `getByLabelText`) paired with `aria-required="true"` on the control, instead of suffixing optional fields with `(optional)`.
 - **History:** timeline text clamps to 3 lines in the list; tapping any note opens the full untruncated text inside the entry sheet.
 - **Unified controls:** every focusable element uses `--accent` `:focus-visible` rings; every input/select/date field uses `44 px` height, `12 px` radius, and `--focus-ring`; paired mobile `.header-actions` buttons use `minmax(0, 1.35fr) minmax(0, 1fr)` with centred text and horizontal padding.
-- **Colour schemes (Settings › General):** per-device `rz-palette` (`data-palette` on `<html>`, omitted for `default`) offering five palettes with dark and light tokens: **Default** (charcoal + sage), **Terracotta** (warm charcoal + terracotta highlights), **Slate** (cool blue-slate + mint), **Moss** (deep forest green + luminous leaf), and **Espresso** (warm dark soil + fresh sage).
+- **Colour schemes (Settings › General):** per-device `rz-palette` (`data-palette` on `<html>`, omitted for `default`) offering six palettes with dark and light tokens: **Default** (charcoal + sage), **Terracotta** (warm charcoal + terracotta highlights), **Slate** (cool blue-slate + mint), **Moss** (deep forest green + luminous leaf), **Espresso** (warm dark soil + fresh sage), and **Heather** (muted violet).

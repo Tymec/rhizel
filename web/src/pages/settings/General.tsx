@@ -28,6 +28,7 @@ const SWATCHES: Record<Palette, readonly [string, string, string]> = {
   slate: ["#151f2d", "#4ade9e", "#2a3b52"],
   moss: ["#13281c", "#7ce89e", "#294c37"],
   espresso: ["#241e19", "#8ad49e", "#41372e"],
+  heather: ["#271f26", "#d2a9cb", "#46394a"],
 };
 
 /** Appearance and color scheme (this device), the home timezone, and About (version, changelog, release check). */

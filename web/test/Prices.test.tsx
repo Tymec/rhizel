@@ -471,7 +471,7 @@ describe("Its price (opened a new one)", () => {
     expect(plain(oldest.closest("label")?.textContent)).toContain("89,00 zł");
     expect(plain(oldest.closest("label")?.textContent)).toContain(C.price.unopened);
     expect(plain(screen.getByTestId("each-use").textContent)).toBe(
-      "Each use of this bottle costs its share: 40 ml of 5 l = 0,71 zł.",
+      "Each use of this bottle costs its share: 40 ml of 5 L = 0,71 zł.",
     );
     await user.click(screen.getByRole("button", { name: strings.gear.product.save }));
     await waitFor(() => expect(posted(calls)).toBeDefined());

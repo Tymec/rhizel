@@ -74,6 +74,15 @@ function setup(url = "/costs", summary: object = SUMMARY) {
 const summaryQueries = (calls: { path: string }[]) => calls.filter((c) => c.path === "/api/costs/summary").length;
 
 describe("Costs", () => {
+  it("the Not counted link names what is missing", async () => {
+    setup("/costs", {
+      ...SUMMARY,
+      not_counted: [{ equipment_id: "e3", name: "Heat mat", reason: "hours", room_id: "r1" }],
+    });
+    expect(await screen.findByText(/Not counted: Heat mat \(hours missing\)/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Add hours" })).toHaveAttribute("href", "/places/r1");
+  });
+
   it("shows the totals, kinds in amount order and purchases", async () => {
     setup();
     expect(await screen.findByText("441,76 zł")).toBeInTheDocument();

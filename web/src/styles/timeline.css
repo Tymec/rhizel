@@ -157,12 +157,13 @@
   text-decoration: none;
   font-size: var(--fs-md);
 }
+/* Touch: a full 44 px target; the negative margins keep the heading row at 28 px. */
 @media (pointer: coarse) {
   .section-h a,
   .section-h .link-button {
-    min-height: 40px;
-    margin-top: -6px;
-    margin-bottom: -6px;
+    min-height: var(--tap);
+    margin-top: -8px;
+    margin-bottom: -8px;
   }
 }
 .hero-main {
@@ -449,6 +450,12 @@ a.button-main {
   object-fit: contain;
   border-radius: var(--radius-tile);
   background: var(--surface-2);
+}
+/* In a wide dialog the photo leaves room for the caption, Save and Delete without scrolling. */
+@media (min-width: 900px) {
+  .photo-viewer-img {
+    max-height: 38vh;
+  }
 }
 .photo-open {
   display: block;

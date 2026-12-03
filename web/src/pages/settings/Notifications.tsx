@@ -2,7 +2,7 @@ import { inQuietHours, SETTINGS_DEFAULTS } from "@rhizel/shared";
 import { usePatchSettings, useSettings } from "../../api/careQueries";
 import { thisDeviceId, useNotify } from "../../api/notifyQueries";
 import { DaysField } from "../../components/MiniStepper";
-import { errorText } from "../../components/SaveForm";
+import { errorText, loadErrorText } from "../../components/SaveForm";
 import { Skeleton } from "../../components/Skeleton";
 import { Switch } from "../../components/Switch";
 import { TimeField } from "../../components/TimeField";
@@ -38,7 +38,9 @@ export function Notifications() {
           <Heartbeat hb={notify.data.heartbeat} tz={tz} />
         </>
       ) : notify.isError ? (
-        <p role="alert">{errorText(notify.error)}</p>
+        <p className="form-error" role="alert">
+          {loadErrorText(notify.error)}
+        </p>
       ) : (
         <Skeleton kind="rows" rows={3} />
       )}
@@ -55,7 +57,14 @@ function WhenCard() {
   const s = settings.data;
   const patch = (p: Parameters<typeof save.mutate>[0]) =>
     save.mutate(p, { onError: (err) => toast.show(errorText(err)) });
-  if (!s) return settings.isError ? <p role="alert">{errorText(settings.error)}</p> : <Skeleton kind="rows" rows={3} />;
+  if (!s)
+    return settings.isError ? (
+      <p className="form-error" role="alert">
+        {loadErrorText(settings.error)}
+      </p>
+    ) : (
+      <Skeleton kind="rows" rows={3} />
+    );
   const digest = s.digest_time ?? null;
   // null = off for both.
   const quiet = s.quiet_hours ?? null;
@@ -95,7 +104,7 @@ function WhenCard() {
         {quiet && (
           <div className="notify-line-ctrl">
             <span className="notify-ctrl-label" aria-hidden="true">
-              Hours
+              {T.hoursLabel}
             </span>
             <span className="notify-times">
               <TimeField
@@ -128,7 +137,7 @@ function WhenCard() {
         {late !== null && (
           <div className="notify-line-ctrl">
             <span className="notify-ctrl-label" aria-hidden="true">
-              After
+              {T.afterLabel}
             </span>
             <DaysField
               label={T.lateAfter}

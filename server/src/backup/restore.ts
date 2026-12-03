@@ -15,7 +15,7 @@ import { applyMigrations, currentMigration, dropAppSchema } from "../db/migrate.
 import * as s from "../db/schema.js";
 import { ConflictError, HttpError } from "../errors.js";
 import { rollUp } from "../ingest/rollups.js";
-import { fillSeedLife } from "../species/sync.js";
+import { fillMissingKeys } from "../species/sync.js";
 import { DATA_ENTRY, MANIFEST_ENTRY, PHOTOS_PREFIX } from "./archive.js";
 import { BACKUP_TABLES, type BackupData } from "./data.js";
 import type { BackupLock } from "./lock.js";
@@ -463,7 +463,7 @@ export async function restoreBackup(db: Db, config: Config, lock: BackupLock, fi
             });
         }
         // A backup from before seed life (or with built-ins edited back then) gets it from the built-in files.
-        await fillSeedLife(tx, config.speciesDir);
+        await fillMissingKeys(tx, config.speciesDir);
         // 5-minute averages aren't in a backup: made again from the raw values it has (the last 30 days).
         await rollUp(tx, new Date(), { lookback: "31 days" });
         const missing = await setUpAgain(tx);

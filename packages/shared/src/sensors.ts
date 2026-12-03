@@ -198,10 +198,10 @@ const ENTITY_WORDS: Record<string, string> = {
   leak_base: "base leak probe",
   level_high: "high water level",
 };
-/** A numbered T2 containment probe: "leak_t2_1" reads as "T2 containment 1", not the node's shorthand. */
+/** A numbered T2 containment probe: "leak_t2_1" reads as "Containment tray 1", not the node's shorthand. */
 const T2_LEAK = /^leak_t2_(\d+)$/;
 export const entityWords = (id: string) =>
-  ENTITY_WORDS[id] ?? (T2_LEAK.test(id) ? id.replace(T2_LEAK, "T2 containment $1") : id.replace(/[_-]/g, " "));
+  ENTITY_WORDS[id] ?? (T2_LEAK.test(id) ? id.replace(T2_LEAK, "Containment tray $1") : id.replace(/[_-]/g, " "));
 
 /** What an alert says, in a few words: "water is 26.4 °C (limit 26)", "node offline". */
 export function alertWords(a: Pick<AlertView, "kind" | "metric" | "value" | "limit">): string {

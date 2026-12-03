@@ -21,8 +21,9 @@ import { Icon } from "../components/icons";
 import { Badge, Card, EmptyState } from "../components/kit";
 import { useAlertCount } from "../components/navItems";
 import { roleWord, sensorName } from "../components/nodes/nodeWords";
-import { errorText } from "../components/SaveForm";
+import { errorText, loadErrorText } from "../components/SaveForm";
 import { Skeleton } from "../components/Skeleton";
+import { safetyEventWords } from "../components/safety/eventWords";
 import { MaintenanceSheet, type MaintenanceTarget } from "../components/safety/MaintenanceSheet";
 import { MonthlyTestSheet } from "../components/safety/MonthlyTestSheet";
 import { SafetyEmergencyBanner } from "../components/safety/SafetyEmergencyBanner";
@@ -67,16 +68,8 @@ const probeTitle = (p: SafetyProbeView) =>
 /** Which of a system's sensors a probe is; nothing when the title already says it. */
 const probeWhich = (p: SafetyProbeView) => (p.target?.type === "system" ? sensorName({ id: p.entity_id }) : null);
 
-/** A maintenance scope in words: one probe, or every T1 tray. */
-const scopeWords = (scope: string) => (scope === "all_t1" ? S.activity.allT1 : entityWords(scope));
-
-function eventLabel(e: SafetyEventView): string {
-  const line = S.events[e.type];
-  if (!line) return strings.nodes.unknownSensor(e.type);
-  if (e.type === "maintenance_on" || e.type === "maintenance_off")
-    return line(e.data.scope ? scopeWords(String(e.data.scope)) : S.eventTray);
-  return line(e.entity_id ? entityWords(e.entity_id) : e.type === "fault" ? S.eventNode : S.eventProbe);
-}
+/** A log line; an event the app has no words for reads from its own name ("some_event" → "Some event"). */
+const eventLabel = (e: SafetyEventView) => safetyEventWords(e) ?? strings.nodes.unknownSensor(e.type);
 
 /** A probe's monthly test: the dot's colour, and a badge only when it needs doing. */
 function testState(p: SafetyProbeView): { tone: Tone; label: string } {
@@ -202,7 +195,7 @@ export function Safety() {
 
       <SafetyEmergencyBanner onSafetyPage />
 
-      {safety.error && <p className="form-error">{errorText(safety.error)}</p>}
+      {safety.error && <p className="form-error">{loadErrorText(safety.error)}</p>}
       {!data && !safety.error && <Skeleton kind="rows" rows={4} />}
 
       {data?.racks.every((r) => r.nodes.length === 0) && data.unassigned_nodes.length === 0 && (
@@ -304,7 +297,7 @@ export function Safety() {
                                       )}
                                     </span>
                                     <span className="safety-row-sub">
-                                      {n.bus_role === "master" ? S.busMaster : S.busMember} · {n.id}
+                                      {n.bus_role === "master" ? S.busMaster : S.busMember}
                                       {n.liveness !== "online" && n.last_seen_at
                                         ? ` · ${S.seen(relTime(n.last_seen_at))}`
                                         : ""}

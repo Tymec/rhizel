@@ -13,7 +13,8 @@ afterEach(() => {
   localStorage.clear();
 });
 
-const today = new Date().toLocaleDateString("sv");
+// The mocked settings use UTC, so "today" must be the UTC day too; the local day can differ near midnight.
+const today = new Date().toLocaleDateString("sv", { timeZone: "UTC" });
 const task = (id: string, kind: string, due: string, state: string, over: object = {}) => ({
   id,
   kind,
@@ -85,6 +86,10 @@ describe("Today", () => {
       "Done: Reading · DWC tote A",
     ]);
     expect(within(todo).getByText("2 d late · about 3.5 L")).toBeInTheDocument();
+    // Two lines: the task, then where and when, so the system's name is never cut off beside the task.
+    const first = rows[0]!.closest(".task-row")!;
+    expect(first.querySelector(".kit-row-title")).toHaveTextContent(/^Top up$/);
+    expect(first.querySelector(".task-sub")).toHaveTextContent("DWC tote A");
     const soon = screen.getByRole("region", { name: strings.today.comingUp });
     expect(within(soon).getByText(/Nutrient change/)).toBeInTheDocument();
   });

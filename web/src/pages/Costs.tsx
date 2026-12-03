@@ -8,7 +8,7 @@ import { RangeSheet } from "../components/costs/RangeSheet";
 import { detailOf, shortDay } from "../components/costs/rangeWords";
 import { Icon } from "../components/icons";
 import { Card, EmptyBox, Segmented, TopBar } from "../components/kit";
-import { errorText } from "../components/SaveForm";
+import { loadErrorText } from "../components/SaveForm";
 import { Skeleton } from "../components/Skeleton";
 import { formatMoney } from "../money";
 import { strings } from "../strings";
@@ -110,7 +110,7 @@ export function Costs() {
         )}
       </header>
       {!wide && rangeButton}
-      {summary.error && <p className="form-error">{errorText(summary.error)}</p>}
+      {summary.error && <p className="form-error">{loadErrorText(summary.error)}</p>}
       {!s && !summary.error && <Skeleton kind="rows" rows={4} />}
       {s && (
         <>
@@ -271,7 +271,7 @@ function Electricity({ s, money, wide }: { s: Sum; money: Money; wide: boolean }
             {s.not_counted.map((n) => (
               <p key={n.equipment_id} className="costs-warn">
                 {c.notCounted(n.name, c.why[n.reason])}{" "}
-                <Link to={n.room_id ? `/places/${n.room_id}` : "/places"}>{c.addWatts}</Link>
+                <Link to={n.room_id ? `/places/${n.room_id}` : "/places"}>{c.fix[n.reason]}</Link>
               </p>
             ))}
           </div>

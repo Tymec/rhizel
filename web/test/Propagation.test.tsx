@@ -116,8 +116,8 @@ describe("Propagate", () => {
     renderAt(<Propagation />, { path: "/propagation", url: "/propagation" });
     const tray = await screen.findByRole("region", { name: "Cube tray" });
     expect(await within(tray).findByText("Mist today")).toHaveClass("badge-warn");
-    expect(await within(screen.getByRole("region", { name: "Rooting jar" })).findByText("In 3 d")).toHaveClass(
-      "badge-ok",
-    );
+    expect(
+      await within(screen.getByRole("region", { name: "Rooting jar" })).findByText("Change water in 3 d"),
+    ).toHaveClass("badge-ok");
   });
 });

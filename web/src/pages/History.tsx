@@ -20,7 +20,7 @@ import { UsageSheet, usageOf } from "../components/gear/UsageSheet";
 import { HarvestSheet } from "../components/HarvestSheet";
 import { Card, EmptyState, TopBar } from "../components/kit";
 import { PhotoViewer } from "../components/PhotoViewer";
-import { errorText } from "../components/SaveForm";
+import { errorText, loadErrorText } from "../components/SaveForm";
 import { Sheet } from "../components/Sheet";
 import { Skeleton } from "../components/Skeleton";
 import { eventText, TIMELINE_FILTERS, type TimelineFilter, TimelineList } from "../components/Timeline";
@@ -80,7 +80,7 @@ export function History() {
           </button>
         ))}
       </div>
-      {timeline.error && <p className="form-error">{errorText(timeline.error)}</p>}
+      {timeline.error && <p className="form-error">{loadErrorText(timeline.error)}</p>}
       {timeline.data && shown.length === 0 && <EmptyState title={strings.history.empty} />}
       {[...months.entries()].map(([month, events]) => (
         <div key={month} className="stack-tight">

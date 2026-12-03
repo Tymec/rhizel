@@ -17,7 +17,7 @@ import { PriceBox, priceOk, useSaveNewPrice } from "../components/costs/PriceFie
 import { DateField } from "../components/DateField";
 import { SelectField, TextArea, TextField } from "../components/fields";
 import { PageTitle, Segmented, TopBar } from "../components/kit";
-import { errorText, SaveForm } from "../components/SaveForm";
+import { errorText, loadErrorText, SaveForm } from "../components/SaveForm";
 import { Sheet } from "../components/Sheet";
 import { Skeleton } from "../components/Skeleton";
 import { SpotPicker } from "../components/SpotPicker";
@@ -109,7 +109,7 @@ function AddPlantDialog({ siteId, sub, onClose }: { siteId: string | null; sub?:
   if (list.error || !list.data) {
     return (
       <Sheet open size="wide" title={strings.plants.add} sub={sub} onClose={onClose}>
-        {list.error ? <p className="form-error">{errorText(list.error)}</p> : <Skeleton kind="rows" rows={4} />}
+        {list.error ? <p className="form-error">{loadErrorText(list.error)}</p> : <Skeleton kind="rows" rows={4} />}
       </Sheet>
     );
   }

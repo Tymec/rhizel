@@ -288,6 +288,11 @@ function assertOpen(found: Found): void {
     throw new ConflictError("That task is already done");
 }
 
+/** A custom reminder's own words, kept with its done, snooze and skip entries so Activity can show them. */
+function reminderText(src: { kind: string; text: string | null }): { text?: string } {
+  return src.kind === "custom" && src.text ? { text: src.text } : {};
+}
+
 export async function completeTask(
   db: Db | Tx,
   config: Config,
@@ -344,7 +349,7 @@ export async function completeTask(
       action: "task.done",
       ...(await scopeTarget(tx, done.scope)),
       entry: done.entry,
-      data: { kind: src.kind, task_id: id, ...done.data },
+      data: { kind: src.kind, ...reminderText(src), task_id: id, ...done.data },
     });
     // After the task.done entry, so the reading check's entries follow it in the group.
     if (src.kind === "reading") {
@@ -378,7 +383,7 @@ export async function snoozeTask(
     action: "task.snooze",
     ...(await scopeTarget(db, { type: src.scopeType as CareScope, id: src.scopeId })),
     entry: { type: "task", id },
-    data: { kind: src.kind, days, until },
+    data: { kind: src.kind, ...reminderText(src), days, until },
   });
 }
 
@@ -409,7 +414,7 @@ export async function skipTask(
     action: "task.skip",
     ...(await scopeTarget(db, { type: src.scopeType as CareScope, id: src.scopeId })),
     entry: { type: "task", id },
-    data: { kind: src.kind },
+    data: { kind: src.kind, ...reminderText(src) },
   });
 }
 
