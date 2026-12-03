@@ -11,6 +11,10 @@
 - Live calibration wizard for pH, EC and pot moisture probes with live stability feedback, calibration history, pen-check mismatch hints when a hand reading disagrees with a node, and probe/config-sync alerts.
 - Status lights and quiet hours: pick colours per alert state in Settings › Nodes, set global or per-node quiet hours (critical alerts always show), blink or test a node's light, and tune chemistry intervals and TDS factors.
 - Assistants can list node calibrations, blink or test a node's status light, assign a node's sensors (with confirmation), and change per-node intervals and status-light settings.
+- A Safety page: each rack's safety state and bus, leak alarms that repeat every 5 minutes until acknowledged, a 15-minute buzzer silence, and banners you can't dismiss during an emergency.
+- Timed maintenance mode for one tray or all of a rack's trays (up to 4 hours, with a warning before it ends), logged as care. Tray-check reminders pause while a tested leak probe covers the system.
+- A guided monthly sensor test that checks one probe at a time, keeps its history in exports and backups, and reminds you when a probe goes over 35 days untested.
+- Simulated rack nodes in Developer mode, and assistants can read the safety state and test history.
 
 ## 0.4.2 — 2026-12-01
 

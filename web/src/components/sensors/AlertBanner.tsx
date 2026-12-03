@@ -2,7 +2,7 @@ import { Link } from "react-router";
 import { useAckAlert, useAlerts } from "../../api/sensorQueries";
 import { strings } from "../../strings";
 import { Icon } from "../icons";
-import { alertLine, sinceText } from "./alertWords";
+import { alertDanger, alertLine, sinceText } from "./alertWords";
 
 /**
  * A calm banner per open alert on a system or node page (M5a design §6): urgent ones filled in the alert colour,
@@ -20,7 +20,13 @@ export function AlertBanners(p: { systemId: string } | { nodeId: string }) {
       {list.map((a) => {
         const urgent = a.severity === "critical";
         return (
-          <div key={a.id} className="alert-banner" role="status" data-urgent={urgent ? "true" : "false"}>
+          <div
+            key={a.id}
+            className="alert-banner"
+            role="status"
+            data-urgent={urgent ? "true" : "false"}
+            data-tone={alertDanger(a) ? "danger" : undefined}
+          >
             <Icon name="warn" size={18} className="alert-banner-icon" />
             <span className="alert-banner-text">
               <span className="alert-banner-title">

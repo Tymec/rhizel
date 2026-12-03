@@ -34,6 +34,7 @@ import { Plants } from "./pages/Plants";
 import { Product } from "./pages/Product";
 import { Propagation } from "./pages/Propagation";
 import { Room } from "./pages/Room";
+import { Safety } from "./pages/Safety";
 import { Settings, SettingsNavInShell, SettingsSideNav, settingsSectionFor } from "./pages/Settings";
 import { NewSpecies, SpeciesDetail } from "./pages/Species";
 import { System } from "./pages/System";
@@ -44,7 +45,17 @@ import { useWide } from "./useWide";
 
 /** Logged-in layout. A 401 anywhere redirects to /login (see App.tsx). */
 /** Tab roots don't slide; every page below them slides in from the right (UI design §5). */
-const TAB_ROOTS = new Set(["/", "/plants", "/places", "/propagation", "/costs", "/settings", "/activity"]);
+const TAB_ROOTS = new Set([
+  "/",
+  "/plants",
+  "/places",
+  "/propagation",
+  "/costs",
+  "/settings",
+  "/activity",
+  "/safety",
+  "/alerts",
+]);
 const SETTINGS_TABS = new Set([
   "/settings/general",
   "/settings/notifications",
@@ -195,6 +206,7 @@ export const router = createBrowserRouter([
       { path: "/batches/:id/graduate", element: <Graduate /> },
       { path: "/activity", element: <Activity /> },
       { path: "/alerts", element: <Alerts /> },
+      { path: "/safety", element: <Safety /> },
       { path: "/settings", element: <Settings /> },
       { path: "/settings/general", element: <Settings section="general" /> },
       { path: "/settings/notifications", element: <Settings section="notifications" /> },

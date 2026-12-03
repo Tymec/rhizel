@@ -30,6 +30,8 @@ import {
   PRODUCT_UNITS,
   READING_METRICS,
   RECOVERY_REASONS,
+  SAFETY_TEST_RESULTS,
+  type SafetyPayload,
   SERVE_TARGETS,
   SHARE_TARGETS,
   SITE_STATUSES,
@@ -737,6 +739,8 @@ export const node = pgTable(
     lightConfig: jsonb("light_config").$type<NodeLightConfig>(),
     lastMeta: jsonb("last_meta").$type<Record<string, unknown>>(),
     metaAt: ts("meta_at"),
+    safety: jsonb("safety").$type<SafetyPayload>(),
+    safetyAt: ts("safety_at"),
     conn: text("conn").notNull().default("unknown"),
     connAt: ts("conn_at"),
     nextWakeAt: ts("next_wake_at"),
@@ -817,6 +821,26 @@ export const calibration = pgTable(
     createdAt: createdAt(),
   },
   (t) => [index("calibration_node_entity_time_idx").on(t.nodeId, t.entityId, t.time)],
+);
+
+/** Monthly safety probe verification records (WS-VER-02, M5c). */
+export const safetyTest = pgTable(
+  "safety_test",
+  {
+    id: id(),
+    nodeId: text("node_id")
+      .notNull()
+      .references(() => node.id),
+    entityId: text("entity_id").notNull(),
+    time: ts("time").notNull(),
+    result: text("result").notNull(),
+    note: text("note"),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    check("safety_test_result_check", oneOf(t.result, SAFETY_TEST_RESULTS)),
+    index("safety_test_node_entity_time_idx").on(t.nodeId, t.entityId, t.time),
+  ],
 );
 
 /** Raw node values, a Timescale hypertable kept 30 days. Booleans are 1 / 0; extras (volts, mode) in `data`. */

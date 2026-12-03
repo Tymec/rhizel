@@ -39,14 +39,31 @@ async function readGlobalNodeSettings(tx: Executor): Promise<GlobalNodeSettings>
 export const wantedReportS = (n: NodeRow, last?: Record<string, unknown> | null) =>
   ((last?.intervals as { report_s?: number } | undefined)?.report_s ?? n.reportS ?? WAKE_DEFAULT_S) as number;
 
-/** What a node should run with (Protocol v0.5 config/desired). */
+/** Whether a node acts as a rack bus master and receives `rack_peers` in `config/desired` (M5c §1.1). */
+export function isRackMaster(n: Pick<NodeRow, "role" | "safety">): boolean {
+  return n.role === "rack" || n.safety?.bus_role === "master";
+}
+
+async function rackPeersFor(
+  tx: Executor,
+  n: Pick<NodeRow, "id" | "role" | "rackId" | "safety">,
+): Promise<string[] | undefined> {
+  if (!isRackMaster(n) || !n.rackId) return undefined;
+  const rows = await tx
+    .select({ id: node.id })
+    .from(node)
+    .where(and(eq(node.rackId, n.rackId), ne(node.id, n.id), ne(node.status, "removed")));
+  return rows.map((r) => r.id).sort();
+}
+
+/** What a node should run with (Protocol v0.6 config/desired). */
 function desiredFor(
   n: NodeRow,
   tz: string,
   rev: number,
   globalSettings: GlobalNodeSettings,
   entityClasses: ReadonlySet<string>,
-  opts: { reportS?: number; attentionAck?: number } = {},
+  opts: { reportS?: number; attentionAck?: number; rackPeers?: string[] } = {},
 ): ConfigDesired {
   const hasChem = entityClasses.has("ph") || entityClasses.has("ec");
   const hasTds = entityClasses.has("ec") || entityClasses.has("tds");
@@ -68,6 +85,7 @@ function desiredFor(
       colors: globalSettings.colors,
     },
     ...(n.power === "battery" && opts.attentionAck !== undefined && { attention_ack: opts.attentionAck }),
+    ...(opts.rackPeers !== undefined && { rack_peers: opts.rackPeers }),
   };
 }
 
@@ -100,12 +118,14 @@ export async function publishConfig(
   const [last] = await tx.select().from(nodeConfig).where(eq(nodeConfig.nodeId, nodeId)).for("update");
   const globalSettings = await readGlobalNodeSettings(tx);
   const classes = await liveEntityClasses(tx, nodeId);
+  const rackPeers = await rackPeersFor(tx, n);
   const now = new Date();
   const rev = Math.max(Math.floor(now.getTime() / 1000), (last?.rev ?? 0) + 1);
   const prevAck = typeof last?.desired?.attention_ack === "number" ? last.desired.attention_ack : undefined;
   const desired = desiredFor(n, tz, rev, globalSettings, classes, {
     reportS: opts.reportS ?? wantedReportS(n, last?.desired),
     attentionAck: opts.attentionAck ?? prevAck,
+    rackPeers,
   });
   const row = { rev, desired: desired as Record<string, unknown>, desiredAt: now, rejected: null };
   await tx
@@ -137,6 +157,32 @@ export async function syncConfigs(db: Executor, rt: NodesRuntime, tz: string): P
   for (const r of rows) await resendConfig(db, rt, r.id, tz);
 }
 
+/** Republishes config/desired for any rack-master nodes on the given rack IDs so `rack_peers` stays current. */
+export async function republishRackMasters(
+  tx: Executor,
+  rt: NodesRuntime,
+  rackIds: (string | null | undefined)[],
+  tz: string,
+  excludeNodeId?: string,
+): Promise<void> {
+  const unique = [...new Set(rackIds.filter((id): id is string => Boolean(id)))];
+  if (unique.length === 0) return;
+  const rows = await tx
+    .select({ id: node.id, role: node.role, safety: node.safety })
+    .from(node)
+    .where(and(inArray(node.rackId, unique), ne(node.status, "removed")));
+  for (const r of rows) {
+    if (r.id === excludeNodeId) continue;
+    if (!isRackMaster(r)) continue;
+    try {
+      // A savepoint: a failure here rolls back only this master's work, not the caller's transaction.
+      await tx.transaction(async (sp) => publishConfig(sp, rt, r.id, tz));
+    } catch {
+      /* continue updating remaining rack masters */
+    }
+  }
+}
+
 /** The stored config again, or a new one when it has none yet or its desired fields are out of date. */
 export async function resendConfig(db: Executor, rt: NodesRuntime, nodeId: string, tz: string): Promise<void> {
   const [n] = await db.select().from(node).where(eq(node.id, nodeId));
@@ -145,10 +191,12 @@ export async function resendConfig(db: Executor, rt: NodesRuntime, nodeId: strin
   if (!cfg) return publishConfig(db, rt, nodeId, tz);
   const globalSettings = await readGlobalNodeSettings(db);
   const classes = await liveEntityClasses(db, nodeId);
+  const rackPeers = await rackPeersFor(db, n);
   const prevAck = typeof cfg.desired.attention_ack === "number" ? cfg.desired.attention_ack : undefined;
   const expected = desiredFor(n, tz, cfg.rev, globalSettings, classes, {
     reportS: wantedReportS(n, cfg.desired),
     attentionAck: prevAck,
+    rackPeers,
   });
   if (!isDeepStrictEqual(cfg.desired, JSON.parse(JSON.stringify(expected)))) return publishConfig(db, rt, nodeId, tz);
   await rt.publish(topic.configDesired(nodeId), JSON.stringify(cfg.desired), { retain: true });

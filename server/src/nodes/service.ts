@@ -14,7 +14,7 @@ import { binding, entity, node, nodeConfig, rack, reservoir, system } from "../d
 import { ConflictError, HttpError, NotFoundError } from "../errors.js";
 import { makeNodePassword } from "../ingest/password.js";
 import { bindableTarget } from "./attach.js";
-import { publishConfig, resendConfig, wantedReportS } from "./config.js";
+import { isRackMaster, publishConfig, republishRackMasters, resendConfig, wantedReportS } from "./config.js";
 import type { NodesRuntime } from "./runtime.js";
 import { attachedSystems, listNodes } from "./views.js";
 
@@ -86,7 +86,7 @@ async function closeBindings(tx: Executor, id: string, now: Date) {
 }
 
 /** Removing revokes the login and ends the bindings; samples, events and bindings stay as history. */
-export async function removeNode(tx: Executor, rt: NodesRuntime, id: string): Promise<void> {
+export async function removeNode(tx: Executor, rt: NodesRuntime, id: string, tz?: string): Promise<void> {
   const r = await liveNode(tx, id);
   const now = new Date();
   await closeBindings(tx, id, now);
@@ -95,6 +95,7 @@ export async function removeNode(tx: Executor, rt: NodesRuntime, id: string): Pr
   rt.missingLogins.delete(id);
   // An empty retained message clears the config the node would otherwise get again.
   await rt.publish(topic.configDesired(id), "", { retain: true });
+  if (r.rackId && tz) await republishRackMasters(tx, rt, [r.rackId], tz, id);
   await record(tx, { action: "node.remove", target: nodeRef(r) });
 }
 
@@ -137,8 +138,11 @@ export async function updateNode(tx: Executor, rt: NodesRuntime, id: string, pat
       ...(lightChanged && { light_config: patch.light_config }),
     },
   });
-  if (rename || rewake || chemChanged || tdsChanged || lightChanged) {
+  if (rename || rewake || chemChanged || tdsChanged || lightChanged || (rackChanged && isRackMaster(r))) {
     await publishConfig(tx, rt, id, tz, { reportS: patch.report_s });
+  }
+  if (rackChanged) {
+    await republishRackMasters(tx, rt, [r.rackId, patch.rack_id], tz, id);
   }
 }
 

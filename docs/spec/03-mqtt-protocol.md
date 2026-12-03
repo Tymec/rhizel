@@ -1,6 +1,6 @@
 # Rhizel — MQTT Protocol (v1)
 
-> Status: DRAFT v0.5 (v0.3 adds battery nodes; v0.4, M2: logins, status time, battery volts, entity names, config rev, pairing; v0.5, M5b: `intervals.chem_s`, `tds_factor`, `status_light` hex colours, `quiet_hours`, `set_attention` / `test_light` / `calibrate_moisture`, `calibration_sample` events). This is **the contract** between firmware and server. Schemas live in `packages/protocol` (Zod → JSON Schema, with fixtures); this repo's CI checks the fixtures against them, and firmware CI can check its own messages with `pnpm -F @rhizel/protocol validate`.
+> Status: DRAFT v0.6 (v0.3 adds battery nodes; v0.4, M2: logins, status time, battery volts, entity names, config rev, pairing; v0.5, M5b: `intervals.chem_s`, `tds_factor`, `status_light` hex colours, `quiet_hours`, `set_attention` / `test_light` / `calibrate_moisture`, `calibration_sample` events; v0.6, M5c: `config/desired.rack_peers`, `safety.test_entity` / `safety.test_until`, typed `safety_ack` / `safety_silence` / `maintenance` / per-sensor `test_mode` commands, `sensor_tested` / `maintenance_on` / `maintenance_off` events). This is **the contract** between firmware and server. Schemas live in `packages/protocol` (Zod → JSON Schema, with fixtures); this repo's CI checks the fixtures against them, and firmware CI can check its own messages with `pnpm -F @rhizel/protocol validate`.
 
 ## 1. Conventions
 
@@ -77,14 +77,24 @@ Plain `online` / `offline` (the LWT stays the plain `offline`), or the object fo
 
 ### `safety`
 ```json
-{ "state": "TRIPPED", "since": 1794650000, "sources": ["leak_base"], "bus": "tripped", "bus_role": "member", "silenced_until": null }
+{
+  "state": "TRIPPED",
+  "since": 1794650000,
+  "sources": ["leak_base"],
+  "bus": "tripped",
+  "bus_role": "member",
+  "silenced_until": null,
+  "test_entity": null,
+  "test_until": null
+}
 ```
-`state` ∈ `ARMED | TRIPPED | SAFE_HOLD | TEST | MAINT | BUS_LOST`. In `MAINT`, the payload adds `"maintenance": [{ "scope": "leak_tray_2", "until": 1794651800, "by": "ui" }]`. A group scope (`all_t1`) is listed per tray, one entry each. `TRIPPED` takes precedence over `MAINT`: if another tray or the floor trips during maintenance, `state` is `TRIPPED` and the `maintenance` array stays present while any scope is active.
+`state` ∈ `ARMED | TRIPPED | SAFE_HOLD | TEST | MAINT | BUS_LOST`. In `MAINT`, the payload adds `"maintenance": [{ "scope": "leak_tray_2", "until": 1794651800, "by": "ui" }]`. A group scope (`all_t1`) is listed per tray, one entry each. `TRIPPED` takes precedence over `MAINT` and `TEST`: if another tray or the floor trips during maintenance, `state` is `TRIPPED` and the `maintenance` array stays present while any scope is active. In `TEST`, `test_entity` names the single probe under test and `test_until` is its Unix-second auto-expiry (`FW-SAFE-05`, max 600 s).
 
 ### `event`
 `{ "type": "leak_detected", "entity": "leak_base", "ts": …, "data": {} }`
 Types: `boot`, `leak_detected`, `leak_cleared`, `bus_tripped`, `bus_cleared`, `safety_ack`, `fault`, `fault_cleared`, `cap_reached`, `calibration_sample`, `calibration_done`, `config_applied`, `config_rejected`, `caps_pending`, `sensor_tested`, `maintenance_on`, `maintenance_off`, `ota_start`, `ota_result`.
 `calibration_sample` is emitted ~1 Hz while in calibration mode (`{ raw, val?, sigma, stable, stable_s?, temp_c? }`); the server streams it live over SSE without persisting it in `node_event`.
+`sensor_tested` (`{ result: "ok" | "fault" }` with `entity`) is emitted when a probe under `TEST` mode triggers; `maintenance_on` (`{ scope, until, by?: "ui" | "button" }`) and `maintenance_off` (`{ scope, by?: "ui" | "timer", reason?: "ended" | "expired" | "wet_on_exit" }`) report maintenance lifecycle changes.
 
 ### `job/<mover>`
 One retained topic per water mover, carrying that mover's latest job.
@@ -126,7 +136,7 @@ The rack node's config also carries `rack_peers: ["rz-unit-…", …]`. `schedul
 ### `cmd` / `cmd/result`
 `{ "req": "c0ffee01", "cmd": "calibrate_ph", "args": { "step": "capture", "buffer": 4.01 } }`
 → `{ "req": "c0ffee01", "ok": true, "data": { … } }`
-Commands: `identify` (`{ seconds?: 1..60 }`), `test_light` (`{ state?, color: "#rrggbb", seconds?: 1..30 }`), `set_attention` (`{ state: "ok"|"attention"|"warn"|"critical", color: "#rrggbb", since? }` — live mains LED state without bumping `config.rev`), `calibrate_ph` / `calibrate_ec` / `calibrate_moisture` (`step: "start" | "capture" | "commit" | "cancel"`), `calibrate_channel` (doser ml/s), `job_start`, `job_cancel`, `job_approve`, `safety_ack` (`{ "scope": "latch" }` by default, or `{ "scope": "cap", "entity": "part_a" }` to clear a hit hard cap, WS-STP-02), `safety_silence`, `test_mode`, `maintenance` (`{ "scope": "leak_tray_2" | "all_t1", "minutes": 30 }`, `minutes: 0` = end now), `reboot`, `ota` (v2).
+Commands: `identify` (`{ seconds?: 1..60 }`), `test_light` (`{ state?, color: "#rrggbb", seconds?: 1..30 }`), `set_attention` (`{ state: "ok"|"attention"|"warn"|"critical", color: "#rrggbb", since? }` — live mains LED state without bumping `config.rev`), `calibrate_ph` / `calibrate_ec` / `calibrate_moisture` (`step: "start" | "capture" | "commit" | "cancel"`), `calibrate_channel` (doser ml/s), `job_start`, `job_cancel`, `job_approve`, `safety_ack` (`{ "scope": "latch" }` by default, or `{ "scope": "cap", "entity": "part_a" }` to clear a hit hard cap, WS-STP-02; never accepts a force flag), `safety_silence` (`{ "minutes"?: 1..15 }`, default 15, WS-ALR-02), `test_mode` (`{ "action": "start", "entity": "<id>", "timeout_s"?: 30..600 }` or `{ "action": "stop" }`, per-sensor so all other probes stay armed, WS-VER-02), `maintenance` (`{ "scope": "leak_tray_2" | "all_t1", "minutes": 0..240 }`, `minutes: 0` = end now; rejects floor sentinel with `floor_never_muted`), `reboot`, `ota` (v2).
 
 ## 4. Discovery & adoption
 

@@ -50,6 +50,7 @@ export const EXPORT_TABLES = {
   entities: { table: s.entity, where: realNode(s.entity.nodeId) },
   bindings: { table: s.binding, where: realNode(s.binding.nodeId) },
   calibrations: { table: s.calibration, where: realNode(s.calibration.nodeId) },
+  safety_tests: { table: s.safetyTest, where: realNode(s.safetyTest.nodeId) },
   node_configs: { table: s.nodeConfig, where: realNode(s.nodeConfig.nodeId) },
   node_events: { table: s.nodeEvent, where: realNode(s.nodeEvent.nodeId) },
   /** Raw node values (the last 30 days) and hourly averages. JSON only. */

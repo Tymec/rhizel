@@ -15,6 +15,7 @@ import { packets } from "./packets";
 import { places } from "./places";
 import { plants } from "./plants";
 import { propagation } from "./propagation";
+import { safety } from "./safety";
 import { sensors } from "./sensors";
 import { settings } from "./settings";
 import { wishes } from "./wishes";
@@ -38,4 +39,5 @@ export const strings = {
   ...gear,
   ...costs,
   ...sensors,
+  ...safety,
 } as const;

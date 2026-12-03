@@ -24,14 +24,17 @@ import {
   type WaterRisk,
   waterRisk,
 } from "@rhizel/shared";
-import { and, desc, eq, inArray, isNull, ne } from "drizzle-orm";
+import { and, desc, eq, inArray, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
 import { changes, record } from "../activity/record.js";
 import type { Config } from "../config.js";
 import type { Db, Executor } from "../db/client.js";
 import {
+  binding,
   careRule,
+  entity,
   maintenance,
   manualReading,
+  node,
   placement,
   plant,
   plantStage,
@@ -126,10 +129,37 @@ export async function backfillTemplateRules(db: Db): Promise<void> {
 
 // ------------------------------------------------------------------------------------------ modifiers
 
-type Pause = { reason: CareModifierKind | "empty"; until: string | null };
+type Pause = { reason: CareModifierKind | "empty" | "sensor_covered"; until: string | null };
 /** A system or vessel with nothing growing in it: its reminders wait, except the water-safety tray check (WS-DET-09). */
 const EMPTY: Pause = { reason: "empty", until: null };
+/** WS-DET-09: `check_trays` steps aside while an online rack node has a verified leak probe on this system. */
+const SENSOR_COVERED: Pause = { reason: "sensor_covered", until: null };
 const pausedWhenEmpty = (kind: string) => kind !== "check_trays" && kind !== "custom";
+
+/** Systems covered by an online rack node with an open, verified leak-probe binding (WS-DET-09). */
+async function sensorCoveredSystems(tx: Executor, only?: ScopeRef): Promise<Set<string>> {
+  if (only && only.type !== "system") return new Set();
+  const rows = await tx
+    .selectDistinct({ systemId: binding.targetId })
+    .from(binding)
+    .innerJoin(entity, and(eq(entity.nodeId, binding.nodeId), eq(entity.entityId, binding.entityId)))
+    .innerJoin(node, eq(node.id, binding.nodeId))
+    .where(
+      and(
+        eq(binding.targetType, "system"),
+        only ? eq(binding.targetId, only.id) : undefined,
+        isNull(binding.validTo),
+        isNotNull(binding.verifiedAt),
+        eq(entity.class, "leak"),
+        isNull(entity.goneAt),
+        eq(node.status, "attached"),
+        isNull(node.removedAt),
+        eq(node.conn, "online"),
+        or(eq(node.role, "rack"), sql`${node.safety}->>'bus_role' = 'master'`),
+      ),
+    );
+  return new Set(rows.map((r) => r.systemId));
+}
 
 type Span = { from: Date; to: Date | null };
 /**
@@ -389,6 +419,7 @@ function careOf(
   today: string,
   mods?: ScopeMods,
   home?: Occupancy,
+  sensorCovered?: boolean,
 ): ScopeCare {
   const kinds: CareStatus[] = rules.map((r) => {
     const days = done.get(keyOf(r.kind, r.text));
@@ -404,7 +435,10 @@ function careOf(
     if (r.kind === "fertilize" && mods?.resumed && mods.resumed > anchor) anchor = mods.resumed;
     // Something new went into an empty system or vessel: its care counts from that day, not from the last time done.
     if (home?.since && home.since > anchor) anchor = home.since;
-    const paused = mods?.pause.get(r.kind) ?? (home?.empty && pausedWhenEmpty(r.kind) ? EMPTY : null);
+    const paused =
+      (r.kind === "check_trays" && sensorCovered ? SENSOR_COVERED : null) ??
+      mods?.pause.get(r.kind) ??
+      (home?.empty && pausedWhenEmpty(r.kind) ? EMPTY : null);
     let due =
       every && !paused ? dueDate({ lastDone: last, anchor, everyDays: every, snoozedUntil: r.snoozedUntil }) : null;
     // Settling in: water when the soil is dry, so watering is never shown late.
@@ -456,7 +490,8 @@ async function scopeCare(
   const done = (await doneByScope(tx, tz, scope)).get(scopeKey(scope.type, scope.id)) ?? new Map();
   const mods = (await careModifiers(tx, tz, now)).get(scopeKey(scope.type, scope.id));
   const home = scope.type === "plant" ? undefined : occupancyOf(scope, await occupancy(tx, scope), tz);
-  return careOf(scope, rules, done, tz, today, mods, home);
+  const covered = scope.type === "system" ? (await sensorCoveredSystems(tx, scope)).has(scope.id) : false;
+  return careOf(scope, rules, done, tz, today, mods, home, covered);
 }
 
 /** scopeCare for many scopes in three queries (Today, summaries). Keyed "type:id". */
@@ -471,6 +506,7 @@ export async function scopeCareAll(
   const mods = await careModifiers(tx, tz, now);
   const done = await doneByScope(tx, tz);
   const occupied = await occupancy(tx);
+  const covered = await sensorCoveredSystems(tx);
   const bySc = new Map<string, RuleRow[]>();
   for (const r of rules) {
     const k = scopeKey(r.scopeType, r.scopeId);
@@ -487,6 +523,7 @@ export async function scopeCareAll(
         today,
         mods.get(scopeKey(s.type, s.id)),
         occupancyOf(s, occupied, tz),
+        s.type === "system" && covered.has(s.id),
       ),
     ]),
   );

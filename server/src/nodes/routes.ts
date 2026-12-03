@@ -158,7 +158,8 @@ export const nodeRoutes: FastifyPluginAsyncZod = async (app) => {
   });
   app.delete("/api/nodes/:id", { schema: { params: Params } }, async (req, reply) => {
     const rt = requireRuntime(app.nodes);
-    await app.db.transaction((tx) => removeNode(tx, rt, req.params.id));
+    const tz = await timezoneFor(app.db, app.config);
+    await app.db.transaction((tx) => removeNode(tx, rt, req.params.id, tz));
     return reply.code(204).send();
   });
 };

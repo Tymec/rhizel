@@ -1,0 +1,9 @@
+{
+  "topic": "rhizel/rz-rack-a1b2c3/event",
+  "payload": {
+    "type": "sensor_tested",
+    "entity": "leak_tray_1",
+    "ts": 1794650050,
+    "data": { "result": "ok" }
+  }
+}

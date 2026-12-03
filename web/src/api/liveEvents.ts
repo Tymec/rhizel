@@ -116,6 +116,7 @@ export class LiveConnection {
         return;
       case "alert":
         this.refresh(["alerts"]);
+        this.refresh(["safety"]);
         for (const id of e.system_ids) this.refresh(["systems", "one", id, "timeline"]);
         return;
       case "task":
@@ -124,6 +125,12 @@ export class LiveConnection {
         return;
       case "node":
         this.refresh(["nodes"]);
+        this.refresh(["safety"]);
+        return;
+      case "safety":
+        this.refresh(["safety"]);
+        this.refresh(["nodes"]);
+        this.refresh(["alerts"]);
         return;
     }
   }

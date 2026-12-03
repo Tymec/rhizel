@@ -9,6 +9,17 @@ export const alertLine = (a: AlertView) => {
   return w.startsWith("pH") ? w : w.charAt(0).toUpperCase() + w.slice(1);
 };
 
+/** Live leaks and safety-bus trips show in the danger colour; every other alert keeps the warning one (guide §8.2). */
+const DANGER_KINDS: ReadonlySet<string> = new Set([
+  "leak",
+  "floor_leak",
+  "bus_tripped",
+  "safe_hold",
+  "bus_disagreement",
+]);
+export const alertDanger = (a: Pick<AlertView, "kind" | "severity" | "closed_at">) =>
+  a.severity === "critical" && a.closed_at === null && DANGER_KINDS.has(a.kind);
+
 const clock = (iso: string) =>
   new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit" }).format(new Date(iso));
 const day = (iso: string) => new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" }).format(new Date(iso));

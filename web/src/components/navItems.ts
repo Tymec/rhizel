@@ -1,5 +1,7 @@
+import type { SafetyBadgeLevel } from "@rhizel/shared";
 import { useTasks } from "../api/careQueries";
 import { useMe } from "../api/queries";
+import { useSafety } from "../api/safetyQueries";
 import { useUnseenAlerts } from "../api/sensorQueries";
 import { strings } from "../strings";
 import type { IconName } from "./icons";
@@ -8,6 +10,7 @@ import type { IconName } from "./icons";
 export const NAV_ITEMS: { to: string; label: string; icon: IconName; end: boolean; phone?: boolean }[] = [
   { to: "/", label: strings.nav.today, icon: "today", end: true },
   { to: "/alerts", label: strings.alerts.nav, icon: "bell", end: false, phone: false },
+  { to: "/safety", label: strings.safety.nav, icon: "shield", end: false, phone: false },
   { to: "/plants", label: strings.nav.plants, icon: "plants", end: false },
   { to: "/places", label: strings.nav.places, icon: "places", end: false },
   { to: "/propagation", label: strings.nav.propagation, icon: "propagate", end: false },
@@ -26,4 +29,10 @@ export function useDueCount(): number {
 export function useAlertCount(): number {
   const me = useMe();
   return useUnseenAlerts(me.isSuccess).data?.length ?? 0;
+}
+
+/** Safety badge level for desktop SideNav and phone header shield button (M5c). */
+export function useSafetyBadge(): SafetyBadgeLevel {
+  const me = useMe();
+  return useSafety(me.isSuccess).data?.summary.badge ?? "ok";
 }

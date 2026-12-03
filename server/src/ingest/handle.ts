@@ -3,10 +3,14 @@ import {
   type CmdResult,
   ConfigRejectedDataSchema,
   type EntityState,
+  MaintenanceOffDataSchema,
+  MaintenanceOnDataSchema,
   type Meta,
   type NodeTopic,
   parsePayload,
   parseTopic,
+  type SafetyPayload,
+  SensorTestedDataSchema,
   type Status,
 } from "@rhizel/protocol";
 import { eq } from "drizzle-orm";
@@ -15,6 +19,7 @@ import { node, nodeConfig, nodeEvent } from "../db/schema.js";
 import type { EventBus } from "../events/bus.js";
 import { applyMeta } from "../nodes/meta.js";
 import type { RpcRunner } from "../nodes/rpc.js";
+import { logSafetyMaintenanceCare } from "../safety/careLog.js";
 import { type IngestLog, recordBad } from "./bad.js";
 import type { SampleWriter } from "./writer.js";
 
@@ -65,7 +70,9 @@ export async function handleMessage(ctx: IngestContext, topic: string, payload: 
     case "status":
       return onStatus(ctx, n, parsed.value as Status, retained, now);
     case "state":
-      return onState(ctx, n.id, t.entity!, parsed.value as EntityState, now, retained);
+      return onState(ctx, n, t.entity!, parsed.value as EntityState, now, retained);
+    case "safety":
+      return onSafety(ctx, n, parsed.value as SafetyPayload, now);
     case "event":
       return onEvent(ctx, n.id, parsed.value as { type: string; entity?: string; ts?: number; data?: object }, now);
     case "config_reported":
@@ -74,7 +81,7 @@ export async function handleMessage(ctx: IngestContext, topic: string, payload: 
       ctx.rpc?.onResult(n.id, parsed.value as CmdResult);
       return;
     default:
-      // safety, job: validated; handled in M5c+.
+      // job: validated; handled in M7+.
       return;
   }
 }
@@ -145,7 +152,7 @@ async function onStatus(ctx: IngestContext, n: NodeRow, s: Status, retained: boo
   if (s.state === "offline" && (prev === "online" || prev === "asleep")) await event(ctx, n.id, "went_offline", now);
 }
 
-function onState(ctx: IngestContext, nodeId: string, entityId: string, s: EntityState, now: Date, retained: boolean) {
+function onState(ctx: IngestContext, n: NodeRow, entityId: string, s: EntityState, now: Date, retained: boolean) {
   const { val, q, ts, volts, mode, until } = s;
   // A retained reading replayed at connect is old news: it keeps its own time, or it's dropped (never "now").
   const at = nodeClock(ts, now);
@@ -157,11 +164,38 @@ function onState(ctx: IngestContext, nodeId: string, entityId: string, s: Entity
   };
   ctx.writer.add({
     time: at ?? now,
-    nodeId,
+    nodeId: n.id,
     entityId,
     value: typeof val === "boolean" ? (val ? 1 : 0) : val,
     quality: q ?? "ok",
     data: Object.keys(data).length ? data : null,
+  });
+  // Live monthly-test dip confirmation if a wet state arrives while in TEST mode for this probe (M5c §3.1).
+  if (
+    !retained &&
+    n.safety?.state === "TEST" &&
+    n.safety.test_entity === entityId &&
+    (val === true || val === 1 || q === "fault")
+  ) {
+    ctx.bus?.emit({
+      type: "live",
+      event: {
+        type: "sensor_test_trigger",
+        node_id: n.id,
+        entity_id: entityId,
+        result: q === "fault" ? "fault" : "ok",
+        t: (at ?? now).getTime(),
+      },
+    });
+  }
+}
+
+async function onSafety(ctx: IngestContext, n: NodeRow, s: SafetyPayload, now: Date) {
+  await ctx.db.update(node).set({ safety: s, safetyAt: now }).where(eq(node.id, n.id));
+  ctx.bus?.emit({ type: "safety", nodeId: n.id, rackId: n.rackId ?? null, safety: s, at: now });
+  ctx.bus?.emit({
+    type: "live",
+    event: { type: "safety", node_id: n.id, rack_id: n.rackId ?? null, state: s.state },
   });
 }
 
@@ -196,8 +230,46 @@ async function onEvent(
     }
     return;
   }
-  await event(ctx, nodeId, e.type, nodeTime(e.ts, now), e.data, e.entity);
-  if (e.type === "config_rejected") {
+  const evTime = nodeTime(e.ts, now);
+  await event(ctx, nodeId, e.type, evTime, e.data, e.entity);
+  if (e.type === "sensor_tested" && e.entity) {
+    const parsed = SensorTestedDataSchema.safeParse(e.data);
+    ctx.bus?.emit({
+      type: "live",
+      event: {
+        type: "sensor_test_trigger",
+        node_id: nodeId,
+        entity_id: e.entity,
+        result: parsed.success ? parsed.data.result : "ok",
+        t: evTime.getTime(),
+      },
+    });
+  } else if (e.type === "maintenance_on") {
+    const parsed = MaintenanceOnDataSchema.safeParse(e.data);
+    if (parsed.success) {
+      const minutes = Math.max(1, Math.round((parsed.data.until * 1000 - evTime.getTime()) / 60_000));
+      await logSafetyMaintenanceCare(ctx.db, {
+        nodeId,
+        scope: parsed.data.scope,
+        action: "on",
+        minutes,
+        by: parsed.data.by ?? null,
+        at: evTime,
+      });
+    }
+  } else if (e.type === "maintenance_off") {
+    const parsed = MaintenanceOffDataSchema.safeParse(e.data);
+    if (parsed.success) {
+      await logSafetyMaintenanceCare(ctx.db, {
+        nodeId,
+        scope: parsed.data.scope,
+        action: "off",
+        by: parsed.data.by ?? null,
+        reason: parsed.data.reason ?? null,
+        at: evTime,
+      });
+    }
+  } else if (e.type === "config_rejected") {
     const parsed = ConfigRejectedDataSchema.safeParse(e.data);
     await ctx.db
       .update(nodeConfig)

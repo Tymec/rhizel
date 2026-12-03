@@ -34,6 +34,10 @@
   cursor: pointer;
   text-decoration: none;
 }
+.button-outline:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
 .button-outline svg {
   color: var(--accent);
 }

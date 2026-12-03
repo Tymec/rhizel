@@ -17,6 +17,7 @@ import { registerNodeTools } from "./tools/nodes.js";
 import { registerPacketTools } from "./tools/packets.js";
 import { registerPhotoTools } from "./tools/photos.js";
 import { registerReadTools } from "./tools/read.js";
+import { registerSafetyTools } from "./tools/safety.js";
 import { registerSensorTools } from "./tools/sensors.js";
 import { registerWishTools } from "./tools/wishes.js";
 import { registerWriteTools } from "./tools/write.js";
@@ -62,6 +63,7 @@ export function createMcpServer(deps: McpDeps): McpServer {
   registerCostsTools(server, deps);
   registerPhotoTools(server, deps);
   registerSensorTools(server, deps);
+  registerSafetyTools(server, deps);
   registerResources(server, deps);
   registerPrompts(server);
   return server;

@@ -41,7 +41,10 @@ export const nodes = {
       `${name} has no login on the broker. Make a new password on its page and enter it on the node.`,
     attachLink: "Set up",
     simulated: "Simulated",
-    role: { unit: "Unit node", pot: "Pot node" } as Record<string, string>,
+    role: { unit: "Unit node", pot: "Pot node", rack: "Rack node", circulator: "Circulator node" } as Record<
+      string,
+      string
+    >,
     live: {
       online: "online",
       asleep: (next: string | null) => (next ? `asleep · next wake ${next}` : "asleep"),
@@ -137,10 +140,12 @@ export const nodes = {
       battery: "Battery",
     } as Record<string, string>,
     levelWords: (above: boolean) => (above ? "Water above" : "Water below"),
+    leakWords: (wet: boolean) => (wet ? "Wet" : "Dry"),
     card: {
       levelLow: (above: boolean) => (above ? "Water above low mark" : "Water below low mark"),
       levelCritical: (above: boolean) => (above ? "Above critical mark" : "Below critical mark"),
       onOff: (name: string, on: boolean) => `${name}: ${on ? "on" : "off"}`,
+      leak: (name: string, wet: boolean) => `${name}: ${wet ? "wet" : "dry"}`,
       battery: (pct: number) => `battery ${pct} %`,
       fromNode: (when: string) => `node · ${when}`,
       fromYou: (when: string) => `you · ${when}`,

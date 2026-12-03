@@ -6,6 +6,10 @@ import { kindLabel } from "./care/careWords";
 type D = Record<string, unknown>;
 const T = strings.activity;
 const num = (v: unknown) => (typeof v === "number" ? v : Number(v));
+const SA = strings.safety.activity;
+/** A maintenance scope in words: one probe, or every T1 tray. */
+const safetyScope = (scope: unknown) =>
+  scope === "all_t1" ? SA.allT1 : scope ? entityWords(String(scope)) : strings.safety.eventTray;
 const kind = (d: D) => kindLabel(d.kind as CareKind, (d.text as string | null) ?? null);
 const metricName: Record<string, string> = {
   ph: "pH",
@@ -156,6 +160,14 @@ const WHAT: Record<ActivityAction, (d: D) => string> = {
   "node.calibrate": (d) => T.calibrated(d.entity_id ? entityWords(String(d.entity_id)) : T.probe),
   "node.identify": () => "Blinked node light",
   "node.test_light": () => "Tested node status light",
+  "safety.ack": () => SA.ack,
+  "safety.silence": (d) => SA.silence(num(d.minutes) || 15),
+  "safety.maintenance": (d) =>
+    num(d.minutes) === 0 ? SA.maintEnd(safetyScope(d.scope)) : SA.maintStart(safetyScope(d.scope), num(d.minutes)),
+  "safety.test_mode": (d) =>
+    d.action === "stop" ? SA.testStop : SA.testStart(d.entity ? entityWords(String(d.entity)) : T.probe),
+  "safety.test_record": (d) =>
+    SA.testRecord(String(d.result ?? "passed"), d.entity_id ? entityWords(String(d.entity_id)) : T.probe),
 };
 
 export const entryWhat = (e: ActivityEntry): string => (WHAT[e.action] ?? (() => e.action))(e.data);

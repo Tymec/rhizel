@@ -169,6 +169,13 @@
       "when": 1796215967578,
       "tag": "0023_m5b_nodes",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1796234793811,
+      "tag": "0024_m5c_safety",
+      "breakpoints": true
     }
   ]
 }

@@ -15,7 +15,7 @@ import { useLocations, usePlants, useSpeciesIcons, useSpeciesList, useVessels } 
 import { useSingleFlight } from "../api/singleFlight";
 import { useWishes } from "../api/wishQueries";
 import { BatchSheet } from "../components/BatchParts";
-import { PhoneSettingsLink } from "../components/BottomNav";
+import { PhoneSafetyLink, PhoneSettingsLink } from "../components/BottomNav";
 import { kindLabel, useDaysSince, useToday } from "../components/care/careWords";
 import { SelectField, TextField } from "../components/fields";
 import { Icon, type IconName } from "../components/icons";
@@ -124,7 +124,7 @@ export function Propagation() {
 
   return (
     <section className="page page-propagate stack">
-      <header className="page-head">
+      <header className="page-head tab-head">
         <div className="page-head-main">
           <h1>{strings.pages.propagation}</h1>
           {wishlist
@@ -169,6 +169,7 @@ export function Propagation() {
             >
               <Icon name="plus" size={20} />
             </button>
+            <PhoneSafetyLink />
             <PhoneSettingsLink />
           </div>
         )}

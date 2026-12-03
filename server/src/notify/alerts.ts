@@ -6,6 +6,7 @@ import {
   CARE_KIND_WORDS,
   type CareKind,
   inQuietHours,
+  isLeakClassAlert,
   localClock,
   type Message,
   type Settings,
@@ -20,6 +21,12 @@ import { dispatch } from "./dispatch.js";
 
 /** Urgent alerts come back every 30 min until someone says "Got it" (design §3). */
 const URGENT_REPEAT_MS = 30 * 60_000;
+/** Leak-class safety criticals repeat every 5 min until acknowledged (WS-ALR-01). */
+const LEAK_REPEAT_MS = 5 * 60_000;
+const repeatMsFor = (a: Pick<AlertRow, "kind" | "severity">) =>
+  isLeakClassAlert({ kind: a.kind as AlertKind, severity: a.severity as AlertSeverity })
+    ? LEAK_REPEAT_MS
+    : URGENT_REPEAT_MS;
 /** A sensor task held by quiet hours is still worth sending the next morning only if it's this fresh. */
 const TASK_FRESH_MS = 24 * 3600_000;
 /** A send that reached no destination is tried again this often; Warnings and Node health give up after an hour. */
@@ -69,7 +76,7 @@ export async function notifyAlert(
   else if (urgent)
     await db
       .update(alert)
-      .set({ notifiedAt: new Date(now.getTime() - URGENT_REPEAT_MS + RETRY_MS) })
+      .set({ notifiedAt: new Date(now.getTime() - repeatMsFor(a) + RETRY_MS) })
       .where(eq(alert.id, a.id));
   else await db.update(alert).set({ heldAt: now }).where(eq(alert.id, a.id));
 }
@@ -128,19 +135,17 @@ export async function sweepNotifications(db: Executor, config: Config, now: Date
         isNull(alert.ackedAt),
         eq(alert.severity, "critical"),
         isNotNull(alert.notifiedAt),
-        lte(alert.notifiedAt, new Date(now.getTime() - URGENT_REPEAT_MS)),
+        lte(alert.notifiedAt, new Date(now.getTime() - LEAK_REPEAT_MS)),
       ),
     );
   for (const a of due) {
     if (!mayNotify(s, a.test)) continue;
+    const interval = repeatMsFor(a);
+    if (now.getTime() - a.notifiedAt!.getTime() < interval) continue;
     const ok = await send(db, config, a);
     await db
       .update(alert)
-      .set(
-        ok
-          ? { notifiedAt: now, urgentSent: true }
-          : { notifiedAt: new Date(now.getTime() - URGENT_REPEAT_MS + RETRY_MS) },
-      )
+      .set(ok ? { notifiedAt: now, urgentSent: true } : { notifiedAt: new Date(now.getTime() - interval + RETRY_MS) })
       .where(eq(alert.id, a.id));
   }
   if (quietNow(s, now)) return;

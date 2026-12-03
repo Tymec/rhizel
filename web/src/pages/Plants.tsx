@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Link } from "react-router";
 import { useCareSummary } from "../api/careQueries";
 import { useLocations, usePlants, useSpeciesIcons, useSystems } from "../api/queries";
-import { PhoneSettingsLink } from "../components/BottomNav";
+import { PhoneSafetyLink, PhoneSettingsLink } from "../components/BottomNav";
 import { shortDay, useDaysSince } from "../components/care/careWords";
 import { Icon } from "../components/icons";
 import { Badge, Card, EmptyBox, GroupHeader, Row } from "../components/kit";
@@ -76,7 +76,7 @@ export function Plants() {
 
   return (
     <section className="page page-plants stack">
-      <header className="page-head">
+      <header className="page-head tab-head">
         <div className="page-head-main">
           <h1>{strings.pages.plants}</h1>
           {plants.data && <p className="muted">{strings.plants.growing(alive.length)}</p>}
@@ -105,6 +105,7 @@ export function Plants() {
               >
                 <Icon name="plus" size={20} />
               </button>
+              <PhoneSafetyLink />
               <PhoneSettingsLink />
             </>
           )}

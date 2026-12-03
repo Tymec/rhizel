@@ -3,7 +3,7 @@ import { type CSSProperties, useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { useSettings, useTaskAction, useTasks, useUndoCare } from "../api/careQueries";
 import { useUnseenAlerts } from "../api/sensorQueries";
-import { PhoneSettingsLink } from "../components/BottomNav";
+import { PhoneSafetyLink, PhoneSettingsLink } from "../components/BottomNav";
 import { CareSheet } from "../components/care/CareSheet";
 import { CARE_ICON, isOneTap, kindLabel } from "../components/care/careWords";
 import { SpentCard } from "../components/costs/SpentCard";
@@ -15,6 +15,7 @@ import { RestoreHint } from "../components/RestoreHint";
 import { errorText } from "../components/SaveForm";
 import { Sheet } from "../components/Sheet";
 import { Skeleton } from "../components/Skeleton";
+import { SafetyEmergencyBanner } from "../components/safety/SafetyEmergencyBanner";
 import { AlertRow } from "../components/sensors/AlertRow";
 import { useToast } from "../components/Toast";
 import { isQueued } from "../offline/queue";
@@ -87,7 +88,7 @@ export function Today() {
 
   return (
     <section className="page stack">
-      <header className="page-head today-head">
+      <header className="page-head today-head tab-head">
         <div className="page-head-main">
           <h1>{strings.pages.today}</h1>
           <p className="muted">{date}</p>
@@ -96,6 +97,7 @@ export function Today() {
           groupControl
         ) : (
           <div className="today-head-actions">
+            <PhoneSafetyLink />
             <BellLink />
             <Link to="/activity" className="pill-link">
               <Icon name="history" size={16} />
@@ -105,6 +107,7 @@ export function Today() {
           </div>
         )}
       </header>
+      <SafetyEmergencyBanner />
       <RestoreHint />
       <NeedsALook />
       {!wide && groupControl}

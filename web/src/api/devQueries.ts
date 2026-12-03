@@ -25,6 +25,7 @@ function useSimMutation<A>(fn: (a: A) => Promise<unknown>) {
       onSettled: () => {
         void qc.invalidateQueries({ queryKey: ["sims"] });
         void qc.invalidateQueries({ queryKey: ["nodes"] });
+        void qc.invalidateQueries({ queryKey: ["safety"] });
       },
     }),
   );

@@ -1,6 +1,6 @@
 import { topic } from "@rhizel/protocol";
-import { type CalibrationPointView, CHEM_DEFAULT_S, WAKE_DEFAULT_S } from "@rhizel/shared";
-import { and, eq, sql } from "drizzle-orm";
+import { type CalibrationPointView, CHEM_DEFAULT_S, isFloorSentinel, isT2Probe, WAKE_DEFAULT_S } from "@rhizel/shared";
+import { and, eq, ne, sql } from "drizzle-orm";
 import type { MqttClient } from "mqtt";
 import { type CareLogged, careListeners } from "../care/events.js";
 import type { Db } from "../db/client.js";
@@ -8,7 +8,17 @@ import { node } from "../db/schema.js";
 import type { IngestLog } from "../ingest/bad.js";
 import { connectMqtt } from "../ingest/mqtt.js";
 import type { NodesRuntime } from "../nodes/runtime.js";
-import { onCare, readings, type SimReading, type SimState, simMeta, step } from "./models.js";
+import {
+  initialSafetyState,
+  onCare,
+  readings,
+  type SimReading,
+  type SimSafetyState,
+  type SimState,
+  safetyPayloadOf,
+  simMeta,
+  step,
+} from "./models.js";
 
 type CalSession = {
   cmd: "calibrate_ph" | "calibrate_ec" | "calibrate_moisture";
@@ -27,9 +37,28 @@ type Running = {
   lastStep: number;
   /** `ts`: the reading's own timestamp (whole seconds); the next one for that entity must be later. */
   lastSent: Record<string, { at: number; val: number | boolean; ts: number }>;
+  lastSafetyJson: string | null;
   lastSaved: number;
+  /** This node's queue: everything that reads or changes `state` or publishes runs here, one at a time. */
   busy: Promise<void>;
+  /**
+   * A bus change its peers on the rack still have to see. It's set inside this node's queue and handed to the peers
+   * only after the job has left it (`serial`): a job never waits on another node's queue, which is what locked two
+   * peers up when each one's tick waited on the other's.
+   */
+  peerSync: { memberNewlyTripped: boolean } | null;
+  /** The member's 5 s bus-recovery re-check (WS-BUS-05); one at a time. */
+  busTimer: NodeJS.Timeout | null;
 };
+
+export type SimSafetyTrigger =
+  | { action: "wet"; entity: string }
+  | { action: "dry"; entity: string }
+  | { action: "fault"; entity: string }
+  | { action: "safe_hold"; enabled: boolean }
+  | { action: "bus_disagree"; enabled: boolean }
+  | { action: "button_maint" }
+  | { action: "expire_maint" };
 
 const RAW_PATTERN =
   /^(status|meta|event|safety|config\/reported|cmd\/result|e\/[a-z0-9_]{1,32}\/state|job\/[a-z0-9_]{1,32})$/;
@@ -85,12 +114,18 @@ export class SimRunner {
       cal: null,
       lastStep: Date.now(),
       lastSent: {},
+      lastSafetyJson: null,
       lastSaved: Date.now(),
       busy: Promise.resolve(),
+      peerSync: null,
+      busTimer: null,
     };
+    if ((sim.state.kind === "rack" || sim.state.kind === "bus_member") && !sim.state.safety) {
+      sim.state = { ...sim.state, safety: initialSafetyState(sim.state.kind, new Date()) };
+    }
     this.sims.set(id, sim);
-    if (sim.state.kind === "unit") await this.serial(sim, () => this.unitConnect(sim));
-    else await this.serial(sim, () => this.potWake(sim));
+    if (sim.state.kind === "pot") await this.serial(sim, () => this.potWake(sim));
+    else await this.serial(sim, () => this.unitConnect(sim));
   }
 
   async stop(id: string): Promise<void> {
@@ -98,6 +133,7 @@ export class SimRunner {
     if (!sim) return;
     this.sims.delete(id);
     if (sim.timer) clearTimeout(sim.timer);
+    if (sim.busTimer) clearTimeout(sim.busTimer);
     if (sim.cal) {
       clearInterval(sim.cal.timer);
       sim.cal = null;
@@ -154,7 +190,7 @@ export class SimRunner {
     if (!state) return;
     const client = await this.connectAs(id, false);
     try {
-      const topics = [topic.meta(id), topic.status(id), topic.configReported(id)];
+      const topics = [topic.meta(id), topic.status(id), topic.configReported(id), topic.safety(id)];
       for (const e of simMeta(id, state).entities) topics.push(topic.state(id, e.id));
       for (const tp of topics) await client.publishAsync(tp, "", { qos: 1, retain: true });
     } finally {
@@ -187,6 +223,66 @@ export class SimRunner {
     return flipped;
   }
 
+  /** Triggers a simulated safety scenario on a rack or bus_member node (M5c §3.4). */
+  async triggerSafety(id: string, trig: SimSafetyTrigger): Promise<SimState> {
+    const sim = this.sims.get(id);
+    if (!sim) throw new Error("Simulated node is not running");
+    const nowMs = Date.now();
+    const nowSec = Math.floor(nowMs / 1000);
+    const forever = nowMs + 30 * 86_400_000;
+
+    await this.serial(sim, async () => {
+      this.advance(sim);
+      const st = sim.state;
+      if (!st.safety) return;
+      const sf = structuredClone(st.safety);
+      const overrides = { ...st.overrides };
+
+      if (trig.action === "wet") {
+        // In TEST mode for this specific probe: brief 2 s dip emitting sensor_tested without latching.
+        if (sf.state === "TEST" && sf.test_entity === trig.entity && sf.test_until && sf.test_until * 1000 > nowMs) {
+          overrides[trig.entity] = { value: true, quality: "test", until: nowMs + 2_000 };
+          sim.state = { ...st, overrides, safety: sf };
+          if (sim.client?.connected) {
+            await this.publishReadings(sim, readings(sim.state, new Date(nowMs)), sim.client);
+            await this.emitEvent(sim, "sensor_tested", { result: "ok" }, trig.entity);
+          }
+          await this.save(sim);
+          return;
+        }
+        overrides[trig.entity] = { value: true, quality: "ok", until: forever };
+      } else if (trig.action === "dry") {
+        delete overrides[trig.entity];
+      } else if (trig.action === "fault") {
+        overrides[trig.entity] = { value: false, quality: "fault", until: forever };
+      } else if (trig.action === "safe_hold") {
+        sf.safe_hold = trig.enabled;
+        if (!trig.enabled && sf.state === "SAFE_HOLD") sf.since = nowSec;
+      } else if (trig.action === "bus_disagree") {
+        sf.bus_disagree = trig.enabled;
+      } else if (trig.action === "button_maint") {
+        const until = nowSec + 30 * 60;
+        const t1Scopes = simMeta(sim.id, st)
+          .entities.filter((e) => e.class === "leak" && !isFloorSentinel(e) && !isT2Probe(e))
+          .map((e) => e.id);
+        for (const sc of t1Scopes) {
+          sf.maintenance = [...sf.maintenance.filter((m) => m.scope !== sc), { scope: sc, until, by: "button" }];
+          await this.emitEvent(sim, "maintenance_on", { scope: sc, until, by: "button" });
+        }
+      } else if (trig.action === "expire_maint") {
+        sf.maintenance = sf.maintenance.map((m) => ({ ...m, until: nowSec - 1 }));
+      }
+
+      sim.state = { ...st, overrides, safety: sf };
+      await this.evaluateAndPublishSafety(sim, nowMs, { syncPeers: true });
+      if (sim.client?.connected) {
+        await this.publishReadings(sim, readings(sim.state, new Date(nowMs)), sim.client);
+      }
+      await this.save(sim);
+    });
+    return sim.state;
+  }
+
   // ------------------------------------------------------------------------------------------------ internals
 
   /** A connect that fails (the broker restarting) is tried again in 30 s instead of stopping the node for good. */
@@ -209,10 +305,24 @@ export class SimRunner {
     return (err: Error) => this.log.warn({ err: String(err), node: id }, "simulated node's connection");
   }
 
+  /**
+   * Runs `fn` on the node's queue. A job never awaits another node's queue from inside its own: two nodes doing that
+   * at once wait on each other forever. A bus change the job left for its rack peers goes out once the job is done and
+   * this node's queue is free again; the returned promise settles after the peers have seen it.
+   */
   private serial(sim: Running, fn: () => Promise<void>): Promise<void> {
     const next = sim.busy.then(fn, fn).catch((err) => this.log.warn({ err: String(err), node: sim.id }, "sim failed"));
     sim.busy = next;
-    return next;
+    return next.then(() => this.flushPeerSync(sim));
+  }
+
+  private async flushPeerSync(sim: Running): Promise<void> {
+    const req = sim.peerSync;
+    if (!req) return;
+    sim.peerSync = null;
+    await this.syncRackPeers(sim, req).catch((err) =>
+      this.log.warn({ err: String(err), node: sim.id }, "syncing rack peers failed"),
+    );
   }
 
   private advance(sim: Running) {
@@ -262,7 +372,227 @@ export class SimRunner {
     if (sim.state.kind === "pot") return this.potWake(sim);
     if (sim.state.offline_until && sim.state.offline_until > Date.now()) return this.unitDrop(sim);
     if (!sim.client?.connected) return this.unitConnect(sim);
+    if (sim.state.safety) await this.evaluateAndPublishSafety(sim, Date.now(), { syncPeers: true });
     await this.publishReadings(sim, readings(sim.state, new Date()), sim.client);
+  }
+
+  private async emitEvent(sim: Running, type: string, data: Record<string, unknown>, entityId?: string) {
+    if (!sim.client?.connected) return;
+    await sim.client
+      .publishAsync(
+        topic.event(sim.id),
+        JSON.stringify({
+          type,
+          ...(entityId && { entity: entityId }),
+          ts: Math.floor(Date.now() / 1000),
+          data,
+        }),
+        { qos: 1 },
+      )
+      .catch(() => {});
+  }
+
+  private async publishSafety(sim: Running, force = false) {
+    if (!sim.state.safety || !sim.client?.connected) return;
+    const json = JSON.stringify(safetyPayloadOf(sim.state.safety));
+    if (!force && json === sim.lastSafetyJson) return;
+    sim.lastSafetyJson = json;
+    await sim.client.publishAsync(topic.safety(sim.id), json, { qos: 1, retain: true }).catch(() => {});
+  }
+
+  /** Evaluates local safety state machine, optionally synchronising shared rack bus peers (M5c §3.4). */
+  private async evaluateAndPublishSafety(
+    sim: Running,
+    nowMs: number,
+    opts: { syncPeers?: boolean; forcePublish?: boolean; memberNewlyTripped?: boolean } = {},
+  ) {
+    if (!sim.state.safety) return;
+    const sf = structuredClone(sim.state.safety);
+    const nowSec = Math.floor(nowMs / 1000);
+    const prevState = sf.state;
+    const prevLocalLatched = sf.latched_sources.some((x) => x !== "bus") || sf.safe_hold;
+
+    // 1. Expire silence & test_mode windows.
+    if (sf.silenced_until && sf.silenced_until * 1000 <= nowMs) sf.silenced_until = null;
+    if (sf.test_until && sf.test_until * 1000 <= nowMs) {
+      sf.test_entity = null;
+      sf.test_until = null;
+    }
+
+    const currentReadings = readings(sim.state, new Date(nowMs));
+    const readingMap = new Map(currentReadings.map((r) => [r.entity, r]));
+    const leakEntities = simMeta(sim.id, sim.state).entities.filter((e) => e.class === "leak");
+
+    // 2. Expire finished maintenance scopes (WS-MNT-04 wet-on-exit -> TRIPPED).
+    const activeMaint: SimSafetyState["maintenance"] = [];
+    for (const m of sf.maintenance) {
+      if (m.until * 1000 <= nowMs) {
+        const wetNow = readingMap.get(m.scope)?.val === true;
+        if (wetNow) {
+          if (!sf.latched_sources.includes(m.scope)) sf.latched_sources.push(m.scope);
+          sf.maint_sources = sf.maint_sources.filter((x) => x !== m.scope);
+          delete sf.maint_dry_since[m.scope];
+          await this.emitEvent(sim, "maintenance_off", { scope: m.scope, by: "timer", reason: "wet_on_exit" });
+        } else {
+          sf.maint_sources = sf.maint_sources.filter((x) => x !== m.scope);
+          delete sf.maint_dry_since[m.scope];
+          await this.emitEvent(sim, "maintenance_off", { scope: m.scope, by: "timer", reason: "expired" });
+        }
+      } else {
+        activeMaint.push(m);
+      }
+    }
+    sf.maintenance = activeMaint;
+    const activeMaintSet = new Set(activeMaint.map((m) => m.scope));
+
+    // 3. Evaluate live leak probe readings.
+    for (const e of leakEntities) {
+      const r = readingMap.get(e.id);
+      const isWet = r?.val === true;
+      if (isWet) {
+        // Tested sensor doesn't latch; every other probe stays armed (02 §6).
+        if (sf.test_entity === e.id && sf.test_until && sf.test_until * 1000 > nowMs) continue;
+        if (!isFloorSentinel(e) && activeMaintSet.has(e.id)) {
+          if (!sf.maint_sources.includes(e.id)) sf.maint_sources.push(e.id);
+          delete sf.maint_dry_since[e.id];
+        } else if (!sf.latched_sources.includes(e.id)) {
+          sf.latched_sources.push(e.id);
+          sf.test_entity = null;
+          sf.test_until = null;
+          await this.emitEvent(sim, "leak_detected", {}, e.id);
+        }
+      } else if (sf.maint_sources.includes(e.id)) {
+        // Non-latching maintenance trip clears 10 s after dry.
+        sf.maint_dry_since[e.id] ??= nowMs;
+        if (nowMs - sf.maint_dry_since[e.id]! >= 10_000) {
+          sf.maint_sources = sf.maint_sources.filter((x) => x !== e.id);
+          delete sf.maint_dry_since[e.id];
+        }
+      }
+    }
+
+    // 4. Master receiving a member bus trip.
+    if (sf.bus_role === "master" && opts.memberNewlyTripped && !sf.latched_sources.includes("bus")) {
+      sf.latched_sources.push("bus");
+      sf.test_entity = null;
+      sf.test_until = null;
+      await this.emitEvent(sim, "bus_tripped", { source: "member" });
+    }
+
+    const localTripped = sf.latched_sources.length > 0 || sf.maint_sources.length > 0 || sf.safe_hold;
+    const externalLow = await this.computeExternalBusLow(sim);
+
+    // 5. Compute bus & top-level state.
+    if (sf.bus_role === "master") {
+      sf.bus = localTripped || externalLow ? "tripped" : "ok";
+      if (sf.safe_hold) sf.state = "SAFE_HOLD";
+      else if (sf.latched_sources.length > 0) sf.state = "TRIPPED";
+      else if (sf.maint_sources.length > 0) sf.state = "MAINT";
+      else if (sf.test_entity && sf.test_until && sf.test_until * 1000 > nowMs) sf.state = "TEST";
+      else if (sf.maintenance.length > 0) sf.state = "MAINT";
+      else sf.state = "ARMED";
+    } else {
+      // bus_member
+      const busLow = localTripped || externalLow;
+      sf.bus = sf.bus_disagree ? "ok" : busLow ? "tripped" : "ok";
+      if (sf.safe_hold) {
+        sf.state = "SAFE_HOLD";
+        sf.bus_lost_cleared_at = null;
+      } else if (sf.latched_sources.length > 0) {
+        sf.state = "TRIPPED";
+        sf.bus_lost_cleared_at = null;
+      } else if (sf.test_entity && sf.test_until && sf.test_until * 1000 > nowMs) {
+        sf.state = "TEST";
+        sf.bus_lost_cleared_at = null;
+      } else if (!sf.bus_disagree && externalLow) {
+        sf.state = "BUS_LOST";
+        sf.bus_lost_cleared_at = null;
+      } else if (sf.state === "BUS_LOST") {
+        // WS-BUS-05: 5 s recovery hold before re-arming after bus returns healthy.
+        sf.bus_lost_cleared_at ??= nowMs;
+        if (nowMs - sf.bus_lost_cleared_at >= 5_000) {
+          sf.state = "ARMED";
+          sf.bus_lost_cleared_at = null;
+        } else {
+          const wait = 5_000 - (nowMs - sf.bus_lost_cleared_at) + 50;
+          if (sim.busTimer) clearTimeout(sim.busTimer);
+          sim.busTimer = setTimeout(() => {
+            sim.busTimer = null;
+            if (this.sims.get(sim.id) === sim) {
+              void this.serial(sim, () => this.evaluateAndPublishSafety(sim, Date.now(), { syncPeers: true }));
+            }
+          }, wait);
+        }
+      } else {
+        sf.state = "ARMED";
+      }
+    }
+
+    if (sf.state !== prevState) sf.since = nowSec;
+    sim.state = { ...sim.state, safety: sf };
+    await this.publishSafety(sim, opts.forcePublish);
+
+    const nowLocalLatched = sf.latched_sources.some((x) => x !== "bus") || sf.safe_hold;
+    if (opts.syncPeers) {
+      // Handed to the peers once this job has left the queue (see `serial`); a newly tripped member is kept until then.
+      const memberNewlyTripped = sf.bus_role === "member" && !prevLocalLatched && nowLocalLatched;
+      sim.peerSync = { memberNewlyTripped: memberNewlyTripped || (sim.peerSync?.memberNewlyTripped ?? false) };
+    }
+  }
+
+  /**
+   * Whether this node holds the loop low. A master's own `bus` latch counts: it doesn't re-power the loop until it's
+   * acked (WS-BUS-04/07), so its members stay in `BUS_LOST` meanwhile. Members never latch `bus` themselves.
+   */
+  private isLocalBusActive(s: Running): boolean {
+    const sf = s.state.safety;
+    if (!sf) return false;
+    return sf.latched_sources.length > 0 || sf.maint_sources.length > 0 || sf.safe_hold;
+  }
+
+  /** Computes whether any OTHER running simulated safety node on the same rack is pulling the bus low. */
+  private async computeExternalBusLow(sim: Running): Promise<boolean> {
+    if (!sim.state.safety) return false;
+    const [originRow] = await this.db.select({ rackId: node.rackId }).from(node).where(eq(node.id, sim.id));
+    if (!originRow?.rackId) return false;
+    const rackRows = await this.db
+      .select({ id: node.id })
+      .from(node)
+      .where(and(eq(node.rackId, originRow.rackId), eq(node.simulated, true), ne(node.status, "removed")));
+    const peers = rackRows
+      .map((r) => this.sims.get(r.id))
+      .filter((s): s is Running => Boolean(s?.state.safety && s.id !== sim.id && s.client?.connected));
+    if (sim.state.safety.bus_role === "master") {
+      return peers.some((p) => p.state.safety!.bus_role === "member" && this.isLocalBusActive(p));
+    }
+    return peers.some((p) => this.isLocalBusActive(p));
+  }
+
+  /**
+   * Re-evaluates every OTHER running simulated safety node on the origin's rack, each on its own queue. Called only
+   * from outside any node's queue (`flushPeerSync`); each peer works out the loop from the nodes' states when its turn
+   * comes, not from a snapshot taken here.
+   */
+  private async syncRackPeers(origin: Running, opts: { memberNewlyTripped: boolean }) {
+    const [originRow] = await this.db.select({ rackId: node.rackId }).from(node).where(eq(node.id, origin.id));
+    if (!originRow?.rackId) return;
+    const rackRows = await this.db
+      .select({ id: node.id })
+      .from(node)
+      .where(and(eq(node.rackId, originRow.rackId), eq(node.simulated, true), ne(node.status, "removed")));
+    const peers = rackRows
+      .map((r) => this.sims.get(r.id))
+      .filter((s): s is Running => Boolean(s && s !== origin && s.state.safety && s.client?.connected));
+    await Promise.all(
+      peers.map((p) =>
+        this.serial(p, async () => {
+          if (this.sims.get(p.id) !== p || !p.state.safety) return;
+          await this.evaluateAndPublishSafety(p, Date.now(), {
+            memberNewlyTripped: p.state.safety.bus_role === "master" && opts.memberNewlyTripped,
+          });
+        }),
+      ),
+    );
   }
 
   // ---- unit node: always connected
@@ -289,18 +619,19 @@ export class SimRunner {
     await sim.client.publishAsync(topic.status(sim.id), "online", { qos: 1, retain: true });
     const c = sim.client;
     c.on("message", (tp, payload) => {
-      if (!payload.length) return;
-      if (tp === topic.cmd(sim.id)) void this.handleCmd(sim, c, payload);
-      else if (tp === topic.configDesired(sim.id)) void this.handleUnitConfig(sim, c, payload);
+      if (!payload.length || this.sims.get(sim.id) !== sim) return;
+      if (tp === topic.cmd(sim.id)) void this.serial(sim, () => this.handleCmd(sim, c, payload));
+      else if (tp === topic.configDesired(sim.id)) void this.serial(sim, () => this.handleUnitConfig(sim, c, payload));
     });
     await c.subscribeAsync([topic.cmd(sim.id), topic.configDesired(sim.id)], { qos: 1 });
     this.advance(sim);
+    if (sim.state.safety) await this.evaluateAndPublishSafety(sim, Date.now(), { syncPeers: true, forcePublish: true });
     await this.publishReadings(sim, readings(sim.state, new Date()), sim.client);
     this.schedule(sim, this.opts.tickMs ?? 10_000, () => this.unitTick(sim));
   }
 
   private async handleUnitConfig(sim: Running, client: MqttClient, payload: Buffer) {
-    let desired: { rev?: number; intervals?: { chem_s?: number }; tds_factor?: number };
+    let desired: { rev?: number; intervals?: { chem_s?: number }; tds_factor?: number; rack_peers?: string[] };
     try {
       desired = JSON.parse(payload.toString());
     } catch {
@@ -331,6 +662,10 @@ export class SimRunner {
       rev: desired.rev,
       ...(chemS !== undefined && { chem_s: chemS }),
       ...(tds !== undefined && { tds_factor: tds }),
+      ...(sim.state.safety &&
+        Array.isArray(desired.rack_peers) && {
+          safety: { ...sim.state.safety, rack_peers: desired.rack_peers },
+        }),
     };
     await client
       .publishAsync(topic.configReported(sim.id), JSON.stringify(desired), { qos: 1, retain: true })
@@ -506,7 +841,168 @@ export class SimRunner {
         return;
       }
     }
+    if (
+      msg.cmd === "safety_ack" ||
+      msg.cmd === "safety_silence" ||
+      msg.cmd === "maintenance" ||
+      msg.cmd === "test_mode"
+    ) {
+      await this.handleSafetyCmd(sim, msg.cmd, msg.args ?? {}, reply);
+      return;
+    }
     await reply(false, "unknown_cmd");
+  }
+
+  private async handleSafetyCmd(
+    sim: Running,
+    cmd: "safety_ack" | "safety_silence" | "maintenance" | "test_mode",
+    args: Record<string, unknown>,
+    reply: (ok: boolean, dataOrErr?: Record<string, unknown> | string) => Promise<unknown>,
+  ) {
+    if (!sim.state.safety) {
+      await reply(false, "unsupported");
+      return;
+    }
+    const nowMs = Date.now();
+    const nowSec = Math.floor(nowMs / 1000);
+    const sf = structuredClone(sim.state.safety);
+    const meta = simMeta(sim.id, sim.state);
+    const leakEntities = meta.entities.filter((e) => e.class === "leak");
+    const curReadings = new Map(readings(sim.state, new Date(nowMs)).map((r) => [r.entity, r]));
+
+    if (cmd === "safety_ack") {
+      // A simulated node has no hard caps (WS-STP-02); a cap ack must never clear a leak latch.
+      if (args.scope === "cap") {
+        await reply(false, "no_cap_latched");
+        return;
+      }
+      if (sf.latched_sources.length === 0 && !sf.safe_hold) {
+        await reply(false, "not_latched");
+        return;
+      }
+      const anyLocalStillActive = leakEntities.some((e) => {
+        const r = curReadings.get(e.id);
+        return sf.latched_sources.includes(e.id) && (r?.val === true || r?.q === "fault");
+      });
+      if (anyLocalStillActive) {
+        await reply(false, "source_still_active");
+        return;
+      }
+      sf.latched_sources = [];
+      sf.safe_hold = false;
+      sf.silenced_until = null;
+      sim.state = { ...sim.state, safety: sf };
+      await this.emitEvent(sim, "safety_ack", { scope: String(args.scope ?? "latch") });
+      await this.evaluateAndPublishSafety(sim, nowMs, { syncPeers: true, forcePublish: true });
+      await this.save(sim);
+      await reply(true, { state: sim.state.safety!.state });
+      return;
+    }
+
+    if (cmd === "safety_silence") {
+      if (!meta.capabilities?.includes("buzzer")) {
+        await reply(false, "no_buzzer");
+        return;
+      }
+      if (sf.state !== "TRIPPED") {
+        await reply(false, "not_tripped");
+        return;
+      }
+      const mins = Math.min(15, Math.max(1, Number(args.minutes ?? 15)));
+      sf.silenced_until = nowSec + mins * 60;
+      sim.state = { ...sim.state, safety: sf };
+      await this.publishSafety(sim, true);
+      await this.save(sim);
+      await reply(true, { silenced_until: sf.silenced_until });
+      return;
+    }
+
+    if (cmd === "maintenance") {
+      const scope = String(args.scope ?? "");
+      const mins = Math.min(240, Math.max(0, Math.round(Number(args.minutes ?? 0))));
+      if (scope === "leak_floor" || leakEntities.some((e) => e.id === scope && isFloorSentinel(e))) {
+        await reply(false, "floor_never_muted");
+        return;
+      }
+      const scopes =
+        scope === "all_t1"
+          ? leakEntities.filter((e) => !isFloorSentinel(e) && !isT2Probe(e)).map((e) => e.id)
+          : leakEntities.some((e) => e.id === scope)
+            ? [scope]
+            : [];
+      if (scopes.length === 0) {
+        await reply(false, "unknown_scope");
+        return;
+      }
+      if (mins === 0) {
+        for (const sc of scopes) {
+          sf.maintenance = sf.maintenance.filter((m) => m.scope !== sc);
+          sf.maint_sources = sf.maint_sources.filter((x) => x !== sc);
+          delete sf.maint_dry_since[sc];
+          const wetNow = curReadings.get(sc)?.val === true;
+          if (wetNow) {
+            if (!sf.latched_sources.includes(sc)) sf.latched_sources.push(sc);
+            await this.emitEvent(sim, "maintenance_off", { scope: sc, by: "ui", reason: "wet_on_exit" });
+          } else {
+            await this.emitEvent(sim, "maintenance_off", { scope: sc, by: "ui", reason: "ended" });
+          }
+        }
+        sim.state = { ...sim.state, safety: sf };
+        await this.evaluateAndPublishSafety(sim, nowMs, { syncPeers: true, forcePublish: true });
+        await this.save(sim);
+        await reply(true, { scope, until: null });
+        return;
+      }
+      const until = nowSec + mins * 60;
+      for (const sc of scopes) {
+        sf.maintenance = [...sf.maintenance.filter((m) => m.scope !== sc), { scope: sc, until, by: "ui" }];
+        await this.emitEvent(sim, "maintenance_on", { scope: sc, until, by: "ui" });
+      }
+      sim.state = { ...sim.state, safety: sf };
+      await this.evaluateAndPublishSafety(sim, nowMs, { syncPeers: true, forcePublish: true });
+      await this.save(sim);
+      await reply(true, { scope, until });
+      return;
+    }
+
+    if (cmd === "test_mode") {
+      const action = String(args.action ?? "");
+      if (action === "stop") {
+        sf.test_entity = null;
+        sf.test_until = null;
+        const cleanedOverrides = Object.fromEntries(
+          Object.entries(sim.state.overrides).filter(([, o]) => o.quality !== "test"),
+        );
+        sim.state = { ...sim.state, overrides: cleanedOverrides, safety: sf };
+        await this.evaluateAndPublishSafety(sim, nowMs, { syncPeers: true, forcePublish: true });
+        await this.save(sim);
+        await reply(true, {});
+        return;
+      }
+      if (action === "start") {
+        const entityId = String(args.entity ?? "");
+        if (sf.state === "TRIPPED" || sf.state === "SAFE_HOLD") {
+          await reply(false, "safety_active");
+          return;
+        }
+        if (!leakEntities.some((e) => e.id === entityId)) {
+          await reply(false, "unknown_entity");
+          return;
+        }
+        const timeoutS = Math.min(600, Math.max(30, Number(args.timeout_s ?? 600)));
+        sf.test_entity = entityId;
+        sf.test_until = nowSec + timeoutS;
+        const cleanedOverrides = Object.fromEntries(
+          Object.entries(sim.state.overrides).filter(([, o]) => o.quality !== "test"),
+        );
+        sim.state = { ...sim.state, overrides: cleanedOverrides, safety: sf };
+        await this.evaluateAndPublishSafety(sim, nowMs, { syncPeers: true, forcePublish: true });
+        await this.save(sim);
+        await reply(true, { entity: entityId, until: sf.test_until });
+        return;
+      }
+      await reply(false, "invalid_action");
+    }
   }
 
   /** Off the network without saying goodbye: the broker publishes its LWT. */
@@ -543,6 +1039,7 @@ export class SimRunner {
       return age >= 60_000;
     });
     await this.publishReadings(sim, due, sim.client);
+    if (sim.state.safety) await this.evaluateAndPublishSafety(sim, now, { syncPeers: true });
     if (now - sim.lastSaved >= 60_000) await this.save(sim);
     this.schedule(sim, this.opts.tickMs ?? 10_000, () => this.unitTick(sim));
   }

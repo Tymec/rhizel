@@ -8,7 +8,7 @@ import { binding, commissioning, entity, node, rack, reservoir, system } from ".
 import { ConflictError, NotFoundError } from "../errors.js";
 import { listTargets, targetView } from "../notify/channels.js";
 import { listDevices } from "../notify/push.js";
-import { publishConfig } from "./config.js";
+import { publishConfig, republishRackMasters } from "./config.js";
 import type { NodesRuntime } from "./runtime.js";
 import { nodeRef } from "./service.js";
 
@@ -159,6 +159,9 @@ async function applyAdoptOrBindings(
   await tx.update(node).set({ status: "attached", name: nextName, rackId: nextRackId }).where(eq(node.id, id));
 
   await publishConfig(tx, rt, id, tz);
+  if (nextRackId !== r.rackId) {
+    await republishRackMasters(tx, rt, [r.rackId, nextRackId], tz, id);
+  }
   await record(tx, {
     action,
     target: nodeRef({ id, name: nextName }),

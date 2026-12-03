@@ -10,7 +10,7 @@ import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { currentActor } from "../activity/context.js";
 import { placeOf, record } from "../activity/record.js";
 import { type Executor, isUuid } from "../db/client.js";
-import { alert, node, reservoir, system } from "../db/schema.js";
+import { alert, node, rack, reservoir, system } from "../db/schema.js";
 import { ConflictError, NotFoundError } from "../errors.js";
 
 export type AlertRow = typeof alert.$inferSelect;
@@ -44,6 +44,27 @@ export async function scopeInfo(db: Executor, type: AlertScope, id: string): Pro
       ? await db.select({ name: system.name, isTest: system.isTest }).from(system).where(eq(system.id, owner))
       : [];
     return { name: s?.name ?? "A reservoir", systemIds: ids, ownerSystemId: owner || null, test: !!s?.isTest };
+  }
+  if (type === "rack") {
+    const [rk] = await db.select({ name: rack.name, locationId: rack.locationId }).from(rack).where(eq(rack.id, id));
+    const rackSystems = await db
+      .select({ id: system.id, isTest: system.isTest })
+      .from(system)
+      .where(and(eq(system.rackId, id), sql`${system.status} <> 'retired'`));
+    const rackNodes = await db
+      .select({ simulated: node.simulated })
+      .from(node)
+      .where(and(eq(node.rackId, id), sql`${node.status} <> 'removed'`));
+    const test =
+      rackNodes.length > 0
+        ? rackNodes.every((n) => n.simulated)
+        : rackSystems.length > 0 && rackSystems.every((s) => s.isTest);
+    return {
+      name: rk?.name ?? "A rack",
+      systemIds: rackSystems.map((s) => s.id),
+      ownerSystemId: rackSystems[0]?.id ?? null,
+      test,
+    };
   }
   if (id === "broker") return { name: "All nodes", systemIds: [], ownerSystemId: null, test: false };
   const [n] = await db.select({ name: node.name, simulated: node.simulated }).from(node).where(eq(node.id, id));
@@ -86,6 +107,10 @@ export async function alertView(
 /** The activity entry's target: the system it's on (a reservoir's own system), or the node. */
 async function alertTarget(db: Executor, type: AlertScope, id: string, info: ScopeInfo) {
   if (type === "node") return { target: { type: "node", id, label: info.name }, placeId: null };
+  if (type === "rack") {
+    const [rk] = await db.select({ locationId: rack.locationId }).from(rack).where(eq(rack.id, id));
+    return { target: { type: "rack", id, label: info.name }, placeId: rk?.locationId ?? null };
+  }
   if (!info.ownerSystemId) return {};
   return {
     target: { type: "system", id: info.ownerSystemId, label: info.name },
@@ -191,6 +216,8 @@ export async function listAlerts(db: Executor, q: AlertQuery, now = new Date()):
         OR (a.scope_type = 'reservoir' AND a.scope_id IN (
           SELECT id::text FROM reservoir WHERE system_id = ${q.system_id}
           UNION SELECT reservoir_id::text FROM site WHERE system_id = ${q.system_id} AND reservoir_id IS NOT NULL))
+        OR (a.scope_type = 'rack' AND a.scope_id IN (
+          SELECT rack_id::text FROM system WHERE id = ${q.system_id} AND rack_id IS NOT NULL))
         OR (a.scope_type = 'node' AND a.scope_id IN (
           SELECT b.node_id FROM binding b WHERE b.valid_to IS NULL AND (
             (b.target_type = 'system' AND b.target_id = ${q.system_id})

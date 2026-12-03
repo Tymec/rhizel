@@ -59,6 +59,7 @@ function pausedText(p: NonNullable<CareStatus["paused"]>): string {
   if (p.reason === "settling") return strings.settling.pausedSettling(p.until ? shortDay(p.until) : null);
   if (p.reason === "resting") return strings.settling.pausedResting;
   if (p.reason === "empty") return strings.settling.pausedEmpty;
+  if (p.reason === "sensor_covered") return strings.safety.coveredTrayPause;
   return strings.settling.pausedDisplay;
 }
 

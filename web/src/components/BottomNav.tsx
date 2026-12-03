@@ -5,11 +5,27 @@ import { newerRelease, VersionDot } from "../pages/settings/About";
 import { strings } from "../strings";
 import { QuickLog } from "./care/QuickLog";
 import { Icon } from "./icons";
-import { NAV_ITEMS, useDueCount } from "./navItems";
+import { NAV_ITEMS, useDueCount, useSafetyBadge } from "./navItems";
 
 const PHONE_ITEMS = NAV_ITEMS.filter((i) => i.phone !== false);
 const PHONE_LEFT = PHONE_ITEMS.slice(0, 2); // Today, Plants
 const PHONE_RIGHT = PHONE_ITEMS.slice(2, 4); // Places, Propagate
+
+/** Compact shield button for phone tab headers with pulsing --danger / --warn status dot (M5c §4). */
+export function PhoneSafetyLink() {
+  const badge = useSafetyBadge();
+  return (
+    <Link
+      to="/safety"
+      className="icon-button phone-safety-btn"
+      data-tone={badge !== "ok" ? badge : undefined}
+      aria-label={badge === "ok" ? strings.safety.nav : strings.safety.navLabel(badge)}
+    >
+      <Icon name="shield" size={20} />
+      {badge !== "ok" && <span className="safety-pip" data-tone={badge} aria-hidden="true" />}
+    </Link>
+  );
+}
 
 /** Compact settings button for phone tab headers (Settings moved out of the bottom bar to fit the central + button). */
 export function PhoneSettingsLink() {

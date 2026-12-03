@@ -1,13 +1,15 @@
+import type { SafetyPayload } from "@rhizel/protocol";
 import type { LiveEvent } from "@rhizel/shared";
 import type { SampleRow } from "../ingest/writer.js";
 
 /**
  * What happens inside the server that others react to (M5a design §5): a node value stored, a node's connection,
- * the broker going up or down, and `live` events that go to open apps as they are.
+ * a node's safety state, the broker going up or down, and `live` events that go to open apps as they are.
  */
 export type BusEvent =
   | { type: "sample"; row: SampleRow }
   | { type: "node"; nodeId: string; conn: string; at: Date }
+  | { type: "safety"; nodeId: string; rackId: string | null; safety: SafetyPayload; at: Date }
   | { type: "broker"; up: boolean; at: Date }
   | { type: "live"; event: LiveEvent };
 

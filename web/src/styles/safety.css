@@ -1,0 +1,495 @@
+/* M5c Safety page, emergency banner, phone shield badge, maintenance & monthly test sheets (08-ui-style-guide.md). */
+
+.safety-grid {
+  display: grid;
+  gap: 18px;
+  align-items: start;
+}
+@media (min-width: 1100px) {
+  .safety-grid {
+    grid-template-columns: 1.15fr 0.85fr;
+  }
+}
+
+.safety-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex: none;
+  display: inline-block;
+  background: var(--muted);
+}
+.safety-dot[data-tone="ok"] {
+  background: var(--accent);
+}
+.safety-dot[data-tone="warn"] {
+  background: var(--warn);
+}
+/* The one moving thing on the page, and only while a leak or bus trip is live. No ring when it can't move. */
+.safety-dot[data-tone="danger"] {
+  background: var(--danger);
+  animation: safety-pulse 1.8s ease-in-out infinite;
+}
+
+@keyframes safety-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--danger) 30%, transparent);
+  }
+  50% {
+    box-shadow: 0 0 0 6px color-mix(in srgb, var(--danger) 0%, transparent);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .safety-dot[data-tone="danger"],
+  .phone-safety-btn .safety-pip[data-tone="danger"] {
+    animation: none;
+  }
+}
+
+/* Nav shield indicator */
+.side-nav-item .safety-nav-dot {
+  margin-left: auto;
+}
+.side-nav-collapsed .side-nav-item .safety-nav-dot {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  margin-left: 0;
+}
+.phone-safety-btn {
+  position: relative;
+}
+.phone-safety-btn[data-tone="danger"] {
+  color: var(--danger);
+  background: var(--danger-bg);
+  border: 1px solid color-mix(in srgb, var(--danger) 45%, var(--edge));
+}
+.phone-safety-btn .safety-pip {
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  border: 2px solid var(--bg);
+}
+.phone-safety-btn[data-tone="danger"] .safety-pip {
+  border-color: var(--danger-bg);
+}
+.phone-safety-btn .safety-pip[data-tone="warn"] {
+  background: var(--warn);
+}
+.phone-safety-btn .safety-pip[data-tone="danger"] {
+  background: var(--danger);
+  animation: safety-pulse 1.8s ease-in-out infinite;
+}
+
+/* Banners */
+.safety-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 14px 16px;
+  border-radius: var(--radius);
+  border: 1px solid var(--edge);
+  background: var(--surface);
+}
+.safety-banner[data-tone="danger"] {
+  background: var(--danger-bg);
+  border-color: color-mix(in srgb, var(--danger) 32%, var(--edge));
+}
+.safety-banner[data-tone="warn"] {
+  background: var(--warn-bg);
+  border-color: color-mix(in srgb, var(--warn) 45%, var(--edge));
+}
+.safety-banner-main {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+  flex: 1 1 220px;
+}
+.safety-banner-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 700;
+  font-size: var(--fs-base);
+}
+.safety-banner[data-tone="danger"] .safety-banner-title {
+  color: var(--danger);
+}
+.safety-banner[data-tone="warn"] .safety-banner-title {
+  color: var(--warn);
+}
+.safety-banner-acts {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* Rack safety card */
+.safety-rack-card[data-emergency="true"] {
+  border-color: color-mix(in srgb, var(--danger) 36%, var(--edge));
+}
+.safety-rack-bar {
+  padding: 14px 16px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 12px;
+  flex-wrap: wrap;
+}
+.safety-rack-bar b {
+  display: block;
+  font-size: var(--fs-base);
+}
+.safety-rack-bar .safety-row-acts {
+  gap: 10px;
+}
+.safety-rack-bar .safety-rack-all-t1 {
+  padding: 0 2px;
+  min-height: 36px;
+  font-size: var(--fs-md);
+  white-space: nowrap;
+}
+.safety-rack-notice {
+  margin: 12px 16px;
+}
+.safety-section-meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.safety-sub-label {
+  padding: 8px 16px 6px;
+  font-size: var(--fs-xs);
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+  background: color-mix(in srgb, var(--surface-2) 35%, transparent);
+  border-top: 1px solid var(--line);
+}
+.safety-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 12px;
+  min-height: 56px;
+  padding: 12px 16px;
+  border-top: 1px solid var(--line);
+}
+.safety-row-first {
+  border-top: none;
+}
+.safety-row-floor {
+  background: color-mix(in srgb, var(--surface-2) 22%, transparent);
+}
+@media (hover: hover) {
+  .safety-row-clickable:hover {
+    background: var(--hover);
+  }
+}
+.safety-row-link {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 1 1 180px;
+  min-width: 0;
+  color: inherit;
+  text-decoration: none;
+}
+.safety-row-main {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+.safety-row-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+  font-weight: 600;
+  font-size: var(--fs-md);
+  overflow-wrap: anywhere;
+}
+/* The badge wraps under the name as one piece, never splitting it. */
+.safety-row-title .node-sim {
+  flex: none;
+  margin-left: 0;
+}
+.safety-row-sub {
+  font-size: var(--fs-sm);
+  color: var(--muted);
+}
+.safety-row-hint {
+  font-size: var(--fs-xs);
+  color: var(--danger);
+  font-weight: 600;
+}
+.safety-row-acts {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.safety-btn-sm {
+  width: auto;
+  min-height: 36px;
+  padding: 0 12px;
+  font-size: var(--fs-sm);
+  border-radius: var(--r-md);
+  white-space: nowrap;
+}
+@media (max-width: 899px) {
+  .safety-btn-sm {
+    min-height: 40px;
+    padding: 0 14px;
+  }
+}
+.safety-btn-warn {
+  background: var(--warn-bg);
+  border: 1px solid color-mix(in srgb, var(--warn) 45%, transparent);
+  color: var(--warn);
+}
+.safety-btn-danger-out {
+  background: transparent;
+  border: 1px solid color-mix(in srgb, var(--danger) 38%, var(--edge));
+  color: var(--danger);
+}
+@media (hover: hover) {
+  .safety-btn-danger-out:hover:not(:disabled) {
+    background: var(--danger-bg);
+    border-color: color-mix(in srgb, var(--danger) 55%, var(--edge));
+  }
+}
+.safety-btn-danger-solid {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background: var(--danger-solid);
+  border: 1px solid transparent;
+  color: var(--danger-solid-text);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  transition:
+    transform 120ms var(--ease),
+    background-color 140ms var(--ease);
+}
+.safety-btn-danger-solid:active:not(:disabled) {
+  transform: scale(0.98);
+}
+@media (hover: hover) {
+  .safety-btn-danger-solid:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--danger-solid) 88%, var(--danger-solid-text));
+  }
+}
+.safety-btn-danger-solid:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+/* Sheet footer button sizing for desktop dialogs */
+.dialog .sheet-foot .safety-foot-btn {
+  width: auto;
+  min-height: 44px;
+  padding: 0 20px;
+  font-size: var(--fs-base);
+  border-radius: var(--r-md);
+  white-space: nowrap;
+}
+.sheet-buttons button {
+  white-space: nowrap;
+}
+
+/* Monthly test sheet */
+.safety-test-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.safety-wizard-dots {
+  width: 100%;
+}
+.safety-wizard-dots .wizard-dot {
+  flex: 1;
+  width: auto;
+}
+.safety-test-readout {
+  background: var(--panel);
+  border: 1px solid var(--edge);
+  border-radius: var(--radius-tile);
+  padding: 18px 16px;
+  text-align: center;
+  display: grid;
+  gap: 8px;
+  justify-items: center;
+}
+.safety-test-readout p {
+  margin: 0;
+}
+.safety-test-readout[data-triggered="true"] {
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--edge));
+  background: color-mix(in srgb, var(--soft) 55%, var(--panel));
+}
+.safety-test-ring {
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  border: 2px dashed var(--warn);
+  display: grid;
+  place-items: center;
+  color: var(--warn);
+}
+.safety-test-readout[data-triggered="true"] .safety-test-ring {
+  border-style: solid;
+  border-color: var(--accent);
+  background: var(--soft);
+  color: var(--accent);
+}
+.safety-test-big {
+  font-size: var(--fs-lg);
+  font-weight: 700;
+}
+.safety-test-fail {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 2px;
+}
+.safety-test-fail-btn {
+  color: var(--danger);
+  min-height: 36px;
+  padding: 0 6px;
+  font-size: var(--fs-md);
+  white-space: nowrap;
+}
+
+.safety-notice {
+  padding: 10px 14px;
+  border-radius: var(--radius-tile);
+  background: var(--panel);
+  border: 1px solid var(--edge);
+  color: var(--muted);
+  font-size: var(--fs-md);
+}
+.safety-notice[data-tone="danger"] {
+  background: var(--danger-bg);
+  border-color: color-mix(in srgb, var(--danger) 32%, var(--edge));
+  color: var(--text);
+}
+.safety-notice[data-tone="danger"] strong {
+  color: var(--danger);
+}
+
+/* Dev trigger strip on simulated rack/member nodes */
+.safety-dev-strip {
+  padding: 12px 16px;
+  border-top: 1px solid var(--line);
+  background: var(--panel);
+  display: grid;
+  gap: 10px;
+}
+.safety-dev-group {
+  display: grid;
+  gap: 7px;
+}
+.safety-dev-group + .safety-dev-group {
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+.safety-dev-btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.safety-dev-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--edge);
+  border-radius: var(--r-sm);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    transform 120ms var(--ease),
+    background-color 140ms var(--ease),
+    border-color 140ms var(--ease);
+}
+.safety-dev-btn:active:not(:disabled) {
+  transform: scale(0.98);
+}
+.safety-dev-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+@media (hover: hover) {
+  .safety-dev-btn:hover:not(:disabled) {
+    background: var(--hover);
+    border-color: var(--line);
+  }
+}
+@media (max-width: 899px) {
+  .safety-dev-btn {
+    min-height: 36px;
+    padding: 0 11px;
+    font-size: var(--fs-sm);
+  }
+}
+
+/* Recent log rows */
+.safety-log-row {
+  padding: 10px 16px;
+  display: grid;
+  gap: 2px;
+  border-top: 1px solid var(--line);
+}
+.safety-log-row:first-child {
+  border-top: none;
+}
+.safety-log-top {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: var(--fs-md);
+}
+
+/* System quick maintenance button in header. On a phone it gets its own row under the title (style guide §3.2),
+   so a long system name never wraps around it. */
+@media (max-width: 899px) {
+  .page-head-actions:has(> .safety-sys-maint) {
+    flex-basis: 100%;
+  }
+}
+.safety-sys-maint {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.safety-sys-maint.safety-btn-warn svg {
+  color: currentColor;
+}

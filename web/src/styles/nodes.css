@@ -318,6 +318,11 @@
   background: var(--warn-bg);
   color: var(--warn);
 }
+/* A wet leak probe (style guide §8.2). */
+.node-chip[data-danger="true"] {
+  background: var(--danger-bg);
+  color: var(--danger);
+}
 .node-values {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
@@ -337,11 +342,14 @@
   font-weight: 700;
 }
 .dev-add {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
 }
-.dev-add > * {
-  flex: 1;
+@media (min-width: 720px) {
+  .dev-add {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
 }
 .dev-code {
   display: block;
@@ -583,6 +591,15 @@
 .alert-row[data-urgent="true"] .alert-dot {
   background: var(--warn);
 }
+/* A live leak or bus trip is the one alert in the danger colour (style guide §8.2). */
+.alert-row[data-tone="danger"] .alert-dot {
+  border-color: var(--danger);
+  background: var(--danger);
+}
+.alerts-card .alert-row[data-tone="danger"] .alert-tag {
+  background: var(--danger-solid);
+  color: var(--danger-solid-text);
+}
 .alert-row[data-closed="true"] .alert-dot {
   border-color: var(--line);
   background: var(--line);
@@ -614,7 +631,7 @@
 .alert-banners {
   display: flex;
   flex-direction: column;
-  border: 1px solid color-mix(in srgb, var(--warn) 30%, var(--edge));
+  border: 1px solid color-mix(in srgb, var(--warn) 34%, var(--edge));
 }
 .alert-banner {
   display: flex;
@@ -623,18 +640,29 @@
   padding: 11px 16px;
   background: var(--surface);
   color: var(--text);
-  box-shadow: inset 3px 0 0 color-mix(in srgb, var(--warn) 55%, transparent);
 }
 .alert-banner + .alert-banner {
   border-top: 1px solid color-mix(in srgb, var(--warn) 18%, var(--line));
 }
 .alert-banner[data-urgent="true"] {
   background: var(--warn-bg);
-  box-shadow: inset 4px 0 0 var(--warn);
 }
 .alert-banner-icon {
   flex: none;
   color: var(--warn);
+}
+.alert-banners:has(.alert-banner[data-tone="danger"]) {
+  border-color: color-mix(in srgb, var(--danger) 32%, var(--edge));
+}
+.alert-banner[data-tone="danger"] {
+  background: var(--danger-bg);
+}
+.alert-banner[data-tone="danger"] .alert-banner-icon {
+  color: var(--danger);
+}
+.alert-banner[data-tone="danger"] .alert-banner-badge {
+  background: var(--danger-solid);
+  color: var(--danger-solid-text);
 }
 .alert-banner-text {
   flex: 1;

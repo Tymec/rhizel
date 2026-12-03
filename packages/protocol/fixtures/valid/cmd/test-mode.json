@@ -1,0 +1,8 @@
+{
+  "topic": "rhizel/rz-rack-a1b2c3/cmd",
+  "payload": {
+    "req": "a1b2c3d4",
+    "cmd": "test_mode",
+    "args": { "action": "start", "entity": "leak_tray_1", "timeout_s": 600 }
+  }
+}
