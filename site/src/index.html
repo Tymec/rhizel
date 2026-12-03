@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Rhizel: a self-hosted plant manager for indoor growing</title>
+  <meta name="description" content="Rhizel keeps track of hydroponic systems, soil pots and seedlings on your own server. Free and open source.">
+  <meta property="og:title" content="Rhizel">
+  <meta property="og:description" content="A self-hosted plant manager for indoor growing.">
+  <meta property="og:url" content="https://rhizel.app/">
+  <meta property="og:image" content="https://rhizel.app/social-preview.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="theme-color" content="#f3f5f1" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0f1210" media="(prefers-color-scheme: dark)">
+  <link rel="canonical" href="https://rhizel.app/">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="manrope.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="wrap top">
+    <a class="brand" href="/"><img src="favicon.svg" alt="" width="28" height="28">Rhizel</a>
+    <a href="https://github.com/Tymec/rhizel">GitHub</a>
+  </header>
+
+  <main class="wrap">
+    <section class="intro">
+      <h1>A calm plant manager that runs on your own server.</h1>
+      <p>Rhizel keeps track of hydroponic systems, soil pots and seedlings: what needs doing today, what you did last time, and how each plant is getting on. Free and open source.</p>
+      <p class="actions">
+        <a class="button" href="#run">Run it with Docker</a>
+        <a href="https://github.com/Tymec/rhizel">Read the source</a>
+      </p>
+    </section>
+
+    <figure class="shot">
+      <picture>
+        <source media="(max-width: 640px) and (prefers-color-scheme: dark)" srcset="phone-dark.svg" width="308" height="512">
+        <source media="(max-width: 640px)" srcset="phone-light.svg" width="308" height="512">
+        <source media="(prefers-color-scheme: dark)" srcset="preview-dark.svg">
+        <img src="preview-light.svg" width="1200" height="560" alt="Drawing of Rhizel on a desktop and a phone: today's tasks, a lid map of a water culture system and a plant timeline">
+      </picture>
+    </figure>
+
+    <section class="features">
+      <div>
+        <h2>Today's tasks</h2>
+        <p>Care schedules, and readings of pH, EC and temperature that turn into tasks when they drift.</p>
+      </div>
+      <div>
+        <h2>Every plant's history</h2>
+        <p>From seed packet or cutting to harvest, with moves, health issues and photos.</p>
+      </div>
+      <div>
+        <h2>Gear and costs</h2>
+        <p>Nutrients on the shelf, equipment, electricity, and what each plant cost and gave back.</p>
+      </div>
+      <div>
+        <h2>Yours</h2>
+        <p>Works offline as an installed web app, backs up nightly, and can work with an AI assistant over MCP.</p>
+      </div>
+    </section>
+
+    <section id="run">
+      <h2>Run it</h2>
+      <p>Docker Compose on a small <code>amd64</code> home server, behind your own reverse proxy.</p>
+<pre><code>git clone https://github.com/Tymec/rhizel.git
+cd rhizel/deploy
+cp .env.example .env
+# edit .env: passwords, address, time zone
+docker compose up -d</code></pre>
+      <p><a href="https://github.com/Tymec/rhizel/blob/main/deploy/README.md">Full deployment guide</a></p>
+    </section>
+
+    <section class="notes">
+      <h2>Before you start</h2>
+      <p>Rhizel is single-user, meant for your home network, and not yet at 1.0: expect breaking changes and back up before upgrading.</p>
+      <p>Sensor nodes are simulated for now. The hardware is designed so that the network can only ever make it more cautious: see <a href="https://github.com/Tymec/rhizel/blob/main/docs/spec/06-water-safety.md">water safety</a>.</p>
+    </section>
+  </main>
+
+  <footer class="wrap">
+    <a href="https://github.com/Tymec/rhizel/blob/main/LICENSE">AGPL-3.0</a>
+    <a href="mailto:contact@rhizel.app">contact@rhizel.app</a>
+  </footer>
+</body>
+</html>

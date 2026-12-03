@@ -1,0 +1,7 @@
+// rhizel.app: static files on Cloudflare Workers. Deploy: see README.md.
+{
+  "name": "rhizel-site",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "./dist" },
+  "routes": [{ "pattern": "rhizel.app", "custom_domain": true }]
+}

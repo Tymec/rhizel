@@ -133,6 +133,7 @@ Run `pnpm lint`, `pnpm -r typecheck`, and `pnpm -r test` before committing (serv
 - [Photos through the assistant](docs/design/2026-11-29-assistant-photos-design.md)
 - [Sensors: charts, alerts and sensor tasks (M5a)](docs/design/2026-11-28-m5a-sensors-design.md)
 - [Nodes: adoption, calibration and status lights (M5b)](docs/design/2026-12-02-m5b-nodes-design.md)
+- [Landing page](docs/design/2026-12-03-landing-page-design.md)
 
 </details>
 
