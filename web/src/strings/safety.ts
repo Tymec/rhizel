@@ -36,8 +36,8 @@ export const safety = {
     okBadge: "OK",
     neverTested: "Never tested",
     coveredTrayPause: "Covered by rack leak sensor",
-    addRackSim: "Add rack node",
-    addBusMemberSim: "Add bus member",
+    addRackSim: "+ Rack node",
+    addBusMemberSim: "+ Bus member",
     sheet: {
       maintTitle: "Maintenance mode",
       maintScopeLabel: "Scope",

@@ -66,7 +66,7 @@ export function Developer() {
             ))}
           </div>
         )}
-        <div className="dev-add" style={{ flexWrap: "wrap" }}>
+        <div className="dev-add">
           <button type="button" className="button-soft" disabled={add.isPending} onClick={() => create("unit")}>
             {D.addUnit}
           </button>

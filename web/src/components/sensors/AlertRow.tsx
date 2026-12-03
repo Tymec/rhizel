@@ -6,13 +6,20 @@ import { alertLine, closedDay, lastedText, sinceText } from "./alertWords";
 
 const T = strings.alerts;
 
-/** Where an alert goes: its system, or its node. */
-const alertHref = (a: AlertView) =>
-  a.scope.type === "node" && a.scope.id !== "broker"
+/** Where an alert goes: its safety view, system, or node. */
+const alertHref = (a: AlertView) => {
+  if (a.kind === "maintenance_expiring" && a.scope.type === "node" && a.metric) {
+    return `/safety?extend=${encodeURIComponent(a.scope.id)}:${encodeURIComponent(a.metric)}`;
+  }
+  if (a.scope.type === "rack" || a.kind === "sensor_test_due" || a.kind === "bus_disagreement") {
+    return "/safety";
+  }
+  return a.scope.type === "node" && a.scope.id !== "broker"
     ? `/nodes/${a.scope.id}`
     : a.scope.system_ids[0]
       ? `/systems/${a.scope.system_ids[0]}`
       : "/alerts";
+};
 
 /** One alert in a list (Today, Alerts): what, where, since when, and "Got it" until someone has. */
 export function AlertRow({ a }: { a: AlertView }) {

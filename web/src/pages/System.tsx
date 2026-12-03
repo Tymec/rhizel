@@ -149,7 +149,7 @@ export function System() {
           <div className="page-head-actions">
             <button
               type="button"
-              className={`button-outline safety-btn-sm safety-sys-maint tabular ${coveringProbe.maintenance_until ? "safety-btn-warn" : ""}`}
+              className={`button-outline safety-sys-maint tabular ${coveringProbe.maintenance_until ? "safety-btn-warn" : ""}`}
               onClick={() =>
                 setMaintTarget({
                   node: coveringNode,

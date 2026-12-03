@@ -19,6 +19,8 @@ import {
 import { PhoneSettingsLink } from "../components/BottomNav";
 import { Icon } from "../components/icons";
 import { Card, EmptyState } from "../components/kit";
+import { useAlertCount } from "../components/navItems";
+import { roleWord } from "../components/nodes/nodeWords";
 import { errorText } from "../components/SaveForm";
 import { Skeleton } from "../components/Skeleton";
 import { MaintenanceSheet, type MaintenanceTarget } from "../components/safety/MaintenanceSheet";
@@ -95,6 +97,7 @@ function eventLabel(e: SafetyEventView): string {
 export function Safety() {
   const wide = useWide();
   const safety = useSafety();
+  const alertCount = useAlertCount();
   const settings = useSettings().data;
   const ack = useSafetyAck();
   const silence = useSafetySilence();
@@ -135,17 +138,20 @@ export function Safety() {
   const testableProbes = allProbes.filter((p) => p.node_liveness === "online");
   const currentTestsCount = allProbes.filter((p) => !p.test_due && p.last_tested_at !== null).length;
 
-  const subtitleParts = data
-    ? [
-        `${data.racks.filter((r) => r.nodes.length > 0).length} ${data.racks.filter((r) => r.nodes.length > 0).length === 1 ? "rack" : "racks"} monitored`,
-        data.summary.active_maintenance > 0
-          ? `${data.summary.active_maintenance} ${data.summary.active_maintenance === 1 ? "tray" : "trays"} in maintenance`
-          : null,
-        data.summary.tests_due > 0
-          ? `${data.summary.tests_due} ${data.summary.tests_due === 1 ? "probe" : "probes"} due for monthly test`
-          : null,
-      ].filter(Boolean)
-    : [];
+  const hasAnyNodes = Boolean(data && (data.racks.some((r) => r.nodes.length > 0) || data.unassigned_nodes.length > 0));
+  const monitoredCount = data ? data.racks.filter((r) => r.nodes.length > 0).length : 0;
+  const subtitleParts =
+    data && hasAnyNodes
+      ? [
+          monitoredCount > 0 ? `${monitoredCount} ${monitoredCount === 1 ? "rack" : "racks"} monitored` : null,
+          data.summary.active_maintenance > 0
+            ? `${data.summary.active_maintenance} ${data.summary.active_maintenance === 1 ? "tray" : "trays"} in maintenance`
+            : null,
+          data.summary.tests_due > 0
+            ? `${data.summary.tests_due} ${data.summary.tests_due === 1 ? "probe" : "probes"} due for monthly test`
+            : null,
+        ].filter(Boolean)
+      : [];
 
   const openMaintenance = (node: SafetyNodeView, scope: string) => {
     if (!data) return;
@@ -177,8 +183,17 @@ export function Safety() {
           )
         ) : (
           <div className="today-head-actions">
-            <Link to="/alerts" className="icon-button" aria-label={strings.alerts.nav}>
+            <Link
+              to="/alerts"
+              className="icon-button bell-link"
+              aria-label={alertCount > 0 ? strings.alerts.badge(alertCount) : strings.alerts.nav}
+            >
               <Icon name="bell" size={20} />
+              {alertCount > 0 && (
+                <span className="nav-badge" data-tone="warn" aria-hidden="true">
+                  {alertCount}
+                </span>
+              )}
             </Link>
             <PhoneSettingsLink />
           </div>
@@ -251,7 +266,7 @@ export function Safety() {
                               {canAllT1 && master && (
                                 <button
                                   type="button"
-                                  className="link-button"
+                                  className="link-button safety-rack-all-t1"
                                   disabled={maintMut.isPending}
                                   onClick={() =>
                                     maintMut.mutate(
@@ -273,7 +288,7 @@ export function Safety() {
                           </div>
 
                           {r.bus_disagreement && (
-                            <div className="safety-notice" data-tone="warn" style={{ margin: "12px 16px" }}>
+                            <div className="safety-notice safety-rack-notice" data-tone="danger" role="alert">
                               <strong>{S.busDisagreementTitle}:</strong> {S.busDisagreementSub}
                             </div>
                           )}
@@ -289,7 +304,10 @@ export function Safety() {
                               localWetSources.length === 0;
                             const isLatched = n.state === "TRIPPED" || n.state === "SAFE_HOLD";
                             return (
-                              <div key={n.id} className={`safety-row ${i === 0 ? "safety-row-first" : ""}`}>
+                              <div
+                                key={n.id}
+                                className={`safety-row safety-row-clickable ${i === 0 ? "safety-row-first" : ""}`}
+                              >
                                 <Link to={`/nodes/${n.id}`} className="safety-row-link">
                                   <span className="safety-dot" data-tone={nodeDotTone(n)} aria-hidden="true" />
                                   <span className="safety-row-main">
@@ -300,8 +318,10 @@ export function Safety() {
                                     <span className="safety-row-sub ellipsis">
                                       {n.bus_role === "master" ? "Bus master" : "Bus member"} · {n.id}
                                       {n.last_seen_at ? ` · Seen ${relTime(n.last_seen_at)}` : ""}
-                                      {isLatched && localWetSources.length > 0 ? ` · ${S.ackDryHint}` : ""}
                                     </span>
+                                    {isLatched && localWetSources.length > 0 && (
+                                      <span className="safety-row-hint">{S.ackDryHint}</span>
+                                    )}
                                   </span>
                                 </Link>
                                 <div className="safety-row-acts">
@@ -314,7 +334,7 @@ export function Safety() {
                                   {n.capabilities.includes("buzzer") && n.state === "TRIPPED" && !n.silenced_until && (
                                     <button
                                       type="button"
-                                      className="button-danger safety-btn-sm"
+                                      className="safety-btn-danger-solid safety-btn-sm"
                                       disabled={silence.isPending}
                                       onClick={() =>
                                         silence.mutate(
@@ -348,6 +368,7 @@ export function Safety() {
                                       {n.bus_role === "member" ? S.ackMember : S.ackLatch}
                                     </button>
                                   )}
+                                  {!isLatched && <Icon name="forward" size={16} className="kit-row-chevron" />}
                                 </div>
                               </div>
                             );
@@ -388,8 +409,11 @@ export function Safety() {
                                   </div>
                                 );
                               })}
-                              {r.floor_sentinels.map((p) => (
-                                <div key={`${p.node_id}:${p.entity_id}`} className="safety-row safety-row-floor">
+                              {r.floor_sentinels.map((p, i) => (
+                                <div
+                                  key={`${p.node_id}:${p.entity_id}`}
+                                  className={`safety-row safety-row-floor ${r.probes.length === 0 && i === 0 ? "safety-row-first" : ""}`}
+                                >
                                   <span className="safety-dot" data-tone={probeDotTone(p)} aria-hidden="true" />
                                   <div className="safety-row-main">
                                     <span className="safety-row-title">{p.label}</span>
@@ -429,7 +453,7 @@ export function Safety() {
                                           )
                                         }
                                       >
-                                        {p.wet ? `Dry ${p.entity_id}` : `Wet ${p.entity_id}`}
+                                        {p.wet ? `Dry ${entityWords(p.entity_id)}` : `Wet ${entityWords(p.entity_id)}`}
                                       </button>
                                     ))}
                                     {n.bus_role === "member" && (
@@ -482,15 +506,17 @@ export function Safety() {
                 </div>
                 <div className="kit-card">
                   {data.unassigned_nodes.map((n, i) => (
-                    <div key={n.id} className={`safety-row ${i === 0 ? "safety-row-first" : ""}`}>
+                    <div key={n.id} className={`safety-row safety-row-clickable ${i === 0 ? "safety-row-first" : ""}`}>
                       <Link to={`/nodes/${n.id}`} className="safety-row-link">
                         <span className="safety-dot" data-tone={nodeDotTone(n)} aria-hidden="true" />
                         <span className="safety-row-main">
                           <span className="safety-row-title">{n.name ?? n.id}</span>
-                          <span className="safety-row-sub">{n.role} · Assign to a rack to monitor rack safety bus</span>
+                          <span className="safety-row-sub">
+                            {roleWord(n.role)} · Assign to a rack to monitor rack safety bus
+                          </span>
                         </span>
+                        <Icon name="forward" size={16} className="kit-row-chevron" />
                       </Link>
-                      <Icon name="forward" size={16} className="muted" />
                     </div>
                   ))}
                 </div>
@@ -501,7 +527,7 @@ export function Safety() {
               <section className="stack-tight" aria-label={S.monthlyHeading}>
                 <div className="section-h">
                   <h2>{S.monthlyHeading}</h2>
-                  <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                  <div className="safety-section-meta">
                     <span className="muted small tabular">
                       {currentTestsCount} / {allProbes.length} current
                     </span>
@@ -592,7 +618,7 @@ export function Safety() {
                   data.commissioning.map((g, i) => (
                     <div
                       key={`${g.kind}-${g.target_id}-${g.entity_id ?? ""}`}
-                      className={`safety-row ${i === 0 ? "safety-row-first" : ""}`}
+                      className={`safety-row safety-row-clickable ${i === 0 ? "safety-row-first" : ""}`}
                     >
                       <Link
                         to={g.target_type === "system" ? `/systems/${g.target_id}` : `/nodes/${g.target_id}`}
@@ -603,7 +629,7 @@ export function Safety() {
                           <span className="safety-row-title ellipsis">{g.target_name}</span>
                           <span className="safety-row-sub">{g.detail}</span>
                         </span>
-                        <Icon name="forward" size={16} className="muted" />
+                        <Icon name="forward" size={16} className="kit-row-chevron" />
                       </Link>
                     </div>
                   ))

@@ -60,13 +60,11 @@
 }
 .phone-safety-btn {
   position: relative;
-  border: 1px solid var(--edge);
-  background: var(--surface);
 }
 .phone-safety-btn[data-tone="danger"] {
   color: var(--danger);
   background: var(--danger-bg);
-  border-color: color-mix(in srgb, var(--danger) 45%, var(--edge));
+  border: 1px solid color-mix(in srgb, var(--danger) 45%, var(--edge));
 }
 .phone-safety-btn .safety-pip {
   position: absolute;
@@ -76,6 +74,9 @@
   height: 8px;
   border-radius: 50%;
   border: 2px solid var(--bg);
+}
+.phone-safety-btn[data-tone="danger"] .safety-pip {
+  border-color: var(--danger-bg);
 }
 .phone-safety-btn .safety-pip[data-tone="warn"] {
   background: var(--warn);
@@ -142,12 +143,26 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 10px 12px;
   flex-wrap: wrap;
 }
 .safety-rack-bar b {
   display: block;
   font-size: 15px;
+}
+.safety-rack-bar .safety-rack-all-t1 {
+  padding: 0 2px;
+  min-height: 36px;
+  font-size: 13.5px;
+  white-space: nowrap;
+}
+.safety-rack-notice {
+  margin: 12px 16px;
+}
+.safety-section-meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
 }
 .safety-sub-label {
   padding: 8px 16px 6px;
@@ -174,6 +189,11 @@
 .safety-row-floor {
   background: color-mix(in srgb, var(--surface-2) 22%, transparent);
 }
+@media (hover: hover) {
+  .safety-row-clickable:hover {
+    background: var(--hover);
+  }
+}
 .safety-row-link {
   display: flex;
   align-items: center;
@@ -196,6 +216,11 @@
 .safety-row-sub {
   font-size: 12.5px;
   color: var(--muted);
+}
+.safety-row-hint {
+  font-size: 12px;
+  color: var(--danger);
+  font-weight: 600;
 }
 .safety-row-acts {
   display: flex;
@@ -234,14 +259,16 @@
 
 .safety-btn-sm {
   width: auto;
-  min-height: 34px;
+  min-height: 36px;
   padding: 0 12px;
-  font-size: 12.5px;
+  font-size: 13px;
   border-radius: 10px;
+  white-space: nowrap;
 }
-@media (min-width: 900px) {
-  .safety-foot-btn {
-    width: auto;
+@media (max-width: 899px) {
+  .safety-btn-sm {
+    min-height: 40px;
+    padding: 0 14px;
   }
 }
 .safety-btn-warn {
@@ -254,25 +281,70 @@
   border: 1px solid color-mix(in srgb, var(--danger) 45%, transparent);
   color: var(--danger);
 }
+.safety-btn-danger-solid {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background: var(--danger);
+  border: 1px solid transparent;
+  color: var(--accent-text);
+  font: inherit;
+  font-weight: 750;
+  cursor: pointer;
+}
+.safety-btn-danger-solid:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
 
-/* Monthly test readout box */
+/* Sheet footer button sizing for desktop dialogs */
+.dialog .sheet-foot .safety-foot-btn {
+  width: auto;
+  min-height: 44px;
+  padding: 0 20px;
+  font-size: 15px;
+  border-radius: 12px;
+  white-space: nowrap;
+}
+.sheet-buttons button {
+  white-space: nowrap;
+}
+
+/* Monthly test sheet */
+.safety-test-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.safety-wizard-dots {
+  width: 100%;
+}
+.safety-wizard-dots .wizard-dot {
+  flex: 1;
+  width: auto;
+}
 .safety-test-readout {
   background: var(--panel);
   border: 1px solid var(--edge);
   border-radius: var(--radius-tile);
-  padding: 20px 16px;
+  padding: 18px 16px;
   text-align: center;
   display: grid;
   gap: 8px;
   justify-items: center;
+}
+.safety-test-readout p {
+  margin: 0;
 }
 .safety-test-readout[data-triggered="true"] {
   border-color: color-mix(in srgb, var(--accent) 55%, var(--edge));
   background: color-mix(in srgb, var(--soft) 55%, var(--panel));
 }
 .safety-test-ring {
-  width: 48px;
-  height: 48px;
+  width: 46px;
+  height: 46px;
   border-radius: 50%;
   border: 2px dashed var(--warn);
   display: grid;
@@ -289,6 +361,20 @@
   font-size: 17px;
   font-weight: 700;
 }
+.safety-test-fail {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 2px;
+}
+.safety-test-fail-btn {
+  color: var(--danger);
+  min-height: 36px;
+  padding: 0 6px;
+  font-size: 13.5px;
+  white-space: nowrap;
+}
 
 .safety-notice {
   padding: 10px 12px;
@@ -302,6 +388,11 @@
   background: var(--warn-bg);
   border-color: color-mix(in srgb, var(--warn) 40%, transparent);
   color: var(--warn);
+}
+.safety-notice[data-tone="danger"] {
+  background: var(--danger-bg);
+  border-color: color-mix(in srgb, var(--danger) 45%, transparent);
+  color: var(--danger);
 }
 
 /* Dev trigger strip on simulated rack/member nodes */
@@ -340,9 +431,28 @@
   font-size: 13.5px;
 }
 
-/* System quick maintenance chip */
+/* System quick maintenance button in header */
 .safety-sys-maint {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  white-space: nowrap;
+}
+.safety-sys-maint.safety-btn-warn svg {
+  color: currentColor;
+}
+
+/* Spaces card title row so TEST + Maint badges never truncate */
+.place-card-title {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+.place-card-title > .ellipsis {
+  min-width: 0;
+}
+.place-card-title .badge {
+  flex: none;
+  margin-left: 0;
 }

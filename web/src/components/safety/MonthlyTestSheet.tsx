@@ -6,7 +6,7 @@ import { useRecordSafetyTest, useSafetyTestMode, useSimSafetyTrigger } from "../
 import { strings } from "../../strings";
 import { Icon } from "../icons";
 import { errorText } from "../SaveForm";
-import { Sheet, SheetFooter } from "../Sheet";
+import { Sheet } from "../Sheet";
 import { useToast } from "../Toast";
 import { formatCountdown, useNowMs } from "./timeFormat";
 
@@ -166,33 +166,28 @@ export function MonthlyTestSheet({
     ? new Date(triggeredAt).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", second: "2-digit" })
     : null;
 
+  const sub = [probe.rack_name, probe.node_name ?? probe.node_id].filter(Boolean).join(" · ");
+
   return (
     <Sheet
       open
       title={S.testTitle}
+      sub={sub}
+      closeLabel={S.testEnd}
       onClose={handleClose}
       footer={
-        <SheetFooter>
-          {!triggered && (
-            <button type="button" className="button-outline" disabled={recordTest.isPending} onClick={markFailed}>
-              {S.testMarkFailed}
-            </button>
-          )}
-          <button type="button" className="button-outline" onClick={triggered ? handleClose : advance}>
+        <div className="sheet-buttons">
+          <button type="button" className="button-soft" onClick={triggered ? handleClose : advance}>
             {triggered ? S.testEnd : S.testSkip}
           </button>
           <button type="button" className="button-main" disabled={!triggered} onClick={advance}>
             {isLast ? S.testFinish : S.testNext}
           </button>
-        </SheetFooter>
+        </div>
       }
     >
       <div className="stack">
-        <p className="muted small">
-          {probe.rack_name ? `${probe.rack_name} · ` : ""}
-          {probe.node_name ?? probe.node_id}
-        </p>
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+        <div className="safety-test-head">
           <span className="step-of">
             Probe {idx + 1} of {probes.length} · {probe.label}
           </span>
@@ -202,7 +197,7 @@ export function MonthlyTestSheet({
             </span>
           )}
         </div>
-        <div className="wizard-dots" aria-hidden="true">
+        <div className="wizard-dots safety-wizard-dots" aria-hidden="true">
           {probes.map((p, i) => (
             <span
               key={`${p.node_id}:${p.entity_id}`}
@@ -247,6 +242,20 @@ export function MonthlyTestSheet({
             </button>
           )}
         </div>
+
+        {!triggered && (
+          <div className="safety-test-fail">
+            <span className="muted small">Probe didn't respond?</span>
+            <button
+              type="button"
+              className="link-button safety-test-fail-btn"
+              disabled={recordTest.isPending}
+              onClick={markFailed}
+            >
+              {S.testMarkFailed}
+            </button>
+          </div>
+        )}
 
         {triggered && !isLast && (
           <div className="safety-notice">

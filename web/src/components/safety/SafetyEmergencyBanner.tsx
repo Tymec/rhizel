@@ -60,7 +60,7 @@ export function SafetyEmergencyBanner({ onSafetyPage = false }: { onSafetyPage?:
         {buzzerNode && !buzzerNode.silenced_until && (
           <button
             type="button"
-            className="button-danger safety-btn-sm"
+            className="safety-btn-danger-solid safety-btn-sm"
             disabled={silence.isPending}
             onClick={() =>
               silence.mutate(

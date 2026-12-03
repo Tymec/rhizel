@@ -41,7 +41,10 @@ export const nodes = {
       `${name} has no login on the broker. Make a new password on its page and enter it on the node.`,
     attachLink: "Set up",
     simulated: "Simulated",
-    role: { unit: "Unit node", pot: "Pot node" } as Record<string, string>,
+    role: { unit: "Unit node", pot: "Pot node", rack: "Rack node", circulator: "Circulator node" } as Record<
+      string,
+      string
+    >,
     live: {
       online: "online",
       asleep: (next: string | null) => (next ? `asleep · next wake ${next}` : "asleep"),

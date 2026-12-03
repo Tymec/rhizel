@@ -6,6 +6,7 @@ import { PhoneSafetyLink } from "../src/components/BottomNav";
 import { SideNav } from "../src/components/SideNav";
 import { MaintenanceSheet } from "../src/components/safety/MaintenanceSheet";
 import { MonthlyTestSheet } from "../src/components/safety/MonthlyTestSheet";
+import { AlertRow } from "../src/components/sensors/AlertRow";
 import { Safety } from "../src/pages/Safety";
 import { System } from "../src/pages/System";
 import { strings } from "../src/strings";
@@ -316,5 +317,46 @@ describe("Navigation shield badge & System quick maintenance", () => {
     });
     renderAt(<System />, { path: "/systems/:id", url: `/systems/${SYS_ID}` });
     expect(await screen.findByRole("button", { name: strings.safety.maintenanceAction })).toBeInTheDocument();
+  });
+
+  it("links rack-scoped and maintenance_expiring alerts to /safety", () => {
+    renderAt(
+      <ul>
+        <AlertRow
+          a={{
+            id: "a1",
+            kind: "bus_disagreement",
+            severity: "critical",
+            scope: { type: "rack", id: RACK_ID, name: "Main rack", system_ids: [] },
+            metric: null,
+            value: null,
+            limit: null,
+            opened_at: "2026-12-02T10:00:00Z",
+            acked_at: null,
+            closed_at: null,
+            test: false,
+          }}
+        />
+        <AlertRow
+          a={{
+            id: "a2",
+            kind: "maintenance_expiring",
+            severity: "warning",
+            scope: { type: "node", id: "rz-rack-a1b2c3", name: "Rack controller", system_ids: [] },
+            metric: "leak_tray_1",
+            value: null,
+            limit: null,
+            opened_at: "2026-12-02T10:00:00Z",
+            acked_at: null,
+            closed_at: null,
+            test: false,
+          }}
+        />
+      </ul>,
+      { path: "/alerts", url: "/alerts" },
+    );
+    const links = screen.getAllByRole("link");
+    expect(links[0]).toHaveAttribute("href", "/safety");
+    expect(links[1]).toHaveAttribute("href", "/safety?extend=rz-rack-a1b2c3:leak_tray_1");
   });
 });

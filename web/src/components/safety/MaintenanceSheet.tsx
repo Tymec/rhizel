@@ -7,8 +7,9 @@ import {
 import { useEffect, useMemo, useState } from "react";
 import { useSafety, useSafetyMaintenance } from "../../api/safetyQueries";
 import { strings } from "../../strings";
+import { useWide } from "../../useWide";
 import { errorText } from "../SaveForm";
-import { Sheet, SheetFooter } from "../Sheet";
+import { Sheet } from "../Sheet";
 import { useToast } from "../Toast";
 import { formatCountdown, useNowMs } from "./timeFormat";
 
@@ -25,6 +26,7 @@ export type MaintenanceTarget = {
  * Floor sentinels are excluded from scopes (WS-MNT-01).
  */
 export function MaintenanceSheet({ target, onClose }: { target: MaintenanceTarget | null; onClose: () => void }) {
+  const wide = useWide();
   const safety = useSafety(Boolean(target));
   const maint = useSafetyMaintenance();
   const toast = useToast();
@@ -86,29 +88,44 @@ export function MaintenanceSheet({ target, onClose }: { target: MaintenanceTarge
     );
   };
 
+  const sub = [target.node.rack_name, target.node.name ?? target.node.id].filter(Boolean).join(" · ");
+
   return (
     <Sheet
       open
       title={activeEntry ? (selectedProbe?.label ?? S.maintTitle) : S.maintTitle}
+      sub={sub}
+      closeLabel={activeEntry ? "Close" : "Cancel"}
       onClose={onClose}
       footer={
         activeEntry ? (
-          <SheetFooter>
-            <button type="button" className="button-outline" onClick={onClose}>
-              Close
-            </button>
+          wide ? (
+            <>
+              <button type="button" className="button-soft" onClick={onClose}>
+                Close
+              </button>
+              <button
+                type="button"
+                className="button-danger safety-foot-btn"
+                disabled={maint.isPending}
+                onClick={() => submit(0, "Maintenance ended")}
+              >
+                {S.maintEnd}
+              </button>
+            </>
+          ) : (
             <button
               type="button"
-              className="button-danger safety-foot-btn"
+              className="button-danger"
               disabled={maint.isPending}
               onClick={() => submit(0, "Maintenance ended")}
             >
               {S.maintEnd}
             </button>
-          </SheetFooter>
-        ) : (
-          <SheetFooter>
-            <button type="button" className="button-outline" onClick={onClose}>
+          )
+        ) : wide ? (
+          <>
+            <button type="button" className="button-soft" onClick={onClose}>
               Cancel
             </button>
             <button
@@ -119,15 +136,20 @@ export function MaintenanceSheet({ target, onClose }: { target: MaintenanceTarge
             >
               {S.maintStart(minutes)}
             </button>
-          </SheetFooter>
+          </>
+        ) : (
+          <button
+            type="button"
+            className="button-main"
+            disabled={maint.isPending || !effectiveScope}
+            onClick={() => submit(minutes, `Maintenance started (${minutes} min)`)}
+          >
+            {S.maintStart(minutes)}
+          </button>
         )
       }
     >
       <div className="stack">
-        <p className="muted small">
-          {target.node.rack_name ? `${target.node.rack_name} · ` : ""}
-          {target.node.name ?? target.node.id}
-        </p>
         {activeEntry ? (
           <>
             <div className="safety-notice" data-tone="warn">
