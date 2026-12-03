@@ -21,11 +21,12 @@ type CalSample = Extract<LiveEvent, { type: "calibration_sample" }>;
 const PH_PRESETS = [4.01, 6.86, 7.0, 9.18, 10.01] as const;
 const EC_PRESETS = [1.413, 2.764, 12.88] as const;
 const MOISTURE_PRESETS = ["dry", "wet"] as const;
+const C = strings.nodes.calibrate;
 
 function formatRef(kind: "ph" | "ec" | "moisture", ref: number | "dry" | "wet"): string {
   if (kind === "ph" && typeof ref === "number") return ref.toFixed(2);
-  if (ref === "dry") return "Dry";
-  if (ref === "wet") return "Wet";
+  if (ref === "dry") return C.dry;
+  if (ref === "wet") return C.wet;
   return String(ref);
 }
 
@@ -97,7 +98,7 @@ export function CalibrateSheet({ node, entity, onClose }: { node: NodeView; enti
     activeRef.current = false;
     setResult(res.calibration ?? null);
     setPhase("done");
-    toast.show(`${sensorName(entity)} calibrated`);
+    toast.show(C.done(sensorName(entity)));
   };
 
   const canCommit =
@@ -115,12 +116,12 @@ export function CalibrateSheet({ node, entity, onClose }: { node: NodeView; enti
         disabled={cal.isPending || node.liveness !== "online"}
         onClick={() => void start().catch((err) => toast.show(errorText(err)))}
       >
-        Start calibration
+        {C.start}
       </button>
     ) : phase === "capture" ? (
       <div className="sheet-buttons">
         <button type="button" className="button-soft" onClick={handleClose}>
-          Cancel
+          {C.cancel}
         </button>
         <button
           type="button"
@@ -128,12 +129,12 @@ export function CalibrateSheet({ node, entity, onClose }: { node: NodeView; enti
           disabled={!canCommit || cal.isPending}
           onClick={() => void commit().catch((err) => toast.show(errorText(err)))}
         >
-          Save to node
+          {C.save}
         </button>
       </div>
     ) : (
       <button type="button" className="button-main" onClick={onClose}>
-        Done
+        {C.close}
       </button>
     );
 
@@ -142,7 +143,7 @@ export function CalibrateSheet({ node, entity, onClose }: { node: NodeView; enti
   return (
     <Sheet
       open
-      title={`Calibrate ${sensorName(entity)}`}
+      title={C.title(sensorName(entity))}
       sub={nodeName(node)}
       closeLabel={phase === "done" ? strings.actions.close : undefined}
       onClose={handleClose}
@@ -159,16 +160,10 @@ export function CalibrateSheet({ node, entity, onClose }: { node: NodeView; enti
         </div>
         {phase === "intro" && (
           <div className="stack">
-            <p className="muted node-sheet-intro">
-              {kind === "ph"
-                ? "Rinse the pH probe in distilled water and prepare at least 2 buffer solutions (e.g. pH 7.00 and 4.01)."
-                : kind === "ec"
-                  ? "Rinse the EC probe and prepare a standard conductivity solution (e.g. 1.413 mS/cm)."
-                  : "Prepare the soil moisture sensor in open air (dry) and submerged in water (wet)."}
-            </p>
+            <p className="muted node-sheet-intro">{C.intro[kind]}</p>
             {node.liveness !== "online" && (
               <p role="alert" className="notice-warn small">
-                Node must be online to calibrate. Wake battery nodes by holding the button 3 s or plugging in USB.
+                {C.offline}
               </p>
             )}
           </div>
@@ -180,20 +175,20 @@ export function CalibrateSheet({ node, entity, onClose }: { node: NodeView; enti
               <div className="cal-live-val tabular">
                 {sample
                   ? `${sample.val !== null ? sample.val.toFixed(kind === "ec" ? 3 : 2) : "—"} · ${sample.raw.toFixed(1)}${kind === "ph" ? " mV" : ""}`
-                  : "Waiting for probe…"}
+                  : C.waitingProbe}
               </div>
               <div className="cal-live-meta small muted tabular">
                 {sample ? (
                   <>
                     <span>
                       {sample.stable
-                        ? `Stable · σ ${sample.sigma.toFixed(2)}`
-                        : `Stabilising ${sample.stable_s ?? 0}/10 s · σ ${sample.sigma.toFixed(2)}`}
+                        ? C.stable(sample.sigma.toFixed(2))
+                        : C.stabilising(sample.stable_s ?? 0, sample.sigma.toFixed(2))}
                     </span>
                     {sample.temp_c !== null && <span> · {sample.temp_c.toFixed(1)} °C</span>}
                   </>
                 ) : (
-                  <span>Listening for live probe samples…</span>
+                  <span>{C.listening}</span>
                 )}
               </div>
               <div className="cal-bar" aria-hidden="true">
@@ -208,9 +203,7 @@ export function CalibrateSheet({ node, entity, onClose }: { node: NodeView; enti
             </div>
 
             <div className="stack-tight">
-              <span className="field-label">
-                {kind === "ph" ? "Buffer solution (pH)" : kind === "ec" ? "Standard (mS/cm)" : "Reference point"}
-              </span>
+              <span className="field-label">{C.reference[kind]}</span>
               <div className="chip-row">
                 {(kind === "ph" ? PH_PRESETS : kind === "ec" ? EC_PRESETS : MOISTURE_PRESETS).map((p) => {
                   const done = captured.includes(p);
@@ -236,11 +229,11 @@ export function CalibrateSheet({ node, entity, onClose }: { node: NodeView; enti
               disabled={cal.isPending}
               onClick={() => void capture().catch((err) => toast.show(errorText(err)))}
             >
-              {cal.isPending ? "Capturing…" : `Capture ${formatRef(kind, selectedRef)}`}
+              {cal.isPending ? C.capturing : C.capture(formatRef(kind, selectedRef))}
             </button>
 
             {captured.length > 0 && (
-              <div role="group" className="chip-row" aria-label="Captured points">
+              <div role="group" className="chip-row" aria-label={C.captured}>
                 {captured.map((pt) => (
                   <Badge key={String(pt)} tone="ok">
                     ✓ {formatRef(kind, pt)}
@@ -254,24 +247,22 @@ export function CalibrateSheet({ node, entity, onClose }: { node: NodeView; enti
         {phase === "done" && (
           <div className="stack">
             <div className="kit-card cal-live-card">
-              <p className="kit-row-title">Calibration saved to node</p>
+              <p className="kit-row-title">{C.saved}</p>
               {result?.slope_pct !== null && result?.slope_pct !== undefined && (
                 <p className="tabular">
-                  Slope: <b>{result.slope_pct.toFixed(1)} %</b>
+                  {C.slope} <b>{result.slope_pct.toFixed(1)} %</b>
                   {result.offset_mv !== null && result.offset_mv !== undefined && (
-                    <span className="muted"> · Offset {result.offset_mv.toFixed(1)} mV</span>
+                    <span className="muted"> · {C.offset(result.offset_mv.toFixed(1))}</span>
                   )}
                 </p>
               )}
               {result?.k_factor !== null && result?.k_factor !== undefined && (
                 <p className="tabular">
-                  K factor: <b>{result.k_factor.toFixed(3)}</b>
+                  {C.kFactor} <b>{result.k_factor.toFixed(3)}</b>
                 </p>
               )}
               {result?.slope_pct !== null && result?.slope_pct !== undefined && result.slope_pct < PROBE_SLOPE_MIN && (
-                <p className="notice-warn small">
-                  Probe slope is below {PROBE_SLOPE_MIN} %. Clean or replace the pH probe soon.
-                </p>
+                <p className="notice-warn small">{C.lowSlope(PROBE_SLOPE_MIN)}</p>
               )}
             </div>
           </div>

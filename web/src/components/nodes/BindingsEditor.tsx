@@ -12,8 +12,11 @@ import { Link } from "react-router";
 import { apiFetch } from "../../api/client";
 import { useNotify } from "../../api/notifyQueries";
 import { useSystems } from "../../api/queries";
+import { strings } from "../../strings";
 import { Badge } from "../kit";
 import { sensorName } from "./nodeWords";
+
+const B = strings.nodes.bindings;
 
 type RackRow = { id: string; name: string };
 
@@ -75,7 +78,7 @@ export function BindingsEditor({
 
   const quickFillField = systems.length > 0 && (
     <label className="field">
-      <span className="field-label">Quick-fill all sensors from system</span>
+      <span className="field-label">{B.quickFill}</span>
       <select
         className="field-input"
         defaultValue=""
@@ -83,11 +86,11 @@ export function BindingsEditor({
           if (ev.target.value) quickPick(ev.target.value);
         }}
       >
-        <option value="">Pick a system to auto-fill…</option>
+        <option value="">{B.quickFillPick}</option>
         {systems.map((s) => (
           <option key={s.id} value={s.id}>
             {s.name}
-            {s.is_test ? " (Test)" : ""}
+            {s.is_test ? B.testSuffix : ""}
           </option>
         ))}
       </select>
@@ -110,9 +113,9 @@ export function BindingsEditor({
 
       {pushMissing && (
         <p role="alert" className="notice-warn small">
-          Leak sensors and water movers require a tested Urgent notification channel.{" "}
+          {B.pushNeeded}{" "}
           <Link to="/settings/notifications" className="notice-warn-link">
-            Set up notifications
+            {B.setUpNotifications}
           </Link>
         </p>
       )}
@@ -126,32 +129,32 @@ export function BindingsEditor({
             <div key={e.id} className="kit-row node-binding-row">
               <span className="kit-row-main">
                 <span className="kit-row-title">
-                  {sensorName(e)} {risky && <Badge tone="warn">Safety</Badge>}
+                  {sensorName(e)} {risky && <Badge tone="warn">{B.safety}</Badge>}
                 </span>
               </span>
               <select
-                aria-label={`Target for ${sensorName(e)}`}
+                aria-label={B.targetFor(sensorName(e))}
                 className="field-input node-binding-select"
                 value={val}
                 onChange={(ev) => setOne(e, ev.target.value)}
               >
-                <option value="">Leave unbound</option>
+                <option value="">{B.unbound}</option>
                 {systems.length > 0 && (
-                  <optgroup label="Systems & reservoirs">
+                  <optgroup label={B.systems}>
                     {systems.map((s) => {
                       const isWater = isWaterEntity(e);
                       const targetKey = isWater && s.reservoir?.id ? `reservoir:${s.reservoir.id}` : `system:${s.id}`;
                       return (
                         <option key={s.id} value={targetKey}>
                           {s.name}
-                          {isWater && s.reservoir?.id ? " (reservoir)" : ""}
+                          {isWater && s.reservoir?.id ? B.reservoirSuffix : ""}
                         </option>
                       );
                     })}
                   </optgroup>
                 )}
                 {racks.length > 0 && (
-                  <optgroup label="Racks">
+                  <optgroup label={B.racks}>
                     {racks.map((r) => (
                       <option key={r.id} value={`rack:${r.id}`}>
                         {r.name}
