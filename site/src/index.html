@@ -38,7 +38,10 @@
 <body>
   <header class="wrap top">
     <a class="brand" href="/"><img src="favicon.svg" alt="" width="28" height="28">Rhizel</a>
-    <a href="https://github.com/Tymec/rhizel">GitHub</a>
+    <a class="icon-button" href="https://github.com/Tymec/rhizel">
+      <span class="sr-only">Rhizel on GitHub</span>
+      <svg viewBox="0 0 16 16" width="22" height="22" aria-hidden="true" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>
+    </a>
   </header>
 
   <main class="wrap">
@@ -47,7 +50,8 @@
       <p>Rhizel keeps track of hydroponic systems, soil pots and seedlings: what needs doing today, what you did last time, and how each plant is getting on. Free and open source.</p>
       <p class="actions">
         <a class="button" href="#run">Run it with Docker</a>
-        <a href="https://github.com/Tymec/rhizel">Read the source</a>
+        <button class="button secondary" type="button" disabled aria-describedby="demo-note">Demo</button>
+        <span class="note" id="demo-note">A public demo is planned.</span>
       </p>
     </section>
 
@@ -81,7 +85,7 @@
 
     <section id="run">
       <h2>Run it</h2>
-      <p>Docker Compose on a small <code>amd64</code> home server, behind your own reverse proxy.</p>
+      <p>Docker Compose on a small <code>amd64</code> or <code>arm64</code> home server, behind your own reverse proxy.</p>
 <pre><code>git clone https://github.com/Tymec/rhizel.git
 cd rhizel/deploy
 cp .env.example .env
@@ -98,7 +102,7 @@ docker compose up -d</code></pre>
   </main>
 
   <footer class="wrap">
-    <a href="https://github.com/Tymec/rhizel/blob/main/LICENSE">AGPL-3.0</a>
+    <p>Free and open source under <a href="https://github.com/Tymec/rhizel/blob/main/LICENSE">AGPL-3.0</a></p>
     <a href="mailto:contact@rhizel.app">contact@rhizel.app</a>
   </footer>
 </body>

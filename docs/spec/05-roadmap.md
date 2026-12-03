@@ -70,7 +70,7 @@ Firmware lives in its own repository (02 §1).
 | Q1 | Sensor tier | Budget everywhere (D11). The only upgrade is a K=1 EC board on the fruiting reservoirs, because the cheap one can't read past ~2 mS/cm. Plus a handheld pen as the reference. |
 | Q2 | Light dimming | Main light = a ~200 W LED with a dimmer and, ideally, a 0–10 V input → 0–10 V from the rack node, verified at M3. If there's no usable input, `lg_main` is plug-only. Fixtures declare `dimming: none \| 0_10v` (01 §3.1). |
 | Q3 | Relays vs. smart plugs | Smart plugs with a local API and metering for the 230 V light and air pump (D8). **Model still open** (Shelly or Tasmota; D8 allows a relay only as an enclosed, certified unit, never a bare module). Water pumps are 12 V DC on Rhizel nodes with hardware interlocks and the safety bus (D9, D10), so a leak stops them without depending on Wi-Fi. Night-off schedules run locally. |
-| Q4 | Docker host | Any small amd64 Docker host (04 §1). |
+| Q4 | Docker host | Any small amd64 or arm64 Docker host (04 §1). |
 | Q8 | RCD | A 30 mA RCD is required on the rack's feed: check your fuse box for a 30 mA / ΔI device with a T button, and if there is none, use a 30 mA RCD plug adapter (build template). |
 | Q9 | MQTT broker | Mosquitto ships in `deploy/docker-compose.yml`. Reuse an existing broker if you have one. |
 | Q10 | Doser channels | 6-channel board, 4 fitted: Part A, Part B, **pH-down (the "X")**, HOCl. Spares for Cal-Mag and pH-up or a 3rd part (D14, 07 §3.1). |

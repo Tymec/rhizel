@@ -21,7 +21,7 @@ Delete the hints in *italics* as you fill things in.
 | Space | *Indoors? Rented (no drilling)? Which room?* | Freestanding rack + light frame (00 §2) |
 | Tap water | *Hard or soft? Tap-water EC if you know it.* | Nutrient version, Cal-Mag need (grow/03) |
 | Mains | *Voltage. A 30 mA RCD is required on the rack feed: is there one in your fuse box (30 mA / ΔI + a T button), or do you need a plug-in adapter? (05 Q8)* | 30 mA RCD on the rack feed (01 §3) |
-| Server host | *Any small amd64 box that runs Docker* | Resource budget in 04 §1 |
+| Server host | *Any small amd64 or arm64 box that runs Docker* | Resource budget in 04 §1 |
 | Network | *LAN only? How do you reach it remotely (VPN)? Reverse proxy + HTTPS?* | 04 §1 (HTTPS, base URL from config) |
 | Notifications | *Web push devices; Apprise services (Gotify, Discord, ntfy, …) and what each receives; heartbeat watcher (healthchecks.io, Uptime Kuma, …)* | D7, WS-ALR-05 |
 | Timezone | *POSIX TZ string, e.g. `CET-1CEST,M3.5.0,M10.5.0/3`* | FW-TIME-01, quiet hours, digest |

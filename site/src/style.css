@@ -6,7 +6,13 @@
   font-display: swap;
 }
 
+/* --space: the one gap above and below every divider. --space-s / --space-l: the smaller and larger gaps.
+   --gutter: the page's side margin on narrow screens. */
 :root {
+  --space: 32px;
+  --space-s: 24px;
+  --space-l: 48px;
+  --gutter: 40px;
   color-scheme: light dark;
   --bg: light-dark(#f3f5f1, #0f1210);
   --surface: light-dark(#ffffff, #191d1a);
@@ -39,10 +45,22 @@ body {
 
 a {
   color: var(--accent);
+  font-weight: 700;
+  text-decoration: none;
   text-underline-offset: 3px;
 }
 
-a:focus-visible {
+a:hover,
+p a:not(.button) {
+  text-decoration: underline;
+}
+
+.brand:hover {
+  text-decoration: none;
+}
+
+a:focus-visible,
+button:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 3px;
 }
@@ -57,6 +75,30 @@ footer {
   padding-block: 20px;
 }
 
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.icon-button {
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+}
+
+.icon-button:hover {
+  border-color: var(--accent);
+}
+
 .brand {
   display: flex;
   align-items: center;
@@ -68,7 +110,7 @@ footer {
 
 h1 {
   max-width: 17ch;
-  margin: 48px 0 16px;
+  margin: var(--space-l) 0 16px;
   font-size: clamp(2rem, 6vw, 3.25rem);
   line-height: 1.1;
   letter-spacing: -0.02em;
@@ -90,8 +132,8 @@ p {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 20px;
-  margin-top: 24px;
+  gap: 12px;
+  margin-top: var(--space-s);
 }
 
 .button {
@@ -106,8 +148,30 @@ p {
   text-decoration: none;
 }
 
+.button:hover {
+  text-decoration: none;
+}
+
+.button.secondary {
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--muted);
+  font: inherit;
+  font-weight: 700;
+}
+
+.button:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.note {
+  color: var(--muted);
+  font-size: 14px;
+}
+
 .shot {
-  margin: 40px 0 56px;
+  margin: var(--space) 0;
 }
 
 .shot img {
@@ -119,17 +183,28 @@ p {
 .features {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
-  gap: 0 40px;
+  gap: var(--space) var(--gutter);
+}
+
+.features p {
+  margin-bottom: 0;
 }
 
 .features div {
-  padding: 18px 0;
+  padding-top: var(--space);
   border-top: 1px solid var(--line);
 }
 
 #run,
 .notes {
-  margin-top: 56px;
+  margin-top: var(--space);
+  padding-top: var(--space);
+  border-top: 1px solid var(--line);
+}
+
+#run > :last-child,
+.notes > :last-child {
+  margin-bottom: 0;
 }
 
 pre {
@@ -143,15 +218,24 @@ pre {
   line-height: 1.7;
 }
 
-footer {
-  margin-top: 56px;
+/* `footer.wrap`, or `.wrap`'s own margin and padding win. Width matches the sections' lines. */
+footer.wrap {
+  width: calc(100% - var(--gutter));
+  max-width: 960px;
+  margin: var(--space) auto 0;
+  padding: var(--space) 0 var(--space-l);
   border-top: 1px solid var(--line);
+  color: var(--muted);
   font-size: 14px;
+}
+
+footer p {
+  margin: 0;
 }
 
 @media (max-width: 640px) {
   h1 {
-    margin-top: 24px;
+    margin-top: var(--space-s);
   }
 
   .shot img {

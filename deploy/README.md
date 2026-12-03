@@ -1,6 +1,6 @@
 # Deploying Rhizel
 
-The app is two containers, `db` (Postgres with TimescaleDB) and `server` (the API plus the built web app), plus two optional ones: `apprise` for notifications and `mosquitto` for sensor nodes. It serves plain HTTP and expects a **TLS-terminating reverse proxy** in front of it. The image is `linux/amd64` only (published and source builds). Budget: about 1.6 GB RAM in total with every option. An idle stack uses well under 200 MB.
+The app is two containers, `db` (Postgres with TimescaleDB) and `server` (the API plus the built web app), plus two optional ones: `apprise` for notifications and `mosquitto` for sensor nodes. It serves plain HTTP and expects a **TLS-terminating reverse proxy** in front of it. The image is published for `linux/amd64` and `linux/arm64`. Budget: about 1.6 GB RAM in total with every option. An idle stack uses well under 200 MB.
 
 ## First run
 
