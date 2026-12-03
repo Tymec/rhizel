@@ -1,7 +1,7 @@
 export const APPEARANCES = ["system", "dark", "light"] as const;
 export type Appearance = (typeof APPEARANCES)[number];
 
-export const PALETTES = ["default", "terracotta", "slate", "moss", "espresso"] as const;
+export const PALETTES = ["default", "terracotta", "slate", "moss", "espresso", "heather"] as const;
 export type Palette = (typeof PALETTES)[number];
 
 export const PHOTO_FITS = ["fill", "fit", "stretch"] as const;

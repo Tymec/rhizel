@@ -178,41 +178,6 @@
   gap: 24px;
   align-items: start;
 }
-.plant-cols.plant-top {
-  align-items: stretch;
-}
-.plant-cols.plant-top:has(.money-parts-fold[open]) {
-  align-items: start;
-}
-.plant-cols.plant-top > .stack {
-  display: flex;
-  flex-direction: column;
-}
-.plant-cols.plant-top > .stack > section:last-child {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-}
-.plant-cols.plant-top > .stack > section:last-child > .lid-full {
-  flex: 1;
-  display: grid;
-  place-items: center;
-}
-.plant-cols.plant-top > .stack > section:last-child > .care-group:last-of-type {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-}
-.plant-cols.plant-top > .stack > section:last-child > .care-group:last-of-type > .care-tiles {
-  flex: 1;
-}
-.plant-cols.plant-top > section[data-money] {
-  display: flex;
-  flex-direction: column;
-}
-.plant-cols.plant-top > section[data-money] > .money-card {
-  flex: 1;
-}
 .history-card .timeline-item {
   padding: 11px 0;
 }

@@ -19,6 +19,7 @@ export const settings = {
       slate: "Slate",
       moss: "Moss",
       espresso: "Espresso",
+      heather: "Heather",
     },
     species: "Species",
     speciesHint: "Built-in care profiles and your own species",

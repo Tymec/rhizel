@@ -307,22 +307,25 @@ function Fields({
           <PriceBox value={v.price} onChange={(price) => set({ ...v, price })} />
         )}
       </div>
-      <details className="gear-fold">
-        <summary>{v.power === "fixed" ? S.powerFixed : S.powerNone}</summary>
-        <Chips
-          label={S.powerFold}
-          value={v.power}
-          options={[
-            { value: "fixed", label: S.powerFixed },
-            { value: "none", label: S.powerNone },
-          ]}
-          onChange={(power) => set({ ...v, power })}
-        />
-      </details>
-      <details className="gear-fold" open={initial.notes !== ""}>
-        <summary>{S.notes}</summary>
-        <TextArea label={S.notes} value={v.notes} onChange={(notes) => set({ ...v, notes })} />
-      </details>
+      {/* The two folded extras sit side by side on wide screens, so Add equipment fits without scrolling. */}
+      <div className="gear-pair-wide">
+        <details className="gear-fold">
+          <summary>{v.power === "fixed" ? S.powerFixed : S.powerNone}</summary>
+          <Chips
+            label={S.powerFold}
+            value={v.power}
+            options={[
+              { value: "fixed", label: S.powerFixed },
+              { value: "none", label: S.powerNone },
+            ]}
+            onChange={(power) => set({ ...v, power })}
+          />
+        </details>
+        <details className="gear-fold" open={initial.notes !== ""}>
+          <summary>{S.notes}</summary>
+          <TextArea label={S.notes} value={v.notes} onChange={(notes) => set({ ...v, notes })} />
+        </details>
+      </div>
     </>
   );
 }

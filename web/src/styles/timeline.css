@@ -451,6 +451,12 @@ a.button-main {
   border-radius: var(--radius-tile);
   background: var(--surface-2);
 }
+/* In a wide dialog the photo leaves room for the caption, Save and Delete without scrolling. */
+@media (min-width: 900px) {
+  .photo-viewer-img {
+    max-height: 38vh;
+  }
+}
 .photo-open {
   display: block;
   border: 0;
