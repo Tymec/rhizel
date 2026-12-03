@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { posixTz } from "../src/nodes/posixTz.js";
 
 describe("posixTz", () => {
@@ -13,5 +13,14 @@ describe("posixTz", () => {
     ["Australia/Sydney", "<+10>-10<+11>,M10.1.0,M4.1.0/3"],
   ])("%s → %s", (iana, posix) => {
     expect(posixTz(iana, 2026)).toBe(posix);
+  });
+
+  // Every node's config asks for it, and working it out walks the whole year (about half a second).
+  it("works a zone out once", () => {
+    const first = posixTz("Europe/Berlin", 2026);
+    const spy = vi.spyOn(Intl.DateTimeFormat.prototype, "formatToParts");
+    expect(posixTz("Europe/Berlin", 2026)).toBe(first);
+    expect(spy).not.toHaveBeenCalled();
+    spy.mockRestore();
   });
 });
