@@ -136,7 +136,7 @@ Run `pnpm lint`, `pnpm -r typecheck`, and `pnpm -r test` before committing (serv
 
 </details>
 
-## Security & license
+## Contributing, security & license
 
 - Contributing: [CONTRIBUTING.md](CONTRIBUTING.md) and the [Code of Conduct](CODE_OF_CONDUCT.md)
 - Security notes and reporting: [SECURITY.md](SECURITY.md)

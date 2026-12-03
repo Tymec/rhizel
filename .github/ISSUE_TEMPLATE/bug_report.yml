@@ -53,8 +53,15 @@ body:
   - type: textarea
     id: logs
     attributes:
-      label: Logs or screenshots
-      description: Server log lines or a screenshot. Remove passwords, keys and personal details first.
+      label: Logs
+      description: Server or browser log lines. Remove passwords, keys and personal details first.
       render: shell
+    validations:
+      required: false
+  - type: textarea
+    id: screenshots
+    attributes:
+      label: Screenshots
+      description: Drag images here. Check them for personal details first.
     validations:
       required: false
