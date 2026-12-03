@@ -44,7 +44,7 @@ Numbered milestones (M0–M10) are the original plan. Milestones added later get
 ```
 rhizel/
   .github/              CI (lint, typecheck, test, image publish), Dependabot, PR template
-  .claude/skills/       assistant skills for reviews and releases
+  .claude/skills/       assistant skills for releases and dependency triage
   data/species/         built-in species files (YAML)
   deploy/               docker-compose.yml, mosquitto/, .env.example, backup and node scripts
   docs/spec/            this spec
