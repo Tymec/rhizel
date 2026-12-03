@@ -32,7 +32,7 @@ The app half also has an assistant endpoint (MCP) with an activity log of every 
 | Rack footprint | **Size the rack from the trays, not the containers.** T1 trays extend ≥ 5 cm past each container (WS-CON-01): a 20 L bucket needs a ≥ 40 cm tray, a 40 × 30 cm box ≥ 50 × 40 cm. N trays in a row need **Σ(tray widths)** of shelf, so check that sum against the shelf before buying. Measure the tray *floor*, not just the rim, since mortar tubs taper. |
 | Water + 230 V in a living space | Defense in depth against leaks (06), a **30 mA RCD** on the rack's feed, **no DIY 230 V wiring** (D8), and every installed water-moving pump is **low-voltage DC** (D9). Hand-held drain pumps fall under the supervised-work exception (WS-PRV-05). |
 | Quiet | Noise budget in [06 §7](06-water-safety.md). Noisy operations (dosing, draining) only run outside quiet hours. |
-| Server host | Any small amd64 Linux box running Docker (resource budget in 04 §1). |
+| Server host | Any small amd64 or arm64 Linux box running Docker (resource budget in 04 §1). |
 
 ## 3. Phase 1 & future systems
 
@@ -49,7 +49,7 @@ Phase 1 (M4) is a handful of static T1 systems with no water movers: typically D
 The target architecture. Built so far: the broker, ingest, notifications and the web UI; rules (targets, alerts and sensor tasks, M5a); automation comes with the addons (M9+).
 
 ```
-            ┌──────────────── Docker host (any small amd64 box) ────────────────┐
+            ┌──────────────── Docker host (any small 64-bit box) ────────────────┐
             │  mosquitto  ◄──►  Rhizel server (TS)  ◄──►  TimescaleDB       │
             │                    rules · automation · notify        · web UI    │
             └───────────────────────────────▲───────────────────────────────────┘

@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-# Rhizel app: Fastify server + built web app in one image (amd64).
+# Rhizel app: Fastify server + built web app in one image (amd64 and arm64).
 
 # Base images are written out in FROM (not passed through ARG) so Dependabot can update them.
 
@@ -24,10 +24,11 @@ RUN pnpm -r build
 # Server + its production dependencies (shared included) in a self-contained folder.
 RUN pnpm --filter @rhizel/server deploy --legacy --prod /out/server
 # Drop what never runs: type definitions, source maps, readmes, and native builds for other platforms
-# (sodium-native ships 15 of them). The image is amd64 on glibc only.
-RUN cd /out/server/node_modules/.pnpm \
+# (sodium-native ships 15 of them). The image is glibc only, built natively per platform.
+RUN arch="$(node -p process.arch)" \
+ && cd /out/server/node_modules/.pnpm \
  && find . \( -name '*.d.ts' -o -name '*.d.mts' -o -name '*.d.cts' -o -name '*.map' -o -name '*.md' \) -type f -delete \
- && find . -path '*/prebuilds/*' -mindepth 1 -maxdepth 5 -type d -name '*-*' ! -name 'linux-x64' -prune -exec rm -rf {} + \
+ && find . -path '*/prebuilds/*' -mindepth 1 -maxdepth 5 -type d -name '*-*' ! -name "linux-$arch" -prune -exec rm -rf {} + \
  && rm -rf @types+node@*
 # The runtime image has no shell to make this; the photos volume inherits its ownership on first use.
 RUN mkdir -p /out/photos /out/backups

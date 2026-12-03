@@ -10,7 +10,7 @@
   <a href="https://rhizel.app"><img src="https://img.shields.io/badge/website-rhizel.app-2f7d4f?style=flat-square&labelColor=191d1a" alt="Website: rhizel.app" /></a>
 </p>
 
-**Rhizel** is a self-hosted web app for managing indoor plants: hydroponic systems, soil pots, water culture, and propagation. It is single-user and LAN-only, meant to run on a small `amd64` home server behind your own reverse proxy (with a VPN for remote access), with no cloud services or accounts.
+**Rhizel** is a self-hosted web app for managing indoor plants: hydroponic systems, soil pots, water culture, and propagation. It is single-user and LAN-only, meant to run on a small `amd64` or `arm64` home server behind your own reverse proxy (with a VPN for remote access), with no cloud services or accounts.
 
 The web app is built and in daily use, and the MQTT node protocol runs end to end with simulated nodes. Custom ESP32 sensor nodes come next, then water-moving addons. If you are planning a physical grow setup, start with the [grow guides](docs/grow/README.md) or the [build template](docs/build-template.md).
 
@@ -57,7 +57,7 @@ Every milestone, its status and the open questions: [docs/spec/05-roadmap.md](do
 
 ### Docker Compose
 
-Runs the published `ghcr.io/tymec/rhizel` image (`linux/amd64`) with TimescaleDB and optional Apprise/Mosquitto behind your reverse proxy — see [**deploy/README.md**](deploy/README.md) for full setup, resource limits, proxy headers, backups, and upgrades.
+Runs the published `ghcr.io/tymec/rhizel` image (`linux/amd64`, `linux/arm64`) with TimescaleDB and optional Apprise/Mosquitto behind your reverse proxy — see [**deploy/README.md**](deploy/README.md) for full setup, resource limits, proxy headers, backups, and upgrades.
 
 ```sh
 cd deploy
