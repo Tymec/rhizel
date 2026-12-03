@@ -20,7 +20,7 @@ pnpm -r test
 
 ## Pull requests
 
-- Branch from `main` and open a PR against it. Fill in the [PR template](.github/pull_request_template.md); a CI check fails if the sections are empty.
+- Branch from `main` and open a PR against it. Branches in this repository are named `feat/`, `fix/`, `docs/`, `chore/`, `build/`, `ci/`, `refactor/`, `test/` or `release/` followed by a short slug; other names are rejected. Fill in the [PR template](.github/pull_request_template.md); a CI check fails if the sections are empty.
 - Keep a PR to one change. PRs are squash-merged, so the PR title and description become the commit.
 - User-visible changes get one plain line under `Coming next` in [`CHANGELOG.md`](CHANGELOG.md). Version bumps and releases are done by the maintainer.
 
