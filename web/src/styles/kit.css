@@ -221,6 +221,11 @@
   background: var(--surface-2);
   color: var(--muted);
 }
+/* Leaks and the safety bus only (style guide §8.2). */
+.badge-danger {
+  background: var(--danger-bg);
+  color: var(--danger);
+}
 .empty {
   display: grid;
   justify-items: center;

@@ -124,7 +124,7 @@ export function Propagation() {
 
   return (
     <section className="page page-propagate stack">
-      <header className="page-head">
+      <header className="page-head tab-head">
         <div className="page-head-main">
           <h1>{strings.pages.propagation}</h1>
           {wishlist

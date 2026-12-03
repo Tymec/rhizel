@@ -137,6 +137,13 @@ describe("Safety page", () => {
     expect(await screen.findByText(strings.safety.pushWarnTitle)).toBeInTheDocument();
     expect(screen.getByText("Main rack")).toBeInTheDocument();
     expect(screen.getByText(strings.safety.floorNeverMuted)).toBeInTheDocument();
+    // A probe is named after the system it watches, with the sensor in words on the line under it.
+    expect(screen.getAllByText("Pepper DWC").length).toBeGreaterThan(0);
+    expect(screen.getByText(/^Leak tray 1 · Dry · Armed$/)).toBeInTheDocument();
+    expect(screen.queryByText(/leak_tray_1/)).toBeNull();
+    // Healthy rows carry no badge: only the rack's own state.
+    expect(screen.queryByText(strings.safety.busPill.ok)).toBeNull();
+    expect(screen.getByText(strings.safety.rackState.ARMED!)).toBeInTheDocument();
   });
 
   it("shows emergency banner, disables Ack while wet, and calls silence endpoint", async () => {

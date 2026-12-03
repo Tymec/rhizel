@@ -31,19 +31,19 @@ export function SafetyEmergencyBanner({ onSafetyPage = false }: { onSafetyPage?:
     data.summary.bus_disagreements > 0 && !first
       ? S.busDisagreementTitle
       : first
-        ? `${first.state === "SAFE_HOLD" ? "Safe hold" : first.state === "BUS_LOST" ? "Safety bus lost" : "Safety bus tripped"}${
+        ? `${S.emergencyTitle[first.state] ?? S.emergencyTitle.TRIPPED}${
             first.sources.length ? ` · ${first.sources.map(entityWords).join(", ")}` : ""
           }`
-        : "Safety alert active";
+        : S.emergencyFallback;
 
   const subParts = [
     first?.rack_name ?? first?.name ?? first?.id,
-    data.summary.bus_disagreements > 0 ? "Bus disagreement detected" : null,
-    "Urgent alerts repeat every 5 min",
+    data.summary.bus_disagreements > 0 ? S.busDisagreementDetected : null,
+    S.alertsRepeat,
     buzzerNode?.silenced_until
-      ? `${S.silenced} (${formatCountdown(buzzerNode.silenced_until, nowMs)} left)`
+      ? S.silencedLeft(formatCountdown(buzzerNode.silenced_until, nowMs))
       : buzzerNode
-        ? "Buzzer active"
+        ? S.buzzerActive
         : null,
   ].filter(Boolean);
 
@@ -66,7 +66,7 @@ export function SafetyEmergencyBanner({ onSafetyPage = false }: { onSafetyPage?:
               silence.mutate(
                 { nodeId: buzzerNode.id, minutes: 15 },
                 {
-                  onSuccess: () => toast.show("Buzzer silenced for 15 min"),
+                  onSuccess: () => toast.show(S.silencedToast),
                   onError: (err) => toast.show(errorText(err)),
                 },
               )

@@ -116,6 +116,28 @@ describe("node values on a system", () => {
     expect(pot).toHaveTextContent("44 %");
   });
 
+  it("a leak probe reads dry or wet, and only a wet one is flagged", async () => {
+    const leak = (entity_id: string, value: boolean) => ({
+      entity_id,
+      class: "leak",
+      unit: null,
+      value,
+      quality: "ok",
+      time: ago(1),
+      stale: false,
+    });
+    api({
+      [`GET /api/systems/${SYS_ID}/nodes`]: [
+        { ...unitCard, role: "rack", values: [leak("leak_tray_1", false), leak("leak_tray_2", true)] },
+      ],
+    });
+    open();
+    const dry = await screen.findByText(N.card.leak("Leak tray 1", false));
+    expect(dry).not.toHaveAttribute("data-warn");
+    expect(dry).not.toHaveAttribute("data-danger");
+    expect(screen.getByText(N.card.leak("Leak tray 2", true))).toHaveAttribute("data-danger", "true");
+  });
+
   it("node events show in the system's history", async () => {
     api({
       [`GET /api/systems/${SYS_ID}/timeline`]: [

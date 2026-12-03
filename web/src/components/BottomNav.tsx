@@ -19,13 +19,7 @@ export function PhoneSafetyLink() {
       to="/safety"
       className="icon-button phone-safety-btn"
       data-tone={badge !== "ok" ? badge : undefined}
-      aria-label={
-        badge === "danger"
-          ? `${strings.safety.nav} (emergency)`
-          : badge === "warn"
-            ? `${strings.safety.nav} (attention needed)`
-            : strings.safety.nav
-      }
+      aria-label={badge === "ok" ? strings.safety.nav : strings.safety.navLabel(badge)}
     >
       <Icon name="shield" size={20} />
       {badge !== "ok" && <span className="safety-pip" data-tone={badge} aria-hidden="true" />}

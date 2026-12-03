@@ -160,7 +160,7 @@ export function System() {
             >
               <Icon name="shield" size={15} />
               {coveringProbe.maintenance_until
-                ? `Maint ${formatCountdown(coveringProbe.maintenance_until, nowMs)}`
+                ? strings.safety.maintCountdown(formatCountdown(coveringProbe.maintenance_until, nowMs))
                 : strings.safety.maintenanceAction}
             </button>
           </div>

@@ -1,6 +1,6 @@
 import type { AlertView } from "@rhizel/shared";
 import { describe, expect, it } from "vitest";
-import { alertLine } from "../src/components/sensors/alertWords";
+import { alertDanger, alertLine } from "../src/components/sensors/alertWords";
 
 const alert = (kind: string, metric: string | null) => ({ kind, metric, value: null, limit: null }) as AlertView;
 
@@ -12,5 +12,19 @@ describe("alertLine", () => {
   it("keeps pH lower-case at the start", () => {
     expect(alertLine(alert("calibration_due", "ph"))).toBe("pH calibration is due");
     expect(alertLine(alert("calibration_due", null))).toBe("pH calibration is due");
+  });
+});
+
+describe("alertDanger", () => {
+  const a = (kind: string, severity: string, closed_at: string | null = null) =>
+    ({ kind, severity, closed_at }) as AlertView;
+
+  it("is only for a live, critical leak or bus trip", () => {
+    expect(alertDanger(a("leak", "critical"))).toBe(true);
+    expect(alertDanger(a("bus_tripped", "critical"))).toBe(true);
+    // A drip during maintenance is a warning, and other urgent alerts keep the warning colour.
+    expect(alertDanger(a("leak", "warning"))).toBe(false);
+    expect(alertDanger(a("level_critical", "critical"))).toBe(false);
+    expect(alertDanger(a("leak", "critical", "2026-12-01T10:00:00Z"))).toBe(false);
   });
 });

@@ -42,7 +42,14 @@ function chip(v: SystemNodeCard["values"][number]): string | null {
   if (typeof v.value !== "boolean") return null;
   if (v.entity_id === "level_low") return N.card.levelLow(v.value);
   if (v.entity_id === "level_critical") return N.card.levelCritical(v.value);
+  if (v.class === "leak") return N.card.leak(sensorName({ id: v.entity_id }), v.value);
   return N.card.onOff(sensorName({ id: v.entity_id }), v.value);
+}
+
+/** A level sensor warns when the water is below its mark; a leak probe is the other way round, and a wet one is danger. */
+function chipTone(v: SystemNodeCard["values"][number]): "warn" | "danger" | undefined {
+  if (v.class === "leak") return v.value === true ? "danger" : undefined;
+  return v.value === false ? "warn" : undefined;
 }
 
 function NodeCard({ n, tz }: { n: SystemNodeCard; tz: string }) {
@@ -66,7 +73,12 @@ function NodeCard({ n, tz }: { n: SystemNodeCard; tz: string }) {
       {chips.length > 0 && (
         <span className="node-chips">
           {chips.map(({ v, text }) => (
-            <span key={v.entity_id} className="node-chip" data-warn={v.value === false ? "true" : undefined}>
+            <span
+              key={v.entity_id}
+              className="node-chip"
+              data-warn={chipTone(v) === "warn" ? "true" : undefined}
+              data-danger={chipTone(v) === "danger" ? "true" : undefined}
+            >
               {text}
             </span>
           ))}

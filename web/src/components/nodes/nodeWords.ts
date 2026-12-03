@@ -1,5 +1,5 @@
 import type { EntityView, NodeListItem } from "@rhizel/shared";
-import { localClock, relTime } from "@rhizel/shared";
+import { entityWords, localClock, relTime } from "@rhizel/shared";
 import { whenText } from "../../pages/settings/notifyWords";
 import { strings } from "../../strings";
 
@@ -60,13 +60,13 @@ export const withUnit = (v: number, unit: string | null, cls?: string | null) =>
 
 /** A sensor's name in words; never its raw id. */
 export function sensorName(e: Pick<EntityView, "id">): string {
-  return N.sensorNames[e.id] ?? N.unknownSensor(e.id);
+  return N.sensorNames[e.id] ?? N.unknownSensor(entityWords(e.id));
 }
 
-/** A sensor's value in words: levels as above/below, numbers with their unit. */
+/** A sensor's value in words: leak probes as wet/dry, levels as above/below, numbers with their unit. */
 export function sensorValue(e: Pick<EntityView, "value" | "unit" | "class">): string {
   if (e.value === null) return "—";
-  if (typeof e.value === "boolean") return N.levelWords(e.value);
+  if (typeof e.value === "boolean") return e.class === "leak" ? N.leakWords(e.value) : N.levelWords(e.value);
   return withUnit(e.value, e.unit, e.class);
 }
 

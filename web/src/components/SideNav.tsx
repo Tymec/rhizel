@@ -77,7 +77,7 @@ export function SideNav() {
                   ? strings.today.badge(due)
                   : strings.alerts.badge(alerts)
                 : safetyDot
-                  ? `${item.label} (${safetyDot === "danger" ? "emergency" : "attention needed"})`
+                  ? strings.safety.navLabel(safetyDot)
                   : undefined
             }
             title={collapsed ? item.label : undefined}

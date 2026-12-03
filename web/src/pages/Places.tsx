@@ -229,7 +229,7 @@ export function Places() {
 
   return (
     <section className="page stack">
-      <header className="page-head">
+      <header className="page-head tab-head">
         <div className="page-head-main">
           <h1>{strings.pages.places}</h1>
           {shelf ? <ShelfSummary /> : locations.data && <p className="muted">{summary}</p>}

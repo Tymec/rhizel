@@ -318,6 +318,11 @@
   background: var(--warn-bg);
   color: var(--warn);
 }
+/* A wet leak probe (style guide §8.2). */
+.node-chip[data-danger="true"] {
+  background: var(--danger-bg);
+  color: var(--danger);
+}
 .node-values {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
@@ -586,6 +591,15 @@
 .alert-row[data-urgent="true"] .alert-dot {
   background: var(--warn);
 }
+/* A live leak or bus trip is the one alert in the danger colour (style guide §8.2). */
+.alert-row[data-tone="danger"] .alert-dot {
+  border-color: var(--danger);
+  background: var(--danger);
+}
+.alerts-card .alert-row[data-tone="danger"] .alert-tag {
+  background: var(--danger-solid);
+  color: var(--danger-solid-text);
+}
 .alert-row[data-closed="true"] .alert-dot {
   border-color: var(--line);
   background: var(--line);
@@ -636,6 +650,19 @@
 .alert-banner-icon {
   flex: none;
   color: var(--warn);
+}
+.alert-banners:has(.alert-banner[data-tone="danger"]) {
+  border-color: color-mix(in srgb, var(--danger) 32%, var(--edge));
+}
+.alert-banner[data-tone="danger"] {
+  background: var(--danger-bg);
+}
+.alert-banner[data-tone="danger"] .alert-banner-icon {
+  color: var(--danger);
+}
+.alert-banner[data-tone="danger"] .alert-banner-badge {
+  background: var(--danger-solid);
+  color: var(--danger-solid-text);
 }
 .alert-banner-text {
   flex: 1;

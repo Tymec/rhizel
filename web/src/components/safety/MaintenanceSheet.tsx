@@ -64,7 +64,7 @@ export function MaintenanceSheet({ target, onClose }: { target: MaintenanceTarge
       label: p.label,
     }));
     if (t1Count > 1) {
-      opts.splice(1, 0, { value: "all_t1", label: `All T1 trays (${t1Count})` });
+      opts.splice(1, 0, { value: "all_t1", label: S.maintAllT1(t1Count) });
     }
     return opts;
   }, [target, liveProbes]);
@@ -95,20 +95,20 @@ export function MaintenanceSheet({ target, onClose }: { target: MaintenanceTarge
       open
       title={activeEntry ? (selectedProbe?.label ?? S.maintTitle) : S.maintTitle}
       sub={sub}
-      closeLabel={activeEntry ? "Close" : "Cancel"}
+      closeLabel={activeEntry ? S.close : S.cancel}
       onClose={onClose}
       footer={
         activeEntry ? (
           wide ? (
             <>
               <button type="button" className="button-soft" onClick={onClose}>
-                Close
+                {S.close}
               </button>
               <button
                 type="button"
                 className="button-danger safety-foot-btn"
                 disabled={maint.isPending}
-                onClick={() => submit(0, "Maintenance ended")}
+                onClick={() => submit(0, S.maintEnded)}
               >
                 {S.maintEnd}
               </button>
@@ -118,7 +118,7 @@ export function MaintenanceSheet({ target, onClose }: { target: MaintenanceTarge
               type="button"
               className="button-danger"
               disabled={maint.isPending}
-              onClick={() => submit(0, "Maintenance ended")}
+              onClick={() => submit(0, S.maintEnded)}
             >
               {S.maintEnd}
             </button>
@@ -126,13 +126,13 @@ export function MaintenanceSheet({ target, onClose }: { target: MaintenanceTarge
         ) : wide ? (
           <>
             <button type="button" className="button-soft" onClick={onClose}>
-              Cancel
+              {S.cancel}
             </button>
             <button
               type="button"
               className="button-main"
               disabled={maint.isPending || !effectiveScope}
-              onClick={() => submit(minutes, `Maintenance started (${minutes} min)`)}
+              onClick={() => submit(minutes, S.maintStarted(minutes))}
             >
               {S.maintStart(minutes)}
             </button>
@@ -142,7 +142,7 @@ export function MaintenanceSheet({ target, onClose }: { target: MaintenanceTarge
             type="button"
             className="button-main"
             disabled={maint.isPending || !effectiveScope}
-            onClick={() => submit(minutes, `Maintenance started (${minutes} min)`)}
+            onClick={() => submit(minutes, S.maintStarted(minutes))}
           >
             {S.maintStart(minutes)}
           </button>
@@ -152,22 +152,19 @@ export function MaintenanceSheet({ target, onClose }: { target: MaintenanceTarge
       <div className="stack">
         {activeEntry ? (
           <>
-            <div className="safety-notice" data-tone="warn">
-              <strong className="tabular">{formatCountdown(activeEntry.until, nowMs)} left</strong>
+            <p className="notice-warn">
+              <b className="tabular">{S.maintLeft(formatCountdown(activeEntry.until, nowMs))}</b>
               {" · "}
-              {selectedProbe?.wet
-                ? "Probe currently reads Wet — wipe dry before ending."
-                : "Probe currently reads Dry."}{" "}
-              {S.maintActiveNotice}
-            </div>
+              {selectedProbe?.wet ? S.maintReadsWet : S.maintReadsDry} {S.maintActiveNotice}
+            </p>
             <div className="stack-tight">
-              <span className="step-of">Extend timer (max 4 h)</span>
+              <span className="step-of">{S.maintExtendLabel}</span>
               <div className="chips">
                 <button
                   type="button"
                   className="chip-button"
                   disabled={maint.isPending || atCap}
-                  onClick={() => submit(Math.min(MAINTENANCE_MAX_MINUTES, remMin + 30), "Extended by 30 min", false)}
+                  onClick={() => submit(Math.min(MAINTENANCE_MAX_MINUTES, remMin + 30), S.maintExtended30, false)}
                 >
                   {S.maintExtend30}
                 </button>
@@ -175,7 +172,7 @@ export function MaintenanceSheet({ target, onClose }: { target: MaintenanceTarge
                   type="button"
                   className="chip-button"
                   disabled={maint.isPending || atCap}
-                  onClick={() => submit(Math.min(MAINTENANCE_MAX_MINUTES, remMin + 60), "Extended by 1 hour", false)}
+                  onClick={() => submit(Math.min(MAINTENANCE_MAX_MINUTES, remMin + 60), S.maintExtended60, false)}
                 >
                   {S.maintExtend60}
                 </button>
@@ -212,7 +209,7 @@ export function MaintenanceSheet({ target, onClose }: { target: MaintenanceTarge
                     aria-pressed={minutes === m}
                     onClick={() => setMinutes(m)}
                   >
-                    {m >= 60 ? `${m / 60} ${m === 60 ? "hour" : "hours"}` : `${m} min`}
+                    {S.maintSpan(m)}
                   </button>
                 ))}
               </div>

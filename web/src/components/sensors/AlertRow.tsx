@@ -2,7 +2,7 @@ import type { AlertView } from "@rhizel/shared";
 import { Link } from "react-router";
 import { useAckAlert } from "../../api/sensorQueries";
 import { strings } from "../../strings";
-import { alertLine, closedDay, lastedText, sinceText } from "./alertWords";
+import { alertDanger, alertLine, closedDay, lastedText, sinceText } from "./alertWords";
 
 const T = strings.alerts;
 
@@ -30,12 +30,15 @@ export function AlertRow({ a }: { a: AlertView }) {
     <li
       className="alert-row"
       data-urgent={urgent && !closed ? "true" : undefined}
+      data-tone={alertDanger(a) ? "danger" : undefined}
       data-closed={closed ? "true" : undefined}
     >
       <span className="alert-dot" aria-hidden="true" />
       <Link to={alertHref(a)} className="alert-row-main">
         <span className="alert-row-title">
-          {urgent && !closed && <span className="badge badge-warn alert-tag">{T.urgent}</span>}
+          {urgent && !closed && (
+            <span className={`badge ${alertDanger(a) ? "badge-danger" : "badge-warn"} alert-tag`}>{T.urgent}</span>
+          )}
           <b>{alertLine(a)}</b>
           {a.test && <span className="badge chip-test">{strings.nodes.testBadge}</span>}
         </span>

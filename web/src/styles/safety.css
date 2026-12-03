@@ -12,8 +12,8 @@
 }
 
 .safety-dot {
-  width: 9px;
-  height: 9px;
+  width: 10px;
+  height: 10px;
   border-radius: 50%;
   flex: none;
   display: inline-block;
@@ -25,9 +25,9 @@
 .safety-dot[data-tone="warn"] {
   background: var(--warn);
 }
+/* The one moving thing on the page, and only while a leak or bus trip is live. No ring when it can't move. */
 .safety-dot[data-tone="danger"] {
   background: var(--danger);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--danger) 28%, transparent);
   animation: safety-pulse 1.8s ease-in-out infinite;
 }
 
@@ -170,7 +170,7 @@
 .safety-sub-label {
   padding: 8px 16px 6px;
   font-size: var(--fs-xs);
-  font-weight: 700;
+  font-weight: 800;
   text-transform: uppercase;
   letter-spacing: 0.06em;
   color: var(--muted);
@@ -213,8 +213,18 @@
   gap: 2px;
 }
 .safety-row-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
   font-weight: 600;
   font-size: var(--fs-md);
+  overflow-wrap: anywhere;
+}
+/* The badge wraps under the name as one piece, never splitting it. */
+.safety-row-title .node-sim {
+  flex: none;
+  margin-left: 0;
 }
 .safety-row-sub {
   font-size: var(--fs-sm);
@@ -232,31 +242,6 @@
   flex: none;
   flex-wrap: wrap;
   justify-content: flex-end;
-}
-
-.safety-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 3px 10px;
-  border-radius: var(--r-pill);
-  font-size: var(--fs-xs);
-  font-weight: 650;
-  background: var(--soft);
-  color: var(--accent);
-  white-space: nowrap;
-}
-.safety-pill[data-tone="warn"] {
-  background: var(--warn-bg);
-  color: var(--warn);
-}
-.safety-pill[data-tone="danger"] {
-  background: var(--danger-bg);
-  color: var(--danger);
-}
-.safety-pill[data-tone="muted"] {
-  background: var(--surface-2);
-  color: var(--muted);
 }
 
 .safety-btn-sm {
@@ -396,17 +381,12 @@
 }
 
 .safety-notice {
-  padding: 10px 12px;
-  border-radius: var(--r-md);
+  padding: 10px 14px;
+  border-radius: var(--radius-tile);
   background: var(--panel);
   border: 1px solid var(--edge);
   color: var(--muted);
-  font-size: var(--fs-sm);
-}
-.safety-notice[data-tone="warn"] {
-  background: var(--warn-bg);
-  border-color: color-mix(in srgb, var(--warn) 40%, transparent);
-  color: var(--warn);
+  font-size: var(--fs-md);
 }
 .safety-notice[data-tone="danger"] {
   background: var(--danger-bg);
@@ -432,13 +412,6 @@
 .safety-dev-group + .safety-dev-group {
   padding-top: 10px;
   border-top: 1px solid var(--line);
-}
-.safety-dev-strip-label {
-  font-size: var(--fs-xs);
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: var(--muted);
 }
 .safety-dev-btns {
   display: flex;
@@ -504,7 +477,13 @@
   font-size: var(--fs-md);
 }
 
-/* System quick maintenance button in header */
+/* System quick maintenance button in header. On a phone it gets its own row under the title (style guide §3.2),
+   so a long system name never wraps around it. */
+@media (max-width: 899px) {
+  .page-head-actions:has(> .safety-sys-maint) {
+    flex-basis: 100%;
+  }
+}
 .safety-sys-maint {
   display: inline-flex;
   align-items: center;

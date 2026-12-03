@@ -94,7 +94,7 @@ export function Badge({
   children,
   title,
 }: {
-  tone: "warn" | "ok" | "plain";
+  tone: "warn" | "ok" | "plain" | "danger";
   children: ReactNode;
   title?: string;
 }) {

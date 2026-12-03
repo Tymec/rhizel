@@ -88,7 +88,7 @@ export function Today() {
 
   return (
     <section className="page stack">
-      <header className="page-head today-head">
+      <header className="page-head today-head tab-head">
         <div className="page-head-main">
           <h1>{strings.pages.today}</h1>
           <p className="muted">{date}</p>

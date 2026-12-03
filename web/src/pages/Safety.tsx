@@ -18,79 +18,71 @@ import {
 } from "../api/safetyQueries";
 import { PhoneSettingsLink } from "../components/BottomNav";
 import { Icon } from "../components/icons";
-import { Card, EmptyState } from "../components/kit";
+import { Badge, Card, EmptyState } from "../components/kit";
 import { useAlertCount } from "../components/navItems";
-import { roleWord } from "../components/nodes/nodeWords";
+import { roleWord, sensorName } from "../components/nodes/nodeWords";
 import { errorText } from "../components/SaveForm";
 import { Skeleton } from "../components/Skeleton";
 import { MaintenanceSheet, type MaintenanceTarget } from "../components/safety/MaintenanceSheet";
 import { MonthlyTestSheet } from "../components/safety/MonthlyTestSheet";
 import { SafetyEmergencyBanner } from "../components/safety/SafetyEmergencyBanner";
 import { formatCountdown, useNowMs } from "../components/safety/timeFormat";
+import { sinceText } from "../components/sensors/alertWords";
 import { useToast } from "../components/Toast";
 import { strings } from "../strings";
 import { useWide } from "../useWide";
 
 const S = strings.safety;
 
-function rackStatePill(r: SafetyRackView): { tone: "ok" | "warn" | "danger" | "muted"; label: string } {
-  if (r.bus_disagreement) return { tone: "danger", label: "Bus disagreement" };
-  if (r.state === "TRIPPED") return { tone: "danger", label: "Tripped" };
-  if (r.state === "SAFE_HOLD") return { tone: "danger", label: "Safe hold" };
-  if (r.state === "BUS_LOST") return { tone: "danger", label: "Bus lost" };
-  if (r.state === "OFFLINE") return { tone: "danger", label: "Offline" };
-  if (r.state === "MAINT")
-    return {
-      tone: "warn",
-      label: `Maintenance · ${r.active_maintenance.length} ${r.active_maintenance.length === 1 ? "tray" : "trays"}`,
-    };
-  if (r.state === "TEST") return { tone: "warn", label: "Testing probe" };
-  if (r.state === "ARMED") return { tone: "ok", label: "Armed" };
-  return { tone: "muted", label: "Unmonitored" };
+type Tone = "ok" | "warn" | "danger" | "plain";
+
+function rackStatePill(r: SafetyRackView): { tone: Tone; label: string } {
+  if (r.bus_disagreement) return { tone: "danger", label: S.rackState.disagreement! };
+  if (r.state === "MAINT") return { tone: "warn", label: S.rackMaintenance(r.active_maintenance.length) };
+  const label = S.rackState[r.state] ?? S.rackState.UNMONITORED!;
+  if (r.state === "TEST") return { tone: "warn", label };
+  if (r.state === "ARMED") return { tone: "ok", label };
+  const down = r.state === "TRIPPED" || r.state === "SAFE_HOLD" || r.state === "BUS_LOST" || r.state === "OFFLINE";
+  return { tone: down ? "danger" : "plain", label };
 }
 
-function nodeDotTone(n: SafetyNodeView): "ok" | "warn" | "danger" | "muted" {
+function nodeDotTone(n: SafetyNodeView): Tone {
   if (n.liveness !== "online") return "danger";
   if (n.state === "TRIPPED" || n.state === "SAFE_HOLD" || n.state === "BUS_LOST") return "danger";
   if (n.state === "MAINT" || n.state === "TEST") return "warn";
   if (n.state === "ARMED") return "ok";
-  return "muted";
+  return "plain";
 }
 
-function probeDotTone(p: SafetyProbeView): "ok" | "warn" | "danger" | "muted" {
+function probeDotTone(p: SafetyProbeView): Tone {
   if (p.status === "wet" || p.status === "fault") return "danger";
   if (p.status === "maint" || p.status === "test") return "warn";
   if (p.status === "ok") return "ok";
-  return "muted";
+  return "plain";
 }
 
+/** A probe's name: the system it sits under, or the sensor itself when it watches the rack. */
+const probeTitle = (p: SafetyProbeView) =>
+  p.target?.type === "system" ? p.target.name : sensorName({ id: p.entity_id });
+/** Which of a system's sensors a probe is; nothing when the title already says it. */
+const probeWhich = (p: SafetyProbeView) => (p.target?.type === "system" ? sensorName({ id: p.entity_id }) : null);
+
+/** A maintenance scope in words: one probe, or every T1 tray. */
+const scopeWords = (scope: string) => (scope === "all_t1" ? S.activity.allT1 : entityWords(scope));
+
 function eventLabel(e: SafetyEventView): string {
-  switch (e.type) {
-    case "leak_detected":
-      return `Leak detected (${e.entity_id ? entityWords(e.entity_id) : "probe"})`;
-    case "leak_cleared":
-      return `Leak cleared (${e.entity_id ? entityWords(e.entity_id) : "probe"})`;
-    case "bus_tripped":
-      return "Safety bus tripped";
-    case "bus_cleared":
-      return "Safety bus cleared";
-    case "safety_ack":
-      return "Latch acknowledged";
-    case "maintenance_on":
-      return `Maintenance started (${e.data.scope ? entityWords(String(e.data.scope)) : "tray"})`;
-    case "maintenance_off":
-      return `Maintenance ended (${e.data.scope ? entityWords(String(e.data.scope)) : "tray"})`;
-    case "sensor_tested":
-      return `Probe tested (${e.entity_id ? entityWords(e.entity_id) : "probe"})`;
-    case "fault":
-      return `Fault (${e.entity_id ? entityWords(e.entity_id) : "node"})`;
-    case "came_online":
-      return "Node came online";
-    case "went_offline":
-      return "Node went offline";
-    default:
-      return e.type.replaceAll("_", " ");
-  }
+  const line = S.events[e.type];
+  if (!line) return strings.nodes.unknownSensor(e.type);
+  if (e.type === "maintenance_on" || e.type === "maintenance_off")
+    return line(e.data.scope ? scopeWords(String(e.data.scope)) : S.eventTray);
+  return line(e.entity_id ? entityWords(e.entity_id) : e.type === "fault" ? S.eventNode : S.eventProbe);
+}
+
+/** A probe's monthly test: the dot's colour, and a badge only when it needs doing. */
+function testState(p: SafetyProbeView): { tone: Tone; label: string } {
+  if (p.last_test_result === "failed") return { tone: "warn", label: S.failedBadge };
+  if (p.test_due) return { tone: "warn", label: S.dueBadge };
+  return { tone: p.last_tested_at ? "ok" : "plain", label: "" };
 }
 
 /** Dedicated Water Safety page (`/safety`, M5c §4). */
@@ -143,13 +135,9 @@ export function Safety() {
   const subtitleParts =
     data && hasAnyNodes
       ? [
-          monitoredCount > 0 ? `${monitoredCount} ${monitoredCount === 1 ? "rack" : "racks"} monitored` : null,
-          data.summary.active_maintenance > 0
-            ? `${data.summary.active_maintenance} ${data.summary.active_maintenance === 1 ? "tray" : "trays"} in maintenance`
-            : null,
-          data.summary.tests_due > 0
-            ? `${data.summary.tests_due} ${data.summary.tests_due === 1 ? "probe" : "probes"} due for monthly test`
-            : null,
+          monitoredCount > 0 ? S.racksMonitored(monitoredCount) : null,
+          data.summary.active_maintenance > 0 ? S.traysInMaintenance(data.summary.active_maintenance) : null,
+          data.summary.tests_due > 0 ? S.probesDue(data.summary.tests_due) : null,
         ].filter(Boolean)
       : [];
 
@@ -164,7 +152,7 @@ export function Safety() {
 
   return (
     <section className="page stack">
-      <header className="page-head today-head">
+      <header className="page-head today-head tab-head">
         <div className="page-head-main">
           <h1>{S.title}</h1>
           {subtitleParts.length > 0 && <p className="muted">{subtitleParts.join(" · ")}</p>}
@@ -259,7 +247,7 @@ export function Safety() {
                               <b>{r.name}</b>
                               <span className="muted small">
                                 {r.location_name ? `${r.location_name} · ` : ""}
-                                {r.nodes.length} {r.nodes.length === 1 ? "node" : "nodes"} on safety bus
+                                {S.nodesOnBus(r.nodes.length)}
                               </span>
                             </div>
                             <div className="safety-row-acts">
@@ -272,7 +260,7 @@ export function Safety() {
                                     maintMut.mutate(
                                       { nodeId: master.id, scope: "all_t1", minutes: 30 },
                                       {
-                                        onSuccess: () => toast.show("All T1 trays muted for 30 min"),
+                                        onSuccess: () => toast.show(S.allT1Done),
                                         onError: (err) => toast.show(errorText(err)),
                                       },
                                     )
@@ -281,9 +269,7 @@ export function Safety() {
                                   {S.allT1Action}
                                 </button>
                               )}
-                              <span className="safety-pill" data-tone={pill.tone}>
-                                {pill.label}
-                              </span>
+                              <Badge tone={pill.tone}>{pill.label}</Badge>
                             </div>
                           </div>
 
@@ -311,13 +297,17 @@ export function Safety() {
                                 <Link to={`/nodes/${n.id}`} className="safety-row-link">
                                   <span className="safety-dot" data-tone={nodeDotTone(n)} aria-hidden="true" />
                                   <span className="safety-row-main">
-                                    <span className="safety-row-title ellipsis">
+                                    <span className="safety-row-title">
                                       {n.name ?? n.id}
-                                      {n.simulated && <span className="badge badge-plain node-sim">SIM</span>}
+                                      {n.simulated && (
+                                        <span className="badge badge-plain node-sim">{strings.nodes.simulated}</span>
+                                      )}
                                     </span>
-                                    <span className="safety-row-sub ellipsis">
-                                      {n.bus_role === "master" ? "Bus master" : "Bus member"} · {n.id}
-                                      {n.last_seen_at ? ` · Seen ${relTime(n.last_seen_at)}` : ""}
+                                    <span className="safety-row-sub">
+                                      {n.bus_role === "master" ? S.busMaster : S.busMember} · {n.id}
+                                      {n.liveness !== "online" && n.last_seen_at
+                                        ? ` · ${S.seen(relTime(n.last_seen_at))}`
+                                        : ""}
                                     </span>
                                     {isLatched && localWetSources.length > 0 && (
                                       <span className="safety-row-hint">{S.ackDryHint}</span>
@@ -325,12 +315,16 @@ export function Safety() {
                                   </span>
                                 </Link>
                                 <div className="safety-row-acts">
-                                  <span
-                                    className="safety-pill"
-                                    data-tone={n.bus === "tripped" ? "danger" : n.bus === "ok" ? "ok" : "muted"}
-                                  >
-                                    {n.bus === "tripped" ? "Bus tripped" : n.bus === "ok" ? "Bus OK" : "Bus unknown"}
-                                  </span>
+                                  {/* A healthy bus needs no badge: the dot and the rack's state say it. */}
+                                  {(n.bus !== "ok" || r.bus_disagreement) && (
+                                    <Badge tone={n.bus === "tripped" ? "danger" : n.bus === "ok" ? "ok" : "plain"}>
+                                      {n.bus === "tripped"
+                                        ? S.busPill.tripped
+                                        : n.bus === "ok"
+                                          ? S.busPill.ok
+                                          : S.busPill.unknown}
+                                    </Badge>
+                                  )}
                                   {n.capabilities.includes("buzzer") && n.state === "TRIPPED" && !n.silenced_until && (
                                     <button
                                       type="button"
@@ -340,13 +334,13 @@ export function Safety() {
                                         silence.mutate(
                                           { nodeId: n.id, minutes: 15 },
                                           {
-                                            onSuccess: () => toast.show("Buzzer silenced for 15 min"),
+                                            onSuccess: () => toast.show(S.silencedToast),
                                             onError: (err) => toast.show(errorText(err)),
                                           },
                                         )
                                       }
                                     >
-                                      Silence
+                                      {S.silence}
                                     </button>
                                   )}
                                   {isLatched && (
@@ -359,13 +353,13 @@ export function Safety() {
                                         ack.mutate(
                                           { nodeId: n.id },
                                           {
-                                            onSuccess: () => toast.show(`${n.name ?? n.id} acknowledged`),
+                                            onSuccess: () => toast.show(S.acked(n.name ?? n.id)),
                                             onError: (err) => toast.show(errorText(err)),
                                           },
                                         )
                                       }
                                     >
-                                      {n.bus_role === "member" ? S.ackMember : S.ackLatch}
+                                      {S.ackLatch}
                                     </button>
                                   )}
                                   {!isLatched && <Icon name="forward" size={16} className="kit-row-chevron" />}
@@ -386,15 +380,19 @@ export function Safety() {
                                   >
                                     <span className="safety-dot" data-tone={probeDotTone(p)} aria-hidden="true" />
                                     <div className="safety-row-main">
-                                      <span className="safety-row-title ellipsis">{p.label}</span>
+                                      <span className="safety-row-title">{probeTitle(p)}</span>
                                       <span className="safety-row-sub tabular">
-                                        {p.status === "fault" ? "Fault (open circuit)" : p.wet ? "Wet" : "Dry"}
-                                        {p.maintenance_until
-                                          ? ` · Muted ${formatCountdown(p.maintenance_until, nowMs)} left`
-                                          : p.testing_until
-                                            ? ` · Testing (${formatCountdown(p.testing_until, nowMs)} left)`
-                                            : " · Armed"}
-                                        {p.kind === "t2" ? " · Single-scope only" : ""}
+                                        {[
+                                          probeWhich(p),
+                                          p.status === "fault" ? S.probeFaultOpen : p.wet ? S.probeWet : S.probeDry,
+                                          p.maintenance_until
+                                            ? S.probeMuted(formatCountdown(p.maintenance_until, nowMs))
+                                            : p.testing_until
+                                              ? S.probeTesting(formatCountdown(p.testing_until, nowMs))
+                                              : S.probeArmed,
+                                        ]
+                                          .filter(Boolean)
+                                          .join(" · ")}
                                       </span>
                                     </div>
                                     {p.can_mute && ownerNode && ownerNode.liveness === "online" && (
@@ -416,14 +414,12 @@ export function Safety() {
                                 >
                                   <span className="safety-dot" data-tone={probeDotTone(p)} aria-hidden="true" />
                                   <div className="safety-row-main">
-                                    <span className="safety-row-title">{p.label}</span>
+                                    <span className="safety-row-title">{probeTitle(p)}</span>
                                     <span className="safety-row-sub">
-                                      {p.status === "fault" ? "Fault" : p.wet ? "Wet" : "Dry"} · {S.floorAlwaysCritical}
+                                      {p.status === "fault" ? S.probeFault : p.wet ? S.probeWet : S.probeDry}
                                     </span>
                                   </div>
-                                  <span className="safety-pill" data-tone="muted">
-                                    {S.floorNeverMuted}
-                                  </span>
+                                  <Badge tone="plain">{S.floorNeverMuted}</Badge>
                                 </div>
                               ))}
                             </>
@@ -439,7 +435,7 @@ export function Safety() {
                                     .filter((p) => p.node_id === n.id);
                                   return (
                                     <div key={`dev-${n.id}`} className="safety-dev-group">
-                                      <span className="safety-dev-strip-label">Sim · {n.role}</span>
+                                      <span className="step-of">{S.sim.label(roleWord(n.role))}</span>
                                       <div className="safety-dev-btns">
                                         {nodeProbes.map((p) => (
                                           <button
@@ -457,9 +453,7 @@ export function Safety() {
                                               )
                                             }
                                           >
-                                            {p.wet
-                                              ? `Dry ${entityWords(p.entity_id)}`
-                                              : `Wet ${entityWords(p.entity_id)}`}
+                                            {(p.wet ? S.sim.dry : S.sim.wet)(entityWords(p.entity_id))}
                                           </button>
                                         ))}
                                         {n.bus_role === "member" && (
@@ -477,7 +471,7 @@ export function Safety() {
                                               )
                                             }
                                           >
-                                            {r.bus_disagreement ? "Fix bus disagree" : "Bus disagree"}
+                                            {r.bus_disagreement ? S.sim.busAgree : S.sim.busDisagree}
                                           </button>
                                         )}
                                         {n.bus_role === "master" && (
@@ -492,7 +486,7 @@ export function Safety() {
                                               )
                                             }
                                           >
-                                            Button 2× (all T1)
+                                            {S.sim.button}
                                           </button>
                                         )}
                                       </div>
@@ -520,9 +514,7 @@ export function Safety() {
                         <span className="safety-dot" data-tone={nodeDotTone(n)} aria-hidden="true" />
                         <span className="safety-row-main">
                           <span className="safety-row-title">{n.name ?? n.id}</span>
-                          <span className="safety-row-sub">
-                            {roleWord(n.role)} · Assign to a rack to monitor rack safety bus
-                          </span>
+                          <span className="safety-row-sub">{S.unassignedSub(roleWord(n.role))}</span>
                         </span>
                         <Icon name="forward" size={16} className="kit-row-chevron" />
                       </Link>
@@ -537,72 +529,62 @@ export function Safety() {
                 <div className="section-h">
                   <h2>{S.monthlyHeading}</h2>
                   <div className="safety-section-meta">
-                    <span className="muted small tabular">
-                      {currentTestsCount} / {allProbes.length} current
-                    </span>
+                    {wide && (
+                      <span className="muted small tabular">
+                        {S.testsUpToDate(currentTestsCount, allProbes.length)}
+                      </span>
+                    )}
                     {!wide && testableProbes.length > 0 && (
                       <button
                         type="button"
                         className="link-button"
                         onClick={() => setTestRun({ probes: testableProbes, startIdx: 0 })}
                       >
-                        Start test
+                        {S.startTest}
                       </button>
                     )}
                   </div>
                 </div>
                 <div className="kit-card">
-                  {allProbes.map((p, i) => (
-                    <div
-                      key={`test-${p.node_id}:${p.entity_id}`}
-                      className={`safety-row ${i === 0 ? "safety-row-first" : ""}`}
-                    >
-                      <span
-                        className="safety-dot"
-                        data-tone={
-                          p.test_due || p.last_test_result === "failed" ? "warn" : p.last_tested_at ? "ok" : "muted"
-                        }
-                        aria-hidden="true"
-                      />
-                      <div className="safety-row-main">
-                        <span className="safety-row-title ellipsis">{p.label}</span>
-                        <span className="safety-row-sub tabular">
-                          {p.last_tested_at
-                            ? `Last tested ${relTime(p.last_tested_at)}${p.test_due ? " · Overdue (>35 d)" : ""}`
-                            : `${S.neverTested}${p.test_due ? " · Overdue (>35 d)" : ""}`}
-                        </span>
+                  {allProbes.map((p, i) => {
+                    const test = testState(p);
+                    return (
+                      <div
+                        key={`test-${p.node_id}:${p.entity_id}`}
+                        className={`safety-row ${i === 0 ? "safety-row-first" : ""}`}
+                      >
+                        <span className="safety-dot" data-tone={test.tone} aria-hidden="true" />
+                        <div className="safety-row-main">
+                          <span className="safety-row-title">{probeTitle(p)}</span>
+                          <span className="safety-row-sub tabular">
+                            {[
+                              probeWhich(p) ?? p.rack_name,
+                              p.last_tested_at ? S.lastTested(relTime(p.last_tested_at)) : S.neverTested,
+                              p.test_due ? S.overdue : null,
+                            ]
+                              .filter(Boolean)
+                              .join(" · ")}
+                          </span>
+                        </div>
+                        <div className="safety-row-acts">
+                          {test.tone === "warn" && <Badge tone="warn">{test.label}</Badge>}
+                          <button
+                            type="button"
+                            className="button-outline safety-btn-sm"
+                            disabled={p.node_liveness !== "online"}
+                            onClick={() => {
+                              const startIdx = testableProbes.findIndex(
+                                (x) => x.node_id === p.node_id && x.entity_id === p.entity_id,
+                              );
+                              if (startIdx >= 0) setTestRun({ probes: testableProbes, startIdx });
+                            }}
+                          >
+                            {S.testAction}
+                          </button>
+                        </div>
                       </div>
-                      <div className="safety-row-acts">
-                        <span
-                          className="safety-pill"
-                          data-tone={
-                            p.test_due || p.last_test_result === "failed" ? "warn" : p.last_tested_at ? "ok" : "muted"
-                          }
-                        >
-                          {p.last_test_result === "failed"
-                            ? "Failed"
-                            : p.test_due
-                              ? S.dueBadge
-                              : p.last_tested_at
-                                ? S.okBadge
-                                : "Pending"}
-                        </span>
-                        <button
-                          type="button"
-                          className="button-outline safety-btn-sm"
-                          disabled={p.node_liveness !== "online"}
-                          onClick={() => {
-                            const startIdx = testableProbes.findIndex(
-                              (x) => x.node_id === p.node_id && x.entity_id === p.entity_id,
-                            );
-                            if (startIdx >= 0) setTestRun({ probes: testableProbes, startIdx });
-                          }}
-                        >
-                          {S.testAction}
-                        </button>
-                      </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               </section>
             )}
@@ -614,14 +596,18 @@ export function Safety() {
               <div className="section-h">
                 <h2>{S.commissioningHeading}</h2>
                 <span className="muted small tabular">
-                  {data.commissioning.length === 0 ? "All clear" : `${data.commissioning.length} pending`}
+                  {data.commissioning.length === 0
+                    ? S.commissioningClear
+                    : S.commissioningPending(data.commissioning.length)}
                 </span>
               </div>
               <div className="kit-card">
                 {data.commissioning.length === 0 ? (
                   <div className="safety-row safety-row-first">
                     <span className="safety-dot" data-tone="ok" aria-hidden="true" />
-                    <span className="safety-row-sub">Every water system and leak probe is commissioned.</span>
+                    <span className="safety-row-main">
+                      <span className="safety-row-sub">{S.commissioningDone}</span>
+                    </span>
                   </div>
                 ) : (
                   data.commissioning.map((g, i) => (
@@ -635,7 +621,7 @@ export function Safety() {
                       >
                         <span className="safety-dot" data-tone="warn" aria-hidden="true" />
                         <span className="safety-row-main">
-                          <span className="safety-row-title ellipsis">{g.target_name}</span>
+                          <span className="safety-row-title">{g.target_name}</span>
                           <span className="safety-row-sub">{g.detail}</span>
                         </span>
                         <Icon name="forward" size={16} className="kit-row-chevron" />
@@ -653,14 +639,14 @@ export function Safety() {
               <div className="kit-card">
                 {data.recent_events.length === 0 ? (
                   <div className="safety-log-row">
-                    <span className="muted small">No safety events recorded yet.</span>
+                    <span className="muted small">{S.noEvents}</span>
                   </div>
                 ) : (
                   data.recent_events.map((ev) => (
                     <div key={ev.id} className="safety-log-row">
                       <div className="safety-log-top">
                         <strong>{eventLabel(ev)}</strong>
-                        <span className="muted small tabular">{relTime(ev.time)}</span>
+                        <span className="muted small tabular">{sinceText(ev.time)}</span>
                       </div>
                       <span className="muted small">{ev.node_name ?? ev.node_id}</span>
                     </div>

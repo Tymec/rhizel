@@ -149,12 +149,12 @@ export function MonthlyTestSheet({
         node_id: probe.node_id,
         entity_id: probe.entity_id,
         result: "failed",
-        note: "Marked failed during monthly test",
+        note: S.testFailedNote,
       },
       {
         onSuccess: () => {
           setSavedForIdx((prev) => ({ ...prev, [idx]: "failed" }));
-          toast.show(`${probe.label} marked failed`);
+          toast.show(S.testMarkedFailed(probe.label));
           advance();
         },
         onError: (err) => toast.show(errorText(err)),
@@ -188,14 +188,8 @@ export function MonthlyTestSheet({
     >
       <div className="stack">
         <div className="safety-test-head">
-          <span className="step-of">
-            Probe {idx + 1} of {probes.length} · {probe.label}
-          </span>
-          {untilIso && (
-            <span className="safety-pill tabular" data-tone="warn">
-              {formatCountdown(untilIso, nowMs)} left
-            </span>
-          )}
+          <span className="step-of">{S.testStep(idx + 1, probes.length)}</span>
+          {untilIso && <span className="badge badge-warn tabular">{S.testLeft(formatCountdown(untilIso, nowMs))}</span>}
         </div>
         <div className="wizard-dots safety-wizard-dots" aria-hidden="true">
           {probes.map((p, i) => (
@@ -206,9 +200,7 @@ export function MonthlyTestSheet({
           ))}
         </div>
 
-        <div className="safety-notice" data-tone="warn">
-          {S.testOnlyThisNotice}
-        </div>
+        <p className="notice-warn">{S.testOnlyThisNotice}</p>
 
         {startError && (
           <p role="alert" className="form-error">
@@ -223,7 +215,7 @@ export function MonthlyTestSheet({
           <div className="safety-test-big">{triggered ? S.testTriggered(probe.label) : S.testWaiting(probe.label)}</div>
           <p className="muted small">
             {triggered
-              ? `${triggerTime ? `Confirmed at ${triggerTime}. ` : ""}${S.testTriggeredHint}`
+              ? `${triggerTime ? `${S.testConfirmedAt(triggerTime)} ` : ""}${S.testTriggeredHint}`
               : S.testWaitingHint}
           </p>
           {!triggered && probe.simulated && settings?.developer_mode && (
@@ -245,7 +237,7 @@ export function MonthlyTestSheet({
 
         {!triggered && (
           <div className="safety-test-fail">
-            <span className="muted small">Probe didn't respond?</span>
+            <span className="muted small">{S.testNoResponse}</span>
             <button
               type="button"
               className="link-button safety-test-fail-btn"
@@ -259,7 +251,7 @@ export function MonthlyTestSheet({
 
         {triggered && !isLast && (
           <div className="safety-notice">
-            Logged to safety test history. Next: <strong>{probes[idx + 1]?.label}</strong>.
+            {S.testSaved} <strong>{probes[idx + 1]?.label}</strong>
           </div>
         )}
       </div>

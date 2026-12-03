@@ -72,6 +72,8 @@ const SAFETY_EVENT_TYPES = [
 ];
 
 const iso = (d: Date | string | null | undefined) => (d ? new Date(d).toISOString() : null);
+/** "leak tray 1" → "Leak tray 1", to start a line. */
+const sentence = (words: string) => words.charAt(0).toUpperCase() + words.slice(1);
 const unixIso = (ts: number | null | undefined) => (typeof ts === "number" ? new Date(ts * 1000).toISOString() : null);
 
 function worstRackState(
@@ -409,7 +411,7 @@ export async function getSafetyOverview(db: Executor, config: Config, now = new 
         target_type: "system",
         target_id: s.id,
         target_name: s.name,
-        detail: "24 h wet leak test not recorded (WS-VER-01)",
+        detail: "Needs a leak test",
       });
     }
     if (risk === "active" && !done.has("t2_worksheet")) {
@@ -418,7 +420,7 @@ export async function getSafetyOverview(db: Executor, config: Config, now = new 
         target_type: "system",
         target_id: s.id,
         target_name: s.name,
-        detail: "T2 containment worksheet not recorded (WS-VER-01)",
+        detail: "Needs its T2 containment worksheet",
       });
     }
   }
@@ -433,7 +435,7 @@ export async function getSafetyOverview(db: Executor, config: Config, now = new 
         target_type: "node",
         target_id: n.id,
         target_name: n.name ?? n.id,
-        detail: `${entityWords(e.entityId)} binding not trigger-verified (WS-VER-01b)`,
+        detail: `${sentence(entityWords(e.entityId))} needs a trigger check`,
         node_id: n.id,
         entity_id: e.entityId,
       });

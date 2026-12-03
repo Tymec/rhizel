@@ -288,6 +288,30 @@
     min-height: 38px;
   }
 }
+/* Phone tab headers (Today, Plants, Spaces, Propagate, Safety): the title shares a row with the header buttons and
+   the line under it gets the full width, so one more button never wraps the date or the counts. */
+@media (max-width: 899px) {
+  .tab-head {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0 8px;
+  }
+  .tab-head .page-head-main {
+    display: contents;
+  }
+  .tab-head .page-head-main > h1 {
+    grid-area: 1 / 1;
+    min-width: 0;
+  }
+  .tab-head .page-head-main > :not(h1) {
+    grid-column: 1 / -1;
+  }
+  .tab-head > :not(.page-head-main) {
+    grid-area: 1 / 2;
+    flex-wrap: nowrap;
+  }
+}
 .page-head-actions {
   display: flex;
   align-items: center;
