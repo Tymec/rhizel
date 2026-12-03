@@ -39,10 +39,17 @@ body {
 
 a {
   color: var(--accent);
+  font-weight: 700;
+  text-decoration: none;
   text-underline-offset: 3px;
 }
 
-a:focus-visible {
+a:hover {
+  text-decoration: underline;
+}
+
+a:focus-visible,
+button:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 3px;
 }
@@ -55,6 +62,30 @@ footer {
   flex-wrap: wrap;
   gap: 12px;
   padding-block: 20px;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.icon-button {
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+}
+
+.icon-button:hover {
+  border-color: var(--accent);
 }
 
 .brand {
@@ -90,7 +121,7 @@ p {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 20px;
+  gap: 12px;
   margin-top: 24px;
 }
 
@@ -104,6 +135,28 @@ p {
   color: var(--accent-text);
   font-weight: 700;
   text-decoration: none;
+}
+
+.button:hover {
+  text-decoration: none;
+}
+
+.button.secondary {
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--muted);
+  font: inherit;
+  font-weight: 700;
+}
+
+.button:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.note {
+  color: var(--muted);
+  font-size: 14px;
 }
 
 .shot {
@@ -127,9 +180,23 @@ p {
   border-top: 1px solid var(--line);
 }
 
+#run {
+  margin-top: 16px;
+}
+
+.notes {
+  margin-top: 32px;
+}
+
 #run,
 .notes {
-  margin-top: 56px;
+  padding-top: 32px;
+  border-top: 1px solid var(--line);
+}
+
+#run > :last-child,
+.notes > :last-child {
+  margin-bottom: 0;
 }
 
 pre {
@@ -143,10 +210,19 @@ pre {
   line-height: 1.7;
 }
 
-footer {
-  margin-top: 56px;
+/* `footer.wrap`, or `.wrap`'s own margin and padding win. Width matches the sections' lines. */
+footer.wrap {
+  width: calc(100% - 40px);
+  max-width: 960px;
+  margin: 40px auto 0;
+  padding: 28px 0 48px;
   border-top: 1px solid var(--line);
+  color: var(--muted);
   font-size: 14px;
+}
+
+footer p {
+  margin: 0;
 }
 
 @media (max-width: 640px) {
