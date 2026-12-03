@@ -20,7 +20,7 @@ describe("Shell", () => {
     });
     vi.stubGlobal("fetch", fetchMock);
     renderAt(<Shell />, { path: "/", url: "/" });
-    expect(await screen.findByText(strings.errors.network)).toBeVisible();
+    expect(await screen.findByText(strings.errors.loadNetwork)).toBeVisible();
     const before = fetchMock.mock.calls.length;
     await userEvent.setup().click(screen.getByRole("button", { name: strings.actions.tryAgain }));
     await vi.waitFor(() => expect(fetchMock.mock.calls.length).toBeGreaterThan(before));

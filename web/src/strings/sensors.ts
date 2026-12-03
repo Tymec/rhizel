@@ -63,6 +63,7 @@ export const sensors = {
     needsLookHeading: "Needs a look",
     needsLook: (n: number) => `Needs a look · ${n}`,
     gotIt: "Got it",
+    calibrate: "Calibrate",
     seen: "Seen",
     urgent: "Urgent",
     openHeading: "Open",
@@ -72,7 +73,7 @@ export const sensors = {
     allSystems: "All systems",
     none: "Nothing needs a look.",
     noneRecent: "No alerts in the last 30 days.",
-    since: (when: string) => `since ${when}`,
+    since: (when: string) => `since\u00A0${when}`,
     lasted: (day: string, how: string) => `${day} · ${how}`,
     /** How long a closed alert lasted. */
     lastedMin: (n: number) => `${n} min`,

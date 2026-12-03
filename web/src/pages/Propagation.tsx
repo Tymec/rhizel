@@ -22,7 +22,7 @@ import { Icon, type IconName } from "../components/icons";
 import { Badge, EmptyBox, Panel, Segmented } from "../components/kit";
 import { PacketSheet } from "../components/PacketParts";
 import { PlantIcon } from "../components/PlantIcon";
-import { errorText } from "../components/SaveForm";
+import { errorText, loadErrorText } from "../components/SaveForm";
 import { Sheet } from "../components/Sheet";
 import { Skeleton } from "../components/Skeleton";
 import { useToast } from "../components/Toast";
@@ -63,7 +63,7 @@ function BatchCard({ b, common }: { b: BatchView; common: string }) {
   );
 }
 
-/** The vessel's next care as a pill (UI design §11.6): "Mist today" amber, "In 3 d" green. */
+/** The vessel's next care as a pill (UI design §11.6): "Mist today" amber, "Mist in 3 d" green. */
 function CarePill({ sum }: { sum: CareSummary[string] | undefined }) {
   const today = useToday();
   const w = sum?.worst;
@@ -180,7 +180,7 @@ export function Propagation() {
       {!seeds && !wishlist && (
         <>
           {(vessels.error ?? locations.error) && (
-            <p className="form-error">{errorText(vessels.error ?? locations.error)}</p>
+            <p className="form-error">{loadErrorText(vessels.error ?? locations.error)}</p>
           )}
           {(!vessels.data || !locations.data) && !vessels.error && !locations.error && (
             <Skeleton kind="cards" rows={2} />

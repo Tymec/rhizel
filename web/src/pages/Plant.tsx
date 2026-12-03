@@ -12,7 +12,7 @@ import { Icon, type IconName, PlantGlyph } from "../components/icons";
 import { Badge, Card, Row, TopBar } from "../components/kit";
 import { PhotoSheet } from "../components/PhotoInput";
 import { PlantIcon } from "../components/PlantIcon";
-import { errorText } from "../components/SaveForm";
+import { loadErrorText } from "../components/SaveForm";
 import { Sheet } from "../components/Sheet";
 import { Skeleton } from "../components/Skeleton";
 import { Tile } from "../components/Tile";
@@ -59,7 +59,7 @@ export function Plant() {
   const plant = usePlant(id);
   const species = useSpecies(plant.data?.species.id ?? "");
   if (!plant.data)
-    return plant.error ? <p className="page muted">{errorText(plant.error)}</p> : <Skeleton kind="page" />;
+    return plant.error ? <p className="page muted">{loadErrorText(plant.error)}</p> : <Skeleton kind="page" />;
   return <PlantPage p={plant.data} species={species.data} />;
 }
 

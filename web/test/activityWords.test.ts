@@ -29,3 +29,16 @@ describe("safety in Activity", () => {
     );
   });
 });
+
+describe("plain words in Activity", () => {
+  it("a custom reminder reads by its own words, or as Reminder, never as Custom", () => {
+    expect(what("task.done", { kind: "custom", text: "Wipe the lid" })).toBe("Done: Wipe the lid");
+    expect(what("task.done", { kind: "custom" })).toBe("Done: Reminder");
+    expect(what("task.snooze", { kind: "custom", days: 1 })).toBe("Snoozed Reminder for 1 d");
+  });
+
+  it("a simulator's line names sensors in words", () => {
+    expect(what("sim.inject", { what: "safety dry leak_tray_2" })).toBe("Simulated: safety dry leak tray 2");
+    expect(what("sim.inject", { what: "water_temp 27" })).toBe("Simulated: water temperature 27");
+  });
+});

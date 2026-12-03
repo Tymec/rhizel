@@ -467,7 +467,7 @@ describe("Adding a wish", () => {
     tab();
     await screen.findByText("Little Miss Figgy");
     await userEvent.click(screen.getByRole("button", { name: S.add }));
-    expect(await within(screen.getByRole("dialog")).findByText(strings.errors.internal)).toBeInTheDocument();
+    expect(await within(screen.getByRole("dialog")).findByText(strings.errors.loadInternal)).toBeInTheDocument();
   });
 
   it("POSTs a free-text plant from the header", async () => {

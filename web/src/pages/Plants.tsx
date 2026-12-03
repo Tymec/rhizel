@@ -9,7 +9,8 @@ import { shortDay, useDaysSince } from "../components/care/careWords";
 import { Icon } from "../components/icons";
 import { Badge, Card, EmptyBox, GroupHeader, Row } from "../components/kit";
 import { PlantIcon } from "../components/PlantIcon";
-import { errorText } from "../components/SaveForm";
+import { loadErrorText } from "../components/SaveForm";
+import { Skeleton } from "../components/Skeleton";
 import { normalize } from "../search";
 import { strings } from "../strings";
 import { useWide } from "../useWide";
@@ -134,7 +135,8 @@ export function Plants() {
           )}
         </div>
       </div>
-      {plants.error && <p className="form-error">{errorText(plants.error)}</p>}
+      {plants.error && <p className="form-error">{loadErrorText(plants.error)}</p>}
+      {!plants.data && !plants.error && <Skeleton kind="rows" rows={4} />}
       {plants.data && all.length === 0 && (
         <EmptyBox icon="plants" text={strings.plants.none} to="/plants/new" link={strings.plants.add} />
       )}

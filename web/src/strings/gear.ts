@@ -30,7 +30,7 @@ const KINDS: Record<EquipmentKind, string> = {
   heater: "Heater",
   other: "Other",
 };
-const UNITS: Record<ProductUnit, string> = { ml: "ml", l: "l", g: "g", kg: "kg", pcs: "pcs" };
+const UNITS: Record<ProductUnit, string> = { ml: "ml", l: "L", g: "g", kg: "kg", pcs: "pcs" };
 const small = (u: ProductUnit) => (u === "pcs" ? "pcs" : u === "l" || u === "ml" ? "ml" : "g");
 
 /** left_pct is null only for a product with no container (damaged data): nothing is said about what's left. */
@@ -46,7 +46,7 @@ const leftText = (p: Left) =>
       : p.left_pct <= 0
         ? leftEmpty
         : leftPct(p.left_pct);
-// Mid-sentence ("5 l · about 70% left") the same words start lower case.
+// Mid-sentence ("5 L · about 70% left") the same words start lower case.
 const leftInline = (p: Left) =>
   p.left_pcs !== null
     ? `about ${p.left_pcs} left`
@@ -78,7 +78,7 @@ export const gear = {
       empty: leftEmpty,
       /** "About 70% left", "About 32 left" or "About empty". */
       text: leftText,
-      /** In a shelf row: "5 l · about 70% left". */
+      /** In a shelf row: "5 L · about 70% left". */
       row: (size: string | null, p: Left) => [size, leftInline(p)].filter(Boolean).join(" · "),
     },
     product: {

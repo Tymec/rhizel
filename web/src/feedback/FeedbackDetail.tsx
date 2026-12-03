@@ -3,7 +3,7 @@ import { Navigate, useNavigate, useParams, useSearchParams } from "react-router"
 import { useDeleteFeedback, useFeedback, usePatchFeedback } from "../api/feedbackQueries";
 import { Icon } from "../components/icons";
 import { agoText } from "../components/nodes/nodeWords";
-import { errorText } from "../components/SaveForm";
+import { errorText, loadErrorText } from "../components/SaveForm";
 import { Sheet } from "../components/Sheet";
 import { Skeleton } from "../components/Skeleton";
 import { useToast } from "../components/Toast";
@@ -48,7 +48,7 @@ export function FeedbackDetail({ id, onDeleted }: { id: string; onDeleted: (id: 
   const [zoom, setZoom] = useState(false);
   if (gone) return null;
   if (q.isPending) return <Skeleton kind="rows" rows={3} />;
-  if (q.isError) return <p role="alert">{errorText(q.error)}</p>;
+  if (q.isError) return <p role="alert">{loadErrorText(q.error)}</p>;
   const f = q.data;
   const c = f.context;
   const fixed = f.status === "fixed";

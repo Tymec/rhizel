@@ -48,6 +48,9 @@ describe("NewSystem", () => {
     await set(strings.layout.cols, "3");
     expect(screen.queryByText(/Grid is .* but the container is/)).not.toBeInTheDocument();
     expect(screen.getAllByTestId("site-preview")).toHaveLength(6);
+    // The preview draws the spots; their internal keys stay off screen.
+    expect(screen.queryByText(/R1C1/)).toBeNull();
+    expect(screen.getAllByTestId("site-preview")[1]).toHaveAttribute("title", "Row 1 · spot 2");
     expect(screen.getByRole("button", { name: strings.actions.save })).toBeEnabled();
   });
 

@@ -8,7 +8,7 @@ import { Icon } from "../../components/icons";
 import { EmptyBox } from "../../components/kit";
 import { LiveDot } from "../../components/nodes/NodeRow";
 import { liveLine, nodeName } from "../../components/nodes/nodeWords";
-import { errorText } from "../../components/SaveForm";
+import { errorText, loadErrorText } from "../../components/SaveForm";
 import { Sheet } from "../../components/Sheet";
 import { Skeleton } from "../../components/Skeleton";
 import { Switch } from "../../components/Switch";
@@ -56,7 +56,7 @@ export function Developer() {
         {sims.isPending ? (
           <Skeleton kind="rows" rows={2} />
         ) : sims.isError ? (
-          <p role="alert">{errorText(sims.error)}</p>
+          <p role="alert">{loadErrorText(sims.error)}</p>
         ) : sims.data.length === 0 ? (
           <EmptyBox icon="node" text={D.none} />
         ) : (

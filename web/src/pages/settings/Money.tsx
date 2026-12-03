@@ -7,7 +7,7 @@ import { longDay } from "../../components/costs/rangeWords";
 import { DateField } from "../../components/DateField";
 import { TextField } from "../../components/fields";
 import { Icon } from "../../components/icons";
-import { errorText } from "../../components/SaveForm";
+import { errorText, loadErrorText } from "../../components/SaveForm";
 import { useToast } from "../../components/Toast";
 import { browserLocale, currencySign, formatUnitPrice, parseUnitPrice, useCurrency } from "../../money";
 import { strings } from "../../strings";
@@ -91,7 +91,7 @@ function ElectricityCard() {
         )}
       </div>
       <div className="kit-card costs-card stack-tight">
-        {prices.error && <p className="form-error">{errorText(prices.error)}</p>}
+        {prices.error && <p className="form-error">{loadErrorText(prices.error)}</p>}
         {now && (
           <dl className="money-now" data-testid="kwh-now">
             <div>

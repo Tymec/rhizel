@@ -7,7 +7,7 @@ import { useSingleFlight } from "../api/singleFlight";
 import { Card, Row, TopBar } from "../components/kit";
 import { PhotoSheet } from "../components/PhotoInput";
 import { PlantIcon } from "../components/PlantIcon";
-import { errorText } from "../components/SaveForm";
+import { errorText, loadErrorText } from "../components/SaveForm";
 import { Sheet } from "../components/Sheet";
 import { Skeleton } from "../components/Skeleton";
 import { Stepper } from "../components/Stepper";
@@ -28,7 +28,7 @@ export function Batch() {
   const wide = useWide();
   const [sheet, setSheet] = useState<"count" | "graduate" | "photo" | "edit" | null>(null);
   if (!batch.data)
-    return batch.error ? <p className="page muted">{errorText(batch.error)}</p> : <Skeleton kind="page" />;
+    return batch.error ? <p className="page muted">{loadErrorText(batch.error)}</p> : <Skeleton kind="page" />;
   const b = batch.data;
   const common = species.data?.find((s) => s.id === b.species_id)?.names.common ?? b.species_id;
   const heading = b.cultivar || common;

@@ -9,7 +9,7 @@ import { entryLine, entryWhat } from "../components/activityWords";
 import { DateField, describeDay } from "../components/DateField";
 import { SelectField } from "../components/fields";
 import { EmptyState, TopBar } from "../components/kit";
-import { errorText } from "../components/SaveForm";
+import { loadErrorText } from "../components/SaveForm";
 import { Sheet } from "../components/Sheet";
 import { Skeleton } from "../components/Skeleton";
 import { strings } from "../strings";
@@ -107,7 +107,7 @@ export function Activity() {
     <Skeleton kind="rows" rows={6} />
   ) : log.isError ? (
     <p className="form-error" role="alert">
-      {errorText(log.error)}
+      {loadErrorText(log.error)}
     </p>
   ) : days.length === 0 ? (
     <EmptyState title={filtered ? T.noMatch : T.empty} />
@@ -190,7 +190,7 @@ export function Activity() {
         <div className="activity-split">
           <div className="activity-split-list">{list}</div>
           <div className="activity-panel-col">
-            <h2 className="step-h">Details</h2>
+            <h2 className="step-h">{strings.activity.details}</h2>
             <aside className="activity-panel" aria-label={picked ? entryWhat(picked) : T.title}>
               {picked ? (
                 <>

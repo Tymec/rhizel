@@ -25,7 +25,7 @@ describe("wish activity sentences", () => {
     ).toEqual([
       "Added wish · Little Miss Figgy",
       "Changed wish · Little Miss Figgy",
-      "Marked as got · Little Miss Figgy",
+      "Marked as owned · Little Miss Figgy",
       "Back on the wishlist · Little Miss Figgy",
       "Removed wish · Little Miss Figgy",
     ]);

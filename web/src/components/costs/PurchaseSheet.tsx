@@ -18,7 +18,7 @@ import { useToday } from "../care/careWords";
 import { DateField } from "../DateField";
 import { TextField } from "../fields";
 import { Icon } from "../icons";
-import { errorText } from "../SaveForm";
+import { errorText, loadErrorText } from "../SaveForm";
 import { Sheet, useSheetCompanion } from "../Sheet";
 import { Skeleton } from "../Skeleton";
 import { LineEditor, LineSheet } from "./LineSheet";
@@ -50,7 +50,7 @@ export function PurchaseSheet({ id, onClose }: { id: string; onClose: () => void
         <div className="purchase-body">
           {one.error ? (
             <p className="form-error" role="alert">
-              {errorText(one.error)}
+              {loadErrorText(one.error)}
             </p>
           ) : (
             <Skeleton kind="rows" rows={3} />

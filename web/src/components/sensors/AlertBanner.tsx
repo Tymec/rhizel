@@ -45,7 +45,7 @@ export function AlertBanners(p: { systemId: string } | { nodeId: string }) {
                   to={`/nodes/${encodeURIComponent(a.scope.id)}?calibrate=${encodeURIComponent(a.metric)}`}
                   className="alert-banner-button"
                 >
-                  Calibrate
+                  {strings.alerts.calibrate}
                 </Link>
               )}
             {!a.acked_at && (

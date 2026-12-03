@@ -7,7 +7,7 @@ import { EmptyBox } from "../../components/kit";
 import { AddNodeSheet } from "../../components/nodes/AddNodeSheet";
 import { NodeRow } from "../../components/nodes/NodeRow";
 import { nodeName } from "../../components/nodes/nodeWords";
-import { errorText } from "../../components/SaveForm";
+import { errorText, loadErrorText } from "../../components/SaveForm";
 import { Skeleton } from "../../components/Skeleton";
 import { Switch } from "../../components/Switch";
 import { TimeField } from "../../components/TimeField";
@@ -74,7 +74,7 @@ export function Nodes({ current, children }: { current?: string; children?: Reac
       {nodes.isPending ? (
         <Skeleton kind="rows" rows={2} />
       ) : nodes.isError ? (
-        <p role="alert">{errorText(nodes.error)}</p>
+        <p role="alert">{loadErrorText(nodes.error)}</p>
       ) : (
         <>
           {list.length === 0 && <EmptyBox icon="node" text={N.empty} />}

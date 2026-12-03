@@ -5,6 +5,8 @@ export const activity = {
     title: "Activity",
     button: "Activity",
     sub: "What was done, by whom and why",
+    /** A custom reminder whose own words weren't kept with the entry. */
+    reminder: "Reminder",
     who: { everyone: "Everyone", user: "You", assistant: "Assistant", automation: "Automation", system: "System" },
     filterWho: "Who",
     allRooms: "All rooms",
@@ -13,6 +15,7 @@ export const activity = {
     showOlder: "Show older",
     empty: "Nothing here yet. Changes you, an assistant or an automation make show up here.",
     noMatch: "Nothing matches these filters.",
+    details: "Details",
     pick: "Pick an entry to see the details.",
     whoLabel: "Who",
     whatLabel: "What",

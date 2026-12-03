@@ -5,7 +5,7 @@ import { useSpeciesList } from "../api/queries";
 import { useWishes } from "../api/wishQueries";
 import { Card, EmptyBox, GroupHeader } from "../components/kit";
 import { PacketForm } from "../components/PacketParts";
-import { errorText } from "../components/SaveForm";
+import { loadErrorText } from "../components/SaveForm";
 import { Sheet, SheetFooter } from "../components/Sheet";
 import { Skeleton } from "../components/Skeleton";
 import { WishForm } from "../components/WishForm";
@@ -66,7 +66,7 @@ export function WishlistTab() {
     );
   }, [backReady, back, backSpecies, wishes.data, species.data, setParams]);
 
-  if (wishes.error) return <p className="form-error">{errorText(wishes.error)}</p>;
+  if (wishes.error) return <p className="form-error">{loadErrorText(wishes.error)}</p>;
   if (!wishes.data) return <Skeleton kind="cards" rows={2} />;
   const ready = wishes.data.filter((w) => !w.got_at && w.ready);
   const waiting = wishes.data.filter((w) => !w.got_at && !w.ready);

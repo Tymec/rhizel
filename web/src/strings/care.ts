@@ -23,17 +23,22 @@ export const care = {
     ecAfter: "EC after",
     alsoMeasured: "Measured too",
     reservoirShared: (n: number) => (n === 1 ? "Reservoir care · 1 plant" : `Reservoir care · shared by ${n} plants`),
-    /** Places card status (UI design §6.4): "Reading 1 d late", "Top up due today", "Water due in 2 d". */
+    /** The same heading for a soil pot, which has no reservoir. */
+    potShared: (n: number) => (n === 1 ? "Pot care" : `Pot care · shared by ${n} plants`),
+    /**
+     * Places card status (UI design §6.4): "Reading 1 d late", "Top up due today", "Water due in 2 d". The when-part
+     * holds together with no-break spaces, so a long reminder never wraps as "… 2 d / late".
+     */
     statusWords: (kind: string, daysLeft: number) =>
       daysLeft < 0
-        ? `${kind} ${-daysLeft} d late`
+        ? `${kind} ${-daysLeft}\u00A0d\u00A0late`
         : daysLeft === 0
-          ? `${kind} due today`
-          : `${kind} due in ${daysLeft} d`,
-    more: (n: number) => `+${n} more`,
-    /** Propagate pill (UI design §11.6): "Mist today", "Mist 2 d late", "In 3 d". */
+          ? `${kind} due\u00A0today`
+          : `${kind} due\u00A0in\u00A0${daysLeft}\u00A0d`,
+    more: (n: number) => `+${n}\u00A0more`,
+    /** Propagate pill (UI design §11.6): "Mist today", "Mist 2 d late", "Mist in 3 d". */
     pill: (kind: string, daysLeft: number) =>
-      daysLeft < 0 ? `${kind} ${-daysLeft} d late` : daysLeft === 0 ? `${kind} today` : `In ${daysLeft} d`,
+      daysLeft < 0 ? `${kind} ${-daysLeft} d late` : daysLeft === 0 ? `${kind} today` : `${kind} in ${daysLeft} d`,
     readingLine: (ph: number | undefined, ec: number | undefined, when: string) =>
       [ph !== undefined && `pH ${ph}`, ec !== undefined && `EC ${ec}`, when].filter(Boolean).join(" · "),
   },

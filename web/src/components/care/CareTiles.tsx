@@ -123,6 +123,8 @@ export function CareTiles({
   const { log, sheet } = useCareLogger();
   const home = status.data?.find((g) => g.scope.type === "system" && scope.type === "plant");
   const sharing = usePlants(home ? { system_id: home.scope.id } : {}, Boolean(home));
+  // Only a soil pot is watered by hand: it has no reservoir, so its tiles are headed "Pot care".
+  const soil = Boolean(home?.kinds.some((k) => k.kind === "water"));
   const groups = (status.data ?? [])
     .map((g) => ({ ...g, kinds: g.kinds.filter((k) => (only ? only(k.kind, g.scope) : true)) }))
     .filter((g) => g.kinds.length > 0);
@@ -148,8 +150,10 @@ export function CareTiles({
         <section key={sec.key} className="care-group" aria-label={sec.head?.scope.name ?? strings.care.title}>
           {sec.head && (
             <div className="care-group-h muted small">
-              {strings.care.reservoirShared((sharing.data ?? []).filter((p) => p.status === "alive").length || 1)} ·{" "}
-              {sec.head.scope.name}
+              {(soil ? strings.care.potShared : strings.care.reservoirShared)(
+                (sharing.data ?? []).filter((p) => p.status === "alive").length || 1,
+              )}{" "}
+              · {sec.head.scope.name}
             </div>
           )}
           <div className="tiles care-tiles">

@@ -4,13 +4,13 @@ import { Link } from "react-router";
 import { useProducts } from "../api/gearQueries";
 import { Icon } from "../components/icons";
 import { Card, EmptyBox } from "../components/kit";
-import { errorText } from "../components/SaveForm";
+import { loadErrorText } from "../components/SaveForm";
 import { Skeleton } from "../components/Skeleton";
 import { strings } from "../strings";
 
 const S = strings.gear;
 
-/** "5 l · about 70% left" with a thin bar. */
+/** "5 L · about 70% left" with a thin bar. */
 function ProductRow({ p }: { p: ProductView }) {
   const size = p.container ? S.product.size(p.container.size, p.unit) : null;
   const line = p.archived_at
@@ -45,7 +45,7 @@ export function ShelfSummary() {
 export function ShelfTab() {
   const products = useProducts({ include_archived: true });
   const [showFinished, setShowFinished] = useState(false);
-  if (products.error) return <p className="form-error">{errorText(products.error)}</p>;
+  if (products.error) return <p className="form-error">{loadErrorText(products.error)}</p>;
   if (!products.data) return <Skeleton kind="cards" rows={2} />;
   const live = products.data.filter((p) => !p.archived_at);
   const finished = products.data.filter((p) => p.archived_at);

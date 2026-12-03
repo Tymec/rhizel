@@ -28,7 +28,7 @@ import { Icon } from "../components/icons";
 import { TopBar } from "../components/kit";
 import { LidMap, occupantsBySite } from "../components/LidMap";
 import { SystemNodes } from "../components/nodes/NodeCard";
-import { errorText, SaveForm } from "../components/SaveForm";
+import { errorText, loadErrorText, SaveForm } from "../components/SaveForm";
 import { Sheet } from "../components/Sheet";
 import { Skeleton } from "../components/Skeleton";
 import { Switch } from "../components/Switch";
@@ -70,7 +70,7 @@ export function System() {
     : null;
   const nowMs = useNowMs(Boolean(coveringProbe?.maintenance_until));
   if (!system.data)
-    return system.error ? <p className="page muted">{errorText(system.error)}</p> : <Skeleton kind="page" />;
+    return system.error ? <p className="page muted">{loadErrorText(system.error)}</p> : <Skeleton kind="page" />;
   const s = system.data;
   const careScope = { type: "system" as const, id: s.id };
   const retired = s.status === "retired";
@@ -534,7 +534,9 @@ function LayoutForm({ s, onDone }: { s: SystemView; onDone: () => void }) {
             <FitErrors errors={fitErrors(s.container, layout)} />
             {confirming && (
               <p className={removed.length ? "warning" : "muted"} role="status">
-                {removed.length ? strings.layout.confirmRemoval(removed) : strings.layout.noRemoval}
+                {removed.length
+                  ? strings.layout.confirmRemoval(removed.map((k) => siteLabel(s.layout, k) || k))
+                  : strings.layout.noRemoval}
               </p>
             )}
           </>
@@ -615,7 +617,7 @@ function PutHere({
       ))}
       {place.error && (
         <p className="form-error" role="alert">
-          {errorText(place.error)}
+          {loadErrorText(place.error)}
         </p>
       )}
       <button type="button" className="button-main" onClick={() => onNewPlant(site.id)}>

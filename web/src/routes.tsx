@@ -7,7 +7,7 @@ import { useMe } from "./api/queries";
 import { BottomNav } from "./components/BottomNav";
 import { UsageProvider } from "./components/gear/UsageHost";
 import { OfflineLine } from "./components/OfflineLine";
-import { errorText } from "./components/SaveForm";
+import { loadErrorText } from "./components/SaveForm";
 import { OpenSearch, SearchDialog } from "./components/SearchDialog";
 import { SideNav } from "./components/SideNav";
 import { Skeleton } from "./components/Skeleton";
@@ -117,7 +117,7 @@ export function Shell() {
                 <section className="page page-narrow stack">
                   <div className="kit-card card-section">
                     <p role="alert" className="form-error">
-                      {errorText(me.error)}
+                      {loadErrorText(me.error)}
                     </p>
                     <button
                       type="button"

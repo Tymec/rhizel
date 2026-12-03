@@ -65,6 +65,9 @@ export const settings = {
     quietFrom: "Quiet from",
     quietUntil: "Quiet until",
     lateAfter: "Late after",
+    /** The short labels beside the controls under Quiet hours and Late after. */
+    hoursLabel: "Hours",
+    afterLabel: "After",
     lateHint: "Then the digest is louder",
     days: (n: number) => (n === 1 ? "1 day" : `${n} days`),
     devices: "Devices",

@@ -6,7 +6,7 @@ import { useCreateKey, useKeys, useRevokeKey } from "../../api/keyQueries";
 import { TextField } from "../../components/fields";
 import { Icon } from "../../components/icons";
 import { Segmented } from "../../components/kit";
-import { errorText } from "../../components/SaveForm";
+import { errorText, loadErrorText } from "../../components/SaveForm";
 import { Sheet } from "../../components/Sheet";
 import { Skeleton } from "../../components/Skeleton";
 import { useToast } from "../../components/Toast";
@@ -44,7 +44,7 @@ export function Assistants() {
       {keys.isPending ? (
         <Skeleton kind="rows" rows={2} />
       ) : keys.isError ? (
-        <p role="alert">{errorText(keys.error)}</p>
+        <p role="alert">{loadErrorText(keys.error)}</p>
       ) : keys.data.length === 0 ? (
         <section aria-label={A.keys} className="kit-card">
           <p className="muted notify-empty">{A.empty}</p>

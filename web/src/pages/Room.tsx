@@ -9,7 +9,7 @@ import { TextField } from "../components/fields";
 import { EquipmentCard } from "../components/gear/EquipmentCard";
 import { Icon } from "../components/icons";
 import { Card, EmptyBox, Row, TopBar } from "../components/kit";
-import { errorText, SaveForm } from "../components/SaveForm";
+import { errorText, loadErrorText, SaveForm } from "../components/SaveForm";
 import { Sheet } from "../components/Sheet";
 import { Skeleton } from "../components/Skeleton";
 import { strings } from "../strings";
@@ -55,7 +55,8 @@ export function Room() {
   // Same query as the card, so it is fetched once; retired equipment also keeps the room from being deleted.
   const equipment = useEquipment({ location_id: locationId, include_retired: true });
 
-  if (!room.data) return room.error ? <p className="page muted">{errorText(room.error)}</p> : <Skeleton kind="page" />;
+  if (!room.data)
+    return room.error ? <p className="page muted">{loadErrorText(room.error)}</p> : <Skeleton kind="page" />;
   const all = systems.data ?? [];
   const loose = all.filter((s) => !s.rack_id);
   const ves = vessels.data ?? [];

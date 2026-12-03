@@ -40,10 +40,11 @@ import {
   statusText,
 } from "../components/nodes/nodeWords";
 import { WakeEvery } from "../components/nodes/WakeEvery";
-import { errorText } from "../components/SaveForm";
+import { errorText, loadErrorText } from "../components/SaveForm";
 import { Sheet } from "../components/Sheet";
 import { Skeleton } from "../components/Skeleton";
 import { Switch } from "../components/Switch";
+import { safetyEventWords } from "../components/safety/eventWords";
 import { AlertBanners } from "../components/sensors/AlertBanner";
 import { ChartSheet } from "../components/sensors/ChartSheet";
 import type { ChartSource } from "../components/sensors/ChartView";
@@ -98,7 +99,7 @@ function NodeBody({ id }: { id: string }) {
       {node.isPending ? (
         <Skeleton kind="rows" rows={4} />
       ) : node.isError ? (
-        <p role="alert">{errorText(node.error)}</p>
+        <p role="alert">{loadErrorText(node.error)}</p>
       ) : (
         <NodeDetail n={node.data} tz={tz} wide={wide} />
       )}
@@ -385,7 +386,7 @@ function NodeDetail({ n, tz }: { n: NodeView; tz: string; wide?: boolean }) {
             {n.events.slice(0, 8).map((e) => (
               <div key={`${e.time}${e.type}`} className="node-event">
                 <span className="muted tabular">{clock(e.time, tz)}</span>
-                <span>{N.events[e.type] ?? e.type}</span>
+                <span>{N.events[e.type] ?? safetyEventWords(e) ?? N.unknownSensor(e.type)}</span>
               </div>
             ))}
           </div>

@@ -10,7 +10,7 @@ import { Badge, Card, GroupHeader, Row, TopBar } from "../components/kit";
 import { HintBadge, PacketSheet, packetCountText, packetName } from "../components/PacketParts";
 import { PhotoSheet } from "../components/PhotoInput";
 import { PlantIcon } from "../components/PlantIcon";
-import { errorText } from "../components/SaveForm";
+import { errorText, loadErrorText } from "../components/SaveForm";
 import { Skeleton } from "../components/Skeleton";
 import { useOnline } from "../offline/online";
 import { strings } from "../strings";
@@ -34,7 +34,7 @@ export function Packet() {
   const [sheet, setSheet] = useState<"edit" | "photo" | "sow" | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   if (!packet.data)
-    return packet.error ? <p className="page muted">{errorText(packet.error)}</p> : <Skeleton kind="page" />;
+    return packet.error ? <p className="page muted">{loadErrorText(packet.error)}</p> : <Skeleton kind="page" />;
   const p = packet.data;
   const sp = species.data?.find((s) => s.id === p.species_id);
   const common = (sid: string) => species.data?.find((s) => s.id === sid)?.names.common ?? sid;

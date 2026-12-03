@@ -38,8 +38,8 @@ export const propagation = {
     youngPlants: (n: number) => count(n, "young plant"),
     oneYoung: (name: string, day: number) => `${name} · day ${day}`,
     emptyVessel: "Nothing growing here yet",
-    vesselMeta: (room: string, kind: string, medium: string) =>
-      `${room} · ${kind.toLowerCase()} · ${medium.toLowerCase()}`,
+    /** "Kitchen · Jar · LECA": the labels as they are, so LECA keeps its capitals. */
+    vesselMeta: (room: string, kind: string, medium: string) => `${room} · ${kind} · ${medium}`,
   },
   batch: {
     sown: "sown",

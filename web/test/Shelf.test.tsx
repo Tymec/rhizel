@@ -69,7 +69,7 @@ describe("Shelf tab", () => {
   it("shows size and a rounded left in words, and opens the product", async () => {
     shelf();
     const row = (await screen.findByText("Part A")).closest("a")!;
-    expect(within(row).getByText("5 l · about 60% left")).toBeInTheDocument();
+    expect(within(row).getByText("5 L · about 60% left")).toBeInTheDocument();
     expect(row).toHaveAttribute("href", `/products/${PRODUCT_ID}`);
     expect(screen.getByText("50 pcs · about 32 left")).toBeInTheDocument();
     expect(screen.getByText("10 kg · about 60% left")).toBeInTheDocument();

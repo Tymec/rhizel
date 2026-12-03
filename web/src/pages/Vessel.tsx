@@ -15,7 +15,7 @@ import { Icon } from "../components/icons";
 import { Card, Row, TopBar } from "../components/kit";
 import { PhotoSheet } from "../components/PhotoInput";
 import { PlantIcon } from "../components/PlantIcon";
-import { errorText, SaveForm } from "../components/SaveForm";
+import { errorText, loadErrorText, SaveForm } from "../components/SaveForm";
 import { Sheet } from "../components/Sheet";
 import { Skeleton } from "../components/Skeleton";
 import { useToast } from "../components/Toast";
@@ -39,7 +39,7 @@ export function Vessel() {
   const toast = useToast();
   const [sheet, setSheet] = useState<"batch" | "photo" | "edit" | null>(null);
   if (!vessel.data)
-    return vessel.error ? <p className="page muted">{errorText(vessel.error)}</p> : <Skeleton kind="page" />;
+    return vessel.error ? <p className="page muted">{loadErrorText(vessel.error)}</p> : <Skeleton kind="page" />;
   const v = vessel.data;
   const common = (sid: string) => species.data?.find((s) => s.id === sid)?.names.common ?? sid;
   const active = v.status === "active";

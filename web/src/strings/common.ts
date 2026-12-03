@@ -72,11 +72,20 @@ export const common = {
     network: "Couldn't reach the server. Your changes are still here. Try again.",
     unauthorized: "Wrong password, or you've been logged out.",
     internal: "Something went wrong on the server. Your changes are still here. Try again.",
+    /** The same two failures while loading a page: nothing was changed, so nothing is said about changes. */
+    loadNetwork: "Couldn't reach the server. Check the connection and try again.",
+    loadInternal: "This didn't load: something went wrong on the server. Try again in a moment.",
     not_found: "This no longer exists.",
     rate_limited: "Too many wrong tries. Wait a moment and try again.",
     forbidden: "This isn't allowed from here.",
     offline: "Needs a connection",
-  } as Record<string, string | undefined> & { network: string; unauthorized: string; internal: string },
+  } as Record<string, string | undefined> & {
+    network: string;
+    unauthorized: string;
+    internal: string;
+    loadNetwork: string;
+    loadInternal: string;
+  },
   login: {
     title: "Log in",
     password: "Password",

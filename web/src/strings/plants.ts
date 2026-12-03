@@ -257,7 +257,8 @@ export const plants = {
     resolved: (name: string) => `${name} resolved`,
     score: (n: number) => `Health ${n}/5`,
     harvest: (g: number | null, n: number | null) =>
-      `Harvested ${[g !== null ? `${Math.round(g)} g` : null, n !== null ? (n === 1 ? "1 fruit" : `${n} fruits`) : null].filter(Boolean).join(" · ")}`,
+      // No-break spaces keep "27 g" and "2 fruits" whole when the line wraps beside the amount and the date.
+      `Harvested ${[g !== null ? `${Math.round(g)}\u00A0g` : null, n !== null ? (n === 1 ? "1\u00A0fruit" : `${n}\u00A0fruits`) : null].filter(Boolean).join(" · ")}`,
     photo: "Photo added",
     ended: (status: string) => `Ended · ${status}`,
     recoveryStart: (reason: string, days: number) => `Settling in · ${reason} (${days} days)`,

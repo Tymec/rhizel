@@ -7,7 +7,7 @@ export const safety = {
     /** The nav link's spoken label when something needs a look. */
     navLabel: (tone: "warn" | "danger") => `Safety (${tone === "danger" ? "emergency" : "attention needed"})`,
     maintBadge: "Maintenance",
-    maintCountdown: (left: string) => `Maint ${left}`,
+    maintCountdown: (left: string) => `Maintenance ${left}`,
     title: "Safety",
     racksMonitored: (n: number) => `${count(n, "rack")} monitored`,
     traysInMaintenance: (n: number) => `${count(n, "tray")} in maintenance`,
@@ -86,7 +86,7 @@ export const safety = {
     dueBadge: "Due",
     failedBadge: "Failed",
     neverTested: "Never tested",
-    lastTested: (when: string) => `Last tested ${when}`,
+    lastTested: (when: string) => `Last\u00A0tested\u00A0${when.replace(/ /g, "\u00A0")}`,
     overdue: "Overdue (over 35 days)",
     coveredTrayPause: "Covered by rack leak sensor",
     addRackSim: "+ Rack node",
