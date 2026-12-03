@@ -6,7 +6,9 @@
   font-display: swap;
 }
 
+/* --space: the one gap above and below every divider. */
 :root {
+  --space: 32px;
   color-scheme: light dark;
   --bg: light-dark(#f3f5f1, #0f1210);
   --surface: light-dark(#ffffff, #191d1a);
@@ -160,7 +162,7 @@ p {
 }
 
 .shot {
-  margin: 40px 0 56px;
+  margin: var(--space) 0;
 }
 
 .shot img {
@@ -172,25 +174,22 @@ p {
 .features {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
-  gap: 0 40px;
+  gap: var(--space) 40px;
+}
+
+.features p {
+  margin-bottom: 0;
 }
 
 .features div {
-  padding: 18px 0;
+  padding-top: var(--space);
   border-top: 1px solid var(--line);
-}
-
-#run {
-  margin-top: 16px;
-}
-
-.notes {
-  margin-top: 32px;
 }
 
 #run,
 .notes {
-  padding-top: 32px;
+  margin-top: var(--space);
+  padding-top: var(--space);
   border-top: 1px solid var(--line);
 }
 
@@ -214,8 +213,8 @@ pre {
 footer.wrap {
   width: calc(100% - 40px);
   max-width: 960px;
-  margin: 40px auto 0;
-  padding: 28px 0 48px;
+  margin: var(--space) auto 0;
+  padding: var(--space) 0 48px;
   border-top: 1px solid var(--line);
   color: var(--muted);
   font-size: 14px;
