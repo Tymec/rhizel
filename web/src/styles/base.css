@@ -464,9 +464,6 @@ h1 {
   color: var(--accent);
   font-weight: 700;
 }
-.bottom-nav-item.active svg {
-  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--accent) 28%, transparent));
-}
 .bottom-nav-plus-wrap {
   display: grid;
   place-items: center;
@@ -880,6 +877,11 @@ details.fieldset[open] > summary {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 0.5rem;
+}
+/* Fields side by side: the labels start on one line and the inputs line up, even when one label wraps. */
+.row-2 > .field,
+.row-3 > .field {
+  grid-template-rows: 1fr auto;
 }
 .check {
   display: flex;

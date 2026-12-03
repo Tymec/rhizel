@@ -45,6 +45,12 @@
   gap: 10px;
   text-align: center;
 }
+/* Phone harvest card: the chart and its numbers share one frame, as on wide screens. */
+.harvest-card {
+  display: grid;
+  gap: 6px;
+  padding: 16px 16px 4px;
+}
 .chip-soft {
   background: var(--soft);
   color: var(--accent);

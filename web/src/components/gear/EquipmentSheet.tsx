@@ -298,12 +298,15 @@ function Fields({
           ))}
         </SelectField>
       )}
-      <DateField label={S.since} value={v.since} today={today} onChange={(since) => set({ ...v, since })} />
-      {equipment ? (
-        <PriceBox value={editPrice.text} onChange={editPrice.setText} disabled={!editPrice.ready} />
-      ) : (
-        <PriceBox value={v.price} onChange={(price) => set({ ...v, price })} />
-      )}
+      {/* Side by side on wide screens, so the dialog needs less scrolling (style guide §6.2). */}
+      <div className="gear-pair-wide">
+        <DateField label={S.since} value={v.since} today={today} onChange={(since) => set({ ...v, since })} />
+        {equipment ? (
+          <PriceBox value={editPrice.text} onChange={editPrice.setText} disabled={!editPrice.ready} />
+        ) : (
+          <PriceBox value={v.price} onChange={(price) => set({ ...v, price })} />
+        )}
+      </div>
       <details className="gear-fold">
         <summary>{v.power === "fixed" ? S.powerFixed : S.powerNone}</summary>
         <Chips

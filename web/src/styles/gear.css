@@ -89,6 +89,9 @@
   display: inline-flex;
   align-items: center;
   gap: 12px;
+  flex: none;
+  /* In a narrow column the heading wraps before its action does. */
+  white-space: nowrap;
 }
 .gear-bar {
   width: 68px;
@@ -247,6 +250,17 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
   align-items: start;
+}
+/* Two short fields: stacked on a phone, side by side in a wide dialog. */
+.gear-pair-wide {
+  display: grid;
+  gap: 12px;
+  align-items: start;
+}
+@media (min-width: 900px) {
+  .gear-pair-wide {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 .gear-checks {
   border: 0;

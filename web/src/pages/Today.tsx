@@ -12,7 +12,7 @@ import { useOffersUsage } from "../components/gear/UsageSection";
 import { Icon } from "../components/icons";
 import { Badge, Card, EmptyState, Segmented, useStoredChoice } from "../components/kit";
 import { RestoreHint } from "../components/RestoreHint";
-import { errorText } from "../components/SaveForm";
+import { errorText, loadErrorText } from "../components/SaveForm";
 import { Sheet } from "../components/Sheet";
 import { Skeleton } from "../components/Skeleton";
 import { SafetyEmergencyBanner } from "../components/safety/SafetyEmergencyBanner";
@@ -111,7 +111,7 @@ export function Today() {
       <RestoreHint />
       <NeedsALook />
       {!wide && groupControl}
-      {tasks.error && <p className="form-error">{errorText(tasks.error)}</p>}
+      {tasks.error && <p className="form-error">{loadErrorText(tasks.error)}</p>}
       {!tasks.data && !tasks.error && <Skeleton kind="rows" rows={4} />}
       {tasks.data &&
         (list.length === 0 ? (
@@ -311,12 +311,13 @@ function TaskRow({
         disabled={doneToday}
         onClick={() => (isOneTap(t.kind) ? check() : onLog(t))}
       >
-        <span className="kit-row-title ellipsis">
-          {byTask ? t.scope.name : kindLabel(t.kind, t.text)}
-          {!byTask && <span className="muted"> · {t.scope.name}</span>}
-        </span>
-        <span className={t.state === "overdue" ? "kit-row-sub task-late" : "kit-row-sub"}>
-          {[doneToday ? strings.today.doneToday : null, when(t, today), t.hint].filter(Boolean).join(" · ")}
+        <span className="kit-row-title">{byTask ? t.scope.name : kindLabel(t.kind, t.text)}</span>
+        {/* Two lines, nothing cut off: the task, then where and when (style guide §4.2). */}
+        <span className="kit-row-sub task-sub">
+          {!byTask && <span className="task-where">{t.scope.name}</span>}
+          <span className={t.state === "overdue" ? "task-late" : undefined}>
+            {[doneToday ? strings.today.doneToday : null, when(t, today), t.hint].filter(Boolean).join(" · ")}
+          </span>
         </span>
         {t.settling && t.kind === "water" && (
           <Badge tone="ok">{strings.settling.taskBadge(t.settling.plant, t.settling.day, t.settling.days)}</Badge>

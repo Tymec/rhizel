@@ -136,9 +136,12 @@ function NodeDetail({ n, tz }: { n: NodeView; tz: string; wide?: boolean }) {
     }
   }, [searchParams, n.entities, setSearchParams]);
 
-  const sub = [n.id, roleWord(n.role), n.rack_name && P.rack(n.rack_name), n.system && `${N.onSystem} ${n.system.name}`]
-    .filter(Boolean)
-    .join(" · ");
+  const sub = [
+    n.id,
+    roleWord(n.role),
+    n.rack_name && P.rack(n.rack_name),
+    n.system && `${N.onSystem} ${n.system.name}`,
+  ].filter((x): x is string => Boolean(x));
   const next = clock(n.next_wake_at, tz);
   const colors = settings?.status_light_colors ?? SETTINGS_DEFAULTS.status_light_colors;
   const lightState: LightState = n.light_state ?? "ok";
@@ -155,7 +158,12 @@ function NodeDetail({ n, tz }: { n: NodeView; tz: string; wide?: boolean }) {
             <h1>{nodeName(n)}</h1>
             {n.simulated && <Badge tone="plain">{N.simulated}</Badge>}
           </div>
-          <p className="muted small node-sub">{sub}</p>
+          {/* Each piece wraps whole with its dot, so a phone never starts a line with a dot or splits a name. */}
+          <p className="muted small node-sub">
+            {sub.map((part, i) => (
+              <span key={part}>{i < sub.length - 1 ? `${part} · ` : part}</span>
+            ))}
+          </p>
         </div>
         {n.status !== "removed" && n.liveness === "online" && (
           <div className="page-head-actions">
