@@ -2,18 +2,17 @@
 # Rhizel app: Fastify server + built web app in one image (amd64).
 
 # Base images are written out in FROM (not passed through ARG) so Dependabot can update them.
-# Same version as packageManager in package.json.
-ARG PNPM_VERSION=10.34.9
 
 # ---------------------------------------------------------------------------------- build
 # Pinned by digest so builds are repeatable; Dependabot bumps the digest.
 FROM node:22-slim@sha256:be979e5523c76fa4d5ca4ebd3099078f220aa47ec39c48ad5b5df9314debd6eb AS build
-ARG PNPM_VERSION
-RUN npm install -g pnpm@${PNPM_VERSION}
 WORKDIR /app
+# pnpm's version has one source: packageManager in package.json (without its optional +hash).
+COPY package.json ./
+RUN npm install -g "$(node -p "require('./package.json').packageManager.split('+')[0]")"
 
 # Install with only the manifests first so the dependency layer caches across code changes.
-COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json ./
+COPY pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json ./
 COPY packages/shared/package.json packages/shared/
 COPY packages/protocol/package.json packages/protocol/
 COPY server/package.json server/
