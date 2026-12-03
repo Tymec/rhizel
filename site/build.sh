@@ -7,6 +7,7 @@ mkdir dist
 cp src/* dist/
 cp ../web/public/icons/favicon.svg ../docs/assets/social-preview.png dist/
 cp ../web/node_modules/@fontsource-variable/manrope/files/manrope-latin-wght-normal.woff2 dist/manrope.woff2
+cp ../docs/assets/screenshots/*.webp ../docs/assets/screenshots/*.gif dist/
 for theme in light dark; do
   cp "../docs/assets/preview-$theme.svg" dist/
   # The phone frame of the same drawing, for narrow screens.

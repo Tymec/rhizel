@@ -21,6 +21,6 @@ Not now: docs site, blog, theme switch, translations, hosted-cloud sign-up.
 
 ## Shape
 
-Header (logo, GitHub) → headline, one paragraph, two links → app mockup (the phone frame alone on narrow screens) → four short features → quickstart → water safety and pre-1.0 notes → footer (license, contact).
+Header (logo, GitHub) → headline, one paragraph, two links → app mockup (the phone frame alone on narrow screens) → four short features → screenshots → quickstart → water safety and pre-1.0 notes → footer (license, contact).
 
-Hosting: Cloudflare Workers static assets, deployed by hand with Wrangler. The mockups are the README's drawings; real screenshots replace them later.
+Hosting: Cloudflare Workers static assets, deployed by hand with Wrangler. The mockups are the README's drawings; real screenshots (`docs/assets/screenshots/`) sit further down, under "In the app".

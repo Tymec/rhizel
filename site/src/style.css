@@ -202,6 +202,7 @@ p {
   border-top: 1px solid var(--line);
 }
 
+.screens,
 #run,
 .notes {
   margin-top: var(--space);
@@ -209,9 +210,41 @@ p {
   border-top: 1px solid var(--line);
 }
 
+.screens > :last-child,
 #run > :last-child,
 .notes > :last-child {
   margin-bottom: 0;
+}
+
+.screens img {
+  display: block;
+  height: auto;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+
+.screens .wide {
+  width: 100%;
+  margin-top: var(--space-s);
+}
+
+.phones {
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  gap: var(--space-s);
+  margin-top: var(--space-s);
+}
+
+.phones img {
+  width: 100%;
+  max-width: 280px;
+}
+
+/* Each side of the row may shrink on narrow screens. */
+.phones > * {
+  flex: 0 1 280px;
+  min-width: 0;
 }
 
 pre {
