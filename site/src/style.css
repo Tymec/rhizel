@@ -163,4 +163,9 @@ footer {
   .features {
     grid-template-columns: 1fr;
   }
+
+  pre {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
 }
