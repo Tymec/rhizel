@@ -24,6 +24,17 @@ const mcpCall = async (name: string, args: Record<string, unknown>) => {
   return JSON.parse(text);
 };
 
+/** Rejects if `p` hasn't settled in `ms`: a lock-up shows as a failure here, not as a hung test. */
+function within<T>(p: Promise<T>, ms: number, what: string): Promise<T> {
+  let timer: NodeJS.Timeout | undefined;
+  return Promise.race([
+    p.finally(() => clearTimeout(timer)),
+    new Promise<T>((_, reject) => {
+      timer = setTimeout(() => reject(new Error(`${what} didn't finish in ${ms} ms`)), ms);
+    }),
+  ]);
+}
+
 async function waitFor<T>(fn: () => Promise<T | null | undefined | false>, timeoutMs = 8_000): Promise<T> {
   const end = Date.now() + timeoutMs;
   while (Date.now() < end) {
@@ -131,9 +142,11 @@ describe("M5c simulated rack + bus_member end-to-end & read-only MCP tools", () 
 
     // Drip tray 1 while muted -> stays MAINT (non-latching), and overview stays warn (not emergency) even if member enters BUS_LOST.
     await a.ok("POST", `/api/dev/sims/${rackNodeId}/safety`, { action: "wet", entity: "leak_tray_1" });
+    // Two nodes publish on their own connections, so wait until the server has heard both: the member has lost the bus.
     await waitFor(async () => {
       const n = await a.ok("GET", `/api/nodes/${rackNodeId}`);
-      return n.safety?.state === "MAINT" && n.safety.sources.includes("leak_tray_1") ? n : null;
+      const m = await a.ok("GET", `/api/nodes/${memberNodeId}`);
+      return n.safety?.state === "MAINT" && n.safety.sources.includes("leak_tray_1") && m.safety?.state === "BUS_LOST";
     });
     const duringMaintDrip = await a.ok("GET", "/api/safety");
     expect(duringMaintDrip.summary.emergency).toBe(false);
@@ -233,6 +246,39 @@ describe("M5c simulated rack + bus_member end-to-end & read-only MCP tools", () 
     expect(actions.has("safety.ack")).toBe(true);
     expect(actions.has("safety.test_mode")).toBe(true);
     expect(actions.has("safety.test_record")).toBe(true);
+  });
+
+  it("doesn't lock up when the rack node and its bus member evaluate the bus at the same moment", async () => {
+    // Each node's evaluation re-evaluates its rack peers; two at once used to wait on each other's queue forever,
+    // after which every command to either node timed out until the server restarted.
+    await within(
+      Promise.all([t.app.sims.wake(rackNodeId), t.app.sims.wake(memberNodeId)]),
+      5_000,
+      "simultaneous evaluations",
+    );
+    // A trip on the member, then a burst of evaluations on both while it holds the bus.
+    await a.ok("POST", `/api/dev/sims/${memberNodeId}/safety`, { action: "wet", entity: "leak_base" });
+    await within(
+      Promise.all(Array.from({ length: 6 }, (_, i) => t.app.sims.wake(i % 2 ? rackNodeId : memberNodeId))),
+      5_000,
+      "a burst of evaluations",
+    );
+    await waitFor(async () => {
+      const r = await a.ok("GET", `/api/nodes/${rackNodeId}`);
+      const m = await a.ok("GET", `/api/nodes/${memberNodeId}`);
+      return m.safety?.state === "TRIPPED" && r.safety?.state === "TRIPPED";
+    });
+    // Both queues still answer commands.
+    await a.ok("POST", `/api/dev/sims/${memberNodeId}/safety`, { action: "dry", entity: "leak_base" });
+    for (const id of [memberNodeId, rackNodeId]) {
+      const res = await within(a.api("POST", `/api/safety/nodes/${id}/ack`, { scope: "latch" }), 5_000, `ack ${id}`);
+      expect(res.statusCode, res.body).toBe(200);
+    }
+    await waitFor(async () => {
+      const r = await a.ok("GET", `/api/nodes/${rackNodeId}`);
+      const m = await a.ok("GET", `/api/nodes/${memberNodeId}`);
+      return r.safety?.state === "ARMED" && m.safety?.state === "ARMED" && r.safety.bus === "ok";
+    });
   });
 
   it("exposes read-only MCP safety tools (get_safety_status, list_safety_tests) and no mutating safety tools", async () => {

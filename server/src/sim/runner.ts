@@ -39,7 +39,16 @@ type Running = {
   lastSent: Record<string, { at: number; val: number | boolean; ts: number }>;
   lastSafetyJson: string | null;
   lastSaved: number;
+  /** This node's queue: everything that reads or changes `state` or publishes runs here, one at a time. */
   busy: Promise<void>;
+  /**
+   * A bus change its peers on the rack still have to see. It's set inside this node's queue and handed to the peers
+   * only after the job has left it (`serial`): a job never waits on another node's queue, which is what locked two
+   * peers up when each one's tick waited on the other's.
+   */
+  peerSync: { memberNewlyTripped: boolean } | null;
+  /** The member's 5 s bus-recovery re-check (WS-BUS-05); one at a time. */
+  busTimer: NodeJS.Timeout | null;
 };
 
 export type SimSafetyTrigger =
@@ -108,6 +117,8 @@ export class SimRunner {
       lastSafetyJson: null,
       lastSaved: Date.now(),
       busy: Promise.resolve(),
+      peerSync: null,
+      busTimer: null,
     };
     if ((sim.state.kind === "rack" || sim.state.kind === "bus_member") && !sim.state.safety) {
       sim.state = { ...sim.state, safety: initialSafetyState(sim.state.kind, new Date()) };
@@ -122,6 +133,7 @@ export class SimRunner {
     if (!sim) return;
     this.sims.delete(id);
     if (sim.timer) clearTimeout(sim.timer);
+    if (sim.busTimer) clearTimeout(sim.busTimer);
     if (sim.cal) {
       clearInterval(sim.cal.timer);
       sim.cal = null;
@@ -293,10 +305,24 @@ export class SimRunner {
     return (err: Error) => this.log.warn({ err: String(err), node: id }, "simulated node's connection");
   }
 
+  /**
+   * Runs `fn` on the node's queue. A job never awaits another node's queue from inside its own: two nodes doing that
+   * at once wait on each other forever. A bus change the job left for its rack peers goes out once the job is done and
+   * this node's queue is free again; the returned promise settles after the peers have seen it.
+   */
   private serial(sim: Running, fn: () => Promise<void>): Promise<void> {
     const next = sim.busy.then(fn, fn).catch((err) => this.log.warn({ err: String(err), node: sim.id }, "sim failed"));
     sim.busy = next;
-    return next;
+    return next.then(() => this.flushPeerSync(sim));
+  }
+
+  private async flushPeerSync(sim: Running): Promise<void> {
+    const req = sim.peerSync;
+    if (!req) return;
+    sim.peerSync = null;
+    await this.syncRackPeers(sim, req).catch((err) =>
+      this.log.warn({ err: String(err), node: sim.id }, "syncing rack peers failed"),
+    );
   }
 
   private advance(sim: Running) {
@@ -378,7 +404,7 @@ export class SimRunner {
   private async evaluateAndPublishSafety(
     sim: Running,
     nowMs: number,
-    opts: { syncPeers?: boolean; forcePublish?: boolean; externalBusLow?: boolean; memberNewlyTripped?: boolean } = {},
+    opts: { syncPeers?: boolean; forcePublish?: boolean; memberNewlyTripped?: boolean } = {},
   ) {
     if (!sim.state.safety) return;
     const sf = structuredClone(sim.state.safety);
@@ -454,7 +480,7 @@ export class SimRunner {
     }
 
     const localTripped = sf.latched_sources.length > 0 || sf.maint_sources.length > 0 || sf.safe_hold;
-    const externalLow = opts.externalBusLow ?? (await this.computeExternalBusLow(sim));
+    const externalLow = await this.computeExternalBusLow(sim);
 
     // 5. Compute bus & top-level state.
     if (sf.bus_role === "master") {
@@ -489,8 +515,10 @@ export class SimRunner {
           sf.bus_lost_cleared_at = null;
         } else {
           const wait = 5_000 - (nowMs - sf.bus_lost_cleared_at) + 50;
-          setTimeout(() => {
-            if (this.sims.has(sim.id)) {
+          if (sim.busTimer) clearTimeout(sim.busTimer);
+          sim.busTimer = setTimeout(() => {
+            sim.busTimer = null;
+            if (this.sims.get(sim.id) === sim) {
               void this.serial(sim, () => this.evaluateAndPublishSafety(sim, Date.now(), { syncPeers: true }));
             }
           }, wait);
@@ -506,9 +534,9 @@ export class SimRunner {
 
     const nowLocalLatched = sf.latched_sources.some((x) => x !== "bus") || sf.safe_hold;
     if (opts.syncPeers) {
-      await this.syncRackPeers(sim.id, nowMs, {
-        memberNewlyTripped: sf.bus_role === "member" && !prevLocalLatched && nowLocalLatched,
-      });
+      // Handed to the peers once this job has left the queue (see `serial`); a newly tripped member is kept until then.
+      const memberNewlyTripped = sf.bus_role === "member" && !prevLocalLatched && nowLocalLatched;
+      sim.peerSync = { memberNewlyTripped: memberNewlyTripped || (sim.peerSync?.memberNewlyTripped ?? false) };
     }
   }
 
@@ -536,9 +564,13 @@ export class SimRunner {
     return peers.some((p) => this.isLocalBusActive(p));
   }
 
-  /** Synchronises bus loop across all OTHER running simulated safety nodes sharing the same `rack_id`. */
-  private async syncRackPeers(originId: string, nowMs: number, opts: { memberNewlyTripped?: boolean } = {}) {
-    const [originRow] = await this.db.select({ rackId: node.rackId }).from(node).where(eq(node.id, originId));
+  /**
+   * Re-evaluates every OTHER running simulated safety node on the origin's rack, each on its own queue. Called only
+   * from outside any node's queue (`flushPeerSync`); each peer works out the loop from the nodes' states when its turn
+   * comes, not from a snapshot taken here.
+   */
+  private async syncRackPeers(origin: Running, opts: { memberNewlyTripped: boolean }) {
+    const [originRow] = await this.db.select({ rackId: node.rackId }).from(node).where(eq(node.id, origin.id));
     if (!originRow?.rackId) return;
     const rackRows = await this.db
       .select({ id: node.id })
@@ -546,28 +578,17 @@ export class SimRunner {
       .where(and(eq(node.rackId, originRow.rackId), eq(node.simulated, true), ne(node.status, "removed")));
     const peers = rackRows
       .map((r) => this.sims.get(r.id))
-      .filter((s): s is Running => Boolean(s?.state.safety && s.client?.connected));
-    if (peers.length < 2) return;
-
-    const anyMemberActive = peers.some((p) => p.state.safety!.bus_role === "member" && this.isLocalBusActive(p));
-    const anyMasterActive = peers.some((p) => p.state.safety!.bus_role === "master" && this.isLocalBusActive(p));
-
-    for (const p of peers) {
-      if (p.id === originId) continue;
-      const role = p.state.safety!.bus_role;
-      const externalBusLow =
-        role === "master"
-          ? anyMemberActive
-          : anyMasterActive ||
-            peers.some((o) => o.id !== p.id && o.state.safety!.bus_role === "member" && this.isLocalBusActive(o));
-      await this.serial(p, () =>
-        this.evaluateAndPublishSafety(p, nowMs, {
-          syncPeers: false,
-          externalBusLow,
-          memberNewlyTripped: role === "master" && opts.memberNewlyTripped,
+      .filter((s): s is Running => Boolean(s && s !== origin && s.state.safety && s.client?.connected));
+    await Promise.all(
+      peers.map((p) =>
+        this.serial(p, async () => {
+          if (this.sims.get(p.id) !== p || !p.state.safety) return;
+          await this.evaluateAndPublishSafety(p, Date.now(), {
+            memberNewlyTripped: p.state.safety.bus_role === "master" && opts.memberNewlyTripped,
+          });
         }),
-      );
-    }
+      ),
+    );
   }
 
   // ---- unit node: always connected
@@ -594,7 +615,7 @@ export class SimRunner {
     await sim.client.publishAsync(topic.status(sim.id), "online", { qos: 1, retain: true });
     const c = sim.client;
     c.on("message", (tp, payload) => {
-      if (!payload.length) return;
+      if (!payload.length || this.sims.get(sim.id) !== sim) return;
       if (tp === topic.cmd(sim.id)) void this.serial(sim, () => this.handleCmd(sim, c, payload));
       else if (tp === topic.configDesired(sim.id)) void this.serial(sim, () => this.handleUnitConfig(sim, c, payload));
     });
