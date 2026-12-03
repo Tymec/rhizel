@@ -48,7 +48,12 @@ export function FeedbackDetail({ id, onDeleted }: { id: string; onDeleted: (id: 
   const [zoom, setZoom] = useState(false);
   if (gone) return null;
   if (q.isPending) return <Skeleton kind="rows" rows={3} />;
-  if (q.isError) return <p role="alert">{loadErrorText(q.error)}</p>;
+  if (q.isError)
+    return (
+      <p className="form-error" role="alert">
+        {loadErrorText(q.error)}
+      </p>
+    );
   const f = q.data;
   const c = f.context;
   const fixed = f.status === "fixed";

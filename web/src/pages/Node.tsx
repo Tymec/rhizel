@@ -99,7 +99,9 @@ function NodeBody({ id }: { id: string }) {
       {node.isPending ? (
         <Skeleton kind="rows" rows={4} />
       ) : node.isError ? (
-        <p role="alert">{loadErrorText(node.error)}</p>
+        <p className="form-error" role="alert">
+          {loadErrorText(node.error)}
+        </p>
       ) : (
         <NodeDetail n={node.data} tz={tz} wide={wide} />
       )}
@@ -384,7 +386,7 @@ function NodeDetail({ n, tz }: { n: NodeView; tz: string; wide?: boolean }) {
           <h2 className="settings-group-title">{N.recent}</h2>
           <div className="kit-card node-events">
             {n.events.slice(0, 8).map((e) => (
-              <div key={`${e.time}${e.type}`} className="node-event">
+              <div key={`${e.time}${e.type}${e.entity_id ?? ""}`} className="node-event">
                 <span className="muted tabular">{clock(e.time, tz)}</span>
                 <span>{N.events[e.type] ?? safetyEventWords(e) ?? N.unknownSensor(e.type)}</span>
               </div>

@@ -14,8 +14,8 @@ export const safety = {
     probesDue: (n: number) => `${count(n, "probe")} due for monthly test`,
     startMonthlyTest: "Start monthly test",
     startTest: "Start test",
-    allT1Action: "All trays (30 min)",
-    allT1Done: "All trays muted for 30 min",
+    allT1Action: "All grow trays (30 min)",
+    allT1Done: "All grow trays muted for 30 min",
     racksHeading: "Racks & safety bus",
     unassignedHeading: "Safety nodes without a rack",
     unassignedSub: (role: string) => `${role} · Assign it to a rack to watch its safety bus`,
@@ -98,7 +98,7 @@ export const safety = {
       dry: (sensor: string) => `Dry ${sensor}`,
       busDisagree: "Simulate bus disagreement",
       busAgree: "Clear bus disagreement",
-      button: "Double-press button (all trays)",
+      button: "Double-press button (all grow trays)",
     },
     /** The recent safety log, by event type. */
     events: {
@@ -126,7 +126,7 @@ export const safety = {
       testStop: "Stopped probe test mode",
       testStart: (what: string) => `Started probe test mode (${what})`,
       testRecord: (result: string, what: string) => `Recorded ${result} monthly test for ${what}`,
-      allT1: "all trays",
+      allT1: "all grow trays",
     },
     sheet: {
       close: "Close",
@@ -134,7 +134,7 @@ export const safety = {
       maintTitle: "Maintenance mode",
       maintScopeLabel: "Where",
       maintDurationLabel: "How long",
-      maintAllT1: (n: number) => `All trays (${n})`,
+      maintAllT1: (n: number) => `All grow trays (${n})`,
       /** "30 min", "1 hour", "2 hours". */
       maintSpan: (min: number) => (min >= 60 ? count(min / 60, "hour") : `${min} min`),
       maintNotice:

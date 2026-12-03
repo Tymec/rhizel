@@ -56,7 +56,9 @@ export function Developer() {
         {sims.isPending ? (
           <Skeleton kind="rows" rows={2} />
         ) : sims.isError ? (
-          <p role="alert">{loadErrorText(sims.error)}</p>
+          <p className="form-error" role="alert">
+            {loadErrorText(sims.error)}
+          </p>
         ) : sims.data.length === 0 ? (
           <EmptyBox icon="node" text={D.none} />
         ) : (

@@ -106,7 +106,9 @@ export function FeedbackPage() {
   const body = q.isPending ? (
     <Skeleton kind="rows" rows={2} />
   ) : q.isError ? (
-    <p role="alert">{loadErrorText(q.error)}</p>
+    <p className="form-error" role="alert">
+      {loadErrorText(q.error)}
+    </p>
   ) : shown.length === 0 ? (
     <EmptyBox icon="check" text={tab === "open" ? F.noneOpen : F.noneFixed} />
   ) : (

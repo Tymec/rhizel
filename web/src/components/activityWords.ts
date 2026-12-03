@@ -2,14 +2,13 @@ import type { ActivityAction, ActivityEntry, CareKind } from "@rhizel/shared";
 import { entityWords } from "@rhizel/shared";
 import { strings } from "../strings";
 import { kindLabel } from "./care/careWords";
+import { scopeWords } from "./safety/eventWords";
 
 type D = Record<string, unknown>;
 const T = strings.activity;
 const num = (v: unknown) => (typeof v === "number" ? v : Number(v));
 const SA = strings.safety.activity;
-/** A maintenance scope in words: one probe, or every T1 tray. */
-const safetyScope = (scope: unknown) =>
-  scope === "all_t1" ? SA.allT1 : scope ? entityWords(String(scope)) : strings.safety.eventTray;
+const safetyScope = (scope: unknown) => (scope ? scopeWords(String(scope)) : strings.safety.eventTray);
 /** The care kind in words. A reminder of the grower's own whose text wasn't kept reads "Reminder", never "Custom". */
 const kind = (d: D) =>
   d.kind === "custom" && !d.text ? T.reminder : kindLabel(d.kind as CareKind, (d.text as string | null) ?? null);

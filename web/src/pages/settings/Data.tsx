@@ -63,7 +63,13 @@ export function Data() {
   const [report, setReport] = useState<RestoreReport | null>(null);
   if (report) return <Restored report={report} tz={tz} />;
   if (!backups.data)
-    return backups.isError ? <p role="alert">{loadErrorText(backups.error)}</p> : <Skeleton kind="rows" rows={4} />;
+    return backups.isError ? (
+      <p className="form-error" role="alert">
+        {loadErrorText(backups.error)}
+      </p>
+    ) : (
+      <Skeleton kind="rows" rows={4} />
+    );
   const b = backups.data;
   return (
     <>

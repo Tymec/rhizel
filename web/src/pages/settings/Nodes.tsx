@@ -74,7 +74,9 @@ export function Nodes({ current, children }: { current?: string; children?: Reac
       {nodes.isPending ? (
         <Skeleton kind="rows" rows={2} />
       ) : nodes.isError ? (
-        <p role="alert">{loadErrorText(nodes.error)}</p>
+        <p className="form-error" role="alert">
+          {loadErrorText(nodes.error)}
+        </p>
       ) : (
         <>
           {list.length === 0 && <EmptyBox icon="node" text={N.empty} />}

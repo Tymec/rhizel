@@ -13,7 +13,8 @@ afterEach(() => {
   localStorage.clear();
 });
 
-const today = new Date().toLocaleDateString("sv");
+// The mocked settings use UTC, so "today" must be the UTC day too; the local day can differ near midnight.
+const today = new Date().toLocaleDateString("sv", { timeZone: "UTC" });
 const task = (id: string, kind: string, due: string, state: string, over: object = {}) => ({
   id,
   kind,

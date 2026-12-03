@@ -535,7 +535,9 @@ function LayoutForm({ s, onDone }: { s: SystemView; onDone: () => void }) {
             {confirming && (
               <p className={removed.length ? "warning" : "muted"} role="status">
                 {removed.length
-                  ? strings.layout.confirmRemoval(removed.map((k) => siteLabel(s.layout, k) || k))
+                  ? strings.layout.confirmRemoval(
+                      removed.map((k) => siteLabel(s.layout, k) || strings.layout.unnamedSpot),
+                    )
                   : strings.layout.noRemoval}
               </p>
             )}

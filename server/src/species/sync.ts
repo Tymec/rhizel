@@ -60,11 +60,11 @@ export async function syncBuiltinSpecies(
           counts.updated++;
         }
       }
-      const seedLife = await fillFrom(tx, files);
-      if (counts.inserted || counts.updated || seedLife)
+      const filled = await fillFrom(tx, files);
+      if (counts.inserted || counts.updated || filled)
         await record(tx, {
           action: "species.sync",
-          data: { added: counts.inserted, updated: counts.updated, ...(seedLife ? { seed_life: seedLife } : {}) },
+          data: { added: counts.inserted, updated: counts.updated, ...(filled ? { filled } : {}) },
         });
     }),
   );
@@ -98,6 +98,6 @@ async function fillFrom(tx: Executor, files: BuiltinFile[]): Promise<number> {
 }
 
 /** fillFrom for callers outside the sync (restore runs it after putting species back). */
-export async function fillSeedLife(tx: Executor, dir: string): Promise<number> {
+export async function fillMissingKeys(tx: Executor, dir: string): Promise<number> {
   return fillFrom(tx, await readBuiltinFiles(dir));
 }

@@ -25,7 +25,7 @@ describe("species seed life", () => {
     );
   });
 
-  it("the Grown for harvest switch stores only a no", async () => {
+  it("the Grown for harvest box sends its state", async () => {
     const calls = mockApi({
       "GET /api/species/capsicum-chinense": pepper,
       "PUT /api/species/capsicum-chinense": (b: unknown) => ({ ...pepper, ...(b as object) }),
@@ -37,5 +37,20 @@ describe("species seed life", () => {
     await userEvent.click(box);
     await userEvent.click(screen.getByRole("button", { name: strings.actions.save }));
     await vi.waitFor(() => expect(calls.find((c) => c.method === "PUT")?.body).toMatchObject({ harvest: false }));
+  });
+
+  it("can switch Grown for harvest back on", async () => {
+    const off = { ...pepper, harvest: false };
+    const calls = mockApi({
+      "GET /api/species/capsicum-chinense": off,
+      "PUT /api/species/capsicum-chinense": (b: unknown) => ({ ...off, ...(b as object) }),
+    });
+    renderAt(<SpeciesDetail />, { path: "/settings/species/:id", url: "/settings/species/capsicum-chinense" });
+    await userEvent.click(await screen.findByText(strings.actions.edit));
+    const box = screen.getByRole("checkbox", { name: new RegExp(strings.species.harvest) });
+    expect(box).not.toBeChecked();
+    await userEvent.click(box);
+    await userEvent.click(screen.getByRole("button", { name: strings.actions.save }));
+    await vi.waitFor(() => expect(calls.find((c) => c.method === "PUT")?.body).toMatchObject({ harvest: true }));
   });
 });

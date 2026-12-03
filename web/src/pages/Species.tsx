@@ -409,8 +409,8 @@ function toSpecies(d: Draft, id: string) {
     icon: d.icon,
     // Cleared on purpose is null, so the built-in value isn't filled back in.
     seed_life_years: d.seedLife.trim() ? num(d.seedLife) : null,
-    // Absent means grown for food, so only a no is stored.
-    ...(d.harvest ? {} : { harvest: false }),
+    // Always sent: a missing key keeps the stored value, so a yes could never switch it back on.
+    harvest: d.harvest,
   });
 }
 

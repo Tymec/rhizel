@@ -7,7 +7,7 @@ describe("safety events in words", () => {
       "Maintenance ended (leak tray 1)",
     );
     expect(safetyEventWords({ type: "maintenance_on", data: { scope: "all_t1" } })).toBe(
-      "Maintenance started (all trays)",
+      "Maintenance started (all grow trays)",
     );
     expect(safetyEventWords({ type: "leak_detected", entity_id: "leak_floor", data: {} })).toBe(
       "Leak detected (floor sentinel)",

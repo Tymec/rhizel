@@ -50,6 +50,16 @@ describe("species grown for harvest", () => {
     expect((await body("ficus-microcarpa")).names).toEqual({ common: "My ficus" });
   });
 
+  it("stays true on a built-in stored with true after a sync", async () => {
+    const data = await body("ficus-microcarpa");
+    await t.db
+      .update(species)
+      .set({ data: { ...data, harvest: true }, editedAt: new Date() })
+      .where(eq(species.id, "ficus-microcarpa"));
+    await syncBuiltinSpecies(t.db, SPECIES_DATA_DIR);
+    expect(await stored("ficus-microcarpa")).toBe(true);
+  });
+
   it("is kept when an update leaves it out, and changed when sent", async () => {
     const { harvest: _drop, ...rest } = await body("monstera-deliciosa");
     const kept = await api("PUT", "/api/species/monstera-deliciosa", rest);

@@ -44,7 +44,9 @@ export function Assistants() {
       {keys.isPending ? (
         <Skeleton kind="rows" rows={2} />
       ) : keys.isError ? (
-        <p role="alert">{loadErrorText(keys.error)}</p>
+        <p className="form-error" role="alert">
+          {loadErrorText(keys.error)}
+        </p>
       ) : keys.data.length === 0 ? (
         <section aria-label={A.keys} className="kit-card">
           <p className="muted notify-empty">{A.empty}</p>

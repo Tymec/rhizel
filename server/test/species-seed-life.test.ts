@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { species } from "../src/db/schema.js";
-import { fillSeedLife, syncBuiltinSpecies } from "../src/species/sync.js";
+import { fillMissingKeys, syncBuiltinSpecies } from "../src/species/sync.js";
 import { careApi } from "./careHelpers.js";
 import { makeTestApp, SPECIES_DATA_DIR, type TestApp } from "./helpers.js";
 
@@ -44,7 +44,7 @@ describe("species seed life", () => {
   it("stays cleared when the grower cleared it", async () => {
     const b = await body("capsicum-baccatum");
     expect((await api("PUT", "/api/species/capsicum-baccatum", { ...b, seed_life_years: null })).statusCode).toBe(200);
-    expect(await fillSeedLife(t.db, SPECIES_DATA_DIR)).toBe(0);
+    expect(await fillMissingKeys(t.db, SPECIES_DATA_DIR)).toBe(0);
     expect(await stored("capsicum-baccatum")).toBeNull();
   });
 
@@ -66,7 +66,7 @@ describe("species seed life", () => {
       seed_life_years: 4,
     });
     expect(res.statusCode).toBe(201);
-    await fillSeedLife(t.db, SPECIES_DATA_DIR);
+    await fillMissingKeys(t.db, SPECIES_DATA_DIR);
     expect(await stored("alcea-rosea")).toBe(4);
   });
 });

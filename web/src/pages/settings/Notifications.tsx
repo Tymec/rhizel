@@ -38,7 +38,9 @@ export function Notifications() {
           <Heartbeat hb={notify.data.heartbeat} tz={tz} />
         </>
       ) : notify.isError ? (
-        <p role="alert">{loadErrorText(notify.error)}</p>
+        <p className="form-error" role="alert">
+          {loadErrorText(notify.error)}
+        </p>
       ) : (
         <Skeleton kind="rows" rows={3} />
       )}
@@ -56,7 +58,13 @@ function WhenCard() {
   const patch = (p: Parameters<typeof save.mutate>[0]) =>
     save.mutate(p, { onError: (err) => toast.show(errorText(err)) });
   if (!s)
-    return settings.isError ? <p role="alert">{loadErrorText(settings.error)}</p> : <Skeleton kind="rows" rows={3} />;
+    return settings.isError ? (
+      <p className="form-error" role="alert">
+        {loadErrorText(settings.error)}
+      </p>
+    ) : (
+      <Skeleton kind="rows" rows={3} />
+    );
   const digest = s.digest_time ?? null;
   // null = off for both.
   const quiet = s.quiet_hours ?? null;
