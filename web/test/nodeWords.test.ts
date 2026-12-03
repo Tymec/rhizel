@@ -19,7 +19,7 @@ describe("sensor names in words", () => {
   it("reads leak probes by what they watch, never by their id", () => {
     expect(sensorName({ id: "water_temp" })).toBe("Water temperature");
     expect(sensorName({ id: "leak_tray_2" })).toBe("Leak tray 2");
-    expect(sensorName({ id: "leak_t2_1" })).toBe("T2 containment 1");
+    expect(sensorName({ id: "leak_t2_1" })).toBe("Containment tray 1");
     expect(sensorName({ id: "leak_floor" })).toBe("Floor sentinel");
   });
 });

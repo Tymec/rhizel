@@ -341,6 +341,7 @@ type Draft = {
   stages: string[];
   profiles: Record<string, ProfileDraft>;
   seedLife: string;
+  harvest: boolean;
 };
 
 const emptyProfile = (): ProfileDraft => ({
@@ -367,6 +368,7 @@ function toDraft(s?: Species, common = ""): Draft {
     stages: s?.stages ?? ["seedling", "vegetative"],
     profiles: Object.fromEntries(keys.map((k) => [k, profileDraft(s?.profiles[k])])),
     seedLife: str(s?.seed_life_years),
+    harvest: s?.harvest !== false,
   };
 }
 
@@ -407,6 +409,8 @@ function toSpecies(d: Draft, id: string) {
     icon: d.icon,
     // Cleared on purpose is null, so the built-in value isn't filled back in.
     seed_life_years: d.seedLife.trim() ? num(d.seedLife) : null,
+    // Absent means grown for food, so only a no is stored.
+    ...(d.harvest ? {} : { harvest: false }),
   });
 }
 
@@ -498,6 +502,13 @@ function SpeciesForm({
                 onChange={(seedLife) => set({ ...d, seedLife })}
               />
             </div>
+            <label className="gear-check">
+              <input type="checkbox" checked={d.harvest} onChange={(e) => set({ ...d, harvest: e.target.checked })} />
+              <span>
+                {strings.species.harvest}
+                <span className="muted small"> · {strings.species.harvestHint}</span>
+              </span>
+            </label>
             <fieldset className="fieldset">
               <legend>{strings.species.stages}</legend>
               <div className="stage-chips">

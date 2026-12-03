@@ -20,9 +20,9 @@ describe("safety in Activity", () => {
     expect(what("safety.maintenance", { scope: "leak_tray_1", minutes: 30 })).toBe(
       "Started safety maintenance on leak tray 1 (30 min)",
     );
-    expect(what("safety.maintenance", { scope: "all_t1", minutes: 0 })).toBe("Ended safety maintenance (all T1 trays)");
+    expect(what("safety.maintenance", { scope: "all_t1", minutes: 0 })).toBe("Ended safety maintenance (all trays)");
     expect(what("safety.test_mode", { action: "start", entity: "leak_t2_1" })).toBe(
-      "Started probe test mode (T2 containment 1)",
+      "Started probe test mode (Containment tray 1)",
     );
     expect(what("safety.test_record", { result: "failed", entity_id: "leak_floor" })).toBe(
       "Recorded failed monthly test for floor sentinel",

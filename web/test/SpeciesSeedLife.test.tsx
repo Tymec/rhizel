@@ -24,4 +24,18 @@ describe("species seed life", () => {
       expect(calls.find((c) => c.method === "PUT")?.body).toMatchObject({ seed_life_years: null }),
     );
   });
+
+  it("the Grown for harvest switch stores only a no", async () => {
+    const calls = mockApi({
+      "GET /api/species/capsicum-chinense": pepper,
+      "PUT /api/species/capsicum-chinense": (b: unknown) => ({ ...pepper, ...(b as object) }),
+    });
+    renderAt(<SpeciesDetail />, { path: "/settings/species/:id", url: "/settings/species/capsicum-chinense" });
+    await userEvent.click(await screen.findByText(strings.actions.edit));
+    const box = screen.getByRole("checkbox", { name: new RegExp(strings.species.harvest) });
+    expect(box).toBeChecked();
+    await userEvent.click(box);
+    await userEvent.click(screen.getByRole("button", { name: strings.actions.save }));
+    await vi.waitFor(() => expect(calls.find((c) => c.method === "PUT")?.body).toMatchObject({ harvest: false }));
+  });
 });

@@ -466,6 +466,14 @@ describe("Plant page on wide screens", () => {
     expect(within(history).getByRole("link", { name: strings.plant.seeAll(10) })).toBeInTheDocument();
   });
 
+  it("a species not grown for harvest offers no Harvest button", async () => {
+    setMedia({ "(min-width: 900px)": true, "(prefers-reduced-motion: reduce)": true });
+    api({ [`GET /api/species/${P.species.id}`]: { ...species[0], harvest: false } });
+    open();
+    await screen.findByRole("button", { name: strings.plant.tiles.note });
+    await waitFor(() => expect(screen.queryByRole("button", { name: strings.plant.tiles.harvest })).toBeNull());
+  });
+
   it("per week and best week wait for 3 harvest weeks", async () => {
     setWide(true);
     api({ [`GET /api/plants/${pid}/harvests`]: withHarvests });

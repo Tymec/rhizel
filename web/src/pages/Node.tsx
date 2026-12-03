@@ -397,14 +397,9 @@ function NodeDetail({ n, tz }: { n: NodeView; tz: string; wide?: boolean }) {
 
       {n.status !== "removed" && (
         <div className="kit-card">
-          {n.status === "waiting" ? (
+          {n.status === "waiting" && (
             <button type="button" className="kit-row" onClick={() => setSheet("adopt")}>
               <span className="kit-row-main kit-row-title">{P.setUp}</span>
-              <Icon name="forward" size={16} className="kit-row-chevron" />
-            </button>
-          ) : (
-            <button type="button" className="kit-row" onClick={() => setSheet("bindings")}>
-              <span className="kit-row-main kit-row-title">{P.editBindings}</span>
               <Icon name="forward" size={16} className="kit-row-chevron" />
             </button>
           )}

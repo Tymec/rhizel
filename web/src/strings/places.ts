@@ -155,6 +155,8 @@ export const places = {
     latinName: "Latin name",
     seedLife: "Seed life (years)",
     seedLifeHint: "How long seeds keep; flags “Sow soon” in the last 6 months.",
+    harvest: "Grown for harvest",
+    harvestHint: "Off hides the Harvest button on its plants.",
     kind: "Grown in",
     kinds: { hydro: "Hydro", soil: "Soil", both: "Hydro or soil" } as Record<string, string>,
     stages: "Stages",

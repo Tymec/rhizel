@@ -297,7 +297,7 @@ export function Safety() {
                                       )}
                                     </span>
                                     <span className="safety-row-sub">
-                                      {n.bus_role === "master" ? S.busMaster : S.busMember} · {n.id}
+                                      {n.bus_role === "master" ? S.busMaster : S.busMember}
                                       {n.liveness !== "online" && n.last_seen_at
                                         ? ` · ${S.seen(relTime(n.last_seen_at))}`
                                         : ""}

@@ -144,6 +144,10 @@ describe("Safety page", () => {
     // Healthy rows carry no badge: only the rack's own state.
     expect(screen.queryByText(strings.safety.busPill.ok)).toBeNull();
     expect(screen.getByText(strings.safety.rackState.ARMED!)).toBeInTheDocument();
+    // The bus role in plain words, without the node's id (that is on the node page).
+    expect(screen.getByText(/^Leads the safety bus/)).toBeInTheDocument();
+    expect(screen.queryByText(/Bus master/)).toBeNull();
+    expect(screen.queryByText(/rz-/)).toBeNull();
   });
 
   it("shows emergency banner, disables Ack while wet, and calls silence endpoint", async () => {

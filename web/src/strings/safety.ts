@@ -14,8 +14,8 @@ export const safety = {
     probesDue: (n: number) => `${count(n, "probe")} due for monthly test`,
     startMonthlyTest: "Start monthly test",
     startTest: "Start test",
-    allT1Action: "All T1 trays (30 min)",
-    allT1Done: "All T1 trays muted for 30 min",
+    allT1Action: "All trays (30 min)",
+    allT1Done: "All trays muted for 30 min",
     racksHeading: "Racks & safety bus",
     unassignedHeading: "Safety nodes without a rack",
     unassignedSub: (role: string) => `${role} · Assign it to a rack to watch its safety bus`,
@@ -68,8 +68,8 @@ export const safety = {
     } as Record<string, string>,
     rackMaintenance: (n: number) => `Maintenance · ${count(n, "tray")}`,
     nodesOnBus: (n: number) => `${count(n, "node")} on safety bus`,
-    busMaster: "Bus master",
-    busMember: "Bus member",
+    busMaster: "Leads the safety bus",
+    busMember: "On the safety bus",
     seen: (when: string) => `Seen ${when}`,
     busPill: { tripped: "Bus tripped", ok: "Bus OK", unknown: "No bus status" },
     probeFaultOpen: "Fault (open circuit)",
@@ -98,7 +98,7 @@ export const safety = {
       dry: (sensor: string) => `Dry ${sensor}`,
       busDisagree: "Simulate bus disagreement",
       busAgree: "Clear bus disagreement",
-      button: "Double-press button (all T1 trays)",
+      button: "Double-press button (all trays)",
     },
     /** The recent safety log, by event type. */
     events: {
@@ -126,7 +126,7 @@ export const safety = {
       testStop: "Stopped probe test mode",
       testStart: (what: string) => `Started probe test mode (${what})`,
       testRecord: (result: string, what: string) => `Recorded ${result} monthly test for ${what}`,
-      allT1: "all T1 trays",
+      allT1: "all trays",
     },
     sheet: {
       close: "Close",
@@ -134,7 +134,7 @@ export const safety = {
       maintTitle: "Maintenance mode",
       maintScopeLabel: "Where",
       maintDurationLabel: "How long",
-      maintAllT1: (n: number) => `All T1 trays (${n})`,
+      maintAllT1: (n: number) => `All trays (${n})`,
       /** "30 min", "1 hour", "2 hours". */
       maintSpan: (min: number) => (min >= 60 ? count(min / 60, "hour") : `${min} min`),
       maintNotice:
