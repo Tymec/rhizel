@@ -43,8 +43,8 @@ per-sensor bindings, `attention_ack` when a task closes, a simulated soil pot no
 | Pot type | Reading | Task |
 |---|---|---|
 | `soil_pot` | moisture at or below the plant's dry level | Water, now |
-| `hydroculture` | float at MIN | Refill, due after N rest days (default 2) |
-| `kratky` | float dropped | Refill, now |
+| `hydroculture` | float at MIN | Top up, due after N rest days (default 2) |
+| `kratky` | float dropped | Top up, now |
 | `water_culture` | float dropped | Top up, now |
 
 - A reading task also opens while watering is softened or paused (settling in, resting, display).
@@ -52,6 +52,15 @@ per-sensor bindings, `attention_ack` when a task closes, a simulated soil pot no
   (WS-VER-01b) hasn't passed.
 - The task closes when the reading recovers (moisture: dry level + 5 points). A sensor close logs no care.
 - Water temperature uses the existing `water_c` target and alerts.
+- The pot type is the attached system's type, never stored on the node, so moving the node or changing the
+  system's type changes it. A node on a system that isn't a passive pot stays in fallback.
+- Care kinds: Water = `water`, Top up (also "refill" in copy) = `top_up`, Fed = `feed` plus the pot's water kind,
+  Misted = `mist`, Checked = `check`.
+- `level_pot` is `true` while water is above the mark on every pot type; hydroculture "at MIN" = `false`
+  (firmware inverts a reed switch if needed).
+- An empty pot (no living plant) opens no reading task.
+- Fallback lag: with a 24 h interval the node only counts as offline after about 48 h, so the fallback can lag up
+  to two days, and a dry reading can arrive up to one interval late.
 
 ## Node templates
 
@@ -61,7 +70,7 @@ A **node template** is a saved node setup. It is not an automation and not a car
 |---|---|
 | Name, icon | free text, icon set |
 | Pot type | soil, hydroculture, Kratky, water culture |
-| Plug sensor | moisture probe, float, water temperature, none |
+| Port A / port B | per port: moisture probe, float, water or soil temperature, none (01 §2a) |
 | Trigger | Water, Refill or Top up: at once or after N days |
 | Button | Watered, Fed, Misted, Checked, Nothing |
 | Wake interval | 60 s – 86 400 s, default 10 800 s |
@@ -73,6 +82,8 @@ A **node template** is a saved node setup. It is not an automation and not a car
   nodes using this template" is offered.
 - The trigger is stored as its own piece of data, so automations can later replace it.
 - A template only goes on a system of its pot type.
+- Built-ins live in code: a node points at a built-in key or a template uuid (ON DELETE SET NULL); backup restores
+  templates before nodes.
 
 ## Button
 
@@ -84,19 +95,26 @@ A **node template** is a saved node setup. It is not an automation and not a car
   sends readings.
 - Repeats within 10 minutes count once. A wrong press is undone by deleting the log entry.
 - Hold 3 s (setup) and 10 s (re-pair) are fixed.
+- Accepted only from an attached battery pot node. Shown in Activity with the node as the actor.
 
 ## Dry level
 
 - Species data gets an optional dry level (percent of calibrated moisture); 30 % when absent. A plant can
-  override it. A pot with several plants uses the first living one, as watering intervals do now.
-- After 5 waterings with a reading from before each, the app compares their median with the current level. If
+  override it. A pot with several plants uses the living one placed earliest (deterministic; the current
+  watering-interval lookup gets the same order).
+- Stored as `dry_pct` in the species profile, so plant `care_overrides` and the existing tools override it with
+  no new column.
+- After 5 waterings with a reading from before each (the last reading at least 10 minutes before the care,
+  taken after the latest calibration), the app compares their median with the current level. If
   they differ by 5 points or more it suggests the median. Accept or dismiss; a dismissal waits for 5 more.
 
 ## Contract changes (spec 03)
 
 1. Event `button_press` (`ts`, empty `data`).
 2. Floats: one entity `level_pot`, replacing `level_min` / `level_roots_dry` / `level_top_up`. The pot type
-   gives it its meaning. It never raises `level_low` or `level_critical`.
+   gives it its meaning. It never raises `level_low` or `level_critical`: the server refuses those roles for it.
+   The rename touches the `pot-node-kratky` meta fixture, the ingest test, web strings and specs 01, 03, 06;
+   the 2026-11-25 protocol design stays as history. New fixtures for `button_press` and the attention payload.
 3. **Status colour for a sleeping node.** The node can't know a pot is dry. `config/desired` gets
    `attention: { state, since }` for battery nodes; after publishing readings the node waits up to 2 s for the
    updated retained config before sleeping. States as on other nodes: attention (a task is due), warn (an
@@ -107,11 +125,14 @@ A **node template** is a saved node setup. It is not an automation and not a car
 - New table `node_template` (own templates only), node settings stored per node, dry-level override and
   suggestion state. All in export and backup with a restore test. One forward-only migration; existing nodes
   get the settings matching what they do now.
-- Assistant tools: list, create, update, delete templates (delete asks first), set a node's settings, apply a
-  template, set a plant's dry level, accept or dismiss a suggestion. Templates are grower content, not app
-  settings.
-- Simulator: a pot node per pot type, drying and level drops, a button press, offline buffering.
-- Specs updated in the same change: 01 §2a, 02 §2a, 03, 04, 05.
+- Assistant tools: list, create, update, delete templates (delete asks first). A node's settings and "apply
+  template" extend `update_node` / `update_node_config` (apply to several nodes asks first); `get_node` shows
+  them. The dry level goes through `update_plant` overrides; accept or dismiss a suggestion. Templates are
+  grower content, not app settings.
+- Simulator: a pot node per pot type (existing simulated nodes default to soil), drying and level drops, `top_up`
+  reactions on float pots, a button press, the wait for the server's answer, offline buffering.
+- Specs updated in the same change: 01 §2a (incl. the per-wake wait in the battery table), 02 §2a, 03, 04, 05,
+  06 (WS-DET-04 names the floats).
 
 ## Left to the builder
 
