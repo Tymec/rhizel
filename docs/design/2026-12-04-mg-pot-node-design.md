@@ -1,6 +1,6 @@
 # Pot node, app side (MG)
 
-> **Status:** Approved · 2026-12-04
+> **Status:** Approved · 2026-12-04 · revised after the final review
 
 ## Why
 
@@ -48,10 +48,16 @@ per-sensor bindings, `attention_ack` when a task closes, a simulated soil pot no
 | `water_culture` | float dropped | Top up, now |
 
 - A reading task also opens while watering is softened or paused (settling in, resting, display).
-- The interval task is the fallback while the node is offline, the probe is uncalibrated or the trigger check
-  (WS-VER-01b) hasn't passed.
-- The task closes when the reading recovers (moisture: dry level + 5 points). A sensor close logs no care.
-- Water temperature uses the existing `water_c` target and alerts.
+- The interval task is the fallback while the node is offline, a moisture probe is uncalibrated (no `q=ok`), or
+  a float's trigger check (WS-VER-01b) hasn't passed. Built by generalising today's level-watched check (any
+  watched role, any of the pot's care kinds).
+- Only soil (`water`) and Kratky (`top_up`, 7 d) have an interval. Hydroculture and water culture have none, so
+  in fallback the app shows the pot as "not watched" instead.
+- The task closes when the reading recovers (moisture: dry level + 5 points). A sensor close logs no care but
+  moves the care rule's anchor, so the fallback counts from the last recovery, never from a stale log.
+- Any care log of the pot's kind (button, app, assistant) starts the same 30-minute pause as a task close.
+- Water temperature uses the existing `water_c` target and alerts, except hydroculture and water culture: no
+  default alert there (room-temperature water); recorded and charted, alerts only once the grower sets a target.
 - The pot type is the attached system's type, never stored on the node, so moving the node or changing the
   system's type changes it. A node on a system that isn't a passive pot stays in fallback.
 - Care kinds: Water = `water`, Top up (also "refill" in copy) = `top_up`, Fed = `feed` plus the pot's water kind,
@@ -93,7 +99,13 @@ A **node template** is a saved node setup. It is not an automation and not a car
 - Watered logs the pot's water care (Refill / Top up on water pots). Fed logs watering and feeding. Checked logs
   a pest and health check. Each completes the matching open task; with none open it still logs. Nothing only
   sends readings.
-- Repeats within 10 minutes count once. A wrong press is undone by deleting the log entry.
+- The server handles a wake's `button_press` before its readings. A reading taken at or before the press (plus a
+  short grace) never opens a task, so the same wake's dry reading doesn't reopen Water.
+- Backdating: the log time is the press `ts` (an unbelievable `ts` falls back to arrival). A buffered press
+  completes only a task created before it, with that time as done; if a newer log of the kind exists, it does
+  nothing.
+- Any log of the kind on the pot in the last 10 minutes (app, button, assistant) makes a press do nothing.
+  Redeliveries are deduped by node + press `ts`. A wrong press is undone by deleting the log entry.
 - Hold 3 s (setup) and 10 s (re-pair) are fixed.
 - Accepted only from an attached battery pot node. Shown in Activity with the node as the actor.
 
@@ -115,16 +127,21 @@ A **node template** is a saved node setup. It is not an automation and not a car
    gives it its meaning. It never raises `level_low` or `level_critical`: the server refuses those roles for it.
    The rename touches the `pot-node-kratky` meta fixture, the ingest test, web strings and specs 01, 03, 06;
    the 2026-11-25 protocol design stays as history. New fixtures for `button_press` and the attention payload.
-3. **Status colour for a sleeping node.** The node can't know a pot is dry. `config/desired` gets
-   `attention: { state, since }` for battery nodes; after publishing readings the node waits up to 2 s for the
-   updated retained config before sleeping. States as on other nodes: attention (a task is due), warn (an
-   open warning), ok.
+3. **Status colour for a sleeping node.** The node can't know a pot is dry. The server answers **every** wake of
+   a battery node with the existing `set_attention` cmd, about 300 ms after the wake's last state or event,
+   flushing that node's samples at once instead of waiting for the writer's timer. The node waits for it, 2 s
+   at most, then sleeps. Config `rev` stays for real config only. `attention_ack` stays as the "done in the app
+   while I slept" signal. FW-PWR-01 (wake order) and FW-PWR-03 change in 02.
+   States as on other nodes: attention, warn (an open warning), ok. **Attention** on a pot node = a reading task
+   due today or earlier, or (in fallback) a due interval task of the pot's care kinds. Not-yet-due reading
+   tasks and the system's one-off reminders don't count.
 
 ## Data, tools, simulator
 
 - New table `node_template` (own templates only), node settings stored per node, dry-level override and
-  suggestion state. All in export and backup with a restore test. One forward-only migration; existing nodes
-  get the settings matching what they do now.
+  suggestion state. All in export and backup with a restore test. One forward-only migration; new columns are
+  nullable or defaulted, null on non-pot nodes. Existing pot nodes get trigger off (what they do now) and keep
+  their wake interval (desired config `report_s`, then `node.report_s`, then 10 800).
 - Assistant tools: list, create, update, delete templates (delete asks first). A node's settings and "apply
   template" extend `update_node` / `update_node_config` (apply to several nodes asks first); `get_node` shows
   them. The dry level goes through `update_plant` overrides; accept or dismiss a suggestion. Templates are
