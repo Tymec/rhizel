@@ -1,6 +1,6 @@
 # Pot node, app side (MG)
 
-> **Status:** Draft, waiting for approval · 2026-12-04
+> **Status:** Approved · 2026-12-04
 
 ## Why
 
@@ -117,7 +117,7 @@ A **node template** is a saved node setup. It is not an automation and not a car
 
 Table layout, module boundaries, screen layout (phone and PC mockups come before the build).
 
-## Open for review
+## Too much light
 
-**Too much light.** The roadmap asks for amber on too much light, but there is no light target or alert yet.
-Proposal: leave it to automations and keep MG to water and battery.
+The roadmap asks for amber on too much light. There is no light target or alert, so MG covers water and battery
+only; too much light is left to automations. The roadmap row changes in the same change.
