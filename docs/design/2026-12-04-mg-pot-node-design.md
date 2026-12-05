@@ -65,6 +65,7 @@ per-sensor bindings, `attention_ack` when a task closes, a simulated soil pot no
 - `level_pot` is `true` while water is above the mark on every pot type; hydroculture "at MIN" = `false`
   (firmware inverts a reed switch if needed).
 - An empty pot (no living plant) opens no reading task.
+- A "not watched" pot gets one quiet line at the foot of Today, never a task or an alert.
 - Fallback lag: with a 24 h interval the node only counts as offline after about 48 h, so the fallback can lag up
   to two days, and a dry reading can arrive up to one interval late.
 
@@ -83,7 +84,9 @@ A **node template** is a saved node setup. It is not an automation and not a car
 | Status light | on/off, quiet-hours override |
 
 - Four built-ins, read-only, can be duplicated. The grower's own are made in Settings.
-- Pairing offers templates or **Custom** (the same fields, for this node), with "save as template".
+- Pairing offers templates or **Custom** (the same fields, for this node), with "save as template", in setup
+  step 1 under the pot picker. It lists only templates of the chosen pot's type. The wizard stays at 3 steps.
+- Settings › Nodes gets three tabs: Nodes, Templates, Defaults (status lights, TDS factor, dry-level suggestions).
 - A node keeps its **own copy** of the settings. Editing a template changes no node; after saving, "apply to
   nodes using this template" is offered.
 - The trigger is stored as its own piece of data, so automations can later replace it.
@@ -105,6 +108,7 @@ A **node template** is a saved node setup. It is not an automation and not a car
   completes only a task created before it, with that time as done; if a newer log of the kind exists, it does
   nothing.
 - Any log of the kind on the pot in the last 10 minutes (app, button, assistant) makes a press do nothing.
+  Activity still shows the ignored press, with the reason.
   Redeliveries are deduped by node + press `ts`. A wrong press is undone by deleting the log entry.
 - Hold 3 s (setup) and 10 s (re-pair) are fixed.
 - Accepted only from an attached battery pot node. Shown in Activity with the node as the actor.
@@ -119,6 +123,8 @@ A **node template** is a saved node setup. It is not an automation and not a car
 - After 5 waterings with a reading from before each (the last reading at least 10 minutes before the care,
   taken after the latest calibration), the app compares their median with the current level. If
   they differ by 5 points or more it suggests the median. Accept or dismiss; a dismissal waits for 5 more.
+- Suggestions can be turned off in Settings › Nodes › Defaults (on by default). Off hides open suggestions and
+  stops new ones; levels already set stay. A setting, so app-only.
 
 ## Contract changes (spec 03)
 
@@ -153,7 +159,7 @@ A **node template** is a saved node setup. It is not an automation and not a car
 
 ## Left to the builder
 
-Table layout, module boundaries, screen layout (phone and PC mockups come before the build).
+Table layout, module boundaries. Screens: the approved phone and PC mockups (maintainer's copy).
 
 ## Too much light
 
