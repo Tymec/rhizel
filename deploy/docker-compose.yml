@@ -5,7 +5,7 @@ name: rhizel
 services:
   db:
     # Same tag in server/test/image.ts (test database) and the root package.json dev:db (a test checks).
-    image: timescale/timescaledb:2.32.1-pg16
+    image: timescale/timescaledb:2.32.2-pg16
     restart: unless-stopped
     command: ["postgres", "-c", "shared_buffers=256MB"]
     environment:
