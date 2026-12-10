@@ -6,6 +6,7 @@ import {
   activity,
   careRule,
   journalEntry,
+  lightBeside,
   maintenance,
   photo,
   placement,
@@ -118,6 +119,21 @@ describe("undo graduation (app)", () => {
       notes: [{ text: "First true leaves" }],
     });
     expect(await api("GET", `/api/plants/${id}`).then((r) => r.statusCode)).toBe(404);
+  });
+
+  it("drops a light's beside tag on it (a tag is no history)", async () => {
+    const { plants, pot } = await graduated();
+    const id = plants[0]!;
+    const { location_id } = await ok("GET", `/api/vessels/${pot}`);
+    const lamp = await ok(
+      "POST",
+      "/api/equipment",
+      { location_id, kind: "light", name: "Room lamp", whole_room: true, beside: [{ type: "plant", id }] },
+      201,
+    );
+    expect(lamp.beside).toEqual([{ type: "plant", id }]);
+    await ok("POST", `/api/plants/${id}/ungraduate`);
+    expect(await t.db.select().from(lightBeside).where(eq(lightBeside.equipmentId, lamp.id))).toEqual([]);
   });
 
   it("removes its care rules and tasks, and a wish it was got from keeps its got state without the link", async () => {
