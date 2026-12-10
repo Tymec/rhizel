@@ -15,7 +15,7 @@ describe("posixTz", () => {
     expect(posixTz(iana, 2026)).toBe(posix);
   });
 
-  // Every node's config asks for it, and working it out walks the whole year (about half a second).
+  // Every node's config asks for it, and working it out walks the whole year.
   it("works a zone out once", () => {
     const first = posixTz("Europe/Berlin", 2026);
     const spy = vi.spyOn(Intl.DateTimeFormat.prototype, "formatToParts");
