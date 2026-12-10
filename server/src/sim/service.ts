@@ -117,7 +117,7 @@ export type Fault =
   | { action: "raw"; suffix: string; payload: string }
   | { action: "reset" };
 
-/** Long enough to mean "until reset" without overflowing a timer. */
+/** Long enough to mean "until reset" (the runner wakes before Node's timer limit and checks again). */
 const FOREVER_S = 30 * 86_400;
 
 /** What the fault script did, in words for Activity. */

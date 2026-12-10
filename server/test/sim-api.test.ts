@@ -87,8 +87,20 @@ describe("a simulated unit node", () => {
   });
 
   it("offline: its LWT fires; online brings it back", async () => {
-    await dev("POST", `/api/dev/sims/${id}/offline`, {});
-    expect(await until(async () => (await h.ok("GET", `/api/nodes/${id}`)).liveness === "offline")).toBe(true);
+    // Until reset is 30 days: past the longest timer Node takes, which would fire at once, again and again.
+    const overflows: string[] = [];
+    const onWarning = (w: Error) => {
+      if (w.name === "TimeoutOverflowWarning") overflows.push(w.message);
+    };
+    process.on("warning", onWarning);
+    try {
+      await dev("POST", `/api/dev/sims/${id}/offline`, {});
+      expect(await until(async () => (await h.ok("GET", `/api/nodes/${id}`)).liveness === "offline")).toBe(true);
+      await new Promise((r) => setTimeout(r, 200));
+    } finally {
+      process.off("warning", onWarning);
+    }
+    expect(overflows).toEqual([]);
     await dev("POST", `/api/dev/sims/${id}/online`, {});
     expect(await until(async () => (await h.ok("GET", `/api/nodes/${id}`)).liveness === "online")).toBe(true);
   });

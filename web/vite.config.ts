@@ -56,5 +56,7 @@ export default defineConfig({
     // and unstub globals only after all afterEach hooks complete.
     sequence: { hooks: "list" },
     unstubGlobals: true,
+    // Above setup.ts's 5 s for findBy/waitFor, so a slow wait fails with its own message, not a test timeout.
+    testTimeout: 15_000,
   },
 });

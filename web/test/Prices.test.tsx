@@ -364,7 +364,7 @@ describe("The bottle on the shelf", () => {
       within(await screen.findByTestId("shelf-price")).getByRole("button", { name: C.purchases.change }),
     );
     const sheet = await screen.findByRole("dialog", { name: C.price.thisOne("bottle") });
-    expect(await within(sheet).findByRole("alert", {}, { timeout: 5000 })).toBeInTheDocument();
+    expect(await within(sheet).findByRole("alert")).toBeInTheDocument();
     fail = false;
     await user.click(within(sheet).getByRole("button", { name: strings.actions.tryAgain }));
     expect(await within(sheet).findByRole("radio", { name: new RegExp(C.price.none) })).toBeChecked();
