@@ -22,7 +22,7 @@ The web app is built and in daily use, and the MQTT node protocol runs end to en
   <img alt="Mock-up of Rhizel on a desktop and a phone: today's tasks, a lid map of a water culture system and a plant timeline" src="docs/assets/preview-dark.svg" width="100%" />
 </picture>
 
-<p align="center"><sub>Mock-up of the app, not a screenshot.</sub></p>
+<p align="center"><sub>Mock-up of the app, not a screenshot. Real ones are under <a href="#screenshots">Screenshots</a>.</sub></p>
 
 ## What it does today
 
@@ -34,6 +34,26 @@ The web app is built and in daily use, and the MQTT node protocol runs end to en
 - **Costs**: Purchases with receipts and splits, prices on seeds, bottles, equipment and plants, electricity from watts and hours, and a Costs page with what each plant cost and gave back.
 - **Nodes (simulated for now)**: Pair a sensor node from Settings › Nodes, walk through the adoption wizard (blink to identify, choose where each sensor goes, optional live trigger check), calibrate pH/EC/moisture probes with live stability feedback, configure status lights and quiet hours, and see readings next to the ones you log: charts from 24 h to a year, targets per system, alerts (on Today, the system and an Alerts list) and live updates without refreshing. Developer mode adds simulated nodes and test systems until the hardware exists.
 - **Assistants (`/mcp`) & activity log**: Built-in MCP server with scoped, revocable keys so an assistant (e.g. Claude Code) can check what's due, log care, create records, or attach photo files from your computer. Safety-critical and destructive actions (like leak tests or deleting records) require explicit confirmation, and every change is recorded in an append-only activity log.
+
+## Screenshots
+
+Real screens with demo data; sensor readings come from simulated nodes.
+
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="docs/assets/screenshots/system-light.webp" />
+  <img alt="A hydroponic system: lid map, live readings and a 7-day pH chart" src="docs/assets/screenshots/system-dark.webp" width="100%" />
+</picture>
+
+<img alt="A plant page: photo, harvest totals, care, costs and history" src="docs/assets/screenshots/plant-dark.webp" width="100%" />
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: light)" srcset="docs/assets/screenshots/today-light.webp" />
+    <img alt="Today's tasks on a phone" src="docs/assets/screenshots/today-dark.webp" width="280" />
+  </picture>
+  &nbsp;&nbsp;
+  <img alt="On a phone: ticking off a task, then opening a plant" src="docs/assets/screenshots/flow.gif" width="280" />
+</p>
 
 ## Hardware & water safety
 
