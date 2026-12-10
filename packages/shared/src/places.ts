@@ -106,3 +106,65 @@ export type SystemView = {
   /** The latest leak test; stale when it predates the latest container change or return to commissioning. */
   leak_test: { passed_at: string; note: string | null; stale: boolean } | null;
 };
+
+/**
+ * What kind of spot an area is. The one list: the app, the assistant tools and the database check all read it (a new
+ * kind needs a generated migration for the `area_kind_check`).
+ */
+export const AREA_KINDS = ["shelf", "table", "windowsill", "floor", "other"] as const;
+export type AreaKind = (typeof AREA_KINDS)[number];
+
+const areaName = z.string().trim().min(1).max(60);
+
+/** An optional named spot in a room (a shelf, a windowsill) where systems and vessels stand. */
+export const AreaInputSchema = z.object({
+  location_id: z.uuid(),
+  name: areaName,
+  kind: z.enum(AREA_KINDS).default("other"),
+});
+export type AreaInput = z.input<typeof AreaInputSchema>;
+export const AreaPatchSchema = z
+  .object({ name: areaName.optional(), kind: z.enum(AREA_KINDS).optional() })
+  .refine((p) => p.name !== undefined || p.kind !== undefined, { message: "Give a name or a kind" });
+export type AreaPatch = z.infer<typeof AreaPatchSchema>;
+export const AreaQuerySchema = z.object({ location_id: z.uuid().optional() });
+
+export const AREA_ITEM_TYPES = ["system", "vessel"] as const;
+export type AreaItemType = (typeof AREA_ITEM_TYPES)[number];
+/** Several systems and vessels to one area of their room (or to none), all or nothing. */
+export const AreaMoveSchema = z.object({
+  area_id: z.uuid().nullable(),
+  items: z
+    .array(z.object({ type: z.enum(AREA_ITEM_TYPES), id: z.uuid() }))
+    .min(1)
+    .max(100)
+    .refine((items) => new Set(items.map((i) => `${i.type}:${i.id}`)).size === items.length, {
+      message: "Each item only once",
+    }),
+});
+export type AreaMove = z.infer<typeof AreaMoveSchema>;
+
+export type AreaView = {
+  id: string;
+  location_id: string;
+  name: string;
+  kind: AreaKind;
+  sort: number;
+  /** Systems that aren't retired. */
+  systems: number;
+  /** Active vessels. */
+  vessels: number;
+  /** Plants placed in its systems and vessels now. */
+  plants: number;
+};
+
+export const AREA_MESSAGES = {
+  unknownArea: "No such area",
+  areaElsewhere: "The area is in another room",
+  nameTaken: (name: string) => `There's already an area called “${name}” in this room`,
+  moveElsewhere: "Some of these are in another room",
+  besideNotLight: "Only a light can mark what sits beside it",
+  besideNotReached: "A light can only mark something it reaches as beside it",
+  wholeRoomWithPicks: "Pick the whole room or areas and things, not both",
+  areaPickElsewhere: "Equipment can only take an area in its own room",
+} as const;

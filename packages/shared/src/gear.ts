@@ -11,6 +11,12 @@ export const EQUIPMENT_STATUSES = ["active", "retired"] as const;
 export type EquipmentStatus = (typeof EQUIPMENT_STATUSES)[number];
 export const SERVE_TARGETS = ["system", "vessel", "plant"] as const;
 export type ServeTarget = (typeof SERVE_TARGETS)[number];
+/**
+ * What a device's stored scope may name: the serve targets plus an area (it reaches what stands there now). Only
+ * stored scopes take an area; periods, costs and filters stay on SERVE_TARGETS.
+ */
+export const SCOPE_TARGETS = [...SERVE_TARGETS, "area"] as const;
+export type ScopeTarget = (typeof SCOPE_TARGETS)[number];
 
 export const PRODUCT_ROLES = [
   "nutrient",
@@ -301,6 +307,18 @@ export type EquipmentView = {
   status: EquipmentStatus;
   retired_at: string | null;
   serves: { type: ServeTarget; id: string; name: string }[];
+};
+/** What reaches a plant, system, vessel or batch (a batch answers for its vessel). */
+export const AFFECTS_TYPES = ["plant", "system", "vessel", "batch"] as const;
+export const AffectsQuerySchema = z.object({ type: z.enum(AFFECTS_TYPES), id: z.uuid() });
+export type AffectsQuery = z.infer<typeof AffectsQuerySchema>;
+export type AffectsEntry = {
+  equipment: { id: string; name: string; kind: EquipmentKind; watts: number | null; hours_per_day: number | null };
+  /** The most specific way it reaches: a pick on the plant, its system or vessel, its area, or the whole room. */
+  via: "plant" | "system" | "vessel" | "area" | "room";
+  via_name: string;
+  /** Lights only. */
+  position?: "under" | "beside";
 };
 export type DoseSuggestion = {
   litres: number;
