@@ -1,3 +1,4 @@
+import { measuredText } from "@rhizel/shared";
 import { care } from "./care";
 import { STAGES } from "./stages";
 
@@ -127,7 +128,7 @@ export const plants = {
     detailsTitle: "Details",
     end: "End",
     endTitle: "End",
-    endHint: "Ended plants keep their history and leave the plants list.",
+    endHint: "Ended plants keep their history and leave the plants list. Open health issues are resolved.",
     endStatus: "What happened",
     endReason: "Reason",
     endSave: "End plant",
@@ -248,7 +249,7 @@ export const plants = {
       return parts.join(" · ");
     },
     reading: (ph: number | null, ec: number | null, water: number | null) =>
-      `Reading · ${[ph !== null && `pH ${ph}`, ec !== null && `EC ${ec}`, water !== null && `${water} °C`].filter(Boolean).join(", ")}`,
+      `Reading · ${[ph !== null && `pH ${measuredText("ph", ph)}`, ec !== null && `EC ${measuredText("ec", ec)}`, water !== null && `${measuredText("water_c", water)} °C`].filter(Boolean).join(", ")}`,
     stage: (stage: string) => `Stage → ${stage}`,
     movedTo: (where: string) => `Moved to ${where}`,
     takenOut: "Taken out",

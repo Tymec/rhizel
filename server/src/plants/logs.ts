@@ -11,7 +11,7 @@ import {
 } from "@rhizel/shared";
 import { and, asc, desc, eq, inArray, isNotNull, isNull, lt, sql } from "drizzle-orm";
 import { JOURNAL_PURGE, withActor } from "../activity/context.js";
-import { changes, placeOf, record } from "../activity/record.js";
+import { type ActivityInput, changes, placeOf, record } from "../activity/record.js";
 import { when } from "../care/logs.js";
 import { harvestValueMinor, marketPricesBySpecies, priceOn } from "../costs/prices.js";
 import type { Db, Executor, Tx } from "../db/client.js";
@@ -210,6 +210,8 @@ export async function addHealthIssue(
 ): Promise<{ id: string }> {
   return db.transaction(async (tx) => {
     const at = await plantTarget(tx, plantId);
+    // Locked, so a plant being ended right now finishes first and the issue can't slip past it.
+    const [owner] = await tx.select({ endedAt: plant.endedAt }).from(plant).where(eq(plant.id, plantId)).for("share");
     const [row] = await tx
       .insert(healthIssue)
       .values({
@@ -227,8 +229,35 @@ export async function addHealthIssue(
       entry: { type: "health_issue", id: row!.id },
       data: { kind: input.kind, name: input.name, severity: input.severity },
     });
+    // Noted after the plant was gone: kept on its history, not left open.
+    if (owner?.endedAt) await resolveEndedIssues(tx, plantId, owner.endedAt, at);
     return row!;
   });
+}
+
+/** An ended plant has nothing left to treat: its open issues end with it (but never before they started). */
+export async function resolveEndedIssues(
+  tx: Tx,
+  plantId: string,
+  endedAt: Date,
+  ref: Pick<ActivityInput, "target" | "placeId">,
+): Promise<void> {
+  const resolved = await tx
+    .update(healthIssue)
+    .set({
+      resolvedAt: sql`greatest(${healthIssue.startedAt}, ${endedAt.toISOString()}::timestamptz)`,
+      // concat_ws skips a missing note; the grower's own words stay first.
+      note: sql`concat_ws(E'\\n', ${healthIssue.note}, 'plant ended')`,
+    })
+    .where(and(eq(healthIssue.plantId, plantId), isNull(healthIssue.resolvedAt)))
+    .returning({ id: healthIssue.id, name: healthIssue.name });
+  for (const issue of resolved)
+    await record(tx, {
+      ...ref,
+      action: "health_issue.resolve",
+      entry: { type: "health_resolved", id: issue.id },
+      data: { name: issue.name },
+    });
 }
 
 /** Corrects an issue: name, kind, severity, note, or an earlier (or later) start, which must stay before its end. */

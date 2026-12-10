@@ -103,6 +103,35 @@ describe("confirmed MCP tools", () => {
     expect(without.text).toMatch(/only be done in the app/);
   });
 
+  it("ending a plant resolves its open health issues", async () => {
+    const p = await plant(null);
+    const body = { kind: "pest", name: "Aphids", severity: "low" };
+    await ok("POST", `/api/plants/${p.id}/health-issues`, body, 201);
+    const r = await callOn(await yes(), "end_plant", { plant_id: p.id, status: "lost" });
+    expect(r.isError, r.text).toBe(false);
+    const [issue] = await ok("GET", `/api/plants/${p.id}/health-issues`);
+    expect(issue).toMatchObject({ resolved_at: expect.any(String), note: "plant ended" });
+    expect((await ok("GET", `/api/plants/${p.id}`)).open_issues).toBe(0);
+  });
+
+  it("an issue opened on an ended plant comes back resolved", async () => {
+    const p = await plant(null);
+    await ok("POST", `/api/plants/${p.id}/end`, { status: "composted" });
+    const args = { plant_id: p.id, kind: "pest", name: "Gnats", severity: "low" };
+    const r = await callOn(await client(), "open_health_issue", args);
+    expect(r.isError, r.text).toBe(false);
+    expect(JSON.parse(r.text)).toMatchObject({ resolved_at: expect.any(String), note: "plant ended" });
+  });
+
+  it("the delete-reading form rounds the values it names", async () => {
+    const sys = await tote(await room());
+    const body = { scope_type: "system", scope_id: sys.id, water_c: 18.821, ec: 1.45678 };
+    const reading = await ok("POST", "/api/readings", body, 201);
+    await callOn(await yes(), "delete_reading", { id: reading.entry_id });
+    expect(asked.at(-1)).toMatch(/water °C 18\.8(,| on )/);
+    expect(asked.at(-1)).toMatch(/EC 1\.46(,| on )/);
+  });
+
   it("a yes deletes a reading, a harvest, a score, a treatment; journal entries delete and restore", async () => {
     const p = await plant(null);
     const sys = await tote(await room());

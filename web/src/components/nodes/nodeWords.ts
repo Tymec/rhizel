@@ -1,5 +1,5 @@
 import type { EntityView, NodeListItem } from "@rhizel/shared";
-import { entityWords, localClock, relTime } from "@rhizel/shared";
+import { entityWords, localClock, measuredText, relTime } from "@rhizel/shared";
 import { whenText } from "../../pages/settings/notifyWords";
 import { strings } from "../../strings";
 
@@ -49,14 +49,15 @@ export function statusText(n: NodeListItem, tz: string, now = new Date()): { tit
 
 /** pH and EC read as chemistry: always a decimal ("6.0"). */
 const ONE_DECIMAL = new Set(["ph", "ec"]);
-const fmt = (v: number, cls?: string | null) =>
+const fmt = (v: number, cls?: string | null, id?: string) =>
   new Intl.NumberFormat("en-GB", {
     maximumFractionDigits: 2,
     minimumFractionDigits: cls && ONE_DECIMAL.has(cls) ? 1 : 0,
-  }).format(v);
-/** "44 %", "21.4 °C", "1,920 lux", "6.12". */
-export const withUnit = (v: number, unit: string | null, cls?: string | null) =>
-  unit ? `${fmt(v, cls)}${unit === "%" ? " %" : ` ${unit}`}` : fmt(v, cls);
+    // Water temperature to 1 decimal, as everywhere (measuredText).
+  }).format(Number(measuredText(id, v)));
+/** "44 %", "21.4 °C", "1,920 lux", "6.12". `id` is the entity's, for what rounds by sensor. */
+export const withUnit = (v: number, unit: string | null, cls?: string | null, id?: string) =>
+  unit ? `${fmt(v, cls, id)}${unit === "%" ? " %" : ` ${unit}`}` : fmt(v, cls, id);
 
 /** A sensor's name in words; never its raw id. */
 export function sensorName(e: Pick<EntityView, "id">): string {
@@ -64,14 +65,14 @@ export function sensorName(e: Pick<EntityView, "id">): string {
 }
 
 /** A sensor's value in words: leak probes as wet/dry, levels as above/below, numbers with their unit. */
-export function sensorValue(e: Pick<EntityView, "value" | "unit" | "class">): string {
+export function sensorValue(e: Pick<EntityView, "value" | "unit" | "class"> & { id?: string }): string {
   if (e.value === null) return "—";
   if (typeof e.value === "boolean") return e.class === "leak" ? N.leakWords(e.value) : N.levelWords(e.value);
-  return withUnit(e.value, e.unit, e.class);
+  return withUnit(e.value, e.unit, e.class, e.id);
 }
 
 export const dayRange = (e: EntityView) =>
-  e.day ? N.day(`${fmt(e.day.min)}–${e.unit ? withUnit(e.day.max, e.unit) : fmt(e.day.max)}`) : "";
+  e.day ? N.day(`${fmt(e.day.min, null, e.id)}–${withUnit(e.day.max, e.unit, null, e.id)}`) : "";
 
 /** "just now", "12 min ago", then "today", "yesterday", "3 d ago". */
 export function agoText(iso: string, now = new Date()): string {

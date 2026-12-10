@@ -38,6 +38,7 @@ import {
 import { ConflictError, invalid, NotFoundError } from "../errors.js";
 import { assertPlaceable } from "../places/occupancy.js";
 import { markGot } from "../wishes/got.js";
+import { resolveEndedIssues } from "./logs.js";
 import { isActive, mediumOf, recoveriesOf, recoveryView, startRecovery } from "./recovery.js";
 
 type PlantRow = typeof plant.$inferSelect;
@@ -568,6 +569,10 @@ export async function endPlant(
         from: whereRef(before.placement),
         at: when.toISOString(),
       },
+    });
+    await resolveEndedIssues(tx, id, when, {
+      target: plantRef(before),
+      placeId: before.placement?.location_id ?? null,
     });
     return { plant: await getPlantView(tx, id), emptied_vessel: emptied };
   });

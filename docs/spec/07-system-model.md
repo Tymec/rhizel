@@ -103,7 +103,7 @@ The node is electronics, and it can be moved to another box tomorrow. So:
 
 - **Origin:** `seed` (graduated from a seed batch), `cutting` or `division` (optionally linked to its **mother plant**), or `bought`. The starting stage defaults from it (seed → `germinating`, cutting → `rooting`, bought → chosen in the form). If the species doesn't have that stage, the species' first stage is used.
 - **Placement** is a history. Normally a plant moves once, from a propagation vessel into a system, and stays. Moving between systems is possible but rare; a new crop normally gets a new container.
-- **End of life** (`dead`, `given_away`, `composted`, `lost`, `divided` into new plants) keeps all history.
+- **End of life** (`dead`, `given_away`, `composted`, `lost`, `divided` into new plants) keeps all history. Its open health issues are resolved at the end (never before they started), noted "plant ended"; so is one added afterwards.
 - **Tracking:** a plant is `full` (care tasks, profile) or `display` (kept on the list, no care reminders). Settling in after a move and resting change its care for a while ([care modifiers](../design/2026-11-24-care-modifiers-design.md)).
 - **Seed packets** hold the seeds a batch is sown from (count left, germination rate; [seed stash](../design/2026-11-25-seed-stash-design.md)); the **wishlist** holds plants and seeds still to get ([wishlist](../design/2026-11-26-wishlist-design.md)).
 - **Propagation vessels** are temporary (a rockwool tray, a LECA jar, a glass of water). When the last plant leaves, the UI offers to archive the vessel.

@@ -308,6 +308,27 @@ describe("tasks", () => {
     expect((await forScope(sys.id, 5)).filter((x) => x.kind === "ph_adjust")).toEqual([]);
   });
 
+  it("the task says the reading rounded, the stored value stays", async () => {
+    const sys = await tote(roomId);
+    await plant({ type: "site", id: sys.sites[0]!.id });
+    await ok("POST", "/api/readings", { scope_type: "system", scope_id: sys.id, ph: 6.81234 }, 201);
+    const [adj] = (await forScope(sys.id, 0)).filter((x) => x.kind === "ph_adjust");
+    expect(adj!.hint).toMatch(/^pH 6\.81 · target /);
+    const latest = await ok("GET", `/api/readings/latest?scope_type=system&scope_id=${sys.id}`);
+    expect(latest.ph.value).toBe(6.81234);
+  });
+
+  it("a reading just past the target isn't rounded onto it in the task", async () => {
+    const sys = await tote(roomId);
+    await plant({ type: "site", id: sys.sites[0]!.id });
+    await ok("POST", "/api/readings", { scope_type: "system", scope_id: sys.id, ph: 6.81234 }, 201);
+    const [first] = (await forScope(sys.id, 0)).filter((x) => x.kind === "ph_adjust");
+    const max = Number(/target [\d.]+–([\d.]+)/.exec(first!.hint ?? "")![1]);
+    await ok("POST", "/api/readings", { scope_type: "system", scope_id: sys.id, ph: max + 0.0004 }, 201);
+    const [adj] = (await forScope(sys.id, 0)).filter((x) => x.kind === "ph_adjust");
+    expect(adj!.hint).toBe(`pH ${max + 0.0004} · target ${first!.hint!.split("target ")[1]}`);
+  });
+
   it("undo of a reading takes back what it did to adjust tasks", async () => {
     const sys = await tote(roomId);
     await plant({ type: "site", id: sys.sites[0]!.id });
