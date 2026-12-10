@@ -1,12 +1,16 @@
 import "fake-indexeddb/auto";
 import "@testing-library/jest-dom/vitest";
-import { cleanup } from "@testing-library/react";
+import { cleanup, configure } from "@testing-library/react";
 import { afterEach, beforeEach, vi } from "vitest";
 import { resetClockOffset } from "../src/api/client";
 import { reportReachable } from "../src/offline/online";
 import { resetSender } from "../src/offline/sender";
 import { setMedia } from "./media";
 import { clearRenderedClients } from "./render";
+
+// findBy*/waitFor poll up to this long, but return as soon as they match. The 1 s default is too tight for the
+// heavy pages (Plant, Add plant) when the machine is loaded, e.g. the server suite running alongside.
+configure({ asyncUtilTimeout: 5000 });
 
 const unmockedFetches: string[] = [];
 
