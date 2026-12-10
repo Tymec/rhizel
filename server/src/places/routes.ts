@@ -1,5 +1,6 @@
 import {
   AreaInputSchema,
+  AreaMoveSchema,
   AreaPatchSchema,
   AreaQuerySchema,
   LayoutChangeSchema,
@@ -21,7 +22,7 @@ import { scopeTimeline } from "../care/timeline.js";
 import { equipment, location, rack, system } from "../db/schema.js";
 import { ConflictError, NotFoundError } from "../errors.js";
 import { timezoneFor } from "../settings/service.js";
-import { createArea, deleteArea, listAreas, patchArea } from "./areas.js";
+import { createArea, deleteArea, listAreas, moveToArea, patchArea } from "./areas.js";
 import { createRack, patchRack, rackRef, rackView } from "./racks.js";
 import { createLocation, deleteLocation, locationView, patchLocation } from "./rooms.js";
 import {
@@ -103,6 +104,8 @@ export const placesRoutes: FastifyPluginAsyncZod = async (app) => {
   app.post("/api/areas", { schema: { body: AreaInputSchema } }, async (req, reply) =>
     reply.code(201).send(await createArea(db, req.body)),
   );
+
+  app.post("/api/areas/move", { schema: { body: AreaMoveSchema } }, async (req) => moveToArea(db, req.body));
 
   app.patch("/api/areas/:id", { schema: { params: IdParams, body: AreaPatchSchema } }, async (req) =>
     patchArea(db, req.params.id, req.body),

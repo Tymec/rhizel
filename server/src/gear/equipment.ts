@@ -16,7 +16,7 @@ import type { Db, Executor } from "../db/client.js";
 import { equipment, equipmentServes, location, placement, plant, rack, site, system, vessel } from "../db/schema.js";
 import { HttpError, NotFoundError } from "../errors.js";
 import { removePhotoFiles } from "../photos/store.js";
-import { serveKey, syncPeriods } from "./reach.js";
+import { convertAreaPicks, type Serve as Reached, serveKey, syncPeriods } from "./reach.js";
 
 type EquipmentRow = typeof equipment.$inferSelect;
 type Serve = { type: ServeTarget; id: string };
@@ -225,15 +225,26 @@ export async function pruneServesOf(tx: Executor, type: "system" | "vessel", ids
 
 /**
  * A rack moved rooms: its equipment moves with it and stops serving what isn't in the new room. Call it after the
- * rack's systems have moved, so serves of those stay.
+ * rack's systems have moved, so serves of those stay. Its area picks become picks of what those areas held before the
+ * move (`members`, read before the systems moved) that came along to the new room.
  */
-export async function moveRackEquipment(tx: Executor, rackId: string, roomId: string) {
+export async function moveRackEquipment(
+  tx: Executor,
+  rackId: string,
+  roomId: string,
+  members: Map<string, Reached[]> = new Map(),
+) {
   const moved = await tx
     .update(equipment)
     .set({ locationId: roomId })
     .where(eq(equipment.rackId, rackId))
     .returning({ id: equipment.id });
   if (moved.length === 0) return;
+  await convertAreaPicks(
+    tx,
+    moved.map((m) => m.id),
+    members,
+  );
   const serves = await tx
     .select()
     .from(equipmentServes)

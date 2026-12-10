@@ -251,6 +251,19 @@ const CASES: Record<string, Case> = {
     body: () => ({ name: uniq("Sill"), kind: "windowsill" }),
     expect: ["area.update"],
   },
+  "POST /api/areas/move": {
+    setup: async () => {
+      const r = await room();
+      const a = (await api("POST", "/api/areas", { location_id: r, name: uniq("Shelf") })).id as string;
+      const v = (
+        await api("POST", "/api/vessels", { location_id: r, name: uniq("Tray"), kind: "jar", medium: "water" })
+      ).id as string;
+      return { area: a, vessel: v };
+    },
+    url: "/api/areas/move",
+    body: (i) => ({ area_id: i.area, items: [{ type: "vessel", id: i.vessel }] }),
+    expect: ["area.move"],
+  },
   "DELETE /api/areas/:id": {
     setup: async () => ({ id: await anArea() }),
     url: (i) => `/api/areas/${i.id}`,

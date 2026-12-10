@@ -1,6 +1,6 @@
 import { and, eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { activity, area, system, vessel } from "../src/db/schema.js";
+import { activity, area, equipmentServes, system, vessel } from "../src/db/schema.js";
 import { careApi } from "./careHelpers.js";
 import { makeTestApp, type TestApp } from "./helpers.js";
 import { dayCost, lampOn, split, today, yesterday } from "./reachHelpers.js";
@@ -203,5 +203,91 @@ describe("cost history as things move in and out of an area", () => {
     await ok("PATCH", `/api/vessels/${v.id}`, { location_id: other });
     expect(await dayCost(t, lamp, today())).toEqual({ [`room:${r}`]: 40 });
     expect(await dayCost(t, lamp, yesterday())).toEqual(before);
+  });
+});
+
+describe("moving several at once", () => {
+  it("moves systems and vessels to an area in one go, with one activity entry", async () => {
+    const r = await room();
+    const a = await addArea(r, "Top shelf");
+    const s = await tote(r);
+    const v1 = await tray(r);
+    const v2 = await tray(r);
+    const items = [
+      { type: "system", id: s.id },
+      { type: "vessel", id: v1.id },
+      { type: "vessel", id: v2.id },
+    ];
+    const got = await ok("POST", "/api/areas/move", { area_id: a.id, items });
+    expect(got).toMatchObject({ count: 3, area: { id: a.id, systems: 1, vessels: 2 } });
+    const moved = await t.db.select().from(activity).where(eq(activity.action, "area.move"));
+    const mine = moved.filter((m) => m.targetId === a.id);
+    expect(mine).toHaveLength(1);
+    expect(mine[0]!.data).toMatchObject({ count: 3, from_areas: [] });
+    expect(mine[0]!.placeId).toBe(r);
+
+    await ok("POST", "/api/areas/move", { area_id: null, items: [items[1]] });
+    const [vr] = await t.db.select().from(vessel).where(eq(vessel.id, v1.id));
+    expect(vr!.areaId).toBeNull();
+    const out = (await t.db.select().from(activity).where(eq(activity.action, "area.move"))).filter(
+      (m) => m.targetId === r,
+    );
+    expect(out[0]!.data).toMatchObject({ count: 1, from_areas: [{ id: a.id, label: "Top shelf" }] });
+  });
+
+  it("is all or nothing: one item from another room, or a missing one, moves nothing", async () => {
+    const r = await room();
+    const a = await addArea(r, "Shelf");
+    const here = await tray(r);
+    const there = await tray(await room());
+    const res = await api("POST", "/api/areas/move", {
+      area_id: a.id,
+      items: [
+        { type: "vessel", id: here.id },
+        { type: "vessel", id: there.id },
+      ],
+    });
+    expect(res.statusCode).toBe(400);
+    const missing = await api("POST", "/api/areas/move", {
+      area_id: a.id,
+      items: [
+        { type: "vessel", id: here.id },
+        { type: "system", id: crypto.randomUUID() },
+      ],
+    });
+    expect(missing.statusCode).toBe(404);
+    const [vr] = await t.db.select().from(vessel).where(eq(vessel.id, here.id));
+    expect(vr!.areaId).toBeNull();
+    expect((await api("POST", "/api/areas/move", { area_id: a.id, items: [] })).statusCode).toBe(400);
+    const many = Array.from({ length: 101 }, () => ({ type: "vessel", id: crypto.randomUUID() }));
+    expect((await api("POST", "/api/areas/move", { area_id: a.id, items: many })).statusCode).toBe(400);
+    expect(
+      (await api("POST", "/api/areas/move", { area_id: crypto.randomUUID(), items: [{ type: "vessel", id: here.id }] }))
+        .statusCode,
+    ).toBe(400);
+  });
+
+  it("a rack moved rooms clears its systems' areas; the lamp on it keeps what came along", async () => {
+    const r1 = await room();
+    const r2 = await room();
+    const shelf = await addArea(r1, "Top shelf");
+    const rack = await ok("POST", "/api/racks", { location_id: r1, name: "Rack" }, 201);
+    const onRack = await tote(r1, { rack_id: rack.id, area_id: shelf.id });
+    const free = await tray(r1, { area_id: shelf.id });
+    const rackLamp = await lampOn(t, r1, [{ type: "area", id: shelf.id }], { rackId: rack.id });
+    const leftLamp = await lampOn(t, r1, [{ type: "area", id: shelf.id }]);
+    const both = split([`system:${onRack.id}`, `vessel:${free.id}`]);
+    expect(await dayCost(t, rackLamp, yesterday())).toEqual(both);
+
+    await ok("PATCH", `/api/racks/${rack.id}`, { location_id: r2 });
+    const [sr] = await t.db.select().from(system).where(eq(system.id, onRack.id));
+    expect([sr!.locationId, sr!.areaId]).toEqual([r2, null]);
+    expect((await t.db.select().from(area).where(eq(area.id, shelf.id)))[0]!.locationId).toBe(r1);
+    const picks = await t.db.select().from(equipmentServes).where(eq(equipmentServes.equipmentId, rackLamp));
+    expect(picks.map((p) => [p.targetType, p.targetId])).toEqual([["system", onRack.id]]);
+    expect(await dayCost(t, rackLamp, today())).toEqual(split([`system:${onRack.id}`]));
+    expect(await dayCost(t, rackLamp, yesterday())).toEqual(both);
+    expect(await dayCost(t, leftLamp, today())).toEqual(split([`vessel:${free.id}`]));
+    expect(await dayCost(t, leftLamp, yesterday())).toEqual(both);
   });
 });

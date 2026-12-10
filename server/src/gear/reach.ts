@@ -146,3 +146,87 @@ export async function reachChanged(
     .where(and(eq(equipment.wholeRoom, false), or(...conds)));
   await syncPeriods(tx, found.map((f) => f.id).sort());
 }
+
+/**
+ * An area pick that can't stay (its area is deleted, its device or the device's rack moves rooms) becomes picks of the
+ * area's members as they were just before (`members`, read before the change), keeping only those still valid for the
+ * device now: in its room, a system not retired, a vessel active. With `areaIds`, only picks of those areas; without,
+ * every area pick of the devices. Returns the devices whose picks changed (sync their periods).
+ */
+export async function convertAreaPicks(
+  tx: Executor,
+  equipmentIds: string[],
+  members: Map<string, Serve[]>,
+  areaIds?: string[],
+): Promise<string[]> {
+  if (equipmentIds.length === 0 || (areaIds && areaIds.length === 0)) return [];
+  const picks = await tx
+    .select()
+    .from(equipmentServes)
+    .where(
+      and(
+        inArray(equipmentServes.equipmentId, equipmentIds),
+        eq(equipmentServes.targetType, "area"),
+        areaIds ? inArray(equipmentServes.targetId, areaIds) : undefined,
+      ),
+    );
+  if (picks.length === 0) return [];
+  const devices = new Map(
+    (
+      await tx
+        .select({ id: equipment.id, room: equipment.locationId })
+        .from(equipment)
+        .where(
+          inArray(
+            equipment.id,
+            picks.map((p) => p.equipmentId),
+          ),
+        )
+    ).map((d) => [d.id, d.room]),
+  );
+  const wanted = picks.flatMap((p) => members.get(p.targetId) ?? []);
+  const ids = (type: ServeTarget) => [...new Set(wanted.filter((m) => m.type === type).map((m) => m.id))];
+  const live = new Map<string, string>();
+  const [systems, vessels] = [ids("system"), ids("vessel")];
+  if (systems.length)
+    for (const r of await tx
+      .select({ id: system.id, room: system.locationId })
+      .from(system)
+      .where(and(inArray(system.id, systems), ne(system.status, "retired"))))
+      live.set(`system:${r.id}`, r.room);
+  if (vessels.length)
+    for (const r of await tx
+      .select({ id: vessel.id, room: vessel.locationId })
+      .from(vessel)
+      .where(and(inArray(vessel.id, vessels), eq(vessel.status, "active"))))
+      live.set(`vessel:${r.id}`, r.room);
+  for (const p of picks) {
+    await tx
+      .delete(equipmentServes)
+      .where(
+        and(
+          eq(equipmentServes.equipmentId, p.equipmentId),
+          eq(equipmentServes.targetType, "area"),
+          eq(equipmentServes.targetId, p.targetId),
+        ),
+      );
+    const room = devices.get(p.equipmentId);
+    const keep = (members.get(p.targetId) ?? []).filter((m) => live.get(serveKey(m)) === room);
+    if (keep.length)
+      await tx
+        .insert(equipmentServes)
+        .values(keep.map((m) => ({ equipmentId: p.equipmentId, targetType: m.type, targetId: m.id })))
+        .onConflictDoNothing();
+  }
+  return [...new Set(picks.map((p) => p.equipmentId))];
+}
+
+/** The areas a device picks (to snapshot their members before a change that ends those picks). */
+export async function areaPicksOf(tx: Executor, equipmentIds: string[]): Promise<string[]> {
+  if (equipmentIds.length === 0) return [];
+  const rows = await tx
+    .selectDistinct({ id: equipmentServes.targetId })
+    .from(equipmentServes)
+    .where(and(inArray(equipmentServes.equipmentId, equipmentIds), eq(equipmentServes.targetType, "area")));
+  return rows.map((r) => r.id);
+}

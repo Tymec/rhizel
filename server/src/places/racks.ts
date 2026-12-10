@@ -1,10 +1,11 @@
 import type { Rack, RackInput } from "@rhizel/shared";
-import { eq } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import { changes, record } from "../activity/record.js";
 import type { Db, Executor } from "../db/client.js";
-import { location, rack, system } from "../db/schema.js";
+import { equipment, location, rack, system } from "../db/schema.js";
 import { HttpError, NotFoundError } from "../errors.js";
 import { moveRackEquipment, pruneServesOf } from "../gear/equipment.js";
+import { areaMembers, areaPicksOf, reachChanged } from "../gear/reach.js";
 
 export const rackRef = (r: { id: string; name: string }) => ({ type: "rack", id: r.id, label: r.name });
 export const rackView = (r: typeof rack.$inferSelect): Rack => ({
@@ -37,7 +38,8 @@ export type RackPatch = { location_id?: string; name?: string; dims_cm?: Rack["d
 /**
  * Moving a rack to another room moves every system (retired ones too) and every piece of equipment on it. Serves that
  * now cross rooms are dropped: equipment left behind stops serving the moved systems, and the moved equipment stops
- * serving what stayed.
+ * serving what stayed. The systems leave their areas (the areas stay in the old room); lights on the rack that picked
+ * an area keep the members that came along.
  */
 export async function patchRack(db: Db, id: string, input: RackPatch): Promise<Rack> {
   return db.transaction(async (tx) => {
@@ -46,18 +48,46 @@ export async function patchRack(db: Db, id: string, input: RackPatch): Promise<R
     const { location_id, name, dims_cm } = input;
     if (location_id && location_id !== old.locationId) {
       await assertRoom(tx, location_id);
-      const systems = await tx
-        .update(system)
-        .set({ locationId: location_id })
+      // Read what the areas hold before the systems leave them: the conversion keeps what came along.
+      const onRack = await tx
+        .select({ id: system.id, areaId: system.areaId })
+        .from(system)
         .where(eq(system.rackId, old.id))
-        .returning({ id: system.id });
-      await moveRackEquipment(tx, old.id, location_id);
+        .orderBy(system.id)
+        .for("update");
+      const oldAreas = [...new Set(onRack.flatMap((s) => (s.areaId ? [s.areaId] : [])))];
+      const gear = await tx.select({ id: equipment.id }).from(equipment).where(eq(equipment.rackId, old.id));
+      const members = await areaMembers(tx, [
+        ...new Set([
+          ...oldAreas,
+          ...(await areaPicksOf(
+            tx,
+            gear.map((g) => g.id),
+          )),
+        ]),
+      ]);
+      // Room and area in one statement: the composite key would refuse them one at a time.
+      const systems = onRack.length
+        ? await tx
+            .update(system)
+            .set({ locationId: location_id, areaId: null })
+            .where(
+              inArray(
+                system.id,
+                onRack.map((s) => s.id),
+              ),
+            )
+            .returning({ id: system.id })
+        : [];
+      await moveRackEquipment(tx, old.id, location_id, members);
       await pruneServesOf(
         tx,
         "system",
         systems.map((s) => s.id),
         location_id,
       );
+      // Lights left on those areas no longer reach the systems that went.
+      await reachChanged(tx, { areas: oldAreas });
     }
     const [row] = await tx
       .update(rack)

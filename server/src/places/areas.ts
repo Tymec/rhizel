@@ -1,9 +1,18 @@
-import { AREA_MESSAGES, type AreaInput, type AreaKind, type AreaPatch, type AreaView } from "@rhizel/shared";
+import {
+  AREA_MESSAGES,
+  type AreaInput,
+  type AreaItemType,
+  type AreaKind,
+  type AreaMove,
+  type AreaPatch,
+  type AreaView,
+} from "@rhizel/shared";
 import { and, asc, count, eq, inArray, isNull, max, ne, sql } from "drizzle-orm";
 import { changes, record } from "../activity/record.js";
 import type { Db, Executor } from "../db/client.js";
 import { area, location, placement, site, system, vessel } from "../db/schema.js";
 import { ConflictError, HttpError, isUniqueViolation, NotFoundError } from "../errors.js";
+import { reachChanged } from "../gear/reach.js";
 
 type AreaRow = typeof area.$inferSelect;
 
@@ -208,4 +217,64 @@ export async function areaNames(tx: Executor, ids: (string | null)[]): Promise<M
 export async function areaWords(tx: Executor, from: string | null, to: string | null) {
   const names = await areaNames(tx, [from, to]);
   return { from: from ? (names.get(from) ?? null) : null, to: to ? (names.get(to) ?? null) : null };
+}
+
+/**
+ * Several systems and vessels to one area of their room, or out of any area (`area_id: null`), all or nothing. Moving
+ * rooms stays per item. One activity entry for the lot.
+ */
+export async function moveToArea(db: Db, input: AreaMove): Promise<{ area: AreaView | null; count: number }> {
+  return db.transaction(async (tx) => {
+    // The area first, then the items in id order (deleteArea locks the area, then its items).
+    const target = input.area_id ? await lockTargetArea(tx, input.area_id) : null;
+    const ids = (type: AreaItemType) =>
+      input.items
+        .filter((i) => i.type === type)
+        .map((i) => i.id)
+        .sort();
+    const [systemIds, vesselIds] = [ids("system"), ids("vessel")];
+    const lock = async (type: AreaItemType, wanted: string[]) => {
+      if (wanted.length === 0) return [];
+      const t = type === "system" ? system : vessel;
+      const rows = await tx
+        .select({ id: t.id, name: t.name, room: t.locationId, areaId: t.areaId })
+        .from(t)
+        .where(inArray(t.id, wanted))
+        .orderBy(t.id)
+        .for("update");
+      const found = new Set(rows.map((r) => r.id));
+      const missing = wanted.find((id) => !found.has(id));
+      if (missing) throw new NotFoundError(`No such ${type}`);
+      return rows.map((r) => ({ ...r, type }));
+    };
+    const items = [...(await lock("system", systemIds)), ...(await lock("vessel", vesselIds))];
+    if (target && items.some((i) => i.room !== target.locationId)) throw bad(AREA_MESSAGES.moveElsewhere);
+    const areaId = target?.id ?? null;
+    if (systemIds.length) await tx.update(system).set({ areaId }).where(inArray(system.id, systemIds));
+    if (vesselIds.length) await tx.update(vessel).set({ areaId }).where(inArray(vessel.id, vesselIds));
+    const fromAreas = [...new Set(items.map((i) => i.areaId).filter((a): a is string => !!a && a !== areaId))];
+    await reachChanged(tx, { areas: [...fromAreas, areaId], systems: systemIds, vessels: vesselIds });
+
+    const names = await areaNames(tx, [...fromAreas, areaId]);
+    const rooms = [...new Set(items.map((i) => i.room))];
+    const [room] =
+      !target && rooms.length === 1
+        ? await tx.select({ id: location.id, name: location.name }).from(location).where(eq(location.id, rooms[0]!))
+        : [];
+    await record(tx, {
+      action: "area.move",
+      target: target
+        ? areaRef({ id: target.id, name: names.get(target.id) ?? "" })
+        : room
+          ? { type: "location", id: room.id, label: room.name }
+          : undefined,
+      placeId: target?.locationId ?? room?.id ?? null,
+      data: {
+        count: items.length,
+        items: items.map((i) => ({ type: i.type, id: i.id, label: i.name })),
+        from_areas: fromAreas.map((id) => ({ id, label: names.get(id) ?? "" })),
+      },
+    });
+    return { area: target ? await getArea(tx, target.id) : null, count: items.length };
+  });
 }
