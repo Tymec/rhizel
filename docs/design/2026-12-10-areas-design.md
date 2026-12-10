@@ -1,6 +1,6 @@
 # Areas in rooms, equipment scope and vessel contents (MZ, slice 1)
 
-> **Status:** Design · 2026-12-10 · MZ slice 1 of 3 · not built yet: phone + PC mockups and the owner's go come next.
+> **Status:** Design · 2026-12-10 · MZ slice 1 of 3 · server + MCP built; the web screens follow the phone + PC mockups and the owner's go.
 
 MZ ([roadmap](../spec/05-roadmap.md)) ships in three slices:
 
@@ -85,6 +85,8 @@ device **reaches** on a given day is the expansion of that scope.
 - **(picked) A `whole_room` flag on equipment.** Its period serves stay empty, so it remains a room cost exactly as
   "serves nothing" is today; the flag only lets "what affects this" show it everywhere in the room, and lets a
   device that simply isn't set up yet (empty, not whole room) show nowhere.
+- `whole_room` and picks don't mix: saving both is refused (400); setting `whole_room` clears the picks, and saving
+  picks without it turns `whole_room` off.
 - Rejected: treating empty serves as whole room (an unset pump would "affect" every plant) and a `room` serves row
   (it would need rewriting on every room move).
 
@@ -130,7 +132,8 @@ system.area_id uuid NULL;  vessel.area_id uuid NULL
 equipment.whole_room boolean NOT NULL DEFAULT false
   backfill: true for fans (kind 'fan') with no equipment_serves rows; other empty ones stay unset
 
-equipment_serves.target_type: system | vessel | plant | area         -- check widened (SERVE_TARGETS)
+equipment_serves.target_type: system | vessel | plant | area         -- check widened (SCOPE_TARGETS; periods and
+                                                                     -- light_beside keep SERVE_TARGETS, no area)
 
 light_beside(equipment_id → equipment ON DELETE CASCADE, target_type: system | vessel | plant, target_id)
   PK (all three); index (target_type, target_id)
@@ -145,8 +148,8 @@ light_beside(equipment_id → equipment ON DELETE CASCADE, target_type: system |
   has empty serves, so the next sync sees no change.
 - **Export and backup:** `areas` right after `rooms` in `EXPORT_TABLES` (systems and vessels point at it),
   `light_beside` after `equipment_serves`; both flow into `backup/data.ts`. Restore test covers both. **Restoring an
-  older backup** (no `whole_room` column) applies the same backfill after the equipment tables load, so a room fan
-  stays a room fan. Other kinds with nothing ticked are left for the grower to set.
+  older backup** (no `whole_room` column) replays the later migrations after its data loads, so this migration's
+  backfill runs on it and a room fan stays a room fan. Other kinds with nothing ticked are left for the grower to set.
 - Shared types: `AreaView { id, location_id, name, kind, sort, systems, vessels, plants }` (counts);
   `SystemView`, `VesselView` and `PlantPlacement` gain `area_id` and `area_name`; `EquipmentView` gains
   `whole_room`, `serves` with `type: "area"`, `beside: {type, id}[]` and `reaches` (below).
@@ -187,20 +190,22 @@ day's light).
 - **A rack moved to another room** takes its systems along and clears their areas (the areas stay in the old room).
   Its equipment moves too (as now); see "An area scope that can't stay" for its area picks.
 - **A plant moved to another room** is dropped from the picks of equipment left in the old room (today it stays,
-  which would show a lamp two rooms away under "what affects it"). Moves inside a room keep picks. This is the one
-  change to existing gear behaviour.
+  which would show a lamp two rooms away under "what affects it"). Moves inside a room keep picks, and so does taking
+  a plant out (no placement): it may come back. This is the one change to existing gear behaviour.
 
 ### An area scope that can't stay
 When an area leaves a device's scope for any reason other than the grower unticking it (the area is deleted, the
 device moves rooms, its rack moves rooms), the area is **replaced by picks of its current members that are valid
 for the device** (same room, live). So deleting "Top shelf" leaves its lamp still lighting the same trays, and costs
 carry on unchanged. Members in another room are dropped, as picks crossing rooms are today. A whole-room device that
-moves rooms simply reaches its new room.
+moves rooms simply reaches its new room. The members are read **before** anything clears their `area_id` (the area
+delete, the rack's systems leaving their areas), in the same transaction, so the conversion sees what the area held.
 
 ### Deleting an area
 Allowed with things in it (asks once). Its systems and vessels, retired and archived ones too, get `area_id = null`
 and stay in the room; scopes are converted as above; `light_beside` rows are untouched (they name things, not
-areas). Activity `area.delete` names the area and how many things it held.
+areas). Activity `area.delete` names the area and how many things it held. **Deleting a room** (only allowed once
+it has no racks, systems or vessels) takes its areas with it, which by then are empty.
 
 ### Retiring, archiving, ending
 - A retired system or archived vessel keeps its `area_id` (un-archiving puts it back on its shelf) but drops out of
@@ -303,12 +308,15 @@ Unchanged, except the room's count line adds areas ("2 areas · 5 systems · 3 v
   - `add_equipment`, `update_equipment`: `whole_room`, `serves` with `area`, `beside`.
   - `create_system`, `update_system`, `create_vessel`, `update_vessel`: `area_id`.
   - `log_care`: besides `scope_id`, either `scope_ids` (2 to 50 of the same `scope_type`) or `batch_ids` (1 to 50,
-    no `scope_type`; each resolves to its vessel, two batches in one tray make one entry). One entry per target, one
-    transaction, all or nothing; `uses` is refused with more than one target. Returns every entry.
+    no `scope_type`; each resolves to its vessel). Every target is resolved first, then deduplicated on the scope it
+    lands on: two batches in one tray, or two plants whose top-up goes to one system, make one entry. One entry per
+    remaining target, one transaction and one activity group, all or nothing; `uses` is refused when more than one
+    target remains. A single target keeps the old response; several return `{ entries }`.
 
 ## Tests
 
-- **Migration** on a populated database: equipment without serves becomes `whole_room`, with serves stays not;
+- **Migration** on a populated database: fans without serves become `whole_room`; other kinds without serves, and
+  anything with serves, stay not;
   `equipment_period` row count unchanged; all `area_id` null.
 - **Areas:** create, rename (unique per room, case-insensitive), kinds; an item's area must be in its room (400, and
   the composite key refuses a raw write); room change clears it; rack move clears its systems' areas.
