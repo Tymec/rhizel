@@ -1,5 +1,8 @@
 import type { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { ElicitRequestSchema } from "@modelcontextprotocol/sdk/types.js";
+import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { activity, area, equipmentServes, vessel as vesselTable } from "../src/db/schema.js";
 import { careApi } from "./careHelpers.js";
 import { makeTestApp, type TestApp } from "./helpers.js";
 import { makeKey, mcpClient } from "./mcpClient.js";
@@ -110,5 +113,114 @@ describe("MCP reads with areas", () => {
     const s = await call("get_system", { id: ids.sys });
     expect(s.affected_by.map((a: { via: string }) => a.via)).toEqual(["room"]);
     expect(s.system.area_name).toBe("Top shelf");
+  });
+});
+
+/** A client that answers Rhizel's confirmation forms. */
+const answering = async (confirm: boolean) => {
+  const y = await mcpClient(t, key.token, { capabilities: { capabilities: { elicitation: {} } } });
+  y.setRequestHandler(ElicitRequestSchema, async (req) => {
+    asked.push(req.params.message);
+    return { action: "accept", content: { confirm } };
+  });
+  return y;
+};
+const asked: string[] = [];
+const callOn = async (client: Client, name: string, args: Record<string, unknown>) => {
+  const res = await client.callTool({ name, arguments: args });
+  return { isError: res.isError === true, text: (res.content as { text: string }[])[0]!.text };
+};
+
+describe("MCP area writes", () => {
+  it("lists the area tools: three plain writes and a confirmed delete", async () => {
+    const tools = (await c.listTools()).tools;
+    for (const n of ["create_area", "update_area", "move_to_area"])
+      expect(tools.find((x) => x.name === n)?.annotations?.destructiveHint, n).toBe(false);
+    expect(tools.find((x) => x.name === "delete_area")?.annotations?.destructiveHint).toBe(true);
+  });
+
+  it("create, rename and move, all by the assistant's key; a move is all or nothing", async () => {
+    const r = await room("Kitchen");
+    const sill = await call("create_area", { location_id: r, name: "Windowsill", kind: "windowsill" });
+    expect(sill).toMatchObject({ name: "Windowsill", kind: "windowsill", sort: 0 });
+    expect(await call("update_area", { area_id: sill.id, name: "Sunny sill" })).toMatchObject({ name: "Sunny sill" });
+    const jar = (await vessel(r, { kind: "jar", medium: "water", name: "Jar" })).id;
+    const elsewhere = (await vessel(await room())).id;
+    const refused = await c.callTool({
+      name: "move_to_area",
+      arguments: {
+        area_id: sill.id,
+        items: [
+          { type: "vessel", id: jar },
+          { type: "vessel", id: elsewhere },
+        ],
+      },
+    });
+    expect(refused.isError).toBe(true);
+    expect((await t.db.select().from(vesselTable).where(eq(vesselTable.id, jar)))[0]!.areaId).toBeNull();
+    expect(await call("move_to_area", { area_id: sill.id, items: [{ type: "vessel", id: jar }] })).toMatchObject({
+      count: 1,
+    });
+    const byKey = (await t.db.select().from(activity)).filter((e) => e.targetId === sill.id);
+    expect(byKey.map((e) => e.action).sort()).toEqual(["area.create", "area.move", "area.update"]);
+    expect(byKey.every((e) => e.actorType === "assistant" && e.actorId === key.id)).toBe(true);
+    // Vessels and systems take an area through their own tools too.
+    const tray = await call("create_vessel", {
+      location_id: r,
+      name: "Tray on sill",
+      kind: "cube_tray",
+      medium: "rockwool",
+      area_id: sill.id,
+    });
+    expect(tray.area_name).toBe("Sunny sill");
+    expect((await call("update_vessel", { vessel_id: tray.id, area_id: null })).area_id).toBeNull();
+  });
+
+  it("delete_area asks, says what it holds and which lights keep reaching it; no keeps it, no forms refuses", async () => {
+    const r = await room("Office");
+    const shelf = await call("create_area", { location_id: r, name: "Shelf" });
+    const tray = (await vessel(r, { area_id: shelf.id })).id;
+    const lamp = await call("add_equipment", {
+      location_id: r,
+      kind: "light",
+      name: "LED panel",
+      serves: [{ type: "area", id: shelf.id }],
+    });
+    expect((await callOn(c, "delete_area", { area_id: shelf.id })).isError).toBe(true);
+    const no = await callOn(await answering(false), "delete_area", { area_id: shelf.id });
+    expect(no.isError).toBe(true);
+    expect(await t.db.select().from(area).where(eq(area.id, shelf.id))).toHaveLength(1);
+    const yes = await callOn(await answering(true), "delete_area", { area_id: shelf.id });
+    expect(yes.isError, yes.text).toBe(false);
+    expect(asked.at(-1)).toBe(
+      "Delete the area “Shelf” in Office? Its 1 thing stays in Office with no area. LED panel keeps reaching it.",
+    );
+    expect(await t.db.select().from(area).where(eq(area.id, shelf.id))).toEqual([]);
+    const picks = await t.db.select().from(equipmentServes).where(eq(equipmentServes.equipmentId, lamp.id));
+    expect(picks.map((p) => [p.targetType, p.targetId])).toEqual([["vessel", tray]]);
+  });
+
+  it("equipment tools take the whole room, area picks and beside tags", async () => {
+    const r = await room("Hall");
+    const shelf = await call("create_area", { location_id: r, name: "Shelf" });
+    const tray = (await vessel(r, { area_id: shelf.id })).id;
+    const fan = await call("add_equipment", { location_id: r, kind: "fan", name: "Fan", whole_room: true });
+    expect(fan.reaches.whole_room).toBe(true);
+    const lamp = await call("add_equipment", {
+      location_id: r,
+      kind: "light",
+      name: "Lamp",
+      serves: [{ type: "area", id: shelf.id }],
+      beside: [{ type: "vessel", id: tray }],
+    });
+    expect(lamp.beside).toEqual([{ type: "vessel", id: tray }]);
+    expect(lamp.reaches.areas[0].items).toEqual([expect.objectContaining({ id: tray, beside: true })]);
+    const reaching = await call("list_equipment", { target_type: "vessel", target_id: tray });
+    expect(reaching.map((e: { name: string }) => e.name).sort()).toEqual(["Fan", "Lamp"]);
+    const both = await c.callTool({
+      name: "update_equipment",
+      arguments: { equipment_id: fan.id, whole_room: true, serves: [{ type: "vessel", id: tray }] },
+    });
+    expect(both.isError).toBe(true);
   });
 });

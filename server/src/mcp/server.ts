@@ -6,6 +6,7 @@ import type { NodesRuntime } from "../nodes/runtime.js";
 import type { PhotoTickets } from "./photoTickets.js";
 import { registerPrompts } from "./prompts.js";
 import { registerResources } from "./resources.js";
+import { registerAreaTools } from "./tools/areas.js";
 import { registerConfirmedTools } from "./tools/confirmed.js";
 import { registerCostsTools } from "./tools/costs.js";
 import { registerFeedbackTools } from "./tools/feedback.js";
@@ -54,6 +55,7 @@ export function createMcpServer(deps: McpDeps): McpServer {
   registerWriteTools(server, deps);
   registerInventoryTools(server, deps);
   registerMoreTools(server, deps);
+  registerAreaTools(server, deps);
   registerPacketTools(server, deps);
   registerNodeTools(server, deps);
   registerConfirmedTools(server, deps);

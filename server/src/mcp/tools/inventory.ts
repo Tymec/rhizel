@@ -55,6 +55,7 @@ export function registerInventoryTools(server: McpServer, { db, config }: McpDep
         name: z.string().trim().min(1).max(80),
         kind: z.enum(VESSEL_KINDS),
         medium: z.enum(VESSEL_MEDIA),
+        area_id: z.uuid().optional().describe("An area of that room (create_area / find kind area)"),
       },
       annotations: WRITE,
     },
@@ -65,7 +66,8 @@ export function registerInventoryTools(server: McpServer, { db, config }: McpDep
     "update_vessel",
     {
       title: "Update vessel",
-      description: "Rename a vessel, change its kind or medium, move it to another room, or archive it (once empty).",
+      description:
+        "Rename a vessel, change its kind or medium, put it in an area of its room (area_id, null for none), move it to another room (its area clears unless one in that room is given), or archive it (once empty).",
       inputSchema: {
         vessel_id: z.uuid(),
         name: z.string().trim().min(1).max(80).optional(),
@@ -73,6 +75,7 @@ export function registerInventoryTools(server: McpServer, { db, config }: McpDep
         kind: z.enum(VESSEL_KINDS).optional(),
         medium: z.enum(VESSEL_MEDIA).optional(),
         status: z.enum(VESSEL_STATUSES).optional(),
+        area_id: z.uuid().nullable().optional(),
       },
       annotations: WRITE,
     },

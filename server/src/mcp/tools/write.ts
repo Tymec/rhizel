@@ -212,7 +212,7 @@ export function registerWriteTools(server: McpServer, { db, config }: McpDeps): 
     {
       title: "Create system",
       description:
-        "A new growing system in a room (optionally on a rack). Water systems start as commissioning until a 48 h leak test passes (read rhizel://docs/build-template and rhizel://docs/water-safety first).",
+        "A new growing system in a room (optionally on a rack, optionally in an area of that room). Water systems start as commissioning until a 48 h leak test passes (read rhizel://docs/build-template and rhizel://docs/water-safety first).",
       inputSchema: SystemInputSchema.shape,
       annotations: WRITE,
     },
