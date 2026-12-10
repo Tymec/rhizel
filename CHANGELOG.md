@@ -3,6 +3,7 @@
 ## Coming next
 
 - Readings are rounded where you read them: water temperature to 1 decimal, pH and EC to 2. What's stored doesn't change.
+- Ending a plant now resolves its open health issues, so they stop counting. Issues left open on plants ended earlier are resolved too.
 
 ## 0.5.0 — 2026-12-04
 

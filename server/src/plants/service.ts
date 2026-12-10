@@ -543,6 +543,19 @@ export async function setStage(db: Db, id: string, stage: SpeciesStage, at?: str
   });
 }
 
+/** An ended plant has nothing left to treat: its open issues end with it (but never before they started). */
+async function resolveOpenIssues(tx: Tx, plantId: string, at: Date) {
+  return tx
+    .update(healthIssue)
+    .set({
+      resolvedAt: sql`greatest(${healthIssue.startedAt}, ${at.toISOString()}::timestamptz)`,
+      // concat_ws skips a missing note; the grower's own words stay first.
+      note: sql`concat_ws(E'\\n', ${healthIssue.note}, 'plant ended')`,
+    })
+    .where(and(eq(healthIssue.plantId, plantId), isNull(healthIssue.resolvedAt)))
+    .returning({ id: healthIssue.id, name: healthIssue.name });
+}
+
 export async function endPlant(
   db: Db,
   id: string,
@@ -558,6 +571,7 @@ export async function endPlant(
       .update(plant)
       .set({ status: input.status, endedAt: when, endReason: input.reason?.trim() || null })
       .where(and(eq(plant.id, id), ne(plant.status, input.status)));
+    const resolved = await resolveOpenIssues(tx, id, when);
     await record(tx, {
       action: "plant.end",
       target: plantRef(before),
@@ -569,6 +583,14 @@ export async function endPlant(
         at: when.toISOString(),
       },
     });
+    for (const issue of resolved)
+      await record(tx, {
+        action: "health_issue.resolve",
+        target: plantRef(before),
+        placeId: before.placement?.location_id ?? null,
+        entry: { type: "health_resolved", id: issue.id },
+        data: { name: issue.name },
+      });
     return { plant: await getPlantView(tx, id), emptied_vessel: emptied };
   });
 }

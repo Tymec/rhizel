@@ -209,6 +209,33 @@ describe("health", () => {
     ).toBe(404);
   });
 
+  it("ending a plant resolves its open issues at the end time", async () => {
+    const p = await newPlant();
+    const add = (name: string, started_at: string, note?: string) =>
+      ok("POST", `/api/plants/${p.id}/health-issues`, { kind: "pest", name, severity: "low", started_at, note }, 201);
+    await add("Aphids", "2026-06-01T08:00:00Z", "Under the leaves");
+    await add("Thrips", "2026-06-02T08:00:00Z");
+    // Noted as starting after the end the grower then back-dates.
+    await add("Mites", "2026-07-05T08:00:00Z");
+    const done = await add("Gnats", "2026-05-20T08:00:00Z");
+    await ok("POST", `/api/plants/${p.id}/health-issues/${done.id}/resolve`, { at: "2026-05-25T08:00:00Z" });
+
+    const ended = await ok("POST", `/api/plants/${p.id}/end`, { status: "dead", at: "2026-07-03T08:00:00Z" });
+    expect(ended.plant.open_issues).toBe(0);
+    const list = await ok("GET", `/api/plants/${p.id}/health-issues`);
+    const byName = Object.fromEntries(
+      list.map((i: { name: string; resolved_at: string; note: string | null }) => [i.name, [i.resolved_at, i.note]]),
+    );
+    expect(byName).toEqual({
+      Aphids: ["2026-07-03T08:00:00.000Z", "Under the leaves\nplant ended"],
+      Thrips: ["2026-07-03T08:00:00.000Z", "plant ended"],
+      Mites: ["2026-07-05T08:00:00.000Z", "plant ended"],
+      Gnats: ["2026-05-25T08:00:00.000Z", null],
+    });
+    const log = await ok("GET", "/api/activity");
+    expect(JSON.stringify(log)).toContain("health_issue.resolve");
+  });
+
   it("health scores chart ascending", async () => {
     const p = await newPlant();
     await ok("POST", `/api/plants/${p.id}/health-scores`, { score: 4, at: "2026-06-03T08:00:00Z" }, 201);

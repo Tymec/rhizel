@@ -103,6 +103,17 @@ describe("confirmed MCP tools", () => {
     expect(without.text).toMatch(/only be done in the app/);
   });
 
+  it("ending a plant resolves its open health issues", async () => {
+    const p = await plant(null);
+    const body = { kind: "pest", name: "Aphids", severity: "low" };
+    await ok("POST", `/api/plants/${p.id}/health-issues`, body, 201);
+    const r = await callOn(await yes(), "end_plant", { plant_id: p.id, status: "lost" });
+    expect(r.isError, r.text).toBe(false);
+    const [issue] = await ok("GET", `/api/plants/${p.id}/health-issues`);
+    expect(issue).toMatchObject({ resolved_at: expect.any(String), note: "plant ended" });
+    expect((await ok("GET", `/api/plants/${p.id}`)).open_issues).toBe(0);
+  });
+
   it("the delete-reading form rounds the values it names", async () => {
     const sys = await tote(await room());
     const body = { scope_type: "system", scope_id: sys.id, water_c: 18.821, ec: 1.45678 };
