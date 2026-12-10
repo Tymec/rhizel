@@ -304,7 +304,7 @@ describe("equipment", () => {
     });
   });
 
-  it("a system or vessel moved to another room loses serves from equipment left behind; a plant move keeps them", async () => {
+  it("a system, vessel or plant moved to another room loses serves from equipment left behind", async () => {
     const r = await room();
     const there = await room();
     const s = await tote(r);
@@ -323,7 +323,21 @@ describe("equipment", () => {
     const p2 = await pot(there);
     await ok("POST", `/api/plants/${pl.id}/move`, { target: { type: "site", id: p2.sites[0]!.id } });
     const after = (await ok("GET", `/api/equipment?location_id=${r}`)).find((x: { id: string }) => x.id === e.id);
-    expect(after.serves).toEqual([expect.objectContaining({ type: "plant", id: pl.id })]);
+    expect(after.serves).toEqual([]);
+  });
+
+  it("a plant moved inside its room, or taken out of its pot, keeps its picks", async () => {
+    const r = await room();
+    const p = await pot(r);
+    const p2 = await pot(r);
+    const pl = await plant({ type: "site", id: p.sites[0]!.id });
+    const e = await make(r, { serves: [{ type: "plant", id: pl.id }] });
+    const picked = async () =>
+      (await ok("GET", `/api/equipment?location_id=${r}`)).find((x: { id: string }) => x.id === e.id).serves;
+    await ok("POST", `/api/plants/${pl.id}/move`, { target: { type: "site", id: p2.sites[0]!.id } });
+    expect(await picked()).toEqual([expect.objectContaining({ type: "plant", id: pl.id })]);
+    await ok("POST", `/api/plants/${pl.id}/move`, { target: null });
+    expect(await picked()).toEqual([expect.objectContaining({ type: "plant", id: pl.id })]);
   });
 
   it("an unknown rack is named as such", async () => {

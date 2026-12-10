@@ -10,9 +10,9 @@ import {
 import { and, asc, count, eq, inArray, isNull, max, ne, sql } from "drizzle-orm";
 import { changes, record } from "../activity/record.js";
 import type { Db, Executor } from "../db/client.js";
-import { area, location, placement, site, system, vessel } from "../db/schema.js";
+import { area, equipment, equipmentServes, location, placement, site, system, vessel } from "../db/schema.js";
 import { ConflictError, HttpError, isUniqueViolation, NotFoundError } from "../errors.js";
-import { reachChanged } from "../gear/reach.js";
+import { areaMembers, convertAreaPicks, reachChanged, syncPeriods } from "../gear/reach.js";
 
 type AreaRow = typeof area.$inferSelect;
 
@@ -162,9 +162,15 @@ export async function patchArea(db: Db, id: string, input: AreaPatch): Promise<A
  * Deletes an area. Its systems and vessels (retired and archived ones too) stay in the room with no area. Lights set
  * on it keep lighting the same things (see convertAreaPicks).
  */
-export async function deleteArea(db: Db, id: string): Promise<{ id: string; name: string; held: number }> {
+export async function deleteArea(
+  db: Db,
+  id: string,
+): Promise<{ id: string; name: string; held: number; converted: string[] }> {
   return db.transaction(async (tx) => {
     const row = await lockArea(tx, id);
+    // Lights on it keep lighting what it holds now: read the members, then turn the area pick into picks of them.
+    const members = await areaMembers(tx, [row.id]);
+    const converted = await convertAreaPicks(tx, await pickersOf(tx, row.id), members, [row.id]);
     const systems = await tx
       .update(system)
       .set({ areaId: null })
@@ -176,9 +182,25 @@ export async function deleteArea(db: Db, id: string): Promise<{ id: string; name
       .where(eq(vessel.areaId, row.id))
       .returning({ id: vessel.id });
     await tx.delete(area).where(eq(area.id, row.id));
+    // Same reach as before, so normally no new period; synced in case a member went stale meanwhile.
+    await syncPeriods(tx, converted);
     const held = systems.length + vessels.length;
-    await record(tx, { action: "area.delete", target: areaRef(row), placeId: row.locationId, data: { held } });
-    return { id: row.id, name: row.name, held };
+    const names = converted.length
+      ? (
+          await tx
+            .select({ name: equipment.name })
+            .from(equipment)
+            .where(inArray(equipment.id, converted))
+            .orderBy(asc(equipment.name))
+        ).map((e) => e.name)
+      : [];
+    await record(tx, {
+      action: "area.delete",
+      target: areaRef(row),
+      placeId: row.locationId,
+      data: { held, ...(names.length && { converted: names }) },
+    });
+    return { id: row.id, name: row.name, held, converted: names };
   });
 }
 
@@ -277,4 +299,14 @@ export async function moveToArea(db: Db, input: AreaMove): Promise<{ area: AreaV
     });
     return { area: target ? await getArea(tx, target.id) : null, count: items.length };
   });
+}
+
+/** Equipment (any status) whose scope picks this area. */
+export async function pickersOf(tx: Executor, areaId: string): Promise<string[]> {
+  const rows = await tx
+    .select({ id: equipmentServes.equipmentId })
+    .from(equipmentServes)
+    .where(and(eq(equipmentServes.targetType, "area"), eq(equipmentServes.targetId, areaId)))
+    .orderBy(equipmentServes.equipmentId);
+  return rows.map((r) => r.id);
 }

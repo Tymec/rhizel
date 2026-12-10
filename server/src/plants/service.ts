@@ -36,6 +36,7 @@ import {
   vessel,
 } from "../db/schema.js";
 import { ConflictError, invalid, NotFoundError } from "../errors.js";
+import { pruneServesOf } from "../gear/equipment.js";
 import { areaNames } from "../places/areas.js";
 import { assertPlaceable } from "../places/occupancy.js";
 import { markGot } from "../wishes/got.js";
@@ -504,6 +505,10 @@ export async function movePlant(db: Db, id: string, target: PlacementTarget | nu
     const emptied = await closePlacement(tx, id, when);
     if (target) await place(tx, id, target, when);
     const after = await getPlantView(tx, id);
+    // Placed in another room: equipment in any other room stops picking it. Unplacing keeps its picks (stale, like an
+    // ended plant's, until the grower unticks them).
+    const newRoom = after.placement?.location_id;
+    if (newRoom && before.placement?.location_id !== newRoom) await pruneServesOf(tx, "plant", [id], newRoom);
     await record(tx, {
       action: "plant.move",
       target: plantRef(after),

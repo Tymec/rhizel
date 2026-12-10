@@ -7,19 +7,32 @@ import {
   type EquipmentPower,
   type EquipmentStatus,
   type EquipmentView,
+  type ScopeTarget,
   type ServeTarget,
 } from "@rhizel/shared";
 import { and, eq, inArray, isNull, ne } from "drizzle-orm";
 import { changes, record } from "../activity/record.js";
 import { dropLinkedLine } from "../costs/purchases.js";
 import type { Db, Executor } from "../db/client.js";
-import { equipment, equipmentServes, location, placement, plant, rack, site, system, vessel } from "../db/schema.js";
+import {
+  area,
+  equipment,
+  equipmentServes,
+  location,
+  placement,
+  plant,
+  rack,
+  site,
+  system,
+  vessel,
+} from "../db/schema.js";
 import { HttpError, NotFoundError } from "../errors.js";
 import { removePhotoFiles } from "../photos/store.js";
-import { convertAreaPicks, type Serve as Reached, serveKey, syncPeriods } from "./reach.js";
+import { areaMembers, convertAreaPicks, type Serve as Reached, serveKey, syncPeriods } from "./reach.js";
 
 type EquipmentRow = typeof equipment.$inferSelect;
-type Serve = { type: ServeTarget; id: string };
+/** A stored pick: a system, vessel, plant or area. */
+type Serve = { type: ScopeTarget; id: string };
 
 const target = (row: { id: string; name: string }) => ({ target: { type: "equipment", id: row.id, label: row.name } });
 const bad = (message: string) => new HttpError(400, "invalid_input", message);
@@ -175,8 +188,11 @@ async function assertServes(tx: Executor, serves: Serve[], roomId: string) {
 /** The room each serve target is in now (a plant's is its open placement's); missing when it has none. */
 async function roomsOf(tx: Executor, serves: Serve[]): Promise<Map<string, string>> {
   const out = new Map<string, string>();
-  const ids = (type: ServeTarget) => serves.filter((s) => s.type === type).map((s) => s.id);
-  const [systems, vessels, plants] = [ids("system"), ids("vessel"), ids("plant")];
+  const ids = (type: ScopeTarget) => serves.filter((s) => s.type === type).map((s) => s.id);
+  const [systems, vessels, plants, areas] = [ids("system"), ids("vessel"), ids("plant"), ids("area")];
+  if (areas.length)
+    for (const r of await tx.select({ id: area.id, room: area.locationId }).from(area).where(inArray(area.id, areas)))
+      out.set(`area:${r.id}`, r.room);
   if (systems.length)
     for (const r of await tx
       .select({ id: system.id, room: system.locationId })
@@ -203,8 +219,8 @@ async function roomsOf(tx: Executor, serves: Serve[]): Promise<Map<string, strin
   return out;
 }
 
-/** A system or vessel moved rooms: equipment left in another room stops serving it. */
-export async function pruneServesOf(tx: Executor, type: "system" | "vessel", ids: string[], roomId: string) {
+/** A system, vessel or plant moved rooms: equipment left in another room stops serving it. */
+export async function pruneServesOf(tx: Executor, type: "system" | "vessel" | "plant", ids: string[], roomId: string) {
   if (ids.length === 0) return;
   const elsewhere = tx.select({ id: equipment.id }).from(equipment).where(ne(equipment.locationId, roomId));
   const dropped = await tx
@@ -355,6 +371,18 @@ export async function patchEquipment(db: Db, id: string, input: EquipmentPatch):
       roomId,
     );
     if (moved) {
+      // An area of the old room can't stay: it becomes picks of what it holds, which then drop as they're in the
+      // old room too (design: "An area scope that can't stay").
+      const areaRooms = await roomsOf(
+        tx,
+        next.filter((s) => s.type === "area"),
+      );
+      const leaving = next.filter((s) => s.type === "area" && areaRooms.get(serveKey(s)) !== roomId).map((s) => s.id);
+      const members = await areaMembers(tx, leaving);
+      next = dedupe([
+        ...next.filter((s) => !(s.type === "area" && leaving.includes(s.id))),
+        ...leaving.flatMap((a) => members.get(a) ?? []),
+      ]);
       const rooms = await roomsOf(tx, next);
       next = next.filter((s) => rooms.get(serveKey(s)) === roomId);
     }

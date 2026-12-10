@@ -1,6 +1,6 @@
 import { and, eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { activity, area, equipmentServes, system, vessel } from "../src/db/schema.js";
+import { activity, area, equipmentPeriod, equipmentServes, system, vessel } from "../src/db/schema.js";
 import { careApi } from "./careHelpers.js";
 import { makeTestApp, type TestApp } from "./helpers.js";
 import { dayCost, lampOn, split, today, yesterday } from "./reachHelpers.js";
@@ -289,5 +289,43 @@ describe("moving several at once", () => {
     expect(await dayCost(t, rackLamp, yesterday())).toEqual(both);
     expect(await dayCost(t, leftLamp, today())).toEqual(split([`vessel:${free.id}`]));
     expect(await dayCost(t, leftLamp, yesterday())).toEqual(both);
+  });
+});
+
+describe("an area scope that can't stay", () => {
+  it("deleting an area keeps its lights lighting the same things, with no new period", async () => {
+    const r = await room();
+    const shelf = await addArea(r, "Top shelf");
+    const s = await tote(r, { area_id: shelf.id });
+    const v = await tray(r, { area_id: shelf.id });
+    const lamp = await lampOn(t, r, [{ type: "area", id: shelf.id }]);
+    const periods = async () =>
+      (await t.db.select().from(equipmentPeriod).where(eq(equipmentPeriod.equipmentId, lamp))).length;
+    const n = await periods();
+    const before = await dayCost(t, lamp, today());
+    expect(before).toEqual(split([`system:${s.id}`, `vessel:${v.id}`]));
+    await ok("DELETE", `/api/areas/${shelf.id}`, undefined, 204);
+    const picks = await t.db.select().from(equipmentServes).where(eq(equipmentServes.equipmentId, lamp));
+    expect(picks.map((p) => `${p.targetType}:${p.targetId}`).sort()).toEqual(
+      [`system:${s.id}`, `vessel:${v.id}`].sort(),
+    );
+    expect(await periods()).toBe(n);
+    expect(await dayCost(t, lamp, today())).toEqual(before);
+    const [e] = await entries("area.delete", shelf.id);
+    expect(e!.data).toMatchObject({ held: 2, converted: [expect.stringMatching(/^Lamp/)] });
+  });
+
+  it("equipment moved to another room loses its area pick; yesterday stays", async () => {
+    const r = await room();
+    const shelf = await addArea(r, "Shelf");
+    const s = await tote(r, { area_id: shelf.id });
+    const lamp = await lampOn(t, r, [{ type: "area", id: shelf.id }]);
+    const before = await dayCost(t, lamp, yesterday());
+    const there = await room();
+    const view = await ok("PATCH", `/api/equipment/${lamp}`, { location_id: there });
+    expect(view.serves).toEqual([]);
+    expect(await dayCost(t, lamp, today())).toEqual({ [`room:${there}`]: 40 });
+    expect(await dayCost(t, lamp, yesterday())).toEqual(before);
+    expect(before).toEqual(split([`system:${s.id}`]));
   });
 });
