@@ -1,4 +1,13 @@
-import type { EquipmentReach, ReachItem, ScopeTarget, ServeTarget } from "@rhizel/shared";
+import {
+  type AffectsEntry,
+  type AffectsQuery,
+  EQUIPMENT_KINDS,
+  type EquipmentKind,
+  type EquipmentReach,
+  type ReachItem,
+  type ScopeTarget,
+  type ServeTarget,
+} from "@rhizel/shared";
 import { and, count, desc, eq, inArray, isNull, ne, or } from "drizzle-orm";
 import type { Executor } from "../db/client.js";
 import {
@@ -7,12 +16,15 @@ import {
   equipmentPeriod,
   equipmentServes,
   lightBeside,
+  location,
   placement,
   plant,
+  seedBatch,
   site,
   system,
   vessel,
 } from "../db/schema.js";
+import { NotFoundError } from "../errors.js";
 
 /**
  * What a device reaches, worked out from its stored scope (MZ areas design): `whole_room`, or picks that may name an
@@ -493,4 +505,142 @@ export async function reachViews(
     });
   }
   return out;
+}
+
+// ------------------------------------------------------------------------------------------ what affects it
+
+type Spot = { home: Serve; room: string; area: string | null; plant: string | null };
+
+/** Where a plant, system, vessel or batch stands now; null when it reaches nothing (ended, retired, archived, unplaced). */
+async function spotOf(tx: Executor, q: { type: AffectsQuery["type"]; id: string }): Promise<Spot | null> {
+  if (q.type === "batch") {
+    const [b] = await tx.select({ vesselId: seedBatch.vesselId }).from(seedBatch).where(eq(seedBatch.id, q.id));
+    if (!b) throw new NotFoundError("No such batch");
+    return spotOf(tx, { type: "vessel", id: b.vesselId });
+  }
+  if (q.type === "system") {
+    const [s] = await tx
+      .select({ room: system.locationId, area: system.areaId, status: system.status })
+      .from(system)
+      .where(eq(system.id, q.id));
+    if (!s) throw new NotFoundError("No such system");
+    return s.status === "retired"
+      ? null
+      : { home: { type: "system", id: q.id }, room: s.room, area: s.area, plant: null };
+  }
+  if (q.type === "vessel") {
+    const [v] = await tx
+      .select({ room: vessel.locationId, area: vessel.areaId, status: vessel.status })
+      .from(vessel)
+      .where(eq(vessel.id, q.id));
+    if (!v) throw new NotFoundError("No such vessel");
+    return v.status !== "active"
+      ? null
+      : { home: { type: "vessel", id: q.id }, room: v.room, area: v.area, plant: null };
+  }
+  const [p] = await tx.select({ status: plant.status }).from(plant).where(eq(plant.id, q.id));
+  if (!p) throw new NotFoundError("No such plant");
+  if (p.status !== "alive") return null;
+  const [h] = await tx
+    .select({
+      systemId: system.id,
+      systemRoom: system.locationId,
+      systemArea: system.areaId,
+      vesselId: vessel.id,
+      vesselRoom: vessel.locationId,
+      vesselArea: vessel.areaId,
+    })
+    .from(placement)
+    .leftJoin(site, eq(site.id, placement.siteId))
+    .leftJoin(system, eq(system.id, site.systemId))
+    .leftJoin(vessel, eq(vessel.id, placement.vesselId))
+    .where(and(eq(placement.plantId, q.id), isNull(placement.validTo)));
+  if (h?.systemId)
+    return { home: { type: "system", id: h.systemId }, room: h.systemRoom!, area: h.systemArea, plant: q.id };
+  if (h?.vesselId)
+    return { home: { type: "vessel", id: h.vesselId }, room: h.vesselRoom!, area: h.vesselArea, plant: q.id };
+  return null;
+}
+
+/**
+ * The active equipment in a thing's room that reaches it now, one entry per device with the most specific way: a pick
+ * on the plant, on its system or vessel, on its area, or the whole room. Lights say whether it sits under or beside.
+ */
+export async function affectsOf(tx: Executor, q: AffectsQuery): Promise<AffectsEntry[]> {
+  const spot = await spotOf(tx, q);
+  if (!spot) return [];
+  const devices = await tx
+    .select()
+    .from(equipment)
+    .where(and(eq(equipment.locationId, spot.room), eq(equipment.status, "active")));
+  if (devices.length === 0) return [];
+  const ids = devices.map((d) => d.id);
+  const keys = [
+    ...(spot.plant ? [`plant:${spot.plant}`] : []),
+    serveKey(spot.home),
+    ...(spot.area ? [`area:${spot.area}`] : []),
+  ];
+  const picks = await tx
+    .select()
+    .from(equipmentServes)
+    .where(
+      and(
+        inArray(equipmentServes.equipmentId, ids),
+        or(
+          ...keys.map((k) => {
+            const [type, id] = k.split(":") as [string, string];
+            return and(eq(equipmentServes.targetType, type), eq(equipmentServes.targetId, id));
+          }),
+        ),
+      ),
+    );
+  const tags = new Set(
+    (await tx.select().from(lightBeside).where(inArray(lightBeside.equipmentId, ids))).map(
+      (b) => `${b.equipmentId}|${b.targetType}:${b.targetId}`,
+    ),
+  );
+  const [names, [room], [areaRow]] = await Promise.all([
+    namesOf(tx, [...(spot.plant ? [{ type: "plant" as const, id: spot.plant }] : []), spot.home]),
+    tx.select({ name: location.name }).from(location).where(eq(location.id, spot.room)),
+    spot.area ? tx.select({ name: area.name }).from(area).where(eq(area.id, spot.area)) : Promise.resolve([]),
+  ]);
+  const viaName = (via: AffectsEntry["via"]) =>
+    via === "room"
+      ? (room?.name ?? "")
+      : via === "area"
+        ? (areaRow?.name ?? "")
+        : (names.get(via === "plant" ? `plant:${spot.plant}` : serveKey(spot.home)) ?? "");
+  const out: AffectsEntry[] = [];
+  for (const d of devices) {
+    const mine = new Set(picks.filter((p) => p.equipmentId === d.id).map((p) => `${p.targetType}:${p.targetId}`));
+    const via: AffectsEntry["via"] | null =
+      !d.wholeRoom && spot.plant && mine.has(`plant:${spot.plant}`)
+        ? "plant"
+        : !d.wholeRoom && mine.has(serveKey(spot.home))
+          ? spot.home.type
+          : !d.wholeRoom && spot.area && mine.has(`area:${spot.area}`)
+            ? "area"
+            : d.wholeRoom
+              ? "room"
+              : null;
+    if (!via) continue;
+    const beside =
+      (spot.plant && tags.has(`${d.id}|plant:${spot.plant}`)) || tags.has(`${d.id}|${serveKey(spot.home)}`);
+    out.push({
+      equipment: {
+        id: d.id,
+        name: d.name,
+        kind: d.kind as EquipmentKind,
+        watts: d.watts,
+        hours_per_day: d.hoursPerDay,
+      },
+      via,
+      via_name: viaName(via),
+      ...(d.kind === "light" && { position: beside ? ("beside" as const) : ("under" as const) }),
+    });
+  }
+  const rank = (k: string) => EQUIPMENT_KINDS.indexOf(k as EquipmentKind);
+  return out.sort(
+    (a, b) => rank(a.equipment.kind) - rank(b.equipment.kind) || a.equipment.name.localeCompare(b.equipment.name),
+  );
 }

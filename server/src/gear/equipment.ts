@@ -30,6 +30,7 @@ import {
 import { HttpError, NotFoundError } from "../errors.js";
 import { removePhotoFiles } from "../photos/store.js";
 import {
+  affectsOf,
   areaMembers,
   besideOf,
   convertAreaPicks,
@@ -110,7 +111,10 @@ const one = async (tx: Executor, row: EquipmentRow) => (await equipmentViews(tx,
 
 const kindRank = (k: string) => EQUIPMENT_KINDS.indexOf(k as EquipmentKind);
 
-/** Active first, then kind order, then name A to Z. Retired ones only on request. */
+/**
+ * Active first, then kind order, then name A to Z. Retired ones only on request. A target filter returns what reaches
+ * the target now (picked, through its area, its system or vessel for a plant, or the whole room): never retired ones.
+ */
 export async function listEquipment(
   db: Db,
   q: { location_id?: string; target_type?: ServeTarget; target_id?: string; include_retired?: boolean },
@@ -118,11 +122,14 @@ export async function listEquipment(
   const where = [];
   if (q.location_id) where.push(eq(equipment.locationId, q.location_id));
   if (q.target_type && q.target_id) {
-    const ids = db
-      .select({ id: equipmentServes.equipmentId })
-      .from(equipmentServes)
-      .where(and(eq(equipmentServes.targetType, q.target_type), eq(equipmentServes.targetId, q.target_id)));
-    where.push(inArray(equipment.id, ids));
+    // An unknown target lists nothing, as before.
+    const affects = await affectsOf(db, { type: q.target_type, id: q.target_id }).catch((err) => {
+      if (err instanceof NotFoundError) return [];
+      throw err;
+    });
+    const reaching = affects.map((a) => a.equipment.id);
+    if (reaching.length === 0) return [];
+    where.push(inArray(equipment.id, reaching));
   }
   const rows = await db
     .select()
