@@ -2,6 +2,8 @@
 
 ## Coming next
 
+- Readings are rounded where you read them: water temperature to 1 decimal, pH and EC to 2. What's stored doesn't change.
+
 ## 0.5.0 — 2026-12-04
 
 - Node adoption wizard: blink a node's light to locate it, assign it to a rack, assign each sensor to a system, reservoir or rack, and run an optional live sensor-trigger check. Use "Assign sensors" on the node page to change this anytime.

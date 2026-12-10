@@ -1,5 +1,5 @@
 import type { SeriesRange, SeriesView, TargetMetric } from "@rhizel/shared";
-import { SERIES_RANGES } from "@rhizel/shared";
+import { measuredText, SERIES_RANGES } from "@rhizel/shared";
 import { useState } from "react";
 import { useEntitySeries, useSystemSeries } from "../../api/sensorQueries";
 import { strings } from "../../strings";
@@ -16,7 +16,6 @@ export type ChartSource =
 export const sourceLabel = (s: ChartSource) => ("metric" in s ? T.metric[s.metric] : s.label);
 const sourceUnit = (s: ChartSource) => ("metric" in s ? T.unit[s.metric] : (s.unit ?? ""));
 
-const fmt = (v: number) => String(Math.round(v * 100) / 100);
 const when = (t: number) =>
   new Intl.DateTimeFormat("en-GB", { weekday: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(t));
 
@@ -44,7 +43,9 @@ export function ChartView({ source, height = 260 }: { source: ChartSource; heigh
   const what = sourceLabel(source);
   const unit = sourceUnit(source);
   const s: SeriesView | undefined = q.data;
-  const value = (v: number) => (s?.binary ? (v >= 0.5 ? "On" : "Off") : `${fmt(v)}${unit ? ` ${unit}` : ""}`);
+  const metric = "metric" in source ? source.metric : source.entity_id;
+  const round = (v: number) => Number(measuredText(metric, v));
+  const value = (v: number) => (s?.binary ? (v >= 0.5 ? "On" : "Off") : `${round(v)}${unit ? ` ${unit}` : ""}`);
   return (
     <div className="chart-view">
       <div className="chart-head">
@@ -70,7 +71,7 @@ export function ChartView({ source, height = 260 }: { source: ChartSource; heigh
           onHover={setAt}
           label={
             s.stats
-              ? T.summary(what, T.ranges[range], s.stats.min, s.stats.max, unit)
+              ? T.summary(what, T.ranges[range], round(s.stats.min), round(s.stats.max), unit)
               : `${what} over ${T.ranges[range]}`
           }
         />

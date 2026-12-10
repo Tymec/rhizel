@@ -19,7 +19,7 @@ import type {
   TaskView,
   TimelineEvent,
 } from "@rhizel/shared";
-import { CARE_KIND_WORDS } from "@rhizel/shared";
+import { CARE_KIND_WORDS, measuredText } from "@rhizel/shared";
 import { type QueryClient, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { remove as removeQueued } from "../offline/outbox";
 import { isQueued, type Queued, sendOrQueue } from "../offline/queue";
@@ -139,9 +139,9 @@ const readingLabel = (r: { ph?: number; ec?: number; water_c?: number }) =>
   [
     "Reading",
     [
-      r.ph !== undefined && `pH ${r.ph}`,
-      r.ec !== undefined && `EC ${r.ec}`,
-      r.water_c !== undefined && `${r.water_c} °C`,
+      r.ph !== undefined && `pH ${measuredText("ph", r.ph)}`,
+      r.ec !== undefined && `EC ${measuredText("ec", r.ec)}`,
+      r.water_c !== undefined && `${measuredText("water_c", r.water_c)} °C`,
     ]
       .filter(Boolean)
       .join(", "),

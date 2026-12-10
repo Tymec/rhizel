@@ -1,4 +1,4 @@
-import { outOfRange, type Range, relTime } from "@rhizel/shared";
+import { measuredText, outOfRange, type Range, relTime } from "@rhizel/shared";
 import { type Scope, useLatestReadings } from "../../api/careQueries";
 import { strings } from "../../strings";
 import { Icon } from "../icons";
@@ -70,7 +70,7 @@ export function ReadingsCard({
                   ) : (
                     <span className="reading-dot" aria-hidden="true" />
                   ))}
-                {v !== undefined ? <b>{v}</b> : <span className="muted">—</span>}
+                {v !== undefined ? <b>{measuredText(m, v)}</b> : <span className="muted">—</span>}
                 {onPick && <Icon name="forward" size={16} className="kit-row-chevron" />}
               </span>
             </>

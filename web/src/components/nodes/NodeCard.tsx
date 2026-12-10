@@ -89,7 +89,7 @@ function NodeCard({ n, tz }: { n: SystemNodeCard; tz: string }) {
           {numbers.map((v) => (
             <span key={v.entity_id} className="node-value" data-stale={v.stale ? "true" : undefined}>
               <span className="muted small">{sensorName({ id: v.entity_id })}</span>
-              <b className="tabular">{withUnit(v.value as number, v.unit)}</b>
+              <b className="tabular">{withUnit(v.value as number, v.unit, null, v.entity_id)}</b>
             </span>
           ))}
         </span>

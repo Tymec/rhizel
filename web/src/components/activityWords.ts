@@ -1,5 +1,5 @@
 import type { ActivityAction, ActivityEntry, CareKind } from "@rhizel/shared";
-import { entityWords } from "@rhizel/shared";
+import { entityWords, measuredText } from "@rhizel/shared";
 import { strings } from "../strings";
 import { kindLabel } from "./care/careWords";
 import { scopeWords } from "./safety/eventWords";
@@ -27,7 +27,7 @@ const alertText = (d: D) => String(d.text ?? d.kind ?? "");
 const readings = (d: D) =>
   ["ph", "ec", "water_c"]
     .filter((m) => d[m] !== undefined && d[m] !== null)
-    .map((m) => `${metricName[m]} ${d[m]}`)
+    .map((m) => `${metricName[m]} ${measuredText(m, num(d[m]))}`)
     .join(", ");
 /** 900 → "15 min", 10800 → "3 h". */
 const wake = (s: number) => (s % 3600 === 0 ? `${s / 3600} h` : `${Math.round(s / 60)} min`);
@@ -185,10 +185,12 @@ export function reasonText(r: D | null): string | null {
   if (r.cleared) return T.cleared(metric);
   if (typeof r.value !== "number") return null;
   const range = r.range as { min: number; max: number } | null;
-  if (!range) return T.noTarget(metric, r.value);
-  if (r.value > range.max) return T.above(metric, r.value, range.min, range.max);
-  if (r.value < range.min) return T.below(metric, r.value, range.min, range.max);
-  return T.inRange(metric, r.value, range.min, range.max);
+  const value = Number(measuredText(String(r.metric), r.value));
+  if (!range) return T.noTarget(metric, value);
+  // Compared as measured, shown rounded.
+  if (r.value > range.max) return T.above(metric, value, range.min, range.max);
+  if (r.value < range.min) return T.below(metric, value, range.min, range.max);
+  return T.inRange(metric, value, range.min, range.max);
 }
 
 const show = (v: unknown): string => {

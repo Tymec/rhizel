@@ -1,4 +1,4 @@
-import type { CareKind, CareStatus } from "@rhizel/shared";
+import { type CareKind, type CareStatus, measuredText } from "@rhizel/shared";
 import { type ReactNode, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { type Scope, useCareStatus, useLogCare, useLogReading, useUndoCare } from "../../api/careQueries";
@@ -40,7 +40,7 @@ export function useCareLogger(): { log: (t: Target) => void; sheet: ReactNode } 
         const h = r.pen_mismatch[0]!;
         const metricLabel = h.metric === "ph" ? "pH" : "EC";
         toast.show(
-          strings.care.penMismatch(metricLabel, h.hand_value, h.node_value),
+          strings.care.penMismatch(metricLabel, Number(measuredText(h.metric, h.hand_value)), h.node_value),
           () => undo({ reading_entry_id: r.entry_id }),
           {
             label: strings.care.calibrate,

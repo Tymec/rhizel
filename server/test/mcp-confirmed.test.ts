@@ -103,6 +103,15 @@ describe("confirmed MCP tools", () => {
     expect(without.text).toMatch(/only be done in the app/);
   });
 
+  it("the delete-reading form rounds the values it names", async () => {
+    const sys = await tote(await room());
+    const body = { scope_type: "system", scope_id: sys.id, water_c: 18.821, ec: 1.45678 };
+    const reading = await ok("POST", "/api/readings", body, 201);
+    await callOn(await yes(), "delete_reading", { id: reading.entry_id });
+    expect(asked.at(-1)).toMatch(/water °C 18\.8(,| on )/);
+    expect(asked.at(-1)).toMatch(/EC 1\.46(,| on )/);
+  });
+
   it("a yes deletes a reading, a harvest, a score, a treatment; journal entries delete and restore", async () => {
     const p = await plant(null);
     const sys = await tote(await room());

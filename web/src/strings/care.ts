@@ -1,4 +1,4 @@
-import { CARE_KIND_WORDS } from "@rhizel/shared";
+import { CARE_KIND_WORDS, measuredText } from "@rhizel/shared";
 
 export const care = {
   care: {
@@ -40,7 +40,9 @@ export const care = {
     pill: (kind: string, daysLeft: number) =>
       daysLeft < 0 ? `${kind} ${-daysLeft} d late` : daysLeft === 0 ? `${kind} today` : `${kind} in ${daysLeft} d`,
     readingLine: (ph: number | undefined, ec: number | undefined, when: string) =>
-      [ph !== undefined && `pH ${ph}`, ec !== undefined && `EC ${ec}`, when].filter(Boolean).join(" · "),
+      [ph !== undefined && `pH ${measuredText("ph", ph)}`, ec !== undefined && `EC ${measuredText("ec", ec)}`, when]
+        .filter(Boolean)
+        .join(" · "),
   },
   readings: {
     title: "Readings",
