@@ -190,8 +190,9 @@ day's light).
 - **A rack moved to another room** takes its systems along and clears their areas (the areas stay in the old room).
   Its equipment moves too (as now); see "An area scope that can't stay" for its area picks.
 - **A plant moved to another room** is dropped from the picks of equipment left in the old room (today it stays,
-  which would show a lamp two rooms away under "what affects it"). Moves inside a room keep picks, and so does taking
-  a plant out (no placement): it may come back. This is the one change to existing gear behaviour.
+  which would show a lamp two rooms away under "what affects it"), also when it goes along with its system, vessel or
+  rack. Moves inside a room keep picks, and so does taking a plant out (no placement): it may come back. This is the
+  one change to existing gear behaviour.
 
 ### An area scope that can't stay
 When an area leaves a device's scope for any reason other than the grower unticking it (the area is deleted, the

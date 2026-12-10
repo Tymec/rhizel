@@ -152,6 +152,26 @@ const CASES: Record<string, Case> = {
     },
     today: (c) => ({ [`room:${c.r}`]: 40 }),
   },
+  "vessel with a picked plant moved rooms": {
+    setup: async (c) => {
+      c.extra.plant = (await plant({ type: "vessel", id: c.tray })).id;
+    },
+    picks: (c) => [{ type: "plant", id: c.extra.plant! }],
+    act: async (c) => void (await ok("PATCH", `/api/vessels/${c.tray}`, { location_id: c.other })),
+    today: (c) => ({ [`room:${c.r}`]: 40 }),
+  },
+  "rack with a picked plant moved rooms": {
+    setup: async (c) => {
+      const rack = await ok("POST", "/api/racks", { location_id: c.r, name: "Rack" }, 201);
+      c.extra.rack = rack.id;
+      await ok("PATCH", `/api/systems/${c.sys}`, { rack_id: rack.id });
+      const s = (await ok("GET", `/api/systems/${c.sys}`)) as { sites: { id: string }[] };
+      c.extra.plant = (await plant({ type: "site", id: s.sites[0]!.id })).id;
+    },
+    picks: (c) => [{ type: "plant", id: c.extra.plant! }],
+    act: async (c) => void (await ok("PATCH", `/api/racks/${c.extra.rack}`, { location_id: c.other })),
+    today: (c) => ({ [`room:${c.r}`]: 40 }),
+  },
 };
 
 describe("reach changes keep past costs", () => {

@@ -256,20 +256,46 @@ async function roomsOf(tx: Executor, serves: Serve[]): Promise<Map<string, strin
   return out;
 }
 
-/** A system, vessel or plant moved rooms: equipment left in another room stops serving it. */
+/**
+ * A system, vessel or plant moved rooms: equipment left in another room stops serving it. A system or vessel takes the
+ * plants placed in it along, so their picks by equipment left behind go too (a pick never crosses rooms).
+ */
 export async function pruneServesOf(tx: Executor, type: "system" | "vessel" | "plant", ids: string[], roomId: string) {
   if (ids.length === 0) return;
   const elsewhere = tx.select({ id: equipment.id }).from(equipment).where(ne(equipment.locationId, roomId));
-  const dropped = await tx
-    .delete(equipmentServes)
-    .where(
-      and(
-        eq(equipmentServes.targetType, type),
-        inArray(equipmentServes.targetId, ids),
-        inArray(equipmentServes.equipmentId, elsewhere),
-      ),
-    )
-    .returning({ id: equipmentServes.equipmentId });
+  const drop = async (t: ServeTarget, targets: string[]) =>
+    targets.length === 0
+      ? []
+      : tx
+          .delete(equipmentServes)
+          .where(
+            and(
+              eq(equipmentServes.targetType, t),
+              inArray(equipmentServes.targetId, targets),
+              inArray(equipmentServes.equipmentId, elsewhere),
+            ),
+          )
+          .returning({ id: equipmentServes.equipmentId });
+  const inside =
+    type === "plant"
+      ? []
+      : type === "system"
+        ? await tx
+            .select({ id: placement.plantId })
+            .from(placement)
+            .innerJoin(site, eq(site.id, placement.siteId))
+            .where(and(isNull(placement.validTo), inArray(site.systemId, ids)))
+        : await tx
+            .select({ id: placement.plantId })
+            .from(placement)
+            .where(and(isNull(placement.validTo), inArray(placement.vesselId, ids)));
+  const dropped = [
+    ...(await drop(type, ids)),
+    ...(await drop(
+      "plant",
+      inside.map((p) => p.id),
+    )),
+  ];
   await syncPeriods(
     tx,
     dropped.map((d) => d.id),
