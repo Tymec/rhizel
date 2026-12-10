@@ -4,6 +4,7 @@ import { changes, record } from "../activity/record.js";
 import type { Db, Executor } from "../db/client.js";
 import { equipment, location, rack, system, vessel } from "../db/schema.js";
 import { ConflictError, NotFoundError } from "../errors.js";
+import { deleteRoomAreas } from "./areas.js";
 
 const roomRef = (r: { id: string; name: string }) => ({ type: "location", id: r.id, label: r.name });
 
@@ -66,6 +67,7 @@ export async function deleteLocation(db: Db, id: string): Promise<{ id: string; 
     const [vessels] = await tx.select({ n: count() }).from(vessel).where(eq(vessel.locationId, row.id));
     const [gear] = await tx.select({ n: count() }).from(equipment).where(eq(equipment.locationId, row.id));
     if (racks!.n > 0 || systems!.n > 0 || vessels!.n > 0 || gear!.n > 0) throw new ConflictError(ROOM_NOT_EMPTY);
+    await deleteRoomAreas(tx, row.id);
     await tx.delete(location).where(eq(location.id, row.id));
     await record(tx, { action: "location.delete", target: roomRef(row), placeId: row.id });
     return { id: row.id, name: row.name };

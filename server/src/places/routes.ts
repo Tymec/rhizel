@@ -1,4 +1,7 @@
 import {
+  AreaInputSchema,
+  AreaPatchSchema,
+  AreaQuerySchema,
   LayoutChangeSchema,
   LeakTestInputSchema,
   LocationInputSchema,
@@ -18,6 +21,7 @@ import { scopeTimeline } from "../care/timeline.js";
 import { equipment, location, rack, system } from "../db/schema.js";
 import { ConflictError, NotFoundError } from "../errors.js";
 import { timezoneFor } from "../settings/service.js";
+import { createArea, deleteArea, listAreas, patchArea } from "./areas.js";
 import { createRack, patchRack, rackRef, rackView } from "./racks.js";
 import { createLocation, deleteLocation, locationView, patchLocation } from "./rooms.js";
 import {
@@ -89,6 +93,23 @@ export const placesRoutes: FastifyPluginAsyncZod = async (app) => {
       await tx.delete(rack).where(eq(rack.id, row.id));
       await record(tx, { action: "rack.delete", target: rackRef(row), placeId: row.locationId });
     });
+    return reply.code(204).send();
+  });
+
+  // ------------------------------------------------------------------------------------ areas
+
+  app.get("/api/areas", { schema: { querystring: AreaQuerySchema } }, async (req) => listAreas(db, req.query));
+
+  app.post("/api/areas", { schema: { body: AreaInputSchema } }, async (req, reply) =>
+    reply.code(201).send(await createArea(db, req.body)),
+  );
+
+  app.patch("/api/areas/:id", { schema: { params: IdParams, body: AreaPatchSchema } }, async (req) =>
+    patchArea(db, req.params.id, req.body),
+  );
+
+  app.delete("/api/areas/:id", { schema: { params: IdParams } }, async (req, reply) => {
+    await deleteArea(db, req.params.id);
     return reply.code(204).send();
   });
 

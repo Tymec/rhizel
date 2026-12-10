@@ -57,6 +57,8 @@ const euroboxContainer = { shape: "rect", dims_mm: { l: 400, w: 300, h: 220 }, v
 const room = async () => (await api("POST", "/api/locations", { name: uniq("Room") })).id as string;
 const rack = async () =>
   (await api("POST", "/api/racks", { location_id: await room(), name: uniq("Rack") })).id as string;
+const anArea = async () =>
+  (await api("POST", "/api/areas", { location_id: await room(), name: uniq("Shelf") })).id as string;
 const bucket = async () =>
   (
     await api("POST", "/api/systems", {
@@ -236,6 +238,23 @@ const CASES: Record<string, Case> = {
     setup: async () => ({ id: await rack() }),
     url: (i) => `/api/racks/${i.id}`,
     expect: ["rack.delete"],
+  },
+  "POST /api/areas": {
+    setup: async () => ({ room: await room() }),
+    url: "/api/areas",
+    body: (i) => ({ location_id: i.room, name: uniq("Shelf"), kind: "shelf" }),
+    expect: ["area.create"],
+  },
+  "PATCH /api/areas/:id": {
+    setup: async () => ({ id: await anArea() }),
+    url: (i) => `/api/areas/${i.id}`,
+    body: () => ({ name: uniq("Sill"), kind: "windowsill" }),
+    expect: ["area.update"],
+  },
+  "DELETE /api/areas/:id": {
+    setup: async () => ({ id: await anArea() }),
+    url: (i) => `/api/areas/${i.id}`,
+    expect: ["area.delete"],
   },
   "POST /api/systems": {
     setup: async () => ({ room: await room() }),

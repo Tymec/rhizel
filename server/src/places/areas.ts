@@ -1,0 +1,179 @@
+import { AREA_MESSAGES, type AreaInput, type AreaKind, type AreaPatch, type AreaView } from "@rhizel/shared";
+import { and, asc, count, eq, inArray, isNull, max, ne, sql } from "drizzle-orm";
+import { changes, record } from "../activity/record.js";
+import type { Db, Executor } from "../db/client.js";
+import { area, location, placement, site, system, vessel } from "../db/schema.js";
+import { ConflictError, HttpError, isUniqueViolation, NotFoundError } from "../errors.js";
+
+type AreaRow = typeof area.$inferSelect;
+
+export const areaRef = (a: { id: string; name: string }) => ({ type: "area", id: a.id, label: a.name });
+const bad = (message: string) => new HttpError(400, "invalid_input", message);
+
+/** Views with their counts: systems not retired, active vessels, plants placed in them now (one query per count). */
+export async function areaViews(db: Executor, rows: AreaRow[]): Promise<AreaView[]> {
+  if (rows.length === 0) return [];
+  const ids = rows.map((r) => r.id);
+  const [systems, vessels, plantsInSystems, plantsInVessels] = await Promise.all([
+    db
+      .select({ id: system.areaId, n: count() })
+      .from(system)
+      .where(and(inArray(system.areaId, ids), ne(system.status, "retired")))
+      .groupBy(system.areaId),
+    db
+      .select({ id: vessel.areaId, n: count() })
+      .from(vessel)
+      .where(and(inArray(vessel.areaId, ids), eq(vessel.status, "active")))
+      .groupBy(vessel.areaId),
+    db
+      .select({ id: system.areaId, n: count() })
+      .from(placement)
+      .innerJoin(site, eq(site.id, placement.siteId))
+      .innerJoin(system, eq(system.id, site.systemId))
+      .where(and(isNull(placement.validTo), inArray(system.areaId, ids)))
+      .groupBy(system.areaId),
+    db
+      .select({ id: vessel.areaId, n: count() })
+      .from(placement)
+      .innerJoin(vessel, eq(vessel.id, placement.vesselId))
+      .where(and(isNull(placement.validTo), inArray(vessel.areaId, ids)))
+      .groupBy(vessel.areaId),
+  ]);
+  const tally = (list: { id: string | null; n: number }[]) => new Map(list.map((r) => [r.id, r.n]));
+  const [s, v, ps, pv] = [tally(systems), tally(vessels), tally(plantsInSystems), tally(plantsInVessels)];
+  return rows.map((r) => ({
+    id: r.id,
+    location_id: r.locationId,
+    name: r.name,
+    kind: r.kind as AreaKind,
+    sort: r.sort,
+    systems: s.get(r.id) ?? 0,
+    vessels: v.get(r.id) ?? 0,
+    plants: (ps.get(r.id) ?? 0) + (pv.get(r.id) ?? 0),
+  }));
+}
+
+/** Areas of one room (or every room), in their room's order: sort, then name. */
+export async function listAreas(db: Executor, q: { location_id?: string } = {}): Promise<AreaView[]> {
+  const rows = await db
+    .select()
+    .from(area)
+    .where(q.location_id ? eq(area.locationId, q.location_id) : undefined)
+    .orderBy(asc(area.locationId), asc(area.sort), asc(area.name));
+  return areaViews(db, rows);
+}
+
+export async function getArea(db: Executor, id: string): Promise<AreaView> {
+  const [row] = await db.select().from(area).where(eq(area.id, id));
+  if (!row) throw new NotFoundError(AREA_MESSAGES.unknownArea);
+  return (await areaViews(db, [row]))[0]!;
+}
+
+/** Area names are unique in their room, ignoring case (names arrive trimmed). */
+async function nameFree(tx: Executor, roomId: string, name: string, exceptId?: string) {
+  const same = and(eq(area.locationId, roomId), sql`lower(${area.name}) = lower(${name})`);
+  const [row] = await tx
+    .select({ id: area.id })
+    .from(area)
+    .where(exceptId ? and(same, ne(area.id, exceptId)) : same);
+  if (row) throw new ConflictError(AREA_MESSAGES.nameTaken(name));
+}
+
+/** Two requests racing past the name check end on the unique index: still the same 409. */
+async function uniqueName<T>(name: string, run: () => Promise<T>): Promise<T> {
+  try {
+    return await run();
+  } catch (err) {
+    if (isUniqueViolation(err, "area_location_name_uq")) throw new ConflictError(AREA_MESSAGES.nameTaken(name));
+    throw err;
+  }
+}
+
+export async function createArea(db: Db, input: AreaInput): Promise<AreaView> {
+  const kind = input.kind ?? "other";
+  return uniqueName(input.name, () =>
+    db.transaction(async (tx) => {
+      // Shared lock: the room can't be deleted under the new area.
+      const [room] = await tx
+        .select({ id: location.id })
+        .from(location)
+        .where(eq(location.id, input.location_id))
+        .for("share");
+      if (!room) throw bad("Unknown room");
+      await nameFree(tx, room.id, input.name);
+      const [last] = await tx
+        .select({ sort: max(area.sort) })
+        .from(area)
+        .where(eq(area.locationId, room.id));
+      const [row] = await tx
+        .insert(area)
+        .values({ locationId: room.id, name: input.name, kind, sort: (last?.sort ?? -1) + 1 })
+        .returning();
+      await record(tx, {
+        action: "area.create",
+        target: areaRef(row!),
+        placeId: row!.locationId,
+        data: { kind: row!.kind },
+      });
+      return (await areaViews(tx, [row!]))[0]!;
+    }),
+  );
+}
+
+export async function lockArea(tx: Executor, id: string, mode: "update" | "share" = "update"): Promise<AreaRow> {
+  const [row] = await tx.select().from(area).where(eq(area.id, id)).for(mode);
+  if (!row) throw new NotFoundError(AREA_MESSAGES.unknownArea);
+  return row;
+}
+
+export async function patchArea(db: Db, id: string, input: AreaPatch): Promise<AreaView> {
+  return uniqueName(input.name ?? "", () =>
+    db.transaction(async (tx) => {
+      const old = await lockArea(tx, id);
+      if (input.name !== undefined) await nameFree(tx, old.locationId, input.name, old.id);
+      const [row] = await tx
+        .update(area)
+        .set({ name: input.name ?? old.name, kind: input.kind ?? old.kind })
+        .where(eq(area.id, old.id))
+        .returning();
+      const diff = changes(old, row!, ["name", "kind"]);
+      if (diff)
+        await record(tx, {
+          action: "area.update",
+          target: areaRef(row!),
+          placeId: row!.locationId,
+          data: { changes: diff },
+        });
+      return (await areaViews(tx, [row!]))[0]!;
+    }),
+  );
+}
+
+/**
+ * Deletes an area. Its systems and vessels (retired and archived ones too) stay in the room with no area. Lights set
+ * on it keep lighting the same things (see convertAreaPicks).
+ */
+export async function deleteArea(db: Db, id: string): Promise<{ id: string; name: string; held: number }> {
+  return db.transaction(async (tx) => {
+    const row = await lockArea(tx, id);
+    const systems = await tx
+      .update(system)
+      .set({ areaId: null })
+      .where(eq(system.areaId, row.id))
+      .returning({ id: system.id });
+    const vessels = await tx
+      .update(vessel)
+      .set({ areaId: null })
+      .where(eq(vessel.areaId, row.id))
+      .returning({ id: vessel.id });
+    await tx.delete(area).where(eq(area.id, row.id));
+    const held = systems.length + vessels.length;
+    await record(tx, { action: "area.delete", target: areaRef(row), placeId: row.locationId, data: { held } });
+    return { id: row.id, name: row.name, held };
+  });
+}
+
+/** A room going away takes its areas (they can only be empty then: the room has no systems or vessels left). */
+export async function deleteRoomAreas(tx: Executor, roomId: string) {
+  await tx.delete(area).where(eq(area.locationId, roomId));
+}
