@@ -9,24 +9,14 @@ import {
   type EquipmentView,
   type ServeTarget,
 } from "@rhizel/shared";
-import { and, desc, eq, inArray, isNull, ne } from "drizzle-orm";
+import { and, eq, inArray, isNull, ne } from "drizzle-orm";
 import { changes, record } from "../activity/record.js";
 import { dropLinkedLine } from "../costs/purchases.js";
 import type { Db, Executor } from "../db/client.js";
-import {
-  equipment,
-  equipmentPeriod,
-  equipmentServes,
-  location,
-  placement,
-  plant,
-  rack,
-  site,
-  system,
-  vessel,
-} from "../db/schema.js";
+import { equipment, equipmentServes, location, placement, plant, rack, site, system, vessel } from "../db/schema.js";
 import { HttpError, NotFoundError } from "../errors.js";
 import { removePhotoFiles } from "../photos/store.js";
+import { serveKey, syncPeriods } from "./reach.js";
 
 type EquipmentRow = typeof equipment.$inferSelect;
 type Serve = { type: ServeTarget; id: string };
@@ -273,46 +263,6 @@ export async function moveRackEquipment(tx: Executor, rackId: string, roomId: st
     tx,
     moved.map((m) => m.id),
   );
-}
-
-const serveKey = (s: { type: string; id: string }) => `${s.type}:${s.id}`;
-/** Same set of serves, whatever the order (jsonb also reorders an object's keys, so never compare JSON text). */
-const sameServes = (a: { type: string; id: string }[], b: { type: string; id: string }[]) =>
-  a.length === b.length && a.map(serveKey).sort().join() === b.map(serveKey).sort().join();
-
-/**
- * Starts a new electricity period for each equipment whose power, watts, hours, serves or in-use state now differ
- * from its latest period (costs read past days from the period they fell in). Call after every such change.
- */
-async function syncPeriods(tx: Executor, ids: string[]) {
-  for (const id of new Set(ids)) {
-    const [row] = await tx.select().from(equipment).where(eq(equipment.id, id));
-    if (!row) continue;
-    const serves = (await tx.select().from(equipmentServes).where(eq(equipmentServes.equipmentId, id)))
-      .map((s) => ({ type: s.targetType, id: s.targetId }))
-      .sort((a, b) => (serveKey(a) < serveKey(b) ? -1 : 1));
-    const now = {
-      active: row.status !== "retired",
-      power: row.power,
-      watts: row.watts,
-      hoursPerDay: row.hoursPerDay,
-      serves,
-    };
-    const [last] = await tx
-      .select()
-      .from(equipmentPeriod)
-      .where(eq(equipmentPeriod.equipmentId, id))
-      .orderBy(desc(equipmentPeriod.startsAt), desc(equipmentPeriod.id))
-      .limit(1);
-    const same =
-      last &&
-      last.active === now.active &&
-      last.power === now.power &&
-      last.watts === now.watts &&
-      last.hoursPerDay === now.hoursPerDay &&
-      sameServes(last.serves, now.serves);
-    if (!same) await tx.insert(equipmentPeriod).values({ equipmentId: id, ...now });
-  }
 }
 
 const dedupe = (serves: Serve[]) => [...new Map(serves.map((s) => [`${s.type}:${s.id}`, s])).values()];
