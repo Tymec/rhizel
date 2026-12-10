@@ -75,7 +75,7 @@ export function registerInventoryTools(server: McpServer, { db, config }: McpDep
         kind: z.enum(VESSEL_KINDS).optional(),
         medium: z.enum(VESSEL_MEDIA).optional(),
         status: z.enum(VESSEL_STATUSES).optional(),
-        area_id: z.uuid().nullable().optional(),
+        area_id: z.uuid().nullable().optional().describe("An area of its (new) room, or null for none"),
       },
       annotations: WRITE,
     },

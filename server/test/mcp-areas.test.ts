@@ -200,6 +200,41 @@ describe("MCP area writes", () => {
     expect(picks.map((p) => [p.targetType, p.targetId])).toEqual([["vessel", tray]]);
   });
 
+  it("delete_area names only active devices, and none when the area holds nothing live", async () => {
+    const r = await room("Den");
+    const shelf = await call("create_area", { location_id: r, name: "Shelf" });
+    const add = (name: string) =>
+      call("add_equipment", { location_id: r, kind: "light", name, serves: [{ type: "area", id: shelf.id }] });
+    await add("Lamp B");
+    await add("Lamp A");
+    const old = await add("Old lamp");
+    await t.app.inject({ method: "POST", url: `/api/equipment/${old.id}/retire`, headers: { cookie: t.cookie } });
+    const y = await answering(true);
+    // Empty: nothing to keep reaching.
+    const empty = await call("create_area", { location_id: r, name: "Sill" });
+    await call("add_equipment", {
+      location_id: r,
+      kind: "light",
+      name: "Sill lamp",
+      serves: [{ type: "area", id: empty.id }],
+    });
+    expect((await callOn(y, "delete_area", { area_id: empty.id })).isError).toBe(false);
+    expect(asked.at(-1)).toBe("Delete the area “Sill” in Den? It holds nothing.");
+    // Two live trays and an archived one: all three stay, the two live ones keep being reached by the active lamps.
+    const trays = [];
+    for (let i = 0; i < 3; i++) trays.push((await vessel(r, { area_id: shelf.id })).id);
+    await t.app.inject({
+      method: "PATCH",
+      url: `/api/vessels/${trays[2]}`,
+      headers: { cookie: t.cookie },
+      payload: { status: "archived" },
+    });
+    expect((await callOn(y, "delete_area", { area_id: shelf.id })).isError).toBe(false);
+    expect(asked.at(-1)).toBe(
+      "Delete the area “Shelf” in Den? Its 3 things stay in Den with no area. Lamp A, Lamp B keep reaching them.",
+    );
+  });
+
   it("equipment tools take the whole room, area picks and beside tags", async () => {
     const r = await room("Hall");
     const shelf = await call("create_area", { location_id: r, name: "Shelf" });

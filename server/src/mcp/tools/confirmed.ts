@@ -7,8 +7,8 @@ import {
   type ServerNotification,
   type ServerRequest,
 } from "@modelcontextprotocol/sdk/types.js";
-import { type CareScope, END_STATUSES, measuredText } from "@rhizel/shared";
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { AREA_MESSAGES, type CareScope, END_STATUSES, measuredText } from "@rhizel/shared";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import { inGroup } from "../../activity/context.js";
 import { assertScope, deleteMaintenance, deleteReading } from "../../care/logs.js";
@@ -41,6 +41,7 @@ import {
 import { NotFoundError } from "../../errors.js";
 import { deleteEquipment, retireEquipment } from "../../gear/equipment.js";
 import { deleteProduct, useViews } from "../../gear/products.js";
+import { areaMembers } from "../../gear/reach.js";
 import { deleteUse } from "../../gear/uses.js";
 import { deleteArea, pickersOf } from "../../places/areas.js";
 import { deleteLocation } from "../../places/rooms.js";
@@ -321,23 +322,30 @@ export function registerConfirmedTools(server: McpServer, { db, config }: McpDep
           .from(area)
           .innerJoin(location, eq(location.id, area.locationId))
           .where(eq(area.id, area_id));
-        if (!a) throw new NotFoundError("No such area");
+        if (!a) throw new NotFoundError(AREA_MESSAGES.unknownArea);
+        // Everything in it stays in the room (retired and archived too); devices keep reaching only the live ones.
         const [held] = (await db.execute(sql`
           SELECT (SELECT count(*) FROM system WHERE area_id = ${area_id})
                + (SELECT count(*) FROM vessel WHERE area_id = ${area_id}) AS n`)) as unknown as { n: number }[];
         const n = Number(held?.n ?? 0);
+        const live = (await areaMembers(db, [area_id])).get(area_id)?.length ?? 0;
         const pickers = await pickersOf(db, area_id);
-        const lights = pickers.length
-          ? (await db.select({ name: equipment.name }).from(equipment).where(inArray(equipment.id, pickers))).map(
-              (e) => e.name,
-            )
-          : [];
+        const devices =
+          pickers.length && live
+            ? (
+                await db
+                  .select({ name: equipment.name })
+                  .from(equipment)
+                  .where(and(inArray(equipment.id, pickers), eq(equipment.status, "active")))
+                  .orderBy(asc(equipment.name))
+              ).map((e) => e.name)
+            : [];
         const things =
           n === 0
             ? "It holds nothing."
             : `Its ${n === 1 ? "1 thing stays" : `${n} things stay`} in ${a.room} with no area.`;
-        const keep = lights.length
-          ? ` ${lights.join(", ")} ${lights.length === 1 ? "keeps" : "keep"} ${n === 1 ? "reaching it" : "reaching them"}.`
+        const keep = devices.length
+          ? ` ${devices.join(", ")} ${devices.length === 1 ? "keeps" : "keep"} ${live === 1 ? "reaching it" : "reaching them"}.`
           : "";
         return `Delete the area “${a.name}” in ${a.room}? ${things}${keep}`;
       },
