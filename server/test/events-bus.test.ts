@@ -107,6 +107,44 @@ describe("sample writer", () => {
     await w.close();
   });
 
+  it("a write and a restore's wipe (sample, then node) don't deadlock", async () => {
+    const errors: unknown[] = [];
+    const w = new SampleWriter(t.db, { flushMs: 60_000, onError: (err) => errors.push(err) });
+    const undo = new Error("roll back");
+    let release!: () => void;
+    const released = new Promise<void>((r) => (release = r));
+    let held!: () => void;
+    const holding = new Promise<void>((r) => (held = r));
+    // Keeps the write waiting at the node table until the wipe has started.
+    const blocker = t.db.transaction(async (tx) => {
+      await tx.execute(sql`LOCK TABLE node IN EXCLUSIVE MODE`);
+      held();
+      await released;
+    });
+    await holding;
+    const before = await stored("rz-bus-1");
+    w.add({ time: new Date(), nodeId: "rz-bus-1", entityId: "ec", value: 1.2, quality: "ok" });
+    const flushed = w.flush();
+    await new Promise((r) => setTimeout(r, 200));
+    const wipe = t.db
+      .transaction(async (tx) => {
+        await tx.execute(
+          sql`TRUNCATE binding, entity, node_config, node_event, sample, sample_5m, sample_1h, node, alert CASCADE`,
+        );
+        throw undo;
+      })
+      .catch((err: unknown) => err);
+    await new Promise((r) => setTimeout(r, 200));
+    release();
+    await blocker;
+    // Neither is picked as a deadlock victim: the wipe runs to its end (undone here), then the write goes in.
+    expect(await wipe).toBe(undo);
+    await flushed;
+    expect(errors).toEqual([]);
+    expect(await stored("rz-bus-1")).toBe(before + 1);
+    await w.close();
+  });
+
   it("reports nothing when the write fails", async () => {
     const failing = {
       transaction: () => Promise.reject(new Error("down")),

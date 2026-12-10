@@ -1,4 +1,4 @@
-import { inArray } from "drizzle-orm";
+import { inArray, sql } from "drizzle-orm";
 import type { Db } from "../db/client.js";
 import { node, sample } from "../db/schema.js";
 
@@ -50,6 +50,9 @@ export class SampleWriter {
       let written: SampleRow[];
       try {
         written = await this.db.transaction(async (tx) => {
+          // The sample table before the node table, the order a restore's TRUNCATE takes them in: the other order
+          // deadlocks with it. ROW EXCLUSIVE is what the insert takes anyway; ONLY: the hypertable, not its chunks.
+          await tx.execute(sql`LOCK TABLE ONLY sample IN ROW EXCLUSIVE MODE`);
           // KEY SHARE: a node's removal (FOR UPDATE, then delete) waits for this write, or this one for it.
           const ids = [...new Set(batch.map((r) => r.nodeId))];
           const live = new Set(
