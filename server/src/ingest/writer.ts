@@ -1,12 +1,14 @@
+import { inArray } from "drizzle-orm";
 import type { Db } from "../db/client.js";
-import { sample } from "../db/schema.js";
+import { node, sample } from "../db/schema.js";
 
 export type SampleRow = typeof sample.$inferInsert;
 
 /**
  * Batches node values: written every second or at 500 rows. Bounded: past `max` rows (the database is down) the
  * oldest are dropped and counted, so a flood can't eat the server's memory. A re-sent reading (same node, entity
- * and time) is kept once.
+ * and time) is kept once. A reading whose node is gone by the time it is written (a simulator removed while its last
+ * values were still buffered) is dropped: the write holds its nodes, so it can't land after a removal deleted the rest.
  */
 export class SampleWriter {
   private rows: SampleRow[] = [];
@@ -45,8 +47,20 @@ export class SampleWriter {
     this.rows = [];
     this.writing = this.writing.then(async () => {
       if (!batch.length) return;
+      let written: SampleRow[];
       try {
-        await this.db.insert(sample).values(batch).onConflictDoNothing();
+        written = await this.db.transaction(async (tx) => {
+          // KEY SHARE: a node's removal (FOR UPDATE, then delete) waits for this write, or this one for it.
+          const ids = [...new Set(batch.map((r) => r.nodeId))];
+          const live = new Set(
+            (await tx.select({ id: node.id }).from(node).where(inArray(node.id, ids)).for("key share")).map(
+              (r) => r.id,
+            ),
+          );
+          const rows = batch.filter((r) => live.has(r.nodeId));
+          if (rows.length) await tx.insert(sample).values(rows).onConflictDoNothing();
+          return rows;
+        });
       } catch (err) {
         // Put them back (bounded by add's cap) and try again later.
         this.rows.unshift(...batch);
@@ -54,8 +68,9 @@ export class SampleWriter {
         this.timer ??= setTimeout(() => void this.flush(), 5000);
         return;
       }
+      if (!written.length) return;
       try {
-        this.opts.onWritten?.(batch);
+        this.opts.onWritten?.(written);
       } catch (err) {
         this.opts.onError?.(err);
       }

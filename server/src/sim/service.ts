@@ -90,6 +90,8 @@ export async function removeSim(db: Db, rt: NodesRuntime, runner: SimRunner, id:
   await rt.publish(topic.configDesired(id), "", { retain: true });
   if (await rt.broker.getClient(id)) await rt.broker.deleteNode(id);
   await db.transaction(async (tx) => {
+    // Held first: a reading the ingest is writing right now lands before this deletes it, or waits and is dropped.
+    await tx.select({ id: node.id }).from(node).where(eq(node.id, id)).for("update");
     for (const t of [sample, sample5m, sample1h]) await tx.delete(t).where(eq(t.nodeId, id));
     await tx.delete(nodeEvent).where(eq(nodeEvent.nodeId, id));
     await tx.delete(nodeConfig).where(eq(nodeConfig.nodeId, id));
