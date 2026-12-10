@@ -1,15 +1,20 @@
 import type { Species } from "@rhizel/shared";
+import { and, desc, eq, inArray, isNull } from "drizzle-orm";
 import { scopeInfos } from "../care/logs.js";
 import type { Executor } from "../db/client.js";
 import {
+  area,
+  batchCount,
   equipment,
   location,
   node,
+  placement,
   plant,
   product,
   purchase,
   purchaseLine,
   rack,
+  seedBatch,
   seedPacket,
   species,
   system,
@@ -22,6 +27,7 @@ export const FIND_KINDS = [
   "system",
   "room",
   "rack",
+  "area",
   "vessel",
   "species",
   "packet",
@@ -38,8 +44,10 @@ export type FindMatch = {
   id: string;
   kind: FindKind;
   name: string;
-  /** Where it is ("Tote · Bedroom"), or a species' latin name. */
+  /** Where it is ("Tote · Top shelf · Bedroom"), or a species' latin name. */
   where: string;
+  /** Vessels: what's in it ("Basil 'Genovese' sown 2 Dec, 14 up · 2 plants"). */
+  contents?: string;
   /** Set when it isn't in use any more: an ended plant, a retired system, vessel or equipment, a finished product. */
   status?: string;
 };
@@ -85,15 +93,76 @@ function score(q: string, name: string): number {
 
 type Candidate = FindMatch & { names: string[] };
 
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+/** "2026-12-02" → "2 Dec". */
+const shortDay = (d: string) => `${Number(d.slice(8, 10))} ${MONTHS[Number(d.slice(5, 7)) - 1]}`;
+
+/** Per vessel, a short line of what's in it: its active batches, then how many plants. */
+async function vesselContents(db: Executor, vesselIds: string[]): Promise<Map<string, string>> {
+  const out = new Map<string, string>();
+  if (vesselIds.length === 0) return out;
+  const batches = await db
+    .select()
+    .from(seedBatch)
+    .where(and(inArray(seedBatch.vesselId, vesselIds), eq(seedBatch.status, "active")))
+    .orderBy(seedBatch.sownAt);
+  const counts = batches.length
+    ? await db
+        .selectDistinctOn([batchCount.batchId], { batchId: batchCount.batchId, sprouted: batchCount.sprouted })
+        .from(batchCount)
+        .where(
+          inArray(
+            batchCount.batchId,
+            batches.map((b) => b.id),
+          ),
+        )
+        .orderBy(batchCount.batchId, desc(batchCount.time))
+    : [];
+  const sprouted = new Map(counts.map((c) => [c.batchId, c.sprouted]));
+  const speciesIds = [...new Set(batches.map((b) => b.speciesId))];
+  const common = new Map(
+    (speciesIds.length
+      ? await db.select({ id: species.id, data: species.data }).from(species).where(inArray(species.id, speciesIds))
+      : []
+    ).map((s) => [s.id, (s.data as Species).names.common]),
+  );
+  const plants = await db
+    .select({ vesselId: placement.vesselId })
+    .from(placement)
+    .where(and(inArray(placement.vesselId, vesselIds), isNull(placement.validTo)));
+  for (const id of vesselIds) {
+    const lines = batches
+      .filter((b) => b.vesselId === id)
+      .map((b) => {
+        const name = `${common.get(b.speciesId) ?? b.speciesId}${b.cultivar ? ` '${b.cultivar}'` : ""}`;
+        const up = sprouted.get(b.id);
+        return `${name} sown ${shortDay(b.sownAt)}${up !== undefined ? `, ${up} up` : ""}`;
+      });
+    const n = plants.filter((p) => p.vesselId === id).length;
+    if (n) lines.push(`${n} plant${n === 1 ? "" : "s"}`);
+    out.set(id, lines.length ? lines.join(" · ") : "empty");
+  }
+  return out;
+}
+
 async function candidates(db: Executor, kinds: Set<FindKind>): Promise<Candidate[]> {
   const out: Candidate[] = [];
   const rooms = await db.select({ id: location.id, name: location.name }).from(location);
   const roomName = new Map(rooms.map((r) => [r.id, r.name]));
+  const areas = await db.select({ id: area.id, name: area.name, locationId: area.locationId }).from(area);
+  const areaName = new Map(areas.map((a) => [a.id, a.name]));
+  /** "Top shelf · Bedroom", or just the room. */
+  const spot = (roomId: string, areaId: string | null) =>
+    [areaId ? areaName.get(areaId) : undefined, roomName.get(roomId)].filter(Boolean).join(" · ");
   if (kinds.has("room"))
     for (const r of rooms) out.push({ id: r.id, kind: "room", name: r.name, where: "", names: [r.name] });
   if (kinds.has("rack")) {
     for (const r of await db.select().from(rack))
       out.push({ id: r.id, kind: "rack", name: r.name, where: roomName.get(r.locationId) ?? "", names: [r.name] });
+  }
+  if (kinds.has("area")) {
+    for (const a of areas)
+      out.push({ id: a.id, kind: "area", name: a.name, where: roomName.get(a.locationId) ?? "", names: [a.name] });
   }
   if (kinds.has("system")) {
     for (const s of await db.select().from(system))
@@ -101,7 +170,7 @@ async function candidates(db: Executor, kinds: Set<FindKind>): Promise<Candidate
         id: s.id,
         kind: "system",
         name: s.name,
-        where: roomName.get(s.locationId) ?? "",
+        where: spot(s.locationId, s.areaId),
         names: [s.name],
         ...(s.status === "retired" && { status: s.status }),
       });
@@ -127,7 +196,7 @@ async function candidates(db: Executor, kinds: Set<FindKind>): Promise<Candidate
         id: v.id,
         kind: "vessel",
         name: v.name,
-        where: roomName.get(v.locationId) ?? "",
+        where: spot(v.locationId, v.areaId),
         names: [v.name],
         ...(v.status !== "active" && { status: v.status }),
       });
@@ -138,15 +207,17 @@ async function candidates(db: Executor, kinds: Set<FindKind>): Promise<Candidate
       db,
       plants.map((p) => ({ type: "plant" as const, id: p.id })),
     );
+    const homeAreas = await homeAreasOf(db, [...homes.values()]);
     for (const p of plants) {
       const home = homes.get(p.id);
       const homeName = home ? info.get(`${home.type}:${home.id}`)?.name : undefined;
+      const homeArea = home ? homeAreas.get(`${home.type}:${home.id}`) : undefined;
       const room = info.get(`plant:${p.id}`)?.room ?? "";
       out.push({
         id: p.id,
         kind: "plant",
         name: p.name,
-        where: [homeName, room].filter(Boolean).join(" · "),
+        where: [homeName, homeArea ? areaName.get(homeArea) : undefined, room].filter(Boolean).join(" · "),
         names: [p.name],
         ...(p.status !== "alive" && { status: p.status }),
       });
@@ -228,6 +299,26 @@ async function candidates(db: Executor, kinds: Set<FindKind>): Promise<Candidate
   return out;
 }
 
+/** The area each system or vessel stands in, by "type:id". */
+async function homeAreasOf(db: Executor, homes: { type: string; id: string }[]): Promise<Map<string, string>> {
+  const out = new Map<string, string>();
+  const ids = (type: string) => [...new Set(homes.filter((h) => h.type === type).map((h) => h.id))];
+  const [systems, vessels] = [ids("system"), ids("vessel")];
+  if (systems.length)
+    for (const r of await db
+      .select({ id: system.id, a: system.areaId })
+      .from(system)
+      .where(inArray(system.id, systems)))
+      if (r.a) out.set(`system:${r.id}`, r.a);
+  if (vessels.length)
+    for (const r of await db
+      .select({ id: vessel.id, a: vessel.areaId })
+      .from(vessel)
+      .where(inArray(vessel.id, vessels)))
+      if (r.a) out.set(`vessel:${r.id}`, r.a);
+  return out;
+}
+
 /**
  * Typo-tolerant lookup across plants, places, species, packets, nodes, products and equipment: exact, prefix, word prefix, substring, then one
  * letter off. Best first; everything that ties with the last one kept is returned too (two rooms called
@@ -246,5 +337,11 @@ export async function findEntities(
     .filter((x) => x.s > 0)
     .sort((a, b) => b.s - a.s || a.c.name.localeCompare(b.c.name));
   const cut = scored.length > limit ? scored[limit - 1]!.s : -1;
-  return scored.filter((x, i) => i < limit || x.s === cut).map(({ c: { names: _names, ...m } }) => m);
+  const found = scored.filter((x, i) => i < limit || x.s === cut).map(({ c: { names: _names, ...m } }) => m);
+  // Contents only for the vessels returned (it takes a few queries).
+  const contents = await vesselContents(
+    db,
+    found.filter((m) => m.kind === "vessel").map((m) => m.id),
+  );
+  return found.map((m) => (m.kind === "vessel" ? { ...m, contents: contents.get(m.id) ?? "empty" } : m));
 }

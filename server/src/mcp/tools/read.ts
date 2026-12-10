@@ -6,12 +6,14 @@ import { listActivity } from "../../activity/query.js";
 import { latestReadings, listMaintenance, scopeInfos } from "../../care/logs.js";
 import { careStatus } from "../../care/rules.js";
 import { listTasks } from "../../care/tasks.js";
-import { location, placement, plant, rack, site, species, system, vessel } from "../../db/schema.js";
+import { area, location, placement, plant, rack, site, species, system, vessel } from "../../db/schema.js";
+import { affectsOf } from "../../gear/reach.js";
 import { systemNodeCards, systemReadings } from "../../nodes/values.js";
 import { getSystemView } from "../../places/service.js";
 import { listHarvests, listHealthIssues } from "../../plants/logs.js";
-import { getPlantView } from "../../plants/service.js";
+import { getPlantView, listPlants } from "../../plants/service.js";
 import { listBatches } from "../../propagation/batches.js";
+import { getVesselView } from "../../propagation/vessels.js";
 import { listAlerts } from "../../rules/alerts.js";
 import { listTargets } from "../../rules/targets.js";
 import { timezoneFor } from "../../settings/service.js";
@@ -20,6 +22,12 @@ import type { McpDeps } from "../server.js";
 import { run } from "./result.js";
 
 const READ = { readOnlyHint: true, openWorldHint: false } as const;
+
+/** Species id → common name. */
+async function speciesCommon(db: McpDeps["db"]): Promise<Map<string, string>> {
+  const rows = await db.select({ id: species.id, data: species.data }).from(species);
+  return new Map(rows.map((s) => [s.id, (s.data as Species).names.common]));
+}
 
 const taskLine = (t: TaskView) => ({
   id: t.id,
@@ -70,7 +78,7 @@ export function registerReadTools(server: McpServer, { db, config }: McpDeps): v
     {
       title: "Find",
       description:
-        "Turn a name into ids: plants, systems, rooms, racks, vessels, species, seed packets, products and equipment (by name), and nodes (by name or id). Purchases only when kinds includes purchase (by shop, or the name of a line not linked to anything). Tolerates typos. Several matches with the same name are all returned; ask the grower which one they mean. Things no longer in use (an ended plant, a retired system or equipment, a finished product: status archived) come with a status and rank just below live ones.",
+        "Turn a name into ids: plants, systems, rooms, racks, areas, vessels (with a short line of what's in them), species, seed packets, products and equipment (by name), and nodes (by name or id). Purchases only when kinds includes purchase (by shop, or the name of a line not linked to anything). Tolerates typos. Several matches with the same name are all returned; ask the grower which one they mean. Things no longer in use (an ended plant, a retired system or equipment, a finished product: status archived) come with a status and rank just below live ones.",
       inputSchema: {
         query: z.string().min(1).max(100),
         kinds: z.array(z.enum(FIND_KINDS)).optional().describe("Only these kinds"),
@@ -85,21 +93,23 @@ export function registerReadTools(server: McpServer, { db, config }: McpDeps): v
     {
       title: "Get plant",
       description:
-        "A plant: species, stage, where it is, its care status, recent care, open health issues and harvests.",
+        "A plant: species, stage, where it is (its placement names the area of its system or vessel), its care status, recent care, open health issues, harvests, and affected_by: the equipment reaching it now (via the plant, its system or vessel, its area or the whole room; lights say under or beside).",
       inputSchema: { id: z.uuid() },
       annotations: READ,
     },
     ({ id }) =>
       run(async () => {
         const view = await getPlantView(db, id);
-        const [care, recent, issues, harvests] = await Promise.all([
+        const [care, recent, issues, harvests, affected] = await Promise.all([
           careStatus(db, config, "plant", id),
           listMaintenance(db, { scope_type: "plant", scope_id: id }),
           listHealthIssues(db, id),
           timezoneFor(db, config).then((tz) => listHarvests(db, id, tz)),
+          affectsOf(db, { type: "plant", id }),
         ]);
         return {
           plant: view,
+          affected_by: affected,
           care,
           recent_care: recent.slice(0, 10),
           open_health_issues: issues.filter((i) => !i.resolved_at),
@@ -113,14 +123,14 @@ export function registerReadTools(server: McpServer, { db, config }: McpDeps): v
     {
       title: "Get system",
       description:
-        "A system: type, status (commissioning until its leak test passes), leak test, sites and the plants in them, latest readings (hand-logged or from a node: source), its nodes with their other values, targets (limits and where they come from), open sensor alerts and its due tasks.",
+        "A system: type, status (commissioning until its leak test passes), its area, leak test, sites and the plants in them, latest readings (hand-logged or from a node: source), its nodes with their other values, targets (limits and where they come from), open sensor alerts, its due tasks, and affected_by: the equipment reaching it now.",
       inputSchema: { id: z.uuid() },
       annotations: READ,
     },
     ({ id }) =>
       run(async () => {
         const view = await getSystemView(db, id);
-        const [occupants, readings, targets, tasks] = await Promise.all([
+        const [occupants, readings, targets, tasks, affected] = await Promise.all([
           db
             .select({ site_key: site.siteKey, plant_id: plant.id, plant: plant.name })
             .from(placement)
@@ -130,10 +140,12 @@ export function registerReadTools(server: McpServer, { db, config }: McpDeps): v
           latestReadings(db, "system", id).then((manual) => systemReadings(db, id, manual, new Date())),
           listTargets(db, id),
           listTasks(db, config, { days: 7 }),
+          affectsOf(db, { type: "system", id }),
         ]);
         return {
           system: { ...view, sites: view.sites.filter((s) => s.status === "active") },
           plants: occupants,
+          affected_by: affected,
           latest_readings: readings,
           /** Nodes on it (M2): status, battery and their other values (water levels, climate, light, soil). */
           nodes: await systemNodeCards(db, id, new Date()),
@@ -147,30 +159,88 @@ export function registerReadTools(server: McpServer, { db, config }: McpDeps): v
   );
 
   server.registerTool(
+    "get_vessel",
+    {
+      title: "Get vessel",
+      description:
+        "A propagation vessel (a tray, jar, pot): its room and area, kind, medium and status; its active seed batches (species, cultivar, sown, sown count, latest sprouted and alive, remaining, first sprout) and up to five recently done ones; the plants in it with their stage; affected_by (equipment reaching it now); its care status and recent care.",
+      inputSchema: { id: z.uuid() },
+      annotations: READ,
+    },
+    ({ id }) =>
+      run(async () => {
+        const view = await getVesselView(db, id);
+        const tz = await timezoneFor(db, config);
+        const [[room], batches, plants, affected, care, recent] = await Promise.all([
+          db.select({ name: location.name }).from(location).where(eq(location.id, view.location_id)),
+          listBatches(db, { vessel_id: id }, tz),
+          listPlants(db, { vessel_id: id }),
+          affectsOf(db, { type: "vessel", id }),
+          careStatus(db, config, "vessel", id),
+          listMaintenance(db, { scope_type: "vessel", scope_id: id }),
+        ]);
+        const common = await speciesCommon(db);
+        const batch = (b: (typeof batches)[number]) => {
+          const last = b.counts.at(-1);
+          return {
+            id: b.id,
+            species: common.get(b.species_id) ?? b.species_id,
+            cultivar: b.cultivar,
+            sown_at: b.sown_at,
+            sown_count: b.sown_count,
+            sprouted: last?.sprouted ?? 0,
+            alive: last?.alive ?? 0,
+            remaining: b.remaining,
+            first_sprout_on: b.first_sprout_on,
+          };
+        };
+        return {
+          vessel: {
+            id: view.id,
+            name: view.name,
+            room: { id: view.location_id, name: room?.name ?? "" },
+            area: view.area_id ? { id: view.area_id, name: view.area_name } : null,
+            kind: view.kind,
+            medium: view.medium,
+            status: view.status,
+          },
+          batches: {
+            active: batches.filter((b) => b.status === "active").map(batch),
+            recent: batches
+              .filter((b) => b.status === "done")
+              .sort((a, b) => b.sown_at.localeCompare(a.sown_at))
+              .slice(0, 5)
+              .map(batch),
+          },
+          plants: plants.map((p) => ({ id: p.id, name: p.name, species: p.species.common, stage: p.stage.stage })),
+          affected_by: affected,
+          care,
+          recent_care: recent.slice(0, 10),
+        };
+      }),
+  );
+
+  server.registerTool(
     "list_places",
     {
       title: "List places",
       description:
-        "Every room with its racks, systems (not retired) and propagation vessels (with their active seed batches), and how many plants each holds.",
+        "Every room with its racks, areas (a shelf, a windowsill: the systems and vessels standing there), systems (not retired) and propagation vessels (with their active seed batches), and how many plants each holds. A racked system stays under its rack and carries its area_id; things in no area are listed on the room.",
       inputSchema: {},
       annotations: READ,
     },
     () =>
       run(async () => {
-        const [rooms, racks, systems, vessels, plants, batches] = await Promise.all([
+        const [rooms, areas, racks, systems, vessels, plants, batches] = await Promise.all([
           db.select().from(location).orderBy(asc(location.sort), asc(location.name)),
+          db.select().from(area).orderBy(asc(area.sort), asc(area.name)),
           db.select().from(rack).orderBy(asc(rack.name)),
           db.select().from(system).where(ne(system.status, "retired")).orderBy(asc(system.name)),
           db.select().from(vessel).where(eq(vessel.status, "active")).orderBy(asc(vessel.name)),
           db.select({ id: plant.id, tracking: plant.tracking }).from(plant).where(eq(plant.status, "alive")),
           listBatches(db, { status: "active" }),
         ]);
-        const speciesNames = new Map(
-          (await db.select({ id: species.id, data: species.data }).from(species)).map((s) => [
-            s.id,
-            (s.data as Species).names.common,
-          ]),
-        );
+        const speciesNames = await speciesCommon(db);
         const { homes } = await scopeInfos(
           db,
           plants.map((p) => ({ type: "plant" as const, id: p.id })),
@@ -191,6 +261,26 @@ export function registerReadTools(server: McpServer, { db, config }: McpDeps): v
           status: s.status,
           plants: count.get(s.id) ?? 0,
           ...display(s.id),
+          ...(s.areaId && { area_id: s.areaId }),
+        });
+        const ves = (v: (typeof vessels)[number]) => ({
+          id: v.id,
+          name: v.name,
+          kind: v.kind,
+          medium: v.medium,
+          plants: count.get(v.id) ?? 0,
+          ...display(v.id),
+          batches: batches
+            .filter((b) => b.vessel_id === v.id)
+            .map((b) => ({
+              id: b.id,
+              species: speciesNames.get(b.species_id) ?? b.species_id,
+              cultivar: b.cultivar,
+              sown_at: b.sown_at,
+              sown_count: b.sown_count,
+              sprouted: b.counts.at(-1)?.sprouted ?? 0,
+              remaining: b.remaining,
+            })),
         });
         return {
           rooms: rooms.map((r) => ({
@@ -199,28 +289,17 @@ export function registerReadTools(server: McpServer, { db, config }: McpDeps): v
             racks: racks
               .filter((k) => k.locationId === r.id)
               .map((k) => ({ id: k.id, name: k.name, systems: systems.filter((s) => s.rackId === k.id).map(sys) })),
-            systems: systems.filter((s) => s.locationId === r.id && !s.rackId).map(sys),
-            vessels: vessels
-              .filter((v) => v.locationId === r.id)
-              .map((v) => ({
-                id: v.id,
-                name: v.name,
-                kind: v.kind,
-                medium: v.medium,
-                plants: count.get(v.id) ?? 0,
-                ...display(v.id),
-                batches: batches
-                  .filter((b) => b.vessel_id === v.id)
-                  .map((b) => ({
-                    id: b.id,
-                    species: speciesNames.get(b.species_id) ?? b.species_id,
-                    cultivar: b.cultivar,
-                    sown_at: b.sown_at,
-                    sown_count: b.sown_count,
-                    sprouted: b.counts.at(-1)?.sprouted ?? 0,
-                    remaining: b.remaining,
-                  })),
+            areas: areas
+              .filter((a) => a.locationId === r.id)
+              .map((a) => ({
+                id: a.id,
+                name: a.name,
+                kind: a.kind,
+                systems: systems.filter((s) => s.areaId === a.id && !s.rackId).map(sys),
+                vessels: vessels.filter((v) => v.areaId === a.id).map(ves),
               })),
+            systems: systems.filter((s) => s.locationId === r.id && !s.rackId && !s.areaId).map(sys),
+            vessels: vessels.filter((v) => v.locationId === r.id && !v.areaId).map(ves),
           })),
         };
       }),
