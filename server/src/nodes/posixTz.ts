@@ -1,11 +1,14 @@
-/** UTC offset in minutes at `d` in `tz` (e.g. +60 for CET). */
-function offsetMin(tz: string, d: Date): number {
-  const name = new Intl.DateTimeFormat("en-US", { timeZone: tz, timeZoneName: "longOffset" })
-    .formatToParts(d)
-    .find((p) => p.type === "timeZoneName")!.value; // "GMT", "GMT+01:00", "GMT-03:00"
+/**
+ * UTC offset in minutes at `d` (e.g. +60 for CET), read with an `offsets(tz)` formatter. Making a formatter is far
+ * slower than using one, and a year's walk reads thousands of offsets: one formatter per walk.
+ */
+function offsetMin(fmt: Intl.DateTimeFormat, d: Date): number {
+  const name = fmt.formatToParts(d).find((p) => p.type === "timeZoneName")!.value; // "GMT", "GMT+01:00", "GMT-03:00"
   const m = /GMT([+-])(\d{2}):(\d{2})/.exec(name);
   return m ? (m[1] === "-" ? -1 : 1) * (Number(m[2]) * 60 + Number(m[3])) : 0;
 }
+
+const offsets = (tz: string) => new Intl.DateTimeFormat("en-US", { timeZone: tz, timeZoneName: "longOffset" });
 
 /** A letters-only abbreviation (EST, GMT) when the runtime has one, else the numeric `<+01>` form POSIX allows. */
 function zoneName(tz: string, d: Date, off: number): string {
@@ -26,13 +29,13 @@ function posixOffset(off: number): string {
 }
 
 /** First instant at or after `from` (within an hour) where the offset differs from `from`'s. */
-function transitionIn(tz: string, from: number): number {
+function transitionIn(fmt: Intl.DateTimeFormat, from: number): number {
   let lo = from;
   let hi = from + 3_600_000;
-  const before = offsetMin(tz, new Date(lo));
+  const before = offsetMin(fmt, new Date(lo));
   while (hi - lo > 60_000) {
     const mid = lo + Math.floor((hi - lo) / 2);
-    if (offsetMin(tz, new Date(mid)) === before) lo = mid;
+    if (offsetMin(fmt, new Date(mid)) === before) lo = mid;
     else hi = mid;
   }
   return hi;
@@ -69,21 +72,22 @@ export function posixTz(iana: string, year = new Date().getUTCFullYear()): strin
 function workOut(iana: string, year: number): string {
   const start = Date.UTC(year, 0, 1);
   const end = Date.UTC(year + 1, 0, 1);
+  const fmt = offsets(iana);
   const changes: number[] = [];
-  let prev = offsetMin(iana, new Date(start));
+  let prev = offsetMin(fmt, new Date(start));
   for (let t = start; t < end; t += 3_600_000) {
-    const now = offsetMin(iana, new Date(t + 3_600_000));
-    if (now !== prev) changes.push(transitionIn(iana, t));
+    const now = offsetMin(fmt, new Date(t + 3_600_000));
+    if (now !== prev) changes.push(transitionIn(fmt, t));
     prev = now;
   }
-  const jan = offsetMin(iana, new Date(start));
+  const jan = offsetMin(fmt, new Date(start));
   if (changes.length < 2) return `${zoneName(iana, new Date(start), jan)}${posixOffset(jan)}`;
 
-  const offs = changes.map((c) => offsetMin(iana, new Date(c)));
+  const offs = changes.map((c) => offsetMin(fmt, new Date(c)));
   const std = Math.min(jan, ...offs);
   const dst = Math.max(jan, ...offs);
-  const intoDst = changes.find((c) => offsetMin(iana, new Date(c)) === dst)!;
-  const outOfDst = changes.find((c) => offsetMin(iana, new Date(c)) === std)!;
+  const intoDst = changes.find((c) => offsetMin(fmt, new Date(c)) === dst)!;
+  const outOfDst = changes.find((c) => offsetMin(fmt, new Date(c)) === std)!;
   const stdAt = new Date(outOfDst + 3_600_000);
   const dstAt = new Date(intoDst + 3_600_000);
   const dstOff = dst - std === 60 ? "" : posixOffset(dst);

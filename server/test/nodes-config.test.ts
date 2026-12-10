@@ -38,10 +38,14 @@ const potNode = async () => {
 
 describe("config to nodes", () => {
   it("adding a node sends its first config: the timezone as a POSIX string", async () => {
+    const sentAfter = Math.floor(Date.now() / 1000);
     const nid = await potNode();
     expect(await until(() => desired.has(nid))).toBe(true);
     expect(desired.get(nid)).toMatchObject({ tz: "UTC0" });
-    expect(desired.get(nid)!.rev).toBeGreaterThanOrEqual(Math.floor(Date.now() / 1000) - 5);
+    // The rev is the unix time it was made (a node keeps the newest): made while the node was being added. One more
+    // than that if a second config went out within the same second.
+    expect(desired.get(nid)!.rev).toBeGreaterThanOrEqual(sentAfter);
+    expect(desired.get(nid)!.rev).toBeLessThanOrEqual(Math.floor(Date.now() / 1000) + 1);
   });
 
   it("a new wake interval is sent retained and waits for the node to apply it", async () => {

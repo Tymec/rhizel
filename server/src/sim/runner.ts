@@ -51,6 +51,9 @@ type Running = {
   busTimer: NodeJS.Timeout | null;
 };
 
+/** The longest delay setTimeout takes (2^31 - 1 ms); a longer one fires at once. */
+const MAX_TIMER_MS = 2_147_483_647;
+
 export type SimSafetyTrigger =
   | { action: "wet"; entity: string }
   | { action: "dry"; entity: string }
@@ -1111,7 +1114,9 @@ export class SimRunner {
 
   private schedule(sim: Running, ms: number, fn: () => Promise<void>) {
     if (sim.timer) clearTimeout(sim.timer);
-    sim.timer = setTimeout(() => void this.serial(sim, fn), ms);
+    // Node fires a timer longer than ~24.8 days after 1 ms. Waits that long ("offline until reset") wake early and
+    // check again instead of spinning.
+    sim.timer = setTimeout(() => void this.serial(sim, fn), Math.min(ms, MAX_TIMER_MS));
   }
 
   /** Care logged on a test system: its simulated nodes react (design §7). */

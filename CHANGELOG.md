@@ -4,6 +4,7 @@
 
 - Readings are rounded where you read them: water temperature to 1 decimal, pH and EC to 2, with more decimals when needed so a value just past its target doesn't show as the target itself. What's stored doesn't change.
 - Ending a plant now resolves its open health issues, so they stop counting. Issues left open on plants ended earlier are resolved too.
+- Developer mode: removing a simulated node no longer leaves its last few readings behind, and a simulated node taken offline until reset no longer keeps the server busy.
 
 ## 0.5.0 — 2026-12-04
 
