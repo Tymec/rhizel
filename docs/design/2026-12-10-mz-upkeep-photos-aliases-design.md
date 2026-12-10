@@ -13,8 +13,8 @@ close a gap the grower hits today:
   assistants can't add them; equipment can't have photos at all.
 - **Heated badge.** Whether a tray sits on a heat mat is only visible by opening the mat.
 - **Aliases.** "The small cutting in water in the study" finds nothing when its name is "Monstera 3"; an area
-  called "Top shelf" can't also answer to "grow shelf". Decided 2026-12-10: on six kinds of thing, with six
-  more proposed (see "Aliases" below); not on wishlist items or care rules.
+  called "Top shelf" can't also answer to "grow shelf". Decided 2026-12-10: on twelve kinds of thing (see
+  "Aliases" below); not on wishlist items or care rules.
 
 **Non-goals:** a calibration record for hand tools beyond a care log (node probes keep `calibration`, M5b);
 use-by dates on opened bottles; photos on nodes and shelf products (later, same mechanism); badges for lights,
@@ -36,7 +36,7 @@ never touches safety (06): a hand pH pen's calibration never satisfies or clears
 | Today | upkeep tasks ("Calibrate · pH pen · Office") | a reminder is due |
 | Vessel page | photo strip (as systems have) | the first photo |
 | Vessel and system rows, vessel panels, batch page | a muted **Heated · 27 °C** badge (the only badge; decided 2026-12-10) | a heater reaches it |
-| Edit forms (area, room, system, vessel, plant, equipment; and rack, node, shelf product, seed packet, species, seed batch, proposed) | folded **Other names** | opened; never on cards or pages |
+| Edit forms (area, room, system, vessel, plant, equipment, rack, node, shelf product, seed packet, species, seed batch) | folded **Other names** | opened; never on cards or pages |
 | Search (app and `find`) | "also called …" under a result | an alias matched |
 
 ## Approaches considered
@@ -80,7 +80,7 @@ task.scope_type check:         + equipment
 product_use.target_type check: + equipment          -- a buffer used while calibrating
 photo.owner_type check:        + equipment          -- vessel is already allowed
 area, location (room), system, vessel, plant, equipment:    -- decided 2026-12-10
-rack, node, product (shelf), seed_packet, species, seed_batch:  -- proposed, owner to confirm
+rack, node, product (shelf), seed_packet, species, seed_batch:  -- confirmed 2026-12-10
   aliases text[] NOT NULL DEFAULT '{}'
   check cardinality(aliases) <= 10
 ```
@@ -88,11 +88,10 @@ rack, node, product (shelf), seed_packet, species, seed_batch:  -- proposed, own
 - Kinds allowed on equipment scope (service check, 400 otherwise): `calibrate`, `clean`, `check`, `custom`
   (`EQUIPMENT_CARE_KINDS` in shared). `custom` carries its text ("Change KCl", "Replace lamp").
 - `calibrate` data gains an optional `slope_pct` (0–150) for meters that show it; no migration (jsonb).
-- **Which things get aliases.** Decided 2026-12-10: areas, rooms, systems, vessels, plants and equipment. **Proposed,
-  owner to confirm:** racks, sensor nodes, shelf products, seed packets, species and seed batches (the backlog row
+- **Which things get aliases.** Decided 2026-12-10: areas, rooms, systems, vessels, plants and equipment. Also (owner
+  confirmed 2026-12-10): racks, sensor nodes, shelf products, seed packets, species and seed batches (the backlog row
   "Aliases / other names" lists them, and the same column and rules cover them). Wishlist items and care rules
-  get none (decided 2026-12-10). If the owner drops the proposed six, only their columns, form fields and tests go;
-  nothing else changes. On `species` the column sits beside `data`, so a built-in sync never overwrites it.
+  get none (decided 2026-12-10).  On `species` the column sits beside `data`, so a built-in sync never overwrites it.
 - Aliases: trimmed, 1–40 characters, unique within one thing (case- and accent-insensitive), not equal to its own
   name. Not unique across things: two matches come back and the assistant asks, as `find` does with two "Bedroom"s.
 
@@ -168,7 +167,7 @@ is name, kind, room, notes.
 
 **Vessel page:** the photo strip. **Propagate › Vessels, room rows, vessel and batch pages:** the Heated badge.
 
-**Edit forms** (area, room, system, vessel, plant, equipment; and the proposed six: rack, node, shelf product,
+**Edit forms** (area, room, system, vessel, plant, equipment; rack, node, shelf product,
 seed packet, species, seed batch): **Other names**, folded, closed summary "2 other names" or nothing.
 
 ## Export, backup, restore
@@ -199,6 +198,6 @@ Both answered 2026-12-10.
 1. **Aliases on which things?** The backlog lists every named thing (plants, systems, rooms, racks, vessels,
    equipment, products, nodes, packets, species, areas). **Decided 2026-12-10: areas, rooms, systems, vessels,
    plants and equipment; plus racks, sensor nodes, shelf products, seed packets, species and seed batches
-   (proposed by the supervisor, owner to confirm). Not wishlist items or care rules.**
+   (all confirmed by the owner). Not wishlist items or care rules.**
 2. **Badges:** only Heated now, or also the 2026-11-29 idea of a small icon for every kind of gear reaching a thing
    (sun, fan, droplet; max 3)? **Decided 2026-12-10: Heated only**, in a badge slot that can take the others later.
