@@ -236,6 +236,26 @@ describe("health", () => {
     expect(JSON.stringify(log)).toContain("health_issue.resolve");
   });
 
+  it("an issue noted on an ended plant is kept, resolved at the end", async () => {
+    const p = await newPlant();
+    await ok("POST", `/api/plants/${p.id}/end`, { status: "dead", at: "2026-07-03T08:00:00Z" });
+    const url = `/api/plants/${p.id}/health-issues`;
+    const add = (name: string, started_at?: string) =>
+      ok("POST", url, { kind: "disease", name, severity: "high", started_at }, 201);
+    await add("Root rot", "2026-06-20T08:00:00Z");
+    await add("Mould", "2026-07-05T08:00:00Z");
+    const list = await ok("GET", url);
+    expect(
+      Object.fromEntries(
+        list.map((i: { name: string; resolved_at: string; note: string }) => [i.name, [i.resolved_at, i.note]]),
+      ),
+    ).toEqual({
+      "Root rot": ["2026-07-03T08:00:00.000Z", "plant ended"],
+      Mould: ["2026-07-05T08:00:00.000Z", "plant ended"],
+    });
+    expect((await ok("GET", `/api/plants/${p.id}`)).open_issues).toBe(0);
+  });
+
   it("health scores chart ascending", async () => {
     const p = await newPlant();
     await ok("POST", `/api/plants/${p.id}/health-scores`, { score: 4, at: "2026-06-03T08:00:00Z" }, 201);

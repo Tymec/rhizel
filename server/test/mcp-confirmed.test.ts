@@ -114,6 +114,15 @@ describe("confirmed MCP tools", () => {
     expect((await ok("GET", `/api/plants/${p.id}`)).open_issues).toBe(0);
   });
 
+  it("an issue opened on an ended plant comes back resolved", async () => {
+    const p = await plant(null);
+    await ok("POST", `/api/plants/${p.id}/end`, { status: "composted" });
+    const args = { plant_id: p.id, kind: "pest", name: "Gnats", severity: "low" };
+    const r = await callOn(await client(), "open_health_issue", args);
+    expect(r.isError, r.text).toBe(false);
+    expect(JSON.parse(r.text)).toMatchObject({ resolved_at: expect.any(String), note: "plant ended" });
+  });
+
   it("the delete-reading form rounds the values it names", async () => {
     const sys = await tote(await room());
     const body = { scope_type: "system", scope_id: sys.id, water_c: 18.821, ec: 1.45678 };
