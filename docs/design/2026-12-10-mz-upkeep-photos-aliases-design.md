@@ -13,12 +13,14 @@ close a gap the grower hits today:
   assistants can't add them; equipment can't have photos at all.
 - **Heated badge.** Whether a tray sits on a heat mat is only visible by opening the mat.
 - **Aliases.** "The small cutting in water in the study" finds nothing when its name is "Monstera 3"; an area
-  called "Top shelf" can't also answer to "grow shelf".
+  called "Top shelf" can't also answer to "grow shelf". Decided 2026-12-10: on six kinds of thing, with six
+  more proposed (see "Aliases" below); not on wishlist items or care rules.
 
 **Non-goals:** a calibration record for hand tools beyond a care log (node probes keep `calibration`, M5b);
 use-by dates on opened bottles; photos on nodes and shelf products (later, same mechanism); badges for lights,
-fans and pumps; a "take it off heat" nudge; comparing germination heated vs unheated (the data is kept by cost
-periods, the view is later); aliases shown anywhere but edit forms and search results.
+fans and pumps (the badge slot stays open for them, decided 2026-12-10); a "take it off heat" nudge; comparing germination heated vs unheated (the data is kept by cost
+periods, the view is later); aliases shown anywhere but edit forms and search results; aliases on wishlist items and care rules (decided
+2026-12-10: no).
 
 **Anti-goals:** no reminder is created for anyone who didn't ask for one; no new tile, tab or setting; tool upkeep
 never touches safety (06): a hand pH pen's calibration never satisfies or clears a node probe's `calibration_due`.
@@ -33,8 +35,8 @@ never touches safety (06): a hand pH pen's calibration never satisfies or clears
 | Equipment row | the newest photo as its lead picture | a photo exists (else the kind icon, as today) |
 | Today | upkeep tasks ("Calibrate · pH pen · Office") | a reminder is due |
 | Vessel page | photo strip (as systems have) | the first photo |
-| Vessel and system rows, vessel panels, batch page | a muted **Heated · 27 °C** badge | a heater reaches it |
-| Edit forms | folded **Other names** | opened; never on cards or pages |
+| Vessel and system rows, vessel panels, batch page | a muted **Heated · 27 °C** badge (the only badge; decided 2026-12-10) | a heater reaches it |
+| Edit forms (area, room, system, vessel, plant, equipment; and rack, node, shelf product, seed packet, species, seed batch, proposed) | folded **Other names** | opened; never on cards or pages |
 | Search (app and `find`) | "also called …" under a result | an alias matched |
 
 ## Approaches considered
@@ -77,7 +79,8 @@ care_rule.scope_type check:    + equipment
 task.scope_type check:         + equipment
 product_use.target_type check: + equipment          -- a buffer used while calibrating
 photo.owner_type check:        + equipment          -- vessel is already allowed
-area, location, system, vessel, plant, equipment:   -- the list is Q1
+area, location (room), system, vessel, plant, equipment:    -- decided 2026-12-10
+rack, node, product (shelf), seed_packet, species, seed_batch:  -- proposed, owner to confirm
   aliases text[] NOT NULL DEFAULT '{}'
   check cardinality(aliases) <= 10
 ```
@@ -85,6 +88,11 @@ area, location, system, vessel, plant, equipment:   -- the list is Q1
 - Kinds allowed on equipment scope (service check, 400 otherwise): `calibrate`, `clean`, `check`, `custom`
   (`EQUIPMENT_CARE_KINDS` in shared). `custom` carries its text ("Change KCl", "Replace lamp").
 - `calibrate` data gains an optional `slope_pct` (0–150) for meters that show it; no migration (jsonb).
+- **Which things get aliases.** Decided 2026-12-10: areas, rooms, systems, vessels, plants and equipment. **Proposed,
+  owner to confirm:** racks, sensor nodes, shelf products, seed packets, species and seed batches (the backlog row
+  "Aliases / other names" lists them, and the same column and rules cover them). Wishlist items and care rules
+  get none (decided 2026-12-10). If the owner drops the proposed six, only their columns, form fields and tests go;
+  nothing else changes. On `species` the column sits beside `data`, so a built-in sync never overwrites it.
 - Aliases: trimmed, 1–40 characters, unique within one thing (case- and accent-insensitive), not equal to its own
   name. Not unique across things: two matches come back and the assistant asks, as `find` does with two "Bedroom"s.
 
@@ -117,7 +125,7 @@ area, location, system, vessel, plant, equipment:   -- the list is Q1
   plant by its vessel or system, or its own pick. Beside tags are for lights only and don't apply.
 - The badge: flame icon + "Heated", plus the setpoint when set ("Heated · 27 °C"). Monochrome and muted, under
   the title (style guide §4.2: badges wrap under the subtitle, titles never truncate). Built as an equipment badge
-  slot that can take other kinds later. Retired heaters never show.
+  slot that can take other kinds later (decided 2026-12-10: Heated only now). Retired heaters never show.
 - One query per list (`heatedBy(targets[])` over `reachOf`), no per-row calls.
 
 ### Aliases
@@ -160,8 +168,8 @@ is name, kind, room, notes.
 
 **Vessel page:** the photo strip. **Propagate › Vessels, room rows, vessel and batch pages:** the Heated badge.
 
-**Edit forms** (area, room, system, vessel, plant, equipment, per Q1): **Other names**, folded, closed summary "2
-other names" or nothing.
+**Edit forms** (area, room, system, vessel, plant, equipment; and the proposed six: rack, node, shelf product,
+seed packet, species, seed batch): **Other names**, folded, closed summary "2 other names" or nothing.
 
 ## Export, backup, restore
 No new tables: the new columns travel with theirs, upkeep rows are in `maintenance`, `care_rules`, `tasks`,
@@ -177,18 +185,20 @@ photo and aliases. An older backup restores with empty aliases and no equipment 
 - **Heated:** pick, area, batch via vessel, plant via vessel/system; whole-room heater and retired heater show
   nothing; setpoint shown; one query per list.
 - **Photos:** equipment upload/list/delete-with-owner; vessel strip; `add_photo` with `vessel_id`/`equipment_id`.
-- **Aliases:** limits, duplicates, own name refused, `find` match through an alias returns `matched`, app search.
+- **Aliases:** every aliased table has the column and the check; limits, duplicates, own name refused, `find` match through an alias returns `matched`, app search.
 - **MCP:** care tools with `equipment`, `delete_care_log` elicitation (accepted and declined), tool list snapshot.
 - **Export, backup, restore:** as above. **Web:** Tool chip hides sections; Upkeep empty chips; Today task; badge
   wraps on a 390 px phone; Other names folded.
 
 ## Spec updates (with the build)
-04 data model (checks, `aliases`) and §4a (equipment upkeep scope and kinds); 07 (hand tools are not safety
+04 data model (checks, `aliases` on the tables above) and §4a (equipment upkeep scope and kinds); 07 (hand tools are not safety
 calibration); 08 (Upkeep section, equipment badge, Other names); CHANGELOG "Coming next".
 
 ## Questions for the owner
+Both answered 2026-12-10.
 1. **Aliases on which things?** The backlog lists every named thing (plants, systems, rooms, racks, vessels,
-   equipment, products, nodes, packets, species, areas). **Recommended: areas, rooms, systems, vessels, plants and
-   equipment now** (what care talk points at); the rest later with the same column.
+   equipment, products, nodes, packets, species, areas). **Decided 2026-12-10: areas, rooms, systems, vessels,
+   plants and equipment; plus racks, sensor nodes, shelf products, seed packets, species and seed batches
+   (proposed by the supervisor, owner to confirm). Not wishlist items or care rules.**
 2. **Badges:** only Heated now, or also the 2026-11-29 idea of a small icon for every kind of gear reaching a thing
-   (sun, fan, droplet; max 3)? **Recommended: Heated only**, in a badge slot that can take the others later.
+   (sun, fan, droplet; max 3)? **Decided 2026-12-10: Heated only**, in a badge slot that can take the others later.
