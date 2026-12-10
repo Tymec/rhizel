@@ -128,7 +128,7 @@ export const plants = {
     detailsTitle: "Details",
     end: "End",
     endTitle: "End",
-    endHint: "Ended plants keep their history and leave the plants list.",
+    endHint: "Ended plants keep their history and leave the plants list. Open health issues are resolved.",
     endStatus: "What happened",
     endReason: "Reason",
     endSave: "End plant",

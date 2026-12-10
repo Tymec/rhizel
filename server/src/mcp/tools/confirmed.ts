@@ -437,7 +437,7 @@ export function registerConfirmedTools(server: McpServer, { db, config }: McpDep
     "end_plant",
     {
       title: "End plant",
-      description: `A plant's life in the app ends: dead, given_away, composted, lost, or divided (split into new plants, which then name it as parent_plant_id). This can't be undone.${NOTE}`,
+      description: `A plant's life in the app ends: dead, given_away, composted, lost, or divided (split into new plants, which then name it as parent_plant_id). Its open health issues are resolved. This can't be undone.${NOTE}`,
       inputSchema: {
         plant_id: z.uuid(),
         status: z.enum(END_STATUSES),

@@ -256,6 +256,25 @@ describe("health", () => {
     expect((await ok("GET", `/api/plants/${p.id}`)).open_issues).toBe(0);
   });
 
+  it("an issue added while the plant is being ended is never left open", async () => {
+    for (let round = 0; round < 5; round++) {
+      const p = await newPlant();
+      const url = `/api/plants/${p.id}/health-issues`;
+      const add = (name: string) => api("POST", url, { kind: "pest", name, severity: "low" });
+      const res = await Promise.all([
+        add("Aphids"),
+        api("POST", `/api/plants/${p.id}/end`, { status: "dead" }),
+        add("Thrips"),
+        add("Mites"),
+      ]);
+      expect(res.map((r) => r.statusCode)).toEqual([201, 200, 201, 201]);
+      const list: { resolved_at: string | null }[] = await ok("GET", url);
+      expect(list).toHaveLength(3);
+      expect(list.filter((i) => !i.resolved_at)).toEqual([]);
+      expect((await ok("GET", `/api/plants/${p.id}`)).open_issues).toBe(0);
+    }
+  });
+
   it("health scores chart ascending", async () => {
     const p = await newPlant();
     await ok("POST", `/api/plants/${p.id}/health-scores`, { score: 4, at: "2026-06-03T08:00:00Z" }, 201);

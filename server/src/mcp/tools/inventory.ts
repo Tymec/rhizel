@@ -260,7 +260,8 @@ export function registerInventoryTools(server: McpServer, { db, config }: McpDep
     "open_health_issue",
     {
       title: "Open health issue",
-      description: "A problem on a plant (pest, disease, deficiency, damage, other) with a short name and severity.",
+      description:
+        "A problem on a plant (pest, disease, deficiency, damage, other) with a short name and severity. On an ended plant it is kept on its history, already resolved.",
       inputSchema: {
         plant_id: z.uuid(),
         kind: z.enum(HEALTH_KINDS),
