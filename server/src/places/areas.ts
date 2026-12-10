@@ -177,3 +177,35 @@ export async function deleteArea(db: Db, id: string): Promise<{ id: string; name
 export async function deleteRoomAreas(tx: Executor, roomId: string) {
   await tx.delete(area).where(eq(area.locationId, roomId));
 }
+
+/**
+ * The area a system or vessel is being put in, share-locked so it can't be deleted under the write. Lock it before the
+ * item (deleteArea locks the area, then its items). 400 when it doesn't exist or is in another room.
+ */
+export async function lockTargetArea(tx: Executor, areaId: string): Promise<{ id: string; locationId: string }> {
+  const [row] = await tx
+    .select({ id: area.id, locationId: area.locationId })
+    .from(area)
+    .where(eq(area.id, areaId))
+    .for("share");
+  if (!row) throw bad(AREA_MESSAGES.unknownArea);
+  return row;
+}
+
+export function assertAreaIn(a: { locationId: string } | null, roomId: string) {
+  if (a && a.locationId !== roomId) throw bad(AREA_MESSAGES.areaElsewhere);
+}
+
+/** Names of areas by id. */
+export async function areaNames(tx: Executor, ids: (string | null)[]): Promise<Map<string, string>> {
+  const wanted = [...new Set(ids.filter((i): i is string => !!i))];
+  if (wanted.length === 0) return new Map();
+  const rows = await tx.select({ id: area.id, name: area.name }).from(area).where(inArray(area.id, wanted));
+  return new Map(rows.map((r) => [r.id, r.name]));
+}
+
+/** An area change in words for the activity sentence: the names, from and to (null: no area). */
+export async function areaWords(tx: Executor, from: string | null, to: string | null) {
+  const names = await areaNames(tx, [from, to]);
+  return { from: from ? (names.get(from) ?? null) : null, to: to ? (names.get(to) ?? null) : null };
+}

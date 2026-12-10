@@ -6,6 +6,8 @@ import type { Db, Executor } from "../db/client.js";
 import { location, placement, plant, seedBatch, vessel } from "../db/schema.js";
 import { ConflictError, HttpError, NotFoundError } from "../errors.js";
 import { pruneServesOf } from "../gear/equipment.js";
+import { reachChanged } from "../gear/reach.js";
+import { areaNames, areaWords, assertAreaIn, lockTargetArea } from "../places/areas.js";
 
 type VesselRow = typeof vessel.$inferSelect;
 
@@ -42,6 +44,10 @@ async function toVesselViews(tx: Executor, rows: VesselRow[]): Promise<VesselVie
   const ids = rows.map((r) => r.id);
   const plants = await vesselPlantCounts(tx, ids);
   const display = await vesselDisplayCounts(tx, ids);
+  const names = await areaNames(
+    tx,
+    rows.map((r) => r.areaId),
+  );
   const batches = new Map<string, number>();
   if (ids.length > 0) {
     const b = await tx
@@ -54,6 +60,8 @@ async function toVesselViews(tx: Executor, rows: VesselRow[]): Promise<VesselVie
   return rows.map((r) => ({
     id: r.id,
     location_id: r.locationId,
+    area_id: r.areaId,
+    area_name: r.areaId ? (names.get(r.areaId) ?? null) : null,
     name: r.name,
     kind: r.kind as VesselView["kind"],
     medium: r.medium as VesselView["medium"],
@@ -87,24 +95,34 @@ export async function listVessels(
 
 export async function createVessel(db: Db, input: VesselInput): Promise<VesselView> {
   return db.transaction(async (tx) => {
+    const inArea = input.area_id ? await lockTargetArea(tx, input.area_id) : null;
     await assertRoom(tx, input.location_id);
+    assertAreaIn(inArea, input.location_id);
     const [row] = await tx
       .insert(vessel)
-      .values({ locationId: input.location_id, name: input.name, kind: input.kind, medium: input.medium })
+      .values({
+        locationId: input.location_id,
+        name: input.name,
+        kind: input.kind,
+        medium: input.medium,
+        areaId: inArea?.id ?? null,
+      })
       .returning();
     await ensureTemplateRules(tx, { type: "vessel", id: row!.id });
     await record(tx, {
       action: "vessel.create",
       target: { type: "vessel", id: row!.id, label: row!.name },
       placeId: row!.locationId,
-      data: { kind: row!.kind, medium: row!.medium },
+      data: { kind: row!.kind, medium: row!.medium, ...(row!.areaId && { area_id: row!.areaId }) },
     });
+    if (row!.areaId) await reachChanged(tx, { vessels: [row!.id] });
     return (await toVesselViews(tx, [row!]))[0]!;
   });
 }
 
 export async function patchVessel(db: Db, id: string, input: VesselPatch): Promise<VesselView> {
   return db.transaction(async (tx) => {
+    const inArea = input.area_id ? await lockTargetArea(tx, input.area_id) : null;
     const [old] = await tx.select().from(vessel).where(eq(vessel.id, id)).for("update");
     if (!old) throw new NotFoundError("No such vessel");
     if (input.location_id && input.location_id !== old.locationId) await assertRoom(tx, input.location_id);
@@ -118,18 +136,31 @@ export async function patchVessel(db: Db, id: string, input: VesselPatch): Promi
       kind: input.kind ?? old.kind,
       medium: input.medium ?? old.medium,
       status: input.status ?? old.status,
+      // A new room clears the area unless one in that room is given.
+      area_id:
+        input.area_id !== undefined
+          ? input.area_id
+          : input.location_id && input.location_id !== old.locationId
+            ? null
+            : old.areaId,
     };
+    assertAreaIn(inArea, after.location_id);
     await tx
       .update(vessel)
+      // Room and area in one statement: the composite key would refuse them one at a time.
       .set({
         locationId: after.location_id,
         name: after.name,
         kind: after.kind,
         medium: after.medium,
         status: after.status,
+        areaId: after.area_id,
       })
       .where(eq(vessel.id, id));
     if (after.location_id !== old.locationId) await pruneServesOf(tx, "vessel", [id], after.location_id);
+    // Area changes and archiving or un-archiving change what lights on its area reach.
+    if (after.area_id !== old.areaId || after.status !== old.status)
+      await reachChanged(tx, { vessels: [id], areas: [old.areaId] });
     const view = await getVesselView(tx, id);
     const before = {
       location_id: old.locationId,
@@ -137,14 +168,15 @@ export async function patchVessel(db: Db, id: string, input: VesselPatch): Promi
       kind: old.kind,
       medium: old.medium,
       status: old.status,
+      area_id: old.areaId,
     };
-    const diff = changes(before, after, ["location_id", "name", "kind", "medium", "status"]);
+    const diff = changes(before, after, ["location_id", "name", "kind", "medium", "status", "area_id"]);
     if (diff)
       await record(tx, {
         action: "vessel.update",
         target: { type: "vessel", id, label: view.name },
         placeId: view.location_id,
-        data: { changes: diff },
+        data: { changes: diff, ...(diff.area_id && { areas: await areaWords(tx, old.areaId, after.area_id) }) },
       });
     return view;
   });

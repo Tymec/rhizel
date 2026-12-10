@@ -36,6 +36,7 @@ import {
   vessel,
 } from "../db/schema.js";
 import { ConflictError, invalid, NotFoundError } from "../errors.js";
+import { areaNames } from "../places/areas.js";
 import { assertPlaceable } from "../places/occupancy.js";
 import { markGot } from "../wishes/got.js";
 import { resolveEndedIssues } from "./logs.js";
@@ -118,15 +119,22 @@ export async function toPlantViews(tx: Executor, rows: PlantRow[]): Promise<Plan
       systemId: system.id,
       systemName: system.name,
       systemLocation: system.locationId,
+      systemArea: system.areaId,
       vesselId: vessel.id,
       vesselName: vessel.name,
       vesselLocation: vessel.locationId,
+      vesselArea: vessel.areaId,
     })
     .from(placement)
     .leftJoin(site, eq(site.id, placement.siteId))
     .leftJoin(system, eq(system.id, site.systemId))
     .leftJoin(vessel, eq(vessel.id, placement.vesselId))
     .where(and(inArray(placement.plantId, ids), isNull(placement.validTo)));
+  const placeAreas = await areaNames(
+    tx,
+    places.map((p) => p.systemArea ?? p.vesselArea),
+  );
+  const areaOf = (id: string | null) => ({ area_id: id, area_name: id ? (placeAreas.get(id) ?? null) : null });
   const placeById = new Map<string, PlantPlacement>();
   for (const p of places) {
     const since = p.since.toISOString();
@@ -138,6 +146,7 @@ export async function toPlantViews(tx: Executor, rows: PlantRow[]): Promise<Plan
         system_id: p.systemId!,
         system_name: p.systemName!,
         location_id: p.systemLocation!,
+        ...areaOf(p.systemArea),
         since,
       });
     } else {
@@ -146,6 +155,7 @@ export async function toPlantViews(tx: Executor, rows: PlantRow[]): Promise<Plan
         vessel_id: p.vesselId!,
         vessel_name: p.vesselName!,
         location_id: p.vesselLocation!,
+        ...areaOf(p.vesselArea),
         since,
       });
     }

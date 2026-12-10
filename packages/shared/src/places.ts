@@ -41,6 +41,8 @@ export type Rack = {
 export const SystemInputSchema = z.object({
   location_id: z.uuid(),
   rack_id: z.uuid().nullable().optional(),
+  /** An area of the same room, or none. */
+  area_id: z.uuid().nullable().optional(),
   /** Any SystemType parses; the server rejects the ones not creatable in v1. */
   type: z.enum(SYSTEM_TYPES),
   name,
@@ -56,6 +58,8 @@ export const SystemPatchSchema = z.object({
   notes: z.string().nullable().optional(),
   rack_id: z.uuid().nullable().optional(),
   location_id: z.uuid().optional(),
+  /** An area of the (new) room, or null. A new room without one clears it. */
+  area_id: z.uuid().nullable().optional(),
   container: ContainerSchema.optional(),
   /** Any level parses; v1 only accepts `static` or null (enforced by the server). */
   water_risk_override: z.enum(WATER_RISK_LEVELS).nullable().optional(),
@@ -87,6 +91,8 @@ export type SystemView = {
   id: string;
   location_id: string;
   rack_id: string | null;
+  area_id: string | null;
+  area_name: string | null;
   type: SystemType;
   name: string;
   status: SystemStatus;

@@ -3,9 +3,10 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { activity, area, system, vessel } from "../src/db/schema.js";
 import { careApi } from "./careHelpers.js";
 import { makeTestApp, type TestApp } from "./helpers.js";
+import { dayCost, lampOn, split, today, yesterday } from "./reachHelpers.js";
 
 let t: TestApp;
-const { api, ok, room, tote, vessel: tray } = careApi(() => t);
+const { api, ok, room, tote, vessel: tray, plant } = careApi(() => t);
 beforeAll(async () => {
   t = await makeTestApp({ species: true });
 });
@@ -81,5 +82,126 @@ describe("areas", () => {
     await addArea(r, "Floor");
     await ok("DELETE", `/api/locations/${r}`, undefined, 204);
     expect(await t.db.select().from(area).where(eq(area.locationId, r))).toEqual([]);
+  });
+});
+
+describe("systems and vessels in an area", () => {
+  it("are created in an area of their room, never another room's", async () => {
+    const r = await room();
+    const a = await addArea(r, "Top shelf");
+    const other = await addArea(await room(), "Floor");
+    const s = (await tote(r, { area_id: a.id })) as unknown as { area_id: string; area_name: string };
+    expect([s.area_id, s.area_name]).toEqual([a.id, "Top shelf"]);
+    const v = (await tray(r, { area_id: a.id })) as unknown as { area_id: string; area_name: string };
+    expect([v.area_id, v.area_name]).toEqual([a.id, "Top shelf"]);
+    expect(
+      (
+        await api("POST", "/api/vessels", {
+          location_id: r,
+          name: "T",
+          kind: "jar",
+          medium: "water",
+          area_id: other.id,
+        })
+      ).statusCode,
+    ).toBe(400);
+    expect(
+      (
+        await api("POST", "/api/vessels", {
+          location_id: r,
+          name: "T",
+          kind: "jar",
+          medium: "water",
+          area_id: crypto.randomUUID(),
+        })
+      ).statusCode,
+    ).toBe(400);
+    const list = (await ok("GET", `/api/areas?location_id=${r}`)) as Area[];
+    expect(list[0]).toMatchObject({ systems: 1, vessels: 1 });
+  });
+
+  it("a new room clears the area unless one in that room is given; the change is logged with names", async () => {
+    const r1 = await room();
+    const r2 = await room();
+    const a1 = await addArea(r1, "Shelf");
+    const a2 = await addArea(r2, "Sill");
+    const s = await tote(r1, { area_id: a1.id });
+    const v = await tray(r1, { area_id: a1.id });
+    let sv = await ok("PATCH", `/api/systems/${s.id}`, { location_id: r2 });
+    expect([sv.location_id, sv.area_id, sv.area_name]).toEqual([r2, null, null]);
+    sv = await ok("PATCH", `/api/systems/${s.id}`, { location_id: r1, area_id: a1.id });
+    expect(sv.area_name).toBe("Shelf");
+    expect((await api("PATCH", `/api/systems/${s.id}`, { area_id: a2.id })).statusCode).toBe(400);
+    let vv = await ok("PATCH", `/api/vessels/${v.id}`, { location_id: r2, area_id: a2.id });
+    expect([vv.location_id, vv.area_name]).toEqual([r2, "Sill"]);
+    vv = await ok("PATCH", `/api/vessels/${v.id}`, { area_id: null });
+    expect(vv.area_id).toBeNull();
+    const logged = await t.db
+      .select()
+      .from(activity)
+      .where(and(eq(activity.action, "vessel.update"), eq(activity.targetId, v.id)));
+    expect(logged[0]!.data).toMatchObject({
+      changes: { area_id: [a1.id, a2.id] },
+      areas: { from: "Shelf", to: "Sill" },
+    });
+  });
+
+  it("a plant's placement carries the area of its tray; a retired system keeps its area", async () => {
+    const r = await room();
+    const a = await addArea(r, "Windowsill");
+    const v = await tray(r, { area_id: a.id });
+    const p = await plant({ type: "vessel", id: v.id });
+    const got = await ok("GET", `/api/plants/${p.id}`);
+    expect(got.placement).toMatchObject({ type: "vessel", area_id: a.id, area_name: "Windowsill" });
+    const s = await tote(r, { area_id: a.id });
+    const retired = await ok("POST", `/api/systems/${s.id}/retire`);
+    expect([retired.status, retired.area_id]).toEqual(["retired", a.id]);
+    expect(((await ok("GET", `/api/areas?location_id=${r}`)) as Area[])[0]).toMatchObject({
+      systems: 0,
+      vessels: 1,
+      plants: 1,
+    });
+  });
+});
+
+describe("cost history as things move in and out of an area", () => {
+  it("a tray moved in today shares today only; archiving drops it; un-archiving brings it back", async () => {
+    const r = await room();
+    const a = await addArea(r, "Shelf");
+    const s = await tote(r, { area_id: a.id });
+    const v = await tray(r);
+    const lamp = await lampOn(t, r, [{ type: "area", id: a.id }]);
+    const before = await dayCost(t, lamp, yesterday());
+    expect(before).toEqual(split([`system:${s.id}`]));
+    expect(await dayCost(t, lamp, today())).toEqual(split([`system:${s.id}`]));
+
+    await ok("PATCH", `/api/vessels/${v.id}`, { area_id: a.id });
+    expect(await dayCost(t, lamp, yesterday())).toEqual(before);
+    expect(await dayCost(t, lamp, today())).toEqual(split([`system:${s.id}`, `vessel:${v.id}`]));
+
+    await ok("PATCH", `/api/vessels/${v.id}`, { status: "archived" });
+    expect(await dayCost(t, lamp, today())).toEqual(split([`system:${s.id}`]));
+    await ok("PATCH", `/api/vessels/${v.id}`, { status: "active" });
+    expect(await dayCost(t, lamp, today())).toEqual(split([`system:${s.id}`, `vessel:${v.id}`]));
+    expect(await dayCost(t, lamp, yesterday())).toEqual(before);
+  });
+
+  it("a system created in the area, moved out, or retired changes today only", async () => {
+    const r = await room();
+    const a = await addArea(r, "Shelf");
+    const v = await tray(r, { area_id: a.id });
+    const lamp = await lampOn(t, r, [{ type: "area", id: a.id }]);
+    const before = await dayCost(t, lamp, yesterday());
+    const s = await tote(r, { area_id: a.id });
+    expect(await dayCost(t, lamp, today())).toEqual(split([`system:${s.id}`, `vessel:${v.id}`]));
+    await ok("PATCH", `/api/systems/${s.id}`, { area_id: null });
+    expect(await dayCost(t, lamp, today())).toEqual(split([`vessel:${v.id}`]));
+    await ok("PATCH", `/api/systems/${s.id}`, { area_id: a.id });
+    await ok("POST", `/api/systems/${s.id}/retire`);
+    expect(await dayCost(t, lamp, today())).toEqual(split([`vessel:${v.id}`]));
+    const other = await room();
+    await ok("PATCH", `/api/vessels/${v.id}`, { location_id: other });
+    expect(await dayCost(t, lamp, today())).toEqual({ [`room:${r}`]: 40 });
+    expect(await dayCost(t, lamp, yesterday())).toEqual(before);
   });
 });
