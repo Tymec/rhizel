@@ -232,7 +232,8 @@ describe("moving several at once", () => {
     const out = (await t.db.select().from(activity).where(eq(activity.action, "area.move"))).filter(
       (m) => m.targetId === r,
     );
-    expect(out[0]!.data).toMatchObject({ count: 1, from_areas: [{ id: a.id, label: "Top shelf" }] });
+    expect(out[0]!.data).toMatchObject({ count: 1, out: true, from_areas: [{ id: a.id, label: "Top shelf" }] });
+    expect(mine[0]!.data).not.toHaveProperty("out");
   });
 
   it("is all or nothing: one item from another room, or a missing one, moves nothing", async () => {

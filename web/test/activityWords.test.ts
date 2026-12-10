@@ -44,3 +44,10 @@ describe("plain words in Activity", () => {
     expect(what("sim.inject", { what: "water_temp 27" })).toBe("Simulated: water temperature 27");
   });
 });
+
+describe("areas in Activity", () => {
+  it("a bulk move says how many things and which way", () => {
+    expect(what("area.move", { count: 3 })).toBe("Moved 3 things to area");
+    expect(what("area.move", { count: 1, out: true })).toBe("Took 1 thing out of areas");
+  });
+});

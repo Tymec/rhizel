@@ -44,7 +44,11 @@ const WHAT: Record<ActivityAction, (d: D) => string> = {
   "area.create": () => "Added area",
   "area.update": () => "Changed area",
   "area.delete": () => "Deleted area",
-  "area.move": () => "Moved to area",
+  "area.move": (d) => {
+    const n = num(d.count);
+    const things = `${n} thing${n === 1 ? "" : "s"}`;
+    return d.out ? `Took ${things} out of areas` : `Moved ${things} to area`;
+  },
   "system.create": () => "Added system",
   "system.update": () => "Changed system",
   "system.layout": () => "Changed spots",

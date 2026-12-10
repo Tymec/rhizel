@@ -293,6 +293,7 @@ export async function moveToArea(db: Db, input: AreaMove): Promise<{ area: AreaV
       placeId: target?.locationId ?? room?.id ?? null,
       data: {
         count: items.length,
+        ...(!target && { out: true }),
         items: items.map((i) => ({ type: i.type, id: i.id, label: i.name })),
         from_areas: fromAreas.map((id) => ({ id, label: names.get(id) ?? "" })),
       },
