@@ -4,6 +4,7 @@ import {
   type EquipmentKind,
   type EquipmentPatch,
   type EquipmentView,
+  type ScopeTarget,
   type ServeTarget,
 } from "@rhizel/shared";
 import { type ReactNode, useState } from "react";
@@ -43,9 +44,10 @@ type Values = {
   price: string;
 };
 
-const key = (type: ServeTarget, id: string) => `${type}:${id}`;
+// An area pick (set by an assistant until the reach picker comes) lists by its name like any other.
+const key = (type: ScopeTarget, id: string) => `${type}:${id}`;
 const unkey = (k: string) => {
-  const [type, id] = k.split(":") as [ServeTarget, string];
+  const [type, id] = k.split(":") as [ScopeTarget, string];
   return { type, id };
 };
 const sameSet = (a: string[], b: string[]) => a.length === b.length && a.every((x) => b.includes(x));

@@ -169,9 +169,17 @@ const EquipmentBase = z.object({
   hours_per_day: z.number().positive().max(24).nullable().optional(),
   in_use_since: date.optional(),
   notes: notes.optional(),
+  /** Reaches everything in its room (a room cost). Not together with picks. */
+  whole_room: z.boolean().optional(),
+  /** Picked areas (they follow moves), systems, vessels and plants. */
   serves: z
-    .array(z.object({ type: z.enum(SERVE_TARGETS), id: z.uuid() }))
+    .array(z.object({ type: z.enum(SCOPE_TARGETS), id: z.uuid() }))
     .max(50)
+    .optional(),
+  /** Lights only: what it reaches that sits beside it rather than under it. Replaces the whole set. */
+  beside: z
+    .array(z.object({ type: z.enum(SERVE_TARGETS), id: z.uuid() }))
+    .max(100)
     .optional(),
 });
 /** `power` defaults to fixed on create only; a patch that leaves it out must not reset it. */
@@ -306,7 +314,24 @@ export type EquipmentView = {
   notes: string | null;
   status: EquipmentStatus;
   retired_at: string | null;
-  serves: { type: ServeTarget; id: string; name: string }[];
+  whole_room: boolean;
+  /** The stored scope: picked areas, systems, vessels and plants. */
+  serves: { type: ScopeTarget; id: string; name: string }[];
+  /** Lights: what it reaches that sits beside it (tags for things it no longer reaches are left out). */
+  beside: { type: ServeTarget; id: string }[];
+  reaches: EquipmentReach;
+};
+/** A thing a device reaches now. */
+export type ReachItem = { type: ServeTarget; id: string; name: string; beside: boolean };
+/**
+ * What a device reaches now: picked things at the top level, each picked area with what stands there. A whole-room
+ * device has empty lists and its room's counts.
+ */
+export type EquipmentReach = {
+  whole_room: boolean;
+  counts: { systems: number; vessels: number; plants: number };
+  areas: { id: string; name: string; items: ReachItem[] }[];
+  items: ReachItem[];
 };
 /** What reaches a plant, system, vessel or batch (a batch answers for its vessel). */
 export const AFFECTS_TYPES = ["plant", "system", "vessel", "batch"] as const;

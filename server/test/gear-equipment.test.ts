@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { asc, eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { equipmentPeriod } from "../src/db/schema.js";
+import { equipmentPeriod, lightBeside } from "../src/db/schema.js";
 import { careApi } from "./careHelpers.js";
 import { makeTestApp, type TestApp } from "./helpers.js";
 
@@ -367,5 +367,135 @@ describe("equipment", () => {
     expect(res.statusCode).toBe(409);
     expect(res.json().error.code).toBe("conflict");
     expect(res.json().error.message).toMatch(/equipment/);
+  });
+});
+
+describe("scope: whole room, areas, beside", () => {
+  const addArea = async (location_id: string, name = `Shelf ${randomUUID().slice(0, 4)}`) =>
+    (await ok("POST", "/api/areas", { location_id, name }, 201)) as { id: string };
+  const latest = async (id: string) =>
+    (
+      await t.db
+        .select()
+        .from(equipmentPeriod)
+        .where(eq(equipmentPeriod.equipmentId, id))
+        .orderBy(asc(equipmentPeriod.startsAt), asc(equipmentPeriod.id))
+    ).at(-1)!;
+
+  it("a whole-room fan has empty period serves and shows the room's counts", async () => {
+    const r = await room();
+    const s = await tote(r);
+    await plant({ type: "site", id: s.sites[0]!.id });
+    await vessel(r);
+    const fan = await make(r, { kind: "fan", whole_room: true });
+    expect(fan.whole_room).toBe(true);
+    expect(fan.reaches).toEqual({
+      whole_room: true,
+      counts: { systems: 1, vessels: 1, plants: 1 },
+      areas: [],
+      items: [],
+    });
+    expect((await latest(fan.id)).serves).toEqual([]);
+    const both = await api("POST", "/api/equipment", {
+      location_id: r,
+      kind: "fan",
+      name: "Fan",
+      whole_room: true,
+      serves: [{ type: "system", id: s.id }],
+    });
+    expect(both.statusCode).toBe(400);
+    // Sending picks without the flag switches it to picks.
+    const picked = await ok("PATCH", `/api/equipment/${fan.id}`, { serves: [{ type: "system", id: s.id }] });
+    expect(picked.whole_room).toBe(false);
+    expect((await latest(fan.id)).serves).toEqual([{ type: "system", id: s.id }]);
+    // And back: whole room clears the picks.
+    const back = await ok("PATCH", `/api/equipment/${fan.id}`, { whole_room: true });
+    expect([back.whole_room, back.serves]).toEqual([true, []]);
+    expect((await latest(fan.id)).serves).toEqual([]);
+  });
+
+  it("an area pick must be in the equipment's room; its members show under it", async () => {
+    const r = await room();
+    const shelf = await addArea(r, "Top shelf");
+    const elsewhere = await addArea(await room());
+    expect(
+      (
+        await api("POST", "/api/equipment", {
+          location_id: r,
+          kind: "light",
+          name: "L",
+          serves: [{ type: "area", id: elsewhere.id }],
+        })
+      ).statusCode,
+    ).toBe(400);
+    expect(
+      (
+        await api("POST", "/api/equipment", {
+          location_id: r,
+          kind: "light",
+          name: "L",
+          serves: [{ type: "area", id: randomUUID() }],
+        })
+      ).statusCode,
+    ).toBe(400);
+    const s = await tote(r, { area_id: shelf.id });
+    const v = await vessel(r, { area_id: shelf.id });
+    const pl = await plant({ type: "vessel", id: v.id });
+    const lamp = await make(r, { serves: [{ type: "area", id: shelf.id }], beside: [{ type: "vessel", id: v.id }] });
+    expect(lamp.serves).toEqual([{ type: "area", id: shelf.id, name: "Top shelf" }]);
+    expect(lamp.beside).toEqual([{ type: "vessel", id: v.id }]);
+    expect(lamp.reaches).toMatchObject({
+      whole_room: false,
+      counts: { systems: 1, vessels: 1, plants: 1 },
+      items: [],
+      areas: [
+        {
+          id: shelf.id,
+          name: "Top shelf",
+          items: [
+            { type: "system", id: s.id, name: "Tote", beside: false },
+            { type: "vessel", id: v.id, name: "Tray", beside: true },
+          ],
+        },
+      ],
+    });
+    // A plant inside a reached vessel can be tagged too; a tray it doesn't reach can't.
+    const other = await vessel(r);
+    expect(
+      (await api("PATCH", `/api/equipment/${lamp.id}`, { beside: [{ type: "vessel", id: other.id }] })).statusCode,
+    ).toBe(400);
+    const tagged = await ok("PATCH", `/api/equipment/${lamp.id}`, { beside: [{ type: "plant", id: pl.id }] });
+    expect(tagged.beside).toEqual([{ type: "plant", id: pl.id }]);
+    const n = (await t.db.select().from(equipmentPeriod).where(eq(equipmentPeriod.equipmentId, lamp.id))).length;
+    // The tray leaves the shelf: the plant's tag is ignored on read, dropped on the next save.
+    await ok("PATCH", `/api/vessels/${v.id}`, { area_id: null });
+    const read = (await ok("GET", `/api/equipment?location_id=${r}`)).find((x: { id: string }) => x.id === lamp.id);
+    expect(read.beside).toEqual([]);
+    await ok("PATCH", `/api/equipment/${lamp.id}`, { name: "Renamed" });
+    expect(await t.db.select().from(lightBeside).where(eq(lightBeside.equipmentId, lamp.id))).toEqual([]);
+    // Beside changes never add a period (the tray leaving did, once).
+    expect((await t.db.select().from(equipmentPeriod).where(eq(equipmentPeriod.equipmentId, lamp.id))).length).toBe(
+      n + 1,
+    );
+  });
+
+  it("only lights take beside tags; a kind change away from light clears them", async () => {
+    const r = await room();
+    const s = await tote(r);
+    const fan = await api("POST", "/api/equipment", {
+      location_id: r,
+      kind: "fan",
+      name: "Fan",
+      serves: [{ type: "system", id: s.id }],
+      beside: [{ type: "system", id: s.id }],
+    });
+    expect(fan.statusCode).toBe(400);
+    const lamp = await make(r, { whole_room: true, beside: [{ type: "system", id: s.id }] });
+    expect(lamp.beside).toEqual([{ type: "system", id: s.id }]);
+    const n = (await t.db.select().from(equipmentPeriod).where(eq(equipmentPeriod.equipmentId, lamp.id))).length;
+    const asFan = await ok("PATCH", `/api/equipment/${lamp.id}`, { kind: "fan" });
+    expect(asFan.beside).toEqual([]);
+    expect(await t.db.select().from(lightBeside).where(eq(lightBeside.equipmentId, lamp.id))).toEqual([]);
+    expect((await t.db.select().from(equipmentPeriod).where(eq(equipmentPeriod.equipmentId, lamp.id))).length).toBe(n);
   });
 });
