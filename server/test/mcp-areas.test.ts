@@ -2,7 +2,7 @@ import type { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { ElicitRequestSchema } from "@modelcontextprotocol/sdk/types.js";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { activity, area, equipmentServes, vessel as vesselTable } from "../src/db/schema.js";
+import { activity, area, equipmentServes, maintenance, vessel as vesselTable } from "../src/db/schema.js";
 import { careApi } from "./careHelpers.js";
 import { makeTestApp, type TestApp } from "./helpers.js";
 import { makeKey, mcpClient } from "./mcpClient.js";
@@ -222,5 +222,84 @@ describe("MCP area writes", () => {
       arguments: { equipment_id: fan.id, whole_room: true, serves: [{ type: "vessel", id: tray }] },
     });
     expect(both.isError).toBe(true);
+  });
+});
+
+describe("log_care on several targets", () => {
+  const careRows = async () => (await t.db.select().from(maintenance)).length;
+
+  it("waters three vessels: three entries, one activity group, by the assistant", async () => {
+    const r = await room();
+    const vs = [(await vessel(r)).id, (await vessel(r)).id, (await vessel(r)).id];
+    const out = await call("log_care", { scope_type: "vessel", scope_ids: vs, kind: "water" });
+    expect(out.entries.map((e: { scope: { id: string } }) => e.scope.id).sort()).toEqual([...vs].sort());
+    const logged = (await t.db.select().from(activity)).filter(
+      (e) => e.action === "care.log" && vs.includes(e.targetId ?? ""),
+    );
+    expect(logged).toHaveLength(3);
+    expect(new Set(logged.map((e) => e.groupId)).size).toBe(1);
+    expect(logged[0]!.groupId).not.toBeNull();
+    expect(logged.every((e) => e.actorId === key.id)).toBe(true);
+  });
+
+  it("two batches in one tray make one entry on the tray", async () => {
+    const r = await room();
+    const tray = (await vessel(r)).id;
+    const packet = await ok("POST", "/api/packets", { species_id: "capsicum-annuum", count_kind: "unknown" }, 201);
+    const b1 = (await ok("POST", "/api/seed-batches", { vessel_id: tray, packet_id: packet.id, sown_count: 4 }, 201))
+      .id;
+    const b2 = (await ok("POST", "/api/seed-batches", { vessel_id: tray, packet_id: packet.id, sown_count: 6 }, 201))
+      .id;
+    const out = await call("log_care", { batch_ids: [b1, b2], kind: "water" });
+    expect(out.entries).toEqual([expect.objectContaining({ scope: { type: "vessel", id: tray } })]);
+  });
+
+  it("is all or nothing, refuses uses with several targets and a bad mix of fields", async () => {
+    const r = await room();
+    const a = (await vessel(r)).id;
+    const b = (await vessel(r)).id;
+    const before = await careRows();
+    const missing = await c.callTool({
+      name: "log_care",
+      arguments: { scope_type: "vessel", scope_ids: [a, crypto.randomUUID(), b], kind: "water" },
+    });
+    expect(missing.isError).toBe(true);
+    const product = await ok(
+      "POST",
+      "/api/products",
+      { name: "Grow A", product_role: "nutrient", unit: "ml", size: 1000 },
+      201,
+    );
+    const uses = await c.callTool({
+      name: "log_care",
+      arguments: {
+        scope_type: "vessel",
+        scope_ids: [a, b],
+        kind: "fertilize",
+        uses: [{ product_id: product.id, amount: 5 }],
+      },
+    });
+    expect(uses.isError).toBe(true);
+    for (const args of [
+      { scope_type: "vessel", scope_id: a, scope_ids: [a, b], kind: "water" },
+      { scope_type: "vessel", batch_ids: [crypto.randomUUID()], kind: "water" },
+      { scope_ids: [a, b], kind: "water" },
+      { kind: "water" },
+    ])
+      expect((await c.callTool({ name: "log_care", arguments: args })).isError, JSON.stringify(args)).toBe(true);
+    expect(await careRows()).toBe(before);
+    // One target keeps the old shape (and may carry products).
+    const one = await call("log_care", { scope_type: "vessel", scope_id: a, kind: "water" });
+    expect(one).toMatchObject({ scope: { type: "vessel", id: a } });
+  });
+
+  it("a repot on two plants starts settling in on both", async () => {
+    const r = await room();
+    const p1 = (await plant({ type: "vessel", id: (await vessel(r)).id })).id;
+    const p2 = (await plant({ type: "vessel", id: (await vessel(r)).id })).id;
+    const out = await call("log_care", { scope_type: "plant", scope_ids: [p1, p2], kind: "repot" });
+    expect(out.entries).toHaveLength(2);
+    expect(out.settling_in).toBeDefined();
+    for (const id of [p1, p2]) expect((await ok("GET", `/api/plants/${id}`)).recovery).not.toBeNull();
   });
 });

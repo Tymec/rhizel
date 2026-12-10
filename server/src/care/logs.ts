@@ -25,7 +25,7 @@ import {
   system,
   vessel,
 } from "../db/schema.js";
-import { NotFoundError } from "../errors.js";
+import { invalid, NotFoundError } from "../errors.js";
 import { usesData, writeUses } from "../gear/uses.js";
 import { removeForMaintenance, startForRepot } from "../plants/recovery.js";
 import { emitCareLogged } from "./events.js";
@@ -199,6 +199,32 @@ export async function addMaintenance(
     });
   }
   return { id: row!.id, time: row!.time.toISOString(), scope, uses };
+}
+
+export const MANY_USES = "Products used can only go on one log: log the care on each target separately to record them";
+
+/**
+ * The same care on several targets, all or nothing. Every target is resolved first (404 for a missing one, before
+ * anything is written: the care-logged listeners can't be rolled back), then targets that resolve to the same scope
+ * are logged once (two batches in one tray, two plants topping up one tote). Products used only with one target.
+ */
+export async function addMaintenanceMany(
+  tx: Executor,
+  inputs: MaintenanceInput[],
+): Promise<{ id: string; time: string; scope: ScopeRef; uses: UseView[] }[]> {
+  const seen = new Set<string>();
+  const kept: MaintenanceInput[] = [];
+  for (const input of inputs) {
+    const scope = await resolveScope(tx, input.scope_type, input.scope_id, input.kind);
+    const key = `${scope.type}:${scope.id}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    kept.push({ ...input, scope_type: scope.type, scope_id: scope.id });
+  }
+  if (kept.length > 1 && kept.some((i) => i.uses?.length)) throw invalid(MANY_USES);
+  const out = [];
+  for (const input of kept) out.push(await addMaintenance(tx, input));
+  return out;
 }
 
 export async function deleteMaintenance(tx: Executor, id: string): Promise<void> {

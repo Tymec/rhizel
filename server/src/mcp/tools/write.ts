@@ -12,10 +12,14 @@ import {
   SPECIES_STAGES,
   SystemInputSchema,
 } from "@rhizel/shared";
+import { inArray } from "drizzle-orm";
 import { z } from "zod";
 import { inGroup } from "../../activity/context.js";
-import { addMaintenance } from "../../care/logs.js";
+import { addMaintenance, addMaintenanceMany } from "../../care/logs.js";
 import { completeTask, createOneOffTask, logReadingWithChecks, snoozeTask } from "../../care/tasks.js";
+import type { Executor } from "../../db/client.js";
+import { seedBatch } from "../../db/schema.js";
+import { invalid, NotFoundError } from "../../errors.js";
 import { createLocation } from "../../places/rooms.js";
 import { createSystem } from "../../places/service.js";
 import { addHarvest, addJournal } from "../../plants/logs.js";
@@ -38,6 +42,21 @@ const scope = {
   scope_id: z.uuid(),
 };
 
+/** Each batch's vessel, in order: 404 for an unknown batch, 400 for one that's done. */
+async function batchVessels(tx: Executor, ids: string[]): Promise<string[]> {
+  const rows = await tx
+    .select({ id: seedBatch.id, vesselId: seedBatch.vesselId, status: seedBatch.status })
+    .from(seedBatch)
+    .where(inArray(seedBatch.id, ids));
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  return ids.map((id) => {
+    const b = byId.get(id);
+    if (!b) throw new NotFoundError("No such seed batch");
+    if (b.status !== "active") throw invalid("That seed batch is done; log care on its vessel instead");
+    return b.vesselId;
+  });
+}
+
 export function registerWriteTools(server: McpServer, { db, config }: McpDeps): void {
   const when = (v: string | undefined) => resolveAt(db, config, v);
 
@@ -46,9 +65,12 @@ export function registerWriteTools(server: McpServer, { db, config }: McpDeps): 
     {
       title: "Log care",
       description:
-        "Log care that was done: top-up, reservoir change, pH/EC adjust, clean, water, repot, … (not readings: use log_reading). Reservoir kinds logged on a plant go to its system. A repot starts the plant's settling-in period (back-dated with `at`).",
+        "Log care that was done: top-up, reservoir change, pH/EC adjust, clean, water, repot, … (not readings: use log_reading). Give one target (scope_type + scope_id), several of one type (scope_type + scope_ids, 2 to 50), or seed batches (batch_ids, 1 to 50, no scope_type: each is logged on its vessel). Several targets are all or nothing, one entry each; targets that come to the same place (two batches in one tray, two plants topping up one tote) get one entry. uses only with a single target. Reservoir kinds logged on a plant go to its system. A repot starts the plant's settling-in period (back-dated with `at`).",
       inputSchema: {
-        ...scope,
+        scope_type: scope.scope_type.optional(),
+        scope_id: z.uuid().optional(),
+        scope_ids: z.array(z.uuid()).min(2).max(50).optional().describe("Several targets of scope_type"),
+        batch_ids: z.array(z.uuid()).min(1).max(50).optional().describe("Seed batches: each logs on its vessel"),
         kind: z.enum(CARE_KINDS).exclude(["reading"]),
         at,
         data: CareDataSchema.optional().describe("litres, product + ml, volume_l, pH/EC before and after"),
@@ -57,13 +79,32 @@ export function registerWriteTools(server: McpServer, { db, config }: McpDeps): 
       },
       annotations: WRITE,
     },
-    (args) =>
+    ({ scope_type, scope_id, scope_ids, batch_ids, ...rest }) =>
       run(async () => {
-        const input = MaintenanceInputSchema.parse({ ...args, at: await when(args.at) });
-        const out = await db.transaction((tx) => addMaintenance(tx, input));
-        return input.kind === "repot"
-          ? { ...out, settling_in: "A repot starts settling in (no feeding, water only when dry); see get_plant." }
-          : out;
+        const given = [scope_id, scope_ids, batch_ids].filter((x) => x !== undefined).length;
+        if (given !== 1 || (batch_ids ? scope_type !== undefined : scope_type === undefined))
+          throw invalid(
+            "Give scope_type with scope_id or scope_ids, or batch_ids alone (each batch is logged on its vessel)",
+          );
+        const settling = rest.kind === "repot" && {
+          settling_in: "A repot starts settling in (no feeding, water only when dry); see get_plant.",
+        };
+        const at = await when(rest.at);
+        if (scope_id) {
+          const input = MaintenanceInputSchema.parse({ ...rest, scope_type, scope_id, at });
+          const out = await db.transaction((tx) => addMaintenance(tx, input));
+          return settling ? { ...out, ...settling } : out;
+        }
+        return inGroup(randomUUID(), () =>
+          db.transaction(async (tx) => {
+            const targets = batch_ids
+              ? (await batchVessels(tx, batch_ids)).map((id) => ({ scope_type: "vessel" as const, scope_id: id }))
+              : scope_ids!.map((id) => ({ scope_type: scope_type!, scope_id: id }));
+            const inputs = targets.map((x) => MaintenanceInputSchema.parse({ ...rest, ...x, at }));
+            const entries = await addMaintenanceMany(tx, inputs);
+            return { entries, ...settling };
+          }),
+        );
       }),
   );
 
