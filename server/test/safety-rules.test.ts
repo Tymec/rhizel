@@ -336,7 +336,8 @@ describe("M5c safety rules, ingest, rack_peers, care handoff & lights", () => {
   });
 
   it("opens maintenance_expiring within 5 min (WS-MNT-03) and sensor_test_due after 35 d (WS-VER-02)", async () => {
-    const now = new Date("2026-12-02T14:00:00Z");
+    // The real clock: an untested probe counts from when its node was added, which the database stamps.
+    const now = new Date();
     const evalState = createSafetyEvalState();
     const soon = Math.floor(now.getTime() / 1000) + 180; // 3 min left
     await sendIngest(
