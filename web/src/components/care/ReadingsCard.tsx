@@ -70,7 +70,7 @@ export function ReadingsCard({
                   ) : (
                     <span className="reading-dot" aria-hidden="true" />
                   ))}
-                {v !== undefined ? <b>{measuredText(m, v)}</b> : <span className="muted">—</span>}
+                {v !== undefined ? <b>{measuredText(m, v, range)}</b> : <span className="muted">—</span>}
                 {onPick && <Icon name="forward" size={16} className="kit-row-chevron" />}
               </span>
             </>

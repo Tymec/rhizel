@@ -144,6 +144,15 @@ describe("alert categories and messages", () => {
     expect(measuredText("ec", 1.5)).toBe("1.5");
     expect(measuredText("water_c", 18.821)).toBe("18.8");
   });
+  it("never rounds a value onto a limit it isn't on", () => {
+    expect(measuredText("ph", 6.3004, [5.8, 6.3])).toBe("6.3004");
+    expect(measuredText("ph", 5.7996, [5.8, 6.3])).toBe("5.7996");
+    expect(measuredText("ph", 6.3, [5.8, 6.3])).toBe("6.3");
+    expect(measuredText("ph", 6.31234, [5.8, 6.3])).toBe("6.31");
+    expect(measuredText("water_c", 26.04, [null, 26])).toBe("26.04");
+    expect(measuredText("ec", 2.0000000000001, [2])).toBe("2.0000000000001");
+    expect(alertWords(alert({ value: 26.04 }))).toBe("water is 26.04 °C (limit 26)");
+  });
   it("says when an urgent one is back", () => {
     const m = alertMessage(alert({ value: 24.8 }), { baseUrl: "https://x.test", closed: true });
     expect(`${m.title} ${m.body}`).toContain("Pepper bucket: water back to 24.8 °C");

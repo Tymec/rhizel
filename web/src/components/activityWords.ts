@@ -185,7 +185,7 @@ export function reasonText(r: D | null): string | null {
   if (r.cleared) return T.cleared(metric);
   if (typeof r.value !== "number") return null;
   const range = r.range as { min: number; max: number } | null;
-  const value = Number(measuredText(String(r.metric), r.value));
+  const value = Number(measuredText(String(r.metric), r.value, range ? [range.min, range.max] : []));
   if (!range) return T.noTarget(metric, value);
   // Compared as measured, shown rounded.
   if (r.value > range.max) return T.above(metric, value, range.min, range.max);

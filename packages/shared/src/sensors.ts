@@ -181,12 +181,25 @@ const METRIC_WORDS: Record<string, { word: string; unit: string }> = {
 
 const fmt = (v: number) => String(Math.round(v * 100) / 100);
 
+const roundTo = (v: number, d: number) => Math.round(v * 10 ** d) / 10 ** d;
+
 /**
  * A measured value as people read it: water temperature to 1 decimal, everything else to at most 2. `metric` is a
- * target metric or a node entity id. Display only: stored values and API numbers keep every decimal.
+ * target metric or a node entity id. Display only: stored values and API numbers keep every decimal. Never rounded
+ * onto a limit it isn't on (`limits`, shown next to it): pH 6.3004 against a target up to 6.3 reads "6.3004", not
+ * "6.3 is above 6.3".
  */
-export const measuredText = (metric: string | null | undefined, v: number) =>
-  metric === "water_c" || metric === "water_temp" ? String(Math.round(v * 10) / 10) : fmt(v);
+export function measuredText(
+  metric: string | null | undefined,
+  v: number,
+  limits: readonly (number | null | undefined)[] = [],
+): string {
+  for (let d = metric === "water_c" || metric === "water_temp" ? 1 : 2; d <= 10; d++) {
+    const r = roundTo(v, d);
+    if (!limits.some((l) => l !== null && l !== undefined && l !== v && r === l)) return String(r);
+  }
+  return String(v);
+}
 
 /** Node sensors in words, for alerts about them (03 §2 entity ids). */
 const ENTITY_WORDS: Record<string, string> = {
@@ -215,7 +228,7 @@ export function alertWords(a: Pick<AlertView, "kind" | "metric" | "value" | "lim
   switch (a.kind) {
     case "out_of_range": {
       const m = METRIC_WORDS[a.metric ?? ""] ?? { word: a.metric ?? "value", unit: "" };
-      const v = a.value === null ? "" : ` is ${measuredText(a.metric, a.value)}${m.unit}`;
+      const v = a.value === null ? "" : ` is ${measuredText(a.metric, a.value, [a.limit])}${m.unit}`;
       return `${m.word}${v}${a.limit === null ? "" : ` (limit ${fmt(a.limit)})`}`;
     }
     case "level_critical":

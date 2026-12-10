@@ -544,7 +544,7 @@ async function checkReadingTargets(
           from: yours.has(metric) ? "your targets" : "the plants in this system",
         };
         if (outOfRange(value, range)) {
-          const text = `${adjust.label} ${measuredText(metric, value)} · target ${range![0]}–${range![1]}`;
+          const text = `${adjust.label} ${measuredText(metric, value, range)} · target ${range![0]}–${range![1]}`;
           const [open] = await db.select({ id: task.id, text: task.text }).from(task).where(where);
           if (open) {
             if (open.text !== text) {

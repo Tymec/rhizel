@@ -36,6 +36,21 @@ describe("measured values are rounded for people", () => {
     expect(reasonText({ metric: "water_c", value: 18.821, range: null })).toBe("Water °C 18.8, no target set");
   });
 
+  it("a value just past its target never reads as the target itself", () => {
+    const range = { min: 5.8, max: 6.3 };
+    expect(reasonText({ metric: "ph", value: 6.3004, range })).toBe("pH 6.3004 is above the target 5.8 – 6.3");
+    expect(reasonText({ metric: "ph", value: 5.79, range })).toBe("pH 5.79 is below the target 5.8 – 6.3");
+  });
+
+  it("the readings card keeps an out-of-range value off its target", async () => {
+    mockApi({ "GET /api/readings/latest": { ph: { value: 6.3004, time } } });
+    renderAt(<ReadingsCard scope={{ type: "system", id: SYS }} place="Tote" targets={{ ph: [5.8, 6.3] }} />, {
+      path: "/",
+      url: "/",
+    });
+    expect(await screen.findByText("6.3004")).toBeInTheDocument();
+  });
+
   it("a node's water temperature reads to 1 decimal", () => {
     expect(withUnit(18.821, "°C", "temperature", "water_temp")).toBe("18.8 °C");
     expect(withUnit(18.821, "°C", "temperature", "air_temp")).toBe("18.82 °C");
