@@ -11,6 +11,37 @@ beforeAll(async () => {
 });
 afterAll(async () => t?.close());
 
+/**
+ * Runs `fn` while the server's client says it is disconnected, then puts the client back as it was. `fn` gets the
+ * topics anything tried to publish meanwhile.
+ */
+async function whileBrokerDown(fn: (published: string[]) => Promise<void>) {
+  const client = t.app.nodes!.client;
+  const own = Object.getOwnPropertyDescriptor(client, "connected");
+  // mqtt.js still writes the real state (a reconnect meanwhile): kept aside and put back afterwards.
+  let real = client.connected;
+  const publishAsync = client.publishAsync;
+  const published: string[] = [];
+  client.publishAsync = ((topic: string, ...rest: unknown[]) => {
+    published.push(topic);
+    return (publishAsync as (...a: unknown[]) => unknown).call(client, topic, ...rest);
+  }) as typeof client.publishAsync;
+  Object.defineProperty(client, "connected", {
+    configurable: true,
+    get: () => false,
+    set: (v: boolean) => {
+      real = v;
+    },
+  });
+  try {
+    await fn(published);
+  } finally {
+    client.publishAsync = publishAsync;
+    if (own) Object.defineProperty(client, "connected", { ...own, value: real });
+    else delete (client as unknown as Record<string, unknown>).connected;
+  }
+}
+
 describe("a broker outage", () => {
   it("an error on a connected client is logged, never thrown (an unhandled 'error' would end the process)", async () => {
     const seen: string[] = [];
@@ -33,31 +64,21 @@ describe("a broker outage", () => {
     const nid = nodeId("pot", 0xe10000);
     await h.ok("POST", "/api/nodes", { id: nid }, 201);
     await seedMeta(t, potMeta(nid));
-    const rt = t.app.nodes!;
-    const realConnected = Object.getOwnPropertyDescriptor(rt.client, "connected");
-    Object.defineProperty(rt.client, "connected", { value: false, configurable: true });
-    try {
-      const started = Date.now();
+    await whileBrokerDown(async (published) => {
       const res = await h.api("PATCH", `/api/nodes/${nid}`, { name: "Offline rename" });
       expect(res.statusCode).toBe(503);
       expect(res.json().error.message).toBe("The broker isn't reachable right now. Try again in a moment.");
-      expect(Date.now() - started).toBeLessThan(2000);
+      // At once: it never waited on a publish (that would hold the request for the publish timeout).
+      expect(published).toEqual([]);
       expect((await h.ok("GET", `/api/nodes/${nid}`)).name).toBeNull();
-    } finally {
-      if (realConnected) Object.defineProperty(rt.client, "connected", realConnected);
-      else delete (rt.client as unknown as Record<string, unknown>).connected;
-    }
+    });
   });
 
   it("a timezone change while the broker is down is still saved", async () => {
-    const rt = t.app.nodes!;
-    Object.defineProperty(rt.client, "connected", { value: false, configurable: true });
-    try {
+    await whileBrokerDown(async () => {
       const res = await h.api("PATCH", "/api/settings", { timezone: "Europe/Warsaw" });
       expect(res.statusCode).toBe(200);
       expect(res.json().timezone).toBe("Europe/Warsaw");
-    } finally {
-      delete (rt.client as unknown as Record<string, unknown>).connected;
-    }
+    });
   });
 });
