@@ -624,8 +624,11 @@ export async function affectsOf(tx: Executor, q: AffectsQuery): Promise<AffectsE
               ? "room"
               : null;
     if (!via) continue;
+    // The system's or vessel's tag only counts while the device reaches it too (a stale tag is ignored, as in views).
+    const reachesHome = d.wholeRoom || mine.has(serveKey(spot.home)) || (!!spot.area && mine.has(`area:${spot.area}`));
     const beside =
-      (spot.plant && tags.has(`${d.id}|plant:${spot.plant}`)) || tags.has(`${d.id}|${serveKey(spot.home)}`);
+      (spot.plant && tags.has(`${d.id}|plant:${spot.plant}`)) ||
+      (reachesHome && tags.has(`${d.id}|${serveKey(spot.home)}`));
     out.push({
       equipment: {
         id: d.id,

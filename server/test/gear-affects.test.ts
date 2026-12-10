@@ -87,6 +87,26 @@ describe("what affects it", () => {
     expect(short(await affects("batch", batch.id))).toEqual(short(await affects("vessel", v.id)));
   });
 
+  it("a tray's beside tag stops counting for its plant once the light no longer reaches the tray", async () => {
+    const r = await room();
+    const shelf = (await ok("POST", "/api/areas", { location_id: r, name: "Shelf" }, 201)) as { id: string };
+    const v = await vessel(r, { area_id: shelf.id });
+    const p = await plant({ type: "vessel", id: v.id });
+    const lamp = await make(r, {
+      serves: [
+        { type: "area", id: shelf.id },
+        { type: "plant", id: p.id },
+      ],
+      beside: [{ type: "vessel", id: v.id }],
+    });
+    expect(short(await affects("plant", p.id))[0]!.slice(1)).toEqual(["plant", "Pepper", "beside"]);
+    // The tray leaves the shelf: the lamp still reaches the picked plant, but not the tray its tag is on.
+    await ok("POST", "/api/areas/move", { area_id: null, items: [{ type: "vessel", id: v.id }] });
+    expect(short(await affects("plant", p.id))[0]![3]).toBe("under");
+    const listed = (await ok("GET", `/api/equipment?location_id=${r}`)) as { id: string; beside: unknown[] }[];
+    expect(listed.find((e) => e.id === lamp.id)!.beside).toEqual([]);
+  });
+
   it("nothing affects an ended plant, a retired system or an archived vessel; unknown ids are 404", async () => {
     const r = await room();
     await make(r, { kind: "fan", name: "Fan", whole_room: true });
