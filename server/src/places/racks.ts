@@ -1,8 +1,8 @@
 import type { Rack, RackInput } from "@rhizel/shared";
-import { eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, or } from "drizzle-orm";
 import { changes, record } from "../activity/record.js";
 import type { Db, Executor } from "../db/client.js";
-import { equipment, location, rack, system } from "../db/schema.js";
+import { area, equipment, equipmentServes, location, rack, system } from "../db/schema.js";
 import { HttpError, NotFoundError } from "../errors.js";
 import { moveRackEquipment, pruneServesOf } from "../gear/equipment.js";
 import { areaMembers, areaPicksOf, reachChanged } from "../gear/reach.js";
@@ -48,6 +48,20 @@ export async function patchRack(db: Db, id: string, input: RackPatch): Promise<R
     const { location_id, name, dims_cm } = input;
     if (location_id && location_id !== old.locationId) {
       await assertRoom(tx, location_id);
+      // The areas its systems stand in and its equipment picks, share-locked before the systems (deleteArea locks the
+      // area, then its items and picks), so an area can't be deleted halfway through the move.
+      const rackSystemAreas = tx.select({ id: system.areaId }).from(system).where(eq(system.rackId, old.id));
+      const rackGearAreas = tx
+        .select({ id: equipmentServes.targetId })
+        .from(equipmentServes)
+        .innerJoin(equipment, eq(equipment.id, equipmentServes.equipmentId))
+        .where(and(eq(equipment.rackId, old.id), eq(equipmentServes.targetType, "area")));
+      await tx
+        .select({ id: area.id })
+        .from(area)
+        .where(or(inArray(area.id, rackSystemAreas), inArray(area.id, rackGearAreas)))
+        .orderBy(area.id)
+        .for("share");
       // Read what the areas hold before the systems leave them: the conversion keeps what came along.
       const onRack = await tx
         .select({ id: system.id, areaId: system.areaId })

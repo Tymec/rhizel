@@ -292,6 +292,47 @@ describe("moving several at once", () => {
   });
 });
 
+describe("racks and areas, together", () => {
+  it("a rack move waits for an area being deleted: areas are locked before the rack's systems", async () => {
+    const r1 = await room();
+    const r2 = await room();
+    const shelf = await addArea(r1, "Shelf");
+    const rack = await ok("POST", "/api/racks", { location_id: r1, name: "Rack" }, 201);
+    const onRack = await tote(r1, { rack_id: rack.id, area_id: shelf.id });
+    let release!: () => void;
+    const held = new Promise<void>((r) => {
+      release = r;
+    });
+    let locked!: () => void;
+    const isLocked = new Promise<void>((r) => {
+      locked = r;
+    });
+    // Holds the area as deleteArea does (its first step) until released.
+    const holder = t.db.transaction(async (tx) => {
+      await tx.select().from(area).where(eq(area.id, shelf.id)).for("update");
+      locked();
+      await held;
+    });
+    await isLocked;
+    let done = false;
+    const move = api("PATCH", `/api/racks/${rack.id}`, { location_id: r2 }).then((res) => {
+      done = true;
+      return res;
+    });
+    await new Promise((r) => setTimeout(r, 300));
+    expect(done).toBe(false);
+    // It waits before taking the system, so deleteArea could still take it.
+    await t.db.transaction((tx) =>
+      tx.select().from(system).where(eq(system.id, onRack.id)).for("update", { noWait: true }),
+    );
+    release();
+    await holder;
+    expect((await move).statusCode).toBe(200);
+    const [sr] = await t.db.select().from(system).where(eq(system.id, onRack.id));
+    expect([sr!.locationId, sr!.areaId]).toEqual([r2, null]);
+  });
+});
+
 describe("an area scope that can't stay", () => {
   it("deleting an area keeps its lights lighting the same things, with no new period", async () => {
     const r = await room();
