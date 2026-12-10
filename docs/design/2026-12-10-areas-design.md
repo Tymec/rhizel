@@ -108,7 +108,7 @@ device **reaches** on a given day is the expansion of that scope.
 ### Costs per-place filter
 - **Deferred (not small).** A room filter on the Costs page means splitting purchases and shares by room per line,
   and an area filter needs area membership over time, which this design deliberately doesn't keep. "See in Costs"
-  stays unfiltered. If it comes back, it belongs with a membership history (above) or in MK as room-only.
+  stays unfiltered. A room and system filter (no areas) moves to MK; an area filter needs a membership history.
 
 ## Data model and migration
 
@@ -128,7 +128,7 @@ system.area_id uuid NULL;  vessel.area_id uuid NULL
   index on each area_id
 
 equipment.whole_room boolean NOT NULL DEFAULT false
-  backfill: true for every equipment row with no equipment_serves rows (they are room costs today)
+  backfill: true for fans (kind 'fan') with no equipment_serves rows; other empty ones stay unset
 
 equipment_serves.target_type: system | vessel | plant | area         -- check widened (SERVE_TARGETS)
 
@@ -146,7 +146,7 @@ light_beside(equipment_id → equipment ON DELETE CASCADE, target_type: system |
 - **Export and backup:** `areas` right after `rooms` in `EXPORT_TABLES` (systems and vessels point at it),
   `light_beside` after `equipment_serves`; both flow into `backup/data.ts`. Restore test covers both. **Restoring an
   older backup** (no `whole_room` column) applies the same backfill after the equipment tables load, so a room fan
-  stays a room fan.
+  stays a room fan. Other kinds with nothing ticked are left for the grower to set.
 - Shared types: `AreaView { id, location_id, name, kind, sort, systems, vessels, plants }` (counts);
   `SystemView`, `VesselView` and `PlantPlacement` gain `area_id` and `area_name`; `EquipmentView` gains
   `whole_room`, `serves` with `type: "area"`, `beside: {type, id}[]` and `reaches` (below).
