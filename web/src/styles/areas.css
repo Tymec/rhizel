@@ -1,0 +1,70 @@
+/* Areas: shelves, windowsills and the other named spots of a room. */
+.area-kind {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+  display: grid;
+  gap: 6px;
+}
+.area-kind > legend {
+  padding: 0;
+  margin-bottom: 6px;
+  font-weight: 700;
+  font-size: var(--fs-sm);
+  color: var(--muted);
+}
+.area-kind-tiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+@media (min-width: 520px) {
+  .area-kind-tiles {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+.area-kind-tile {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 4px;
+  min-height: 56px;
+  padding: 8px 4px;
+  border: 1px solid var(--edge);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  color: var(--muted);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  cursor: pointer;
+}
+.area-kind-tile > input {
+  position: absolute;
+  opacity: 0;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  margin: 0;
+  cursor: pointer;
+}
+.area-kind-tile:has(> input:checked) {
+  background: var(--soft);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.area-kind-tile:has(> input:focus-visible) {
+  box-shadow: var(--focus-ring);
+}
+.area-delete-wrap {
+  padding-top: 4px;
+}
+.area-delete-wrap > .button-danger {
+  width: auto;
+  min-height: 40px;
+  padding: 0 16px;
+  font-size: var(--fs-md);
+  border-radius: var(--r-md);
+}

@@ -1,3 +1,5 @@
+import type { AreaView } from "@rhizel/shared";
+
 export const ROOM = {
   id: "11111111-1111-4111-8111-111111111111",
   name: "Spare room",
@@ -221,7 +223,7 @@ export const equipment = (over: Record<string, unknown> = {}) => ({
 export const AREA_ID = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
 export const AREA2_ID = "dddddddd-dddd-4ddd-8ddd-ddddddddddd2";
 /** An area as `GET /api/areas` returns it. */
-export const area = (over: Record<string, unknown> = {}) => ({
+export const area = (over: Partial<AreaView> = {}): AreaView => ({
   id: AREA_ID,
   location_id: ROOM.id,
   name: "Grow shelf",
