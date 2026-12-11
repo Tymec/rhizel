@@ -9,7 +9,7 @@ import {
   type GalleryQuery,
   todayIn,
 } from "@rhizel/shared";
-import { and, count, desc, eq, inArray, max, type SQL, sql } from "drizzle-orm";
+import { and, count, desc, eq, inArray, max, or, type SQL, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import type { Config } from "../config.js";
 import type { Executor } from "../db/client.js";
@@ -91,6 +91,22 @@ const NO_SUCH: Record<GalleryKind, string> = {
   vessel: "No such vessel",
 };
 
+/** The photos of one kind, as plain column comparisons (so the owner index can be used). */
+const ofKind = (kind: GalleryKind): SQL =>
+  (kind === "plant"
+    ? inArray(photo.ownerType, ["plant", "journal", "health_issue"])
+    : eq(photo.ownerType, kind)) as SQL;
+
+/** The photos of one thing: its own, and for a plant also those of its notes and health issues. */
+const ofThing = ({ type, id }: Ref): SQL =>
+  (type === "plant"
+    ? or(
+        and(eq(photo.ownerType, "plant"), eq(photo.ownerId, id)),
+        and(eq(photo.ownerType, "journal"), eq(je.plantId, id)),
+        and(eq(photo.ownerType, "health_issue"), eq(hi.plantId, id)),
+      )
+    : and(eq(photo.ownerType, type), eq(photo.ownerId, id))) as SQL;
+
 /** The filter as a condition, and the thing it names (looked up: a missing one is a 404). */
 async function filterOf(db: Executor, q: GalleryQuery): Promise<{ where: SQL; owner: GalleryOwnerRef | null }> {
   const things = GALLERY_KINDS.flatMap((type) => (q[type] ? [{ type, id: q[type] }] : []));
@@ -100,11 +116,11 @@ async function filterOf(db: Executor, q: GalleryQuery): Promise<{ where: SQL; ow
     const info = (await ownerInfo(db, [thing])).get(key(thing));
     if (!info) throw new NotFoundError(NO_SUCH[thing.type]);
     return {
-      where: sql`${gType} = ${thing.type} and ${gId} = ${thing.id}`,
+      where: ofThing(thing),
       owner: { ...thing, name: info.name },
     };
   }
-  return { where: q.kind ? sql`${gType} = ${q.kind}` : sql`true`, owner: null };
+  return { where: q.kind ? ofKind(q.kind) : sql`true`, owner: null };
 }
 
 /** Newest first, one filter at most; `next` is the cursor for the page after this one. */
