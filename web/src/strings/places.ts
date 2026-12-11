@@ -33,8 +33,13 @@ export const places = {
     summary: (rooms: number, systems: number, vessels: number, plants: number) =>
       [count(rooms, "room"), count(systems, "system"), count(vessels, "vessel"), count(plants, "plant")].join(" · "),
     summaryShort: (rooms: number, plants: number) => `${count(rooms, "room")} · ${count(plants, "plant")}`,
-    roomMeta: (systems: number, vessels: number, plants: number) =>
-      [systems && count(systems, "system"), vessels && count(vessels, "vessel"), plants && count(plants, "plant")]
+    roomMeta: (systems: number, vessels: number, plants: number, areas = 0) =>
+      [
+        areas && count(areas, "area"),
+        systems && count(systems, "system"),
+        vessels && count(vessels, "vessel"),
+        plants && count(plants, "plant"),
+      ]
         .filter(Boolean)
         .join(" · ") || "Empty",
     emptyRoom: "Nothing here yet. Add a system (tote, tower, pot) or a propagation vessel.",
