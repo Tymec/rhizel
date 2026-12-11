@@ -396,6 +396,11 @@ export function entryRef(e: TimelineEvent): EntryRef | null {
   return null;
 }
 
+/** Everything a photo shows up in. */
+function invalidatePhotoViews(qc: QueryClient) {
+  for (const k of ["plants", "systems", "vessels", "batches", "gallery"]) void qc.invalidateQueries({ queryKey: [k] });
+}
+
 export function useUploadPhoto() {
   const qc = useQueryClient();
   return useMutation({
@@ -422,7 +427,7 @@ export function useUploadPhoto() {
       );
     },
     onSettled: () => {
-      for (const k of ["plants", "systems", "vessels"]) void qc.invalidateQueries({ queryKey: [k] });
+      invalidatePhotoViews(qc);
     },
   });
 }
@@ -434,7 +439,7 @@ export function usePatchPhoto() {
     mutationFn: ({ id, caption }: { id: string; caption: string | null }) =>
       apiFetch<void>(`/api/photos/${id}`, { method: "PATCH", json: { caption } }),
     onSettled: () => {
-      for (const k of ["plants", "systems", "vessels"]) void qc.invalidateQueries({ queryKey: [k] });
+      invalidatePhotoViews(qc);
     },
   });
 }
@@ -445,7 +450,7 @@ export function useDeletePhoto() {
   return useMutation({
     mutationFn: (id: string) => apiFetch<void>(`/api/photos/${id}`, { method: "DELETE" }),
     onSettled: () => {
-      for (const k of ["plants", "systems", "vessels"]) void qc.invalidateQueries({ queryKey: [k] });
+      invalidatePhotoViews(qc);
     },
   });
 }
