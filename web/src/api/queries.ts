@@ -147,6 +147,7 @@ function useSystemMutation<A>(fn: (arg: A) => Promise<SystemView>, { uses = fals
     onSuccess: (view) => {
       qc.setQueryData(keys.system(view.id), view);
       void qc.invalidateQueries({ queryKey: ["systems", "list"] });
+      void qc.invalidateQueries({ queryKey: ["gallery"] }); // a rename shows under its photos
       if (uses) invalidateUses(qc);
     },
   });
@@ -196,7 +197,8 @@ export function invalidateUses(qc: ReturnType<typeof useQueryClient>) {
 
 /** After anything that moves plants: lists of plants, vessels (counts) and systems change, and where the money lands. */
 export function invalidatePlaces(qc: ReturnType<typeof useQueryClient>) {
-  for (const k of ["plants", "vessels", "systems", "costs"]) void qc.invalidateQueries({ queryKey: [k] });
+  // The Gallery shows each photo under its owner's name, and a plant put back in its batch takes its photos along.
+  for (const k of ["plants", "vessels", "systems", "costs", "gallery"]) void qc.invalidateQueries({ queryKey: [k] });
 }
 
 export function useCreatePlant() {

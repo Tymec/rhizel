@@ -33,11 +33,15 @@ const pk = {
   issues: (id: string) => [...keys.plant(id), "issues"] as const,
 };
 const base = (id: string) => `/api/plants/${id}`;
-/** Everything under ["plants", "one", id] plus the lists, and the money (a harvest, a move or an end changes it). */
+/**
+ * Everything under ["plants", "one", id] plus the lists, the money (a harvest, a move or an end changes it) and the
+ * Gallery (it names each photo's plant, so a rename shows there).
+ */
 const refresh = (qc: QueryClient, id: string) => {
   void qc.invalidateQueries({ queryKey: keys.plant(id) });
   void qc.invalidateQueries({ queryKey: ["plants", "list"] });
   void qc.invalidateQueries({ queryKey: ["costs"] });
+  void qc.invalidateQueries({ queryKey: ["gallery"] });
 };
 
 export const usePlant = (id: string) =>
