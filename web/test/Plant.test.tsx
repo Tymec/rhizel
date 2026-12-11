@@ -5,7 +5,7 @@ import { shortDay } from "../src/components/care/careWords";
 import { History } from "../src/pages/History";
 import { Plant } from "../src/pages/Plant";
 import { strings } from "../src/strings";
-import { plant, ROOM, SYS_ID, species, system, VESSEL_ID, vessel } from "./fixtures";
+import { AREA_ID, affects, area, plant, ROOM, SYS_ID, species, system, VESSEL_ID, vessel } from "./fixtures";
 import { setMedia, setWide } from "./media";
 import { httpError, mockApi, renderAt } from "./render";
 
@@ -41,6 +41,8 @@ function api(extra: Record<string, unknown> = {}, p = P) {
     [`GET /api/systems/${SYS_ID}`]: system(),
     "GET /api/systems": [system()],
     "GET /api/locations": [ROOM],
+    "GET /api/areas": [],
+    "GET /api/affects": [],
     "GET /api/vessels": [vessel()],
     "GET /api/plants": [p],
     [`GET /api/plants/${pid}/timeline`]: [1, 2, 3, 4, 5, 6, 7].map(journal).reverse(),
@@ -600,5 +602,95 @@ describe("Plant money card", () => {
     await waitFor(() => expect(calls.some((c) => c.path === "/api/costs/scope")).toBe(true));
     await new Promise((r) => setTimeout(r, 30));
     expect(document.querySelector("[data-money]")).toBeNull();
+  });
+});
+
+describe("Plant page: where it sits and what affects it", () => {
+  const jar = plant({
+    placement: {
+      type: "vessel",
+      vessel_id: VESSEL_ID,
+      vessel_name: "Cuttings jar",
+      location_id: ROOM.id,
+      area_id: AREA_ID,
+      area_name: "Grow shelf",
+      since: "2026-09-01T00:00:00Z",
+    },
+  });
+  const inJar = (extra: Record<string, unknown> = {}, p = jar) =>
+    api(
+      {
+        [`GET /api/vessels/${VESSEL_ID}`]: vessel({
+          name: "Cuttings jar",
+          kind: "jar",
+          area_id: AREA_ID,
+          area_name: "Grow shelf",
+        }),
+        "GET /api/areas": [area()],
+        ...extra,
+      },
+      p,
+    );
+
+  it("a plant in a vessel gets a Where it sits row with the room and area, and Move opens the move sheet", async () => {
+    const user = userEvent.setup();
+    inJar();
+    open();
+    const card = await screen.findByRole("region", { name: strings.plant.whereItSits });
+    const row = await within(card).findByRole("link", { name: /Cuttings jar/ });
+    expect(row).toHaveAttribute("href", `/vessels/${VESSEL_ID}`);
+    expect(row).toHaveTextContent(`Jar · ${ROOM.name} · Grow shelf`);
+    await user.click(within(card).getByRole("button", { name: strings.plant.tiles.move }));
+    expect(await screen.findByRole("dialog")).toBeInTheDocument();
+  });
+
+  it("lists what reaches the plant, with a Beside badge for a light it sits beside", async () => {
+    const calls = inJar({ "GET /api/affects": [affects({ position: "beside" })] });
+    open();
+    const card = await screen.findByRole("region", { name: strings.gear.affects.title });
+    expect(within(card).getByText("LED panel")).toBeInTheDocument();
+    expect(within(card).getByText("Light · 45 W · Grow shelf")).toBeInTheDocument();
+    expect(within(card).getByText(strings.gear.affects.beside)).toBeInTheDocument();
+    expect(within(card).queryByRole("button", { name: strings.gear.equipment.add })).toBeNull();
+    expect(calls.some((c) => c.path === "/api/affects")).toBe(true);
+    const url = vi
+      .mocked(fetch)
+      .mock.calls.map(([u]) => new URL(String(u), "http://localhost"))
+      .find((u) => u.pathname === "/api/affects")!;
+    expect(url.searchParams.get("type")).toBe("plant");
+    expect(url.searchParams.get("id")).toBe(pid);
+  });
+
+  it("shows no card when nothing reaches the plant", async () => {
+    inJar({ "GET /api/affects": [] });
+    open();
+    await screen.findByRole("region", { name: strings.plant.whereItSits });
+    await waitFor(() => expect(screen.queryByRole("region", { name: strings.gear.affects.title })).toBeNull());
+  });
+
+  it("an ended plant asks for no affects and shows no card or Where it sits row", async () => {
+    const ended = plant({ status: "dead", ended_at: "2026-11-01T00:00:00Z", placement: null });
+    const calls = inJar({}, ended);
+    open();
+    await screen.findByRole("button", { name: /Note/ });
+    expect(calls.some((c) => c.path === "/api/affects")).toBe(false);
+    expect(screen.queryByRole("region", { name: strings.gear.affects.title })).toBeNull();
+    expect(screen.queryByRole("region", { name: strings.plant.whereItSits })).toBeNull();
+  });
+
+  it("a grid-site plant keeps the lid map and gets no extra row", async () => {
+    api();
+    open();
+    expect(await screen.findByText(strings.plant.whereItSits)).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /DWC tote A · / })).toBeNull();
+    expect(screen.queryByRole("region", { name: strings.plant.whereItSits })).toBeNull();
+  });
+
+  it("on the phone What affects it follows Where it sits", async () => {
+    inJar({ "GET /api/affects": [affects()] });
+    open();
+    const where = await screen.findByRole("region", { name: strings.plant.whereItSits });
+    const card = await screen.findByRole("region", { name: strings.gear.affects.title });
+    expect(where.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 });

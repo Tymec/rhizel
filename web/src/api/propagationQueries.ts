@@ -17,11 +17,11 @@ const bk = {
   one: (id: string) => ["batches", "one", id] as const,
 };
 
-export const useVessel = (id: string) =>
+export const useVessel = (id: string, enabled = true) =>
   useQuery({
     queryKey: ["vessels", "one", id],
     queryFn: () => apiFetch<VesselView>(`/api/vessels/${id}`),
-    enabled: id !== "",
+    enabled: enabled && id !== "",
   });
 export const useBatches = (q: { vessel_id?: string; status?: "active" | "done" } = {}) =>
   useQuery({ queryKey: bk.list(q), queryFn: () => apiFetch<BatchView[]>(`/api/seed-batches${qs(q)}`) });

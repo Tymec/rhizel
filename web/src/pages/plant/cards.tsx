@@ -9,18 +9,22 @@ import {
 } from "@rhizel/shared";
 import { useState } from "react";
 import { Link } from "react-router";
+import { useAreas } from "../../api/areaQueries";
 import { type Scope, useCareStatus } from "../../api/careQueries";
 import { type useHealthIssues, useResolveIssue } from "../../api/plantQueries";
-import { type SpeciesView, usePlants, useSpeciesIcons, useSystem } from "../../api/queries";
+import { useVessel } from "../../api/propagationQueries";
+import { type SpeciesView, useLocations, usePlants, useSpeciesIcons, useSystem } from "../../api/queries";
 import { useSingleFlight } from "../../api/singleFlight";
+import { AreaKindIcon } from "../../components/areas/AreaKindIcon";
 import { CARE_ICON, careSub, kindLabel, useToday } from "../../components/care/careWords";
 import { ReadingsCard } from "../../components/care/ReadingsCard";
 import { Icon } from "../../components/icons";
-import { Row } from "../../components/kit";
+import { Card, Row } from "../../components/kit";
 import { LidMap, occupantsBySite } from "../../components/LidMap";
 import { TIMELINE_FILTERS, type TimelineFilter, TimelineList } from "../../components/Timeline";
 import { useToast } from "../../components/Toast";
 import { strings } from "../../strings";
+import { VESSEL_ICON } from "../Propagation";
 
 export function OpenIssue({
   plantId,
@@ -64,6 +68,58 @@ export function OpenIssue({
         )}
       </div>
     </div>
+  );
+}
+
+/**
+ * Where a plant sits when there is no lid map to show: in a vessel, or in a system that isn't a grid. One row to
+ * that place, with the area it stands in (its kind icon, or the place's own when it has none), and Move.
+ */
+export function WherePlace({ p, onMove }: { p: PlantView; onMove: () => void }) {
+  const pl = p.placement;
+  const vesselId = pl?.type === "vessel" ? pl.vessel_id : "";
+  const systemId = pl?.type === "site" ? pl.system_id : "";
+  const vessel = useVessel(vesselId, pl?.type === "vessel");
+  const system = useSystem(systemId, pl?.type === "site");
+  const areas = useAreas(pl?.location_id, Boolean(pl?.area_id));
+  const rooms = useLocations();
+  if (!pl) return null;
+  if (pl.type === "site" && (!system.data || system.data.layout.type === "grid")) return null;
+  const kind = pl.area_id ? areas.data?.find((a) => a.id === pl.area_id)?.kind : undefined;
+  const lead = kind ? (
+    <AreaKindIcon kind={kind} size={20} />
+  ) : pl.area_id ? undefined : pl.type === "vessel" ? (
+    <Icon name={vessel.data ? VESSEL_ICON[vessel.data.kind] : "propagate"} size={20} />
+  ) : (
+    <Icon name={system.data?.type === "soil_pot" ? "pot" : "trays"} size={20} />
+  );
+  const what =
+    pl.type === "vessel"
+      ? vessel.data
+        ? strings.propagation.kinds[vessel.data.kind]
+        : null
+      : system.data
+        ? strings.systemTypes[system.data.type]
+        : null;
+  const sub = [what, rooms.data?.find((r) => r.id === pl.location_id)?.name, pl.area_name].filter(Boolean).join(" · ");
+  return (
+    <section className="stack-tight" aria-label={strings.plant.whereItSits}>
+      <div className="section-h">
+        <h2>{strings.plant.whereItSits}</h2>
+        <button type="button" className="link-button" onClick={onMove}>
+          {strings.plant.tiles.move}
+        </button>
+      </div>
+      <Card>
+        <Row
+          to={pl.type === "vessel" ? `/vessels/${pl.vessel_id}` : `/systems/${pl.system_id}`}
+          lead={lead}
+          title={pl.type === "vessel" ? pl.vessel_name : pl.system_name}
+          sub={sub}
+          chevron
+        />
+      </Card>
+    </section>
   );
 }
 

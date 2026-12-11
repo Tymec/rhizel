@@ -7,10 +7,11 @@ export const areaKeys = {
 };
 
 /** A room's areas, or every area with no room given. */
-export function useAreas(locationId?: string) {
+export function useAreas(locationId?: string, enabled = true) {
   return useQuery({
     queryKey: areaKeys.list(locationId),
     queryFn: () => apiFetch<AreaView[]>(`/api/areas${qs({ location_id: locationId })}`),
+    enabled,
   });
 }
 
