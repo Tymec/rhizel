@@ -1,6 +1,9 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { PACKET_COUNT_KINDS, PacketInputSchema, PacketPatchSchema, todayIn } from "@rhizel/shared";
+import { and, count, desc, eq } from "drizzle-orm";
 import { z } from "zod";
+import { photo } from "../../db/schema.js";
+import { getBatchView } from "../../propagation/batches.js";
 import {
   createPacket,
   getPacketView,
@@ -56,6 +59,42 @@ export function registerPacketTools(server: McpServer, { db, config }: McpDeps):
       run(async () => {
         const tz = await timezoneFor(db, config);
         return getPacketView(db, packet_id, todayIn(tz), tz);
+      }),
+  );
+
+  server.registerTool(
+    "get_batch",
+    {
+      title: "Get seed batch",
+      description:
+        "One seed batch: species, cultivar, vessel, sown date and count, its counts over time, graduated, remaining, germination rate, and its photos (newest 20 with captions; moved_from names the plant a photo came back from). list_photos with batch_id has the rest.",
+      inputSchema: { batch_id: z.uuid() },
+      annotations: READ,
+    },
+    ({ batch_id }) =>
+      run(async () => {
+        const tz = await timezoneFor(db, config);
+        const batch = await getBatchView(db, batch_id, tz);
+        const here = and(eq(photo.ownerType, "batch"), eq(photo.ownerId, batch_id));
+        const [{ n } = { n: 0 }] = await db.select({ n: count() }).from(photo).where(here);
+        const newest = await db
+          .select()
+          .from(photo)
+          .where(here)
+          .orderBy(desc(photo.takenAt), desc(photo.createdAt))
+          .limit(20);
+        return {
+          batch,
+          photos: {
+            total: n,
+            newest: newest.map((p) => ({
+              id: p.id,
+              taken_at: p.takenAt.toISOString(),
+              caption: p.caption,
+              moved_from: p.movedFrom,
+            })),
+          },
+        };
       }),
   );
 
