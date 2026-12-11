@@ -262,6 +262,10 @@
 .safety-btn-danger-solid.safety-btn-sm {
   font-size: var(--fs-sm);
 }
+/* The emergency banner's Silence buzzer keeps its full text size, so the urgent action stays the prominent one. */
+.safety-banner-acts .safety-btn-danger-solid.safety-btn-sm {
+  font-size: inherit;
+}
 /* A rack's row buttons share one width, so they line up down the card whatever they say. */
 .safety-rack-card .safety-row .safety-btn-sm {
   min-width: 112px;
