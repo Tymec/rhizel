@@ -95,7 +95,7 @@ export function Gallery() {
             style={{ "--i": i } as CSSProperties}
             aria-label={label}
           >
-            <h2 className="step-h">{T.month(label, counts[m.ym] ?? m.photos.length)}</h2>
+            <h2 className="step-h tabular">{T.month(label, counts[m.ym] ?? m.photos.length)}</h2>
             <div className="gallery-grid">
               {m.photos.map((p) => (
                 <button

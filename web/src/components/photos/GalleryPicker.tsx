@@ -98,7 +98,7 @@ export function GalleryPicker({
 
   return (
     <Sheet open={open} title={T.pickTitle} closeLabel={strings.actions.close} onClose={onClose}>
-      <div className="stack">
+      <div className="stack gallery-picker">
         <Segmented
           label={T.pickTitle}
           value={segment}

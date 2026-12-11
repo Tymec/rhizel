@@ -140,3 +140,10 @@
   object-fit: cover;
   flex: none;
 }
+/* Five segments need more than a phone sheet is wide at the usual padding: let the stack shrink, tighten the buttons. */
+.gallery-picker {
+  min-width: 0;
+}
+.gallery-picker .segmented button {
+  padding: 0 4px;
+}
