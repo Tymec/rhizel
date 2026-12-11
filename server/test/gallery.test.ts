@@ -250,3 +250,71 @@ describe("GET /api/gallery/owners", () => {
     }
   });
 });
+
+describe("photos whose owner is gone", () => {
+  // Nothing ties a batch, system or vessel photo to a row (plants and notes are guarded), so one can be left behind.
+  const lost = "00000000-0000-4000-8000-0000000000aa";
+
+  it("still lists in the Gallery and the picker, with an empty name and not active", async () => {
+    const id = await addPhoto("batch", lost, "2026-12-12T10:00:00Z");
+    const page = await gallery();
+    expect(page.photos.find((p: { id: string }) => p.id === id)).toMatchObject({
+      owner: { type: "batch", id: lost, name: "" },
+    });
+    const kind = await gallery("kind=batch");
+    expect(kind.photos.map((p: { id: string }) => p.id)).toContain(id);
+    const owners = (await api("GET", "/api/gallery/owners")).json();
+    expect(owners.owners.find((o: { id: string }) => o.id === lost)).toMatchObject({
+      type: "batch",
+      name: "",
+      count: 1,
+      active: false,
+    });
+    // As a filter it is a thing that isn't there.
+    await gallery(`batch=${lost}`, 404);
+  });
+});
+
+describe("whole-month counts across a DST change and a new year", () => {
+  const setZone = (timezone: string) => ok("PATCH", "/api/settings", { timezone });
+  afterAll(() => setZone("Europe/Warsaw"));
+
+  it("keeps the months right around Warsaw's clock changes", async () => {
+    await setZone("Europe/Warsaw");
+    const v = (await vessel(await room(), { name: "DST" })).id;
+    // Winter time is UTC+1, summer time UTC+2 (changes on 29 March and 25 October 2026).
+    await addPhoto("vessel", v, "2026-02-28T23:30:00Z"); // 00:30 on 1 Mar
+    await addPhoto("vessel", v, "2026-03-29T00:30:00Z"); // 01:30 on 29 Mar, just before the change
+    await addPhoto("vessel", v, "2026-03-31T21:30:00Z"); // 23:30 on 31 Mar (summer time)
+    await addPhoto("vessel", v, "2026-03-31T22:30:00Z"); // 00:30 on 1 Apr
+    await addPhoto("vessel", v, "2026-10-31T22:30:00Z"); // 23:30 on 31 Oct (winter time again)
+    await addPhoto("vessel", v, "2026-10-31T23:30:00Z"); // 00:30 on 1 Nov
+    await addPhoto("vessel", v, "2026-12-31T22:30:00Z"); // 23:30 on 31 Dec
+    await addPhoto("vessel", v, "2026-12-31T23:30:00Z"); // 00:30 on 1 Jan 2027
+    const all = await gallery(`vessel=${v}`);
+    expect(all.months).toEqual({
+      "2027-01": 1,
+      "2026-12": 1,
+      "2026-11": 1,
+      "2026-10": 1,
+      "2026-04": 1,
+      "2026-03": 3,
+    });
+    // A page of two sees only the months it touches, with their whole counts.
+    const newest = await gallery(`vessel=${v}&limit=2`);
+    expect(newest.months).toEqual({ "2027-01": 1, "2026-12": 1 });
+    const march = await gallery(`vessel=${v}&limit=8`);
+    expect(march.months["2026-03"]).toBe(3);
+  });
+
+  it("counts December and January apart in a zone behind UTC", async () => {
+    await setZone("America/New_York");
+    const v = (await vessel(await room(), { name: "New year" })).id;
+    await addPhoto("vessel", v, "2027-01-01T04:30:00Z"); // 23:30 on 31 Dec
+    await addPhoto("vessel", v, "2027-01-01T05:30:00Z"); // 00:30 on 1 Jan
+    await addPhoto("vessel", v, "2027-01-15T12:00:00Z");
+    const all = await gallery(`vessel=${v}`);
+    expect(all.months).toEqual({ "2027-01": 2, "2026-12": 1 });
+    expect((await gallery(`vessel=${v}&limit=1`)).months).toEqual({ "2027-01": 2 });
+  });
+});

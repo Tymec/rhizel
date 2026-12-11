@@ -136,6 +136,16 @@ describe("assistant photo reads", () => {
     expect(second.next).toBeNull();
   });
 
+  it("list_photos lists a photo whose batch is gone, with an empty owner name", async () => {
+    const lost = "00000000-0000-4000-8000-0000000000bb";
+    await addPhoto("batch", lost, new Date(Date.UTC(2026, 11, 20, 10)), "Orphan");
+    const out = await okCall("list_photos", { kind: "batch", limit: 100 });
+    expect(out.photos.find((p: { caption: string | null }) => p.caption === "Orphan")).toMatchObject({
+      owner: { type: "batch", id: lost, name: "" },
+    });
+    expect(await call("list_photos", { batch_id: lost })).toMatchObject({ isError: true, text: "No such seed batch" });
+  });
+
   it("list_photos refuses two filters", async () => {
     const r = await call("list_photos", { kind: "plant", batch_id: batch });
     expect(r).toMatchObject({ isError: true, text: "Pick one filter" });
