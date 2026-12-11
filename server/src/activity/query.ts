@@ -9,8 +9,8 @@ import type {
 import { and, count, desc, eq, inArray, type SQL, sql } from "drizzle-orm";
 import type { Config } from "../config.js";
 import { type Executor, isUuid } from "../db/client.js";
+import { decodeCursor, encodeCursor } from "../db/cursor.js";
 import { activity, location, plant, seedBatch, species, system, vessel } from "../db/schema.js";
-import { HttpError } from "../errors.js";
 import { timezoneFor } from "../settings/service.js";
 
 type Row = typeof activity.$inferSelect;
@@ -28,21 +28,6 @@ const toEntry = (r: Row): ActivityEntry => ({
   group_id: r.groupId,
 });
 
-/** A timestamptz as Postgres prints it: "2026-11-20 10:00:00.123456+00". */
-const PG_TIME = /^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}(\.\d{1,6})?([+-]\d{2}(:?\d{2})?|Z)$/;
-
-/** The cursor keeps Postgres' microseconds: a JS Date would round them and skip or repeat rows. */
-const encode = (time: string, id: string) => Buffer.from(JSON.stringify([time, id])).toString("base64url");
-function decode(cursor: string): [string, string] {
-  try {
-    const v = JSON.parse(Buffer.from(cursor, "base64url").toString());
-    const ok =
-      Array.isArray(v) && typeof v[0] === "string" && PG_TIME.test(v[0]) && typeof v[1] === "string" && isUuid(v[1]);
-    if (ok) return [v[0], v[1]];
-  } catch {}
-  throw new HttpError(400, "invalid_input", "Bad page cursor");
-}
-
 /** Newest first, filtered; `next` is the cursor for the page after this one. */
 export async function listActivity(db: Executor, config: Config, q: ActivityQuery): Promise<ActivityPage> {
   const where: SQL[] = [];
@@ -56,7 +41,7 @@ export async function listActivity(db: Executor, config: Config, q: ActivityQuer
     where.push(sql`${activity.time} < ((${q.until}::date + 1)::timestamp at time zone ${tz})`);
   }
   if (q.before) {
-    const [time, id] = decode(q.before);
+    const [time, id] = decodeCursor(q.before);
     where.push(sql`(${activity.time}, ${activity.id}) < (${time}::timestamptz, ${id}::uuid)`);
   }
   const rows = await db
@@ -87,7 +72,7 @@ export async function listActivity(db: Executor, config: Config, q: ActivityQuer
       db,
       page.map((r) => toEntry(r.row)),
     ),
-    next: rows.length > q.limit && last ? encode(last.cursor, last.row.id) : null,
+    next: rows.length > q.limit && last ? encodeCursor(last.cursor, last.row.id) : null,
     groups,
   };
 }

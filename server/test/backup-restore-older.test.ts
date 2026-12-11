@@ -142,8 +142,8 @@ describe("restoring an older backup", () => {
   });
 });
 
-describe("restoring a backup from before areas (migration 0025)", () => {
-  it("the replayed 0026 makes its room fan a whole-room fan and leaves other empty equipment unset", async () => {
+describe("restoring a backup from before areas (migration 0026)", () => {
+  it("the replayed 0027 makes its room fan a whole-room fan and leaves other empty equipment unset", async () => {
     const t = await makeTestApp({ species: true });
     try {
       const ht = careApi(() => t);
@@ -175,7 +175,7 @@ describe("restoring a backup from before areas (migration 0025)", () => {
         format: 1,
         version: "0.5.0",
         commit: null,
-        migration: 25,
+        migration: 26,
         created_at: "2026-12-05T10:00:00.000Z",
         counts: { rooms: 1, equipment: 2, photo_files: 0 },
         missing_photos: [],

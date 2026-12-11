@@ -82,9 +82,9 @@ const newPlant = async () =>
     .id as string;
 
 describe("add_photo", () => {
-  it("is listed, and photos can't be changed or deleted through the assistant", async () => {
+  it("is listed with list_photos, and photos can't be changed or deleted through the assistant", async () => {
     const names = (await c.listTools()).tools.map((x) => x.name);
-    expect(names.filter((n) => /photo/.test(n))).toEqual(["add_photo"]);
+    expect(names.filter((n) => /photo/.test(n)).sort()).toEqual(["add_photo", "list_photos"]);
   });
 
   it("gives a one-time link; curl stores the full photo without GPS or EXIF, as the assistant", async () => {

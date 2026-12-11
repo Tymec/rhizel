@@ -12,8 +12,8 @@ beforeAll(async () => {
 });
 afterAll(() => t?.close());
 
-/** The backfill at the end of 0026: fans with nothing picked become whole-room fans. */
-const backfill = readFileSync(new URL("../drizzle/0026_areas.sql", import.meta.url), "utf8")
+/** The backfill at the end of 0027: fans with nothing picked become whole-room fans. */
+const backfill = readFileSync(new URL("../drizzle/0027_areas.sql", import.meta.url), "utf8")
   .split("--> statement-breakpoint")
   .map((s) => s.trim())
   .filter((s) => s.includes('UPDATE "equipment"'));
@@ -29,7 +29,7 @@ async function pgCode(p: Promise<unknown>): Promise<string | undefined> {
   return undefined;
 }
 
-describe("0026 whole-room backfill", () => {
+describe("0027 whole-room backfill", () => {
   it("flips only fans with nothing picked, retired ones too, and leaves periods alone", async () => {
     expect(backfill).toHaveLength(1);
     const r = await room();

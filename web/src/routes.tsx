@@ -22,6 +22,7 @@ import { Alerts } from "./pages/Alerts";
 import { Batch } from "./pages/Batch";
 import { BulkAdd } from "./pages/BulkAdd";
 import { Costs } from "./pages/Costs";
+import { Gallery } from "./pages/Gallery";
 import { Graduate } from "./pages/Graduate";
 import { History } from "./pages/History";
 import { Login } from "./pages/Login";
@@ -55,6 +56,7 @@ const TAB_ROOTS = new Set([
   "/activity",
   "/safety",
   "/alerts",
+  "/gallery",
 ]);
 const SETTINGS_TABS = new Set([
   "/settings/general",
@@ -226,6 +228,7 @@ export const router = createBrowserRouter([
       { path: "/products/:id", element: <Product /> },
       { path: "/costs", element: <Costs /> },
       { path: "/settings/money", element: <Settings section="money" /> },
+      { path: "/gallery", element: <Gallery /> },
       { path: "*", element: <NotFound /> },
     ],
   },

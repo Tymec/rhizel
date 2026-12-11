@@ -37,6 +37,8 @@ describe("Settings", () => {
     renderAt(<Settings />, { path: "/settings", url: "/settings" });
     const nav = screen.getByRole("navigation", { name: strings.pages.settings });
     expect(within(nav).getByRole("link", { name: /General/ })).toHaveAttribute("href", "/settings/general");
+    const gallery = screen.getByRole("navigation", { name: strings.gallery.title });
+    expect(within(gallery).getByRole("link", { name: /Every photo in one place/ })).toHaveAttribute("href", "/gallery");
     expect(within(nav).getByRole("link", { name: /Notifications/ })).toHaveAttribute("href", "/settings/notifications");
     expect(within(nav).getByRole("link", { name: /Species/ })).toHaveAttribute("href", "/settings/species");
     expect(screen.queryByLabelText(strings.settings.timezone)).toBeNull();

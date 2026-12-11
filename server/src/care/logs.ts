@@ -130,12 +130,40 @@ export async function plantHome(tx: Executor, plantId: string): Promise<ScopeRef
       : null;
 }
 
-/** Reservoir kinds logged on a plant act on the shared reservoir: they go to the plant's system (design §5.3). */
+/** Pot care that belongs to the pot, not to a plant: with one plant in it, a log on that plant counts for the pot. */
+const POT_KINDS: readonly CareKind[] = ["water", "rotate"];
+
+/**
+ * Reservoir kinds logged on a plant act on the shared reservoir: they go to the plant's system (design §5.3).
+ * Pot kinds (water, turn) do too when the plant is alone in its system, the system has that reminder and the
+ * plant has none of its own, so a watering logged on the plant (the API, an assistant) resets the pot's reminder
+ * like the pot's tile in the app does. With several plants the pot is shared and nothing is guessed.
+ */
 export async function resolveScope(tx: Executor, type: CareScope, id: string, kind: CareKind): Promise<ScopeRef> {
   await assertScope(tx, type, id);
-  if (type !== "plant" || !RESERVOIR_KINDS.includes(kind)) return { type, id };
+  if (type !== "plant") return { type, id };
+  const reservoir = RESERVOIR_KINDS.includes(kind);
+  if (!reservoir && !POT_KINDS.includes(kind)) return { type, id };
   const home = await plantHome(tx, id);
-  return home?.type === "system" ? home : { type, id };
+  if (home?.type !== "system") return { type, id };
+  if (reservoir) return home;
+  const ruleOf = (s: ScopeRef) =>
+    tx
+      .select({ id: careRule.id })
+      .from(careRule)
+      .where(and(eq(careRule.scopeType, s.type), eq(careRule.scopeId, s.id), eq(careRule.kind, kind)))
+      .limit(1);
+  const [own] = await ruleOf({ type, id });
+  const [shared] = await ruleOf(home);
+  if (own || !shared) return { type, id };
+  const living = await tx
+    .select({ id: plant.id })
+    .from(placement)
+    .innerJoin(site, eq(site.id, placement.siteId))
+    .innerJoin(plant, eq(plant.id, placement.plantId))
+    .where(and(eq(site.systemId, home.id), isNull(placement.validTo), eq(plant.status, "alive")))
+    .limit(2);
+  return living.length === 1 ? home : { type, id };
 }
 
 /** When it happened: the given time (a queued write keeps when it was made), never later than now. */

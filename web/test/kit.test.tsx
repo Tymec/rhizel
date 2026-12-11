@@ -322,6 +322,15 @@ describe("Row", () => {
   });
 });
 
+describe("Row current", () => {
+  it("marks the row as the current one", () => {
+    render(<Row title="Habanada" current onClick={() => {}} />);
+    const btn = screen.getByRole("button", { name: "Habanada" });
+    expect(btn).toHaveAttribute("aria-current", "true");
+    expect(btn).toHaveClass("kit-row-current");
+  });
+});
+
 describe("Stacked sheets", () => {
   it("escape closes only the top sheet", async () => {
     const lower = vi.fn();

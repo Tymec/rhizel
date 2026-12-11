@@ -1,5 +1,5 @@
 {
-  "id": "28242381-47c5-4c09-8c95-83f0a5cdf370",
+  "id": "5d50fbc2-4a5d-482a-ad65-ff16881ac0e4",
   "prevId": "5884c212-5882-4858-8e50-fc2203fefcf3",
   "version": "7",
   "dialect": "postgresql",
@@ -507,130 +507,6 @@
         "alert_severity_check": {
           "name": "alert_severity_check",
           "value": "\"alert\".\"severity\" in ('warning', 'critical')"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.area": {
-      "name": "area",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "location_id": {
-          "name": "location_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "name": {
-          "name": "name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "kind": {
-          "name": "kind",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'other'"
-        },
-        "sort": {
-          "name": "sort",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "area_location_name_uq": {
-          "name": "area_location_name_uq",
-          "columns": [
-            {
-              "expression": "location_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "lower(\"name\")",
-              "asc": true,
-              "isExpression": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "area_location_sort_idx": {
-          "name": "area_location_sort_idx",
-          "columns": [
-            {
-              "expression": "location_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "sort",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "area_location_id_location_id_fk": {
-          "name": "area_location_id_location_id_fk",
-          "tableFrom": "area",
-          "tableTo": "location",
-          "columnsFrom": [
-            "location_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "area_id_location_uq": {
-          "name": "area_id_location_uq",
-          "nullsNotDistinct": false,
-          "columns": [
-            "id",
-            "location_id"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {
-        "area_kind_check": {
-          "name": "area_kind_check",
-          "value": "\"area\".\"kind\" in ('shelf', 'table', 'windowsill', 'floor', 'other')"
         }
       },
       "isRLSEnabled": false
@@ -1403,13 +1279,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "whole_room": {
-          "name": "whole_room",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -1681,7 +1550,7 @@
       "checkConstraints": {
         "equipment_serves_target_type_check": {
           "name": "equipment_serves_target_type_check",
-          "value": "\"equipment_serves\".\"target_type\" in ('system', 'vessel', 'plant', 'area')"
+          "value": "\"equipment_serves\".\"target_type\" in ('system', 'vessel', 'plant')"
         }
       },
       "isRLSEnabled": false
@@ -2227,87 +2096,6 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.light_beside": {
-      "name": "light_beside",
-      "schema": "",
-      "columns": {
-        "equipment_id": {
-          "name": "equipment_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "target_type": {
-          "name": "target_type",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "target_id": {
-          "name": "target_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {
-        "light_beside_target_idx": {
-          "name": "light_beside_target_idx",
-          "columns": [
-            {
-              "expression": "target_type",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "target_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "light_beside_equipment_id_equipment_id_fk": {
-          "name": "light_beside_equipment_id_equipment_id_fk",
-          "tableFrom": "light_beside",
-          "tableTo": "equipment",
-          "columnsFrom": [
-            "equipment_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "light_beside_equipment_id_target_type_target_id_pk": {
-          "name": "light_beside_equipment_id_target_type_target_id_pk",
-          "columns": [
-            "equipment_id",
-            "target_type",
-            "target_id"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "light_beside_target_type_check": {
-          "name": "light_beside_target_type_check",
-          "value": "\"light_beside\".\"target_type\" in ('system', 'vessel', 'plant')"
-        }
-      },
       "isRLSEnabled": false
     },
     "public.location": {
@@ -3233,6 +3021,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "moved_from": {
+          "name": "moved_from",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -3259,6 +3053,27 @@
             },
             {
               "expression": "taken_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "photo_taken_idx": {
+          "name": "photo_taken_idx",
+          "columns": [
+            {
+              "expression": "taken_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -5602,12 +5417,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "area_id": {
-          "name": "area_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
         "type": {
           "name": "type",
           "type": "text",
@@ -5671,23 +5480,7 @@
           "default": "now()"
         }
       },
-      "indexes": {
-        "system_area_idx": {
-          "name": "system_area_idx",
-          "columns": [
-            {
-              "expression": "area_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
+      "indexes": {},
       "foreignKeys": {
         "system_location_id_location_id_fk": {
           "name": "system_location_id_location_id_fk",
@@ -5711,21 +5504,6 @@
           ],
           "columnsTo": [
             "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "system_area_fk": {
-          "name": "system_area_fk",
-          "tableFrom": "system",
-          "tableTo": "area",
-          "columnsFrom": [
-            "area_id",
-            "location_id"
-          ],
-          "columnsTo": [
-            "id",
-            "location_id"
           ],
           "onDelete": "no action",
           "onUpdate": "no action"
@@ -6226,12 +6004,6 @@
           "notNull": true,
           "default": "'active'"
         },
-        "area_id": {
-          "name": "area_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -6240,23 +6012,7 @@
           "default": "now()"
         }
       },
-      "indexes": {
-        "vessel_area_idx": {
-          "name": "vessel_area_idx",
-          "columns": [
-            {
-              "expression": "area_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
+      "indexes": {},
       "foreignKeys": {
         "vessel_location_id_location_id_fk": {
           "name": "vessel_location_id_location_id_fk",
@@ -6267,21 +6023,6 @@
           ],
           "columnsTo": [
             "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "vessel_area_fk": {
-          "name": "vessel_area_fk",
-          "tableFrom": "vessel",
-          "tableTo": "area",
-          "columnsFrom": [
-            "area_id",
-            "location_id"
-          ],
-          "columnsTo": [
-            "id",
-            "location_id"
           ],
           "onDelete": "no action",
           "onUpdate": "no action"

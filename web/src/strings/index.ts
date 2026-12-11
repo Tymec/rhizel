@@ -9,6 +9,7 @@ import { common } from "./common";
 import { costs } from "./costs";
 import { data } from "./data";
 import { feedback } from "./feedback";
+import { gallery } from "./gallery";
 import { gear } from "./gear";
 import { nodes } from "./nodes";
 import { offline } from "./offline";
@@ -42,4 +43,5 @@ export const strings = {
   ...costs,
   ...sensors,
   ...safety,
+  ...gallery,
 } as const;

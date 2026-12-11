@@ -227,6 +227,18 @@ function SectionList({ current }: { current?: SettingsSection }) {
   const visible = SECTIONS.filter((x) => x.key !== "developer" || devMode || current === "developer");
   return (
     <div className="stack">
+      <nav aria-label={strings.gallery.title} className="kit-card">
+        <Link to="/gallery" className="kit-row settings-link">
+          <span className="settings-link-icon">
+            <Icon name="photo" size={20} />
+          </span>
+          <span className="kit-row-main">
+            <span className="kit-row-title ellipsis">{strings.gallery.title}</span>
+            <span className="kit-row-sub ellipsis">{strings.gallery.navSub}</span>
+          </span>
+          <Icon name="forward" size={18} />
+        </Link>
+      </nav>
       <nav aria-label={strings.pages.settings} className="kit-card">
         {visible.map(({ key, icon }) => (
           <Link

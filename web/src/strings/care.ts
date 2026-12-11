@@ -90,9 +90,6 @@ export const care = {
   scopeHistory: {
     showAll: (n: number) => `Show all ${n}`,
     showLess: "Show less",
-    photos: "Photos",
-    addPhoto: "Photo",
-    noPhotos: "No photos yet",
   },
   plantCare: { title: "Care" },
   /** Care kinds in plain words (UI design §4). */

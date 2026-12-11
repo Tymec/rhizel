@@ -29,6 +29,7 @@ export const photoView = (r: PhotoRow): Photo => ({
   owner_id: r.ownerId,
   taken_at: r.takenAt.toISOString(),
   caption: r.caption,
+  moved_from: r.movedFrom,
   width: r.width ?? 0,
   height: r.height ?? 0,
   full_url: `/api/photos/${r.id}/full`,
@@ -46,10 +47,16 @@ const OWNER_TABLES = {
   purchase: purchase,
 } as const satisfies Record<PhotoOwnerType, unknown>;
 
-export async function ownerExists(db: Executor, type: PhotoOwnerType, id: string): Promise<boolean> {
+/**
+ * Whether the owner is there. With `lock`, the row stays share-locked until the caller's transaction ends: a request
+ * removing the owner at the same moment (a plant put back in its batch) waits for the photo, or the photo waits for
+ * it and then finds the owner gone, instead of leaving a photo that points at nothing.
+ */
+export async function ownerExists(db: Executor, type: PhotoOwnerType, id: string, lock = false): Promise<boolean> {
   const table = OWNER_TABLES[type];
   const where = type === "journal" ? and(eq(journalEntry.id, id), isNull(journalEntry.deletedAt)) : eq(table.id, id);
-  const [row] = await db.select({ id: table.id }).from(table).where(where);
+  const query = db.select({ id: table.id }).from(table).where(where);
+  const [row] = await (lock ? query.for("share") : query);
   return !!row;
 }
 
@@ -86,7 +93,7 @@ export async function storePhoto(
   { owner_type, owner_id, caption, taken_at }: PhotoInput,
   written: string[] = [],
 ): Promise<Photo> {
-  // Checked here, inside the caller's transaction (the app's idempotent part, or the upload link's key check).
+  // Checked first so a photo for nothing writes no files; the locked check below is the one that holds.
   if (!(await ownerExists(ex, owner_type, owner_id))) throw invalid("That photo's owner doesn't exist");
   const id = crypto.randomUUID();
   const now = new Date();
@@ -98,6 +105,8 @@ export async function storePhoto(
     await writeAtomic(join(root, file), img.full);
     await writeAtomic(join(root, thumb), img.thumb);
     const row = await ex.transaction(async (tx) => {
+      // Checked and locked in the same transaction as the insert, so the owner can't go in between.
+      if (!(await ownerExists(tx, owner_type, owner_id, true))) throw invalid("That photo's owner doesn't exist");
       const [row] = await tx
         .insert(photo)
         .values({

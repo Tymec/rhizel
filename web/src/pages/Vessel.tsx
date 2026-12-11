@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Link, useParams } from "react-router";
+import { useScopeTimeline } from "../api/careQueries";
 import { useBatches, usePatchVessel, useVessel } from "../api/propagationQueries";
 import { useLocations, usePlants, useSpeciesIcons, useSpeciesList } from "../api/queries";
 import { useSingleFlight } from "../api/singleFlight";
@@ -17,6 +18,8 @@ import { Icon } from "../components/icons";
 import { Card, Row, TopBar } from "../components/kit";
 import { PhotoSheet } from "../components/PhotoInput";
 import { PlantIcon } from "../components/PlantIcon";
+import { PhotoStrip } from "../components/photos/PhotoStrip";
+import { photosOfTimeline } from "../components/photos/PhotoViewerSheet";
 import { errorText, loadErrorText, SaveForm } from "../components/SaveForm";
 import { Sheet } from "../components/Sheet";
 import { Skeleton } from "../components/Skeleton";
@@ -33,6 +36,7 @@ export function Vessel() {
   const plants = usePlants({ vessel_id: id });
   const species = useSpeciesList();
   const iconOf = useSpeciesIcons();
+  const timeline = useScopeTimeline({ type: "vessel", id });
   // The room's name is the equipment sheet's sub line.
   const rooms = useLocations();
   const patch = useSingleFlight(usePatchVessel(id));
@@ -44,6 +48,9 @@ export function Vessel() {
   const v = vessel.data;
   const common = (sid: string) => species.data?.find((s) => s.id === sid)?.names.common ?? sid;
   const active = v.status === "active";
+  const photoStrip = (
+    <PhotoStrip photos={photosOfTimeline(timeline.data)} ownerName={v.name} gallery={`vessel=${v.id}`} hideWhenEmpty />
+  );
 
   const batchList = batches.data ?? [];
   const plantList = plants.data ?? [];
@@ -202,6 +209,7 @@ export function Vessel() {
             {affectsCard}
             {moneyCard}
             <ScopeHistory scope={{ ...here, name: v.name }} />
+            {photoStrip}
           </div>
         </div>
       ) : (
@@ -212,6 +220,7 @@ export function Vessel() {
           {moneyCard}
           {active && <RemindersList scope={here} />}
           <ScopeHistory scope={{ ...here, name: v.name }} />
+          {photoStrip}
         </>
       )}
       <ActionMenu open={menu} title={v.name} onClose={() => setMenu(false)} items={menuItems} />

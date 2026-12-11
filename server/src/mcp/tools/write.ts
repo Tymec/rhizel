@@ -65,7 +65,7 @@ export function registerWriteTools(server: McpServer, { db, config }: McpDeps): 
     {
       title: "Log care",
       description:
-        "Log care that was done: top-up, reservoir change, pH/EC adjust, clean, water, repot, … (not readings: use log_reading). Give one target (scope_type + scope_id), several of one type (scope_type + scope_ids, 2 to 50), or seed batches (batch_ids, 1 to 50, no scope_type: each is logged on its vessel). Several targets are all or nothing, one entry each; targets that come to the same place (two batches in one tray, two plants topping up one tote) get one entry. uses only with a single target. Reservoir kinds logged on a plant go to its system. A repot starts the plant's settling-in period (back-dated with `at`).",
+        "Log care that was done: top-up, reservoir change, pH/EC adjust, clean, water, repot, … (not readings: use log_reading). Give one target (scope_type + scope_id), several of one type (scope_type + scope_ids, 2 to 50), or seed batches (batch_ids, 1 to 50, no scope_type: each is logged on its vessel). Several targets are all or nothing, one entry each; targets that come to the same place (two batches in one tray, two plants topping up one tote) get one entry. uses only with a single target. Reservoir kinds logged on a plant go to its system, and so do water and rotate when the plant is alone in its pot. A repot starts the plant's settling-in period (back-dated with `at`).",
       inputSchema: {
         scope_type: scope.scope_type.optional(),
         scope_id: z.uuid().optional(),

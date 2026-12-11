@@ -57,11 +57,16 @@ type RowProps = {
   dim?: boolean;
   /** "danger" styles the row title in `--danger` (destructive actions). */
   danger?: boolean;
+  /** The row that is selected right now (a picker's current choice). */
+  current?: boolean;
 };
 
 /** A list row inside a Card: a link, a button, or plain. Title and sub are ellipsized. */
-export function Row({ to, onClick, lead, title, sub, badges, side, chevron, dim, danger }: RowProps) {
-  const cls = ["kit-row", dim && "kit-row-dim", danger && "kit-row-danger"].filter(Boolean).join(" ");
+export function Row({ to, onClick, lead, title, sub, badges, side, chevron, dim, danger, current }: RowProps) {
+  const cls = ["kit-row", dim && "kit-row-dim", danger && "kit-row-danger", current && "kit-row-current"]
+    .filter(Boolean)
+    .join(" ");
+  const cur = current ? ("true" as const) : undefined;
   const body = (
     <>
       {lead}
@@ -76,17 +81,21 @@ export function Row({ to, onClick, lead, title, sub, badges, side, chevron, dim,
   );
   if (to)
     return (
-      <Link to={to} className={cls}>
+      <Link to={to} className={cls} aria-current={cur}>
         {body}
       </Link>
     );
   if (onClick)
     return (
-      <button type="button" className={cls} onClick={onClick}>
+      <button type="button" className={cls} onClick={onClick} aria-current={cur}>
         {body}
       </button>
     );
-  return <div className={cls}>{body}</div>;
+  return (
+    <div className={cls} aria-current={cur}>
+      {body}
+    </div>
+  );
 }
 
 export function Badge({

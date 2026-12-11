@@ -5,8 +5,8 @@ import { PhotoViewer } from "../src/components/PhotoViewer";
 import { strings } from "../src/strings";
 import { mockApi, renderAt } from "./render";
 
-const open = (onDone = vi.fn()) =>
-  renderAt(<PhotoViewer id="ph1" src="/api/photos/ph1/full" caption="Scale" onDone={onDone} />, {
+const open = (onDone = vi.fn(), extra: { origin?: string | null; owner?: { name: string; to: string } } = {}) =>
+  renderAt(<PhotoViewer id="ph1" src="/api/photos/ph1/full" caption="Scale" onDone={onDone} {...extra} />, {
     path: "/",
     url: "/",
   });
@@ -41,5 +41,19 @@ describe("PhotoViewer", () => {
     await user.click(screen.getByRole("button", { name: strings.photo.confirmDelete }));
     await waitFor(() => expect(onDone).toHaveBeenCalled());
     expect(calls.some((c) => c.method === "DELETE" && c.path === "/api/photos/ph1")).toBe(true);
+  });
+
+  it("says where a moved photo came from and links to its owner", () => {
+    mockApi({});
+    open(vi.fn(), { origin: "Dragon fruit 1", owner: { name: "Habanada", to: "/batches/b1" } });
+    expect(screen.getByText("From Dragon fruit 1")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Open Habanada" })).toHaveAttribute("href", "/batches/b1");
+  });
+
+  it("shows neither line without those props", () => {
+    mockApi({});
+    open();
+    expect(screen.queryByText(/^From /)).toBeNull();
+    expect(screen.queryByRole("link")).toBeNull();
   });
 });

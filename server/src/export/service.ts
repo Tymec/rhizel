@@ -116,13 +116,20 @@ export async function exportAll(db: Executor, config: Config, now = new Date()) 
   return { app: "rhizel", version: config.build.version, exported_at: now.toISOString(), tables };
 }
 
-const cell = (v: unknown): string => {
+/**
+ * One CSV cell. Text starting with `=`, `+`, `-`, `@`, a tab or a carriage return gets a leading `'` so a
+ * spreadsheet shows it as text instead of running it as a formula (OWASP CSV injection). Only strings are
+ * guarded: numbers, dates and the rest are written by this code and stay as they are. The prefix goes on
+ * before quoting.
+ */
+export const csvCell = (v: unknown): string => {
   if (v === null || v === undefined) return "";
-  const text = v instanceof Date ? v.toISOString() : typeof v === "object" ? JSON.stringify(v) : String(v);
+  let text = v instanceof Date ? v.toISOString() : typeof v === "object" ? JSON.stringify(v) : String(v);
+  if (typeof v === "string" && /^[=+\-@\t\r]/.test(text)) text = `'${text}`;
   return /[",\r\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
 };
 
 /** RFC 4180 CSV with a BOM (so Excel reads UTF-8), CRLF line ends. */
 export function toCsv(columns: string[], rows: Record<string, unknown>[]): string {
-  return `\uFEFF${[columns, ...rows.map((r) => columns.map((c) => r[c]))].map((line) => line.map(cell).join(",")).join("\r\n")}\r\n`;
+  return `\uFEFF${[columns, ...rows.map((r) => columns.map((c) => r[c]))].map((line) => line.map(csvCell).join(",")).join("\r\n")}\r\n`;
 }

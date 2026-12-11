@@ -2,9 +2,12 @@
 
 ## Coming next
 
+- CSV exports are safer to open in a spreadsheet: text that starts with `=`, `+`, `-` or `@` is written as text instead of running as a formula.
 - Readings are rounded where you read them: water temperature to 1 decimal, pH and EC to 2, with more decimals when needed so a value just past its target doesn't show as the target itself. What's stored doesn't change.
 - Ending a plant now resolves its open health issues, so they stop counting. Issues left open on plants ended earlier are resolved too.
 - Developer mode: removing a simulated node no longer leaves its last few readings behind, and a simulated node taken offline until reset no longer keeps the server busy.
+- Watering or turning a plant that is alone in its pot, logged from the API or an assistant, now resets the pot's reminder, like the pot tile in the app does.
+- Seed batches show their photos. Every photo strip (plants, seed batches, systems, vessels) opens a photo to change its caption or delete it, and See all opens the new Gallery: every photo by month, with one filter. On a phone, opening a photo no longer brings up the keyboard.
 - Rooms can have areas (a shelf, a windowsill, the floor) holding systems and trays, and several things move between them at once. A lamp or fan can light its whole room, an area (and follow what moves in and out), or picked things; lights mark what sits beside them, and plant, system and vessel pages show what affects them.
 - Assistants can read what's in a vessel, make and delete areas, move things between them and set what a device reaches, and log care on a batch or several vessels at once.
 

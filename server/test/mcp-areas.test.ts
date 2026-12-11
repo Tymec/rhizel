@@ -10,7 +10,7 @@ import { makeKey, mcpClient } from "./mcpClient.js";
 let t: TestApp;
 let c: Client;
 let key: { id: string; token: string };
-const { ok, room, tote, plant, vessel } = careApi(() => t);
+const { ok, room, tote, pot, plant, vessel } = careApi(() => t);
 let ids: { r: string; shelf: string; tray: string; sys: string; basil: string; batch: string; young: string };
 
 beforeAll(async () => {
@@ -287,6 +287,20 @@ describe("log_care on several targets", () => {
       .id;
     const out = await call("log_care", { batch_ids: [b1, b2], kind: "water" });
     expect(out.entries).toEqual([expect.objectContaining({ scope: { type: "vessel", id: tray } })]);
+  });
+
+  it("plants alone in their pots are watered through the pot, like a single log", async () => {
+    const r = await room();
+    const [p1, p2] = [await pot(r), await pot(r)];
+    const a = await plant({ type: "site", id: p1.sites[0]!.id }, { name: "Basil" });
+    const b = await plant({ type: "site", id: p2.sites[0]!.id }, { name: "Mint" });
+    const out = await call("log_care", { scope_type: "plant", scope_ids: [a.id, b.id], kind: "water" });
+    expect(out.entries.map((e: { scope: unknown }) => e.scope)).toEqual([
+      { type: "system", id: p1.id },
+      { type: "system", id: p2.id },
+    ]);
+    const single = await call("log_care", { scope_type: "plant", scope_id: a.id, kind: "water" });
+    expect(single.scope).toEqual({ type: "system", id: p1.id });
   });
 
   it("is all or nothing, refuses uses with several targets and a bad mix of fields", async () => {
