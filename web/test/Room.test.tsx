@@ -14,6 +14,7 @@ function api(extra: Record<string, unknown> = {}) {
     "GET /api/systems": [],
     "GET /api/vessels": [],
     "GET /api/equipment": [],
+    "GET /api/areas": [],
     ...extra,
   });
 }
@@ -48,6 +49,7 @@ describe("Room page", () => {
       "GET /api/systems": [],
       "GET /api/vessels": [],
       "GET /api/equipment": [],
+      "GET /api/areas": [],
     });
     const fetchMock = vi.mocked(fetch);
     const real = fetchMock.getMockImplementation()!;
@@ -75,16 +77,83 @@ describe("Room page", () => {
     expect(screen.getByText(strings.places.deleteRoomBlocked)).toBeInTheDocument();
   });
 
-  it("adds a rack from the sheet", async () => {
+  const addMenu = async (user: ReturnType<typeof userEvent.setup>) => {
+    await user.click(await screen.findByRole("button", { name: strings.roomPage.add }));
+    return screen.getByRole("dialog", { name: strings.roomPage.addTitle });
+  };
+
+  it("adds a rack from the Add menu", async () => {
     const user = userEvent.setup();
-    const calls = api({ "POST /api/racks": { id: "r1", location_id: ROOM.id, name: "Shelf" } });
+    const calls = api({
+      "POST /api/racks": { id: "r1", location_id: ROOM.id, name: "Shelf" },
+      "GET /api/systems": [system()],
+    });
     open();
-    await user.click(await screen.findByRole("button", { name: strings.places.addRack }));
+    const menu = await addMenu(user);
+    await user.click(within(menu).getByRole("button", { name: strings.roomPage.addRack }));
     await user.type(screen.getByLabelText(strings.places.rackName), "Shelf");
     await user.click(screen.getByRole("button", { name: strings.actions.save }));
     await waitFor(() =>
       expect(calls.find((c) => c.method === "POST")?.body).toEqual({ location_id: ROOM.id, name: "Shelf" }),
     );
+  });
+
+  it("Add > System links to the new-system page with this room", async () => {
+    const user = userEvent.setup();
+    api({ "GET /api/systems": [system()] });
+    open();
+    const menu = await addMenu(user);
+    expect(within(menu).getByRole("link", { name: new RegExp(strings.roomPage.addSystem) })).toHaveAttribute(
+      "href",
+      `/systems/new?location_id=${ROOM.id}`,
+    );
+  });
+
+  it("Add > Area opens the area sheet", async () => {
+    const user = userEvent.setup();
+    api({ "GET /api/systems": [system()] });
+    open();
+    const menu = await addMenu(user);
+    await user.click(within(menu).getByRole("button", { name: new RegExp(strings.roomPage.addArea) }));
+    expect(await screen.findByRole("dialog", { name: strings.areas.addTitle })).toBeInTheDocument();
+  });
+
+  it("Add > Vessel opens the vessel sheet with this room chosen", async () => {
+    const user = userEvent.setup();
+    api({ "GET /api/systems": [system()], "GET /api/locations": [ROOM] });
+    open();
+    const menu = await addMenu(user);
+    await user.click(within(menu).getByRole("button", { name: strings.roomPage.addVessel }));
+    const dialog = await screen.findByRole("dialog", { name: strings.propagation.addVesselTitle });
+    expect(within(dialog).getByLabelText(strings.propagation.room)).toHaveValue(ROOM.id);
+  });
+
+  it("Add > Equipment opens the equipment sheet", async () => {
+    const user = userEvent.setup();
+    api({ "GET /api/systems": [system()] });
+    open();
+    const menu = await addMenu(user);
+    await user.click(within(menu).getByRole("button", { name: strings.roomPage.addEquipment }));
+    expect(await screen.findByRole("dialog", { name: strings.gear.equipment.add })).toBeInTheDocument();
+  });
+
+  it("a room with systems has no + Add system on its headings", async () => {
+    api({ "GET /api/systems": [system()] });
+    open();
+    await screen.findByRole("link", { name: /DWC tote A/ });
+    expect(screen.queryByText(strings.places.addSystem)).toBeNull();
+  });
+
+  it("an empty room shows one next step and no header Add", async () => {
+    const user = userEvent.setup();
+    api();
+    open();
+    expect(await screen.findByText(strings.roomPage.emptyBody)).toBeInTheDocument();
+    // The subtitle and the block both say it.
+    expect(screen.getAllByText(strings.roomPage.emptyTitle)).toHaveLength(2);
+    expect(screen.queryByRole("button", { name: strings.roomPage.add })).toBeNull();
+    await user.click(screen.getByRole("button", { name: strings.roomPage.emptyAdd }));
+    expect(screen.getByRole("dialog", { name: strings.roomPage.addTitle })).toBeInTheDocument();
   });
 });
 
@@ -102,7 +171,7 @@ describe("Room money card", () => {
   };
 
   it("phone: the place card for the room", async () => {
-    const calls = api({ "GET /api/costs/scope": money });
+    const calls = api({ "GET /api/costs/scope": money, "GET /api/systems": [system()] });
     open();
     expect(await screen.findByRole("region", { name: strings.costs.money.title })).toBeInTheDocument();
     expect(calls.find((c) => c.path === "/api/costs/scope")).toBeDefined();
@@ -110,7 +179,7 @@ describe("Room money card", () => {
 
   it("wide: the card sits in the right column", async () => {
     setWide(true);
-    api({ "GET /api/costs/scope": money });
+    api({ "GET /api/costs/scope": money, "GET /api/systems": [system()] });
     const view = open();
     const card = await screen.findByRole("region", { name: strings.costs.money.title });
     const right = view.container.querySelector(".room-cols > .stack:last-child") as HTMLElement;

@@ -1,17 +1,22 @@
 import type { SystemView } from "@rhizel/shared";
 import { useState } from "react";
-import { Link, useNavigate, useParams } from "react-router";
+import { useNavigate, useParams } from "react-router";
+import { useAreas } from "../api/areaQueries";
 import { useEquipment } from "../api/gearQueries";
 import { useCreateRack, useDeleteLocation, useLocation, useRacks, useSystems, useVessels } from "../api/queries";
 import { useSingleFlight } from "../api/singleFlight";
+import { ActionMenu } from "../components/ActionMenu";
+import { AreaSheet } from "../components/areas/AreaSheet";
 import { MoneyCard } from "../components/costs/MoneyCard";
 import { TextField } from "../components/fields";
 import { EquipmentCard } from "../components/gear/EquipmentCard";
+import { EquipmentSheet } from "../components/gear/EquipmentSheet";
 import { Icon } from "../components/icons";
 import { Card, EmptyBox, Row, TopBar } from "../components/kit";
 import { errorText, loadErrorText, SaveForm } from "../components/SaveForm";
 import { Sheet } from "../components/Sheet";
 import { Skeleton } from "../components/Skeleton";
+import { VesselSheet } from "../components/VesselSheet";
 import { strings } from "../strings";
 import { useWide } from "../useWide";
 
@@ -36,12 +41,7 @@ function SystemRows({ systems }: { systems: SystemView[] }) {
   );
 }
 
-const addSystem = (to: string) => (
-  <Link to={to} className="text-button">
-    <Icon name="plus" size={16} />
-    {strings.places.addSystem}
-  </Link>
-);
+type RoomSheet = "menu" | "area" | "vessel" | "rack" | "equipment";
 
 export function Room() {
   const { locationId = "" } = useParams();
@@ -50,7 +50,8 @@ export function Room() {
   const systems = useSystems({ location_id: locationId });
   const createRack = useCreateRack();
   const vessels = useVessels({ location_id: locationId });
-  const [addingRack, setAddingRack] = useState(false);
+  const [sheet, setSheet] = useState<RoomSheet | null>(null);
+  const areas = useAreas(locationId);
   const wide = useWide();
   // Same query as the card, so it is fetched once; retired equipment also keeps the room from being deleted.
   const equipment = useEquipment({ location_id: locationId, include_retired: true });
@@ -60,6 +61,11 @@ export function Room() {
   const all = systems.data ?? [];
   const loose = all.filter((s) => !s.rack_id);
   const ves = vessels.data ?? [];
+  // An areas load error leaves the page as a room without areas (the rest still works).
+  const loaded = Boolean(racks.data && systems.data && vessels.data && equipment.data && (areas.data || areas.isError));
+  const empty =
+    loaded && !racks.data?.length && !all.length && !ves.length && !equipment.data?.length && !areas.data?.length;
+  const openMenu = () => setSheet("menu");
 
   const rackPanels = racks.data?.map((r) => {
     const inRack = all.filter((s) => s.rack_id === r.id);
@@ -67,7 +73,6 @@ export function Room() {
       <section key={r.id} className="stack-tight" aria-label={r.name}>
         <div className="section-h">
           <h2>{r.name}</h2>
-          {addSystem(`/systems/new?location_id=${locationId}&rack_id=${r.id}`)}
         </div>
         {inRack.length ? <SystemRows systems={inRack} /> : <EmptyBox text={strings.places.emptyRack} />}
       </section>
@@ -77,7 +82,6 @@ export function Room() {
     <section className="stack-tight" aria-label={strings.places.freeStanding}>
       <div className="section-h">
         <h2>{strings.places.freeStanding}</h2>
-        {addSystem(`/systems/new?location_id=${locationId}`)}
       </div>
       {loose.length ? <SystemRows systems={loose} /> : <EmptyBox text={strings.places.noSystems} />}
     </section>
@@ -103,17 +107,33 @@ export function Room() {
       <header className="page-head">
         <div className="page-head-main">
           <h1>{room.data.name}</h1>
-          {systems.data && vessels.data && (
-            <p className="muted">{strings.places.roomMeta(all.length, ves.length, 0)}</p>
+          {empty ? (
+            <p className="muted">{strings.roomPage.emptyTitle}</p>
+          ) : (
+            systems.data &&
+            vessels.data && <p className="muted">{strings.places.roomMeta(all.length, ves.length, 0)}</p>
           )}
         </div>
-        <button type="button" className="button-outline" onClick={() => setAddingRack(true)}>
-          <Icon name="plus" size={18} />
-          {strings.places.addRack}
-        </button>
+        {!empty && (
+          <div className="page-head-actions">
+            <button type="button" className="button-primary" onClick={openMenu}>
+              <Icon name="plus" size={18} />
+              {strings.roomPage.add}
+            </button>
+          </div>
+        )}
       </header>
 
-      {wide ? (
+      {empty ? (
+        <div className="empty room-empty">
+          <b>{strings.roomPage.emptyTitle}</b>
+          <p>{strings.roomPage.emptyBody}</p>
+          <button type="button" className="button-main" onClick={openMenu}>
+            <Icon name="plus" size={18} />
+            {strings.roomPage.emptyAdd}
+          </button>
+        </div>
+      ) : wide ? (
         <div className="room-cols">
           <div className="stack">
             {rackPanels}
@@ -135,18 +155,49 @@ export function Room() {
         </>
       )}
 
-      {addingRack && (
+      <ActionMenu
+        open={sheet === "menu"}
+        title={strings.roomPage.addTitle}
+        sub={room.data.name}
+        onClose={() => setSheet(null)}
+        items={[
+          {
+            key: "area",
+            label: strings.roomPage.addArea,
+            sub: strings.roomPage.addAreaSub,
+            onSelect: () => setSheet("area"),
+          },
+          { key: "system", label: strings.roomPage.addSystem, to: `/systems/new?location_id=${locationId}` },
+          { key: "vessel", label: strings.roomPage.addVessel, onSelect: () => setSheet("vessel") },
+          { key: "rack", label: strings.roomPage.addRack, onSelect: () => setSheet("rack") },
+          { key: "equipment", label: strings.roomPage.addEquipment, onSelect: () => setSheet("equipment") },
+        ]}
+      />
+      <AreaSheet
+        open={sheet === "area"}
+        onClose={() => setSheet(null)}
+        locationId={locationId}
+        roomName={room.data.name}
+      />
+      <VesselSheet open={sheet === "vessel"} onClose={() => setSheet(null)} locationId={locationId} />
+      <EquipmentSheet
+        open={sheet === "equipment"}
+        onClose={() => setSheet(null)}
+        locationId={locationId}
+        roomName={room.data.name}
+      />
+      {sheet === "rack" && (
         <SaveForm
           initial={{ name: "" }}
           canSubmit={(v) => v.name.trim() !== ""}
           onSave={(v) => createRack.mutateAsync({ location_id: locationId, name: v.name.trim() })}
-          onSaved={() => setAddingRack(false)}
+          onSaved={() => setSheet(null)}
           renderLayout={(body, footer) => (
             <Sheet
               open
               title={strings.places.addRack}
               sub={room.data.name}
-              onClose={() => setAddingRack(false)}
+              onClose={() => setSheet(null)}
               footer={footer}
             >
               {body}

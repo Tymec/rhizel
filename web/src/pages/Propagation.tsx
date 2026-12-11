@@ -1,31 +1,22 @@
-import {
-  type BatchView,
-  daysBetween,
-  VESSEL_KINDS,
-  VESSEL_MEDIA,
-  type VesselKind,
-  type VesselMedium,
-} from "@rhizel/shared";
+import { type BatchView, daysBetween, type VesselKind } from "@rhizel/shared";
 import { type CSSProperties, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { type CareSummary, useCareSummary } from "../api/careQueries";
 import { usePackets } from "../api/packetQueries";
-import { useBatches, useCreateVessel } from "../api/propagationQueries";
+import { useBatches } from "../api/propagationQueries";
 import { useLocations, usePlants, useSpeciesIcons, useSpeciesList, useVessels } from "../api/queries";
-import { useSingleFlight } from "../api/singleFlight";
 import { useWishes } from "../api/wishQueries";
 import { BatchSheet } from "../components/BatchParts";
 import { PhoneSafetyLink, PhoneSettingsLink } from "../components/BottomNav";
 import { kindLabel, useDaysSince, useToday } from "../components/care/careWords";
-import { SelectField, TextField } from "../components/fields";
 import { Icon, type IconName } from "../components/icons";
 import { Badge, EmptyBox, Panel, Segmented } from "../components/kit";
 import { PacketSheet } from "../components/PacketParts";
 import { PlantIcon } from "../components/PlantIcon";
-import { errorText, loadErrorText } from "../components/SaveForm";
+import { loadErrorText } from "../components/SaveForm";
 import { Sheet } from "../components/Sheet";
 import { Skeleton } from "../components/Skeleton";
-import { useToast } from "../components/Toast";
+import { VesselSheet } from "../components/VesselSheet";
 import { WishForm } from "../components/WishForm";
 import { strings } from "../strings";
 import { useWide } from "../useWide";
@@ -284,78 +275,5 @@ export function Propagation() {
         onClose={() => setSheet(null)}
       />
     </section>
-  );
-}
-
-function VesselSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
-  if (!open) return null;
-  return <VesselForm onDone={onClose} />;
-}
-
-function VesselForm({ onDone }: { onDone: () => void }) {
-  const create = useSingleFlight(useCreateVessel());
-  const locations = useLocations();
-  const toast = useToast();
-  const [name, setName] = useState("");
-  const [kind, setKind] = useState<VesselKind>("cube_tray");
-  const [medium, setMedium] = useState<VesselMedium>("rockwool");
-  const [room, setRoom] = useState("");
-  const locationId = room || locations.data?.[0]?.id || "";
-  const footer = (
-    <button
-      type="button"
-      className="button-main"
-      disabled={!name.trim() || !locationId || create.isPending}
-      onClick={() =>
-        create.mutate(
-          { name: name.trim(), kind, medium, location_id: locationId },
-          {
-            onSuccess: () => {
-              onDone();
-              toast.show(strings.propagation.saveVessel);
-            },
-          },
-        )
-      }
-    >
-      {strings.propagation.saveVessel}
-    </button>
-  );
-  return (
-    <Sheet open title={strings.propagation.addVesselTitle} onClose={onDone} footer={footer}>
-      <TextField label={strings.propagation.vesselName} required value={name} onChange={setName} />
-      <SelectField label={strings.propagation.room} required value={locationId} onChange={setRoom}>
-        {locations.data?.map((l) => (
-          <option key={l.id} value={l.id}>
-            {l.name}
-          </option>
-        ))}
-      </SelectField>
-      <div className="form-grid-2">
-        <SelectField label={strings.propagation.vesselKind} value={kind} onChange={(v) => setKind(v as VesselKind)}>
-          {VESSEL_KINDS.map((k) => (
-            <option key={k} value={k}>
-              {strings.propagation.kinds[k]}
-            </option>
-          ))}
-        </SelectField>
-        <SelectField
-          label={strings.propagation.vesselMedium}
-          value={medium}
-          onChange={(v) => setMedium(v as VesselMedium)}
-        >
-          {VESSEL_MEDIA.map((m) => (
-            <option key={m} value={m}>
-              {strings.propagation.media[m]}
-            </option>
-          ))}
-        </SelectField>
-      </div>
-      {create.error && (
-        <p className="form-error" role="alert">
-          {errorText(create.error)}
-        </p>
-      )}
-    </Sheet>
   );
 }

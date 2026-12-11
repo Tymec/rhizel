@@ -62,6 +62,7 @@ const roomApi = (extra: Record<string, unknown> = {}) =>
     "GET /api/systems": [system()],
     "GET /api/vessels": [vessel()],
     "GET /api/plants": [],
+    "GET /api/areas": [],
     "GET /api/equipment": [lights, pump, fan, manual, old],
     ...extra,
   });

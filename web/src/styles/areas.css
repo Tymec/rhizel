@@ -68,3 +68,21 @@
   font-size: var(--fs-md);
   border-radius: var(--r-md);
 }
+
+/* An empty room: one next step. */
+.room-empty {
+  padding: 28px 16px;
+}
+.room-empty > p {
+  margin: 0;
+  max-width: 36ch;
+}
+.room-empty .button-main {
+  width: auto;
+  margin-top: 8px;
+  padding: 0 22px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
