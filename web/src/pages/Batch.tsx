@@ -1,12 +1,13 @@
 import { relTime } from "@rhizel/shared";
 import { useState } from "react";
 import { Link, useParams } from "react-router";
-import { useBatch, useLogCount, useSetBatchStatus, useVessel } from "../api/propagationQueries";
+import { useBatch, useBatchPhotos, useLogCount, useSetBatchStatus, useVessel } from "../api/propagationQueries";
 import { useSpeciesIcons, useSpeciesList } from "../api/queries";
 import { useSingleFlight } from "../api/singleFlight";
 import { Card, Row, TopBar } from "../components/kit";
-import { PhotoSheet } from "../components/PhotoInput";
 import { PlantIcon } from "../components/PlantIcon";
+import { PhotoStrip } from "../components/photos/PhotoStrip";
+import { stripPhotoOf } from "../components/photos/PhotoViewerSheet";
 import { errorText, loadErrorText } from "../components/SaveForm";
 import { Sheet } from "../components/Sheet";
 import { Skeleton } from "../components/Skeleton";
@@ -21,12 +22,13 @@ export function Batch() {
   const { id = "" } = useParams();
   const batch = useBatch(id);
   const vessel = useVessel(batch.data?.vessel_id ?? "");
+  const photos = useBatchPhotos(id);
   const species = useSpeciesList();
   const iconOf = useSpeciesIcons();
   const status = useSingleFlight(useSetBatchStatus(id));
   const toast = useToast();
   const wide = useWide();
-  const [sheet, setSheet] = useState<"count" | "graduate" | "photo" | "edit" | null>(null);
+  const [sheet, setSheet] = useState<"count" | "graduate" | "edit" | null>(null);
   if (!batch.data)
     return batch.error ? <p className="page muted">{loadErrorText(batch.error)}</p> : <Skeleton kind="page" />;
   const b = batch.data;
@@ -115,11 +117,14 @@ export function Batch() {
           </Card>
         </div>
       )}
+      <PhotoStrip
+        photos={photos.data?.map(stripPhotoOf)}
+        ownerName={heading}
+        gallery={`batch=${b.id}`}
+        add={{ ownerType: "batch", ownerId: b.id }}
+      />
       {wide ? (
         <div className="batch-foot-actions">
-          <button type="button" className="button-outline" onClick={() => setSheet("photo")}>
-            {strings.propagation.addPhoto}
-          </button>
           <button type="button" className="button-outline" onClick={() => setSheet("edit")}>
             {strings.batch.edit}
           </button>
@@ -138,14 +143,9 @@ export function Batch() {
         </div>
       ) : (
         <>
-          <div className="header-actions">
-            <button type="button" className="button-soft" onClick={() => setSheet("photo")}>
-              {strings.propagation.addPhoto}
-            </button>
-            <button type="button" className="button-soft" onClick={() => setSheet("edit")}>
-              {strings.batch.edit}
-            </button>
-          </div>
+          <button type="button" className="button-soft" onClick={() => setSheet("edit")}>
+            {strings.batch.edit}
+          </button>
           <button
             type="button"
             className="link-button"
@@ -176,13 +176,6 @@ export function Batch() {
       {sheet === "count" && (
         <CountSheet id={b.id} sub={common} sown={b.sown_count} last={last} onClose={() => setSheet(null)} />
       )}
-      <PhotoSheet
-        open={sheet === "photo"}
-        sub={common}
-        ownerType="batch"
-        ownerId={b.id}
-        onClose={() => setSheet(null)}
-      />
     </section>
   );
 }

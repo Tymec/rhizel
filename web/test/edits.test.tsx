@@ -51,6 +51,7 @@ describe("edit a seed batch", () => {
     const calls = mockApi({
       [`GET /api/seed-batches/${BATCH_ID}`]: batch(),
       [`GET /api/vessels/${VESSEL_ID}`]: vessel(),
+      "GET /api/photos": [],
       "GET /api/species": species,
       "GET /api/settings": { timezone: "UTC" },
       [`PATCH /api/seed-batches/${BATCH_ID}`]: batch({ sown_count: 40 }),
