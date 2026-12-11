@@ -13,24 +13,18 @@ export type StripPhoto = {
   moved_from: string | null;
 };
 
-export const stripPhotoOf = (p: StripPhoto): StripPhoto => ({
-  id: p.id,
-  thumb_url: p.thumb_url,
-  full_url: p.full_url,
-  caption: p.caption,
-  taken_at: p.taken_at,
-  moved_from: p.moved_from,
-});
-
-/** A photo event of a plant's, system's or vessel's timeline. */
-export const stripPhotoOfEvent = (e: TimelineEvent): StripPhoto => ({
-  id: String(e.data.photo_id),
-  thumb_url: String(e.data.thumb_url),
-  full_url: String(e.data.full_url),
-  caption: (e.data.caption as string | null) ?? null,
-  taken_at: e.time,
-  moved_from: null,
-});
+/** The photos among a plant's, system's or vessel's timeline events; undefined while it loads. */
+export const photosOfTimeline = (events: TimelineEvent[] | undefined): StripPhoto[] | undefined =>
+  events
+    ?.filter((e) => e.kind === "photo")
+    .map((e) => ({
+      id: String(e.data.photo_id),
+      thumb_url: String(e.data.thumb_url),
+      full_url: String(e.data.full_url),
+      caption: (e.data.caption as string | null) ?? null,
+      taken_at: e.time,
+      moved_from: null,
+    }));
 
 /** One photo, full size, with its caption and Delete (the same dialog from every strip and the Gallery). */
 export function PhotoViewerSheet({

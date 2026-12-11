@@ -29,7 +29,7 @@ import { TopBar } from "../components/kit";
 import { LidMap, occupantsBySite } from "../components/LidMap";
 import { SystemNodes } from "../components/nodes/NodeCard";
 import { PhotoStrip } from "../components/photos/PhotoStrip";
-import { stripPhotoOfEvent } from "../components/photos/PhotoViewerSheet";
+import { photosOfTimeline } from "../components/photos/PhotoViewerSheet";
 import { errorText, loadErrorText, SaveForm } from "../components/SaveForm";
 import { Sheet } from "../components/Sheet";
 import { Skeleton } from "../components/Skeleton";
@@ -78,7 +78,7 @@ export function System() {
   const careScope = { type: "system" as const, id: s.id };
   const photoStrip = (
     <PhotoStrip
-      photos={timeline.data?.filter((e) => e.kind === "photo").map(stripPhotoOfEvent)}
+      photos={photosOfTimeline(timeline.data)}
       error={timeline.error}
       ownerName={s.name}
       gallery={`system=${s.id}`}

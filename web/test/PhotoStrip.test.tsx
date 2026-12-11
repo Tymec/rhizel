@@ -2,7 +2,7 @@ import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it } from "vitest";
 import { PhotoStrip } from "../src/components/photos/PhotoStrip";
-import { type StripPhoto, stripPhotoOf } from "../src/components/photos/PhotoViewerSheet";
+import type { StripPhoto } from "../src/components/photos/PhotoViewerSheet";
 import { BATCH_ID, photos } from "./fixtures";
 import { setWide } from "./media";
 import { mockApi, renderAt } from "./render";
@@ -20,7 +20,7 @@ const strip = (list: StripPhoto[] | undefined, props: Record<string, unknown> = 
     { path: "/", url: "/" },
   );
 };
-const some = (n: number, over: Record<string, unknown> = {}) => photos(n, over).map(stripPhotoOf);
+const some = (n: number, over: Record<string, unknown> = {}) => photos(n, over);
 
 describe("PhotoStrip", () => {
   afterEach(() => setWide(false));

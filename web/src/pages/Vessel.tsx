@@ -17,7 +17,7 @@ import { Card, Row, TopBar } from "../components/kit";
 import { PhotoSheet } from "../components/PhotoInput";
 import { PlantIcon } from "../components/PlantIcon";
 import { PhotoStrip } from "../components/photos/PhotoStrip";
-import { stripPhotoOfEvent } from "../components/photos/PhotoViewerSheet";
+import { photosOfTimeline } from "../components/photos/PhotoViewerSheet";
 import { errorText, loadErrorText, SaveForm } from "../components/SaveForm";
 import { Sheet } from "../components/Sheet";
 import { Skeleton } from "../components/Skeleton";
@@ -48,12 +48,7 @@ export function Vessel() {
   const common = (sid: string) => species.data?.find((s) => s.id === sid)?.names.common ?? sid;
   const active = v.status === "active";
   const photoStrip = (
-    <PhotoStrip
-      photos={timeline.data?.filter((e) => e.kind === "photo").map(stripPhotoOfEvent)}
-      ownerName={v.name}
-      gallery={`vessel=${v.id}`}
-      hideWhenEmpty
-    />
+    <PhotoStrip photos={photosOfTimeline(timeline.data)} ownerName={v.name} gallery={`vessel=${v.id}`} hideWhenEmpty />
   );
 
   const plantsBlock = (plants.data?.length ?? 0) > 0 && (

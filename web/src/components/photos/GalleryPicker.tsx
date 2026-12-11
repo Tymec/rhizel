@@ -17,8 +17,7 @@ const SEGMENTS: Segment[] = ["all", ...GALLERY_KINDS];
 const SEARCH_ABOVE = 8;
 
 /** The kind the filter is about: a kind, or the kind of the one thing. */
-const segmentOf = (f: GalleryFilter): Segment =>
-  f.kind ?? (["plant", "batch", "system", "vessel"] as const).find((t) => f[t]) ?? "all";
+const segmentOf = (f: GalleryFilter): Segment => f.kind ?? GALLERY_KINDS.find((t) => f[t]) ?? "all";
 
 /** "Show photos of": everything, a kind, or one thing that has photos. Picking a row applies it at once. */
 export function GalleryPicker({

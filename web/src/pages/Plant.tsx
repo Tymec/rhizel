@@ -12,7 +12,7 @@ import { Badge, Card, Row, TopBar } from "../components/kit";
 import { PhotoSheet } from "../components/PhotoInput";
 import { PlantIcon } from "../components/PlantIcon";
 import { PhotoStrip } from "../components/photos/PhotoStrip";
-import { stripPhotoOfEvent } from "../components/photos/PhotoViewerSheet";
+import { photosOfTimeline } from "../components/photos/PhotoViewerSheet";
 import { loadErrorText } from "../components/SaveForm";
 import { Sheet } from "../components/Sheet";
 import { Skeleton } from "../components/Skeleton";
@@ -98,12 +98,7 @@ function PlantPage({ p, species }: { p: PlantView; species?: SpeciesView }) {
       img
     );
   const photoStrip = (
-    <PhotoStrip
-      photos={timeline.data?.filter((e) => e.kind === "photo").map(stripPhotoOfEvent)}
-      ownerName={p.name}
-      gallery={`plant=${p.id}`}
-      hideWhenEmpty
-    />
+    <PhotoStrip photos={photosOfTimeline(timeline.data)} ownerName={p.name} gallery={`plant=${p.id}`} hideWhenEmpty />
   );
   const wide = useWide();
   const careScope = useMemo(() => ({ type: "plant" as const, id: p.id }), [p.id]);

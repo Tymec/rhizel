@@ -7,7 +7,6 @@ import { useSingleFlight } from "../api/singleFlight";
 import { Card, Row, TopBar } from "../components/kit";
 import { PlantIcon } from "../components/PlantIcon";
 import { PhotoStrip } from "../components/photos/PhotoStrip";
-import { stripPhotoOf } from "../components/photos/PhotoViewerSheet";
 import { errorText, loadErrorText } from "../components/SaveForm";
 import { Sheet } from "../components/Sheet";
 import { Skeleton } from "../components/Skeleton";
@@ -118,7 +117,7 @@ export function Batch() {
         </div>
       )}
       <PhotoStrip
-        photos={photos.data?.map(stripPhotoOf)}
+        photos={photos.data}
         error={photos.error}
         ownerName={heading}
         gallery={`batch=${b.id}`}

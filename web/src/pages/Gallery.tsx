@@ -16,7 +16,7 @@ const T = strings.gallery;
 const P = strings.photos;
 
 /** Where a thing lives in the app. */
-export const ownerPath = (o: { type: GalleryKind; id: string }) =>
+const ownerPath = (o: { type: GalleryKind; id: string }) =>
   `/${{ plant: "plants", batch: "batches", system: "systems", vessel: "vessels" }[o.type]}/${o.id}`;
 
 const ownerName = (o: GalleryOwnerRef) => o.name || T.kindOne[o.type];

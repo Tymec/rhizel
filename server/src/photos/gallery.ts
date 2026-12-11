@@ -149,7 +149,7 @@ export async function listGallery(
       .from(photo)
       .leftJoin(je, onJe)
       .leftJoin(hi, onHi)
-      .where(and(shown, filter, inArray(sql`to_char(${photo.takenAt} at time zone ${tz}, 'YYYY-MM')`, touched)))
+      .where(and(shown, filter, inArray(month, touched)))
       .groupBy(sql`1`);
     for (const c of counted) months[c.month] = c.n;
   }
