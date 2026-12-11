@@ -29,6 +29,7 @@ export const photoView = (r: PhotoRow): Photo => ({
   owner_id: r.ownerId,
   taken_at: r.takenAt.toISOString(),
   caption: r.caption,
+  moved_from: r.movedFrom,
   width: r.width ?? 0,
   height: r.height ?? 0,
   full_url: `/api/photos/${r.id}/full`,

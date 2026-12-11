@@ -453,7 +453,7 @@ export async function ungraduate(
     // Its own photos and the photos of its notes go to the batch; a note's text becomes its photo's caption.
     const moved = await tx
       .update(photo)
-      .set({ ownerType: batchRef.type, ownerId: batchRef.id })
+      .set({ ownerType: batchRef.type, ownerId: batchRef.id, movedFrom: p.name })
       .where(and(eq(photo.ownerType, "plant"), eq(photo.ownerId, plantId)))
       .returning({ id: photo.id });
     // Locked: a photo added to one of its notes meanwhile waits for this and then finds the note gone.
@@ -471,7 +471,12 @@ export async function ungraduate(
       photos += (
         await tx
           .update(photo)
-          .set({ ownerType: batchRef.type, ownerId: batchRef.id, caption: sql`coalesce(${photo.caption}, ${caption})` })
+          .set({
+            ownerType: batchRef.type,
+            ownerId: batchRef.id,
+            movedFrom: p.name,
+            caption: sql`coalesce(${photo.caption}, ${caption})`,
+          })
           .where(owned)
           .returning({ id: photo.id })
       ).length;

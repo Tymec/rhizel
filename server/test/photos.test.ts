@@ -92,6 +92,7 @@ describe("photos", () => {
       width: 400,
       height: 600,
       caption: "First fruit",
+      moved_from: null,
     });
     expect(p.taken_at).toBe("2026-06-01T08:20:30.000Z");
     const full = await sharp(await fetchImage(p.full_url)).metadata();

@@ -28,6 +28,8 @@ export type Photo = {
   owner_id: string;
   taken_at: string;
   caption: string | null;
+  /** The plant's name when undo graduation moved this photo to its batch; null otherwise. */
+  moved_from: string | null;
   width: number;
   height: number;
   full_url: string;
