@@ -198,9 +198,11 @@
 }
 
 /* Settings › General › Photos: Fit shows whole inside its frame; Stretch fills the frame without cropping. */
-html[data-photo-fit="fit"] :is(.plant-pic img, .plant-icon img, .packet-photo, .photo-strip img, .timeline-thumb) {
+html[data-photo-fit="fit"]
+  :is(.plant-pic img, .plant-icon img, .packet-photo, .photo-strip img, .timeline-thumb, .gallery-tile img) {
   object-fit: contain;
 }
-html[data-photo-fit="stretch"] :is(.plant-pic img, .plant-icon img, .packet-photo, .photo-strip img, .timeline-thumb) {
+html[data-photo-fit="stretch"]
+  :is(.plant-pic img, .plant-icon img, .packet-photo, .photo-strip img, .timeline-thumb, .gallery-tile img) {
   object-fit: fill;
 }
