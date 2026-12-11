@@ -41,6 +41,18 @@ describe("PhotoStrip", () => {
     expect(screen.getByRole("link", { name: "See all 14" })).toHaveAttribute("href", `/gallery?batch=${BATCH_ID}`);
   });
 
+  it("counts in the heading only while See all does not", () => {
+    strip(some(14));
+    const heading = screen.getByRole("heading", { level: 2, name: "Photos" });
+    expect(heading).toHaveTextContent(/^Photos$/);
+  });
+
+  it("still counts at exactly 8, where See all does not show", () => {
+    strip(some(8));
+    expect(screen.getByRole("heading", { level: 2, name: /^Photos\s*8$/ })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /See all/ })).toBeNull();
+  });
+
   it("says so when there are none", () => {
     strip([]);
     expect(screen.getByText("No photos yet")).toBeInTheDocument();
