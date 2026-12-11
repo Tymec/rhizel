@@ -14,7 +14,12 @@ const M = strings.costs.money;
 
 type Props =
   | { variant: "plant"; scope: { type: "plant"; id: string }; species: { id: string } }
-  | { variant: "place"; scope: ScopeQuery };
+  | {
+      variant: "place";
+      scope: ScopeQuery;
+      /** Without the section and the card frame, for a fold that is the frame ("See in Costs" goes under the numbers). */
+      bare?: boolean;
+    };
 
 /**
  * A plant's or a place's money (boards PhonePlant, PcPlant, PcSystem). Hidden until the scope has cost or given
@@ -30,7 +35,7 @@ export function MoneyCard(props: Props) {
   return props.variant === "plant" ? (
     <PlantMoney m={m} plantId={props.scope.id} speciesId={props.species.id} />
   ) : (
-    <PlaceMoney m={m} />
+    <PlaceMoney m={m} bare={props.bare} />
   );
 }
 
@@ -122,7 +127,7 @@ function PlantMoney({ m, plantId, speciesId }: { m: ScopeMoney; plantId: string;
   );
 }
 
-function PlaceMoney({ m }: { m: ScopeMoney }) {
+function PlaceMoney({ m, bare }: { m: ScopeMoney; bare?: boolean }) {
   const id = useId();
   const currency = useCurrency();
   const money = (minor: number) => formatMoney(minor, currency);
@@ -139,25 +144,37 @@ function PlaceMoney({ m }: { m: ScopeMoney }) {
       ? M.partsThisMonth(m.month_parts.map((x) => `${M.parts[x.part]} ${money(x.minor)}`).join(" · "))
       : null;
   const line = [passed, parts].filter(Boolean).join(" ");
+  const numbers = (
+    <>
+      <div className="money-io">
+        <div>
+          <div className="cost-lab">{M.thisMonth}</div>
+          <div className="cost-mid tabular">{money(m.month_minor)}</div>
+        </div>
+        <div>
+          <div className="cost-lab">{M.sinceItStarted}</div>
+          <div className="cost-mid tabular">{money(m.lifetime_minor)}</div>
+        </div>
+      </div>
+      {line && <p className="muted small money-note">{line}</p>}
+    </>
+  );
+  if (bare)
+    return (
+      <div className="money-bare" data-money>
+        {numbers}
+        <Link to="/costs" className="money-bare-link">
+          {M.seeInCosts}
+        </Link>
+      </div>
+    );
   return (
     <section className="stack-tight" aria-labelledby={`${id}h`} data-money>
       <div className="section-h">
         <h2 id={`${id}h`}>{M.title}</h2>
         <Link to="/costs">{M.seeInCosts}</Link>
       </div>
-      <div className="kit-card money-card">
-        <div className="money-io">
-          <div>
-            <div className="cost-lab">{M.thisMonth}</div>
-            <div className="cost-mid tabular">{money(m.month_minor)}</div>
-          </div>
-          <div>
-            <div className="cost-lab">{M.sinceItStarted}</div>
-            <div className="cost-mid tabular">{money(m.lifetime_minor)}</div>
-          </div>
-        </div>
-        {line && <p className="muted small money-note">{line}</p>}
-      </div>
+      <div className="kit-card money-card">{numbers}</div>
     </section>
   );
 }

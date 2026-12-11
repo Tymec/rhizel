@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Room } from "../src/pages/Room";
 import { strings } from "../src/strings";
-import { AREA_ID, AREA2_ID, area, ROOM, system, VESSEL_ID, vessel } from "./fixtures";
+import { AREA_ID, AREA2_ID, area, equipment, ROOM, SYS_ID, system, VESSEL_ID, vessel } from "./fixtures";
 import { setWide } from "./media";
 import { httpError, mockApi, renderAt } from "./render";
 
@@ -265,5 +265,103 @@ describe("Room with areas", () => {
     open();
     expect(await screen.findByRole("region", { name: strings.places.freeStanding })).toBeInTheDocument();
     expect(await screen.findByRole("alert")).toBeInTheDocument();
+  });
+});
+
+describe("Room page folds on the phone", () => {
+  afterEach(() => setWide(false));
+  const RACK = { id: "rrrrrrrr-rrrr-4rrr-8rrr-rrrrrrrrrrrr", location_id: ROOM.id, name: "Shelf rack" };
+  const gear = [
+    equipment({ serves: [{ type: "system", id: SYS_ID, name: "DWC tote A" }] }),
+    equipment({
+      id: "cccccccc-cccc-4ccc-8ccc-ccccccccccc2",
+      name: "Air pump",
+      kind: "air_pump",
+      watts: 3,
+      hours_per_day: 24,
+    }),
+    equipment({
+      id: "cccccccc-cccc-4ccc-8ccc-ccccccccccc3",
+      name: "Clip fan",
+      kind: "fan",
+      watts: 10,
+      hours_per_day: 16,
+    }),
+    equipment({
+      id: "cccccccc-cccc-4ccc-8ccc-ccccccccccc4",
+      name: "Old lamp",
+      watts: 60,
+      status: "retired",
+      retired_at: "2026-11-20T00:00:00Z",
+    }),
+  ];
+  const money = {
+    month_minor: 790,
+    lifetime_minor: 5810,
+    gave_back_minor: 0,
+    passed_on: null,
+    parts: [],
+    month_parts: [],
+    equipment: [],
+    since: "2026-09-02",
+    badge: null,
+  };
+  const folded = (extra: Record<string, unknown> = {}) =>
+    api({
+      "GET /api/areas": [area()],
+      "GET /api/systems": [system({ area_id: AREA_ID, area_name: "Grow shelf" })],
+      "GET /api/racks": [RACK],
+      "GET /api/equipment": gear,
+      "GET /api/costs/scope": money,
+      ...extra,
+    });
+  const fold = (view: { container: HTMLElement }, label: string) => {
+    const found = [...view.container.querySelectorAll<HTMLDetailsElement>("details.room-fold")].find(
+      (d) => d.querySelector("summary > span")?.textContent === label,
+    );
+    if (!found) throw new Error(`no fold ${label}`);
+    return found;
+  };
+
+  it("folds Equipment, Money and Racks under About this room, with a count on each", async () => {
+    const user = userEvent.setup();
+    folded();
+    const view = open();
+    await screen.findByRole("region", { name: "Grow shelf" });
+    expect(screen.queryByRole("heading", { name: strings.gear.equipment.card })).toBeNull();
+    expect(screen.getByText(strings.roomPage.about)).toBeInTheDocument();
+    const eq = await waitFor(() => {
+      const d = fold(view, strings.roomPage.equipment);
+      expect(d).toHaveTextContent(strings.roomPage.devices(3, 58));
+      return d;
+    });
+    expect(eq.open).toBe(false);
+    await user.click(eq.querySelector("summary") as HTMLElement);
+    expect(within(eq).getByRole("button", { name: /LED panel/ })).toBeInTheDocument();
+    expect(within(eq).getByText(strings.roomPage.stopped(1))).toBeInTheDocument();
+    await user.click(within(eq).getByRole("button", { name: strings.gear.equipment.add }));
+    expect(await screen.findByRole("dialog", { name: strings.gear.equipment.add })).toBeInTheDocument();
+  });
+
+  it("Money and Racks folds say this month and how many racks, without nesting a card", async () => {
+    folded();
+    const view = open();
+    await screen.findByRole("region", { name: "Grow shelf" });
+    const m = await waitFor(() => {
+      const d = fold(view, strings.roomPage.money);
+      expect(d).toHaveTextContent(strings.roomPage.moneyMonth("$7.90"));
+      return d;
+    });
+    expect(within(m).getByRole("link", { name: strings.costs.money.seeInCosts })).toBeInTheDocument();
+    const racks = fold(view, strings.roomPage.racks);
+    expect(racks).toHaveTextContent("Shelf rack");
+    expect(view.container.querySelectorAll(".room-fold .kit-card, .room-fold .card")).toHaveLength(0);
+  });
+
+  it("a room without areas has no folds", async () => {
+    folded({ "GET /api/areas": [] });
+    const view = open();
+    await screen.findByRole("heading", { name: strings.gear.equipment.card });
+    expect(view.container.querySelector(".room-fold")).toBeNull();
   });
 });

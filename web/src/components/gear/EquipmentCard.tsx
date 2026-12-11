@@ -30,12 +30,15 @@ function Line({
   e,
   scope,
   month,
+  dim,
   onOpen,
 }: {
   e: EquipmentView;
   scope?: { type: ServeTarget; id: string };
   /** This month's electricity on this card, formatted. */
   month?: string;
+  /** Something that has stopped being used. */
+  dim?: boolean;
   onOpen?: () => void;
 }) {
   const others = e.serves.filter((s) => !(scope && s.type === scope.type && s.id === scope.id)).map((s) => s.name);
@@ -49,15 +52,36 @@ function Line({
   const rack = !scope && e.rack_name ? S.onRack(e.rack_name) : null;
   if (month) {
     const sub = [scope ? null : strings.gear.kinds[e.kind], powerText(e), where, rack].filter(Boolean).join(" · ");
-    return <Row onClick={onOpen} title={e.name} sub={sub} side={M.thisMonthSuffix(month)} chevron={Boolean(onOpen)} />;
+    return (
+      <Row
+        onClick={onOpen}
+        title={e.name}
+        sub={sub}
+        side={M.thisMonthSuffix(month)}
+        chevron={Boolean(onOpen)}
+        dim={dim}
+      />
+    );
   }
   const sub = [strings.gear.kinds[e.kind], where, rack].filter(Boolean).join(" · ");
-  return <Row onClick={onOpen} title={e.name} sub={sub} side={powerText(e)} chevron={Boolean(onOpen)} />;
+  return <Row onClick={onOpen} title={e.name} sub={sub} side={powerText(e)} chevron={Boolean(onOpen)} dim={dim} />;
 }
 
 /** Equipment on a room (everything in it, with a total), or on a system or vessel (what serves it). */
 export function EquipmentCard(props: Props) {
-  const { locationId, roomName } = props;
+  return <Gear {...props} framed />;
+}
+
+/**
+ * The room's equipment without the section and card around it, for a fold body (the phone's "About this room"):
+ * active rows, the stopped ones dimmed under a label, then the Add link.
+ */
+export function EquipmentList({ locationId, roomName }: { locationId: string; roomName?: string }) {
+  return <Gear variant="room" locationId={locationId} roomName={roomName} framed={false} />;
+}
+
+function Gear(props: Props & { framed: boolean }) {
+  const { locationId, roomName, framed } = props;
   const scope = props.variant === "scope" ? props.scope : undefined;
   const readOnly = props.variant === "scope" && props.retired === true;
   const list = useEquipment(
@@ -85,6 +109,40 @@ export function EquipmentCard(props: Props) {
   const powered = active.filter((e) => e.power === "fixed");
   const watts = powered.reduce((sum, e) => sum + (e.watts ?? 0), 0);
   const open = (e: EquipmentView) => (readOnly ? undefined : () => openSheet(e));
+  const sheet = (
+    <EquipmentSheet
+      open={sheetOpen}
+      onClose={() => setSheetOpen(false)}
+      locationId={locationId}
+      roomName={roomName}
+      equipment={editing}
+      preServe={scope}
+    />
+  );
+  if (!framed)
+    return (
+      <div className="room-fold-list">
+        {active.length === 0 && <p className="muted small gear-pad">{S.none}</p>}
+        {active.map((e) => (
+          <Line key={e.id} e={e} month={monthOf(e.id)} onOpen={open(e)} />
+        ))}
+        {stopped.length > 0 && (
+          <>
+            <p className="room-fold-label">{strings.roomPage.stopped(stopped.length)}</p>
+            {stopped.map((e) => (
+              <Line key={e.id} e={e} dim onOpen={() => openSheet(e)} />
+            ))}
+          </>
+        )}
+        <div className="room-fold-foot">
+          <button type="button" className="link-button settings-add" onClick={() => openSheet()}>
+            <Icon name="plus" size={16} />
+            {S.add}
+          </button>
+        </div>
+        {sheet}
+      </div>
+    );
   return (
     <section className="stack-tight" aria-label={S.card}>
       <div className="section-h">
@@ -123,14 +181,7 @@ export function EquipmentCard(props: Props) {
           </div>
         </details>
       )}
-      <EquipmentSheet
-        open={sheetOpen}
-        onClose={() => setSheetOpen(false)}
-        locationId={locationId}
-        roomName={roomName}
-        equipment={editing}
-        preServe={scope}
-      />
+      {sheet}
     </section>
   );
 }

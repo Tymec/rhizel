@@ -107,3 +107,72 @@
 .area-group {
   scroll-margin-top: 16px;
 }
+
+/* The phone room page's "About this room": Equipment, Money and Racks, each one folded row. */
+.room-fold-label {
+  margin: 0;
+  font-size: var(--fs-xs);
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.room-fold {
+  background: var(--surface);
+  border: 1px solid var(--edge);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+.room-fold > summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 48px;
+  padding: 10px 14px;
+  font-size: var(--fs-md);
+  font-weight: 700;
+  cursor: pointer;
+}
+.room-fold > summary::-webkit-details-marker {
+  display: none;
+}
+.room-fold-end {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-weight: 500;
+}
+.room-fold-end > svg {
+  transition: transform 160ms var(--ease);
+}
+.room-fold[open] .room-fold-end > svg {
+  transform: rotate(180deg);
+}
+.room-fold-body {
+  border-top: 1px solid var(--line);
+}
+.room-fold-list > .room-fold-label {
+  padding: 12px 14px 4px;
+}
+.room-fold-foot {
+  padding: 4px 14px 10px;
+  box-shadow: inset 0 1px 0 var(--line);
+}
+.room-fold-list > .kit-row + .room-fold-foot {
+  margin-top: 0;
+}
+.money-bare {
+  display: grid;
+  gap: 12px;
+  padding: 14px;
+}
+.money-bare-link {
+  justify-self: start;
+  font-weight: 700;
+  font-size: var(--fs-md);
+  color: var(--accent);
+  text-decoration: none;
+}

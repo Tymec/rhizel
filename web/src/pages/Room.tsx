@@ -22,7 +22,8 @@ import { strings } from "../strings";
 import { useWide } from "../useWide";
 import { AreaGroups } from "./room/AreaGroups";
 import { groupRoom } from "./room/groups";
-import { RackRows, RacksSection } from "./room/RacksCard";
+import { RacksSection } from "./room/RacksCard";
+import { RoomFolds } from "./room/RoomFolds";
 
 function SystemRows({ systems }: { systems: SystemView[] }) {
   return (
@@ -160,9 +161,7 @@ export function Room() {
         ) : (
           <>
             {areaGroups}
-            {equipmentCard}
-            {moneyCard}
-            {racks.data && racks.data.length > 0 && <RackRows racks={racks.data} systems={all} />}
+            <RoomFolds locationId={locationId} roomName={room.data.name} racks={racks.data ?? []} systems={all} />
           </>
         )
       ) : wide ? (
