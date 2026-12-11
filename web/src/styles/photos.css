@@ -1,0 +1,11 @@
+/* Photos: the viewer's extra lines, the shared strip, the Gallery. */
+.photo-origin,
+.photo-owner {
+  margin: -6px 0 0;
+}
+.photo-owner a {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-weight: 600;
+}
