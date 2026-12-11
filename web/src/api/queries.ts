@@ -196,7 +196,7 @@ export function useVessels(q: { location_id?: string; include_archived?: string 
   return useQuery({
     queryKey: keys.vessels(q),
     queryFn: () => apiFetch<VesselView[]>(`/api/vessels${qs(q)}`),
-    // Toggling "Show archived" swaps the key: keep the list on screen so the page doesn't collapse and jump.
+    // A new key (another room, or archived ones included) keeps the list on screen so the page doesn't collapse and jump.
     placeholderData: keepPreviousData,
   });
 }
