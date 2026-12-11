@@ -73,7 +73,7 @@ export function Room() {
 
   const areaList = areas.data ?? [];
   const hasAreas = areaList.length > 0;
-  useHashScroll(Boolean(hasAreas && systems.data && vessels.data));
+  useHashScroll(Boolean(room.data && hasAreas && systems.data && vessels.data));
 
   if (!room.data)
     return room.error ? <p className="page muted">{loadErrorText(room.error)}</p> : <Skeleton kind="page" />;

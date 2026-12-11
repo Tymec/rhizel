@@ -125,7 +125,9 @@ export function AreaGroups({ groups, racks, onEditArea, selection }: Props) {
               <span className="muted small tabular">{strings.areas.things(systems.length + vessels.length)}</span>
             </span>
             {selection ? (
-              <SelectAll onClick={() => selection.add(keysOf({ systems, vessels }))} />
+              systems.length + vessels.length > 0 && (
+                <SelectAll onClick={() => selection.add(keysOf({ systems, vessels }))} />
+              )
             ) : (
               <button type="button" className="link-button" onClick={() => onEditArea(area)}>
                 {strings.areas.edit}

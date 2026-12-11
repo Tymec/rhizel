@@ -212,7 +212,7 @@ describe("Price field", () => {
     renderAt(<EquipmentSheet open onClose={done} locationId={ROOM.id} />, { path: "/", url: "/" });
     await user.type(await screen.findByLabelText(strings.gear.equipment.name), "LED panel");
     await user.type(screen.getByLabelText(C.price.label), "189");
-    await user.click(screen.getByRole("button", { name: strings.gear.equipment.save }));
+    await user.click(screen.getByRole("button", { name: strings.gear.equipment.addConfirm }));
     await waitFor(() => expect(done).toHaveBeenCalled());
     const post = calls.findIndex((c) => c.method === "POST" && c.path === "/api/equipment");
     const put = calls.findIndex((c) => c.method === "PUT");

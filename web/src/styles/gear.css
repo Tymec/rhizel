@@ -274,6 +274,9 @@
   display: grid;
   gap: 2px;
 }
+.gear-checks > legend {
+  padding: 0;
+}
 .gear-check {
   display: flex;
   align-items: center;
@@ -524,6 +527,9 @@
   display: grid;
   gap: 8px;
 }
+.reach > p {
+  margin: 0;
+}
 .reach-card {
   background: var(--surface);
   border: 1px solid var(--edge);
@@ -597,4 +603,10 @@
 }
 .reach-group-body {
   display: grid;
+}
+
+/* What affects it: the Beside badge follows the device's name. */
+.affects-badge {
+  margin-left: 6px;
+  vertical-align: 2px;
 }

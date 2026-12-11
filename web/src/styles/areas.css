@@ -14,14 +14,25 @@
   font-size: var(--fs-sm);
   color: var(--muted);
 }
+/* Three tiles, then two that share the second row evenly (no hole); all five in one row from 520 px. */
 .area-kind-tiles {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 8px;
+}
+.area-kind-tile {
+  grid-column: span 2;
+}
+.area-kind-tile:nth-child(n + 4) {
+  grid-column: span 3;
 }
 @media (min-width: 520px) {
   .area-kind-tiles {
     grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+  .area-kind-tile,
+  .area-kind-tile:nth-child(n + 4) {
+    grid-column: auto;
   }
 }
 .area-kind-tile {
@@ -61,9 +72,15 @@
 .area-delete-wrap {
   padding-top: 4px;
 }
-.area-delete-ask > p,
-.area-delete-ask > button {
+.area-delete-ask > p {
   margin: 0;
+}
+/* Cancel and Delete side by side, the way a sheet's footer pairs them. */
+.area-delete-buttons {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 4px;
 }
 .area-delete-wrap > .button-danger {
   width: auto;
@@ -71,6 +88,11 @@
   padding: 0 16px;
   font-size: var(--fs-md);
   border-radius: var(--r-md);
+}
+@media (pointer: coarse) {
+  .area-delete-wrap > .button-danger {
+    min-height: var(--tap);
+  }
 }
 
 /* An empty room: one next step. */
@@ -97,13 +119,24 @@
 /* An area on the room page: kind icon, name and how many things stand there. */
 .area-h {
   display: inline-flex;
-  align-items: center;
+  align-items: baseline;
   gap: 8px;
   min-width: 0;
   color: var(--accent);
 }
+.area-h > svg {
+  flex: none;
+  align-self: center;
+}
 .area-h > h2 {
+  min-width: 0;
   color: var(--text);
+  overflow-wrap: anywhere;
+}
+/* A long name wraps; its count stays whole on the first line. */
+.area-h > .muted {
+  flex: none;
+  white-space: nowrap;
 }
 .area-h-quiet {
   color: var(--muted);
@@ -111,8 +144,20 @@
 .area-h-quiet > h2 {
   color: var(--muted);
 }
+/* A link to an area lands its heading under the sticky top bar (56 px on a phone), not behind it. */
 .area-group {
-  scroll-margin-top: 16px;
+  scroll-margin-top: 68px;
+}
+/* An area's name as a link inside a page's sub-line. Touch: a 44 px target that leaves the line as it is. */
+.area-link {
+  position: relative;
+}
+@media (pointer: coarse) {
+  .area-link::after {
+    content: "";
+    position: absolute;
+    inset: -13px -8px;
+  }
 }
 
 /* The phone room page's "About this room": Equipment, Money and Racks, each one folded row. */
@@ -183,6 +228,15 @@
   color: var(--accent);
   text-decoration: none;
 }
+/* Touch: a full 44 px target that keeps the fold's spacing. */
+@media (pointer: coarse) {
+  .money-bare-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--tap);
+    margin: -12px 0;
+  }
+}
 
 /* Select mode: a row you tick, and the bar with the count above the bottom nav (sticky at the foot on wide). */
 .select-row {
@@ -217,7 +271,7 @@
 .select-bar .button-soft,
 .select-bar .button-main {
   width: auto;
-  min-height: 40px;
+  min-height: var(--tap);
   padding: 0 18px;
 }
 .select-bar-note {

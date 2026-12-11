@@ -136,7 +136,7 @@ function EquipmentForm({
   return (
     <SaveForm
       initial={initial}
-      submitLabel={S.save}
+      submitLabel={equipment ? S.save : S.addConfirm}
       renderLayout={renderLayout}
       canSubmit={(v) => valid(v) && (!equipment || editPrice.ok)}
       onSaved={onDone}

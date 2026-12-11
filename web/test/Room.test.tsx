@@ -333,7 +333,7 @@ describe("Room page folds on the phone", () => {
     expect(screen.getByText(strings.roomPage.about)).toBeInTheDocument();
     const eq = await waitFor(() => {
       const d = fold(view, strings.roomPage.equipment);
-      expect(d).toHaveTextContent(strings.roomPage.devices(3, 58));
+      expect(d).toHaveTextContent(strings.gear.equipment.total(3, 58));
       return d;
     });
     expect(eq.open).toBe(false);
@@ -460,6 +460,9 @@ describe("Room select mode and moving things", () => {
     expect(screen.getByRole("checkbox", { name: "DWC tote A" })).toBeChecked();
     expect(screen.getByRole("checkbox", { name: "Cube tray" })).not.toBeChecked();
     expect(screen.getByText(strings.areas.selected(1))).toBeInTheDocument();
+    // An area with nothing in it has nothing to select.
+    const empty = screen.getByRole("region", { name: "Windowsill" });
+    expect(within(empty).queryByRole("button", { name: strings.areas.selectAll })).toBeNull();
   });
 
   it("offline, the bar's Move is disabled", async () => {

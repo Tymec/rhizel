@@ -129,25 +129,29 @@ function DeleteArea({
     );
   return (
     <div className="card stack-tight area-delete-ask">
-      <p>{S.deleteAsk(area.name)}</p>
+      <p>
+        <b>{S.deleteAsk(area.name)}</b>
+      </p>
       <p className="muted">{S.deleteBody(area.systems + area.vessels, roomName, lights)}</p>
       {del.error && (
         <p className="form-error" role="alert">
           {errorText(del.error)}
         </p>
       )}
-      <button
-        type="button"
-        className="button-danger"
-        disabled={!online || del.isPending}
-        onClick={() => del.mutate(undefined, { onSuccess: onDeleted })}
-      >
-        {S.deleteConfirm}
-      </button>
+      <div className="area-delete-buttons">
+        <button type="button" className="button-soft" onClick={() => setAsking(false)}>
+          {strings.actions.cancel}
+        </button>
+        <button
+          type="button"
+          className="button-danger"
+          disabled={!online || del.isPending}
+          onClick={() => del.mutate(undefined, { onSuccess: onDeleted })}
+        >
+          {S.deleteConfirm}
+        </button>
+      </div>
       {!online && <p className="muted small">{strings.offline.needsConnection}</p>}
-      <button type="button" className="button-soft" onClick={() => setAsking(false)}>
-        {strings.actions.cancel}
-      </button>
     </div>
   );
 }

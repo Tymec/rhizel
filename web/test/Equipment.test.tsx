@@ -95,7 +95,7 @@ describe("Equipment on the room page", () => {
     );
     expect(screen.getByRole("button", { name: /Timer/ })).toHaveTextContent(S.noPower);
     // 45 + 3 + 10 = 58; the timer uses no power and the old lamp has stopped.
-    expect(screen.getByText("3 things · 58 W")).toBeInTheDocument();
+    expect(screen.getByText("3 devices · 58 W")).toBeInTheDocument();
     expect(screen.getByText(S.stopped(1))).toBeInTheDocument();
   });
 
@@ -138,7 +138,7 @@ describe("Equipment on the room page", () => {
     expect(within(sheet).getByText("h/day")).toBeInTheDocument();
     await user.type(watts, "45");
     await user.type(hours, "16,5");
-    await user.click(within(sheet).getByRole("button", { name: S.save }));
+    await user.click(within(sheet).getByRole("button", { name: S.addConfirm }));
     await waitFor(() => expect(calls.some((c) => c.method === "POST")).toBe(true));
     const body = calls.find((c) => c.method === "POST")!.body as Record<string, unknown>;
     expect(body).toMatchObject({
@@ -189,7 +189,7 @@ describe("Equipment on the room page", () => {
     await user.click(await screen.findByRole("button", { name: S.add }));
     const sheet = screen.getByRole("dialog");
     await user.type(within(sheet).getByLabelText(S.name), "Lamp");
-    const save = within(sheet).getByRole("button", { name: S.save });
+    const save = within(sheet).getByRole("button", { name: S.addConfirm });
     const watts = within(sheet).getByRole("textbox", { name: S.wattsField });
     const hours = within(sheet).getByRole("textbox", { name: S.hoursField });
     for (const [w, h, okay] of [
@@ -249,7 +249,7 @@ describe("Equipment on the room page", () => {
     await user.click(within(sheet).getByRole("button", { name: S.powerNone }));
     expect(within(sheet).queryByLabelText(S.wattsField)).toBeNull();
     expect(within(sheet).queryByLabelText(S.hoursField)).toBeNull();
-    await user.click(within(sheet).getByRole("button", { name: S.save }));
+    await user.click(within(sheet).getByRole("button", { name: S.addConfirm }));
     await waitFor(() => expect(calls.some((c) => c.method === "POST")).toBe(true));
     const body = calls.find((c) => c.method === "POST")!.body as Record<string, unknown>;
     expect(body.power).toBe("none");
@@ -264,7 +264,7 @@ describe("Equipment on the room page", () => {
     await user.click(await screen.findByRole("button", { name: S.add }));
     const sheet = screen.getByRole("dialog");
     await user.type(within(sheet).getByLabelText(S.name), "Lamp");
-    await user.click(within(sheet).getByRole("button", { name: S.save }));
+    await user.click(within(sheet).getByRole("button", { name: S.addConfirm }));
     expect(await within(sheet).findByRole("alert")).toHaveTextContent("A retired system can't be served");
   });
 
@@ -352,7 +352,7 @@ describe("Equipment on system and vessel pages", () => {
     const sheet = screen.getByRole("dialog");
     expect(picks(sheet).getByRole("checkbox", { name: "DWC tote A" })).toBeChecked();
     await user.type(within(sheet).getByLabelText(S.name), "Extra light");
-    await user.click(within(sheet).getByRole("button", { name: S.save }));
+    await user.click(within(sheet).getByRole("button", { name: S.addConfirm }));
     await waitFor(() => expect(calls.some((c) => c.method === "POST")).toBe(true));
     expect(calls.find((c) => c.method === "POST")!.body).toMatchObject({
       location_id: ROOM.id,
@@ -406,7 +406,7 @@ describe("Equipment on system and vessel pages", () => {
     expect(within(sheet).getByText(ROOM.name)).toBeInTheDocument();
     expect(picks(sheet).getByRole("checkbox", { name: "Cube tray" })).toBeChecked();
     await user.type(within(sheet).getByLabelText(S.name), "Heat mat");
-    await user.click(within(sheet).getByRole("button", { name: S.save }));
+    await user.click(within(sheet).getByRole("button", { name: S.addConfirm }));
     await waitFor(() => expect(calls.some((c) => c.method === "POST")).toBe(true));
     expect(calls.find((c) => c.method === "POST")!.body).toMatchObject({
       serves: [{ type: "vessel", id: VESSEL_ID }],
@@ -534,7 +534,7 @@ describe("The reach picker and Beside", () => {
     await user.selectOptions(within(sheet).getByLabelText(S.kind), "fan");
     expect(pressed(sheet, S.reachWhole)).toBe("true");
     expect(within(sheet).getByText(S.wholeRoomNote(ROOM.name))).toBeInTheDocument();
-    await user.click(within(sheet).getByRole("button", { name: S.save }));
+    await user.click(within(sheet).getByRole("button", { name: S.addConfirm }));
     await waitFor(() => expect(calls.some((c) => c.method === "POST")).toBe(true));
     expect(post(calls)).toMatchObject({ kind: "fan", whole_room: true });
     expect(post(calls)).not.toHaveProperty("serves");
@@ -566,7 +566,7 @@ describe("The reach picker and Beside", () => {
     expect(tray).toBeDisabled();
     expect(reach.getByRole("checkbox", { name: "DWC tote A" })).toBeDisabled();
     expect(reach.getByText(S.throughArea("Grow shelf"))).toBeInTheDocument();
-    await user.click(within(sheet).getByRole("button", { name: S.save }));
+    await user.click(within(sheet).getByRole("button", { name: S.addConfirm }));
     await waitFor(() => expect(calls.some((c) => c.method === "POST")).toBe(true));
     expect((post(calls) as { serves: unknown }).serves).toEqual([{ type: "area", id: AREA_ID }]);
   });
@@ -590,7 +590,7 @@ describe("The reach picker and Beside", () => {
     await user.click(reach.getByRole("checkbox", { name: "Basil" }));
     expect(reach.getByText(S.singlesCount(1))).toBeInTheDocument();
     await user.click(reach.getByRole("checkbox", { name: "Grow shelf" }));
-    await user.click(within(sheet).getByRole("button", { name: S.save }));
+    await user.click(within(sheet).getByRole("button", { name: S.addConfirm }));
     await waitFor(() => expect(calls.some((c) => c.method === "POST")).toBe(true));
     expect((post(calls) as { serves: unknown }).serves).toEqual([{ type: "area", id: AREA_ID }]);
   });
@@ -696,7 +696,7 @@ describe("The reach picker and Beside", () => {
     await user.click(
       within(within(sheet).getByRole("group", { name: S.beside })).getByRole("checkbox", { name: "Cube tray" }),
     );
-    await user.click(within(sheet).getByRole("button", { name: S.save }));
+    await user.click(within(sheet).getByRole("button", { name: S.addConfirm }));
     await waitFor(() => expect(calls.some((c) => c.method === "POST")).toBe(true));
     expect(post(calls)).toMatchObject({
       serves: [{ type: "area", id: AREA_ID }],
@@ -708,7 +708,7 @@ describe("The reach picker and Beside", () => {
     const calls = areaApi();
     const { user, sheet } = await openAdd();
     await user.type(within(sheet).getByLabelText(S.name), "Lamp");
-    await user.click(within(sheet).getByRole("button", { name: S.save }));
+    await user.click(within(sheet).getByRole("button", { name: S.addConfirm }));
     await waitFor(() => expect(calls.some((c) => c.method === "POST")).toBe(true));
     expect(post(calls)).not.toHaveProperty("beside");
   });

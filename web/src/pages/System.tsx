@@ -148,7 +148,9 @@ export function System() {
             {s.area_id && s.area_name && (
               <>
                 {" · "}
-                <Link to={areaHref(s.location_id, s.area_id)}>{s.area_name}</Link>
+                <Link to={areaHref(s.location_id, s.area_id)} className="area-link">
+                  {s.area_name}
+                </Link>
               </>
             )}
           </p>

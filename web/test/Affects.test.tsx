@@ -75,7 +75,7 @@ describe("What affects it", () => {
     await user.click(within(card).getByRole("button", { name: strings.gear.equipment.add }));
     const sheet = screen.getByRole("dialog");
     await user.type(within(sheet).getByLabelText(strings.gear.equipment.name), "Extra light");
-    await user.click(within(sheet).getByRole("button", { name: strings.gear.equipment.save }));
+    await user.click(within(sheet).getByRole("button", { name: strings.gear.equipment.addConfirm }));
     await waitFor(() => expect(calls.some((c) => c.method === "POST")).toBe(true));
     expect(calls.find((c) => c.method === "POST")!.body).toMatchObject({ serves: [{ type: "system", id: SYS_ID }] });
   });

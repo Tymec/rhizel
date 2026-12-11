@@ -43,7 +43,7 @@ export function RoomFolds({ locationId, roomName, racks, systems }: Props) {
       <p className="room-fold-label">{strings.roomPage.about}</p>
       <Fold
         label={strings.roomPage.equipment}
-        meta={powered.length > 0 ? strings.roomPage.devices(powered.length, watts) : undefined}
+        meta={powered.length > 0 ? strings.gear.equipment.total(powered.length, watts) : undefined}
       >
         <EquipmentList locationId={locationId} roomName={roomName} />
       </Fold>

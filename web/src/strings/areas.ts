@@ -52,7 +52,6 @@ export const areas = {
     money: "Money",
     racks: "Racks",
     moneyMonth: (amount: string) => `${amount} this month`,
-    devices: (n: number, w: number) => `${count(n, "device")} · ${w} W`,
     emptyTitle: "Nothing here yet",
     emptyBody: "Add the first pot, tray or system that stands in this room. Areas and equipment can come later.",
     emptyAdd: "Add a pot or system",

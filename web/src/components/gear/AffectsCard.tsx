@@ -3,7 +3,7 @@ import { useState } from "react";
 import { useAffects, useEquipment } from "../../api/gearQueries";
 import { strings } from "../../strings";
 import { Icon } from "../icons";
-import { Badge, Card, Row } from "../kit";
+import { Card, Row } from "../kit";
 import { EquipmentSheet } from "./EquipmentSheet";
 
 const S = strings.gear.affects;
@@ -72,9 +72,13 @@ export function AffectsCard({
           return (
             <Row
               key={`${a.equipment.id}:${a.via}:${a.via_name}`}
-              title={a.equipment.name}
+              title={
+                <>
+                  {a.equipment.name}
+                  {a.position === "beside" && <span className="badge badge-plain affects-badge">{S.beside}</span>}
+                </>
+              }
               sub={lineOf(a)}
-              badges={a.position === "beside" ? <Badge tone="plain">{S.beside}</Badge> : undefined}
               onClick={full ? () => openSheet(full) : undefined}
               chevron={Boolean(full)}
             />

@@ -159,7 +159,9 @@ export function Vessel() {
             {v.area_id && v.area_name && (
               <>
                 {" · "}
-                <Link to={areaHref(v.location_id, v.area_id)}>{v.area_name}</Link>
+                <Link to={areaHref(v.location_id, v.area_id)} className="area-link">
+                  {v.area_name}
+                </Link>
               </>
             )}
           </p>
