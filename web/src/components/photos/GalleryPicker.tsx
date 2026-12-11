@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { type GalleryFilter, useGalleryOwners } from "../../api/galleryQueries";
 import { normalize } from "../../search";
 import { strings } from "../../strings";
+import { useWide } from "../../useWide";
 import { TextField } from "../fields";
 import { Card, Row, Segmented } from "../kit";
 import { loadErrorText } from "../SaveForm";
@@ -31,6 +32,7 @@ export function GalleryPicker({
   onPick: (f: GalleryFilter) => void;
   onClose: () => void;
 }) {
+  const wide = useWide();
   const owners = useGalleryOwners(open);
   const [segment, setSegment] = useState<Segment>(segmentOf(filter));
   const [q, setQ] = useState("");
@@ -98,7 +100,8 @@ export function GalleryPicker({
 
   return (
     <Sheet open={open} title={T.pickTitle} closeLabel={strings.actions.close} onClose={onClose}>
-      <div className="stack gallery-picker">
+      {/* On a phone the sheet opens on the list, not the search field, so the keyboard stays down until asked for. */}
+      <div className="stack gallery-picker" tabIndex={-1} data-autofocus={wide ? undefined : true}>
         <Segmented
           label={T.pickTitle}
           value={segment}

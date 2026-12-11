@@ -1,9 +1,10 @@
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { PhotoStrip } from "../src/components/photos/PhotoStrip";
 import { type StripPhoto, stripPhotoOf } from "../src/components/photos/PhotoViewerSheet";
 import { BATCH_ID, photos } from "./fixtures";
+import { setWide } from "./media";
 import { mockApi, renderAt } from "./render";
 
 const strip = (list: StripPhoto[] | undefined, props: Record<string, unknown> = {}) => {
@@ -22,6 +23,8 @@ const strip = (list: StripPhoto[] | undefined, props: Record<string, unknown> = 
 const some = (n: number, over: Record<string, unknown> = {}) => photos(n, over).map(stripPhotoOf);
 
 describe("PhotoStrip", () => {
+  afterEach(() => setWide(false));
+
   it("shows every photo of a short list, with the count and no See all", () => {
     strip(some(3));
     const section = screen.getByRole("region", { name: "Photos" });
@@ -72,5 +75,20 @@ describe("PhotoStrip", () => {
     expect(within(dialog).getByText("Photo")).toBeInTheDocument();
     expect(within(dialog).getByLabelText("Caption")).toHaveValue("Photo 1");
     expect(within(dialog).getByText("From Dragon fruit 1")).toBeInTheDocument();
+  });
+
+  it("opens the viewer on the photo on a phone, so the keyboard stays down", async () => {
+    strip(some(2));
+    await userEvent.click(screen.getByRole("button", { name: "Photo 1" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByRole("img", { name: "Photo 1" })).toHaveFocus();
+  });
+
+  it("opens the viewer on the caption on a wide screen", async () => {
+    setWide(true);
+    strip(some(2));
+    await userEvent.click(screen.getByRole("button", { name: "Photo 1" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByLabelText("Caption")).toHaveFocus();
   });
 });

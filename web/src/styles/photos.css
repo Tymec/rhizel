@@ -8,6 +8,23 @@
   align-items: center;
   gap: 2px;
   font-weight: 600;
+  text-decoration: none;
+}
+@media (hover: hover) {
+  .photo-owner a:hover {
+    text-decoration: underline;
+  }
+}
+/* Touch: a full 44 px target; the negative margins keep the line where it is. */
+@media (pointer: coarse) {
+  .photo-owner a {
+    min-height: var(--tap);
+    margin: -12px 0;
+  }
+}
+/* On a phone the viewer opens with the photo focused, not the caption, so the keyboard stays down. */
+.photo-viewer-img:focus {
+  outline: none;
 }
 .section-h-count {
   margin-left: 8px;
@@ -32,23 +49,46 @@
   border-radius: var(--r-md);
   cursor: pointer;
 }
+/* Inside the tile: the strip scrolls, so a ring outside it would be cut off. */
 .photo-strip-tile:focus-visible {
   outline: 2px solid var(--accent);
-  outline-offset: 2px;
+  outline-offset: -2px;
+}
+/* Phone: the strip runs to the screen's right edge, so a cut tile says there is more to swipe to. */
+@media (max-width: 899px) {
+  .photo-strip {
+    margin-right: calc(var(--gutter) * -1);
+    padding-right: var(--gutter);
+  }
+}
+/* A narrow page's wide column (the seed batch): eight tiles fill the row from edge to edge. */
+@media (min-width: 900px) {
+  .page-narrow .photo-strip {
+    display: grid;
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+  }
+  .page-narrow .photo-strip img {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 1;
+  }
 }
 
 /* Gallery */
+/* min-width: a long name shortens inside the chip instead of widening the page. */
 .gallery-filter {
   display: flex;
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
+  min-width: 0;
   min-height: 44px;
 }
 .gallery-chip {
   display: inline-flex;
   align-items: center;
   max-width: 100%;
+  min-width: 0;
   min-height: 36px;
   border-radius: var(--r-pill);
   background: var(--soft);
@@ -64,6 +104,7 @@
   cursor: pointer;
 }
 .gallery-chip-main {
+  min-width: 0;
   min-height: 36px;
   padding: 0 6px 0 14px;
   border-radius: var(--r-pill);
@@ -94,10 +135,35 @@
   font-weight: 650;
   cursor: pointer;
 }
+/* Touch: 44 px targets inside the 44 px filter line; the pill keeps its 36 px. */
+@media (pointer: coarse) {
+  .gallery-chip-all {
+    position: relative;
+  }
+  .gallery-chip-all::before {
+    content: "";
+    position: absolute;
+    inset: -5px 0;
+  }
+  .gallery-chip-main {
+    min-height: var(--tap);
+    margin: -4px 0;
+  }
+  .gallery-chip-x {
+    width: var(--tap);
+    height: var(--tap);
+    margin: -4px;
+  }
+}
 .gallery-chip-all:focus-visible,
 .gallery-chip button:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
+}
+/* A new filter keeps the photos on screen, dimmed, until its own arrive. */
+.gallery-page.is-stale > :is(.gallery-month, .button-soft, .kit-card, .link-button) {
+  opacity: 0.55;
+  transition: opacity 160ms var(--ease);
 }
 .gallery-grid {
   display: grid;
@@ -143,6 +209,12 @@
 /* Five segments need more than a phone sheet is wide at the usual padding: let the stack shrink, tighten the buttons. */
 .gallery-picker {
   min-width: 0;
+}
+.gallery-picker:focus {
+  outline: none;
+}
+.gallery-picker > p {
+  margin: 0;
 }
 .gallery-picker .segmented button {
   padding: 0 4px;

@@ -1,5 +1,5 @@
 import { type GalleryKind, type GalleryOwnerRef, type GalleryPhoto, relTime, todayIn } from "@rhizel/shared";
-import { type CSSProperties, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 import { useSettings } from "../api/careQueries";
 import { filterFromParams, filterToSearch, type GalleryFilter, useGallery } from "../api/galleryQueries";
@@ -34,9 +34,13 @@ export function Gallery() {
   const [picking, setPicking] = useState(false);
 
   const first = log.data?.pages[0];
-  const owner = first?.filter_owner ?? null;
+  /** The last filter's photos, still on screen while this one's load. */
+  const stale = log.isPlaceholderData;
   const total = first?.total;
   const filtered = Object.keys(filter).length > 0;
+  /** The one thing the address asks for (never the last filter's, while its photos are still showing). */
+  const shown = first?.filter_owner ?? null;
+  const owner = shown && filter[shown.type] === shown.id ? shown : null;
 
   const months = useMemo(() => {
     const out: Month[] = [];
@@ -86,15 +90,10 @@ export function Gallery() {
     </>
   ) : (
     <>
-      {months.map((m, i) => {
+      {months.map((m) => {
         const label = T.monthLabel(m.ym);
         return (
-          <section
-            key={m.ym}
-            className="stack-tight gallery-month"
-            style={{ "--i": i } as CSSProperties}
-            aria-label={label}
-          >
+          <section key={m.ym} className="stack-tight gallery-month" aria-label={label}>
             <h2 className="step-h tabular">{T.month(label, counts[m.ym] ?? m.photos.length)}</h2>
             <div className="gallery-grid">
               {m.photos.map((p) => (
@@ -125,8 +124,32 @@ export function Gallery() {
     </>
   );
 
+  /** The one filter control: "All photos" with a down arrow, or the removable chip. */
+  const control =
+    filter.kind || owner ? (
+      <span className="gallery-chip">
+        <button type="button" className="gallery-chip-main" onClick={openPicker}>
+          {owner ? (
+            <>
+              <small>{T.kindOne[owner.type]}</small> {ownerName(owner)}
+            </>
+          ) : (
+            filter.kind && T.kindChip[filter.kind]
+          )}
+        </button>
+        <button type="button" className="gallery-chip-x" aria-label={T.clear} onClick={clear}>
+          <Icon name="close" size={14} />
+        </button>
+      </span>
+    ) : !filtered && total !== undefined && total > 0 ? (
+      <button type="button" className="gallery-chip gallery-chip-all" onClick={openPicker}>
+        {T.allPhotos}
+        <Icon name="down" size={14} />
+      </button>
+    ) : null;
+
   return (
-    <section className="page page-narrow stack">
+    <section className={`page page-narrow stack gallery-page${stale ? " is-stale" : ""}`}>
       {owner ? (
         <TopBar backTo={ownerPath(owner)} backLabel={ownerName(owner)} title={T.title} />
       ) : (
@@ -138,30 +161,8 @@ export function Gallery() {
           {total !== undefined && <p className="muted tabular">{T.count(total)}</p>}
         </div>
       </header>
-      <div className="gallery-filter">
-        {!filtered && total !== undefined && total > 0 && (
-          <button type="button" className="gallery-chip gallery-chip-all" onClick={openPicker}>
-            {T.allPhotos}
-            <Icon name="down" size={14} />
-          </button>
-        )}
-        {(filter.kind || owner) && (
-          <span className="gallery-chip">
-            <button type="button" className="gallery-chip-main" onClick={openPicker}>
-              {owner ? (
-                <>
-                  <small>{T.kindOne[owner.type]}</small> {ownerName(owner)}
-                </>
-              ) : (
-                filter.kind && T.kindChip[filter.kind]
-              )}
-            </button>
-            <button type="button" className="gallery-chip-x" aria-label={T.clear} onClick={clear}>
-              <Icon name="close" size={14} />
-            </button>
-          </span>
-        )}
-      </div>
+      {/* The line keeps its height while loading; with nothing to filter (no photos, a thing that is gone) it goes. */}
+      {(control || log.isPending || stale) && <div className="gallery-filter">{control}</div>}
       {body}
       <GalleryPicker open={picking} filter={filter} onPick={pick} onClose={() => setPicking(false)} />
       <PhotoViewerSheet

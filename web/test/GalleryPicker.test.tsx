@@ -1,8 +1,9 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { Gallery } from "../src/pages/Gallery";
 import { BATCH_ID, galleryOwners, galleryPage, galleryPhoto } from "./fixtures";
+import { setWide } from "./media";
 import { mockApi, renderAt } from "./render";
 
 const SETTINGS = { timezone: "Europe/Warsaw", digest_time: "08:00", quiet_hours: null, escalate_after_days: 3 };
@@ -44,6 +45,8 @@ const open = (url: string, owners: unknown = OWNERS) => {
 };
 
 describe("Gallery picker", () => {
+  afterEach(() => setWide(false));
+
   it("opens on All with the hint and one row for everything", async () => {
     open("/gallery");
     await userEvent.click(await screen.findByRole("button", { name: /All photos/ }));
@@ -101,5 +104,31 @@ describe("Gallery picker", () => {
     await userEvent.type(await within(dialog).findByLabelText("Search"), "batch 3");
     expect(within(dialog).getByRole("button", { name: /Batch 3/ })).toBeInTheDocument();
     expect(within(dialog).queryByRole("button", { name: /Batch 4/ })).toBeNull();
+  });
+
+  /** Opens the picker a second time, when the list is already there as the sheet opens. */
+  const reopenOnManyBatches = async () => {
+    const many = Array.from({ length: 9 }, (_, i) =>
+      owner({ id: `bbbbbbbb-bbbb-4bbb-8bbb-${String(i).padStart(12, "0")}`, name: `Batch ${i}`, count: 1 }),
+    );
+    open(
+      "/gallery?kind=batch",
+      galleryOwners({ total: 9, kinds: { plant: 0, batch: 9, system: 0, vessel: 0 }, owners: many }),
+    );
+    const chip = await screen.findByRole("button", { name: "Seed batches" });
+    await userEvent.click(chip);
+    await within(await screen.findByRole("dialog", { name: "Show photos of" })).findByLabelText("Search");
+    await userEvent.keyboard("{Escape}");
+    await userEvent.click(chip);
+    return within(await screen.findByRole("dialog", { name: "Show photos of" })).getByLabelText("Search");
+  };
+
+  it("opens without the search field focused on a phone, so the keyboard stays down", async () => {
+    expect(await reopenOnManyBatches()).not.toHaveFocus();
+  });
+
+  it("opens on the search field on a wide screen", async () => {
+    setWide(true);
+    expect(await reopenOnManyBatches()).toHaveFocus();
   });
 });

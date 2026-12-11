@@ -94,6 +94,7 @@ describe("Gallery", () => {
     expect(await screen.findByText(/No photos yet\. Add one from/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /All photos/ })).toBeNull();
     expect(screen.getByText("No photos")).toBeInTheDocument();
+    expect(document.querySelector(".gallery-filter")).toBeNull();
   });
 
   it("shows a kind as a chip", async () => {
@@ -105,6 +106,23 @@ describe("Gallery", () => {
     open(`/gallery?batch=${BATCH_ID}`, () => httpError(404, "No such seed batch", "not_found"));
     expect(await screen.findByRole("alert")).toHaveTextContent("This no longer exists.");
     expect(screen.getByRole("button", { name: "Show all photos" })).toBeInTheDocument();
+    expect(document.querySelector(".gallery-filter")).toBeNull();
+  });
+
+  it("keeps the photos on screen while another filter loads, without the old chip", async () => {
+    let answer: (page: unknown) => void = () => {};
+    open(`/gallery?batch=${BATCH_ID}`, (_b: unknown, url: URL) =>
+      url.searchParams.get("batch") ? page() : new Promise((resolve) => (answer = resolve)),
+    );
+    await screen.findByRole("heading", { name: "December 2026 · 9" });
+    await userEvent.click(screen.getByRole("button", { name: "Show all photos" }));
+    expect(screen.getByRole("heading", { name: "December 2026 · 9" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Habanada/ })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Habanada" })).toBeNull();
+    expect(screen.getByRole("button", { name: /All photos/ })).toBeInTheDocument();
+    answer(galleryPage({ total: 1 }));
+    await waitFor(() => expect(screen.queryByRole("heading", { name: "December 2026 · 9" })).toBeNull());
+    expect(screen.getByText("1 photo")).toBeInTheDocument();
   });
 
   it("goes back to Settings on the phone when nothing is filtered", async () => {
