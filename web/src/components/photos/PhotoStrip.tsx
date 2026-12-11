@@ -12,8 +12,9 @@ const SHOWN = 8;
 
 /**
  * The newest photos of one thing (plant, seed batch, system or vessel), See all above 8, and Photo where the page
- * has no other way to add one. A tapped tile opens the viewer here. The heading counts them until See all does. A strip that is always there keeps its heading
- * (and Photo) while the photos load or when they can't; one that hides when empty shows up with its first photo.
+ * has no other way to add one. A tapped tile opens the viewer here. The heading counts the photos until See all
+ * does. A strip that is always there keeps its heading (and Photo) while the photos load or when they can't; one
+ * that hides when empty shows up with its first photo.
  */
 export function PhotoStrip({
   photos,
