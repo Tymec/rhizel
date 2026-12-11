@@ -86,3 +86,24 @@
   justify-content: center;
   gap: 6px;
 }
+
+/* An area on the room page: kind icon, name and how many things stand there. */
+.area-h {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  color: var(--accent);
+}
+.area-h > h2 {
+  color: var(--text);
+}
+.area-h-quiet {
+  color: var(--muted);
+}
+.area-h-quiet > h2 {
+  color: var(--muted);
+}
+.area-group {
+  scroll-margin-top: 16px;
+}

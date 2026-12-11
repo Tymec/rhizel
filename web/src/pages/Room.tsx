@@ -1,10 +1,11 @@
-import type { SystemView } from "@rhizel/shared";
+import type { AreaView, SystemView } from "@rhizel/shared";
 import { useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import { useAreas } from "../api/areaQueries";
 import { useEquipment } from "../api/gearQueries";
 import { useCreateRack, useDeleteLocation, useLocation, useRacks, useSystems, useVessels } from "../api/queries";
 import { useSingleFlight } from "../api/singleFlight";
+import { useHashScroll } from "../areas";
 import { ActionMenu } from "../components/ActionMenu";
 import { AreaSheet } from "../components/areas/AreaSheet";
 import { MoneyCard } from "../components/costs/MoneyCard";
@@ -19,6 +20,9 @@ import { Skeleton } from "../components/Skeleton";
 import { VesselSheet } from "../components/VesselSheet";
 import { strings } from "../strings";
 import { useWide } from "../useWide";
+import { AreaGroups } from "./room/AreaGroups";
+import { groupRoom } from "./room/groups";
+import { RackRows, RacksSection } from "./room/RacksCard";
 
 function SystemRows({ systems }: { systems: SystemView[] }) {
   return (
@@ -51,10 +55,15 @@ export function Room() {
   const createRack = useCreateRack();
   const vessels = useVessels({ location_id: locationId });
   const [sheet, setSheet] = useState<RoomSheet | null>(null);
+  const [editingArea, setEditingArea] = useState<AreaView | null>(null);
   const areas = useAreas(locationId);
   const wide = useWide();
   // Same query as the card, so it is fetched once; retired equipment also keeps the room from being deleted.
   const equipment = useEquipment({ location_id: locationId, include_retired: true });
+
+  const areaList = areas.data ?? [];
+  const hasAreas = areaList.length > 0;
+  useHashScroll(Boolean(hasAreas && systems.data && vessels.data));
 
   if (!room.data)
     return room.error ? <p className="page muted">{loadErrorText(room.error)}</p> : <Skeleton kind="page" />;
@@ -100,6 +109,9 @@ export function Room() {
   );
   const moneyCard = <MoneyCard variant="place" scope={{ type: "room", id: locationId }} />;
   const equipmentCard = <EquipmentCard variant="room" locationId={locationId} roomName={room.data.name} />;
+  const areaGroups = (
+    <AreaGroups groups={groupRoom(areaList, all, ves)} racks={racks.data ?? []} onEditArea={(a) => setEditingArea(a)} />
+  );
 
   return (
     <section className="page stack">
@@ -111,7 +123,9 @@ export function Room() {
             <p className="muted">{strings.roomPage.emptyTitle}</p>
           ) : (
             systems.data &&
-            vessels.data && <p className="muted">{strings.places.roomMeta(all.length, ves.length, 0)}</p>
+            vessels.data && (
+              <p className="muted">{strings.places.roomMeta(all.length, ves.length, 0, areaList.length)}</p>
+            )
           )}
         </div>
         {!empty && (
@@ -133,6 +147,24 @@ export function Room() {
             {strings.roomPage.emptyAdd}
           </button>
         </div>
+      ) : hasAreas ? (
+        wide ? (
+          <div className="room-cols">
+            <div className="stack">{areaGroups}</div>
+            <div className="stack">
+              {equipmentCard}
+              {moneyCard}
+              <RacksSection racks={racks.data ?? []} systems={all} />
+            </div>
+          </div>
+        ) : (
+          <>
+            {areaGroups}
+            {equipmentCard}
+            {moneyCard}
+            {racks.data && racks.data.length > 0 && <RackRows racks={racks.data} systems={all} />}
+          </>
+        )
       ) : wide ? (
         <div className="room-cols">
           <div className="stack">
@@ -153,6 +185,11 @@ export function Room() {
           {equipmentCard}
           {vesselsPanel}
         </>
+      )}
+      {areas.isError && (
+        <p className="form-error" role="alert">
+          {loadErrorText(areas.error)}
+        </p>
       )}
 
       <ActionMenu
@@ -178,6 +215,13 @@ export function Room() {
         onClose={() => setSheet(null)}
         locationId={locationId}
         roomName={room.data.name}
+      />
+      <AreaSheet
+        open={editingArea !== null}
+        onClose={() => setEditingArea(null)}
+        locationId={locationId}
+        roomName={room.data.name}
+        area={editingArea ?? undefined}
       />
       <VesselSheet open={sheet === "vessel"} onClose={() => setSheet(null)} locationId={locationId} />
       <EquipmentSheet

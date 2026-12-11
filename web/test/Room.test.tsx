@@ -3,9 +3,9 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Room } from "../src/pages/Room";
 import { strings } from "../src/strings";
-import { ROOM, system, VESSEL_ID, vessel } from "./fixtures";
+import { AREA_ID, AREA2_ID, area, ROOM, system, VESSEL_ID, vessel } from "./fixtures";
 import { setWide } from "./media";
-import { mockApi, renderAt } from "./render";
+import { httpError, mockApi, renderAt } from "./render";
 
 function api(extra: Record<string, unknown> = {}) {
   return mockApi({
@@ -184,5 +184,86 @@ describe("Room money card", () => {
     const card = await screen.findByRole("region", { name: strings.costs.money.title });
     const right = view.container.querySelector(".room-cols > .stack:last-child") as HTMLElement;
     expect(within(right).getByRole("region", { name: strings.costs.money.title })).toBe(card);
+  });
+});
+
+describe("Room with areas", () => {
+  afterEach(() => setWide(false));
+  const RACK = { id: "rrrrrrrr-rrrr-4rrr-8rrr-rrrrrrrrrrrr", location_id: ROOM.id, name: "Shelf rack" };
+  const sill = area({ id: AREA2_ID, name: "Windowsill", kind: "windowsill", sort: 1 });
+  const withAreas = (extra: Record<string, unknown> = {}) =>
+    api({
+      "GET /api/areas": [area(), sill],
+      "GET /api/systems": [system({ area_id: AREA_ID, area_name: "Grow shelf", rack_id: RACK.id })],
+      "GET /api/vessels": [vessel()],
+      "GET /api/racks": [RACK],
+      ...extra,
+    });
+
+  it("groups things under their areas, then Not in an area", async () => {
+    const user = userEvent.setup();
+    withAreas();
+    open();
+    const shelf = await screen.findByRole("region", { name: "Grow shelf" });
+    const win = screen.getByRole("region", { name: "Windowsill" });
+    const none = screen.getByRole("region", { name: strings.areas.notInArea });
+    const follows = (a: Node, b: Node) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(follows(shelf, win) && follows(win, none)).toBe(true);
+    expect(within(shelf).getByRole("link", { name: /DWC tote A/ })).toHaveTextContent("Shelf rack");
+    expect(within(none).getByRole("link", { name: /Cube tray/ })).toBeInTheDocument();
+    expect(within(win).getByText(strings.areas.emptyArea)).toBeInTheDocument();
+    expect(screen.getByText("2 areas · 1 system · 1 vessel")).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: strings.places.freeStanding })).toBeNull();
+    await user.click(within(shelf).getByRole("button", { name: strings.areas.edit }));
+    expect(await screen.findByRole("dialog", { name: strings.areas.editTitle })).toBeInTheDocument();
+  });
+
+  it("wide: Equipment, Money and Racks sit in the right column, in that order", async () => {
+    setWide(true);
+    withAreas({
+      "GET /api/costs/scope": {
+        month_minor: 1413,
+        lifetime_minor: 5810,
+        gave_back_minor: 0,
+        passed_on: null,
+        parts: [],
+        month_parts: [],
+        since: "2026-09-02",
+        badge: null,
+      },
+    });
+    const view = open();
+    await screen.findByRole("region", { name: "Grow shelf" });
+    const right = view.container.querySelector(".room-cols > .stack:last-child") as HTMLElement;
+    const names = await waitFor(() => {
+      const found = within(right).getAllByRole("region");
+      expect(found).toHaveLength(3);
+      return found.map((r) => r.getAttribute("aria-label") ?? r.querySelector("h2")?.textContent);
+    });
+    expect(names).toEqual([strings.gear.equipment.card, strings.costs.money.title, strings.roomPage.racks]);
+    expect(within(right).getByText("Shelf rack")).toBeInTheDocument();
+  });
+
+  it("scrolls to the area named in the link", async () => {
+    const scroll = vi.fn();
+    Element.prototype.scrollIntoView = scroll;
+    withAreas();
+    renderAt(<Room />, { path: "/places/:locationId", url: `/places/${ROOM.id}#area-${AREA2_ID}` });
+    await screen.findByRole("region", { name: "Windowsill" });
+    await waitFor(() => expect(scroll).toHaveBeenCalledTimes(1));
+    expect(scroll.mock.contexts[0]).toBe(screen.getByRole("region", { name: "Windowsill" }));
+  });
+
+  it("a room with no areas still has Free-standing", async () => {
+    api({ "GET /api/systems": [system()] });
+    open();
+    expect(await screen.findByRole("region", { name: strings.places.freeStanding })).toBeInTheDocument();
+  });
+
+  it("a failed areas load leaves the room as a room without areas", async () => {
+    api({ "GET /api/areas": httpError(500, "boom", "internal"), "GET /api/systems": [system()] });
+    open();
+    expect(await screen.findByRole("region", { name: strings.places.freeStanding })).toBeInTheDocument();
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
   });
 });
