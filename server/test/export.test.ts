@@ -2,7 +2,7 @@ import { createECDH, randomBytes } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { pushDevice, setting } from "../src/db/schema.js";
-import { EXPORT_TABLES, toCsv } from "../src/export/service.js";
+import { csvCell, EXPORT_TABLES, toCsv } from "../src/export/service.js";
 import { careApi } from "./careHelpers.js";
 import { makeTestApp, type TestApp } from "./helpers.js";
 
@@ -88,6 +88,52 @@ describe("export", () => {
     expect(toCsv(["t", "j", "n"], [{ t: new Date("2026-11-23T10:00:00Z"), j: { x: 1 }, n: 2.5 }])).toBe(
       '﻿t,j,n\r\n2026-11-23T10:00:00.000Z,"{""x"":1}",2.5\r\n',
     );
+  });
+
+  describe("csv formula injection", () => {
+    it.each(["=1+1", "+1", "-1", "@SUM(A1)", "\tx", "\rx"])("prefixes text starting with %j", (text) => {
+      expect(csvCell(text).replace(/^"|"$/g, "")).toBe(`'${text}`);
+    });
+
+    it("leaves ordinary text, numbers and empty cells alone", () => {
+      expect(csvCell("Habanero")).toBe("Habanero");
+      expect(csvCell("a=b")).toBe("a=b");
+      expect(csvCell("")).toBe("");
+      expect(csvCell(null)).toBe("");
+      expect(csvCell(-12.5)).toBe("-12.5");
+      expect(csvCell(0)).toBe("0");
+      expect(csvCell(true)).toBe("true");
+      expect(csvCell(new Date("2026-11-23T10:00:00Z"))).toBe("2026-11-23T10:00:00.000Z");
+    });
+
+    it("prefixes before quoting", () => {
+      expect(csvCell('=HYPERLINK("http://x.test","click"),1')).toBe(`"'=HYPERLINK(""http://x.test"",""click""),1"`);
+      expect(csvCell("-a\nb")).toBe(`"'-a\nb"`);
+    });
+
+    it("keeps numbers numeric in a row", () => {
+      expect(toCsv(["n", "s"], [{ n: -12.5, s: "-12.5" }])).toBe("\uFEFFn,s\r\n-12.5,'-12.5\r\n");
+    });
+
+    it("exports a formula-looking plant name and product name as text", async () => {
+      const evil = '=HYPERLINK("http://evil.test","x")';
+      try {
+        await ok("PATCH", `/api/plants/${plantId}`, { name: evil });
+        await ok(
+          "POST",
+          "/api/products",
+          { name: "+cmd|' /C calc'!A0", product_role: "nutrient", unit: "l", size: 1 },
+          201,
+        );
+        const plants = (await api("GET", "/api/export/plants.csv")).body;
+        expect(plants).toContain(`"'=HYPERLINK(""http://evil.test"",""x"")"`);
+        expect(plants).not.toMatch(/(^|,|\n)"?=HYPERLINK/);
+        const products = (await api("GET", "/api/export/products.csv")).body;
+        expect(products).toContain("'+cmd|");
+      } finally {
+        await ok("PATCH", `/api/plants/${plantId}`, { name: "Habanero" });
+      }
+    });
   });
 
   it("exports seed packets as a table", async () => {
