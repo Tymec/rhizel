@@ -249,3 +249,19 @@
     padding-bottom: 1rem;
   }
 }
+
+/* Room and Area side by side on wide screens, stacked on the phone; Area alone leaves Room full width. */
+.area-row {
+  display: grid;
+  gap: 14px;
+}
+@media (min-width: 640px) {
+  .area-row:has(> .field + .field) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+}
+/* Only holds a portalled sheet: no box of its own. */
+.area-nested {
+  display: contents;
+}

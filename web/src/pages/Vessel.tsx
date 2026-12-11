@@ -4,6 +4,8 @@ import { useScopeMoney } from "../api/costQueries";
 import { useBatches, usePatchVessel, useVessel } from "../api/propagationQueries";
 import { useLocations, usePlants, useSpeciesIcons, useSpeciesList } from "../api/queries";
 import { useSingleFlight } from "../api/singleFlight";
+import { areaPatch } from "../areas";
+import { AreaSelect } from "../components/areas/AreaSelect";
 import { BatchRow, BatchSheet } from "../components/BatchParts";
 import { CareTiles } from "../components/care/CareTiles";
 import { RemindersList } from "../components/care/RemindersList";
@@ -209,14 +211,26 @@ export function Vessel() {
   );
 }
 
-function EditVessel({ v, onDone }: { v: { id: string; name: string; location_id: string }; onDone: () => void }) {
+function EditVessel({
+  v,
+  onDone,
+}: {
+  v: { id: string; name: string; location_id: string; area_id: string | null };
+  onDone: () => void;
+}) {
   const patch = usePatchVessel(v.id);
   const rooms = useLocations();
   return (
     <SaveForm
-      initial={{ name: v.name, room: v.location_id }}
+      initial={{ name: v.name, room: v.location_id, area: v.area_id ?? "" }}
       canSubmit={(d) => d.name.trim() !== ""}
-      onSave={(d) => patch.mutateAsync({ name: d.name.trim(), location_id: d.room })}
+      onSave={(d) =>
+        patch.mutateAsync({
+          name: d.name.trim(),
+          location_id: d.room,
+          ...areaPatch(v, { location_id: d.room, area_id: d.area }),
+        })
+      }
       onSaved={onDone}
       renderLayout={(body, footer) => (
         <Sheet open title={strings.propagation.editTitle} sub={v.name} onClose={onDone} footer={footer}>
@@ -231,18 +245,27 @@ function EditVessel({ v, onDone }: { v: { id: string; name: string; location_id:
             value={d.name}
             onChange={(name) => set({ ...d, name })}
           />
-          <SelectField
-            label={strings.propagation.room}
-            required
-            value={d.room}
-            onChange={(room) => set({ ...d, room })}
-          >
-            {(rooms.data ?? []).map((r) => (
-              <option key={r.id} value={r.id}>
-                {r.name}
-              </option>
-            ))}
-          </SelectField>
+          <div className="area-row">
+            <SelectField
+              label={strings.propagation.room}
+              required
+              value={d.room}
+              // A room change leaves the old room's area behind.
+              onChange={(room) => set({ ...d, room, area: "" })}
+            >
+              {(rooms.data ?? []).map((r) => (
+                <option key={r.id} value={r.id}>
+                  {r.name}
+                </option>
+              ))}
+            </SelectField>
+            <AreaSelect
+              locationId={d.room}
+              roomName={rooms.data?.find((r) => r.id === d.room)?.name ?? ""}
+              value={d.area}
+              onChange={(area) => set({ ...d, area })}
+            />
+          </div>
         </>
       )}
     />

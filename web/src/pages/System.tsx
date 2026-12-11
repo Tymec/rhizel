@@ -17,6 +17,8 @@ import {
 } from "../api/queries";
 import { useSafety } from "../api/safetyQueries";
 import { useSingleFlight } from "../api/singleFlight";
+import { areaPatch } from "../areas";
+import { AreaSelect } from "../components/areas/AreaSelect";
 import { CareTiles } from "../components/care/CareTiles";
 import { ReadingsCard } from "../components/care/ReadingsCard";
 import { RemindersList } from "../components/care/RemindersList";
@@ -434,8 +436,8 @@ function EditForm({ s, onDone }: { s: SystemView; onDone: () => void }) {
   return (
     <SaveForm
       onSaved={onDone}
-      key={`${s.name}|${s.notes ?? ""}|${s.location_id}|${s.is_test}`}
-      initial={{ name: s.name, notes: s.notes ?? "", room: s.location_id, test: s.is_test }}
+      key={`${s.name}|${s.notes ?? ""}|${s.location_id}|${s.area_id ?? ""}|${s.is_test}`}
+      initial={{ name: s.name, notes: s.notes ?? "", room: s.location_id, area: s.area_id ?? "", test: s.is_test }}
       canSubmit={(v) => v.name.trim() !== ""}
       onSave={(v) =>
         patch.mutateAsync({
@@ -443,19 +445,34 @@ function EditForm({ s, onDone }: { s: SystemView; onDone: () => void }) {
           notes: v.notes.trim() || null,
           // A rack belongs to one room, so moving rooms takes the system out of its rack.
           ...(v.room !== s.location_id ? { location_id: v.room, rack_id: null } : {}),
+          ...areaPatch(s, { location_id: v.room, area_id: v.area }),
           ...(v.test !== s.is_test ? { is_test: v.test } : {}),
         })
       }
       render={(v, set) => (
         <>
           <TextField label={strings.system.name} required value={v.name} onChange={(name) => set({ ...v, name })} />
-          <SelectField label={strings.system.room} required value={v.room} onChange={(room) => set({ ...v, room })}>
-            {(rooms.data ?? []).map((r) => (
-              <option key={r.id} value={r.id}>
-                {r.name}
-              </option>
-            ))}
-          </SelectField>
+          <div className="area-row">
+            <SelectField
+              label={strings.system.room}
+              required
+              value={v.room}
+              // A room change leaves the old room's area behind.
+              onChange={(room) => set({ ...v, room, area: "" })}
+            >
+              {(rooms.data ?? []).map((r) => (
+                <option key={r.id} value={r.id}>
+                  {r.name}
+                </option>
+              ))}
+            </SelectField>
+            <AreaSelect
+              locationId={v.room}
+              roomName={rooms.data?.find((r) => r.id === v.room)?.name ?? ""}
+              value={v.area}
+              onChange={(area) => set({ ...v, area })}
+            />
+          </div>
           <TextArea label={strings.system.notes} value={v.notes} onChange={(notes) => set({ ...v, notes })} />
           {(devMode || s.is_test) && (
             <div className="switch-row">

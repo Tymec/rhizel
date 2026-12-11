@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { NewSystem } from "../src/pages/NewSystem";
 import { System } from "../src/pages/System";
 import { strings } from "../src/strings";
+import { AREA_ID, area } from "./fixtures";
 import { mockApi, renderAt } from "./render";
 
 const ROOM = {
@@ -15,7 +16,7 @@ const ROOM = {
 };
 
 async function openNewSystem() {
-  mockApi({ "GET /api/locations": [ROOM], "GET /api/racks": [] });
+  mockApi({ "GET /api/locations": [ROOM], "GET /api/racks": [], "GET /api/areas": [] });
   renderAt(<NewSystem />, { path: "/systems/new", url: `/systems/new?location_id=${ROOM.id}` });
   await screen.findByRole("option", { name: ROOM.name });
 }
@@ -62,6 +63,24 @@ describe("NewSystem", () => {
     await user.selectOptions(screen.getByLabelText(strings.system.type), "soil_pot");
     expect(screen.getByLabelText(strings.container.potSize)).toBeInTheDocument();
     expect(screen.queryByLabelText(strings.container.waterVolume)).not.toBeInTheDocument();
+  });
+
+  it("sends the chosen area when it creates the system", async () => {
+    const user = userEvent.setup();
+    const calls = mockApi({
+      "GET /api/locations": [ROOM],
+      "GET /api/racks": [],
+      "GET /api/areas": [area({ location_id: ROOM.id })],
+      "POST /api/systems": { id: "22222222-2222-4222-8222-222222222222" },
+    });
+    renderAt(<NewSystem />, { path: "/systems/new", url: `/systems/new?location_id=${ROOM.id}` });
+    await screen.findByRole("option", { name: ROOM.name });
+    await user.selectOptions(screen.getByLabelText(strings.system.type), "soil_pot");
+    await user.type(screen.getByLabelText(strings.system.name), "Pot");
+    await user.selectOptions(await screen.findByLabelText(strings.areas.field), AREA_ID);
+    await user.click(screen.getByRole("button", { name: strings.actions.save }));
+    await waitFor(() => expect(calls.some((c) => c.method === "POST")).toBe(true));
+    expect(calls.find((c) => c.method === "POST")?.body).toMatchObject({ location_id: ROOM.id, area_id: AREA_ID });
   });
 
   it("offers only the v1 creatable types", async () => {

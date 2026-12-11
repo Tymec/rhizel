@@ -4,6 +4,7 @@ import { useCreateVessel } from "../api/propagationQueries";
 import { useLocations } from "../api/queries";
 import { useSingleFlight } from "../api/singleFlight";
 import { strings } from "../strings";
+import { AreaSelect } from "./areas/AreaSelect";
 import { SelectField, TextField } from "./fields";
 import { errorText } from "./SaveForm";
 import { Sheet } from "./Sheet";
@@ -31,6 +32,7 @@ function VesselForm({ onDone, locationId: preset }: { onDone: () => void; locati
   const [kind, setKind] = useState<VesselKind>("cube_tray");
   const [medium, setMedium] = useState<VesselMedium>("rockwool");
   const [room, setRoom] = useState(preset ?? "");
+  const [area, setArea] = useState("");
   const locationId = room || locations.data?.[0]?.id || "";
   const footer = (
     <button
@@ -39,7 +41,7 @@ function VesselForm({ onDone, locationId: preset }: { onDone: () => void; locati
       disabled={!name.trim() || !locationId || create.isPending}
       onClick={() =>
         create.mutate(
-          { name: name.trim(), kind, medium, location_id: locationId },
+          { name: name.trim(), kind, medium, location_id: locationId, ...(area ? { area_id: area } : {}) },
           {
             onSuccess: () => {
               onDone();
@@ -55,13 +57,29 @@ function VesselForm({ onDone, locationId: preset }: { onDone: () => void; locati
   return (
     <Sheet open title={strings.propagation.addVesselTitle} onClose={onDone} footer={footer}>
       <TextField label={strings.propagation.vesselName} required value={name} onChange={setName} />
-      <SelectField label={strings.propagation.room} required value={locationId} onChange={setRoom}>
-        {locations.data?.map((l) => (
-          <option key={l.id} value={l.id}>
-            {l.name}
-          </option>
-        ))}
-      </SelectField>
+      <div className="area-row">
+        <SelectField
+          label={strings.propagation.room}
+          required
+          value={locationId}
+          onChange={(v) => {
+            setRoom(v);
+            setArea("");
+          }}
+        >
+          {locations.data?.map((l) => (
+            <option key={l.id} value={l.id}>
+              {l.name}
+            </option>
+          ))}
+        </SelectField>
+        <AreaSelect
+          locationId={locationId}
+          roomName={locations.data?.find((l) => l.id === locationId)?.name ?? ""}
+          value={area}
+          onChange={setArea}
+        />
+      </div>
       <div className="form-grid-2">
         <SelectField label={strings.propagation.vesselKind} value={kind} onChange={(v) => setKind(v as VesselKind)}>
           {VESSEL_KINDS.map((k) => (

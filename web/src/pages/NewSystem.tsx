@@ -1,6 +1,7 @@
 import { CREATABLE_TYPES, type CreatableType, initialStatus, ROLES_FOR, siteKeys, waterRisk } from "@rhizel/shared";
 import { useNavigate, useSearchParams } from "react-router";
 import { useCreateSystem, useLocations, useRacks } from "../api/queries";
+import { AreaSelect } from "../components/areas/AreaSelect";
 import { SelectField, TextArea, TextField } from "../components/fields";
 import { UsageSection, type UseRow } from "../components/gear/UsageSection";
 import { PageTitle, TopBar } from "../components/kit";
@@ -25,6 +26,8 @@ type Draft = {
   name: string;
   location_id: string;
   rack_id: string;
+  /** An area of the room, "" for none. */
+  area_id: string;
   notes: string;
   container: ContainerDraft;
   layout: LayoutDraft;
@@ -53,6 +56,7 @@ export function NewSystem() {
     name: "",
     location_id: params.get("location_id") ?? "",
     rack_id: params.get("rack_id") ?? "",
+    area_id: "",
     notes: "",
     container: emptyContainer,
     layout: defaultLayout,
@@ -75,6 +79,7 @@ export function NewSystem() {
           return create.mutateAsync({
             location_id: d.location_id,
             rack_id: d.rack_id || null,
+            ...(d.area_id ? { area_id: d.area_id } : {}),
             type: d.type,
             name: d.name.trim(),
             ...(container ? { container } : {}),
@@ -128,7 +133,7 @@ function NewSystemFields({
               label={strings.system.room}
               required
               value={d.location_id}
-              onChange={(v) => set({ ...d, location_id: v, rack_id: "" })}
+              onChange={(v) => set({ ...d, location_id: v, rack_id: "", area_id: "" })}
             >
               <option value="" disabled>
                 {strings.system.unknownRoom}
@@ -150,6 +155,12 @@ function NewSystemFields({
               </SelectField>
             )}
           </div>
+          <AreaSelect
+            locationId={d.location_id}
+            roomName={rooms.find((r) => r.id === d.location_id)?.name ?? ""}
+            value={d.area_id}
+            onChange={(v) => set({ ...d, area_id: v })}
+          />
           <TextArea label={strings.system.notes} value={d.notes} onChange={(v) => set({ ...d, notes: v })} />
         </div>
 
