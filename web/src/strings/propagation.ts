@@ -1,14 +1,17 @@
 import { count } from "./count";
 
+const EMPTY = "Empty";
+
 export const propagation = {
   propagation: {
     addVessel: "Add",
     addVesselTitle: "Add vessel",
     newBatch: "New batch",
     newBatchTitle: "New seed batch",
-    showArchived: "Show archived",
-    hideArchived: "Hide archived",
-    archived: "Archived",
+    archivedFold: (n: number) => `Archived (${n})`,
+    addMenuTitle: "Add",
+    addVesselItem: "Vessel",
+    addBatchItem: "Seed batch",
     none: "No vessels yet. Add a cube tray, jar or glass to start seeds or cuttings.",
     batchRow: (alive: number, sown: number, day: number) => `${alive} of ${sown} sprouted · day ${day}`,
     percent: (rate: number) => `${Math.round(rate * 100)}%`,
@@ -41,9 +44,12 @@ export const propagation = {
     leftToGraduate: (n: number) => `${n} left to graduate`,
     youngPlants: (n: number) => count(n, "young plant"),
     oneYoung: (name: string, day: number) => `${name} · day ${day}`,
-    emptyVessel: "Nothing growing here yet",
-    /** "Kitchen · Jar · LECA": the labels as they are, so LECA keeps its capitals. */
-    vesselMeta: (room: string, kind: string, medium: string) => `${room} · ${kind} · ${medium}`,
+    emptyMeta: EMPTY,
+    /** "Cube tray · Rockwool · 2 plants", or "… · Empty" with nothing in it: the labels as they are, so LECA keeps its capitals. */
+    vesselLine: (kind: string, medium: string, plants: number, batches: number) =>
+      [kind, medium, plants > 0 ? count(plants, "plant") : batches === 0 ? EMPTY : null].filter(Boolean).join(" · "),
+    /** An archived vessel on the fold: "Glass · Spare room". */
+    archivedLine: (kind: string, room: string) => `${kind} · ${room}`,
   },
   batch: {
     sown: "sown",

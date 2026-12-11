@@ -13,6 +13,7 @@ const NEW = "99999999-9999-4999-8999-000000000009";
 function setup(extra: Record<string, unknown> = {}) {
   return mockApi({
     "GET /api/locations": [ROOM],
+    "GET /api/areas": [],
     "GET /api/vessels": [vessel({ active_batches: 0 })],
     "GET /api/seed-batches": [],
     "GET /api/plants": [],
@@ -27,9 +28,12 @@ function setup(extra: Record<string, unknown> = {}) {
 }
 async function openForm() {
   renderAt(<Propagation />, { path: "/propagation", url: "/propagation" });
-  const tray = await screen.findByRole("region", { name: "Cube tray" });
-  await userEvent.click(within(tray).getByRole("button", { name: strings.propagation.newBatch }));
-  return screen.getByRole("dialog");
+  await screen.findByRole("region", { name: "Cube tray" });
+  await userEvent.click(screen.getByRole("button", { name: strings.propagation.addVessel }));
+  await userEvent.click(
+    within(screen.getByRole("dialog")).getByRole("button", { name: strings.propagation.addBatchItem }),
+  );
+  return screen.findByRole("dialog", { name: strings.propagation.newBatchTitle });
 }
 
 describe("sowing from a packet", () => {

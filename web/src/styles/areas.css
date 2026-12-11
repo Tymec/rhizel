@@ -281,3 +281,8 @@
   margin-top: 4px;
   padding-top: 12px;
 }
+
+/* Propagate: archived vessels folded into one card-framed row at the end of the list. */
+.vessel-archived-fold {
+  margin-top: 2px;
+}

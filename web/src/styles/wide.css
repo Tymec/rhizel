@@ -243,16 +243,6 @@
     font-size: var(--fs-4xl);
     letter-spacing: -0.025em;
   }
-  /* Groups of different heights pack into up to two columns (a grid row would leave holes under short groups). */
-  .shell-wide .masonry {
-    display: block;
-    columns: 420px 2;
-    column-gap: 16px;
-  }
-  .shell-wide .masonry > * {
-    break-inside: avoid;
-    margin-bottom: 16px;
-  }
   .toast {
     bottom: 24px;
   }
