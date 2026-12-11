@@ -436,6 +436,9 @@ describe("Room select mode and moving things", () => {
     const dialog = await screen.findByRole("dialog", { name: strings.areas.moveTitle(2) });
     const go = within(dialog).getByRole("button", { name: strings.areas.move });
     expect(go).toBeDisabled();
+    // The area choices are one named group for screen readers.
+    const group = within(dialog).getByRole("group", { name: strings.areas.moveTo });
+    expect(within(group).getAllByRole("radio").length).toBeGreaterThan(1);
     await user.click(within(dialog).getByRole("radio", { name: /Windowsill/ }));
     await user.click(go);
     await waitFor(() =>

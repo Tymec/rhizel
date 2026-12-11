@@ -99,6 +99,17 @@ describe("Equipment on the room page", () => {
     expect(screen.getByText(S.stopped(1))).toBeInTheDocument();
   });
 
+  it("shows a pre-areas answer restored from the phone's cache, and opens it to edit", async () => {
+    const user = userEvent.setup();
+    const { beside: _b, reaches: _r, whole_room: _w, ...old } = lights;
+    roomApi({ "GET /api/equipment": [old] });
+    room();
+    const row = await screen.findByRole("button", { name: /LED panel/ });
+    expect(row).toHaveTextContent("DWC tote A");
+    await user.click(row);
+    expect(await screen.findByRole("dialog", { name: S.editTitle })).toBeInTheDocument();
+  });
+
   it("on the phone the equipment card follows the free-standing panel, before vessels", async () => {
     setWide(false);
     roomApi();

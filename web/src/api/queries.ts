@@ -14,7 +14,7 @@ import type {
   SystemView,
   VesselView,
 } from "@rhizel/shared";
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { clearPersistedCache } from "../offline/persist";
 import { resumeAfterLogin } from "../offline/sender";
@@ -196,8 +196,12 @@ export function useVessels(q: { location_id?: string; include_archived?: string 
   return useQuery({
     queryKey: keys.vessels(q),
     queryFn: () => apiFetch<VesselView[]>(`/api/vessels${qs(q)}`),
-    // A new key (another room, or archived ones included) keeps the list on screen so the page doesn't collapse and jump.
-    placeholderData: keepPreviousData,
+    // Archived ones included keeps the list on screen so the page doesn't collapse and jump. Another room never does:
+    // its vessels would show (and be pickable) under the new room until the fetch lands.
+    placeholderData: (prev, prevQuery) =>
+      (prevQuery?.queryKey[2] as { location_id?: string } | undefined)?.location_id === q.location_id
+        ? prev
+        : undefined,
   });
 }
 

@@ -282,6 +282,13 @@
 .room-selecting {
   padding-bottom: calc(1rem + 72px);
 }
+/* A fieldset that looks like a Card: its legend names the group for screen readers. */
+.move-group {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
 .move-option {
   cursor: pointer;
 }

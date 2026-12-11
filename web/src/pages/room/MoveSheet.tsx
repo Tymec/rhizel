@@ -3,7 +3,6 @@ import { useEffect, useState } from "react";
 import { AreaKindIcon } from "../../components/areas/AreaKindIcon";
 import { AreaSheet } from "../../components/areas/AreaSheet";
 import { Icon } from "../../components/icons";
-import { Card } from "../../components/kit";
 import { errorText } from "../../components/SaveForm";
 import { Sheet } from "../../components/Sheet";
 import { useOnline } from "../../offline/online";
@@ -74,10 +73,11 @@ export function MoveSheet({ open, onClose, count, locationId, roomName, areas, o
         }
       >
         <div className="stack-tight">
-          <Card>
+          <fieldset className="kit-card move-group">
+            <legend className="visually-hidden">{S.moveTo}</legend>
             {areas.map((a) => option(a.id, a.kind, a.name, S.things(a.systems + a.vessels)))}
             {option(NONE, null, S.noArea)}
-          </Card>
+          </fieldset>
           <button type="button" className="link-button settings-add" onClick={() => setMaking(true)}>
             <Icon name="plus" size={16} />
             {S.newArea}

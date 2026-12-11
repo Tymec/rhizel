@@ -30,6 +30,7 @@ export const areas = {
     pickHint: "Tick what you want to move",
     selected: (n: number) => `${n} selected`,
     move: "Move",
+    moveTo: "Move to",
     moveTitle: (n: number) => (n === 1 ? "Move 1 thing" : `Move ${n} things`),
     moved: (n: number, area: string | null) =>
       area ? `Moved ${things(n)} to ${area}` : `Took ${things(n)} out of areas`,

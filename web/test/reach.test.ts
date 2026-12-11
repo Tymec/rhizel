@@ -22,6 +22,14 @@ describe("reachText", () => {
     expect(reachText(equipment())).toBe("Reaches nothing yet");
   });
 
+  it("copes with a pre-areas record from a phone's saved cache (no beside, reaches or whole_room)", () => {
+    const { beside: _b, reaches: _r, whole_room: _w, ...old } = equipment({ serves: [] });
+    expect(reachText(old as never)).toBe("Reaches nothing yet");
+    expect(reachText({ ...old, serves: [{ type: "vessel", id: VESSEL_ID, name: "Cube tray" }] } as never)).toBe(
+      "Cube tray",
+    );
+  });
+
   it("appends how many it sits beside", () => {
     const e = equipment({
       serves: [{ type: "area", id: AREA_ID, name: "Grow shelf" }],

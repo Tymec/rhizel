@@ -4,6 +4,7 @@ import { useAffects, useEquipment } from "../../api/gearQueries";
 import { strings } from "../../strings";
 import { Icon } from "../icons";
 import { Card, Row } from "../kit";
+import { loadErrorText } from "../SaveForm";
 import { EquipmentSheet } from "./EquipmentSheet";
 
 const S = strings.gear.affects;
@@ -50,8 +51,9 @@ export function AffectsCard({
     setSheetOpen(true);
   };
   if (list.isPending) return <span className="skel skel-gear" aria-hidden="true" />;
-  if (!list.data) return null;
-  if (list.data.length === 0 && !canAdd) return null;
+  if (!list.data && !list.isError) return null;
+  if (list.data?.length === 0 && !canAdd) return null;
+  const entries = list.data ?? [];
   const edit =
     canEdit && locationId ? (equipmentId: string) => gear.data?.find((e) => e.id === equipmentId) : undefined;
   return (
@@ -66,8 +68,13 @@ export function AffectsCard({
         )}
       </div>
       <Card>
-        {list.data.length === 0 && <p className="muted small gear-pad">{S.none}</p>}
-        {list.data.map((a) => {
+        {list.isError && (
+          <p className="form-error gear-pad" role="alert">
+            {loadErrorText(list.error)}
+          </p>
+        )}
+        {list.data?.length === 0 && <p className="muted small gear-pad">{S.none}</p>}
+        {entries.map((a) => {
           const full = edit?.(a.equipment.id);
           return (
             <Row

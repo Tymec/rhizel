@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import { System } from "../src/pages/System";
 import { strings } from "../src/strings";
 import { affects, equipment, ROOM, SYS_ID, species, system } from "./fixtures";
-import { mockApi, renderAt } from "./render";
+import { httpError, mockApi, renderAt } from "./render";
 
 const roomFan = affects({
   equipment: {
@@ -85,6 +85,14 @@ describe("What affects it", () => {
     open([affects()]);
     await user.click(await screen.findByRole("button", { name: /LED panel/ }));
     expect(await screen.findByRole("dialog", { name: strings.gear.equipment.editTitle })).toBeInTheDocument();
+  });
+
+  it("says so when the list can't be loaded, and still offers Add equipment", async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    open([], { "GET /api/affects": httpError(500, "Boom", "internal") }, system(), client);
+    const card = await screen.findByRole("region", { name: strings.gear.affects.title });
+    expect(await within(card).findByRole("alert")).toHaveTextContent(strings.errors.loadInternal);
+    expect(within(card).getByRole("button", { name: strings.gear.equipment.add })).toBeInTheDocument();
   });
 
   it("a retired system with nothing reaching it shows no card", async () => {
