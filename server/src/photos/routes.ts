@@ -2,6 +2,7 @@ import { createReadStream } from "node:fs";
 import { join } from "node:path";
 import multipart from "@fastify/multipart";
 import {
+  GalleryQuerySchema,
   PHOTO_LIMITS,
   PHOTO_OWNER_TYPES,
   type PhotoOwnerType,
@@ -15,6 +16,7 @@ import { changes, record } from "../activity/record.js";
 import { photo } from "../db/schema.js";
 import { HttpError, invalid, NotFoundError } from "../errors.js";
 import { withIdempotency } from "../offline/idempotency.js";
+import { galleryOwners, listGallery } from "./gallery.js";
 import { PHOTO_MESSAGES, processImage } from "./process.js";
 import { ownerTarget, photoView, storePhoto } from "./service.js";
 import { removePhotoFiles } from "./store.js";
@@ -85,6 +87,11 @@ export const photoRoutes: FastifyPluginAsyncZod = async (app) => {
       .orderBy(desc(photo.takenAt), desc(photo.createdAt));
     return rows.map(photoView);
   });
+
+  app.get("/api/gallery", { schema: { querystring: GalleryQuerySchema } }, (req) =>
+    listGallery(db, app.config, req.query),
+  );
+  app.get("/api/gallery/owners", () => galleryOwners(db));
 
   const find = async (id: string) => {
     const [row] = await db.select().from(photo).where(eq(photo.id, id));
