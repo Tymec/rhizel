@@ -265,3 +265,19 @@
 .area-nested {
   display: contents;
 }
+
+/* A label inside a card that groups its rows: "Seed batches", "Plants" (style guide 3.3). */
+.card-group-label {
+  margin: 0;
+  padding: 10px 14px 4px;
+  font-size: var(--fs-xs);
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.card-group-label:not(:first-child) {
+  border-top: 1px solid var(--edge);
+  margin-top: 4px;
+  padding-top: 12px;
+}

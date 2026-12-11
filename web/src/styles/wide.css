@@ -303,9 +303,6 @@
   .system-cols.system-row {
     align-items: stretch;
   }
-  .system-cols.vessel-top {
-    align-items: start;
-  }
   .system-cols.system-row > section {
     display: flex;
     flex-direction: column;
