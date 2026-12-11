@@ -644,6 +644,81 @@ describe("The reach picker and Beside", () => {
     await user.click(reach.getByRole("checkbox", { name: "Old tote" }));
     await user.click(within(sheet).getByRole("button", { name: S.save }));
     await waitFor(() => expect(calls.some((c) => c.method === "PATCH")).toBe(true));
-    expect(patchOf(calls)).toEqual({ whole_room: false, serves: [] });
+    expect(patchOf(calls)).toEqual({ whole_room: false, serves: [], beside: [] });
+  });
+
+  it("a light reaching Grow shelf lists its tray under Beside, and ticking it posts the tag", async () => {
+    const calls = areaApi({ "GET /api/equipment": [lamp()] });
+    const { user, sheet } = await openEdit(/LED panel/);
+    await user.click(within(sheet).getByText(S.more));
+    const beside = within(within(sheet).getByRole("group", { name: S.beside }));
+    await user.click(beside.getByRole("checkbox", { name: "Cube tray" }));
+    await user.click(within(sheet).getByRole("button", { name: S.save }));
+    await waitFor(() => expect(calls.some((c) => c.method === "PATCH")).toBe(true));
+    expect(patchOf(calls)).toEqual({ beside: [{ type: "vessel", id: VESSEL_ID }] });
+  });
+
+  it("with nothing reached, Beside says so", async () => {
+    areaApi({ "GET /api/equipment": [lamp({ serves: [] })] });
+    const { sheet } = await openEdit(/LED panel/);
+    expect(within(within(sheet).getByRole("group", { name: S.beside })).getByText(S.besideNone)).toBeInTheDocument();
+  });
+
+  it("switching a tagged light to The whole room keeps the tag and still sends it", async () => {
+    const tagged = lamp({ beside: [{ type: "vessel", id: VESSEL_ID }] });
+    const calls = areaApi({ "GET /api/equipment": [tagged] });
+    const { user, sheet } = await openEdit(/LED panel/);
+    await user.click(within(sheet).getByRole("button", { name: S.reachWhole }));
+    await user.click(within(sheet).getByRole("button", { name: S.save }));
+    await waitFor(() => expect(calls.some((c) => c.method === "PATCH")).toBe(true));
+    expect(patchOf(calls)).toEqual({ whole_room: true, beside: [{ type: "vessel", id: VESSEL_ID }] });
+  });
+
+  it("unticking the area drops that tray's tag from the patch", async () => {
+    const tagged = lamp({ beside: [{ type: "vessel", id: VESSEL_ID }] });
+    const calls = areaApi({ "GET /api/equipment": [tagged] });
+    const { user, sheet } = await openEdit(/LED panel/);
+    await user.click(picks(sheet).getByRole("checkbox", { name: "Grow shelf" }));
+    await user.click(within(sheet).getByRole("button", { name: S.save }));
+    await waitFor(() => expect(calls.some((c) => c.method === "PATCH")).toBe(true));
+    expect(patchOf(calls)).toEqual({ whole_room: false, serves: [], beside: [] });
+  });
+
+  it("a fan never shows Beside and never sends it", async () => {
+    const calls = areaApi({ "GET /api/equipment": [fan] });
+    const { user, sheet } = await openEdit(/Clip fan/);
+    await user.click(within(sheet).getByText(S.more));
+    expect(within(sheet).queryByRole("group", { name: S.beside })).toBeNull();
+    await user.click(within(sheet).getByRole("button", { name: S.reachPicked }));
+    await user.click(picks(sheet).getByRole("checkbox", { name: "Grow shelf" }));
+    await user.click(within(sheet).getByRole("button", { name: S.save }));
+    await waitFor(() => expect(calls.some((c) => c.method === "PATCH")).toBe(true));
+    expect(patchOf(calls)).toEqual({ whole_room: false, serves: [{ type: "area", id: AREA_ID }] });
+  });
+
+  it("a new light posts beside only when something is ticked", async () => {
+    const calls = areaApi();
+    const { user, sheet } = await openAdd();
+    await user.type(within(sheet).getByLabelText(S.name), "Lamp");
+    await user.click(picks(sheet).getByRole("checkbox", { name: "Grow shelf" }));
+    await user.click(within(sheet).getByText(S.more));
+    await user.click(
+      within(within(sheet).getByRole("group", { name: S.beside })).getByRole("checkbox", { name: "Cube tray" }),
+    );
+    await user.click(within(sheet).getByRole("button", { name: S.save }));
+    await waitFor(() => expect(calls.some((c) => c.method === "POST")).toBe(true));
+    expect(post(calls)).toMatchObject({
+      serves: [{ type: "area", id: AREA_ID }],
+      beside: [{ type: "vessel", id: VESSEL_ID }],
+    });
+  });
+
+  it("a new light with nothing beside sends no beside", async () => {
+    const calls = areaApi();
+    const { user, sheet } = await openAdd();
+    await user.type(within(sheet).getByLabelText(S.name), "Lamp");
+    await user.click(within(sheet).getByRole("button", { name: S.save }));
+    await waitFor(() => expect(calls.some((c) => c.method === "POST")).toBe(true));
+    expect(post(calls)).not.toHaveProperty("beside");
   });
 });

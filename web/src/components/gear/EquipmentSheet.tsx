@@ -22,8 +22,9 @@ import { DateField } from "../DateField";
 import { NumberField, num, SelectField, str, TextArea, TextField } from "../fields";
 import { errorText, SaveForm } from "../SaveForm";
 import { Sheet, SheetFooter } from "../Sheet";
+import { BesidePicker } from "./BesidePicker";
 import { ReachPicker } from "./ReachPicker";
-import { cleanServes, reachKey, sameSet, unkey } from "./reach";
+import { cleanServes, reachedKeys, reachKey, sameSet, unkey } from "./reach";
 import { useRoomThings } from "./useRoomThings";
 
 const S = strings.gear.equipment;
@@ -43,6 +44,8 @@ type Values = {
   reachTouched: boolean;
   /** "type:id" keys (areas too), in the order they were ticked. */
   serves: string[];
+  /** Lights: the reached things that sit beside it, not under it. */
+  beside: string[];
   rack: string;
   since: string;
   notes: string;
@@ -71,6 +74,7 @@ const fromEquipment = (
   wholeRoom: e ? e.whole_room : false,
   reachTouched: Boolean(e || preServe),
   serves: e ? e.serves.map((s) => reachKey(s.type, s.id)) : preServe ? [reachKey(preServe.type, preServe.id)] : [],
+  beside: e ? e.beside.map((b) => reachKey(b.type, b.id)) : [],
   rack: e?.rack_id ?? "",
   since: e?.in_use_since ?? today,
   notes: e?.notes ?? "",
@@ -138,6 +142,7 @@ function EquipmentForm({
       onSaved={onDone}
       onSave={async (v) => {
         const serves = v.serves.map(unkey);
+        const beside = v.kind === "light" ? v.beside.map((k) => unkey(k) as { type: ServeTarget; id: string }) : [];
         const watts = num(v.watts) ?? null;
         const hours = num(v.hours) ?? null;
         if (!equipment) {
@@ -149,6 +154,7 @@ function EquipmentForm({
             ...(v.power === "fixed" && watts !== null ? { watts } : {}),
             ...(v.power === "fixed" && hours !== null ? { hours_per_day: hours } : {}),
             ...(v.wholeRoom ? { whole_room: true } : { serves }),
+            ...(beside.length > 0 ? { beside } : {}),
             ...(v.rack ? { rack_id: v.rack } : {}),
             in_use_since: v.since,
             ...(v.notes.trim() ? { notes: v.notes.trim() } : {}),
@@ -172,6 +178,8 @@ function EquipmentForm({
                 ...(v.hours.trim() !== initial.hours || v.power !== initial.power ? { hours_per_day: hours } : {}),
               }),
           ...(reachChanged ? (v.wholeRoom ? { whole_room: true } : { whole_room: false, serves }) : {}),
+          // A light's beside tags go with any change of reach (those it no longer reaches are already dropped).
+          ...(v.kind === "light" && (reachChanged || !sameSet(v.beside, initial.beside)) ? { beside } : {}),
           ...(v.rack !== initial.rack ? { rack_id: v.rack || null } : {}),
           ...(v.since !== initial.since ? { in_use_since: v.since } : {}),
           ...(v.notes.trim() !== initial.notes.trim() ? { notes: v.notes.trim() } : {}),
@@ -220,12 +228,16 @@ function Fields({
   const racks = useRacks(v.room);
   const { things, ready } = useRoomThings(v.room);
   const roomName = rooms.data?.find((r) => r.id === v.room)?.name ?? roomNameFallback;
-  // A change of reach: the picks a ticked area now covers go (they'd be split twice). Waits for the room to
-  // load, so nothing is cleaned against an empty list.
-  const reach = (next: Partial<Pick<Values, "wholeRoom" | "serves" | "reachTouched">>) => {
+  // A change of reach: the picks a ticked area now covers go (they'd be split twice), and so do beside tags on
+  // things it no longer reaches. Waits for the room to load, so nothing is pruned against an empty list.
+  const reach = (next: Partial<Pick<Values, "wholeRoom" | "serves" | "beside" | "reachTouched">>) => {
     const m = { ...v, ...next };
-    set(ready ? { ...m, serves: cleanServes(m, things) } : m);
+    if (!ready) return set(m);
+    const serves = cleanServes(m, things);
+    const reached = reachedKeys({ wholeRoom: m.wholeRoom, serves }, things);
+    set({ ...m, serves, beside: m.beside.filter((k) => reached.has(k)) });
   };
+  const reached = reachedKeys({ wholeRoom: v.wholeRoom, serves: v.serves }, things);
   const currentNames = Object.fromEntries((equipment?.serves ?? []).map((s) => [reachKey(s.type, s.id), s.name]));
   return (
     <>
@@ -285,6 +297,14 @@ function Fields({
           <small>{v.kind === "light" ? S.moreSummaryLight : S.moreSummary}</small>
         </summary>
         <div className="gear-more-body">
+          {v.kind === "light" && (
+            <BesidePicker
+              things={things}
+              reached={reached}
+              beside={v.beside}
+              onChange={(beside) => set({ ...v, beside })}
+            />
+          )}
           {/* Side by side on wide screens, so the dialog needs less scrolling (style guide §6.2). */}
           <div className="gear-pair-wide">
             <DateField label={S.since} value={v.since} today={today} onChange={(since) => set({ ...v, since })} />
@@ -302,8 +322,8 @@ function Fields({
                 // A rack and serves belong to a room: moving starts them over (back home brings them back).
                 set(
                   room === initial.room
-                    ? { ...v, room, rack: initial.rack, serves: initial.serves }
-                    : { ...v, room, rack: "", serves: [] },
+                    ? { ...v, room, rack: initial.rack, serves: initial.serves, beside: initial.beside }
+                    : { ...v, room, rack: "", serves: [], beside: [] },
                 )
               }
             >
