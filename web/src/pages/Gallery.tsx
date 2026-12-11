@@ -2,9 +2,10 @@ import { type GalleryKind, type GalleryOwnerRef, type GalleryPhoto, relTime, tod
 import { type CSSProperties, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 import { useSettings } from "../api/careQueries";
-import { filterFromParams, useGallery } from "../api/galleryQueries";
+import { filterFromParams, filterToSearch, type GalleryFilter, useGallery } from "../api/galleryQueries";
 import { Icon } from "../components/icons";
 import { Card, TopBar } from "../components/kit";
+import { GalleryPicker } from "../components/photos/GalleryPicker";
 import { PhotoViewerSheet } from "../components/photos/PhotoViewerSheet";
 import { loadErrorText } from "../components/SaveForm";
 import { Skeleton } from "../components/Skeleton";
@@ -30,6 +31,7 @@ export function Gallery() {
   const log = useGallery(filter);
   const tz = useSettings().data?.timezone;
   const [viewing, setViewing] = useState<GalleryPhoto | null>(null);
+  const [picking, setPicking] = useState(false);
 
   const first = log.data?.pages[0];
   const owner = first?.filter_owner ?? null;
@@ -51,8 +53,12 @@ export function Gallery() {
   );
 
   const clear = () => navigate("/gallery", { replace: true });
-  // The picker ("Show photos of") opens from here.
-  const openPicker = () => {};
+  const openPicker = () => setPicking(true);
+  const pick = (f: GalleryFilter) => {
+    setPicking(false);
+    const search = filterToSearch(f);
+    navigate(`/gallery${search ? `?${search}` : ""}`, { replace: true });
+  };
 
   const showAll = (
     <button type="button" className="link-button" onClick={clear}>
@@ -157,6 +163,7 @@ export function Gallery() {
         )}
       </div>
       {body}
+      <GalleryPicker open={picking} filter={filter} onPick={pick} onClose={() => setPicking(false)} />
       <PhotoViewerSheet
         photo={viewing}
         ownerName={viewing ? ownerName(viewing.owner) : ""}
