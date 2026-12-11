@@ -59,7 +59,7 @@ export function ActivityEntryView({ entry, onPick }: { entry: ActivityEntry; onP
   const others = (group.data ?? []).filter((x) => x.id !== entry.id);
   const why = reasonText(entry.reason);
   const lines = [...changeLines(entry.data as Record<string, unknown>), ...facts(entry, tz)];
-  const path = targetPath(entry.target);
+  const path = targetPath(entry.target, entry.place_id);
   return (
     <div className="activity-entry">
       <section className="activity-block">

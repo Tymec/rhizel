@@ -88,6 +88,24 @@ describe("Activity", () => {
     );
   });
 
+  it("an area entry's Open link goes to its room, scrolled to the area", async () => {
+    const user = userEvent.setup();
+    const AREA = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
+    const made = entry({
+      action: "area.create",
+      target: { type: "area", id: AREA, label: "Grow shelf" },
+      data: { name: "Grow shelf", kind: "shelf" },
+    });
+    mockApi(routes([made]));
+    show();
+    await user.click(await screen.findByRole("button", { name: /Grow shelf/ }));
+    const sheet = await screen.findByRole("dialog");
+    expect(within(sheet).getByRole("link", { name: T.open("Grow shelf") })).toHaveAttribute(
+      "href",
+      `/places/${ROOM.id}#area-${AREA}`,
+    );
+  });
+
   it("a plant put back in its batch: its kept notes, reminders and tasks show, and Open goes to the batch", async () => {
     const user = userEvent.setup();
     const PLANT = "11111111-1111-4111-8111-111111111111";

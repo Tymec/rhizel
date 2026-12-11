@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { Places } from "../src/pages/Places";
 import { System } from "../src/pages/System";
 import { strings } from "../src/strings";
-import { plant, ROOM, SYS_ID, species, system, vessel } from "./fixtures";
+import { AREA2_ID, area, plant, ROOM, SYS_ID, species, system, vessel } from "./fixtures";
 import { setWide } from "./media";
 import { httpError, mockApi, renderAt } from "./render";
 
@@ -125,6 +125,15 @@ describe("Places panels", () => {
       }),
     ],
     "GET /api/species": species,
+    "GET /api/areas": [area(), area({ id: AREA2_ID, name: "Windowsill", kind: "windowsill", sort: 1 })],
+  });
+
+  it("a room panel counts its areas first, and a room without areas reads as before", async () => {
+    mockApi(base());
+    renderAt(<Places />, { path: "/places", url: "/places" });
+    const spare = await screen.findByRole("region", { name: ROOM.name });
+    expect(await within(spare).findByText("2 areas · 2 systems · 2 plants")).toBeInTheDocument();
+    expect(within(screen.getByRole("region", { name: "B" })).getByText("1 vessel · 1 plant")).toBeInTheDocument();
   });
 
   it("header counts rooms, systems, vessels and plants", async () => {

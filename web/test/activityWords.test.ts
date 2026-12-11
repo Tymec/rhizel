@@ -1,6 +1,6 @@
 import type { ActivityEntry } from "@rhizel/shared";
 import { describe, expect, it } from "vitest";
-import { entryWhat } from "../src/components/activityWords";
+import { entryWhat, targetPath } from "../src/components/activityWords";
 
 const calibrated = (data: Record<string, unknown>) =>
   entryWhat({ action: "node.calibrate", data } as unknown as ActivityEntry);
@@ -49,5 +49,20 @@ describe("areas in Activity", () => {
   it("a bulk move says how many things and which way", () => {
     expect(what("area.move", { count: 3 })).toBe("Moved 3 things to area");
     expect(what("area.move", { count: 1, out: true })).toBe("Took 1 thing out of areas");
+  });
+});
+
+describe("where an Activity target opens", () => {
+  it("an area opens its room page scrolled to the area", () => {
+    expect(targetPath({ type: "area", id: "a1", label: "Grow shelf" }, "r1")).toBe("/places/r1#area-a1");
+  });
+
+  it("an area with no room known has no page", () => {
+    expect(targetPath({ type: "area", id: "a1", label: "Grow shelf" })).toBeNull();
+    expect(targetPath({ type: "area", id: "a1", label: "Grow shelf" }, null)).toBeNull();
+  });
+
+  it("other targets open as before", () => {
+    expect(targetPath({ type: "plant", id: "p1", label: "Basil" }, "r1")).toBe("/plants/p1");
   });
 });

@@ -1,5 +1,6 @@
 import type { ActivityAction, ActivityEntry, CareKind } from "@rhizel/shared";
 import { entityWords, measuredText } from "@rhizel/shared";
+import { areaHref } from "../areas";
 import { strings } from "../strings";
 import { kindLabel } from "./care/careWords";
 import { scopeWords } from "./safety/eventWords";
@@ -219,10 +220,11 @@ export function changeLines(d: D): string[] {
   });
 }
 
-/** Where a target opens in the app; null when it has no page. */
-export function targetPath(target: ActivityEntry["target"]): string | null {
+/** Where a target opens in the app; null when it has no page. An area opens its room, at the area. */
+export function targetPath(target: ActivityEntry["target"], placeId?: string | null): string | null {
   const t = target?.gone ? target.moved_to : target;
   if (!t) return null;
+  if (t.type === "area") return placeId ? areaHref(placeId, t.id) : null;
   const to: Record<string, string> = {
     plant: "/plants/",
     system: "/systems/",
