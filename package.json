@@ -9,7 +9,7 @@
   },
   "scripts": {
     "dev": "pnpm --parallel -F @rhizel/server -F @rhizel/web dev",
-    "dev:db": "docker run --rm -d --name rhizel-dev-db -e POSTGRES_PASSWORD=dev -p 55432:5432 -v rhizel-dev-db:/var/lib/postgresql/data timescale/timescaledb:2.32.1-pg16",
+    "dev:db": "docker run --rm -d --name rhizel-dev-db -e POSTGRES_PASSWORD=dev -p 55432:5432 -v rhizel-dev-db:/var/lib/postgresql/data timescale/timescaledb:2.32.2-pg16",
     "dev:mqtt": "docker run --rm -d --name rhizel-dev-mqtt -e MQTT_ADMIN_PASSWORD=dev -p 127.0.0.1:1883:1883 -v \"$PWD/deploy/mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro\" -v \"$PWD/deploy/mosquitto/init.sh:/init.sh:ro\" -v rhizel-dev-mqtt:/mosquitto/data --entrypoint /init.sh eclipse-mosquitto:2.1.4-alpine",
     "typecheck": "pnpm -r typecheck",
     "test": "pnpm -r test",
