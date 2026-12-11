@@ -7,6 +7,7 @@ import { strings } from "../../strings";
 import { Icon } from "../icons";
 import { Card, Row } from "../kit";
 import { EquipmentSheet } from "./EquipmentSheet";
+import { reachText } from "./reach";
 
 const S = strings.gear.equipment;
 
@@ -42,13 +43,7 @@ function Line({
   onOpen?: () => void;
 }) {
   const others = e.serves.filter((s) => !(scope && s.type === scope.type && s.id === scope.id)).map((s) => s.name);
-  const where = scope
-    ? others.length > 0
-      ? M.sharedWith(others)
-      : null
-    : e.serves.length > 0
-      ? S.serves(others)
-      : S.wholeRoom;
+  const where = scope ? (others.length > 0 ? M.sharedWith(others) : null) : reachText(e);
   const rack = !scope && e.rack_name ? S.onRack(e.rack_name) : null;
   if (month) {
     const sub = [scope ? null : strings.gear.kinds[e.kind], powerText(e), where, rack].filter(Boolean).join(" · ");

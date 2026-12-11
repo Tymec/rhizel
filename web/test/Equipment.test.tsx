@@ -37,6 +37,7 @@ const fan = equipment({
   hours_per_day: 16,
   rack_id: RACK.id,
   rack_name: RACK.name,
+  whole_room: true,
 });
 const manual = equipment({
   id: "cccccccc-cccc-4ccc-8ccc-ccccccccccc5",
@@ -76,7 +77,7 @@ describe("Equipment on the room page", () => {
     expect(screen.getByText("3 W · 24 h/day")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /LED panel/ })).toHaveTextContent("DWC tote A");
     expect(screen.getByRole("button", { name: /Clip fan/ })).toHaveTextContent(
-      `${S.wholeRoom} · ${S.onRack(RACK.name)}`,
+      `${S.reachWords.wholeRoom} · ${S.onRack(RACK.name)}`,
     );
     expect(screen.getByRole("button", { name: /Timer/ })).toHaveTextContent(S.noPower);
     // 45 + 3 + 10 = 58; the timer uses no power and the old lamp has stopped.
