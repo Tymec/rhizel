@@ -3,7 +3,7 @@ import { careApi } from "./careHelpers.js";
 import { makeTestApp, type TestApp } from "./helpers.js";
 
 let t: TestApp;
-const { api, ok, room, tote, plant } = careApi(() => t);
+const { api, ok, room, tote, pot, plant } = careApi(() => t);
 let roomId: string;
 let sys: Awaited<ReturnType<typeof tote>>;
 
@@ -63,6 +63,44 @@ describe("maintenance log", () => {
     expect(res.scope).toEqual({ type: "system", id: sys.id });
     const own = await ok("POST", "/api/maintenance", { scope_type: "plant", scope_id: p.id, kind: "prune" }, 201);
     expect(own.scope).toEqual({ type: "plant", id: p.id });
+  });
+});
+
+describe("pot care logged on the plant", () => {
+  const lastDone = async (systemId: string, k: string) =>
+    (await ok("GET", `/api/care/status?scope_type=system&scope_id=${systemId}`))
+      .flatMap((g: { kinds: { kind: string; last_done: string | null }[] }) => g.kinds)
+      .find((x: { kind: string }) => x.kind === k)?.last_done;
+
+  it("watering the only plant of a pot counts for the pot's water rule", async () => {
+    const p = await pot(roomId);
+    const pl = await plant({ type: "site", id: p.sites[0]!.id }, { name: "Basil" });
+    const res = await ok("POST", "/api/maintenance", { scope_type: "plant", scope_id: pl.id, kind: "water" }, 201);
+    expect(res.scope).toEqual({ type: "system", id: p.id });
+    expect(await lastDone(p.id, "water")).toBe(new Date().toISOString().slice(0, 10));
+  });
+
+  it("plant-only care stays on the plant", async () => {
+    const p = await pot(roomId);
+    const pl = await plant({ type: "site", id: p.sites[0]!.id }, { name: "Mint" });
+    const res = await ok("POST", "/api/maintenance", { scope_type: "plant", scope_id: pl.id, kind: "prune" }, 201);
+    expect(res.scope).toEqual({ type: "plant", id: pl.id });
+  });
+
+  it("a plant with its own water reminder keeps its own log", async () => {
+    const p = await pot(roomId);
+    const pl = await plant({ type: "site", id: p.sites[0]!.id }, { name: "Sage" });
+    await ok("POST", "/api/care/rules", { scope_type: "plant", scope_id: pl.id, kind: "water", every_days: 3 }, 201);
+    const res = await ok("POST", "/api/maintenance", { scope_type: "plant", scope_id: pl.id, kind: "water" }, 201);
+    expect(res.scope).toEqual({ type: "plant", id: pl.id });
+  });
+
+  it("a pot shared by several plants is not guessed at", async () => {
+    const p = await pot(roomId);
+    const a = await plant({ type: "site", id: p.sites[0]!.id }, { name: "Cutting A" });
+    await plant({ type: "site", id: p.sites[0]!.id }, { name: "Cutting B" });
+    const res = await ok("POST", "/api/maintenance", { scope_type: "plant", scope_id: a.id, kind: "water" }, 201);
+    expect(res.scope).toEqual({ type: "plant", id: a.id });
   });
 });
 

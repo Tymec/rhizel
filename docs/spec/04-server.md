@@ -116,7 +116,7 @@ Tells the user **what to do and when** for every reservoir, plant and node. It a
 
 **Concepts**
 - **Care rule:** scope (system, plant or propagation vessel) + kind + trigger. The system template creates default rules (below). Every rule can be edited, disabled or added per system, vessel or plant.
-- **Task:** one concrete instance with a due date: `open → done | snoozed | skipped`. Marking it **done** creates a `maintenance` entry, optionally with values (pH/EC measured, litres added, ml dosed). That entry resets interval rules and feeds the estimates.
+- **Task:** one concrete instance with a due date: `open → done | snoozed | skipped`. Marking it **done** creates a `maintenance` entry, optionally with values (pH/EC measured, litres added, ml dosed). That entry resets interval rules and feeds the estimates. Reservoir kinds logged on a plant go to its system; so do `water` and `rotate` when the plant is alone in its system, the system has that rule and the plant has none of its own (a pot shared by several plants is not guessed at).
 
 **Kinds** (`CARE_KINDS` in `packages/shared`): `top_up`, `reservoir_change`, `reading`, `ph_adjust` (up/down), `ec_adjust` (add nutrients / dilute), `flush`, `clean`, `calibrate`, `check` (look at the level indicator, the roots, for pests), `check_trays`, `water` (soil), `fertilize`, `rotate`, `repot`, `prune`, `wipe_leaves`, `mist`, `change_water`, `treat`, `custom`. Planned: `stage` (e.g. "lower to NORMAL", MG/M5b).
 
