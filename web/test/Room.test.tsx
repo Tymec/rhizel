@@ -1,4 +1,5 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { onlineManager } from "@tanstack/react-query";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Room } from "../src/pages/Room";
@@ -363,5 +364,134 @@ describe("Room page folds on the phone", () => {
     const view = open();
     await screen.findByRole("heading", { name: strings.gear.equipment.card });
     expect(view.container.querySelector(".room-fold")).toBeNull();
+  });
+});
+
+describe("Room select mode and moving things", () => {
+  afterEach(() => {
+    onlineManager.setOnline(true);
+  });
+  const sill = area({ id: AREA2_ID, name: "Windowsill", kind: "windowsill", sort: 1 });
+  const selecting = (extra: Record<string, unknown> = {}) =>
+    api({
+      "GET /api/areas": [area(), sill],
+      "GET /api/systems": [system({ area_id: AREA_ID, area_name: "Grow shelf" })],
+      "GET /api/vessels": [vessel()],
+      ...extra,
+    });
+  const start = async (user: ReturnType<typeof userEvent.setup>) => {
+    await user.click(await screen.findByRole("button", { name: strings.roomPage.actions }));
+    await user.click(screen.getByRole("button", { name: strings.roomPage.moveThings }));
+  };
+
+  it("the more menu only exists on a room with areas", async () => {
+    api({ "GET /api/systems": [system()] });
+    open();
+    await screen.findByRole("button", { name: strings.roomPage.add });
+    expect(screen.queryByRole("button", { name: strings.roomPage.actions })).toBeNull();
+  });
+
+  it("ticks things, counts them and moves them to an area with one toast", async () => {
+    const user = userEvent.setup();
+    const calls = selecting({
+      "POST /api/areas/move": { area: sill, count: 2 },
+      "GET /api/systems": [system()],
+    });
+    open();
+    await start(user);
+    expect(screen.getByText(strings.areas.pickHint)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: strings.roomPage.add })).toBeNull();
+    await user.click(screen.getByRole("checkbox", { name: "DWC tote A" }));
+    await user.click(screen.getByRole("checkbox", { name: "Cube tray" }));
+    expect(screen.getByText(strings.areas.selected(2))).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: strings.areas.move }));
+    const dialog = await screen.findByRole("dialog", { name: strings.areas.moveTitle(2) });
+    const go = within(dialog).getByRole("button", { name: strings.areas.move });
+    expect(go).toBeDisabled();
+    await user.click(within(dialog).getByRole("radio", { name: /Windowsill/ }));
+    await user.click(go);
+    await waitFor(() =>
+      expect(calls.find((c) => c.path === "/api/areas/move")?.body).toEqual({
+        area_id: AREA2_ID,
+        items: [
+          { type: "system", id: SYS_ID },
+          { type: "vessel", id: VESSEL_ID },
+        ],
+      }),
+    );
+    expect(await screen.findByText(strings.areas.moved(2, "Windowsill"))).toBeInTheDocument();
+    // Select mode is over.
+    expect(screen.queryByRole("checkbox")).toBeNull();
+    expect(screen.getByRole("button", { name: strings.roomPage.add })).toBeInTheDocument();
+  });
+
+  it("No area sends area_id null", async () => {
+    const user = userEvent.setup();
+    const calls = selecting({ "POST /api/areas/move": { area: null, count: 1 } });
+    open();
+    await start(user);
+    await user.click(screen.getByRole("checkbox", { name: "DWC tote A" }));
+    await user.click(screen.getByRole("button", { name: strings.areas.move }));
+    const dialog = await screen.findByRole("dialog", { name: strings.areas.moveTitle(1) });
+    await user.click(within(dialog).getByRole("radio", { name: new RegExp(strings.areas.noArea) }));
+    await user.click(within(dialog).getByRole("button", { name: strings.areas.move }));
+    await waitFor(() => expect(calls.find((c) => c.path === "/api/areas/move")?.body).toMatchObject({ area_id: null }));
+    expect(await screen.findByText(strings.areas.moved(1, null))).toBeInTheDocument();
+  });
+
+  it("Cancel leaves select mode without a request", async () => {
+    const user = userEvent.setup();
+    const calls = selecting();
+    open();
+    await start(user);
+    await user.click(screen.getByRole("checkbox", { name: "DWC tote A" }));
+    await user.click(screen.getByRole("button", { name: strings.actions.cancel }));
+    expect(screen.queryByRole("checkbox")).toBeNull();
+    expect(calls.some((c) => c.method === "POST")).toBe(false);
+  });
+
+  it("Select all on an area ticks its items only", async () => {
+    const user = userEvent.setup();
+    selecting();
+    open();
+    await start(user);
+    const shelf = await screen.findByRole("region", { name: "Grow shelf" });
+    await user.click(within(shelf).getByRole("button", { name: strings.areas.selectAll }));
+    expect(screen.getByRole("checkbox", { name: "DWC tote A" })).toBeChecked();
+    expect(screen.getByRole("checkbox", { name: "Cube tray" })).not.toBeChecked();
+    expect(screen.getByText(strings.areas.selected(1))).toBeInTheDocument();
+  });
+
+  it("offline, the bar's Move is disabled", async () => {
+    const user = userEvent.setup();
+    selecting();
+    open();
+    await start(user);
+    await user.click(screen.getByRole("checkbox", { name: "DWC tote A" }));
+    expect(screen.getByRole("button", { name: strings.areas.move })).toBeEnabled();
+    act(() => onlineManager.setOnline(false));
+    await waitFor(() => expect(screen.getByRole("button", { name: strings.areas.move })).toBeDisabled());
+    expect(screen.getByText(strings.offline.needsConnection)).toBeInTheDocument();
+  });
+
+  it("New area in the move sheet picks the area it makes", async () => {
+    const user = userEvent.setup();
+    const made = area({ id: "dddddddd-dddd-4ddd-8ddd-ddddddddddd9", name: "Floor", kind: "floor", sort: 2 });
+    const calls = selecting({ "POST /api/areas": made, "POST /api/areas/move": { area: made, count: 1 } });
+    open();
+    await start(user);
+    await user.click(screen.getByRole("checkbox", { name: "DWC tote A" }));
+    await user.click(screen.getByRole("button", { name: strings.areas.move }));
+    const dialog = await screen.findByRole("dialog", { name: strings.areas.moveTitle(1) });
+    await user.click(within(dialog).getByRole("button", { name: new RegExp(strings.areas.newArea) }));
+    const add = await screen.findByRole("dialog", { name: strings.areas.addTitle });
+    await user.type(within(add).getByLabelText(strings.areas.name), "Floor");
+    await user.click(within(add).getByRole("button", { name: strings.areas.add }));
+    await waitFor(() => expect(calls.some((c) => c.method === "POST" && c.path === "/api/areas")).toBe(true));
+    const back = await screen.findByRole("dialog", { name: strings.areas.moveTitle(1) });
+    await user.click(within(back).getByRole("button", { name: strings.areas.move }));
+    await waitFor(() =>
+      expect(calls.find((c) => c.path === "/api/areas/move")?.body).toMatchObject({ area_id: made.id }),
+    );
   });
 });

@@ -1,7 +1,7 @@
 import type { AreaView, SystemView } from "@rhizel/shared";
 import { useState } from "react";
 import { useNavigate, useParams } from "react-router";
-import { useAreas } from "../api/areaQueries";
+import { useAreas, useMoveToArea } from "../api/areaQueries";
 import { useEquipment } from "../api/gearQueries";
 import { useCreateRack, useDeleteLocation, useLocation, useRacks, useSystems, useVessels } from "../api/queries";
 import { useSingleFlight } from "../api/singleFlight";
@@ -17,13 +17,16 @@ import { Card, EmptyBox, Row, TopBar } from "../components/kit";
 import { errorText, loadErrorText, SaveForm } from "../components/SaveForm";
 import { Sheet } from "../components/Sheet";
 import { Skeleton } from "../components/Skeleton";
+import { useToast } from "../components/Toast";
 import { VesselSheet } from "../components/VesselSheet";
 import { strings } from "../strings";
 import { useWide } from "../useWide";
-import { AreaGroups } from "./room/AreaGroups";
+import { AreaGroups, type Selection } from "./room/AreaGroups";
 import { groupRoom } from "./room/groups";
+import { MoveSheet } from "./room/MoveSheet";
 import { RacksSection } from "./room/RacksCard";
 import { RoomFolds } from "./room/RoomFolds";
+import { SelectBar } from "./room/SelectBar";
 
 function SystemRows({ systems }: { systems: SystemView[] }) {
   return (
@@ -46,7 +49,7 @@ function SystemRows({ systems }: { systems: SystemView[] }) {
   );
 }
 
-type RoomSheet = "menu" | "area" | "vessel" | "rack" | "equipment";
+type RoomSheet = "menu" | "actions" | "area" | "vessel" | "rack" | "equipment";
 
 export function Room() {
   const { locationId = "" } = useParams();
@@ -57,6 +60,11 @@ export function Room() {
   const vessels = useVessels({ location_id: locationId });
   const [sheet, setSheet] = useState<RoomSheet | null>(null);
   const [editingArea, setEditingArea] = useState<AreaView | null>(null);
+  // Select mode: null while not picking, else the ticked things ("system:<id>" / "vessel:<id>").
+  const [picked, setPicked] = useState<ReadonlySet<string> | null>(null);
+  const [moving, setMoving] = useState(false);
+  const move = useMoveToArea();
+  const toast = useToast();
   const areas = useAreas(locationId);
   const wide = useWide();
   // Same query as the card, so it is fetched once; retired equipment also keeps the room from being deleted.
@@ -76,6 +84,42 @@ export function Room() {
   const empty =
     loaded && !racks.data?.length && !all.length && !ves.length && !equipment.data?.length && !areas.data?.length;
   const openMenu = () => setSheet("menu");
+  const selecting = picked !== null;
+  const selection: Selection | undefined = picked
+    ? {
+        selected: picked,
+        toggle: (key) =>
+          setPicked((prev) => {
+            const next = new Set(prev);
+            if (!next.delete(key)) next.add(key);
+            return next;
+          }),
+        add: (keys) => setPicked((prev) => new Set([...(prev ?? []), ...keys])),
+      }
+    : undefined;
+  const leaveSelect = () => {
+    setPicked(null);
+    setMoving(false);
+  };
+  const moveTo = (areaId: string | null) => {
+    if (!picked) return;
+    // Systems first, then vessels, as the lists show them.
+    const items = [...picked]
+      .map((k) => {
+        const [type, id] = k.split(":") as ["system" | "vessel", string];
+        return { type, id };
+      })
+      .sort((a, b) => (a.type === b.type ? 0 : a.type === "system" ? -1 : 1));
+    move.mutate(
+      { area_id: areaId, items },
+      {
+        onSuccess: (r) => {
+          leaveSelect();
+          toast.show(strings.areas.moved(r.count, r.area?.name ?? null));
+        },
+      },
+    );
+  };
 
   const rackPanels = racks.data?.map((r) => {
     const inRack = all.filter((s) => s.rack_id === r.id);
@@ -111,17 +155,24 @@ export function Room() {
   const moneyCard = <MoneyCard variant="place" scope={{ type: "room", id: locationId }} />;
   const equipmentCard = <EquipmentCard variant="room" locationId={locationId} roomName={room.data.name} />;
   const areaGroups = (
-    <AreaGroups groups={groupRoom(areaList, all, ves)} racks={racks.data ?? []} onEditArea={(a) => setEditingArea(a)} />
+    <AreaGroups
+      groups={groupRoom(areaList, all, ves)}
+      racks={racks.data ?? []}
+      onEditArea={(a) => setEditingArea(a)}
+      selection={selection}
+    />
   );
 
   return (
-    <section className="page stack">
+    <section className={selecting ? "page stack room-selecting" : "page stack"}>
       <TopBar backTo="/places" backLabel={strings.pages.places} title={room.data.name} />
       <header className="page-head">
         <div className="page-head-main">
           <h1>{room.data.name}</h1>
           {empty ? (
             <p className="muted">{strings.roomPage.emptyTitle}</p>
+          ) : selecting ? (
+            <p className="muted">{strings.areas.pickHint}</p>
           ) : (
             systems.data &&
             vessels.data && (
@@ -129,8 +180,18 @@ export function Room() {
             )
           )}
         </div>
-        {!empty && (
+        {!empty && !selecting && (
           <div className="page-head-actions">
+            {hasAreas && (
+              <button
+                type="button"
+                className="square-button"
+                aria-label={strings.roomPage.actions}
+                onClick={() => setSheet("actions")}
+              >
+                <Icon name="more" size={20} />
+              </button>
+            )}
             <button type="button" className="button-primary" onClick={openMenu}>
               <Icon name="plus" size={18} />
               {strings.roomPage.add}
@@ -161,7 +222,9 @@ export function Room() {
         ) : (
           <>
             {areaGroups}
-            <RoomFolds locationId={locationId} roomName={room.data.name} racks={racks.data ?? []} systems={all} />
+            {!selecting && (
+              <RoomFolds locationId={locationId} roomName={room.data.name} racks={racks.data ?? []} systems={all} />
+            )}
           </>
         )
       ) : wide ? (
@@ -191,6 +254,13 @@ export function Room() {
         </p>
       )}
 
+      <ActionMenu
+        open={sheet === "actions"}
+        title={strings.roomPage.actions}
+        sub={room.data.name}
+        onClose={() => setSheet(null)}
+        items={[{ key: "move", label: strings.roomPage.moveThings, onSelect: () => setPicked(new Set()) }]}
+      />
       <ActionMenu
         open={sheet === "menu"}
         title={strings.roomPage.addTitle}
@@ -222,6 +292,29 @@ export function Room() {
         roomName={room.data.name}
         area={editingArea ?? undefined}
       />
+      {selection && (
+        <>
+          <SelectBar
+            count={picked?.size ?? 0}
+            onCancel={leaveSelect}
+            onMove={() => {
+              move.reset();
+              setMoving(true);
+            }}
+          />
+          <MoveSheet
+            open={moving}
+            onClose={() => setMoving(false)}
+            count={picked?.size ?? 0}
+            locationId={locationId}
+            roomName={room.data.name}
+            areas={areaList}
+            onMove={moveTo}
+            busy={move.isPending}
+            error={move.error}
+          />
+        </>
+      )}
       <VesselSheet open={sheet === "vessel"} onClose={() => setSheet(null)} locationId={locationId} />
       <EquipmentSheet
         open={sheet === "equipment"}
