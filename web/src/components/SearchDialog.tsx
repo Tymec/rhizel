@@ -49,6 +49,7 @@ function SearchBody({ onClose }: { onClose: () => void }) {
         to: "/propagation",
       },
       { id: "activity", title: strings.activity.title, sub: strings.activity.sub, to: "/activity" },
+      { id: "gallery", title: strings.gallery.title, sub: strings.gallery.navSub, to: "/gallery" },
       { id: "settings", title: strings.pages.settings, sub: strings.settings.sections.general, to: "/settings" },
     ],
     [],
