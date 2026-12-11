@@ -112,7 +112,7 @@ describe("Equipment on the room page", () => {
     await user.click(await screen.findByRole("button", { name: S.add }));
     const sheet = screen.getByRole("dialog");
     await user.type(within(sheet).getByLabelText(S.name), "Grow light");
-    await user.click(within(sheet).getByRole("button", { name: strings.gear.kinds.light }));
+    await user.selectOptions(within(sheet).getByLabelText(S.kind), "light");
     await user.click(within(sheet).getByRole("checkbox", { name: "DWC tote A" }));
     await user.click(within(sheet).getByRole("checkbox", { name: "Cube tray" }));
     // Plain number boxes, side by side (big steppers overflowed on a phone).
@@ -139,6 +139,33 @@ describe("Equipment on the room page", () => {
         { type: "vessel", id: VESSEL_ID },
       ],
     });
+  });
+
+  it("shows five fields first; price, date, notes and the rest sit in a closed More", async () => {
+    const user = userEvent.setup();
+    roomApi();
+    room();
+    await user.click(await screen.findByRole("button", { name: S.add }));
+    const sheet = screen.getByRole("dialog");
+    const more = within(sheet).getByText(S.more).closest("details")!;
+    expect(more).not.toHaveAttribute("open");
+    expect(more).toHaveTextContent(S.moreSummaryLight);
+    for (const label of [strings.costs.price.label, S.since, S.notes, S.rack])
+      expect(within(more).getByLabelText(label)).toBeInTheDocument();
+    // Name, kind, watts and hours are out in the open.
+    for (const label of [S.name, S.kind, S.wattsField, S.hoursField])
+      expect(more.contains(within(sheet).getByLabelText(label))).toBe(false);
+    await user.selectOptions(within(sheet).getByLabelText(S.kind), "fan");
+    expect(more).toHaveTextContent(S.moreSummary);
+    expect(more).not.toHaveTextContent(S.moreSummaryLight);
+  });
+
+  it("opens More on its own when the equipment has notes", async () => {
+    const user = userEvent.setup();
+    roomApi({ "GET /api/equipment": [equipment({ notes: "Hung from the rail" })] });
+    room();
+    await user.click(await screen.findByRole("button", { name: /LED panel/ }));
+    expect(within(screen.getByRole("dialog")).getByText(S.more).closest("details")).toHaveAttribute("open");
   });
 
   it("watts must be above 0 and hours between 0 and 24", async () => {
@@ -187,6 +214,7 @@ describe("Equipment on the room page", () => {
     room();
     await user.click(await screen.findByRole("button", { name: /Clip fan/ }));
     const sheet = screen.getByRole("dialog");
+    await user.click(within(sheet).getByText(S.more));
     const pick = await within(sheet).findByRole("combobox", { name: S.room });
     expect(pick).toHaveValue(ROOM.id);
     await user.selectOptions(pick, ATTIC.id);
@@ -203,6 +231,7 @@ describe("Equipment on the room page", () => {
     const sheet = screen.getByRole("dialog");
     expect(within(sheet).getByLabelText(S.wattsField)).toBeInTheDocument();
     await user.type(within(sheet).getByLabelText(S.name), "Timer");
+    await user.click(within(sheet).getByText(S.more));
     await user.click(within(sheet).getByRole("button", { name: S.powerNone }));
     expect(within(sheet).queryByLabelText(S.wattsField)).toBeNull();
     expect(within(sheet).queryByLabelText(S.hoursField)).toBeNull();

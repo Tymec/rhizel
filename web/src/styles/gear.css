@@ -478,3 +478,43 @@
   color: var(--muted);
   font-size: var(--fs-sm);
 }
+
+/* Equipment sheet: kind, watts and hours on one row on wide screens; More is a framed fold (style guide §4.3). */
+.gear-basics {
+  display: grid;
+  gap: 12px;
+  align-items: start;
+}
+@media (min-width: 900px) {
+  .gear-basics:has(> .gear-two) {
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 2fr);
+  }
+}
+.gear-more {
+  background: var(--surface);
+  border: 1px solid var(--edge);
+  border-radius: var(--radius);
+  overflow: hidden;
+  gap: 0;
+}
+.gear-more > summary {
+  min-height: 48px;
+  padding: 0 14px;
+  color: var(--text);
+  font-weight: 700;
+  justify-content: flex-start;
+}
+.gear-more > summary > small {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: var(--fs-sm);
+  font-weight: 500;
+}
+.gear-more[open] > summary {
+  border-bottom: 1px solid var(--line);
+}
+.gear-more-body {
+  display: grid;
+  gap: 14px;
+  padding: 14px;
+}

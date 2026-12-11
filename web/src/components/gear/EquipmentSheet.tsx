@@ -226,54 +226,38 @@ function Fields({
   return (
     <>
       <TextField label={S.name} required value={v.name} onChange={(name) => set({ ...v, name })} />
-      <Chips
-        label={S.kind}
-        value={v.kind}
-        options={EQUIPMENT_KINDS.map((k) => ({ value: k, label: strings.gear.kinds[k] }))}
-        onChange={(kind) => set({ ...v, kind })}
-      />
-      {v.power === "fixed" && (
-        <div className="gear-two">
-          <NumberField
-            label={S.wattsField}
-            unit="W"
-            decimal
-            value={v.watts}
-            invalid={!okWatts(v.watts)}
-            hint={okWatts(v.watts) ? undefined : S.wattsBad}
-            onChange={(watts) => set({ ...v, watts })}
-          />
-          <NumberField
-            label={S.hoursField}
-            unit="h/day"
-            decimal
-            value={v.hours}
-            invalid={!okHours(v.hours)}
-            hint={okHours(v.hours) ? undefined : S.hoursBad}
-            onChange={(hours) => set({ ...v, hours })}
-          />
-        </div>
-      )}
-      {equipment && (rooms.data?.length ?? 0) > 1 && (
-        <SelectField
-          label={S.room}
-          value={v.room}
-          onChange={(room) =>
-            // A rack and serves belong to a room: moving starts them over (back home brings them back).
-            set(
-              room === initial.room
-                ? { ...v, room, rack: initial.rack, serves: initial.serves }
-                : { ...v, room, rack: "", serves: [] },
-            )
-          }
-        >
-          {rooms.data!.map((r) => (
-            <option key={r.id} value={r.id}>
-              {r.name}
+      {/* Kind, watts and hours: one row on wide screens, kind then the two numbers on a phone. */}
+      <div className="gear-basics">
+        <SelectField label={S.kind} value={v.kind} onChange={(kind) => set({ ...v, kind: kind as EquipmentKind })}>
+          {EQUIPMENT_KINDS.map((k) => (
+            <option key={k} value={k}>
+              {strings.gear.kinds[k]}
             </option>
           ))}
         </SelectField>
-      )}
+        {v.power === "fixed" && (
+          <div className="gear-two">
+            <NumberField
+              label={S.wattsField}
+              unit="W"
+              decimal
+              value={v.watts}
+              invalid={!okWatts(v.watts)}
+              hint={okWatts(v.watts) ? undefined : S.wattsBad}
+              onChange={(watts) => set({ ...v, watts })}
+            />
+            <NumberField
+              label={S.hoursField}
+              unit="h/day"
+              decimal
+              value={v.hours}
+              invalid={!okHours(v.hours)}
+              hint={okHours(v.hours) ? undefined : S.hoursBad}
+              onChange={(hours) => set({ ...v, hours })}
+            />
+          </div>
+        )}
+      </div>
       <fieldset className="field gear-checks">
         <legend className="field-label">{S.servesField}</legend>
         {options.length === 0 && <p className="muted small">{S.servesNone}</p>}
@@ -290,29 +274,51 @@ function Fields({
           </label>
         ))}
       </fieldset>
-      {(racks.data?.length ?? 0) > 0 && (
-        <SelectField label={S.rack} value={v.rack} onChange={(rack) => set({ ...v, rack })}>
-          <option value="">{S.noRack}</option>
-          {racks.data!.map((r) => (
-            <option key={r.id} value={r.id}>
-              {r.name}
-            </option>
-          ))}
-        </SelectField>
-      )}
-      {/* Side by side on wide screens, so the dialog needs less scrolling (style guide §6.2). */}
-      <div className="gear-pair-wide">
-        <DateField label={S.since} value={v.since} today={today} onChange={(since) => set({ ...v, since })} />
-        {equipment ? (
-          <PriceBox value={editPrice.text} onChange={editPrice.setText} disabled={!editPrice.ready} />
-        ) : (
-          <PriceBox value={v.price} onChange={(price) => set({ ...v, price })} />
-        )}
-      </div>
-      {/* The two folded extras sit side by side on wide screens, so Add equipment fits without scrolling. */}
-      <div className="gear-pair-wide">
-        <details className="gear-fold">
-          <summary>{v.power === "fixed" ? S.powerFixed : S.powerNone}</summary>
+      <details className="gear-fold gear-more" open={initial.notes !== ""}>
+        <summary>
+          <span>{S.more}</span>
+          <small>{v.kind === "light" ? S.moreSummaryLight : S.moreSummary}</small>
+        </summary>
+        <div className="gear-more-body">
+          {/* Side by side on wide screens, so the dialog needs less scrolling (style guide §6.2). */}
+          <div className="gear-pair-wide">
+            <DateField label={S.since} value={v.since} today={today} onChange={(since) => set({ ...v, since })} />
+            {equipment ? (
+              <PriceBox value={editPrice.text} onChange={editPrice.setText} disabled={!editPrice.ready} />
+            ) : (
+              <PriceBox value={v.price} onChange={(price) => set({ ...v, price })} />
+            )}
+          </div>
+          {equipment && (rooms.data?.length ?? 0) > 1 && (
+            <SelectField
+              label={S.room}
+              value={v.room}
+              onChange={(room) =>
+                // A rack and serves belong to a room: moving starts them over (back home brings them back).
+                set(
+                  room === initial.room
+                    ? { ...v, room, rack: initial.rack, serves: initial.serves }
+                    : { ...v, room, rack: "", serves: [] },
+                )
+              }
+            >
+              {rooms.data!.map((r) => (
+                <option key={r.id} value={r.id}>
+                  {r.name}
+                </option>
+              ))}
+            </SelectField>
+          )}
+          {(racks.data?.length ?? 0) > 0 && (
+            <SelectField label={S.rack} value={v.rack} onChange={(rack) => set({ ...v, rack })}>
+              <option value="">{S.noRack}</option>
+              {racks.data!.map((r) => (
+                <option key={r.id} value={r.id}>
+                  {r.name}
+                </option>
+              ))}
+            </SelectField>
+          )}
           <Chips
             label={S.powerFold}
             value={v.power}
@@ -322,12 +328,9 @@ function Fields({
             ]}
             onChange={(power) => set({ ...v, power })}
           />
-        </details>
-        <details className="gear-fold" open={initial.notes !== ""}>
-          <summary>{S.notes}</summary>
           <TextArea label={S.notes} value={v.notes} onChange={(notes) => set({ ...v, notes })} />
-        </details>
-      </div>
+        </div>
+      </details>
     </>
   );
 }
