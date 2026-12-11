@@ -181,22 +181,22 @@ export function Room() {
             )
           )}
         </div>
-        {!empty && !selecting && (
+        {!selecting && (
           <div className="page-head-actions">
-            {hasAreas && (
-              <button
-                type="button"
-                className="square-button"
-                aria-label={strings.roomPage.actions}
-                onClick={() => setSheet("actions")}
-              >
-                <Icon name="more" size={20} />
+            <button
+              type="button"
+              className="square-button"
+              aria-label={strings.roomPage.actions}
+              onClick={() => setSheet("actions")}
+            >
+              <Icon name="more" size={20} />
+            </button>
+            {!empty && (
+              <button type="button" className="button-primary" onClick={openMenu}>
+                <Icon name="plus" size={18} />
+                {strings.roomPage.add}
               </button>
             )}
-            <button type="button" className="button-primary" onClick={openMenu}>
-              <Icon name="plus" size={18} />
-              {strings.roomPage.add}
-            </button>
           </div>
         )}
       </header>
@@ -261,7 +261,9 @@ export function Room() {
         sub={room.data.name}
         onClose={() => setSheet(null)}
         items={[
-          { key: "move", label: strings.roomPage.moveThings, onSelect: () => setPicked(new Set()) },
+          ...(hasAreas
+            ? [{ key: "move", label: strings.roomPage.moveThings, onSelect: () => setPicked(new Set()) }]
+            : []),
           { key: "edit", label: strings.roomPage.editRoom, onSelect: () => setSheet("edit") },
         ]}
       />

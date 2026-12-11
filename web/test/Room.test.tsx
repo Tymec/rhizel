@@ -412,11 +412,21 @@ describe("Room select mode and moving things", () => {
     await user.click(screen.getByRole("button", { name: strings.roomPage.moveThings }));
   };
 
-  it("the more menu only exists on a room with areas", async () => {
+  it("a room without areas has the more menu with only Edit room", async () => {
+    const user = userEvent.setup();
     api({ "GET /api/systems": [system()] });
     open();
-    await screen.findByRole("button", { name: strings.roomPage.add });
-    expect(screen.queryByRole("button", { name: strings.roomPage.actions })).toBeNull();
+    await user.click(await screen.findByRole("button", { name: strings.roomPage.actions }));
+    expect(screen.getByRole("button", { name: strings.roomPage.editRoom })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: strings.roomPage.moveThings })).toBeNull();
+  });
+
+  it("an empty room can be renamed too, and has no Add button in the header", async () => {
+    api({});
+    open();
+    expect(await screen.findByText(strings.roomPage.emptyBody)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: strings.roomPage.actions })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: strings.roomPage.add })).toBeNull();
   });
 
   it("ticks things, counts them and moves them to an area with one toast", async () => {
