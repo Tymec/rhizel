@@ -312,3 +312,31 @@ describe("System money card", () => {
     expect(screen.getByText(strings.costs.money.serving)).toBeInTheDocument();
   });
 });
+
+describe("System photos", () => {
+  it("shows the newest 8 with See all, and a tapped tile opens the viewer here", async () => {
+    const user = userEvent.setup();
+    const events = Array.from({ length: 9 }, (_, i) => ({
+      id: `photo:p${i + 1}`,
+      kind: "photo",
+      time: new Date(Date.UTC(2026, 11, 10 - i, 10)).toISOString(),
+      title: "Photo",
+      detail: null,
+      data: {
+        photo_id: `p${i + 1}`,
+        owner_type: "system",
+        owner_id: SYS_ID,
+        caption: `Shot ${i + 1}`,
+        thumb_url: `/api/photos/p${i + 1}/thumb`,
+        full_url: `/api/photos/p${i + 1}/full`,
+      },
+    }));
+    api({ [`GET /api/systems/${SYS_ID}/timeline`]: events });
+    open();
+    expect(await screen.findByRole("link", { name: "See all 9" })).toHaveAttribute("href", `/gallery?system=${SYS_ID}`);
+    expect(screen.queryAllByRole("link", { name: /Shot/ })).toHaveLength(0);
+    await user.click(screen.getByRole("button", { name: "Shot 1" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByLabelText("Caption")).toHaveValue("Shot 1");
+  });
+});

@@ -1,0 +1,81 @@
+import { relTime } from "@rhizel/shared";
+import { useState } from "react";
+import { Link } from "react-router";
+import { strings } from "../../strings";
+import { Card } from "../kit";
+import { PhotoSheet } from "../PhotoInput";
+import { PhotoViewerSheet, type StripPhoto } from "./PhotoViewerSheet";
+
+const SHOWN = 8;
+
+/**
+ * The newest photos of one thing (plant, seed batch, system or vessel), See all above 8, and Photo where the page
+ * has no other way to add one. A tapped tile opens the viewer here.
+ */
+export function PhotoStrip({
+  photos,
+  ownerName,
+  gallery,
+  add,
+  hideWhenEmpty = false,
+}: {
+  /** Newest first; undefined while loading. */
+  photos: StripPhoto[] | undefined;
+  ownerName: string;
+  /** The Gallery's search for this thing, "batch=<id>". */
+  gallery: string;
+  add?: { ownerType: "batch" | "system"; ownerId: string };
+  hideWhenEmpty?: boolean;
+}) {
+  const [adding, setAdding] = useState(false);
+  const [open, setOpen] = useState<StripPhoto | null>(null);
+  if (!photos || (hideWhenEmpty && photos.length === 0)) return null;
+  const n = photos.length;
+  return (
+    <section className="stack-tight" aria-label={strings.photos.title}>
+      <div className="section-h">
+        <h2>
+          {strings.photos.title}
+          {n > 0 && <span className="section-h-count tabular">{n}</span>}
+        </h2>
+        <span className="section-h-links">
+          {n > SHOWN && <Link to={`/gallery?${gallery}`}>{strings.photos.seeAll(n)}</Link>}
+          {add && (
+            <button type="button" className="link-button" onClick={() => setAdding(true)}>
+              {strings.photos.add}
+            </button>
+          )}
+        </span>
+      </div>
+      {n > 0 ? (
+        <div className="photo-strip">
+          {photos.slice(0, SHOWN).map((p) => (
+            <button
+              key={p.id}
+              type="button"
+              className="photo-strip-tile"
+              aria-label={p.caption ?? strings.photos.tile(relTime(p.taken_at))}
+              onClick={() => setOpen(p)}
+            >
+              <img src={p.thumb_url} alt="" loading="lazy" />
+            </button>
+          ))}
+        </div>
+      ) : (
+        <Card>
+          <p className="muted small photo-empty">{strings.photos.empty}</p>
+        </Card>
+      )}
+      <PhotoViewerSheet photo={open} ownerName={ownerName} onClose={() => setOpen(null)} />
+      {add && (
+        <PhotoSheet
+          open={adding}
+          sub={ownerName}
+          ownerType={add.ownerType}
+          ownerId={add.ownerId}
+          onClose={() => setAdding(false)}
+        />
+      )}
+    </section>
+  );
+}

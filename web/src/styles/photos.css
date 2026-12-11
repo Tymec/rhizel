@@ -9,3 +9,30 @@
   gap: 2px;
   font-weight: 600;
 }
+.section-h-count {
+  margin-left: 8px;
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  color: var(--muted);
+}
+.section-h-links {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+/* The shared .section-h rule pulls only the last link flush with the edge. */
+.section-h-links > :not(:last-child) {
+  margin-right: 0;
+}
+.photo-strip-tile {
+  flex: none;
+  padding: 0;
+  border: 0;
+  background: none;
+  border-radius: var(--r-md);
+  cursor: pointer;
+}
+.photo-strip-tile:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}

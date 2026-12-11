@@ -1,4 +1,4 @@
-import { type Photo, relTime, type TimelineEvent } from "@rhizel/shared";
+import { relTime, type TimelineEvent } from "@rhizel/shared";
 import { strings } from "../../strings";
 import { PhotoViewer } from "../PhotoViewer";
 import { Sheet } from "../Sheet";
@@ -13,7 +13,7 @@ export type StripPhoto = {
   moved_from: string | null;
 };
 
-export const stripPhotoOf = (p: Photo): StripPhoto => ({
+export const stripPhotoOf = (p: StripPhoto): StripPhoto => ({
   id: p.id,
   thumb_url: p.thumb_url,
   full_url: p.full_url,
