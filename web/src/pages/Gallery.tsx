@@ -1,5 +1,5 @@
 import { type GalleryKind, type GalleryOwnerRef, type GalleryPhoto, relTime, todayIn } from "@rhizel/shared";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 import { useSettings } from "../api/careQueries";
 import { filterFromParams, filterToSearch, type GalleryFilter, useGallery } from "../api/galleryQueries";
@@ -56,7 +56,24 @@ export function Gallery() {
     [log.data],
   );
 
-  const clear = () => navigate("/gallery", { replace: true });
+  // Dropping the filter removes the button that did it: once every photo is there, the keyboard's place moves to
+  // the control that replaces it (or the page heading when there is none), instead of falling off the page.
+  const page = useRef<HTMLElement>(null);
+  const refocus = useRef(false);
+  const clear = () => {
+    refocus.current = true;
+    navigate("/gallery", { replace: true });
+  };
+  useEffect(() => {
+    if (!refocus.current || filtered || stale || log.isPending) return;
+    refocus.current = false;
+    // Something else took the focus meanwhile (the picker, a photo): leave it there.
+    if (document.activeElement && document.activeElement !== document.body) return;
+    const button = page.current?.querySelector<HTMLElement>(".gallery-filter button");
+    const heading = page.current?.querySelector<HTMLElement>("h1");
+    if (!button && heading && !heading.hasAttribute("tabindex")) heading.setAttribute("tabindex", "-1");
+    (button ?? heading)?.focus();
+  });
   const openPicker = () => setPicking(true);
   const pick = (f: GalleryFilter) => {
     setPicking(false);
@@ -149,7 +166,7 @@ export function Gallery() {
     ) : null;
 
   return (
-    <section className={`page page-narrow stack gallery-page${stale ? " is-stale" : ""}`}>
+    <section ref={page} className={`page page-narrow stack gallery-page${stale ? " is-stale" : ""}`}>
       {owner ? (
         <TopBar backTo={ownerPath(owner)} backLabel={ownerName(owner)} title={T.title} />
       ) : (

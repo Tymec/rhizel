@@ -60,7 +60,7 @@ describe("Gallery", () => {
     await screen.findByRole("heading", { name: "December 2026 · 9" });
     await userEvent.click(screen.getByRole("button", { name: "Show all photos" }));
     await waitFor(() => expect(router.state.location.search).toBe(""));
-    expect(await screen.findByRole("button", { name: /All photos/ })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: /All photos/ })).toHaveFocus();
     expect(seen.at(-1)?.get("batch")).toBeNull();
   });
 

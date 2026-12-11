@@ -47,8 +47,23 @@ describe("PhotoStrip", () => {
     expect(screen.getByRole("button", { name: "Photo" })).toBeInTheDocument();
   });
 
-  it("renders nothing while loading", () => {
+  it("keeps its heading and Photo while the photos load", () => {
     strip(undefined);
+    const section = screen.getByRole("region", { name: "Photos" });
+    expect(within(section).getByRole("status", { name: "Loading…" })).toBeInTheDocument();
+    expect(within(section).getByRole("button", { name: "Photo" })).toBeInTheDocument();
+    expect(within(section).queryByText("No photos yet")).toBeNull();
+  });
+
+  it("says so when the photos can't load, and still offers Photo", () => {
+    strip(undefined, { error: new Error("boom") });
+    const section = screen.getByRole("region", { name: "Photos" });
+    expect(within(section).getByRole("alert")).toBeInTheDocument();
+    expect(within(section).getByRole("button", { name: "Photo" })).toBeInTheDocument();
+  });
+
+  it("renders nothing while loading if it hides when empty", () => {
+    strip(undefined, { hideWhenEmpty: true, add: undefined });
     expect(screen.queryByRole("region", { name: "Photos" })).toBeNull();
   });
 

@@ -119,6 +119,7 @@ export function Batch() {
       )}
       <PhotoStrip
         photos={photos.data?.map(stripPhotoOf)}
+        error={photos.error}
         ownerName={heading}
         gallery={`batch=${b.id}`}
         add={{ ownerType: "batch", ownerId: b.id }}

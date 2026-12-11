@@ -79,6 +79,7 @@ export function System() {
   const photoStrip = (
     <PhotoStrip
       photos={timeline.data?.filter((e) => e.kind === "photo").map(stripPhotoOfEvent)}
+      error={timeline.error}
       ownerName={s.name}
       gallery={`system=${s.id}`}
       add={{ ownerType: "system", ownerId: s.id }}

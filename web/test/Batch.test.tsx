@@ -5,7 +5,7 @@ import { Batch } from "../src/pages/Batch";
 import { strings } from "../src/strings";
 import { BATCH_ID, batch, photo, photos, species, VESSEL_ID, vessel } from "./fixtures";
 import { setWide } from "./media";
-import { mockApi, renderAt } from "./render";
+import { httpError, mockApi, renderAt } from "./render";
 
 function open(list: unknown, extra: Record<string, unknown> = {}, over: Record<string, unknown> = {}) {
   const searches: string[] = [];
@@ -53,6 +53,14 @@ describe.each([false, true])("Batch photos (wide: %s)", (wide) => {
     expect(add).toHaveLength(1);
     await userEvent.click(add[0]!);
     expect(await screen.findByRole("dialog")).toBeInTheDocument();
+  });
+
+  it("still offers Photo when the photos can't load, and says why", async () => {
+    setWide(wide);
+    open(() => httpError(500, "boom", "internal"));
+    const section = await screen.findByRole("region", { name: "Photos" });
+    expect(await within(section).findByRole("alert")).toBeInTheDocument();
+    expect(within(section).getByRole("button", { name: "Photo" })).toBeInTheDocument();
   });
 
   it("keeps the section and Photo on a done batch", async () => {

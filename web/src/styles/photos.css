@@ -49,6 +49,10 @@
   border-radius: var(--r-md);
   cursor: pointer;
 }
+/* While the photos load: one block as tall as the strip, so nothing under it moves when they arrive. */
+.photo-strip-loading .skel-row {
+  height: 84px;
+}
 /* Inside the tile: the strip scrolls, so a ring outside it would be cut off. */
 .photo-strip-tile:focus-visible {
   outline: 2px solid var(--accent);
