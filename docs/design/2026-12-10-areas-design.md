@@ -1,6 +1,6 @@
 # Areas in rooms, equipment scope and vessel contents (MZ, slice 1)
 
-> **Status:** Design · 2026-12-10 · MZ slice 1 of 3 · server + MCP built; the web screens follow the phone + PC mockups and the owner's go.
+> **Status:** Built · 2026-12-10 · MZ slice 1 of 3 · server, MCP and web built; the screens below are what shipped.
 
 MZ ([roadmap](../spec/05-roadmap.md)) ships in three slices:
 
@@ -21,7 +21,7 @@ without five calls, because there is no vessel read tool.
 
 **Goals:**
 - **Areas:** optional named spots in a room (a kind and a name) that hold systems and vessels. A plant is in the
-  area of its system or vessel. The room page groups and filters by area; things without one sit in the room as
+  area of its system or vessel. The room page groups by area; things without one sit in the room as
   today.
 - **Moving:** change one item's area from its edit sheet, or select several on the room page and move them at once.
 - **Equipment scope:** the whole room, or any mix of areas and hand-picked systems, vessels and plants. A lamp set
@@ -94,8 +94,8 @@ device **reaches** on a given day is the expansion of that scope.
 - **(picked) Independent.** A rack is the frame and its safety bus; an area is where things stand. A system has a
   rack, an area, both or neither; a rack's tiers can each be an area of kind shelf. Nothing links a rack to an area.
 - Rejected: `area.rack_id` (a tier belonging to a rack: nesting by another name, and rack moves would have to carry
-  areas across rooms) and a rack scope for equipment (not in the owner's scope list; the picker's "whole rack"
-  shortcut below covers the common case).
+  areas across rooms) and a rack scope for equipment (not in the owner's scope list; the picker has no "whole rack"
+  shortcut either: make the tier an area to follow it).
 
 ### Under / beside
 - **(picked) A table of exceptions, `light_beside`.** A row means "this light's thing sits beside it"; no row means
@@ -236,47 +236,59 @@ offline queue.
 
 ## Screens
 
-Mockups (phone and PC in the same pass) decide the look; the style guide wins on details.
+What shipped, phone and PC (the style guide, [08](../spec/08-ui-style-guide.md), has the rules).
 
 ### Room page
-- **No areas:** unchanged (racks, Free-standing, Vessels; Money and Equipment on the right on PC).
-- **With areas:** the left column becomes one section per area, in `sort` order: `.section-h` with the area's name
-  (and a muted kind word on PC) plus an "Edit" link-button, then one list card of its systems and vessels. A system
-  row's sub-line adds its rack ("DWC · Running · Rack 1"). **Not in an area** comes last, only when it has items.
-  Racks stay visible as a **Racks** list card (name, system count, "Add system" for that rack): left column on
-  phone after the groups, right column under Equipment on PC.
-- **Filter chips** (both widths, from two areas up): "All · Windowsill · Top shelf · Not in an area" under the page
-  head; `?area=<id|none>` in the URL so search and links can open a room on one area.
-- **Header:** "Add area" next to "Add rack" (outline buttons). On a 390 px phone, if both don't fit, one "Add"
-  button opens a two-row choice. **Select** (outline) turns on select mode.
-- **Select mode:** system and vessel rows get checkboxes and lose the chevron; a pinned bar shows "3 selected",
-  **Move to area** and Cancel (phone: above the bottom nav; PC: the bottom of the content pane). Move opens a sheet
-  with the room's areas, "No area" and "New area…". The filter chips still work while selecting.
-- **Area sheet** (add and edit): Name *, Kind (chips: Shelf, Table, Windowsill, Floor, Other). Edit adds **Delete
-  area**, which asks once: "Its 4 things stay in Bedroom with no area. Lights set on it keep lighting them."
+- **No areas:** unchanged (racks, Free-standing, Vessels; Money and Equipment on the right on PC; same order on
+  phone). The header changes only in that one **+ Add** menu replaces "Add rack" and the "+ Add system" buttons on
+  headings. There is no `⋯` menu on such a room, so it can't be renamed from there.
+- **With areas:** the left column is one section per area in `sort` order: `.section-h` with the kind icon, the
+  name, a muted count and an "Edit" link-button, then one list card of its systems and vessels (a system row's
+  sub-line adds its rack). **Not in an area** comes last, only when it has items. Racks are a plain **Racks** list
+  card (name and system count; a rack has no page, so no chevron). PC: right column `Equipment`, `Money`, `Racks`.
+  Phone: the groups first, then `About this room` with Equipment, Money and Racks as three folded cards.
+- **No filter chips and no `?area=`.** Each area section has `id="area-<id>"`; a link to
+  `/places/<room>#area-<id>` scrolls to it (the Activity page links area entries that way).
+- **Header:** `⋯` (Move things to an area, Edit room; only on a room with areas) and one **+ Add** menu (Area,
+  System, Vessel, Rack, Equipment). Both menus are action lists in a sheet: a bottom sheet on phone, a centred dialog
+  on PC. No anchored dropdown.
+- **Select mode** (`⋯ › Move things to an area`): system and vessel rows get checkboxes and lose the chevron;
+  each heading's "Edit" becomes "Select all"; the header buttons step aside; a pinned bar shows "3 selected",
+  Cancel and **Move** (phone: above the bottom nav; PC: the bottom of the content pane). Move opens a sheet with
+  the room's areas, "No area" and "New area…", and needs a connection.
+- **Edit room** (rename) is in the `⋯` menu. **Area sheet** (add and edit): Name *, Kind as five tiles with their
+  icons (Shelf, Table, Windowsill, Floor, Other; Shelf preselected). Edit adds **Delete area**, which asks in place:
+  "Its 4 things stay in Bedroom. Lights set on it keep lighting them."
 
 ### Equipment sheet
-- **What it reaches:** two radio cards, **The whole room** / **Picked areas and things**. Picked shows the room's
-  things grouped by area: an area row ("All of Top shelf, follows moves") with its systems, vessels and the plants
-  in those vessels (as today) indented under it, shown ticked and disabled while the area is ticked; then "Not in
-  an area". A stale pick (retired system, ended plant) stays listed, marked, so it can be unticked. Systems on
-  a rack get a "Whole rack" tick that ticks its current systems as picks (says it won't follow new ones; make the
-  tier an area for that).
-- **Lights only:** a folded **Beside it, not under** section listing what it reaches, each with a checkbox.
-- The Equipment card row's second line says the reach: "Whole room", "Top shelf, Tote A", "Top shelf · 1 beside".
+- Five fields first: Name, What it is, Watts, Hours per day, **What it reaches**. Reach is a two-way switch, **The
+  whole room** / **Picked places**. Picked lists the room's areas as checkboxes ("follows what stands there"), then
+  a folded **Single pots and trays** for hand-picked systems, vessels and plants (the ones inside a ticked area show
+  ticked and disabled). A stale pick stays listed, marked, so it can be unticked. **Whole rack is cut**: make the
+  tier an area to follow it.
+- Everything else sits under one **More** fold: for a light, **Beside it, not under** (what it reaches, each with a
+  checkbox), then room, rack, power, price, date and notes.
+- The Equipment row's second line says the reach in the same words: "Light · 45 W · 16 h/day · Top shelf · 1 beside"
+  or "Whole room".
 
 ### Plant, system and vessel pages
-- **What affects it:** a list card (rows: "LED panel · 45 W · 16 h/day", sub-line "Top shelf" or "Whole room",
-  a plain **Beside** badge when it is). Replaces "Equipment serving it" on system and vessel pages and keeps its
-  "Add equipment" action (pre-ticks the system or vessel). Hidden when empty and on ended plants.
-- Plant: PC left column right after "Where it sits"; phone in the same order. Placement lines and the vessel and
-  system page sub-lines gain the area name ("Cube tray · Rockwool · Top shelf").
+- **What affects it:** a list card on all three. Rows: the device's name, a sub-line "Light · 45 W · Grow shelf"
+  (kind, watts, then the place it reaches this through, which is "Whole room" for a room-wide device), and a plain
+  **Beside** badge when it is. It replaces "Equipment serving it" and keeps "Add equipment" (pre-ticks the system or
+  vessel). Hidden when empty and on ended plants.
+- **Vessel page:** one **What's in it** card (seed batches, then plants) with a calm empty state and **New batch**;
+  on phone a `⋯` menu holds Edit, Photo and Archive, on PC the header keeps Photo, Edit, Archive and New batch.
+  Layout `What's in it + Care + Reminders ↔ What affects it + Money + History`.
+- **Plant page:** a jar-held plant (or one in a single-plant system) gets a one-row **Where it sits** card with Move;
+  **What affects it** follows it. Placement lines and the vessel and system sub-lines name the area
+  ("Cube tray · Rockwool · Top shelf").
 
 ### Propagate › Vessels
-One centred column (style guide §5.1; Propagate's 1120 px), no `.masonry`. Vessel `Panel`s ordered room → area
-(`sort`) → name, each run under a group label in the §3.3 label style ("BEDROOM · TOP SHELF", or just the room
-when not in an area). Panel content as today (batches as flat rows, young plants). Archived vessels go last in a
-card-framed **Archived (n)** disclosure (§4.3), folded.
+One centred column (style guide §5.1; Propagate's 1120 px, which the Vessels tab keeps). Vessel panels ordered room →
+area (`sort`) → name, each run under a group label in the label style ("BEDROOM · TOP SHELF", or just the room when
+not in an area). A panel is the vessel's name, one meta line ("Cube tray · Rockwool · 2 plants"), its seed batches
+as flat rows with the sprouted bar, and one care pill; **New batch** and **Add vessel** are one **+ Add** menu.
+Archived vessels go last in a card-framed **Archived (n)** disclosure, folded.
 
 ### Spaces › Rooms
 Unchanged, except the room's count line adds areas ("2 areas · 5 systems · 3 vessels") when there are any.
@@ -332,7 +344,7 @@ Unchanged, except the room's count line adds areas ("2 areas · 5 systems · 3 v
   refused); `move_to_area`; `delete_area` elicitation accepted and declined; equipment tools with areas, whole
   room and beside; the tool list snapshot.
 - **Export, backup, restore:** both new tables; restoring an older backup backfills `whole_room`.
-- **Web:** room page with and without areas, chips, select and move; area sheet and delete; the equipment reach
+- **Web:** room page with and without areas, select and move; area sheet and delete; the equipment reach
   picker; What affects it on plant, system and vessel; Vessels tab grouped, no `.masonry`.
 
 ## Spec updates (with the build)
@@ -343,9 +355,9 @@ areas, Plant and Vessel pairings with What affects it) and a short "Areas on the
 
 ## Left to the builder
 
-- Icons per area kind (from the existing set) and the exact chip threshold.
-- The phone header when "Add area", "Add rack" and "Select" don't all fit (mockups decide).
+- ~~Icons per area kind~~ answered: one icon each for shelf, table, windowsill, floor, other and none, in the existing
+  icon set. ~~The phone header~~ answered: `⋯` and one **+ Add**. There are no chips, so no threshold.
 - Every call site of `reachChanged`: grep every write of `system.location_id`, `system.area_id`, `system.status`,
   `vessel.location_id`, `vessel.area_id`, `vessel.status` and placement changes; the sweep test guards it.
 - Wording of activity lines, the `find` contents line and the delete question.
-- Whether the app search lists areas (opening the room with `?area=`); nice to have.
+- Whether the app search lists areas (opening the room at the area's anchor); nice to have.

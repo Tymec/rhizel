@@ -54,6 +54,7 @@
   - At most **one** filled `.button-primary` per header for the primary creation CTA (`+ New batch`, `+ Add purchase`).
   - Secondary or single non-dominant actions (`Edit`, `Photo`, `Archive`, `+ Add rack`, `+ Add product`) use `.button-outline`.
   - On phone top-level tabs, the primary add button is the `44 px` `.square-button` with `<Icon name="plus" />`.
+- **Create menus:** a header that can create more than one kind of thing has one `+ Add` (`.button-primary`) that opens an action menu (§4.5), not a button per kind. `Room`: `⋯` (only on a room with areas: `Move things to an area`, `Edit room`) beside one `+ Add` (Area, System, Vessel, Rack, Equipment). `Propagate › Vessels`: one `+ Add` (Vessel, Seed batch). Headings inside a page don't carry their own create buttons.
 
 ### 3.3 Section headings (`.section-h`) — ALWAYS outside cards
 - **No nested cards on detail & grouped-list pages (strict):** Never wrap a `.kit-card` inside a `<Panel>` or another bordered container on detail pages (`Room`, `System`, `Vessel`, `Plant`, `Product`, `Costs`) or grouped lists (`Shelf`, `Plants`, `Seeds`). `<Panel>` is reserved exclusively for top-level overview grids (`Spaces › Rooms`, `Propagate › Vessels`), where items sit as flat rows directly on the panel surface (no inner nested card borders, seed batches included). Names on these panels wrap instead of truncating; a badge or care pill follows the name or sits under the subtitle, never beside the title taking its width. Every detail or list section sits directly on `--bg` under an external `.section-h` header:
@@ -112,13 +113,19 @@ There are **three distinct card modes** — never conflate their padding:
 - A tile's due mark (`.tile-mark`, `8 px`) is tucked into the corner above the label's first line, so a long label never runs under it. Labels clamp at three lines.
 - **Charts sit in a card on every screen:** the phone Plant page's harvest bars share one `kit-card` with their numbers (`.harvest-card`), as the wide page does. Never leave a chart bare on `--bg`.
 
+### 4.5 Action menus (`ActionMenu`)
+- A list of actions (an `Add` menu, a `⋯` menu) is a `Sheet` holding one card of `Row`s, on both widths: a bottom sheet on phone, a centred dialog on desktop. There is no anchored dropdown primitive.
+- Each row has a plain title and, when it helps, a one-line muted sub-line (`Area`, `A shelf, a windowsill…`). A row that opens a page is a link; one that opens a sheet or starts a mode is a button. Destructive rows pass `danger` (§4.2).
+- Choosing a row closes the menu first, then opens what it names, so two sheets never stack.
+
 ---
 
 ## 5. Responsive Layout & Alignment Rules
 
 ### 5.1 Single-column grouped lists (desktop)
-- Pages that list grouped records of varying group sizes (`Plants`, `Propagate › Seeds`, `Spaces › Shelf`) use a **single centred column** (`max-width: 920–960px` on desktop; `1120px` on Propagate).
-- **Do not** use CSS `columns` (`.masonry`) or 2-column grids for variable-size item groups — CSS columns produce jagged vertical alignment across columns, and 2-column grids leave empty dead voids under 1-item groups.
+- Pages that list grouped records of varying group sizes (`Plants`, `Propagate › Seeds`, `Propagate › Vessels`, `Spaces › Shelf`) use a **single centred column** (`max-width: 920–960px` on desktop; `1120px` on Propagate, all its tabs).
+- `Propagate › Vessels` groups its vessel panels under room · area labels in the §3.3 label style (`GROW ROOM · TOP SHELF`, or just the room when a vessel has no area), ordered room, then area, then name. Each panel is the vessel's name, one meta line, its seed batches and one care pill; archived vessels go last in a card-framed disclosure (§4.3), folded.
+- **Do not** use CSS columns or 2-column grids for variable-size item groups — CSS columns produce jagged vertical alignment across columns, and 2-column grids leave empty dead voids under 1-item groups.
 - Narrow single-column detail/setup pages (`Batch`, `Packet`, `History`, `Species detail`, `Bulk add`) use `.page-narrow` (`800px`).
 
 ### 5.2 Two-column detail & overview pages (desktop)
@@ -128,15 +135,24 @@ There are **three distinct card modes** — never conflate their padding:
   - `1fr / 1.2–1.35fr` (`Product`, `Costs`, `gap: 18–20px`)
 - **Breakpoint discipline:** Only switch to 2 columns where both columns genuinely fit without text collision. Tables with 4 columns (e.g. `Costs` Purchases beside `Where it went`) stack until `1120px` instead of `900px` so `920px` narrow-desktop viewports never clip or collide.
 - **Row pairing & column balance:**
-  - `System`: `Spots ↔ Readings`, then the full-width chart panel when a reading is picked, `Care ↔ Nodes`, `(Care when there are no nodes +) Targets ↔ Money + Equipment`, `Reminders ↔ History + Photos`. Alert banners sit above all of them.
-  - `Plant`: two columns. Left: `Care`, `Where it sits`, `Readings`, `Harvests`, `Targets`. Right: `Money so far` at its own height with `History` right under it (no stretch, `align-items: start`; a plant with no money shows `History` alone).
-  - `Vessel`: `Seed batches ↔ Money`, then `Plants ↔ Equipment serving it`.
+  - `System`: `Spots ↔ Readings`, then the full-width chart panel when a reading is picked, `Care ↔ Nodes`, `(Care when there are no nodes +) Targets ↔ Money + What affects it`, `Reminders ↔ History + Photos`. Alert banners sit above all of them.
+  - `Plant`: two columns. Left: `Care`, `Where it sits`, `What affects it`, `Readings`, `Harvests`, `Targets`. Right: `Money so far` at its own height with `History` right under it (no stretch, `align-items: start`; a plant with no money shows `History` alone).
+  - `Vessel`: `What's in it + Care + Reminders ↔ What affects it + Money + History`. `What's in it` is one content card (seed batches, then plants; an empty vessel shows one calm empty state with `New batch`).
   - `Product`: `Shelf ↔ Recent uses`, then `Dose ↔ Bottles`.
-  - `Room`: racks + `Free-standing` + `Propagation` (left) ↔ `Money` + `Equipment` + framed `.gear-stopped` disclosure (right), using uniform `.section-h` headers and `align-items: start` so top baselines align cleanly and the right column closes with a matching bordered card rather than dangling text.
+  - `Room` with areas: one group per area, then `Not in an area` (left) ↔ `Equipment` + `Money` + `Racks` (right). On phone the groups come first and `Equipment`, `Money` and `Racks` follow as three `.room-fold` disclosures under `About this room`. See §5.3.
+  - `Room` without areas is unchanged: racks + `Free-standing` + `Propagation` (left) ↔ `Money` + `Equipment` + framed `.gear-stopped` disclosure (right), using uniform `.section-h` headers and `align-items: start` so top baselines align cleanly and the right column closes with a matching bordered card rather than dangling text.
 - **Stretch rule (critical):**
   - **DO** stretch matched single-content cards in a paired row (`Dose ↔ Bottles`, `Spots ↔ Readings`) so their bottom borders meet cleanly.
   - **DO NOT** stretch a variable-height list card (`Recent uses`, `Equipment`, `Plants`) to match a taller neighbor — stretching a list card creates an ugly blank void below its last row. Use `align-items: start` on rows containing a list card.
 - **Conditional empty-cell guard (critical):** Never render a paired 2-column top row unless **both** left and right slots actually render content. Always guard the split wrapper on both conditions (for example `batchesBlock && hasMoney` on `Vessel`; and omit pairing `Dose ↔ Bottles` when `DoseCard` returns `null` for piece-based products) so absent optional cards fall back cleanly with zero empty column gaps.
+
+### 5.3 Areas on the room page
+- A room with at least one area groups its systems and vessels per area, in the area's `sort` order, then `Not in an area` last (only when it has items). A room without areas keeps today's layout.
+- **Area heading:** a `.section-h` outside the card with the kind icon (`area_shelf`, `area_table`, `area_windowsill`, `area_floor`, `area_other`; `area_none` for `Not in an area`), the name, a muted count, and an `Edit` link-button at the end. Each group is one list card. Icons come from `components/icons.tsx`.
+- **No filters.** There are no area chips or `?area=` query. A link to `/places/<room>#area-<id>` scrolls to the group (each group carries `id="area-<id>"`); the Activity page uses it for area entries.
+- **Select mode** (`⋯ › Move things to an area`): system and vessel rows get a leading checkbox (`.select-row`) and lose the chevron, and the whole row is the tap target; each group heading's `Edit` becomes `Select all`; the header's `⋯` and `+ Add` step aside, and the phone's `About this room` folds are hidden. A pinned `.select-bar` (`3 selected`, `Cancel`, `Move`) sits directly above the bottom nav on phone and at the bottom of the content pane on desktop. `Move` opens a sheet with the room's areas, `No area` and `New area…`; it needs a connection (area and move writes never join the offline queue), so offline the button is disabled with a muted "needs a connection" line under it.
+- Area kind icons also appear on the area sheet's kind tiles, the move sheet's options and the Propagate group labels (§5.1).
+- On desktop the right column is `Equipment`, `Money`, `Racks` (a rack has no page, so its rows have no chevron). On phone they sit after the groups as three `.room-fold` card-framed disclosures (§4.3) under `About this room`.
 
 ---
 
@@ -156,6 +172,10 @@ There are **three distinct card modes** — never conflate their padding:
   - **Both** forward `Tab` and `Shift+Tab` must re-enter the panel (`firstEl` / `lastEl`) whenever `!panel.current.contains(document.activeElement)` (e.g. after an inline input unmounts on Enter/Escape).
   - When `SaveForm` portals its submit button into `<SheetFooter>` (`renderLayout`), keep the hidden `<button type="submit" hidden tabIndex={-1} aria-hidden="true" />` inside `<form>` so pressing Enter in any text/number input still submits.
 - **Avoid desktop scrollbars on creation forms:** At `1440×900`, pair short fields side by side on desktop (`Container size + Unit`, `Dose + Different dose per stage`, `Watts + Hours`, `In use since + Price`, `What + Amount`, 2-column radio cards for 2-option choices) so standard forms fit in the dialog without scrolling.
+
+### 6.2.1 Area sheet and equipment sheet
+- **Area sheet** (add and edit): `Name *`, then `Kind` as a row of selectable tiles (Shelf, Table, Windowsill, Floor, Other; each a `44 px`-high-or-more tile with its icon, Shelf preselected on a new area). Edit adds `Delete area`, a compact danger button that opens an in-place ask inside the sheet (what happens to its things, `Delete`, `Cancel`) instead of a second dialog.
+- **Equipment sheet:** five fields show first: `Name`, `What it is`, `Watts`, `Hours per day`, and `What it reaches` (a two-way `Segmented`, `The whole room` / `Picked places`; picked shows the room's areas as checkboxes, then a `Single pots and trays` fold for hand-picks). Everything else (`Beside it, not under` for lights, room, rack, power, price, date, notes) lives under one `More` fold so Add equipment fits `1440×900` without a scrollbar.
 
 ### 6.3 Wide master-detail dialogs (e.g. Purchase)
 - Give multi-column editors adequate width (`min(1040px, calc(100vw - 48px))`) and balanced columns (`minmax(0, 1.15fr) minmax(360px, 0.85fr)`).
@@ -240,6 +260,7 @@ Every agent shipping UI changes must verify **all** items below before opening a
    - All 2-column paired rows align horizontally AND degrade cleanly with zero empty columns when optional cards (`MoneyCard`, `EquipmentCard`, `Batches`, `WhereItSits`, `DoseCard`) are absent.
    - No awkward gaps between adjacent phone tile grids (`8 px` uniform).
    - Header controls aligned cleanly inside `.page-head-actions` (no floating mid-header pills).
+   - Rooms with and without areas both look intentional (edge states, §1.4): areas, `Not in an area`, an empty room, and a room whose areas are all empty.
    - Standard creation dialogs fit `1440×900` without a vertical scrollbar; side-by-side field labels align on the same top baseline.
    - Footerless dialogs show zero bottom divider; action dialogs have a pinned full-bleed footer with working Enter-to-submit and complete forward/backward Tab focus trap.
    - No wrapped dates in 2-column phone rows; no wrapped footer button labels; no orphaned stepper units or asymmetrical `− value unit +` controls.
