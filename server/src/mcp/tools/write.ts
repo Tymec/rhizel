@@ -46,7 +46,7 @@ export function registerWriteTools(server: McpServer, { db, config }: McpDeps): 
     {
       title: "Log care",
       description:
-        "Log care that was done: top-up, reservoir change, pH/EC adjust, clean, water, repot, … (not readings: use log_reading). Reservoir kinds logged on a plant go to its system. A repot starts the plant's settling-in period (back-dated with `at`).",
+        "Log care that was done: top-up, reservoir change, pH/EC adjust, clean, water, repot, … (not readings: use log_reading). Reservoir kinds logged on a plant go to its system, and so do water and rotate when the plant is alone in its pot. A repot starts the plant's settling-in period (back-dated with `at`).",
       inputSchema: {
         ...scope,
         kind: z.enum(CARE_KINDS).exclude(["reading"]),
