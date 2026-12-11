@@ -39,9 +39,9 @@
 ## 3. Page Shell, Navigation & Headers
 
 ### 3.1 Navigation chrome
-- **Desktop (`≥ 900 px`):** Persistent left sidebar (`240 px`, collapsible to a `64 px` icon-only rail via `.side-nav-toggle`; defaults to collapsed at `≤ 1100 px` narrow desktop unless toggled, shared across `SideNav` and `SettingsSideNav`) with brand mark, `+ Quick log` (`40 px`), `Search` (`Ctrl K`), primary nav (`Today`, `Alerts` with an unseen-count badge, `Safety` with a status dot, `Plants`, `Spaces`, `Propagate`, `Costs`, `Settings`, `Activity`), and compact version + `Log out` footer.
+- **Desktop (`≥ 900 px`):** Persistent left sidebar (`240 px`, collapsible to a `64 px` icon-only rail via `.side-nav-toggle`; defaults to collapsed at `≤ 1100 px` narrow desktop unless toggled, shared across `SideNav` and `SettingsSideNav`) with brand mark, `+ Quick log` (`40 px`), `Search` (`Ctrl K`), primary nav (`Today`, `Alerts` with an unseen-count badge, `Safety` with a status dot, `Plants`, `Spaces`, `Propagate`, `Costs`, `Settings`, `Activity`, `Gallery`), and compact version + `Log out` footer.
 - **Wide Settings (`≥ 900 px`):** Because Settings has 8+ sections, entering `/settings/*` replaces the main sidebar with `SettingsSideNav` (`← Back to app`, `SETTINGS` label, vertical icon-labelled section list, version + `Log out` footer; shares the `240 px ↔ 64 px` rail toggle) beside a centred `820 px` content pane. Never place two vertical sidebars side by side or cram 8+ sections into a horizontal tab bar.
-- **Phone (`< 900 px`):** Solid `--surface` bottom bar (`1 px --edge` top border, never translucent; the active tab is `--accent` and bold, with no glow) with 5 balanced slots: **Today · Plants · `+` · Spaces · Propagate**, where `+` is a protruding `54 px` `--accent` circle opening Quick log + quick-add shortcuts. `Settings` sits as a calm `44 px` icon button in the top-right header of primary tabs; on Today a `bell` icon button (`.bell-link`, with the unseen count) sits beside it and opens Alerts, and a `shield` icon button (`PhoneSafetyLink`) sits in every primary tab header and opens Safety. Never add a 6th slot to the phone bottom bar.
+- **Phone (`< 900 px`):** Solid `--surface` bottom bar (`1 px --edge` top border, never translucent; the active tab is `--accent` and bold, with no glow) with 5 balanced slots: **Today · Plants · `+` · Spaces · Propagate**, where `+` is a protruding `54 px` `--accent` circle opening Quick log + quick-add shortcuts. `Settings` sits as a calm `44 px` icon button in the top-right header of primary tabs; on Today a `bell` icon button (`.bell-link`, with the unseen count) sits beside it and opens Alerts, and a `shield` icon button (`PhoneSafetyLink`) sits in every primary tab header and opens Safety. Never add a 6th slot to the phone bottom bar. `Gallery` is a row above the sections on the phone Settings page until the More page ships.
 - **Phone tab headers (`.tab-head` on `Today`, `Plants`, `Spaces`, `Propagate`, `Safety`):** the title shares one row with the header buttons and the subtitle takes the full width under them, so the date or the counts never wrap around the buttons. A new tab header button goes in the same cluster; check all five headers at `390 px` after adding one.
 - **Developer feedback trigger:** Floating bottom-right button on desktop only; hidden on phone (`@media (max-width: 899px)`), where feedback is triggered by deliberate phone shake (`useFeedbackTriggers` in `web/src/feedback/useShake.ts`) or `Settings › Developer › Send feedback`.
 
@@ -112,6 +112,11 @@ There are **three distinct card modes** — never conflate their padding:
 - A tile's due mark (`.tile-mark`, `8 px`) is tucked into the corner above the label's first line, so a long label never runs under it. Labels clamp at three lines.
 - **Charts sit in a card on every screen:** the phone Plant page's harvest bars share one `kit-card` with their numbers (`.harvest-card`), as the wide page does. Never leave a chart bare on `--bg`.
 
+### 4.5 Photo strips & Gallery
+- **One `PhotoStrip`** serves plant, seed batch, system and vessel pages: 84 px tiles, the newest 8, the photo count after the heading, `See all N` only above 8 (it opens `/gallery?<kind>=<id>`), and a `Photo` link only where the page has no other add-photo action. Where `Photo` sits in the heading an empty strip is a card saying "No photos yet"; elsewhere (plant, vessel) the strip is hidden until there is a photo. The strip scrolls sideways on a phone and never widens the page.
+- **A tile opens `PhotoViewerSheet`:** the photo, `Name · when`, `From …` for a photo moved back by undo graduation, `Open …` when it was opened from the Gallery, the caption and Delete.
+- **Gallery** (`/gallery`, listed next to Activity): one filter control, `All photos` with a down arrow, or a removable chip once a kind or one thing is picked; the picker sheet has kind segments (All, Plants, Batches, Systems, Vessels) and rows. Photos sit under month labels in the group-label style with the whole-month count, 3 across on a phone and 6 on a wide screen, and `Show older` is a `button-soft` like Activity's.
+
 ---
 
 ## 5. Responsive Layout & Alignment Rules
@@ -129,8 +134,8 @@ There are **three distinct card modes** — never conflate their padding:
 - **Breakpoint discipline:** Only switch to 2 columns where both columns genuinely fit without text collision. Tables with 4 columns (e.g. `Costs` Purchases beside `Where it went`) stack until `1120px` instead of `900px` so `920px` narrow-desktop viewports never clip or collide.
 - **Row pairing & column balance:**
   - `System`: `Spots ↔ Readings`, then the full-width chart panel when a reading is picked, `Care ↔ Nodes`, `(Care when there are no nodes +) Targets ↔ Money + Equipment`, `Reminders ↔ History + Photos`. Alert banners sit above all of them.
-  - `Plant`: two columns. Left: `Care`, `Where it sits`, `Readings`, `Harvests`, `Targets`. Right: `Money so far` at its own height with `History` right under it (no stretch, `align-items: start`; a plant with no money shows `History` alone).
-  - `Vessel`: `Seed batches ↔ Money`, then `Plants ↔ Equipment serving it`.
+  - `Plant`: two columns. Left: `Care`, `Where it sits`, `Readings`, `Harvests`, `Targets`. Right: `Money so far`, `Photos` (only when the plant has photos), `History` (no stretch, `align-items: start`; a plant with no money starts at `Photos` or `History`).
+  - `Vessel`: `Seed batches ↔ Money`, then `Plants ↔ Equipment serving it + History + Photos (only with photos)`.
   - `Product`: `Shelf ↔ Recent uses`, then `Dose ↔ Bottles`.
   - `Room`: racks + `Free-standing` + `Propagation` (left) ↔ `Money` + `Equipment` + framed `.gear-stopped` disclosure (right), using uniform `.section-h` headers and `align-items: start` so top baselines align cleanly and the right column closes with a matching bordered card rather than dangling text.
 - **Stretch rule (critical):**
