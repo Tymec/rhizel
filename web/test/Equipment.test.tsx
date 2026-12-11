@@ -6,7 +6,19 @@ import { Room } from "../src/pages/Room";
 import { System } from "../src/pages/System";
 import { Vessel } from "../src/pages/Vessel";
 import { strings } from "../src/strings";
-import { EQUIPMENT_ID, equipment, plant, ROOM, SYS_ID, system, VESSEL_ID, vessel } from "./fixtures";
+import {
+  AREA_ID,
+  AREA2_ID,
+  area,
+  EQUIPMENT_ID,
+  equipment,
+  plant,
+  ROOM,
+  SYS_ID,
+  system,
+  VESSEL_ID,
+  vessel,
+} from "./fixtures";
 import { setWide } from "./media";
 import { httpError, mockApi, renderAt } from "./render";
 
@@ -67,6 +79,8 @@ const roomApi = (extra: Record<string, unknown> = {}) =>
     "GET /api/equipment": [lights, pump, fan, manual, old],
     ...extra,
   });
+/** The reach picker's ticks (a light's Beside list can name the same things). */
+const picks = (sheet: HTMLElement) => within(within(sheet).getByRole("group", { name: S.reachPicked }));
 const room = () => renderAt(<Room />, { path: "/places/:locationId", url: `/places/${ROOM.id}` });
 
 describe("Equipment on the room page", () => {
@@ -113,8 +127,8 @@ describe("Equipment on the room page", () => {
     const sheet = screen.getByRole("dialog");
     await user.type(within(sheet).getByLabelText(S.name), "Grow light");
     await user.selectOptions(within(sheet).getByLabelText(S.kind), "light");
-    await user.click(within(sheet).getByRole("checkbox", { name: "DWC tote A" }));
-    await user.click(within(sheet).getByRole("checkbox", { name: "Cube tray" }));
+    await user.click(picks(sheet).getByRole("checkbox", { name: "DWC tote A" }));
+    await user.click(picks(sheet).getByRole("checkbox", { name: "Cube tray" }));
     // Plain number boxes, side by side (big steppers overflowed on a phone).
     const watts = within(sheet).getByRole("textbox", { name: S.wattsField });
     const hours = within(sheet).getByRole("textbox", { name: S.hoursField });
@@ -264,7 +278,7 @@ describe("Equipment on the room page", () => {
     room();
     await user.click(await screen.findByRole("button", { name: /LED panel/ }));
     const sheet = screen.getByRole("dialog");
-    expect(within(sheet).getByRole("checkbox", { name: "DWC tote A" })).toBeChecked();
+    expect(picks(sheet).getByRole("checkbox", { name: "DWC tote A" })).toBeChecked();
     const name = within(sheet).getByLabelText(S.name);
     await user.clear(name);
     await user.type(name, "Big panel");
@@ -338,7 +352,7 @@ describe("Equipment on system and vessel pages", () => {
     const calls = sys();
     await user.click(await screen.findByRole("button", { name: S.add }));
     const sheet = screen.getByRole("dialog");
-    expect(within(sheet).getByRole("checkbox", { name: "DWC tote A" })).toBeChecked();
+    expect(picks(sheet).getByRole("checkbox", { name: "DWC tote A" })).toBeChecked();
     await user.type(within(sheet).getByLabelText(S.name), "Extra light");
     await user.click(within(sheet).getByRole("button", { name: S.save }));
     await waitFor(() => expect(calls.some((c) => c.method === "POST")).toBe(true));
@@ -399,7 +413,7 @@ describe("Equipment on system and vessel pages", () => {
     const sheet = screen.getByRole("dialog");
     // The room is the sheet's sub line, as on the room and system pages.
     expect(within(sheet).getByText(ROOM.name)).toBeInTheDocument();
-    expect(within(sheet).getByRole("checkbox", { name: "Cube tray" })).toBeChecked();
+    expect(picks(sheet).getByRole("checkbox", { name: "Cube tray" })).toBeChecked();
     await user.type(within(sheet).getByLabelText(S.name), "Heat mat");
     await user.click(within(sheet).getByRole("button", { name: S.save }));
     await waitFor(() => expect(calls.some((c) => c.method === "POST")).toBe(true));
@@ -473,5 +487,163 @@ describe("Equipment on system and vessel pages", () => {
     expect(cols.children).toHaveLength(2);
     expect(within(cols.children[0] as HTMLElement).getByText(strings.places.freeStanding)).toBeInTheDocument();
     expect(within(cols.children[1] as HTMLElement).getByText(S.card)).toBeInTheDocument();
+  });
+});
+
+describe("The reach picker and Beside", () => {
+  const shelf = area({ systems: 1, vessels: 1 });
+  const sill = area({ id: AREA2_ID, name: "Windowsill", kind: "windowsill", sort: 1, systems: 0, vessels: 0 });
+  const onShelf = { area_id: AREA_ID, area_name: "Grow shelf" };
+  const BASIL_ID = "66666666-6666-4666-8666-666666666666";
+  const basil = plant({
+    id: BASIL_ID,
+    name: "Basil",
+    placement: {
+      type: "vessel",
+      vessel_id: VESSEL_ID,
+      vessel_name: "Cube tray",
+      location_id: ROOM.id,
+      ...onShelf,
+      since: "2026-11-01T00:00:00Z",
+    },
+  });
+  const areaApi = (extra: Record<string, unknown> = {}) =>
+    roomApi({
+      "GET /api/areas": [shelf, sill],
+      "GET /api/systems": [system(onShelf)],
+      "GET /api/vessels": [vessel(onShelf)],
+      "GET /api/plants": [basil],
+      "POST /api/equipment": equipment(),
+      [`PATCH /api/equipment/${EQUIPMENT_ID}`]: equipment(),
+      ...extra,
+    });
+  const lamp = (over: Record<string, unknown> = {}) =>
+    equipment({ serves: [{ type: "area", id: AREA_ID, name: "Grow shelf" }], ...over });
+  const post = (calls: { method: string; body: unknown }[]) => calls.find((c) => c.method === "POST")!.body;
+  const patchOf = (calls: { method: string; body: unknown }[]) => calls.find((c) => c.method === "PATCH")!.body;
+  async function openAdd() {
+    const user = userEvent.setup();
+    room();
+    await user.click(await screen.findByRole("button", { name: S.add }));
+    return { user, sheet: screen.getByRole("dialog") };
+  }
+  async function openEdit(name: RegExp) {
+    const user = userEvent.setup();
+    room();
+    await user.click(await screen.findByRole("button", { name }));
+    return { user, sheet: screen.getByRole("dialog") };
+  }
+  const pressed = (sheet: HTMLElement, name: string) =>
+    within(sheet).getByRole("button", { name }).getAttribute("aria-pressed");
+
+  it("a new fan starts on The whole room and posts whole_room without serves", async () => {
+    const calls = areaApi();
+    const { user, sheet } = await openAdd();
+    await user.type(within(sheet).getByLabelText(S.name), "Room fan");
+    await user.selectOptions(within(sheet).getByLabelText(S.kind), "fan");
+    expect(pressed(sheet, S.reachWhole)).toBe("true");
+    expect(within(sheet).getByText(S.wholeRoomNote(ROOM.name))).toBeInTheDocument();
+    await user.click(within(sheet).getByRole("button", { name: S.save }));
+    await waitFor(() => expect(calls.some((c) => c.method === "POST")).toBe(true));
+    expect(post(calls)).toMatchObject({ kind: "fan", whole_room: true });
+    expect(post(calls)).not.toHaveProperty("serves");
+  });
+
+  it("a light starts on Picked places, and choosing sticks when the kind changes", async () => {
+    areaApi();
+    const { user, sheet } = await openAdd();
+    expect(pressed(sheet, S.reachPicked)).toBe("true");
+    await user.selectOptions(within(sheet).getByLabelText(S.kind), "fan");
+    expect(pressed(sheet, S.reachWhole)).toBe("true");
+    // Once the grower picks, the kind no longer decides.
+    await user.click(within(sheet).getByRole("button", { name: S.reachPicked }));
+    await user.selectOptions(within(sheet).getByLabelText(S.kind), "pump");
+    await user.selectOptions(within(sheet).getByLabelText(S.kind), "fan");
+    expect(pressed(sheet, S.reachPicked)).toBe("true");
+  });
+
+  it("ticking an area ticks and greys what stands there, and posts the area alone", async () => {
+    const calls = areaApi();
+    const { user, sheet } = await openAdd();
+    await user.type(within(sheet).getByLabelText(S.name), "Shelf light");
+    const reach = picks(sheet);
+    await user.click(reach.getByRole("checkbox", { name: "Grow shelf" }));
+    expect(reach.getByText(strings.areas.follows(2))).toBeInTheDocument();
+    await user.click(reach.getByText(S.singles));
+    const tray = await reach.findByRole("checkbox", { name: "Cube tray" });
+    expect(tray).toBeChecked();
+    expect(tray).toBeDisabled();
+    expect(reach.getByRole("checkbox", { name: "DWC tote A" })).toBeDisabled();
+    expect(reach.getByText(S.throughArea("Grow shelf"))).toBeInTheDocument();
+    await user.click(within(sheet).getByRole("button", { name: S.save }));
+    await waitFor(() => expect(calls.some((c) => c.method === "POST")).toBe(true));
+    expect((post(calls) as { serves: unknown }).serves).toEqual([{ type: "area", id: AREA_ID }]);
+  });
+
+  it("editing a whole-room fan to Picked places with nothing ticked patches the flag and an empty set", async () => {
+    const calls = areaApi({ "GET /api/equipment": [fan] });
+    const { user, sheet } = await openEdit(/Clip fan/);
+    expect(pressed(sheet, S.reachWhole)).toBe("true");
+    await user.click(within(sheet).getByRole("button", { name: S.reachPicked }));
+    await user.click(within(sheet).getByRole("button", { name: S.save }));
+    await waitFor(() => expect(calls.some((c) => c.method === "PATCH")).toBe(true));
+    expect(patchOf(calls)).toEqual({ whole_room: false, serves: [] });
+  });
+
+  it("a plant pick inside a vessel that is then ticked through its area is dropped from the save", async () => {
+    const calls = areaApi();
+    const { user, sheet } = await openAdd();
+    await user.type(within(sheet).getByLabelText(S.name), "Lamp");
+    const reach = picks(sheet);
+    await user.click(reach.getByText(S.singles));
+    await user.click(reach.getByRole("checkbox", { name: "Basil" }));
+    expect(reach.getByText(S.singlesCount(1))).toBeInTheDocument();
+    await user.click(reach.getByRole("checkbox", { name: "Grow shelf" }));
+    await user.click(within(sheet).getByRole("button", { name: S.save }));
+    await waitFor(() => expect(calls.some((c) => c.method === "POST")).toBe(true));
+    expect((post(calls) as { serves: unknown }).serves).toEqual([{ type: "area", id: AREA_ID }]);
+  });
+
+  it("opened from a vessel page the single-pots fold is open with that vessel ticked", async () => {
+    const user = userEvent.setup();
+    mockApi({
+      [`GET /api/vessels/${VESSEL_ID}`]: vessel(),
+      "GET /api/batches": [],
+      "GET /api/plants": [],
+      "GET /api/species": [],
+      "GET /api/locations": [ROOM],
+      [`GET /api/locations/${ROOM.id}`]: ROOM,
+      "GET /api/areas": [shelf],
+      "GET /api/affects": [],
+      "GET /api/systems": [],
+      "GET /api/vessels": [vessel()],
+      "GET /api/racks": [],
+      "GET /api/equipment": [],
+    });
+    renderAt(<Vessel />, { path: "/vessels/:id", url: `/vessels/${VESSEL_ID}` });
+    await user.click(await screen.findByRole("button", { name: S.add }));
+    const sheet = screen.getByRole("dialog");
+    const fold = within(sheet).getByText(S.singles).closest("details")!;
+    expect(fold).toHaveAttribute("open");
+    expect(picks(sheet).getByRole("checkbox", { name: "Cube tray" })).toBeChecked();
+  });
+
+  it("a room without areas shows the plain list, no fold", async () => {
+    roomApi();
+    const { sheet } = await openAdd();
+    expect(await picks(sheet).findByRole("checkbox", { name: "DWC tote A" })).toBeInTheDocument();
+    expect(within(sheet).queryByText(S.singles)).toBeNull();
+  });
+
+  it("keeps a pick the room no longer offers under No longer here, and it can be unticked", async () => {
+    const gone = { type: "system", id: "22222222-2222-4222-8222-222222222299", name: "Old tote" };
+    const calls = areaApi({ "GET /api/equipment": [lamp({ serves: [gone] })] });
+    const { user, sheet } = await openEdit(/LED panel/);
+    const reach = picks(sheet);
+    expect(reach.getByText(S.noLongerHere)).toBeInTheDocument();
+    await user.click(reach.getByRole("checkbox", { name: "Old tote" }));
+    await user.click(within(sheet).getByRole("button", { name: S.save }));
+    await waitFor(() => expect(calls.some((c) => c.method === "PATCH")).toBe(true));
+    expect(patchOf(calls)).toEqual({ whole_room: false, serves: [] });
   });
 });

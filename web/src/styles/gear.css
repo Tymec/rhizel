@@ -518,3 +518,83 @@
   gap: 14px;
   padding: 14px;
 }
+
+/* The reach picker: one card of ticks, areas first, single pots and trays folded under them. */
+.reach {
+  display: grid;
+  gap: 8px;
+}
+.reach-card {
+  background: var(--surface);
+  border: 1px solid var(--edge);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+.reach-card > * + *,
+.reach-singles > * + * {
+  border-top: 1px solid var(--line);
+}
+.reach-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 6px 14px;
+  cursor: pointer;
+}
+.reach-row input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+.reach-row input:disabled {
+  opacity: 0.55;
+}
+.reach-row:has(input:disabled) {
+  cursor: default;
+  color: var(--muted);
+}
+.reach-row svg {
+  flex: none;
+  color: var(--muted);
+}
+.reach-row-text {
+  display: grid;
+  min-width: 0;
+}
+.reach-row-text > small {
+  font-size: var(--fs-sm);
+}
+.reach-indent {
+  padding-left: 46px;
+  min-height: 42px;
+}
+.reach-singles {
+  gap: 0;
+}
+.reach-singles > summary {
+  min-height: 48px;
+  padding: 0 14px;
+  color: var(--text);
+  font-weight: 700;
+}
+.reach-singles > summary > small {
+  margin-left: auto;
+  font-size: var(--fs-sm);
+  font-weight: 500;
+}
+.reach-group {
+  margin: 0;
+  padding: 10px 14px 6px;
+  background: var(--surface-2);
+  font-size: var(--fs-xs);
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.reach-group-body {
+  display: grid;
+}

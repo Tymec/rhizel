@@ -4,7 +4,6 @@ import {
   type EquipmentKind,
   type EquipmentPatch,
   type EquipmentView,
-  type ScopeTarget,
   type ServeTarget,
 } from "@rhizel/shared";
 import { type ReactNode, useState } from "react";
@@ -15,7 +14,7 @@ import {
   useRestoreEquipment,
   useRetireEquipment,
 } from "../../api/gearQueries";
-import { useLocations, usePlants, useRacks, useSystems, useVessels } from "../../api/queries";
+import { useLocations, useRacks } from "../../api/queries";
 import { strings } from "../../strings";
 import { useToday } from "../care/careWords";
 import { PriceBox, priceOk, useEditPrice, useSaveNewPrice } from "../costs/PriceField";
@@ -23,6 +22,9 @@ import { DateField } from "../DateField";
 import { NumberField, num, SelectField, str, TextArea, TextField } from "../fields";
 import { errorText, SaveForm } from "../SaveForm";
 import { Sheet, SheetFooter } from "../Sheet";
+import { ReachPicker } from "./ReachPicker";
+import { cleanServes, reachKey, sameSet, unkey } from "./reach";
+import { useRoomThings } from "./useRoomThings";
 
 const S = strings.gear.equipment;
 
@@ -35,7 +37,11 @@ type Values = {
   watts: string;
   hours: string;
   room: string;
-  /** "type:id" keys, in the order they were ticked. */
+  /** The whole room, or the picks in `serves`. */
+  wholeRoom: boolean;
+  /** The grower chose between the two; until then a new fan starts on the whole room and anything else on picks. */
+  reachTouched: boolean;
+  /** "type:id" keys (areas too), in the order they were ticked. */
   serves: string[];
   rack: string;
   since: string;
@@ -44,13 +50,6 @@ type Values = {
   price: string;
 };
 
-// An area pick (set by an assistant until the reach picker comes) lists by its name like any other.
-const key = (type: ScopeTarget, id: string) => `${type}:${id}`;
-const unkey = (k: string) => {
-  const [type, id] = k.split(":") as [ScopeTarget, string];
-  return { type, id };
-};
-const sameSet = (a: string[], b: string[]) => a.length === b.length && a.every((x) => b.includes(x));
 /** Blank is fine; otherwise watts above 0, and hours above 0 and at most 24. */
 const okWatts = (s: string) => s.trim() === "" || (Number.isFinite(num(s)) && num(s)! > 0);
 const okHours = (s: string) => s.trim() === "" || (Number.isFinite(num(s)) && num(s)! > 0 && num(s)! <= 24);
@@ -69,7 +68,9 @@ const fromEquipment = (
   watts: str(e?.watts),
   hours: str(e?.hours_per_day),
   room: e?.location_id ?? room,
-  serves: e ? e.serves.map((s) => key(s.type, s.id)) : preServe ? [key(preServe.type, preServe.id)] : [],
+  wholeRoom: e ? e.whole_room : false,
+  reachTouched: Boolean(e || preServe),
+  serves: e ? e.serves.map((s) => reachKey(s.type, s.id)) : preServe ? [reachKey(preServe.type, preServe.id)] : [],
   rack: e?.rack_id ?? "",
   since: e?.in_use_since ?? today,
   notes: e?.notes ?? "",
@@ -107,34 +108,16 @@ function Chips<T extends string>({
   );
 }
 
-/** What this room has that equipment can serve: its systems, its vessels, and the plants sitting in those vessels. */
-function useServeOptions(locationId: string, current: EquipmentView | undefined) {
-  const systems = useSystems({ location_id: locationId });
-  const vessels = useVessels({ location_id: locationId });
-  const plants = usePlants({ location_id: locationId });
-  const options = [
-    ...(systems.data ?? [])
-      .filter((s) => s.status !== "retired")
-      .map((s) => ({ k: key("system", s.id), name: s.name })),
-    ...(vessels.data ?? []).filter((v) => v.status === "active").map((v) => ({ k: key("vessel", v.id), name: v.name })),
-    ...(plants.data ?? [])
-      .filter((p) => p.status === "alive" && p.placement?.type === "vessel" && p.placement.location_id === locationId)
-      .map((p) => ({ k: key("plant", p.id), name: p.name })),
-  ];
-  // Whatever it serves now stays on the list, so saving never quietly drops it.
-  for (const s of current?.serves ?? [])
-    if (!options.some((o) => o.k === key(s.type, s.id))) options.push({ k: key(s.type, s.id), name: s.name });
-  return options;
-}
-
 function EquipmentForm({
   locationId,
+  roomName,
   equipment,
   preServe,
   onDone,
   renderLayout,
 }: {
   locationId: string;
+  roomName?: string;
   equipment?: EquipmentView;
   preServe?: { type: ServeTarget; id: string };
   onDone: () => void;
@@ -165,7 +148,7 @@ function EquipmentForm({
             power: v.power,
             ...(v.power === "fixed" && watts !== null ? { watts } : {}),
             ...(v.power === "fixed" && hours !== null ? { hours_per_day: hours } : {}),
-            serves,
+            ...(v.wholeRoom ? { whole_room: true } : { serves }),
             ...(v.rack ? { rack_id: v.rack } : {}),
             in_use_since: v.since,
             ...(v.notes.trim() ? { notes: v.notes.trim() } : {}),
@@ -174,6 +157,7 @@ function EquipmentForm({
           await savePrice({ type: "equipment", id: made.id }, v.price);
           return made;
         }
+        const reachChanged = v.wholeRoom !== initial.wholeRoom || (!v.wholeRoom && !sameSet(v.serves, initial.serves));
         const body: EquipmentPatch = {
           ...(v.room !== initial.room ? { location_id: v.room } : {}),
           ...(v.name.trim() !== initial.name ? { name: v.name.trim() } : {}),
@@ -187,7 +171,7 @@ function EquipmentForm({
                 ...(v.watts.trim() !== initial.watts || v.power !== initial.power ? { watts } : {}),
                 ...(v.hours.trim() !== initial.hours || v.power !== initial.power ? { hours_per_day: hours } : {}),
               }),
-          ...(!sameSet(v.serves, initial.serves) ? { serves } : {}),
+          ...(reachChanged ? (v.wholeRoom ? { whole_room: true } : { whole_room: false, serves }) : {}),
           ...(v.rack !== initial.rack ? { rack_id: v.rack || null } : {}),
           ...(v.since !== initial.since ? { in_use_since: v.since } : {}),
           ...(v.notes.trim() !== initial.notes.trim() ? { notes: v.notes.trim() } : {}),
@@ -197,7 +181,16 @@ function EquipmentForm({
         return saved;
       }}
       render={(v, set) => (
-        <Fields v={v} set={set} equipment={equipment} today={today} initial={initial} editPrice={editPrice} />
+        <Fields
+          v={v}
+          set={set}
+          equipment={equipment}
+          roomName={roomName}
+          fromThing={Boolean(preServe)}
+          today={today}
+          initial={initial}
+          editPrice={editPrice}
+        />
       )}
     />
   );
@@ -208,6 +201,8 @@ function Fields({
   v,
   set,
   equipment,
+  roomName: roomNameFallback = "",
+  fromThing,
   today,
   initial,
   editPrice,
@@ -215,20 +210,36 @@ function Fields({
   v: Values;
   set: (v: Values) => void;
   equipment?: EquipmentView;
+  roomName?: string;
+  fromThing: boolean;
   today: string;
   initial: Values;
   editPrice: { text: string; setText: (v: string) => void; ready: boolean };
 }) {
   const rooms = useLocations();
   const racks = useRacks(v.room);
-  // In another room, what it serves now isn't on offer: the move drops it.
-  const options = useServeOptions(v.room, v.room === equipment?.location_id ? equipment : undefined);
+  const { things, ready } = useRoomThings(v.room);
+  const roomName = rooms.data?.find((r) => r.id === v.room)?.name ?? roomNameFallback;
+  // A change of reach: the picks a ticked area now covers go (they'd be split twice). Waits for the room to
+  // load, so nothing is cleaned against an empty list.
+  const reach = (next: Partial<Pick<Values, "wholeRoom" | "serves" | "reachTouched">>) => {
+    const m = { ...v, ...next };
+    set(ready ? { ...m, serves: cleanServes(m, things) } : m);
+  };
+  const currentNames = Object.fromEntries((equipment?.serves ?? []).map((s) => [reachKey(s.type, s.id), s.name]));
   return (
     <>
       <TextField label={S.name} required value={v.name} onChange={(name) => set({ ...v, name })} />
       {/* Kind, watts and hours: one row on wide screens, kind then the two numbers on a phone. */}
       <div className="gear-basics">
-        <SelectField label={S.kind} value={v.kind} onChange={(kind) => set({ ...v, kind: kind as EquipmentKind })}>
+        <SelectField
+          label={S.kind}
+          value={v.kind}
+          onChange={(kind) =>
+            // A new fan starts on the whole room, anything else on picks, until the grower chooses.
+            set({ ...v, kind: kind as EquipmentKind, ...(v.reachTouched ? {} : { wholeRoom: kind === "fan" }) })
+          }
+        >
           {EQUIPMENT_KINDS.map((k) => (
             <option key={k} value={k}>
               {strings.gear.kinds[k]}
@@ -258,22 +269,16 @@ function Fields({
           </div>
         )}
       </div>
-      <fieldset className="field gear-checks">
-        <legend className="field-label">{S.servesField}</legend>
-        {options.length === 0 && <p className="muted small">{S.servesNone}</p>}
-        {options.map((o) => (
-          <label key={o.k} className="gear-check">
-            <input
-              type="checkbox"
-              checked={v.serves.includes(o.k)}
-              onChange={(e) =>
-                set({ ...v, serves: e.target.checked ? [...v.serves, o.k] : v.serves.filter((x) => x !== o.k) })
-              }
-            />
-            <span>{o.name}</span>
-          </label>
-        ))}
-      </fieldset>
+      <ReachPicker
+        roomName={roomName}
+        things={things}
+        wholeRoom={v.wholeRoom}
+        serves={v.serves}
+        currentNames={currentNames}
+        fromThing={fromThing}
+        onWholeRoom={(wholeRoom) => reach({ wholeRoom, reachTouched: true })}
+        onServes={(serves) => reach({ serves })}
+      />
       <details className="gear-fold gear-more" open={initial.notes !== ""}>
         <summary>
           <span>{S.more}</span>
@@ -406,6 +411,7 @@ export function EquipmentSheet({
         <>
           <EquipmentForm
             locationId={locationId}
+            roomName={roomName}
             equipment={equipment}
             preServe={preServe}
             onDone={onClose}
