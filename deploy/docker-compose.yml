@@ -5,7 +5,7 @@ name: rhizel
 services:
   db:
     # Same tag in server/test/image.ts (test database) and the root package.json dev:db (a test checks).
-    image: timescale/timescaledb:2.32.1-pg16
+    image: timescale/timescaledb:2.32.2-pg16
     restart: unless-stopped
     command: ["postgres", "-c", "shared_buffers=256MB"]
     environment:
@@ -58,7 +58,7 @@ services:
   # Start it with `docker compose --profile apprise up -d` and set APPRISE_URL=http://apprise:8000 in .env.
   # Internal only: no published port.
   apprise:
-    image: caronc/apprise:2.2.0
+    image: caronc/apprise:2.4.0
     profiles: ["apprise"]
     restart: unless-stopped
     mem_limit: 256m
