@@ -10,6 +10,7 @@
 - Seed batches show their photos. Every photo strip (plants, seed batches, systems, vessels) opens a photo to change its caption or delete it, and See all opens the new Gallery: every photo by month, with one filter. On a phone, opening a photo no longer brings up the keyboard.
 - Rooms can have areas (a shelf, a windowsill, the floor) holding systems and trays, and several things move between them at once. A lamp or fan can light its whole room, an area (and follow what moves in and out), or picked things; lights mark what sits beside them, and plant, system and vessel pages show what affects them.
 - Assistants can read what's in a vessel, make and delete areas, move things between them and set what a device reaches, and log care on a batch or several vessels at once.
+- The Safety page's row buttons are one size and line up down each rack's card: only Silence is filled, Manage and Acknowledge are outlines in their colour, and on a phone a row's buttons sit as an equal pair under its text.
 
 ## 0.5.0 — 2026-12-04
 

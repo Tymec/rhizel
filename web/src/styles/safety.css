@@ -244,14 +244,27 @@
   flex-wrap: wrap;
   justify-content: flex-end;
 }
+/* Flush right also when the actions wrap under the row's text. */
+.safety-row > .safety-row-acts {
+  margin-left: auto;
+}
 
 .safety-btn-sm {
   width: auto;
   min-height: 36px;
   padding: 0 12px;
+  justify-content: center;
   font-size: var(--fs-sm);
   border-radius: var(--r-md);
   white-space: nowrap;
+}
+/* The filled button is the same size as the outline ones beside it (its own `font: inherit` would make it bigger). */
+.safety-btn-danger-solid.safety-btn-sm {
+  font-size: var(--fs-sm);
+}
+/* A rack's row buttons share one width, so they line up down the card whatever they say. */
+.safety-rack-card .safety-row .safety-btn-sm {
+  min-width: 112px;
 }
 /* Phone: every safety action is a full 44 px touch target (style guide §1.3). */
 @media (max-width: 899px) {
@@ -262,11 +275,43 @@
   .safety-btn-sm {
     padding: 0 14px;
   }
+  .safety-rack-card .safety-row .safety-btn-sm {
+    padding: 0 12px;
+  }
+}
+/* Narrow phone: the badge stays beside the row's text and the buttons take the line under it, two as an equal pair,
+   one at half the width on the right. */
+@media (max-width: 560px) {
+  .safety-rack-card .safety-row-acts:has(> .safety-btn-sm) {
+    display: contents;
+  }
+  /* Room for the badge beside the text down to a 360 px screen. */
+  .safety-rack-card .safety-row-link {
+    flex-basis: 150px;
+  }
+  .safety-rack-card .safety-row-acts > .safety-btn-sm {
+    flex: 0 1 calc(50% - 6px);
+  }
+  .safety-rack-card .safety-row-acts > .safety-btn-sm:first-of-type {
+    margin-left: auto;
+  }
 }
 .safety-btn-warn {
   background: var(--warn-bg);
   border: 1px solid color-mix(in srgb, var(--warn) 45%, transparent);
   color: var(--warn);
+}
+/* Maintenance running, on a row button: the same outline as its neighbours, only the colour differs. */
+.safety-btn-warn-out {
+  background: transparent;
+  border: 1px solid color-mix(in srgb, var(--warn) 45%, var(--edge));
+  color: var(--warn);
+}
+@media (hover: hover) {
+  .safety-btn-warn-out:hover:not(:disabled) {
+    background: var(--warn-bg);
+    border-color: color-mix(in srgb, var(--warn) 60%, var(--edge));
+  }
 }
 .safety-btn-danger-out {
   background: transparent;

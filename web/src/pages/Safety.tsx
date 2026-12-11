@@ -391,7 +391,7 @@ export function Safety() {
                                     {p.can_mute && ownerNode && ownerNode.liveness === "online" && (
                                       <button
                                         type="button"
-                                        className={`button-outline safety-btn-sm ${p.maintenance_until ? "safety-btn-warn" : ""}`}
+                                        className={`button-outline safety-btn-sm ${p.maintenance_until ? "safety-btn-warn-out" : ""}`}
                                         onClick={() => openMaintenance(ownerNode, p.entity_id)}
                                       >
                                         {p.maintenance_until ? S.manageAction : S.maintenanceAction}

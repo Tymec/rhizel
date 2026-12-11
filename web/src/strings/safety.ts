@@ -77,8 +77,9 @@ export const safety = {
     probeWet: "Wet",
     probeDry: "Dry",
     probeArmed: "Armed",
-    probeMuted: (left: string) => `Muted ${left}`,
-    probeTesting: (left: string) => `Testing ${left}`,
+    /** The countdown stays with its word when the line wraps on a phone. */
+    probeMuted: (left: string) => `Muted\u00A0${left}`,
+    probeTesting: (left: string) => `Testing\u00A0${left}`,
     floorNeverMuted: "Never muted",
     maintenanceAction: "Maintenance",
     manageAction: "Manage",
