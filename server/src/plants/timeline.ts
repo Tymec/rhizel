@@ -120,6 +120,9 @@ export async function plantTimeline(db: Db, plantId: string, tz: string): Promis
           system_id: x.systemId!,
           system_name: x.systemName!,
           location_id: x.systemLocation!,
+          // Areas keep no history: a past move doesn't say which area it was in then.
+          area_id: null,
+          area_name: null,
           since: x.from.toISOString(),
         }
       : {
@@ -127,6 +130,8 @@ export async function plantTimeline(db: Db, plantId: string, tz: string): Promis
           vessel_id: x.vesselId!,
           vessel_name: x.vesselName!,
           location_id: x.vesselLocation!,
+          area_id: null,
+          area_name: null,
           since: x.from.toISOString(),
         };
     push(`placement:${x.id}`, x.from, "placement", { to });

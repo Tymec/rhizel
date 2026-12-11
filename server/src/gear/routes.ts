@@ -1,4 +1,5 @@
 import {
+  AffectsQuerySchema,
   ContainerInputSchema,
   ContainerPriceSchema,
   DoseQuerySchema,
@@ -36,6 +37,7 @@ import {
   restoreProduct,
   setContainerPrice,
 } from "./products.js";
+import { affectsOf } from "./reach.js";
 import { deleteUse, listUses, logUse, setLogUses } from "./uses.js";
 
 const IdParams = z.object({ id: z.uuid() });
@@ -73,6 +75,7 @@ export const gearRoutes: FastifyPluginAsyncZod = async (app) => {
   );
   app.delete("/api/products/:id", { schema: { params: IdParams } }, async (req) => deleteProduct(db, req.params.id));
 
+  app.get("/api/affects", { schema: { querystring: AffectsQuerySchema } }, async (req) => affectsOf(db, req.query));
   app.get("/api/equipment", { schema: { querystring: EquipmentQuerySchema } }, async (req) =>
     listEquipment(db, { ...req.query, include_retired: req.query.include_retired === "true" }),
   );

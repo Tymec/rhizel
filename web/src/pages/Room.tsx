@@ -1,19 +1,33 @@
-import type { SystemView } from "@rhizel/shared";
+import type { AreaView, SystemView } from "@rhizel/shared";
 import { useState } from "react";
-import { Link, useNavigate, useParams } from "react-router";
+import { useNavigate, useParams } from "react-router";
+import { useAreas, useMoveToArea } from "../api/areaQueries";
 import { useEquipment } from "../api/gearQueries";
 import { useCreateRack, useDeleteLocation, useLocation, useRacks, useSystems, useVessels } from "../api/queries";
 import { useSingleFlight } from "../api/singleFlight";
+import { useHashScroll } from "../areas";
+import { ActionMenu } from "../components/ActionMenu";
+import { AreaSheet } from "../components/areas/AreaSheet";
 import { MoneyCard } from "../components/costs/MoneyCard";
 import { TextField } from "../components/fields";
 import { EquipmentCard } from "../components/gear/EquipmentCard";
+import { EquipmentSheet } from "../components/gear/EquipmentSheet";
 import { Icon } from "../components/icons";
 import { Card, EmptyBox, Row, TopBar } from "../components/kit";
 import { errorText, loadErrorText, SaveForm } from "../components/SaveForm";
 import { Sheet } from "../components/Sheet";
 import { Skeleton } from "../components/Skeleton";
+import { useToast } from "../components/Toast";
+import { VesselSheet } from "../components/VesselSheet";
 import { strings } from "../strings";
 import { useWide } from "../useWide";
+import { AreaGroups, type Selection } from "./room/AreaGroups";
+import { EditRoomSheet } from "./room/EditRoomSheet";
+import { groupRoom } from "./room/groups";
+import { MoveSheet } from "./room/MoveSheet";
+import { RacksSection } from "./room/RacksCard";
+import { RoomFolds } from "./room/RoomFolds";
+import { SelectBar } from "./room/SelectBar";
 
 function SystemRows({ systems }: { systems: SystemView[] }) {
   return (
@@ -36,12 +50,7 @@ function SystemRows({ systems }: { systems: SystemView[] }) {
   );
 }
 
-const addSystem = (to: string) => (
-  <Link to={to} className="text-button">
-    <Icon name="plus" size={16} />
-    {strings.places.addSystem}
-  </Link>
-);
+type RoomSheet = "menu" | "actions" | "edit" | "area" | "vessel" | "rack" | "equipment";
 
 export function Room() {
   const { locationId = "" } = useParams();
@@ -50,16 +59,68 @@ export function Room() {
   const systems = useSystems({ location_id: locationId });
   const createRack = useCreateRack();
   const vessels = useVessels({ location_id: locationId });
-  const [addingRack, setAddingRack] = useState(false);
+  const [sheet, setSheet] = useState<RoomSheet | null>(null);
+  const [editingArea, setEditingArea] = useState<AreaView | null>(null);
+  // Select mode: null while not picking, else the ticked things ("system:<id>" / "vessel:<id>").
+  const [picked, setPicked] = useState<ReadonlySet<string> | null>(null);
+  const [moving, setMoving] = useState(false);
+  const move = useMoveToArea();
+  const toast = useToast();
+  const areas = useAreas(locationId);
   const wide = useWide();
   // Same query as the card, so it is fetched once; retired equipment also keeps the room from being deleted.
   const equipment = useEquipment({ location_id: locationId, include_retired: true });
+
+  const areaList = areas.data ?? [];
+  const hasAreas = areaList.length > 0;
+  useHashScroll(Boolean(room.data && hasAreas && systems.data && vessels.data));
 
   if (!room.data)
     return room.error ? <p className="page muted">{loadErrorText(room.error)}</p> : <Skeleton kind="page" />;
   const all = systems.data ?? [];
   const loose = all.filter((s) => !s.rack_id);
   const ves = vessels.data ?? [];
+  // An areas load error leaves the page as a room without areas (the rest still works).
+  const loaded = Boolean(racks.data && systems.data && vessels.data && equipment.data && (areas.data || areas.isError));
+  const empty =
+    loaded && !racks.data?.length && !all.length && !ves.length && !equipment.data?.length && !areas.data?.length;
+  const openMenu = () => setSheet("menu");
+  const selecting = picked !== null;
+  const selection: Selection | undefined = picked
+    ? {
+        selected: picked,
+        toggle: (key) =>
+          setPicked((prev) => {
+            const next = new Set(prev);
+            if (!next.delete(key)) next.add(key);
+            return next;
+          }),
+        add: (keys) => setPicked((prev) => new Set([...(prev ?? []), ...keys])),
+      }
+    : undefined;
+  const leaveSelect = () => {
+    setPicked(null);
+    setMoving(false);
+  };
+  const moveTo = (areaId: string | null) => {
+    if (!picked) return;
+    // Systems first, then vessels, as the lists show them.
+    const items = [...picked]
+      .map((k) => {
+        const [type, id] = k.split(":") as ["system" | "vessel", string];
+        return { type, id };
+      })
+      .sort((a, b) => (a.type === b.type ? 0 : a.type === "system" ? -1 : 1));
+    move.mutate(
+      { area_id: areaId, items },
+      {
+        onSuccess: (r) => {
+          leaveSelect();
+          toast.show(strings.areas.moved(r.count, r.area?.name ?? null));
+        },
+      },
+    );
+  };
 
   const rackPanels = racks.data?.map((r) => {
     const inRack = all.filter((s) => s.rack_id === r.id);
@@ -67,7 +128,6 @@ export function Room() {
       <section key={r.id} className="stack-tight" aria-label={r.name}>
         <div className="section-h">
           <h2>{r.name}</h2>
-          {addSystem(`/systems/new?location_id=${locationId}&rack_id=${r.id}`)}
         </div>
         {inRack.length ? <SystemRows systems={inRack} /> : <EmptyBox text={strings.places.emptyRack} />}
       </section>
@@ -77,7 +137,6 @@ export function Room() {
     <section className="stack-tight" aria-label={strings.places.freeStanding}>
       <div className="section-h">
         <h2>{strings.places.freeStanding}</h2>
-        {addSystem(`/systems/new?location_id=${locationId}`)}
       </div>
       {loose.length ? <SystemRows systems={loose} /> : <EmptyBox text={strings.places.noSystems} />}
     </section>
@@ -95,25 +154,81 @@ export function Room() {
     </section>
   );
   const moneyCard = <MoneyCard variant="place" scope={{ type: "room", id: locationId }} />;
-  const equipmentCard = <EquipmentCard variant="room" locationId={locationId} roomName={room.data.name} />;
+  const equipmentCard = <EquipmentCard locationId={locationId} roomName={room.data.name} />;
+  const areaGroups = (
+    <AreaGroups
+      groups={groupRoom(areaList, all, ves)}
+      racks={racks.data ?? []}
+      onEditArea={(a) => setEditingArea(a)}
+      selection={selection}
+    />
+  );
 
   return (
-    <section className="page stack">
+    <section className={selecting ? "page stack room-selecting" : "page stack"}>
       <TopBar backTo="/places" backLabel={strings.pages.places} title={room.data.name} />
       <header className="page-head">
         <div className="page-head-main">
           <h1>{room.data.name}</h1>
-          {systems.data && vessels.data && (
-            <p className="muted">{strings.places.roomMeta(all.length, ves.length, 0)}</p>
+          {empty ? (
+            <p className="muted">{strings.roomPage.emptyTitle}</p>
+          ) : selecting ? (
+            <p className="muted">{strings.areas.pickHint}</p>
+          ) : (
+            systems.data &&
+            vessels.data && (
+              <p className="muted">{strings.places.roomMeta(all.length, ves.length, 0, areaList.length)}</p>
+            )
           )}
         </div>
-        <button type="button" className="button-outline" onClick={() => setAddingRack(true)}>
-          <Icon name="plus" size={18} />
-          {strings.places.addRack}
-        </button>
+        {!empty && !selecting && (
+          <div className="page-head-actions">
+            {hasAreas && (
+              <button
+                type="button"
+                className="square-button"
+                aria-label={strings.roomPage.actions}
+                onClick={() => setSheet("actions")}
+              >
+                <Icon name="more" size={20} />
+              </button>
+            )}
+            <button type="button" className="button-primary" onClick={openMenu}>
+              <Icon name="plus" size={18} />
+              {strings.roomPage.add}
+            </button>
+          </div>
+        )}
       </header>
 
-      {wide ? (
+      {empty ? (
+        <div className="empty room-empty">
+          <b>{strings.roomPage.emptyTitle}</b>
+          <p>{strings.roomPage.emptyBody}</p>
+          <button type="button" className="button-main" onClick={openMenu}>
+            <Icon name="plus" size={18} />
+            {strings.roomPage.emptyAdd}
+          </button>
+        </div>
+      ) : hasAreas ? (
+        wide ? (
+          <div className="room-cols">
+            <div className="stack">{areaGroups}</div>
+            <div className="stack">
+              {equipmentCard}
+              {moneyCard}
+              <RacksSection racks={racks.data ?? []} systems={all} />
+            </div>
+          </div>
+        ) : (
+          <>
+            {areaGroups}
+            {!selecting && (
+              <RoomFolds locationId={locationId} roomName={room.data.name} racks={racks.data ?? []} systems={all} />
+            )}
+          </>
+        )
+      ) : wide ? (
         <div className="room-cols">
           <div className="stack">
             {rackPanels}
@@ -134,19 +249,101 @@ export function Room() {
           {vesselsPanel}
         </>
       )}
+      {areas.isError && (
+        <p className="form-error" role="alert">
+          {loadErrorText(areas.error)}
+        </p>
+      )}
 
-      {addingRack && (
+      <ActionMenu
+        open={sheet === "actions"}
+        title={strings.roomPage.actions}
+        sub={room.data.name}
+        onClose={() => setSheet(null)}
+        items={[
+          { key: "move", label: strings.roomPage.moveThings, onSelect: () => setPicked(new Set()) },
+          { key: "edit", label: strings.roomPage.editRoom, onSelect: () => setSheet("edit") },
+        ]}
+      />
+      <EditRoomSheet
+        open={sheet === "edit"}
+        onClose={() => setSheet(null)}
+        locationId={locationId}
+        name={room.data.name}
+      />
+      <ActionMenu
+        open={sheet === "menu"}
+        title={strings.roomPage.addTitle}
+        sub={room.data.name}
+        onClose={() => setSheet(null)}
+        items={[
+          {
+            key: "area",
+            label: strings.roomPage.addArea,
+            sub: strings.roomPage.addAreaSub,
+            onSelect: () => setSheet("area"),
+          },
+          { key: "system", label: strings.roomPage.addSystem, to: `/systems/new?location_id=${locationId}` },
+          { key: "vessel", label: strings.roomPage.addVessel, onSelect: () => setSheet("vessel") },
+          { key: "rack", label: strings.roomPage.addRack, onSelect: () => setSheet("rack") },
+          { key: "equipment", label: strings.roomPage.addEquipment, onSelect: () => setSheet("equipment") },
+        ]}
+      />
+      <AreaSheet
+        open={sheet === "area"}
+        onClose={() => setSheet(null)}
+        locationId={locationId}
+        roomName={room.data.name}
+      />
+      <AreaSheet
+        open={editingArea !== null}
+        onClose={() => setEditingArea(null)}
+        locationId={locationId}
+        roomName={room.data.name}
+        area={editingArea ?? undefined}
+      />
+      {selection && (
+        <>
+          <SelectBar
+            count={picked?.size ?? 0}
+            onCancel={leaveSelect}
+            onMove={() => {
+              move.reset();
+              setMoving(true);
+            }}
+          />
+          <MoveSheet
+            open={moving}
+            onClose={() => setMoving(false)}
+            count={picked?.size ?? 0}
+            locationId={locationId}
+            roomName={room.data.name}
+            areas={areaList}
+            onMove={moveTo}
+            busy={move.isPending}
+            error={move.error}
+          />
+        </>
+      )}
+      <VesselSheet open={sheet === "vessel"} onClose={() => setSheet(null)} locationId={locationId} />
+      <EquipmentSheet
+        open={sheet === "equipment"}
+        onClose={() => setSheet(null)}
+        locationId={locationId}
+        roomName={room.data.name}
+      />
+      {sheet === "rack" && (
         <SaveForm
           initial={{ name: "" }}
           canSubmit={(v) => v.name.trim() !== ""}
           onSave={(v) => createRack.mutateAsync({ location_id: locationId, name: v.name.trim() })}
-          onSaved={() => setAddingRack(false)}
+          onSaved={() => setSheet(null)}
           renderLayout={(body, footer) => (
             <Sheet
               open
               title={strings.places.addRack}
               sub={room.data.name}
-              onClose={() => setAddingRack(false)}
+              onClose={() => setSheet(null)}
               footer={footer}
             >
               {body}

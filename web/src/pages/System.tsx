@@ -1,6 +1,6 @@
 import { type SystemView, siteKeys, siteLabel, type TargetMetric } from "@rhizel/shared";
 import { useState } from "react";
-import { useParams } from "react-router";
+import { Link, useParams } from "react-router";
 import { useScopeTimeline, useSettings, useSystemTargets } from "../api/careQueries";
 import { useSystemNodes } from "../api/nodeQueries";
 import { usePlacePlant } from "../api/plantQueries";
@@ -17,13 +17,15 @@ import {
 } from "../api/queries";
 import { useSafety } from "../api/safetyQueries";
 import { useSingleFlight } from "../api/singleFlight";
+import { areaHref, areaPatch } from "../areas";
+import { AreaSelect } from "../components/areas/AreaSelect";
 import { CareTiles } from "../components/care/CareTiles";
 import { ReadingsCard } from "../components/care/ReadingsCard";
 import { RemindersList } from "../components/care/RemindersList";
 import { ScopeHistory } from "../components/care/ScopeHistory";
 import { MoneyCard } from "../components/costs/MoneyCard";
 import { SelectField, TextArea, TextField } from "../components/fields";
-import { EquipmentCard } from "../components/gear/EquipmentCard";
+import { AffectsCard } from "../components/gear/AffectsCard";
 import { Icon } from "../components/icons";
 import { TopBar } from "../components/kit";
 import { LidMap, occupantsBySite } from "../components/LidMap";
@@ -155,6 +157,14 @@ export function System() {
             {[strings.systemTypes[s.type], volume ? strings.places.litres(volume) : null, room.data?.name]
               .filter(Boolean)
               .join(" · ")}
+            {s.area_id && s.area_name && (
+              <>
+                {" · "}
+                <Link to={areaHref(s.location_id, s.area_id)} className="area-link">
+                  {s.area_name}
+                </Link>
+              </>
+            )}
           </p>
         </div>
         {!retired && coveringProbe && coveringNode && coveringNode.liveness === "online" && (
@@ -217,12 +227,13 @@ export function System() {
                   </div>
                   <div className="stack">
                     <MoneyCard variant="place" scope={{ type: "system", id: s.id }} />
-                    <EquipmentCard
-                      variant="scope"
-                      scope={{ type: "system", id: s.id }}
+                    <AffectsCard
+                      type="system"
+                      id={s.id}
                       locationId={s.location_id}
                       roomName={room.data?.name}
-                      retired={retired}
+                      canAdd={!retired}
+                      canEdit={!retired}
                     />
                   </div>
                 </div>
@@ -239,12 +250,13 @@ export function System() {
                 <div className="stack">
                   {hasNodes && <SystemNodes systemId={s.id} />}
                   <MoneyCard variant="place" scope={{ type: "system", id: s.id }} />
-                  <EquipmentCard
-                    variant="scope"
-                    scope={{ type: "system", id: s.id }}
+                  <AffectsCard
+                    type="system"
+                    id={s.id}
                     locationId={s.location_id}
                     roomName={room.data?.name}
-                    retired={retired}
+                    canAdd={!retired}
+                    canEdit={!retired}
                   />
                 </div>
                 <div className="stack">
@@ -264,12 +276,13 @@ export function System() {
             <div className="stack">
               <SystemNodes systemId={s.id} />
               <MoneyCard variant="place" scope={{ type: "system", id: s.id }} />
-              <EquipmentCard
-                variant="scope"
-                scope={{ type: "system", id: s.id }}
+              <AffectsCard
+                type="system"
+                id={s.id}
                 locationId={s.location_id}
                 roomName={room.data?.name}
-                retired={retired}
+                canAdd={!retired}
+                canEdit={!retired}
               />
               <ScopeHistory scope={{ type: "system", id: s.id, name: s.name }} />
               {photoStrip}
@@ -289,12 +302,13 @@ export function System() {
           />
           <SystemNodes systemId={s.id} />
           <MoneyCard variant="place" scope={{ type: "system", id: s.id }} />
-          <EquipmentCard
-            variant="scope"
-            scope={{ type: "system", id: s.id }}
+          <AffectsCard
+            type="system"
+            id={s.id}
             locationId={s.location_id}
             roomName={room.data?.name}
-            retired={retired}
+            canAdd={!retired}
+            canEdit={!retired}
           />
           {!retired && <RemindersList scope={careScope} />}
           <ScopeHistory scope={{ type: "system", id: s.id, name: s.name }} />
@@ -446,8 +460,8 @@ function EditForm({ s, onDone }: { s: SystemView; onDone: () => void }) {
   return (
     <SaveForm
       onSaved={onDone}
-      key={`${s.name}|${s.notes ?? ""}|${s.location_id}|${s.is_test}`}
-      initial={{ name: s.name, notes: s.notes ?? "", room: s.location_id, test: s.is_test }}
+      key={`${s.name}|${s.notes ?? ""}|${s.location_id}|${s.area_id ?? ""}|${s.is_test}`}
+      initial={{ name: s.name, notes: s.notes ?? "", room: s.location_id, area: s.area_id ?? "", test: s.is_test }}
       canSubmit={(v) => v.name.trim() !== ""}
       onSave={(v) =>
         patch.mutateAsync({
@@ -455,19 +469,34 @@ function EditForm({ s, onDone }: { s: SystemView; onDone: () => void }) {
           notes: v.notes.trim() || null,
           // A rack belongs to one room, so moving rooms takes the system out of its rack.
           ...(v.room !== s.location_id ? { location_id: v.room, rack_id: null } : {}),
+          ...areaPatch(s, { location_id: v.room, area_id: v.area }),
           ...(v.test !== s.is_test ? { is_test: v.test } : {}),
         })
       }
       render={(v, set) => (
         <>
           <TextField label={strings.system.name} required value={v.name} onChange={(name) => set({ ...v, name })} />
-          <SelectField label={strings.system.room} required value={v.room} onChange={(room) => set({ ...v, room })}>
-            {(rooms.data ?? []).map((r) => (
-              <option key={r.id} value={r.id}>
-                {r.name}
-              </option>
-            ))}
-          </SelectField>
+          <div className="area-row">
+            <SelectField
+              label={strings.system.room}
+              required
+              value={v.room}
+              // A room change leaves the old room's area behind.
+              onChange={(room) => set({ ...v, room, area: "" })}
+            >
+              {(rooms.data ?? []).map((r) => (
+                <option key={r.id} value={r.id}>
+                  {r.name}
+                </option>
+              ))}
+            </SelectField>
+            <AreaSelect
+              locationId={v.room}
+              roomName={rooms.data?.find((r) => r.id === v.room)?.name ?? ""}
+              value={v.area}
+              onChange={(area) => set({ ...v, area })}
+            />
+          </div>
           <TextArea label={strings.system.notes} value={v.notes} onChange={(notes) => set({ ...v, notes })} />
           {(devMode || s.is_test) && (
             <div className="switch-row">

@@ -48,6 +48,7 @@ describe("confirmed MCP tools", () => {
     const destructive = tools.filter((x) => x.annotations?.destructiveHint).map((x) => x.name);
     expect(destructive.sort()).toEqual(
       [
+        "delete_area",
         "delete_care_log",
         "delete_equipment",
         "delete_harvest",

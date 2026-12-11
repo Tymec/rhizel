@@ -26,6 +26,7 @@ import {
   healthIssue,
   healthScore,
   journalEntry,
+  lightBeside,
   maintenance,
   manualReading,
   photo,
@@ -502,6 +503,8 @@ export async function ungraduate(
     await tx.delete(task).where(scope(task));
     await tx.delete(careRule).where(scope(careRule));
     await tx.delete(plantRecovery).where(eq(plantRecovery.plantId, plantId));
+    // A light's beside tag on it is no history: it goes with the plant (picks block the undo above).
+    await tx.delete(lightBeside).where(and(eq(lightBeside.targetType, "plant"), eq(lightBeside.targetId, plantId)));
     await tx.delete(placement).where(eq(placement.plantId, plantId));
     await tx.delete(plantStage).where(eq(plantStage.plantId, plantId));
     // A wish it was got from keeps its got state (got_plant_id clears on delete).

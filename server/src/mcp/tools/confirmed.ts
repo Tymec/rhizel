@@ -7,8 +7,8 @@ import {
   type ServerNotification,
   type ServerRequest,
 } from "@modelcontextprotocol/sdk/types.js";
-import { type CareScope, END_STATUSES, measuredText } from "@rhizel/shared";
-import { and, eq } from "drizzle-orm";
+import { AREA_MESSAGES, type CareScope, END_STATUSES, measuredText } from "@rhizel/shared";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import { inGroup } from "../../activity/context.js";
 import { assertScope, deleteMaintenance, deleteReading } from "../../care/logs.js";
@@ -18,6 +18,7 @@ import { deleteEnergyPrice, deleteMarketPrice } from "../../costs/prices.js";
 import { deletePurchase, getPurchase, priceOf } from "../../costs/purchases.js";
 import type { Executor } from "../../db/client.js";
 import {
+  area,
   energyPrice,
   equipment,
   harvest,
@@ -40,7 +41,9 @@ import {
 import { NotFoundError } from "../../errors.js";
 import { deleteEquipment, retireEquipment } from "../../gear/equipment.js";
 import { deleteProduct, useViews } from "../../gear/products.js";
+import { areaMembers } from "../../gear/reach.js";
 import { deleteUse } from "../../gear/uses.js";
+import { deleteArea, pickersOf } from "../../places/areas.js";
 import { deleteLocation } from "../../places/rooms.js";
 import { retireSystem } from "../../places/service.js";
 import { deleteHarvest, deleteHealthScore, deleteJournal, deleteTreatment, restoreJournal } from "../../plants/logs.js";
@@ -301,6 +304,52 @@ export function registerConfirmedTools(server: McpServer, { db, config }: McpDep
         return `Delete the room “${r.name}”? This can't be undone.`;
       },
       ({ location_id }) => deleteLocation(db, location_id).then((r) => ({ deleted: r })),
+    ),
+  );
+
+  server.registerTool(
+    "delete_area",
+    {
+      title: "Delete area",
+      description: `Delete an area. What stands in it stays in the room with no area; lights set on the area keep lighting the same things (their scope becomes those things).${NOTE}`,
+      inputSchema: { area_id: z.uuid() },
+      annotations: CONFIRMED,
+    },
+    guarded(
+      async ({ area_id }: { area_id: string }) => {
+        const [a] = await db
+          .select({ name: area.name, room: location.name })
+          .from(area)
+          .innerJoin(location, eq(location.id, area.locationId))
+          .where(eq(area.id, area_id));
+        if (!a) throw new NotFoundError(AREA_MESSAGES.unknownArea);
+        // Everything in it stays in the room (retired and archived too); devices keep reaching only the live ones.
+        const [held] = (await db.execute(sql`
+          SELECT (SELECT count(*) FROM system WHERE area_id = ${area_id})
+               + (SELECT count(*) FROM vessel WHERE area_id = ${area_id}) AS n`)) as unknown as { n: number }[];
+        const n = Number(held?.n ?? 0);
+        const live = (await areaMembers(db, [area_id])).get(area_id)?.length ?? 0;
+        const pickers = await pickersOf(db, area_id);
+        const devices =
+          pickers.length && live
+            ? (
+                await db
+                  .select({ name: equipment.name })
+                  .from(equipment)
+                  .where(and(inArray(equipment.id, pickers), eq(equipment.status, "active")))
+                  .orderBy(asc(equipment.name))
+              ).map((e) => e.name)
+            : [];
+        const things =
+          n === 0
+            ? "It holds nothing."
+            : `Its ${n === 1 ? "1 thing stays" : `${n} things stay`} in ${a.room} with no area.`;
+        const keep = devices.length
+          ? ` ${devices.join(", ")} ${devices.length === 1 ? "keeps" : "keep"} ${live === 1 ? "reaching it" : "reaching them"}.`
+          : "";
+        return `Delete the area “${a.name}” in ${a.room}? ${things}${keep}`;
+      },
+      ({ area_id }) => deleteArea(db, area_id).then((r) => ({ deleted: r })),
     ),
   );
 

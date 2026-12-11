@@ -211,7 +211,7 @@ export function registerMoreTools(server: McpServer, { db, config }: McpDeps): v
     {
       title: "Update system",
       description:
-        "Rename a system, change its notes or container, put it on or take it off a rack, or move it to another room. Layout changes go through change_layout.",
+        "Rename a system, change its notes or container, put it on or take it off a rack, put it in an area of its room (area_id, null for none), or move it to another room (its area clears unless one in that room is given). Layout changes go through change_layout.",
       inputSchema: { system_id: z.uuid(), ...SystemPatchSchema.shape },
       annotations: WRITE,
     },

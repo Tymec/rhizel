@@ -1,4 +1,5 @@
 import type {
+  AffectsEntry,
   CareKind,
   ContainerPriceInput,
   DoseSuggestion,
@@ -28,6 +29,7 @@ const gk = {
   product: (id: string) => ["products", "one", id] as const,
   equipment: (q: EquipmentFilter) => ["equipment", "list", q] as const,
   uses: (t: UseTargetRef) => ["uses", t.type, t.id] as const,
+  affects: (type: string, id: string) => ["affects", type, id] as const,
   dose: (s: CareScope, kind?: CareKind) => ["dose", s.type, s.id, kind ?? null] as const,
 };
 
@@ -85,10 +87,19 @@ export const useRestoreProduct = (id: string) =>
 export const useDeleteProduct = (id: string) =>
   useChangeProducts(() => apiFetch<{ deleted: true }>(`/api/products/${id}`, { method: "DELETE" }));
 
-export const useEquipment = (q: EquipmentFilter = {}) =>
+export const useEquipment = (q: EquipmentFilter = {}, enabled = true) =>
   useQuery({
     queryKey: gk.equipment(q),
     queryFn: () => apiFetch<EquipmentView[]>(`/api/equipment${qs(q)}`),
+    enabled,
+  });
+
+/** What reaches a plant, system or vessel now: devices by the most specific way they get to it. */
+export const useAffects = (type: "plant" | "system" | "vessel", id: string, enabled = true) =>
+  useQuery({
+    queryKey: gk.affects(type, id),
+    queryFn: () => apiFetch<AffectsEntry[]>(`/api/affects${qs({ type, id })}`),
+    enabled: enabled && id !== "",
   });
 
 function useChangeEquipment<I, O>(fn: (input: I) => Promise<O>) {
@@ -97,7 +108,8 @@ function useChangeEquipment<I, O>(fn: (input: I) => Promise<O>) {
     mutationFn: fn,
     onSettled: () => {
       // Watts, hours, what it serves, its room or its price move the electricity and the money cards.
-      for (const k of ["equipment", "costs", "prices", "purchases"]) void qc.invalidateQueries({ queryKey: [k] });
+      for (const k of ["equipment", "affects", "costs", "prices", "purchases"])
+        void qc.invalidateQueries({ queryKey: [k] });
     },
   });
 }

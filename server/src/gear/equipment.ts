@@ -1,4 +1,5 @@
 import {
+  AREA_MESSAGES,
   EQUIPMENT_KINDS,
   EQUIPMENT_MESSAGES,
   type EquipmentInput,
@@ -7,15 +8,16 @@ import {
   type EquipmentPower,
   type EquipmentStatus,
   type EquipmentView,
+  type ScopeTarget,
   type ServeTarget,
 } from "@rhizel/shared";
-import { and, desc, eq, inArray, isNull, ne } from "drizzle-orm";
+import { and, eq, inArray, isNull, ne } from "drizzle-orm";
 import { changes, record } from "../activity/record.js";
 import { dropLinkedLine } from "../costs/purchases.js";
 import type { Db, Executor } from "../db/client.js";
 import {
+  area,
   equipment,
-  equipmentPeriod,
   equipmentServes,
   location,
   placement,
@@ -27,9 +29,23 @@ import {
 } from "../db/schema.js";
 import { HttpError, NotFoundError } from "../errors.js";
 import { removePhotoFiles } from "../photos/store.js";
+import {
+  affectsOf,
+  areaMembers,
+  besideOf,
+  convertAreaPicks,
+  dropRedundantPlants,
+  type Serve as Reached,
+  reachViews,
+  serveKey,
+  syncPeriods,
+  validBeside,
+  writeBeside,
+} from "./reach.js";
 
 type EquipmentRow = typeof equipment.$inferSelect;
-type Serve = { type: ServeTarget; id: string };
+/** A stored pick: a system, vessel, plant or area. */
+type Serve = { type: ScopeTarget; id: string };
 
 const target = (row: { id: string; name: string }) => ({ target: { type: "equipment", id: row.id, label: row.name } });
 const bad = (message: string) => new HttpError(400, "invalid_input", message);
@@ -52,9 +68,10 @@ async function equipmentViews(tx: Executor, rows: EquipmentRow[]): Promise<Equip
       ),
     );
   const names = new Map<string, string>();
-  const tables = { system, vessel, plant } as const;
-  await Promise.all(
-    (Object.keys(tables) as ServeTarget[]).map(async (type) => {
+  const tables = { system, vessel, plant, area } as const;
+  const [reach] = await Promise.all([
+    reachViews(tx, rows),
+    ...(Object.keys(tables) as ScopeTarget[]).map(async (type) => {
       const ids = [...new Set(serves.filter((s) => s.targetType === type).map((s) => s.targetId))];
       if (ids.length === 0) return;
       const t = tables[type];
@@ -62,7 +79,7 @@ async function equipmentViews(tx: Executor, rows: EquipmentRow[]): Promise<Equip
         names.set(`${type}:${r.id}`, r.name);
       }
     }),
-  );
+  ]);
   return rows.map((r) => ({
     id: r.id,
     location_id: r.locationId,
@@ -77,14 +94,17 @@ async function equipmentViews(tx: Executor, rows: EquipmentRow[]): Promise<Equip
     notes: r.notes,
     status: r.status as EquipmentStatus,
     retired_at: r.retiredAt?.toISOString() ?? null,
+    whole_room: r.wholeRoom,
     serves: serves
       .filter((s) => s.equipmentId === r.id)
       .map((s) => ({
-        type: s.targetType as ServeTarget,
+        type: s.targetType as ScopeTarget,
         id: s.targetId,
         name: names.get(`${s.targetType}:${s.targetId}`) ?? "",
       }))
       .sort((a, b) => a.name.localeCompare(b.name)),
+    beside: reach.get(r.id)?.beside ?? [],
+    reaches: reach.get(r.id)!.reaches,
   }));
 }
 
@@ -92,7 +112,10 @@ const one = async (tx: Executor, row: EquipmentRow) => (await equipmentViews(tx,
 
 const kindRank = (k: string) => EQUIPMENT_KINDS.indexOf(k as EquipmentKind);
 
-/** Active first, then kind order, then name A to Z. Retired ones only on request. */
+/**
+ * Active first, then kind order, then name A to Z. Retired ones only on request. A target filter returns what reaches
+ * the target now (picked, through its area, its system or vessel for a plant, or the whole room): never retired ones.
+ */
 export async function listEquipment(
   db: Db,
   q: { location_id?: string; target_type?: ServeTarget; target_id?: string; include_retired?: boolean },
@@ -100,11 +123,14 @@ export async function listEquipment(
   const where = [];
   if (q.location_id) where.push(eq(equipment.locationId, q.location_id));
   if (q.target_type && q.target_id) {
-    const ids = db
-      .select({ id: equipmentServes.equipmentId })
-      .from(equipmentServes)
-      .where(and(eq(equipmentServes.targetType, q.target_type), eq(equipmentServes.targetId, q.target_id)));
-    where.push(inArray(equipment.id, ids));
+    // An unknown target lists nothing, as before.
+    const affects = await affectsOf(db, { type: q.target_type, id: q.target_id }).catch((err) => {
+      if (err instanceof NotFoundError) return [];
+      throw err;
+    });
+    const reaching = affects.map((a) => a.equipment.id);
+    if (reaching.length === 0) return [];
+    where.push(inArray(equipment.id, reaching));
   }
   const rows = await db
     .select()
@@ -133,12 +159,28 @@ async function assertRack(tx: Executor, rackId: string, roomId: string) {
   if (row.locationId !== roomId) throw bad(EQUIPMENT_MESSAGES.rackElsewhere);
 }
 
+/**
+ * Shared-locks the areas (in id order, before anything else of theirs): deleting an area converts its picks, so it
+ * must wait for the save that holds this lock. Gives each found area's room.
+ */
+async function lockAreas(tx: Executor, ids: string[]): Promise<Map<string, string>> {
+  if (ids.length === 0) return new Map();
+  const rows = await tx
+    .select({ id: area.id, room: area.locationId })
+    .from(area)
+    .where(inArray(area.id, ids))
+    .orderBy(area.id)
+    .for("share");
+  return new Map(rows.map((r) => [r.id, r.room]));
+}
+
 /** Every target must exist, be live and sit in the room (a plant's room is its open placement's). */
 async function assertServes(tx: Executor, serves: Serve[], roomId: string) {
   const ids = (type: ServeTarget) => serves.filter((s) => s.type === type).map((s) => s.id);
   const systems = ids("system");
   const vessels = ids("vessel");
   const plants = ids("plant");
+  const areas = serves.filter((s) => s.type === "area").map((s) => s.id);
   const found = <T extends { id: string }>(rows: T[], wanted: string[]) => {
     const byId = new Map(rows.map((r) => [r.id, r]));
     return wanted.map((id) => {
@@ -147,6 +189,13 @@ async function assertServes(tx: Executor, serves: Serve[], roomId: string) {
       return r;
     });
   };
+  if (areas.length) {
+    const byId = await lockAreas(tx, areas);
+    for (const id of areas) {
+      if (!byId.has(id)) throw bad(AREA_MESSAGES.unknownArea);
+      if (byId.get(id) !== roomId) throw bad(AREA_MESSAGES.areaPickElsewhere);
+    }
+  }
   if (systems.length) {
     const rows = await tx
       .select({ id: system.id, room: system.locationId, status: system.status })
@@ -185,8 +234,11 @@ async function assertServes(tx: Executor, serves: Serve[], roomId: string) {
 /** The room each serve target is in now (a plant's is its open placement's); missing when it has none. */
 async function roomsOf(tx: Executor, serves: Serve[]): Promise<Map<string, string>> {
   const out = new Map<string, string>();
-  const ids = (type: ServeTarget) => serves.filter((s) => s.type === type).map((s) => s.id);
-  const [systems, vessels, plants] = [ids("system"), ids("vessel"), ids("plant")];
+  const ids = (type: ScopeTarget) => serves.filter((s) => s.type === type).map((s) => s.id);
+  const [systems, vessels, plants, areas] = [ids("system"), ids("vessel"), ids("plant"), ids("area")];
+  if (areas.length)
+    for (const r of await tx.select({ id: area.id, room: area.locationId }).from(area).where(inArray(area.id, areas)))
+      out.set(`area:${r.id}`, r.room);
   if (systems.length)
     for (const r of await tx
       .select({ id: system.id, room: system.locationId })
@@ -213,20 +265,46 @@ async function roomsOf(tx: Executor, serves: Serve[]): Promise<Map<string, strin
   return out;
 }
 
-/** A system or vessel moved rooms: equipment left in another room stops serving it. */
-export async function pruneServesOf(tx: Executor, type: "system" | "vessel", ids: string[], roomId: string) {
+/**
+ * A system, vessel or plant moved rooms: equipment left in another room stops serving it. A system or vessel takes the
+ * plants placed in it along, so their picks by equipment left behind go too (a pick never crosses rooms).
+ */
+export async function pruneServesOf(tx: Executor, type: "system" | "vessel" | "plant", ids: string[], roomId: string) {
   if (ids.length === 0) return;
   const elsewhere = tx.select({ id: equipment.id }).from(equipment).where(ne(equipment.locationId, roomId));
-  const dropped = await tx
-    .delete(equipmentServes)
-    .where(
-      and(
-        eq(equipmentServes.targetType, type),
-        inArray(equipmentServes.targetId, ids),
-        inArray(equipmentServes.equipmentId, elsewhere),
-      ),
-    )
-    .returning({ id: equipmentServes.equipmentId });
+  const drop = async (t: ServeTarget, targets: string[]) =>
+    targets.length === 0
+      ? []
+      : tx
+          .delete(equipmentServes)
+          .where(
+            and(
+              eq(equipmentServes.targetType, t),
+              inArray(equipmentServes.targetId, targets),
+              inArray(equipmentServes.equipmentId, elsewhere),
+            ),
+          )
+          .returning({ id: equipmentServes.equipmentId });
+  const inside =
+    type === "plant"
+      ? []
+      : type === "system"
+        ? await tx
+            .select({ id: placement.plantId })
+            .from(placement)
+            .innerJoin(site, eq(site.id, placement.siteId))
+            .where(and(isNull(placement.validTo), inArray(site.systemId, ids)))
+        : await tx
+            .select({ id: placement.plantId })
+            .from(placement)
+            .where(and(isNull(placement.validTo), inArray(placement.vesselId, ids)));
+  const dropped = [
+    ...(await drop(type, ids)),
+    ...(await drop(
+      "plant",
+      inside.map((p) => p.id),
+    )),
+  ];
   await syncPeriods(
     tx,
     dropped.map((d) => d.id),
@@ -235,15 +313,26 @@ export async function pruneServesOf(tx: Executor, type: "system" | "vessel", ids
 
 /**
  * A rack moved rooms: its equipment moves with it and stops serving what isn't in the new room. Call it after the
- * rack's systems have moved, so serves of those stay.
+ * rack's systems have moved, so serves of those stay. Its area picks become picks of what those areas held before the
+ * move (`members`, read before the systems moved) that came along to the new room.
  */
-export async function moveRackEquipment(tx: Executor, rackId: string, roomId: string) {
+export async function moveRackEquipment(
+  tx: Executor,
+  rackId: string,
+  roomId: string,
+  members: Map<string, Reached[]> = new Map(),
+) {
   const moved = await tx
     .update(equipment)
     .set({ locationId: roomId })
     .where(eq(equipment.rackId, rackId))
     .returning({ id: equipment.id });
   if (moved.length === 0) return;
+  await convertAreaPicks(
+    tx,
+    moved.map((m) => m.id),
+    members,
+  );
   const serves = await tx
     .select()
     .from(equipmentServes)
@@ -275,46 +364,6 @@ export async function moveRackEquipment(tx: Executor, rackId: string, roomId: st
   );
 }
 
-const serveKey = (s: { type: string; id: string }) => `${s.type}:${s.id}`;
-/** Same set of serves, whatever the order (jsonb also reorders an object's keys, so never compare JSON text). */
-const sameServes = (a: { type: string; id: string }[], b: { type: string; id: string }[]) =>
-  a.length === b.length && a.map(serveKey).sort().join() === b.map(serveKey).sort().join();
-
-/**
- * Starts a new electricity period for each equipment whose power, watts, hours, serves or in-use state now differ
- * from its latest period (costs read past days from the period they fell in). Call after every such change.
- */
-async function syncPeriods(tx: Executor, ids: string[]) {
-  for (const id of new Set(ids)) {
-    const [row] = await tx.select().from(equipment).where(eq(equipment.id, id));
-    if (!row) continue;
-    const serves = (await tx.select().from(equipmentServes).where(eq(equipmentServes.equipmentId, id)))
-      .map((s) => ({ type: s.targetType, id: s.targetId }))
-      .sort((a, b) => (serveKey(a) < serveKey(b) ? -1 : 1));
-    const now = {
-      active: row.status !== "retired",
-      power: row.power,
-      watts: row.watts,
-      hoursPerDay: row.hoursPerDay,
-      serves,
-    };
-    const [last] = await tx
-      .select()
-      .from(equipmentPeriod)
-      .where(eq(equipmentPeriod.equipmentId, id))
-      .orderBy(desc(equipmentPeriod.startsAt), desc(equipmentPeriod.id))
-      .limit(1);
-    const same =
-      last &&
-      last.active === now.active &&
-      last.power === now.power &&
-      last.watts === now.watts &&
-      last.hoursPerDay === now.hoursPerDay &&
-      sameServes(last.serves, now.serves);
-    if (!same) await tx.insert(equipmentPeriod).values({ equipmentId: id, ...now });
-  }
-}
-
 const dedupe = (serves: Serve[]) => [...new Map(serves.map((s) => [`${s.type}:${s.id}`, s])).values()];
 
 async function writeServes(tx: Executor, equipmentId: string, serves: Serve[]) {
@@ -322,6 +371,25 @@ async function writeServes(tx: Executor, equipmentId: string, serves: Serve[]) {
   if (serves.length) {
     await tx.insert(equipmentServes).values(serves.map((s) => ({ equipmentId, targetType: s.type, targetId: s.id })));
   }
+}
+
+/**
+ * Saves a device's beside tags after its scope is written: the given set (lights only, each reached now), else the
+ * stored set minus tags it no longer reaches. A device that isn't a light keeps none. True when the set changed.
+ */
+async function saveBeside(tx: Executor, row: EquipmentRow, given: Reached[] | undefined): Promise<boolean> {
+  const stored = (await besideOf(tx, [row.id])).get(row.id) ?? [];
+  if (row.kind !== "light") {
+    if (given?.length) throw bad(AREA_MESSAGES.besideNotLight);
+    if (stored.length) await writeBeside(tx, row.id, []);
+    return stored.length > 0;
+  }
+  const wanted = given ? (dedupe(given) as Reached[]) : stored;
+  const valid = (await validBeside(tx, [row], new Map([[row.id, wanted]]))).get(row.id) ?? [];
+  if (given && valid.length !== wanted.length) throw bad(AREA_MESSAGES.besideNotReached);
+  const same = valid.length === stored.length && valid.every((v) => stored.some((s) => serveKey(s) === serveKey(v)));
+  if (!same) await writeBeside(tx, row.id, valid);
+  return !same;
 }
 
 export async function createEquipment(db: Db, input: EquipmentInput, today: string): Promise<EquipmentView> {
@@ -333,8 +401,10 @@ export async function createEquipment(db: Db, input: EquipmentInput, today: stri
       .for("share");
     if (!room) throw bad(EQUIPMENT_MESSAGES.unknownRoom);
     if (input.rack_id) await assertRack(tx, input.rack_id, input.location_id);
-    const serves = dedupe(input.serves ?? []);
-    await assertServes(tx, serves, input.location_id);
+    if (input.whole_room && input.serves?.length) throw bad(AREA_MESSAGES.wholeRoomWithPicks);
+    const picked = input.whole_room ? [] : dedupe(input.serves ?? []);
+    await assertServes(tx, picked, input.location_id);
+    const serves = await dropRedundantPlants(tx, picked);
     const power = input.power ?? "fixed";
     const [row] = await tx
       .insert(equipment)
@@ -348,9 +418,11 @@ export async function createEquipment(db: Db, input: EquipmentInput, today: stri
         hoursPerDay: power === "none" ? null : (input.hours_per_day ?? null),
         inUseSince: input.in_use_since ?? today,
         notes: input.notes || null,
+        wholeRoom: input.whole_room ?? false,
       })
       .returning();
     await writeServes(tx, row!.id, serves);
+    await saveBeside(tx, row!, input.beside);
     await syncPeriods(tx, [row!.id]);
     await record(tx, {
       action: "equipment.create",
@@ -383,17 +455,40 @@ export async function patchEquipment(db: Db, id: string, input: EquipmentPatch):
     const rackId = input.rack_id !== undefined ? input.rack_id : moved ? null : old.rackId;
     if (rackId && (input.rack_id || moved)) await assertRack(tx, rackId, roomId);
 
+    // Every area of the new picks is locked before the stored picks are read, the ones it already had too, so a
+    // concurrent area delete can't convert them under this save and leave a pick of an area that's gone.
+    const sentAreas = (input.serves ?? []).filter((s) => s.type === "area").map((s) => s.id);
+    if (!input.whole_room && sentAreas.length) {
+      const found = await lockAreas(tx, sentAreas);
+      if (sentAreas.some((a) => !found.has(a))) throw bad(AREA_MESSAGES.unknownArea);
+    }
     const prev = (await tx.select().from(equipmentServes).where(eq(equipmentServes.equipmentId, id))).map(
-      (s): Serve => ({ type: s.targetType as ServeTarget, id: s.targetId }),
+      (s): Serve => ({ type: s.targetType as ScopeTarget, id: s.targetId }),
     );
     const had = new Set(prev.map(serveKey));
-    let next = input.serves ? dedupe(input.serves) : prev;
+    // Whole room and picks don't mix: whole room clears the picks, picks sent without the flag turn it off.
+    if (input.whole_room && input.serves?.length) throw bad(AREA_MESSAGES.wholeRoomWithPicks);
+    const wholeRoom = input.whole_room ?? (input.serves?.length ? false : old.wholeRoom);
+    let next = wholeRoom ? [] : input.serves ? dedupe(input.serves) : prev;
     await assertServes(
       tx,
       next.filter((s) => !had.has(serveKey(s))),
       roomId,
     );
+    if (input.serves && !wholeRoom) next = await dropRedundantPlants(tx, next);
     if (moved) {
+      // An area of the old room can't stay: it becomes picks of what it holds, which then drop as they're in the
+      // old room too (design: "An area scope that can't stay").
+      const areaRooms = await roomsOf(
+        tx,
+        next.filter((s) => s.type === "area"),
+      );
+      const leaving = next.filter((s) => s.type === "area" && areaRooms.get(serveKey(s)) !== roomId).map((s) => s.id);
+      const members = await areaMembers(tx, leaving);
+      next = dedupe([
+        ...next.filter((s) => !(s.type === "area" && leaving.includes(s.id))),
+        ...leaving.flatMap((a) => members.get(a) ?? []),
+      ]);
       const rooms = await roomsOf(tx, next);
       next = next.filter((s) => rooms.get(serveKey(s)) === roomId);
     }
@@ -411,6 +506,7 @@ export async function patchEquipment(db: Db, id: string, input: EquipmentPatch):
       hours_per_day: old.hoursPerDay,
       in_use_since: old.inUseSince,
       notes: old.notes,
+      whole_room: old.wholeRoom,
     };
     const after = {
       location_id: roomId,
@@ -422,6 +518,7 @@ export async function patchEquipment(db: Db, id: string, input: EquipmentPatch):
       hours_per_day: none ? null : input.hours_per_day !== undefined ? input.hours_per_day : old.hoursPerDay,
       in_use_since: input.in_use_since ?? old.inUseSince,
       notes: input.notes !== undefined ? input.notes || null : old.notes,
+      whole_room: wholeRoom,
     };
     const [row] = await tx
       .update(equipment)
@@ -435,19 +532,24 @@ export async function patchEquipment(db: Db, id: string, input: EquipmentPatch):
         hoursPerDay: after.hours_per_day,
         inUseSince: after.in_use_since,
         notes: after.notes,
+        wholeRoom: after.whole_room,
       })
       .where(eq(equipment.id, id))
       .returning();
     const diff = changes(before, after, Object.keys(after) as (keyof typeof after)[]);
     const servesChanged = [...had].sort().join() !== next.map(serveKey).sort().join();
     if (servesChanged) await writeServes(tx, id, next);
+    const besideChanged = await saveBeside(tx, row!, input.beside);
     await syncPeriods(tx, [id]);
-    if (diff || servesChanged) {
+    if (diff || servesChanged || besideChanged) {
       await record(tx, {
         action: "equipment.update",
         ...target(row!),
         placeId: row!.locationId,
-        data: { changes: { ...diff, ...(servesChanged && { serves: true }) }, ...(moveNames && { moved: moveNames }) },
+        data: {
+          changes: { ...diff, ...(servesChanged && { serves: true }), ...(besideChanged && { beside: true }) },
+          ...(moveNames && { moved: moveNames }),
+        },
       });
     }
     return one(tx, row!);

@@ -36,6 +36,8 @@ import {
   vessel,
 } from "../db/schema.js";
 import { ConflictError, invalid, NotFoundError } from "../errors.js";
+import { pruneServesOf } from "../gear/equipment.js";
+import { areaNames } from "../places/areas.js";
 import { assertPlaceable } from "../places/occupancy.js";
 import { markGot } from "../wishes/got.js";
 import { resolveEndedIssues } from "./logs.js";
@@ -118,15 +120,22 @@ export async function toPlantViews(tx: Executor, rows: PlantRow[]): Promise<Plan
       systemId: system.id,
       systemName: system.name,
       systemLocation: system.locationId,
+      systemArea: system.areaId,
       vesselId: vessel.id,
       vesselName: vessel.name,
       vesselLocation: vessel.locationId,
+      vesselArea: vessel.areaId,
     })
     .from(placement)
     .leftJoin(site, eq(site.id, placement.siteId))
     .leftJoin(system, eq(system.id, site.systemId))
     .leftJoin(vessel, eq(vessel.id, placement.vesselId))
     .where(and(inArray(placement.plantId, ids), isNull(placement.validTo)));
+  const placeAreas = await areaNames(
+    tx,
+    places.map((p) => p.systemArea ?? p.vesselArea),
+  );
+  const areaOf = (id: string | null) => ({ area_id: id, area_name: id ? (placeAreas.get(id) ?? null) : null });
   const placeById = new Map<string, PlantPlacement>();
   for (const p of places) {
     const since = p.since.toISOString();
@@ -138,6 +147,7 @@ export async function toPlantViews(tx: Executor, rows: PlantRow[]): Promise<Plan
         system_id: p.systemId!,
         system_name: p.systemName!,
         location_id: p.systemLocation!,
+        ...areaOf(p.systemArea),
         since,
       });
     } else {
@@ -146,6 +156,7 @@ export async function toPlantViews(tx: Executor, rows: PlantRow[]): Promise<Plan
         vessel_id: p.vesselId!,
         vessel_name: p.vesselName!,
         location_id: p.vesselLocation!,
+        ...areaOf(p.vesselArea),
         since,
       });
     }
@@ -494,6 +505,10 @@ export async function movePlant(db: Db, id: string, target: PlacementTarget | nu
     const emptied = await closePlacement(tx, id, when);
     if (target) await place(tx, id, target, when);
     const after = await getPlantView(tx, id);
+    // Placed in another room: equipment in any other room stops picking it. Unplacing keeps its picks (stale, like an
+    // ended plant's, until the grower unticks them).
+    const newRoom = after.placement?.location_id;
+    if (newRoom && before.placement?.location_id !== newRoom) await pruneServesOf(tx, "plant", [id], newRoom);
     await record(tx, {
       action: "plant.move",
       target: plantRef(after),

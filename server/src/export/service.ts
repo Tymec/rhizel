@@ -13,6 +13,8 @@ const realNode = (col: PgColumn) => sql`${col} NOT IN (SELECT id FROM node WHERE
 /** Export name → table, in this order. Secrets (channel.*, vapid, push devices) and notify_log stay out. */
 export const EXPORT_TABLES = {
   rooms: { table: s.location },
+  /** Before systems and vessels: they point at their area. */
+  areas: { table: s.area },
   racks: { table: s.rack },
   systems: { table: s.system },
   reservoirs: { table: s.reservoir },
@@ -71,6 +73,8 @@ export const EXPORT_TABLES = {
   /** Gear. Insert order: these must come after maintenance, treatments and the product tables they reference. */
   equipment: { table: s.equipment },
   equipment_serves: { table: s.equipmentServes },
+  /** Lights' beside tags (after equipment). */
+  light_beside: { table: s.lightBeside },
   /** Each equipment's electricity periods (after equipment). */
   equipment_periods: { table: s.equipmentPeriod },
   /** Costs. Before the product tables: a container points at the purchase line it was bought on (purchase, then lines, then shares). */

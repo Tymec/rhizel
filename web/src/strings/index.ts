@@ -2,6 +2,7 @@
 
 import { about } from "./about";
 import { activity } from "./activity";
+import { areas } from "./areas";
 import { assistants } from "./assistants";
 import { care } from "./care";
 import { common } from "./common";
@@ -28,6 +29,7 @@ export const strings = {
   ...propagation,
   ...packets,
   ...places,
+  ...areas,
   ...settings,
   ...activity,
   ...assistants,

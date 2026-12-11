@@ -1,3 +1,5 @@
+import type { AreaView } from "@rhizel/shared";
+
 export const ROOM = {
   id: "11111111-1111-4111-8111-111111111111",
   name: "Spare room",
@@ -16,6 +18,8 @@ export const system = (over: Record<string, unknown> = {}) => ({
   status: "active",
   container: { shape: "rect", dims_mm: { l: 400, w: 300, h: 220 }, volume_l: 18 },
   layout: { type: "grid", rows: 2, cols: 3, pitch_mm: 125, pot_mm: 50, margin_mm: 20 },
+  area_id: null,
+  area_name: null,
   water_risk_override: null,
   notes: null,
   retired_at: null,
@@ -96,6 +100,8 @@ export const vessel = (over: Record<string, unknown> = {}) => ({
   kind: "cube_tray",
   medium: "rockwool",
   status: "active",
+  area_id: null,
+  area_name: null,
   plant_count: 0,
   display_count: 0,
   active_batches: 1,
@@ -208,6 +214,33 @@ export const equipment = (over: Record<string, unknown> = {}) => ({
   status: "active",
   retired_at: null,
   serves: [],
+  whole_room: false,
+  beside: [],
+  reaches: { whole_room: false, counts: { systems: 0, vessels: 0, plants: 0 }, areas: [], items: [] },
+  ...over,
+});
+
+export const AREA_ID = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
+export const AREA2_ID = "dddddddd-dddd-4ddd-8ddd-ddddddddddd2";
+/** An area as `GET /api/areas` returns it. */
+export const area = (over: Partial<AreaView> = {}): AreaView => ({
+  id: AREA_ID,
+  location_id: ROOM.id,
+  name: "Grow shelf",
+  kind: "shelf",
+  sort: 0,
+  systems: 1,
+  vessels: 1,
+  plants: 0,
+  ...over,
+});
+
+/** One row of `GET /api/affects`: a device that reaches a plant, system or vessel. */
+export const affects = (over: Record<string, unknown> = {}) => ({
+  equipment: { id: EQUIPMENT_ID, name: "LED panel", kind: "light", watts: 45, hours_per_day: 16 },
+  via: "area",
+  via_name: "Grow shelf",
+  position: "under",
   ...over,
 });
 

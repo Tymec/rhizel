@@ -1,6 +1,7 @@
 import { daysBetween, type PlantView, relTime, type SystemView, type VesselView } from "@rhizel/shared";
 import { type CSSProperties, useState } from "react";
 import { Link, useSearchParams } from "react-router";
+import { useAreas } from "../api/areaQueries";
 import { type CareSummary, useCareSummary } from "../api/careQueries";
 import { useCreateLocation, useLocations, usePlants, useSpeciesIcons, useSystems, useVessels } from "../api/queries";
 import { useSafety } from "../api/safetyQueries";
@@ -188,6 +189,7 @@ export function Places() {
   const locations = useLocations();
   const systems = useSystems();
   const vessels = useVessels();
+  const areas = useAreas();
   const plants = usePlants();
   const iconOf = useSpeciesIcons();
   const care = useCareSummary();
@@ -305,7 +307,12 @@ export function Places() {
                         </Link>
                       )
                     }
-                    meta={strings.places.roomMeta(sys.length, ves.length, inRoom)}
+                    meta={strings.places.roomMeta(
+                      sys.length,
+                      ves.length,
+                      inRoom,
+                      (areas.data ?? []).filter((a) => a.location_id === l.id).length,
+                    )}
                     action={
                       !pending && (
                         <Link to={`/systems/new?location_id=${l.id}`} className="text-button">

@@ -174,7 +174,17 @@ function predictPlacement(qc: QueryClient, target: PlacementTarget | null): Plan
       .getQueriesData<VesselView[]>({ queryKey: ["vessels", "list"] })
       .flatMap(([, d]) => d ?? [])
       .find((x) => x.id === target.id);
-    return v ? { type: "vessel", vessel_id: v.id, vessel_name: v.name, location_id: v.location_id, since } : undefined;
+    return v
+      ? {
+          type: "vessel",
+          vessel_id: v.id,
+          vessel_name: v.name,
+          location_id: v.location_id,
+          area_id: v.area_id,
+          area_name: v.area_name,
+          since,
+        }
+      : undefined;
   }
   for (const [, list] of qc.getQueriesData<SystemView[]>({ queryKey: ["systems", "list"] }))
     for (const s of list ?? []) {
@@ -187,6 +197,8 @@ function predictPlacement(qc: QueryClient, target: PlacementTarget | null): Plan
           system_id: s.id,
           system_name: s.name,
           location_id: s.location_id,
+          area_id: s.area_id,
+          area_name: s.area_name,
           since,
         };
     }

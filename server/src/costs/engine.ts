@@ -14,7 +14,6 @@ import {
   energyPrice,
   equipment,
   equipmentPeriod,
-  equipmentServes,
   product,
   productContainer,
   productUse,
@@ -24,6 +23,7 @@ import {
   seedBatch,
   seedPacket,
 } from "../db/schema.js";
+import { reachOfMany } from "../gear/reach.js";
 import { dayIn, type Landing, loadOccupancy, noonIn, type Occupancy } from "./occupancy.js";
 import { priceOn } from "./prices.js";
 
@@ -463,22 +463,10 @@ function seedCosts(
 
 const inRange = (r: Range, d: string) => (r.from === null || d >= r.from) && d <= r.to;
 
-/** Every equipment's current serves. */
+/** What every equipment reaches now (its scope expanded: an area pick lands on its members, never on the area). */
 async function loadServes(db: Executor): Promise<Map<string, Landing[]>> {
-  const rows = await db
-    .select({
-      equipmentId: equipmentServes.equipmentId,
-      type: equipmentServes.targetType,
-      id: equipmentServes.targetId,
-    })
-    .from(equipmentServes);
-  const out = new Map<string, Landing[]>();
-  for (const s of rows) {
-    const list = out.get(s.equipmentId) ?? [];
-    list.push({ type: s.type, id: s.id } as Landing);
-    out.set(s.equipmentId, list);
-  }
-  return out;
+  const rows = await db.select({ id: equipment.id, wholeRoom: equipment.wholeRoom }).from(equipment);
+  return (await reachOfMany(db, rows)) as Map<string, Landing[]>;
 }
 
 async function loadPeriods(db: Executor): Promise<PeriodRow[]> {

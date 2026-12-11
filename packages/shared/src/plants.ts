@@ -331,9 +331,20 @@ export type PlantPlacement =
       system_id: string;
       system_name: string;
       location_id: string;
+      /** The area its system stands in. */
+      area_id: string | null;
+      area_name: string | null;
       since: string;
     }
-  | { type: "vessel"; vessel_id: string; vessel_name: string; location_id: string; since: string };
+  | {
+      type: "vessel";
+      vessel_id: string;
+      vessel_name: string;
+      location_id: string;
+      area_id: string | null;
+      area_name: string | null;
+      since: string;
+    };
 
 export type PlantView = {
   id: string;

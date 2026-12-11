@@ -142,6 +142,69 @@ describe("restoring an older backup", () => {
   });
 });
 
+describe("restoring a backup from before areas (migration 0026)", () => {
+  it("the replayed 0027 makes its room fan a whole-room fan and leaves other empty equipment unset", async () => {
+    const t = await makeTestApp({ species: true });
+    try {
+      const ht = careApi(() => t);
+      const loc = "44444444-4444-4444-8444-444444444444";
+      const row = (id: string, kind: string, name: string) => ({
+        id,
+        location_id: loc,
+        rack_id: null,
+        kind,
+        name,
+        power: "fixed",
+        watts: 10,
+        hours_per_day: 12,
+        in_use_since: "2026-11-01",
+        notes: null,
+        status: "active",
+        retired_at: null,
+        created_at: "2026-11-01T10:00:00.000Z",
+      });
+      const fan = "55555555-5555-4555-8555-555555555555";
+      const light = "66666666-6666-4666-8666-666666666666";
+      const tables = {
+        rooms: [{ id: loc, name: "Old room", sort: 0, notes: null, created_at: "2026-11-01T10:00:00.000Z" }],
+        equipment: [row(fan, "fan", "Room fan"), row(light, "light", "Unset light")],
+        settings: [],
+      };
+      const manifest = {
+        app: "rhizel",
+        format: 1,
+        version: "0.5.0",
+        commit: null,
+        migration: 26,
+        created_at: "2026-12-05T10:00:00.000Z",
+        counts: { rooms: 1, equipment: 2, photo_files: 0 },
+        missing_photos: [],
+      };
+      const dir = await mkdtemp(join(tmpdir(), "rhizel-older-"));
+      const file = join(dir, "old.tar.gz");
+      await writeFile(
+        file,
+        await writeTarGz([
+          { name: "rhizel-backup.json", data: JSON.stringify(manifest) },
+          { name: "data.json", data: JSON.stringify({ tables }) },
+        ]),
+      );
+      await seedSecrets(t, ht);
+      await withActor(USER, () => restoreBackup(t.db, t.app.config, t.app.backupLock, file));
+      const rows = (await t.db.execute(sql`SELECT id, whole_room FROM equipment ORDER BY name`)) as unknown as {
+        id: string;
+        whole_room: boolean;
+      }[];
+      expect(rows).toEqual([
+        { id: fan, whole_room: true },
+        { id: light, whole_room: false },
+      ]);
+    } finally {
+      await t.close();
+    }
+  });
+});
+
 describe("migration 0013", () => {
   it("adds the idempotency table on a database with data", async () => {
     const t = await makeTestApp({ species: true });

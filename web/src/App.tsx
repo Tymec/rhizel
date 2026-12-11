@@ -34,7 +34,7 @@ const queryClient = new QueryClient({
  * Bump when a cached API answer changes shape incompatibly: the cache kept on the phone is then thrown away instead of
  * fed to a page that expects the new shape. Kept across ordinary deploys, so an update doesn't empty the app offline.
  */
-const CACHE_VERSION = "1";
+const CACHE_VERSION = "2";
 /** Not kept on the phone: big, or only useful live. */
 const NOT_KEPT = new Set(["activity", "search", "backups", "gallery"]);
 

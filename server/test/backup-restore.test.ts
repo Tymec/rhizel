@@ -149,6 +149,20 @@ async function seedEverything() {
     hours_per_day: 16,
     serves: [{ type: "system", id: sys.id }],
   });
+  // Areas (MZ): a shelf holding a system and a vessel; a whole-room fan; a light on the shelf with a beside tag.
+  const shelf = await post("/api/areas", { location_id: loc, name: "Top shelf", kind: "shelf" });
+  await a.tote(loc, { area_id: shelf.id, name: "Shelf tote" });
+  const shelfTray = await a.vessel(loc, { area_id: shelf.id, name: "Shelf tray" });
+  await post("/api/equipment", { location_id: loc, kind: "fan", name: "Room fan", whole_room: true });
+  await post("/api/equipment", {
+    location_id: loc,
+    kind: "light",
+    name: "Shelf light",
+    watts: 40,
+    hours_per_day: 12,
+    serves: [{ type: "area", id: shelf.id }],
+    beside: [{ type: "vessel", id: shelfTray.id }],
+  });
   // Costs: a split line, a line linked to the product (and to a container), a receipt, prices, a harvest value, a done batch.
   const purchase = await post("/api/purchases", {
     bought_on: "2026-11-20",

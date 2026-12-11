@@ -2,6 +2,7 @@ import {
   ACTOR_TYPES,
   ALERT_KINDS,
   ALERT_SCOPES,
+  AREA_KINDS,
   BATCH_STATUSES,
   BINDING_TARGET_TYPES,
   CARE_KINDS,
@@ -32,6 +33,7 @@ import {
   RECOVERY_REASONS,
   SAFETY_TEST_RESULTS,
   type SafetyPayload,
+  SCOPE_TARGETS,
   SERVE_TARGETS,
   SHARE_TARGETS,
   SITE_STATUSES,
@@ -57,6 +59,7 @@ import {
   check,
   date,
   doublePrecision,
+  foreignKey,
   index,
   integer,
   jsonb,
@@ -66,6 +69,7 @@ import {
   real,
   text,
   timestamp,
+  unique,
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
@@ -98,6 +102,28 @@ export const rack = pgTable("rack", {
   createdAt: createdAt(),
 });
 
+/** An optional named spot in a room (a shelf, a windowsill) where systems and vessels stand (MZ). */
+export const area = pgTable(
+  "area",
+  {
+    id: id(),
+    locationId: uuid("location_id")
+      .notNull()
+      .references(() => location.id),
+    name: text("name").notNull(),
+    kind: text("kind").notNull().default("other"),
+    sort: integer("sort").notNull().default(0),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    check("area_kind_check", oneOf(t.kind, AREA_KINDS)),
+    uniqueIndex("area_location_name_uq").on(t.locationId, sql`lower(${t.name})`),
+    // The target of the (area_id, location_id) keys on system and vessel: an item's area is in its room.
+    unique("area_id_location_uq").on(t.id, t.locationId),
+    index("area_location_sort_idx").on(t.locationId, t.sort),
+  ],
+);
+
 export const system = pgTable(
   "system",
   {
@@ -106,6 +132,8 @@ export const system = pgTable(
       .notNull()
       .references(() => location.id),
     rackId: uuid("rack_id").references(() => rack.id),
+    /** Null: not in an area. The composite key keeps the area in the system's room. */
+    areaId: uuid("area_id"),
     type: text("type").notNull(),
     name: text("name").notNull(),
     status: text("status").notNull(),
@@ -122,6 +150,12 @@ export const system = pgTable(
     check("system_type_check", oneOf(t.type, SYSTEM_TYPES)),
     check("system_status_check", oneOf(t.status, SYSTEM_STATUSES)),
     check("system_water_risk_override_check", oneOf(t.waterRiskOverride, WATER_RISK_LEVELS)),
+    foreignKey({
+      name: "system_area_fk",
+      columns: [t.areaId, t.locationId],
+      foreignColumns: [area.id, area.locationId],
+    }),
+    index("system_area_idx").on(t.areaId),
   ],
 );
 
@@ -215,12 +249,20 @@ export const vessel = pgTable(
     kind: text("kind").notNull(),
     medium: text("medium").notNull(),
     status: text("status").notNull().default("active"),
+    /** Null: not in an area. The composite key keeps the area in the vessel's room. */
+    areaId: uuid("area_id"),
     createdAt: createdAt(),
   },
   (t) => [
     check("vessel_kind_check", oneOf(t.kind, VESSEL_KINDS)),
     check("vessel_medium_check", oneOf(t.medium, VESSEL_MEDIA)),
     check("vessel_status_check", oneOf(t.status, VESSEL_STATUSES)),
+    foreignKey({
+      name: "vessel_area_fk",
+      columns: [t.areaId, t.locationId],
+      foreignColumns: [area.id, area.locationId],
+    }),
+    index("vessel_area_idx").on(t.areaId),
   ],
 );
 
@@ -993,6 +1035,8 @@ export const equipment = pgTable(
     notes: text("notes"),
     status: text("status").notNull().default("active"),
     retiredAt: ts("retired_at"),
+    /** Reaches everything in its room; its period serves stay empty (a room cost). */
+    wholeRoom: boolean("whole_room").notNull().default(false),
     createdAt: createdAt(),
   },
   (t) => [
@@ -1017,8 +1061,26 @@ export const equipmentServes = pgTable(
   },
   (t) => [
     primaryKey({ columns: [t.equipmentId, t.targetType, t.targetId] }),
-    check("equipment_serves_target_type_check", oneOf(t.targetType, SERVE_TARGETS)),
+    // The stored scope may name an area; periods hold its expansion, never the area.
+    check("equipment_serves_target_type_check", oneOf(t.targetType, SCOPE_TARGETS)),
     index("equipment_serves_target_idx").on(t.targetType, t.targetId),
+  ],
+);
+
+/** A light's exceptions: this thing sits beside it, not under it. No row: under. Never part of a period. */
+export const lightBeside = pgTable(
+  "light_beside",
+  {
+    equipmentId: uuid("equipment_id")
+      .notNull()
+      .references(() => equipment.id, { onDelete: "cascade" }),
+    targetType: text("target_type").notNull(),
+    targetId: uuid("target_id").notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.equipmentId, t.targetType, t.targetId] }),
+    check("light_beside_target_type_check", oneOf(t.targetType, SERVE_TARGETS)),
+    index("light_beside_target_idx").on(t.targetType, t.targetId),
   ],
 );
 

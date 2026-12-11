@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { System } from "../src/pages/System";
 import { strings } from "../src/strings";
-import { equipment, plant, ROOM, SYS_ID, species, system } from "./fixtures";
+import { AREA_ID, AREA2_ID, area, plant, ROOM, SYS_ID, species, system } from "./fixtures";
 import { mockApi, renderAt } from "./render";
 
 vi.mock("uplot", () => ({
@@ -26,6 +26,8 @@ function api(extra: Record<string, unknown> = {}) {
     [`GET /api/systems/${SYS_ID}`]: S,
     [`GET /api/locations/${ROOM.id}`]: ROOM,
     "GET /api/species": species,
+    "GET /api/areas": [],
+    "GET /api/affects": [],
     // The system's own plants, or every alive plant (to find the unplaced ones).
     "GET /api/plants": (_b: unknown, url: URL) => (url.searchParams.get("system_id") ? [placed] : [placed, loose]),
     ...extra,
@@ -106,6 +108,52 @@ describe("Editing a system", () => {
     await user.click(screen.getByRole("button", { name: strings.actions.save }));
     await waitFor(() =>
       expect(calls.find((c) => c.method === "PATCH")?.body).toMatchObject({ location_id: other.id, rack_id: null }),
+    );
+  });
+});
+
+describe("Editing a system: the Area field", () => {
+  const sill = area({ id: AREA2_ID, name: "Windowsill", kind: "windowsill", sort: 1 });
+  async function openEdit(extra: Record<string, unknown> = {}) {
+    const user = userEvent.setup();
+    const other = { ...ROOM, id: "66666666-6666-4666-8666-666666666666", name: "Attic" };
+    const calls = api({
+      "GET /api/locations": [ROOM, other],
+      "GET /api/areas": (_b: unknown, url: URL) =>
+        url.searchParams.get("location_id") === ROOM.id ? [area(), sill] : [],
+      [`PATCH /api/systems/${SYS_ID}`]: S,
+      ...extra,
+    });
+    open();
+    await user.click(await screen.findByRole("button", { name: strings.system.menu }));
+    await user.click(screen.getByRole("button", { name: strings.system.edit }));
+    return { user, calls, other };
+  }
+
+  it("picking an area sends area_id alone beside the usual fields", async () => {
+    const { user, calls } = await openEdit();
+    await user.selectOptions(await screen.findByLabelText(strings.areas.field), AREA2_ID);
+    await user.click(screen.getByRole("button", { name: strings.actions.save }));
+    await waitFor(() =>
+      expect(calls.find((c) => c.method === "PATCH")?.body).toEqual({ name: S.name, notes: null, area_id: AREA2_ID }),
+    );
+  });
+
+  it("a room move clears the area and sends no area_id", async () => {
+    const { user, calls, other } = await openEdit({
+      [`GET /api/systems/${SYS_ID}`]: system({ area_id: AREA_ID, area_name: "Grow shelf" }),
+    });
+    expect(await screen.findByLabelText(strings.areas.field)).toHaveValue(AREA_ID);
+    await user.selectOptions(screen.getByLabelText(strings.system.room), other.id);
+    expect(screen.queryByLabelText(strings.areas.field)).toBeNull();
+    await user.click(screen.getByRole("button", { name: strings.actions.save }));
+    await waitFor(() =>
+      expect(calls.find((c) => c.method === "PATCH")?.body).toEqual({
+        name: S.name,
+        notes: null,
+        location_id: other.id,
+        rack_id: null,
+      }),
     );
   });
 });
@@ -272,44 +320,6 @@ describe("System money card", () => {
     open();
     const card = await screen.findByRole("region", { name: strings.costs.money.title });
     expect(within(card).getByText(strings.costs.money.allOfIt("4 plants"), { exact: false })).toBeInTheDocument();
-  });
-
-  it("the equipment serving it says what each cost this month, and who it's shared with (board PcSystem)", async () => {
-    vi.spyOn(navigator, "language", "get").mockReturnValue("pl-PL");
-    const led = equipment({
-      serves: [
-        { type: "system", id: SYS_ID, name: S.name },
-        { type: "system", id: "s-b", name: "DWC tote B" },
-      ],
-    });
-    const pump = equipment({ id: "e-pump", name: "Air pump", watts: 3, hours_per_day: 24, serves: [] });
-    api({
-      "GET /api/settings": { timezone: "UTC", currency: "PLN" },
-      "GET /api/equipment": [led, pump],
-      "GET /api/costs/scope": {
-        month_minor: 1236,
-        lifetime_minor: 1236,
-        gave_back_minor: 0,
-        passed_on: null,
-        parts: [],
-        month_parts: [],
-        since: "2026-11-01",
-        badge: null,
-        equipment: [{ equipment_id: led.id, minor: 1030 }],
-      },
-    });
-    open();
-    const text = (el: HTMLElement | null) => (el?.textContent ?? "").replace(/\s/g, " ");
-    const row = await screen.findByText(/shared with DWC tote B/);
-    expect(text(row.closest("button") ?? row.parentElement)).toContain("45 W · 16 h/day · shared with DWC tote B");
-    expect(
-      screen.getByText(strings.costs.money.thisMonthSuffix("10,30 zł").replace(/\s/g, " "), {
-        normalizer: (x) => x.replace(/\s/g, " "),
-      }),
-    ).toBeInTheDocument();
-    // No money for it this month: kind and power as before.
-    expect(screen.getByText("3 W · 24 h/day")).toBeInTheDocument();
-    expect(screen.getByText(strings.costs.money.serving)).toBeInTheDocument();
   });
 });
 

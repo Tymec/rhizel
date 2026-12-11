@@ -21,6 +21,7 @@ export function TextField({
   inputMode?: "decimal" | "numeric";
   autoFocus?: boolean;
   placeholder?: string;
+  maxLength?: number;
   onBlur?: () => void;
   disabled?: boolean;
   /** The sheet it opens in focuses it first. */

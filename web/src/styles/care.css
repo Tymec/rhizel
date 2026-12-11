@@ -385,7 +385,7 @@
   justify-self: start;
   margin-top: 4px;
 }
-.vessel-panels .panel-title {
+.vessel-group .panel-title {
   flex: 1;
 }
 

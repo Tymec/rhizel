@@ -6,6 +6,7 @@ import { type SpeciesView, useSpecies, useSpeciesIcons } from "../api/queries";
 import { CareTiles, useCareLogger } from "../components/care/CareTiles";
 import { useDaysSince } from "../components/care/careWords";
 import { MoneyCard } from "../components/costs/MoneyCard";
+import { AffectsCard } from "../components/gear/AffectsCard";
 import { HarvestSheet } from "../components/HarvestSheet";
 import { Icon, type IconName, PlantGlyph } from "../components/icons";
 import { Badge, Card, Row, TopBar } from "../components/kit";
@@ -22,7 +23,16 @@ import { useToast } from "../components/Toast";
 import { strings } from "../strings";
 import { useWide } from "../useWide";
 import { EntrySheet } from "./History";
-import { CareTargets, HistoryCard, MoreCare, OpenIssue, PlantReadings, primaryCare, WhereItSits } from "./plant/cards";
+import {
+  CareTargets,
+  HistoryCard,
+  MoreCare,
+  OpenIssue,
+  PlantReadings,
+  primaryCare,
+  WhereItSits,
+  WherePlace,
+} from "./plant/cards";
 import {
   ArchivePrompt,
   DetailsForm,
@@ -112,6 +122,18 @@ function PlantPage({ p, species }: { p: PlantView; species?: SpeciesView }) {
   const issueCards = openIssues.map((i) => (
     <OpenIssue key={i.id} plantId={p.id} issue={i} onTreat={() => setTreating(i.id)} onEdit={() => setEditing(i.id)} />
   ));
+  const whereBlock =
+    pl?.type === "site" ? (
+      <>
+        <WhereItSits p={p} systemId={pl.system_id} />
+        <WherePlace p={p} onMove={() => setSheet("move")} />
+      </>
+    ) : (
+      alive && pl && <WherePlace p={p} onMove={() => setSheet("move")} />
+    );
+  const affectsCard = alive && (
+    <AffectsCard type="plant" id={p.id} locationId={pl?.location_id} canAdd={false} canEdit />
+  );
   const placeLink = !pl ? null : pl.type === "vessel" ? `/vessels/${pl.vessel_id}` : `/systems/${pl.system_id}`;
 
   return (
@@ -189,7 +211,8 @@ function PlantPage({ p, species }: { p: PlantView; species?: SpeciesView }) {
                   <CareTiles scope={careScope} />
                 </section>
               )}
-              {pl?.type === "site" && <WhereItSits p={p} systemId={pl.system_id} />}
+              {whereBlock}
+              {affectsCard}
               {pl?.type === "site" && species && <PlantReadings p={p} species={species} systemId={pl.system_id} />}
               {hasHarvests && (
                 <HarvestCard
@@ -273,7 +296,8 @@ function PlantPage({ p, species }: { p: PlantView; species?: SpeciesView }) {
           </div>
 
           {moneyCard}
-          {pl?.type === "site" && <WhereItSits p={p} systemId={pl.system_id} />}
+          {whereBlock}
+          {affectsCard}
           {pl?.type === "site" && species && <PlantReadings p={p} species={species} systemId={pl.system_id} />}
           {hasHarvests && <HarvestCard data={harvests.data!} endedAt={p.ended_at} plantId={p.id} species={p.species} />}
           {species && <CareTargets p={p} species={species} open={() => setSheet("targets")} />}

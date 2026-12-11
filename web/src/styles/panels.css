@@ -270,18 +270,42 @@
   border-color: color-mix(in srgb, var(--muted) 45%, transparent);
 }
 
-.vessel-panels {
+/* Propagate › Vessels: one column of groups, each a room (and area) label over its panels. */
+.vessel-groups {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 16px;
+  gap: 22px;
 }
-.vessel-panels .group-panel {
+.vessel-group {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+.vessel-group-h {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: var(--fs-xs);
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.vessel-group-h > svg {
+  color: var(--accent);
+}
+.vessel-group .group-panel {
   padding: 14px;
 }
-.vessel-panels .panel-body {
+.vessel-group .panel-body {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 10px;
+}
+/* A vessel with no batch has an empty body: it must not add a grid gap under the head. */
+.vessel-group .panel-body:empty {
+  display: none;
 }
 .vessel-head {
   display: flex;
@@ -353,31 +377,13 @@
   border-radius: var(--r-xs);
   background: var(--accent);
 }
-.young-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-  padding: 2px;
-}
-.young-tile {
-  display: inline-grid;
-  place-items: center;
-  min-width: 44px;
-  min-height: 44px;
-}
-.young-tile .plant-icon {
-  width: 34px;
-  height: 34px;
-  border-radius: var(--r-md);
-}
 @media (hover: hover) {
   .batch-card:hover {
     background: var(--hover);
   }
 }
 @media (min-width: 900px) {
-  .vessel-panels .group-panel {
+  .vessel-group .group-panel {
     padding: 18px 20px;
   }
 }
@@ -828,7 +834,4 @@
 }
 .wish-saving {
   text-align: center;
-}
-.vessel-archived {
-  opacity: 0.6;
 }

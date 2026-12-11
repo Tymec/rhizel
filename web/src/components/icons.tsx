@@ -70,6 +70,12 @@ const UI = {
   clip: '<path d="M20 11.5l-7.8 7.8a5 5 0 0 1-7.1-7.1l8.5-8.5a3.3 3.3 0 0 1 4.7 4.7l-8.5 8.5a1.7 1.7 0 0 1-2.4-2.4l7.8-7.8"/>',
   sidebar: '<rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M9.5 4.5v15"/>',
   info: '<circle cx="12" cy="12" r="8.5"/><path d="M12 11.5v4.5"/><path d="M12 8h.01"/>',
+  area_shelf: '<path d="M5 3v18M19 3v18M5 9h14M5 16h14"/>',
+  area_table: '<path d="M3 8h18M6 8v12M18 8v12"/>',
+  area_windowsill: '<rect x="6" y="3" width="12" height="13" rx="1.5"/><path d="M12 3v13M6 9.5h12M3 20h18"/>',
+  area_floor: '<path d="M3 20h18M8 11h8l-1 9H9z"/>',
+  area_other: '<rect x="4" y="4" width="16" height="16" rx="4" stroke-dasharray="3 3.2"/>',
+  area_none: '<circle cx="12" cy="12" r="8" stroke-dasharray="2.5 3.5"/>',
 } as const;
 export type IconName = keyof typeof UI;
 

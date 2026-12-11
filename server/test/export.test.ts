@@ -24,6 +24,7 @@ describe("export", () => {
     const body = res.json();
     expect(body).toMatchObject({ app: "rhizel", version: expect.any(String), exported_at: expect.any(String) });
     expect(Object.keys(body.tables)).toEqual(Object.keys(EXPORT_TABLES));
+    expect(Object.keys(body.tables)).toEqual(expect.arrayContaining(["areas", "light_beside"]));
     expect(body.tables.plants[0]).toMatchObject({ id: plantId, name: "Habanero", species_id: "capsicum-annuum" });
     expect(body.tables.rooms).toHaveLength(1);
   });
@@ -159,6 +160,12 @@ describe("export", () => {
     const [head, row] = res.body.replace("﻿", "").split("\r\n");
     expect(head!.split(",")).toContain("name");
     expect(row).toContain("Habanero");
+    expect((await api("GET", "/api/export/areas.csv")).body.split("\n")[0]).toContain(
+      "id,location_id,name,kind,sort,created_at",
+    );
+    expect((await api("GET", "/api/export/light_beside.csv")).body.split("\n")[0]).toContain(
+      "equipment_id,target_type,target_id",
+    );
     expect((await api("GET", "/api/export/nope.csv")).statusCode).toBe(404);
     expect((await api("GET", "/api/export/settings.csv")).body).not.toContain("tok-secret");
   });

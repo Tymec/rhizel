@@ -25,7 +25,9 @@ import type { Db, Executor, Tx } from "../db/client.js";
 import { commissioning, location, rack, reservoir, site, system, systemLog } from "../db/schema.js";
 import { ConflictError, invalid, NotFoundError } from "../errors.js";
 import { pruneServesOf } from "../gear/equipment.js";
+import { reachChanged } from "../gear/reach.js";
 import { usesData, writeUses } from "../gear/uses.js";
+import { areaNames, areaWords, assertAreaIn, lockTargetArea } from "./areas.js";
 import { OCCUPANCY_MESSAGES, occupiedSites, systemPlantCount } from "./occupancy.js";
 
 type SystemRow = typeof system.$inferSelect;
@@ -107,7 +109,11 @@ export async function toViews(db: Executor, rows: SystemRow[]): Promise<SystemVi
   if (rows.length === 0) return [];
   const ids = rows.map((r) => r.id);
 
-  const [reservoirs, sites, tests] = await Promise.all([
+  const [names, reservoirs, sites, tests] = await Promise.all([
+    areaNames(
+      db,
+      rows.map((r) => r.areaId),
+    ),
     db.select().from(reservoir).where(inArray(reservoir.systemId, ids)),
     db.select().from(site).where(inArray(site.systemId, ids)).orderBy(asc(site.createdAt), asc(site.siteKey)),
     db
@@ -134,6 +140,8 @@ export async function toViews(db: Executor, rows: SystemRow[]): Promise<SystemVi
       id: row.id,
       location_id: row.locationId,
       rack_id: row.rackId,
+      area_id: row.areaId,
+      area_name: row.areaId ? (names.get(row.areaId) ?? null) : null,
       type: row.type as SystemType,
       name: row.name,
       status: row.status as SystemStatus,
@@ -165,6 +173,7 @@ export async function getSystemView(db: Executor, id: string): Promise<SystemVie
 export type CreateSystem = {
   location_id: string;
   rack_id?: string | null;
+  area_id?: string | null;
   type: SystemType;
   name: string;
   container?: Container;
@@ -178,12 +187,15 @@ export async function createSystem(db: Db, input: CreateSystem): Promise<SystemV
   assertFits(input.container, input.layout);
 
   return db.transaction(async (tx) => {
+    const inArea = input.area_id ? await lockTargetArea(tx, input.area_id) : null;
     await assertPlacement(tx, input.location_id, input.rack_id);
+    assertAreaIn(inArea, input.location_id);
     const [row] = await tx
       .insert(system)
       .values({
         locationId: input.location_id,
         rackId: input.rack_id ?? null,
+        areaId: inArea?.id ?? null,
         type: input.type,
         name: input.name,
         status: initialStatus(waterRisk(input.type, input.container)),
@@ -214,8 +226,15 @@ export async function createSystem(db: Db, input: CreateSystem): Promise<SystemV
       action: "system.create",
       target: { type: "system", id: row!.id, label: row!.name },
       placeId: row!.locationId,
-      data: { type: input.type, rack_id: row!.rackId, status: row!.status, ...usesData(uses) },
+      data: {
+        type: input.type,
+        rack_id: row!.rackId,
+        ...(row!.areaId && { area_id: row!.areaId }),
+        status: row!.status,
+        ...usesData(uses),
+      },
     });
+    if (row!.areaId) await reachChanged(tx, { systems: [row!.id] });
     return getSystemView(tx, row!.id);
   });
 }
@@ -225,6 +244,7 @@ export type PatchSystem = {
   notes?: string | null;
   rack_id?: string | null;
   location_id?: string;
+  area_id?: string | null;
   container?: Container;
   water_risk_override?: WaterRisk | null;
   is_test?: boolean;
@@ -242,12 +262,16 @@ async function hasSimulatedNode(tx: Executor, systemId: string): Promise<boolean
 
 export async function patchSystem(db: Db, id: string, patch: PatchSystem): Promise<SystemView> {
   return db.transaction(async (tx) => {
+    const inArea = patch.area_id ? await lockTargetArea(tx, patch.area_id) : null;
     const row = await lockSystem(tx, id);
     const type = row.type as SystemType;
 
     const locationId = patch.location_id ?? row.locationId;
     const rackId = patch.rack_id !== undefined ? patch.rack_id : row.rackId;
     if (patch.location_id !== undefined || patch.rack_id !== undefined) await assertPlacement(tx, locationId, rackId);
+    // A new room clears the area unless one in that room is given.
+    const areaId = patch.area_id !== undefined ? patch.area_id : locationId !== row.locationId ? null : row.areaId;
+    assertAreaIn(inArea, locationId);
 
     const oldContainer = (row.container as Container | null) ?? null;
     const container = patch.container ?? oldContainer;
@@ -271,9 +295,11 @@ export async function patchSystem(db: Db, id: string, patch: PatchSystem): Promi
       throw new ConflictError("Detach the simulated node first");
     await tx
       .update(system)
-      .set({ name, notes, locationId, rackId, container, waterRiskOverride: override, isTest })
+      // Room and area in one statement: the composite key would refuse them one at a time.
+      .set({ name, notes, locationId, rackId, areaId, container, waterRiskOverride: override, isTest })
       .where(eq(system.id, id));
     if (locationId !== row.locationId) await pruneServesOf(tx, "system", [id], locationId);
+    if (areaId !== row.areaId) await reachChanged(tx, { systems: [id], areas: [row.areaId] });
 
     if (containerChanged) {
       // v1 systems have at most one container, so the reservoir follows it.
@@ -303,6 +329,7 @@ export async function patchSystem(db: Db, id: string, patch: PatchSystem): Promi
         notes: row.notes,
         location_id: row.locationId,
         rack_id: row.rackId,
+        area_id: row.areaId,
         container: oldContainer,
         water_risk_override: oldOverride,
         status: row.status,
@@ -313,19 +340,20 @@ export async function patchSystem(db: Db, id: string, patch: PatchSystem): Promi
         notes,
         location_id: locationId,
         rack_id: rackId,
+        area_id: areaId,
         container,
         water_risk_override: override,
         status,
         is_test: isTest,
       },
-      ["name", "notes", "location_id", "rack_id", "container", "water_risk_override", "status", "is_test"],
+      ["name", "notes", "location_id", "rack_id", "area_id", "container", "water_risk_override", "status", "is_test"],
     );
     if (diff)
       await record(tx, {
         action: "system.update",
         target: { type: "system", id, label: name },
         placeId: locationId,
-        data: { changes: diff },
+        data: { changes: diff, ...(diff.area_id && { areas: await areaWords(tx, row.areaId, areaId) }) },
       });
     return getSystemView(tx, id);
   });
@@ -453,6 +481,8 @@ export async function retireSystem(db: Db, id: string): Promise<SystemView> {
       throw new ConflictError(OCCUPANCY_MESSAGES.systemHasPlants);
     if (row.status !== "retired") {
       await setStatus(tx, row, "retired", { retiredAt: new Date() });
+      // It keeps its area, but drops out of what lights on that area reach.
+      await reachChanged(tx, { systems: [id] });
       await record(tx, {
         action: "system.retire",
         target: { type: "system", id, label: row.name },

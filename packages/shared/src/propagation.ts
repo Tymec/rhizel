@@ -18,6 +18,8 @@ export const VesselInputSchema = z.object({
   name,
   kind: z.enum(VESSEL_KINDS),
   medium: z.enum(VESSEL_MEDIA),
+  /** An area of the same room, or none. On a patch, a new room without one clears it. */
+  area_id: z.uuid().nullable().optional(),
 });
 export type VesselInput = z.infer<typeof VesselInputSchema>;
 export const VesselPatchSchema = VesselInputSchema.partial().extend({ status: z.enum(VESSEL_STATUSES).optional() });
@@ -89,6 +91,8 @@ export type GraduateInput = z.infer<typeof GraduateSchema>;
 export type VesselView = {
   id: string;
   location_id: string;
+  area_id: string | null;
+  area_name: string | null;
   name: string;
   kind: VesselKind;
   medium: VesselMedium;

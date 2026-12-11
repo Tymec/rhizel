@@ -1,0 +1,366 @@
+/* Areas: shelves, windowsills and the other named spots of a room. */
+.area-kind {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+  display: grid;
+  gap: 6px;
+}
+.area-kind > legend {
+  padding: 0;
+  margin-bottom: 6px;
+  font-weight: 700;
+  font-size: var(--fs-sm);
+  color: var(--muted);
+}
+/* Three tiles, then two that share the second row evenly (no hole); all five in one row from 520 px. */
+.area-kind-tiles {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 8px;
+}
+.area-kind-tile {
+  grid-column: span 2;
+}
+.area-kind-tile:nth-child(n + 4) {
+  grid-column: span 3;
+}
+@media (min-width: 520px) {
+  .area-kind-tiles {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+  .area-kind-tile,
+  .area-kind-tile:nth-child(n + 4) {
+    grid-column: auto;
+  }
+}
+.area-kind-tile {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 4px;
+  min-height: 56px;
+  padding: 8px 4px;
+  border: 1px solid var(--edge);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  color: var(--muted);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  cursor: pointer;
+}
+.area-kind-tile > input {
+  position: absolute;
+  opacity: 0;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  margin: 0;
+  cursor: pointer;
+}
+.area-kind-tile:has(> input:checked) {
+  background: var(--soft);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.area-kind-tile:has(> input:focus-visible) {
+  box-shadow: var(--focus-ring);
+}
+.area-delete-wrap {
+  padding-top: 4px;
+}
+.area-delete-ask > p {
+  margin: 0;
+}
+/* Cancel and Delete side by side, the way a sheet's footer pairs them. */
+.area-delete-buttons {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 4px;
+}
+.area-delete-wrap > .button-danger {
+  width: auto;
+  min-height: 40px;
+  padding: 0 16px;
+  font-size: var(--fs-md);
+  border-radius: var(--r-md);
+}
+@media (pointer: coarse) {
+  .area-delete-wrap > .button-danger {
+    min-height: var(--tap);
+  }
+}
+
+/* An empty room: one next step. */
+.room-empty {
+  padding: 28px 16px;
+}
+.room-empty > p {
+  margin: 0;
+  max-width: 36ch;
+}
+.room-empty .button-main {
+  width: auto;
+  margin-top: 8px;
+  padding: 0 22px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.room-empty .button-main svg {
+  color: inherit;
+}
+
+/* An area on the room page: kind icon, name and how many things stand there. The room's Equipment heading uses it
+   too, for its name and total. */
+.area-h {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  color: var(--accent);
+}
+.area-h > svg {
+  flex: none;
+  align-self: center;
+}
+.area-h > h2 {
+  min-width: 0;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+/* A long name wraps; its count stays whole on the first line. */
+.area-h > .muted {
+  flex: none;
+  white-space: nowrap;
+}
+.area-h-quiet {
+  color: var(--muted);
+}
+.area-h-quiet > h2 {
+  color: var(--muted);
+}
+/* A fixed name with a count that can grow (Equipment's total): where the row is too narrow the count drops under the
+   name, so neither the name nor the action beside it breaks. */
+.area-h-wrap {
+  flex-wrap: wrap;
+  row-gap: 0;
+}
+.area-h-wrap + .link-button {
+  flex: none;
+  white-space: nowrap;
+}
+/* A link to an area lands its heading under the sticky top bar (56 px on a phone), not behind it. */
+.area-group {
+  scroll-margin-top: 68px;
+}
+/* An area's name as a link inside a page's sub-line. Touch: a 44 px target that leaves the line as it is. */
+.area-link {
+  position: relative;
+}
+@media (pointer: coarse) {
+  .area-link::after {
+    content: "";
+    position: absolute;
+    inset: -13px -8px;
+  }
+}
+
+/* The phone room page's "About this room": Equipment, Money and Racks, each one folded row. */
+.room-fold-label {
+  margin: 0;
+  font-size: var(--fs-xs);
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.room-fold {
+  background: var(--surface);
+  border: 1px solid var(--edge);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+.room-fold > summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 48px;
+  padding: 10px 14px;
+  font-size: var(--fs-md);
+  font-weight: 700;
+  cursor: pointer;
+}
+.room-fold > summary::-webkit-details-marker {
+  display: none;
+}
+.room-fold-end {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-weight: 500;
+}
+.room-fold-end > svg {
+  transition: transform 160ms var(--ease);
+}
+.room-fold[open] .room-fold-end > svg {
+  transform: rotate(180deg);
+}
+.room-fold-body {
+  border-top: 1px solid var(--line);
+}
+.room-fold-list > .room-fold-label {
+  padding: 12px 14px 4px;
+}
+.room-fold-foot {
+  padding: 4px 14px 10px;
+  box-shadow: inset 0 1px 0 var(--line);
+}
+.room-fold-list > .kit-row + .room-fold-foot {
+  margin-top: 0;
+}
+.money-bare {
+  display: grid;
+  gap: 12px;
+  padding: 14px;
+}
+.money-bare-link {
+  justify-self: start;
+  font-weight: 700;
+  font-size: var(--fs-md);
+  color: var(--accent);
+  text-decoration: none;
+}
+/* Touch: a full 44 px target that keeps the fold's spacing. */
+@media (pointer: coarse) {
+  .money-bare-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--tap);
+    margin: -12px 0;
+  }
+}
+
+/* Select mode: a row you tick, and the bar with the count above the bottom nav (sticky at the foot on wide). */
+.select-row {
+  cursor: pointer;
+}
+.select-row > input[type="checkbox"] {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  min-height: 0;
+  margin: 0;
+  accent-color: var(--accent);
+}
+.select-bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: calc(var(--nav-h) + env(safe-area-inset-bottom));
+  z-index: 9;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-height: 56px;
+  padding: 8px 16px;
+  background: var(--surface);
+  border-top: 1px solid var(--edge);
+}
+.select-bar-count {
+  flex: 1;
+}
+.select-bar .button-soft,
+.select-bar .button-main {
+  width: auto;
+  min-height: var(--tap);
+  padding: 0 18px;
+}
+.select-bar-note {
+  flex-basis: 100%;
+  margin: 0;
+}
+/* Room for the bar under the last row (the phone's bar floats over the page). */
+.room-selecting {
+  padding-bottom: calc(1rem + 72px);
+}
+/* A fieldset that looks like a Card (it keeps the card's border): its legend names the group for screen readers. */
+.move-group {
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+.move-option {
+  cursor: pointer;
+}
+.move-option > input[type="radio"] {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  min-height: 0;
+  margin: 0;
+  accent-color: var(--accent);
+}
+.move-option > svg {
+  flex: none;
+  color: var(--muted);
+}
+@media (min-width: 900px) {
+  .select-bar {
+    position: sticky;
+    left: auto;
+    right: auto;
+    bottom: 0;
+    margin: 0 -1rem -1rem;
+    padding-bottom: 8px;
+  }
+  .room-selecting {
+    padding-bottom: 1rem;
+  }
+}
+
+/* Room and Area side by side on wide screens, stacked on the phone; Area alone leaves Room full width. */
+.area-row {
+  display: grid;
+  gap: 14px;
+}
+@media (min-width: 640px) {
+  .area-row:has(> .field + .field) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+}
+/* Only holds a portalled sheet: no box of its own. */
+.area-nested {
+  display: contents;
+}
+
+/* A label inside a card that groups its rows: "Seed batches", "Plants" (style guide 3.3). */
+.card-group-label {
+  margin: 0;
+  padding: 10px 14px 4px;
+  font-size: var(--fs-xs);
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.card-group-label:not(:first-child) {
+  border-top: 1px solid var(--edge);
+  margin-top: 4px;
+  padding-top: 12px;
+}
+
+/* Propagate: archived vessels folded into one card-framed row at the end of the list. */
+.vessel-archived-fold {
+  margin-top: 2px;
+}

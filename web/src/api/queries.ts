@@ -14,7 +14,7 @@ import type {
   SystemView,
   VesselView,
 } from "@rhizel/shared";
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { clearPersistedCache } from "../offline/persist";
 import { resumeAfterLogin } from "../offline/sender";
@@ -102,6 +102,17 @@ export function useCreateLocation() {
   });
 }
 
+export function usePatchLocation(id: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { name: string }) => apiFetch<Location>(`/api/locations/${id}`, { method: "PATCH", json: body }),
+    onSuccess: (room) => {
+      qc.setQueryData(keys.location(id), room);
+      void qc.invalidateQueries({ queryKey: keys.locations });
+    },
+  });
+}
+
 export function useDeleteLocation() {
   const qc = useQueryClient();
   return useMutation({
@@ -147,6 +158,7 @@ function useSystemMutation<A>(fn: (arg: A) => Promise<SystemView>, { uses = fals
     onSuccess: (view) => {
       qc.setQueryData(keys.system(view.id), view);
       void qc.invalidateQueries({ queryKey: ["systems", "list"] });
+      for (const k of ["areas", "equipment", "affects"]) void qc.invalidateQueries({ queryKey: [k] });
       void qc.invalidateQueries({ queryKey: ["gallery"] }); // a rename shows under its photos
       if (uses) invalidateUses(qc);
     },
@@ -185,8 +197,12 @@ export function useVessels(q: { location_id?: string; include_archived?: string 
   return useQuery({
     queryKey: keys.vessels(q),
     queryFn: () => apiFetch<VesselView[]>(`/api/vessels${qs(q)}`),
-    // Toggling "Show archived" swaps the key: keep the list on screen so the page doesn't collapse and jump.
-    placeholderData: keepPreviousData,
+    // Archived ones included keeps the list on screen so the page doesn't collapse and jump. Another room never does:
+    // its vessels would show (and be pickable) under the new room until the fetch lands.
+    placeholderData: (prev, prevQuery) =>
+      (prevQuery?.queryKey[2] as { location_id?: string } | undefined)?.location_id === q.location_id
+        ? prev
+        : undefined,
   });
 }
 
@@ -198,7 +214,8 @@ export function invalidateUses(qc: ReturnType<typeof useQueryClient>) {
 /** After anything that moves plants: lists of plants, vessels (counts) and systems change, and where the money lands. */
 export function invalidatePlaces(qc: ReturnType<typeof useQueryClient>) {
   // The Gallery shows each photo under its owner's name, and a plant put back in its batch takes its photos along.
-  for (const k of ["plants", "vessels", "systems", "costs", "gallery"]) void qc.invalidateQueries({ queryKey: [k] });
+  for (const k of ["plants", "vessels", "systems", "costs", "areas", "equipment", "affects", "gallery"])
+    void qc.invalidateQueries({ queryKey: [k] });
 }
 
 export function useCreatePlant() {
