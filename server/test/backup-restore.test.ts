@@ -95,7 +95,9 @@ async function seedEverything() {
     every_days: 3,
     text: "Check tubing",
   });
-  await addPhoto(src, mother.id, "mother");
+  const moved = await addPhoto(src, mother.id, "mother");
+  // A photo moved back to its batch by undo graduation keeps the plant's name.
+  await src.db.execute(sql`UPDATE photo SET moved_from = 'Pepper 1' WHERE id = ${moved.id}`);
   await src.db.execute(sql`
     INSERT INTO species SELECT (jsonb_populate_record(NULL::species,
       to_jsonb(s) || '{"id":"my-pepper","source":"user"}'::jsonb)).* FROM species s WHERE id = 'capsicum-annuum'`);
@@ -397,6 +399,7 @@ describe("restore", () => {
       sql`SELECT data->'harvest' AS harvest FROM species WHERE id = 'my-pepper'`,
     )) as unknown as { harvest: unknown }[];
     expect(pepper?.harvest).toBe(false);
+    expect(got.photos!.filter((r) => r.moved_from === "Pepper 1")).toHaveLength(1);
     expect(await photoFiles(dst.photoDir)).toEqual(await photoFiles(src.photoDir));
     for (const f of await photoFiles(src.photoDir))
       expect(await readFile(join(dst.photoDir, f))).toEqual(await readFile(join(src.photoDir, f)));

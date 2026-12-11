@@ -48,6 +48,10 @@ describe("search", () => {
     expect(searchAll("hist", data([plant()])).pages).toEqual([expect.objectContaining({ to: "/activity" })]);
   });
 
+  it("finds the Gallery page by its words", () => {
+    expect(searchAll("pho", data([plant()])).pages).toEqual([expect.objectContaining({ to: "/gallery" })]);
+  });
+
   it("blank query finds nothing", () => {
     expect(searchAll("  ", data([plant()]))).toEqual({ plants: [], places: [], pages: [] });
   });

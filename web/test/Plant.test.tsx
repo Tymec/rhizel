@@ -5,7 +5,7 @@ import { shortDay } from "../src/components/care/careWords";
 import { History } from "../src/pages/History";
 import { Plant } from "../src/pages/Plant";
 import { strings } from "../src/strings";
-import { plant, ROOM, SYS_ID, species, system, VESSEL_ID, vessel } from "./fixtures";
+import { photoEvent, plant, ROOM, SYS_ID, species, system, VESSEL_ID, vessel } from "./fixtures";
 import { setMedia, setWide } from "./media";
 import { httpError, mockApi, renderAt } from "./render";
 
@@ -600,5 +600,34 @@ describe("Plant money card", () => {
     await waitFor(() => expect(calls.some((c) => c.path === "/api/costs/scope")).toBe(true));
     await new Promise((r) => setTimeout(r, 30));
     expect(document.querySelector("[data-money]")).toBeNull();
+  });
+});
+
+describe("Plant photo strip", () => {
+  afterEach(() => setWide(false));
+  const photoEvents = (n: number) => Array.from({ length: n }, (_, i) => photoEvent(i + 1));
+
+  it.each([false, true])("shows its photos as a strip, with no Photo link in it (wide: %s)", async (wide) => {
+    setWide(wide);
+    api({ [`GET /api/plants/${pid}/timeline`]: [...photoEvents(2), journal(1)] });
+    renderAt(<Plant />, { path: "/plants/:id", url: `/plants/${pid}` });
+    const section = await screen.findByRole("region", { name: "Photos" });
+    expect(within(section).getAllByRole("button", { name: /^Shot \d$/ })).toHaveLength(2);
+    expect(within(section).queryByRole("button", { name: "Photo" })).toBeNull();
+    expect(within(section).queryByRole("link")).toBeNull();
+  });
+
+  it("has no Photos heading without photos", async () => {
+    api();
+    renderAt(<Plant />, { path: "/plants/:id", url: `/plants/${pid}` });
+    await screen.findByRole("region", { name: strings.plant.history });
+    expect(screen.queryByRole("region", { name: "Photos" })).toBeNull();
+  });
+
+  it("links See all to the Gallery for its photos", async () => {
+    api({ [`GET /api/plants/${pid}/timeline`]: photoEvents(9) });
+    renderAt(<Plant />, { path: "/plants/:id", url: `/plants/${pid}` });
+    const section = await screen.findByRole("region", { name: "Photos" });
+    expect(within(section).getByRole("link", { name: "See all 9" })).toHaveAttribute("href", `/gallery?plant=${pid}`);
   });
 });

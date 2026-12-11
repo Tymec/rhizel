@@ -56,6 +56,15 @@ describe("search dialog", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
+  it("lists the Gallery among the quick pages before anything is typed", async () => {
+    setWide(true);
+    const user = userEvent.setup();
+    renderShell();
+    await screen.findByText("home");
+    await user.keyboard("{Control>}k{/Control}");
+    expect(await screen.findByRole("option", { name: /Gallery/ })).toBeInTheDocument();
+  });
+
   it("no shortcut on the phone", async () => {
     setWide(false);
     const user = userEvent.setup();

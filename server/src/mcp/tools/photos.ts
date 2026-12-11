@@ -1,11 +1,14 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import type { PhotoOwnerType } from "@rhizel/shared";
+import { GALLERY_KINDS, type PhotoOwnerType } from "@rhizel/shared";
 import { z } from "zod";
 import { currentActor } from "../../activity/context.js";
 import { invalid } from "../../errors.js";
+import { listGallery } from "../../photos/gallery.js";
 import { ownerExists } from "../../photos/service.js";
 import type { McpDeps } from "../server.js";
 import { run } from "./result.js";
+
+const READ = { readOnlyHint: true, openWorldHint: false } as const;
 
 /** Single-quoted for a POSIX shell: a `'` inside becomes `'\''`. */
 export const shellQuote = (s: string) => `'${s.replaceAll("'", `'\\''`)}'`;
@@ -16,7 +19,7 @@ const curlFile = (path: string) => `file=@"${path.replace(/[\\"]/g, "\\$&")}"`;
 /** An absolute POSIX path (the command is for sh, bash or zsh); `~` isn't expanded inside quotes. */
 const ABSOLUTE = /^\//;
 
-/** Adding photos (design: assistant photos). Changing and deleting them stays in the app. */
+/** Adding and listing photos. Changing and deleting them stays in the app. */
 export function registerPhotoTools(server: McpServer, { db, config, photoTickets }: McpDeps): void {
   server.registerTool(
     "add_photo",
@@ -66,6 +69,49 @@ export function registerPhotoTools(server: McpServer, { db, config, photoTickets
           command: `curl -sS --fail-with-body -F ${shellQuote(curlFile(path))} ${shellQuote(url)}`,
           expires_at: expiresAt.toISOString(),
           owner: { type: owner_type, id: owner_id },
+        };
+      }),
+  );
+
+  server.registerTool(
+    "list_photos",
+    {
+      title: "List photos",
+      description:
+        "Photos newest first, at most one filter: a kind, or one plant, seed batch, system or vessel (a plant's photos include its notes' and health issues' photos). Each has its caption, when it was taken, what it belongs to, and moved_from. Page with before = the answer's next. Only lists: adding is add_photo; captions and deleting stay in the app.",
+      inputSchema: {
+        plant_id: z.uuid().optional(),
+        batch_id: z.uuid().optional(),
+        system_id: z.uuid().optional(),
+        vessel_id: z.uuid().optional(),
+        kind: z.enum(GALLERY_KINDS).optional().describe("All photos of one kind of thing"),
+        before: z.string().max(200).optional().describe("The previous answer's next, for the following page"),
+        limit: z.number().int().min(1).max(100).default(30),
+      },
+      annotations: READ,
+    },
+    ({ plant_id, batch_id, system_id, vessel_id, kind, before, limit }) =>
+      run(async () => {
+        const page = await listGallery(db, config, {
+          ...(kind ? { kind } : {}),
+          ...(plant_id ? { plant: plant_id } : {}),
+          ...(batch_id ? { batch: batch_id } : {}),
+          ...(system_id ? { system: system_id } : {}),
+          ...(vessel_id ? { vessel: vessel_id } : {}),
+          ...(before ? { before } : {}),
+          limit,
+        });
+        // No URLs: they need the app's login.
+        return {
+          photos: page.photos.map((p) => ({
+            id: p.id,
+            taken_at: p.taken_at,
+            caption: p.caption,
+            moved_from: p.moved_from,
+            owner: p.owner,
+          })),
+          total: page.total,
+          next: page.next,
         };
       }),
   );

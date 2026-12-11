@@ -498,11 +498,14 @@ export const photo = pgTable(
     width: integer("width"),
     height: integer("height"),
     caption: text("caption"),
+    /** The plant's name when undo graduation moved this photo to its batch (from 0026 on). */
+    movedFrom: text("moved_from"),
     createdAt: createdAt(),
   },
   (t) => [
     check("photo_owner_type_check", oneOf(t.ownerType, PHOTO_OWNER_TYPES)),
     index("photo_owner_idx").on(t.ownerType, t.ownerId, t.takenAt),
+    index("photo_taken_idx").on(t.takenAt, t.id),
   ],
 );
 

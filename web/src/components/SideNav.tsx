@@ -97,6 +97,10 @@ export function SideNav() {
         <Icon name="history" size={20} />
         <span className="side-nav-label">{strings.activity.title}</span>
       </NavLink>
+      <NavLink to="/gallery" className="side-nav-item" title={collapsed ? strings.gallery.title : undefined}>
+        <Icon name="photo" size={20} />
+        <span className="side-nav-label">{strings.gallery.title}</span>
+      </NavLink>
       <div className="side-nav-footer">
         {about ? (
           <Link to="/settings/changelog" className="side-nav-version" title={collapsed ? versionText : undefined}>

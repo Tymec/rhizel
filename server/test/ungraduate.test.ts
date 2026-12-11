@@ -79,6 +79,7 @@ describe("undo graduation (app)", () => {
     const [id, other] = plants as [string, string];
     expect(await ok("GET", `/api/seed-batches/${batch}`)).toMatchObject({ graduated: 2, remaining: 3 });
     const own = await addPhoto("plant", id);
+    const already = await addPhoto("batch", batch);
     const note = await ok("POST", `/api/plants/${id}/journal`, { text: "First true leaves" }, 201);
     const notePhoto = await addPhoto("journal", note.id);
     const captioned = await addPhoto("journal", note.id, "Kept caption");
@@ -96,13 +97,25 @@ describe("undo graduation (app)", () => {
     expect(await t.db.select().from(plantStage).where(eq(plantStage.plantId, id))).toEqual([]);
     expect(await t.db.select().from(placement).where(eq(placement.plantId, id))).toEqual([]);
     expect(await t.db.select().from(journalEntry).where(eq(journalEntry.plantId, id))).toEqual([]);
-    expect(await photoOf(own)).toMatchObject({ ownerType: "batch", ownerId: batch, caption: null });
+    expect(await photoOf(own)).toMatchObject({
+      ownerType: "batch",
+      ownerId: batch,
+      caption: null,
+      movedFrom: "Pepper 1",
+    });
     expect(await photoOf(notePhoto)).toMatchObject({
       ownerType: "batch",
       ownerId: batch,
       caption: "First true leaves",
+      movedFrom: "Pepper 1",
     });
-    expect(await photoOf(captioned)).toMatchObject({ ownerType: "batch", caption: "Kept caption" });
+    expect(await photoOf(captioned)).toMatchObject({
+      ownerType: "batch",
+      caption: "Kept caption",
+      movedFrom: "Pepper 1",
+    });
+    // A photo that was already the batch's keeps no origin.
+    expect(await photoOf(already)).toMatchObject({ ownerType: "batch", movedFrom: null });
     expect(await photoOf(gonePhoto)).toBeUndefined();
     // The other graduate is untouched.
     expect(await t.db.select().from(plant).where(eq(plant.id, other))).toHaveLength(1);

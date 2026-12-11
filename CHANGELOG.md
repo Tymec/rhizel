@@ -7,6 +7,7 @@
 - Ending a plant now resolves its open health issues, so they stop counting. Issues left open on plants ended earlier are resolved too.
 - Developer mode: removing a simulated node no longer leaves its last few readings behind, and a simulated node taken offline until reset no longer keeps the server busy.
 - Watering or turning a plant that is alone in its pot, logged from the API or an assistant, now resets the pot's reminder, like the pot tile in the app does.
+- Seed batches show their photos. Every photo strip (plants, seed batches, systems, vessels) opens a photo to change its caption or delete it, and See all opens the new Gallery: every photo by month, with one filter. On a phone, opening a photo no longer brings up the keyboard.
 
 ## 0.5.0 — 2026-12-04
 

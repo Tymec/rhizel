@@ -46,8 +46,11 @@ describe("Shell layout", () => {
     renderAt(<Shell />, { path: "/", url: "/" });
     const nav = await screen.findByRole("navigation", { name: "Main" });
     expect(nav).toHaveTextContent(strings.appName);
-    // The eight destinations (Costs, Alerts and Safety are wide-only) plus Activity at the bottom.
-    expect(within(nav).getAllByRole("link")).toHaveLength(9);
+    // The eight destinations (Costs, Alerts and Safety are wide-only) plus Activity and Gallery at the bottom.
+    const links = within(nav).getAllByRole("link");
+    expect(links).toHaveLength(10);
+    expect(links.map((l) => l.textContent).slice(-2)).toEqual([strings.activity.title, strings.gallery.title]);
+    expect(within(nav).getByRole("link", { name: strings.gallery.title })).toHaveAttribute("href", "/gallery");
   });
 
   it("phone keeps the bottom tab bar", async () => {

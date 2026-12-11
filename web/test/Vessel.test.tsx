@@ -1,9 +1,10 @@
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { Vessel } from "../src/pages/Vessel";
 import { strings } from "../src/strings";
-import { ROOM, species, VESSEL_ID, vessel } from "./fixtures";
+import { photoEvent, ROOM, species, VESSEL_ID, vessel } from "./fixtures";
+import { setWide } from "./media";
 import { mockApi, renderAt } from "./render";
 
 describe("Vessel page", () => {
@@ -103,5 +104,44 @@ describe("Vessel money card", () => {
     renderAt(<Vessel />, { path: "/vessels/:id", url: `/vessels/${VESSEL_ID}` });
     const card = await screen.findByRole("region", { name: strings.costs.money.title });
     expect(card).toHaveTextContent("All of it is on its 1 batch.");
+  });
+});
+
+describe("Vessel photo strip", () => {
+  const api = (events: unknown[]) =>
+    mockApi({
+      [`GET /api/vessels/${VESSEL_ID}`]: vessel(),
+      [`GET /api/vessels/${VESSEL_ID}/timeline`]: events,
+      "GET /api/seed-batches": [],
+      "GET /api/plants": [],
+      "GET /api/species": species,
+      "GET /api/locations": [ROOM],
+    });
+  const mine = (i: number) => photoEvent(i, { type: "vessel", id: VESSEL_ID });
+
+  it.each([false, true])("shows its photos, with no Photo link in the strip (wide: %s)", async (wide) => {
+    setWide(wide);
+    api([mine(1), mine(2)]);
+    renderAt(<Vessel />, { path: "/vessels/:id", url: `/vessels/${VESSEL_ID}` });
+    const section = await screen.findByRole("region", { name: "Photos" });
+    expect(within(section).getAllByRole("button", { name: /^Shot \d$/ })).toHaveLength(2);
+    expect(within(section).queryByRole("button", { name: "Photo" })).toBeNull();
+    setWide(false);
+  });
+
+  it("has no Photos heading without photos", async () => {
+    api([]);
+    renderAt(<Vessel />, { path: "/vessels/:id", url: `/vessels/${VESSEL_ID}` });
+    await screen.findByRole("heading", { name: "Cube tray" });
+    expect(screen.queryByRole("region", { name: "Photos" })).toBeNull();
+  });
+
+  it("links See all to the Gallery for its photos", async () => {
+    api(Array.from({ length: 9 }, (_, i) => mine(i + 1)));
+    renderAt(<Vessel />, { path: "/vessels/:id", url: `/vessels/${VESSEL_ID}` });
+    expect(await screen.findByRole("link", { name: "See all 9" })).toHaveAttribute(
+      "href",
+      `/gallery?vessel=${VESSEL_ID}`,
+    );
   });
 });

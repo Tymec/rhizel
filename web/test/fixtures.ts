@@ -227,3 +227,75 @@ export const harvest = (over: Record<string, unknown> = {}) => ({
   override_minor: null,
   ...over,
 });
+
+export const PHOTO_ID = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee";
+/** A photo as the API returns it (a batch photo by default). */
+export const photo = (over: Record<string, unknown> = {}) => {
+  const id = String(over.id ?? PHOTO_ID);
+  return {
+    id,
+    owner_type: "batch",
+    owner_id: BATCH_ID,
+    taken_at: "2026-12-04T10:00:00.000Z",
+    caption: "First hooks",
+    moved_from: null,
+    width: 800,
+    height: 600,
+    full_url: `/api/photos/${id}/full`,
+    thumb_url: `/api/photos/${id}/thumb`,
+    ...over,
+  };
+};
+/** n photos, a day apart, newest first, ids ...0001 on. */
+export const photos = (n: number, over: Record<string, unknown> = {}) =>
+  Array.from({ length: n }, (_, i) =>
+    photo({
+      id: `eeeeeeee-eeee-4eee-8eee-${String(i + 1).padStart(12, "0")}`,
+      taken_at: new Date(Date.UTC(2026, 11, 10 - i, 10)).toISOString(),
+      caption: `Photo ${i + 1}`,
+      ...over,
+    }),
+  );
+export const galleryPhoto = (over: Record<string, unknown> = {}) => ({
+  ...photo(over),
+  owner: { type: "batch", id: BATCH_ID, name: "Habanada" },
+});
+export const galleryPage = (over: Record<string, unknown> = {}) => ({
+  photos: [galleryPhoto()],
+  total: 1,
+  months: { "2026-12": 1 },
+  next: null,
+  filter_owner: null,
+  ...over,
+});
+export const galleryOwners = (over: Record<string, unknown> = {}) => ({
+  total: 1,
+  kinds: { plant: 0, batch: 1, system: 0, vessel: 0 },
+  owners: [
+    {
+      type: "batch",
+      id: BATCH_ID,
+      name: "Habanada",
+      count: 1,
+      newest_at: "2026-12-04T10:00:00.000Z",
+      thumb_url: `/api/photos/${PHOTO_ID}/thumb`,
+      active: true,
+    },
+  ],
+  ...over,
+});
+
+/** A photo event of a plant's, system's or vessel's timeline, i = 1 the newest. */
+export const photoEvent = (i: number, owner = { type: "plant", id: "pppppppp-pppp-4ppp-8ppp-ppppppppppp1" }) => ({
+  id: `photo:p${i}`,
+  time: new Date(Date.UTC(2026, 11, 10 - i, 10)).toISOString(),
+  kind: "photo",
+  data: {
+    photo_id: `p${i}`,
+    owner_type: owner.type,
+    owner_id: owner.id,
+    caption: `Shot ${i}`,
+    thumb_url: `/api/photos/p${i}/thumb`,
+    full_url: `/api/photos/p${i}/full`,
+  },
+});

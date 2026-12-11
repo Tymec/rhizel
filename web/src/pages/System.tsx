@@ -1,7 +1,7 @@
 import { type SystemView, siteKeys, siteLabel, type TargetMetric } from "@rhizel/shared";
 import { useState } from "react";
 import { useParams } from "react-router";
-import { useSettings, useSystemTargets } from "../api/careQueries";
+import { useScopeTimeline, useSettings, useSystemTargets } from "../api/careQueries";
 import { useSystemNodes } from "../api/nodeQueries";
 import { usePlacePlant } from "../api/plantQueries";
 import {
@@ -20,7 +20,7 @@ import { useSingleFlight } from "../api/singleFlight";
 import { CareTiles } from "../components/care/CareTiles";
 import { ReadingsCard } from "../components/care/ReadingsCard";
 import { RemindersList } from "../components/care/RemindersList";
-import { PhotoStrip, ScopeHistory } from "../components/care/ScopeHistory";
+import { ScopeHistory } from "../components/care/ScopeHistory";
 import { MoneyCard } from "../components/costs/MoneyCard";
 import { SelectField, TextArea, TextField } from "../components/fields";
 import { EquipmentCard } from "../components/gear/EquipmentCard";
@@ -28,6 +28,8 @@ import { Icon } from "../components/icons";
 import { TopBar } from "../components/kit";
 import { LidMap, occupantsBySite } from "../components/LidMap";
 import { SystemNodes } from "../components/nodes/NodeCard";
+import { PhotoStrip } from "../components/photos/PhotoStrip";
+import { photosOfTimeline } from "../components/photos/PhotoViewerSheet";
 import { errorText, loadErrorText, SaveForm } from "../components/SaveForm";
 import { Sheet } from "../components/Sheet";
 import { Skeleton } from "../components/Skeleton";
@@ -61,6 +63,7 @@ export function System() {
   const [chart, setChart] = useState<TargetMetric | null>(null);
   const pick = (m: TargetMetric) => setChart((c) => (wide && c === m ? null : m));
   const room = useLocation(system.data?.location_id ?? "");
+  const timeline = useScopeTimeline({ type: "system", id });
   const coveringProbe =
     safety.data?.probes.find((p) => p.target?.type === "system" && p.target.id === id && p.can_mute) ?? null;
   const coveringNode = coveringProbe
@@ -73,6 +76,15 @@ export function System() {
     return system.error ? <p className="page muted">{loadErrorText(system.error)}</p> : <Skeleton kind="page" />;
   const s = system.data;
   const careScope = { type: "system" as const, id: s.id };
+  const photoStrip = (
+    <PhotoStrip
+      photos={photosOfTimeline(timeline.data)}
+      error={timeline.error}
+      ownerName={s.name}
+      gallery={`system=${s.id}`}
+      add={{ ownerType: "system", ownerId: s.id }}
+    />
+  );
   const retired = s.status === "retired";
   const volume = s.reservoir?.volume_l ?? s.container?.volume_l;
   const riskApplies = !(s.water_risk_override === null && s.water_risk !== "none");
@@ -218,7 +230,7 @@ export function System() {
                   <RemindersList scope={careScope} />
                   <div className="stack">
                     <ScopeHistory scope={{ type: "system", id: s.id, name: s.name }} />
-                    <PhotoStrip scope={{ type: "system", id: s.id, name: s.name }} />
+                    {photoStrip}
                   </div>
                 </div>
               </>
@@ -237,7 +249,7 @@ export function System() {
                 </div>
                 <div className="stack">
                   <ScopeHistory scope={{ type: "system", id: s.id, name: s.name }} />
-                  <PhotoStrip scope={{ type: "system", id: s.id, name: s.name }} />
+                  {photoStrip}
                 </div>
               </div>
             )}
@@ -260,7 +272,7 @@ export function System() {
                 retired={retired}
               />
               <ScopeHistory scope={{ type: "system", id: s.id, name: s.name }} />
-              <PhotoStrip scope={{ type: "system", id: s.id, name: s.name }} />
+              {photoStrip}
             </div>
           </div>
         )
@@ -286,7 +298,7 @@ export function System() {
           />
           {!retired && <RemindersList scope={careScope} />}
           <ScopeHistory scope={{ type: "system", id: s.id, name: s.name }} />
-          <PhotoStrip scope={{ type: "system", id: s.id, name: s.name }} />
+          {photoStrip}
         </>
       )}
 

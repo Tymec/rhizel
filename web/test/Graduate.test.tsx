@@ -10,6 +10,7 @@ import { httpError, mockApi, renderAt } from "./render";
 const base = {
   [`GET /api/seed-batches/${BATCH_ID}`]: batch(),
   [`GET /api/vessels/${VESSEL_ID}`]: vessel(),
+  "GET /api/photos": [],
   "GET /api/species": species,
   "GET /api/locations": [ROOM],
   "GET /api/systems": [system()],

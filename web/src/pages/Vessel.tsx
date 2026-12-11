@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useParams } from "react-router";
+import { useScopeTimeline } from "../api/careQueries";
 import { useScopeMoney } from "../api/costQueries";
 import { useBatches, usePatchVessel, useVessel } from "../api/propagationQueries";
 import { useLocations, usePlants, useSpeciesIcons, useSpeciesList } from "../api/queries";
@@ -15,6 +16,8 @@ import { Icon } from "../components/icons";
 import { Card, Row, TopBar } from "../components/kit";
 import { PhotoSheet } from "../components/PhotoInput";
 import { PlantIcon } from "../components/PlantIcon";
+import { PhotoStrip } from "../components/photos/PhotoStrip";
+import { photosOfTimeline } from "../components/photos/PhotoViewerSheet";
 import { errorText, loadErrorText, SaveForm } from "../components/SaveForm";
 import { Sheet } from "../components/Sheet";
 import { Skeleton } from "../components/Skeleton";
@@ -32,6 +35,7 @@ export function Vessel() {
   const species = useSpeciesList();
   const iconOf = useSpeciesIcons();
   const money = useScopeMoney({ type: "vessel", id });
+  const timeline = useScopeTimeline({ type: "vessel", id });
   const hasMoney = Boolean(money.data && (money.data.lifetime_minor > 0 || money.data.gave_back_minor > 0));
   // The room's name is the equipment sheet's sub line.
   const rooms = useLocations();
@@ -43,6 +47,9 @@ export function Vessel() {
   const v = vessel.data;
   const common = (sid: string) => species.data?.find((s) => s.id === sid)?.names.common ?? sid;
   const active = v.status === "active";
+  const photoStrip = (
+    <PhotoStrip photos={photosOfTimeline(timeline.data)} ownerName={v.name} gallery={`vessel=${v.id}`} hideWhenEmpty />
+  );
 
   const plantsBlock = (plants.data?.length ?? 0) > 0 && (
     <section className="stack-tight" aria-label={strings.propagation.plants}>
@@ -160,6 +167,7 @@ export function Vessel() {
                 retired={!active}
               />
               <ScopeHistory scope={{ type: "vessel", id: v.id, name: v.name }} />
+              {photoStrip}
             </div>
           </div>
         </div>
@@ -188,6 +196,7 @@ export function Vessel() {
           />
           {active && <RemindersList scope={{ type: "vessel", id: v.id }} />}
           <ScopeHistory scope={{ type: "vessel", id: v.id, name: v.name }} />
+          {photoStrip}
           <div className="header-actions">
             <button type="button" className="button-soft" onClick={() => setSheet("edit")}>
               {strings.propagation.edit}

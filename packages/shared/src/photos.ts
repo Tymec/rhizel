@@ -28,8 +28,49 @@ export type Photo = {
   owner_id: string;
   taken_at: string;
   caption: string | null;
+  /** The plant's name when undo graduation moved this photo to its batch; null otherwise. */
+  moved_from: string | null;
   width: number;
   height: number;
   full_url: string;
   thumb_url: string;
 };
+
+// ------------------------------------------------------------------------------------------ gallery
+
+/** What a gallery photo belongs to: notes and health issues count for their plant; receipts and packets stay out. */
+export const GALLERY_KINDS = ["plant", "batch", "system", "vessel"] as const;
+export type GalleryKind = (typeof GALLERY_KINDS)[number];
+
+/** At most one of `kind` (all of a kind) and one thing (`plant`, `batch`, `system`, `vessel`). */
+export const GalleryQuerySchema = z.object({
+  kind: z.enum(GALLERY_KINDS).optional(),
+  plant: z.uuid().optional(),
+  batch: z.uuid().optional(),
+  system: z.uuid().optional(),
+  vessel: z.uuid().optional(),
+  before: z.string().max(200).optional(),
+  limit: z.coerce.number().int().min(1).max(100).default(60),
+});
+export type GalleryQuery = z.infer<typeof GalleryQuerySchema>;
+
+/** `name` is empty when the thing is gone: the app shows the kind word instead. */
+export type GalleryOwnerRef = { type: GalleryKind; id: string; name: string };
+export type GalleryPhoto = Photo & { owner: GalleryOwnerRef };
+export type GalleryPage = {
+  photos: GalleryPhoto[];
+  /** Photos matching the filter, not just this page. */
+  total: number;
+  /** Photos per month ("YYYY-MM", the user's time zone) for the months this page touches: whole-month counts. */
+  months: Record<string, number>;
+  next: string | null;
+  /** The thing the page is filtered to, null for no filter or a kind. */
+  filter_owner: GalleryOwnerRef | null;
+};
+export type GalleryOwner = GalleryOwnerRef & {
+  count: number;
+  newest_at: string;
+  thumb_url: string;
+  active: boolean;
+};
+export type GalleryOwners = { total: number; kinds: Record<GalleryKind, number>; owners: GalleryOwner[] };

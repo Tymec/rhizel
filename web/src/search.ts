@@ -25,6 +25,13 @@ const PAGES: (Hit & { words: string[] })[] = [
     to: "/activity",
     words: ["activity", "history", "log", "audit"],
   },
+  {
+    id: "gallery",
+    title: strings.gallery.title,
+    sub: strings.gallery.navSub,
+    to: "/gallery",
+    words: ["gallery", "photos", "pictures"],
+  },
 ];
 
 export function searchAll(q: string, data: Data): { plants: Hit[]; places: Hit[]; pages: Hit[] } {

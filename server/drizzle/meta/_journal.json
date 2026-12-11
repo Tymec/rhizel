@@ -183,6 +183,13 @@
       "when": 1796909469743,
       "tag": "0025_resolve_ended_plant_issues",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1796985216066,
+      "tag": "0026_photo_moved_from",
+      "breakpoints": true
     }
   ]
 }

@@ -11,6 +11,8 @@ import { Icon, type IconName, PlantGlyph } from "../components/icons";
 import { Badge, Card, Row, TopBar } from "../components/kit";
 import { PhotoSheet } from "../components/PhotoInput";
 import { PlantIcon } from "../components/PlantIcon";
+import { PhotoStrip } from "../components/photos/PhotoStrip";
+import { photosOfTimeline } from "../components/photos/PhotoViewerSheet";
 import { loadErrorText } from "../components/SaveForm";
 import { Sheet } from "../components/Sheet";
 import { Skeleton } from "../components/Skeleton";
@@ -95,6 +97,9 @@ function PlantPage({ p, species }: { p: PlantView; species?: SpeciesView }) {
     ) : (
       img
     );
+  const photoStrip = (
+    <PhotoStrip photos={photosOfTimeline(timeline.data)} ownerName={p.name} gallery={`plant=${p.id}`} hideWhenEmpty />
+  );
   const wide = useWide();
   const careScope = useMemo(() => ({ type: "plant" as const, id: p.id }), [p.id]);
   const careLog = useCareLogger();
@@ -200,6 +205,7 @@ function PlantPage({ p, species }: { p: PlantView; species?: SpeciesView }) {
             </div>
             <div className="stack">
               {moneyCard}
+              {photoStrip}
               <HistoryCard plantId={p.id} events={events} onOpen={setEntry} />
             </div>
           </div>
@@ -272,6 +278,7 @@ function PlantPage({ p, species }: { p: PlantView; species?: SpeciesView }) {
           {hasHarvests && <HarvestCard data={harvests.data!} endedAt={p.ended_at} plantId={p.id} species={p.species} />}
           {species && <CareTargets p={p} species={species} open={() => setSheet("targets")} />}
 
+          {photoStrip}
           <section className="stack-tight" aria-label={strings.plant.history}>
             <div className="section-h">
               <h2>{strings.plant.history}</h2>
