@@ -22,6 +22,7 @@ import { VesselSheet } from "../components/VesselSheet";
 import { strings } from "../strings";
 import { useWide } from "../useWide";
 import { AreaGroups, type Selection } from "./room/AreaGroups";
+import { EditRoomSheet } from "./room/EditRoomSheet";
 import { groupRoom } from "./room/groups";
 import { MoveSheet } from "./room/MoveSheet";
 import { RacksSection } from "./room/RacksCard";
@@ -49,7 +50,7 @@ function SystemRows({ systems }: { systems: SystemView[] }) {
   );
 }
 
-type RoomSheet = "menu" | "actions" | "area" | "vessel" | "rack" | "equipment";
+type RoomSheet = "menu" | "actions" | "edit" | "area" | "vessel" | "rack" | "equipment";
 
 export function Room() {
   const { locationId = "" } = useParams();
@@ -259,7 +260,16 @@ export function Room() {
         title={strings.roomPage.actions}
         sub={room.data.name}
         onClose={() => setSheet(null)}
-        items={[{ key: "move", label: strings.roomPage.moveThings, onSelect: () => setPicked(new Set()) }]}
+        items={[
+          { key: "move", label: strings.roomPage.moveThings, onSelect: () => setPicked(new Set()) },
+          { key: "edit", label: strings.roomPage.editRoom, onSelect: () => setSheet("edit") },
+        ]}
+      />
+      <EditRoomSheet
+        open={sheet === "edit"}
+        onClose={() => setSheet(null)}
+        locationId={locationId}
+        name={room.data.name}
       />
       <ActionMenu
         open={sheet === "menu"}

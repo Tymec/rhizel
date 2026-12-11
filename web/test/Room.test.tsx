@@ -495,3 +495,46 @@ describe("Room select mode and moving things", () => {
     );
   });
 });
+
+describe("Edit room", () => {
+  const withArea = (extra: Record<string, unknown> = {}) =>
+    api({ "GET /api/areas": [area()], "GET /api/systems": [system({ area_id: AREA_ID })], ...extra });
+  const openEdit = async (user: ReturnType<typeof userEvent.setup>) => {
+    await user.click(await screen.findByRole("button", { name: strings.roomPage.actions }));
+    await user.click(screen.getByRole("button", { name: strings.roomPage.editRoom }));
+    return screen.findByRole("dialog", { name: strings.roomPage.editRoom });
+  };
+
+  it("renames the room and the heading follows", async () => {
+    const user = userEvent.setup();
+    // The server answers with the new name from then on (the page refetches the room after saving).
+    let current = ROOM;
+    const calls = withArea({
+      [`GET /api/locations/${ROOM.id}`]: () => current,
+      [`PATCH /api/locations/${ROOM.id}`]: (body: { name: string }) => {
+        current = { ...ROOM, name: body.name };
+        return current;
+      },
+    });
+    open();
+    const dialog = await openEdit(user);
+    const name = within(dialog).getByLabelText(strings.places.roomName);
+    expect(name).toHaveValue(ROOM.name);
+    await user.clear(name);
+    await user.type(name, "Grow room");
+    await user.click(within(dialog).getByRole("button", { name: strings.actions.save }));
+    await waitFor(() => expect(calls.find((c) => c.method === "PATCH")?.body).toEqual({ name: "Grow room" }));
+    expect(await screen.findByRole("heading", { level: 1, name: "Grow room" })).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  it("an unchanged name closes without a request", async () => {
+    const user = userEvent.setup();
+    const calls = withArea();
+    open();
+    const dialog = await openEdit(user);
+    await user.click(within(dialog).getByRole("button", { name: strings.actions.save }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(calls.some((c) => c.method === "PATCH")).toBe(false);
+  });
+});
