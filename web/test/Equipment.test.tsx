@@ -96,6 +96,10 @@ describe("Equipment on the room page", () => {
     expect(screen.getByRole("button", { name: /Timer/ })).toHaveTextContent(S.noPower);
     // 45 + 3 + 10 = 58; the timer uses no power and the old lamp has stopped.
     expect(screen.getByText("3 devices · 58 W")).toBeInTheDocument();
+    // The total sits beside the name, the way an area's count does; Add equipment ends the row on its own.
+    const name = screen.getByRole("heading", { name: S.card }).parentElement as HTMLElement;
+    expect(name).toHaveTextContent(`${S.card}3 devices · 58 W`);
+    expect(name.nextElementSibling).toBe(screen.getByRole("button", { name: S.add }));
     expect(screen.getByText(S.stopped(1))).toBeInTheDocument();
   });
 

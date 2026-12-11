@@ -116,7 +116,8 @@
   color: inherit;
 }
 
-/* An area on the room page: kind icon, name and how many things stand there. */
+/* An area on the room page: kind icon, name and how many things stand there. The room's Equipment heading uses it
+   too, for its name and total. */
 .area-h {
   display: inline-flex;
   align-items: baseline;
@@ -143,6 +144,16 @@
 }
 .area-h-quiet > h2 {
   color: var(--muted);
+}
+/* A fixed name with a count that can grow (Equipment's total): where the row is too narrow the count drops under the
+   name, so neither the name nor the action beside it breaks. */
+.area-h-wrap {
+  flex-wrap: wrap;
+  row-gap: 0;
+}
+.area-h-wrap + .link-button {
+  flex: none;
+  white-space: nowrap;
 }
 /* A link to an area lands its heading under the sticky top bar (56 px on a phone), not behind it. */
 .area-group {
@@ -282,9 +293,8 @@
 .room-selecting {
   padding-bottom: calc(1rem + 72px);
 }
-/* A fieldset that looks like a Card: its legend names the group for screen readers. */
+/* A fieldset that looks like a Card (it keeps the card's border): its legend names the group for screen readers. */
 .move-group {
-  border: 0;
   margin: 0;
   padding: 0;
   min-width: 0;

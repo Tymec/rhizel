@@ -127,14 +127,14 @@ function Gear(props: Props & { framed: boolean }) {
   return (
     <section className="stack-tight" aria-label={S.card}>
       <div className="section-h">
-        <h2>{S.card}</h2>
-        <div className="gear-head-end">
+        <span className="area-h area-h-wrap">
+          <h2>{S.card}</h2>
           {powered.length > 0 && <span className="muted small tabular">{S.total(powered.length, watts)}</span>}
-          <button type="button" className="link-button settings-add" onClick={() => openSheet()}>
-            <Icon name="plus" size={16} />
-            {S.add}
-          </button>
-        </div>
+        </span>
+        <button type="button" className="link-button settings-add" onClick={() => openSheet()}>
+          <Icon name="plus" size={16} />
+          {S.add}
+        </button>
       </div>
       <Card>
         {active.length === 0 && <p className="muted small gear-pad">{S.none}</p>}
