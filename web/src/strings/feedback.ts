@@ -13,10 +13,10 @@ export const feedback = {
     zoomIn: "Zoom in",
     zoomOut: "Zoom out",
     /** Tooltips: the buttons' names plus the quicker way. */
-    zoomInHint: "Zoom in (Ctrl+scroll)",
-    zoomOutHint: "Zoom out (Ctrl+scroll)",
+    zoomInHint: "Zoom in (+ or Ctrl+scroll)",
+    zoomOutHint: "Zoom out (− or Ctrl+scroll)",
     fit: "Fit",
-    fitHint: "Show the whole picture",
+    fitHint: "Show the whole picture (0)",
     kind: "What kind?",
     categories: {
       broken: { label: "Broken", hint: "Doesn't work, errors, wrong data" },
@@ -54,7 +54,7 @@ export const feedback = {
     openImage: "Open the screenshot in a new tab",
     zoomImage: "Enlarge the screenshot",
     fixedAgo: (age: string) => `fixed ${age}`,
-    keys: "Ctrl+Z undo · Ctrl+Y redo · Ctrl+Enter save · Esc close",
+    keys: "Ctrl+Z undo · Ctrl+Y redo · + − 0 zoom · Ctrl+Enter save · Esc close",
     shakeHint: "Shake your phone on any screen to send feedback.",
     enableShake: "Enable shake",
     shakeEnabled: "Shake to send feedback is on",

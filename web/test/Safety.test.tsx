@@ -246,6 +246,10 @@ describe("Safety page", () => {
     expect(manage).toHaveClass("safety-btn-warn-out");
     expect(manage).not.toHaveClass("safety-btn-warn");
     expect(maintenance).not.toHaveClass("safety-btn-warn-out");
+    // Each row's buttons are one group, which takes its own line on a narrow phone: Silence and Acknowledge together.
+    expect(silence.closest(".safety-row-btns")).not.toBeNull();
+    expect(ack.closest(".safety-row-btns")).toBe(silence.closest(".safety-row-btns"));
+    for (const b of [manage, maintenance]) expect(b.parentElement).toHaveClass("safety-row-btns");
     // The bus state is a badge, never a button.
     const pill = screen.getByText(strings.safety.busPill.tripped);
     expect(pill).toHaveClass("badge");

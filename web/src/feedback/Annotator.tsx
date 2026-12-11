@@ -24,6 +24,8 @@ type Props = {
   /** 1 fits the whole picture in the frame; above that the frame scrolls. Defaults to 1. */
   zoom?: number;
   onZoom?: (z: number) => void;
+  /** The zoomed frame's name for screen readers; it takes the keyboard's focus so the arrow keys can scroll it. */
+  label?: string;
 };
 
 /** The middle of the frame on screen. */
@@ -38,7 +40,7 @@ function frameMiddle(v: HTMLElement): Point {
  * zooms around the pointer, and two fingers zoom and move the picture. The history and the zoom live with the caller.
  */
 export const Annotator = forwardRef<AnnotatorHandle, Props>(function Annotator(
-  { image, tool, history, onChange, zoom = 1, onZoom },
+  { image, tool, history, onChange, zoom = 1, onZoom, label },
   ref,
 ) {
   const view = useRef<HTMLDivElement>(null);
@@ -117,6 +119,7 @@ export const Annotator = forwardRef<AnnotatorHandle, Props>(function Annotator(
     return () => ro.disconnect();
   }, []);
   const shown = shownSize(frame.w, frame.h, w, h, zoom);
+  const zoomed = zoom > 1;
   const shownW = shown?.width;
   const shownH = shown?.height;
 
@@ -179,8 +182,17 @@ export const Annotator = forwardRef<AnnotatorHandle, Props>(function Annotator(
     };
   }, [zoomTo]);
 
-  const at = (e: PointerEvent<HTMLCanvasElement>): Point =>
-    imagePoint(e.currentTarget.getBoundingClientRect(), w, h, e.clientX, e.clientY);
+  // Pointers are followed on the whole frame, so a pinch that starts beside a fitted picture zooms it and not the
+  // page; only one that starts on the picture draws.
+  const at = (e: PointerEvent<HTMLDivElement>): Point => {
+    const c = canvas.current;
+    const r = c ? c.getBoundingClientRect() : { left: 0, top: 0, width: w, height: h };
+    return imagePoint(r, w, h, e.clientX, e.clientY);
+  };
+  const spotAt = (x: number, y: number) => {
+    const c = canvas.current;
+    return c ? anchorAt(c.getBoundingClientRect(), x, y) : { fx: 0.5, fy: 0.5 };
+  };
 
   /** The two fingers of a pinch: how far apart they are and the point between them. */
   const fingers = (): { dist: number; mid: Point } | null => {
@@ -189,7 +201,7 @@ export const Annotator = forwardRef<AnnotatorHandle, Props>(function Annotator(
     return { dist: Math.hypot(a.x - b.x, a.y - b.y), mid: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 } };
   };
 
-  const down = (e: PointerEvent<HTMLCanvasElement>) => {
+  const down = (e: PointerEvent<HTMLDivElement>) => {
     if (e.button > 0) return;
     // A first pointer starts afresh, whatever an earlier one left behind by going without a word.
     if (e.isPrimary) {
@@ -213,17 +225,17 @@ export const Annotator = forwardRef<AnnotatorHandle, Props>(function Annotator(
         pinch.current = {
           dist: f.dist,
           zoom: wanted.current,
-          ...anchorAt(e.currentTarget.getBoundingClientRect(), f.mid.x, f.mid.y),
+          ...spotAt(f.mid.x, f.mid.y),
         };
       return;
     }
-    if (touches.current.size > 2 || pinch.current || draft.current) return;
+    if (touches.current.size > 2 || pinch.current || draft.current || e.target !== canvas.current) return;
     pointer.current = e.pointerId;
     const p = at(e);
     draft.current = tool === "pen" ? { kind: "pen", points: [p] } : { kind: "arrow", from: p, to: p };
     redraw();
   };
-  const move = (e: PointerEvent<HTMLCanvasElement>) => {
+  const move = (e: PointerEvent<HTMLDivElement>) => {
     if (touches.current.has(e.pointerId)) touches.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
     const g = pinch.current;
     if (g) {
@@ -245,7 +257,7 @@ export const Annotator = forwardRef<AnnotatorHandle, Props>(function Annotator(
     if (touches.current.size === 0) pinch.current = null;
     return true;
   };
-  const up = (e: PointerEvent<HTMLCanvasElement>) => {
+  const up = (e: PointerEvent<HTMLDivElement>) => {
     if (lifted(e.pointerId)) return;
     const d = draft.current;
     if (!d || e.pointerId !== pointer.current) return;
@@ -256,7 +268,7 @@ export const Annotator = forwardRef<AnnotatorHandle, Props>(function Annotator(
     if (done.kind === "arrow" && Math.hypot(done.to.x - done.from.x, done.to.y - done.from.y) < width) redraw();
     else onChange(add(history, done));
   };
-  const cancel = (e: PointerEvent<HTMLCanvasElement>) => {
+  const cancel = (e: PointerEvent<HTMLDivElement>) => {
     if (lifted(e.pointerId) || e.pointerId !== pointer.current) return;
     draft.current = null;
     pointer.current = null;
@@ -264,17 +276,25 @@ export const Annotator = forwardRef<AnnotatorHandle, Props>(function Annotator(
   };
 
   return (
-    <div ref={view} className="fb-view" data-zoomed={zoom > 1 ? "" : undefined}>
+    <div
+      ref={view}
+      className="fb-view"
+      data-zoomed={zoomed ? "" : undefined}
+      role="region"
+      aria-label={label}
+      // Zoomed, the frame scrolls: it joins the tab order so the arrow keys can move the picture.
+      tabIndex={zoomed ? 0 : undefined}
+      onPointerDown={down}
+      onPointerMove={move}
+      onPointerUp={up}
+      onPointerCancel={cancel}
+    >
       <canvas
         ref={canvas}
         className="fb-canvas"
         width={w}
         height={h}
         style={shown ? { width: shown.width, height: shown.height } : undefined}
-        onPointerDown={down}
-        onPointerMove={move}
-        onPointerUp={up}
-        onPointerCancel={cancel}
       />
     </div>
   );

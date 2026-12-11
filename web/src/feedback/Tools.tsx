@@ -15,6 +15,8 @@ type Props = {
   onRedo: () => void;
   zoom: number;
   onZoom: (z: number) => void;
+  /** False while there is no picture to zoom. */
+  zoomable: boolean;
   /**
    * Wide: Pen and Arrow carry their label; Undo and Redo are icons with a tooltip, and the zoom buttons sit at the
    * end. A phone zooms with two fingers and has no room for them.
@@ -22,7 +24,7 @@ type Props = {
   wide: boolean;
 };
 
-export function Tools({ tool, onTool, canUndo, canRedo, onUndo, onRedo, zoom, onZoom, wide }: Props) {
+export function Tools({ tool, onTool, canUndo, canRedo, onUndo, onRedo, zoom, onZoom, zoomable, wide }: Props) {
   const pick = (t: Tool, label: string, icon: ReactNode) => (
     <button
       type="button"
@@ -55,7 +57,7 @@ export function Tools({ tool, onTool, canUndo, canRedo, onUndo, onRedo, zoom, on
             aria-label={F.zoomOut}
             title={F.zoomOutHint}
             onClick={() => onZoom(zoomOut(zoom))}
-            disabled={zoom <= MIN_ZOOM}
+            disabled={!zoomable || zoom <= MIN_ZOOM}
           >
             <ZoomOutIcon />
           </button>
@@ -65,7 +67,7 @@ export function Tools({ tool, onTool, canUndo, canRedo, onUndo, onRedo, zoom, on
             aria-label={F.zoomIn}
             title={F.zoomInHint}
             onClick={() => onZoom(zoomIn(zoom))}
-            disabled={zoom >= MAX_ZOOM}
+            disabled={!zoomable || zoom >= MAX_ZOOM}
           >
             <ZoomInIcon />
           </button>
@@ -74,7 +76,7 @@ export function Tools({ tool, onTool, canUndo, canRedo, onUndo, onRedo, zoom, on
             className="fb-tool"
             title={F.fitHint}
             onClick={() => onZoom(MIN_ZOOM)}
-            disabled={zoom <= MIN_ZOOM}
+            disabled={!zoomable || zoom <= MIN_ZOOM}
           >
             {F.fit}
           </button>

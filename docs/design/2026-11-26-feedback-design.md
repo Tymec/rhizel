@@ -59,8 +59,8 @@ read it straight from the running instance over MCP ("look at the feedback"), fi
 **Drawing**
 - **(picked) A plain `<canvas>` with a stroke list.** Each pen line or arrow is one entry; undo and redo move a
   pointer through the list and redraw. Saving flattens screenshot + strokes into one PNG. Pointer events cover
-  touch and mouse on every current browser; `touch-action: none` keeps the page from scrolling or zooming while
-  drawing. No dependency, ~150 lines.
+  touch and mouse on every current browser; `touch-action: none` on the picture's frame keeps the page from
+  scrolling or zooming while drawing or pinching. No dependency, ~150 lines.
 - Rejected: **a drawing library (Fabric.js, Konva).** ~300 KB for selecting, moving and resizing marks, none of
   which is wanted.
 
@@ -86,9 +86,11 @@ read it straight from the running instance over MCP ("look at the feedback"), fi
    `innerWidth × innerHeight`. A short "Taking the picture…" state on the button covers the ~0.5 s it takes.
 3. **Sheet.** Opens full screen on phone (the image needs the room), as a wide dialog on PC:
    - **Image** with the drawing layer on top, scaled to fit. It can be zoomed up to 8 times the fitted size, and
-     then scrolls inside its frame: on PC with the Zoom out / Zoom in / Fit buttons at the end of the tool row or
-     Ctrl/Cmd + wheel (around the pointer), on a phone with two fingers (pinch to zoom, move both to pan; one
-     finger still draws). Marks are kept in the picture's own pixels, so zoom and scroll never move them.
+     then scrolls inside its frame: on PC with the Zoom out / Zoom in / Fit buttons at the end of the tool row,
+     the `+` / `-` / `0` keys or Ctrl/Cmd + wheel (around the pointer), on a phone with two fingers (pinch to zoom,
+     move both to pan; one finger still draws, and only when it starts on the picture). A pinch that starts beside
+     a fitted picture zooms the picture, never the page. Zoomed, the frame is a labelled region in the tab order,
+     so the arrow keys can scroll it. Marks are kept in the picture's own pixels, so zoom and scroll never move them.
    - **Tools:** Pen (default), Arrow, Undo, Redo. Pen draws a smoothed freehand line; Arrow is drag from tail to
      tip with a filled head.
    - **Category**, one required pick: **Broken** (doesn't work, errors, wrong data), **Looks off** (layout,
@@ -103,7 +105,8 @@ read it straight from the running instance over MCP ("look at the feedback"), fi
 **PC layout:** image on the left, a right column with category, note and Save; tools above the image.
 
 **Keys (PC):** Ctrl/Cmd+Z undo, Ctrl/Cmd+Shift+Z or Ctrl+Y redo, Esc closes (asking when there's something to
-lose), Ctrl/Cmd+Enter saves. Shortcuts are ignored while typing in the note, except Esc and Ctrl/Cmd+Enter.
+lose), Ctrl/Cmd+Enter saves, `+` / `-` zoom the picture and `0` fits it (with Ctrl they stay the browser's page
+zoom). Shortcuts are ignored while typing in the note, except Esc and Ctrl/Cmd+Enter.
 
 **Mark colour:** worked out from the current theme. Of a small set of strong colours (red, magenta, amber), pick
 the one with the highest contrast against the theme's background and accent. Every stroke also gets a thin

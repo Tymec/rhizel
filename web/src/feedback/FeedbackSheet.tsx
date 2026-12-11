@@ -13,6 +13,7 @@ import { buildContext } from "./context";
 import { CloseIcon } from "./icons";
 import { canRedo, canUndo, EMPTY_HISTORY, type History, redo, undo } from "./strokes";
 import { Tools } from "./Tools";
+import { MIN_ZOOM, zoomIn, zoomOut } from "./zoom";
 
 const F = strings.feedback;
 
@@ -70,6 +71,7 @@ export function FeedbackSheet({ shot, captureError, onClose }: Props) {
   const noPicture = !shot || Boolean(captureError) || Boolean(loadError);
   const canSave = category !== null && note.trim() !== "" && !busy;
   const dirty = history.marks.length > 0 || note.trim() !== "";
+  const zoomable = !noPicture && img !== null;
 
   // Nothing closes while a save is on its way: the item would be saved after being discarded, with no word of it.
   const requestClose = () => {
@@ -111,8 +113,8 @@ export function FeedbackSheet({ shot, captureError, onClose }: Props) {
   }
 
   // The key handler reads the latest state through a ref, so it's added once.
-  const keys = useRef({ requestClose, save, confirming, history });
-  keys.current = { requestClose, save, confirming, history };
+  const keys = useRef({ requestClose, save, confirming, history, zoomable });
+  keys.current = { requestClose, save, confirming, history, zoomable };
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const k = keys.current;
@@ -122,11 +124,15 @@ export function FeedbackSheet({ shot, captureError, onClose }: Props) {
       if (e.key === "Escape") run = k.confirming ? () => setConfirming(false) : k.requestClose;
       else if (k.confirming) return;
       else if (mod && e.key === "Enter") run = () => void k.save();
-      // In the note, Ctrl+Z is the text's own undo.
+      // In the note, Ctrl+Z is the text's own undo, and + and − are text.
       else if (e.target instanceof HTMLTextAreaElement) return;
       else if (mod && key === "z" && !e.shiftKey) run = () => setHistory(undo(k.history));
       else if ((mod && key === "z" && e.shiftKey) || (e.ctrlKey && key === "y"))
         run = () => setHistory(redo(k.history));
+      // + and − zoom the picture, 0 fits it again; with Ctrl they stay the browser's own page zoom.
+      else if (k.zoomable && !mod && !e.altKey && (e.key === "+" || e.key === "=")) run = () => setZoom(zoomIn);
+      else if (k.zoomable && !mod && !e.altKey && e.key === "-") run = () => setZoom(zoomOut);
+      else if (k.zoomable && !mod && !e.altKey && e.key === "0") run = () => setZoom(MIN_ZOOM);
       if (!run) return;
       e.preventDefault();
       e.stopPropagation();
@@ -153,6 +159,7 @@ export function FeedbackSheet({ shot, captureError, onClose }: Props) {
           onChange={setHistory}
           zoom={zoom}
           onZoom={setZoom}
+          label={F.picture}
         />
       ) : null}
     </div>
@@ -168,6 +175,7 @@ export function FeedbackSheet({ shot, captureError, onClose }: Props) {
       onRedo={() => setHistory(redo(history))}
       zoom={zoom}
       onZoom={setZoom}
+      zoomable={zoomable}
     />
   );
   const closeButton = (

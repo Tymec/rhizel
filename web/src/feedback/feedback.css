@@ -135,9 +135,15 @@
   overflow: hidden;
   overscroll-behavior: contain;
   scrollbar-width: thin;
+  /* Fingers beside a fitted picture still pinch it, never the page. */
+  touch-action: none;
 }
 .fb-view[data-zoomed] {
   overflow: auto;
+}
+/* Inside the frame: the stage clips anything outside it. */
+.fb-view:focus-visible {
+  outline-offset: -2px;
 }
 /* Auto margins centre the picture while it fits and never push its start out of reach once it doesn't. */
 .fb-canvas {

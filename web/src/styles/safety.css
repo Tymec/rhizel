@@ -270,6 +270,10 @@
 .safety-rack-card .safety-row .safety-btn-sm {
   min-width: 112px;
 }
+/* A row's buttons as a group only matter on a narrow phone (below); elsewhere they sit in the row like the badge. */
+.safety-row-btns {
+  display: contents;
+}
 /* Phone: every safety action is a full 44 px touch target (style guide §1.3). */
 @media (max-width: 899px) {
   .safety-btn-sm,
@@ -284,20 +288,23 @@
   }
 }
 /* Narrow phone: the badge stays beside the row's text and the buttons take the line under it, two as an equal pair,
-   one at half the width on the right. */
+   one at half the width on the right, so every button in the card is the same width and lines up. */
 @media (max-width: 560px) {
-  .safety-rack-card .safety-row-acts:has(> .safety-btn-sm) {
+  .safety-rack-card .safety-row-acts:has(> .safety-row-btns) {
     display: contents;
   }
   /* Room for the badge beside the text down to a 360 px screen. */
   .safety-rack-card .safety-row-link {
     flex-basis: 150px;
   }
-  .safety-rack-card .safety-row-acts > .safety-btn-sm {
-    flex: 0 1 calc(50% - 6px);
+  .safety-rack-card .safety-row-btns {
+    display: flex;
+    flex: 1 0 100%;
+    justify-content: flex-end;
+    gap: 12px;
   }
-  .safety-rack-card .safety-row-acts > .safety-btn-sm:first-of-type {
-    margin-left: auto;
+  .safety-rack-card .safety-row-btns > .safety-btn-sm {
+    flex: 0 1 calc(50% - 6px);
   }
 }
 .safety-btn-warn {
