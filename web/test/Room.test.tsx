@@ -255,6 +255,34 @@ describe("Room with areas", () => {
     expect(scroll.mock.contexts[0]).toBe(screen.getByRole("region", { name: "Windowsill" }));
   });
 
+  it("puts the area back in place when the page's slide-in ends, until the grower touches the page", async () => {
+    const scroll = vi.fn();
+    Element.prototype.scrollIntoView = scroll;
+    const disconnect = vi.fn();
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        observe() {}
+        unobserve() {}
+        disconnect = disconnect;
+      },
+    );
+    try {
+      withAreas();
+      renderAt(<Room />, { path: "/places/:locationId", url: `/places/${ROOM.id}#area-${AREA2_ID}` });
+      await waitFor(() => expect(scroll).toHaveBeenCalled());
+      const before = scroll.mock.calls.length;
+      window.dispatchEvent(new Event("animationend"));
+      expect(scroll).toHaveBeenCalledTimes(before + 1);
+      window.dispatchEvent(new Event("keydown"));
+      window.dispatchEvent(new Event("animationend"));
+      expect(scroll).toHaveBeenCalledTimes(before + 1);
+      expect(disconnect).toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("a room with no areas still has Free-standing", async () => {
     api({ "GET /api/systems": [system()] });
     open();
