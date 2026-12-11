@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { eq } from "drizzle-orm";
 import sharp from "sharp";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { journalEntry } from "../src/db/schema.js";
+import { journalEntry, photo, plant, plantStage } from "../src/db/schema.js";
 import { makeTestApp, type TestApp } from "./helpers.js";
 
 let t: TestApp;
@@ -237,5 +237,29 @@ describe("photos", () => {
   it("photos need a session", async () => {
     const [p] = (await api("GET", `/api/photos?owner_type=plant&owner_id=${plantId}`)).json();
     expect((await t.app.inject({ method: "GET", url: p.thumb_url })).statusCode).toBe(401);
+  });
+
+  it("refuses a photo for a plant that is removed while it is being added, as a missing owner", async () => {
+    const made = await api("POST", "/api/plants", { name: "Going", species_id: "capsicum-annuum", origin: "bought" });
+    const id: string = made.json().id;
+    const data = await rotatedJpeg();
+    let sent: ReturnType<typeof upload> | undefined;
+    await t.db.transaction(async (tx) => {
+      await tx.select().from(plant).where(eq(plant.id, id)).for("update");
+      await tx.delete(plantStage).where(eq(plantStage.plantId, id));
+      await tx.delete(plant).where(eq(plant.id, id));
+      const body = multipart({ owner_type: "plant", owner_id: id }, { name: "photo", type: "image/jpeg", data });
+      sent = t.app.inject({
+        method: "POST",
+        url: "/api/photos",
+        headers: { cookie: t.cookie, ...body.headers },
+        payload: body.payload,
+      });
+      await new Promise((r) => setTimeout(r, 400)); // the upload waits on the plant row
+    });
+    const res = await sent!;
+    expect(res.statusCode, res.body).toBe(400);
+    expect(res.json().error.message).toBe("That photo's owner doesn't exist");
+    expect(await t.db.select().from(photo).where(eq(photo.ownerId, id))).toEqual([]);
   });
 });
