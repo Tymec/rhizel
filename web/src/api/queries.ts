@@ -102,6 +102,17 @@ export function useCreateLocation() {
   });
 }
 
+export function usePatchLocation(id: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { name: string }) => apiFetch<Location>(`/api/locations/${id}`, { method: "PATCH", json: body }),
+    onSuccess: (room) => {
+      qc.setQueryData(keys.location(id), room);
+      void qc.invalidateQueries({ queryKey: keys.locations });
+    },
+  });
+}
+
 export function useDeleteLocation() {
   const qc = useQueryClient();
   return useMutation({
@@ -147,6 +158,7 @@ function useSystemMutation<A>(fn: (arg: A) => Promise<SystemView>, { uses = fals
     onSuccess: (view) => {
       qc.setQueryData(keys.system(view.id), view);
       void qc.invalidateQueries({ queryKey: ["systems", "list"] });
+      for (const k of ["areas", "equipment", "affects"]) void qc.invalidateQueries({ queryKey: [k] });
       if (uses) invalidateUses(qc);
     },
   });
@@ -196,7 +208,8 @@ export function invalidateUses(qc: ReturnType<typeof useQueryClient>) {
 
 /** After anything that moves plants: lists of plants, vessels (counts) and systems change, and where the money lands. */
 export function invalidatePlaces(qc: ReturnType<typeof useQueryClient>) {
-  for (const k of ["plants", "vessels", "systems", "costs"]) void qc.invalidateQueries({ queryKey: [k] });
+  for (const k of ["plants", "vessels", "systems", "costs", "areas", "equipment", "affects"])
+    void qc.invalidateQueries({ queryKey: [k] });
 }
 
 export function useCreatePlant() {
