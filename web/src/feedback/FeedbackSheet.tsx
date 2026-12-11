@@ -50,6 +50,7 @@ export function FeedbackSheet({ shot, captureError, onClose }: Props) {
   const { img, error: loadError } = useShot(shot);
   const [tool, setTool] = useState<Tool>("pen");
   const [history, setHistory] = useState<History>(EMPTY_HISTORY);
+  const [zoom, setZoom] = useState(1);
   const [category, setCategory] = useState<FeedbackCategory | null>(null);
   const [note, setNote] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -144,7 +145,15 @@ export function FeedbackSheet({ shot, captureError, onClose }: Props) {
       {noPicture ? (
         <p className="fb-nopic">{F.noPicture}</p>
       ) : img ? (
-        <Annotator ref={annotator} image={img} tool={tool} history={history} onChange={setHistory} />
+        <Annotator
+          ref={annotator}
+          image={img}
+          tool={tool}
+          history={history}
+          onChange={setHistory}
+          zoom={zoom}
+          onZoom={setZoom}
+        />
       ) : null}
     </div>
   );
@@ -157,6 +166,8 @@ export function FeedbackSheet({ shot, captureError, onClose }: Props) {
       canRedo={canRedo(history)}
       onUndo={() => setHistory(undo(history))}
       onRedo={() => setHistory(redo(history))}
+      zoom={zoom}
+      onZoom={setZoom}
     />
   );
   const closeButton = (

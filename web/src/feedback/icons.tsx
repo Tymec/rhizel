@@ -49,6 +49,18 @@ export const RedoIcon = () => (
     <path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13" />
   </Svg>
 );
+export const ZoomInIcon = () => (
+  <Svg>
+    <circle cx="10.5" cy="10.5" r="6.5" />
+    <path d="M15.5 15.5L20 20M10.5 8v5M8 10.5h5" />
+  </Svg>
+);
+export const ZoomOutIcon = () => (
+  <Svg>
+    <circle cx="10.5" cy="10.5" r="6.5" />
+    <path d="M15.5 15.5L20 20M8 10.5h5" />
+  </Svg>
+);
 export const CloseIcon = () => (
   <Svg size={18}>
     <path d="M6 6l12 12M18 6L6 18" />

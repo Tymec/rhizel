@@ -85,7 +85,10 @@ read it straight from the running instance over MCP ("look at the feedback"), fi
    viewport is rendered at the device pixel ratio: `documentElement`, clipped to the current scroll position and
    `innerWidth × innerHeight`. A short "Taking the picture…" state on the button covers the ~0.5 s it takes.
 3. **Sheet.** Opens full screen on phone (the image needs the room), as a wide dialog on PC:
-   - **Image** with the drawing layer on top, scaled to fit.
+   - **Image** with the drawing layer on top, scaled to fit. It can be zoomed up to 8 times the fitted size, and
+     then scrolls inside its frame: on PC with the Zoom out / Zoom in / Fit buttons at the end of the tool row or
+     Ctrl/Cmd + wheel (around the pointer), on a phone with two fingers (pinch to zoom, move both to pan; one
+     finger still draws). Marks are kept in the picture's own pixels, so zoom and scroll never move them.
    - **Tools:** Pen (default), Arrow, Undo, Redo. Pen draws a smoothed freehand line; Arrow is drag from tail to
      tip with a filled head.
    - **Category**, one required pick: **Broken** (doesn't work, errors, wrong data), **Looks off** (layout,

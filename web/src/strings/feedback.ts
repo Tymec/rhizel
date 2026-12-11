@@ -10,6 +10,13 @@ export const feedback = {
     arrow: "Arrow",
     undo: "Undo",
     redo: "Redo",
+    zoomIn: "Zoom in",
+    zoomOut: "Zoom out",
+    /** Tooltips: the buttons' names plus the quicker way. */
+    zoomInHint: "Zoom in (Ctrl+scroll)",
+    zoomOutHint: "Zoom out (Ctrl+scroll)",
+    fit: "Fit",
+    fitHint: "Show the whole picture",
     kind: "What kind?",
     categories: {
       broken: { label: "Broken", hint: "Doesn't work, errors, wrong data" },
