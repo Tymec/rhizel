@@ -128,7 +128,7 @@ function DeleteArea({
       </div>
     );
   return (
-    <div className="card stack-tight">
+    <div className="card stack-tight area-delete-ask">
       <p>{S.deleteAsk(area.name)}</p>
       <p className="muted">{S.deleteBody(area.systems + area.vessels, roomName, lights)}</p>
       {del.error && (

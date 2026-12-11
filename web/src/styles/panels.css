@@ -303,6 +303,10 @@
   grid-template-columns: minmax(0, 1fr);
   gap: 10px;
 }
+/* A vessel with no batch has an empty body: it must not add a grid gap under the head. */
+.vessel-group .panel-body:empty {
+  display: none;
+}
 .vessel-head {
   display: flex;
   align-items: center;

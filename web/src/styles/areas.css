@@ -61,6 +61,10 @@
 .area-delete-wrap {
   padding-top: 4px;
 }
+.area-delete-ask > p,
+.area-delete-ask > button {
+  margin: 0;
+}
 .area-delete-wrap > .button-danger {
   width: auto;
   min-height: 40px;
@@ -85,6 +89,9 @@
   align-items: center;
   justify-content: center;
   gap: 6px;
+}
+.room-empty .button-main svg {
+  color: inherit;
 }
 
 /* An area on the room page: kind icon, name and how many things stand there. */
