@@ -284,3 +284,18 @@ export const galleryOwners = (over: Record<string, unknown> = {}) => ({
   ],
   ...over,
 });
+
+/** A photo event of a plant's, system's or vessel's timeline, i = 1 the newest. */
+export const photoEvent = (i: number, owner = { type: "plant", id: "pppppppp-pppp-4ppp-8ppp-ppppppppppp1" }) => ({
+  id: `photo:p${i}`,
+  time: new Date(Date.UTC(2026, 11, 10 - i, 10)).toISOString(),
+  kind: "photo",
+  data: {
+    photo_id: `p${i}`,
+    owner_type: owner.type,
+    owner_id: owner.id,
+    caption: `Shot ${i}`,
+    thumb_url: `/api/photos/p${i}/thumb`,
+    full_url: `/api/photos/p${i}/full`,
+  },
+});
