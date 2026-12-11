@@ -29,7 +29,11 @@ export function Gallery() {
   const [params] = useSearchParams();
   const filter = filterFromParams(params);
   const log = useGallery(filter);
-  const tz = useSettings().data?.timezone;
+  // Months are the Settings time zone's, as the server counts them: wait for it (the browser's only stands in if
+  // Settings can't be read at all).
+  const settings = useSettings();
+  const tz = settings.data?.timezone;
+  const zoning = settings.isPending;
   const [viewing, setViewing] = useState<GalleryPhoto | null>(null);
   const [picking, setPicking] = useState(false);
 
@@ -44,13 +48,14 @@ export function Gallery() {
 
   const months = useMemo(() => {
     const out: Month[] = [];
+    if (zoning) return out;
     for (const p of log.data?.pages.flatMap((pg) => pg.photos) ?? []) {
       const ym = todayIn(tz, new Date(p.taken_at)).slice(0, 7);
       if (out.at(-1)?.ym !== ym) out.push({ ym, photos: [] });
       out.at(-1)?.photos.push(p);
     }
     return out;
-  }, [log.data, tz]);
+  }, [log.data, tz, zoning]);
   const counts = useMemo(
     () => Object.assign({}, ...(log.data?.pages.map((p) => p.months) ?? [])) as Record<string, number>,
     [log.data],
@@ -89,15 +94,16 @@ export function Gallery() {
 
   const emptyText = owner ? T.noneOf(ownerName(owner)) : filter.kind ? T.noneOfKind[filter.kind] : T.noneAtAll;
 
-  const body = log.isPending ? (
-    <Skeleton kind="rows" rows={4} />
-  ) : log.isError ? (
+  const loading = log.isPending || zoning;
+  const body = log.isError ? (
     <>
       <p className="form-error" role="alert">
         {loadErrorText(log.error)}
       </p>
       {filtered && showAll}
     </>
+  ) : loading ? (
+    <Skeleton kind="rows" rows={4} />
   ) : months.length === 0 ? (
     <>
       <Card>
@@ -179,13 +185,16 @@ export function Gallery() {
         </div>
       </header>
       {/* The line keeps its height while loading; with nothing to filter (no photos, a thing that is gone) it goes. */}
-      {(control || log.isPending || stale) && <div className="gallery-filter">{control}</div>}
+      {(control || loading || stale) && <div className="gallery-filter">{control}</div>}
       {body}
       <GalleryPicker open={picking} filter={filter} onPick={pick} onClose={() => setPicking(false)} />
       <PhotoViewerSheet
         photo={viewing}
         ownerName={viewing ? ownerName(viewing.owner) : ""}
-        owner={viewing ? { name: ownerName(viewing.owner), to: ownerPath(viewing.owner) } : undefined}
+        owner={
+          // No name means the thing is gone: there is nothing to open.
+          viewing?.owner.name ? { name: viewing.owner.name, to: ownerPath(viewing.owner) } : undefined
+        }
         onClose={() => setViewing(null)}
       />
     </section>

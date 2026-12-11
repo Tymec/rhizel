@@ -26,11 +26,11 @@ const page = (over: Record<string, unknown> = {}) =>
     ...over,
   });
 
-const open = (url: string, gallery: unknown) => {
+const open = (url: string, gallery: unknown, settings: unknown = SETTINGS) => {
   /** The query string of every Gallery request. */
   const seen: URLSearchParams[] = [];
   const calls = mockApi({
-    "GET /api/settings": SETTINGS,
+    "GET /api/settings": settings,
     "GET /api/gallery": (body: unknown, u: URL) => {
       seen.push(u.searchParams);
       return typeof gallery === "function" ? (gallery as (b: unknown, u: URL) => unknown)(body, u) : gallery;
@@ -70,6 +70,37 @@ describe("Gallery", () => {
     await userEvent.click(within(month).getByRole("button", { name: "Photo 1" }));
     const dialog = await screen.findByRole("dialog");
     expect(within(dialog).getByRole("link", { name: /Open Habanada/ })).toHaveAttribute("href", `/batches/${BATCH_ID}`);
+  });
+
+  it("shows no link to an owner that is gone, but still shows the photo", async () => {
+    const lost = { ...galleryPhoto(), owner: { type: "batch", id: BATCH_ID, name: "" } };
+    open("/gallery", galleryPage({ photos: [lost] }));
+    await userEvent.click(await screen.findByRole("button", { name: "First hooks" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).queryByRole("link", { name: /Open/ })).toBeNull();
+    expect(within(dialog).getByText(/Seed batch/)).toBeInTheDocument();
+  });
+
+  it("waits for the Settings time zone before it groups by month", async () => {
+    let answer: (s: unknown) => void = () => {};
+    // 00:30 on 1 January in Warsaw, still December in UTC.
+    const night = galleryPhoto({ taken_at: "2026-12-31T23:30:00.000Z" });
+    open(
+      "/gallery",
+      galleryPage({ photos: [night], months: { "2027-01": 1 } }),
+      new Promise((resolve) => (answer = resolve)),
+    );
+    await waitFor(() => expect(screen.getByText("1 photo")).toBeInTheDocument());
+    expect(screen.queryByRole("heading", { level: 2 })).toBeNull();
+    expect(screen.queryByRole("button", { name: "First hooks" })).toBeNull();
+    answer(SETTINGS);
+    expect(await screen.findByRole("heading", { name: "January 2027 · 1" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: /December 2026/ })).toBeNull();
+  });
+
+  it("falls back to the browser's zone when Settings can't be read", async () => {
+    open("/gallery", page({ filter_owner: null }), httpError(500, "Broken", "internal"));
+    expect(await screen.findByRole("heading", { name: "December 2026 · 9" })).toBeInTheDocument();
   });
 
   it("loads older photos a page at a time", async () => {
