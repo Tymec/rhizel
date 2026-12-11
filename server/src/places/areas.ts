@@ -16,11 +16,11 @@ import { areaMembers, convertAreaPicks, reachChanged, syncPeriods } from "../gea
 
 type AreaRow = typeof area.$inferSelect;
 
-export const areaRef = (a: { id: string; name: string }) => ({ type: "area", id: a.id, label: a.name });
+const areaRef = (a: { id: string; name: string }) => ({ type: "area", id: a.id, label: a.name });
 const bad = (message: string) => new HttpError(400, "invalid_input", message);
 
 /** Views with their counts: systems not retired, active vessels, plants placed in them now (one query per count). */
-export async function areaViews(db: Executor, rows: AreaRow[]): Promise<AreaView[]> {
+async function areaViews(db: Executor, rows: AreaRow[]): Promise<AreaView[]> {
   if (rows.length === 0) return [];
   const ids = rows.map((r) => r.id);
   const [systems, vessels, plantsInSystems, plantsInVessels] = await Promise.all([
@@ -72,7 +72,7 @@ export async function listAreas(db: Executor, q: { location_id?: string } = {}):
   return areaViews(db, rows);
 }
 
-export async function getArea(db: Executor, id: string): Promise<AreaView> {
+async function getArea(db: Executor, id: string): Promise<AreaView> {
   const [row] = await db.select().from(area).where(eq(area.id, id));
   if (!row) throw new NotFoundError(AREA_MESSAGES.unknownArea);
   return (await areaViews(db, [row]))[0]!;
@@ -129,7 +129,7 @@ export async function createArea(db: Db, input: AreaInput): Promise<AreaView> {
   );
 }
 
-export async function lockArea(tx: Executor, id: string, mode: "update" | "share" = "update"): Promise<AreaRow> {
+async function lockArea(tx: Executor, id: string, mode: "update" | "share" = "update"): Promise<AreaRow> {
   const [row] = await tx.select().from(area).where(eq(area.id, id)).for(mode);
   if (!row) throw new NotFoundError(AREA_MESSAGES.unknownArea);
   return row;

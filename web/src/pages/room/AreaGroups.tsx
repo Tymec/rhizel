@@ -14,7 +14,7 @@ export type Selection = {
   add: (keys: string[]) => void;
 };
 
-export const itemKey = (type: "system" | "vessel", id: string) => `${type}:${id}`;
+const itemKey = (type: "system" | "vessel", id: string) => `${type}:${id}`;
 const keysOf = (items: Items) => [
   ...items.systems.map((s) => itemKey("system", s.id)),
   ...items.vessels.map((v) => itemKey("vessel", v.id)),

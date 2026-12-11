@@ -31,14 +31,13 @@ import { NotFoundError } from "../errors.js";
  * area. Periods and the costs engine only ever see the expansion (systems, vessels, plants), never an area.
  */
 export type Serve = { type: ServeTarget; id: string };
-export type ScopePick = { type: ScopeTarget; id: string };
 
 export const serveKey = (s: { type: string; id: string }) => `${s.type}:${s.id}`;
 const byKey = (a: { type: string; id: string }, b: { type: string; id: string }) =>
   serveKey(a) < serveKey(b) ? -1 : serveKey(a) > serveKey(b) ? 1 : 0;
 
 /** Same set of serves, whatever the order (jsonb also reorders an object's keys, so never compare JSON text). */
-export const sameServes = (a: { type: string; id: string }[], b: { type: string; id: string }[]) =>
+const sameServes = (a: { type: string; id: string }[], b: { type: string; id: string }[]) =>
   a.length === b.length && a.map(serveKey).sort().join() === b.map(serveKey).sort().join();
 
 /** The live members of areas now: systems that aren't retired, vessels that are active. */
@@ -95,7 +94,7 @@ export async function reachOfMany(
   return out;
 }
 
-export async function reachOf(tx: Executor, row: { id: string; wholeRoom: boolean }): Promise<Serve[]> {
+async function reachOf(tx: Executor, row: { id: string; wholeRoom: boolean }): Promise<Serve[]> {
   return (await reachOfMany(tx, [row])).get(row.id) ?? [];
 }
 

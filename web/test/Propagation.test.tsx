@@ -101,7 +101,7 @@ describe("Propagate", () => {
     });
     renderAt(<Propagation />, { path: "/propagation", url: "/propagation" });
     const tray = await screen.findByRole("region", { name: "Cube tray" });
-    expect(within(tray).getByText(`Cube tray · Rockwool · ${strings.propagation.emptyMeta}`)).toBeInTheDocument();
+    expect(within(tray).getByText(`Cube tray · Rockwool · Empty`)).toBeInTheDocument();
   });
 
   it("archived vessels fold into one row at the end", async () => {

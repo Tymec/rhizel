@@ -44,7 +44,6 @@ export const propagation = {
     leftToGraduate: (n: number) => `${n} left to graduate`,
     youngPlants: (n: number) => count(n, "young plant"),
     oneYoung: (name: string, day: number) => `${name} · day ${day}`,
-    emptyMeta: EMPTY,
     /** "Cube tray · Rockwool · 2 plants", or "… · Empty" with nothing in it: the labels as they are, so LECA keeps its capitals. */
     vesselLine: (kind: string, medium: string, plants: number, batches: number) =>
       [kind, medium, plants > 0 ? count(plants, "plant") : batches === 0 ? EMPTY : null].filter(Boolean).join(" · "),

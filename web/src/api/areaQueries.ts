@@ -2,7 +2,7 @@ import type { AreaInput, AreaMove, AreaPatch, AreaView } from "@rhizel/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiFetch, qs } from "./client";
 
-export const areaKeys = {
+const areaKeys = {
   list: (locationId?: string) => ["areas", locationId ?? "all"] as const,
 };
 

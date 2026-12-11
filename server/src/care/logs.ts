@@ -201,7 +201,7 @@ export async function addMaintenance(
   return { id: row!.id, time: row!.time.toISOString(), scope, uses };
 }
 
-export const MANY_USES = "Products used can only go on one log: log the care on each target separately to record them";
+const MANY_USES = "Products used can only go on one log: log the care on each target separately to record them";
 
 /**
  * The same care on several targets, all or nothing. Every target is resolved first (404 for a missing one, before
