@@ -154,7 +154,7 @@ export function Room() {
     </section>
   );
   const moneyCard = <MoneyCard variant="place" scope={{ type: "room", id: locationId }} />;
-  const equipmentCard = <EquipmentCard variant="room" locationId={locationId} roomName={room.data.name} />;
+  const equipmentCard = <EquipmentCard locationId={locationId} roomName={room.data.name} />;
   const areaGroups = (
     <AreaGroups
       groups={groupRoom(areaList, all, ves)}

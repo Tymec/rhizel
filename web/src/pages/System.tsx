@@ -1,6 +1,6 @@
 import { type SystemView, siteKeys, siteLabel, type TargetMetric } from "@rhizel/shared";
 import { useState } from "react";
-import { useParams } from "react-router";
+import { Link, useParams } from "react-router";
 import { useSettings, useSystemTargets } from "../api/careQueries";
 import { useSystemNodes } from "../api/nodeQueries";
 import { usePlacePlant } from "../api/plantQueries";
@@ -17,7 +17,7 @@ import {
 } from "../api/queries";
 import { useSafety } from "../api/safetyQueries";
 import { useSingleFlight } from "../api/singleFlight";
-import { areaPatch } from "../areas";
+import { areaHref, areaPatch } from "../areas";
 import { AreaSelect } from "../components/areas/AreaSelect";
 import { CareTiles } from "../components/care/CareTiles";
 import { ReadingsCard } from "../components/care/ReadingsCard";
@@ -25,7 +25,7 @@ import { RemindersList } from "../components/care/RemindersList";
 import { PhotoStrip, ScopeHistory } from "../components/care/ScopeHistory";
 import { MoneyCard } from "../components/costs/MoneyCard";
 import { SelectField, TextArea, TextField } from "../components/fields";
-import { EquipmentCard } from "../components/gear/EquipmentCard";
+import { AffectsCard } from "../components/gear/AffectsCard";
 import { Icon } from "../components/icons";
 import { TopBar } from "../components/kit";
 import { LidMap, occupantsBySite } from "../components/LidMap";
@@ -145,6 +145,12 @@ export function System() {
             {[strings.systemTypes[s.type], volume ? strings.places.litres(volume) : null, room.data?.name]
               .filter(Boolean)
               .join(" · ")}
+            {s.area_id && s.area_name && (
+              <>
+                {" · "}
+                <Link to={areaHref(s.location_id, s.area_id)}>{s.area_name}</Link>
+              </>
+            )}
           </p>
         </div>
         {!retired && coveringProbe && coveringNode && coveringNode.liveness === "online" && (
@@ -207,12 +213,13 @@ export function System() {
                   </div>
                   <div className="stack">
                     <MoneyCard variant="place" scope={{ type: "system", id: s.id }} />
-                    <EquipmentCard
-                      variant="scope"
-                      scope={{ type: "system", id: s.id }}
+                    <AffectsCard
+                      type="system"
+                      id={s.id}
                       locationId={s.location_id}
                       roomName={room.data?.name}
-                      retired={retired}
+                      canAdd={!retired}
+                      canEdit={!retired}
                     />
                   </div>
                 </div>
@@ -229,12 +236,13 @@ export function System() {
                 <div className="stack">
                   {hasNodes && <SystemNodes systemId={s.id} />}
                   <MoneyCard variant="place" scope={{ type: "system", id: s.id }} />
-                  <EquipmentCard
-                    variant="scope"
-                    scope={{ type: "system", id: s.id }}
+                  <AffectsCard
+                    type="system"
+                    id={s.id}
                     locationId={s.location_id}
                     roomName={room.data?.name}
-                    retired={retired}
+                    canAdd={!retired}
+                    canEdit={!retired}
                   />
                 </div>
                 <div className="stack">
@@ -254,12 +262,13 @@ export function System() {
             <div className="stack">
               <SystemNodes systemId={s.id} />
               <MoneyCard variant="place" scope={{ type: "system", id: s.id }} />
-              <EquipmentCard
-                variant="scope"
-                scope={{ type: "system", id: s.id }}
+              <AffectsCard
+                type="system"
+                id={s.id}
                 locationId={s.location_id}
                 roomName={room.data?.name}
-                retired={retired}
+                canAdd={!retired}
+                canEdit={!retired}
               />
               <ScopeHistory scope={{ type: "system", id: s.id, name: s.name }} />
               <PhotoStrip scope={{ type: "system", id: s.id, name: s.name }} />
@@ -279,12 +288,13 @@ export function System() {
           />
           <SystemNodes systemId={s.id} />
           <MoneyCard variant="place" scope={{ type: "system", id: s.id }} />
-          <EquipmentCard
-            variant="scope"
-            scope={{ type: "system", id: s.id }}
+          <AffectsCard
+            type="system"
+            id={s.id}
             locationId={s.location_id}
             roomName={room.data?.name}
-            retired={retired}
+            canAdd={!retired}
+            canEdit={!retired}
           />
           {!retired && <RemindersList scope={careScope} />}
           <ScopeHistory scope={{ type: "system", id: s.id, name: s.name }} />

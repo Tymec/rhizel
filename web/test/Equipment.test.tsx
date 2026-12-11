@@ -1,7 +1,6 @@
-import { QueryClient } from "@tanstack/react-query";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { Room } from "../src/pages/Room";
 import { System } from "../src/pages/System";
 import { Vessel } from "../src/pages/Vessel";
@@ -9,6 +8,7 @@ import { strings } from "../src/strings";
 import {
   AREA_ID,
   AREA2_ID,
+  affects,
   area,
   EQUIPMENT_ID,
   equipment,
@@ -318,7 +318,7 @@ describe("Equipment on the room page", () => {
 });
 
 describe("Equipment on system and vessel pages", () => {
-  const sys = () => {
+  const sys = (extra: Record<string, unknown> = {}) => {
     const calls = mockApi({
       [`GET /api/systems/${SYS_ID}`]: system(),
       [`GET /api/locations/${ROOM.id}`]: ROOM,
@@ -326,26 +326,24 @@ describe("Equipment on system and vessel pages", () => {
       "GET /api/species": [],
       "GET /api/plants": [],
       "GET /api/racks": [],
+      "GET /api/areas": [],
       "GET /api/systems": [system()],
       "GET /api/vessels": [],
-      "GET /api/equipment": (_b: unknown, url: URL) =>
-        url.searchParams.get("target_id") === SYS_ID ? [lights, pump] : [],
+      "GET /api/equipment": [lights, pump],
+      "GET /api/affects": [
+        affects(),
+        affects({
+          equipment: { ...affects().equipment, id: PUMP_ID, name: "Air pump", kind: "air_pump", watts: 3 },
+          via: "system",
+          via_name: "DWC tote A",
+        }),
+      ],
       "POST /api/equipment": equipment(),
+      ...extra,
     });
     renderAt(<System />, { path: "/systems/:id", url: `/systems/${SYS_ID}` });
     return calls;
   };
-
-  it("asks the server for what serves this system and lists it", async () => {
-    const calls = sys();
-    expect(await screen.findByRole("button", { name: /LED panel/ })).toBeInTheDocument();
-    expect(calls.some((c) => c.path === "/api/equipment")).toBe(true);
-    const urls = vi.mocked(fetch).mock.calls.map(([u]) => new URL(String(u), "http://localhost"));
-    const q = urls.find((u) => u.pathname === "/api/equipment")!;
-    expect(q.searchParams.get("target_type")).toBe("system");
-    expect(q.searchParams.get("target_id")).toBe(SYS_ID);
-    expect(screen.getByText("3 W · 24 h/day")).toBeInTheDocument();
-  });
 
   it("adding from a system page pre-ticks that system in the posted serves", async () => {
     const user = userEvent.setup();
@@ -362,30 +360,15 @@ describe("Equipment on system and vessel pages", () => {
     });
   });
 
-  it("a retired system with no equipment shows no card", async () => {
-    const calls = mockApi({
-      [`GET /api/systems/${SYS_ID}`]: system({ status: "retired", retired_at: "2026-11-01T00:00:00Z" }),
-      [`GET /api/locations/${ROOM.id}`]: ROOM,
-      "GET /api/species": [],
-      "GET /api/plants": [],
-      "GET /api/equipment": [],
-    });
-    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    renderAt(<System />, { path: "/systems/:id", url: `/systems/${SYS_ID}`, client });
-    await screen.findByRole("heading", { name: "DWC tote A" });
-    await waitFor(() => expect(calls.some((c) => c.path === "/api/equipment")).toBe(true));
-    // Nothing is still loading, so the missing card is the settled answer.
-    await waitFor(() => expect(client.isFetching()).toBe(0));
-    expect(screen.queryByText(S.card)).toBeNull();
-  });
-
-  it("a retired system keeps showing its equipment but can't add", async () => {
+  it("a retired system keeps showing what reached it but can't add or edit", async () => {
     mockApi({
       [`GET /api/systems/${SYS_ID}`]: system({ status: "retired", retired_at: "2026-11-01T00:00:00Z" }),
       [`GET /api/locations/${ROOM.id}`]: ROOM,
       "GET /api/species": [],
       "GET /api/plants": [],
+      "GET /api/areas": [],
       "GET /api/equipment": [lights],
+      "GET /api/affects": [affects()],
     });
     renderAt(<System />, { path: "/systems/:id", url: `/systems/${SYS_ID}` });
     expect(await screen.findByText("LED panel")).toBeInTheDocument();
@@ -393,7 +376,7 @@ describe("Equipment on system and vessel pages", () => {
     expect(screen.queryByRole("button", { name: /LED panel/ })).toBeNull();
   });
 
-  it("the vessel page lists what serves it and pre-ticks the vessel", async () => {
+  it("the vessel page lists what reaches it and pre-ticks the vessel", async () => {
     const user = userEvent.setup();
     const calls = mockApi({
       [`GET /api/vessels/${VESSEL_ID}`]: vessel(),
@@ -404,7 +387,15 @@ describe("Equipment on system and vessel pages", () => {
       "GET /api/systems": [],
       "GET /api/vessels": [vessel()],
       "GET /api/racks": [],
-      "GET /api/equipment": (_b: unknown, url: URL) => (url.searchParams.get("target_type") === "vessel" ? [fan] : []),
+      "GET /api/areas": [],
+      "GET /api/equipment": [fan],
+      "GET /api/affects": [
+        affects({
+          equipment: { ...affects().equipment, id: FAN_ID, name: "Clip fan", kind: "fan" },
+          via: "room",
+          via_name: ROOM.name,
+        }),
+      ],
       "POST /api/equipment": equipment(),
     });
     renderAt(<Vessel />, { path: "/vessels/:id", url: `/vessels/${VESSEL_ID}` });

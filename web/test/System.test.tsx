@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { System } from "../src/pages/System";
 import { strings } from "../src/strings";
-import { AREA_ID, AREA2_ID, area, equipment, plant, ROOM, SYS_ID, species, system } from "./fixtures";
+import { AREA_ID, AREA2_ID, area, plant, ROOM, SYS_ID, species, system } from "./fixtures";
 import { mockApi, renderAt } from "./render";
 
 vi.mock("uplot", () => ({
@@ -320,43 +320,5 @@ describe("System money card", () => {
     open();
     const card = await screen.findByRole("region", { name: strings.costs.money.title });
     expect(within(card).getByText(strings.costs.money.allOfIt("4 plants"), { exact: false })).toBeInTheDocument();
-  });
-
-  it("the equipment serving it says what each cost this month, and who it's shared with (board PcSystem)", async () => {
-    vi.spyOn(navigator, "language", "get").mockReturnValue("pl-PL");
-    const led = equipment({
-      serves: [
-        { type: "system", id: SYS_ID, name: S.name },
-        { type: "system", id: "s-b", name: "DWC tote B" },
-      ],
-    });
-    const pump = equipment({ id: "e-pump", name: "Air pump", watts: 3, hours_per_day: 24, serves: [] });
-    api({
-      "GET /api/settings": { timezone: "UTC", currency: "PLN" },
-      "GET /api/equipment": [led, pump],
-      "GET /api/costs/scope": {
-        month_minor: 1236,
-        lifetime_minor: 1236,
-        gave_back_minor: 0,
-        passed_on: null,
-        parts: [],
-        month_parts: [],
-        since: "2026-11-01",
-        badge: null,
-        equipment: [{ equipment_id: led.id, minor: 1030 }],
-      },
-    });
-    open();
-    const text = (el: HTMLElement | null) => (el?.textContent ?? "").replace(/\s/g, " ");
-    const row = await screen.findByText(/shared with DWC tote B/);
-    expect(text(row.closest("button") ?? row.parentElement)).toContain("45 W · 16 h/day · shared with DWC tote B");
-    expect(
-      screen.getByText(strings.costs.money.thisMonthSuffix("10,30 zł").replace(/\s/g, " "), {
-        normalizer: (x) => x.replace(/\s/g, " "),
-      }),
-    ).toBeInTheDocument();
-    // No money for it this month: kind and power as before.
-    expect(screen.getByText("3 W · 24 h/day")).toBeInTheDocument();
-    expect(screen.getByText(strings.costs.money.serving)).toBeInTheDocument();
   });
 });

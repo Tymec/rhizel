@@ -178,12 +178,8 @@ export const costs = {
       itsShareTag: "its share",
       seeInCosts: "See in Costs",
       change: "Change",
-      /** The equipment card's heading on a system or vessel: "Equipment serving it". */
-      serving: "serving it",
       /** "10,30 zł this month" beside a piece of equipment. */
       thisMonthSuffix: (amount: string) => `${amount} this month`,
-      /** "shared with DWC tote B" */
-      sharedWith: (names: readonly string[]) => `shared with ${names.join(", ")}`,
     },
     harvests: {
       /** "Valued at 40 zł/kg (basil, average price)." */

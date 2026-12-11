@@ -87,10 +87,11 @@ export const useRestoreProduct = (id: string) =>
 export const useDeleteProduct = (id: string) =>
   useChangeProducts(() => apiFetch<{ deleted: true }>(`/api/products/${id}`, { method: "DELETE" }));
 
-export const useEquipment = (q: EquipmentFilter = {}) =>
+export const useEquipment = (q: EquipmentFilter = {}, enabled = true) =>
   useQuery({
     queryKey: gk.equipment(q),
     queryFn: () => apiFetch<EquipmentView[]>(`/api/equipment${qs(q)}`),
+    enabled,
   });
 
 /** What reaches a plant, system or vessel now: devices by the most specific way they get to it. */

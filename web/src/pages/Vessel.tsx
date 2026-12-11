@@ -12,7 +12,7 @@ import { RemindersList } from "../components/care/RemindersList";
 import { ScopeHistory } from "../components/care/ScopeHistory";
 import { MoneyCard } from "../components/costs/MoneyCard";
 import { SelectField, TextField } from "../components/fields";
-import { EquipmentCard } from "../components/gear/EquipmentCard";
+import { AffectsCard } from "../components/gear/AffectsCard";
 import { Icon } from "../components/icons";
 import { Card, Row, TopBar } from "../components/kit";
 import { PhotoSheet } from "../components/PhotoInput";
@@ -154,12 +154,13 @@ export function Vessel() {
             </div>
             <div className="stack">
               {!(batchesBlock && hasMoney) && <MoneyCard variant="place" scope={{ type: "vessel", id: v.id }} />}
-              <EquipmentCard
-                variant="scope"
-                scope={{ type: "vessel", id: v.id }}
+              <AffectsCard
+                type="vessel"
+                id={v.id}
                 locationId={v.location_id}
                 roomName={rooms.data?.find((r) => r.id === v.location_id)?.name}
-                retired={!active}
+                canAdd={active}
+                canEdit={active}
               />
               <ScopeHistory scope={{ type: "vessel", id: v.id, name: v.name }} />
             </div>
@@ -181,12 +182,13 @@ export function Vessel() {
           {plantsBlock}
           {batchesBlock}
           <MoneyCard variant="place" scope={{ type: "vessel", id: v.id }} />
-          <EquipmentCard
-            variant="scope"
-            scope={{ type: "vessel", id: v.id }}
+          <AffectsCard
+            type="vessel"
+            id={v.id}
             locationId={v.location_id}
             roomName={rooms.data?.find((r) => r.id === v.location_id)?.name}
-            retired={!active}
+            canAdd={active}
+            canEdit={active}
           />
           {active && <RemindersList scope={{ type: "vessel", id: v.id }} />}
           <ScopeHistory scope={{ type: "vessel", id: v.id, name: v.name }} />

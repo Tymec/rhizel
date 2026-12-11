@@ -183,6 +183,12 @@ export const gear = {
       card: "Equipment",
       add: "Add equipment",
     },
+    affects: {
+      title: "What affects it",
+      wholeRoom: "Whole room",
+      beside: "Beside",
+      none: "Nothing reaches it yet",
+    },
     used: {
       title: "What you used",
       addLine: "+ Add what you used",
