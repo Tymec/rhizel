@@ -34,6 +34,7 @@ import {
   areaMembers,
   besideOf,
   convertAreaPicks,
+  dropRedundantPlants,
   type Serve as Reached,
   reachViews,
   serveKey,
@@ -158,6 +159,21 @@ async function assertRack(tx: Executor, rackId: string, roomId: string) {
   if (row.locationId !== roomId) throw bad(EQUIPMENT_MESSAGES.rackElsewhere);
 }
 
+/**
+ * Shared-locks the areas (in id order, before anything else of theirs): deleting an area converts its picks, so it
+ * must wait for the save that holds this lock. Gives each found area's room.
+ */
+async function lockAreas(tx: Executor, ids: string[]): Promise<Map<string, string>> {
+  if (ids.length === 0) return new Map();
+  const rows = await tx
+    .select({ id: area.id, room: area.locationId })
+    .from(area)
+    .where(inArray(area.id, ids))
+    .orderBy(area.id)
+    .for("share");
+  return new Map(rows.map((r) => [r.id, r.room]));
+}
+
 /** Every target must exist, be live and sit in the room (a plant's room is its open placement's). */
 async function assertServes(tx: Executor, serves: Serve[], roomId: string) {
   const ids = (type: ServeTarget) => serves.filter((s) => s.type === type).map((s) => s.id);
@@ -174,14 +190,7 @@ async function assertServes(tx: Executor, serves: Serve[], roomId: string) {
     });
   };
   if (areas.length) {
-    // Shared lock: deleting the area converts its picks, so it must wait for this one.
-    const rows = await tx
-      .select({ id: area.id, room: area.locationId })
-      .from(area)
-      .where(inArray(area.id, areas))
-      .orderBy(area.id)
-      .for("share");
-    const byId = new Map(rows.map((r) => [r.id, r.room]));
+    const byId = await lockAreas(tx, areas);
     for (const id of areas) {
       if (!byId.has(id)) throw bad(AREA_MESSAGES.unknownArea);
       if (byId.get(id) !== roomId) throw bad(AREA_MESSAGES.areaPickElsewhere);
@@ -393,8 +402,9 @@ export async function createEquipment(db: Db, input: EquipmentInput, today: stri
     if (!room) throw bad(EQUIPMENT_MESSAGES.unknownRoom);
     if (input.rack_id) await assertRack(tx, input.rack_id, input.location_id);
     if (input.whole_room && input.serves?.length) throw bad(AREA_MESSAGES.wholeRoomWithPicks);
-    const serves = input.whole_room ? [] : dedupe(input.serves ?? []);
-    await assertServes(tx, serves, input.location_id);
+    const picked = input.whole_room ? [] : dedupe(input.serves ?? []);
+    await assertServes(tx, picked, input.location_id);
+    const serves = await dropRedundantPlants(tx, picked);
     const power = input.power ?? "fixed";
     const [row] = await tx
       .insert(equipment)
@@ -445,6 +455,13 @@ export async function patchEquipment(db: Db, id: string, input: EquipmentPatch):
     const rackId = input.rack_id !== undefined ? input.rack_id : moved ? null : old.rackId;
     if (rackId && (input.rack_id || moved)) await assertRack(tx, rackId, roomId);
 
+    // Every area of the new picks is locked before the stored picks are read, the ones it already had too, so a
+    // concurrent area delete can't convert them under this save and leave a pick of an area that's gone.
+    const sentAreas = (input.serves ?? []).filter((s) => s.type === "area").map((s) => s.id);
+    if (!input.whole_room && sentAreas.length) {
+      const found = await lockAreas(tx, sentAreas);
+      if (sentAreas.some((a) => !found.has(a))) throw bad(AREA_MESSAGES.unknownArea);
+    }
     const prev = (await tx.select().from(equipmentServes).where(eq(equipmentServes.equipmentId, id))).map(
       (s): Serve => ({ type: s.targetType as ScopeTarget, id: s.targetId }),
     );
@@ -458,6 +475,7 @@ export async function patchEquipment(db: Db, id: string, input: EquipmentPatch):
       next.filter((s) => !had.has(serveKey(s))),
       roomId,
     );
+    if (input.serves && !wholeRoom) next = await dropRedundantPlants(tx, next);
     if (moved) {
       // An area of the old room can't stay: it becomes picks of what it holds, which then drop as they're in the
       // old room too (design: "An area scope that can't stay").

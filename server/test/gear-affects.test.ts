@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { equipmentServes } from "../src/db/schema.js";
 import { careApi } from "./careHelpers.js";
 import { makeTestApp, type TestApp } from "./helpers.js";
 
@@ -56,7 +57,8 @@ describe("what affects it", () => {
     await ok("POST", `/api/equipment/${old.id}/retire`, {});
     expect(short(await affects("plant", p.id))).toEqual([
       ["Area lamp", "area", "Top shelf", "under"],
-      ["Both lamp", "plant", "Basil", "under"],
+      // The plant pick inside the picked area is dropped when saved, so it counts once, through the area.
+      ["Both lamp", "area", "Top shelf", "under"],
       ["Tray lamp", "vessel", "Tray A", "under"],
     ]);
     expect(short(await affects("vessel", v.id)).map((x) => x[0])).toEqual(["Area lamp", "Both lamp", "Tray lamp"]);
@@ -92,13 +94,9 @@ describe("what affects it", () => {
     const shelf = (await ok("POST", "/api/areas", { location_id: r, name: "Shelf" }, 201)) as { id: string };
     const v = await vessel(r, { area_id: shelf.id });
     const p = await plant({ type: "vessel", id: v.id });
-    const lamp = await make(r, {
-      serves: [
-        { type: "area", id: shelf.id },
-        { type: "plant", id: p.id },
-      ],
-      beside: [{ type: "vessel", id: v.id }],
-    });
+    const lamp = await make(r, { serves: [{ type: "area", id: shelf.id }], beside: [{ type: "vessel", id: v.id }] });
+    // A plant pick inside the area can't be saved through the API any more, but an older one may be stored.
+    await t.db.insert(equipmentServes).values({ equipmentId: lamp.id, targetType: "plant", targetId: p.id });
     expect(short(await affects("plant", p.id))[0]!.slice(1)).toEqual(["plant", "Pepper", "beside"]);
     // The tray leaves the shelf: the lamp still reaches the picked plant, but not the tray its tag is on.
     await ok("POST", "/api/areas/move", { area_id: null, items: [{ type: "vessel", id: v.id }] });

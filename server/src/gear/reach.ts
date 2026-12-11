@@ -66,6 +66,34 @@ export async function areaMembers(tx: Executor, areaIds: string[]): Promise<Map<
 }
 
 /**
+ * Drops a plant pick whose system or vessel the picks already cover (picked itself, or standing in a picked area):
+ * it would be split twice. The same rule as the equipment form's.
+ */
+export async function dropRedundantPlants<T extends { type: string; id: string }>(
+  tx: Executor,
+  serves: T[],
+): Promise<T[]> {
+  const plants = serves.filter((s) => s.type === "plant").map((s) => s.id);
+  if (plants.length === 0) return serves;
+  const members = await areaMembers(
+    tx,
+    serves.filter((s) => s.type === "area").map((s) => s.id),
+  );
+  const covered = new Set([...serves.map(serveKey), ...[...members.values()].flat().map(serveKey)]);
+  const homes = await tx
+    .select({ plantId: placement.plantId, systemId: site.systemId, vesselId: placement.vesselId })
+    .from(placement)
+    .leftJoin(site, eq(site.id, placement.siteId))
+    .where(and(inArray(placement.plantId, plants), isNull(placement.validTo)));
+  const redundant = new Set(
+    homes
+      .filter((h) => covered.has(h.systemId ? `system:${h.systemId}` : `vessel:${h.vesselId}`))
+      .map((h) => `plant:${h.plantId}`),
+  );
+  return serves.filter((s) => !redundant.has(serveKey(s)));
+}
+
+/**
  * What each device reaches now, in a fixed number of queries. Whole room: nothing (a room cost). Otherwise its
  * picked systems, vessels and plants as stored (stale ones stay until the grower unticks them) plus the live members
  * of each picked area; deduplicated, sorted, never an area.

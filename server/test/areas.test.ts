@@ -371,3 +371,85 @@ describe("an area scope that can't stay", () => {
     expect(before).toEqual(split([`system:${s.id}`]));
   });
 });
+
+describe("saving a device's picks", () => {
+  it("a save that keeps an area it already picked waits for that area being deleted, then refuses it", async () => {
+    const r = await room();
+    const shelf = await addArea(r, "Shelf");
+    const other = await tote(r);
+    const lamp = await lampOn(t, r, [{ type: "area", id: shelf.id }]);
+    let release!: () => void;
+    const held = new Promise<void>((res) => {
+      release = res;
+    });
+    let locked!: () => void;
+    const isLocked = new Promise<void>((res) => {
+      locked = res;
+    });
+    // Holds the area as deleteArea does (its first step) until released.
+    const holder = t.db.transaction(async (tx) => {
+      await tx.select().from(area).where(eq(area.id, shelf.id)).for("update");
+      locked();
+      await held;
+      await tx.delete(area).where(eq(area.id, shelf.id));
+    });
+    await isLocked;
+    let done = false;
+    const save = api("PATCH", `/api/equipment/${lamp}`, {
+      serves: [
+        { type: "area", id: shelf.id },
+        { type: "system", id: other.id },
+      ],
+    }).then((res) => {
+      done = true;
+      return res;
+    });
+    await new Promise((res) => setTimeout(res, 300));
+    expect(done).toBe(false);
+    release();
+    await holder;
+    expect((await save).statusCode).toBe(400);
+    const picks = await t.db.select().from(equipmentServes).where(eq(equipmentServes.equipmentId, lamp));
+    expect(picks.map((p) => p.targetId)).toEqual([shelf.id]);
+  });
+
+  it("a plant pick inside something the picks already cover is dropped, as the form does", async () => {
+    const r = await room();
+    const shelf = await addArea(r, "Shelf");
+    const inArea = await tray(r, { area_id: shelf.id });
+    const loose = await tray(r);
+    const a = await plant({ type: "vessel", id: inArea.id }, { name: "In the area" });
+    const b = await plant({ type: "vessel", id: loose.id }, { name: "Loose" });
+    const c = await plant({ type: "vessel", id: loose.id }, { name: "Also loose" });
+    const made = await ok(
+      "POST",
+      "/api/equipment",
+      {
+        location_id: r,
+        kind: "light",
+        name: "Lamp",
+        serves: [
+          { type: "area", id: shelf.id },
+          { type: "plant", id: a.id },
+          { type: "plant", id: b.id },
+        ],
+      },
+      201,
+    );
+    const stored = async () =>
+      (await t.db.select().from(equipmentServes).where(eq(equipmentServes.equipmentId, made.id)))
+        .map((p) => `${p.targetType}:${p.targetId}`)
+        .sort();
+    expect(await stored()).toEqual([`area:${shelf.id}`, `plant:${b.id}`].sort());
+    // Picking the loose tray as well covers its plants.
+    await ok("PATCH", `/api/equipment/${made.id}`, {
+      serves: [
+        { type: "vessel", id: loose.id },
+        { type: "plant", id: b.id },
+        { type: "plant", id: c.id },
+        { type: "plant", id: a.id },
+      ],
+    });
+    expect(await stored()).toEqual([`plant:${a.id}`, `vessel:${loose.id}`].sort());
+  });
+});

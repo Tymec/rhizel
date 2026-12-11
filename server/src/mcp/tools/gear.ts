@@ -80,7 +80,7 @@ export function registerGearTools(server: McpServer, { db, config }: McpDeps): v
     "add_equipment",
     {
       title: "Add equipment",
-      description: `A piece of equipment in a room (room ids from find). kind: ${EQUIPMENT_KINDS.join(", ")}. power: fixed (watts, hours_per_day) or none; fixed is the default. What it reaches: whole_room true (a room fan or heater; not together with serves), or serves: areas (it follows what moves in and out), systems, vessels or plants, all in the same room. Lights only: beside lists things it reaches that sit beside it rather than under it.`,
+      description: `A piece of equipment in a room (room ids from find). kind: ${EQUIPMENT_KINDS.join(", ")}. power: fixed (watts, hours_per_day) or none; fixed is the default. What it reaches: whole_room true (a room fan or heater; not together with serves), or serves: areas (it follows what moves in and out), systems, vessels or plants, all in the same room; a plant pick inside a system, vessel or area already picked is dropped (it would be split twice). Lights only: beside lists things it reaches that sit beside it rather than under it.`,
       inputSchema: EquipmentInputSchema.shape,
       annotations: WRITE,
     },
@@ -92,7 +92,7 @@ export function registerGearTools(server: McpServer, { db, config }: McpDeps): v
     {
       title: "Update equipment",
       description:
-        "Change equipment: name, kind, room (location_id), rack, power (fixed or none; none clears watts and hours), watts, hours_per_day, in_use_since, notes, or what it reaches: whole_room true clears serves; serves (areas, systems, vessels, plants) replaces the whole list and turns whole_room off. beside (lights only) replaces the set of things that sit beside it. Moving it to another room clears its rack unless one in that room is given, and drops what it served outside that room (an area becomes what it held, then drops too). Fields left out stay as they are.",
+        "Change equipment: name, kind, room (location_id), rack, power (fixed or none; none clears watts and hours), watts, hours_per_day, in_use_since, notes, or what it reaches: whole_room true clears serves; serves (areas, systems, vessels, plants) replaces the whole list (same rule for plants) and turns whole_room off. beside (lights only) replaces the set of things that sit beside it. Moving it to another room clears its rack unless one in that room is given, and drops what it served outside that room (an area becomes what it held, then drops too). Fields left out stay as they are.",
       inputSchema: { equipment_id: z.uuid(), ...EquipmentPatchSchema.shape },
       annotations: WRITE,
     },
