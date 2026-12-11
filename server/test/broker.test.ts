@@ -120,8 +120,31 @@ describe("broker logins", () => {
     const pw = makeNodePassword();
     await admin.createNode(id(8), pw);
     const node = await connectMqtt(url(), { clientId: id(8), username: id(8), password: pw, onError: () => {} });
+    const topic = `rhizel/${id(8)}/meta`;
+    // mqtt 5.17 reads the broker's Maximum Packet Size from the CONNACK and refuses an oversized publish itself,
+    // so nothing is sent. A faulty node client would send it, so also write the bytes by hand: the broker must
+    // still drop the connection.
+    const refused = await new Promise<Error | undefined>((r) =>
+      node.publish(topic, "x".repeat(70_000), { qos: 0 }, (err) => r(err)),
+    );
+    expect(refused?.message).toMatch(/Maximum Packet Size/);
+    expect(node.connected).toBe(true);
+
     const closed = new Promise<void>((r) => node.once("close", () => r()));
-    node.publish(`rhizel/${id(8)}/meta`, "x".repeat(70_000), { qos: 0 });
+    const body = Buffer.concat([
+      Buffer.from([topic.length >> 8, topic.length & 0xff]),
+      Buffer.from(topic),
+      Buffer.from([0]), // no properties
+      Buffer.alloc(70_000, "x"),
+    ]);
+    const length: number[] = [];
+    for (let n = body.length; ; ) {
+      const b = n & 0x7f;
+      n >>= 7;
+      length.push(n ? b | 0x80 : b);
+      if (!n) break;
+    }
+    node.stream.write(Buffer.concat([Buffer.from([0x30, ...length]), body])); // PUBLISH, QoS 0
     await closed;
     node.end(true);
   });
