@@ -1,8 +1,8 @@
-import { Link, Navigate } from "react-router";
+import { Link, Navigate, useLocation } from "react-router";
 import { useAbout } from "../api/aboutQueries";
 import { Icon, type IconName } from "../components/icons";
 import { PageTitle, TopBar } from "../components/kit";
-import { useAlertCount, useNavModel, useSafetyBadge } from "../components/navItems";
+import { PLACES, useAlertCount, useNavModel, useSafetyBadge } from "../components/navItems";
 import { strings } from "../strings";
 import { useWide } from "../useWide";
 import { buildVersion, newerRelease, VersionDot } from "./settings/About";
@@ -34,6 +34,10 @@ export function More() {
   const alerts = useAlertCount();
   const badge = useSafetyBadge();
   const about = useAbout().data;
+  const from = (useLocation().state as { from?: string } | null)?.from;
+  // The tab More was opened from (its header button says so); Today when nobody did, e.g. after a reload.
+  const tab = PLACES.find((p) => p.to === from);
+  const back = tab ? { to: tab.to, label: tab.label } : { to: "/", label: strings.pages.today };
   if (wide) return <Navigate to="/" replace />;
   const listed = [...nav.risen, ...nav.more];
   const has = (to: string) => listed.some((i) => i.to === to);
@@ -67,7 +71,7 @@ export function More() {
   ].filter(Boolean);
   return (
     <section className="page page-narrow stack">
-      <TopBar backTo="/" backLabel={strings.pages.today} />
+      <TopBar backTo={back.to} backLabel={back.label} />
       <PageTitle title={M.title} />
       {first.length > 0 && (
         <nav aria-label={`${M.rows.alerts.title}, ${M.rows.safety.title}`} className="kit-card">

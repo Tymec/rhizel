@@ -230,7 +230,13 @@ export function Places() {
   const rooms = locations.data ?? [];
   const addLabel = shelf ? strings.gear.shelf.add : strings.places.addRoom;
   const summary = wide
-    ? strings.places.summary(rooms.length, liveSystems.length, liveVessels.length, alive.length)
+    ? strings.places.summary(
+        rooms.length,
+        liveSystems.length,
+        liveVessels.length,
+        alive.length,
+        liveSystems.filter((s) => s.type === "soil_pot").length,
+      )
     : strings.places.summaryShort(rooms.length, alive.length);
 
   return (
@@ -320,6 +326,7 @@ export function Places() {
                       ves.length,
                       inRoom,
                       (areas.data ?? []).filter((a) => a.location_id === l.id).length,
+                      sys.filter((s) => s.type === "soil_pot").length,
                     )}
                     action={
                       !pending && (

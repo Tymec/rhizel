@@ -18,7 +18,7 @@ export const plants = {
     noMatch: (q: string) => `No plants match "${q}".`,
     none: "No plants yet. Add the first one.",
     notPlaced: "Not placed yet",
-    day: (n: number) => `day ${n}`,
+    day: (n: number) => (n === 0 ? "first day" : `day ${n}`),
     name: "Name",
     species: "Species",
     cultivar: "Variety",

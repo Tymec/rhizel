@@ -448,6 +448,15 @@ describe("Plant page care", () => {
     expect(within(fold).getByRole("button", { name: new RegExp(strings.plantFocus.change) })).toBeInTheDocument();
   });
 
+  it("a soil pot has no water-chemistry targets to show or edit", async () => {
+    api({ [`GET /api/systems/${SYS_ID}`]: system({ type: "soil_pot", layout: { type: "single" } }), ...stage() });
+    open();
+    const fold = (await screen.findByText(strings.plantFocus.aboutPlant)).closest("details")!;
+    await within(fold).findByRole("button", { name: new RegExp(strings.plantFocus.change) });
+    expect(within(fold).queryByText(strings.plant.careTargets)).toBeNull();
+    expect(within(fold).queryByRole("button", { name: strings.plant.editOverrides })).toBeNull();
+  });
+
   it("About this plant names the species, and so does the line under a name that doesn't", async () => {
     api();
     open();

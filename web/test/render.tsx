@@ -71,7 +71,7 @@ export async function clearRenderedClients(): Promise<void> {
 /** Renders `element` at `path` (pattern) for `url` inside a fresh QueryClient and memory router. */
 export function renderAt(
   element: ReactNode,
-  { path, url, client: given }: { path: string; url: string; client?: QueryClient },
+  { path, url, client: given, state }: { path: string; url: string; client?: QueryClient; state?: unknown },
 ) {
   const client =
     given ?? new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
@@ -91,7 +91,7 @@ export function renderAt(
         ],
       },
     ],
-    { initialEntries: [url] },
+    { initialEntries: [state === undefined ? url : { pathname: url, state }] },
   );
   const result = render(
     <QueryClientProvider client={client}>

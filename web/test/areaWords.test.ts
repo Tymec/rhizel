@@ -6,6 +6,9 @@ describe("area words", () => {
     expect(strings.places.roomMeta(4, 4, 0, 2)).toBe("2 areas · 4 systems · 4 vessels");
     expect(strings.places.roomMeta(1, 0, 0)).toBe("1 system");
     expect(strings.places.roomMeta(0, 0, 0)).toBe("Empty");
+    expect(strings.places.roomMeta(1, 0, 0, 0, 1)).toBe("1 pot");
+    expect(strings.places.roomMeta(3, 0, 1, 0, 2)).toBe("2 pots · 1 system · 1 plant");
+    expect(strings.places.summary(1, 3, 0, 2, 2)).toBe("1 room · 2 pots · 1 system · 0 vessels · 2 plants");
   });
 
   it("the delete ask names what stays and the lights", () => {

@@ -192,7 +192,10 @@ function PlantPage({ p, species }: { p: PlantView; species?: SpeciesView }) {
       )}
     </Card>
   );
-  const targets = species && <CareTargets p={p} species={species} open={() => setSheet("targets")} />;
+  // pH, EC and water temperature: a soil pot has no water to hold them.
+  const targets = species && (pl?.type !== "site" || home.data) && home.data?.type !== "soil_pot" && (
+    <CareTargets p={p} species={species} open={() => setSheet("targets")} />
+  );
   const history = (
     <section className="stack-tight" aria-label={strings.plant.history}>
       <div className="section-h">

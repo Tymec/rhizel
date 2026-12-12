@@ -10,7 +10,7 @@ import { mockApi, renderAt } from "./render";
 
 afterEach(() => setWide(false));
 
-const open = (routes: Record<string, unknown> = {}) => {
+const open = (routes: Record<string, unknown> = {}, state?: unknown) => {
   mockApi({
     "GET /api/auth/me": { ok: true },
     "GET /api/safety": safetyFixture(),
@@ -26,7 +26,7 @@ const open = (routes: Record<string, unknown> = {}) => {
     },
     ...routes,
   });
-  return renderAt(<More />, { path: "/more", url: "/more" });
+  return renderAt(<More />, { path: "/more", url: "/more", state });
 };
 const rows = () =>
   screen
@@ -35,6 +35,15 @@ const rows = () =>
     .filter(Boolean);
 
 describe("More page", () => {
+  it("goes back to Today by default and to the tab it was opened from", async () => {
+    const { unmount } = open();
+    expect(await screen.findByRole("link", { name: strings.pages.today })).toHaveAttribute("href", "/");
+    unmount();
+    open({}, { from: "/plants" });
+    expect(await screen.findByRole("link", { name: strings.nav.plants })).toHaveAttribute("href", "/plants");
+    expect(screen.queryByRole("link", { name: strings.pages.today })).toBeNull();
+  });
+
   it("a fresh install lists Activity, Gallery and Settings only, and the version line", async () => {
     open();
     expect(await screen.findByText("Rhizel 0.5.0")).toBeInTheDocument();

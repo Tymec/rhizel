@@ -177,7 +177,15 @@ export function Room() {
           ) : (
             systems.data &&
             vessels.data && (
-              <p className="muted">{strings.places.roomMeta(all.length, ves.length, 0, areaList.length)}</p>
+              <p className="muted">
+                {strings.places.roomMeta(
+                  all.length,
+                  ves.length,
+                  0,
+                  areaList.length,
+                  all.filter((s) => s.type === "soil_pot").length,
+                )}
+              </p>
             )
           )}
         </div>
