@@ -15,7 +15,7 @@ import { Switch } from "../Switch";
 import { type Grows, KIND_PICKS, KIND_PRESETS, type KindPick } from "./kindPresets";
 import { problemText } from "./problemText";
 import { IconPicker, ProfileFields } from "./SpeciesFields";
-import { copyCare, type FillKey, initialShort, refill, type ShortDraft, touch } from "./shortDraft";
+import { copyCare, type FillKey, forSave, initialShort, refill, type ShortDraft, touch } from "./shortDraft";
 import { slugify, toSpecies } from "./speciesDraft";
 
 const K = strings.kinds;
@@ -70,12 +70,12 @@ export function ShortSpeciesForm({
       submitLabel={K.submit}
       renderLayout={renderLayout}
       extraActions={extraActions}
-      canSubmit={(d) => toSpecies(d, slugify(d.common)).success && !clash(d)}
-      onSave={(d) => save.mutateAsync(toSpecies(d, slugify(d.common)).data!)}
+      canSubmit={(d) => toSpecies(forSave(d), slugify(d.common)).success && !clash(d)}
+      onSave={(d) => save.mutateAsync(toSpecies(forSave(d), slugify(d.common)).data!)}
       onSaved={(v) => (onDone ? onDone(v as SpeciesView) : finish((v as SpeciesView).id))}
       render={(d, set) => {
         const taken = clash(d);
-        const parsed = toSpecies(d, slugify(d.common));
+        const parsed = toSpecies(forSave(d), slugify(d.common));
         const firstIssue = parsed.success ? null : parsed.error.issues[0];
         /** Sets values and marks the fields as the grower's own. */
         const edit = (next: ShortDraft, ...keys: FillKey[]) => set(touch(next, ...keys));
@@ -352,7 +352,7 @@ function KindCards({ value, onChange }: { value: KindPick; onChange: (v: KindPic
             onKeyDown={(e) => move(e, i)}
           >
             <span className="kind-card-icon">
-              <PlantGlyph name={KIND_PRESETS[p].icon} />
+              <PlantGlyph name={KIND_PRESETS[p].icon} size={22} />
             </span>
             <b>{K.picks[p].title}</b>
             <small className="muted">{K.picks[p].sub}</small>

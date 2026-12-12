@@ -1,5 +1,5 @@
 import type { Species } from "@rhizel/shared";
-import { type Grows, type KindPick, kindFill } from "./kindPresets";
+import { type Grows, inWater, type KindPick, kindFill } from "./kindPresets";
 import { type Draft, toDraft } from "./speciesDraft";
 
 /** The fields a pick fills. Once the grower edits one, a later pick leaves it alone. */
@@ -83,4 +83,16 @@ export function copyCare(d: ShortDraft, from: Species): ShortDraft {
     },
     ...FILL_KEYS,
   );
+}
+
+/**
+ * The draft as it is saved: a kind grown in soil has no pH or EC, so values left in those hidden boxes (copied from
+ * another kind, or typed before Grows in changed) are not sent.
+ */
+export function forSave(d: ShortDraft): ShortDraft {
+  if (inWater(d.kind as Grows)) return d;
+  const profiles = Object.fromEntries(
+    Object.entries(d.profiles).map(([k, p]) => [k, { ...p, ranges: { ...p.ranges, ph: ["", ""], ec: ["", ""] } }]),
+  ) as ShortDraft["profiles"];
+  return { ...d, profiles };
 }

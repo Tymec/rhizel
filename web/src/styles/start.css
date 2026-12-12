@@ -406,6 +406,29 @@
 .kind-card[aria-checked="true"] small {
   color: var(--accent);
 }
+/* Narrow phones: tighter cards, so "Pothos, palm, fern" still fits on its one line; the narrowest get one column. */
+@media (max-width: 389px) {
+  .kind-cards {
+    gap: 6px;
+  }
+  .kind-card {
+    grid-template-columns: 18px minmax(0, 1fr);
+    column-gap: 6px;
+    padding-inline: 6px;
+  }
+  .kind-card[aria-checked="true"] {
+    padding-inline: 5px;
+  }
+  .kind-card-icon > svg {
+    width: 18px;
+    height: 18px;
+  }
+}
+@media (max-width: 349px) {
+  .kind-cards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
 .kind-range {
   display: flex;
   align-items: center;
@@ -417,7 +440,7 @@
 }
 @media (hover: hover) {
   .kind-card:hover {
-    filter: brightness(1.08);
+    border-color: var(--accent);
   }
 }
 /* The plain icon picker (no card): where there is room all nine sit in one row, so none is left alone on a second. */

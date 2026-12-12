@@ -3,7 +3,7 @@ import { SpeciesSchema } from "@rhizel/shared";
 import { describe, expect, it } from "vitest";
 import { KIND_PICKS, kindFill } from "../src/components/species/kindPresets";
 import { problemText } from "../src/components/species/problemText";
-import { copyCare, initialShort, refill, touch } from "../src/components/species/shortDraft";
+import { copyCare, forSave, initialShort, refill, touch } from "../src/components/species/shortDraft";
 import { slugify, toSpecies } from "../src/components/species/speciesDraft";
 import { strings } from "../src/strings";
 
@@ -144,5 +144,33 @@ describe("what stops a kind from being saved, in plain words", () => {
   it("never shows a key", () => {
     for (const d of [withWater("12", "10"), withWater("7", ""), withWater("40", "30", "dormant")])
       expect(first(d)).not.toMatch(/profiles|default|water_every_days|›/);
+  });
+});
+
+describe("what is saved", () => {
+  const wet = {
+    id: "pothos",
+    names: { common: "Pothos" },
+    kind: "both",
+    stages: ["growing"],
+    profiles: { default: { ph: [5.8, 6.5], ec: [0.6, 1.2], water_every_days: [7, 10] } },
+    icon: "foliage",
+    harvest: false,
+  } as Species;
+
+  it("leaves pH and EC out for a kind grown in soil, even when they were copied in", () => {
+    const d = copyCare(initialShort("Kentia palm", "soil"), wet);
+    expect(d.profiles.default!.ranges.ph).toEqual(["5.8", "6.5"]);
+    const sent = toSpecies(forSave(d), "kentia-palm");
+    expect(sent.success).toBe(true);
+    expect(sent.data!.profiles.default).toEqual({ water_every_days: [7, 10] });
+  });
+
+  it("keeps them for a kind grown in water", () => {
+    const d = copyCare(initialShort("Kentia palm", "hydro"), wet);
+    expect(toSpecies(forSave(d), "kentia-palm").data!.profiles.default).toMatchObject({
+      ph: [5.8, 6.5],
+      ec: [0.6, 1.2],
+    });
   });
 });

@@ -20,7 +20,7 @@ export const kinds = {
   moreSub: "Latin name, icon, feeding, stages",
   copy: "Copy care from",
   copyPick: "Pick a kind like it",
-  copyHint: "Fills everything below from that kind.",
+  copyHint: "Fills in the care, icon and stages from that kind.",
   latinHint: "for example Howea forsteriana",
   feed: "Feed every",
   humidity: "Humidity",
