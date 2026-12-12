@@ -67,6 +67,21 @@ describe("where an Activity target opens", () => {
   });
 });
 
+describe("light readings in Activity", () => {
+  it("say what was logged", () => {
+    expect(what("env_reading.create", { metric: "lux", value: 900 })).toBe("Logged light");
+    expect(what("env_reading.create", { metric: "probe_c", value: 25 })).toBe("Logged probe temperature");
+    expect(what("env_reading.delete", { metric: "lux" })).toBe("Deleted a light reading");
+  });
+
+  it("link to what was read, and not to what is gone", () => {
+    expect(targetPath({ type: "vessel", id: "v1", label: "Basil tray" })).toBe("/vessels/v1");
+    expect(targetPath({ type: "system", id: "s1", label: "Tote" })).toBe("/systems/s1");
+    expect(targetPath({ type: "area", id: "a1", label: "Shelf" }, "r1")).toBe("/places/r1#area-a1");
+    expect(targetPath({ type: "plant", id: "p1", label: "Basil", gone: true })).toBeNull();
+  });
+});
+
 describe("extras in Activity", () => {
   it("says which extra was switched", () => {
     expect(what("settings.update", { changes: { "extras.costs": [false, true] } })).toBe("Costs enabled");
