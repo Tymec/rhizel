@@ -66,6 +66,13 @@ describe("Equipment page", () => {
     expect(within(now).getByText(/Grow shelf/)).toBeInTheDocument();
   });
 
+  it("the header names the area it reaches, else the room", async () => {
+    page(detail());
+    await screen.findByRole("heading", { name: "LED panel" });
+    const head = document.querySelector(".page-head") as HTMLElement;
+    expect(head.textContent).toContain("Light · Grow shelf");
+  });
+
   it("a heater: its set point, and probe readings with Log even when there are none", async () => {
     page(detail({ kind: "heater", level: null, level_max: null, on_at: null, off_at: null, setpoint_c: 27 }));
     const now = await screen.findByRole("region", { name: P.now });

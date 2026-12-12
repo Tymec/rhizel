@@ -67,6 +67,8 @@ export function Equipment() {
     return detail.error ? <p className="page muted">{loadErrorText(detail.error)}</p> : <Skeleton kind="page" />;
   const e = detail.data;
   const room = rooms.data?.find((r) => r.id === e.location_id);
+  // The area it sits in (several: all of them), else the room.
+  const where = e.reaches.areas.length ? e.reaches.areas.map((a) => a.name).join(", ") : room?.name;
   const stopped = e.status === "retired";
   return (
     <section className="page stack">
@@ -74,7 +76,7 @@ export function Equipment() {
       <header className="page-head">
         <div className="page-head-main">
           <h1>{e.name}</h1>
-          <p className="muted">{[strings.gear.kinds[e.kind], room?.name].filter(Boolean).join(" · ")}</p>
+          <p className="muted">{[strings.gear.kinds[e.kind], where].filter(Boolean).join(" · ")}</p>
         </div>
         <div className="page-head-actions">
           {stopped && (

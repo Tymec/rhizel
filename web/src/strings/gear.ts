@@ -181,7 +181,8 @@ export const gear = {
       stop: "Stopped using it",
       restore: "Using it again",
       delete: "Delete",
-      deleteAsk: (name: string) => `Delete ${name}? This can't be undone.`,
+      deleteAsk: (name: string, readings = 0) =>
+        `Delete ${name}? This can't be undone.${readings === 0 ? "" : ` Its ${readings} ${readings === 1 ? "reading goes" : "readings go"} too.`}`,
       deleteConfirm: "Delete equipment",
       card: "Equipment",
       add: "Add equipment",

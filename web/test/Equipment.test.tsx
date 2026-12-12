@@ -378,6 +378,16 @@ describe("Equipment on the room page", () => {
     await waitFor(() => expect(calls.some((c) => c.method === "DELETE")).toBe(true));
   });
 
+  it("delete says how many readings go with it", async () => {
+    const user = userEvent.setup();
+    roomApi({ "GET /api/equipment": [{ ...lights, reading_count: 1 }] });
+    room();
+    await editRow(user, /LED panel/);
+    const sheet = screen.getByRole("dialog");
+    await user.click(within(sheet).getByRole("button", { name: S.delete }));
+    expect(within(sheet).getByText(/Its 1 reading goes too\./)).toBeInTheDocument();
+  });
+
   it("stopping and using it again", async () => {
     const user = userEvent.setup();
     const calls = roomApi({

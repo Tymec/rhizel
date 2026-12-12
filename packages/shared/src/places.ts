@@ -162,6 +162,8 @@ export type AreaView = {
   vessels: number;
   /** Plants placed in its systems and vessels now. */
   plants: number;
+  /** Readings kept on it; they go with it when it is deleted. */
+  reading_count: number;
 };
 
 export const AREA_MESSAGES = {

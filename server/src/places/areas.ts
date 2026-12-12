@@ -11,7 +11,7 @@ import { and, asc, count, eq, inArray, isNull, max, ne, sql } from "drizzle-orm"
 import { changes, record } from "../activity/record.js";
 import type { Db, Executor } from "../db/client.js";
 import { area, equipment, equipmentServes, location, placement, site, system, vessel } from "../db/schema.js";
-import { deleteEnvReadingsFor } from "../env/readings.js";
+import { countEnvReadingsMany, deleteEnvReadingsFor } from "../env/readings.js";
 import { ConflictError, HttpError, isUniqueViolation, NotFoundError } from "../errors.js";
 import { areaMembers, convertAreaPicks, reachChanged, syncPeriods } from "../gear/reach.js";
 
@@ -49,6 +49,7 @@ async function areaViews(db: Executor, rows: AreaRow[]): Promise<AreaView[]> {
       .where(and(isNull(placement.validTo), inArray(vessel.areaId, ids)))
       .groupBy(vessel.areaId),
   ]);
+  const readingCounts = await countEnvReadingsMany(db, "area", ids);
   const tally = (list: { id: string | null; n: number }[]) => new Map(list.map((r) => [r.id, r.n]));
   const [s, v, ps, pv] = [tally(systems), tally(vessels), tally(plantsInSystems), tally(plantsInVessels)];
   return rows.map((r) => ({
@@ -60,6 +61,7 @@ async function areaViews(db: Executor, rows: AreaRow[]): Promise<AreaView[]> {
     systems: s.get(r.id) ?? 0,
     vessels: v.get(r.id) ?? 0,
     plants: (ps.get(r.id) ?? 0) + (pv.get(r.id) ?? 0),
+    reading_count: readingCounts.get(r.id) ?? 0,
   }));
 }
 

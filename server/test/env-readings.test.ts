@@ -137,6 +137,22 @@ describe("env readings", () => {
     expect(await count("system", s.id)).toBe(1);
   });
 
+  it("area and equipment views carry their reading count", async () => {
+    const r = await room();
+    const a = await ok("POST", "/api/areas", { location_id: r, name: "Shelf" }, 201);
+    const e = await lamp(r);
+    expect([a.reading_count, e.reading_count]).toEqual([0, 0]);
+    for (const [target_type, target_id, metric] of [
+      ["area", a.id, "lux"],
+      ["area", a.id, "lux"],
+      ["equipment", e.id, "probe_c"],
+    ] as const)
+      await ok("POST", "/api/env-readings", { target_type, target_id, metric, value: 5 }, 201);
+    const areas = await ok("GET", `/api/areas?location_id=${r}`);
+    expect(areas.find((x: { id: string }) => x.id === a.id).reading_count).toBe(2);
+    expect((await ok("GET", `/api/equipment/${e.id}`)).reading_count).toBe(1);
+  });
+
   it("a pot's lamp is listed for a plant in it", async () => {
     const r = await room();
     const s = await pot(r);

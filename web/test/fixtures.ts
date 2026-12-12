@@ -237,6 +237,7 @@ export const equipment = (over: Record<string, unknown> = {}) => {
     measured_watts: null,
     measured_level: null,
     latest_probe: null,
+    reading_count: 0,
     ...over,
   };
   return { ...e, used_watts: "used_watts" in over ? over.used_watts : e.watts };
@@ -283,6 +284,7 @@ export const area = (over: Partial<AreaView> = {}): AreaView => ({
   systems: 1,
   vessels: 1,
   plants: 0,
+  reading_count: 0,
   ...over,
 });
 

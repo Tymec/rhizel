@@ -354,6 +354,8 @@ export type EquipmentView = {
   measured_level: number | null;
   /** The watts the estimate uses now: measured (scaled by level) or watts (times level), null without either. */
   used_watts: number | null;
+  /** Readings kept on it (a heater's probe checks); they go with it when it is deleted. */
+  reading_count: number;
   /** Heaters: the newest hand probe reading. */
   latest_probe: { value: number; time: string } | null;
 };

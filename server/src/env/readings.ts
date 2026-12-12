@@ -284,3 +284,14 @@ export async function countEnvReadings(db: Executor, type: EnvTarget, id: string
     .where(and(eq(envReading.targetType, type), eq(envReading.targetId, id)));
   return r?.n ?? 0;
 }
+
+/** Readings per target, for many targets in one query (targets with none are absent). */
+export async function countEnvReadingsMany(db: Executor, type: EnvTarget, ids: string[]): Promise<Map<string, number>> {
+  if (ids.length === 0) return new Map();
+  const rows = await db
+    .select({ id: envReading.targetId, n: sql<number>`count(*)::int` })
+    .from(envReading)
+    .where(and(eq(envReading.targetType, type), inArray(envReading.targetId, ids)))
+    .groupBy(envReading.targetId);
+  return new Map(rows.map((r) => [r.id, r.n]));
+}

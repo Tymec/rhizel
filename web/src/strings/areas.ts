@@ -15,10 +15,11 @@ export const areas = {
     edit: "Edit",
     delete: "Delete area",
     deleteAsk: (name: string) => `Delete ${name}?`,
-    deleteBody: (n: number, room: string, lights: boolean) =>
-      n === 0
+    deleteBody: (n: number, room: string, lights: boolean, readings = 0) =>
+      (n === 0
         ? "Nothing stands there now."
-        : `Its ${things(n)} ${n === 1 ? "stays" : "stay"} in ${room}.${lights ? " Lights set on it keep lighting them." : ""}`,
+        : `Its ${things(n)} ${n === 1 ? "stays" : "stay"} in ${room}.${lights ? " Lights set on it keep lighting them." : ""}`) +
+      (readings === 0 ? "" : ` Its ${readings} ${readings === 1 ? "reading goes" : "readings go"} too.`),
     deleteConfirm: "Delete",
     things,
     notInArea: "Not in an area",

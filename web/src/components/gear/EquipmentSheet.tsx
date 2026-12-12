@@ -481,7 +481,7 @@ function EditActions({ equipment, onDone }: { equipment: EquipmentView; onDone: 
       </button>
       {asking ? (
         <div className="card stack-tight">
-          <p>{S.deleteAsk(equipment.name)}</p>
+          <p>{S.deleteAsk(equipment.name, equipment.reading_count)}</p>
           <button
             type="button"
             className="button-danger"
