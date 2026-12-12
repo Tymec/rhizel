@@ -17,6 +17,7 @@ import { PlantIcon } from "../components/PlantIcon";
 import { errorText, loadErrorText } from "../components/SaveForm";
 import { Sheet, SheetFooter } from "../components/Sheet";
 import { Skeleton } from "../components/Skeleton";
+import { useExtras } from "../extras";
 import { strings } from "../strings";
 import { useWide } from "../useWide";
 import { VESSEL_ICON } from "./Propagation";
@@ -203,7 +204,8 @@ export function Places() {
   const [addingProduct, setAddingProduct] = useState(false);
   // The tab lives in the URL so back, links and reloads keep it.
   const [params, setParams] = useSearchParams();
-  const shelf = params.get("tab") === "shelf";
+  const { supplies } = useExtras();
+  const shelf = supplies && params.get("tab") === "shelf";
   const create = useSingleFlight(useCreateLocation());
   const [draft, setDraft] = useState<{ name: string; error: unknown }>({ name: "", error: null });
   // Instant save (UI design §11.4): the sheet closes and the room shows at once; a refusal reopens the sheet with the name and the reason.
@@ -272,15 +274,17 @@ export function Places() {
           </div>
         )}
       </header>
-      <Segmented
-        label={strings.gear.shelf.tabsLabel}
-        value={shelf ? "shelf" : "rooms"}
-        options={[
-          { value: "rooms", label: strings.gear.shelf.tabs.rooms },
-          { value: "shelf", label: strings.gear.shelf.tabs.shelf },
-        ]}
-        onChange={(t) => setParams(t === "shelf" ? { tab: "shelf" } : {}, { replace: true })}
-      />
+      {supplies && (
+        <Segmented
+          label={strings.gear.shelf.tabsLabel}
+          value={shelf ? "shelf" : "rooms"}
+          options={[
+            { value: "rooms", label: strings.gear.shelf.tabs.rooms },
+            { value: "shelf", label: strings.gear.shelf.tabs.shelf },
+          ]}
+          onChange={(t) => setParams(t === "shelf" ? { tab: "shelf" } : {}, { replace: true })}
+        />
+      )}
       {shelf && <ShelfTab />}
       {!shelf && (
         <>

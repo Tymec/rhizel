@@ -3,8 +3,9 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { CareTiles } from "../src/components/care/CareTiles";
+import { useOffersUsage } from "../src/components/gear/UsageSection";
 import { strings } from "../src/strings";
-import { SYS_ID, system } from "./fixtures";
+import { SYS_ID, settingsFixture, system } from "./fixtures";
 import { httpError, mockApi, renderAt } from "./render";
 
 const today = new Date().toLocaleDateString("sv");
@@ -154,5 +155,21 @@ describe("today", () => {
     expect(todayIn("Pacific/Kiritimati", now)).toBe("2026-11-23");
     expect(todayIn("Etc/GMT+12", now)).toBe("2026-11-21");
     expect(todayIn("Not/AZone", now)).toBe(now.toLocaleDateString("sv"));
+  });
+});
+
+describe("What you used with Supplies off", () => {
+  const Probe = () => <span>{useOffersUsage()("clean") ? "offers" : "none"}</span>;
+  const run = (supplies: boolean) => {
+    mockApi({ "GET /api/settings": settingsFixture({ extras: { supplies } }) });
+    renderAt(<Probe />, { path: "/", url: "/" });
+  };
+  it("offers it with Supplies on", async () => {
+    run(true);
+    expect(await screen.findByText("offers")).toBeInTheDocument();
+  });
+  it("never offers it with Supplies off", async () => {
+    run(false);
+    await waitFor(() => expect(screen.getByText("none")).toBeInTheDocument());
   });
 });

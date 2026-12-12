@@ -14,6 +14,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link } from "react-router";
 import { useDose, useProducts, useUses } from "../../api/gearQueries";
+import { useExtras } from "../../extras";
 import { strings } from "../../strings";
 import { Icon } from "../icons";
 import { Stepper } from "../Stepper";
@@ -48,8 +49,9 @@ const offersUsage = (kind: CareKind) => ONE_TAP_KINDS.includes(kind) && rolesFor
  */
 export function useOffersUsage(): (kind: CareKind) => boolean {
   const qc = useQueryClient();
+  const { supplies } = useExtras();
   return (kind) => {
-    if (!offersUsage(kind)) return false;
+    if (!supplies || !offersUsage(kind)) return false;
     const cached = qc
       .getQueriesData<ProductView[]>({ queryKey: ["products", "list"] })
       .flatMap(([, data]) => (data ? [data] : []));

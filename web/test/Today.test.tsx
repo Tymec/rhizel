@@ -6,7 +6,7 @@ import { BottomNav } from "../src/components/BottomNav";
 import { QuickLog } from "../src/components/care/QuickLog";
 import { Today } from "../src/pages/Today";
 import { strings } from "../src/strings";
-import { ROOM, SYS_ID, species, system } from "./fixtures";
+import { ROOM, SYS_ID, settingsFixture, species, system } from "./fixtures";
 import { httpError, mockApi, renderAt } from "./render";
 
 afterEach(() => {
@@ -239,6 +239,29 @@ describe("Today badge", () => {
     renderAt(<BottomNav />, { path: "/", url: "/" });
     await new Promise((r) => setTimeout(r, 30));
     expect(screen.getByRole("link", { name: strings.nav.today })).toBeInTheDocument();
+  });
+});
+
+describe("Quick log shortcuts", () => {
+  const open = (supplies: boolean) => {
+    mockApi({
+      "GET /api/locations": [ROOM],
+      "GET /api/systems": [],
+      "GET /api/vessels": [],
+      "GET /api/plants": [],
+      "GET /api/species": species,
+      "GET /api/settings": settingsFixture({ extras: { supplies } }),
+    });
+    renderAt(<QuickLog open onClose={() => {}} />, { path: "/", url: "/" });
+  };
+  it("offer the Wishlist while Supplies is on", async () => {
+    open(true);
+    expect(await screen.findByRole("link", { name: strings.wishes.tab })).toBeInTheDocument();
+  });
+  it("drop the Wishlist while Supplies is off, and keep seeds", async () => {
+    open(false);
+    expect(await screen.findByRole("link", { name: strings.packets.tabs.seeds })).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole("link", { name: strings.wishes.tab })).toBeNull());
   });
 });
 

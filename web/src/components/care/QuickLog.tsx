@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router";
+import { useExtras } from "../../extras";
 import { strings } from "../../strings";
 import { Icon } from "../icons";
 import { EmptyBox } from "../kit";
@@ -18,6 +19,7 @@ export function QuickLog({ open, onClose }: { open: boolean; onClose: () => void
 
 function QuickLogBody({ onClose }: { onClose: () => void }) {
   const rooms = usePickerRooms(null);
+  const { supplies } = useExtras();
   const [roomId, setRoomId] = useState<string | null>(null);
   const [pick, setPick] = useState<{ type: "system" | "vessel"; id: string } | null>(null);
   const shortcuts = (
@@ -30,10 +32,12 @@ function QuickLogBody({ onClose }: { onClose: () => void }) {
         <Icon name="propagate" size={16} />
         <span>{strings.packets.tabs.seeds}</span>
       </Link>
-      <Link to="/propagation?tab=wishlist" className="quick-shortcut pressable" onClick={onClose}>
-        <Icon name="plus" size={16} />
-        <span>{strings.wishes.tab}</span>
-      </Link>
+      {supplies && (
+        <Link to="/propagation?tab=wishlist" className="quick-shortcut pressable" onClick={onClose}>
+          <Icon name="plus" size={16} />
+          <span>{strings.wishes.tab}</span>
+        </Link>
+      )}
     </div>
   );
   if (!rooms) return <div className="skel skel-card" aria-hidden="true" />;
