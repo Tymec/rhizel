@@ -10,7 +10,7 @@ import { CARE_ICON, isOneTap, kindLabel } from "../components/care/careWords";
 import { useOpenUsage } from "../components/gear/UsageHost";
 import { useOffersUsage } from "../components/gear/UsageSection";
 import { Icon } from "../components/icons";
-import { Badge, Card, EmptyState, Segmented, useStoredChoice } from "../components/kit";
+import { Badge, Card, EmptyState, useStoredChoice } from "../components/kit";
 import { MoreButton } from "../components/MoreButton";
 import { RestoreHint } from "../components/RestoreHint";
 import { errorText, loadErrorText } from "../components/SaveForm";
@@ -24,6 +24,9 @@ import { isQueued } from "../offline/queue";
 import { strings } from "../strings";
 import { useReducedMotion, useWide } from "../useWide";
 import { AddPlantSheet } from "./AddPlant";
+
+/** The grouping link needs enough tasks for a grouping to mean something. */
+const GROUP_MIN = 6;
 
 const what = (t: TaskView) => `${kindLabel(t.kind, t.text)} · ${t.scope.name}`;
 const when = (t: TaskView, today: string) =>
@@ -82,16 +85,17 @@ export function Today() {
     byKind.set(k, [...(byKind.get(k) ?? []), t]);
   }
 
-  const groupControl = (
-    <Segmented
-      label={strings.today.groupBy}
-      value={group}
-      onChange={setGroup}
-      options={[
-        { value: "time", label: strings.today.byTime },
-        { value: "task", label: strings.today.byTask },
-      ]}
-    />
+  // Few tasks are always shown by time (the stored choice is kept for when there are more).
+  const canGroup = list.length >= GROUP_MIN;
+  const grouping = canGroup ? group : "time";
+  const groupLink = canGroup && (
+    <button
+      type="button"
+      className="link-button today-group-link"
+      onClick={() => setGroup(group === "time" ? "task" : "time")}
+    >
+      {group === "time" ? strings.today.groupByTask : strings.today.groupByTime}
+    </button>
   );
 
   return (
@@ -102,7 +106,9 @@ export function Today() {
           <p className="muted">{firstRun ? strings.welcome.sub : date}</p>
         </div>
         {wide ? (
-          groupControl
+          groupLink ? (
+            <div className="page-head-actions">{groupLink}</div>
+          ) : null
         ) : (
           <div className="today-head-actions">
             <PhoneSafetyLink />
@@ -114,7 +120,6 @@ export function Today() {
       <RestoreHint />
       {guide && <WelcomeCard welcome={guide} onAddPlant={() => setAdding(true)} />}
       <NeedsALook />
-      {!wide && groupControl}
       {tasks.error && <p className="form-error">{loadErrorText(tasks.error)}</p>}
       {!tasks.data && !tasks.error && <Skeleton kind="rows" rows={4} />}
       {tasks.data &&
@@ -126,10 +131,11 @@ export function Today() {
               </EmptyState>
             </Card>
           )
-        ) : group === "time" ? (
+        ) : grouping === "time" ? (
           <div className="today-cols">
             <TaskCard
               title={strings.today.todo}
+              action={wide ? undefined : groupLink}
               tasks={todo}
               today={today}
               onLog={setLogging}
@@ -147,9 +153,10 @@ export function Today() {
           </div>
         ) : (
           <div className="today-cols">
-            {[...byKind.entries()].map(([kind, ts]) => (
+            {[...byKind.entries()].map(([kind, ts], n) => (
               <TaskCard
                 key={kind}
+                action={n === 0 && !wide ? groupLink : undefined}
                 title={kindLabel(ts[0]!.kind, ts[0]!.text)}
                 tasks={ts}
                 today={today}
@@ -187,6 +194,7 @@ function TaskCard({
   today,
   onLog,
   empty,
+  action,
   byTask = false,
   focus = null,
 }: {
@@ -195,6 +203,8 @@ function TaskCard({
   today: string;
   onLog: (t: TaskView) => void;
   empty?: React.ReactNode;
+  /** A quiet link at the end of the section head. */
+  action?: React.ReactNode;
   byTask?: boolean;
   focus?: string | null;
 }) {
@@ -203,6 +213,7 @@ function TaskCard({
       <div className="section-h">
         <h2>{title}</h2>
         {tasks.length > 0 && <span className="section-count">{tasks.length}</span>}
+        {action}
       </div>
       {tasks.length === 0 ? (
         <Card pad>{empty}</Card>

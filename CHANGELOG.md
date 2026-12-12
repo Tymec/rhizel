@@ -16,6 +16,7 @@
 - Navigation is four places (Today, Plants, Spaces, Propagate) plus More. Alerts and Safety rise to the main list only when they need a look or a node moves water. On a phone every tab header has one More button, and More lists Alerts, Safety, Activity, Gallery, Costs and Settings. "Spent this month" moved off Today to Costs, and Plants' + offers Add plant or Add several at once.
 - Add plant asks three things: what it is, its name and where it lives. Rhizel makes the pot (or jar) and, on a new install, a first room called Home. Where it came from, since, price, variety, growth stage and notes are under More details, with plainer words (Variety, Split, Just for looks).
 - A new install opens on a short Welcome: add your first plant, log care once, turn on reminders, with doors for adding many plants, growing in water and bringing back a backup. It goes away once the three steps are done, or with Hide this guide.
+- Today shows the grouping choice only when there are six or more tasks, as a quiet Group by task link instead of a switch.
 
 ## 0.5.0 — 2026-12-04
 

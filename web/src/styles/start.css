@@ -162,3 +162,9 @@
 .start-hide {
   justify-self: center;
 }
+.section-h:has(.today-group-link) {
+  justify-content: flex-start;
+}
+.section-h .today-group-link {
+  margin-left: auto;
+}
