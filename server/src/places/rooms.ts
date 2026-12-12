@@ -41,6 +41,8 @@ export async function createLocation(db: Db, input: LocationInput): Promise<Loca
 
 /** The room with this name (ignoring case), or a new one; for the short add of a plant. Inside the caller's transaction. */
 export async function findOrCreateRoom(tx: Executor, name: string): Promise<string> {
+  // Room names are unique in the app only: two adds naming a new room at once must not both create it.
+  await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${"room:" + name.toLowerCase()}))`);
   const [found] = await tx
     .select({ id: location.id })
     .from(location)

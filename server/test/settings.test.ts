@@ -69,6 +69,16 @@ describe("settings", () => {
   });
 
   describe("extras", () => {
+    it("two patches of different switches at once both land", async () => {
+      await api("PATCH", "/api/settings", { extras: { costs: false, supplies: false } });
+      await Promise.all([
+        api("PATCH", "/api/settings", { extras: { costs: true } }),
+        api("PATCH", "/api/settings", { extras: { supplies: true } }),
+      ]);
+      const { extras } = (await api("GET", "/api/settings")).json();
+      expect(extras).toMatchObject({ costs: true, supplies: true });
+    });
+
     const extras = async () => (await api("GET", "/api/settings")).json().extras;
 
     it("a change keeps the other switches", async () => {

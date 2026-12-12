@@ -51,6 +51,15 @@ describe("plant new_home", () => {
     expect((await systems()).some((s) => s.name === "Jade pot")).toBe(true);
   });
 
+  it("two adds naming the same new room at once make one room", async () => {
+    await Promise.all(
+      ["Fern", "Moss"].map((name) =>
+        ok("POST", "/api/plants", input({ name, new_home: { kind: "soil_pot", room_name: "Porch" } }), 201),
+      ),
+    );
+    expect((await rooms()).filter((r) => r.name === "Porch")).toHaveLength(1);
+  });
+
   it("uses the room it is given", async () => {
     const r = await room("Kitchen");
     await ok("POST", "/api/plants", input({ name: "Basil", new_home: { kind: "soil_pot", location_id: r } }), 201);

@@ -76,6 +76,8 @@ export async function patchSettings(db: Executor, config: Config, patch: Setting
       throw new ConflictError("Remove your sensor nodes first: Sensor nodes stays on while you have any.");
     if (extrasPatch.assistants === false && (await anyKey(db)))
       throw new ConflictError("Revoke the assistant keys first: Assistants stays on while a key works.");
+    // Two patches of different switches at once must both land: one at a time past this point.
+    await db.execute(sql`SELECT pg_advisory_xact_lock(hashtext('settings:extras'))`);
     // Merge over what is stored (not over the "effective" value), so one switch is one change.
     const [row] = await db.select().from(setting).where(eq(setting.key, "extras"));
     const stored = SettingsSchema.shape.extras.safeParse(row?.value);

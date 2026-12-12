@@ -168,6 +168,15 @@ describe("restoring a backup from before areas (migration 0026)", () => {
       const tables = {
         rooms: [{ id: loc, name: "Old room", sort: 0, notes: null, created_at: "2026-11-01T10:00:00.000Z" }],
         equipment: [row(fan, "fan", "Room fan"), row(light, "light", "Unset light")],
+        purchases: [
+          {
+            id: "77777777-7777-4777-8777-777777777777",
+            bought_on: "2026-11-02",
+            shop: null,
+            note: null,
+            created_at: "2026-11-02T10:00:00.000Z",
+          },
+        ],
         settings: [],
       };
       const manifest = {
@@ -177,7 +186,7 @@ describe("restoring a backup from before areas (migration 0026)", () => {
         commit: null,
         migration: 26,
         created_at: "2026-12-05T10:00:00.000Z",
-        counts: { rooms: 1, equipment: 2, photo_files: 0 },
+        counts: { rooms: 1, equipment: 2, purchases: 1, photo_files: 0 },
         missing_photos: [],
       };
       const dir = await mkdtemp(join(tmpdir(), "rhizel-older-"));
@@ -199,6 +208,15 @@ describe("restoring a backup from before areas (migration 0026)", () => {
         { id: fan, whole_room: true },
         { id: light, whole_room: false },
       ]);
+      // The replayed 0028 works the start switches out of the restored data, not from the fresh install's own
+      // all-off rows; the install's local key still turns Assistants on.
+      const settings = await ht.ok("GET", "/api/settings");
+      expect(settings.extras.costs).toBe(true);
+      expect(settings.extras.assistants).toBe(true);
+      const [done] = (await t.db.execute(sql`SELECT value FROM setting WHERE key = 'welcome_done'`)) as unknown as {
+        value: boolean;
+      }[];
+      expect(done!.value).toBe(true);
     } finally {
       await t.close();
     }
