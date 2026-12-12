@@ -104,13 +104,3 @@ export function useNavModel(): NavModel {
     newerRelease: !!about && newerRelease(about) !== null,
   });
 }
-
-/** The old flat list; the side nav and bottom bar still read it until they move to useNavModel. */
-export const NAV_ITEMS: (NavItem & { phone?: boolean })[] = [
-  TODAY,
-  { to: "/alerts", label: strings.alerts.nav, icon: "bell", end: false, phone: false },
-  { to: "/safety", label: strings.safety.nav, icon: "shield", end: false, phone: false },
-  ...PLACES.slice(1),
-  { to: "/costs", label: strings.nav.costs, icon: "costs", end: false, phone: false },
-  { to: "/settings", label: strings.nav.settings, icon: "settings", end: false },
-];
