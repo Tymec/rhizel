@@ -241,13 +241,10 @@ export const gear = {
       uses: "Uses",
       usesLine: (w: number) => `≈ ${Math.round(w * 10) / 10} W`,
       scheduleLine: (on: string, off: string, h: number) => `${on}–${off} · ${h} h`,
-      reachesLine: "Reaches",
-      probes: "Probe temperature",
       logProbe: "Log",
       noProbe: "No readings yet",
       perDay: (kwh: number) => `${kwh} kWh a day`,
       soFar: (kwh: number, money: string) => `About ${kwh} kWh so far. Cost ${money}.`,
-      stoppedNote: "Stopped using it",
       back: "Rooms",
     },
     affects: {

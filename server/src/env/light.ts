@@ -126,7 +126,9 @@ export async function lightOf(tx: Executor, q: LightQuery, now = new Date()): Pr
   const reaching = (await affectsOf(tx, { type: "plant", id: q.id })).filter((a) => a.equipment.kind === "light");
   const hours = Math.max(0, ...reaching.map((a) => a.equipment.hours_per_day ?? 0));
   const dli = hours > 0 ? dliFrom(lux, hours) : null;
-  const lights = await snapshotLights(tx, { type: "plant", id: q.id }, null);
+  // Compared with the lights reaching where it was read (an area's differ from a plant's), not the plant's.
+  const read = { type: best.targetType as "plant" | "system" | "vessel" | "area", id: best.targetId };
+  const lights = await snapshotLights(tx, read, read.type === "area" ? spot.room : null);
   const was = ((best.data as { lights?: LampState[] }).lights ?? []) as LampState[];
 
   return {

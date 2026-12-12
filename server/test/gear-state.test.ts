@@ -98,6 +98,17 @@ describe("gear state", () => {
     });
   });
 
+  it("a fan's speed steps don't become a light's dim level; a fan in percent keeps it", async () => {
+    const fan = await make({ level: 2, level_max: 4 }, "fan");
+    const light = await ok("PATCH", `/api/equipment/${fan.id}`, { kind: "light" });
+    expect(light).toMatchObject({ kind: "light", level: null, level_max: null });
+    const pct = await make({ level: 60, level_max: 100 }, "fan");
+    expect(await ok("PATCH", `/api/equipment/${pct.id}`, { kind: "light" })).toMatchObject({
+      level: 60,
+      level_max: 100,
+    });
+  });
+
   it("measured watts scale with a later level and start a period; measuring again returns to the estimate", async () => {
     const e = await make({ watts: 200, hours_per_day: 10, level: 20 });
     const m = await ok("PATCH", `/api/equipment/${e.id}`, { measured_watts: 41 });

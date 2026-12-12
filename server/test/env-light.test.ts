@@ -139,6 +139,20 @@ describe("a plant's light", () => {
     expect((await light("plant", p.id)).light.changed_since).toBe(true);
   });
 
+  it("changed_since compares a reading on the area with the lights reaching the area, not the plant", async () => {
+    const r = await room();
+    const a = await ok("POST", "/api/areas", { location_id: r, name: "Shelf" }, 201);
+    const v = await vessel(r, { area_id: a.id });
+    const p = await plant({ type: "vessel", id: v.id }, { species_id: "lux-test", stage: "fruiting" });
+    // Lights the vessel but not the area: the area's reading never saw it, and that isn't a change.
+    await lamp(r, { whole_room: false, serves: [{ type: "vessel", id: v.id }], level: 20 });
+    const onArea = await lamp(r, { whole_room: false, serves: [{ type: "area", id: a.id }], level: 50 });
+    await lux("area", a.id, 15000);
+    expect((await light("plant", p.id)).light).toMatchObject({ from: { type: "area" }, changed_since: false });
+    await ok("PATCH", `/api/equipment/${onArea.id}`, { level: 60 });
+    expect((await light("plant", p.id)).light.changed_since).toBe(true);
+  });
+
   it("vessel, system, batch and area answer with lux only; ended plant has none; unknown is 404", async () => {
     const r = await room();
     const v = await vessel(r);

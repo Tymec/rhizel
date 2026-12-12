@@ -79,6 +79,8 @@ describe("light readings in Activity", () => {
     expect(targetPath({ type: "system", id: "s1", label: "Tote" })).toBe("/systems/s1");
     expect(targetPath({ type: "area", id: "a1", label: "Shelf" }, "r1")).toBe("/places/r1#area-a1");
     expect(targetPath({ type: "plant", id: "p1", label: "Basil", gone: true })).toBeNull();
+    expect(targetPath({ type: "equipment", id: "e1", label: "LED panel" })).toBe("/equipment/e1");
+    expect(targetPath({ type: "equipment", id: "e1", label: "LED panel", gone: true })).toBeNull();
   });
 });
 

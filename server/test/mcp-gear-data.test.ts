@@ -200,4 +200,20 @@ describe("gear data over MCP", () => {
     );
     expect(await left()).toBe(0);
   });
+
+  it("delete_equipment and delete_area say how many readings go with them", async () => {
+    const r = await room();
+    const h = await okCall("add_equipment", { location_id: r, kind: "heater", name: "Mat" });
+    for (const value of [24, 25])
+      await okCall("log_env_reading", { target_type: "equipment", target_id: h.id, metric: "probe_c", value });
+    const a = await ok("POST", "/api/areas", { location_id: r, name: "Sill" }, 201);
+    await okCall("log_env_reading", { target_type: "area", target_id: a.id, metric: "lux", value: 900 });
+    const yes = await formClient({ action: "accept", content: { confirm: true } });
+    expect((await callOn(yes, "delete_equipment", { equipment_id: h.id })).isError).toBe(false);
+    expect(asked.at(-1)).toMatch(/Its 2 readings go too\. This can't be undone\./);
+    expect((await callOn(yes, "delete_area", { area_id: a.id })).isError).toBe(false);
+    expect(asked.at(-1)).toMatch(/Its 1 reading goes too\.$/);
+    expect(await t.db.select().from(envReading).where(eq(envReading.targetId, h.id))).toEqual([]);
+    expect(await t.db.select().from(envReading).where(eq(envReading.targetId, a.id))).toEqual([]);
+  });
 });

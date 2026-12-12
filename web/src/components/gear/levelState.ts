@@ -60,7 +60,7 @@ export function levelForKind(kind: EquipmentKind, v: LevelValues): LevelValues {
 }
 
 const int = (s: string) => (/^\d+$/.test(s.trim()) ? Number(s) : Number.NaN);
-export const fanMaxOk = (s: string) => {
+const fanMaxOk = (s: string) => {
   const n = int(s);
   return (n >= 2 && n <= 10) || n === 100;
 };

@@ -96,7 +96,8 @@ function Gear(props: Props & { framed: boolean }) {
   const active = list.data.filter((e) => e.status === "active");
   const stopped = list.data.filter((e) => e.status === "retired");
   const powered = active.filter((e) => e.power === "fixed");
-  const watts = powered.reduce((sum, e) => sum + (e.watts ?? 0), 0);
+  // What the estimate uses now (a dimmed or measured lamp counts its used watts), rounded for the total.
+  const watts = Math.round(powered.reduce((sum, e) => sum + (e.used_watts ?? e.watts ?? 0), 0));
   const sheet = (
     <EquipmentSheet open={sheetOpen} onClose={() => setSheetOpen(false)} locationId={locationId} roomName={roomName} />
   );

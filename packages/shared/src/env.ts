@@ -1,5 +1,4 @@
 import { z } from "zod";
-import { HHMM } from "./notify.js";
 import type { LIGHT_LEVELS, Range } from "./species.js";
 
 /** What a hand reading can be about. A batch is accepted on input only (it resolves to its vessel). */
@@ -32,15 +31,15 @@ export const EnvReadingQuerySchema = z.object({
 export type EnvReadingQuery = z.infer<typeof EnvReadingQuerySchema>;
 
 /** A light's state when a lux reading was taken. */
-export const LampStateSchema = z.object({
-  equipment_id: z.uuid(),
-  name: z.string(),
-  level: z.number().nullable(),
-  level_max: z.number().nullable(),
-  on_at: HHMM.nullable(),
-  off_at: HHMM.nullable(),
-});
-export type LampState = z.infer<typeof LampStateSchema>;
+export type LampState = {
+  equipment_id: string;
+  name: string;
+  level: number | null;
+  level_max: number | null;
+  /** HH:MM, or null without a schedule. */
+  on_at: string | null;
+  off_at: string | null;
+};
 
 export type EnvReadingView = {
   id: string;

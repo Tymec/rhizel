@@ -1,6 +1,6 @@
 # Gear as data and light readings (MZ, slice 2)
 
-> **Status:** Design · 2026-12-10 · MZ slice 2 of 3 · server and MCP built (migration `0029_gear_data`); screens follow phone + PC mockups and the owner's go.
+> **Status:** Built · 2026-12-10 · MZ slice 2 of 3 · server, MCP and screens built (migration `0029_gear_data`), unreleased.
 
 Builds on slice 1 (`2026-12-10-areas-design.md`: areas, `whole_room`, area picks, `light_beside`, `/api/affects`,
 "What affects it"), Gear (`2026-11-26-gear-design.md`) and Costs (`2026-11-26-costs-design.md`). Slice 3 is
@@ -129,7 +129,8 @@ a measured value fixes it. The room's "4 things · 165 W" total and the Costs li
 - **Hours from times:** with both times set the server writes `hours_per_day` from them and ignores one sent in the
   same request; clearing the times keeps the last hours.
 - **Batch targets** for lux are stored as their vessel. A reading time may be at most five minutes ahead (clock skew).
-- **Kind change** clears level, schedule and set point the new kind lacks; measured watts stay, but stop scaling.
+- **Kind change** clears level, schedule and set point the new kind lacks (a fan's speed steps don't become a light's
+  dim %; a fan in percent keeps its level); measured watts stay, but stop scaling.
 - **`delete_reading`** looks for a care reading id first, then an env reading id.
 - **`get_series`** takes `target_type + target_id + metric` (`lux` | `probe_c`) for hand readings, each point marked
   `source: "hand"`; mixing it with `system_id` or a node is refused.

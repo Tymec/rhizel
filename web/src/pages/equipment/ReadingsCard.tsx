@@ -21,16 +21,18 @@ export function reachedThings(e: EquipmentDetail): LightThing[] {
  * a light with nothing read yet and for every other kind.
  */
 export function ReadingsCard({ e }: { e: EquipmentDetail }) {
-  const { log, sheet } = useLogLight();
+  const { log, list, sheet } = useLogLight();
   const heater = e.kind === "heater";
   if (e.kind !== "light" && !heater) return null;
   if (!heater && e.readings.length === 0) return null;
   const places = reachedThings(e);
-  const nameOf = (type: string, id: string) => places.find((p) => p.type === type && p.id === id)?.name ?? T.thisPlace;
-  const logIt = () =>
-    heater
-      ? log({ thing: { type: "equipment", id: e.id, name: e.name }, metric: "probe_c" })
-      : log({ thing: places[0]!, choices: places });
+  const self: LightThing = { type: "equipment", id: e.id, name: e.name };
+  const placeOf = (type: string, id: string): LightThing =>
+    places.find((p) => p.type === type && p.id === id) ?? { type: type as LightThing["type"], id, name: T.thisPlace };
+  const logIt = () => (heater ? log({ thing: self, metric: "probe_c" }) : log({ thing: places[0]!, choices: places }));
+  // A row opens that thing's last readings, where one can be deleted.
+  const open = (r: EquipmentDetail["readings"][number]) =>
+    heater ? list({ thing: self, metric: "probe_c" }) : list({ thing: placeOf(r.target_type, r.target_id) });
   return (
     <section className="stack-tight" aria-label={P.readings}>
       <div className="section-h">
@@ -46,9 +48,11 @@ export function ReadingsCard({ e }: { e: EquipmentDetail }) {
         {e.readings.map((r) => (
           <Row
             key={r.id}
-            title={heater ? readingAgo(r.time) : nameOf(r.target_type, r.target_id)}
+            title={heater ? readingAgo(r.time) : placeOf(r.target_type, r.target_id).name}
             sub={heater ? r.note : readingAgo(r.time)}
             side={heater ? `${r.value} °C` : luxText(r.value)}
+            onClick={() => open(r)}
+            chevron
           />
         ))}
       </Card>

@@ -44,6 +44,11 @@ export function resolveState(
   if (oldKind !== null && oldKind !== kind) {
     // Measured watts stay, but with no level to scale by.
     s.measuredLevel = null;
+    // A fan's speed steps mean nothing as a light's dim %: they go (a fan in percent keeps its level).
+    if (kind === "light" && s.levelMax !== null && s.levelMax !== 100) {
+      s.level = null;
+      s.levelMax = null;
+    }
   }
   const hasLevel = kind === "light" || kind === "fan";
 

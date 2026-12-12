@@ -38,7 +38,7 @@ import {
   treatment,
   wish,
 } from "../../db/schema.js";
-import { deleteEnvReading, describeEnvReading } from "../../env/readings.js";
+import { countEnvReadings, deleteEnvReading, describeEnvReading } from "../../env/readings.js";
 import { NotFoundError } from "../../errors.js";
 import { deleteEquipment, retireEquipment } from "../../gear/equipment.js";
 import { deleteProduct, useViews } from "../../gear/products.js";
@@ -93,6 +93,9 @@ export async function confirmWithGrower(
 }
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/** " Its 3 readings go too." for a delete question; empty without readings. */
+const readingsGo = (n: number) => (n === 0 ? "" : ` Its ${n} ${n === 1 ? "reading goes" : "readings go"} too.`);
 
 export function registerConfirmedTools(server: McpServer, { db, config }: McpDeps): void {
   /** " and its price (89,00 zł)" when the thing has a price that goes with it. */
@@ -366,7 +369,7 @@ export function registerConfirmedTools(server: McpServer, { db, config }: McpDep
         const keep = devices.length
           ? ` ${devices.join(", ")} ${devices.length === 1 ? "keeps" : "keep"} ${live === 1 ? "reaching it" : "reaching them"}.`
           : "";
-        return `Delete the area “${a.name}” in ${a.room}? ${things}${keep}`;
+        return `Delete the area “${a.name}” in ${a.room}? ${things}${keep}${readingsGo(await countEnvReadings(db, "area", area_id))}`;
       },
       ({ area_id }) => deleteArea(db, area_id).then((r) => ({ deleted: r })),
     ),
@@ -422,7 +425,8 @@ export function registerConfirmedTools(server: McpServer, { db, config }: McpDep
       async ({ equipment_id }: { equipment_id: string }) => {
         const [e] = await db.select({ name: equipment.name }).from(equipment).where(eq(equipment.id, equipment_id));
         if (!e) throw new NotFoundError("No such equipment");
-        return `Delete the equipment “${e.name}”${await withPrice("equipment", equipment_id)}? This can't be undone.`;
+        const readings = readingsGo(await countEnvReadings(db, "equipment", equipment_id));
+        return `Delete the equipment “${e.name}”${await withPrice("equipment", equipment_id)}?${readings} This can't be undone.`;
       },
       ({ equipment_id }) => deleteEquipment(db, config.photoDir, equipment_id),
     ),
