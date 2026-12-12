@@ -16,4 +16,4 @@ profiles:
     humidity_pct: [40, 60]
     notes: A forest cactus, not a desert one. Water when the top few cm are dry. Cool nights and short days in autumn set the buds; don't move it once they show.
   flowering: { water_every_days: [5, 7] }
-  dormant: { water_every_days: [14, 21], fertilize_every_days: 60 }
+  dormant: { water_every_days: [14, 21] }

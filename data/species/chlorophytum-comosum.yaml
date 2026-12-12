@@ -16,5 +16,5 @@ profiles:
     # pH and EC apply to water / hydroculture only.
     ph: [5.8, 6.5]
     ec: [0.6, 1.2]
-    notes: Water when the top few cm are dry. Brown tips often come from hard or chlorinated water. The babies root in water.
+    notes: Water when the top few cm are dry. Brown tips often come from salts or fluoride in tap water; rain or filtered water helps. The babies root in water.
   dormant: { water_every_days: [7, 10] }

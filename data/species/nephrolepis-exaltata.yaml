@@ -15,3 +15,4 @@ profiles:
     light: bright_indirect
     humidity_pct: [50, 80]
     notes: Keep the soil moist all the time. Dry air browns the fronds; a bathroom or a humid spot suits it.
+  dormant: { water_every_days: [5, 7] }
