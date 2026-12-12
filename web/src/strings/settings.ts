@@ -10,6 +10,8 @@ export const settings = {
       fit: "Shows the whole photo",
       stretch: "Stretches to fill the square",
     },
+    light: "Light",
+    lightHint: "How light is shown. Readings are kept as lux.",
     appearance: "Appearance",
     appearanceOptions: { system: "System", dark: "Dark", light: "Light" },
     colorScheme: "Colour scheme",
