@@ -14,7 +14,7 @@ import {
   vessel,
   welcomeFixture,
 } from "./fixtures";
-import { mockApi, renderAt } from "./render";
+import { httpError, mockApi, renderAt } from "./render";
 
 afterEach(() => localStorage.clear());
 
@@ -157,5 +157,14 @@ describe("Welcome card", () => {
     });
     await screen.findByRole("button", { name: W.addPlant });
     expect(screen.getByRole("alert")).toBeInTheDocument();
+  });
+});
+
+describe("hiding the guide when the save fails", () => {
+  it("the card stays and a toast says why", async () => {
+    setup(welcomeFixture(), { "POST /api/welcome/hide": httpError(500, "boom", "internal") });
+    await userEvent.click(await screen.findByRole("button", { name: W.hide }));
+    expect(await screen.findByText(strings.errors.internal)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: W.hide })).toBeInTheDocument();
   });
 });

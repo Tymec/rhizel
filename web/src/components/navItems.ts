@@ -30,8 +30,8 @@ export type SafetyNavInput = { in_use: boolean; water_nodes: boolean; badge: Saf
 export type NavModelInput = {
   alerts: number;
   /**
-   * Undefined while Safety hasn't loaded: treated as not in use. "unknown" when it can't be read at all (a failed
-   * load with nothing cached): Safety is then pinned, because not knowing isn't "no water to guard" (spec 06).
+   * "unknown" while Safety hasn't answered yet, or can't be read (a failed load with nothing cached): Safety is then
+   * pinned, because not knowing isn't "no water to guard" (spec 06). Undefined is plain "not in use".
    */
   safety: SafetyNavInput | "unknown" | undefined;
   costs: boolean;
@@ -107,9 +107,8 @@ export function useNavModel(): NavModel {
           badge: summary.badge,
           emergency: summary.emergency,
         }
-      : safety.isError
-        ? "unknown"
-        : undefined,
+      : // Not read yet (loading, or failed): conservative, so Safety shows until it answers (spec 06).
+        "unknown",
     costs: shown(extras, "costs"),
     newerRelease: !!about && newerRelease(about) !== null,
   });

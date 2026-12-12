@@ -3,11 +3,14 @@ import { Link } from "react-router";
 import { useCareStatus } from "../../api/careQueries";
 import { useLocations } from "../../api/queries";
 import { useHideWelcome } from "../../api/startQueries";
+import { useOnline } from "../../offline/online";
 import { strings } from "../../strings";
 import { useWide } from "../../useWide";
 import { useCareLogger } from "../care/CareTiles";
 import { Icon } from "../icons";
 import { Card, Row } from "../kit";
+import { errorText } from "../SaveForm";
+import { useToast } from "../Toast";
 
 const S = strings.welcome;
 const WATER_KINDS: CareKind[] = ["water", "change_water", "top_up"];
@@ -69,6 +72,8 @@ function Step({
 export function WelcomeCard({ welcome, onAddPlant }: { welcome: WelcomeView; onAddPlant: () => void }) {
   const wide = useWide();
   const hide = useHideWelcome();
+  const toast = useToast();
+  const online = useOnline();
   const locations = useLocations();
   const plant = welcome.first_plant;
   const current = !plant ? 1 : !welcome.care_logged ? 2 : 3;
@@ -136,7 +141,13 @@ export function WelcomeCard({ welcome, onAddPlant }: { welcome: WelcomeView; onA
           ))}
         </Card>
       )}
-      <button type="button" className="link-button start-hide" onClick={() => hide.mutate()}>
+      <button
+        type="button"
+        className="link-button start-hide"
+        // An edit needs a connection (it is not queued): offline the button waits.
+        disabled={!online || hide.isPending}
+        onClick={() => hide.mutate(undefined, { onError: (err) => toast.show(errorText(err)) })}
+      >
         {S.hide}
       </button>
     </section>

@@ -8,6 +8,7 @@ import { Icon } from "../../components/icons";
 import { errorText } from "../../components/SaveForm";
 import { Switch } from "../../components/Switch";
 import { useToast } from "../../components/Toast";
+import { useOnline } from "../../offline/online";
 import { strings } from "../../strings";
 
 const A = strings.about;
@@ -52,6 +53,7 @@ export function AboutGroup() {
   const toast = useToast();
   const welcome = useWelcome();
   const showGuide = useShowWelcome();
+  const online = useOnline();
   const w = welcome.data;
   // Only while it is hidden and not finished: a finished guide would close again at once.
   const canShowGuide = !!w && !w.show && !(w.first_plant && w.care_logged && w.reminders_on);
@@ -91,8 +93,8 @@ export function AboutGroup() {
           <button
             type="button"
             className="link-button"
-            disabled={showGuide.isPending}
-            onClick={() => showGuide.mutate()}
+            disabled={!online || showGuide.isPending}
+            onClick={() => showGuide.mutate(undefined, { onError: (err) => toast.show(errorText(err)) })}
           >
             {W.showAgain}
           </button>

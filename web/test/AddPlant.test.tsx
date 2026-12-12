@@ -342,6 +342,41 @@ describe("AddPlant: more details", () => {
   });
 });
 
+describe("AddPlant rooms and price", () => {
+  it("a failed rooms load shows the error with a retry, never the first-run form", async () => {
+    const user = userEvent.setup();
+    let fail = true;
+    const calls = mockApi({
+      ...base,
+      "GET /api/locations": () => (fail ? httpError(500, "boom", "internal") : [ROOM]),
+    });
+    renderAt(<AddPlant />, { path: "/plants/new", url: "/plants/new" });
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    expect(screen.queryByRole("textbox", { name: /What is it/ })).toBeNull();
+    expect(screen.queryByDisplayValue(strings.shortAdd.home)).toBeNull();
+    fail = false;
+    await user.click(screen.getByRole("button", { name: strings.actions.tryAgain }));
+    expect(await screen.findByRole("textbox", { name: /What is it/ })).toBeInTheDocument();
+    expect(calls.some((c) => c.method === "POST")).toBe(false);
+  });
+
+  it("a price that fails to save doesn't make the plant twice", async () => {
+    const user = userEvent.setup();
+    const calls = mockApi({
+      ...base,
+      "POST /api/plants": { id: "new-plant" },
+      "PUT /api/prices/plant/new-plant": httpError(500, "boom", "internal"),
+    });
+    renderAt(<AddPlant />, { path: "/plants/new", url: "/plants/new" });
+    await user.type(await screen.findByRole("textbox", { name: /What is it/ }), "mon");
+    await user.click(screen.getByRole("radio", { name: "Monstera" }));
+    await user.type(screen.getByLabelText(strings.costs.price.label), "12");
+    await user.click(screen.getByRole("button", { name: strings.shortAdd.submit }));
+    await waitFor(() => expect(calls.some((c) => c.method === "PUT")).toBe(true));
+    expect(calls.filter((c) => c.method === "POST" && c.path === "/api/plants")).toHaveLength(1);
+  });
+});
+
 describe("Plants care marks", () => {
   it("plant rows get a dot and an issue badge", async () => {
     const p = plant({ open_issues: 1 });

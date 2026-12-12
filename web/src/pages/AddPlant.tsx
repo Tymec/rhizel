@@ -180,8 +180,21 @@ function NoSpecies({ wish }: { wish?: WishView }) {
 function AddPlantForm(props: FormProps) {
   const rooms = useLocations();
   if (rooms.isPending) return <Skeleton kind="rows" rows={4} />;
-  // A failed load counts as no rooms: the short form then names its first one.
-  return <AddPlantFields {...props} rooms={rooms.data ?? []} />;
+  // A failed load is not "no rooms": the first-run form would make a new "Home" beside the grower's own rooms.
+  if (rooms.isError || !rooms.data) {
+    const body = (
+      <div className="stack">
+        <p className="form-error" role="alert">
+          {loadErrorText(rooms.error)}
+        </p>
+        <button type="button" className="button-main" onClick={() => rooms.refetch()}>
+          {strings.actions.tryAgain}
+        </button>
+      </div>
+    );
+    return props.renderLayout ? props.renderLayout(body, null) : body;
+  }
+  return <AddPlantFields {...props} rooms={rooms.data} />;
 }
 
 type FormProps = {
