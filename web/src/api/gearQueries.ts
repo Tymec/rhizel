@@ -108,7 +108,7 @@ function useChangeEquipment<I, O>(fn: (input: I) => Promise<O>) {
     mutationFn: fn,
     onSettled: () => {
       // Watts, hours, what it serves, its room or its price move the electricity and the money cards.
-      for (const k of ["equipment", "affects", "costs", "prices", "purchases"])
+      for (const k of ["equipment", "equipment-detail", "light", "affects", "costs", "prices", "purchases"])
         void qc.invalidateQueries({ queryKey: [k] });
     },
   });
