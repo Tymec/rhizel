@@ -308,6 +308,21 @@ describe("Quick log shortcuts", () => {
 });
 
 describe("Quick log", () => {
+  it("with no rooms it points to adding the first plant", async () => {
+    mockApi({
+      "GET /api/locations": [],
+      "GET /api/systems": [],
+      "GET /api/vessels": [],
+      "GET /api/plants": [],
+      "GET /api/species": species,
+    });
+    renderAt(<QuickLog open onClose={() => {}} />, { path: "/", url: "/" });
+    expect(await screen.findByText(strings.shortAdd.noPlantsYet)).toBeInTheDocument();
+    expect(screen.queryByText(strings.picker.noRooms)).toBeNull();
+    const links = screen.getAllByRole("link", { name: strings.plants.add });
+    expect(links.every((l) => l.getAttribute("href") === "/plants/new")).toBe(true);
+  });
+
   it("a room with nothing in it says so and links to adding a system", async () => {
     mockApi({
       "GET /api/locations": [ROOM],

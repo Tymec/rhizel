@@ -103,6 +103,7 @@ export const shortAdd = {
       ? `Reminders start on their own: water about every ${n} days.`
       : `Reminders start on their own: change the water about every ${n} days.`,
   submit: "Add plant",
+  noPlantsYet: "No plants yet. Add the first one.",
   justForLooks: "Just for looks",
   justForLooksSub: "No stages, feeding or harvests",
 } as const;

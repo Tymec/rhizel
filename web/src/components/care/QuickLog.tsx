@@ -45,7 +45,7 @@ function QuickLogBody({ onClose }: { onClose: () => void }) {
     return (
       <div className="picker">
         {shortcuts}
-        <EmptyBox text={strings.picker.noRooms} to="/places" link={strings.pages.places} onGo={onClose} />
+        <EmptyBox text={strings.shortAdd.noPlantsYet} to="/plants/new" link={strings.plants.add} onGo={onClose} />
       </div>
     );
   // Start in the first room that has something to log, falling back to the first room so the dialog never opens empty.
