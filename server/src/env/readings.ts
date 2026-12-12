@@ -165,6 +165,17 @@ export async function listEnvReadings(db: Executor, q: EnvReadingQuery): Promise
   return rows.map(view);
 }
 
+/** A reading with its target's name (null when the reading doesn't exist), for the delete question. */
+export async function describeEnvReading(
+  db: Executor,
+  id: string,
+): Promise<{ metric: EnvMetric; value: number; time: Date; name: string } | null> {
+  const [row] = await db.select().from(envReading).where(eq(envReading.id, id));
+  if (!row) return null;
+  const t = await resolve(db, row.targetType as EnvTarget, row.targetId).catch(() => null);
+  return { metric: row.metric as EnvMetric, value: row.value, time: row.time, name: t?.name ?? "" };
+}
+
 export async function deleteEnvReading(db: Db, id: string): Promise<void> {
   await db.transaction(async (tx) => {
     const [row] = await tx.select().from(envReading).where(eq(envReading.id, id)).for("update");

@@ -49,6 +49,7 @@ describe("MCP write tools", () => {
     for (const n of [
       "log_care",
       "log_reading",
+      "log_env_reading",
       "complete_task",
       "snooze_task",
       "add_reminder",

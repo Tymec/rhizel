@@ -7,6 +7,8 @@ import { latestReadings, listMaintenance, scopeInfos } from "../../care/logs.js"
 import { careStatus } from "../../care/rules.js";
 import { listTasks } from "../../care/tasks.js";
 import { area, location, placement, plant, rack, site, species, system, vessel } from "../../db/schema.js";
+import { lightOf } from "../../env/light.js";
+import { latestEnvMany } from "../../env/readings.js";
 import { affectsOf } from "../../gear/reach.js";
 import { systemNodeCards, systemReadings } from "../../nodes/values.js";
 import { getSystemView } from "../../places/service.js";
@@ -93,23 +95,25 @@ export function registerReadTools(server: McpServer, { db, config }: McpDeps): v
     {
       title: "Get plant",
       description:
-        "A plant: species, stage, where it is (its placement names the area of its system or vessel), its care status, recent care, open health issues, harvests, and affected_by: the equipment reaching it now (via the plant, its system or vessel, its area or the whole room; lights say under or beside).",
+        "A plant: species, stage, where it is (its placement names the area of its system or vessel), its care status, recent care, open health issues, harvests, and affected_by: the equipment reaching it now (via the plant, its system or vessel, its area or the whole room; lights say under or beside), and light: the newest light reading reaching it (lux, where it was read, its range for the stage, a low / in_range / high verdict unless older than 30 days, DLI in mol/day when a lamp with hours reaches it) or null.",
       inputSchema: { id: z.uuid() },
       annotations: READ,
     },
     ({ id }) =>
       run(async () => {
         const view = await getPlantView(db, id);
-        const [care, recent, issues, harvests, affected] = await Promise.all([
+        const [care, recent, issues, harvests, affected, light] = await Promise.all([
           careStatus(db, config, "plant", id),
           listMaintenance(db, { scope_type: "plant", scope_id: id }),
           listHealthIssues(db, id),
           timezoneFor(db, config).then((tz) => listHarvests(db, id, tz)),
           affectsOf(db, { type: "plant", id }),
+          lightOf(db, { type: "plant", id }),
         ]);
         return {
           plant: view,
           affected_by: affected,
+          light: "light" in light ? light.light : null,
           care,
           recent_care: recent.slice(0, 10),
           open_health_issues: issues.filter((i) => !i.resolved_at),
@@ -123,7 +127,7 @@ export function registerReadTools(server: McpServer, { db, config }: McpDeps): v
     {
       title: "Get system",
       description:
-        "A system: type, status (commissioning until its leak test passes), its area, leak test, sites and the plants in them, latest readings (hand-logged or from a node: source), its nodes with their other values, targets (limits and where they come from), open sensor alerts, its due tasks, and affected_by: the equipment reaching it now.",
+        "A system: type, status (commissioning until its leak test passes), its area, leak test, sites and the plants in them, latest readings (hand-logged or from a node: source), its nodes with their other values, targets (limits and where they come from), open sensor alerts, its due tasks, and affected_by: the equipment reaching it now, and lux: its latest hand light reading (value, time) or null.",
       inputSchema: { id: z.uuid() },
       annotations: READ,
     },
@@ -144,6 +148,7 @@ export function registerReadTools(server: McpServer, { db, config }: McpDeps): v
         ]);
         return {
           system: { ...view, sites: view.sites.filter((s) => s.status === "active") },
+          lux: (await latestEnvMany(db, "system", [id], "lux")).get(id) ?? null,
           plants: occupants,
           affected_by: affected,
           latest_readings: readings,
@@ -163,7 +168,7 @@ export function registerReadTools(server: McpServer, { db, config }: McpDeps): v
     {
       title: "Get vessel",
       description:
-        "A propagation vessel (a tray, jar, pot): its room and area, kind, medium and status; its active seed batches (species, cultivar, sown, sown count, latest sprouted and alive, remaining, first sprout) and up to five recently done ones; the plants in it with their stage; affected_by (equipment reaching it now); its care status and recent care.",
+        "A propagation vessel (a tray, jar, pot): its room and area, kind, medium and status; its active seed batches (species, cultivar, sown, sown count, latest sprouted and alive, remaining, first sprout) and up to five recently done ones; the plants in it with their stage; affected_by (equipment reaching it now); lux (its latest hand light reading: value, time, or null); its care status and recent care.",
       inputSchema: { id: z.uuid() },
       annotations: READ,
     },
@@ -214,6 +219,7 @@ export function registerReadTools(server: McpServer, { db, config }: McpDeps): v
           },
           plants: plants.map((p) => ({ id: p.id, name: p.name, species: p.species.common, stage: p.stage.stage })),
           affected_by: affected,
+          lux: (await latestEnvMany(db, "vessel", [id], "lux")).get(id) ?? null,
           care,
           recent_care: recent.slice(0, 10),
         };
@@ -225,7 +231,7 @@ export function registerReadTools(server: McpServer, { db, config }: McpDeps): v
     {
       title: "List places",
       description:
-        "Every room with its racks, areas (a shelf, a windowsill: the systems and vessels standing there), systems (not retired) and propagation vessels (with their active seed batches), and how many plants each holds. A racked system stays under its rack and carries its area_id; things in no area are listed on the room.",
+        "Every room with its racks, areas (a shelf, a windowsill: the systems and vessels standing there, and its latest hand light reading as lux), systems (not retired) and propagation vessels (with their active seed batches), and how many plants each holds. A racked system stays under its rack and carries its area_id; things in no area are listed on the room.",
       inputSchema: {},
       annotations: READ,
     },
@@ -241,6 +247,12 @@ export function registerReadTools(server: McpServer, { db, config }: McpDeps): v
           listBatches(db, { status: "active" }),
         ]);
         const speciesNames = await speciesCommon(db);
+        const areaLux = await latestEnvMany(
+          db,
+          "area",
+          areas.map((a) => a.id),
+          "lux",
+        );
         const { homes } = await scopeInfos(
           db,
           plants.map((p) => ({ type: "plant" as const, id: p.id })),
@@ -295,6 +307,7 @@ export function registerReadTools(server: McpServer, { db, config }: McpDeps): v
                 id: a.id,
                 name: a.name,
                 kind: a.kind,
+                lux: areaLux.get(a.id) ?? null,
                 systems: systems.filter((s) => s.areaId === a.id && !s.rackId).map(sys),
                 vessels: vessels.filter((v) => v.areaId === a.id).map(ves),
               })),

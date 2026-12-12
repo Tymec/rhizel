@@ -38,6 +38,7 @@ import {
   treatment,
   wish,
 } from "../../db/schema.js";
+import { deleteEnvReading, describeEnvReading } from "../../env/readings.js";
 import { NotFoundError } from "../../errors.js";
 import { deleteEquipment, retireEquipment } from "../../gear/equipment.js";
 import { deleteProduct, useViews } from "../../gear/products.js";
@@ -151,27 +152,45 @@ export function registerConfirmedTools(server: McpServer, { db, config }: McpDep
     "delete_reading",
     {
       title: "Delete reading",
-      description: `Delete a manual reading (an id from history, "reading:<id>"); adjust tasks follow the latest reading left.${NOTE}`,
+      description: `Delete a manual reading (an id from history, "reading:<id>"; adjust tasks follow the latest reading left) or a light or probe temperature reading (the id log_env_reading or get_series gave).${NOTE}`,
       inputSchema: { id: z.uuid() },
       annotations: CONFIRMED,
     },
     guarded(
       async ({ id }: { id: string }) => {
         const rows = await db.select().from(manualReading).where(eq(manualReading.entryId, id));
-        if (!rows.length) throw new NotFoundError("No such reading");
+        if (!rows.length) {
+          const env = await describeEnvReading(db, id);
+          if (!env) throw new NotFoundError("No such reading");
+          const what =
+            env.metric === "lux"
+              ? `light reading ${env.value.toLocaleString("en-US")} lx`
+              : `probe reading ${env.value} °C`;
+          return `Delete the ${what} on ${env.name} from ${await day(env.time)}? This can't be undone.`;
+        }
         const { name } = await assertScope(db, rows[0]!.scopeType as CareScope, rows[0]!.scopeId);
         const label: Record<string, string> = { ph: "pH", ec: "EC", water_c: "water °C" };
         const values = rows.map((r) => `${label[r.metric] ?? r.metric} ${measuredText(r.metric, r.value)}`).join(", ");
         return `Delete the reading ${values} on ${name} from ${await day(rows[0]!.time)}? This can't be undone.`;
       },
-      ({ id }) =>
-        inGroup(randomUUID(), () =>
+      async ({ id }) => {
+        const manual = await db
+          .select({ id: manualReading.id })
+          .from(manualReading)
+          .where(eq(manualReading.entryId, id))
+          .limit(1);
+        if (!manual.length) {
+          await deleteEnvReading(db, id);
+          return { deleted: id };
+        }
+        return inGroup(randomUUID(), () =>
           db.transaction(async (tx) => {
             const scope = await deleteReading(tx, id);
             await recheckReadings(tx, config, scope);
             return { deleted: id };
           }),
-        ),
+        );
+      },
     ),
   );
 
