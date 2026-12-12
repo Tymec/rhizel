@@ -31,3 +31,62 @@
   display: grid;
   gap: 10px;
 }
+.side-nav-group {
+  margin: 12px 0 2px;
+  padding: 0 11px;
+  font-size: var(--fs-xs);
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.side-nav-divider {
+  display: none;
+  width: 24px;
+  height: 0;
+  margin: 8px 0;
+  border-top: 1px solid var(--line);
+}
+.side-nav-collapsed .side-nav-group {
+  display: none;
+}
+.side-nav-collapsed .side-nav-divider {
+  display: block;
+}
+.side-nav-settings {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  padding: 0 8px;
+  border-radius: var(--r-sm);
+  color: var(--muted);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  text-decoration: none;
+  transition:
+    background-color 140ms var(--ease),
+    color 140ms var(--ease);
+}
+.side-nav-settings.active {
+  color: var(--accent);
+}
+@media (hover: hover) {
+  .side-nav-settings:hover {
+    background: var(--hover);
+    color: var(--text);
+  }
+}
+.side-nav-collapsed .side-nav-settings {
+  width: 42px;
+  height: 36px;
+  padding: 0;
+  justify-content: center;
+  border-radius: var(--r-md);
+}
+.side-nav-collapsed .side-nav-settings .version-dot {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+}

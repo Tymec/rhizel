@@ -1,12 +1,13 @@
 import { useContext, useState } from "react";
-import { Link, NavLink } from "react-router";
+import { NavLink } from "react-router";
 import { useAbout } from "../api/aboutQueries";
-import { buildVersion, newerRelease, VersionDot } from "../pages/settings/About";
+import { useLocations, usePlants } from "../api/queries";
+import { newerRelease, VersionDot } from "../pages/settings/About";
 import { strings } from "../strings";
 import { QuickLog } from "./care/QuickLog";
 import { Icon } from "./icons";
 import { LogoutButton } from "./LogoutButton";
-import { NAV_ITEMS, useAlertCount, useDueCount, useSafetyBadge } from "./navItems";
+import { type NavItem, useAlertCount, useDueCount, useNavModel, useSafetyBadge } from "./navItems";
 import { OpenSearch } from "./SearchDialog";
 import { toggleNavCollapsed, useNavCollapsed } from "./sideNavState";
 
@@ -15,12 +16,46 @@ export function SideNav() {
   const due = useDueCount();
   const alerts = useAlertCount();
   const safetyBadge = useSafetyBadge();
+  const nav = useNavModel();
   const about = useAbout().data;
+  const hasRoom = (useLocations().data?.length ?? 0) > 0;
+  const hasPlant = (usePlants().data?.length ?? 0) > 0;
   const openSearch = useContext(OpenSearch);
   const [quick, setQuick] = useState(false);
   const collapsed = useNavCollapsed();
   const toggleLabel = collapsed ? strings.navActions.expand : strings.navActions.collapse;
-  const versionText = about ? (buildVersion(about) ? `v${buildVersion(about)}` : strings.about.devShort) : "";
+  const navLink = (item: NavItem) => {
+    const count = item.to === "/" ? due : item.to === "/alerts" ? alerts : 0;
+    const badge = count > 0;
+    const safetyDot = item.to === "/safety" && safetyBadge !== "ok" ? safetyBadge : null;
+    return (
+      <NavLink
+        key={item.to}
+        to={item.to}
+        end={item.end}
+        className="side-nav-item"
+        aria-label={
+          badge
+            ? item.to === "/"
+              ? strings.today.badge(due)
+              : strings.alerts.badge(alerts)
+            : safetyDot
+              ? strings.safety.navLabel(safetyDot)
+              : undefined
+        }
+        title={collapsed ? item.label : undefined}
+      >
+        <Icon name={item.icon} size={item.to === "/" || item.to === "/plants" ? 21 : 20} />
+        <span className="side-nav-label">{item.label}</span>
+        {badge && (
+          <span className="nav-badge" data-tone={item.to === "/alerts" ? "warn" : undefined} aria-hidden="true">
+            {count}
+          </span>
+        )}
+        {safetyDot && <span className="safety-dot safety-nav-dot" data-tone={safetyDot} aria-hidden="true" />}
+      </NavLink>
+    );
+  };
   return (
     <nav className={collapsed ? "side-nav side-nav-collapsed" : "side-nav"} aria-label={strings.navLabel}>
       <div className="side-nav-brand">
@@ -39,16 +74,18 @@ export function SideNav() {
           <Icon name="sidebar" size={18} />
         </button>
       </div>
-      <button
-        type="button"
-        className="side-nav-quick pressable"
-        title={collapsed ? strings.today.quickLog : undefined}
-        onClick={() => setQuick(true)}
-      >
-        <Icon name="plus" size={18} />
-        <span className="side-nav-label">{strings.today.quickLog}</span>
-      </button>
-      {openSearch && (
+      {hasRoom && (
+        <button
+          type="button"
+          className="side-nav-quick pressable"
+          title={collapsed ? strings.today.quickLog : undefined}
+          onClick={() => setQuick(true)}
+        >
+          <Icon name="plus" size={18} />
+          <span className="side-nav-label">{strings.today.quickLog}</span>
+        </button>
+      )}
+      {openSearch && (hasRoom || hasPlant) && (
         <button
           type="button"
           className="side-nav-search"
@@ -61,56 +98,25 @@ export function SideNav() {
           <kbd className="side-nav-label">{strings.search.shortcut}</kbd>
         </button>
       )}
-      {NAV_ITEMS.map((item) => {
-        const count = item.to === "/" ? due : item.to === "/alerts" ? alerts : 0;
-        const badge = count > 0;
-        const safetyDot = item.to === "/safety" && safetyBadge !== "ok" ? safetyBadge : null;
-        return (
-          <NavLink
-            key={item.to}
-            to={item.to}
-            end={item.end}
-            className="side-nav-item"
-            aria-label={
-              badge
-                ? item.to === "/"
-                  ? strings.today.badge(due)
-                  : strings.alerts.badge(alerts)
-                : safetyDot
-                  ? strings.safety.navLabel(safetyDot)
-                  : undefined
-            }
-            title={collapsed ? item.label : undefined}
-          >
-            <Icon name={item.icon} size={21} />
-            <span className="side-nav-label">{item.label}</span>
-            {badge && (
-              <span className="nav-badge" data-tone={item.to === "/alerts" ? "warn" : undefined} aria-hidden="true">
-                {count}
-              </span>
-            )}
-            {safetyDot && <span className="safety-dot safety-nav-dot" data-tone={safetyDot} aria-hidden="true" />}
-          </NavLink>
-        );
-      })}
-      <NavLink to="/activity" className="side-nav-item" title={collapsed ? strings.activity.title : undefined}>
-        <Icon name="history" size={20} />
-        <span className="side-nav-label">{strings.activity.title}</span>
-      </NavLink>
-      <NavLink to="/gallery" className="side-nav-item" title={collapsed ? strings.gallery.title : undefined}>
-        <Icon name="photo" size={20} />
-        <span className="side-nav-label">{strings.gallery.title}</span>
-      </NavLink>
+      {[...nav.places, ...nav.risen].map((item) => navLink(item))}
+      <div className="side-nav-group" aria-hidden={collapsed || undefined}>
+        {strings.more.moreGroup}
+      </div>
+      <div className="side-nav-divider" aria-hidden="true" />
+      {nav.more.map((item) => navLink(item))}
       <div className="side-nav-footer">
-        {about ? (
-          <Link to="/settings/changelog" className="side-nav-version" title={collapsed ? versionText : undefined}>
-            {collapsed && <Icon name="info" size={16} className="side-nav-version-icon" />}
-            <span className="side-nav-label">{versionText}</span>
-            {newerRelease(about) && <VersionDot />}
-          </Link>
-        ) : (
-          <span />
-        )}
+        <NavLink
+          to="/settings"
+          className="side-nav-settings"
+          title={collapsed ? strings.nav.settings : undefined}
+          aria-label={
+            collapsed && about && newerRelease(about) ? `${strings.nav.settings}, ${strings.about.newer}` : undefined
+          }
+        >
+          <Icon name="settings" size={17} />
+          <span className="side-nav-label">{strings.nav.settings}</span>
+          {about && newerRelease(about) && <VersionDot />}
+        </NavLink>
         <LogoutButton variant="footer" collapsed={collapsed} />
       </div>
       <QuickLog open={quick} onClose={() => setQuick(false)} />

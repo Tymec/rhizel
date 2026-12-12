@@ -197,7 +197,7 @@ describe("What's new", () => {
 });
 
 describe("sidebar", () => {
-  it("shows the version under Activity, linking to the changelog, with a dot when a newer one is out", async () => {
+  it("the footer's Settings link carries the dot while a newer version is out", async () => {
     setWide(true);
     const latest = { version: "0.4.0", url: "u", checked_at: "2026-12-10T08:00:00Z" };
     mockApi({
@@ -206,8 +206,8 @@ describe("sidebar", () => {
     });
     renderAt(<Shell />, { path: "/", url: "/" });
     const nav = await screen.findByRole("navigation", { name: "Main" });
-    const link = await within(nav).findByRole("link", { name: /v0\.3\.0/ });
-    expect(link).toHaveAttribute("href", "/settings/changelog");
-    expect(within(link).getByRole("img", { name: A.newer })).toBeInTheDocument();
+    const link = await within(nav).findByRole("link", { name: /Settings/ });
+    expect(link).toHaveAttribute("href", "/settings");
+    expect(await within(link).findByRole("img", { name: A.newer })).toBeInTheDocument();
   });
 });
