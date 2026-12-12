@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type NavModelInput, navModel } from "../src/components/navItems";
+import { type NavModelInput, navModel, type SafetyNavInput } from "../src/components/navItems";
 
 const input = (over: Partial<NavModelInput> = {}): NavModelInput => ({
   alerts: 0,
@@ -8,7 +8,7 @@ const input = (over: Partial<NavModelInput> = {}): NavModelInput => ({
   newerRelease: false,
   ...over,
 });
-const safety = (over: Partial<NonNullable<NavModelInput["safety"]>>) => ({
+const safety = (over: Partial<SafetyNavInput>) => ({
   in_use: true,
   water_nodes: false,
   badge: "ok" as const,
@@ -59,5 +59,11 @@ describe("navModel", () => {
   });
   it("not loaded yet: nothing risen", () => {
     expect(navModel(input({ safety: undefined })).risen).toEqual([]);
+  });
+  it("Safety that can't be read is pinned, not hidden", () => {
+    const m = navModel(input({ safety: "unknown" }));
+    expect(labels(m.risen)).toEqual(["Safety"]);
+    expect(m.safetyPinned).toBe(true);
+    expect(labels(m.more)).toContain("Alerts");
   });
 });

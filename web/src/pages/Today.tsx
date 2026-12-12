@@ -58,7 +58,8 @@ export function Today() {
   }).format(new Date());
   const list = tasks.data ?? [];
   // The guide for a new install (a failed load means no guide). Until the first plant the page is "Welcome".
-  const welcome = useWelcome().data;
+  const welcomeQuery = useWelcome();
+  const welcome = welcomeQuery.data;
   const guide = welcome?.show ? welcome : null;
   const firstRun = !!guide && !guide.first_plant;
   const [adding, setAdding] = useState(false);
@@ -117,7 +118,8 @@ export function Today() {
         )}
       </header>
       <SafetyEmergencyBanner />
-      <RestoreHint />
+      {/* The guide has its own door to bringing back a backup; while it loads the line waits, so it never flashes. */}
+      {!welcomeQuery.isPending && !guide && <RestoreHint />}
       {guide && <WelcomeCard welcome={guide} onAddPlant={() => setAdding(true)} />}
       <NeedsALook />
       {tasks.error && <p className="form-error">{loadErrorText(tasks.error)}</p>}

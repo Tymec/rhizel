@@ -69,7 +69,8 @@ export function WelcomeCard({ welcome, onAddPlant }: { welcome: WelcomeView; onA
   const doors = [
     { to: "/plants/import", label: S.sideDoors.many },
     { to: waterTo, label: S.sideDoors.water },
-    { to: "/settings/data", label: S.sideDoors.backup },
+    // A backup can only be brought back to an empty install: with a plant in, the door would lead nowhere.
+    ...(plant ? [] : [{ to: "/settings/data", label: S.sideDoors.backup }]),
   ];
   return (
     <section className="stack start-guide" aria-label={S.title}>
@@ -93,7 +94,9 @@ export function WelcomeCard({ welcome, onAddPlant }: { welcome: WelcomeView; onA
           done={welcome.care_logged}
           dim={current < 2}
           title={S.steps.care.title}
-          sub={plant && current === 2 ? S.careAsk(plant.name) : S.steps.care.sub}
+          sub={
+            welcome.care_logged ? S.steps.care.done : plant && current === 2 ? S.careAsk(plant.name) : S.steps.care.sub
+          }
           action={current === 2 && plant?.scope && <LogOnce scope={plant.scope} name={plant.name} />}
         />
         <Step

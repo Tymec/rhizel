@@ -12,8 +12,9 @@ import {
   type WishView,
   wishName,
 } from "@rhizel/shared";
+import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
-import { type SpeciesView, useCreatePlant, useLocations, useSpeciesList } from "../api/queries";
+import { type SpeciesView, useCreatePlant, useLocations, usePlants, useSpeciesList } from "../api/queries";
 import { useWish, wishIdFrom } from "../api/wishQueries";
 import { useToday } from "../components/care/careWords";
 import { PriceBox, priceOk, useSaveNewPrice } from "../components/costs/PriceField";
@@ -31,7 +32,7 @@ import { commonOf, wishSpeciesId } from "../components/WishParts";
 import { WishAlreadyGot, WishSpeciesHint } from "../components/WishSheet";
 import { useExtras } from "../extras";
 import { strings } from "../strings";
-import { DETOUR_STATE, detourFor, endDetour, startDetour } from "../wishDetour";
+import { DETOUR_STATE, type Detour, detourFor, endDetour, startDetour } from "../wishDetour";
 import { ParentPicker, SettleSwitch } from "./plant/modifiers";
 
 type Draft = {
@@ -122,8 +123,21 @@ export function AddPlantSheet({
   sub?: string;
   onClose: () => void;
 }) {
-  if (!open) return null;
-  return <AddPlantDialog siteId={siteId} sub={sub} onClose={onClose} />;
+  // Back from "Not in the list" (the new-species page, by Back or by Save there): the form is here again, with the
+  // kind added on the way. Read on every visit to this history entry, like the wishlist's packet form.
+  const { key } = useLocation();
+  const [resumed, setResumed] = useState<Detour | null>(null);
+  useEffect(() => {
+    const d = detourFor(key);
+    setResumed(d?.form === "plant" && d.sheet ? d : null);
+  }, [key]);
+  if (!open && !resumed) return null;
+  const close = () => {
+    if (resumed) endDetour();
+    setResumed(null);
+    onClose();
+  };
+  return <AddPlantDialog siteId={siteId ?? resumed?.site ?? null} sub={sub} onClose={close} />;
 }
 
 function AddPlantDialog({ siteId, sub, onClose }: { siteId: string | null; sub?: string; onClose: () => void }) {
@@ -192,6 +206,12 @@ function AddPlantFields({ species, siteId, wish, rooms, onSaved, renderLayout }:
   const known = (id: string | null | undefined) => (id && species.some((s) => s.id === id) ? id : null);
   const today = useToday();
   const common = (id: string) => find(id).names.common;
+  // What the grower already has, most plants first: the suggestions before anything is typed.
+  const plants = usePlants();
+  const counts = new Map<string, number>();
+  for (const p of plants.data ?? []) counts.set(p.species.id, (counts.get(p.species.id) ?? 0) + 1);
+  const grown = [...counts.entries()].sort((a, b) => b[1] - a[1]).map(([id]) => id);
+  const back = wish ? `/plants/new?wish=${wish.id}` : "/plants/new";
   // A wish with free text starts with no species: a plant needs a real one (design: wishlist).
   const speciesId =
     known(fromDetour) ?? known(params.get("species")) ?? (wish ? (known(wishSpeciesId(wish, species)) ?? "") : "");
@@ -278,6 +298,7 @@ function AddPlantFields({ species, siteId, wish, rooms, onSaved, renderLayout }:
             <SpeciesFind
               species={species}
               value={d.speciesId}
+              grown={grown}
               onPick={(speciesId) =>
                 reStage({
                   ...d,
@@ -285,14 +306,24 @@ function AddPlantFields({ species, siteId, wish, rooms, onSaved, renderLayout }:
                   name: !d.nameEdited && speciesId ? common(speciesId) : d.name,
                 })
               }
-              notInListTo={`/settings/species/new?back=${encodeURIComponent(wish ? `/plants/new?wish=${wish.id}` : "/plants/new")}`}
+              notInListTo={(typed) =>
+                `/settings/species/new?${typed ? `common=${encodeURIComponent(typed)}&` : ""}back=${encodeURIComponent(back)}`
+              }
               notInListState={DETOUR_STATE}
-              onNotInList={() => startDetour({ key: location.key, wishId: wish?.id ?? "", form: "plant" })}
+              onNotInList={() =>
+                startDetour({
+                  key: location.key,
+                  wishId: wish?.id ?? "",
+                  form: "plant",
+                  // From the dialog, the page under it opens the form again on the way back.
+                  ...(renderLayout ? { sheet: true, ...(siteId ? { site: siteId } : {}) } : {}),
+                })
+              }
             />
             <TextField
               label={strings.shortAdd.name}
               required
-              hint={strings.shortAdd.nameHint}
+              hint={d.speciesId ? strings.shortAdd.nameHint : undefined}
               value={d.name}
               onChange={(name) => set({ ...d, name, nameEdited: true })}
             />
@@ -382,12 +413,14 @@ function WhereLives({ d, set, rooms }: { d: Draft; set: (d: Draft) => void; room
     { value: "setup", title: S.setUp, sub: S.setUpSub },
   ] as const;
   const newRoom = rooms.length === 0 || d.roomId === "";
+  // Nothing is set up on an install without a room: the third choice would only say "Add a room on Spaces first."
+  const shownHomes = homes.filter((h) => h.value !== "setup" || rooms.length > 0 || d.home === "setup");
   return (
     <>
       <div className="stack-tight">
         <span className="field-label">{S.where}</span>
         <div className="picker-cards start-homes" role="radiogroup" aria-label={S.where}>
-          {homes.map((h) => (
+          {shownHomes.map((h) => (
             <button
               key={h.value}
               type="button"
@@ -443,6 +476,8 @@ function WhereLives({ d, set, rooms }: { d: Draft; set: (d: Draft) => void; room
             <TextField
               label={rooms.length === 0 ? S.room : S.newRoom}
               required
+              // Mounted by tapping "+ New room": the name is what comes next.
+              autoFocus={rooms.length > 0}
               value={d.roomName}
               onChange={(roomName) => set({ ...d, roomName })}
             />

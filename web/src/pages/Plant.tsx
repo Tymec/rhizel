@@ -2,7 +2,7 @@ import type { EndStatus, PlantView, TimelineEvent } from "@rhizel/shared";
 import { useMemo, useState } from "react";
 import { Link, useParams } from "react-router";
 import { useHarvests, useHealthIssues, usePlant, useTimeline } from "../api/plantQueries";
-import { type SpeciesView, useLocations, useSpecies, useSpeciesIcons } from "../api/queries";
+import { type SpeciesView, useLocations, useSpecies, useSpeciesIcons, useSystem } from "../api/queries";
 import { useCareLogger } from "../components/care/CareTiles";
 import { useDaysSince } from "../components/care/careWords";
 import { MoneyCard } from "../components/costs/MoneyCard";
@@ -143,6 +143,7 @@ function PlantPage({ p, species }: { p: PlantView; species?: SpeciesView }) {
   const placeLink = !pl ? null : pl.type === "vessel" ? `/vessels/${pl.vessel_id}` : `/systems/${pl.system_id}`;
 
   const room = useLocations().data?.find((r) => r.id === pl?.location_id)?.name;
+  const home = useSystem(pl?.type === "site" ? pl.system_id : "");
   // The kind of plant leads the line unless the name already says it ("Basil", "Habanero 1").
   const kind = p.name.toLowerCase().includes(p.species.common.toLowerCase()) ? null : p.species.common;
   const heroSub = [kind, p.cultivar, room, S.day(daysSince(p.acquired_at))].filter(Boolean).join(" · ");
@@ -359,6 +360,7 @@ function PlantPage({ p, species }: { p: PlantView; species?: SpeciesView }) {
       >
         <PlantMoreCare
           scope={careScope}
+          soil={home.data?.type === "soil_pot"}
           onPick={(t) => {
             close();
             careLog.log(t);

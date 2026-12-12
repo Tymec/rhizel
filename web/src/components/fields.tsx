@@ -1,4 +1,4 @@
-import { type ReactNode, useId } from "react";
+import { type KeyboardEvent, type ReactNode, useId } from "react";
 
 type Base = { label: string; hint?: string; required?: boolean };
 
@@ -23,6 +23,7 @@ export function TextField({
   placeholder?: string;
   maxLength?: number;
   onBlur?: () => void;
+  onKeyDown?: (e: KeyboardEvent<HTMLInputElement>) => void;
   disabled?: boolean;
   /** The sheet it opens in focuses it first. */
   focusFirst?: boolean;

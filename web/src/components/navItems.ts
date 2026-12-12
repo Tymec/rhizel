@@ -29,8 +29,11 @@ const COSTS: NavItem = { to: "/costs", label: strings.nav.costs, icon: "costs", 
 export type SafetyNavInput = { in_use: boolean; water_nodes: boolean; badge: SafetyBadgeLevel; emergency: boolean };
 export type NavModelInput = {
   alerts: number;
-  /** Undefined while Safety hasn't loaded: treated as not in use. */
-  safety: SafetyNavInput | undefined;
+  /**
+   * Undefined while Safety hasn't loaded: treated as not in use. "unknown" when it can't be read at all (a failed
+   * load with nothing cached): Safety is then pinned, because not knowing isn't "no water to guard" (spec 06).
+   */
+  safety: SafetyNavInput | "unknown" | undefined;
   costs: boolean;
   newerRelease: boolean;
 };
@@ -49,7 +52,9 @@ export type NavModel = {
  * or in an emergency (spec 06 beats decluttering). Alerts rise while some are unseen. Both sit under More otherwise,
  * and only once a node or a water system exists.
  */
-export function navModel({ alerts, safety, costs, newerRelease }: NavModelInput): NavModel {
+export function navModel({ alerts, safety: read, costs, newerRelease }: NavModelInput): NavModel {
+  const safety: SafetyNavInput | undefined =
+    read === "unknown" ? { in_use: true, water_nodes: true, badge: "ok", emergency: false } : read;
   const inUse = safety?.in_use ?? false;
   const pinned = !!safety && (safety.water_nodes || safety.emergency || (safety.in_use && safety.badge !== "ok"));
   const alertsRisen = alerts > 0;
@@ -89,17 +94,22 @@ export function useSafetyBadge(): SafetyBadgeLevel {
 export function useNavModel(): NavModel {
   const me = useMe();
   const alerts = useAlertCount();
-  const summary = useSafety(me.isSuccess).data?.summary;
+  const safety = useSafety(me.isSuccess);
+  const summary = safety.data?.summary;
   const extras = useExtras();
   const about = useAbout().data;
   return navModel({
     alerts,
-    safety: summary && {
-      in_use: summary.in_use,
-      water_nodes: summary.water_nodes,
-      badge: summary.badge,
-      emergency: summary.emergency,
-    },
+    safety: summary
+      ? {
+          in_use: summary.in_use,
+          water_nodes: summary.water_nodes,
+          badge: summary.badge,
+          emergency: summary.emergency,
+        }
+      : safety.isError
+        ? "unknown"
+        : undefined,
     costs: shown(extras, "costs"),
     newerRelease: !!about && newerRelease(about) !== null,
   });

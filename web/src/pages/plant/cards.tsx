@@ -26,6 +26,7 @@ import { TIMELINE_FILTERS, type TimelineFilter, TimelineList } from "../../compo
 import { useToast } from "../../components/Toast";
 import { strings } from "../../strings";
 import { VESSEL_ICON } from "../Propagation";
+import { careRank } from "./focus";
 
 export function OpenIssue({
   plantId,
@@ -154,44 +155,59 @@ const MORE_EXTRAS: Record<Scope["type"], readonly CareKind[]> = {
   plant: ["prune", "wipe_leaves", "treat", "repot"],
 };
 
-/** More care: every care kind of the plant's scopes as tiles, no-reminder ones included, then "The plant" tiles. */
+/** A soil pot has no nutrient solution to correct. */
+const NOT_FOR_SOIL: readonly CareKind[] = ["ph_adjust", "ec_adjust"];
+
+/**
+ * More care: every care kind of the plant's scopes as tiles, then "The plant" tiles. Kinds with a reminder come
+ * first, whatever they belong to (the pot's "Water" before the plant's "Prune"), then kinds without one, then what
+ * More care always offers. A kind shows once: an always-offered one that a scope already lists is left out.
+ */
 export function PlantMoreCare({
   scope,
+  soil = false,
   onPick,
   children,
 }: {
   scope: Scope;
+  /** The plant lives in a soil pot. */
+  soil?: boolean;
   onPick: (t: { scope: Scope; place: string; kind: CareKind; text?: string | null }) => void;
   children?: ReactNode;
 }) {
   const status = useCareStatus(scope);
   const today = useToday();
   const groups = status.data ?? [];
-  // Reminded kinds first, whatever they belong to (the pot's "Water" before the plant's "Prune"), then the rest.
-  const tiles = [
-    ...groups.flatMap((g) =>
-      g.kinds.map((k) => ({
-        key: `${g.scope.id}:${k.rule_id ?? k.kind}`,
+  const listed = groups.flatMap((g) =>
+    g.kinds.map((k) => ({
+      key: `${g.scope.id}:${k.rule_id ?? k.kind}`,
+      scope: g.scope,
+      kind: k.kind,
+      text: k.text,
+      sub: careSub(k, today),
+      status: tileStatus(k),
+      reminded: k.state !== "none" || !!k.paused,
+    })),
+  );
+  const taken = new Set(listed.map((t) => `${t.kind}:${t.text ?? ""}`));
+  const offered = groups.flatMap((g) =>
+    MORE_EXTRAS[g.scope.type]
+      .filter((kind) => !(soil && NOT_FOR_SOIL.includes(kind)))
+      .filter((kind) => !taken.has(`${kind}:`) && !!taken.add(`${kind}:`))
+      .map((kind) => ({
+        key: `${g.scope.id}:${kind}`,
         scope: g.scope,
-        kind: k.kind,
-        text: k.text,
-        sub: careSub(k, today),
-        status: tileStatus(k),
+        kind,
+        text: null as string | null,
+        sub: "",
+        status: "none" as const,
       })),
-    ),
-    ...groups.flatMap((g) => {
-      const shown = new Set(g.kinds.map((k) => `${k.kind}:${k.text ?? ""}`));
-      return MORE_EXTRAS[g.scope.type]
-        .filter((kind) => !shown.has(`${kind}:`))
-        .map((kind) => ({
-          key: `${g.scope.id}:${kind}`,
-          scope: g.scope,
-          kind,
-          text: null as string | null,
-          sub: "",
-          status: "none" as const,
-        }));
-    }),
+  );
+  const tiles = [
+    // The main care leads ("Water" before "Check"), in the order the focus card uses.
+    ...listed.filter((t) => t.reminded).sort((a, b) => careRank(a.kind) - careRank(b.kind)),
+    ...listed.filter((t) => !t.reminded),
+    ...offered,
   ];
   return (
     <div className="stack">

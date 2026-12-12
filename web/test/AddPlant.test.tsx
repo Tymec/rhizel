@@ -1,9 +1,10 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import { AddPlant } from "../src/pages/AddPlant";
+import { AddPlant, AddPlantSheet } from "../src/pages/AddPlant";
 import { Plants } from "../src/pages/Plants";
 import { strings } from "../src/strings";
+import { endDetour, handSpecies, startDetour } from "../src/wishDetour";
 import { plant, ROOM, settingsFixture, species, system, vessel } from "./fixtures";
 import { httpError, mockApi, renderAt } from "./render";
 
@@ -149,6 +150,53 @@ describe("AddPlant: what is it and its name", () => {
     expect(screen.getByLabelText(strings.shortAdd.name)).toHaveValue("Kitchen basil");
   });
 
+  it("Enter picks the first suggestion", async () => {
+    const user = userEvent.setup();
+    await openAdd({ "GET /api/species": withBasil });
+    await user.type(screen.getByRole("textbox", { name: new RegExp(strings.shortAdd.what) }), "bas{Enter}");
+    expect(screen.getByLabelText(strings.shortAdd.name)).toHaveValue("Basil");
+    expect(screen.getByRole("button", { name: strings.shortAdd.change })).toBeInTheDocument();
+  });
+
+  it("text that is typed but not picked says what to do, and Not in the list takes it along", async () => {
+    const user = userEvent.setup();
+    await openAdd({ "GET /api/species": withBasil });
+    const what = screen.getByRole("textbox", { name: new RegExp(strings.shortAdd.what) });
+    await user.type(what, "bas");
+    expect(what).toHaveAccessibleDescription(strings.shortAdd.pickOne);
+    await user.clear(what);
+    await user.type(what, "Snake plant");
+    expect(what).toHaveAccessibleDescription(strings.shortAdd.noMatch("Snake plant"));
+    expect(screen.getByRole("link", { name: strings.shortAdd.notInList })).toHaveAttribute(
+      "href",
+      expect.stringContaining("common=Snake%20plant&back="),
+    );
+  });
+
+  it("before anything is typed, the kinds already grown come first", async () => {
+    await openAdd({ "GET /api/species": withBasil, "GET /api/plants": [plant({ species: { id: "basil" } })] });
+    await waitFor(() => expect(screen.getAllByRole("radio")[0]).toHaveTextContent("Basil"));
+  });
+
+  it("the name's note shows once a kind filled it in", async () => {
+    const user = userEvent.setup();
+    await openAdd();
+    expect(screen.queryByText(strings.shortAdd.nameHint)).toBeNull();
+    await pickSpecies(user, "mon", "Monstera");
+    expect(screen.getByText(strings.shortAdd.nameHint)).toBeInTheDocument();
+  });
+
+  it("back from Not in the list, a dialog opened at a spot is there again, at that spot", async () => {
+    mockApi(base);
+    // The memory router's first entry has the key "default".
+    startDetour({ key: "default", wishId: "", form: "plant", sheet: true, site: "s1" });
+    handSpecies("monstera-deliciosa");
+    renderAt(<AddPlantSheet open={false} onClose={() => {}} />, { path: "/systems/x", url: "/systems/x" });
+    expect(await screen.findByRole("radio", { name: "Row 1 · spot 2, free" })).toBeChecked();
+    expect(screen.getByLabelText(strings.shortAdd.name)).toHaveValue("Monstera");
+    endDetour();
+  });
+
   it("names the new-species page for a species that is not in the list", async () => {
     await openAdd();
     expect(screen.getByRole("link", { name: strings.shortAdd.notInList })).toHaveAttribute(
@@ -186,6 +234,12 @@ describe("AddPlant: where it lives", () => {
     await user.click(screen.getByRole("button", { name: strings.shortAdd.submit }));
     await waitFor(() => expect(post(calls)).toMatchObject({ new_home: { kind: "soil_pot", room_name: "Home" } }));
     expect(post(calls)).not.toHaveProperty("target");
+  });
+
+  it("an install without a room isn't offered Somewhere I already set up", async () => {
+    await openAdd({ "GET /api/locations": [] });
+    expect(screen.getByRole("radio", { name: new RegExp(strings.shortAdd.soil) })).toBeChecked();
+    expect(screen.queryByRole("radio", { name: new RegExp(strings.shortAdd.setUp) })).toBeNull();
   });
 
   it("a room chip sends its id", async () => {

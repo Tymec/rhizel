@@ -6,7 +6,11 @@ export const welcome = {
   sub: "Three steps and Rhizel starts reminding you.",
   steps: {
     plant: { title: "Add your first plant", sub: "Its name and where it lives. That's all." },
-    care: { title: "Log care once", sub: 'Tap "Watered" the next time you water.' },
+    care: {
+      title: "Log care once",
+      sub: 'Tap "Watered" the next time you water.',
+      done: "Logged. It's one tap every time.",
+    },
     reminders: { title: "Turn on reminders", sub: "A nudge on this phone when something is due." },
   },
   plantDone: (name: string, where: string | null) => (where ? `${name} · ${where}` : name),
@@ -51,7 +55,7 @@ export const extras = {
   title: "Extras",
   intro:
     "Rhizel starts as a plant-care list. Turn on the rest when you want it; turning one off hides it and keeps its data.",
-  introPhone: "turn on what you use",
+  introPhone: "Turn on what you use",
   rows: {
     costs: { title: "Costs", sub: "Prices on plants, seeds and gear, receipts, electricity. Adds the Costs page." },
     supplies: {
@@ -85,6 +89,9 @@ export const extras = {
 
 export const shortAdd = {
   what: "What is it?",
+  whatExample: "for example Monstera",
+  pickOne: "Pick the one that fits.",
+  noMatch: (typed: string) => `Nothing called "${typed}" in the list yet. Add it with "Not in the list".`,
   change: "Change",
   notInList: "Not in the list",
   name: "Its name",

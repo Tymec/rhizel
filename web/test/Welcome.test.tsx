@@ -85,6 +85,26 @@ describe("Welcome card", () => {
     );
   });
 
+  it("with a plant in, the backup door is gone: a backup only comes back to an empty install", async () => {
+    setup(welcomeFixture({ first_plant: FIRST }));
+    expect(await screen.findByRole("link", { name: W.sideDoors.many })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: W.sideDoors.backup })).toBeNull();
+  });
+
+  it("a ticked step 2 says it was logged, not what to tap", async () => {
+    setup(welcomeFixture({ first_plant: FIRST, care_logged: true }));
+    expect(await screen.findByText(W.steps.care.done)).toBeInTheDocument();
+    expect(screen.queryByText(W.steps.care.sub)).toBeNull();
+  });
+
+  it("the guide's backup door stands in for the restore line of an empty install", async () => {
+    const calls = setup(welcomeFixture(), { "GET /api/backups": { empty: true, files: [], last: null } });
+    expect(await screen.findByRole("link", { name: W.sideDoors.backup })).toBeInTheDocument();
+    // Not even while the guide loads: the line would flash and go.
+    expect(calls.some((c) => c.path === "/api/backups")).toBe(false);
+    expect(screen.queryByText(strings.data.restoringHint)).toBeNull();
+  });
+
   it("Hide this guide posts and the card goes", async () => {
     let hidden = false;
     const calls = setup(welcomeFixture(), {

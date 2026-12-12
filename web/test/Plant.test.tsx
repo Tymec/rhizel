@@ -481,6 +481,34 @@ describe("Plant page care", () => {
     expect(names.slice(0, 3)).toEqual(["Water", "Feed", "Prune"]);
   });
 
+  it("More care shows a kind once, and a soil pot isn't offered pH or EC", async () => {
+    const user = userEvent.setup();
+    const none = { every_days: null, state: "none", last_done: null };
+    api({
+      [`GET /api/systems/${SYS_ID}`]: system({ type: "soil_pot", layout: { type: "single" } }),
+      "GET /api/care/status": potStatus(
+        k("clean", none),
+        k("water", { state: "overdue", due: inDays(0) }),
+        k("repot", none),
+        k("prune", none),
+      ),
+      ...stage(),
+    });
+    open();
+    await user.click(await screen.findByRole("button", { name: strings.plantFocus.moreCare }));
+    const care = within(screen.getByRole("dialog")).getByRole("region", { name: strings.plantFocus.care });
+    await waitFor(() => expect(within(care).getAllByRole("button").length).toBeGreaterThan(3));
+    const names = within(care)
+      .getAllByRole("button")
+      .map((b) => b.querySelector("b")?.textContent);
+    // The reminded one leads, then the pot's kinds without a reminder, then what is always offered.
+    expect(names.slice(0, 4)).toEqual(["Water", "Clean", "Repot", "Prune"]);
+    expect(new Set(names).size).toBe(names.length);
+    await waitFor(() => expect(within(care).queryByRole("button", { name: /^Adjust pH/ })).toBeNull());
+    expect(within(care).queryByRole("button", { name: /^Adjust EC/ })).toBeNull();
+    expect(within(care).getByRole("button", { name: /^Flush/ })).toBeInTheDocument();
+  });
+
   it("open issues still sit above the focus card", async () => {
     const issue = {
       id: "i1",

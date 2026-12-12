@@ -15,7 +15,8 @@ export const PRIMARY_CARE: readonly CareKind[] = [
 
 export type FocusItem = { scope: ScopeCare["scope"]; k: CareStatus };
 
-const rank = (kind: CareKind) => {
+/** A kind's place in that order; other kinds come after. */
+export const careRank = (kind: CareKind) => {
   const i = PRIMARY_CARE.indexOf(kind);
   return i < 0 ? PRIMARY_CARE.length : i;
 };
@@ -33,11 +34,13 @@ export function focusOf(
     .filter(({ k }) => !k.paused && k.state !== "none" && k.due);
   const late = items
     .filter(({ k }) => k.state === "overdue")
-    .sort((a, b) => daysBetween(b.k.due!, today) - daysBetween(a.k.due!, today) || rank(a.k.kind) - rank(b.k.kind));
+    .sort(
+      (a, b) => daysBetween(b.k.due!, today) - daysBetween(a.k.due!, today) || careRank(a.k.kind) - careRank(b.k.kind),
+    );
   const focus = late[0] ?? null;
   const rest = items
     .filter((i) => i !== focus)
-    .sort((a, b) => (a.k.due! < b.k.due! ? -1 : a.k.due! > b.k.due! ? 1 : rank(a.k.kind) - rank(b.k.kind)));
+    .sort((a, b) => (a.k.due! < b.k.due! ? -1 : a.k.due! > b.k.due! ? 1 : careRank(a.k.kind) - careRank(b.k.kind)));
   const upcoming = rest.slice(0, 4);
   // Other late ones (late beats soon) lead the upcoming list because their due date is the earliest.
   return { focus, upcoming, nothing: focus ? null : (upcoming[0] ?? null) };
