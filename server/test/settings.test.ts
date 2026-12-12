@@ -1,5 +1,5 @@
 import { todayIn } from "@rhizel/shared";
-import { eq } from "drizzle-orm";
+import { desc, eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { accessKey, activity, node, setting } from "../src/db/schema.js";
 import { makeTestApp, type TestApp } from "./helpers.js";
@@ -23,6 +23,24 @@ describe("settings", () => {
   it("timezone can be set", async () => {
     expect((await api("PATCH", "/api/settings", { timezone: "Europe/Warsaw" })).statusCode).toBe(200);
     expect((await api("GET", "/api/settings")).json()).toMatchObject({ timezone: "Europe/Warsaw" });
+  });
+
+  it("light_display: defaults to lux, an invalid stored value reads as lux, patches are logged", async () => {
+    expect((await api("GET", "/api/settings")).json()).toMatchObject({ light_display: "lux" });
+    expect((await api("PATCH", "/api/settings", { light_display: "both" })).statusCode).toBe(200);
+    expect((await api("GET", "/api/settings")).json()).toMatchObject({ light_display: "both" });
+    expect((await api("PATCH", "/api/settings", { light_display: "ppfd" })).statusCode).toBe(400);
+    await t.db.update(setting).set({ value: "ppfd" }).where(eq(setting.key, "light_display"));
+    expect((await api("GET", "/api/settings")).json()).toMatchObject({ light_display: "lux" });
+    await api("PATCH", "/api/settings", { light_display: "dli" });
+    const [last] = await t.db
+      .select()
+      .from(activity)
+      .where(eq(activity.action, "settings.update"))
+      .orderBy(desc(activity.time))
+      .limit(1);
+    expect(JSON.stringify(last!.data)).toContain("light_display");
+    await api("PATCH", "/api/settings", { light_display: "lux" });
   });
 
   it("an unknown timezone is refused", async () => {

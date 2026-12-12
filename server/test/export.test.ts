@@ -67,6 +67,7 @@ describe("export", () => {
       "digest_time",
       "escalate_after_days",
       "extras",
+      "light_display",
       "notify_test_systems",
       "quiet_hours",
       "release_check",

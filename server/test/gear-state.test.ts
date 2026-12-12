@@ -125,6 +125,25 @@ describe("gear state", () => {
     expect(r).toMatchObject({ level: 20, on_at: "06:00", off_at: "22:00" });
   });
 
+  it("latest probe: the newest reading on a heater, null otherwise", async () => {
+    const h = await make({ setpoint_c: 27 }, "heater");
+    expect(h.latest_probe).toBeNull();
+    for (const [time, value] of [
+      ["2026-03-01T10:00:00Z", 24],
+      ["2026-03-02T10:00:00Z", 25.5],
+    ] as const)
+      await ok(
+        "POST",
+        "/api/env-readings",
+        { target_type: "equipment", target_id: h.id, metric: "probe_c", value, time },
+        201,
+      );
+    const list = await ok("GET", `/api/equipment?location_id=${h.location_id}`);
+    expect(list[0].latest_probe).toEqual({ value: 25.5, time: "2026-03-02T10:00:00.000Z" });
+    const l = await make({});
+    expect(l.latest_probe).toBeNull();
+  });
+
   it("records the changes in Activity", async () => {
     const e = await make({ watts: 10 });
     await ok("PATCH", `/api/equipment/${e.id}`, { level: 50, watts: 20, on_at: "06:00", off_at: "20:00" });

@@ -37,6 +37,7 @@ const PREFS = [
   "notify_test_systems",
   "currency",
   "extras",
+  "light_display",
 ] as const;
 
 /** The Settings values; a missing or invalid stored value falls back to its default. */

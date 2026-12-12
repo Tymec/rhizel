@@ -27,7 +27,7 @@ import {
   system,
   vessel,
 } from "../db/schema.js";
-import { deleteEnvReadingsFor } from "../env/readings.js";
+import { deleteEnvReadingsFor, latestEnvMany } from "../env/readings.js";
 import { HttpError, NotFoundError } from "../errors.js";
 import { removePhotoFiles } from "../photos/store.js";
 import { type GearState, hhmm, usedWatts } from "./energy.js";
@@ -81,6 +81,12 @@ async function equipmentViews(tx: Executor, rows: EquipmentRow[]): Promise<Equip
         rows.map((r) => r.id),
       ),
     );
+  const probes = await latestEnvMany(
+    tx,
+    "equipment",
+    rows.filter((r) => r.kind === "heater").map((r) => r.id),
+    "probe_c",
+  );
   const names = new Map<string, string>();
   const tables = { system, vessel, plant, area } as const;
   const [reach] = await Promise.all([
@@ -127,7 +133,7 @@ async function equipmentViews(tx: Executor, rows: EquipmentRow[]): Promise<Equip
     measured_watts: r.measuredWatts,
     measured_level: r.measuredLevel,
     used_watts: usedWatts(r),
-    latest_probe: null,
+    latest_probe: probes.get(r.id) ?? null,
   }));
 }
 
