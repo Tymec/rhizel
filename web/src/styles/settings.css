@@ -536,6 +536,23 @@
   position: absolute;
   inset: -6px 0;
 }
+/* Phones: a 56 × 34 switch with a 64 × 44 hit area. */
+@media (pointer: coarse) {
+  .switch {
+    width: 56px;
+    height: 34px;
+  }
+  .switch::before {
+    inset: -5px -4px;
+  }
+  .switch-knob {
+    width: 28px;
+    height: 28px;
+  }
+  .switch[aria-checked="true"] .switch-knob {
+    transform: translateX(22px);
+  }
+}
 .switch-knob {
   width: 26px;
   height: 26px;

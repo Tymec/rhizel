@@ -24,7 +24,7 @@ export const wishes = {
     gotLine: (day: string) => `Owned since ${day}`,
     gotPacket: (name: string) => `${name} packet`,
     gotPlant: (name: string) => `${name} plant`,
-    notInSpecies: "· not in species yet",
+    notInSpecies: "· not one of your kinds yet",
     /** The main action on an open wish: adds it to seeds or plants. */
     gotIt: { seeds: "Add", plant: "Add", cutting: "Add" },
     edit: "Edit",
@@ -34,8 +34,8 @@ export const wishes = {
     openLink: "Open link",
     putBack: "Put back",
     fromWish: (name: string) => `From your wish: ${name}`,
-    youWrote: (text: string) => `You wrote ${text}, which isn't in your species yet.`,
-    addAsSpecies: (text: string) => `Add “${text}” as a new species`,
+    youWrote: (text: string) => `You wrote ${text}, which isn't one of your plant kinds yet.`,
+    addAsSpecies: (text: string) => `Add “${text}” as a new kind`,
     savingMoves: "Saving moves the wish to Owned.",
     /** A packet or plant form opened from a wish that's already owned. */
     alreadyGotLead: "Already owned: ",
@@ -43,10 +43,10 @@ export const wishes = {
     isNowPlant: (name: string) => `${name} is now a plant`,
     alreadyGot: "This wish is already owned.",
     /** Labels in a wish's sheet. */
-    details: { from: "From", species: "Species", source: "Where to get it", notes: "Notes" },
+    details: { from: "From", species: "Kind", source: "Where to get it", notes: "Notes" },
     fields: {
-      species: "Species",
-      speciesHint: "Pick one from your species, or just type a name.",
+      species: "Kind",
+      speciesHint: "Pick one of your kinds, or just type a name.",
       cultivar: "Cultivar",
       form: "I want",
       source: "Where to get it",

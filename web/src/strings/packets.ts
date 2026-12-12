@@ -41,8 +41,8 @@ export const packets = {
     bought: (d: string) => `bought ${d.slice(0, 4)}`,
     rate: (r: number) => `${Math.round(r * 100)}% came up`,
     fields: {
-      species: "Species",
-      chooseSpecies: "Choose a species",
+      species: "Kind",
+      chooseSpecies: "Choose a kind",
       cultivar: "Cultivar",
       source: "Where from",
       packed: "Packed",

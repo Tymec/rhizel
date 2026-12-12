@@ -2,7 +2,8 @@
 
 ## Coming next
 
-- Adding a plant kind of your own is now a short form: pick what it's like and the care fills in, and if it can't be saved yet it says why in plain words. From Add plant on a computer it opens inside the same dialog.
+- Adding a plant kind of your own is now a short form: pick what it's like and the care fills in, and if it can't be saved yet it says why in plain words. From Add plant it opens in place, in the dialog and on the page, and you come back with nothing you typed lost.
+- The app says kind instead of species everywhere. On a phone, two-way choices and switches are bigger and easier to tap. Settings lists the Extras' own pages under Extras with their icons, and Activity's Room and Up to filters line up with the list and the details beside it.
 - CSV exports are safer to open in a spreadsheet: text that starts with `=`, `+`, `-` or `@` is written as text instead of running as a formula.
 - Readings are rounded where you read them: water temperature to 1 decimal, pH and EC to 2, with more decimals when needed so a value just past its target doesn't show as the target itself. What's stored doesn't change.
 - Ending a plant now resolves its open health issues, so they stop counting. Issues left open on plants ended earlier are resolved too.

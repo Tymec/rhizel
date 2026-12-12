@@ -13,7 +13,7 @@ import {
   type WishView,
   wishName,
 } from "@rhizel/shared";
-import { useEffect, useRef, useState } from "react";
+import { type RefObject, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
 import { type SpeciesView, useCreatePlant, useLocations, usePlants, useSpeciesList, useSystems } from "../api/queries";
 import { useWish, wishIdFrom } from "../api/wishQueries";
@@ -36,7 +36,7 @@ import { commonOf, wishSpeciesId } from "../components/WishParts";
 import { WishAlreadyGot, WishSpeciesHint } from "../components/WishSheet";
 import { useExtras } from "../extras";
 import { strings } from "../strings";
-import { DETOUR_STATE, detourFor, endDetour, startDetour } from "../wishDetour";
+import { detourFor, endDetour } from "../wishDetour";
 import { ParentPicker, SettleSwitch } from "./plant/modifiers";
 
 type Draft = {
@@ -87,6 +87,12 @@ export function AddPlant() {
   const waiting = fromWish && !wish.data;
   const common = commonOf(list.data);
   const got = !!wish.data?.got_at;
+  // "Not in the list" opens the new-kind step in place, as in the dialog; the plant form stays mounted, hidden.
+  const [kind, setKind] = useState<NewKind | null>(null);
+  const [arrived, setArrived] = useState<string | null>(null);
+  const plantStep = useRef<HTMLDivElement>(null);
+  const kindStep = useRef<HTMLDivElement>(null);
+  useStepFocus(kind, arrived, plantStep, kindStep);
   return (
     <section className="page page-narrow stack">
       {/* From a wish, back goes to the wishlist. */}
@@ -95,21 +101,46 @@ export function AddPlant() {
         backLabel={fromWish ? strings.pages.propagation : strings.pages.plants}
         title={strings.plants.add}
       />
-      <PageTitle title={strings.plants.add} />
-      {wish.data && <p className="muted">{strings.wishes.fromWish(wishName(wish.data, common))}</p>}
+      <PageTitle title={kind ? strings.kinds.title : strings.plants.add} />
+      {wish.data && !kind && <p className="muted">{strings.wishes.fromWish(wishName(wish.data, common))}</p>}
       {error && <p className="form-error">{errorText(error)}</p>}
       {!error && (!list.data || waiting) && <Skeleton kind="cards" rows={2} />}
       {wish.data && got && <WishAlreadyGot wish={wish.data} />}
       {list.data && !waiting && !got && list.data.length === 0 && <NoSpecies wish={wish.data} />}
       {list.data && list.data.length > 0 && !waiting && !got && (
-        <div className="form-surface">
-          <AddPlantForm
-            species={list.data}
-            siteId={params.get("site")}
-            wish={wish.data}
-            onSaved={(id) => navigate(`/plants/${id}`, { replace: true })}
-          />
-        </div>
+        <>
+          <div className="form-surface" ref={plantStep} hidden={!!kind}>
+            <AddPlantForm
+              species={list.data}
+              siteId={params.get("site")}
+              wish={wish.data}
+              onSaved={(id) => navigate(`/plants/${id}`, { replace: true })}
+              onNewKind={(typed, grows) => {
+                setArrived(null);
+                setKind({ typed, grows });
+              }}
+              arrivedKind={arrived}
+              onArrived={() => setArrived(null)}
+            />
+          </div>
+          {kind && (
+            <div className="form-surface" ref={kindStep}>
+              <ShortSpeciesForm
+                common={kind.typed}
+                grows={kind.grows}
+                onDone={(made) => {
+                  setArrived(made.id);
+                  setKind(null);
+                }}
+                extraActions={
+                  <button type="button" className="button-outline" onClick={() => setKind(null)}>
+                    {strings.actions.back}
+                  </button>
+                }
+              />
+            </div>
+          )}
+        </>
       )}
     </section>
   );
@@ -131,8 +162,29 @@ export function AddPlantSheet({
   return <AddPlantDialog siteId={siteId} sub={sub} onClose={onClose} />;
 }
 
-/** The dialog's two steps: the plant, and (from "Not in the list") a new kind. The plant form stays mounted, hidden. */
+/** The two steps: the plant, and (from "Not in the list") a new kind. The plant form stays mounted, hidden. */
 type NewKind = { typed: string; grows: Grows };
+
+/**
+ * Each step starts on its first field (a Sheet only does it when it opens). A kind just added is applied first
+ * (the plant form swaps "What is it?" for the picked kind), so focus waits until `arrived` is cleared.
+ */
+function useStepFocus(
+  kind: NewKind | null,
+  arrived: string | null,
+  plantStep: RefObject<HTMLDivElement | null>,
+  kindStep: RefObject<HTMLDivElement | null>,
+) {
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current) {
+      first.current = false;
+      return;
+    }
+    if (!kind && arrived) return;
+    (kind ? kindStep : plantStep).current?.querySelector<HTMLElement>("input, textarea, select")?.focus();
+  }, [kind, arrived, plantStep, kindStep]);
+}
 
 function AddPlantDialog({ siteId, sub, onClose }: { siteId: string | null; sub?: string; onClose: () => void }) {
   const list = useSpeciesList();
@@ -142,17 +194,7 @@ function AddPlantDialog({ siteId, sub, onClose }: { siteId: string | null; sub?:
   const [arrived, setArrived] = useState<string | null>(null);
   const plantStep = useRef<HTMLDivElement>(null);
   const kindStep = useRef<HTMLDivElement>(null);
-  const first = useRef(true);
-  // Each step starts on its first field (the Sheet only does it when it opens). A kind just added is applied first
-  // (the plant form swaps "What is it?" for the picked kind), so focus waits until `arrived` is cleared.
-  useEffect(() => {
-    if (first.current) {
-      first.current = false;
-      return;
-    }
-    if (!kind && arrived) return;
-    (kind ? kindStep : plantStep).current?.querySelector<HTMLElement>("input, textarea, select")?.focus();
-  }, [kind, arrived]);
+  useStepFocus(kind, arrived, plantStep, kindStep);
   if (list.error || !list.data) {
     return (
       <Sheet open title={strings.plants.add} sub={sub} onClose={onClose}>
@@ -260,8 +302,8 @@ type FormProps = {
   siteId: string | null;
   wish?: WishView;
   onSaved: (id: string) => void;
-  /** In the dialog: "Not in the list" opens the new-kind step there, with what was typed and where the plant lives. */
-  onNewKind?: (typed: string, grows: Grows) => void;
+  /** "Not in the list" opens the new-kind step in place, with what was typed and where the plant lives. */
+  onNewKind: (typed: string, grows: Grows) => void;
   /** The kind that step just added: this form picks it (once it is in the list) and says so. */
   arrivedKind?: string | null;
   onArrived?: () => void;
@@ -283,10 +325,8 @@ function AddPlantFields({
   const savePrice = useSaveNewPrice();
   const { costs } = useExtras();
   const [params] = useSearchParams();
-  // Back from the new-species detour: the species added there (else the fallback URL's ?species=).
+  // Back from a wish's new-kind detour (WishSpeciesHint): the kind added there (else the fallback URL's ?species=).
   const handed = detourFor(useLocation().key);
-  const location = useLocation();
-  // Without a wish the detour is tied to this form alone (wishId "").
   const fromDetour = handed && handed.wishId === (wish?.id ?? "") ? handed.species : undefined;
   const find = (id: string) => species.find((s) => s.id === id) ?? species[0]!;
   const known = (id: string | null | undefined) => (id && species.some((s) => s.id === id) ? id : null);
@@ -298,7 +338,6 @@ function AddPlantFields({
   const counts = new Map<string, number>();
   for (const p of plants.data ?? []) counts.set(p.species.id, (counts.get(p.species.id) ?? 0) + 1);
   const grown = [...counts.entries()].sort((a, b) => b[1] - a[1]).map(([id]) => id);
-  const back = wish ? `/plants/new?wish=${wish.id}` : "/plants/new";
   // A wish with free text starts with no species: a plant needs a real one (design: wishlist).
   const speciesId =
     known(fromDetour) ?? known(params.get("species")) ?? (wish ? (known(wishSpeciesId(wish, species)) ?? "") : "");
@@ -394,18 +433,7 @@ function AddPlantFields({
                   name: !d.nameEdited && speciesId ? common(speciesId) : d.name,
                 });
               }}
-              notInListTo={(typed) =>
-                `/settings/species/new?${typed ? `common=${encodeURIComponent(typed)}&` : ""}grows=${growsOf(d, systems)}&back=${encodeURIComponent(back)}`
-              }
-              notInListHere={onNewKind && ((typed) => onNewKind(typed, growsFrom(growsOf(d, systems))))}
-              notInListState={DETOUR_STATE}
-              onNotInList={() =>
-                startDetour({
-                  key: location.key,
-                  wishId: wish?.id ?? "",
-                  form: "plant",
-                })
-              }
+              onNotInList={(typed) => onNewKind(typed, growsFrom(growsOf(d, systems)))}
             />
             {arrivedKind && species.some((s) => s.id === arrivedKind) && (
               <ApplyKind

@@ -230,9 +230,9 @@ describe("A wish's sheet", () => {
     const dialog = await screen.findByRole("dialog");
     for (const label of ["Cultivar", "Where to get it", "Link", "Notes"])
       expect(within(dialog).getByText(label)).toBeInTheDocument();
-    const speciesLabel = within(dialog).getByText("Species");
+    const speciesLabel = within(dialog).getByText("Kind");
     expect(speciesLabel).toHaveClass("field-req");
-    expect(within(dialog).getByLabelText("Species")).toHaveAttribute("aria-required", "true");
+    expect(within(dialog).getByLabelText("Kind")).toHaveAttribute("aria-required", "true");
   });
 
   it("labels the details without (optional), and puts long text under its label", async () => {

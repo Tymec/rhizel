@@ -37,6 +37,13 @@
   gap: 10px;
   align-items: end;
 }
+/* Wide: Room over the list and Up to over the details, so both columns line up (.activity-split). */
+@media (min-width: 900px) {
+  .activity-narrow {
+    grid-template-columns: minmax(0, 1fr) 400px;
+    gap: 20px;
+  }
+}
 .activity-days {
   display: grid;
   gap: 14px;

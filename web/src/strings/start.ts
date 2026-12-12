@@ -138,11 +138,11 @@ export const plantFocus = {
   whatDidYouDo: "What did you do?",
   day: (n: number) => `day ${n}`,
   change: "Change",
-  species: "Species",
+  species: "Kind",
   aboutPlant: "About this plant",
   /** What the fold holds, as its small note: "stage, targets, costs". */
   aboutSub: (parts: { stage: boolean; costs: boolean }) =>
-    [parts.stage ? "stage" : "species", "targets", ...(parts.costs ? ["costs"] : [])].join(", "),
+    [parts.stage ? "stage" : "kind", "targets", ...(parts.costs ? ["costs"] : [])].join(", "),
   care: "Care",
   thePlant: "The plant",
   healthProblem: "Health problem",

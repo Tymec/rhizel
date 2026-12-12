@@ -1,11 +1,18 @@
 /* New-user audit: Extras, the More group and the pages that explain a hidden feature. */
-.settings-sub-item {
-  min-height: 34px;
-  padding-left: 40px;
-  font-size: var(--fs-sm);
-  font-weight: 600;
+/* The extras' own pages under Extras: full-size rows with their icons, on a thin guide line from Extras' icon. */
+.settings-sub-items {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin-left: 20px;
+  padding-left: 8px;
+  border-left: 1px solid var(--edge);
 }
-.side-nav-collapsed .settings-sub-item {
+.settings-sub-item {
+  min-height: 36px;
+  gap: 10px;
+}
+.side-nav-collapsed .settings-sub-items {
   display: none;
 }
 .extras-row-main {

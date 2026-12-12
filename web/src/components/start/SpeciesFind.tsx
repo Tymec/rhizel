@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { Link } from "react-router";
 import type { SpeciesView } from "../../api/queries";
 import { normalize } from "../../search";
 import { strings } from "../../strings";
@@ -44,10 +43,7 @@ export function SpeciesFind({
   value,
   grown,
   onPick,
-  notInListTo,
-  notInListState,
   onNotInList,
-  notInListHere,
 }: {
   species: SpeciesView[];
   /** The picked species id, "" while none. */
@@ -55,12 +51,8 @@ export function SpeciesFind({
   /** Species ids the grower already has, most plants first: the suggestions before anything is typed. */
   grown?: readonly string[];
   onPick: (id: string) => void;
-  /** Where "Not in the list" goes, given what was typed. */
-  notInListTo: (typed: string) => string;
-  notInListState?: unknown;
-  onNotInList?: () => void;
-  /** In a dialog: "Not in the list" opens the kind form there (with what was typed) instead of going to its page. */
-  notInListHere?: (typed: string) => void;
+  /** "Not in the list": the new-kind step opens in place, with what was typed. */
+  onNotInList: (typed: string) => void;
 }) {
   const [query, setQuery] = useState("");
   const picked = species.find((s) => s.id === value);
@@ -112,19 +104,9 @@ export function SpeciesFind({
             {s.names.common}
           </button>
         ))}
-        <Link
-          className="picker-chip"
-          to={notInListTo(typed)}
-          state={notInListState}
-          onClick={(e) => {
-            if (notInListHere) {
-              e.preventDefault();
-              notInListHere(typed);
-            } else onNotInList?.();
-          }}
-        >
+        <button type="button" className="picker-chip" onClick={() => onNotInList(typed)}>
           {S.notInList}
-        </Link>
+        </button>
       </div>
     </div>
   );

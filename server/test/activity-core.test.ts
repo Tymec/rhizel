@@ -14,7 +14,7 @@ afterAll(async () => {
 });
 
 const rows = () => t.db.select().from(activity);
-const SYNC = { type: "system" as const, id: null, label: "Species sync" };
+const SYNC = { type: "system" as const, id: null, label: "Kind sync" };
 
 describe("record()", () => {
   it("needs an actor", async () => {
@@ -30,7 +30,7 @@ describe("record()", () => {
     expect(all.length).toBe(before + 1);
     expect(all.at(-1)).toMatchObject({
       actorType: "system",
-      actorLabel: "Species sync",
+      actorLabel: "Kind sync",
       action: "species.sync",
       data: { added: 1 },
     });

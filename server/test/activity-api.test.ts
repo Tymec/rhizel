@@ -26,7 +26,7 @@ const api = async (method: string, url: string, payload?: unknown) => {
 };
 const page = (qs: string) => api("GET", `/api/activity?${qs}`);
 const ASSISTANT = { type: "assistant" as const, id: null, label: "Test key" };
-const SYSTEM = { type: "system" as const, id: null, label: "Species sync" };
+const SYSTEM = { type: "system" as const, id: null, label: "Kind sync" };
 
 describe("GET /api/activity", () => {
   it("newest first, with filters", async () => {

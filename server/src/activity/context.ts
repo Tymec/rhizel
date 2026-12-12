@@ -11,7 +11,7 @@ const store = new AsyncLocalStorage<Actor | undefined>();
 export const USER: Actor = { type: "user", id: null, label: "You" };
 export const READING_CHECK = "Reading check";
 export const JOURNAL_PURGE: Actor = { type: "system", id: null, label: "Journal clean-up" };
-export const SPECIES_SYNC: Actor = { type: "system", id: null, label: "Species sync" };
+export const SPECIES_SYNC: Actor = { type: "system", id: null, label: "Kind sync" };
 export const SETTLING_CHECK: Actor = { type: "system", id: null, label: "Settling-in check" };
 /** Node values against the targets: alerts and sensor tasks (M5a). */
 export const SENSOR_CHECK: Actor = { type: "automation", id: null, label: "Sensor check" };

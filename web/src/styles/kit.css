@@ -339,6 +339,21 @@
   outline: 2px solid var(--accent);
   outline-offset: 1px;
 }
+/* Phones: taller buttons, and the 3 px track padding counts as part of each
+   button's hit area, so every option takes a 44 px+ tap. */
+@media (pointer: coarse) {
+  .segmented button,
+  .segmented-option {
+    position: relative;
+    min-height: 40px;
+  }
+  .segmented button::before,
+  .segmented-option::before {
+    content: "";
+    position: absolute;
+    inset: -4px -1px;
+  }
+}
 
 .tile {
   position: relative;
