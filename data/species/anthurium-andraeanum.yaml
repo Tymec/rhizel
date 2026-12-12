@@ -1,0 +1,21 @@
+# Starting points from common care advice. Edit in the app to make them yours.
+id: anthurium-andraeanum
+names:
+  common: Anthurium
+  latin: Anthurium andraeanum
+kind: both
+icon: flower
+harvest: false
+stages: [growing, flowering, dormant]
+profiles:
+  default:
+    recovery_days: 28
+    water_every_days: [7, 10]
+    fertilize_every_days: 21
+    light: bright_indirect
+    humidity_pct: [50, 70]
+    # pH and EC apply to water / hydroculture only.
+    ph: [5.5, 6.5]
+    ec: [0.6, 1.2]
+    notes: Water when the top few cm are dry. Likes warmth and humid air; keep it out of draughts.
+  dormant: { water_every_days: [10, 14] }

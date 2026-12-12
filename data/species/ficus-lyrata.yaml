@@ -1,0 +1,18 @@
+# Starting points from common care advice. Edit in the app to make them yours.
+id: ficus-lyrata
+names:
+  common: Fiddle-leaf fig
+  latin: Ficus lyrata
+kind: soil
+icon: foliage
+harvest: false
+stages: [growing, dormant]
+profiles:
+  default:
+    recovery_days: 35
+    water_every_days: [7, 10]
+    fertilize_every_days: 28
+    light: bright_indirect
+    humidity_pct: [40, 60]
+    notes: Water when the top 3–5 cm are dry. Likes one bright spot; drops leaves after moves, draughts or a change in light.
+  dormant: { water_every_days: [10, 14] }

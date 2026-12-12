@@ -1,0 +1,21 @@
+# Starting points from common care advice. Edit in the app to make them yours.
+id: phalaenopsis
+names:
+  common: Moth orchid
+  latin: Phalaenopsis
+kind: both
+icon: flower
+harvest: false
+stages: [growing, flowering, dormant]
+profiles:
+  default:
+    recovery_days: 28
+    water_every_days: [7, 10]
+    fertilize_every_days: 14
+    light: bright_indirect
+    humidity_pct: [50, 70]
+    # Feed weakly. pH and EC apply to water / semi-hydro only.
+    ph: [5.5, 6.5]
+    ec: [0.4, 0.8]
+    notes: In bark, soak 10–15 minutes when the roots turn silver, then drain fully; never leave it standing in water. Feed weakly.
+  dormant: { water_every_days: [10, 14], fertilize_every_days: 28 }

@@ -246,12 +246,12 @@ describe("MCP costs", () => {
     expect(byLine.matches[0].id).toBe(p.id);
     // Not without asking for purchases, and never by a linked line (named after its thing).
     expect((await okCall("find", { query: "diy" })).matches).toEqual([]);
-    const pl = await plant({ type: "site", id: (await tote(roomId)).sites[0]!.id }, { name: "Zebrina" });
+    const pl = await plant({ type: "site", id: (await tote(roomId)).sites[0]!.id }, { name: "Marlowe" });
     await okCall("set_price", { type: "plant", id: pl.id, amount_minor: 900 });
-    expect((await okCall("find", { query: "zebrina" })).matches.map((m: { kind: string }) => m.kind)).toEqual([
+    expect((await okCall("find", { query: "marlowe" })).matches.map((m: { kind: string }) => m.kind)).toEqual([
       "plant",
     ]);
-    expect((await okCall("find", { query: "zebrina", kinds: ["purchase"] })).matches).toEqual([]);
+    expect((await okCall("find", { query: "marlowe", kinds: ["purchase"] })).matches).toEqual([]);
   });
 
   it("delete_equipment and delete_packet say the price goes too", async () => {

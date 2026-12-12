@@ -1,0 +1,21 @@
+# Starting points from common care advice. Edit in the app to make them yours.
+id: aglaonema-commutatum
+names:
+  common: Chinese evergreen
+  latin: Aglaonema commutatum
+kind: both
+icon: foliage
+harvest: false
+stages: [growing, dormant]
+profiles:
+  default:
+    recovery_days: 28
+    water_every_days: [7, 10]
+    fertilize_every_days: 42
+    light: low
+    humidity_pct: [40, 60]
+    # pH and EC apply to water / hydroculture only.
+    ph: [5.8, 6.5]
+    ec: [0.6, 1.2]
+    notes: Copes with low light; the colourful kinds want a bit more. Let the top few cm dry between waterings.
+  dormant: { water_every_days: [10, 14] }

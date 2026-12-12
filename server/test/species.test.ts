@@ -1,4 +1,4 @@
-import { appendFileSync, cpSync, mkdtempSync, rmSync } from "node:fs";
+import { appendFileSync, cpSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -8,6 +8,7 @@ import { syncBuiltinSpecies } from "../src/species/sync.js";
 import { makeTestApp, type TestApp } from "./helpers.js";
 
 const DATA_DIR = fileURLToPath(new URL("../../data/species", import.meta.url));
+const FILES = readdirSync(DATA_DIR).filter((f) => f.endsWith(".yaml")).length;
 
 let t: TestApp;
 let tmpDir: string;
@@ -30,11 +31,11 @@ const get = async (id: string) => {
 // The tests build on each other: insert → idempotent → edit + re-sync → API.
 describe("species", () => {
   it("sync inserts builtin files", async () => {
-    expect(await syncBuiltinSpecies(t.db, tmpDir)).toEqual({ inserted: 12, updated: 0, skipped: 0 });
+    expect(await syncBuiltinSpecies(t.db, tmpDir)).toEqual({ inserted: FILES, updated: 0, skipped: 0 });
   });
 
   it("sync is idempotent", async () => {
-    expect(await syncBuiltinSpecies(t.db, tmpDir)).toEqual({ inserted: 0, updated: 0, skipped: 12 });
+    expect(await syncBuiltinSpecies(t.db, tmpDir)).toEqual({ inserted: 0, updated: 0, skipped: FILES });
   });
 
   it("sync skips edited species", async () => {
@@ -50,7 +51,7 @@ describe("species", () => {
 
     appendFileSync(join(tmpDir, "monstera-deliciosa.yaml"), "# changed upstream\n");
     appendFileSync(join(tmpDir, "capsicum-annuum.yaml"), "# changed upstream\n");
-    expect(await syncBuiltinSpecies(t.db, tmpDir)).toEqual({ inserted: 0, updated: 1, skipped: 11 });
+    expect(await syncBuiltinSpecies(t.db, tmpDir)).toEqual({ inserted: 0, updated: 1, skipped: FILES - 1 });
 
     const after = await get("monstera-deliciosa");
     expect(after.names.common).toBe("My Monstera");
@@ -70,7 +71,9 @@ describe("species", () => {
     expect(res.statusCode).toBe(200);
     const names = res.json().map((s: { names: { common: string } }) => s.names.common);
     expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b)));
-    expect(names).toHaveLength(12);
+    expect(names).toHaveLength(FILES);
+    // Two built-ins with one common name would be one choice twice in the Add plant search.
+    expect(new Set(names.map((n: string) => n.toLowerCase())).size).toBe(names.length);
   });
 
   it("built-in species all name a known icon", async () => {

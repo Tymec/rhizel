@@ -1,0 +1,18 @@
+# Starting points from common care advice. Edit in the app to make them yours.
+id: dypsis-lutescens
+names:
+  common: Areca palm
+  latin: Dypsis lutescens
+kind: soil
+icon: foliage
+harvest: false
+stages: [growing, dormant]
+profiles:
+  default:
+    recovery_days: 35
+    water_every_days: [5, 7]
+    fertilize_every_days: 28
+    light: bright_indirect
+    humidity_pct: [40, 60]
+    notes: Keep the soil lightly moist in spring and summer. Brown tips often come from hard water or dry air.
+  dormant: { water_every_days: [7, 10] }

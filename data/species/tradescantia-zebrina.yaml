@@ -1,0 +1,19 @@
+# Starting points from common care advice. Edit in the app to make them yours.
+id: tradescantia-zebrina
+names:
+  common: Inch plant
+  latin: Tradescantia zebrina
+kind: both
+icon: foliage
+harvest: false
+stages: [rooting, growing]
+profiles:
+  default:
+    recovery_days: 14
+    water_every_days: [5, 7]
+    fertilize_every_days: 28
+    light: bright_indirect
+    # pH and EC apply to water / hydroculture only.
+    ph: [5.8, 6.5]
+    ec: [0.6, 1.2]
+    notes: Water when the top few cm are dry. More light keeps the stripes bright; pinch the tips to keep it bushy. Cuttings root in water within days.

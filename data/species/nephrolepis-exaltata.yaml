@@ -1,0 +1,17 @@
+# Starting points from common care advice. Edit in the app to make them yours.
+id: nephrolepis-exaltata
+names:
+  common: Boston fern
+  latin: Nephrolepis exaltata
+kind: soil
+icon: foliage
+harvest: false
+stages: [growing, dormant]
+profiles:
+  default:
+    recovery_days: 21
+    water_every_days: [3, 5]
+    fertilize_every_days: 28
+    light: bright_indirect
+    humidity_pct: [50, 80]
+    notes: Keep the soil moist all the time. Dry air browns the fronds; a bathroom or a humid spot suits it.

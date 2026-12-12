@@ -1,0 +1,18 @@
+# Starting points from common care advice. Edit in the app to make them yours.
+id: ficus-elastica
+names:
+  common: Rubber plant
+  latin: Ficus elastica
+kind: soil
+icon: foliage
+harvest: false
+stages: [rooting, growing, dormant]
+profiles:
+  default:
+    recovery_days: 28
+    water_every_days: [7, 10]
+    fertilize_every_days: 28
+    light: bright_indirect
+    humidity_pct: [40, 60]
+    notes: Water when the top 3–5 cm are dry. Wipe the big leaves now and then so they get the light.
+  dormant: { water_every_days: [10, 14] }

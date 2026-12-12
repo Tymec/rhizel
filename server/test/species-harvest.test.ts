@@ -70,8 +70,8 @@ describe("species grown for harvest", () => {
 
   it("assistants can create and update it", async () => {
     const made = await tool("create_species", {
-      id: "ficus-lyrata",
-      names: { common: "Fiddle-leaf fig", latin: "Ficus lyrata" },
+      id: "howea-forsteriana",
+      names: { common: "Kentia palm", latin: "Howea forsteriana" },
       kind: "soil",
       stages: ["growing"],
       harvest: false,
@@ -80,6 +80,6 @@ describe("species grown for harvest", () => {
     const { source: _s, edited: _e, ...doc } = made;
     const updated = await tool("update_species", { ...doc, harvest: true });
     expect(updated.harvest).toBe(true);
-    expect((await tool("get_species", { id: "ficus-lyrata" })).harvest).toBe(true);
+    expect((await tool("get_species", { id: "howea-forsteriana" })).harvest).toBe(true);
   });
 });

@@ -18,6 +18,7 @@
 - A new install opens on a short Welcome: add your first plant, log care once, turn on reminders, with doors for adding many plants, growing in water and bringing back a backup. It goes away once the three steps are done, or with Hide this guide.
 - The Plants list puts plants that have a pot or jar to themselves under their room, instead of a heading for every pot.
 - An empty Spaces page offers Add room right in the empty box.
+- 24 common houseplants are built in, so Add plant finds them: pothos, snake plant, ZZ plant, peace lily, spider plant, rubber plant, moth orchid, Christmas cactus, calathea and more, each with starting points for watering, light and feeding. Kinds you added yourself are left as they are.
 - A hidden Welcome guide can come back from Settings › About, while it is not finished. A plant added today reads "first day" instead of "day 0". Spaces counts soil pots as pots. A plant in a soil pot no longer shows pH and EC care targets. The phone More page goes back to the tab you opened it from.
 - Today shows the grouping choice only when there are six or more tasks, as a quiet Group by task link instead of a switch.
 - A plant's page leads with what it needs now: one sentence and one button (Water today, Watered), then Note, Photo and More care, and Coming up. Everything else is behind More care, the ⋯ menu (Edit details, Move, End) or the About this plant fold.

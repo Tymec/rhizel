@@ -1,0 +1,21 @@
+# Starting points from common care advice. Edit in the app to make them yours.
+id: hoya-carnosa
+names:
+  common: Wax plant
+  latin: Hoya carnosa
+kind: both
+icon: flower
+harvest: false
+stages: [rooting, growing, flowering, dormant]
+profiles:
+  default:
+    recovery_days: 28
+    water_every_days: [10, 14]
+    fertilize_every_days: 28
+    light: bright_indirect
+    humidity_pct: [40, 60]
+    # pH and EC apply to water / semi-hydro only.
+    ph: [5.8, 6.5]
+    ec: [0.6, 1.2]
+    notes: Let the mix dry between waterings. Don't cut off old flower stalks; it flowers on them again.
+  dormant: { water_every_days: [14, 21] }

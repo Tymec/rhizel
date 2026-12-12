@@ -1,0 +1,20 @@
+# Starting points from common care advice. Edit in the app to make them yours.
+id: zamioculcas-zamiifolia
+names:
+  common: ZZ plant
+  latin: Zamioculcas zamiifolia
+kind: both
+icon: foliage
+harvest: false
+stages: [growing, dormant]
+profiles:
+  default:
+    recovery_days: 28
+    water_every_days: [14, 21]
+    fertilize_every_days: 42
+    light: medium
+    # pH and EC apply to water / hydroculture only.
+    ph: [5.8, 6.5]
+    ec: [0.4, 0.8]
+    notes: Stores water in its thick roots. Let the soil dry right through; yellow stems usually mean too much water.
+  dormant: { water_every_days: [21, 35] }
