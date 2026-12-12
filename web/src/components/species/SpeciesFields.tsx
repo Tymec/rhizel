@@ -4,23 +4,42 @@ import { NumberField, SelectField, TextArea } from "../fields";
 import { PlantGlyph } from "../icons";
 import { type ProfileDraft, RANGE_METRICS, type RangeMetric } from "./speciesDraft";
 
-export function IconPicker({ value, onChange }: { value: PlantIconName; onChange: (v: PlantIconName) => void }) {
+/** `plain` leaves the card frame out: a label and the icons, for a form that already sits in a fold. */
+export function IconPicker({
+  value,
+  onChange,
+  plain = false,
+}: {
+  value: PlantIconName;
+  onChange: (v: PlantIconName) => void;
+  plain?: boolean;
+}) {
+  const icons = (
+    <div className="icon-picker">
+      {PLANT_ICONS.map((i) => (
+        <button
+          key={i}
+          type="button"
+          aria-pressed={i === value}
+          aria-label={strings.species.icons[i]}
+          onClick={() => onChange(i)}
+        >
+          <PlantGlyph name={i} />
+        </button>
+      ))}
+    </div>
+  );
+  if (plain)
+    return (
+      <div className="field" role="group" aria-label={strings.species.icon}>
+        <span className="field-label">{strings.species.icon}</span>
+        {icons}
+      </div>
+    );
   return (
     <fieldset className="fieldset">
       <legend>{strings.species.icon}</legend>
-      <div className="icon-picker">
-        {PLANT_ICONS.map((i) => (
-          <button
-            key={i}
-            type="button"
-            aria-pressed={i === value}
-            aria-label={strings.species.icons[i]}
-            onClick={() => onChange(i)}
-          >
-            <PlantGlyph name={i} />
-          </button>
-        ))}
-      </div>
+      {icons}
     </fieldset>
   );
 }

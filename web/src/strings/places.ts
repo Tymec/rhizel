@@ -163,7 +163,6 @@ export const places = {
       flower: "Flowers",
       seedling: "Other",
     },
-    title: "Species",
     add: "Add species",
     builtin: "built-in",
     edited: "edited",
@@ -195,7 +194,6 @@ export const places = {
     min: "min",
     max: "max",
     none: "—",
-    exists: "That species already exists.",
     pickExisting: (name: string) => `Use ${name}`,
   },
 } as const;

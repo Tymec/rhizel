@@ -415,3 +415,49 @@
   width: 76px;
   text-align: center;
 }
+@media (hover: hover) {
+  .kind-card:hover {
+    filter: brightness(1.08);
+  }
+}
+/* The plain icon picker (no card): where there is room all nine sit in one row, so none is left alone on a second. */
+@media (min-width: 640px) {
+  .field > .icon-picker {
+    grid-template-columns: repeat(9, minmax(0, 56px));
+  }
+}
+/* "Care per stage, pH and EC": the stages are rows of the one card, not cards inside it. */
+.kind-stages > .room-fold-body > details.fieldset {
+  display: block;
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+.kind-stages > .room-fold-body > details.fieldset + details.fieldset {
+  border-top: 1px solid var(--line);
+}
+.kind-stages > .room-fold-body > details.fieldset > summary {
+  min-height: 48px;
+  padding: 0 14px;
+  border-radius: 0;
+  font-size: var(--fs-md);
+}
+.kind-stages > .room-fold-body > details.fieldset[open] > :not(summary) {
+  margin-inline: 14px;
+}
+/* The kind step's footer in a phone sheet: Back keeps its width, Add kind takes the rest. */
+.kind-foot {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 10px;
+}
+.kind-foot > button {
+  white-space: nowrap;
+}
+.kind-foot > .button-outline {
+  padding: 0 18px;
+}
+.dialog .sheet-foot .kind-foot {
+  display: flex;
+  gap: 12px;
+}

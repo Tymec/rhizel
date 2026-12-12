@@ -211,7 +211,7 @@
 .room-fold-end > svg {
   transition: transform 160ms var(--ease);
 }
-.room-fold[open] .room-fold-end > svg {
+.room-fold[open] > summary .room-fold-end > svg {
   transform: rotate(180deg);
 }
 .room-fold-body {

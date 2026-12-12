@@ -146,11 +146,33 @@ describe("short new kind form", () => {
     expect(screen.getByText(strings.stages.fruiting!)).toBeInTheDocument();
   });
 
+  it("says in plain words why Add kind is off", async () => {
+    const user = userEvent.setup();
+    await open();
+    await user.type(screen.getByLabelText(K.name), "Kentia palm");
+    const min = box(`${K.water} ${strings.species.min}`);
+    await user.clear(min);
+    await user.type(min, "12");
+    expect(screen.getByText(K.problems.order(K.water))).toHaveAttribute("role", "status");
+    expect(screen.getByRole("button", { name: K.submit })).toBeDisabled();
+  });
+
+  it("lists Copy care from by name, and keeps Icon and Stages as plain groups", async () => {
+    await open();
+    const names = within(screen.getByLabelText(K.copy))
+      .getAllByRole("option")
+      .slice(1)
+      .map((o) => o.textContent ?? "");
+    expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b)));
+    expect(screen.getByRole("group", { name: strings.species.icon }).tagName).toBe("DIV");
+    expect(screen.getByRole("group", { name: strings.species.stages }).tagName).toBe("DIV");
+  });
+
   it("still offers the kind that is there when the name is taken", async () => {
     const user = userEvent.setup();
     await open();
     await user.type(screen.getByLabelText(K.name), "Boston fern");
-    expect(screen.getByText(strings.species.exists, { exact: false })).toBeInTheDocument();
+    expect(screen.getByText(strings.kinds.exists, { exact: false })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: strings.species.pickExisting("Boston fern") })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: K.submit })).toBeDisabled();
   });

@@ -2,8 +2,10 @@ import type { Species } from "@rhizel/shared";
 import { SpeciesSchema } from "@rhizel/shared";
 import { describe, expect, it } from "vitest";
 import { KIND_PICKS, kindFill } from "../src/components/species/kindPresets";
+import { problemText } from "../src/components/species/problemText";
 import { copyCare, initialShort, refill, touch } from "../src/components/species/shortDraft";
 import { slugify, toSpecies } from "../src/components/species/speciesDraft";
+import { strings } from "../src/strings";
 
 describe("kind presets", () => {
   it("fills the values of the mockup's table", () => {
@@ -97,5 +99,50 @@ describe("short draft", () => {
     d = refill({ ...d, pick: "food" });
     expect(d.profiles.default!.ranges.water_every_days).toEqual(["2", "3"]);
     expect(d.stages).toEqual(["growing"]);
+  });
+});
+
+describe("what stops a kind from being saved, in plain words", () => {
+  const P = strings.kinds.problems;
+  const withWater = (lo: string, hi: string, profile = "default") => {
+    const d = { ...initialShort("Kentia palm", "soil") };
+    const p = d.profiles[profile]!;
+    return {
+      ...d,
+      profiles: { ...d.profiles, [profile]: { ...p, ranges: { ...p.ranges, water_every_days: [lo, hi] } } },
+    } as typeof d;
+  };
+  const first = (d: ReturnType<typeof withWater>, short = true) => {
+    const parsed = toSpecies(d, slugify(d.common));
+    expect(parsed.success).toBe(false);
+    return problemText(parsed.error!.issues[0]!, d, short);
+  };
+
+  it("names the field by its label and says what to change", () => {
+    expect(first(withWater("12", "10"))).toBe(P.order(strings.kinds.water));
+    expect(first(withWater("7", ""))).toBe(P.both(strings.kinds.water));
+    expect(first(withWater("7", "soon"))).toBe(P.numbers(strings.kinds.water));
+  });
+
+  it("names the stage for a value under Care per stage, and uses the full form's labels there", () => {
+    const where = `${strings.stages.dormant}, ${strings.species.metrics.water_every_days}`;
+    expect(first(withWater("40", "30", "dormant"))).toBe(P.order(where));
+    const all = `${strings.species.profileFor("default")}, ${strings.species.metrics.water_every_days}`;
+    expect(first(withWater("12", "10"), false)).toBe(P.order(all));
+  });
+
+  it("covers the name, the stages and feeding", () => {
+    const d = initialShort("Kentia palm", "soil");
+    expect(first({ ...d, common: "!!!" })).toBe(P.nameLetters);
+    expect(first({ ...d, common: "New" })).toBe(P.nameTaken);
+    expect(first({ ...d, stages: [] })).toBe(P.stages);
+    const def = d.profiles.default!;
+    const fed = { ...d, profiles: { ...d.profiles, default: { ...def, fertilize_every_days: "1.5" } } };
+    expect(first(fed)).toBe(P.wholeDays(strings.kinds.feed));
+  });
+
+  it("never shows a key", () => {
+    for (const d of [withWater("12", "10"), withWater("7", ""), withWater("40", "30", "dormant")])
+      expect(first(d)).not.toMatch(/profiles|default|water_every_days|›/);
   });
 });

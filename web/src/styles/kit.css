@@ -489,7 +489,8 @@
   display: inline-flex;
   align-items: center;
   gap: 2px;
-  margin-bottom: 2px;
+  margin: 0 0 2px -4px;
+  padding-left: 0;
   font-size: var(--fs-sm);
 }
 .sheet-sub {
@@ -1010,6 +1011,11 @@
   .stage-chip {
     justify-content: center;
     padding: 0 10px;
+  }
+}
+@media (pointer: coarse) {
+  .stage-chip {
+    min-height: var(--tap);
   }
 }
 .field-hint {

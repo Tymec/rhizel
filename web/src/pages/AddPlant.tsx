@@ -199,7 +199,9 @@ function AddPlantDialog({ siteId, sub, onClose }: { siteId: string | null; sub?:
                 renderLayout={(kindBody, kindFooter) => (
                   <>
                     {kindBody}
-                    <SheetFooter>{kindFooter}</SheetFooter>
+                    <SheetFooter>
+                      <div className="kind-foot">{kindFooter}</div>
+                    </SheetFooter>
                   </>
                 )}
                 extraActions={

@@ -3,6 +3,7 @@
 ## Coming next
 
 - Adding a plant kind of your own is now a short form: pick what it's like and the care fills in. From Add plant on a computer it opens inside the same dialog.
+- A plant kind that can't be saved yet says why in plain words, for example that the first watering number is larger than the second.
 - CSV exports are safer to open in a spreadsheet: text that starts with `=`, `+`, `-` or `@` is written as text instead of running as a formula.
 - Readings are rounded where you read them: water temperature to 1 decimal, pH and EC to 2, with more decimals when needed so a value just past its target doesn't show as the target itself. What's stored doesn't change.
 - Ending a plant now resolves its open health issues, so they stop counting. Issues left open on plants ended earlier are resolved too.

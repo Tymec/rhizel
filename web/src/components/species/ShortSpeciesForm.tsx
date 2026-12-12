@@ -4,6 +4,7 @@ import { Link, useNavigate } from "react-router";
 import { type SpeciesView, useSaveSpecies, useSpeciesList } from "../../api/queries";
 import { safeBack, withParam } from "../../safeBack";
 import { strings } from "../../strings";
+import { useWide } from "../../useWide";
 import { handSpecies } from "../../wishDetour";
 import { Fold } from "../Fold";
 import { SelectField, TextArea, TextField } from "../fields";
@@ -12,6 +13,7 @@ import { Segmented } from "../kit";
 import { SaveForm } from "../SaveForm";
 import { Switch } from "../Switch";
 import { type Grows, KIND_PICKS, KIND_PRESETS, type KindPick } from "./kindPresets";
+import { problemText } from "./problemText";
 import { IconPicker, ProfileFields } from "./SpeciesFields";
 import { copyCare, type FillKey, initialShort, refill, type ShortDraft, touch } from "./shortDraft";
 import { slugify, toSpecies } from "./speciesDraft";
@@ -48,6 +50,7 @@ export function ShortSpeciesForm({
   const save = useSaveSpecies();
   const list = useSpeciesList();
   const navigate = useNavigate();
+  const wide = useWide();
   const safe = safeBack(back ?? null);
   const goTo = (id: string) => (safe && withParam(safe, "species", id)) || `/settings/species/${id}`;
   /** Done: back to the wish's form through history, else to `back` (or the kind's page). */
@@ -59,6 +62,7 @@ export function ShortSpeciesForm({
   };
   // A name that is taken (the detour's name may be added already): offer the one there is.
   const clash = (d: ShortDraft) => list.data?.find((s) => s.id === slugify(d.common));
+  const byName = [...(list.data ?? [])].sort((a, b) => a.names.common.localeCompare(b.names.common));
 
   return (
     <SaveForm
@@ -84,6 +88,39 @@ export function ShortSpeciesForm({
           (s) => d.moreStages || d.stages.includes(s) || KIND_PRESETS[d.pick].stages.includes(s),
         );
         const hiddenInSoil = d.kind === "soil" ? (["ph", "ec"] as const) : [];
+        const water = (
+          <div className="field">
+            <span className="field-label">{K.water}</span>
+            <RangeRow
+              label={K.water}
+              value={def.ranges.water_every_days}
+              unit={K.days}
+              onChange={(r) => edit(setRange("water_every_days", r), "water")}
+            />
+          </div>
+        );
+        const light = (
+          <div className="field">
+            <span className="field-label">{K.light}</span>
+            <Segmented
+              label={K.light}
+              value={def.light}
+              onChange={(l) => edit(setDefault({ light: l }), "light")}
+              options={LIGHT_LEVELS.map((l) => ({ value: l, label: K.lights[l] }))}
+            />
+          </div>
+        );
+        const grows = (
+          <div className="field">
+            <span className="field-label">{K.grows}</span>
+            <Segmented
+              label={K.grows}
+              value={d.kind as Grows}
+              onChange={(kind) => set(refill({ ...d, kind }))}
+              options={(["soil", "hydro", "both"] as const).map((g) => ({ value: g, label: K.growsIn[g] }))}
+            />
+          </div>
+        );
         return (
           <>
             <TextField
@@ -95,7 +132,7 @@ export function ShortSpeciesForm({
             />
             {taken && (
               <p className="form-error" role="status">
-                {strings.species.exists}{" "}
+                {K.exists}{" "}
                 <Link
                   to={goTo(taken.id)}
                   replace={!!safe}
@@ -110,33 +147,22 @@ export function ShortSpeciesForm({
               </p>
             )}
             <KindCards value={d.pick} onChange={(pick) => set(refill({ ...d, pick }))} />
-            <div className="field">
-              <span className="field-label">{K.water}</span>
-              <RangeRow
-                label={K.water}
-                value={def.ranges.water_every_days}
-                unit={K.days}
-                onChange={(r) => edit(setRange("water_every_days", r), "water")}
-              />
-            </div>
-            <div className="field">
-              <span className="field-label">{K.light}</span>
-              <Segmented
-                label={K.light}
-                value={def.light}
-                onChange={(light) => edit(setDefault({ light }), "light")}
-                options={LIGHT_LEVELS.map((l) => ({ value: l, label: K.lights[l] }))}
-              />
-            </div>
-            <div className="field">
-              <span className="field-label">{K.grows}</span>
-              <Segmented
-                label={K.grows}
-                value={d.kind as Grows}
-                onChange={(kind) => set(refill({ ...d, kind }))}
-                options={(["soil", "hydro", "both"] as const).map((g) => ({ value: g, label: K.growsIn[g] }))}
-              />
-            </div>
+            {/* Wide screens pair the two short fields, so the dialog fits without scrolling. */}
+            {wide ? (
+              <>
+                <div className="form-grid-2">
+                  {water}
+                  {grows}
+                </div>
+                {light}
+              </>
+            ) : (
+              <>
+                {water}
+                {light}
+                {grows}
+              </>
+            )}
             <Fold className="fold-form" label={K.more} meta={K.moreSub}>
               <div className="stack">
                 <SelectField
@@ -149,7 +175,7 @@ export function ShortSpeciesForm({
                   }}
                 >
                   <option value="">{K.copyPick}</option>
-                  {(list.data ?? []).map((s) => (
+                  {byName.map((s) => (
                     <option key={s.id} value={s.id}>
                       {s.names.common}
                     </option>
@@ -161,22 +187,27 @@ export function ShortSpeciesForm({
                   value={d.latin}
                   onChange={(latin) => set({ ...d, latin })}
                 />
-                <IconPicker value={d.icon} onChange={(icon) => edit({ ...d, icon }, "icon")} />
-                <NumberFeed
-                  value={def.fertilize_every_days}
-                  onChange={(v) => edit(setDefault({ fertilize_every_days: v }), "feed")}
-                />
-                <div className="field">
-                  <span className="field-label">{K.humidity}</span>
-                  <RangeRow
-                    label={K.humidity}
-                    value={def.ranges.humidity_pct}
-                    unit="%"
-                    onChange={(r) => set(setRange("humidity_pct", r))}
+                <IconPicker plain value={d.icon} onChange={(icon) => edit({ ...d, icon }, "icon")} />
+                <div className="form-grid-2">
+                  <TextField
+                    label={K.feed}
+                    inputMode="numeric"
+                    unit={K.days}
+                    value={def.fertilize_every_days}
+                    onChange={(v) => edit(setDefault({ fertilize_every_days: v }), "feed")}
                   />
+                  <div className="field">
+                    <span className="field-label">{K.humidity}</span>
+                    <RangeRow
+                      label={K.humidity}
+                      value={def.ranges.humidity_pct}
+                      unit="%"
+                      onChange={(r) => set(setRange("humidity_pct", r))}
+                    />
+                  </div>
                 </div>
-                <fieldset className="fieldset">
-                  <legend>{strings.species.stages}</legend>
+                <div className="field" role="group" aria-label={strings.species.stages}>
+                  <span className="field-label">{strings.species.stages}</span>
                   <div className="stage-chips">
                     {stagesShown.map((stage) => {
                       const checked = d.stages.includes(stage);
@@ -206,7 +237,7 @@ export function ShortSpeciesForm({
                       </button>
                     )}
                   </div>
-                </fieldset>
+                </div>
                 <div className="switch-row">
                   <span className="switch-row-text">
                     <b>{strings.species.harvest}</b>
@@ -223,35 +254,33 @@ export function ShortSpeciesForm({
                   value={def.notes}
                   onChange={(notes) => set(setDefault({ notes }))}
                 />
-                <Fold label={K.perStage}>
-                  <div className="stack">
-                    {["default", ...SPECIES_STAGES.filter((s) => d.stages.includes(s))].map((k) => (
-                      <ProfileFields
-                        key={k}
-                        title={strings.species.profileFor(k)}
-                        draft={d.profiles[k]!}
-                        hide={hiddenInSoil}
-                        set={(p) => {
-                          const water = p.ranges.water_every_days !== d.profiles[k]!.ranges.water_every_days;
-                          const keys: FillKey[] = [];
-                          if (k === "default") {
-                            if (water) keys.push("water");
-                            if (p.light !== def.light) keys.push("light");
-                            if (p.fertilize_every_days !== def.fertilize_every_days) keys.push("feed");
-                            if (p.ranges.ph !== def.ranges.ph) keys.push("ph");
-                            if (p.ranges.ec !== def.ranges.ec) keys.push("ec");
-                          } else if (water) keys.push("water");
-                          edit({ ...d, profiles: { ...d.profiles, [k]: p } }, ...keys);
-                        }}
-                      />
-                    ))}
-                  </div>
+                <Fold className="kind-stages" label={K.perStage}>
+                  {["default", ...SPECIES_STAGES.filter((s) => d.stages.includes(s))].map((k) => (
+                    <ProfileFields
+                      key={k}
+                      title={strings.species.profileFor(k)}
+                      draft={d.profiles[k]!}
+                      hide={hiddenInSoil}
+                      set={(p) => {
+                        const watered = p.ranges.water_every_days !== d.profiles[k]!.ranges.water_every_days;
+                        const keys: FillKey[] = [];
+                        if (k === "default") {
+                          if (watered) keys.push("water");
+                          if (p.light !== def.light) keys.push("light");
+                          if (p.fertilize_every_days !== def.fertilize_every_days) keys.push("feed");
+                          if (p.ranges.ph !== def.ranges.ph) keys.push("ph");
+                          if (p.ranges.ec !== def.ranges.ec) keys.push("ec");
+                        } else if (watered) keys.push("water");
+                        edit({ ...d, profiles: { ...d.profiles, [k]: p } }, ...keys);
+                      }}
+                    />
+                  ))}
                 </Fold>
               </div>
             </Fold>
             {firstIssue && d.common.trim() !== "" && (
               <p className="muted small" role="status">
-                {firstIssue.path.join(" › ")}: {firstIssue.message}
+                {problemText(firstIssue, d, true)}
               </p>
             )}
           </>
@@ -259,10 +288,6 @@ export function ShortSpeciesForm({
       }}
     />
   );
-}
-
-function NumberFeed({ value, onChange }: { value: string; onChange: (v: string) => void }) {
-  return <TextField label={K.feed} inputMode="numeric" unit={K.days} value={value} onChange={onChange} />;
 }
 
 /** "[lo] to [hi] unit": two small boxes, each named for screen readers ("Water about every min"). */
@@ -309,7 +334,7 @@ function KindCards({ value, onChange }: { value: KindPick; onChange: (v: KindPic
     refs.current[n]?.focus();
   };
   return (
-    <div className="stack-tight">
+    <div className="field">
       <span className="field-label">{K.like}</span>
       <div className="kind-cards" role="radiogroup" aria-label={K.like}>
         {KIND_PICKS.map((p, i) => (

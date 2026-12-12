@@ -12,6 +12,7 @@ import { PlantIcon } from "../components/PlantIcon";
 import { loadErrorText, SaveForm } from "../components/SaveForm";
 import { Sheet } from "../components/Sheet";
 import { Skeleton } from "../components/Skeleton";
+import { problemText } from "../components/species/problemText";
 import { growsFrom, ShortSpeciesForm } from "../components/species/ShortSpeciesForm";
 import { IconPicker, ProfileFields } from "../components/species/SpeciesFields";
 import { RANGE_METRICS, toDraft, toSpecies } from "../components/species/speciesDraft";
@@ -116,7 +117,7 @@ export function SpeciesDetail() {
   const s = species.data;
   return (
     <section className="page page-narrow stack">
-      <TopBar backTo="/settings/species" backLabel={strings.species.title} title={s.names.common} />
+      <TopBar backTo="/settings/species" backLabel={strings.settings.sections.species} title={s.names.common} />
       <header className="page-head">
         <div className="page-head-main">
           <div className="species-head-title">
@@ -301,11 +302,11 @@ export function NewSpecies() {
             }}
           >
             <Icon name="back" size={20} />
-            {strings.actions.back}
+            {back.startsWith("/plants/new") ? strings.plants.add : strings.actions.back}
           </Link>
         </div>
       ) : (
-        <TopBar backTo="/settings/species" backLabel={strings.species.title} title={strings.kinds.title} />
+        <TopBar backTo="/settings/species" backLabel={strings.settings.sections.species} title={strings.kinds.title} />
       )}
       <PageTitle title={strings.kinds.title} />
       <div className="form-surface">
@@ -413,7 +414,7 @@ function SpeciesForm({
             ))}
             {firstIssue && d.common.trim() !== "" && (
               <p className="muted small" role="status">
-                {firstIssue.path.join(" › ")}: {firstIssue.message}
+                {problemText(firstIssue, d)}
               </p>
             )}
           </>

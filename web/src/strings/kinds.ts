@@ -29,4 +29,17 @@ export const kinds = {
   notesHint: "How you care for it",
   perStage: "Care per stage, pH and EC",
   submit: "Add kind",
+  exists: "That kind already exists.",
+  /** Why Add kind is greyed out: the field by its label, and what to change. */
+  problems: {
+    nameLetters: "The name needs a letter from a to z or a digit.",
+    nameTaken: "That name can't be used. Try another.",
+    stages: "Pick at least one stage.",
+    both: (label: string) => `${label}: fill in both numbers.`,
+    numbers: (label: string) => `${label}: use numbers only.`,
+    order: (label: string) => `${label}: the first number can't be larger than the second.`,
+    wholeDays: (label: string) => `${label}: use a whole number of days, 1 or more.`,
+    seedLife: (label: string) => `${label}: use a whole number from 1 to 20.`,
+    other: "One of the care values can't be saved. Check the numbers.",
+  },
 } as const;

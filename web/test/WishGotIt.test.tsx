@@ -259,19 +259,29 @@ describe("New species detour", () => {
     expect(Object.fromEntries(q)).toEqual({ tab: "wishlist", wish: W, got: "1", species: "passiflora-edulis" });
   });
 
-  it("says Back on the breadcrumb and goes back to the form it came from, with no extra history step", async () => {
+  it("names Add plant on the back link and goes back to the form it came from, with no extra history step", async () => {
     mockApi({});
     const back = `/plants/new?wish=${W}`;
     const { router } = renderAt(<NewSpecies />, {
       path: "/settings/species/new",
       url: `/settings/species/new?common=Kiwi&back=${encodeURIComponent(back)}`,
     });
-    const link = await screen.findByRole("link", { name: strings.actions.back });
+    const link = await screen.findByRole("link", { name: strings.plants.add });
     expect(link).toHaveAttribute("href", back);
-    expect(screen.queryByRole("link", { name: strings.species.title })).toBeNull();
+    expect(screen.queryByRole("link", { name: strings.settings.sections.species })).toBeNull();
     await userEvent.click(link);
     await waitFor(() => expect(router.state.location.pathname).toBe("/plants/new"));
     expect(router.state.historyAction).toBe("REPLACE");
+  });
+
+  it("says Back when it came from another form", async () => {
+    mockApi({});
+    const back = `/propagation?tab=wishlist&wish=${W}&got=1`;
+    renderAt(<NewSpecies />, {
+      path: "/settings/species/new",
+      url: `/settings/species/new?common=Kiwi&back=${encodeURIComponent(back)}`,
+    });
+    expect(await screen.findByRole("link", { name: strings.actions.back })).toHaveAttribute("href", back);
   });
 
   it("keeps the breadcrumb on the species list without a safe back", async () => {
@@ -280,7 +290,7 @@ describe("New species detour", () => {
       path: "/settings/species/new",
       url: `/settings/species/new?back=${encodeURIComponent("/.//evil.com")}`,
     });
-    expect(await screen.findByRole("link", { name: strings.species.title })).toHaveAttribute(
+    expect(await screen.findByRole("link", { name: strings.settings.sections.species })).toHaveAttribute(
       "href",
       "/settings/species",
     );
@@ -625,7 +635,7 @@ describe("Adding from a wish: edges", () => {
       path: "/settings/species/new",
       url: `/settings/species/new?common=Passiflora%20edulis&back=${encodeURIComponent(back)}`,
     });
-    expect(await screen.findByText(strings.species.exists, { exact: false })).toBeInTheDocument();
+    expect(await screen.findByText(strings.kinds.exists, { exact: false })).toBeInTheDocument();
     const link = screen.getByRole("link", { name: strings.species.pickExisting("Passiflora edulis") });
     const href = new URL(link.getAttribute("href")!, "http://localhost");
     expect(href.pathname).toBe("/propagation");
