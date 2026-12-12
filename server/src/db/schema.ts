@@ -10,6 +10,8 @@ import {
   type CalibrationPointView,
   COMMISSIONING_KINDS,
   DEFAULT_TOPICS,
+  ENV_METRICS,
+  ENV_TARGETS,
   EQUIPMENT_KINDS,
   EQUIPMENT_POWER,
   EQUIPMENT_STATUSES,
@@ -67,7 +69,9 @@ import {
   pgTable,
   primaryKey,
   real,
+  smallint,
   text,
+  time,
   timestamp,
   unique,
   uniqueIndex,
@@ -1037,6 +1041,15 @@ export const equipment = pgTable(
     retiredAt: ts("retired_at"),
     /** Reaches everything in its room; its period serves stay empty (a room cost). */
     wholeRoom: boolean("whole_room").notNull().default(false),
+    /** Lights: dim %; fans: speed step. Never a safety input (MZ slice 2). */
+    level: smallint("level"),
+    levelMax: smallint("level_max"),
+    /** The level when `measuredWatts` was typed. */
+    measuredLevel: smallint("measured_level"),
+    onAt: time("on_at"),
+    offAt: time("off_at"),
+    setpointC: real("setpoint_c"),
+    measuredWatts: real("measured_watts"),
     createdAt: createdAt(),
   },
   (t) => [
@@ -1045,6 +1058,16 @@ export const equipment = pgTable(
     check("equipment_status_check", oneOf(t.status, EQUIPMENT_STATUSES)),
     check("equipment_watts_check", sql`${t.watts} is null or ${t.watts} > 0`),
     check("equipment_hours_check", sql`${t.hoursPerDay} is null or (${t.hoursPerDay} > 0 and ${t.hoursPerDay} <= 24)`),
+    check(
+      "equipment_level_check",
+      sql`(${t.level} is null) = (${t.levelMax} is null) and (${t.level} is null or ${t.level} between 1 and ${t.levelMax}) and (${t.levelMax} is null or ${t.levelMax} between 2 and 100)`,
+    ),
+    check(
+      "equipment_schedule_check",
+      sql`(${t.onAt} is null) = (${t.offAt} is null) and (${t.onAt} is null or ${t.onAt} <> ${t.offAt})`,
+    ),
+    check("equipment_setpoint_check", sql`${t.setpointC} is null or ${t.setpointC} between 5 and 45`),
+    check("equipment_measured_check", sql`${t.measuredWatts} is null or ${t.measuredWatts} > 0`),
     index("equipment_location_idx").on(t.locationId),
     index("equipment_rack_idx").on(t.rackId),
   ],
@@ -1100,9 +1123,36 @@ export const equipmentPeriod = pgTable(
     power: text("power").notNull(),
     watts: real("watts"),
     hoursPerDay: real("hours_per_day"),
+    /** The watts the estimate used (measured, or watts at the level); null on periods before 0029: energy uses `watts`. */
+    usedWatts: real("used_watts"),
     serves: jsonb("serves").$type<{ type: string; id: string }[]>().notNull().default([]),
   },
   (t) => [index("equipment_period_equipment_idx").on(t.equipmentId, t.startsAt)],
+);
+
+/**
+ * A hand reading of a space or a piece of gear: lux on an area, system, vessel or plant, probe temperature on
+ * equipment. No foreign key on `targetId` (it points into the table its type names); deleting the target deletes these.
+ */
+export const envReading = pgTable(
+  "env_reading",
+  {
+    id: id(),
+    targetType: text("target_type").notNull(),
+    targetId: uuid("target_id").notNull(),
+    metric: text("metric").notNull(),
+    value: real("value").notNull(),
+    time: ts("time").notNull().defaultNow(),
+    note: text("note"),
+    /** Lux readings: `{ lights: LampState[] }`, the lights reaching the target when it was read. */
+    data: jsonb("data").$type<Record<string, unknown>>().notNull().default({}),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    check("env_reading_target_check", oneOf(t.targetType, ENV_TARGETS)),
+    check("env_reading_metric_check", oneOf(t.metric, ENV_METRICS)),
+    index("env_reading_target_idx").on(t.targetType, t.targetId, t.metric, t.time),
+  ],
 );
 
 export const product = pgTable(

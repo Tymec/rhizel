@@ -204,6 +204,13 @@
       "when": 1797083093036,
       "tag": "0028_start_settings",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1797114784888,
+      "tag": "0029_gear_data",
+      "breakpoints": true
     }
   ]
 }

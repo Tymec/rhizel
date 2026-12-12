@@ -29,6 +29,7 @@ import {
 } from "../db/schema.js";
 import { HttpError, NotFoundError } from "../errors.js";
 import { removePhotoFiles } from "../photos/store.js";
+import { type GearState, hhmm, usedWatts } from "./energy.js";
 import {
   affectsOf,
   areaMembers,
@@ -42,10 +43,22 @@ import {
   validBeside,
   writeBeside,
 } from "./reach.js";
+import { NO_STATE, resolveState } from "./state.js";
 
 type EquipmentRow = typeof equipment.$inferSelect;
 /** A stored pick: a system, vessel, plant or area. */
 type Serve = { type: ScopeTarget; id: string };
+
+/** The stored gear state of a row, times as HH:MM. */
+const stateOf = (r: EquipmentRow): GearState => ({
+  level: r.level,
+  levelMax: r.levelMax,
+  onAt: hhmm(r.onAt),
+  offAt: hhmm(r.offAt),
+  setpointC: r.setpointC,
+  measuredWatts: r.measuredWatts,
+  measuredLevel: r.measuredLevel,
+});
 
 const target = (row: { id: string; name: string }) => ({ target: { type: "equipment", id: row.id, label: row.name } });
 const bad = (message: string) => new HttpError(400, "invalid_input", message);
@@ -105,6 +118,15 @@ async function equipmentViews(tx: Executor, rows: EquipmentRow[]): Promise<Equip
       .sort((a, b) => a.name.localeCompare(b.name)),
     beside: reach.get(r.id)?.beside ?? [],
     reaches: reach.get(r.id)!.reaches,
+    level: r.level,
+    level_max: r.levelMax,
+    on_at: hhmm(r.onAt),
+    off_at: hhmm(r.offAt),
+    setpoint_c: r.setpointC,
+    measured_watts: r.measuredWatts,
+    measured_level: r.measuredLevel,
+    used_watts: usedWatts(r),
+    latest_probe: null,
   }));
 }
 
@@ -406,6 +428,7 @@ export async function createEquipment(db: Db, input: EquipmentInput, today: stri
     await assertServes(tx, picked, input.location_id);
     const serves = await dropRedundantPlants(tx, picked);
     const power = input.power ?? "fixed";
+    const { state, hours } = resolveState(NO_STATE, null, input.kind, input, null);
     const [row] = await tx
       .insert(equipment)
       .values({
@@ -415,7 +438,8 @@ export async function createEquipment(db: Db, input: EquipmentInput, today: stri
         name: input.name,
         power,
         watts: power === "none" ? null : (input.watts ?? null),
-        hoursPerDay: power === "none" ? null : (input.hours_per_day ?? null),
+        hoursPerDay: power === "none" ? null : (hours ?? input.hours_per_day ?? null),
+        ...state,
         inUseSince: input.in_use_since ?? today,
         notes: input.notes || null,
         wholeRoom: input.whole_room ?? false,
@@ -496,6 +520,8 @@ export async function patchEquipment(db: Db, id: string, input: EquipmentPatch):
     const power = input.power ?? old.power;
     // Watts and hours sent while power is none are dropped, not refused: the edit form sends every field.
     const none = power === "none";
+    const kind = input.kind ?? (old.kind as EquipmentKind);
+    const { state, hours } = resolveState(stateOf(old), old.kind as EquipmentKind, kind, input, old.watts);
     const before = {
       location_id: old.locationId,
       rack_id: old.rackId,
@@ -507,6 +533,10 @@ export async function patchEquipment(db: Db, id: string, input: EquipmentPatch):
       in_use_since: old.inUseSince,
       notes: old.notes,
       whole_room: old.wholeRoom,
+      level: old.level,
+      schedule: old.onAt && old.offAt ? `${hhmm(old.onAt)}-${hhmm(old.offAt)}` : null,
+      setpoint_c: old.setpointC,
+      measured_watts: old.measuredWatts,
     };
     const after = {
       location_id: roomId,
@@ -515,10 +545,20 @@ export async function patchEquipment(db: Db, id: string, input: EquipmentPatch):
       name: input.name ?? old.name,
       power,
       watts: none ? null : input.watts !== undefined ? input.watts : old.watts,
-      hours_per_day: none ? null : input.hours_per_day !== undefined ? input.hours_per_day : old.hoursPerDay,
+      hours_per_day: none
+        ? null
+        : hours !== null
+          ? hours
+          : input.hours_per_day !== undefined
+            ? input.hours_per_day
+            : old.hoursPerDay,
       in_use_since: input.in_use_since ?? old.inUseSince,
       notes: input.notes !== undefined ? input.notes || null : old.notes,
       whole_room: wholeRoom,
+      level: state.level,
+      schedule: state.onAt && state.offAt ? `${state.onAt}-${state.offAt}` : null,
+      setpoint_c: state.setpointC,
+      measured_watts: state.measuredWatts,
     };
     const [row] = await tx
       .update(equipment)
@@ -533,6 +573,7 @@ export async function patchEquipment(db: Db, id: string, input: EquipmentPatch):
         inUseSince: after.in_use_since,
         notes: after.notes,
         wholeRoom: after.whole_room,
+        ...state,
       })
       .where(eq(equipment.id, id))
       .returning();

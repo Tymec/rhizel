@@ -32,6 +32,10 @@ export const ExtrasSchema = z.object({
 });
 export type Extras = z.infer<typeof ExtrasSchema>;
 
+/** Which light measure the app shows (display only; readings are kept as lux). */
+export const LIGHT_DISPLAYS = ["lux", "dli", "both"] as const;
+export type LightDisplay = (typeof LIGHT_DISPLAYS)[number];
+
 export const SettingsSchema = z.object({
   timezone: z.string().refine(isValidTimeZone, { message: "Unknown timezone" }),
   /** Daily digest time; null = off. */
@@ -62,6 +66,8 @@ export const SettingsSchema = z.object({
   tds_factor: z.number().min(TDS_FACTOR_MIN).max(TDS_FACTOR_MAX),
   /** Which optional parts of the app show. New installs start with all off (the data migration writes the row). */
   extras: ExtrasSchema,
+  /** Display only: lux, DLI or both. */
+  light_display: z.enum(LIGHT_DISPLAYS),
 });
 export type Settings = z.infer<typeof SettingsSchema>;
 /**
@@ -98,4 +104,5 @@ export const SETTINGS_DEFAULTS: Omit<Settings, "timezone"> = {
   tds_factor: TDS_FACTOR_DEFAULT,
   // A missing row shows everything: never hide data by accident. The data migration writes the real values.
   extras: { costs: true, supplies: true, nodes: true, assistants: true },
+  light_display: "lux",
 };
