@@ -214,7 +214,7 @@ export function invalidateUses(qc: ReturnType<typeof useQueryClient>) {
 /** After anything that moves plants: lists of plants, vessels (counts) and systems change, and where the money lands. */
 export function invalidatePlaces(qc: ReturnType<typeof useQueryClient>) {
   // The Gallery shows each photo under its owner's name, and a plant put back in its batch takes its photos along.
-  for (const k of ["plants", "vessels", "systems", "costs", "areas", "equipment", "affects", "gallery"])
+  for (const k of ["plants", "vessels", "systems", "costs", "areas", "equipment", "affects", "gallery", "welcome"])
     void qc.invalidateQueries({ queryKey: [k] });
 }
 

@@ -1,4 +1,5 @@
-import type { AreaView } from "@rhizel/shared";
+import type { AreaView, Extras, SafetyOverview, Settings, WelcomeView } from "@rhizel/shared";
+import { SETTINGS_DEFAULTS } from "@rhizel/shared";
 
 export const ROOM = {
   id: "11111111-1111-4111-8111-111111111111",
@@ -331,4 +332,48 @@ export const photoEvent = (i: number, owner = { type: "plant", id: "pppppppp-ppp
     thumb_url: `/api/photos/p${i}/thumb`,
     full_url: `/api/photos/p${i}/full`,
   },
+});
+
+/** GET /api/settings: the defaults, with the extras all on unless given. */
+export const settingsFixture = (
+  over: Partial<Omit<Settings, "extras">> & { extras?: Partial<Extras> } = {},
+): Settings => ({
+  ...SETTINGS_DEFAULTS,
+  timezone: "Europe/Warsaw",
+  ...over,
+  extras: { ...SETTINGS_DEFAULTS.extras, ...over.extras },
+});
+
+/** GET /api/safety on an install with nothing to guard; override the summary fields a test cares about. */
+export const safetyFixture = (summary: Partial<SafetyOverview["summary"]> = {}): SafetyOverview => ({
+  push_ready: false,
+  summary: {
+    in_use: false,
+    water_nodes: false,
+    badge: "ok",
+    worst_state: "UNMONITORED",
+    emergency: false,
+    emergency_nodes: [],
+    bus_disagreements: 0,
+    active_maintenance: 0,
+    active_tests: 0,
+    tests_due: 0,
+    commissioning_gaps: 0,
+    total_probes: 0,
+    ...summary,
+  },
+  racks: [],
+  unassigned_nodes: [],
+  probes: [],
+  commissioning: [],
+  recent_events: [],
+});
+
+/** GET /api/welcome: a fresh install's guide by default. */
+export const welcomeFixture = (over: Partial<WelcomeView> = {}): WelcomeView => ({
+  show: true,
+  first_plant: null,
+  care_logged: false,
+  reminders_on: false,
+  ...over,
 });

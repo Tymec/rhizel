@@ -18,7 +18,13 @@ export const useNotify = () => useQuery({ queryKey: KEY, queryFn: () => apiFetch
 /** A mutation that refreshes the notifications view when it settles (a test also updates the last result). */
 function useNotifyChange<I, O>(fn: (input: I) => Promise<O>) {
   const qc = useQueryClient();
-  return useMutation({ mutationFn: fn, onSettled: () => qc.invalidateQueries({ queryKey: KEY }) });
+  return useMutation({
+    mutationFn: fn,
+    onSettled: () => {
+      void qc.invalidateQueries({ queryKey: ["welcome"] });
+      return qc.invalidateQueries({ queryKey: KEY });
+    },
+  });
 }
 
 export const useAddTarget = () =>

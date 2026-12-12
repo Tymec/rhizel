@@ -36,11 +36,11 @@ describe("Settings", () => {
     mockApi({ "GET /api/notify": notify });
     renderAt(<Settings />, { path: "/settings", url: "/settings" });
     const nav = screen.getByRole("navigation", { name: strings.pages.settings });
-    expect(within(nav).getByRole("link", { name: /General/ })).toHaveAttribute("href", "/settings/general");
+    expect(within(nav).getByRole("link", { name: /Look and time/ })).toHaveAttribute("href", "/settings/general");
     const gallery = screen.getByRole("navigation", { name: strings.gallery.title });
     expect(within(gallery).getByRole("link", { name: /Every photo in one place/ })).toHaveAttribute("href", "/gallery");
     expect(within(nav).getByRole("link", { name: /Notifications/ })).toHaveAttribute("href", "/settings/notifications");
-    expect(within(nav).getByRole("link", { name: /Species/ })).toHaveAttribute("href", "/settings/species");
+    expect(within(nav).getByRole("link", { name: /Plant kinds/ })).toHaveAttribute("href", "/settings/species");
     expect(screen.queryByLabelText(strings.settings.timezone)).toBeNull();
   });
 
@@ -150,11 +150,11 @@ describe("Settings", () => {
     expect(screen.getByText(strings.exportData.photos)).toBeInTheDocument();
   });
 
-  it("phone: Data is in the section list", () => {
+  it("phone: Backups is in the section list", () => {
     mockApi({ "GET /api/notify": notify });
     renderAt(<Settings />, { path: "/settings", url: "/settings" });
     expect(
-      within(screen.getByRole("navigation", { name: strings.pages.settings })).getByRole("link", { name: /Data/ }),
+      within(screen.getByRole("navigation", { name: strings.pages.settings })).getByRole("link", { name: /Backups/ }),
     ).toHaveAttribute("href", "/settings/data");
   });
 
