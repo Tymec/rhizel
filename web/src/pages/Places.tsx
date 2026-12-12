@@ -6,13 +6,14 @@ import { type CareSummary, useCareSummary } from "../api/careQueries";
 import { useCreateLocation, useLocations, usePlants, useSpeciesIcons, useSystems, useVessels } from "../api/queries";
 import { useSafety } from "../api/safetyQueries";
 import { useSingleFlight } from "../api/singleFlight";
-import { PhoneSafetyLink, PhoneSettingsLink } from "../components/BottomNav";
+import { PhoneSafetyLink } from "../components/BottomNav";
 import { kindLabel, useToday } from "../components/care/careWords";
 import { TextField } from "../components/fields";
 import { ProductForm } from "../components/gear/ProductForm";
 import { Icon } from "../components/icons";
 import { EmptyBox, Panel, Segmented } from "../components/kit";
 import { LidMap, occupantsBySite } from "../components/LidMap";
+import { MoreButton } from "../components/MoreButton";
 import { PlantIcon } from "../components/PlantIcon";
 import { errorText, loadErrorText } from "../components/SaveForm";
 import { Sheet, SheetFooter } from "../components/Sheet";
@@ -270,7 +271,7 @@ export function Places() {
               <Icon name="plus" size={20} />
             </button>
             <PhoneSafetyLink />
-            <PhoneSettingsLink />
+            <MoreButton />
           </div>
         )}
       </header>

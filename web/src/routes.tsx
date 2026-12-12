@@ -26,6 +26,7 @@ import { Gallery } from "./pages/Gallery";
 import { Graduate } from "./pages/Graduate";
 import { History } from "./pages/History";
 import { Login } from "./pages/Login";
+import { More } from "./pages/More";
 import { NewSystem } from "./pages/NewSystem";
 import { Node } from "./pages/Node";
 import { Packet } from "./pages/Packet";
@@ -57,6 +58,7 @@ const TAB_ROOTS = new Set([
   "/safety",
   "/alerts",
   "/gallery",
+  "/more",
 ]);
 const SETTINGS_TABS = new Set([
   "/settings/general",
@@ -233,6 +235,7 @@ export const router = createBrowserRouter([
       { path: "/costs", element: <Costs /> },
       { path: "/settings/money", element: <Settings section="money" /> },
       { path: "/gallery", element: <Gallery /> },
+      { path: "/more", element: <More /> },
       { path: "*", element: <NotFound /> },
     ],
   },

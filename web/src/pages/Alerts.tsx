@@ -2,6 +2,7 @@ import { useId, useState } from "react";
 import { useSystems } from "../api/queries";
 import { useAlerts } from "../api/sensorQueries";
 import { TopBar } from "../components/kit";
+import { useMoreBack } from "../components/moreBack";
 import { loadErrorText } from "../components/SaveForm";
 import { Skeleton } from "../components/Skeleton";
 import { AlertRow } from "../components/sensors/AlertRow";
@@ -11,6 +12,7 @@ const T = strings.alerts;
 
 /** Every alert (M5a design §6): open first, then the last 30 days, by system. */
 export function Alerts() {
+  const back = useMoreBack();
   const [system, setSystem] = useState("");
   const filterId = useId();
   const q = useAlerts(system ? { system_id: system } : {});
@@ -20,7 +22,7 @@ export function Alerts() {
   const closed = list.filter((a) => a.closed_at);
   return (
     <section className="page page-narrow stack">
-      <TopBar backTo="/" backLabel={strings.nav.today} title={T.title} />
+      <TopBar backTo={back.backTo} backLabel={back.backLabel} title={T.title} />
       <header className="page-head">
         <div className="page-head-main">
           <h1>{T.title}</h1>

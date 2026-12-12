@@ -90,3 +90,24 @@
   top: 6px;
   right: 6px;
 }
+.phone-settings-btn .nav-badge {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+}
+.more-foot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: var(--fs-sm);
+}
+.more-foot a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--accent);
+  font-weight: 600;
+  text-decoration: none;
+}

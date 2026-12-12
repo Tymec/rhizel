@@ -16,10 +16,9 @@ import {
   useSafetySilence,
   useSimSafetyTrigger,
 } from "../api/safetyQueries";
-import { PhoneSettingsLink } from "../components/BottomNav";
 import { Icon } from "../components/icons";
-import { Badge, Card, EmptyState } from "../components/kit";
-import { useAlertCount } from "../components/navItems";
+import { Badge, Card, EmptyState, TopBar } from "../components/kit";
+import { useMoreBack } from "../components/moreBack";
 import { roleWord, sensorName } from "../components/nodes/nodeWords";
 import { errorText, loadErrorText } from "../components/SaveForm";
 import { Skeleton } from "../components/Skeleton";
@@ -82,7 +81,7 @@ function testState(p: SafetyProbeView): { tone: Tone; label: string } {
 export function Safety() {
   const wide = useWide();
   const safety = useSafety();
-  const alertCount = useAlertCount();
+  const back = useMoreBack();
   const settings = useSettings().data;
   const ack = useSafetyAck();
   const silence = useSafetySilence();
@@ -145,40 +144,25 @@ export function Safety() {
 
   return (
     <section className="page stack">
+      {!wide && <TopBar backTo={back.backTo} backLabel={back.backLabel} />}
       <header className="page-head today-head tab-head">
         <div className="page-head-main">
           <h1>{S.title}</h1>
           {subtitleParts.length > 0 && <p className="muted">{subtitleParts.join(" · ")}</p>}
         </div>
-        {wide ? (
-          testableProbes.length > 0 && (
-            <div className="page-head-actions">
-              <button
-                type="button"
-                className="button-primary"
-                onClick={() => setTestRun({ probes: testableProbes, startIdx: 0 })}
-              >
-                {S.startMonthlyTest}
-              </button>
-            </div>
-          )
-        ) : (
-          <div className="today-head-actions">
-            <Link
-              to="/alerts"
-              className="icon-button bell-link"
-              aria-label={alertCount > 0 ? strings.alerts.badge(alertCount) : strings.alerts.nav}
-            >
-              <Icon name="bell" size={20} />
-              {alertCount > 0 && (
-                <span className="nav-badge" data-tone="warn" aria-hidden="true">
-                  {alertCount}
-                </span>
-              )}
-            </Link>
-            <PhoneSettingsLink />
-          </div>
-        )}
+        {wide
+          ? testableProbes.length > 0 && (
+              <div className="page-head-actions">
+                <button
+                  type="button"
+                  className="button-primary"
+                  onClick={() => setTestRun({ probes: testableProbes, startIdx: 0 })}
+                >
+                  {S.startMonthlyTest}
+                </button>
+              </div>
+            )
+          : null}
       </header>
 
       {data && !data.push_ready && (

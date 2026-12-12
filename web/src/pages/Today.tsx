@@ -1,15 +1,16 @@
 import { daysBetween, dueText, type TaskView, todayIn } from "@rhizel/shared";
 import { type CSSProperties, useEffect, useRef, useState } from "react";
-import { Link, useSearchParams } from "react-router";
+import { useSearchParams } from "react-router";
 import { useSettings, useTaskAction, useTasks, useUndoCare } from "../api/careQueries";
 import { useUnseenAlerts } from "../api/sensorQueries";
-import { PhoneSafetyLink, PhoneSettingsLink } from "../components/BottomNav";
+import { PhoneSafetyLink } from "../components/BottomNav";
 import { CareSheet } from "../components/care/CareSheet";
 import { CARE_ICON, isOneTap, kindLabel } from "../components/care/careWords";
 import { useOpenUsage } from "../components/gear/UsageHost";
 import { useOffersUsage } from "../components/gear/UsageSection";
 import { Icon } from "../components/icons";
 import { Badge, Card, EmptyState, Segmented, useStoredChoice } from "../components/kit";
+import { MoreButton } from "../components/MoreButton";
 import { RestoreHint } from "../components/RestoreHint";
 import { errorText, loadErrorText } from "../components/SaveForm";
 import { Sheet } from "../components/Sheet";
@@ -97,12 +98,7 @@ export function Today() {
         ) : (
           <div className="today-head-actions">
             <PhoneSafetyLink />
-            <BellLink />
-            <Link to="/activity" className="pill-link">
-              <Icon name="history" size={16} />
-              {strings.activity.button}
-            </Link>
-            <PhoneSettingsLink />
+            <MoreButton />
           </div>
         )}
       </header>
@@ -364,20 +360,5 @@ function NeedsALook() {
         </ul>
       </div>
     </section>
-  );
-}
-
-/** Phones: the way to every alert, with how many need a look. */
-function BellLink() {
-  const n = useUnseenAlerts().data?.length ?? 0;
-  return (
-    <Link to="/alerts" className="icon-button bell-link" aria-label={strings.alerts.bell(n)}>
-      <Icon name="bell" size={20} />
-      {n > 0 && (
-        <span className="nav-badge" aria-hidden="true">
-          {n}
-        </span>
-      )}
-    </Link>
   );
 }

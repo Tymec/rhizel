@@ -176,7 +176,7 @@ export function Gallery() {
       {owner ? (
         <TopBar backTo={ownerPath(owner)} backLabel={ownerName(owner)} title={T.title} />
       ) : (
-        !wide && <TopBar backTo="/settings" backLabel={strings.pages.settings} />
+        !wide && <TopBar backTo="/more" backLabel={strings.more.title} />
       )}
       <header className="page-head">
         <div className="page-head-main">

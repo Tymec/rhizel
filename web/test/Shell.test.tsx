@@ -5,7 +5,7 @@ import { Settings } from "../src/pages/Settings";
 import { Shell } from "../src/routes";
 import { strings } from "../src/strings";
 import { NARROW_WIDE_QUERY, WIDE_QUERY } from "../src/useWide";
-import { ROOM, safetyFixture, settingsFixture } from "./fixtures";
+import { alertFixture, ROOM, safetyFixture, settingsFixture } from "./fixtures";
 import { setMedia, setWide } from "./media";
 import { mockApi, renderAt } from "./render";
 
@@ -78,7 +78,7 @@ describe("Shell layout", () => {
     setWide(true);
     const { nav } = await sideNav({
       "GET /api/locations": [ROOM],
-      "GET /api/alerts": [{ id: "a1", acked_at: null, test: false }],
+      "GET /api/alerts": [alertFixture()],
       "GET /api/safety": safetyFixture({ in_use: true, badge: "ok" }),
     });
     await within(nav).findByRole("button", { name: strings.today.quickLog });

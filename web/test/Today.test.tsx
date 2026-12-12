@@ -6,7 +6,7 @@ import { BottomNav } from "../src/components/BottomNav";
 import { QuickLog } from "../src/components/care/QuickLog";
 import { Today } from "../src/pages/Today";
 import { strings } from "../src/strings";
-import { ROOM, SYS_ID, settingsFixture, species, system } from "./fixtures";
+import { alertFixture, ROOM, SYS_ID, safetyFixture, settingsFixture, species, system } from "./fixtures";
 import { httpError, mockApi, renderAt } from "./render";
 
 afterEach(() => {
@@ -73,9 +73,34 @@ describe("Today", () => {
     expect(screen.queryByText(/Spent this month/)).toBeNull();
   });
 
-  it("on the phone the header opens Activity", async () => {
-    setup();
-    expect(await screen.findByRole("link", { name: strings.activity.button })).toHaveAttribute("href", "/activity");
+  it("on the phone the header is one More button: no bell, no Activity pill", async () => {
+    setup({ "GET /api/safety": safetyFixture(), "GET /api/alerts": [] });
+    expect(await screen.findByRole("link", { name: strings.more.button })).toHaveAttribute("href", "/more");
+    expect(screen.queryByRole("link", { name: strings.activity.button })).toBeNull();
+    expect(screen.queryByRole("link", { name: /^Alerts/ })).toBeNull();
+    expect(screen.queryByRole("link", { name: /Settings/ })).toBeNull();
+  });
+
+  it("the More button carries the number of alerts that need a look", async () => {
+    setup({
+      "GET /api/safety": safetyFixture({ in_use: true }),
+      "GET /api/alerts": [alertFixture()],
+    });
+    expect(await screen.findByRole("link", { name: strings.more.buttonLabel(1) })).toHaveTextContent("1");
+  });
+
+  it("the shield shows only while Safety is pinned", async () => {
+    setup({ "GET /api/safety": safetyFixture({ in_use: true, badge: "ok" }), "GET /api/alerts": [] });
+    await screen.findByRole("link", { name: strings.more.button });
+    expect(screen.queryByRole("link", { name: strings.safety.nav })).toBeNull();
+  });
+
+  it("the shield stays beside More while a node moves water", async () => {
+    setup({
+      "GET /api/safety": safetyFixture({ in_use: true, water_nodes: true, badge: "ok" }),
+      "GET /api/alerts": [],
+    });
+    expect(await screen.findByRole("link", { name: strings.safety.nav })).toHaveAttribute("href", "/safety");
   });
 
   it("today lists to do and coming up", async () => {

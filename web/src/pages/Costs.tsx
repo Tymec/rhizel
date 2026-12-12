@@ -9,6 +9,7 @@ import { RangeSheet } from "../components/costs/RangeSheet";
 import { detailOf, shortDay } from "../components/costs/rangeWords";
 import { Icon } from "../components/icons";
 import { Card, EmptyBox, Segmented, TopBar } from "../components/kit";
+import { useMoreBack } from "../components/moreBack";
 import { errorText, loadErrorText } from "../components/SaveForm";
 import { Skeleton } from "../components/Skeleton";
 import { useToast } from "../components/Toast";
@@ -41,11 +42,12 @@ export function Costs() {
 /** Costs is switched off: the page says so, with one button to turn it on (R19). Nothing is fetched. */
 function CostsOff() {
   const wide = useWide();
+  const back = useMoreBack();
   const save = usePatchSettings();
   const toast = useToast();
   return (
     <section className="page page-narrow stack">
-      {!wide && <TopBar backTo="/" backLabel={c.back} title={c.title} />}
+      {!wide && <TopBar backTo={back.backTo} backLabel={back.backLabel} title={c.title} />}
       <header className="page-head">
         <div className="page-head-main">
           <h1>{c.title}</h1>
@@ -71,6 +73,7 @@ function CostsOff() {
 
 function CostsPage() {
   const wide = useWide();
+  const back = useMoreBack();
   const [params, setParams] = useSearchParams();
   const range = rangeFromParams(params);
   const preset: RangePreset = range.preset ?? "this_month";
@@ -134,7 +137,7 @@ function CostsPage() {
 
   return (
     <section className={`page stack costs-page${summary.isPlaceholderData ? " is-stale" : ""}`}>
-      {!wide && <TopBar backTo="/" backLabel={c.back} title={c.title} />}
+      {!wide && <TopBar backTo={back.backTo} backLabel={back.backLabel} title={c.title} />}
       <header className="page-head">
         <div className="page-head-main">
           <h1>{c.title}</h1>

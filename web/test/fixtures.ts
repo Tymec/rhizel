@@ -1,4 +1,4 @@
-import type { AreaView, Extras, SafetyOverview, Settings, WelcomeView } from "@rhizel/shared";
+import type { AlertView, AreaView, Extras, SafetyOverview, Settings, WelcomeView } from "@rhizel/shared";
 import { SETTINGS_DEFAULTS } from "@rhizel/shared";
 
 export const ROOM = {
@@ -375,5 +375,21 @@ export const welcomeFixture = (over: Partial<WelcomeView> = {}): WelcomeView => 
   first_plant: null,
   care_logged: false,
   reminders_on: false,
+  ...over,
+});
+
+/** An open alert nobody has said "Got it" to. */
+export const alertFixture = (over: Partial<AlertView> = {}): AlertView => ({
+  id: "a1",
+  scope: { type: "system", id: SYS_ID, name: "Pepper DWC", system_ids: [SYS_ID] },
+  kind: "stale_entity",
+  metric: null,
+  severity: "warning",
+  opened_at: "2026-12-10T08:00:00Z",
+  closed_at: null,
+  acked_at: null,
+  value: null,
+  limit: null,
+  test: false,
   ...over,
 });

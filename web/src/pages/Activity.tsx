@@ -9,6 +9,7 @@ import { entryLine, entryWhat } from "../components/activityWords";
 import { DateField, describeDay } from "../components/DateField";
 import { SelectField } from "../components/fields";
 import { EmptyState, TopBar } from "../components/kit";
+import { useMoreBack } from "../components/moreBack";
 import { loadErrorText } from "../components/SaveForm";
 import { Sheet } from "../components/Sheet";
 import { Skeleton } from "../components/Skeleton";
@@ -68,6 +69,7 @@ function lines(entries: ActivityEntry[], groups: ActivityPage["groups"]): Line[]
 
 export function Activity() {
   const wide = useWide();
+  const back = useMoreBack();
   const tz = useSettings().data?.timezone;
   const today = todayIn(tz);
   const rooms = useLocations();
@@ -159,7 +161,7 @@ export function Activity() {
 
   return (
     <section className="page stack">
-      <TopBar backTo="/" backLabel={strings.pages.today} title={T.title} />
+      <TopBar backTo={back.backTo} backLabel={back.backLabel} title={T.title} />
       <header className="page-head">
         <div className="page-head-main">
           <h1>{T.title}</h1>

@@ -51,33 +51,31 @@ export function AboutGroup() {
   if (!about.data) return null;
   const a = about.data;
   return (
-    <>
-      <section aria-label={A.title} className="kit-card">
-        <Link to="/settings/changelog" className="kit-row">
-          <span className="kit-row-main">
-            <span className="kit-row-title version-title">
-              {versionTitle(a)}
-              {newerRelease(a) && <VersionDot />}
-            </span>
-            {versionSub(a) && <span className="kit-row-sub">{versionSub(a)}</span>}
+    <section aria-label={A.title} className="kit-card">
+      <Link to="/settings/changelog" className="kit-row">
+        <span className="kit-row-main">
+          <span className="kit-row-title version-title">
+            {versionTitle(a)}
+            {newerRelease(a) && <VersionDot />}
           </span>
-          <span className="muted small">{A.changelog}</span>
-          <Icon name="forward" size={18} />
-        </Link>
-        <div className="kit-row">
-          <span className="kit-row-main">
-            <span className="kit-row-title">{A.check}</span>
-            <span className="kit-row-sub">{A.checkHint}</span>
-          </span>
-          <Switch
-            label={A.check}
-            on={settings.data?.release_check ?? false}
-            disabled={!settings.data || save.isPending}
-            onChange={(on) => save.mutate({ release_check: on }, { onError: (err) => toast.show(errorText(err)) })}
-          />
-        </div>
-      </section>
-    </>
+          {versionSub(a) && <span className="kit-row-sub">{versionSub(a)}</span>}
+        </span>
+        <span className="muted small">{A.changelog}</span>
+        <Icon name="forward" size={18} />
+      </Link>
+      <div className="kit-row">
+        <span className="kit-row-main">
+          <span className="kit-row-title">{A.check}</span>
+          <span className="kit-row-sub">{A.checkHint}</span>
+        </span>
+        <Switch
+          label={A.check}
+          on={settings.data?.release_check ?? false}
+          disabled={!settings.data || save.isPending}
+          onChange={(on) => save.mutate({ release_check: on }, { onError: (err) => toast.show(errorText(err)) })}
+        />
+      </div>
+    </section>
   );
 }
 
