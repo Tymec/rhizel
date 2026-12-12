@@ -67,9 +67,10 @@ function setup(extra: Record<string, unknown> = {}, tasks: unknown[] = TASKS) {
 }
 
 describe("Today", () => {
-  it("shows the Spent this month card", async () => {
+  it("never shows a Spent this month card (it lives on Costs)", async () => {
     setup();
-    expect(await screen.findByRole("link", { name: /Spent this month/ })).toHaveAttribute("href", "/costs");
+    await screen.findByText(/Top up/);
+    expect(screen.queryByText(/Spent this month/)).toBeNull();
   });
 
   it("on the phone the header opens Activity", async () => {

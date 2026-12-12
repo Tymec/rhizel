@@ -1,8 +1,8 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Costs } from "../src/pages/Costs";
-import { Today } from "../src/pages/Today";
+import { settingsFixture } from "./fixtures";
 import { mockApi, renderAt } from "./render";
 
 beforeEach(() => {
@@ -71,7 +71,26 @@ function setup(url = "/costs", summary: object = SUMMARY) {
   const view = renderAt(<Costs />, { path: "/costs", url });
   return { calls, router: view.router };
 }
-const summaryQueries = (calls: { path: string }[]) => calls.filter((c) => c.path === "/api/costs/summary").length;
+
+describe("Costs switched off", () => {
+  it("says so, and Enable turns it on", async () => {
+    const user = userEvent.setup();
+    let on = false;
+    const calls = mockApi({
+      "GET /api/costs/summary": () => SUMMARY,
+      "GET /api/settings": () => settingsFixture({ currency: "PLN", extras: { costs: on } }),
+      "PATCH /api/settings": (body: unknown) => {
+        on = (body as { extras: { costs: boolean } }).extras.costs;
+        return settingsFixture({ extras: { costs: on } });
+      },
+    });
+    renderAt(<Costs />, { path: "/costs", url: "/costs" });
+    expect(await screen.findByText("Costs is disabled")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Enable" }));
+    await waitFor(() => expect(calls.find((c) => c.method === "PATCH")?.body).toEqual({ extras: { costs: true } }));
+    expect(await screen.findByText("441,76 zł")).toBeInTheDocument();
+  });
+});
 
 describe("Costs", () => {
   it("the Not counted link names what is missing", async () => {
@@ -201,34 +220,5 @@ describe("Costs", () => {
     expect(router.state.location.search).toContain("purchase=new");
     await userEvent.click(screen.getByText("Garden centre"));
     expect(router.state.location.search).toContain("purchase=p1");
-  });
-});
-
-describe("Today card", () => {
-  const todayApi = (life: object, month: object) =>
-    mockApi({
-      "GET /api/tasks": [],
-      "GET /api/settings": { timezone: "UTC", currency: "PLN" },
-      "GET /api/care/status": [],
-      "GET /api/maintenance": [],
-      "GET /api/readings/latest": {},
-      "GET /api/costs/summary": (_b: unknown, u: URL) => (u.searchParams.get("preset") === "all" ? life : month),
-    });
-
-  it("shows this month's spent and links to /costs", async () => {
-    todayApi(SUMMARY, SUMMARY);
-    renderAt(<Today />, { path: "/", url: "/" });
-    const link = await screen.findByRole("link", { name: /Spent this month/ });
-    expect(link).toHaveAttribute("href", "/costs");
-    expect(plain(link.textContent ?? "")).toContain("441,76 zł");
-    expect(within(link).getByText("19,80 zł")).toBeInTheDocument();
-  });
-
-  it("is hidden on a fresh install", async () => {
-    const zero = { ...SUMMARY, bought_minor: 0, kwh: 0, grown_minor: 0, spent_minor: 0 };
-    const calls = todayApi(zero, zero);
-    renderAt(<Today />, { path: "/", url: "/" });
-    await waitFor(() => expect(summaryQueries(calls)).toBeGreaterThan(0));
-    expect(screen.queryByRole("link", { name: /Spent this month/ })).toBeNull();
   });
 });

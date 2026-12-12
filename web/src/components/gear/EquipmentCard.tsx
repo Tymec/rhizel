@@ -2,6 +2,7 @@ import type { EquipmentView } from "@rhizel/shared";
 import { useState } from "react";
 import { useScopeMoney } from "../../api/costQueries";
 import { useEquipment } from "../../api/gearQueries";
+import { useExtras } from "../../extras";
 import { formatMoney, useShownCurrency } from "../../money";
 import { strings } from "../../strings";
 import { Icon } from "../icons";
@@ -72,7 +73,8 @@ function Gear(props: Props & { framed: boolean }) {
   const { locationId, roomName, framed } = props;
   const list = useEquipment({ location_id: locationId, include_retired: true });
   // This month's electricity per equipment on this card (the money card's query, cached once).
-  const money = useScopeMoney({ type: "room", id: locationId });
+  const { costs } = useExtras();
+  const money = useScopeMoney({ type: "room", id: locationId }, costs);
   const currency = useShownCurrency();
   const monthOf = (id: string) => {
     const minor = money.data?.equipment.find((x) => x.equipment_id === id)?.minor;

@@ -6,7 +6,6 @@ import { useUnseenAlerts } from "../api/sensorQueries";
 import { PhoneSafetyLink, PhoneSettingsLink } from "../components/BottomNav";
 import { CareSheet } from "../components/care/CareSheet";
 import { CARE_ICON, isOneTap, kindLabel } from "../components/care/careWords";
-import { SpentCard } from "../components/costs/SpentCard";
 import { useOpenUsage } from "../components/gear/UsageHost";
 import { useOffersUsage } from "../components/gear/UsageSection";
 import { Icon } from "../components/icons";
@@ -154,7 +153,6 @@ export function Today() {
             ))}
           </div>
         ))}
-      <SpentCard />
       {logging && (
         <CareSheet
           open

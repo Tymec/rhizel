@@ -25,6 +25,7 @@ import {
   plant,
   product,
   ROOM,
+  settingsFixture,
   species,
 } from "./fixtures";
 import { httpError, mockApi, renderAt } from "./render";
@@ -41,6 +42,23 @@ beforeEach(() => {
 });
 afterEach(() => {
   vi.restoreAllMocks();
+});
+
+describe("Price field with Costs off", () => {
+  it("a packet form has no Price box and still saves", async () => {
+    const user = userEvent.setup();
+    const calls = mockApi({
+      "GET /api/settings": settingsFixture({ currency: "PLN", extras: { costs: false } }),
+      "GET /api/species": species,
+      "POST /api/packets": packet(),
+    });
+    renderAt(<PacketForm speciesId="capsicum-chinense" onDone={() => {}} />, { path: "/", url: "/" });
+    await user.type(await screen.findByLabelText(strings.packets.fields.countExact), "8");
+    await waitFor(() => expect(screen.queryByLabelText(C.price.label)).toBeNull());
+    await user.click(screen.getByRole("button", { name: strings.packets.save }));
+    await waitFor(() => expect(sent(calls, "POST", "/api/packets")).toBeDefined());
+    expect(calls.some((c) => c.method === "PUT")).toBe(false);
+  });
 });
 
 describe("Price field", () => {

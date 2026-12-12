@@ -107,10 +107,12 @@ export const useTasks = (days = 2, enabled = true) =>
   useQuery({ queryKey: careKeys.tasks(days), queryFn: () => apiFetch<TaskView[]>(`/api/tasks?days=${days}`), enabled });
 export const useSettings = () =>
   useQuery({ queryKey: ["settings"], queryFn: () => apiFetch<Settings>("/api/settings") });
+/** A settings change: any settings, and any of the extras. */
+export type SettingsChange = Partial<Omit<Settings, "extras">> & { extras?: Partial<Settings["extras"]> };
 export const usePatchSettings = () => {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (patch: Partial<Settings>) => apiFetch<Settings>("/api/settings", { method: "PATCH", json: patch }),
+    mutationFn: (patch: SettingsChange) => apiFetch<Settings>("/api/settings", { method: "PATCH", json: patch }),
     onSettled: () => {
       void qc.invalidateQueries({ queryKey: ["settings"] });
       invalidateCare(qc);
