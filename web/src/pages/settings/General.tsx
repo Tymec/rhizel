@@ -20,7 +20,6 @@ import {
   setPalette,
   setPhotoFit,
 } from "../../theme";
-import { AboutGroup } from "./About";
 
 const SWATCHES: Record<Palette, readonly [string, string, string]> = {
   default: ["#191d1a", "#7dbb98", "#242925"],
@@ -111,7 +110,6 @@ export function General() {
       </div>
       <TimezoneRow />
       <DeveloperRow />
-      <AboutGroup />
     </>
   );
 }

@@ -41,8 +41,8 @@ describe("Settings › Assistants", () => {
   it("is a section of Settings", () => {
     mockApi({ "GET /api/notify": { push: { devices: [] } } });
     renderAt(<Settings />, { path: "/settings", url: "/settings" });
-    const nav = screen.getByRole("navigation", { name: strings.pages.settings });
-    expect(within(nav).getByRole("link", { name: /Assistants/ })).toHaveAttribute("href", "/settings/assistants");
+    // Under Extras while the extra is on.
+    expect(screen.getByRole("link", { name: /Assistants/ })).toHaveAttribute("href", "/settings/assistants");
   });
 
   it("lists keys: active with prefix and dates, revoked greyed with a chip", async () => {

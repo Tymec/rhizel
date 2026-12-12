@@ -51,8 +51,8 @@ afterEach(() => {
   setWide(false);
 });
 
-describe("Settings › General › About", () => {
-  const open = () => renderAt(<Settings section="general" />, { path: "/settings/general", url: "/settings/general" });
+describe("Settings › About", () => {
+  const open = () => renderAt(<Settings section="about" />, { path: "/settings/about", url: "/settings/about" });
 
   it("past a release, shows the version with the commit and how far past it this build is", async () => {
     mockApi({ "GET /api/about": about(), "GET /api/settings": settings() });

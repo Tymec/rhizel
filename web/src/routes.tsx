@@ -66,6 +66,8 @@ const SETTINGS_TABS = new Set([
   "/settings/nodes",
   "/settings/data",
   "/settings/money",
+  "/settings/extras",
+  "/settings/about",
   "/settings/developer",
 ]);
 
@@ -220,7 +222,9 @@ export const router = createBrowserRouter([
       { path: "/nodes/:id", element: <Node /> },
       // The section was called Export before backups joined it (MI).
       { path: "/settings/export", element: <Navigate to="/settings/data" replace /> },
-      { path: "/settings/changelog", element: <Settings section="general" page="changelog" /> },
+      { path: "/settings/extras", element: <Settings section="extras" /> },
+      { path: "/settings/about", element: <Settings section="about" /> },
+      { path: "/settings/changelog", element: <Settings section="about" page="changelog" /> },
       { path: "/settings/species/new", element: <NewSpecies /> },
       { path: "/settings/species/:id", element: <SpeciesDetail /> },
       { path: "/settings/developer/feedback", element: <Settings section="developer" page="feedback" /> },

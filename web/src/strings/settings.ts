@@ -40,7 +40,7 @@ export const settings = {
     },
     hints: {
       general: "Theme, colours, timezone",
-      notifications: "Categories, devices, services",
+      notifications: "Reminders on this phone and other places",
       species: "The built-in list and your own",
       assistants: "Keys for Claude Code and other assistants",
       nodes: "Sensor boards and their logins",
@@ -50,6 +50,8 @@ export const settings = {
       extras: "Turn on what you use",
       about: "Version and what's new",
     },
+    lastBackup: (when: string) => `Last backup ${when}`,
+    aboutLine: (v: string) => `Version ${v} · What's new`,
     pushOn: (n: number) => (n === 1 ? "Push works on 1 device" : `Push works on ${n} devices`),
   },
   exportData: {

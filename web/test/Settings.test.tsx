@@ -3,8 +3,10 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it } from "vitest";
 import { Settings } from "../src/pages/Settings";
 import { strings } from "../src/strings";
+import { settingsFixture } from "./fixtures";
 import { setWide } from "./media";
-import { mockApi, renderAt } from "./render";
+import { basil } from "./nodeFixtures";
+import { httpError, mockApi, renderAt } from "./render";
 
 afterEach(() => {
   setWide(false);
@@ -37,8 +39,7 @@ describe("Settings", () => {
     renderAt(<Settings />, { path: "/settings", url: "/settings" });
     const nav = screen.getByRole("navigation", { name: strings.pages.settings });
     expect(within(nav).getByRole("link", { name: /Look and time/ })).toHaveAttribute("href", "/settings/general");
-    const gallery = screen.getByRole("navigation", { name: strings.gallery.title });
-    expect(within(gallery).getByRole("link", { name: /Every photo in one place/ })).toHaveAttribute("href", "/gallery");
+    expect(screen.queryByRole("navigation", { name: strings.gallery.title })).toBeNull();
     expect(within(nav).getByRole("link", { name: /Notifications/ })).toHaveAttribute("href", "/settings/notifications");
     expect(within(nav).getByRole("link", { name: /Plant kinds/ })).toHaveAttribute("href", "/settings/species");
     expect(screen.queryByLabelText(strings.settings.timezone)).toBeNull();
@@ -171,5 +172,131 @@ describe("Settings", () => {
     renderAt(<Settings section="species" />, { path: "/settings/species", url: "/settings/species" });
     expect(screen.getByRole("heading", { level: 1, name: strings.settings.sections.species })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: strings.pages.settings })).toHaveAttribute("href", "/settings");
+  });
+});
+
+describe("Settings sections and Extras", () => {
+  const rowLabels = (nav: HTMLElement) =>
+    within(nav)
+      .getAllByRole("link")
+      .map((l) => l.querySelector(".kit-row-title, .side-nav-label")?.textContent);
+
+  it("phone: Look and time, Notifications, Plant kinds, Backups, then Extras, then About", async () => {
+    mockApi({
+      "GET /api/notify": notify,
+      "GET /api/settings": settingsFixture(),
+      "GET /api/about": {
+        version: "0.5.0",
+        commit: null,
+        commits_since: 0,
+        seen_version: "0.5.0",
+        latest: null,
+        release_check: false,
+      },
+    });
+    renderAt(<Settings />, { path: "/settings", url: "/settings" });
+    const navs = screen.getAllByRole("navigation");
+    expect(rowLabels(navs[0]!)).toEqual(["Look and time", "Notifications", "Plant kinds", "Backups"]);
+    expect(screen.getByRole("heading", { name: "Extras" })).toBeInTheDocument();
+    expect(rowLabels(navs[1]!)).toEqual(["About"]);
+    await waitFor(() =>
+      expect(screen.getByRole("link", { name: /About/ })).toHaveTextContent("Version 0.5.0 · What's new"),
+    );
+    expect(screen.getByRole("link", { name: strings.more.title })).toHaveAttribute("href", "/more");
+  });
+
+  it("wide: the sidebar lists the same sections and no Money, Nodes or Assistants of their own", async () => {
+    setWide(true);
+    mockApi({
+      "GET /api/notify": notify,
+      "GET /api/settings": settingsFixture({ extras: { costs: false, nodes: false, assistants: false } }),
+    });
+    renderAt(<Settings section="extras" />, { path: "/settings/extras", url: "/settings/extras" });
+    const nav = screen.getByRole("navigation", { name: strings.pages.settings });
+    await waitFor(() =>
+      expect(rowLabels(nav)).toEqual(["Look and time", "Notifications", "Plant kinds", "Backups", "Extras", "About"]),
+    );
+  });
+
+  it("wide: an enabled extra with settings is listed under Extras", async () => {
+    setWide(true);
+    mockApi({
+      "GET /api/notify": notify,
+      "GET /api/settings": settingsFixture({ extras: { costs: true, nodes: false, assistants: false } }),
+    });
+    renderAt(<Settings section="extras" />, { path: "/settings/extras", url: "/settings/extras" });
+    const nav = screen.getByRole("navigation", { name: strings.pages.settings });
+    await waitFor(() =>
+      expect(rowLabels(nav)).toEqual([
+        "Look and time",
+        "Notifications",
+        "Plant kinds",
+        "Backups",
+        "Extras",
+        "Costs",
+        "About",
+      ]),
+    );
+    expect(within(nav).getByRole("link", { name: "Costs" })).toHaveAttribute("href", "/settings/money");
+  });
+
+  it("a switch PATCHes the extra and the page follows", async () => {
+    const user = userEvent.setup();
+    let costs = false;
+    const calls = mockApi({
+      "GET /api/settings": () => settingsFixture({ extras: { costs } }),
+      "PATCH /api/settings": (body: unknown) => {
+        costs = (body as { extras: { costs: boolean } }).extras.costs;
+        return settingsFixture({ extras: { costs } });
+      },
+      "GET /api/nodes": [],
+      "GET /api/keys": [],
+    });
+    renderAt(<Settings section="extras" />, { path: "/settings/extras", url: "/settings/extras" });
+    const sw = await screen.findByRole("switch", { name: "Costs" });
+    await waitFor(() => expect(sw).toHaveAttribute("aria-checked", "false"));
+    await user.click(sw);
+    await waitFor(() => expect(calls.find((c) => c.method === "PATCH")?.body).toEqual({ extras: { costs: true } }));
+    await waitFor(() => expect(screen.getByRole("switch", { name: "Costs" })).toHaveAttribute("aria-checked", "true"));
+  });
+
+  it("Sensor nodes stays on while a node exists, and says why", async () => {
+    mockApi({
+      "GET /api/settings": settingsFixture(),
+      "GET /api/nodes": [basil],
+      "GET /api/keys": [],
+    });
+    renderAt(<Settings section="extras" />, { path: "/settings/extras", url: "/settings/extras" });
+    const sw = await screen.findByRole("switch", { name: "Sensor nodes" });
+    await waitFor(() => expect(sw).toBeDisabled());
+    expect(screen.getByText(strings.extras.lockedNodes)).toBeInTheDocument();
+    expect(screen.getByRole("switch", { name: "Costs" })).toBeEnabled();
+  });
+
+  it("a refused switch shows the server's sentence", async () => {
+    const user = userEvent.setup();
+    mockApi({
+      "GET /api/settings": settingsFixture(),
+      "PATCH /api/settings": httpError(409, "Revoke the assistant keys first."),
+      "GET /api/nodes": [],
+      "GET /api/keys": [],
+    });
+    renderAt(<Settings section="extras" />, { path: "/settings/extras", url: "/settings/extras" });
+    const sw = await screen.findByRole("switch", { name: "Assistants" });
+    await waitFor(() => expect(sw).toBeEnabled());
+    await user.click(sw);
+    expect(await screen.findByText("Revoke the assistant keys first.")).toBeInTheDocument();
+  });
+
+  it("settings of an extra that is off say so and can switch it on", async () => {
+    const user = userEvent.setup();
+    const calls = mockApi({
+      "GET /api/settings": settingsFixture({ extras: { costs: false } }),
+      "PATCH /api/settings": settingsFixture(),
+    });
+    renderAt(<Settings section="money" />, { path: "/settings/money", url: "/settings/money" });
+    expect(await screen.findByText("Costs is disabled")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Enable" }));
+    await waitFor(() => expect(calls.find((c) => c.method === "PATCH")?.body).toEqual({ extras: { costs: true } }));
   });
 });

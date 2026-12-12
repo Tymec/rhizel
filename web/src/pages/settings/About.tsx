@@ -42,7 +42,7 @@ function versionSub(a: AboutView): string {
 /** The sage dot: a newer version is out. Nothing else nags. */
 export const VersionDot = () => <span className="version-dot" role="img" aria-label={A.newer} />;
 
-/** Settings › General › About: the version (opens the changelog) and the release check switch. */
+/** Settings › About: the version (opens the changelog) and the release check switch. */
 export function AboutGroup() {
   const about = useAbout();
   const settings = useSettings();
@@ -52,7 +52,6 @@ export function AboutGroup() {
   const a = about.data;
   return (
     <>
-      <h2 className="settings-group-title">{A.title}</h2>
       <section aria-label={A.title} className="kit-card">
         <Link to="/settings/changelog" className="kit-row">
           <span className="kit-row-main">

@@ -1,0 +1,33 @@
+/* New-user audit: Extras, the More group and the pages that explain a hidden feature. */
+.settings-sub-item {
+  min-height: 34px;
+  padding-left: 40px;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+.side-nav-collapsed .settings-sub-item {
+  display: none;
+}
+.extras-row-main {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+  color: inherit;
+  text-decoration: none;
+}
+.extras-row-end {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: none;
+  color: var(--muted);
+}
+.extras-heading {
+  display: grid;
+  gap: 2px;
+}
+.settings-off-notice {
+  display: grid;
+  gap: 10px;
+}
