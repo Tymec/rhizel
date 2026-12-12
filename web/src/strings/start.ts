@@ -5,16 +5,16 @@ export const welcome = {
   title: "Welcome",
   sub: "Three steps and Rhizel starts reminding you.",
   steps: {
-    plant: { title: "Add your first plant", sub: "Pick what it is and give it a name." },
+    plant: { title: "Add your first plant", sub: "Its name and where it lives. That's all." },
     care: { title: "Log care once", sub: 'Tap "Watered" the next time you water.' },
-    reminders: { title: "Get reminders", sub: "Turn on notifications on this phone." },
+    reminders: { title: "Turn on reminders", sub: "A nudge on this phone when something is due." },
   },
   plantDone: (name: string, where: string | null) => (where ? `${name} · ${where}` : name),
   careAsk: (name: string) => `Did you water ${name} today?`,
   watered: "Watered",
   addPlant: "Add a plant",
   turnOn: "Turn on",
-  remindersPc: "In this browser or on your phone, when something is due.",
+  remindersPc: "A nudge in this browser or on your phone when something is due.",
   sideDoors: {
     many: "I have many plants: add several at once",
     water: "I grow in water or hydroponics",
@@ -91,16 +91,16 @@ export const shortAdd = {
   nameHint: "Filled in for you. Change it if you have more than one.",
   where: "Where does it live?",
   soil: "In a pot with soil",
-  soilSub: "A pot, a planter, the ground",
+  soilSub: "Rhizel makes the pot for you",
   water: "In water",
   waterSub: "A jar, a vase, a glass",
   setUp: "Somewhere I already set up",
-  setUpSub: "A pot, tray or system you made",
-  room: "Which room?",
+  setUpSub: "Pick a pot or system",
+  room: "Room",
   newRoom: "New room",
   home: "Home",
   moreDetails: "More details",
-  moreDetailsSub: "came from, since, price, notes",
+  moreDetailsSub: (price: boolean) => (price ? "came from, since, price, notes" : "came from, since, notes"),
   reminders: (kind: "water" | "water_change", n: number) =>
     kind === "water"
       ? `Reminders start on their own: water about every ${n} days.`
@@ -114,7 +114,11 @@ export const shortAdd = {
 export const plantFocus = {
   due: (kind: string) => `${kind} today`,
   late: (kind: string, days: number) => `${kind} · ${count(days, "day")} late`,
-  lastDone: (days: number) => (days <= 0 ? "Done today" : `Last done ${count(days, "day")} ago`),
+  /** `done` is the kind's past-tense word ("Watered"), when it has one. */
+  lastDone: (days: number, done?: string) => {
+    const word = done ? done.toLowerCase() : "done";
+    return days <= 0 ? `Last ${word} today` : `Last ${word} ${count(days, "day")} ago`;
+  },
   nothing: (kind: string, days: number) => `Nothing needed · ${kind.toLowerCase()} in ${count(days, "day")}`,
   nothingAtAll: "Nothing needed",
   comingUp: "Coming up",
@@ -128,7 +132,9 @@ export const plantFocus = {
   change: "Change",
   species: "Species",
   aboutPlant: "About this plant",
-  aboutSub: "stage, targets, costs",
+  /** What the fold holds, as its small note: "stage, targets, costs". */
+  aboutSub: (parts: { stage: boolean; costs: boolean }) =>
+    [parts.stage ? "stage" : "species", "targets", ...(parts.costs ? ["costs"] : [])].join(", "),
   care: "Care",
   thePlant: "The plant",
   healthProblem: "Health problem",
@@ -138,10 +144,10 @@ export const plantFocus = {
     fertilize: "Fed",
     prune: "Pruned",
     repot: "Repotted",
-    turn: "Turned",
+    rotate: "Turned",
     wipe_leaves: "Wiped",
-    water_change: "Changed",
     change_water: "Changed",
+    mist: "Misted",
     top_up: "Topped up",
   } as Record<string, string>,
   doneFallback: "Done",

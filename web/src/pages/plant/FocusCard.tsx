@@ -16,7 +16,7 @@ export function FocusCard({ scope, log, inline }: { scope: Scope; log: Log; inli
   const status = useCareStatus(scope);
   const today = useToday();
   const { focus, nothing } = focusOf(status.data ?? [], today);
-  const cls = ["kit-card", "card-section", "plant-focus", inline && "plant-focus-inline"].filter(Boolean).join(" ");
+  const cls = ["kit-card", "plant-focus", inline && "plant-focus-inline"].filter(Boolean).join(" ");
   if (focus) {
     const { k } = focus;
     const label = kindLabel(k.kind, k.text);
@@ -25,7 +25,9 @@ export function FocusCard({ scope, log, inline }: { scope: Scope; log: Log; inli
       <section className={cls} aria-label={S.focusLabel}>
         <div className="plant-focus-text">
           <b>{late > 0 ? S.late(label, late) : S.due(label)}</b>
-          {k.last_done && <span className="muted small">{S.lastDone(daysBetween(k.last_done, today))}</span>}
+          {k.last_done && (
+            <span className="muted small">{S.lastDone(daysBetween(k.last_done, today), S.doneLabel[k.kind])}</span>
+          )}
         </div>
         <button
           type="button"

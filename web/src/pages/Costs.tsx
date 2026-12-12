@@ -53,19 +53,17 @@ function CostsOff() {
           <h1>{c.title}</h1>
         </div>
       </header>
-      <Card>
-        <div className="stack-tight">
-          <b>{strings.extras.costsOff}</b>
-          <p className="muted small">{strings.extras.costsOffSub}</p>
-          <button
-            type="button"
-            className="button-primary"
-            disabled={save.isPending}
-            onClick={() => save.mutate({ extras: { costs: true } }, { onError: (err) => toast.show(errorText(err)) })}
-          >
-            {strings.extras.enable}
-          </button>
-        </div>
+      <Card className="extra-off">
+        <b>{strings.extras.costsOff}</b>
+        <p className="muted small">{strings.extras.costsOffSub}</p>
+        <button
+          type="button"
+          className="button-primary"
+          disabled={save.isPending}
+          onClick={() => save.mutate({ extras: { costs: true } }, { onError: (err) => toast.show(errorText(err)) })}
+        >
+          {strings.extras.enable}
+        </button>
       </Card>
     </section>
   );

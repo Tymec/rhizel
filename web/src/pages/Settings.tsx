@@ -9,7 +9,7 @@ import { Icon, type IconName } from "../components/icons";
 import { PageTitle, TopBar } from "../components/kit";
 import { LogoutButton } from "../components/LogoutButton";
 import { toggleNavCollapsed, useNavCollapsed } from "../components/sideNavState";
-import { useExtras } from "../extras";
+import { shown, useExtras } from "../extras";
 import { FeedbackPage } from "../feedback/FeedbackList";
 import { strings } from "../strings";
 import { useWide } from "../useWide";
@@ -72,7 +72,7 @@ export function SettingsSideNav({ current }: { current: SettingsSection }) {
   const versionText = about ? (buildVersion(about) ? `v${buildVersion(about)}` : strings.about.devShort) : "";
   const visible = SECTIONS.filter((x) => x.key !== "developer" || devMode || current === "developer");
   // Their own settings pages, one click away under Extras while the extra is on.
-  const subItems = EXTRAS.filter((e) => extras[e] && EXTRA_PAGES[e]);
+  const subItems = EXTRAS.filter((e) => shown(extras, e) && EXTRA_PAGES[e]);
   return (
     <aside className={collapsed ? "side-nav settings-sidebar side-nav-collapsed" : "side-nav settings-sidebar"}>
       <div className="settings-side-head">

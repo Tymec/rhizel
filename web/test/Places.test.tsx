@@ -20,7 +20,8 @@ describe("Places", () => {
     });
     renderAt(<Places />, { path: "/places", url: "/places" });
     expect(await screen.findByRole("button", { name: strings.places.addRoom })).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: strings.gear.shelf.tabs.shelf }));
+    // The tabs wait for the settings to answer.
+    await userEvent.click(await screen.findByRole("button", { name: strings.gear.shelf.tabs.shelf }));
     expect(await screen.findByRole("button", { name: strings.gear.shelf.add })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: strings.places.addRoom })).toBeNull();
   });

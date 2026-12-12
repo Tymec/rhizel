@@ -27,9 +27,20 @@
   display: grid;
   gap: 2px;
 }
-.settings-off-notice {
+/* A page reached while its extra is off: one line, why, and a compact Enable. */
+.extra-off {
   display: grid;
-  gap: 10px;
+  gap: 8px;
+  justify-items: start;
+  padding: 16px;
+}
+.extra-off > p {
+  margin: 0;
+}
+/* A switch that can't be changed (an extra that stays on while it is in use) reads as locked. */
+.extras-row-end .switch:disabled {
+  opacity: 0.55;
+  cursor: default;
 }
 .side-nav-group {
   margin: 12px 0 2px;
@@ -111,6 +122,18 @@
   font-weight: 600;
   text-decoration: none;
 }
+/* The guide is a short column on a wide screen, like a form, instead of a card as wide as the window. */
+.start-guide {
+  max-width: 800px;
+}
+/* Touch: the two text-sized links of the new pages get a full 44 px target. */
+@media (pointer: coarse) {
+  .more-foot a,
+  a.extras-row-main {
+    min-height: var(--tap);
+    align-content: center;
+  }
+}
 .start-steps {
   display: grid;
 }
@@ -131,6 +154,20 @@
 }
 .start-step-text small {
   color: var(--muted);
+}
+.start-step > .button-soft {
+  width: auto;
+  min-height: 44px;
+  text-decoration: none;
+}
+/* Phone: the first step's button is the one big thing on the screen, under its words. */
+@media (max-width: 899px) {
+  .start-step:has(> .button-main) {
+    grid-template-columns: 28px minmax(0, 1fr);
+  }
+  .start-step > .button-main {
+    grid-column: 1 / -1;
+  }
 }
 .start-step-dim {
   opacity: 0.55;
@@ -169,12 +206,108 @@
   margin-left: auto;
 }
 
-/* Plant page: the focus card (one sentence, one button) and the fold's targets. */
-.plant-focus {
+/* Short Add plant: chips that wrap (nothing hides off the edge), stacked where-cards with a radio mark, and the
+   More details fold. */
+.picker-chips.start-chips {
+  flex-wrap: wrap;
+  overflow: visible;
+}
+.start-chips a.picker-chip {
+  text-decoration: none;
+}
+/* The picked kind sits where the search box was, in a box of the same size, with Change at its end. */
+.species-picked {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+  min-height: var(--tap);
+  padding: 0 4px 0 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+}
+.picker-cards.start-homes {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+.start-homes .picker-card {
+  min-height: 56px;
+}
+.start-homes .picker-card::before {
+  content: "";
+  flex: none;
+  width: 18px;
+  height: 18px;
+  border: 2px solid var(--muted);
+  border-radius: 50%;
+}
+.start-homes .picker-card[aria-checked="true"]::before {
+  border-color: var(--accent);
+  background: var(--accent);
+  box-shadow: inset 0 0 0 3px var(--soft);
+}
+/* Wide: tighter cards, so the closed form fits the dialog at 1440×900 without a scrollbar. */
+@media (min-width: 900px) {
+  .picker-cards.start-homes {
+    gap: 6px;
+  }
+  .start-homes .picker-card {
+    min-height: 50px;
+    padding: 5px 12px;
+    line-height: 1.3;
+  }
+  .start-homes .picker-card[aria-checked="true"] {
+    padding: 4px 11px;
+  }
+}
+.room-fold.fold-form > .room-fold-body {
+  padding: 14px;
+}
+/* Phone: the fold's note goes under its label, like a row's second line, so neither wraps beside the other. */
+@media (max-width: 899px) {
+  .room-fold.fold-form > summary {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 2px 12px;
+  }
+  .fold-form > summary > .room-fold-end {
+    display: contents;
+  }
+  .fold-form > summary > .room-fold-end > .muted {
+    grid-column: 1;
+    grid-row: 2;
+  }
+  .fold-form > summary > .room-fold-end > svg {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    align-self: center;
+  }
+}
+
+/* A fold whose body is page sections, not rows: only the summary is framed and the sections sit on the page under
+   it, so no card ends up inside a card. */
+.room-fold.fold-flat {
+  background: none;
+  border: 0;
+  border-radius: 0;
+  overflow: visible;
+}
+.room-fold.fold-flat > summary {
+  background: var(--surface);
+  border: 1px solid var(--edge);
+  border-radius: var(--radius);
+}
+.room-fold.fold-flat > .room-fold-body {
+  border-top: 0;
+  padding-top: 16px;
+}
+
+/* Plant page: the focus card (one sentence, one button), the three quick tiles and the fold's targets. */
+.plant-focus {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
 }
 .plant-focus-text {
   display: grid;
@@ -182,12 +315,43 @@
   min-width: 0;
 }
 .plant-focus .button-primary {
-  flex: none;
+  justify-content: center;
+  min-height: 48px;
 }
+/* Wide: one line inside the hero, the button at its end. */
 .plant-focus-inline {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
   max-width: 420px;
 }
-.plant-targets-h {
+.plant-focus-inline .button-primary {
+  flex: none;
+  min-height: 44px;
+}
+.tiles.tiles-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.tiles.tiles-3 > :last-child:nth-child(odd) {
+  grid-column: auto;
+}
+.tiles-3 > .tile {
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 6px;
+}
+/* "Change" at the end of the stage row: the row is the button, this only looks like the link. */
+.plant-row-change {
+  color: var(--accent);
+  font-size: var(--fs-base);
   font-weight: 700;
-  margin-bottom: 4px;
+}
+.plant-targets {
+  padding: 8px 16px;
+}
+.plant-targets > p {
+  margin: 0;
+  padding: 8px 0;
 }

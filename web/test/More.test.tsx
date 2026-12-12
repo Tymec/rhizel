@@ -54,6 +54,15 @@ describe("More page", () => {
     expect(screen.getByRole("link", { name: /Safety/ })).toHaveTextContent("All good");
   });
 
+  it("Costs waits for the settings to answer, so a new install never flashes it", async () => {
+    let answer: (settings: unknown) => void = () => {};
+    open({ "GET /api/settings": () => new Promise((resolve) => (answer = resolve)) });
+    expect(await screen.findByText("Rhizel 0.5.0")).toBeInTheDocument();
+    expect(rows()).toEqual(["Activity", "Gallery", "Settings"]);
+    answer(settingsFixture());
+    await waitFor(() => expect(rows()).toEqual(["Activity", "Gallery", "Costs", "Settings"]));
+  });
+
   it("with nothing to look at, Alerts says so", async () => {
     open({ "GET /api/safety": safetyFixture({ in_use: true, badge: "ok" }) });
     const row = await screen.findByRole("link", { name: /Alerts/ });

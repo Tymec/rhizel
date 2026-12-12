@@ -72,7 +72,7 @@ export function WelcomeCard({ welcome, onAddPlant }: { welcome: WelcomeView; onA
     { to: "/settings/data", label: S.sideDoors.backup },
   ];
   return (
-    <section className="stack" aria-label={S.title}>
+    <section className="stack start-guide" aria-label={S.title}>
       <Card className="start-steps">
         <Step
           n={1}
@@ -82,7 +82,7 @@ export function WelcomeCard({ welcome, onAddPlant }: { welcome: WelcomeView; onA
           sub={plant ? S.plantDone(plant.name, plant.where) : S.steps.plant.sub}
           action={
             current === 1 && (
-              <button type="button" className="button-main" onClick={onAddPlant}>
+              <button type="button" className={wide ? "button-primary" : "button-main"} onClick={onAddPlant}>
                 {S.addPlant}
               </button>
             )

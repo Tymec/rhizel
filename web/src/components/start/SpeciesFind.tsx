@@ -66,7 +66,7 @@ export function SpeciesFind({
   return (
     <div className="stack-tight">
       <TextField label={S.what} required value={query} onChange={setQuery} />
-      <div className="picker-chips" role="radiogroup" aria-label={S.what}>
+      <div className="picker-chips start-chips" role="radiogroup" aria-label={S.what}>
         {found.map((s) => (
           <button
             key={s.id}

@@ -356,7 +356,7 @@ describe("Plant page care", () => {
     });
     open();
     expect(await screen.findByText(strings.plantFocus.due("Water"))).toBeInTheDocument();
-    expect(screen.getByText(strings.plantFocus.lastDone(4))).toBeInTheDocument();
+    expect(screen.getByText(strings.plantFocus.lastDone(4, "Watered"))).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Watered" }));
     await waitFor(() =>
       expect(calls.find((c) => c.method === "POST" && c.path === "/api/maintenance")?.body).toMatchObject({
@@ -446,6 +446,39 @@ describe("Plant page care", () => {
     expect(fold).not.toHaveAttribute("open");
     expect(await within(fold).findByText(strings.plant.careTargets)).toBeInTheDocument();
     expect(within(fold).getByRole("button", { name: new RegExp(strings.plantFocus.change) })).toBeInTheDocument();
+  });
+
+  it("About this plant names the species, and so does the line under a name that doesn't", async () => {
+    api();
+    open();
+    const fold = (await screen.findByText(strings.plantFocus.aboutPlant)).closest("details")!;
+    const row = within(fold).getByText(strings.plantFocus.species).closest(".kit-row")!;
+    expect(row).toHaveTextContent("Habanero");
+    expect(row).toHaveTextContent("Capsicum chinense");
+    // "Habanero 1" already says what it is: the line under it starts with the variety.
+    expect(screen.getByText(/^Orange · /)).toBeInTheDocument();
+  });
+
+  it("a plant with a name of its own says what it is under the name", async () => {
+    api({}, plant({ name: "Fred" }));
+    open();
+    expect(await screen.findByText(/^Habanero · Orange · /)).toBeInTheDocument();
+  });
+
+  it("More care lists the reminded kinds first", async () => {
+    const user = userEvent.setup();
+    api({
+      "GET /api/care/status": potStatus(k("water", { state: "overdue", due: inDays(0) }), k("fertilize")),
+      ...stage(),
+    });
+    open();
+    await user.click(await screen.findByRole("button", { name: strings.plantFocus.moreCare }));
+    const care = within(screen.getByRole("dialog")).getByRole("region", { name: strings.plantFocus.care });
+    await waitFor(() => expect(within(care).getAllByRole("button").length).toBeGreaterThan(3));
+    const names = within(care)
+      .getAllByRole("button")
+      .map((b) => b.querySelector("b")?.textContent);
+    expect(names.slice(0, 3)).toEqual(["Water", "Feed", "Prune"]);
   });
 
   it("open issues still sit above the focus card", async () => {

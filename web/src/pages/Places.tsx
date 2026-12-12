@@ -18,7 +18,7 @@ import { PlantIcon } from "../components/PlantIcon";
 import { errorText, loadErrorText } from "../components/SaveForm";
 import { Sheet, SheetFooter } from "../components/Sheet";
 import { Skeleton } from "../components/Skeleton";
-import { useExtras } from "../extras";
+import { shown, useExtras } from "../extras";
 import { strings } from "../strings";
 import { useWide } from "../useWide";
 import { VESSEL_ICON } from "./Propagation";
@@ -205,7 +205,8 @@ export function Places() {
   const [addingProduct, setAddingProduct] = useState(false);
   // The tab lives in the URL so back, links and reloads keep it.
   const [params, setParams] = useSearchParams();
-  const { supplies } = useExtras();
+  const extras = useExtras();
+  const { supplies } = extras;
   const shelf = supplies && params.get("tab") === "shelf";
   const create = useSingleFlight(useCreateLocation());
   const [draft, setDraft] = useState<{ name: string; error: unknown }>({ name: "", error: null });
@@ -275,7 +276,7 @@ export function Places() {
           </div>
         )}
       </header>
-      {supplies && (
+      {shown(extras, "supplies") && (
         <Segmented
           label={strings.gear.shelf.tabsLabel}
           value={shelf ? "shelf" : "rooms"}

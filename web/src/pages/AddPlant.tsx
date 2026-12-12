@@ -29,6 +29,7 @@ import { Switch } from "../components/Switch";
 import { SpeciesFind } from "../components/start/SpeciesFind";
 import { commonOf, wishSpeciesId } from "../components/WishParts";
 import { WishAlreadyGot, WishSpeciesHint } from "../components/WishSheet";
+import { useExtras } from "../extras";
 import { strings } from "../strings";
 import { DETOUR_STATE, detourFor, endDetour, startDetour } from "../wishDetour";
 import { ParentPicker, SettleSwitch } from "./plant/modifiers";
@@ -180,6 +181,7 @@ type FormProps = {
 function AddPlantFields({ species, siteId, wish, rooms, onSaved, renderLayout }: FormProps & { rooms: Location[] }) {
   const create = useCreatePlant();
   const savePrice = useSaveNewPrice();
+  const { costs } = useExtras();
   const [params] = useSearchParams();
   // Back from the new-species detour: the species added there (else the fallback URL's ?species=).
   const handed = detourFor(useLocation().key);
@@ -296,7 +298,11 @@ function AddPlantFields({ species, siteId, wish, rooms, onSaved, renderLayout }:
             />
             {wish && !d.speciesId && <WishSpeciesHint wish={wish} back={`/plants/new?wish=${wish.id}`} />}
             <WhereLives d={d} set={set} rooms={rooms} />
-            <Fold label={strings.shortAdd.moreDetails} meta={strings.shortAdd.moreDetailsSub}>
+            <Fold
+              className="fold-form"
+              label={strings.shortAdd.moreDetails}
+              meta={strings.shortAdd.moreDetailsSub(costs)}
+            >
               <div className="stack">
                 <div className="field">
                   <span className="field-label">{strings.plants.origin}</span>
@@ -380,7 +386,7 @@ function WhereLives({ d, set, rooms }: { d: Draft; set: (d: Draft) => void; room
     <>
       <div className="stack-tight">
         <span className="field-label">{S.where}</span>
-        <div className="picker-cards" role="radiogroup" aria-label={S.where}>
+        <div className="picker-cards start-homes" role="radiogroup" aria-label={S.where}>
           {homes.map((h) => (
             <button
               key={h.value}
@@ -408,7 +414,7 @@ function WhereLives({ d, set, rooms }: { d: Draft; set: (d: Draft) => void; room
           {rooms.length > 0 && (
             <>
               <span className="field-label">{S.room}</span>
-              <div className="picker-chips" role="radiogroup" aria-label={S.room}>
+              <div className="picker-chips start-chips" role="radiogroup" aria-label={S.room}>
                 {rooms.map((r) => (
                   <button
                     key={r.id}

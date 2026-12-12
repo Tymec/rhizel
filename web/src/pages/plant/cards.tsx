@@ -166,10 +166,11 @@ export function PlantMoreCare({
 }) {
   const status = useCareStatus(scope);
   const today = useToday();
-  const tiles = (status.data ?? []).flatMap((g) => {
-    const shown = new Set(g.kinds.map((k) => `${k.kind}:${k.text ?? ""}`));
-    return [
-      ...g.kinds.map((k) => ({
+  const groups = status.data ?? [];
+  // Reminded kinds first, whatever they belong to (the pot's "Water" before the plant's "Prune"), then the rest.
+  const tiles = [
+    ...groups.flatMap((g) =>
+      g.kinds.map((k) => ({
         key: `${g.scope.id}:${k.rule_id ?? k.kind}`,
         scope: g.scope,
         kind: k.kind,
@@ -177,7 +178,10 @@ export function PlantMoreCare({
         sub: careSub(k, today),
         status: tileStatus(k),
       })),
-      ...MORE_EXTRAS[g.scope.type]
+    ),
+    ...groups.flatMap((g) => {
+      const shown = new Set(g.kinds.map((k) => `${k.kind}:${k.text ?? ""}`));
+      return MORE_EXTRAS[g.scope.type]
         .filter((kind) => !shown.has(`${kind}:`))
         .map((kind) => ({
           key: `${g.scope.id}:${kind}`,
@@ -186,9 +190,9 @@ export function PlantMoreCare({
           text: null as string | null,
           sub: "",
           status: "none" as const,
-        })),
-    ];
-  });
+        }));
+    }),
+  ];
   return (
     <div className="stack">
       <section className="stack-tight" aria-label={strings.plantFocus.care}>
@@ -267,40 +271,29 @@ export function HistoryCard({
 
 const fmt = (r?: [number, number]) => (r ? `${r[0]}–${r[1]}` : "—");
 
-export function CareTargets({
-  p,
-  species,
-  open,
-  bare,
-}: {
-  p: PlantView;
-  species: SpeciesView;
-  open: () => void;
-  /** Inside a fold already: the rows under a plain heading, not a disclosure of their own. */
-  bare?: boolean;
-}) {
+/** Care targets of the plant's stage: a headed section with its card (it sits inside "About this plant"). */
+export function CareTargets({ p, species, open }: { p: PlantView; species: SpeciesView; open: () => void }) {
   const profile = effectiveProfile(species, p.stage.stage, p.care_overrides);
   const shown = READING_METRICS.filter((m) => profile[m]);
-  const Wrap = bare ? "div" : "details";
   return (
-    <Wrap className={bare ? "plant-targets" : "kit-card kit-card-pad disclosure"}>
-      {bare ? (
-        <div className="plant-targets-h">{strings.plant.careTargets}</div>
-      ) : (
-        <summary>{strings.plant.careTargets}</summary>
-      )}
-      {shown.length === 0 && <p className="muted small">{strings.plant.noTargets}</p>}
-      {shown.map((m) => (
-        <div key={m} className="target-row">
-          <span>{strings.species.metrics[m]}</span>
-          <span className="muted tabular">{fmt(profile[m])}</span>
-        </div>
-      ))}
-      {p.status === "alive" && (
-        <button type="button" className="link-button" onClick={open}>
-          {strings.plant.editOverrides}
-        </button>
-      )}
-    </Wrap>
+    <section className="stack-tight" aria-label={strings.plant.careTargets}>
+      <div className="section-h">
+        <h2>{strings.plant.careTargets}</h2>
+        {p.status === "alive" && (
+          <button type="button" className="link-button" onClick={open}>
+            {strings.plant.editOverrides}
+          </button>
+        )}
+      </div>
+      <Card className="plant-targets">
+        {shown.length === 0 && <p className="muted small">{strings.plant.noTargets}</p>}
+        {shown.map((m) => (
+          <div key={m} className="target-row">
+            <span>{strings.species.metrics[m]}</span>
+            <span className="muted tabular">{fmt(profile[m])}</span>
+          </div>
+        ))}
+      </Card>
+    </section>
   );
 }

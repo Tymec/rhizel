@@ -133,15 +133,18 @@ export function Today() {
           )
         ) : grouping === "time" ? (
           <div className="today-cols">
-            <TaskCard
-              title={strings.today.todo}
-              action={wide ? undefined : groupLink}
-              tasks={todo}
-              today={today}
-              onLog={setLogging}
-              focus={focus}
-              empty={<EmptyState title={strings.today.allDone} />}
-            />
+            {/* Under the welcome guide an empty "To do" would say "All done" to someone who has only just begun. */}
+            {(todo.length > 0 || !guide) && (
+              <TaskCard
+                title={strings.today.todo}
+                action={wide ? undefined : groupLink}
+                tasks={todo}
+                today={today}
+                onLog={setLogging}
+                focus={focus}
+                empty={<EmptyState title={strings.today.allDone} />}
+              />
+            )}
             <TaskCard
               title={strings.today.comingUp}
               tasks={soon}

@@ -4,7 +4,7 @@ import { useTasks } from "../api/careQueries";
 import { useMe } from "../api/queries";
 import { useSafety } from "../api/safetyQueries";
 import { useUnseenAlerts } from "../api/sensorQueries";
-import { useExtras } from "../extras";
+import { shown, useExtras } from "../extras";
 import { newerRelease } from "../pages/settings/About";
 import { strings } from "../strings";
 import type { IconName } from "./icons";
@@ -90,7 +90,7 @@ export function useNavModel(): NavModel {
   const me = useMe();
   const alerts = useAlertCount();
   const summary = useSafety(me.isSuccess).data?.summary;
-  const { costs } = useExtras();
+  const extras = useExtras();
   const about = useAbout().data;
   return navModel({
     alerts,
@@ -100,7 +100,7 @@ export function useNavModel(): NavModel {
       badge: summary.badge,
       emergency: summary.emergency,
     },
-    costs,
+    costs: shown(extras, "costs"),
     newerRelease: !!about && newerRelease(about) !== null,
   });
 }

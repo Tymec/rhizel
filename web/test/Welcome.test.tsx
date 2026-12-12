@@ -98,6 +98,26 @@ describe("Welcome card", () => {
     await waitFor(() => expect(screen.queryByRole("button", { name: W.addPlant })).toBeNull());
   });
 
+  it("under the guide, tasks that are only coming up show without an All done card", async () => {
+    const soon = {
+      id: "rule:w",
+      kind: "water",
+      text: null,
+      scope: { type: "system", id: SYS_ID, name: "Basil pot", room: "Kitchen" },
+      due: new Date(Date.now() + 3 * 86_400_000).toLocaleDateString("sv", { timeZone: "UTC" }),
+      state: "soon",
+      late_days: 0,
+      hint: null,
+      litres: null,
+      source: "rule",
+      settling: null,
+    };
+    setup(welcomeFixture({ first_plant: FIRST }), { "GET /api/tasks": [soon] });
+    expect(await screen.findByRole("region", { name: strings.today.comingUp })).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: strings.today.todo })).toBeNull();
+    expect(screen.queryByText(strings.today.allDone)).toBeNull();
+  });
+
   it("show: false is the plain Today", async () => {
     setup(welcomeFixture({ show: false, first_plant: FIRST, care_logged: true, reminders_on: true }));
     expect(await screen.findByText(strings.today.allDone)).toBeInTheDocument();

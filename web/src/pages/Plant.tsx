@@ -21,6 +21,7 @@ import { Skeleton } from "../components/Skeleton";
 import { Tile } from "../components/Tile";
 import { TimelineList } from "../components/Timeline";
 import { useToast } from "../components/Toast";
+import { useExtras } from "../extras";
 import { strings } from "../strings";
 import { useWide } from "../useWide";
 import { EntrySheet } from "./History";
@@ -115,6 +116,7 @@ function PlantPage({ p, species }: { p: PlantView; species?: SpeciesView }) {
     <PhotoStrip photos={photosOfTimeline(timeline.data)} ownerName={p.name} gallery={`plant=${p.id}`} hideWhenEmpty />
   );
   const wide = useWide();
+  const { costs } = useExtras();
   const careScope = useMemo(() => ({ type: "plant" as const, id: p.id }), [p.id]);
   const careLog = useCareLogger();
   const moneyCard = <MoneyCard variant="plant" scope={{ type: "plant", id: p.id }} species={{ id: p.species.id }} />;
@@ -141,7 +143,9 @@ function PlantPage({ p, species }: { p: PlantView; species?: SpeciesView }) {
   const placeLink = !pl ? null : pl.type === "vessel" ? `/vessels/${pl.vessel_id}` : `/systems/${pl.system_id}`;
 
   const room = useLocations().data?.find((r) => r.id === pl?.location_id)?.name;
-  const heroSub = [p.cultivar, room, S.day(daysSince(p.acquired_at))].filter(Boolean).join(" · ");
+  // The kind of plant leads the line unless the name already says it ("Basil", "Habanero 1").
+  const kind = p.name.toLowerCase().includes(p.species.common.toLowerCase()) ? null : p.species.common;
+  const heroSub = [kind, p.cultivar, room, S.day(daysSince(p.acquired_at))].filter(Boolean).join(" · ");
   const harvestHere = canHarvest && (hasHarvests || HARVEST_STAGES.includes(stage));
   const menu = alive && (
     <button type="button" className="icon-button" aria-label={S.menu} onClick={() => setSheet("menu")}>
@@ -169,17 +173,25 @@ function PlantPage({ p, species }: { p: PlantView; species?: SpeciesView }) {
   );
   const readings = pl?.type === "site" && species && <PlantReadings p={p} species={species} systemId={pl.system_id} />;
   const comingUp = alive && <ComingUp scope={careScope} log={careLog.log} />;
-  const stageRow = alive && !display && (
+  const hasStage = alive && !display;
+  const aboutRows = (
     <Card>
       <Row
-        title={strings.stages[stage] ?? stage}
-        sub={strings.plants.stage}
-        side={<span className="link-button">{S.change}</span>}
-        onClick={() => setSheet("stage")}
+        title={p.species.common}
+        sub={S.species}
+        side={p.species.latin && <span className="muted small">{p.species.latin}</span>}
       />
+      {hasStage && (
+        <Row
+          title={strings.stages[stage] ?? stage}
+          sub={strings.plants.stage}
+          side={<span className="plant-row-change">{S.change}</span>}
+          onClick={() => setSheet("stage")}
+        />
+      )}
     </Card>
   );
-  const targets = species && <CareTargets p={p} species={species} open={() => setSheet("targets")} bare />;
+  const targets = species && <CareTargets p={p} species={species} open={() => setSheet("targets")} />;
   const history = (
     <section className="stack-tight" aria-label={strings.plant.history}>
       <div className="section-h">
@@ -241,9 +253,9 @@ function PlantPage({ p, species }: { p: PlantView; species?: SpeciesView }) {
               )}
               {whereBlock}
               {affectsCard}
-              <Fold label={S.aboutPlant} meta={S.aboutSub}>
+              <Fold className="fold-flat" label={S.aboutPlant} meta={S.aboutSub({ stage: hasStage, costs: false })}>
                 <div className="stack">
-                  {stageRow}
+                  {aboutRows}
                   {targets}
                 </div>
               </Fold>
@@ -274,7 +286,7 @@ function PlantPage({ p, species }: { p: PlantView; species?: SpeciesView }) {
           {issueCards}
 
           {alive && <FocusCard scope={careScope} log={careLog.log} />}
-          <div className="tiles">
+          <div className={alive ? "tiles tiles-3" : "tiles"}>
             <Tile icon="note" label={strings.plant.tiles.note} onClick={() => setSheet("note")} />
             <Tile icon="photo" label={strings.plant.tiles.photo} onClick={() => setSheet("photo")} />
             {alive && <Tile icon="more" label={S.moreCare} onClick={() => setSheet("more")} />}
@@ -284,9 +296,9 @@ function PlantPage({ p, species }: { p: PlantView; species?: SpeciesView }) {
           {hasHarvests && <HarvestCard data={harvests.data!} endedAt={p.ended_at} plantId={p.id} species={p.species} />}
           {photoStrip}
           {history}
-          <Fold label={S.aboutPlant} meta={S.aboutSub}>
+          <Fold className="fold-flat" label={S.aboutPlant} meta={S.aboutSub({ stage: hasStage, costs })}>
             <div className="stack">
-              {stageRow}
+              {aboutRows}
               {targets}
               {moneyCard}
               {whereBlock}

@@ -7,7 +7,7 @@ import { Icon } from "../../components/icons";
 import { errorText } from "../../components/SaveForm";
 import { Switch } from "../../components/Switch";
 import { useToast } from "../../components/Toast";
-import { useExtras } from "../../extras";
+import { shown, useExtras } from "../../extras";
 import { strings } from "../../strings";
 
 const X = strings.extras;
@@ -39,7 +39,7 @@ export function ExtrasRows({ short = false }: { short?: boolean }) {
     <section aria-label={X.title} className="kit-card">
       {EXTRAS.map((key) => {
         const row = X.rows[key];
-        const on = extras[key];
+        const on = shown(extras, key);
         const page = EXTRA_PAGES[key];
         const lock = locked[key];
         const sub = lock ?? (short ? X.phoneSubs[key] : row.sub);
@@ -104,7 +104,7 @@ export function ExtraOffNotice({ extra }: { extra: Extra }) {
   const save = usePatchSettings();
   const toast = useToast();
   return (
-    <div className="kit-card kit-card-pad settings-off-notice">
+    <div className="kit-card extra-off">
       <b>{X.offNotice(X.rows[extra].title)}</b>
       <button
         type="button"

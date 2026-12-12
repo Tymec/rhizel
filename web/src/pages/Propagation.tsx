@@ -21,7 +21,7 @@ import { Sheet } from "../components/Sheet";
 import { Skeleton } from "../components/Skeleton";
 import { VesselSheet } from "../components/VesselSheet";
 import { WishForm } from "../components/WishForm";
-import { useExtras } from "../extras";
+import { shown, useExtras } from "../extras";
 import { strings } from "../strings";
 import { useWide } from "../useWide";
 import { vesselGroups } from "./propagation/vesselGroups";
@@ -78,7 +78,8 @@ export function Propagation() {
   const [params, setParams] = useSearchParams();
   const tab = params.get("tab");
   const seeds = tab === "seeds";
-  const { supplies } = useExtras();
+  const extras = useExtras();
+  const { supplies } = extras;
   const wishlist = supplies && tab === "wishlist";
   // Only the wishlist tab says how many wishes there are.
   const wishes = useWishes({ include_got: true }, wishlist);
@@ -115,7 +116,7 @@ export function Propagation() {
       options={[
         { value: "vessels", label: strings.packets.tabs.vessels },
         { value: "seeds", label: strings.packets.tabs.seeds },
-        ...(supplies ? [{ value: "wishlist", label: strings.wishes.tab }] : []),
+        ...(shown(extras, "supplies") ? [{ value: "wishlist", label: strings.wishes.tab }] : []),
       ]}
       onChange={(t) => setParams(t === "vessels" ? {} : { tab: t }, { replace: true })}
     />
