@@ -19,6 +19,7 @@ beforeAll(async () => {
       names: { ...doc.names, common: "Lux test" },
       profiles: {
         ...doc.profiles,
+        default: { ...doc.profiles.default, lux: undefined, dli: undefined },
         fruiting: { ...doc.profiles.fruiting, lux: [20000, 35000], dli: [20, 30] },
         seedling: {},
       },
