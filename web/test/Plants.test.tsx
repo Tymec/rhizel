@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it } from "vitest";
 import { Plants } from "../src/pages/Plants";
 import { strings } from "../src/strings";
-import { detourFor, endDetour, handSpecies, startDetour } from "../src/wishDetour";
+import { endDetour } from "../src/wishDetour";
 import { plant, ROOM, safetyFixture, species, system, vessel } from "./fixtures";
 import { setWide } from "./media";
 import { mockApi, renderAt } from "./render";
@@ -114,17 +114,5 @@ describe("Plants list", () => {
     await userEvent.type(await screen.findByRole("searchbox"), "vase");
     expect(screen.getByText("Ivy")).toBeInTheDocument();
     expect(screen.queryByText("Habanero 1")).toBeNull();
-  });
-
-  it("back from adding a kind that wasn't in the list, Add plant is open again with it picked", async () => {
-    // The memory router's first entry has the key "default".
-    startDetour({ key: "default", wishId: "", form: "plant", sheet: true });
-    handSpecies("monstera-deliciosa");
-    open();
-    expect(await screen.findByLabelText(strings.shortAdd.name)).toHaveValue("Monstera");
-    const dialog = screen.getByRole("dialog", { name: strings.plants.add });
-    await userEvent.click(within(dialog).getByRole("button", { name: strings.actions.cancel }));
-    expect(screen.queryByRole("dialog", { name: strings.plants.add })).toBeNull();
-    expect(detourFor("default")).toBeNull();
   });
 });

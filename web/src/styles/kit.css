@@ -484,6 +484,14 @@
   font-size: var(--fs-xl);
   font-weight: 800;
 }
+/* "‹ Add plant": the way back to the step before, above the title. */
+.sheet-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-bottom: 2px;
+  font-size: var(--fs-sm);
+}
 .sheet-sub {
   color: var(--muted);
   font-size: var(--fs-sm);

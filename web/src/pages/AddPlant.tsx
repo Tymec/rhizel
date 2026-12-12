@@ -12,7 +12,7 @@ import {
   type WishView,
   wishName,
 } from "@rhizel/shared";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
 import { type SpeciesView, useCreatePlant, useLocations, usePlants, useSpeciesList } from "../api/queries";
 import { useWish, wishIdFrom } from "../api/wishQueries";
@@ -21,18 +21,21 @@ import { PriceBox, priceOk, useSaveNewPrice } from "../components/costs/PriceFie
 import { DateField } from "../components/DateField";
 import { Fold } from "../components/Fold";
 import { SelectField, TextArea, TextField } from "../components/fields";
+import { Icon } from "../components/icons";
 import { PageTitle, Segmented, TopBar } from "../components/kit";
 import { errorText, loadErrorText, SaveForm } from "../components/SaveForm";
-import { Sheet } from "../components/Sheet";
+import { Sheet, SheetFooter } from "../components/Sheet";
 import { Skeleton } from "../components/Skeleton";
 import { SpotPicker } from "../components/SpotPicker";
 import { Switch } from "../components/Switch";
+import type { Grows } from "../components/species/kindPresets";
+import { ShortSpeciesForm } from "../components/species/ShortSpeciesForm";
 import { SpeciesFind } from "../components/start/SpeciesFind";
 import { commonOf, wishSpeciesId } from "../components/WishParts";
 import { WishAlreadyGot, WishSpeciesHint } from "../components/WishSheet";
 import { useExtras } from "../extras";
 import { strings } from "../strings";
-import { DETOUR_STATE, type Detour, detourFor, endDetour, startDetour } from "../wishDetour";
+import { DETOUR_STATE, detourFor, endDetour, startDetour } from "../wishDetour";
 import { ParentPicker, SettleSwitch } from "./plant/modifiers";
 
 type Draft = {
@@ -123,26 +126,30 @@ export function AddPlantSheet({
   sub?: string;
   onClose: () => void;
 }) {
-  // Back from "Not in the list" (the new-species page, by Back or by Save there): the form is here again, with the
-  // kind added on the way. Read on every visit to this history entry, like the wishlist's packet form.
-  const { key } = useLocation();
-  const [resumed, setResumed] = useState<Detour | null>(null);
-  useEffect(() => {
-    const d = detourFor(key);
-    setResumed(d?.form === "plant" && d.sheet ? d : null);
-  }, [key]);
-  if (!open && !resumed) return null;
-  const close = () => {
-    if (resumed) endDetour();
-    setResumed(null);
-    onClose();
-  };
-  return <AddPlantDialog siteId={siteId ?? resumed?.site ?? null} sub={sub} onClose={close} />;
+  if (!open) return null;
+  return <AddPlantDialog siteId={siteId} sub={sub} onClose={onClose} />;
 }
+
+/** The dialog's two steps: the plant, and (from "Not in the list") a new kind. The plant form stays mounted, hidden. */
+type NewKind = { typed: string; grows: Grows };
 
 function AddPlantDialog({ siteId, sub, onClose }: { siteId: string | null; sub?: string; onClose: () => void }) {
   const list = useSpeciesList();
   const navigate = useNavigate();
+  const [kind, setKind] = useState<NewKind | null>(null);
+  /** The kind just added, until the plant form has picked it up. */
+  const [arrived, setArrived] = useState<string | null>(null);
+  const plantStep = useRef<HTMLDivElement>(null);
+  const kindStep = useRef<HTMLDivElement>(null);
+  const first = useRef(true);
+  // Each step starts on its first field (the Sheet only does it when it opens).
+  useEffect(() => {
+    if (first.current) {
+      first.current = false;
+      return;
+    }
+    (kind ? kindStep : plantStep).current?.querySelector<HTMLElement>("input, textarea, select")?.focus();
+  }, [kind]);
   if (list.error || !list.data) {
     return (
       <Sheet open title={strings.plants.add} sub={sub} onClose={onClose}>
@@ -158,9 +165,51 @@ function AddPlantDialog({ siteId, sub, onClose }: { siteId: string | null; sub?:
         onClose();
         navigate(`/plants/${id}`);
       }}
+      onNewKind={(typed, grows) => setKind({ typed, grows })}
+      arrivedKind={arrived}
+      onArrived={() => setArrived(null)}
       renderLayout={(body, footer) => (
-        <Sheet open title={strings.plants.add} sub={sub} onClose={onClose} footer={footer}>
-          {body}
+        <Sheet
+          open
+          title={kind ? strings.kinds.title : strings.plants.add}
+          sub={kind ? undefined : sub}
+          back={
+            kind && (
+              <button type="button" className="link-button sheet-back" onClick={() => setKind(null)}>
+                <Icon name="back" size={16} />
+                {strings.plants.add}
+              </button>
+            )
+          }
+          onClose={onClose}
+          footer={kind ? undefined : footer}
+        >
+          <div ref={plantStep} hidden={!!kind}>
+            {body}
+          </div>
+          {kind && (
+            <div ref={kindStep}>
+              <ShortSpeciesForm
+                common={kind.typed}
+                grows={kind.grows}
+                onDone={(made) => {
+                  setArrived(made.id);
+                  setKind(null);
+                }}
+                renderLayout={(kindBody, kindFooter) => (
+                  <>
+                    {kindBody}
+                    <SheetFooter>{kindFooter}</SheetFooter>
+                  </>
+                )}
+                extraActions={
+                  <button type="button" className="button-outline" onClick={() => setKind(null)}>
+                    {strings.actions.back}
+                  </button>
+                }
+              />
+            </div>
+          )}
         </Sheet>
       )}
     />
@@ -202,10 +251,25 @@ type FormProps = {
   siteId: string | null;
   wish?: WishView;
   onSaved: (id: string) => void;
+  /** In the dialog: "Not in the list" opens the new-kind step there, with what was typed and where the plant lives. */
+  onNewKind?: (typed: string, grows: Grows) => void;
+  /** The kind that step just added: this form picks it (once it is in the list) and says so. */
+  arrivedKind?: string | null;
+  onArrived?: () => void;
   renderLayout?: (body: import("react").ReactNode, footer: import("react").ReactNode) => import("react").ReactNode;
 };
 
-function AddPlantFields({ species, siteId, wish, rooms, onSaved, renderLayout }: FormProps & { rooms: Location[] }) {
+function AddPlantFields({
+  species,
+  siteId,
+  wish,
+  rooms,
+  onSaved,
+  onNewKind,
+  arrivedKind,
+  onArrived,
+  renderLayout,
+}: FormProps & { rooms: Location[] }) {
   const create = useCreatePlant();
   const savePrice = useSaveNewPrice();
   const { costs } = useExtras();
@@ -320,19 +384,27 @@ function AddPlantFields({ species, siteId, wish, rooms, onSaved, renderLayout }:
                 })
               }
               notInListTo={(typed) =>
-                `/settings/species/new?${typed ? `common=${encodeURIComponent(typed)}&` : ""}back=${encodeURIComponent(back)}`
+                `/settings/species/new?${typed ? `common=${encodeURIComponent(typed)}&` : ""}grows=${growsOf(d)}&back=${encodeURIComponent(back)}`
               }
+              notInListHere={onNewKind && ((typed) => onNewKind(typed, d.home === "water_culture" ? "hydro" : "soil"))}
               notInListState={DETOUR_STATE}
               onNotInList={() =>
                 startDetour({
                   key: location.key,
                   wishId: wish?.id ?? "",
                   form: "plant",
-                  // From the dialog, the page under it opens the form again on the way back.
-                  ...(renderLayout ? { sheet: true, ...(siteId ? { site: siteId } : {}) } : {}),
                 })
               }
             />
+            {arrivedKind && species.some((s) => s.id === arrivedKind) && (
+              <ApplyKind
+                id={arrivedKind}
+                apply={(id) => {
+                  reStage({ ...d, speciesId: id, name: d.nameEdited ? d.name : common(id) });
+                  onArrived?.();
+                }}
+              />
+            )}
             <TextField
               label={strings.shortAdd.name}
               required
@@ -416,6 +488,17 @@ function AddPlantFields({ species, siteId, wish, rooms, onSaved, renderLayout }:
       }}
     />
   );
+}
+
+/** Where the kind will grow, for the new-kind form: a jar of water or a pot of soil. */
+const growsOf = (d: Draft): "water" | "soil" => (d.home === "water_culture" ? "water" : "soil");
+
+/** Runs `apply` once when it mounts: the plant form takes the kind that was just added. */
+function ApplyKind({ id, apply }: { id: string; apply: (id: string) => void }) {
+  const run = useRef(apply);
+  run.current = apply;
+  useEffect(() => run.current(id), [id]);
+  return null;
 }
 
 function WhereLives({ d, set, rooms }: { d: Draft; set: (d: Draft) => void; rooms: Location[] }) {

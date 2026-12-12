@@ -1,35 +1,25 @@
-import {
-  LIGHT_LEVELS,
-  PLANT_ICONS,
-  type PlantIconName,
-  type Profile,
-  type Range,
-  SPECIES_KINDS,
-  SPECIES_STAGES,
-  type Species,
-  SpeciesSchema,
-} from "@rhizel/shared";
+import { type Range, SPECIES_KINDS, SPECIES_STAGES, type Species } from "@rhizel/shared";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 import { useDeleteMarketPrice, useMarketPrices, useSetMarketPrice } from "../api/costQueries";
 import { type SpeciesView, useSaveSpecies, useSpecies, useSpeciesList } from "../api/queries";
 import { useToday } from "../components/care/careWords";
 import { longDay, shortDay } from "../components/costs/rangeWords";
-import { NumberField, num, SelectField, str, TextArea, TextField } from "../components/fields";
-import { Icon, PlantGlyph } from "../components/icons";
+import { NumberField, SelectField, TextField } from "../components/fields";
+import { Icon } from "../components/icons";
 import { Badge, Card, PageTitle, Row, TopBar } from "../components/kit";
 import { PlantIcon } from "../components/PlantIcon";
 import { loadErrorText, SaveForm } from "../components/SaveForm";
 import { Sheet } from "../components/Sheet";
 import { Skeleton } from "../components/Skeleton";
+import { growsFrom, ShortSpeciesForm } from "../components/species/ShortSpeciesForm";
+import { IconPicker, ProfileFields } from "../components/species/SpeciesFields";
+import { RANGE_METRICS, toDraft, toSpecies } from "../components/species/speciesDraft";
 import { useToast } from "../components/Toast";
 import { currencySign, formatUnitPrice, parseUnitPrice, unitPriceInput, useCurrency } from "../money";
-import { safeBack, withParam } from "../safeBack";
+import { safeBack } from "../safeBack";
 import { strings } from "../strings";
-import { handSpecies, isDetour } from "../wishDetour";
-
-const RANGE_METRICS = ["ph", "ec", "water_c", "water_every_days", "humidity_pct"] as const;
-type RangeMetric = (typeof RANGE_METRICS)[number];
+import { isDetour } from "../wishDetour";
 
 // ---------------------------------------------------------------------------------- list
 
@@ -315,11 +305,16 @@ export function NewSpecies() {
           </Link>
         </div>
       ) : (
-        <TopBar backTo="/settings/species" backLabel={strings.species.title} title={strings.species.add} />
+        <TopBar backTo="/settings/species" backLabel={strings.species.title} title={strings.kinds.title} />
       )}
-      <PageTitle title={strings.species.add} />
+      <PageTitle title={strings.kinds.title} />
       <div className="form-surface">
-        <SpeciesForm common={params.get("common") ?? ""} back={back} detour={detour} />
+        <ShortSpeciesForm
+          common={params.get("common") ?? ""}
+          grows={growsFrom(params.get("grows"))}
+          back={back}
+          detour={detour}
+        />
       </div>
     </section>
   );
@@ -327,138 +322,28 @@ export function NewSpecies() {
 
 // ---------------------------------------------------------------------------------- form
 
-type ProfileDraft = {
-  ranges: Record<RangeMetric, [string, string]>;
-  fertilize_every_days: string;
-  light: string;
-  notes: string;
-};
-type Draft = {
-  common: string;
-  latin: string;
-  kind: string;
-  icon: PlantIconName;
-  stages: string[];
-  profiles: Record<string, ProfileDraft>;
-  seedLife: string;
-  harvest: boolean;
-};
-
-const emptyProfile = (): ProfileDraft => ({
-  ranges: Object.fromEntries(RANGE_METRICS.map((m) => [m, ["", ""]])) as ProfileDraft["ranges"],
-  fertilize_every_days: "",
-  light: "",
-  notes: "",
-});
-
-function profileDraft(p: Profile | undefined): ProfileDraft {
-  const d = emptyProfile();
-  if (!p) return d;
-  for (const m of RANGE_METRICS) if (p[m]) d.ranges[m] = [str(p[m]![0]), str(p[m]![1])];
-  return { ...d, fertilize_every_days: str(p.fertilize_every_days), light: p.light ?? "", notes: p.notes ?? "" };
-}
-
-function toDraft(s?: Species, common = ""): Draft {
-  const keys = ["default", ...SPECIES_STAGES];
-  return {
-    common: s?.names.common ?? common,
-    latin: s?.names.latin ?? "",
-    kind: s?.kind ?? "hydro",
-    icon: s?.icon ?? "seedling",
-    stages: s?.stages ?? ["seedling", "vegetative"],
-    profiles: Object.fromEntries(keys.map((k) => [k, profileDraft(s?.profiles[k])])),
-    seedLife: str(s?.seed_life_years),
-    harvest: s?.harvest !== false,
-  };
-}
-
-/** "Basil (Genovese)" → "basil-genovese" */
-const slugify = (name: string) =>
-  name
-    .normalize("NFD")
-    .replace(/\p{M}/gu, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "");
-
-function toProfile(d: ProfileDraft): Profile | undefined {
-  const p: Record<string, unknown> = {};
-  for (const m of RANGE_METRICS) {
-    const [lo, hi] = d.ranges[m];
-    if (lo.trim() !== "" || hi.trim() !== "") p[m] = [num(lo), num(hi)];
-  }
-  if (d.fertilize_every_days.trim()) p.fertilize_every_days = num(d.fertilize_every_days);
-  if (d.light) p.light = d.light;
-  if (d.notes.trim()) p.notes = d.notes.trim();
-  return Object.keys(p).length ? (p as Profile) : undefined;
-}
-
-function toSpecies(d: Draft, id: string) {
-  const stages = SPECIES_STAGES.filter((s) => d.stages.includes(s)); // keep the canonical order
-  const profiles: Record<string, Profile> = {};
-  for (const k of ["default", ...stages]) {
-    const p = toProfile(d.profiles[k]!);
-    if (p) profiles[k] = p;
-  }
-  return SpeciesSchema.safeParse({
-    id,
-    names: { common: d.common.trim(), ...(d.latin.trim() ? { latin: d.latin.trim() } : {}) },
-    kind: d.kind,
-    stages,
-    profiles,
-    icon: d.icon,
-    // Cleared on purpose is null, so the built-in value isn't filled back in.
-    seed_life_years: d.seedLife.trim() ? num(d.seedLife) : null,
-    // Always sent: a missing key keeps the stored value, so a yes could never switch it back on.
-    harvest: d.harvest,
-  });
-}
-
+/** Editing a kind: every field, as before. A new kind has the short form (ShortSpeciesForm). */
 function SpeciesForm({
   existing,
-  common,
-  back,
-  detour = false,
   onDone,
   renderLayout,
 }: {
-  existing?: SpeciesView;
-  common?: string;
-  back?: string | null;
-  /** Opened from a wish's form: done goes back to it with the species (wishDetour). */
-  detour?: boolean;
-  onDone?: () => void;
+  existing: SpeciesView;
+  onDone: () => void;
   renderLayout?: (body: ReactNode, actions: ReactNode) => ReactNode;
 }) {
-  const save = useSaveSpecies(existing?.id);
-  const list = useSpeciesList();
-  const navigate = useNavigate();
-  const idFor = (d: Draft) => existing?.id ?? slugify(d.common);
-  // A new species whose id is taken (the detour's name may be added already): offer the one there is.
-  const clash = (d: Draft) => (existing ? undefined : list.data?.find((s) => s.id === idFor(d)));
-  const goTo = (id: string) => (back && withParam(back, "species", id)) || `/settings/species/${id}`;
-  /** Done with this species: back to the wish's form through history, else to `back` (or the species' page). */
-  const finish = (id: string) => {
-    if (detour) {
-      handSpecies(id);
-      navigate(-1);
-    } else navigate(goTo(id), { replace: true });
-  };
+  const save = useSaveSpecies(existing.id);
 
   return (
     <SaveForm
-      initial={toDraft(existing, common)}
+      initial={toDraft(existing)}
       renderLayout={renderLayout}
-      canSubmit={(d) => toSpecies(d, idFor(d)).success && !clash(d)}
-      onSave={(d) => save.mutateAsync(toSpecies(d, idFor(d)).data!)}
-      onSaved={(v) => {
-        if (onDone) onDone();
-        else finish((v as SpeciesView).id);
-      }}
+      canSubmit={(d) => toSpecies(d, existing.id).success}
+      onSave={(d) => save.mutateAsync(toSpecies(d, existing.id).data!)}
+      onSaved={onDone}
       render={(d, set) => {
-        const parsed = toSpecies(d, idFor(d));
+        const parsed = toSpecies(d, existing.id);
         const firstIssue = parsed.success ? null : parsed.error.issues[0];
-        const taken = clash(d);
         return (
           <>
             <div className="form-grid-2">
@@ -470,22 +355,6 @@ function SpeciesForm({
               />
               <TextField label={strings.species.latinName} value={d.latin} onChange={(latin) => set({ ...d, latin })} />
             </div>
-            {taken && (
-              <p className="form-error" role="status">
-                {strings.species.exists}{" "}
-                <Link
-                  to={goTo(taken.id)}
-                  replace={!!back}
-                  onClick={(e) => {
-                    if (!detour) return;
-                    e.preventDefault();
-                    finish(taken.id);
-                  }}
-                >
-                  {strings.species.pickExisting(taken.names.common)}
-                </Link>
-              </p>
-            )}
             <IconPicker value={d.icon} onChange={(icon) => set({ ...d, icon })} />
             <div className="form-grid-2">
               <SelectField label={strings.species.kind} value={d.kind} onChange={(kind) => set({ ...d, kind })}>
@@ -551,64 +420,5 @@ function SpeciesForm({
         );
       }}
     />
-  );
-}
-
-function IconPicker({ value, onChange }: { value: PlantIconName; onChange: (v: PlantIconName) => void }) {
-  return (
-    <fieldset className="fieldset">
-      <legend>{strings.species.icon}</legend>
-      <div className="icon-picker">
-        {PLANT_ICONS.map((i) => (
-          <button
-            key={i}
-            type="button"
-            aria-pressed={i === value}
-            aria-label={strings.species.icons[i]}
-            onClick={() => onChange(i)}
-          >
-            <PlantGlyph name={i} />
-          </button>
-        ))}
-      </div>
-    </fieldset>
-  );
-}
-
-function ProfileFields({ title, draft, set }: { title: string; draft: ProfileDraft; set: (d: ProfileDraft) => void }) {
-  return (
-    <details className="fieldset">
-      <summary>{title}</summary>
-      {RANGE_METRICS.map((m) => (
-        <div key={m} className="row-2">
-          <NumberField
-            decimal
-            label={`${strings.species.metrics[m]} ${strings.species.min}`}
-            value={draft.ranges[m][0]}
-            onChange={(v) => set({ ...draft, ranges: { ...draft.ranges, [m]: [v, draft.ranges[m][1]] } })}
-          />
-          <NumberField
-            decimal
-            label={`${strings.species.metrics[m]} ${strings.species.max}`}
-            value={draft.ranges[m][1]}
-            onChange={(v) => set({ ...draft, ranges: { ...draft.ranges, [m]: [draft.ranges[m][0], v] } })}
-          />
-        </div>
-      ))}
-      <NumberField
-        label={strings.species.fertilizeEvery}
-        value={draft.fertilize_every_days}
-        onChange={(v) => set({ ...draft, fertilize_every_days: v })}
-      />
-      <SelectField label={strings.species.light} value={draft.light} onChange={(light) => set({ ...draft, light })}>
-        <option value="">{strings.species.none}</option>
-        {LIGHT_LEVELS.map((l) => (
-          <option key={l} value={l}>
-            {strings.species.lights[l]}
-          </option>
-        ))}
-      </SelectField>
-      <TextArea label={strings.species.notes} value={draft.notes} onChange={(notes) => set({ ...draft, notes })} />
-    </details>
   );
 }

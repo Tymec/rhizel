@@ -361,3 +361,57 @@
   margin: 0;
   padding: 8px 0;
 }
+
+/* The short new-kind form (ShortSpeciesForm): "What is it like?" cards and the water-every range. */
+.kind-cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.kind-card {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr);
+  column-gap: 8px;
+  row-gap: 1px;
+  align-items: center;
+  padding: 10px 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-tile);
+  background: var(--surface-2);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.kind-card[aria-checked="true"] {
+  border: 2px solid var(--accent);
+  background: var(--soft);
+  padding: 9px 7px;
+}
+.kind-card-icon {
+  grid-row: span 2;
+  display: grid;
+  place-items: center;
+  color: var(--accent);
+}
+.kind-card b,
+.kind-card small {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.kind-card small {
+  font-size: var(--fs-xs);
+}
+.kind-card[aria-checked="true"] small {
+  color: var(--accent);
+}
+.kind-range {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.kind-range input {
+  width: 76px;
+  text-align: center;
+}

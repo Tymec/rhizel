@@ -47,6 +47,7 @@ export function SpeciesFind({
   notInListTo,
   notInListState,
   onNotInList,
+  notInListHere,
 }: {
   species: SpeciesView[];
   /** The picked species id, "" while none. */
@@ -58,6 +59,8 @@ export function SpeciesFind({
   notInListTo: (typed: string) => string;
   notInListState?: unknown;
   onNotInList?: () => void;
+  /** In a dialog: "Not in the list" opens the kind form there (with what was typed) instead of going to its page. */
+  notInListHere?: (typed: string) => void;
 }) {
   const [query, setQuery] = useState("");
   const picked = species.find((s) => s.id === value);
@@ -109,7 +112,17 @@ export function SpeciesFind({
             {s.names.common}
           </button>
         ))}
-        <Link className="picker-chip" to={notInListTo(typed)} state={notInListState} onClick={onNotInList}>
+        <Link
+          className="picker-chip"
+          to={notInListTo(typed)}
+          state={notInListState}
+          onClick={(e) => {
+            if (notInListHere) {
+              e.preventDefault();
+              notInListHere(typed);
+            } else onNotInList?.();
+          }}
+        >
           {S.notInList}
         </Link>
       </div>
