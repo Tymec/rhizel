@@ -15,6 +15,7 @@ import {
   useRetireEquipment,
 } from "../../api/gearQueries";
 import { useLocations, useRacks } from "../../api/queries";
+import { usedWattsPreview } from "../../energy";
 import { strings } from "../../strings";
 import { useToday } from "../care/careWords";
 import { PriceBox, priceOk, useEditPrice, useSaveNewPrice } from "../costs/PriceField";
@@ -23,6 +24,21 @@ import { NumberField, num, SelectField, str, TextArea, TextField } from "../fiel
 import { errorText, SaveForm } from "../SaveForm";
 import { Sheet, SheetFooter } from "../Sheet";
 import { BesidePicker } from "./BesidePicker";
+import { levelWord } from "./gearState";
+import { FirstLevelQuestion, LevelSchedule } from "./LevelSchedule";
+import {
+  answeredWatts,
+  hasLevelSection,
+  hoursOf,
+  type LevelValues,
+  levelBody,
+  levelForKind,
+  levelFraction,
+  levelFrom,
+  levelProblems,
+  needsQuestion,
+} from "./levelState";
+import { MeasuredWatts } from "./MeasuredWatts";
 import { ReachPicker } from "./ReachPicker";
 import { cleanServes, reachedKeys, reachKey, sameSet, unkey } from "./reach";
 import { useRoomThings } from "./useRoomThings";
@@ -51,13 +67,20 @@ type Values = {
   notes: string;
   /** A new one's price, put after it is saved (an existing one's is useEditPrice's). */
   price: string;
+  /** Level, times, set point and measured watts. */
+  lv: LevelValues;
 };
 
 /** Blank is fine; otherwise watts above 0, and hours above 0 and at most 24. */
 const okWatts = (s: string) => s.trim() === "" || (Number.isFinite(num(s)) && num(s)! > 0);
 const okHours = (s: string) => s.trim() === "" || (Number.isFinite(num(s)) && num(s)! > 0 && num(s)! <= 24);
+const scheduled = (v: Values) => v.kind === "light" && hoursOf(v.lv) !== null;
+const noProblems = (v: Values) => Object.keys(levelProblems(v.kind, v.lv)).length === 0;
 const valid = (v: Values) =>
-  v.name.trim() !== "" && priceOk(v.price) && (v.power === "none" || (okWatts(v.watts) && okHours(v.hours)));
+  v.name.trim() !== "" &&
+  priceOk(v.price) &&
+  noProblems(v) &&
+  (v.power === "none" || (okWatts(v.watts) && (scheduled(v) || okHours(v.hours))));
 
 const fromEquipment = (
   today: string,
@@ -79,6 +102,7 @@ const fromEquipment = (
   since: e?.in_use_since ?? today,
   notes: e?.notes ?? "",
   price: "",
+  lv: levelFrom(e),
 });
 
 function Chips<T extends string>({
@@ -138,7 +162,13 @@ function EquipmentForm({
       initial={initial}
       submitLabel={equipment ? S.save : S.addConfirm}
       renderLayout={renderLayout}
-      canSubmit={(v) => valid(v) && (!equipment || editPrice.ok)}
+      canSubmit={(v) =>
+        valid(v) &&
+        (!equipment || editPrice.ok) &&
+        (v.power === "none" ||
+          !needsQuestion(v.kind, v.lv, initial.lv, equipment, num(v.watts), true) ||
+          v.lv.answer !== "")
+      }
       onSaved={onDone}
       onSave={async (v) => {
         const serves = v.serves.map(unkey);
@@ -152,7 +182,8 @@ function EquipmentForm({
             kind: v.kind,
             power: v.power,
             ...(v.power === "fixed" && watts !== null ? { watts } : {}),
-            ...(v.power === "fixed" && hours !== null ? { hours_per_day: hours } : {}),
+            ...(v.power === "fixed" && hours !== null && !scheduled(v) ? { hours_per_day: hours } : {}),
+            ...levelBody(v.kind, v.power === "none" ? { ...v.lv, measured: "" } : v.lv, null),
             ...(v.wholeRoom ? { whole_room: true } : { serves }),
             ...(beside.length > 0 ? { beside } : {}),
             ...(v.rack ? { rack_id: v.rack } : {}),
@@ -164,6 +195,8 @@ function EquipmentForm({
           return made;
         }
         const reachChanged = v.wholeRoom !== initial.wholeRoom || (!v.wholeRoom && !sameSet(v.serves, initial.serves));
+        const ask = v.power === "fixed" && needsQuestion(v.kind, v.lv, initial.lv, equipment, watts ?? undefined, true);
+        const state = levelBody(v.kind, v.power === "none" ? { ...v.lv, measured: "" } : v.lv, initial.lv);
         const body: EquipmentPatch = {
           ...(v.room !== initial.room ? { location_id: v.room } : {}),
           ...(v.name.trim() !== initial.name ? { name: v.name.trim() } : {}),
@@ -174,9 +207,17 @@ function EquipmentForm({
               ? { watts: null, hours_per_day: null }
               : {}
             : {
-                ...(v.watts.trim() !== initial.watts || v.power !== initial.power ? { watts } : {}),
-                ...(v.hours.trim() !== initial.hours || v.power !== initial.power ? { hours_per_day: hours } : {}),
+                // The first level resends the watts (as typed, or scaled to full power by the answer).
+                ...(ask && watts !== null
+                  ? { watts: answeredWatts(v.kind, v.lv, watts) }
+                  : v.watts.trim() !== initial.watts || v.power !== initial.power
+                    ? { watts }
+                    : {}),
+                ...(!scheduled(v) && (v.hours.trim() !== initial.hours || v.power !== initial.power)
+                  ? { hours_per_day: hours }
+                  : {}),
               }),
+          ...state,
           ...(reachChanged ? (v.wholeRoom ? { whole_room: true } : { whole_room: false, serves }) : {}),
           // A light's beside tags go with any change of reach (those it no longer reaches are already dropped).
           ...(v.kind === "light" && (reachChanged || !sameSet(v.beside, initial.beside)) ? { beside } : {}),
@@ -228,6 +269,30 @@ function Fields({
   const racks = useRacks(v.room);
   const { things, ready } = useRoomThings(v.room);
   const roomName = rooms.data?.find((r) => r.id === v.room)?.name ?? roomNameFallback;
+  const watts = num(v.watts);
+  const question = v.power === "fixed" && needsQuestion(v.kind, v.lv, initial.lv, equipment, watts, true);
+  // What the cost sum used: the watts at the level, times the hours the schedule or the field gives.
+  const usedW = usedWattsPreview({
+    watts: watts ?? null,
+    level: levelFraction(v.kind, v.lv) === null ? null : Number(v.lv.level),
+    levelMax: v.kind === "light" ? 100 : v.lv.levelMax === "" ? null : Number(v.lv.levelMax),
+    measuredWatts: num(v.lv.measured) ?? null,
+    measuredLevel:
+      v.lv.measured !== "" && equipment?.measured_watts === num(v.lv.measured)
+        ? (equipment?.measured_level ?? null)
+        : levelFraction(v.kind, v.lv) === null
+          ? null
+          : Number(v.lv.level),
+  });
+  const hoursUsed = hoursOf(v.lv) ?? num(v.hours);
+  const costNote =
+    equipment && v.power === "fixed" && usedW !== null && hoursUsed
+      ? strings.gear.equipment.level.costNote(
+          Math.round(usedW * 10) / 10,
+          hoursUsed,
+          Math.round(((usedW * hoursUsed) / 1000) * 100) / 100,
+        )
+      : null;
   // A change of reach: the picks a ticked area now covers go (they'd be split twice), and so do beside tags on
   // things it no longer reaches. Waits for the room to load, so nothing is pruned against an empty list.
   const reach = (next: Partial<Pick<Values, "wholeRoom" | "serves" | "beside" | "reachTouched">>) => {
@@ -249,7 +314,12 @@ function Fields({
           value={v.kind}
           onChange={(kind) =>
             // A new fan starts on the whole room, anything else on picks, until the grower chooses.
-            set({ ...v, kind: kind as EquipmentKind, ...(v.reachTouched ? {} : { wholeRoom: kind === "fan" }) })
+            set({
+              ...v,
+              kind: kind as EquipmentKind,
+              lv: levelForKind(kind as EquipmentKind, v.lv),
+              ...(v.reachTouched ? {} : { wholeRoom: kind === "fan" }),
+            })
           }
         >
           {EQUIPMENT_KINDS.map((k) => (
@@ -269,18 +339,42 @@ function Fields({
               hint={okWatts(v.watts) ? undefined : S.wattsBad}
               onChange={(watts) => set({ ...v, watts })}
             />
-            <NumberField
-              label={S.hoursField}
-              unit="h/day"
-              decimal
-              value={v.hours}
-              invalid={!okHours(v.hours)}
-              hint={okHours(v.hours) ? undefined : S.hoursBad}
-              onChange={(hours) => set({ ...v, hours })}
-            />
+            {v.kind === "light" && hoursOf(v.lv) !== null ? (
+              <TextField
+                label={strings.gear.equipment.level.hours}
+                value={strings.gear.equipment.level.hoursFromSchedule(hoursOf(v.lv)!)}
+                onChange={() => {}}
+                disabled
+              />
+            ) : (
+              <NumberField
+                label={S.hoursField}
+                unit="h/day"
+                decimal
+                value={v.hours}
+                invalid={!okHours(v.hours)}
+                hint={okHours(v.hours) ? undefined : S.hoursBad}
+                onChange={(hours) => set({ ...v, hours })}
+              />
+            )}
           </div>
         )}
       </div>
+      {v.power === "fixed" && (
+        <MeasuredWatts kind={v.kind} v={v.lv} set={(lv) => set({ ...v, lv })} equipment={equipment} />
+      )}
+      {hasLevelSection(v.kind) && <LevelSchedule kind={v.kind} v={v.lv} set={(lv) => set({ ...v, lv })} />}
+      {question && (
+        <FirstLevelQuestion
+          watts={watts!}
+          levelText={levelWord(Number(v.lv.level), v.kind === "fan" ? Number(v.lv.levelMax) : null)}
+          fullWatts={Math.round((watts! / levelFraction(v.kind, v.lv)!) * 100) / 100}
+          usedAtLevel={Math.round(watts! * levelFraction(v.kind, v.lv)! * 10) / 10}
+          answer={v.lv.answer}
+          onChange={(answer) => set({ ...v, lv: { ...v.lv, answer } })}
+        />
+      )}
+      {costNote && <p className="muted small">{costNote}</p>}
       <ReachPicker
         roomName={roomName}
         things={things}

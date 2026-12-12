@@ -597,3 +597,17 @@
   margin-left: 6px;
   vertical-align: 2px;
 }
+
+/* Level and schedule: the dim slider, and the first-level question. */
+.level-dim {
+  display: grid;
+  gap: 8px;
+}
+.level-slider {
+  width: 100%;
+  min-height: var(--tap);
+  accent-color: var(--accent);
+}
+.level-question .segmented {
+  width: 100%;
+}
