@@ -550,10 +550,10 @@ export async function reachViews(
 
 // ------------------------------------------------------------------------------------------ what affects it
 
-type Spot = { home: Serve; room: string; area: string | null; plant: string | null };
+export type Spot = { home: Serve; room: string; area: string | null; plant: string | null };
 
 /** Where a plant, system, vessel or batch stands now; null when it reaches nothing (ended, retired, archived, unplaced). */
-async function spotOf(tx: Executor, q: { type: AffectsQuery["type"]; id: string }): Promise<Spot | null> {
+export async function spotOf(tx: Executor, q: { type: AffectsQuery["type"]; id: string }): Promise<Spot | null> {
   if (q.type === "batch") {
     const [b] = await tx.select({ vesselId: seedBatch.vesselId }).from(seedBatch).where(eq(seedBatch.id, q.id));
     if (!b) throw new NotFoundError("No such batch");

@@ -106,6 +106,8 @@ export const ACTIVITY_ACTIONS = [
   "equipment.retire",
   "equipment.restore",
   "equipment.delete",
+  "env_reading.create",
+  "env_reading.delete",
   "product.create",
   "product.update",
   "product.open_container",

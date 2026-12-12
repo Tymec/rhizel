@@ -966,6 +966,35 @@ CASES["DELETE /api/equipment/:id"] = {
   expect: ["equipment.delete"],
 };
 
+const aVessel = async () => {
+  const r = await room();
+  return {
+    id: (
+      await api("POST", "/api/vessels", { location_id: r, name: uniq("Tray"), kind: "cube_tray", medium: "rockwool" })
+    ).id,
+  };
+};
+CASES["POST /api/env-readings"] = {
+  setup: aVessel,
+  url: "/api/env-readings",
+  body: (i) => ({ target_type: "vessel", target_id: i.id, metric: "lux", value: 12000 }),
+  expect: ["env_reading.create"],
+};
+CASES["DELETE /api/env-readings/:id"] = {
+  setup: async () => {
+    const v = await aVessel();
+    const r = await api("POST", "/api/env-readings", {
+      target_type: "vessel",
+      target_id: v.id,
+      metric: "lux",
+      value: 1,
+    });
+    return { id: r.id as string };
+  },
+  url: (i) => `/api/env-readings/${i.id}`,
+  expect: ["env_reading.delete"],
+};
+
 const used = async () => {
   const sys = await bucket();
   const p = await product();

@@ -27,6 +27,7 @@ import {
   system,
   vessel,
 } from "../db/schema.js";
+import { deleteEnvReadingsFor } from "../env/readings.js";
 import { HttpError, NotFoundError } from "../errors.js";
 import { removePhotoFiles } from "../photos/store.js";
 import { type GearState, hhmm, usedWatts } from "./energy.js";
@@ -623,6 +624,7 @@ export async function deleteEquipment(db: Db, photoDir: string, id: string): Pro
   const files = await db.transaction(async (tx) => {
     const row = await lockEquipment(tx, id);
     const files = await dropLinkedLine(tx, { type: "equipment", id });
+    await deleteEnvReadingsFor(tx, "equipment", [id]);
     await tx.delete(equipment).where(eq(equipment.id, id));
     await record(tx, { action: "equipment.delete", ...target(row), placeId: row.locationId });
     return files;

@@ -11,6 +11,7 @@ import { and, asc, count, eq, inArray, isNull, max, ne, sql } from "drizzle-orm"
 import { changes, record } from "../activity/record.js";
 import type { Db, Executor } from "../db/client.js";
 import { area, equipment, equipmentServes, location, placement, site, system, vessel } from "../db/schema.js";
+import { deleteEnvReadingsFor } from "../env/readings.js";
 import { ConflictError, HttpError, isUniqueViolation, NotFoundError } from "../errors.js";
 import { areaMembers, convertAreaPicks, reachChanged, syncPeriods } from "../gear/reach.js";
 
@@ -181,6 +182,7 @@ export async function deleteArea(
       .set({ areaId: null })
       .where(eq(vessel.areaId, row.id))
       .returning({ id: vessel.id });
+    await deleteEnvReadingsFor(tx, "area", [row.id]);
     await tx.delete(area).where(eq(area.id, row.id));
     // Same reach as before, so normally no new period; synced in case a member went stale meanwhile.
     await syncPeriods(tx, converted);
@@ -206,6 +208,12 @@ export async function deleteArea(
 
 /** A room going away takes its areas (they can only be empty then: the room has no systems or vessels left). */
 export async function deleteRoomAreas(tx: Executor, roomId: string) {
+  const gone = await tx.select({ id: area.id }).from(area).where(eq(area.locationId, roomId));
+  await deleteEnvReadingsFor(
+    tx,
+    "area",
+    gone.map((a) => a.id),
+  );
   await tx.delete(area).where(eq(area.locationId, roomId));
 }
 
