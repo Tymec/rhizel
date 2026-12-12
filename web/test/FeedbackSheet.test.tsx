@@ -325,6 +325,204 @@ describe("feedback", () => {
     expect(calls("moveTo")).not.toContainEqual([10, 10]);
   });
 
+  it("zoom buttons on a wide screen: the canvas grows, marks still land in image pixels, Fit goes back", async () => {
+    setWide(true);
+    api(true);
+    // The frame is 200×400, so the 400×800 shot fits at half its size.
+    const ow = vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(200);
+    const oh = vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(400);
+    renderAt(<FeedbackRoot />, { path: "/", url: "/" });
+    const dialog = await open();
+    const canvas = await waitFor(() => {
+      const c = dialog.querySelector("canvas");
+      expect(c).not.toBeNull();
+      return c as HTMLCanvasElement;
+    });
+    const zoomIn = within(dialog).getByRole("button", { name: F.zoomIn });
+    const zoomOut = within(dialog).getByRole("button", { name: F.zoomOut });
+    const fit = within(dialog).getByRole("button", { name: F.fit });
+    expect(canvas).toHaveStyle({ width: "200px", height: "400px" });
+    expect(zoomOut).toBeDisabled();
+    expect(fit).toBeDisabled();
+    expect(canvas.parentElement).not.toHaveAttribute("data-zoomed");
+
+    await userEvent.click(zoomIn);
+    await userEvent.click(zoomIn);
+    expect(canvas).toHaveStyle({ width: "450px", height: "900px" });
+    expect(canvas.parentElement).toHaveAttribute("data-zoomed");
+    // The bitmap keeps the picture's own size: zooming only changes how big it is shown.
+    expect(canvas.width).toBe(400);
+    expect(canvas.height).toBe(800);
+
+    // Zoomed ×2.25 and scrolled: the canvas is 450×900 on screen, starting 100 px left of and 50 px above the frame.
+    const rect = vi.spyOn(HTMLCanvasElement.prototype, "getBoundingClientRect").mockReturnValue({
+      left: -100,
+      top: -50,
+      width: 450,
+      height: 900,
+      right: 350,
+      bottom: 850,
+      x: -100,
+      y: -50,
+    } as DOMRect);
+    drawn.length = 0;
+    fireEvent.pointerDown(canvas, { pointerId: 1, clientX: 125, clientY: 175 });
+    fireEvent.pointerMove(canvas, { pointerId: 1, clientX: 350, clientY: 400 });
+    fireEvent.pointerUp(canvas, { pointerId: 1, clientX: 350, clientY: 400 });
+    rect.mockRestore();
+    const calls = (m: string) => drawn.filter(([name]) => name === m).map(([, a]) => a);
+    // (125 + 100) × 400/450 = 200, (175 + 50) × 800/900 = 200; (350 + 100) × 400/450 = 400, (400 + 50) × 800/900 = 400.
+    expect(calls("moveTo")).toContainEqual([200, 200]);
+    expect(calls("lineTo")).toContainEqual([400, 400]);
+
+    await userEvent.click(zoomOut);
+    expect(canvas).toHaveStyle({ width: "300px", height: "600px" });
+    await userEvent.click(fit);
+    expect(canvas).toHaveStyle({ width: "200px", height: "400px" });
+    expect(fit).toBeDisabled();
+    // The mark is still there, redrawn at the same picture pixels.
+    expect(within(dialog).getByRole("button", { name: F.undo })).toBeEnabled();
+    for (let i = 0; i < 12; i++) fireEvent.click(zoomIn);
+    expect(zoomIn).toBeDisabled();
+    expect(canvas).toHaveStyle({ width: "1600px", height: "3200px" });
+    ow.mockRestore();
+    oh.mockRestore();
+  });
+
+  it("ctrl+wheel zooms the picture and not the page; a plain wheel is left to scroll", async () => {
+    setWide(true);
+    api(true);
+    renderAt(<FeedbackRoot />, { path: "/", url: "/" });
+    const dialog = await open();
+    const canvas = await waitFor(() => {
+      const c = dialog.querySelector("canvas");
+      expect(c).not.toBeNull();
+      return c as HTMLCanvasElement;
+    });
+    const fit = within(dialog).getByRole("button", { name: F.fit });
+    // fireEvent returns false when the event's default was prevented.
+    expect(fireEvent.wheel(canvas, { deltaY: -100 })).toBe(true);
+    expect(fit).toBeDisabled();
+    expect(fireEvent.wheel(canvas, { deltaY: -100, ctrlKey: true })).toBe(false);
+    await waitFor(() => expect(fit).toBeEnabled());
+    expect(fireEvent.wheel(canvas, { deltaY: 100000, metaKey: true })).toBe(false);
+    await waitFor(() => expect(fit).toBeDisabled());
+  });
+
+  it("two fingers zoom and leave no mark; one finger draws again afterwards", async () => {
+    setWide(true);
+    api(true);
+    renderAt(<FeedbackRoot />, { path: "/", url: "/" });
+    const dialog = await open();
+    const canvas = await waitFor(() => {
+      const c = dialog.querySelector("canvas");
+      expect(c).not.toBeNull();
+      return c as HTMLCanvasElement;
+    });
+    const undo = within(dialog).getByRole("button", { name: F.undo });
+    const fit = within(dialog).getByRole("button", { name: F.fit });
+    fireEvent.pointerDown(canvas, { pointerId: 1, isPrimary: true, clientX: 100, clientY: 100 });
+    fireEvent.pointerMove(canvas, { pointerId: 1, clientX: 105, clientY: 100 });
+    fireEvent.pointerDown(canvas, { pointerId: 2, clientX: 160, clientY: 100 });
+    fireEvent.pointerMove(canvas, { pointerId: 2, clientX: 260, clientY: 100 });
+    await waitFor(() => expect(fit).toBeEnabled());
+    // The first finger lifts; the one left neither draws nor leaves a mark when it lifts too.
+    fireEvent.pointerUp(canvas, { pointerId: 1, clientX: 105, clientY: 100 });
+    fireEvent.pointerMove(canvas, { pointerId: 2, clientX: 200, clientY: 180 });
+    fireEvent.pointerUp(canvas, { pointerId: 2, clientX: 200, clientY: 180 });
+    expect(undo).toBeDisabled();
+    // A cancelled touch leaves no mark, and one that went without a word doesn't turn the next into a pinch.
+    fireEvent.pointerDown(canvas, { pointerId: 3, isPrimary: true, clientX: 10, clientY: 10 });
+    fireEvent.pointerCancel(canvas, { pointerId: 3 });
+    fireEvent.pointerDown(canvas, { pointerId: 9, isPrimary: true, clientX: 10, clientY: 10 });
+    expect(undo).toBeDisabled();
+    fireEvent.pointerDown(canvas, { pointerId: 4, isPrimary: true, clientX: 10, clientY: 10 });
+    fireEvent.pointerMove(canvas, { pointerId: 4, clientX: 40, clientY: 50 });
+    fireEvent.pointerUp(canvas, { pointerId: 4, clientX: 40, clientY: 50 });
+    expect(undo).toBeEnabled();
+  });
+
+  it("a pinch that starts beside a fitted picture zooms it; a press beside it draws nothing", async () => {
+    api(true);
+    renderAt(<FeedbackRoot />, { path: "/", url: "/" });
+    const dialog = await open();
+    const canvas = await waitFor(() => {
+      const c = dialog.querySelector("canvas");
+      expect(c).not.toBeNull();
+      return c as HTMLCanvasElement;
+    });
+    const frame = canvas.parentElement!;
+    const undo = within(dialog).getByRole("button", { name: F.undo });
+    // One finger in the margin beside the picture, the other on it: still a pinch.
+    fireEvent.pointerDown(frame, { pointerId: 1, isPrimary: true, clientX: 0, clientY: 100 });
+    fireEvent.pointerDown(canvas, { pointerId: 2, clientX: 60, clientY: 100 });
+    fireEvent.pointerMove(frame, { pointerId: 2, clientX: 200, clientY: 100 });
+    await waitFor(() => expect(frame).toHaveAttribute("data-zoomed"));
+    fireEvent.pointerUp(frame, { pointerId: 1, clientX: 0, clientY: 100 });
+    fireEvent.pointerUp(frame, { pointerId: 2, clientX: 200, clientY: 100 });
+    expect(undo).toBeDisabled();
+    // A press and drag that starts beside the picture is no mark.
+    fireEvent.pointerDown(frame, { pointerId: 3, isPrimary: true, clientX: 0, clientY: 10 });
+    fireEvent.pointerMove(frame, { pointerId: 3, clientX: 40, clientY: 50 });
+    fireEvent.pointerUp(frame, { pointerId: 3, clientX: 40, clientY: 50 });
+    expect(undo).toBeDisabled();
+  });
+
+  it("+, − and 0 zoom from the keyboard; zoomed, the picture's frame takes the focus so the arrow keys scroll it", async () => {
+    setWide(true);
+    api(true);
+    renderAt(<FeedbackRoot />, { path: "/", url: "/" });
+    const dialog = await open();
+    const canvas = await waitFor(() => {
+      const c = dialog.querySelector("canvas");
+      expect(c).not.toBeNull();
+      return c as HTMLCanvasElement;
+    });
+    const frame = canvas.parentElement!;
+    const fit = within(dialog).getByRole("button", { name: F.fit });
+    expect(within(dialog).getByRole("region", { name: F.picture })).toBe(frame);
+    expect(frame).not.toHaveAttribute("tabindex");
+
+    await userEvent.keyboard("+");
+    expect(fit).toBeEnabled();
+    expect(frame).toHaveAttribute("tabindex", "0");
+    await userEvent.keyboard("=");
+    await userEvent.keyboard("-");
+    expect(fit).toBeEnabled();
+    await userEvent.keyboard("0");
+    expect(fit).toBeDisabled();
+    expect(frame).not.toHaveAttribute("tabindex");
+    // Ctrl with them is the browser's own page zoom, and in the note they are just text.
+    await userEvent.keyboard("{Control>}={/Control}");
+    expect(fit).toBeDisabled();
+    const note = within(dialog).getByRole("textbox", { name: F.note });
+    await userEvent.type(note, "+1");
+    expect(note).toHaveValue("+1");
+    expect(fit).toBeDisabled();
+    expect(within(dialog).getByText(F.keys)).toHaveTextContent("zoom");
+  });
+
+  it("without a picture there is nothing to zoom", async () => {
+    setWide(true);
+    vi.mocked(capture).mockRejectedValueOnce(new Error("nope"));
+    api(true);
+    renderAt(<FeedbackRoot />, { path: "/", url: "/" });
+    const dialog = await open();
+    expect(await within(dialog).findByText(F.noPicture)).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: F.zoomIn })).toBeDisabled();
+    await userEvent.keyboard("+");
+    expect(within(dialog).getByRole("button", { name: F.fit })).toBeDisabled();
+  });
+
+  it("a phone has no zoom buttons: two fingers do it", async () => {
+    api(true);
+    renderAt(<FeedbackRoot />, { path: "/", url: "/" });
+    const dialog = await open();
+    await draw(dialog);
+    expect(within(dialog).queryByRole("button", { name: F.zoomIn })).toBeNull();
+    expect(within(dialog).queryByRole("button", { name: F.fit })).toBeNull();
+  });
+
   it("nothing closes while a save is on its way", async () => {
     let answer!: (v: unknown) => void;
     api(true, { "POST /api/feedback": () => new Promise((r) => (answer = r)) });

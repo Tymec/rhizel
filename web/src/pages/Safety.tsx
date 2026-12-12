@@ -318,42 +318,48 @@ export function Safety() {
                                           : S.busPill.unknown}
                                     </Badge>
                                   )}
-                                  {n.capabilities.includes("buzzer") && n.state === "TRIPPED" && !n.silenced_until && (
-                                    <button
-                                      type="button"
-                                      className="safety-btn-danger-solid safety-btn-sm"
-                                      disabled={silence.isPending}
-                                      onClick={() =>
-                                        silence.mutate(
-                                          { nodeId: n.id, minutes: 15 },
-                                          {
-                                            onSuccess: () => toast.show(S.silencedToast),
-                                            onError: (err) => toast.show(errorText(err)),
-                                          },
-                                        )
-                                      }
-                                    >
-                                      {S.silence}
-                                    </button>
-                                  )}
+                                  {/* Only a latched node has buttons: Silence while it trips, Acknowledge until it is cleared. On a
+                                      narrow phone they take their own line; wider, they sit beside the badge. */}
                                   {isLatched && (
-                                    <button
-                                      type="button"
-                                      className="button-outline safety-btn-sm safety-btn-danger-out"
-                                      disabled={!canAck || ack.isPending}
-                                      title={localWetSources.length > 0 ? S.ackDryHint : undefined}
-                                      onClick={() =>
-                                        ack.mutate(
-                                          { nodeId: n.id },
-                                          {
-                                            onSuccess: () => toast.show(S.acked(n.name ?? n.id)),
-                                            onError: (err) => toast.show(errorText(err)),
-                                          },
-                                        )
-                                      }
-                                    >
-                                      {S.ackLatch}
-                                    </button>
+                                    <div className="safety-row-btns">
+                                      {n.capabilities.includes("buzzer") &&
+                                        n.state === "TRIPPED" &&
+                                        !n.silenced_until && (
+                                          <button
+                                            type="button"
+                                            className="safety-btn-danger-solid safety-btn-sm"
+                                            disabled={silence.isPending}
+                                            onClick={() =>
+                                              silence.mutate(
+                                                { nodeId: n.id, minutes: 15 },
+                                                {
+                                                  onSuccess: () => toast.show(S.silencedToast),
+                                                  onError: (err) => toast.show(errorText(err)),
+                                                },
+                                              )
+                                            }
+                                          >
+                                            {S.silence}
+                                          </button>
+                                        )}
+                                      <button
+                                        type="button"
+                                        className="button-outline safety-btn-sm safety-btn-danger-out"
+                                        disabled={!canAck || ack.isPending}
+                                        title={localWetSources.length > 0 ? S.ackDryHint : undefined}
+                                        onClick={() =>
+                                          ack.mutate(
+                                            { nodeId: n.id },
+                                            {
+                                              onSuccess: () => toast.show(S.acked(n.name ?? n.id)),
+                                              onError: (err) => toast.show(errorText(err)),
+                                            },
+                                          )
+                                        }
+                                      >
+                                        {S.ackLatch}
+                                      </button>
+                                    </div>
                                   )}
                                   {!isLatched && <Icon name="forward" size={16} className="kit-row-chevron" />}
                                 </div>
@@ -389,13 +395,15 @@ export function Safety() {
                                       </span>
                                     </div>
                                     {p.can_mute && ownerNode && ownerNode.liveness === "online" && (
-                                      <button
-                                        type="button"
-                                        className={`button-outline safety-btn-sm ${p.maintenance_until ? "safety-btn-warn" : ""}`}
-                                        onClick={() => openMaintenance(ownerNode, p.entity_id)}
-                                      >
-                                        {p.maintenance_until ? S.manageAction : S.maintenanceAction}
-                                      </button>
+                                      <div className="safety-row-btns">
+                                        <button
+                                          type="button"
+                                          className={`button-outline safety-btn-sm ${p.maintenance_until ? "safety-btn-warn-out" : ""}`}
+                                          onClick={() => openMaintenance(ownerNode, p.entity_id)}
+                                        >
+                                          {p.maintenance_until ? S.manageAction : S.maintenanceAction}
+                                        </button>
+                                      </div>
                                     )}
                                   </div>
                                 );

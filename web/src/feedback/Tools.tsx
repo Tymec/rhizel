@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
 import { strings } from "../strings";
 import type { Tool } from "./Annotator";
-import { ArrowIcon, PenIcon, RedoIcon, UndoIcon } from "./icons";
+import { ArrowIcon, PenIcon, RedoIcon, UndoIcon, ZoomInIcon, ZoomOutIcon } from "./icons";
+import { MAX_ZOOM, MIN_ZOOM, zoomIn, zoomOut } from "./zoom";
 
 const F = strings.feedback;
 
@@ -12,11 +13,18 @@ type Props = {
   canRedo: boolean;
   onUndo: () => void;
   onRedo: () => void;
-  /** Wide: Pen and Arrow carry their label; Undo and Redo are icons with a tooltip. */
+  zoom: number;
+  onZoom: (z: number) => void;
+  /** False while there is no picture to zoom. */
+  zoomable: boolean;
+  /**
+   * Wide: Pen and Arrow carry their label; Undo and Redo are icons with a tooltip, and the zoom buttons sit at the
+   * end. A phone zooms with two fingers and has no room for them.
+   */
   wide: boolean;
 };
 
-export function Tools({ tool, onTool, canUndo, canRedo, onUndo, onRedo, wide }: Props) {
+export function Tools({ tool, onTool, canUndo, canRedo, onUndo, onRedo, zoom, onZoom, zoomable, wide }: Props) {
   const pick = (t: Tool, label: string, icon: ReactNode) => (
     <button
       type="button"
@@ -41,6 +49,39 @@ export function Tools({ tool, onTool, canUndo, canRedo, onUndo, onRedo, wide }: 
       <button type="button" className="fb-tool" aria-label={F.redo} title={F.redo} onClick={onRedo} disabled={!canRedo}>
         <RedoIcon />
       </button>
+      {wide && (
+        <div className="fb-tools-zoom">
+          <button
+            type="button"
+            className="fb-tool"
+            aria-label={F.zoomOut}
+            title={F.zoomOutHint}
+            onClick={() => onZoom(zoomOut(zoom))}
+            disabled={!zoomable || zoom <= MIN_ZOOM}
+          >
+            <ZoomOutIcon />
+          </button>
+          <button
+            type="button"
+            className="fb-tool"
+            aria-label={F.zoomIn}
+            title={F.zoomInHint}
+            onClick={() => onZoom(zoomIn(zoom))}
+            disabled={!zoomable || zoom >= MAX_ZOOM}
+          >
+            <ZoomInIcon />
+          </button>
+          <button
+            type="button"
+            className="fb-tool"
+            title={F.fitHint}
+            onClick={() => onZoom(MIN_ZOOM)}
+            disabled={!zoomable || zoom <= MIN_ZOOM}
+          >
+            {F.fit}
+          </button>
+        </div>
+      )}
     </div>
   );
 }

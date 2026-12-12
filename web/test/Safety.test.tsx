@@ -204,6 +204,60 @@ describe("Safety page", () => {
     );
   });
 
+  it("a rack's row controls are one family: one filled button at most, the rest outlines, badges as pills", async () => {
+    const muted = trayProbe({ status: "maint", maintenance_until: "2099-01-01T00:00:00Z" });
+    const armed = trayProbe({
+      entity_id: "leak_tray_2",
+      label: "Tomato DWC (leak tray 2)",
+      target: { type: "system", id: "22222222-2222-4222-8222-222222222222", name: "Tomato DWC" },
+    });
+    const trippedMaster = masterNode({ state: "TRIPPED", sources: ["leak_tray_2"], bus: "tripped" });
+    const ov = makeOverview({
+      racks: [
+        {
+          ...makeOverview().racks[0]!,
+          state: "TRIPPED",
+          bus: "tripped",
+          nodes: [trippedMaster],
+          probes: [muted, armed],
+        },
+      ],
+      probes: [muted, armed, floorProbe()],
+    });
+    mockApi({
+      "GET /api/safety": ov,
+      "GET /api/settings": { timezone: "UTC", developer_mode: false },
+      "GET /api/auth/me": { ok: true },
+    });
+    renderAt(<Safety />, { path: "/safety", url: "/safety" });
+
+    const silence = await screen.findByRole("button", { name: strings.safety.silence });
+    const ack = screen.getByRole("button", { name: strings.safety.ackLatch });
+    const manage = screen.getByRole("button", { name: strings.safety.manageAction });
+    const maintenance = screen.getByRole("button", { name: strings.safety.maintenanceAction });
+    const card = silence.closest(".safety-rack-card")!;
+    // Every row button is the one compact size; only Silence is filled.
+    for (const b of [silence, ack, manage, maintenance]) expect(b).toHaveClass("safety-btn-sm");
+    expect(card.querySelectorAll(".safety-row .safety-btn-danger-solid")).toHaveLength(1);
+    expect(silence).toHaveClass("safety-btn-danger-solid");
+    for (const b of [ack, manage, maintenance]) expect(b).toHaveClass("button-outline");
+    // The outlines differ in colour only: danger for the latch, warn while maintenance runs, plain otherwise.
+    expect(ack).toHaveClass("safety-btn-danger-out");
+    expect(manage).toHaveClass("safety-btn-warn-out");
+    expect(manage).not.toHaveClass("safety-btn-warn");
+    expect(maintenance).not.toHaveClass("safety-btn-warn-out");
+    // Each row's buttons are one group, which takes its own line on a narrow phone: Silence and Acknowledge together.
+    expect(silence.closest(".safety-row-btns")).not.toBeNull();
+    expect(ack.closest(".safety-row-btns")).toBe(silence.closest(".safety-row-btns"));
+    for (const b of [manage, maintenance]) expect(b.parentElement).toHaveClass("safety-row-btns");
+    // The bus state is a badge, never a button.
+    const pill = screen.getByText(strings.safety.busPill.tripped);
+    expect(pill).toHaveClass("badge");
+    expect(pill.closest("button")).toBeNull();
+    // The countdown holds on to its word.
+    expect(strings.safety.probeMuted("29:50")).toBe("Muted\u00A029:50");
+  });
+
   it("shows bus disagreement alert notice on rack card", async () => {
     const ov = makeOverview({
       summary: { ...makeOverview().summary, badge: "danger", emergency: true, bus_disagreements: 1 },

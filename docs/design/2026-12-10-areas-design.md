@@ -241,7 +241,7 @@ What shipped, phone and PC (the style guide, [08](../spec/08-ui-style-guide.md),
 ### Room page
 - **No areas:** unchanged (racks, Free-standing, Vessels; Money and Equipment on the right on PC; same order on
   phone). The header changes only in that one **+ Add** menu replaces "Add rack" and the "+ Add system" buttons on
-  headings. There is no `⋯` menu on such a room, so it can't be renamed from there.
+  headings. Its `⋯` menu holds just **Edit room**, so any room can be renamed.
 - **With areas:** the left column is one section per area in `sort` order: `.section-h` with the kind icon, the
   name, a muted count and an "Edit" link-button, then one list card of its systems and vessels (a system row's
   sub-line adds its rack). **Not in an area** comes last, only when it has items. Racks are a plain **Racks** list
@@ -249,7 +249,7 @@ What shipped, phone and PC (the style guide, [08](../spec/08-ui-style-guide.md),
   Phone: the groups first, then `About this room` with Equipment, Money and Racks as three folded cards.
 - **No filter chips and no `?area=`.** Each area section has `id="area-<id>"`; a link to
   `/places/<room>#area-<id>` scrolls to it (the Activity page links area entries that way).
-- **Header:** `⋯` (Move things to an area, Edit room; only on a room with areas) and one **+ Add** menu (Area,
+- **Header:** `⋯` on every room (Move things to an area, only on a room with areas; Edit room) and one **+ Add** menu (Area,
   System, Vessel, Rack, Equipment). Both menus are action lists in a sheet: a bottom sheet on phone, a centred dialog
   on PC. No anchored dropdown.
 - **Select mode** (`⋯ › Move things to an area`): system and vessel rows get checkboxes and lose the chevron;
