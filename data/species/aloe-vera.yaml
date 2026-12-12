@@ -1,0 +1,17 @@
+# Starting points from common care advice. Edit in the app to make them yours.
+id: aloe-vera
+names:
+  common: Aloe vera
+  latin: Aloe vera
+kind: soil
+icon: cactus
+harvest: false
+stages: [growing, dormant]
+profiles:
+  default:
+    recovery_days: 21
+    water_every_days: [14, 21]
+    fertilize_every_days: 60
+    light: direct
+    notes: A succulent. Water well, then let the mix dry right through. A sunny windowsill suits it.
+  dormant: { water_every_days: [28, 42] }

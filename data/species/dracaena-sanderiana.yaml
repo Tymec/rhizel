@@ -1,0 +1,19 @@
+# Starting points from common care advice. Edit in the app to make them yours.
+id: dracaena-sanderiana
+names:
+  common: Lucky bamboo
+  latin: Dracaena sanderiana
+kind: both
+icon: foliage
+harvest: false
+stages: [rooting, growing]
+profiles:
+  default:
+    recovery_days: 21
+    water_every_days: [7, 10]
+    fertilize_every_days: 60
+    light: medium
+    # Feed very weakly. pH and EC apply to water only.
+    ph: [6.0, 7.5]
+    ec: [0.2, 1.0]
+    notes: "Usually grown in a vase: keep the roots covered and change the water every 1–2 weeks. Brown leaf tips often come from salts or fluoride in tap water; rain or filtered water helps."

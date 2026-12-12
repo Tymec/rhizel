@@ -1,0 +1,21 @@
+# Starting points from common care advice. Edit in the app to make them yours.
+id: epipremnum-aureum
+names:
+  common: Pothos
+  latin: Epipremnum aureum
+kind: both
+icon: foliage
+harvest: false
+stages: [rooting, growing, dormant]
+profiles:
+  default:
+    recovery_days: 21
+    water_every_days: [7, 10]
+    fertilize_every_days: 28
+    light: medium
+    humidity_pct: [40, 60]
+    # pH and EC apply to water / hydroculture only.
+    ph: [5.8, 6.5]
+    ec: [0.6, 1.2]
+    notes: Water when the top half of the soil is dry. Copes with less light but grows slower and less variegated. Cuttings root in water.
+  dormant: { water_every_days: [10, 14] }

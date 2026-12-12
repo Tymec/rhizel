@@ -1,0 +1,20 @@
+# Starting points from common care advice. Edit in the app to make them yours.
+id: dracaena-marginata
+names:
+  common: Dragon tree
+  latin: Dracaena marginata
+kind: both
+icon: foliage
+harvest: false
+stages: [growing, dormant]
+profiles:
+  default:
+    recovery_days: 28
+    water_every_days: [10, 14]
+    fertilize_every_days: 42
+    light: medium
+    # pH and EC apply to water / hydroculture only.
+    ph: [5.8, 6.5]
+    ec: [0.4, 0.8]
+    notes: Let the top half of the soil dry. Brown tips often mean hard water or too much feed.
+  dormant: { water_every_days: [14, 21] }

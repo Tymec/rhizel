@@ -1,0 +1,18 @@
+# Starting points from common care advice. Edit in the app to make them yours.
+id: goeppertia
+names:
+  common: Calathea
+  latin: Goeppertia
+kind: soil
+icon: foliage
+harvest: false
+stages: [growing, dormant]
+profiles:
+  default:
+    recovery_days: 28
+    water_every_days: [4, 7]
+    fertilize_every_days: 28
+    light: medium
+    humidity_pct: [50, 70]
+    notes: Keep the soil lightly moist, never soggy. Soft or filtered water and a humid spot avoid crispy edges. Sold as Calathea.
+  dormant: { water_every_days: [7, 10] }

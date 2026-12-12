@@ -1,0 +1,18 @@
+# Starting points from common care advice. Edit in the app to make them yours.
+id: maranta-leuconeura
+names:
+  common: Prayer plant
+  latin: Maranta leuconeura
+kind: soil
+icon: foliage
+harvest: false
+stages: [growing, dormant]
+profiles:
+  default:
+    recovery_days: 21
+    water_every_days: [4, 7]
+    fertilize_every_days: 28
+    light: medium
+    humidity_pct: [50, 70]
+    notes: Keep the soil lightly moist, never soggy. Soft or filtered water avoids brown edges. The leaves fold up at night.
+  dormant: { water_every_days: [7, 10] }

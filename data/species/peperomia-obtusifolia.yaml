@@ -1,0 +1,17 @@
+# Starting points from common care advice. Edit in the app to make them yours.
+id: peperomia-obtusifolia
+names:
+  common: Baby rubber plant
+  latin: Peperomia obtusifolia
+kind: soil
+icon: foliage
+harvest: false
+stages: [rooting, growing, dormant]
+profiles:
+  default:
+    recovery_days: 21
+    water_every_days: [10, 14]
+    fertilize_every_days: 42
+    light: medium
+    notes: The thick leaves hold water; let the soil dry most of the way. Leaf and stem cuttings root easily.
+  dormant: { water_every_days: [14, 21] }

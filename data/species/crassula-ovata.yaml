@@ -1,0 +1,17 @@
+# Starting points from common care advice. Edit in the app to make them yours.
+id: crassula-ovata
+names:
+  common: Jade plant
+  latin: Crassula ovata
+kind: soil
+icon: cactus
+harvest: false
+stages: [rooting, growing, dormant]
+profiles:
+  default:
+    recovery_days: 21
+    water_every_days: [14, 21]
+    fertilize_every_days: 60
+    light: direct
+    notes: A succulent. Water when the soil is dry right through. A leaf or a cut stem roots in dry mix.
+  dormant: { water_every_days: [21, 35] }
