@@ -8,5 +8,7 @@ icon: berry
 seed_life_years: 3
 stages: [germinating, rooting, seedling, vegetative, flowering, fruiting]
 profiles:
-  default: { recovery_days: 14, ph: [5.5, 6.2], ec: [0.8, 1.4], water_c: [16, 21] }
-  seedling: { ph: [5.8, 6.2], ec: [0.4, 0.8], water_c: [20, 24] }
+  default: { recovery_days: 14, ph: [5.5, 6.2], ec: [0.8, 1.4], water_c: [16, 21], lux: [15000, 30000], dli: [12, 20] }
+  germinating: { lux: [2000, 10000], dli: [2, 6] }
+  rooting: { lux: [2000, 10000], dli: [2, 6] }
+  seedling: { lux: [15000, 25000], dli: [12, 18], ph: [5.8, 6.2], ec: [0.4, 0.8], water_c: [20, 24] }

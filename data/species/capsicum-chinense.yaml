@@ -8,8 +8,10 @@ icon: pepper
 seed_life_years: 3
 stages: [germinating, rooting, seedling, vegetative, flowering, fruiting]
 profiles:
-  default: { recovery_days: 10 }
-  seedling: { ph: [5.8, 6.2], ec: [0.4, 0.8], water_c: [20, 24] }
+  default: { recovery_days: 10, lux: [20000, 35000], dli: [20, 30] }
+  germinating: { lux: [2000, 10000], dli: [2, 6] }
+  rooting: { lux: [2000, 10000], dli: [2, 6] }
+  seedling: { lux: [15000, 25000], dli: [12, 18], ph: [5.8, 6.2], ec: [0.4, 0.8], water_c: [20, 24] }
   vegetative: { ph: [5.8, 6.3], ec: [1.2, 1.8], water_c: [18, 23] }
   flowering: &bloom { ph: [5.8, 6.3], ec: [1.8, 2.5], water_c: [18, 23] }
   fruiting: *bloom

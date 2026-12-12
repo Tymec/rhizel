@@ -95,7 +95,7 @@ describe("a plant's light", () => {
       range_from: "override",
       verdict: "high",
     });
-    const m = await plant({ type: "vessel", id: v.id }, { species_id: "monstera-deliciosa", stage: "vegetative" });
+    const m = await plant({ type: "vessel", id: v.id }, { species_id: "ficus-elastica", stage: "growing" });
     await lux("plant", m.id, 12000);
     expect((await light("plant", m.id)).light).toMatchObject({
       range: [10000, 20000],

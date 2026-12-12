@@ -13,6 +13,7 @@ profiles:
     water_every_days: [7, 10]
     fertilize_every_days: 28
     light: bright_indirect
+    lux: [5000, 15000]
     humidity_pct: [50, 60]
     # pH and EC apply to water / hydroculture only.
     ph: [5.8, 6.5]
