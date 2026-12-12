@@ -18,7 +18,7 @@ export function registerSafetyTools(server: McpServer, { db, config }: McpDeps):
     {
       title: "Get water safety status",
       description:
-        "Rack-wide water safety overview: Urgent push channel readiness (WS-ALR-05), rack safety states (ARMED/TRIPPED/SAFE_HOLD/MAINT/TEST/BUS_LOST), wired bus status and any bus disagreement (WS-BUS-03), active maintenance timers, probes due for monthly testing (>35 days, WS-VER-02), commissioning checklist gaps (WS-VER-01/01b), and recent safety events. Read-only — ack, silence, maintenance and monthly test controls stay in the app.",
+        "Rack-wide water safety overview: Urgent push channel readiness (WS-ALR-05), rack safety states (ARMED/TRIPPED/SAFE_HOLD/MAINT/TEST/BUS_LOST), wired bus status and any bus disagreement (WS-BUS-03), active maintenance timers, probes due for monthly testing (>35 days, WS-VER-02), commissioning checklist gaps (WS-VER-01/01b), and recent safety events (summary.in_use / water_nodes: whether Safety has anything to watch). Read-only — ack, silence, maintenance and monthly test controls stay in the app.",
       inputSchema: {},
       annotations: READ,
     },

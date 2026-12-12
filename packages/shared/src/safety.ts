@@ -213,6 +213,10 @@ export type SafetyEmergencyNode = {
 export type SafetyOverview = {
   push_ready: boolean;
   summary: {
+    /** Any sensor node, or a system that holds water. Only decides where the Safety link sits in the app. */
+    in_use: boolean;
+    /** A node with a pump, water mover or leak sensor. Safety stays in the header while this is true. */
+    water_nodes: boolean;
     badge: SafetyBadgeLevel;
     worst_state: SafetyState | "OFFLINE" | "UNMONITORED";
     emergency: boolean;

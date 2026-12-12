@@ -87,6 +87,8 @@ function makeOverview(o: Partial<SafetyOverview> = {}): SafetyOverview {
   return {
     push_ready: true,
     summary: {
+      in_use: true,
+      water_nodes: true,
       badge: "ok",
       worst_state: "ARMED",
       emergency: false,
