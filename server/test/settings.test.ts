@@ -1,7 +1,7 @@
 import { todayIn } from "@rhizel/shared";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { setting } from "../src/db/schema.js";
+import { accessKey, activity, node, setting } from "../src/db/schema.js";
 import { makeTestApp, type TestApp } from "./helpers.js";
 
 let t: TestApp;
@@ -66,5 +66,61 @@ describe("settings", () => {
     });
     expect((await api("PATCH", "/api/settings", { digest_time: "25:00" })).statusCode).toBe(400);
     await api("PATCH", "/api/settings", { digest_time: "08:00", quiet_hours: { from: "22:00", to: "07:00" } });
+  });
+
+  describe("extras", () => {
+    const extras = async () => (await api("GET", "/api/settings")).json().extras;
+
+    it("a change keeps the other switches", async () => {
+      await api("PATCH", "/api/settings", { extras: { costs: false, supplies: false } });
+      const before = await extras();
+      const res = await api("PATCH", "/api/settings", { extras: { costs: true } });
+      expect(res.statusCode).toBe(200);
+      expect(res.json().extras).toEqual({ ...before, costs: true });
+      expect(await extras()).toEqual({ ...before, costs: true });
+    });
+
+    it("Sensor nodes stay on while a node exists", async () => {
+      await api("PATCH", "/api/settings", { extras: { nodes: true } });
+      await t.db.insert(node).values({ id: "rz-unit-extras1", role: "unit" });
+      const res = await api("PATCH", "/api/settings", { extras: { nodes: false } });
+      expect(res.statusCode).toBe(409);
+      expect(res.json().error.message).toContain("Sensor nodes stays on");
+      expect((await extras()).nodes).toBe(true);
+      await t.db.update(node).set({ status: "removed" }).where(eq(node.id, "rz-unit-extras1"));
+      expect((await api("PATCH", "/api/settings", { extras: { nodes: false } })).statusCode).toBe(200);
+      expect((await extras()).nodes).toBe(false);
+    });
+
+    it("shows nodes as on when one exists even if stored off", async () => {
+      await api("PATCH", "/api/settings", { extras: { nodes: false } });
+      await t.db.insert(node).values({ id: "rz-unit-extras2", role: "unit" });
+      expect((await extras()).nodes).toBe(true);
+      await t.db.delete(node).where(eq(node.id, "rz-unit-extras2"));
+      expect((await extras()).nodes).toBe(false);
+    });
+
+    it("Assistants stay on while a key works", async () => {
+      await api("PATCH", "/api/settings", { extras: { assistants: true } });
+      const [k] = await t.db
+        .insert(accessKey)
+        .values({ name: "extras-key", prefix: "rz_x", hash: "extras-hash", scopes: ["read"] })
+        .returning();
+      const res = await api("PATCH", "/api/settings", { extras: { assistants: false } });
+      expect(res.statusCode).toBe(409);
+      expect(res.json().error.message).toContain("Assistants stays on");
+      expect((await extras()).assistants).toBe(true);
+      await t.db.update(accessKey).set({ revokedAt: new Date() }).where(eq(accessKey.id, k!.id));
+      expect((await api("PATCH", "/api/settings", { extras: { assistants: false } })).statusCode).toBe(200);
+      expect((await extras()).assistants).toBe(false);
+    });
+
+    it("the Activity entry names the switch", async () => {
+      await api("PATCH", "/api/settings", { extras: { supplies: false } });
+      await api("PATCH", "/api/settings", { extras: { supplies: true } });
+      const rows = await t.db.select().from(activity).where(eq(activity.action, "settings.update"));
+      const last = rows.at(-1)!;
+      expect(JSON.stringify(last.data)).toContain("extras.supplies");
+    });
   });
 });

@@ -21,6 +21,17 @@ export function isValidTimeZone(tz: string): boolean {
   }
 }
 
+/** Parts of the app that can be switched off (Settings, Extras). Hiding never deletes data. */
+export const EXTRAS = ["costs", "supplies", "nodes", "assistants"] as const;
+export type Extra = (typeof EXTRAS)[number];
+export const ExtrasSchema = z.object({
+  costs: z.boolean(),
+  supplies: z.boolean(),
+  nodes: z.boolean(),
+  assistants: z.boolean(),
+});
+export type Extras = z.infer<typeof ExtrasSchema>;
+
 export const SettingsSchema = z.object({
   timezone: z.string().refine(isValidTimeZone, { message: "Unknown timezone" }),
   /** Daily digest time; null = off. */
@@ -49,6 +60,8 @@ export const SettingsSchema = z.object({
   status_light_colors: StatusLightColorsSchema,
   /** Default TDS factor (EC mS/cm -> ppm) sent to unit nodes (M5b). */
   tds_factor: z.number().min(TDS_FACTOR_MIN).max(TDS_FACTOR_MAX),
+  /** Which optional parts of the app show. New installs start with all off (the data migration writes the row). */
+  extras: ExtrasSchema,
 });
 export type Settings = z.infer<typeof SettingsSchema>;
 /**
@@ -56,10 +69,14 @@ export type Settings = z.infer<typeof SettingsSchema>;
  * lenient so a code saved before the list existed keeps working.
  */
 export const SettingsPatchSchema = SettingsSchema.partial().extend({
+  /** A partial change: one switch is one PATCH, the others keep their value. */
+  extras: ExtrasSchema.partial().optional(),
   currency: SettingsSchema.shape.currency
     .refine((c) => c === null || isCurrency(c), "Pick a currency from the list")
     .optional(),
 });
+
+export type SettingsPatch = z.infer<typeof SettingsPatchSchema>;
 
 export const SETTINGS_DEFAULTS: Omit<Settings, "timezone"> = {
   digest_time: "08:00",
@@ -79,4 +96,6 @@ export const SETTINGS_DEFAULTS: Omit<Settings, "timezone"> = {
     critical: "#ef4444",
   },
   tds_factor: TDS_FACTOR_DEFAULT,
+  // A missing row shows everything: never hide data by accident. The data migration writes the real values.
+  extras: { costs: true, supplies: true, nodes: true, assistants: true },
 };

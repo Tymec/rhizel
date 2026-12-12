@@ -12,7 +12,7 @@ export function backupFileName(at: Date, timeZone: string): string {
 }
 
 /** Settings a backup carries: the grower's preferences only. Instance state and secrets stay out. */
-export const BACKUP_SETTING_KEYS = Object.keys(SettingsSchema.shape) as (keyof z.infer<typeof SettingsSchema>)[];
+export const BACKUP_SETTING_KEYS: string[] = [...Object.keys(SettingsSchema.shape), "welcome_done"];
 
 /** `rhizel-backup.json`, the first entry of every backup. */
 export const BackupManifestSchema = z.object({
