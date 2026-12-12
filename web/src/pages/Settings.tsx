@@ -1,4 +1,6 @@
-import { createContext, type ReactNode, useContext } from "react";
+import { type BackupStatus, EXTRAS } from "@rhizel/shared";
+import { useQueryClient } from "@tanstack/react-query";
+import { createContext, Fragment, type ReactNode, useContext } from "react";
 import { Link } from "react-router";
 import { useAbout } from "../api/aboutQueries";
 import { useSettings } from "../api/careQueries";
@@ -7,14 +9,16 @@ import { Icon, type IconName } from "../components/icons";
 import { PageTitle, TopBar } from "../components/kit";
 import { LogoutButton } from "../components/LogoutButton";
 import { toggleNavCollapsed, useNavCollapsed } from "../components/sideNavState";
+import { shown, useExtras } from "../extras";
 import { FeedbackPage } from "../feedback/FeedbackList";
 import { strings } from "../strings";
 import { useWide } from "../useWide";
 import { SpeciesList } from "./Species";
-import { buildVersion, Changelog, newerRelease, VersionDot } from "./settings/About";
+import { AboutGroup, buildVersion, Changelog, newerRelease, VersionDot } from "./settings/About";
 import { Assistants } from "./settings/Assistants";
 import { Data } from "./settings/Data";
 import { Developer } from "./settings/Developer";
+import { EXTRA_PAGES, ExtraOffNotice, Extras, ExtrasCard, extraOfSection } from "./settings/Extras";
 import { General } from "./settings/General";
 import { Money } from "./settings/Money";
 import { Nodes } from "./settings/Nodes";
@@ -28,28 +32,31 @@ export type SettingsSection =
   | "nodes"
   | "data"
   | "developer"
-  | "money";
+  | "money"
+  | "extras"
+  | "about";
 
+/** The lists' order. Money, Nodes and Assistants are pages of their extras, listed under Extras instead. */
 const SECTIONS: { key: SettingsSection; icon: IconName }[] = [
   { key: "general", icon: "settings" },
   { key: "notifications", icon: "bell" },
   { key: "species", icon: "plants" },
-  { key: "assistants", icon: "key" },
-  { key: "nodes", icon: "node" },
   { key: "data", icon: "download" },
-  { key: "money", icon: "costs" },
-  // Only while developer mode is on (General). Stays last.
+  { key: "extras", icon: "more" },
+  { key: "about", icon: "info" },
+  // Only while developer mode is on (Look and time). Stays last.
   { key: "developer", icon: "code" },
 ];
+const ALL_KEYS: SettingsSection[] = [...SECTIONS.map((s) => s.key), "money", "nodes", "assistants"];
 
 /** True when Shell is already rendering the Linear-style SettingsSideNav in the main sidebar slot. */
 export const SettingsNavInShell = createContext(false);
 
 /** Derive the active Settings section from a `/settings…` pathname. */
 export function settingsSectionFor(pathname: string): SettingsSection {
-  if (pathname === "/settings/changelog") return "general";
+  if (pathname === "/settings/changelog") return "about";
   const seg = pathname.split("/")[2];
-  return SECTIONS.find((s) => s.key === seg)?.key ?? "general";
+  return ALL_KEYS.find((k) => k === seg) ?? "general";
 }
 
 /**
@@ -59,10 +66,13 @@ export function settingsSectionFor(pathname: string): SettingsSection {
 export function SettingsSideNav({ current }: { current: SettingsSection }) {
   const devMode = useSettings().data?.developer_mode ?? false;
   const about = useAbout().data;
+  const extras = useExtras();
   const collapsed = useNavCollapsed();
   const toggleLabel = collapsed ? strings.navActions.expand : strings.navActions.collapse;
   const versionText = about ? (buildVersion(about) ? `v${buildVersion(about)}` : strings.about.devShort) : "";
   const visible = SECTIONS.filter((x) => x.key !== "developer" || devMode || current === "developer");
+  // Their own settings pages, one click away under Extras while the extra is on.
+  const subItems = EXTRAS.filter((e) => shown(extras, e) && EXTRA_PAGES[e]);
   return (
     <aside className={collapsed ? "side-nav settings-sidebar side-nav-collapsed" : "side-nav settings-sidebar"}>
       <div className="settings-side-head">
@@ -84,23 +94,35 @@ export function SettingsSideNav({ current }: { current: SettingsSection }) {
       <div className="settings-sidebar-heading">{strings.pages.settings}</div>
       <nav aria-label={strings.pages.settings} className="settings-sidebar-nav">
         {visible.map(({ key, icon }) => (
-          <Link
-            key={key}
-            to={`/settings/${key}`}
-            className="side-nav-item"
-            aria-current={current === key ? "page" : undefined}
-            title={collapsed ? strings.settings.sections[key] : undefined}
-          >
-            <Icon name={icon} size={19} />
-            <span className="side-nav-label">{strings.settings.sections[key]}</span>
-          </Link>
+          <Fragment key={key}>
+            <Link
+              to={`/settings/${key}`}
+              className="side-nav-item"
+              aria-current={current === key ? "page" : undefined}
+              title={collapsed ? strings.settings.sections[key] : undefined}
+            >
+              <Icon name={icon} size={19} />
+              <span className="side-nav-label">{strings.settings.sections[key]}</span>
+            </Link>
+            {key === "extras" &&
+              subItems.map((e) => (
+                <Link
+                  key={e}
+                  to={EXTRA_PAGES[e]?.to ?? "/settings/extras"}
+                  className="side-nav-item settings-sub-item"
+                  aria-current={current === EXTRA_PAGES[e]?.section ? "page" : undefined}
+                >
+                  <span className="side-nav-label">{strings.extras.rows[e].title}</span>
+                </Link>
+              ))}
+          </Fragment>
         ))}
       </nav>
       <div className="side-nav-footer">
         {about ? (
-          <Link to="/settings/changelog" className="side-nav-version" title={collapsed ? versionText : undefined}>
+          <Link to="/settings/about" className="side-nav-version" title={collapsed ? versionText : undefined}>
             {collapsed && <Icon name="info" size={16} className="side-nav-version-icon" />}
-            <span className="side-nav-label">{versionText}</span>
+            <span className="side-nav-label">{`${strings.about.title} · ${versionText}`}</span>
             {newerRelease(about) && <VersionDot />}
           </Link>
         ) : (
@@ -126,8 +148,8 @@ export function Settings({ section, page }: { section?: SettingsSection; page?: 
     page === "changelog" ? (
       <SectionPage
         title={strings.about.changelog}
-        backTo="/settings/general"
-        backLabel={strings.settings.sections.general}
+        backTo="/settings/about"
+        backLabel={strings.settings.sections.about}
         showHeadingOnWide
       >
         <Changelog />
@@ -149,7 +171,7 @@ export function Settings({ section, page }: { section?: SettingsSection; page?: 
   if (!section)
     return (
       <section className="page page-narrow stack">
-        <TopBar backTo="/" backLabel={strings.pages.today} />
+        <TopBar backTo="/more" backLabel={strings.more.title} />
         <PageTitle title={strings.pages.settings} />
         <SectionList />
       </section>
@@ -158,6 +180,7 @@ export function Settings({ section, page }: { section?: SettingsSection; page?: 
 }
 
 function Section({ name }: { name: SettingsSection }) {
+  const extras = useExtras();
   const body =
     name === "general" ? (
       <General />
@@ -173,10 +196,26 @@ function Section({ name }: { name: SettingsSection }) {
       <Developer />
     ) : name === "money" ? (
       <Money />
+    ) : name === "extras" ? (
+      <Extras />
+    ) : name === "about" ? (
+      <AboutGroup />
     ) : (
       <Data />
     );
-  return <SectionPage title={strings.settings.sections[name]}>{body}</SectionPage>;
+  // A bookmark to the settings of an extra that is off says so, with a way back on (the data is kept).
+  const extra = extraOfSection(name);
+  const hidden = extra !== null && !extras[extra];
+  const title = strings.settings.sections[name];
+  return (
+    <SectionPage
+      title={title}
+      backTo={extra ? "/settings/extras" : undefined}
+      backLabel={extra ? strings.settings.sections.extras : undefined}
+    >
+      {hidden && extra ? <ExtraOffNotice extra={extra} /> : body}
+    </SectionPage>
+  );
 }
 
 /** A section's page: on the phone a back link to Settings above the title; on wide screens a clean page heading. */
@@ -220,43 +259,62 @@ export function SectionPage({
 
 function SectionList({ current }: { current?: SettingsSection }) {
   const notify = useNotify();
-  const devMode = useSettings().data?.developer_mode ?? false;
+  const settings = useSettings();
+  const about = useAbout().data;
+  const qc = useQueryClient();
+  const devMode = settings.data?.developer_mode ?? false;
   const devices = notify.data?.push.devices.length ?? 0;
+  const last = qc.getQueryData<BackupStatus>(["backups"])?.last;
+  const lastText =
+    last?.ok &&
+    new Intl.DateTimeFormat("en-GB", {
+      day: "numeric",
+      month: "short",
+      hour: "2-digit",
+      minute: "2-digit",
+      timeZone: settings.data?.timezone ?? "UTC",
+    }).format(new Date(last.at));
   const hint = (key: SettingsSection) =>
-    key === "notifications" && devices ? strings.settings.pushOn(devices) : strings.settings.hints[key];
+    key === "notifications"
+      ? devices
+        ? strings.settings.pushOn(devices)
+        : strings.settings.hints.notifications
+      : key === "data" && lastText
+        ? strings.settings.lastBackup(lastText)
+        : key === "about"
+          ? about
+            ? strings.settings.aboutLine(buildVersion(about) ?? strings.about.devShort)
+            : strings.settings.hints.about
+          : strings.settings.hints[key];
   const visible = SECTIONS.filter((x) => x.key !== "developer" || devMode || current === "developer");
+  const row = ({ key, icon }: { key: SettingsSection; icon: IconName }) => (
+    <Link
+      key={key}
+      to={`/settings/${key}`}
+      className="kit-row settings-link"
+      aria-current={current === key ? "page" : undefined}
+    >
+      <span className="settings-link-icon">
+        <Icon name={icon} size={20} />
+      </span>
+      <span className="kit-row-main">
+        <span className="kit-row-title ellipsis">{strings.settings.sections[key]}</span>
+        <span className="kit-row-sub ellipsis">{hint(key)}</span>
+      </span>
+      {key === "about" && about && newerRelease(about) && <VersionDot />}
+      <Icon name="forward" size={18} />
+    </Link>
+  );
+  const before = visible.filter((x) => ["general", "notifications", "species", "data"].includes(x.key));
+  const after = visible.filter((x) => ["about", "developer"].includes(x.key));
   return (
     <div className="stack">
-      <nav aria-label={strings.gallery.title} className="kit-card">
-        <Link to="/gallery" className="kit-row settings-link">
-          <span className="settings-link-icon">
-            <Icon name="photo" size={20} />
-          </span>
-          <span className="kit-row-main">
-            <span className="kit-row-title ellipsis">{strings.gallery.title}</span>
-            <span className="kit-row-sub ellipsis">{strings.gallery.navSub}</span>
-          </span>
-          <Icon name="forward" size={18} />
-        </Link>
-      </nav>
       <nav aria-label={strings.pages.settings} className="kit-card">
-        {visible.map(({ key, icon }) => (
-          <Link
-            key={key}
-            to={`/settings/${key}`}
-            className="kit-row settings-link"
-            aria-current={current === key ? "page" : undefined}
-          >
-            <span className="settings-link-icon">
-              <Icon name={icon} size={20} />
-            </span>
-            <span className="kit-row-main">
-              <span className="kit-row-title ellipsis">{strings.settings.sections[key]}</span>
-              <span className="kit-row-sub ellipsis">{hint(key)}</span>
-            </span>
-            <Icon name="forward" size={18} />
-          </Link>
-        ))}
+        {before.map(row)}
+      </nav>
+      <ExtrasCard />
+      <nav aria-label={strings.settings.sections.about} className="kit-card">
+        {after.map(row)}
       </nav>
       <LogoutButton />
     </div>

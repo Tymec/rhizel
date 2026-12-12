@@ -4,7 +4,18 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Room } from "../src/pages/Room";
 import { strings } from "../src/strings";
-import { AREA_ID, AREA2_ID, area, equipment, ROOM, SYS_ID, system, VESSEL_ID, vessel } from "./fixtures";
+import {
+  AREA_ID,
+  AREA2_ID,
+  area,
+  equipment,
+  ROOM,
+  SYS_ID,
+  settingsFixture,
+  system,
+  VESSEL_ID,
+  vessel,
+} from "./fixtures";
 import { setWide } from "./media";
 import { httpError, mockApi, renderAt } from "./render";
 
@@ -385,6 +396,14 @@ describe("Room page folds on the phone", () => {
     const racks = fold(view, strings.roomPage.racks);
     expect(racks).toHaveTextContent("Shelf rack");
     expect(view.container.querySelectorAll(".room-fold .kit-card, .room-fold .card")).toHaveLength(0);
+  });
+
+  it("with Costs off there is no Money fold", async () => {
+    folded({ "GET /api/settings": settingsFixture({ currency: "USD", extras: { costs: false } }) });
+    const view = open();
+    await screen.findByRole("region", { name: "Grow shelf" });
+    await waitFor(() => expect(fold(view, strings.roomPage.racks)).toBeDefined());
+    expect(() => fold(view, strings.roomPage.money)).toThrow();
   });
 
   it("a room without areas has no folds", async () => {

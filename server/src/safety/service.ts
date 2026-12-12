@@ -503,9 +503,26 @@ export async function getSafetyOverview(db: Executor, config: Config, now = new 
         ? "warn"
         : "ok";
 
+  // Only decides where the Safety link sits in the app; never touches the badge or any interlock.
+  const waterNodes = nodeRows.some((n) =>
+    (entByNode.get(n.id) ?? []).some((e) => isRiskyEntity({ kind: e.kind, class: e.class ?? undefined })),
+  );
+  const inUse =
+    nodeRows.length > 0 ||
+    sysRows.some(
+      (s) =>
+        waterRisk(
+          s.type as SystemType,
+          (s.container as Container | null) ?? undefined,
+          s.waterRiskOverride as WaterRisk | null,
+        ) !== "none",
+    );
+
   return {
     push_ready: pushReady,
     summary: {
+      in_use: inUse,
+      water_nodes: waterNodes,
       badge,
       worst_state: worstOverallState(racksOut, unassignedNodes),
       emergency,

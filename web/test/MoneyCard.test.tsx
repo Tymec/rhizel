@@ -6,6 +6,7 @@ import { shortDay } from "../src/components/care/careWords";
 import { MoneyCard } from "../src/components/costs/MoneyCard";
 import { TimelineList } from "../src/components/Timeline";
 import { strings } from "../src/strings";
+import { settingsFixture } from "./fixtures";
 import { setWide } from "./media";
 import { mockApi, renderAt } from "./render";
 
@@ -201,6 +202,22 @@ describe("MoneyCard, plant", () => {
     );
     const card = await screen.findByRole("region", { name: M.moneySoFar });
     expect(card.querySelector("details.money-parts-fold")).toBeNull();
+  });
+});
+
+describe("MoneyCard with Costs off", () => {
+  it("draws nothing", async () => {
+    const calls = mockApi({
+      "GET /api/costs/scope": BASIL_MONEY,
+      "GET /api/settings": settingsFixture({ currency: "PLN", extras: { costs: false } }),
+    });
+    const view = renderAt(<MoneyCard variant="place" scope={{ type: "system", id: "s1" }} />, {
+      path: "/systems/:id",
+      url: "/systems/s1",
+    });
+    await waitFor(() => expect(calls.some((c) => c.path === "/api/settings")).toBe(true));
+    await new Promise((r) => setTimeout(r, 30));
+    expect(view.container.querySelector(".kit-card")).toBeNull();
   });
 });
 

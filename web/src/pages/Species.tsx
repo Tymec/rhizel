@@ -303,7 +303,7 @@ export function NewSpecies() {
           <Link
             to={back}
             replace
-            className="back-link"
+            className="top-bar-back"
             onClick={(e) => {
               if (!detour) return;
               e.preventDefault();

@@ -57,9 +57,8 @@ export const care = {
   today: {
     todo: "To do",
     comingUp: "Coming up",
-    byTime: "By time",
-    byTask: "By task",
-    groupBy: "Group by",
+    groupByTask: "Group by task",
+    groupByTime: "Group by time",
     allDone: "All done for today",
     nothingSoon: "Nothing in the next two days.",
     done: (what: string) => `Done: ${what}`,

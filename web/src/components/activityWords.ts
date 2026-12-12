@@ -119,7 +119,14 @@ const WHAT: Record<ActivityAction, (d: D) => string> = {
   "alert.close": (d) => `All clear: ${alertText(d)}`,
   "alert.ack": (d) => `Seen: ${alertText(d)}`,
   "batch.ungraduate": (d) => T.putBack(String((d.plant as { name?: string } | undefined)?.name ?? "")),
-  "settings.update": () => "Changed settings",
+  "settings.update": (d) => {
+    // Extras are logged as flat keys: "extras.costs": [false, true].
+    const c = (d.changes ?? {}) as Record<string, [unknown, unknown]>;
+    const keys = Object.keys(c).filter((k) => k.startsWith("extras."));
+    const only = keys.length === 1 && Object.keys(c).length === 1 ? keys[0] : null;
+    const name = only ? strings.extras.rows[only.slice(7) as keyof typeof strings.extras.rows]?.title : undefined;
+    return only && name ? `${name} ${c[only]?.[1] ? "enabled" : "disabled"}` : "Changed settings";
+  },
   "notify_target.create": () => "Added notification service",
   "notify_target.update": () => "Changed notification service",
   "notify_target.delete": () => "Removed notification service",

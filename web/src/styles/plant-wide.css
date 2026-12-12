@@ -109,24 +109,6 @@
   height: 100%;
   object-fit: cover;
 }
-.plant-pic-add {
-  position: absolute;
-  right: 12px;
-  bottom: 12px;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 36px;
-  padding: 0 12px;
-  border: 0;
-  border-radius: var(--r-pill);
-  background: color-mix(in srgb, var(--bg) 85%, transparent);
-  color: var(--text);
-  font: inherit;
-  font-size: var(--fs-sm);
-  font-weight: 700;
-  cursor: pointer;
-}
 .plant-hero-main {
   display: flex;
   flex-direction: column;

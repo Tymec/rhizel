@@ -2,7 +2,7 @@ import type { AlertView } from "@rhizel/shared";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it } from "vitest";
-import { BottomNav } from "../src/components/BottomNav";
+import { BottomNav, PhoneSafetyLink } from "../src/components/BottomNav";
 import { SideNav } from "../src/components/SideNav";
 import { AlertBanners } from "../src/components/sensors/AlertBanner";
 import { Alerts } from "../src/pages/Alerts";
@@ -161,5 +161,13 @@ describe("sinceText", () => {
     expect(sinceText(new Date(2026, 10, 27, 12, 0).toISOString(), now)).toBe("yesterday");
     expect(sinceText(new Date(2026, 10, 25, 12, 0).toISOString(), now)).toBe("3 d ago");
     expect(sinceText(new Date(2025, 10, 24, 12, 0).toISOString(), now)).toBe("24 Nov 2025");
+  });
+});
+
+describe("Safety while it has not answered", () => {
+  it("the phone shield shows until /api/safety answers (spec 06: unknown is not safe)", async () => {
+    mockApi({ "GET /api/auth/me": { authenticated: true }, "GET /api/safety": () => new Promise(() => {}) });
+    renderAt(<PhoneSafetyLink />, { path: "/", url: "/" });
+    expect(await screen.findByRole("link", { name: strings.safety.nav })).toBeInTheDocument();
   });
 });

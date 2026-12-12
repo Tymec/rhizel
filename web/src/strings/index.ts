@@ -20,6 +20,7 @@ import { propagation } from "./propagation";
 import { safety } from "./safety";
 import { sensors } from "./sensors";
 import { settings } from "./settings";
+import { extras, more, plantFocus, shortAdd, welcome } from "./start";
 import { wishes } from "./wishes";
 
 export const strings = {
@@ -44,4 +45,9 @@ export const strings = {
   ...sensors,
   ...safety,
   ...gallery,
+  welcome,
+  more,
+  extras,
+  shortAdd,
+  plantFocus,
 } as const;

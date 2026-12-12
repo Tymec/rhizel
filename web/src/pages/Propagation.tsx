@@ -10,16 +10,18 @@ import { useWishes } from "../api/wishQueries";
 import { ActionMenu } from "../components/ActionMenu";
 import { AreaKindIcon } from "../components/areas/AreaKindIcon";
 import { BatchSheet } from "../components/BatchParts";
-import { PhoneSafetyLink, PhoneSettingsLink } from "../components/BottomNav";
+import { PhoneSafetyLink } from "../components/BottomNav";
 import { kindLabel, useDaysSince, useToday } from "../components/care/careWords";
 import { Icon, type IconName } from "../components/icons";
 import { Badge, EmptyBox, Panel, Row, Segmented } from "../components/kit";
+import { MoreButton } from "../components/MoreButton";
 import { PacketSheet } from "../components/PacketParts";
 import { loadErrorText } from "../components/SaveForm";
 import { Sheet } from "../components/Sheet";
 import { Skeleton } from "../components/Skeleton";
 import { VesselSheet } from "../components/VesselSheet";
 import { WishForm } from "../components/WishForm";
+import { shown, useExtras } from "../extras";
 import { strings } from "../strings";
 import { useWide } from "../useWide";
 import { vesselGroups } from "./propagation/vesselGroups";
@@ -76,7 +78,9 @@ export function Propagation() {
   const [params, setParams] = useSearchParams();
   const tab = params.get("tab");
   const seeds = tab === "seeds";
-  const wishlist = tab === "wishlist";
+  const extras = useExtras();
+  const { supplies } = extras;
+  const wishlist = supplies && tab === "wishlist";
   // Only the wishlist tab says how many wishes there are.
   const wishes = useWishes({ include_got: true }, wishlist);
   const packets = usePackets();
@@ -112,7 +116,7 @@ export function Propagation() {
       options={[
         { value: "vessels", label: strings.packets.tabs.vessels },
         { value: "seeds", label: strings.packets.tabs.seeds },
-        { value: "wishlist", label: strings.wishes.tab },
+        ...(shown(extras, "supplies") ? [{ value: "wishlist", label: strings.wishes.tab }] : []),
       ]}
       onChange={(t) => setParams(t === "vessels" ? {} : { tab: t }, { replace: true })}
     />
@@ -168,7 +172,7 @@ export function Propagation() {
               <Icon name="plus" size={20} />
             </button>
             <PhoneSafetyLink />
-            <PhoneSettingsLink />
+            <MoreButton />
           </div>
         )}
       </header>

@@ -1,10 +1,10 @@
 import { WISH_MESSAGES } from "@rhizel/shared";
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Propagation } from "../src/pages/Propagation";
 import { strings } from "../src/strings";
-import { PACKET_ID, packet, ROOM, species, wish } from "./fixtures";
+import { PACKET_ID, packet, ROOM, settingsFixture, species, wish } from "./fixtures";
 import { setWide } from "./media";
 import { httpError, mockApi, renderAt } from "./render";
 
@@ -68,6 +68,16 @@ const fixToday = () => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date("2026-11-15T12:00:00Z"));
 };
+
+describe("Supplies extra off", () => {
+  it("Propagate has no Wishlist tab, and ?tab=wishlist falls back to Vessels", async () => {
+    setup(undefined, { "GET /api/settings": settingsFixture({ extras: { supplies: false } }) });
+    tab();
+    expect(await screen.findByRole("button", { name: strings.packets.tabs.seeds })).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole("button", { name: S.tab })).toBeNull());
+    expect(screen.queryByText("Little Miss Figgy")).toBeNull();
+  });
+});
 
 describe("Wishlist tab", () => {
   it("switches to the wishlist with Ready and Waiting in server order", async () => {

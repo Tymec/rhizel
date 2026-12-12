@@ -26,6 +26,7 @@ import { Gallery } from "./pages/Gallery";
 import { Graduate } from "./pages/Graduate";
 import { History } from "./pages/History";
 import { Login } from "./pages/Login";
+import { More } from "./pages/More";
 import { NewSystem } from "./pages/NewSystem";
 import { Node } from "./pages/Node";
 import { Packet } from "./pages/Packet";
@@ -57,6 +58,7 @@ const TAB_ROOTS = new Set([
   "/safety",
   "/alerts",
   "/gallery",
+  "/more",
 ]);
 const SETTINGS_TABS = new Set([
   "/settings/general",
@@ -66,6 +68,8 @@ const SETTINGS_TABS = new Set([
   "/settings/nodes",
   "/settings/data",
   "/settings/money",
+  "/settings/extras",
+  "/settings/about",
   "/settings/developer",
 ]);
 
@@ -220,7 +224,9 @@ export const router = createBrowserRouter([
       { path: "/nodes/:id", element: <Node /> },
       // The section was called Export before backups joined it (MI).
       { path: "/settings/export", element: <Navigate to="/settings/data" replace /> },
-      { path: "/settings/changelog", element: <Settings section="general" page="changelog" /> },
+      { path: "/settings/extras", element: <Settings section="extras" /> },
+      { path: "/settings/about", element: <Settings section="about" /> },
+      { path: "/settings/changelog", element: <Settings section="about" page="changelog" /> },
       { path: "/settings/species/new", element: <NewSpecies /> },
       { path: "/settings/species/:id", element: <SpeciesDetail /> },
       { path: "/settings/developer/feedback", element: <Settings section="developer" page="feedback" /> },
@@ -229,6 +235,7 @@ export const router = createBrowserRouter([
       { path: "/costs", element: <Costs /> },
       { path: "/settings/money", element: <Settings section="money" /> },
       { path: "/gallery", element: <Gallery /> },
+      { path: "/more", element: <More /> },
       { path: "*", element: <NotFound /> },
     ],
   },

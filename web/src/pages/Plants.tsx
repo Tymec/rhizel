@@ -4,10 +4,12 @@ import { useState } from "react";
 import { Link } from "react-router";
 import { useCareSummary } from "../api/careQueries";
 import { useLocations, usePlants, useSpeciesIcons, useSystems } from "../api/queries";
-import { PhoneSafetyLink, PhoneSettingsLink } from "../components/BottomNav";
+import { ActionMenu } from "../components/ActionMenu";
+import { PhoneSafetyLink } from "../components/BottomNav";
 import { shortDay, useDaysSince } from "../components/care/careWords";
 import { Icon } from "../components/icons";
 import { Badge, Card, EmptyBox, GroupHeader, Row } from "../components/kit";
+import { MoreButton } from "../components/MoreButton";
 import { PlantIcon } from "../components/PlantIcon";
 import { loadErrorText } from "../components/SaveForm";
 import { Skeleton } from "../components/Skeleton";
@@ -17,17 +19,27 @@ import { useWide } from "../useWide";
 import { AddPlantSheet } from "./AddPlant";
 import { ModifierBadges } from "./plant/modifiers";
 
-/** Where a plant sits, as a group key and a plain-words spot. */
-function whereOf(p: PlantView, systems: Map<string, SystemView>) {
+/**
+ * Where a plant sits, as a group key and a plain-words spot. A pot or jar with one place for one plant is not a
+ * group of its own: its plant is listed under the room, so ten houseplants are one list, not ten headings.
+ */
+function whereOf(p: PlantView, systems: Map<string, SystemView>, roomName: Map<string, string>) {
   const pl = p.placement;
-  if (!pl) return { key: "none", title: strings.plants.notPlaced, location: null, spot: "" };
+  const room = (pl && roomName.get(pl.location_id)) || "";
+  if (!pl) return { key: "none", title: strings.plants.notPlaced, sub: "", home: "", spot: "" };
   if (pl.type === "vessel")
-    return { key: `v:${pl.vessel_id}`, title: pl.vessel_name, location: pl.location_id, spot: "" };
+    return { key: `v:${pl.vessel_id}`, title: pl.vessel_name, sub: room, home: pl.vessel_name, spot: "" };
   const s = systems.get(pl.system_id);
+  if (s?.layout.type === "single" && room) {
+    // The pot's name goes at the end of the row, unless it only repeats the plant's ("Basil" in "Basil pot").
+    const own = pl.system_name.toLowerCase().startsWith(p.name.toLowerCase());
+    return { key: `r:${pl.location_id}`, title: room, sub: "", home: pl.system_name, spot: own ? "" : pl.system_name };
+  }
   return {
     key: `s:${pl.system_id}`,
     title: pl.system_name,
-    location: pl.location_id,
+    sub: room,
+    home: pl.system_name,
     spot: s ? siteLabel(s.layout, pl.site_key) : "",
   };
 }
@@ -43,27 +55,32 @@ export function Plants() {
   const [query, setQuery] = useState("");
   const [showEnded, setShowEnded] = useState(false);
   const [adding, setAdding] = useState(false);
+  const [addMenu, setAddMenu] = useState(false);
 
   const sysMap = new Map(systems.data?.map((s) => [s.id, s]));
   const roomName = new Map(locations.data?.map((l) => [l.id, l.name]));
-  const all = plants.data ?? [];
+  // The groups need the pots and the rooms too: waiting for them keeps the list from re-forming on first paint.
+  const ready = !!plants.data && !systems.isPending && !locations.isPending;
+  const all = ready ? (plants.data ?? []) : [];
   const alive = all.filter((p) => p.status === "alive");
   const ended = all.filter((p) => p.status !== "alive");
   const shown = showEnded ? all : alive;
   const q = normalize(query.trim());
   const matches = q
     ? shown.filter((p) =>
-        normalize([p.name, p.species.common, p.cultivar ?? "", whereOf(p, sysMap).title].join(" ")).includes(q),
+        normalize([p.name, p.species.common, p.cultivar ?? "", whereOf(p, sysMap, roomName).home].join(" ")).includes(
+          q,
+        ),
       )
     : shown;
 
   const groups = new Map<string, { title: string; sub: string; plants: PlantView[] }>();
   for (const p of matches) {
-    const w = whereOf(p, sysMap);
+    const w = whereOf(p, sysMap, roomName);
     const key = p.status === "alive" ? w.key : "ended";
     const g = groups.get(key) ?? {
       title: p.status === "alive" ? w.title : strings.plants.ended,
-      sub: p.status === "alive" && w.location ? (roomName.get(w.location) ?? "") : "",
+      sub: p.status === "alive" ? w.sub : "",
       plants: [],
     };
     g.plants.push(p);
@@ -80,7 +97,7 @@ export function Plants() {
       <header className="page-head tab-head">
         <div className="page-head-main">
           <h1>{strings.pages.plants}</h1>
-          {plants.data && (
+          {ready && (
             <p className={alive.length ? "muted" : "muted zero-line"}>{strings.plants.growing(alive.length)}</p>
           )}
         </div>
@@ -97,19 +114,17 @@ export function Plants() {
             </>
           ) : (
             <>
-              <Link to="/plants/import" className="pill-link">
-                {strings.plants.bulkAdd}
-              </Link>
               <button
                 type="button"
                 className="square-button"
-                aria-label={strings.plants.add}
-                onClick={() => setAdding(true)}
+                aria-label={strings.plants.addMenu}
+                aria-haspopup="dialog"
+                onClick={() => setAddMenu(true)}
               >
                 <Icon name="plus" size={20} />
               </button>
               <PhoneSafetyLink />
-              <PhoneSettingsLink />
+              <MoreButton />
             </>
           )}
         </div>
@@ -138,8 +153,8 @@ export function Plants() {
         </div>
       </div>
       {plants.error && <p className="form-error">{loadErrorText(plants.error)}</p>}
-      {!plants.data && !plants.error && <Skeleton kind="rows" rows={4} />}
-      {plants.data && all.length === 0 && (
+      {!ready && !plants.error && <Skeleton kind="rows" rows={4} />}
+      {ready && all.length === 0 && (
         <EmptyBox icon="plants" text={strings.plants.none} to="/plants/new" link={strings.plants.add} />
       )}
       {q && matches.length === 0 && <p className="muted">{strings.plants.noMatch(query.trim())}</p>}
@@ -179,7 +194,10 @@ export function Plants() {
                         : (p.tracking === "display"
                             ? [p.species.common]
                             : [
-                                p.species.common,
+                                // As on the plant's page: the kind is left out when the name already says it.
+                                ...(p.name.toLowerCase().includes(p.species.common.toLowerCase())
+                                  ? []
+                                  : [p.species.common]),
                                 strings.stages[p.stage.stage] ?? p.stage.stage,
                                 strings.plants.day(daysSince(p.acquired_at)),
                               ]
@@ -193,7 +211,7 @@ export function Plants() {
                         </>
                       ) : undefined
                     }
-                    side={p.status === "alive" ? whereOf(p, sysMap).spot || undefined : undefined}
+                    side={p.status === "alive" ? whereOf(p, sysMap, roomName).spot || undefined : undefined}
                   />
                 );
               })}
@@ -206,6 +224,20 @@ export function Plants() {
           {showEnded ? strings.plants.hideEnded : strings.plants.showEnded(ended.length)}
         </button>
       )}
+      <ActionMenu
+        open={addMenu}
+        title={strings.plants.addMenu}
+        onClose={() => setAddMenu(false)}
+        items={[
+          {
+            key: "one",
+            label: strings.plants.add,
+            icon: <Icon name="plants" size={20} />,
+            onSelect: () => setAdding(true),
+          },
+          { key: "many", label: strings.plants.addSeveral, icon: <Icon name="plus" size={20} />, to: "/plants/import" },
+        ]}
+      />
       <AddPlantSheet open={adding} onClose={() => setAdding(false)} />
     </section>
   );

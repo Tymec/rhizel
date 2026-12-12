@@ -11,11 +11,11 @@ const open = () => renderAt(<Settings section="nodes" />, { path: "/settings/nod
 const broker = { configured: true, host: "192.0.2.10", port: 1883 };
 
 describe("Settings › Nodes", () => {
-  it("is a section of Settings", () => {
+  it("is a section of Settings", async () => {
     mockApi({ "GET /api/notify": { push: { devices: [] } } });
     renderAt(<Settings />, { path: "/settings", url: "/settings" });
-    const nav = screen.getByRole("navigation", { name: strings.pages.settings });
-    expect(within(nav).getByRole("link", { name: /Nodes/ })).toHaveAttribute("href", "/settings/nodes");
+    // Under Extras while the extra is on (once the settings have answered).
+    expect(await screen.findByRole("link", { name: /Sensor nodes/ })).toHaveAttribute("href", "/settings/nodes");
   });
 
   it("lists waiting and attached nodes with their status, battery and a login warning", async () => {

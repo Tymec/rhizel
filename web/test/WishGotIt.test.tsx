@@ -174,14 +174,15 @@ describe("Add as plant", () => {
     const calls = setup(monstera, { "POST /api/plants": (b: unknown) => ({ ...plant(), ...(b as object) }) });
     renderAt(<AddPlant />, { path: "/plants/new", url: `/plants/new?wish=${W}` });
     expect(await screen.findByText(S.fromWish("Monstera"))).toBeInTheDocument();
-    expect(screen.getByLabelText(strings.plants.name)).toHaveValue("Monstera");
-    expect(screen.getByLabelText(strings.plants.species)).toHaveValue("monstera-deliciosa");
+    await screen.findByLabelText(strings.shortAdd.name);
+    expect(screen.getByLabelText(strings.shortAdd.name)).toHaveValue("Monstera");
+    expect(screen.getByRole("button", { name: strings.shortAdd.change }).parentElement).toHaveTextContent("Monstera");
     expect(screen.getByRole("button", { name: strings.plants.origins.cutting })).toHaveAttribute(
       "aria-pressed",
       "true",
     );
     expect(screen.getByText(S.savingMoves)).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: strings.actions.add }));
+    await userEvent.click(screen.getByRole("button", { name: strings.shortAdd.submit }));
     await waitFor(() =>
       expect(calls.find((c) => c.method === "POST" && c.path === "/api/plants")?.body).toMatchObject({
         name: "Monstera",
@@ -199,18 +200,19 @@ describe("Add as plant", () => {
     const calls = setup(figgy, { "POST /api/plants": (b: unknown) => ({ ...plant(), ...(b as object) }) });
     renderAt(<AddPlant />, { path: "/plants/new", url: `/plants/new?wish=${W}` });
     expect(await screen.findByText(S.youWrote("Dwarf fig"))).toBeInTheDocument();
-    expect(screen.getByLabelText(strings.plants.name)).toHaveValue("Little Miss Figgy");
+    expect(screen.getByLabelText(strings.shortAdd.name)).toHaveValue("Little Miss Figgy");
     expect(screen.getByLabelText(strings.plants.cultivar)).toHaveValue("Little Miss Figgy");
     expect(screen.getByLabelText(strings.plants.notes)).toHaveValue("Compact, fine in a pot.");
-    expect(screen.getByLabelText(strings.plants.species)).toHaveValue("");
+    expect(screen.getByRole("textbox", { name: /What is it/ })).toHaveValue("");
     expect(screen.getByRole("button", { name: strings.plants.origins.bought })).toHaveAttribute("aria-pressed", "true");
-    expect(screen.getByRole("button", { name: strings.actions.add })).toBeDisabled();
+    expect(screen.getByRole("button", { name: strings.shortAdd.submit })).toBeDisabled();
     const link = screen.getByRole("link", { name: S.addAsSpecies("Dwarf fig") });
     const href = new URL(link.getAttribute("href")!, "http://localhost");
     expect(href.searchParams.get("common")).toBe("Dwarf fig");
     expect(href.searchParams.get("back")).toBe(`/plants/new?wish=${W}`);
-    await userEvent.selectOptions(screen.getByLabelText(strings.plants.species), "capsicum-chinense");
-    await userEvent.click(screen.getByRole("button", { name: strings.actions.add }));
+    await userEvent.type(screen.getByRole("textbox", { name: /What is it/ }), "hab");
+    await userEvent.click(screen.getByRole("radio", { name: "Habanero" }));
+    await userEvent.click(screen.getByRole("button", { name: strings.shortAdd.submit }));
     await waitFor(() =>
       expect(calls.find((c) => c.method === "POST" && c.path === "/api/plants")?.body).toMatchObject({
         species_id: "capsicum-chinense",
@@ -224,16 +226,18 @@ describe("Add as plant", () => {
     setup(monstera, { "POST /api/plants": httpError(409, WISH_MESSAGES.alreadyGot) });
     renderAt(<AddPlant />, { path: "/plants/new", url: `/plants/new?wish=${W}` });
     await screen.findByText(S.fromWish("Monstera"));
-    await userEvent.click(screen.getByRole("button", { name: strings.actions.add }));
+    await screen.findByLabelText(strings.shortAdd.name);
+    await userEvent.click(screen.getByRole("button", { name: strings.shortAdd.submit }));
     expect(await screen.findByRole("alert")).toHaveTextContent(WISH_MESSAGES.alreadyGot);
-    expect(screen.getByLabelText(strings.plants.name)).toHaveValue("Monstera");
+    expect(screen.getByLabelText(strings.shortAdd.name)).toHaveValue("Monstera");
   });
 
   it("Add plant preselects ?species= after the detour", async () => {
     setup(figgy);
     renderAt(<AddPlant />, { path: "/plants/new", url: `/plants/new?wish=${W}&species=monstera-deliciosa` });
     await screen.findByText(S.fromWish("Little Miss Figgy"));
-    expect(screen.getByLabelText(strings.plants.species)).toHaveValue("monstera-deliciosa");
+    await screen.findByLabelText(strings.shortAdd.name);
+    expect(screen.getByRole("button", { name: strings.shortAdd.change }).parentElement).toHaveTextContent("Monstera");
     expect(screen.queryByText(S.youWrote("Dwarf fig"))).toBeNull();
   });
 });
@@ -309,7 +313,8 @@ describe("Wishes that name a species", () => {
     setup(wish({ id: W, species_text: "Monstera", form: "plant" }));
     renderAt(<AddPlant />, { path: "/plants/new", url: `/plants/new?wish=${W}` });
     await screen.findByText(S.fromWish("Monstera"));
-    expect(screen.getByLabelText(strings.plants.species)).toHaveValue("monstera-deliciosa");
+    await screen.findByLabelText(strings.shortAdd.name);
+    expect(screen.getByRole("button", { name: strings.shortAdd.change }).parentElement).toHaveTextContent("Monstera");
     expect(screen.queryByText(/You wrote/)).toBeNull();
   });
 });
@@ -404,14 +409,16 @@ describe("The new-species detour, end to end", () => {
     await screen.findByRole("button", { name: strings.actions.save });
     await act(() => router.navigate(-1));
     expect(router.state.location.pathname).toBe("/plants/new");
-    expect(await screen.findByLabelText(strings.plants.species)).toHaveValue("");
+    expect(await screen.findByRole("textbox", { name: /What is it/ })).toHaveValue("");
     expect(screen.getByText(S.youWrote("Dwarf fig"))).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole("link", { name: S.addAsSpecies("Dwarf fig") }));
     await userEvent.click(await screen.findByRole("button", { name: strings.actions.save }));
     await waitFor(() => expect(router.state.location.pathname).toBe("/plants/new"));
     expect(router.state.historyAction).toBe("POP");
-    expect(await screen.findByLabelText(strings.plants.species)).toHaveValue("dwarf-fig");
+    expect((await screen.findByRole("button", { name: strings.shortAdd.change })).parentElement).toHaveTextContent(
+      "Dwarf fig",
+    );
     expect(router.state.location.search).toBe(`?wish=${W}`);
     await act(() => router.navigate(-1));
     expect(router.state.location.pathname).toBe("/propagation");
@@ -424,20 +431,22 @@ describe("The new-species detour, end to end", () => {
     setup(figgy);
     startDetour({ key: "default", wishId: OTHER, form: "plant" });
     const one = renderAt(<AddPlant />, { path: "/plants/new", url: `/plants/new?wish=${W}` });
-    expect(await screen.findByLabelText(strings.plants.species)).toHaveValue("");
+    expect(await screen.findByRole("textbox", { name: /What is it/ })).toHaveValue("");
     one.unmount();
 
     startDetour({ key: "some-other-entry", wishId: W, form: "plant" });
     handSpecies("monstera-deliciosa");
     const two = renderAt(<AddPlant />, { path: "/plants/new", url: `/plants/new?wish=${W}` });
-    expect(await screen.findByLabelText(strings.plants.species)).toHaveValue("");
+    expect(await screen.findByRole("textbox", { name: /What is it/ })).toHaveValue("");
     two.unmount();
 
     // The control: the right wish on the right entry does pick it.
     startDetour({ key: "default", wishId: W, form: "plant" });
     handSpecies("monstera-deliciosa");
     renderAt(<AddPlant />, { path: "/plants/new", url: `/plants/new?wish=${W}` });
-    expect(await screen.findByLabelText(strings.plants.species)).toHaveValue("monstera-deliciosa");
+    expect((await screen.findByRole("button", { name: strings.shortAdd.change })).parentElement).toHaveTextContent(
+      "Monstera",
+    );
   });
 
   it("a stale packet record for another entry or a plant form doesn't open the packet sheet", async () => {
@@ -474,7 +483,9 @@ describe("The new-species detour, end to end", () => {
     const router = start("/propagation?tab=wishlist", `/plants/new?wish=${W}`);
     await userEvent.click(await screen.findByRole("link", { name: S.addAsSpecies("Dwarf fig") }));
     await userEvent.click(await screen.findByRole("button", { name: strings.actions.save }));
-    expect(await screen.findByLabelText(strings.plants.species)).toHaveValue("dwarf-fig");
+    expect((await screen.findByRole("button", { name: strings.shortAdd.change })).parentElement).toHaveTextContent(
+      "Dwarf fig",
+    );
     await act(() => router.navigate(-1));
     expect(router.state.location.pathname).toBe("/propagation");
     expect(router.state.location.search).toBe("?tab=wishlist");
@@ -486,7 +497,9 @@ describe("The new-species detour, end to end", () => {
     await userEvent.click(await screen.findByRole("link", { name: S.addAsSpecies("Dwarf fig") }));
     await userEvent.click(await screen.findByRole("button", { name: strings.actions.save }));
     await waitFor(() => expect(router.state.location.pathname).toBe("/plants/new"));
-    expect(await screen.findByLabelText(strings.plants.species)).toHaveValue("dwarf-fig");
+    expect((await screen.findByRole("button", { name: strings.shortAdd.change })).parentElement).toHaveTextContent(
+      "Dwarf fig",
+    );
     expect(screen.queryByText(/You wrote/)).toBeNull();
   });
 });
@@ -519,9 +532,10 @@ describe("Adding from a wish: edges", () => {
     const calls = setup(monstera, { "POST /api/plants": httpError(409, WISH_MESSAGES.alreadyGot) });
     renderAt(<AddPlant />, { path: "/plants/new", url: `/plants/new?wish=${W}` });
     await screen.findByText(S.fromWish("Monstera"));
+    await screen.findByLabelText(strings.shortAdd.name);
     const reads = () => calls.filter((c) => c.method === "GET" && c.path === `/api/wishes/${W}`).length;
     const before = reads();
-    await userEvent.click(screen.getByRole("button", { name: strings.actions.add }));
+    await userEvent.click(screen.getByRole("button", { name: strings.shortAdd.submit }));
     await screen.findByRole("alert");
     await waitFor(() => expect(reads()).toBeGreaterThan(before));
   });
@@ -555,14 +569,14 @@ describe("Adding from a wish: edges", () => {
       "href",
       `/plants/${PL}`,
     );
-    expect(screen.queryByRole("button", { name: strings.actions.add })).toBeNull();
+    expect(screen.queryByRole("button", { name: strings.shortAdd.submit })).toBeNull();
   });
 
   it("Add plant for a got wish whose plant is gone just says it's got", async () => {
     setup({ ...monstera, got_at: "2026-11-25T10:00:00Z" });
     renderAt(<AddPlant />, { path: "/plants/new", url: `/plants/new?wish=${W}` });
     expect(await screen.findByText(S.alreadyGot)).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: strings.actions.add })).toBeNull();
+    expect(screen.queryByRole("button", { name: strings.shortAdd.submit })).toBeNull();
   });
 
   it("Add plant shows the form from the cached wishlist when the wish can't be fetched", async () => {
@@ -571,7 +585,7 @@ describe("Adding from a wish: edges", () => {
     client.setQueryData(["wishes", "list", true], [monstera]);
     renderAt(<AddPlant />, { path: "/plants/new", url: `/plants/new?wish=${W}`, client });
     expect(await screen.findByText(S.fromWish("Monstera"))).toBeInTheDocument();
-    expect(await screen.findByLabelText(strings.plants.name)).toHaveValue("Monstera");
+    expect(await screen.findByLabelText(strings.shortAdd.name)).toHaveValue("Monstera");
     expect(screen.queryByText(strings.errors.internal)).toBeNull();
   });
 
@@ -591,14 +605,14 @@ describe("Adding from a wish: edges", () => {
     });
     const { container } = renderAt(<AddPlant />, { path: "/plants/new", url: `/plants/new?wish=${W}` });
     await waitFor(() => expect(container.querySelector(".skeleton")).not.toBeNull());
-    expect(await screen.findByLabelText(strings.plants.name)).toHaveValue("Monstera");
+    expect(await screen.findByLabelText(strings.shortAdd.name)).toHaveValue("Monstera");
     expect(container.querySelector(".skeleton")).toBeNull();
   });
 
   it("Add plant ignores a ?wish= that isn't an id", async () => {
     const calls = setup(monstera);
     renderAt(<AddPlant />, { path: "/plants/new", url: "/plants/new?wish=../plants/x" });
-    expect(await screen.findByLabelText(strings.plants.name)).toHaveValue("");
+    expect(await screen.findByLabelText(strings.shortAdd.name)).toHaveValue("");
     expect(calls.some((c) => c.path.startsWith("/api/wishes"))).toBe(false);
     expect(calls.some((c) => c.path.startsWith("/api/plants/"))).toBe(false);
   });

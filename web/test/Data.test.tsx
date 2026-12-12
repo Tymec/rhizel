@@ -196,7 +196,7 @@ describe("Today on a fresh Rhizel", () => {
     const { RestoreHint } = await import("../src/components/RestoreHint");
     mockApi({ "GET /api/backups": status({ empty: true }) });
     renderAt(<RestoreHint />, { path: "/", url: "/" });
-    expect(await screen.findByRole("link", { name: "Settings › Data" })).toHaveAttribute("href", "/settings/data");
+    expect(await screen.findByRole("link", { name: "Settings › Backups" })).toHaveAttribute("href", "/settings/data");
   });
   it("says nothing once there's data", async () => {
     const { RestoreHint } = await import("../src/components/RestoreHint");

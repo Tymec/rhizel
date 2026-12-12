@@ -51,7 +51,7 @@ const careKeys = {
  * dose prefill (it follows the last log), and the shelf and uses (a log can carry what was used).
  */
 export function invalidateCare(qc: QueryClient, { tasks = true } = {}) {
-  for (const k of ["care", ...(tasks ? ["tasks"] : []), "plants", "systems", "vessels", "dose"])
+  for (const k of ["care", ...(tasks ? ["tasks"] : []), "plants", "systems", "vessels", "dose", "welcome"])
     void qc.invalidateQueries({ queryKey: [k] });
   invalidateUses(qc);
 }
@@ -107,10 +107,12 @@ export const useTasks = (days = 2, enabled = true) =>
   useQuery({ queryKey: careKeys.tasks(days), queryFn: () => apiFetch<TaskView[]>(`/api/tasks?days=${days}`), enabled });
 export const useSettings = () =>
   useQuery({ queryKey: ["settings"], queryFn: () => apiFetch<Settings>("/api/settings") });
+/** A settings change: any settings, and any of the extras. */
+export type SettingsChange = Partial<Omit<Settings, "extras">> & { extras?: Partial<Settings["extras"]> };
 export const usePatchSettings = () => {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (patch: Partial<Settings>) => apiFetch<Settings>("/api/settings", { method: "PATCH", json: patch }),
+    mutationFn: (patch: SettingsChange) => apiFetch<Settings>("/api/settings", { method: "PATCH", json: patch }),
     onSettled: () => {
       void qc.invalidateQueries({ queryKey: ["settings"] });
       invalidateCare(qc);

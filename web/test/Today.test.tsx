@@ -6,7 +6,7 @@ import { BottomNav } from "../src/components/BottomNav";
 import { QuickLog } from "../src/components/care/QuickLog";
 import { Today } from "../src/pages/Today";
 import { strings } from "../src/strings";
-import { ROOM, SYS_ID, species, system } from "./fixtures";
+import { alertFixture, ROOM, SYS_ID, safetyFixture, settingsFixture, species, system } from "./fixtures";
 import { httpError, mockApi, renderAt } from "./render";
 
 afterEach(() => {
@@ -67,14 +67,40 @@ function setup(extra: Record<string, unknown> = {}, tasks: unknown[] = TASKS) {
 }
 
 describe("Today", () => {
-  it("shows the Spent this month card", async () => {
+  it("never shows a Spent this month card (it lives on Costs)", async () => {
     setup();
-    expect(await screen.findByRole("link", { name: /Spent this month/ })).toHaveAttribute("href", "/costs");
+    await screen.findByText(/Top up/);
+    expect(screen.queryByText(/Spent this month/)).toBeNull();
   });
 
-  it("on the phone the header opens Activity", async () => {
-    setup();
-    expect(await screen.findByRole("link", { name: strings.activity.button })).toHaveAttribute("href", "/activity");
+  it("on the phone the header is one More button: no bell, no Activity pill", async () => {
+    setup({ "GET /api/safety": safetyFixture(), "GET /api/alerts": [] });
+    expect(await screen.findByRole("link", { name: strings.more.button })).toHaveAttribute("href", "/more");
+    expect(screen.queryByRole("link", { name: strings.activity.button })).toBeNull();
+    expect(screen.queryByRole("link", { name: /^Alerts/ })).toBeNull();
+    expect(screen.queryByRole("link", { name: /Settings/ })).toBeNull();
+  });
+
+  it("the More button carries the number of alerts that need a look", async () => {
+    setup({
+      "GET /api/safety": safetyFixture({ in_use: true }),
+      "GET /api/alerts": [alertFixture()],
+    });
+    expect(await screen.findByRole("link", { name: strings.more.buttonLabel(1) })).toHaveTextContent("1");
+  });
+
+  it("the shield shows only while Safety is pinned", async () => {
+    setup({ "GET /api/safety": safetyFixture({ in_use: true, badge: "ok" }), "GET /api/alerts": [] });
+    await screen.findByRole("link", { name: strings.more.button });
+    expect(screen.queryByRole("link", { name: strings.safety.nav })).toBeNull();
+  });
+
+  it("the shield stays beside More while a node moves water", async () => {
+    setup({
+      "GET /api/safety": safetyFixture({ in_use: true, water_nodes: true, badge: "ok" }),
+      "GET /api/alerts": [],
+    });
+    expect(await screen.findByRole("link", { name: strings.safety.nav })).toHaveAttribute("href", "/safety");
   });
 
   it("today lists to do and coming up", async () => {
@@ -114,7 +140,6 @@ describe("Today", () => {
       },
       [current],
     );
-    await user.click(await screen.findByRole("button", { name: strings.today.byTask }));
     await user.click(await screen.findByRole("button", { name: "Done: Top up · DWC tote A" }));
     await waitFor(() => expect(screen.getByRole("button", { name: "Done: Top up · DWC tote A" })).toBeDisabled());
     const doneRow = screen.getByRole("button", { name: "Done: Top up · DWC tote A" }).closest(".task-row");
@@ -201,10 +226,27 @@ describe("Today", () => {
     await waitFor(() => expect(calls.some((c) => c.path === "/api/tasks/rule:a/skip")).toBe(true));
   });
 
+  const many = (n: number) =>
+    Array.from({ length: n }, (_, i) => task(`rule:m${i}`, "top_up", addDays(today, 1), "soon"));
+
+  it("has no grouping link under six tasks", async () => {
+    setup({}, many(5));
+    await screen.findAllByText(/Top up/);
+    expect(screen.queryByRole("button", { name: strings.today.groupByTask })).toBeNull();
+  });
+
+  it("shows a stored task grouping by time while there are few tasks", async () => {
+    localStorage.setItem("rz-today-group", "task");
+    setup({}, many(3));
+    expect(await screen.findByRole("region", { name: strings.today.comingUp })).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: strings.careKinds.top_up })).toBeNull();
+  });
+
   it("group by task remembers the choice", async () => {
     const user = userEvent.setup();
-    setup();
-    await user.click(await screen.findByRole("button", { name: strings.today.byTask }));
+    setup({}, many(6));
+    await user.click(await screen.findByRole("button", { name: strings.today.groupByTask }));
+    expect(await screen.findByRole("button", { name: strings.today.groupByTime })).toBeInTheDocument();
     expect(await screen.findByRole("region", { name: strings.careKinds.top_up })).toBeInTheDocument();
     expect(localStorage.getItem("rz-today-group")).toBe("task");
   });
@@ -214,8 +256,9 @@ describe("Today", () => {
     setup({}, [
       task("rule:x1", "custom", today, "overdue", { text: "Wipe lid" }),
       task("rule:x2", "custom", today, "overdue", { text: "Check pump" }),
+      ...many(4),
     ]);
-    await user.click(await screen.findByRole("button", { name: strings.today.byTask }));
+    await user.click(await screen.findByRole("button", { name: strings.today.groupByTask }));
     expect(await screen.findByRole("region", { name: "Wipe lid" })).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Check pump" })).toBeInTheDocument();
   });
@@ -241,7 +284,45 @@ describe("Today badge", () => {
   });
 });
 
+describe("Quick log shortcuts", () => {
+  const open = (supplies: boolean) => {
+    mockApi({
+      "GET /api/locations": [ROOM],
+      "GET /api/systems": [],
+      "GET /api/vessels": [],
+      "GET /api/plants": [],
+      "GET /api/species": species,
+      "GET /api/settings": settingsFixture({ extras: { supplies } }),
+    });
+    renderAt(<QuickLog open onClose={() => {}} />, { path: "/", url: "/" });
+  };
+  it("offer the Wishlist while Supplies is on", async () => {
+    open(true);
+    expect(await screen.findByRole("link", { name: strings.wishes.tab })).toBeInTheDocument();
+  });
+  it("drop the Wishlist while Supplies is off, and keep seeds", async () => {
+    open(false);
+    expect(await screen.findByRole("link", { name: strings.packets.tabs.seeds })).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole("link", { name: strings.wishes.tab })).toBeNull());
+  });
+});
+
 describe("Quick log", () => {
+  it("with no rooms it points to adding the first plant", async () => {
+    mockApi({
+      "GET /api/locations": [],
+      "GET /api/systems": [],
+      "GET /api/vessels": [],
+      "GET /api/plants": [],
+      "GET /api/species": species,
+    });
+    renderAt(<QuickLog open onClose={() => {}} />, { path: "/", url: "/" });
+    expect(await screen.findByText(strings.shortAdd.noPlantsYet)).toBeInTheDocument();
+    expect(screen.queryByText(strings.picker.noRooms)).toBeNull();
+    const links = screen.getAllByRole("link", { name: strings.plants.add });
+    expect(links.every((l) => l.getAttribute("href") === "/plants/new")).toBe(true);
+  });
+
   it("a room with nothing in it says so and links to adding a system", async () => {
     mockApi({
       "GET /api/locations": [ROOM],

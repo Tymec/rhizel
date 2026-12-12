@@ -114,6 +114,52 @@ describe("MCP write tools", () => {
     expect(done.map((x) => x.action)).toEqual(["task.done"]);
   });
 
+  it("add_plants with new_home makes the room and one pot per plant, in one group", async () => {
+    const rows = await added(() =>
+      okCall("add_plants", {
+        plants: [
+          {
+            name: "Basil",
+            species_id: "capsicum-annuum",
+            origin: "bought",
+            new_home: { kind: "soil_pot", room_name: "Windowsill room" },
+          },
+          {
+            name: "Mint",
+            species_id: "capsicum-annuum",
+            origin: "bought",
+            new_home: { kind: "soil_pot", room_name: "windowsill room" },
+          },
+        ],
+      }),
+    );
+    expect(rows.filter((r) => r.action === "location.create")).toHaveLength(1);
+    expect(
+      rows
+        .filter((r) => r.action === "system.create")
+        .map((r) => r.targetLabel)
+        .sort(),
+    ).toEqual(["Basil pot", "Mint pot"]);
+    expect(new Set(rows.map((r) => r.groupId)).size).toBe(1);
+    expect(byAssistant(rows)).toBe(true);
+    const placed = (await ok("GET", "/api/plants")).filter((p: { name: string }) => /^(Basil|Mint)$/.test(p.name));
+    expect(placed).toHaveLength(2);
+    for (const p of placed) expect(p.placement).toMatchObject({ type: "site" });
+    const bad = await call("add_plants", {
+      plants: [
+        {
+          name: "Both",
+          species_id: "capsicum-annuum",
+          origin: "bought",
+          target: { type: "vessel", id: "00000000-0000-4000-8000-000000000000" },
+          new_home: { kind: "soil_pot", room_name: "X" },
+        },
+      ],
+    });
+    expect(bad.isError).toBe(true);
+    expect(bad.text).toContain("Give a place or a new home, not both");
+  });
+
   it("plants: add, journal, stage, harvest, move", async () => {
     const a = await room();
     const sys = await tote(a, { name: "Tote" });

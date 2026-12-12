@@ -42,6 +42,7 @@ import { simRoutes } from "./sim/routes.js";
 import { SimRunner } from "./sim/runner.js";
 import { speciesRoutes } from "./species/routes.js";
 import { registerStatic } from "./static.js";
+import { welcomeRoutes } from "./welcome/routes.js";
 import { wishRoutes } from "./wishes/routes.js";
 
 declare module "fastify" {
@@ -184,6 +185,7 @@ export async function buildApp(config: Config, deps: AppDeps): Promise<FastifyIn
   await app.register(plantRoutes);
   await app.register(photoRoutes);
   await app.register(settingsRoutes);
+  await app.register(welcomeRoutes);
   await app.register(aboutRoutes);
   await app.register(notifyRoutes);
   await app.register(exportRoutes);

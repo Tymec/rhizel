@@ -1,26 +1,32 @@
 import { daysBetween, dueText, type TaskView, todayIn } from "@rhizel/shared";
 import { type CSSProperties, useEffect, useRef, useState } from "react";
-import { Link, useSearchParams } from "react-router";
+import { useSearchParams } from "react-router";
 import { useSettings, useTaskAction, useTasks, useUndoCare } from "../api/careQueries";
 import { useUnseenAlerts } from "../api/sensorQueries";
-import { PhoneSafetyLink, PhoneSettingsLink } from "../components/BottomNav";
+import { useWelcome } from "../api/startQueries";
+import { PhoneSafetyLink } from "../components/BottomNav";
 import { CareSheet } from "../components/care/CareSheet";
 import { CARE_ICON, isOneTap, kindLabel } from "../components/care/careWords";
-import { SpentCard } from "../components/costs/SpentCard";
 import { useOpenUsage } from "../components/gear/UsageHost";
 import { useOffersUsage } from "../components/gear/UsageSection";
 import { Icon } from "../components/icons";
-import { Badge, Card, EmptyState, Segmented, useStoredChoice } from "../components/kit";
+import { Badge, Card, EmptyState, useStoredChoice } from "../components/kit";
+import { MoreButton } from "../components/MoreButton";
 import { RestoreHint } from "../components/RestoreHint";
 import { errorText, loadErrorText } from "../components/SaveForm";
 import { Sheet } from "../components/Sheet";
 import { Skeleton } from "../components/Skeleton";
 import { SafetyEmergencyBanner } from "../components/safety/SafetyEmergencyBanner";
 import { AlertRow } from "../components/sensors/AlertRow";
+import { WelcomeCard } from "../components/start/WelcomeCard";
 import { useToast } from "../components/Toast";
 import { isQueued } from "../offline/queue";
 import { strings } from "../strings";
 import { useReducedMotion, useWide } from "../useWide";
+import { AddPlantSheet } from "./AddPlant";
+
+/** The grouping link needs enough tasks for a grouping to mean something. */
+const GROUP_MIN = 6;
 
 const what = (t: TaskView) => `${kindLabel(t.kind, t.text)} · ${t.scope.name}`;
 const when = (t: TaskView, today: string) =>
@@ -51,6 +57,12 @@ export function Today() {
     ...(tz && { timeZone: tz }),
   }).format(new Date());
   const list = tasks.data ?? [];
+  // The guide for a new install (a failed load means no guide). Until the first plant the page is "Welcome".
+  const welcomeQuery = useWelcome();
+  const welcome = welcomeQuery.data;
+  const guide = welcome?.show ? welcome : null;
+  const firstRun = !!guide && !guide.first_plant;
+  const [adding, setAdding] = useState(false);
   // A notification links to one task: /?task=<id> scrolls to its row and highlights it once.
   const [params, setParams] = useSearchParams();
   const [focus, setFocus] = useState<string | null>(null);
@@ -74,62 +86,67 @@ export function Today() {
     byKind.set(k, [...(byKind.get(k) ?? []), t]);
   }
 
-  const groupControl = (
-    <Segmented
-      label={strings.today.groupBy}
-      value={group}
-      onChange={setGroup}
-      options={[
-        { value: "time", label: strings.today.byTime },
-        { value: "task", label: strings.today.byTask },
-      ]}
-    />
+  // Few tasks are always shown by time (the stored choice is kept for when there are more).
+  const canGroup = list.length >= GROUP_MIN;
+  const grouping = canGroup ? group : "time";
+  const groupLink = canGroup && (
+    <button
+      type="button"
+      className="link-button today-group-link"
+      onClick={() => setGroup(group === "time" ? "task" : "time")}
+    >
+      {group === "time" ? strings.today.groupByTask : strings.today.groupByTime}
+    </button>
   );
 
   return (
     <section className="page stack">
       <header className="page-head today-head tab-head">
         <div className="page-head-main">
-          <h1>{strings.pages.today}</h1>
-          <p className="muted">{date}</p>
+          <h1>{firstRun ? strings.welcome.title : strings.pages.today}</h1>
+          <p className="muted">{firstRun ? strings.welcome.sub : date}</p>
         </div>
         {wide ? (
-          groupControl
+          groupLink ? (
+            <div className="page-head-actions">{groupLink}</div>
+          ) : null
         ) : (
           <div className="today-head-actions">
             <PhoneSafetyLink />
-            <BellLink />
-            <Link to="/activity" className="pill-link">
-              <Icon name="history" size={16} />
-              {strings.activity.button}
-            </Link>
-            <PhoneSettingsLink />
+            <MoreButton />
           </div>
         )}
       </header>
       <SafetyEmergencyBanner />
-      <RestoreHint />
+      {/* The guide has its own door to bringing back a backup; while it loads the line waits, so it never flashes. */}
+      {!welcomeQuery.isPending && !guide && <RestoreHint />}
+      {guide && <WelcomeCard welcome={guide} onAddPlant={() => setAdding(true)} />}
       <NeedsALook />
-      {!wide && groupControl}
       {tasks.error && <p className="form-error">{loadErrorText(tasks.error)}</p>}
       {!tasks.data && !tasks.error && <Skeleton kind="rows" rows={4} />}
       {tasks.data &&
         (list.length === 0 ? (
-          <Card pad>
-            <EmptyState title={strings.today.allDone}>
-              <p className="muted small">{strings.today.nothingSoon}</p>
-            </EmptyState>
-          </Card>
-        ) : group === "time" ? (
+          guide ? null : (
+            <Card pad>
+              <EmptyState title={strings.today.allDone}>
+                <p className="muted small">{strings.today.nothingSoon}</p>
+              </EmptyState>
+            </Card>
+          )
+        ) : grouping === "time" ? (
           <div className="today-cols">
-            <TaskCard
-              title={strings.today.todo}
-              tasks={todo}
-              today={today}
-              onLog={setLogging}
-              focus={focus}
-              empty={<EmptyState title={strings.today.allDone} />}
-            />
+            {/* Under the welcome guide an empty "To do" would say "All done" to someone who has only just begun. */}
+            {(todo.length > 0 || !guide) && (
+              <TaskCard
+                title={strings.today.todo}
+                action={wide ? undefined : groupLink}
+                tasks={todo}
+                today={today}
+                onLog={setLogging}
+                focus={focus}
+                empty={<EmptyState title={strings.today.allDone} />}
+              />
+            )}
             <TaskCard
               title={strings.today.comingUp}
               tasks={soon}
@@ -141,9 +158,10 @@ export function Today() {
           </div>
         ) : (
           <div className="today-cols">
-            {[...byKind.entries()].map(([kind, ts]) => (
+            {[...byKind.entries()].map(([kind, ts], n) => (
               <TaskCard
                 key={kind}
+                action={n === 0 && !wide ? groupLink : undefined}
                 title={kindLabel(ts[0]!.kind, ts[0]!.text)}
                 tasks={ts}
                 today={today}
@@ -154,7 +172,7 @@ export function Today() {
             ))}
           </div>
         ))}
-      <SpentCard />
+      <AddPlantSheet open={adding} onClose={() => setAdding(false)} />
       {logging && (
         <CareSheet
           open
@@ -181,6 +199,7 @@ function TaskCard({
   today,
   onLog,
   empty,
+  action,
   byTask = false,
   focus = null,
 }: {
@@ -189,6 +208,8 @@ function TaskCard({
   today: string;
   onLog: (t: TaskView) => void;
   empty?: React.ReactNode;
+  /** A quiet link at the end of the section head. */
+  action?: React.ReactNode;
   byTask?: boolean;
   focus?: string | null;
 }) {
@@ -197,6 +218,7 @@ function TaskCard({
       <div className="section-h">
         <h2>{title}</h2>
         {tasks.length > 0 && <span className="section-count">{tasks.length}</span>}
+        {action}
       </div>
       {tasks.length === 0 ? (
         <Card pad>{empty}</Card>
@@ -366,20 +388,5 @@ function NeedsALook() {
         </ul>
       </div>
     </section>
-  );
-}
-
-/** Phones: the way to every alert, with how many need a look. */
-function BellLink() {
-  const n = useUnseenAlerts().data?.length ?? 0;
-  return (
-    <Link to="/alerts" className="icon-button bell-link" aria-label={strings.alerts.bell(n)}>
-      <Icon name="bell" size={20} />
-      {n > 0 && (
-        <span className="nav-badge" aria-hidden="true">
-          {n}
-        </span>
-      )}
-    </Link>
   );
 }

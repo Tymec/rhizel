@@ -1,6 +1,7 @@
 import { RANGE_PRESETS, type RangePreset } from "@rhizel/shared";
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router";
+import { usePatchSettings } from "../api/careQueries";
 import { type CostRange, useCostSummary } from "../api/costQueries";
 import { PurchaseSheet } from "../components/costs/PurchaseSheet";
 import { namesText } from "../components/costs/purchaseDraft";
@@ -8,8 +9,11 @@ import { RangeSheet } from "../components/costs/RangeSheet";
 import { detailOf, shortDay } from "../components/costs/rangeWords";
 import { Icon } from "../components/icons";
 import { Card, EmptyBox, Segmented, TopBar } from "../components/kit";
-import { loadErrorText } from "../components/SaveForm";
+import { useMoreBack } from "../components/moreBack";
+import { errorText, loadErrorText } from "../components/SaveForm";
 import { Skeleton } from "../components/Skeleton";
+import { useToast } from "../components/Toast";
+import { useExtras } from "../extras";
 import { formatMoney } from "../money";
 import { strings } from "../strings";
 import { useWide } from "../useWide";
@@ -31,7 +35,43 @@ function rangeFromParams(p: URLSearchParams): CostRange {
 
 /** Costs (Costs design): what was spent and grown in a range. The purchase sheet hangs off ?purchase=<id|new>. */
 export function Costs() {
+  const { costs } = useExtras();
+  return costs ? <CostsPage /> : <CostsOff />;
+}
+
+/** Costs is switched off: the page says so, with one button to turn it on (R19). Nothing is fetched. */
+function CostsOff() {
   const wide = useWide();
+  const back = useMoreBack();
+  const save = usePatchSettings();
+  const toast = useToast();
+  return (
+    <section className="page page-narrow stack">
+      {!wide && <TopBar backTo={back.backTo} backLabel={back.backLabel} title={c.title} />}
+      <header className="page-head">
+        <div className="page-head-main">
+          <h1>{c.title}</h1>
+        </div>
+      </header>
+      <Card className="extra-off">
+        <b>{strings.extras.costsOff}</b>
+        <p className="muted small">{strings.extras.costsOffSub}</p>
+        <button
+          type="button"
+          className="button-primary"
+          disabled={save.isPending}
+          onClick={() => save.mutate({ extras: { costs: true } }, { onError: (err) => toast.show(errorText(err)) })}
+        >
+          {strings.extras.enable}
+        </button>
+      </Card>
+    </section>
+  );
+}
+
+function CostsPage() {
+  const wide = useWide();
+  const back = useMoreBack();
   const [params, setParams] = useSearchParams();
   const range = rangeFromParams(params);
   const preset: RangePreset = range.preset ?? "this_month";
@@ -95,7 +135,7 @@ export function Costs() {
 
   return (
     <section className={`page stack costs-page${summary.isPlaceholderData ? " is-stale" : ""}`}>
-      {!wide && <TopBar backTo="/" backLabel={c.back} title={c.title} />}
+      {!wide && <TopBar backTo={back.backTo} backLabel={back.backLabel} title={c.title} />}
       <header className="page-head">
         <div className="page-head-main">
           <h1>{c.title}</h1>

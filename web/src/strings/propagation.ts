@@ -13,7 +13,8 @@ export const propagation = {
     addVesselItem: "Vessel",
     addBatchItem: "Seed batch",
     none: "No vessels yet. Add a cube tray, jar or glass to start seeds or cuttings.",
-    batchRow: (alive: number, sown: number, day: number) => `${alive} of ${sown} sprouted · day ${day}`,
+    batchRow: (alive: number, sown: number, day: number) =>
+      `${alive} of ${sown} sprouted · ${day === 0 ? "first day" : `day ${day}`}`,
     percent: (rate: number) => `${Math.round(rate * 100)}%`,
     vesselName: "Name",
     vesselKind: "Kind",
@@ -38,7 +39,7 @@ export const propagation = {
       [count(vessels, "vessel"), count(batches, "seed batch", "seed batches"), count(plants, "young plant")].join(
         " · ",
       ),
-    batchDay: (n: number) => `day ${n}`,
+    batchDay: (n: number) => (n === 0 ? "first day" : `day ${n}`),
     sprouted: (alive: number, sown: number) => `${alive} of ${sown} sprouted`,
     sproutedAria: (alive: number, sown: number) => `${alive} of ${sown} seeds sprouted`,
     leftToGraduate: (n: number) => `${n} left to graduate`,

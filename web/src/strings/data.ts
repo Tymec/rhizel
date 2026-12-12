@@ -3,6 +3,8 @@ import { count } from "./count";
 export const data = {
   data: {
     backups: "Backups",
+    /** The first group on the Backups page, whose title already says "Backups". */
+    backingUp: "Backing up",
     lastOk: (when: string) => `Last backup ${when}`,
     lastFailed: "Last backup failed",
     none: "No backup yet",
@@ -22,7 +24,7 @@ export const data = {
     all: (n: number) => `All ${n} backups`,
     fewer: "Show fewer",
     downloadOne: (when: string) => `Download backup from ${when}`,
-    onlyEmpty: "Restoring works on an empty Rhizel: start a fresh one and open Settings › Data there.",
+    onlyEmpty: "Restoring works on an empty Rhizel: start a fresh one and open Settings › Backups there.",
     restoreTitle: "Restore from a backup",
     restoreHint: "This Rhizel is empty. Bring back rooms, plants, history and photos from a backup file.",
     choose: "Choose a backup file",

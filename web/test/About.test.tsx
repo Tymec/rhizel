@@ -5,6 +5,7 @@ import { Settings } from "../src/pages/Settings";
 import { Shell } from "../src/routes";
 import { page } from "../src/staleApp";
 import { strings } from "../src/strings";
+import { welcomeFixture } from "./fixtures";
 import { setWide } from "./media";
 import { mockApi, renderAt } from "./render";
 
@@ -51,8 +52,40 @@ afterEach(() => {
   setWide(false);
 });
 
-describe("Settings › General › About", () => {
-  const open = () => renderAt(<Settings section="general" />, { path: "/settings/general", url: "/settings/general" });
+describe("Settings › About", () => {
+  const open = () => renderAt(<Settings section="about" />, { path: "/settings/about", url: "/settings/about" });
+
+  it("a hidden, unfinished welcome guide has a quiet way back", async () => {
+    let shown = false;
+    const calls = mockApi({
+      "GET /api/about": about(),
+      "GET /api/settings": settings(),
+      "GET /api/welcome": () => welcomeFixture({ show: shown }),
+      "POST /api/welcome/show": () => {
+        shown = true;
+      },
+    });
+    open();
+    await userEvent.click(await screen.findByRole("button", { name: strings.welcome.showAgain }));
+    await waitFor(() => expect(calls.some((c) => c.method === "POST" && c.path === "/api/welcome/show")).toBe(true));
+    await waitFor(() => expect(screen.queryByRole("button", { name: strings.welcome.showAgain })).toBeNull());
+  });
+
+  it("no way back while the guide shows or once it is finished", async () => {
+    mockApi({
+      "GET /api/about": about(),
+      "GET /api/settings": settings(),
+      "GET /api/welcome": welcomeFixture({
+        show: false,
+        first_plant: { id: "p", name: "Basil", where: null, scope: null },
+        care_logged: true,
+        reminders_on: true,
+      }),
+    });
+    open();
+    await screen.findByRole("link", { name: /Version/ });
+    expect(screen.queryByRole("button", { name: strings.welcome.showAgain })).toBeNull();
+  });
 
   it("past a release, shows the version with the commit and how far past it this build is", async () => {
     mockApi({ "GET /api/about": about(), "GET /api/settings": settings() });
@@ -197,7 +230,7 @@ describe("What's new", () => {
 });
 
 describe("sidebar", () => {
-  it("shows the version under Activity, linking to the changelog, with a dot when a newer one is out", async () => {
+  it("the footer's Settings link carries the dot while a newer version is out", async () => {
     setWide(true);
     const latest = { version: "0.4.0", url: "u", checked_at: "2026-12-10T08:00:00Z" };
     mockApi({
@@ -206,8 +239,8 @@ describe("sidebar", () => {
     });
     renderAt(<Shell />, { path: "/", url: "/" });
     const nav = await screen.findByRole("navigation", { name: "Main" });
-    const link = await within(nav).findByRole("link", { name: /v0\.3\.0/ });
-    expect(link).toHaveAttribute("href", "/settings/changelog");
-    expect(within(link).getByRole("img", { name: A.newer })).toBeInTheDocument();
+    const link = await within(nav).findByRole("link", { name: /Settings/ });
+    expect(link).toHaveAttribute("href", "/settings");
+    expect(await within(link).findByRole("img", { name: A.newer })).toBeInTheDocument();
   });
 });

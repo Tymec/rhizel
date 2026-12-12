@@ -74,7 +74,7 @@ export function Data() {
   return (
     <>
       {b.empty && <RestoreCard status={b} tz={tz} onRestored={setReport} />}
-      <h2 className="settings-group-title">{D.backups}</h2>
+      <h2 className="settings-group-title">{D.backingUp}</h2>
       <BackupsCard status={b} tz={tz} />
       {!b.empty && b.files.length > 0 && (
         <>

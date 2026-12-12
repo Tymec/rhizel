@@ -1,5 +1,8 @@
 import {
   DEFAULT_RECOVERY_DAYS,
+  effectiveProfile,
+  type Location,
+  type NewHome,
   PLANT_ORIGINS,
   type PlacementTarget,
   type PlantOrigin,
@@ -9,26 +12,33 @@ import {
   type WishView,
   wishName,
 } from "@rhizel/shared";
+import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
-import { type SpeciesView, useCreatePlant, useSpeciesList } from "../api/queries";
+import { type SpeciesView, useCreatePlant, useLocations, usePlants, useSpeciesList } from "../api/queries";
 import { useWish, wishIdFrom } from "../api/wishQueries";
 import { useToday } from "../components/care/careWords";
 import { PriceBox, priceOk, useSaveNewPrice } from "../components/costs/PriceField";
 import { DateField } from "../components/DateField";
+import { Fold } from "../components/Fold";
 import { SelectField, TextArea, TextField } from "../components/fields";
 import { PageTitle, Segmented, TopBar } from "../components/kit";
 import { errorText, loadErrorText, SaveForm } from "../components/SaveForm";
 import { Sheet } from "../components/Sheet";
 import { Skeleton } from "../components/Skeleton";
 import { SpotPicker } from "../components/SpotPicker";
+import { Switch } from "../components/Switch";
+import { SpeciesFind } from "../components/start/SpeciesFind";
 import { commonOf, wishSpeciesId } from "../components/WishParts";
 import { WishAlreadyGot, WishSpeciesHint } from "../components/WishSheet";
+import { useExtras } from "../extras";
 import { strings } from "../strings";
-import { detourFor, endDetour } from "../wishDetour";
+import { DETOUR_STATE, type Detour, detourFor, endDetour, startDetour } from "../wishDetour";
 import { ParentPicker, SettleSwitch } from "./plant/modifiers";
 
 type Draft = {
   name: string;
+  /** The grower typed the name: it stops following the species. */
+  nameEdited: boolean;
   speciesId: string;
   cultivar: string;
   origin: PlantOrigin;
@@ -41,8 +51,22 @@ type Draft = {
   /** null: the default for the origin (on for a division). */
   settling: boolean | null;
   tracking: PlantTracking;
+  /** Where it lives: a pot or jar made now, or a spot already set up. */
+  home: "soil_pot" | "water_culture" | "setup";
+  /** The room for a made pot; "" is a new room named roomName. */
+  roomId: string;
+  roomName: string;
   /** A bought plant's price, put after it is added. */
   price: string;
+};
+
+const LAST_ROOM = "rhizel.lastRoom";
+const lastRoom = (): string | null => {
+  try {
+    return localStorage.getItem(LAST_ROOM);
+  } catch {
+    return null;
+  }
 };
 
 /** Direct route fallback (/plants/new, /plants/new?site=…): same form as AddPlantSheet. */
@@ -99,8 +123,21 @@ export function AddPlantSheet({
   sub?: string;
   onClose: () => void;
 }) {
-  if (!open) return null;
-  return <AddPlantDialog siteId={siteId} sub={sub} onClose={onClose} />;
+  // Back from "Not in the list" (the new-species page, by Back or by Save there): the form is here again, with the
+  // kind added on the way. Read on every visit to this history entry, like the wishlist's packet form.
+  const { key } = useLocation();
+  const [resumed, setResumed] = useState<Detour | null>(null);
+  useEffect(() => {
+    const d = detourFor(key);
+    setResumed(d?.form === "plant" && d.sheet ? d : null);
+  }, [key]);
+  if (!open && !resumed) return null;
+  const close = () => {
+    if (resumed) endDetour();
+    setResumed(null);
+    onClose();
+  };
+  return <AddPlantDialog siteId={siteId ?? resumed?.site ?? null} sub={sub} onClose={close} />;
 }
 
 function AddPlantDialog({ siteId, sub, onClose }: { siteId: string | null; sub?: string; onClose: () => void }) {
@@ -108,7 +145,7 @@ function AddPlantDialog({ siteId, sub, onClose }: { siteId: string | null; sub?:
   const navigate = useNavigate();
   if (list.error || !list.data) {
     return (
-      <Sheet open size="wide" title={strings.plants.add} sub={sub} onClose={onClose}>
+      <Sheet open title={strings.plants.add} sub={sub} onClose={onClose}>
         {list.error ? <p className="form-error">{loadErrorText(list.error)}</p> : <Skeleton kind="rows" rows={4} />}
       </Sheet>
     );
@@ -122,7 +159,7 @@ function AddPlantDialog({ siteId, sub, onClose }: { siteId: string | null; sub?:
         navigate(`/plants/${id}`);
       }}
       renderLayout={(body, footer) => (
-        <Sheet open size="wide" title={strings.plants.add} sub={sub} onClose={onClose} footer={footer}>
+        <Sheet open title={strings.plants.add} sub={sub} onClose={onClose} footer={footer}>
           {body}
         </Sheet>
       )}
@@ -140,37 +177,61 @@ function NoSpecies({ wish }: { wish?: WishView }) {
   );
 }
 
-function AddPlantForm({
-  species,
-  siteId,
-  wish,
-  onSaved,
-  renderLayout,
-}: {
+function AddPlantForm(props: FormProps) {
+  const rooms = useLocations();
+  if (rooms.isPending) return <Skeleton kind="rows" rows={4} />;
+  // A failed load is not "no rooms": the first-run form would make a new "Home" beside the grower's own rooms.
+  if (rooms.isError || !rooms.data) {
+    const body = (
+      <div className="stack">
+        <p className="form-error" role="alert">
+          {loadErrorText(rooms.error)}
+        </p>
+        <button type="button" className="button-main" onClick={() => rooms.refetch()}>
+          {strings.actions.tryAgain}
+        </button>
+      </div>
+    );
+    return props.renderLayout ? props.renderLayout(body, null) : body;
+  }
+  return <AddPlantFields {...props} rooms={rooms.data} />;
+}
+
+type FormProps = {
   species: SpeciesView[];
   siteId: string | null;
   wish?: WishView;
   onSaved: (id: string) => void;
   renderLayout?: (body: import("react").ReactNode, footer: import("react").ReactNode) => import("react").ReactNode;
-}) {
+};
+
+function AddPlantFields({ species, siteId, wish, rooms, onSaved, renderLayout }: FormProps & { rooms: Location[] }) {
   const create = useCreatePlant();
   const savePrice = useSaveNewPrice();
+  const { costs } = useExtras();
   const [params] = useSearchParams();
   // Back from the new-species detour: the species added there (else the fallback URL's ?species=).
   const handed = detourFor(useLocation().key);
-  const fromDetour = wish && handed?.wishId === wish.id ? handed.species : undefined;
+  const location = useLocation();
+  // Without a wish the detour is tied to this form alone (wishId "").
+  const fromDetour = handed && handed.wishId === (wish?.id ?? "") ? handed.species : undefined;
   const find = (id: string) => species.find((s) => s.id === id) ?? species[0]!;
   const known = (id: string | null | undefined) => (id && species.some((s) => s.id === id) ? id : null);
   const today = useToday();
   const common = (id: string) => find(id).names.common;
+  // What the grower already has, most plants first: the suggestions before anything is typed.
+  const plants = usePlants();
+  const counts = new Map<string, number>();
+  for (const p of plants.data ?? []) counts.set(p.species.id, (counts.get(p.species.id) ?? 0) + 1);
+  const grown = [...counts.entries()].sort((a, b) => b[1] - a[1]).map(([id]) => id);
+  const back = wish ? `/plants/new?wish=${wish.id}` : "/plants/new";
   // A wish with free text starts with no species: a plant needs a real one (design: wishlist).
   const speciesId =
-    known(fromDetour) ??
-    known(params.get("species")) ??
-    (wish ? (known(wishSpeciesId(wish, species)) ?? "") : species[0]!.id);
+    known(fromDetour) ?? known(params.get("species")) ?? (wish ? (known(wishSpeciesId(wish, species)) ?? "") : "");
   const origin: PlantOrigin = wish?.form === "cutting" ? "cutting" : "bought";
   const initial: Draft = {
-    name: wish ? wishName(wish, common) : "",
+    name: wish ? wishName(wish, common) : speciesId ? common(speciesId) : "",
+    nameEdited: !!wish,
     speciesId,
     cultivar: wish?.cultivar ?? "",
     origin,
@@ -181,7 +242,20 @@ function AddPlantForm({
     parentId: "",
     settling: null,
     tracking: "full",
+    home: siteId ? "setup" : "soil_pot",
+    roomId: rooms.find((r) => r.id === lastRoom())?.id ?? rooms[0]?.id ?? "",
+    roomName: rooms.length === 0 ? strings.shortAdd.home : "",
     price: "",
+  };
+  const newHome = (d: Draft): NewHome => ({
+    kind: d.home === "water_culture" ? "water_culture" : "soil_pot",
+    ...(d.roomId ? { location_id: d.roomId } : { room_name: d.roomName.trim() }),
+  });
+  const reminder = (d: Draft, sp: SpeciesView): string | null => {
+    if (d.home === "setup" || !d.speciesId) return null;
+    if (d.home === "water_culture") return strings.shortAdd.reminders("water_change", 7);
+    const days = effectiveProfile(sp, d.stage).water_every_days?.[0] ?? 7;
+    return strings.shortAdd.reminders("water", days);
   };
   const fromParent = (o: PlantOrigin) => o === "division" || o === "cutting";
   const settles = (d: Draft) =>
@@ -190,9 +264,14 @@ function AddPlantForm({
   return (
     <SaveForm
       initial={initial}
-      submitLabel={strings.actions.add}
+      submitLabel={strings.shortAdd.submit}
       renderLayout={renderLayout}
-      canSubmit={(d) => d.name.trim() !== "" && d.speciesId !== "" && (d.origin !== "bought" || priceOk(d.price))}
+      canSubmit={(d) =>
+        d.name.trim() !== "" &&
+        d.speciesId !== "" &&
+        (d.origin !== "bought" || priceOk(d.price)) &&
+        (d.home === "setup" || d.roomId !== "" || d.roomName.trim() !== "")
+      }
       onSave={async (d) => {
         const made = await create.mutateAsync({
           name: d.name.trim(),
@@ -201,13 +280,20 @@ function AddPlantForm({
           origin: d.origin,
           stage: d.stage,
           acquired_at: d.acquired ?? today,
-          target: d.target,
+          ...(d.home === "setup" ? { target: d.target } : { new_home: newHome(d) }),
           ...(d.notes.trim() ? { notes: d.notes.trim() } : {}),
           ...(fromParent(d.origin) && d.parentId ? { parent_plant_id: d.parentId } : {}),
           ...(d.tracking === "display" ? { tracking: "display" as const } : {}),
           settling_in: settles(d),
           ...(wish ? { wish_id: wish.id } : {}),
         });
+        if (d.home !== "setup" && d.roomId) {
+          try {
+            localStorage.setItem(LAST_ROOM, d.roomId);
+          } catch {
+            // Private mode: the first room is the fallback.
+          }
+        }
         // Only a bought plant has a price; a price typed before switching origin is dropped.
         if (d.origin === "bought") await savePrice({ type: "plant", id: made.id }, d.price, d.acquired ?? today);
         return made;
@@ -222,97 +308,195 @@ function AddPlantForm({
         const reStage = (next: Draft) => set({ ...next, stage: startingStage(find(next.speciesId), next.origin) });
         return (
           <>
-            <div className="form-grid-2">
-              <TextField label={strings.plants.name} required value={d.name} onChange={(name) => set({ ...d, name })} />
-              <SelectField
-                label={strings.plants.species}
-                required
-                value={d.speciesId}
-                onChange={(speciesId) => reStage({ ...d, speciesId })}
-              >
-                {!d.speciesId && (
-                  <option value="" disabled>
-                    {strings.packets.fields.chooseSpecies}
-                  </option>
-                )}
-                {species.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.names.latin ? `${s.names.common} (${s.names.latin})` : s.names.common}
-                  </option>
-                ))}
-              </SelectField>
-            </div>
+            <SpeciesFind
+              species={species}
+              value={d.speciesId}
+              grown={grown}
+              onPick={(speciesId) =>
+                reStage({
+                  ...d,
+                  speciesId,
+                  name: !d.nameEdited && speciesId ? common(speciesId) : d.name,
+                })
+              }
+              notInListTo={(typed) =>
+                `/settings/species/new?${typed ? `common=${encodeURIComponent(typed)}&` : ""}back=${encodeURIComponent(back)}`
+              }
+              notInListState={DETOUR_STATE}
+              onNotInList={() =>
+                startDetour({
+                  key: location.key,
+                  wishId: wish?.id ?? "",
+                  form: "plant",
+                  // From the dialog, the page under it opens the form again on the way back.
+                  ...(renderLayout ? { sheet: true, ...(siteId ? { site: siteId } : {}) } : {}),
+                })
+              }
+            />
+            <TextField
+              label={strings.shortAdd.name}
+              required
+              hint={d.speciesId ? strings.shortAdd.nameHint : undefined}
+              value={d.name}
+              onChange={(name) => set({ ...d, name, nameEdited: true })}
+            />
             {wish && !d.speciesId && <WishSpeciesHint wish={wish} back={`/plants/new?wish=${wish.id}`} />}
-            <div className="form-grid-2">
-              <TextField
-                label={strings.plants.cultivar}
-                value={d.cultivar}
-                onChange={(cultivar) => set({ ...d, cultivar })}
-              />
-              <DateField
-                label={strings.plants.acquired}
-                value={d.acquired ?? today}
-                today={today}
-                onChange={(acquired) => set({ ...d, acquired })}
-              />
-            </div>
-            <div className="form-grid-2">
-              <div className="field">
-                <span className="field-label">{strings.plants.origin}</span>
-                <Segmented
-                  label={strings.plants.origin}
-                  value={d.origin}
-                  onChange={(origin) => reStage({ ...d, origin })}
-                  options={PLANT_ORIGINS.map((o) => ({ value: o, label: strings.plants.origins[o] }))}
+            <WhereLives d={d} set={set} rooms={rooms} />
+            <Fold
+              className="fold-form"
+              label={strings.shortAdd.moreDetails}
+              meta={strings.shortAdd.moreDetailsSub(costs)}
+            >
+              <div className="stack">
+                <div className="field">
+                  <span className="field-label">{strings.plants.origin}</span>
+                  <Segmented
+                    label={strings.plants.origin}
+                    value={d.origin}
+                    onChange={(origin) => reStage({ ...d, origin })}
+                    options={PLANT_ORIGINS.map((o) => ({ value: o, label: strings.plants.origins[o] }))}
+                  />
+                </div>
+                <div className="form-grid-2">
+                  <DateField
+                    label={strings.plants.acquired}
+                    value={d.acquired ?? today}
+                    today={today}
+                    onChange={(acquired) => set({ ...d, acquired })}
+                  />
+                  {d.origin === "bought" && <PriceBox value={d.price} onChange={(price) => set({ ...d, price })} />}
+                </div>
+                {fromParent(d.origin) && (
+                  <ParentPicker value={d.parentId} onChange={(parentId) => set({ ...d, parentId })} />
+                )}
+                <TextField
+                  label={strings.plants.cultivar}
+                  value={d.cultivar}
+                  onChange={(cultivar) => set({ ...d, cultivar })}
                 />
+                {d.tracking === "full" && d.speciesId && (
+                  <SelectField
+                    label={strings.plants.stage}
+                    value={d.stage}
+                    onChange={(stage) => set({ ...d, stage: stage as SpeciesStage })}
+                  >
+                    {sp.stages.map((s) => (
+                      <option key={s} value={s}>
+                        {strings.stages[s] ?? s}
+                      </option>
+                    ))}
+                  </SelectField>
+                )}
+                {d.tracking === "full" && (d.origin === "division" || d.origin === "cutting") && (
+                  <SettleSwitch
+                    origin={d.origin}
+                    days={sp.profiles.default?.recovery_days ?? DEFAULT_RECOVERY_DAYS}
+                    on={settles(d)}
+                    onChange={(settling) => set({ ...d, settling })}
+                  />
+                )}
+                <div className="switch-row">
+                  <span className="switch-row-text">
+                    <b>{strings.shortAdd.justForLooks}</b>
+                    <small className="muted">{strings.shortAdd.justForLooksSub}</small>
+                  </span>
+                  <Switch
+                    label={strings.shortAdd.justForLooks}
+                    on={d.tracking === "display"}
+                    onChange={(on) => set({ ...d, tracking: on ? "display" : "full" })}
+                  />
+                </div>
+                <TextArea label={strings.plants.notes} value={d.notes} onChange={(notes) => set({ ...d, notes })} />
               </div>
-              {d.tracking === "full" && d.speciesId && (
-                <SelectField
-                  label={strings.plants.stage}
-                  value={d.stage}
-                  onChange={(stage) => set({ ...d, stage: stage as SpeciesStage })}
-                >
-                  {sp.stages.map((s) => (
-                    <option key={s} value={s}>
-                      {strings.stages[s] ?? s}
-                    </option>
-                  ))}
-                </SelectField>
-              )}
-            </div>
-            {d.origin === "bought" && <PriceBox value={d.price} onChange={(price) => set({ ...d, price })} />}
-            {fromParent(d.origin) && (
-              <ParentPicker value={d.parentId} onChange={(parentId) => set({ ...d, parentId })} />
-            )}
-            {d.tracking === "full" && (d.origin === "division" || d.origin === "cutting") && (
-              <SettleSwitch
-                origin={d.origin}
-                days={sp.profiles.default?.recovery_days ?? DEFAULT_RECOVERY_DAYS}
-                on={settles(d)}
-                onChange={(settling) => set({ ...d, settling })}
-              />
-            )}
-            <div className="field">
-              <span className="field-label">{strings.lineage.tracking}</span>
-              <Segmented
-                label={strings.lineage.tracking}
-                value={d.tracking}
-                onChange={(tracking) => set({ ...d, tracking })}
-                options={[
-                  { value: "full" as const, label: strings.lineage.growing },
-                  { value: "display" as const, label: strings.lineage.displayOnly },
-                ]}
-              />
-              <small className="muted">{strings.lineage.trackingHint}</small>
-            </div>
-            <div className="form-section-box">
-              <SpotPicker label={strings.plants.where} value={d.target} onChange={(target) => set({ ...d, target })} />
-            </div>
-            <TextArea label={strings.plants.notes} value={d.notes} onChange={(notes) => set({ ...d, notes })} />
+            </Fold>
+            {reminder(d, sp) && <p className="muted small">{reminder(d, sp)}</p>}
             {wish && <small className="muted">{strings.wishes.savingMoves}</small>}
           </>
         );
       }}
     />
+  );
+}
+
+function WhereLives({ d, set, rooms }: { d: Draft; set: (d: Draft) => void; rooms: Location[] }) {
+  const S = strings.shortAdd;
+  const homes = [
+    { value: "soil_pot", title: S.soil, sub: S.soilSub },
+    { value: "water_culture", title: S.water, sub: S.waterSub },
+    { value: "setup", title: S.setUp, sub: S.setUpSub },
+  ] as const;
+  const newRoom = rooms.length === 0 || d.roomId === "";
+  // Nothing is set up on an install without a room: the third choice would only say "Add a room on Spaces first."
+  const shownHomes = homes.filter((h) => h.value !== "setup" || rooms.length > 0 || d.home === "setup");
+  return (
+    <>
+      <div className="stack-tight">
+        <span className="field-label">{S.where}</span>
+        <div className="picker-cards start-homes" role="radiogroup" aria-label={S.where}>
+          {shownHomes.map((h) => (
+            <button
+              key={h.value}
+              type="button"
+              role="radio"
+              aria-checked={d.home === h.value}
+              className="picker-card"
+              onClick={() => set({ ...d, home: h.value })}
+            >
+              <span className="picker-card-text">
+                <b>{h.title}</b>
+                <small className="muted">{h.sub}</small>
+              </span>
+            </button>
+          ))}
+        </div>
+      </div>
+      {d.home === "setup" && (
+        <div className="form-section-box">
+          <SpotPicker label={strings.plants.where} value={d.target} onChange={(target) => set({ ...d, target })} />
+        </div>
+      )}
+      {d.home !== "setup" && (
+        <div className="stack-tight">
+          {rooms.length > 0 && (
+            <>
+              <span className="field-label">{S.room}</span>
+              <div className="picker-chips start-chips" role="radiogroup" aria-label={S.room}>
+                {rooms.map((r) => (
+                  <button
+                    key={r.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={d.roomId === r.id}
+                    className="picker-chip"
+                    onClick={() => set({ ...d, roomId: r.id })}
+                  >
+                    {r.name}
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={d.roomId === ""}
+                  className="picker-chip"
+                  onClick={() => set({ ...d, roomId: "" })}
+                >
+                  + {S.newRoom}
+                </button>
+              </div>
+            </>
+          )}
+          {newRoom && (
+            <TextField
+              label={rooms.length === 0 ? S.room : S.newRoom}
+              required
+              // Mounted by tapping "+ New room": the name is what comes next.
+              autoFocus={rooms.length > 0}
+              value={d.roomName}
+              onChange={(roomName) => set({ ...d, roomName })}
+            />
+          )}
+        </div>
+      )}
+    </>
   );
 }

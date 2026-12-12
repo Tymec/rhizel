@@ -96,7 +96,7 @@ describe("plant page", () => {
     expect(await screen.findByText(strings.settling.display)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: new RegExp(strings.plant.tiles.stage) })).toBeNull();
     expect(screen.queryByRole("button", { name: new RegExp(strings.plant.tiles.harvest) })).toBeNull();
-    await userEvent.click(screen.getByRole("button", { name: new RegExp(strings.plant.tiles.more) }));
+    await userEvent.click(screen.getByRole("button", { name: strings.plantFocus.menu }));
     await userEvent.click(await screen.findByRole("switch", { name: new RegExp(strings.settling.trackGrowth) }));
     await waitFor(() => expect(calls.find((c) => c.method === "PATCH")?.body).toEqual({ tracking: "full" }));
   });
@@ -140,11 +140,12 @@ describe("add plant", () => {
       "POST /api/plants": plant(),
     });
     renderAt(<AddPlant />, { path: "/plants/new", url: "/plants/new" });
-    await userEvent.type(await screen.findByLabelText(strings.plants.name), "Monstera 1");
+    await userEvent.type(await screen.findByRole("textbox", { name: /What is it/ }), "mon");
+    await userEvent.click(screen.getByRole("radio", { name: "Monstera" }));
     await userEvent.click(screen.getByRole("button", { name: strings.plants.origins.division }));
     expect(screen.getByRole("switch", { name: strings.lineage.settleSplit })).toHaveAttribute("aria-checked", "true");
     await userEvent.selectOptions(await screen.findByLabelText(/From plant/), parent.id);
-    await userEvent.click(screen.getByRole("button", { name: strings.actions.add }));
+    await userEvent.click(screen.getByRole("button", { name: strings.shortAdd.submit }));
     await waitFor(() => {
       const body = calls.find((c) => c.method === "POST")?.body as Record<string, unknown>;
       expect(body).toMatchObject({ origin: "division", parent_plant_id: parent.id, settling_in: true });

@@ -2,14 +2,17 @@ import { type AboutView, type ChangelogRelease, isNewer } from "@rhizel/shared";
 import { Link } from "react-router";
 import { useAbout } from "../../api/aboutQueries";
 import { usePatchSettings, useSettings } from "../../api/careQueries";
+import { useShowWelcome, useWelcome } from "../../api/startQueries";
 import { changelog } from "../../changelog";
 import { Icon } from "../../components/icons";
 import { errorText } from "../../components/SaveForm";
 import { Switch } from "../../components/Switch";
 import { useToast } from "../../components/Toast";
+import { useOnline } from "../../offline/online";
 import { strings } from "../../strings";
 
 const A = strings.about;
+const W = strings.welcome;
 
 /** The newer release the optional check found, if it's switched on and really newer than what's running. */
 export function newerRelease(a: AboutView): string | null {
@@ -42,43 +45,62 @@ function versionSub(a: AboutView): string {
 /** The sage dot: a newer version is out. Nothing else nags. */
 export const VersionDot = () => <span className="version-dot" role="img" aria-label={A.newer} />;
 
-/** Settings › General › About: the version (opens the changelog) and the release check switch. */
+/** Settings › About: the version (opens the changelog) and the release check switch. */
 export function AboutGroup() {
   const about = useAbout();
   const settings = useSettings();
   const save = usePatchSettings();
   const toast = useToast();
+  const welcome = useWelcome();
+  const showGuide = useShowWelcome();
+  const online = useOnline();
+  const w = welcome.data;
+  // Only while it is hidden and not finished: a finished guide would close again at once.
+  const canShowGuide = !!w && !w.show && !(w.first_plant && w.care_logged && w.reminders_on);
   if (!about.data) return null;
   const a = about.data;
   return (
-    <>
-      <h2 className="settings-group-title">{A.title}</h2>
-      <section aria-label={A.title} className="kit-card">
-        <Link to="/settings/changelog" className="kit-row">
-          <span className="kit-row-main">
-            <span className="kit-row-title version-title">
-              {versionTitle(a)}
-              {newerRelease(a) && <VersionDot />}
-            </span>
-            {versionSub(a) && <span className="kit-row-sub">{versionSub(a)}</span>}
+    <section aria-label={A.title} className="kit-card">
+      <Link to="/settings/changelog" className="kit-row">
+        <span className="kit-row-main">
+          <span className="kit-row-title version-title">
+            {versionTitle(a)}
+            {newerRelease(a) && <VersionDot />}
           </span>
-          <span className="muted small">{A.changelog}</span>
-          <Icon name="forward" size={18} />
-        </Link>
+          {versionSub(a) && <span className="kit-row-sub">{versionSub(a)}</span>}
+        </span>
+        <span className="muted small">{A.changelog}</span>
+        <Icon name="forward" size={18} />
+      </Link>
+      <div className="kit-row">
+        <span className="kit-row-main">
+          <span className="kit-row-title">{A.check}</span>
+          <span className="kit-row-sub">{A.checkHint}</span>
+        </span>
+        <Switch
+          label={A.check}
+          on={settings.data?.release_check ?? false}
+          disabled={!settings.data || save.isPending}
+          onChange={(on) => save.mutate({ release_check: on }, { onError: (err) => toast.show(errorText(err)) })}
+        />
+      </div>
+      {canShowGuide && (
         <div className="kit-row">
           <span className="kit-row-main">
-            <span className="kit-row-title">{A.check}</span>
-            <span className="kit-row-sub">{A.checkHint}</span>
+            <span className="kit-row-title">{W.title}</span>
+            <span className="kit-row-sub">{W.showAgainHint}</span>
           </span>
-          <Switch
-            label={A.check}
-            on={settings.data?.release_check ?? false}
-            disabled={!settings.data || save.isPending}
-            onChange={(on) => save.mutate({ release_check: on }, { onError: (err) => toast.show(errorText(err)) })}
-          />
+          <button
+            type="button"
+            className="link-button"
+            disabled={!online || showGuide.isPending}
+            onClick={() => showGuide.mutate(undefined, { onError: (err) => toast.show(errorText(err)) })}
+          >
+            {W.showAgain}
+          </button>
         </div>
-      </section>
-    </>
+      )}
+    </section>
   );
 }
 

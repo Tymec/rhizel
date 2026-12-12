@@ -1,7 +1,7 @@
 import { chmod, mkdir, mkdtemp, readdir, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { USER, withActor } from "../src/activity/context.js";
 import { writeBackup } from "../src/backup/archive.js";
@@ -190,6 +190,11 @@ async function seedEverything() {
   await a.ok("PATCH", `/api/plants/${mother.id}/harvests/${harvested.id}`, { value_minor: 1200 });
   await a.ok("PATCH", `/api/seed-batches/${batch.id}`, { status: "done" });
   await a.ok("PATCH", "/api/settings", { timezone: "Europe/Warsaw", digest_time: "09:15", backup_keep: 7 });
+  await a.ok("PATCH", "/api/settings", { extras: { costs: true, supplies: false } });
+  await src.db
+    .insert(setting)
+    .values({ key: "welcome_done", value: true })
+    .onConflictDoUpdate({ target: setting.key, set: { value: true } });
 }
 
 beforeAll(async () => {
@@ -388,6 +393,11 @@ describe("restore", () => {
 
     const want = await snapshot(src);
     const got = await snapshot(dst);
+    // The Extras switches and the welcome guide's flag travel with the backup.
+    const kept = async (x: TestApp, key: string) =>
+      (await x.db.select().from(setting).where(eq(setting.key, key)))[0]?.value;
+    expect(await kept(dst, "extras")).toMatchObject({ costs: true, supplies: false });
+    expect(await kept(dst, "welcome_done")).toBe(true);
     // The costs columns on older tables: seeded in the source, and kept by the restore.
     for (const [rows, col, value] of [
       [want, "seed_batch.done_at", undefined],

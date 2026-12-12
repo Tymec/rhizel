@@ -156,8 +156,8 @@ describe("Gallery", () => {
     expect(screen.getByText("1 photo")).toBeInTheDocument();
   });
 
-  it("goes back to Settings on the phone when nothing is filtered", async () => {
+  it("goes back to More on the phone when nothing is filtered", async () => {
     open("/gallery", galleryPage());
-    expect(await screen.findByRole("link", { name: /Settings/ })).toHaveAttribute("href", "/settings");
+    expect(await screen.findByRole("link", { name: /More/ })).toHaveAttribute("href", "/more");
   });
 });

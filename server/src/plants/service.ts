@@ -2,6 +2,7 @@ import {
   type CareModifierKind,
   type EndStatus,
   type MoveResult,
+  type NewHome,
   type PlacementTarget,
   type PlantInput,
   type PlantParent,
@@ -20,10 +21,12 @@ import {
 import { and, asc, count, desc, eq, inArray, isNull, max, ne, type SQL, sql } from "drizzle-orm";
 import { inGroupWhen } from "../activity/context.js";
 import { changes, placeOf, record } from "../activity/record.js";
+import { ensureTemplateRules } from "../care/rules.js";
 import type { Db, Executor, Tx } from "../db/client.js";
 import {
   healthIssue,
   journalEntry,
+  location,
   maintenance,
   photo,
   placement,
@@ -39,6 +42,8 @@ import { ConflictError, invalid, NotFoundError } from "../errors.js";
 import { pruneServesOf } from "../gear/equipment.js";
 import { areaNames } from "../places/areas.js";
 import { assertPlaceable } from "../places/occupancy.js";
+import { findOrCreateRoom } from "../places/rooms.js";
+import { insertSystem } from "../places/service.js";
 import { markGot } from "../wishes/got.js";
 import { resolveEndedIssues } from "./logs.js";
 import { isActive, mediumOf, recoveriesOf, recoveryView, startRecovery } from "./recovery.js";
@@ -50,6 +55,7 @@ export const PLANT_MESSAGES = {
   unknownSpecies: "Unknown species",
   unknownParent: "Unknown parent plant",
   unknownBatch: "Unknown seed batch",
+  unknownRoom: "No such room",
   ended: "This plant has ended",
   beforePlacement: "That's before the plant got to where it is now",
   beforeStage: "That's before the current stage started",
@@ -340,6 +346,32 @@ const whereRef = (p: PlantPlacement | null) =>
       : { type: "vessel", id: p.vessel_id, label: p.vessel_name };
 const plantRef = (v: { id: string; name: string }) => ({ type: "plant", id: v.id, label: v.name });
 
+/** The pot's or jar's name: "<plant> pot", the plant's part cut so the whole fits the 80-character limit. */
+function homeName(plantName: string, kind: NewHome["kind"]): string {
+  const suffix = kind === "soil_pot" ? " pot" : " jar";
+  return `${plantName.slice(0, 80 - suffix.length).trimEnd()}${suffix}`;
+}
+
+/** Makes the plant's own pot or jar (and its room, when named and new); returns the one site the plant goes on. */
+async function makeNewHome(tx: Tx, home: NewHome, plantName: string): Promise<string> {
+  let locationId: string;
+  if (home.location_id) {
+    const [room] = await tx.select({ id: location.id }).from(location).where(eq(location.id, home.location_id));
+    if (!room) throw invalid(PLANT_MESSAGES.unknownRoom);
+    locationId = room.id;
+  } else {
+    locationId = await findOrCreateRoom(tx, home.room_name!);
+  }
+  // Rules come after the plant is in, so a soil pot's watering interval follows its species.
+  const systemId = await insertSystem(
+    tx,
+    { location_id: locationId, type: home.kind, name: homeName(plantName, home.kind), layout: { type: "single" } },
+    { rules: false },
+  );
+  const [s] = await tx.select({ id: site.id }).from(site).where(eq(site.systemId, systemId)).limit(1);
+  return s!.id;
+}
+
 /** Creates a plant with its first stage, placement and journal entry. Call inside a transaction. */
 export async function createPlant(tx: Tx, input: PlantInput, ctx: CreateCtx): Promise<string> {
   const sp = await loadSpecies(tx, input.species_id);
@@ -353,6 +385,7 @@ export async function createPlant(tx: Tx, input: PlantInput, ctx: CreateCtx): Pr
   }
   const acquiredAt = input.acquired_at ?? ctx.today;
   const start = midnightUtc(acquiredAt);
+  const homeSite = input.new_home ? await makeNewHome(tx, input.new_home, input.name) : null;
   const [row] = await tx
     .insert(plant)
     .values({
@@ -369,6 +402,11 @@ export async function createPlant(tx: Tx, input: PlantInput, ctx: CreateCtx): Pr
   const id = row!.id;
   await tx.insert(plantStage).values({ plantId: id, stage: startingStage(sp, input.origin, input.stage), time: start });
   if (input.target) await place(tx, id, input.target, ctx.placedAt ?? start);
+  if (homeSite) {
+    await place(tx, id, { type: "site", id: homeSite }, ctx.placedAt ?? start);
+    const [home] = await tx.select({ systemId: site.systemId }).from(site).where(eq(site.id, homeSite));
+    await ensureTemplateRules(tx, { type: "system", id: home!.systemId });
+  }
   if (input.notes?.trim()) await tx.insert(journalEntry).values({ plantId: id, time: start, text: input.notes.trim() });
   await record(tx, {
     action: "plant.create",
@@ -392,7 +430,7 @@ export async function createPlant(tx: Tx, input: PlantInput, ctx: CreateCtx): Pr
 
 /** With `wish_id`, the wish is marked got in the same transaction and activity group. */
 export async function createPlantView(db: Db, input: PlantInput, ctx: CreateCtx): Promise<PlantView> {
-  return inGroupWhen(!!input.wish_id, () =>
+  return inGroupWhen(!!input.wish_id || !!input.new_home, () =>
     db.transaction(async (tx) => getPlantView(tx, await createPlant(tx, input, ctx))),
   );
 }

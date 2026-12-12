@@ -183,60 +183,64 @@ export type CreateSystem = {
 };
 
 export async function createSystem(db: Db, input: CreateSystem): Promise<SystemView> {
+  return db.transaction(async (tx) => getSystemView(tx, await insertSystem(tx, input, { rules: true })));
+}
+
+/**
+ * Makes a system inside the caller's transaction and returns its id. `rules: false` leaves out the template care
+ * rules, for a caller that puts a plant in first (a soil pot's watering interval comes from its plant's species).
+ */
+export async function insertSystem(tx: Tx, input: CreateSystem, opts: { rules: boolean }): Promise<string> {
   if (!(CREATABLE_TYPES as readonly SystemType[]).includes(input.type)) throw invalid(MESSAGES.notCreatable);
   assertFits(input.container, input.layout);
 
-  return db.transaction(async (tx) => {
-    const inArea = input.area_id ? await lockTargetArea(tx, input.area_id) : null;
-    await assertPlacement(tx, input.location_id, input.rack_id);
-    assertAreaIn(inArea, input.location_id);
-    const [row] = await tx
-      .insert(system)
-      .values({
-        locationId: input.location_id,
-        rackId: input.rack_id ?? null,
-        areaId: inArea?.id ?? null,
-        type: input.type,
-        name: input.name,
-        status: initialStatus(waterRisk(input.type, input.container)),
-        container: input.container ?? null,
-        layout: input.layout,
-        notes: input.notes ?? null,
-      })
-      .returning();
+  const inArea = input.area_id ? await lockTargetArea(tx, input.area_id) : null;
+  await assertPlacement(tx, input.location_id, input.rack_id);
+  assertAreaIn(inArea, input.location_id);
+  const [row] = await tx
+    .insert(system)
+    .values({
+      locationId: input.location_id,
+      rackId: input.rack_id ?? null,
+      areaId: inArea?.id ?? null,
+      type: input.type,
+      name: input.name,
+      status: initialStatus(waterRisk(input.type, input.container)),
+      container: input.container ?? null,
+      layout: input.layout,
+      notes: input.notes ?? null,
+    })
+    .returning();
 
-    let reservoirId: string | null = null;
-    if (!RESERVOIRLESS_TYPES.includes(input.type)) {
-      const [res] = await tx
-        .insert(reservoir)
-        .values({ systemId: row!.id, name: input.name, volumeL: input.container?.volume_l ?? null })
-        .returning({ id: reservoir.id });
-      reservoirId = res!.id;
-    }
-    await tx
-      .insert(site)
-      .values(siteKeys(input.layout).map((siteKey) => ({ systemId: row!.id, reservoirId, siteKey })));
-    await ensureTemplateRules(tx, { type: "system", id: row!.id });
-    const uses = await writeUses(tx, input.uses ?? [], {
-      time: new Date(),
-      target: { type: "system", id: row!.id },
-      context: "setup",
-    });
-    await record(tx, {
-      action: "system.create",
-      target: { type: "system", id: row!.id, label: row!.name },
-      placeId: row!.locationId,
-      data: {
-        type: input.type,
-        rack_id: row!.rackId,
-        ...(row!.areaId && { area_id: row!.areaId }),
-        status: row!.status,
-        ...usesData(uses),
-      },
-    });
-    if (row!.areaId) await reachChanged(tx, { systems: [row!.id] });
-    return getSystemView(tx, row!.id);
+  let reservoirId: string | null = null;
+  if (!RESERVOIRLESS_TYPES.includes(input.type)) {
+    const [res] = await tx
+      .insert(reservoir)
+      .values({ systemId: row!.id, name: input.name, volumeL: input.container?.volume_l ?? null })
+      .returning({ id: reservoir.id });
+    reservoirId = res!.id;
+  }
+  await tx.insert(site).values(siteKeys(input.layout).map((siteKey) => ({ systemId: row!.id, reservoirId, siteKey })));
+  if (opts.rules) await ensureTemplateRules(tx, { type: "system", id: row!.id });
+  const uses = await writeUses(tx, input.uses ?? [], {
+    time: new Date(),
+    target: { type: "system", id: row!.id },
+    context: "setup",
   });
+  await record(tx, {
+    action: "system.create",
+    target: { type: "system", id: row!.id, label: row!.name },
+    placeId: row!.locationId,
+    data: {
+      type: input.type,
+      rack_id: row!.rackId,
+      ...(row!.areaId && { area_id: row!.areaId }),
+      status: row!.status,
+      ...usesData(uses),
+    },
+  });
+  if (row!.areaId) await reachChanged(tx, { systems: [row!.id] });
+  return row!.id;
 }
 
 export type PatchSystem = {

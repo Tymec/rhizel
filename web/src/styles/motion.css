@@ -125,10 +125,6 @@ button.kit-row:active {
   height: 124px;
   border-radius: var(--radius);
 }
-.skel-spent {
-  height: 68px;
-  border-radius: var(--radius);
-}
 .skel-gear {
   height: 96px;
   border-radius: var(--radius);

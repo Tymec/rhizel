@@ -1,19 +1,21 @@
 import { useState } from "react";
 import { Link, NavLink } from "react-router";
-import { useAbout } from "../api/aboutQueries";
-import { newerRelease, VersionDot } from "../pages/settings/About";
 import { strings } from "../strings";
 import { QuickLog } from "./care/QuickLog";
 import { Icon } from "./icons";
-import { NAV_ITEMS, useDueCount, useSafetyBadge } from "./navItems";
+import { type NavItem, PLACES, useDueCount, useNavModel, useSafetyBadge } from "./navItems";
 
-const PHONE_ITEMS = NAV_ITEMS.filter((i) => i.phone !== false);
-const PHONE_LEFT = PHONE_ITEMS.slice(0, 2); // Today, Plants
-const PHONE_RIGHT = PHONE_ITEMS.slice(2, 4); // Places, Propagate
+const PHONE_LEFT = PLACES.slice(0, 2); // Today, Plants
+const PHONE_RIGHT = PLACES.slice(2, 4); // Spaces, Propagate
 
-/** Compact shield button for phone tab headers with pulsing --danger / --warn status dot (M5c §4). */
+/**
+ * Compact shield button for phone tab headers with pulsing --danger / --warn status dot (M5c §4). Only while Safety is
+ * pinned: a node moves water, or Safety is in use and not all good, or an emergency (spec 06 beats decluttering).
+ */
 export function PhoneSafetyLink() {
   const badge = useSafetyBadge();
+  const { safetyPinned } = useNavModel();
+  if (!safetyPinned) return null;
   return (
     <Link
       to="/safety"
@@ -27,21 +29,10 @@ export function PhoneSafetyLink() {
   );
 }
 
-/** Compact settings button for phone tab headers (Settings moved out of the bottom bar to fit the central + button). */
-export function PhoneSettingsLink() {
-  const about = useAbout().data;
-  return (
-    <Link to="/settings" className="icon-button phone-settings-btn" aria-label={strings.nav.settings}>
-      <Icon name="settings" size={20} />
-      {about && newerRelease(about) && <VersionDot />}
-    </Link>
-  );
-}
-
 export function BottomNav() {
   const due = useDueCount();
   const [quick, setQuick] = useState(false);
-  const renderItem = (item: (typeof NAV_ITEMS)[number]) => {
+  const renderItem = (item: NavItem) => {
     const badge = item.to === "/" && due > 0;
     return (
       <NavLink

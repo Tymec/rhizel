@@ -2,6 +2,7 @@ import type { ScopeMoney, ScopeQuery } from "@rhizel/shared";
 import { useId } from "react";
 import { Link } from "react-router";
 import { useScopeMoney } from "../../api/costQueries";
+import { useExtras } from "../../extras";
 import { formatMoney, formatUnitPrice, useCurrency } from "../../money";
 import { strings } from "../../strings";
 import { useWide } from "../../useWide";
@@ -26,9 +27,10 @@ type Props =
  * back anything. The card is optional: while loading or when the query fails it simply isn't shown (no retry UI).
  */
 export function MoneyCard(props: Props) {
-  const money = useScopeMoney(props.scope);
+  const { costs } = useExtras();
+  const money = useScopeMoney(props.scope, costs);
   const data = money.data;
-  if (!data || (data.lifetime_minor <= 0 && data.gave_back_minor <= 0)) return null;
+  if (!costs || !data || (data.lifetime_minor <= 0 && data.gave_back_minor <= 0)) return null;
   // Biggest part first (the server sends them so; kept here so the card never depends on it).
   const sorted = (parts: ScopeMoney["parts"]) => [...parts].sort((a, b) => b.minor - a.minor);
   const m = { ...data, parts: sorted(data.parts), month_parts: sorted(data.month_parts) };

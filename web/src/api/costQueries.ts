@@ -56,11 +56,11 @@ export const useCostSummary = (range: CostRange) =>
     // Switching the period keeps the cards in place until the new numbers arrive.
     placeholderData: keepPreviousData,
   });
-export const useScopeMoney = (scope: ScopeQuery) =>
+export const useScopeMoney = (scope: ScopeQuery, enabled = true) =>
   useQuery({
     queryKey: ck.scope(scope),
     queryFn: () => apiFetch<ScopeMoney>(`/api/costs/scope${qs({ type: scope.type, id: scope.id })}`),
-    enabled: scope.id !== "",
+    enabled: enabled && scope.id !== "",
   });
 
 export const usePurchase = (id: string) =>

@@ -66,3 +66,11 @@ describe("where an Activity target opens", () => {
     expect(targetPath({ type: "plant", id: "p1", label: "Basil" }, "r1")).toBe("/plants/p1");
   });
 });
+
+describe("extras in Activity", () => {
+  it("says which extra was switched", () => {
+    expect(what("settings.update", { changes: { "extras.costs": [false, true] } })).toBe("Costs enabled");
+    expect(what("settings.update", { changes: { "extras.nodes": [true, false] } })).toBe("Sensor nodes disabled");
+    expect(what("settings.update", { changes: { timezone: ["a", "b"] } })).toBe("Changed settings");
+  });
+});

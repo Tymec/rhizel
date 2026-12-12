@@ -46,23 +46,39 @@ export type PlacementTarget = z.infer<typeof PlacementTargetSchema>;
 const name = z.string().trim().min(1).max(80);
 const note = z.string().max(5000);
 
-export const PlantInputSchema = z.object({
-  name,
-  species_id: z.string().min(1),
-  cultivar: z.string().trim().max(80).optional(),
-  origin: z.enum(PLANT_ORIGINS),
-  origin_batch_id: z.uuid().optional(),
-  parent_plant_id: z.uuid().optional(),
-  acquired_at: DateSchema.optional(),
-  stage: z.enum(SPECIES_STAGES).optional(),
-  target: PlacementTargetSchema.nullable().optional(),
-  notes: z.string().max(5000).optional(),
-  tracking: z.enum(PLANT_TRACKING).optional(),
-  /** Start a settling-in period on the acquired date. Default: on for a division (full tracking), else off. */
-  settling_in: z.boolean().optional(),
-  /** The wishlist entry this plant fulfils; it moves to Got. */
-  wish_id: z.uuid().optional(),
-});
+/** The short add: the plant gets its own pot (or jar) named after it, in a room that exists or is made now. */
+export const NewHomeSchema = z
+  .object({
+    kind: z.enum(["soil_pot", "water_culture"]),
+    location_id: z.uuid().optional(),
+    room_name: z.string().trim().min(1).max(80).optional(),
+  })
+  .refine((h) => (h.location_id === undefined) !== (h.room_name === undefined), {
+    message: "Pick a room or name a new one",
+  });
+export type NewHome = z.infer<typeof NewHomeSchema>;
+
+export const PlantInputSchema = z
+  .object({
+    name,
+    species_id: z.string().min(1),
+    cultivar: z.string().trim().max(80).optional(),
+    origin: z.enum(PLANT_ORIGINS),
+    origin_batch_id: z.uuid().optional(),
+    parent_plant_id: z.uuid().optional(),
+    acquired_at: DateSchema.optional(),
+    stage: z.enum(SPECIES_STAGES).optional(),
+    target: PlacementTargetSchema.nullable().optional(),
+    notes: z.string().max(5000).optional(),
+    tracking: z.enum(PLANT_TRACKING).optional(),
+    /** Start a settling-in period on the acquired date. Default: on for a division (full tracking), else off. */
+    settling_in: z.boolean().optional(),
+    /** The wishlist entry this plant fulfils; it moves to Got. */
+    wish_id: z.uuid().optional(),
+    /** Instead of a target: make a pot or jar for this plant (named after it) in a room. */
+    new_home: NewHomeSchema.optional(),
+  })
+  .refine((p) => !(p.new_home && p.target), { message: "Give a place or a new home, not both", path: ["new_home"] });
 export type PlantInput = z.infer<typeof PlantInputSchema>;
 
 export const PlantPatchSchema = z.object({

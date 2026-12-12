@@ -131,12 +131,15 @@ export function EmptyBox({
   to,
   link,
   onGo,
+  onAdd,
 }: {
   text: string;
   icon?: IconName;
   to?: string;
   link?: string;
   onGo?: () => void;
+  /** The action opens a sheet on this page instead of leading somewhere: `link` is then a button. */
+  onAdd?: () => void;
 }) {
   return (
     <div className="empty-box">
@@ -147,6 +150,12 @@ export function EmptyBox({
           <Icon name="plus" size={16} />
           {link}
         </Link>
+      )}
+      {!to && link && onAdd && (
+        <button type="button" className="text-button" onClick={onAdd}>
+          <Icon name="plus" size={16} />
+          {link}
+        </button>
       )}
     </div>
   );

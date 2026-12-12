@@ -6,17 +6,19 @@ import { type CareSummary, useCareSummary } from "../api/careQueries";
 import { useCreateLocation, useLocations, usePlants, useSpeciesIcons, useSystems, useVessels } from "../api/queries";
 import { useSafety } from "../api/safetyQueries";
 import { useSingleFlight } from "../api/singleFlight";
-import { PhoneSafetyLink, PhoneSettingsLink } from "../components/BottomNav";
+import { PhoneSafetyLink } from "../components/BottomNav";
 import { kindLabel, useToday } from "../components/care/careWords";
 import { TextField } from "../components/fields";
 import { ProductForm } from "../components/gear/ProductForm";
 import { Icon } from "../components/icons";
 import { EmptyBox, Panel, Segmented } from "../components/kit";
 import { LidMap, occupantsBySite } from "../components/LidMap";
+import { MoreButton } from "../components/MoreButton";
 import { PlantIcon } from "../components/PlantIcon";
 import { errorText, loadErrorText } from "../components/SaveForm";
 import { Sheet, SheetFooter } from "../components/Sheet";
 import { Skeleton } from "../components/Skeleton";
+import { shown, useExtras } from "../extras";
 import { strings } from "../strings";
 import { useWide } from "../useWide";
 import { VESSEL_ICON } from "./Propagation";
@@ -203,7 +205,9 @@ export function Places() {
   const [addingProduct, setAddingProduct] = useState(false);
   // The tab lives in the URL so back, links and reloads keep it.
   const [params, setParams] = useSearchParams();
-  const shelf = params.get("tab") === "shelf";
+  const extras = useExtras();
+  const { supplies } = extras;
+  const shelf = supplies && params.get("tab") === "shelf";
   const create = useSingleFlight(useCreateLocation());
   const [draft, setDraft] = useState<{ name: string; error: unknown }>({ name: "", error: null });
   // Instant save (UI design §11.4): the sheet closes and the room shows at once; a refusal reopens the sheet with the name and the reason.
@@ -226,7 +230,13 @@ export function Places() {
   const rooms = locations.data ?? [];
   const addLabel = shelf ? strings.gear.shelf.add : strings.places.addRoom;
   const summary = wide
-    ? strings.places.summary(rooms.length, liveSystems.length, liveVessels.length, alive.length)
+    ? strings.places.summary(
+        rooms.length,
+        liveSystems.length,
+        liveVessels.length,
+        alive.length,
+        liveSystems.filter((s) => s.type === "soil_pot").length,
+      )
     : strings.places.summaryShort(rooms.length, alive.length);
 
   return (
@@ -268,25 +278,29 @@ export function Places() {
               <Icon name="plus" size={20} />
             </button>
             <PhoneSafetyLink />
-            <PhoneSettingsLink />
+            <MoreButton />
           </div>
         )}
       </header>
-      <Segmented
-        label={strings.gear.shelf.tabsLabel}
-        value={shelf ? "shelf" : "rooms"}
-        options={[
-          { value: "rooms", label: strings.gear.shelf.tabs.rooms },
-          { value: "shelf", label: strings.gear.shelf.tabs.shelf },
-        ]}
-        onChange={(t) => setParams(t === "shelf" ? { tab: "shelf" } : {}, { replace: true })}
-      />
+      {shown(extras, "supplies") && (
+        <Segmented
+          label={strings.gear.shelf.tabsLabel}
+          value={shelf ? "shelf" : "rooms"}
+          options={[
+            { value: "rooms", label: strings.gear.shelf.tabs.rooms },
+            { value: "shelf", label: strings.gear.shelf.tabs.shelf },
+          ]}
+          onChange={(t) => setParams(t === "shelf" ? { tab: "shelf" } : {}, { replace: true })}
+        />
+      )}
       {shelf && <ShelfTab />}
       {!shelf && (
         <>
           {locations.error && <p className="form-error">{loadErrorText(locations.error)}</p>}
           {!locations.data && !locations.error && <Skeleton kind="cards" rows={3} />}
-          {locations.data?.length === 0 && <EmptyBox text={strings.places.noRooms} />}
+          {locations.data?.length === 0 && (
+            <EmptyBox text={strings.places.noRooms} link={strings.places.addRoom} onAdd={() => setAdding(true)} />
+          )}
           <div className="stack stagger">
             {rooms.map((l, i) => {
               const sys = liveSystems.filter((s) => s.location_id === l.id);
@@ -312,6 +326,7 @@ export function Places() {
                       ves.length,
                       inRoom,
                       (areas.data ?? []).filter((a) => a.location_id === l.id).length,
+                      sys.filter((s) => s.type === "soil_pot").length,
                     )}
                     action={
                       !pending && (

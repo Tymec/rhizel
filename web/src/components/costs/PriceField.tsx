@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import { type PriceLink, usePrice, useSetPrice, useSetPriceOf } from "../../api/costQueries";
+import { useExtras } from "../../extras";
 import { browserLocale, currencySign, moneyInput, parseMoney, useCurrency } from "../../money";
 import { strings } from "../../strings";
 import { TextField } from "../fields";
@@ -25,7 +26,9 @@ export function PriceBox({
   disabled?: boolean;
 }) {
   const currency = useCurrency();
+  const { costs } = useExtras();
   const ok = priceOk(value);
+  if (!costs) return null;
   return (
     <TextField
       label={P.label}

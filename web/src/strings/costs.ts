@@ -4,7 +4,6 @@ export const costs = {
     title: "Costs",
     spent: "Spent",
     grown: "Grown",
-    spentThisMonth: "Spent this month",
     /** "This month · November" */
     rangeTitle: (range: string, detail: string) => `${range} · ${detail}`,
     boughtElectricity: (bought: string, electricity: string) => `Bought ${bought} · Electricity ${electricity}`,

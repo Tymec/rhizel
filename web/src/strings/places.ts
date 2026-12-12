@@ -30,13 +30,23 @@ export const places = {
       "Only an empty room can be deleted. Move its systems and vessels to another room first (Edit on each one), and move its equipment to another room or delete it.",
     vessels: "Propagation",
     saveRoom: "Save",
-    summary: (rooms: number, systems: number, vessels: number, plants: number) =>
-      [count(rooms, "room"), count(systems, "system"), count(vessels, "vessel"), count(plants, "plant")].join(" · "),
+    /** `pots` are the soil pots among `systems`: named as pots, not systems. */
+    summary: (rooms: number, systems: number, vessels: number, plants: number, pots = 0) =>
+      [
+        count(rooms, "room"),
+        pots > 0 && count(pots, "pot"),
+        systems - pots > 0 && count(systems - pots, "system"),
+        count(vessels, "vessel"),
+        count(plants, "plant"),
+      ]
+        .filter(Boolean)
+        .join(" · "),
     summaryShort: (rooms: number, plants: number) => `${count(rooms, "room")} · ${count(plants, "plant")}`,
-    roomMeta: (systems: number, vessels: number, plants: number, areas = 0) =>
+    roomMeta: (systems: number, vessels: number, plants: number, areas = 0, pots = 0) =>
       [
         areas && count(areas, "area"),
-        systems && count(systems, "system"),
+        pots > 0 && count(pots, "pot"),
+        systems - pots > 0 && count(systems - pots, "system"),
         vessels && count(vessels, "vessel"),
         plants && count(plants, "plant"),
       ]

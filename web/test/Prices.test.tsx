@@ -25,6 +25,7 @@ import {
   plant,
   product,
   ROOM,
+  settingsFixture,
   species,
 } from "./fixtures";
 import { httpError, mockApi, renderAt } from "./render";
@@ -41,6 +42,23 @@ beforeEach(() => {
 });
 afterEach(() => {
   vi.restoreAllMocks();
+});
+
+describe("Price field with Costs off", () => {
+  it("a packet form has no Price box and still saves", async () => {
+    const user = userEvent.setup();
+    const calls = mockApi({
+      "GET /api/settings": settingsFixture({ currency: "PLN", extras: { costs: false } }),
+      "GET /api/species": species,
+      "POST /api/packets": packet(),
+    });
+    renderAt(<PacketForm speciesId="capsicum-chinense" onDone={() => {}} />, { path: "/", url: "/" });
+    await user.type(await screen.findByLabelText(strings.packets.fields.countExact), "8");
+    await waitFor(() => expect(screen.queryByLabelText(C.price.label)).toBeNull());
+    await user.click(screen.getByRole("button", { name: strings.packets.save }));
+    await waitFor(() => expect(sent(calls, "POST", "/api/packets")).toBeDefined());
+    expect(calls.some((c) => c.method === "PUT")).toBe(false);
+  });
 });
 
 describe("Price field", () => {
@@ -251,12 +269,13 @@ describe("Price field", () => {
       [`PUT /api/prices/plant/${NEW}`]: { line: {} },
     });
     renderAt(<AddPlant />, { path: "/plants/new", url: "/plants/new" });
-    await user.type(await screen.findByLabelText(strings.plants.name), "Monstera A");
+    await user.type(await screen.findByRole("textbox", { name: /What is it/ }), "mon");
+    await user.click(screen.getByRole("radio", { name: "Monstera" }));
     await user.type(screen.getByLabelText(C.price.label), "54");
     await user.click(screen.getByRole("button", { name: strings.plants.origins.seed }));
     expect(screen.queryByLabelText(C.price.label)).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: strings.plants.origins.bought }));
-    await user.click(screen.getByRole("button", { name: strings.actions.add }));
+    await user.click(screen.getByRole("button", { name: strings.shortAdd.submit }));
     await waitFor(() => expect(sent(calls, "PUT", `/api/prices/plant/${NEW}`)).toBeDefined());
     expect(sent(calls, "PUT", `/api/prices/plant/${NEW}`)!.body).toEqual({ amount_minor: 5400, bought_on: today });
   });

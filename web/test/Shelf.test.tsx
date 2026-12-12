@@ -1,9 +1,9 @@
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Places } from "../src/pages/Places";
 import { strings } from "../src/strings";
-import { PRODUCT_ID, product, ROOM } from "./fixtures";
+import { PRODUCT_ID, product, ROOM, settingsFixture } from "./fixtures";
 import { setWide } from "./media";
 import { mockApi, renderAt } from "./render";
 
@@ -57,6 +57,20 @@ const shelf = (extra: Record<string, unknown> = {}) => {
   renderAt(<Places />, { path: "/places", url: "/places?tab=shelf" });
   return calls;
 };
+
+describe("Supplies extra off", () => {
+  it("Places shows rooms only: no Shelf switch, and ?tab=shelf falls back to Rooms", async () => {
+    shelf({ "GET /api/settings": settingsFixture({ extras: { supplies: false } }) });
+    await waitFor(() => expect(screen.queryByRole("group", { name: S.shelf.tabsLabel })).toBeNull());
+    expect(screen.queryByText("Part A")).toBeNull();
+    expect(await screen.findByText(ROOM.name)).toBeInTheDocument();
+  });
+
+  it("on, the switch is there", async () => {
+    shelf({ "GET /api/settings": settingsFixture() });
+    expect(await screen.findByRole("group", { name: S.shelf.tabsLabel })).toBeInTheDocument();
+  });
+});
 
 describe("Shelf tab", () => {
   it("groups by role in table order and hides empty roles", async () => {
