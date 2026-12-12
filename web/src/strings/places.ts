@@ -183,6 +183,8 @@ export const places = {
       water_c: "Water temp (°C)",
       water_every_days: "Water every (days)",
       humidity_pct: "Humidity (%)",
+      lux: "Light (lx)",
+      dli: "Daily light (mol/day)",
     } as Record<string, string>,
     fertilizeEvery: "Feed every (days)",
     light: "Light",

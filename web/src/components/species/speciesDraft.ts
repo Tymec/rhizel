@@ -1,7 +1,7 @@
 import { type PlantIconName, type Profile, SPECIES_STAGES, type Species, SpeciesSchema } from "@rhizel/shared";
 import { num, str } from "../fields";
 
-export const RANGE_METRICS = ["ph", "ec", "water_c", "water_every_days", "humidity_pct"] as const;
+export const RANGE_METRICS = ["ph", "ec", "water_c", "water_every_days", "humidity_pct", "lux", "dli"] as const;
 export type RangeMetric = (typeof RANGE_METRICS)[number];
 
 export type ProfileDraft = {
