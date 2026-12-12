@@ -2,6 +2,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { levelBody, levelFrom, levelProblems } from "../src/components/gear/levelState";
+import { Equipment } from "../src/pages/Equipment";
 import { Room } from "../src/pages/Room";
 import { strings } from "../src/strings";
 import { equipment, ROOM } from "./fixtures";
@@ -12,6 +13,12 @@ const L = S.level;
 
 const roomApi = (list: unknown[], extra: Record<string, unknown> = {}) =>
   mockApi({
+    ...Object.fromEntries(
+      (list as { id: string }[]).map((e) => [
+        `GET /api/equipment/${e.id}`,
+        { ...e, month_cost_minor: null, month_kwh: null, readings: [] },
+      ]),
+    ),
     [`GET /api/locations/${ROOM.id}`]: ROOM,
     "GET /api/locations": [ROOM],
     "GET /api/racks": [],
@@ -24,9 +31,14 @@ const roomApi = (list: unknown[], extra: Record<string, unknown> = {}) =>
   });
 const open = async (name: RegExp) => {
   const user = userEvent.setup();
-  renderAt(<Room />, { path: "/places/:locationId", url: `/places/${ROOM.id}` });
-  await user.click(await screen.findByRole("button", { name }));
-  return { user, sheet: screen.getByRole("dialog") };
+  renderAt(<Room />, {
+    path: "/places/:locationId",
+    url: `/places/${ROOM.id}`,
+    more: [{ path: "/equipment/:id", element: <Equipment /> }],
+  });
+  await user.click(await screen.findByRole("link", { name }));
+  await user.click(await screen.findByRole("button", { name: strings.actions.edit }));
+  return { user, sheet: await screen.findByRole("dialog") };
 };
 const fold = (sheet: HTMLElement) => within(sheet).queryByText(L.title)?.closest("details") ?? null;
 const lamp = (over: Record<string, unknown> = {}) => equipment({ watts: 200, hours_per_day: 16, ...over });

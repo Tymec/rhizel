@@ -117,7 +117,6 @@ export function Vessel() {
       locationId={v.location_id}
       roomName={rooms.data?.find((r) => r.id === v.location_id)?.name}
       canAdd={active}
-      canEdit={active}
     />
   );
   const moneyCard = <MoneyCard variant="place" scope={here} />;

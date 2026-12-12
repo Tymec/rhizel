@@ -1,4 +1,4 @@
-import type { LightDisplay, LightView } from "@rhizel/shared";
+import { type LightDisplay, type LightView, relTime } from "@rhizel/shared";
 import { shortDay } from "./components/care/careWords";
 import { strings } from "./strings";
 
@@ -40,4 +40,13 @@ export function lightLine(light: LightView, display: LightDisplay): LightLine {
   const verdicts = shown.filter((v) => v !== null);
   const tone = verdicts.length === 0 ? "muted" : verdicts.every((v) => v === "in_range") ? "ok" : "warn";
   return { text: parts.join(" · "), tone, fallbackToLux: display !== "lux" && noDli };
+}
+
+/** When a reading was taken: "just now", "12 min ago", "2 h ago", then "yesterday", "3 d ago" and dates. */
+export function readingAgo(iso: string, now = new Date()): string {
+  const mins = Math.round((now.getTime() - Date.parse(iso)) / 60_000);
+  if (mins < 2) return T.justNow;
+  if (mins < 60) return T.minAgo(mins);
+  if (mins < 24 * 60) return T.hourAgo(Math.floor(mins / 60));
+  return relTime(iso, now);
 }

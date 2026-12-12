@@ -209,35 +209,38 @@ export const product = (over: Record<string, unknown> = {}) => ({
 });
 
 export const EQUIPMENT_ID = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
-export const equipment = (over: Record<string, unknown> = {}) => ({
-  id: EQUIPMENT_ID,
-  location_id: ROOM.id,
-  rack_id: null,
-  rack_name: null,
-  kind: "light",
-  name: "LED panel",
-  power: "fixed",
-  watts: 45,
-  hours_per_day: 16,
-  in_use_since: "2026-11-01",
-  notes: null,
-  status: "active",
-  retired_at: null,
-  serves: [],
-  whole_room: false,
-  beside: [],
-  reaches: { whole_room: false, counts: { systems: 0, vessels: 0, plants: 0 }, areas: [], items: [] },
-  level: null,
-  level_max: null,
-  on_at: null,
-  off_at: null,
-  setpoint_c: null,
-  measured_watts: null,
-  measured_level: null,
-  used_watts: 45,
-  latest_probe: null,
-  ...over,
-});
+/** used_watts follows watts unless given. */
+export const equipment = (over: Record<string, unknown> = {}) => {
+  const e = {
+    id: EQUIPMENT_ID,
+    location_id: ROOM.id,
+    rack_id: null,
+    rack_name: null,
+    kind: "light",
+    name: "LED panel",
+    power: "fixed",
+    watts: 45,
+    hours_per_day: 16,
+    in_use_since: "2026-11-01",
+    notes: null,
+    status: "active",
+    retired_at: null,
+    serves: [],
+    whole_room: false,
+    beside: [],
+    reaches: { whole_room: false, counts: { systems: 0, vessels: 0, plants: 0 }, areas: [], items: [] },
+    level: null,
+    level_max: null,
+    on_at: null,
+    off_at: null,
+    setpoint_c: null,
+    measured_watts: null,
+    measured_level: null,
+    latest_probe: null,
+    ...over,
+  };
+  return { ...e, used_watts: "used_watts" in over ? over.used_watts : e.watts };
+};
 
 /** GET /api/light for a plant: 23k lx, no range, no DLI, unless given. */
 export const lightView = (over: Partial<LightView> = {}): LightView => ({

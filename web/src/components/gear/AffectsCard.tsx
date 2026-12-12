@@ -1,6 +1,6 @@
-import type { AffectsEntry, EquipmentView, ServeTarget } from "@rhizel/shared";
+import type { AffectsEntry, ServeTarget } from "@rhizel/shared";
 import { useState } from "react";
-import { useAffects, useEquipment } from "../../api/gearQueries";
+import { useAffects } from "../../api/gearQueries";
 import { strings } from "../../strings";
 import { Icon } from "../icons";
 import { Card, Row } from "../kit";
@@ -31,37 +31,26 @@ export function AffectsCard({
   locationId,
   roomName,
   canAdd,
-  canEdit,
 }: {
   type: ServeTarget;
   id: string;
   locationId?: string;
   roomName?: string;
   canAdd: boolean;
-  canEdit: boolean;
 }) {
   const list = useAffects(type, id);
-  // The full records, for the edit sheet (retired ones too: a stopped device still names what it reached).
-  const gear = useEquipment({ location_id: locationId ?? "", include_retired: true }, Boolean(locationId));
-  // The thing being edited stays until the sheet has closed, so its title doesn't flip while it slides away.
+  // Adding opens the sheet; a row opens the equipment's own page.
   const [sheetOpen, setSheetOpen] = useState(false);
-  const [editing, setEditing] = useState<EquipmentView | undefined>();
-  const openSheet = (e?: EquipmentView) => {
-    setEditing(e);
-    setSheetOpen(true);
-  };
   if (list.isPending) return <span className="skel skel-gear" aria-hidden="true" />;
   if (!list.data && !list.isError) return null;
   if (list.data?.length === 0 && !canAdd) return null;
   const entries = list.data ?? [];
-  const edit =
-    canEdit && locationId ? (equipmentId: string) => gear.data?.find((e) => e.id === equipmentId) : undefined;
   return (
     <section className="stack-tight" aria-label={S.title}>
       <div className="section-h">
         <h2>{S.title}</h2>
         {canAdd && locationId && (
-          <button type="button" className="link-button settings-add" onClick={() => openSheet()}>
+          <button type="button" className="link-button settings-add" onClick={() => setSheetOpen(true)}>
             <Icon name="plus" size={16} />
             {E.add}
           </button>
@@ -74,23 +63,20 @@ export function AffectsCard({
           </p>
         )}
         {list.data?.length === 0 && <p className="muted small gear-pad">{S.none}</p>}
-        {entries.map((a) => {
-          const full = edit?.(a.equipment.id);
-          return (
-            <Row
-              key={`${a.equipment.id}:${a.via}:${a.via_name}`}
-              title={
-                <>
-                  {a.equipment.name}
-                  {a.position === "beside" && <span className="badge badge-plain affects-badge">{S.beside}</span>}
-                </>
-              }
-              sub={lineOf(a)}
-              onClick={full ? () => openSheet(full) : undefined}
-              chevron={Boolean(full)}
-            />
-          );
-        })}
+        {entries.map((a) => (
+          <Row
+            key={`${a.equipment.id}:${a.via}:${a.via_name}`}
+            title={
+              <>
+                {a.equipment.name}
+                {a.position === "beside" && <span className="badge badge-plain affects-badge">{S.beside}</span>}
+              </>
+            }
+            sub={lineOf(a)}
+            to={`/equipment/${a.equipment.id}`}
+            chevron
+          />
+        ))}
       </Card>
       {locationId && (
         <EquipmentSheet
@@ -98,7 +84,6 @@ export function AffectsCard({
           onClose={() => setSheetOpen(false)}
           locationId={locationId}
           roomName={roomName}
-          equipment={editing}
           preServe={canAdd ? { type, id } : undefined}
         />
       )}

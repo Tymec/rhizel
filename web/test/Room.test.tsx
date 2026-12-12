@@ -377,7 +377,7 @@ describe("Room page folds on the phone", () => {
     });
     expect(eq.open).toBe(false);
     await user.click(eq.querySelector("summary") as HTMLElement);
-    expect(within(eq).getByRole("button", { name: /LED panel/ })).toBeInTheDocument();
+    expect(within(eq).getByRole("link", { name: /LED panel/ })).toBeInTheDocument();
     expect(within(eq).getByText(strings.roomPage.stopped(1))).toBeInTheDocument();
     await user.click(within(eq).getByRole("button", { name: strings.gear.equipment.add }));
     expect(await screen.findByRole("dialog", { name: strings.gear.equipment.add })).toBeInTheDocument();

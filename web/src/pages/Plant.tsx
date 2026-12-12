@@ -137,9 +137,7 @@ function PlantPage({ p, species }: { p: PlantView; species?: SpeciesView }) {
     ) : (
       alive && pl && <WherePlace p={p} onMove={() => setSheet("move")} />
     );
-  const affectsCard = alive && (
-    <AffectsCard type="plant" id={p.id} locationId={pl?.location_id} canAdd={false} canEdit />
-  );
+  const affectsCard = alive && <AffectsCard type="plant" id={p.id} locationId={pl?.location_id} canAdd={false} />;
   const placeLink = !pl ? null : pl.type === "vessel" ? `/vessels/${pl.vessel_id}` : `/systems/${pl.system_id}`;
 
   const room = useLocations().data?.find((r) => r.id === pl?.location_id)?.name;

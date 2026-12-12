@@ -611,3 +611,11 @@
 .level-question .segmented {
   width: 100%;
 }
+
+/* The equipment page: one column on a phone, two on a computer. */
+.equipment-cols {
+  display: grid;
+  gap: 20px;
+  align-items: start;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}

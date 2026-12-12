@@ -233,7 +233,6 @@ export function System() {
                       locationId={s.location_id}
                       roomName={room.data?.name}
                       canAdd={!retired}
-                      canEdit={!retired}
                     />
                   </div>
                 </div>
@@ -256,7 +255,6 @@ export function System() {
                     locationId={s.location_id}
                     roomName={room.data?.name}
                     canAdd={!retired}
-                    canEdit={!retired}
                   />
                 </div>
                 <div className="stack">
@@ -282,7 +280,6 @@ export function System() {
                 locationId={s.location_id}
                 roomName={room.data?.name}
                 canAdd={!retired}
-                canEdit={!retired}
               />
               <ScopeHistory scope={{ type: "system", id: s.id, name: s.name }} />
               {photoStrip}
@@ -308,7 +305,6 @@ export function System() {
             locationId={s.location_id}
             roomName={room.data?.name}
             canAdd={!retired}
-            canEdit={!retired}
           />
           {!retired && <RemindersList scope={careScope} />}
           <ScopeHistory scope={{ type: "system", id: s.id, name: s.name }} />
