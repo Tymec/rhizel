@@ -12,6 +12,13 @@ import { Card, Row } from "../kit";
 const S = strings.welcome;
 const WATER_KINDS: CareKind[] = ["water", "change_water", "top_up"];
 
+/** "Basil pot · Kitchen" is just "Kitchen" for a pot that is only named after its plant (the one Add plant makes). */
+function placeOf(name: string, where: string | null): string | null {
+  const cut = where?.lastIndexOf(" · ") ?? -1;
+  if (!where || cut < 0 || !where.toLowerCase().startsWith(name.toLowerCase())) return where;
+  return where.slice(cut + 3);
+}
+
 type Scope = NonNullable<NonNullable<WelcomeView["first_plant"]>["scope"]>;
 
 /** The one-tap button of step 2: the first water-like kind the first plant's pot is reminded about. */
@@ -80,7 +87,7 @@ export function WelcomeCard({ welcome, onAddPlant }: { welcome: WelcomeView; onA
           done={!!plant}
           dim={false}
           title={S.steps.plant.title}
-          sub={plant ? S.plantDone(plant.name, plant.where) : S.steps.plant.sub}
+          sub={plant ? S.plantDone(plant.name, placeOf(plant.name, plant.where)) : S.steps.plant.sub}
           action={
             current === 1 && (
               <button type="button" className={wide ? "button-primary" : "button-main"} onClick={onAddPlant}>

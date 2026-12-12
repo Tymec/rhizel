@@ -292,7 +292,9 @@ export function Places() {
         <>
           {locations.error && <p className="form-error">{loadErrorText(locations.error)}</p>}
           {!locations.data && !locations.error && <Skeleton kind="cards" rows={3} />}
-          {locations.data?.length === 0 && <EmptyBox text={strings.places.noRooms} />}
+          {locations.data?.length === 0 && (
+            <EmptyBox text={strings.places.noRooms} link={strings.places.addRoom} onAdd={() => setAdding(true)} />
+          )}
           <div className="stack stagger">
             {rooms.map((l, i) => {
               const sys = liveSystems.filter((s) => s.location_id === l.id);

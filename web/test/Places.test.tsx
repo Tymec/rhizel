@@ -26,6 +26,20 @@ describe("Places", () => {
     expect(screen.queryByRole("button", { name: strings.places.addRoom })).toBeNull();
   });
 
+  it("an install without a room offers Add room right in the empty box", async () => {
+    mockApi({
+      "GET /api/locations": [],
+      "GET /api/systems": [],
+      "GET /api/vessels": [],
+      "GET /api/plants": [],
+      "GET /api/species": species,
+    });
+    renderAt(<Places />, { path: "/places", url: "/places" });
+    const box = (await screen.findByText(strings.places.noRooms)).closest(".empty-box") as HTMLElement;
+    await userEvent.click(within(box).getByRole("button", { name: strings.places.addRoom }));
+    expect(await screen.findByRole("textbox", { name: strings.places.roomName })).toBeInTheDocument();
+  });
+
   it("places cards show plain status", async () => {
     mockApi({
       "GET /api/locations": [ROOM],

@@ -58,7 +58,8 @@ describe("Welcome card", () => {
     const calls = setup(welcomeFixture({ first_plant: FIRST }), {
       "POST /api/maintenance": { id: "m1", time: new Date().toISOString() },
     });
-    expect(await screen.findByText(W.plantDone("Basil", FIRST.where))).toBeInTheDocument();
+    // The pot Add plant made is only named after the plant: the line names the plant and the room.
+    expect(await screen.findByText(W.plantDone("Basil", "Kitchen"))).toBeInTheDocument();
     expect(screen.getByText(W.careAsk("Basil"))).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: W.watered }));
     await waitFor(() =>
@@ -68,6 +69,11 @@ describe("Welcome card", () => {
         kind: "water",
       }),
     );
+  });
+
+  it("a pot with a name of its own stays in step 1's line", async () => {
+    setup(welcomeFixture({ first_plant: { ...FIRST, where: "Blue vase · Kitchen" } }));
+    expect(await screen.findByText(W.plantDone("Basil", "Blue vase · Kitchen"))).toBeInTheDocument();
   });
 
   it("with care logged, step 3 is current", async () => {

@@ -17,6 +17,7 @@
 - Add plant asks three things: what it is, its name and where it lives. Rhizel makes the pot (or jar) and, on a new install, a first room called Home. Where it came from, since, price, variety, growth stage and notes are under More details, with plainer words (Variety, Split, Just for looks). Pressing Enter picks the first match, and a kind that isn't in the list is added on the way: you come back to the form with it picked.
 - A new install opens on a short Welcome: add your first plant, log care once, turn on reminders, with doors for adding many plants, growing in water and bringing back a backup. It goes away once the three steps are done, or with Hide this guide.
 - The Plants list puts plants that have a pot or jar to themselves under their room, instead of a heading for every pot.
+- An empty Spaces page offers Add room right in the empty box.
 - Today shows the grouping choice only when there are six or more tasks, as a quiet Group by task link instead of a switch.
 - A plant's page leads with what it needs now: one sentence and one button (Water today, Watered), then Note, Photo and More care, and Coming up. Everything else is behind More care, the ⋯ menu (Edit details, Move, End) or the About this plant fold.
 

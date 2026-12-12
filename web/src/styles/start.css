@@ -215,6 +215,12 @@
 .start-chips a.picker-chip {
   text-decoration: none;
 }
+/* Phone: these chips are the answer to a question, so each gets the full touch height. */
+@media (max-width: 899px) {
+  .start-chips .picker-chip {
+    min-height: var(--tap);
+  }
+}
 /* The picked kind sits where the search box was, in a box of the same size, with Change at its end. */
 .species-picked {
   display: flex;
