@@ -2,10 +2,11 @@ import type { EndStatus, PlantView, TimelineEvent } from "@rhizel/shared";
 import { useMemo, useState } from "react";
 import { Link, useParams } from "react-router";
 import { useHarvests, useHealthIssues, usePlant, useTimeline } from "../api/plantQueries";
-import { type SpeciesView, useSpecies, useSpeciesIcons } from "../api/queries";
-import { CareTiles, useCareLogger } from "../components/care/CareTiles";
+import { type SpeciesView, useLocations, useSpecies, useSpeciesIcons } from "../api/queries";
+import { useCareLogger } from "../components/care/CareTiles";
 import { useDaysSince } from "../components/care/careWords";
 import { MoneyCard } from "../components/costs/MoneyCard";
+import { Fold } from "../components/Fold";
 import { AffectsCard } from "../components/gear/AffectsCard";
 import { HarvestSheet } from "../components/HarvestSheet";
 import { Icon, type IconName, PlantGlyph } from "../components/icons";
@@ -26,13 +27,13 @@ import { EntrySheet } from "./History";
 import {
   CareTargets,
   HistoryCard,
-  MoreCare,
   OpenIssue,
+  PlantMoreCare,
   PlantReadings,
-  primaryCare,
   WhereItSits,
   WherePlace,
 } from "./plant/cards";
+import { ComingUp, FocusCard } from "./plant/FocusCard";
 import {
   ArchivePrompt,
   DetailsForm,
@@ -50,6 +51,8 @@ import { MoveSheet } from "./plant/MoveSheet";
 import { Lineage, ModifierChips, MoreModifiers, SettlingSheet } from "./plant/modifiers";
 
 const NO_HARVEST: readonly string[] = ["germinating", "rooting", "seedling"];
+const HARVEST_STAGES: readonly string[] = ["flowering", "fruiting"];
+const S = strings.plantFocus;
 
 type SheetName =
   | "harvest"
@@ -59,6 +62,7 @@ type SheetName =
   | "stage"
   | "move"
   | "more"
+  | "menu"
   | "details"
   | "end"
   | "putBack"
@@ -136,9 +140,61 @@ function PlantPage({ p, species }: { p: PlantView; species?: SpeciesView }) {
   );
   const placeLink = !pl ? null : pl.type === "vessel" ? `/vessels/${pl.vessel_id}` : `/systems/${pl.system_id}`;
 
+  const room = useLocations().data?.find((r) => r.id === pl?.location_id)?.name;
+  const heroSub = [p.cultivar, room, S.day(daysSince(p.acquired_at))].filter(Boolean).join(" · ");
+  const harvestHere = canHarvest && (hasHarvests || HARVEST_STAGES.includes(stage));
+  const menu = alive && (
+    <button type="button" className="icon-button" aria-label={S.menu} onClick={() => setSheet("menu")}>
+      <Icon name="more" />
+    </button>
+  );
+  const chips = (
+    <div className="chips">
+      {placeLink ? (
+        <Link to={placeLink} className="chip-pill chip-link">
+          {where}
+        </Link>
+      ) : (
+        <span className="chip-pill">{where}</span>
+      )}
+      {wide &&
+        openIssues.map((i) => (
+          <span key={i.id} className="chip-pill chip-warn">
+            {strings.plant.issueChip(i.name, i.treatments.length > 0)}
+          </span>
+        ))}
+      {!alive && <Badge tone="plain">{strings.plants.endStatus[p.status as EndStatus]}</Badge>}
+      {alive && <ModifierChips p={p} onSettling={() => setSheet("settling")} />}
+    </div>
+  );
+  const readings = pl?.type === "site" && species && <PlantReadings p={p} species={species} systemId={pl.system_id} />;
+  const comingUp = alive && <ComingUp scope={careScope} log={careLog.log} />;
+  const stageRow = alive && !display && (
+    <Card>
+      <Row
+        title={strings.stages[stage] ?? stage}
+        sub={strings.plants.stage}
+        side={<span className="link-button">{S.change}</span>}
+        onClick={() => setSheet("stage")}
+      />
+    </Card>
+  );
+  const targets = species && <CareTargets p={p} species={species} open={() => setSheet("targets")} bare />;
+  const history = (
+    <section className="stack-tight" aria-label={strings.plant.history}>
+      <div className="section-h">
+        <h2>{strings.plant.history}</h2>
+        {events.length > 5 && <Link to={`/plants/${p.id}/history`}>{strings.plant.seeAll(events.length)}</Link>}
+      </div>
+      <Card pad>
+        <TimelineList events={events.slice(0, 5)} onOpen={setEntry} plant />
+      </Card>
+    </section>
+  );
+
   return (
     <section className={wide ? "page stack plant-wide" : "page stack"}>
-      <TopBar backTo="/plants" backLabel={strings.pages.plants} title={p.name} />
+      <TopBar backTo="/plants" backLabel={strings.pages.plants} title={p.name} menu={menu} />
       {wide ? (
         <>
           <header className="plant-hero">
@@ -148,72 +204,31 @@ function PlantPage({ p, species }: { p: PlantView; species?: SpeciesView }) {
               ) : (
                 <PlantGlyph name={iconOf(p.species.id)} size={120} />
               )}
-              <button type="button" className="plant-pic-add" onClick={() => setSheet("photo")}>
-                <Icon name="photo" size={16} />
-                {strings.plant.addPhoto}
-              </button>
             </div>
             <div className="plant-hero-main">
               <div>
                 <h1 className="plant-name">{p.name}</h1>
-                <div className="muted latin">
-                  {[p.species.latin ?? p.species.common, p.cultivar].filter(Boolean).join(" · ")}
-                </div>
+                <div className="muted latin">{heroSub}</div>
                 <Lineage p={p} />
               </div>
-              <div className="chips">
-                {!display && (
-                  <span className="chip-pill chip-soft">
-                    {strings.plant.stageDay(strings.stages[stage] ?? stage, daysSince(p.acquired_at))}
-                  </span>
-                )}
-                {placeLink ? (
-                  <Link to={placeLink} className="chip-pill chip-link">
-                    {where}
-                  </Link>
-                ) : (
-                  <span className="chip-pill">{where}</span>
-                )}
-                {openIssues.map((i) => (
-                  <span key={i.id} className="chip-pill chip-warn">
-                    {strings.plant.issueChip(i.name, i.treatments.length > 0)}
-                  </span>
-                ))}
-                {!alive && <Badge tone="plain">{strings.plants.endStatus[p.status as EndStatus]}</Badge>}
-                {alive && <ModifierChips p={p} onSettling={() => setSheet("settling")} />}
-              </div>
+              {chips}
               {hasHarvests && <HeroStats data={harvests.data!} endedAt={p.ended_at} />}
+              {alive && <FocusCard scope={careScope} log={careLog.log} inline />}
               <div className="plant-actions">
-                {canHarvest && (
-                  <button type="button" className="button-primary" onClick={() => setSheet("harvest")}>
-                    <Icon name="harvest" size={19} />
-                    {strings.plant.tiles.harvest}
-                  </button>
+                {harvestHere && (
+                  <Action icon="harvest" label={strings.plant.tiles.harvest} onClick={() => setSheet("harvest")} />
                 )}
                 <Action icon="note" label={strings.plant.tiles.note} onClick={() => setSheet("note")} />
-                <Action icon="health" label={strings.plant.tiles.health} onClick={() => setSheet("health")} />
-                {alive && !display && (
-                  <Action icon="stage" label={strings.plant.tiles.stage} onClick={() => setSheet("stage")} />
-                )}
-                {alive && <Action icon="move" label={strings.plant.tiles.move} onClick={() => setSheet("move")} />}
-                {alive && <Action icon="more" label={strings.plant.tiles.more} onClick={() => setSheet("more")} />}
+                <Action icon="photo" label={strings.plant.tiles.photo} onClick={() => setSheet("photo")} />
+                {alive && <Action icon="more" label={S.moreCare} onClick={() => setSheet("more")} />}
               </div>
             </div>
           </header>
           {issueCards}
           <div className="plant-cols">
             <div className="stack">
-              {alive && (
-                <section className="stack-tight" aria-label={strings.plantCare.title}>
-                  <div className="section-h">
-                    <h2>{strings.plantCare.title}</h2>
-                  </div>
-                  <CareTiles scope={careScope} />
-                </section>
-              )}
-              {whereBlock}
-              {affectsCard}
-              {pl?.type === "site" && species && <PlantReadings p={p} species={species} systemId={pl.system_id} />}
+              {readings}
+              {comingUp}
               {hasHarvests && (
                 <HarvestCard
                   data={harvests.data!}
@@ -224,7 +239,14 @@ function PlantPage({ p, species }: { p: PlantView; species?: SpeciesView }) {
                   values={false}
                 />
               )}
-              {species && <CareTargets p={p} species={species} open={() => setSheet("targets")} />}
+              {whereBlock}
+              {affectsCard}
+              <Fold label={S.aboutPlant} meta={S.aboutSub}>
+                <div className="stack">
+                  {stageRow}
+                  {targets}
+                </div>
+              </Fold>
             </div>
             <div className="stack">
               {moneyCard}
@@ -243,75 +265,34 @@ function PlantPage({ p, species }: { p: PlantView; species?: SpeciesView }) {
             )}
             <div className="hero-main">
               <h1 className="hero-title">{p.name}</h1>
-              <div className="muted latin">
-                {[p.species.latin ?? p.species.common, p.cultivar].filter(Boolean).join(" · ")}
-              </div>
+              <div className="muted latin">{heroSub}</div>
               <Lineage p={p} />
             </div>
           </header>
-          <div className="chips">
-            {!display && (
-              <span className="chip-pill chip-soft">
-                {strings.plant.stageDay(strings.stages[stage] ?? stage, daysSince(p.acquired_at))}
-              </span>
-            )}
-            {placeLink ? (
-              <Link to={placeLink} className="chip-pill chip-link">
-                {where}
-              </Link>
-            ) : (
-              <span className="chip-pill">{where}</span>
-            )}
-            {!alive && <Badge tone="plain">{strings.plants.endStatus[p.status as EndStatus]}</Badge>}
-            {alive && <ModifierChips p={p} onSettling={() => setSheet("settling")} />}
-          </div>
+          {chips}
 
           {issueCards}
 
-          <div className="stack-tight">
-            {alive && <CareTiles scope={careScope} only={primaryCare} />}
-            <div className="tiles">
-              {canHarvest && (
-                <Tile
-                  icon="harvest"
-                  label={strings.plant.tiles.harvest}
-                  sub={total ? strings.plant.soFar(Math.round(total)) : undefined}
-                  onClick={() => setSheet("harvest")}
-                />
-              )}
-              <Tile icon="note" label={strings.plant.tiles.note} onClick={() => setSheet("note")} />
-              <Tile icon="photo" label={strings.plant.tiles.photo} onClick={() => setSheet("photo")} />
-              <Tile icon="health" label={strings.plant.tiles.health} onClick={() => setSheet("health")} />
-              {alive && !display && (
-                <Tile
-                  icon="stage"
-                  label={strings.plant.tiles.stage}
-                  sub={strings.stages[stage] ?? stage}
-                  onClick={() => setSheet("stage")}
-                />
-              )}
-              {alive && <Tile icon="move" label={strings.plant.tiles.move} onClick={() => setSheet("move")} />}
-              {alive && <Tile icon="more" label={strings.plant.tiles.more} onClick={() => setSheet("more")} />}
-            </div>
+          {alive && <FocusCard scope={careScope} log={careLog.log} />}
+          <div className="tiles">
+            <Tile icon="note" label={strings.plant.tiles.note} onClick={() => setSheet("note")} />
+            <Tile icon="photo" label={strings.plant.tiles.photo} onClick={() => setSheet("photo")} />
+            {alive && <Tile icon="more" label={S.moreCare} onClick={() => setSheet("more")} />}
           </div>
-
-          {moneyCard}
-          {whereBlock}
-          {affectsCard}
-          {pl?.type === "site" && species && <PlantReadings p={p} species={species} systemId={pl.system_id} />}
+          {comingUp}
+          {readings}
           {hasHarvests && <HarvestCard data={harvests.data!} endedAt={p.ended_at} plantId={p.id} species={p.species} />}
-          {species && <CareTargets p={p} species={species} open={() => setSheet("targets")} />}
-
           {photoStrip}
-          <section className="stack-tight" aria-label={strings.plant.history}>
-            <div className="section-h">
-              <h2>{strings.plant.history}</h2>
-              {events.length > 5 && <Link to={`/plants/${p.id}/history`}>{strings.plant.seeAll(events.length)}</Link>}
+          {history}
+          <Fold label={S.aboutPlant} meta={S.aboutSub}>
+            <div className="stack">
+              {stageRow}
+              {targets}
+              {moneyCard}
+              {whereBlock}
+              {affectsCard}
             </div>
-            <Card pad>
-              <TimelineList events={events.slice(0, 5)} onOpen={setEntry} plant />
-            </Card>
-          </section>
+          </Fold>
         </>
       )}
 
@@ -346,23 +327,54 @@ function PlantPage({ p, species }: { p: PlantView; species?: SpeciesView }) {
           }}
         />
       )}
-      <Sheet open={sheet === "more"} title={p.name} closeLabel={strings.actions.close} onClose={close}>
-        <MoreCare
-          scope={careScope}
-          onPick={(t) => {
-            close();
-            careLog.log(t);
-          }}
-        />
-        <div className="care-more-h muted small">{strings.plant.thisPlant}</div>
+      <Sheet open={sheet === "menu"} title={p.name} closeLabel={strings.actions.close} onClose={close}>
         <div className="kit-card">
           {alive && <MoreModifiers p={p} onDone={close} />}
           <Row title={strings.plant.editDetails} chevron onClick={() => setSheet("details")} />
+          {alive && <Row title={strings.plant.tiles.move} chevron onClick={() => setSheet("move")} />}
           {alive && p.origin_batch_id && (
             <Row title={strings.plant.putBack} chevron onClick={() => setSheet("putBack")} />
           )}
           <Row title={strings.plant.end} chevron danger onClick={() => setSheet("end")} />
         </div>
+      </Sheet>
+      <Sheet
+        open={sheet === "more"}
+        title={p.name}
+        sub={S.whatDidYouDo}
+        closeLabel={strings.actions.close}
+        onClose={close}
+      >
+        <PlantMoreCare
+          scope={careScope}
+          onPick={(t) => {
+            close();
+            careLog.log(t);
+          }}
+        >
+          <section className="stack-tight" aria-label={S.thePlant}>
+            <div className="care-more-h muted small">{S.thePlant}</div>
+            <div className="tiles">
+              {canHarvest && (
+                <Tile
+                  icon="harvest"
+                  label={strings.plant.tiles.harvest}
+                  sub={total ? strings.plant.soFar(Math.round(total)) : undefined}
+                  onClick={() => setSheet("harvest")}
+                />
+              )}
+              <Tile icon="health" label={S.healthProblem} onClick={() => setSheet("health")} />
+              {!display && (
+                <Tile
+                  icon="stage"
+                  label={S.newStage}
+                  sub={strings.stages[stage] ?? stage}
+                  onClick={() => setSheet("stage")}
+                />
+              )}
+            </div>
+          </section>
+        </PlantMoreCare>
       </Sheet>
       <Sheet open={sheet === "putBack"} title={strings.plant.putBack} sub={p.name} onClose={close}>
         {sheet === "putBack" && <PutBackForm p={p} />}

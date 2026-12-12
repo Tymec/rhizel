@@ -97,7 +97,6 @@ export const plants = {
     biggestCap: "Biggest fruit",
     lastWeeks: "last 8 weeks",
     barsAria: (max: number) => `Grams harvested per week over the last 8 weeks, up to ${max} g`,
-    addPhoto: "Photo",
     history: "History",
     seeAll: (n: number) => `See all ${n}`,
     whereItSits: "Where it sits",

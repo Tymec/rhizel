@@ -168,3 +168,26 @@
 .section-h .today-group-link {
   margin-left: auto;
 }
+
+/* Plant page: the focus card (one sentence, one button) and the fold's targets. */
+.plant-focus {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.plant-focus-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.plant-focus .button-primary {
+  flex: none;
+}
+.plant-focus-inline {
+  max-width: 420px;
+}
+.plant-targets-h {
+  font-weight: 700;
+  margin-bottom: 4px;
+}

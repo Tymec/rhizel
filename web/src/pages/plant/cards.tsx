@@ -7,7 +7,7 @@ import {
   siteLabel,
   type TimelineEvent,
 } from "@rhizel/shared";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { Link } from "react-router";
 import { useAreas } from "../../api/areaQueries";
 import { type Scope, useCareStatus } from "../../api/careQueries";
@@ -16,11 +16,12 @@ import { useVessel } from "../../api/propagationQueries";
 import { type SpeciesView, useLocations, usePlants, useSpeciesIcons, useSystem } from "../../api/queries";
 import { useSingleFlight } from "../../api/singleFlight";
 import { AreaKindIcon } from "../../components/areas/AreaKindIcon";
-import { CARE_ICON, careSub, kindLabel, useToday } from "../../components/care/careWords";
+import { CARE_ICON, careSub, kindLabel, tileStatus, useToday } from "../../components/care/careWords";
 import { ReadingsCard } from "../../components/care/ReadingsCard";
 import { Icon } from "../../components/icons";
 import { Card, Row } from "../../components/kit";
 import { LidMap, occupantsBySite } from "../../components/LidMap";
+import { Tile } from "../../components/Tile";
 import { TIMELINE_FILTERS, type TimelineFilter, TimelineList } from "../../components/Timeline";
 import { useToast } from "../../components/Toast";
 import { strings } from "../../strings";
@@ -146,66 +147,66 @@ export function WhereItSits({ p, systemId }: { p: PlantView; systemId: string })
   );
 }
 
-/** Phone tiles show the main care of the plant's home (UI design §6.3); the rest is under More. */
-const PRIMARY_CARE: readonly CareKind[] = [
-  "top_up",
-  "reservoir_change",
-  "reading",
-  "water",
-  "fertilize",
-  "rotate",
-  "change_water",
-  "mist",
-];
-export const primaryCare = (kind: CareKind, scope: Scope) => scope.type === "plant" || PRIMARY_CARE.includes(kind);
-/** Kinds More… always offers, ruled or not (doses are logged here, design §5.7). */
+/** Kinds More care always offers, ruled or not (doses are logged here, design §5.7). */
 const MORE_EXTRAS: Record<Scope["type"], readonly CareKind[]> = {
   system: ["ph_adjust", "ec_adjust", "flush", "clean", "check"],
   vessel: ["change_water", "mist", "check"],
   plant: ["prune", "wipe_leaves", "treat", "repot"],
 };
 
-/** More…: every care kind of the plant's scopes not on the tiles, no-reminder ones included. */
-export function MoreCare({
+/** More care: every care kind of the plant's scopes as tiles, no-reminder ones included, then "The plant" tiles. */
+export function PlantMoreCare({
   scope,
   onPick,
+  children,
 }: {
   scope: Scope;
   onPick: (t: { scope: Scope; place: string; kind: CareKind; text?: string | null }) => void;
+  children?: ReactNode;
 }) {
   const status = useCareStatus(scope);
   const today = useToday();
+  const tiles = (status.data ?? []).flatMap((g) => {
+    const shown = new Set(g.kinds.map((k) => `${k.kind}:${k.text ?? ""}`));
+    return [
+      ...g.kinds.map((k) => ({
+        key: `${g.scope.id}:${k.rule_id ?? k.kind}`,
+        scope: g.scope,
+        kind: k.kind,
+        text: k.text,
+        sub: careSub(k, today),
+        status: tileStatus(k),
+      })),
+      ...MORE_EXTRAS[g.scope.type]
+        .filter((kind) => !shown.has(`${kind}:`))
+        .map((kind) => ({
+          key: `${g.scope.id}:${kind}`,
+          scope: g.scope,
+          kind,
+          text: null as string | null,
+          sub: "",
+          status: "none" as const,
+        })),
+    ];
+  });
   return (
-    <div className="care-more">
-      {(status.data ?? []).map((g) => {
-        const shown = new Set(g.kinds.map((k) => `${k.kind}:${k.text ?? ""}`));
-        const items = [
-          ...g.kinds
-            .filter((k) => !primaryCare(k.kind, g.scope))
-            .map((k) => ({ kind: k.kind, text: k.text, sub: careSub(k, today) })),
-          ...MORE_EXTRAS[g.scope.type]
-            .filter((kind) => !shown.has(`${kind}:`))
-            .map((kind) => ({ kind, text: null as string | null, sub: "" })),
-        ];
-        if (!items.length) return null;
-        return (
-          <div key={`${g.scope.type}:${g.scope.id}`} className="care-more">
-            <div className="care-more-h muted small">{strings.plant.scopeHead(g.scope.name, g.scope.type)}</div>
-            <div className="kit-card">
-              {items.map((it) => (
-                <Row
-                  key={`${it.kind}:${it.text ?? ""}`}
-                  lead={<Icon name={CARE_ICON[it.kind]} size={20} />}
-                  title={kindLabel(it.kind, it.text)}
-                  sub={it.sub || undefined}
-                  chevron
-                  onClick={() => onPick({ scope: g.scope, place: g.scope.name, kind: it.kind, text: it.text })}
-                />
-              ))}
-            </div>
-          </div>
-        );
-      })}
+    <div className="stack">
+      <section className="stack-tight" aria-label={strings.plantFocus.care}>
+        <div className="care-more-h muted small">{strings.plantFocus.care}</div>
+        <div className="tiles care-tiles">
+          {tiles.map((t) => (
+            <Tile
+              key={t.key}
+              icon={CARE_ICON[t.kind]}
+              label={kindLabel(t.kind, t.text)}
+              sub={t.sub || undefined}
+              status={t.status}
+              onClick={() => onPick({ scope: t.scope, place: t.scope.name, kind: t.kind, text: t.text })}
+            />
+          ))}
+        </div>
+      </section>
+      {children}
     </div>
   );
 }
@@ -266,12 +267,28 @@ export function HistoryCard({
 
 const fmt = (r?: [number, number]) => (r ? `${r[0]}–${r[1]}` : "—");
 
-export function CareTargets({ p, species, open }: { p: PlantView; species: SpeciesView; open: () => void }) {
+export function CareTargets({
+  p,
+  species,
+  open,
+  bare,
+}: {
+  p: PlantView;
+  species: SpeciesView;
+  open: () => void;
+  /** Inside a fold already: the rows under a plain heading, not a disclosure of their own. */
+  bare?: boolean;
+}) {
   const profile = effectiveProfile(species, p.stage.stage, p.care_overrides);
   const shown = READING_METRICS.filter((m) => profile[m]);
+  const Wrap = bare ? "div" : "details";
   return (
-    <details className="kit-card kit-card-pad disclosure">
-      <summary>{strings.plant.careTargets}</summary>
+    <Wrap className={bare ? "plant-targets" : "kit-card kit-card-pad disclosure"}>
+      {bare ? (
+        <div className="plant-targets-h">{strings.plant.careTargets}</div>
+      ) : (
+        <summary>{strings.plant.careTargets}</summary>
+      )}
       {shown.length === 0 && <p className="muted small">{strings.plant.noTargets}</p>}
       {shown.map((m) => (
         <div key={m} className="target-row">
@@ -284,6 +301,6 @@ export function CareTargets({ p, species, open }: { p: PlantView; species: Speci
           {strings.plant.editOverrides}
         </button>
       )}
-    </details>
+    </Wrap>
   );
 }

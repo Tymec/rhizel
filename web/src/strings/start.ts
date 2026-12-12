@@ -22,6 +22,9 @@ export const welcome = {
   },
   hide: "Hide this guide",
   comingUp: "Coming up",
+  focusLabel: "What it needs now",
+  dueNow: "due now",
+  inDays: (n: number) => `in ${count(n, "day")}`,
 } as const;
 
 export const more = {
@@ -115,7 +118,15 @@ export const plantFocus = {
   nothing: (kind: string, days: number) => `Nothing needed · ${kind.toLowerCase()} in ${count(days, "day")}`,
   nothingAtAll: "Nothing needed",
   comingUp: "Coming up",
+  focusLabel: "What it needs now",
+  dueNow: "due now",
+  inDays: (n: number) => `in ${count(n, "day")}`,
   moreCare: "More care",
+  menu: "Plant actions",
+  whatDidYouDo: "What did you do?",
+  day: (n: number) => `day ${n}`,
+  change: "Change",
+  species: "Species",
   aboutPlant: "About this plant",
   aboutSub: "stage, targets, costs",
   care: "Care",

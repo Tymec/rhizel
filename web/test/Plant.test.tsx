@@ -88,7 +88,8 @@ describe("Plant page", () => {
     const user = userEvent.setup();
     const calls = api({ [`POST /api/plants/${pid}/harvests`]: { id: "h1", record: false } });
     open();
-    await user.click(await screen.findByRole("button", { name: /Harvest/ }));
+    await user.click(await screen.findByRole("button", { name: strings.plantFocus.moreCare }));
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: /Harvest/ }));
     const save = screen.getByRole("button", { name: strings.harvest.save });
     fireEvent.click(save);
     fireEvent.click(save);
@@ -98,7 +99,7 @@ describe("Plant page", () => {
   it.each([
     {
       name: "note",
-      tile: /Note/,
+      go: async (u: ReturnType<typeof userEvent.setup>) => u.click(await screen.findByRole("button", { name: /Note/ })),
       post: `/api/plants/${pid}/journal`,
       reply: { id: "j9" },
       fill: async (u: ReturnType<typeof userEvent.setup>) =>
@@ -107,7 +108,10 @@ describe("Plant page", () => {
     },
     {
       name: "health issue",
-      tile: /Health/,
+      go: async (u: ReturnType<typeof userEvent.setup>) => {
+        await u.click(await screen.findByRole("button", { name: strings.plantFocus.moreCare }));
+        await u.click(within(screen.getByRole("dialog")).getByRole("button", { name: /Health problem/ }));
+      },
       post: `/api/plants/${pid}/health-issues`,
       reply: { id: "i1" },
       fill: async (u: ReturnType<typeof userEvent.setup>) =>
@@ -116,18 +120,21 @@ describe("Plant page", () => {
     },
     {
       name: "move",
-      tile: /Move/,
+      go: async (u: ReturnType<typeof userEvent.setup>) => {
+        await u.click(await screen.findByRole("button", { name: strings.plantFocus.menu }));
+        await u.click(within(screen.getByRole("dialog")).getByRole("button", { name: strings.plant.tiles.move }));
+      },
       post: `/api/plants/${pid}/move`,
       reply: { plant: P, emptied_vessel: null },
       fill: async (u: ReturnType<typeof userEvent.setup>) =>
         u.click(await screen.findByRole("radio", { name: "Row 2 · spot 3, free" })),
       save: strings.picker.moveHere,
     },
-  ])("double tap saves the $name once", async ({ tile, post, reply, fill, save }) => {
+  ])("double tap saves the $name once", async ({ go, post, reply, fill, save }) => {
     const user = userEvent.setup();
     const calls = api({ [`POST ${post}`]: reply });
     open();
-    await user.click(await screen.findByRole("button", { name: tile }));
+    await go(user);
     await fill(user);
     const button = within(screen.getByRole("dialog")).getByRole("button", { name: save });
     fireEvent.click(button);
@@ -141,7 +148,7 @@ describe("Plant page", () => {
     const user = userEvent.setup();
     const calls = api({ [`POST /api/plants/${pid}/end`]: { plant: plant({ status: "dead" }), emptied_vessel: null } });
     open();
-    await user.click(await screen.findByRole("button", { name: /More/ }));
+    await user.click(await screen.findByRole("button", { name: strings.plantFocus.menu }));
     await user.click(screen.getByRole("button", { name: strings.plant.end }));
     const button = screen.getByRole("button", { name: strings.plant.endSave });
     fireEvent.click(button);
@@ -157,7 +164,7 @@ describe("Plant page", () => {
     const fromBatch = plant({ origin_batch_id: B });
     const calls = api({ [`POST /api/plants/${pid}/ungraduate`]: { batch: { id: B }, plant_id: pid } }, fromBatch);
     const { router } = open();
-    await user.click(await screen.findByRole("button", { name: /More/ }));
+    await user.click(await screen.findByRole("button", { name: strings.plantFocus.menu }));
     await user.click(screen.getByRole("button", { name: strings.plant.putBack }));
     const dialog = screen.getByRole("dialog", { name: strings.plant.putBack });
     expect(within(dialog).getByText(strings.plant.putBackHint("Habanero 1", "Habanero"))).toBeInTheDocument();
@@ -171,7 +178,7 @@ describe("Plant page", () => {
     const message = "Habanero 1 has harvests. Only a plant with nothing but photos and notes can go back to its batch.";
     api({ [`POST /api/plants/${pid}/ungraduate`]: httpError(409, message) }, plant({ origin_batch_id: "b1" }));
     const { unmount } = open();
-    await user.click(await screen.findByRole("button", { name: /More/ }));
+    await user.click(await screen.findByRole("button", { name: strings.plantFocus.menu }));
     await user.click(screen.getByRole("button", { name: strings.plant.putBack }));
     await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: strings.plant.putBack }));
     expect(await screen.findByRole("alert")).toHaveTextContent(message);
@@ -179,7 +186,7 @@ describe("Plant page", () => {
 
     api();
     open();
-    await user.click(await screen.findByRole("button", { name: /More/ }));
+    await user.click(await screen.findByRole("button", { name: strings.plantFocus.menu }));
     expect(screen.getByRole("button", { name: strings.plant.end })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: strings.plant.putBack })).not.toBeInTheDocument();
   });
@@ -188,7 +195,7 @@ describe("Plant page", () => {
     const user = userEvent.setup();
     const calls = api({ [`PATCH /api/plants/${pid}`]: plant({ name: "Big pepper" }) });
     open();
-    await user.click(await screen.findByRole("button", { name: /More/ }));
+    await user.click(await screen.findByRole("button", { name: strings.plantFocus.menu }));
     await user.click(screen.getByRole("button", { name: strings.plant.editDetails }));
     const name = await screen.findByLabelText(strings.plants.name);
     expect(name).toHaveValue(P.name);
@@ -209,7 +216,8 @@ describe("Plant page", () => {
       [`DELETE /api/plants/${pid}/harvests/h1`]: undefined,
     });
     open();
-    await user.click(await screen.findByRole("button", { name: /Harvest/ }));
+    await user.click(await screen.findByRole("button", { name: strings.plantFocus.moreCare }));
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: /Harvest/ }));
     await user.click(screen.getByRole("button", { name: strings.harvest.save }));
     await user.click(await screen.findByRole("button", { name: strings.actions.undo }));
     await waitFor(() =>
@@ -224,7 +232,8 @@ describe("Plant page", () => {
       [`PATCH /api/vessels/${VESSEL_ID}`]: vessel({ status: "archived" }),
     });
     open();
-    await user.click(await screen.findByRole("button", { name: /Move/ }));
+    await user.click(await screen.findByRole("button", { name: strings.plantFocus.menu }));
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: strings.plant.tiles.move }));
     await user.click(await screen.findByRole("radio", { name: "Row 2 · spot 3, free" }));
     await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: strings.picker.moveHere }));
     await user.click(await screen.findByRole("button", { name: strings.plant.archive }));
@@ -235,7 +244,8 @@ describe("Plant page", () => {
     const user = userEvent.setup();
     api();
     open();
-    await user.click(await screen.findByRole("button", { name: /Move/ }));
+    await user.click(await screen.findByRole("button", { name: strings.plantFocus.menu }));
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: strings.plant.tiles.move }));
     const dialog = await screen.findByRole("dialog");
     const foot = dialog.querySelector(".sheet-foot") as HTMLElement;
     expect(within(foot).getByRole("button", { name: strings.picker.moveHere })).toBeDisabled();
@@ -256,7 +266,8 @@ describe("Plant page", () => {
       },
     });
     open();
-    await user.click(await screen.findByRole("button", { name: /Move/ }));
+    await user.click(await screen.findByRole("button", { name: strings.plantFocus.menu }));
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: strings.plant.tiles.move }));
     const dialog = await screen.findByRole("dialog");
     await user.click(await within(dialog).findByRole("radio", { name: /Cube tray/ }));
     await user.click(within(dialog).getByRole("button", { name: strings.picker.moveHere }));
@@ -318,33 +329,164 @@ describe("Plant page care", () => {
   ];
   const fourDaysAgo = new Date(Date.now() - 4 * 86_400_000).toISOString();
 
-  it("hydro plant shows reservoir care first", async () => {
-    api({ "GET /api/care/status": careStatus(), "GET /api/readings/latest": {} });
+  const inDays = (n: number) => new Date(Date.now() + n * 86_400_000).toLocaleDateString("sv");
+  const potStatus = (...kinds: object[]) => [
+    { scope: { type: "plant", id: pid, name: P.name }, kinds: [] },
+    { scope: { type: "system", id: SYS_ID, name: "Basil pot" }, kinds },
+  ];
+  const stage = () => ({ "GET /api/readings/latest": {} });
+
+  it("the phone has no care tile grid: Note, Photo and More care, then one focus button", async () => {
+    api({ "GET /api/care/status": careStatus(), ...stage() });
     open();
-    await screen.findByRole("button", { name: /^Top up/ });
-    const names = screen.getAllByRole("button").map((b) => b.textContent ?? "");
-    const at = (label: string) => names.findIndex((n) => n.startsWith(label));
-    expect(at("Top up")).toBeLessThan(at("Nutrient change"));
-    expect(at("Nutrient change")).toBeLessThan(at("Reading"));
-    expect(at("Reading")).toBeLessThan(at("Harvest"));
-    expect(at("Calibrate probes")).toBe(-1); // in More…
+    await screen.findByRole("button", { name: strings.plantFocus.moreCare });
+    for (const name of [strings.plant.tiles.note, strings.plant.tiles.photo])
+      expect(screen.getByRole("button", { name })).toBeInTheDocument();
+    for (const name of [/^Top up/, /^Nutrient change/, /Health/, /^Stage/, /^Move/])
+      expect(screen.queryByRole("button", { name })).toBeNull();
   });
 
-  it("care tiles follow the plant's system", async () => {
-    api({ "GET /api/care/status": careStatus("Tower B"), "GET /api/readings/latest": {} });
-    open();
-    expect(await screen.findByText(/Tower B/, { selector: ".care-group-h" })).toBeInTheDocument();
-  });
-
-  it("more lists the other care kinds", async () => {
+  it("logs the due water on the pot with an Undo toast", async () => {
     const user = userEvent.setup();
-    api({ "GET /api/care/status": careStatus(), "GET /api/readings/latest": {} });
+    const calls = api({
+      "GET /api/care/status": potStatus(k("water", { state: "overdue", due: inDays(0), last_done: inDays(-4) })),
+      "POST /api/maintenance": { id: "m1", time: new Date().toISOString(), scope: { type: "system", id: SYS_ID } },
+      "DELETE /api/maintenance/m1": undefined,
+      ...stage(),
+    });
     open();
-    await user.click(await screen.findByRole("button", { name: /^More/ }));
+    expect(await screen.findByText(strings.plantFocus.due("Water"))).toBeInTheDocument();
+    expect(screen.getByText(strings.plantFocus.lastDone(4))).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Watered" }));
+    await waitFor(() =>
+      expect(calls.find((c) => c.method === "POST" && c.path === "/api/maintenance")?.body).toMatchObject({
+        scope_type: "system",
+        scope_id: SYS_ID,
+        kind: "water",
+      }),
+    );
+    expect(await screen.findByRole("button", { name: strings.actions.undo })).toBeInTheDocument();
+  });
+
+  it("says how late a reminder is, and the most late one leads", async () => {
+    api({
+      "GET /api/care/status": potStatus(
+        k("water", { state: "overdue", due: inDays(0) }),
+        k("fertilize", { state: "overdue", due: inDays(-3) }),
+      ),
+      ...stage(),
+    });
+    open();
+    expect(await screen.findByText(strings.plantFocus.late("Feed", 3))).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Fed" })).toBeInTheDocument();
+  });
+
+  it("with nothing due there is no button, and Coming up lists the next reminders", async () => {
+    api({
+      "GET /api/care/status": potStatus(
+        k("water", { state: "ok", due: inDays(3) }),
+        k("fertilize", { state: "ok", due: inDays(9) }),
+      ),
+      ...stage(),
+    });
+    open();
+    expect(await screen.findByText(strings.plantFocus.nothing("Water", 3))).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Watered" })).toBeNull();
+    const list = screen.getByRole("region", { name: strings.plantFocus.comingUp });
+    expect(within(list).getByRole("button", { name: /Feed/ })).toHaveTextContent("in 9 days");
+    expect(within(list).queryByRole("button", { name: /^Water/ })).toBeNull();
+  });
+
+  it("a plant with no reminders has no focus card and no Coming up", async () => {
+    api({ "GET /api/care/status": potStatus(k("clean", { every_days: null, state: "none" })), ...stage() });
+    open();
+    await screen.findByRole("button", { name: strings.plantFocus.moreCare });
+    expect(screen.queryByRole("region", { name: strings.plantFocus.focusLabel })).toBeNull();
+    expect(screen.queryByRole("region", { name: strings.plantFocus.comingUp })).toBeNull();
+  });
+
+  it("the ··· menu holds Edit details, Move and End", async () => {
+    const user = userEvent.setup();
+    api();
+    open();
+    await user.click(await screen.findByRole("button", { name: strings.plantFocus.menu }));
+    const dialog = await screen.findByRole("dialog");
+    for (const name of [strings.plant.editDetails, strings.plant.tiles.move, strings.plant.end])
+      expect(within(dialog).getByRole("button", { name })).toBeInTheDocument();
+  });
+
+  it("More care groups every care kind and The plant, with Harvest only when allowed", async () => {
+    const user = userEvent.setup();
+    api({ "GET /api/care/status": careStatus(), ...stage() });
+    open();
+    await user.click(await screen.findByRole("button", { name: strings.plantFocus.moreCare }));
     const dialog = await screen.findByRole("dialog");
     expect(within(dialog).getByRole("button", { name: /^Calibrate probes/ })).toBeInTheDocument();
     expect(within(dialog).getByRole("button", { name: /^Adjust pH/ })).toBeInTheDocument();
-    expect(within(dialog).getByRole("button", { name: strings.plant.end })).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: /^Top up/ })).toBeInTheDocument();
+    expect(within(dialog).getByRole("region", { name: strings.plantFocus.thePlant })).toBeInTheDocument();
+    for (const name of [/^Harvest/, /^Health problem/, /^New stage/])
+      expect(within(dialog).getByRole("button", { name })).toBeInTheDocument();
+  });
+
+  it("More care has no Harvest for a plant not grown for harvest", async () => {
+    const user = userEvent.setup();
+    api({ [`GET /api/species/${P.species.id}`]: { ...species[0], harvest: false } });
+    open();
+    await user.click(await screen.findByRole("button", { name: strings.plantFocus.moreCare }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByRole("button", { name: /^Health problem/ })).toBeInTheDocument();
+    await waitFor(() => expect(within(dialog).queryByRole("button", { name: /^Harvest/ })).toBeNull());
+  });
+
+  it("About this plant is closed and holds the stage and targets", async () => {
+    api();
+    open();
+    const fold = (await screen.findByText(strings.plantFocus.aboutPlant)).closest("details")!;
+    expect(fold).not.toHaveAttribute("open");
+    expect(await within(fold).findByText(strings.plant.careTargets)).toBeInTheDocument();
+    expect(within(fold).getByRole("button", { name: new RegExp(strings.plantFocus.change) })).toBeInTheDocument();
+  });
+
+  it("open issues still sit above the focus card", async () => {
+    const issue = {
+      id: "i1",
+      name: "Aphids",
+      started_at: "2026-11-01T00:00:00Z",
+      resolved_at: null,
+      treatments: [],
+    };
+    api({
+      [`GET /api/plants/${pid}/health-issues`]: [issue],
+      "GET /api/care/status": potStatus(k("water", { state: "overdue", due: inDays(0) })),
+      ...stage(),
+    });
+    open();
+    const aphids = await screen.findByText("Aphids");
+    const focus = await screen.findByRole("region", { name: strings.plantFocus.focusLabel });
+    expect(aphids.compareDocumentPosition(focus) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("an ended plant has no focus card and no More care, and keeps its history", async () => {
+    api(
+      { "GET /api/care/status": potStatus(k("water", { state: "overdue", due: inDays(0) })), ...stage() },
+      plant({ status: "dead", ended_at: "2026-11-01T00:00:00Z", placement: null }),
+    );
+    open();
+    await screen.findByRole("region", { name: strings.plant.history });
+    expect(screen.queryByRole("region", { name: strings.plantFocus.focusLabel })).toBeNull();
+    expect(screen.queryByRole("button", { name: strings.plantFocus.moreCare })).toBeNull();
+    expect(screen.queryByRole("button", { name: strings.plantFocus.menu })).toBeNull();
+  });
+
+  it("a display plant shows no stage anywhere", async () => {
+    const user = userEvent.setup();
+    api({}, plant({ tracking: "display" }));
+    open();
+    const fold = (await screen.findByText(strings.plantFocus.aboutPlant)).closest("details")!;
+    expect(within(fold).queryByRole("button", { name: new RegExp(strings.plantFocus.change) })).toBeNull();
+    await user.click(screen.getByRole("button", { name: strings.plantFocus.moreCare }));
+    expect(within(screen.getByRole("dialog")).queryByRole("button", { name: /^New stage/ })).toBeNull();
   });
 
   it("readings card flags out-of-range values", async () => {
@@ -515,13 +657,45 @@ describe("Plant page on wide screens", () => {
     expect(screen.getByText(strings.plant.perWeekCap)).toBeInTheDocument();
   });
 
-  it("the phone header has one stage and day chip, and no per week yet", async () => {
+  it("the phone hero reads variety, room and day, with no stage chip, and no per week yet", async () => {
     setWide(false);
     api({ [`GET /api/plants/${pid}/harvests`]: withHarvests });
     open();
-    expect(await screen.findByText(/ · day \d+$/i, { selector: ".chip-pill" })).toBeInTheDocument();
+    expect(await screen.findByText(new RegExp(`${ROOM.name} · day \\d+$`))).toBeInTheDocument();
+    expect(screen.queryByText(/ · day \d+$/i, { selector: ".chip-pill" })).toBeNull();
     expect(screen.queryByText(strings.plant.perWeekCap)).not.toBeInTheDocument();
     expect(screen.queryByText(strings.plant.bestWeekCap)).not.toBeInTheDocument();
+  });
+
+  it("on wide the only filled button is the focus button; Harvest is an outline button", async () => {
+    setMedia({ "(min-width: 900px)": true, "(prefers-reduced-motion: reduce)": true });
+    const due = new Date().toLocaleDateString("sv");
+    api({
+      [`GET /api/plants/${pid}/harvests`]: withHarvests,
+      "GET /api/care/status": [
+        {
+          scope: { type: "system", id: SYS_ID, name: "Basil pot" },
+          kinds: [
+            {
+              kind: "water",
+              rule_id: "r",
+              every_days: 3,
+              learned: false,
+              text: null,
+              last_done: null,
+              due,
+              state: "overdue",
+            },
+          ],
+        },
+      ],
+      "GET /api/readings/latest": {},
+    });
+    open();
+    const harvest = await screen.findByRole("button", { name: strings.plant.tiles.harvest });
+    expect(harvest).toHaveClass("button-outline");
+    await screen.findByRole("button", { name: "Watered" });
+    expect(document.querySelectorAll(".button-primary")).toHaveLength(1);
   });
 
   it("harvest bars cover 8 weeks", async () => {
