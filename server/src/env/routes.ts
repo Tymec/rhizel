@@ -1,6 +1,7 @@
 import { EnvReadingInputSchema, EnvReadingQuerySchema, LightQuerySchema } from "@rhizel/shared";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
+import { withIdempotency } from "../offline/idempotency.js";
 import { lightOf } from "./light.js";
 import { createEnvReading, deleteEnvReading, listEnvReadings } from "./readings.js";
 
@@ -9,7 +10,7 @@ const IdParams = z.object({ id: z.uuid() });
 export const envRoutes: FastifyPluginAsyncZod = async (app) => {
   const { db } = app;
   app.post("/api/env-readings", { schema: { body: EnvReadingInputSchema } }, async (req, reply) =>
-    reply.code(201).send(await createEnvReading(db, req.body)),
+    withIdempotency(db, req, reply, 201, (ex) => createEnvReading(ex, req.body), { at: req.body.time }),
   );
   app.get("/api/env-readings", { schema: { querystring: EnvReadingQuerySchema } }, async (req) =>
     listEnvReadings(db, req.query),

@@ -111,7 +111,11 @@ const view = (r: typeof envReading.$inferSelect): EnvReadingView => ({
   lights: ((r.data as { lights?: LampState[] }).lights ?? []) as LampState[],
 });
 
-export async function createEnvReading(db: Db, input: EnvReadingInput, now = new Date()): Promise<EnvReadingView> {
+export async function createEnvReading(
+  db: Executor,
+  input: EnvReadingInput,
+  now = new Date(),
+): Promise<EnvReadingView> {
   const { metric } = input;
   const type = input.target_type;
   const pairs = metric === "lux" ? type !== "equipment" : type === "equipment";
