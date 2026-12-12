@@ -264,7 +264,7 @@ export function registerWriteTools(server: McpServer, { db, config }: McpDeps): 
     "add_plants",
     {
       title: "Add plants",
-      description: `Add one or more plants at once (one activity group). species_id is a species id from find; a target is a free site or a vessel. Give a plant or cutting wish's wish_id to mark that wish got (one plant per wish). ${WISH_GOT_HELP}`,
+      description: `Add one or more plants at once (one activity group). species_id is a species id from find; a target is a free site or a vessel. Instead of a target, new_home makes the plant its own soil pot or water jar named after it in a room (location_id, or room_name: an existing room of that name is reused, otherwise it is created). Give a plant or cutting wish's wish_id to mark that wish got (one plant per wish). ${WISH_GOT_HELP}`,
       inputSchema: { plants: z.array(PlantInputSchema).min(1).max(50) },
       annotations: WRITE,
     },
