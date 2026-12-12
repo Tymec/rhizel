@@ -1,29 +1,13 @@
 import type { Rack, SystemView } from "@rhizel/shared";
-import type { ReactNode } from "react";
 import { useScopeMoney } from "../../api/costQueries";
 import { useEquipment } from "../../api/gearQueries";
 import { MoneyCard } from "../../components/costs/MoneyCard";
+import { Fold } from "../../components/Fold";
 import { EquipmentList } from "../../components/gear/EquipmentCard";
-import { Icon } from "../../components/icons";
 import { useExtras } from "../../extras";
 import { formatMoney, useCurrency } from "../../money";
 import { strings } from "../../strings";
 import { RackRows } from "./RacksCard";
-
-function Fold({ label, meta, children }: { label: string; meta?: ReactNode; children: ReactNode }) {
-  return (
-    <details className="room-fold">
-      <summary>
-        <span>{label}</span>
-        <span className="room-fold-end">
-          {meta !== undefined && <span className="muted small tabular">{meta}</span>}
-          <Icon name="down" size={16} />
-        </span>
-      </summary>
-      <div className="room-fold-body">{children}</div>
-    </details>
-  );
-}
 
 type Props = { locationId: string; roomName: string; racks: Rack[]; systems: SystemView[] };
 

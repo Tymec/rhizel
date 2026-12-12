@@ -18,12 +18,14 @@ import { useWish, wishIdFrom } from "../api/wishQueries";
 import { useToday } from "../components/care/careWords";
 import { PriceBox, priceOk, useSaveNewPrice } from "../components/costs/PriceField";
 import { DateField } from "../components/DateField";
+import { Fold } from "../components/Fold";
 import { SelectField, TextArea, TextField } from "../components/fields";
 import { PageTitle, Segmented, TopBar } from "../components/kit";
 import { errorText, loadErrorText, SaveForm } from "../components/SaveForm";
 import { Sheet } from "../components/Sheet";
 import { Skeleton } from "../components/Skeleton";
 import { SpotPicker } from "../components/SpotPicker";
+import { Switch } from "../components/Switch";
 import { SpeciesFind } from "../components/start/SpeciesFind";
 import { commonOf, wishSpeciesId } from "../components/WishParts";
 import { WishAlreadyGot, WishSpeciesHint } from "../components/WishSheet";
@@ -293,71 +295,71 @@ function AddPlantFields({ species, siteId, wish, rooms, onSaved, renderLayout }:
               onChange={(name) => set({ ...d, name, nameEdited: true })}
             />
             {wish && !d.speciesId && <WishSpeciesHint wish={wish} back={`/plants/new?wish=${wish.id}`} />}
-            <div className="form-grid-2">
-              <TextField
-                label={strings.plants.cultivar}
-                value={d.cultivar}
-                onChange={(cultivar) => set({ ...d, cultivar })}
-              />
-              <DateField
-                label={strings.plants.acquired}
-                value={d.acquired ?? today}
-                today={today}
-                onChange={(acquired) => set({ ...d, acquired })}
-              />
-            </div>
-            <div className="form-grid-2">
-              <div className="field">
-                <span className="field-label">{strings.plants.origin}</span>
-                <Segmented
-                  label={strings.plants.origin}
-                  value={d.origin}
-                  onChange={(origin) => reStage({ ...d, origin })}
-                  options={PLANT_ORIGINS.map((o) => ({ value: o, label: strings.plants.origins[o] }))}
-                />
-              </div>
-              {d.tracking === "full" && d.speciesId && (
-                <SelectField
-                  label={strings.plants.stage}
-                  value={d.stage}
-                  onChange={(stage) => set({ ...d, stage: stage as SpeciesStage })}
-                >
-                  {sp.stages.map((s) => (
-                    <option key={s} value={s}>
-                      {strings.stages[s] ?? s}
-                    </option>
-                  ))}
-                </SelectField>
-              )}
-            </div>
-            {d.origin === "bought" && <PriceBox value={d.price} onChange={(price) => set({ ...d, price })} />}
-            {fromParent(d.origin) && (
-              <ParentPicker value={d.parentId} onChange={(parentId) => set({ ...d, parentId })} />
-            )}
-            {d.tracking === "full" && (d.origin === "division" || d.origin === "cutting") && (
-              <SettleSwitch
-                origin={d.origin}
-                days={sp.profiles.default?.recovery_days ?? DEFAULT_RECOVERY_DAYS}
-                on={settles(d)}
-                onChange={(settling) => set({ ...d, settling })}
-              />
-            )}
-            <div className="field">
-              <span className="field-label">{strings.lineage.tracking}</span>
-              <Segmented
-                label={strings.lineage.tracking}
-                value={d.tracking}
-                onChange={(tracking) => set({ ...d, tracking })}
-                options={[
-                  { value: "full" as const, label: strings.lineage.growing },
-                  { value: "display" as const, label: strings.lineage.displayOnly },
-                ]}
-              />
-              <small className="muted">{strings.lineage.trackingHint}</small>
-            </div>
             <WhereLives d={d} set={set} rooms={rooms} />
+            <Fold label={strings.shortAdd.moreDetails} meta={strings.shortAdd.moreDetailsSub}>
+              <div className="stack">
+                <div className="field">
+                  <span className="field-label">{strings.plants.origin}</span>
+                  <Segmented
+                    label={strings.plants.origin}
+                    value={d.origin}
+                    onChange={(origin) => reStage({ ...d, origin })}
+                    options={PLANT_ORIGINS.map((o) => ({ value: o, label: strings.plants.origins[o] }))}
+                  />
+                </div>
+                <div className="form-grid-2">
+                  <DateField
+                    label={strings.plants.acquired}
+                    value={d.acquired ?? today}
+                    today={today}
+                    onChange={(acquired) => set({ ...d, acquired })}
+                  />
+                  {d.origin === "bought" && <PriceBox value={d.price} onChange={(price) => set({ ...d, price })} />}
+                </div>
+                {fromParent(d.origin) && (
+                  <ParentPicker value={d.parentId} onChange={(parentId) => set({ ...d, parentId })} />
+                )}
+                <TextField
+                  label={strings.plants.cultivar}
+                  value={d.cultivar}
+                  onChange={(cultivar) => set({ ...d, cultivar })}
+                />
+                {d.tracking === "full" && d.speciesId && (
+                  <SelectField
+                    label={strings.plants.stage}
+                    value={d.stage}
+                    onChange={(stage) => set({ ...d, stage: stage as SpeciesStage })}
+                  >
+                    {sp.stages.map((s) => (
+                      <option key={s} value={s}>
+                        {strings.stages[s] ?? s}
+                      </option>
+                    ))}
+                  </SelectField>
+                )}
+                {d.tracking === "full" && (d.origin === "division" || d.origin === "cutting") && (
+                  <SettleSwitch
+                    origin={d.origin}
+                    days={sp.profiles.default?.recovery_days ?? DEFAULT_RECOVERY_DAYS}
+                    on={settles(d)}
+                    onChange={(settling) => set({ ...d, settling })}
+                  />
+                )}
+                <div className="switch-row">
+                  <span className="switch-row-text">
+                    <b>{strings.shortAdd.justForLooks}</b>
+                    <small className="muted">{strings.shortAdd.justForLooksSub}</small>
+                  </span>
+                  <Switch
+                    label={strings.shortAdd.justForLooks}
+                    on={d.tracking === "display"}
+                    onChange={(on) => set({ ...d, tracking: on ? "display" : "full" })}
+                  />
+                </div>
+                <TextArea label={strings.plants.notes} value={d.notes} onChange={(notes) => set({ ...d, notes })} />
+              </div>
+            </Fold>
             {reminder(d, sp) && <p className="muted small">{reminder(d, sp)}</p>}
-            <TextArea label={strings.plants.notes} value={d.notes} onChange={(notes) => set({ ...d, notes })} />
             {wish && <small className="muted">{strings.wishes.savingMoves}</small>}
           </>
         );

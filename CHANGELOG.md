@@ -14,6 +14,7 @@
 - The Safety page's row buttons are one size and line up down each rack's card: only Silence is filled, Manage and Acknowledge are outlines in their colour, and on a phone a row's buttons sit under its text, two as an equal pair, one at half the width.
 - Settings has Extras: Costs, Supplies and wishlist, Sensor nodes and Assistants are switches, off on new installs and on wherever you already had data. Turning one off hides it and keeps its data. Settings sections are renamed (Look and time, Plant kinds, Backups) and About has its own page.
 - Navigation is four places (Today, Plants, Spaces, Propagate) plus More. Alerts and Safety rise to the main list only when they need a look or a node moves water. On a phone every tab header has one More button, and More lists Alerts, Safety, Activity, Gallery, Costs and Settings. "Spent this month" moved off Today to Costs, and Plants' + offers Add plant or Add several at once.
+- Add plant asks three things: what it is, its name and where it lives. Rhizel makes the pot (or jar) and, on a new install, a first room called Home. Where it came from, since, price, variety, growth stage and notes are under More details, with plainer words (Variety, Split, Just for looks).
 
 ## 0.5.0 — 2026-12-04
 

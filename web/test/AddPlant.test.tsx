@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { AddPlant } from "../src/pages/AddPlant";
 import { Plants } from "../src/pages/Plants";
 import { strings } from "../src/strings";
-import { plant, ROOM, species, system, vessel } from "./fixtures";
+import { plant, ROOM, settingsFixture, species, system, vessel } from "./fixtures";
 import { httpError, mockApi, renderAt } from "./render";
 
 const base = {
@@ -232,6 +232,59 @@ describe("AddPlant: where it lives", () => {
     await user.click(screen.getByRole("button", { name: strings.shortAdd.submit }));
     expect(await screen.findByRole("alert")).toBeInTheDocument();
     expect(screen.getByLabelText(strings.shortAdd.name)).toHaveValue("Monstera");
+  });
+});
+
+describe("AddPlant: more details", () => {
+  const post = (calls: { method: string; body: unknown }[]) => calls.find((c) => c.method === "POST")?.body;
+  const openDetails = (user: ReturnType<typeof userEvent.setup>) =>
+    user.click(screen.getByText(strings.shortAdd.moreDetails));
+
+  it("is closed by default", async () => {
+    await openAdd();
+    expect(screen.getByText(strings.shortAdd.moreDetails).closest("details")).not.toHaveAttribute("open");
+  });
+
+  it("uses the plainer words", () => {
+    expect(strings.plants.cultivar).toBe("Variety");
+    expect(strings.plants.origins.division).toBe("Split");
+  });
+
+  it("every field reaches the POST body", async () => {
+    const user = userEvent.setup();
+    const calls = await openAdd({ "POST /api/plants": plant() });
+    await pickSpecies(user, "mon", "Monstera");
+    await openDetails(user);
+    await user.click(screen.getByRole("button", { name: strings.plants.origins.cutting }));
+    await user.type(screen.getByLabelText(strings.plants.cultivar), "Albo");
+    await user.type(screen.getByLabelText(strings.plants.notes), "Near the window");
+    await user.click(screen.getByRole("button", { name: strings.shortAdd.submit }));
+    await waitFor(() =>
+      expect(post(calls)).toMatchObject({
+        origin: "cutting",
+        stage: "rooting",
+        cultivar: "Albo",
+        notes: "Near the window",
+        new_home: { kind: "soil_pot", location_id: ROOM.id },
+      }),
+    );
+  });
+
+  it("Just for looks sends display and hides Growth stage", async () => {
+    const user = userEvent.setup();
+    const calls = await openAdd({ "POST /api/plants": plant() });
+    await pickSpecies(user, "mon", "Monstera");
+    await openDetails(user);
+    expect(screen.getByLabelText(strings.plants.stage)).toBeInTheDocument();
+    await user.click(screen.getByRole("switch", { name: strings.shortAdd.justForLooks }));
+    expect(screen.queryByLabelText(strings.plants.stage)).toBeNull();
+    await user.click(screen.getByRole("button", { name: strings.shortAdd.submit }));
+    await waitFor(() => expect(post(calls)).toMatchObject({ tracking: "display" }));
+  });
+
+  it("has no Price with Costs off", async () => {
+    await openAdd({ "GET /api/settings": settingsFixture({ extras: { costs: false } }) });
+    await waitFor(() => expect(screen.queryByLabelText(strings.costs.price.label)).toBeNull());
   });
 });
 
