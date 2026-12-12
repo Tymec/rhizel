@@ -81,7 +81,7 @@ Point the proxy at the app and make sure it:
 - passes `/api/events` **without buffering** and with a read (idle) timeout above 30 s: it's the app's live-update stream (server-sent events, a keep-alive every 25 s). Nginx honours the `X-Accel-Buffering: no` the app sends. Serve the app over HTTP/2 if you can: over HTTP/1.1 every open tab holds one of the browser's few connections. If the stream can't get through, the app still works and refreshes every 5 s;
 - allows large request bodies (nginx's default is 1 MB): a little over 25 MB (e.g. 30 MB) for photos on `/api/` and on `/mcp/photos/…` (an assistant's photo uploads), and up to `RESTORE_MAX_BYTES` (10 GiB by default) for `/api/restore`, with a long read timeout there so a big restore isn't cut off.
 
-To connect an assistant, make a key in **Settings › Assistants**; it shows the ready `claude mcp add` command with this server's address.
+To connect an assistant, turn on **Assistants** in **Settings › Extras** (off on a new install), then make a key in **Settings › Assistants**; it shows the ready `claude mcp add` command with this server's address.
 
 The app never trusts proxy headers for **login**: identity always comes from its own session cookie. That means an identity-aware proxy can be added in front later without changing anything.
 
@@ -132,7 +132,7 @@ byte-level copy that only restores into the same Postgres/TimescaleDB versions. 
 
 Rhizel backs itself up every night: one `rhizel-YYYYMMDD-HHMM.tar.gz` with all your data and photos, written to the
 `backups` volume (`/data/backups` in the container). Every archive holds all the photos again, so plan disk space for
-(photos + database) × the number kept. Settings › Data shows the last result, sets the time and how
+(photos + database) × the number kept. Settings › Backups shows the last result, sets the time and how
 many to keep (14 by default), makes one now, and downloads any of them. A backup that fails sends a Warnings notice to your
 notification channels. Notification links, push keys and assistant keys are never in a backup.
 
@@ -144,7 +144,7 @@ for any bind mount instead of a named volume: `photos` and `backups` belong to u
 
 ### Restoring in the app
 
-Start a fresh Rhizel (same or newer version), log in, open Settings › Data and choose the backup file, or pick one
+Start a fresh Rhizel (same or newer version), log in, open Settings › Backups and choose the backup file, or pick one
 already in the backup folder. A restore only runs on an empty Rhizel, takes all or nothing, and lists what to set up
 again (notification channels, push on each phone, the heartbeat link, assistant keys). A backup from an older
 version is brought up to date on the way in; one from a newer version is refused.
@@ -184,7 +184,7 @@ If your photos are on a bind mount instead, tar that folder (in `backup.sh` too)
 ## Upgrading
 
 1. **Read the release's changelog** (Settings › About or the GitHub release) for behaviour changes, then **back up:**
-   Settings › Data › **Back up now**, and download it (or `./backup.sh`).
+   Settings › Backups › **Back up now**, and download it (or `./backup.sh`).
 2. **Get the new image:** `git pull` in the clone first (it brings new image pins for `db`, `apprise` and `mosquitto`
    and broker config changes). Then `docker compose pull` for the published image (a new minor: change `RHIZEL_TAG`
    first), or the `docker compose build` command above for a source build.
@@ -199,7 +199,7 @@ If your photos are on a bind mount instead, tar that folder (in `backup.sh` too)
 **Rolling back.** Migrations only go forward, so an older image may not run on a database a newer one migrated. Set
 `RHIZEL_TAG` back (on `:latest`, pin the previous `:sha-<commit>`; or rebuild the older commit) and restore the backup
 from step 1. A restore needs an empty Rhizel: `docker compose down`, `docker volume rm rhizel_db-data rhizel_photos`,
-`docker compose up -d`, log in and restore it from Settings › Data. Or restore the dump instead (above).
+`docker compose up -d`, log in and restore it from Settings › Backups. Or restore the dump instead (above).
 
 **Update notice.** Settings › About shows the running version and the changelog. Switch on **Check for new versions**
 there to see when a newer release is out: at most once a day, the server asks GitHub's public API for the latest
@@ -209,7 +209,7 @@ off by default. While the repository is private it finds nothing.
 ## Nodes
 
 Rhizel's nodes (ESP32 boards with sensors) talk to the app through an MQTT broker, Mosquitto, which is an optional
-part of this stack. Without it the app works as before, and Settings › Nodes says the broker isn't set up.
+part of this stack. Nodes are off on a new install: turn on **Sensor nodes** in Settings › Extras first. Without the broker the app works as before, and Settings › Nodes says the broker isn't set up.
 
 1. In `.env`, set `MQTT_ADMIN_PASSWORD` (`openssl rand -base64 32 | tr -d '/+='`), `MQTT_URL=mqtt://mosquitto:1883`,
    and `NODE_MQTT_HOST` / `MQTT_BIND_ADDR` to this host's address on the network your nodes use. To publish the
@@ -221,7 +221,7 @@ part of this stack. Without it the app works as before, and Settings › Nodes s
 publish port 1883 only there (`MQTT_BIND_ADDR`). The broker has no TLS; every node has its own login and can write
 only its own topics, so one node can never pose as another.
 
-**Adding a node.** In the app: Settings › Nodes › **Add a node**. On Android (Chrome) or a computer, the app finds a
+**Adding a node.** In the app: Settings › Extras › Sensor nodes (turn it on), then Settings › Nodes › **Add a node**. On Android (Chrome) or a computer, the app finds a
 node in setup mode over Bluetooth (or USB), sends it your Wi-Fi and its login, and it shows up ready to attach. On
 other phones it shows a **setup code** to paste into the node's setup page. Without the app (for example while
 it's down), make a login from this folder: `./add-node.sh rz-unit-a1b2c3` (and `./remove-node.sh` to delete one).

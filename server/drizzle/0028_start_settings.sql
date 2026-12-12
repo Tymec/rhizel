@@ -13,5 +13,6 @@ INSERT INTO "setting" ("key", "value")
 SELECT 'welcome_done', to_jsonb(
   EXISTS (SELECT 1 FROM "location") OR EXISTS (SELECT 1 FROM "plant") OR EXISTS (SELECT 1 FROM "system")
   OR EXISTS (SELECT 1 FROM "vessel") OR EXISTS (SELECT 1 FROM "seed_batch")
+  OR EXISTS (SELECT 1 FROM "seed_packet") OR EXISTS (SELECT 1 FROM "product") OR EXISTS (SELECT 1 FROM "wish")
 )
 ON CONFLICT ("key") DO NOTHING;

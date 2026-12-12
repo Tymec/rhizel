@@ -127,7 +127,6 @@ export const plantFocus = {
     return days <= 0 ? `Last ${word} today` : `Last ${word} ${count(days, "day")} ago`;
   },
   nothing: (kind: string, days: number) => `Nothing needed · ${kind.toLowerCase()} in ${count(days, "day")}`,
-  nothingAtAll: "Nothing needed",
   comingUp: "Coming up",
   focusLabel: "What it needs now",
   dueNow: "due now",

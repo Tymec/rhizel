@@ -1,6 +1,6 @@
 #!/bin/sh
 # Makes a broker login for a node from the shell (when the app can't): prints the password once.
-# Usually the app does this (Settings › Nodes › Add a node). Run from this folder: ./add-node.sh rz-unit-a1b2c3
+# Usually the app does this (Settings › Extras › Sensor nodes, then Settings › Nodes › Add a node). Run from this folder: ./add-node.sh rz-unit-a1b2c3
 set -eu
 cd "$(dirname "$0")"
 ID="${1:-}"

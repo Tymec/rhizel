@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { eq, inArray, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { product, purchase, setting } from "../src/db/schema.js";
+import { product, purchase, seedPacket, setting, wish } from "../src/db/schema.js";
 import { careApi } from "./careHelpers.js";
 import { makeTestApp, type TestApp } from "./helpers.js";
 
@@ -41,8 +41,34 @@ describe("0028 start settings", () => {
     expect(await read("welcome_done")).toBe(true);
   });
 
+  it("an install with only a shelf, packets or wishes skips the guide too", async () => {
+    await t.db.execute(sql`DELETE FROM "location"`).catch(() => {});
+    const [sp] = await t.db.execute(sql`SELECT id FROM "species" LIMIT 1`);
+    const cases: Array<[string, () => Promise<unknown>, () => Promise<unknown>]> = [
+      [
+        "product",
+        () => t.db.insert(product).values({ name: "Only", productRole: "nutrient", unit: "ml" }),
+        () => t.db.delete(product),
+      ],
+      [
+        "packet",
+        () => t.db.insert(seedPacket).values({ speciesId: String(sp?.id), countKind: "unknown" }),
+        () => t.db.delete(seedPacket),
+      ],
+      ["wish", () => t.db.insert(wish).values({ speciesText: "Basil", form: "seeds" }), () => t.db.delete(wish)],
+    ];
+    for (const [, add, drop] of cases) {
+      await clear();
+      await add();
+      await run();
+      expect(await read("welcome_done")).toBe(true);
+      await drop();
+    }
+  });
+
   it("runs twice without error and never overwrites a stored row", async () => {
-    await t.db.delete(setting).where(eq(setting.key, "extras"));
+    await clear();
+    await room();
     await t.db
       .insert(setting)
       .values({ key: "extras", value: { costs: false, supplies: true, nodes: true, assistants: true } });

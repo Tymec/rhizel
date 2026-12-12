@@ -39,7 +39,7 @@ services:
       DATABASE_URL: ${DATABASE_URL:-postgres://rhizel:${POSTGRES_PASSWORD}@db:5432/rhizel}
     volumes:
       - photos:/data/photos
-      # The app's daily backups (Settings › Data). Better on another disk: a bind mount such as
+      # The app's daily backups (Settings › Backups). Better on another disk: a bind mount such as
       # /mnt/backup/rhizel:/data/backups (owned by uid 1000).
       - backups:/data/backups
     # The reverse proxy must be the only way in, so plain HTTP can't bypass TLS. Pick one:
