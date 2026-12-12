@@ -1,5 +1,8 @@
 import {
   DEFAULT_RECOVERY_DAYS,
+  effectiveProfile,
+  type Location,
+  type NewHome,
   PLANT_ORIGINS,
   type PlacementTarget,
   type PlantOrigin,
@@ -10,7 +13,7 @@ import {
   wishName,
 } from "@rhizel/shared";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
-import { type SpeciesView, useCreatePlant, useSpeciesList } from "../api/queries";
+import { type SpeciesView, useCreatePlant, useLocations, useSpeciesList } from "../api/queries";
 import { useWish, wishIdFrom } from "../api/wishQueries";
 import { useToday } from "../components/care/careWords";
 import { PriceBox, priceOk, useSaveNewPrice } from "../components/costs/PriceField";
@@ -44,8 +47,22 @@ type Draft = {
   /** null: the default for the origin (on for a division). */
   settling: boolean | null;
   tracking: PlantTracking;
+  /** Where it lives: a pot or jar made now, or a spot already set up. */
+  home: "soil_pot" | "water_culture" | "setup";
+  /** The room for a made pot; "" is a new room named roomName. */
+  roomId: string;
+  roomName: string;
   /** A bought plant's price, put after it is added. */
   price: string;
+};
+
+const LAST_ROOM = "rhizel.lastRoom";
+const lastRoom = (): string | null => {
+  try {
+    return localStorage.getItem(LAST_ROOM);
+  } catch {
+    return null;
+  }
 };
 
 /** Direct route fallback (/plants/new, /plants/new?site=…): same form as AddPlantSheet. */
@@ -111,7 +128,7 @@ function AddPlantDialog({ siteId, sub, onClose }: { siteId: string | null; sub?:
   const navigate = useNavigate();
   if (list.error || !list.data) {
     return (
-      <Sheet open size="wide" title={strings.plants.add} sub={sub} onClose={onClose}>
+      <Sheet open title={strings.plants.add} sub={sub} onClose={onClose}>
         {list.error ? <p className="form-error">{loadErrorText(list.error)}</p> : <Skeleton kind="rows" rows={4} />}
       </Sheet>
     );
@@ -125,7 +142,7 @@ function AddPlantDialog({ siteId, sub, onClose }: { siteId: string | null; sub?:
         navigate(`/plants/${id}`);
       }}
       renderLayout={(body, footer) => (
-        <Sheet open size="wide" title={strings.plants.add} sub={sub} onClose={onClose} footer={footer}>
+        <Sheet open title={strings.plants.add} sub={sub} onClose={onClose} footer={footer}>
           {body}
         </Sheet>
       )}
@@ -143,19 +160,22 @@ function NoSpecies({ wish }: { wish?: WishView }) {
   );
 }
 
-function AddPlantForm({
-  species,
-  siteId,
-  wish,
-  onSaved,
-  renderLayout,
-}: {
+function AddPlantForm(props: FormProps) {
+  const rooms = useLocations();
+  if (rooms.isPending) return <Skeleton kind="rows" rows={4} />;
+  // A failed load counts as no rooms: the short form then names its first one.
+  return <AddPlantFields {...props} rooms={rooms.data ?? []} />;
+}
+
+type FormProps = {
   species: SpeciesView[];
   siteId: string | null;
   wish?: WishView;
   onSaved: (id: string) => void;
   renderLayout?: (body: import("react").ReactNode, footer: import("react").ReactNode) => import("react").ReactNode;
-}) {
+};
+
+function AddPlantFields({ species, siteId, wish, rooms, onSaved, renderLayout }: FormProps & { rooms: Location[] }) {
   const create = useCreatePlant();
   const savePrice = useSaveNewPrice();
   const [params] = useSearchParams();
@@ -185,7 +205,20 @@ function AddPlantForm({
     parentId: "",
     settling: null,
     tracking: "full",
+    home: siteId ? "setup" : "soil_pot",
+    roomId: rooms.find((r) => r.id === lastRoom())?.id ?? rooms[0]?.id ?? "",
+    roomName: rooms.length === 0 ? strings.shortAdd.home : "",
     price: "",
+  };
+  const newHome = (d: Draft): NewHome => ({
+    kind: d.home === "water_culture" ? "water_culture" : "soil_pot",
+    ...(d.roomId ? { location_id: d.roomId } : { room_name: d.roomName.trim() }),
+  });
+  const reminder = (d: Draft, sp: SpeciesView): string | null => {
+    if (d.home === "setup" || !d.speciesId) return null;
+    if (d.home === "water_culture") return strings.shortAdd.reminders("water_change", 7);
+    const days = effectiveProfile(sp, d.stage).water_every_days?.[0] ?? 7;
+    return strings.shortAdd.reminders("water", days);
   };
   const fromParent = (o: PlantOrigin) => o === "division" || o === "cutting";
   const settles = (d: Draft) =>
@@ -194,9 +227,14 @@ function AddPlantForm({
   return (
     <SaveForm
       initial={initial}
-      submitLabel={strings.actions.add}
+      submitLabel={strings.shortAdd.submit}
       renderLayout={renderLayout}
-      canSubmit={(d) => d.name.trim() !== "" && d.speciesId !== "" && (d.origin !== "bought" || priceOk(d.price))}
+      canSubmit={(d) =>
+        d.name.trim() !== "" &&
+        d.speciesId !== "" &&
+        (d.origin !== "bought" || priceOk(d.price)) &&
+        (d.home === "setup" || d.roomId !== "" || d.roomName.trim() !== "")
+      }
       onSave={async (d) => {
         const made = await create.mutateAsync({
           name: d.name.trim(),
@@ -205,13 +243,20 @@ function AddPlantForm({
           origin: d.origin,
           stage: d.stage,
           acquired_at: d.acquired ?? today,
-          target: d.target,
+          ...(d.home === "setup" ? { target: d.target } : { new_home: newHome(d) }),
           ...(d.notes.trim() ? { notes: d.notes.trim() } : {}),
           ...(fromParent(d.origin) && d.parentId ? { parent_plant_id: d.parentId } : {}),
           ...(d.tracking === "display" ? { tracking: "display" as const } : {}),
           settling_in: settles(d),
           ...(wish ? { wish_id: wish.id } : {}),
         });
+        if (d.home !== "setup" && d.roomId) {
+          try {
+            localStorage.setItem(LAST_ROOM, d.roomId);
+          } catch {
+            // Private mode: the first room is the fallback.
+          }
+        }
         // Only a bought plant has a price; a price typed before switching origin is dropped.
         if (d.origin === "bought") await savePrice({ type: "plant", id: made.id }, d.price, d.acquired ?? today);
         return made;
@@ -310,14 +355,92 @@ function AddPlantForm({
               />
               <small className="muted">{strings.lineage.trackingHint}</small>
             </div>
-            <div className="form-section-box">
-              <SpotPicker label={strings.plants.where} value={d.target} onChange={(target) => set({ ...d, target })} />
-            </div>
+            <WhereLives d={d} set={set} rooms={rooms} />
+            {reminder(d, sp) && <p className="muted small">{reminder(d, sp)}</p>}
             <TextArea label={strings.plants.notes} value={d.notes} onChange={(notes) => set({ ...d, notes })} />
             {wish && <small className="muted">{strings.wishes.savingMoves}</small>}
           </>
         );
       }}
     />
+  );
+}
+
+function WhereLives({ d, set, rooms }: { d: Draft; set: (d: Draft) => void; rooms: Location[] }) {
+  const S = strings.shortAdd;
+  const homes = [
+    { value: "soil_pot", title: S.soil, sub: S.soilSub },
+    { value: "water_culture", title: S.water, sub: S.waterSub },
+    { value: "setup", title: S.setUp, sub: S.setUpSub },
+  ] as const;
+  const newRoom = rooms.length === 0 || d.roomId === "";
+  return (
+    <>
+      <div className="stack-tight">
+        <span className="field-label">{S.where}</span>
+        <div className="picker-cards" role="radiogroup" aria-label={S.where}>
+          {homes.map((h) => (
+            <button
+              key={h.value}
+              type="button"
+              role="radio"
+              aria-checked={d.home === h.value}
+              className="picker-card"
+              onClick={() => set({ ...d, home: h.value })}
+            >
+              <span className="picker-card-text">
+                <b>{h.title}</b>
+                <small className="muted">{h.sub}</small>
+              </span>
+            </button>
+          ))}
+        </div>
+      </div>
+      {d.home === "setup" && (
+        <div className="form-section-box">
+          <SpotPicker label={strings.plants.where} value={d.target} onChange={(target) => set({ ...d, target })} />
+        </div>
+      )}
+      {d.home !== "setup" && (
+        <div className="stack-tight">
+          {rooms.length > 0 && (
+            <>
+              <span className="field-label">{S.room}</span>
+              <div className="picker-chips" role="radiogroup" aria-label={S.room}>
+                {rooms.map((r) => (
+                  <button
+                    key={r.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={d.roomId === r.id}
+                    className="picker-chip"
+                    onClick={() => set({ ...d, roomId: r.id })}
+                  >
+                    {r.name}
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={d.roomId === ""}
+                  className="picker-chip"
+                  onClick={() => set({ ...d, roomId: "" })}
+                >
+                  + {S.newRoom}
+                </button>
+              </div>
+            </>
+          )}
+          {newRoom && (
+            <TextField
+              label={rooms.length === 0 ? S.room : S.newRoom}
+              required
+              value={d.roomName}
+              onChange={(roomName) => set({ ...d, roomName })}
+            />
+          )}
+        </div>
+      )}
+    </>
   );
 }
