@@ -1048,6 +1048,7 @@ const NOT_LOGGED = new Set([
   "POST /api/about/seen",
   // The grower hid the welcome guide: UI state, not a change.
   "POST /api/welcome/hide",
+  "POST /api/welcome/show",
   "POST /api/auth/login",
   "POST /api/auth/logout",
   "POST /api/plants/import/preview",

@@ -25,6 +25,8 @@ export const welcome = {
     backup: "Bring back a backup",
   },
   hide: "Hide this guide",
+  showAgain: "Show the welcome guide again",
+  showAgainHint: "It comes back on Today until you finish it or hide it again.",
   comingUp: "Coming up",
   focusLabel: "What it needs now",
   dueNow: "due now",

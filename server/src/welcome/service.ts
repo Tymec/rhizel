@@ -19,6 +19,14 @@ export async function hideWelcome(db: Executor): Promise<void> {
     .onConflictDoUpdate({ target: setting.key, set: { value: true } });
 }
 
+/** Bring a hidden guide back (it closes by itself again once every step is done). */
+export async function showWelcome(db: Executor): Promise<void> {
+  await db
+    .insert(setting)
+    .values({ key: KEY, value: false })
+    .onConflictDoUpdate({ target: setting.key, set: { value: false } });
+}
+
 /** Where the plant lives, "<pot or vessel> · <room>". */
 async function placeOf(db: Executor, plantId: string) {
   const home = await plantHome(db, plantId);

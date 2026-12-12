@@ -8,7 +8,17 @@ const KEY = ["welcome"];
 export const useWelcome = (enabled = true) =>
   useQuery({ queryKey: KEY, queryFn: () => apiFetch<WelcomeView>("/api/welcome"), enabled, retry: false });
 
-/** "Hide this guide": gone for good. */
+/** Settings › About: bring a hidden guide back. */
+export function useShowWelcome() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => apiFetch<void>("/api/welcome/show", { method: "POST" }),
+    onMutate: () => qc.setQueryData<WelcomeView>(KEY, (w) => (w ? { ...w, show: true } : w)),
+    onSettled: () => qc.invalidateQueries({ queryKey: KEY }),
+  });
+}
+
+/** "Hide this guide": it can come back from Settings › About. */
 export function useHideWelcome() {
   const qc = useQueryClient();
   return useMutation({

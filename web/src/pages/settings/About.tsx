@@ -2,6 +2,7 @@ import { type AboutView, type ChangelogRelease, isNewer } from "@rhizel/shared";
 import { Link } from "react-router";
 import { useAbout } from "../../api/aboutQueries";
 import { usePatchSettings, useSettings } from "../../api/careQueries";
+import { useShowWelcome, useWelcome } from "../../api/startQueries";
 import { changelog } from "../../changelog";
 import { Icon } from "../../components/icons";
 import { errorText } from "../../components/SaveForm";
@@ -10,6 +11,7 @@ import { useToast } from "../../components/Toast";
 import { strings } from "../../strings";
 
 const A = strings.about;
+const W = strings.welcome;
 
 /** The newer release the optional check found, if it's switched on and really newer than what's running. */
 export function newerRelease(a: AboutView): string | null {
@@ -48,6 +50,11 @@ export function AboutGroup() {
   const settings = useSettings();
   const save = usePatchSettings();
   const toast = useToast();
+  const welcome = useWelcome();
+  const showGuide = useShowWelcome();
+  const w = welcome.data;
+  // Only while it is hidden and not finished: a finished guide would close again at once.
+  const canShowGuide = !!w && !w.show && !(w.first_plant && w.care_logged && w.reminders_on);
   if (!about.data) return null;
   const a = about.data;
   return (
@@ -75,6 +82,22 @@ export function AboutGroup() {
           onChange={(on) => save.mutate({ release_check: on }, { onError: (err) => toast.show(errorText(err)) })}
         />
       </div>
+      {canShowGuide && (
+        <div className="kit-row">
+          <span className="kit-row-main">
+            <span className="kit-row-title">{W.title}</span>
+            <span className="kit-row-sub">{W.showAgainHint}</span>
+          </span>
+          <button
+            type="button"
+            className="link-button"
+            disabled={showGuide.isPending}
+            onClick={() => showGuide.mutate()}
+          >
+            {W.showAgain}
+          </button>
+        </div>
+      )}
     </section>
   );
 }

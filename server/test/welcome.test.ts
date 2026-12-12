@@ -81,6 +81,17 @@ describe("/api/welcome", () => {
     expect(await logged()).toEqual(before);
   });
 
+  it("show brings a hidden guide back, with no Activity entry", async () => {
+    await api("POST", "/api/welcome/hide");
+    const before = await logged();
+    expect((await t.app.inject({ method: "POST", url: "/api/welcome/show" })).statusCode).toBe(401);
+    const res = await api("POST", "/api/welcome/show");
+    expect(res.statusCode).toBe(204);
+    expect((await ok("GET", "/api/welcome")).show).toBe(true);
+    expect(await flag()).toBe(false);
+    expect(await logged()).toEqual(before);
+  });
+
   it("an install that has data from the start does not show it", async () => {
     await t.db.delete(setting).where(eq(setting.key, "welcome_done"));
     await room();
