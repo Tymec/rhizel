@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Link } from "react-router";
 import { useCareSummary } from "../api/careQueries";
 import { useLocations, usePlants, useSpeciesIcons, useSystems } from "../api/queries";
+import { ActionMenu } from "../components/ActionMenu";
 import { PhoneSafetyLink } from "../components/BottomNav";
 import { shortDay, useDaysSince } from "../components/care/careWords";
 import { Icon } from "../components/icons";
@@ -44,6 +45,7 @@ export function Plants() {
   const [query, setQuery] = useState("");
   const [showEnded, setShowEnded] = useState(false);
   const [adding, setAdding] = useState(false);
+  const [addMenu, setAddMenu] = useState(false);
 
   const sysMap = new Map(systems.data?.map((s) => [s.id, s]));
   const roomName = new Map(locations.data?.map((l) => [l.id, l.name]));
@@ -98,14 +100,12 @@ export function Plants() {
             </>
           ) : (
             <>
-              <Link to="/plants/import" className="pill-link">
-                {strings.plants.bulkAdd}
-              </Link>
               <button
                 type="button"
                 className="square-button"
-                aria-label={strings.plants.add}
-                onClick={() => setAdding(true)}
+                aria-label={strings.plants.addMenu}
+                aria-haspopup="dialog"
+                onClick={() => setAddMenu(true)}
               >
                 <Icon name="plus" size={20} />
               </button>
@@ -207,6 +207,20 @@ export function Plants() {
           {showEnded ? strings.plants.hideEnded : strings.plants.showEnded(ended.length)}
         </button>
       )}
+      <ActionMenu
+        open={addMenu}
+        title={strings.plants.addMenu}
+        onClose={() => setAddMenu(false)}
+        items={[
+          {
+            key: "one",
+            label: strings.plants.add,
+            icon: <Icon name="plants" size={20} />,
+            onSelect: () => setAdding(true),
+          },
+          { key: "many", label: strings.plants.addSeveral, icon: <Icon name="plus" size={20} />, to: "/plants/import" },
+        ]}
+      />
       <AddPlantSheet open={adding} onClose={() => setAdding(false)} />
     </section>
   );

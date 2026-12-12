@@ -9,6 +9,8 @@ export const plants = {
     search: "Search plants",
     add: "Add plant",
     bulkAdd: "Bulk add",
+    addMenu: "Add",
+    addSeveral: "Add several at once",
     showEnded: (n: number) => `Show ended plants (${n})`,
     hideEnded: "Hide ended plants",
     ended: "Ended",
