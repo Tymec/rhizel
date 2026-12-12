@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { KIND_PICKS, kindFill } from "../src/components/species/kindPresets";
 import { problemText } from "../src/components/species/problemText";
 import { copyCare, forSave, initialShort, refill, touch } from "../src/components/species/shortDraft";
-import { slugify, toSpecies } from "../src/components/species/speciesDraft";
+import { slugify, toDraft, toSpecies } from "../src/components/species/speciesDraft";
 import { strings } from "../src/strings";
 
 describe("kind presets", () => {
@@ -173,5 +173,68 @@ describe("what is saved", () => {
       ec: [0.6, 1.2],
       water_c: [18, 22],
     });
+  });
+});
+
+describe("review fixes to the short draft", () => {
+  const fernOf = (profile: Record<string, unknown>) =>
+    SpeciesSchema.parse({
+      id: "fern",
+      names: { common: "Fern" },
+      kind: "soil",
+      stages: ["growing"],
+      profiles: { default: profile },
+      icon: "leafy",
+      harvest: false,
+    }) as Species;
+
+  it("editing the main water does not freeze the dormant water, and the other way round", () => {
+    let d = initialShort("Thing", "soil");
+    d = touch(
+      {
+        ...d,
+        profiles: {
+          ...d.profiles,
+          default: { ...d.profiles.default!, ranges: { ...d.profiles.default!.ranges, water_every_days: ["3", "4"] } },
+        },
+      },
+      "water",
+    );
+    d = refill({ ...d, pick: "succulent" });
+    expect(d.profiles.default!.ranges.water_every_days).toEqual(["3", "4"]);
+    expect(d.profiles.dormant!.ranges.water_every_days).toEqual(["28", "42"]);
+    d = refill({ ...d, pick: "leafy" });
+    expect(d.profiles.dormant!.ranges.water_every_days).toEqual(["", ""]);
+
+    let e = initialShort("Thing", "soil");
+    e = touch(
+      {
+        ...e,
+        profiles: {
+          ...e.profiles,
+          dormant: { ...e.profiles.dormant!, ranges: { ...e.profiles.dormant!.ranges, water_every_days: ["9", "9"] } },
+        },
+      },
+      "dormantWater",
+    );
+    e = refill({ ...e, pick: "succulent" });
+    expect(e.profiles.dormant!.ranges.water_every_days).toEqual(["9", "9"]);
+    expect(e.profiles.default!.ranges.water_every_days).toEqual(["14", "21"]);
+  });
+
+  it("copying care from a soil kind leaves pH and EC to Grows in", () => {
+    let d = copyCare(initialShort("Mine", "soil"), fernOf({ water_every_days: [2, 3] }));
+    d = refill({ ...d, kind: "hydro" });
+    expect(d.profiles.default!.ranges.ph).toEqual(["5.8", "6.5"]);
+    expect(d.profiles.default!.ranges.ec[0]).not.toBe("");
+  });
+
+  it("keeps recovery days through a copy and a save", () => {
+    const from = fernOf({ water_every_days: [2, 3], recovery_days: 21 });
+    const d = copyCare(initialShort("Mine", "soil"), from);
+    expect(d.profiles.default!.recovery_days).toBe("21");
+    const sent = toSpecies(forSave(d), "mine");
+    expect(sent.data!.profiles.default!.recovery_days).toBe(21);
+    expect(toSpecies(toDraft(from), "fern").data!.profiles.default!.recovery_days).toBe(21);
   });
 });

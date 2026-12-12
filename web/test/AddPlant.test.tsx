@@ -460,3 +460,94 @@ describe("Plants", () => {
     expect(screen.getByRole("link", { name: /Old chili/ })).toBeInTheDocument();
   });
 });
+
+describe("AddPlant dialog: the new-kind step", () => {
+  const mk = (extra: Record<string, unknown> = {}) => {
+    const kinds: unknown[] = [...species];
+    const calls = mockApi({
+      ...base,
+      "GET /api/species": () => kinds,
+      "POST /api/species": (b: unknown) => {
+        const made = { ...(b as object), source: "custom", edited: false };
+        kinds.push(made);
+        return made;
+      },
+      ...extra,
+    });
+    return calls;
+  };
+  const what = () => screen.findByRole("textbox", { name: new RegExp(strings.shortAdd.what) });
+  const toStep2 = async (user: ReturnType<typeof userEvent.setup>, typed = "Kentia") => {
+    await user.type(await what(), typed);
+    await user.click(screen.getByRole("link", { name: strings.shortAdd.notInList }));
+  };
+
+  it("focus lands on the plant's name after Add kind, and after using the existing kind", async () => {
+    const user = userEvent.setup();
+    mk();
+    renderAt(<AddPlantSheet open onClose={() => {}} />, { path: "/plants", url: "/plants" });
+    await toStep2(user);
+    await user.click(screen.getByRole("button", { name: strings.kinds.submit }));
+    const name = await screen.findByLabelText(strings.shortAdd.name);
+    await waitFor(() => expect(document.activeElement).toBe(name));
+  });
+
+  it("focus lands on the plant's name after 'use the existing one'", async () => {
+    const user = userEvent.setup();
+    const kentia = { ...species[1]!, id: "kentia", names: { common: "Kentia" }, source: "custom", edited: false };
+    mk({ "GET /api/species": [...species, kentia] });
+    renderAt(<AddPlantSheet open onClose={() => {}} />, { path: "/plants", url: "/plants" });
+    await toStep2(user, "Snake");
+    const dialog = screen.getByRole("dialog", { name: strings.kinds.title });
+    await user.clear(within(dialog).getByLabelText(strings.kinds.name));
+    await user.type(within(dialog).getByLabelText(strings.kinds.name), "Kentia");
+    await user.click(await within(dialog).findByRole("link", { name: strings.species.pickExisting("Kentia") }));
+    const name = await screen.findByLabelText(strings.shortAdd.name);
+    expect(name).toHaveValue("Kentia");
+    await waitFor(() => expect(document.activeElement).toBe(name));
+  });
+
+  it("Escape on the kind step goes back to the plant with nothing lost; on the plant step it closes", async () => {
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    mk();
+    renderAt(<AddPlantSheet open onClose={onClose} />, { path: "/plants", url: "/plants" });
+    await toStep2(user);
+    await user.keyboard("{Escape}");
+    expect(onClose).not.toHaveBeenCalled();
+    expect(screen.getByRole("dialog", { name: strings.plants.add })).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: new RegExp(strings.shortAdd.what) })).toHaveValue("Kentia");
+    await user.keyboard("{Escape}");
+    expect(onClose).toHaveBeenCalled();
+  });
+
+  it("a failed Add kind stays on the kind step and keeps the plant draft", async () => {
+    const user = userEvent.setup();
+    mk({ "POST /api/species": httpError(500, "boom", "internal") });
+    renderAt(<AddPlantSheet open onClose={() => {}} />, { path: "/plants", url: "/plants" });
+    await toStep2(user);
+    await user.click(screen.getByRole("button", { name: strings.kinds.submit }));
+    expect(await screen.findByText(strings.errors.internal)).toBeInTheDocument();
+    expect(screen.getByRole("dialog", { name: strings.kinds.title })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: strings.plants.add }));
+    expect(screen.getByRole("textbox", { name: new RegExp(strings.shortAdd.what) })).toHaveValue("Kentia");
+  });
+
+  it("from a spot in a water system the new kind grows in water; from a soil pot, in soil", async () => {
+    const user = userEvent.setup();
+    const sys = system();
+    const siteId = sys.sites[0]!.id;
+    mk({ "GET /api/systems": [sys] });
+    const { unmount } = renderAt(<AddPlantSheet open siteId={siteId} onClose={() => {}} />, {
+      path: "/plants",
+      url: "/plants",
+    });
+    await toStep2(user);
+    expect(screen.getByRole("button", { name: strings.kinds.growsIn.hydro })).toHaveAttribute("aria-pressed", "true");
+    unmount();
+    mk({ "GET /api/systems": [{ ...sys, type: "soil_pot" }] });
+    renderAt(<AddPlantSheet open siteId={siteId} onClose={() => {}} />, { path: "/plants", url: "/plants" });
+    await toStep2(user);
+    expect(screen.getByRole("button", { name: strings.kinds.growsIn.soil })).toHaveAttribute("aria-pressed", "true");
+  });
+});

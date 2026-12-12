@@ -3,7 +3,7 @@ import { type Grows, inWater, type KindPick, kindFill } from "./kindPresets";
 import { type Draft, toDraft } from "./speciesDraft";
 
 /** The fields a pick fills. Once the grower edits one, a later pick leaves it alone. */
-export const FILL_KEYS = ["icon", "harvest", "stages", "water", "light", "feed", "ph", "ec"] as const;
+export const FILL_KEYS = ["icon", "harvest", "stages", "water", "dormantWater", "light", "feed", "ph", "ec"] as const;
 export type FillKey = (typeof FILL_KEYS)[number];
 
 export type ShortDraft = Draft & {
@@ -44,7 +44,7 @@ export function refill(d: ShortDraft): ShortDraft {
         ...dormant,
         ranges: {
           ...dormant.ranges,
-          water_every_days: free("water") ? f.dormantWater : dormant.ranges.water_every_days,
+          water_every_days: free("dormantWater") ? f.dormantWater : dormant.ranges.water_every_days,
         },
       },
     },
@@ -72,6 +72,9 @@ export const touch = (d: ShortDraft, ...keys: FillKey[]): ShortDraft => ({
 /** Copy care from another kind: everything the pick would fill, now from that kind (its name and Latin name stay). */
 export function copyCare(d: ShortDraft, from: Species): ShortDraft {
   const c = toDraft(from);
+  // pH and EC are the grower's own only when the source has them: otherwise Grows in water still fills them.
+  const has = (m: "ph" | "ec") => c.profiles.default!.ranges[m].some((v) => v !== "");
+  const keys = FILL_KEYS.filter((k) => (k === "ph" ? has("ph") : k === "ec" ? has("ec") : true));
   return touch(
     {
       ...d,
@@ -81,7 +84,7 @@ export function copyCare(d: ShortDraft, from: Species): ShortDraft {
       profiles: c.profiles,
       copied: from.id,
     },
-    ...FILL_KEYS,
+    ...keys,
   );
 }
 

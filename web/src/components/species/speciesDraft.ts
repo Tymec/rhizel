@@ -7,6 +7,8 @@ export type RangeMetric = (typeof RANGE_METRICS)[number];
 export type ProfileDraft = {
   ranges: Record<RangeMetric, [string, string]>;
   fertilize_every_days: string;
+  /** Settling-in days: no field for it here, carried through so a save or a copy doesn't drop it. */
+  recovery_days: string;
   light: string;
   notes: string;
 };
@@ -24,6 +26,7 @@ export type Draft = {
 const emptyProfile = (): ProfileDraft => ({
   ranges: Object.fromEntries(RANGE_METRICS.map((m) => [m, ["", ""]])) as ProfileDraft["ranges"],
   fertilize_every_days: "",
+  recovery_days: "",
   light: "",
   notes: "",
 });
@@ -32,7 +35,13 @@ function profileDraft(p: Profile | undefined): ProfileDraft {
   const d = emptyProfile();
   if (!p) return d;
   for (const m of RANGE_METRICS) if (p[m]) d.ranges[m] = [str(p[m]![0]), str(p[m]![1])];
-  return { ...d, fertilize_every_days: str(p.fertilize_every_days), light: p.light ?? "", notes: p.notes ?? "" };
+  return {
+    ...d,
+    fertilize_every_days: str(p.fertilize_every_days),
+    recovery_days: str(p.recovery_days),
+    light: p.light ?? "",
+    notes: p.notes ?? "",
+  };
 }
 
 export function toDraft(s?: Species, common = ""): Draft {
@@ -65,6 +74,7 @@ function toProfile(d: ProfileDraft): Profile | undefined {
     if (lo.trim() !== "" || hi.trim() !== "") p[m] = [num(lo), num(hi)];
   }
   if (d.fertilize_every_days.trim()) p.fertilize_every_days = num(d.fertilize_every_days);
+  if (d.recovery_days.trim()) p.recovery_days = num(d.recovery_days);
   if (d.light) p.light = d.light;
   if (d.notes.trim()) p.notes = d.notes.trim();
   return Object.keys(p).length ? (p as Profile) : undefined;

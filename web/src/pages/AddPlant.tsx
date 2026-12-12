@@ -8,13 +8,14 @@ import {
   type PlantOrigin,
   type PlantTracking,
   type SpeciesStage,
+  type SystemView,
   startingStage,
   type WishView,
   wishName,
 } from "@rhizel/shared";
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
-import { type SpeciesView, useCreatePlant, useLocations, usePlants, useSpeciesList } from "../api/queries";
+import { type SpeciesView, useCreatePlant, useLocations, usePlants, useSpeciesList, useSystems } from "../api/queries";
 import { useWish, wishIdFrom } from "../api/wishQueries";
 import { useToday } from "../components/care/careWords";
 import { PriceBox, priceOk, useSaveNewPrice } from "../components/costs/PriceField";
@@ -29,7 +30,7 @@ import { Skeleton } from "../components/Skeleton";
 import { SpotPicker } from "../components/SpotPicker";
 import { Switch } from "../components/Switch";
 import type { Grows } from "../components/species/kindPresets";
-import { ShortSpeciesForm } from "../components/species/ShortSpeciesForm";
+import { growsFrom, ShortSpeciesForm } from "../components/species/ShortSpeciesForm";
 import { SpeciesFind } from "../components/start/SpeciesFind";
 import { commonOf, wishSpeciesId } from "../components/WishParts";
 import { WishAlreadyGot, WishSpeciesHint } from "../components/WishSheet";
@@ -142,14 +143,16 @@ function AddPlantDialog({ siteId, sub, onClose }: { siteId: string | null; sub?:
   const plantStep = useRef<HTMLDivElement>(null);
   const kindStep = useRef<HTMLDivElement>(null);
   const first = useRef(true);
-  // Each step starts on its first field (the Sheet only does it when it opens).
+  // Each step starts on its first field (the Sheet only does it when it opens). A kind just added is applied first
+  // (the plant form swaps "What is it?" for the picked kind), so focus waits until `arrived` is cleared.
   useEffect(() => {
     if (first.current) {
       first.current = false;
       return;
     }
+    if (!kind && arrived) return;
     (kind ? kindStep : plantStep).current?.querySelector<HTMLElement>("input, textarea, select")?.focus();
-  }, [kind]);
+  }, [kind, arrived]);
   if (list.error || !list.data) {
     return (
       <Sheet open title={strings.plants.add} sub={sub} onClose={onClose}>
@@ -165,7 +168,10 @@ function AddPlantDialog({ siteId, sub, onClose }: { siteId: string | null; sub?:
         onClose();
         navigate(`/plants/${id}`);
       }}
-      onNewKind={(typed, grows) => setKind({ typed, grows })}
+      onNewKind={(typed, grows) => {
+        setArrived(null);
+        setKind({ typed, grows });
+      }}
       arrivedKind={arrived}
       onArrived={() => setArrived(null)}
       renderLayout={(body, footer) => (
@@ -181,7 +187,8 @@ function AddPlantDialog({ siteId, sub, onClose }: { siteId: string | null; sub?:
               </button>
             )
           }
-          onClose={onClose}
+          // On the kind step, Escape, the scrim and Close step back to the plant: only the plant step closes the dialog.
+          onClose={kind ? () => setKind(null) : onClose}
           footer={kind ? undefined : footer}
         >
           <div ref={plantStep} hidden={!!kind}>
@@ -287,6 +294,7 @@ function AddPlantFields({
   const common = (id: string) => find(id).names.common;
   // What the grower already has, most plants first: the suggestions before anything is typed.
   const plants = usePlants();
+  const systems = useSystems().data;
   const counts = new Map<string, number>();
   for (const p of plants.data ?? []) counts.set(p.species.id, (counts.get(p.species.id) ?? 0) + 1);
   const grown = [...counts.entries()].sort((a, b) => b[1] - a[1]).map(([id]) => id);
@@ -378,17 +386,18 @@ function AddPlantFields({
               species={species}
               value={d.speciesId}
               grown={grown}
-              onPick={(speciesId) =>
+              onPick={(speciesId) => {
+                onArrived?.(); // a pick by hand wins over a kind that was still waiting to be applied
                 reStage({
                   ...d,
                   speciesId,
                   name: !d.nameEdited && speciesId ? common(speciesId) : d.name,
-                })
-              }
+                });
+              }}
               notInListTo={(typed) =>
-                `/settings/species/new?${typed ? `common=${encodeURIComponent(typed)}&` : ""}grows=${growsOf(d)}&back=${encodeURIComponent(back)}`
+                `/settings/species/new?${typed ? `common=${encodeURIComponent(typed)}&` : ""}grows=${growsOf(d, systems)}&back=${encodeURIComponent(back)}`
               }
-              notInListHere={onNewKind && ((typed) => onNewKind(typed, d.home === "water_culture" ? "hydro" : "soil"))}
+              notInListHere={onNewKind && ((typed) => onNewKind(typed, growsFrom(growsOf(d, systems))))}
               notInListState={DETOUR_STATE}
               onNotInList={() =>
                 startDetour({
@@ -493,7 +502,15 @@ function AddPlantFields({
 }
 
 /** Where the kind will grow, for the new-kind form: a jar of water or a pot of soil. */
-const growsOf = (d: Draft): "water" | "soil" => (d.home === "water_culture" ? "water" : "soil");
+const growsOf = (d: Draft, systems: SystemView[] | undefined): "water" | "soil" => {
+  if (d.home === "water_culture") return "water";
+  if (d.home === "setup" && d.target?.type === "site") {
+    const at = systems?.find((s) => s.sites.some((x) => x.id === d.target?.id));
+    // A system that holds water (not a soil pot) grows in water, so pH and EC are there; unknown stays soil.
+    if (at && at.type !== "soil_pot") return "water";
+  }
+  return "soil";
+};
 
 /** Runs `apply` once when it mounts: the plant form takes the kind that was just added. */
 function ApplyKind({ id, apply }: { id: string; apply: (id: string) => void }) {

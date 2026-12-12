@@ -138,6 +138,17 @@ describe("short new kind form", () => {
     expect(posted(calls).profiles.default).toMatchObject({ water_every_days: [2, 3], fertilize_every_days: 30 });
   });
 
+  it("Copy care from can be set back to none, and keeps what was copied", async () => {
+    const user = userEvent.setup();
+    await open();
+    await screen.findByRole("option", { name: "Boston fern" });
+    await user.selectOptions(screen.getByLabelText(K.copy), "boston-fern");
+    expect(screen.getByLabelText(K.copy)).toHaveValue("boston-fern");
+    await user.selectOptions(screen.getByLabelText(K.copy), "");
+    expect(screen.getByLabelText(K.copy)).toHaveValue("");
+    expect(box(`${K.water} ${strings.species.min}`)).toHaveValue("2");
+  });
+
   it("+ more shows the other stages", async () => {
     const user = userEvent.setup();
     await open();

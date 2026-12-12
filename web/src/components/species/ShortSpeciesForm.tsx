@@ -58,7 +58,7 @@ export function ShortSpeciesForm({
     if (detour) {
       handSpecies(id);
       navigate(-1);
-    } else navigate(goTo(id), { replace: true });
+    } else navigate(goTo(id), { replace: true }); // replace on purpose, with or without ?back=: "use the existing one" leaves no dead New kind page behind
   };
   // A name that is taken (the detour's name may be added already): offer the one there is.
   const clash = (d: ShortDraft) => list.data?.find((s) => s.id === slugify(d.common));
@@ -173,7 +173,9 @@ export function ShortSpeciesForm({
                   value={d.copied}
                   onChange={(id) => {
                     const from = list.data?.find((s) => s.id === id);
+                    // None keeps the values as they are; it only stops naming a source.
                     if (from) set(copyCare(d, from));
+                    else if (id === "") set({ ...d, copied: "" });
                   }}
                 >
                   <option value="">{K.copyPick}</option>
@@ -276,7 +278,7 @@ export function ShortSpeciesForm({
                           if (p.fertilize_every_days !== def.fertilize_every_days) keys.push("feed");
                           if (p.ranges.ph !== def.ranges.ph) keys.push("ph");
                           if (p.ranges.ec !== def.ranges.ec) keys.push("ec");
-                        } else if (watered) keys.push("water");
+                        } else if (k === "dormant" && watered) keys.push("dormantWater");
                         edit({ ...d, profiles: { ...d.profiles, [k]: p } }, ...keys);
                       }}
                     />
