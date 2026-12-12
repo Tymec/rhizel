@@ -127,6 +127,39 @@ describe("Settings", () => {
     expect(document.documentElement.dataset.photoFit).toBeUndefined();
   });
 
+  it("the Light measure reads Lux by default, patches on change and shows a failure", async () => {
+    let saved: object = {};
+    const calls = mockApi({
+      "GET /api/settings": () => ({ timezone: "UTC", ...saved }),
+      "PATCH /api/settings": (body: unknown) => {
+        saved = body as object;
+        return { timezone: "UTC", ...saved };
+      },
+    });
+    renderAt(<Settings section="general" />, { path: "/settings/general", url: "/settings/general" });
+    const group = await screen.findByRole("group", { name: strings.settings.light });
+    expect(within(group).getByRole("button", { name: "Lux" })).toHaveAttribute("aria-pressed", "true");
+    await userEvent.click(within(group).getByRole("button", { name: "Both" }));
+    await waitFor(() => expect(calls.find((c) => c.method === "PATCH")?.body).toEqual({ light_display: "both" }));
+    await waitFor(() =>
+      expect(within(group).getByRole("button", { name: "Both" })).toHaveAttribute("aria-pressed", "true"),
+    );
+  });
+
+  it("a refused Light change shows the server's sentence", async () => {
+    mockApi({
+      "GET /api/settings": { timezone: "UTC", light_display: "dli" },
+      "PATCH /api/settings": httpError(409, "Nope"),
+    });
+    renderAt(<Settings section="general" />, { path: "/settings/general", url: "/settings/general" });
+    const group = await screen.findByRole("group", { name: strings.settings.light });
+    await waitFor(() =>
+      expect(within(group).getByRole("button", { name: "DLI" })).toHaveAttribute("aria-pressed", "true"),
+    );
+    await userEvent.click(within(group).getByRole("button", { name: "Lux" }));
+    expect(await screen.findByText(/Nope/)).toBeInTheDocument();
+  });
+
   it("export links", async () => {
     mockApi({
       "GET /api/backups": {

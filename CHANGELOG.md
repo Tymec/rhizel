@@ -2,6 +2,7 @@
 
 ## Coming next
 
+- A light's dim level and on/off times, a fan's speed and a heater's thermostat are now fields, not notes, and the energy cost follows them (from the day you change them); type in watts from a plug meter to use them instead of the estimate. Log light (lux) on an area, tray, system or plant and see if it is in range for the plant kind, and a heater's probe temperature; Settings has a Light row for lux, DLI or both. Assistants can log readings and set all of it.
 - Adding a plant kind of your own is now a short form: pick what it's like and the care fills in, and if it can't be saved yet it says why in plain words. From Add plant it opens in place, in the dialog and on the page, and you come back with nothing you typed lost.
 - The app says kind instead of species everywhere. On a phone, two-way choices and switches are bigger and easier to tap. Settings lists the Extras' own pages under Extras with their icons, and Activity's Room and Up to filters line up with the list and the details beside it.
 - CSV exports are safer to open in a spreadsheet: text that starts with `=`, `+`, `-` or `@` is written as text instead of running as a formula.

@@ -29,6 +29,22 @@ const send = (url: string, payload: unknown, key = randomUUID()) =>
 const lastActivity = async (action: string) =>
   (await t.db.select().from(activity).where(eq(activity.action, action)).orderBy(desc(activity.time)).limit(1))[0]!;
 
+describe("offline light readings", () => {
+  it("a queued, back-dated reading lands once when its key is replayed, and says it was queued", async () => {
+    const v = await h.vessel(await h.room());
+    const time = new Date(Date.now() - 2 * 3_600_000).toISOString();
+    const key = randomUUID();
+    const body = { target_type: "vessel", target_id: v.id, metric: "lux", value: 8000, time };
+    const first = await send("/api/env-readings", body, key);
+    const second = await send("/api/env-readings", body, key);
+    expect([first.statusCode, second.statusCode]).toEqual([201, 201]);
+    expect(second.json().id).toBe(first.json().id);
+    const list = await h.ok("GET", `/api/env-readings?target_type=vessel&target_id=${v.id}&metric=lux`);
+    expect(list).toHaveLength(1);
+    expect((await lastActivity("env_reading.create")).data).toMatchObject({ queued_at: time });
+  });
+});
+
 describe("offline review fixes", () => {
   it("a queued write made a while ago says when in the activity log", async () => {
     const at = new Date(Date.now() - 30 * 60_000).toISOString();

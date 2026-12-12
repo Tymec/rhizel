@@ -1,9 +1,13 @@
-import type { AffectsEntry, EquipmentView, ServeTarget } from "@rhizel/shared";
+import type { AffectsEntry, LightDisplay, LightView, ServeTarget } from "@rhizel/shared";
 import { useState } from "react";
-import { useAffects, useEquipment } from "../../api/gearQueries";
+import { useSettings } from "../../api/careQueries";
+import { useLight } from "../../api/envQueries";
+import { useAffects } from "../../api/gearQueries";
+import { lightLine, luxText, readingAgo } from "../../lightLine";
 import { strings } from "../../strings";
 import { Icon } from "../icons";
 import { Card, Row } from "../kit";
+import { useLogLight } from "../light/useLogLight";
 import { loadErrorText } from "../SaveForm";
 import { EquipmentSheet } from "./EquipmentSheet";
 
@@ -31,37 +35,33 @@ export function AffectsCard({
   locationId,
   roomName,
   canAdd,
-  canEdit,
 }: {
   type: ServeTarget;
   id: string;
   locationId?: string;
   roomName?: string;
   canAdd: boolean;
-  canEdit: boolean;
+  /** The thing's own name, for its light readings. */
+  name?: string;
 }) {
   const list = useAffects(type, id);
-  // The full records, for the edit sheet (retired ones too: a stopped device still names what it reached).
-  const gear = useEquipment({ location_id: locationId ?? "", include_retired: true }, Boolean(locationId));
-  // The thing being edited stays until the sheet has closed, so its title doesn't flip while it slides away.
+  const settings = useSettings();
+  const light = useLight({ type, id });
+  const readings = useLogLight();
+  const lux = light.data && "lux" in light.data ? light.data.lux : null;
+  const plantLight = light.data && "light" in light.data ? light.data.light : null;
+  // Adding opens the sheet; a row opens the equipment's own page.
   const [sheetOpen, setSheetOpen] = useState(false);
-  const [editing, setEditing] = useState<EquipmentView | undefined>();
-  const openSheet = (e?: EquipmentView) => {
-    setEditing(e);
-    setSheetOpen(true);
-  };
   if (list.isPending) return <span className="skel skel-gear" aria-hidden="true" />;
   if (!list.data && !list.isError) return null;
-  if (list.data?.length === 0 && !canAdd) return null;
+  if (list.data?.length === 0 && !canAdd && !lux && !plantLight) return null;
   const entries = list.data ?? [];
-  const edit =
-    canEdit && locationId ? (equipmentId: string) => gear.data?.find((e) => e.id === equipmentId) : undefined;
   return (
     <section className="stack-tight" aria-label={S.title}>
       <div className="section-h">
         <h2>{S.title}</h2>
         {canAdd && locationId && (
-          <button type="button" className="link-button settings-add" onClick={() => openSheet()}>
+          <button type="button" className="link-button settings-add" onClick={() => setSheetOpen(true)}>
             <Icon name="plus" size={16} />
             {E.add}
           </button>
@@ -73,35 +73,70 @@ export function AffectsCard({
             {loadErrorText(list.error)}
           </p>
         )}
-        {list.data?.length === 0 && <p className="muted small gear-pad">{S.none}</p>}
-        {entries.map((a) => {
-          const full = edit?.(a.equipment.id);
-          return (
-            <Row
-              key={`${a.equipment.id}:${a.via}:${a.via_name}`}
-              title={
-                <>
-                  {a.equipment.name}
-                  {a.position === "beside" && <span className="badge badge-plain affects-badge">{S.beside}</span>}
-                </>
-              }
-              sub={lineOf(a)}
-              onClick={full ? () => openSheet(full) : undefined}
-              chevron={Boolean(full)}
-            />
-          );
-        })}
+        {list.data?.length === 0 && !lux && !plantLight && <p className="muted small gear-pad">{S.none}</p>}
+        {entries.map((a) => (
+          <Row
+            key={`${a.equipment.id}:${a.via}:${a.via_name}`}
+            title={
+              <>
+                {a.equipment.name}
+                {a.position === "beside" && <span className="badge badge-plain affects-badge">{S.beside}</span>}
+              </>
+            }
+            sub={lineOf(a)}
+            to={`/equipment/${a.equipment.id}`}
+            chevron
+          />
+        ))}
+        {plantLight && (
+          <Row
+            title={strings.light.title}
+            sub={<LightText light={plantLight} display={settings.data?.light_display ?? "lux"} />}
+            onClick={() =>
+              readings.list({
+                thing: { type: plantLight.from.type, id: plantLight.from.id, name: plantLight.from.name },
+                logThing: { type, id, name: name ?? plantLight.from.name },
+              })
+            }
+            chevron
+          />
+        )}
+        {lux && (
+          <Row
+            title={strings.light.title}
+            sub={<span className="light-muted">{`${luxText(lux.value)} · ${readingAgo(lux.time)}`}</span>}
+            onClick={() => readings.list({ thing: { type, id, name: name ?? strings.light.title } })}
+            chevron
+          />
+        )}
       </Card>
+      {plantLight && !plantLight.stale && (plantLight.range || plantLight.dli_range) && (
+        <p className="muted small">{rangeLine(plantLight)}</p>
+      )}
+      {readings.sheet}
       {locationId && (
         <EquipmentSheet
           open={sheetOpen}
           onClose={() => setSheetOpen(false)}
           locationId={locationId}
           roomName={roomName}
-          equipment={editing}
           preServe={canAdd ? { type, id } : undefined}
         />
       )}
     </section>
   );
+}
+
+/** The light line: lux, DLI or both against the plant's range, coloured by how it sits. */
+function LightText({ light, display }: { light: LightView; display: LightDisplay }) {
+  const line = lightLine(light, display);
+  return <span className={`light-${line.tone}`}>{line.text}</span>;
+}
+
+/** "Range for this stage: 10k–30k lx, 12–30 mol/day." */
+function rangeLine(l: LightView): string {
+  const [a, b] = l.range ?? [0, 0];
+  const lux = l.range ? strings.light.luxRange(luxText(a).replace(" lx", ""), luxText(b)) : null;
+  const dli = l.dli_range ? strings.light.dliRange(l.dli_range[0], l.dli_range[1]) : null;
+  return strings.light.rangeLine(lux, dli);
 }

@@ -89,7 +89,7 @@ export function ShortSpeciesForm({
         );
         const hiddenInSoil: RangeMetric[] = d.kind === "soil" ? ["ph", "ec", "water_c"] : [];
         // "All stages" keeps only what the form above doesn't show: pH, EC and water temperature (none in soil).
-        const hiddenInDefault: RangeMetric[] = [...hiddenInSoil, "water_every_days", "humidity_pct"];
+        const hiddenInDefault: RangeMetric[] = [...hiddenInSoil, "water_every_days", "humidity_pct", "lux", "dli"];
         const water = (
           <div className="field">
             <span className="field-label">{K.water}</span>

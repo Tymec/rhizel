@@ -32,6 +32,7 @@ describe("offline queue schemas", () => {
       "POST /api/tasks/x/skip",
       "POST /api/plants/9b1f6c2e-5d8a-4c1e-9f0a-1b2c3d4e5f60/journal",
       "POST /api/photos",
+      "POST /api/env-readings",
     ])
       expect([r, isQueuedRoute(r.split(" ")[0]!, r.split(" ")[1]!)]).toEqual([r, true]);
     expect(isQueuedRoute("PATCH", "/api/plants/x")).toBe(false);

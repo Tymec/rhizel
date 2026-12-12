@@ -1,6 +1,6 @@
 # Gear as data and light readings (MZ, slice 2)
 
-> **Status:** Design · 2026-12-10 · MZ slice 2 of 3 · not built; screens follow phone + PC mockups and the owner's go.
+> **Status:** Built · 2026-12-10 · MZ slice 2 of 3 · server, MCP and screens built (migration `0029_gear_data`), unreleased.
 
 Builds on slice 1 (`2026-12-10-areas-design.md`: areas, `whole_room`, area picks, `light_beside`, `/api/affects`,
 "What affects it"), Gear (`2026-11-26-gear-design.md`) and Costs (`2026-11-26-costs-design.md`). Slice 3 is
@@ -75,7 +75,7 @@ sees a lux number.
 
 ## Data model and migration
 
-One forward-only migration (`00NN_gear_data`, the next free number after slice 1's `0026_areas`). Only nullable
+One forward-only migration (`0029_gear_data`). Only nullable
 columns, a new table and new checks that hold for every existing row (all new columns are null): safe on a
 populated database. **No backfill, no period rewrite.**
 
@@ -122,6 +122,19 @@ env_reading(id, target_type, target_id, metric, value real, time, note text NULL
 The period stores `used_watts`; the engine's `energyFor` uses `used_watts ?? watts`, so periods written before this
 slice cost exactly what they did. kWh = used watts × `hours_per_day` ÷ 1000. Fans scale linearly too: rough, and
 a measured value fixes it. The room's "4 things · 165 W" total and the Costs lines show used watts.
+
+### Build notes (server and MCP, decided while building)
+- **First level refused** when the stored level is null, the request sets one, the equipment has `watts` and the
+  request doesn't send `watts`. Not when there are no watts, not on later level changes.
+- **Hours from times:** with both times set the server writes `hours_per_day` from them and ignores one sent in the
+  same request; clearing the times keeps the last hours.
+- **Batch targets** for lux are stored as their vessel. A reading time may be at most five minutes ahead (clock skew).
+- **Kind change** clears level, schedule and set point the new kind lacks (a fan's speed steps don't become a light's
+  dim %; a fan in percent keeps its level); measured watts stay, but stop scaling.
+- **`delete_reading`** looks for a care reading id first, then an env reading id.
+- **`get_series`** takes `target_type + target_id + metric` (`lux` | `probe_c`) for hand readings, each point marked
+  `source: "hand"`; mixing it with `system_id` or a node is refused.
+- **Light range** is a plant override, else the stage's `lux`, else the band of its `light` level.
 
 ### Watts change meaning once a level is set
 Today `watts` is "about what it uses". Setting a **first** level on equipment that has watts would silently cut its
@@ -179,13 +192,15 @@ Typed with the current level stored beside it. Changing the level later scales i
 - `POST /api/env-readings` `{ target_type, target_id, metric, value, time?, note? }`;
   `GET /api/env-readings?target_type&target_id&metric&from&to` (newest first, paged);
   `DELETE /api/env-readings/:id`. A plant or batch target is refused for `probe_c`; a batch resolves to its vessel.
-- `GET /api/affects` (slice 1) adds `light: { lux, from, time, stale, range, range_from, verdict, dli, dli_range,
-  changed_since } | null` for plants, and `lux` for areas, systems and vessels.
-- `GET /api/equipment/:id` (for the page): the view plus `reaches`, this month's electricity and its readings
+- `GET /api/light?type=plant|system|vessel|batch|area&id=` (new; `/api/affects` stays the array of slice 1) answers
+  `{ light: { lux, from, time, stale, range, range_from, verdict, dli, dli_range, dli_verdict, changed_since } | null }`
+  for a plant, and `{ lux: { value, time } | null }` for the rest (a batch answers for its vessel). A plant's `light`
+  is null for an ended or unplaced plant.
+- `GET /api/equipment/:id` (for the page; new in this slice): the view plus `reaches`, this month's electricity and its readings
   (lux readings on what it reaches, for lights; probe readings, for heaters).
 - Activity: `equipment.update` records level, schedule, setpoint and measured-watts changes;
   `env_reading.create`/`.delete`. The activity coverage test grows with them.
-- `PATCH /api/settings` takes `light_display`. `GET /api/affects` always returns lux, DLI and both verdicts; the
+- `PATCH /api/settings` takes `light_display`. `GET /api/light` always returns lux, DLI and both verdicts; the
   web picks what to show from the setting.
 - Offline: logging a reading joins the offline queue (same shape as care readings); equipment edits stay online.
 

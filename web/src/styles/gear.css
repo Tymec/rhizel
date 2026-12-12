@@ -597,3 +597,36 @@
   margin-left: 6px;
   vertical-align: 2px;
 }
+
+/* Level and schedule: the dim slider, and the first-level question. */
+.level-dim {
+  display: grid;
+  gap: 8px;
+}
+.level-slider {
+  width: 100%;
+  min-height: var(--tap);
+  accent-color: var(--accent);
+}
+.level-question .segmented {
+  width: 100%;
+}
+
+/* The equipment page: one column on a phone, two on a computer. */
+.equipment-cols {
+  display: grid;
+  gap: 20px;
+  align-items: start;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+
+/* The light line's tone: in range, no verdict, or out of range. */
+.light-ok {
+  color: var(--accent);
+}
+.light-muted {
+  color: var(--muted);
+}
+.light-warn {
+  color: var(--warn);
+}

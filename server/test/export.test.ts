@@ -24,9 +24,25 @@ describe("export", () => {
     const body = res.json();
     expect(body).toMatchObject({ app: "rhizel", version: expect.any(String), exported_at: expect.any(String) });
     expect(Object.keys(body.tables)).toEqual(Object.keys(EXPORT_TABLES));
-    expect(Object.keys(body.tables)).toEqual(expect.arrayContaining(["areas", "light_beside"]));
+    expect(Object.keys(body.tables)).toEqual(expect.arrayContaining(["areas", "light_beside", "env_readings"]));
     expect(body.tables.plants[0]).toMatchObject({ id: plantId, name: "Habanero", species_id: "capsicum-annuum" });
     expect(body.tables.rooms).toHaveLength(1);
+  });
+
+  it("exports light readings, as JSON and as CSV", async () => {
+    await ok(
+      "POST",
+      "/api/env-readings",
+      { target_type: "plant", target_id: plantId, metric: "lux", value: 4200 },
+      201,
+    );
+    const json = (await api("GET", "/api/export.json")).json();
+    expect(json.tables.env_readings).toEqual([
+      expect.objectContaining({ target_id: plantId, metric: "lux", value: 4200 }),
+    ]);
+    const csv = await api("GET", "/api/export/env_readings.csv");
+    expect(csv.statusCode).toBe(200);
+    expect(csv.body.split("\n")[0]).toContain("target_type");
   });
 
   it("export leaves secrets out", async () => {
@@ -67,6 +83,7 @@ describe("export", () => {
       "digest_time",
       "escalate_after_days",
       "extras",
+      "light_display",
       "notify_test_systems",
       "quiet_hours",
       "release_check",

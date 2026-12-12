@@ -25,6 +25,7 @@ import {
   vessel,
 } from "../db/schema.js";
 import { NotFoundError } from "../errors.js";
+import { usedWatts } from "./energy.js";
 
 /**
  * What a device reaches, worked out from its stored scope (MZ areas design): `whole_room`, or picks that may name an
@@ -127,6 +128,17 @@ async function reachOf(tx: Executor, row: { id: string; wholeRoom: boolean }): P
 }
 
 /**
+ * A period written before `used_watts` (null) matches while the estimate still equals its `watts`: the first sync
+ * after the migration adds no period. Otherwise used watts compare as numbers.
+ */
+function sameUsed(
+  last: { watts: number | null; usedWatts: number | null },
+  now: { watts: number | null; usedWatts: number | null },
+) {
+  return (last.usedWatts ?? last.watts) === (now.usedWatts ?? now.watts);
+}
+
+/**
  * Starts a new electricity period for each equipment whose power, watts, hours, reach or in-use state now differ
  * from its latest period (costs read past days from the period they fell in). Call after every such change.
  */
@@ -139,6 +151,7 @@ export async function syncPeriods(tx: Executor, ids: string[]) {
       power: row.power,
       watts: row.watts,
       hoursPerDay: row.hoursPerDay,
+      usedWatts: usedWatts(row),
       serves: await reachOf(tx, row),
     };
     const [last] = await tx
@@ -153,6 +166,7 @@ export async function syncPeriods(tx: Executor, ids: string[]) {
       last.power === now.power &&
       last.watts === now.watts &&
       last.hoursPerDay === now.hoursPerDay &&
+      sameUsed(last, now) &&
       sameServes(last.serves, now.serves);
     if (!same) await tx.insert(equipmentPeriod).values({ equipmentId: id, ...now });
   }
@@ -536,10 +550,10 @@ export async function reachViews(
 
 // ------------------------------------------------------------------------------------------ what affects it
 
-type Spot = { home: Serve; room: string; area: string | null; plant: string | null };
+export type Spot = { home: Serve; room: string; area: string | null; plant: string | null };
 
 /** Where a plant, system, vessel or batch stands now; null when it reaches nothing (ended, retired, archived, unplaced). */
-async function spotOf(tx: Executor, q: { type: AffectsQuery["type"]; id: string }): Promise<Spot | null> {
+export async function spotOf(tx: Executor, q: { type: AffectsQuery["type"]; id: string }): Promise<Spot | null> {
   if (q.type === "batch") {
     const [b] = await tx.select({ vesselId: seedBatch.vesselId }).from(seedBatch).where(eq(seedBatch.id, q.id));
     if (!b) throw new NotFoundError("No such batch");

@@ -43,6 +43,7 @@ import {
   task,
   vessel,
 } from "../db/schema.js";
+import { deleteEnvReadingsFor } from "../env/readings.js";
 import { ConflictError, invalid, NotFoundError } from "../errors.js";
 import { retimeUses, usesData, writeUses } from "../gear/uses.js";
 import { deleteOwnedPhotos, removePhotoFiles } from "../photos/store.js";
@@ -508,6 +509,7 @@ export async function ungraduate(
     await tx.delete(placement).where(eq(placement.plantId, plantId));
     await tx.delete(plantStage).where(eq(plantStage.plantId, plantId));
     // A wish it was got from keeps its got state (got_plant_id clears on delete).
+    await deleteEnvReadingsFor(tx, "plant", [plantId]);
     await tx.delete(plant).where(eq(plant.id, plantId));
     const reopen = row.status === "done";
     if (reopen) await tx.update(seedBatch).set({ status: "active", doneAt: null }).where(eq(seedBatch.id, row.id));

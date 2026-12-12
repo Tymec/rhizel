@@ -21,7 +21,8 @@ export function RoomFolds({ locationId, roomName, racks, systems }: Props) {
   const money = useScopeMoney({ type: "room", id: locationId }, costs);
   const currency = useCurrency();
   const powered = (equipment.data ?? []).filter((e) => e.status === "active" && e.power === "fixed");
-  const watts = powered.reduce((sum, e) => sum + (e.watts ?? 0), 0);
+  // What the estimate uses now (a dimmed or measured lamp counts its used watts), rounded for the total.
+  const watts = Math.round(powered.reduce((sum, e) => sum + (e.used_watts ?? e.watts ?? 0), 0));
   const m = money.data;
   const hasMoney = Boolean(costs && m && (m.lifetime_minor > 0 || m.gave_back_minor > 0));
   return (

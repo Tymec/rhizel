@@ -1,5 +1,7 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import {
+  ENV_METRICS,
+  ENV_TARGETS,
   NodeIdSchema,
   SERIES_RANGES,
   type SeriesPoint,
@@ -9,6 +11,7 @@ import {
 } from "@rhizel/shared";
 import { z } from "zod";
 import { assertScope } from "../../care/logs.js";
+import { envSeries } from "../../env/readings.js";
 import { HttpError } from "../../errors.js";
 import { entitySeries, systemSeries } from "../../nodes/series.js";
 import { ackAlert, listAlerts } from "../../rules/alerts.js";
@@ -36,6 +39,40 @@ function thin(points: SeriesPoint[], max = MAX): SeriesPoint[] {
     buckets.set(i, b);
   }
   return [...buckets.values()].map((b): SeriesPoint => [b.t, b.n ? Math.round((b.sum / b.n) * 1000) / 1000 : null]);
+}
+
+const RANGE_MS = { "24h": 86_400_000, "7d": 7 * 86_400_000, "30d": 30 * 86_400_000, "1y": 365 * 86_400_000 } as const;
+
+/** Hand readings of light or probe temperature: up to 200 points, buckets with min / avg / max beyond that. */
+function handSeries(rows: { time: string; value: number }[]) {
+  const stats = rows.length
+    ? {
+        n: rows.length,
+        min: Math.min(...rows.map((r) => r.value)),
+        max: Math.max(...rows.map((r) => r.value)),
+        avg: Math.round((rows.reduce((a, r) => a + r.value, 0) / rows.length) * 1000) / 1000,
+      }
+    : null;
+  if (rows.length <= MAX) return { points: rows.map((r) => ({ ...r, source: "hand" as const })), stats };
+  const t0 = Date.parse(rows[0]!.time);
+  const span = Date.parse(rows.at(-1)!.time) - t0 || 1;
+  const buckets = new Map<number, { time: string; values: number[] }>();
+  for (const r of rows) {
+    const i = Math.min(MAX - 1, Math.floor(((Date.parse(r.time) - t0) / span) * MAX));
+    const b = buckets.get(i) ?? { time: r.time, values: [] };
+    b.values.push(r.value);
+    buckets.set(i, b);
+  }
+  return {
+    points: [...buckets.values()].map((b) => ({
+      time: b.time,
+      value: Math.round((b.values.reduce((a, v) => a + v, 0) / b.values.length) * 1000) / 1000,
+      min: Math.min(...b.values),
+      max: Math.max(...b.values),
+      source: "hand" as const,
+    })),
+    stats,
+  };
 }
 
 const forAssistant = (v: SeriesView) => ({
@@ -70,25 +107,48 @@ export function registerSensorTools(server: McpServer, { db, bus }: McpDeps): vo
     {
       title: "Get series",
       description:
-        "Node values over time, at most 200 points with min / average / max: a system's metric (system_id + metric: ph, ec, water_c, air_c, humidity_pct; with its targets, hand readings and care) or any node sensor (node_id + entity_id). Ranges 24h, 7d, 30d, 1y.",
+        "Node values over time, at most 200 points with min / average / max: a system's metric (system_id + metric: ph, ec, water_c, air_c, humidity_pct; with its targets, hand readings and care) or any node sensor (node_id + entity_id). Or hand readings of light and heater probe temperature: target_type (area, system, vessel, plant, equipment) + target_id + metric lux (lux on a space or plant) or probe_c (on equipment), each point marked source hand. Ranges 24h, 7d, 30d, 1y.",
       inputSchema: {
         system_id: z.uuid().optional(),
-        metric: z.enum(TARGET_METRICS).optional(),
+        metric: z.enum([...TARGET_METRICS, ...ENV_METRICS]).optional(),
+        target_type: z.enum(ENV_TARGETS).optional(),
+        target_id: z.uuid().optional(),
         node_id: NodeIdSchema.optional(),
         entity_id: z.string().min(1).max(64).optional(),
         range: z.enum(SERIES_RANGES),
       },
       annotations: READ,
     },
-    ({ system_id, metric, node_id, entity_id, range }) =>
+    ({ system_id, metric, node_id, entity_id, range, target_type, target_id }) =>
       run(async () => {
+        const isEnv = metric === "lux" || metric === "probe_c";
+        if (isEnv || target_type !== undefined || target_id !== undefined) {
+          if (!isEnv || !target_type || !target_id || system_id || node_id || entity_id)
+            throw new HttpError(
+              400,
+              "invalid_input",
+              "For light or probe readings give target_type, target_id and metric (lux or probe_c), and nothing else.",
+            );
+          if ((metric === "lux") === (target_type === "equipment"))
+            throw new HttpError(
+              400,
+              "invalid_input",
+              "lux is read on an area, system, vessel or plant; probe_c on equipment.",
+            );
+          const now = new Date();
+          const rows = await envSeries(db, { type: target_type, id: target_id }, metric, {
+            from: new Date(now.getTime() - RANGE_MS[range]),
+            to: now,
+          });
+          return { ...handSeries(rows), unit: metric === "lux" ? "lx" : "°C" };
+        }
         const bySystem = system_id !== undefined || metric !== undefined;
         const bySensor = node_id !== undefined || entity_id !== undefined;
         if (bySystem === bySensor || (bySystem && (!system_id || !metric)) || (bySensor && (!node_id || !entity_id)))
           throw new HttpError(400, "invalid_input", "Give either system_id and metric, or node_id and entity_id.");
         if (system_id && metric) {
           await assertScope(db, "system", system_id);
-          return forAssistant(await systemSeries(db, system_id, metric, range));
+          return forAssistant(await systemSeries(db, system_id, metric as (typeof TARGET_METRICS)[number], range));
         }
         return forAssistant(await entitySeries(db, node_id!, entity_id!, range));
       }),

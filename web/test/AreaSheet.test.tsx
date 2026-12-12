@@ -66,6 +66,13 @@ describe("AreaSheet", () => {
     expect(calls.some((c) => c.method === "DELETE")).toBe(false);
   });
 
+  it("delete says how many readings go with the area", async () => {
+    mockApi({ "GET /api/equipment": [] });
+    mount({ area: area({ systems: 0, vessels: 0, reading_count: 3 }) });
+    await userEvent.click(screen.getByRole("button", { name: "Delete area" }));
+    expect(screen.getByText(/Its 3 readings go too\./)).toBeInTheDocument();
+  });
+
   it("delete mentions lights only when a device is set on the area, and sends the delete", async () => {
     const calls = mockApi({ "GET /api/equipment": [lit], [`DELETE /api/areas/${AREA_ID}`]: undefined });
     const onClose = vi.fn();

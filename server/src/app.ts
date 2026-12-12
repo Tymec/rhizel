@@ -14,6 +14,7 @@ import { sensorHooks } from "./care/sensorTasks.js";
 import type { Config } from "./config.js";
 import { costsRoutes } from "./costs/routes.js";
 import type { Db } from "./db/client.js";
+import { envRoutes } from "./env/routes.js";
 import { HttpError, registerErrorHandling } from "./errors.js";
 import { EventBus } from "./events/bus.js";
 import { eventsRoutes } from "./events/routes.js";
@@ -199,6 +200,7 @@ export async function buildApp(config: Config, deps: AppDeps): Promise<FastifyIn
   await app.register(mcpRoutes);
   await app.register(wishRoutes);
   await app.register(gearRoutes);
+  await app.register(envRoutes);
   await app.register(costsRoutes);
   await app.register(photoUploadRoutes);
   await app.register(rulesRoutes);

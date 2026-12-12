@@ -1,6 +1,7 @@
 import type { AreaView, Rack } from "@rhizel/shared";
 import { AreaKindIcon } from "../../components/areas/AreaKindIcon";
 import { Card, EmptyBox, Row } from "../../components/kit";
+import { useLogLight } from "../../components/light/useLogLight";
 import { strings } from "../../strings";
 import type { RoomGroups } from "./groups";
 
@@ -114,8 +115,10 @@ type Props = {
 /** A room with areas: one section per area (what stands there), then what is in no area. */
 export function AreaGroups({ groups, racks, onEditArea, selection }: Props) {
   const { loose } = groups;
+  const lightLog = useLogLight();
   return (
     <>
+      {lightLog.sheet}
       {groups.areas.map(({ area, systems, vessels }) => (
         <section key={area.id} id={`area-${area.id}`} className="stack-tight area-group" aria-label={area.name}>
           <div className="section-h">
@@ -129,9 +132,18 @@ export function AreaGroups({ groups, racks, onEditArea, selection }: Props) {
                 <SelectAll onClick={() => selection.add(keysOf({ systems, vessels }))} />
               )
             ) : (
-              <button type="button" className="link-button" onClick={() => onEditArea(area)}>
-                {strings.areas.edit}
-              </button>
+              <span className="area-acts">
+                <button
+                  type="button"
+                  className="link-button"
+                  onClick={() => lightLog.log({ thing: { type: "area", id: area.id, name: area.name } })}
+                >
+                  {strings.light.log}
+                </button>
+                <button type="button" className="link-button" onClick={() => onEditArea(area)}>
+                  {strings.areas.edit}
+                </button>
+              </span>
             )}
           </div>
           {systems.length + vessels.length > 0 ? (

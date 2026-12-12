@@ -85,6 +85,8 @@ export function doseAtLitres(d: DoseSuggestion, litres: number): DoseSuggestion 
   };
 }
 
+// notify.ts's HHMM, spelled out: notify imports care, which imports this file.
+const HHMM = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, { message: "Use HH:MM" });
 const name = z.string().trim().min(1).max(80);
 const notes = z.string().max(2000);
 const date = z.iso.date({ message: "Use YYYY-MM-DD" });
@@ -167,6 +169,16 @@ const EquipmentBase = z.object({
   power: z.enum(EQUIPMENT_POWER),
   watts: z.number().positive().max(100000).nullable().optional(),
   hours_per_day: z.number().positive().max(24).nullable().optional(),
+  /** Lights: dim %; fans: speed step. Needs `level_max`; the server sets `level_max` 100 for lights. */
+  level: z.number().int().min(1).max(100).nullable().optional(),
+  level_max: z.number().int().min(2).max(100).nullable().optional(),
+  /** Lights only: on and off times (HH:MM, app time zone), both or neither, not equal. */
+  on_at: HHMM.nullable().optional(),
+  off_at: HHMM.nullable().optional(),
+  /** Heaters only: thermostat set point. */
+  setpoint_c: z.number().min(5).max(45).nullable().optional(),
+  /** Watts read from a plug meter at the current level; beats the estimate. */
+  measured_watts: z.number().positive().max(100000).nullable().optional(),
   in_use_since: date.optional(),
   notes: notes.optional(),
   /** Reaches everything in its room (a room cost). Not together with picks. */
@@ -212,6 +224,18 @@ export const EQUIPMENT_MESSAGES = {
   serveArchived: "An archived vessel can't be served",
   serveDead: "Only a living plant can be served",
   servePlantUnplaced: "That plant isn't placed anywhere, so it has no room",
+  levelNeedsWatts: (watts: number, level: number) =>
+    `Is ${watts} W what it uses now, at ${level} %? Send watts as its full power too.`,
+  levelWrongKind: "Only lights and fans have a level",
+  scheduleWrongKind: "Only lights have on and off times",
+  scheduleHalf: "Give both on and off times, or neither",
+  scheduleEqual: "On and off times can't be the same",
+  setpointWrongKind: "Only heaters have a set point",
+  levelOutOfRange: "The level can't be above its maximum",
+  levelMaxNeeded: "Give the level's maximum too",
+  levelNeeded: "Give the level too",
+  fanMax: "A fan has 2 to 10 speeds, or a percentage (maximum 100)",
+  lightMax: "A light's level is a percentage; its maximum is 100",
 } as const;
 
 /** Replace the products used on one log. `litres` goes on a care log's data (one-tap kinds have no sheet for it). */
@@ -320,6 +344,27 @@ export type EquipmentView = {
   /** Lights: what it reaches that sits beside it (tags for things it no longer reaches are left out). */
   beside: { type: ServeTarget; id: string }[];
   reaches: EquipmentReach;
+  level: number | null;
+  level_max: number | null;
+  on_at: string | null;
+  off_at: string | null;
+  setpoint_c: number | null;
+  measured_watts: number | null;
+  /** The level when measured watts were typed (null if none then). */
+  measured_level: number | null;
+  /** The watts the estimate uses now: measured (scaled by level) or watts (times level), null without either. */
+  used_watts: number | null;
+  /** Readings kept on it (a heater's probe checks); they go with it when it is deleted. */
+  reading_count: number;
+  /** Heaters: the newest hand probe reading. */
+  latest_probe: { value: number; time: string } | null;
+};
+/** The equipment page: the view, this month's electricity and its readings. */
+export type EquipmentDetail = EquipmentView & {
+  /** This month's electricity, in minor units of the app's currency; null when it has no cost. */
+  month_cost_minor: number | null;
+  month_kwh: number | null;
+  readings: import("./env.js").EnvReadingView[];
 };
 /** A thing a device reaches now. */
 export type ReachItem = { type: ServeTarget; id: string; name: string; beside: boolean };

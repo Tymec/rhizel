@@ -1,4 +1,13 @@
-import type { AlertView, AreaView, Extras, SafetyOverview, Settings, WelcomeView } from "@rhizel/shared";
+import type {
+  AlertView,
+  AreaView,
+  EnvReadingView,
+  Extras,
+  LightView,
+  SafetyOverview,
+  Settings,
+  WelcomeView,
+} from "@rhizel/shared";
 import { SETTINGS_DEFAULTS } from "@rhizel/shared";
 
 export const ROOM = {
@@ -200,24 +209,66 @@ export const product = (over: Record<string, unknown> = {}) => ({
 });
 
 export const EQUIPMENT_ID = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
-export const equipment = (over: Record<string, unknown> = {}) => ({
-  id: EQUIPMENT_ID,
-  location_id: ROOM.id,
-  rack_id: null,
-  rack_name: null,
-  kind: "light",
-  name: "LED panel",
-  power: "fixed",
-  watts: 45,
-  hours_per_day: 16,
-  in_use_since: "2026-11-01",
-  notes: null,
-  status: "active",
-  retired_at: null,
-  serves: [],
-  whole_room: false,
-  beside: [],
-  reaches: { whole_room: false, counts: { systems: 0, vessels: 0, plants: 0 }, areas: [], items: [] },
+/** used_watts follows watts unless given. */
+export const equipment = (over: Record<string, unknown> = {}) => {
+  const e = {
+    id: EQUIPMENT_ID,
+    location_id: ROOM.id,
+    rack_id: null,
+    rack_name: null,
+    kind: "light",
+    name: "LED panel",
+    power: "fixed",
+    watts: 45,
+    hours_per_day: 16,
+    in_use_since: "2026-11-01",
+    notes: null,
+    status: "active",
+    retired_at: null,
+    serves: [],
+    whole_room: false,
+    beside: [],
+    reaches: { whole_room: false, counts: { systems: 0, vessels: 0, plants: 0 }, areas: [], items: [] },
+    level: null,
+    level_max: null,
+    on_at: null,
+    off_at: null,
+    setpoint_c: null,
+    measured_watts: null,
+    measured_level: null,
+    latest_probe: null,
+    reading_count: 0,
+    ...over,
+  };
+  return { ...e, used_watts: "used_watts" in over ? over.used_watts : e.watts };
+};
+
+/** GET /api/light for a plant: 23k lx, no range, no DLI, unless given. */
+export const lightView = (over: Partial<LightView> = {}): LightView => ({
+  lux: 23000,
+  from: { type: "plant", id: "pppppppp-pppp-4ppp-8ppp-ppppppppppp1", name: "Basil" },
+  time: "2026-12-12T08:00:00Z",
+  stale: false,
+  range: null,
+  range_from: null,
+  verdict: null,
+  dli: null,
+  dli_range: null,
+  dli_verdict: null,
+  changed_since: false,
+  ...over,
+});
+
+/** One row of GET /api/env-readings. */
+export const envReading = (over: Partial<EnvReadingView> = {}): EnvReadingView => ({
+  id: "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee1",
+  target_type: "plant",
+  target_id: "pppppppp-pppp-4ppp-8ppp-ppppppppppp1",
+  metric: "lux",
+  value: 23000,
+  time: "2026-12-12T08:00:00Z",
+  note: null,
+  lights: [],
   ...over,
 });
 
@@ -233,6 +284,7 @@ export const area = (over: Partial<AreaView> = {}): AreaView => ({
   systems: 1,
   vessels: 1,
   plants: 0,
+  reading_count: 0,
   ...over,
 });
 

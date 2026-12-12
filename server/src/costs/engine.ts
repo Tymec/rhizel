@@ -23,6 +23,7 @@ import {
   seedBatch,
   seedPacket,
 } from "../db/schema.js";
+import { usedWatts } from "../gear/energy.js";
 import { reachOfMany } from "../gear/reach.js";
 import { dayIn, type Landing, loadOccupancy, noonIn, type Occupancy } from "./occupancy.js";
 import { priceOn } from "./prices.js";
@@ -121,6 +122,10 @@ type EquipmentRow = {
   power: string;
   watts: number | null;
   hoursPerDay: number | null;
+  level: number | null;
+  levelMax: number | null;
+  measuredWatts: number | null;
+  measuredLevel: number | null;
   inUseSince: string;
   status: string;
   retiredAt: Date | null;
@@ -134,6 +139,8 @@ type PeriodRow = {
   power: string;
   watts: number | null;
   hoursPerDay: number | null;
+  /** What the estimate used then; null on periods from before MZ gear data (they cost `watts`). */
+  usedWatts: number | null;
   serves: Landing[];
 };
 
@@ -156,6 +163,7 @@ function dayPeriods(e: EquipmentRow, periods: PeriodRow[], serves: Landing[], tz
           power: e.power,
           watts: e.watts,
           hoursPerDay: e.hoursPerDay,
+          usedWatts: usedWatts(e),
           serves,
         },
         ...(e.retiredAt
@@ -167,6 +175,7 @@ function dayPeriods(e: EquipmentRow, periods: PeriodRow[], serves: Landing[], tz
                 power: e.power,
                 watts: e.watts,
                 hoursPerDay: e.hoursPerDay,
+                usedWatts: usedWatts(e),
                 serves,
               },
             ]
@@ -192,9 +201,10 @@ function periodOn(list: DayPeriod[], day: string): DayPeriod {
  * The kWh an equipment uses on a day it is in use; null when it can't be known. The one place `metered` will
  * plug in (smart plugs): today it gives the estimate for `fixed` only.
  */
-function energyFor(p: Pick<PeriodRow, "power" | "watts" | "hoursPerDay">, _day: string): number | null {
-  if (p.power !== "fixed" || p.watts == null || p.hoursPerDay == null) return null;
-  return (p.watts * p.hoursPerDay) / 1000;
+function energyFor(p: Pick<PeriodRow, "power" | "watts" | "usedWatts" | "hoursPerDay">, _day: string): number | null {
+  const watts = p.usedWatts ?? p.watts;
+  if (p.power !== "fixed" || watts == null || p.hoursPerDay == null) return null;
+  return (watts * p.hoursPerDay) / 1000;
 }
 
 /** The days in `range` an equipment may be in use: from `in_use_since`, never after today. */
@@ -247,7 +257,7 @@ function energyRows(
         equipment_id: e.id,
         name: e.name,
         room_id: e.locationId,
-        watts: p.watts ?? 0,
+        watts: p.usedWatts ?? p.watts ?? 0,
         hours_per_day: p.hoursPerDay ?? 0,
         day,
         kwh,
@@ -478,6 +488,7 @@ async function loadPeriods(db: Executor): Promise<PeriodRow[]> {
     power: r.power,
     watts: r.watts,
     hoursPerDay: r.hoursPerDay,
+    usedWatts: r.usedWatts,
     serves: r.serves as Landing[],
   }));
 }
@@ -491,6 +502,10 @@ async function loadEquipment(db: Executor): Promise<EquipmentRow[]> {
       power: equipment.power,
       watts: equipment.watts,
       hoursPerDay: equipment.hoursPerDay,
+      level: equipment.level,
+      levelMax: equipment.levelMax,
+      measuredWatts: equipment.measuredWatts,
+      measuredLevel: equipment.measuredLevel,
       inUseSince: equipment.inUseSince,
       status: equipment.status,
       retiredAt: equipment.retiredAt,
@@ -643,7 +658,7 @@ function notCountedOf(equipments: EquipmentRow[]): NotCounted[] {
         ? "metered"
         : e.power !== "fixed"
           ? null
-          : e.watts == null
+          : usedWatts(e) == null
             ? "watts"
             : e.hoursPerDay == null
               ? "hours"

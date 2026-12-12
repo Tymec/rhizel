@@ -10,6 +10,7 @@ const QUEUED: [string, RegExp][] = [
   ["POST", /^\/api\/tasks\/[^/]+\/(done|snooze|skip)$/],
   ["POST", /^\/api\/plants\/[^/]+\/journal$/],
   ["POST", /^\/api\/photos$/],
+  ["POST", /^\/api\/env-readings$/],
 ];
 export const isQueuedRoute = (method: string, path: string): boolean =>
   QUEUED.some(([m, re]) => m === method && re.test(path));

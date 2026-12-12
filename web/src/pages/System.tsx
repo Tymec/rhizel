@@ -29,6 +29,7 @@ import { AffectsCard } from "../components/gear/AffectsCard";
 import { Icon } from "../components/icons";
 import { TopBar } from "../components/kit";
 import { LidMap, occupantsBySite } from "../components/LidMap";
+import { useLogLight } from "../components/light/useLogLight";
 import { SystemNodes } from "../components/nodes/NodeCard";
 import { PhotoStrip } from "../components/photos/PhotoStrip";
 import { photosOfTimeline } from "../components/photos/PhotoViewerSheet";
@@ -59,6 +60,7 @@ export function System() {
   const [maintTarget, setMaintTarget] = useState<MaintenanceTarget | null>(null);
   const iconOf = useSpeciesIcons();
   const [menu, setMenu] = useState(false);
+  const lightLog = useLogLight();
   const [panel, setPanel] = useState<Panel | null>(null);
   const [spot, setSpot] = useState<string | null>(null);
   const [newAtSite, setNewAtSite] = useState<{ id: string; label: string } | null>(null);
@@ -230,10 +232,10 @@ export function System() {
                     <AffectsCard
                       type="system"
                       id={s.id}
+                      name={s.name}
                       locationId={s.location_id}
                       roomName={room.data?.name}
                       canAdd={!retired}
-                      canEdit={!retired}
                     />
                   </div>
                 </div>
@@ -253,10 +255,10 @@ export function System() {
                   <AffectsCard
                     type="system"
                     id={s.id}
+                    name={s.name}
                     locationId={s.location_id}
                     roomName={room.data?.name}
                     canAdd={!retired}
-                    canEdit={!retired}
                   />
                 </div>
                 <div className="stack">
@@ -279,10 +281,10 @@ export function System() {
               <AffectsCard
                 type="system"
                 id={s.id}
+                name={s.name}
                 locationId={s.location_id}
                 roomName={room.data?.name}
                 canAdd={!retired}
-                canEdit={!retired}
               />
               <ScopeHistory scope={{ type: "system", id: s.id, name: s.name }} />
               {photoStrip}
@@ -305,10 +307,10 @@ export function System() {
           <AffectsCard
             type="system"
             id={s.id}
+            name={s.name}
             locationId={s.location_id}
             roomName={room.data?.name}
             canAdd={!retired}
-            canEdit={!retired}
           />
           {!retired && <RemindersList scope={careScope} />}
           <ScopeHistory scope={{ type: "system", id: s.id, name: s.name }} />
@@ -347,6 +349,19 @@ export function System() {
           <button type="button" className="button-soft" onClick={() => open("edit")}>
             {titles.edit}
           </button>
+          <button
+            type="button"
+            className="button-soft"
+            onClick={() => {
+              setMenu(false);
+              lightLog.log({
+                thing: { type: "system", id: s.id, name: s.name },
+                area: s.area_id && s.area_name ? { id: s.area_id, name: s.area_name } : null,
+              });
+            }}
+          >
+            {strings.light.log}
+          </button>
           <button type="button" className="button-soft" onClick={() => open("layout")}>
             {titles.layout}
           </button>
@@ -360,6 +375,7 @@ export function System() {
           </button>
         </div>
       </Sheet>
+      {lightLog.sheet}
       <Sheet open={panel !== null} title={panel ? titles[panel] : ""} onClose={close}>
         {panel === "edit" && <EditForm s={s} onDone={close} />}
         {panel === "layout" && <LayoutForm s={s} onDone={close} />}

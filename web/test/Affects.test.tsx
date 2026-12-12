@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { System } from "../src/pages/System";
 import { strings } from "../src/strings";
-import { affects, equipment, ROOM, SYS_ID, species, system } from "./fixtures";
+import { affects, EQUIPMENT_ID, equipment, ROOM, SYS_ID, species, system } from "./fixtures";
 import { httpError, mockApi, renderAt } from "./render";
 
 const roomFan = affects({
@@ -80,11 +80,12 @@ describe("What affects it", () => {
     expect(calls.find((c) => c.method === "POST")!.body).toMatchObject({ serves: [{ type: "system", id: SYS_ID }] });
   });
 
-  it("tapping a row opens that equipment to edit", async () => {
-    const user = userEvent.setup();
+  it("a row links to that equipment's page", async () => {
     open([affects()]);
-    await user.click(await screen.findByRole("button", { name: /LED panel/ }));
-    expect(await screen.findByRole("dialog", { name: strings.gear.equipment.editTitle })).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: /LED panel/ })).toHaveAttribute(
+      "href",
+      `/equipment/${EQUIPMENT_ID}`,
+    );
   });
 
   it("says so when the list can't be loaded, and still offers Add equipment", async () => {

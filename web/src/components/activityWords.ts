@@ -157,6 +157,8 @@ const WHAT: Record<ActivityAction, (d: D) => string> = {
   "equipment.retire": () => "Stopped using equipment",
   "equipment.restore": () => "Using equipment again",
   "equipment.delete": () => "Deleted equipment",
+  "env_reading.create": (d) => (d.metric === "probe_c" ? "Logged probe temperature" : "Logged light"),
+  "env_reading.delete": (d) => (d.metric === "probe_c" ? "Deleted a probe reading" : "Deleted a light reading"),
   "product.create": () => "Added product",
   "product.update": () => "Changed product",
   "product.open_container": () => "Opened a new container",
@@ -239,6 +241,7 @@ export function targetPath(target: ActivityEntry["target"], placeId?: string | n
     vessel: "/vessels/",
     batch: "/batches/",
     species: "/settings/species/",
+    equipment: "/equipment/",
   };
   return to[t.type] ? `${to[t.type]}${t.id}` : null;
 }

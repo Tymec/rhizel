@@ -1,3 +1,4 @@
+import { LIGHT_DISPLAYS } from "@rhizel/shared";
 import { useId, useMemo, useState } from "react";
 import { usePatchSettings, useSettings } from "../../api/careQueries";
 import { Segmented } from "../../components/kit";
@@ -107,10 +108,33 @@ export function General() {
             ))}
           </div>
         </div>
+        <LightRow />
       </div>
       <TimezoneRow />
       <DeveloperRow />
     </>
+  );
+}
+
+/** Which light measure the app shows: lux, DLI or both. Display only: readings are kept as lux. */
+function LightRow() {
+  const settings = useSettings();
+  const save = usePatchSettings();
+  const toast = useToast();
+  const value = settings.data?.light_display ?? "lux";
+  return (
+    <div className="settings-row settings-row-sep">
+      <span className="field-label">
+        {strings.settings.light}
+        <small className="muted photo-fit-hint">{strings.settings.lightHint}</small>
+      </span>
+      <Segmented
+        label={strings.settings.light}
+        value={value}
+        onChange={(light_display) => save.mutate({ light_display }, { onError: (err) => toast.show(errorText(err)) })}
+        options={LIGHT_DISPLAYS.map((d) => ({ value: d, label: strings.light[d] }))}
+      />
+    </div>
   );
 }
 

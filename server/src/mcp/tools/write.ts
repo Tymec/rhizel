@@ -4,6 +4,9 @@ import {
   CARE_KINDS,
   CARE_SCOPES,
   CareDataSchema,
+  ENV_INPUT_TARGETS,
+  ENV_METRICS,
+  EnvReadingInputSchema,
   HarvestInputSchema,
   MaintenanceInputSchema,
   PlacementTargetSchema,
@@ -19,6 +22,7 @@ import { addMaintenance, addMaintenanceMany } from "../../care/logs.js";
 import { completeTask, createOneOffTask, logReadingWithChecks, snoozeTask } from "../../care/tasks.js";
 import type { Executor } from "../../db/client.js";
 import { seedBatch } from "../../db/schema.js";
+import { createEnvReading } from "../../env/readings.js";
 import { invalid, NotFoundError } from "../../errors.js";
 import { createLocation } from "../../places/rooms.js";
 import { createSystem } from "../../places/service.js";
@@ -126,6 +130,26 @@ export function registerWriteTools(server: McpServer, { db, config }: McpDeps): 
     },
     (args) =>
       run(async () => logReadingWithChecks(db, config, ReadingInputSchema.parse({ ...args, at: await when(args.at) }))),
+  );
+
+  server.registerTool(
+    "log_env_reading",
+    {
+      title: "Log light or probe reading",
+      description:
+        "Log a hand reading: metric lux (light, 0-200000) on an area, system, vessel, plant or batch (a batch is read as its vessel), or probe_c (a heater's probe temperature, -10 to 60 °C) on equipment. The lights reaching it are noted with a lux reading. Use get_plant to see if a plant's light is in range; list_equipment shows a heater's latest probe reading. Readings only inform: they never switch or dim anything. Back-dating is fine, the future is not.",
+      inputSchema: {
+        target_type: z.enum(ENV_INPUT_TARGETS),
+        target_id: z.uuid(),
+        metric: z.enum(ENV_METRICS),
+        value: z.number(),
+        at,
+        note: z.string().max(500).optional(),
+      },
+      annotations: WRITE,
+    },
+    ({ at: when_, ...args }) =>
+      run(async () => createEnvReading(db, EnvReadingInputSchema.parse({ ...args, time: await when(when_) }))),
   );
 
   server.registerTool(

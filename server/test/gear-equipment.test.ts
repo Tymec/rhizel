@@ -225,6 +225,15 @@ describe("equipment", () => {
     expect(await ok("DELETE", `/api/equipment/${e.id}`)).toEqual({ deleted: true });
     expect((await api("DELETE", `/api/equipment/${e.id}`)).statusCode).toBe(404);
     expect((await api("POST", `/api/equipment/${e.id}/retire`)).statusCode).toBe(404);
+    // Its Activity entries say it is gone, so the app doesn't link to a missing page; a live one isn't.
+    const live = await make(r);
+    const acts = (await ok("GET", `/api/activity?place_id=${r}`)).entries as {
+      target: { id: string; gone?: boolean } | null;
+    }[];
+    const mine = acts.filter((a) => a.target?.id === e.id);
+    expect(mine.length).toBeGreaterThan(0);
+    expect(mine.every((a) => a.target?.gone === true)).toBe(true);
+    expect(acts.find((a) => a.target?.id === live.id)?.target?.gone).toBeUndefined();
   });
 
   it("moves to another room: the rack clears and what it served outside the new room is dropped", async () => {

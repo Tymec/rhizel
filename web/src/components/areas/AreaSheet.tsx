@@ -132,7 +132,7 @@ function DeleteArea({
       <p>
         <b>{S.deleteAsk(area.name)}</b>
       </p>
-      <p className="muted">{S.deleteBody(area.systems + area.vessels, roomName, lights)}</p>
+      <p className="muted">{S.deleteBody(area.systems + area.vessels, roomName, lights, area.reading_count)}</p>
       {del.error && (
         <p className="form-error" role="alert">
           {errorText(del.error)}

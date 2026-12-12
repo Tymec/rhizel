@@ -126,6 +126,21 @@ describe("species", () => {
     expect(res.statusCode).toBe(400);
   });
 
+  it("keeps lux and dli in a profile, and refuses min above max", async () => {
+    const sp = await get("capsicum-annuum");
+    const { source: _s, edited: _e, ...body } = sp;
+    const put = (lux: [number, number]) =>
+      t.app.inject({
+        method: "PUT",
+        url: "/api/species/capsicum-annuum",
+        headers: { cookie: t.cookie },
+        payload: { ...body, profiles: { ...body.profiles, default: { ...body.profiles.default, lux, dli: [20, 30] } } },
+      });
+    expect((await put([5, 1])).statusCode).toBe(400);
+    expect((await put([20000, 35000])).statusCode).toBe(200);
+    expect((await get("capsicum-annuum")).profiles.default).toMatchObject({ lux: [20000, 35000], dli: [20, 30] });
+  });
+
   it("unknown species is 404", async () => {
     const res = await t.app.inject({ method: "GET", url: "/api/species/nope", headers: { cookie: t.cookie } });
     expect(res.statusCode).toBe(404);

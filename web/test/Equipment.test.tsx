@@ -1,6 +1,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it } from "vitest";
+import { Equipment } from "../src/pages/Equipment";
 import { Room } from "../src/pages/Room";
 import { System } from "../src/pages/System";
 import { Vessel } from "../src/pages/Vessel";
@@ -67,21 +68,46 @@ const old = equipment({
   retired_at: "2026-11-20T00:00:00Z",
 });
 
+/** Each listed equipment also answers on its own page (GET /api/equipment/:id). */
+const withDetails = (routes: Record<string, unknown>) => {
+  const list = routes["GET /api/equipment"];
+  if (!Array.isArray(list)) return routes;
+  const more = Object.fromEntries(
+    list.map((e: { id: string }) => [
+      `GET /api/equipment/${e.id}`,
+      { reaches: equipment().reaches, ...e, month_cost_minor: null, month_kwh: null, readings: [] },
+    ]),
+  );
+  return { ...more, ...routes };
+};
 const roomApi = (extra: Record<string, unknown> = {}) =>
-  mockApi({
-    [`GET /api/locations/${ROOM.id}`]: ROOM,
-    "GET /api/locations": [ROOM],
-    "GET /api/racks": [RACK],
-    "GET /api/systems": [system()],
-    "GET /api/vessels": [vessel()],
-    "GET /api/plants": [],
-    "GET /api/areas": [],
-    "GET /api/equipment": [lights, pump, fan, manual, old],
-    ...extra,
-  });
+  mockApi(
+    withDetails({
+      [`GET /api/locations/${ROOM.id}`]: ROOM,
+      "GET /api/locations": [ROOM],
+      "GET /api/racks": [RACK],
+      "GET /api/systems": [system()],
+      "GET /api/vessels": [vessel()],
+      "GET /api/plants": [],
+      "GET /api/areas": [],
+      "GET /api/equipment": [lights, pump, fan, manual, old],
+      ...extra,
+    }),
+  );
 /** The reach picker's ticks (a light's Beside list can name the same things). */
 const picks = (sheet: HTMLElement) => within(within(sheet).getByRole("group", { name: S.reachPicked }));
-const room = () => renderAt(<Room />, { path: "/places/:locationId", url: `/places/${ROOM.id}` });
+const room = () =>
+  renderAt(<Room />, {
+    path: "/places/:locationId",
+    url: `/places/${ROOM.id}`,
+    more: [{ path: "/equipment/:id", element: <Equipment /> }],
+  });
+/** Opens a row (its page), then Edit: the sheet. */
+const editRow = async (user: ReturnType<typeof userEvent.setup>, name: RegExp) => {
+  await user.click(await screen.findByRole("link", { name }));
+  await user.click(await screen.findByRole("button", { name: strings.actions.edit }));
+  return screen.findByRole("dialog");
+};
 
 describe("Equipment on the room page", () => {
   it("lists each thing with its power, what it serves and the rack, and totals only active powered ones", async () => {
@@ -89,11 +115,11 @@ describe("Equipment on the room page", () => {
     room();
     expect(await screen.findByText("45 W · 16 h/day")).toBeInTheDocument();
     expect(screen.getByText("3 W · 24 h/day")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /LED panel/ })).toHaveTextContent("DWC tote A");
-    expect(screen.getByRole("button", { name: /Clip fan/ })).toHaveTextContent(
+    expect(screen.getByRole("link", { name: /LED panel/ })).toHaveTextContent("DWC tote A");
+    expect(screen.getByRole("link", { name: /Clip fan/ })).toHaveTextContent(
       `${S.reachWords.wholeRoom} · ${S.onRack(RACK.name)}`,
     );
-    expect(screen.getByRole("button", { name: /Timer/ })).toHaveTextContent(S.noPower);
+    expect(screen.getByRole("link", { name: /Timer/ })).toHaveTextContent(S.noPower);
     // 45 + 3 + 10 = 58; the timer uses no power and the old lamp has stopped.
     expect(screen.getByText("3 devices · 58 W")).toBeInTheDocument();
     // The total sits beside the name, the way an area's count does; Add equipment ends the row on its own.
@@ -103,14 +129,52 @@ describe("Equipment on the room page", () => {
     expect(screen.getByText(S.stopped(1))).toBeInTheDocument();
   });
 
+  it("rows add only the set parts: level and times, speed, set point and the heater's probe", async () => {
+    const probeAt = new Date(Date.now() - 2 * 3_600_000).toISOString();
+    roomApi({
+      "GET /api/equipment": [
+        equipment({
+          level: 20,
+          level_max: 100,
+          on_at: "06:00",
+          off_at: "22:00",
+          serves: [],
+          watts: 200,
+          used_watts: 40,
+        }),
+        equipment({ id: PUMP_ID, kind: "fan", name: "Clip fan", watts: 10, level: 1, level_max: 4, whole_room: true }),
+        equipment({
+          id: FAN_ID,
+          kind: "heater",
+          name: "Heat mat",
+          watts: 20,
+          setpoint_c: 27,
+          latest_probe: { value: 25.5, time: probeAt },
+        }),
+        equipment({ id: OLD_ID, kind: "heater", name: "Old mat", watts: 20, setpoint_c: 25 }),
+        manual,
+      ],
+    });
+    room();
+    const row = async (name: RegExp) => (await screen.findByRole("link", { name })).textContent ?? "";
+    expect(await row(/LED panel/)).toContain("Light · 20 % · 06:00–22:00");
+    // The side counts what it really uses, not the typed full power.
+    expect(await row(/LED panel/)).toContain("≈ 40 W");
+    expect(await row(/Clip fan/)).toContain("Speed 1 of 4");
+    expect(await row(/Heat mat/)).toContain("Set 27 °C · 25.5 °C 2 h ago");
+    expect(await row(/Old mat/)).toContain("Set 25 °C");
+    expect(await row(/Old mat/)).not.toContain("°C 2");
+    // Nothing set, nothing added.
+    expect(await row(/Timer/)).toBe(`Timer${"Other · Reaches nothing yet"}${S.noPower}`);
+  });
+
   it("shows a pre-areas answer restored from the phone's cache, and opens it to edit", async () => {
     const user = userEvent.setup();
     const { beside: _b, reaches: _r, whole_room: _w, ...old } = lights;
     roomApi({ "GET /api/equipment": [old] });
     room();
-    const row = await screen.findByRole("button", { name: /LED panel/ });
-    expect(row).toHaveTextContent("DWC tote A");
-    await user.click(row);
+    expect(await screen.findByRole("link", { name: /LED panel/ })).toHaveTextContent("DWC tote A");
+    await editRow(user, /LED panel/);
     expect(await screen.findByRole("dialog", { name: S.editTitle })).toBeInTheDocument();
   });
 
@@ -193,7 +257,7 @@ describe("Equipment on the room page", () => {
     const user = userEvent.setup();
     roomApi({ "GET /api/equipment": [equipment({ notes: "Hung from the rail" })] });
     room();
-    await user.click(await screen.findByRole("button", { name: /LED panel/ }));
+    await editRow(user, /LED panel/);
     expect(within(screen.getByRole("dialog")).getByText(S.more).closest("details")).toHaveAttribute("open");
   });
 
@@ -241,7 +305,7 @@ describe("Equipment on the room page", () => {
       [`PATCH /api/equipment/${EQUIPMENT_ID}`]: lights,
     });
     room();
-    await user.click(await screen.findByRole("button", { name: /Clip fan/ }));
+    await editRow(user, /Clip fan/);
     const sheet = screen.getByRole("dialog");
     await user.click(within(sheet).getByText(S.more));
     const pick = await within(sheet).findByRole("combobox", { name: S.room });
@@ -291,7 +355,7 @@ describe("Equipment on the room page", () => {
       [`DELETE /api/equipment/${EQUIPMENT_ID}`]: undefined,
     });
     room();
-    await user.click(await screen.findByRole("button", { name: /LED panel/ }));
+    await editRow(user, /LED panel/);
     const sheet = screen.getByRole("dialog");
     expect(picks(sheet).getByRole("checkbox", { name: "DWC tote A" })).toBeChecked();
     const name = within(sheet).getByLabelText(S.name);
@@ -306,12 +370,22 @@ describe("Equipment on the room page", () => {
     const user = userEvent.setup();
     const calls = roomApi({ [`DELETE /api/equipment/${EQUIPMENT_ID}`]: undefined });
     room();
-    await user.click(await screen.findByRole("button", { name: /LED panel/ }));
+    await editRow(user, /LED panel/);
     const sheet = screen.getByRole("dialog");
     await user.click(within(sheet).getByRole("button", { name: S.delete }));
     expect(calls.some((c) => c.method === "DELETE")).toBe(false);
     await user.click(within(sheet).getByRole("button", { name: S.deleteConfirm }));
     await waitFor(() => expect(calls.some((c) => c.method === "DELETE")).toBe(true));
+  });
+
+  it("delete says how many readings go with it", async () => {
+    const user = userEvent.setup();
+    roomApi({ "GET /api/equipment": [{ ...lights, reading_count: 1 }] });
+    room();
+    await editRow(user, /LED panel/);
+    const sheet = screen.getByRole("dialog");
+    await user.click(within(sheet).getByRole("button", { name: S.delete }));
+    expect(within(sheet).getByText(/Its 1 reading goes too\./)).toBeInTheDocument();
   });
 
   it("stopping and using it again", async () => {
@@ -321,13 +395,19 @@ describe("Equipment on the room page", () => {
       [`POST /api/equipment/${OLD_ID}/restore`]: lights,
     });
     room();
-    await user.click(await screen.findByRole("button", { name: /LED panel/ }));
+    await editRow(user, /LED panel/);
     await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: S.stop }));
     await waitFor(() => expect(calls.some((c) => c.path.endsWith("/retire"))).toBe(true));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    await user.click(screen.getByText(S.stopped(1)));
-    await user.click(screen.getByRole("button", { name: /Old lamp/ }));
-    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: S.restore }));
+  });
+
+  it("a stopped one's page offers Using it again", async () => {
+    const user = userEvent.setup();
+    const calls = roomApi({ [`POST /api/equipment/${OLD_ID}/restore`]: lights });
+    room();
+    await user.click(await screen.findByText(S.stopped(1)));
+    await user.click(await screen.findByRole("link", { name: /Old lamp/ }));
+    await user.click(await screen.findByRole("button", { name: S.restore }));
     await waitFor(() => expect(calls.some((c) => c.path.endsWith("/restore"))).toBe(true));
   });
 });
@@ -375,7 +455,7 @@ describe("Equipment on system and vessel pages", () => {
     });
   });
 
-  it("a retired system keeps showing what reached it but can't add or edit", async () => {
+  it("a retired system keeps showing what reached it but can't add", async () => {
     mockApi({
       [`GET /api/systems/${SYS_ID}`]: system({ status: "retired", retired_at: "2026-11-01T00:00:00Z" }),
       [`GET /api/locations/${ROOM.id}`]: ROOM,
@@ -388,7 +468,6 @@ describe("Equipment on system and vessel pages", () => {
     renderAt(<System />, { path: "/systems/:id", url: `/systems/${SYS_ID}` });
     expect(await screen.findByText("LED panel")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: S.add })).toBeNull();
-    expect(screen.queryByRole("button", { name: /LED panel/ })).toBeNull();
   });
 
   it("the vessel page lists what reaches it and pre-ticks the vessel", async () => {
@@ -414,7 +493,7 @@ describe("Equipment on system and vessel pages", () => {
       "POST /api/equipment": equipment(),
     });
     renderAt(<Vessel />, { path: "/vessels/:id", url: `/vessels/${VESSEL_ID}` });
-    expect(await screen.findByRole("button", { name: /Clip fan/ })).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: /Clip fan/ })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: S.add }));
     const sheet = screen.getByRole("dialog");
     // The room is the sheet's sub line, as on the room and system pages.
@@ -488,7 +567,7 @@ describe("Equipment on system and vessel pages", () => {
     setWide(true);
     roomApi();
     const { container } = room();
-    expect(await screen.findByRole("button", { name: /LED panel/ })).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: /LED panel/ })).toBeInTheDocument();
     const cols = container.querySelector(".room-cols")!;
     expect(cols.children).toHaveLength(2);
     expect(within(cols.children[0] as HTMLElement).getByText(strings.places.freeStanding)).toBeInTheDocument();
@@ -536,8 +615,7 @@ describe("The reach picker and Beside", () => {
   async function openEdit(name: RegExp) {
     const user = userEvent.setup();
     room();
-    await user.click(await screen.findByRole("button", { name }));
-    return { user, sheet: screen.getByRole("dialog") };
+    return { user, sheet: await editRow(user, name) };
   }
   const pressed = (sheet: HTMLElement, name: string) =>
     within(sheet).getByRole("button", { name }).getAttribute("aria-pressed");

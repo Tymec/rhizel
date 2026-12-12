@@ -22,6 +22,7 @@ import { Alerts } from "./pages/Alerts";
 import { Batch } from "./pages/Batch";
 import { BulkAdd } from "./pages/BulkAdd";
 import { Costs } from "./pages/Costs";
+import { Equipment } from "./pages/Equipment";
 import { Gallery } from "./pages/Gallery";
 import { Graduate } from "./pages/Graduate";
 import { History } from "./pages/History";
@@ -232,6 +233,7 @@ export const router = createBrowserRouter([
       { path: "/settings/developer/feedback", element: <Settings section="developer" page="feedback" /> },
       { path: "/settings/developer/feedback/:id", element: <FeedbackDetailPage /> },
       { path: "/products/:id", element: <Product /> },
+      { path: "/equipment/:id", element: <Equipment /> },
       { path: "/costs", element: <Costs /> },
       { path: "/settings/money", element: <Settings section="money" /> },
       { path: "/gallery", element: <Gallery /> },

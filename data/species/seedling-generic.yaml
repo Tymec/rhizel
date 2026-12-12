@@ -6,4 +6,6 @@ kind: hydro
 icon: seedling
 stages: [germinating, rooting, seedling]
 profiles:
-  seedling: { ph: [5.8, 6.2], ec: [0.4, 0.8], water_c: [20, 24] }
+  germinating: { lux: [2000, 10000] }
+  rooting: { lux: [2000, 10000] }
+  seedling: { lux: [15000, 25000], ph: [5.8, 6.2], ec: [0.4, 0.8], water_c: [20, 24] }

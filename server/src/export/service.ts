@@ -77,6 +77,8 @@ export const EXPORT_TABLES = {
   light_beside: { table: s.lightBeside },
   /** Each equipment's electricity periods (after equipment). */
   equipment_periods: { table: s.equipmentPeriod },
+  /** Hand readings of light and heater probe temperature; their targets (areas, systems, vessels, plants, equipment) come first. */
+  env_readings: { table: s.envReading },
   /** Costs. Before the product tables: a container points at the purchase line it was bought on (purchase, then lines, then shares). */
   purchases: { table: s.purchase },
   purchase_lines: { table: s.purchaseLine },
