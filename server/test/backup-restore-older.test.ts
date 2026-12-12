@@ -5,6 +5,7 @@ import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { USER, withActor } from "../src/activity/context.js";
 import { restoreBackup } from "../src/backup/restore.js";
+import { energyDays } from "../src/costs/engine.js";
 import {
   applyMigrations,
   currentMigration,
@@ -233,6 +234,91 @@ describe("migration 0013", () => {
       )) as unknown as { n: number }[];
       expect(rows[0]!.n).toBe(1);
       expect(await currentMigration(t.db)).toBeGreaterThanOrEqual(13);
+    } finally {
+      await t.close();
+    }
+  });
+});
+
+describe("restoring a backup from before gear data (migration 0028)", () => {
+  it("every new column comes back null and the costs are the same", async () => {
+    const t = await makeTestApp({ species: true });
+    try {
+      const ht = careApi(() => t);
+      const loc = "88888888-8888-4888-8888-888888888888";
+      const eq = "99999999-9999-4999-8999-999999999999";
+      const tables = {
+        rooms: [{ id: loc, name: "Old room", sort: 0, notes: null, created_at: "2026-09-01T10:00:00.000Z" }],
+        equipment: [
+          {
+            id: eq,
+            location_id: loc,
+            rack_id: null,
+            kind: "light",
+            name: "Old lamp",
+            power: "fixed",
+            watts: 40,
+            hours_per_day: 16,
+            in_use_since: "2026-09-01",
+            notes: null,
+            status: "active",
+            retired_at: null,
+            whole_room: true,
+            created_at: "2026-09-01T10:00:00.000Z",
+          },
+        ],
+        equipment_periods: [
+          {
+            id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            equipment_id: eq,
+            starts_at: "2026-09-01T10:00:00.000Z",
+            active: true,
+            power: "fixed",
+            watts: 40,
+            hours_per_day: 16,
+            serves: [],
+          },
+        ],
+        settings: [],
+      };
+      const manifest = {
+        app: "rhizel",
+        format: 1,
+        version: "0.5.0",
+        commit: null,
+        migration: 28,
+        created_at: "2026-12-10T10:00:00.000Z",
+        counts: { rooms: 1, equipment: 1, equipment_periods: 1, photo_files: 0 },
+        missing_photos: [],
+      };
+      const dir = await mkdtemp(join(tmpdir(), "rhizel-older-"));
+      const file = join(dir, "old.tar.gz");
+      await writeFile(
+        file,
+        await writeTarGz([
+          { name: "rhizel-backup.json", data: JSON.stringify(manifest) },
+          { name: "data.json", data: JSON.stringify({ tables }) },
+        ]),
+      );
+      await seedSecrets(t, ht);
+      await withActor(USER, () => restoreBackup(t.db, t.app.config, t.app.backupLock, file));
+      const [e] = (await t.db.execute(
+        sql`SELECT level, level_max, measured_level, on_at, off_at, setpoint_c, measured_watts FROM equipment`,
+      )) as unknown as Record<string, unknown>[];
+      expect(Object.values(e!)).toEqual([null, null, null, null, null, null, null]);
+      const [p] = (await t.db.execute(sql`SELECT used_watts, watts FROM equipment_period`)) as unknown as {
+        used_watts: number | null;
+        watts: number;
+      }[];
+      expect(p).toEqual({ used_watts: null, watts: 40 });
+      const days = await energyDays(
+        t.db,
+        "UTC",
+        { from: "2026-12-01", to: "2026-12-10" },
+        new Date("2026-12-10T12:00:00Z"),
+      );
+      expect(days).toHaveLength(10);
+      for (const d of days) expect(d.kwh).toBeCloseTo(0.64, 6);
     } finally {
       await t.close();
     }

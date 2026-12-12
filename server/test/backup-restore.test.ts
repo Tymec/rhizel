@@ -163,6 +163,23 @@ async function seedEverything() {
     serves: [{ type: "area", id: shelf.id }],
     beside: [{ type: "vessel", id: shelfTray.id }],
   });
+  // Gear data (MZ): a dimmed light with times and measured watts, a fan speed, a heater with a probe reading, lux.
+  const dimmed = await post("/api/equipment", {
+    location_id: loc,
+    kind: "light",
+    name: "Dimmed light",
+    watts: 200,
+    level: 20,
+    on_at: "06:00",
+    off_at: "22:00",
+    measured_watts: 41,
+    serves: [{ type: "system", id: sys.id }],
+  });
+  await post("/api/equipment", { location_id: loc, kind: "fan", name: "Speed fan", watts: 20, level: 3, level_max: 4 });
+  const heater = await post("/api/equipment", { location_id: loc, kind: "heater", name: "Heat mat", setpoint_c: 27 });
+  await post("/api/env-readings", { target_type: "equipment", target_id: heater.id, metric: "probe_c", value: 25.5 });
+  await post("/api/env-readings", { target_type: "plant", target_id: mother.id, metric: "lux", value: 23000 });
+  await a.ok("PATCH", `/api/equipment/${dimmed.id}`, { level: 30 });
   // Costs: a split line, a line linked to the product (and to a container), a receipt, prices, a harvest value, a done batch.
   const purchase = await post("/api/purchases", {
     bought_on: "2026-11-20",
@@ -189,7 +206,12 @@ async function seedEverything() {
   const harvested = await post(`/api/plants/${mother.id}/harvests`, { weight_g: 20 });
   await a.ok("PATCH", `/api/plants/${mother.id}/harvests/${harvested.id}`, { value_minor: 1200 });
   await a.ok("PATCH", `/api/seed-batches/${batch.id}`, { status: "done" });
-  await a.ok("PATCH", "/api/settings", { timezone: "Europe/Warsaw", digest_time: "09:15", backup_keep: 7 });
+  await a.ok("PATCH", "/api/settings", {
+    timezone: "Europe/Warsaw",
+    digest_time: "09:15",
+    backup_keep: 7,
+    light_display: "both",
+  });
   await a.ok("PATCH", "/api/settings", { extras: { costs: true, supplies: false } });
   await src.db
     .insert(setting)
@@ -398,6 +420,23 @@ describe("restore", () => {
       (await x.db.select().from(setting).where(eq(setting.key, key)))[0]?.value;
     expect(await kept(dst, "extras")).toMatchObject({ costs: true, supplies: false });
     expect(await kept(dst, "welcome_done")).toBe(true);
+    expect(await kept(dst, "light_display")).toBe("both");
+    // Gear data: levels, times, measured watts, set point, probe and lux readings (with their lights) and periods.
+    const light = got.equipment!.find((r) => r.name === "Dimmed light")!;
+    expect(light).toMatchObject({
+      level: 30,
+      level_max: 100,
+      on_at: "06:00:00",
+      off_at: "22:00:00",
+      measured_watts: 41,
+      measured_level: 20,
+    });
+    expect(got.equipment!.find((r) => r.name === "Heat mat")).toMatchObject({ setpoint_c: 27 });
+    expect(got.env_readings!.map((r) => r.metric).sort()).toEqual(["lux", "probe_c"]);
+    const lights = (got.env_readings!.find((r) => r.metric === "lux")!.data as { lights: { level: number | null }[] })
+      .lights;
+    expect(lights.some((l) => l.level === 20)).toBe(true);
+    expect(got.equipment_periods!.some((r) => r.used_watts != null)).toBe(true);
     // The costs columns on older tables: seeded in the source, and kept by the restore.
     for (const [rows, col, value] of [
       [want, "seed_batch.done_at", undefined],
