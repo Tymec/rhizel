@@ -12,6 +12,9 @@ export const welcome = {
   plantDone: (name: string, where: string | null) => (where ? `${name} · ${where}` : name),
   careAsk: (name: string) => `Did you water ${name} today?`,
   watered: "Watered",
+  addPlant: "Add a plant",
+  turnOn: "Turn on",
+  remindersPc: "In this browser or on your phone, when something is due.",
   sideDoors: {
     many: "I have many plants: add several at once",
     water: "I grow in water or hydroponics",
@@ -126,6 +129,8 @@ export const plantFocus = {
     turn: "Turned",
     wipe_leaves: "Wiped",
     water_change: "Changed",
+    change_water: "Changed",
+    top_up: "Topped up",
   } as Record<string, string>,
   doneFallback: "Done",
 } as const;

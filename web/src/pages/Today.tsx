@@ -3,6 +3,7 @@ import { type CSSProperties, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
 import { useSettings, useTaskAction, useTasks, useUndoCare } from "../api/careQueries";
 import { useUnseenAlerts } from "../api/sensorQueries";
+import { useWelcome } from "../api/startQueries";
 import { PhoneSafetyLink } from "../components/BottomNav";
 import { CareSheet } from "../components/care/CareSheet";
 import { CARE_ICON, isOneTap, kindLabel } from "../components/care/careWords";
@@ -17,10 +18,12 @@ import { Sheet } from "../components/Sheet";
 import { Skeleton } from "../components/Skeleton";
 import { SafetyEmergencyBanner } from "../components/safety/SafetyEmergencyBanner";
 import { AlertRow } from "../components/sensors/AlertRow";
+import { WelcomeCard } from "../components/start/WelcomeCard";
 import { useToast } from "../components/Toast";
 import { isQueued } from "../offline/queue";
 import { strings } from "../strings";
 import { useReducedMotion, useWide } from "../useWide";
+import { AddPlantSheet } from "./AddPlant";
 
 const what = (t: TaskView) => `${kindLabel(t.kind, t.text)} · ${t.scope.name}`;
 const when = (t: TaskView, today: string) =>
@@ -51,6 +54,11 @@ export function Today() {
     ...(tz && { timeZone: tz }),
   }).format(new Date());
   const list = tasks.data ?? [];
+  // The guide for a new install (a failed load means no guide). Until the first plant the page is "Welcome".
+  const welcome = useWelcome().data;
+  const guide = welcome?.show ? welcome : null;
+  const firstRun = !!guide && !guide.first_plant;
+  const [adding, setAdding] = useState(false);
   // A notification links to one task: /?task=<id> scrolls to its row and highlights it once.
   const [params, setParams] = useSearchParams();
   const [focus, setFocus] = useState<string | null>(null);
@@ -90,8 +98,8 @@ export function Today() {
     <section className="page stack">
       <header className="page-head today-head tab-head">
         <div className="page-head-main">
-          <h1>{strings.pages.today}</h1>
-          <p className="muted">{date}</p>
+          <h1>{firstRun ? strings.welcome.title : strings.pages.today}</h1>
+          <p className="muted">{firstRun ? strings.welcome.sub : date}</p>
         </div>
         {wide ? (
           groupControl
@@ -104,17 +112,20 @@ export function Today() {
       </header>
       <SafetyEmergencyBanner />
       <RestoreHint />
+      {guide && <WelcomeCard welcome={guide} onAddPlant={() => setAdding(true)} />}
       <NeedsALook />
       {!wide && groupControl}
       {tasks.error && <p className="form-error">{loadErrorText(tasks.error)}</p>}
       {!tasks.data && !tasks.error && <Skeleton kind="rows" rows={4} />}
       {tasks.data &&
         (list.length === 0 ? (
-          <Card pad>
-            <EmptyState title={strings.today.allDone}>
-              <p className="muted small">{strings.today.nothingSoon}</p>
-            </EmptyState>
-          </Card>
+          guide ? null : (
+            <Card pad>
+              <EmptyState title={strings.today.allDone}>
+                <p className="muted small">{strings.today.nothingSoon}</p>
+              </EmptyState>
+            </Card>
+          )
         ) : group === "time" ? (
           <div className="today-cols">
             <TaskCard
@@ -149,6 +160,7 @@ export function Today() {
             ))}
           </div>
         ))}
+      <AddPlantSheet open={adding} onClose={() => setAdding(false)} />
       {logging && (
         <CareSheet
           open
