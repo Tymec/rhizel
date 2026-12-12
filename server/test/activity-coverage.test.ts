@@ -1304,7 +1304,7 @@ describe("secrets and the start-up sync", () => {
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({
       actorType: "system",
-      actorLabel: "Species sync",
+      actorLabel: "Kind sync",
       data: { added: builtinCount, updated: 0 },
     });
   });

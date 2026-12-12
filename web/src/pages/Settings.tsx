@@ -47,6 +47,12 @@ const SECTIONS: { key: SettingsSection; icon: IconName }[] = [
   // Only while developer mode is on (Look and time). Stays last.
   { key: "developer", icon: "code" },
 ];
+/** The icons of the extras' own pages, listed under Extras. */
+const EXTRA_ICONS: Partial<Record<keyof typeof EXTRA_PAGES, IconName>> = {
+  costs: "costs",
+  nodes: "node",
+  assistants: "key",
+};
 const ALL_KEYS: SettingsSection[] = [...SECTIONS.map((s) => s.key), "money", "nodes", "assistants"];
 
 /** True when Shell is already rendering the Linear-style SettingsSideNav in the main sidebar slot. */
@@ -104,17 +110,21 @@ export function SettingsSideNav({ current }: { current: SettingsSection }) {
               <Icon name={icon} size={19} />
               <span className="side-nav-label">{strings.settings.sections[key]}</span>
             </Link>
-            {key === "extras" &&
-              subItems.map((e) => (
-                <Link
-                  key={e}
-                  to={EXTRA_PAGES[e]?.to ?? "/settings/extras"}
-                  className="side-nav-item settings-sub-item"
-                  aria-current={current === EXTRA_PAGES[e]?.section ? "page" : undefined}
-                >
-                  <span className="side-nav-label">{strings.extras.rows[e].title}</span>
-                </Link>
-              ))}
+            {key === "extras" && subItems.length > 0 && (
+              <div className="settings-sub-items">
+                {subItems.map((e) => (
+                  <Link
+                    key={e}
+                    to={EXTRA_PAGES[e]?.to ?? "/settings/extras"}
+                    className="side-nav-item settings-sub-item"
+                    aria-current={current === EXTRA_PAGES[e]?.section ? "page" : undefined}
+                  >
+                    <Icon name={EXTRA_ICONS[e] ?? "more"} size={16} />
+                    <span className="side-nav-label">{strings.extras.rows[e].title}</span>
+                  </Link>
+                ))}
+              </div>
+            )}
           </Fragment>
         ))}
       </nav>

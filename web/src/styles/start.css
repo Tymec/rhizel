@@ -1,11 +1,18 @@
 /* New-user audit: Extras, the More group and the pages that explain a hidden feature. */
-.settings-sub-item {
-  min-height: 34px;
-  padding-left: 40px;
-  font-size: var(--fs-sm);
-  font-weight: 600;
+/* The extras' own pages under Extras: full-size rows with their icons, on a thin guide line from Extras' icon. */
+.settings-sub-items {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin-left: 20px;
+  padding-left: 8px;
+  border-left: 1px solid var(--edge);
 }
-.side-nav-collapsed .settings-sub-item {
+.settings-sub-item {
+  min-height: 36px;
+  gap: 10px;
+}
+.side-nav-collapsed .settings-sub-items {
   display: none;
 }
 .extras-row-main {
@@ -360,4 +367,131 @@
 .plant-targets > p {
   margin: 0;
   padding: 8px 0;
+}
+
+/* The short new-kind form (ShortSpeciesForm): "What is it like?" cards and the water-every range. */
+.kind-cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.kind-card {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr);
+  column-gap: 8px;
+  row-gap: 1px;
+  align-items: center;
+  padding: 10px 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-tile);
+  background: var(--surface-2);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.kind-card[aria-checked="true"] {
+  border: 2px solid var(--accent);
+  background: var(--soft);
+  padding: 9px 7px;
+}
+.kind-card-icon {
+  grid-row: span 2;
+  display: grid;
+  place-items: center;
+  color: var(--accent);
+}
+.kind-card b,
+.kind-card small {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.kind-card small {
+  font-size: var(--fs-xs);
+}
+.kind-card[aria-checked="true"] small {
+  color: var(--accent);
+}
+/* Narrow phones: tighter cards, so "Pothos, palm, fern" still fits on its one line; the narrowest get one column. */
+@media (max-width: 389px) {
+  .kind-cards {
+    gap: 6px;
+  }
+  .kind-card {
+    grid-template-columns: 18px minmax(0, 1fr);
+    column-gap: 6px;
+    padding-inline: 6px;
+  }
+  .kind-card[aria-checked="true"] {
+    padding-inline: 5px;
+  }
+  .kind-card-icon > svg {
+    width: 18px;
+    height: 18px;
+  }
+}
+@media (max-width: 349px) {
+  .kind-cards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.kind-range {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.kind-range input {
+  width: 76px;
+  text-align: center;
+}
+@media (hover: hover) {
+  .kind-card:hover {
+    border-color: var(--accent);
+  }
+}
+/* The plain icon picker (no card): where there is room all nine sit in one row, so none is left alone on a second. */
+@media (min-width: 640px) {
+  .field > .icon-picker {
+    grid-template-columns: repeat(9, minmax(0, 56px));
+  }
+}
+/* "Care per stage, pH and EC": the stages are rows of the one card, not cards inside it. */
+.kind-stages > .room-fold-body > details.fieldset {
+  display: block;
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+.kind-stages > .room-fold-body > details.fieldset + details.fieldset {
+  border-top: 1px solid var(--line);
+}
+.kind-stages > .room-fold-body > details.fieldset > summary {
+  min-height: 48px;
+  padding: 0 14px;
+  border-radius: 0;
+  font-size: var(--fs-md);
+}
+.kind-stages > .room-fold-body > details.fieldset[open] > :not(summary) {
+  margin-inline: 14px;
+}
+/* The kind step's footer in a phone sheet: Back keeps its width, Add kind takes the rest. */
+.kind-foot {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 10px;
+}
+.kind-foot > button {
+  white-space: nowrap;
+}
+.kind-foot > .button-outline {
+  padding: 0 18px;
+}
+/* On the Add plant page the row sits under the form, like a sheet's footer. */
+.kind-foot-page {
+  margin-top: 16px;
+}
+.dialog .sheet-foot .kind-foot {
+  display: flex;
+  gap: 12px;
 }

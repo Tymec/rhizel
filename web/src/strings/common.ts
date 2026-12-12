@@ -96,7 +96,7 @@ export const common = {
     places: "Spaces",
     propagation: "Propagate",
     settings: "Settings",
-    species: "Species",
+    species: "Plant kinds",
     notFound: "Page not found",
   },
   placeholder: {
@@ -113,7 +113,7 @@ export const common = {
     plants: "Plants",
     places: "Spaces",
     room: "Room",
-    hint: "Type a plant, species, room or system.",
+    hint: "Type a plant, kind, room or system.",
     none: (q: string) => `Nothing matches “${q}”.`,
   },
   loading: "Loading…",

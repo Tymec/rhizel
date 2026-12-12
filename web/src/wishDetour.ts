@@ -14,9 +14,6 @@ export type Detour = {
   form: "packet" | "plant";
   /** The species added (or picked) on the way, once there is one. */
   species?: string;
-  /** Add plant was a dialog over a page: that page opens it again on the way back (at this spot, if it had one). */
-  sheet?: boolean;
-  site?: string;
 };
 
 /** Location state on the species page when it was opened from a wish's form. */

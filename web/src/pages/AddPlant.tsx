@@ -8,31 +8,35 @@ import {
   type PlantOrigin,
   type PlantTracking,
   type SpeciesStage,
+  type SystemView,
   startingStage,
   type WishView,
   wishName,
 } from "@rhizel/shared";
-import { useEffect, useState } from "react";
+import { type RefObject, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
-import { type SpeciesView, useCreatePlant, useLocations, usePlants, useSpeciesList } from "../api/queries";
+import { type SpeciesView, useCreatePlant, useLocations, usePlants, useSpeciesList, useSystems } from "../api/queries";
 import { useWish, wishIdFrom } from "../api/wishQueries";
 import { useToday } from "../components/care/careWords";
 import { PriceBox, priceOk, useSaveNewPrice } from "../components/costs/PriceField";
 import { DateField } from "../components/DateField";
 import { Fold } from "../components/Fold";
 import { SelectField, TextArea, TextField } from "../components/fields";
+import { Icon } from "../components/icons";
 import { PageTitle, Segmented, TopBar } from "../components/kit";
 import { errorText, loadErrorText, SaveForm } from "../components/SaveForm";
-import { Sheet } from "../components/Sheet";
+import { Sheet, SheetFooter } from "../components/Sheet";
 import { Skeleton } from "../components/Skeleton";
 import { SpotPicker } from "../components/SpotPicker";
 import { Switch } from "../components/Switch";
+import type { Grows } from "../components/species/kindPresets";
+import { growsFrom, ShortSpeciesForm } from "../components/species/ShortSpeciesForm";
 import { SpeciesFind } from "../components/start/SpeciesFind";
 import { commonOf, wishSpeciesId } from "../components/WishParts";
 import { WishAlreadyGot, WishSpeciesHint } from "../components/WishSheet";
 import { useExtras } from "../extras";
 import { strings } from "../strings";
-import { DETOUR_STATE, type Detour, detourFor, endDetour, startDetour } from "../wishDetour";
+import { detourFor, endDetour } from "../wishDetour";
 import { ParentPicker, SettleSwitch } from "./plant/modifiers";
 
 type Draft = {
@@ -83,6 +87,12 @@ export function AddPlant() {
   const waiting = fromWish && !wish.data;
   const common = commonOf(list.data);
   const got = !!wish.data?.got_at;
+  // "Not in the list" opens the new-kind step in place, as in the dialog; the plant form stays mounted, hidden.
+  const [kind, setKind] = useState<NewKind | null>(null);
+  const [arrived, setArrived] = useState<string | null>(null);
+  const plantStep = useRef<HTMLDivElement>(null);
+  const kindStep = useRef<HTMLDivElement>(null);
+  useStepFocus(kind, arrived, plantStep, kindStep);
   return (
     <section className="page page-narrow stack">
       {/* From a wish, back goes to the wishlist. */}
@@ -91,21 +101,53 @@ export function AddPlant() {
         backLabel={fromWish ? strings.pages.propagation : strings.pages.plants}
         title={strings.plants.add}
       />
-      <PageTitle title={strings.plants.add} />
-      {wish.data && <p className="muted">{strings.wishes.fromWish(wishName(wish.data, common))}</p>}
+      <PageTitle title={kind ? strings.kinds.title : strings.plants.add} />
+      {wish.data && !kind && <p className="muted">{strings.wishes.fromWish(wishName(wish.data, common))}</p>}
       {error && <p className="form-error">{errorText(error)}</p>}
       {!error && (!list.data || waiting) && <Skeleton kind="cards" rows={2} />}
       {wish.data && got && <WishAlreadyGot wish={wish.data} />}
       {list.data && !waiting && !got && list.data.length === 0 && <NoSpecies wish={wish.data} />}
       {list.data && list.data.length > 0 && !waiting && !got && (
-        <div className="form-surface">
-          <AddPlantForm
-            species={list.data}
-            siteId={params.get("site")}
-            wish={wish.data}
-            onSaved={(id) => navigate(`/plants/${id}`, { replace: true })}
-          />
-        </div>
+        <>
+          <div className="form-surface" ref={plantStep} hidden={!!kind}>
+            <AddPlantForm
+              species={list.data}
+              siteId={params.get("site")}
+              wish={wish.data}
+              onSaved={(id) => navigate(`/plants/${id}`, { replace: true })}
+              onNewKind={(typed, grows) => {
+                setArrived(null);
+                setKind({ typed, grows });
+              }}
+              arrivedKind={arrived}
+              onArrived={() => setArrived(null)}
+            />
+          </div>
+          {kind && (
+            <div className="form-surface" ref={kindStep}>
+              <ShortSpeciesForm
+                common={kind.typed}
+                grows={kind.grows}
+                onDone={(made) => {
+                  setArrived(made.id);
+                  setKind(null);
+                }}
+                // Back and Add kind share one row, as in the dialog.
+                renderLayout={(kindBody, kindFooter) => (
+                  <>
+                    {kindBody}
+                    <div className="kind-foot kind-foot-page">{kindFooter}</div>
+                  </>
+                )}
+                extraActions={
+                  <button type="button" className="button-outline" onClick={() => setKind(null)}>
+                    {strings.actions.back}
+                  </button>
+                }
+              />
+            </div>
+          )}
+        </>
       )}
     </section>
   );
@@ -123,26 +165,43 @@ export function AddPlantSheet({
   sub?: string;
   onClose: () => void;
 }) {
-  // Back from "Not in the list" (the new-species page, by Back or by Save there): the form is here again, with the
-  // kind added on the way. Read on every visit to this history entry, like the wishlist's packet form.
-  const { key } = useLocation();
-  const [resumed, setResumed] = useState<Detour | null>(null);
+  if (!open) return null;
+  return <AddPlantDialog siteId={siteId} sub={sub} onClose={onClose} />;
+}
+
+/** The two steps: the plant, and (from "Not in the list") a new kind. The plant form stays mounted, hidden. */
+type NewKind = { typed: string; grows: Grows };
+
+/**
+ * Each step starts on its first field (a Sheet only does it when it opens). A kind just added is applied first
+ * (the plant form swaps "What is it?" for the picked kind), so focus waits until `arrived` is cleared.
+ */
+function useStepFocus(
+  kind: NewKind | null,
+  arrived: string | null,
+  plantStep: RefObject<HTMLDivElement | null>,
+  kindStep: RefObject<HTMLDivElement | null>,
+) {
+  const first = useRef(true);
   useEffect(() => {
-    const d = detourFor(key);
-    setResumed(d?.form === "plant" && d.sheet ? d : null);
-  }, [key]);
-  if (!open && !resumed) return null;
-  const close = () => {
-    if (resumed) endDetour();
-    setResumed(null);
-    onClose();
-  };
-  return <AddPlantDialog siteId={siteId ?? resumed?.site ?? null} sub={sub} onClose={close} />;
+    if (first.current) {
+      first.current = false;
+      return;
+    }
+    if (!kind && arrived) return;
+    (kind ? kindStep : plantStep).current?.querySelector<HTMLElement>("input, textarea, select")?.focus();
+  }, [kind, arrived, plantStep, kindStep]);
 }
 
 function AddPlantDialog({ siteId, sub, onClose }: { siteId: string | null; sub?: string; onClose: () => void }) {
   const list = useSpeciesList();
   const navigate = useNavigate();
+  const [kind, setKind] = useState<NewKind | null>(null);
+  /** The kind just added, until the plant form has picked it up. */
+  const [arrived, setArrived] = useState<string | null>(null);
+  const plantStep = useRef<HTMLDivElement>(null);
+  const kindStep = useRef<HTMLDivElement>(null);
+  useStepFocus(kind, arrived, plantStep, kindStep);
   if (list.error || !list.data) {
     return (
       <Sheet open title={strings.plants.add} sub={sub} onClose={onClose}>
@@ -158,9 +217,57 @@ function AddPlantDialog({ siteId, sub, onClose }: { siteId: string | null; sub?:
         onClose();
         navigate(`/plants/${id}`);
       }}
+      onNewKind={(typed, grows) => {
+        setArrived(null);
+        setKind({ typed, grows });
+      }}
+      arrivedKind={arrived}
+      onArrived={() => setArrived(null)}
       renderLayout={(body, footer) => (
-        <Sheet open title={strings.plants.add} sub={sub} onClose={onClose} footer={footer}>
-          {body}
+        <Sheet
+          open
+          title={kind ? strings.kinds.title : strings.plants.add}
+          sub={kind ? undefined : sub}
+          back={
+            kind && (
+              <button type="button" className="link-button sheet-back" onClick={() => setKind(null)}>
+                <Icon name="back" size={16} />
+                {strings.plants.add}
+              </button>
+            )
+          }
+          // On the kind step, Escape, the scrim and Close step back to the plant: only the plant step closes the dialog.
+          onClose={kind ? () => setKind(null) : onClose}
+          footer={kind ? undefined : footer}
+        >
+          <div ref={plantStep} hidden={!!kind}>
+            {body}
+          </div>
+          {kind && (
+            <div ref={kindStep}>
+              <ShortSpeciesForm
+                common={kind.typed}
+                grows={kind.grows}
+                onDone={(made) => {
+                  setArrived(made.id);
+                  setKind(null);
+                }}
+                renderLayout={(kindBody, kindFooter) => (
+                  <>
+                    {kindBody}
+                    <SheetFooter>
+                      <div className="kind-foot">{kindFooter}</div>
+                    </SheetFooter>
+                  </>
+                )}
+                extraActions={
+                  <button type="button" className="button-outline" onClick={() => setKind(null)}>
+                    {strings.actions.back}
+                  </button>
+                }
+              />
+            </div>
+          )}
         </Sheet>
       )}
     />
@@ -202,18 +309,31 @@ type FormProps = {
   siteId: string | null;
   wish?: WishView;
   onSaved: (id: string) => void;
+  /** "Not in the list" opens the new-kind step in place, with what was typed and where the plant lives. */
+  onNewKind: (typed: string, grows: Grows) => void;
+  /** The kind that step just added: this form picks it (once it is in the list) and says so. */
+  arrivedKind?: string | null;
+  onArrived?: () => void;
   renderLayout?: (body: import("react").ReactNode, footer: import("react").ReactNode) => import("react").ReactNode;
 };
 
-function AddPlantFields({ species, siteId, wish, rooms, onSaved, renderLayout }: FormProps & { rooms: Location[] }) {
+function AddPlantFields({
+  species,
+  siteId,
+  wish,
+  rooms,
+  onSaved,
+  onNewKind,
+  arrivedKind,
+  onArrived,
+  renderLayout,
+}: FormProps & { rooms: Location[] }) {
   const create = useCreatePlant();
   const savePrice = useSaveNewPrice();
   const { costs } = useExtras();
   const [params] = useSearchParams();
-  // Back from the new-species detour: the species added there (else the fallback URL's ?species=).
+  // Back from a wish's new-kind detour (WishSpeciesHint): the kind added there (else the fallback URL's ?species=).
   const handed = detourFor(useLocation().key);
-  const location = useLocation();
-  // Without a wish the detour is tied to this form alone (wishId "").
   const fromDetour = handed && handed.wishId === (wish?.id ?? "") ? handed.species : undefined;
   const find = (id: string) => species.find((s) => s.id === id) ?? species[0]!;
   const known = (id: string | null | undefined) => (id && species.some((s) => s.id === id) ? id : null);
@@ -221,10 +341,10 @@ function AddPlantFields({ species, siteId, wish, rooms, onSaved, renderLayout }:
   const common = (id: string) => find(id).names.common;
   // What the grower already has, most plants first: the suggestions before anything is typed.
   const plants = usePlants();
+  const systems = useSystems().data;
   const counts = new Map<string, number>();
   for (const p of plants.data ?? []) counts.set(p.species.id, (counts.get(p.species.id) ?? 0) + 1);
   const grown = [...counts.entries()].sort((a, b) => b[1] - a[1]).map(([id]) => id);
-  const back = wish ? `/plants/new?wish=${wish.id}` : "/plants/new";
   // A wish with free text starts with no species: a plant needs a real one (design: wishlist).
   const speciesId =
     known(fromDetour) ?? known(params.get("species")) ?? (wish ? (known(wishSpeciesId(wish, species)) ?? "") : "");
@@ -312,27 +432,25 @@ function AddPlantFields({ species, siteId, wish, rooms, onSaved, renderLayout }:
               species={species}
               value={d.speciesId}
               grown={grown}
-              onPick={(speciesId) =>
+              onPick={(speciesId) => {
+                onArrived?.(); // a pick by hand wins over a kind that was still waiting to be applied
                 reStage({
                   ...d,
                   speciesId,
                   name: !d.nameEdited && speciesId ? common(speciesId) : d.name,
-                })
-              }
-              notInListTo={(typed) =>
-                `/settings/species/new?${typed ? `common=${encodeURIComponent(typed)}&` : ""}back=${encodeURIComponent(back)}`
-              }
-              notInListState={DETOUR_STATE}
-              onNotInList={() =>
-                startDetour({
-                  key: location.key,
-                  wishId: wish?.id ?? "",
-                  form: "plant",
-                  // From the dialog, the page under it opens the form again on the way back.
-                  ...(renderLayout ? { sheet: true, ...(siteId ? { site: siteId } : {}) } : {}),
-                })
-              }
+                });
+              }}
+              onNotInList={(typed) => onNewKind(typed, growsFrom(growsOf(d, systems)))}
             />
+            {arrivedKind && species.some((s) => s.id === arrivedKind) && (
+              <ApplyKind
+                id={arrivedKind}
+                apply={(id) => {
+                  reStage({ ...d, speciesId: id, name: d.nameEdited ? d.name : common(id) });
+                  onArrived?.();
+                }}
+              />
+            )}
             <TextField
               label={strings.shortAdd.name}
               required
@@ -416,6 +534,25 @@ function AddPlantFields({ species, siteId, wish, rooms, onSaved, renderLayout }:
       }}
     />
   );
+}
+
+/** Where the kind will grow, for the new-kind form: a jar of water or a pot of soil. */
+const growsOf = (d: Draft, systems: SystemView[] | undefined): "water" | "soil" => {
+  if (d.home === "water_culture") return "water";
+  if (d.home === "setup" && d.target?.type === "site") {
+    const at = systems?.find((s) => s.sites.some((x) => x.id === d.target?.id));
+    // A system that holds water (not a soil pot) grows in water, so pH and EC are there; unknown stays soil.
+    if (at && at.type !== "soil_pot") return "water";
+  }
+  return "soil";
+};
+
+/** Runs `apply` once when it mounts: the plant form takes the kind that was just added. */
+function ApplyKind({ id, apply }: { id: string; apply: (id: string) => void }) {
+  const run = useRef(apply);
+  run.current = apply;
+  useEffect(() => run.current(id), [id]);
+  return null;
 }
 
 function WhereLives({ d, set, rooms }: { d: Draft; set: (d: Draft) => void; rooms: Location[] }) {

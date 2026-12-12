@@ -52,6 +52,8 @@ type Props = {
   footer?: ReactNode;
   /** An icon beside the title. */
   lead?: ReactNode;
+  /** A way back to the step before, above the title. */
+  back?: ReactNode;
   /**
    * For a sheet that picks something: Done applies it (top right on the phone, in the footer on wide screens)
    * and closing any other way cancels.
@@ -77,6 +79,7 @@ export function Sheet({
   size = "normal",
   footer,
   lead,
+  back,
   onDone,
 }: Props) {
   const wide = useWide();
@@ -155,6 +158,7 @@ export function Sheet({
   if (!open) return null;
   const heading = (
     <div>
+      {back}
       <h2 id={titleId} className="sheet-title">
         {title}
       </h2>

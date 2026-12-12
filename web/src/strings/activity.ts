@@ -60,7 +60,7 @@ export const activity = {
       layout: "Spots",
       dims_cm: "Size",
       cultivar: "Cultivar",
-      species_id: "Species",
+      species_id: "Plant kind",
       care_overrides: "Care targets",
       stage: "Stage",
       kind: "Kind",

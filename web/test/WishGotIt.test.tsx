@@ -252,26 +252,36 @@ describe("New species detour", () => {
       path: "/settings/species/new",
       url: `/settings/species/new?common=Passiflora%20edulis&back=${encodeURIComponent(back)}`,
     });
-    expect(await screen.findByLabelText(strings.species.commonName)).toHaveValue("Passiflora edulis");
-    await userEvent.click(screen.getByRole("button", { name: strings.actions.save }));
+    expect(await screen.findByLabelText(strings.kinds.name)).toHaveValue("Passiflora edulis");
+    await userEvent.click(screen.getByRole("button", { name: strings.kinds.submit }));
     await waitFor(() => expect(router.state.location.pathname).toBe("/propagation"));
     const q = new URLSearchParams(router.state.location.search);
     expect(Object.fromEntries(q)).toEqual({ tab: "wishlist", wish: W, got: "1", species: "passiflora-edulis" });
   });
 
-  it("says Back on the breadcrumb and goes back to the form it came from, with no extra history step", async () => {
+  it("names Add plant on the back link and goes back to the form it came from, with no extra history step", async () => {
     mockApi({});
     const back = `/plants/new?wish=${W}`;
     const { router } = renderAt(<NewSpecies />, {
       path: "/settings/species/new",
       url: `/settings/species/new?common=Kiwi&back=${encodeURIComponent(back)}`,
     });
-    const link = await screen.findByRole("link", { name: strings.actions.back });
+    const link = await screen.findByRole("link", { name: strings.plants.add });
     expect(link).toHaveAttribute("href", back);
-    expect(screen.queryByRole("link", { name: strings.species.title })).toBeNull();
+    expect(screen.queryByRole("link", { name: strings.settings.sections.species })).toBeNull();
     await userEvent.click(link);
     await waitFor(() => expect(router.state.location.pathname).toBe("/plants/new"));
     expect(router.state.historyAction).toBe("REPLACE");
+  });
+
+  it("says Back when it came from another form", async () => {
+    mockApi({});
+    const back = `/propagation?tab=wishlist&wish=${W}&got=1`;
+    renderAt(<NewSpecies />, {
+      path: "/settings/species/new",
+      url: `/settings/species/new?common=Kiwi&back=${encodeURIComponent(back)}`,
+    });
+    expect(await screen.findByRole("link", { name: strings.actions.back })).toHaveAttribute("href", back);
   });
 
   it("keeps the breadcrumb on the species list without a safe back", async () => {
@@ -280,7 +290,7 @@ describe("New species detour", () => {
       path: "/settings/species/new",
       url: `/settings/species/new?back=${encodeURIComponent("/.//evil.com")}`,
     });
-    expect(await screen.findByRole("link", { name: strings.species.title })).toHaveAttribute(
+    expect(await screen.findByRole("link", { name: strings.settings.sections.species })).toHaveAttribute(
       "href",
       "/settings/species",
     );
@@ -292,8 +302,8 @@ describe("New species detour", () => {
       path: "/settings/species/new",
       url: `/settings/species/new?common=Kiwi&back=${encodeURIComponent("//evil.com/x")}`,
     });
-    await screen.findByLabelText(strings.species.commonName);
-    await userEvent.click(screen.getByRole("button", { name: strings.actions.save }));
+    await screen.findByLabelText(strings.kinds.name);
+    await userEvent.click(screen.getByRole("button", { name: strings.kinds.submit }));
     await waitFor(() => expect(router.state.location.pathname).toBe("/settings/species/kiwi"));
   });
 });
@@ -365,7 +375,7 @@ describe("The new-species detour, end to end", () => {
     const router = start("/propagation?tab=wishlist");
     await gotIt("Passion fruit");
     await userEvent.click(await screen.findByRole("link", { name: S.addAsSpecies("Passiflora edulis") }));
-    await userEvent.click(await screen.findByRole("button", { name: strings.actions.save }));
+    await userEvent.click(await screen.findByRole("button", { name: strings.kinds.submit }));
     expect(await screen.findByText(S.fromWish("Passion fruit"))).toBeInTheDocument();
     expect(screen.getByLabelText(P.fields.species)).toHaveValue("passiflora-edulis");
     expect(screen.queryByText(/You wrote/)).toBeNull();
@@ -378,7 +388,7 @@ describe("The new-species detour, end to end", () => {
     await gotIt("Passion fruit");
     await userEvent.click(await screen.findByRole("link", { name: S.addAsSpecies("Passiflora edulis") }));
     expect(router.state.historyAction).toBe("PUSH");
-    await screen.findByRole("button", { name: strings.actions.save });
+    await screen.findByRole("button", { name: strings.kinds.submit });
 
     // Changed their mind: phone Back.
     await act(() => router.navigate(-1));
@@ -394,7 +404,7 @@ describe("The new-species detour, end to end", () => {
 
     // And saved: back on the form with the species, and one Back leaves for the page before the wishlist.
     await userEvent.click(screen.getByRole("link", { name: S.addAsSpecies("Passiflora edulis") }));
-    await userEvent.click(await screen.findByRole("button", { name: strings.actions.save }));
+    await userEvent.click(await screen.findByRole("button", { name: strings.kinds.submit }));
     expect(await screen.findByText(S.fromWish("Passion fruit"))).toBeInTheDocument();
     await waitFor(() => expect(screen.getByLabelText(P.fields.species)).toHaveValue("passiflora-edulis"));
     expect(router.state.location.search).toBe("?tab=wishlist");
@@ -406,14 +416,14 @@ describe("The new-species detour, end to end", () => {
     const { start } = detour(figgy, "Dwarf fig", "dwarf-fig");
     const router = start("/propagation?tab=wishlist", `/plants/new?wish=${W}`);
     await userEvent.click(await screen.findByRole("link", { name: S.addAsSpecies("Dwarf fig") }));
-    await screen.findByRole("button", { name: strings.actions.save });
+    await screen.findByRole("button", { name: strings.kinds.submit });
     await act(() => router.navigate(-1));
     expect(router.state.location.pathname).toBe("/plants/new");
     expect(await screen.findByRole("textbox", { name: /What is it/ })).toHaveValue("");
     expect(screen.getByText(S.youWrote("Dwarf fig"))).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole("link", { name: S.addAsSpecies("Dwarf fig") }));
-    await userEvent.click(await screen.findByRole("button", { name: strings.actions.save }));
+    await userEvent.click(await screen.findByRole("button", { name: strings.kinds.submit }));
     await waitFor(() => expect(router.state.location.pathname).toBe("/plants/new"));
     expect(router.state.historyAction).toBe("POP");
     expect((await screen.findByRole("button", { name: strings.shortAdd.change })).parentElement).toHaveTextContent(
@@ -470,7 +480,7 @@ describe("The new-species detour, end to end", () => {
     const router = start("/plants", "/propagation?tab=wishlist");
     await gotIt("Passion fruit");
     await userEvent.click(await screen.findByRole("link", { name: S.addAsSpecies("Passiflora edulis") }));
-    await userEvent.click(await screen.findByRole("button", { name: strings.actions.save }));
+    await userEvent.click(await screen.findByRole("button", { name: strings.kinds.submit }));
     expect(await screen.findByText(S.fromWish("Passion fruit"))).toBeInTheDocument();
     await waitFor(() => expect(router.state.location.search).toBe("?tab=wishlist"));
     await act(() => router.navigate(-1));
@@ -482,7 +492,7 @@ describe("The new-species detour, end to end", () => {
     const { start } = detour(figgy, "Dwarf fig", "dwarf-fig");
     const router = start("/propagation?tab=wishlist", `/plants/new?wish=${W}`);
     await userEvent.click(await screen.findByRole("link", { name: S.addAsSpecies("Dwarf fig") }));
-    await userEvent.click(await screen.findByRole("button", { name: strings.actions.save }));
+    await userEvent.click(await screen.findByRole("button", { name: strings.kinds.submit }));
     expect((await screen.findByRole("button", { name: strings.shortAdd.change })).parentElement).toHaveTextContent(
       "Dwarf fig",
     );
@@ -495,7 +505,7 @@ describe("The new-species detour, end to end", () => {
     const { start } = detour(figgy, "Dwarf fig", "dwarf-fig");
     const router = start(`/plants/new?wish=${W}`);
     await userEvent.click(await screen.findByRole("link", { name: S.addAsSpecies("Dwarf fig") }));
-    await userEvent.click(await screen.findByRole("button", { name: strings.actions.save }));
+    await userEvent.click(await screen.findByRole("button", { name: strings.kinds.submit }));
     await waitFor(() => expect(router.state.location.pathname).toBe("/plants/new"));
     expect((await screen.findByRole("button", { name: strings.shortAdd.change })).parentElement).toHaveTextContent(
       "Dwarf fig",
@@ -625,7 +635,7 @@ describe("Adding from a wish: edges", () => {
       path: "/settings/species/new",
       url: `/settings/species/new?common=Passiflora%20edulis&back=${encodeURIComponent(back)}`,
     });
-    expect(await screen.findByText(strings.species.exists, { exact: false })).toBeInTheDocument();
+    expect(await screen.findByText(strings.kinds.exists, { exact: false })).toBeInTheDocument();
     const link = screen.getByRole("link", { name: strings.species.pickExisting("Passiflora edulis") });
     const href = new URL(link.getAttribute("href")!, "http://localhost");
     expect(href.pathname).toBe("/propagation");
@@ -635,6 +645,6 @@ describe("Adding from a wish: edges", () => {
       got: "1",
       species: "passiflora-edulis",
     });
-    expect(screen.getByRole("button", { name: strings.actions.save })).toBeDisabled();
+    expect(screen.getByRole("button", { name: strings.kinds.submit })).toBeDisabled();
   });
 });

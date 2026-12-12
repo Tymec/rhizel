@@ -20,7 +20,7 @@ export const plants = {
     notPlaced: "Not placed yet",
     day: (n: number) => (n === 0 ? "first day" : `day ${n}`),
     name: "Name",
-    species: "Species",
+    species: "Kind",
     cultivar: "Variety",
     origin: "How you got it",
     origins: { seed: "Seed", cutting: "Cutting", division: "Split", bought: "Bought" },

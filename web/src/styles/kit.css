@@ -339,6 +339,21 @@
   outline: 2px solid var(--accent);
   outline-offset: 1px;
 }
+/* Phones: taller buttons, and the 3 px track padding counts as part of each
+   button's hit area, so every option takes a 44 px+ tap. */
+@media (pointer: coarse) {
+  .segmented button,
+  .segmented-option {
+    position: relative;
+    min-height: 40px;
+  }
+  .segmented button::before,
+  .segmented-option::before {
+    content: "";
+    position: absolute;
+    inset: -4px -1px;
+  }
+}
 
 .tile {
   position: relative;
@@ -483,6 +498,15 @@
   margin: 0;
   font-size: var(--fs-xl);
   font-weight: 800;
+}
+/* "‹ Add plant": the way back to the step before, above the title. */
+.sheet-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin: 0 0 2px -4px;
+  padding-left: 0;
+  font-size: var(--fs-sm);
 }
 .sheet-sub {
   color: var(--muted);
@@ -1002,6 +1026,11 @@
   .stage-chip {
     justify-content: center;
     padding: 0 10px;
+  }
+}
+@media (pointer: coarse) {
+  .stage-chip {
+    min-height: var(--tap);
   }
 }
 .field-hint {

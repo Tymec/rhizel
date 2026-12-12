@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { Link } from "react-router";
 import type { SpeciesView } from "../../api/queries";
 import { normalize } from "../../search";
 import { strings } from "../../strings";
@@ -44,8 +43,6 @@ export function SpeciesFind({
   value,
   grown,
   onPick,
-  notInListTo,
-  notInListState,
   onNotInList,
 }: {
   species: SpeciesView[];
@@ -54,10 +51,8 @@ export function SpeciesFind({
   /** Species ids the grower already has, most plants first: the suggestions before anything is typed. */
   grown?: readonly string[];
   onPick: (id: string) => void;
-  /** Where "Not in the list" goes, given what was typed. */
-  notInListTo: (typed: string) => string;
-  notInListState?: unknown;
-  onNotInList?: () => void;
+  /** "Not in the list": the new-kind step opens in place, with what was typed. */
+  onNotInList: (typed: string) => void;
 }) {
   const [query, setQuery] = useState("");
   const picked = species.find((s) => s.id === value);
@@ -109,9 +104,9 @@ export function SpeciesFind({
             {s.names.common}
           </button>
         ))}
-        <Link className="picker-chip" to={notInListTo(typed)} state={notInListState} onClick={onNotInList}>
+        <button type="button" className="picker-chip" onClick={() => onNotInList(typed)}>
           {S.notInList}
-        </Link>
+        </button>
       </div>
     </div>
   );
