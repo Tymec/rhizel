@@ -619,3 +619,14 @@
   align-items: start;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
 }
+
+/* The light line's tone: in range, no verdict, or out of range. */
+.light-ok {
+  color: var(--accent);
+}
+.light-muted {
+  color: var(--muted);
+}
+.light-warn {
+  color: var(--warn);
+}

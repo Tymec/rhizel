@@ -18,6 +18,7 @@ export const light = {
     minAgo: (n: number) => `${n} min ago`,
     hourAgo: (n: number) => `${n} h ago`,
     log: "Log light",
+    logAt: (name: string) => `Log light for ${name}`,
     logTitle: "Log light",
     probeTitle: "Log probe temperature",
     luxField: "Lux",
@@ -42,9 +43,10 @@ export const light = {
     delete: "Delete",
     deleteAsk: "Delete this reading?",
     deleteConfirm: "Delete reading",
-    rangeLine: (stage: string, lux: string | null, dli: string | null) =>
-      `${stage} range: ${[lux, dli].filter(Boolean).join(", ")}.`,
-    luxRange: (a: number, b: number) => `${a.toLocaleString("en")}–${b.toLocaleString("en")} lx`,
+    /** "Range for this stage: 10k–30k lx, 12–30 mol/day." */
+    rangeLine: (lux: string | null, dli: string | null) =>
+      `Range for this stage: ${[lux, dli].filter(Boolean).join(", ")}.`,
+    luxRange: (a: string, b: string) => `${a}–${b}`,
     dliRange: (a: number, b: number) => `${a}–${b} mol/day`,
     queuedLabel: (what: string) => `Light · ${what}`,
     fromLabel: (name: string) => `from ${name}`,

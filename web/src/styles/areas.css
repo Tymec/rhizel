@@ -364,3 +364,8 @@
 .vessel-archived-fold {
   margin-top: 2px;
 }
+.area-acts {
+  display: inline-flex;
+  align-items: center;
+  gap: 16px;
+}

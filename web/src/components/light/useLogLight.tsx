@@ -8,6 +8,8 @@ type Opener = {
   area?: { id: string; name: string } | null;
   metric?: EnvMetric;
   choices?: LightThing[];
+  /** Where the list's Log button logs, when that is not the thing listed (a plant reading comes from its tray). */
+  logThing?: LightThing;
 };
 
 /**
@@ -41,7 +43,7 @@ export function useLogLight(): { log: (o: Opener) => void; list: (o: Opener) => 
           onClose={() => setOpen(null)}
           thing={o.thing}
           metric={o.metric}
-          onLog={() => setOpen({ kind: "log", o })}
+          onLog={() => setOpen({ kind: "log", o: { ...o, thing: o.logThing ?? o.thing } })}
         />
       </>
     ),

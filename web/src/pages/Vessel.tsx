@@ -16,6 +16,7 @@ import { SelectField, TextField } from "../components/fields";
 import { AffectsCard } from "../components/gear/AffectsCard";
 import { Icon } from "../components/icons";
 import { Card, Row, TopBar } from "../components/kit";
+import { useLogLight } from "../components/light/useLogLight";
 import { PhotoSheet } from "../components/PhotoInput";
 import { PlantIcon } from "../components/PlantIcon";
 import { PhotoStrip } from "../components/photos/PhotoStrip";
@@ -43,6 +44,7 @@ export function Vessel() {
   const toast = useToast();
   const [sheet, setSheet] = useState<"batch" | "photo" | "edit" | null>(null);
   const [menu, setMenu] = useState(false);
+  const lightLog = useLogLight();
   if (!vessel.data)
     return vessel.error ? <p className="page muted">{loadErrorText(vessel.error)}</p> : <Skeleton kind="page" />;
   const v = vessel.data;
@@ -114,6 +116,7 @@ export function Vessel() {
     <AffectsCard
       type="vessel"
       id={v.id}
+      name={v.name}
       locationId={v.location_id}
       roomName={rooms.data?.find((r) => r.id === v.location_id)?.name}
       canAdd={active}
@@ -128,11 +131,17 @@ export function Vessel() {
       <CareTiles scope={here} />
     </div>
   );
+  const logLight = () =>
+    lightLog.log({
+      thing: { type: "vessel", id: v.id, name: v.name },
+      area: v.area_id && v.area_name ? { id: v.area_id, name: v.area_name } : null,
+    });
   const menuItems = [
     { key: "edit", label: strings.propagation.edit, onSelect: () => setSheet("edit") },
     ...(active
       ? [
           { key: "photo", label: strings.propagation.addPhoto, onSelect: () => setSheet("photo") },
+          { key: "light", label: strings.light.log, onSelect: logLight },
           { key: "archive", label: strings.propagation.archive, onSelect: archive },
         ]
       : []),
@@ -179,6 +188,11 @@ export function Vessel() {
                 {strings.propagation.addPhoto}
               </button>
             )}
+            {active && (
+              <button type="button" className="button-outline" onClick={logLight}>
+                {strings.light.log}
+              </button>
+            )}
             <button type="button" className="button-outline" onClick={() => setSheet("edit")}>
               {strings.propagation.edit}
             </button>
@@ -222,6 +236,7 @@ export function Vessel() {
           {photoStrip}
         </>
       )}
+      {lightLog.sheet}
       <ActionMenu open={menu} title={v.name} onClose={() => setMenu(false)} items={menuItems} />
       <BatchSheet open={sheet === "batch"} sub={v.name} vessels={[v]} vesselId={v.id} onClose={() => setSheet(null)} />
       {sheet === "edit" && <EditVessel v={v} onDone={() => setSheet(null)} />}

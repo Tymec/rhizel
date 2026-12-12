@@ -11,6 +11,7 @@ import { AffectsCard } from "../components/gear/AffectsCard";
 import { HarvestSheet } from "../components/HarvestSheet";
 import { Icon, type IconName, PlantGlyph } from "../components/icons";
 import { Badge, Card, Row, TopBar } from "../components/kit";
+import { useLogLight } from "../components/light/useLogLight";
 import { PhotoSheet } from "../components/PhotoInput";
 import { PlantIcon } from "../components/PlantIcon";
 import { PhotoStrip } from "../components/photos/PhotoStrip";
@@ -119,6 +120,7 @@ function PlantPage({ p, species }: { p: PlantView; species?: SpeciesView }) {
   const { costs } = useExtras();
   const careScope = useMemo(() => ({ type: "plant" as const, id: p.id }), [p.id]);
   const careLog = useCareLogger();
+  const lightLog = useLogLight();
   const moneyCard = <MoneyCard variant="plant" scope={{ type: "plant", id: p.id }} species={{ id: p.species.id }} />;
 
   const openIssues = issues.data?.filter((i) => !i.resolved_at) ?? [];
@@ -137,7 +139,9 @@ function PlantPage({ p, species }: { p: PlantView; species?: SpeciesView }) {
     ) : (
       alive && pl && <WherePlace p={p} onMove={() => setSheet("move")} />
     );
-  const affectsCard = alive && <AffectsCard type="plant" id={p.id} locationId={pl?.location_id} canAdd={false} />;
+  const affectsCard = alive && (
+    <AffectsCard type="plant" id={p.id} name={p.name} locationId={pl?.location_id} canAdd={false} />
+  );
   const placeLink = !pl ? null : pl.type === "vessel" ? `/vessels/${pl.vessel_id}` : `/systems/${pl.system_id}`;
 
   const room = useLocations().data?.find((r) => r.id === pl?.location_id)?.name;
@@ -389,12 +393,26 @@ function PlantPage({ p, species }: { p: PlantView; species?: SpeciesView }) {
               )}
             </div>
           </section>
+          <Card>
+            <Row
+              title={strings.light.log}
+              onClick={() => {
+                close();
+                lightLog.log({
+                  thing: { type: "plant", id: p.id, name: p.name },
+                  area: pl?.area_id && pl.area_name ? { id: pl.area_id, name: pl.area_name } : null,
+                });
+              }}
+              chevron
+            />
+          </Card>
         </PlantMoreCare>
       </Sheet>
       <Sheet open={sheet === "putBack"} title={strings.plant.putBack} sub={p.name} onClose={close}>
         {sheet === "putBack" && <PutBackForm p={p} />}
       </Sheet>
       {careLog.sheet}
+      {lightLog.sheet}
       <Sheet open={sheet === "details"} title={strings.plant.detailsTitle} sub={p.name} onClose={close}>
         {sheet === "details" && <DetailsForm p={p} onDone={close} />}
       </Sheet>
