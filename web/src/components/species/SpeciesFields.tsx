@@ -44,17 +44,22 @@ export function IconPicker({
   );
 }
 
-/** One stage's care values. `hide` leaves out metrics that don't apply (pH and EC for a plant grown in soil). */
+/**
+ * One stage's care values. `hide` leaves out metrics that don't apply (pH and EC for a plant grown in soil); without
+ * `extras` the feeding, light and notes fields are left out too (the short form shows them already).
+ */
 export function ProfileFields({
   title,
   draft,
   set,
   hide = [],
+  extras = true,
 }: {
   title: string;
   draft: ProfileDraft;
   set: (d: ProfileDraft) => void;
   hide?: readonly RangeMetric[];
+  extras?: boolean;
 }) {
   return (
     <details className="fieldset">
@@ -75,20 +80,24 @@ export function ProfileFields({
           />
         </div>
       ))}
-      <NumberField
-        label={strings.species.fertilizeEvery}
-        value={draft.fertilize_every_days}
-        onChange={(v) => set({ ...draft, fertilize_every_days: v })}
-      />
-      <SelectField label={strings.species.light} value={draft.light} onChange={(light) => set({ ...draft, light })}>
-        <option value="">{strings.species.none}</option>
-        {LIGHT_LEVELS.map((l) => (
-          <option key={l} value={l}>
-            {strings.species.lights[l]}
-          </option>
-        ))}
-      </SelectField>
-      <TextArea label={strings.species.notes} value={draft.notes} onChange={(notes) => set({ ...draft, notes })} />
+      {extras && (
+        <>
+          <NumberField
+            label={strings.species.fertilizeEvery}
+            value={draft.fertilize_every_days}
+            onChange={(v) => set({ ...draft, fertilize_every_days: v })}
+          />
+          <SelectField label={strings.species.light} value={draft.light} onChange={(light) => set({ ...draft, light })}>
+            <option value="">{strings.species.none}</option>
+            {LIGHT_LEVELS.map((l) => (
+              <option key={l} value={l}>
+                {strings.species.lights[l]}
+              </option>
+            ))}
+          </SelectField>
+          <TextArea label={strings.species.notes} value={draft.notes} onChange={(notes) => set({ ...draft, notes })} />
+        </>
+      )}
     </details>
   );
 }

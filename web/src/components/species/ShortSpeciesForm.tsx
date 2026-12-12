@@ -16,7 +16,7 @@ import { type Grows, KIND_PICKS, KIND_PRESETS, type KindPick } from "./kindPrese
 import { problemText } from "./problemText";
 import { IconPicker, ProfileFields } from "./SpeciesFields";
 import { copyCare, type FillKey, forSave, initialShort, refill, type ShortDraft, touch } from "./shortDraft";
-import { slugify, toSpecies } from "./speciesDraft";
+import { type RangeMetric, slugify, toSpecies } from "./speciesDraft";
 
 const K = strings.kinds;
 
@@ -87,7 +87,9 @@ export function ShortSpeciesForm({
         const stagesShown = SPECIES_STAGES.filter(
           (s) => d.moreStages || d.stages.includes(s) || KIND_PRESETS[d.pick].stages.includes(s),
         );
-        const hiddenInSoil = d.kind === "soil" ? (["ph", "ec"] as const) : [];
+        const hiddenInSoil: RangeMetric[] = d.kind === "soil" ? ["ph", "ec", "water_c"] : [];
+        // "All stages" keeps only what the form above doesn't show: pH, EC and water temperature (none in soil).
+        const hiddenInDefault: RangeMetric[] = [...hiddenInSoil, "water_every_days", "humidity_pct"];
         const water = (
           <div className="field">
             <span className="field-label">{K.water}</span>
@@ -255,12 +257,16 @@ export function ShortSpeciesForm({
                   onChange={(notes) => set(setDefault({ notes }))}
                 />
                 <Fold className="kind-stages" label={K.perStage}>
-                  {["default", ...SPECIES_STAGES.filter((s) => d.stages.includes(s))].map((k) => (
+                  {[
+                    ...(d.kind === "soil" ? [] : ["default"]),
+                    ...SPECIES_STAGES.filter((s) => d.stages.includes(s)),
+                  ].map((k) => (
                     <ProfileFields
                       key={k}
                       title={strings.species.profileFor(k)}
                       draft={d.profiles[k]!}
-                      hide={hiddenInSoil}
+                      hide={k === "default" ? hiddenInDefault : hiddenInSoil}
+                      extras={k !== "default"}
                       set={(p) => {
                         const watered = p.ranges.water_every_days !== d.profiles[k]!.ranges.water_every_days;
                         const keys: FillKey[] = [];

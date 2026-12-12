@@ -86,13 +86,16 @@ export function copyCare(d: ShortDraft, from: Species): ShortDraft {
 }
 
 /**
- * The draft as it is saved: a kind grown in soil has no pH or EC, so values left in those hidden boxes (copied from
- * another kind, or typed before Grows in changed) are not sent.
+ * The draft as it is saved: a kind grown in soil has no pH, EC or water temperature, so values left in those hidden
+ * boxes (copied from another kind, or typed before Grows in changed) are not sent.
  */
 export function forSave(d: ShortDraft): ShortDraft {
   if (inWater(d.kind as Grows)) return d;
   const profiles = Object.fromEntries(
-    Object.entries(d.profiles).map(([k, p]) => [k, { ...p, ranges: { ...p.ranges, ph: ["", ""], ec: ["", ""] } }]),
+    Object.entries(d.profiles).map(([k, p]) => [
+      k,
+      { ...p, ranges: { ...p.ranges, ph: ["", ""], ec: ["", ""], water_c: ["", ""] } },
+    ]),
   ) as ShortDraft["profiles"];
   return { ...d, profiles };
 }

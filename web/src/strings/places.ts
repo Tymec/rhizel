@@ -184,7 +184,7 @@ export const places = {
       water_every_days: "Water every (days)",
       humidity_pct: "Humidity (%)",
     } as Record<string, string>,
-    fertilizeEvery: "Fertilise every (days)",
+    fertilizeEvery: "Feed every (days)",
     light: "Light",
     lights: { low: "Low", medium: "Medium", bright_indirect: "Bright, indirect", direct: "Direct sun" } as Record<
       string,

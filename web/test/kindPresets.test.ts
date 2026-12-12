@@ -153,12 +153,12 @@ describe("what is saved", () => {
     names: { common: "Pothos" },
     kind: "both",
     stages: ["growing"],
-    profiles: { default: { ph: [5.8, 6.5], ec: [0.6, 1.2], water_every_days: [7, 10] } },
+    profiles: { default: { ph: [5.8, 6.5], ec: [0.6, 1.2], water_c: [18, 22], water_every_days: [7, 10] } },
     icon: "foliage",
     harvest: false,
   } as Species;
 
-  it("leaves pH and EC out for a kind grown in soil, even when they were copied in", () => {
+  it("leaves pH, EC and water temperature out for a kind grown in soil, even when they were copied in", () => {
     const d = copyCare(initialShort("Kentia palm", "soil"), wet);
     expect(d.profiles.default!.ranges.ph).toEqual(["5.8", "6.5"]);
     const sent = toSpecies(forSave(d), "kentia-palm");
@@ -171,6 +171,7 @@ describe("what is saved", () => {
     expect(toSpecies(forSave(d), "kentia-palm").data!.profiles.default).toMatchObject({
       ph: [5.8, 6.5],
       ec: [0.6, 1.2],
+      water_c: [18, 22],
     });
   });
 });
