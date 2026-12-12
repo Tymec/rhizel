@@ -269,7 +269,8 @@ describe("Price field", () => {
       [`PUT /api/prices/plant/${NEW}`]: { line: {} },
     });
     renderAt(<AddPlant />, { path: "/plants/new", url: "/plants/new" });
-    await user.type(await screen.findByLabelText(strings.plants.name), "Monstera A");
+    await user.type(await screen.findByRole("textbox", { name: /What is it/ }), "mon");
+    await user.click(screen.getByRole("radio", { name: "Monstera" }));
     await user.type(screen.getByLabelText(C.price.label), "54");
     await user.click(screen.getByRole("button", { name: strings.plants.origins.seed }));
     expect(screen.queryByLabelText(C.price.label)).not.toBeInTheDocument();

@@ -21,14 +21,17 @@ import { errorText, loadErrorText, SaveForm } from "../components/SaveForm";
 import { Sheet } from "../components/Sheet";
 import { Skeleton } from "../components/Skeleton";
 import { SpotPicker } from "../components/SpotPicker";
+import { SpeciesFind } from "../components/start/SpeciesFind";
 import { commonOf, wishSpeciesId } from "../components/WishParts";
 import { WishAlreadyGot, WishSpeciesHint } from "../components/WishSheet";
 import { strings } from "../strings";
-import { detourFor, endDetour } from "../wishDetour";
+import { DETOUR_STATE, detourFor, endDetour, startDetour } from "../wishDetour";
 import { ParentPicker, SettleSwitch } from "./plant/modifiers";
 
 type Draft = {
   name: string;
+  /** The grower typed the name: it stops following the species. */
+  nameEdited: boolean;
   speciesId: string;
   cultivar: string;
   origin: PlantOrigin;
@@ -158,19 +161,20 @@ function AddPlantForm({
   const [params] = useSearchParams();
   // Back from the new-species detour: the species added there (else the fallback URL's ?species=).
   const handed = detourFor(useLocation().key);
-  const fromDetour = wish && handed?.wishId === wish.id ? handed.species : undefined;
+  const location = useLocation();
+  // Without a wish the detour is tied to this form alone (wishId "").
+  const fromDetour = handed && handed.wishId === (wish?.id ?? "") ? handed.species : undefined;
   const find = (id: string) => species.find((s) => s.id === id) ?? species[0]!;
   const known = (id: string | null | undefined) => (id && species.some((s) => s.id === id) ? id : null);
   const today = useToday();
   const common = (id: string) => find(id).names.common;
   // A wish with free text starts with no species: a plant needs a real one (design: wishlist).
   const speciesId =
-    known(fromDetour) ??
-    known(params.get("species")) ??
-    (wish ? (known(wishSpeciesId(wish, species)) ?? "") : species[0]!.id);
+    known(fromDetour) ?? known(params.get("species")) ?? (wish ? (known(wishSpeciesId(wish, species)) ?? "") : "");
   const origin: PlantOrigin = wish?.form === "cutting" ? "cutting" : "bought";
   const initial: Draft = {
-    name: wish ? wishName(wish, common) : "",
+    name: wish ? wishName(wish, common) : speciesId ? common(speciesId) : "",
+    nameEdited: !!wish,
     speciesId,
     cultivar: wish?.cultivar ?? "",
     origin,
@@ -222,26 +226,27 @@ function AddPlantForm({
         const reStage = (next: Draft) => set({ ...next, stage: startingStage(find(next.speciesId), next.origin) });
         return (
           <>
-            <div className="form-grid-2">
-              <TextField label={strings.plants.name} required value={d.name} onChange={(name) => set({ ...d, name })} />
-              <SelectField
-                label={strings.plants.species}
-                required
-                value={d.speciesId}
-                onChange={(speciesId) => reStage({ ...d, speciesId })}
-              >
-                {!d.speciesId && (
-                  <option value="" disabled>
-                    {strings.packets.fields.chooseSpecies}
-                  </option>
-                )}
-                {species.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.names.latin ? `${s.names.common} (${s.names.latin})` : s.names.common}
-                  </option>
-                ))}
-              </SelectField>
-            </div>
+            <SpeciesFind
+              species={species}
+              value={d.speciesId}
+              onPick={(speciesId) =>
+                reStage({
+                  ...d,
+                  speciesId,
+                  name: !d.nameEdited && speciesId ? common(speciesId) : d.name,
+                })
+              }
+              notInListTo={`/settings/species/new?back=${encodeURIComponent(wish ? `/plants/new?wish=${wish.id}` : "/plants/new")}`}
+              notInListState={DETOUR_STATE}
+              onNotInList={() => startDetour({ key: location.key, wishId: wish?.id ?? "", form: "plant" })}
+            />
+            <TextField
+              label={strings.shortAdd.name}
+              required
+              hint={strings.shortAdd.nameHint}
+              value={d.name}
+              onChange={(name) => set({ ...d, name, nameEdited: true })}
+            />
             {wish && !d.speciesId && <WishSpeciesHint wish={wish} back={`/plants/new?wish=${wish.id}`} />}
             <div className="form-grid-2">
               <TextField

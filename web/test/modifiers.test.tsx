@@ -140,7 +140,8 @@ describe("add plant", () => {
       "POST /api/plants": plant(),
     });
     renderAt(<AddPlant />, { path: "/plants/new", url: "/plants/new" });
-    await userEvent.type(await screen.findByLabelText(strings.plants.name), "Monstera 1");
+    await userEvent.type(await screen.findByRole("textbox", { name: /What is it/ }), "mon");
+    await userEvent.click(screen.getByRole("radio", { name: "Monstera" }));
     await userEvent.click(screen.getByRole("button", { name: strings.plants.origins.division }));
     expect(screen.getByRole("switch", { name: strings.lineage.settleSplit })).toHaveAttribute("aria-checked", "true");
     await userEvent.selectOptions(await screen.findByLabelText(/From plant/), parent.id);

@@ -18,18 +18,25 @@ const base = {
 async function openAdd(extra: Record<string, unknown> = {}) {
   const calls = mockApi({ ...base, ...extra });
   renderAt(<AddPlant />, { path: "/plants/new", url: "/plants/new" });
-  await screen.findByRole("option", { name: /Monstera/ });
+  await screen.findByRole("textbox", { name: new RegExp(strings.shortAdd.what) });
   return calls;
+}
+
+/** Type into "What is it?" and pick the chip. */
+async function pickSpecies(user: ReturnType<typeof userEvent.setup>, text: string, chip: string | RegExp) {
+  await user.type(screen.getByRole("textbox", { name: new RegExp(strings.shortAdd.what) }), text);
+  await user.click(screen.getByRole("radio", { name: chip }));
 }
 
 describe("AddPlant", () => {
   it("presets the stage from origin and species", async () => {
     const user = userEvent.setup();
     await openAdd();
-    await user.selectOptions(screen.getByLabelText(strings.plants.species), "monstera-deliciosa");
+    await pickSpecies(user, "mon", "Monstera");
     await user.click(screen.getByRole("button", { name: strings.plants.origins.cutting }));
     expect(screen.getByLabelText(strings.plants.stage)).toHaveValue("rooting");
-    await user.selectOptions(screen.getByLabelText(strings.plants.species), "capsicum-chinense");
+    await user.click(screen.getByRole("button", { name: strings.shortAdd.change }));
+    await pickSpecies(user, "hab", "Habanero");
     await user.click(screen.getByRole("button", { name: strings.plants.origins.seed }));
     expect(screen.getByLabelText(strings.plants.stage)).toHaveValue("germinating");
   });
@@ -37,7 +44,7 @@ describe("AddPlant", () => {
   it("offers only the species' stages", async () => {
     const user = userEvent.setup();
     await openAdd();
-    await user.selectOptions(screen.getByLabelText(strings.plants.species), "monstera-deliciosa");
+    await pickSpecies(user, "mon", "Monstera");
     const options = within(screen.getByLabelText(strings.plants.stage))
       .getAllByRole("option")
       .map((o) => o.getAttribute("value"));
@@ -60,9 +67,9 @@ describe("AddPlant", () => {
     const user = userEvent.setup();
     const calls = mockApi({ ...base, "POST /api/plants": plant() });
     renderAt(<AddPlant />, { path: "/plants/new", url: "/plants/new?site=s1" });
-    await screen.findByRole("option", { name: /Monstera/ });
+    await screen.findByRole("textbox", { name: new RegExp(strings.shortAdd.what) });
     expect(await screen.findByRole("radio", { name: "Row 1 · spot 2, free" })).toBeChecked();
-    await user.type(screen.getByLabelText(strings.plants.name), "Basil");
+    await pickSpecies(user, "mon", "Monstera");
     await user.click(screen.getByRole("button", { name: strings.actions.add }));
     await waitFor(() =>
       expect(calls.find((c) => c.method === "POST")?.body).toMatchObject({ target: { type: "site", id: "s1" } }),
@@ -75,7 +82,7 @@ describe("AddPlant", () => {
     await user.click(await screen.findByRole("radio", { name: /Spare room/ }));
     const cards = screen.getByRole("radiogroup", { name: strings.picker.system });
     expect(within(cards).queryByRole("radio", { checked: true })).toBeNull();
-    await user.type(screen.getByLabelText(strings.plants.name), "Basil");
+    await pickSpecies(user, "mon", "Monstera");
     await user.click(screen.getByRole("button", { name: strings.actions.add }));
     await waitFor(() => expect(calls.find((c) => c.method === "POST")?.body).toMatchObject({ target: null }));
   });
@@ -89,7 +96,7 @@ describe("AddPlant", () => {
         "GET /api/settings": { timezone: "Pacific/Kiritimati" },
         "POST /api/plants": plant(),
       });
-      await user.type(screen.getByLabelText(strings.plants.name), "Basil");
+      await pickSpecies(user, "mon", "Monstera");
       await user.click(screen.getByRole("button", { name: strings.actions.add }));
       await waitFor(() =>
         expect(calls.find((c) => c.method === "POST")?.body).toMatchObject({ acquired_at: "2026-11-23" }),
@@ -102,10 +109,66 @@ describe("AddPlant", () => {
   it("keeps input when the save fails", async () => {
     const user = userEvent.setup();
     await openAdd();
-    await user.type(screen.getByLabelText(strings.plants.name), "Pepper 7");
+    await pickSpecies(user, "mon", "Monstera");
+    await user.clear(screen.getByLabelText(strings.shortAdd.name));
+    await user.type(screen.getByLabelText(strings.shortAdd.name), "Pepper 7");
     await user.click(screen.getByRole("button", { name: strings.actions.add }));
     expect(await screen.findByRole("alert")).toBeInTheDocument();
-    expect(screen.getByLabelText(strings.plants.name)).toHaveValue("Pepper 7");
+    expect(screen.getByLabelText(strings.shortAdd.name)).toHaveValue("Pepper 7");
+  });
+});
+
+describe("AddPlant: what is it and its name", () => {
+  const withBasil = [
+    ...species,
+    { ...species[1], id: "basil", names: { common: "Basil", latin: "Ocimum basilicum" } },
+    { ...species[1], id: "thai-basil", names: { common: "Thai basil", latin: null } },
+  ];
+
+  it("offers matching names and fills the name from the pick", async () => {
+    const user = userEvent.setup();
+    await openAdd({ "GET /api/species": withBasil });
+    await user.type(screen.getByRole("textbox", { name: new RegExp(strings.shortAdd.what) }), "bas");
+    expect(screen.getByRole("radio", { name: "Basil" })).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: "Thai basil" })).toBeInTheDocument();
+    expect(screen.queryByRole("radio", { name: "Monstera" })).toBeNull();
+    await user.click(screen.getByRole("radio", { name: "Basil" }));
+    expect(screen.getByLabelText(strings.shortAdd.name)).toHaveValue("Basil");
+  });
+
+  it("keeps an edited name when another species is picked", async () => {
+    const user = userEvent.setup();
+    await openAdd({ "GET /api/species": withBasil });
+    await pickSpecies(user, "bas", "Basil");
+    await user.clear(screen.getByLabelText(strings.shortAdd.name));
+    await user.type(screen.getByLabelText(strings.shortAdd.name), "Kitchen basil");
+    await user.click(screen.getByRole("button", { name: strings.shortAdd.change }));
+    await pickSpecies(user, "mon", "Monstera");
+    expect(screen.getByLabelText(strings.shortAdd.name)).toHaveValue("Kitchen basil");
+  });
+
+  it("names the new-species page for a species that is not in the list", async () => {
+    await openAdd();
+    expect(screen.getByRole("link", { name: strings.shortAdd.notInList })).toHaveAttribute(
+      "href",
+      expect.stringContaining("/settings/species/new"),
+    );
+  });
+
+  it("a wish picks its species and name", async () => {
+    const wish = {
+      id: "99999999-9999-4999-8999-999999999999",
+      form: "plant",
+      species_id: "monstera-deliciosa",
+      species_text: null,
+      cultivar: null,
+      notes: null,
+      got_at: null,
+    };
+    mockApi({ ...base, [`GET /api/wishes/${wish.id}`]: wish });
+    renderAt(<AddPlant />, { path: "/plants/new", url: `/plants/new?wish=${wish.id}` });
+    expect(await screen.findByRole("button", { name: strings.shortAdd.change })).toBeInTheDocument();
+    expect(screen.getByLabelText(strings.shortAdd.name)).toHaveValue("Monstera");
   });
 });
 
