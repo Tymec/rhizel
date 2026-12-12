@@ -1046,6 +1046,8 @@ CASES["DELETE /api/species/:id/prices/:priceId"] = {
 const NOT_LOGGED = new Set([
   // The grower closed "What's new": UI state, not a change.
   "POST /api/about/seen",
+  // The grower hid the welcome guide: UI state, not a change.
+  "POST /api/welcome/hide",
   "POST /api/auth/login",
   "POST /api/auth/logout",
   "POST /api/plants/import/preview",
