@@ -105,7 +105,7 @@ Plant ── placed in (over time) ──► Site | Propagation vessel
 - Vessels can have care rules (change the water every 5 days, mist the cubes).
 
 ### 5.5 Species & care profiles
-- Species ids are slugs (`a-z`, `0-9`, `-`); user species derive theirs from the common name, and `new` is reserved (it is the "Add species" page).
+- Species ids are slugs (`a-z`, `0-9`, `-`); user species derive theirs from the common name, and `new` is reserved (it is the new plant kind page).
 - Species are **data files in the repo** (one YAML/JSON per species), loaded at startup and synced into a `species` table. User-created species and edits live in the DB (`source: builtin|user`); builtin updates never overwrite user edits.
 - A species has: names (common, latin), `kind: hydro|soil|both`, allowed stages, and per-stage profile values. **Stages use one shared vocabulary:** `germinating, rooting, seedling, vegetative, flowering, fruiting, growing, dormant`. Each species declares an ordered subset of it, and the loader rejects any other name. Per-stage profile values:
   - hydro: pH range, EC range, water °C range (as in 04 §4's table);

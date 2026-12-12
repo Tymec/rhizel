@@ -26,7 +26,6 @@ export const kinds = {
   humidity: "Humidity",
   moreStages: "+ more",
   harvestHint: "Shows a Harvest button on its plants",
-  notesHint: "How you care for it",
   perStage: "Care per stage, pH and EC",
   submit: "Add kind",
   exists: "That kind already exists.",

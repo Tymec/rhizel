@@ -21,7 +21,7 @@ export type Draft = {
   harvest: boolean;
 };
 
-export const emptyProfile = (): ProfileDraft => ({
+const emptyProfile = (): ProfileDraft => ({
   ranges: Object.fromEntries(RANGE_METRICS.map((m) => [m, ["", ""]])) as ProfileDraft["ranges"],
   fertilize_every_days: "",
   light: "",
