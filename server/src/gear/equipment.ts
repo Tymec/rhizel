@@ -139,6 +139,13 @@ async function equipmentViews(tx: Executor, rows: EquipmentRow[]): Promise<Equip
 
 const one = async (tx: Executor, row: EquipmentRow) => (await equipmentViews(tx, [row]))[0]!;
 
+/** One equipment's view (404 when unknown). */
+export async function getEquipment(db: Executor, id: string): Promise<EquipmentView> {
+  const [row] = await db.select().from(equipment).where(eq(equipment.id, id));
+  if (!row) throw new NotFoundError(EQUIPMENT_MESSAGES.noEquipment);
+  return one(db, row);
+}
+
 const kindRank = (k: string) => EQUIPMENT_KINDS.indexOf(k as EquipmentKind);
 
 /**

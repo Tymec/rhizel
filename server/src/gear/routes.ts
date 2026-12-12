@@ -17,6 +17,7 @@ import {
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { timezoneFor } from "../settings/service.js";
+import { equipmentDetail } from "./detail.js";
 import { suggestDose } from "./dose.js";
 import {
   createEquipment,
@@ -76,6 +77,9 @@ export const gearRoutes: FastifyPluginAsyncZod = async (app) => {
   app.delete("/api/products/:id", { schema: { params: IdParams } }, async (req) => deleteProduct(db, req.params.id));
 
   app.get("/api/affects", { schema: { querystring: AffectsQuerySchema } }, async (req) => affectsOf(db, req.query));
+  app.get("/api/equipment/:id", { schema: { params: IdParams } }, async (req) =>
+    equipmentDetail(db, app.config, req.params.id),
+  );
   app.get("/api/equipment", { schema: { querystring: EquipmentQuerySchema } }, async (req) =>
     listEquipment(db, { ...req.query, include_retired: req.query.include_retired === "true" }),
   );

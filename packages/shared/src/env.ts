@@ -66,7 +66,10 @@ export const ENV_MESSAGES = {
   noReading: "No such reading",
 } as const;
 
-export const LightQuerySchema = z.object({ type: z.enum(["plant", "system", "vessel", "batch"]), id: z.uuid() });
+export const LightQuerySchema = z.object({
+  type: z.enum(["plant", "system", "vessel", "batch", "area"]),
+  id: z.uuid(),
+});
 export type LightQuery = z.infer<typeof LightQuerySchema>;
 
 export type AreaLux = { value: number; time: string };
@@ -88,6 +91,9 @@ export type LightView = {
   /** The lights reaching it now differ from those when it was read. */
   changed_since: boolean;
 };
+
+/** A plant's light, or just the latest lux of a space (no verdict: what it holds can differ). */
+export type LightResult = { light: LightView | null } | { lux: AreaLux | null };
 
 /** Used when a profile has no `lux`: bands from the plain light level. */
 export const LIGHT_FALLBACK: Record<(typeof LIGHT_LEVELS)[number], Range> = {

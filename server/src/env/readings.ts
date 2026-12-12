@@ -8,7 +8,7 @@ import {
   type EnvTarget,
   type LampState,
 } from "@rhizel/shared";
-import { and, desc, eq, gte, inArray, lt, lte, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, lt, lte, or, sql } from "drizzle-orm";
 import { placeOf, record } from "../activity/record.js";
 import type { Db, Executor } from "../db/client.js";
 import { area, envReading, equipment, equipmentServes, plant, seedBatch, system, vessel } from "../db/schema.js";
@@ -214,6 +214,22 @@ export async function latestEnvMany(
     .where(and(eq(envReading.targetType, type), inArray(envReading.targetId, ids), eq(envReading.metric, metric)))
     .orderBy(envReading.targetId, desc(envReading.time), desc(envReading.id));
   return new Map(rows.map((r) => [r.id, { value: r.value, time: r.time.toISOString() }]));
+}
+
+/** The newest lux reading of each given target (those that have one), in one query, newest first. */
+export async function latestLuxFor(db: Executor, targets: Ref[]): Promise<EnvReadingView[]> {
+  if (targets.length === 0) return [];
+  const rows = await db
+    .selectDistinctOn([envReading.targetType, envReading.targetId])
+    .from(envReading)
+    .where(
+      and(
+        eq(envReading.metric, "lux"),
+        or(...targets.map((t) => and(eq(envReading.targetType, t.type), eq(envReading.targetId, t.id)))),
+      ),
+    )
+    .orderBy(envReading.targetType, envReading.targetId, desc(envReading.time), desc(envReading.id));
+  return rows.map(view).sort((a, b) => b.time.localeCompare(a.time));
 }
 
 /** Hand readings over a range, oldest first. */
