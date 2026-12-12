@@ -12,6 +12,7 @@ import { feedback } from "./feedback";
 import { gallery } from "./gallery";
 import { gear } from "./gear";
 import { kinds } from "./kinds";
+import { light } from "./light";
 import { nodes } from "./nodes";
 import { offline } from "./offline";
 import { packets } from "./packets";
@@ -42,6 +43,7 @@ export const strings = {
   ...wishes,
   ...feedback,
   ...gear,
+  ...light,
   ...costs,
   ...sensors,
   ...safety,
