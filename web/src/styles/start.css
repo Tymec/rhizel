@@ -487,6 +487,10 @@
 .kind-foot > .button-outline {
   padding: 0 18px;
 }
+/* On the Add plant page the row sits under the form, like a sheet's footer. */
+.kind-foot-page {
+  margin-top: 16px;
+}
 .dialog .sheet-foot .kind-foot {
   display: flex;
   gap: 12px;

@@ -132,6 +132,13 @@ export function AddPlant() {
                   setArrived(made.id);
                   setKind(null);
                 }}
+                // Back and Add kind share one row, as in the dialog.
+                renderLayout={(kindBody, kindFooter) => (
+                  <>
+                    {kindBody}
+                    <div className="kind-foot kind-foot-page">{kindFooter}</div>
+                  </>
+                )}
                 extraActions={
                   <button type="button" className="button-outline" onClick={() => setKind(null)}>
                     {strings.actions.back}
