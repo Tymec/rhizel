@@ -9,6 +9,7 @@ import {
   RulePatchSchema,
   SkipSchema,
   SnoozeSchema,
+  UPKEEP_SCOPES,
 } from "@rhizel/shared";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
@@ -30,7 +31,10 @@ import {
 
 const IdParams = z.object({ id: z.uuid() });
 const TaskParams = z.object({ id: z.string().max(60) });
+/** Readings stay on the care scopes; equipment has no pH or EC. */
 const ScopeQuery = z.object({ scope_type: z.enum(CARE_SCOPES), scope_id: z.uuid() });
+/** Rules, status and maintenance also take equipment. */
+const UpkeepScopeQuery = z.object({ scope_type: z.enum(UPKEEP_SCOPES), scope_id: z.uuid() });
 
 export const careRoutes: FastifyPluginAsyncZod = async (app) => {
   const { db } = app;
@@ -40,7 +44,7 @@ export const careRoutes: FastifyPluginAsyncZod = async (app) => {
   );
   app.get(
     "/api/maintenance",
-    { schema: { querystring: ScopeQuery.extend({ kind: z.enum(CARE_KINDS).optional() }) } },
+    { schema: { querystring: UpkeepScopeQuery.extend({ kind: z.enum(CARE_KINDS).optional() }) } },
     async (req) => listMaintenance(db, req.query),
   );
   app.delete("/api/maintenance/:id", { schema: { params: IdParams } }, async (req, reply) => {
@@ -75,10 +79,10 @@ export const careRoutes: FastifyPluginAsyncZod = async (app) => {
     return reply.code(204).send();
   });
 
-  app.get("/api/care/status", { schema: { querystring: ScopeQuery } }, async (req) =>
+  app.get("/api/care/status", { schema: { querystring: UpkeepScopeQuery } }, async (req) =>
     careStatus(db, app.config, req.query.scope_type, req.query.scope_id),
   );
-  app.get("/api/care/rules", { schema: { querystring: ScopeQuery } }, async (req) =>
+  app.get("/api/care/rules", { schema: { querystring: UpkeepScopeQuery } }, async (req) =>
     listRules(db, req.query.scope_type, req.query.scope_id),
   );
   app.post("/api/care/rules", { schema: { body: RuleInputSchema } }, async (req, reply) =>
