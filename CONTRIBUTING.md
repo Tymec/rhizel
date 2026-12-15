@@ -4,6 +4,10 @@ Thanks for looking. Rhizel is early (pre-1.0) and has one maintainer, so the bar
 
 By taking part you agree to the [Code of Conduct](CODE_OF_CONDUCT.md). Security problems go through [SECURITY.md](SECURITY.md), not a public issue.
 
+## Questions and ideas
+
+For a question, or an idea that is still rough, use [Discussions](https://github.com/Tymec/rhizel/discussions). Bugs and well-formed feature requests go in [issues](https://github.com/Tymec/rhizel/issues/new/choose). Replies come from one person, so they can take a while.
+
 ## Setup
 
 See the [Development section of the README](README.md#development). Server tests use Testcontainers, so Docker must be running.

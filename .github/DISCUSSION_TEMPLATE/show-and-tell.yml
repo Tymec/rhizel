@@ -1,0 +1,28 @@
+title: ""
+labels: []
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Share your grow, your setup or something you built around Rhizel. Check photos and screenshots for personal details first.
+  - type: textarea
+    id: what
+    attributes:
+      label: What you made or grew
+      description: A few lines are enough. Drag images here.
+    validations:
+      required: true
+  - type: textarea
+    id: setup
+    attributes:
+      label: Your setup
+      description: Plants, systems or gear, and how Rhizel fits in.
+    validations:
+      required: false
+  - type: textarea
+    id: learned
+    attributes:
+      label: What worked and what didn't
+      description: Anything that would help the next person.
+    validations:
+      required: false

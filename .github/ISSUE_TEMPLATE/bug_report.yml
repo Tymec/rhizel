@@ -5,7 +5,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thanks for reporting. For security problems, do not use this form; see the [security policy](https://github.com/Tymec/rhizel/security/policy).
+        Thanks for reporting. For security problems, do not use this form; see the [security policy](https://github.com/Tymec/rhizel/security/policy). For questions, use [Discussions](https://github.com/Tymec/rhizel/discussions/categories/q-a).
   - type: textarea
     id: what
     attributes:
