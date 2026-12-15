@@ -90,7 +90,7 @@ export const SpeciesSchema = z
   });
 export type Species = z.infer<typeof SpeciesSchema>;
 /** GET /api/species: a species with where it came from and whether the user edited it. */
-export type SpeciesView = Species & { source: "builtin" | "user"; edited: boolean; aliases?: string[] };
+export type SpeciesView = Species & { source: "builtin" | "user"; edited: boolean; aliases: string[] };
 
 /** User species use a slug the UI derives from the common name. */
 /** `aliases` sit beside the species data, never inside it (a sync rewrites the data). */

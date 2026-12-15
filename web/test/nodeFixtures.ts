@@ -3,6 +3,7 @@ import type { NodeListItem, NodeView } from "@rhizel/shared";
 export const waiting: NodeListItem = {
   id: "rz-unit-a1b2c3",
   name: null,
+  aliases: [],
   role: "unit",
   simulated: false,
   status: "waiting",
@@ -23,6 +24,7 @@ export const unit: NodeListItem = {
 export const pot: NodeListItem = {
   id: "rz-pot-9f04e1",
   name: "Monstera pot",
+  aliases: [],
   role: "pot",
   simulated: false,
   status: "attached",

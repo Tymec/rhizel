@@ -382,7 +382,7 @@ export type PlantView = {
   stage: { stage: SpeciesStage; since: string };
   placement: PlantPlacement | null;
   photo_thumb: string | null;
-  aliases?: string[];
+  aliases: string[];
   /** The heater that warms it (its own pick, its pot or its system), when one does. */
   heated?: HeatedBy | null;
   /** Unresolved health issues (plant rows show a badge). */

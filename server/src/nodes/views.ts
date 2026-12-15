@@ -95,6 +95,7 @@ function item(
   return {
     id: r.id,
     name: r.name,
+    aliases: r.aliases,
     role: r.role,
     simulated: r.simulated,
     status: r.status as NodeStatus,

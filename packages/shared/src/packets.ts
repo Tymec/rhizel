@@ -88,7 +88,7 @@ export type PacketView = {
   hint: PacketHint;
   keeps_until: string | null;
   photo_thumb: string | null;
-  aliases?: string[];
+  aliases: string[];
   created_at: string;
 };
 

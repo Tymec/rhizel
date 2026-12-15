@@ -101,7 +101,7 @@ export type VesselView = {
   kind: VesselKind;
   medium: VesselMedium;
   status: VesselStatus;
-  aliases?: string[];
+  aliases: string[];
   /** The heater that warms it, when one does. */
   heated: HeatedBy | null;
   plant_count: number;
@@ -135,7 +135,7 @@ export type BatchView = {
   /** Linked to its packet after sowing (a batch from before packets); only such a link can be undone. */
   packet_linked_later: boolean;
   packet: { id: string; name: string } | null;
-  aliases?: string[];
+  aliases: string[];
   /** The heater that warms its vessel, when one does. */
   heated: HeatedBy | null;
 };

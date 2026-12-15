@@ -1,6 +1,7 @@
 import type { Location, LocationInput } from "@rhizel/shared";
 import { and, count, eq, ne, sql } from "drizzle-orm";
 import { changes, record } from "../activity/record.js";
+import { aliasPatch, assertAliases } from "../aliases.js";
 import type { Db, Executor } from "../db/client.js";
 import { equipment, location, rack, system, vessel } from "../db/schema.js";
 import { ConflictError, NotFoundError } from "../errors.js";
@@ -11,6 +12,7 @@ const roomRef = (r: { id: string; name: string }) => ({ type: "location", id: r.
 export const locationView = (r: typeof location.$inferSelect): Location => ({
   id: r.id,
   name: r.name,
+  aliases: r.aliases,
   sort: r.sort,
   notes: r.notes,
   created_at: r.createdAt.toISOString(),
@@ -32,7 +34,12 @@ export async function createLocation(db: Db, input: LocationInput): Promise<Loca
   return db.transaction(async (tx) => {
     const [row] = await tx
       .insert(location)
-      .values({ name: input.name, sort: input.sort ?? 0, notes: input.notes ?? null })
+      .values({
+        name: input.name,
+        aliases: assertAliases(input.name, input.aliases),
+        sort: input.sort ?? 0,
+        notes: input.notes ?? null,
+      })
       .returning();
     await record(tx, { action: "location.create", target: roomRef(row!), placeId: row!.id });
     return locationView(row!);
@@ -60,8 +67,12 @@ export async function patchLocation(db: Db, id: string, input: Partial<LocationI
     if (!old) throw new NotFoundError("No such room");
     // Drizzle refuses an empty SET, so an empty body is a plain read.
     if (Object.keys(input).length === 0) return locationView(old);
-    const [row] = await tx.update(location).set(input).where(eq(location.id, old.id)).returning();
-    const diff = changes(old, row!, ["name", "sort", "notes"]);
+    const [row] = await tx
+      .update(location)
+      .set({ ...input, aliases: aliasPatch(old.aliases, input.aliases, input.name ?? old.name) })
+      .where(eq(location.id, old.id))
+      .returning();
+    const diff = changes(old, row!, ["name", "sort", "notes", "aliases"]);
     if (diff)
       await record(tx, { action: "location.update", target: roomRef(row!), placeId: row!.id, data: { changes: diff } });
     return locationView(row!);

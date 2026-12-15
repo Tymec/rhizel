@@ -204,7 +204,7 @@ export const SimCreateSchema = z.object({ kind: z.enum(SIM_KINDS) });
 export type NodeListItem = {
   id: string;
   name: string | null;
-  aliases?: string[];
+  aliases: string[];
   role: string;
   simulated: boolean;
   status: NodeStatus;

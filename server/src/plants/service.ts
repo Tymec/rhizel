@@ -21,6 +21,7 @@ import {
 import { and, asc, count, desc, eq, inArray, isNull, max, ne, type SQL, sql } from "drizzle-orm";
 import { inGroupWhen } from "../activity/context.js";
 import { changes, placeOf, record } from "../activity/record.js";
+import { aliasPatch, assertAliases } from "../aliases.js";
 import { ensureTemplateRules } from "../care/rules.js";
 import type { Db, Executor, Tx } from "../db/client.js";
 import {
@@ -210,6 +211,7 @@ export async function toPlantViews(tx: Executor, rows: PlantRow[]): Promise<Plan
     return {
       id: r.id,
       name: r.name,
+      aliases: r.aliases,
       species: { id: r.speciesId, common: sp?.names.common ?? r.speciesId, latin: sp?.names.latin ?? null },
       cultivar: r.cultivar,
       origin: r.origin as PlantView["origin"],
@@ -390,6 +392,7 @@ export async function createPlant(tx: Tx, input: PlantInput, ctx: CreateCtx): Pr
     .insert(plant)
     .values({
       name: input.name,
+      aliases: assertAliases(input.name, input.aliases),
       speciesId: input.species_id,
       cultivar: input.cultivar || null,
       origin: input.origin,
@@ -496,6 +499,7 @@ export async function patchPlant(db: Db, id: string, input: PlantPatch): Promise
     if (input.acquired_at && input.acquired_at !== row.acquiredAt) await moveAcquired(tx, row, input.acquired_at);
     const after = {
       name: input.name ?? row.name,
+      aliases: aliasPatch(row.aliases, input.aliases, input.name ?? row.name),
       cultivar: input.cultivar !== undefined ? input.cultivar || null : row.cultivar,
       speciesId,
       careOverrides: input.care_overrides ?? row.careOverrides,
@@ -506,6 +510,7 @@ export async function patchPlant(db: Db, id: string, input: PlantPatch): Promise
     await tx.update(plant).set(after).where(eq(plant.id, id));
     const fields = (p: typeof after) => ({
       name: p.name,
+      aliases: p.aliases,
       cultivar: p.cultivar,
       species_id: p.speciesId,
       care_overrides: p.careOverrides,
@@ -515,6 +520,7 @@ export async function patchPlant(db: Db, id: string, input: PlantPatch): Promise
     });
     const diff = changes(fields(row), fields(after), [
       "name",
+      "aliases",
       "cultivar",
       "species_id",
       "care_overrides",

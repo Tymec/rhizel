@@ -97,10 +97,10 @@ describe("gear schemas", () => {
     expect(DoneSchema.parse({ at: "2026-11-26T10:00:00Z", seen_at: "2026-11-26T10:00:00Z", uses }).uses).toEqual(uses);
   });
 
-  it("an equipment patch never fills in power, a create does", () => {
+  it("neither an equipment patch nor a create fills in power (the server defaults it by kind)", () => {
     expect("power" in EquipmentPatchSchema.parse({ name: "x" })).toBe(false);
     expect(EquipmentPatchSchema.parse({ power: "none" }).power).toBe("none");
-    expect(EquipmentInputSchema.parse({ location_id: ID, kind: "fan", name: "x" }).power).toBe("fixed");
+    expect(EquipmentInputSchema.parse({ location_id: ID, kind: "fan", name: "x" }).power).toBeUndefined();
   });
 
   it("a product patch fills in nothing", () => {

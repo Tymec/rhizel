@@ -20,6 +20,7 @@ import {
 } from "@rhizel/shared";
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { changes, record } from "../activity/record.js";
+import { aliasPatch, assertAliases } from "../aliases.js";
 import { ensureTemplateRules } from "../care/rules.js";
 import type { Db, Executor, Tx } from "../db/client.js";
 import { commissioning, location, rack, reservoir, site, system, systemLog } from "../db/schema.js";
@@ -143,6 +144,7 @@ export async function toViews(db: Executor, rows: SystemRow[]): Promise<SystemVi
     const test = tests.find((x) => x.systemId === row.id);
     return {
       id: row.id,
+      aliases: row.aliases,
       heated: heated.get(`system:${row.id}`) ?? null,
       location_id: row.locationId,
       rack_id: row.rackId,
@@ -186,6 +188,7 @@ export type CreateSystem = {
   layout: Layout;
   notes?: string;
   uses?: UseLine[];
+  aliases?: string[];
 };
 
 export async function createSystem(db: Db, input: CreateSystem): Promise<SystemView> {
@@ -211,6 +214,7 @@ export async function insertSystem(tx: Tx, input: CreateSystem, opts: { rules: b
       areaId: inArea?.id ?? null,
       type: input.type,
       name: input.name,
+      aliases: assertAliases(input.name, input.aliases),
       status: initialStatus(waterRisk(input.type, input.container)),
       container: input.container ?? null,
       layout: input.layout,
@@ -258,6 +262,7 @@ export type PatchSystem = {
   container?: Container;
   water_risk_override?: WaterRisk | null;
   is_test?: boolean;
+  aliases?: string[];
 };
 
 /** A simulated node bound to this system (or its reservoir) now. */
@@ -299,6 +304,7 @@ export async function patchSystem(db: Db, id: string, patch: PatchSystem): Promi
     const overrideChanged = override !== oldOverride;
 
     const name = patch.name ?? row.name;
+    const aliases = aliasPatch(row.aliases, patch.aliases, name);
     const notes = patch.notes !== undefined ? patch.notes : row.notes;
     const isTest = patch.is_test ?? row.isTest;
     if (row.isTest && !isTest && (await hasSimulatedNode(tx, id)))
@@ -306,7 +312,7 @@ export async function patchSystem(db: Db, id: string, patch: PatchSystem): Promi
     await tx
       .update(system)
       // Room and area in one statement: the composite key would refuse them one at a time.
-      .set({ name, notes, locationId, rackId, areaId, container, waterRiskOverride: override, isTest })
+      .set({ name, aliases, notes, locationId, rackId, areaId, container, waterRiskOverride: override, isTest })
       .where(eq(system.id, id));
     if (locationId !== row.locationId) await pruneServesOf(tx, "system", [id], locationId);
     if (areaId !== row.areaId) await reachChanged(tx, { systems: [id], areas: [row.areaId] });
@@ -336,6 +342,7 @@ export async function patchSystem(db: Db, id: string, patch: PatchSystem): Promi
     const diff = changes(
       {
         name: row.name,
+        aliases: row.aliases,
         notes: row.notes,
         location_id: row.locationId,
         rack_id: row.rackId,
@@ -347,6 +354,7 @@ export async function patchSystem(db: Db, id: string, patch: PatchSystem): Promi
       },
       {
         name,
+        aliases,
         notes,
         location_id: locationId,
         rack_id: rackId,
@@ -356,7 +364,18 @@ export async function patchSystem(db: Db, id: string, patch: PatchSystem): Promi
         status,
         is_test: isTest,
       },
-      ["name", "notes", "location_id", "rack_id", "area_id", "container", "water_risk_override", "status", "is_test"],
+      [
+        "name",
+        "aliases",
+        "notes",
+        "location_id",
+        "rack_id",
+        "area_id",
+        "container",
+        "water_risk_override",
+        "status",
+        "is_test",
+      ],
     );
     if (diff)
       await record(tx, {

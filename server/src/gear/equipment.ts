@@ -17,6 +17,7 @@ import {
 } from "@rhizel/shared";
 import { and, count, desc, eq, inArray, isNull, ne, or } from "drizzle-orm";
 import { changes, record } from "../activity/record.js";
+import { aliasPatch, assertAliases } from "../aliases.js";
 import { order, ruleView, scopeCareAll } from "../care/rules.js";
 import { defaultTimezone } from "../config.js";
 import { dropLinkedLine } from "../costs/purchases.js";
@@ -201,6 +202,7 @@ async function equipmentViews(tx: Executor, rows: EquipmentRow[]): Promise<Equip
     rack_name: r.rackId ? (rackName.get(r.rackId) ?? null) : null,
     kind: r.kind as EquipmentKind,
     name: r.name,
+    aliases: r.aliases,
     power: r.power as EquipmentPower,
     watts: r.watts,
     hours_per_day: r.hoursPerDay,
@@ -562,6 +564,7 @@ export async function createEquipment(db: Db, input: EquipmentInput, today: stri
         rackId: input.rack_id ?? null,
         kind: input.kind,
         name: input.name,
+        aliases: assertAliases(input.name, input.aliases),
         power,
         watts: power === "none" ? null : (input.watts ?? null),
         hoursPerDay: power === "none" ? null : (hours ?? input.hours_per_day ?? null),
@@ -655,6 +658,7 @@ export async function patchEquipment(db: Db, id: string, input: EquipmentPatch):
       rack_id: old.rackId,
       kind: old.kind,
       name: old.name,
+      aliases: old.aliases,
       power: old.power,
       watts: old.watts,
       hours_per_day: old.hoursPerDay,
@@ -671,6 +675,7 @@ export async function patchEquipment(db: Db, id: string, input: EquipmentPatch):
       rack_id: rackId,
       kind: input.kind ?? old.kind,
       name: input.name ?? old.name,
+      aliases: aliasPatch(old.aliases, input.aliases, input.name ?? old.name),
       power,
       watts: none ? null : input.watts !== undefined ? input.watts : old.watts,
       hours_per_day: none
@@ -695,6 +700,7 @@ export async function patchEquipment(db: Db, id: string, input: EquipmentPatch):
         rackId: after.rack_id,
         kind: after.kind,
         name: after.name,
+        aliases: after.aliases,
         power: after.power,
         watts: after.watts,
         hoursPerDay: after.hours_per_day,

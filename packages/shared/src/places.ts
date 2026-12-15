@@ -20,7 +20,7 @@ export type Location = {
   name: string;
   sort: number;
   notes: string | null;
-  aliases?: string[];
+  aliases: string[];
   created_at: string;
 };
 
@@ -46,7 +46,7 @@ export type Rack = {
   location_id: string;
   name: string;
   dims_cm: z.infer<typeof DimsCmSchema> | null;
-  aliases?: string[];
+  aliases: string[];
   created_at: string;
 };
 
@@ -114,7 +114,7 @@ export type SystemView = {
   layout: Layout;
   water_risk_override: WaterRisk | null;
   notes: string | null;
-  aliases?: string[];
+  aliases: string[];
   /** The heater that warms it, when one does. */
   heated: HeatedBy | null;
   retired_at: string | null;
@@ -175,7 +175,7 @@ export type AreaView = {
   location_id: string;
   name: string;
   kind: AreaKind;
-  aliases?: string[];
+  aliases: string[];
   sort: number;
   /** Systems that aren't retired. */
   systems: number;

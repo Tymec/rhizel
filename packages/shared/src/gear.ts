@@ -304,7 +304,7 @@ export type ProductView = {
   dose_per_l: number | null;
   dose_by_stage: Partial<Record<SpeciesStage, number>>;
   notes: string | null;
-  aliases?: string[];
+  aliases: string[];
   archived_at: string | null;
   created_at: string;
   /** null only for damaged data (a product with no container): no amount left is shown. */
@@ -365,7 +365,7 @@ export type EquipmentView = {
   reading_count: number;
   /** Heaters: the newest hand probe reading. */
   latest_probe: { value: number; time: string } | null;
-  aliases?: string[];
+  aliases: string[];
   /** Its upkeep: rules, the next due day and the last log; null when it has no rules and no log. */
   upkeep: EquipmentUpkeep | null;
   /** The newest photo's thumbnail. */

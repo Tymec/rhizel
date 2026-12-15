@@ -9,6 +9,7 @@ import {
 } from "@rhizel/shared";
 import { and, eq, isNull } from "drizzle-orm";
 import { record } from "../activity/record.js";
+import { aliasChanges, aliasPatch } from "../aliases.js";
 import type { Executor } from "../db/client.js";
 import { binding, entity, node, nodeConfig, rack, reservoir, system } from "../db/schema.js";
 import { ConflictError, HttpError, NotFoundError } from "../errors.js";
@@ -116,10 +117,13 @@ export async function updateNode(tx: Executor, rt: NodesRuntime, id: string, pat
   const tdsChanged = patch.tds_factor !== undefined && patch.tds_factor !== r.tdsFactor;
   const lightChanged =
     patch.light_config !== undefined && JSON.stringify(patch.light_config) !== JSON.stringify(r.lightConfig);
-  if (!rename && !rewake && !rackChanged && !chemChanged && !tdsChanged && !lightChanged) return;
+  const aliases = aliasPatch(r.aliases, patch.aliases, patch.name ?? r.name);
+  const aliasDiff = aliasChanges(r.aliases, aliases);
+  if (!rename && !rewake && !rackChanged && !chemChanged && !tdsChanged && !lightChanged && !aliasDiff) return;
 
   const set: Partial<typeof node.$inferInsert> = {};
   if (rename) set.name = patch.name;
+  if (aliasDiff) set.aliases = aliases;
   if (rackChanged) set.rackId = patch.rack_id;
   if (chemChanged) set.chemS = patch.chem_s;
   if (tdsChanged) set.tdsFactor = patch.tds_factor;
@@ -131,6 +135,7 @@ export async function updateNode(tx: Executor, rt: NodesRuntime, id: string, pat
     target: nodeRef({ id, name: rename ? patch.name! : r.name }),
     data: {
       ...(rename && { name: [r.name, patch.name] }),
+      ...(aliasDiff && { aliases: aliasDiff.aliases }),
       ...(rewake && { report_s: patch.report_s, was: wanted }),
       ...(rackChanged && { rack_id: patch.rack_id }),
       ...(chemChanged && { chem_s: patch.chem_s }),

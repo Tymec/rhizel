@@ -279,6 +279,7 @@ export const area = (over: Partial<AreaView> = {}): AreaView => ({
   id: AREA_ID,
   location_id: ROOM.id,
   name: "Grow shelf",
+  aliases: [],
   kind: "shelf",
   sort: 0,
   systems: 1,

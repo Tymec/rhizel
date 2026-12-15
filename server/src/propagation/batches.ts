@@ -17,6 +17,7 @@ import {
 import { and, asc, count, desc, eq, inArray, type SQL, sql } from "drizzle-orm";
 import { inGroup } from "../activity/context.js";
 import { changes, placeOf, record } from "../activity/record.js";
+import { aliasPatch, assertAliases } from "../aliases.js";
 import type { Db, Executor } from "../db/client.js";
 import {
   batchCount,
@@ -103,6 +104,7 @@ export async function toBatchViews(tx: Executor, rows: BatchRow[], tz = "UTC"): 
     const firstSprout = backfilled ? undefined : first;
     return {
       id: r.id,
+      aliases: r.aliases,
       heated: heated.get(`batch:${r.id}`) ?? null,
       vessel_id: r.vesselId,
       species_id: r.speciesId,
@@ -188,6 +190,7 @@ export async function createBatch(db: Db, input: SeedBatchInput, ctx: CreateCtx,
         pretreatment: input.pretreatment ?? {},
         packetId: packet.id,
         packetTaken: take.taken,
+        aliases: assertAliases(null, input.aliases),
       })
       .returning();
     const uses = await writeUses(tx, input.uses ?? [], {
@@ -225,6 +228,7 @@ export async function patchBatch(db: Db, id: string, input: SeedBatchPatch, tz =
       seed_source: input.seed_source !== undefined ? input.seed_source || null : old.seedSource,
       cultivar: input.cultivar !== undefined ? input.cultivar || null : old.cultivar,
       first_sprout_on: input.first_sprout_on !== undefined ? input.first_sprout_on : old.firstSproutOn,
+      aliases: aliasPatch(old.aliases, input.aliases),
     };
     if (after.sown_count < sprouted)
       throw invalid(`${sprouted} have already sprouted, so at least ${sprouted} were sown`);
@@ -242,6 +246,7 @@ export async function patchBatch(db: Db, id: string, input: SeedBatchPatch, tz =
         seedSource: after.seed_source,
         cultivar: after.cultivar,
         firstSproutOn: after.first_sprout_on,
+        aliases: after.aliases,
         doneAt: after.status === "done" ? (old.status === "done" ? old.doneAt : new Date()) : null,
         packetId: seeds.packetId,
         packetTaken: seeds.taken,
@@ -259,6 +264,7 @@ export async function patchBatch(db: Db, id: string, input: SeedBatchPatch, tz =
       seed_source: old.seedSource,
       cultivar: old.cultivar,
       first_sprout_on: old.firstSproutOn,
+      aliases: old.aliases,
     };
     const diff = changes(before, after, [
       "status",
@@ -267,6 +273,7 @@ export async function patchBatch(db: Db, id: string, input: SeedBatchPatch, tz =
       "seed_source",
       "cultivar",
       "first_sprout_on",
+      "aliases",
     ]);
     const linkDiff = old.packetId !== seeds.packetId ? { packet_id: [old.packetId, seeds.packetId] } : {};
     const allDiff = diff || Object.keys(linkDiff).length ? { ...diff, ...linkDiff } : null;
