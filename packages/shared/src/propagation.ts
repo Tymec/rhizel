@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { UsesSchema } from "./gear.js";
+import { aliasesField } from "./aliases.js";
+import { type HeatedBy, UsesSchema } from "./gear.js";
 import { DateSchema, PlacementTargetSchema, TimeSchema } from "./plants.js";
 
 export const VESSEL_KINDS = ["cube_tray", "jar", "glass", "vase", "pot", "other"] as const;
@@ -20,6 +21,7 @@ export const VesselInputSchema = z.object({
   medium: z.enum(VESSEL_MEDIA),
   /** An area of the same room, or none. On a patch, a new room without one clears it. */
   area_id: z.uuid().nullable().optional(),
+  ...aliasesField,
 });
 export type VesselInput = z.infer<typeof VesselInputSchema>;
 export const VesselPatchSchema = VesselInputSchema.partial().extend({ status: z.enum(VESSEL_STATUSES).optional() });
@@ -44,6 +46,7 @@ export const SeedBatchInputSchema = z.object({
   sown_count: z.number().int().min(1).max(1000),
   pretreatment: PretreatmentSchema.optional(),
   uses: UsesSchema.optional(),
+  ...aliasesField,
 });
 export type SeedBatchInput = z.infer<typeof SeedBatchInputSchema>;
 /** Status, or corrections to what was entered at sowing. */
@@ -57,6 +60,7 @@ export const SeedBatchPatchSchema = z.object({
   first_sprout_on: DateSchema.nullable().optional(),
   /** Link a batch sown before packets (takes no seeds), or null to unlink it. */
   packet_id: z.uuid().nullable().optional(),
+  ...aliasesField,
 });
 export type SeedBatchPatch = z.infer<typeof SeedBatchPatchSchema>;
 export const SeedBatchQuerySchema = z.object({
@@ -97,6 +101,9 @@ export type VesselView = {
   kind: VesselKind;
   medium: VesselMedium;
   status: VesselStatus;
+  aliases?: string[];
+  /** The heater that warms it, when one does. */
+  heated?: HeatedBy | null;
   plant_count: number;
   /** Of plant_count, the display-only ones (left out of "N plants" counts). */
   display_count: number;
@@ -128,4 +135,7 @@ export type BatchView = {
   /** Linked to its packet after sowing (a batch from before packets); only such a link can be undone. */
   packet_linked_later: boolean;
   packet: { id: string; name: string } | null;
+  aliases?: string[];
+  /** The heater that warms its vessel, when one does. */
+  heated?: HeatedBy | null;
 };

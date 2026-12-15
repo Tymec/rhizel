@@ -113,7 +113,8 @@ export function useUsePrefill({
   const on = enabled && !!scope && (products.data?.length ?? 0) > 0;
   const uses = useUses(scope ?? { type: "system", id: "" }, on);
   const nutrient = !!kind && NUTRIENT_CARE_KINDS.includes(kind);
-  const careScope = scope && scope.type !== "batch" ? { type: scope.type, id: scope.id } : undefined;
+  const careScope =
+    scope && scope.type !== "batch" && scope.type !== "equipment" ? { type: scope.type, id: scope.id } : undefined;
   const dose = useDose(careScope ?? { type: "system", id: "" }, kind, on && nutrient && !!careScope);
   const recent = uses.data ?? [];
   const all = products.data ?? [];

@@ -7,6 +7,7 @@ import { scopeTarget } from "../care/logs.js";
 import { purchaseTarget } from "../costs/purchases.js";
 import type { Db, Executor, Tx } from "../db/client.js";
 import {
+  equipment,
   healthIssue,
   journalEntry,
   photo,
@@ -45,6 +46,7 @@ const OWNER_TABLES = {
   health_issue: healthIssue,
   packet: seedPacket,
   purchase: purchase,
+  equipment: equipment,
 } as const satisfies Record<PhotoOwnerType, unknown>;
 
 /**
@@ -76,7 +78,7 @@ export async function ownerTarget(tx: Executor, type: PhotoOwnerType, id: string
     return r ? plantTarget(tx, r.plantId) : { target: undefined, placeId: null };
   }
   if (type === "purchase") return { ...(await purchaseTarget(tx, id)), placeId: null };
-  if (type === "system" || type === "vessel") return scopeTarget(tx, { type, id });
+  if (type === "system" || type === "vessel" || type === "equipment") return scopeTarget(tx, { type, id });
   return { target: { type: "batch", id, label: "Seed batch" }, placeId: await placeOf(tx, { type: "batch", id }) };
 }
 

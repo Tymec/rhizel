@@ -4,7 +4,6 @@ import {
   CARE_KIND_WORDS,
   CARE_KINDS,
   type CareKind,
-  type CareScope,
   type CareState,
   type CareSummary,
   careState,
@@ -20,6 +19,7 @@ import {
   type ReadingMetric,
   type TaskView,
   todayIn,
+  type UpkeepScope,
 } from "@rhizel/shared";
 import { and, desc, eq, gt, inArray, ne, or, sql } from "drizzle-orm";
 import { currentActor, inGroup, READING_CHECK, withActor } from "../activity/context.js";
@@ -146,7 +146,7 @@ async function collectTasks(db: Executor, config: Config, { days, now = new Date
 
   const live = new Set(scopes.map(key));
   for (const r of rows) {
-    const s = { type: r.scopeType as CareScope, id: r.scopeId };
+    const s = { type: r.scopeType as UpkeepScope, id: r.scopeId };
     if (!live.has(key(s))) continue;
     const due = r.snoozedUntil && r.snoozedUntil > r.due ? r.snoozedUntil : r.due;
     if (due > until) continue;
@@ -306,13 +306,18 @@ export async function completeTask(
     await assertNotDoneSince(tx, config, found, id, input.seen_at);
     assertOpen(found);
     const src = found.rule ?? found.row;
-    const scope = { scope_type: src.scopeType as CareScope, scope_id: src.scopeId };
+    const scope = { scope_type: src.scopeType as UpkeepScope, scope_id: src.scopeId };
     let result: { maintenance_id?: string; reading_entry_id?: string };
     let done: { scope: ScopeRef; entry: { type: string; id: string }; data: Record<string, unknown> };
     if (src.kind === "reading") {
+      if (scope.scope_type === "equipment") throw new HttpError(400, "invalid_input", "Equipment has no readings");
       if (!input.reading) throw new HttpError(400, "invalid_input", "Give the reading's values");
       if (input.uses?.length) throw new HttpError(400, "invalid_input", PRODUCT_MESSAGES.noUsesOnReading);
-      const r = await addReading(tx, { ...scope, ...input.reading, at: input.at }, { quiet: true });
+      const r = await addReading(
+        tx,
+        { ...scope, scope_type: scope.scope_type, ...input.reading, at: input.at },
+        { quiet: true },
+      );
       result = { reading_entry_id: r.entry_id };
       done = { scope: r.scope, entry: { type: "reading", id: r.entry_id }, data: { ...input.reading } };
     } else {
@@ -382,7 +387,7 @@ export async function snoozeTask(
   const src = found.rule ?? found.row;
   await record(db, {
     action: "task.snooze",
-    ...(await scopeTarget(db, { type: src.scopeType as CareScope, id: src.scopeId })),
+    ...(await scopeTarget(db, { type: src.scopeType as UpkeepScope, id: src.scopeId })),
     entry: { type: "task", id },
     data: { kind: src.kind, ...reminderText(src), days, until },
   });
@@ -413,7 +418,7 @@ export async function skipTask(
   const src = found.rule ?? found.row;
   await record(db, {
     action: "task.skip",
-    ...(await scopeTarget(db, { type: src.scopeType as CareScope, id: src.scopeId })),
+    ...(await scopeTarget(db, { type: src.scopeType as UpkeepScope, id: src.scopeId })),
     entry: { type: "task", id },
     data: { kind: src.kind, ...reminderText(src) },
   });
@@ -421,6 +426,7 @@ export async function skipTask(
 
 /** After a reading is deleted (Undo), the adjust tasks follow the latest reading that is left. */
 export async function recheckReadings(db: Executor, config: Config, scope: ScopeRef): Promise<void> {
+  if (scope.type === "equipment") return;
   const latest = await latestReadings(db, scope.type, scope.id);
   const values = { ph: latest.ph?.value, ec: latest.ec?.value };
   const cleared = (["ph", "ec"] as const).filter((m) => values[m] === undefined);
@@ -456,7 +462,7 @@ export async function reopenTaskFor(db: Executor, maintenanceId: string): Promis
   if (row.state !== "open") {
     await record(db, {
       action: "task.reopen",
-      ...(await scopeTarget(db, { type: row.scopeType as CareScope, id: row.scopeId })),
+      ...(await scopeTarget(db, { type: row.scopeType as UpkeepScope, id: row.scopeId })),
       entry: { type: "task", id: row.id },
       data: { kind: row.kind, text: row.text, changes: { state: [row.state, "open"] } },
     });

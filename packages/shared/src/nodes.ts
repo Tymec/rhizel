@@ -9,6 +9,7 @@ import {
   type StatusLightColors,
 } from "@rhizel/protocol";
 import { z } from "zod";
+import { aliasesField } from "./aliases.js";
 import { HHMM } from "./notify.js";
 
 export { isRiskyEntity, LIGHT_STATES, type LightState, LightStateSchema, type StatusLightColors };
@@ -63,6 +64,7 @@ export const NodeUpdateSchema = z.object({
   chem_s: z.number().int().min(CHEM_MIN_S).max(CHEM_MAX_S).nullable().optional(),
   tds_factor: z.number().min(TDS_FACTOR_MIN).max(TDS_FACTOR_MAX).nullable().optional(),
   light_config: NodeLightConfigSchema.nullable().optional(),
+  ...aliasesField,
 });
 export type NodeUpdate = z.infer<typeof NodeUpdateSchema>;
 export const NodeAttachSchema = z.object({ system_id: z.uuid(), name: z.string().trim().min(1).max(60).optional() });
@@ -202,6 +204,7 @@ export const SimCreateSchema = z.object({ kind: z.enum(SIM_KINDS) });
 export type NodeListItem = {
   id: string;
   name: string | null;
+  aliases?: string[];
   role: string;
   simulated: boolean;
   status: NodeStatus;

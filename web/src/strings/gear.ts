@@ -28,6 +28,7 @@ const KINDS: Record<EquipmentKind, string> = {
   air_pump: "Air pump",
   fan: "Fan",
   heater: "Heater",
+  tool: "Tool",
   other: "Other",
 };
 const UNITS: Record<ProductUnit, string> = { ml: "ml", l: "L", g: "g", kg: "kg", pcs: "pcs" };
@@ -274,7 +275,7 @@ export const gear = {
       justNow: "just now",
       none: "None",
       others: "Everything else",
-      where: { system: "system", vessel: "vessel", plant: "plant", batch: "batch" },
+      where: { system: "system", vessel: "vessel", plant: "plant", batch: "batch", equipment: "tool" },
       usedLine: (items: { product_name: string; amount: number; unit: string }[]) =>
         items.map((i) => `${i.product_name} ${i.amount} ${i.unit}`).join(" · "),
     },

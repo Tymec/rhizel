@@ -2,7 +2,6 @@ import {
   CARE_KINDS,
   type CareKind,
   type CareModifierKind,
-  type CareScope,
   type CareStatus,
   type Container,
   careState,
@@ -20,6 +19,7 @@ import {
   type SystemType,
   templateRules,
   todayIn,
+  type UpkeepScope,
   type VesselKind,
   type WaterRisk,
   waterRisk,
@@ -530,7 +530,7 @@ export async function scopeCareAll(
 }
 
 /** The scopes whose care shows for a scope: a plant's own, then its system's or vessel's. */
-async function careScopes(tx: Executor, type: CareScope, id: string): Promise<ScopeRef[]> {
+async function careScopes(tx: Executor, type: UpkeepScope, id: string): Promise<ScopeRef[]> {
   await assertScope(tx, type, id);
   if (type !== "plant") return [{ type, id }];
   const home = await plantHome(tx, id);
@@ -540,7 +540,7 @@ async function careScopes(tx: Executor, type: CareScope, id: string): Promise<Sc
 export async function careStatus(
   db: Executor,
   config: Config,
-  type: CareScope,
+  type: UpkeepScope,
   id: string,
   now = new Date(),
 ): Promise<ScopeCareView[]> {
@@ -559,7 +559,7 @@ export async function careStatus(
 
 const ruleView = (r: RuleRow): RuleView => ({
   id: r.id,
-  scope_type: r.scopeType as CareScope,
+  scope_type: r.scopeType as UpkeepScope,
   scope_id: r.scopeId,
   kind: r.kind as CareKind,
   every_days: r.everyDays,
@@ -569,7 +569,7 @@ const ruleView = (r: RuleRow): RuleView => ({
   source: r.source as "template" | "user",
 });
 
-export async function listRules(db: Executor, type: CareScope, id: string): Promise<RuleView[]> {
+export async function listRules(db: Executor, type: UpkeepScope, id: string): Promise<RuleView[]> {
   const rows = await db
     .select()
     .from(careRule)
@@ -630,7 +630,7 @@ export async function patchRule(db: Executor, id: string, patch: RulePatch): Pro
   if (diff)
     await record(db, {
       action: "rule.update",
-      ...(await scopeTarget(db, { type: old.scopeType as CareScope, id: old.scopeId })),
+      ...(await scopeTarget(db, { type: old.scopeType as UpkeepScope, id: old.scopeId })),
       entry: { type: "rule", id },
       data: { kind: old.kind, changes: diff },
     });
@@ -644,7 +644,7 @@ export async function deleteRule(db: Executor, id: string): Promise<void> {
   await db.delete(careRule).where(eq(careRule.id, id));
   await record(db, {
     action: "rule.delete",
-    ...(await scopeTarget(db, { type: old.scopeType as CareScope, id: old.scopeId })),
+    ...(await scopeTarget(db, { type: old.scopeType as UpkeepScope, id: old.scopeId })),
     entry: { type: "rule", id },
     data: { kind: old.kind, every_days: old.everyDays, text: old.text },
   });

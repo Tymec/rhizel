@@ -8,6 +8,7 @@ import {
   READING_METRICS,
   RESERVOIR_KINDS,
   type ReadingInput,
+  type UpkeepScope,
   type UseView,
 } from "@rhizel/shared";
 import { and, desc, eq, inArray, isNull } from "drizzle-orm";
@@ -16,6 +17,7 @@ import { placeOf, record } from "../activity/record.js";
 import type { Executor } from "../db/client.js";
 import {
   careRule,
+  equipment,
   location,
   maintenance,
   manualReading,
@@ -34,7 +36,7 @@ export type ScopeRef = CareScopeRef;
 export type ScopeInfo = ScopeRef & { name: string; room: string; live: boolean };
 
 /** Name, room and liveness of a care scope; 404 when it doesn't exist. Logging on a non-live scope is allowed (history). */
-export async function assertScope(tx: Executor, type: CareScope, id: string): Promise<ScopeInfo> {
+export async function assertScope(tx: Executor, type: UpkeepScope, id: string): Promise<ScopeInfo> {
   if (type === "system") {
     const [row] = await tx
       .select({ name: system.name, status: system.status, room: location.name })
@@ -43,6 +45,15 @@ export async function assertScope(tx: Executor, type: CareScope, id: string): Pr
       .where(eq(system.id, id));
     if (!row) throw new NotFoundError("No such system");
     return { type, id, name: row.name, room: row.room, live: row.status !== "retired" };
+  }
+  if (type === "equipment") {
+    const [row] = await tx
+      .select({ name: equipment.name, status: equipment.status, room: location.name })
+      .from(equipment)
+      .innerJoin(location, eq(location.id, equipment.locationId))
+      .where(eq(equipment.id, id));
+    if (!row) throw new NotFoundError("No such equipment");
+    return { type, id, name: row.name, room: row.room, live: row.status === "active" };
   }
   if (type === "vessel") {
     const [row] = await tx
@@ -65,7 +76,7 @@ export async function scopeInfos(
   tx: Executor,
   scopes: ScopeRef[],
 ): Promise<{ info: Map<string, ScopeInfo>; homes: Map<string, ScopeRef> }> {
-  const ids = (t: CareScope) => scopes.filter((s) => s.type === t).map((s) => s.id);
+  const ids = (t: UpkeepScope) => scopes.filter((s) => s.type === t).map((s) => s.id);
   const plantIds = ids("plant");
   const homes = new Map<string, ScopeRef>();
   const plants = plantIds.length
@@ -85,7 +96,7 @@ export async function scopeInfos(
     if (p.systemId) homes.set(p.plantId, { type: "system", id: p.systemId });
     else if (p.vesselId) homes.set(p.plantId, { type: "vessel", id: p.vesselId });
   }
-  const homeIds = (t: CareScope) => [...homes.values()].filter((h) => h.type === t).map((h) => h.id);
+  const homeIds = (t: UpkeepScope) => [...homes.values()].filter((h) => h.type === t).map((h) => h.id);
   const sysIds = [...new Set([...ids("system"), ...homeIds("system")])];
   const vesIds = [...new Set([...ids("vessel"), ...homeIds("vessel")])];
   const systems = sysIds.length
@@ -139,7 +150,7 @@ const POT_KINDS: readonly CareKind[] = ["water", "rotate"];
  * plant has none of its own, so a watering logged on the plant (the API, an assistant) resets the pot's reminder
  * like the pot's tile in the app does. With several plants the pot is shared and nothing is guessed.
  */
-export async function resolveScope(tx: Executor, type: CareScope, id: string, kind: CareKind): Promise<ScopeRef> {
+export async function resolveScope(tx: Executor, type: UpkeepScope, id: string, kind: CareKind): Promise<ScopeRef> {
   await assertScope(tx, type, id);
   if (type !== "plant") return { type, id };
   const reservoir = RESERVOIR_KINDS.includes(kind);
@@ -262,7 +273,7 @@ export async function deleteMaintenance(tx: Executor, id: string): Promise<void>
   if (m.kind === "repot") await removeForMaintenance(tx, m.id);
   await record(tx, {
     action: "care.delete",
-    ...(await scopeTarget(tx, { type: m.scopeType as CareScope, id: m.scopeId })),
+    ...(await scopeTarget(tx, { type: m.scopeType as UpkeepScope, id: m.scopeId })),
     entry: { type: "maintenance", id: m.id },
     data: { kind: m.kind, at: m.time.toISOString() },
   });
@@ -270,7 +281,7 @@ export async function deleteMaintenance(tx: Executor, id: string): Promise<void>
 
 export async function listMaintenance(
   tx: Executor,
-  q: { scope_type: CareScope; scope_id: string; kind?: CareKind },
+  q: { scope_type: UpkeepScope; scope_id: string; kind?: CareKind },
 ): Promise<MaintenanceEntry[]> {
   const rows = await tx
     .select()
@@ -328,7 +339,7 @@ export async function addReading(
 export async function deleteReading(tx: Executor, entryId: string): Promise<ScopeRef> {
   const rows = await tx.delete(manualReading).where(eq(manualReading.entryId, entryId)).returning();
   if (!rows.length) throw new NotFoundError("No such reading");
-  const scope = { type: rows[0]!.scopeType as CareScope, id: rows[0]!.scopeId };
+  const scope = { type: rows[0]!.scopeType as UpkeepScope, id: rows[0]!.scopeId };
   const metrics = Object.fromEntries(rows.map((r) => [r.metric, r.value]));
   await record(tx, {
     action: "reading.delete",

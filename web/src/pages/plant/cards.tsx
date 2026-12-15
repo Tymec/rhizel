@@ -153,6 +153,7 @@ const MORE_EXTRAS: Record<Scope["type"], readonly CareKind[]> = {
   system: ["ph_adjust", "ec_adjust", "flush", "clean", "check"],
   vessel: ["change_water", "mist", "check"],
   plant: ["prune", "wipe_leaves", "treat", "repot"],
+  equipment: [],
 };
 
 /** A soil pot has no nutrient solution to correct. */

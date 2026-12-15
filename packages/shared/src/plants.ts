@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { aliasesField } from "./aliases.js";
+import type { HeatedBy } from "./gear.js";
 import { UsesSchema } from "./gear.js";
 import { type Profile, ProfileSchema, SPECIES_STAGES, type Species, type SpeciesStage } from "./species.js";
 
@@ -77,6 +79,7 @@ export const PlantInputSchema = z
     wish_id: z.uuid().optional(),
     /** Instead of a target: make a pot or jar for this plant (named after it) in a room. */
     new_home: NewHomeSchema.optional(),
+    ...aliasesField,
   })
   .refine((p) => !(p.new_home && p.target), { message: "Give a place or a new home, not both", path: ["new_home"] });
 export type PlantInput = z.infer<typeof PlantInputSchema>;
@@ -90,6 +93,7 @@ export const PlantPatchSchema = z.object({
   /** The plant it was divided from or cut from; null clears it. */
   parent_plant_id: z.uuid().nullable().optional(),
   tracking: z.enum(PLANT_TRACKING).optional(),
+  ...aliasesField,
 });
 export type PlantPatch = z.infer<typeof PlantPatchSchema>;
 
@@ -378,6 +382,9 @@ export type PlantView = {
   stage: { stage: SpeciesStage; since: string };
   placement: PlantPlacement | null;
   photo_thumb: string | null;
+  aliases?: string[];
+  /** The heater that warms it (its own pick, its pot or its system), when one does. */
+  heated?: HeatedBy | null;
   /** Unresolved health issues (plant rows show a badge). */
   open_issues: number;
   /** The plant it came from (a division or cutting), even when that plant has ended. */

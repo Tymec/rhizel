@@ -1,4 +1,4 @@
-import type { CareScope, TimelineEvent } from "@rhizel/shared";
+import type { TimelineEvent, UpkeepScope } from "@rhizel/shared";
 import { and, desc, eq, or, sql } from "drizzle-orm";
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import { withVia } from "../activity/query.js";
@@ -11,7 +11,7 @@ import { alertTimeline } from "../rules/alerts.js";
 import { assertScope } from "./logs.js";
 
 /** A scope, optionally limited to a time window (a plant's stay in a system or vessel); `name` is shown on events of shared scopes. */
-export type CareWindow = { type: CareScope; id: string; from?: Date; to?: Date | null; name?: string };
+export type CareWindow = { type: UpkeepScope; id: string; from?: Date; to?: Date | null; name?: string };
 
 const inWindow = (time: AnyPgColumn, w: CareWindow) =>
   and(

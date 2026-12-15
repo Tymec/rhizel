@@ -8,6 +8,18 @@ import { addDays, daysBetween } from "./time.js";
 /** Care scopes in v1. A system's reservoir is 1:1 with it, so reservoir care is scoped to the system. */
 export const CARE_SCOPES = ["system", "vessel", "plant"] as const;
 export type CareScope = (typeof CARE_SCOPES)[number];
+/** What upkeep (rules, tasks, logs) can be scoped to: the care scopes and a piece of equipment. Readings stay on CARE_SCOPES. */
+export const UPKEEP_SCOPES = [...CARE_SCOPES, "equipment"] as const;
+export type UpkeepScope = (typeof UPKEEP_SCOPES)[number];
+
+/** The only care kinds that make sense for a tool or other piece of equipment. */
+export const EQUIPMENT_CARE_KINDS: readonly CareKind[] = ["calibrate", "clean", "check", "custom"];
+/** The plain message for a kind equipment can't have, or null when it can. */
+export function equipmentKindError(kind: CareKind): string | null {
+  return EQUIPMENT_CARE_KINDS.includes(kind)
+    ? null
+    : "Equipment upkeep is cleaning, checking, calibrating or something of your own";
+}
 
 /** 04 §4a kinds, in the order tiles and task lists show them. */
 export const CARE_KINDS = [
@@ -67,7 +79,8 @@ export const READING_METRICS = ["ph", "ec", "water_c"] as const;
 export type ReadingMetric = (typeof READING_METRICS)[number];
 
 const at = z.iso.datetime({ offset: true }).optional();
-const scope = { scope_type: z.enum(CARE_SCOPES), scope_id: z.uuid() };
+const scope = { scope_type: z.enum(UPKEEP_SCOPES), scope_id: z.uuid() };
+const readingScope = { scope_type: z.enum(CARE_SCOPES), scope_id: z.uuid() };
 const ph = z.number().min(0).max(14);
 const ec = z.number().min(0).max(20);
 
@@ -81,6 +94,8 @@ export const CareDataSchema = z
     ph_after: ph,
     ec_before: ec,
     ec_after: ec,
+    /** A hand calibration: how far the probe's slope is from ideal, in percent. A note only. */
+    slope_pct: z.number().min(0).max(150),
   })
   .partial()
   .strict();
@@ -106,7 +121,7 @@ const someMetric = (r: { ph?: number; ec?: number; water_c?: number }) =>
   r.ph !== undefined || r.ec !== undefined || r.water_c !== undefined;
 
 export const ReadingInputSchema = z
-  .object({ ...scope, at, ...readingValues })
+  .object({ ...readingScope, at, ...readingValues })
   .refine(someMetric, { message: "Give at least one of pH, EC or water temperature" });
 export type ReadingInput = z.infer<typeof ReadingInputSchema>;
 
@@ -163,7 +178,7 @@ export type CareStatus = {
   /** A line about how to do it now ("Only when the top few cm are dry"). */
   hint: string | null;
 };
-export type CareScopeRef = { type: CareScope; id: string };
+export type CareScopeRef = { type: UpkeepScope; id: string };
 /** GET /api/care/status: a plant's own care, then its system's or vessel's. */
 export type ScopeCareView = { scope: CareScopeRef & { name: string }; kinds: CareStatus[] };
 /** GET /api/readings/latest: the newest value of each metric. */
@@ -189,7 +204,7 @@ export type MaintenanceEntry = {
 export type Logged = { id: string; time: string; scope: CareScopeRef };
 export type RuleView = {
   id: string;
-  scope_type: CareScope;
+  scope_type: UpkeepScope;
   scope_id: string;
   kind: CareKind;
   every_days: number | null;
@@ -211,7 +226,7 @@ export type TaskView = {
   id: string;
   kind: CareKind;
   text: string | null;
-  scope: { type: CareScope; id: string; name: string; room: string };
+  scope: { type: UpkeepScope; id: string; name: string; room: string };
   due: string;
   state: CareState;
   late_days: number;

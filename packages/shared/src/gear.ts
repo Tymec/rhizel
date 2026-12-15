@@ -1,8 +1,10 @@
 import { z } from "zod";
-import type { CareKind, CareScope } from "./care.js";
+import { aliasesField } from "./aliases.js";
+import type { CareKind, CareScope, MaintenanceEntry, RuleView } from "./care.js";
+import type { Photo } from "./photos.js";
 import { SPECIES_STAGES, type SpeciesStage } from "./species.js";
 
-export const EQUIPMENT_KINDS = ["light", "pump", "air_pump", "fan", "heater", "other"] as const;
+export const EQUIPMENT_KINDS = ["light", "pump", "air_pump", "fan", "heater", "tool", "other"] as const;
 export type EquipmentKind = (typeof EQUIPMENT_KINDS)[number];
 /** The app offers `fixed` and `none`; `metered` is reserved for smart plugs. */
 export const EQUIPMENT_POWER = ["fixed", "none", "metered"] as const;
@@ -31,7 +33,7 @@ export const PRODUCT_ROLES = [
 export type ProductRole = (typeof PRODUCT_ROLES)[number];
 export const PRODUCT_UNITS = ["ml", "l", "g", "kg", "pcs"] as const;
 export type ProductUnit = (typeof PRODUCT_UNITS)[number];
-export const USE_TARGETS = ["system", "vessel", "plant", "batch"] as const;
+export const USE_TARGETS = ["system", "vessel", "plant", "batch", "equipment"] as const;
 export type UseTarget = (typeof USE_TARGETS)[number];
 export const USE_CONTEXTS = ["care", "treatment", "setup", "sowing", "other"] as const;
 export type UseContext = (typeof USE_CONTEXTS)[number];
@@ -105,6 +107,7 @@ const ProductBase = z.object({
   dose_per_l: z.number().min(0).max(1000).nullable().optional(),
   dose_by_stage: doseByStage.optional(),
   notes: notes.optional(),
+  ...aliasesField,
 });
 const priceMinor = z.number().int().min(0).max(100_000_000);
 /**
@@ -193,6 +196,7 @@ const EquipmentBase = z.object({
     .array(z.object({ type: z.enum(SERVE_TARGETS), id: z.uuid() }))
     .max(100)
     .optional(),
+  ...aliasesField,
 });
 /** `power` defaults to fixed on create only; a patch that leaves it out must not reset it. */
 export const EquipmentInputSchema = EquipmentBase.extend({ power: z.enum(EQUIPMENT_POWER).default("fixed") });
@@ -298,6 +302,7 @@ export type ProductView = {
   dose_per_l: number | null;
   dose_by_stage: Partial<Record<SpeciesStage, number>>;
   notes: string | null;
+  aliases?: string[];
   archived_at: string | null;
   created_at: string;
   /** null only for damaged data (a product with no container): no amount left is shown. */
@@ -358,6 +363,33 @@ export type EquipmentView = {
   reading_count: number;
   /** Heaters: the newest hand probe reading. */
   latest_probe: { value: number; time: string } | null;
+  aliases?: string[];
+  /** Its upkeep: rules, the next due day and the last log; null when it has no rules and no log. */
+  upkeep?: EquipmentUpkeep | null;
+  /** The newest photo's thumbnail. */
+  photo_thumb?: string | null;
+};
+/** The heater that warms something now (for the Heated badge): its set point and the newest hand probe reading. */
+export type HeatedBy = {
+  equipment_id: string;
+  name: string;
+  setpoint_c: number | null;
+  probe_c: number | null;
+  probe_time: string | null;
+};
+export type EquipmentUpkeep = {
+  rules: RuleView[];
+  /** The earliest open task's due day; null when retired or nothing is scheduled. */
+  next_due: string | null;
+  last: { kind: CareKind; at: string } | null;
+};
+/** What deleting a piece of equipment takes with it. */
+export type EquipmentDeleteCounts = {
+  rules: number;
+  open_tasks: number;
+  logs: number;
+  readings: number;
+  photos: number;
 };
 /** The equipment page: the view, this month's electricity and its readings. */
 export type EquipmentDetail = EquipmentView & {
@@ -365,6 +397,9 @@ export type EquipmentDetail = EquipmentView & {
   month_cost_minor: number | null;
   month_kwh: number | null;
   readings: import("./env.js").EnvReadingView[];
+  recent_log?: (MaintenanceEntry & { photos: Photo[] })[];
+  photos?: Photo[];
+  delete_counts?: EquipmentDeleteCounts;
 };
 /** A thing a device reaches now. */
 export type ReachItem = { type: ServeTarget; id: string; name: string; beside: boolean };
