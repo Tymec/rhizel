@@ -7,7 +7,7 @@ import {
   type ServerNotification,
   type ServerRequest,
 } from "@modelcontextprotocol/sdk/types.js";
-import { AREA_MESSAGES, type CareScope, END_STATUSES, measuredText } from "@rhizel/shared";
+import { AREA_MESSAGES, type CareScope, END_STATUSES, type EquipmentDeleteCounts, measuredText } from "@rhizel/shared";
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import { inGroup } from "../../activity/context.js";
@@ -40,7 +40,7 @@ import {
 } from "../../db/schema.js";
 import { countEnvReadings, deleteEnvReading, describeEnvReading } from "../../env/readings.js";
 import { NotFoundError } from "../../errors.js";
-import { deleteEquipment, retireEquipment } from "../../gear/equipment.js";
+import { deleteCountsOf, deleteEquipment, retireEquipment } from "../../gear/equipment.js";
 import { deleteProduct, useViews } from "../../gear/products.js";
 import { areaMembers } from "../../gear/reach.js";
 import { deleteUse } from "../../gear/uses.js";
@@ -95,6 +95,22 @@ export async function confirmWithGrower(
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 /** " Its 3 readings go too." for a delete question; empty without readings. */
+/** " Its 1 reminder, 2 open tasks and 3 log entries go too." for what deleting equipment takes with it. */
+function equipmentGoes(n: EquipmentDeleteCounts): string {
+  const plural = (k: number, one: string, many: string) => `${k} ${k === 1 ? one : many}`;
+  const parts = [
+    n.rules > 0 && plural(n.rules, "reminder", "reminders"),
+    n.open_tasks > 0 && plural(n.open_tasks, "open task", "open tasks"),
+    n.logs > 0 && plural(n.logs, "log entry", "log entries"),
+    n.readings > 0 && plural(n.readings, "reading", "readings"),
+    n.photos > 0 && plural(n.photos, "photo", "photos"),
+  ].filter((p): p is string => !!p);
+  if (!parts.length) return "";
+  const list = parts.length === 1 ? parts[0]! : `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}`;
+  const single = parts.length === 1 && list.startsWith("1 ");
+  return ` Its ${list} ${single ? "goes" : "go"} too.`;
+}
+
 const readingsGo = (n: number) => (n === 0 ? "" : ` Its ${n} ${n === 1 ? "reading goes" : "readings go"} too.`);
 
 export function registerConfirmedTools(server: McpServer, { db, config }: McpDeps): void {
@@ -425,8 +441,8 @@ export function registerConfirmedTools(server: McpServer, { db, config }: McpDep
       async ({ equipment_id }: { equipment_id: string }) => {
         const [e] = await db.select({ name: equipment.name }).from(equipment).where(eq(equipment.id, equipment_id));
         if (!e) throw new NotFoundError("No such equipment");
-        const readings = readingsGo(await countEnvReadings(db, "equipment", equipment_id));
-        return `Delete the equipment “${e.name}”${await withPrice("equipment", equipment_id)}?${readings} This can't be undone.`;
+        const goes = equipmentGoes(await deleteCountsOf(db, equipment_id));
+        return `Delete the equipment “${e.name}”${await withPrice("equipment", equipment_id)}?${goes} This can't be undone.`;
       },
       ({ equipment_id }) => deleteEquipment(db, config.photoDir, equipment_id),
     ),

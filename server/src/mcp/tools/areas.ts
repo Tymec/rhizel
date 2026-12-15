@@ -1,5 +1,5 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import { AREA_KINDS, AreaInputSchema, AreaMoveSchema, AreaPatchSchema } from "@rhizel/shared";
+import { AREA_KINDS, AreaInputSchema, AreaMoveSchema, AreaPatchSchema, aliasesField } from "@rhizel/shared";
 import { z } from "zod";
 import { createArea, moveToArea, patchArea } from "../../places/areas.js";
 import type { McpDeps } from "../server.js";
@@ -16,7 +16,12 @@ export function registerAreaTools(server: McpServer, { db }: McpDeps): void {
       title: "Create area",
       description:
         "A named spot in a room (a shelf, a table, a windowsill, the floor) where systems and vessels stand. Plants follow their system or vessel. Equipment can then light or reach the whole area (add_equipment / update_equipment serves with type area).",
-      inputSchema: { location_id: z.uuid().describe("A room id"), name, kind: z.enum(AREA_KINDS).optional() },
+      inputSchema: {
+        location_id: z.uuid().describe("A room id"),
+        name,
+        kind: z.enum(AREA_KINDS).optional(),
+        ...aliasesField,
+      },
       annotations: WRITE,
     },
     (args) => run(() => createArea(db, AreaInputSchema.parse(args))),
@@ -27,7 +32,7 @@ export function registerAreaTools(server: McpServer, { db }: McpDeps): void {
     {
       title: "Update area",
       description: "Rename an area or change its kind. Moving an area to another room isn't possible.",
-      inputSchema: { area_id: z.uuid(), name: name.optional(), kind: z.enum(AREA_KINDS).optional() },
+      inputSchema: { area_id: z.uuid(), name: name.optional(), kind: z.enum(AREA_KINDS).optional(), ...aliasesField },
       annotations: WRITE,
     },
     ({ area_id, ...patch }) => run(() => patchArea(db, area_id, AreaPatchSchema.parse(patch))),

@@ -1,12 +1,13 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import {
+  aliasesField,
   CARE_KINDS,
-  CARE_SCOPES,
   LayoutSchema,
   RuleInputSchema,
   RulePatchSchema,
   SpeciesInputSchema,
   SystemPatchSchema,
+  UPKEEP_SCOPES,
 } from "@rhizel/shared";
 import { z } from "zod";
 import { careStatus, createRule, patchRule } from "../../care/rules.js";
@@ -30,7 +31,8 @@ const at = z
   .max(40)
   .optional()
   .describe("When: the grower's local time YYYY-MM-DDTHH:mm, or ISO 8601 with an offset. Default now.");
-const scope = { scope_type: z.enum(CARE_SCOPES), scope_id: z.uuid() };
+/** Care and history also cover equipment (a hand tool or a light); readings do not. */
+const scope = { scope_type: z.enum(UPKEEP_SCOPES), scope_id: z.uuid() };
 const dims = z.object({ w: z.number().positive(), d: z.number().positive(), h: z.number().positive() });
 
 /** Reminders, treatments, scores, room/rack/system/species edits, skipping tasks, and the reads they need. */
@@ -43,7 +45,7 @@ export function registerMoreTools(server: McpServer, { db, config }: McpDeps): v
     {
       title: "Get care",
       description:
-        "Care status of a plant (with its system's or vessel's), a system or a vessel: each kind's reminder (rule_id, every_days, on/off), when it was last done and when it is due.",
+        "Care status of a plant (with its system's or vessel's), a system, a vessel or a piece of equipment (scope_type equipment): each kind's reminder (rule_id, every_days, on/off), when it was last done and when it is due.",
       inputSchema: scope,
       annotations: READ,
     },
@@ -55,7 +57,7 @@ export function registerMoreTools(server: McpServer, { db, config }: McpDeps): v
     {
       title: "History",
       description:
-        'The timeline of a plant, system or vessel, newest first, with entry ids ("maintenance:<id>", "reading:<id>", "journal:<id>", "harvest:<id>", …). The part after the colon is the id the delete tools take.',
+        'The timeline of a plant, system, vessel or piece of equipment, newest first, with entry ids ("maintenance:<id>", "reading:<id>", "journal:<id>", "harvest:<id>", …). The part after the colon is the id the delete tools take.',
       inputSchema: { ...scope, limit: z.number().int().min(1).max(200).default(30) },
       annotations: READ,
     },
@@ -88,7 +90,7 @@ export function registerMoreTools(server: McpServer, { db, config }: McpDeps): v
     {
       title: "Add care reminder",
       description:
-        "A repeating reminder on a plant, system or vessel: a kind every N days (null: logged but never reminded). A custom kind needs text. Reservoir kinds go on the system. Use update_care_rule to change one that exists (get_care shows them).",
+        "A repeating reminder on a plant, system, vessel or piece of equipment: a kind every N days (null: logged but never reminded). A custom kind needs text. Reservoir kinds go on the system. Equipment (a hand tool such as a pH pen, or any device) only takes clean, check, calibrate or custom. Use update_care_rule to change one that exists (get_care shows them).",
       inputSchema: {
         ...scope,
         kind: z.enum(CARE_KINDS),
@@ -173,6 +175,7 @@ export function registerMoreTools(server: McpServer, { db, config }: McpDeps): v
         name: z.string().trim().min(1).max(80).optional(),
         notes: z.string().max(2000).nullable().optional(),
         sort: z.number().int().optional(),
+        ...aliasesField,
       },
       annotations: WRITE,
     },
@@ -184,7 +187,12 @@ export function registerMoreTools(server: McpServer, { db, config }: McpDeps): v
     {
       title: "Create rack",
       description: "A shelf or rack in a room; systems can stand on it (create_system / update_system rack_id).",
-      inputSchema: { location_id: z.uuid(), name: z.string().trim().min(1).max(80), dims_cm: dims.optional() },
+      inputSchema: {
+        location_id: z.uuid(),
+        name: z.string().trim().min(1).max(80),
+        dims_cm: dims.optional(),
+        ...aliasesField,
+      },
       annotations: WRITE,
     },
     (args) => run(() => createRack(db, args)),
@@ -200,6 +208,7 @@ export function registerMoreTools(server: McpServer, { db, config }: McpDeps): v
         name: z.string().trim().min(1).max(80).optional(),
         location_id: z.uuid().optional(),
         dims_cm: dims.nullable().optional(),
+        ...aliasesField,
       },
       annotations: WRITE,
     },
@@ -246,6 +255,7 @@ export function registerMoreTools(server: McpServer, { db, config }: McpDeps): v
         icon: z.string().optional(),
         seed_life_years: z.number().int().min(1).max(20).nullable().optional(),
         harvest: z.boolean().optional(),
+        ...aliasesField,
       },
       annotations: WRITE,
     },

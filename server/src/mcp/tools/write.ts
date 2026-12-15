@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import {
+  aliasesField,
   CARE_KINDS,
   CARE_SCOPES,
   CareDataSchema,
@@ -14,6 +15,7 @@ import {
   ReadingInputSchema,
   SPECIES_STAGES,
   SystemInputSchema,
+  UPKEEP_SCOPES,
 } from "@rhizel/shared";
 import { inArray } from "drizzle-orm";
 import { z } from "zod";
@@ -45,6 +47,13 @@ const scope = {
   scope_type: z.enum(CARE_SCOPES).describe("Care for a system's reservoir goes on the system"),
   scope_id: z.uuid(),
 };
+/** Care and reminders also go on equipment (cleaning, checking, calibrating); readings never do. */
+const upkeepScope = {
+  scope_type: z
+    .enum(UPKEEP_SCOPES)
+    .describe("Care for a system's reservoir goes on the system; equipment takes clean, check, calibrate or custom"),
+  scope_id: z.uuid(),
+};
 
 /** Each batch's vessel, in order: 404 for an unknown batch, 400 for one that's done. */
 async function batchVessels(tx: Executor, ids: string[]): Promise<string[]> {
@@ -69,9 +78,9 @@ export function registerWriteTools(server: McpServer, { db, config }: McpDeps): 
     {
       title: "Log care",
       description:
-        "Log care that was done: top-up, reservoir change, pH/EC adjust, clean, water, repot, … (not readings: use log_reading). Give one target (scope_type + scope_id), several of one type (scope_type + scope_ids, 2 to 50), or seed batches (batch_ids, 1 to 50, no scope_type: each is logged on its vessel). Several targets are all or nothing, one entry each; targets that come to the same place (two batches in one tray, two plants topping up one tote) get one entry. uses only with a single target. Reservoir kinds logged on a plant go to its system, and so do water and rotate when the plant is alone in its pot. A repot starts the plant's settling-in period (back-dated with `at`).",
+        "Log care that was done: top-up, reservoir change, pH/EC adjust, clean, water, repot, … (not readings: use log_reading). On equipment (a tool or device, scope_type equipment) only clean, check, calibrate or custom; a hand calibration may carry slope_pct in data and never changes a node. Give one target (scope_type + scope_id), several of one type (scope_type + scope_ids, 2 to 50), or seed batches (batch_ids, 1 to 50, no scope_type: each is logged on its vessel). Several targets are all or nothing, one entry each; targets that come to the same place (two batches in one tray, two plants topping up one tote) get one entry. uses only with a single target. Reservoir kinds logged on a plant go to its system, and so do water and rotate when the plant is alone in its pot. A repot starts the plant's settling-in period (back-dated with `at`).",
       inputSchema: {
-        scope_type: scope.scope_type.optional(),
+        scope_type: upkeepScope.scope_type.optional(),
         scope_id: z.uuid().optional(),
         scope_ids: z.array(z.uuid()).min(2).max(50).optional().describe("Several targets of scope_type"),
         batch_ids: z.array(z.uuid()).min(1).max(50).optional().describe("Seed batches: each logs on its vessel"),
@@ -194,9 +203,10 @@ export function registerWriteTools(server: McpServer, { db, config }: McpDeps): 
     "add_reminder",
     {
       title: "Add reminder",
-      description: "A one-off task for a day, e.g. “check the leak-test towels on Friday”. It shows in Today.",
+      description:
+        "A one-off task for a day on a plant, system, vessel or piece of equipment, e.g. “check the leak-test towels on Friday”. It shows in Today.",
       inputSchema: {
-        ...scope,
+        ...upkeepScope,
         due: z.iso.date().describe("YYYY-MM-DD"),
         text: z.string().trim().min(1).max(120),
         kind: z.enum(CARE_KINDS).default("custom"),
@@ -266,7 +276,7 @@ export function registerWriteTools(server: McpServer, { db, config }: McpDeps): 
     {
       title: "Create room",
       description: "A new room (names are unique, ignoring case).",
-      inputSchema: { name: z.string().trim().min(1).max(80), notes: z.string().max(2000).optional() },
+      inputSchema: { name: z.string().trim().min(1).max(80), notes: z.string().max(2000).optional(), ...aliasesField },
       annotations: WRITE,
     },
     (args) => run(() => createLocation(db, args)),

@@ -1,6 +1,7 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { LightStateSchema } from "@rhizel/protocol";
 import {
+  aliasesField,
   BindingInputSchema,
   CHEM_MAX_S,
   CHEM_MIN_S,
@@ -232,14 +233,15 @@ export function registerNodeTools(server: McpServer, { db, config, nodes }: McpD
         node_id: NodeIdSchema,
         name: z.string().trim().min(1).max(60).optional(),
         report_s: z.number().int().min(WAKE_MIN_S).max(WAKE_MAX_S).optional(),
+        ...aliasesField,
       },
       annotations: WRITE,
     },
-    ({ node_id, name, report_s }) =>
+    ({ node_id, name, report_s, aliases }) =>
       run(async () => {
         const rt = requireRuntime(nodes());
         const tz = await timezoneFor(db, config);
-        await db.transaction((tx) => updateNode(tx, rt, node_id, { name, report_s }, tz));
+        await db.transaction((tx) => updateNode(tx, rt, node_id, { name, report_s, aliases }, tz));
         return view(node_id);
       }),
   );
