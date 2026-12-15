@@ -198,8 +198,8 @@ const EquipmentBase = z.object({
     .optional(),
   ...aliasesField,
 });
-/** `power` defaults to fixed on create only; a patch that leaves it out must not reset it. */
-export const EquipmentInputSchema = EquipmentBase.extend({ power: z.enum(EQUIPMENT_POWER).default("fixed") });
+/** `power` is chosen on create by the server (none for a tool, else fixed); a patch that leaves it out keeps it. */
+export const EquipmentInputSchema = EquipmentBase.extend({ power: z.enum(EQUIPMENT_POWER).optional() });
 export type EquipmentInput = z.input<typeof EquipmentInputSchema>;
 /** A new `location_id` moves it: the rack clears unless one in the new room is given, serves outside it drop. */
 export const EquipmentPatchSchema = EquipmentBase.partial();
@@ -230,6 +230,8 @@ export const EQUIPMENT_MESSAGES = {
   servePlantUnplaced: "That plant isn't placed anywhere, so it has no room",
   levelNeedsWatts: (watts: number, level: number) =>
     `Is ${watts} W what it uses now, at ${level} %? Send watts as its full power too.`,
+  toolPower: "A tool draws no power: leave watts and hours out",
+  toolReach: "A tool doesn't reach plants, systems or rooms",
   levelWrongKind: "Only lights and fans have a level",
   scheduleWrongKind: "Only lights have on and off times",
   scheduleHalf: "Give both on and off times, or neither",

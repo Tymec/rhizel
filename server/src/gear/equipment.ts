@@ -440,6 +440,19 @@ async function saveBeside(tx: Executor, row: EquipmentRow, given: Reached[] | un
   return !same;
 }
 
+/**
+ * A tool (a pen, a meter) draws no power and reaches nothing: it only has upkeep, a photo and uses. A refusal is
+ * plain 400, never a silent clear.
+ */
+function assertTool(
+  power: EquipmentPower,
+  reach: { wholeRoom?: boolean; serves?: unknown[]; beside?: unknown[] },
+  input: EquipmentPatch,
+) {
+  if (power !== "none" || input.measured_watts != null) throw bad(EQUIPMENT_MESSAGES.toolPower);
+  if (reach.wholeRoom || reach.serves?.length || reach.beside?.length) throw bad(EQUIPMENT_MESSAGES.toolReach);
+}
+
 export async function createEquipment(db: Db, input: EquipmentInput, today: string): Promise<EquipmentView> {
   return db.transaction(async (tx) => {
     const [room] = await tx
@@ -453,7 +466,9 @@ export async function createEquipment(db: Db, input: EquipmentInput, today: stri
     const picked = input.whole_room ? [] : dedupe(input.serves ?? []);
     await assertServes(tx, picked, input.location_id);
     const serves = await dropRedundantPlants(tx, picked);
-    const power = input.power ?? "fixed";
+    const tool = input.kind === "tool";
+    const power = input.power ?? (tool ? "none" : "fixed");
+    if (tool) assertTool(power, { wholeRoom: input.whole_room, serves: input.serves, beside: input.beside }, input);
     const { state, hours } = resolveState(NO_STATE, null, input.kind, input, null);
     const [row] = await tx
       .insert(equipment)
@@ -543,7 +558,9 @@ export async function patchEquipment(db: Db, id: string, input: EquipmentPatch):
       next = next.filter((s) => rooms.get(serveKey(s)) === roomId);
     }
 
-    const power = input.power ?? old.power;
+    const power = (input.power ?? old.power) as EquipmentPower;
+    if (input.kind === "tool" || (input.kind === undefined && old.kind === "tool"))
+      assertTool(power, { wholeRoom, serves: next, beside: input.beside }, input);
     // Watts and hours sent while power is none are dropped, not refused: the edit form sends every field.
     const none = power === "none";
     const kind = input.kind ?? (old.kind as EquipmentKind);
