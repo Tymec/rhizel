@@ -1,7 +1,18 @@
 import type { Species } from "@rhizel/shared";
 import { and, inArray, isNull } from "drizzle-orm";
 import type { Executor } from "../db/client.js";
-import { location, placement, plant, seedBatch, type seedPacket, site, species, system, vessel } from "../db/schema.js";
+import {
+  equipment,
+  location,
+  placement,
+  plant,
+  seedBatch,
+  type seedPacket,
+  site,
+  species,
+  system,
+  vessel,
+} from "../db/schema.js";
 import { loadSpecies } from "../plants/service.js";
 
 /** What a purchase shows for a thing or target that has been deleted since. */
@@ -19,7 +30,7 @@ export async function packetTarget(tx: Executor, row: typeof seedPacket.$inferSe
 /** The room each target is in now (a plant by its open placement), in a fixed number of queries; null when none. */
 export async function targetRooms(tx: Executor, targets: { targetType: string; targetId: string }[]) {
   const ids = (type: string) => [...new Set(targets.filter((t) => t.targetType === type).map((t) => t.targetId))];
-  const [plantIds, batchIds] = [ids("plant"), ids("batch")];
+  const [plantIds, batchIds, gearIds] = [ids("plant"), ids("batch"), ids("equipment")];
   const [places, batches] = await Promise.all([
     plantIds.length
       ? tx
@@ -42,7 +53,7 @@ export async function targetRooms(tx: Executor, targets: { targetType: string; t
   const vesIds = [
     ...new Set([...ids("vessel"), ...batches.map((b) => b.vesselId), ...places.flatMap((p) => p.vesselId ?? [])]),
   ];
-  const [systems, vessels, rooms] = await Promise.all([
+  const [systems, vessels, rooms, gear] = await Promise.all([
     sysIds.length
       ? tx.select({ id: system.id, loc: system.locationId }).from(system).where(inArray(system.id, sysIds))
       : [],
@@ -50,6 +61,9 @@ export async function targetRooms(tx: Executor, targets: { targetType: string; t
       ? tx.select({ id: vessel.id, loc: vessel.locationId }).from(vessel).where(inArray(vessel.id, vesIds))
       : [],
     tx.select({ id: location.id, name: location.name }).from(location),
+    gearIds.length
+      ? tx.select({ id: equipment.id, loc: equipment.locationId }).from(equipment).where(inArray(equipment.id, gearIds))
+      : [],
   ]);
   const roomName = new Map(rooms.map((r) => [r.id, r.name]));
   const sysRoom = new Map(systems.map((x) => [x.id, x.loc]));
@@ -61,6 +75,7 @@ export async function targetRooms(tx: Executor, targets: { targetType: string; t
       p.vesselId ? vesRoom.get(p.vesselId) : p.siteId ? siteRoom.get(p.siteId) : undefined,
     ]),
   );
+  const gearRoom = new Map(gear.map((x) => [x.id, x.loc]));
   const batchRoom = new Map(batches.map((b) => [b.id, vesRoom.get(b.vesselId)]));
   return (type: string, id: string): string | null => {
     const loc =
@@ -72,7 +87,9 @@ export async function targetRooms(tx: Executor, targets: { targetType: string; t
             ? plantRoom.get(id)
             : type === "batch"
               ? batchRoom.get(id)
-              : undefined;
+              : type === "equipment"
+                ? gearRoom.get(id)
+                : undefined;
     return (loc && roomName.get(loc)) || null;
   };
 }
@@ -80,12 +97,13 @@ export async function targetRooms(tx: Executor, targets: { targetType: string; t
 /** Target names for use rows: one lookup per target type present. */
 export async function useTargetNames(tx: Executor, uses: { targetType: string; targetId: string }[]) {
   const names = new Map<string, string>();
-  const plain = (table: typeof system | typeof vessel | typeof plant) => (ids: string[]) =>
+  const plain = (table: typeof system | typeof vessel | typeof plant | typeof equipment) => (ids: string[]) =>
     tx.select({ id: table.id, name: table.name }).from(table).where(inArray(table.id, ids));
   const lookups: Record<string, (ids: string[]) => Promise<{ id: string; name: string }[]>> = {
     system: plain(system),
     vessel: plain(vessel),
     plant: plain(plant),
+    equipment: plain(equipment),
     batch: async (ids) => {
       const batches = await tx
         .select({ id: seedBatch.id, cultivar: seedBatch.cultivar, speciesId: seedBatch.speciesId })
