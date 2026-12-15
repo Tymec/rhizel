@@ -16,6 +16,8 @@ const reachLine = (e: EquipmentDetail) =>
 
 /** What it is set to now, what it draws and (on the phone) what it reaches. */
 export function NowCard({ e, withReach }: { e: EquipmentDetail; withReach: boolean }) {
+  // A tool draws nothing and reaches nothing: its page leads with Upkeep.
+  if (e.kind === "tool") return null;
   const measuredAt = e.measured_level !== null ? levelWord(e.measured_level, e.level_max) : null;
   return (
     <section className="stack-tight" aria-label={P.now}>

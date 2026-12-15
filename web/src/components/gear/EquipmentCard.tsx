@@ -18,6 +18,7 @@ type Props = { locationId: string; roomName?: string };
 
 /** The watts it counts now ("≈ 40 W" when a level or a measure makes that differ from the typed ones), and the hours. */
 const powerText = (e: EquipmentView) => {
+  if (e.kind === "tool") return "";
   if (e.power !== "fixed") return S.noPower;
   const shown =
     e.used_watts !== null && e.used_watts !== e.watts
@@ -57,11 +58,15 @@ function Line({
   const state = stateText(e);
   const rack = e.rack_name ? S.onRack(e.rack_name) : null;
   if (month) {
-    const sub = [strings.gear.kinds[e.kind], powerText(e), ...state, reachText(e), rack].filter(Boolean).join(" · ");
+    const sub = [strings.gear.kinds[e.kind], powerText(e), ...state, e.kind === "tool" ? null : reachText(e), rack]
+      .filter(Boolean)
+      .join(" · ");
     return <Row to={to} title={e.name} sub={sub} side={M.thisMonthSuffix(month)} chevron dim={dim} />;
   }
-  const sub = [strings.gear.kinds[e.kind], ...state, reachText(e), rack].filter(Boolean).join(" · ");
-  return <Row to={to} title={e.name} sub={sub} side={powerText(e)} chevron dim={dim} />;
+  const sub = [strings.gear.kinds[e.kind], ...state, e.kind === "tool" ? null : reachText(e), rack]
+    .filter(Boolean)
+    .join(" · ");
+  return <Row to={to} title={e.name} sub={sub} side={powerText(e) || undefined} chevron dim={dim} />;
 }
 
 /** Equipment on a room: everything in it, with a total. */
@@ -95,7 +100,7 @@ function Gear(props: Props & { framed: boolean }) {
   if (!list.data) return null;
   const active = list.data.filter((e) => e.status === "active");
   const stopped = list.data.filter((e) => e.status === "retired");
-  const powered = active.filter((e) => e.power === "fixed");
+  const powered = active.filter((e) => e.power === "fixed" && e.kind !== "tool");
   // What the estimate uses now (a dimmed or measured lamp counts its used watts), rounded for the total.
   const watts = Math.round(powered.reduce((sum, e) => sum + (e.used_watts ?? e.watts ?? 0), 0));
   const sheet = (

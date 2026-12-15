@@ -17,6 +17,7 @@ import {
   ROOM,
   SYS_ID,
   system,
+  tool,
   VESSEL_ID,
   vessel,
 } from "./fixtures";
@@ -251,6 +252,94 @@ describe("Equipment on the room page", () => {
     await user.selectOptions(within(sheet).getByLabelText(S.kind), "fan");
     expect(more).toHaveTextContent(S.moreSummary);
     expect(more).not.toHaveTextContent(S.moreSummaryLight);
+  });
+
+  it("Equipment sheet offers Tool as the seventh kind", async () => {
+    const user = userEvent.setup();
+    roomApi();
+    room();
+    await user.click(await screen.findByRole("button", { name: S.add }));
+    const options = within(within(screen.getByRole("dialog")).getByLabelText(S.kind)).getAllByRole("option");
+    expect(options).toHaveLength(7);
+    expect(options[5]).toHaveTextContent("Tool");
+  });
+
+  it("choosing Tool hides power, level and schedule and what it reaches", async () => {
+    const user = userEvent.setup();
+    roomApi();
+    room();
+    await user.click(await screen.findByRole("button", { name: S.add }));
+    const sheet = screen.getByRole("dialog");
+    expect(within(sheet).getByLabelText(S.wattsField)).toBeInTheDocument();
+    expect(within(sheet).getByText(S.reachField)).toBeInTheDocument();
+    await user.selectOptions(within(sheet).getByLabelText(S.kind), "tool");
+    for (const label of [S.wattsField, S.hoursField]) expect(within(sheet).queryByLabelText(label)).toBeNull();
+    expect(within(sheet).queryByText(S.reachField)).toBeNull();
+    expect(within(sheet).queryByRole("group", { name: S.reachPicked })).toBeNull();
+    expect(within(sheet).queryByText(S.powerFold)).toBeNull();
+    expect(within(sheet).queryByText(S.level.title)).toBeNull();
+    // The notes, price and date stay.
+    expect(within(sheet).getByLabelText(S.notes)).toBeInTheDocument();
+  });
+
+  it("saving a tool sends power none and no reach", async () => {
+    const user = userEvent.setup();
+    const calls = roomApi({ "POST /api/equipment": tool() });
+    room();
+    await user.click(await screen.findByRole("button", { name: S.add }));
+    const sheet = screen.getByRole("dialog");
+    await user.type(within(sheet).getByLabelText(S.name), "pH pen");
+    await user.selectOptions(within(sheet).getByLabelText(S.kind), "tool");
+    await user.click(within(sheet).getByRole("button", { name: S.addConfirm }));
+    await waitFor(() => expect(calls.some((c) => c.method === "POST")).toBe(true));
+    const body = calls.find((c) => c.method === "POST")!.body as Record<string, unknown>;
+    expect(body).toMatchObject({ name: "pH pen", kind: "tool", power: "none", serves: [] });
+    expect(body.whole_room).toBeUndefined();
+    expect(body).not.toHaveProperty("watts");
+    expect(body).not.toHaveProperty("hours_per_day");
+  });
+
+  it("switching a kind away from Tool brings the fields back as they were", async () => {
+    const user = userEvent.setup();
+    roomApi();
+    room();
+    await user.click(await screen.findByRole("button", { name: S.add }));
+    const sheet = screen.getByRole("dialog");
+    await user.selectOptions(within(sheet).getByLabelText(S.kind), "light");
+    await user.type(within(sheet).getByLabelText(S.wattsField), "45");
+    await user.click(picks(sheet).getByRole("checkbox", { name: "DWC tote A" }));
+    await user.selectOptions(within(sheet).getByLabelText(S.kind), "tool");
+    await user.selectOptions(within(sheet).getByLabelText(S.kind), "light");
+    expect(within(sheet).getByLabelText(S.wattsField)).toHaveValue("45");
+    expect(picks(sheet).getByRole("checkbox", { name: "DWC tote A" })).toBeChecked();
+  });
+
+  it("turning a light into a tool drops its power and reach in the same patch", async () => {
+    const user = userEvent.setup();
+    const calls = roomApi({ [`PATCH /api/equipment/${EQUIPMENT_ID}`]: tool() });
+    room();
+    const sheet = await editRow(user, /LED panel/);
+    await user.selectOptions(within(sheet).getByLabelText(S.kind), "tool");
+    await user.click(within(sheet).getByRole("button", { name: S.save }));
+    await waitFor(() => expect(calls.some((c) => c.method === "PATCH")).toBe(true));
+    expect(calls.find((c) => c.method === "PATCH")!.body).toMatchObject({
+      kind: "tool",
+      power: "none",
+      watts: null,
+      hours_per_day: null,
+      whole_room: false,
+      serves: [],
+    });
+  });
+
+  it("a tool's row shows its kind and no watts", async () => {
+    roomApi({ "GET /api/equipment": [tool()] });
+    room();
+    const row = await screen.findByRole("link", { name: /pH pen/ });
+    expect(row).toHaveTextContent("Tool");
+    expect(row).not.toHaveTextContent(S.noPower);
+    expect(row).not.toHaveTextContent(S.reachWords.nothing);
+    expect(row).not.toHaveTextContent(/\bW\b/);
   });
 
   it("opens More on its own when the equipment has notes", async () => {

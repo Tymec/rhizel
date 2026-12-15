@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it } from "vitest";
 import { Equipment } from "../src/pages/Equipment";
 import { strings } from "../src/strings";
-import { AREA_ID, EQUIPMENT_ID, envReading, equipment, ROOM, settingsFixture, VESSEL_ID } from "./fixtures";
+import { AREA_ID, EQUIPMENT_ID, envReading, equipment, ROOM, settingsFixture, tool, VESSEL_ID } from "./fixtures";
 import { setWide } from "./media";
 import { mockApi, renderAt } from "./render";
 
@@ -55,6 +55,14 @@ const page = (d: Record<string, unknown>, extra: Record<string, unknown> = {}) =
 };
 
 describe("Equipment page", () => {
+  it("a tool's page has no Now card", async () => {
+    page({ ...tool(), reaches, month_cost_minor: null, month_kwh: null, readings: [] });
+    expect(await screen.findByRole("heading", { name: "pH pen" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: P.now })).toBeNull();
+    expect(screen.queryByText(P.uses)).toBeNull();
+    expect(screen.queryByText(P.reaches)).toBeNull();
+  });
+
   it("a light: its level, schedule, what it uses and what it reaches", async () => {
     page(detail());
     expect(await screen.findByRole("heading", { name: "LED panel" })).toBeInTheDocument();
