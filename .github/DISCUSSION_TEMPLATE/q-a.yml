@@ -1,0 +1,38 @@
+title: "[Question] "
+labels: []
+body:
+  - type: markdown
+    attributes:
+      value: |
+        For something that is broken, open a [bug report](https://github.com/Tymec/rhizel/issues/new/choose) instead. Never paste passwords, keys or personal details.
+  - type: textarea
+    id: question
+    attributes:
+      label: Your question
+      description: What are you trying to do, and where are you stuck?
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Rhizel version
+      description: Shown in the app (Settings), for example 0.4.2.
+    validations:
+      required: true
+  - type: dropdown
+    id: deploy
+    attributes:
+      label: How you run Rhizel
+      options:
+        - Docker Compose
+        - Development setup
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: tried
+    attributes:
+      label: What you tried
+      description: Steps, settings or docs you already went through, and what happened.
+    validations:
+      required: false

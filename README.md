@@ -160,8 +160,9 @@ Run `pnpm lint`, `pnpm -r typecheck`, and `pnpm -r test` before committing (serv
 
 </details>
 
-## Contributing, security & license
+## Questions, contributing, security & license
 
+- Questions and ideas: [GitHub Discussions](https://github.com/Tymec/rhizel/discussions). Bugs go in [issues](https://github.com/Tymec/rhizel/issues/new/choose).
 - Contributing: [CONTRIBUTING.md](CONTRIBUTING.md) and the [Code of Conduct](CODE_OF_CONDUCT.md)
 - Security notes and reporting: [SECURITY.md](SECURITY.md)
 - License: [AGPL-3.0](LICENSE)

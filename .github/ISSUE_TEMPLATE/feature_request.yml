@@ -5,7 +5,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Rhizel is early and follows a [roadmap](https://github.com/Tymec/rhizel/blob/main/docs/spec/05-roadmap.md). Ideas are welcome, but not every one will fit. Please check the roadmap first.
+        Rhizel is early and follows a [roadmap](https://github.com/Tymec/rhizel/blob/main/docs/spec/05-roadmap.md). Ideas are welcome, but not every one will fit. Please check the roadmap first. If the idea is still rough, talk it through in [Discussions](https://github.com/Tymec/rhizel/discussions/categories/ideas).
   - type: textarea
     id: problem
     attributes:
