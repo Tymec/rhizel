@@ -1,0 +1,35 @@
+title: "[Hardware] "
+labels: []
+body:
+  - type: markdown
+    attributes:
+      value: |
+        For wiring, sensors, pumps and MQTT devices, including your own nodes. For something in the app that is broken, open a [bug report](https://github.com/Tymec/rhizel/issues/new/choose) instead. Never paste passwords, keys or personal details.
+  - type: textarea
+    id: question
+    attributes:
+      label: Your question
+      description: What are you building or connecting, and where are you stuck?
+    validations:
+      required: true
+  - type: textarea
+    id: setup
+    attributes:
+      label: Your hardware
+      description: Board, sensors, pumps or other parts, and how they are wired.
+    validations:
+      required: false
+  - type: input
+    id: version
+    attributes:
+      label: Rhizel version
+      description: Shown in the app (Settings), for example 0.4.2.
+    validations:
+      required: true
+  - type: textarea
+    id: tried
+    attributes:
+      label: What you tried
+      description: Steps, settings or docs you already went through, and what happened. Logs or MQTT messages help (remove secrets).
+    validations:
+      required: false
