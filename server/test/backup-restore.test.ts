@@ -7,6 +7,7 @@ import { USER, withActor } from "../src/activity/context.js";
 import { writeBackup } from "../src/backup/archive.js";
 import { BACKUP_TABLES, collectData } from "../src/backup/data.js";
 import { readBackup, restoreBackup } from "../src/backup/restore.js";
+import { createOneOffTask } from "../src/care/tasks.js";
 import { migrationJournal } from "../src/db/migrate.js";
 import { activity, alert, feedback, setting } from "../src/db/schema.js";
 import { addPhoto, readTarGz, seedSecrets, sink, writeTarGz } from "./backupHelpers.js";
@@ -180,6 +181,26 @@ async function seedEverything() {
   await post("/api/env-readings", { target_type: "equipment", target_id: heater.id, metric: "probe_c", value: 25.5 });
   await post("/api/env-readings", { target_type: "plant", target_id: mother.id, metric: "lux", value: 23000 });
   await a.ok("PATCH", `/api/equipment/${dimmed.id}`, { level: 30 });
+  // Upkeep (MZ slice 3): a hand tool with a rule, a log entry, a one-off reminder and a photo.
+  const pen = await a.tool(loc);
+  await a.ok(
+    "POST",
+    "/api/care/rules",
+    { scope_type: "equipment", scope_id: pen.id, kind: "clean", every_days: 30 },
+    201,
+  );
+  await post("/api/maintenance", { scope_type: "equipment", scope_id: pen.id, kind: "calibrate", note: "Two point" });
+  await withActor(USER, () =>
+    createOneOffTask(src.db, { scope_type: "equipment", scope_id: pen.id, kind: "check", due: "2026-12-30" }),
+  );
+  await addPhoto(src, pen.id, "pen", "equipment");
+  // Other names: one list on every table that has them.
+  await src.db.execute(sql`
+    DO $$ DECLARE r record; BEGIN
+      FOR r IN SELECT table_name FROM information_schema.columns
+        WHERE table_schema = 'public' AND column_name = 'aliases'
+      LOOP EXECUTE format('UPDATE %I SET aliases = ARRAY[''alpha'', ''beta'']', r.table_name); END LOOP;
+    END $$`);
   // Costs: a split line, a line linked to the product (and to a container), a receipt, prices, a harvest value, a done batch.
   const purchase = await post("/api/purchases", {
     bought_on: "2026-11-20",
@@ -262,6 +283,31 @@ describe("restore", () => {
   it("the seed fills every backed-up table", async () => {
     const data = await collectData(src.db);
     for (const name of Object.keys(BACKUP_TABLES)) expect([name, data[name]!.length > 0]).toEqual([name, true]);
+  });
+
+  it("the seed has a tool with a rule, a log, a task and a photo, and other names on twelve tables", async () => {
+    const data = await collectData(src.db);
+    const pen = data.equipment!.find((r) => r.name === "pH pen")!;
+    for (const [table, col] of [
+      ["care_rules", "scope_id"],
+      ["maintenance", "scope_id"],
+      ["tasks", "scope_id"],
+      ["photos", "owner_id"],
+    ] as const)
+      expect(
+        data[table]!.some((r) => r[col] === pen.id),
+        table,
+      ).toBe(true);
+    expect(data.photos!.find((r) => r.owner_id === pen.id)).toMatchObject({ owner_type: "equipment" });
+    const cols = (await src.db.execute(
+      sql`SELECT table_name FROM information_schema.columns WHERE table_schema = 'public' AND column_name = 'aliases'`,
+    )) as unknown as { table_name: string }[];
+    expect(cols).toHaveLength(12);
+    // Every one of the twelve is in the backup, with its list.
+    const backed = Object.entries(data).filter(([, rows]) => rows.some((r) => "aliases" in r));
+    expect(backed.length).toBe(12);
+    for (const [name, rows] of backed)
+      expect([name, rows.every((r) => r.aliases?.toString() === "alpha,beta")]).toEqual([name, true]);
   });
 
   it("refuses a file that isn't a backup, and a damaged one", async () => {
@@ -463,6 +509,14 @@ describe("restore", () => {
     )) as unknown as { harvest: unknown }[];
     expect(pepper?.harvest).toBe(false);
     expect(got.photos!.filter((r) => r.moved_from === "Pepper 1")).toHaveLength(1);
+    // The tool's upkeep and its photo, and the other names, came back.
+    const pen = got.equipment!.find((r) => r.name === "pH pen")!;
+    expect(got.care_rules!.filter((r) => r.scope_id === pen.id).map((r) => r.kind)).toEqual(["clean"]);
+    expect(got.maintenance!.filter((r) => r.scope_id === pen.id).map((r) => r.kind)).toEqual(["calibrate"]);
+    expect(got.tasks!.filter((r) => r.scope_id === pen.id).map((r) => r.kind)).toEqual(["check"]);
+    expect(got.photos!.filter((r) => r.owner_id === pen.id).map((r) => r.owner_type)).toEqual(["equipment"]);
+    expect(pen.aliases).toEqual(["alpha", "beta"]);
+    expect(got.species!.every((r) => r.aliases?.toString() === "alpha,beta")).toBe(true);
     expect(await photoFiles(dst.photoDir)).toEqual(await photoFiles(src.photoDir));
     for (const f of await photoFiles(src.photoDir))
       expect(await readFile(join(dst.photoDir, f))).toEqual(await readFile(join(src.photoDir, f)));
