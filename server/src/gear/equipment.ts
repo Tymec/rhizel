@@ -2,6 +2,7 @@ import {
   AREA_MESSAGES,
   EQUIPMENT_KINDS,
   EQUIPMENT_MESSAGES,
+  type EquipmentDeleteCounts,
   type EquipmentInput,
   type EquipmentKind,
   type EquipmentPatch,
@@ -11,25 +12,30 @@ import {
   type ScopeTarget,
   type ServeTarget,
 } from "@rhizel/shared";
-import { and, eq, inArray, isNull, ne } from "drizzle-orm";
+import { and, count, eq, inArray, isNull, ne, or } from "drizzle-orm";
 import { changes, record } from "../activity/record.js";
 import { dropLinkedLine } from "../costs/purchases.js";
 import type { Db, Executor } from "../db/client.js";
 import {
   area,
+  careRule,
   equipment,
   equipmentServes,
   location,
+  maintenance,
+  photo,
   placement,
   plant,
+  productUse,
   rack,
   site,
   system,
+  task,
   vessel,
 } from "../db/schema.js";
 import { countEnvReadingsMany, deleteEnvReadingsFor, latestEnvMany } from "../env/readings.js";
 import { HttpError, NotFoundError } from "../errors.js";
-import { removePhotoFiles } from "../photos/store.js";
+import { deleteOwnedPhotos, removePhotoFiles } from "../photos/store.js";
 import { type GearState, hhmm, usedWatts } from "./energy.js";
 import {
   affectsOf,
@@ -639,14 +645,53 @@ async function setRetired(db: Db, id: string, retired: boolean): Promise<Equipme
 export const retireEquipment = (db: Db, id: string) => setRetired(db, id, true);
 export const restoreEquipment = (db: Db, id: string) => setRetired(db, id, false);
 
+/** What deleting this equipment takes with it: one place for the app's confirm and the assistant's question. */
+export async function deleteCountsOf(db: Executor, id: string): Promise<EquipmentDeleteCounts> {
+  const scoped = { type: "equipment", id };
+  const [rules] = await db
+    .select({ n: count() })
+    .from(careRule)
+    .where(and(eq(careRule.scopeType, scoped.type), eq(careRule.scopeId, id)));
+  const [open] = await db
+    .select({ n: count() })
+    .from(task)
+    .where(
+      and(eq(task.scopeType, scoped.type), eq(task.scopeId, id), or(eq(task.state, "open"), eq(task.state, "snoozed"))),
+    );
+  const [logs] = await db
+    .select({ n: count() })
+    .from(maintenance)
+    .where(and(eq(maintenance.scopeType, scoped.type), eq(maintenance.scopeId, id)));
+  const readings = (await countEnvReadingsMany(db, "equipment", [id])).get(id) ?? 0;
+  const [photos] = await db
+    .select({ n: count() })
+    .from(photo)
+    .where(and(eq(photo.ownerType, "equipment"), eq(photo.ownerId, id)));
+  return {
+    rules: rules?.n ?? 0,
+    open_tasks: open?.n ?? 0,
+    logs: logs?.n ?? 0,
+    readings,
+    photos: photos?.n ?? 0,
+  };
+}
+
 export async function deleteEquipment(db: Db, photoDir: string, id: string): Promise<{ deleted: true }> {
   const files = await db.transaction(async (tx) => {
     const row = await lockEquipment(tx, id);
+    const own = and(eq(maintenance.scopeType, "equipment"), eq(maintenance.scopeId, id));
+    // No foreign key points at equipment, so everything it owns goes here, in this transaction. Uses on its care
+    // log go with the log (cascade); the ones recorded on their own are removed beside them.
+    await tx.delete(task).where(and(eq(task.scopeType, "equipment"), eq(task.scopeId, id)));
+    await tx.delete(careRule).where(and(eq(careRule.scopeType, "equipment"), eq(careRule.scopeId, id)));
+    await tx.delete(maintenance).where(own);
+    await tx.delete(productUse).where(and(eq(productUse.targetType, "equipment"), eq(productUse.targetId, id)));
+    const photoFiles = await deleteOwnedPhotos(tx, "equipment", [id]);
     const files = await dropLinkedLine(tx, { type: "equipment", id });
     await deleteEnvReadingsFor(tx, "equipment", [id]);
     await tx.delete(equipment).where(eq(equipment.id, id));
     await record(tx, { action: "equipment.delete", ...target(row), placeId: row.locationId });
-    return files;
+    return [...files, ...photoFiles];
   });
   await removePhotoFiles(photoDir, files);
   return { deleted: true };

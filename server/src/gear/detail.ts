@@ -4,7 +4,7 @@ import { costSummary } from "../costs/summary.js";
 import type { Db } from "../db/client.js";
 import { latestLuxFor, listEnvReadings } from "../env/readings.js";
 import { timezoneFor } from "../settings/service.js";
-import { getEquipment } from "./equipment.js";
+import { deleteCountsOf, getEquipment } from "./equipment.js";
 
 /** The equipment page: the view, this month's electricity (the Costs page's own figure) and its readings. */
 export async function equipmentDetail(db: Db, config: Config, id: string): Promise<EquipmentDetail> {
@@ -23,5 +23,11 @@ export async function equipmentDetail(db: Db, config: Config, id: string): Promi
     ].map((t) => ({ type: t.type, id: t.id }));
     readings = await latestLuxFor(db, reached);
   }
-  return { ...view, month_cost_minor: month?.minor ?? null, month_kwh: month?.kwh ?? null, readings };
+  return {
+    ...view,
+    month_cost_minor: month?.minor ?? null,
+    month_kwh: month?.kwh ?? null,
+    readings,
+    delete_counts: await deleteCountsOf(db, id),
+  };
 }
