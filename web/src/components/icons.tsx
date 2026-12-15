@@ -70,6 +70,7 @@ const UI = {
   clip: '<path d="M20 11.5l-7.8 7.8a5 5 0 0 1-7.1-7.1l8.5-8.5a3.3 3.3 0 0 1 4.7 4.7l-8.5 8.5a1.7 1.7 0 0 1-2.4-2.4l7.8-7.8"/>',
   sidebar: '<rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M9.5 4.5v15"/>',
   info: '<circle cx="12" cy="12" r="8.5"/><path d="M12 11.5v4.5"/><path d="M12 8h.01"/>',
+  flame: '<path d="M12 3c1 3 4 4.6 4 8.6a4 4 0 0 1-8 0c0-1.6.6-2.7 1.5-3.7.2 1.2.8 1.8 1.5 2C11.5 7.4 11 5 12 3z"/>',
   area_shelf: '<path d="M5 3v18M19 3v18M5 9h14M5 16h14"/>',
   area_table: '<path d="M3 8h18M6 8v12M18 8v12"/>',
   area_windowsill: '<rect x="6" y="3" width="12" height="13" rx="1.5"/><path d="M12 3v13M6 9.5h12M3 20h18"/>',
