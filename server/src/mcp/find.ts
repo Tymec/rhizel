@@ -50,6 +50,8 @@ export type FindMatch = {
   contents?: string;
   /** Set when it isn't in use any more: an ended plant, a retired system, vessel or equipment, a finished product. */
   status?: string;
+  /** Set when it was found by one of its aliases (and no real name matched as well): that alias. */
+  matched?: string;
 };
 
 /** Lower case without accents or extra spaces: " Jalapeño " → "jalapeno". */
@@ -91,7 +93,7 @@ function score(q: string, name: string): number {
   return 0;
 }
 
-type Candidate = FindMatch & { names: string[] };
+type Candidate = Omit<FindMatch, "matched"> & { names: string[]; aliases?: string[] };
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 /** "2026-12-02" → "2 Dec". */
@@ -147,22 +149,39 @@ async function vesselContents(db: Executor, vesselIds: string[]): Promise<Map<st
 
 async function candidates(db: Executor, kinds: Set<FindKind>): Promise<Candidate[]> {
   const out: Candidate[] = [];
-  const rooms = await db.select({ id: location.id, name: location.name }).from(location);
+  const rooms = await db.select({ id: location.id, name: location.name, aliases: location.aliases }).from(location);
   const roomName = new Map(rooms.map((r) => [r.id, r.name]));
-  const areas = await db.select({ id: area.id, name: area.name, locationId: area.locationId }).from(area);
+  const areas = await db
+    .select({ id: area.id, name: area.name, locationId: area.locationId, aliases: area.aliases })
+    .from(area);
   const areaName = new Map(areas.map((a) => [a.id, a.name]));
   /** "Top shelf · Bedroom", or just the room. */
   const spot = (roomId: string, areaId: string | null) =>
     [areaId ? areaName.get(areaId) : undefined, roomName.get(roomId)].filter(Boolean).join(" · ");
   if (kinds.has("room"))
-    for (const r of rooms) out.push({ id: r.id, kind: "room", name: r.name, where: "", names: [r.name] });
+    for (const r of rooms)
+      out.push({ id: r.id, kind: "room", name: r.name, where: "", names: [r.name], aliases: r.aliases });
   if (kinds.has("rack")) {
     for (const r of await db.select().from(rack))
-      out.push({ id: r.id, kind: "rack", name: r.name, where: roomName.get(r.locationId) ?? "", names: [r.name] });
+      out.push({
+        id: r.id,
+        kind: "rack",
+        name: r.name,
+        where: roomName.get(r.locationId) ?? "",
+        names: [r.name],
+        aliases: r.aliases,
+      });
   }
   if (kinds.has("area")) {
     for (const a of areas)
-      out.push({ id: a.id, kind: "area", name: a.name, where: roomName.get(a.locationId) ?? "", names: [a.name] });
+      out.push({
+        id: a.id,
+        kind: "area",
+        name: a.name,
+        where: roomName.get(a.locationId) ?? "",
+        names: [a.name],
+        aliases: a.aliases,
+      });
   }
   if (kinds.has("system")) {
     for (const s of await db.select().from(system))
@@ -172,6 +191,7 @@ async function candidates(db: Executor, kinds: Set<FindKind>): Promise<Candidate
         name: s.name,
         where: spot(s.locationId, s.areaId),
         names: [s.name],
+        aliases: s.aliases,
         ...(s.status === "retired" && { status: s.status }),
       });
   }
@@ -188,6 +208,7 @@ async function candidates(db: Executor, kinds: Set<FindKind>): Promise<Candidate
         name: n.name ?? n.id,
         where: systems.get(n.id)?.name ?? "not attached",
         names: [n.id, ...(n.name ? [n.name] : [])],
+        aliases: n.aliases,
       });
   }
   if (kinds.has("vessel")) {
@@ -198,11 +219,14 @@ async function candidates(db: Executor, kinds: Set<FindKind>): Promise<Candidate
         name: v.name,
         where: spot(v.locationId, v.areaId),
         names: [v.name],
+        aliases: v.aliases,
         ...(v.status !== "active" && { status: v.status }),
       });
   }
   if (kinds.has("plant")) {
-    const plants = await db.select({ id: plant.id, name: plant.name, status: plant.status }).from(plant);
+    const plants = await db
+      .select({ id: plant.id, name: plant.name, status: plant.status, aliases: plant.aliases })
+      .from(plant);
     const { info, homes } = await scopeInfos(
       db,
       plants.map((p) => ({ type: "plant" as const, id: p.id })),
@@ -219,13 +243,14 @@ async function candidates(db: Executor, kinds: Set<FindKind>): Promise<Candidate
         name: p.name,
         where: [homeName, homeArea ? areaName.get(homeArea) : undefined, room].filter(Boolean).join(" · "),
         names: [p.name],
+        aliases: p.aliases,
         ...(p.status !== "alive" && { status: p.status }),
       });
     }
   }
   const allSpecies =
     kinds.has("species") || kinds.has("packet")
-      ? await db.select({ id: species.id, data: species.data }).from(species)
+      ? await db.select({ id: species.id, data: species.data, aliases: species.aliases }).from(species)
       : [];
   if (kinds.has("packet")) {
     const common = new Map(allSpecies.map((s) => [s.id, (s.data as Species).names]));
@@ -237,6 +262,7 @@ async function candidates(db: Executor, kinds: Set<FindKind>): Promise<Candidate
         name: p.cultivar ?? names?.common ?? p.speciesId,
         where: names?.common ?? p.speciesId,
         names: [p.cultivar ?? "", names?.common ?? "", names?.latin ?? "", p.source ?? ""],
+        aliases: p.aliases,
         ...(p.usedUpAt || (p.countKind === "exact" && p.count === 0) ? { status: "used_up" } : {}),
       });
     }
@@ -249,6 +275,7 @@ async function candidates(db: Executor, kinds: Set<FindKind>): Promise<Candidate
         name: p.name,
         where: p.productRole.replace(/_/g, " "),
         names: [p.name],
+        aliases: p.aliases,
         ...(p.archivedAt && { status: "archived" }),
       });
   }
@@ -260,6 +287,7 @@ async function candidates(db: Executor, kinds: Set<FindKind>): Promise<Candidate
         name: e.name,
         where: roomName.get(e.locationId) ?? "",
         names: [e.name],
+        aliases: e.aliases,
         ...(e.status !== "active" && { status: e.status }),
       });
   }
@@ -293,6 +321,7 @@ async function candidates(db: Executor, kinds: Set<FindKind>): Promise<Candidate
         name: names.common,
         where: names.latin ?? "",
         names: [names.common, names.latin ?? "", s.id.replaceAll("-", " ")],
+        aliases: s.aliases,
       });
     }
   }
@@ -333,11 +362,27 @@ export async function findEntities(
   if (!q) return [];
   const limit = opts.limit ?? 10;
   const scored = (await candidates(db, new Set(opts.kinds?.length ? opts.kinds : DEFAULT_FIND_KINDS)))
-    .map((c) => ({ c, s: Math.max(...c.names.map((n) => score(q, n))) - (c.status ? 1 : 0) }))
+    .map((c) => {
+      const real = Math.max(...c.names.map((n) => score(q, n)));
+      let alias = 0;
+      let matched: string | undefined;
+      for (const a of c.aliases ?? []) {
+        const sc = score(q, a);
+        if (sc > alias) {
+          alias = sc;
+          matched = a;
+        }
+      }
+      // An alias only shows when it beats every real name.
+      const viaAlias = alias > real;
+      return { c, s: Math.max(real, alias) - (c.status ? 1 : 0), matched: viaAlias ? matched : undefined };
+    })
     .filter((x) => x.s > 0)
     .sort((a, b) => b.s - a.s || a.c.name.localeCompare(b.c.name));
   const cut = scored.length > limit ? scored[limit - 1]!.s : -1;
-  const found = scored.filter((x, i) => i < limit || x.s === cut).map(({ c: { names: _names, ...m } }) => m);
+  const found = scored
+    .filter((x, i) => i < limit || x.s === cut)
+    .map(({ c: { names: _names, aliases: _aliases, ...m }, matched }) => (matched ? { ...m, matched } : m));
   // Contents only for the vessels returned (it takes a few queries).
   const contents = await vesselContents(
     db,
