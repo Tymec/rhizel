@@ -367,9 +367,9 @@ export type EquipmentView = {
   latest_probe: { value: number; time: string } | null;
   aliases?: string[];
   /** Its upkeep: rules, the next due day and the last log; null when it has no rules and no log. */
-  upkeep?: EquipmentUpkeep | null;
+  upkeep: EquipmentUpkeep | null;
   /** The newest photo's thumbnail. */
-  photo_thumb?: string | null;
+  photo_thumb: string | null;
 };
 /** The heater that warms something now (for the Heated badge): its set point and the newest hand probe reading. */
 export type HeatedBy = {
@@ -399,8 +399,8 @@ export type EquipmentDetail = EquipmentView & {
   month_cost_minor: number | null;
   month_kwh: number | null;
   readings: import("./env.js").EnvReadingView[];
-  recent_log?: (MaintenanceEntry & { photos: Photo[] })[];
-  photos?: Photo[];
+  recent_log: (MaintenanceEntry & { photos: Photo[] })[];
+  photos: Photo[];
   delete_counts?: EquipmentDeleteCounts;
 };
 /** A thing a device reaches now. */

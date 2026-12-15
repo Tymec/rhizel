@@ -49,7 +49,7 @@ import { isActive, recoveriesOf } from "../plants/recovery.js";
 import { timezoneFor } from "../settings/service.js";
 import { assertEquipmentKind, assertScope, plantHome, type ScopeRef, scopeTarget } from "./logs.js";
 
-const order = (k: string) => CARE_KINDS.indexOf(k as CareKind);
+export const order = (k: string) => CARE_KINDS.indexOf(k as CareKind);
 
 /** Watering and feeding intervals from the first living plant in a soil pot (species stage profile + overrides). */
 async function soilDefaults(
@@ -560,7 +560,7 @@ export async function careStatus(
 
 // ------------------------------------------------------------------------------------------- rules
 
-const ruleView = (r: RuleRow): RuleView => ({
+export const ruleView = (r: RuleRow): RuleView => ({
   id: r.id,
   scope_type: r.scopeType as UpkeepScope,
   scope_id: r.scopeId,

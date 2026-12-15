@@ -179,7 +179,7 @@ describe("export", () => {
     expect(head!.split(",")).toContain("name");
     expect(row).toContain("Habanero");
     expect((await api("GET", "/api/export/areas.csv")).body.split("\n")[0]).toContain(
-      "id,location_id,name,kind,sort,created_at",
+      "id,location_id,name,kind,sort,aliases,created_at",
     );
     expect((await api("GET", "/api/export/light_beside.csv")).body.split("\n")[0]).toContain(
       "equipment_id,target_type,target_id",

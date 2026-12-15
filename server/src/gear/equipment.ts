@@ -1,5 +1,6 @@
 import {
   AREA_MESSAGES,
+  type CareKind,
   EQUIPMENT_KINDS,
   EQUIPMENT_MESSAGES,
   type EquipmentDeleteCounts,
@@ -8,12 +9,16 @@ import {
   type EquipmentPatch,
   type EquipmentPower,
   type EquipmentStatus,
+  type EquipmentUpkeep,
   type EquipmentView,
   type ScopeTarget,
   type ServeTarget,
+  todayIn,
 } from "@rhizel/shared";
-import { and, count, eq, inArray, isNull, ne, or } from "drizzle-orm";
+import { and, count, desc, eq, inArray, isNull, ne, or } from "drizzle-orm";
 import { changes, record } from "../activity/record.js";
+import { order, ruleView, scopeCareAll } from "../care/rules.js";
+import { defaultTimezone } from "../config.js";
 import { dropLinkedLine } from "../costs/purchases.js";
 import type { Db, Executor } from "../db/client.js";
 import {
@@ -36,6 +41,7 @@ import {
 import { countEnvReadingsMany, deleteEnvReadingsFor, latestEnvMany } from "../env/readings.js";
 import { HttpError, NotFoundError } from "../errors.js";
 import { deleteOwnedPhotos, removePhotoFiles } from "../photos/store.js";
+import { timezoneFor } from "../settings/service.js";
 import { type GearState, hhmm, usedWatts } from "./energy.js";
 import {
   affectsOf,
@@ -70,6 +76,68 @@ const stateOf = (r: EquipmentRow): GearState => ({
 const target = (row: { id: string; name: string }) => ({ target: { type: "equipment", id: row.id, label: row.name } });
 const bad = (message: string) => new HttpError(400, "invalid_input", message);
 
+/**
+ * Upkeep for equipment rows in a fixed number of queries: rules, the newest log per item, open tasks, and (only when
+ * some active item has a rule) the care engine's due days. Items with no rule and no log have none.
+ */
+async function upkeepOf(tx: Executor, rows: EquipmentRow[]): Promise<Map<string, EquipmentUpkeep>> {
+  const ids = rows.map((r) => r.id);
+  const rules = await tx
+    .select()
+    .from(careRule)
+    .where(and(eq(careRule.scopeType, "equipment"), inArray(careRule.scopeId, ids)));
+  const lasts = await tx
+    .selectDistinctOn([maintenance.scopeId], {
+      scopeId: maintenance.scopeId,
+      kind: maintenance.kind,
+      time: maintenance.time,
+    })
+    .from(maintenance)
+    .where(and(eq(maintenance.scopeType, "equipment"), inArray(maintenance.scopeId, ids)))
+    .orderBy(maintenance.scopeId, desc(maintenance.time));
+  const out = new Map<string, EquipmentUpkeep>();
+  const lastOf = new Map(lasts.map((l) => [l.scopeId, { kind: l.kind as CareKind, at: l.time.toISOString() }]));
+  const active = new Set(rows.filter((r) => r.status === "active").map((r) => r.id));
+  const due = new Map<string, string>();
+  const soonest = (id: string, day: string | null) => {
+    if (day && active.has(id) && (!due.get(id) || day < due.get(id)!)) due.set(id, day);
+  };
+  if (active.size > 0) {
+    const open = await tx
+      .select({ scopeId: task.scopeId, due: task.due, snoozedUntil: task.snoozedUntil })
+      .from(task)
+      .where(
+        and(
+          eq(task.scopeType, "equipment"),
+          inArray(task.scopeId, [...active]),
+          inArray(task.state, ["open", "snoozed"]),
+        ),
+      );
+    for (const o of open) soonest(o.scopeId, o.snoozedUntil && o.snoozedUntil > o.due ? o.snoozedUntil : o.due);
+    if (rules.some((r) => active.has(r.scopeId) && r.enabled && r.everyDays !== null)) {
+      const tz = await timezoneFor(tx, { timezone: defaultTimezone() });
+      const care = await scopeCareAll(
+        tx,
+        [...active].map((id) => ({ type: "equipment" as const, id })),
+        tz,
+        todayIn(tz),
+      );
+      for (const id of active) for (const k of care.get(`equipment:${id}`)?.kinds ?? []) soonest(id, k.due);
+    }
+  }
+  for (const id of ids) {
+    const mine = rules.filter((r) => r.scopeId === id);
+    const last = lastOf.get(id) ?? null;
+    if (mine.length === 0 && !last) continue;
+    out.set(id, {
+      rules: mine.sort((a, b) => order(a.kind) - order(b.kind)).map(ruleView),
+      next_due: due.get(id) ?? null,
+      last,
+    });
+  }
+  return out;
+}
+
 /** Views for equipment rows in a fixed number of queries (racks, serve rows, then names per target type). */
 async function equipmentViews(tx: Executor, rows: EquipmentRow[]): Promise<EquipmentView[]> {
   if (rows.length === 0) return [];
@@ -98,6 +166,21 @@ async function equipmentViews(tx: Executor, rows: EquipmentRow[]): Promise<Equip
     "equipment",
     rows.map((r) => r.id),
   );
+  const upkeep = await upkeepOf(tx, rows);
+  const thumbs = await tx
+    .selectDistinctOn([photo.ownerId], { ownerId: photo.ownerId, id: photo.id })
+    .from(photo)
+    .where(
+      and(
+        eq(photo.ownerType, "equipment"),
+        inArray(
+          photo.ownerId,
+          rows.map((r) => r.id),
+        ),
+      ),
+    )
+    .orderBy(photo.ownerId, desc(photo.takenAt));
+  const thumbOf = new Map(thumbs.map((p) => [p.ownerId, `/api/photos/${p.id}/thumb`]));
   const names = new Map<string, string>();
   const tables = { system, vessel, plant, area } as const;
   const [reach] = await Promise.all([
@@ -146,6 +229,8 @@ async function equipmentViews(tx: Executor, rows: EquipmentRow[]): Promise<Equip
     used_watts: usedWatts(r),
     latest_probe: probes.get(r.id) ?? null,
     reading_count: readingCounts.get(r.id) ?? 0,
+    upkeep: upkeep.get(r.id) ?? null,
+    photo_thumb: thumbOf.get(r.id) ?? null,
   }));
 }
 
