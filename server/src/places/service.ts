@@ -25,7 +25,7 @@ import type { Db, Executor, Tx } from "../db/client.js";
 import { commissioning, location, rack, reservoir, site, system, systemLog } from "../db/schema.js";
 import { ConflictError, invalid, NotFoundError } from "../errors.js";
 import { pruneServesOf } from "../gear/equipment.js";
-import { reachChanged } from "../gear/reach.js";
+import { heatedBy, reachChanged } from "../gear/reach.js";
 import { usesData, writeUses } from "../gear/uses.js";
 import { areaNames, areaWords, assertAreaIn, lockTargetArea } from "./areas.js";
 import { OCCUPANCY_MESSAGES, occupiedSites, systemPlantCount } from "./occupancy.js";
@@ -133,11 +133,17 @@ export async function toViews(db: Executor, rows: SystemRow[]): Promise<SystemVi
       .orderBy(commissioning.systemId, desc(commissioning.passedAt)),
   ]);
 
+  const heated = await heatedBy(
+    db,
+    rows.map((r) => ({ type: "system" as const, id: r.id })),
+  );
+
   return rows.map((row) => {
     const res = reservoirs.find((r) => r.systemId === row.id);
     const test = tests.find((x) => x.systemId === row.id);
     return {
       id: row.id,
+      heated: heated.get(`system:${row.id}`) ?? null,
       location_id: row.locationId,
       rack_id: row.rackId,
       area_id: row.areaId,

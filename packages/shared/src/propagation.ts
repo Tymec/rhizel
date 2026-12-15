@@ -103,7 +103,7 @@ export type VesselView = {
   status: VesselStatus;
   aliases?: string[];
   /** The heater that warms it, when one does. */
-  heated?: HeatedBy | null;
+  heated: HeatedBy | null;
   plant_count: number;
   /** Of plant_count, the display-only ones (left out of "N plants" counts). */
   display_count: number;
@@ -137,5 +137,5 @@ export type BatchView = {
   packet: { id: string; name: string } | null;
   aliases?: string[];
   /** The heater that warms its vessel, when one does. */
-  heated?: HeatedBy | null;
+  heated: HeatedBy | null;
 };

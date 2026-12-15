@@ -116,7 +116,7 @@ export type SystemView = {
   notes: string | null;
   aliases?: string[];
   /** The heater that warms it, when one does. */
-  heated?: HeatedBy | null;
+  heated: HeatedBy | null;
   retired_at: string | null;
   created_at: string;
   /** Takes simulated nodes (developer mode). */

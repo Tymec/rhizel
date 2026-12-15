@@ -45,6 +45,7 @@ import {
 } from "../db/schema.js";
 import { deleteEnvReadingsFor } from "../env/readings.js";
 import { ConflictError, invalid, NotFoundError } from "../errors.js";
+import { heatedBy } from "../gear/reach.js";
 import { retimeUses, usesData, writeUses } from "../gear/uses.js";
 import { deleteOwnedPhotos, removePhotoFiles } from "../photos/store.js";
 import { assertPlaceable } from "../places/occupancy.js";
@@ -82,6 +83,11 @@ export async function toBatchViews(tx: Executor, rows: BatchRow[], tz = "UTC"): 
     packets.map((p) => [p.id, p.cultivar ?? (p.data as { names: { common: string } }).names.common]),
   );
 
+  const heated = await heatedBy(
+    tx,
+    rows.map((r) => ({ type: "batch" as const, id: r.id })),
+  );
+
   return rows.map((r) => {
     const mine = counts.filter((c) => c.batchId === r.id);
     const graduated = gradById.get(r.id) ?? 0;
@@ -97,6 +103,7 @@ export async function toBatchViews(tx: Executor, rows: BatchRow[], tz = "UTC"): 
     const firstSprout = backfilled ? undefined : first;
     return {
       id: r.id,
+      heated: heated.get(`batch:${r.id}`) ?? null,
       vessel_id: r.vesselId,
       species_id: r.speciesId,
       cultivar: r.cultivar,
