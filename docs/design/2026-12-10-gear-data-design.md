@@ -1,6 +1,6 @@
 # Gear as data and light readings (MZ, slice 2)
 
-> **Status:** Built · 2026-12-10 · MZ slice 2 of 3 · server, MCP and screens built (migration `0029_gear_data`), unreleased.
+> **Status:** Built · 2026-12-10 · MZ slice 2 of 3 · server, MCP and screens built (migration `0029_gear_data`) (released in 0.6.0).
 
 Builds on slice 1 (`2026-12-10-areas-design.md`: areas, `whole_room`, area picks, `light_beside`, `/api/affects`,
 "What affects it"), Gear (`2026-11-26-gear-design.md`) and Costs (`2026-11-26-costs-design.md`). Slice 3 is
