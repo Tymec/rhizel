@@ -2,6 +2,7 @@
 
 import { about } from "./about";
 import { activity } from "./activity";
+import { aliases } from "./aliases";
 import { areas } from "./areas";
 import { assistants } from "./assistants";
 import { care } from "./care";
@@ -11,6 +12,7 @@ import { data } from "./data";
 import { feedback } from "./feedback";
 import { gallery } from "./gallery";
 import { gear } from "./gear";
+import { heated } from "./heated";
 import { kinds } from "./kinds";
 import { light } from "./light";
 import { nodes } from "./nodes";
@@ -48,6 +50,8 @@ export const strings = {
   ...sensors,
   ...safety,
   ...gallery,
+  ...heated,
+  ...aliases,
   welcome,
   more,
   extras,

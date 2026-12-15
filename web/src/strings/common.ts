@@ -114,6 +114,7 @@ export const common = {
     places: "Spaces",
     room: "Room",
     hint: "Type a plant, kind, room or system.",
+    alsoCalled: (alias: string) => `Also called ${alias}`,
     none: (q: string) => `Nothing matches “${q}”.`,
   },
   loading: "Loading…",

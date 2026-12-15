@@ -13,6 +13,7 @@ import { SETTINGS_DEFAULTS } from "@rhizel/shared";
 export const ROOM = {
   id: "11111111-1111-4111-8111-111111111111",
   name: "Spare room",
+  aliases: [] as string[],
   sort: 0,
   notes: null,
   created_at: "2026-01-01T00:00:00Z",
@@ -25,6 +26,9 @@ export const system = (over: Record<string, unknown> = {}) => ({
   rack_id: null,
   type: "dwc",
   name: "DWC tote A",
+  aliases: [],
+  heated: null,
+  is_test: false,
   status: "active",
   container: { shape: "rect", dims_mm: { l: 400, w: 300, h: 220 }, volume_l: 18 },
   layout: { type: "grid", rows: 2, cols: 3, pitch_mm: 125, pot_mm: 50, margin_mm: 20 },
@@ -48,6 +52,7 @@ export const system = (over: Record<string, unknown> = {}) => ({
 export const plant = (over: Record<string, unknown> = {}) => ({
   id: "33333333-3333-4333-8333-333333333333",
   name: "Habanero 1",
+  aliases: [],
   species: { id: "capsicum-chinense", common: "Habanero", latin: "Capsicum chinense" },
   cultivar: "Orange",
   origin: "seed",
@@ -82,6 +87,7 @@ export const plant = (over: Record<string, unknown> = {}) => ({
 export const species = [
   {
     id: "capsicum-chinense",
+    aliases: [],
     names: { common: "Habanero", latin: "Capsicum chinense" },
     kind: "hydro",
     stages: ["germinating", "seedling", "vegetative", "flowering", "fruiting"],
@@ -92,6 +98,7 @@ export const species = [
   },
   {
     id: "monstera-deliciosa",
+    aliases: [],
     names: { common: "Monstera", latin: "Monstera deliciosa" },
     kind: "both",
     stages: ["rooting", "vegetative"],
@@ -107,6 +114,8 @@ export const vessel = (over: Record<string, unknown> = {}) => ({
   id: VESSEL_ID,
   location_id: ROOM.id,
   name: "Cube tray",
+  aliases: [],
+  heated: null,
   kind: "cube_tray",
   medium: "rockwool",
   status: "active",
@@ -122,6 +131,8 @@ export const BATCH_ID = "88888888-8888-4888-8888-888888888888";
 export const batch = (over: Record<string, unknown> = {}) => ({
   id: BATCH_ID,
   vessel_id: VESSEL_ID,
+  aliases: [],
+  heated: null,
   species_id: "capsicum-chinense",
   cultivar: "Orange",
   seed_source: null,
@@ -150,6 +161,7 @@ export const batch = (over: Record<string, unknown> = {}) => ({
 export const PACKET_ID = "99999999-9999-4999-8999-999999999999";
 export const packet = (over: Record<string, unknown> = {}) => ({
   id: PACKET_ID,
+  aliases: [],
   species_id: "capsicum-chinense",
   cultivar: "Habanada",
   source: "Seed swap",
@@ -194,6 +206,7 @@ export const PRODUCT_ID = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 export const product = (over: Record<string, unknown> = {}) => ({
   id: PRODUCT_ID,
   name: "Part A",
+  aliases: [],
   product_role: "nutrient",
   unit: "l",
   dose_per_l: 4,
@@ -218,6 +231,7 @@ export const equipment = (over: Record<string, unknown> = {}) => {
     rack_name: null,
     kind: "light",
     name: "LED panel",
+    aliases: [],
     power: "fixed",
     watts: 45,
     hours_per_day: 16,
@@ -238,10 +252,62 @@ export const equipment = (over: Record<string, unknown> = {}) => {
     measured_level: null,
     latest_probe: null,
     reading_count: 0,
+    upkeep: null,
+    photo_thumb: null,
     ...over,
   };
   return { ...e, used_watts: "used_watts" in over ? over.used_watts : e.watts };
 };
+
+/** A tool (a pH pen, a scale): no power, no reach, nothing to run. */
+export const tool = (over: Record<string, unknown> = {}) =>
+  equipment({
+    kind: "tool",
+    name: "pH pen",
+    power: "none",
+    watts: null,
+    hours_per_day: null,
+    in_use_since: null,
+    ...over,
+  });
+
+/** What a vessel, system or batch carries when a heat mat warms it. */
+export const HEATED = {
+  equipment_id: "cccccccc-cccc-4ccc-8ccc-ccccccccccc2",
+  name: "Heat mat",
+  setpoint_c: 27,
+  probe_c: 25.5,
+  probe_time: "2026-12-12T08:00:00Z",
+};
+
+/** One reminder rule as `GET /api/care/rules` returns it (a tool's, by default). */
+export const rule = (over: Record<string, unknown> = {}) => ({
+  id: "rrrrrrrr-rrrr-4rrr-8rrr-rrrrrrrrrrr1",
+  scope_type: "equipment",
+  scope_id: EQUIPMENT_ID,
+  kind: "calibrate",
+  every_days: 14,
+  learn: false,
+  text: null,
+  enabled: true,
+  source: "user",
+  ...over,
+});
+
+/** One task as `GET /api/tasks` returns it (a tool's, by default). */
+export const task = (over: Record<string, unknown> = {}) => ({
+  id: "rule:rrrrrrrr-rrrr-4rrr-8rrr-rrrrrrrrrrr1",
+  kind: "calibrate",
+  text: null,
+  scope: { type: "equipment", id: EQUIPMENT_ID, name: "pH pen", room: ROOM.name },
+  due: "2026-12-15",
+  state: "soon",
+  late_days: 0,
+  hint: null,
+  litres: null,
+  source: "rule",
+  ...over,
+});
 
 /** GET /api/light for a plant: 23k lx, no range, no DLI, unless given. */
 export const lightView = (over: Partial<LightView> = {}): LightView => ({
