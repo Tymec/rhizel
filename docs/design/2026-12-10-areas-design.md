@@ -1,6 +1,6 @@
 # Areas in rooms, equipment scope and vessel contents (MZ, slice 1)
 
-> **Status:** Built · 2026-12-10 · MZ slice 1 of 3 · server, MCP and web built; the screens below are what shipped.
+> **Status:** Built · 2026-12-10 · MZ slice 1 of 3 · server, MCP and web built (released in 0.6.0); the screens below are what shipped.
 
 MZ ([roadmap](../spec/05-roadmap.md)) ships in three slices:
 
