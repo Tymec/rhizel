@@ -26,7 +26,7 @@ import { currentActor, inGroup, READING_CHECK, withActor } from "../activity/con
 import { record } from "../activity/record.js";
 import type { Config } from "../config.js";
 import { type Db, type Executor, isUuid, type Tx } from "../db/client.js";
-import { activity, careRule, maintenance, plant, reservoir, system, task, vessel } from "../db/schema.js";
+import { activity, careRule, equipment, maintenance, plant, reservoir, system, task, vessel } from "../db/schema.js";
 import { ConflictError, HttpError, NotFoundError } from "../errors.js";
 import { usesData } from "../gear/uses.js";
 import { checkPenMismatch } from "../nodes/calibration.js";
@@ -37,6 +37,7 @@ import { timezoneFor } from "../settings/service.js";
 import {
   addMaintenance,
   addReading,
+  assertEquipmentKind,
   assertScope,
   latestReadings,
   latestReadingsAll,
@@ -49,17 +50,19 @@ import { scopeCareAll } from "./rules.js";
 const order = (k: string) => CARE_KINDS.indexOf(k as CareKind);
 const RANK: Record<CareState, number> = { overdue: 0, soon: 1, ok: 2, none: 3 };
 
-/** Every scope that can have tasks: systems not retired, active vessels, living plants. */
+/** Every scope that can have tasks: systems not retired, active vessels and equipment, living plants. */
 async function liveScopes(db: Executor): Promise<ScopeRef[]> {
-  const [s, v, p] = await Promise.all([
+  const [s, v, p, e] = await Promise.all([
     db.select({ id: system.id }).from(system).where(ne(system.status, "retired")),
     db.select({ id: vessel.id }).from(vessel).where(eq(vessel.status, "active")),
     db.select({ id: plant.id }).from(plant).where(eq(plant.status, "alive")),
+    db.select({ id: equipment.id }).from(equipment).where(eq(equipment.status, "active")),
   ]);
   return [
     ...s.map((x) => ({ type: "system" as const, id: x.id })),
     ...v.map((x) => ({ type: "vessel" as const, id: x.id })),
     ...p.map((x) => ({ type: "plant" as const, id: x.id })),
+    ...e.map((x) => ({ type: "equipment" as const, id: x.id })),
   ];
 }
 
@@ -181,6 +184,7 @@ export async function createOneOffTask(
 ): Promise<{ id: string; kind: CareKind; text: string | null; due: string; scope: ScopeRef }> {
   const scope = { type: input.scope_type, id: input.scope_id };
   await assertScope(db, scope.type, scope.id);
+  assertEquipmentKind(scope.type, input.kind);
   const [row] = await db
     .insert(task)
     .values({

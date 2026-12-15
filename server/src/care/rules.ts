@@ -47,7 +47,7 @@ import {
 import { ConflictError, HttpError, NotFoundError } from "../errors.js";
 import { isActive, recoveriesOf } from "../plants/recovery.js";
 import { timezoneFor } from "../settings/service.js";
-import { assertScope, plantHome, type ScopeRef, scopeTarget } from "./logs.js";
+import { assertEquipmentKind, assertScope, plantHome, type ScopeRef, scopeTarget } from "./logs.js";
 
 const order = (k: string) => CARE_KINDS.indexOf(k as CareKind);
 
@@ -243,7 +243,7 @@ const dayOf = (tz: string, d: Date) => (d.getTime() % 86_400_000 === 0 ? d.toISO
 /** What a system or vessel's care needs to know about what grows in it; plants have none. */
 type Occupancy = { empty: boolean; since: string | null };
 const occupancyOf = (scope: ScopeRef, occupied: Map<string, Date>, tz: string): Occupancy | undefined => {
-  if (scope.type === "plant") return undefined;
+  if (scope.type === "plant" || scope.type === "equipment") return undefined;
   const since = occupied.get(scopeKey(scope.type, scope.id));
   return { empty: !since, since: since ? dayOf(tz, since) : null };
 };
@@ -489,7 +489,10 @@ async function scopeCare(
     .where(and(eq(careRule.scopeType, scope.type), eq(careRule.scopeId, scope.id)));
   const done = (await doneByScope(tx, tz, scope)).get(scopeKey(scope.type, scope.id)) ?? new Map();
   const mods = (await careModifiers(tx, tz, now)).get(scopeKey(scope.type, scope.id));
-  const home = scope.type === "plant" ? undefined : occupancyOf(scope, await occupancy(tx, scope), tz);
+  const home =
+    scope.type === "plant" || scope.type === "equipment"
+      ? undefined
+      : occupancyOf(scope, await occupancy(tx, scope), tz);
   const covered = scope.type === "system" ? (await sensorCoveredSystems(tx, scope)).has(scope.id) : false;
   return careOf(scope, rules, done, tz, today, mods, home, covered);
 }
@@ -579,6 +582,7 @@ export async function listRules(db: Executor, type: UpkeepScope, id: string): Pr
 
 export async function createRule(db: Executor, input: RuleInput): Promise<RuleView> {
   await assertScope(db, input.scope_type, input.scope_id);
+  assertEquipmentKind(input.scope_type, input.kind);
   if (input.kind === "custom" && !input.text)
     throw new HttpError(400, "invalid_input", "A custom reminder needs a text");
   // Reservoir care is logged on the plant's system (design §5.3), so a plant can't have its own reminder for it.

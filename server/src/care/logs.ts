@@ -2,6 +2,7 @@ import {
   type CareKind,
   type CareScope,
   type CareScopeRef,
+  equipmentKindError,
   type LatestReadings,
   type MaintenanceEntry,
   type MaintenanceInput,
@@ -33,6 +34,13 @@ import { removeForMaintenance, startForRepot } from "../plants/recovery.js";
 import { emitCareLogged } from "./events.js";
 
 export type ScopeRef = CareScopeRef;
+
+/** Equipment only has upkeep (clean, check, calibrate, custom): refuses any other kind with a plain 400. */
+export function assertEquipmentKind(type: UpkeepScope, kind: CareKind): void {
+  if (type !== "equipment") return;
+  const message = equipmentKindError(kind);
+  if (message) throw invalid(message);
+}
 export type ScopeInfo = ScopeRef & { name: string; room: string; live: boolean };
 
 /** Name, room and liveness of a care scope; 404 when it doesn't exist. Logging on a non-live scope is allowed (history). */
@@ -97,6 +105,7 @@ export async function scopeInfos(
     else if (p.vesselId) homes.set(p.plantId, { type: "vessel", id: p.vesselId });
   }
   const homeIds = (t: UpkeepScope) => [...homes.values()].filter((h) => h.type === t).map((h) => h.id);
+  const eqIds = ids("equipment");
   const sysIds = [...new Set([...ids("system"), ...homeIds("system")])];
   const vesIds = [...new Set([...ids("vessel"), ...homeIds("vessel")])];
   const systems = sysIds.length
@@ -113,7 +122,22 @@ export async function scopeInfos(
         .innerJoin(location, eq(location.id, vessel.locationId))
         .where(inArray(vessel.id, vesIds))
     : [];
+  const tools = eqIds.length
+    ? await tx
+        .select({ id: equipment.id, name: equipment.name, status: equipment.status, room: location.name })
+        .from(equipment)
+        .innerJoin(location, eq(location.id, equipment.locationId))
+        .where(inArray(equipment.id, eqIds))
+    : [];
   const info = new Map<string, ScopeInfo>();
+  for (const r of tools)
+    info.set(`equipment:${r.id}`, {
+      type: "equipment",
+      id: r.id,
+      name: r.name,
+      room: r.room,
+      live: r.status === "active",
+    });
   for (const r of systems)
     info.set(`system:${r.id}`, { type: "system", id: r.id, name: r.name, room: r.room, live: r.status !== "retired" });
   for (const r of vessels)
@@ -201,6 +225,7 @@ export async function addMaintenance(
   input: MaintenanceInput,
   opts: { quiet?: boolean } = {},
 ): Promise<{ id: string; time: string; scope: ScopeRef; uses: UseView[] }> {
+  assertEquipmentKind(input.scope_type, input.kind);
   const scope = await resolveScope(tx, input.scope_type, input.scope_id, input.kind);
   const [row] = await tx
     .insert(maintenance)
