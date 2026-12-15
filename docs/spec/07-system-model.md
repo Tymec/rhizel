@@ -90,6 +90,9 @@ All sites in a reservoir share **one water**, so they share **one set of targets
 - Stage is per plant, but the nutrient strength is per reservoir. When stages differ, the UI will use the **majority stage** and show which plants are off-profile (planned; M5a uses the overlap of every living plant's profile).
 - Disease is shared too. Root rot affects every site in the reservoir, so plant-level health notes link back to the reservoir timeline.
 
+### Hand tools are not safety calibration
+A hand tool (a pH pen, a meter) is equipment of kind `tool`. Calibrating or cleaning it is a care log on the equipment and a note on how it went; it is advice and history only. It never changes a node's calibration, `calibration_due`, a dosing lockout or any other interlock (06); the node's own calibration stays on the node.
+
 ### What the node reports vs. what the server owns
 The node is electronics, and it can be moved to another box tomorrow. So:
 - A node *may* carry a **suggestion** in `meta.hint.container` / `meta.hint.layout` (set in its build profile or captive-portal setup, e.g. `{ "layout": { "type": "grid", "rows": 2, "cols": 3 } }`).

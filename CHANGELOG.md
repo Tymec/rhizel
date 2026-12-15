@@ -2,6 +2,8 @@
 
 ## Coming next
 
+- Assistants can look after tools: a new equipment kind, Tool (a pH pen, a meter), takes reminders, a care log (clean, check, calibrate) and photos; assistants can also add photos to pots and trays. Most things can have other names that Search and assistants also find them by, and assistants can see which pots, trays and systems a heater warms. Backups and exports carry all of it.
+
 ## 0.6.0 — 2026-12-15
 
 - A light's dim level and on/off times, a fan's speed and a heater's thermostat are now fields, not notes, and the energy cost follows them (from the day you change them); type in watts from a plug meter to use them instead of the estimate. Log light (lux) on an area, tray, system or plant and see if it is in range for the plant kind, and a heater's probe temperature; Settings has a Light row for lux, DLI or both. Assistants can log readings and set all of it.
