@@ -103,10 +103,10 @@ export const photoEvent = (ph: typeof photo.$inferSelect): TimelineEvent => ({
   },
 });
 
-/** A system's or vessel's own history: system log, care, readings, photos (UI design §6.5). */
+/** A system's, vessel's or equipment's own history: system log, care, readings, photos (UI design §6.5). */
 export async function scopeTimeline(
   db: Executor,
-  type: "system" | "vessel",
+  type: "system" | "vessel" | "equipment",
   id: string,
   tz: string,
 ): Promise<TimelineEvent[]> {

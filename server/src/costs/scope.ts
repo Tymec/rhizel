@@ -294,7 +294,7 @@ export async function scopeMoney(
 export async function logCosts(
   db: Executor,
   tz: string,
-  at: { type: "plant" | "system" | "vessel"; id: string },
+  at: { type: "plant" | "system" | "vessel" | "equipment"; id: string },
 ): Promise<{ maintenance: Map<string, number>; treatment: Map<string, number> }> {
   const { atoms } = await lifetimeAtoms(db, tz, todayIn(tz));
   const sums = { maintenance: new Map<string, number>(), treatment: new Map<string, number>() };

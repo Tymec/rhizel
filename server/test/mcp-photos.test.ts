@@ -24,7 +24,7 @@ let c: Client;
 let key: { id: string; name: string; token: string };
 let dir: string;
 let origin: string;
-const { ok, room, pot } = careApi(() => t);
+const { ok, room, pot, vessel, tool } = careApi(() => t);
 
 beforeAll(async () => {
   t = await makeTestApp({ species: true });
@@ -177,10 +177,30 @@ describe("add_photo", () => {
     expect(r2.code, r2.out).toBe(0);
   });
 
+  it("takes a vessel or a piece of equipment as the owner and stores the photo there", async () => {
+    const loc = await room();
+    const v = await vessel(loc);
+    const e = await tool(loc);
+    for (const [arg, id, type] of [
+      ["vessel_id", v.id, "vessel"],
+      ["equipment_id", e.id, "equipment"],
+    ] as const) {
+      const l = await link({ path: await photoFile(`${type}.jpg`), [arg]: id });
+      expect(l.owner).toEqual({ type, id });
+      const r = await runCommand(l.command);
+      expect(r.code, r.out).toBe(0);
+      expect(JSON.parse(r.out)).toMatchObject({ owner_type: type, owner_id: id });
+    }
+    expect((await call(c, { path: "/tmp/a.jpg", vessel_id: v.id, equipment_id: e.id })).isError).toBe(true);
+    expect((await call(c, { path: "/tmp/a.jpg", equipment_id: crypto.randomUUID() })).text).toBe("No such equipment");
+  });
+
   it("refuses without exactly one owner, a relative path or an unknown owner", async () => {
     const plantId = await newPlant();
     const system = await pot(await room());
-    expect((await call(c, { path: "/tmp/a.jpg" })).text).toBe("Give exactly one of plant_id, batch_id or system_id");
+    expect((await call(c, { path: "/tmp/a.jpg" })).text).toBe(
+      "Give exactly one of plant_id, batch_id, system_id, vessel_id or equipment_id",
+    );
     expect((await call(c, { path: "/tmp/a.jpg", plant_id: plantId, system_id: system.id })).isError).toBe(true);
     expect((await call(c, { path: "~/a.jpg", plant_id: plantId })).text).toMatch(/full path/);
     expect((await call(c, { path: "photos/a.jpg", plant_id: plantId })).text).toMatch(/full path/);
