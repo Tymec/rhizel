@@ -59,7 +59,7 @@ function Dialog({ equipment, kind: first, text, task = false, onClose, onSubmit 
   const slopeBad = kind === "calibrate" && !slopeOk(slope);
   const options = EQUIPMENT_CARE_KINDS.map((k) => ({
     value: k,
-    label: k === "custom" ? strings.careKinds.custom! : kindLabel(k),
+    label: U.kindChoice[k] ?? kindLabel(k),
   }));
 
   const save = async () => {

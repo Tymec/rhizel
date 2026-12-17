@@ -148,9 +148,10 @@ describe("Upkeep on equipment", () => {
     });
     await userEvent.click(await screen.findByRole("button", { name: U.log }));
     const sheet = await screen.findByRole("dialog", { name: U.logTitle });
-    expect(
-      within(sheet).getByRole("button", { name: strings.careKinds.calibrate!, pressed: true }),
-    ).toBeInTheDocument();
+    expect(within(sheet).getByRole("button", { name: "Calibrate", pressed: true })).toBeInTheDocument();
+    // The chooser reads as the spec names it (§6.2.1a), short enough to stay on one line on a phone.
+    for (const k of ["Clean", "Check", "Other"])
+      expect(within(sheet).getByRole("button", { name: k, pressed: false })).toBeInTheDocument();
     await userEvent.click(within(sheet).getByRole("button", { name: strings.actions.save }));
     await waitFor(() => expect(calls.some((c) => c.path === "/api/maintenance" && c.method === "POST")).toBe(true));
     expect(calls.find((c) => c.path === "/api/maintenance" && c.method === "POST")?.body).toMatchObject({

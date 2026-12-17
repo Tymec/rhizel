@@ -5,7 +5,7 @@
 - Assistants can look after tools: a new equipment kind, Tool (a pH pen, a meter), takes reminders, a care log (clean, check, calibrate) and photos; assistants can also add photos to pots and trays. Most things can have other names that Search and assistants also find them by, and assistants can see which pots, trays and systems a heater warms. Backups and exports carry all of it.
 - Equipment can be a Tool (a pH pen, a meter) with its own reminders (calibrate every 14 days, clean, check) and a log of what you did; they show on Today and the equipment page, and a log made offline waits and sends later like other care. Equipment can have photos.
 - A tray, jar or system warmed by a heater shows a Heated badge, with the heater's set point.
-- Rooms, areas, plants, systems, trays, equipment, nodes, products, seed packets, plant kinds and seed batches can have other names: add them under Other names when you edit; Search finds plants, rooms, systems and trays by them, and assistants find everything.
+- Rooms, areas, plants, systems, trays, equipment, nodes, products, seed packets, plant kinds and seed batches can have other names: add them under Other names when you edit; Search finds plants, rooms, systems and trays by them, the Plants list's search finds plants by them, and assistants find everything.
 
 ## 0.6.0 — 2026-12-15
 

@@ -68,9 +68,13 @@ export function Plants() {
   const q = normalize(query.trim());
   const matches = q
     ? shown.filter((p) =>
-        normalize([p.name, p.species.common, p.cultivar ?? "", whereOf(p, sysMap, roomName).home].join(" ")).includes(
-          q,
-        ),
+        // Other names count too: on a phone this is the only search there is.
+        [
+          [p.name, p.species.common, p.cultivar ?? "", whereOf(p, sysMap, roomName).home].join(" "),
+          ...(p.aliases ?? []),
+        ]
+          .map(normalize)
+          .some((s) => s.includes(q)),
       )
     : shown;
 
