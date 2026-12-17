@@ -7,6 +7,7 @@ import { useWelcome } from "../api/startQueries";
 import { PhoneSafetyLink } from "../components/BottomNav";
 import { CareSheet } from "../components/care/CareSheet";
 import { CARE_ICON, isOneTap, kindLabel } from "../components/care/careWords";
+import { UpkeepLogSheet } from "../components/care/UpkeepLogSheet";
 import { useOpenUsage } from "../components/gear/UsageHost";
 import { useOffersUsage } from "../components/gear/UsageSection";
 import { Icon } from "../components/icons";
@@ -27,6 +28,10 @@ import { AddPlantSheet } from "./AddPlant";
 
 /** The grouping link needs enough tasks for a grouping to mean something. */
 const GROUP_MIN = 6;
+
+/** Equipment saves on one tap only where there is nothing to say: calibrate and clean (check and other open the sheet). */
+const oneTap = (t: TaskView) =>
+  t.scope.type === "equipment" ? t.kind === "calibrate" || t.kind === "clean" : isOneTap(t.kind);
 
 const what = (t: TaskView) => `${kindLabel(t.kind, t.text)} · ${t.scope.name}`;
 const when = (t: TaskView, today: string) =>
@@ -173,7 +178,30 @@ export function Today() {
           </div>
         ))}
       <AddPlantSheet open={adding} onClose={() => setAdding(false)} />
-      {logging && (
+      {logging?.scope.type === "equipment" && (
+        <UpkeepLogSheet
+          open
+          task
+          equipment={{ id: logging.scope.id, name: logging.scope.name }}
+          kind={logging.kind}
+          text={logging.text}
+          onClose={() => setLogging(null)}
+          onSubmit={(v) =>
+            action
+              .mutateAsync({
+                task: logging,
+                action: "done",
+                body: {
+                  ...(v.data ? { data: v.data } : {}),
+                  ...(v.at ? { at: v.at } : {}),
+                  ...(v.uses ? { uses: v.uses } : {}),
+                },
+              })
+              .then((r) => toast.show(what(logging), () => undo(r)))
+          }
+        />
+      )}
+      {logging && logging.scope.type !== "equipment" && (
         <CareSheet
           open
           scope={{ type: logging.scope.type, id: logging.scope.id }}
@@ -288,7 +316,7 @@ function TaskRow({
     });
   const check = () => {
     if (leaving || action.isPending || doneToday) return;
-    if (t.kind === "reading") return onLog(t); // a reading needs its values
+    if (t.kind === "reading" || (t.scope.type === "equipment" && !oneTap(t))) return onLog(t); // a reading needs its values, upkeep its sheet
     setLeaving(true);
     // The row slides out, then the task is completed (UI design §6.1).
     setTimeout(
@@ -327,16 +355,15 @@ function TaskRow({
       >
         <Icon name="check" size={18} />
       </button>
-      <button
-        type="button"
-        className="task-main"
-        disabled={doneToday}
-        onClick={() => (isOneTap(t.kind) ? check() : onLog(t))}
-      >
+      <button type="button" className="task-main" disabled={doneToday} onClick={() => (oneTap(t) ? check() : onLog(t))}>
         <span className="kit-row-title">{byTask ? t.scope.name : kindLabel(t.kind, t.text)}</span>
         {/* Two lines, nothing cut off: the task, then where and when (style guide §4.2). */}
         <span className="kit-row-sub task-sub">
-          {!byTask && <span className="task-where">{t.scope.name}</span>}
+          {!byTask && (
+            <span className="task-where">
+              {[t.scope.name, t.scope.type === "equipment" ? t.scope.room : null].filter(Boolean).join(" · ")}
+            </span>
+          )}
           <span className={t.state === "overdue" ? "task-late" : undefined}>
             {[doneToday ? strings.today.doneToday : null, when(t, today), t.hint].filter(Boolean).join(" · ")}
           </span>

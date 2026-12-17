@@ -31,6 +31,11 @@ type Props = {
   /** A custom reminder's own words: they start the note. */
   text?: string | null;
   onClose: () => void;
+  /**
+   * An open task being done: its kind is the one logged and its text is what the log says, so there is no kind
+   * choice and no note (the server takes neither with a done task).
+   */
+  task?: boolean;
   /** Saves; the sheet closes on success and keeps what was typed on failure. */
   onSubmit: (v: UpkeepValues) => Promise<unknown>;
 };
@@ -40,7 +45,7 @@ export function UpkeepLogSheet({ open, ...rest }: Props) {
   return open ? <Dialog {...rest} /> : null;
 }
 
-function Dialog({ equipment, kind: first, text, onClose, onSubmit }: Omit<Props, "open">) {
+function Dialog({ equipment, kind: first, text, task = false, onClose, onSubmit }: Omit<Props, "open">) {
   const today = useToday();
   const [kind, setKind] = useState<CareKind>(first);
   const [slope, setSlope] = useState("");
@@ -65,7 +70,7 @@ function Dialog({ equipment, kind: first, text, onClose, onSubmit }: Omit<Props,
       await onSubmit({
         kind,
         ...(kind === "calibrate" && slope.trim() !== "" ? { data: { slope_pct: num(slope) as number } } : {}),
-        ...(note.trim() ? { note: note.trim() } : {}),
+        ...(!task && note.trim() ? { note: note.trim() } : {}),
         ...(day !== today ? { at: new Date(`${day}T12:00:00`).toISOString() } : {}),
         ...(uses.length ? { uses } : {}),
       });
@@ -89,7 +94,11 @@ function Dialog({ equipment, kind: first, text, onClose, onSubmit }: Omit<Props,
         </button>
       }
     >
-      <Segmented label={U.what} value={kind} options={options} onChange={setKind} />
+      {task ? (
+        <p className="muted">{kindLabel(kind, text)}</p>
+      ) : (
+        <Segmented label={U.what} value={kind} options={options} onChange={setKind} />
+      )}
       {kind === "calibrate" && (
         <TextField
           label={U.slopePct}
@@ -100,7 +109,7 @@ function Dialog({ equipment, kind: first, text, onClose, onSubmit }: Omit<Props,
           hint={slopeBad ? U.slopeBad : undefined}
         />
       )}
-      <TextField label={U.note} value={note} onChange={setNote} />
+      {!task && <TextField label={U.note} value={note} onChange={setNote} />}
       <DateField label={U.when} value={day} onChange={setDay} today={today} />
       <UsageSection roles={roles} value={uses} onChange={setUses} prefill={usage.prefill} recent={usage.recent} />
       {error && (
