@@ -1,6 +1,6 @@
 # Tool upkeep, photos on vessels and equipment, the heated badge, aliases (MZ, slice 3)
 
-> **Status:** Design · 2026-12-10 · MZ slice 3 of 3 · server built (2026-12-15: upkeep on equipment, equipment photos, Heated, aliases, assistant tools, backup and export); screens not built, they follow phone + PC mockups and the owner's go.
+> **Status:** Design · 2026-12-10 · MZ slice 3 of 3 · built 2026-12-17 on `feat/mz-upkeep`: server (2026-12-15: upkeep on equipment, equipment photos, Heated, aliases, assistant tools, backup and export), then assistant tools and the screens (Upkeep card, Log upkeep, Other names, Heated badge, equipment photos).
 
 Builds on slice 1 (`2026-12-10-areas-design.md`: areas, reach, "What affects it") and slice 2
 (`2026-12-10-gear-data-design.md`: gear state, `env_reading`, the equipment page). Four small items that each
@@ -190,7 +190,7 @@ photo and aliases. An older backup restores with empty aliases and no equipment 
   wraps on a 390 px phone; Other names folded.
 
 ## Spec updates (with the build)
-04 data model (checks, `aliases` on the tables above) and §4a (equipment upkeep scope and kinds); 07 (hand tools are not safety
+Done 2026-12-17: 04 data model (checks, `aliases` on the tables above) and §4a (equipment upkeep scope and kinds); 07 (hand tools are not safety
 calibration); 08 (Upkeep section, equipment badge, Other names) with the screens; CHANGELOG "Coming next".
 
 ## Questions for the owner
