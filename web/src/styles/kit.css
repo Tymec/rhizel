@@ -1097,6 +1097,10 @@ h1 {
   padding-left: 40px;
   padding-right: 40px;
 }
+.search-field .search-input::-webkit-search-cancel-button {
+  display: none; /* the field has its own clear button */
+  appearance: none;
+}
 .search-clear {
   position: absolute;
   right: 4px;
