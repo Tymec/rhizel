@@ -40,6 +40,7 @@ import {
   statusText,
 } from "../components/nodes/nodeWords";
 import { WakeEvery } from "../components/nodes/WakeEvery";
+import { OtherNames } from "../components/OtherNames";
 import { errorText, loadErrorText } from "../components/SaveForm";
 import { Sheet } from "../components/Sheet";
 import { Skeleton } from "../components/Skeleton";
@@ -50,6 +51,7 @@ import { ChartSheet } from "../components/sensors/ChartSheet";
 import type { ChartSource } from "../components/sensors/ChartView";
 import { TimeField } from "../components/TimeField";
 import { useToast } from "../components/Toast";
+import { aliasesChanged } from "../lib/aliases";
 import { strings } from "../strings";
 import { useWide } from "../useWide";
 import { Nodes } from "./settings/Nodes";
@@ -642,10 +644,11 @@ function BadMessages({ n, tz }: { n: NodeView; tz: string }) {
   );
 }
 
-function RenameSheet({ n, onClose }: { n: NodeView; onClose: () => void }) {
+export function RenameSheet({ n, onClose }: { n: NodeView; onClose: () => void }) {
   const update = useUpdateNode(n.id);
   const toast = useToast();
   const [name, setName] = useState(n.name ?? "");
+  const [aliases, setAliases] = useState(n.aliases);
   return (
     <Sheet
       open
@@ -657,7 +660,10 @@ function RenameSheet({ n, onClose }: { n: NodeView; onClose: () => void }) {
           className="button-main"
           disabled={!name.trim() || update.isPending}
           onClick={() =>
-            update.mutate({ name: name.trim() }, { onSuccess: onClose, onError: (err) => toast.show(errorText(err)) })
+            update.mutate(
+              { name: name.trim(), ...(aliasesChanged(n.aliases, aliases) ? { aliases } : {}) },
+              { onSuccess: onClose, onError: (err) => toast.show(errorText(err)) },
+            )
           }
         >
           {N.save}
@@ -665,6 +671,7 @@ function RenameSheet({ n, onClose }: { n: NodeView; onClose: () => void }) {
       }
     >
       <TextField label={N.name} required value={name} onChange={setName} />
+      <OtherNames value={aliases} onChange={setAliases} ownName={name} />
     </Sheet>
   );
 }

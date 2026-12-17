@@ -8,7 +8,7 @@ import type {
   PlantQuery,
   PlantView,
   Rack,
-  Species,
+  SpeciesInput,
   SpeciesView,
   SystemInput,
   SystemPatch,
@@ -255,7 +255,7 @@ export function useSpecies(id: string) {
 export function useSaveSpecies(existingId?: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (body: Species) =>
+    mutationFn: (body: SpeciesInput) =>
       existingId
         ? apiFetch<SpeciesView>(`/api/species/${existingId}`, { method: "PUT", json: body })
         : apiFetch<SpeciesView>("/api/species", { method: "POST", json: body }),

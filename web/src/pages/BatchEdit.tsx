@@ -6,9 +6,11 @@ import { useSpeciesList } from "../api/queries";
 import { useToday } from "../components/care/careWords";
 import { DateField } from "../components/DateField";
 import { NumberField, num, SelectField, str, TextField } from "../components/fields";
+import { OtherNames } from "../components/OtherNames";
 import { packetCountText, packetName } from "../components/PacketParts";
 import { SaveForm } from "../components/SaveForm";
 import { Switch } from "../components/Switch";
+import { aliasesChanged } from "../lib/aliases";
 import { strings } from "../strings";
 
 type Draft = {
@@ -19,6 +21,7 @@ type Draft = {
   knowsFirst: boolean;
   firstSprout: string;
   packet: string;
+  aliases: string[];
 };
 
 /**
@@ -53,6 +56,7 @@ export function BatchEditForm({
         knowsFirst: b.first_sprout_on !== null,
         firstSprout: b.first_sprout_on ?? today,
         packet: b.packet_id ?? "",
+        aliases: b.aliases,
       }}
       renderLayout={renderLayout}
       canSubmit={(d) => (num(d.sownCount) ?? 0) >= 1}
@@ -66,6 +70,7 @@ export function BatchEditForm({
             first_sprout_on: d.knowsFirst ? d.firstSprout : null,
           }),
           ...(canLink && (d.packet || null) !== b.packet_id && { packet_id: d.packet || null }),
+          ...(aliasesChanged(b.aliases, d.aliases) && { aliases: d.aliases }),
         })
       }
       onSaved={onDone}
@@ -113,6 +118,11 @@ export function BatchEditForm({
               onChange={(firstSprout) => set({ ...d, firstSprout })}
             />
           )}
+          <OtherNames
+            value={d.aliases}
+            onChange={(aliases) => set({ ...d, aliases })}
+            ownName={d.cultivar.trim() || common(b.species_id)}
+          />
         </>
       )}
     />

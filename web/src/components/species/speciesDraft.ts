@@ -1,4 +1,11 @@
-import { type PlantIconName, type Profile, SPECIES_STAGES, type Species, SpeciesSchema } from "@rhizel/shared";
+import {
+  type PlantIconName,
+  type Profile,
+  SPECIES_STAGES,
+  type Species,
+  SpeciesSchema,
+  type SpeciesView,
+} from "@rhizel/shared";
 import { num, str } from "../fields";
 
 export const RANGE_METRICS = ["ph", "ec", "water_c", "water_every_days", "humidity_pct", "lux", "dli"] as const;
@@ -21,6 +28,8 @@ export type Draft = {
   profiles: Record<string, ProfileDraft>;
   seedLife: string;
   harvest: boolean;
+  /** Other names ride beside the species data, not inside it: toSpecies leaves them out. */
+  aliases: string[];
 };
 
 const emptyProfile = (): ProfileDraft => ({
@@ -44,7 +53,7 @@ function profileDraft(p: Profile | undefined): ProfileDraft {
   };
 }
 
-export function toDraft(s?: Species, common = ""): Draft {
+export function toDraft(s?: Species | SpeciesView, common = ""): Draft {
   const keys = ["default", ...SPECIES_STAGES];
   return {
     common: s?.names.common ?? common,
@@ -55,6 +64,7 @@ export function toDraft(s?: Species, common = ""): Draft {
     profiles: Object.fromEntries(keys.map((k) => [k, profileDraft(s?.profiles[k])])),
     seedLife: str(s?.seed_life_years),
     harvest: s?.harvest !== false,
+    aliases: s && "aliases" in s ? s.aliases : [],
   };
 }
 
