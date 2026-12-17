@@ -9,6 +9,7 @@ import { eq, getTableName, isNull, ne, sql } from "drizzle-orm";
 import type { PgTable } from "drizzle-orm/pg-core";
 import * as tar from "tar-stream";
 import { record } from "../activity/record.js";
+import { clockNow } from "../clock.js";
 import type { Config } from "../config.js";
 import type { Db, Executor } from "../db/client.js";
 import { applyMigrations, currentMigration, dropAppSchema } from "../db/migrate.js";
@@ -465,7 +466,7 @@ export async function restoreBackup(db: Db, config: Config, lock: BackupLock, fi
         // A backup from before seed life (or with built-ins edited back then) gets it from the built-in files.
         await fillMissingKeys(tx, config.speciesDir);
         // 5-minute averages aren't in a backup: made again from the raw values it has (the last 30 days).
-        await rollUp(tx, new Date(), { lookback: "31 days" });
+        await rollUp(tx, clockNow(), { lookback: "31 days" });
         const missing = await setUpAgain(tx);
         await record(tx, {
           action: "backup.restore",

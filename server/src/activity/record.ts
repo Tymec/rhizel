@@ -1,6 +1,7 @@
 import type { ActivityAction } from "@rhizel/shared";
 import { eq, sql } from "drizzle-orm";
 import { plantHome } from "../care/logs.js";
+import { clockIsVirtual, clockNow } from "../clock.js";
 import type { Executor } from "../db/client.js";
 import { activity, equipment, location, rack, seedBatch, system, vessel } from "../db/schema.js";
 import { currentQueuedAt } from "../offline/idempotency.js";
@@ -31,7 +32,8 @@ export async function record(ex: Executor, e: ActivityInput): Promise<string> {
     .insert(activity)
     .values({
       // clock_timestamp(), not now(): entries of one transaction keep the order they were written in.
-      time: sql`clock_timestamp()`,
+      // The development clock's time instead while it's on (clock.ts).
+      time: clockIsVirtual() ? clockNow() : sql`clock_timestamp()`,
       actorType: actor.type,
       actorId: actor.id,
       actorLabel: actor.label,

@@ -1,5 +1,6 @@
 import { eq, getTableColumns, isNull, type SQL, sql } from "drizzle-orm";
 import type { PgColumn, PgTable } from "drizzle-orm/pg-core";
+import { clockNow } from "../clock.js";
 import type { Config } from "../config.js";
 import type { Executor } from "../db/client.js";
 import * as s from "../db/schema.js";
@@ -111,7 +112,7 @@ export async function exportRows(
   };
 }
 
-export async function exportAll(db: Executor, config: Config, now = new Date()) {
+export async function exportAll(db: Executor, config: Config, now = clockNow()) {
   const tables: Record<string, Record<string, unknown>[]> = {};
   for (const name of Object.keys(EXPORT_TABLES) as ExportTable[])
     tables[name] = (await exportRows(db, config, name)).rows;

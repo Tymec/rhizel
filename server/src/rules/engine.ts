@@ -11,6 +11,7 @@ import {
 } from "@rhizel/shared";
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { SENSOR_CHECK, withActor } from "../activity/context.js";
+import { clockNow } from "../clock.js";
 import type { Config } from "../config.js";
 import type { Db, Executor } from "../db/client.js";
 import { alert, entity, node, reservoir, task } from "../db/schema.js";
@@ -105,7 +106,7 @@ export class RulesEngine {
   }
 
   private now(): Date {
-    return this.deps.now?.() ?? new Date();
+    return this.deps.now?.() ?? clockNow();
   }
 
   start(): void {
@@ -185,7 +186,9 @@ export class RulesEngine {
   private async limitsFor(systemId: string, metric: TargetMetric): Promise<Limits> {
     const key = `${systemId}:${metric}`;
     const hit = this.limits.get(key);
-    if (hit && this.now().getTime() - hit.at < LIMITS_TTL_MS) return hit.limits;
+    const age = hit ? this.now().getTime() - hit.at : -1;
+    // A negative age: the development clock was set back (dev/clock.ts).
+    if (hit && age >= 0 && age < LIMITS_TTL_MS) return hit.limits;
     const { limits } = await effectiveLimits(this.deps.db, systemId, metric);
     this.limits.set(key, { at: this.now().getTime(), limits });
     return limits;

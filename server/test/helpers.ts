@@ -66,7 +66,7 @@ export const SPECIES_DATA_DIR = fileURLToPath(new URL("../../data/species", impo
  * `species: true` loads the built-in species.
  */
 export async function makeTestApp(
-  opts: { trustProxy?: boolean; webDist?: string; species?: boolean; nodes?: boolean } = {},
+  opts: { trustProxy?: boolean; webDist?: string; species?: boolean; nodes?: boolean; devClock?: boolean } = {},
 ): Promise<TestApp> {
   const baseUrl = inject("pgUrl");
   const name = `t_${randomUUID().replaceAll("-", "")}`;
@@ -86,7 +86,13 @@ export async function makeTestApp(
   // Each app its own server client id: two clients with one id would keep disconnecting each other.
   const nodes = mqtt ? await startNodesRuntime(mqtt, `rhizel-server-${name}`) : null;
   const app = await buildApp(
-    { ...testConfig(url.toString(), await testPasswordHash(), opts), photoDir, backupDir, mqtt },
+    {
+      ...testConfig(url.toString(), await testPasswordHash(), opts),
+      photoDir,
+      backupDir,
+      mqtt,
+      devClock: opts.devClock,
+    },
     { db, nodes },
   );
 

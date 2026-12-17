@@ -1,3 +1,5 @@
+import { clockNow } from "../clock.js";
+
 /**
  * UTC offset in minutes at `d` (e.g. +60 for CET), read with an `offsets(tz)` formatter. Making a formatter is far
  * slower than using one, and a year's walk reads thousands of offsets: one formatter per walk.
@@ -60,7 +62,7 @@ const known = new Map<string, string>();
  * The POSIX TZ string a node needs (03 config `tz`, FW-TIME-01) for an IANA zone, from the year's transitions:
  * `Europe/Warsaw` → `<+01>-1<+02>,M3.5.0,M10.5.0/3`. Zones whose rules change between years get this year's.
  */
-export function posixTz(iana: string, year = new Date().getUTCFullYear()): string {
+export function posixTz(iana: string, year = clockNow().getUTCFullYear()): string {
   const key = `${iana} ${year}`;
   const cached = known.get(key);
   if (cached !== undefined) return cached;

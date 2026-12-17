@@ -1,5 +1,6 @@
 import { type CostSummary, type LinkType, lineKind, type SpendKind, todayIn } from "@rhizel/shared";
 import { and, eq, gte, lt, lte } from "drizzle-orm";
+import { clockNow } from "../clock.js";
 import type { Config } from "../config.js";
 import type { Db, Executor } from "../db/client.js";
 import {
@@ -89,7 +90,7 @@ export async function costSummary(
   range: Range,
   opts: { now?: Date; locale?: string } = {},
 ): Promise<CostSummary> {
-  const now = opts.now ?? new Date();
+  const now = opts.now ?? clockNow();
   const { tz, currency } = await moneyContext(db, config, opts.locale);
   const today = todayIn(tz, now);
   const bought = and(

@@ -9,6 +9,7 @@ import {
 } from "@rhizel/shared";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
+import { clockNow } from "../clock.js";
 import { requireRuntime } from "../nodes/service.js";
 import {
   getSafetyOverview,
@@ -24,14 +25,14 @@ const Params = z.object({ id: NodeIdSchema });
 
 /** Safety overview, monthly probe tests, and RPC commands (M5c §3.3). */
 export const safetyRoutes: FastifyPluginAsyncZod = async (app) => {
-  app.get("/api/safety", () => getSafetyOverview(app.db, app.config, new Date()));
+  app.get("/api/safety", () => getSafetyOverview(app.db, app.config, clockNow()));
 
   app.get("/api/safety/tests", { schema: { querystring: SafetyTestListQuerySchema } }, (req) =>
     listSafetyTests(app.db, req.query),
   );
 
   app.post("/api/safety/tests", { schema: { body: RecordSafetyTestSchema } }, async (req, reply) => {
-    const row = await recordSafetyTest(app.db, app.config, app.bus, req.body, new Date());
+    const row = await recordSafetyTest(app.db, app.config, app.bus, req.body, clockNow());
     void app.lights.syncNode(app.db, app.config, app.nodes, req.body.node_id).catch(() => {});
     return reply.code(201).send(row);
   });

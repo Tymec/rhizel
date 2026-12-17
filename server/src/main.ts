@@ -5,7 +5,7 @@ import { loadConfig } from "./config.js";
 import { createDb } from "./db/client.js";
 import { runMigrations } from "./db/migrate.js";
 import { type NodesUp, startNodes } from "./nodes/start.js";
-import { startScheduler } from "./notify/scheduler.js";
+import { createScheduler } from "./notify/scheduler.js";
 import { getSettings } from "./settings/service.js";
 import { syncBuiltinSpecies } from "./species/sync.js";
 
@@ -40,7 +40,7 @@ process.once("SIGINT", shutdown);
 await app.listen({ host: "0.0.0.0", port: config.port });
 app.rules.start();
 stopLights = app.lights.attach(app.bus, { db, config, getRuntime: () => app.nodes });
-stopScheduler = startScheduler({
+const scheduler = createScheduler({
   db,
   config,
   log: app.log,
@@ -48,6 +48,11 @@ stopScheduler = startScheduler({
   nodes: () => app.nodes,
   rules: () => app.rules,
 });
+stopScheduler = scheduler.stop;
+if (app.devClock) {
+  app.devClock.attach(scheduler.runAt);
+  app.log.warn({ now: app.devClock.now().toISOString() }, "development clock on (RHIZEL_DEV_CLOCK)");
+}
 
 /** The broker (M2) is optional and may be down: the app runs without it and keeps trying every 30 s. */
 async function connectNodes(): Promise<void> {

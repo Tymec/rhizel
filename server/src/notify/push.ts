@@ -9,6 +9,7 @@ import {
 import { eq, sql } from "drizzle-orm";
 import * as webpush from "web-push";
 import { changes, record } from "../activity/record.js";
+import { clockNow } from "../clock.js";
 import type { Config } from "../config.js";
 import type { Executor } from "../db/client.js";
 import { pushDevice, setting } from "../db/schema.js";
@@ -145,7 +146,7 @@ export async function sendPush(
       if (status !== null && status >= 200 && status < 300) {
         await db
           .update(pushDevice)
-          .set({ okAt: new Date(), error: null, errorAt: null })
+          .set({ okAt: clockNow(), error: null, errorAt: null })
           .where(eq(pushDevice.id, d.id));
         return "ok";
       }
@@ -154,7 +155,7 @@ export async function sendPush(
         return "The push service says this device is gone";
       }
       const error = status ? `The push service answered ${status}` : "Couldn't reach the push service";
-      await db.update(pushDevice).set({ error, errorAt: new Date() }).where(eq(pushDevice.id, d.id));
+      await db.update(pushDevice).set({ error, errorAt: clockNow() }).where(eq(pushDevice.id, d.id));
       return error;
     }),
   );

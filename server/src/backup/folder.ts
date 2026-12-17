@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { BACKUP_FILE_RE, type BackupFile, backupFileName, type LastBackup } from "@rhizel/shared";
 import { eq } from "drizzle-orm";
 import { record } from "../activity/record.js";
+import { clockNow } from "../clock.js";
 import type { Config } from "../config.js";
 import type { Db, Executor } from "../db/client.js";
 import { setting } from "../db/schema.js";
@@ -67,7 +68,7 @@ export async function backupToFolder(
   config: Config,
   lock: BackupLock,
   how: BackupHow,
-  now = new Date(),
+  now = clockNow(),
 ): Promise<LastBackup> {
   return lock.run("backup", async () => {
     const dir = config.backupDir;

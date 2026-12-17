@@ -9,6 +9,7 @@ import {
   toSmall,
 } from "@rhizel/shared";
 import { and, eq, gte, lt, lte, type SQL } from "drizzle-orm";
+import { clockNow } from "../clock.js";
 import type { Executor } from "../db/client.js";
 import {
   energyPrice,
@@ -528,7 +529,7 @@ const boughtIn = (r: Range): SQL | undefined =>
   and(r.from === null ? undefined : gte(purchase.boughtOn, r.from), lte(purchase.boughtOn, r.to));
 
 /** Every cost in the range, as atoms (one per cost per final landing). `now` fixes "today" (tests). */
-export async function attribute(db: Executor, tz: string, range: Range, now = new Date()): Promise<Atom[]> {
+export async function attribute(db: Executor, tz: string, range: Range, now = clockNow()): Promise<Atom[]> {
   const { occ, costs } = await costsIn(db, tz, range, now);
   return costs.flatMap((c) => spread(occ, c));
 }
@@ -538,7 +539,7 @@ export async function costsIn(
   db: Executor,
   tz: string,
   range: Range,
-  now = new Date(),
+  now = clockNow(),
 ): Promise<{ occ: Occupancy; costs: Cost[] }> {
   const today = todayIn(tz, now);
   // Uses loaded with a day of slack either side (any zone); their local day is filtered exactly below.
@@ -632,7 +633,7 @@ export async function costsIn(
 }
 
 /** Electricity per equipment per day in the range (countable equipment only). */
-export async function energyDays(db: Executor, tz: string, range: Range, now = new Date()): Promise<EnergyDay[]> {
+export async function energyDays(db: Executor, tz: string, range: Range, now = clockNow()): Promise<EnergyDay[]> {
   const [equipments, periods, serves, prices] = await Promise.all([
     loadEquipment(db),
     loadPeriods(db),

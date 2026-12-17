@@ -79,9 +79,14 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
+import { clockIsVirtual, clockNow } from "../clock.js";
 
+/** Rows the app writes take the app's clock while the development clock is on (clock.ts); otherwise the database's. */
+const appNow = () => (clockIsVirtual() ? clockNow() : sql`now()`);
+/** The date part of `appNow`, read in the database session's time zone like `current_date`. */
+const appToday = () => (clockIsVirtual() ? sql`(${clockNow().toISOString()}::timestamptz)::date` : sql`current_date`);
 const id = () => uuid("id").primaryKey().default(sql`gen_random_uuid()`);
-const createdAt = () => timestamp("created_at", { withTimezone: true }).notNull().defaultNow();
+const createdAt = () => timestamp("created_at", { withTimezone: true }).notNull().defaultNow().$defaultFn(appNow);
 const ts = (name: string) => timestamp(name, { withTimezone: true });
 
 /** `col IN ('a','b',…)` for a check constraint. Values are our own constants, never user input. */
@@ -252,7 +257,7 @@ export const systemLog = pgTable(
     systemId: uuid("system_id")
       .notNull()
       .references(() => system.id),
-    time: ts("time").notNull().defaultNow(),
+    time: ts("time").notNull().defaultNow().$defaultFn(appNow),
     kind: text("kind").notNull(),
     data: jsonb("data").notNull(),
   },
@@ -643,7 +648,7 @@ export const careRule = pgTable(
     enabled: boolean("enabled").notNull().default(true),
     source: text("source").notNull(),
     /** When the clock (re)started: creation, an interval change, or a skip. */
-    anchorAt: ts("anchor_at").notNull().defaultNow(),
+    anchorAt: ts("anchor_at").notNull().defaultNow().$defaultFn(appNow),
     snoozedUntil: date("snoozed_until"),
     createdAt: createdAt(),
   },
@@ -730,7 +735,7 @@ export const notifyLog = pgTable(
     key: text("key").primaryKey(),
     state: text("state").notNull(),
     attempts: integer("attempts").notNull().default(0),
-    updatedAt: ts("updated_at").notNull().defaultNow(),
+    updatedAt: ts("updated_at").notNull().defaultNow().$defaultFn(appNow),
     detail: jsonb("detail").notNull().default({}),
   },
   (t) => [check("notify_log_state_check", oneOf(t.state, ["sent", "empty", "failed", "held"]))],
@@ -743,7 +748,7 @@ export const activity = pgTable(
   "activity",
   {
     id: id(),
-    time: ts("time").notNull().defaultNow(),
+    time: ts("time").notNull().defaultNow().$defaultFn(appNow),
     actorType: text("actor_type").notNull(),
     actorId: uuid("actor_id"),
     actorLabel: text("actor_label").notNull(),
@@ -778,7 +783,7 @@ export const accessKey = pgTable(
     prefix: text("prefix").notNull(),
     hash: text("hash").notNull().unique(),
     scopes: text("scopes").array().notNull(),
-    createdAt: ts("created_at").notNull().defaultNow(),
+    createdAt: ts("created_at").notNull().defaultNow().$defaultFn(appNow),
     lastUsedAt: ts("last_used_at"),
     revokedAt: ts("revoked_at"),
   },
@@ -856,7 +861,7 @@ export const entity = pgTable(
     class: text("class"),
     unit: text("unit"),
     meta: jsonb("meta").$type<Record<string, unknown>>().notNull().default({}),
-    firstSeenAt: ts("first_seen_at").notNull().defaultNow(),
+    firstSeenAt: ts("first_seen_at").notNull().defaultNow().$defaultFn(appNow),
     goneAt: ts("gone_at"),
   },
   (t) => [primaryKey({ columns: [t.nodeId, t.entityId] })],
@@ -874,7 +879,7 @@ export const binding = pgTable(
     targetType: text("target_type").notNull(),
     targetId: uuid("target_id").notNull(),
     role: text("role").notNull(),
-    validFrom: ts("valid_from").notNull().defaultNow(),
+    validFrom: ts("valid_from").notNull().defaultNow().$defaultFn(appNow),
     validTo: ts("valid_to"),
     verifiedAt: ts("verified_at"),
   },
@@ -1043,7 +1048,7 @@ export const feedback = pgTable(
     height: integer("height"),
     context: jsonb("context").$type<FeedbackContext>().notNull(),
     createdAt: createdAt(),
-    updatedAt: ts("updated_at").notNull().defaultNow(),
+    updatedAt: ts("updated_at").notNull().defaultNow().$defaultFn(appNow),
   },
   (t) => [
     check("feedback_category_check", oneOf(t.category, FEEDBACK_CATEGORIES)),
@@ -1067,7 +1072,7 @@ export const equipment = pgTable(
     power: text("power").notNull().default("fixed"),
     watts: real("watts"),
     hoursPerDay: real("hours_per_day"),
-    inUseSince: date("in_use_since").notNull().default(sql`current_date`),
+    inUseSince: date("in_use_since").notNull().default(sql`current_date`).$defaultFn(appToday),
     notes: text("notes"),
     status: text("status").notNull().default("active"),
     retiredAt: ts("retired_at"),
@@ -1152,7 +1157,7 @@ export const equipmentPeriod = pgTable(
     equipmentId: uuid("equipment_id")
       .notNull()
       .references(() => equipment.id, { onDelete: "cascade" }),
-    startsAt: ts("starts_at").notNull().defaultNow(),
+    startsAt: ts("starts_at").notNull().defaultNow().$defaultFn(appNow),
     active: boolean("active").notNull(),
     power: text("power").notNull(),
     watts: real("watts"),
@@ -1176,7 +1181,7 @@ export const envReading = pgTable(
     targetId: uuid("target_id").notNull(),
     metric: text("metric").notNull(),
     value: real("value").notNull(),
-    time: ts("time").notNull().defaultNow(),
+    time: ts("time").notNull().defaultNow().$defaultFn(appNow),
     note: text("note"),
     /** Lux readings: `{ lights: LampState[] }`, the lights reaching the target when it was read. */
     data: jsonb("data").$type<Record<string, unknown>>().notNull().default({}),
@@ -1369,7 +1374,7 @@ export const target = pgTable(
     max: real("max"),
     critMin: real("crit_min"),
     critMax: real("crit_max"),
-    updatedAt: ts("updated_at").notNull().defaultNow(),
+    updatedAt: ts("updated_at").notNull().defaultNow().$defaultFn(appNow),
   },
   (t) => [
     primaryKey({ columns: [t.systemId, t.metric] }),

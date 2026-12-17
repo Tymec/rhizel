@@ -3,6 +3,7 @@ import { IDEMPOTENCY_HEADER } from "@rhizel/shared";
 import { eq, lt, sql } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
+import { clockMs, clockNow } from "../clock.js";
 import type { Db, Tx } from "../db/client.js";
 import { idempotencyKey } from "../db/schema.js";
 import { HttpError } from "../errors.js";
@@ -20,7 +21,7 @@ function madeAt(req: FastifyRequest, given?: string): string | undefined {
   const at = given ?? (req.body as { at?: unknown } | undefined)?.at;
   if (typeof at !== "string") return undefined;
   const t = Date.parse(at);
-  return Number.isFinite(t) && Date.now() - t > LATE_MS ? new Date(t).toISOString() : undefined;
+  return Number.isFinite(t) && clockMs() - t > LATE_MS ? new Date(t).toISOString() : undefined;
 }
 
 /**
@@ -67,6 +68,6 @@ export async function withIdempotency<T>(
 }
 
 /** Forgets keys older than 30 days (a queue never waits that long). */
-export async function cleanupIdempotencyKeys(db: Db, now = new Date()): Promise<void> {
+export async function cleanupIdempotencyKeys(db: Db, now = clockNow()): Promise<void> {
   await db.delete(idempotencyKey).where(lt(idempotencyKey.createdAt, new Date(now.getTime() - KEEP_DAYS * 86_400_000)));
 }

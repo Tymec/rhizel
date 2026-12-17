@@ -6,6 +6,7 @@ import { listActivity } from "../../activity/query.js";
 import { latestReadings, listMaintenance, scopeInfos } from "../../care/logs.js";
 import { careStatus } from "../../care/rules.js";
 import { listTasks } from "../../care/tasks.js";
+import { clockNow } from "../../clock.js";
 import { area, location, placement, plant, rack, site, species, system, vessel } from "../../db/schema.js";
 import { lightOf } from "../../env/light.js";
 import { latestEnvMany } from "../../env/readings.js";
@@ -142,7 +143,7 @@ export function registerReadTools(server: McpServer, { db, config }: McpDeps): v
             .innerJoin(site, eq(site.id, placement.siteId))
             .innerJoin(plant, eq(plant.id, placement.plantId))
             .where(and(eq(site.systemId, id), isNull(placement.validTo))),
-          latestReadings(db, "system", id).then((manual) => systemReadings(db, id, manual, new Date())),
+          latestReadings(db, "system", id).then((manual) => systemReadings(db, id, manual, clockNow())),
           listTargets(db, id),
           listTasks(db, config, { days: 7 }),
           affectsOf(db, { type: "system", id }),
@@ -154,7 +155,7 @@ export function registerReadTools(server: McpServer, { db, config }: McpDeps): v
           affected_by: affected,
           latest_readings: readings,
           /** Nodes on it (M2): status, battery and their other values (water levels, climate, light, soil). */
-          nodes: await systemNodeCards(db, id, new Date()),
+          nodes: await systemNodeCards(db, id, clockNow()),
           /** Per metric: limits, where they come from (plants, yours, built_in) and the plants' range. */
           targets,
           /** Open sensor alerts (list_alerts has the closed ones too). */

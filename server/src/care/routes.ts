@@ -14,6 +14,7 @@ import {
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { inGroup } from "../activity/context.js";
+import { clockNow } from "../clock.js";
 import { systemReadings } from "../nodes/values.js";
 import { withIdempotency } from "../offline/idempotency.js";
 import { addMaintenance, deleteMaintenance, deleteReading, latestReadings, listMaintenance } from "./logs.js";
@@ -67,7 +68,7 @@ export const careRoutes: FastifyPluginAsyncZod = async (app) => {
   app.get("/api/readings/latest", { schema: { querystring: ScopeQuery } }, async (req) => {
     const manual = await latestReadings(db, req.query.scope_type, req.query.scope_id);
     // A system shows its nodes' values too (M2, display only).
-    return req.query.scope_type === "system" ? systemReadings(db, req.query.scope_id, manual, new Date()) : manual;
+    return req.query.scope_type === "system" ? systemReadings(db, req.query.scope_id, manual, clockNow()) : manual;
   });
   app.delete("/api/readings/:id", { schema: { params: IdParams } }, async (req, reply) => {
     await inGroup(randomUUID(), () =>

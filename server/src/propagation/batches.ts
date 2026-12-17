@@ -18,6 +18,7 @@ import { and, asc, count, desc, eq, inArray, type SQL, sql } from "drizzle-orm";
 import { inGroup } from "../activity/context.js";
 import { changes, placeOf, record } from "../activity/record.js";
 import { aliasPatch, assertAliases } from "../aliases.js";
+import { clockNow } from "../clock.js";
 import type { Db, Executor } from "../db/client.js";
 import {
   batchCount,
@@ -165,10 +166,10 @@ async function batchTarget(tx: Executor, row: { id: string; speciesId: string; c
 
 /** When a sowing's uses happened: now for today's sowing, midday of an earlier day; never later than now. */
 const sowingTime = (sownAt: string, tz: string) => {
-  const now = new Date();
+  const now = clockNow();
   if (sownAt >= todayIn(tz, now)) return now;
   const noon = parseLocalTime(`${sownAt}T12:00`, tz) ?? new Date(`${sownAt}T12:00:00Z`);
-  return noon > now ? now : noon;
+  return noon.getTime() > now.getTime() ? now : noon;
 };
 
 export async function createBatch(db: Db, input: SeedBatchInput, ctx: CreateCtx, tz = "UTC"): Promise<BatchView> {
@@ -247,7 +248,7 @@ export async function patchBatch(db: Db, id: string, input: SeedBatchPatch, tz =
         cultivar: after.cultivar,
         firstSproutOn: after.first_sprout_on,
         aliases: after.aliases,
-        doneAt: after.status === "done" ? (old.status === "done" ? old.doneAt : new Date()) : null,
+        doneAt: after.status === "done" ? (old.status === "done" ? old.doneAt : clockNow()) : null,
         packetId: seeds.packetId,
         packetTaken: seeds.taken,
         packetLinkedLater: seeds.linkedLater,
@@ -354,7 +355,7 @@ export async function addCount(db: Db, id: string, input: BatchCount, tz = "UTC"
     if (input.sprouted > row.sownCount) throw invalid(`Sprouted can't be more than the ${row.sownCount} sown`);
     await tx.insert(batchCount).values({
       batchId: id,
-      time: input.at ? new Date(input.at) : new Date(),
+      time: input.at ? new Date(input.at) : clockNow(),
       sprouted: input.sprouted,
       alive: input.alive,
     });
@@ -401,7 +402,7 @@ export async function graduate(
       // A seedling's life starts at sowing: acquired on the sowing day, germinating from then, seedling from now.
       const germinates = sp.stages.includes("germinating");
       const seedling = sp.stages.includes("seedling");
-      const now = new Date();
+      const now = clockNow();
       for (const p of input.plants) {
         const plantId = await createPlant(
           tx,
@@ -427,7 +428,7 @@ export async function graduate(
           givenAway: row.givenAway + given,
           composted: row.composted + composted,
           status: input.done ? "done" : row.status,
-          ...(input.done && row.status !== "done" && { doneAt: new Date() }),
+          ...(input.done && row.status !== "done" && { doneAt: clockNow() }),
         })
         .where(eq(seedBatch.id, id));
 

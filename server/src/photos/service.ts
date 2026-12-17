@@ -4,6 +4,7 @@ import type { Photo, PhotoOwnerType } from "@rhizel/shared";
 import { and, eq, isNull } from "drizzle-orm";
 import { placeOf, record } from "../activity/record.js";
 import { scopeTarget } from "../care/logs.js";
+import { clockNow } from "../clock.js";
 import { purchaseTarget } from "../costs/purchases.js";
 import type { Db, Executor, Tx } from "../db/client.js";
 import {
@@ -98,7 +99,7 @@ export async function storePhoto(
   // Checked first so a photo for nothing writes no files; the locked check below is the one that holds.
   if (!(await ownerExists(ex, owner_type, owner_id))) throw invalid("That photo's owner doesn't exist");
   const id = crypto.randomUUID();
-  const now = new Date();
+  const now = clockNow();
   const dir = `${now.getUTCFullYear()}/${String(now.getUTCMonth() + 1).padStart(2, "0")}`;
   const file = `${dir}/${id}.jpg`;
   const thumb = `${dir}/${id}.thumb.jpg`;

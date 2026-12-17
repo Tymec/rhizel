@@ -26,6 +26,7 @@ import {
 import { and, desc, eq, gte, inArray, sql } from "drizzle-orm";
 import { changes, record } from "../activity/record.js";
 import { aliasPatch, assertAliases } from "../aliases.js";
+import { clockNow } from "../clock.js";
 import { defaultTimezone } from "../config.js";
 import { useTargetNames } from "../costs/names.js";
 import {
@@ -523,7 +524,7 @@ async function setArchived(db: Db, id: string, today: string, archived: boolean)
     if (!!old.archivedAt === archived) return one(tx, old, today);
     const [row] = await tx
       .update(product)
-      .set({ archivedAt: archived ? new Date() : null })
+      .set({ archivedAt: archived ? clockNow() : null })
       .where(eq(product.id, id))
       .returning();
     await record(tx, { action: archived ? "product.archive" : "product.restore", ...target(row!) });

@@ -10,6 +10,7 @@ import {
 } from "@rhizel/shared";
 import { and, desc, eq, gte, inArray, lt, lte, or, sql } from "drizzle-orm";
 import { placeOf, record } from "../activity/record.js";
+import { clockNow } from "../clock.js";
 import type { Db, Executor } from "../db/client.js";
 import { area, envReading, equipment, equipmentServes, plant, seedBatch, system, vessel } from "../db/schema.js";
 import { HttpError, NotFoundError } from "../errors.js";
@@ -114,7 +115,7 @@ const view = (r: typeof envReading.$inferSelect): EnvReadingView => ({
 export async function createEnvReading(
   db: Executor,
   input: EnvReadingInput,
-  now = new Date(),
+  now = clockNow(),
 ): Promise<EnvReadingView> {
   const { metric } = input;
   const type = input.target_type;

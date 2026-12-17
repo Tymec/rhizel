@@ -2,6 +2,7 @@ import { type PlantPlacement, recordHarvestIds, type TimelineEvent } from "@rhiz
 import { and, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { withVia } from "../activity/query.js";
 import { type CareWindow, careEvents, newestFirst, photoEvent } from "../care/timeline.js";
+import { clockNow } from "../clock.js";
 import { dayIn } from "../costs/occupancy.js";
 import { harvestValueMinor, marketPricesBySpecies, priceOn } from "../costs/prices.js";
 import { logCosts } from "../costs/scope.js";
@@ -180,7 +181,7 @@ export async function plantTimeline(db: Db, plantId: string, tz: string): Promis
     });
   events.push(...photos.map(photoEvent));
   if (p.endedAt) push(`ended:${p.id}`, p.endedAt, "ended", { status: p.status, reason: p.endReason });
-  const now = new Date();
+  const now = clockNow();
   for (const r of await recoveriesOf(db, [plantId])) {
     const days = Math.round((r.endsAt.getTime() - r.startedAt.getTime()) / 86_400_000);
     push(`recovery_start:${r.id}`, r.startedAt, "recovery_start", { reason: r.reason, days });

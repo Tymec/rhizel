@@ -2,6 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import type { KeyCreatedView, KeyCreateInput, KeyScope, KeyView } from "@rhizel/shared";
 import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import { record } from "../activity/record.js";
+import { clockNow } from "../clock.js";
 import type { Db, Executor } from "../db/client.js";
 import { accessKey } from "../db/schema.js";
 import { ConflictError, isUniqueViolation, NotFoundError } from "../errors.js";
@@ -55,7 +56,7 @@ export async function revokeKey(tx: Executor, id: string): Promise<KeyView> {
   const [old] = await tx.select().from(accessKey).where(eq(accessKey.id, id)).for("update");
   if (!old) throw new NotFoundError("No such key");
   if (old.revokedAt) return view(old);
-  const [row] = await tx.update(accessKey).set({ revokedAt: new Date() }).where(eq(accessKey.id, id)).returning();
+  const [row] = await tx.update(accessKey).set({ revokedAt: clockNow() }).where(eq(accessKey.id, id)).returning();
   await record(tx, { action: "key.revoke", target: ref(row!), data: { prefix: row!.prefix } });
   return view(row!);
 }
@@ -67,7 +68,7 @@ export async function authenticateKey(
   db: Db,
   token: string,
   scope: KeyScope,
-  now = new Date(),
+  now = clockNow(),
 ): Promise<KeyIdentity | null> {
   if (!token.startsWith(TOKEN_PREFIX)) return null;
   const [row] = await db

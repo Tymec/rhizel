@@ -11,9 +11,11 @@ import { type BackupLock, BUSY_MESSAGE, createBackupLock } from "./backup/lock.j
 import { backupRoutes } from "./backup/routes.js";
 import { careRoutes } from "./care/routes.js";
 import { sensorHooks } from "./care/sensorTasks.js";
+import { clockNow, useClock } from "./clock.js";
 import type { Config } from "./config.js";
 import { costsRoutes } from "./costs/routes.js";
 import type { Db } from "./db/client.js";
+import { DevClock, devClockRoutes } from "./dev/clock.js";
 import { envRoutes } from "./env/routes.js";
 import { HttpError, registerErrorHandling } from "./errors.js";
 import { EventBus } from "./events/bus.js";
@@ -68,6 +70,8 @@ declare module "fastify" {
     rules: RulesEngine;
     /** Status light attention sync (M5b). */
     lights: LightSync;
+    /** The development clock (RHIZEL_DEV_CLOCK=1), null when off; main.ts attaches the scheduler to it. */
+    devClock: DevClock | null;
   }
 }
 
@@ -106,6 +110,13 @@ export async function buildApp(config: Config, deps: AppDeps): Promise<FastifyIn
   app.setValidatorCompiler(validatorCompiler);
   app.setSerializerCompiler(serializerCompiler);
   app.decorate("config", config);
+  // Before anything reads the time: the rules engine notes when it started.
+  const devClock = config.devClock ? new DevClock() : null;
+  app.decorate("devClock", devClock);
+  if (devClock) {
+    const restore = useClock(devClock);
+    app.addHook("onClose", async () => restore());
+  }
   app.decorate("db", deps.db);
   const writeRoutes: string[] = [];
   app.decorate("writeRoutes", writeRoutes);
@@ -122,11 +133,11 @@ export async function buildApp(config: Config, deps: AppDeps): Promise<FastifyIn
       config,
       bus: app.bus,
       log: app.log,
-      notify: (a, change) => notifyAlert(deps.db, config, a, change, new Date()),
+      notify: (a, change) => notifyAlert(deps.db, config, a, change, clockNow()),
       ...sensorHooks(deps.db, config, (event) => {
         app.bus.emit({ type: "live", event });
         if (event.type === "task" && event.change === "opened")
-          void notifySensorTask(deps.db, config, event.id, new Date()).catch((err) =>
+          void notifySensorTask(deps.db, config, event.id, clockNow()).catch((err) =>
             app.log.warn({ err: String(err) }, "sensor task notification failed"),
           );
       }),
@@ -196,6 +207,7 @@ export async function buildApp(config: Config, deps: AppDeps): Promise<FastifyIn
   await app.register(keyRoutes);
   await app.register(nodeRoutes);
   await app.register(simRoutes);
+  if (devClock) await app.register(devClockRoutes(devClock));
   await app.register(feedbackRoutes);
   await app.register(mcpRoutes);
   await app.register(wishRoutes);

@@ -9,6 +9,7 @@ import {
 } from "@rhizel/shared";
 import { eq, inArray, isNull, ne, sql } from "drizzle-orm";
 import { changes, record } from "../activity/record.js";
+import { clockNow } from "../clock.js";
 import type { Config } from "../config.js";
 import type { Executor } from "../db/client.js";
 import { accessKey, node, setting } from "../db/schema.js";
@@ -22,7 +23,7 @@ export async function timezoneFor(db: Executor, config: Pick<Config, "timezone">
 }
 
 /** Today ("YYYY-MM-DD") in the user's timezone. */
-export async function todayFor(db: Executor, config: Config, now = new Date()): Promise<string> {
+export async function todayFor(db: Executor, config: Config, now = clockNow()): Promise<string> {
   return todayIn(await timezoneFor(db, config), now);
 }
 

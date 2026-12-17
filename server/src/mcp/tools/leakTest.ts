@@ -2,6 +2,7 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { ElicitResultSchema } from "@modelcontextprotocol/sdk/types.js";
 import { localClock } from "@rhizel/shared";
 import { z } from "zod";
+import { clockNow } from "../../clock.js";
 import { assertPassTime, getSystemView, recordLeakTest } from "../../places/service.js";
 import { timezoneFor } from "../../settings/service.js";
 import type { McpDeps } from "../server.js";
@@ -46,7 +47,7 @@ export function registerLeakTestTool(server: McpServer, { db, config }: McpDeps)
         // Before the form: don't ask the grower to confirm a test that can't be recorded.
         assertPassTime(new Date(sys.created_at), passedAt);
         const tz = await timezoneFor(db, config);
-        const ended = localClock(passedAt ? new Date(passedAt) : new Date(), tz);
+        const ended = localClock(passedAt ? new Date(passedAt) : clockNow(), tz);
 
         if (server.server.getClientCapabilities()?.elicitation) {
           if (args.owner_confirmation !== undefined)
