@@ -5,13 +5,16 @@ import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useLogCare, useTaskAction, useUndoCare } from "../src/api/careQueries";
 import { useAddJournal, useUploadPhoto } from "../src/api/plantQueries";
+import { OfflineLine } from "../src/components/OfflineLine";
 import { TimelineList } from "../src/components/Timeline";
 import { clearOutbox, list } from "../src/offline/outbox";
 import { startReapply } from "../src/offline/reapply";
-import { mockApi, trackClient } from "./render";
+import { flush } from "../src/offline/sender";
+import { mockApi, renderAt, trackClient } from "./render";
 
 const SYS = "11111111-1111-4111-8111-111111111111";
 const PLANT = "22222222-2222-4222-8222-222222222222";
+const EQ = "44444444-4444-4444-8444-444444444444";
 const task: TaskView = {
   id: "rule:33333333-3333-4333-8333-333333333333",
   kind: "water",
@@ -157,5 +160,79 @@ describe("care made offline", () => {
     expect(out).toMatchObject({ id: "m1" });
     expect(calls).toHaveLength(1);
     expect(await list()).toEqual([]);
+  });
+});
+
+describe("upkeep made offline", () => {
+  const upkeepTask: TaskView = {
+    ...task,
+    id: "rule:55555555-5555-4555-8555-555555555555",
+    kind: "clean",
+    scope: { type: "equipment", id: EQ, name: "Pump", room: "Bedroom" },
+  };
+
+  it("an upkeep log on equipment waits as one maintenance entry and the line counts it", async () => {
+    onlineManager.setOnline(false);
+    vi.stubGlobal("fetch", vi.fn());
+    const { result } = renderHook(() => useLogCare(), { wrapper });
+    await act(() => result.current.mutateAsync({ scope_type: "equipment", scope_id: EQ, kind: "clean" }));
+    const entries = await list();
+    expect(entries).toHaveLength(1);
+    expect(entries[0]).toMatchObject({
+      path: "/api/maintenance",
+      body: { scope_type: "equipment", scope_id: EQ, kind: "clean" },
+    });
+    renderAt(<OfflineLine />, { path: "/", url: "/", client: qc });
+    expect(await screen.findByRole("button", { name: /1 waiting to sync/ })).toBeInTheDocument();
+  });
+
+  it("when the connection is back it is sent once, with its key", async () => {
+    onlineManager.setOnline(false);
+    const { result } = renderHook(() => useLogCare(), { wrapper });
+    vi.stubGlobal("fetch", vi.fn());
+    await act(() => result.current.mutateAsync({ scope_type: "equipment", scope_id: EQ, kind: "clean" }));
+    const [e] = await list();
+    const sent: { path: string; key: string | null; body: unknown }[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (u: string, init: RequestInit) => {
+        sent.push({
+          path: u,
+          key: new Headers(init.headers).get("idempotency-key"),
+          body: JSON.parse(init.body as string),
+        });
+        return new Response(JSON.stringify({ id: "m1" }), {
+          status: 201,
+          headers: { "content-type": "application/json" },
+        });
+      }),
+    );
+    onlineManager.setOnline(true);
+    await flush(qc);
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toMatchObject({ path: "/api/maintenance", key: e!.id, body: { scope_type: "equipment" } });
+    expect(await list()).toEqual([]);
+  });
+
+  it("an upkeep task done offline leaves Today and is queued with its equipment scope", async () => {
+    onlineManager.setOnline(false);
+    vi.stubGlobal("fetch", vi.fn());
+    qc.setQueryData(["tasks", 2], [upkeepTask]);
+    const { result } = renderHook(() => useTaskAction(), { wrapper });
+    await act(() => result.current.mutateAsync({ task: upkeepTask, action: "done", body: {} }));
+    expect(qc.getQueryData<TaskView[]>(["tasks", 2])).toEqual([]);
+    const [e] = await list();
+    expect(e).toMatchObject({
+      path: `/api/tasks/${upkeepTask.id}/done`,
+      task: { kind: "clean", scope_type: "equipment", scope_id: EQ },
+    });
+  });
+
+  it("upkeep never queues a reading", async () => {
+    onlineManager.setOnline(false);
+    vi.stubGlobal("fetch", vi.fn());
+    const { result } = renderHook(() => useLogCare(), { wrapper });
+    await act(() => result.current.mutateAsync({ scope_type: "equipment", scope_id: EQ, kind: "clean" }));
+    expect((await list()).filter((e) => e.path === "/api/readings")).toEqual([]);
   });
 });
