@@ -1,11 +1,11 @@
 import { BACKUP_SETTING_KEYS } from "@rhizel/shared";
 import { getTableColumns, inArray, type SQL } from "drizzle-orm";
-import type { PgTable } from "drizzle-orm/pg-core";
+import type { PgColumn, PgTable } from "drizzle-orm/pg-core";
 import type { Db } from "../db/client.js";
 import * as s from "../db/schema.js";
-import { EXPORT_TABLES } from "../export/service.js";
+import { EXPORT_TABLES, rowOut } from "../export/service.js";
 
-type Source = { table: PgTable; where?: SQL };
+type Source = { table: PgTable; where?: SQL; blank?: readonly string[] };
 
 const { settings: _effective, ...rest } = EXPORT_TABLES;
 
@@ -23,19 +23,15 @@ export const BACKUP_TABLES = {
 type BackupTable = keyof typeof BACKUP_TABLES;
 export type BackupData = Record<string, Record<string, unknown>[]>;
 
-/** A table's columns: the Drizzle key, the database name and the column itself. */
-const columnsOf = (table: PgTable) =>
-  Object.entries(getTableColumns(table)).map(([key, column]) => ({ key, name: column.name, column }));
-
 /** Every backed-up row, keyed by database column name, read in one consistent snapshot. */
 export async function collectData(db: Db): Promise<BackupData> {
   return db.transaction(
     async (tx) => {
       const out: BackupData = {};
       for (const [name, src] of Object.entries(BACKUP_TABLES) as [BackupTable, Source][]) {
-        const cols = columnsOf(src.table);
+        const cols: [string, PgColumn][] = Object.entries(getTableColumns(src.table));
         const rows = (await tx.select().from(src.table).where(src.where)) as Record<string, unknown>[];
-        out[name] = rows.map((r) => Object.fromEntries(cols.map((c) => [c.name, r[c.key]])));
+        out[name] = rows.map((r) => rowOut(src, cols, r));
       }
       return out;
     },

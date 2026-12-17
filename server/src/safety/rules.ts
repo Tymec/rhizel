@@ -10,6 +10,7 @@ import { SENSOR_CHECK, withActor } from "../activity/context.js";
 import type { Executor } from "../db/client.js";
 import { alert } from "../db/schema.js";
 import { type AlertChange, type AlertKey, type AlertRow, type AlertWant, syncAlert } from "../rules/alerts.js";
+import { testNodeSql } from "../sim/testData.js";
 
 const MIN = 60_000;
 const DAY = 86_400_000;
@@ -37,7 +38,8 @@ type AttachedNode = {
   role: string;
   rack_id: string | null;
   conn: string;
-  simulated: boolean;
+  /** Its data is test data (sim/testData.ts). */
+  test: boolean;
   safety: SafetyPayload | null;
   created_at: string;
 };
@@ -92,7 +94,7 @@ async function evalAll(
   };
 
   const nodes = (await db.execute(sql`
-    SELECT n.id, n.role, n.rack_id, n.conn, n.simulated, n.safety, n.created_at
+    SELECT n.id, n.role, n.rack_id, n.conn, ${testNodeSql("n")} AS test, n.safety, n.created_at
     FROM node n
     WHERE n.status = 'attached' AND n.removed_at IS NULL
   `)) as unknown as AttachedNode[];
@@ -187,7 +189,7 @@ async function evalAll(
   };
 
   for (const n of nodes) {
-    const test = n.simulated;
+    const test = n.test;
     const s = n.safety;
     const nodeLeaks = leakByNode.get(n.id) ?? [];
 
@@ -323,7 +325,7 @@ async function evalAll(
       const first = state.disagreeSince.get(rackId) ?? t;
       state.disagreeSince.set(rackId, first);
       if (t - first >= BUS_DISAGREEMENT_GRACE_MS) {
-        const test = busNodes.every((n) => n.simulated);
+        const test = busNodes.every((n) => n.test);
         await sync(
           { scopeType: "rack", scopeId: rackId, kind: "bus_disagreement", metric: null },
           { severity: "critical", value: null, limit: null, test },

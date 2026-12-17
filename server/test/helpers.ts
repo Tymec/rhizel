@@ -66,7 +66,14 @@ export const SPECIES_DATA_DIR = fileURLToPath(new URL("../../data/species", impo
  * `species: true` loads the built-in species.
  */
 export async function makeTestApp(
-  opts: { trustProxy?: boolean; webDist?: string; species?: boolean; nodes?: boolean; devClock?: boolean } = {},
+  opts: {
+    trustProxy?: boolean;
+    webDist?: string;
+    species?: boolean;
+    nodes?: boolean;
+    devClock?: boolean;
+    devSimNodes?: boolean;
+  } = {},
 ): Promise<TestApp> {
   const baseUrl = inject("pgUrl");
   const name = `t_${randomUUID().replaceAll("-", "")}`;
@@ -92,6 +99,7 @@ export async function makeTestApp(
       backupDir,
       mqtt,
       devClock: opts.devClock,
+      ...(opts.devSimNodes && { devSimNodes: true }),
     },
     { db, nodes },
   );

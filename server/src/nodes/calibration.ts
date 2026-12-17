@@ -16,6 +16,7 @@ import type { Db, Executor } from "../db/client.js";
 import { binding, calibration, careRule, entity, maintenance, node, reservoir, sample } from "../db/schema.js";
 import { ConflictError, NotFoundError } from "../errors.js";
 import { type AlertChange, type AlertRow, syncAlert } from "../rules/alerts.js";
+import { isTestNode, testNodeSql } from "../sim/testData.js";
 import { chemFreshWindowMs } from "./offline.js";
 import { sendCommand } from "./rpc.js";
 import type { NodesRuntime } from "./runtime.js";
@@ -134,7 +135,7 @@ export async function runCalibrationStep(db: Db, rt: NodesRuntime, nodeId: strin
         tx,
         { scopeType: "node", scopeId: nodeId, kind: "probe_slope_low", metric: input.entity_id },
         slopePct < PROBE_SLOPE_MIN
-          ? { severity: "warning", value: slopePct, limit: PROBE_SLOPE_MIN, test: n.simulated }
+          ? { severity: "warning", value: slopePct, limit: PROBE_SLOPE_MIN, test: await isTestNode(tx, nodeId) }
           : null,
         now,
         { slope_pct: slopePct },
@@ -210,7 +211,7 @@ export async function checkPenMismatch(
   const alertChanges: { alert: AlertRow; change: AlertChange }[] = [];
   for (const { metric, hand } of checks) {
     const boundNodes = (await tx.execute(sql`
-      SELECT DISTINCT n.id, n.name, n.chem_s, n.simulated, b.entity_id
+      SELECT DISTINCT n.id, n.name, n.chem_s, ${testNodeSql("n")} AS test, b.entity_id
       FROM binding b
       JOIN node n ON n.id = b.node_id AND n.status = 'attached' AND n.conn = 'online'
       LEFT JOIN reservoir r ON b.target_type = 'reservoir' AND r.id = b.target_id
@@ -222,7 +223,7 @@ export async function checkPenMismatch(
       id: string;
       name: string | null;
       chem_s: number | null;
-      simulated: boolean;
+      test: boolean;
       entity_id: string;
     }[];
 
@@ -243,7 +244,7 @@ export async function checkPenMismatch(
         const ch = await syncAlert(
           tx,
           { scopeType: "node", scopeId: bn.id, kind: "pen_mismatch", metric },
-          { severity: "warning", value: nodeVal, limit: hand, test: bn.simulated },
+          { severity: "warning", value: nodeVal, limit: hand, test: bn.test },
           now,
           { hand, node: nodeVal },
         );

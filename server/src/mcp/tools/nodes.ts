@@ -127,7 +127,9 @@ export function registerNodeTools(server: McpServer, { db, config, nodes }: McpD
       run(async () => {
         const rt = requireRuntime(nodes());
         const tz = await timezoneFor(db, config);
-        await db.transaction((tx) => attachNode(tx, rt, node_id, { system_id, ...(name && { name }) }, tz));
+        await db.transaction((tx) =>
+          attachNode(tx, rt, node_id, { system_id, ...(name && { name }) }, tz, { simOnAnySystem: config.devSimNodes }),
+        );
         return view(node_id);
       }),
   );

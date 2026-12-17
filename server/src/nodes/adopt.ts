@@ -64,7 +64,8 @@ async function applyAdoptOrBindings(
     if (!rk) throw new NotFoundError("No such rack");
   }
 
-  // Validate all targets exist and enforce simulated <-> test-system fence.
+  // Validate all targets exist and enforce simulated <-> test-system fence (lifted only by RHIZEL_DEV_SIM_NODES).
+  const fenced = r.simulated && !config.devSimNodes;
   const sysIds = [...new Set(input.bindings.filter((b) => b.target_type === "system").map((b) => b.target_id))];
   const resIds = [...new Set(input.bindings.filter((b) => b.target_type === "reservoir").map((b) => b.target_id))];
   const rackIds = [...new Set(input.bindings.filter((b) => b.target_type === "rack").map((b) => b.target_id))];
@@ -79,7 +80,7 @@ async function applyAdoptOrBindings(
     for (const sid of sysIds) {
       const s = sysMap.get(sid);
       if (!s) throw new NotFoundError("No such system");
-      if (r.simulated && !s.isTest) throw new ConflictError("Simulated nodes attach only to test systems");
+      if (fenced && !s.isTest) throw new ConflictError("Simulated nodes attach only to test systems");
     }
   }
   if (resIds.length) {
@@ -97,7 +98,7 @@ async function applyAdoptOrBindings(
     for (const rid of resIds) {
       const res = resMap.get(rid);
       if (!res || res.status === "retired") throw new NotFoundError("No such reservoir");
-      if (r.simulated && !res.isTest) throw new ConflictError("Simulated nodes attach only to test systems");
+      if (fenced && !res.isTest) throw new ConflictError("Simulated nodes attach only to test systems");
     }
   }
   if (rackIds.length) {

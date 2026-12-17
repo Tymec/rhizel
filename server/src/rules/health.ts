@@ -4,6 +4,7 @@ import { SENSOR_CHECK, withActor } from "../activity/context.js";
 import type { Executor } from "../db/client.js";
 import { alert } from "../db/schema.js";
 import { CHEM_ENTITIES, chemFreshWindowMs, isOffline, nodeIntervalMs } from "../nodes/offline.js";
+import { testNodeSql } from "../sim/testData.js";
 import { type AlertChange, type AlertKey, type AlertRow, type AlertWant, syncAlert } from "./alerts.js";
 
 /** What the health check knows about the server's own connection (M5a design §2). */
@@ -38,7 +39,8 @@ type NodeRow = {
   last_seen_at: string | null;
   report_s: number | null;
   chem_s: number | null;
-  simulated: boolean;
+  /** Its data is test data (sim/testData.ts). */
+  test: boolean;
   battery: number | null;
   cfg_rev: number | null;
   cfg_desired_at: string | null;
@@ -80,7 +82,7 @@ async function check(db: Executor, state: HealthState, now: Date): Promise<Chang
   );
 
   const nodes = (await db.execute(sql`
-    SELECT n.id, n.role, n.safety, n.power, n.conn, n.conn_at, n.last_seen_at, n.report_s, n.chem_s, n.simulated,
+    SELECT n.id, n.role, n.safety, n.power, n.conn, n.conn_at, n.last_seen_at, n.report_s, n.chem_s, ${testNodeSql("n")} AS test,
       (SELECT s.value FROM entity e JOIN sample s ON s.node_id = e.node_id AND s.entity_id = e.entity_id
        WHERE e.node_id = n.id AND e.class = 'battery' AND s.value IS NOT NULL ORDER BY s.time DESC LIMIT 1) AS battery,
       c.rev AS cfg_rev, c.desired_at AS cfg_desired_at, c.reported_rev AS cfg_reported_rev, c.rejected AS cfg_rejected
@@ -137,7 +139,7 @@ async function check(db: Executor, state: HealthState, now: Date): Promise<Chang
     : new Set<string>();
 
   for (const n of nodes) {
-    const test = n.simulated;
+    const test = n.test;
     const nodeKey = (
       kind:
         | "node_offline"

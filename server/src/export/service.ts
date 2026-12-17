@@ -5,11 +5,17 @@ import type { Config } from "../config.js";
 import type { Executor } from "../db/client.js";
 import * as s from "../db/schema.js";
 import { getSettings } from "../settings/service.js";
+import { testNodeIds } from "../sim/testData.js";
 
-type Source = { table: PgTable; where?: SQL };
+/** `blank`: columns (Drizzle keys) always written as null. */
+type Source = { table: PgTable; where?: SQL; blank?: readonly string[] };
 
-/** Rows of nodes that aren't simulated. */
-const realNode = (col: PgColumn) => sql`${col} NOT IN (SELECT id FROM node WHERE simulated)`;
+/** Rows of nodes whose data isn't test data: not simulated, or attached to a normal system (sim/testData.ts). */
+const realNode = (col: PgColumn) => sql`${col} NOT IN (${testNodeIds})`;
+
+/** A row by database column name, with the source's blanked columns as null. */
+export const rowOut = (src: Source, cols: [string, PgColumn][], r: Record<string, unknown>) =>
+  Object.fromEntries(cols.map(([k, c]) => [c.name, src.blank?.includes(k) ? null : r[k]]));
 
 /** Export name → table, in this order. Secrets (channel.*, vapid, push devices) and notify_log stay out. */
 export const EXPORT_TABLES = {
@@ -44,8 +50,11 @@ export const EXPORT_TABLES = {
   targets: { table: s.target, where: sql`${s.target.systemId} NOT IN (SELECT id FROM system WHERE is_test)` },
   /** Sensor alerts, open and closed (M5a); test ones stay out. JSON only. */
   alerts: { table: s.alert, where: eq(s.alert.test, false) },
-  /** Nodes (M2): real ones only. Simulated nodes and everything of theirs stay out (design §7). */
-  nodes: { table: s.node, where: eq(s.node.simulated, false) },
+  /**
+   * Nodes (M2): real ones only. Simulated nodes and everything of theirs stay out (design §7), unless one is
+   * attached to a normal system (RHIZEL_DEV_SIM_NODES). The simulator's state and login (`sim`) never leave.
+   */
+  nodes: { table: s.node, where: realNode(s.node.id), blank: ["sim"] },
   commissioning: {
     table: s.commissioning,
     where: sql`${s.commissioning.nodeId} IS NULL OR ${realNode(s.commissioning.nodeId)}`,
@@ -63,7 +72,7 @@ export const EXPORT_TABLES = {
   activity: {
     table: s.activity,
     // A real node's row is never deleted (removed ones stay); a node row that's gone was a simulated one.
-    where: sql`${s.activity.action} NOT LIKE 'sim.%' AND NOT coalesce(${s.activity.targetType} = 'node' AND (${s.activity.targetId} IN (SELECT id FROM node WHERE simulated) OR ${s.activity.targetId} NOT IN (SELECT id FROM node)), false)`,
+    where: sql`${s.activity.action} NOT LIKE 'sim.%' AND NOT coalesce(${s.activity.targetType} = 'node' AND (${s.activity.targetId} IN (${testNodeIds}) OR ${s.activity.targetId} NOT IN (SELECT id FROM node)), false)`,
   },
   /** The effective Settings values (defaults included), never the stored channel secrets. */
   settings: { table: s.setting },
@@ -108,7 +117,7 @@ export async function exportRows(
   const rows = (await db.select().from(src.table).where(src.where)) as Record<string, unknown>[];
   return {
     columns: cols.map(([, c]) => c.name),
-    rows: rows.map((r) => Object.fromEntries(cols.map(([k, c]) => [c.name, r[k]]))),
+    rows: rows.map((r) => rowOut(src, cols, r)),
   };
 }
 
