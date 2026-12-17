@@ -1,4 +1,4 @@
-import { CARE_KINDS, type CareKind, RESERVOIR_KINDS } from "@rhizel/shared";
+import { CARE_KINDS, type CareKind, EQUIPMENT_CARE_KINDS, RESERVOIR_KINDS } from "@rhizel/shared";
 import { useState } from "react";
 import { type Rule, type Scope, useCreateRule, useDeleteRule, usePatchRule, useRules } from "../../api/careQueries";
 import { strings } from "../../strings";
@@ -69,25 +69,28 @@ export function RemindersList({ scope }: { scope: Scope }) {
   );
 }
 
-function RuleForm({
+/** The reminder form: a new one (kinds not yet taken, `initialKind` chosen) or an existing rule's interval. */
+export function RuleForm({
   scope,
   rule,
   taken,
+  initialKind,
   onDone,
 }: {
   scope: Scope;
   rule: Rule | null;
   taken: Rule[];
+  initialKind?: CareKind;
   onDone: () => void;
 }) {
   const patch = usePatchRule();
   const create = useCreateRule();
   const remove = useDeleteRule();
-  const free = CARE_KINDS.filter(
+  const free = (scope.type === "equipment" ? EQUIPMENT_CARE_KINDS : CARE_KINDS).filter(
     (k) =>
       (k === "custom" || !taken.some((r) => r.kind === k)) && !(scope.type === "plant" && RESERVOIR_KINDS.includes(k)),
   );
-  const [kind, setKind] = useState<CareKind>(rule?.kind ?? free[0] ?? "custom");
+  const [kind, setKind] = useState<CareKind>(rule?.kind ?? initialKind ?? free[0] ?? "custom");
   const [text, setText] = useState(rule?.text ?? "");
   const [mode, setMode] = useState<"remind" | "none">(rule && rule.every_days === null ? "none" : "remind");
   const [days, setDays] = useState(rule?.every_days ?? 7);

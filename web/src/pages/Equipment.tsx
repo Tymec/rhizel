@@ -1,12 +1,15 @@
-import type { EquipmentDetail, ServeTarget } from "@rhizel/shared";
+import type { CareKind, EquipmentDetail, ServeTarget } from "@rhizel/shared";
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router";
+import type { Rule } from "../api/careQueries";
 import { ApiRequestError } from "../api/client";
 import { useEquipmentDetail } from "../api/envQueries";
 import { useRestoreEquipment } from "../api/gearQueries";
 import { useLocations } from "../api/queries";
 import { areaHref } from "../areas";
+import { ActionMenu } from "../components/ActionMenu";
 import { EquipmentSheet } from "../components/gear/EquipmentSheet";
+import { Icon } from "../components/icons";
 import { Card, Row, TopBar } from "../components/kit";
 import { errorText, loadErrorText } from "../components/SaveForm";
 import { Skeleton } from "../components/Skeleton";
@@ -15,6 +18,7 @@ import { useWide } from "../useWide";
 import { NowCard } from "./equipment/NowCard";
 import { ReadingsCard } from "./equipment/ReadingsCard";
 import { ThisMonthCard } from "./equipment/ThisMonthCard";
+import { RuleSheet, UpkeepCard } from "./equipment/UpkeepCard";
 
 const P = strings.gear.page;
 const S = strings.gear.equipment;
@@ -58,6 +62,8 @@ export function Equipment() {
   const wide = useWide();
   const navigate = useNavigate();
   const [editing, setEditing] = useState(false);
+  const [menu, setMenu] = useState(false);
+  const [rule, setRule] = useState<{ editing: Rule | "new"; kind?: CareKind } | null>(null);
   const gone = detail.error instanceof ApiRequestError && detail.error.status === 404;
   // Deleted from the sheet: nothing left to show.
   useEffect(() => {
@@ -70,9 +76,22 @@ export function Equipment() {
   // The area it sits in (several: all of them), else the room.
   const where = e.reaches.areas.length ? e.reaches.areas.map((a) => a.name).join(", ") : room?.name;
   const stopped = e.status === "retired";
+  const moreButton = (
+    <button type="button" className="icon-button" aria-label={P.menu} onClick={() => setMenu(true)}>
+      <Icon name="more" />
+    </button>
+  );
+  const upkeep = (
+    <UpkeepCard e={e} onAdd={(kind) => setRule({ editing: "new", kind })} onEdit={(r) => setRule({ editing: r })} />
+  );
   return (
     <section className="page stack">
-      <TopBar backTo={`/places/${e.location_id}`} backLabel={room?.name ?? P.back} title={e.name} />
+      <TopBar
+        backTo={`/places/${e.location_id}`}
+        backLabel={room?.name ?? P.back}
+        title={e.name}
+        menu={!wide && !stopped && moreButton}
+      />
       <header className="page-head">
         <div className="page-head-main">
           <h1>{e.name}</h1>
@@ -87,6 +106,7 @@ export function Equipment() {
           <button type="button" className={wide ? "button-outline" : "button-soft"} onClick={() => setEditing(true)}>
             {strings.actions.edit}
           </button>
+          {wide && !stopped && moreButton}
         </div>
       </header>
       {restore.error && (
@@ -98,6 +118,7 @@ export function Equipment() {
         <div className="equipment-cols">
           <div className="stack">
             <NowCard e={e} withReach={false} />
+            {upkeep}
             <ReadingsCard e={e} />
           </div>
           <div className="stack">
@@ -108,10 +129,25 @@ export function Equipment() {
       ) : (
         <div className="stack">
           <NowCard e={e} withReach />
+          {upkeep}
           <ReadingsCard e={e} />
           <ThisMonthCard e={e} />
         </div>
       )}
+      <ActionMenu
+        open={menu}
+        title={e.name}
+        onClose={() => setMenu(false)}
+        items={[
+          {
+            key: "reminder",
+            label: strings.gear.upkeep.addReminder,
+            sub: strings.gear.upkeep.addReminderSub,
+            onSelect: () => setRule({ editing: "new" }),
+          },
+        ]}
+      />
+      <RuleSheet e={e} editing={rule?.editing ?? null} initialKind={rule?.kind} onClose={() => setRule(null)} />
       <EquipmentSheet
         open={editing}
         onClose={() => setEditing(false)}

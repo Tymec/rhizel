@@ -1124,3 +1124,24 @@ h1 {
   padding: 8px 14px 12px;
   border-top: 1px solid var(--line);
 }
+/* Upkeep rows: the interval and the last done day on two lines. */
+.upkeep-sub > span {
+  display: block;
+}
+.upkeep-side {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.upkeep-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 0 14px 14px;
+}
+.upkeep-empty {
+  padding: 14px 14px 10px;
+}
+.upkeep-empty p {
+  margin: 4px 0 0;
+}
