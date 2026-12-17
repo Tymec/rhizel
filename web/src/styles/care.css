@@ -381,7 +381,8 @@
 .vessel-head-text {
   flex: 1;
 }
-.vessel-head-text .badge {
+.vessel-head-text .badge,
+.vessel-head-text .heated-badge {
   justify-self: start;
   margin-top: 4px;
 }

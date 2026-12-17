@@ -10,6 +10,7 @@ import { PhoneSafetyLink } from "../components/BottomNav";
 import { kindLabel, useToday } from "../components/care/careWords";
 import { TextField } from "../components/fields";
 import { ProductForm } from "../components/gear/ProductForm";
+import { HeatedBadge } from "../components/HeatedBadge";
 import { Icon } from "../components/icons";
 import { EmptyBox, Panel, Segmented } from "../components/kit";
 import { LidMap, occupantsBySite } from "../components/LidMap";
@@ -94,6 +95,7 @@ function PlaceCard({
         <span className="place-card-name">
           <b>{s.name}</b>
           {s.is_test && <span className="badge badge-plain node-sim">{strings.nodes.testBadge}</span>}
+          <HeatedBadge heated={s.heated} />
           {maintActive && <span className="badge badge-warn node-sim">{strings.safety.maintBadge}</span>}
         </span>
         <span className="muted">
@@ -153,6 +155,7 @@ function VesselCard({
         <span className="place-card-name">
           <b>{v.name}</b>
           <span className="badge badge-plain">{strings.places.vesselTag}</span>
+          <HeatedBadge heated={v.heated} />
         </span>
         <span className="ellipsis muted">
           {strings.propagation.kinds[v.kind]} · {strings.propagation.media[v.medium]}

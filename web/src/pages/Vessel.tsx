@@ -14,6 +14,7 @@ import { ScopeHistory } from "../components/care/ScopeHistory";
 import { MoneyCard } from "../components/costs/MoneyCard";
 import { SelectField, TextField } from "../components/fields";
 import { AffectsCard } from "../components/gear/AffectsCard";
+import { HeatedBadge } from "../components/HeatedBadge";
 import { Icon } from "../components/icons";
 import { Card, Row, TopBar } from "../components/kit";
 import { useLogLight } from "../components/light/useLogLight";
@@ -186,6 +187,11 @@ export function Vessel() {
               </>
             )}
           </p>
+          {v.heated && (
+            <p className="page-head-badges">
+              <HeatedBadge heated={v.heated} />
+            </p>
+          )}
         </div>
         {wide && (
           <div className="page-head-actions">

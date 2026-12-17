@@ -26,6 +26,7 @@ import { ScopeHistory } from "../components/care/ScopeHistory";
 import { MoneyCard } from "../components/costs/MoneyCard";
 import { SelectField, TextArea, TextField } from "../components/fields";
 import { AffectsCard } from "../components/gear/AffectsCard";
+import { HeatedBadge } from "../components/HeatedBadge";
 import { Icon } from "../components/icons";
 import { TopBar } from "../components/kit";
 import { LidMap, occupantsBySite } from "../components/LidMap";
@@ -168,6 +169,11 @@ export function System() {
               </>
             )}
           </p>
+          {s.heated && (
+            <p className="page-head-badges">
+              <HeatedBadge heated={s.heated} />
+            </p>
+          )}
         </div>
         {!retired && coveringProbe && coveringNode && coveringNode.liveness === "online" && (
           <div className="page-head-actions">

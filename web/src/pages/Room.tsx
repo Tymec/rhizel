@@ -12,6 +12,7 @@ import { MoneyCard } from "../components/costs/MoneyCard";
 import { TextField } from "../components/fields";
 import { EquipmentCard } from "../components/gear/EquipmentCard";
 import { EquipmentSheet } from "../components/gear/EquipmentSheet";
+import { HeatedBadge } from "../components/HeatedBadge";
 import { Icon } from "../components/icons";
 import { Card, EmptyBox, Row, TopBar } from "../components/kit";
 import { errorText, loadErrorText, SaveForm } from "../components/SaveForm";
@@ -43,6 +44,7 @@ function SystemRows({ systems }: { systems: SystemView[] }) {
             </>
           }
           sub={`${strings.systemTypes[s.type]} · ${strings.statuses[s.status]}`}
+          badges={<HeatedBadge heated={s.heated} />}
           chevron
         />
       ))}
@@ -148,7 +150,14 @@ export function Room() {
       </div>
       <Card>
         {ves.map((v) => (
-          <Row key={v.id} to={`/vessels/${v.id}`} title={v.name} sub={strings.propagation.kinds[v.kind]} chevron />
+          <Row
+            key={v.id}
+            to={`/vessels/${v.id}`}
+            title={v.name}
+            sub={strings.propagation.kinds[v.kind]}
+            badges={<HeatedBadge heated={v.heated} />}
+            chevron
+          />
         ))}
       </Card>
     </section>

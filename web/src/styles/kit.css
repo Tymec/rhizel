@@ -240,6 +240,9 @@
   color: var(--muted);
 }
 /* The Heated badge: a muted pill with a flame (style guide §4.6). */
+.page-head-badges {
+  margin: 4px 0 0;
+}
 .heated-badge {
   display: inline-flex;
   align-items: center;
