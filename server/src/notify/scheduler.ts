@@ -28,8 +28,11 @@ type Deps = {
   reconcileImpl?: typeof reconcile;
 };
 
-/** Tick options: `wait` also waits for the daily backup it starts (the development clock's advance, dev/clock.ts). */
-export type TickOptions = { wait?: boolean };
+/**
+ * Tick options. `catchUp` (the development clock's advance, dev/clock.ts): waits for the daily backup it starts, and
+ * skips the heartbeat ping and the release check, which report on the real host and real releases.
+ */
+export type TickOptions = { catchUp?: boolean };
 
 /** One scheduler tick at `now`: the heartbeat when `every_min` minutes have passed since its last ping, then the digest. */
 export function makeTick(deps: Deps): (now: Date, opts?: TickOptions) => Promise<void> {
@@ -55,7 +58,7 @@ export function makeTick(deps: Deps): (now: Date, opts?: TickOptions) => Promise
     let backup: Promise<unknown> | undefined;
     try {
       const hb = await readHeartbeat(deps.db);
-      if (hb.enabled && hb.url && !pinging && since(now, lastPing) >= hb.every_min * 60_000 - 1_000) {
+      if (!opts.catchUp && hb.enabled && hb.url && !pinging && since(now, lastPing) >= hb.every_min * 60_000 - 1_000) {
         lastPing = now.getTime();
         // In the background: retries can take minutes and must not hold up the digest.
         pinging = true;
@@ -63,7 +66,7 @@ export function makeTick(deps: Deps): (now: Date, opts?: TickOptions) => Promise
           .catch((err: Error) => deps.log.warn({ err }, "heartbeat ping failed"))
           .finally(() => (pinging = false));
       }
-      if (!checking) {
+      if (!opts.catchUp && !checking) {
         // In the background too: a slow GitHub must not hold up the digest. Quiet on failure (design: versioning).
         checking = true;
         void checkRelease(deps.db, deps.config, now)
@@ -102,7 +105,7 @@ export function makeTick(deps: Deps): (now: Date, opts?: TickOptions) => Promise
       await logSettled(deps.db, now);
       const r = await runDigest(deps.db, deps.config, now);
       if (r === "sent" || r === "failed") deps.log.info({ digest: r }, "daily digest");
-      if (opts.wait) await backup;
+      if (opts.catchUp) await backup;
     } catch (err) {
       deps.log.error({ err }, "notify tick failed");
     } finally {

@@ -15,7 +15,7 @@ import { clockNow, useClock } from "./clock.js";
 import type { Config } from "./config.js";
 import { costsRoutes } from "./costs/routes.js";
 import type { Db } from "./db/client.js";
-import { DevClock, devClockRoutes } from "./dev/clock.js";
+import { DevClock, devClockGuard, devClockRoutes } from "./dev/clock.js";
 import { envRoutes } from "./env/routes.js";
 import { HttpError, registerErrorHandling } from "./errors.js";
 import { EventBus } from "./events/bus.js";
@@ -123,6 +123,7 @@ export async function buildApp(config: Config, deps: AppDeps): Promise<FastifyIn
   app.decorate("mcpSessions", createSessionStore());
   app.decorate("photoTickets", createPhotoTickets());
   app.decorate("backupLock", createBackupLock());
+  devClock?.guardWith(devClockGuard(deps.db, app.backupLock));
   app.decorate("nodes", deps.nodes ?? null);
   app.decorate("bus", deps.bus ?? new EventBus((err) => app.log.warn({ err: String(err) }, "event listener failed")));
   app.decorate("sims", new SimRunner(deps.db, () => app.nodes, app.log));
