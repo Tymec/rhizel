@@ -272,7 +272,7 @@ export const gear = {
       addPhotoSub: "Keep a picture of it",
       logTitle: "Log upkeep",
       what: "What",
-      /** The Log upkeep chooser's own words (the care words read "Calibrate probes" and "Custom"). */
+      /** The Log upkeep chooser's own words (the care words read "Calibrate" and "Custom"). */
       kindChoice: { calibrate: "Calibrate", custom: "Other" } as Partial<Record<string, string>>,
       slope: "Slope",
       slopePct: "Slope, %",

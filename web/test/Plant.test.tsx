@@ -421,7 +421,7 @@ describe("Plant page care", () => {
     open();
     await user.click(await screen.findByRole("button", { name: strings.plantFocus.moreCare }));
     const dialog = await screen.findByRole("dialog");
-    expect(within(dialog).getByRole("button", { name: /^Calibrate probes/ })).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: /^Calibrate/ })).toBeInTheDocument();
     expect(within(dialog).getByRole("button", { name: /^Adjust pH/ })).toBeInTheDocument();
     expect(within(dialog).getByRole("button", { name: /^Top up/ })).toBeInTheDocument();
     expect(within(dialog).getByRole("region", { name: strings.plantFocus.thePlant })).toBeInTheDocument();

@@ -98,7 +98,7 @@ No bottom hole is needed. A **siphon** pulls the water up through the lid's 25 m
 2. **pH:** buffer 6.86 (or 7.00) first, then 4.01. Rinse between them.
 3. **EC:** 1.413 mS/cm standard at ~25 °C.
 4. Store pH probes **wet, in KCl storage solution**. Never in distilled water, never dry.
-5. Node probes: the calibration wizard in the app (M5b) records the date and the slope, and reminds you after 21 days. Until then, log a **Calibrate probes** care entry.
+5. Node probes: the calibration wizard in the app (M5b) records the date and the slope, and reminds you after 21 days. Until then, log a **Calibrate** care entry.
 
 ## Air system
 - Air stones clog with biofilm and minerals, so the bubbles get smaller and the boil weaker. Soak them in HOCl or diluted citric acid, or replace them (cheap).

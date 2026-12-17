@@ -140,7 +140,7 @@ export const CARE_KIND_WORDS: Record<CareKind, string> = {
   ec_adjust: "Adjust EC",
   flush: "Flush",
   clean: "Clean",
-  calibrate: "Calibrate probes",
+  calibrate: "Calibrate",
   check: "Check",
   check_trays: "Check the trays are dry",
   water: "Water",

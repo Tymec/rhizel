@@ -456,15 +456,15 @@ describe("Today: upkeep on equipment", () => {
 
   it("an upkeep task shows the equipment and its room under the task", async () => {
     run([eq("eq1", "calibrate")]);
-    const row = (await screen.findByRole("button", { name: "Done: Calibrate probes · pH pen" })).closest(".task-row")!;
-    expect(row).toHaveTextContent("Calibrate probes");
+    const row = (await screen.findByRole("button", { name: "Done: Calibrate · pH pen" })).closest(".task-row")!;
+    expect(row).toHaveTextContent("Calibrate");
     expect(row).toHaveTextContent(`pH pen · ${ROOM.name}`);
   });
 
   it("ticking a calibrate task saves it at once as a care log on the equipment", async () => {
     const user = userEvent.setup();
     const calls = run([eq("eq1", "calibrate")]);
-    await user.click(await screen.findByRole("button", { name: "Done: Calibrate probes · pH pen" }));
+    await user.click(await screen.findByRole("button", { name: "Done: Calibrate · pH pen" }));
     await waitFor(() => expect(calls.some((c) => c.path === "/api/tasks/rule:eq1/done")).toBe(true));
     expect(screen.queryByRole("dialog")).toBeNull();
   });

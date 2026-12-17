@@ -105,7 +105,7 @@ There is one accent. Semantic colour (warn, danger) is never used for decoration
 ## 4. Words on screen
 
 - Spots read **"Row 1 · spot 2"** on a grid, **"Slot 2"** on a tower, **"Jar 2"** in a jar group, and the vessel's name in propagation. The internal site key (`R1C2`) never appears on screen.
-- Care actions use plain verbs: Top up, Nutrient change, Reading, Clean, Flush, Calibrate probes, Water, Feed, **Turn pot** (not "rotate"), Repot, Prune, Wipe leaves, Mist, Change water.
+- Care actions use plain verbs: Top up, Nutrient change, Reading, Clean, Flush, Calibrate, Water, Feed, **Turn pot** (not "rotate"), Repot, Prune, Wipe leaves, Mist, Change water.
 - Times are relative: "today", "yesterday", "3 d ago", then dates ("9 Nov"). Due states read "due today", "due in 2 d", "2 d late".
 - Every string stays in `web/src/strings.ts`.
 
