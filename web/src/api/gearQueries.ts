@@ -7,6 +7,7 @@ import type {
   EquipmentPatch,
   EquipmentQuery,
   EquipmentView,
+  Photo,
   ProductContainerInput,
   ProductDetail,
   ProductInput,
@@ -100,6 +101,14 @@ export const useAffects = (type: "plant" | "system" | "vessel", id: string, enab
     queryKey: gk.affects(type, id),
     queryFn: () => apiFetch<AffectsEntry[]>(`/api/affects${qs({ type, id })}`),
     enabled: enabled && id !== "",
+  });
+
+/** One piece of equipment's own photos, newest first (under its detail key: every equipment change refreshes it). */
+export const useEquipmentPhotos = (id: string) =>
+  useQuery({
+    queryKey: ["equipment-detail", id, "photos"] as const,
+    queryFn: () => apiFetch<Photo[]>(`/api/photos${qs({ owner_type: "equipment", owner_id: id })}`),
+    enabled: id !== "",
   });
 
 function useChangeEquipment<I, O>(fn: (input: I) => Promise<O>) {

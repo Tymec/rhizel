@@ -501,6 +501,31 @@ describe("Equipment on the room page", () => {
   });
 });
 
+describe("Equipment row lead", () => {
+  it("an equipment row leads with its newest photo", async () => {
+    roomApi({ "GET /api/equipment": [{ ...lights, photo_thumb: "/api/photos/x/thumb" }, pump] });
+    room();
+    const row = await screen.findByRole("link", { name: /LED panel/ });
+    expect(within(row).getByRole("img", { name: "LED panel" })).toHaveAttribute("src", "/api/photos/x/thumb");
+  });
+
+  it("an equipment row without a photo leads with its kind icon", async () => {
+    roomApi({ "GET /api/equipment": [lights, pump] });
+    room();
+    const row = await screen.findByRole("link", { name: /LED panel/ });
+    expect(within(row).queryByRole("img")).toBeNull();
+    expect(row.querySelector(".plant-icon svg")).not.toBeNull();
+  });
+
+  it("every equipment row keeps its title on one axis", async () => {
+    roomApi({ "GET /api/equipment": [{ ...lights, photo_thumb: "/api/photos/x/thumb" }, pump, fan, manual] });
+    room();
+    await screen.findByRole("link", { name: /LED panel/ });
+    for (const name of [/LED panel/, /Air pump/, /Clip fan/, /Timer/])
+      expect(screen.getByRole("link", { name }).querySelector(":scope > .plant-icon")).not.toBeNull();
+  });
+});
+
 describe("Equipment on system and vessel pages", () => {
   const sys = (extra: Record<string, unknown> = {}) => {
     const calls = mockApi({

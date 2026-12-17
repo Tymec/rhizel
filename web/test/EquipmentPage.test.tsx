@@ -1,9 +1,19 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { Equipment } from "../src/pages/Equipment";
 import { strings } from "../src/strings";
-import { AREA_ID, EQUIPMENT_ID, envReading, equipment, ROOM, settingsFixture, tool, VESSEL_ID } from "./fixtures";
+import {
+  AREA_ID,
+  EQUIPMENT_ID,
+  envReading,
+  equipment,
+  photos,
+  ROOM,
+  settingsFixture,
+  tool,
+  VESSEL_ID,
+} from "./fixtures";
 import { setWide } from "./media";
 import { mockApi, renderAt } from "./render";
 
@@ -172,5 +182,79 @@ describe("Equipment page", () => {
     page(detail());
     await screen.findByRole("region", { name: P.now });
     expect(document.querySelector(".equipment-cols")).toBeNull();
+  });
+
+  describe("photos", () => {
+    const mine = (n: number) => photos(n, { owner_type: "equipment", owner_id: EQUIPMENT_ID });
+    const withPhotos = (list: unknown, extra: Record<string, unknown> = {}) => {
+      const searches: string[] = [];
+      const calls = page(detail(), {
+        "GET /api/photos": (_b: unknown, url: URL) => {
+          searches.push(url.search);
+          return typeof list === "function" ? list() : list;
+        },
+        ...extra,
+      });
+      return { calls, searches };
+    };
+
+    it("an equipment page without photos shows no Photos strip", async () => {
+      withPhotos([]);
+      await screen.findByRole("heading", { name: "LED panel" });
+      expect(screen.queryByRole("region", { name: "Photos" })).toBeNull();
+    });
+
+    it("an equipment page with photos shows the strip with their count and no See all", async () => {
+      withPhotos(mine(10));
+      const section = await screen.findByRole("region", { name: "Photos" });
+      // Equipment photos stay out of the Gallery: every photo shows, there is no See all.
+      await waitFor(() => expect(within(section).getAllByRole("button", { name: /^Photo \d+$/ })).toHaveLength(10));
+      expect(within(section).queryByRole("link")).toBeNull();
+      expect(within(section).getByText("10")).toBeInTheDocument();
+    });
+
+    it("the equipment strip fetches photos with owner_type=equipment", async () => {
+      const { searches } = withPhotos(mine(1));
+      await screen.findByRole("region", { name: "Photos" });
+      expect(searches[0]).toBe(`?owner_type=equipment&owner_id=${EQUIPMENT_ID}`);
+    });
+
+    /** Menu, Add photo, a file, Add. */
+    const addFromMenu = async () => {
+      const user = userEvent.setup();
+      await user.click(await screen.findByRole("button", { name: P.menu }));
+      await user.click(await screen.findByRole("button", { name: new RegExp(strings.gear.upkeep.addPhoto) }));
+      const sheet = await screen.findByRole("dialog", { name: strings.photo.title });
+      await user.upload(
+        within(sheet).getByLabelText(strings.photo.choose),
+        new File(["x"], "pen.jpg", { type: "image/jpeg" }),
+      );
+      await user.click(within(sheet).getByRole("button", { name: strings.photo.upload }));
+    };
+    const posted = () =>
+      vi.mocked(fetch).mock.calls.find(([u, init]) => String(u).endsWith("/api/photos") && init?.method === "POST");
+
+    it("the equipment menu's Add photo uploads with owner type equipment", async () => {
+      withPhotos([], { "POST /api/photos": { id: "new" } });
+      await addFromMenu();
+      await waitFor(() => expect(posted()).toBeDefined());
+      const form = posted()?.[1]?.body as FormData;
+      expect(form.get("owner_type")).toBe("equipment");
+      expect(form.get("owner_id")).toBe(EQUIPMENT_ID);
+    });
+
+    it("a new equipment photo refreshes its strip", async () => {
+      let list: unknown[] = [];
+      const { searches } = withPhotos(() => list, {
+        "POST /api/photos": () => {
+          list = mine(1);
+          return { id: "new" };
+        },
+      });
+      await screen.findByRole("heading", { name: "LED panel" });
+      await addFromMenu();
+      expect(await screen.findByRole("region", { name: "Photos" })).toBeInTheDocument();
+      expect(searches.length).toBeGreaterThan(1);
+    });
   });
 });

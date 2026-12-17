@@ -4,13 +4,15 @@ import { useNavigate, useParams } from "react-router";
 import type { Rule } from "../api/careQueries";
 import { ApiRequestError } from "../api/client";
 import { useEquipmentDetail } from "../api/envQueries";
-import { useRestoreEquipment } from "../api/gearQueries";
+import { useEquipmentPhotos, useRestoreEquipment } from "../api/gearQueries";
 import { useLocations } from "../api/queries";
 import { areaHref } from "../areas";
 import { ActionMenu } from "../components/ActionMenu";
 import { EquipmentSheet } from "../components/gear/EquipmentSheet";
 import { Icon } from "../components/icons";
 import { Card, Row, TopBar } from "../components/kit";
+import { PhotoSheet } from "../components/PhotoInput";
+import { PhotoStrip } from "../components/photos/PhotoStrip";
 import { errorText, loadErrorText } from "../components/SaveForm";
 import { Skeleton } from "../components/Skeleton";
 import { strings } from "../strings";
@@ -59,10 +61,12 @@ export function Equipment() {
   const detail = useEquipmentDetail(id);
   const rooms = useLocations();
   const restore = useRestoreEquipment(id);
+  const photos = useEquipmentPhotos(id);
   const wide = useWide();
   const navigate = useNavigate();
   const [editing, setEditing] = useState(false);
   const [menu, setMenu] = useState(false);
+  const [photoOpen, setPhotoOpen] = useState(false);
   const [rule, setRule] = useState<{ editing: Rule | "new"; kind?: CareKind } | null>(null);
   const gone = detail.error instanceof ApiRequestError && detail.error.status === 404;
   // Deleted from the sheet: nothing left to show.
@@ -84,6 +88,8 @@ export function Equipment() {
   const upkeep = (
     <UpkeepCard e={e} onAdd={(kind) => setRule({ editing: "new", kind })} onEdit={(r) => setRule({ editing: r })} />
   );
+  // Photos of equipment stay out of the Gallery: no See all, every photo is in the strip.
+  const strip = <PhotoStrip photos={photos.data} error={photos.error} ownerName={e.name} hideWhenEmpty />;
   return (
     <section className="page stack">
       <TopBar
@@ -122,6 +128,7 @@ export function Equipment() {
             <ReadingsCard e={e} />
           </div>
           <div className="stack">
+            {strip}
             <ThisMonthCard e={e} />
             <ReachesCard e={e} />
           </div>
@@ -131,6 +138,7 @@ export function Equipment() {
           <NowCard e={e} withReach />
           {upkeep}
           <ReadingsCard e={e} />
+          {strip}
           <ThisMonthCard e={e} />
         </div>
       )}
@@ -140,12 +148,25 @@ export function Equipment() {
         onClose={() => setMenu(false)}
         items={[
           {
+            key: "photo",
+            label: strings.gear.upkeep.addPhoto,
+            sub: strings.gear.upkeep.addPhotoSub,
+            onSelect: () => setPhotoOpen(true),
+          },
+          {
             key: "reminder",
             label: strings.gear.upkeep.addReminder,
             sub: strings.gear.upkeep.addReminderSub,
             onSelect: () => setRule({ editing: "new" }),
           },
         ]}
+      />
+      <PhotoSheet
+        open={photoOpen}
+        sub={e.name}
+        ownerType="equipment"
+        ownerId={e.id}
+        onClose={() => setPhotoOpen(false)}
       />
       <RuleSheet e={e} editing={rule?.editing ?? null} initialKind={rule?.kind} onClose={() => setRule(null)} />
       <EquipmentSheet

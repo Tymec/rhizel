@@ -365,21 +365,28 @@ describe("Vessel photo strip", () => {
     });
   const mine = (i: number) => photoEvent(i, { type: "vessel", id: VESSEL_ID });
 
-  it.each([false, true])("shows its photos, with no Photo link in the strip (wide: %s)", async (wide) => {
+  it.each([false, true])("the vessel strip has an Add photo link once it has photos (wide: %s)", async (wide) => {
     setWide(wide);
     api([mine(1), mine(2)]);
     renderAt(<Vessel />, { path: "/vessels/:id", url: `/vessels/${VESSEL_ID}` });
     const section = await screen.findByRole("region", { name: "Photos" });
     expect(within(section).getAllByRole("button", { name: /^Shot \d$/ })).toHaveLength(2);
     expect(within(section).queryByRole("button", { name: "Photo" })).toBeNull();
+    await userEvent.click(within(section).getByRole("button", { name: strings.photos.addPhoto }));
+    expect(await screen.findByRole("dialog", { name: strings.photo.title })).toBeInTheDocument();
     setWide(false);
   });
 
-  it("has no Photos heading without photos", async () => {
+  it("the vessel strip stays hidden without photos and Add photo is in the menu", async () => {
     api([]);
     renderAt(<Vessel />, { path: "/vessels/:id", url: `/vessels/${VESSEL_ID}` });
     await screen.findByRole("heading", { name: "Cube tray" });
     expect(screen.queryByRole("region", { name: "Photos" })).toBeNull();
+    expect(screen.queryByRole("button", { name: strings.photos.addPhoto })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: strings.propagation.actions }));
+    expect(
+      within(screen.getByRole("dialog")).getByRole("button", { name: strings.propagation.addPhoto }),
+    ).toBeInTheDocument();
   });
 
   it("links See all to the Gallery for its photos", async () => {

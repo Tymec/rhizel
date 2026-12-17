@@ -8,6 +8,7 @@ import { formatMoney, useShownCurrency } from "../../money";
 import { strings } from "../../strings";
 import { Icon } from "../icons";
 import { Card, Row } from "../kit";
+import { EquipmentLead } from "./EquipmentLead";
 import { EquipmentSheet } from "./EquipmentSheet";
 import { stateParts } from "./gearState";
 import { reachText } from "./reach";
@@ -57,16 +58,17 @@ function Line({
   const to = `/equipment/${e.id}`;
   const state = stateText(e);
   const rack = e.rack_name ? S.onRack(e.rack_name) : null;
+  const lead = <EquipmentLead kind={e.kind} name={e.name} photoUrl={e.photo_thumb} />;
   if (month) {
     const sub = [strings.gear.kinds[e.kind], powerText(e), ...state, e.kind === "tool" ? null : reachText(e), rack]
       .filter(Boolean)
       .join(" · ");
-    return <Row to={to} title={e.name} sub={sub} side={M.thisMonthSuffix(month)} chevron dim={dim} />;
+    return <Row to={to} lead={lead} title={e.name} sub={sub} side={M.thisMonthSuffix(month)} chevron dim={dim} />;
   }
   const sub = [strings.gear.kinds[e.kind], ...state, e.kind === "tool" ? null : reachText(e), rack]
     .filter(Boolean)
     .join(" · ");
-  return <Row to={to} title={e.name} sub={sub} side={powerText(e) || undefined} chevron dim={dim} />;
+  return <Row to={to} lead={lead} title={e.name} sub={sub} side={powerText(e) || undefined} chevron dim={dim} />;
 }
 
 /** Equipment on a room: everything in it, with a total. */

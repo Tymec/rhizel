@@ -4,6 +4,7 @@ export const gallery = {
   photos: {
     title: "Photos",
     add: "Photo",
+    addPhoto: "Add photo",
     empty: "No photos yet",
     seeAll: (n: number) => `See all ${n}`,
     from: (name: string) => `From ${name}`,

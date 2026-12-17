@@ -51,7 +51,13 @@ export function Vessel() {
   const common = (sid: string) => species.data?.find((s) => s.id === sid)?.names.common ?? sid;
   const active = v.status === "active";
   const photoStrip = (
-    <PhotoStrip photos={photosOfTimeline(timeline.data)} ownerName={v.name} gallery={`vessel=${v.id}`} hideWhenEmpty />
+    <PhotoStrip
+      photos={photosOfTimeline(timeline.data)}
+      ownerName={v.name}
+      gallery={`vessel=${v.id}`}
+      add={active ? { ownerType: "vessel", ownerId: v.id, label: strings.photos.addPhoto } : undefined}
+      hideWhenEmpty
+    />
   );
 
   const batchList = batches.data ?? [];
