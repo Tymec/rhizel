@@ -16,11 +16,13 @@ import {
 } from "../../api/gearQueries";
 import { useLocations, useRacks } from "../../api/queries";
 import { usedWattsPreview } from "../../energy";
+import { aliasesChanged } from "../../lib/aliases";
 import { strings } from "../../strings";
 import { useToday } from "../care/careWords";
 import { PriceBox, priceOk, useEditPrice, useSaveNewPrice } from "../costs/PriceField";
 import { DateField } from "../DateField";
 import { NumberField, num, SelectField, str, TextArea, TextField } from "../fields";
+import { OtherNames } from "../OtherNames";
 import { errorText, SaveForm } from "../SaveForm";
 import { Sheet, SheetFooter } from "../Sheet";
 import { BesidePicker } from "./BesidePicker";
@@ -69,6 +71,8 @@ type Values = {
   price: string;
   /** Level, times, set point and measured watts. */
   lv: LevelValues;
+  /** Other names; only an existing one's are edited here. */
+  aliases: string[];
 };
 
 /** Blank is fine; otherwise watts above 0, and hours above 0 and at most 24. */
@@ -106,6 +110,7 @@ const fromEquipment = (
   notes: e?.notes ?? "",
   price: "",
   lv: levelFrom(e),
+  aliases: e?.aliases ?? [],
 });
 
 function Chips<T extends string>({
@@ -232,6 +237,7 @@ function EquipmentForm({
           ...(v.rack !== initial.rack ? { rack_id: v.rack || null } : {}),
           ...(v.since !== initial.since ? { in_use_since: v.since } : {}),
           ...(v.notes.trim() !== initial.notes.trim() ? { notes: v.notes.trim() } : {}),
+          ...(aliasesChanged(initial.aliases, v.aliases) ? { aliases: v.aliases } : {}),
         };
         const saved = await patch.mutateAsync(body);
         await editPrice.save();
@@ -460,6 +466,9 @@ function Fields({
             />
           )}
           <TextArea label={S.notes} value={v.notes} onChange={(notes) => set({ ...v, notes })} />
+          {equipment && (
+            <OtherNames value={v.aliases} onChange={(aliases) => set({ ...v, aliases })} ownName={v.name} />
+          )}
         </div>
       </details>
     </>

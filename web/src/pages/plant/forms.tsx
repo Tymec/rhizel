@@ -37,8 +37,10 @@ import { DateField } from "../../components/DateField";
 import { NumberField, num, SelectField, str, TextArea, TextField } from "../../components/fields";
 import { UsageSection, type UseRow, useUsePrefill } from "../../components/gear/UsageSection";
 import { Segmented } from "../../components/kit";
+import { OtherNames } from "../../components/OtherNames";
 import { errorText, SaveForm } from "../../components/SaveForm";
 import { useToast } from "../../components/Toast";
+import { aliasesChanged } from "../../lib/aliases";
 import { strings } from "../../strings";
 
 import { ParentPicker } from "./modifiers";
@@ -365,6 +367,7 @@ export function DetailsForm({ p, onDone }: { p: PlantView; onDone: () => void })
         cultivar: p.cultivar ?? "",
         parentId: p.parent?.id ?? "",
         acquired: p.acquired_at,
+        aliases: p.aliases,
       }}
       canSubmit={(d) => !!d.name.trim() && price.ok}
       onSave={async (d) => {
@@ -374,6 +377,7 @@ export function DetailsForm({ p, onDone }: { p: PlantView; onDone: () => void })
           ...(d.cultivar.trim() !== (p.cultivar ?? "") && { cultivar: d.cultivar.trim() || null }),
           ...(d.parentId !== (p.parent?.id ?? "") && { parent_plant_id: d.parentId || null }),
           ...(d.acquired !== p.acquired_at && { acquired_at: d.acquired }),
+          ...(aliasesChanged(p.aliases, d.aliases) && { aliases: d.aliases }),
         });
         if (bought) await price.save();
         return saved;
@@ -413,6 +417,7 @@ export function DetailsForm({ p, onDone }: { p: PlantView; onDone: () => void })
           />
           <ParentPicker value={d.parentId} exclude={p.id} onChange={(parentId) => set({ ...d, parentId })} />
           {bought && <PriceBox value={price.text} onChange={price.setText} disabled={!price.ready} />}
+          <OtherNames value={d.aliases} onChange={(aliases) => set({ ...d, aliases })} ownName={d.name} />
         </>
       )}
     />
