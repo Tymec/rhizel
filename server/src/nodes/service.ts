@@ -10,6 +10,7 @@ import {
 import { and, eq, isNull } from "drizzle-orm";
 import { record } from "../activity/record.js";
 import { aliasChanges, aliasPatch } from "../aliases.js";
+import { clockNow } from "../clock.js";
 import type { Executor } from "../db/client.js";
 import { binding, entity, node, nodeConfig, rack, reservoir, system } from "../db/schema.js";
 import { ConflictError, HttpError, NotFoundError } from "../errors.js";
@@ -46,7 +47,7 @@ async function makeLogin(rt: NodesRuntime, id: string): Promise<string> {
 }
 
 async function created(tx: Executor, rt: NodesRuntime, id: string, password: string): Promise<NodeCreatedView> {
-  const item = (await listNodes(tx, rt.missingLogins, new Date(), { removed: true })).find((n) => n.id === id)!;
+  const item = (await listNodes(tx, rt.missingLogins, clockNow(), { removed: true })).find((n) => n.id === id)!;
   const { nodeHost, nodePort } = rt.config;
   return { node: item, password, setup_code: nodeHost ? makeSetupCode(nodeHost, nodePort, password) : null };
 }
@@ -56,7 +57,7 @@ export async function addNode(tx: Executor, rt: NodesRuntime, id: string, tz: st
   const [old] = await tx.select().from(node).where(eq(node.id, id)).for("update");
   if (old && old.status !== "removed") throw new ConflictError("This node is already added");
   const role = /^rz-([a-z]+)-/.exec(id)![1]!;
-  const now = new Date();
+  const now = clockNow();
   const fields = { status: "waiting", removedAt: null, credential: "app", credentialAt: now } as const;
   if (old) await tx.update(node).set(fields).where(eq(node.id, id));
   else await tx.insert(node).values({ id, role, ...fields });
@@ -72,7 +73,7 @@ export async function newPassword(tx: Executor, rt: NodesRuntime, id: string, tz
   // The server itself logs in as a simulated node, with the password it keeps.
   if (r.simulated) throw new ConflictError("A simulated node keeps its own login");
   const password = await makeLogin(rt, id);
-  await tx.update(node).set({ credential: "app", credentialAt: new Date() }).where(eq(node.id, id));
+  await tx.update(node).set({ credential: "app", credentialAt: clockNow() }).where(eq(node.id, id));
   await record(tx, { action: "node.password", target: nodeRef(r) });
   // A fresh broker (a restore onto a new host) has no retained config for it.
   await resendConfig(tx, rt, id, tz);
@@ -89,7 +90,7 @@ async function closeBindings(tx: Executor, id: string, now: Date) {
 /** Removing revokes the login and ends the bindings; samples, events and bindings stay as history. */
 export async function removeNode(tx: Executor, rt: NodesRuntime, id: string, tz?: string): Promise<void> {
   const r = await liveNode(tx, id);
-  const now = new Date();
+  const now = clockNow();
   await closeBindings(tx, id, now);
   await tx.update(node).set({ status: "removed", removedAt: now }).where(eq(node.id, id));
   if (await rt.broker.getClient(id)) await rt.broker.deleteNode(id);
@@ -176,7 +177,7 @@ export async function attachNode(tx: Executor, rt: NodesRuntime, id: string, inp
   );
   if (refusal) throw new ConflictError(ATTACH_REFUSED[refusal]);
 
-  const now = new Date();
+  const now = clockNow();
   await closeBindings(tx, id, now);
   const rows = live.flatMap((e) => {
     const t = bindableTarget(e, Boolean(res));
@@ -207,7 +208,7 @@ export async function attachNode(tx: Executor, rt: NodesRuntime, id: string, inp
 export async function detachNode(tx: Executor, id: string): Promise<void> {
   const r = await liveNode(tx, id);
   const sys = (await attachedSystems(tx, [id])).get(id);
-  await closeBindings(tx, id, new Date());
+  await closeBindings(tx, id, clockNow());
   await tx.update(node).set({ status: "waiting" }).where(eq(node.id, id));
   await record(tx, { action: "node.detach", target: nodeRef(r), data: sys ? { system: sys } : {} });
 }

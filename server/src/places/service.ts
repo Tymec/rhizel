@@ -22,6 +22,7 @@ import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { changes, record } from "../activity/record.js";
 import { aliasPatch, assertAliases } from "../aliases.js";
 import { ensureTemplateRules } from "../care/rules.js";
+import { clockNow } from "../clock.js";
 import type { Db, Executor, Tx } from "../db/client.js";
 import { commissioning, location, rack, reservoir, site, system, systemLog } from "../db/schema.js";
 import { ConflictError, invalid, NotFoundError } from "../errors.js";
@@ -233,7 +234,7 @@ export async function insertSystem(tx: Tx, input: CreateSystem, opts: { rules: b
   await tx.insert(site).values(siteKeys(input.layout).map((siteKey) => ({ systemId: row!.id, reservoirId, siteKey })));
   if (opts.rules) await ensureTemplateRules(tx, { type: "system", id: row!.id });
   const uses = await writeUses(tx, input.uses ?? [], {
-    time: new Date(),
+    time: clockNow(),
     target: { type: "system", id: row!.id },
     context: "setup",
   });
@@ -415,7 +416,7 @@ export async function changeLayout(db: Db, id: string, layout: Layout): Promise<
     if (removed.length > 0) {
       await tx
         .update(site)
-        .set({ status: "removed", removedAt: sql`now()` })
+        .set({ status: "removed", removedAt: clockNow() })
         .where(and(eq(site.systemId, id), eq(site.status, "active"), inArray(site.siteKey, removed)));
     }
     if (added.length > 0) {
@@ -447,7 +448,7 @@ export type LeakTestConfirmation = {
 const PASS_SLACK_MS = 60_000;
 
 /** A leak test can't end in the future (beyond a minute of clock drift) or before its system existed. */
-export function assertPassTime(createdAt: Date, passedAt: string | undefined, now = new Date()): void {
+export function assertPassTime(createdAt: Date, passedAt: string | undefined, now = clockNow()): void {
   if (!passedAt) return;
   const passed = new Date(passedAt).getTime();
   if (passed > now.getTime() + PASS_SLACK_MS) throw invalid(MESSAGES.leakTestFuture);
@@ -475,7 +476,7 @@ export async function recordLeakTest(
         systemId: id,
         kind: "leak_test",
         // Database time by default, so staleness compares like with like.
-        passedAt: input.passed_at ? new Date(input.passed_at) : sql`now()`,
+        passedAt: input.passed_at ? new Date(input.passed_at) : clockNow(),
         note: input.note ?? null,
         data: { own_alarm: ownAlarm },
       })
@@ -509,7 +510,7 @@ export async function retireSystem(db: Db, id: string): Promise<SystemView> {
     if (row.status !== "retired" && (await systemPlantCount(tx, id)) > 0)
       throw new ConflictError(OCCUPANCY_MESSAGES.systemHasPlants);
     if (row.status !== "retired") {
-      await setStatus(tx, row, "retired", { retiredAt: new Date() });
+      await setStatus(tx, row, "retired", { retiredAt: clockNow() });
       // It keeps its area, but drops out of what lights on that area reach.
       await reachChanged(tx, { systems: [id] });
       await record(tx, {

@@ -1,6 +1,7 @@
 import { type Species, WISH_MESSAGES, type WishForm, wishName } from "@rhizel/shared";
 import { eq, inArray } from "drizzle-orm";
 import { record } from "../activity/record.js";
+import { clockNow } from "../clock.js";
 import type { Executor } from "../db/client.js";
 import { species, wish } from "../db/schema.js";
 import { ConflictError, invalid, isForeignKeyViolation, NotFoundError } from "../errors.js";
@@ -59,7 +60,7 @@ export async function applyGot(tx: Executor, row: WishRow, link: GotLink): Promi
     await tx
       .update(wish)
       .set({
-        gotAt: new Date(),
+        gotAt: clockNow(),
         gotPacketId: isPacket ? link.packetId : null,
         gotPlantId: isPacket ? null : link.plantId,
         ...(linkSpecies && { speciesId: link.speciesId, speciesText: null, gotSpeciesText: row.speciesText }),

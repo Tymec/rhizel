@@ -9,6 +9,7 @@ import { BACKUP_FILE_RE, type BackupStatus, backupFileName } from "@rhizel/share
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { record } from "../activity/record.js";
+import { clockNow } from "../clock.js";
 import { ConflictError, HttpError, NotFoundError } from "../errors.js";
 import { reconcile } from "../nodes/reconcile.js";
 import { getSettings } from "../settings/service.js";
@@ -45,7 +46,7 @@ export const backupRoutes: FastifyPluginAsyncZod = async (app) => {
   app.get("/api/backup", async (_req, reply) => {
     // Taken before any await: no window in which a restore could start after the check.
     const release = lock.take("backup");
-    const now = new Date();
+    const now = clockNow();
     let name: string;
     try {
       name = backupFileName(now, (await getSettings(db, config)).timezone);

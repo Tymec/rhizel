@@ -14,6 +14,7 @@ import {
 import { eq } from "drizzle-orm";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
+import { clockNow } from "../clock.js";
 import { node } from "../db/schema.js";
 import { ConflictError, NotFoundError } from "../errors.js";
 import { notifyAlert } from "../notify/alerts.js";
@@ -41,7 +42,7 @@ const Params = z.object({ id: NodeIdSchema });
 /** Settings › Nodes (M2). Reads work without a broker; changes need one. */
 export const nodeRoutes: FastifyPluginAsyncZod = async (app) => {
   const missing = () => app.nodes?.missingLogins ?? new Set<string>();
-  const view = (id: string) => getNode(app.db, missing(), id, new Date());
+  const view = (id: string) => getNode(app.db, missing(), id, clockNow());
 
   app.get("/api/nodes/broker", async (): Promise<BrokerInfo> => {
     const m = app.config.mqtt;
@@ -51,11 +52,11 @@ export const nodeRoutes: FastifyPluginAsyncZod = async (app) => {
   app.get(
     "/api/nodes",
     { schema: { querystring: z.object({ removed: z.enum(["true", "false"]).optional() }) } },
-    (req) => listNodes(app.db, missing(), new Date(), { removed: req.query.removed === "true" }),
+    (req) => listNodes(app.db, missing(), clockNow(), { removed: req.query.removed === "true" }),
   );
   app.get("/api/nodes/:id", { schema: { params: Params } }, (req) => view(req.params.id));
   app.get("/api/systems/:id/nodes", { schema: { params: z.object({ id: z.uuid() }) } }, (req) =>
-    systemNodeCards(app.db, req.params.id, new Date()),
+    systemNodeCards(app.db, req.params.id, clockNow()),
   );
 
   app.post("/api/nodes", { schema: { body: NodeCreateSchema } }, async (req, reply) => {
@@ -118,7 +119,7 @@ export const nodeRoutes: FastifyPluginAsyncZod = async (app) => {
     const rt = requireRuntime(app.nodes);
     const { alertChanges, ...res } = await runCalibrationStep(app.db, rt, req.params.id, req.body);
     if (alertChanges.length > 0) {
-      const now = new Date();
+      const now = clockNow();
       for (const { alert: a, change } of alertChanges) {
         void notifyAlert(app.db, app.config, a, change, now).catch(() => {});
         const info = await scopeInfo(app.db, a.scopeType as "node", a.scopeId);

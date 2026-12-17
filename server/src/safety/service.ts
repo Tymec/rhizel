@@ -30,6 +30,7 @@ import {
 } from "@rhizel/shared";
 import { and, desc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 import { record } from "../activity/record.js";
+import { clockNow } from "../clock.js";
 import type { Config } from "../config.js";
 import type { Db, Executor } from "../db/client.js";
 import {
@@ -119,7 +120,7 @@ function worstOverallState(
 }
 
 /** Aggregated rack-wide safety overview (`GET /api/safety`, M5c §3.3). */
-export async function getSafetyOverview(db: Executor, config: Config, now = new Date()): Promise<SafetyOverview> {
+export async function getSafetyOverview(db: Executor, config: Config, now = clockNow()): Promise<SafetyOverview> {
   const nowMs = now.getTime();
   const [pushReady, rackRows, locRows, nodeRows, sysRows, commRows, disagreeAlerts] = await Promise.all([
     isPushReady(db, config),
@@ -579,7 +580,7 @@ export async function recordSafetyTest(
   config: Config,
   bus: EventBus,
   input: RecordSafetyTest,
-  now = new Date(),
+  now = clockNow(),
 ): Promise<SafetyTestView> {
   const [n] = await db.select().from(node).where(eq(node.id, input.node_id));
   if (!n || n.status === "removed") throw new NotFoundError("No such node");
@@ -698,7 +699,7 @@ export async function sendMaintenance(db: Db, rt: NodesRuntime, nodeId: string, 
   }
 
   const data = await sendCommand(rt, db, nodeId, "maintenance", { scope: input.scope, minutes: input.minutes });
-  const now = new Date();
+  const now = clockNow();
   await db.transaction(async (tx) => {
     await record(tx, {
       action: "safety.maintenance",

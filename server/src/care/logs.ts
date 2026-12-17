@@ -15,6 +15,7 @@ import {
 import { and, desc, eq, inArray, isNull } from "drizzle-orm";
 import { currentActor } from "../activity/context.js";
 import { placeOf, record } from "../activity/record.js";
+import { clockNow } from "../clock.js";
 import type { Executor } from "../db/client.js";
 import {
   careRule,
@@ -203,7 +204,7 @@ export async function resolveScope(tx: Executor, type: UpkeepScope, id: string, 
 
 /** When it happened: the given time (a queued write keeps when it was made), never later than now. */
 export const when = (at?: string) => {
-  const now = new Date();
+  const now = clockNow();
   if (!at) return now;
   const d = new Date(at);
   return d > now ? now : d;

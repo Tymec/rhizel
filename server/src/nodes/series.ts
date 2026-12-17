@@ -7,6 +7,7 @@ import {
   type TargetMetric,
 } from "@rhizel/shared";
 import { and, eq, sql } from "drizzle-orm";
+import { clockNow } from "../clock.js";
 import type { Executor } from "../db/client.js";
 import { entity } from "../db/schema.js";
 import { NotFoundError } from "../errors.js";
@@ -106,7 +107,7 @@ export async function entitySeries(
   nodeId: string,
   entityId: string,
   range: SeriesRange,
-  now = new Date(),
+  now = clockNow(),
 ): Promise<SeriesView> {
   const [e] = await db
     .select()
@@ -137,7 +138,7 @@ export async function systemSeries(
   systemId: string,
   metric: TargetMetric,
   range: SeriesRange,
-  now = new Date(),
+  now = clockNow(),
 ): Promise<SeriesView> {
   const w = windowOf(range, now);
   const roles = Object.entries(ROLE_METRIC)

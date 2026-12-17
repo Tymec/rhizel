@@ -1,3 +1,4 @@
+import { clockNow } from "../clock.js";
 import type { Config } from "../config.js";
 import type { Db } from "../db/client.js";
 import type { EventBus } from "../events/bus.js";
@@ -30,12 +31,12 @@ export async function startNodes(deps: {
     );
   } catch (err) {
     // Never connected: there's no client to say so, and broker_down must still open after 5 minutes.
-    bus?.emit({ type: "broker", up: false, at: new Date() });
+    bus?.emit({ type: "broker", up: false, at: clockNow() });
     throw err;
   }
   try {
     const ingest = await startIngest(db, rt, log, bus);
-    bus?.emit({ type: "broker", up: true, at: new Date() });
+    bus?.emit({ type: "broker", up: true, at: clockNow() });
     const sync = () =>
       timezoneFor(db, config)
         .then((tz) => syncConfigs(db, rt, tz))

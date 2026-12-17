@@ -23,6 +23,7 @@ import { inGroupWhen } from "../activity/context.js";
 import { changes, placeOf, record } from "../activity/record.js";
 import { aliasPatch, assertAliases } from "../aliases.js";
 import { ensureTemplateRules } from "../care/rules.js";
+import { clockMs, clockNow } from "../clock.js";
 import type { Db, Executor, Tx } from "../db/client.js";
 import {
   healthIssue,
@@ -190,7 +191,7 @@ export async function toPlantViews(tx: Executor, rows: PlantRow[]): Promise<Plan
     .where(inArray(plant.parentPlantId, ids))
     .groupBy(plant.parentPlantId);
   const kidsById = new Map(kids.map((k) => [k.id!, Number(k.n)]));
-  const now = new Date();
+  const now = clockNow();
   const recs = await recoveriesOf(tx, ids);
   const recoveryById = new Map<string, PlantRecovery>();
   for (const r of recs)
@@ -544,7 +545,7 @@ export async function movePlant(db: Db, id: string, target: PlacementTarget | nu
   return db.transaction(async (tx) => {
     const row = await lockPlant(tx, id);
     assertAlive(row);
-    const when = at ? new Date(at) : new Date();
+    const when = at ? new Date(at) : clockNow();
     const before = await getPlantView(tx, id);
     const emptied = await closePlacement(tx, id, when);
     if (target) await place(tx, id, target, when);
@@ -584,7 +585,7 @@ export async function setStage(db: Db, id: string, stage: SpeciesStage, at?: str
       .limit(1);
     // "Now" never lands before the current stage: a plant added just after local midnight east of UTC starts at a
     // midnight UTC that hasn't happened yet.
-    const when = at ? new Date(at) : new Date(Math.max(Date.now(), last?.time.getTime() ?? 0));
+    const when = at ? new Date(at) : new Date(Math.max(clockMs(), last?.time.getTime() ?? 0));
     if (last && when < last.time) throw invalid(PLANT_MESSAGES.beforeStage);
     const was = await currentStage(tx, id);
     const [st] = await tx
@@ -611,7 +612,7 @@ export async function endPlant(
   return db.transaction(async (tx) => {
     const row = await lockPlant(tx, id);
     assertAlive(row);
-    const when = input.at ? new Date(input.at) : new Date();
+    const when = input.at ? new Date(input.at) : clockNow();
     const before = await getPlantView(tx, id);
     const emptied = await closePlacement(tx, id, when);
     await tx

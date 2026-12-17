@@ -1,6 +1,7 @@
 import type { Feedback, FeedbackCategory, FeedbackContext, FeedbackPatchSchema, FeedbackStatus } from "@rhizel/shared";
 import { desc, eq, sql } from "drizzle-orm";
 import type { z } from "zod";
+import { clockNow } from "../clock.js";
 import type { Executor } from "../db/client.js";
 import { feedback } from "../db/schema.js";
 import { NotFoundError } from "../errors.js";
@@ -45,7 +46,7 @@ export async function getFeedback(db: Executor, id: string): Promise<Feedback> {
 }
 
 export async function patchFeedback(db: Executor, id: string, p: FeedbackPatch): Promise<Feedback> {
-  const now = new Date();
+  const now = clockNow();
   const [row] = await db
     .update(feedback)
     .set(

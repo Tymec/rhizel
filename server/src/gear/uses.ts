@@ -21,6 +21,7 @@ import {
 import { and, desc, eq, inArray } from "drizzle-orm";
 import { placeOf, record } from "../activity/record.js";
 import { assertScope, scopeTarget, when } from "../care/logs.js";
+import { clockMs } from "../clock.js";
 import { defaultTimezone } from "../config.js";
 import { useTargetNames } from "../costs/names.js";
 import type { Db, Executor } from "../db/client.js";
@@ -71,7 +72,7 @@ export async function writeUses(
   }
   const day = todayIn(await zoneOf(tx), at.time);
   // Rows written together get created_at one millisecond apart, so reads (created_at, id) give entry order.
-  const start = Date.now();
+  const start = clockMs();
   const values = [];
   for (const [n, l] of lines.entries()) {
     const container = await openContainerAt(tx, l.product_id, day);

@@ -11,6 +11,7 @@ import {
 } from "@rhizel/shared";
 import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import { record } from "../activity/record.js";
+import { clockNow } from "../clock.js";
 import type { Db, Executor } from "../db/client.js";
 import { binding, calibration, careRule, entity, maintenance, node, reservoir, sample } from "../db/schema.js";
 import { ConflictError, NotFoundError } from "../errors.js";
@@ -97,7 +98,7 @@ export async function runCalibrationStep(db: Db, rt: NodesRuntime, nodeId: strin
 
   const parsed = CalibrationDoneDataSchema.safeParse(data);
   const done = parsed.success ? parsed.data : {};
-  const now = new Date();
+  const now = clockNow();
   const rawMs = done.ts ? done.ts * 1000 : null;
   const believableTs = rawMs !== null && rawMs >= CLOCK_FLOOR_MS && rawMs <= now.getTime() + CLOCK_FUTURE_MS;
   const calTime = believableTs ? new Date(rawMs) : now;
@@ -197,7 +198,7 @@ export async function checkPenMismatch(
   tx: Executor,
   scope: { type: string; id: string },
   input: Pick<ReadingInput, "ph" | "ec">,
-  now = new Date(),
+  now = clockNow(),
 ): Promise<{ hints: PenMismatchHint[]; alertChanges: { alert: AlertRow; change: AlertChange }[] }> {
   if (scope.type !== "system") return { hints: [], alertChanges: [] };
   const checks: { metric: "ph" | "ec"; hand: number }[] = [];

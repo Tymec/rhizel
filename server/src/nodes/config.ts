@@ -8,6 +8,7 @@ import {
   WAKE_DEFAULT_S,
 } from "@rhizel/shared";
 import { and, eq, inArray, isNull, ne } from "drizzle-orm";
+import { clockNow } from "../clock.js";
 import type { Executor } from "../db/client.js";
 import { entity, node, nodeConfig, setting } from "../db/schema.js";
 import { resolveQuietHours } from "./light.js";
@@ -119,7 +120,7 @@ export async function publishConfig(
   const globalSettings = await readGlobalNodeSettings(tx);
   const classes = await liveEntityClasses(tx, nodeId);
   const rackPeers = await rackPeersFor(tx, n);
-  const now = new Date();
+  const now = clockNow();
   const rev = Math.max(Math.floor(now.getTime() / 1000), (last?.rev ?? 0) + 1);
   const prevAck = typeof last?.desired?.attention_ack === "number" ? last.desired.attention_ack : undefined;
   const desired = desiredFor(n, tz, rev, globalSettings, classes, {

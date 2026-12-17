@@ -15,6 +15,7 @@ import {
   verdictFor,
 } from "@rhizel/shared";
 import { and, desc, eq, or } from "drizzle-orm";
+import { clockNow } from "../clock.js";
 import type { Executor } from "../db/client.js";
 import { area, envReading, plant, plantStage, seedBatch, species, system, vessel } from "../db/schema.js";
 import { NotFoundError } from "../errors.js";
@@ -50,7 +51,7 @@ const same = (a: LampState[], b: LampState[]) =>
  * to the most specific. Older than 30 days it keeps its date but gets no verdict. DLI only when a lamp with hours
  * reaches it (under or beside). Nothing for an ended or unplaced plant. Other things answer with their own latest lux.
  */
-export async function lightOf(tx: Executor, q: LightQuery, now = new Date()): Promise<LightResult> {
+export async function lightOf(tx: Executor, q: LightQuery, now = clockNow()): Promise<LightResult> {
   if (q.type !== "plant") {
     let type: "system" | "vessel" | "area" = q.type === "batch" ? "vessel" : q.type;
     let id = q.id;

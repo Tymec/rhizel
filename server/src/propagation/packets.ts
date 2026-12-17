@@ -13,6 +13,7 @@ import { and, desc, eq, inArray, max } from "drizzle-orm";
 import { inGroupWhen } from "../activity/context.js";
 import { changes, record } from "../activity/record.js";
 import { aliasPatch, assertAliases } from "../aliases.js";
+import { clockNow } from "../clock.js";
 import { packetTarget } from "../costs/names.js";
 import { dropLinkedLine } from "../costs/purchases.js";
 import type { Db, Executor } from "../db/client.js";
@@ -249,7 +250,7 @@ export async function useUpPacket(db: Db, id: string, today: string): Promise<Pa
   return db.transaction(async (tx) => {
     const old = await lockPacket(tx, id);
     if (old.usedUpAt) return one(tx, old, today);
-    const [row] = await tx.update(seedPacket).set({ usedUpAt: new Date() }).where(eq(seedPacket.id, id)).returning();
+    const [row] = await tx.update(seedPacket).set({ usedUpAt: clockNow() }).where(eq(seedPacket.id, id)).returning();
     await record(tx, { action: "packet.use_up", ...(await packetTarget(tx, row!)), data: { count: row!.count } });
     return one(tx, row!, today);
   });

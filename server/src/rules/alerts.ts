@@ -9,6 +9,7 @@ import {
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { currentActor } from "../activity/context.js";
 import { placeOf, record } from "../activity/record.js";
+import { clockNow } from "../clock.js";
 import { type Executor, isUuid } from "../db/client.js";
 import { alert, node, rack, reservoir, system } from "../db/schema.js";
 import { ConflictError, NotFoundError } from "../errors.js";
@@ -208,7 +209,7 @@ export type AlertQuery = { system_id?: string; node_id?: string; open?: boolean;
  * Open alerts first (urgent, then newest), then those closed in the last `days` (30). A system's alerts: its
  * own, its reservoir's (shared ones too), and those of the nodes bound to it.
  */
-export async function listAlerts(db: Executor, q: AlertQuery, now = new Date()): Promise<AlertView[]> {
+export async function listAlerts(db: Executor, q: AlertQuery, now = clockNow()): Promise<AlertView[]> {
   const since = new Date(now.getTime() - (q.days ?? 30) * 86_400_000);
   const scope = q.system_id
     ? sql`AND (
@@ -250,7 +251,7 @@ export async function listAlerts(db: Executor, q: AlertQuery, now = new Date()):
 }
 
 /** "Got it": stops the repeats and drops it off Today; it stays open until the condition clears. */
-export async function ackAlert(db: Executor, id: string, now = new Date()): Promise<AlertView> {
+export async function ackAlert(db: Executor, id: string, now = clockNow()): Promise<AlertView> {
   const [row] = isUuid(id) ? await db.select().from(alert).where(eq(alert.id, id)) : [];
   if (!row) throw new NotFoundError("No such alert");
   if (row.closedAt) throw new ConflictError("This alert has cleared already.");

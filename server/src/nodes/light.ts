@@ -2,6 +2,7 @@ import type { LightState, QuietHoursWindow } from "@rhizel/protocol";
 import { type NodeLightConfig, SETTINGS_DEFAULTS, type StatusLightQuiet, todayIn } from "@rhizel/shared";
 import { and, eq, inArray, isNull, lte, ne, or, sql } from "drizzle-orm";
 import { record } from "../activity/record.js";
+import { clockNow } from "../clock.js";
 import type { Config } from "../config.js";
 import type { Db, Executor } from "../db/client.js";
 import { alert, binding, node, reservoir, site, task } from "../db/schema.js";
@@ -31,7 +32,7 @@ export function resolveQuietHours(
 export async function computeNodeAttention(
   db: Executor,
   nodeId: string,
-  now = new Date(),
+  now = clockNow(),
   tz = "UTC",
 ): Promise<{ state: LightState; since: number | null }> {
   const [self] = await db.select({ rackId: node.rackId, safety: node.safety }).from(node).where(eq(node.id, nodeId));
@@ -195,7 +196,7 @@ export class LightSync {
       if (!n || n.status === "removed" || n.power !== "usb" || n.conn !== "online") return;
 
       const settings = await getSettings(db, config);
-      const { state, since } = await computeNodeAttention(db, nodeId, new Date(), settings.timezone);
+      const { state, since } = await computeNodeAttention(db, nodeId, clockNow(), settings.timezone);
       out = state;
       if (!opts.force && this.lastSent.get(nodeId) === state) return;
 

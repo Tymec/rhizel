@@ -1,6 +1,7 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { NodeIdSchema } from "@rhizel/shared";
 import { z } from "zod";
+import { clockNow } from "../../clock.js";
 import { getSafetyOverview, listSafetyTests } from "../../safety/service.js";
 import type { McpDeps } from "../server.js";
 import { run } from "./result.js";
@@ -22,7 +23,7 @@ export function registerSafetyTools(server: McpServer, { db, config }: McpDeps):
       inputSchema: {},
       annotations: READ,
     },
-    () => run(() => getSafetyOverview(db, config, new Date())),
+    () => run(() => getSafetyOverview(db, config, clockNow())),
   );
 
   server.registerTool(

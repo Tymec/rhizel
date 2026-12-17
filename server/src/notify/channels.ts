@@ -11,6 +11,7 @@ import {
 } from "@rhizel/shared";
 import { and, eq, sql } from "drizzle-orm";
 import { changes, record } from "../activity/record.js";
+import { clockNow } from "../clock.js";
 import type { Config } from "../config.js";
 import type { Executor } from "../db/client.js";
 import { notifyTarget, setting } from "../db/schema.js";
@@ -137,10 +138,10 @@ export async function sendToTarget(db: Executor, config: Config, t: TargetRow, m
     await sendApprise(needApprise(config), t.url, m);
   } catch (err) {
     if (err instanceof SendError)
-      await db.update(notifyTarget).set({ error: err.message, errorAt: new Date() }).where(eq(notifyTarget.id, t.id));
+      await db.update(notifyTarget).set({ error: err.message, errorAt: clockNow() }).where(eq(notifyTarget.id, t.id));
     throw err;
   }
-  await db.update(notifyTarget).set({ okAt: new Date(), error: null, errorAt: null }).where(eq(notifyTarget.id, t.id));
+  await db.update(notifyTarget).set({ okAt: clockNow(), error: null, errorAt: null }).where(eq(notifyTarget.id, t.id));
 }
 
 export async function testTarget(db: Executor, config: Config, id: string, m: Message): Promise<void> {
@@ -251,7 +252,7 @@ export async function pingHeartbeat(
     if (attempt) await sleep(h.retry_delay_s * 1000);
     try {
       await send("The heartbeat link", url, {}, h.timeout_s * 1000);
-      if (!opts.fail) await recordPing(db, url, { ok_at: new Date().toISOString(), error: null, error_at: null });
+      if (!opts.fail) await recordPing(db, url, { ok_at: clockNow().toISOString(), error: null, error_at: null });
       return;
     } catch (err) {
       if (!(err instanceof SendError)) throw err;
@@ -259,6 +260,6 @@ export async function pingHeartbeat(
     }
   }
   // The fail link's own errors aren't the heartbeat's status (it would show as a failed ping).
-  if (!opts.fail) await recordPing(db, url, { error: (last as SendError).message, error_at: new Date().toISOString() });
+  if (!opts.fail) await recordPing(db, url, { error: (last as SendError).message, error_at: clockNow().toISOString() });
   throw last;
 }

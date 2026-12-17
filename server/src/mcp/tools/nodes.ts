@@ -16,6 +16,7 @@ import {
 } from "@rhizel/shared";
 import { and, eq, isNull } from "drizzle-orm";
 import { z } from "zod";
+import { clockNow } from "../../clock.js";
 import { binding, node } from "../../db/schema.js";
 import { ConflictError, HttpError, NotFoundError } from "../../errors.js";
 import { isPushReady, updateNodeBindings } from "../../nodes/adopt.js";
@@ -36,7 +37,7 @@ const WRITE = { readOnlyHint: false, destructiveHint: false, openWorldHint: fals
  * Pairing secrets, global Settings and interactive probe calibration stay in the app.
  */
 export function registerNodeTools(server: McpServer, { db, config, nodes }: McpDeps): void {
-  const view = (id: string) => getNode(db, nodes()?.missingLogins ?? new Set(), id, new Date());
+  const view = (id: string) => getNode(db, nodes()?.missingLogins ?? new Set(), id, clockNow());
 
   server.registerTool(
     "list_nodes",
@@ -47,7 +48,7 @@ export function registerNodeTools(server: McpServer, { db, config, nodes }: McpD
       inputSchema: {},
       annotations: READ,
     },
-    () => run(async () => ({ nodes: await listNodes(db, nodes()?.missingLogins ?? new Set(), new Date()) })),
+    () => run(async () => ({ nodes: await listNodes(db, nodes()?.missingLogins ?? new Set(), clockNow()) })),
   );
 
   server.registerTool(

@@ -26,6 +26,7 @@ import {
 } from "@rhizel/shared";
 import { and, desc, eq, inArray, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
 import { changes, record } from "../activity/record.js";
+import { clockNow } from "../clock.js";
 import type { Config } from "../config.js";
 import type { Db, Executor } from "../db/client.js";
 import {
@@ -269,7 +270,7 @@ type PlantMods = {
 };
 
 /** Modifiers of every scope that has any: living plants, and the systems and vessels they live in. */
-async function careModifiers(tx: Executor, tz: string, now = new Date()): Promise<Map<string, ScopeMods>> {
+async function careModifiers(tx: Executor, tz: string, now = clockNow()): Promise<Map<string, ScopeMods>> {
   const plants = await tx
     .select({ id: plant.id, tracking: plant.tracking, speciesId: plant.speciesId, overrides: plant.careOverrides })
     .from(plant)
@@ -481,7 +482,7 @@ async function scopeCare(
   scope: ScopeRef,
   tz: string,
   today: string,
-  now = new Date(),
+  now = clockNow(),
 ): Promise<ScopeCare> {
   const rules = await tx
     .select()
@@ -503,7 +504,7 @@ export async function scopeCareAll(
   scopes: ScopeRef[],
   tz: string,
   today: string,
-  now = new Date(),
+  now = clockNow(),
 ): Promise<Map<string, ScopeCare>> {
   const rules = await tx.select().from(careRule);
   const mods = await careModifiers(tx, tz, now);
@@ -545,7 +546,7 @@ export async function careStatus(
   config: Config,
   type: UpkeepScope,
   id: string,
-  now = new Date(),
+  now = clockNow(),
 ): Promise<ScopeCareView[]> {
   const tz = await timezoneFor(db, config);
   const today = todayIn(tz, now);
@@ -626,7 +627,7 @@ export async function patchRule(db: Executor, id: string, patch: RulePatch): Pro
         learn: patch.every_days === null ? old.learn : false,
       }),
       ...(patch.enabled !== undefined && { enabled: patch.enabled }),
-      ...(changed && { anchorAt: new Date(), snoozedUntil: null }),
+      ...(changed && { anchorAt: clockNow(), snoozedUntil: null }),
     })
     .where(eq(careRule.id, id))
     .returning();

@@ -12,6 +12,7 @@ import {
 import { and, desc, eq, inArray, isNull, lt, lte, sql } from "drizzle-orm";
 import { SETTLING_CHECK, withActor } from "../activity/context.js";
 import { placeOf, record } from "../activity/record.js";
+import { clockNow } from "../clock.js";
 import type { Db, Executor } from "../db/client.js";
 import { placement, plant, plantRecovery, plantStage, site, species, system, vessel } from "../db/schema.js";
 import { ConflictError, HttpError } from "../errors.js";
@@ -28,7 +29,7 @@ const RECOVERY_MESSAGES = {
 const endOf = (r: Row) => r.endedAt ?? r.endsAt;
 export const isActive = (r: Row, now: Date) => r.startedAt <= now && endOf(r) > now;
 
-export function recoveryView(r: Row, now = new Date()): PlantRecovery {
+export function recoveryView(r: Row, now = clockNow()): PlantRecovery {
   return {
     started_at: r.startedAt.toISOString(),
     ends_at: r.endsAt.toISOString(),
@@ -211,7 +212,7 @@ async function activeRow(tx: Executor, plantId: string, now: Date): Promise<Row>
 }
 
 /** The grower's start / extend / end. */
-export async function setRecovery(tx: Executor, plantId: string, input: RecoveryInput, now = new Date()) {
+export async function setRecovery(tx: Executor, plantId: string, input: RecoveryInput, now = clockNow()) {
   const [p] = await tx.select({ status: plant.status }).from(plant).where(eq(plant.id, plantId));
   if (!p) throw new HttpError(404, "not_found", "No such plant");
   if (p.status !== "alive") throw new ConflictError("This plant has ended");
@@ -247,7 +248,7 @@ export async function setRecovery(tx: Executor, plantId: string, input: Recovery
 }
 
 /** Scheduler: periods that ran out are written to the activity log once, by the system. */
-export async function logSettled(db: Db, now = new Date()): Promise<number> {
+export async function logSettled(db: Db, now = clockNow()): Promise<number> {
   return withActor(SETTLING_CHECK, () =>
     db.transaction(async (tx) => {
       const rows = await tx
@@ -275,7 +276,7 @@ export async function logSettled(db: Db, now = new Date()): Promise<number> {
 export type SettlingBadge = { plant: string; day: number; days: number };
 
 /** Plants settling in now, keyed by "plant:<id>" and by their home ("system:<id>" / "vessel:<id>"), first come first. */
-export async function settlingByScope(tx: Executor, now = new Date()): Promise<Map<string, SettlingBadge>> {
+export async function settlingByScope(tx: Executor, now = clockNow()): Promise<Map<string, SettlingBadge>> {
   const rows = await tx
     .select({
       r: plantRecovery,

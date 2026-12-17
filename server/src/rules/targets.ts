@@ -14,6 +14,7 @@ import {
 } from "@rhizel/shared";
 import { and, desc, eq, inArray, isNull, ne } from "drizzle-orm";
 import { changes, placeOf, record } from "../activity/record.js";
+import { clockNow } from "../clock.js";
 import type { Executor } from "../db/client.js";
 import { placement, plant, plantStage, reservoir, site, species, system, target } from "../db/schema.js";
 import { ConflictError, NotFoundError } from "../errors.js";
@@ -197,8 +198,8 @@ export async function putTargets(db: Executor, systemId: string, body: TargetsPu
     if (old && !diff) continue;
     await db
       .insert(target)
-      .values({ systemId, metric, ...next, updatedAt: new Date() })
-      .onConflictDoUpdate({ target: [target.systemId, target.metric], set: { ...next, updatedAt: new Date() } });
+      .values({ systemId, metric, ...next, updatedAt: clockNow() })
+      .onConflictDoUpdate({ target: [target.systemId, target.metric], set: { ...next, updatedAt: clockNow() } });
     await record(db, { action: "target.set", ...at, data: { metric, changes: diff ?? {} } });
   }
 }

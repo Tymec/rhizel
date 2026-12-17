@@ -11,6 +11,7 @@ import {
 } from "@rhizel/shared";
 import { z } from "zod";
 import { assertScope } from "../../care/logs.js";
+import { clockNow } from "../../clock.js";
 import { envSeries } from "../../env/readings.js";
 import { HttpError } from "../../errors.js";
 import { entitySeries, systemSeries } from "../../nodes/series.js";
@@ -135,7 +136,7 @@ export function registerSensorTools(server: McpServer, { db, bus }: McpDeps): vo
               "invalid_input",
               "lux is read on an area, system, vessel or plant; probe_c on equipment.",
             );
-          const now = new Date();
+          const now = clockNow();
           const rows = await envSeries(db, { type: target_type, id: target_id }, metric, {
             from: new Date(now.getTime() - RANGE_MS[range]),
             to: now,

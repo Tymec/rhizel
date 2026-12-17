@@ -2,6 +2,7 @@ import { isRiskyEntity } from "@rhizel/protocol";
 import { covers, entityWords, type NodeAdopt, type NodeBindings } from "@rhizel/shared";
 import { and, eq, inArray, isNull } from "drizzle-orm";
 import { record } from "../activity/record.js";
+import { clockNow } from "../clock.js";
 import type { Config } from "../config.js";
 import type { Executor } from "../db/client.js";
 import { binding, commissioning, entity, node, rack, reservoir, system } from "../db/schema.js";
@@ -105,7 +106,7 @@ async function applyAdoptOrBindings(
     for (const rid of rackIds) if (!found.has(rid)) throw new NotFoundError("No such rack");
   }
 
-  const now = new Date();
+  const now = clockNow();
   const existingOpen = await tx
     .select()
     .from(binding)
@@ -205,7 +206,7 @@ export async function verifyBindings(tx: Executor, id: string, entities: string[
     .where(and(eq(binding.nodeId, id), inArray(binding.entityId, entities), isNull(binding.validTo)));
   if (open.length === 0) throw new ConflictError("No matching assigned sensors to check");
 
-  const now = new Date();
+  const now = clockNow();
   const verifiedIds = open.map((b) => b.entityId);
   await tx
     .update(binding)

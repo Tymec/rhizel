@@ -19,6 +19,7 @@ import { and, count, desc, eq, inArray, isNull, ne, or } from "drizzle-orm";
 import { changes, record } from "../activity/record.js";
 import { aliasPatch, assertAliases } from "../aliases.js";
 import { order, ruleView, scopeCareAll } from "../care/rules.js";
+import { clockNow } from "../clock.js";
 import { defaultTimezone } from "../config.js";
 import { dropLinkedLine } from "../costs/purchases.js";
 import type { Db, Executor } from "../db/client.js";
@@ -737,7 +738,7 @@ async function setRetired(db: Db, id: string, retired: boolean): Promise<Equipme
     if ((old.status === "retired") === retired) return one(tx, old);
     const [row] = await tx
       .update(equipment)
-      .set({ status: retired ? "retired" : "active", retiredAt: retired ? new Date() : null })
+      .set({ status: retired ? "retired" : "active", retiredAt: retired ? clockNow() : null })
       .where(eq(equipment.id, id))
       .returning();
     await syncPeriods(tx, [id]);

@@ -13,6 +13,7 @@ import { and, asc, desc, eq, inArray, isNotNull, isNull, lt, sql } from "drizzle
 import { JOURNAL_PURGE, withActor } from "../activity/context.js";
 import { type ActivityInput, changes, placeOf, record } from "../activity/record.js";
 import { when } from "../care/logs.js";
+import { clockMs, clockNow } from "../clock.js";
 import { harvestValueMinor, marketPricesBySpecies, priceOn } from "../costs/prices.js";
 import type { Db, Executor, Tx } from "../db/client.js";
 import { harvest, healthIssue, healthScore, journalEntry, plant, treatment } from "../db/schema.js";
@@ -506,7 +507,7 @@ export async function deleteJournal(db: Db, photoDir: string, plantId: string, e
   await db.transaction(async (tx) => {
     const rows = await tx
       .update(journalEntry)
-      .set({ deletedAt: new Date() })
+      .set({ deletedAt: clockNow() })
       .where(and(eq(journalEntry.id, entryId), eq(journalEntry.plantId, plantId), isNull(journalEntry.deletedAt)))
       .returning();
     if (!rows.length) throw new NotFoundError("No such journal entry");
@@ -517,7 +518,7 @@ export async function deleteJournal(db: Db, photoDir: string, plantId: string, e
       data: { text: snippet(rows[0]!.text) },
     });
   });
-  await withActor(JOURNAL_PURGE, () => purgeDeletedJournal(db, photoDir, new Date(Date.now() - JOURNAL_UNDO_MS)));
+  await withActor(JOURNAL_PURGE, () => purgeDeletedJournal(db, photoDir, new Date(clockMs() - JOURNAL_UNDO_MS)));
 }
 
 export async function restoreJournal(db: Db, plantId: string, entryId: string): Promise<void> {

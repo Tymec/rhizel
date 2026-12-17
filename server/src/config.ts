@@ -27,6 +27,11 @@ export type Config = {
   build: BuildInfo;
   /** The MQTT broker (M2); unset = no nodes, the app works as before. */
   mqtt?: MqttConfig;
+  /**
+   * RHIZEL_DEV_CLOCK=1: the development clock (dev/clock.ts), moved by hand through /api/dev/clock for tests and
+   * development. Off by default; never for a real instance.
+   */
+  devClock?: boolean;
 };
 
 export type MqttConfig = {
@@ -101,6 +106,10 @@ export function loadConfig(env: NodeJS.ProcessEnv): Config {
     mqtt = { url: mqttUrl, adminPassword: adminPassword ?? "", nodeHost, nodePort };
   }
 
+  const devClockEnv = env.RHIZEL_DEV_CLOCK?.trim() ?? "";
+  if (!["", "0", "1", "false", "true"].includes(devClockEnv)) problems.push("RHIZEL_DEV_CLOCK must be 1 or 0");
+  const devClock = devClockEnv === "1" || devClockEnv === "true";
+
   if (problems.length > 0) throw new Error(`Invalid configuration:\n- ${problems.join("\n- ")}`);
 
   return {
@@ -121,5 +130,6 @@ export function loadConfig(env: NodeJS.ProcessEnv): Config {
     releaseRepo: env.RELEASE_REPO?.trim() || "Tymec/rhizel",
     build: parseDescribe(env.RHIZEL_DESCRIBE, env.RHIZEL_COMMIT),
     mqtt,
+    devClock,
   };
 }

@@ -2,6 +2,7 @@ import type { Species, SpeciesInput, SpeciesView } from "@rhizel/shared";
 import { eq } from "drizzle-orm";
 import { record } from "../activity/record.js";
 import { aliasChanges, aliasPatch, assertAliases } from "../aliases.js";
+import { clockNow } from "../clock.js";
 import type { Db } from "../db/client.js";
 import { species } from "../db/schema.js";
 import { ConflictError, NotFoundError } from "../errors.js";
@@ -54,7 +55,7 @@ export async function updateSpecies(db: Db, body: SpeciesInput): Promise<Species
       if (!(key in input) && key in prev) Object.assign(data, { [key]: prev[key] });
     const [row] = await tx
       .update(species)
-      .set({ data, aliases: aliasPatch(old.aliases, aliases, input.names.common), editedAt: new Date() })
+      .set({ data, aliases: aliasPatch(old.aliases, aliases, input.names.common), editedAt: clockNow() })
       .where(eq(species.id, input.id))
       .returning();
     const before = old.data as Record<string, unknown>;

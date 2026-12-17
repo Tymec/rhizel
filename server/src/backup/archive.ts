@@ -6,6 +6,7 @@ import { pipeline } from "node:stream/promises";
 import { createGzip } from "node:zlib";
 import type { BackupManifest } from "@rhizel/shared";
 import * as tar from "tar-stream";
+import { clockNow } from "../clock.js";
 import type { Config } from "../config.js";
 import type { Db } from "../db/client.js";
 import { currentMigration } from "../db/migrate.js";
@@ -35,7 +36,7 @@ const addFile = (pack: tar.Pack, name: string, path: string, size: number) =>
  * Streams a backup to `out` (gzipped tar): the manifest, the data, then every photo file. A photo file missing from
  * disk is listed in the manifest and skipped. Resolves with the manifest once `out` has everything.
  */
-export async function writeBackup(db: Db, config: Config, out: Writable, now = new Date()): Promise<BackupManifest> {
+export async function writeBackup(db: Db, config: Config, out: Writable, now = clockNow()): Promise<BackupManifest> {
   const migration = await currentMigration(db);
   const tables = await collectData(db);
 

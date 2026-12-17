@@ -24,6 +24,7 @@ import {
 import { and, desc, eq, gt, inArray, ne, or, sql } from "drizzle-orm";
 import { currentActor, inGroup, READING_CHECK, withActor } from "../activity/context.js";
 import { record } from "../activity/record.js";
+import { clockMs, clockNow } from "../clock.js";
 import type { Config } from "../config.js";
 import { type Db, type Executor, isUuid, type Tx } from "../db/client.js";
 import { activity, careRule, equipment, maintenance, plant, reservoir, system, task, vessel } from "../db/schema.js";
@@ -100,7 +101,7 @@ type ListOpts = { days: number; now?: Date };
 type Collected = { tasks: TaskView[]; scopes: ScopeRef[]; homes: Map<string, ScopeRef> };
 
 /** The task list plus what it was built from, loaded in a fixed number of queries (no per-scope round trips). */
-async function collectTasks(db: Executor, config: Config, { days, now = new Date() }: ListOpts): Promise<Collected> {
+async function collectTasks(db: Executor, config: Config, { days, now = clockNow() }: ListOpts): Promise<Collected> {
   const tz = await timezoneFor(db, config);
   const today = todayIn(tz, now);
   const until = addDays(today, days);
@@ -259,7 +260,7 @@ async function assertNotDoneSince(tx: Executor, config: Config, found: Found, id
       )
       .orderBy(desc(activity.time))
       .limit(1);
-    by ??= { actorLabel: "someone", actorType: "system", time: found.row.doneAt ?? new Date() };
+    by ??= { actorLabel: "someone", actorType: "system", time: found.row.doneAt ?? clockNow() };
   } else {
     const kind = src.kind;
     [by] = await tx
@@ -270,7 +271,7 @@ async function assertNotDoneSince(tx: Executor, config: Config, found: Found, id
           eq(activity.targetType, src.scopeType),
           eq(activity.targetId, src.scopeId),
           // A phone clock running ahead can't hide a done that happened before now.
-          gt(activity.time, new Date(Math.min(Date.parse(seenAt), Date.now()))),
+          gt(activity.time, new Date(Math.min(Date.parse(seenAt), clockMs()))),
           or(
             and(inArray(activity.action, ["task.done", "care.log"]), sql`${activity.data}->>'kind' = ${kind}`),
             kind === "reading" ? eq(activity.action, "reading.add") : sql`false`,
@@ -350,7 +351,7 @@ export async function completeTask(
         .update(task)
         .set({
           state: "done",
-          doneAt: new Date(),
+          doneAt: clockNow(),
           maintenanceId: result.maintenance_id ?? null,
           ...(found.row.source === "reading" && { closedBy: "grower" }),
         })
@@ -383,7 +384,7 @@ export async function snoozeTask(
   const found = await findTask(db, id);
   await assertNotDoneSince(db, config, found, id, seenAt);
   assertOpen(found);
-  const tapped = at && new Date(at) < new Date() ? new Date(at) : new Date();
+  const tapped = at && new Date(at) < clockNow() ? new Date(at) : clockNow();
   const until = addDays(todayIn(await timezoneFor(db, config), tapped), days);
   if (found.rule) await db.update(careRule).set({ snoozedUntil: until }).where(eq(careRule.id, found.rule.id));
   // A snoozed one-off stays open (snoozed_until hides it), so a reading can still find and close it.
@@ -408,7 +409,7 @@ export async function skipTask(
   const found = await findTask(db, id);
   if (opts.config) await assertNotDoneSince(db, opts.config, found, id, opts.seenAt);
   assertOpen(found);
-  const tapped = at && new Date(at) < new Date() ? new Date(at) : new Date();
+  const tapped = at && new Date(at) < clockNow() ? new Date(at) : clockNow();
   if (found.rule)
     await db.update(careRule).set({ anchorAt: tapped, snoozedUntil: null }).where(eq(careRule.id, found.rule.id));
   else
@@ -416,7 +417,7 @@ export async function skipTask(
       .update(task)
       .set({
         state: "skipped",
-        ...(found.row.source === "reading" && { closedBy: "grower" as const, doneAt: new Date() }),
+        ...(found.row.source === "reading" && { closedBy: "grower" as const, doneAt: clockNow() }),
       })
       .where(eq(task.id, found.row.id));
   const src = found.rule ?? found.row;
@@ -527,7 +528,7 @@ async function checkReadingTargets(
       ) => {
         const closed = await db
           .update(task)
-          .set({ state: "done", doneAt: new Date(), closedBy: "reading" })
+          .set({ state: "done", doneAt: clockNow(), closedBy: "reading" })
           .where(where)
           .returning({ id: task.id });
         for (const c of closed) await log("task.close", c.id, { kind }, { metric, ...reason });
@@ -587,7 +588,7 @@ async function checkReadingTargets(
 // ----------------------------------------------------------------------------------------- summary
 
 /** Per live scope: the most urgent care, how many are due, and the last reading (Places, Plants, Propagate; UI design §7). */
-export async function careSummary(db: Executor, config: Config, now = new Date()): Promise<CareSummary> {
+export async function careSummary(db: Executor, config: Config, now = clockNow()): Promise<CareSummary> {
   const [{ tasks, scopes, homes }, readings] = await Promise.all([
     collectTasks(db, config, { days: 365, now }),
     latestReadingsAll(db),
