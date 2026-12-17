@@ -15,7 +15,7 @@ import { slopeOk } from "./upkeep";
 
 const U = strings.gear.upkeep;
 
-export type UpkeepValues = {
+type UpkeepValues = {
   kind: CareKind;
   data?: { slope_pct: number };
   note?: string;

@@ -693,7 +693,7 @@ export async function affectsOf(tx: Executor, q: AffectsQuery): Promise<AffectsE
 
 // ------------------------------------------------------------------------------------------ heated
 
-export type HeatedTarget = { type: "vessel" | "system" | "plant" | "batch"; id: string };
+type HeatedTarget = { type: "vessel" | "system" | "plant" | "batch"; id: string };
 
 /**
  * The heater that warms each target now, for the Heated badge, in a fixed number of queries. Only active heaters

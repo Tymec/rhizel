@@ -476,6 +476,7 @@ function LeakTestCard({ s }: { s: SystemView }) {
   );
 }
 
+// Exported for tests.
 export function EditForm({ s, onDone }: { s: SystemView; onDone: () => void }) {
   const patch = usePatchSystem(s.id);
   const rooms = useLocations();

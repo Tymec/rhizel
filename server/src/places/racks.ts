@@ -40,7 +40,7 @@ export async function createRack(db: Db, input: RackInput): Promise<Rack> {
   });
 }
 
-export type RackPatch = { location_id?: string; name?: string; dims_cm?: Rack["dims_cm"]; aliases?: string[] };
+type RackPatch = { location_id?: string; name?: string; dims_cm?: Rack["dims_cm"]; aliases?: string[] };
 
 /**
  * Moving a rack to another room moves every system (retired ones too) and every piece of equipment on it. Serves that

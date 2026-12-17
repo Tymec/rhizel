@@ -326,7 +326,7 @@ export function NewSpecies() {
 // ---------------------------------------------------------------------------------- form
 
 /** Editing a kind: every field, as before. A new kind has the short form (ShortSpeciesForm). */
-export function SpeciesForm({
+function SpeciesForm({
   existing,
   onDone,
   renderLayout,

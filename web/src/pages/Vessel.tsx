@@ -265,6 +265,7 @@ export function Vessel() {
   );
 }
 
+// Exported for tests.
 export function EditVessel({
   v,
   onDone,

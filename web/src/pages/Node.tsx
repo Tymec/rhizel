@@ -644,6 +644,7 @@ function BadMessages({ n, tz }: { n: NodeView; tz: string }) {
   );
 }
 
+// Exported for tests.
 export function RenameSheet({ n, onClose }: { n: NodeView; onClose: () => void }) {
   const update = useUpdateNode(n.id);
   const toast = useToast();

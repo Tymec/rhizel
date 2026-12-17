@@ -1,7 +1,7 @@
 import { ALIAS_LEN, ALIAS_MAX, foldAlias } from "@rhizel/shared";
 import { strings } from "../strings";
 
-export type CleanAlias = { ok: true; value: string } | { ok: false; error: string | null };
+type CleanAlias = { ok: true; value: string } | { ok: false; error: string | null };
 
 /**
  * One typed other name against the ones already listed and the thing's own name. `error: null` means "nothing typed":
