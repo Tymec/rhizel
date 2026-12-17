@@ -18,6 +18,13 @@ describe("loadConfig", () => {
   test("port defaults to 8080", () => {
     expect(loadConfig(valid).port).toBe(8080);
   });
+  test("RHIZEL_DEV_SIM_NODES is off by default, 1 or true turns it on, anything else is refused", () => {
+    expect(loadConfig(valid).devSimNodes).toBe(false);
+    expect(loadConfig({ ...valid, RHIZEL_DEV_SIM_NODES: "0" }).devSimNodes).toBe(false);
+    expect(loadConfig({ ...valid, RHIZEL_DEV_SIM_NODES: "1" }).devSimNodes).toBe(true);
+    expect(loadConfig({ ...valid, RHIZEL_DEV_SIM_NODES: "true" }).devSimNodes).toBe(true);
+    expect(() => loadConfig({ ...valid, RHIZEL_DEV_SIM_NODES: "yes" })).toThrow(/RHIZEL_DEV_SIM_NODES/);
+  });
   test("TRUST_PROXY=true enables proxy trust", () => {
     expect(loadConfig({ ...valid, TRUST_PROXY: "true" }).trustProxy).toBe(true);
   });

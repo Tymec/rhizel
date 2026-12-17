@@ -93,6 +93,12 @@ describe("attachRefusal", () => {
     expect(attachRefusal({ simulated: true, classes: [] }, sys)).toBe("test_only");
     expect(attachRefusal({ simulated: true, classes: [] }, { ...sys, isTest: true })).toBeNull();
   });
+  it("lets a simulated node onto any system with the development flag, other rules still apply", () => {
+    expect(attachRefusal({ simulated: true, classes: [] }, sys, { simOnAnySystem: true })).toBeNull();
+    expect(attachRefusal({ simulated: true, classes: [] }, sys, { simOnAnySystem: false })).toBe("test_only");
+    const dry = { isTest: false, hasReservoir: false };
+    expect(attachRefusal({ simulated: true, classes: ["ph"] }, dry, { simOnAnySystem: true })).toBe("no_water");
+  });
   it("needs water for chemistry, and only for chemistry", () => {
     const dry = { isTest: false, hasReservoir: false };
     expect(attachRefusal({ simulated: false, classes: ["ph", null] }, dry)).toBe("no_water");

@@ -13,6 +13,7 @@ import { clockNow } from "../clock.js";
 import { type Executor, isUuid } from "../db/client.js";
 import { alert, node, rack, reservoir, system } from "../db/schema.js";
 import { ConflictError, NotFoundError } from "../errors.js";
+import { isTestNode, testNodeSql } from "../sim/testData.js";
 
 export type AlertRow = typeof alert.$inferSelect;
 export type AlertChange = "opened" | "raised" | "lowered" | "closed";
@@ -52,13 +53,13 @@ export async function scopeInfo(db: Executor, type: AlertScope, id: string): Pro
       .select({ id: system.id, isTest: system.isTest })
       .from(system)
       .where(and(eq(system.rackId, id), sql`${system.status} <> 'retired'`));
-    const rackNodes = await db
-      .select({ simulated: node.simulated })
-      .from(node)
-      .where(and(eq(node.rackId, id), sql`${node.status} <> 'removed'`));
+    const rackNodes = (await db.execute(sql`
+      SELECT ${testNodeSql("n")} AS test FROM node n WHERE n.rack_id = ${id} AND n.status <> 'removed'`)) as unknown as {
+      test: boolean;
+    }[];
     const test =
       rackNodes.length > 0
-        ? rackNodes.every((n) => n.simulated)
+        ? rackNodes.every((n) => n.test)
         : rackSystems.length > 0 && rackSystems.every((s) => s.isTest);
     return {
       name: rk?.name ?? "A rack",
@@ -68,13 +69,13 @@ export async function scopeInfo(db: Executor, type: AlertScope, id: string): Pro
     };
   }
   if (id === "broker") return { name: "All nodes", systemIds: [], ownerSystemId: null, test: false };
-  const [n] = await db.select({ name: node.name, simulated: node.simulated }).from(node).where(eq(node.id, id));
+  const [n] = await db.select({ name: node.name }).from(node).where(eq(node.id, id));
   const bound = (await db.execute(sql`
     SELECT DISTINCT CASE WHEN b.target_type = 'system' THEN b.target_id ELSE r.system_id END AS id
     FROM binding b LEFT JOIN reservoir r ON b.target_type = 'reservoir' AND r.id = b.target_id
     WHERE b.node_id = ${id} AND b.valid_to IS NULL`)) as unknown as { id: string | null }[];
   const ids = bound.map((b) => b.id).filter((x): x is string => !!x);
-  return { name: n?.name ?? id, systemIds: ids, ownerSystemId: ids[0] ?? null, test: !!n?.simulated };
+  return { name: n?.name ?? id, systemIds: ids, ownerSystemId: ids[0] ?? null, test: await isTestNode(db, id) };
 }
 
 /** `cache`: scope lookups shared across one list (many alerts share a few scopes). */

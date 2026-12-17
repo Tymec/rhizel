@@ -159,9 +159,17 @@ const ATTACH_REFUSED: Record<AttachRefusal, string> = {
 
 /**
  * Attach only (design §6): the node's known sensors bind to the system (its reservoir for water things). A node
- * with a leak sensor or a water mover needs the full M5 setup; simulated nodes attach only to test systems.
+ * with a leak sensor or a water mover needs the full M5 setup; simulated nodes attach only to test systems, unless
+ * `simOnAnySystem` (the development-only RHIZEL_DEV_SIM_NODES flag).
  */
-export async function attachNode(tx: Executor, rt: NodesRuntime, id: string, input: NodeAttach, tz: string) {
+export async function attachNode(
+  tx: Executor,
+  rt: NodesRuntime,
+  id: string,
+  input: NodeAttach,
+  tz: string,
+  opts: { simOnAnySystem?: boolean } = {},
+) {
   const r = await liveNode(tx, id);
   if (!r.lastMeta) throw new ConflictError("Wait until the node has connected once");
   const ents = await tx.select().from(entity).where(eq(entity.nodeId, id));
@@ -174,6 +182,7 @@ export async function attachNode(tx: Executor, rt: NodesRuntime, id: string, inp
   const refusal = attachRefusal(
     { simulated: r.simulated, classes: live.map((e) => e.class) },
     { isTest: sys.isTest, hasReservoir: Boolean(res) },
+    opts,
   );
   if (refusal) throw new ConflictError(ATTACH_REFUSED[refusal]);
 

@@ -78,7 +78,9 @@ export const nodeRoutes: FastifyPluginAsyncZod = async (app) => {
   app.post("/api/nodes/:id/attach", { schema: { params: Params, body: NodeAttachSchema } }, async (req) => {
     const rt = requireRuntime(app.nodes);
     const tz = await timezoneFor(app.db, app.config);
-    await app.db.transaction((tx) => attachNode(tx, rt, req.params.id, req.body, tz));
+    await app.db.transaction((tx) =>
+      attachNode(tx, rt, req.params.id, req.body, tz, { simOnAnySystem: app.config.devSimNodes }),
+    );
     return view(req.params.id);
   });
   app.post("/api/nodes/:id/adopt", { schema: { params: Params, body: NodeAdoptSchema } }, async (req) => {

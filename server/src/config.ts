@@ -32,6 +32,11 @@ export type Config = {
    * development. Off by default; never for a real instance.
    */
   devClock?: boolean;
+  /**
+   * RHIZEL_DEV_SIM_NODES=1: a development-only flag that lets a simulated node attach to any system, for
+   * deterministic tests and development (docs/dev/simulated-nodes.md). Off by default; never for a real instance.
+   */
+  devSimNodes?: boolean;
 };
 
 export type MqttConfig = {
@@ -109,6 +114,9 @@ export function loadConfig(env: NodeJS.ProcessEnv): Config {
   const devClockEnv = env.RHIZEL_DEV_CLOCK?.trim() ?? "";
   if (!["", "0", "1", "false", "true"].includes(devClockEnv)) problems.push("RHIZEL_DEV_CLOCK must be 1 or 0");
   const devClock = devClockEnv === "1" || devClockEnv === "true";
+  const devSimNodesEnv = env.RHIZEL_DEV_SIM_NODES?.trim() ?? "";
+  if (!["", "0", "1", "false", "true"].includes(devSimNodesEnv)) problems.push("RHIZEL_DEV_SIM_NODES must be 1 or 0");
+  const devSimNodes = devSimNodesEnv === "1" || devSimNodesEnv === "true";
 
   if (problems.length > 0) throw new Error(`Invalid configuration:\n- ${problems.join("\n- ")}`);
 
@@ -131,5 +139,6 @@ export function loadConfig(env: NodeJS.ProcessEnv): Config {
     build: parseDescribe(env.RHIZEL_DESCRIBE, env.RHIZEL_COMMIT),
     mqtt,
     devClock,
+    devSimNodes,
   };
 }

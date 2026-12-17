@@ -189,13 +189,15 @@ const CHEMISTRY_CLASSES: ReadonlySet<string> = new Set<KnownClass>(["ph", "ec", 
 export type AttachRefusal = "test_only" | "no_water";
 /**
  * Why a system can't take a node, or null; the app and the server use the same rules (design §6). `classes` are the
- * node's live entities' classes (gone ones left out).
+ * node's live entities' classes (gone ones left out). `simOnAnySystem`: the server's development-only
+ * RHIZEL_DEV_SIM_NODES flag, which lets a simulated node onto a normal system too.
  */
 export function attachRefusal(
   node: { simulated: boolean; classes: readonly (string | null)[] },
   system: { isTest: boolean; hasReservoir: boolean },
+  opts: { simOnAnySystem?: boolean } = {},
 ): AttachRefusal | null {
-  if (node.simulated && !system.isTest) return "test_only";
+  if (node.simulated && !system.isTest && !opts.simOnAnySystem) return "test_only";
   if (!system.hasReservoir && node.classes.some((c) => c !== null && CHEMISTRY_CLASSES.has(c))) return "no_water";
   return null;
 }

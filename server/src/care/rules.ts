@@ -156,6 +156,7 @@ async function sensorCoveredSystems(tx: Executor, only?: ScopeRef): Promise<Set<
         eq(node.status, "attached"),
         isNull(node.removedAt),
         eq(node.conn, "online"),
+        eq(node.simulated, false),
         or(eq(node.role, "rack"), sql`${node.safety}->>'bus_role' = 'master'`),
       ),
     );
