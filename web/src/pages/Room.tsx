@@ -289,6 +289,7 @@ export function Room() {
         onClose={() => setSheet(null)}
         locationId={locationId}
         name={room.data.name}
+        aliases={room.data.aliases}
       />
       <ActionMenu
         open={sheet === "menu"}

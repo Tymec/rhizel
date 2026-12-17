@@ -2,6 +2,7 @@ import type {
   Layout,
   LeakTestInput,
   Location,
+  LocationInput,
   PlantIconName,
   PlantInput,
   PlantQuery,
@@ -105,7 +106,8 @@ export function useCreateLocation() {
 export function usePatchLocation(id: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (body: { name: string }) => apiFetch<Location>(`/api/locations/${id}`, { method: "PATCH", json: body }),
+    mutationFn: (body: Partial<LocationInput>) =>
+      apiFetch<Location>(`/api/locations/${id}`, { method: "PATCH", json: body }),
     onSuccess: (room) => {
       qc.setQueryData(keys.location(id), room);
       void qc.invalidateQueries({ queryKey: keys.locations });

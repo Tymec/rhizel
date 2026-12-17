@@ -3,9 +3,11 @@ import { useId, useState } from "react";
 import { useCreateArea, useDeleteArea, usePatchArea } from "../../api/areaQueries";
 import { useEquipment } from "../../api/gearQueries";
 import { useSingleFlight } from "../../api/singleFlight";
+import { aliasesChanged } from "../../lib/aliases";
 import { useOnline } from "../../offline/online";
 import { strings } from "../../strings";
 import { TextField } from "../fields";
+import { OtherNames } from "../OtherNames";
 import { errorText, SaveForm } from "../SaveForm";
 import { Sheet } from "../Sheet";
 import { AreaKindIcon } from "./AreaKindIcon";
@@ -20,7 +22,7 @@ type Props = {
   onSaved?: (area: AreaView) => void;
 };
 
-type Values = { name: string; kind: AreaKind };
+type Values = { name: string; kind: AreaKind; aliases: string[] };
 
 const S = strings.areas;
 
@@ -35,7 +37,7 @@ function AreaForm({ onClose, locationId, roomName, area, onSaved }: Omit<Props, 
   const kindName = useId();
   return (
     <SaveForm<Values>
-      initial={{ name: area?.name ?? "", kind: area?.kind ?? "shelf" }}
+      initial={{ name: area?.name ?? "", kind: area?.kind ?? "shelf", aliases: area?.aliases ?? [] }}
       canSubmit={(v) => v.name.trim() !== ""}
       submitLabel={area ? strings.actions.save : S.add}
       onSave={async (v) => {
@@ -44,6 +46,7 @@ function AreaForm({ onClose, locationId, roomName, area, onSaved }: Omit<Props, 
         const changes: AreaPatch = {};
         if (name !== area.name) changes.name = name;
         if (v.kind !== area.kind) changes.kind = v.kind;
+        if (aliasesChanged(area.aliases, v.aliases)) changes.aliases = v.aliases;
         // Nothing changed: no request, the sheet just closes.
         return Object.keys(changes).length ? patch.mutateAsync(changes) : null;
       }}
@@ -92,6 +95,7 @@ function AreaForm({ onClose, locationId, roomName, area, onSaved }: Omit<Props, 
               ))}
             </div>
           </fieldset>
+          {area && <OtherNames value={v.aliases} onChange={(aliases) => set({ ...v, aliases })} ownName={v.name} />}
           {area && <DeleteArea area={area} locationId={locationId} roomName={roomName} onDeleted={onClose} />}
         </>
       )}
