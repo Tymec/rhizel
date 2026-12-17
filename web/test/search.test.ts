@@ -56,3 +56,35 @@ describe("search", () => {
     expect(searchAll("  ", data([plant()]))).toEqual({ plants: [], places: [], pages: [] });
   });
 });
+
+describe("search by other names", () => {
+  it("search finds a plant through an other name and says also called", () => {
+    const r = searchAll("rosie", data([plant({ id: "r", name: "Chili 1", aliases: ["Rosie"] })]));
+    expect(r.plants).toEqual([expect.objectContaining({ title: "Chili 1", also: "Rosie" })]);
+  });
+
+  it("search shows no also called when the name itself matched", () => {
+    const r = searchAll("chili", data([plant({ id: "r", name: "Chili 1", aliases: ["Chili queen"] })]));
+    expect(r.plants).toHaveLength(1);
+    expect(r.plants[0]).not.toHaveProperty("also");
+  });
+
+  it("search finds a room, system and vessel through an other name", () => {
+    const d = {
+      ...data([]),
+      locations: [{ ...ROOM, aliases: ["Cellar"] }] as Location[],
+      systems: [system({ aliases: ["Big tub"] })] as SystemView[],
+      vessels: [vessel({ aliases: ["Seed nursery"] })] as VesselView[],
+    };
+    expect(searchAll("cellar", d).places).toEqual([expect.objectContaining({ title: ROOM.name, also: "Cellar" })]);
+    expect(searchAll("tub", d).places).toEqual([expect.objectContaining({ title: "DWC tote A", also: "Big tub" })]);
+    expect(searchAll("nurs", d).places).toEqual([
+      expect.objectContaining({ title: "Cube tray", also: "Seed nursery" }),
+    ]);
+  });
+
+  it("search matches other names ignoring case and accents", () => {
+    const r = searchAll("JALAPENO", data([plant({ id: "r", name: "Chili 1", aliases: ["Jalapeño"] })]));
+    expect(r.plants[0]!.also).toBe("Jalapeño");
+  });
+});

@@ -1148,3 +1148,40 @@ h1 {
 .upkeep-empty p {
   margin: 4px 0 0;
 }
+
+/* Other names: the chips and the one field inside the "Other names" fold. */
+.alias-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  list-style: none;
+  margin: 0 0 10px;
+  padding: 0;
+}
+.alias-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 34px;
+  padding: 0 4px 0 12px;
+  border-radius: var(--r-pill);
+  background: var(--surface-2);
+  font-size: var(--fs-sm);
+}
+.alias-chip button {
+  display: inline-grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  border-radius: var(--r-pill);
+  cursor: pointer;
+}
+.alias-input {
+  width: 100%;
+}
+.search-also {
+  font-style: italic;
+}

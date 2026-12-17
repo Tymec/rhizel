@@ -91,6 +91,7 @@ function SearchBody({ onClose }: { onClose: () => void }) {
             <span className="search-hit-main">
               <b className="ellipsis">{h.title}</b>
               <span className="muted small ellipsis">{h.sub}</span>
+              {h.also && <span className="search-also muted small ellipsis">{strings.search.alsoCalled(h.also)}</span>}
             </span>
             <Icon name="forward" size={15} />
           </div>

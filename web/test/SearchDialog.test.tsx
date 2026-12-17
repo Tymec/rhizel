@@ -10,10 +10,10 @@ import { plant, ROOM, species, system, vessel } from "./fixtures";
 import { setWide } from "./media";
 import { mockApi, trackClient } from "./render";
 
-function renderShell(home = <p>home</p>) {
+function renderShell(home = <p>home</p>, plants: unknown[] = [plant()]) {
   mockApi({
     "GET /api/auth/me": { authenticated: true },
-    "GET /api/plants": [plant()],
+    "GET /api/plants": plants,
     "GET /api/locations": [ROOM],
     "GET /api/systems": [system()],
     "GET /api/vessels": [vessel()],
@@ -41,6 +41,19 @@ function renderShell(home = <p>home</p>) {
 }
 
 describe("search dialog", () => {
+  it("shows the other name a result was found by, in a muted line", async () => {
+    setWide(true);
+    const user = userEvent.setup();
+    renderShell(<p>home</p>, [plant({ name: "Chili 1", aliases: ["Rosie"] })]);
+    await user.keyboard("{Control>}k{/Control}");
+    await user.type(await screen.findByRole("combobox", { name: strings.search.label }), "rosie");
+    expect(await screen.findByText(strings.search.alsoCalled("Rosie"))).toBeInTheDocument();
+    await user.clear(screen.getByRole("combobox", { name: strings.search.label }));
+    await user.type(screen.getByRole("combobox", { name: strings.search.label }), "chili");
+    expect(await screen.findByText("Chili 1")).toBeInTheDocument();
+    expect(screen.queryByText(strings.search.alsoCalled("Rosie"))).toBeNull();
+  });
+
   it("ctrl+k opens search and enter opens the plant", async () => {
     setWide(true);
     const user = userEvent.setup();
