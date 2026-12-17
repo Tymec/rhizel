@@ -217,6 +217,19 @@ describe("Upkeep on equipment", () => {
     expect(within(card).queryByRole("button", { name: U.log })).toBeNull();
   });
 
+  it("choosing Clean on equipment defaults to every 30 days, and other kinds stay at 7", async () => {
+    page(tool());
+    await userEvent.click(await screen.findByRole("button", { name: U.otherChip }));
+    const sheet = await screen.findByRole("dialog");
+    const kindSelect = within(sheet).getByLabelText(strings.reminders.kind);
+    const days = () =>
+      within(within(sheet).getByRole("group", { name: strings.reminders.days })).getByRole("spinbutton");
+    await userEvent.selectOptions(kindSelect, "clean");
+    expect(days()).toHaveValue(30);
+    await userEvent.selectOptions(kindSelect, "check");
+    expect(days()).toHaveValue(7);
+  });
+
   it("equipment reminder kinds exclude water and reading", async () => {
     page(tool());
     await userEvent.click(await screen.findByRole("button", { name: U.otherChip }));

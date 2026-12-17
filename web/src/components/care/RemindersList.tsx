@@ -69,6 +69,9 @@ export function RemindersList({ scope }: { scope: Scope }) {
   );
 }
 
+/** The interval a new reminder starts at: equipment cleaning is monthly, everything else weekly. */
+const defaultDays = (scope: Scope, kind?: CareKind) => (scope.type === "equipment" && kind === "clean" ? 30 : 7);
+
 /** The reminder form: a new one (kinds not yet taken, `initialKind` chosen) or an existing rule's interval. */
 export function RuleForm({
   scope,
@@ -93,7 +96,8 @@ export function RuleForm({
   const [kind, setKind] = useState<CareKind>(rule?.kind ?? initialKind ?? free[0] ?? "custom");
   const [text, setText] = useState(rule?.text ?? "");
   const [mode, setMode] = useState<"remind" | "none">(rule && rule.every_days === null ? "none" : "remind");
-  const [days, setDays] = useState(rule?.every_days ?? 7);
+  const [days, setDays] = useState(rule?.every_days ?? defaultDays(scope, rule?.kind ?? initialKind ?? free[0]));
+  const [touched, setTouched] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const busy = patch.isPending || create.isPending || remove.isPending;
   const every = mode === "none" ? null : days;
@@ -124,7 +128,14 @@ export function RuleForm({
     <>
       {!rule && (
         <>
-          <SelectField label={strings.reminders.kind} value={kind} onChange={(v) => setKind(v as CareKind)}>
+          <SelectField
+            label={strings.reminders.kind}
+            value={kind}
+            onChange={(v) => {
+              setKind(v as CareKind);
+              if (!touched) setDays(defaultDays(scope, v as CareKind));
+            }}
+          >
             {free.map((k) => (
               <option key={k} value={k}>
                 {strings.careKinds[k]}
@@ -148,7 +159,10 @@ export function RuleForm({
           id="every"
           label={strings.reminders.days}
           value={days}
-          onChange={setDays}
+          onChange={(v) => {
+            setTouched(true);
+            setDays(v);
+          }}
           step={1}
           min={1}
           max={365}
