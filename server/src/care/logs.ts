@@ -306,7 +306,7 @@ export async function deleteMaintenance(tx: Executor, id: string): Promise<void>
 
 export async function listMaintenance(
   tx: Executor,
-  q: { scope_type: UpkeepScope; scope_id: string; kind?: CareKind },
+  q: { scope_type: UpkeepScope; scope_id: string; kind?: CareKind; limit?: number },
 ): Promise<MaintenanceEntry[]> {
   const rows = await tx
     .select()
@@ -319,7 +319,7 @@ export async function listMaintenance(
       ),
     )
     .orderBy(desc(maintenance.time))
-    .limit(200);
+    .limit(q.limit ?? 200);
   return rows.map((r) => ({
     id: r.id,
     kind: r.kind as CareKind,

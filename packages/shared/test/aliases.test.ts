@@ -39,6 +39,9 @@ describe("AliasesSchema", () => {
     expect(AliasesSchema.safeParse([""]).success).toBe(false);
     expect(AliasesSchema.safeParse(["x".repeat(ALIAS_LEN)]).success).toBe(true);
     expect(AliasesSchema.safeParse(["x".repeat(ALIAS_LEN + 1)]).success).toBe(false);
+    // Counted in characters (code points), the way the server counts them: 40 emoji are fine, 41 are not.
+    expect(AliasesSchema.safeParse(["🌱".repeat(ALIAS_LEN)]).success).toBe(true);
+    expect(AliasesSchema.safeParse(["🌱".repeat(ALIAS_LEN + 1)]).success).toBe(false);
   });
 
   it("refuses more than 10", () => {

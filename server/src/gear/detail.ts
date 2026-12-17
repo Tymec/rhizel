@@ -37,7 +37,7 @@ export async function equipmentDetail(db: Db, config: Config, id: string): Promi
       .limit(24)
   ).map((p) => ({ day: todayIn(tz, p.takenAt), view: photoView(p) }));
   // Photos are not tied to a log entry, so one taken on the same day as an entry rides with it.
-  const recent_log = (await listMaintenance(db, { scope_type: "equipment", scope_id: id })).slice(0, 10).map((e) => ({
+  const recent_log = (await listMaintenance(db, { scope_type: "equipment", scope_id: id, limit: 10 })).map((e) => ({
     ...e,
     photos: photos.filter((p) => p.day === todayIn(tz, new Date(e.time))).map((p) => p.view),
   }));

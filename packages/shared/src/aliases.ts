@@ -10,7 +10,13 @@ export function foldAlias(s: string): string {
 }
 
 export const AliasesSchema = z
-  .array(z.string().trim().min(1).max(ALIAS_LEN))
+  .array(
+    z
+      .string()
+      .trim()
+      .min(1)
+      .refine((s) => [...s].length <= ALIAS_LEN, { message: `At most ${ALIAS_LEN} characters` }),
+  )
   .max(ALIAS_MAX)
   .refine((list) => new Set(list.map(foldAlias)).size === list.length, { message: "Each other name only once" });
 export type Aliases = z.infer<typeof AliasesSchema>;

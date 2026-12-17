@@ -257,6 +257,10 @@ export const gear = {
     upkeep: {
       every: (n: number) => (n === 1 ? "Every day" : `Every ${n} days`),
       due: (when: string) => `due ${when}`,
+      today: "today",
+      late: (n: number) => `${n} d late`,
+      /** The language the weekday names ("Fri") come in. */
+      locale: "en-GB",
       lastDone: (when: string) => `Last done ${when}`,
       neverDone: "Never done",
       log: "Log",

@@ -712,7 +712,7 @@ export async function heatedBy(tx: Executor, targets: HeatedTarget[]): Promise<M
     ? await tx
         .select({ id: seedBatch.id, vesselId: seedBatch.vesselId })
         .from(seedBatch)
-        .where(inArray(seedBatch.id, batchIds))
+        .where(and(inArray(seedBatch.id, batchIds), eq(seedBatch.status, "active")))
     : [];
   const batchVessel = new Map(batches.map((b) => [b.id, b.vesselId]));
   const plantIds = ids("plant");

@@ -18,9 +18,9 @@ export function upkeepRows(rules: readonly Rule[], statuses: readonly CareStatus
 /** "due Fri" within the week, "due 23 Dec" later, "due today" and "3 d late" as everywhere else. */
 function dueLine(due: string, today: string): string {
   const n = daysBetween(today, due);
-  if (n < 0) return `${-n} d late`;
-  if (n === 0) return U.due("today");
-  if (n < 7) return U.due(new Date(`${due}T12:00:00`).toLocaleDateString("en-GB", { weekday: "short" }));
+  if (n < 0) return U.late(-n);
+  if (n === 0) return U.due(U.today);
+  if (n < 7) return U.due(new Date(`${due}T12:00:00`).toLocaleDateString(U.locale, { weekday: "short" }));
   return U.due(shortDay(due));
 }
 
