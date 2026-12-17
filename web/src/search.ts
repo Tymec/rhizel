@@ -1,10 +1,13 @@
-import type { Location, PlantView, SystemView, VesselView } from "@rhizel/shared";
+import type { AreaView, Location, PlantView, SystemView, VesselView } from "@rhizel/shared";
+import { areaHref } from "./areas";
 import { strings } from "./strings";
 
-export type Hit = { id: string; title: string; sub: string; to: string };
+/** `also` is the other name a result was found by; only set when no name the grower sees matched. */
+export type Hit = { id: string; title: string; sub: string; to: string; also?: string };
 type Data = {
   plants: PlantView[];
   locations: Location[];
+  areas?: AreaView[];
   systems: SystemView[];
   vessels: VesselView[];
   speciesName: (id: string) => string;
@@ -34,37 +37,76 @@ const PAGES: (Hit & { words: string[] })[] = [
   },
 ];
 
-export function searchAll(q: string, data: Data): { plants: Hit[]; places: Hit[]; pages: Hit[] } {
+export function searchAll(q: string, data: Data, max = MAX): { plants: Hit[]; places: Hit[]; pages: Hit[] } {
   const needle = normalize(q.trim());
   if (!needle) return { plants: [], places: [], pages: [] };
   const pages = PAGES.filter((p) => p.words.some((w) => w.startsWith(needle))).map(({ words: _w, ...h }) => h);
   const has = (...fields: (string | null | undefined)[]) => fields.some((f) => f && normalize(f).includes(needle));
+  /** The first other name that matches, only when none of the visible fields does. */
+  const alias = (aliases: string[] | undefined, ...visible: (string | null | undefined)[]) =>
+    has(...visible) ? undefined : aliases?.find((a) => has(a));
+  const found = (aliases: string[] | undefined, ...visible: (string | null | undefined)[]) =>
+    has(...visible) || alias(aliases, ...visible) !== undefined;
+  const withAlso = (also: string | undefined) => (also === undefined ? {} : { also });
   const rooms = new Map(data.locations.map((l) => [l.id, l.name]));
 
   const plants = data.plants
-    .filter((p) => has(p.name, p.species.common, data.speciesName(p.species.id), p.cultivar))
+    .filter((p) => found(p.aliases, p.name, p.species.common, data.speciesName(p.species.id), p.cultivar))
     .sort((a, b) => Number(b.status === "alive") - Number(a.status === "alive") || a.name.localeCompare(b.name))
-    .slice(0, MAX)
+    .slice(0, max)
     .map((p) => {
       const where = !p.placement
         ? strings.plants.notPlaced
         : p.placement.type === "vessel"
           ? p.placement.vessel_name
           : p.placement.system_name;
-      return { id: p.id, title: p.name, sub: `${data.speciesName(p.species.id)} · ${where}`, to: `/plants/${p.id}` };
+      return {
+        id: p.id,
+        title: p.name,
+        sub: `${data.speciesName(p.species.id)} · ${where}`,
+        to: `/plants/${p.id}`,
+        ...withAlso(alias(p.aliases, p.name, p.species.common, data.speciesName(p.species.id), p.cultivar)),
+      };
     });
 
   const places: Hit[] = [
     ...data.locations
-      .filter((l) => has(l.name))
-      .map((l) => ({ id: l.id, title: l.name, sub: strings.search.room, to: `/places/${l.id}` })),
+      .filter((l) => found(l.aliases, l.name))
+      .map((l) => ({
+        id: l.id,
+        title: l.name,
+        sub: strings.search.room,
+        to: `/places/${l.id}`,
+        ...withAlso(alias(l.aliases, l.name)),
+      })),
+    ...(data.areas ?? [])
+      .filter((a) => found(a.aliases, a.name))
+      .map((a) => ({
+        id: a.id,
+        title: a.name,
+        sub: `${strings.search.area} · ${rooms.get(a.location_id) ?? ""}`,
+        to: areaHref(a.location_id, a.id),
+        ...withAlso(alias(a.aliases, a.name)),
+      })),
     ...data.systems
-      .filter((s) => s.status !== "retired" && has(s.name))
-      .map((s) => ({ id: s.id, title: s.name, sub: rooms.get(s.location_id) ?? "", to: `/systems/${s.id}` })),
+      .filter((s) => s.status !== "retired" && found(s.aliases, s.name))
+      .map((s) => ({
+        id: s.id,
+        title: s.name,
+        sub: rooms.get(s.location_id) ?? "",
+        to: `/systems/${s.id}`,
+        ...withAlso(alias(s.aliases, s.name)),
+      })),
     ...data.vessels
-      .filter((v) => v.status === "active" && has(v.name))
-      .map((v) => ({ id: v.id, title: v.name, sub: rooms.get(v.location_id) ?? "", to: `/vessels/${v.id}` })),
-  ].slice(0, MAX);
+      .filter((v) => v.status === "active" && found(v.aliases, v.name))
+      .map((v) => ({
+        id: v.id,
+        title: v.name,
+        sub: rooms.get(v.location_id) ?? "",
+        to: `/vessels/${v.id}`,
+        ...withAlso(alias(v.aliases, v.name)),
+      })),
+  ].slice(0, max);
 
   return { plants, places, pages };
 }

@@ -414,7 +414,8 @@ export function entryRef(e: TimelineEvent): EntryRef | null {
 
 /** Everything a photo shows up in. */
 function invalidatePhotoViews(qc: QueryClient) {
-  for (const k of ["plants", "systems", "vessels", "batches", "gallery"]) void qc.invalidateQueries({ queryKey: [k] });
+  for (const k of ["plants", "systems", "vessels", "batches", "equipment", "equipment-detail", "gallery"])
+    void qc.invalidateQueries({ queryKey: [k] });
 }
 
 export function useUploadPhoto() {

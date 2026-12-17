@@ -140,6 +140,12 @@ describe("restoring an older backup", () => {
       sql`SELECT data->'seed_life_years' AS life FROM species WHERE id = 'capsicum-annuum'`,
     )) as unknown as { life: number | null }[];
     expect(restored!.life).toBe(3);
+    // Backups from before other names have no list: each restored row gets the empty default.
+    for (const table of ["location", "vessel", "seed_batch", "species"]) {
+      const rows = (await b.db.execute(sql.raw(`SELECT aliases FROM ${table}`))) as unknown as { aliases: string[] }[];
+      expect(rows.length, table).toBeGreaterThan(0);
+      for (const r of rows) expect([table, r.aliases]).toEqual([table, []]);
+    }
   });
 });
 
@@ -319,6 +325,77 @@ describe("restoring a backup from before gear data (migration 0028)", () => {
       );
       expect(days).toHaveLength(10);
       for (const d of days) expect(d.kwh).toBeCloseTo(0.64, 6);
+    } finally {
+      await t.close();
+    }
+  });
+});
+
+describe("restoring a backup from before tool upkeep (migration 0029)", () => {
+  it("equipment, rooms and rules come back with empty other names and still pass the wider checks", async () => {
+    const t = await makeTestApp({ species: true });
+    try {
+      const ht = careApi(() => t);
+      const loc = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+      const lamp = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
+      const tables = {
+        rooms: [{ id: loc, name: "Old room", sort: 0, notes: null, created_at: "2026-12-01T10:00:00.000Z" }],
+        equipment: [
+          {
+            id: lamp,
+            location_id: loc,
+            rack_id: null,
+            kind: "light",
+            name: "Old lamp",
+            power: "fixed",
+            watts: 40,
+            hours_per_day: 16,
+            in_use_since: "2026-12-01",
+            notes: null,
+            status: "active",
+            retired_at: null,
+            whole_room: true,
+            created_at: "2026-12-01T10:00:00.000Z",
+          },
+        ],
+        settings: [],
+      };
+      const manifest = {
+        app: "rhizel",
+        format: 1,
+        version: "0.6.0",
+        commit: null,
+        migration: 29,
+        created_at: "2026-12-14T10:00:00.000Z",
+        counts: { rooms: 1, equipment: 1, photo_files: 0 },
+        missing_photos: [],
+      };
+      const dir = await mkdtemp(join(tmpdir(), "rhizel-older-"));
+      const file = join(dir, "old.tar.gz");
+      await writeFile(
+        file,
+        await writeTarGz([
+          { name: "rhizel-backup.json", data: JSON.stringify(manifest) },
+          { name: "data.json", data: JSON.stringify({ tables }) },
+        ]),
+      );
+      await seedSecrets(t, ht);
+      await withActor(USER, () => restoreBackup(t.db, t.app.config, t.app.backupLock, file));
+      expect(await currentMigration(t.db)).toBe(LATEST);
+      for (const table of ["location", "equipment"]) {
+        const rows = (await t.db.execute(sql.raw(`SELECT aliases FROM ${table}`))) as unknown as {
+          aliases: string[];
+        }[];
+        expect(rows, table).toEqual([{ aliases: [] }]);
+      }
+      // The restored tool-less Rhizel takes a tool, its rule and its photo owner right away.
+      const pen = await ht.tool(loc);
+      await ht.ok(
+        "POST",
+        "/api/care/rules",
+        { scope_type: "equipment", scope_id: pen.id, kind: "clean", every_days: 7 },
+        201,
+      );
     } finally {
       await t.close();
     }

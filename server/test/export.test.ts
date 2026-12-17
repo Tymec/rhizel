@@ -1,13 +1,15 @@
 import { createECDH, randomBytes } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { pushDevice, setting } from "../src/db/schema.js";
+import { USER, withActor } from "../src/activity/context.js";
+import { createOneOffTask } from "../src/care/tasks.js";
+import { photo, pushDevice, setting } from "../src/db/schema.js";
 import { csvCell, EXPORT_TABLES, toCsv } from "../src/export/service.js";
 import { careApi } from "./careHelpers.js";
 import { makeTestApp, type TestApp } from "./helpers.js";
 
 let t: TestApp;
-const { api, ok, room, tote, plant } = careApi(() => t);
+const { api, ok, room, tote, plant, tool } = careApi(() => t);
 let plantId: string;
 beforeAll(async () => {
   t = await makeTestApp({ species: true });
@@ -43,6 +45,49 @@ describe("export", () => {
     const csv = await api("GET", "/api/export/env_readings.csv");
     expect(csv.statusCode).toBe(200);
     expect(csv.body.split("\n")[0]).toContain("target_type");
+  });
+
+  it("json carries other names and the upkeep rows of a tool", async () => {
+    const pen = await tool();
+    await ok("PATCH", `/api/equipment/${pen.id}`, { aliases: ["pen", "ph meter"] });
+    await ok(
+      "POST",
+      "/api/care/rules",
+      { scope_type: "equipment", scope_id: pen.id, kind: "clean", every_days: 30 },
+      201,
+    );
+    await ok("POST", "/api/maintenance", { scope_type: "equipment", scope_id: pen.id, kind: "calibrate" }, 201);
+    await withActor(USER, () =>
+      createOneOffTask(t.db, { scope_type: "equipment", scope_id: pen.id, kind: "check", due: "2026-12-30" }),
+    );
+    await t.db.insert(photo).values({
+      ownerType: "equipment",
+      ownerId: pen.id,
+      takenAt: new Date(),
+      file: "2026/12/pen.jpg",
+      thumb: "2026/12/pen.thumb.jpg",
+    });
+    const { tables } = (await api("GET", "/api/export.json")).json();
+    expect(tables.equipment.find((r: { id: string }) => r.id === pen.id)).toMatchObject({
+      kind: "tool",
+      aliases: ["pen", "ph meter"],
+    });
+    expect(tables.rooms[0]).toMatchObject({ aliases: [] });
+    const mine = (rows: { scope_id?: string; owner_id?: string }[]) =>
+      rows.filter((r) => (r.scope_id ?? r.owner_id) === pen.id);
+    expect(mine(tables.care_rules)).toEqual([expect.objectContaining({ scope_type: "equipment", kind: "clean" })]);
+    expect(mine(tables.maintenance)).toEqual([expect.objectContaining({ scope_type: "equipment", kind: "calibrate" })]);
+    expect(mine(tables.tasks)).toEqual([expect.objectContaining({ scope_type: "equipment", kind: "check" })]);
+    expect(mine(tables.photos)).toEqual([expect.objectContaining({ owner_type: "equipment" })]);
+  });
+
+  it("csv writes an other-names list as one quoted cell", async () => {
+    expect(csvCell(["a", "b"])).toBe('"[""a"",""b""]"');
+    expect(csvCell([])).toBe("[]");
+    const [head, ...rows] = (await api("GET", "/api/export/equipment.csv")).body.replace("\uFEFF", "").split("\r\n");
+    const col = head!.split(",").indexOf("aliases");
+    expect(col).toBeGreaterThan(-1);
+    expect(rows.join("\n")).toContain('"[""pen"",""ph meter""]"');
   });
 
   it("export leaves secrets out", async () => {
@@ -179,7 +224,7 @@ describe("export", () => {
     expect(head!.split(",")).toContain("name");
     expect(row).toContain("Habanero");
     expect((await api("GET", "/api/export/areas.csv")).body.split("\n")[0]).toContain(
-      "id,location_id,name,kind,sort,created_at",
+      "id,location_id,name,kind,sort,aliases,created_at",
     );
     expect((await api("GET", "/api/export/light_beside.csv")).body.split("\n")[0]).toContain(
       "equipment_id,target_type,target_id",

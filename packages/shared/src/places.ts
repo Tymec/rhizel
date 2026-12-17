@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { UsesSchema } from "./gear.js";
+import { aliasesField } from "./aliases.js";
+import { type HeatedBy, UsesSchema } from "./gear.js";
 import { type Container, ContainerSchema, type Layout, LayoutSchema } from "./layout.js";
 import { SYSTEM_TYPES, type SystemStatus, type SystemType, WATER_RISK_LEVELS, type WaterRisk } from "./systems.js";
 
@@ -9,11 +10,19 @@ export const LocationInputSchema = z.object({
   name,
   sort: z.number().int().optional(),
   notes: z.string().optional(),
+  ...aliasesField,
 });
 export type LocationInput = z.infer<typeof LocationInputSchema>;
 export const LocationPatchSchema = LocationInputSchema.partial();
 
-export type Location = { id: string; name: string; sort: number; notes: string | null; created_at: string };
+export type Location = {
+  id: string;
+  name: string;
+  sort: number;
+  notes: string | null;
+  aliases: string[];
+  created_at: string;
+};
 
 const DimsCmSchema = z.object({ w: z.number().positive(), d: z.number().positive(), h: z.number().positive() });
 
@@ -21,12 +30,14 @@ export const RackInputSchema = z.object({
   location_id: z.uuid(),
   name,
   dims_cm: DimsCmSchema.optional(),
+  ...aliasesField,
 });
 export type RackInput = z.infer<typeof RackInputSchema>;
 export const RackPatchSchema = z.object({
   location_id: z.uuid().optional(),
   name: name.optional(),
   dims_cm: DimsCmSchema.nullable().optional(),
+  ...aliasesField,
 });
 export const RackQuerySchema = z.object({ location_id: z.uuid().optional() });
 
@@ -35,6 +46,7 @@ export type Rack = {
   location_id: string;
   name: string;
   dims_cm: z.infer<typeof DimsCmSchema> | null;
+  aliases: string[];
   created_at: string;
 };
 
@@ -50,6 +62,7 @@ export const SystemInputSchema = z.object({
   layout: LayoutSchema,
   notes: z.string().optional(),
   uses: UsesSchema.optional(),
+  ...aliasesField,
 });
 export type SystemInput = z.input<typeof SystemInputSchema>;
 
@@ -65,6 +78,7 @@ export const SystemPatchSchema = z.object({
   water_risk_override: z.enum(WATER_RISK_LEVELS).nullable().optional(),
   /** A test system takes simulated nodes; only offered in developer mode. */
   is_test: z.boolean().optional(),
+  ...aliasesField,
 });
 export type SystemPatch = z.input<typeof SystemPatchSchema>;
 
@@ -100,6 +114,9 @@ export type SystemView = {
   layout: Layout;
   water_risk_override: WaterRisk | null;
   notes: string | null;
+  aliases: string[];
+  /** The heater that warms it, when one does. */
+  heated: HeatedBy | null;
   retired_at: string | null;
   created_at: string;
   /** Takes simulated nodes (developer mode). */
@@ -127,11 +144,14 @@ export const AreaInputSchema = z.object({
   location_id: z.uuid(),
   name: areaName,
   kind: z.enum(AREA_KINDS).default("other"),
+  ...aliasesField,
 });
 export type AreaInput = z.input<typeof AreaInputSchema>;
 export const AreaPatchSchema = z
-  .object({ name: areaName.optional(), kind: z.enum(AREA_KINDS).optional() })
-  .refine((p) => p.name !== undefined || p.kind !== undefined, { message: "Give a name or a kind" });
+  .object({ name: areaName.optional(), kind: z.enum(AREA_KINDS).optional(), ...aliasesField })
+  .refine((p) => p.name !== undefined || p.kind !== undefined || p.aliases !== undefined, {
+    message: "Give a name, a kind or other names",
+  });
 export type AreaPatch = z.infer<typeof AreaPatchSchema>;
 export const AreaQuerySchema = z.object({ location_id: z.uuid().optional() });
 
@@ -155,6 +175,7 @@ export type AreaView = {
   location_id: string;
   name: string;
   kind: AreaKind;
+  aliases: string[];
   sort: number;
   /** Systems that aren't retired. */
   systems: number;

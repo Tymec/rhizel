@@ -1,6 +1,5 @@
 import {
   type CareKind,
-  type CareScope,
   NUTRIENT_CARE_KINDS,
   PRODUCT_MESSAGES,
   PRODUCT_ROLES,
@@ -9,6 +8,7 @@ import {
   smallUnit,
   type TimelineUse,
   todayIn,
+  type UpkeepScope,
   type UseContext,
   type UseLine,
   type UseLogInput,
@@ -167,7 +167,7 @@ async function replaceLogUses(tx: Executor, input: UseSetInput, append: boolean)
     }
     at = {
       time: m.time,
-      target: { type: m.scopeType as CareScope, id: m.scopeId },
+      target: { type: m.scopeType as UpkeepScope, id: m.scopeId },
       context: "care",
       maintenanceId: m.id,
     };
@@ -212,7 +212,7 @@ async function replaceLogUses(tx: Executor, input: UseSetInput, append: boolean)
   await writeUses(tx, placed, at);
   const views = await useViews(tx, (await tx.select().from(productUse).where(ofLog)).sort(byEntry));
   if (added.length === 0 && removed === 0 && !litresChanged) return views;
-  const target = at.target as { type: CareScope; id: string };
+  const target = at.target as { type: UpkeepScope; id: string };
   await record(tx, {
     action: "use.set",
     // No entry: the log was made by whoever made it; an entry here would relabel it in withVia.

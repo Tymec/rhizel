@@ -1,10 +1,13 @@
 import { parseLocalTime, todayIn } from "@rhizel/shared";
 import { asc, max } from "drizzle-orm";
 import type { Executor } from "../db/client.js";
-import { batchCount, placement, plant, seedBatch, site, system, vessel } from "../db/schema.js";
+import { batchCount, equipment, placement, plant, seedBatch, site, system, vessel } from "../db/schema.js";
 
 /** Where a cost lands. `room` and `general` never pass anything on. */
-export type Landing = { type: "plant" | "system" | "vessel" | "batch" | "room" | "general"; id: string | null };
+export type Landing = {
+  type: "plant" | "system" | "vessel" | "batch" | "equipment" | "room" | "general";
+  id: string | null;
+};
 
 /** The instant that is 12:00 on `day` in `tz` (DST-safe: the zone's offset on that day). */
 export function noonIn(tz: string, day: string): Date {
@@ -37,6 +40,7 @@ export type OccupancyData = {
   }[];
   systems: { id: string; locationId: string }[];
   vessels: { id: string; locationId: string }[];
+  equipment: { id: string; locationId: string }[];
 };
 
 type Placed = OccupancyData["placements"][number];
@@ -64,6 +68,7 @@ export class Occupancy {
   private readonly batchVessel = new Map<string, string>();
   private readonly roomOfSystem = new Map<string, string>();
   private readonly roomOfVessel = new Map<string, string>();
+  private readonly roomOfEquipment = new Map<string, string>();
   private readonly noons = new Map<string, number>();
   private readonly siteSystem: Map<string, string>;
 
@@ -94,6 +99,7 @@ export class Occupancy {
     }
     for (const s of data.systems) this.roomOfSystem.set(s.id, s.locationId);
     for (const v of data.vessels) this.roomOfVessel.set(v.id, v.locationId);
+    for (const e of data.equipment) this.roomOfEquipment.set(e.id, e.locationId);
   }
 
   /** The last day a batch sits in its vessel (inclusive); null while it's active. */
@@ -175,6 +181,8 @@ export class Occupancy {
         return this.roomOfSystem.get(landing.id) ?? null;
       case "vessel":
         return this.roomOfVessel.get(landing.id) ?? null;
+      case "equipment":
+        return this.roomOfEquipment.get(landing.id) ?? null;
       case "batch": {
         const v = this.batchVessel.get(landing.id);
         return v ? (this.roomOfVessel.get(v) ?? null) : null;
@@ -195,7 +203,7 @@ export class Occupancy {
 
 /** Everything occupancy needs, in a fixed number of queries. */
 export async function loadOccupancy(db: Executor, tz: string): Promise<Occupancy> {
-  const [placements, sites, plants, batches, counts, systems, vessels] = await Promise.all([
+  const [placements, sites, plants, batches, counts, systems, vessels, gear] = await Promise.all([
     db
       .select({
         plantId: placement.plantId,
@@ -232,6 +240,7 @@ export async function loadOccupancy(db: Executor, tz: string): Promise<Occupancy
       .groupBy(batchCount.batchId),
     db.select({ id: system.id, locationId: system.locationId }).from(system),
     db.select({ id: vessel.id, locationId: vessel.locationId }).from(vessel),
+    db.select({ id: equipment.id, locationId: equipment.locationId }).from(equipment),
   ]);
   const last = new Map(counts.map((c) => [c.batchId, c.last]));
   return new Occupancy(
@@ -242,6 +251,7 @@ export async function loadOccupancy(db: Executor, tz: string): Promise<Occupancy
       batches: batches.map((b) => ({ ...b, lastCountAt: last.get(b.id) ?? null })),
       systems,
       vessels,
+      equipment: gear,
     },
     tz,
   );

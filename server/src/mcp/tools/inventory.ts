@@ -1,5 +1,6 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import {
+  aliasesField,
   BatchCountSchema,
   GraduateSchema,
   HEALTH_KINDS,
@@ -56,6 +57,7 @@ export function registerInventoryTools(server: McpServer, { db, config }: McpDep
         kind: z.enum(VESSEL_KINDS),
         medium: z.enum(VESSEL_MEDIA),
         area_id: z.uuid().optional().describe("An area of that room (create_area / find kind area)"),
+        ...aliasesField,
       },
       annotations: WRITE,
     },
@@ -76,6 +78,7 @@ export function registerInventoryTools(server: McpServer, { db, config }: McpDep
         medium: z.enum(VESSEL_MEDIA).optional(),
         status: z.enum(VESSEL_STATUSES).optional(),
         area_id: z.uuid().nullable().optional().describe("An area of its (new) room, or null for none"),
+        ...aliasesField,
       },
       annotations: WRITE,
     },
@@ -102,6 +105,7 @@ export function registerInventoryTools(server: McpServer, { db, config }: McpDep
           })
           .optional(),
         uses: usesField,
+        ...aliasesField,
       },
       annotations: WRITE,
     },
@@ -160,6 +164,7 @@ export function registerInventoryTools(server: McpServer, { db, config }: McpDep
         cultivar: z.string().trim().max(80).nullable().optional(),
         first_sprout_on: z.iso.date().nullable().optional().describe("YYYY-MM-DD"),
         packet_id: z.uuid().nullable().optional(),
+        ...aliasesField,
       },
       annotations: WRITE,
     },
@@ -204,6 +209,7 @@ export function registerInventoryTools(server: McpServer, { db, config }: McpDep
           .boolean()
           .optional()
           .describe("false when it is not grown for food (a foliage plant): hides its Harvest button. Default true"),
+        ...aliasesField,
       },
       annotations: WRITE,
     },
@@ -228,6 +234,7 @@ export function registerInventoryTools(server: McpServer, { db, config }: McpDep
           .enum(PLANT_TRACKING)
           .optional()
           .describe("display: kept for looks (a leaf in a jar, a sealed terrarium): no stages, feeding or harvests"),
+        ...aliasesField,
       },
       annotations: WRITE,
     },

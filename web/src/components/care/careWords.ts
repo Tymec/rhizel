@@ -13,7 +13,7 @@ export const CARE_ICON: Record<CareKind, IconName> = {
   flush: "flush",
   clean: "clean",
   calibrate: "calibrate",
-  check: "search",
+  check: "eye",
   check_trays: "trays",
   water: "water",
   fertilize: "feed",

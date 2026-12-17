@@ -2,6 +2,7 @@ import {
   ACTOR_TYPES,
   ALERT_KINDS,
   ALERT_SCOPES,
+  ALIAS_MAX,
   AREA_KINDS,
   BATCH_STATUSES,
   BINDING_TARGET_TYPES,
@@ -45,6 +46,7 @@ import {
   SYSTEM_STATUSES,
   SYSTEM_TYPES,
   TARGET_METRICS,
+  UPKEEP_SCOPES,
   USE_CONTEXTS,
   USE_TARGETS,
   VESSEL_KINDS,
@@ -86,25 +88,40 @@ const ts = (name: string) => timestamp(name, { withTimezone: true });
 const oneOf = (col: AnyPgColumn, values: readonly string[]): SQL =>
   sql`${col} in (${sql.raw(values.map((v) => `'${v.replaceAll("'", "''")}'`).join(", "))})`;
 
+/** Other names a thing is searched by (MZ slice 3). Ten at most, checked here as well as in the API. */
+const aliasesCol = () => text("aliases").array().notNull().default(sql`'{}'::text[]`);
+const aliasCap = (table: string, t: { aliases: AnyPgColumn }) =>
+  check(`${table}_aliases_cap`, sql`cardinality(${t.aliases}) <= ${sql.raw(String(ALIAS_MAX))}`);
+
 export const SPECIES_SOURCES = ["builtin", "user"] as const;
 
-export const location = pgTable("location", {
-  id: id(),
-  name: text("name").notNull(),
-  sort: integer("sort").notNull().default(0),
-  notes: text("notes"),
-  createdAt: createdAt(),
-});
+export const location = pgTable(
+  "location",
+  {
+    id: id(),
+    name: text("name").notNull(),
+    sort: integer("sort").notNull().default(0),
+    notes: text("notes"),
+    aliases: aliasesCol(),
+    createdAt: createdAt(),
+  },
+  (t) => [aliasCap("location", t)],
+);
 
-export const rack = pgTable("rack", {
-  id: id(),
-  locationId: uuid("location_id")
-    .notNull()
-    .references(() => location.id),
-  name: text("name").notNull(),
-  dimsCm: jsonb("dims_cm"),
-  createdAt: createdAt(),
-});
+export const rack = pgTable(
+  "rack",
+  {
+    id: id(),
+    locationId: uuid("location_id")
+      .notNull()
+      .references(() => location.id),
+    name: text("name").notNull(),
+    dimsCm: jsonb("dims_cm"),
+    aliases: aliasesCol(),
+    createdAt: createdAt(),
+  },
+  (t) => [aliasCap("rack", t)],
+);
 
 /** An optional named spot in a room (a shelf, a windowsill) where systems and vessels stand (MZ). */
 export const area = pgTable(
@@ -117,9 +134,11 @@ export const area = pgTable(
     name: text("name").notNull(),
     kind: text("kind").notNull().default("other"),
     sort: integer("sort").notNull().default(0),
+    aliases: aliasesCol(),
     createdAt: createdAt(),
   },
   (t) => [
+    aliasCap("area", t),
     check("area_kind_check", oneOf(t.kind, AREA_KINDS)),
     uniqueIndex("area_location_name_uq").on(t.locationId, sql`lower(${t.name})`),
     // The target of the (area_id, location_id) keys on system and vessel: an item's area is in its room.
@@ -148,9 +167,11 @@ export const system = pgTable(
     isTest: boolean("is_test").notNull().default(false),
     notes: text("notes"),
     retiredAt: ts("retired_at"),
+    aliases: aliasesCol(),
     createdAt: createdAt(),
   },
   (t) => [
+    aliasCap("system", t),
     check("system_type_check", oneOf(t.type, SYSTEM_TYPES)),
     check("system_status_check", oneOf(t.status, SYSTEM_STATUSES)),
     check("system_water_risk_override_check", oneOf(t.waterRiskOverride, WATER_RISK_LEVELS)),
@@ -200,9 +221,10 @@ export const species = pgTable(
     data: jsonb("data").notNull(),
     fileHash: text("file_hash"),
     editedAt: ts("edited_at"),
+    aliases: aliasesCol(),
     createdAt: createdAt(),
   },
-  (t) => [check("species_source_check", oneOf(t.source, SPECIES_SOURCES))],
+  (t) => [aliasCap("species", t), check("species_source_check", oneOf(t.source, SPECIES_SOURCES))],
 );
 
 export const commissioning = pgTable(
@@ -255,9 +277,11 @@ export const vessel = pgTable(
     status: text("status").notNull().default("active"),
     /** Null: not in an area. The composite key keeps the area in the vessel's room. */
     areaId: uuid("area_id"),
+    aliases: aliasesCol(),
     createdAt: createdAt(),
   },
   (t) => [
+    aliasCap("vessel", t),
     check("vessel_kind_check", oneOf(t.kind, VESSEL_KINDS)),
     check("vessel_medium_check", oneOf(t.medium, VESSEL_MEDIA)),
     check("vessel_status_check", oneOf(t.status, VESSEL_STATUSES)),
@@ -287,9 +311,11 @@ export const seedPacket = pgTable(
     /** Exact: seeds left. Approximate: what it held when added. Unknown: null. */
     count: integer("count"),
     usedUpAt: ts("used_up_at"),
+    aliases: aliasesCol(),
     createdAt: createdAt(),
   },
   (t) => [
+    aliasCap("seed_packet", t),
     check("seed_packet_count_kind_check", oneOf(t.countKind, PACKET_COUNT_KINDS)),
     check("seed_packet_count_check", sql`${t.count} IS NULL OR ${t.count} >= 0`),
     check("seed_packet_count_fits_check", sql`(${t.countKind} = 'unknown') = (${t.count} IS NULL)`),
@@ -324,9 +350,11 @@ export const seedBatch = pgTable(
     packetLinkedLater: boolean("packet_linked_later").notNull().default(false),
     /** When the grower marked the batch done (costs: its seed cost stops being spread). */
     doneAt: ts("done_at"),
+    aliases: aliasesCol(),
     createdAt: createdAt(),
   },
   (t) => [
+    aliasCap("seed_batch", t),
     check("seed_batch_sown_count_check", sql`${t.sownCount} > 0`),
     check("seed_batch_status_check", oneOf(t.status, BATCH_STATUSES)),
     check("seed_batch_packet_taken_check", sql`${t.packetTaken} >= 0`),
@@ -366,9 +394,11 @@ export const plant = pgTable(
     endReason: text("end_reason"),
     careOverrides: jsonb("care_overrides").notNull().default({}),
     tracking: text("tracking").notNull().default("full"),
+    aliases: aliasesCol(),
     createdAt: createdAt(),
   },
   (t) => [
+    aliasCap("plant", t),
     check("plant_origin_check", oneOf(t.origin, PLANT_ORIGINS)),
     check("plant_status_check", oneOf(t.status, PLANT_STATUSES)),
     check("plant_tracking_check", oneOf(t.tracking, PLANT_TRACKING)),
@@ -572,7 +602,7 @@ export const maintenance = pgTable(
     createdAt: createdAt(),
   },
   (t) => [
-    check("maintenance_scope_type_check", oneOf(t.scopeType, CARE_SCOPES)),
+    check("maintenance_scope_type_check", oneOf(t.scopeType, UPKEEP_SCOPES)),
     check("maintenance_kind_check", oneOf(t.kind, CARE_KINDS)),
     index("maintenance_scope_idx").on(t.scopeType, t.scopeId, t.kind, t.time),
   ],
@@ -618,7 +648,7 @@ export const careRule = pgTable(
     createdAt: createdAt(),
   },
   (t) => [
-    check("care_rule_scope_type_check", oneOf(t.scopeType, CARE_SCOPES)),
+    check("care_rule_scope_type_check", oneOf(t.scopeType, UPKEEP_SCOPES)),
     check("care_rule_kind_check", oneOf(t.kind, CARE_KINDS)),
     check("care_rule_source_check", oneOf(t.source, ["template", "user"])),
     check("care_rule_every_days_check", sql`${t.everyDays} is null or ${t.everyDays} between 1 and 365`),
@@ -648,7 +678,7 @@ export const task = pgTable(
     createdAt: createdAt(),
   },
   (t) => [
-    check("task_scope_type_check", oneOf(t.scopeType, CARE_SCOPES)),
+    check("task_scope_type_check", oneOf(t.scopeType, UPKEEP_SCOPES)),
     check("task_closed_by_check", oneOf(t.closedBy, ["grower", "reading", "sensor"])),
     check("task_kind_check", oneOf(t.kind, CARE_KINDS)),
     check("task_state_check", oneOf(t.state, ["open", "done", "snoozed", "skipped"])),
@@ -799,10 +829,12 @@ export const node = pgTable(
     /** `app`: made by the app (pairing, setup code); `outside`: the script or by hand. */
     credential: text("credential").notNull().default("outside"),
     credentialAt: ts("credential_at"),
+    aliases: aliasesCol(),
     createdAt: createdAt(),
     removedAt: ts("removed_at"),
   },
   (t) => [
+    aliasCap("node", t),
     check("node_status_check", oneOf(t.status, NODE_STATUSES)),
     check("node_conn_check", oneOf(t.conn, NODE_CONN)),
     check("node_power_check", oneOf(t.power, ["usb", "battery"])),
@@ -1050,9 +1082,11 @@ export const equipment = pgTable(
     offAt: time("off_at"),
     setpointC: real("setpoint_c"),
     measuredWatts: real("measured_watts"),
+    aliases: aliasesCol(),
     createdAt: createdAt(),
   },
   (t) => [
+    aliasCap("equipment", t),
     check("equipment_kind_check", oneOf(t.kind, EQUIPMENT_KINDS)),
     check("equipment_power_check", oneOf(t.power, EQUIPMENT_POWER)),
     check("equipment_status_check", oneOf(t.status, EQUIPMENT_STATUSES)),
@@ -1166,9 +1200,11 @@ export const product = pgTable(
     doseByStage: jsonb("dose_by_stage").$type<Record<string, number>>().notNull().default({}),
     notes: text("notes"),
     archivedAt: ts("archived_at"),
+    aliases: aliasesCol(),
     createdAt: createdAt(),
   },
   (t) => [
+    aliasCap("product", t),
     check("product_role_check", oneOf(t.productRole, PRODUCT_ROLES)),
     check("product_unit_check", oneOf(t.unit, PRODUCT_UNITS)),
     check("product_dose_check", sql`${t.dosePerL} is null or ${t.dosePerL} >= 0`),

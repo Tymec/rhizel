@@ -212,4 +212,53 @@ describe("System page", () => {
     await user.click(screen.getByRole("button", { name: strings.retire.action }));
     expect(screen.getByRole("dialog", { name: strings.retire.action })).toBeInTheDocument();
   });
+
+  describe("search", () => {
+    const base = (over: Record<string, unknown> = {}) =>
+      mockApi({
+        "GET /api/locations": [ROOM],
+        "GET /api/systems": [
+          system(),
+          system({ id: "44444444-4444-4444-8444-444444444444", name: "Kratky jar", aliases: ["Basil jar"] }),
+        ],
+        "GET /api/vessels": [vessel()],
+        "GET /api/areas": [area()],
+        "GET /api/plants": [],
+        "GET /api/species": species,
+        ...over,
+      });
+
+    it("shows a search field once there are four things, and filters by name or other name", async () => {
+      base();
+      renderAt(<Places />, { path: "/places", url: "/places" });
+      const field = await screen.findByRole("searchbox", { name: strings.places.search });
+      await userEvent.type(field, "basil");
+      const list = await screen.findByRole("list", { name: strings.places.search });
+      expect(within(list).getByText("Kratky jar")).toBeInTheDocument();
+      expect(within(list).getByText(strings.search.alsoCalled("Basil jar"))).toBeInTheDocument();
+      expect(within(list).queryByText("DWC tote A")).toBeNull();
+      await userEvent.clear(field);
+      await userEvent.type(field, "grow");
+      expect(
+        within(await screen.findByRole("list", { name: strings.places.search })).getByText("Grow shelf"),
+      ).toBeInTheDocument();
+      await userEvent.clear(field);
+      expect(screen.queryByRole("list", { name: strings.places.search })).toBeNull();
+      expect(await screen.findByRole("link", { name: /DWC tote A/ })).toBeInTheDocument();
+    });
+
+    it("says so when nothing matches", async () => {
+      base();
+      renderAt(<Places />, { path: "/places", url: "/places" });
+      await userEvent.type(await screen.findByRole("searchbox", { name: strings.places.search }), "zzz");
+      expect(await screen.findByText(strings.places.noMatch("zzz"))).toBeInTheDocument();
+    });
+
+    it("is not there with fewer than four things", async () => {
+      base({ "GET /api/systems": [system()], "GET /api/vessels": [], "GET /api/areas": [] });
+      renderAt(<Places />, { path: "/places", url: "/places" });
+      await screen.findByRole("link", { name: /DWC tote A/ });
+      expect(screen.queryByRole("searchbox")).toBeNull();
+    });
+  });
 });

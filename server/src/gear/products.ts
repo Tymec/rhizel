@@ -25,6 +25,7 @@ import {
 } from "@rhizel/shared";
 import { and, desc, eq, gte, inArray, sql } from "drizzle-orm";
 import { changes, record } from "../activity/record.js";
+import { aliasPatch, assertAliases } from "../aliases.js";
 import { defaultTimezone } from "../config.js";
 import { useTargetNames } from "../costs/names.js";
 import {
@@ -143,6 +144,7 @@ async function productViews(tx: Executor, rows: ProductRow[], today: string): Pr
     return {
       id: r.id,
       name: r.name,
+      aliases: r.aliases,
       product_role: r.productRole as ProductRole,
       unit,
       dose_per_l: r.dosePerL,
@@ -254,6 +256,7 @@ export async function createProduct(db: Db, input: ProductInput, today: string):
       .insert(product)
       .values({
         name: input.name,
+        aliases: assertAliases(input.name, input.aliases),
         productRole: input.product_role,
         unit: input.unit,
         dosePerL: input.dose_per_l ?? null,
@@ -329,6 +332,7 @@ export async function patchProduct(db: Db, id: string, input: ProductPatch, toda
     const text = (v: string | null | undefined, prev: string | null) => (v !== undefined ? v || null : prev);
     const before = {
       name: old.name,
+      aliases: old.aliases,
       product_role: old.productRole,
       unit: old.unit,
       dose_per_l: old.dosePerL,
@@ -338,6 +342,7 @@ export async function patchProduct(db: Db, id: string, input: ProductPatch, toda
     };
     const after = {
       name: input.name ?? old.name,
+      aliases: aliasPatch(old.aliases, input.aliases, input.name ?? old.name),
       product_role: input.product_role ?? old.productRole,
       unit,
       dose_per_l: input.dose_per_l !== undefined ? input.dose_per_l : old.dosePerL,
@@ -354,6 +359,7 @@ export async function patchProduct(db: Db, id: string, input: ProductPatch, toda
       .update(product)
       .set({
         name: after.name,
+        aliases: after.aliases,
         productRole: after.product_role,
         unit: after.unit,
         dosePerL: after.dose_per_l,

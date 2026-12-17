@@ -12,9 +12,11 @@ import {
 } from "@rhizel/shared";
 import type { ReactNode } from "react";
 import { useCreateProduct, usePatchProduct } from "../../api/gearQueries";
+import { aliasesChanged } from "../../lib/aliases";
 import { strings } from "../../strings";
 import { ItsPrice, type PricePick, pickOk, typedMinor } from "../costs/ItsPrice";
 import { NumberField, num, SelectField, str, TextArea, TextField } from "../fields";
+import { OtherNames } from "../OtherNames";
 import { SaveForm } from "../SaveForm";
 
 const S = strings.gear;
@@ -31,6 +33,8 @@ type Values = {
   /** A new product's price: "type" or "none" (it has no purchases yet). */
   pick: PricePick;
   typed: string;
+  /** Other names; only an existing product's are edited here. */
+  aliases: string[];
 };
 
 const fromProduct = (p?: ProductView): Values => ({
@@ -44,6 +48,7 @@ const fromProduct = (p?: ProductView): Values => ({
   notes: p?.notes ?? "",
   pick: "none",
   typed: "",
+  aliases: p?.aliases ?? [],
 });
 
 const stageMap = (v: Values) =>
@@ -149,6 +154,7 @@ export function ProductForm({
                 ...(JSON.stringify(stages) !== JSON.stringify(stageMap(initial)) ? { dose_by_stage: stages } : {}),
               }),
           ...(v.notes.trim() !== initial.notes.trim() ? { notes: v.notes.trim() } : {}),
+          ...(aliasesChanged(initial.aliases, v.aliases) ? { aliases: v.aliases } : {}),
         };
         return patch.mutateAsync(body);
       }}
@@ -240,6 +246,9 @@ export function ProductForm({
               </>
             )}
             <TextArea label={S.form.notes} value={v.notes} onChange={(notes) => set({ ...v, notes })} />
+            {product && (
+              <OtherNames value={v.aliases} onChange={(aliases) => set({ ...v, aliases })} ownName={v.name} />
+            )}
             {!product && (
               <div className="gear-new-price">
                 <ItsPrice

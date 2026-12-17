@@ -14,9 +14,11 @@ import { ScopeHistory } from "../components/care/ScopeHistory";
 import { MoneyCard } from "../components/costs/MoneyCard";
 import { SelectField, TextField } from "../components/fields";
 import { AffectsCard } from "../components/gear/AffectsCard";
+import { HeatedBadge } from "../components/HeatedBadge";
 import { Icon } from "../components/icons";
 import { Card, Row, TopBar } from "../components/kit";
 import { useLogLight } from "../components/light/useLogLight";
+import { OtherNames } from "../components/OtherNames";
 import { PhotoSheet } from "../components/PhotoInput";
 import { PlantIcon } from "../components/PlantIcon";
 import { PhotoStrip } from "../components/photos/PhotoStrip";
@@ -25,6 +27,7 @@ import { errorText, loadErrorText, SaveForm } from "../components/SaveForm";
 import { Sheet } from "../components/Sheet";
 import { Skeleton } from "../components/Skeleton";
 import { useToast } from "../components/Toast";
+import { aliasesChanged } from "../lib/aliases";
 import { strings } from "../strings";
 import { useWide } from "../useWide";
 import { ModifierBadges } from "./plant/modifiers";
@@ -51,7 +54,13 @@ export function Vessel() {
   const common = (sid: string) => species.data?.find((s) => s.id === sid)?.names.common ?? sid;
   const active = v.status === "active";
   const photoStrip = (
-    <PhotoStrip photos={photosOfTimeline(timeline.data)} ownerName={v.name} gallery={`vessel=${v.id}`} hideWhenEmpty />
+    <PhotoStrip
+      photos={photosOfTimeline(timeline.data)}
+      ownerName={v.name}
+      gallery={`vessel=${v.id}`}
+      add={active ? { ownerType: "vessel", ownerId: v.id, label: strings.photos.addPhoto } : undefined}
+      hideWhenEmpty
+    />
   );
 
   const batchList = batches.data ?? [];
@@ -180,6 +189,11 @@ export function Vessel() {
               </>
             )}
           </p>
+          {v.heated && (
+            <p className="page-head-badges">
+              <HeatedBadge heated={v.heated} />
+            </p>
+          )}
         </div>
         {wide && (
           <div className="page-head-actions">
@@ -251,24 +265,26 @@ export function Vessel() {
   );
 }
 
-function EditVessel({
+// Exported for tests.
+export function EditVessel({
   v,
   onDone,
 }: {
-  v: { id: string; name: string; location_id: string; area_id: string | null };
+  v: { id: string; name: string; location_id: string; area_id: string | null; aliases: string[] };
   onDone: () => void;
 }) {
   const patch = usePatchVessel(v.id);
   const rooms = useLocations();
   return (
     <SaveForm
-      initial={{ name: v.name, room: v.location_id, area: v.area_id ?? "" }}
+      initial={{ name: v.name, room: v.location_id, area: v.area_id ?? "", aliases: v.aliases }}
       canSubmit={(d) => d.name.trim() !== ""}
       onSave={(d) =>
         patch.mutateAsync({
           name: d.name.trim(),
           location_id: d.room,
           ...areaPatch(v, { location_id: d.room, area_id: d.area }),
+          ...(aliasesChanged(v.aliases, d.aliases) ? { aliases: d.aliases } : {}),
         })
       }
       onSaved={onDone}
@@ -306,6 +322,7 @@ function EditVessel({
               onChange={(area) => set({ ...d, area })}
             />
           </div>
+          <OtherNames value={d.aliases} onChange={(aliases) => set({ ...d, aliases })} ownName={d.name} />
         </>
       )}
     />

@@ -10,6 +10,7 @@ import { PhoneSafetyLink } from "../components/BottomNav";
 import { kindLabel, useToday } from "../components/care/careWords";
 import { TextField } from "../components/fields";
 import { ProductForm } from "../components/gear/ProductForm";
+import { HeatedBadge } from "../components/HeatedBadge";
 import { Icon } from "../components/icons";
 import { EmptyBox, Panel, Segmented } from "../components/kit";
 import { LidMap, occupantsBySite } from "../components/LidMap";
@@ -19,6 +20,7 @@ import { errorText, loadErrorText } from "../components/SaveForm";
 import { Sheet, SheetFooter } from "../components/Sheet";
 import { Skeleton } from "../components/Skeleton";
 import { shown, useExtras } from "../extras";
+import { searchAll } from "../search";
 import { strings } from "../strings";
 import { useWide } from "../useWide";
 import { VESSEL_ICON } from "./Propagation";
@@ -94,6 +96,7 @@ function PlaceCard({
         <span className="place-card-name">
           <b>{s.name}</b>
           {s.is_test && <span className="badge badge-plain node-sim">{strings.nodes.testBadge}</span>}
+          <HeatedBadge heated={s.heated} />
           {maintActive && <span className="badge badge-warn node-sim">{strings.safety.maintBadge}</span>}
         </span>
         <span className="muted">
@@ -153,6 +156,7 @@ function VesselCard({
         <span className="place-card-name">
           <b>{v.name}</b>
           <span className="badge badge-plain">{strings.places.vesselTag}</span>
+          <HeatedBadge heated={v.heated} />
         </span>
         <span className="ellipsis muted">
           {strings.propagation.kinds[v.kind]} · {strings.propagation.media[v.medium]}
@@ -182,6 +186,28 @@ function AddRoomForm({ initial, error, onSave }: { initial: string; error: unkno
         </button>
       </SheetFooter>
     </>
+  );
+}
+
+/** Search shows once there is enough to search through. */
+const SEARCH_FROM = 4;
+
+/** Rooms, areas, systems and trays matching the typed words, by name or other name (the Plants list's field and the same helper as Search). */
+function PlaceResults({ q, hits }: { q: string; hits: ReturnType<typeof searchAll>["places"] }) {
+  if (hits.length === 0) return <p className="muted">{strings.places.noMatch(q)}</p>;
+  return (
+    <div className="search-group" role="list" aria-label={strings.places.search}>
+      {hits.map((h) => (
+        <Link key={h.to} to={h.to} role="listitem" className="search-hit">
+          <span className="search-hit-main">
+            <b className="ellipsis">{h.title}</b>
+            <span className="muted small ellipsis">{h.sub}</span>
+            {h.also && <span className="search-also muted small ellipsis">{strings.search.alsoCalled(h.also)}</span>}
+          </span>
+          <Icon name="forward" size={15} />
+        </Link>
+      ))}
+    </div>
   );
 }
 
@@ -228,6 +254,23 @@ export function Places() {
   const liveVessels = vessels.data?.filter((v) => v.status === "active") ?? [];
   const alive = plants.data?.filter((p) => p.status === "alive") ?? [];
   const rooms = locations.data ?? [];
+  const [query, setQuery] = useState("");
+  const canSearch = rooms.length + (areas.data?.length ?? 0) + liveSystems.length + liveVessels.length >= SEARCH_FROM;
+  const searching = canSearch && query.trim() !== "";
+  const found = searching
+    ? searchAll(
+        query,
+        {
+          plants: [],
+          locations: rooms,
+          areas: areas.data ?? [],
+          systems: liveSystems,
+          vessels: liveVessels,
+          speciesName: () => "",
+        },
+        Number.POSITIVE_INFINITY,
+      ).places
+    : [];
   const addLabel = shelf ? strings.gear.shelf.add : strings.places.addRoom;
   const summary = wide
     ? strings.places.summary(
@@ -294,7 +337,33 @@ export function Places() {
         />
       )}
       {shelf && <ShelfTab />}
-      {!shelf && (
+      {!shelf && canSearch && (
+        <div className="plants-toolbar">
+          <div className="search-field">
+            <Icon name="search" size={17} />
+            <input
+              type="search"
+              className="search-input"
+              placeholder={strings.places.search}
+              aria-label={strings.places.search}
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+            {query && (
+              <button
+                type="button"
+                className="icon-button search-clear"
+                aria-label={strings.actions.close}
+                onClick={() => setQuery("")}
+              >
+                <Icon name="close" size={15} />
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+      {!shelf && searching && <PlaceResults q={query.trim()} hits={found} />}
+      {!shelf && !searching && (
         <>
           {locations.error && <p className="form-error">{loadErrorText(locations.error)}</p>}
           {!locations.data && !locations.error && <Skeleton kind="cards" rows={3} />}

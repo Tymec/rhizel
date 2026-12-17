@@ -12,6 +12,7 @@ import {
 import { and, desc, eq, inArray, max } from "drizzle-orm";
 import { inGroupWhen } from "../activity/context.js";
 import { changes, record } from "../activity/record.js";
+import { aliasPatch, assertAliases } from "../aliases.js";
 import { packetTarget } from "../costs/names.js";
 import { dropLinkedLine } from "../costs/purchases.js";
 import type { Db, Executor } from "../db/client.js";
@@ -68,6 +69,7 @@ async function toPacketViews(tx: Executor, rows: PacketRow[], today: string): Pr
     );
     return {
       id: r.id,
+      aliases: r.aliases,
       species_id: r.speciesId,
       cultivar: r.cultivar,
       source: r.source,
@@ -159,6 +161,7 @@ export async function createPacket(db: Db, input: PacketInput, today: string): P
         .values({
           speciesId: input.species_id,
           cultivar: input.cultivar || null,
+          aliases: assertAliases(input.cultivar || null, input.aliases),
           source: input.source || null,
           notes: input.notes || null,
           packedOn: input.packed_on ?? null,
@@ -202,6 +205,7 @@ export async function patchPacket(db: Db, id: string, input: PacketPatch, today:
     const after = {
       species_id: input.species_id ?? old.speciesId,
       cultivar: text(input.cultivar, old.cultivar),
+      aliases: aliasPatch(old.aliases, input.aliases, text(input.cultivar, old.cultivar)),
       source: text(input.source, old.source),
       notes: text(input.notes, old.notes),
       packed_on: input.packed_on !== undefined ? input.packed_on : old.packedOn,
@@ -214,6 +218,7 @@ export async function patchPacket(db: Db, id: string, input: PacketPatch, today:
       .set({
         speciesId: after.species_id,
         cultivar: after.cultivar,
+        aliases: after.aliases,
         source: after.source,
         notes: after.notes,
         packedOn: after.packed_on,
@@ -226,6 +231,7 @@ export async function patchPacket(db: Db, id: string, input: PacketPatch, today:
     const before = {
       species_id: old.speciesId,
       cultivar: old.cultivar,
+      aliases: old.aliases,
       source: old.source,
       notes: old.notes,
       packed_on: old.packedOn,

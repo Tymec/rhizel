@@ -8,6 +8,7 @@ import { longDay, shortDay } from "../components/costs/rangeWords";
 import { NumberField, SelectField, TextField } from "../components/fields";
 import { Icon } from "../components/icons";
 import { Badge, Card, PageTitle, Row, TopBar } from "../components/kit";
+import { OtherNames } from "../components/OtherNames";
 import { PlantIcon } from "../components/PlantIcon";
 import { loadErrorText, SaveForm } from "../components/SaveForm";
 import { Sheet } from "../components/Sheet";
@@ -17,6 +18,7 @@ import { growsFrom, ShortSpeciesForm } from "../components/species/ShortSpeciesF
 import { IconPicker, ProfileFields } from "../components/species/SpeciesFields";
 import { RANGE_METRICS, toDraft, toSpecies } from "../components/species/speciesDraft";
 import { useToast } from "../components/Toast";
+import { aliasesChanged } from "../lib/aliases";
 import { currencySign, formatUnitPrice, parseUnitPrice, unitPriceInput, useCurrency } from "../money";
 import { safeBack } from "../safeBack";
 import { strings } from "../strings";
@@ -340,7 +342,13 @@ function SpeciesForm({
       initial={toDraft(existing)}
       renderLayout={renderLayout}
       canSubmit={(d) => toSpecies(d, existing.id).success}
-      onSave={(d) => save.mutateAsync(toSpecies(d, existing.id).data!)}
+      // The other names ride beside the data, and only when the grower changed them.
+      onSave={(d) =>
+        save.mutateAsync({
+          ...toSpecies(d, existing.id).data!,
+          ...(aliasesChanged(existing.aliases, d.aliases) ? { aliases: d.aliases } : {}),
+        })
+      }
       onSaved={onDone}
       render={(d, set) => {
         const parsed = toSpecies(d, existing.id);
@@ -412,6 +420,7 @@ function SpeciesForm({
                 set={(p) => set({ ...d, profiles: { ...d.profiles, [k]: p } })}
               />
             ))}
+            <OtherNames value={d.aliases} onChange={(aliases) => set({ ...d, aliases })} ownName={d.common} />
             {firstIssue && d.common.trim() !== "" && (
               <p className="muted small" role="status">
                 {problemText(firstIssue, d)}

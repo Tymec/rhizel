@@ -1,5 +1,6 @@
 import type { AreaView, Rack } from "@rhizel/shared";
 import { AreaKindIcon } from "../../components/areas/AreaKindIcon";
+import { HeatedBadge } from "../../components/HeatedBadge";
 import { Card, EmptyBox, Row } from "../../components/kit";
 import { useLogLight } from "../../components/light/useLogLight";
 import { strings } from "../../strings";
@@ -75,6 +76,7 @@ function Rows({ items, racks, selection }: { items: Items; racks: Rack[]; select
               </>
             }
             sub={systemSub(s)}
+            badges={<HeatedBadge heated={s.heated} />}
             chevron
           />
         ),
@@ -89,7 +91,14 @@ function Rows({ items, racks, selection }: { items: Items; racks: Rack[]; select
             onToggle={() => selection.toggle(itemKey("vessel", v.id))}
           />
         ) : (
-          <Row key={itemKey("vessel", v.id)} to={`/vessels/${v.id}`} title={v.name} sub={vesselSub(v)} chevron />
+          <Row
+            key={itemKey("vessel", v.id)}
+            to={`/vessels/${v.id}`}
+            title={v.name}
+            sub={vesselSub(v)}
+            badges={<HeatedBadge heated={v.heated} />}
+            chevron
+          />
         ),
       )}
     </Card>

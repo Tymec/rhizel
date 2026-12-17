@@ -1,5 +1,5 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import { PACKET_COUNT_KINDS, PacketInputSchema, PacketPatchSchema, todayIn } from "@rhizel/shared";
+import { aliasesField, PACKET_COUNT_KINDS, PacketInputSchema, PacketPatchSchema, todayIn } from "@rhizel/shared";
 import { and, count, desc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { photo } from "../../db/schema.js";
@@ -113,6 +113,7 @@ export function registerPacketTools(server: McpServer, { db, config }: McpDeps):
         count_kind: z.enum(PACKET_COUNT_KINDS),
         count: fields.count.optional(),
         wish_id: z.uuid().optional().describe(`The wishlist seeds wish this packet is: marks it got. ${WISH_GOT_HELP}`),
+        ...aliasesField,
       },
       annotations: WRITE,
     },
@@ -134,6 +135,7 @@ export function registerPacketTools(server: McpServer, { db, config }: McpDeps):
         bought_on: fields.bought_on.nullable().optional(),
         count_kind: z.enum(PACKET_COUNT_KINDS).optional(),
         count: fields.count.nullable().optional(),
+        ...aliasesField,
       },
       annotations: WRITE,
     },

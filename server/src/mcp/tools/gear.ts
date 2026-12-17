@@ -92,7 +92,7 @@ export function registerGearTools(server: McpServer, { db, config }: McpDeps): v
     {
       title: "Update equipment",
       description:
-        "Change equipment: name, kind, room (location_id), rack, power (fixed or none; none clears watts and hours), watts, hours_per_day, in_use_since, notes, or what it reaches: whole_room true clears serves; serves (areas, systems, vessels, plants) replaces the whole list (same rule for plants) and turns whole_room off. beside (lights only) replaces the set of things that sit beside it. Moving it to another room clears its rack unless one in that room is given, and drops what it served outside that room (an area becomes what it held, then drops too). Level, on_at/off_at, setpoint_c and measured_watts as in add_equipment (null clears; a kind change drops what the new kind lacks). A first level on equipment that has watts needs watts sent too, as full power. Fields left out stay as they are.",
+        "Change equipment: name, kind, room (location_id), rack, power (fixed or none; none clears watts and hours), watts, hours_per_day, in_use_since, notes, or what it reaches: whole_room true clears serves (changing a whole-room light to kind Tool also needs whole_room false); serves (areas, systems, vessels, plants) replaces the whole list (same rule for plants) and turns whole_room off. beside (lights only) replaces the set of things that sit beside it. Moving it to another room clears its rack unless one in that room is given, and drops what it served outside that room (an area becomes what it held, then drops too). Level, on_at/off_at, setpoint_c and measured_watts as in add_equipment (null clears; a kind change drops what the new kind lacks). A first level on equipment that has watts needs watts sent too, as full power. Fields left out stay as they are.",
       inputSchema: { equipment_id: z.uuid(), ...EquipmentPatchSchema.shape },
       annotations: WRITE,
     },
@@ -267,7 +267,7 @@ export function registerGearTools(server: McpServer, { db, config }: McpDeps): v
     "list_uses",
     {
       title: "List product uses",
-      description: `What was used on a system, vessel, plant or seed batch, newest first (20 unless limit). ${AMOUNTS}`,
+      description: `What was used on a system, vessel, plant, seed batch or equipment, newest first (20 unless limit). ${AMOUNTS}`,
       inputSchema: {
         target_type: z.enum(USE_TARGETS),
         target_id: z.uuid(),

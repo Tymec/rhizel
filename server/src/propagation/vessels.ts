@@ -1,12 +1,13 @@
 import type { VesselInput, VesselPatch, VesselView } from "@rhizel/shared";
 import { and, asc, count, eq, inArray, isNull, ne, type SQL } from "drizzle-orm";
 import { changes, record } from "../activity/record.js";
+import { aliasPatch, assertAliases } from "../aliases.js";
 import { ensureTemplateRules } from "../care/rules.js";
 import type { Db, Executor } from "../db/client.js";
 import { location, placement, plant, seedBatch, vessel } from "../db/schema.js";
 import { ConflictError, HttpError, NotFoundError } from "../errors.js";
 import { pruneServesOf } from "../gear/equipment.js";
-import { reachChanged } from "../gear/reach.js";
+import { heatedBy, reachChanged } from "../gear/reach.js";
 import { areaNames, areaWords, assertAreaIn, lockTargetArea } from "../places/areas.js";
 
 type VesselRow = typeof vessel.$inferSelect;
@@ -57,12 +58,18 @@ async function toVesselViews(tx: Executor, rows: VesselRow[]): Promise<VesselVie
       .groupBy(seedBatch.vesselId);
     for (const r of b) batches.set(r.id, r.n);
   }
+  const heated = await heatedBy(
+    tx,
+    rows.map((r) => ({ type: "vessel" as const, id: r.id })),
+  );
   return rows.map((r) => ({
     id: r.id,
+    heated: heated.get(`vessel:${r.id}`) ?? null,
     location_id: r.locationId,
     area_id: r.areaId,
     area_name: r.areaId ? (names.get(r.areaId) ?? null) : null,
     name: r.name,
+    aliases: r.aliases,
     kind: r.kind as VesselView["kind"],
     medium: r.medium as VesselView["medium"],
     status: r.status as VesselView["status"],
@@ -103,6 +110,7 @@ export async function createVessel(db: Db, input: VesselInput): Promise<VesselVi
       .values({
         locationId: input.location_id,
         name: input.name,
+        aliases: assertAliases(input.name, input.aliases),
         kind: input.kind,
         medium: input.medium,
         areaId: inArea?.id ?? null,
@@ -133,6 +141,7 @@ export async function patchVessel(db: Db, id: string, input: VesselPatch): Promi
     const after = {
       location_id: input.location_id ?? old.locationId,
       name: input.name ?? old.name,
+      aliases: aliasPatch(old.aliases, input.aliases, input.name ?? old.name),
       kind: input.kind ?? old.kind,
       medium: input.medium ?? old.medium,
       status: input.status ?? old.status,
@@ -151,6 +160,7 @@ export async function patchVessel(db: Db, id: string, input: VesselPatch): Promi
       .set({
         locationId: after.location_id,
         name: after.name,
+        aliases: after.aliases,
         kind: after.kind,
         medium: after.medium,
         status: after.status,
@@ -165,12 +175,13 @@ export async function patchVessel(db: Db, id: string, input: VesselPatch): Promi
     const before = {
       location_id: old.locationId,
       name: old.name,
+      aliases: old.aliases,
       kind: old.kind,
       medium: old.medium,
       status: old.status,
       area_id: old.areaId,
     };
-    const diff = changes(before, after, ["location_id", "name", "kind", "medium", "status", "area_id"]);
+    const diff = changes(before, after, ["location_id", "name", "aliases", "kind", "medium", "status", "area_id"]);
     if (diff)
       await record(tx, {
         action: "vessel.update",

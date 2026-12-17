@@ -77,6 +77,14 @@ export function careApi(t: () => TestApp) {
       { location_id, name: "Tray", kind: "cube_tray", medium: "rockwool", ...extra },
       201,
     )) as { id: string };
+  /** A hand tool (a pen, a meter): equipment of kind `tool`, which draws no power. */
+  const tool = async (location_id?: string, extra: object = {}) =>
+    (await ok(
+      "POST",
+      "/api/equipment",
+      { location_id: location_id ?? (await room()), kind: "tool", name: "pH pen", power: "none", ...extra },
+      201,
+    )) as { id: string; name: string };
   /** Care waits while nothing grows in a system or vessel: these put a plant in (a system's last site). */
   const growing = {
     tote: async (location_id: string, extra: object = {}) => {
@@ -95,5 +103,5 @@ export function careApi(t: () => TestApp) {
       return { ...v, filler: filler.id };
     },
   };
-  return { api, ok, room, tote, pot, plant, vessel, growing };
+  return { api, ok, room, tote, pot, plant, vessel, tool, growing };
 }

@@ -1,4 +1,4 @@
-import { type CareKind, type CareStatus, measuredText } from "@rhizel/shared";
+import { type CareKind, type CareScope, type CareStatus, measuredText } from "@rhizel/shared";
 import { type ReactNode, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { type Scope, useCareStatus, useLogCare, useLogReading, useUndoCare } from "../../api/careQueries";
@@ -35,7 +35,8 @@ export function useCareLogger(): { log: (t: Target) => void; sheet: ReactNode } 
     const label = strings.care.toast(kindLabel(t.kind, t.text), t.place);
     const base = { scope_type: t.scope.type, scope_id: t.scope.id };
     if (t.kind === "reading") {
-      const r = await logReading.mutateAsync({ ...base, ...v.reading });
+      // Readings are never taken on equipment: the care scopes only.
+      const r = await logReading.mutateAsync({ ...base, scope_type: base.scope_type as CareScope, ...v.reading });
       if (!isQueued(r) && r.pen_mismatch?.length) {
         const h = r.pen_mismatch[0]!;
         const metricLabel = h.metric === "ph" ? "pH" : "EC";

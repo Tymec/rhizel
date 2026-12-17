@@ -9,6 +9,7 @@ import {
 } from "@rhizel/shared";
 import { and, asc, count, eq, inArray, isNull, max, ne, sql } from "drizzle-orm";
 import { changes, record } from "../activity/record.js";
+import { aliasPatch, assertAliases } from "../aliases.js";
 import type { Db, Executor } from "../db/client.js";
 import { area, equipment, equipmentServes, location, placement, site, system, vessel } from "../db/schema.js";
 import { countEnvReadingsMany, deleteEnvReadingsFor } from "../env/readings.js";
@@ -56,6 +57,7 @@ async function areaViews(db: Executor, rows: AreaRow[]): Promise<AreaView[]> {
     id: r.id,
     location_id: r.locationId,
     name: r.name,
+    aliases: r.aliases,
     kind: r.kind as AreaKind,
     sort: r.sort,
     systems: s.get(r.id) ?? 0,
@@ -119,7 +121,13 @@ export async function createArea(db: Db, input: AreaInput): Promise<AreaView> {
         .where(eq(area.locationId, room.id));
       const [row] = await tx
         .insert(area)
-        .values({ locationId: room.id, name: input.name, kind, sort: (last?.sort ?? -1) + 1 })
+        .values({
+          locationId: room.id,
+          name: input.name,
+          aliases: assertAliases(input.name, input.aliases),
+          kind,
+          sort: (last?.sort ?? -1) + 1,
+        })
         .returning();
       await record(tx, {
         action: "area.create",
@@ -145,10 +153,14 @@ export async function patchArea(db: Db, id: string, input: AreaPatch): Promise<A
       if (input.name !== undefined) await nameFree(tx, old.locationId, input.name, old.id);
       const [row] = await tx
         .update(area)
-        .set({ name: input.name ?? old.name, kind: input.kind ?? old.kind })
+        .set({
+          name: input.name ?? old.name,
+          kind: input.kind ?? old.kind,
+          aliases: aliasPatch(old.aliases, input.aliases, input.name ?? old.name),
+        })
         .where(eq(area.id, old.id))
         .returning();
-      const diff = changes(old, row!, ["name", "kind"]);
+      const diff = changes(old, row!, ["name", "kind", "aliases"]);
       if (diff)
         await record(tx, {
           action: "area.update",

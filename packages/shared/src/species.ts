@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { aliasesField } from "./aliases.js";
 
 /** Shared stage vocabulary (design §5.5, 07 §1b). Each species declares an ordered subset. */
 export const SPECIES_STAGES = [
@@ -89,8 +90,9 @@ export const SpeciesSchema = z
   });
 export type Species = z.infer<typeof SpeciesSchema>;
 /** GET /api/species: a species with where it came from and whether the user edited it. */
-export type SpeciesView = Species & { source: "builtin" | "user"; edited: boolean };
+export type SpeciesView = Species & { source: "builtin" | "user"; edited: boolean; aliases: string[] };
 
 /** User species use a slug the UI derives from the common name. */
-export const SpeciesInputSchema = SpeciesSchema;
+/** `aliases` sit beside the species data, never inside it (a sync rewrites the data). */
+export const SpeciesInputSchema = SpeciesSchema.and(z.object(aliasesField));
 export type SpeciesInput = z.infer<typeof SpeciesInputSchema>;

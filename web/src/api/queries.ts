@@ -2,12 +2,13 @@ import type {
   Layout,
   LeakTestInput,
   Location,
+  LocationInput,
   PlantIconName,
   PlantInput,
   PlantQuery,
   PlantView,
   Rack,
-  Species,
+  SpeciesInput,
   SpeciesView,
   SystemInput,
   SystemPatch,
@@ -105,7 +106,8 @@ export function useCreateLocation() {
 export function usePatchLocation(id: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (body: { name: string }) => apiFetch<Location>(`/api/locations/${id}`, { method: "PATCH", json: body }),
+    mutationFn: (body: Partial<LocationInput>) =>
+      apiFetch<Location>(`/api/locations/${id}`, { method: "PATCH", json: body }),
     onSuccess: (room) => {
       qc.setQueryData(keys.location(id), room);
       void qc.invalidateQueries({ queryKey: keys.locations });
@@ -253,7 +255,7 @@ export function useSpecies(id: string) {
 export function useSaveSpecies(existingId?: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (body: Species) =>
+    mutationFn: (body: SpeciesInput) =>
       existingId
         ? apiFetch<SpeciesView>(`/api/species/${existingId}`, { method: "PUT", json: body })
         : apiFetch<SpeciesView>("/api/species", { method: "POST", json: body }),

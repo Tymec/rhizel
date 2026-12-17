@@ -1,10 +1,14 @@
 import { type EnvReadingView, type EquipmentDetail, rangeFor, todayIn } from "@rhizel/shared";
+import { and, desc, eq } from "drizzle-orm";
+import { listMaintenance } from "../care/logs.js";
 import type { Config } from "../config.js";
 import { costSummary } from "../costs/summary.js";
 import type { Db } from "../db/client.js";
+import { photo } from "../db/schema.js";
 import { latestLuxFor, listEnvReadings } from "../env/readings.js";
+import { photoView } from "../photos/service.js";
 import { timezoneFor } from "../settings/service.js";
-import { getEquipment } from "./equipment.js";
+import { deleteCountsOf, getEquipment } from "./equipment.js";
 
 /** The equipment page: the view, this month's electricity (the Costs page's own figure) and its readings. */
 export async function equipmentDetail(db: Db, config: Config, id: string): Promise<EquipmentDetail> {
@@ -23,5 +27,27 @@ export async function equipmentDetail(db: Db, config: Config, id: string): Promi
     ].map((t) => ({ type: t.type, id: t.id }));
     readings = await latestLuxFor(db, reached);
   }
-  return { ...view, month_cost_minor: month?.minor ?? null, month_kwh: month?.kwh ?? null, readings };
+  const tz = await timezoneFor(db, config);
+  const photos = (
+    await db
+      .select()
+      .from(photo)
+      .where(and(eq(photo.ownerType, "equipment"), eq(photo.ownerId, id)))
+      .orderBy(desc(photo.takenAt))
+      .limit(24)
+  ).map((p) => ({ day: todayIn(tz, p.takenAt), view: photoView(p) }));
+  // Photos are not tied to a log entry, so one taken on the same day as an entry rides with it.
+  const recent_log = (await listMaintenance(db, { scope_type: "equipment", scope_id: id, limit: 10 })).map((e) => ({
+    ...e,
+    photos: photos.filter((p) => p.day === todayIn(tz, new Date(e.time))).map((p) => p.view),
+  }));
+  return {
+    ...view,
+    recent_log,
+    photos: photos.map((p) => p.view),
+    month_cost_minor: month?.minor ?? null,
+    month_kwh: month?.kwh ?? null,
+    readings,
+    delete_counts: await deleteCountsOf(db, id),
+  };
 }

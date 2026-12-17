@@ -1,35 +1,48 @@
 import {
   AREA_MESSAGES,
+  type CareKind,
   EQUIPMENT_KINDS,
   EQUIPMENT_MESSAGES,
+  type EquipmentDeleteCounts,
   type EquipmentInput,
   type EquipmentKind,
   type EquipmentPatch,
   type EquipmentPower,
   type EquipmentStatus,
+  type EquipmentUpkeep,
   type EquipmentView,
   type ScopeTarget,
   type ServeTarget,
+  todayIn,
 } from "@rhizel/shared";
-import { and, eq, inArray, isNull, ne } from "drizzle-orm";
+import { and, count, desc, eq, inArray, isNull, ne, or } from "drizzle-orm";
 import { changes, record } from "../activity/record.js";
+import { aliasPatch, assertAliases } from "../aliases.js";
+import { order, ruleView, scopeCareAll } from "../care/rules.js";
+import { defaultTimezone } from "../config.js";
 import { dropLinkedLine } from "../costs/purchases.js";
 import type { Db, Executor } from "../db/client.js";
 import {
   area,
+  careRule,
   equipment,
   equipmentServes,
   location,
+  maintenance,
+  photo,
   placement,
   plant,
+  productUse,
   rack,
   site,
   system,
+  task,
   vessel,
 } from "../db/schema.js";
 import { countEnvReadingsMany, deleteEnvReadingsFor, latestEnvMany } from "../env/readings.js";
 import { HttpError, NotFoundError } from "../errors.js";
-import { removePhotoFiles } from "../photos/store.js";
+import { deleteOwnedPhotos, removePhotoFiles } from "../photos/store.js";
+import { timezoneFor } from "../settings/service.js";
 import { type GearState, hhmm, usedWatts } from "./energy.js";
 import {
   affectsOf,
@@ -64,6 +77,68 @@ const stateOf = (r: EquipmentRow): GearState => ({
 const target = (row: { id: string; name: string }) => ({ target: { type: "equipment", id: row.id, label: row.name } });
 const bad = (message: string) => new HttpError(400, "invalid_input", message);
 
+/**
+ * Upkeep for equipment rows in a fixed number of queries: rules, the newest log per item, open tasks, and (only when
+ * some active item has a rule) the care engine's due days. Items with no rule and no log have none.
+ */
+async function upkeepOf(tx: Executor, rows: EquipmentRow[]): Promise<Map<string, EquipmentUpkeep>> {
+  const ids = rows.map((r) => r.id);
+  const rules = await tx
+    .select()
+    .from(careRule)
+    .where(and(eq(careRule.scopeType, "equipment"), inArray(careRule.scopeId, ids)));
+  const lasts = await tx
+    .selectDistinctOn([maintenance.scopeId], {
+      scopeId: maintenance.scopeId,
+      kind: maintenance.kind,
+      time: maintenance.time,
+    })
+    .from(maintenance)
+    .where(and(eq(maintenance.scopeType, "equipment"), inArray(maintenance.scopeId, ids)))
+    .orderBy(maintenance.scopeId, desc(maintenance.time));
+  const out = new Map<string, EquipmentUpkeep>();
+  const lastOf = new Map(lasts.map((l) => [l.scopeId, { kind: l.kind as CareKind, at: l.time.toISOString() }]));
+  const active = new Set(rows.filter((r) => r.status === "active").map((r) => r.id));
+  const due = new Map<string, string>();
+  const soonest = (id: string, day: string | null) => {
+    if (day && active.has(id) && (!due.get(id) || day < due.get(id)!)) due.set(id, day);
+  };
+  if (active.size > 0) {
+    const open = await tx
+      .select({ scopeId: task.scopeId, due: task.due, snoozedUntil: task.snoozedUntil })
+      .from(task)
+      .where(
+        and(
+          eq(task.scopeType, "equipment"),
+          inArray(task.scopeId, [...active]),
+          inArray(task.state, ["open", "snoozed"]),
+        ),
+      );
+    for (const o of open) soonest(o.scopeId, o.snoozedUntil && o.snoozedUntil > o.due ? o.snoozedUntil : o.due);
+    if (rules.some((r) => active.has(r.scopeId) && r.enabled && r.everyDays !== null)) {
+      const tz = await timezoneFor(tx, { timezone: defaultTimezone() });
+      const care = await scopeCareAll(
+        tx,
+        [...active].map((id) => ({ type: "equipment" as const, id })),
+        tz,
+        todayIn(tz),
+      );
+      for (const id of active) for (const k of care.get(`equipment:${id}`)?.kinds ?? []) soonest(id, k.due);
+    }
+  }
+  for (const id of ids) {
+    const mine = rules.filter((r) => r.scopeId === id);
+    const last = lastOf.get(id) ?? null;
+    if (mine.length === 0 && !last) continue;
+    out.set(id, {
+      rules: mine.sort((a, b) => order(a.kind) - order(b.kind)).map(ruleView),
+      next_due: due.get(id) ?? null,
+      last,
+    });
+  }
+  return out;
+}
+
 /** Views for equipment rows in a fixed number of queries (racks, serve rows, then names per target type). */
 async function equipmentViews(tx: Executor, rows: EquipmentRow[]): Promise<EquipmentView[]> {
   if (rows.length === 0) return [];
@@ -92,6 +167,21 @@ async function equipmentViews(tx: Executor, rows: EquipmentRow[]): Promise<Equip
     "equipment",
     rows.map((r) => r.id),
   );
+  const upkeep = await upkeepOf(tx, rows);
+  const thumbs = await tx
+    .selectDistinctOn([photo.ownerId], { ownerId: photo.ownerId, id: photo.id })
+    .from(photo)
+    .where(
+      and(
+        eq(photo.ownerType, "equipment"),
+        inArray(
+          photo.ownerId,
+          rows.map((r) => r.id),
+        ),
+      ),
+    )
+    .orderBy(photo.ownerId, desc(photo.takenAt));
+  const thumbOf = new Map(thumbs.map((p) => [p.ownerId, `/api/photos/${p.id}/thumb`]));
   const names = new Map<string, string>();
   const tables = { system, vessel, plant, area } as const;
   const [reach] = await Promise.all([
@@ -112,6 +202,7 @@ async function equipmentViews(tx: Executor, rows: EquipmentRow[]): Promise<Equip
     rack_name: r.rackId ? (rackName.get(r.rackId) ?? null) : null,
     kind: r.kind as EquipmentKind,
     name: r.name,
+    aliases: r.aliases,
     power: r.power as EquipmentPower,
     watts: r.watts,
     hours_per_day: r.hoursPerDay,
@@ -140,6 +231,8 @@ async function equipmentViews(tx: Executor, rows: EquipmentRow[]): Promise<Equip
     used_watts: usedWatts(r),
     latest_probe: probes.get(r.id) ?? null,
     reading_count: readingCounts.get(r.id) ?? 0,
+    upkeep: upkeep.get(r.id) ?? null,
+    photo_thumb: thumbOf.get(r.id) ?? null,
   }));
 }
 
@@ -434,6 +527,19 @@ async function saveBeside(tx: Executor, row: EquipmentRow, given: Reached[] | un
   return !same;
 }
 
+/**
+ * A tool (a pen, a meter) draws no power and reaches nothing: it only has upkeep, a photo and uses. A refusal is
+ * plain 400, never a silent clear.
+ */
+function assertTool(
+  power: EquipmentPower,
+  reach: { wholeRoom?: boolean; serves?: unknown[]; beside?: unknown[] },
+  input: EquipmentPatch,
+) {
+  if (power !== "none" || input.measured_watts != null) throw bad(EQUIPMENT_MESSAGES.toolPower);
+  if (reach.wholeRoom || reach.serves?.length || reach.beside?.length) throw bad(EQUIPMENT_MESSAGES.toolReach);
+}
+
 export async function createEquipment(db: Db, input: EquipmentInput, today: string): Promise<EquipmentView> {
   return db.transaction(async (tx) => {
     const [room] = await tx
@@ -447,7 +553,9 @@ export async function createEquipment(db: Db, input: EquipmentInput, today: stri
     const picked = input.whole_room ? [] : dedupe(input.serves ?? []);
     await assertServes(tx, picked, input.location_id);
     const serves = await dropRedundantPlants(tx, picked);
-    const power = input.power ?? "fixed";
+    const tool = input.kind === "tool";
+    const power = input.power ?? (tool ? "none" : "fixed");
+    if (tool) assertTool(power, { wholeRoom: input.whole_room, serves: input.serves, beside: input.beside }, input);
     const { state, hours } = resolveState(NO_STATE, null, input.kind, input, null);
     const [row] = await tx
       .insert(equipment)
@@ -456,6 +564,7 @@ export async function createEquipment(db: Db, input: EquipmentInput, today: stri
         rackId: input.rack_id ?? null,
         kind: input.kind,
         name: input.name,
+        aliases: assertAliases(input.name, input.aliases),
         power,
         watts: power === "none" ? null : (input.watts ?? null),
         hoursPerDay: power === "none" ? null : (hours ?? input.hours_per_day ?? null),
@@ -537,7 +646,9 @@ export async function patchEquipment(db: Db, id: string, input: EquipmentPatch):
       next = next.filter((s) => rooms.get(serveKey(s)) === roomId);
     }
 
-    const power = input.power ?? old.power;
+    const power = (input.power ?? old.power) as EquipmentPower;
+    if (input.kind === "tool" || (input.kind === undefined && old.kind === "tool"))
+      assertTool(power, { wholeRoom, serves: next, beside: input.beside }, input);
     // Watts and hours sent while power is none are dropped, not refused: the edit form sends every field.
     const none = power === "none";
     const kind = input.kind ?? (old.kind as EquipmentKind);
@@ -547,6 +658,7 @@ export async function patchEquipment(db: Db, id: string, input: EquipmentPatch):
       rack_id: old.rackId,
       kind: old.kind,
       name: old.name,
+      aliases: old.aliases,
       power: old.power,
       watts: old.watts,
       hours_per_day: old.hoursPerDay,
@@ -563,6 +675,7 @@ export async function patchEquipment(db: Db, id: string, input: EquipmentPatch):
       rack_id: rackId,
       kind: input.kind ?? old.kind,
       name: input.name ?? old.name,
+      aliases: aliasPatch(old.aliases, input.aliases, input.name ?? old.name),
       power,
       watts: none ? null : input.watts !== undefined ? input.watts : old.watts,
       hours_per_day: none
@@ -587,6 +700,7 @@ export async function patchEquipment(db: Db, id: string, input: EquipmentPatch):
         rackId: after.rack_id,
         kind: after.kind,
         name: after.name,
+        aliases: after.aliases,
         power: after.power,
         watts: after.watts,
         hoursPerDay: after.hours_per_day,
@@ -639,14 +753,53 @@ async function setRetired(db: Db, id: string, retired: boolean): Promise<Equipme
 export const retireEquipment = (db: Db, id: string) => setRetired(db, id, true);
 export const restoreEquipment = (db: Db, id: string) => setRetired(db, id, false);
 
+/** What deleting this equipment takes with it: one place for the app's confirm and the assistant's question. */
+export async function deleteCountsOf(db: Executor, id: string): Promise<EquipmentDeleteCounts> {
+  const scoped = { type: "equipment", id };
+  const [rules] = await db
+    .select({ n: count() })
+    .from(careRule)
+    .where(and(eq(careRule.scopeType, scoped.type), eq(careRule.scopeId, id)));
+  const [open] = await db
+    .select({ n: count() })
+    .from(task)
+    .where(
+      and(eq(task.scopeType, scoped.type), eq(task.scopeId, id), or(eq(task.state, "open"), eq(task.state, "snoozed"))),
+    );
+  const [logs] = await db
+    .select({ n: count() })
+    .from(maintenance)
+    .where(and(eq(maintenance.scopeType, scoped.type), eq(maintenance.scopeId, id)));
+  const readings = (await countEnvReadingsMany(db, "equipment", [id])).get(id) ?? 0;
+  const [photos] = await db
+    .select({ n: count() })
+    .from(photo)
+    .where(and(eq(photo.ownerType, "equipment"), eq(photo.ownerId, id)));
+  return {
+    rules: rules?.n ?? 0,
+    open_tasks: open?.n ?? 0,
+    logs: logs?.n ?? 0,
+    readings,
+    photos: photos?.n ?? 0,
+  };
+}
+
 export async function deleteEquipment(db: Db, photoDir: string, id: string): Promise<{ deleted: true }> {
   const files = await db.transaction(async (tx) => {
     const row = await lockEquipment(tx, id);
+    const own = and(eq(maintenance.scopeType, "equipment"), eq(maintenance.scopeId, id));
+    // No foreign key points at equipment, so everything it owns goes here, in this transaction. Uses on its care
+    // log go with the log (cascade); the ones recorded on their own are removed beside them.
+    await tx.delete(task).where(and(eq(task.scopeType, "equipment"), eq(task.scopeId, id)));
+    await tx.delete(careRule).where(and(eq(careRule.scopeType, "equipment"), eq(careRule.scopeId, id)));
+    await tx.delete(maintenance).where(own);
+    await tx.delete(productUse).where(and(eq(productUse.targetType, "equipment"), eq(productUse.targetId, id)));
+    const photoFiles = await deleteOwnedPhotos(tx, "equipment", [id]);
     const files = await dropLinkedLine(tx, { type: "equipment", id });
     await deleteEnvReadingsFor(tx, "equipment", [id]);
     await tx.delete(equipment).where(eq(equipment.id, id));
     await record(tx, { action: "equipment.delete", ...target(row), placeId: row.locationId });
-    return files;
+    return [...files, ...photoFiles];
   });
   await removePhotoFiles(photoDir, files);
   return { deleted: true };

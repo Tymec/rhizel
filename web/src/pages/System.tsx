@@ -26,11 +26,13 @@ import { ScopeHistory } from "../components/care/ScopeHistory";
 import { MoneyCard } from "../components/costs/MoneyCard";
 import { SelectField, TextArea, TextField } from "../components/fields";
 import { AffectsCard } from "../components/gear/AffectsCard";
+import { HeatedBadge } from "../components/HeatedBadge";
 import { Icon } from "../components/icons";
 import { TopBar } from "../components/kit";
 import { LidMap, occupantsBySite } from "../components/LidMap";
 import { useLogLight } from "../components/light/useLogLight";
 import { SystemNodes } from "../components/nodes/NodeCard";
+import { OtherNames } from "../components/OtherNames";
 import { PhotoStrip } from "../components/photos/PhotoStrip";
 import { photosOfTimeline } from "../components/photos/PhotoViewerSheet";
 import { errorText, loadErrorText, SaveForm } from "../components/SaveForm";
@@ -44,6 +46,7 @@ import { ChartSheet } from "../components/sensors/ChartSheet";
 import { ChartView } from "../components/sensors/ChartView";
 import { TargetsCard } from "../components/sensors/TargetsCard";
 import { FitErrors, fitErrors, LayoutFields, layoutDraft, toLayout } from "../components/systemForm";
+import { aliasesChanged } from "../lib/aliases";
 import { strings } from "../strings";
 import { useWide } from "../useWide";
 import { AddPlantSheet } from "./AddPlant";
@@ -168,6 +171,11 @@ export function System() {
               </>
             )}
           </p>
+          {s.heated && (
+            <p className="page-head-badges">
+              <HeatedBadge heated={s.heated} />
+            </p>
+          )}
         </div>
         {!retired && coveringProbe && coveringNode && coveringNode.liveness === "online" && (
           <div className="page-head-actions">
@@ -468,7 +476,8 @@ function LeakTestCard({ s }: { s: SystemView }) {
   );
 }
 
-function EditForm({ s, onDone }: { s: SystemView; onDone: () => void }) {
+// Exported for tests.
+export function EditForm({ s, onDone }: { s: SystemView; onDone: () => void }) {
   const patch = usePatchSystem(s.id);
   const rooms = useLocations();
   // A test system takes simulated nodes; only offered in developer mode (or to turn it off again).
@@ -476,8 +485,15 @@ function EditForm({ s, onDone }: { s: SystemView; onDone: () => void }) {
   return (
     <SaveForm
       onSaved={onDone}
-      key={`${s.name}|${s.notes ?? ""}|${s.location_id}|${s.area_id ?? ""}|${s.is_test}`}
-      initial={{ name: s.name, notes: s.notes ?? "", room: s.location_id, area: s.area_id ?? "", test: s.is_test }}
+      key={`${s.name}|${s.notes ?? ""}|${s.location_id}|${s.area_id ?? ""}|${s.is_test}|${s.aliases.join("|")}`}
+      initial={{
+        name: s.name,
+        notes: s.notes ?? "",
+        room: s.location_id,
+        area: s.area_id ?? "",
+        test: s.is_test,
+        aliases: s.aliases,
+      }}
       canSubmit={(v) => v.name.trim() !== ""}
       onSave={(v) =>
         patch.mutateAsync({
@@ -487,6 +503,7 @@ function EditForm({ s, onDone }: { s: SystemView; onDone: () => void }) {
           ...(v.room !== s.location_id ? { location_id: v.room, rack_id: null } : {}),
           ...areaPatch(s, { location_id: v.room, area_id: v.area }),
           ...(v.test !== s.is_test ? { is_test: v.test } : {}),
+          ...(aliasesChanged(s.aliases, v.aliases) ? { aliases: v.aliases } : {}),
         })
       }
       render={(v, set) => (
@@ -523,6 +540,7 @@ function EditForm({ s, onDone }: { s: SystemView; onDone: () => void }) {
               <Switch label={strings.nodes.testSystem} on={v.test} onChange={(test) => set({ ...v, test })} />
             </div>
           )}
+          <OtherNames value={v.aliases} onChange={(aliases) => set({ ...v, aliases })} ownName={v.name} />
         </>
       )}
     />

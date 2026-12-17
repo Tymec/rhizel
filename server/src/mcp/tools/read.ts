@@ -9,7 +9,7 @@ import { listTasks } from "../../care/tasks.js";
 import { area, location, placement, plant, rack, site, species, system, vessel } from "../../db/schema.js";
 import { lightOf } from "../../env/light.js";
 import { latestEnvMany } from "../../env/readings.js";
-import { affectsOf } from "../../gear/reach.js";
+import { affectsOf, heatedBy } from "../../gear/reach.js";
 import { systemNodeCards, systemReadings } from "../../nodes/values.js";
 import { getSystemView } from "../../places/service.js";
 import { listHarvests, listHealthIssues } from "../../plants/logs.js";
@@ -95,13 +95,14 @@ export function registerReadTools(server: McpServer, { db, config }: McpDeps): v
     {
       title: "Get plant",
       description:
-        "A plant: species, stage, where it is (its placement names the area of its system or vessel), its care status, recent care, open health issues, harvests, and affected_by: the equipment reaching it now (via the plant, its system or vessel, its area or the whole room; lights say under or beside), and light: the newest light reading reaching it (lux, where it was read, its range for the stage, a low / in_range / high verdict unless older than 30 days, DLI in mol/day when a lamp with hours reaches it) or null.",
+        "A plant: species, stage, where it is (its placement names the area of its system or vessel), its care status, recent care, open health issues, harvests, and affected_by: the equipment reaching it now (via the plant, its system or vessel, its area or the whole room; lights say under or beside), and light: the newest light reading reaching it (lux, where it was read, its range for the stage, a low / in_range / high verdict unless older than 30 days, DLI in mol/day when a lamp with hours reaches it) or null, and plant.heated: the heater warming it (its own pick, its pot or system) with its set point and newest probe reading, or null.",
       inputSchema: { id: z.uuid() },
       annotations: READ,
     },
     ({ id }) =>
       run(async () => {
         const view = await getPlantView(db, id);
+        const heated = (await heatedBy(db, [{ type: "plant", id }])).get(`plant:${id}`) ?? null;
         const [care, recent, issues, harvests, affected, light] = await Promise.all([
           careStatus(db, config, "plant", id),
           listMaintenance(db, { scope_type: "plant", scope_id: id }),
@@ -111,7 +112,7 @@ export function registerReadTools(server: McpServer, { db, config }: McpDeps): v
           lightOf(db, { type: "plant", id }),
         ]);
         return {
-          plant: view,
+          plant: { ...view, heated },
           affected_by: affected,
           light: "light" in light ? light.light : null,
           care,
@@ -168,7 +169,7 @@ export function registerReadTools(server: McpServer, { db, config }: McpDeps): v
     {
       title: "Get vessel",
       description:
-        "A propagation vessel (a tray, jar, pot): its room and area, kind, medium and status; its active seed batches (species, cultivar, sown, sown count, latest sprouted and alive, remaining, first sprout) and up to five recently done ones; the plants in it with their stage; affected_by (equipment reaching it now); lux (its latest hand light reading: value, time, or null); its care status and recent care.",
+        "A propagation vessel (a tray, jar, pot): its room and area, kind, medium and status; its active seed batches (species, cultivar, sown, sown count, latest sprouted and alive, remaining, first sprout) and up to five recently done ones; the plants in it with their stage; heated (the heater warming it, with its set point and newest probe reading, or null); affected_by (equipment reaching it now); lux (its latest hand light reading: value, time, or null); its care status and recent care.",
       inputSchema: { id: z.uuid() },
       annotations: READ,
     },
@@ -208,6 +209,7 @@ export function registerReadTools(server: McpServer, { db, config }: McpDeps): v
             kind: view.kind,
             medium: view.medium,
             status: view.status,
+            heated: view.heated ?? null,
           },
           batches: {
             active: batches.filter((b) => b.status === "active").map(batch),
@@ -231,7 +233,7 @@ export function registerReadTools(server: McpServer, { db, config }: McpDeps): v
     {
       title: "List places",
       description:
-        "Every room with its racks, areas (a shelf, a windowsill: the systems and vessels standing there, and its latest hand light reading as lux), systems (not retired) and propagation vessels (with their active seed batches), and how many plants each holds. A racked system stays under its rack and carries its area_id; things in no area are listed on the room.",
+        "Every room with its racks, areas (a shelf, a windowsill: the systems and vessels standing there, and its latest hand light reading as lux), systems (not retired) and propagation vessels (with their active seed batches), and how many plants each holds; a system or vessel with a heater has heated (its name, set point, probe). A racked system stays under its rack and carries its area_id; things in no area are listed on the room.",
       inputSchema: {},
       annotations: READ,
     },
@@ -265,6 +267,12 @@ export function registerReadTools(server: McpServer, { db, config }: McpDeps): v
           const m = shown.has(plantId) ? displayCount : count;
           m.set(h.id, (m.get(h.id) ?? 0) + 1);
         }
+        const heated = await heatedBy(db, [
+          ...systems.map((s) => ({ type: "system" as const, id: s.id })),
+          ...vessels.map((v) => ({ type: "vessel" as const, id: v.id })),
+        ]);
+        const warm = (type: "system" | "vessel", id: string) =>
+          heated.has(`${type}:${id}`) ? { heated: heated.get(`${type}:${id}`) } : {};
         const display = (id: string) => (displayCount.get(id) ? { display_plants: displayCount.get(id) } : {});
         const sys = (s: (typeof systems)[number]) => ({
           id: s.id,
@@ -273,6 +281,7 @@ export function registerReadTools(server: McpServer, { db, config }: McpDeps): v
           status: s.status,
           plants: count.get(s.id) ?? 0,
           ...display(s.id),
+          ...warm("system", s.id),
           ...(s.areaId && { area_id: s.areaId }),
         });
         const ves = (v: (typeof vessels)[number]) => ({
@@ -282,6 +291,7 @@ export function registerReadTools(server: McpServer, { db, config }: McpDeps): v
           medium: v.medium,
           plants: count.get(v.id) ?? 0,
           ...display(v.id),
+          ...warm("vessel", v.id),
           batches: batches
             .filter((b) => b.vessel_id === v.id)
             .map((b) => ({

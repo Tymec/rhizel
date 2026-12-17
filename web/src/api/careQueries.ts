@@ -51,7 +51,7 @@ const careKeys = {
  * dose prefill (it follows the last log), and the shelf and uses (a log can carry what was used).
  */
 export function invalidateCare(qc: QueryClient, { tasks = true } = {}) {
-  for (const k of ["care", ...(tasks ? ["tasks"] : []), "plants", "systems", "vessels", "dose", "welcome"])
+  for (const k of ["care", ...(tasks ? ["tasks"] : []), "plants", "systems", "vessels", "equipment", "dose", "welcome"])
     void qc.invalidateQueries({ queryKey: [k] });
   invalidateUses(qc);
 }
@@ -133,7 +133,7 @@ const nowIso = () => serverNow().toISOString();
 const timelineKey = (type: string, id: string) =>
   type === "plant"
     ? [...keys.plant(id), "timeline"]
-    : [type === "system" ? "systems" : "vessels", "one", id, "timeline"];
+    : [type === "system" ? "systems" : type === "equipment" ? "equipment" : "vessels", "one", id, "timeline"];
 
 const careLabel = (kind: CareKind, data?: Record<string, unknown>) =>
   [CARE_KIND_WORDS[kind], typeof data?.litres === "number" ? `${data.litres} L` : null].filter(Boolean).join(" · ");

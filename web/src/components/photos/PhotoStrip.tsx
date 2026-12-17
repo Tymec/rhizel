@@ -11,8 +11,8 @@ import { PhotoViewerSheet, type StripPhoto } from "./PhotoViewerSheet";
 const SHOWN = 8;
 
 /**
- * The newest photos of one thing (plant, seed batch, system or vessel), See all above 8, and Photo where the page
- * has no other way to add one. A tapped tile opens the viewer here. The heading counts the photos until See all
+ * The newest photos of one thing (plant, seed batch, system, vessel or equipment), See all above 8 (when it has a
+ * Gallery search), and Photo (or the label given) where the page wants an add link in the strip. A tapped tile opens the viewer here. The heading counts the photos until See all
  * does. A strip that is always there keeps its heading (and Photo) while the photos load or when they can't; one
  * that hides when empty shows up with its first photo.
  */
@@ -29,9 +29,9 @@ export function PhotoStrip({
   /** Why they couldn't load, when they couldn't. */
   error?: unknown;
   ownerName: string;
-  /** The Gallery's search for this thing, "batch=<id>". */
-  gallery: string;
-  add?: { ownerType: "batch" | "system"; ownerId: string };
+  /** The Gallery's search for this thing, "batch=<id>". Without one there is no See all and every photo shows. */
+  gallery?: string;
+  add?: { ownerType: "batch" | "system" | "vessel" | "equipment"; ownerId: string; label?: string };
   hideWhenEmpty?: boolean;
 }) {
   const [adding, setAdding] = useState(false);
@@ -43,13 +43,13 @@ export function PhotoStrip({
       <div className="section-h">
         <h2>
           {strings.photos.title}
-          {n > 0 && n <= SHOWN && <span className="section-h-count tabular">{n}</span>}
+          {n > 0 && (n <= SHOWN || !gallery) && <span className="section-h-count tabular">{n}</span>}
         </h2>
         <span className="section-h-links">
-          {n > SHOWN && <Link to={`/gallery?${gallery}`}>{strings.photos.seeAll(n)}</Link>}
+          {gallery && n > SHOWN && <Link to={`/gallery?${gallery}`}>{strings.photos.seeAll(n)}</Link>}
           {add && (
             <button type="button" className="link-button" onClick={() => setAdding(true)}>
-              {strings.photos.add}
+              {add.label ?? strings.photos.add}
             </button>
           )}
         </span>
@@ -66,7 +66,7 @@ export function PhotoStrip({
         )
       ) : n > 0 ? (
         <div className="photo-strip">
-          {photos.slice(0, SHOWN).map((p) => (
+          {(gallery ? photos.slice(0, SHOWN) : photos).map((p) => (
             <button
               key={p.id}
               type="button"

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { aliasesField } from "./aliases.js";
 import { DateSchema } from "./plants.js";
 
 /** How a seed packet counts its seeds (design: seed stash). */
@@ -37,6 +38,7 @@ export const PacketInputSchema = z
     count: count.optional(),
     /** The wishlist entry this packet fulfils; it moves to Got. */
     wish_id: z.uuid().optional(),
+    ...aliasesField,
   })
   .refine((p) => countFits(p.count_kind, p.count), { message: PACKET_MESSAGES.noCount, path: ["count"] });
 export type PacketInput = z.infer<typeof PacketInputSchema>;
@@ -52,6 +54,7 @@ export const PacketPatchSchema = z
     bought_on: DateSchema.nullable().optional(),
     count_kind: z.enum(PACKET_COUNT_KINDS).optional(),
     count: count.nullable().optional(),
+    ...aliasesField,
   })
   .refine((p) => p.count_kind === undefined || countFits(p.count_kind, p.count), {
     message: PACKET_MESSAGES.noCount,
@@ -85,6 +88,7 @@ export type PacketView = {
   hint: PacketHint;
   keeps_until: string | null;
   photo_thumb: string | null;
+  aliases: string[];
   created_at: string;
 };
 

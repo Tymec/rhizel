@@ -50,7 +50,7 @@ export async function addPhoto(
   t: TestApp,
   ownerId: string,
   name: string,
-  ownerType: "plant" | "packet" | "purchase" | "journal" = "plant",
+  ownerType: "plant" | "packet" | "purchase" | "journal" | "equipment" = "plant",
 ) {
   const file = `2026/11/${name}.jpg`;
   const thumb = `2026/11/${name}.thumb.jpg`;

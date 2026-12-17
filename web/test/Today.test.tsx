@@ -6,7 +6,16 @@ import { BottomNav } from "../src/components/BottomNav";
 import { QuickLog } from "../src/components/care/QuickLog";
 import { Today } from "../src/pages/Today";
 import { strings } from "../src/strings";
-import { alertFixture, ROOM, SYS_ID, safetyFixture, settingsFixture, species, system } from "./fixtures";
+import {
+  alertFixture,
+  task as equipmentTask,
+  ROOM,
+  SYS_ID,
+  safetyFixture,
+  settingsFixture,
+  species,
+  system,
+} from "./fixtures";
 import { httpError, mockApi, renderAt } from "./render";
 
 afterEach(() => {
@@ -427,5 +436,77 @@ describe("Quick log", () => {
     expect(scrolled).toHaveBeenCalled();
     const other = screen.getByRole("button", { name: "Done: Reading · DWC tote A" }).closest(".task-row")!;
     expect(other).not.toHaveClass("task-focus");
+  });
+});
+
+describe("Today: upkeep on equipment", () => {
+  const due = addDays(today, 1);
+  const eq = (id: string, kind: string, over: Record<string, unknown> = {}) =>
+    equipmentTask({ id: `rule:${id}`, kind, due, ...over });
+  const run = (tasks: unknown[], extra: Record<string, unknown> = {}) =>
+    setup(
+      {
+        "POST /api/tasks/rule:eq1/done": { maintenance_id: "m9" },
+        "POST /api/tasks/rule:eq1/snooze": undefined,
+        "POST /api/tasks/rule:eq1/skip": undefined,
+        ...extra,
+      },
+      tasks,
+    );
+
+  it("an upkeep task shows the equipment and its room under the task", async () => {
+    run([eq("eq1", "calibrate")]);
+    const row = (await screen.findByRole("button", { name: "Done: Calibrate · pH pen" })).closest(".task-row")!;
+    expect(row).toHaveTextContent("Calibrate");
+    expect(row).toHaveTextContent(`pH pen · ${ROOM.name}`);
+  });
+
+  it("ticking a calibrate task saves it at once as a care log on the equipment", async () => {
+    const user = userEvent.setup();
+    const calls = run([eq("eq1", "calibrate")]);
+    await user.click(await screen.findByRole("button", { name: "Done: Calibrate · pH pen" }));
+    await waitFor(() => expect(calls.some((c) => c.path === "/api/tasks/rule:eq1/done")).toBe(true));
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("a check task opens the Log upkeep sheet instead of saving", async () => {
+    const user = userEvent.setup();
+    const calls = run([eq("eq1", "check")]);
+    await user.click(await screen.findByRole("button", { name: "Done: Check · pH pen" }));
+    const sheet = await screen.findByRole("dialog", { name: strings.gear.upkeep.logTitle });
+    expect(calls.some((c) => c.path === "/api/tasks/rule:eq1/done")).toBe(false);
+    await user.click(within(sheet).getByRole("button", { name: strings.actions.save }));
+    await waitFor(() => expect(calls.some((c) => c.path === "/api/tasks/rule:eq1/done")).toBe(true));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: strings.gear.upkeep.logTitle })).toBeNull());
+  });
+
+  it("an other task opens the Log upkeep sheet with its text", async () => {
+    const user = userEvent.setup();
+    const calls = run([eq("eq1", "custom", { text: "Descale the tank" })]);
+    await user.click(await screen.findByRole("button", { name: "Done: Descale the tank · pH pen" }));
+    const sheet = await screen.findByRole("dialog", { name: strings.gear.upkeep.logTitle });
+    expect(within(sheet).getByText("Descale the tank")).toBeInTheDocument();
+    await user.click(within(sheet).getByRole("button", { name: strings.actions.save }));
+    await waitFor(() => expect(calls.some((c) => c.path === "/api/tasks/rule:eq1/done")).toBe(true));
+  });
+
+  it("snoozing and skipping an upkeep task call the usual task endpoints", async () => {
+    const user = userEvent.setup();
+    const calls = run([eq("eq1", "calibrate")]);
+    await user.click(await screen.findByRole("button", { name: strings.today.more }));
+    await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: strings.today.snooze(3) }));
+    await waitFor(() =>
+      expect(calls.find((c) => c.path === "/api/tasks/rule:eq1/snooze")?.body).toMatchObject({ days: 3 }),
+    );
+  });
+
+  it("group by task puts an upkeep task with the same kind of care elsewhere", async () => {
+    const user = userEvent.setup();
+    const others = Array.from({ length: 5 }, (_, i) => task(`rule:c${i}`, "clean", due, "soon"));
+    run([...others, eq("eq1", "clean")]);
+    await user.click(await screen.findByRole("button", { name: strings.today.groupByTask }));
+    const card = await screen.findByRole("region", { name: strings.careKinds.clean! });
+    expect(within(card).getAllByRole("button", { name: /^Done:/ })).toHaveLength(6);
+    expect(within(card).getByText("pH pen")).toBeInTheDocument();
   });
 });

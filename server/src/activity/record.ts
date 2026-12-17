@@ -2,7 +2,7 @@ import type { ActivityAction } from "@rhizel/shared";
 import { eq, sql } from "drizzle-orm";
 import { plantHome } from "../care/logs.js";
 import type { Executor } from "../db/client.js";
-import { activity, location, rack, seedBatch, system, vessel } from "../db/schema.js";
+import { activity, equipment, location, rack, seedBatch, system, vessel } from "../db/schema.js";
 import { currentQueuedAt } from "../offline/idempotency.js";
 import { currentActor } from "./context.js";
 
@@ -63,7 +63,7 @@ export function changes<T extends object>(
   return Object.keys(out).length ? out : null;
 }
 
-type Placeable = "plant" | "system" | "vessel" | "location" | "rack" | "batch";
+type Placeable = "plant" | "system" | "vessel" | "location" | "rack" | "batch" | "equipment";
 
 /** The room the thing is in now, for the place filter. */
 export async function placeOf(ex: Executor, t: { type: Placeable; id: string }): Promise<string | null> {
@@ -82,6 +82,10 @@ export async function placeOf(ex: Executor, t: { type: Placeable; id: string }):
     }
     case "vessel": {
       const [r] = await ex.select({ id: vessel.locationId }).from(vessel).where(eq(vessel.id, t.id));
+      return r?.id ?? null;
+    }
+    case "equipment": {
+      const [r] = await ex.select({ id: equipment.locationId }).from(equipment).where(eq(equipment.id, t.id));
       return r?.id ?? null;
     }
     case "batch": {

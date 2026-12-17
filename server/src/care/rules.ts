@@ -2,7 +2,6 @@ import {
   CARE_KINDS,
   type CareKind,
   type CareModifierKind,
-  type CareScope,
   type CareStatus,
   type Container,
   careState,
@@ -20,6 +19,7 @@ import {
   type SystemType,
   templateRules,
   todayIn,
+  type UpkeepScope,
   type VesselKind,
   type WaterRisk,
   waterRisk,
@@ -47,9 +47,9 @@ import {
 import { ConflictError, HttpError, NotFoundError } from "../errors.js";
 import { isActive, recoveriesOf } from "../plants/recovery.js";
 import { timezoneFor } from "../settings/service.js";
-import { assertScope, plantHome, type ScopeRef, scopeTarget } from "./logs.js";
+import { assertEquipmentKind, assertScope, plantHome, type ScopeRef, scopeTarget } from "./logs.js";
 
-const order = (k: string) => CARE_KINDS.indexOf(k as CareKind);
+export const order = (k: string) => CARE_KINDS.indexOf(k as CareKind);
 
 /** Watering and feeding intervals from the first living plant in a soil pot (species stage profile + overrides). */
 async function soilDefaults(
@@ -243,7 +243,7 @@ const dayOf = (tz: string, d: Date) => (d.getTime() % 86_400_000 === 0 ? d.toISO
 /** What a system or vessel's care needs to know about what grows in it; plants have none. */
 type Occupancy = { empty: boolean; since: string | null };
 const occupancyOf = (scope: ScopeRef, occupied: Map<string, Date>, tz: string): Occupancy | undefined => {
-  if (scope.type === "plant") return undefined;
+  if (scope.type === "plant" || scope.type === "equipment") return undefined;
   const since = occupied.get(scopeKey(scope.type, scope.id));
   return { empty: !since, since: since ? dayOf(tz, since) : null };
 };
@@ -489,7 +489,10 @@ async function scopeCare(
     .where(and(eq(careRule.scopeType, scope.type), eq(careRule.scopeId, scope.id)));
   const done = (await doneByScope(tx, tz, scope)).get(scopeKey(scope.type, scope.id)) ?? new Map();
   const mods = (await careModifiers(tx, tz, now)).get(scopeKey(scope.type, scope.id));
-  const home = scope.type === "plant" ? undefined : occupancyOf(scope, await occupancy(tx, scope), tz);
+  const home =
+    scope.type === "plant" || scope.type === "equipment"
+      ? undefined
+      : occupancyOf(scope, await occupancy(tx, scope), tz);
   const covered = scope.type === "system" ? (await sensorCoveredSystems(tx, scope)).has(scope.id) : false;
   return careOf(scope, rules, done, tz, today, mods, home, covered);
 }
@@ -530,7 +533,7 @@ export async function scopeCareAll(
 }
 
 /** The scopes whose care shows for a scope: a plant's own, then its system's or vessel's. */
-async function careScopes(tx: Executor, type: CareScope, id: string): Promise<ScopeRef[]> {
+async function careScopes(tx: Executor, type: UpkeepScope, id: string): Promise<ScopeRef[]> {
   await assertScope(tx, type, id);
   if (type !== "plant") return [{ type, id }];
   const home = await plantHome(tx, id);
@@ -540,7 +543,7 @@ async function careScopes(tx: Executor, type: CareScope, id: string): Promise<Sc
 export async function careStatus(
   db: Executor,
   config: Config,
-  type: CareScope,
+  type: UpkeepScope,
   id: string,
   now = new Date(),
 ): Promise<ScopeCareView[]> {
@@ -557,9 +560,9 @@ export async function careStatus(
 
 // ------------------------------------------------------------------------------------------- rules
 
-const ruleView = (r: RuleRow): RuleView => ({
+export const ruleView = (r: RuleRow): RuleView => ({
   id: r.id,
-  scope_type: r.scopeType as CareScope,
+  scope_type: r.scopeType as UpkeepScope,
   scope_id: r.scopeId,
   kind: r.kind as CareKind,
   every_days: r.everyDays,
@@ -569,7 +572,7 @@ const ruleView = (r: RuleRow): RuleView => ({
   source: r.source as "template" | "user",
 });
 
-export async function listRules(db: Executor, type: CareScope, id: string): Promise<RuleView[]> {
+export async function listRules(db: Executor, type: UpkeepScope, id: string): Promise<RuleView[]> {
   const rows = await db
     .select()
     .from(careRule)
@@ -579,6 +582,7 @@ export async function listRules(db: Executor, type: CareScope, id: string): Prom
 
 export async function createRule(db: Executor, input: RuleInput): Promise<RuleView> {
   await assertScope(db, input.scope_type, input.scope_id);
+  assertEquipmentKind(input.scope_type, input.kind);
   if (input.kind === "custom" && !input.text)
     throw new HttpError(400, "invalid_input", "A custom reminder needs a text");
   // Reservoir care is logged on the plant's system (design §5.3), so a plant can't have its own reminder for it.
@@ -630,7 +634,7 @@ export async function patchRule(db: Executor, id: string, patch: RulePatch): Pro
   if (diff)
     await record(db, {
       action: "rule.update",
-      ...(await scopeTarget(db, { type: old.scopeType as CareScope, id: old.scopeId })),
+      ...(await scopeTarget(db, { type: old.scopeType as UpkeepScope, id: old.scopeId })),
       entry: { type: "rule", id },
       data: { kind: old.kind, changes: diff },
     });
@@ -644,7 +648,7 @@ export async function deleteRule(db: Executor, id: string): Promise<void> {
   await db.delete(careRule).where(eq(careRule.id, id));
   await record(db, {
     action: "rule.delete",
-    ...(await scopeTarget(db, { type: old.scopeType as CareScope, id: old.scopeId })),
+    ...(await scopeTarget(db, { type: old.scopeType as UpkeepScope, id: old.scopeId })),
     entry: { type: "rule", id },
     data: { kind: old.kind, every_days: old.everyDays, text: old.text },
   });

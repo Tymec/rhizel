@@ -4,7 +4,6 @@ import {
   CARE_KIND_WORDS,
   CARE_KINDS,
   type CareKind,
-  type CareScope,
   type CareState,
   type CareSummary,
   careState,
@@ -20,13 +19,14 @@ import {
   type ReadingMetric,
   type TaskView,
   todayIn,
+  type UpkeepScope,
 } from "@rhizel/shared";
 import { and, desc, eq, gt, inArray, ne, or, sql } from "drizzle-orm";
 import { currentActor, inGroup, READING_CHECK, withActor } from "../activity/context.js";
 import { record } from "../activity/record.js";
 import type { Config } from "../config.js";
 import { type Db, type Executor, isUuid, type Tx } from "../db/client.js";
-import { activity, careRule, maintenance, plant, reservoir, system, task, vessel } from "../db/schema.js";
+import { activity, careRule, equipment, maintenance, plant, reservoir, system, task, vessel } from "../db/schema.js";
 import { ConflictError, HttpError, NotFoundError } from "../errors.js";
 import { usesData } from "../gear/uses.js";
 import { checkPenMismatch } from "../nodes/calibration.js";
@@ -37,6 +37,7 @@ import { timezoneFor } from "../settings/service.js";
 import {
   addMaintenance,
   addReading,
+  assertEquipmentKind,
   assertScope,
   latestReadings,
   latestReadingsAll,
@@ -49,17 +50,19 @@ import { scopeCareAll } from "./rules.js";
 const order = (k: string) => CARE_KINDS.indexOf(k as CareKind);
 const RANK: Record<CareState, number> = { overdue: 0, soon: 1, ok: 2, none: 3 };
 
-/** Every scope that can have tasks: systems not retired, active vessels, living plants. */
+/** Every scope that can have tasks: systems not retired, active vessels and equipment, living plants. */
 async function liveScopes(db: Executor): Promise<ScopeRef[]> {
-  const [s, v, p] = await Promise.all([
+  const [s, v, p, e] = await Promise.all([
     db.select({ id: system.id }).from(system).where(ne(system.status, "retired")),
     db.select({ id: vessel.id }).from(vessel).where(eq(vessel.status, "active")),
     db.select({ id: plant.id }).from(plant).where(eq(plant.status, "alive")),
+    db.select({ id: equipment.id }).from(equipment).where(eq(equipment.status, "active")),
   ]);
   return [
     ...s.map((x) => ({ type: "system" as const, id: x.id })),
     ...v.map((x) => ({ type: "vessel" as const, id: x.id })),
     ...p.map((x) => ({ type: "plant" as const, id: x.id })),
+    ...e.map((x) => ({ type: "equipment" as const, id: x.id })),
   ];
 }
 
@@ -146,7 +149,7 @@ async function collectTasks(db: Executor, config: Config, { days, now = new Date
 
   const live = new Set(scopes.map(key));
   for (const r of rows) {
-    const s = { type: r.scopeType as CareScope, id: r.scopeId };
+    const s = { type: r.scopeType as UpkeepScope, id: r.scopeId };
     if (!live.has(key(s))) continue;
     const due = r.snoozedUntil && r.snoozedUntil > r.due ? r.snoozedUntil : r.due;
     if (due > until) continue;
@@ -181,6 +184,7 @@ export async function createOneOffTask(
 ): Promise<{ id: string; kind: CareKind; text: string | null; due: string; scope: ScopeRef }> {
   const scope = { type: input.scope_type, id: input.scope_id };
   await assertScope(db, scope.type, scope.id);
+  assertEquipmentKind(scope.type, input.kind);
   const [row] = await db
     .insert(task)
     .values({
@@ -306,13 +310,18 @@ export async function completeTask(
     await assertNotDoneSince(tx, config, found, id, input.seen_at);
     assertOpen(found);
     const src = found.rule ?? found.row;
-    const scope = { scope_type: src.scopeType as CareScope, scope_id: src.scopeId };
+    const scope = { scope_type: src.scopeType as UpkeepScope, scope_id: src.scopeId };
     let result: { maintenance_id?: string; reading_entry_id?: string };
     let done: { scope: ScopeRef; entry: { type: string; id: string }; data: Record<string, unknown> };
     if (src.kind === "reading") {
+      if (scope.scope_type === "equipment") throw new HttpError(400, "invalid_input", "Equipment has no readings");
       if (!input.reading) throw new HttpError(400, "invalid_input", "Give the reading's values");
       if (input.uses?.length) throw new HttpError(400, "invalid_input", PRODUCT_MESSAGES.noUsesOnReading);
-      const r = await addReading(tx, { ...scope, ...input.reading, at: input.at }, { quiet: true });
+      const r = await addReading(
+        tx,
+        { ...scope, scope_type: scope.scope_type, ...input.reading, at: input.at },
+        { quiet: true },
+      );
       result = { reading_entry_id: r.entry_id };
       done = { scope: r.scope, entry: { type: "reading", id: r.entry_id }, data: { ...input.reading } };
     } else {
@@ -382,7 +391,7 @@ export async function snoozeTask(
   const src = found.rule ?? found.row;
   await record(db, {
     action: "task.snooze",
-    ...(await scopeTarget(db, { type: src.scopeType as CareScope, id: src.scopeId })),
+    ...(await scopeTarget(db, { type: src.scopeType as UpkeepScope, id: src.scopeId })),
     entry: { type: "task", id },
     data: { kind: src.kind, ...reminderText(src), days, until },
   });
@@ -413,7 +422,7 @@ export async function skipTask(
   const src = found.rule ?? found.row;
   await record(db, {
     action: "task.skip",
-    ...(await scopeTarget(db, { type: src.scopeType as CareScope, id: src.scopeId })),
+    ...(await scopeTarget(db, { type: src.scopeType as UpkeepScope, id: src.scopeId })),
     entry: { type: "task", id },
     data: { kind: src.kind, ...reminderText(src) },
   });
@@ -421,6 +430,7 @@ export async function skipTask(
 
 /** After a reading is deleted (Undo), the adjust tasks follow the latest reading that is left. */
 export async function recheckReadings(db: Executor, config: Config, scope: ScopeRef): Promise<void> {
+  if (scope.type === "equipment") return;
   const latest = await latestReadings(db, scope.type, scope.id);
   const values = { ph: latest.ph?.value, ec: latest.ec?.value };
   const cleared = (["ph", "ec"] as const).filter((m) => values[m] === undefined);
@@ -456,7 +466,7 @@ export async function reopenTaskFor(db: Executor, maintenanceId: string): Promis
   if (row.state !== "open") {
     await record(db, {
       action: "task.reopen",
-      ...(await scopeTarget(db, { type: row.scopeType as CareScope, id: row.scopeId })),
+      ...(await scopeTarget(db, { type: row.scopeType as UpkeepScope, id: row.scopeId })),
       entry: { type: "task", id: row.id },
       data: { kind: row.kind, text: row.text, changes: { state: [row.state, "open"] } },
     });

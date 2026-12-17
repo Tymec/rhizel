@@ -16,11 +16,13 @@ import {
 } from "../../api/gearQueries";
 import { useLocations, useRacks } from "../../api/queries";
 import { usedWattsPreview } from "../../energy";
+import { aliasesChanged } from "../../lib/aliases";
 import { strings } from "../../strings";
 import { useToday } from "../care/careWords";
 import { PriceBox, priceOk, useEditPrice, useSaveNewPrice } from "../costs/PriceField";
 import { DateField } from "../DateField";
 import { NumberField, num, SelectField, str, TextArea, TextField } from "../fields";
+import { OtherNames } from "../OtherNames";
 import { errorText, SaveForm } from "../SaveForm";
 import { Sheet, SheetFooter } from "../Sheet";
 import { BesidePicker } from "./BesidePicker";
@@ -69,6 +71,8 @@ type Values = {
   price: string;
   /** Level, times, set point and measured watts. */
   lv: LevelValues;
+  /** Other names; only an existing one's are edited here. */
+  aliases: string[];
 };
 
 /** Blank is fine; otherwise watts above 0, and hours above 0 and at most 24. */
@@ -76,11 +80,14 @@ const okWatts = (s: string) => s.trim() === "" || (Number.isFinite(num(s)) && nu
 const okHours = (s: string) => s.trim() === "" || (Number.isFinite(num(s)) && num(s)! > 0 && num(s)! <= 24);
 const scheduled = (v: Values) => v.kind === "light" && hoursOf(v.lv) !== null;
 const noProblems = (v: Values) => Object.keys(levelProblems(v.kind, v.lv)).length === 0;
+/** A tool draws no power and reaches nothing, whatever the power chips were left on (they come back with the kind). */
+const isTool = (v: Pick<Values, "kind">) => v.kind === "tool";
+const powerOf = (v: Values): Power => (isTool(v) ? "none" : v.power);
 const valid = (v: Values) =>
   v.name.trim() !== "" &&
   priceOk(v.price) &&
   noProblems(v) &&
-  (v.power === "none" || (okWatts(v.watts) && (scheduled(v) || okHours(v.hours))));
+  (powerOf(v) === "none" || (okWatts(v.watts) && (scheduled(v) || okHours(v.hours))));
 
 const fromEquipment = (
   today: string,
@@ -103,6 +110,7 @@ const fromEquipment = (
   notes: e?.notes ?? "",
   price: "",
   lv: levelFrom(e),
+  aliases: e?.aliases ?? [],
 });
 
 function Chips<T extends string>({
@@ -165,13 +173,15 @@ function EquipmentForm({
       canSubmit={(v) =>
         valid(v) &&
         (!equipment || editPrice.ok) &&
-        (v.power === "none" ||
+        (powerOf(v) === "none" ||
           !needsQuestion(v.kind, v.lv, initial.lv, equipment, num(v.watts), true) ||
           v.lv.answer !== "")
       }
       onSaved={onDone}
       onSave={async (v) => {
-        const serves = v.serves.map(unkey);
+        const tool = isTool(v);
+        const power = powerOf(v);
+        const serves = tool ? [] : v.serves.map(unkey);
         const beside = v.kind === "light" ? v.beside.map((k) => unkey(k) as { type: ServeTarget; id: string }) : [];
         const watts = num(v.watts) ?? null;
         const hours = num(v.hours) ?? null;
@@ -180,11 +190,11 @@ function EquipmentForm({
             location_id: locationId,
             name: v.name.trim(),
             kind: v.kind,
-            power: v.power,
-            ...(v.power === "fixed" && watts !== null ? { watts } : {}),
-            ...(v.power === "fixed" && hours !== null && !scheduled(v) ? { hours_per_day: hours } : {}),
-            ...levelBody(v.kind, v.power === "none" ? { ...v.lv, measured: "" } : v.lv, null),
-            ...(v.wholeRoom ? { whole_room: true } : { serves }),
+            power,
+            ...(power === "fixed" && watts !== null ? { watts } : {}),
+            ...(power === "fixed" && hours !== null && !scheduled(v) ? { hours_per_day: hours } : {}),
+            ...levelBody(v.kind, power === "none" ? { ...v.lv, measured: "" } : v.lv, null),
+            ...(v.wholeRoom && !tool ? { whole_room: true } : { serves }),
             ...(beside.length > 0 ? { beside } : {}),
             ...(v.rack ? { rack_id: v.rack } : {}),
             in_use_since: v.since,
@@ -194,36 +204,40 @@ function EquipmentForm({
           await savePrice({ type: "equipment", id: made.id }, v.price);
           return made;
         }
-        const reachChanged = v.wholeRoom !== initial.wholeRoom || (!v.wholeRoom && !sameSet(v.serves, initial.serves));
-        const ask = v.power === "fixed" && needsQuestion(v.kind, v.lv, initial.lv, equipment, watts ?? undefined, true);
-        const state = levelBody(v.kind, v.power === "none" ? { ...v.lv, measured: "" } : v.lv, initial.lv);
+        // Turning a thing into a tool drops its reach and its power in the same patch (the server refuses either left).
+        const toTool = tool && (initial.kind !== "tool" || initial.wholeRoom || initial.serves.length > 0);
+        const reachChanged =
+          toTool || v.wholeRoom !== initial.wholeRoom || (!v.wholeRoom && !sameSet(v.serves, initial.serves));
+        const ask = power === "fixed" && needsQuestion(v.kind, v.lv, initial.lv, equipment, watts ?? undefined, true);
+        const state = levelBody(v.kind, power === "none" ? { ...v.lv, measured: "" } : v.lv, initial.lv);
         const body: EquipmentPatch = {
           ...(v.room !== initial.room ? { location_id: v.room } : {}),
           ...(v.name.trim() !== initial.name ? { name: v.name.trim() } : {}),
           ...(v.kind !== initial.kind ? { kind: v.kind } : {}),
-          ...(v.power !== initial.power ? { power: v.power } : {}),
-          ...(v.power === "none"
-            ? v.power !== initial.power
+          ...(power !== powerOf(initial) || (tool && initial.power !== "none") ? { power } : {}),
+          ...(power === "none"
+            ? power !== powerOf(initial) || (tool && initial.power !== "none")
               ? { watts: null, hours_per_day: null }
               : {}
             : {
                 // The first level resends the watts (as typed, or scaled to full power by the answer).
                 ...(ask && watts !== null
                   ? { watts: answeredWatts(v.kind, v.lv, watts) }
-                  : v.watts.trim() !== initial.watts || v.power !== initial.power
+                  : v.watts.trim() !== initial.watts || power !== powerOf(initial)
                     ? { watts }
                     : {}),
-                ...(!scheduled(v) && (v.hours.trim() !== initial.hours || v.power !== initial.power)
+                ...(!scheduled(v) && (v.hours.trim() !== initial.hours || power !== powerOf(initial))
                   ? { hours_per_day: hours }
                   : {}),
               }),
           ...state,
-          ...(reachChanged ? (v.wholeRoom ? { whole_room: true } : { whole_room: false, serves }) : {}),
+          ...(reachChanged ? (v.wholeRoom && !tool ? { whole_room: true } : { whole_room: false, serves }) : {}),
           // A light's beside tags go with any change of reach (those it no longer reaches are already dropped).
           ...(v.kind === "light" && (reachChanged || !sameSet(v.beside, initial.beside)) ? { beside } : {}),
           ...(v.rack !== initial.rack ? { rack_id: v.rack || null } : {}),
           ...(v.since !== initial.since ? { in_use_since: v.since } : {}),
           ...(v.notes.trim() !== initial.notes.trim() ? { notes: v.notes.trim() } : {}),
+          ...(aliasesChanged(initial.aliases, v.aliases) ? { aliases: v.aliases } : {}),
         };
         const saved = await patch.mutateAsync(body);
         await editPrice.save();
@@ -270,7 +284,9 @@ function Fields({
   const { things, ready } = useRoomThings(v.room);
   const roomName = rooms.data?.find((r) => r.id === v.room)?.name ?? roomNameFallback;
   const watts = num(v.watts);
-  const question = v.power === "fixed" && needsQuestion(v.kind, v.lv, initial.lv, equipment, watts, true);
+  const tool = isTool(v);
+  const powered = powerOf(v) === "fixed";
+  const question = powered && needsQuestion(v.kind, v.lv, initial.lv, equipment, watts, true);
   // What the cost sum used: the watts at the level, times the hours the schedule or the field gives.
   const usedW = usedWattsPreview({
     watts: watts ?? null,
@@ -286,7 +302,7 @@ function Fields({
   });
   const hoursUsed = hoursOf(v.lv) ?? num(v.hours);
   const costNote =
-    equipment && v.power === "fixed" && usedW !== null && hoursUsed
+    equipment && powered && usedW !== null && hoursUsed
       ? strings.gear.equipment.level.costNote(
           Math.round(usedW * 10) / 10,
           hoursUsed,
@@ -328,7 +344,7 @@ function Fields({
             </option>
           ))}
         </SelectField>
-        {v.power === "fixed" && (
+        {powered && (
           <div className="gear-two">
             <NumberField
               label={S.wattsField}
@@ -360,9 +376,7 @@ function Fields({
           </div>
         )}
       </div>
-      {v.power === "fixed" && (
-        <MeasuredWatts kind={v.kind} v={v.lv} set={(lv) => set({ ...v, lv })} equipment={equipment} />
-      )}
+      {powered && <MeasuredWatts kind={v.kind} v={v.lv} set={(lv) => set({ ...v, lv })} equipment={equipment} />}
       {hasLevelSection(v.kind) && <LevelSchedule kind={v.kind} v={v.lv} set={(lv) => set({ ...v, lv })} />}
       {question && (
         <FirstLevelQuestion
@@ -375,16 +389,18 @@ function Fields({
         />
       )}
       {costNote && <p className="muted small">{costNote}</p>}
-      <ReachPicker
-        roomName={roomName}
-        things={things}
-        wholeRoom={v.wholeRoom}
-        serves={v.serves}
-        currentNames={currentNames}
-        fromThing={fromThing}
-        onWholeRoom={(wholeRoom) => reach({ wholeRoom, reachTouched: true })}
-        onServes={(serves) => reach({ serves })}
-      />
+      {!tool && (
+        <ReachPicker
+          roomName={roomName}
+          things={things}
+          wholeRoom={v.wholeRoom}
+          serves={v.serves}
+          currentNames={currentNames}
+          fromThing={fromThing}
+          onWholeRoom={(wholeRoom) => reach({ wholeRoom, reachTouched: true })}
+          onServes={(serves) => reach({ serves })}
+        />
+      )}
       <details className="gear-fold gear-more" open={initial.notes !== ""}>
         <summary>
           <span>{S.more}</span>
@@ -438,16 +454,21 @@ function Fields({
               ))}
             </SelectField>
           )}
-          <Chips
-            label={S.powerFold}
-            value={v.power}
-            options={[
-              { value: "fixed", label: S.powerFixed },
-              { value: "none", label: S.powerNone },
-            ]}
-            onChange={(power) => set({ ...v, power })}
-          />
+          {!tool && (
+            <Chips
+              label={S.powerFold}
+              value={v.power}
+              options={[
+                { value: "fixed", label: S.powerFixed },
+                { value: "none", label: S.powerNone },
+              ]}
+              onChange={(power) => set({ ...v, power })}
+            />
+          )}
           <TextArea label={S.notes} value={v.notes} onChange={(notes) => set({ ...v, notes })} />
+          {equipment && (
+            <OtherNames value={v.aliases} onChange={(aliases) => set({ ...v, aliases })} ownName={v.name} />
+          )}
         </div>
       </details>
     </>

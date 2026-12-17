@@ -2,6 +2,7 @@ import type { PacketCountKind, PacketView, WishView } from "@rhizel/shared";
 import type { ReactNode } from "react";
 import { useCreatePacket, usePatchPacket } from "../api/packetQueries";
 import { useSpeciesIcons, useSpeciesList } from "../api/queries";
+import { aliasesChanged } from "../lib/aliases";
 import { strings } from "../strings";
 import { useToday } from "./care/careWords";
 import { PriceBox, priceOk, useEditPrice, useSaveNewPrice } from "./costs/PriceField";
@@ -9,6 +10,7 @@ import { DateField } from "./DateField";
 import { NumberField, num, SelectField, str, TextArea, TextField } from "./fields";
 import { Icon } from "./icons";
 import { Badge, Row } from "./kit";
+import { OtherNames } from "./OtherNames";
 import { PlantIcon } from "./PlantIcon";
 import { SaveForm } from "./SaveForm";
 import { Sheet } from "./Sheet";
@@ -89,6 +91,8 @@ type Values = {
   notes: string;
   /** A new packet's price, put after it is saved (an existing one's is useEditPrice's). */
   price: string;
+  /** Other names; only an existing packet's are edited here. */
+  aliases: string[];
 };
 
 /**
@@ -128,6 +132,7 @@ export function PacketForm({
     count: str(packet?.count),
     notes: packet?.notes ?? wish?.notes ?? "",
     price: "",
+    aliases: packet?.aliases ?? [],
   };
   // No species is picked for the grower: a wrong one can't be changed once something is sown from the packet.
   const speciesOf = (d: Values) => d.species;
@@ -166,6 +171,7 @@ export function PacketForm({
           notes: d.notes.trim() || null,
           packed_on: d.packed || null,
           bought_on: d.bought || null,
+          ...(aliasesChanged(initial.aliases, d.aliases) ? { aliases: d.aliases } : {}),
         });
         await editPrice.save();
         return saved;
@@ -271,6 +277,13 @@ export function PacketForm({
               <PriceBox value={d.price} onChange={(price) => set({ ...d, price })} />
             ))}
           {!compact && <TextArea label={S.fields.notes} value={d.notes} onChange={(notes) => set({ ...d, notes })} />}
+          {packet && !compact && (
+            <OtherNames
+              value={d.aliases}
+              onChange={(aliases) => set({ ...d, aliases })}
+              ownName={d.cultivar.trim() || species.data?.find((s) => s.id === d.species)?.names.common || ""}
+            />
+          )}
           {wish && <small className="muted wish-saving">{strings.wishes.savingMoves}</small>}
         </>
       )}
