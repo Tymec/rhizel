@@ -35,6 +35,7 @@ export function OtherNames({
 
   return (
     <Fold
+      className="fold-form"
       label={strings.aliases.otherNames}
       meta={value.length > 0 ? strings.aliases.summary(value.length) : undefined}
     >

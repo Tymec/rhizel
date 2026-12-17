@@ -1169,6 +1169,7 @@ h1 {
   font-size: var(--fs-sm);
 }
 .alias-chip button {
+  position: relative;
   display: inline-grid;
   place-items: center;
   width: 30px;
@@ -1179,8 +1180,17 @@ h1 {
   border-radius: var(--r-pill);
   cursor: pointer;
 }
+/* The chip stays 34 px tall; the remove button's touch area grows to 44 px around it. */
+.alias-chip button::after {
+  content: "";
+  position: absolute;
+  inset: -7px -4px;
+}
 .alias-input {
   width: 100%;
+}
+.alias-input + .form-error {
+  margin-top: 8px;
 }
 .search-also {
   font-style: italic;
