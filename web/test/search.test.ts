@@ -1,7 +1,7 @@
-import type { Location, PlantView, SystemView, VesselView } from "@rhizel/shared";
+import type { AreaView, Location, PlantView, SystemView, VesselView } from "@rhizel/shared";
 import { describe, expect, it } from "vitest";
 import { searchAll } from "../src/search";
-import { plant, ROOM, system, vessel } from "./fixtures";
+import { area, plant, ROOM, system, vessel } from "./fixtures";
 
 const data = (plants: unknown[]) => ({
   plants: plants as PlantView[],
@@ -86,5 +86,21 @@ describe("search by other names", () => {
   it("search matches other names ignoring case and accents", () => {
     const r = searchAll("JALAPENO", data([plant({ id: "r", name: "Chili 1", aliases: ["Jalapeño"] })]));
     expect(r.plants[0]!.also).toBe("Jalapeño");
+  });
+
+  it("search finds an area by its name or an other name, linking to it in its room", () => {
+    const withAreas = { ...data([]), areas: [area({ aliases: ["Top rack"] })] as AreaView[] };
+    expect(searchAll("grow sh", withAreas).places).toEqual([
+      expect.objectContaining({ title: "Grow shelf", sub: "Area · Spare room", to: expect.stringContaining("#area-") }),
+    ]);
+    expect(searchAll("top rack", withAreas).places[0]).toMatchObject({ title: "Grow shelf", also: "Top rack" });
+  });
+
+  it("search finds a tray or system through an other name", () => {
+    const r = searchAll("nursery", {
+      ...data([]),
+      vessels: [vessel({ aliases: ["Nursery"] })] as VesselView[],
+    });
+    expect(r.places).toEqual([expect.objectContaining({ title: "Cube tray", also: "Nursery" })]);
   });
 });

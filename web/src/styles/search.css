@@ -68,3 +68,12 @@
   border: 1px solid var(--edge);
   margin-right: 4px;
 }
+/* A result that is a plain link (the Spaces search) reads like a dialog result. */
+a.search-hit {
+  color: inherit;
+  text-decoration: none;
+}
+a.search-hit:hover,
+a.search-hit:focus-visible {
+  background: var(--soft);
+}

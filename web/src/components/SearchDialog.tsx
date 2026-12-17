@@ -1,5 +1,6 @@
 import { createContext, useEffect, useId, useMemo, useState } from "react";
 import { useNavigate } from "react-router";
+import { useAreas } from "../api/areaQueries";
 import { useLocations, usePlants, useSpeciesList, useSystems, useVessels } from "../api/queries";
 import { type Hit, searchAll } from "../search";
 import { strings } from "../strings";
@@ -20,6 +21,7 @@ export function SearchDialog({ open, onClose }: { open: boolean; onClose: () => 
 function SearchBody({ onClose }: { onClose: () => void }) {
   const plants = usePlants();
   const locations = useLocations();
+  const areas = useAreas();
   const systems = useSystems();
   const vessels = useVessels();
   const species = useSpeciesList();
@@ -32,11 +34,12 @@ function SearchBody({ onClose }: { onClose: () => void }) {
     return searchAll(q, {
       plants: plants.data ?? [],
       locations: locations.data ?? [],
+      areas: areas.data ?? [],
       systems: systems.data ?? [],
       vessels: vessels.data ?? [],
       speciesName: (sid) => names.get(sid) ?? sid,
     });
-  }, [q, plants.data, locations.data, systems.data, vessels.data, species.data]);
+  }, [q, plants.data, locations.data, areas.data, systems.data, vessels.data, species.data]);
   const quickPages: Hit[] = useMemo(
     () => [
       { id: "today", title: strings.pages.today, sub: strings.today.todo, to: "/" },

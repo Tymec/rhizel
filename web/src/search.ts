@@ -1,4 +1,5 @@
-import type { Location, PlantView, SystemView, VesselView } from "@rhizel/shared";
+import type { AreaView, Location, PlantView, SystemView, VesselView } from "@rhizel/shared";
+import { areaHref } from "./areas";
 import { strings } from "./strings";
 
 /** `also` is the other name a result was found by; only set when no name the grower sees matched. */
@@ -6,6 +7,7 @@ export type Hit = { id: string; title: string; sub: string; to: string; also?: s
 type Data = {
   plants: PlantView[];
   locations: Location[];
+  areas?: AreaView[];
   systems: SystemView[];
   vessels: VesselView[];
   speciesName: (id: string) => string;
@@ -35,7 +37,7 @@ const PAGES: (Hit & { words: string[] })[] = [
   },
 ];
 
-export function searchAll(q: string, data: Data): { plants: Hit[]; places: Hit[]; pages: Hit[] } {
+export function searchAll(q: string, data: Data, max = MAX): { plants: Hit[]; places: Hit[]; pages: Hit[] } {
   const needle = normalize(q.trim());
   if (!needle) return { plants: [], places: [], pages: [] };
   const pages = PAGES.filter((p) => p.words.some((w) => w.startsWith(needle))).map(({ words: _w, ...h }) => h);
@@ -51,7 +53,7 @@ export function searchAll(q: string, data: Data): { plants: Hit[]; places: Hit[]
   const plants = data.plants
     .filter((p) => found(p.aliases, p.name, p.species.common, data.speciesName(p.species.id), p.cultivar))
     .sort((a, b) => Number(b.status === "alive") - Number(a.status === "alive") || a.name.localeCompare(b.name))
-    .slice(0, MAX)
+    .slice(0, max)
     .map((p) => {
       const where = !p.placement
         ? strings.plants.notPlaced
@@ -77,6 +79,15 @@ export function searchAll(q: string, data: Data): { plants: Hit[]; places: Hit[]
         to: `/places/${l.id}`,
         ...withAlso(alias(l.aliases, l.name)),
       })),
+    ...(data.areas ?? [])
+      .filter((a) => found(a.aliases, a.name))
+      .map((a) => ({
+        id: a.id,
+        title: a.name,
+        sub: `${strings.search.area} · ${rooms.get(a.location_id) ?? ""}`,
+        to: areaHref(a.location_id, a.id),
+        ...withAlso(alias(a.aliases, a.name)),
+      })),
     ...data.systems
       .filter((s) => s.status !== "retired" && found(s.aliases, s.name))
       .map((s) => ({
@@ -95,7 +106,7 @@ export function searchAll(q: string, data: Data): { plants: Hit[]; places: Hit[]
         to: `/vessels/${v.id}`,
         ...withAlso(alias(v.aliases, v.name)),
       })),
-  ].slice(0, MAX);
+  ].slice(0, max);
 
   return { plants, places, pages };
 }

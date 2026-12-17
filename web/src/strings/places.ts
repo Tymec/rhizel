@@ -6,6 +6,8 @@ export const places = {
     addRoom: "Add room",
     roomName: "Room name",
     noRooms: "No rooms yet. Add the first one.",
+    search: "Search spaces",
+    noMatch: (q: string) => `Nothing in Spaces matches "${q}".`,
     systemsCount: (n: number) => (n === 1 ? "1 system" : `${n} systems`),
     status: { ok: "All good", leakTest: "Needs a leak test", staleLeakTest: "Leak test is out of date" },
     noReadings: "No readings yet",
