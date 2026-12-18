@@ -118,7 +118,7 @@ export const ALERT_KINDS = [
   "rack_node_silent",
 ] as const;
 export type AlertKind = (typeof ALERT_KINDS)[number];
-export const ALERT_SCOPES = ["system", "reservoir", "node", "rack"] as const;
+export const ALERT_SCOPES = ["system", "reservoir", "node", "rack", "external"] as const;
 export type AlertScope = (typeof ALERT_SCOPES)[number];
 export type AlertSeverity = "warning" | "critical";
 
@@ -177,6 +177,10 @@ const METRIC_WORDS: Record<string, { word: string; unit: string }> = {
   water_c: { word: "water", unit: " °C" },
   air_c: { word: "air", unit: " °C" },
   humidity_pct: { word: "humidity", unit: " %" },
+  // External device readings (MQ) with limits.
+  rh: { word: "humidity", unit: " %" },
+  probe_c: { word: "probe", unit: " °C" },
+  watts: { word: "power", unit: " W" },
 };
 
 const fmt = (v: number) => String(Math.round(v * 100) / 100);

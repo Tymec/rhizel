@@ -1,0 +1,306 @@
+import { z } from "zod";
+import { ALIAS_MAX } from "./aliases.js";
+
+/**
+ * External devices (MQ): a device is one MQTT topic of the grower's own (a Zigbee sensor through Zigbee2MQTT, a
+ * Tasmota or Shelly plug, a Home Assistant statestream entity) with one or more readings taken out of its messages.
+ * External readings are never a safety input (06 WS-DET-10): no metric here is one the water safety rules use.
+ */
+export const EXT_TARGET_TYPES = ["area", "system", "vessel", "plant", "equipment"] as const;
+export type ExtTargetType = (typeof EXT_TARGET_TYPES)[number];
+
+const SPACES = ["area", "system", "vessel", "plant"] as const satisfies readonly ExtTargetType[];
+
+export type ExtMetricInfo = {
+  label: string;
+  unit: string;
+  /** After scale and offset. */
+  range: readonly [number, number];
+  targets: readonly ExtTargetType[];
+  /** "Tell me when it's outside" limits apply. */
+  limits: boolean;
+};
+
+export const EXT_METRIC_INFO = {
+  lux: { label: "Light", unit: "lx", range: [0, 200_000], targets: SPACES, limits: false },
+  air_c: { label: "Air temperature", unit: "°C", range: [-40, 80], targets: SPACES, limits: true },
+  rh: { label: "Humidity", unit: "%", range: [0, 100], targets: SPACES, limits: true },
+  probe_c: { label: "Heater probe", unit: "°C", range: [-10, 60], targets: ["equipment"], limits: true },
+  watts: { label: "Watts", unit: "W", range: [0, 20_000], targets: ["equipment"], limits: true },
+  on: { label: "On/off", unit: "", range: [0, 1], targets: ["equipment"], limits: false },
+} as const satisfies Record<string, ExtMetricInfo>;
+export const EXT_METRICS = ["lux", "air_c", "rh", "probe_c", "watts", "on"] as const;
+export type ExtMetric = (typeof EXT_METRICS)[number];
+export const EXT_LIMIT_METRICS = EXT_METRICS.filter((m) => EXT_METRIC_INFO[m].limits);
+
+export const EXT_TOPIC_MAX_BYTES = 200;
+export const EXT_PREFIX_MAX_BYTES = 100;
+export const EXT_PREFIXES_MAX = 4;
+export const EXT_PATH_MAX_CHARS = 200;
+export const EXT_PATH_MAX_SEGMENTS = 10;
+export const EXT_STALE_DEFAULT_S = 7200;
+export const EXT_STALE_RANGE_S = [300, 604_800] as const;
+export const EXT_ON_WORDS = ["on", "true", "1", "open"] as const;
+export const EXT_OFF_WORDS = ["off", "false", "0", "closed"] as const;
+/** A message bigger than this is dropped before parsing. */
+export const EXT_PAYLOAD_MAX_BYTES = 16 * 1024;
+/** What is kept of the newest message for the test view. */
+export const EXT_PAYLOAD_KEEP_BYTES = 2 * 1024;
+
+export type ExtTopicError = "empty" | "too_long" | "wildcard" | "nul" | "system" | "leading_slash" | "rhizel";
+export type ExtPrefixError = ExtTopicError | "percent" | "trailing_slash";
+
+const bytes = (s: string) => new TextEncoder().encode(s).length;
+
+/** null when `topic` may be mapped: an exact topic, never a wildcard, `$…` or one of Rhizel's own (`rhizel/…`). */
+export function validateExtTopic(topic: string, maxBytes = EXT_TOPIC_MAX_BYTES): ExtTopicError | null {
+  if (topic.length === 0) return "empty";
+  if (bytes(topic) > maxBytes) return "too_long";
+  if (topic.includes("\u0000")) return "nul";
+  if (topic.includes("+") || topic.includes("#")) return "wildcard";
+  if (topic.startsWith("$")) return "system";
+  if (topic.startsWith("/")) return "leading_slash";
+  if (topic.split("/")[0]!.toLowerCase() === "rhizel") return "rhizel";
+  return null;
+}
+
+/** null when `prefix` may be given to an external broker login (the server appends `/#`). */
+export function validateExtPrefix(prefix: string): ExtPrefixError | null {
+  const e = validateExtTopic(prefix, EXT_PREFIX_MAX_BYTES);
+  if (e) return e;
+  // The broker substitutes %u / %c in ACL patterns.
+  if (prefix.includes("%")) return "percent";
+  if (prefix.endsWith("/")) return "trailing_slash";
+  return null;
+}
+
+export const EXT_MESSAGES = {
+  topic: {
+    empty: "Give the device's topic",
+    too_long: "A topic is at most 200 bytes",
+    wildcard: "Use the device's exact topic, without + or #",
+    nul: "A topic can't hold a NUL character",
+    system: "Topics starting with $ belong to the broker",
+    leading_slash: "A topic doesn't start with /",
+    rhizel: "Topics under rhizel/ belong to Rhizel's own nodes; pick the device's own topic.",
+    percent: "A prefix can't hold %",
+    trailing_slash: "A prefix doesn't end with /",
+  } satisfies Record<ExtPrefixError, string>,
+  path: 'Use a path like ENERGY.Power, switch[0] or ["switch:0"].apower',
+  pairing: (metric: ExtMetric) =>
+    (EXT_METRIC_INFO[metric].targets as readonly string[]).includes("equipment")
+      ? `${EXT_METRIC_INFO[metric].label} is read on equipment`
+      : `${EXT_METRIC_INFO[metric].label} is read on an area, system, vessel or plant`,
+  noLimits: (metric: ExtMetric) => `${EXT_METRIC_INFO[metric].label} has no limits`,
+  limitOrder: "The lower limit has to be below the upper one",
+  noValue: (path: string) => (path ? `No value at ${path}` : "The message is empty"),
+  notNumber: (raw: string) => `'${raw}' isn't a number`,
+  notOnOff: (raw: string) => `'${raw}' isn't on or off`,
+  outOfRange: (metric: ExtMetric, value: number) => {
+    const { range, unit } = EXT_METRIC_INFO[metric];
+    const u = unit ? ` ${unit}` : "";
+    const n = (v: number) => v.toLocaleString("en-US", { maximumFractionDigits: 2 });
+    return value > range[1]
+      ? `${n(value)}${u} is more than ${n(range[1])}`
+      : `${n(value)}${u} is less than ${n(range[0])}`;
+  },
+  tooBig: "Message too big",
+  notJson: "Message isn't JSON",
+} as const;
+
+export type ExtPathSegment = { key: string } | { index: number };
+
+/**
+ * Parses a reading's path: `''` is the whole payload; otherwise a first bare key, then `.key`, `["key"]` (any
+ * characters but `"` and `\`, for Shelly's `switch:0`) or `[n]` (0–999). At most 10 segments and 200 characters.
+ * null when it isn't one. No wildcards, filters or expressions.
+ */
+export function parseExtPath(path: string): ExtPathSegment[] | null {
+  if (path.length > EXT_PATH_MAX_CHARS) return null;
+  const out: ExtPathSegment[] = [];
+  let i = 0;
+  // One alternative per segment form; only one group matches.
+  const segment = /^(?:\[(\d{1,3})\]|\["([^"\\]+)"\]|\.([^.[\]"\\\s]+)|([^.[\]"\\\s]+))/;
+  while (i < path.length) {
+    const m = segment.exec(path.slice(i));
+    if (!m) return null;
+    const [whole, index, quoted, dotted, bare] = m;
+    // A dotted key never starts a path; a bare key only starts one.
+    if ((dotted !== undefined && i === 0) || (bare !== undefined && i !== 0)) return null;
+    out.push(index !== undefined ? { index: Number(index) } : { key: (quoted ?? dotted ?? bare)! });
+    i += whole.length;
+    if (out.length > EXT_PATH_MAX_SEGMENTS) return null;
+  }
+  return out;
+}
+
+/** Walks own properties only (`__proto__`, `constructor` and an array's `length` give no value). */
+export function evalExtPath(
+  root: unknown,
+  segments: readonly ExtPathSegment[],
+):
+  | { found: true; value: unknown }
+  | {
+      found: false;
+    } {
+  let cur: unknown = root;
+  for (const s of segments) {
+    if ("index" in s) {
+      if (!Array.isArray(cur) || s.index >= cur.length) return { found: false };
+      cur = cur[s.index];
+    } else {
+      if (typeof cur !== "object" || cur === null || Array.isArray(cur) || !Object.hasOwn(cur, s.key))
+        return { found: false };
+      cur = (cur as Record<string, unknown>)[s.key];
+    }
+  }
+  return cur === undefined ? { found: false } : { found: true, value: cur };
+}
+
+const NUMERIC = /^\s*-?\d+(\.\d+)?([eE][-+]?\d+)?\s*$/;
+
+export type ExtValueResult = { ok: true; value: number } | { ok: false; error: string };
+
+/** The value a reading takes out of `raw`: scaled and checked against the metric's range; `on` as 1 or 0. */
+export function extValue(
+  raw: unknown,
+  metric: ExtMetric,
+  opts: { scale?: number; offset?: number; onWords?: readonly string[]; offWords?: readonly string[] } = {},
+): ExtValueResult {
+  const shown = typeof raw === "string" ? raw : (JSON.stringify(raw) ?? String(raw));
+  if (metric === "on") {
+    if (raw === true) return { ok: true, value: 1 };
+    if (raw === false) return { ok: true, value: 0 };
+    if (typeof raw !== "string" && typeof raw !== "number") return { ok: false, error: EXT_MESSAGES.notOnOff(shown) };
+    const w = String(raw).trim().toLowerCase();
+    const lower = (l: readonly string[]) => l.map((x) => x.trim().toLowerCase());
+    if (lower(opts.onWords ?? EXT_ON_WORDS).includes(w)) return { ok: true, value: 1 };
+    if (lower(opts.offWords ?? EXT_OFF_WORDS).includes(w)) return { ok: true, value: 0 };
+    return { ok: false, error: EXT_MESSAGES.notOnOff(shown) };
+  }
+  let n: number;
+  if (typeof raw === "number") n = raw;
+  else if (typeof raw === "string" && NUMERIC.test(raw)) n = Number(raw);
+  else return { ok: false, error: EXT_MESSAGES.notNumber(shown.slice(0, 40)) };
+  if (!Number.isFinite(n)) return { ok: false, error: EXT_MESSAGES.notNumber(shown.slice(0, 40)) };
+  const value = n * (opts.scale ?? 1) + (opts.offset ?? 0);
+  const [lo, hi] = EXT_METRIC_INFO[metric].range;
+  if (!Number.isFinite(value) || value < lo || value > hi)
+    return { ok: false, error: EXT_MESSAGES.outOfRange(metric, value) };
+  return { ok: true, value };
+}
+
+export type ExtLeaf = { path: string; value: number | boolean | string; metric: ExtMetric | null };
+
+const SHORT_STRING = 40;
+const HINTS: [RegExp, ExtMetric][] = [
+  [/^(illuminance|illuminance_lux|lux)$/i, "lux"],
+  [/^temperature$/i, "air_c"],
+  [/^humidity$/i, "rh"],
+  [/^(power|apower)$/i, "watts"],
+  [/^(state|output|power)$/, "on"],
+];
+
+/** The metric a key's name suggests (`illuminance` → lux, `POWER` → on/off), or null. */
+export function extMetricHint(key: string, value: unknown): ExtMetric | null {
+  // Tasmota's POWER is the relay ("ON"); its ENERGY.Power is watts.
+  if (key === "POWER") return "on";
+  for (const [re, m] of HINTS) {
+    if (!re.test(key)) continue;
+    if (m === "on" ? typeof value === "number" : typeof value === "boolean") continue;
+    return m;
+  }
+  return null;
+}
+
+const pathKey = (key: string, first: boolean): string | null => {
+  if (/^[A-Za-z_$][A-Za-z0-9_$-]*$/.test(key)) return first ? key : `.${key}`;
+  if (/^[^"\\]+$/.test(key)) return `["${key}"]`;
+  return null;
+};
+
+/**
+ * The leaves of a message as ready-made paths (numbers, booleans and short strings): the grower taps one instead
+ * of typing a path. Bounded: depth 6, 100 leaves.
+ */
+export function listExtLeaves(root: unknown, opts: { maxDepth?: number; max?: number } = {}): ExtLeaf[] {
+  const maxDepth = opts.maxDepth ?? 6;
+  const max = opts.max ?? 100;
+  const out: ExtLeaf[] = [];
+  const visit = (v: unknown, path: string, key: string | null, depth: number) => {
+    if (out.length >= max) return;
+    if (typeof v === "number" || typeof v === "boolean" || (typeof v === "string" && v.length <= SHORT_STRING)) {
+      if (typeof v === "number" && !Number.isFinite(v)) return;
+      out.push({ path, value: v, metric: key === null ? null : extMetricHint(key, v) });
+      return;
+    }
+    if (depth >= maxDepth || typeof v !== "object" || v === null) return;
+    if (Array.isArray(v)) {
+      for (let i = 0; i < v.length && i < 1000 && out.length < max; i++) visit(v[i], `${path}[${i}]`, key, depth + 1);
+      return;
+    }
+    for (const k of Object.keys(v)) {
+      if (out.length >= max) return;
+      const seg = pathKey(k, path === "");
+      if (seg !== null) visit((v as Record<string, unknown>)[k], path + seg, k, depth + 1);
+    }
+  };
+  visit(root, "", null, 0);
+  return out;
+}
+
+// --- Input shapes (the API and MCP of slice 2 use them; checked here so every write path refuses the same things).
+
+const topicField = z.string().superRefine((t, ctx) => {
+  const e = validateExtTopic(t);
+  if (e) ctx.addIssue({ code: "custom", message: EXT_MESSAGES.topic[e] });
+});
+
+const words = z.array(z.string().trim().min(1).max(20)).min(1).max(10);
+
+export const ExtReadingInputSchema = z
+  .object({
+    id: z.uuid().optional(),
+    path: z
+      .string()
+      .max(EXT_PATH_MAX_CHARS)
+      .refine((p) => parseExtPath(p) !== null, EXT_MESSAGES.path)
+      .default(""),
+    metric: z.enum(EXT_METRICS),
+    target_type: z.enum(EXT_TARGET_TYPES).nullable().default(null),
+    target_id: z.uuid().nullable().default(null),
+    scale: z.number().finite().default(1),
+    offset: z.number().finite().default(0),
+    alert_min: z.number().finite().nullable().default(null),
+    alert_max: z.number().finite().nullable().default(null),
+  })
+  .superRefine((r, ctx) => {
+    if ((r.target_type === null) !== (r.target_id === null))
+      ctx.addIssue({ code: "custom", path: ["target_id"], message: "Give both the place's type and id, or neither" });
+    const info = EXT_METRIC_INFO[r.metric];
+    if (r.target_type !== null && !(info.targets as readonly string[]).includes(r.target_type))
+      ctx.addIssue({ code: "custom", path: ["target_type"], message: EXT_MESSAGES.pairing(r.metric) });
+    if (!info.limits && (r.alert_min !== null || r.alert_max !== null))
+      ctx.addIssue({ code: "custom", path: ["alert_min"], message: EXT_MESSAGES.noLimits(r.metric) });
+    if (r.alert_min !== null && r.alert_max !== null && r.alert_min >= r.alert_max)
+      ctx.addIssue({ code: "custom", path: ["alert_max"], message: EXT_MESSAGES.limitOrder });
+  });
+export type ExtReadingInput = z.input<typeof ExtReadingInputSchema>;
+
+export const ExtDeviceInputSchema = z.object({
+  name: z.string().trim().min(1).max(80),
+  aliases: z.array(z.string().trim().min(1).max(80)).max(ALIAS_MAX).default([]),
+  topic: topicField,
+  enabled: z.boolean().default(true),
+  stale_after_s: z.number().int().min(EXT_STALE_RANGE_S[0]).max(EXT_STALE_RANGE_S[1]).default(EXT_STALE_DEFAULT_S),
+  on_words: words.default([...EXT_ON_WORDS]),
+  off_words: words.default([...EXT_OFF_WORDS]),
+  readings: z.array(ExtReadingInputSchema).max(20).default([]),
+});
+export type ExtDeviceInput = z.input<typeof ExtDeviceInputSchema>;
+
+/** A device's state as the list shows it: heard lately, quiet past its stale time, never heard, or turned off. */
+export type ExtDeviceStatus = "fresh" | "stale" | "never" | "off";
+
+/** Where a value came from: typed in by hand, or a device's reading (MQ). */
+export type EnvSource = "hand" | "device";
