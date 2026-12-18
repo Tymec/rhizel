@@ -6,10 +6,12 @@ import { join } from "node:path";
 import { eq } from "drizzle-orm";
 import sharp from "sharp";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { activity, alert, journalEntry } from "../src/db/schema.js";
+import { USER, withActor } from "../src/activity/context.js";
+import { addMaintenance } from "../src/care/logs.js";
+import { activity, alert, journalEntry, sample } from "../src/db/schema.js";
 import { syncBuiltinSpecies } from "../src/species/sync.js";
 import { makeTestApp, SPECIES_DATA_DIR, type TestApp } from "./helpers.js";
-import { nodeId, potMeta, seedMeta, unitMeta } from "./nodeHelpers.js";
+import { nodeId, potMeta, potNode, seedMeta, unitMeta } from "./nodeHelpers.js";
 
 /**
  * Every route that changes data must leave the activity entries listed here (MB design §5.3, §7).
@@ -344,6 +346,29 @@ const CASES: Record<string, Case> = {
     setup: async () => ({ id: await plantIn() }),
     url: (i) => `/api/plants/${i.id}`,
     body: () => ({ name: uniq("Renamed") }),
+    expect: ["plant.update"],
+  },
+  "POST /api/plants/:id/dry-level/accept": {
+    setup: async () => {
+      const p = await potNode(t, { potType: "soil_pot" });
+      for (let i = 1; i <= 5; i++) {
+        const water = new Date(Date.now() - i * 86_400_000);
+        await t.db.insert(sample).values({
+          time: new Date(water.getTime() - 1_800_000),
+          nodeId: p.nodeId,
+          entityId: "soil_moisture",
+          value: 45,
+        });
+        await withActor(USER, () =>
+          t.db.transaction((tx) =>
+            addMaintenance(tx, { scope_type: "system", scope_id: p.systemId, kind: "water", at: water.toISOString() }),
+          ),
+        );
+      }
+      return { id: p.plantId! };
+    },
+    url: (i) => `/api/plants/${i.id}/dry-level/accept`,
+    body: () => ({}),
     expect: ["plant.update"],
   },
   "POST /api/plants/:id/move": {
@@ -1134,6 +1159,8 @@ CASES["DELETE /api/species/:id/prices/:priceId"] = {
 
 /** Changes nothing the log is about (MB design §5.3). */
 const NOT_LOGGED = new Set([
+  // Hides a dry level suggestion until 5 more waterings: no level changes.
+  "POST /api/plants/:id/dry-level/dismiss",
   // The grower closed "What's new": UI state, not a change.
   "POST /api/about/seen",
   // The grower hid the welcome guide: UI state, not a change.

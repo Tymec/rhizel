@@ -1,0 +1,163 @@
+import { eq, sql } from "drizzle-orm";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { USER, withActor } from "../src/activity/context.js";
+import { addMaintenance } from "../src/care/logs.js";
+import { calibration, plant, sample, species } from "../src/db/schema.js";
+import { careApi } from "./careHelpers.js";
+import { makeTestApp, type TestApp } from "./helpers.js";
+import { potNode } from "./nodeHelpers.js";
+
+// MG design, Dry level: a plant's own level, learned suggestions from readings taken just before waterings.
+
+let t: TestApp;
+const h = careApi(() => t);
+
+beforeAll(async () => {
+  t = await makeTestApp({ nodes: true, species: true });
+});
+afterAll(async () => {
+  await t?.close();
+});
+
+type Pot = Awaited<ReturnType<typeof potNode>>;
+const ago = (min: number) => new Date(Math.floor((Date.now() - min * 60_000) / 1000) * 1000);
+
+/** A reading at `readMin` minutes ago, then a watering at `waterMin` minutes ago. */
+async function watered(p: Pot, value: number, waterMin: number, readMin = waterMin + 30, quality = "ok") {
+  await t.db.insert(sample).values({ time: ago(readMin), nodeId: p.nodeId, entityId: "soil_moisture", value, quality });
+  await withActor(USER, () =>
+    t.db.transaction((tx) =>
+      addMaintenance(tx, {
+        scope_type: "system",
+        scope_id: p.systemId,
+        kind: "water",
+        at: ago(waterMin).toISOString(),
+      }),
+    ),
+  );
+}
+/** Five waterings a day apart, the readings before them as given. */
+async function five(p: Pot, values: number[], base = 60) {
+  for (const [i, v] of values.entries()) await watered(p, v, base + (values.length - i) * 1440);
+}
+const view = async (p: Pot) => (await h.ok("GET", `/api/plants/${p.plantId}`)).dry_level;
+const suggestion = async (p: Pot) => (await view(p))?.suggestion ?? null;
+
+describe("dry level", () => {
+  it("is the species value, else 30", async () => {
+    const p = await potNode(t, { potType: "soil_pot" });
+    expect(await view(p)).toMatchObject({ pct: 30, source: "default", species_pct: null, suggestion: null });
+    await t.db.execute(sql`UPDATE species SET data = jsonb_set(data, '{profiles,default,dry_pct}', '45')
+      WHERE id = (SELECT species_id FROM plant WHERE id = ${p.plantId})`);
+    expect(await view(p)).toMatchObject({ pct: 45, source: "species", species_pct: 45 });
+    await t.db.execute(sql`UPDATE species SET data = data #- '{profiles,default,dry_pct}'`);
+  });
+
+  it("a second plant in the pot gets no dry_level, a plant outside a soil pot none either", async () => {
+    const p = await potNode(t, { potType: "soil_pot" });
+    const second = await h.plant({ type: "site", id: p.siteId });
+    expect((await h.ok("GET", `/api/plants/${p.plantId}`)).dry_level).not.toBeNull();
+    expect((await h.ok("GET", `/api/plants/${second.id}`)).dry_level).toBeNull();
+    const loose = await h.plant(null);
+    expect((await h.ok("GET", `/api/plants/${loose.id}`)).dry_level).toBeNull();
+    const dwc = await potNode(t, { potType: "kratky" });
+    expect((await h.ok("GET", `/api/plants/${dwc.plantId}`)).dry_level).toBeNull();
+  });
+});
+
+describe("suggestion", () => {
+  it("none before 5 waterings with readings", async () => {
+    const p = await potNode(t, { potType: "soil_pot" });
+    await five(p, [37, 38, 38, 39]);
+    expect(await suggestion(p)).toBeNull();
+  });
+
+  it("readings 37, 38, 38, 39, 40 with level 30 suggest 38", async () => {
+    const p = await potNode(t, { potType: "soil_pot" });
+    await five(p, [37, 38, 38, 39, 40]);
+    expect(await suggestion(p)).toEqual({ pct: 38, median_of: 5 });
+  });
+
+  it("a median 33 with level 30 suggests nothing", async () => {
+    const p = await potNode(t, { potType: "soil_pot" });
+    await five(p, [32, 33, 33, 33, 34]);
+    expect(await suggestion(p)).toBeNull();
+  });
+
+  it("a reading 5 min before a watering doesn't count", async () => {
+    const p = await potNode(t, { potType: "soil_pot" });
+    await watered(p, 40, 6 * 1440, 6 * 1440 + 5);
+    await five(p, [37, 38, 38, 39]);
+    expect(await suggestion(p)).toBeNull();
+  });
+
+  it("an uncalibrated reading doesn't count", async () => {
+    const p = await potNode(t, { potType: "soil_pot" });
+    await watered(p, 40, 6 * 1440, 6 * 1440 + 30, "uncalibrated");
+    await five(p, [37, 38, 38, 39]);
+    expect(await suggestion(p)).toBeNull();
+  });
+
+  it("readings from before the latest calibration don't count", async () => {
+    const p = await potNode(t, { potType: "soil_pot" });
+    await five(p, [37, 38, 38, 39, 40]);
+    expect(await suggestion(p)).not.toBeNull();
+    // Recalibrated three days ago: only the newest two waterings' readings are after it.
+    await t.db
+      .insert(calibration)
+      .values({ nodeId: p.nodeId, entityId: "soil_moisture", time: ago(3 * 1440 + 100), points: [] });
+    expect(await suggestion(p)).toBeNull();
+  });
+
+  it("dismiss hides it until 5 more waterings", async () => {
+    const p = await potNode(t, { potType: "soil_pot" });
+    await five(p, [37, 38, 38, 39, 40]);
+    await h.ok("POST", `/api/plants/${p.plantId}/dry-level/dismiss`, {});
+    expect(await suggestion(p)).toBeNull();
+    const again = await h.api("POST", `/api/plants/${p.plantId}/dry-level/dismiss`, {});
+    expect(again.statusCode).toBe(404);
+    // Pretend the dismissal was an hour ago, then water five more times since.
+    await t.db
+      .update(plant)
+      .set({ drySuggestAfter: ago(120) })
+      .where(eq(plant.id, p.plantId!));
+    for (const [i, min] of [100, 85, 70, 55, 40].entries()) {
+      await watered(p, 41 + i, min, min + 12);
+      if (i < 4) expect(await suggestion(p)).toBeNull();
+    }
+    expect(await suggestion(p)).toMatchObject({ median_of: 5 });
+  });
+
+  it("accept sets the plant's stage override to 38 and the effective level becomes 38", async () => {
+    const p = await potNode(t, { potType: "soil_pot" });
+    await five(p, [37, 38, 38, 39, 40]);
+    const before = await h.ok("GET", `/api/plants/${p.plantId}`);
+    const out = await h.ok("POST", `/api/plants/${p.plantId}/dry-level/accept`, {});
+    expect(out.care_overrides[before.stage.stage]).toMatchObject({ dry_pct: 38 });
+    expect(out.dry_level).toMatchObject({ pct: 38, source: "plant", suggestion: null });
+    const [row] = await t.db.select().from(plant).where(eq(plant.id, p.plantId!));
+    expect(row?.drySuggestAfter).not.toBeNull();
+    const none = await h.api("POST", `/api/plants/${p.plantId}/dry-level/accept`, {});
+    expect(none.statusCode).toBe(404);
+  });
+
+  it("with suggest_dry_levels off there is none and levels set stay", async () => {
+    const p = await potNode(t, { potType: "soil_pot" });
+    await t.db
+      .update(plant)
+      .set({ careOverrides: { default: { dry_pct: 40 } } })
+      .where(eq(plant.id, p.plantId!));
+    await five(p, [55, 56, 56, 57, 58]);
+    expect(await suggestion(p)).not.toBeNull();
+    await h.ok("PATCH", "/api/settings", { suggest_dry_levels: false });
+    try {
+      expect(await view(p)).toMatchObject({ pct: 40, source: "plant", suggestion: null });
+      expect((await h.api("POST", `/api/plants/${p.plantId}/dry-level/accept`, {})).statusCode).toBe(404);
+    } finally {
+      await h.ok("PATCH", "/api/settings", { suggest_dry_levels: true });
+    }
+    expect((await h.ok("GET", "/api/settings")).suggest_dry_levels).toBe(true);
+  });
+});
+
+void species;

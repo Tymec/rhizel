@@ -1,5 +1,6 @@
 import {
   type CareModifierKind,
+  type DryLevelView,
   type EndStatus,
   type MoveResult,
   type NewHome,
@@ -47,6 +48,7 @@ import { assertPlaceable } from "../places/occupancy.js";
 import { findOrCreateRoom } from "../places/rooms.js";
 import { insertSystem } from "../places/service.js";
 import { markGot } from "../wishes/got.js";
+import { dryLevelView, drySuggestion } from "./dryLevel.js";
 import { resolveEndedIssues } from "./logs.js";
 import { isActive, mediumOf, recoveriesOf, recoveryView, startRecovery } from "./recovery.js";
 
@@ -205,6 +207,10 @@ export async function toPlantViews(tx: Executor, rows: PlantRow[]): Promise<Plan
     .groupBy(maintenance.scopeId);
   const repotAt = new Map(repots.map((r) => [r.scopeId, r.time]));
 
+  const dry = new Map<string, DryLevelView | null>();
+  for (const r of rows)
+    if (r.status === "alive" && placeById.get(r.id)?.type === "site") dry.set(r.id, await dryLevelView(tx, r.id));
+
   return rows.map((r) => {
     const sp = speciesById.get(r.speciesId);
     const st = stageById.get(r.id)!;
@@ -236,6 +242,7 @@ export async function toPlantViews(tx: Executor, rows: PlantRow[]): Promise<Plan
         repotAt.get(r.id),
         place ? repotAt.get(place.type === "site" ? place.system_id : place.vessel_id) : undefined,
       ),
+      dry_level: dry.get(r.id) ?? null,
     };
   });
 }
@@ -636,4 +643,20 @@ export async function endPlant(
     });
     return { plant: await getPlantView(tx, id), emptied_vessel: emptied };
   });
+}
+
+/** Accepting writes the stage's `dry_pct` through the plant update; either answer starts the count again. */
+export async function answerDrySuggestion(db: Db, plantId: string, answer: "accept" | "dismiss"): Promise<PlantView> {
+  const now = clockNow();
+  const s = await drySuggestion(db, plantId, now);
+  if (!s) throw new NotFoundError("There is no dry level suggestion for this plant");
+  if (answer === "accept") {
+    const view = await getPlantView(db, plantId);
+    const stage = view.stage.stage;
+    await patchPlant(db, plantId, {
+      care_overrides: { ...view.care_overrides, [stage]: { ...view.care_overrides[stage], dry_pct: s.pct } },
+    });
+  }
+  await db.update(plant).set({ drySuggestAfter: now }).where(eq(plant.id, plantId));
+  return getPlantView(db, plantId);
 }
