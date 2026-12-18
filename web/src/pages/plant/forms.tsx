@@ -1,4 +1,5 @@
 import {
+  DRY_DEFAULT_PCT,
   END_STATUSES,
   type EndStatus,
   effectiveProfile,
@@ -108,16 +109,18 @@ export function TargetsForm({
           </div>
           <MiniStepper
             label={strings.plant.dry.label}
-            value={dry ?? p.dry_level.pct}
+            value={dry ?? p.dry_level.species_pct ?? DRY_DEFAULT_PCT}
             min={0}
             max={100}
             step={5}
             format={(v) => `${v} %`}
             onChange={setDry}
           />
-          {p.dry_level.species_pct !== null && (
-            <span className="muted small">{strings.plant.dry.speciesHint(p.dry_level.species_pct)}</span>
-          )}
+          <span className="muted small">
+            {p.dry_level.species_pct !== null
+              ? strings.plant.dry.speciesHint(p.dry_level.species_pct)
+              : strings.plant.dry.defaultHint(DRY_DEFAULT_PCT)}
+          </span>
         </div>
       )}
       {(soil ? [] : READING_METRICS).map((m) => (

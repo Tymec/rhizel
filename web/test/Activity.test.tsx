@@ -106,6 +106,28 @@ describe("Activity", () => {
     expect(within(sheet).getByText(strings.activity.press.closed("Water"))).toBeInTheDocument();
   });
 
+  it("a press that logged two kinds and closed one task names the closed one", async () => {
+    const user = userEvent.setup();
+    const press = entry({
+      action: "node.button",
+      actor: { type: "automation", id: null, label: "Monstera pot node" },
+      target: { type: "system", id: SYS_ID, label: "Monstera pot" },
+      data: {
+        result: "logged",
+        kinds: ["fertilize", "water"],
+        closed_kinds: ["water"],
+        task_ids: ["t1"],
+        node_id: "n1",
+      },
+    });
+    mockApi(routes([press]));
+    show();
+    await user.click(await screen.findByRole("button", { name: /Fed and watered with the button/ }));
+    const sheet = await screen.findByRole("dialog");
+    expect(within(sheet).getByText(strings.activity.press.closed("Water"))).toBeInTheDocument();
+    expect(within(sheet).queryByText(strings.activity.press.closedMany)).toBeNull();
+  });
+
   it("an ignored press shows its reason", async () => {
     const press = entry({
       action: "node.button",
@@ -293,7 +315,25 @@ describe("history of a pot's care", () => {
       />,
       { path: "/", url: "/" },
     );
-    expect(screen.getByText("Water · Fig pot · button on Fig pot node")).toBeInTheDocument();
+    expect(screen.getByText("Water · Fig pot · with Fig pot node's button")).toBeInTheDocument();
+  });
+
+  it("a button log from a node with no name says the pot node", () => {
+    mockApi({});
+    renderAt(
+      <TimelineList
+        events={[
+          {
+            id: "maintenance:3",
+            time: "2026-11-24T09:02:00Z",
+            kind: "maintenance",
+            data: { kind: "water", via: "button", via_button: null, scope_name: "Fig pot" },
+          },
+        ]}
+      />,
+      { path: "/", url: "/" },
+    );
+    expect(screen.getByText("Water · Fig pot · with the pot node's button")).toBeInTheDocument();
   });
 });
 

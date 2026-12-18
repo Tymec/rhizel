@@ -41,11 +41,12 @@ function facts(e: ActivityEntry, tz?: string): string[] {
 function pressFacts(d: Record<string, unknown>): string[] {
   const kinds = Array.isArray(d.kinds) ? (d.kinds as CareKind[]) : [];
   const skipped = Array.isArray(d.skipped) ? (d.skipped as CareKind[]) : [];
-  const closed = Array.isArray(d.task_ids) && d.task_ids.length > 0;
-  return [
-    ...(closed ? [kinds.length === 1 ? T.press.closed(kindLabel(kinds[0]!)) : T.press.closedMany] : []),
-    ...skipped.map((k) => T.press.skipped(kindLabel(k))),
-  ];
+  const taskCount = Array.isArray(d.task_ids) ? d.task_ids.length : 0;
+  // One closed task names its kind (the entry's closed_kinds; an older entry only has the kinds it logged).
+  const closedKinds = Array.isArray(d.closed_kinds) ? (d.closed_kinds as CareKind[]) : kinds;
+  const closed =
+    taskCount === 1 && closedKinds.length === 1 ? T.press.closed(kindLabel(closedKinds[0]!)) : T.press.closedMany;
+  return [...(taskCount > 0 ? [closed] : []), ...skipped.map((k) => T.press.skipped(kindLabel(k)))];
 }
 
 type Kept = { kind: CareKind; text?: string | null };
@@ -70,7 +71,7 @@ export function ActivityEntryView({ entry, onPick }: { entry: ActivityEntry; onP
   const tz = useSettings().data?.timezone;
   const others = (group.data ?? []).filter((x) => x.id !== entry.id);
   const why = reasonText(entry.reason);
-  const lines = [...changeLines(entry.data as Record<string, unknown>), ...facts(entry, tz)];
+  const lines = [...changeLines(entry.data as Record<string, unknown>, entry.action), ...facts(entry, tz)];
   const path = targetPath(entry.target, entry.place_id);
   return (
     <div className="activity-entry">

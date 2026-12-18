@@ -79,7 +79,8 @@ export async function careEvents(
       scope_id: m.scopeId,
       ...(nameOf(m.scopeType, m.scopeId) && { scope_name: nameOf(m.scopeType, m.scopeId) }),
       ...(m.data.via === "button" && {
-        via_button: nodeNames.get(String(m.data.node_id)) ?? String(m.data.node_id ?? ""),
+        // The node's name, never its raw id: null when it has none (or is gone).
+        via_button: nodeNames.get(String(m.data.node_id)) ?? null,
       }),
       uses: uses.get(m.id) ?? [],
       cost_minor: costs?.get(m.id) ?? null,

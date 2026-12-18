@@ -16,11 +16,12 @@ import { useVessel } from "../../api/propagationQueries";
 import { type SpeciesView, useLocations, usePlants, useSpeciesIcons, useSystem } from "../../api/queries";
 import { useSingleFlight } from "../../api/singleFlight";
 import { AreaKindIcon } from "../../components/areas/AreaKindIcon";
-import { CARE_ICON, careSub, kindLabel, tileStatus, useToday } from "../../components/care/careWords";
+import { CARE_ICON, careLabel, careSub, kindLabel, tileStatus, useToday } from "../../components/care/careWords";
 import { ReadingsCard } from "../../components/care/ReadingsCard";
 import { Icon } from "../../components/icons";
 import { Card, Row } from "../../components/kit";
 import { LidMap, occupantsBySite } from "../../components/LidMap";
+import { errorText } from "../../components/SaveForm";
 import { Tile } from "../../components/Tile";
 import { TIMELINE_FILTERS, type TimelineFilter, TimelineList } from "../../components/Timeline";
 import { useToast } from "../../components/Toast";
@@ -185,6 +186,7 @@ export function PlantMoreCare({
       scope: g.scope,
       kind: k.kind,
       text: k.text,
+      label: careLabel(k),
       sub: careSub(k, today),
       status: tileStatus(k),
       reminded: k.state !== "none" || !!k.paused,
@@ -200,6 +202,7 @@ export function PlantMoreCare({
         scope: g.scope,
         kind,
         text: null as string | null,
+        label: kindLabel(kind, null),
         sub: "",
         status: "none" as const,
       })),
@@ -219,7 +222,7 @@ export function PlantMoreCare({
             <Tile
               key={t.key}
               icon={CARE_ICON[t.kind]}
-              label={kindLabel(t.kind, t.text)}
+              label={t.label}
               sub={t.sub || undefined}
               status={t.status}
               onClick={() => onPick({ scope: t.scope, place: t.scope.name, kind: t.kind, text: t.text })}
@@ -326,7 +329,7 @@ export function CareTargets({
           <div className="target-row">
             <span>{strings.plant.dry.label}</span>
             <span className="muted tabular">
-              {strings.plant.dry.dryAt(dry.pct)} · {strings.plant.dry.sources[dry.source] ?? dry.source}
+              {strings.plant.dry.value(dry.pct)} · {strings.plant.dry.sources[dry.source] ?? dry.source}
             </span>
           </div>
         )}
@@ -341,6 +344,7 @@ export function CareTargets({
  */
 export function DrySuggestion({ p }: { p: PlantView }) {
   const answer = useSingleFlight(useAnswerDryLevel(p.id));
+  const toast = useToast();
   const settings = useSettings();
   const dry = p.dry_level;
   const D = strings.plant.dry;
@@ -348,7 +352,7 @@ export function DrySuggestion({ p }: { p: PlantView }) {
     return null;
   const { pct, median_of } = dry.suggestion;
   return (
-    <div className="alert-card">
+    <div className="alert-card is-suggest">
       <div className="alert-body">
         <b>{pct > dry.pct ? D.sooner(p.name) : D.later(p.name)}</b>
         <span className="muted small">{D.body(median_of, pct, dry.pct)}</span>
@@ -358,7 +362,12 @@ export function DrySuggestion({ p }: { p: PlantView }) {
           type="button"
           className="button-main"
           disabled={answer.isPending}
-          onClick={() => answer.mutate("accept")}
+          onClick={() =>
+            answer.mutate("accept", {
+              onSuccess: () => toast.show(D.accepted(pct)),
+              onError: (e) => toast.show(errorText(e)),
+            })
+          }
         >
           {D.accept(pct)}
         </button>
@@ -366,7 +375,7 @@ export function DrySuggestion({ p }: { p: PlantView }) {
           type="button"
           className="button-soft"
           disabled={answer.isPending}
-          onClick={() => answer.mutate("dismiss")}
+          onClick={() => answer.mutate("dismiss", { onError: (e) => toast.show(errorText(e)) })}
         >
           {D.notNow}
         </button>

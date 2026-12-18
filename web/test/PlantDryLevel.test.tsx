@@ -1,11 +1,11 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { toDraft, toSpecies } from "../src/components/species/speciesDraft";
+import { dryPctValid, toDraft, toSpecies } from "../src/components/species/speciesDraft";
 import { Plant } from "../src/pages/Plant";
 import { strings } from "../src/strings";
 import { plant, SYS_ID, species, system } from "./fixtures";
-import { mockApi, renderAt } from "./render";
+import { httpError, mockApi, renderAt } from "./render";
 
 const D = strings.plant.dry;
 const pid = plant().id;
@@ -17,8 +17,10 @@ const level = (over: Record<string, unknown> = {}) => ({
   ...over,
 });
 
-function api(opts: { dry?: unknown; soil?: boolean; suggest?: boolean; overrides?: Record<string, unknown> } = {}) {
-  const { dry = level(), soil = true, suggest = true, overrides = {} } = opts;
+function api(
+  opts: { dry?: unknown; soil?: boolean; suggest?: boolean; overrides?: Record<string, unknown>; fail?: boolean } = {},
+) {
+  const { dry = level(), soil = true, suggest = true, overrides = {}, fail = false } = opts;
   const p = plant({ dry_level: dry, care_overrides: overrides });
   return mockApi({
     [`GET /api/plants/${pid}`]: p,
@@ -36,7 +38,7 @@ function api(opts: { dry?: unknown; soil?: boolean; suggest?: boolean; overrides
     [`GET /api/plants/${pid}/timeline`]: [],
     [`GET /api/plants/${pid}/harvests`]: { harvests: [], stats: { harvests: 0 } },
     [`GET /api/plants/${pid}/health-issues`]: [],
-    [`POST /api/plants/${pid}/dry-level/accept`]: p,
+    [`POST /api/plants/${pid}/dry-level/accept`]: fail ? httpError(422, "Not possible now", "no_suggestion") : p,
     [`POST /api/plants/${pid}/dry-level/dismiss`]: p,
     [`PATCH /api/plants/${pid}`]: p,
   });
@@ -85,6 +87,21 @@ describe("a plant's dry level", () => {
     );
   });
 
+  it("says so when the level is set", async () => {
+    api();
+    open();
+    await userEvent.click(await screen.findByRole("button", { name: D.accept(38) }));
+    expect(await screen.findByText(D.accepted(38))).toBeInTheDocument();
+  });
+
+  it("shows the error in a toast when accepting fails", async () => {
+    api({ fail: true });
+    open();
+    await userEvent.click(await screen.findByRole("button", { name: D.accept(38) }));
+    expect(await screen.findByText(strings.errors.internal)).toBeInTheDocument();
+    expect(screen.queryByText(D.accepted(38))).toBeNull();
+  });
+
   it("dismisses it with Not now", async () => {
     const calls = api();
     open();
@@ -99,7 +116,8 @@ describe("a plant's dry level", () => {
     open();
     const f = await fold();
     const row = (await within(f).findByText(D.label)).closest(".target-row")!;
-    expect(row).toHaveTextContent(`${D.dryAt(35)} · ${D.sources.species}`);
+    expect(row).toHaveTextContent(`${D.label}35 % · ${D.sources.species}`);
+    expect(row).not.toHaveTextContent(`${D.label}${D.dryAt(35)}`);
     expect(within(f).queryByText(strings.species.metrics.ph!)).toBeNull();
   });
 
@@ -126,6 +144,20 @@ describe("a plant's dry level", () => {
     );
   });
 
+  it("Reset falls back to the default of 30 % when the species has none", async () => {
+    api({
+      dry: level({ species_pct: null, source: "plant", pct: 50, suggestion: null }),
+      overrides: { fruiting: { dry_pct: 50 } },
+    });
+    const user = userEvent.setup();
+    open();
+    await user.click(await within(await fold()).findByRole("button", { name: strings.plant.editOverrides }));
+    const group = await screen.findByRole("group", { name: D.label });
+    await user.click(await screen.findByRole("button", { name: D.reset }));
+    expect(group).toHaveTextContent("30 %");
+    expect(screen.getByText(D.defaultHint(30))).toBeInTheDocument();
+  });
+
   it("Reset clears the stage's level", async () => {
     const calls = api({
       dry: level({ species_pct: 35, source: "plant", pct: 50, suggestion: null }),
@@ -134,7 +166,13 @@ describe("a plant's dry level", () => {
     const user = userEvent.setup();
     open();
     await user.click(await within(await fold()).findByRole("button", { name: strings.plant.editOverrides }));
+    const group = await screen.findByRole("group", { name: D.label });
+    expect(group).toHaveTextContent("50 %");
     await user.click(await screen.findByRole("button", { name: D.reset }));
+    // Reset shows the level the stage falls back to, not the old one.
+    expect(group).toHaveTextContent("35 %");
+    expect(group).not.toHaveTextContent("50 %");
+    expect(screen.getByText(D.speciesHint(35))).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: strings.plant.overridesSave }));
     await waitFor(() => {
       const body = calls.find((c) => c.method === "PATCH" && c.path === `/api/plants/${pid}`)?.body as {
@@ -151,5 +189,14 @@ describe("a species' dry level", () => {
     const d = toDraft(sp as never);
     expect(d.profiles.default!.dry_pct).toBe("35");
     expect(toSpecies(d, sp.id).data!.profiles.default!.dry_pct).toBe(35);
+  });
+
+  it("takes only an empty value or a whole number from 0 to 100", () => {
+    for (const ok of ["", " ", "0", "35", "100"]) expect(dryPctValid(ok)).toBe(true);
+    for (const bad of ["101", "-1", "30.5", "abc"]) expect(dryPctValid(bad)).toBe(false);
+    const sp = { ...species[1]!, profiles: { default: { dry_pct: 35 } } };
+    const d = toDraft(sp as never);
+    d.profiles.default!.dry_pct = "130";
+    expect(toSpecies(d, sp.id).success).toBe(false);
   });
 });

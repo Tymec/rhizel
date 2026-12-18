@@ -43,6 +43,13 @@ const emptyProfile = (): ProfileDraft => ({
   notes: "",
 });
 
+/** A dry level is empty (left to the default) or a whole number of percent, 0 to 100. */
+export function dryPctValid(s: string): boolean {
+  if (!s.trim()) return true;
+  const n = num(s);
+  return n !== undefined && Number.isInteger(n) && n >= 0 && n <= 100;
+}
+
 function profileDraft(p: Profile | undefined): ProfileDraft {
   const d = emptyProfile();
   if (!p) return d;

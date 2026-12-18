@@ -251,6 +251,18 @@ describe("button press", () => {
     expect((await readingTasks(p.systemId))[0]).toMatchObject({ state: "done", closedBy: "grower" });
   });
 
+  it("Activity names the kinds a press closed, not only the kinds it logged", async () => {
+    const p = await pot("soil_pot", "fed");
+    const at = ago(0);
+    await dry(p.nodeId, new Date(at.getTime() - 1000));
+    expect(await press(p.nodeId, at)).toBe("logged");
+    const [a] = await buttonActivity(p.systemId);
+    const d = a!.data as { kinds: string[]; closed_kinds: string[]; task_ids: string[] };
+    expect(d.kinds).toHaveLength(2);
+    expect(d.task_ids).toHaveLength(1);
+    expect(d.closed_kinds).toEqual(["water"]);
+  });
+
   it("Activity shows the node as the actor", async () => {
     const p = await pot("soil_pot");
     await t.db.update(node).set({ name: "Basil pot node" }).where(eq(node.id, p.nodeId));
@@ -317,6 +329,15 @@ describe("button press", () => {
     expect(logs).toHaveLength(1);
     const [tk] = await readingTasks(p.systemId);
     expect(tk).toMatchObject({ state: "done", maintenanceId: logs[0]!.id });
+  });
+
+  it("a button log from an unnamed node says null, never the raw id", async () => {
+    const p = await pot("soil_pot");
+    await t.db.update(node).set({ name: null }).where(eq(node.id, p.nodeId));
+    expect(await press(p.nodeId, ago(1))).toBe("logged");
+    const events = await careEvents(t.db, [{ type: "system", id: p.systemId }]);
+    const data = events.find((e) => e.kind === "maintenance")?.data;
+    expect(data).toMatchObject({ via: "button", via_button: null });
   });
 
   it("the pot's history names the node a button log came from", async () => {

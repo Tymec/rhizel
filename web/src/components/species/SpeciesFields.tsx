@@ -2,7 +2,7 @@ import { LIGHT_LEVELS, PLANT_ICONS, type PlantIconName } from "@rhizel/shared";
 import { strings } from "../../strings";
 import { NumberField, SelectField, TextArea } from "../fields";
 import { PlantGlyph } from "../icons";
-import { type ProfileDraft, RANGE_METRICS, type RangeMetric } from "./speciesDraft";
+import { dryPctValid, type ProfileDraft, RANGE_METRICS, type RangeMetric } from "./speciesDraft";
 
 /** `plain` leaves the card frame out: a label and the icons, for a form that already sits in a fold. */
 export function IconPicker({
@@ -61,6 +61,7 @@ export function ProfileFields({
   hide?: readonly RangeMetric[];
   extras?: boolean;
 }) {
+  const dryOk = dryPctValid(draft.dry_pct);
   return (
     <details className="fieldset">
       <summary>{title}</summary>
@@ -97,6 +98,8 @@ export function ProfileFields({
           </SelectField>
           <NumberField
             label={strings.species.dryAt}
+            hint={dryOk ? strings.species.dryAtHint : strings.species.dryAtInvalid}
+            invalid={!dryOk}
             value={draft.dry_pct}
             onChange={(v) => set({ ...draft, dry_pct: v })}
           />

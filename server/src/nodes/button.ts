@@ -93,6 +93,7 @@ export async function handleButtonPress(
       const skipped = covered.map((c) => c.kind);
       const logKinds = kinds.filter((k) => !skipped.includes(k));
       const taskIds: string[] = [];
+      const closedKinds: string[] = [];
       for (const kind of logKinds) {
         const m = await addMaintenance(
           tx,
@@ -126,6 +127,7 @@ export async function handleButtonPress(
             ),
           )
           .returning({ id: task.id });
+        if (done.length > 0) closedKinds.push(kind);
         for (const d of done) {
           taskIds.push(d.id);
           closedIds.push({ id: d.id, systemId });
@@ -139,6 +141,7 @@ export async function handleButtonPress(
           kinds: logKinds,
           ...(skipped.length > 0 && { skipped }),
           task_ids: taskIds,
+          closed_kinds: closedKinds,
           at: pressAt.toISOString(),
           node_id: nodeId,
         },

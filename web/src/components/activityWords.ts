@@ -188,16 +188,16 @@ const WHAT: Record<ActivityAction, (d: D) => string> = {
   "node.identify": () => "Blinked node light",
   "node.test_light": () => "Tested node status light",
   "node.button": (d) => {
-    if (d.result !== "ignored") return d.kinds ? T.press.logged(press(d)) : "Pressed the node's button";
+    if (d.result !== "ignored") return d.kinds ? T.press.logged(press(d)) : T.press.pressed;
     return T.press.ignored(
       d.reason === "newer_log" ? T.press.newer : T.press.already(press(d), Math.round(num(d.minutes_ago) || 0)),
     );
   },
-  "node_template.create": () => "Added node template",
-  "node_template.update": () => "Changed node template",
+  "node_template.create": () => T.templateAdded,
+  "node_template.update": () => T.templateChanged,
   "node_template.delete": (d) => T.templateDeleted(num(d.nodes) || 0),
   "node.apply_template": (d) => T.templateApplied(String((d.template as { name?: string } | undefined)?.name ?? "")),
-  "node.pot": () => "Changed pot node settings",
+  "node.pot": () => T.potChanged,
   "plant.dry_level": (d) => (d.answer === "accept" ? T.dryLevelSet(num(d.pct)) : T.dryLevelKept(num(d.pct))),
   "safety.ack": () => SA.ack,
   "safety.silence": (d) => SA.silence(num(d.minutes) || 15),
@@ -253,13 +253,18 @@ function potValue(field: string, v: unknown): string | null {
   return null;
 }
 
-/** data.changes as lines: "Name: Before → After". */
-export function changeLines(d: D): string[] {
+/** Entries whose changes are a pot node's settings or a node template's: their field names and values are in words. */
+const isPotEntry = (action?: string) =>
+  action === "node.pot" || action === "node.apply_template" || !!action?.startsWith("node_template.");
+
+/** data.changes as lines: "Name: Before → After". `action` picks the pot node wording for its own entries. */
+export function changeLines(d: D, action?: string): string[] {
   const c = d.changes as Record<string, [unknown, unknown]> | undefined;
   if (!c) return [];
+  const pot = isPotEntry(action);
   return Object.entries(c).map(([field, [a, b]]) => {
-    const name = T.fields[field] ?? field;
-    const fmt = field === "stage" ? stage : (v: unknown) => potValue(field, v) ?? show(v);
+    const name = (pot ? T.potFields[field] : undefined) ?? T.fields[field] ?? field;
+    const fmt = field === "stage" ? stage : (v: unknown) => (pot ? potValue(field, v) : null) ?? show(v);
     return `${name}: ${fmt(a)} → ${fmt(b)}`;
   });
 }

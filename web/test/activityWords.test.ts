@@ -92,6 +92,17 @@ describe("extras in Activity", () => {
   });
 });
 
+describe("generic field names stay generic", () => {
+  it("a settings change on a button or icon field is not a pot setting", () => {
+    const changes = { button: ["a", "b"], icon: ["x", "y"], trigger: ["p", "q"] };
+    expect(changeLines({ changes }, "settings.update")).toEqual(["button: a → b", "icon: x → y", "trigger: p → q"]);
+    expect(changeLines({ changes: { button: ["nothing", "watered"] } }, "node.pot")).toEqual([
+      "Button: Nothing → Water or top up",
+    ]);
+    expect(changeLines({ changes: { icon: ["x", "y"] } }, "node_template.update")).toEqual(["Icon: x → y"]);
+  });
+});
+
 describe("the node's button in Activity", () => {
   it("a logged press says what it logged, in the past tense", () => {
     expect(what("node.button", { result: "logged", kinds: ["water"] })).toBe("Watered with the button");
@@ -111,7 +122,7 @@ describe("the node's button in Activity", () => {
       "Button ignored: already topped up just now",
     );
     expect(what("node.button", { result: "ignored", reason: "newer_log", minutes_ago: 0, kinds: ["water"] })).toBe(
-      "Button ignored: a newer log exists",
+      "Button ignored: logged later in the app",
     );
   });
 });
@@ -129,17 +140,20 @@ describe("node templates and pot settings in Activity", () => {
   });
 
   it("a settings change shows its before and after in words, never as JSON", () => {
-    const lines = changeLines({
-      changes: {
-        trigger: [{ mode: "off" }, { mode: "after_days", days: 3 }],
-        button: ["nothing", "watered"],
-        ports: [
-          { a: "moisture", b: "none" },
-          { a: "float", b: "water_temp" },
-        ],
-        report_s: [10800, 3600],
+    const lines = changeLines(
+      {
+        changes: {
+          trigger: [{ mode: "off" }, { mode: "after_days", days: 3 }],
+          button: ["nothing", "watered"],
+          ports: [
+            { a: "moisture", b: "none" },
+            { a: "float", b: "water_temp" },
+          ],
+          report_s: [10800, 3600],
+        },
       },
-    });
+      "node.pot",
+    );
     expect(lines).toEqual([
       "When it's due: Off → After 3 d",
       "Button: Nothing → Water or top up",
@@ -150,6 +164,6 @@ describe("node templates and pot settings in Activity", () => {
 
   it("the dry level answer reads in words", () => {
     expect(what("plant.dry_level", { answer: "accept", pct: 35 })).toBe("Dry level set to 35 %");
-    expect(what("plant.dry_level", { answer: "dismiss", pct: 35 })).toBe("Kept the dry level, not 35 %");
+    expect(what("plant.dry_level", { answer: "dismiss", pct: 35 })).toBe("Turned down a dry level of 35 %");
   });
 });
