@@ -1,15 +1,16 @@
 import { addDays, todayIn } from "@rhizel/shared";
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { SENSOR_CHECK, withActor } from "../src/activity/context.js";
 import { potHooks } from "../src/care/potTasks.js";
-import { binding, careRule, maintenance, placement, plant, task } from "../src/db/schema.js";
+import { binding, careRule, maintenance, node, placement, plant, task } from "../src/db/schema.js";
 import { EventBus } from "../src/events/bus.js";
 import { leadPlant } from "../src/plants/dryLevel.js";
-import { RulesEngine } from "../src/rules/engine.js";
+import { type PotHook, RulesEngine } from "../src/rules/engine.js";
 import { timezoneFor } from "../src/settings/service.js";
 import { careApi } from "./careHelpers.js";
 import { makeTestApp, type TestApp } from "./helpers.js";
-import { nodeId, potNode, seedMeta, unitMeta } from "./nodeHelpers.js";
+import { nodeId, potMeta, potNode, seedMeta, unitMeta } from "./nodeHelpers.js";
 
 // MG design, Behaviour: a pot node's readings make Water / Top up due and close them on recovery.
 
@@ -241,6 +242,44 @@ describe("guards", () => {
     await send(p.nodeId, "soil_moisture", 60, 60);
     await send(p.nodeId, "soil_moisture", 10, 0);
     expect(await openOn(p.systemId)).toHaveLength(0);
+  });
+
+  it("a second node on the pot: its reading older than the first node's newest still counts", async () => {
+    const hooks = potHooks(t.db, t.app.config);
+    const onPot: PotHook = (i) => withActor(SENSOR_CHECK, () => hooks.onPot(i));
+    const p = await potNode(t, { potType: "soil_pot" });
+    await onPot({ nodeId: p.nodeId, systemId: p.systemId, role: "soil_moisture", value: 60, quality: "ok", at: at(60) });
+    // A new node takes the pot over; its first (buffered) reading is stamped before the old node's last one.
+    const b = nodeId("pot", 0xf48000);
+    await seedMeta(t, potMeta(b));
+    await h.ok("POST", `/api/nodes/${b}/adopt`, {
+      bindings: [{ entity_id: "soil_moisture", target_type: "system", target_id: p.systemId, role: "soil_moisture" }],
+    });
+    await t.db.update(node).set({ potTrigger: { mode: "now" } }).where(eq(node.id, b));
+    await onPot({ nodeId: b, systemId: p.systemId, role: "soil_moisture", value: 10, quality: "ok", at: at(30) });
+    expect(await openOn(p.systemId)).toHaveLength(1);
+  });
+
+  it("a reading whose work failed doesn't move the newest time: an older one after it still counts", async () => {
+    let fail = true;
+    const flaky = new Proxy(t.db, {
+      get(target, prop, recv) {
+        if (fail && prop === "execute")
+          return () => {
+            throw new Error("database went away");
+          };
+        return Reflect.get(target, prop, recv);
+      },
+    });
+    const hooks = potHooks(flaky, t.app.config);
+    const onPot: PotHook = (i) => withActor(SENSOR_CHECK, () => hooks.onPot(i));
+    const p = await potNode(t, { potType: "soil_pot" });
+    await expect(
+      onPot({ nodeId: p.nodeId, systemId: p.systemId, role: "soil_moisture", value: 60, quality: "ok", at: at(60) }),
+    ).rejects.toThrow("database went away");
+    fail = false;
+    await onPot({ nodeId: p.nodeId, systemId: p.systemId, role: "soil_moisture", value: 10, quality: "ok", at: at(30) });
+    expect(await openOn(p.systemId)).toHaveLength(1);
   });
 
   it("a unit node's level_low binding still never goes through the pot hook", async () => {

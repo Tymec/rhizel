@@ -18,15 +18,22 @@ import { topUpLitres } from "./tasks.js";
  * closes care tasks.
  */
 export function potHooks(db: Db, config: Config, emit?: Emit): { onPot: PotHook } {
-  /** Newest reading time per system and role: a battery node's late, older sample never reopens a task. */
+  /**
+   * Newest reading time per node, system and role: a battery node's late, older sample never reopens a task. Per
+   * node, so a node taking the pot over isn't judged by the old node's clock; moved only once a reading's work is
+   * done, so one that failed doesn't hide the next.
+   */
   const latest = new Map<string, number>();
 
-  const onPot: PotHook = async ({ nodeId, systemId, role, value, quality, at }) => {
-    const key = `${systemId}:${role}`;
+  const onPot: PotHook = async (input) => {
+    const key = `${input.nodeId}:${input.systemId}:${input.role}`;
     const prev = latest.get(key);
-    if (prev !== undefined && prev > at.getTime()) return;
-    latest.set(key, at.getTime());
+    if (prev !== undefined && prev > input.at.getTime()) return;
+    await handle(input);
+    latest.set(key, Math.max(latest.get(key) ?? 0, input.at.getTime()));
+  };
 
+  const handle: PotHook = async ({ nodeId, systemId, role, value, quality, at }) => {
     const ctx = await potContext(db, systemId, nodeId, role);
     if (!ctx) return;
     const soil = ctx.potType === "soil_pot";
