@@ -7,7 +7,7 @@ import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
 import { activity, extDevice, extMapping, extSample } from "../src/db/schema.js";
 import { type ExternalIngest, startExternalIngest } from "../src/external/ingest.js";
 import { careApi } from "./careHelpers.js";
-import { connectPublisher, EXT_TEST_PREFIX, ensureExtPublisher } from "./extHelpers.js";
+import { addMapping, connectPublisher, EXT_TEST_PREFIX, ensureExtPublisher } from "./extHelpers.js";
 import { makeTestApp, type TestApp } from "./helpers.js";
 import { makeKey, mcpClient } from "./mcpClient.js";
 
@@ -18,7 +18,8 @@ let c: Client;
 let ingest: ExternalIngest;
 let pub: MqttClient;
 let key: { id: string; token: string };
-const { ok, room } = careApi(() => t);
+const h = careApi(() => t);
+const { ok, room } = h;
 let roomId: string;
 let areaId: string;
 let heaterId: string;
@@ -48,7 +49,7 @@ const addDevice = (name: string, extra: object = {}) =>
   okCall("add_external_device", { name, topic: topic(name), ...extra }) as Promise<ExtDeviceView>;
 
 beforeAll(async () => {
-  t = await makeTestApp({ nodes: true });
+  t = await makeTestApp({ nodes: true, species: true });
   await ensureExtPublisher(inject("mqttUrl"), inject("mqttAdminPassword"));
   roomId = await room();
   areaId = (await ok("POST", "/api/areas", { location_id: roomId, name: "Windowsill" }, 201)).id;
@@ -289,6 +290,30 @@ describe("MCP external device tools", () => {
       (await call("get_series", { target_type: "area", target_id: areaId, metric: "watts", range: "24h" })).isError,
     ).toBe(true);
     expect((await call("get_series", { metric: "rh", range: "24h" })).isError).toBe(true);
+  });
+
+  it("get_plant names the device that reads a soil pot's moisture", async () => {
+    const pot = await h.pot(roomId, { name: "Device soil pot" });
+    const plant = await h.plant({ type: "site", id: pot.sites[0]!.id }, { name: "Device soil plant" });
+    const d = await addDevice("soil-reader", { name: "Soil reader" });
+    const mappingId = await addMapping(t.db, {
+      deviceId: d.id,
+      metric: "soil_moisture",
+      path: "soil",
+      target: { type: "system", id: pot.id },
+    });
+    await t.db.update(extMapping).set({ lastValue: 42, lastAt: new Date() }).where(eq(extMapping.id, mappingId));
+    const got = (await okCall("get_plant", { id: plant.id })).plant;
+    expect(got.soil_moisture).toMatchObject({
+      value: 42,
+      source: "device",
+      device_id: d.id,
+      device_name: "Soil reader",
+      node_id: null,
+      calibrated: null,
+      stale: false,
+    });
+    expect(got.dry_level).toMatchObject({ suggestion: null });
   });
 
   it("list_places shows an area's device light with source and stale", async () => {

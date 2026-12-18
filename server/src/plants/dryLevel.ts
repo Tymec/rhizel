@@ -16,6 +16,7 @@ import { clockNow } from "../clock.js";
 import type { Executor } from "../db/client.js";
 import { binding, placement, plant, plantStage, setting, site, species, system } from "../db/schema.js";
 import { deviceSoil } from "../env/soilHooks.js";
+import { watchedKinds } from "../nodes/watch.js";
 
 /**
  * The plant a pot's dry level and watering interval come from: the living one placed earliest, ties by id
@@ -167,19 +168,27 @@ export async function dryLevelView(
 }
 
 /**
- * `plant.soil_moisture`: the newest reading of the moisture probe bound to the soil pot the plant is in now (any
- * plant in it, not only the lead), since the probe came to this pot. Only readings that carry a moisture count:
- * ok or uncalibrated (calibrated is whether it was ok); a warming-up, stale or faulty one is passed over, so a
- * passing fault never reads as "Needs calibrating". Null when the plant isn't in a soil pot with a moisture probe.
+ * `plant.soil_moisture`: the soil pot the plant is in now (any plant in it, not only the lead), read by its bound
+ * moisture probe or by an external device (MQ). The probe's reading is its newest since it came to this pot that
+ * carries a moisture: ok or uncalibrated (calibrated is whether it was ok); a warming-up, stale or faulty one is passed
+ * over, so a passing fault never reads as "Needs calibrating". A device's is its newest value, marked stale past its
+ * stale time. The probe wins while it watches the pot or no fresh device reading is there, the same order care
+ * follows (env/soilHooks `deviceWatchView`). Null when neither reads the pot.
  */
-export async function soilMoistureView(db: Executor, plantId: string): Promise<SoilMoistureView | null> {
+export async function soilMoistureView(
+  db: Executor,
+  plantId: string,
+  now = clockNow(),
+): Promise<SoilMoistureView | null> {
   const rows = (await db.execute(sql`
-    SELECT b.node_id, b.entity_id, e.unit, x.value, x.quality, x.time
+    SELECT s.id AS system_id, b.node_id, b.entity_id, e.unit, x.value, x.quality, x.time
     FROM placement pl
     JOIN site st ON st.id = pl.site_id
     JOIN system s ON s.id = st.system_id AND s.type = 'soil_pot'
-    JOIN binding b ON b.target_type = 'system' AND b.target_id = s.id AND b.role = 'soil_moisture'
-      AND b.valid_to IS NULL
+    LEFT JOIN LATERAL (
+      SELECT b.node_id, b.entity_id, b.valid_from FROM binding b
+      WHERE b.target_type = 'system' AND b.target_id = s.id AND b.role = 'soil_moisture' AND b.valid_to IS NULL
+      ORDER BY b.valid_from DESC LIMIT 1) b ON true
     LEFT JOIN entity e ON e.node_id = b.node_id AND e.entity_id = b.entity_id
     LEFT JOIN LATERAL (
       SELECT x.value, x.quality, x.time FROM sample x
@@ -187,10 +196,10 @@ export async function soilMoistureView(db: Executor, plantId: string): Promise<S
         AND x.quality IN ('ok', 'uncalibrated')
       ORDER BY x.time DESC LIMIT 1) x ON true
     WHERE pl.plant_id = ${plantId} AND pl.valid_to IS NULL
-    ORDER BY b.valid_from DESC
     LIMIT 1`)) as unknown as {
-    node_id: string;
-    entity_id: string;
+    system_id: string;
+    node_id: string | null;
+    entity_id: string | null;
     unit: string | null;
     value: number | null;
     quality: string | null;
@@ -198,12 +207,32 @@ export async function soilMoistureView(db: Executor, plantId: string): Promise<S
   }[];
   const r = rows[0];
   if (!r) return null;
+  const device = (await deviceSoil(db, now, [r.system_id])).get(r.system_id);
+  const probeWatches = r.node_id !== null && (await watchedKinds(db, now)).get(r.system_id)?.has("water") === true;
+  if (r.node_id !== null && r.entity_id !== null && (probeWatches || !device?.fresh))
+    return {
+      value: r.value === null ? null : Number(r.value),
+      unit: r.unit ?? "%",
+      at: r.time ? new Date(r.time).toISOString() : null,
+      calibrated: r.quality === "ok",
+      source: "node",
+      node_id: r.node_id,
+      entity_id: r.entity_id,
+      device_id: null,
+      device_name: null,
+      stale: false,
+    };
+  if (!device) return null;
   return {
-    value: r.value === null ? null : Number(r.value),
-    unit: r.unit ?? "%",
-    at: r.time ? new Date(r.time).toISOString() : null,
-    calibrated: r.quality === "ok",
-    node_id: r.node_id,
-    entity_id: r.entity_id,
+    value: device.value,
+    unit: "%",
+    at: device.at.toISOString(),
+    calibrated: null,
+    source: "device",
+    node_id: null,
+    entity_id: null,
+    device_id: device.deviceId,
+    device_name: device.deviceName,
+    stale: !device.fresh,
   };
 }

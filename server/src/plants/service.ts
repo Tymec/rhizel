@@ -218,7 +218,7 @@ export async function toPlantViews(
   for (const r of rows)
     if (r.status === "alive" && placeById.get(r.id)?.type === "site") {
       dry.set(r.id, await dryLevelView(tx, r.id, opts.detail));
-      if (opts.detail) soil.set(r.id, await soilMoistureView(tx, r.id));
+      if (opts.detail) soil.set(r.id, await soilMoistureView(tx, r.id, now));
     }
 
   return rows.map((r) => {

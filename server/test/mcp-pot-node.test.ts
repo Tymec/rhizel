@@ -283,6 +283,10 @@ describe("dry level over MCP", () => {
       calibrated: true,
       node_id: p.nodeId,
       entity_id: "soil_moisture",
+      source: "node",
+      device_id: null,
+      device_name: null,
+      stale: false,
     });
     const done = await okCall("answer_dry_level_suggestion", { plant_id: p.plantId, answer: "accept" });
     expect(done.dry_level).toMatchObject({ pct: 38, suggestion: null });

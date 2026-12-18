@@ -160,6 +160,18 @@ describe("device soil moisture", () => {
     });
     const plant = (await h.ok("GET", `/api/plants/${p.plantId}`)) as PlantView;
     expect(plant.dry_level).toMatchObject({ pct: 30, suggestion: null });
+    expect(plant.soil_moisture).toEqual({
+      value: 60,
+      unit: "%",
+      at: expect.any(String),
+      calibrated: null,
+      source: "device",
+      node_id: null,
+      entity_id: null,
+      device_id: p.deviceId,
+      device_name: expect.stringMatching(/^Soil sensor/),
+      stale: false,
+    });
   });
 
   it("stale: opens nothing and the interval runs as if no device were there", async () => {
@@ -170,12 +182,19 @@ describe("device soil moisture", () => {
     expect(await openOn(p.systemId)).toHaveLength(0);
     expect(await intervalTask(p.systemId)).toBeDefined();
     expect(await watchOf(p.systemId)).toMatchObject({ state: "schedule", reason: "offline", source: "device" });
+    // The plant's card shows it as an older reading, never as fresh.
+    expect(((await h.ok("GET", `/api/plants/${p.plantId}`)) as PlantView).soil_moisture).toMatchObject({
+      value: 10,
+      source: "device",
+      stale: true,
+    });
     // A switched-off device is not read at all.
     await t.db.execute(sql`update ext_device set enabled = false where id = ${p.deviceId}::uuid`);
     await value(p, 10);
     expect(await openOn(p.systemId)).toHaveLength(0);
     expect(await intervalTask(p.systemId)).toBeDefined();
     expect(await watchOf(p.systemId)).toBeUndefined();
+    expect(((await h.ok("GET", `/api/plants/${p.plantId}`)) as PlantView).soil_moisture).toBeNull();
   });
 
   it("a pot node watching the pot decides: the device's value is ignored", async () => {
@@ -192,6 +211,36 @@ describe("device soil moisture", () => {
     expect(await openOn(n.systemId)).toHaveLength(0);
     expect(await watchOf(n.systemId)).toMatchObject({ state: "watched", node_id: n.nodeId });
     expect((await watchOf(n.systemId))?.source).toBeUndefined();
+    // The card shows the probe that decides.
+    expect(((await h.ok("GET", `/api/plants/${n.plantId}`)) as PlantView).soil_moisture).toMatchObject({
+      value: 55,
+      source: "node",
+      node_id: n.nodeId,
+      device_name: null,
+    });
+  });
+
+  it("a probe that isn't watching: a fresh device reading decides and shows on the plant", async () => {
+    const n = await potNode(t, { potType: "soil_pot" });
+    await t.db.execute(sql`INSERT INTO sample (time, node_id, entity_id, value, quality)
+      VALUES (now(), ${n.nodeId}, 'soil_moisture', 70, 'uncalibrated')`);
+    const plantView = async () => ((await h.ok("GET", `/api/plants/${n.plantId}`)) as PlantView).soil_moisture;
+    expect(await plantView()).toMatchObject({ value: 70, source: "node", calibrated: false });
+    const deviceId = await addDevice(t.db, { topic: `soil/node/${++topics}`, name: "Spare sensor" });
+    const mappingId = await addMapping(t.db, {
+      deviceId,
+      metric: "soil_moisture",
+      target: { type: "system", id: n.systemId },
+    });
+    await value({ mappingId, deviceId, systemId: n.systemId }, 33);
+    expect(await watchOf(n.systemId)).toMatchObject({ state: "watched", source: "device" });
+    expect(await plantView()).toMatchObject({
+      value: 33,
+      source: "device",
+      device_name: "Spare sensor",
+      calibrated: null,
+      stale: false,
+    });
   });
 
   it("changes nothing safety or the nodes show", async () => {
