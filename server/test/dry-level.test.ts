@@ -185,7 +185,9 @@ describe("suggestion", () => {
     await h.ok("POST", `/api/plants/${p.plantId}/dry-level/accept`, {});
     const rows = await t.db.select().from(activity).where(eq(activity.targetId, p.plantId!));
     expect(rows.filter((r) => r.action === "plant.dry_level")).toHaveLength(1);
-    expect(rows.filter((r) => r.action === "plant.update" && JSON.stringify(r.data).includes("dry_pct"))).toHaveLength(0);
+    expect(rows.filter((r) => r.action === "plant.update" && JSON.stringify(r.data).includes("dry_pct"))).toHaveLength(
+      0,
+    );
   });
 
   it("with suggest_dry_levels off there is none and levels set stay", async () => {
