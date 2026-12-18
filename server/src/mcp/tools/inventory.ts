@@ -232,10 +232,10 @@ export function registerInventoryTools(server: McpServer, { db, config }: McpDep
         acquired_at: z.iso.date().optional().describe("YYYY-MM-DD"),
         parent_plant_id: z.uuid().nullable().optional(),
         care_overrides: z
-          .record(z.string(), ProfileSchema)
+          .record(z.string(), ProfileSchema.nullable())
           .optional()
           .describe(
-            "The plant's own care values per stage, replacing the whole map (read it from get_plant first). dry_pct is the soil moisture (%) at or below which a soil pot node makes Water due, e.g. { vegetative: { dry_pct: 38 } }.",
+            "The plant's own care values per stage. Each stage you send replaces that stage's values (send all of them for it, read get_plant first); stages you leave out stay as they are, and null (or {}) clears a stage. dry_pct is the soil moisture (%) at or below which a soil pot node makes Water due, e.g. { vegetative: { dry_pct: 38 } }.",
           ),
         tracking: z
           .enum(PLANT_TRACKING)
@@ -245,7 +245,18 @@ export function registerInventoryTools(server: McpServer, { db, config }: McpDep
       },
       annotations: WRITE,
     },
-    ({ plant_id, ...patch }) => run(() => patchPlant(db, plant_id, PlantPatchSchema.parse(patch))),
+    ({ plant_id, care_overrides, ...patch }) =>
+      run(async () => {
+        let merged: Record<string, z.infer<typeof ProfileSchema>> | undefined;
+        if (care_overrides) {
+          merged = { ...(await getPlantView(db, plant_id)).care_overrides };
+          for (const [stage, profile] of Object.entries(care_overrides)) {
+            if (profile === null || Object.keys(profile).length === 0) delete merged[stage];
+            else merged[stage] = profile;
+          }
+        }
+        return patchPlant(db, plant_id, PlantPatchSchema.parse({ ...patch, care_overrides: merged }));
+      }),
   );
 
   server.registerTool(

@@ -291,6 +291,20 @@ describe("dry level over MCP", () => {
     });
   });
 
+  it("update_plant care_overrides merges per stage and clears a stage with null", async () => {
+    const p = await potNode(t, { potType: "soil_pot" });
+    const stage = (await okCall("get_plant", { id: p.plantId! })).plant.stage.stage;
+    const other = stage === "flowering" ? "fruiting" : "flowering";
+    await okCall("update_plant", { plant_id: p.plantId, care_overrides: { [other]: { dry_pct: 25 } } });
+    await okCall("update_plant", { plant_id: p.plantId, care_overrides: { [stage]: { dry_pct: 42 } } });
+    const kept = (await okCall("get_plant", { id: p.plantId! })).plant.care_overrides;
+    expect(kept).toMatchObject({ [other]: { dry_pct: 25 }, [stage]: { dry_pct: 42 } });
+    await okCall("update_plant", { plant_id: p.plantId, care_overrides: { [other]: null } });
+    const after = (await okCall("get_plant", { id: p.plantId! })).plant.care_overrides;
+    expect(after[other]).toBeUndefined();
+    expect(after[stage]).toMatchObject({ dry_pct: 42 });
+  });
+
   it("dismiss hides the suggestion", async () => {
     const p = await potNode(t, { potType: "soil_pot" });
     await five(p, [37, 38, 38, 39, 40]);
