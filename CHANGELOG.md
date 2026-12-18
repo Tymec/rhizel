@@ -7,6 +7,7 @@
 - A tray, jar or system warmed by a heater shows a Heated badge, with the heater's set point.
 - Rooms, areas, plants, systems, trays, equipment, nodes, products, seed packets, plant kinds and seed batches can have other names: add them under Other names when you edit; Search finds plants, rooms, areas, systems and trays by them, the search on the Plants and Spaces lists does too, and assistants find everything.
 - The calibrate reminder and its notifications are now just called Calibrate, for probes and tools alike.
+- A soil-pot plant's details and the assistant's get_plant include the pot's newest moisture reading and whether it was calibrated; a top-up due after rest days that fell entirely in quiet hours is now sent when they end.
 
 ## 0.6.0 — 2026-12-15
 

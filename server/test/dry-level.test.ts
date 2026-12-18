@@ -76,6 +76,53 @@ describe("dry level", () => {
   });
 });
 
+describe("soil moisture", () => {
+  const moisture = async (id: string | null) => (await h.ok("GET", `/api/plants/${id}`)).soil_moisture;
+
+  it("is the pot's newest reading since the probe went on it, with whether it was calibrated", async () => {
+    const p = await soilPot(2);
+    expect(await moisture(p.plantId)).toEqual({
+      value: null,
+      unit: "%",
+      at: null,
+      calibrated: false,
+      node_id: p.nodeId,
+    });
+    // From before the probe was on this pot: doesn't count.
+    await t.db
+      .insert(sample)
+      .values({ time: ago(3 * 1440), nodeId: p.nodeId, entityId: "soil_moisture", value: 12, quality: "ok" });
+    expect((await moisture(p.plantId)).value).toBeNull();
+    await t.db
+      .insert(sample)
+      .values({ time: ago(60), nodeId: p.nodeId, entityId: "soil_moisture", value: 41.5, quality: "ok" });
+    expect(await moisture(p.plantId)).toEqual({
+      value: 41.5,
+      unit: "%",
+      at: ago(60).toISOString(),
+      calibrated: true,
+      node_id: p.nodeId,
+    });
+    await t.db
+      .insert(sample)
+      .values({ time: ago(5), nodeId: p.nodeId, entityId: "soil_moisture", value: 55, quality: "uncalibrated" });
+    expect(await moisture(p.plantId)).toMatchObject({ value: 55, at: ago(5).toISOString(), calibrated: false });
+
+    // Every plant in the pot sees it; a list leaves it out.
+    const second = await h.plant({ type: "site", id: p.siteId });
+    expect(await moisture(second.id)).toMatchObject({ value: 55 });
+    const list = (await h.ok("GET", `/api/plants?system_id=${p.systemId}`)) as { id: string; soil_moisture: unknown }[];
+    expect(list.find((x) => x.id === p.plantId)?.soil_moisture).toBeNull();
+  });
+
+  it("is null outside a soil pot with a moisture probe", async () => {
+    const loose = await h.plant(null);
+    expect(await moisture(loose.id)).toBeNull();
+    const kratky = await potNode(t, { potType: "kratky" });
+    expect(await moisture(kratky.plantId)).toBeNull();
+  });
+});
+
 describe("suggestion", () => {
   it("none before 5 waterings with readings", async () => {
     const p = await soilPot();
