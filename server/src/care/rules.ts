@@ -44,6 +44,7 @@ import {
   site,
   species,
   system,
+  task,
   vessel,
 } from "../db/schema.js";
 import { ConflictError, HttpError, NotFoundError } from "../errors.js";
@@ -544,6 +545,35 @@ async function careScopes(tx: Executor, type: UpkeepScope, id: string): Promise<
   return home ? [{ type, id }, home] : [{ type, id }];
 }
 
+/** The due day of the system's open reading task of a kind (a node's reading opened it), unless it is snoozed past today. */
+async function openReadingDue(db: Executor, systemId: string, kind: CareKind, today: string): Promise<string | null> {
+  const [row] = await db
+    .select({ due: task.due, snoozedUntil: task.snoozedUntil })
+    .from(task)
+    .where(
+      and(
+        eq(task.scopeType, "system"),
+        eq(task.scopeId, systemId),
+        eq(task.kind, kind),
+        eq(task.source, "reading"),
+        eq(task.state, "open"),
+      ),
+    )
+    .limit(1);
+  if (!row) return null;
+  return row.snoozedUntil && row.snoozedUntil > today ? null : row.due;
+}
+
+/**
+ * A kind a node watches: the node decides when, so an open reading task makes it due now and, without one, the
+ * interval's due date is not promised (it is only the fallback while the node isn't watching).
+ */
+function watchedKind(k: CareStatus, watch: WatchView, openDue: string | null): CareStatus {
+  if (watch.state !== "watched" || k.paused) return { ...k, watch };
+  if (openDue) return { ...k, watch, due: openDue, state: "overdue" };
+  return { ...k, watch, due: null, state: k.state === "none" ? "none" : "ok" };
+}
+
 export async function careStatus(
   db: Executor,
   config: Config,
@@ -560,9 +590,10 @@ export async function careStatus(
     const { kinds } = await scopeCare(db, scope, tz, today, now);
     const info = await assertScope(db, scope.type, scope.id);
     const w = scope.type === "system" ? watch.get(scope.id) : undefined;
+    const open = w?.state === "watched" ? await openReadingDue(db, scope.id, w.kind, today) : null;
     groups.push({
       scope: { ...scope, name: info.name },
-      kinds: w ? kinds.map((k) => (k.kind === w.kind ? { ...k, watch: w } : k)) : kinds,
+      kinds: w ? kinds.map((k) => (k.kind === w.kind ? watchedKind(k, w, open) : k)) : kinds,
     });
   }
   return groups;

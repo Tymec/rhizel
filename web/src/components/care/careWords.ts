@@ -71,7 +71,7 @@ export function sinceText(iso: string, now = new Date()): string {
 }
 
 /**
- * Why a pot's node isn't watching: "Peace lily node is offline since Tue". `subject` replaces the node's name when
+ * Why a pot's node isn't watching: "Peace lily node has been offline since Tue". `subject` replaces the node's name when
  * the sentence already names it ("its node"); without one the node's name, else "the pot node".
  */
 export function notWatchingWhy(w: Pick<WatchView, "node_name" | "reason" | "since">, subject?: string): string {
@@ -98,11 +98,14 @@ export function careSub(k: CareStatus, today: string): string {
   // A pot node with nothing to fall back on: say so and ask the grower to look themselves.
   if (w?.state === "not_watched") return upperFirst(notWatchingLine(w));
   if (k.paused) return pausedText(k.paused);
-  const base = careSubBase(k, today);
-  const line = k.hint ? `${k.hint} · ${base}` : base;
+  const watched = w?.state === "watched";
+  const base = careSubBase(k, today, watched);
+  const line = [k.hint, base].filter(Boolean).join(" · ");
   if (!w) return line;
-  if (w.state === "watched")
-    return `${line} · ${strings.care.watch.watchedBy(w.node_name ?? strings.care.watch.nodeFallback)}`;
+  if (watched)
+    return [line, strings.care.watch.watchedBy(w.node_name ?? strings.care.watch.nodeFallback)]
+      .filter(Boolean)
+      .join(" · ");
   // On the schedule instead: the interval says what runs while the node can't.
   return k.every_days
     ? `${line} · ${strings.care.watch.onSchedule(k.every_days, notWatchingWhy(w))}`
@@ -111,7 +114,7 @@ export function careSub(k: CareStatus, today: string): string {
 
 const upperFirst = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
-/** Why the node isn't watching and what the grower does instead: "Peace lily node is offline since Tue. Check ...". */
+/** Why the node isn't watching and what the grower does instead: "Peace lily node has been offline since Tue. Check ...". */
 function notWatchingLine(w: WatchView): string {
   const W = strings.care.watch;
   return `${notWatchingWhy(w)}. ${w.kind === "water" ? W.checkSoil : W.checkGauge}`;
@@ -123,7 +126,9 @@ export const careLabel = (k: CareStatus) =>
     ? strings.care.watch.notWatched(kindLabel(k.kind, k.text))
     : kindLabel(k.kind, k.text);
 
-function careSubBase(k: CareStatus, today: string): string {
+/** `watched`: a node decides when, so the interval is left out; only what is due, or when it was last done. */
+function careSubBase(k: CareStatus, today: string, watched = false): string {
+  if (watched && k.state !== "overdue" && k.state !== "soon") return k.last_done ? relTime(noon(k.last_done)) : "";
   if (k.state === "none")
     return k.last_done ? `${relTime(noon(k.last_done))} · ${strings.care.noReminder}` : strings.care.noReminder;
   if (k.state === "overdue" || k.state === "soon") return dueText(daysBetween(today, k.due!));

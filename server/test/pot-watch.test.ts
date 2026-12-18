@@ -1,7 +1,7 @@
 import type { CareStatus, NotWatchedView, ScopeCareView, TaskView } from "@rhizel/shared";
 import { and, eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { careRule, node } from "../src/db/schema.js";
+import { careRule, node, task } from "../src/db/schema.js";
 import { careApi } from "./careHelpers.js";
 import { makeTestApp, type TestApp } from "./helpers.js";
 import { nodeId, potNode, seedMeta, unitMeta } from "./nodeHelpers.js";
@@ -83,6 +83,47 @@ describe("soil pot", () => {
     await overdue(p.systemId, "water");
     expect(await intervalTask(p.systemId, "water")).toBeDefined();
     expect(await watchOf(p.systemId, "water")).toMatchObject({ state: "schedule", reason: "trigger_off" });
+  });
+});
+
+const kindOf = async (systemId: string, kind: string) => {
+  const groups = (await h.ok("GET", `/api/care/status?scope_type=system&scope_id=${systemId}`)) as ScopeCareView[];
+  return groups[0]!.kinds.find((k) => k.kind === kind)!;
+};
+
+describe("care status while a node watches", () => {
+  const today = () => new Date().toISOString().slice(0, 10);
+
+  it("an open reading task makes the kind due now, whatever the interval says", async () => {
+    const p = await potNode(t, { potType: "soil_pot" });
+    await sample(p.nodeId, "soil_moisture", 8);
+    await t.db.insert(task).values({
+      scopeType: "system",
+      scopeId: p.systemId,
+      kind: "water",
+      due: today(),
+      source: "reading",
+      metric: "soil_moisture",
+      text: "Soil at 8 %",
+    });
+    const k = await kindOf(p.systemId, "water");
+    expect(k).toMatchObject({ state: "overdue", watch: { state: "watched" } });
+    expect(k.due).toBe(today());
+  });
+
+  it("with no open task a watched kind has no interval due date to promise", async () => {
+    const p = await potNode(t, { potType: "soil_pot" });
+    await sample(p.nodeId, "soil_moisture", 50);
+    const k = await kindOf(p.systemId, "water");
+    expect(k.watch?.state).toBe("watched");
+    expect(k.due).toBeNull();
+    expect(k.state).toBe("ok");
+  });
+
+  it("a node that is not watching leaves the interval due date alone", async () => {
+    const p = await potNode(t, { potType: "soil_pot", trigger: { mode: "off" } });
+    await sample(p.nodeId, "soil_moisture", 50);
+    expect((await kindOf(p.systemId, "water")).due).not.toBeNull();
   });
 });
 
