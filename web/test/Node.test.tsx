@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Node } from "../src/pages/Node";
 import { strings } from "../src/strings";
+import { setMedia, setWide } from "./media";
 import { OWN_TEMPLATE_ID, ownTemplate, potView, waiting } from "./nodeFixtures";
 import { httpError, mockApi, renderAt } from "./render";
 
@@ -42,6 +43,7 @@ const systems = [
 beforeEach(() => vi.useFakeTimers({ shouldAdvanceTime: true, now: new Date("2026-11-25T15:00:00Z") }));
 afterEach(() => {
   vi.useRealTimers();
+  setMedia({});
 });
 
 const soilPot = {
@@ -71,6 +73,29 @@ describe("node page", () => {
     expect(within(sensors).getByText(/^Leaf wetness/)).toBeInTheDocument();
     expect(screen.getByText(N.events.config_applied!)).toBeInTheDocument();
     expect(screen.getByText("Firmware 0.3.1 · esp32-s3-mini-1")).toBeInTheDocument();
+  });
+
+  it("on a computer the page has two columns: sensors and settings, and the pot's own settings", async () => {
+    setWide(true);
+    mockApi({
+      [`GET /api/nodes/${potView.id}`]: { ...potView, pot: soilPot },
+      "GET /api/nodes": [],
+      "GET /api/settings": { timezone: "UTC" },
+    });
+    const { container } = open();
+    await screen.findByRole("heading", { name: "Monstera pot" });
+    const cols = container.querySelectorAll(".node-cols > .node-col");
+    expect(cols).toHaveLength(2);
+    expect(within(cols[0] as HTMLElement).getByRole("region", { name: N.sensors })).toBeInTheDocument();
+    expect(within(cols[1] as HTMLElement).getByRole("region", { name: N.pot.group })).toBeInTheDocument();
+  });
+
+  it("on a phone it stays one column", async () => {
+    setWide(false);
+    mockApi({ [`GET /api/nodes/${potView.id}`]: potView, "GET /api/settings": { timezone: "UTC" } });
+    const { container } = open();
+    await screen.findByRole("heading", { name: "Monstera pot" });
+    expect(container.querySelector(".node-cols")).toBeNull();
   });
 
   it("recent events name the sensor, and Assign sensors is not repeated at the bottom", async () => {
