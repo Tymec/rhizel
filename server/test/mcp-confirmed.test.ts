@@ -51,6 +51,7 @@ describe("confirmed MCP tools", () => {
         "delete_area",
         "delete_care_log",
         "delete_equipment",
+        "delete_external_device",
         "delete_harvest",
         "delete_health_score",
         "delete_journal_entry",
@@ -69,6 +70,7 @@ describe("confirmed MCP tools", () => {
         "retire_equipment",
         "retire_system",
         "undo_graduation",
+        "update_external_device",
       ].sort(),
     );
     expect(tools.map((x) => x.name)).toContain("restore_journal_entry");
