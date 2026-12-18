@@ -176,12 +176,21 @@
   padding: 0;
   margin: 0;
 }
-/* Wide: sensors and settings on one side, the pot's own settings on the other. */
+/* Wide: sensors and settings on one side, the pot's own settings on the other, once both fit (about 340px each:
+   the node list and the side nav take the rest of a narrow desktop window). */
+.node-split > .page {
+  container: node-page / inline-size;
+}
 .node-cols {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 18px;
   align-items: start;
+}
+@container node-page (width < 700px) {
+  .node-cols {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 .node-col {
   min-width: 0;

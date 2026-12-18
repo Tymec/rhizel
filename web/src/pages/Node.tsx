@@ -113,8 +113,7 @@ function NodeBody({ id }: { id: string }) {
   );
 }
 
-function NodeDetail({ n, tz }: { n: NodeView; tz: string; wide?: boolean }) {
-  const wide = useWide();
+function NodeDetail({ n, tz, wide = false }: { n: NodeView; tz: string; wide?: boolean }) {
   const status = statusText(n, tz);
   const [searchParams, setSearchParams] = useSearchParams();
   const [sheet, setSheet] = useState<"adopt" | "bindings" | "verify" | "rename" | "remove" | "password" | null>(null);
