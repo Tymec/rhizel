@@ -217,6 +217,8 @@ describe("a node's pot settings over MCP", () => {
 describe("dry level over MCP", () => {
   const ago = (min: number) => new Date(Math.floor((Date.now() - min * 60_000) / 1000) * 1000);
   async function five(p: Awaited<ReturnType<typeof potNode>>, values: number[]) {
+    // The probe has been on this pot for a month (only its readings since then count).
+    await t.db.execute(sql`UPDATE binding SET valid_from = now() - interval '30 days' WHERE node_id = ${p.nodeId}`);
     for (const [i, v] of values.entries()) {
       const waterMin = 60 + (values.length - i) * 1440;
       await t.db
