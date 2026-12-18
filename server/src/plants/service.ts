@@ -498,7 +498,8 @@ export async function patchPlant(db: Db, id: string, input: PlantPatch): Promise
   return db.transaction((tx) => patchPlantIn(tx, id, input));
 }
 
-async function patchPlantIn(tx: Tx, id: string, input: PlantPatch): Promise<PlantView> {
+/** `quiet`: the caller logs the change in its own words (accepting a dry level), so it is not logged twice. */
+async function patchPlantIn(tx: Tx, id: string, input: PlantPatch, quiet = false): Promise<PlantView> {
   const row = await lockPlant(tx, id);
   const speciesId = input.species_id ?? row.speciesId;
   const sp = await loadSpecies(tx, speciesId);
@@ -545,7 +546,7 @@ async function patchPlantIn(tx: Tx, id: string, input: PlantPatch): Promise<Plan
     "tracking",
   ]);
   const view = await getPlantView(tx, id);
-  if (diff)
+  if (diff && !quiet)
     await record(tx, {
       action: "plant.update",
       target: plantRef(view),
@@ -665,9 +666,12 @@ export async function answerDrySuggestion(db: Db, plantId: string, answer: "acce
     if (answer === "accept") {
       const view = await getPlantView(tx, plantId);
       const stage = view.stage.stage;
-      await patchPlantIn(tx, plantId, {
-        care_overrides: { ...view.care_overrides, [stage]: { ...view.care_overrides[stage], dry_pct: s.pct } },
-      });
+      await patchPlantIn(
+        tx,
+        plantId,
+        { care_overrides: { ...view.care_overrides, [stage]: { ...view.care_overrides[stage], dry_pct: s.pct } } },
+        true,
+      );
     }
     await tx.update(plant).set({ drySuggestAfter: now }).where(eq(plant.id, plantId));
     const view = await getPlantView(tx, plantId);

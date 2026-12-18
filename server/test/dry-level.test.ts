@@ -2,7 +2,7 @@ import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { USER, withActor } from "../src/activity/context.js";
 import { addMaintenance } from "../src/care/logs.js";
-import { binding, calibration, placement, plant, sample, species } from "../src/db/schema.js";
+import { activity, binding, calibration, placement, plant, sample, species } from "../src/db/schema.js";
 import { careApi } from "./careHelpers.js";
 import { makeTestApp, type TestApp } from "./helpers.js";
 import { potNode } from "./nodeHelpers.js";
@@ -177,6 +177,15 @@ describe("suggestion", () => {
     expect(row?.drySuggestAfter).not.toBeNull();
     const none = await h.api("POST", `/api/plants/${p.plantId}/dry-level/accept`, {});
     expect(none.statusCode).toBe(404);
+  });
+
+  it("accept logs one Activity entry, the dry level, not a plant change as well", async () => {
+    const p = await soilPot();
+    await five(p, [37, 38, 38, 39, 40]);
+    await h.ok("POST", `/api/plants/${p.plantId}/dry-level/accept`, {});
+    const rows = await t.db.select().from(activity).where(eq(activity.targetId, p.plantId!));
+    expect(rows.filter((r) => r.action === "plant.dry_level")).toHaveLength(1);
+    expect(rows.filter((r) => r.action === "plant.update" && JSON.stringify(r.data).includes("dry_pct"))).toHaveLength(0);
   });
 
   it("with suggest_dry_levels off there is none and levels set stay", async () => {
