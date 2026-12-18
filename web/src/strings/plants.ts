@@ -170,6 +170,8 @@ export const plants = {
       needsCalibrating: "Needs calibrating",
       onSchedule: (days: number) => `watering stays on the ${days}-day schedule`,
       calibrate: "Calibrate",
+      fromDevice: (name: string) => `From ${name}`,
+      quiet: "Quiet",
     },
     dry: {
       label: "Dry at",
