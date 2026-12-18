@@ -214,7 +214,8 @@ export async function applyTemplate(
 ): Promise<void> {
   const template = await resolveTemplate(tx, ref);
   if (!template) throw new NotFoundError("No such template");
-  const ids = [...new Set(nodeIds)];
+  // In id order: two applies over the same nodes lock them in the same order.
+  const ids = [...new Set(nodeIds)].sort();
   const rows = [];
   for (const id of ids) {
     const r = await liveNode(tx, id);

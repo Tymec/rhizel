@@ -308,6 +308,16 @@ export async function addMaintenanceMany(
     kept.push({ ...input, scope_type: scope.type, scope_id: scope.id });
   }
   if (kept.length > 1 && kept.some((i) => i.uses?.length)) throw invalid(MANY_USES);
+  // The pots these logs lock, taken in id order up front: two batches over the same pots never wait on each other
+  // in a circle (a press takes one pot's lock only).
+  const pots = new Set<string>();
+  for (const input of kept) {
+    if (!PRESS_KINDS.includes(input.kind)) continue;
+    const scope = { type: input.scope_type, id: input.scope_id } as ScopeRef;
+    const home = scope.type === "plant" ? await plantHome(tx, scope.id) : scope;
+    if (home?.type === "system") pots.add(home.id);
+  }
+  for (const id of [...pots].sort()) await lockPot(tx, { type: "system", id }, "water");
   const out = [];
   for (const input of kept) out.push(await addMaintenance(tx, input));
   return out;
