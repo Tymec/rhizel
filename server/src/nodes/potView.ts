@@ -61,17 +61,16 @@ export const nodeCopyOf = (t: TemplateView): PotSettings => ({
 /** Does the node's own copy differ from its template? */
 export const isEdited = (copy: PotCopy, template: PotCopy): boolean => !isDeepStrictEqual(copy, template);
 
-const TRIGGER_WORDS = (t: Trigger | null) =>
-  t === null ? "unset" : t.mode === "after_days" ? `after ${t.days} days` : t.mode === "now" ? "at once" : "off";
+/** Raw values, for the app to put into words: "moisture,soil_temp", "now" / "after_days:2" / "off", seconds. */
 const FORMAT: { [K in keyof PotCopy]: (v: PotCopy[K]) => string } = {
-  ports: (v) => (v ? `A ${v.a}, B ${v.b}` : "unset"),
-  trigger: TRIGGER_WORDS,
+  ports: (v) => (v ? `${v.a},${v.b}` : "unset"),
+  trigger: (v) => (v === null ? "unset" : v.mode === "after_days" ? `after_days:${v.days}` : v.mode),
   button: (v) => v ?? "unset",
-  report_s: (v) => `${v} s`,
+  report_s: (v) => String(v),
   light: (v) => (v === null ? "global" : JSON.stringify(v)),
 };
 
-/** The fields in which `from` differs from `to`, as short words (the "Update 2 nodes?" sheet). */
+/** The fields in which `from` differs from `to`, as raw values (the "Update 2 nodes?" sheet dresses them in words). */
 export function copyChanges(from: PotCopy, to: PotCopy): { field: string; from: string; to: string }[] {
   const out: { field: string; from: string; to: string }[] = [];
   for (const k of Object.keys(FORMAT) as (keyof PotCopy)[]) {

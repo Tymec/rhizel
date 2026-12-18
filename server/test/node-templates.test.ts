@@ -117,6 +117,22 @@ describe("templates", () => {
     await h.ok("PATCH", `/api/node-templates/${tpl.id}`, { name: "WindowSill" });
   });
 
+  it("sends raw values for ports, trigger and wake interval; the app puts them into words", async () => {
+    const tpl = await makeTemplate();
+    const n = await adopted("soil_pot", { template: { id: tpl.id } });
+    const res = await h.ok("PATCH", `/api/node-templates/${tpl.id}`, {
+      ports: { a: "moisture", b: "soil_temp" },
+      trigger: { mode: "after_days", days: 2 },
+      report_s: 3600,
+    });
+    const changes = res.nodes.find((x: { node_id: string }) => x.node_id === n.id).changes;
+    expect(changes).toEqual([
+      { field: "ports", from: "moisture,none", to: "moisture,soil_temp" },
+      { field: "trigger", from: "now", to: "after_days:2" },
+      { field: "report_s", from: "10800", to: "3600" },
+    ]);
+  });
+
   it("editing a template changes no node and returns which nodes use it with their changes and edited flag", async () => {
     const tpl = await makeTemplate();
     const n1 = await adopted("soil_pot", { template: { id: tpl.id } });
