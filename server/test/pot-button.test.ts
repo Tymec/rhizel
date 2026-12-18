@@ -55,7 +55,9 @@ afterAll(async () => {
 });
 
 const s = (d: Date) => Math.floor(d.getTime() / 1000);
-const ago = (min: number) => new Date(Math.floor((Date.now() - min * 60_000) / 1000) * 1000);
+/** From one moment per file, so a time written and the same time expected never fall either side of a second. */
+const BASE = Math.floor(Date.now() / 1000) * 1000;
+const ago = (min: number) => new Date(BASE - min * 60_000);
 const msg = (topic: string, payload: unknown) => handleMessage(ctx, topic, Buffer.from(JSON.stringify(payload)), false);
 const settle = async () => {
   await ctx.writer.flush();
