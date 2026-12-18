@@ -63,6 +63,8 @@ function useNodeMutation<A, R = unknown>(fn: (a: A) => Promise<R>) {
         void qc.invalidateQueries({ queryKey: ["nodes"] });
         void qc.invalidateQueries({ queryKey: ["readings"] });
         void qc.invalidateQueries({ queryKey: ["alerts"] });
+        // Watch status, the not-watched list and the reading tasks on Today follow the node's pot and settings.
+        void qc.invalidateQueries({ queryKey: ["care"] });
       },
     }),
   );

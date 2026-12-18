@@ -95,10 +95,12 @@ describe("node template hooks", () => {
     await screen.findByText("Soil pot,Hydroculture,Kratky,Water culture,Big terracotta");
     const templatesBefore = counts.templates ?? 0;
     const nodesBefore = counts.nodes ?? 0;
+    const notWatchedBefore = counts.notWatched ?? 0;
     await userEvent.click(screen.getByRole("button", { name: label }));
     await waitFor(() => {
       expect(calls.some((c) => c.method === method && c.path === path)).toBe(true);
       expect(counts.nodes).toBeGreaterThan(nodesBefore);
+      expect(counts.notWatched).toBeGreaterThan(notWatchedBefore);
       if (label !== "Button") expect(counts.templates).toBeGreaterThan(templatesBefore);
     });
   });

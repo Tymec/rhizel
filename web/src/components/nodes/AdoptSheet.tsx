@@ -92,7 +92,9 @@ export function AdoptSheet({ node, onClose }: { node: NodeView; onClose: () => v
   const [custom, setCustom] = useState<PotSettings>(() => settingsOf(BUILTIN_TEMPLATES.soil_pot));
   const [saveAs, setSaveAs] = useState(false);
   const [templateName, setTemplateName] = useState("");
-  const [savedTemplateId, setSavedTemplateId] = useState<string | null>(null);
+  // The template this sheet already saved, with the fields it saved: a retry after a failed adopt updates it to the
+  // fields as they are now (or makes a new one for another pot type), never reuses it as it was.
+  const [savedTemplate, setSavedTemplate] = useState<{ id: string; key: string; potType: PotType } | null>(null);
   const potType = (pots.find((s) => s.id === potId)?.type as PotType | undefined) ?? null;
   const choices = useMemo(
     () =>
@@ -211,14 +213,16 @@ export function AdoptSheet({ node, onClose }: { node: NodeView; onClose: () => v
     if (!isPot || !potId || !settings || !potType) return {};
     if (picked) return { template: picked.builtin ? { builtin: picked.pot_type } : { id: picked.id as string } };
     if (!saveAs) return { pot: custom };
-    let id = savedTemplateId;
+    const body = { name: templateName.trim(), icon: BUILTIN_TEMPLATES[potType].icon, pot_type: potType, ...custom };
+    const key = JSON.stringify(body);
+    let id = savedTemplate?.potType === potType ? savedTemplate.id : null;
     if (id === null) {
-      const saved = await saveTemplate.mutateAsync({
-        id: null,
-        body: { name: templateName.trim(), icon: BUILTIN_TEMPLATES[potType].icon, pot_type: potType, ...custom },
-      });
+      const saved = await saveTemplate.mutateAsync({ id: null, body });
       id = saved.template.id as string;
-      setSavedTemplateId(id);
+      setSavedTemplate({ id, key, potType });
+    } else if (savedTemplate?.key !== key) {
+      await saveTemplate.mutateAsync({ id, body });
+      setSavedTemplate({ id, key, potType });
     }
     return { template: { id } };
   };

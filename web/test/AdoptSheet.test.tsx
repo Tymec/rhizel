@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import { AdoptSheet } from "../src/components/nodes/AdoptSheet";
 import { strings } from "../src/strings";
 import { OWN_TEMPLATE_ID, potView, templateList, waiting } from "./nodeFixtures";
-import { mockApi, renderAt } from "./render";
+import { httpError, mockApi, renderAt } from "./render";
 
 const A = strings.nodes.adopt;
 const soilId = "44444444-4444-4444-8444-444444444444";
@@ -156,6 +156,36 @@ describe("setup step 1: node template", () => {
     const adopt = calls.find((c) => c.path.endsWith("/adopt"))?.body as Record<string, unknown>;
     expect(adopt.template).toEqual({ id: "66666666-6666-4666-8666-666666666666" });
     expect(adopt.pot).toBeUndefined();
+  });
+
+  it("a retry after a failed adopt sends the template as it is now, not as first saved", async () => {
+    const tplId = "66666666-6666-4666-8666-666666666666";
+    let adopts = 0;
+    const calls = api({
+      "POST /api/node-templates": { ...templateList[4]!, id: tplId },
+      [`PATCH /api/node-templates/${tplId}`]: { template: { ...templateList[4]!, id: tplId }, nodes: [] },
+      [`POST /api/nodes/${waiting.id}/adopt`]: () => (++adopts === 1 ? httpError(409, "Busy") : battery),
+    });
+    open(battery);
+    const sheet = await screen.findByRole("dialog");
+    await nameIt(sheet);
+    await pickPot(sheet, soilId);
+    await userEvent.click(await within(sheet).findByRole("radio", { name: new RegExp(A.customTemplate) }));
+    await userEvent.click(within(sheet).getByRole("switch", { name: A.saveAsTemplate }));
+    await userEvent.type(within(sheet).getByRole("textbox", { name: A.templateName }), "Windowsill");
+    await userEvent.click(within(sheet).getByRole("button", { name: A.next }));
+    await userEvent.click(within(sheet).getByRole("button", { name: A.finishSetup }));
+    await waitFor(() => expect(adopts).toBe(1));
+    await userEvent.click(await within(sheet).findByRole("button", { name: A.back }));
+    await userEvent.click(within(sheet).getByRole("button", { name: "1 h" }));
+    await userEvent.click(within(sheet).getByRole("button", { name: A.next }));
+    await userEvent.click(within(sheet).getByRole("button", { name: A.finishSetup }));
+    await waitFor(() => expect(adopts).toBe(2));
+    const patch = calls.find((c) => c.method === "PATCH" && c.path === `/api/node-templates/${tplId}`);
+    expect(patch?.body).toMatchObject({ report_s: 3600, name: "Windowsill" });
+    expect(calls.filter((c) => c.method === "POST" && c.path === "/api/node-templates")).toHaveLength(1);
+    const last = calls.filter((c) => c.path.endsWith("/adopt")).at(-1)?.body as Record<string, unknown>;
+    expect(last.template).toEqual({ id: tplId });
   });
 
   it("Custom without saving sends this node's own settings", async () => {
