@@ -1,4 +1,5 @@
 import type {
+  ApplyTemplate,
   BrokerInfo,
   CalibrateRequest,
   CalibrationView,
@@ -6,9 +7,13 @@ import type {
   NodeAdopt,
   NodeBindings,
   NodeListItem,
+  NodePotPatch,
   NodeUpdate,
   NodeView,
   SystemNodeCard,
+  TemplateInput,
+  TemplatePatch,
+  TemplateView,
   VerifyBindings,
 } from "@rhizel/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -36,6 +41,18 @@ export const useSystemNodes = (systemId: string) =>
     enabled: Boolean(systemId),
     ...LIVE,
   });
+
+/** Node templates: built-ins first, then the grower's own (Settings › Nodes › Templates). */
+export const useNodeTemplates = () =>
+  useQuery({
+    queryKey: ["nodes", "templates"],
+    queryFn: () => apiFetch<TemplateView[]>("/api/node-templates"),
+  });
+
+/** What saving a template answers: the template and, for a change, how each node using it would change. */
+export type TemplateChange = { field: string; from: string; to: string };
+export type TemplateNodeDiff = { node_id: string; name: string | null; edited: boolean; changes: TemplateChange[] };
+export type TemplateSaved = { template: TemplateView; nodes: TemplateNodeDiff[] };
 
 function useNodeMutation<A, R = unknown>(fn: (a: A) => Promise<R>) {
   const qc = useQueryClient();
@@ -97,3 +114,20 @@ export const useClearBad = (id: string) =>
   useNodeMutation(() => apiFetch<NodeView>(`/api/nodes/${id}/bad/clear`, { method: "POST" }));
 export const useRemoveNode = (id: string) =>
   useNodeMutation(() => apiFetch<void>(`/api/nodes/${id}`, { method: "DELETE" }));
+
+/** Templates and pot settings are online-only, like the other node settings (no offline queue). */
+export const useSaveTemplate = () =>
+  useNodeMutation(
+    async ({ id, body }: { id: string | null; body: TemplateInput | TemplatePatch }): Promise<TemplateSaved> =>
+      id === null
+        ? { template: await apiFetch<TemplateView>("/api/node-templates", { method: "POST", json: body }), nodes: [] }
+        : apiFetch<TemplateSaved>(`/api/node-templates/${id}`, { method: "PATCH", json: body }),
+  );
+export const useDeleteTemplate = () =>
+  useNodeMutation((id: string) => apiFetch<void>(`/api/node-templates/${id}`, { method: "DELETE" }));
+export const useApplyTemplate = () =>
+  useNodeMutation((body: ApplyTemplate) =>
+    apiFetch<{ nodes: NodeView[] }>("/api/node-templates/apply", { method: "POST", json: body }),
+  );
+export const usePatchNodePot = (id: string) =>
+  useNodeMutation((body: NodePotPatch) => apiFetch<NodeView>(`/api/nodes/${id}/pot`, { method: "PATCH", json: body }));

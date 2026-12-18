@@ -1,4 +1,4 @@
-import type { NodeListItem, NodeView } from "@rhizel/shared";
+import { BUILTIN_TEMPLATES, type NodeListItem, type NodeView, type TemplateView } from "@rhizel/shared";
 
 export const waiting: NodeListItem = {
   id: "rz-unit-a1b2c3",
@@ -105,3 +105,27 @@ export const potView: NodeView = {
   risky: false,
   pot: null,
 };
+
+/** The four built-ins as the list returns them, then one of the grower's own (two nodes use it). */
+export const OWN_TEMPLATE_ID = "33333333-3333-4333-8333-333333333333";
+export const ownTemplate: TemplateView = {
+  key: OWN_TEMPLATE_ID,
+  builtin: false,
+  id: OWN_TEMPLATE_ID,
+  name: "Big terracotta",
+  icon: "🏺",
+  pot_type: "soil_pot",
+  ports: { a: "moisture", b: "soil_temp" },
+  trigger: { mode: "now" },
+  button: "watered",
+  report_s: 3600,
+  light: null,
+  node_count: 2,
+};
+export const templateList: TemplateView[] = [
+  { ...BUILTIN_TEMPLATES.soil_pot, node_count: 1 },
+  BUILTIN_TEMPLATES.hydroculture,
+  { ...BUILTIN_TEMPLATES.kratky, node_count: 1 },
+  BUILTIN_TEMPLATES.water_culture,
+  ownTemplate,
+];
