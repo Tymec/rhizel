@@ -248,14 +248,24 @@ describe("guards", () => {
     const hooks = potHooks(t.db, t.app.config);
     const onPot: PotHook = (i) => withActor(SENSOR_CHECK, () => hooks.onPot(i));
     const p = await potNode(t, { potType: "soil_pot" });
-    await onPot({ nodeId: p.nodeId, systemId: p.systemId, role: "soil_moisture", value: 60, quality: "ok", at: at(60) });
+    await onPot({
+      nodeId: p.nodeId,
+      systemId: p.systemId,
+      role: "soil_moisture",
+      value: 60,
+      quality: "ok",
+      at: at(60),
+    });
     // A new node takes the pot over; its first (buffered) reading is stamped before the old node's last one.
     const b = nodeId("pot", 0xf48000);
     await seedMeta(t, potMeta(b));
     await h.ok("POST", `/api/nodes/${b}/adopt`, {
       bindings: [{ entity_id: "soil_moisture", target_type: "system", target_id: p.systemId, role: "soil_moisture" }],
     });
-    await t.db.update(node).set({ potTrigger: { mode: "now" } }).where(eq(node.id, b));
+    await t.db
+      .update(node)
+      .set({ potTrigger: { mode: "now" } })
+      .where(eq(node.id, b));
     await onPot({ nodeId: b, systemId: p.systemId, role: "soil_moisture", value: 10, quality: "ok", at: at(30) });
     expect(await openOn(p.systemId)).toHaveLength(1);
   });
@@ -278,7 +288,14 @@ describe("guards", () => {
       onPot({ nodeId: p.nodeId, systemId: p.systemId, role: "soil_moisture", value: 60, quality: "ok", at: at(60) }),
     ).rejects.toThrow("database went away");
     fail = false;
-    await onPot({ nodeId: p.nodeId, systemId: p.systemId, role: "soil_moisture", value: 10, quality: "ok", at: at(30) });
+    await onPot({
+      nodeId: p.nodeId,
+      systemId: p.systemId,
+      role: "soil_moisture",
+      value: 10,
+      quality: "ok",
+      at: at(30),
+    });
     expect(await openOn(p.systemId)).toHaveLength(1);
   });
 
