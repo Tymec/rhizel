@@ -40,6 +40,8 @@ export function potHooks(db: Db, config: Config, emit?: Emit): { onPot: PotHook 
     const dryPct = dry?.pct ?? DRY_DEFAULT_PCT;
     const recovered = soil ? value >= dryPct + DRY_RECOVER_PTS : value === 1;
     const reason = { metric: role, value, ...(soil ? { dry_pct: dryPct } : {}), via: "node" };
+    // WS-VER-01b: a float whose trigger check hasn't passed says nothing yet, neither opening nor closing.
+    if (!soil && !ctx.binding.verifiedAt) return;
 
     if (recovered) {
       const closed = await close(db, systemId, kind, at, reason, emit);
@@ -64,7 +66,10 @@ export function potHooks(db: Db, config: Config, emit?: Emit): { onPot: PotHook 
           sql`${task.state} IN ('open', 'snoozed')`,
         ),
       );
-    const soilText = `Dry now · ${one(value)} %, dry at ${dryPct} %`;
+    // At or below the dry level it's dry; between it and the recovery it only says where it is now.
+    const soilText = isDry
+      ? `Dry now · ${one(value)} %, dry at ${dryPct} %`
+      : `Now ${one(value)} %, dry at ${dryPct} %`;
     if (existing) {
       // Keeps the newest value in the text; no activity line per sample.
       if (soil && existing.text !== soilText)
@@ -72,8 +77,6 @@ export function potHooks(db: Db, config: Config, emit?: Emit): { onPot: PotHook 
       return;
     }
     if (!isDry || ctx.node.trigger.mode === "off" || !ctx.leadPlantId) return;
-    // WS-VER-01b: a float whose trigger check hasn't passed says nothing yet.
-    if (!soil && !ctx.binding.verifiedAt) return;
     if (await paused(db, systemId, kind, at)) return;
     // A reading at or just before a press or a log never opens (the press may arrive first in the same wake).
     const logged = await lastPotLog(db, systemId, kind);

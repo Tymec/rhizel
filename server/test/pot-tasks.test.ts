@@ -94,7 +94,8 @@ describe("soil pot", () => {
     const p = await potNode(t, { potType: "soil_pot" });
     await send(p.nodeId, "soil_moisture", 27, 0);
     await send(p.nodeId, "soil_moisture", 34, 30);
-    expect((await openOn(p.systemId))[0]?.text).toBe("Dry now · 34 %, dry at 30 %");
+    // Above the dry level but not yet recovered: it says the value, not "Dry now".
+    expect((await openOn(p.systemId))[0]?.text).toBe("Now 34 %, dry at 30 %");
     await send(p.nodeId, "soil_moisture", 35, 60);
     const all = await tasksOn(p.systemId);
     expect(all).toHaveLength(1);
@@ -164,6 +165,15 @@ describe("float pots", () => {
 });
 
 describe("guards", () => {
+  it("a float that lost its trigger check never closes an open Top up", async () => {
+    const p = await potNode(t, { potType: "kratky" });
+    await send(p.nodeId, "level_pot", 0, 0);
+    expect(await openOn(p.systemId)).toHaveLength(1);
+    await t.db.execute(sql`UPDATE binding SET verified_at = NULL WHERE node_id = ${p.nodeId}`);
+    await send(p.nodeId, "level_pot", 1, 60);
+    expect(await openOn(p.systemId)).toHaveLength(1);
+  });
+
   it("trigger off opens nothing but a recovery still closes an open task", async () => {
     const p = await potNode(t, { potType: "kratky" });
     await send(p.nodeId, "level_pot", 0, 0);
