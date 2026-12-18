@@ -147,11 +147,18 @@ describe("0031 pot node", () => {
           ('rz-pot-0a0002', 'pot', 'battery', NULL),
           ('rz-pot-0a0003', 'pot', 'battery', 1800),
           ('rz-pot-0a0004', 'pot', 'battery', 900),
-          ('rz-unit-0a0005', 'unit', 'usb', NULL)`);
+          ('rz-unit-0a0005', 'unit', 'usb', NULL),
+          ('rz-pot-0a0006', 'pot', 'battery', NULL),
+          ('rz-pot-0a0007', 'pot', 'battery', NULL),
+          ('rz-pot-0a0008', 'pot', 'battery', 30),
+          ('rz-env-0a0009', 'env', 'battery', 1200)`);
         await run(sql`UPDATE node SET removed_at = now(), status = 'removed' WHERE id = 'rz-pot-0a0004'`);
         await run(sql`INSERT INTO node_config (node_id, rev, desired, desired_at) VALUES
           ('rz-pot-0a0001', 1, '{"intervals":{"report_s":7200}}'::jsonb, now()),
-          ('rz-pot-0a0003', 1, '{"intervals":{}}'::jsonb, now())`);
+          ('rz-pot-0a0003', 1, '{"intervals":{}}'::jsonb, now()),
+          ('rz-pot-0a0006', 1, '{"intervals":{"report_s":5}}'::jsonb, now()),
+          ('rz-pot-0a0007', 1, '{"intervals":{"report_s":1e12}}'::jsonb, now()),
+          ('rz-env-0a0009', 1, '{"intervals":{"report_s":7200}}'::jsonb, now())`);
         await run(sql`INSERT INTO sample (time, node_id, entity_id, value) VALUES
           ('2026-12-01T10:00:00Z', 'rz-pot-0a0001', 'soil_moisture', 41),
           ('2026-12-01T10:00:00Z', 'rz-unit-0a0005', 'water_temp', 20.5)`);
@@ -174,11 +181,17 @@ describe("0031 pot node", () => {
             )
           ).map((r) => [r.id as string, r]),
         );
-        expect(nodes.size).toBe(5);
+        expect(nodes.size).toBe(9);
         expect(nodes.get("rz-pot-0a0001")).toMatchObject({ report_s: 7200, pot_trigger: { mode: "off" } });
         expect(nodes.get("rz-pot-0a0002")).toMatchObject({ report_s: 10800, pot_trigger: { mode: "off" } });
         // A desired config without a wake interval keeps the node's own.
         expect(nodes.get("rz-pot-0a0003")).toMatchObject({ report_s: 1800, pot_trigger: { mode: "off" } });
+        // A wake interval out of range (desired or the node's own) is clamped to 60 s – 24 h.
+        expect(nodes.get("rz-pot-0a0006")).toMatchObject({ report_s: 60, pot_trigger: { mode: "off" } });
+        expect(nodes.get("rz-pot-0a0007")).toMatchObject({ report_s: 86400, pot_trigger: { mode: "off" } });
+        expect(nodes.get("rz-pot-0a0008")).toMatchObject({ report_s: 60, pot_trigger: { mode: "off" } });
+        // A battery node that isn't a pot node gets no pot settings and keeps its wake interval.
+        expect(nodes.get("rz-env-0a0009")).toMatchObject({ report_s: 1200, pot_trigger: null });
         // Removed nodes are history: left as they were.
         expect(nodes.get("rz-pot-0a0004")).toMatchObject({ report_s: 900, pot_trigger: null });
         expect(nodes.get("rz-unit-0a0005")).toEqual({

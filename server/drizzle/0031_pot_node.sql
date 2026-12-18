@@ -32,9 +32,9 @@ ALTER TABLE "node" ADD CONSTRAINT "node_template_key_check" CHECK ("node"."templ
 ALTER TABLE "node" ADD CONSTRAINT "node_pot_button_check" CHECK ("node"."pot_button" is null or "node"."pot_button" in ('watered', 'fed', 'misted', 'checked', 'nothing'));--> statement-breakpoint
 UPDATE "node" n SET
   "pot_trigger" = '{"mode":"off"}'::jsonb,
-  "report_s" = COALESCE(
-    (SELECT (c."desired"->'intervals'->>'report_s')::numeric::int FROM "node_config" c
+  "report_s" = LEAST(GREATEST(COALESCE(
+    (SELECT (c."desired"->'intervals'->>'report_s')::numeric FROM "node_config" c
       WHERE c."node_id" = n."id" AND jsonb_typeof(c."desired"->'intervals'->'report_s') = 'number'),
     n."report_s",
-    10800)
-WHERE n."power" = 'battery' AND n."removed_at" IS NULL;
+    10800), 60), 86400)::int
+WHERE n."role" = 'pot' AND n."power" = 'battery' AND n."removed_at" IS NULL;
