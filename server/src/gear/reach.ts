@@ -10,6 +10,7 @@ import {
   type ServeTarget,
 } from "@rhizel/shared";
 import { and, count, desc, eq, inArray, isNull, ne, or } from "drizzle-orm";
+import { clockNow } from "../clock.js";
 import type { Executor } from "../db/client.js";
 import {
   area,
@@ -25,9 +26,9 @@ import {
   system,
   vessel,
 } from "../db/schema.js";
-import { latestEnvMany } from "../env/readings.js";
 import { NotFoundError } from "../errors.js";
 import { usedWatts } from "./energy.js";
+import { probesOf } from "./plugHooks.js";
 
 /**
  * What a device reaches, worked out from its stored scope (MZ areas design): `whole_room`, or picks that may name an
@@ -813,7 +814,7 @@ export async function heatedBy(tx: Executor, targets: HeatedTarget[]): Promise<M
     const hid = best(places);
     if (hid) found.set(k, hid);
   }
-  const probes = await latestEnvMany(tx, "equipment", [...new Set(found.values())], "probe_c");
+  const probes = await probesOf(tx, [...new Set(found.values())], clockNow());
   for (const [k, hid] of found) {
     const h = heaterById.get(hid)!;
     out.set(k, {

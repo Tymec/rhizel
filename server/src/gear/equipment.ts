@@ -40,12 +40,12 @@ import {
   task,
   vessel,
 } from "../db/schema.js";
-import { countEnvReadingsMany, deleteEnvReadingsFor, latestEnvMany } from "../env/readings.js";
+import { countEnvReadingsMany, deleteEnvReadingsFor } from "../env/readings.js";
 import { HttpError, NotFoundError } from "../errors.js";
 import { deleteOwnedPhotos, removePhotoFiles } from "../photos/store.js";
 import { timezoneFor } from "../settings/service.js";
 import { type GearState, hhmm, usedWatts } from "./energy.js";
-import { plugsOf, wattsReadingsOn } from "./plugHooks.js";
+import { plugsOf, probesOf, wattsReadingsOn } from "./plugHooks.js";
 import {
   affectsOf,
   areaMembers,
@@ -158,11 +158,10 @@ async function equipmentViews(tx: Executor, rows: EquipmentRow[]): Promise<Equip
         rows.map((r) => r.id),
       ),
     );
-  const probes = await latestEnvMany(
+  const probes = await probesOf(
     tx,
-    "equipment",
     rows.filter((r) => r.kind === "heater").map((r) => r.id),
-    "probe_c",
+    clockNow(),
   );
   const readingCounts = await countEnvReadingsMany(
     tx,

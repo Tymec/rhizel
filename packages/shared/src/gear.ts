@@ -364,8 +364,8 @@ export type EquipmentView = {
   used_watts: number | null;
   /** Readings kept on it (a heater's probe checks); they go with it when it is deleted. */
   reading_count: number;
-  /** Heaters: the newest hand probe reading. */
-  latest_probe: { value: number; time: string } | null;
+  /** Heaters: the newest probe value, a hand reading or a device's (MQ; `stale`: its device has gone quiet). */
+  latest_probe: { value: number; time: string; source: import("./external.js").EnvSource; stale?: boolean } | null;
   /** Its plug (MQ): watts and on/off from device readings placed on it; null without one. */
   plug: import("./external.js").PlugView | null;
   aliases: string[];
@@ -374,7 +374,7 @@ export type EquipmentView = {
   /** The newest photo's thumbnail. */
   photo_thumb: string | null;
 };
-/** The heater that warms something now (for the Heated badge): its set point and the newest hand probe reading. */
+/** The heater that warms something now (for the Heated badge): its set point and the newest probe value (hand or device). */
 export type HeatedBy = {
   equipment_id: string;
   name: string;
