@@ -46,24 +46,24 @@ import {
   vessel,
 } from "../db/schema.js";
 import { ConflictError, HttpError, NotFoundError } from "../errors.js";
+import { leadPlant } from "../plants/dryLevel.js";
 import { isActive, recoveriesOf } from "../plants/recovery.js";
 import { timezoneFor } from "../settings/service.js";
 import { assertEquipmentKind, assertScope, plantHome, type ScopeRef, scopeTarget } from "./logs.js";
 
 export const order = (k: string) => CARE_KINDS.indexOf(k as CareKind);
 
-/** Watering and feeding intervals from the first living plant in a soil pot (species stage profile + overrides). */
+/** Watering and feeding intervals from the pot's lead plant (earliest placed living one; species stage profile + overrides). */
 async function soilDefaults(
   tx: Executor,
   systemId: string,
 ): Promise<{ waterEvery?: number; fertilizeEvery?: number } | undefined> {
+  const leadId = await leadPlant(tx, systemId);
+  if (!leadId) return undefined;
   const [p] = await tx
     .select({ id: plant.id, speciesId: plant.speciesId, overrides: plant.careOverrides })
-    .from(placement)
-    .innerJoin(site, eq(site.id, placement.siteId))
-    .innerJoin(plant, eq(plant.id, placement.plantId))
-    .where(and(eq(site.systemId, systemId), isNull(placement.validTo), eq(plant.status, "alive")))
-    .limit(1);
+    .from(plant)
+    .where(eq(plant.id, leadId));
   if (!p) return undefined;
   const [sp] = await tx.select({ data: species.data }).from(species).where(eq(species.id, p.speciesId));
   const [stage] = await tx

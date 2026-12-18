@@ -45,6 +45,19 @@ export type AdjustHook = (input: {
 /** `level_low` held ("low"), cleared ("ok") or not yet held long enough ("pending"): the top-up task follows it. */
 export type LevelHook = (input: { systemId: string; state: "low" | "ok" | "pending"; at: Date }) => Promise<void>;
 
+/**
+ * A pot node's moisture or float on a system (MG design, Behaviour): the hook opens and closes the pot's Water /
+ * Top up. It gets every quality (an uncalibrated probe must reach it so the pot can say why it isn't watching).
+ */
+export type PotHook = (input: {
+  nodeId: string;
+  systemId: string;
+  role: "soil_moisture" | "level_pot";
+  value: number | null;
+  quality: string;
+  at: Date;
+}) => Promise<void>;
+
 export type EngineDeps = {
   db: Db;
   config: Config;
@@ -54,6 +67,7 @@ export type EngineDeps = {
   now?: () => Date;
   onAdjust?: AdjustHook;
   onLevel?: LevelHook;
+  onPot?: PotHook;
 };
 
 /** What one condition is about and its newest value. */
@@ -229,6 +243,19 @@ export class RulesEngine {
         );
         if (r) await this.changed(r.alert, r.change);
       }
+    }
+    // Pot readings are care, never an alert: neither role is in the metric map below, so no alert logic is skipped.
+    // Before the quality check so an uncalibrated probe still reaches the hook.
+    if (b.targetType === "system" && (b.role === "soil_moisture" || b.role === "level_pot")) {
+      await this.deps.onPot?.({
+        nodeId: row.nodeId,
+        systemId: b.targetId,
+        role: b.role,
+        value: row.value ?? null,
+        quality: row.quality ?? "ok", // the column's default, what was stored
+        at: new Date(row.time as Date),
+      });
+      return;
     }
     if (row.quality !== "ok" || row.value === null || row.value === undefined) return;
     if ((b.targetType as string) === "rack") return;

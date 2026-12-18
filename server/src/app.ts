@@ -1,5 +1,6 @@
 import { hkdfSync } from "node:crypto";
 import secureSession from "@fastify/secure-session";
+import type { LiveEvent } from "@rhizel/shared";
 import Fastify, { type FastifyInstance } from "fastify";
 import { serializerCompiler, validatorCompiler, type ZodTypeProvider } from "fastify-type-provider-zod";
 import { aboutRoutes } from "./about/routes.js";
@@ -9,6 +10,7 @@ import { guardApiRoutes } from "./auth/guard.js";
 import { authRoutes } from "./auth/routes.js";
 import { type BackupLock, BUSY_MESSAGE, createBackupLock } from "./backup/lock.js";
 import { backupRoutes } from "./backup/routes.js";
+import { potHooks } from "./care/potTasks.js";
 import { careRoutes } from "./care/routes.js";
 import { sensorHooks } from "./care/sensorTasks.js";
 import { clockNow, useClock } from "./clock.js";
@@ -127,6 +129,14 @@ export async function buildApp(config: Config, deps: AppDeps): Promise<FastifyIn
   app.decorate("nodes", deps.nodes ?? null);
   app.decorate("bus", deps.bus ?? new EventBus((err) => app.log.warn({ err: String(err) }, "event listener failed")));
   app.decorate("sims", new SimRunner(deps.db, () => app.nodes, app.log));
+  /** Live events from the sensor and pot tasks; an opened task also notifies. */
+  const sensorEmit = (event: LiveEvent) => {
+    app.bus.emit({ type: "live", event });
+    if (event.type === "task" && event.change === "opened")
+      void notifySensorTask(deps.db, config, event.id, clockNow()).catch((err) =>
+        app.log.warn({ err: String(err) }, "sensor task notification failed"),
+      );
+  };
   app.decorate(
     "rules",
     new RulesEngine({
@@ -135,13 +145,8 @@ export async function buildApp(config: Config, deps: AppDeps): Promise<FastifyIn
       bus: app.bus,
       log: app.log,
       notify: (a, change) => notifyAlert(deps.db, config, a, change, clockNow()),
-      ...sensorHooks(deps.db, config, (event) => {
-        app.bus.emit({ type: "live", event });
-        if (event.type === "task" && event.change === "opened")
-          void notifySensorTask(deps.db, config, event.id, clockNow()).catch((err) =>
-            app.log.warn({ err: String(err) }, "sensor task notification failed"),
-          );
-      }),
+      ...sensorHooks(deps.db, config, sensorEmit),
+      ...potHooks(deps.db, config, sensorEmit),
     }),
   );
   app.addHook("onClose", async () => app.rules.stop());

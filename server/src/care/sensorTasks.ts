@@ -1,4 +1,4 @@
-import { type CareKind, type Level, type LiveEvent, todayIn } from "@rhizel/shared";
+import { addDays, type CareKind, type Level, type LiveEvent, todayIn } from "@rhizel/shared";
 import { and, desc, eq, gt, inArray, isNull, or, sql } from "drizzle-orm";
 import { SENSOR_CHECK } from "../activity/context.js";
 import { record } from "../activity/record.js";
@@ -6,6 +6,7 @@ import type { Config } from "../config.js";
 import type { Db, Executor } from "../db/client.js";
 import { maintenance, product, productUse, task } from "../db/schema.js";
 import { systemLitres } from "../gear/dose.js";
+import { lastPotLog } from "../nodes/pot.js";
 import type { AdjustHook, LevelHook } from "../rules/engine.js";
 import { effectiveLimits } from "../rules/targets.js";
 import { timezoneFor } from "../settings/service.js";
@@ -20,9 +21,9 @@ const KIND = { ph: "ph_adjust", ec: "ec_adjust" } as const;
 const CALIBRATE = "the pen and the node disagree: calibrate the probe";
 
 const fmt = (v: number) => String(Math.round(v * 100) / 100);
-const one = (v: number) => String(Math.round(v * 10) / 10);
+export const one = (v: number) => String(Math.round(v * 10) / 10);
 
-type Emit = (e: LiveEvent) => void;
+export type Emit = (e: LiveEvent) => void;
 
 const openWhere = (systemId: string, kind: CareKind) =>
   and(
@@ -33,8 +34,15 @@ const openWhere = (systemId: string, kind: CareKind) =>
     or(eq(task.state, "open"), eq(task.state, "snoozed")),
   );
 
-/** Closed by the grower within the pause: the water is still mixing. */
-async function paused(db: Executor, systemId: string, kind: CareKind, now: Date): Promise<boolean> {
+/**
+ * Closed by the grower within the pause (the water is still mixing), or any care log of the kind on the system or
+ * a plant in it within the pause (MG design: a log starts the same pause as a close).
+ */
+export async function paused(db: Executor, systemId: string, kind: CareKind, now: Date): Promise<boolean> {
+  // Only logs up to the reading: a reading taken before a log is the pot hooks' own guard (a later log never
+  // pauses a reading it came after for pH and EC, as before).
+  const logged = await lastPotLog(db, systemId, kind, now);
+  if (logged && logged.getTime() > now.getTime() - PAUSE_MS) return true;
   const [last] = await db
     .select({ id: task.id })
     .from(task)
@@ -101,7 +109,8 @@ async function phDoseText(db: Executor, systemId: string, value: number, max: nu
   return `about ${one(amount)} ${p.unit} ${p.name}${litres ? ` for ${one(litres)} L` : ""}`;
 }
 
-async function open(
+/** Opens a reading task on the system, due today or `dueInDays` from today. No-op when one is already open. */
+export async function open(
   db: Executor,
   config: Config,
   systemId: string,
@@ -110,11 +119,13 @@ async function open(
   text: string,
   reason: Record<string, unknown>,
   emit?: Emit,
+  dueInDays = 0,
 ) {
   const today = todayIn(await timezoneFor(db, config));
+  const due = dueInDays > 0 ? addDays(today, dueInDays) : today;
   const [row] = await db
     .insert(task)
-    .values({ scopeType: "system", scopeId: systemId, kind, due: today, source: "reading", metric, text })
+    .values({ scopeType: "system", scopeId: systemId, kind, due, source: "reading", metric, text })
     .onConflictDoNothing()
     .returning({ id: task.id });
   if (!row) return;
@@ -128,7 +139,8 @@ async function open(
   emit?.({ type: "task", id: row.id, change: "opened", system_id: systemId });
 }
 
-async function close(
+/** Closes the system's open reading task of `kind` as the sensor; returns the closed ids. */
+export async function close(
   db: Executor,
   systemId: string,
   kind: CareKind,
@@ -151,6 +163,7 @@ async function close(
     });
     emit?.({ type: "task", id: c.id, change: "closed", system_id: systemId });
   }
+  return closed.map((c) => c.id);
 }
 
 /**
@@ -165,7 +178,10 @@ export function sensorHooks(db: Db, config: Config, emit?: Emit): { onAdjust: Ad
     const range = limits.min !== undefined && limits.max !== undefined ? { min: limits.min, max: limits.max } : null;
     const reason = { metric, value, range, via: "node" };
     if (level === "pending") return;
-    if (level === ("ok" satisfies Level) || !range) return close(db, systemId, kind, at, reason, emit);
+    if (level === ("ok" satisfies Level) || !range) {
+      await close(db, systemId, kind, at, reason, emit);
+      return;
+    }
     const [existing] = await db.select({ id: task.id, text: task.text }).from(task).where(openWhere(systemId, kind));
     const parts = [`${LABEL[metric]} ${fmt(value)} · target ${fmt(range.min)}–${fmt(range.max)}`];
     if (metric === "ph") {
@@ -186,8 +202,10 @@ export function sensorHooks(db: Db, config: Config, emit?: Emit): { onAdjust: Ad
 
   const onLevel: LevelHook = async ({ systemId, state, at }) => {
     if (state === "pending") return;
-    if (state === "ok")
-      return close(db, systemId, "top_up", at, { metric: "level_low", state: "ok", via: "node" }, emit);
+    if (state === "ok") {
+      await close(db, systemId, "top_up", at, { metric: "level_low", state: "ok", via: "node" }, emit);
+      return;
+    }
     const [existing] = await db.select({ id: task.id }).from(task).where(openWhere(systemId, "top_up"));
     if (existing || (await paused(db, systemId, "top_up", at))) return;
     const l = (await topUpLitres(db))({ type: "system", id: systemId });
