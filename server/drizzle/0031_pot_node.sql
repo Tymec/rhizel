@@ -25,6 +25,7 @@ ALTER TABLE "node" ADD COLUMN "last_attention" text;--> statement-breakpoint
 ALTER TABLE "plant" ADD COLUMN "dry_suggest_after" timestamp with time zone;--> statement-breakpoint
 CREATE UNIQUE INDEX "node_template_name_uq" ON "node_template" USING btree (lower("name"));--> statement-breakpoint
 ALTER TABLE "node" ADD CONSTRAINT "node_template_id_node_template_id_fk" FOREIGN KEY ("template_id") REFERENCES "public"."node_template"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+DELETE FROM "node_event" a USING "node_event" b WHERE a."type" = 'button_press' AND b."type" = 'button_press' AND a."node_id" = b."node_id" AND a."time" = b."time" AND a.ctid > b.ctid;--> statement-breakpoint
 CREATE UNIQUE INDEX "node_event_button_press_uq" ON "node_event" USING btree ("node_id","time") WHERE "node_event"."type" = 'button_press';--> statement-breakpoint
 ALTER TABLE "node" ADD CONSTRAINT "node_template_one_check" CHECK ("node"."template_key" is null or "node"."template_id" is null);--> statement-breakpoint
 ALTER TABLE "node" ADD CONSTRAINT "node_template_key_check" CHECK ("node"."template_key" is null or "node"."template_key" in ('soil_pot', 'hydroculture', 'kratky', 'water_culture'));--> statement-breakpoint

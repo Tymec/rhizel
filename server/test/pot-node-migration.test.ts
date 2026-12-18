@@ -158,6 +158,12 @@ describe("0031 pot node", () => {
         await run(
           sql`INSERT INTO node_event (time, node_id, type) VALUES ('2026-12-01T10:00:00Z', 'rz-pot-0a0001', 'online'), ('2026-12-01T10:00:00Z', 'rz-pot-0a0001', 'online')`,
         );
+        // The same press delivered twice before the press de-duplication existed: one is kept, the first.
+        await run(sql`INSERT INTO node_event (time, node_id, type, data) VALUES
+          ('2026-12-01T11:00:00Z', 'rz-pot-0a0001', 'button_press', '{"n":1}'::jsonb),
+          ('2026-12-01T11:00:00Z', 'rz-pot-0a0001', 'button_press', '{"n":2}'::jsonb),
+          ('2026-12-01T11:00:00Z', 'rz-pot-0a0001', 'button_press', '{"n":3}'::jsonb),
+          ('2026-12-01T12:00:00Z', 'rz-pot-0a0001', 'button_press', '{"n":4}'::jsonb)`);
 
         for (const s of statements) await run(sql.raw(s));
 
@@ -196,7 +202,10 @@ describe("0031 pot node", () => {
           { dry_suggest_after: null },
         ]);
         expect(await all(sql`SELECT count(*)::int AS n FROM sample`)).toEqual([{ n: 2 }]);
-        expect(await all(sql`SELECT count(*)::int AS n FROM node_event`)).toEqual([{ n: 2 }]);
+        expect(await all(sql`SELECT count(*)::int AS n FROM node_event WHERE type = 'online'`)).toEqual([{ n: 2 }]);
+        expect(
+          await all(sql`SELECT data->>'n' AS n FROM node_event WHERE type = 'button_press' ORDER BY time, data->>'n'`),
+        ).toEqual([{ n: "1" }, { n: "4" }]);
         expect(await all(sql`SELECT count(*)::int AS n FROM system WHERE id = ${sys}`)).toEqual([{ n: 1 }]);
         expect(await all(sql`SELECT desired FROM node_config WHERE node_id = 'rz-pot-0a0001'`)).toEqual([
           { desired: { intervals: { report_s: 7200 } } },
@@ -210,9 +219,14 @@ describe("0031 pot node", () => {
     expect(checked).toBe(true);
   });
 
-  it("is additive except the one backfill", () => {
-    // "ON DELETE set null" in the foreign key is allowed; a DELETE statement is not.
-    expect(file.replace(/ON DELETE set null/g, "")).not.toMatch(/\b(DELETE|TRUNCATE|RENAME)\b/i);
+  it("is additive except the one backfill and the duplicate presses", () => {
+    // "ON DELETE set null" in the foreign key is allowed; the only DELETE drops duplicate presses before the index.
+    const deletes = statements.filter((s) => /^DELETE\b/i.test(s));
+    expect(deletes).toHaveLength(1);
+    expect(deletes[0]).toMatch(/^DELETE FROM "node_event" a USING "node_event" b WHERE a."type" = 'button_press'/);
+    expect(file.replace(/ON DELETE set null/g, "").replace(deletes[0]!, "")).not.toMatch(
+      /\b(DELETE|TRUNCATE|RENAME)\b/i,
+    );
     expect(file).not.toMatch(/\bDROP\b/i);
     expect(file).not.toMatch(/ALTER COLUMN/i);
     // "ON UPDATE no action" in the foreign key is not a data change; count statements that are updates.
@@ -220,7 +234,7 @@ describe("0031 pot node", () => {
     expect(file).toMatch(/UPDATE "node" n SET/);
     for (const s of statements)
       expect(s, s).toMatch(
-        /^(CREATE TABLE "node_template"|ALTER TABLE "(node|plant)" ADD (COLUMN|CONSTRAINT)|CREATE (UNIQUE )?INDEX|UPDATE "node")/,
+        /^(CREATE TABLE "node_template"|ALTER TABLE "(node|plant)" ADD (COLUMN|CONSTRAINT)|CREATE (UNIQUE )?INDEX|UPDATE "node"|DELETE FROM "node_event")/,
       );
     for (const line of file.split("\n").filter((l) => l.includes("ADD COLUMN")))
       expect(line, line).not.toMatch(/NOT NULL/);
